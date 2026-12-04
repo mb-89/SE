@@ -108,7 +108,7 @@ def test_integrate_lands_and_closes_the_work_issue_over_rest(
     monkeypatch.setattr(work_tickets, "wait", lambda seconds: None)
     monkeypatch.setattr(work_tickets, "public_check_enabled", lambda root: False)
     monkeypatch.setattr(work_tickets, "run_project_command", lambda root, command, label: "1 passed")
-    monkeypatch.setattr(work_tickets, "run_suite", lambda root, **_: suite_passed(root, "1 passed"))
+    suite_passed(worker, None)
     ready = (9, 10, 11)
     if cloud:  # what a close-out that claimed would claim, read over REST like everything else
         monkeypatch.setenv("CLAUDE_CODE_REMOTE", "true")

@@ -728,6 +728,9 @@ def test_a_candidate_runs_the_check_at_the_candidate_and_places_the_lock_back(re
 
     def suite(call):
         seen.append(git(released.cache, "rev-parse", "HEAD"))
+        assert call.env is not None
+        assert call.env["SE_COMPONENT_CANDIDATE"] == f"lib:{seen[-1]}"
+        assert call.env["SE_COMPONENT_CANDIDATE_ROOT"] == str(released.root.resolve())
         return len(seen) - 1
 
     fake_processes.on("suite", suite)
@@ -742,6 +745,23 @@ def test_a_candidate_runs_the_check_at_the_candidate_and_places_the_lock_back(re
     assert git(released.cache, "rev-parse", "HEAD") == released.tags["v1.10.1"]
 
 
+def test_sync_keeps_a_candidate_only_in_its_own_checkout(tmp_path, monkeypatch):
+    root = tmp_path / "consumer"
+    clone = root / ".se" / "modules" / "kern"
+    (clone / ".git").mkdir(parents=True)
+    candidate = "a" * 40
+    (clone / ".git" / "HEAD").write_text(candidate + "\n", encoding="utf-8")
+    monkeypatch.setenv("SE_COMPONENT_CANDIDATE", f"kern:{candidate}")
+    monkeypatch.setenv("SE_COMPONENT_CANDIDATE_ROOT", str(root))
+    monkeypatch.setattr(se_modules, "ensure_commit",
+                        lambda *args: pytest.fail("the pinned commit was restored during the candidate check"))
+    source = se_modules.Source(se_modules.Module("kern", "b" * 40), "pinned", clone)
+
+    assert "candidate" in se_modules.sync_module(source)
+    assert (clone / ".git" / "HEAD").read_text(encoding="utf-8").strip() == candidate
+    assert not se_modules.candidate_placed(tmp_path / "other", "kern")
+
+
 def test_a_candidate_without_a_command_runs_the_projects_suite_and_names_a_missing_one(released, capsys,
                                                                                        fake_processes):
     assert run(released, capsys, "sync")[0] == 0
@@ -753,6 +773,20 @@ def test_a_candidate_without_a_command_runs_the_projects_suite_and_names_a_missi
     assert code == 0 and "consumer passes with lib at v2.0.0" in out, out
     code, out = run(released, capsys, "candidate", "other", "v1.0.0")
     assert code == 1 and "component other: the tree of consumer does not reach it" in out
+
+
+def test_a_candidate_that_the_check_moves_is_refused_and_restored(released, capsys, fake_processes):
+    assert run(released, capsys, "sync")[0] == 0
+
+    def suite(call):
+        git(released.cache, "checkout", "--detach", released.tags["v1.4.2"])
+        return 0
+
+    fake_processes.on("suite", suite)
+    code, out = run(released, capsys, "candidate", "lib", "v2.0.0", "--", "suite")
+
+    assert code == 1 and "candidate lib moved" in out
+    assert git(released.cache, "rev-parse", "HEAD") == released.tags["v1.10.1"]
 
 
 def test_a_changed_range_is_resolved_again(released, capsys):

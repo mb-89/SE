@@ -94,6 +94,8 @@ in that consumer's checkout, `se_modules.py candidate <name> <tag|branch|commit>
 
 - It places the component of the consumer's tree at the candidate, runs the command (default
   `se.toml` `[tests] command`), and places it back at the commit `se.lock` caches.
+- The candidate's identity reaches the command's setup; a check that moves the candidate is refused,
+  even if the command passes. SE's suite keeps kern at that candidate while it runs.
 - `se.toml` and `se.lock` stay as they are; the exit code is the command's, and one line names
   the consumer, the candidate, the verdict and the command.
 - A red consumer blocks a release that is not breaking; a breaking release instead files a

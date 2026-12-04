@@ -98,7 +98,7 @@ func verified(f *fixture, ref string) (int, string, string) {
 
 // The hook's guard (`verified`), which push runs too, needs a passing public check on exactly the
 // tree pushed: none, a failure and one on another tree are refused, naming the check and the
-// remedy; without the public check (`project.public_check = false`) the suite alone decides.
+// remedy; without the public check (`project.public_check = false`) the suite decides a landing.
 func TestTheGuardNeedsAPassingPublicCheckOnTheTree(t *testing.T) {
 	for _, c := range []struct {
 		name   string
@@ -218,7 +218,7 @@ func TestARecordedTipIsReplacedAndRestored(t *testing.T) {
 
 // A claim pushes the issue's branch at a commit origin's main already holds: the guard passes it
 // without a verdict, as it publishes no commit of its own; a commit of the branch's own still needs
-// its verdicts.
+// a passing public check.
 func TestTheGuardLetsAClaimsBranchThroughAndNothingWithACommitOfItsOwn(t *testing.T) {
 	f := newFixture(t, "")
 	f.git("fetch", "-q", "origin")
@@ -228,8 +228,12 @@ func TestTheGuardLetsAClaimsBranchThroughAndNothingWithACommitOfItsOwn(t *testin
 		t.Fatalf("a claim's push exits %d: %s", code, out)
 	}
 	own := f.commit(map[string]string{"own.txt": "own"}, "Own")
-	if code, _, errs := f.run("verified", "refs/heads/"+workBranch, own, "--worktree", f.root); code != 1 || !strings.Contains(errs, "suite: no verdict is recorded") {
+	if code, _, errs := f.run("verified", "refs/heads/"+workBranch, own, "--worktree", f.root); code != 1 || !strings.Contains(errs, "public-check: no verdict is recorded") {
 		t.Fatalf("a commit of the branch's own exits %d: %s", code, errs)
+	}
+	f.record(delivery.PublicCheckVerdict, own, true)
+	if code, _, errs := f.run("verified", "refs/heads/"+workBranch, own, "--worktree", f.root); code != 0 {
+		t.Fatalf("the checked work branch needs no suite to publish: %d %s", code, errs)
 	}
 }
 
