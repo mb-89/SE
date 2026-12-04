@@ -108,6 +108,24 @@ def test_a_test_files_key_moves_with_what_it_reaches_and_only_that(tmp_path):
     assert keys_of(tmp_path)["tests/test_used.py"] != named
 
 
+def test_harness_data_does_not_invalidate_tests_that_do_not_reach_it(tmp_path):
+    for path, text in {
+        "tests/conftest.py": "import se_plugin\n",
+        "scripts/se_plugin.py": "SKILL = 'SKILL.md'\n",
+        "tests/test_unrelated.py": "def test_it(): pass\n",
+        "tests/test_plugin.py": "import se_plugin\n",
+        "skills/example/SKILL.md": "first\n",
+    }.items():
+        (tmp_path / path).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / path).write_text(text, encoding="utf-8")
+    before = keys_of(tmp_path)
+
+    (tmp_path / "skills/example/SKILL.md").write_text("second\n", encoding="utf-8")
+    after = keys_of(tmp_path)
+    assert after["tests/test_unrelated.py"] == before["tests/test_unrelated.py"]
+    assert after["tests/test_plugin.py"] != before["tests/test_plugin.py"]
+
+
 CONFTEST = f"""
 import sys
 sys.path[:0] = [{str(TESTS)!r}, {str(TESTS.parent / 'scripts')!r}]

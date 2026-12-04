@@ -10,7 +10,7 @@ appended at once, so the log reads while the battery runs.
 
 **The keys.** A key is the SHA-256 of the paths and contents of the inputs a test reaches, as impact
 selection (scripts/impact_selection.py) sees them: for a Python test file the files it and the harness
-(every `conftest.py`) reach, the data files their strings name, its own folders' files, the paths
+(every `conftest.py`) reach, the data files its own dependencies' strings name, its own folders' files, the paths
 of se.toml `[tests.selection]` `fixtures` it takes and `map` entries that select it, and the paths
 whose change selects everything; for a Go package its own files, its module's local dependencies'
 files, its module's go.mod and go.sum and, where it reads SE's root (a `".."` string), every tracked
@@ -241,7 +241,7 @@ def python_keys(root: Path, tracked: Iterable[str], sources: Mapping, rules, sel
 
     harness = reach.closure([path for path in sources if path.endswith("conftest.py")])
     common = {*COMMON, *(path for path in tracked for entry in rules.everything if under(path, entry))}
-    common |= harness | set().union(*(named(path) for path in harness))
+    common |= harness
     keys = {}
     for test in (path for path in sources if selector.TEST_FILE.match(path)):
         source = sources[test] or selector.EMPTY

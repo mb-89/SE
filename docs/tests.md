@@ -391,9 +391,9 @@ ends records its verdict in `verdicts.json` beside the log, keyed on the hash of
 A later run outside `suite --full` skips each whose key is unchanged since it passed. So a battery
 that stopped halfway goes on where it stopped instead of starting over; the goal stays one clean pass.
 
-- **A test file's key** hashes the files it and the harness (every `conftest.py`) reach and the data
-  files their strings name, its own folders' files, and the `[tests.selection]` paths that concern
-  it, se.toml and se.lock: what impact selection reads.
+- **A test file's key** hashes the files it and the harness (every `conftest.py`) reach, but only
+  the data files its own dependencies' strings name, its own folders' files, and the
+  `[tests.selection]` paths that concern it, se.toml and se.lock: what impact selection reads.
 - **A Go package's key** hashes its files, its module's local dependencies' files, go.mod and
   go.sum and, for a package that reads SE's root, every tracked file outside its module.
 - **A full run** (`suite --full`, CI's nightly) resumes nothing and records every verdict anew;
