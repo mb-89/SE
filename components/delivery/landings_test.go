@@ -14,7 +14,7 @@ import (
 
 // tests/test_landings_se.py's test_each_command_refuses_an_se_older_than_the_newest_release_naming_both_and_the_install_line,
 // its deliver and field-report --check cases (push's stays Python's): each asks the comparison
-// first, for the SE that runs and the checkout, and refuses where that SE is older than the newest
+// for the SE that runs and the checkout, and refuses where that SE is older than the newest
 // release, naming both and the line that brings it current, before any program runs.
 func TestDeliverAndTheFieldReportCheckRefuseAnSEOlderThanTheNewestRelease(t *testing.T) {
 	installed, newest := start.Version{13, 2, 0}, start.Version{24, 0, 0}
@@ -25,6 +25,7 @@ func TestDeliverAndTheFieldReportCheckRefuseAnSEOlderThanTheNewestRelease(t *tes
 		return start.Landing{Installed: &installed, Newest: &newest, Remedy: remedy}
 	}))
 	f := newFixture(t, "")
+	f.accepted("HEAD")
 	for name, words := range map[string][]string{
 		"deliver":              {"deliver"},
 		"field-report --check": {"field-report", "--check", filepath.Join(f.root, "report.md")},
@@ -42,6 +43,22 @@ func TestDeliverAndTheFieldReportCheckRefuseAnSEOlderThanTheNewestRelease(t *tes
 	}
 	if ran := f.runs.ran(func(delivery.Program) bool { return true }); len(ran) != 0 {
 		t.Fatalf("a refused command ran %v", ran)
+	}
+}
+
+func TestDeliverChecksSuiteBeforeLandingVersion(t *testing.T) {
+	f := newFixture(t, "")
+	asked := false
+	t.Cleanup(delivery.UseLanding(func(context.Context, string, string) start.Landing {
+		asked = true
+		return start.Landing{}
+	}))
+	code, _, errs := f.run("deliver", "--worktree", f.root)
+	if code != 1 || !strings.Contains(errs, "deliver runs no suite") {
+		t.Fatalf("deliver exits %d: %s", code, errs)
+	}
+	if asked {
+		t.Fatal("deliver checked the landing version before refusing the missing suite verdict")
 	}
 }
 

@@ -22,6 +22,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path
 
@@ -47,6 +48,49 @@ class Log:
     def line(self, text: str) -> None:
         with open(self.path, "a", encoding="utf-8") as file:
             file.write(f"suite +{self.clock() - self.started:8.1f}s {text}\n")
+
+
+#: A progress log line the caller sees: a piece that ended (a step, a check, a test file, a Go
+#: package, a suite beside), or the run's start and end.
+ENDED = re.compile(r"\b(?:END|SUITE START)\b")
+#: An xdist worker's own setup step, which is no piece of the suite.
+WORKER_STEP = re.compile(r"\bgw\d+ STEP\b")
+
+
+class Follower:
+    """The caller's view of the progress log while the suite runs: each line `ENDED` matches,
+    passed to `emit` with the run's elapsed seconds and a running count of the pieces that ended.
+    pytest and the suites beside write the log from their own processes, so `read` takes what was
+    appended since its last call."""
+
+    def __init__(self, path: Path, emit: Callable[[str], None], clock: Callable[[], float]) -> None:
+        self.path, self.emit, self.clock, self.started = path, emit, clock, clock()
+        self.offset, self.partial, self.ended = 0, b"", 0
+        self.read_failed = False
+
+    def read(self) -> None:
+        try:
+            with open(self.path, "rb") as file:
+                file.seek(self.offset)
+                data = file.read()
+        except OSError as error:
+            if not self.read_failed:
+                self.emit(f"warning: cannot read suite progress log {self.path}: {error}")
+                self.read_failed = True
+            return
+        self.read_failed = False
+        self.offset += len(data)
+        *lines, self.partial = (self.partial + data).split(b"\n")
+        elapsed = None
+        for raw in lines:
+            line = raw.decode("utf-8", errors="replace").rstrip()
+            if not ENDED.search(line) or WORKER_STEP.search(line):
+                continue
+            if " END" in line and "SUITE END" not in line:
+                self.ended += 1
+            if elapsed is None:
+                elapsed = self.clock() - self.started
+            self.emit(f"suite: {elapsed:.0f} s, {self.ended} done | {line}")
 
 
 def folder(root: Path, ignored: bool) -> Path:

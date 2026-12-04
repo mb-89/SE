@@ -30,13 +30,8 @@ var (
 	leaseLog io.Writer = os.Stderr
 )
 
-// leaseLine is the line of the valid lease on commit's tree, as godmode.py's Lease.line writes it,
-// or "" where the tree holds none, it is no lease of exactly that tree or it expired.
-func leaseLine(ctx context.Context, root, commit string) string {
-	tree, err := treeOf(ctx, root, commit)
-	if err != nil {
-		return ""
-	}
+// leaseLineForTree is the line of a valid lease on tree, or "" where there is none.
+func leaseLineForTree(ctx context.Context, root, tree string) string {
 	raw, err := git.Run(ctx, root, "cat-file", "commit", leaseRefPrefix+tree)
 	if err != nil {
 		return ""

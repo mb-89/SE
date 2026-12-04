@@ -12,6 +12,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
 
@@ -40,15 +41,6 @@ func commitOf(ctx context.Context, root, name string) (string, error) {
 	out, err := git.Run(ctx, root, "rev-parse", "--verify", "--quiet", name+"^{commit}")
 	if err != nil || strings.TrimSpace(out) == "" {
 		return "", fmt.Errorf("git rev-parse --verify --quiet %s^{commit} failed in %s: %s", name, root, gitDetail(err))
-	}
-	return strings.TrimSpace(out), nil
-}
-
-// treeOf is the tree of commit in root.
-func treeOf(ctx context.Context, root, commit string) (string, error) {
-	out, err := git.Run(ctx, root, "rev-parse", "--verify", "--quiet", commit+"^{tree}")
-	if err != nil || strings.TrimSpace(out) == "" {
-		return "", fmt.Errorf("git rev-parse --verify --quiet %s^{tree} failed in %s: %s", commit, root, gitDetail(err))
 	}
 	return strings.TrimSpace(out), nil
 }
@@ -143,31 +135,10 @@ func verdictKey(tree string, resolved map[string]string) string {
 	return tree + "-" + hex.EncodeToString(sum[:])[:16]
 }
 
-// verdictPath is where check's verdict on tree is recorded: the repository's common git
-// directory, so every worktree of it shares the verdicts.
-func verdictPath(ctx context.Context, root, check, tree string) (string, error) {
-	common, err := git.Run(ctx, root, "rev-parse", "--git-common-dir")
-	if err != nil {
-		return "", fmt.Errorf("git rev-parse --git-common-dir failed in %s: %s", root, gitDetail(err))
-	}
-	dir := strings.TrimSpace(common)
-	if !filepath.IsAbs(dir) {
-		dir = filepath.Join(root, dir)
-	}
-	return filepath.Join(dir, verdictStore, check, tree+".json"), nil
-}
-
 // verdictRefusal is why commit may not be pushed for check, "" where a passing verdict is on its
 // tree (verdicts.py `refusal`).
-func verdictRefusal(ctx context.Context, root, check, commit, remedy string, resolved map[string]string) (string, error) {
-	tree, err := treeOf(ctx, root, commit)
-	if err != nil {
-		return "", err
-	}
-	path, err := verdictPath(ctx, root, check, verdictKey(tree, resolved))
-	if err != nil {
-		return "", err
-	}
+func verdictRefusal(dir, check, commit, tree, remedy string, resolved map[string]string) (string, error) {
+	path := filepath.Join(dir, verdictStore, check, verdictKey(tree, resolved)+".json")
 	state := "no verdict is recorded"
 	if data, err := os.ReadFile(path); err == nil {
 		var found map[string]any
@@ -177,6 +148,8 @@ func verdictRefusal(ctx context.Context, root, check, commit, remedy string, res
 			}
 			state = "its recorded verdict is a failure"
 		}
+	} else if !os.IsNotExist(err) {
+		return "", fmt.Errorf("cannot read %s: %w", path, err)
 	}
 	versions := ""
 	if len(resolved) > 0 {
@@ -184,6 +157,35 @@ func verdictRefusal(ctx context.Context, root, check, commit, remedy string, res
 	}
 	return fmt.Sprintf("%s: %s for commit %s (tree %s)%s; nothing is pushed without a passing %s on exactly that tree. Remedy: %s",
 		check, state, short(commit), short(tree), versions, check, remedy), nil
+}
+
+// verdictInputs reads the commit, its tree and the shared verdict store in one Git call.
+func verdictInputs(ctx context.Context, root, commit string) (sha, tree, dir string, err error) {
+	if strings.HasPrefix(commit, "-") {
+		return "", "", "", fmt.Errorf("invalid commit %q", commit)
+	}
+	out, err := git.Run(ctx, root, "rev-parse", "--git-common-dir", commit+"^{commit}", commit+"^{tree}")
+	if err != nil {
+		return "", "", "", fmt.Errorf("git rev-parse failed in %s: %s", root, gitDetail(err))
+	}
+	lines := strings.Split(strings.TrimSpace(out), "\n")
+	if len(lines) != 3 || strings.TrimSpace(lines[0]) == "" || strings.TrimSpace(lines[1]) == "" || strings.TrimSpace(lines[2]) == "" {
+		return "", "", "", fmt.Errorf("git rev-parse returned incomplete verdict inputs in %s", root)
+	}
+	for _, line := range lines[1:] {
+		id := strings.TrimSpace(line)
+		if len(id) != 40 && len(id) != 64 {
+			return "", "", "", fmt.Errorf("git rev-parse returned an invalid object ID in %s", root)
+		}
+		if _, err := hex.DecodeString(id); err != nil {
+			return "", "", "", fmt.Errorf("git rev-parse returned an invalid object ID in %s", root)
+		}
+	}
+	dir = strings.TrimSpace(lines[0])
+	if !filepath.IsAbs(dir) {
+		dir = filepath.Join(root, dir)
+	}
+	return strings.TrimSpace(lines[1]), strings.TrimSpace(lines[2]), dir, nil
 }
 
 // PublicCheckEnabled is se.toml `project.public_check`: whether pushes need se's check; on unless
@@ -207,23 +209,23 @@ func PublicCheckEnabled(root string) (bool, error) {
 // Acceptance is the one decision whether commit's tree is acceptable on the integration branch:
 // why not, one line per check, or none.
 func Acceptance(ctx context.Context, root, commit string) ([]string, error) {
-	sha, err := commitOf(ctx, root, commit)
+	sha, tree, dir, err := verdictInputs(ctx, root, commit)
 	if err != nil {
 		return []string{fmt.Sprintf("cannot read the verdicts of %s: %v", commit, err)}, nil
 	}
-	checks := [][2]string{{SuiteVerdict, fmt.Sprintf("check out %s clean and run work_tickets.py suite --worktree <checkout> until it passes (deliver runs it), then push again; there is no other way past", short(sha))}}
+	checks := [][2]string{{SuiteVerdict, fmt.Sprintf("check out %s clean and run work_tickets.py suite --worktree <checkout> until it passes (deliver and push never run it), then push again; there is no other way past", short(sha))}}
 	public, err := PublicCheckEnabled(root)
 	if err != nil {
 		return nil, err
 	}
 	if public {
-		checks = append(checks, [2]string{PublicCheckVerdict, fmt.Sprintf("run se public-check --repo <checkout> --rev %s until it passes (deliver runs it), then push again", short(sha))})
+		checks = append(checks, [2]string{PublicCheckVerdict, fmt.Sprintf("run se public-check --repo <checkout> --rev %s until it passes (deliver runs it where it misses), then push again", short(sha))})
 	}
 	resolved, err := ResolvedVersions(root)
 	if err != nil {
 		return []string{fmt.Sprintf("cannot read the verdicts of %s: %v", sha, err)}, nil
 	}
-	if line := leaseLine(ctx, root, sha); line != "" {
+	if line := leaseLineForTree(ctx, root, tree); line != "" {
 		fmt.Fprintf(leaseLog, "%s: the suite takes the owner's lease; the public check does not\n", line)
 		checks = checks[1:]
 	}
@@ -233,7 +235,7 @@ func Acceptance(ctx context.Context, root, commit string) ([]string, error) {
 		if check[0] == SuiteVerdict {
 			versions = resolved // the suite's verdict alone is keyed by the versions it resolved
 		}
-		why, err := verdictRefusal(ctx, root, check[0], sha, check[1], versions)
+		why, err := verdictRefusal(dir, check[0], sha, tree, check[1], versions)
 		if err != nil {
 			return []string{fmt.Sprintf("cannot read the verdicts of %s: %v", sha, err)}, nil
 		}
@@ -253,6 +255,37 @@ func misses(refusals []string, check string) bool {
 	}
 	return false
 }
+
+// SuiteCommand is the one command that records the suite's verdict on the checkout at root.
+func SuiteCommand(root string) string {
+	quote := func(path string) string {
+		if runtime.GOOS == "windows" {
+			return `"` + path + `"`
+		}
+		return "'" + strings.ReplaceAll(path, "'", `'"'"'`) + "'"
+	}
+	return "uv run --no-project python " + quote(filepath.Join(SE(), "scripts", "work_tickets.py")) +
+		" suite --worktree " + quote(root)
+}
+
+// RequireSuiteVerdict refuses at once where HEAD's tree carries no passing suite verdict: deliver
+// never runs the suite, so a push takes seconds, and its refusal names the one command to run.
+func RequireSuiteVerdict(ctx context.Context, root string) error {
+	refusals, err := Acceptance(ctx, root, "HEAD")
+	if err != nil {
+		return err
+	}
+	for _, r := range refusals {
+		if strings.HasPrefix(r, SuiteVerdict+":") || strings.HasPrefix(r, "cannot read the verdicts") {
+			return refuse("deliver runs no suite, and HEAD has no passing suite verdict on its exact tree; nothing was pushed:\n  %s\n"+
+				"Run %s (it shows each piece as it ends), then deliver again", r, SuiteCommand(root))
+		}
+	}
+	return nil
+}
+
+// requireSuite is deliver's suite check, RequireSuiteVerdict; a test replaces it.
+var requireSuite = RequireSuiteVerdict
 
 // refusePush is the refusal of a push of commit whose tree is not acceptable.
 func refusePush(root, commit string, refusals []string) error {
@@ -281,8 +314,7 @@ func GuardPushedTree(ctx context.Context, root, commit string) error {
 }
 
 // RunAcceptance runs each check acceptance misses on HEAD, so its verdict is recorded on HEAD's
-// tree, then refuses what still fails: `deliver` runs it after merging the newest integration
-// branch, whose merge makes a tree no check has seen yet. A check that passed on exactly this tree
+// tree, then refuses what still fails. A check that passed on exactly this tree
 // runs no second time. The suite is `work_tickets.py suite`, SE's Python, and the public check the
 // Go component's (`se public-check --rev`, components/public-check), run in this process; each
 // records its verdict, and their output is the command's.
@@ -300,6 +332,24 @@ func RunAcceptance(ctx context.Context, root string, out *Feedback, stdout, stde
 		done := runProgram(ctx, Program{Argv: script("work_tickets.py", "suite", "--worktree", root), Dir: root, Stdout: stdout, Stderr: stderr})
 		if done.Err != nil {
 			return refuse("acceptance: work_tickets.py suite did not start: %v", done.Err)
+		}
+	}
+	return runDeliveryAcceptance(ctx, root, out, stdout)
+}
+
+// runDeliveryAcceptance can run the public check but never starts the suite.
+func runDeliveryAcceptance(ctx context.Context, root string, out *Feedback, stdout io.Writer) error {
+	head, err := commitOf(ctx, root, "HEAD")
+	if err != nil {
+		return refuse("%v", err)
+	}
+	missing, err := Acceptance(ctx, root, head)
+	if err != nil {
+		return err
+	}
+	for _, line := range missing {
+		if strings.HasPrefix(line, SuiteVerdict+":") || strings.HasPrefix(line, "cannot read the verdicts") {
+			return refuse("deliver runs no suite; nothing was pushed:\n  %s\nRun %s, then deliver again", line, SuiteCommand(root))
 		}
 	}
 	if misses(missing, PublicCheckVerdict) {
@@ -320,7 +370,7 @@ func init() {
 		flags: func(fs *flag.FlagSet) {
 			worktreeFlag(fs, true)
 			fs.String("rev", "HEAD", "the commit judged (default HEAD)")
-			fs.Bool("run", false, "first run each check whose verdict it misses on HEAD, as deliver does")
+			fs.Bool("run", false, "first run each check whose verdict it misses on HEAD; deliver runs only the public check")
 			fs.Bool("json", false, `print {"refusals": [...]}, each verdict the tree misses with its remedy (none where it is accepted), exit code 0: integrate's and release's read`)
 		},
 		run: runAccept,

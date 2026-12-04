@@ -4235,7 +4235,8 @@ def test_suite_under_the_target_passes_quietly(worktree, monkeypatch, capsys):
 
     assert run(worktree, "suite") == 0
     captured = capsys.readouterr()
-    assert all(line.startswith("Phase: ") for line in captured.err.splitlines())  # only phases
+    assert all(line.startswith(("Phase: ", "suite: ")) for line in captured.err.splitlines())  # phases, progress
+    assert any(line.startswith("suite: ") and "SUITE START" in line for line in captured.err.splitlines())
     assert "Suite time: 5.0 s (target 60 s, limit 120 s)" in captured.out
     tail = captured.out.split("Suite output (last lines):\n", 1)[1].split("Suite time:", 1)[0]
     assert "  3 passed" in tail and "test_sleepy" not in tail
@@ -4539,7 +4540,11 @@ def test_suite_without_keep_test_reports_keeps_nothing_and_prints_as_before(work
     without, kept = outputs
     line = f"Test reports kept in {tmp_path / 'kept'}: browser.xml, unit.xml\n"
     assert line in kept.out and kept.out.replace(line, "", 1) == without.out
-    assert kept.err == without.err
+
+    def steady(err: str) -> list[str]:  # the progress lines carry each run's own clock
+        return [text for text in err.splitlines() if not text.startswith("suite: ")]
+
+    assert steady(kept.err) == steady(without.err)
 
 
 @pytest.mark.spawns("contract: se's conftest writes the host's cpu and each test's start into se.xml "
@@ -4601,7 +4606,7 @@ def test_suite_setup_is_timed_apart_and_not_held_to_the_budget(worktree, monkeyp
 
     assert run(worktree, "suite") == 0
     captured = capsys.readouterr()
-    assert all(line.startswith("Phase: ") for line in captured.err.splitlines())  # only phases
+    assert all(line.startswith(("Phase: ", "suite: ")) for line in captured.err.splitlines())  # phases, progress
     assert "Setup time: 200.0 s (not budgeted)" in captured.out
     assert "  setup: 2 browsers ready" in captured.out
     assert "Suite time: 5.0 s (target 60 s, limit 120 s)" in captured.out
@@ -5151,6 +5156,60 @@ def fake_push(main_checkout, monkeypatch, accepted):
     monkeypatch.setattr(work_tickets, "run_git_push", run_git_push)
     monkeypatch.setattr(work_tickets, "wait", waits.append)
     return calls, waits, script
+
+
+@pytest.mark.parametrize("refusal", [
+    "suite: no verdict is recorded",
+    "cannot read the verdicts of topic: unreadable cache",
+])
+def test_push_refuses_a_missing_or_unreadable_suite_before_any_write(
+        main_checkout, fake_push, monkeypatch, capsys, refusal):
+    calls, _, _ = fake_push
+    reads = []
+    monkeypatch.setattr(work_tickets, "tree_refusals",
+                        lambda root, commit: reads.append(commit) or [refusal])
+    for name in ("fetch_whole_history", "push_gate", "guard_work_publication", "merge_current_base"):
+        monkeypatch.setattr(work_tickets, name, lambda *args: pytest.fail("push did work before refusing"))
+
+    assert work_tickets.main(["push", "topic", "--worktree", str(main_checkout)]) == 1
+    assert reads == ["refs/heads/topic"] and calls == []
+    error = capsys.readouterr().err
+    assert refusal in error and "work_tickets.py" in error and "suite --worktree" in error
+
+
+def test_push_quotes_the_suite_remedy_for_a_worktree_with_spaces(tmp_path, monkeypatch):
+    root = tmp_path / "work tree"
+    monkeypatch.setattr(work_tickets, "integration_branch", lambda root: "main")
+    monkeypatch.setattr(work_tickets, "tree_refusals",
+                        lambda root, commit: ["suite: no verdict is recorded"])
+
+    with pytest.raises(work_tickets.QueueError) as error:
+        work_tickets.push(root, "topic")
+    assert f'"{root}"' in str(error.value) if os.name == "nt" else f"'{root}'" in str(error.value)
+
+
+def test_push_does_not_require_a_public_verdict_before_its_public_check(
+        main_checkout, fake_push, monkeypatch):
+    calls, _, script = fake_push
+    script.append((0, ""))
+    monkeypatch.setattr(work_tickets, "tree_refusals",
+                        lambda root, commit: ["public-check: no verdict is recorded"])
+
+    assert work_tickets.main(["push", "topic", "--worktree", str(main_checkout)]) == 0
+    assert calls == [["-u", "origin", "topic"]]
+
+
+def test_push_preserves_the_integration_branch_status_exception(main_checkout, fake_push, monkeypatch):
+    calls, _, script = fake_push
+    script.append((0, ""))
+    monkeypatch.setattr(work_tickets, "tree_refusals",
+                        lambda *args: pytest.fail("the integration guard decides the status exception"))
+    checks = []
+    monkeypatch.setattr(work_tickets, "guard_push",
+                        lambda root, commit, integration=False: checks.append((commit, integration)))
+
+    assert work_tickets.main(["push", "main", "--worktree", str(main_checkout)]) == 0
+    assert checks == [("main", True)] and calls == [["-u", "origin", "main"]]
 
 
 @pytest.mark.parametrize("stderr, kind", [

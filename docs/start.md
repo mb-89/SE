@@ -151,9 +151,9 @@ checks with an older SE passes work the landing refuses; kern's retro #97 wrote 
 at `<se>` with the newest release of its remote, in one read of its tags, and prints one line;
 exit code 1 where it is older.
 
-- `work_tickets.py deliver`, `field-report --check` and `push` ask it first and refuse in a session
-  whose SE is older, naming both versions and the line that brings it current, before they read
-  GitHub or push anything.
+- `work_tickets.py deliver`, `field-report --check` and `push` refuse in a session whose SE is
+  older, naming both versions and the line that brings it current, before they read GitHub or
+  push anything. Delivery and a work-branch push first refuse a missing suite verdict.
 - The line for a git checkout of SE installs the newest release from any older SE, 13.x included,
   as only git and the release's own `bootstrap.sh` run:
   `git -C <se> fetch --depth 1 origin tag v<newest> && git -C <se> checkout v<newest> && bash

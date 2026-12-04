@@ -39,6 +39,10 @@
 - On Windows, create the isolated profile's `AppData\Local` before running PowerShell: a missing
   special folder makes its module cache relative to the working directory even when `LOCALAPPDATA`
   is set. Keep the matching roaming and local environment paths in the child's own profile.
+- An empty-HOME suite must still discover the machine's per-user Git: preserve its `LOCALAPPDATA`
+  for the runner; changing it to an empty folder hides Git from the Windows hand-off test.
+- Delivery must not call a helper that can run the suite, even after checking its verdict: the
+  verdict can disappear between reads. Give delivery a public-check-only path and fail closed.
 - A byte-stable recording and any note hashed by bytes need LF in `.gitattributes`; Windows checkout
   conversion otherwise changes every recorded line or the note's bless version.
 - Before a focused `uv run --no-sync` in a fresh worktree, check that its environment contains the
@@ -165,3 +169,7 @@
   the served root or `.`; a project keeps no `templates/` or pull request template.
 - Write a patch file with `git diff --output=<file>`, never PowerShell's `>`: Windows PowerShell
   writes UTF-16, and `git apply` then finds no valid patch.
+- Anchor an edit that appends a test on the enclosing function's last line, read first: anchoring on
+  an assert in its middle moves the function's remaining lines into the new test.
+- In PowerShell, `[IO.File]` calls resolve a relative path against the process's directory, not
+  `Set-Location`'s: pass absolute paths, or a replacement silently edits nothing.

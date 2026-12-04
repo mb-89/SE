@@ -12,7 +12,7 @@ import (
 )
 
 // The SE landings check with (docs/start.md "The SE landings check with"): `deliver` and
-// `field-report --check` ask it first and refuse in a session whose SE is older than the newest SE
+// `field-report --check` ask it before GitHub or writes and refuse in a session whose SE is older than the newest SE
 // release, the one every landing checks with, naming both versions and the one line that brings
 // it current, before they read GitHub or push anything (work_tickets.py `landings_se`, which `push`
 // still asks through `se landings-se`). The comparison is components/start's `LandingOf`, asked in
