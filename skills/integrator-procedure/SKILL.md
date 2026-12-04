@@ -65,7 +65,7 @@ order never drives a merge or a start.
 2. **Integrate** the validated pull request with `work_tickets.py integrate <pull request>` (and
    `--build-command` when the project declares one).
    - It merges into origin's newest integration branch on `land/<branch>`, checks the report, runs
-     the complete suite against its time budget (`[tests]` in `se.toml`,
+     the impact-selected suite and records its time (`[tests]` in `se.toml`,
      [Test budget](../../docs/tests.md#test-budget)) and regenerates.
    - It lands the result through a squash pull request ([Landing on main](../../docs/settings.md#landing-on-main)), then closes the work issue, cleans up
      and starts work.
@@ -88,8 +88,8 @@ order never drives a merge or a start.
      through the relay, run `--read-back` without that flag and it reads the description from the
      relay. Without the `Metrics:` line the read-back fails and closes nothing: update the body to
      step 2's and read back again.
-   - A suite the [Test budget](../../docs/tests.md#test-budget) refuses: escalate it to the worker
-     with the gate's remedy.
+   - A suite over its [Test budget](../../docs/tests.md#test-budget) is recorded, not refused;
+     fix the overrun.
    - Commits on the branch after the report's Branch tip are refused, named: escalate them to the
      worker to update the report in the pull request description, or include them with
      `--include-late <reason>` where
@@ -102,7 +102,7 @@ order never drives a merge or a start.
    - A `check` that fails on the landing pull request merges nothing and escalates; one that has
      not finished within the hour, or an integration branch that moved meanwhile, merges nothing:
      integrate again, which reuses the landing pull request.
-3. **Test and regenerate** through `integrate` using the complete suite and project commands
+3. **Test and regenerate** through `integrate` using the impact-selected suite and project commands
    declared by `AGENTS.md` (where a pin moves, see
    [suite at a moved pin](../../guidance/work/delivery/03-suite-at-a-moved-pin.md)); fix only integration breakage.
 4. **Land** through `integrate`, which pushes the landing branch after the checks pass, the

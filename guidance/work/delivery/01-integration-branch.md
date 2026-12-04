@@ -56,7 +56,7 @@ branch that would fail at landing fails before it leaves the machine, and its wo
 - A tree is acceptable where a passing suite and, unless `se.toml` sets `public_check = false`,
   a passing public check are recorded on exactly it.
 - The suite is `work_tickets.py suite`: the checks of the tree that are no tests (`se.toml`
-  `[tests.checks]`), then the complete suite and the suites beside it, the Go tests among them.
+  `[tests.checks]`), then the impact-selected tests and suites beside them, the Go tests among them.
   It records its verdict on the tree of the commit it ran on, where the checkout holds exactly
   that commit; a failure records a failure, and a suite over its
   [budget](../../../docs/tests.md#test-budget) passes, its time recorded.
@@ -89,7 +89,7 @@ the verdict, through the same landing ([docs/tests.md "Landing without CI"](../.
 
 - The mode is chosen once, by that setting; se never infers it from the host's answer, and with
   it off every landing waits for `check` as above.
-- `integrate` runs the complete suite, the project's checks and the public check on exactly the
+- `integrate` runs the impact-selected suite, the project's checks and the public check on exactly the
   tree it lands, then writes the commit status `se integrator verdict` on that commit through the
   host's API: the tree, the suite's hash and the result. It lands, by squash or fast-forward,
   only once that status is accepted.

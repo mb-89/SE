@@ -4379,7 +4379,7 @@ def suite_selection(root: Path, full: bool, command: list[str]):
                 (root / path).read_text(encoding="utf-8", errors="replace"))
     go = {package: selector.go_literals(texts) for package, texts in go_texts.items()}
     return selector.select(base, changed, sources, go, selection_rules(root),
-                           settings_changed=tests_settings_changed(root, changed))
+                           full=tests_settings_changed(root, changed))
 
 
 def selection_rules(root: Path):
@@ -4400,15 +4400,42 @@ def selection_rules(root: Path):
         {k: tuple(v) for k, v in mapped["fixtures"].items()})
 
 
-def tests_settings_changed(root: Path, changed: set[str]) -> bool:
-    """Whether se.toml's `[tests]` differs from the integration branch's; true where it cannot be read."""
-    if "se.toml" not in changed:
-        return False
+def base_tests_settings(root: Path) -> dict | None:
+    """The integration branch's [tests], or None if it cannot be read."""
     shown = run_git(root, "show", f"{integration_ref(root)}:se.toml")
+    if shown.returncode != 0:
+        return None
     try:
-        return tomllib.loads(shown.stdout).get("tests") != se_table(root, "tests")
+        tests = tomllib.loads(shown.stdout).get("tests", {})
     except tomllib.TOMLDecodeError:
-        return True
+        return None
+    return tests if isinstance(tests, dict) else None
+
+
+def tests_settings_changed(root: Path, changed: set[str]) -> str:
+    """The pytest selection setting that changed, or why its base cannot be read."""
+    if "se.toml" not in changed:
+        return ""
+    before = base_tests_settings(root)
+    if before is None:
+        return "se.toml [tests] on the integration branch cannot be read"
+    after = se_table(root, "tests")
+    for key in ("command", "setup", "selection"):
+        if before.get(key) != after.get(key):
+            return f"se.toml [tests] {key} changed"
+    return ""
+
+
+def changed_beside_suites(root: Path, changed: tuple[str, ...]) -> set[str] | None:
+    """Beside declarations changed since the integration branch; None where their base is unknown."""
+    if "se.toml" not in changed:
+        return set()
+    before = base_tests_settings(root)
+    after = se_table(root, "tests").get("beside", {})
+    if before is None or not isinstance(before.get("beside", {}), dict) or not isinstance(after, dict):
+        return None
+    old = before.get("beside", {})
+    return {name for name in old.keys() | after.keys() if old.get(name) != after.get(name)}
 
 
 def selected_beside(suites: tuple[BesideSuite, ...], selection) -> dict[str, str]:
@@ -5186,9 +5213,18 @@ def suite_against_base(root: Path, budget: "SuiteBudget", tier_of, commit: str |
     if spawns:
         print(spawns)
     skipped = beside_to_skip(root, budget.beside, full)
+    changed_beside = changed_beside_suites(root, selection.changed)
     if not selection.everything:
         skipped.update(selected_beside(budget.beside, selection))
-    ran = [time_beside(root, suite, selection, resume=not full) for suite in budget.beside
+    if changed_beside is None:
+        skipped.clear()
+    else:
+        for name in changed_beside:
+            skipped.pop(name, None)
+    ran = [time_beside(root, suite,
+                       None if changed_beside is None or suite.name in changed_beside else selection,
+                       resume=not full and changed_beside is not None and suite.name not in changed_beside)
+           for suite in budget.beside
            if suite.name not in skipped]
     skipped.update({run.suite.name: run.skipped for run in ran if run.skipped})
     beside = [run for run in ran if not run.skipped]

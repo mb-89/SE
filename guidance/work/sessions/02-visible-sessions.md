@@ -15,6 +15,7 @@ session list."
   inside a chat or a workflow.
 - The role that starts them never blocks on them: it starts them, says who does what, and ends the
   turn. No blocking waits (`read_agent` with `wait`, polling loops, `Start-Sleep`).
+- Every started session reports back to its starter as [Session messages](01-session-messages.md) says.
 - Where a host has no way to start a session, the role files or queues the work, or gives the
   person the line that starts it; it never runs the work in-chat.
 - **The effort ceiling**: no session starts another at an effort above its own. The owner: "I

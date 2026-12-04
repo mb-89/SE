@@ -12,7 +12,7 @@ The hand-off steps that land a pull request, by hand:
     `integrate <pull request> --pr-description <file> --issue-body <file> --branch <its head
     branch>`. Where kern's relay serves the checkout, run `integrate <pull request>` alone: it
     reads the pull request and its work issue from the relay, no file.
-  - It checks the report, merges on `land/<branch>`, runs the complete suite, the checks and
+  - It checks the report, merges on `land/<branch>`, runs the impact-selected suite, the checks and
     the public check, releases, pushes `land/<branch>` and prints the landing plan.
   - Its refusals (late commits, a failed check) are those with `gh`; `--include-late <reason>`
     states why late commits are included.
