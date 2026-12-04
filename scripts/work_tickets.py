@@ -6648,11 +6648,19 @@ def tree_of(root: Path, commit: str) -> str:
 def onto_integration_branch(root: Path, target: str, command: str = "integrate") -> None:
     """Put the checkout on the integration branch `target` before a landing reads anything: a
     checkout detached at origin's `target` (a cloud session's source checkout comes up so, with
-    the local branch behind it) switches to `target` and fast-forwards it there; any other
-    branch, or a `target` that cannot fast-forward, is refused with the one instruction, named
-    after `command`."""
+    the local branch behind it) switches to `target` and fast-forwards it there; a checkout an
+    interrupted integrate left on its landing branch goes back to `target` (abandon_landing), so
+    the rerun resumes; any other branch, or a `target` that cannot fast-forward, is refused with
+    the one instruction, named after `command`."""
     here = current_branch(root)
     if here == target:
+        return
+    if (command == "integrate" and here and here.startswith(LANDING_PREFIX)
+            and not here.startswith(RELEASE_LANDING)):
+        # An interrupted integrate left its own landing branch checked out; the rerun rebuilds it
+        # from the newest base and reuses its landing pull request, so nothing on it is lost.
+        abandon_landing(root, target, here)
+        print(f"Interrupted landing: left {here} for {target}; integrating again from there")
         return
     instruction = (f"run git -C {root} switch {target} && git -C {root} merge --ff-only "
                    f"origin/{target}, or set project.integration_branch in se.toml")
@@ -6944,6 +6952,9 @@ def landing_actions(root: Path, door: GitHub, landing: str, target: str, base: s
                 "tree. Integrate again, which merges the newest integration branch and reuses the "
                 "pull request"
             )
+        # The same wait a fast-forward makes (push_landing): a second run of the check on the
+        # head, still running or failed, merges nothing.
+        wait_for_every_check(door, str(arguments["expectedHeadSha"]), url)
         merged = door.squash(number, str(arguments["expectedHeadSha"]),
                              str(arguments["commit_title"]), str(arguments["commit_message"]))
         read = door.pull(number, MERGE_CONFIRMATION.format(number=number))

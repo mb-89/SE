@@ -2095,13 +2095,13 @@ def test_integrate_lands_through_a_squash_pull_request_after_waiting_for_check(
     landing = f"land/{branch}"
     title = f"Integrate {branch} (work issue #5, PR #7)"  # without a public check
     assert [call[0] for call in github.calls] == [
-        "open_pull", "create_pull", "check_run", "check_run", "check_run", "squash", "pull",
-        "comment", "close_pull"]
+        "open_pull", "create_pull", "check_run", "check_run", "check_run", "check_runs_named",
+        "squash", "pull", "comment", "close_pull"]
     assert github.calls[1] == ("create_pull", landing, "main", title)
     pull = github.pulls[0]
     assert without_verdict(pull["body"]) == LANDING_BODY  # a link to the work pull request, whose description is the report
     assert waits == [30, 30]  # two polls before the run completed
-    _, number, sha, squash_title, message = github.calls[5]
+    _, number, sha, squash_title, message = github.calls[6]
     assert (number, squash_title, message) == (20, title, "Release-kind: minor")
     assert squashed_onto_origin(main_checkout, commit)
     body = git_run(main_checkout, "log", "-1", "--format=%B", check=True).stdout
@@ -2482,6 +2482,24 @@ def test_a_failed_second_run_of_the_check_pushes_nothing(main_checkout, monkeypa
     assert origin_main(main_checkout) == base
 
 
+def test_a_squash_landing_merges_nothing_while_another_run_of_the_check_failed(
+        main_checkout, github):
+    """SE, 4 Dec: the squash landing waited only for the required check's latest run and then
+    merged; it waits for every run of the check on the landing commit, as the fast-forward does."""
+    base = origin_main(main_checkout)
+    actions = work_tickets.landing_actions(main_checkout, github, "land/feature/worker", "main",
+                                           base, "owner/repo")
+    actions["open_pull"]({"title": "Integrate feature/worker", "body": "landing"}, "")
+    github.runs = [[{"id": 1, "status": "completed", "conclusion": "success"},
+                    {"id": 2, "status": "completed", "conclusion": "failure", "html_url": "run/2"}]]
+    squash = {"pullNumber": 20, "expectedHeadSha": "a" * 40, "commit_title": "Integrate",
+              "commit_message": "Release-kind: minor"}
+    with pytest.raises(work_tickets.QueueError, match="concluded failure .run/2."):
+        actions["squash"](squash, "")
+    assert ("check_runs_named", "a" * 40, "check") in github.calls
+    assert "squash" not in [call[0] for call in github.calls]
+
+
 def test_a_push_refused_while_check_runs_is_waited_on_never_answered_with_a_rule_change(
         tmp_path, monkeypatch):
     """Without a door to wait on, the push retries as for a transient refusal; when it gives
@@ -2795,8 +2813,8 @@ def test_without_ci_a_landing_lands_on_a_green_local_run(main_checkout, monkeypa
     commit = work_tickets.integrate(main_checkout, 7, None, None)
 
     assert [call[0] for call in github.calls] == [
-        "create_status", "open_pull", "create_pull", "statuses", "squash", "pull", "comment",
-        "close_pull"]
+        "create_status", "open_pull", "create_pull", "statuses", "check_runs_named", "squash",
+        "pull", "comment", "close_pull"]
     _, sha, state, context, description = github.calls[0]
     squashed = next(call for call in github.calls if call[0] == "squash")[2]
     tree = git_run(main_checkout, "rev-parse", f"{sha}^{{tree}}", check=True).stdout.strip()
@@ -3104,6 +3122,7 @@ def test_integrate_runs_its_plan_and_close_out_as_one_call_through_kerns_relay(
         ("list_issues", None),  # the pause search on the tracker
         ("list_pull_requests", None), ("create_pull_request", None),
         ("pull_request_read", "get_check_runs"), ("pull_request_read", "get_check_runs"),
+        ("pull_request_read", "get_check_runs"),  # every run of check on the head, before the squash
         ("merge_pull_request", None), ("pull_request_read", "get"),  # the squash, read back
         ("pull_request_read", "get"),  # the landing description, for its metrics line
         ("add_issue_comment", None), ("update_pull_request", None),  # the work pull request
@@ -3324,6 +3343,33 @@ def test_integrate_refuses_a_checkout_with_tracked_changes_naming_them_and_keeps
     assert github.calls == []
     assert tracked.read_text(encoding="utf-8") == "changed by a tool\n"
     assert work_tickets.current_branch(main_checkout) == "main"
+
+
+def test_integrate_resumes_a_landing_an_interruption_left_checked_out(main_checkout, capsys):
+    """SE, 4 Dec: after an interrupted landing, rerunning integrate resumes from the landing
+    branch, without anyone putting the main checkout back by hand; any other branch, a release's
+    landing among them, is still refused."""
+    landing = "land/feature/worker"
+    git_ok("-C", str(main_checkout), "switch", "-q", "-c", landing)
+    half = main_checkout / "half-done.txt"
+    half.write_text("the landing's own commit\n", encoding="utf-8")
+    git_ok("-C", str(main_checkout), "add", "half-done.txt")
+    git_ok("-C", str(main_checkout), "-c", "user.name=Owner", "-c", "user.email=owner@example.invalid",
+           "commit", "-q", "-m", "Half a landing")
+    half.write_text("the landing's own unfinished write\n", encoding="utf-8")
+
+    work_tickets.onto_integration_branch(main_checkout, "main")
+
+    assert f"Interrupted landing: left {landing} for main" in capsys.readouterr().out
+    assert work_tickets.current_branch(main_checkout) == "main"
+    assert not half.exists()
+    assert git_run(main_checkout, "rev-parse", "--verify", landing).returncode != 0
+    for other in ("land/release-v9.0.0", "feature/other"):
+        git_ok("-C", str(main_checkout), "switch", "-q", "-c", other)
+        with pytest.raises(work_tickets.QueueError, match="is not on the integration branch main"):
+            work_tickets.onto_integration_branch(main_checkout, "main")
+        assert work_tickets.current_branch(main_checkout) == other
+        git_ok("-C", str(main_checkout), "switch", "-q", "main")
 
 
 def test_integrate_moves_a_detached_checkout_onto_the_integration_branch(
@@ -6186,7 +6232,9 @@ def test_a_rehearsal_lands_on_its_scratch_branch_through_the_relay_after_a_slow_
     assert [tool for tool, _ in session.asked] == [
         "list_pull_requests",  # the read before the local phase
         "list_issues",  # the pause search, the first step after the gap
-        "list_pull_requests", "create_pull_request", "pull_request_read", "merge_pull_request",
+        "list_pull_requests", "create_pull_request", "pull_request_read",
+        "pull_request_read",  # every run of the check on the head, as a fast-forward waits for
+        "merge_pull_request",
         "pull_request_read", "pull_request_read"]  # the squash read back, then the rehearsal's own
     assert waits == [30, 30, 15]  # the forced gap, said every 30 s
     assert session.asked[3][1]["base"] == "rehearsal" and session.asked[3][1]["head"] == "rehearse/rehearsal"

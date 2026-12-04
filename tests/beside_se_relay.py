@@ -403,7 +403,9 @@ def test_integrate_lands_a_pull_request_end_to_end_through_the_relay(
         assert answered == [
             "pull_request_read get", "issue_read get", "issue_read get_comments",  # the reads
             "list_issues", "list_pull_requests", "create_pull_request",  # after the push
-            "pull_request_read get_check_runs", "merge_pull_request", "pull_request_read get",
+            "pull_request_read get_check_runs",
+            "pull_request_read get_check_runs",  # every run of check on the head, before the squash
+            "merge_pull_request", "pull_request_read get",
             "pull_request_read get",  # the landing description, for its metrics line
             "add_issue_comment", "update_pull_request", "add_issue_comment",  # the close-out
             "issue_read get_labels", "issue_write update",  # out of progress
