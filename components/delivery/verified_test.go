@@ -17,8 +17,8 @@ import (
 
 const workBranch = "feature/worker"
 
-// Nothing is pushed, to any branch, without a passing suite and public check recorded on exactly
-// the tree pushed (the one acceptance): `accept`, the step CI's check job runs after the suite,
+// Landing needs a passing suite and public check recorded on exactly the tree:
+// `accept`, the step CI's check job runs after the suite,
 // names each verdict a tree misses, and says when it carries all.
 func TestAcceptNamesWhatATreeMissesAndSaysWhenItCarriesAll(t *testing.T) {
 	f := newFixture(t, "")
@@ -366,6 +366,7 @@ func TestGuardPushRefusesAnUnacceptedTreeAndLetsAnAcceptedOneThrough(t *testing.
 	if code != 1 || !strings.Contains(errs, "Refusing to push "+head) || !strings.Contains(errs, "suite: no verdict is recorded") {
 		t.Fatalf("an unaccepted push exits %d: %s", code, errs)
 	}
+
 	f.accepted(head)
 	for _, args := range [][]string{{"guard-push", "--worktree", f.root, head}, {"guard-push", "--integration", "--worktree", f.root, head}} {
 		if code, out, errs := f.run(args...); code != 0 || out != "" {
@@ -374,6 +375,27 @@ func TestGuardPushRefusesAnUnacceptedTreeAndLetsAnAcceptedOneThrough(t *testing.
 	}
 	if code, _, _ := f.run("guard-push", "--worktree", f.root); code != 2 {
 		t.Fatalf("guard-push without a commit exits %d, want the usage error's 2", code)
+	}
+}
+
+func TestPublicationNeedsPublicCheckButLandingNeedsSuite(t *testing.T) {
+	f := newFixture(t, "")
+	head := f.commit(map[string]string{"work.txt": "work"}, "Change work.txt")
+	if code, _, errs := f.run("guard-push", "--publication", "--worktree", f.root, head); code != 1 || !strings.Contains(errs, "public-check: no verdict") {
+		t.Fatalf("publication without public check exits %d: %s", code, errs)
+	}
+	f.record(delivery.PublicCheckVerdict, head, true)
+	if code, _, errs := f.run("guard-push", "--publication", "--worktree", f.root, head); code != 0 {
+		t.Fatalf("publication without suite exits %d: %s", code, errs)
+	}
+	for _, args := range [][]string{
+		{"guard-push", "--worktree", f.root, head},
+		{"accept", "--worktree", f.root},
+		{"verified", "refs/heads/land/topic", head, "--worktree", f.root},
+	} {
+		if code, _, errs := f.run(args...); code != 1 || !strings.Contains(errs, "suite: no verdict") || !strings.Contains(errs, "docs/tests.md") {
+			t.Fatalf("%v exits %d: %s", args, code, errs)
+		}
 	}
 }
 

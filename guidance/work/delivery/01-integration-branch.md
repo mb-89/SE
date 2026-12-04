@@ -48,10 +48,8 @@ what landed.
 
 ### One acceptance
 
-One function decides whether a tree is acceptable on the integration branch: `Acceptance` in
-`components/delivery/acceptance.go`. `deliver`, every `push`, se's pre-push hook (`work_tickets.py
-verified`), `integrate` and CI's `check` job (`work_tickets.py accept`) call it unchanged, so a
-branch that would fail at landing fails before it leaves the machine, and its worker fixes it.
+`Acceptance` in `components/delivery/acceptance.go` decides whether a tree can land. Publishing a
+work branch is separate: it needs the public check, not a suite verdict.
 
 - A tree is acceptable where a passing suite and, unless `se.toml` sets `public_check = false`,
   a passing public check are recorded on exactly it.
@@ -61,15 +59,12 @@ branch that would fail at landing fails before it leaves the machine, and its wo
   that commit; a failure records a failure, and a suite over its
   [budget](../../../docs/tests.md#test-budget) passes, its time recorded.
 - `se public-check --rev <commit>` records its verdict on that commit's tree; `push` runs it.
-- Every branch is held to it: a work branch, a landing branch and the integration branch alike.
-  The refusal names the commit, each missing verdict and its remedy; nothing is pushed.
-- `deliver` and `push` never run the suite: a push takes seconds. Both refuse a work branch
-  without a passing suite verdict before their other gates, naming `work_tickets.py suite
-  --worktree <checkout>`; after a merge they check the merged tree again. `deliver` runs only the
-  public check it misses. An integration-branch push keeps its accepted-status exception.
+- Landing and integration branches need acceptance; the refusal names each missing verdict and its
+  remedy. `deliver` and work-branch `push` require the public check but never run the suite.
+  An integration-branch push keeps its accepted-status exception.
   `accept --run` runs whatever the tree misses, the suite among them.
-- `integrate` runs the suite on the landing branch and refuses to push it without both verdicts,
-  and reads the squash commit back only with that tree.
+- `integrate` reads exact-tree suite evidence or a matching CI result and refuses to push without
+  both verdicts; it never starts a suite automatically. It reads the squash commit back only with that tree.
 - CI's `check` job runs the suite and then `accept` on the tree it checked: the safety net.
 - No check runs only in CI: `deliver` and `integrate` run each check of CI's `check` job too,
   the API-surface proof and the issue rule among them, before the suite. `work_tickets.py`
@@ -89,7 +84,7 @@ the verdict, through the same landing ([docs/tests.md "Landing without CI"](../.
 
 - The mode is chosen once, by that setting; se never infers it from the host's answer, and with
   it off every landing waits for `check` as above.
-- `integrate` runs the impact-selected suite, the project's checks and the public check on exactly the
+- `integrate` requires the recorded suite, runs the project's checks and the public check on exactly the
   tree it lands, then writes the commit status `se integrator verdict` on that commit through the
   host's API: the tree, the suite's hash and the result. It lands, by squash or fast-forward,
   only once that status is accepted.

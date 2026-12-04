@@ -166,7 +166,7 @@ directory = "components"
 # repository. Their agreement test runs SE's Python fleet check and retro count beside the Go ones.
 [tests.beside.go-components]
 setup = ["uv", "run", "python", "../scripts/se_modules.py", "sync", "kern"]
-command = ["go", "test", "-vet=off", "./..."]
+command = ["go", "test", "-timeout=0", "-vet=off", "./..."]
 directory = "components"
 target_seconds = 30
 limit_seconds = 60

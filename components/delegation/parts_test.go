@@ -90,7 +90,9 @@ func TestTwoFeaturesOnOnePartAreTwoIssuesWithNoAttachComment(t *testing.T) {
 func TestFilingRefusesAMissingOrUnknownPartAndLabelsAFix(t *testing.T) {
 	hub := newFakeHub(func() time.Time { return hubNow })
 	hub.labels["part:queue"] = "the work queue"
-	if code, _, errs := fileOn(t, hub, "no-part"); code != 1 || !strings.Contains(errs, "give --part <name>") {
+	if code, _, errs := fileOn(t, hub, "no-part"); code != 1 || !strings.Contains(errs, "give --part <name>") ||
+		!strings.Contains(errs, `work_tickets.py part list --worktree <checkout> [--repo <repo>]`) ||
+		!strings.Contains(errs, `work_tickets.py part add <name> --says "<what it is>" --worktree <checkout> [--repo <repo>]`) {
 		t.Fatalf("without --part: %d %q", code, errs)
 	}
 	if code, _, errs := fileOn(t, hub, "odd-part", "--part", "nonesuch"); code != 1 || !strings.Contains(errs, "has no part nonesuch (its parts: queue)") {

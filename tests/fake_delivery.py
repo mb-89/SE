@@ -120,10 +120,12 @@ def delivery_verdict(invocation: Invocation) -> Answer:
     commit = given.get("--rev", "HEAD") if lead == "accept" else words[-1]
     try:
         sha = verdicts.git(root, "rev-parse", "--verify", "--quiet", f"{commit}^{{commit}}")
-        refusals = [verdicts.refusal(
-            root, "suite", sha, f"check out {sha[:12]} clean and run work_tickets.py suite --worktree "
-            "<checkout> until it passes (deliver and push never run it), then push again; there is no other way past",
-            verdicts.resolved_versions(root))]  # the suite's verdict is keyed by them, as in Go
+        refusals = []
+        if lead != "guard-push" or "--publication" not in words:
+            refusals.append(verdicts.refusal(
+                root, "suite", sha, f"check out {sha[:12]} clean and run work_tickets.py suite --worktree "
+                "<checkout> until it passes (deliver and push never run it), then push again; there is no other way past",
+                verdicts.resolved_versions(root)))
         if work_tickets.public_check_enabled(root):
             refusals.append(verdicts.refusal(
                 root, "public-check", sha, f"run se public-check --repo <checkout> --rev {sha[:12]} until "

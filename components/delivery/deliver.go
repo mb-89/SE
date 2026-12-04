@@ -52,11 +52,6 @@ func runDeliver(ctx context.Context, c *call) error {
 	if err != nil {
 		return err
 	}
-	out := NewFeedback(c.stderr)
-	out.Phase("the suite's verdict on HEAD")
-	if err := requireSuite(ctx, root); err != nil {
-		return err
-	}
 	if err := landingsSE(ctx, c.stderr, root, "deliver"); err != nil {
 		return err
 	}
@@ -108,8 +103,7 @@ func deliveryNotice(pr int, branch string) (string, error) {
 	return strings.TrimRight(text, "\n"), nil
 }
 
-// deliver merges current main, refuses at once where the merged tree has no passing suite verdict
-// (it never runs the suite), checks the field report against it, runs the public check where it
+// deliver merges current main, checks the field report against it, runs the public check where it
 // misses, pushes, and opens or updates the pull request whose description carries the report:
 // its number. No issue is filed; without an issue snapshot the report must declare an authorized
 // fix (work_tickets.py `deliver`).
@@ -143,10 +137,6 @@ func deliver(ctx context.Context, c *call, root string) (int, error) {
 		}
 	}
 	if err := mergeCurrentMain(ctx, c, root, branch); err != nil {
-		return 0, err
-	}
-	out.Phase("the suite's verdict on the merged tree")
-	if err := requireSuite(ctx, root); err != nil {
 		return 0, err
 	}
 	if _, err := os.Stat(file); snapshot != nil && err != nil {
@@ -222,19 +212,20 @@ func deliver(ctx context.Context, c *call, root string) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	door, err := deliveryDoor(ctx, root)
+	var door *pullDoor
+	err = out.Ticking("deliver", "waiting for the core", 30*time.Second, func() error {
+		var doorErr error
+		door, doorErr = deliveryDoor(ctx, root)
+		return doorErr
+	})
 	if err != nil {
 		return 0, err
 	}
 	if err := runDeliveryAcceptance(ctx, root, out, c.stdout); err != nil {
 		fmt.Fprintf(c.stderr, "error: %s\n", strings.TrimSpace(err.Error()))
-		return 0, refuse("the one acceptance refused HEAD (its reasons above); nothing was pushed")
+		return 0, refuse("publication checks refused HEAD (reasons above); nothing was pushed")
 	}
-	integration, err := IntegrationBranch(root)
-	if err != nil {
-		return 0, err
-	}
-	fmt.Fprintf(c.stdout, "Accepted: HEAD carries the verdicts the integration branch %s needs\n", integration)
+	fmt.Fprintln(c.stdout, "Publication checks passed; landing acceptance is separate")
 	// Its own push is no late one: the tip it delivers is recorded first, and put back where the
 	// delivery fails.
 	work := filepath.Join(root, ".se", "work")
@@ -564,7 +555,7 @@ type Core interface {
 // coreFor is the core that serves root's checkout (kernRoot), started where none runs, as `se
 // start` starts it, with the binary deliver runs in: nil where the checkout has none to serve or
 // the core does not come up; a test sets it.
-var coreFor = func(_ context.Context, root string) Core {
+var coreFor = func(ctx context.Context, root string) Core {
 	abs, err := filepath.Abs(root)
 	if err != nil {
 		return nil
@@ -577,8 +568,21 @@ var coreFor = func(_ context.Context, root string) Core {
 		if err := startCore(served); err != nil {
 			return nil
 		}
-		if status, err := kernhost.WaitRunning(kernhost.Wall{}, served, coreStartWait); err != nil || status.State != kernhost.StateRunning {
-			return nil
+		ticker := time.NewTicker(100 * time.Millisecond)
+		defer ticker.Stop()
+		for {
+			status, err := kernhost.AskStatus(kernhost.Wall{}, served)
+			if err != nil || status.Died != "" {
+				return nil
+			}
+			if status.State == kernhost.StateRunning {
+				break
+			}
+			select {
+			case <-ctx.Done():
+				return nil
+			case <-ticker.C:
+			}
 		}
 	}
 	return mcp.Host{Root: served}
@@ -589,9 +593,6 @@ func coreRuns(root string) bool {
 	status, err := kernhost.AskStatus(kernhost.Wall{}, root)
 	return err == nil && status.State == kernhost.StateRunning
 }
-
-// coreStartWait bounds the wait for a core deliver started: its start places SE's components.
-const coreStartWait = 60 * time.Second
 
 // startCore starts the core in the checkout at root, detached, as `se start` does: this binary's
 // `serve`, the core's own spans, served from SE's folder as its home, so a project that keeps no
@@ -611,11 +612,6 @@ var startCore = func(root string) error {
 type Leaser interface {
 	Lease(session string, end bool) error
 }
-
-// pullWait bounds the call that writes the pull request: beyond the GitHub component's own wait
-// for the session's step on the relay (its step-wait, 60 minutes), so the component's refusal
-// arrives first.
-const pullWait = 65 * time.Minute
 
 // fillCommand is the core's command that writes the pull request's description: the templates
 // component's fill (components/template), which fills the field report, asks the template
@@ -671,9 +667,7 @@ func (d *pullDoor) write(ctx context.Context, out *Feedback, remote, branch, bas
 		}
 		defer func() { _ = leaser.Lease(session, true) }()
 	}
-	asked, cancel := context.WithTimeout(ctx, pullWait)
-	defer cancel()
-	answer, err := d.core.Call(asked, fillCommand, args)
+	answer, err := d.core.Call(ctx, fillCommand, args)
 	if err == nil && answer.Error != "" {
 		err = errors.New(answer.Error)
 	}

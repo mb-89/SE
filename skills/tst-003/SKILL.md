@@ -21,8 +21,8 @@ waits on gives feedback within one second.
     suite beside over its own and a test's own measurement over its budget pass and are recorded
     (the metrics line); the overhaul's facts collect them and turn the slowest into work.
   - se: failures and warnings still refuse. No test asserts a duration
-    (`tests/test_no_clock_assertions.py`); the per-test time bound is a hang guard. Feedback within
-    a second, by judgment.
+    (`tests/test_no_clock_assertions.py`). Tests have no deadline; an observer stops a stalled run.
+    Feedback within a second, by judgment.
   - Go line (frozen): `spec/budgets.yaml`, interactive and batch command classes, and answers from
     the daemon's snapshot.
 - **Related:** tst-002

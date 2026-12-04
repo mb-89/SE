@@ -61,7 +61,7 @@ func fileWorkIssue(ctx context.Context, env Env, w workFiling) (string, error) {
 		return "", refuse("file needs a title, the ticket's name and its branch")
 	}
 	if w.part == "" && !w.notReady {
-		return "", refuse("file %s: every work issue is on exactly one part: give --part <name>, one of `work_tickets.py part list`; an issue that needs two parts is two issues, the one natively blocked by the other (work model, \"Atomic issues, batched boxes\")", strings.TrimSpace(w.title))
+		return "", refuse("file %s: every work issue is on exactly one part: give --part <name>, one of `work_tickets.py part list --worktree <checkout> [--repo <repo>]`; if none exists, add one per existing code component with `work_tickets.py part add <name> --says \"<what it is>\" --worktree <checkout> [--repo <repo>]`; an issue that needs two parts is two issues, the one natively blocked by the other (work model, \"Atomic issues, batched boxes\")", strings.TrimSpace(w.title))
 	}
 	if w.part != "" {
 		if _, err := checkedPartName("file", w.part); err != nil {
@@ -332,7 +332,7 @@ func readDrafts(listing string) ([]workFiling, error) {
 		}
 		part, isText := o.Get("part").(string)
 		if !isText || strings.TrimSpace(part) == "" {
-			return nil, refuse("%s needs its part, the one part the issue is on (`work_tickets.py part list`)", where)
+			return nil, refuse("%s needs its part, the one part the issue is on (`work_tickets.py part list --worktree <checkout> [--repo <repo>]`)", where)
 		}
 		d.part = part
 		if o.Has("fix") {

@@ -5004,7 +5004,7 @@ def test_se_declares_its_go_components_beside_its_python_suite_on_kern_at_its_pi
     assert new_library.command[-1] == "tests/beside_new_library.py"
     assert new_library.target_seconds < new_library.limit_seconds < budget.limit_seconds
     assert (go_components.name, go_components.command, go_components.directory) == (
-        "go-components", ["go", "test", "-vet=off", "./..."], "components")  # go-vet is its own check
+        "go-components", ["go", "test", "-timeout=0", "-vet=off", "./..."], "components")  # go-vet is its own check
     assert go_components.setup == ["uv", "run", "python", "../scripts/se_modules.py", "sync", "kern"], "kern is placed first"
     assert go_components.target_seconds < go_components.limit_seconds < budget.limit_seconds
     assert all(suite.paths is None for suite in budget.beside)

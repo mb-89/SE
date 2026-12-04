@@ -101,8 +101,6 @@ type RESTGet func(ctx context.Context, address, token string) (status int, body 
 var restGet RESTGet = httpGet
 
 func httpGet(ctx context.Context, address, token string) (int, []byte, error) {
-	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
-	defer cancel()
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
 	if err != nil {
 		return 0, nil, err
