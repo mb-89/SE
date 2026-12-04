@@ -1335,14 +1335,18 @@ def test_runs_git_and_a_child(shared_fake_git, tmp_path):
 
 @pytest.mark.spawns("entry: tests/conftest.py as the plugin of a planted suite, whose refusal fires at a "
                     "fixture's teardown in a session of its own")
-def test_a_test_that_runs_git_through_the_state_file_and_starts_no_child_is_refused(tmp_path: Path) -> None:
+def test_a_test_that_runs_git_through_the_state_file_and_starts_no_child_is_refused(tmp_path: Path, monkeypatch) -> None:
     """tests/conftest.py `shared_fake_git`: the state file is for a test whose child processes run
     git; one that ran git through it and started none fails at its teardown, naming the test and
     the fake in memory, while one that also starts a child passes."""
     (tmp_path / "pytest.ini").write_text("[pytest]\n", encoding="utf-8")
     (tmp_path / "test_planted.py").write_text(PLANTED_STATE_FILE_TESTS, encoding="utf-8")
     tests = ROOT / "tests"
-    environment = child_environment.environment({"PYTHONPATH": os.pathsep.join([str(tests), os.environ.get("PYTHONPATH", "")])})
+    monkeypatch.delenv("SE_TEST_DOOR", raising=False)
+    environment = child_environment.environment({
+        "PYTHONPATH": os.pathsep.join([str(tests), os.environ.get("PYTHONPATH", "")]),
+        "SE_TEST_DOOR": ROOT,
+    })
     result = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "-p", "conftest",
                              "test_planted.py"], cwd=tmp_path, env=environment, capture_output=True,
                             text=True, check=False, timeout=60)

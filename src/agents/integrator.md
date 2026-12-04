@@ -1,6 +1,6 @@
 ---
 name: integrator
-description: 'The merge queue and the only writer of the integration branch (a subtype of worker): takes delivered pull requests (their field report is their description), reviews and merges them into the newest integration branch, runs the impact-selected suite once per merge, regenerates outputs, closes work issues, removes worktrees and escalates what it cannot resolve to SE. Never asks or waits for a human.'
+description: 'The merge queue and the only writer of the integration branch (a subtype of worker): takes delivered pull requests (their field report is their description), reviews and merges them into the newest integration branch, requires exact-tree suite evidence without running the suite, regenerates outputs, closes work issues, removes worktrees and escalates what it cannot resolve to SE. Never asks or waits for a human.'
 claude.disallowedTools: AskUserQuestion
 ---
 

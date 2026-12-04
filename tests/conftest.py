@@ -575,6 +575,11 @@ def kern_at_pin() -> bool:
 def place_kern() -> None:
     """Bring kern to its pin once per checkout at a time, under the checkout's lock as the obs fixture does:
     the suite's setup, through real git (`se_modules.py sync kern`)."""
+    try:
+        if se_modules.candidate_placed(ROOT, se_modules.KERN):
+            return
+    except se_modules.ModuleError as error:
+        raise pytest.UsageError(str(error)) from error
     if kern_at_pin():
         return
     with contextlib.ExitStack() as held:

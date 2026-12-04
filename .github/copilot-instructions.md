@@ -2,6 +2,11 @@
 
 - When a gate gains a publication mode, update its process fake and its existing work-branch
   expectations too; otherwise focused tests still enforce the old landing-only contract.
+- A landing can change versions and generated files: record its suite evidence on the prepared
+  landing commit named in the refusal, not on the work branch's different tree.
+- A historical Python recording keeps its bytes when a remedy intentionally changes: update the
+  named replay step's expected remedy, while retaining every other comparison.
+- Git refs use `/` even on Windows: `origin/main` is a ref, not a filesystem path.
 - Focused evidence names its selectors and stays separate from whole-file and landing verdicts;
   never let a selected test mark its unrun siblings as passed.
 - A direct major-release test must fake the repository name used by the upgrade guide before it
@@ -68,6 +73,8 @@
   is set. Keep the matching roaming and local environment paths in the child's own profile.
 - An empty-HOME suite must still discover the machine's per-user Git: preserve its `LOCALAPPDATA`
   for the runner; changing it to an empty folder hides Git from the Windows hand-off test.
+- On Windows, an empty USERPROFILE also moves Go's module cache. Preserve `GOMODCACHE` in an
+  empty-home suite; otherwise Go re-downloads dependencies before the tests start.
 - Delivery must not call a helper that can run the suite, even after checking its verdict: the
   verdict can disappear between reads. Give delivery a public-check-only path and fail closed.
 - A byte-stable recording and any note hashed by bytes need LF in `.gitattributes`; Windows checkout
@@ -202,3 +209,9 @@
   `Set-Location`'s: pass absolute paths, or a replacement silently edits nothing.
 - Compare a branch's failing tests with main's by the verbose `tests/...::name FAILED` lines, never
   the short summary's: the log cuts those at the console width, so 13 old failures looked new.
+- A landing test records evidence on the actual merged tree before calling `integrate`; faking a
+  suite it no longer runs leaves the lifecycle test red before its assertion.
+- A component candidate must survive every setup sync in its consumer, scoped to that checkout,
+  and its HEAD must be checked during and after the suite; otherwise a passing run can test the pin.
+- SE's untracked `.se/` runtime files are not local work, but tracked changes there are: align
+  Python's clean-tree gate with the queue before a relay or CI probe writes its own state.

@@ -320,7 +320,7 @@ def test_integrate_lands_a_pull_request_end_to_end_through_the_relay(
     every GitHub step it asks, the reads before the push and each step of the landing plan after it
     (the pause check, the landing pull request, its check, the squash merge, the read-back and the
     close-out), reaches the outbox kern's hook tells the session; the session's answers land it."""
-    from test_work_ticket_issues import reported_at
+    from test_work_ticket_issues import reported_at, suite_passed
 
     kern = se_binary  # the tree's, which SE's door runs in SE's own checkout (scripts/go_door.py)
     # origin at the path file://localhost/owner/repo.git names, so the checkout's origin reads as
@@ -352,6 +352,7 @@ def test_integrate_lands_a_pull_request_end_to_end_through_the_relay(
     door(worker, "commit", "-q", "-m", "Add the worker file")
     door(worker, "push", "-q", "origin", "feature/worker")
     head = door(worker, "rev-parse", "HEAD")
+    suite_passed(worker, None)
     for part in ("components", "scripts", ".se/modules/kern"):  # kern: the clone se.toml pins
         (checkout / part).parent.mkdir(parents=True, exist_ok=True)
         work_tickets.share_folder(ROOT / part, checkout / part)  # a junction where Windows links none

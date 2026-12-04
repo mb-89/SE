@@ -74,7 +74,7 @@ def accepted(monkeypatch):
     """The tree is acceptable on the integration branch: a test of what deliver and push do besides
     the one acceptance, whose own tests are tests/test_push_guard.py."""
     monkeypatch.setattr(work_tickets, "tree_refusals", lambda root, commit: [])
-    monkeypatch.setattr(work_tickets, "guard_push", lambda root, commit, integration=False: None)
+    monkeypatch.setattr(work_tickets, "guard_push", lambda root, commit, integration=False, publication=False: None)
 
 @pytest.fixture
 def planted_scripts() -> None:
@@ -1272,6 +1272,7 @@ def test_integrate_merges_a_worker_from_a_bare_origin_and_starts_within_capacity
     git_ok("-C", str(worker), "add", "worker.txt")
     git_ok("-C", str(worker), "commit", "-q", "-m", "worker")
     git_ok("-C", str(worker), "push", "-q", "origin", "feature/worker")
+    suite_passed(worker, None)
     head = git_run(worker, "rev-parse", "HEAD").stdout.strip()
     report = {"body": reported_at(head)}
     calls: list[list[str]] = []
@@ -1301,10 +1302,7 @@ def test_integrate_merges_a_worker_from_a_bare_origin_and_starts_within_capacity
         work_tickets, "run_project_command",
         lambda root, command, description: (commands.append((command, description)) or "214 passed"),
     )
-    monkeypatch.setattr(
-        work_tickets, "run_suite",
-        lambda root, **_: (commands.append(("suite", "Complete suite")) or suite_passed(root, "214 passed")),
-    )
+    monkeypatch.setattr(work_tickets, "run_suite", lambda *args, **kwargs: pytest.fail("suite ran"))
     monkeypatch.setattr(
         work_tickets, "run_project_checks",
         lambda root, check_commands, temporary: (checks.append((check_commands, temporary)) or "passed"),
@@ -1325,13 +1323,11 @@ def test_integrate_merges_a_worker_from_a_bare_origin_and_starts_within_capacity
     message = git_run(main_checkout, "log", "-1", "--format=%B").stdout
     assert "work issue #5, PR #7" in message
     assert message.rstrip().endswith("Co-authored-by: Agent <agent@users.noreply.github.com>")
-    assert commands == [
-        ("suite", "Complete suite"), ("build", "Output regeneration")
-    ]
+    assert commands == [("build", "Output regeneration")]
     assert checks == [([["check"]], False)]
     assert guarded and guarded[0][0] == "feature/worker"
     output = capsys.readouterr().out
-    assert "Suite: 214 passed" in output
+    assert "Suite: passing suite evidence recorded on landing tree" in output
     assert "Cleanup: worker worktree removed" in output
     assert not worker.exists()
     assert "Started: none here; start what is unblocked with the host's session tool\n" in output
@@ -1346,9 +1342,11 @@ def test_integrate_merges_a_worker_from_a_bare_origin_and_starts_within_capacity
     assert not any(call[0] == "issue" and call[1] in ("create", "list") for call in calls
                    if call[:6] not in (pause, box))
     assert [call[:3] for call in calls if call[:2] == ["issue", "comment"]] == [["issue", "comment", "5"]]
-    assert bodies == [
+    assert len(bodies) == 1
+    assert bodies[0].startswith(
         f"Integrated in {commit} from https://git.example/owner/repo/pull/7, landed through https://git.example/owner/repo/pull/20 (check: https://git.example/owner/repo/runs/1). "
-        "Release kind: minor, recorded; the version moves when SE asks for a release. Suite: 214 passed.\n"]
+        "Release kind: minor, recorded; the version moves when SE asks for a release. "
+        "Suite: passing suite evidence recorded on landing tree ")
     assert not worker.exists()
     assert git_run(main_checkout, "rev-parse", "--verify", "feature/worker").returncode != 0
     assert git_run(main_checkout.parent / "origin.git", "show-ref", "--verify", "refs/heads/feature/worker").returncode != 0
@@ -1416,15 +1414,13 @@ def test_integrate_accepts_an_empty_discovery_branch(main_checkout, monkeypatch)
         "run_project_command",
         lambda root, command, description: (commands.append((command, description)) or "passed"),
     )
-    monkeypatch.setattr(
-        work_tickets, "run_suite",
-        lambda root, **_: (commands.append(("suite", "Complete suite")) or suite_passed(root, "passed")),
-    )
+    suite_passed(main_checkout, None)
+    monkeypatch.setattr(work_tickets, "run_suite", lambda *args, **kwargs: pytest.fail("suite ran"))
     monkeypatch.setattr(work_tickets, "go_startable", lambda root, repo: [])
 
     commit = work_tickets.integrate(main_checkout, 7, None, None)
     assert commit and squashed_onto_origin(main_checkout, commit)
-    assert commands == [("suite", "Complete suite")]
+    assert commands == []
     assert not worker.exists()
 
 
@@ -1441,6 +1437,8 @@ def test_integrate_lands_origins_head_over_a_local_branch_left_at_the_claim(main
            "commit", "-q", "-m", "worker")
     git_ok("-C", str(worker), "push", "-q", "origin", "feature/claimed")
     head = git_run(worker, "rev-parse", "HEAD").stdout.strip()
+    git_ok("-C", str(main_checkout), "fetch", "-q", "origin")
+    work_tickets.sibling("verdicts").record(main_checkout, "suite", head, True)
     monkeypatch.setattr(work_tickets, "public_check_enabled", lambda root: False)
     report = {"body": reported_at(head)}
     monkeypatch.setattr(work_tickets, "resolve_repo", lambda root, repo: "git.example/owner/tracker")
@@ -1453,7 +1451,7 @@ def test_integrate_lands_origins_head_over_a_local_branch_left_at_the_claim(main
                                        "url": "https://git.example/owner/repo/pull/7"})
         if args[:2] == ["pr", "view"] else "")
     monkeypatch.setattr(work_tickets, "run_gh_with_body", lambda root, args, body: "")
-    monkeypatch.setattr(work_tickets, "run_suite", lambda root, **_: suite_passed(root, "passed"))
+    monkeypatch.setattr(work_tickets, "run_suite", lambda *args, **kwargs: pytest.fail("suite ran"))
     monkeypatch.setattr(work_tickets, "go_startable", lambda root, repo: [])
 
     commit = work_tickets.integrate(main_checkout, 7, None, None)
@@ -1484,11 +1482,9 @@ def test_an_abandoned_landing_that_moved_a_pin_brings_the_components_back_to_mai
     monkeypatch.setattr(work_tickets, "run_suite_setup", lambda root, setup: placed.append(
         (root / "se.lock").read_text(encoding="utf-8").split('"')[1]))
 
-    def red(root, **_):
-        raise work_tickets.QueueError("Complete suite failed: 1 failed")
-    monkeypatch.setattr(work_tickets, "run_suite", red)
+    monkeypatch.setattr(work_tickets, "run_suite", lambda *args, **kwargs: pytest.fail("suite ran"))
 
-    with pytest.raises(work_tickets.QueueError, match="Complete suite failed"):
+    with pytest.raises(work_tickets.QueueError, match="landing needs exact-tree suite evidence"):
         work_tickets.integrate(main_checkout, 7, None, None)
     assert placed == ["4.0.0", "3.1.0"]  # the merge's pins, then main's again
     assert "Components back at main's pins (se.lock moved on the abandoned landing)" in capsys.readouterr().out
@@ -1581,7 +1577,7 @@ def test_a_partial_landing_whose_issue_stays_open_keeps_it_in_progress():
     assert {"remove_label", "close_issue"} <= actions(closed_partial)
 
 
-@pytest.mark.parametrize("failed_step", ["Complete suite", "Output regeneration", "Project check"])
+@pytest.mark.parametrize("failed_step", ["Missing suite evidence", "Output regeneration", "Project check"])
 def test_integrate_failure_restores_pre_merge_main_and_escalates(
         main_checkout, monkeypatch, failed_step):
     worker = main_checkout.parent / "failure-worker"
@@ -1589,6 +1585,8 @@ def test_integrate_failure_restores_pre_merge_main_and_escalates(
     (worker / "worker.txt").write_text("worker\n", encoding="utf-8")
     git_ok("-C", str(worker), "add", "worker.txt")
     git_ok("-C", str(worker), "commit", "-q", "-m", "worker")
+    if failed_step != "Missing suite evidence":
+        suite_passed(worker, None)
     head = git_run(worker, "rev-parse", "HEAD").stdout.strip()
     report = {"body": reported_at(head)}
     calls: list[list[str]] = []
@@ -1607,13 +1605,14 @@ def test_integrate_failure_restores_pre_merge_main_and_escalates(
         if description == failed_step:
             raise work_tickets.QueueError(f"{description} failed: expected")
     monkeypatch.setattr(work_tickets, "run_project_command", fail)
-    monkeypatch.setattr(work_tickets, "run_suite", lambda root, **_: fail(root, "suite", "Complete suite") or suite_passed(root, None))
+    monkeypatch.setattr(work_tickets, "run_suite", lambda *args, **kwargs: pytest.fail("suite ran"))
     def fail_checks(root, commands, temporary):
         if failed_step == "Project check":
             raise work_tickets.QueueError("Project check failed: expected")
     monkeypatch.setattr(work_tickets, "run_project_checks", fail_checks)
 
-    with pytest.raises(work_tickets.QueueError, match=failed_step):
+    with pytest.raises(work_tickets.QueueError, match=(
+            "landing needs exact-tree suite evidence" if failed_step == "Missing suite evidence" else failed_step)):
         work_tickets.integrate(
             main_checkout, 7, None, "build",
             [["check"]] if failed_step == "Project check" else None,
@@ -1658,10 +1657,11 @@ def test_integrate_refuses_a_failing_kern_test_after_a_passing_suite_and_escalat
     monkeypatch.setattr(work_tickets, "run_gh", gh_call)
     monkeypatch.setattr(work_tickets, "run_gh_with_body", lambda root, args, body: calls.append(args))
 
-    with pytest.raises(work_tickets.QueueError,
-                       match=r"Complete suite passed \(3 passed\), but kern failed") as refused:
+    work_tickets.sibling("verdicts").record(worker, "suite", head, False)
+    monkeypatch.setattr(work_tickets, "run_suite", lambda *args, **kwargs: pytest.fail("suite ran"))
+    with pytest.raises(work_tickets.QueueError, match="landing needs exact-tree suite evidence") as refused:
         work_tickets.integrate(main_checkout, 7, None, None)
-    assert "--- FAIL: TestTally" in str(refused.value)
+    assert "recorded verdict is a failure" in str(refused.value) and "no suite was started" in str(refused.value)
     assert git_run(main_checkout, "merge-base", "--is-ancestor", head, "HEAD").returncode != 0
     assert any(call[:5] == ["issue", "edit", "5", "--add-label", "escalated"] for call in calls)
     assert not any(call[:2] == ["issue", "close"] for call in calls)
@@ -1697,6 +1697,7 @@ def test_integrate_pushes_a_public_mirror_after_running_the_check(
     git_ok("-C", str(main_checkout), "push", "-q", "origin", "main")
     git_ok("-C", str(worker), "fetch", "-q", "origin")
     git_ok("-C", str(worker), "merge", "--no-edit", "origin/main")
+    suite_passed(worker, None)
     head = git_run(worker, "rev-parse", "HEAD").stdout.strip()
     report = {"body": reported_at(head)}
     calls: list[list[str]] = []
@@ -1733,9 +1734,7 @@ def test_integrate_pushes_a_public_mirror_after_running_the_check(
         return "214 passed"
 
     monkeypatch.setattr(work_tickets, "run_project_command", run_project_command)
-    monkeypatch.setattr(
-        work_tickets, "run_suite",
-        lambda root, **_: suite_passed(root, run_project_command(root, "suite", "Complete suite")))
+    monkeypatch.setattr(work_tickets, "run_suite", lambda *args, **kwargs: pytest.fail("suite ran"))
     def run_project_checks(root, check_commands, temporary):
         checks.append((check_commands, temporary))
         if check_fails:
@@ -1769,13 +1768,11 @@ def test_integrate_pushes_a_public_mirror_after_running_the_check(
     assert "#" not in message
     assert "git.example" not in message
     assert "Co-authored-by" not in message  # no commit_trailer configured: none by default
-    assert commands == [
-        ("suite", "Complete suite"), ("build", "Output regeneration")
-    ]
+    assert commands == [("build", "Output regeneration")]
     assert checks == [([["check"]], False)]
     assert guarded and guarded[0][0] == "feature/worker"
     output = capsys.readouterr().out
-    assert "Suite: 214 passed" in output
+    assert "Suite: passing suite evidence recorded on landing tree" in output
     assert "Cleanup: worker worktree removed" in output
     assert "its worker session at once: #9\n" in output
     mirror_head = git_run(mirror, "rev-parse", "main")
@@ -1784,7 +1781,7 @@ def test_integrate_pushes_a_public_mirror_after_running_the_check(
     closes = [call for call in calls if call[:2] == ["issue", "close"]]
     assert closes == [["issue", "close", "5", "--repo", "git.example/owner/tracker"]]
     assert all("from https://git.example/owner/repo/pull/7, landed through https://git.example/owner/repo/pull/20 (check: https://git.example/owner/repo/runs/1). Release kind: minor, recorded; the version moves when SE asks for a release. "
-               "Suite: 214 passed." in body for body in bodies)
+               "Suite: passing suite evidence recorded on landing tree " in body for body in bodies)
     assert not worker.exists()
     assert git_run(mirror, "show-ref", "--verify", "refs/heads/feature/worker").returncode == 0
 
@@ -1915,6 +1912,7 @@ def test_integrate_keeps_worktree_when_cleanup_refuses(main_checkout, monkeypatc
     (worker / "worker.txt").write_text("worker\n", encoding="utf-8")
     git_ok("-C", str(worker), "add", "worker.txt")
     git_ok("-C", str(worker), "commit", "-q", "-m", "worker")
+    suite_passed(worker, None)
     head = git_run(worker, "rev-parse", "HEAD").stdout.strip()
     report = {"body": reported_at(head)}
     calls = []
@@ -1925,7 +1923,7 @@ def test_integrate_keeps_worktree_when_cleanup_refuses(main_checkout, monkeypatc
                            "url": "https://git.example/owner/repo/pull/7"}) if args[:2] == ["pr", "view"] else ""))
     monkeypatch.setattr(work_tickets, "run_gh_with_body", lambda root, args, body: calls.append(args))
     monkeypatch.setattr(work_tickets, "run_project_command", lambda root, command, description: None)
-    monkeypatch.setattr(work_tickets, "run_suite", lambda root, **_: suite_passed(root, "passed"))
+    monkeypatch.setattr(work_tickets, "run_suite", lambda *args, **kwargs: pytest.fail("suite ran"))
     monkeypatch.setattr(work_tickets, "go_startable", lambda root, repo: [])
 
     work_tickets.integrate(main_checkout, 7, None, None)
@@ -1945,9 +1943,11 @@ def test_the_close_out_without_a_worker_worktree_here_warns_of_nothing(main_chec
 
 
 def integration_fakes(monkeypatch, head: str, reported: str | None = None,
-                      branch: str = "feature/worker") -> list[list[str]]:
+                      branch: str = "feature/worker", *, root: Path | None = None) -> list[list[str]]:
     """Fakes for integrating PR #7 of `branch` at `head`, its description's report at `reported`
-    (`head`)."""
+    (`head`); where `root` is given, its work tree has passing evidence before integration."""
+    if root is not None:
+        work_tickets.sibling("verdicts").record(root, "suite", head, True)
     report = {"body": reported_at(reported or head)}
     calls: list[list[str]] = []
     monkeypatch.setattr(work_tickets, "resolve_repo", lambda root, repo: "git.example/owner/tracker")
@@ -1960,7 +1960,7 @@ def integration_fakes(monkeypatch, head: str, reported: str | None = None,
     monkeypatch.setattr(
         work_tickets, "run_gh_with_body", lambda root, args, body: calls.append(args) or "")
     monkeypatch.setattr(work_tickets, "run_project_command", lambda root, command, label: "1 passed")
-    monkeypatch.setattr(work_tickets, "run_suite", lambda root, **_: suite_passed(root, "1 passed"))
+    monkeypatch.setattr(work_tickets, "run_suite", lambda *args, **kwargs: pytest.fail("suite ran"))
     monkeypatch.setattr(work_tickets, "go_startable", lambda root, repo: [])
     monkeypatch.setattr(work_tickets, "go_capacity", lambda root, repo, **_: 0)
     return calls
@@ -1979,7 +1979,7 @@ def test_integrate_refuses_commits_after_the_reported_tip_unless_their_inclusion
     head = git_run(worker, "rev-parse", "HEAD", check=True).stdout.strip()
     git_ok("-C", str(worker), "push", "-q", "origin", "feature/worker")
     monkeypatch.setattr(work_tickets, "public_check_enabled", lambda root: False)
-    calls = integration_fakes(monkeypatch, head, reported)
+    calls = integration_fakes(monkeypatch, head, reported, root=worker)
     bodies: list[str] = []
     monkeypatch.setattr(work_tickets, "run_gh_with_body",
                         lambda root, args, body: calls.append(args) or bodies.append(body) or "")
@@ -2019,7 +2019,7 @@ def test_integrate_writes_the_configured_integration_branch_and_leaves_main(
     git_ok("-C", str(worker), "commit", "-q", "-m", "worker")
     git_ok("-C", str(worker), "push", "-q", "origin", "feature/worker")
     head = git_run(worker, "rev-parse", "HEAD").stdout.strip()
-    integration_fakes(monkeypatch, head)
+    integration_fakes(monkeypatch, head, root=worker)
 
     def origin_contains(ref: str) -> bool:
         return git_run(origin, "cat-file", "-e", f"{ref}:worker.txt").returncode == 0
@@ -2048,6 +2048,7 @@ def delivered_worker(main_checkout: Path, monkeypatch,
     git_ok("-C", str(worker), "add", "worker.txt")
     git_ok("-C", str(worker), "commit", "-q", "-m", "Add the worker file")
     git_ok("-C", str(worker), "push", "-q", "origin", branch)
+    suite_passed(worker, None)
     head = git_run(worker, "rev-parse", "HEAD", check=True).stdout.strip()
     monkeypatch.setattr(work_tickets, "public_check_enabled", lambda root: False)
     return head, integration_fakes(monkeypatch, head, branch=branch)
@@ -2157,8 +2158,8 @@ def test_integrate_takes_the_work_pull_requests_pass_of_the_landing_tree_instead
         assert ("Suite verdict taken from https://git.example/owner/repo/actions/runs/300: passed "
                 f"on tree {tree[:12]}") in out
     else:
-        assert suites == [main_checkout]
-        assert "Suite: runs here, as no run of check passed this tree" in out
+        assert suites == []
+        assert "Suite: passing suite evidence recorded on landing tree" in out
 
 
 def test_integrate_runs_the_checks_and_closes_only_the_pull_request_for_an_authorized_fix(
@@ -2199,7 +2200,7 @@ def test_integrate_runs_the_checks_and_closes_only_the_pull_request_for_an_autho
     commit = work_tickets.integrate(main_checkout, 7, None, None)
 
     assert commit is not None
-    assert suite_calls == [main_checkout] and public_checks == [main_checkout] and reviews == [7]
+    assert suite_calls == [] and public_checks == [main_checkout] and reviews == [7]
     assert [call[0] for call in github.calls][-2:] == ["comment", "close_pull"]
     assert not any(call[0] in ("issue", "close_issue") for call in github.calls)
     assert "Integrating an authorized fix without a work issue" in capsys.readouterr().out
@@ -2676,7 +2677,7 @@ def rule_book_worker(main_checkout: Path, monkeypatch, github, gate: str | None
     git_ok("-C", str(worker), "push", "-q", "origin", "feature/worker")
     head = git_run(worker, "rev-parse", "HEAD", check=True).stdout.strip()
     monkeypatch.setattr(work_tickets, "public_check_enabled", lambda root: False)
-    integration_fakes(monkeypatch, head)
+    integration_fakes(monkeypatch, head, root=worker)
     monkeypatch.setattr(work_tickets, "hand_off", lambda: True)
     monkeypatch.setattr(work_tickets, "run_gh", lambda root, args: pytest.fail(f"gh {args}"))
     saved = main_checkout.parent / "saved"
@@ -2905,16 +2906,13 @@ def test_without_ci_a_landing_records_its_verdict_beside_an_untracked_se_lock(
     no_ci_host(github)
     (main_checkout / "se.lock").write_text("# written by se\n", encoding="utf-8")
 
-    def suite(root, **_):
-        work_tickets.record_suite_verdict(root, work_tickets.clean_commit(root), True, 1.0)
-        return "1 passed"
-    monkeypatch.setattr(work_tickets, "run_suite", suite)
+    monkeypatch.setattr(work_tickets, "run_suite", lambda *args, **kwargs: pytest.fail("suite ran"))
 
     commit = work_tickets.integrate(main_checkout, 7, None, None)
 
     assert squashed_onto_origin(main_checkout, commit)
     out = capsys.readouterr().out
-    assert "Suite verdict recorded: passed" in out and "not recorded" not in out
+    assert "Suite: passing suite evidence recorded on landing tree" in out
     assert "create_status" in [call[0] for call in github.calls]
 
 
@@ -2942,15 +2940,14 @@ def test_without_ci_a_fast_forward_landing_lands_on_the_status_of_the_commit_it_
 def test_without_ci_a_red_local_run_writes_no_status_and_lands_nothing(
         main_checkout, monkeypatch, github):
     without_ci(main_checkout)
-    delivered_worker(main_checkout, monkeypatch)
+    head, _ = delivered_worker(main_checkout, monkeypatch)
     no_ci_host(github)
     base = origin_main(main_checkout)
 
-    def red(root, **_):
-        raise work_tickets.QueueError("Complete suite failed: 1 failed")
-    monkeypatch.setattr(work_tickets, "run_suite", red)
+    work_tickets.sibling("verdicts").record(main_checkout, "suite", head, False)
+    monkeypatch.setattr(work_tickets, "run_suite", lambda *args, **kwargs: pytest.fail("suite ran"))
 
-    with pytest.raises(work_tickets.QueueError, match="Complete suite failed"):
+    with pytest.raises(work_tickets.QueueError, match="landing needs exact-tree suite evidence"):
         work_tickets.integrate(main_checkout, 7, None, None)
     assert not {"create_status", "squash"} & {call[0] for call in github.calls}
     assert origin_main(main_checkout) == base
@@ -3004,7 +3001,7 @@ def test_a_branch_cannot_turn_ci_off_for_its_own_landing(main_checkout, monkeypa
     git_ok("-C", str(worker), "push", "-q", "origin", "feature/worker")
     head = git_run(worker, "rev-parse", "HEAD", check=True).stdout.strip()
     monkeypatch.setattr(work_tickets, "public_check_enabled", lambda root: False)
-    integration_fakes(monkeypatch, head)
+    integration_fakes(monkeypatch, head, root=worker)
 
     commit = work_tickets.integrate(main_checkout, 7, None, None)
 
@@ -3158,9 +3155,7 @@ def test_a_relay_landings_two_reads_of_the_landing_pull_request_name_their_purpo
     told text of each names its purpose, and every told step carries its sequence number."""
     handed_off_worker(main_checkout, monkeypatch, github)
     monkeypatch.setattr(work_tickets, "wait", lambda seconds: None)
-    suites: list[dict] = []
-    monkeypatch.setattr(work_tickets, "run_suite", lambda root, **options: suites.append(
-        options) or suite_passed(root, "1 passed"))
+    monkeypatch.setattr(work_tickets, "run_suite", lambda *args, **kwargs: pytest.fail("suite ran"))
     session = SessionSteps(github, main_checkout, [
         {"id": 2, "status": "completed", "conclusion": "success",
          "html_url": "https://git.example/owner/repo/runs/2"}])
@@ -3168,7 +3163,6 @@ def test_a_relay_landings_two_reads_of_the_landing_pull_request_name_their_purpo
     with work_tickets.sibling("se_relay").stepping(session):
         assert run(main_checkout, "integrate", "7") == 0
 
-    assert [options.get("ci_skipped") for options in suites] == [work_tickets.CI_SKIPPED_ON_RELAY]
     waits = [line for line in capsys.readouterr().err.splitlines()
              if line.startswith("Relay landing: run each long wait")]
     assert waits == [work_tickets.relay_landing_waits(main_checkout)]  # one line, at the start
@@ -4011,24 +4005,21 @@ def handoff_state(checkout: Path) -> dict:
 
 def test_a_recorded_fix_commit_on_the_landing_is_tested_and_reads_back_clean(
         main_checkout, monkeypatch, github, capsys):
-    """The integrator pushes a fix onto the landing branch after integrate (obs's lock move):
-    --record-fix tests the new head and makes it the landing the plan merges and the read-back
-    compares against, so a correct landing is closed out by the command, not by hand."""
+    """A fix on the landing has separately recorded evidence before --record-fix takes its head
+    as the landing the plan merges and the read-back compares against."""
     _, arguments = handed_off_worker(main_checkout, monkeypatch, github)
     assert run(main_checkout, *arguments) == 0
     before = handoff_state(main_checkout)
     fix = push_fix(main_checkout)
-    suites: list[str] = []
-    monkeypatch.setattr(work_tickets, "run_suite", lambda root, **_: suites.append(
-        git_run(root, "rev-parse", "HEAD", check=True).stdout.strip()) or suite_passed(root, "2 passed"))
+    work_tickets.sibling("verdicts").record(main_checkout, "suite", fix, True)
+    monkeypatch.setattr(work_tickets, "run_suite", lambda *args, **kwargs: pytest.fail("suite ran"))
     capsys.readouterr()
 
     assert run(main_checkout, "integrate", "--record-fix", "feature/worker") == 0
 
     out = capsys.readouterr().out
-    assert suites == [fix]  # the suite ran on the new head
     state = handoff_state(main_checkout)
-    assert state["landed"] == fix and state["suite"] == "2 passed"
+    assert state["landed"] == fix and "passing suite evidence recorded on landing tree" in state["suite"]
     assert [item["sha"] for item in state["fixes"]] == [fix]
     squash = next(step for step in state["plan"]["steps"] if step["tool"] == "merge_pull_request")
     assert squash["arguments"]["expectedHeadSha"] == fix
@@ -4235,22 +4226,17 @@ def test_integrate_refuses_a_landing_whose_field_report_fails_its_check_naming_t
 
 
 def test_integrate_refuses_a_merged_tree_that_fails_a_tree_check_before_any_push(main_checkout, monkeypatch):
-    """SE#1766 requirement 5: integrate runs se.toml [tests.checks] (hygiene, the layout, the
-    command reference: every check CI's check job runs) on the merged tree before it pushes, so a
-    tree two landings broke between them is refused here, not first in CI."""
+    """A requested project check that fails on the merged tree refuses the push."""
     head, _ = delivered_worker(main_checkout, monkeypatch)
     checked: list[str] = []
-
-    def suite(root, **_):
+    def check(root, commands, temporary):
         checked.append(git_run(root, "rev-parse", "HEAD", check=True).stdout.strip())
-        raise work_tickets.QueueError("The suite did not run: check hygiene failed: uv run "
-                                      "python scripts/hygiene.py in . exited 1 ([tests.checks.hygiene] in se.toml)")
-
-    monkeypatch.setattr(work_tickets, "run_suite", suite)
+        raise work_tickets.QueueError("check hygiene failed")
+    monkeypatch.setattr(work_tickets, "run_project_checks", check)
     before = origin_main(main_checkout)
 
     with pytest.raises(work_tickets.QueueError, match=r"check hygiene failed"):
-        work_tickets.integrate(main_checkout, 7, None, None)
+        work_tickets.integrate(main_checkout, 7, None, None, [["hygiene"]])
 
     landed = checked[0]
     assert git_run(main_checkout, "merge-base", "--is-ancestor", head, landed).returncode == 0, (
@@ -5350,13 +5336,14 @@ def test_push_refuses_a_missing_or_unreadable_suite_before_any_write(
         main_checkout, fake_push, monkeypatch, capsys, refusal):
     calls, _, _ = fake_push
     reads = []
+    assert git_door.run("branch", "land/topic", root=main_checkout).returncode == 0
     monkeypatch.setattr(work_tickets, "tree_refusals",
                         lambda root, commit: reads.append(commit) or [refusal])
     for name in ("fetch_whole_history", "push_gate", "guard_work_publication", "merge_current_base"):
         monkeypatch.setattr(work_tickets, name, lambda *args: pytest.fail("push did work before refusing"))
 
-    assert work_tickets.main(["push", "topic", "--worktree", str(main_checkout)]) == 1
-    assert reads == ["refs/heads/topic"] and calls == []
+    assert work_tickets.main(["push", "land/topic", "--worktree", str(main_checkout)]) == 1
+    assert reads == ["refs/heads/land/topic"] and calls == []
     error = capsys.readouterr().err
     assert refusal in error and "work_tickets.py" in error and "suite --worktree" in error
 
@@ -5368,7 +5355,7 @@ def test_push_quotes_the_suite_remedy_for_a_worktree_with_spaces(tmp_path, monke
                         lambda root, commit: ["suite: no verdict is recorded"])
 
     with pytest.raises(work_tickets.QueueError) as error:
-        work_tickets.push(root, "topic")
+        work_tickets.push(root, "land/topic")
     assert f'"{root}"' in str(error.value) if os.name == "nt" else f"'{root}'" in str(error.value)
 
 
@@ -5620,7 +5607,7 @@ def test_integrate_leaves_an_issue_with_post_merge_acceptance_open_and_reports_g
     git_ok("-C", str(worker), "push", "-q", "origin", "feature/worker")
     head = git_run(worker, "rev-parse", "HEAD", check=True).stdout.strip()
     monkeypatch.setattr(work_tickets, "public_check_enabled", lambda root: False)
-    calls = integration_fakes(monkeypatch, head)
+    calls = integration_fakes(monkeypatch, head, root=worker)
     report = {"body": reported_at(head)}
     monkeypatch.setattr(work_tickets, "fetch_issue", lambda root, number, repo: (
         {"body": POST_MERGE_BODY} if number == 5 else report))
@@ -5723,7 +5710,7 @@ def test_integrate_refuses_a_partial_whose_piece_left_has_no_home_and_closes_one
     git_ok("-C", str(worker), "push", "-q", "origin", "feature/worker")
     head = git_run(worker, "rev-parse", "HEAD", check=True).stdout.strip()
     monkeypatch.setattr(work_tickets, "public_check_enabled", lambda root: False)
-    calls = integration_fakes(monkeypatch, head)
+    calls = integration_fakes(monkeypatch, head, root=worker)
     report = {"body": partial_without_pieces(reported_at(head))}
     monkeypatch.setattr(work_tickets, "fetch_issue", lambda root, number, repo: (
         {"body": BODY} if number == 5 else report))
@@ -5834,7 +5821,7 @@ def test_integrate_leaves_an_issue_with_open_points_of_the_landed_head_open(
     git_ok("-C", str(worker), "push", "-q", "origin", "feature/worker")
     head = git_run(worker, "rev-parse", "HEAD", check=True).stdout.strip()
     monkeypatch.setattr(work_tickets, "public_check_enabled", lambda root: False)
-    calls = integration_fakes(monkeypatch, head)
+    calls = integration_fakes(monkeypatch, head, root=worker)
     report = {"body": reported_at(head)}
     body = work_tickets.with_open_points(BODY, head, ["Name it"])
     monkeypatch.setattr(work_tickets, "fetch_issue", lambda root, number, repo: (
@@ -5920,17 +5907,20 @@ def test_integrate_closes_the_work_issue_with_a_comment_linking_the_pull_request
     git_ok("-C", str(worker), "push", "-q", "origin", "feature/worker")
     head = git_run(worker, "rev-parse", "HEAD", check=True).stdout.strip()
     monkeypatch.setattr(work_tickets, "public_check_enabled", lambda root: False)
-    calls = integration_fakes(monkeypatch, head)
+    calls = integration_fakes(monkeypatch, head, root=worker)
     bodies: list[str] = []
     monkeypatch.setattr(work_tickets, "run_gh_with_body",
                         lambda root, args, body: calls.append(args) or bodies.append(body) or "")
     version = (main_checkout / "se.toml").read_text(encoding="utf-8")
 
     commit = work_tickets.integrate(main_checkout, 7, None, None)
-    assert bodies == [f"Integrated in {commit} from https://git.example/owner/repo/pull/7"
-                      ", landed through https://git.example/owner/repo/pull/20 (check: https://git.example/owner/repo/runs/1). "
-                      "Release kind: minor, recorded; the version moves when SE asks for a "
-                      "release. Suite: 1 passed.\n"]
+    assert len(bodies) == 1
+    assert re.fullmatch(
+        re.escape(f"Integrated in {commit} from https://git.example/owner/repo/pull/7"
+                  ", landed through https://git.example/owner/repo/pull/20 (check: https://git.example/owner/repo/runs/1). "
+                  "Release kind: minor, recorded; the version moves when SE asks for a "
+                  "release. Suite: passing suite evidence recorded on landing tree ")
+        + r"[0-9a-f]{12}\.\n", bodies[0])
     # The landing records its kind and releases nothing (docs/settings.md "Project settings").
     assert (main_checkout / "se.toml").read_text(encoding="utf-8") == version
     assert [call[:3] for call in calls if call[:2] == ["issue", "close"]] == [["issue", "close", "5"]]

@@ -902,6 +902,14 @@ def test_the_suite_runs_at_a_moved_pin_before_the_change_for_worker_and_integrat
         assert "[suite at a moved pin](guidance/work/delivery/03-suite-at-a-moved-pin.md)" in text
 
 
+def test_the_integrator_requires_exact_tree_evidence_without_running_the_suite():
+    role = normalized(AGENTS / "integrator.md")
+    procedure = normalized(ROLE_NOTES["integrator"] / "01-procedure.md")
+    assert "requires exact-tree suite evidence without running the suite" in role
+    assert "requires passing suite evidence on the exact landing tree or a matching CI result" in procedure
+    assert "it never starts a suite" in procedure
+
+
 def test_the_work_model_tells_issue_writers_what_renames_and_docs_issues_name():
     rules = model().split("## Rules for all roles", 1)[1]
     assert ("**Writing work issues**: - an issue that renames an identifier says whether the code emits it or "

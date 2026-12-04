@@ -90,13 +90,14 @@ def test_a_file_the_cache_does_not_know_counts_its_tests_at_the_known_mean():
 
 
 @pytest.mark.spawns(PARALLEL_RUN)
-def test_a_parallel_run_records_each_files_seconds_and_the_next_run_collects_by_them(tmp_path):
+def test_a_parallel_run_records_each_files_seconds_and_the_next_run_collects_by_them(tmp_path, monkeypatch):
     """Two quick files of the suite, run on two workers with the cache in tmp_path: the cache then
     holds each file's seconds, and a run collecting with a recorded heavier second file takes it first."""
     files = ["tests/test_se_home.py", "tests/test_outside_text.py"]
     cache = ["-o", f"cache_dir={tmp_path / 'cache'}", "--rootdir", str(ROOT)]
     # The outer run's JUnit report (work_tickets.py suite) stays the outer run's.
-    env = child_environment.environment(unset=[conftest.REPORTS_VARIABLE])
+    monkeypatch.delenv("SE_TEST_DOOR", raising=False)
+    env = child_environment.environment({"SE_TEST_DOOR": ROOT}, unset=[conftest.REPORTS_VARIABLE])
     ran = subprocess.run([sys.executable, "-m", "pytest", "-q", "-n", "2", *cache, *files],
                          cwd=ROOT, env=env, capture_output=True, text=True, check=False)
     assert ran.returncode == 0, ran.stdout + ran.stderr

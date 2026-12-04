@@ -49,11 +49,17 @@ def build_engine_host(built: Path) -> str:
 def main(argv: list[str] | None = None) -> int:
     """Place kern at its pin and build the binary and the engine's host of this tree where they are
     missing; exit code 1 where any of it failed."""
-    synced = process_door.run([sys.executable, str(ROOT / "scripts" / "se_modules.py"), "sync", se_modules.KERN],
-                              cwd=ROOT, capture_output=True, text=True, check=False)
-    if synced.returncode:
-        print(f"se_binary: se_modules.py sync kern failed:\n{synced.stderr}{synced.stdout}", file=sys.stderr)
+    try:
+        candidate = se_modules.candidate_placed(ROOT, se_modules.KERN)
+    except se_modules.ModuleError as error:
+        print(f"se_binary: {error}", file=sys.stderr)
         return 1
+    if not candidate:
+        synced = process_door.run([sys.executable, str(ROOT / "scripts" / "se_modules.py"), "sync", se_modules.KERN],
+                                  cwd=ROOT, capture_output=True, text=True, check=False)
+        if synced.returncode:
+            print(f"se_binary: se_modules.py sync kern failed:\n{synced.stderr}{synced.stdout}", file=sys.stderr)
+            return 1
     for target, make in ((path(), build), (engine_host(), build_engine_host)):
         if target.is_file():
             print(f"se_binary: in place: {target}")

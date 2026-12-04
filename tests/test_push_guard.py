@@ -265,6 +265,19 @@ def test_landing_reads_exact_tree_evidence_without_starting_a_suite(checkout, mo
     assert "passing suite evidence" in work_tickets.require_landing_suite(checkout)
 
 
+def test_landing_refuses_evidence_for_a_different_tree_without_starting_a_suite(checkout, monkeypatch):
+    head = commit(checkout)
+    verdicts.record(checkout, "suite", head, True)
+    current = commit(checkout, text="another tree")
+    monkeypatch.setattr(work_tickets, "run_suite", lambda *args, **kwargs: pytest.fail("suite ran"))
+
+    with pytest.raises(work_tickets.QueueError, match="no suite was started") as error:
+        work_tickets.require_landing_suite(checkout)
+
+    assert current in str(error.value)
+    assert "work_tickets.py suite --worktree <checkout>" in str(error.value)
+
+
 def test_a_failed_check_of_the_tree_fails_the_suite_before_its_tests_run(checkout, fake_processes):
     """se.toml [tests.checks] run before the suite (work_tickets.TreeCheck): one that fails records
     a failed verdict and refuses, naming it and its refusal rather than its warnings, and the
@@ -379,12 +392,21 @@ def test_the_suite_on_a_changed_checkout_records_nothing(checkout, capsys):
 
 
 def test_the_suite_beside_se_s_own_untracked_lock_records_its_verdict(checkout, capsys):
-    """se.lock, which se writes, is no local change while untracked; any other untracked file is."""
+    """SE's own untracked files do not keep the suite from recording evidence."""
     commit(checkout)
     (checkout / "se.lock").write_text("# written by se\n", encoding="utf-8")
+    runtime = checkout / ".se" / ".runtime"
+    runtime.mkdir(parents=True)
+    (runtime / "ci-probe.json").write_text("{}", encoding="utf-8")
     run_suite(checkout)
     assert verdicts.verdict(checkout, "suite", git(checkout, "rev-parse", "HEAD^{tree}"))["passed"]
     assert "Suite verdict recorded: passed" in capsys.readouterr().out
+
+
+def test_local_work_keeps_tracked_changes_in_se_folder(monkeypatch, checkout):
+    status = "?? .se/.runtime/relay/answer.json\0 M .se/tracked.txt\0?? other.txt\0"
+    monkeypatch.setattr(work_tickets, "checked_git", lambda *args: status)
+    assert work_tickets.local_work(checkout) == {".se/tracked.txt", "other.txt"}
 
 
 def test_a_suite_over_its_limit_records_a_pass(checkout, monkeypatch):

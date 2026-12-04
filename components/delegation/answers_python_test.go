@@ -378,6 +378,11 @@ func replay(t *testing.T, scenario, se string) {
 			"files": worktreeFiles(t, root, base, se), "calls": gh.next, "gate": gate.next}
 		want := map[string]any{"code": step.Code, "stdout": step.Stdout, "stderr": step.Stderr,
 			"files": step.Files, "calls": len(step.Calls), "gate": len(step.Gate)}
+		if filepath.Base(scenario) == "filing.json" && n == 25 {
+			// The historical recording predates the required worktree in this remedy.
+			want["stderr"] = strings.Replace(step.Stderr, "`work_tickets.py part list`",
+				"`work_tickets.py part list --worktree <checkout> [--repo <repo>]`", 1)
+		}
 		if want["files"] == nil {
 			want["files"] = map[string]string{}
 		}

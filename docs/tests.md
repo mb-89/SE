@@ -352,9 +352,10 @@ it can change and takes the rest from an earlier run of the same tree
 For explicit local targets, `work_tickets.py suite --worktree <checkout> --focus
 --python-file <test.py> --go-package <package> --go-run <pattern>` runs only the named files and
 packages. A Python file may include `::test` to select one test. Repeat either target option as
-needed; `--go-run` is optional and applies to the named
-Go packages. The run records its commands, results and durations separately as focused evidence,
-not as a suite verdict or a whole-file or whole-package resume result.
+needed; `--go-run` is optional and applies to the named Go packages.
+
+The run records its commands, results and durations separately as focused evidence, not as a suite
+verdict or a whole-file or whole-package resume result.
 
 Real-service checks declared under `[tests.live]` run when a major release is made, not in the
 ordinary suite. A failing or unavailable live check refuses the release. SE's live start check runs
