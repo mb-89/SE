@@ -29,10 +29,6 @@ Not picked: an issue per finding, because only SE files issues, once it has read
 
 Discovery: the overhaul writes a report, not code, and files no issue.
 
-## Blocked by
-
-None.
-
 ## Requirements
 
 1. `uv run --no-project python <se>/scripts/overhaul.py coverage` measures the suite once per test, then
