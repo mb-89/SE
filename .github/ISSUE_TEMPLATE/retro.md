@@ -30,10 +30,6 @@ commands") run it, and a judge fills the steps and the block between them.
 Not picked: free-form findings only, and an issue per finding, because only SE files issues, once
 it has read the report.
 
-## Blocked by
-
-None.
-
 ## Requirements
 
 1. **Collect**: `uv run --no-project python <se>/scripts/retro.py collect <this issue> --out <draft>` writes the
