@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -432,7 +433,7 @@ func TestDeliverWithoutASuiteVerdictRefusesAtOnceNamingTheSuiteAndRunsNone(t *te
 	t.Cleanup(delivery.SuiteUnrecorded())
 	started := time.Now()
 	code, _, errs := f.deliver()
-	if code != 1 || !strings.Contains(errs, "deliver runs no suite") || !strings.Contains(errs, "Run work_tickets.py suite --worktree "+f.root) {
+	if code != 1 || !strings.Contains(errs, "deliver runs no suite") || !strings.Contains(errs, "Run "+delivery.SuiteCommand(f.root)) {
 		t.Fatalf("deliver exits %d: %s", code, errs)
 	}
 	if took := time.Since(started); took > time.Second {
@@ -445,6 +446,57 @@ func TestDeliverWithoutASuiteVerdictRefusesAtOnceNamingTheSuiteAndRunsNone(t *te
 	f.record(delivery.SuiteVerdict, "HEAD", true)
 	if code, out, errs := f.deliver(); code != 0 || !strings.Contains(out, "field report in PR #7") {
 		t.Fatalf("with the verdict recorded, deliver exits %d: %s%s", code, out, errs)
+	}
+}
+
+func TestDeliverDoesNotRunSuiteWhenVerdictDisappearsAfterEarlyChecks(t *testing.T) {
+	f := worker(t, "")
+	f.signedIn()
+	pulls, pushed := f.delivering(authorizedFix(completeReport(t)))
+	f.runs.on(seScript("work_tickets.py", "major-guide-gate"), func(delivery.Program) delivery.Done {
+		tree := f.git("rev-parse", "HEAD^{tree}")
+		path := filepath.Join(f.checkout.gitDir, "se-verdicts", delivery.SuiteVerdict, tree+".json")
+		if err := os.Remove(path); err != nil {
+			t.Fatal(err)
+		}
+		return delivery.Done{Stdout: "major-guide gate: passed\n"}
+	})
+	code, _, errs := f.deliver()
+	if code != 1 || !strings.Contains(errs, "suite:") {
+		t.Fatalf("deliver with vanished suite verdict exits %d: %s", code, errs)
+	}
+	if suites := f.runs.ran(seScript("work_tickets.py", "suite")); len(suites) != 0 {
+		t.Fatalf("deliver ran the suite: %v", suites)
+	}
+	noWrites(t, pulls, pushed)
+}
+
+func TestDeliverRefusesUnreadableVerdictInputsBeforeWrites(t *testing.T) {
+	f := worker(t, "")
+	f.signedIn()
+	pulls, pushed := f.delivering(authorizedFix(completeReport(t)))
+	t.Cleanup(delivery.SuiteUnrecorded())
+	write(t, filepath.Join(f.root, "uv.lock"), "not = valid = toml\n")
+	if err := delivery.RequireSuiteVerdict(context.Background(), f.root); err == nil || !strings.Contains(err.Error(), "cannot read the verdicts") {
+		t.Fatalf("early verdict check returned %v", err)
+	}
+	code, _, errs := f.deliver()
+	if code != 1 || !strings.Contains(errs, "cannot read the verdicts") || !strings.Contains(errs, "uv.lock") {
+		t.Fatalf("deliver with unreadable verdict input exits %d: %s", code, errs)
+	}
+	noWrites(t, pulls, pushed)
+}
+
+func TestSuiteRemedyQuotesWorktreePathsWithSpaces(t *testing.T) {
+	root := filepath.Join("a space", "worktree")
+	command := delivery.SuiteCommand(root)
+	quote := "'"
+	if runtime.GOOS == "windows" {
+		quote = `"`
+	}
+	if want := " suite --worktree " + quote + root + quote; !strings.HasSuffix(command, want) ||
+		!strings.Contains(command, "uv run --no-project python ") {
+		t.Fatalf("suite remedy %q does not include %q", command, want)
 	}
 }
 

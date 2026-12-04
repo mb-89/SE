@@ -66,14 +66,19 @@ class Follower:
     def __init__(self, path: Path, emit: Callable[[str], None], clock: Callable[[], float]) -> None:
         self.path, self.emit, self.clock, self.started = path, emit, clock, clock()
         self.offset, self.partial, self.ended = 0, b"", 0
+        self.read_failed = False
 
     def read(self) -> None:
         try:
             with open(self.path, "rb") as file:
                 file.seek(self.offset)
                 data = file.read()
-        except OSError:
+        except OSError as error:
+            if not self.read_failed:
+                self.emit(f"warning: cannot read suite progress log {self.path}: {error}")
+                self.read_failed = True
             return
+        self.read_failed = False
         self.offset += len(data)
         *lines, self.partial = (self.partial + data).split(b"\n")
         elapsed = None

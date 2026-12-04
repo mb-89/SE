@@ -226,9 +226,9 @@ func deliver(ctx context.Context, c *call, root string) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	if err := RunAcceptance(ctx, root, out, c.stdout, c.stderr); err != nil {
+	if err := runDeliveryAcceptance(ctx, root, out, c.stdout); err != nil {
 		fmt.Fprintf(c.stderr, "error: %s\n", strings.TrimSpace(err.Error()))
-		return 0, refuse("the one acceptance refused HEAD (se delivery accept --run; its reasons above); nothing was pushed")
+		return 0, refuse("the one acceptance refused HEAD (its reasons above); nothing was pushed")
 	}
 	integration, err := IntegrationBranch(root)
 	if err != nil {

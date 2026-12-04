@@ -12,6 +12,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
 
@@ -256,7 +257,14 @@ func misses(refusals []string, check string) bool {
 
 // SuiteCommand is the one command that records the suite's verdict on the checkout at root.
 func SuiteCommand(root string) string {
-	return "work_tickets.py suite --worktree " + root
+	quote := func(path string) string {
+		if runtime.GOOS == "windows" {
+			return `"` + path + `"`
+		}
+		return "'" + strings.ReplaceAll(path, "'", `'"'"'`) + "'"
+	}
+	return "uv run --no-project python " + quote(filepath.Join(SE(), "scripts", "work_tickets.py")) +
+		" suite --worktree " + quote(root)
 }
 
 // RequireSuiteVerdict refuses at once where HEAD's tree carries no passing suite verdict: deliver
@@ -271,7 +279,7 @@ func RequireSuiteVerdict(ctx context.Context, root string) error {
 		return err
 	}
 	for _, r := range refusals {
-		if strings.HasPrefix(r, SuiteVerdict+":") {
+		if strings.HasPrefix(r, SuiteVerdict+":") || strings.HasPrefix(r, "cannot read the verdicts") {
 			return refuse("deliver runs no suite, and HEAD %s has no passing suite verdict on its exact tree; nothing was pushed:\n  %s\n"+
 				"Run %s (it shows each piece as it ends), then deliver again", short(head), r, SuiteCommand(root))
 		}
@@ -309,8 +317,7 @@ func GuardPushedTree(ctx context.Context, root, commit string) error {
 }
 
 // RunAcceptance runs each check acceptance misses on HEAD, so its verdict is recorded on HEAD's
-// tree, then refuses what still fails: `deliver` runs it after merging the newest integration
-// branch, whose merge makes a tree no check has seen yet. A check that passed on exactly this tree
+// tree, then refuses what still fails. A check that passed on exactly this tree
 // runs no second time. The suite is `work_tickets.py suite`, SE's Python, and the public check the
 // Go component's (`se public-check --rev`, components/public-check), run in this process; each
 // records its verdict, and their output is the command's.
@@ -328,6 +335,24 @@ func RunAcceptance(ctx context.Context, root string, out *Feedback, stdout, stde
 		done := runProgram(ctx, Program{Argv: script("work_tickets.py", "suite", "--worktree", root), Dir: root, Stdout: stdout, Stderr: stderr})
 		if done.Err != nil {
 			return refuse("acceptance: work_tickets.py suite did not start: %v", done.Err)
+		}
+	}
+	return runDeliveryAcceptance(ctx, root, out, stdout)
+}
+
+// runDeliveryAcceptance can run the public check but never starts the suite.
+func runDeliveryAcceptance(ctx context.Context, root string, out *Feedback, stdout io.Writer) error {
+	head, err := commitOf(ctx, root, "HEAD")
+	if err != nil {
+		return refuse("%v", err)
+	}
+	missing, err := Acceptance(ctx, root, head)
+	if err != nil {
+		return err
+	}
+	for _, line := range missing {
+		if strings.HasPrefix(line, SuiteVerdict+":") || strings.HasPrefix(line, "cannot read the verdicts") {
+			return refuse("deliver runs no suite; nothing was pushed:\n  %s\nRun %s, then deliver again", line, SuiteCommand(root))
 		}
 	}
 	if misses(missing, PublicCheckVerdict) {

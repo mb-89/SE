@@ -65,6 +65,18 @@ def test_the_follower_shows_each_piece_as_it_ends_with_its_time_and_count(tmp_pa
     ]
 
 
+def test_follower_reports_an_unreadable_log(tmp_path):
+    path = tmp_path / "missing.log"
+    shown = []
+    follower = battery.Follower(path, shown.append, clock=lambda: 0.0)
+    follower.read()
+    follower.read()
+    assert len(shown) == 1 and "cannot read suite progress log" in shown[0] and str(path) in shown[0]
+    path.write_text("suite + 1s CHECK END layout 1s passed\n", encoding="utf-8")
+    follower.read()
+    assert len(shown) == 2 and "1 done" in shown[1]
+
+
 def keys_of(root: Path) -> dict[str, str]:
     files = sorted(path.relative_to(root).as_posix() for path in root.rglob("*") if path.is_file())
     sources = {path: impact_selection.python_source(path, (root / path).read_text(encoding="utf-8"))
