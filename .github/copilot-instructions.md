@@ -68,6 +68,8 @@
   is set. Keep the matching roaming and local environment paths in the child's own profile.
 - An empty-HOME suite must still discover the machine's per-user Git: preserve its `LOCALAPPDATA`
   for the runner; changing it to an empty folder hides Git from the Windows hand-off test.
+- On Windows, an empty USERPROFILE also moves Go's module cache. Preserve `GOMODCACHE` in an
+  empty-home suite; otherwise Go re-downloads dependencies before the tests start.
 - Delivery must not call a helper that can run the suite, even after checking its verdict: the
   verdict can disappear between reads. Give delivery a public-check-only path and fail closed.
 - A byte-stable recording and any note hashed by bytes need LF in `.gitattributes`; Windows checkout
