@@ -500,6 +500,19 @@ func TestSuiteRemedyQuotesWorktreePathsWithSpaces(t *testing.T) {
 	}
 }
 
+func TestSuiteVerdictCheckReadsGitInputsOnce(t *testing.T) {
+	f := worker(t, "")
+	before := len(f.sim.calls)
+	err := delivery.RequireSuiteVerdict(context.Background(), f.root)
+	if err == nil {
+		t.Fatal("expected a refusal without a suite verdict")
+	}
+	calls := f.sim.calls[before:]
+	if len(calls) > 2 {
+		t.Fatalf("the suite verdict check made %d git calls: %v", len(calls), calls)
+	}
+}
+
 // test_deliver_without_origin_refuses_naming_the_remedy.
 func TestDeliverWithoutOriginRefusesNamingTheRemedy(t *testing.T) {
 	f, pulls, pushed := intaken(t, &fakeIssue{body: frBody}, completeReport(t))
