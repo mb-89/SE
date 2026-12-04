@@ -177,6 +177,14 @@ def test_a_status_passes_only_where_it_names_the_project(tmp_path: Path) -> None
     assert copilot.root_verdict("", project) == ("failed", "no answer")
 
 
+def test_the_live_report_reads_the_hosts_context_and_refuses_stale_or_degraded_state():
+    def report(text):
+        return json.dumps({"additionalContext": text})
+    assert copilot.live_report_ok(report("SE 1.2.3 started\n"))
+    assert not copilot.live_report_ok(report("SE 1.2.3 started\nRetro open: #1"))
+    assert not copilot.live_report_ok(report("SE 1.2.3 started\n- hooks hold: degraded"))
+
+
 @pytest.mark.spawns("contract: copilot.Door, the self-test's MCP door, starts a long-lived child it speaks "
                     "JSON lines with; its working directory and parent process exist only in a real process")
 def test_the_door_starts_in_the_plugin_folder_under_a_parent_in_the_project(tmp_path: Path) -> None:

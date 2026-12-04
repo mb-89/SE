@@ -96,6 +96,17 @@ def names(capsys, root: Path, *asked: str) -> list[str]:
     return [item["name"] for item in json.loads(out)]
 
 
+def test_collect_in_a_non_project_folder_uses_se_guidance(capsys, project, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(se_guidance, "SE_ROOT", project)
+    code, out, err = run(capsys, "collect", "--template", "worker", "--json")
+    assert code == 0, out + err
+    assert "rules" in [item["name"] for item in json.loads(out)]
+    code, out, _ = run(capsys, "collect", "--template", "worker", "--root", str(tmp_path))
+    assert code == 2
+    assert "no template 'worker'" in out
+
+
 def test_a_template_gets_the_notes_whose_tags_it_carries_general_first_modules_first(
         capsys, project):
     # Depth first; at depth 0 the untagged notes before aaa-worker's one tag; at depth 1 the

@@ -83,7 +83,7 @@ func TestANewProbeIsItsRegistrationAloneAndCommandsReadTheRecordInsteadOfProbing
 }
 
 func TestAProbeThatDoesNotAnswerIsCutAtItsLimitAndTheBatteryStillReports(t *testing.T) {
-	slow := start.Probe{Name: "slow", Capability: "a slow one", Limit: 10 * time.Millisecond,
+	slow := start.Probe{Name: "slow", Capability: "a slow one", Limit: 10 * time.Millisecond, Fix: "restart",
 		Measure: func(ctx context.Context, _ start.ProbeInput) start.Result {
 			<-ctx.Done()
 			time.Sleep(time.Second)
@@ -92,6 +92,7 @@ func TestAProbeThatDoesNotAnswerIsCutAtItsLimitAndTheBatteryStillReports(t *test
 	caps := start.Battery(context.Background(), []start.Probe{slow}, start.ProbeInput{}, 1)
 	equal(t, caps[0].State, start.StateDegraded)
 	equal(t, caps[0].Evidence, "did not answer within 10ms")
+	equal(t, caps[0].Fix, "restart")
 }
 
 func TestWithThePreToolHookMissingTheHooksProbeSaysUnavailableWithNoFallbackAndTheFix(t *testing.T) {
@@ -111,6 +112,7 @@ func TestTheHooksProbePostsABlockedCommandAndATemplateBoundWriteThroughThePreToo
 	write(t, filepath.Join(se, "scripts", "se_hook.sh"), "")
 	var posted []string
 	feed := func(_ context.Context, _ string, argv []string, stdin string) (string, string, int, error) {
+		equal(t, argv, []string{"bash", filepath.ToSlash(filepath.Join(se, "scripts", "se_hook.sh")), "PreToolUse"})
 		data, _ := os.ReadFile(stdin)
 		posted = append(posted, string(data))
 		if strings.Contains(string(data), "gh issue create") {

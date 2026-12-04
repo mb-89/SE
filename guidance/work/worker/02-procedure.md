@@ -20,6 +20,10 @@ description: 'worker: Procedure.'
    Before the first commit, check the worktree's identity with
    `work_tickets.py identity --worktree <worktree>`: without `--worktree` it sets that of the
    checkout the session started in, not the worktree's.
+
+   Before any work, take your inputs, including the output's template: the issue and its
+   comments, the field-report template and the checks it must pass
+   ([gen-006](../../rules/gen/gen-006.md)).
 2. **Intake**: `work_tickets.py intake --issue <n>` writes one ticket per numbered requirement plus a
    `delivery` ticket into `.se/work/todo/` and lists the issue's comments. Read every comment: a
    comment from SE changes the requirements; edit or add tickets to match.
@@ -72,8 +76,8 @@ description: 'worker: Procedure.'
    - Before delivery, run the suite once with an empty home and no system git config
      (`HOME=$(mktemp -d) GIT_CONFIG_NOSYSTEM=1`), as CI's runner has neither: a test that commits
      or merges without setting its own identity passes locally and fails there.
-   - The complete suite: run the complete suite only where the acceptance names it, otherwise the
-     integrator does (where a pin moves, see
+   - No routine full battery: `work_tickets.py suite` runs the impact-selected tests delivery
+     needs, even where an older acceptance names the complete suite (where a pin moves, see
      [suite at a moved pin](../delivery/03-suite-at-a-moved-pin.md)).
      Draft the field report with its Component kinds before that run: the release guard beside
      the suite reads them, and a branch that changes the se binary fails it without them.

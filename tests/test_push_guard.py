@@ -1,6 +1,4 @@
-"""Nothing is pushed, to any branch, without a passing suite and public check recorded on exactly
-the tree pushed, the one acceptance (work_tickets.acceptance): `work_tickets.py push`, the pre-push
-hook and `accept` refuse alike.
+"""Publication requires the public check; landing requires the suite as well.
 
 Every program the guard runs, its suite, se's hooks and the scripts they run, is answered in this
 process by the process door's fake (`fake_processes`, tests/fake_processes.py): the suite by
@@ -182,11 +180,10 @@ def test_push_needs_a_passing_suite_verdict_on_the_tree_it_pushes(checkout, capf
 GO_SUITE = '[tests.beside.go-components]\ncommand = ["go", "test", "./..."]\n'
 
 
-def test_a_branch_failing_only_the_go_suite_is_refused_at_push_not_at_landing(
-        checkout, capfd, fake_processes):
-    """The one acceptance (work_tickets.acceptance) holds a work branch as it holds the landing: its
-    complete suite passes but the suite beside it, the Go tests, fails, so `push` refuses it and
-    origin never sees it; once the Go suite passes on that tree, it lets it go."""
+@pytest.mark.parametrize("run_failed_suite", [False, True])
+def test_work_branch_publication_does_not_require_a_suite_verdict(
+        checkout, capfd, fake_processes, run_failed_suite):
+    """Publication is not landing acceptance, even if a recorded suite failed."""
     (checkout / "se.toml").write_text(f"{IDENTITY}[tests]\ncommand = {SUITE}\n{GO_SUITE}",
                                       encoding="utf-8")
     go = {"code": 1}
@@ -197,21 +194,75 @@ def test_a_branch_failing_only_the_go_suite_is_refused_at_push_not_at_landing(
     work_issue(checkout, "topic")
     (checkout / ".git" / "info").mkdir(exist_ok=True)  # the work issue's record, as setup ignores it
     (checkout / ".git" / "info" / "exclude").write_text(".se/\n", encoding="utf-8")
-    run_suite(checkout)
-    capfd.readouterr()
-
-    assert work_tickets.main(["push", "topic", "--worktree", str(checkout)]) == 1
-
+    if run_failed_suite:
+        run_suite(checkout)
+        capfd.readouterr()
     head = git(checkout, "rev-parse", "HEAD")
-    output = "".join(capfd.readouterr())
-    assert f"suite: its recorded verdict is a failure for commit {head[:12]}" in output
-    assert "not acceptable on the integration branch main" in output
-    assert git_door.run("rev-parse", "--verify", "--quiet", "refs/heads/topic",
-                        root=checkout.parent / "origin.git").returncode != 0
-    go["code"] = 0
-    run_suite(checkout)
     assert work_tickets.main(["push", "topic", "--worktree", str(checkout)]) == 0
     assert git(checkout.parent / "origin.git", "rev-parse", "topic") == head
+
+
+def test_focused_suite_routes_targets_and_keeps_evidence_out_of_resume_and_landing(
+        checkout, monkeypatch, capsys):
+    (checkout / "se.toml").write_text(
+        '[tests]\ncommand = ["uv", "run", "pytest", "-q"]\n'
+        '[tests.beside.go]\ncommand = ["go", "test", "-timeout=0", "./..."]\n'
+        'directory = "components"\n', encoding="utf-8")
+    (checkout / "tests").mkdir()
+    (checkout / "tests" / "test_sample.py").write_text("def test_sample(): pass\n", encoding="utf-8")
+    (checkout / "components" / "sample").mkdir(parents=True)
+    monkeypatch.setattr(work_tickets, "resolve_dependencies", lambda root: None)
+    calls = []
+
+    def python_run(root, command):
+        calls.append(command)
+        return work_tickets.SuiteRun(1.0, 0, "1 passed in 1.0s", "1 passed in 1.0s", [])
+
+    def go_run(root, suite, command, keyed):
+        calls.append(command)
+        assert keyed == {}
+        (work_tickets.battery_folder() / "go.jsonl").write_text(
+            '{"Action":"pass","Package":"example/sample","Test":"TestOne"}\n', encoding="utf-8")
+        return 2.0, 0, "ok  \texample/sample\t2.0s"
+
+    monkeypatch.setattr(work_tickets, "time_suite", python_run)
+    monkeypatch.setattr(work_tickets, "run_go_json", go_run)
+    battery_dir = work_tickets.checkout_lock.lock_path(checkout).parent / "se-battery"
+    battery_dir.mkdir(exist_ok=True)
+    (battery_dir / "verdicts.json").write_text('{"existing": {"verdict": "passed"}}', encoding="utf-8")
+    assert work_tickets.main(["suite", "--focus", "--python-file", "tests/test_sample.py::test_sample",
+                              "--go-package", "./sample", "--go-run", "^TestOne$",
+                              "--worktree", str(checkout)]) == 0
+    assert calls == [["uv", "run", "pytest", "-q", "-vv", "-n", "0", "tests/test_sample.py::test_sample"],
+                     ["go", "test", "-timeout=0", "-count=1", "-run", "^TestOne$", "./sample"]]
+    evidence_file, = battery_dir.glob("focused-*.json")
+    evidence = json.loads(evidence_file.read_text(encoding="utf-8"))
+    assert evidence["passed"] and evidence["go_run"] == "^TestOne$"
+    assert evidence["runs"][1]["tests"][0]["test"] == "TestOne"
+    assert json.loads((battery_dir / "verdicts.json").read_text(encoding="utf-8")) == {
+        "existing": {"verdict": "passed"}}
+    assert not list(verdicts.store(checkout, "suite").glob("*.json"))
+    assert "not a suite verdict" in capsys.readouterr().out
+
+
+def test_focused_suite_refuses_missing_or_invalid_targets_without_running_suite(checkout, monkeypatch, capsys):
+    monkeypatch.setattr(work_tickets, "run_suite", lambda *args, **kwargs: pytest.fail("full suite ran"))
+    for args in (["--focus"], ["--focus", "--go-run", "TestX"],
+                 ["--focus", "--python-file", "../outside.py"],
+                 ["--python-file", "tests/test_sample.py"]):
+        assert work_tickets.main(["suite", *args, "--worktree", str(checkout)]) == 1
+        assert "suite" in capsys.readouterr().err
+
+
+def test_landing_reads_exact_tree_evidence_without_starting_a_suite(checkout, monkeypatch):
+    head = commit(checkout)
+    monkeypatch.setattr(work_tickets, "run_suite", lambda *args, **kwargs: pytest.fail("suite ran"))
+    with pytest.raises(work_tickets.QueueError, match="no suite was started") as error:
+        work_tickets.require_landing_suite(checkout)
+    assert head in str(error.value)
+    assert "work_tickets.py suite --worktree <checkout>" in str(error.value)
+    verdicts.record(checkout, "suite", head, True, selection={"tests": ["tests/test_example.py"]})
+    assert "passing suite evidence" in work_tickets.require_landing_suite(checkout)
 
 
 def test_a_failed_check_of_the_tree_fails_the_suite_before_its_tests_run(checkout, fake_processes):
@@ -536,8 +587,7 @@ def test_push_makes_a_shallow_clone_whole_first_and_says_so(checkout, tmp_path, 
 
 
 def test_push_brings_a_work_branch_onto_current_main_naming_the_merge(checkout, tmp_path, capsys):
-    """A work branch behind origin's main merges it before the push, never rebases, and says so;
-    the merge is a new tree, so its own verdicts are needed, as for any tree pushed."""
+    """A work branch behind origin's main merges it before publication, never rebases, and says so."""
     git(checkout, "switch", "-q", "-c", WORK_BRANCH)
     accepted(checkout, name="fix.txt")
     work_issue(checkout, WORK_BRANCH)
@@ -547,17 +597,11 @@ def test_push_brings_a_work_branch_onto_current_main_naming_the_merge(checkout, 
     main_tip = commit(landed, name="landed.txt")
     git(landed, "push", "-q", "origin", "main")
 
-    assert work_tickets.main(["push", "--worktree", str(checkout)]) == 1
+    assert work_tickets.main(["push", "--worktree", str(checkout)]) == 0
     captured = capsys.readouterr()
     assert (f"push: merged origin/main ({main_tip[:7]}) into {WORK_BRANCH}, which was 1 "
             "commit(s) behind it") in captured.out
-    assert "suite: no verdict is recorded" in captured.err
     assert git_door.run("merge-base", "--is-ancestor", main_tip, "HEAD", root=checkout).returncode == 0
-    assert not origin_has(checkout, WORK_BRANCH)
-
-    accept_head(checkout)
-    assert work_tickets.main(["push", "--worktree", str(checkout)]) == 0
-    assert "merged origin/main" not in capsys.readouterr().out  # current now: nothing to merge
     assert git(tmp_path / "origin.git", "rev-parse", WORK_BRANCH) == git(checkout, "rev-parse", "HEAD")
 
 

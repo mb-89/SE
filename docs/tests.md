@@ -43,12 +43,12 @@ paths = ["components/", "se.lock"] # optional: run only where the change touches
 
 | Key | Default | Meaning |
 |---|---|---|
-| `command` | — | the project's complete suite, an argument array run without a shell from the project root. `work_tickets.py integrate` runs it at every integration, and `work_tickets.py suite` runs it the same way for a worker's before-and-after times. |
+| `command` | — | the project's suite, an argument array run without a shell from the project root. `work_tickets.py suite` records its verdict for landing. |
 | `setup` | optional | of the same form as `command`; it installs the test dependencies (packages, browsers) and runs first. The gate prints its time and its last lines apart, and that time does not count against the budget. A failing setup stops the run before the suite, naming the command and its output. |
 | `target_seconds` | 60 | above it the run is recorded as slow. |
 | `limit_seconds` | 120 | the budget; above it too the run is recorded as slow, never refused. |
 | `shards` | 1 | how many shards the project's own CI runs the suite in, side by side (below). SE's own suite, unsharded, keeps the default: its limit is the whole suite's. |
-| `beside.<name>` | optional | a suite in another toolchain, such as SE's Go components' tests on kern at its pin (`setup` places it); kern's own tests run in kern's repository. Its `command` runs in `directory` (relative to the root, default `.`) after the complete suite, wherever the suite runs: `integrate`, `work_tickets.py suite` and CI's `check`. |
+| `beside.<name>` | optional | a suite in another toolchain, such as SE's Go components' tests on kern at its pin (`setup` places it); kern's own tests run in kern's repository. Its `command` runs in `directory` (relative to the root, default `.`) after the selected suite, in `work_tickets.py suite` and CI's `check`. |
 
 - `shards`:
   - Over 1, `target_seconds` and `limit_seconds` are each shard's, which CI's slowest shard is
@@ -121,8 +121,8 @@ CI's suite time is the wall time of the run the budget judges: for SE, the `suit
 own `check`, which prints it as the `se suite time` notice. A project's CI runs its own tests its
 own way, sharded or not, with no SE action (docs/method.md "What goes with the second run").
 
-Every other run (`integrate`, a worker's `suite`) runs the complete suite too. `integrate` also
-reads CI's suite time on the integration branch through github.com's API without an account (a
+Other `suite` runs select affected tests unless a full run is requested or selection cannot decide.
+They may also read CI's suite time on the integration branch through github.com's API without an account (a
 private repository's time reads as unknown), prints it and notes it in the metrics line beside its
 own, so the overhaul can tell a slow host from a slow suite.
 
@@ -134,9 +134,9 @@ The gate measures the suite's wall time and prints it with the last lines of the
 and the ten slowest tests (`suite --slowest N` lists N). Failed tests exit with code 1. How tests are written is owned by the
 [work model](../guidance/work/06-tests.md).
 
-SE's own suite also guards each test against a hang (`tests/time_bound.py`, a bound far above any
-real test) and refuses its own process the network beyond this machine (`tests/network_guard.py`),
-each failure naming the test and the remedy.
+Tests have no deadline: progress is reported while they run, and an observer may stop a stalled run,
+which fails. Durations are recorded for the overhaul. The suite also refuses its own process the
+network beyond this machine (`tests/network_guard.py`).
 
 A test that measures its own time, such as the discovery budget's or the status command's,
 records it and asserts nothing about it: `measure(seconds, budget)` (`tests/conftest.py`) writes
@@ -206,7 +206,7 @@ file that holds the notice `se_plugin.py build` opens each generated Markdown fi
 
 ## CI minutes
 
-`integrate` runs the complete suite on exactly the tree it lands, and SE's own `check` runs it once
+`integrate` requires suite evidence on exactly the tree it lands, and SE's own `check` runs once
 per tree: every later run of that tree takes that run's result
 ([One suite run per tree](#one-suite-run-per-tree)).
 
@@ -337,7 +337,7 @@ it can change and takes the rest from an earlier run of the same tree
     before the suite holds none, and the run before it is read.
 - **The integrator too.** `integrate` reads the runs of `check` on the work pull request's head
   the same way, where `gh` is signed in, and takes a pass of exactly the landing's tree, with no
-  Component kinds, as the suite's verdict instead of running it again; anything else runs it.
+  Component kinds, as the suite's verdict; otherwise it requires a recorded verdict without starting a run.
 - **A failure stays.** A failed suite, Go check, leg or showcase of that tree keeps `check` failed,
   as an error naming the run it came from; a pass is a notice naming it.
 - **Everything runs** where no completed run of those heads holds a result for the key, where the
@@ -349,8 +349,19 @@ it can change and takes the rest from an earlier run of the same tree
 
 ## Selected runs
 
-A worker's `suite`, `deliver`, `integrate` and CI's pull request runs run only the tests the change
-can affect; the complete battery runs on CI's nightly `schedule`, with `suite --full`, and wherever
+For explicit local targets, `work_tickets.py suite --worktree <checkout> --focus
+--python-file <test.py> --go-package <package> --go-run <pattern>` runs only the named files and
+packages. A Python file may include `::test` to select one test. Repeat either target option as
+needed; `--go-run` is optional and applies to the named
+Go packages. The run records its commands, results and durations separately as focused evidence,
+not as a suite verdict or a whole-file or whole-package resume result.
+
+Real-service checks declared under `[tests.live]` run when a major release is made, not in the
+ordinary suite. A failing or unavailable live check refuses the release. SE's live start check runs
+the launcher and its MCP handshake, the session hooks and core, and the startup report and guidance.
+
+A worker's `suite` and CI's pull request runs select tests the change can affect; publication and
+integration do not start a suite. The complete battery runs on CI's nightly `schedule`, with `suite --full`, and wherever
 the selection cannot decide ([scripts/impact_selection.py](../scripts/impact_selection.py)).
 
 - **The change** is what the checkout holds against `origin/<integration branch>`: its commits
@@ -411,9 +422,9 @@ ends records its verdict in `verdicts.json` beside the log, keyed on the hash of
 A later run outside `suite --full` skips each whose key is unchanged since it passed. So a battery
 that stopped halfway goes on where it stopped instead of starting over; the goal stays one clean pass.
 
-- **A test file's key** hashes the files it and the harness (every `conftest.py`) reach and the data
-  files their strings name, its own folders' files, and the `[tests.selection]` paths that concern
-  it, se.toml and se.lock: what impact selection reads.
+- **A test file's key** hashes the files it and the harness (every `conftest.py`) reach, but only
+  the data files its own dependencies' strings name, its own folders' files, and the
+  `[tests.selection]` paths that concern it, se.toml and se.lock: what impact selection reads.
 - **A Go package's key** hashes its files, its module's local dependencies' files, go.mod and
   go.sum and, for a package that reads SE's root, every tracked file outside its module.
 - **A full run** (`suite --full`, CI's nightly) resumes nothing and records every verdict anew;

@@ -1,5 +1,22 @@
 # Learnings
 
+- When a gate gains a publication mode, update its process fake and its existing work-branch
+  expectations too; otherwise focused tests still enforce the old landing-only contract.
+- Focused evidence names its selectors and stays separate from whole-file and landing verdicts;
+  never let a selected test mark its unrun siblings as passed.
+- A direct major-release test must fake the repository name used by the upgrade guide before it
+  checks the live gate; otherwise the guide refusal stops the test before the live check.
+- On Windows, do not run suites in two worktrees of one clone at once: their shared tree-binary
+  store can refuse replacement while another suite runs its executable.
+- The Copilot SessionStart answer puts `additionalContext` at the top level, not under
+  `hookSpecificOutput`; parse the host's actual output before judging its greeting.
+- A long-lived launcher that starts a shell needs the existing host-parent wrapper: calling
+  `process_door.start` on `bash` is refused by the shell door.
+- A kern hook's `--unanswered` exit code also means a successful event returned no context; inspect
+  its error output before calling the session's lease handoff a failure.
+- A new script subcommand changes the generated API surface; run `api_surface.py write` before the
+  suite instead of waiting for hygiene to find the stale surface.
+- On Windows, pass a Bash script's path with forward slashes: a backslashed path leaves its `${BASH_SOURCE[0]%/*}` folder as `.` and fails to source its companion.
 - Judge every command in an agent host's `toolCalls` batch before accepting an earlier allowed
   call's answer. Test the host's real wrapper, not only a single-call payload; an allowed first
   answer must never hide a later door refusal.
@@ -29,8 +46,8 @@
 - For a worktree-scoped command, pass its required `--worktree` explicitly even when running from
   that checkout; check its help, and create its destination's parent directory when needed
   (`field-report --draft` does not create it).
-- Keep validation bounded: run focused tests first and stop any command that exceeds its timebox,
-  reporting the limited validation rather than waiting on a broader suite.
+- Keep validation targeted: run focused tests first, report progress and durations, and stop a
+  run only when an observer sees it stall, not because a clock ran out.
 - For an authorized issue-free fix, use `field-report --draft --authorized-fix`, then the checked
   `work_tickets.py push` or `deliver` path; never invent an issue snapshot or bypass the hooks.
 - Prefer `work_tickets.py guard` when checking a report's removed tests and prose, rather than

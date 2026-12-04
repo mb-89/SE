@@ -5,11 +5,13 @@ from __future__ import annotations
 
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import impact_selection as ts  # noqa: E402
+import work_tickets  # noqa: E402
 
 FILES = {
     "tests/conftest.py": "import fake_git\n",
@@ -74,6 +76,39 @@ def test_selects_everything_without_a_change_settings_or_a_parse():
     broken = {**SOURCES, "scripts/broken.py": ts.python_source("scripts/broken.py", "def (")}
     assert "does not parse" in ts.select("b", {"scripts/broken.py"}, broken, GO, RULES).everything
     assert select("README.md", full="nightly").everything == "nightly"
+
+
+@pytest.mark.parametrize(("key", "value", "reason"), [
+    ("target_seconds", 30, ""),
+    ("live", {"start": {"command": ["live"]}}, ""),
+    ("command", ["pytest", "-x"], "se.toml [tests] command changed"),
+    ("selection", {"everything": ["new"]}, "se.toml [tests] selection changed"),
+    ("setup", ["setup"], "se.toml [tests] setup changed"),
+])
+def test_only_selection_settings_force_everything(tmp_path, monkeypatch, key, value, reason):
+    before = {"command": ["pytest"], "setup": ["old"], "selection": {}}
+    after = {**before, key: value}
+    monkeypatch.setattr(work_tickets, "changed_since_integration_branch",
+                        lambda root: ({"se.toml", "scripts/page.py"}, "origin/main"))
+    monkeypatch.setattr(work_tickets, "run_git",
+                        lambda *args: SimpleNamespace(returncode=0, stdout="", stderr=""))
+    monkeypatch.setattr(work_tickets, "python_sources", lambda root, files: SOURCES)
+    monkeypatch.setattr(work_tickets, "selection_rules", lambda root: RULES)
+    monkeypatch.setattr(work_tickets, "base_tests_settings", lambda root: before)
+    monkeypatch.setattr(work_tickets, "se_table", lambda root, name: after)
+
+    selection = work_tickets.suite_selection(tmp_path, False, ["pytest"])
+    assert selection.everything == reason
+    if not reason:
+        assert "tests/test_hub.py" in selection.tests
+
+
+def test_unknown_base_settings_fail_closed(tmp_path, monkeypatch):
+    monkeypatch.setattr(work_tickets, "base_tests_settings", lambda root: None)
+    monkeypatch.setattr(work_tickets, "se_table", lambda root, name: {})
+    assert work_tickets.tests_settings_changed(tmp_path, {"se.toml"}) == (
+        "se.toml [tests] on the integration branch cannot be read")
+    assert work_tickets.changed_beside_suites(tmp_path, ("se.toml",)) is None
 
 
 def test_a_scripts_folder_name_selects_no_data_file():

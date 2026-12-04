@@ -46,7 +46,7 @@ func TestDeliverAndTheFieldReportCheckRefuseAnSEOlderThanTheNewestRelease(t *tes
 	}
 }
 
-func TestDeliverChecksSuiteBeforeLandingVersion(t *testing.T) {
+func TestDeliverChecksLandingVersionWithoutSuiteVerdict(t *testing.T) {
 	f := newFixture(t, "")
 	asked := false
 	t.Cleanup(delivery.UseLanding(func(context.Context, string, string) start.Landing {
@@ -54,11 +54,8 @@ func TestDeliverChecksSuiteBeforeLandingVersion(t *testing.T) {
 		return start.Landing{}
 	}))
 	code, _, errs := f.run("deliver", "--worktree", f.root)
-	if code != 1 || !strings.Contains(errs, "deliver runs no suite") {
-		t.Fatalf("deliver exits %d: %s", code, errs)
-	}
-	if asked {
-		t.Fatal("deliver checked the landing version before refusing the missing suite verdict")
+	if code != 1 || !asked {
+		t.Fatalf("deliver exits %d, landing version checked %t: %s", code, asked, errs)
 	}
 }
 

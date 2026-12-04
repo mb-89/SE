@@ -5,6 +5,7 @@ self-test that needs no Copilot, and the verdict over a Copilot smoke run's JSON
 
     copilot.py install --repo <repo>
     copilot.py self-test [--build] [--cli <copilot>] [--keep]
+    copilot.py live-start
     copilot.py smoke-verdict <json lines> [--exit-code <n>]
 
 `install` is what `scripts/setup.sh <repo> --copilot` (and `setup.ps1 -Repo <repo> -Copilot`) runs
@@ -46,6 +47,7 @@ import se_script
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import git_door  # noqa: E402
+import go_door  # noqa: E402
 import process_door  # noqa: E402
 import se_home  # noqa: E402
 import se_modules  # noqa: E402
@@ -511,6 +513,120 @@ def self_test(build: bool = False, cli: str | None = None, keep: bool = False) -
     return 1 if failed else 0
 
 
+def live_report_ok(output: str) -> bool:
+    """The host's SessionStart answer contains a current report, not cached work state."""
+    data = json.loads(output)
+    greeting = data.get("additionalContext", "")
+    return bool(GREETING.search(greeting)) and not re.search(
+        r"(?i)\bretro\b|#\d+|fleet:|hooks hold: degraded|leftovers not read:(?![^\n]*(?:remedy|run |check ))",
+        greeting)
+
+
+def live_start() -> int:
+    """Exercise the real launcher, hooks, core, report and guidance before a major release."""
+    report = Report([])
+    binary_name = go_door.tree_binary(ROOT)
+    if not binary_name:
+        report.add("failed", "binary", "cannot build this tree's se binary")
+        return 1
+    binary = Path(binary_name)
+    with tempfile.TemporaryDirectory(prefix="se-live-start-") as folder:
+        work = Path(folder)
+        project, door_root, home = work / "project", work / "door", work / "home"
+        for root in (project, door_root):
+            root.mkdir()
+            init = git_door.run("init", "-q", root=root)
+            if init.returncode:
+                report.add("failed", "project", init.stderr.strip())
+                return 1
+        configured = git_door.run("config", "core.hooksPath", (ROOT / ".githooks").as_posix(), root=project)
+        if configured.returncode:
+            report.add("failed", "project hooks", configured.stderr.strip())
+            return 1
+        home.mkdir()
+        env = {**clean_env(dict(os.environ)), "HOME": str(home), "USERPROFILE": str(home),
+               "CLAUDE_PROJECT_DIR": str(project), "SE_HOOK_HOST": "copilot",
+               "SE_START_REFRESHED": "1", "SE_MCP_BIN": str(binary)}
+        version = tomllib.loads((ROOT / "components" / "release.toml").read_text(encoding="utf-8"))["version"]
+        installed = home / ".se" / "bin" / f"se-{version}{binary.suffix}"
+        installed.parent.mkdir(parents=True)
+        shutil.copy2(binary, installed)
+        door = None
+        try:
+            door = Door(["bash", (ROOT / "scripts" / "se_mcp.sh").as_posix(), "--root", str(door_root)],
+                        ROOT, env, parent_cwd=door_root)
+            params = {"protocolVersion": "2025-06-18", "capabilities": {},
+                      "clientInfo": {"name": "live-start", "version": "1"}}
+            hello = door.send("initialize", params)
+            door.send("notifications/initialized", notify=True)
+            again = door.send("initialize", params)
+            if "result" not in hello or again.get("result") != hello.get("result"):
+                report.add("failed", "initialize", f"repeated initialize: {again}")
+            else:
+                report.add("passed", "initialize", "both initializes returned the same result")
+            tools = door.send("tools/list")
+            names = [item.get("name") for item in tools.get("result", {}).get("tools", [])]
+            if "status" not in names:
+                report.add("failed", "tools/list", f"status missing: {tools}")
+            else:
+                answer = door.send("tools/call", {"name": "status", "arguments": {}})
+                if ("result" not in answer or answer["result"].get("isError")
+                        or not answer["result"].get("content")):
+                    report.add("failed", "tools/call", str(answer))
+                else:
+                    report.add("passed", "tools/call", "status answered")
+        except (OSError, ValueError, TimeoutError) as error:
+            report.add("failed", "door", str(error))
+        finally:
+            if door is not None:
+                door.close()
+            process_door.run([str(binary), "stop", "--root", str(door_root)], capture_output=True, check=False)
+
+        payload = json.dumps({"session_id": "live-start", "hook_event_name": "SessionStart", "cwd": str(project)})
+        try:
+            start = process_door.run(["bash", (ROOT / "scripts" / "bootstrap.sh").as_posix(), "--hook"],
+                                     cwd=project, env=env, input=payload, capture_output=True, text=True,
+                                     encoding="utf-8", errors="replace", timeout=180, check=False)
+            if start.returncode or not live_report_ok(start.stdout):
+                report.add("failed", "start report", start.stdout + start.stderr)
+            else:
+                report.add("passed", "start report", "greeting has no cached retro, fleet or issue state")
+            status = process_door.run([str(binary), "status", "--root", str(project), "--json"],
+                                      capture_output=True, text=True, encoding="utf-8", check=False)
+            health = json.loads(status.stdout)
+            if status.returncode or "live-start" not in health.get("health", {}).get("sessions", []):
+                report.add("failed", "lease", status.stdout + status.stderr)
+            else:
+                report.add("passed", "lease", "SessionStart holds a core lease")
+            payload = json.dumps({"session_id": "live-start", "hook_event_name": "PreToolUse",
+                                  "cwd": str(project), "tool_name": "Bash",
+                                  "tool_input": {"command": "uv run pytest -q"}})
+            try:
+                hook = process_door.run(["bash", (ROOT / "scripts" / "se_hook.sh").as_posix(), "PreToolUse"],
+                                        cwd=project, env=env, input=payload, capture_output=True, text=True,
+                                        encoding="utf-8", errors="replace", timeout=1, check=False)
+                decision = json.loads(hook.stdout).get("hookSpecificOutput", {}).get("permissionDecision")
+                if hook.returncode or decision != "deny":
+                    report.add("failed", "PreToolUse", hook.stdout + hook.stderr)
+                else:
+                    report.add("passed", "PreToolUse", "pytest denied within one second")
+            except subprocess.TimeoutExpired:
+                report.add("failed", "PreToolUse", "did not answer within one second")
+            guidance = process_door.run(["uv", "run", "--no-project", "python",
+                                         str(ROOT / "scripts" / "se_guidance.py"), "collect", "--template", "work"],
+                                        cwd=project, env=env, capture_output=True, text=True,
+                                        encoding="utf-8", errors="replace", timeout=60, check=False)
+            if guidance.returncode or not guidance.stdout.strip():
+                report.add("failed", "guidance", guidance.stdout + guidance.stderr)
+            else:
+                report.add("passed", "guidance", "work guidance collected")
+        except (OSError, ValueError, subprocess.TimeoutExpired) as error:
+            report.add("failed", "start", str(error))
+        finally:
+            process_door.run([str(binary), "stop", "--root", str(project)], capture_output=True, check=False)
+    return 1 if report.count("failed") else 0
+
+
 # --- smoke verdict --------------------------------------------------------------------------------
 
 GREETING = re.compile(r"SE \d+\.\d+\.\d+ started$", re.M)
@@ -601,6 +717,7 @@ def main(argv: list[str] | None = None) -> int:
                       "instead of using SE's start's release in ~/.se/bin")
     test.add_argument("--cli", help="the Copilot CLI to read the plugin with (default: `copilot` on PATH)")
     test.add_argument("--keep", action="store_true", help="keep the temporary folder and name it")
+    commands.add_parser("live-start", help="exercise the real startup before a major release")
     verdict = commands.add_parser("smoke-verdict", help="judge the JSON lines of a Copilot smoke run")
     verdict.add_argument("lines", type=Path, help="the file copilot's --output-format json wrote")
     verdict.add_argument("--exit-code", type=int, default=0, help="copilot's own exit code")
@@ -609,6 +726,8 @@ def main(argv: list[str] | None = None) -> int:
         return install(args.repo)
     if args.command == "self-test":
         return self_test(args.build, args.cli, args.keep)
+    if args.command == "live-start":
+        return live_start()
     passed, detail = smoke_verdict(args.lines.read_text(encoding="utf-8").splitlines(), args.exit_code)
     print(f"copilot smoke: {'passed' if passed else 'failed'}: {detail}")
     return 0 if passed else 1

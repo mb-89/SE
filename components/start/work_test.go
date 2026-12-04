@@ -32,6 +32,8 @@ func current() map[string][]string {
 
 func workLines(lines []string) []string { return filtered(lines, "Retro", "Overhaul", "Fleet") }
 
+func (f *fixture) workStatus() []string { return workLines(strings.Split(f.status(f.request("")), "\n")) }
+
 const retroRun = "; the next issue SE files (work_tickets.py file) files it first, and a retro agent runs it in its own session: "
 
 func retroLine(se string) string {
@@ -53,16 +55,15 @@ func TestWithTheOverhaulCountdownOffTheGreetingIsUnchanged(t *testing.T) {
 	work := due()
 	delete(work, "overhaul")
 	f.seedWork(work)
-	equal(t, workLines(f.said()), []string{retroLine(f.se), f.fleetLine("Fleet: 3 findings (failed check #7; stray branch #3, #5)")})
+	equal(t, f.workStatus(), []string{retroLine(f.se), f.fleetLine("Fleet: 3 findings (failed check #7; stray branch #3, #5)")})
 }
 
 func TestADueRetroOverhaulAndTheFleetsFindingsAppearFromASeededCache(t *testing.T) {
 	f := setup(t)
 	f.seedWork(due())
 	expected := []string{retroLine(f.se), overhaulLine(f.se), f.fleetLine("Fleet: 3 findings (failed check #7; stray branch #3, #5)")}
-	_, session := split(f.said())
-	equal(t, session, expected)
-	equal(t, workLines(strings.Split(f.status(f.request("")), "\n")), expected)
+	equal(t, workLines(f.said()), []string(nil))
+	equal(t, f.workStatus(), expected)
 	equal(t, len(f.spawned), 0)
 }
 
@@ -71,26 +72,27 @@ func TestThePartsKernHoldsLiveReplaceTheCachedOnesAndSaySo(t *testing.T) {
 	f.seedWork(due())
 	num := func(n int) json.Number { return json.Number(fmt.Sprint(n)) }
 	f.live = start.Object{"fleet": map[string]any{"findings": []any{map[string]any{"kind": "conflict", "issue": num(9)}}, "issues": num(14), "from": "kern"}}
-	equal(t, workLines(f.said()), []string{retroLine(f.se), overhaulLine(f.se),
+	equal(t, f.workStatus(), []string{retroLine(f.se), overhaulLine(f.se),
 		f.fleetLine("Fleet: 1 finding (conflict #9), live from kern over 14 issues read")})
 	f.live["retro"] = map[string]any{"count": num(3), "due_after": num(3), "due": true, "open": []any{},
 		"reason": "3 came back since the last retro (due at 3)", "issues": num(14), "from": "kern"}
-	if line := workLines(f.said())[0]; !strings.HasPrefix(line, "Retro due: 3 came back since the last retro (due at 3), live from kern; ") {
+	if line := f.workStatus()[0]; !strings.HasPrefix(line, "Retro due: 3 came back since the last retro (due at 3), live from kern; ") {
 		t.Fatal(line)
 	}
 	f.live["overhaul"] = map[string]any{"count": num(4), "due_after": num(3), "due": true, "open": []any{}, "issues": num(14),
 		"reason": "4 retros closed since the last overhaul (due at 3)", "from": "kern"}
-	if line := workLines(f.said())[1]; !strings.HasPrefix(line, "Overhaul due: 4 retros closed since the last overhaul (due at 3), live from kern; ") {
+	if line := f.workStatus()[1]; !strings.HasPrefix(line, "Overhaul due: 4 retros closed since the last overhaul (due at 3), live from kern; ") {
 		t.Fatal(line)
 	}
 	f.live["overhaul"] = map[string]any{"count": num(2), "due_after": num(3), "due": false, "open": []any{}, "reason": "", "issues": num(14), "from": "kern"}
-	if len(filtered(workLines(f.said()), "Overhaul")) > 0 {
+	if len(filtered(f.workStatus(), "Overhaul")) > 0 {
 		t.Fatal("an overhaul not due is no line")
 	}
 	// An open run is named while it is open, due or not: it holds back SE's filing.
 	retro := f.live["retro"].(map[string]any)
 	retro["due"], retro["open"] = false, []any{num(41)}
-	equal(t, workLines(f.said())[0], "Retro open: #41, live from kern; SE files no new issue until the person has decided its findings in an SE session; a retro agent runs it in its own session: uv run --no-project python "+filepath.ToSlash(f.se)+"/scripts/retro.py collect <retro issue> --out <draft>")
+	equal(t, f.workStatus()[0], "Retro open: #41, live from kern; SE files no new issue until the person has decided its findings in an SE session; a retro agent runs it in its own session: uv run --no-project python "+filepath.ToSlash(f.se)+"/scripts/retro.py collect <retro issue> --out <draft>")
+	equal(t, workLines(f.said()), []string(nil))
 }
 
 func TestWithoutACoreTheLiveReadAnswersNoneAndTheCacheStands(t *testing.T) {
@@ -101,7 +103,7 @@ func TestWithoutACoreTheLiveReadAnswersNoneAndTheCacheStands(t *testing.T) {
 	equal(t, start.CoreWork(ctx, ""), start.Object(nil))
 	f := setup(t)
 	f.seedWork(due())
-	equal(t, len(workLines(f.said())), 3)
+	equal(t, len(f.workStatus()), 3)
 }
 
 func TestTheLiveReadKeepsOnlyThePartsWhoseNamesHoldIssues(t *testing.T) {
@@ -144,7 +146,8 @@ func TestTheLinesAreAbsentWithoutGhWithoutACacheOrWithNothingDue(t *testing.T) {
 func TestAFailedReadNamesItsPartAndTheRemedy(t *testing.T) {
 	f := setup(t)
 	f.seedWork(map[string]any{"retro": map[string]any{"error": "gh api failed: HTTP 502"}, "fleet": map[string]any{"findings": []any{}}})
-	equal(t, workLines(f.said()), []string{"Retro check not done: gh api failed: HTTP 502; run it by hand to see the cause: se start-check --se " + filepath.ToSlash(f.se)})
+	equal(t, f.workStatus(), []string{"Retro check not done: gh api failed: HTTP 502; run it by hand to see the cause: se start-check --se " + filepath.ToSlash(f.se)})
+	equal(t, workLines(f.said()), []string(nil))
 }
 
 // The project's components: its listing command, run by the check, reported by the greeting.
@@ -321,9 +324,10 @@ func TestTheLeftoversFromASeededCacheAreOneLineByKindWithTheCommandThatListsThem
 	want := "Leftovers: 2 unmerged branches (feat/y, feat/z); 1 integrated worktree (/w/a); see each with its last " +
 		"commit and age, and the one ref-maintenance run that deletes the branches: uv run --no-project python " +
 		filepath.ToSlash(f.se) + "/scripts/work_tickets.py leftovers --worktree " + filepath.ToSlash(f.project)
-	equal(t, filtered(f.said(), "Leftovers"), []string{want})
+	equal(t, filtered(strings.Split(f.status(f.request("")), "\n"), "Leftovers"), []string{want})
+	equal(t, filtered(f.said(), "Leftovers"), []string(nil))
 	f.seedWork(map[string]any{"leftovers": map[string]any{"error": "gh api failed: HTTP 502"}})
-	if got := filtered(f.said(), "Leftovers"); len(got) != 1 || !strings.HasPrefix(got[0], "Leftovers not read: gh api failed: HTTP 502; ") {
+	if got := filtered(strings.Split(f.status(f.request("")), "\n"), "Leftovers"); len(got) != 1 || !strings.HasPrefix(got[0], "Leftovers not read: gh api failed: HTTP 502; ") {
 		t.Fatalf("got %q", got)
 	}
 }
@@ -346,9 +350,8 @@ func TestTheLeftoverKindsAreWorkTicketsOwn(t *testing.T) {
 	equal(t, found, start.LeftoverKinds)
 }
 
-// The work queue's head for SE comes from a complete read of the queue only, and the greeting
-// names it with its step and the command that lists the rest.
-func TestTheGreetingNamesTheWorkQueuesHeadForSE(t *testing.T) {
+// The work queue's head for SE comes from a complete read of the queue only.
+func TestTheStatusNamesTheWorkQueuesHeadForSE(t *testing.T) {
 	n := func(v int) json.Number { return json.Number(fmt.Sprint(v)) }
 	queue := map[string]any{"complete": false, "entries": []any{
 		map[string]any{"role": "worker", "place": "Next", "repo": "alice/app", "number": n(3), "title": "w", "step": "work it"},
@@ -362,6 +365,7 @@ func TestTheGreetingNamesTheWorkQueuesHeadForSE(t *testing.T) {
 	equal(t, start.LiveWork(names)["queue"], head)
 	f := setup(t)
 	f.seedWork(map[string]any{"queue": head})
-	equal(t, filtered(f.said(), "Next for SE"), []string{
+	equal(t, filtered(strings.Split(f.status(f.request("")), "\n"), "Next for SE"), []string{
 		"Next for SE: Escalations: alice/app#2 decide, live from kern; present it; the queue: se work-queue --role se"})
+	equal(t, filtered(f.said(), "Next for SE"), []string(nil))
 }

@@ -224,7 +224,6 @@ func SessionLines(r Report, se string, env func(string) string) []string {
 	out = append(out, checkLines(r, se)...)
 	out = append(out, componentLines(r, se)...)
 	out = append(out, skillLines(r.Local, env)...)
-	out = append(out, workLines(r, se)...)
 	return append(out, handoverLines(r.Root)...)
 }
 

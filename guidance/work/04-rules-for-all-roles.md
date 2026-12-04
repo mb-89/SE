@@ -15,6 +15,8 @@ framework provides it. A framework never names, special-cases or
 depends on an application; for public repositories, the public check's local list enforces this
 boundary.
 
+- **Inputs first**: before any work, take your inputs, including the output's template, rules and
+  checks; then process only what you took, and write once ([gen-006](../rules/gen/gen-006.md)).
 - **Two texts that contradict**: the person's decision wins, otherwise the newer, more specific
   text, otherwise the note that owns the rule; the change that finds a contradiction corrects the
   losing text.
@@ -41,9 +43,13 @@ boundary.
   `se templates renew <template> --body-file <file>` also explicitly opts into newer inputs.
 - Work follows the user's priority order; no new investigation starts while a top-priority bug is
   open.
-- Workers run focused tests and what their issue's acceptance names, the complete suite only
-  where it names the suite; the integrator runs the complete suite, one integration at a time,
-  while SE talks with the human.
+- **The full battery is an antipattern.** Workers and integrators use `work_tickets.py suite`,
+  which runs the tests the change reaches ([Selected runs](../../docs/tests.md#selected-runs)).
+  A small landing takes about five minutes; an overrun calls for a fix, not a blocked landing.
+  `suite --full` and bare `uv run pytest -q` run only nightly in CI, at an overhaul and before a
+  major release. Where selection says `everything`, put that change on its own small branch;
+  the selection names why it cannot narrow the run. Stop an already running full battery,
+  rather than waiting for it.
 - **A session ends with its work complete; a leftover is a failure.** Where a question is
   trivial, take the good solution, do it, and name it in the field report's Decisions, for the
   next retro: ask forgiveness, not permission. Every such ask for forgiveness is named there, and

@@ -29,10 +29,6 @@ from pathlib import Path
 LOCK = "se-checkout.flock"
 #: The variable a holder names its locks in, for its children: a path list (os.pathsep).
 VARIABLE = "SE_CHECKOUT_LOCK"
-#: How long a holder waits for another's run, a landing's or a suite's: past either's budget.
-WAIT_SECONDS = 1800.0
-
-
 class Locked(TimeoutError):
     """A lock still held by another past the wait, naming its file."""
 
@@ -104,7 +100,7 @@ def _unlock(handle) -> None:
 
 
 @contextlib.contextmanager
-def exclusive(path: Path, seconds: float) -> Iterator[None]:
+def exclusive(path: Path, seconds: float | None = None) -> Iterator[None]:
     """Hold the lock of the file `path` (created where missing) for the body, across processes;
     a holder that dies lets go. Fails past `seconds` of waiting, naming the file.
 
@@ -115,7 +111,9 @@ def exclusive(path: Path, seconds: float) -> Iterator[None]:
     handle = open(path, "a+b")
     try:
         if not _try_lock(handle):
-            if not _wait(handle, seconds):
+            if seconds is None:
+                _lock(handle)
+            elif not _wait(handle, seconds):
                 handle = None  # the waiting thread owns it now
                 raise Locked(f"{path} is still locked after {seconds} s")
         try:
@@ -171,14 +169,13 @@ def lock_path(root: Path) -> Path:
 def held(root: Path, seconds: float | None = None) -> Iterator[None]:
     """Hold the checkout's lock for the body, and name it, beside the locks held already, to the
     children it starts; where this process or a parent already holds it (`SE_CHECKOUT_LOCK` names
-    it), the body runs at once. Waits up to `seconds` (default WAIT_SECONDS) for another holder;
-    past it raises `Locked`."""
+    it), the body runs at once. Waits without a deadline unless `seconds` is explicitly given."""
     lock = str(lock_path(root))
     earlier = os.environ.get(VARIABLE)
     if lock in (earlier or "").split(os.pathsep):
         yield
         return
-    with exclusive(Path(lock), WAIT_SECONDS if seconds is None else seconds):
+    with exclusive(Path(lock), seconds):
         os.environ[VARIABLE] = os.pathsep.join(filter(None, (earlier, lock)))
         try:
             yield

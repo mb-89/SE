@@ -321,7 +321,7 @@ def state_file_refusal(item: pytest.Item, state: WatchedStateFile) -> str:
 
 class GuardReports:
     """Fails each test phase that tried to reach beyond this machine (tests/network_guard.py
-    `fail`) and explains a test past its time bound (tests/time_bound.py `explain`). A plugin
+    `fail`). A plugin
     `pytest_configure` registers, not a hook of this conftest's own: pytest calls a conftest's
     `pytest_runtest_makereport` only for the tests under its folder, and a run may name a test
     file outside it."""
@@ -331,7 +331,6 @@ class GuardReports:
         outcome = yield
         report = outcome.get_result()
         network_guard.fail(report)
-        time_bound.explain(item, report)
 
 
 @pytest.hookimpl(optionalhook=True)
@@ -347,11 +346,8 @@ def pytest_handlecrashitem(crashitem: str, report: pytest.TestReport, sched) -> 
 
 
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
-    """Every collected test gets its time bound (tests/time_bound.py), one outside tests/ too; the
-    files that passed before on unchanged inputs are left out (tests/battery_log.py `deselect`)."""
+    """Leave out files that passed before on unchanged inputs (tests/battery_log.py `deselect`)."""
     battery_log.deselect(config, items)
-    cap = config.getoption("timeout", None)
-    time_bound.mark(items, 0 if obs_ready() else SETUP_WAIT_SECONDS, cap=float(cap) if cap else None)
 
 
 @pytest.fixture
@@ -427,9 +423,7 @@ def door_fake(request: pytest.FixtureRequest) -> fake_git.FakeGit | fake_git.Sta
 # The suite's setup writes into its checkout (the plugin layout, kern's clone, obs, the se binary)
 # only through one door, the checkout's lock (scripts/checkout_lock.py, rule book tst-006), which
 # `work_tickets.py suite` and `integrate` hold for their whole run: a run they started passes it on,
-# any other waits for theirs, up to this long. A test that takes a fixture behind it gets this on
-# top of its time bound (tests/time_bound.py).
-SETUP_WAIT_SECONDS = 600
+# any other waits for theirs without a deadline.
 
 
 #: The variable that names the obs module's directory to the render component's obs door
@@ -517,9 +511,9 @@ def obs(se_binary) -> Path:
     with contextlib.ExitStack() as held:
         try:
             with battery_log.step("obs: wait for the checkout lock"):
-                held.enter_context(checkout_lock.held(ROOT, SETUP_WAIT_SECONDS))
+                held.enter_context(checkout_lock.held(ROOT))
                 # The suite hands its checkout lock to every worker; this one lets one build at a time.
-                held.enter_context(checkout_lock.exclusive(OBS_LOCK, SETUP_WAIT_SECONDS))
+                held.enter_context(checkout_lock.exclusive(OBS_LOCK))
         except TimeoutError as error:
             pytest.fail(str(error))
         if (ready := obs_ready()) is not None:
@@ -585,7 +579,7 @@ def place_kern() -> None:
         return
     with contextlib.ExitStack() as held:
         try:
-            held.enter_context(checkout_lock.held(ROOT, SETUP_WAIT_SECONDS))
+            held.enter_context(checkout_lock.held(ROOT))
         except TimeoutError as error:
             raise pytest.UsageError(str(error)) from None
         if kern_at_pin():
@@ -614,7 +608,7 @@ def place_tree_builds() -> None:
                                 "(scripts/setup.sh runs it)")
     with contextlib.ExitStack() as held:
         try:
-            held.enter_context(checkout_lock.held(ROOT, SETUP_WAIT_SECONDS))
+            held.enter_context(checkout_lock.held(ROOT))
         except TimeoutError as error:
             raise pytest.UsageError(str(error)) from None
         with process_door.use(process_door.RealProcesses()):
@@ -659,7 +653,7 @@ built_layouts = pytest.StashKey[list[str]]()
 
 def build_plugin_layouts(config: pytest.Config) -> None:
     try:
-        with checkout_lock.held(ROOT, SETUP_WAIT_SECONDS):
+        with checkout_lock.held(ROOT):
             config.stash[built_layouts] = [str(path) for path in se_plugin.build(ROOT)]
     except TimeoutError as error:
         raise pytest.UsageError(str(error)) from None

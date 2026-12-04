@@ -14,6 +14,9 @@ turn, as the work model's [Pause](../../guidance/work/scheduling/01-pause.md) sa
 [commit identity](../../guidance/work/provides/01-what-the-project-provides.md) in the checkout, then
 `work_tickets.py queue`.
 
+Before any work, take your inputs, including the output's template: the pull request, its field
+report, its work issue and the landing's checks ([gen-006](../../guidance/rules/gen/gen-006.md)).
+
 Then work through the steps below for each delivered pull request `queue` lists (open, to the
 integration branch, its description carrying a complete field report), owners of shared files
 first, otherwise oldest first, and for "integrate <branch>" requests from SE (its design branch).
@@ -65,7 +68,7 @@ order never drives a merge or a start.
 2. **Integrate** the validated pull request with `work_tickets.py integrate <pull request>` (and
    `--build-command` when the project declares one).
    - It merges into origin's newest integration branch on `land/<branch>`, checks the report, runs
-     the complete suite against its time budget (`[tests]` in `se.toml`,
+     the impact-selected suite and records its time (`[tests]` in `se.toml`,
      [Test budget](../../docs/tests.md#test-budget)) and regenerates.
    - It lands the result through a squash pull request ([Landing on main](../../docs/settings.md#landing-on-main)), then closes the work issue, cleans up
      and starts work.
@@ -102,7 +105,7 @@ order never drives a merge or a start.
    - A `check` that fails on the landing pull request merges nothing and escalates; one that has
      not finished within the hour, or an integration branch that moved meanwhile, merges nothing:
      integrate again, which reuses the landing pull request.
-3. **Test and regenerate** through `integrate` using the complete suite and project commands
+3. **Test and regenerate** through `integrate` using the impact-selected suite and project commands
    declared by `AGENTS.md` (where a pin moves, see
    [suite at a moved pin](../../guidance/work/delivery/03-suite-at-a-moved-pin.md)); fix only integration breakage.
 4. **Land** through `integrate`, which pushes the landing branch after the checks pass, the

@@ -155,6 +155,8 @@ person's word) runs it, and every testing note is in the context.
   record, so a topic is never read without the rules every topic sits under.
 - **`collect --template <name>`** prints a template's guidance without the template, for an agent
   that wants it before it has its input.
+- **Outside a project**, `collect` uses SE's guidance when no root is given and the current folder
+  has neither guidance nor templates. An explicit `--root` still selects that folder.
 - **A tag nothing carries** is named in the answer with the tags that exist, never answered with
   silence.
 

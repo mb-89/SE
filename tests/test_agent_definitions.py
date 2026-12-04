@@ -751,7 +751,8 @@ def test_agents_md_names_the_focused_and_complete_test_commands():
     tests = normalized(ROOT / "guidance" / "project" / "tests.md")
     assert "| Suite | Command | When it runs |" in tests
     assert "| Focused | `uv run pytest -q tests/<file>.py`" in tests
-    assert "| Complete | `uv run pytest -q` and the suites beside it |" in tests
+    assert "| Selected and complete | `work_tickets.py suite --worktree <checkout>`" in tests
+    assert "run only nightly in CI, at an overhaul and before a major release" in tests
 
 
 def test_the_work_model_owns_where_the_commit_identity_and_the_public_check_come_from():
@@ -837,11 +838,11 @@ def test_the_worker_installs_the_hooks_before_its_first_commit():
 
 def test_the_worker_runs_what_the_acceptance_names_including_the_suite():
     worker = normalized(AGENTS / "worker.md")
-    assert "Never run the complete suite" not in worker
-    assert "run the complete suite only where the acceptance names it, otherwise the integrator does" in worker
+    assert "`work_tickets.py suite` runs the impact-selected tests delivery needs" in worker
     rules = model()
-    assert "Workers run focused tests only" not in rules
-    assert "the complete suite only where it names the suite" in rules
+    assert "The full battery is an antipattern" in rules
+    assert "put that change on its own small branch" in rules
+    assert "Stop an already running full battery" in rules
 
 
 def test_the_work_template_checks_that_acceptance_on_existing_content_is_measurable():
@@ -892,8 +893,8 @@ def test_the_worker_runs_the_affected_real_command_once_against_the_real_service
 
 
 def test_the_suite_runs_at_a_moved_pin_before_the_change_for_worker_and_integrator():
-    rule = ("When the acceptance names the complete suite and a dependency pin moves, the suite runs at the "
-            "new pin before the change, so failures that exist already are told apart from the change's own.")
+    rule = ("When a dependency pin moves, the impact-selected suite runs at the new pin before the change, "
+            "so failures that exist already are told apart from the change's own.")
     assert model().count(rule) == 1
     for role in ("worker", "integrator"):
         text = normalized(AGENTS / f"{role}.md")

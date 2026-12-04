@@ -6,6 +6,10 @@ description: 'catch-up: Procedure.'
 
 ## Procedure
 
+Before any work, take your inputs, including the output's template: the state below, and the
+template and checks of each issue, message or deck you will write
+([gen-006](../../guidance/rules/gen/gen-006.md)).
+
 1. **Read the state** (direct tool calls, keep it short):
    - the handover `.se/handover.md` where the start names it (a local device only), the project's
      `AGENTS.md` and the open
