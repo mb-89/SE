@@ -87,8 +87,8 @@ order never drives a merge or a start.
      through the relay, run `--read-back` without that flag and it reads the description from the
      relay. Without the `Metrics:` line the read-back fails and closes nothing: update the body to
      step 2's and read back again.
-   - A suite the [Test budget](../../../docs/tests.md#test-budget) refuses: escalate it to the worker
-     with the gate's remedy.
+   - A suite over its [Test budget](../../../docs/tests.md#test-budget) is recorded, never refused:
+     land correct work and leave one fix finding per exceeded budget for the overhaul (tst-003).
    - Commits on the branch after the report's Branch tip are refused, named: escalate them to the
      worker to update the report in the pull request description, or include them with
      `--include-late <reason>` where

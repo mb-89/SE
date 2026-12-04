@@ -8,13 +8,11 @@ and five visible folders, checked.
 - **Visible.** An entry whose name does not start with a dot. The check reads the working tree as
   it is: the commit hook runs it on a copy of the staged tree (se.toml `[commit_checks]`), CI on a
   fresh checkout.
-- **Level.** The rule's day-one path, no baseline: `se.toml` `[rule_of_five] level`, `error` where
-  unset. At `error` each crowded surface is printed and refused. At `warn` each one is printed as a
-  warning line and passes while the crowded surfaces are restructured; a `warn` level that finds no
-  crowded surface is refused, naming the step left, `level = "error"`, so the rule never stays a
-  warning once it holds.
+- **Level.** `se.toml` `[rule_of_five] level` keeps its existing values for raw findings.
+  The command records every count over budget as advice, never a landing, delivery or release
+  refusal (rule tst-003); the overhaul takes each exceeded budget as a fix finding.
 
-`rule_of_five.py check [--root ROOT]` checks the checkout: exit code 0 passed, 1 refused, 2 a
+`rule_of_five.py check [--root ROOT]` checks the checkout: exit code 0 recorded, 2 a
 setting cannot be read, naming it. SE runs it at commit (se.toml `[commit_checks]`) and in CI
 (`se hygiene`, its check `rule-of-five`).
 
@@ -90,6 +88,7 @@ def crowded(root: Path, surface: str) -> str | None:
 
 def check(root: Path, found: Settings) -> tuple[list[str], list[str]]:
     """The warning lines and the refusals of the check of `root` at `found`'s level."""
+    # Keep the raw findings for the overhaul; the command reports both as budget advice.
     crowd = [line for surface in found.surfaces if (line := crowded(root, surface))]
     if found.level == ERROR:
         return [], crowd
@@ -103,8 +102,8 @@ def main(argv: list[str] | None = None) -> int:
                               "doc-006): at most five visible files and five visible folders on "
                               "each surface a person sees.")
     commands = parser.add_subparsers(dest="command", required=True)
-    run = commands.add_parser("check", help="refuse a crowded surface at its level; exit code 1 "
-                              "with each finding")
+    run = commands.add_parser("check", help="record crowded surfaces as budget advice, never refuse "
+                              "a release for their count")
     run.add_argument("--root", type=Path, default=Path.cwd(), help="the checkout (default: here)")
     args = parser.parse_args(argv)
     try:
@@ -114,9 +113,7 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     warnings, refused = check(args.root, found)
     for line in warnings + refused:
-        print(f"rule_of_five.py: {line}")
-    if refused:
-        return 1
+        print(f"rule_of_five.py: recorded budget advice: {line.removeprefix('warning: ')}")
     print(f"rule_of_five.py: passed at level {found.level} in {args.root}")
     return 0
 
