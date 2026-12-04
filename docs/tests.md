@@ -8,12 +8,17 @@ Do not start `pytest` or `go test` by hand: the session hook refuses them, inclu
 in an agent host's batched tool request.
 
 The runners also stop before their first test unless `SE_TEST_DOOR` names their own checkout.
-The suite sets that variable for its child processes and restores its previous value afterwards;
-every Go test package requires it at initialization, and Python checks it before setup.
-The Go registration test refuses a new test package without its guard.
 This is the dead-man switch: a broken or absent hook does not silently let direct testing run.
+Every Go test package requires the door at initialization, and Python checks it before setup.
+The Go registration test refuses a new test package without its guard.
+
+The suite adds its checkout to the doors already open and restores the variable afterwards.
+The variable is a path list, so a suite a test starts inside a door run keeps the outer door open.
 Do not set the variable yourself. Its stable checkout value preserves Go's test cache.
 GitHub Actions' direct platform legs are allowed when `GITHUB_ACTIONS=true`.
+
+A runner older than the door never sets the variable, so its tests stop at once with the remedy.
+Update the SE that runs them first: `uv run python scripts/se_start.py update` in its checkout.
 Tests that start another runner keep the variable through `tests/child_environment.py`.
 
 ## Test budget

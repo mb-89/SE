@@ -21,9 +21,11 @@ def test_pytest_stops_before_setup_without_its_checkout(monkeypatch, tmp_path, n
     assert stopped.value.returncode == 2
 
 
-def test_pytest_accepts_the_open_checkout_and_ci(monkeypatch):
+def test_pytest_accepts_the_open_checkout_and_ci(monkeypatch, tmp_path):
     monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
     monkeypatch.setenv("SE_TEST_DOOR", str(conftest.ROOT))
+    conftest.require_test_door()
+    monkeypatch.setenv("SE_TEST_DOOR", os.pathsep.join([str(tmp_path), str(conftest.ROOT)]))
     conftest.require_test_door()
     monkeypatch.delenv("SE_TEST_DOOR")
     monkeypatch.setenv("GITHUB_ACTIONS", "true")
@@ -40,6 +42,8 @@ def test_battery_opens_only_its_checkout_and_restores_on_failure(
     monkeypatch.setattr(work_tickets, "python_test_keys", lambda *args: {})
     with pytest.raises(RuntimeError, match="runner failed"):
         with work_tickets.battery_run(tmp_path, False, []):
-            assert Path(os.environ["SE_TEST_DOOR"]).samefile(tmp_path)
+            *outer, own = os.environ["SE_TEST_DOOR"].split(os.pathsep)
+            assert Path(own).samefile(tmp_path)
+            assert outer == ([previous] if previous else [])  # a nested suite keeps the outer door open
             raise RuntimeError("runner failed")
     assert os.environ.get("SE_TEST_DOOR") == previous

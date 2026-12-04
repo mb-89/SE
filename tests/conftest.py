@@ -698,11 +698,11 @@ def pytest_configure(config: pytest.Config) -> None:
 
 
 def require_test_door() -> None:
-    """Stop before setup unless the test door opened this checkout's run."""
+    """Stop before setup unless the test door opened this checkout's run: SE_TEST_DOOR, a path list,
+    names it (docs/tests.md "The test door")."""
     if os.environ.get("GITHUB_ACTIONS") == "true":
         return
-    named = os.environ.get("SE_TEST_DOOR")
-    if named:
+    for named in filter(None, os.environ.get("SE_TEST_DOOR", "").split(os.pathsep)):
         try:
             if os.path.samefile(named, ROOT):
                 return
@@ -710,7 +710,9 @@ def require_test_door() -> None:
             pass
     pytest.exit("SE's tests run only through the test door: "
                 "`uv run python scripts/work_tickets.py suite --worktree .` runs the tests your "
-                "change reaches (docs/tests.md \"The test door\"); pytest started by hand stops here.",
+                "change reaches (docs/tests.md \"The test door\"); pytest started by hand stops here. "
+                "A runner older than the door opens none: update it first "
+                "(`uv run python scripts/se_start.py update` in its checkout).",
                 returncode=2)
 
 

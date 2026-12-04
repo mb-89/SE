@@ -20,25 +20,30 @@ const Variable = "SE_TEST_DOOR"
 
 // Remedy is what a test run outside the door says.
 const Remedy = "SE's tests run only through the test door: `uv run python scripts/work_tickets.py suite --worktree .` " +
-	"runs the tests your change reaches (docs/tests.md \"The test door\"); `go test` and `pytest` started by hand stop here."
+	"runs the tests your change reaches (docs/tests.md \"The test door\"); `go test` and `pytest` started by hand stop here. " +
+	"A runner older than the door opens none: update it first (`uv run python scripts/se_start.py update` in its checkout)."
 
-// Open says whether the door opened this run for the checkout holding dir: SE_TEST_DOOR names that
-// checkout (the first folder up holding an se.toml), or the run is CI's.
+// Open says whether the door opened this run for the checkout holding dir: SE_TEST_DOOR, a path
+// list, names that checkout (the first folder up holding an se.toml), or the run is CI's. A suite
+// started inside a door run adds its checkout to the list, so the outer door stays open.
 func Open(dir string, env func(string) string) bool {
 	if env("GITHUB_ACTIONS") == "true" {
 		return true
 	}
-	named := env(Variable)
 	root := Checkout(dir)
-	if named == "" || root == "" {
-		return false
-	}
-	a, err := os.Stat(named)
-	if err != nil {
+	if root == "" {
 		return false
 	}
 	b, err := os.Stat(root)
-	return err == nil && os.SameFile(a, b)
+	if err != nil {
+		return false
+	}
+	for _, named := range filepath.SplitList(env(Variable)) {
+		if a, err := os.Stat(named); err == nil && os.SameFile(a, b) {
+			return true
+		}
+	}
+	return false
 }
 
 // Checkout is the first folder up from dir that holds an se.toml, "" where none does.

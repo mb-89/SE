@@ -36,6 +36,8 @@ func TestOpenRequiresTheSameCheckoutOrCI(t *testing.T) {
 		{"missing checkout", filepath.Join(other, "missing"), "", false},
 		{"open", root, "", true}, {"same directory", filepath.Join(root, "components", ".."), "", true},
 		{"ci", "", "true", true}, {"not ci", "", "false", false},
+		{"list holding it", other + string(os.PathListSeparator) + root, "", true},
+		{"list without it", other + string(os.PathListSeparator) + filepath.Join(other, "missing"), "", false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			env := map[string]string{testdoor.Variable: c.named, "GITHUB_ACTIONS": c.ci}
