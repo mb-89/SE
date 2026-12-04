@@ -65,7 +65,7 @@ def file_of(nodeid: str) -> str:
 
 class FileRun:
     def __init__(self, started: float, worker: str) -> None:
-        self.started, self.workers = started, {worker} if worker else set()
+        self.started, self.worker = started, worker
         self.ended: float | None = None
         self.done = 0
         self.failed = False
@@ -122,7 +122,7 @@ class Progress:
         file = file_of(report.nodeid)
         run = self.files.setdefault(file, FileRun(time.monotonic(), ""))
         node = getattr(report, "node", None)
-        run.workers.add(node.gateway.id if node is not None else "main")
+        run.worker = node.gateway.id if node is not None else "main"
         run.test_seconds += report.duration
         run.failed = run.failed or report.failed
         if report.duration > run.slowest[1]:
@@ -137,7 +137,7 @@ class Progress:
         self.ended += 1
         verdict = "failed" if run.failed else "passed"
         self.log.line(
-            f"END   {file} {run.ended - run.started:.1f}s {verdict} on {','.join(sorted(run.workers))}; slowest "
+            f"END   {file} {run.ended - run.started:.1f}s {verdict} on {run.worker}; slowest "
             f"{run.slowest[0]} {run.slowest[1]:.1f}s | {self.ended}/{len(self.counts or {})} files")
         if file in self.keys and self.verdicts_path:
             self.verdicts[file] = {"key": self.keys[file], "verdict": verdict,
@@ -154,8 +154,7 @@ class Progress:
         rows = sorted(((run.ended or now) - run.started, file, run) for file, run in self.files.items())
         self.log.line(f"DURATIONS pytest, {len(rows)} files, slowest first (wall s, test s, worker):")
         for seconds, file, run in reversed(rows):
-            workers = ",".join(sorted(run.workers))
-            self.log.file.write(f"  {seconds:8.1f} {run.test_seconds:8.1f} {workers:>5} {file}\n")
+            self.log.file.write(f"  {seconds:8.1f} {run.test_seconds:8.1f} {run.worker:>5} {file}\n")
         self.log.line(f"PYTEST END exit {int(exitstatus)}")
         if self.skip and exitstatus == NO_TESTS_COLLECTED:
             session.exitstatus = 0  # every selected file passed before on unchanged inputs

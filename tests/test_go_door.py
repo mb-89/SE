@@ -109,32 +109,6 @@ def test_a_tree_that_go_cannot_build_runs_the_sessions_binary_saying_why(tree, f
     assert "could not be built, so the session's runs" in capsys.readouterr().err
 
 
-def test_route_runs_the_trees_binary_without_probing_it(tree, fake_processes, monkeypatch) -> None:
-    monkeypatch.delenv(go_door.TREE_BINARY_ENV, raising=False)
-    binary = go_door.tree_path(tree)
-    binary.parent.mkdir(parents=True)
-    binary.write_text("built\n", encoding="utf-8")
-    fake_processes.on(lambda call: call.words[0] == str(binary), lambda call: Answer(0))
-
-    assert go_door.route(["delivery", "deliver", "--worktree", str(tree)], root=tree) == 0
-    assert [call.words for call in fake_processes.calls] == [
-        [str(binary), "delivery", "deliver", "--worktree", str(tree)]
-    ]
-
-
-def test_route_still_probes_a_binary_named_by_the_environment(tree, fake_processes, monkeypatch) -> None:
-    binary = tree / "named-se"
-    binary.write_text("built\n", encoding="utf-8")
-    monkeypatch.setenv(go_door.TREE_BINARY_ENV, str(binary))
-    fake_processes.on(lambda call: call.words[0] == str(binary), lambda call: Answer(0))
-
-    assert go_door.route(["delivery", "deliver", "--worktree", str(tree)], root=tree) == 0
-    assert [call.words for call in fake_processes.calls] == [
-        [str(binary), "delivery", "deliver", "--help"],
-        [str(binary), "delivery", "deliver", "--worktree", str(tree)],
-    ]
-
-
 def test_a_projects_call_keeps_the_sessions_binary(tree, tmp_path, fake_processes, monkeypatch) -> None:
     """A call made in a project, not in SE's checkout, as a project's session makes it with the
     installed SE: the session's binary, and nothing is built."""

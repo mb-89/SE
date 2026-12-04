@@ -368,9 +368,7 @@ elsewhere `se-battery/` in the checkout's git directory ([scripts/battery.py](..
 [tests/battery_log.py](../tests/battery_log.py)).
 
 - **What it holds:** each check's, each suite beside's and the setup's start and end; per test file
-  its `START` and `END` with its seconds, verdict, workers, slowest test and the count of files done.
-  A file whose first line is `# se:parallel-tests` runs independent tests in eight groups across
-  workers; its `END` and verdict wait for every test in the file.
+  its `START` and `END` with its seconds, verdict, worker, slowest test and the count of files done.
 - **The setup steps** of each xdist worker are there too: the obs fixture and its wait for the
   checkout's lock.
 - **Go** packages each get a `GO START` and `GO END` from `go test -json`, whose raw events stream

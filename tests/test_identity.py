@@ -12,8 +12,7 @@ import work_tickets
 
 
 def test_the_identity_step_routes_to_the_go_delivery_command_with_its_arguments(
-        fake_processes, capsys, tmp_path: Path, monkeypatch) -> None:
-    monkeypatch.chdir(tmp_path)
+        fake_processes, capsys, tmp_path: Path) -> None:
     said = f"Commit identity of {tmp_path} set to alice from project.identity in {tmp_path / 'se.toml'}\n"
     fake_processes.on(fake_programs.is_se_delivery,
                       fake_programs.se_delivery({"identity": fake_programs.Answer(0, said)}))
@@ -34,14 +33,12 @@ def test_a_refusal_of_the_go_command_is_the_script_command_s_exit_code(fake_proc
 
 
 def test_without_a_binary_that_knows_the_command_the_route_builds_it_and_runs_it_where_it_was_called(
-        fake_processes, capsys, tmp_path: Path, monkeypatch) -> None:
+        fake_processes, capsys, tmp_path: Path) -> None:
     """Where the session's binary is older than the command (its probe a usage error), the route
     builds the binary from SE's own components/ and runs it from the caller's working directory,
     so `--worktree .` is the caller's checkout, never SE's components/ (scripts/go_door.py
     `route`)."""
     import go_door
-
-    monkeypatch.chdir(tmp_path)
 
     def older(call: fake_programs.Invocation) -> fake_programs.Answer:
         if call.words[-1] == "--help" and "se-route-" not in call.words[0]:

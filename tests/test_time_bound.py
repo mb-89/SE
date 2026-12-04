@@ -168,21 +168,6 @@ class Options:
         return getattr(self.option, name)
 
 
-def test_a_marked_file_schedules_independent_tests_in_shards(tmp_path):
-    marked = tmp_path / "marked.py"
-    marked.write_text("# se:parallel-tests\n", encoding="utf-8")
-    ordinary = tmp_path / "ordinary.py"
-    ordinary.write_text("# unmarked\n", encoding="utf-8")
-    config = Options()
-    config.rootpath = tmp_path
-    sched = time_bound.FileScheduling(config)
-
-    groups = {sched._split_scope(f"marked.py::test_{number}") for number in range(32)}
-    assert 1 < len(groups) <= 8
-    assert sched._split_scope("marked.py::test_0") == sched._split_scope("marked.py::test_0")
-    assert sched._split_scope("ordinary.py::test_0") == sched._split_scope("ordinary.py::test_1") == "ordinary.py"
-
-
 def test_a_crash_while_a_replacement_worker_collects_neither_ends_the_run_nor_loses_the_file():
     """pytest-xdist's own `--dist loadfile` raises KeyError for the replacement worker, whose
     collection has not arrived, when another worker crashes; FileScheduling keeps the crashed file

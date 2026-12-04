@@ -741,8 +741,7 @@ class SetupTimes:
                                            ("started", f"{started:.3f}")])
 
 
-# The order the workers take the test files in (pyproject.toml runs `--dist loadfile`, with marked
-# independent tests split into groups): the
+# The order the workers take the test files in (pyproject.toml runs `--dist loadfile`): the
 # heaviest file first, by its seconds in the checkout's last parallel run, so no long file starts
 # last and runs alone while the other workers idle. pytest-xdist's own order is by test count,
 # which sends a file of three slow tests out among the last. The controller records each file's

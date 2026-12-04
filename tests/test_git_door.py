@@ -1,4 +1,3 @@
-# se:parallel-tests
 """The git door's contract (scripts/git_door.py): what SE's code relies on git to do, held once
 against real git and against the fake every other test uses (tests/fake_git.py). This file is the
 only test that runs real git on purpose; its real run sets its own home, global config and
