@@ -1,5 +1,10 @@
 # Learnings
 
+- A kern hook's `--unanswered` exit code also means a successful event returned no context; inspect
+  its error output before calling the session's lease handoff a failure.
+- A new script subcommand changes the generated API surface; run `api_surface.py write` before the
+  suite instead of waiting for hygiene to find the stale surface.
+- On Windows, pass a Bash script's path with forward slashes: a backslashed path leaves its `${BASH_SOURCE[0]%/*}` folder as `.` and fails to source its companion.
 - Parse a command-line value from a sibling script through a lazy resolver, not while registering commands; eager import can re-enter a partially initialized module, especially when tests load scripts with `importlib`.
 - Keep each GitHub plan step's action key aligned with the adapter map (`comment_issue`, `close_issue`); a custom step name without a matching action fails after the plan is built.
 - Run `python -m py_compile` before invoking a command that imports changed Python modules; a syntax error otherwise prevents both the command and its tests from starting.

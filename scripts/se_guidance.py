@@ -875,6 +875,9 @@ def plural(count: int, word: str) -> str:
 
 def run_collect(options: argparse.Namespace) -> int:
     root = project_root(options.root)
+    if (options.root is None and not (root / "se.toml").is_file()
+            and not (root / TREE).is_dir() and not (root / TEMPLATES).is_dir()):
+        root = SE_ROOT
     loaded = load(root)
     for finding in loaded.findings:
         print(f"left out: {finding} ({CHECK})", file=sys.stderr)

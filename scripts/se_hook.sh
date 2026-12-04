@@ -29,6 +29,11 @@ for name in "${SE_PROJECT_VARIABLES[@]}"; do
 done
 bin=""
 read -r bin 2>/dev/null <"$project/.se/.runtime/kern.path"
+[ -n "$bin" ] || {
+  if [ -f "$project/.se/.runtime/kern.root" ]; then
+    read -r bin 2>/dev/null <"$here/../.se/.runtime/kern.path"
+  fi
+}
 [ -n "$bin" ] && [ -x "$bin" ] || bin="$HOME/.se/bin/se"
 [ -x "$bin" ] && exec "$bin" session-hook "$event" --scripts "$here"
 case "$event" in

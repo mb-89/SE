@@ -325,6 +325,10 @@ it can change and takes the rest from an earlier run of the same tree
 
 ## Selected runs
 
+Real-service checks declared under `[tests.live]` run when a major release is made, not in the
+ordinary suite. A failing or unavailable live check refuses the release. SE's live start check runs
+the launcher and its MCP handshake, the session hooks and core, and the startup report and guidance.
+
 A worker's `suite`, `deliver`, `integrate` and CI's pull request runs run only the tests the change
 can affect; the complete battery runs on CI's nightly `schedule`, with `suite --full`, and wherever
 the selection cannot decide ([scripts/impact_selection.py](../scripts/impact_selection.py)).

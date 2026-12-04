@@ -229,6 +229,10 @@ command = ["uv", "run", "python", "scripts/copilot.py", "self-test", "--build"]
 target_seconds = 30
 limit_seconds = 90
 
+# Real services, outside the ordinary suite; every major release runs this before it is made.
+[tests.live.start]
+command = ["uv", "run", "python", "scripts/copilot.py", "live-start"]
+
 # kern, the Go core SE's binary is built on (docs/go-core.md "Pinning it"): its pin is the version
 # components/go.mod requires, so a move of that line is a change of se's inputs (docs/modules.md "Modules").
 [components.kern]

@@ -273,6 +273,11 @@ def se_binary(machine: Machine):
         if verb == "start" and "kern-fails" in machine.flags:
             invocation.options["stderr"].write("kern start: boom\n")
             return 2
+        if verb == "hook" and "kern-hook-fails" in machine.flags:
+            invocation.options["stderr"].write("kern hook: no answer\n")
+            return 1
+        if verb == "hook" and "kern-hook-empty" in machine.flags:
+            return 1
         return 0
     return answer
 
@@ -572,12 +577,25 @@ def test_a_session_start_starts_the_kern_on_this_machine_and_hands_it_the_start(
     result = run(machine, "--hook", stdin=START)
     assert result.returncode == 0 and result.stdout == GREETING
     assert kern_calls(machine) == [f"kern start --root {machine.project} --home {ROOT}",
-                                   f"kern hook SessionStart --root {machine.project} <<{START}"]
+                                   f"kern hook SessionStart --root {machine.project} --wait 60s --unanswered 1 <<{START}"]
     assert greeting_call(machine).endswith(f"--kern-bin {P(machine.bin)}")
     assert not any(line.startswith("download") for line in machine.calls), "a binary already here needs no network"
     assert "app-binary" in machine.calls
     # Every later hook finds the binary where the start named it (scripts/se_hook.sh).
     assert go_door.session_file(machine.project).read_text(encoding="utf-8") == f"{P(machine.bin)}\n"
+
+
+def test_a_failed_session_start_hook_is_reported_as_a_core_failure(machine):
+    machine.flags.add("kern-hook-fails")
+    run(machine, "--hook", stdin=START)
+    assert "--kern-failed" in greeting_call(machine)
+    assert "kern hook: no answer" in greeting_call(machine)
+
+
+def test_a_successful_session_start_without_context_is_not_a_core_failure(machine):
+    machine.flags.add("kern-hook-empty")
+    run(machine, "--hook", stdin=START)
+    assert "--kern-failed" not in greeting_call(machine)
 
 
 def test_a_copilot_start_finds_the_project_by_its_cwd_greets_as_copilot_and_hands_kern_snake_case(machine, monkeypatch):
@@ -588,7 +606,7 @@ def test_a_copilot_start_finds_the_project_by_its_cwd_greets_as_copilot_and_hand
     assert f"--root {machine.project} --hook --host copilot " in greeting_call(machine)
     handed = payload.replace('"sessionId"', '"session_id"')
     assert kern_calls(machine) == [f"kern start --root {machine.project} --home {ROOT}",
-                                   f"kern hook SessionStart --root {machine.project} <<{handed}"]
+                                   f"kern hook SessionStart --root {machine.project} --wait 60s --unanswered 1 <<{handed}"]
 
 
 def test_a_copilot_start_with_a_claude_shaped_payload_greets_as_copilot(machine, monkeypatch):
@@ -811,7 +829,7 @@ def test_the_first_start_of_a_version_fetches_its_release_waits_for_it_then_star
     assert f"download {APP_BASE}/SHA256SUMS to {P(sums)} in 2 s" in machine.calls
     assert "background fetch" in machine.calls
     assert f"kern start --root {machine.project} --home {ROOT}" in machine.calls
-    assert f"kern hook SessionStart --root {machine.project} <<{START}" in machine.calls
+    assert f"kern hook SessionStart --root {machine.project} --wait 60s --unanswered 1 <<{START}" in machine.calls
     assert os.access(machine.bin, os.X_OK)
     assert machine.bin.read_text(encoding="utf-8") == "the released se binary\n"
     assert sorted(p.name for p in machine.bin.parent.iterdir()) == sorted([
@@ -920,8 +938,8 @@ def se_copy(base: Path) -> Path:
 def test_a_start_outside_a_git_checkout_starts_the_core_for_ses_root(machine, monkeypatch):
     """A session started without sources (docs/install.md "Cloud sessions"), as the cloud's /home/user: kern is
     required, so its core starts for SE's root (docs/boot.md "Required components") and is named
-    there; the project gets no binary named, so its later hooks fail open as before. It runs from a
-    copy of SE, as the core's files go into SE's root."""
+    there; the project points its later hooks to that core. It runs from a copy of SE, as the
+    core's files go into SE's root."""
     (machine.project / ".git").rmdir()
     se = se_copy(machine.base)
     for name in ("se.toml", "se.lock"):
@@ -930,9 +948,10 @@ def test_a_start_outside_a_git_checkout_starts_the_core_for_ses_root(machine, mo
     monkeypatch.setenv("CLAUDE_ENV_FILE", str(env_file))
     result = run(machine, "--hook", "--se", str(se), stdin=START)
     assert result.returncode == 0 and result.stdout == GREETING
-    assert kern_calls(machine) == [f"kern start --root {se} --home {se}", f"kern hook SessionStart --root {se} <<{START}"]
+    assert kern_calls(machine) == [f"kern start --root {se} --home {se}", f"kern hook SessionStart --root {se} --wait 60s --unanswered 1 <<{START}"]
     assert go_door.session_file(se).read_text(encoding="utf-8") == f"{P(machine.bin)}\n"
-    assert not go_door.session_file(machine.project).exists(), "the project's hooks fail open"
+    assert not go_door.session_file(machine.project).exists()
+    assert (machine.project / ".se" / ".runtime" / "kern.root").read_text(encoding="utf-8").strip() == str(se)
     assert greeting_call(machine).endswith(f"--kern-bin {P(machine.bin)}")
     assert (f'export PATH="{se_bootstrap.bash_path(machine.home)}/.se/bin:$PATH"'
             in env_file.read_text(encoding="utf-8").splitlines())

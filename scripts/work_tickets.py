@@ -2239,6 +2239,7 @@ def release(root: Path, branch: str,
         refusal = sibling("upgrade_guide").missing(root, name, released_version(version, kind))
         if refusal is not None:
             raise QueueError(f"Cannot release {tag}: {refusal}")
+        live_release_checks(root, tag)
     if tag in tags:
         raise QueueError(
             f"Cannot release {tag}: the tag exists already; fetch the tags (work_tickets.py sync) "
@@ -2256,6 +2257,26 @@ def release(root: Path, branch: str,
     verdicts.carry(root, SUITE_VERDICT, "HEAD~1", "HEAD", verdicts.resolved_versions(root))
     print(f"Release: {tag} ({kind}: {', '.join(name for name, _ in packages)})")
     return tag, packages
+
+
+def live_release_checks(root: Path, tag: str) -> None:
+    """Run declared real-service checks before making a major release, never in the suite."""
+    tables = se_table(root, "tests").get("live", {})
+    if not isinstance(tables, dict):
+        raise QueueError(f"Cannot release {tag}: [tests.live] must contain check tables")
+    for name, table in tables.items():
+        if not isinstance(table, dict) or set(table) != {"command"} or not is_argument_array(table["command"]):
+            raise QueueError(f"Cannot release {tag}: [tests.live.{name}] needs a non-empty command array")
+        command = table["command"]
+        try:
+            result = process_door.run(command, cwd=root, env=project_environment(root),
+                                      capture_output=True, text=True, encoding="utf-8", errors="replace", check=False)
+        except OSError as error:
+            raise QueueError(f"Cannot release {tag}: live check {name} cannot run: {error}") from error
+        if result.returncode:
+            raise QueueError(f"Cannot release {tag}: live check {name} failed: "
+                             f"{output_tail(result.stdout + result.stderr)}")
+        print(f"Live check {name} passed")
 
 
 def major_guide_gate(root: Path, trailer: str, step: str = "land",
@@ -8592,8 +8613,19 @@ class LeftoverDoor:
     def merged_shas(self, shas: list[str]) -> set[str]:
         """The commits among `shas` that are on `base`, by GitHub's comparison: a cloud clone is
         shallow, and git there finds no ancestor older than its history."""
-        return {sha for sha in shas
-                if self.github.api(f"compare/{self.base}...{sha}").get("ahead_by") == 0}
+        merged = set()
+        for sha in shas:
+            try:
+                comparison = self.github.api(f"compare/{self.base}...{sha}")
+            except QueueError as error:
+                if "HTTP 404" not in str(error):
+                    raise
+                raise QueueError(f"{error}; the commit or base is unavailable to this repository. "
+                                 "Check the repository and its access, then run leftovers in a checkout "
+                                 "whose origin holds the worktree commits") from error
+            if comparison.get("ahead_by") == 0:
+                merged.add(sha)
+        return merged
 
     def open_heads(self) -> set[str]:
         return {str(pull["head"]["ref"]) for pull in self.github.api("pulls?state=open&per_page=100")}

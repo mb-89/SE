@@ -142,6 +142,7 @@ type hook struct {
 	text     string
 	host     string
 	project  string
+	coreRoot string
 	checkout string
 	posting  bool
 }
@@ -211,7 +212,15 @@ func serve(w World, r Request, stdout, stderr io.Writer) int {
 			h.lateStart()
 		}
 	}
-	h.posting = core && Named(h.project)
+	h.coreRoot = h.project
+	if core && !Named(h.coreRoot) {
+		se := filepath.Dir(r.Scripts)
+		if named, err := os.ReadFile(runtimeFile(h.project, "kern.root")); err == nil &&
+			filepath.Clean(strings.TrimSpace(string(named))) == filepath.Clean(se) {
+			h.coreRoot = se
+		}
+	}
+	h.posting = core && Named(h.coreRoot)
 	if r.Event == "PreToolUse" {
 		h.beat()
 	}
@@ -230,7 +239,7 @@ func serve(w World, r Request, stdout, stderr io.Writer) int {
 		if Lists.Gated(ReadCall(Lists, data), gateOff, h.project, claims) {
 			said := h.gate()
 			if h.posting {
-				if heard, _ := w.Kern(h.project, r.Event, []byte(h.text), false); said == "" {
+				if heard, _ := w.Kern(h.coreRoot, r.Event, []byte(h.text), false); said == "" {
 					said = strings.TrimRight(heard, "\n")
 				}
 			}
@@ -246,7 +255,7 @@ func serve(w World, r Request, stdout, stderr io.Writer) int {
 	if !h.posting {
 		return 0
 	}
-	out, code := w.Kern(h.project, r.Event, []byte(h.text), false)
+	out, code := w.Kern(h.coreRoot, r.Event, []byte(h.text), false)
 	io.WriteString(stdout, out)
 	return code
 }
@@ -394,7 +403,7 @@ func (h *hook) stop(stdout, stderr io.Writer) int {
 		text = WithHost(text, h.table.PayloadHost())
 	}
 	if h.posting {
-		said, code := h.w.Kern(h.project, h.r.Event, []byte(text), true)
+		said, code := h.w.Kern(h.coreRoot, h.r.Event, []byte(text), true)
 		if code != Unanswered {
 			return h.answer(strings.TrimRight(said, "\n"), stdout, stderr)
 		}

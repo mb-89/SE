@@ -35,6 +35,17 @@ def git(root: Path, *arguments: str) -> str:
 IDENTITY = 'identity = "mb <mb>"\n'
 
 
+def test_major_release_live_checks_refuse_failure_and_accept_success(tmp_path, monkeypatch):
+    (tmp_path / "se.toml").write_text(
+        '[tests.live.start]\ncommand = ["live-start"]\n', encoding="utf-8")
+    answers = iter([subprocess.CompletedProcess(["live-start"], 1, "failed", ""),
+                    subprocess.CompletedProcess(["live-start"], 0, "passed", "")])
+    monkeypatch.setattr(work_tickets.process_door, "run", lambda *args, **kwargs: next(answers))
+    with pytest.raises(work_tickets.QueueError, match="live check start failed"):
+        work_tickets.live_release_checks(tmp_path, "v2.0.0")
+    work_tickets.live_release_checks(tmp_path, "v2.0.0")
+
+
 def settings(version: str | None) -> str:
     line = f'version = "{version}"\n' if version is not None else ""
     return f"[project]\n# the released version\n{line}public_check = false\n{IDENTITY}"
@@ -395,6 +406,17 @@ def test_a_breaking_removal_declared_major_releases_major(checkout):
               report=declared("major", "- **Breaking:** made the `kind` field required"))
     assert release(checkout) == 0
     assert released(checkout) == ("2.0.0", "v2.0.0")
+
+
+def test_a_failed_live_check_stops_a_major_release_before_the_version_moves(checkout, monkeypatch):
+    integrate(checkout, "fix/topic-20261106",
+              report=declared("major", "- **Breaking:** made the `kind` field required"))
+    def refuse(root, tag):
+        raise work_tickets.QueueError(f"Cannot release {tag}: live check failed")
+    monkeypatch.setattr(work_tickets, "live_release_checks", refuse)
+    with pytest.raises(work_tickets.QueueError, match="live check failed"):
+        work_tickets.release(checkout, "HEAD")
+    assert tomllib.loads((checkout / "se.toml").read_text(encoding="utf-8"))["project"]["version"] == "1.2.3"
 
 
 def test_a_breaking_package_integrated_by_hand_releases_major(checkout, capsys):
