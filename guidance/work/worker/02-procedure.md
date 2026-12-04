@@ -77,6 +77,9 @@ description: 'worker: Procedure.'
      [suite at a moved pin](../delivery/03-suite-at-a-moved-pin.md)).
      Draft the field report with its Component kinds before that run: the release guard beside
      the suite reads them, and a branch that changes the se binary fails it without them.
+   - Before `deliver`, run `work_tickets.py suite --worktree <worktree>` on the commit you deliver,
+     main merged: `deliver` never runs it and refuses at once where that tree has no passing
+     verdict, naming it; with one, the push and the pull request take seconds.
    - Where the container allows it, run the affected real command once against the real outside
      service, not only against its fake: only the real call shows what the service refuses.
    - Record evidence in the ticket and check its acceptance items only with evidence, both

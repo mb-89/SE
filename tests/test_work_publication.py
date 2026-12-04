@@ -18,7 +18,7 @@ def test_a_work_branch_is_never_published_to_an_origin_its_work_issue_is_not_for
     """The reproduction: deliver pushes through push, which ran git push -u origin <branch>
     whatever repository origin is; a work issue for another repository now stops it first."""
     git(checkout, "switch", "-q", "-c", WORK_BRANCH)
-    commit(checkout, name="fix.txt")
+    accepted(checkout, name="fix.txt")
     work_issue(checkout, WORK_BRANCH, "repo:elsewhere")
 
     assert work_tickets.main(["push", "--worktree", str(checkout)]) == 1
@@ -66,7 +66,7 @@ def test_a_work_branch_whose_destination_is_unresolved_is_refused_before_any_pus
         checkout, capsys, case):
     recorded, refusal = UNRESOLVED[case]
     git(checkout, "switch", "-q", "-c", WORK_BRANCH)
-    commit(checkout, name="fix.txt")
+    accepted(checkout, name="fix.txt")
     if recorded is not None:
         work_issue(checkout, *recorded)
 

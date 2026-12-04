@@ -399,6 +399,9 @@ elsewhere `se-battery/` in the checkout's git directory ([scripts/battery.py](..
   live into `<suite>.jsonl` beside the log. Each part ends with a durations table, slowest first.
 - **A file still running** has a `START` and no `END`; a run that stopped names it `UNFINISHED`.
 - **A plain `pytest`** writes the same lines to `.se/battery/pytest.log`.
+- **The caller sees it live:** `suite` shows each line where a piece ends (a step, a check, a test
+  file, a Go package, a suite beside) on its own output as it is written, as
+  `suite: <seconds> s, <count> done | <line>`.
 
 ## Resuming the battery
 

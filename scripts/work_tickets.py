@@ -15,6 +15,7 @@ import json
 import queue as queues
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -1696,18 +1697,24 @@ def git_push(root: Path, arguments: list[str],
     )
 
 
-def guard_foreign_history(root: Path, branch: str) -> None:
-    """Refuse to push `branch` to origin where it carries commits only another remote holds: a
-    project kept on two hosts shares trees, not histories, so such a branch (cut from the other
-    host's main, or one that merged it) would copy that host's history and identities to origin.
-    Local tags prove nothing about origin (one fetched from the other host names its history), so
-    only origin's remote-tracking branches count as held by origin."""
+def guard_local_branch(root: Path, branch: str) -> str:
+    """Refuse a refspec, tag or commit; push accepts a local branch only."""
     ref = f"refs/heads/{branch}"
     if run_git(root, "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}").returncode != 0:
         raise QueueError(
             f"{branch!r} is no local branch; nothing was pushed. Push names a branch "
             f"(refs/heads/<branch>), never a refspec, tag or commit"
         )
+    return ref
+
+
+def guard_foreign_history(root: Path, branch: str) -> None:
+    """Refuse to push `branch` to origin where it carries commits only another remote holds: a
+    project kept on two hosts shares trees, not histories, so such a branch (cut from the other
+    host's main, or one that merged it) would copy that host's history and identities to origin.
+    Local tags prove nothing about origin (one fetched from the other host names its history), so
+    only origin's remote-tracking branches count as held by origin."""
+    ref = guard_local_branch(root, branch)
     foreign = run_git(root, "rev-list", "--count", ref, "--not", "--remotes=origin")
     own = run_git(root, "rev-list", "--count", ref, "--not", "--remotes")
     if foreign.returncode != 0 or own.returncode != 0:
@@ -2434,15 +2441,29 @@ def push(root: Path, branch: str | None = None) -> None:
     releases nothing: only `work_tickets.py release` raises the version (docs/settings.md "Project
     settings"). Every branch needs its tree acceptable on the integration branch (`acceptance`):
     a work branch, a landing branch `land/<branch>` (docs/settings.md "Landing on main") and the
-    integration branch alike, so a push that would fail at landing fails here. A changed file a template claims that breaks it
-    refuses the push before anything else runs (claimed_files_problem); a shallow clone is made
+    integration branch alike, so a push that would fail at landing fails here. A work branch first
+    needs its suite verdict; then a changed file a template claims that breaks it refuses the push
+    (claimed_files_problem). A shallow clone is made
     whole first (`fetch_whole_history`) and a work branch current after its guards
     (`merge_current_base`). Any other branch is a work
     branch, pushed only where its work issue belongs or its checked field report declares an
     authorized fix (guard_work_publication)."""
-    required_identity(root, "push")
     branch = branch or current_branch(root)
     target = integration_branch(root)
+    if branch != target:
+        refusals = tree_refusals(root, f"refs/heads/{branch}")
+        suite = [line for line in refusals if line.startswith(("suite:", "cannot read the verdicts"))]
+        if suite:
+            if any(line.startswith("cannot read the verdicts") for line in suite):
+                guard_local_branch(root, branch)
+            words = ["uv", "run", "--no-project", "python", str(Path(__file__).resolve()),
+                     "suite", "--worktree", str(root)]
+            command = subprocess.list2cmdline(words) if os.name == "nt" else shlex.join(words)
+            raise QueueError(
+                f"push: {branch}'s tree is not acceptable on the integration branch {target}; "
+                f"nothing was pushed:\n  " + "\n  ".join(suite)
+                + f"\nRun {command}, then push again")
+    required_identity(root, "push")
     try:
         files = claimed_files_problem(root)
     except QueueError as error:
@@ -4949,7 +4970,7 @@ def measured_suite(root: Path, slowest_count: int, read_ci: bool, full: bool, ci
     branch (expectation_base), and a pending expectation of the checkout's own refuses the run,
     naming its claimer and itself (pending_expectations): `integrate` refuses its landing so."""
     refuse_leftover_folders(root)
-    stated_component_kinds(root)  # deliver's acceptance runs the suite too, not only `suite`
+    stated_component_kinds(root)  # `accept --run` runs the suite too, not only `suite`
     budget = suite_budget(root)
     tier_of = tier_function(root, budget.tier) if budget.tier else None
     with battery_run(root, full, budget.command):
@@ -4965,6 +4986,7 @@ def measured_suite(root: Path, slowest_count: int, read_ci: bool, full: bool, ci
                                       read_ci, full, ci_skipped, record_file_seconds, keep_reports)
 
 
+FOLLOW_SECONDS = 1.0  # how often battery_run shows the progress log's new lines to the caller
 battery_logs: list = []  # the run's progress log (scripts/battery.py Log) while battery_run holds it
 
 
@@ -5002,11 +5024,25 @@ def battery_run(root: Path, full: bool, command: list[str]):
     os.environ.update({module.LOG_VARIABLE: str(log_path), module.KEYS_VARIABLE: str(keys_path),
                        "SE_TEST_DOOR": os.pathsep.join([*doors, str(root.resolve())])})
     battery_logs.append(log)
+    follower = module.Follower(log_path, feedback.progress, log_clock)
+    stop = threading.Event()
+
+    def follow() -> None:
+        # pytest and the suites beside append from their own processes, which send no event across
+        # them: read what they appended once a second while the run lasts, and once more at its end.
+        while not stop.wait(FOLLOW_SECONDS):
+            follower.read()
+        follower.read()
+
+    shown = threading.Thread(target=follow, daemon=True)
+    shown.start()
     log.line(f"SUITE START in {root}{' (full: nothing resumed)' if full else ''}")
     try:
         yield log
     finally:
         log.line("SUITE END")
+        stop.set()
+        shown.join()
         battery_logs.remove(log)
         for name, value in saved.items():
             if value is None:
@@ -9644,7 +9680,7 @@ def run_suite_command(root: Path, args: argparse.Namespace) -> int:
          WORKTREE,
          arg("--rev", default="HEAD", help="the commit judged (default HEAD)"),
          arg("--run", action="store_true",
-             help="first run each check whose verdict it misses on HEAD, as deliver does"))
+             help="first run each check whose verdict it misses on HEAD; deliver runs only the public check"))
 def run_accept(root: Path, args: argparse.Namespace) -> int:
     return routed_to_go(args)
 

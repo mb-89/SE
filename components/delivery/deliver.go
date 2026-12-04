@@ -29,7 +29,7 @@ import (
 // (`work_tickets.py sync`, a process), checks the field report against it (field-report's check,
 // the landing's guard among it), warns where platform code lacks its legs or a piece left names no
 // home, runs the API-surface proof (scripts/api_surface.py, a process) and the issue rule on the
-// description it is about to post, runs the one acceptance on the merge (RunAcceptance), then pushes
+// description it is about to post, checks acceptance on the merge, then pushes
 // (`work_tickets.py push`, a process) and opens or updates the pull request whose description
 // carries the report, the delivered tip recorded around that step (latepush.go). It files no issue,
 // and prints `Notify <integrator session>: <delivery-notice>`.
@@ -50,6 +50,11 @@ func init() {
 func runDeliver(ctx context.Context, c *call) error {
 	root, err := c.root("deliver")
 	if err != nil {
+		return err
+	}
+	out := NewFeedback(c.stderr)
+	out.Phase("the suite's verdict on HEAD")
+	if err := requireSuite(ctx, root); err != nil {
 		return err
 	}
 	if err := landingsSE(ctx, c.stderr, root, "deliver"); err != nil {
@@ -103,8 +108,9 @@ func deliveryNotice(pr int, branch string) (string, error) {
 	return strings.TrimRight(text, "\n"), nil
 }
 
-// deliver merges current main, checks the field report against it, runs the checks acceptance misses
-// on the merge, pushes, and opens or updates the pull request whose description carries the report:
+// deliver merges current main, refuses at once where the merged tree has no passing suite verdict
+// (it never runs the suite), checks the field report against it, runs the public check where it
+// misses, pushes, and opens or updates the pull request whose description carries the report:
 // its number. No issue is filed; without an issue snapshot the report must declare an authorized
 // fix (work_tickets.py `deliver`).
 func deliver(ctx context.Context, c *call, root string) (int, error) {
@@ -137,6 +143,10 @@ func deliver(ctx context.Context, c *call, root string) (int, error) {
 		}
 	}
 	if err := mergeCurrentMain(ctx, c, root, branch); err != nil {
+		return 0, err
+	}
+	out.Phase("the suite's verdict on the merged tree")
+	if err := requireSuite(ctx, root); err != nil {
 		return 0, err
 	}
 	if _, err := os.Stat(file); snapshot != nil && err != nil {
@@ -216,9 +226,9 @@ func deliver(ctx context.Context, c *call, root string) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	if err := RunAcceptance(ctx, root, out, c.stdout, c.stderr); err != nil {
+	if err := runDeliveryAcceptance(ctx, root, out, c.stdout); err != nil {
 		fmt.Fprintf(c.stderr, "error: %s\n", strings.TrimSpace(err.Error()))
-		return 0, refuse("the one acceptance refused HEAD (se delivery accept --run; its reasons above); nothing was pushed")
+		return 0, refuse("the one acceptance refused HEAD (its reasons above); nothing was pushed")
 	}
 	integration, err := IntegrationBranch(root)
 	if err != nil {

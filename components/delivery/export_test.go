@@ -124,6 +124,25 @@ func CheckPublic(check func(o *publiccheck.Options, out io.Writer) int) (restore
 	return func() { publicCheck = before }
 }
 
+// SuitePassedFirst has deliver's suite check see a passing suite verdict that record writes on
+// the tree it judges, the merged one, until the returned restore.
+func SuitePassedFirst(record func()) (restore func()) {
+	before := requireSuite
+	requireSuite = func(ctx context.Context, root string) error {
+		record()
+		return RequireSuiteVerdict(ctx, root)
+	}
+	return func() { requireSuite = before }
+}
+
+// SuiteUnrecorded has deliver's suite check see only the verdicts recorded, until the returned
+// restore.
+func SuiteUnrecorded() (restore func()) {
+	before := requireSuite
+	requireSuite = RequireSuiteVerdict
+	return func() { requireSuite = before }
+}
+
 // VerdictKey is a verdict's file name without .json (verdicts.py `key`).
 var VerdictKey = verdictKey
 
