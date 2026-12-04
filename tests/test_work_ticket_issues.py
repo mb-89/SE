@@ -2466,6 +2466,8 @@ def test_a_push_refused_while_check_runs_is_waited_on_never_answered_with_a_rule
         "remote: - Changes must be made through a pull request.\n"
         "remote: - Required status check \"check\" is in progress.\n"))
     assert work_tickets.push_refusal(answer.stderr) == ("check in progress", True)
+    assert work_tickets.push_refusal(answer.stderr.replace("is in progress", "is queued")) == (
+        "check in progress", True)
     monkeypatch.setattr(work_tickets, "remote_head", lambda root, target: "b" * 40)
     monkeypatch.setattr(work_tickets, "run_git_push", lambda root, arguments: answer)
     monkeypatch.setattr(work_tickets, "wait", lambda seconds: None)

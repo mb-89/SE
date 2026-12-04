@@ -2,6 +2,8 @@ package template
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -136,4 +138,25 @@ func questions(t *testing.T) string {
 		b.WriteString("### " + item.Heading + "\n\n" + answer + "\n\n")
 	}
 	return b.String()
+}
+
+// A project's own pull request template decides its field report, except where --templates names a
+// folder: then the template of the checkout holding it, SE's for SE's templates.
+func TestTemplatesNamingSEsFolderBringSEsPullRequestTemplate(t *testing.T) {
+	se := seCheckout()
+	project := t.TempDir()
+	own := filepath.Join(project, filepath.FromSlash(PullTemplate))
+	if err := os.MkdirAll(filepath.Dir(own), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(own, []byte("<!-- se:field-report -->\nthe project's own\n<!-- /se:field-report -->\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if home := (FieldReportCheck{SE: se, Root: project}).pullHome(); home != project {
+		t.Fatalf("without --templates the report follows %s, not the project's own", home)
+	}
+	named := FieldReportCheck{SE: se, Root: project, Templates: filepath.Join(se, TemplatesFolder)}
+	if home := named.pullHome(); filepath.Clean(home) != filepath.Clean(se) {
+		t.Fatalf("--templates naming SE's folder follows %s, not SE's %s", home, se)
+	}
 }

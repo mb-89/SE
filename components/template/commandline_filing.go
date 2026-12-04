@@ -394,19 +394,46 @@ func containsFinding(found []Finding, f Finding) bool {
 	return false
 }
 
-// fillForFiling reads fill --filing's input and hands it to filingFill: without fields the
-// instructions; else the raw input (--input or --input-text) and the fields or the whole document.
+// fillForFiling reads fill --filing's input and hands it to filingFill (fillChecked). With --repo
+// this call runs without kern, which alone files (its GitHub component is SE's door to GitHub): it
+// checks the document as kern's fill would and says it was not filed and which SE command files it.
 func (c *command) fillForFiling(t *Template, prompt string) (int, error) {
-	if c.set("repo") {
-		if _, err := c.filingAction(t); err != nil {
-			return 0, err
+	if !c.set("repo") {
+		if c.set("number") || c.set("label") || c.set("head") || c.set("pull") {
+			return 0, c.fail("--number, --label, --head and --pull file the document: give --repo OWNER/REPO with them")
 		}
-		{
-			return 0, c.fail("nothing was filed: a fill files through kern's GitHub component, and no kern runs this call; run it where kern serves %s (SE's start, scripts/bootstrap.sh, starts kern), or through the door's tool templates_write", c.worktree())
-		}
-	} else if c.set("number") || c.set("label") || c.set("head") || c.set("pull") {
-		return 0, c.fail("--number, --label, --head and --pull file the document: give --repo OWNER/REPO with them")
+		return c.fillChecked(t, prompt)
 	}
+	action, err := c.filingAction(t)
+	if err != nil {
+		return 0, err
+	}
+	code, err := c.fillChecked(t, prompt)
+	if err == nil && code == 0 && (c.set("fields") || c.set("fields-json") || c.set("body-file")) {
+		fmt.Fprintln(c.stdout, notFiled(action, c.worktree()))
+	}
+	return code, err
+}
+
+// notFiled is the line a checked fill ends with where no kern files it: nothing was filed, and the
+// supported way to file it.
+func notFiled(action, root string) string {
+	how := map[string]string{
+		"issue.create": "a work issue files with work_tickets.py file",
+		"pr.create":    "a field report is delivered with work_tickets.py deliver",
+		"pr.edit":      "a field report is delivered again with work_tickets.py deliver",
+	}[action]
+	if how != "" {
+		how += ", or "
+	}
+	return fmt.Sprintf("Not filed: no kern serves %s, and only kern's GitHub component files a fill (%s); "+
+		"the document above is checked: %srun this call again where kern serves the checkout (SE's start starts it)",
+		root, action, how)
+}
+
+// fillChecked is fill --filing's check: without fields the instructions; else the raw input
+// (--input or --input-text) and the fields or the whole document.
+func (c *command) fillChecked(t *Template, prompt string) (int, error) {
 	if !c.set("fields") && !c.set("fields-json") && !c.set("body-file") {
 		return c.filingFill(t, prompt, "", nil, nil)
 	}

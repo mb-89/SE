@@ -303,6 +303,13 @@ func TestTheTemplatesComponentsFillFilesThroughItsRequestPorts(t *testing.T) {
 	if err != nil || len(refused.Requests) != 0 || !strings.HasPrefix(refused.Text, "refused: ") {
 		t.Fatalf("a refused fill answers %+v, %v, and wants nothing asked", refused, err)
 	}
+	// Without kern the command line files nothing, yet checks the document and names SE's filing
+	// command, instead of refusing with no way forward.
+	out, errs, code := run(t, append([]string{"fill"}, args...)...)
+	if code != 0 || !strings.HasPrefix(out, "passes") || !strings.Contains(out, "Not filed: no kern serves") ||
+		!strings.Contains(out, "work_tickets.py file") {
+		t.Fatalf("fill --repo without kern answers %d:\n%s\n%s", code, out, errs)
+	}
 }
 
 // With --head and --base the templates component's fill writes a pull request's description: it

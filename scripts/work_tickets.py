@@ -1628,10 +1628,12 @@ def work_branch(issue: dict[str, object]) -> str:
 PUSH_ATTEMPTS = 10
 PUSH_RETRY_SECONDS = 60
 # A required check still running on the pushed commit (GH013 "Required status check ... is in
-# progress", or "is expected" before it reports): the push is accepted once the check passes, so it
-# waits; named before the final refusals, which a GH013 answer may also match.
+# progress", "is queued" before a runner takes it, or "is expected" before it reports): the push is
+# accepted once the check passes, so it waits; named before the final refusals, which a GH013 answer
+# may also match.
 CHECK_IN_PROGRESS = "check in progress"
-PUSH_WAIT_REFUSAL = re.compile(r"required status checks? .*\b(?:is|are) (?:in progress|expected)", re.I)
+PUSH_WAIT_REFUSAL = re.compile(
+    r"required status checks? .*\b(?:is|are) (?:in progress|queued|expected)", re.I)
 # Refusals a push never retries: the same push is refused again until something changes.
 PUSH_FINAL_REFUSALS = (
     ("non-fast-forward", re.compile(r"non-fast-forward|\(fetch first\)|\[rejected\]", re.I)),
@@ -7427,7 +7429,8 @@ def integrate(
         if lease is not None:  # the landed tree lands under the lease, which CI reads from origin
             leased.append(sibling("godmode").carry(root, lease, landed).tree)
             godmode_refs = [sibling("godmode").ref(tree) for tree in dict.fromkeys(leased)]
-            git_push(root, ["origin", *(f"{name}:{name}" for name in godmode_refs)])
+            # A lease ref is one record, never history: a rerun carries the lease as a new commit.
+            git_push(root, ["origin", *(f"+{name}:{name}" for name in godmode_refs)])
         feedback.phase(f"push {landing}")
         push_gate(root, landing)
         guard_push(root, landing)
@@ -10306,7 +10309,7 @@ def run_godmode(root: Path, args: argparse.Namespace) -> int:
     except godmode.LeaseError as error:
         raise QueueError(str(error)) from None
     print(f"Granted by the {lease.granted_by}: {lease.line()} on commit {lease.commit[:12]}")
-    git_push(root, ["origin", f"{godmode.ref(lease.tree)}:{godmode.ref(lease.tree)}"])
+    git_push(root, ["origin", f"+{godmode.ref(lease.tree)}:{godmode.ref(lease.tree)}"])
     print(f"Pushed {godmode.ref(lease.tree)} to origin, where CI's reuse decision reads it")
     return 0
 

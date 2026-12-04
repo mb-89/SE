@@ -46,3 +46,18 @@ def test_ci_takes_a_leased_tree_as_bypassed(tmp_path: Path, monkeypatch, capsys)
     result = ci_reuse.run_decide(tmp_path, event, None, {})
     assert (result.suite, result.why) == ("bypassed", lease.line())
     assert "se godmode lease" in capsys.readouterr().out
+
+
+def test_a_regranted_lease_replaces_its_ref_on_origin(tmp_path: Path, monkeypatch) -> None:
+    """A lease ref is one record: granting again writes a new commit, which must replace the
+    old one on origin rather than be refused as a non-fast-forward."""
+    import argparse
+    import work_tickets
+
+    pushed: list[list[str]] = []
+    lease = godmode.Lease(TREE, "0123", "push this now", EXPIRES)
+    monkeypatch.setattr(godmode, "grant", lambda *arguments: lease)
+    monkeypatch.setattr(work_tickets, "git_push", lambda root, arguments: pushed.append(arguments))
+    args = argparse.Namespace(rev="HEAD", reason="push this now", minutes=60)
+    assert work_tickets.run_godmode(tmp_path, args) == 0
+    assert pushed == [["origin", f"+{godmode.ref(TREE)}:{godmode.ref(TREE)}"]]
