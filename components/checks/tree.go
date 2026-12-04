@@ -41,7 +41,7 @@ func (h *Hygiene) lockFiles() ([]string, error) {
 	}
 	return []string{strings.Join(locks, ", ") + ": a dependency lock file is an ignored local cache that every suite " +
 		"run resolves again, never committed (docs/modules.md \"The lock\"); run " + strings.Join(remedies, " and ") +
-		", and ignore it in .gitignore"}, nil
+		", and ignore it in .gitignore. Every commit is refused while the tree tracks one, a repair of a base that tracks it included: untrack it on that same branch"}, nil
 }
 
 func (h *Hygiene) binary(allowed map[string]string) ([]string, error) {

@@ -329,7 +329,7 @@ func TestATrackedDependencyLockFileFailsNamingItsRemedy(t *testing.T) {
 	found, err := (&Hygiene{Root: root, SE: root}).lockFiles()
 	want := []string{"app/uv.lock, se.lock: a dependency lock file is an ignored local cache that every suite run " +
 		"resolves again, never committed (docs/modules.md \"The lock\"); run `git rm --cached app/uv.lock` and " +
-		"`git rm --cached se.lock`, and ignore it in .gitignore"}
+		"`git rm --cached se.lock`, and ignore it in .gitignore. Every commit is refused while the tree tracks one, a repair of a base that tracks it included: untrack it on that same branch"}
 	if err != nil || !reflect.DeepEqual(found, want) {
 		t.Errorf("%v %q", err, found)
 	}

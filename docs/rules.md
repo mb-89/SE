@@ -2,7 +2,7 @@
 
 # Rules
 
-The 175 rules in force, one per guidance note: each rule of the rule book (guidance/rules) and every other note.
+The 176 rules in force, one per guidance note: each rule of the rule book (guidance/rules) and every other note.
 
 | Rule | What it says |
 |---|---|
@@ -142,6 +142,7 @@ The 175 rules in force, one per guidance note: each rule of the rule book (guida
 | `tst-005` | Counts are queries: A count that is not fixed by its nature, such as how many checks, rules or commands there are, is read from its source wherever a test or a check needs it, never written down as a number. |
 | `tst-006` | A suite never mutates its checkout: A suite run leaves the checkout it tests as it found it: nothing it writes, its setup's included, goes into version control or a check, except the record of the last suite run. |
 | `tst-007` | No grandfathering: A new rule fires from the day it lands: as a warning while one agent fixes every existing violation, then as an error, with no baseline, no allow list of old cases and no shrink-only ratchet. |
+| `verdicts-seen` | A field report or delivery notice names a check as passed only where its sender saw that verdict, on the text and tree it reports. Read it before you write "passed" in a report or a notice. |
 | `without-gh-land` | without-gh: Without gh, Land. |
 | `without-gh-without-gh` | without-gh: Without gh. |
 | `without-gh-without-gh-2` | without-gh: Without gh. |

@@ -46,7 +46,17 @@ type FieldReportCheck struct {
 // template, judged by the template as it stood at the commit its **Tested against** names where
 // that checkout holds it there (`frozen_at`), else as it stands.
 func FieldReportProblems(body string, c FieldReportCheck) ([]string, error) {
-	return reportProblems(body, c, frozenAt(PullTemplateHome(c.Root, c.SE), body))
+	return reportProblems(body, c, frozenAt(c.pullHome(), body))
+}
+
+// pullHome is the folder whose pull request template the report follows: with --templates, the
+// checkout holding that folder where it keeps one (SE's, where it names SE's templates), else SE's;
+// without, PullTemplateHome of the report's checkout.
+func (c FieldReportCheck) pullHome() string {
+	if c.Templates != "" {
+		return PullTemplateHome(filepath.Dir(filepath.Clean(c.Templates)), c.SE)
+	}
+	return PullTemplateHome(c.Root, c.SE)
 }
 
 // testedAgainst is work_tickets.py TESTED_AGAINST_PATTERN, its lookahead `(?=[ \t]|$)` read as a
@@ -124,7 +134,7 @@ func FieldReportTemplate(c FieldReportCheck) (string, error) {
 // fieldReportTemplateAt is FieldReportTemplate as it stood at commit at ("": as it stands), with
 // its standing questions.
 func fieldReportTemplateAt(c FieldReportCheck, at string) (string, *Template, error) {
-	home := PullTemplateHome(c.Root, c.SE)
+	home := c.pullHome()
 	var found *string
 	if at != "" {
 		found = templateAt(home, at)

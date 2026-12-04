@@ -69,6 +69,7 @@ field-report:
   - platform-code-legs
   - test-paths-on-windows
   - tests-spawn-no-processes
+  - verdicts-seen
   - pub-001
   - pub-002
   - pub-003

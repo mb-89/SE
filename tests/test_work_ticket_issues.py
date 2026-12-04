@@ -127,6 +127,7 @@ class PublicCheck:
         self.runs: list[list[str]] = []
         self.hit: str | None = None
         self.start_hit: str | None = None
+        self.repaired: set[str] = set()
 
     def __call__(self, arguments: list) -> subprocess.CompletedProcess[str]:
         words = [str(argument) for argument in arguments[2:]]
@@ -134,7 +135,8 @@ class PublicCheck:
         self.runs.append(words[:at] + words[at + 2:])
         hit = self.hit
         if "--no-history" in map(str, arguments):
-            hit = self.start_hit
+            rev = str(arguments[arguments.index("--rev") + 1])
+            hit = None if rev in self.repaired else self.start_hit
         else:
             root, rev = (arguments[arguments.index(flag) + 1] for flag in ("--repo", "--rev"))
             work_tickets.sibling("verdicts").record(Path(root), "public-check", str(rev), hit is None)
@@ -628,8 +630,52 @@ def test_sync_stops_on_a_hit_in_the_tree_it_starts_from_naming_it(worktree, monk
 
     error = capsys.readouterr().err
     assert "nothing was merged" in error and "The tree sync starts from, origin/main" in error
+    assert "merges it as a recovery once the merged tree passes" in error
     assert "notes.txt:2:5: user-profile-path" in error
     assert not any("merge" in call for call in scripted_git.calls)
+
+
+def test_sync_merges_a_red_base_the_branch_repairs_as_a_recovery(worktree, monkeypatch, capsys,
+                                                                 scripted_git, public_check_child):
+    # A repair of a red integration branch must land: where the base fails the start check but
+    # HEAD merged with it passes, sync merges it and says it is a recovery.
+    scripted_git.answer = lambda argv: (
+        (0, "tree1\n") if "merge-tree" in argv else (0, "merged1\n") if "commit-tree" in argv
+        else (0, "abc1234\n" if "rev-parse" in argv else ""))
+    monkeypatch.setattr(work_tickets, "remote_repo", lambda root: "git.example/owner/repo")
+    public_check_child.start_hit = "notes.txt:2:5: user-profile-path"
+    public_check_child.repaired = {"merged1"}
+
+    assert run(worktree, "sync") == 0
+
+    assert "Recovery: origin/main fails the public check" in capsys.readouterr().out
+    assert ["-C", str(worktree), "merge", "--no-edit", "origin/main"] in scripted_git.calls
+    assert [run[run.index("--rev") + 1] for run in public_check_child.runs] == ["origin/main", "merged1"]
+
+
+@pytest.mark.parametrize("repaired", [True, False], ids=["clean-recovery", "dirty-recovery"])
+def test_integrates_sync_judges_a_red_base_merged_with_the_pull_request_head(
+        worktree, monkeypatch, capsys, scripted_git, public_check_child, repaired):
+    # integrate syncs the main checkout, whose HEAD is the red base itself: the start check merges
+    # the base with the pull request head it lands, accepts a clean result and refuses a dirty one.
+    scripted_git.answer = lambda argv: (
+        (0, "tree1\n") if "merge-tree" in argv else (0, "merged1\n") if "commit-tree" in argv
+        else (0, "abc1234\n" if "rev-parse" in argv else ""))
+    monkeypatch.setattr(work_tickets, "remote_repo", lambda root: "git.example/owner/repo")
+    public_check_child.start_hit = ".public-check-allow:1: unused-allow-entry"
+    public_check_child.repaired = {"merged1"} if repaired else set()
+
+    if repaired:
+        assert work_tickets.sync(worktree, "head1") == "abc1234"
+        assert "Recovery: origin/main fails the public check" in capsys.readouterr().out
+        assert ["-C", str(worktree), "merge", "--no-edit", "origin/main"] in scripted_git.calls
+    else:
+        with pytest.raises(work_tickets.QueueError, match="does not repair it") as refused:
+            work_tickets.sync(worktree, "head1")
+        assert "nothing was merged" in str(refused.value)
+        assert not any("--no-edit" in call for call in scripted_git.calls)
+    assert ["-C", str(worktree), "merge-tree", "--write-tree", "head1", "origin/main"] in scripted_git.calls
+    assert [run[run.index("--rev") + 1] for run in public_check_child.runs] == ["origin/main", "merged1"]
 
 
 def test_sync_in_ses_own_checkout_leaves_the_check_to_ses_ci(worktree, monkeypatch, scripted_git,
@@ -2445,6 +2491,8 @@ def test_a_push_refused_while_check_runs_is_waited_on_never_answered_with_a_rule
         "remote: - Changes must be made through a pull request.\n"
         "remote: - Required status check \"check\" is in progress.\n"))
     assert work_tickets.push_refusal(answer.stderr) == ("check in progress", True)
+    assert work_tickets.push_refusal(answer.stderr.replace("is in progress", "is queued")) == (
+        "check in progress", True)
     monkeypatch.setattr(work_tickets, "remote_head", lambda root, target: "b" * 40)
     monkeypatch.setattr(work_tickets, "run_git_push", lambda root, arguments: answer)
     monkeypatch.setattr(work_tickets, "wait", lambda seconds: None)
