@@ -105,9 +105,10 @@ order never drives a merge or a start.
    - A `check` that fails on the landing pull request merges nothing and escalates; one that has
      not finished within the hour, or an integration branch that moved meanwhile, merges nothing:
      integrate again, which reuses the landing pull request.
-3. **Test and regenerate** through `integrate` using the impact-selected suite and project commands
-   declared by `AGENTS.md` (where a pin moves, see
-   [suite at a moved pin](../../guidance/work/delivery/03-suite-at-a-moved-pin.md)); fix only integration breakage.
+3. **Check evidence and regenerate** through `integrate`: it requires passing suite evidence on the
+   exact landing tree or a matching CI result; it never starts a suite. Run the project commands
+   declared by `AGENTS.md` and fix only integration breakage. Where a pin moves, see
+   [suite at a moved pin](../../guidance/work/delivery/03-suite-at-a-moved-pin.md).
 4. **Land** through `integrate`, which pushes the landing branch after the checks pass, the
    project's public check included unless `se.toml` sets `public_check = false`, then waits for
    `check`, squash-merges and reads the merged commit back. Nothing is pushed to the integration

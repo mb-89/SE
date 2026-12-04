@@ -1407,6 +1407,8 @@ def sync_module(source: Source) -> str:
     module = source.module
     if source.kind == "pinned":
         ensure_clone(source)
+        if candidate_placed(source.checkout.parent.parent.parent, module.name):
+            return _with_note(f"{module.name}: candidate {source.dir} (kept for the consumer check)", source)
         ensure_commit(source, module.ref)
         clone = source.checkout
         populated = is_populated(clone)
@@ -1592,6 +1594,34 @@ def update_module(root: Path, module: Module, local: LocalConfig, to: str | None
 
 # A consumer's test of a component's release candidate (docs/modules.md "Candidates before the tag")
 
+CANDIDATE_VARIABLE = "SE_COMPONENT_CANDIDATE"
+CANDIDATE_ROOT_VARIABLE = "SE_COMPONENT_CANDIDATE_ROOT"
+
+
+def candidate_placed(root: Path, name: str) -> bool:
+    """Whether this run is testing `name` at its candidate, refusing a moved checkout."""
+    value = os.environ.get(CANDIDATE_VARIABLE)
+    if not value:
+        return False
+    candidate_root = os.environ.get(CANDIDATE_ROOT_VARIABLE)
+    if not candidate_root:
+        raise ModuleError(f"{CANDIDATE_ROOT_VARIABLE} is missing; run se_modules.py candidate again")
+    component, separator, commit = value.partition(":")
+    if not separator or not SHA_RE.fullmatch(commit):
+        raise ModuleError(f"{CANDIDATE_VARIABLE} is invalid; run se_modules.py candidate again")
+    if component != name or Path(candidate_root).resolve() != root.resolve():
+        return False
+    head = root / MODULES_DIR / name / ".git" / "HEAD"
+    try:
+        actual = head.read_text(encoding="utf-8").strip()
+    except OSError as error:
+        raise ModuleError(f"cannot read candidate {name} at {head}: {error}; run candidate again") from error
+    if actual.startswith("ref: "):
+        actual = git(head.parent.parent, "rev-parse", "HEAD")
+    if actual != commit:
+        raise ModuleError(f"candidate {name} moved from {commit} to {actual}; run candidate again")
+    return True
+
 
 def tree_module(root: Path, local: LocalConfig, name: str) -> Module:
     """The component `name` as se.lock locks it in the root's tree, nested ones included; refused
@@ -1635,7 +1665,13 @@ def try_candidate(root: Path, local: LocalConfig, name: str, to: str, command: l
 
     place(commit)
     try:
-        code = process_door.run(command, cwd=root).returncode
+        environment = {**os.environ, CANDIDATE_VARIABLE: f"{module.name}:{commit}",
+                       CANDIDATE_ROOT_VARIABLE: str(root.resolve())}
+        code = process_door.run(command, cwd=root, env=environment).returncode
+        actual = git(source.checkout, "rev-parse", "HEAD")
+        if actual != commit:
+            raise ModuleError(f"candidate {module.name} moved from {commit} to {actual} during the check; "
+                              "run candidate again")
     finally:
         place(module.ref)
     verdict = "passes" if code == 0 else f"fails (exit code {code})"

@@ -3,6 +3,7 @@ refuses hand edits."""
 from pathlib import Path, PurePosixPath
 import importlib.util
 import json
+import os
 import re
 import shutil
 import sys
@@ -97,6 +98,61 @@ def test_a_layout_page_escapes_a_bar_and_folds_whitespace_in_its_cells_as_before
     assert se_plugin.pages(found) == _pages_before_templates(found)
     assert b"| `a\\|b` | one \\| two |" in se_plugin.pages(found)[PurePosixPath("docs/skills.md")]
     assert se_plugin.pages(found)[PurePosixPath("docs/sub-agents.md")].endswith(b"|---|---|\n")
+
+
+def test_suite_setup_keeps_the_checked_out_kern_candidate(tmp_path, monkeypatch):
+    import conftest
+
+    kern = tmp_path / ".se" / "modules" / "kern"
+    (kern / ".git").mkdir(parents=True)
+    candidate = "a" * 40
+    (kern / ".git" / "HEAD").write_text(candidate + "\n", encoding="utf-8")
+    monkeypatch.setattr(conftest, "ROOT", tmp_path)
+    monkeypatch.setattr(conftest, "KERN", kern)
+    monkeypatch.setenv("SE_COMPONENT_CANDIDATE", f"kern:{candidate}")
+    monkeypatch.setenv("SE_COMPONENT_CANDIDATE_ROOT", str(tmp_path))
+    monkeypatch.setattr(conftest.subprocess, "run", lambda *args, **kwargs: pytest.fail("kern was synced"))
+
+    conftest.place_kern()
+    assert (kern / ".git" / "HEAD").read_text(encoding="utf-8").strip() == candidate
+
+
+def test_the_suite_uses_its_requested_kern_candidate_or_pin():
+    import conftest
+    import se_modules
+
+    requested = os.environ.get(se_modules.CANDIDATE_VARIABLE, "")
+    if requested.startswith("kern:"):
+        assert se_modules.candidate_placed(ROOT, "kern")
+    else:
+        assert conftest.kern_at_pin()
+
+
+def test_suite_setup_accepts_a_candidate_at_a_symbolic_head(tmp_path, monkeypatch):
+    import se_modules
+
+    kern = tmp_path / ".se" / "modules" / "kern"
+    (kern / ".git").mkdir(parents=True)
+    (kern / ".git" / "HEAD").write_text("ref: refs/heads/main\n", encoding="utf-8")
+    candidate = "a" * 40
+    monkeypatch.setenv("SE_COMPONENT_CANDIDATE", f"kern:{candidate}")
+    monkeypatch.setenv("SE_COMPONENT_CANDIDATE_ROOT", str(tmp_path))
+    monkeypatch.setattr(se_modules, "git", lambda root, *args: candidate)
+    assert se_modules.candidate_placed(tmp_path, "kern")
+
+
+def test_suite_setup_refuses_a_moved_kern_candidate(tmp_path, monkeypatch):
+    import conftest
+
+    kern = tmp_path / ".se" / "modules" / "kern"
+    (kern / ".git").mkdir(parents=True)
+    (kern / ".git" / "HEAD").write_text("b" * 40 + "\n", encoding="utf-8")
+    monkeypatch.setattr(conftest, "ROOT", tmp_path)
+    monkeypatch.setenv("SE_COMPONENT_CANDIDATE", f"kern:{'a' * 40}")
+    monkeypatch.setenv("SE_COMPONENT_CANDIDATE_ROOT", str(tmp_path))
+
+    with pytest.raises(pytest.UsageError, match="candidate kern moved"):
+        conftest.place_kern()
 
 
 class SuiteWiring:

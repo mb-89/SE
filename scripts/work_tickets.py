@@ -826,7 +826,7 @@ CI_CHECKS: dict[str, tuple[tuple[str, str], ...] | str] = {
     "The pull request names an open work issue": (("issueRuleVerdict", "landing_issue_rule"),),
     "The pull request states its release kind": (("fieldReportProblems", "release_trailer"),),
     # The suite's tree check go-vet syncs kern lock-only first (se.toml [tests.checks.go-vet]).
-    "kern at the pin components/go.mod requires": (("RunAcceptance", "run_suite"),),
+    "kern at the pin components/go.mod requires": (("RunAcceptance", "require_landing_suite"),),
     "Build the se binary the commit gate runs": "setup: builds the se binary the commit gate runs",
     "Gate the commits": (("push:push_gate", "push_gate"),),
     "The pull request's field report follows the template": (
@@ -834,7 +834,7 @@ CI_CHECKS: dict[str, tuple[tuple[str, str], ...] | str] = {
     "The changed files a template claims follow their templates": (
         ("push:claimed_files_problem", "claimed_files_problem"),),
     "Install obs's adapter component obs-html": "setup: installs what the suite's docs build reads",
-    "The complete suite and the suites beside it, within their budgets": (("RunAcceptance", "run_suite"),),
+    "The complete suite and the suites beside it, within their budgets": (("RunAcceptance", "require_landing_suite"),),
     "The tree is acceptable on main": (("GuardPushedTree", "guard_push"),),
     "Keep the suite's file seconds": "keeps the run's file seconds; checks nothing",
     "Keep the suite's test reports": "keeps the run's test reports; checks nothing",
@@ -4635,22 +4635,22 @@ def run_go_json(root: Path, suite: BesideSuite, command: list[str], keyed) -> tu
 
 
 #: The files se itself writes into a checkout, which no check counts as local work where they are
-#: untracked: the components' lock (se_modules.py LOCK), as the queue's cleanup reads them
-#: (components/queue/queue.go OwnFiles).
+#: untracked: the components' lock and SE's own folder, as the queue's cleanup reads them
+#: (components/queue/queue.go OwnFiles and OwnFolder).
 SE_OWN_FILES = frozenset({"se.lock"})
+SE_OWN_FOLDER = ".se/"
 
 
 def local_work(root: Path) -> set[str]:
-    """The paths `git status` names as changed or untracked, but se's own untracked files
-    (SE_OWN_FILES): a tracked se.lock that changed is still a change."""
+    """Changed or untracked paths, except SE's own untracked files; tracked changes still count."""
     status = checked_git(root, "status", "--porcelain=v1", "-z", "--untracked-files=all")
-    own = {entry[3:] for entry in status.split("\0") if entry.startswith("?? ")} & SE_OWN_FILES
+    own = {entry[3:] for entry in status.split("\0") if entry.startswith("?? ")
+           and (entry[3:] in SE_OWN_FILES or entry[3:].startswith(SE_OWN_FOLDER))}
     return status_paths(status) - own
 
 
 def clean_commit(root: Path) -> str | None:
-    """HEAD where the checkout holds exactly its tree (nothing changed or untracked but se's own
-    untracked files, SE_OWN_FILES), else None."""
+    """HEAD where the checkout holds exactly its tree, except SE's own untracked files."""
     head = run_git(root, "rev-parse", "--verify", "--quiet", "HEAD")
     if head.returncode != 0 or local_work(root):
         return None
@@ -7229,7 +7229,9 @@ def require_landing_suite(root: Path) -> str:
     """Read exact-tree suite evidence without starting a suite during integration."""
     commit = clean_commit(root)
     if commit is None:
-        raise QueueError("integrate: the landing checkout is not clean; commit its changes before "
+        changes = sorted(local_work(root))
+        detail = f" ({', '.join(changes)})" if changes else ""
+        raise QueueError(f"integrate: the landing checkout is not clean{detail}; commit its changes before "
                          "recording the suite verdict (docs/tests.md \"Selected runs\")")
     missing = [line for line in tree_refusals(root, commit)
                if line.startswith(("suite:", "cannot read the verdicts"))]
