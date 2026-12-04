@@ -261,7 +261,7 @@ func (h *Hygiene) readme() ([]string, error) {
 	if _, err := os.Stat(h.file("README.md")); err != nil {
 		return []string{"README.md: missing; every project opens with its one-page README"}, nil
 	}
-	return h.script("readme", "readme.py", "check", "--root", h.Root)
+	return h.scriptWarning("readme", true, "readme.py", "check", "--root", h.Root)
 }
 
 // generatedGlob is a path glob of generated.yaml as a regular expression: `**` across folders, `*`

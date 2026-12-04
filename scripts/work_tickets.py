@@ -5156,7 +5156,9 @@ def battery_run(root: Path, full: bool, command: list[str], focused: bool = Fals
     "Progress log"): `suite.log` in the battery's folder (`.se/battery/` where git ignores it, else
     the checkout's git directory), started empty and named on the feedback line, and named to pytest
     and the suites beside in SE_BATTERY_LOG; each test file's key in `keys.json` beside it, named in
-    SE_BATTERY_KEYS, resumed from outside a `full` run. Both variables are restored afterwards."""
+    SE_BATTERY_KEYS, resumed from outside a `full` run. SE_TEST_DOOR, a path list, gains this
+    checkout (docs/tests.md "The test door"): a suite a test starts keeps the outer door open. All
+    three variables are restored afterwards."""
     module = sibling("battery")
     ignored = run_git(root, "check-ignore", "-q", (module.FOLDER / module.LOG).as_posix())
     place = module.folder(root, ignored.returncode == 0)
@@ -5166,9 +5168,11 @@ def battery_run(root: Path, full: bool, command: list[str], focused: bool = Fals
     feedback.phase(f"progress log: {log_path}")
     module.write_json(keys_path, {"keys": {} if focused else python_test_keys(root, command),
                                   "resume": not full and not focused})
-    names = (module.LOG_VARIABLE, module.KEYS_VARIABLE)
+    names = (module.LOG_VARIABLE, module.KEYS_VARIABLE, "SE_TEST_DOOR")
     saved = {name: os.environ.get(name) for name in names}
-    os.environ.update({module.LOG_VARIABLE: str(log_path), module.KEYS_VARIABLE: str(keys_path)})
+    doors = [door for door in (saved["SE_TEST_DOOR"] or "").split(os.pathsep) if door]
+    os.environ.update({module.LOG_VARIABLE: str(log_path), module.KEYS_VARIABLE: str(keys_path),
+                       "SE_TEST_DOOR": os.pathsep.join([*doors, str(root.resolve())])})
     battery_logs.append(log)
     follower = module.Follower(log_path, feedback.progress, log_clock)
     stop = threading.Event()

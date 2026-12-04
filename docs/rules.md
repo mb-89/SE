@@ -137,7 +137,7 @@ The 175 rules in force, one per guidance note: each rule of the rule book (guida
 | `tests-spawn-no-processes` | Tests start no processes: code under test runs in-process, each door is real in one contract test only. Load it before writing or changing a test. |
 | `tst-001` | Fakes that behave: Each door has a fake held to one contract suite that runs against both the fake and the real thing, every other test uses the fake, and the real thing is called only in that suite and once for each affected command at delivery. |
 | `tst-002` | Fast tests: Test a behaviour once, at the outermost interface, on fakes, in parallel, with no wall clock and no sleeping: a test waits on an event, and a deadline stays only as the bound of a wait that fails. |
-| `tst-003` | Measured performance, no blind waits: Durations are measured against declared budgets and recorded, never refused, and anything a person waits on gives feedback within one second. |
+| `tst-003` | Measured performance, no blind waits: Every budget is advisory, never refuses landing, delivery or release, and anything a person waits on gives feedback within one second. |
 | `tst-004` | Every mechanical rule is a check: A rule that can be checked mechanically is a check in the suite, and nothing reaches the integration branch past a failing one. |
 | `tst-005` | Counts are queries: A count that is not fixed by its nature, such as how many checks, rules or commands there are, is read from its source wherever a test or a check needs it, never written down as a number. |
 | `tst-006` | A suite never mutates its checkout: A suite run leaves the checkout it tests as it found it: nothing it writes, its setup's included, goes into version control or a check, except the record of the last suite run. |

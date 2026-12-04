@@ -287,6 +287,10 @@ def test_the_check_refuses_each_rule_on_a_fixture(capsys, project, refusal):
     make, finding = REFUSALS[refusal]
     make(project)
     code, out, _ = run(capsys, "check", "--root", str(project))
+    if refusal == "over a quarter page":
+        assert code == 0
+        assert "recorded budget advice: " + finding(project) in out
+        return
     assert (code, out) == (1, (finding(project) if callable(finding) else finding) + "\n")
 
 

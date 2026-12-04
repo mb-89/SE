@@ -120,6 +120,7 @@ def suite_run(pytester: pytest.Pytester, monkeypatch: pytest.MonkeyPatch, confte
     and the file order stay out: neither is what the run proves, and placing kern runs git."""
     checkout = pytester.path
     monkeypatch.setattr(conftest, "ROOT", checkout)
+    monkeypatch.setenv("SE_TEST_DOOR", str(checkout))
     monkeypatch.setattr(conftest, "place_kern", lambda: None)
     monkeypatch.setattr(conftest, "order_by_file_seconds", lambda config: None)
     (checkout / "pytest.ini").write_text("[pytest]\n", encoding="utf-8", newline="\n")

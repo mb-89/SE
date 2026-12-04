@@ -15,6 +15,10 @@
 original = []
 why = "the Go components' tests on one GitHub snapshot, and the Go reading of SE's scripts' commands held to Python's"
 
+[ports."internal/testdoor"]
+original = []
+why = "the test door's dead-man switch, required at init by every Go test binary"
+
 [ports."cmd/se"]
 original = []
 why = "the se binary, which carries the components and their command-line verbs"

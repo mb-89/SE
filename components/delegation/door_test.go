@@ -11,7 +11,11 @@ import (
 	"sort"
 	"strings"
 	"testing"
+
+	"se/components/internal/testdoor"
 )
+
+func init() { testdoor.Require() }
 
 // Every path to the issue-create door is a deliberate filing path (rule book wrk-007): the door,
 // filedOnce, refuses a dangling command, then checks the template, before its first write; and each

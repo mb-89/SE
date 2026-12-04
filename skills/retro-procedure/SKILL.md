@@ -52,6 +52,9 @@ retro doc (`docs/retro-*.md`) lands without a work issue, a field report or runn
    Apply and record clear fixes within your authority; ask the person only real choices, as the
    decision skill's [Ask only real choices](../../guidance/decision/01-ask-only-real-choices.md) says.
    An option leaving another problem unsolved is not a loss of that option.
+   An overhaul checks every declared budget (time, size, count and the like) and records one fix
+   finding per exceeded budget for SE to file as its own issue; budget overruns never hold a
+   landing, delivery or release (rule tst-003).
 3. **Report state first.** As soon as the findings table stands, run `retro.py file <issue>`:
    it posts the report and moves the issue to report state before any deck exists. No extra
    investigation and no polish loop come between judging and this step.
