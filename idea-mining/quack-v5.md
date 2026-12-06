@@ -269,5 +269,6 @@ v5 in one paragraph: a Go engine behind a VS Code sidebar; "level zero" in the h
 - **A3 Kill sessions at random points:** a recovery benchmark, run with the other benchmarks in the overhaul.
 - **G2 Each value on the bus carries its revision:** yes, as "when it last changed", so the other side can react to a change.
 - **C6 Swallowed errors reported as success:** do not swallow errors.
-- **F2 A step counts as recorded only once it is pushed** and **F3 after a reset, SE says what is already done:** not understood; explained in the session, no verdict yet.
+- **F2 A step counts as recorded only once it is pushed:** adapted. SE pushes at every gate, not in between, because a push runs the battery; work between two gates may be lost, which is acceptable (now in F5).
+- **F3 After a reset, SE says what is already done:** adapted. A reset is a compaction or a clear: SE writes a handover before it and reads the handover after it, then reports what is done and where work goes on (now in F5 and F6).
 - Top five and other ideas: no verdict yet.
