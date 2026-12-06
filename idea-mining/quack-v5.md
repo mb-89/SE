@@ -260,3 +260,14 @@ v5 in one paragraph: a Go engine behind a VS Code sidebar; "level zero" in the h
 - **A phone-first inbox** (all three clean rooms): the phone lane is rejected (v1); lettered questions with a proposed answer cover the decision format.
 - **The VS Code sidebar, the tree-view editor and the terminal window as product surfaces** (`di/the-tree-view-editor`, `di/the-window-holds-every-tab`): the same lesson as the v1 to v3 renderers. SE's documentation as HTML stays, per the v1 verdict.
 - **Tickets, groups as branches, the dispatcher and fix groups as an engine** (`di/the-agent-pulls-tickets`, `di/the-cloud-runs-itself`): the machinery the benchmark priced at 11 to 16 times. The pieces worth keeping are E1 and E2.
+
+## The person's verdicts (6 Dec)
+
+- **B2 Every monitor rule ships with a breach that must trigger it:** obvious; a rule without a clear trigger is useless.
+- **C5 A new test is seen failing first:** that is test-driven development, the way we build: test first, see it fail, implement, clean up. It belongs to design output (Part II).
+- **C4 The executable story as Markdown of CLI calls:** partly. The story stays on the left; on the right sits the evidence of how to run it, as Markdown that renders as a slideshow with the calls in it.
+- **A3 Kill sessions at random points:** a recovery benchmark, run with the other benchmarks in the overhaul.
+- **G2 Each value on the bus carries its revision:** yes, as "when it last changed", so the other side can react to a change.
+- **C6 Swallowed errors reported as success:** do not swallow errors.
+- **F2 A step counts as recorded only once it is pushed** and **F3 after a reset, SE says what is already done:** not understood; explained in the session, no verdict yet.
+- Top five and other ideas: no verdict yet.
