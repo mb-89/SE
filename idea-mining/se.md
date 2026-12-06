@@ -272,3 +272,19 @@ SE in one paragraph: a Claude Code and Copilot plugin (5 Nov to 4 Dec, 24 majors
 - **GitHub issues as the work store** (`rules/wrk-001`, `wrk-002`): 139 issues were open at the stop across 7 repositories (#2434). F5 keeps state in the project's repository, readable without SE (IF3).
 - **The outside-text envelope** (`docs/harvest-2026-11.md` "Text from outside"): it guards unattended issue intake, which we do not have. Revisit with "Autonomy".
 - **The Stop hook that refuses a stop** (`docs/fleet.md`): already rejected for v4 and v5.
+
+## The person's verdicts (6 Dec)
+
+- **1 Blessing flow** and **2 the decision matrix that computes the winner:** adopt.
+- **4 Guidance tagging:** templates with up to 13 tags show something went wrong. Adopt a size figure per template.
+- **A1 The reference option is what exists today:** adopt.
+- **A4 The retro prepares everything and ends with "Anything else?", without waiting for field feedback:** adopt.
+- **D1 Work is judged by the template and rule versions it started with:** adopt.
+- **C6 No hidden pass longer than 30 seconds:** no hidden passes at all. Do not use the Copilot feature that runs hidden passes.
+- **G1 A bypass bound to one tree, with an expiry:** rejected. The old "god mode" becomes one option: switch every guardrail off at once, logged and audited (now in F11).
+- **3 Start checks that degrade** and **5 the checklist template:** not discussed; the earlier verdicts already ask for both (quack v4 verdict 5, quack v2 verdict 1).
+- Other ideas: no verdict yet.
+
+## Next (person, 6 Dec)
+
+Next week: finish the first pass through Part II and Part III. Only then work the adopted ideas into the book, carefully, so it does not overflow again. Spend real time in the design phase.
