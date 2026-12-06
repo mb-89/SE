@@ -357,3 +357,20 @@ v2 in one paragraph: a TypeScript engine behind one MCP server, a ledger of Mark
 - **Engine promotion to trunk from an open iteration** (`ledger/adr-engine-promotes-to-trunk`): a workaround for one engine serving all work. Our component in development solves it more simply; the shared-judge risk is kept (F5).
 - **Agent-delegated killers without mechanical checks** (`ledger/decision-delegated-adjudication` as used in i8d): see H1; the quality failed.
 - **Term-link law with a lint on every abbreviation** (design §16; `ledger/note-termlint-noise`): the first run gave 139 noisy candidates and stayed "a worklist, not a gate". Our F32 "no inside baseball" covers the need.
+
+## For the person's review (6 Dec)
+
+Verdicts pending; the person reads this on 7 Dec. Proposed for a closer look, besides the top five:
+- C3 Human edits win: a file version SE did not write is the person's edit, never "fixed back" (Obsidian, UC10).
+- D1 and D2 Three failure kinds (rejected, failed, errored); a rejection carries the corrected call, and a weak model must recover in one turn (verifies F33, Q5).
+- D3 Every answer has a size limit and says what it cut.
+- E1 A test run that ran nothing is a failure; tests start with an allowlisted environment.
+- F4 A changed component goes live only after a trial copy loads (hot reload).
+- F5 A component in development may advise, not judge: landings and releases use locked monitors.
+- A7 Story steps get an evidence column, filled at release.
+- B3 Every step can hand back to the person, with a cap on retries (story 5 has no limit).
+- G1 Every log entry carries the versions of SE, the contract and the model.
+
+## The person's verdicts
+
+(pending)
