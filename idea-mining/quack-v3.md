@@ -382,3 +382,19 @@ v3 in one paragraph: the agent was caged. Its native tools were blocked, and its
 - **Re-owing the reading after a small edit, at a finer grain** (i60): we have no reading proof.
 - **Declared departures for each module ("doors")** (`deliverable/machines/doors.md`): our components talk only over the bus. A list of departures would be a second rule beside the contracts.
 - **The comment system everywhere, by voice** (`vplan` "The comment system — the vision"): out of scope for now.
+
+## The person's verdicts (6 Dec)
+
+- **1 Cost table in every retro:** adopt, per step, with calls as the metric. (SE's retro tried it per chapter.)
+- **2 Past work as the benchmark:** agreed in principle, not a decision: there is no good past work to replay yet.
+- **3 What SE hands the agent costs tokens every turn:** nothing new.
+- **4 Delete a working part, see what turns red:** the traces should show it; the overhaul may do it.
+- **5 A gate judges against what the work was for:** adopt. The kickoff of every chapter writes down its goals; the gate judges against those goals and the value propositions, never against a step's claim that it is complete. Now in the Methods page (kickoff, round 4).
+- **B4 The last review's open points are the next gate's first check:** adopt. Now in round 2.
+- **C3 Escalation triggered by counts SE keeps:** obviously. The engine is the deterministic part, and checks everything it can.
+- **C2 Delegate when the reading is long and the answer short:** adopt: delegate when the work is its own context and only its result is needed.
+- **C1 Rigor matrix:** similar to v3, different in detail; designed later.
+- **D1 Harness limits as data:** adopt, especially the maximum size of a call.
+- **E1 A RAID trigger nothing delivers:** not understood; to explain.
+- **E2 Debt as a RAID type, its repayment named when taken:** adopt. Now in the RAID register card and the scales.
+- Other ideas in this file: no verdict given.
