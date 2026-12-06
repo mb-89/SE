@@ -452,3 +452,21 @@ Verdicts: **adopt** (take as is), **adapt** (take the core, change the form), **
 - **Scales from 0 to 1** (`items/raid.md`): most entries kept the default 0.5 and "TODO"; our 1-to-5 scales with defined bands say more.
 - **Trimming the measured time** (`spec/ifus/ifu0002-pong.md`: 10:24 shown as 4:46): a benchmark (Q1, I1) shows the full time.
 - **Dated "owner law" citations in prose**: v1 itself retired them as "provenance smear" (`retired-vocabulary.json`). Our Methods rule "no history" already says so.
+
+## The person's verdicts (6 Dec)
+
+- **Retired words:** adopt, generalized. A word block list feeds a linter; a listed word is a warning. The list needs no reason per entry.
+- **Change impact as a computed set that names its root:** adopt. The system computes it on request; the agent does not argue it.
+- **A light path that keeps every mechanical check:** adopt the principle. The paths come from a rigor matrix, as in the old systems; to be designed later.
+- **Lettered questions with a proposed answer:** adopt, for every comparison of options, not only decisions. SE's blessing flow is the better model to start from.
+- **Prefilled fields with their source recorded:** adopt. SE prefills every field and asks only where its confidence is low. The person chooses the depth: bless the whole, review the agent's proposals, or check every field.
+- **Explore freely, promote narrowly:** adopt in a simple form: run an agent that is not SE, and let it report back.
+- **Bugfix path:** covered by the rigor matrix.
+- **Find all failures, fix them in one pass, confirm once:** adopt.
+- **Status is computed, never stored:** adopt.
+- **A verdict goes stale when its evidence changes:** adopt, while keeping the ripple small.
+- **Test results cached by content:** adopt.
+- **Review scaled to risk:** covered by the rigor matrix.
+- **Override layers through the Modularity priority order, for files too:** parked; this is how it was imagined.
+- **Rejected, confirmed:** trust above speed (did not work out); the golden root (not needed); the contract recital, the phone lane and deleting the call log (each answered a technical limit that no longer exists).
+- **Rejected, overturned:** the HTML book. SE's documentation will be HTML.
