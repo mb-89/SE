@@ -395,6 +395,6 @@ v3 in one paragraph: the agent was caged. Its native tools were blocked, and its
 - **C2 Delegate when the reading is long and the answer short:** adopt: delegate when the work is its own context and only its result is needed.
 - **C1 Rigor matrix:** similar to v3, different in detail; designed later.
 - **D1 Harness limits as data:** adopt, especially the maximum size of a call.
-- **E1 A RAID trigger nothing delivers:** not understood; to explain.
+- **E1 A RAID trigger nothing delivers:** adopt. The retro reads the RAID entries and lists those whose condition came true (now in F22). General rule: a condition that can be checked mechanically carries its check as code, and the engine runs it; this holds for RAID conditions and for checklist items alike (Backlog: Templates as tools).
 - **E2 Debt as a RAID type, its repayment named when taken:** adopt. Now in the RAID register card and the scales.
 - Other ideas in this file: no verdict given.
