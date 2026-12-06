@@ -382,6 +382,16 @@ v4 in one paragraph: v4 gave the agent its native tools back and moved the guard
 - **A worktree per agent on one box** (`box` "The proposal"): v4 declined it itself once it ran one agent per role. For later fleets see D2.
 - **A core with a run-time registry, and splitting the index out** (`core`): v4's own red team showed neither prevented any measured failure. Our Modularity proposal already has the star shape; what is worth taking is in G4.
 
-## The person's verdicts
+## The person's verdicts (6 Dec)
 
-Pending.
+- **1 Judge a landing against a baseline:** rejected. A landing is green relative to its rules: if the rule is no errors, no errors; if no warnings, no warnings. Landing with errors means switching guardrails off (F11).
+- **2 Each process step is a SIPOC row with its checklist:** adopt, everywhere: every step with inputs and outputs is modelled as SIPOC, including the steps of the concept book.
+- **3 Review in two passes, at most five findings:** rejected. Agents tend to always find something; we handle that by not repeating review rounds.
+- **4 Guidance bound to steps from both sides, sent once, recorded:** adopt, with a limit: "send once" holds only where SE can inject the guidance, since weak models may not read it otherwise. The record resets on compaction or a clear.
+- **5 Tools missing at start:** SE already does this better. Needed: a boot sequence that degrades properly on errors.
+- **A1 Timing out of the suite:** adapt. Tests that are slow or costly (timing, end to end, possibly with an agent) run only in the full battery at release; a failure there triggers an overhaul. Tests never read the wall clock: time comes through a timing I/O component on the bus (later). Open: C6 says no test needs a model; agent tests in the release battery would need an exception.
+- **C2 Ask by the cost of undoing:** adopt. An architectural decision is one that is hard to undo or touches many systems; a big change can still be trivial.
+- **C3 Stop rules:** adopt as disagree and commit: a concern becomes a note and work goes on; before a push, no local note may stay open; each is followed up, for example in the field report. Details later.
+- **E3 Each claim says how it is known:** collect for now; it needs a claims system, and we must not add systems carelessly.
+- **The stop hook that refuses stops without a reason:** rejected for now; not needed in practice.
+- Other ideas in this file: no verdict given.
