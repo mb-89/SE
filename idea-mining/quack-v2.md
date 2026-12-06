@@ -371,6 +371,22 @@ Verdicts pending; the person reads this on 7 Dec. Proposed for a closer look, be
 - B3 Every step can hand back to the person, with a cap on retries (story 5 has no limit).
 - G1 Every log entry carries the versions of SE, the contract and the model.
 
-## The person's verdicts
+## The person's verdicts (6 Dec)
 
-(pending)
+General rule: prefer detailing an existing requirement (a list item, a detail, an example) over adding a new one. Too many rules lock everything.
+
+- **1, a rule no form asks for:** reframed. Build templates for everything; a template given back must be filled in properly. New: a checklist template. Each item names what to check. A mechanical item is checked and marked by the engine itself; a judgment item by an agent.
+- **2, never weaken a requirement:** yes. Untested requirements show up once the trace exists.
+- **3, decisions reach the step:** yes, through guidance. Decisions and learnings go into the guidance and travel with its tagging, as a template pulls the guidance it needs. SE has open issues on the tagging system.
+- **4, a returned form is bound by a hash of what it showed:** adopt.
+- **5, ask for the missing tool:** agreed; nothing new.
+- **C3 human edits win:** not important.
+- **D1 three failure kinds:** no; warning, error and critical cover it.
+- **D2 the rejection carries the corrected call:** no. If a correction exists, SE applies it (F33).
+- **D3 a size limit that says what it cut:** no. But a voice rule: bottom line up front, the most important first, details after (now in F32).
+- **E1 an empty test run is a failure; an allowlisted environment:** no. The monitor decides whether the state is clear, not the test runner.
+- **F4 swap a changed component only after a trial copy loads:** adopt.
+- **F5 a component in development may advise, not judge:** no.
+- **A7 an evidence column in stories:** adopt as validation: the stories must be executable, and the result feeds the story slides.
+- **B3 hand back with a cap on retries:** adopt as an escalation ladder. Only the first fix is free; each further failure escalates: worker, then integrator, then the SE agent, then the person.
+- **G1 versions on every log entry:** no. Log all versions at session start and at each update; that is enough to reconstruct.
