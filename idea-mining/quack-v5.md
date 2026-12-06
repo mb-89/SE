@@ -271,4 +271,5 @@ v5 in one paragraph: a Go engine behind a VS Code sidebar; "level zero" in the h
 - **C6 Swallowed errors reported as success:** do not swallow errors.
 - **F2 A step counts as recorded only once it is pushed:** adapted. SE pushes at every gate, not in between, because a push runs the battery; work between two gates may be lost, which is acceptable (now in F5).
 - **F3 After a reset, SE says what is already done:** adapted. A reset is a compaction or a clear: SE writes a handover before it and reads the handover after it, then reports what is done and where work goes on (now in F5 and F6).
-- Top five and other ideas: no verdict yet.
+- **Top five:** accepted (6 Dec): the plain agent with a stopping rule as the speed baseline; a refusal of honest work is a defect; when SE is down, tools pass with a critical finding and only landing and release refuse; migration scaffolding is debt, repaid by deleting it; done names the ask, and done means stop. Where each goes in the book is decided later.
+- Other ideas: no verdict yet.
