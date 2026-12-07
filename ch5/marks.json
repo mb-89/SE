@@ -1,0 +1,361 @@
+{
+ "scale": "-2..+2 against L0",
+ "marks": {
+  "L1": {
+   "Speed": {
+    "mark": 1,
+    "because": "K6.2 testmon, K6.3 Go test cache and K6.5 Jest select tests by documented dependency data, and K6.8 runs them in the background, so landings (K7.3, K7.4) wait less than L0's slow test door and integrator (K6.1, K7.1).",
+    "basis": "sourced"
+   },
+   "Guidance": {
+    "mark": 2,
+    "because": "K3.2 Agent Skills and K3.12 path-scoped rules load guidance only when needed, K3.21 with K3.16/K3.18 shows what loaded and why, and K3.11 turns each correction into a check; L0 keeps no corrections and explains nothing.",
+    "basis": "guessed"
+   },
+   "Guardrails": {
+    "mark": 1,
+    "because": "K5.2 tool hooks can deny a call in both harnesses, K5.11 ratchet and K5.9 severity give warnings while working, and K7.4 checks the merged tree before push. Hooks: https://code.claude.com/docs/en/hooks and https://docs.github.com/en/copilot/reference/hooks-reference document a deny decision before a tool call. `--no-verify` can still skip the K7.3 gate.",
+    "basis": "sourced"
+   },
+   "Lean output": {
+    "mark": 1,
+    "because": "K5.17 contextgit traces requirements to design, code and tests, and K5.3 Vale checks prose rules; L0 has no trace or prose review.",
+    "basis": "guessed"
+   },
+   "Tools": {
+    "mark": 1,
+    "because": "K4.6 task runner, K2.12 next-step tool, K7.10 release command and K8.9 sequence miner (F23) add deterministic tools; L0 already has its own tool set.",
+    "basis": "guessed"
+   },
+   "Removable rules": {
+    "mark": 1,
+    "because": "K5.9 severity per rule in config, K3.11 one check per correction and K8.11 removal proposal in each retro make a removal one entry; K7.8 records switched-off rules in the tag.",
+    "basis": "guessed"
+   },
+   "Harness portability": {
+    "mark": 1,
+    "because": "K1.2, K1.3/K1.13 plugin manifests, K2.13 AGENTS.md and K3.2 Agent Skills run in both harnesses, where L0 never tried Copilot; but two hook dialects (K5.2), two rule formats (K3.12) and Claude-only K3.16/K8.3 remain harness-specific. Copilot hooks: https://docs.github.com/en/copilot/reference/hooks-reference",
+    "basis": "sourced"
+   },
+   "Modularity": {
+    "mark": 1,
+    "because": "Skills are separate folders in one plugin (K3.2) and K4.12 generates the CLI from a component registry, so a new component touches no other.",
+    "basis": "guessed"
+   },
+   "Delegation": {
+    "mark": 1,
+    "because": "K2.11 dispatcher session keeps the main session free to answer (F19) while K4.2 harness subagents work; context passes through the repository (K2.9, K2.10).",
+    "basis": "guessed"
+   },
+   "State and recovery": {
+    "mark": 1,
+    "because": "K2.10 checkpoint commit per step and K2.9 state from the repository make resume a read of the git log, and K7.3/K7.4 run the landing gate locally, which fixes L0's C7 break.",
+    "basis": "guessed"
+   },
+   "Without an agent": {
+    "mark": 1,
+    "because": "K4.12 gives each step and tool a generated command and K4.6 recipes run from a shell; guidance stays agent-oriented skills, and no HTML forms are named.",
+    "basis": "guessed"
+   }
+  },
+  "L2": {
+   "Speed": {
+    "mark": 1,
+    "because": "K6.1 test door with results by input hash, K6.3 Go cache and K4.11 build targets rerun only changed work, and K7.4 lands locally; MCP-only tool calls (K4.4) cost tokens per turn.",
+    "basis": "guessed"
+   },
+   "Guidance": {
+    "mark": 1,
+    "because": "K3.9 guidance inside tools, K3.10 checklists and K2.12 next step load little prose, K3.20/K3.21 explain a note's source, and K3.11 keeps corrections; K3.9 is only an idea.",
+    "basis": "guessed"
+   },
+   "Guardrails": {
+    "mark": 0,
+    "because": "K5.12 rules first, K5.8 SARIF with K5.11 ratchet and K7.10 release check are better, but no tool hook (K5.2) or hook gate (K5.1) is chosen, so the agent can work around the MCP tools during work.",
+    "basis": "guessed"
+   },
+   "Lean output": {
+    "mark": 1,
+    "because": "K5.5 OpenFastTrace traces requirements to tagged code and tests and K5.12 checks prose by rules; OpenFastTrace reports uncovered requirements, not untagged code regions.",
+    "basis": "sourced"
+   },
+   "Tools": {
+    "mark": 2,
+    "because": "K4.4 MCP tool runner, K4.10 scaffolds, K4.11 steps as build targets, K3.9 step tools that write templates, K7.10 and K8.9 move most boilerplate into deterministic tools.",
+    "basis": "guessed"
+   },
+   "Removable rules": {
+    "mark": 0,
+    "because": "K5.9 config severity is like L0's TOML switches; K8.10 ablation trials give evidence for a removal, but rules live inside one program, so a removal may touch shared code.",
+    "basis": "guessed"
+   },
+   "Harness portability": {
+    "mark": 2,
+    "because": "K4.4 serves all tools over MCP, which both harnesses support, and K3.9 puts guidance in the tools, so a new MCP harness needs no guidance change; only K1.2/K1.3 install and K2.2 hooks are harness-specific.",
+    "basis": "sourced"
+   },
+   "Modularity": {
+    "mark": 0,
+    "because": "One program and one process model file (K2.12, K4.11) hold all steps, so adding or reordering a step edits shared files, much as L0's MCP door does.",
+    "basis": "guessed"
+   },
+   "Delegation": {
+    "mark": 1,
+    "because": "K2.11 dispatcher session answers while K4.2 harness subagents work; state in K2.4 and K2.10 carries context to workers.",
+    "basis": "guessed"
+   },
+   "State and recovery": {
+    "mark": 1,
+    "because": "K2.10 checkpoint commits, K2.12 next step computed from outputs and K7.4 local landing (fixes C7); K1.4 installs SE from a tag, which pins the version (F18).",
+    "basis": "guessed"
+   },
+   "Without an agent": {
+    "mark": 2,
+    "because": "SE is one CLI program: each step is a build target (K4.11), the step tool asks the questions (K3.9), and K7.10 releases from one command, so a person can run each step.",
+    "basis": "guessed"
+   }
+  },
+  "L3": {
+   "Speed": {
+    "mark": -1,
+    "because": "K6.7 runs the whole suite each time; old SE's 91-minute battery shows run-all grows past the 2-minute budget (Q11); K4.9 one agent saves worker start-up only.",
+    "basis": "measured"
+   },
+   "Guidance": {
+    "mark": 0,
+    "because": "K3.10 checklists and K3.6 memory keep corrections (Claude only), but there is no load-on-demand or explain step; about level with L0's template command.",
+    "basis": "guessed"
+   },
+   "Guardrails": {
+    "mark": -1,
+    "because": "K5.10 checks only at landing, so no warnings while working (F10), and the K7.3 pre-push hook can be skipped; L0's hook gate guards during work.",
+    "basis": "guessed"
+   },
+   "Lean output": {
+    "mark": 0,
+    "because": "K5.4 prose linters check form at landing but no requirement trace exists (F31), so unneeded code and prose are not found.",
+    "basis": "guessed"
+   },
+   "Tools": {
+    "mark": -1,
+    "because": "Only bought CLIs (K2.5, K7.3, K7.5); L0's test door and ticket tools go, and K8.12 removes the loop that proposes new tools (F23).",
+    "basis": "guessed"
+   },
+   "Removable rules": {
+    "mark": -1,
+    "because": "K8.12 removes retros and overhauls, so nothing proposes rules to switch off (F25); rules are few and in linter configs (K5.11).",
+    "basis": "guessed"
+   },
+   "Harness portability": {
+    "mark": 1,
+    "because": "Most checks are Git hooks and linters (K7.3, K5.4) that run under any harness, with K2.13 AGENTS.md and K1.2/K1.3 plugins; K3.6 auto memory is Claude-only.",
+    "basis": "guessed"
+   },
+   "Modularity": {
+    "mark": 0,
+    "because": "Few parts in one Copier template (K2.5) and one hook config (K7.3); no component model, as in L0.",
+    "basis": "guessed"
+   },
+   "Delegation": {
+    "mark": -2,
+    "because": "K4.9 one agent does all work, so the person waits during long work and C1 to C4 and F19 are broken by design.",
+    "basis": "sourced"
+   },
+   "State and recovery": {
+    "mark": 1,
+    "because": "K2.10 checkpoint commit per step, K2.5 Copier records the template version, and K7.3 checks locally before push (C7); no next-step tool.",
+    "basis": "guessed"
+   },
+   "Without an agent": {
+    "mark": 0,
+    "because": "A person can follow K3.10 checklists and run Copier, lefthook and cocogitto (K2.5, K7.3, K7.5) by hand, but L0's step CLI is gone.",
+    "basis": "guessed"
+   }
+  },
+  "L4": {
+   "Speed": {
+    "mark": 0,
+    "because": "K6.2, K6.3, K6.5 test selection and K7.3 local checks save landing time, but K3.4 Spec Kit steps and K4.3 two-stage review per task add agent time.",
+    "basis": "guessed"
+   },
+   "Guidance": {
+    "mark": 0,
+    "because": "K3.3 Superpowers and K3.4 Spec Kit give step guidance and K3.6 memory keeps corrections (Claude only), but two outside frameworks load overlapping text and K3.17/K3.18 show what loaded, not why.",
+    "basis": "guessed"
+   },
+   "Guardrails": {
+    "mark": 1,
+    "because": "K5.2 tool hooks deny calls in both harnesses, K5.3 Vale and K5.9 severity warn, and K7.3 checks before push; no ratchet or merged-tree check. Hooks: https://code.claude.com/docs/en/hooks and https://docs.github.com/en/copilot/reference/hooks-reference document a deny decision before a tool call.",
+    "basis": "sourced"
+   },
+   "Lean output": {
+    "mark": 0,
+    "because": "K5.5 OpenFastTrace and K5.3 Vale find untraced items and prose breaks, but K3.4 Spec Kit and K3.3 Superpowers write spec, plan and task files that SE's requirements do not ask for.",
+    "basis": "guessed"
+   },
+   "Tools": {
+    "mark": 0,
+    "because": "K4.6, K7.10, K8.9 and K4.12 add tools, but Spec Kit and Superpowers steps (K3.4, K3.3) are agent prompts, not deterministic tools, and replace L0's own tools.",
+    "basis": "guessed"
+   },
+   "Removable rules": {
+    "mark": 0,
+    "because": "K5.9 config severity and separate Vale rules are removable, but rules inside Superpowers and Spec Kit need a fork or override to remove.",
+    "basis": "guessed"
+   },
+   "Harness portability": {
+    "mark": 1,
+    "because": "K1.14 APM writes one manifest out to both harnesses (targets copilot and claude: https://microsoft.github.io/apm/consumer/choose-harnesses/), but K3.3 Superpowers is Claude-first and K3.17, K3.6 auto memory and K8.3 are Claude-only.",
+    "basis": "sourced"
+   },
+   "Modularity": {
+    "mark": -1,
+    "because": "Three outside frameworks (K3.4, K3.3, K2.4) with their own step models; SE chapters map onto their commands, so a change in one framework spans the mapping.",
+    "basis": "guessed"
+   },
+   "Delegation": {
+    "mark": 1,
+    "because": "K4.3 subagent-driven development and K2.11 dispatcher keep work in fresh subagents (K4.2), so the person gets replies; the two may conflict on who orchestrates.",
+    "basis": "guessed"
+   },
+   "State and recovery": {
+    "mark": 0,
+    "because": "K7.3 local gate fixes C7 and K1.14 APM pins the setup (F18), but state is split over OpenSpec changes (K2.4), Spec Kit specs and Superpowers plans, with no checkpoint commit.",
+    "basis": "guessed"
+   },
+   "Without an agent": {
+    "mark": -1,
+    "because": "Spec Kit and Superpowers steps (K3.4, K3.3, K4.3) are slash commands for an agent; K4.12 can give a command only to SE's own steps.",
+    "basis": "guessed"
+   }
+  }
+ },
+ "vetoes": {
+  "L3": "Breaks hard requirements by design: K4.9 one agent breaks C1 to C4 and F19; K8.12 no learning loop breaks F23 and F25; K6.7 run-all breaks F29; K5.10 landing-only checks break F10."
+ },
+ "doubts": [
+  {
+   "candidate": "L1",
+   "claim": "C1 needs three tiers on harness subagents (K4.2), so an integrator subagent must start worker subagents; Claude Code docs say subagents cannot spawn subagents (https://platform.claude.com/docs/en/agent-sdk/subagents), nesting is only reported since v2.1.172 with bugs (https://github.com/anthropics/claude-code/issues/61993), and Copilot nesting is not checked. If false, a veto or Delegation -1.",
+   "marks": [
+    "Delegation"
+   ]
+  },
+  {
+   "candidate": "L1",
+   "claim": "Claude Code reads an Agent Plugins 1.0 manifest (K1.13); no source says so (https://flaviocopes.com/ai-glossary/agent-plugins/), so SE needs two manifests and K1.3 (Copilot reads .claude-plugin/plugin.json) must hold.",
+   "marks": [
+    "Harness portability",
+    "Modularity"
+   ]
+  },
+  {
+   "candidate": "L1",
+   "claim": "A kept correction can be turned into a check or test case (K3.11, idea only).",
+   "marks": [
+    "Guidance",
+    "Removable rules"
+   ]
+  },
+  {
+   "candidate": "L1",
+   "claim": "Both hook dialects (camelCase against snake_case) can refuse the same calls, including `git push --no-verify`, and Vale's hook runs on Windows without Git Bash.",
+   "marks": [
+    "Guardrails",
+    "Harness portability"
+   ]
+  },
+  {
+   "candidate": "L1",
+   "claim": "contextgit traces code regions and build scripts, not only Markdown frontmatter, and reports what traces to nothing (F31).",
+   "marks": [
+    "Lean output"
+   ]
+  },
+  {
+   "candidate": "L1",
+   "claim": "testmon, Go cache and Jest selection meet F29 ('in doubt, not affected'; contract tests stop the spread) without the old door's own map.",
+   "marks": [
+    "Speed"
+   ]
+  },
+  {
+   "candidate": "L1",
+   "claim": "K4.12 CLI generated from a component registry exists only as a description.",
+   "marks": [
+    "Without an agent",
+    "Modularity"
+   ]
+  },
+  {
+   "candidate": "L2",
+   "claim": "MCP-only work costs few tokens; quack v3 measured 29,300 tokens a turn. If that holds here, Speed and Tools drop by 1 or more.",
+   "marks": [
+    "Speed",
+    "Tools"
+   ]
+  },
+  {
+   "candidate": "L2",
+   "claim": "Guidance can live inside the step tools (K3.9, idea only); if prose guidance is still needed, it must be served over MCP to stay harness-neutral.",
+   "marks": [
+    "Guidance",
+    "Harness portability"
+   ]
+  },
+  {
+   "candidate": "L2",
+   "claim": "The agent uses SE's MCP tools and does not run tests or commits through the shell; no tool hook (K5.2) is chosen to enforce this.",
+   "marks": [
+    "Guardrails"
+   ]
+  },
+  {
+   "candidate": "L2",
+   "claim": "OpenFastTrace (needs Java) installs within the 5-minute install budget (Q2) and can report untagged code regions.",
+   "marks": [
+    "Speed",
+    "Lean output"
+   ]
+  },
+  {
+   "candidate": "L2",
+   "claim": "Same nested-subagent question as L1 for C1's three tiers.",
+   "marks": [
+    "Delegation"
+   ]
+  },
+  {
+   "candidate": "L4",
+   "claim": "Superpowers skills and subagent-driven development (K3.3, K4.3) run in GitHub Copilot, not only in Claude Code.",
+   "marks": [
+    "Harness portability",
+    "Delegation",
+    "Guidance"
+   ]
+  },
+  {
+   "candidate": "L4",
+   "claim": "OpenSpec, Spec Kit and Superpowers state can be joined into one resumable state; the card names three state stores that nobody has joined.",
+   "marks": [
+    "State and recovery",
+    "Modularity"
+   ]
+  },
+  {
+   "candidate": "L4",
+   "claim": "APM installs by pip, WinGet or Scoop (Q7), not only by curl | sh.",
+   "marks": [
+    "Harness portability"
+   ]
+  },
+  {
+   "candidate": "L4",
+   "claim": "Superpowers' subagent-driven development keeps the main session free to answer; if it orchestrates in the foreground, it conflicts with K2.11.",
+   "marks": [
+    "Delegation"
+   ]
+  }
+ ],
+ "no_difference": []
+}

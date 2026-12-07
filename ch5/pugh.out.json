@@ -1,0 +1,65 @@
+{
+ "totals": {
+  "L0": 0,
+  "L1": 26,
+  "L2": 21,
+  "L3": -9,
+  "L4": 3
+ },
+ "order": [
+  "L1",
+  "L2",
+  "L4",
+  "L0",
+  "L3"
+ ],
+ "winner": "L1",
+ "tie": [],
+ "vetoes": {
+  "L3": "Breaks hard requirements by design: K4.9 one agent breaks C1 to C4 and F19; K8.12 no learning loop breaks F23 and F25; K6.7 run-all breaks F29; K5.10 landing-only checks break F10."
+ },
+ "pareto": [
+  "L1",
+  "L2"
+ ],
+ "weak_spots": [
+  {
+   "criterion": "Tools",
+   "better": "L2",
+   "by": 1
+  },
+  {
+   "criterion": "Harness portability",
+   "better": "L2",
+   "by": 1
+  },
+  {
+   "criterion": "Without an agent",
+   "better": "L2",
+   "by": 1
+  }
+ ],
+ "weight_flips": [
+  {
+   "criterion": "Tools",
+   "rival": "L2",
+   "weight": 2,
+   "change": 5.0
+  },
+  {
+   "criterion": "Harness portability",
+   "rival": "L2",
+   "weight": 2,
+   "change": 5.0
+  },
+  {
+   "criterion": "Without an agent",
+   "rival": "L2",
+   "weight": 1,
+   "change": 5.0
+  }
+ ],
+ "mark_flips": [],
+ "no_difference": [],
+ "prefer": null
+}
