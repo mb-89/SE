@@ -1299,6 +1299,12 @@
    "kind": "known failure"
   },
   {
+   "cluster": "K1",
+   "name": "APM's `curl | sh` and PowerShell `irm | iex` install routes",
+   "reason": "Q7). The PyPI/WinGet routes are fine.",
+   "kind": "requirement break"
+  },
+  {
    "cluster": "K2",
    "name": "Copilot Memory as the project-state store",
    "reason": "state lives in GitHub's service, not in the repo (IF3), and is Copilot only (IF1). See K3.",
