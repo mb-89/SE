@@ -10,8 +10,7 @@ Read this first. The transcripts hold more detail, but you should not need them.
 ## State
 - Gates 1 to 4 passed. Gate 4 answers and rated open points: `gate-reviews/gate4-answers.md` (also on the board under Gate 4, e946 to e948).
 - Chapter 5 first pass is done. Outputs are in Markdown, not on the board (the person agreed: board writes are too expensive): `ch5/chapter5.md`, which links `ch5/5.1-pugh.md`, `ch5/spikes.md` and `ch5/5.4-records.md`.
-- Gate 5: an outside review was started; its output goes to `gate-reviews/gate5-first-pass.md`. If that file is missing, run the review again (brief: `ch5/method5.md` holds the chapter 5 method and the review rounds).
-- Not yet on the board: the Gate 5 card (review results, rated open points, links to the Markdown files) next to Gate 5 (e754, about x -1535, y 9920), and the 22 RAID rows in `ch5/raid-decisions.json` (DEC2 to DEC9, A12, R5 to R17). `ch5/board5.py` builds board elements, but it makes many; the person now wants only the gate card plus the RAID rows.
+- Gate 5: outside review done: `gate-reviews/gate5-first-pass.md`, 18 rated points. On the board: card e949 and table e950 (below the chapter 5 container), RAID rows r24 to r45 in e321. Proposed verdict: pass once points 1 and 2 are closed, no second review. Point 1: add the OS-level sandboxes of both harnesses (Copilot local sandbox, GA 7 Oct 2026; Claude Code Bash sandbox) as a K5 option, graft them into W, and move Q16 and the write part of Q3 onto them, with the hook as a second line. Point 2: give Q1 a budget for SE's own overhead per element, with a fitness test. The cheap non-blocking points (3 to 7) can close in the same pass.
 - Then the person gives the Gate 5 verdict. After that the board format changes (the person finds it unreviewable). That is the next topic, before chapter 6.
 
 ## The chapter 5 result
@@ -25,7 +24,7 @@ How W meets "runs in Claude Code and Copilot" (IF1):
 - Not yet tried on Copilot. The risks are RAID R5 to R17; the three biggest are in `ch5/chapter5.md` (hooks as the only write guard; many tools from several ecosystems; harness features that differ).
 
 ## Tools (all deterministic; same input, same output)
-- `tools/board.py plan EL.jsonl BOARD.jsonl CHANGES.json --claim c15skb05 --out DIR`: plans board writes from a db_list snapshot (as_file). Call 1 is the claim, call 2 holds the elements, the meta order, the "Next free id" note (e385) and the claim clear. CHANGES.json: `{"set":{id:data},"update":{id:partial},"delete":[ids]}`. Next free id: e949.
+- `tools/board.py plan EL.jsonl BOARD.jsonl CHANGES.json --claim c15skb05 --out DIR`: plans board writes from a db_list snapshot (as_file). Call 1 is the claim, call 2 holds the elements, the meta order, the "Next free id" note (e385) and the claim clear. CHANGES.json: `{"set":{id:data},"update":{id:partial},"delete":[ids]}`. Next free id: e951.
 - `tools/trace.py ch4/ch3.json ch4/functions.json ch4/step44.out.json --criteria ch4/criteria.json --map ch4/option_functions.json`: source → requirement → function → option → candidate. 0 gaps now.
 - `tools/pugh.py ch4/criteria.json ch5/marks.json`: totals, vetoes, Pareto front, weak spots, weight and mark flips.
 - `ch4/step43.py`, `ch4/step44.py`: options and candidates (IDs are stable; new options append at the end of a cluster).
@@ -47,12 +46,16 @@ How W meets "runs in Claude Code and Copilot" (IF1):
 - Large tables on the board are the most expensive part; keep outputs in Markdown and put only gate results on the board.
 
 ## Token counts (from the transcripts, for the benchmark)
-This session (`d6d79261-69f8-57ec-96dd-9817f18722c3`, transcript `/root/.claude/projects/-home-user-SE/d6d79261-69f8-57ec-96dd-9817f18722c3.jsonl`), counted at 21:40 UTC:
+This session (`d6d79261-69f8-57ec-96dd-9817f18722c3`, transcript `/root/.claude/projects/-home-user-SE/d6d79261-69f8-57ec-96dd-9817f18722c3.jsonl`). Output tokens are the measure of work; the cache reads grow with the context size (about 220k to 290k tokens a call in the main session), not with the work.
 
-| Part | Model calls | Output tokens | Input written to cache (plus uncached) | Input read from cache |
+| Phase (UTC) | Main calls | Main output | Sub-agent calls | Sub-agent output |
 |---|---|---|---|---|
-| Main session | 540 | 634,148 | 1,476,530 | 125,421,780 |
-| 12 sub-agents (gap search, scoring, walk, reviews, web checks) | 244 | 218,958 | 1,774,614 | 28,854,981 |
-| Spike run (`claude -p`, nesting test) | 11 | 2,281 | 56,503 | 165,957 |
+| 17:00 to 20:24 method talk for chapters 4 and 5, board | 296 | 323,564 | 119 | 64,955 |
+| 20:24 to 20:44 chapter 4 run | 78 | 125,643 | 34 | 32,087 |
+| 20:44 to 21:14 Gate 4 review and fixes | 81 | 108,725 | 33 | 48,070 |
+| 21:14 to 21:30 chapter 5 run | 84 | 75,131 | 32 | 51,360 |
+| 21:30 on handover, Gate 5 review end | 9 | 9,841 | 29 | 35,484 |
 
-The Gate 5 review was still running when counted. Earlier sessions (chapters 1 to 3, archived) are not in these numbers: find them with `list_sessions` (claude-code-remote) and count their events with `list_events`. To count again, sum `message.usage` per unique `message.id` over the session's JSONL and its `subagents/` folder.
+Session total: 540 main calls, 634,148 main output; 244 sub-agent calls, 218,958 sub-agent output (the Gate 5 review agent alone reported 204,709 tokens in total). Spike run (`claude -p`): 11 calls, 2,281 output.
+
+Earlier sessions (chapters 1 to 3, archived) are not in these numbers: find them with `list_sessions` (claude-code-remote) and count their events with `list_events`. To count again, sum `message.usage` per unique `message.id` over the session's JSONL and its `subagents/` folder, split by timestamp.
