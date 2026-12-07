@@ -1,0 +1,210 @@
+{
+ "K1": [
+  [
+   "trimming",
+   "No installer: the harness plugin is the install",
+   "f01, f02, f03 become one plugin install and remove in each harness; SE brings no own installer",
+   "Claude Code and Copilot plugin docs (see prior art)",
+   "install-cmd, package → installation, harness-entry",
+   "shipped (as harness feature)"
+  ],
+  [
+   "TRIZ",
+   "SE vendored and pinned in each project",
+   "Separation in space: the installation lives in the project, so the version and the project cannot drift (one per machine vs one per project)",
+   "idea; like lockfiles and .tool-versions (mise)",
+   "se-release → installation (per project), repo",
+   "idea"
+  ],
+  [
+   "trimming",
+   "No machine factor: budgets relative to a reference task in the same run",
+   "f04 goes; a timing check compares a task with a fixed reference task run just before, on the same machine",
+   "heuristic: relative benchmarks (e.g. benchmark baselines in criterion, pytest-benchmark compare)",
+   "test-set → results (ratio, no factor)",
+   "described"
+  ]
+ ],
+ "K2": [
+  [
+   "trimming",
+   "No state file: the state is read from the repository",
+   "f09 writes nothing extra: the state is which step outputs exist and the git log; the handover note stays only for what the files cannot say",
+   "Make-style: targets exist or not",
+   "repo → state (derived)",
+   "idea"
+  ],
+  [
+   "analogy",
+   "Checkpoint commit per step (HPC checkpoint and restart)",
+   "Each finished step ends in a commit with a fixed message form; restore reads the last checkpoint",
+   "HPC checkpoint/restart; game save points",
+   "step-done, repo → state, remote-repo",
+   "described"
+  ],
+  [
+   "TRIZ",
+   "Dispatcher session",
+   "Separation in time: the main session only talks and dispatches; every long task runs in a worker, so a reply never waits (f18)",
+   "Claude Code background agents; old SE feedback budgets",
+   "message, state → reply; work-order → work-result",
+   "shown (this session works so)"
+  ],
+  [
+   "heuristics",
+   "Next step from the process model, not from the agent",
+   "f11 as a tool: the next step is the first step whose inputs exist and outputs do not",
+   "Make, build graphs; quack v3 process model",
+   "state, installation → proposal",
+   "idea"
+  ]
+ ],
+ "K3": [
+  [
+   "trimming",
+   "Guidance inside the tools",
+   "The step tool asks the questions and writes the template; no prose guidance to load",
+   "quack v3 tools with method cards (prior art) taken further",
+   "go, installation → step-context (minimal)",
+   "idea"
+  ],
+  [
+   "analogy",
+   "Checklist per step (do-confirm)",
+   "A short checklist the agent confirms at the step's end, in place of long prose",
+   "aviation checklists; Gawande, The Checklist Manifesto (2009)",
+   "step-context → step-output (confirmed)",
+   "described"
+  ],
+  [
+   "SCAMPER (modify)",
+   "A correction becomes a check",
+   "Each kept correction is turned into a guardrail or a test case, not a memory note",
+   "quack v4 lesson: prose loses to the tree; old SE rule book",
+   "correction → corrections, installation (new check)",
+   "idea"
+  ]
+ ],
+ "K4": [
+  [
+   "trimming",
+   "No workers: one agent does all",
+   "f17 goes; the main agent works the step itself",
+   "baseline harness default",
+   "step-context → step-output",
+   "shipped"
+  ],
+  [
+   "heuristics",
+   "Scaffold first: a tool writes the frame, the agent fills it",
+   "Frequent outputs start as a generated skeleton (template plus ids), so the agent writes only content",
+   "code generators; Yeoman, cookiecutter; old SE templates",
+   "tool-call → tool-result, repo",
+   "shipped (pattern)"
+  ],
+  [
+   "analogy",
+   "Steps as build targets",
+   "Each step declares inputs and outputs; a runner reruns a step only when its inputs changed",
+   "Make, Bazel, DVC pipelines",
+   "step-context, repo → step-output, step-done",
+   "shipped (in those tools)"
+  ]
+ ],
+ "K5": [
+  [
+   "trimming",
+   "No live watching: checks at landing only",
+   "f20, f21 go; all checks run once when the change lands",
+   "old practice: pre-merge checks only",
+   "repo → finding (at land)",
+   "shipped (pattern)"
+  ],
+  [
+   "analogy",
+   "Ratchet baseline: findings may only shrink",
+   "Known findings are stored; a check fails only on new ones, so rules can be added to old projects",
+   "betterer; ESLint/PHPStan baselines; quack v4 'new failures against a baseline'",
+   "finding, findings → findings, agent-notice",
+   "shipped"
+  ],
+  [
+   "heuristics",
+   "Deterministic first, model second",
+   "Prose and trace checks run as rules (word lists, sentence length, ids); a model reviews only what rules cannot judge",
+   "ASD-STE100 checkers; Vale (prior art)",
+   "step-output → finding",
+   "shipped (pattern)"
+  ]
+ ],
+ "K6": [
+  [
+   "trimming",
+   "Run all tests, keep the suite under budget",
+   "f25 goes; a fast suite runs whole every time",
+   "practice; old SE's 91-min battery shows the limit",
+   "test-set → results",
+   "shown against (old SE)"
+  ],
+  [
+   "TRIZ",
+   "Background runner on change",
+   "Prior action: tests run on file save in the background, so the results exist when the agent asks",
+   "watch modes (jest --watch, cargo watch); config 'background tests'",
+   "repo → results",
+   "shipped (pattern)"
+  ]
+ ],
+ "K7": [
+  [
+   "trimming",
+   "No landing step: commit on the default branch, check at release",
+   "f28 goes; work lands at once; the release check catches what broke",
+   "trunk-based development without gates",
+   "repo → repo; release-q → release-report",
+   "shipped (pattern); breaks nothing but Guardrails' intent"
+  ],
+  [
+   "SCAMPER (combine)",
+   "One release command: check, confirm, tag",
+   "f29 and f30 in one command with the person's yes in the middle",
+   "cocogitto and changesets do part of it (prior art)",
+   "release-q, release-ok → release-report, tag",
+   "shipped (pattern)"
+  ]
+ ],
+ "K8": [
+  [
+   "probe",
+   "Repeated-sequence miner",
+   "A tool counts repeated tool-call sequences in the agent log and proposes the top ones as tool candidates (f33)",
+   "probe on this session's log: 361 calls; board writes (claim, write, order, id note, clear) repeat 10+ times: a real tool candidate",
+   "agent-log → step-log, tool-proposal",
+   "shown (probe, 20 lines)"
+  ],
+  [
+   "analogy",
+   "Rule ablation trial",
+   "To test if a rule still pays, the person switches it off in a trial branch and the benchmark compares",
+   "A/B tests; ablation studies in ML",
+   "config, step-log → overhaul",
+   "described"
+  ],
+  [
+   "SCAMPER (combine)",
+   "Overhaul inside every retro",
+   "No separate overhaul: each retro also proposes one rule to switch off",
+   "Kaizen: small steps each time",
+   "step-log, op-log → retro (with removal proposal)",
+   "described"
+  ],
+  [
+   "trimming",
+   "No learning loop: SE changes only when the person changes it",
+   "f31 to f35 go; the person reads logs when they choose",
+   "the plain way of most tools",
+   "(none)",
+   "shipped (pattern)"
+  ]
+ ]
+}
