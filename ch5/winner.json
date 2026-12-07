@@ -45,12 +45,14 @@
   "K4.12",
   "K1.14",
   "K4.10",
-  "K4.11"
+  "K4.11",
+  "K5.21"
  ],
  "grafts": {
   "kept": {
    "G1": "K4.11 steps as build targets and K4.10 scaffold first: Tools and Without an agent +1 each; shipped patterns",
-   "G4": "K1.14 Microsoft APM in place of K1.13: Harness portability and State and recovery +1 each; APM writes hooks, rules, agents, skills and MCP for both harnesses, installs by pip, WinGet or Scoop, release 0.39.4 of 2 Dec 2026"
+   "G4": "K1.14 Microsoft APM in place of K1.13: Harness portability and State and recovery +1 each; APM writes hooks, rules, agents, skills and MCP for both harnesses, installs by pip, WinGet or Scoop, release 0.39.4 of 2 Dec 2026",
+   "G5": "K5.21 harness OS sandbox (added at Gate 5): Guardrails +1; the operating system refuses writes outside the working folder, so the guard does not depend on parsing shell; the K5.2 hook stays the guard where no sandbox exists (Claude Code on native Windows)"
   },
   "dropped": {
    "G2": "K4.4 MCP tool runner: no mark changes; MCP schemas may load into every session",
@@ -69,8 +71,8 @@
    "basis": "guessed"
   },
   "Guardrails": {
-   "mark": 1,
-   "because": "K5.2 tool hooks can deny a call in both harnesses, K5.11 ratchet and K5.9 severity give warnings while working, and K7.4 checks the merged tree before push. Hooks: https://code.claude.com/docs/en/hooks and https://docs.github.com/en/copilot/reference/hooks-reference document a deny decision before a tool call. `--no-verify` can still skip the K7.3 gate.",
+   "mark": 2,
+   "because": "K5.2 tool hooks can deny a call in both harnesses, K5.11 ratchet and K5.9 severity give warnings while working, and K7.4 checks the merged tree before push. Hooks: https://code.claude.com/docs/en/hooks and https://docs.github.com/en/copilot/reference/hooks-reference document a deny decision before a tool call. `--no-verify` can still skip the K7.3 gate. K5.21 harness sandboxes (Copilot local sandbox, Claude Code sandbox) refuse writes outside the working folder at the operating-system level: https://docs.github.com/en/copilot/how-tos/cloud-and-local-sandboxes/using-local-sandboxing and https://code.claude.com/docs/en/sandboxing.",
    "basis": "sourced"
   },
   "Lean output": {

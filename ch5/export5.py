@@ -17,7 +17,7 @@ L = ['---', 'title: "Chapter 5 outputs: first pass on SE itself"', 'date: 2026-1
  'Vetoes: ' + '; '.join(f'{k}: {v}' for k, v in vetoes.items()), '',
  '## 5.2 Spikes', '', open('spikes.md').read().split('\n', 2)[2], '', '## 5.3 Selection', '']
 L += [f'- Kept {k}: {v}' for k, v in wn['grafts']['kept'].items()] + [f'- Dropped {k}: {v}' for k, v in wn['grafts']['dropped'].items()]
-L += [f"- Declared winner W: L1 with G1 and G4 ({pugh.total(W, wn['marks'])} against L1's {A['totals']['L1']}). Line: {', '.join(wn['line'])}.", '',
+L += [f"- Declared winner W: L1 with {', '.join(sorted(wn['grafts']['kept']))} ({pugh.total(W, wn['marks'])} against L1's {A['totals']['L1']}). Line: {', '.join(wn['line'])}.", '',
  '## 5.4 Decision records', '', 'In [[5.4-records]]; DEC2 to DEC9 go to the RAID register.', '',
  '## 5.5 Element structure', '', '| Element | Options | Functions | Crossing flows | Depth | Driver |', '|---|---|---|---|---|---|']
 for n, e in El.items():

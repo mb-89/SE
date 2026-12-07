@@ -1018,6 +1018,15 @@
    "evidence": "shipped (not inspected); not checked."
   },
   {
+   "cluster": "K5",
+   "finder": "miss check",
+   "name": "Harness OS sandbox (Copilot CLI local sandbox; Claude Code sandbox)",
+   "does": "The operating system limits writes of the agent's shell commands to the working folder, the Git metadata, temp folders and added folders; network through a proxy with allowed hosts; `git push` works through a credential proxy (Copilot). Claude Code on native Windows runs commands without it. Added from the Gate 5 review.",
+   "source": "https://docs.github.com/en/copilot/how-tos/cloud-and-local-sandboxes/using-local-sandboxing ; https://code.claude.com/docs/en/sandboxing",
+   "flows": "f20, f21",
+   "evidence": "shipped (Copilot page says public preview); none: on native Windows with Claude Code the hook (K5.2) stays the guard."
+  },
+  {
    "cluster": "K6",
    "finder": "miss check",
    "name": "pytest-impacted",
@@ -1389,7 +1398,7 @@
    "1",
    "skip: no new option",
    "skip: Vale is shipped; tried at quack level zero",
-   "8"
+   "9"
   ],
   [
    "K6",

@@ -10,4 +10,4 @@ absent by decision: L3 Lean (reference only): f19 (reference candidate: lean out
 absent by decision: L3 Lean (reference only): f27 (reference candidate: lean output only, not a full SE)
 absent by decision: L3 Lean (reference only): f29 (reference candidate: lean output only, not a full SE)
 absent by decision: L3 Lean (reference only): f36 (reference candidate: lean output only, not a full SE)
--- 0 gaps; 61 requirements, 36 functions, 130 options, 5 candidates; hand map entries: 69
+-- 0 gaps; 61 requirements, 36 functions, 131 options, 5 candidates; hand map entries: 70

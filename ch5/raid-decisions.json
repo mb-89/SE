@@ -34,7 +34,7 @@
  [
   "DEC6",
   "Decision",
-  "K5 Checks: contextgit; Harness PreToolUse/PostToolUse hooks; Vale, plus the Vale agent-tools plugin; Config-level severity, changed only by the person; Ratchet baseline: findings may only shrink. Rejected: K5.1, K5.10, K5.12, K5.4, K5.5, K5.8. Tripwire: contextgit cannot report what traces to nothing (F31); fallback: OpenFastTrace (K5.5), with Java",
+  "K5 Checks: contextgit; Harness PreToolUse/PostToolUse hooks; Vale, plus the Vale agent-tools plugin; Config-level severity, changed only by the person; Ratchet baseline: findings may only shrink; Harness OS sandbox (K5.21, first write guard; the hook guards where no sandbox exists). Rejected: K5.1, K5.10, K5.12, K5.4, K5.5, K5.8. Tripwire: contextgit cannot report what traces to nothing (F31); fallback: OpenFastTrace (K5.5), with Java",
   "3",
   "3",
   "5.4"
