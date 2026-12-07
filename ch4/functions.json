@@ -1,0 +1,981 @@
+{
+ "note": "Step 4.1 for SE itself. A function turns input flows into output flows. Kinds: A artifact, S signal, T store. Outside ends: person, harness, packages, se-repo, remote.",
+ "flows": {
+  "install-cmd": {
+   "kind": "S",
+   "type": "install line, optional version",
+   "from": "person"
+  },
+  "uninstall-cmd": {
+   "kind": "S",
+   "type": "uninstall command",
+   "from": "person"
+  },
+  "package": {
+   "kind": "A",
+   "type": "package from an official source",
+   "from": "packages"
+  },
+  "se-release": {
+   "kind": "A",
+   "type": "SE release, tagged",
+   "from": "se-repo"
+  },
+  "confirm": {
+   "kind": "S",
+   "type": "yes or no",
+   "from": "person"
+  },
+  "upgrade-list": {
+   "kind": "S",
+   "type": "list of upgrades",
+   "to": "person"
+  },
+  "install-report": {
+   "kind": "S",
+   "type": "message: done, or cause and remedy",
+   "to": "person"
+  },
+  "installation": {
+   "kind": "T",
+   "type": "SE installation: guidance, templates, tools, monitors, process model, versioned"
+  },
+  "harness-entry": {
+   "kind": "A",
+   "type": "agent registration in a harness",
+   "to": "harness"
+  },
+  "perf-factor": {
+   "kind": "T",
+   "type": "machine performance factor, number"
+  },
+  "session-start": {
+   "kind": "S",
+   "type": "session event",
+   "from": "harness"
+  },
+  "identity": {
+   "kind": "S",
+   "type": "message: SE agent, documentation link",
+   "to": "person"
+  },
+  "session": {
+   "kind": "S",
+   "type": "running SE session"
+  },
+  "repo": {
+   "kind": "T",
+   "type": "project repository: files and history"
+  },
+  "remote-repo": {
+   "kind": "A",
+   "type": "pushed repository",
+   "to": "remote"
+  },
+  "mode": {
+   "kind": "S",
+   "type": "project mode: SE or foreign"
+  },
+  "house-rules": {
+   "kind": "A",
+   "type": "house rules: written, or read from code and history"
+  },
+  "problem": {
+   "kind": "S",
+   "type": "person's words",
+   "from": "person"
+  },
+  "state": {
+   "kind": "T",
+   "type": "project state: steps done, open work, SE version"
+  },
+  "handover": {
+   "kind": "A",
+   "type": "handover note, Markdown"
+  },
+  "state-report": {
+   "kind": "S",
+   "type": "message: what is done, where work goes on",
+   "to": "person"
+  },
+  "next-q": {
+   "kind": "S",
+   "type": "question: what next?",
+   "from": "person"
+  },
+  "proposal": {
+   "kind": "S",
+   "type": "message: one next step, or done",
+   "to": "person"
+  },
+  "go": {
+   "kind": "S",
+   "type": "agreed step, or the person's own instruction",
+   "from": "person"
+  },
+  "step-context": {
+   "kind": "A",
+   "type": "guidance and tool list for one step"
+  },
+  "question": {
+   "kind": "S",
+   "type": "question for missing information",
+   "to": "person"
+  },
+  "answer": {
+   "kind": "S",
+   "type": "person's answer or decision",
+   "from": "person"
+  },
+  "decisions": {
+   "kind": "T",
+   "type": "decision records, Markdown"
+  },
+  "correction": {
+   "kind": "S",
+   "type": "person's correction",
+   "from": "person"
+  },
+  "corrections": {
+   "kind": "T",
+   "type": "kept corrections"
+  },
+  "explain-q": {
+   "kind": "S",
+   "type": "question: which guidance?",
+   "from": "person"
+  },
+  "explanation": {
+   "kind": "S",
+   "type": "message: guidance in use",
+   "to": "person"
+  },
+  "work-order": {
+   "kind": "A",
+   "type": "work brief for a worker"
+  },
+  "work-result": {
+   "kind": "A",
+   "type": "worker report and changes"
+  },
+  "message": {
+   "kind": "S",
+   "type": "person's message during work",
+   "from": "person"
+  },
+  "reply": {
+   "kind": "S",
+   "type": "answer within 1 minute",
+   "to": "person"
+  },
+  "step-output": {
+   "kind": "A",
+   "type": "step output: Obsidian Markdown, code, models"
+  },
+  "step-done": {
+   "kind": "S",
+   "type": "event: step finished, compaction, gate"
+  },
+  "tool-call": {
+   "kind": "S",
+   "type": "tool invocation with arguments"
+  },
+  "tool-result": {
+   "kind": "A",
+   "type": "tool output, with corrections made"
+  },
+  "agent-action": {
+   "kind": "S",
+   "type": "command or file change about to happen",
+   "from": "harness"
+  },
+  "config": {
+   "kind": "T",
+   "type": "project configuration: rules on or off, refuse or warn per tool, background tests, SE version"
+  },
+  "finding": {
+   "kind": "A",
+   "type": "finding: severity, action, remedy"
+  },
+  "findings": {
+   "kind": "T",
+   "type": "open findings"
+  },
+  "agent-notice": {
+   "kind": "S",
+   "type": "finding or refusal passed to the agent",
+   "to": "harness"
+  },
+  "switch-q": {
+   "kind": "S",
+   "type": "request to switch something off",
+   "from": "person"
+  },
+  "test-q": {
+   "kind": "S",
+   "type": "tests the agent asks for"
+  },
+  "test-set": {
+   "kind": "A",
+   "type": "affected tests"
+  },
+  "results": {
+   "kind": "T",
+   "type": "test results per test and input hash"
+  },
+  "land-q": {
+   "kind": "S",
+   "type": "request to land a change"
+  },
+  "landing": {
+   "kind": "A",
+   "type": "change on the default branch, or refusal"
+  },
+  "release-q": {
+   "kind": "S",
+   "type": "request to release",
+   "from": "person"
+  },
+  "release-report": {
+   "kind": "S",
+   "type": "message: what passes, what does not",
+   "to": "person"
+  },
+  "release-ok": {
+   "kind": "S",
+   "type": "confirmation of the release",
+   "from": "person"
+  },
+  "tag": {
+   "kind": "A",
+   "type": "release tag with the switched-off rules",
+   "to": "remote"
+  },
+  "overhaul-due": {
+   "kind": "S",
+   "type": "event: overhaul due"
+  },
+  "agent-log": {
+   "kind": "A",
+   "type": "harness transcript",
+   "from": "harness"
+  },
+  "step-log": {
+   "kind": "T",
+   "type": "step times, commands, tokens"
+  },
+  "op-log": {
+   "kind": "T",
+   "type": "SE operations and findings, timestamped"
+  },
+  "trace": {
+   "kind": "A",
+   "type": "trace: requirement to design, code and tests",
+   "to": "person"
+  },
+  "raid": {
+   "kind": "T",
+   "type": "RAID register"
+  },
+  "retro": {
+   "kind": "A",
+   "type": "retro report",
+   "to": "person"
+  },
+  "tool-proposal": {
+   "kind": "A",
+   "type": "tool proposal",
+   "to": "person"
+  },
+  "accept": {
+   "kind": "S",
+   "type": "yes to a proposal",
+   "from": "person"
+  },
+  "overhaul": {
+   "kind": "A",
+   "type": "overhaul report: what to switch off",
+   "to": "person"
+  }
+ },
+ "functions": [
+  {
+   "id": "f01",
+   "name": "Install SE",
+   "reqs": [
+    "F1",
+    "F3",
+    "IF2",
+    "Q7",
+    "Q12"
+   ],
+   "in": [
+    "install-cmd",
+    "package",
+    "se-release",
+    "confirm",
+    "installation"
+   ],
+   "out": [
+    "installation",
+    "upgrade-list",
+    "install-report"
+   ],
+   "cluster": "K1"
+  },
+  {
+   "id": "f02",
+   "name": "Register SE as an agent",
+   "reqs": [
+    "IF1",
+    "F1"
+   ],
+   "in": [
+    "installation"
+   ],
+   "out": [
+    "harness-entry"
+   ],
+   "cluster": "K1"
+  },
+  {
+   "id": "f03",
+   "name": "Remove SE",
+   "reqs": [
+    "F17",
+    "Q16"
+   ],
+   "in": [
+    "uninstall-cmd",
+    "installation"
+   ],
+   "out": [
+    "install-report",
+    "harness-entry"
+   ],
+   "cluster": "K1"
+  },
+  {
+   "id": "f04",
+   "name": "Measure the machine",
+   "reqs": [
+    "F20"
+   ],
+   "in": [
+    "installation"
+   ],
+   "out": [
+    "perf-factor"
+   ],
+   "cluster": "K1"
+  },
+  {
+   "id": "f05",
+   "name": "Start a session",
+   "reqs": [
+    "F1",
+    "F2"
+   ],
+   "in": [
+    "session-start",
+    "installation"
+   ],
+   "out": [
+    "identity",
+    "session"
+   ],
+   "cluster": "K2"
+  },
+  {
+   "id": "f06",
+   "name": "Tell the project mode",
+   "reqs": [
+    "F13",
+    "F14"
+   ],
+   "in": [
+    "session",
+    "repo"
+   ],
+   "out": [
+    "mode",
+    "house-rules"
+   ],
+   "cluster": "K2"
+  },
+  {
+   "id": "f07",
+   "name": "Create the project repository",
+   "reqs": [
+    "F4"
+   ],
+   "in": [
+    "problem",
+    "mode"
+   ],
+   "out": [
+    "repo"
+   ],
+   "cluster": "K2"
+  },
+  {
+   "id": "f08",
+   "name": "Keep projects on SE's version",
+   "reqs": [
+    "F18",
+    "Q6"
+   ],
+   "in": [
+    "installation",
+    "state"
+   ],
+   "out": [
+    "state",
+    "repo"
+   ],
+   "cluster": "K2"
+  },
+  {
+   "id": "f09",
+   "name": "Record the project state",
+   "reqs": [
+    "F5"
+   ],
+   "in": [
+    "step-done",
+    "repo"
+   ],
+   "out": [
+    "state",
+    "handover",
+    "remote-repo"
+   ],
+   "cluster": "K2"
+  },
+  {
+   "id": "f10",
+   "name": "Restore the project state",
+   "reqs": [
+    "F6"
+   ],
+   "in": [
+    "session",
+    "state",
+    "handover"
+   ],
+   "out": [
+    "state-report"
+   ],
+   "cluster": "K2"
+  },
+  {
+   "id": "f11",
+   "name": "Propose the next step",
+   "reqs": [
+    "F7"
+   ],
+   "in": [
+    "next-q",
+    "state",
+    "installation"
+   ],
+   "out": [
+    "proposal"
+   ],
+   "cluster": "K2"
+  },
+  {
+   "id": "f12",
+   "name": "Load a step's guidance",
+   "reqs": [
+    "F8",
+    "F13"
+   ],
+   "in": [
+    "go",
+    "installation",
+    "mode",
+    "house-rules",
+    "corrections",
+    "config"
+   ],
+   "out": [
+    "step-context"
+   ],
+   "cluster": "K3"
+  },
+  {
+   "id": "f13",
+   "name": "Ask and record decisions",
+   "reqs": [
+    "F8"
+   ],
+   "in": [
+    "step-context",
+    "answer"
+   ],
+   "out": [
+    "question",
+    "decisions"
+   ],
+   "cluster": "K3"
+  },
+  {
+   "id": "f14",
+   "name": "Keep corrections",
+   "reqs": [
+    "F8"
+   ],
+   "in": [
+    "correction"
+   ],
+   "out": [
+    "corrections"
+   ],
+   "cluster": "K3"
+  },
+  {
+   "id": "f15",
+   "name": "Explain the guidance",
+   "reqs": [
+    "F9"
+   ],
+   "in": [
+    "explain-q",
+    "step-context"
+   ],
+   "out": [
+    "explanation"
+   ],
+   "cluster": "K3"
+  },
+  {
+   "id": "f16",
+   "name": "Work through a step",
+   "reqs": [
+    "F8",
+    "IF3",
+    "C2"
+   ],
+   "in": [
+    "step-context",
+    "decisions",
+    "tool-result",
+    "work-result",
+    "repo"
+   ],
+   "out": [
+    "step-output",
+    "step-done",
+    "tool-call",
+    "work-order",
+    "test-q",
+    "land-q"
+   ],
+   "cluster": "K4"
+  },
+  {
+   "id": "f17",
+   "name": "Hand work to workers",
+   "reqs": [
+    "C1",
+    "C2",
+    "C3",
+    "C4"
+   ],
+   "in": [
+    "work-order"
+   ],
+   "out": [
+    "work-result"
+   ],
+   "cluster": "K4"
+  },
+  {
+   "id": "f18",
+   "name": "Answer during long work",
+   "reqs": [
+    "F19"
+   ],
+   "in": [
+    "message",
+    "state"
+   ],
+   "out": [
+    "reply"
+   ],
+   "cluster": "K2"
+  },
+  {
+   "id": "f19",
+   "name": "Run a tool",
+   "reqs": [
+    "F8",
+    "F33",
+    "C5"
+   ],
+   "in": [
+    "tool-call",
+    "installation",
+    "repo"
+   ],
+   "out": [
+    "tool-result",
+    "repo"
+   ],
+   "cluster": "K4"
+  },
+  {
+   "id": "f20",
+   "name": "Guard manual steps",
+   "reqs": [
+    "F28"
+   ],
+   "in": [
+    "agent-action",
+    "installation",
+    "config"
+   ],
+   "out": [
+    "agent-notice",
+    "finding"
+   ],
+   "cluster": "K5"
+  },
+  {
+   "id": "f21",
+   "name": "Watch the work",
+   "reqs": [
+    "F10",
+    "F8",
+    "F14"
+   ],
+   "in": [
+    "agent-action",
+    "repo",
+    "mode",
+    "config",
+    "installation"
+   ],
+   "out": [
+    "finding"
+   ],
+   "cluster": "K5"
+  },
+  {
+   "id": "f22",
+   "name": "Review prose",
+   "reqs": [
+    "F32"
+   ],
+   "in": [
+    "step-output",
+    "installation"
+   ],
+   "out": [
+    "finding"
+   ],
+   "cluster": "K5"
+  },
+  {
+   "id": "f23",
+   "name": "Trace requirements",
+   "reqs": [
+    "F31"
+   ],
+   "in": [
+    "repo"
+   ],
+   "out": [
+    "trace",
+    "finding"
+   ],
+   "cluster": "K5"
+  },
+  {
+   "id": "f24",
+   "name": "Keep findings",
+   "reqs": [
+    "F10",
+    "Q14"
+   ],
+   "in": [
+    "finding"
+   ],
+   "out": [
+    "findings",
+    "agent-notice",
+    "op-log"
+   ],
+   "cluster": "K5"
+  },
+  {
+   "id": "f25",
+   "name": "Select affected tests",
+   "reqs": [
+    "F29"
+   ],
+   "in": [
+    "test-q",
+    "repo",
+    "results"
+   ],
+   "out": [
+    "test-set"
+   ],
+   "cluster": "K6"
+  },
+  {
+   "id": "f26",
+   "name": "Run tests",
+   "reqs": [
+    "F29",
+    "F30",
+    "F27",
+    "C6"
+   ],
+   "in": [
+    "test-set",
+    "config",
+    "perf-factor"
+   ],
+   "out": [
+    "results",
+    "finding"
+   ],
+   "cluster": "K6"
+  },
+  {
+   "id": "f27",
+   "name": "Switch a rule off",
+   "reqs": [
+    "F11",
+    "F12"
+   ],
+   "in": [
+    "switch-q"
+   ],
+   "out": [
+    "config"
+   ],
+   "cluster": "K5"
+  },
+  {
+   "id": "f28",
+   "name": "Land a change",
+   "reqs": [
+    "F26",
+    "C7"
+   ],
+   "in": [
+    "land-q",
+    "findings",
+    "repo"
+   ],
+   "out": [
+    "landing",
+    "repo"
+   ],
+   "cluster": "K7"
+  },
+  {
+   "id": "f29",
+   "name": "Check a release",
+   "reqs": [
+    "F15"
+   ],
+   "in": [
+    "release-q",
+    "repo",
+    "results",
+    "installation"
+   ],
+   "out": [
+    "release-report",
+    "finding",
+    "overhaul-due",
+    "test-set"
+   ],
+   "cluster": "K7"
+  },
+  {
+   "id": "f30",
+   "name": "Tag a release",
+   "reqs": [
+    "F16",
+    "Q9"
+   ],
+   "in": [
+    "release-ok",
+    "findings",
+    "config"
+   ],
+   "out": [
+    "tag",
+    "repo"
+   ],
+   "cluster": "K7"
+  },
+  {
+   "id": "f31",
+   "name": "Extract step costs",
+   "reqs": [
+    "F21"
+   ],
+   "in": [
+    "agent-log"
+   ],
+   "out": [
+    "step-log"
+   ],
+   "cluster": "K8"
+  },
+  {
+   "id": "f32",
+   "name": "Run a retro",
+   "reqs": [
+    "F22"
+   ],
+   "in": [
+    "landing",
+    "step-log",
+    "op-log",
+    "findings",
+    "config",
+    "raid",
+    "repo"
+   ],
+   "out": [
+    "retro",
+    "raid",
+    "repo",
+    "overhaul-due"
+   ],
+   "cluster": "K8"
+  },
+  {
+   "id": "f33",
+   "name": "Propose a tool",
+   "reqs": [
+    "F23"
+   ],
+   "in": [
+    "retro"
+   ],
+   "out": [
+    "tool-proposal"
+   ],
+   "cluster": "K8"
+  },
+  {
+   "id": "f34",
+   "name": "Build a tool",
+   "reqs": [
+    "F24",
+    "C5"
+   ],
+   "in": [
+    "tool-proposal",
+    "accept"
+   ],
+   "out": [
+    "installation"
+   ],
+   "cluster": "K8"
+  },
+  {
+   "id": "f35",
+   "name": "Run an overhaul",
+   "reqs": [
+    "F25"
+   ],
+   "in": [
+    "overhaul-due",
+    "step-log",
+    "op-log",
+    "config"
+   ],
+   "out": [
+    "overhaul"
+   ],
+   "cluster": "K8"
+  }
+ ],
+ "clusters": {
+  "K1": {
+   "name": "Install and remove",
+   "functions": [
+    "f01",
+    "f02",
+    "f03",
+    "f04"
+   ]
+  },
+  "K2": {
+   "name": "Session and project state",
+   "functions": [
+    "f05",
+    "f06",
+    "f07",
+    "f08",
+    "f09",
+    "f10",
+    "f11",
+    "f18"
+   ]
+  },
+  "K3": {
+   "name": "Step guidance",
+   "functions": [
+    "f12",
+    "f13",
+    "f14",
+    "f15"
+   ]
+  },
+  "K4": {
+   "name": "Step work",
+   "functions": [
+    "f16",
+    "f17",
+    "f19"
+   ]
+  },
+  "K5": {
+   "name": "Checks",
+   "functions": [
+    "f20",
+    "f21",
+    "f22",
+    "f23",
+    "f24",
+    "f27"
+   ]
+  },
+  "K6": {
+   "name": "Tests",
+   "functions": [
+    "f25",
+    "f26"
+   ]
+  },
+  "K7": {
+   "name": "Land and release",
+   "functions": [
+    "f28",
+    "f29",
+    "f30"
+   ]
+  },
+  "K8": {
+   "name": "Learning",
+   "functions": [
+    "f31",
+    "f32",
+    "f33",
+    "f34",
+    "f35"
+   ]
+  }
+ }
+}
