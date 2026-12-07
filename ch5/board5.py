@@ -1,0 +1,45 @@
+"""Board elements for the chapter 5 outputs, from the ch5 data files. Writes a CHANGES.json for tools/board.py."""
+import json, sys, re
+sys.path.insert(0, '/home/user/SE/tools'); import board, pugh
+C4 = '/home/user/SE/ch4/'; C5 = '/home/user/SE/ch5/'
+snap = sys.argv[1]; out = sys.argv[2]
+E = board.load_dump(snap); g = lambda i: E[i]['data']
+def table(x, y, cols, rows):
+    return dict(type='table', size='small', x=x, y=y, cols={f'c{j+1}': {'at': j+1, 'w': w} for j, (n, w) in enumerate(cols)},
+                rows=dict({'r0': dict({'at': 0}, **{f'c{j+1}': n for j, (n, w) in enumerate(cols)})},
+                          **{f'r{i+1}': dict({'at': i+1}, **{f'c{j+1}': str(v) for j, v in enumerate(r)}) for i, r in enumerate(rows)}))
+def shape(x, y, w, h, t): return dict(type='shape', shape='rect', x=x, y=y, w=w, h=h, text=t)
+def text(x, y, t): return dict(type='text', x=x, y=y, text=t)
+S = {}; U = {}
+X, Y = -8780, 12000
+cr = json.load(open(C4 + 'criteria.json')); M = json.load(open(C5 + 'marks.json')); Wn = json.load(open(C5 + 'winner.json'))
+W, marks, vetoes = pugh.load(C4 + 'criteria.json', C5 + 'marks.json', 'L0'); A = pugh.analyse(W, marks, vetoes)
+marks['W'] = Wn['marks']; Tw = pugh.total(W, Wn['marks'])
+basis = {}
+for k, row in M['marks'].items():
+    for c, m in row.items(): basis[m['basis']] = basis.get(m['basis'], 0) + 1
+S['e949'] = text(X, Y, 'Chapter 5 outputs: first pass on SE itself')
+S['e950'] = text(X, Y + 60, '5.1 Pugh matrix (marks against L0, by a fresh agent; W = the declared winner after 5.3)')
+rows = [[c['name'], c['weight']] + [f"{marks[k][c['name']]['mark']:+d}" if k != 'L0' else '0' for k in ['L0', 'L1', 'L2', 'L3', 'L4', 'W']] for c in cr]
+rows.append(['Total', ''] + [str(A['totals'][k]) + (' veto' if k in vetoes else '') for k in ['L0', 'L1', 'L2', 'L3', 'L4']] + [str(Tw)])
+S['e951'] = table(X, Y + 110, [('Criterion', 150), ('Weight', 60)] + [(k, 70) for k in ['L0', 'L1', 'L2', 'L3', 'L4', 'W']], rows)
+S['e952'] = shape(X + 760, Y + 110, 760, 470,
+ "**5.1 findings**\n"
+ f"- Suggestion L1 Harness-native ({A['totals']['L1']}), then L2 ({A['totals']['L2']}), L4 ({A['totals']['L4']}), L0 (0). L3 vetoed: it breaks C1 to C4, F10, F19, F23, F25 and F29 by design.\n"
+ "- The choice holds: no one-step mark flips it; L2 wins only if Tools, Harness portability or Without an agent weigh 7. Pareto front: L1, L2.\n"
+ f"- Basis of the 44 marks: {basis.get('guessed',0)} guessed, {basis.get('sourced',0)} sourced, {basis.get('measured',0)} measured. No criterion where nobody differs.\n"
+ "- Weak spots of L1: Tools, Harness portability and Without an agent (L2 better): the input to 5.3.\n"
+ "- Feasibility doubt that could veto L1, L2 and L4: three tiers need nested subagents (C1). Spiked in 5.2.\n"
+ "- Note with the pugh fence and the checklist: `ch5/5.1-pugh.md`. Engine: `tools/pugh.py`.")
+S['e953'] = shape(X + 1540, Y + 110, 700, 470, open(C5 + 'spikes.md').read().replace('# 5.2 Spikes\n\n## Spike 1', '**5.2 Spike 1**').replace('## ', '**'))
+gk = Wn['grafts']
+S['e954'] = shape(X, Y + 640, 1520, 260, "**5.3 Selection**\n" + '\n'.join(f'- Kept {k}: {v}' for k, v in gk['kept'].items()) + '\n' + '\n'.join(f'- Dropped {k}: {v}' for k, v in gk['dropped'].items()) +
+ f"\n- Declared winner W: L1 with G1 and G4, total {Tw} against L1's {A['totals']['L1']}. Fit check: no exclusion, no trimming removal. Each graft was marked by the same fresh agent; doubts were checked against the vendors' docs.")
+rd = json.load(open(C5 + 'raid-decisions.json'))
+S['e955'] = table(X, Y + 940, [('ID', 60), ('Decision, rejected, tripwire and fallback', 1200), ('P', 40), ('I', 40)], [[r[0], r[2], r[3], r[4]] for r in rd if r[0].startswith('DEC')])
+ms = json.load(open(C5 + 'measure.json')); El = json.load(open(C5 + 'elements.json'))['elements']
+d4 = json.load(open(C4 + 'step44.out.json')); O = {o['id']: o for o in d4['options']}
+S['e956'] = table(X, Y + 1700, [('Element', 170), ('Options', 420), ('Functions', 200), ('Crossing', 70), ('Depth', 55), ('Driver', 420)],
+ [[n, ', '.join(e['options']), ', '.join(ms['elements'][n]['functions']), len(ms['elements'][n]['crossing']), ms['elements'][n]['depth'], e['driver'] + ('. Moves: ' + e['move'] if e.get('move') else '')] for n, e in El.items()])
+json.dump(dict(set=S, update=U), open(out, 'w'), ensure_ascii=False)
+print({k: len(json.dumps(v)) for k, v in S.items()})
