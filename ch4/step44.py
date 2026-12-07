@@ -34,11 +34,11 @@ judg=[(65,14,'One pins SE per project, the other forbids a pin (f08)'),
       (74,27,'Same row: no workers vs worker-driven development (shown for clarity; rows hold one choice)')]
 for a,b,r in judg[:3]: excl.append([oid(a),oid(b),'judgment',r])
 lines={
- 'C0 Baseline: old SE, local path':[0,8,9,14,16,17,25,33,42,48,49,56],
- 'C1 Harness-native':[64,1,2,66,10,67,68,69,18,21,73,26,30,34,35,41,78,43,44,46,81,47,50,51,52,55,58,84,86],
- 'C2 SE as one tool':[3,1,2,7,12,68,70,71,72,21,28,75,76,26,79,37,40,41,78,42,44,47,51,83,55,84,57,62,85],
- 'C3 Lean':[64,1,2,66,13,68,72,22,74,77,36,78,80,50,52,87],
- 'C4 Buy and integrate':[3,7,12,15,20,19,21,27,26,34,35,37,43,44,46,50,52,58,62,63]}
+ 'L0 Baseline: old SE, local path':[0,8,9,14,16,17,25,33,42,48,49,56],
+ 'L1 Harness-native':[0,1,2,66,10,67,68,69,18,21,73,26,30,34,35,41,78,43,44,46,81,47,50,51,52,55,58,84,86],
+ 'L2 SE as one tool':[3,1,2,7,12,68,70,71,72,21,28,75,76,26,79,37,40,41,78,42,44,47,51,83,55,84,57,62,85],
+ 'L3 Lean (reference only)':[0,1,2,66,13,68,72,22,74,77,36,78,80,50,52,87],
+ 'L4 Buy and integrate':[3,7,12,15,20,19,21,27,26,34,35,37,43,44,46,50,52,58,62,63]}
 pairs={(a,b) for a,b,_,_ in excl}|{(b,a) for a,b,_,_ in excl}
 probs=[]
 for n,L in lines.items():

@@ -1,0 +1,15 @@
+source Modularity: no requirement traces to it
+source Without an agent: no requirement traces to it
+requirement F8: traces to Tools; goal: good output from raw ideas, not a value proposition, use case or RAID entry
+requirement F20: traces to Q2, Q11, not a value proposition, use case or RAID entry
+requirement F28: traces to C5, not a value proposition, use case or RAID entry
+requirement Q5: traces to UC9 failures, not a value proposition, use case or RAID entry
+function f15: no option covers it
+line L0 Baseline: old SE, local path: no option for f06 Tell the project mode, f07 Create the project repository, f14 Keep corrections, f15 Explain the guidance, f33 Propose a tool, f34 Build a tool
+line L1 Harness-native: no option for f06 Tell the project mode, f07 Create the project repository, f11 Propose the next step, f15 Explain the guidance, f29 Check a release, f34 Build a tool
+line L2 SE as one tool: no option for f05 Start a session, f06 Tell the project mode, f07 Create the project repository, f14 Keep corrections, f15 Explain the guidance, f18 Answer during long work
+line L3 Lean (reference only): no option for f05 Start a session, f06 Tell the project mode, f11 Propose the next step, f13 Ask and record decisions, f15 Explain the guidance, f18 Answer during long work, f19 Run a tool, f27 Switch a rule off, f29 Check a release
+line L4 Buy and integrate: no option for f05 Start a session, f07 Create the project repository, f11 Propose the next step, f14 Keep corrections, f15 Explain the guidance, f18 Answer during long work, f19 Run a tool, f27 Switch a rule off, f29 Check a release, f33 Propose a tool
+criterion Modularity: no requirement
+criterion Without an agent: no requirement
+-- 14 gaps; 59 requirements, 35 functions, 88 options, 5 lines; hand map entries: 68
