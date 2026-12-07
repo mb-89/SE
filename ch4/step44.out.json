@@ -2,11 +2,11 @@
  "absent": {
   "L0 Baseline: old SE, local path": {
    "f06": "old SE has no foreign-project mode",
-   "f14": "old SE keeps no corrections; its retro mines them from transcripts"
+   "f14": "old SE keeps no corrections; its retro mines them from transcripts",
+   "f15": "old SE has no explain step; the agent reads the skill text when asked"
   },
   "L3 Lean (reference only)": {
    "f05": "reference candidate: lean output only, not a full SE",
-   "f06": "reference candidate: lean output only, not a full SE",
    "f11": "reference candidate: lean output only, not a full SE",
    "f13": "reference candidate: lean output only, not a full SE",
    "f15": "reference candidate: lean output only, not a full SE",
@@ -907,6 +907,416 @@
    "flows": "(none)",
    "evidence": "shipped (pattern)",
    "id": "K8.12"
+  },
+  {
+   "cluster": "K1",
+   "finder": "miss check",
+   "name": "Agent Plugins 1.0 (open plugin standard)",
+   "does": "Vendor-neutral package of skills (`skills/`) and MCP servers (`mcp.json`) with a root `plugin.json` that carries `$schema: https://agent-plugins.org/schemas/1.0.0/plugin.schema.json`. Published 2026-08-06 with AWS, Anysphere, Microsoft, OpenAI and Vercel; Google joined as maintainer. Copilot-only parts (agents, commands, rules, hooks) go in `com.github.copilot/`, which other clients ignore. Read by VS Code, Copilot CLI, Copilot SDK and the Copilot app.",
+   "source": "https://github.blog/changelog/2026-08-12-agent-plugins-1-0-in-vs-code-copilot-cli-and-the-copilot-app ; https://code.visualstudio.com/docs/agents/reference/agent-plugin-reference ; https://vercel.com/blog/introducing-agent-plugins",
+   "flows": "f01, f02, f03",
+   "evidence": "shipped (GA in Copilot); IF1 open: no source found that Claude Code reads the 1.0 manifest. Hooks and agents are not portable, so SE would still need `.claude-plugin/plugin.json` beside it. VS Code reads both formats.",
+   "id": "K1.13"
+  },
+  {
+   "cluster": "K1",
+   "finder": "miss check",
+   "name": "Microsoft APM (Agent Package Manager)",
+   "does": "`apm.yml` declares skills, instructions, prompts, agents, plugins and MCP servers with `targets: [copilot, claude, ...]`. `apm install` writes each item in each harness's format. `apm.lock.yaml` pins commit and SHA-256 per file; `--frozen` refuses drift; `apm audit` diffs lock vs tree; `apm approve` records which packages may deploy hooks or MCP servers. Lock exports to CycloneDX/SPDX.",
+   "source": "https://github.com/microsoft/apm ; https://microsoft.github.io/apm/reference/lockfile-spec/",
+   "flows": "f01, f02, f08 (per-project pin), f03 partly",
+   "evidence": "shipped; Q7: only if installed by pip (PyPI), WinGet or Scoop; the `curl \\| sh` and `irm \\| iex` routes are scripts. Q12 ok (native Windows binary). Uninstall of packages not documented.",
+   "id": "K1.14"
+  },
+  {
+   "cluster": "K1",
+   "finder": "miss check",
+   "name": "Enterprise-managed plugins in VS Code",
+   "does": "An organisation pushes a fixed plugin set to its users' VS Code.",
+   "source": "https://github.blog/changelog/2026-06-05-enterprise-managed-plugins-in-vs-code-in-public-preview/",
+   "flows": "f01, f02",
+   "evidence": "shipped (public preview); IF1: Copilot only; needs an enterprise plan.",
+   "id": "K1.15"
+  },
+  {
+   "cluster": "K2",
+   "finder": "miss check",
+   "name": "AGENTS.md as the one house-rules file",
+   "does": "Copilot reads `AGENTS.md` anywhere in the repo, nearest file wins. Claude Code (2.1.277+, changelog 2026-09-18) reads `AGENTS.md` when no CLAUDE.md exists; a \"Project instructions\" mode in `/config` can load both. One file then serves both harnesses.",
+   "source": "https://docs.github.com/en/copilot/how-tos/configure-custom-instructions/add-repository-instructions ; https://claude.com/changelog/claude-code-reads-agents-md",
+   "flows": "f06, f12",
+   "evidence": "shipped; none found. Caveat (secondary, devops.com): AGENTS.md loaded this way does not show in `/memory` or `/context` and does not fire InstructionsLoaded.",
+   "id": "K2.13"
+  },
+  {
+   "cluster": "K2",
+   "finder": "miss check",
+   "name": "Copilot reads a root CLAUDE.md",
+   "does": "GitHub docs: \"Alternatively, you can use a single `CLAUDE.md` or `GEMINI.md` file stored in the root of the repository.\" The reverse direction of the row above.",
+   "source": "https://docs.github.com/en/copilot/how-tos/configure-custom-instructions/add-repository-instructions",
+   "flows": "f06, f12",
+   "evidence": "shipped; none; which Copilot surfaces read it is not stated on that page.",
+   "id": "K2.14"
+  },
+  {
+   "cluster": "K2",
+   "finder": "miss check",
+   "name": "GSD (get-shit-done)",
+   "does": "Spec and context framework for Claude Code (now 14 runtimes, per secondary source). Six phases as commands (init, discuss, plan, execute, verify, ship); planning state kept in Markdown files in the repo; fresh contexts per plan to fight \"context rot\". `npx get-shit-done-cc@latest`.",
+   "source": "https://github.com/gsd-build/get-shit-done ; https://www.mintlify.com/gsd-build/get-shit-done/introduction",
+   "flows": "f05, f09, f10, f11, f13, f16",
+   "evidence": "shipped (MIT); none found; maintenance status unclear (one blog says abandoned, 2026 articles say active).",
+   "id": "K2.15"
+  },
+  {
+   "cluster": "K2",
+   "finder": "miss check",
+   "name": "AWS AI-DLC Workflows 2.0",
+   "does": "Adaptive workflow rules (inception, construction, operation) that the agent follows; outputs and state go to `aidlc-docs/` Markdown in the repo. Open source, GA 2.0.",
+   "source": "https://github.com/awslabs/aidlc-workflows ; https://aws.amazon.com/blogs/devops/open-sourcing-adaptive-workflows-for-ai-driven-development-life-cycle-ai-dlc",
+   "flows": "f09, f10, f11, f12, f13",
+   "evidence": "shipped; IF1: check that rule files exist for both Claude Code and Copilot (not confirmed here).",
+   "id": "K2.16"
+  },
+  {
+   "cluster": "K2",
+   "finder": "miss check",
+   "name": "APM `apm install --frozen` / `apm audit` for version keeping",
+   "does": "The project pins its agent setup (SE version included) in a lockfile; audit shows drift.",
+   "source": "https://github.com/microsoft/apm",
+   "flows": "f08",
+   "evidence": "shipped; see K1",
+   "id": "K2.17"
+  },
+  {
+   "cluster": "K3",
+   "finder": "miss check",
+   "name": "Path-scoped guidance files",
+   "does": "Copilot `*.instructions.md` with an `applyTo` glob; Claude Code `.claude/rules/*.md`, loaded lazily when matching files are touched. Guidance arrives per path instead of per session.",
+   "source": "https://code.visualstudio.com/docs/agents/agent-troubleshooting/troubleshooting ; https://code.claude.com/docs/en/memory",
+   "flows": "f12",
+   "evidence": "shipped; none; two formats to generate.",
+   "id": "K3.12"
+  },
+  {
+   "cluster": "K3",
+   "finder": "miss check",
+   "name": "Copilot Memory",
+   "does": "Repo-scoped memories the agent learns, shared across Copilot CLI, cloud agent, code review; GA 2026-10; repo off switch; \"dreaming\" consolidation in preview.",
+   "source": "https://docs.github.com/en/copilot/concepts/prompting-and-context/copilot-memory ; https://github.blog/changelog/2026-10-28-github-intelligence-puts-your-code-context-and-history-to-work",
+   "flows": "f14",
+   "evidence": "shipped; IF1 (Copilot only), IF3 (not in repo Markdown). Usable only as a side channel.",
+   "id": "K3.13"
+  },
+  {
+   "cluster": "K3",
+   "finder": "miss check",
+   "name": "Claude Code `/insights` CLAUDE.md suggestions",
+   "does": "Reads ~30 days of local transcripts; proposes rules for instructions the person keeps repeating. The person pastes them.",
+   "source": "https://www.ssw.com.au/rules/use-claude-insights (secondary)",
+   "flows": "f14 (correction → proposal), see K8",
+   "evidence": "shipped (Claude only; community docs); IF1 (Claude only); model-based, so only as a proposal.",
+   "id": "K3.14"
+  },
+  {
+   "cluster": "K3",
+   "finder": "miss check",
+   "name": "GSD `discuss` phase",
+   "does": "Asks the person questions before planning and writes the answers to a context file.",
+   "source": "https://www.mintlify.com/gsd-build/get-shit-done/introduction",
+   "flows": "f13",
+   "evidence": "shipped",
+   "id": "K3.15"
+  },
+  {
+   "cluster": "K4",
+   "finder": "miss check",
+   "name": "Claude Agent SDK",
+   "does": "Library with the same agent loop, tools, hooks, skills and subagents as Claude Code. Skills come from `.claude/skills/`; `settingSources` must be set or CLAUDE.md, skills and project hooks are not found. SE could host its own step runner.",
+   "source": "https://code.claude.com/docs/en/agent-sdk/agent-loop ; https://code.claude.com/docs/en/agent-sdk/claude-code-features",
+   "flows": "f16, f17, f19, f18",
+   "evidence": "shipped; IF1 alone (Claude only); pair with the Copilot SDK.",
+   "id": "K4.13"
+  },
+  {
+   "cluster": "K4",
+   "finder": "miss check",
+   "name": "GitHub Copilot SDK",
+   "does": "Public preview since 2026-04. Custom agents (name, prompt, tools) with runtime delegation to sub-agents by description; Fleet mode runs sub-agents in parallel; hooks incl. `onPreToolUse` (allow, deny, modify); built-in OpenTelemetry. Sub-agents do not inherit skills.",
+   "source": "https://github.blog/changelog/2026-04-07-copilot-sdk-in-public-preview/ ; https://docs.github.com/en/copilot/how-tos/copilot-sdk/features/custom-agents ; https://docs.github.com/en/copilot/how-tos/copilot-sdk/use-copilot-sdk/working-with-hooks",
+   "flows": "f16, f17, f18, f19",
+   "evidence": "shipped (preview); IF1 alone (Copilot only); preview API may change.",
+   "id": "K4.14"
+  },
+  {
+   "cluster": "K4",
+   "finder": "miss check",
+   "name": "Copilot `subagentStart` / `subagentStop` hooks",
+   "does": "Hook events around each worker; SE can brief a worker or collect its result in a fixed form.",
+   "source": "https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-hooks-reference",
+   "flows": "f17",
+   "evidence": "shipped; none (Claude has SubagentStop; SubagentStart not checked here).",
+   "id": "K4.15"
+  },
+  {
+   "cluster": "K4",
+   "finder": "miss check",
+   "name": "GSD execute with fresh context per plan",
+   "does": "Each planned task runs in a new subagent context, then a verify phase.",
+   "source": "https://github.com/gsd-build/get-shit-done",
+   "flows": "f16, f17",
+   "evidence": "shipped",
+   "id": "K4.16"
+  },
+  {
+   "cluster": "K5",
+   "finder": "miss check",
+   "name": "Vectimus (Cedar policies)",
+   "does": "Translates hook payloads from Claude Code, Copilot, Cursor, Gemini CLI and Codex CLI into one request; Cedar decides, no model in the loop. Policies are files.",
+   "source": "https://pypi.org/project/vectimus/",
+   "flows": "f20, f21, f27 (policy file only the person edits)",
+   "evidence": "shipped (young); none found; maturity unverified.",
+   "id": "K5.13"
+  },
+  {
+   "cluster": "K5",
+   "finder": "miss check",
+   "name": "Cupcake (OPA/Rego)",
+   "does": "Policy layer on agent hooks; each proposed action is checked against Rego rules before it runs. OSS release Dec 2025.",
+   "source": "https://github.com/eqtylab/cupcake",
+   "flows": "f20, f21",
+   "evidence": "shipped; IF1: Claude Code and Cursor listed, Copilot not.",
+   "id": "K5.14"
+  },
+  {
+   "cluster": "K5",
+   "finder": "miss check",
+   "name": "Chock",
+   "does": "One policy enforced three ways: git hook, CI gate, or native pre-tool hook. Claude Code native; Copilot via its own agent-hooks file.",
+   "source": "https://pypi.org/project/chock/",
+   "flows": "f20, f28",
+   "evidence": "shipped (young); none found.",
+   "id": "K5.15"
+  },
+  {
+   "cluster": "K5",
+   "finder": "miss check",
+   "name": "combra-guard",
+   "does": "`guard.toml` plus Claude PreToolUse; fails closed when a detector errors.",
+   "source": "https://pypi.org/project/combra-guard/",
+   "flows": "f20",
+   "evidence": "shipped (young); IF1 (Claude only).",
+   "id": "K5.16"
+  },
+  {
+   "cluster": "K5",
+   "finder": "miss check",
+   "name": "contextgit",
+   "does": "Requirements, specs, ADRs, code and tests as nodes with IDs and upstream/downstream links in Markdown YAML frontmatter. `contextgit scan` builds an index; stale links flagged by checksum of upstream text; JSON output; optional MCP server (v1.2).",
+   "source": "https://pypi.org/project/contextgit/",
+   "flows": "f23",
+   "evidence": "shipped (performance claims are the author's); none (frontmatter is Obsidian-friendly; PyPI).",
+   "id": "K5.17"
+  },
+  {
+   "cluster": "K5",
+   "finder": "miss check",
+   "name": "tracey (Softleif, Rust)",
+   "does": "Requirements in Markdown specs, IDs annotated in code; coverage report, reverse matrix, stale-reference check when spec text changes; `_rules.json` export; mdbook plugin.",
+   "source": "https://gh.r-mj.com/Softleif/tracey (mirror) ; https://docs.rs/crate/mdbook-tracey/0.1.2",
+   "flows": "f23",
+   "evidence": "shipped; Q7: install via cargo-binstall / crates.io (official registry) is fine.",
+   "id": "K5.18"
+  },
+  {
+   "cluster": "K5",
+   "finder": "miss check",
+   "name": "tracey-cli (npm \"Project Tracey\")",
+   "does": "Requirement IDs in Markdown frontmatter, annotated in code; tool builds trace links.",
+   "source": "https://www.npmjs.com/package/tracey-cli",
+   "flows": "f23",
+   "evidence": "shipped (thin docs); none found.",
+   "id": "K5.19"
+  },
+  {
+   "cluster": "K5",
+   "finder": "miss check",
+   "name": "specre, SpecTrace, specgraph, MarkSpec",
+   "does": "Further spec-to-code trace tools found in the same search (Rust, .NET, Markdown spec). Not inspected.",
+   "source": "https://docs.rs/crate/specre/0.2.6 ; https://www.nuget.org/packages/spectrace.tool ; https://github.com/nthh/specgraph ; https://driftsys.github.io/markspec/guide/print.html",
+   "flows": "f23",
+   "evidence": "shipped (not inspected); not checked.",
+   "id": "K5.20"
+  },
+  {
+   "cluster": "K6",
+   "finder": "miss check",
+   "name": "pytest-impacted",
+   "does": "Git diff + AST import parsing + dependency graph; a change to a dependency file (lock file) selects all tests. No coverage run needed.",
+   "source": "https://pypi.org/project/pytest-impacted",
+   "flows": "f25",
+   "evidence": "shipped",
+   "id": "K6.9"
+  },
+  {
+   "cluster": "K6",
+   "finder": "miss check",
+   "name": "pytest-git-selector / pytest-git-diff",
+   "does": "Select test modules whose import tree contains a changed file in a given git range; standalone CLI too.",
+   "source": "https://github.com/05798/pytest-git-selector ; https://pypi.org/project/pytest-git-diff/1.0.0/",
+   "flows": "f25",
+   "evidence": "shipped (small)",
+   "id": "K6.10"
+  },
+  {
+   "cluster": "K6",
+   "finder": "miss check",
+   "name": "pytest-picked",
+   "does": "Runs tests from changed files only (no transitive deps).",
+   "source": "https://pypi.org/project/pytest-impacted (comparison list)",
+   "flows": "f25",
+   "evidence": "shipped",
+   "id": "K6.11"
+  },
+  {
+   "cluster": "K6",
+   "finder": "miss check",
+   "name": "Ekstazi (file-checksum RTS)",
+   "does": "Records which files each test reads; reruns only tests whose recorded files changed. The model for a language-neutral selector.",
+   "source": "https://users.ece.utexas.edu/~gligoric/papers/Gligoric15PhD.pdf",
+   "flows": "f25",
+   "evidence": "shipped (Java); none for the method; Java only as a tool.",
+   "id": "K6.12"
+  },
+  {
+   "cluster": "K7",
+   "finder": "miss check",
+   "name": "Agent CI (redwoodjs)",
+   "does": "Rewrite of the GitHub Actions orchestration layer that runs the repo's workflow files on the local machine; built for agents (pause on failure, fix, retry) before any push. `npx @redwoodjs/agent-ci run --workflow ...`.",
+   "source": "https://github.com/redwoodjs/agent-ci",
+   "flows": "f28, f29",
+   "evidence": "shipped (young); Q12 unclear (Windows not confirmed); may need a container engine.",
+   "id": "K7.11"
+  },
+  {
+   "cluster": "K7",
+   "finder": "miss check",
+   "name": "act (nektos)",
+   "does": "Runs `.github/workflows` locally in Docker. One workflow file serves as local gate and, optionally, hosted CI.",
+   "source": "https://nektosact.com ; https://www.thoughtworks.com/radar/tools/act",
+   "flows": "f28, f29",
+   "evidence": "shipped; Needs Docker (Q12 via Docker Desktop/WSL on Windows); not an exact runner copy.",
+   "id": "K7.12"
+  },
+  {
+   "cluster": "K7",
+   "finder": "miss check",
+   "name": "Chock as a git-hook gate",
+   "does": "Same policy as the work-time guard, enforced at push.",
+   "source": "https://pypi.org/project/chock/",
+   "flows": "f28",
+   "evidence": "shipped (young); none found.",
+   "id": "K7.13"
+  },
+  {
+   "cluster": "K7",
+   "finder": "miss check",
+   "name": "APM lock export (CycloneDX / SPDX)",
+   "does": "Inventory of the agent setup for the release record.",
+   "source": "https://github.com/microsoft/apm",
+   "flows": "f29, f30",
+   "evidence": "shipped",
+   "id": "K7.14"
+  },
+  {
+   "cluster": "K8",
+   "finder": "miss check",
+   "name": "Copilot OpenTelemetry (CLI, VS Code, SDK, Copilot app)",
+   "does": "Traces of a session (model calls, tool use), token metrics, accept/reject events. A `COPILOT_OTEL_*` setting writes all signals as JSON lines to a local file (per GitHub reference; full name truncated in our fetch). Prompts and tool arguments are off by default. Enterprise can mandate the export (2026-07). Closes the \"Copilot needs its own parser\" gap in the first list.",
+   "source": "https://docs.github.com/en/copilot/reference/enterprise-administrators/opentelemetry-reference ; https://code.visualstudio.com/docs/agents/guides/monitoring-agents ; https://github.blog/changelog/2026-07-08-enterprise-managed-opentelemetry-export-for-vs-code-and-cli/",
+   "flows": "f31",
+   "evidence": "shipped; none (local file export); one source disputes local mirroring for the gh-aw wrapper only.",
+   "id": "K8.13"
+  },
+  {
+   "cluster": "K8",
+   "finder": "miss check",
+   "name": "Claude Code `/insights`",
+   "does": "Reads local session transcripts; HTML report of stats, friction points (rejected actions, tool failures) with examples, and CLAUDE.md suggestions.",
+   "source": "https://www.ssw.com.au/rules/use-claude-insights ; https://angelo-lima.fr/en/claude-code-insights-command/ (secondary)",
+   "flows": "f31, f32, f33",
+   "evidence": "shipped (Claude only); IF1 (Claude only); model-based; HTML output (IF3 if kept as the record). Input to a retro, not the retro.",
+   "id": "K8.14"
+  },
+  {
+   "cluster": "K8",
+   "finder": "miss check",
+   "name": "insights → skills CLI",
+   "does": "Turns the `/insights` report into proposed skills, rules and workflows.",
+   "source": "https://dev.to/yahav10/i-built-a-cli-that-turns-claude-codes-insights-report-into-actionable-skills-rules-and-workflows-377",
+   "flows": "f33, f34",
+   "evidence": "described; IF1 (Claude only).",
+   "id": "K8.15"
+  },
+  {
+   "cluster": "K3",
+   "finder": "miss check",
+   "name": "Claude Code InstructionsLoaded hook",
+   "does": "Fires when a CLAUDE.md or `.claude/rules/*.md` file is loaded (session start and lazy loads). A hook writes a load ledger SE can answer from. Added around v2.1.64–2.1.69.",
+   "source": "https://code.claude.com/docs/en/hooks.md ; https://dev.to/gentic_news/stop-rewriting-claudemd-use-context-and-instructionsloaded-to-debug-why-5a71",
+   "flows": "f15",
+   "evidence": "shipped; IF1 (Claude only); does not fire for AGENTS.md fallback loads (secondary).",
+   "id": "K3.16"
+  },
+  {
+   "cluster": "K3",
+   "finder": "miss check",
+   "name": "Claude Code `/context` and `/memory`",
+   "does": "Shows which memory files are loaded and what fills the context.",
+   "source": "https://code.claude.com/docs/en/memory",
+   "flows": "f15",
+   "evidence": "shipped; IF1 (Claude only); shows \"what\", not \"why\".",
+   "id": "K3.17"
+  },
+  {
+   "cluster": "K3",
+   "finder": "miss check",
+   "name": "VS Code chat customization Diagnostics and References",
+   "does": "Diagnostics view: which instruction files, agents, hooks and skills were found and loaded, with errors. The \"References\" part of each chat answer lists the instruction files used. `#debugEventsSnapshot` attaches the load snapshot to a question (\"which customization files were loaded?\").",
+   "source": "https://code.visualstudio.com/docs/agents/agent-troubleshooting/troubleshooting ; https://code.visualstudio.com/docs/agents/agent-troubleshooting/chat-debug-view",
+   "flows": "f15",
+   "evidence": "shipped; IF1 (VS Code Copilot only; Copilot CLI not checked).",
+   "id": "K3.18"
+  },
+  {
+   "cluster": "K3",
+   "finder": "miss check",
+   "name": "Transcript / OTel parse",
+   "does": "Claude transcripts (`~/.claude/projects/`) record skill invocations; Copilot OTel traces record tool use. A deterministic tool lists which skills were invoked in this session.",
+   "source": "https://docs.github.com/en/copilot/concepts/agents/opentelemetry ; ccusage (first list)",
+   "flows": "f15",
+   "evidence": "idea (parse); shipped (data); none if both parsers exist.",
+   "id": "K3.19"
+  },
+  {
+   "cluster": "K3",
+   "finder": "miss check",
+   "name": "Rule-explain command pattern",
+   "does": "Linters print the text and rationale of a rule by id (`ruff rule F401`, `rustc --explain E0308`). SE: `se explain <rule-or-note>` prints the note, its source and its reason.",
+   "source": "standard reference, not searched (docs.astral.sh/ruff, doc.rust-lang.org)",
+   "flows": "f15",
+   "evidence": "shipped (pattern)",
+   "id": "K3.20"
+  },
+  {
+   "cluster": "K3",
+   "finder": "miss check",
+   "name": "Provenance frontmatter plus load ledger (own)",
+   "does": "Each guidance note carries `why`, `source` (decision or retro id) and `applies-when` in frontmatter. SE's load step (SessionStart / sessionStart hook, or the step tool) appends what it loaded and the trigger (step, mode, path) to a session ledger in Markdown. `se explain` answers from ledger plus frontmatter, the same in both harnesses.",
+   "source": "builds on the hooks above; MADR \"context\" field (first list)",
+   "flows": "f15 (also f12, f14)",
+   "evidence": "idea",
+   "id": "K3.21"
   }
  ],
  "excluded": [
@@ -957,6 +1367,14 @@
    "K8.1"
   ],
   "L1 Harness-native": [
+   "K1.13",
+   "K2.13",
+   "K3.12",
+   "K3.16",
+   "K3.18",
+   "K3.21",
+   "K5.17",
+   "K8.13",
    "K1.1",
    "K1.2",
    "K1.3",
@@ -994,6 +1412,9 @@
    "K4.12"
   ],
   "L2 SE as one tool": [
+   "K3.20",
+   "K3.21",
+   "K8.13",
    "K1.4",
    "K1.2",
    "K1.3",
@@ -1029,6 +1450,7 @@
    "K2.11"
   ],
   "L3 Lean (reference only)": [
+   "K2.13",
    "K1.1",
    "K1.2",
    "K1.3",
@@ -1047,6 +1469,9 @@
    "K8.12"
   ],
   "L4 Buy and integrate": [
+   "K1.14",
+   "K3.17",
+   "K3.18",
    "K1.4",
    "K1.8",
    "K2.4",
@@ -1098,6 +1523,36 @@
   "K8.6 LATM (LLMs as tool makers), CRAFT",
   "K1.10 No installer: the harness plugin is the install",
   "K1.11 SE vendored and pinned in each project",
-  "K7.9 No landing step: commit on the default branch, check at release"
+  "K7.9 No landing step: commit on the default branch, check at release",
+  "K1.15 Enterprise-managed plugins in VS Code",
+  "K2.14 Copilot reads a root CLAUDE.md",
+  "K2.15 GSD (get-shit-done)",
+  "K2.16 AWS AI-DLC Workflows 2.0",
+  "K2.17 APM `apm install --frozen` / `apm audit` for version keeping",
+  "K3.13 Copilot Memory",
+  "K3.14 Claude Code `/insights` CLAUDE.md suggestions",
+  "K3.15 GSD `discuss` phase",
+  "K4.13 Claude Agent SDK",
+  "K4.14 GitHub Copilot SDK",
+  "K4.15 Copilot `subagentStart` / `subagentStop` hooks",
+  "K4.16 GSD execute with fresh context per plan",
+  "K5.13 Vectimus (Cedar policies)",
+  "K5.14 Cupcake (OPA/Rego)",
+  "K5.15 Chock",
+  "K5.16 combra-guard",
+  "K5.18 tracey (Softleif, Rust)",
+  "K5.19 tracey-cli (npm \"Project Tracey\")",
+  "K5.20 specre, SpecTrace, specgraph, MarkSpec",
+  "K6.9 pytest-impacted",
+  "K6.10 pytest-git-selector / pytest-git-diff",
+  "K6.11 pytest-picked",
+  "K6.12 Ekstazi (file-checksum RTS)",
+  "K7.11 Agent CI (redwoodjs)",
+  "K7.12 act (nektos)",
+  "K7.13 Chock as a git-hook gate",
+  "K7.14 APM lock export (CycloneDX / SPDX)",
+  "K8.14 Claude Code `/insights`",
+  "K8.15 insights → skills CLI",
+  "K3.19 Transcript / OTel parse"
  ]
 }

@@ -13,10 +13,25 @@ for i in range(1,len(secs),2):
         if m and 'Pruned' in body[:body.find(line)]: pruned.append(dict(cluster=k,name=m.group(1).rstrip(':'),reason=m.group(2),kind='known failure' if 'not a constraint break' in m.group(2) else 'requirement break'))
 for k,lst in own.items():
     for f,n,d,s,fl,ev in lst: opts.append(dict(cluster=k,finder=f,name=n,does=d,source=s,flows=fl,evidence=ev))
+# miss check: second searcher (options-gap-search.md); "Update" rows change listed options and are not new
+gap=open('options-gap-search.md').read()
+for part in re.split(r'^## ',gap,flags=re.M)[1:]:
+    head=part.split('\n',1)[0]
+    m=re.match(r'(K\d) ',head); k=m.group(1) if m else ('K3' if head.startswith('f15') else None)
+    if not k: continue
+    inpr=False
+    for line in part.splitlines():
+        if line.startswith('**Pruned'): inpr=True; continue
+        if line.startswith('| ') and not line.startswith('| Option') and not line.startswith('|---'):
+            c=[x.strip() for x in line.strip('|').split(' | ')]
+            if len(c)==6 and not c[0].startswith('Update'):
+                opts.append(dict(cluster=k,finder='miss check',name=c[0],does=c[1],source=c[2],flows=c[3],evidence=c[4]+('; '+c[5] if c[5].lower() not in ('none','none found') else '')))
+        mp=re.match(r'- (?:\*\*)?(.+?)(?:\*\*)?: (.*)',line)
+        if inpr and mp: pruned.append(dict(cluster=k,name=mp.group(1),reason=mp.group(2),kind='requirement break'))
 # validators
 bad=[o['name'] for o in opts if not o['source'] or not o['flows']]
 print('options',len(opts),'pruned',len(pruned),'missing source/flows',bad)
-finders=['prior art','TRIZ','analogy','trimming','heuristics','SCAMPER','probe']
+finders=['prior art','TRIZ','analogy','trimming','heuristics','SCAMPER','probe','miss check']
 skip={('K1','analogy'):'install is solved; prior art has 9',('K1','heuristics'):'prior art covers it',('K1','SCAMPER'):'no change to an option gave a new one',('K1','probe'):'every option is shipped',
 ('K2','SCAMPER'):'beads and OpenSpec already are substitutes',('K2','probe'):'options shipped or cheap to try in 5.2',
 ('K3','TRIZ'):'its one option was a twin of Agent Skills, merged',('K3','heuristics'):'the guidance heuristics are the findings of quack v4 (prior art)',('K3','probe'):'tried in quack v1 to v4',
