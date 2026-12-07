@@ -93,6 +93,61 @@ The parent's external flows (2 in, 2 out) equal the external flows of the sub-st
 - **Balancing:** the child structure has the same external flows as the parent (DFD balancing; IDEF0 boundary arrows). [S] [DFD rules](https://allannait.github.io/anap1525/dfd/rules.html)
 - **Derive the tree from the structure:** group functions that exchange many flows into one parent (cluster by flows). A tree drawn first, without flows, groups by name only.
 
+## 3b. Flow types and matching
+
+The person's point: when you join two functions, the output of one must match the input of the next. It must have the same kind, the same type and the same unit. Physics checks units. Code checks types. Each method below checks some part of this.
+
+| Method | What gives a flow its type | Rule at a join | Rule between levels |
+|---|---|---|---|
+| **Functional basis** (Hirtz et al. 2002) | 3 classes, then sub-classes: material (human, gas, liquid, solid, plasma, mixture), signal (**status**: auditory … visual; **control**: analog, discrete), energy (13 kinds). Energy can add power conjugates (effort, flow), for example "human force", "torque". | None in the paper. Typing is a shared vocabulary, so two models use the same words. The words "conserve" and "balance" do not occur. [V] [NIST PDF](https://tsapps.nist.gov/publication/get_pdf.cfm?pub_id=821676) | None stated. |
+| **Stone & Wood 2000** (derivation method) | Same flow set | "Become the flow": follow each input flow from entry to exit; if it is converted, follow the new flow until it exits. Chains join where flows meet. This is an informal tracking rule, not a check. [V] [JMD 122(4) PDF](https://wiki.opensourceecology.org/images/7/7a/Stone_Wood_Development_of_a_Functional_Basis_for_Design.pdf) | Black box flows = flows of the aggregated model. |
+| **Sen, Summers, Mocko 2011** (*J. Eng. Design* 22) | Formal verb definitions (Branch, Distribute, Convert_Energy) | Two checks: **topological** consistency and **conservational** consistency (mass and energy in = out, plus losses). Algorithms run them on early function models. [S] [abstract](https://bvbvf1.bib-bvb.de/vufind/PrimoRecord/cdi_proquest_journals_905089605) | — |
+| **Pahl & Beitz** | Material, energy, signal; different line styles | Conservation of energy and material holds for each function; at combination, check that the flows of neighbouring solution principles fit (a consistency matrix). [U] Motte and Bjärnemo call their compatibility matrix the inverse of the P&B consistency matrix. [S] [DS paper](https://designsociety.org/download-publication/29418/COMPATIBILITY+MATRIX+METHODOLOGY+APPLIED+TO+THE+IDENTIFICATION+OF+VEHICLE+ARCHITECTURES+AND+DESIGN+REQUIREMENTS) | — |
+| **SysML v1.6** | Flow property (direction in/out/inout, typed by block, signal or value type); item flow (conveyed classifier); value type with **quantityKind** and **unit** (QUDV, after VIM3) | Flow properties match when directions match and the **target type is the same as, or a generalization of, the source type** (§9.3.2.8). Conveyed items must be compatible with the flow properties at **both** ends (§9.3.2.12). A conjugated interface block (~IB) swaps in and out (§9.3.2.15). [V] [SysML 1.6](https://www.omg.org/spec/SysML/1.6/PDF) | Between views, not levels: item flows can be allocated from activity object nodes to connectors (§9.1, Clause 15). |
+| **SysML v2.0** | Port definitions with directed features; items; attributes typed by ISQ quantities | Two features match when their definitions conform and their directions are conjugate. Two ports conform when each feature has a match. A conjugated port (~P) conforms by construction (§7.12). The quantities library (ISQ and SI from ISO/IEC 80000) supports "static type and quantity dimension analysis" (§9.8.1). [V] [SysML 2.0](https://www.omg.org/spec/SysML/2.0/Language/PDF) I found no validation constraint in the spec that rejects a flow whose payload types do not conform. Tools must add that check. [V, my reading] | — |
+| **Capella / Arcadia** | Exchange item (kind: FLOW, OPERATION, EVENT, SHARED_DATA) made of elements typed by data types, which include **PhysicalQuantity** with a **Unit** [V] [metamodel](https://github.com/eclipse-capella/capella/blob/master/core/plugins/org.polarsys.capella.core.data.gen/model/Information.ecore) | DCOM_13: warn if a functional exchange carries items not on its source or target port. DCOM_22: port and its exchanges must have **exactly the same** items. DCOM_21: warn on unused port items. [V] [rules](https://github.com/eclipse-capella/capella/blob/master/doc/plugins/org.polarsys.capella.validation.doc/html/Validation%20Rules/design/completeness/ValidationRules.mediawiki) | DCOM_15–17: items on a component interface = items on the ports of its allocated functions. Component exchanges get their items from the allocated functional exchanges. [V] same link; [S] [forum](https://forum.mbse-capella.org/t/exchanged-item-in-in-out-ports-functional-exchanged-and-component-exchanged/3144) |
+| **IDEF0** | Arrow label (noun phrase) plus glossary; no types | Branches may unbundle, joins may bundle meanings. | Each boundary arrow on a child diagram "shall correspond" to an arrow on the parent box; ICOM codes (I1, C3 …) give the match. The role may change (a parent control can be a child input). [V] [FIPS 183 §3.3.2.7–8](https://nvlpubs.nist.gov/nistpubs/Legacy/FIPS/fipspub183.pdf) |
+| **DFD + data dictionary** (DeMarco, Yourdon) | Dictionary entry per flow: composition with = (is made of), + (and), [ \| ] (one of), { } (repeat), ( ) (optional) [U on notation] | Same flow name on both ends | **Balancing:** child flows equal parent flows, or are parts of them by the dictionary (a parent flow may split into its components). [S] [Fresno handout](https://zimmer.csufresno.edu/~sasanr/Teaching-Material/SAD/Data-Flow-Diagramming/DFD%20Handout.pdf) |
+
+**Two lessons.** (1) The mechanical check is always **structural**: same item, compatible type, matching direction, same items on both ends and on the parent. (2) Conservation is a **physics** rule. It applies to material and energy. It does not apply to signals, which you can copy and drop.
+
+**Software analogies.**
+
+- **Typed interfaces, Liskov, design by contract:** a join is safe when the producer's guarantee (postcondition, output type) implies the consumer's need (precondition, input type). This is SysML's "target type same or more general". [U] Meyer, *OOSC* 2nd ed.
+- **Schema compatibility:** Confluent Schema Registry checks each new schema against old ones: BACKWARD (new reader reads old data; the default), FORWARD, FULL, and *_TRANSITIVE variants, for Avro, Protobuf and JSON Schema. [V] [Confluent](https://docs.confluent.io/platform/current/schema-registry/fundamentals/schema-evolution.html) Protobuf: never change or reuse a field number; reserve removed ones; only some type changes are wire-compatible. [V] [protobuf.dev](https://protobuf.dev/programming-guides/proto3/)
+- **Units as types:** F# checks units of measure at compile time; only values with the same unit add. [V] [F# docs](https://learn.microsoft.com/en-us/dotnet/fsharp/language-reference/units-of-measure) GNAT Ada uses the `Dimension_System` aspect (up to 7 base dimensions) for compile-time dimension checks. [V] [GNAT](https://gcc.gnu.org/onlinedocs/gnat_ugn/Performing-Dimensionality-Analysis-in-GNAT.html) Kennedy cites Mars Climate Orbiter (1999): a metric/imperial unit mismatch at an interface. [S] [Kennedy blog](https://learn.microsoft.com/en-us/archive/blogs/andrewkennedy/units-of-measure-in-f-part-one-introducing-units)
+
+**Link to the morphological box (4.4).** Ritchey's Cross-Consistency Assessment (CCA) judges each **pair** of values from two parameters: can they coexist? There are three types of constraint: **formal** (logical contradiction), **empirical** (judged impossible or very improbable), **normative** (ruled out by ethics, policy; label them, and judge them last). Zwicky used only yes/no. [V] [Ritchey 2015, AMG 4(2)](https://www.swemorph.com/pdf/amg-4-2-2015.pdf), [Ritchey GMA](https://www.swemorph.com/pdf/gma.pdf) First, CCA asks whether two parameters are **directly connected**. If not, skip the pair. A spurious direct link over-constrains the model and removes valid solutions. [V] same
+
+Ritchey does **not** use interfaces or flows as the basis for judgments. Judgments come from experts in a workshop, and his examples are policy models. A 2026 paper on selecting principles (Haddad and Seibel, DESIGN 2026) also takes cross-principle incompatibility as given input; it does not derive it from flows. [V] [Cambridge](https://www.cambridge.org/core/product/D32EF25172B762F9ED07C2BBFEC40DE0/core-reader) I found no method that derives CCA pairs from flow types. This part seems to be SE's own. It fits Ritchey well:
+
+- Two rows (function clusters) are **directly connected** if and only if a flow joins them. Other row pairs: no assessment.
+- For a connected pair, option a (row X) and option b (row Y) are a **formal** inconsistency if the type that a produces for flow f does not match the type that b accepts. Mark it X. Or keep it, and add an adapter function (a new enabling function; feed it back to chapter 3).
+- Empirical and normative pairs stay human judgments. Label each mark with its type.
+
+**Proposal for SE: the flow record.**
+
+| Field | Content | Example |
+|---|---|---|
+| id, name | Noun phrase | `fl-req-set`, "requirement set" |
+| kind | **A** (artefact), **S** (signal), **store**, or **control** | A |
+| type | Format and schema or template ref, with version | Markdown, template `req-set` v1; or JSON Schema `$id` |
+| unit, quantity kind | Only for numeric content | tokens, seconds, count |
+| producer | Function id or actor (one) | `fn-b.2` |
+| consumers | Function ids, actors or stores (one or more) | `fn-c.1`, person |
+| part of | Parent flow, for balancing (dictionary "=") | `fl-spec` |
+
+Option cells in 4.4 add, per boundary flow of their row: the type they produce or accept.
+
+**Mechanical checks that follow:**
+
+1. **No untyped flow:** every flow has kind and type; numeric content has a unit.
+2. **Type match at each join:** same kind; the consumer accepts the producer's type (same or more general; schema change at least BACKWARD-compatible); same unit and quantity kind, or an explicit convert function.
+3. **Kind rules:** a control is read, not transformed. An artefact (A) is not lost: each A input appears, changed, in an output or a store (weak conservation, after Stone & Wood). Signals are exempt.
+4. **Balancing between levels:** the child's boundary flows equal the parent's flows, or are declared parts of them (IDEF0 ICOM, DFD dictionary).
+5. **Interface derivation:** a flow that crosses two elements gives an interface with the same types (Capella DCOM_15–17).
+6. **Cross-consistency pairs for the box:** connected row pairs come from flows; formal X marks come from check 2 on option types. The person judges only the rest.
+
 ## 4. Criticism: when functional decomposition is redundant or harmful
 
 - **Parnas 1972**: decomposing by processing steps (a flowchart) gives worse modules than decomposing by **design decisions likely to change** (information hiding). The criticism is about **modules**, not about function analysis as such. [V] [Parnas PDF](https://www.cse.sc.edu/~mgv/csce590f20/ParnasCriteria.pdf), DOI 10.1145/361598.361623
@@ -204,8 +259,8 @@ Reasons:
 Proposed shape of 4.1:
 
 - **Step 1, black box:** the overall function of SE, with all boundary flows (actors in, artefacts out).
-- **Step 2, open the box:** functions as verb + object. Each has: id; trace to requirement(s) (zero allowed: enabling function); input flows (type A/S, producer); output flows (type A/S, consumer); stores read and written; controls; optional mechanism hint (no solution choice yet).
+- **Step 2, open the box:** functions as verb + object. Each has: id; trace to requirement(s) (zero allowed: enabling function); input flows; output flows; stores read and written; controls; optional mechanism hint (no solution choice yet). Each flow is a flow record (§3b): kind A/S/store/control, type, unit if numeric, producer, consumers, part of.
 - **Step 3, cluster:** group by flows into parents (fn-a, fn-a.b). These are the 4.4 rows.
-- **Validators:** every flow has a producer and a consumer (or an actor or store); each function passes the rule of change; children balance with the parent; every functional requirement has a function; report the renames ratio.
+- **Validators:** every flow has a producer and a consumer (or an actor or store); no untyped flow (kind and type; unit for numeric content); type match at each join (same kind, consumer accepts producer type, same unit); a control is not transformed and no artefact is lost; each function passes the rule of change; children balance with the parent, by flow or declared part; every functional requirement has a function; report the renames ratio. Hand on to 4.4: connected row pairs and formal X marks from type mismatches (§3b); hand on to chapter 5: interface types from crossing flows.
 - **Skip rule** (from §5): if most functions are renames, there are no enabling functions, no gaps and one likely element, write "4.1 skipped: functions equal requirements" and use the requirements (or open design decisions) as rows in 4.4.
 - When the "system" is a process (for example SE's own steps), use the §6 field list: functions = process steps, flows = artefacts and signals, plus controls and mechanisms, plus the consumer-and-no-substitute test per output.
