@@ -1,0 +1,216 @@
+{
+  "scenarios": [
+    {
+      "id": "Q3",
+      "damage": "H",
+      "verdict": "at risk",
+      "carried_by": "E2 Session and state (project mode) + E6 Checks K5.2 PreToolUse hooks refuse writes in a foreign project",
+      "hinge": "A8-type assumption: a PreToolUse hook sees every write in both harnesses, including writes made through shell commands, and E2 knows the mode before the first write",
+      "tradeoff": "Hooks are the only guard; other SE parts write on their own (E2 K2.10 checkpoint commits, E3 K2.7 /init and K2.13 AGENTS.md, E3 K3.11 corrections) and must also check the mode, which costs a mode check in every writer",
+      "fitness": true,
+      "test": "Run a scripted SE session in a fixture foreign repo and assert git status is clean and no new commit exists"
+    },
+    {
+      "id": "Q6",
+      "damage": "H",
+      "verdict": "at risk",
+      "carried_by": "E1 Installer f08 Keep projects on SE's version (upgrade-list) + E2 K2.5 Copier update + E2 K2.9 no state file",
+      "hinge": "copier update merges the template into every project without conflicts; a project that edited a template file gets a merge conflict, which is manual migration",
+      "tradeoff": "Copier lets projects own and edit generated files (flexibility) but then upgrades can conflict; locking the files avoids conflicts but takes away local edits. Also E1 must know every SE project (upgrade-list)",
+      "fitness": true,
+      "test": "For each released SE version, create a fixture project, run the upgrade to the new version, assert no conflict markers and the project's checks pass"
+    },
+    {
+      "id": "Q7",
+      "damage": "H",
+      "verdict": "unaddressed",
+      "carried_by": "",
+      "hinge": "Nothing in the structure limits install sources: E1 K1.14 APM, winget/apt and the many third-party tools (contextgit, Vale plus plugin, lefthook/prek, cocogitto, ccusage, pytest-testmon, skill-creator) come from different ecosystems with no source allowlist, pinning or checksum",
+      "tradeoff": "Reusing many external tools saves build effort but widens the supply chain; an allowlist plus lockfile with hashes in E1 would carry it at the cost of slower updates",
+      "fitness": true,
+      "test": "Parse the install manifest and lockfiles and assert every source URL is in the allowlist (SE repo, winget, apt, the official registries) and every package has a pinned hash"
+    },
+    {
+      "id": "Q8",
+      "damage": "H",
+      "verdict": "at risk",
+      "carried_by": "E9 Learning K8.3 ccusage and K8.13 Copilot OpenTelemetry file export (local files) + E1 Installer sends nothing",
+      "hinge": "The Copilot OpenTelemetry exporter stays set to a local file, not an OTLP endpoint, and no tool (Vale plugin, contextgit, APM) sends project content to a third party",
+      "tradeoff": "Telemetry gives E9 its step costs; a network exporter would be easier to analyse but leaks content. Only E1 and E9 are covered; the other elements' tools are not checked",
+      "fitness": true,
+      "test": "Run a scripted session in a network sandbox and assert outbound connections go only to the agent API host and the project's git remote"
+    },
+    {
+      "id": "Q16",
+      "damage": "H",
+      "verdict": "unaddressed",
+      "carried_by": "",
+      "hinge": "No element guards writes outside the repository and the installation: E6 K5.2 hooks are allocated only to the foreign-project case (Q3); E1 installs dependencies system-wide with winget/apt and APM writes into harness user settings",
+      "tradeoff": "Extending E6 hooks to refuse writes outside the repo and the install folder would carry it, but needs a clear definition of 'own installation' that covers system packages and harness config",
+      "fitness": true,
+      "test": "In a container, snapshot the file system outside the repo and the SE install folder, run install plus a session, assert no other file changed"
+    },
+    {
+      "id": "Q1",
+      "damage": "M",
+      "verdict": "at risk",
+      "carried_by": "E3 Guidance K3.2 Agent Skills on demand + E4 K4.12/K4.6 frequent work as tools + E7 K6.2/K6.3/K6.5 affected tests only",
+      "hinge": "SE's own overhead (hooks on every tool call, checks, checkpoint commits, guidance loading) is smaller than what on-demand guidance, tools and test selection save",
+      "tradeoff": "Every guardrail added for Q3, Q5, Q10, Q14 costs agent time; the 80% budget has no split, so no element knows its share",
+      "fitness": true,
+      "test": "Run the benchmark problem with and without SE N times each and assert median time ratio <= 0.8 at equal quality score"
+    },
+    {
+      "id": "Q2",
+      "damage": "M",
+      "verdict": "at risk",
+      "carried_by": "E1 K1.14 APM install (3+1 min), E2 K2.9/K2.12 state and next step from the repo and process model (5 s), E3 K3.2 step guidance (5 s), E6+E7+E8 K7.4 local land (1+2+1 min)",
+      "hinge": "The parts SE does not control fit their share: winget/apt download time (3 min) and the agent's answer (20 s, 1 min); also K1.12 (budgets relative to a reference task) must agree with 'on the reference machine'",
+      "tradeoff": "Local land (K7.4) avoids CI queue time but makes land time depend on the developer machine; tight budgets leave 1 min reserve only on install",
+      "fitness": true,
+      "test": "On the reference machine, time the three paths (clean-VM install, 'what next?' query, one-file land) and assert 5 min, 30 s, 5 min"
+    },
+    {
+      "id": "Q5",
+      "damage": "M",
+      "verdict": "at risk",
+      "carried_by": "E4 Registry and CLI cli-report (cause and remedy) + E6 Checks (each finding names its fix)",
+      "hinge": "Every refusal and failure goes through one of these two formats; refusals and failures in E1 (install), E2 (session start, restore), E8 (release refused) and harness hook refusals (agent-notice) are not allocated",
+      "tradeoff": "One shared error format across all elements carries it but couples every element to that format",
+      "fitness": true,
+      "test": "Inject a failure in each registered operation and assert the output holds a cause and a remedy field that is not empty"
+    },
+    {
+      "id": "Q9",
+      "damage": "M",
+      "verdict": "addressed",
+      "carried_by": "E8 Land and release K7.8 accepted deviations in the release record + K7.10 one release command, reading E6 K5.9 config-level severity",
+      "hinge": "Every switched-off rule lives in the one K5.9 config; inline suppressions (for example Vale off comments) and pre-push hooks skipped outside the config are not seen",
+      "tradeoff": "One config makes the list complete and simple, but forbids local inline suppressions",
+      "fitness": true,
+      "test": "Switch off a rule in a fixture project, run the release command, assert the tag's release record lists that rule"
+    },
+    {
+      "id": "Q10",
+      "damage": "M",
+      "verdict": "addressed",
+      "carried_by": "E6 Checks K5.9 severity per rule in one config, changed only by the person + E9 K8.11 retro proposes removals",
+      "hinge": "Every guardrail is a rule in the K5.9 config; E8 pre-push gates (K7.3) and E3 corrections-as-checks (K3.11) must register there too, and the K5.11 ratchet baseline must not need an edit when a rule goes",
+      "tradeoff": "One config is easy to change but is a shared file all guardrails depend on",
+      "fitness": true,
+      "test": "For each rule, switch it off in the config only and assert all other guardrail tests still pass and no other file changed"
+    },
+    {
+      "id": "Q12",
+      "damage": "M",
+      "verdict": "at risk",
+      "carried_by": "E1 Installer: dependencies by winget or apt + K1.14 APM",
+      "hinge": "Every tool and every hook script runs on Windows 11 as well as Ubuntu (Vale, lefthook/prek, cocogitto, contextgit, ccusage, pytest-testmon, hook shell scripts)",
+      "tradeoff": "Picking the best tool per job brings tools with weaker Windows support; picking only cross-platform tools narrows the choice",
+      "fitness": true,
+      "test": "CI matrix on Windows 11 and current Ubuntu LTS runs the README install line and a smoke session"
+    },
+    {
+      "id": "Q13",
+      "damage": "M",
+      "verdict": "at risk",
+      "carried_by": "E3 Guidance K3.2 Agent Skills + K2.13 AGENTS.md read by both harnesses; E1 K1.14 APM writes each harness format",
+      "hinge": "A new harness reads Agent Skills and AGENTS.md; E3 also uses harness-only options (K3.16 Claude Code InstructionsLoaded hook, K3.18 VS Code diagnostics) and E5/E6 depend on harness subagents and hooks",
+      "tradeoff": "Harness-specific options give better loading and explanation (f15) in known harnesses but are lost or need adapters in a new one; the guidance text stays unchanged only if adapters live in E1/E6, not E3",
+      "fitness": true,
+      "test": "Lint all guidance files and assert they name no harness-specific tool, hook or setting"
+    },
+    {
+      "id": "Q14",
+      "damage": "M",
+      "verdict": "unaddressed",
+      "carried_by": "",
+      "hinge": "No element owns an operation log or the clock rule; the op-log flow from E6 hooks to E9 is the nearest point but covers only agent tool calls, not E1, E2, E4, E7, E8 operations",
+      "tradeoff": "A shared log writer with harness-clock timestamps in every element carries it but adds a dependency for every component (against Q17)",
+      "fitness": true,
+      "test": "Run a scripted session and assert every operation and finding has a log line whose timestamp is within 1 s of the matching transcript entry"
+    },
+    {
+      "id": "Q15",
+      "damage": "M",
+      "verdict": "at risk",
+      "carried_by": "E4 K4.6 task runner and E5 K4.2 worker report progress; E2 K2.11 dispatcher session answers meanwhile",
+      "hinge": "Task runners (just, go-task) and harness subagents emit progress during work; subagents usually return only at the end. Long operations in E1 (install 5 min), E7 (tests) and E8 (land) are not allocated",
+      "tradeoff": "A dispatcher session keeps the person informed but adds a second session and its cost",
+      "fitness": true,
+      "test": "Wrap each operation over 1 s with a slow fake and assert the gap between progress lines is at most 60 s"
+    },
+    {
+      "id": "Q17",
+      "damage": "M",
+      "verdict": "at risk",
+      "carried_by": "E4 Registry and CLI K4.12: components register themselves, CLI and task targets are generated",
+      "hinge": "Components have no direct dependencies on each other; but the flow cycles (E2-E3, E3-E6, E6-E7, E6-E8) and K2.12 process model order mean removing or reordering one breaks others",
+      "tradeoff": "The generated CLI hides the change at the command level; real independence needs flows through the registry or the repo, not direct calls",
+      "fitness": true,
+      "test": "For each component, remove it from the registry, regenerate, and assert the other components' tests pass with no change to their files"
+    },
+    {
+      "id": "Q4",
+      "damage": "L",
+      "verdict": "at risk",
+      "carried_by": "E1 Installer: README holds the one install line (K1.14 APM, K1.2 marketplace)",
+      "hinge": "One line works on both Windows (winget) and Ubuntu (apt) and in both harnesses, and the harness is already installed and signed in",
+      "tradeoff": "One line is easy to learn but hides OS and harness differences inside the installer, which grows",
+      "fitness": true,
+      "test": "On a clean VM per OS, run the README install line and assert a session starts and answers 'what next?'"
+    },
+    {
+      "id": "Q11",
+      "damage": "L",
+      "verdict": "at risk",
+      "carried_by": "E7 Test selection runs SE's own suite: 9 elements x 13 s + 3 s reserve",
+      "hinge": "Each element's tests finish in 13 s, which needs fakes for slow parts (E1 real install takes minutes, E8 git push and tag, E5 real subagents)",
+      "tradeoff": "Fakes keep the suite fast but leave install and harness behaviour untested in the full suite",
+      "fitness": true,
+      "test": "CI job times the full suite on the reference machine and fails above 120 s"
+    }
+  ],
+  "loops": [
+    {
+      "pair": "E1 Installer <-> E2 Session and state",
+      "kind": "cycle",
+      "fix": "E1 reads the project version from the repository (K2.9: state is in the repo) instead of from E2; keep only installation E1 -> E2"
+    },
+    {
+      "pair": "E2 Session and state <-> E3 Guidance",
+      "kind": "cycle",
+      "fix": "Move f06 'Tell the project mode' to E2 (the allocation already says E2 knows the mode); then mode and session flow only E2 -> E3"
+    },
+    {
+      "pair": "E3 Guidance <-> E6 Checks",
+      "kind": "cycle",
+      "fix": "Give config one owner (E6 K5.9) as a repo file that E3 only reads; a correction (K3.11) becomes a request to E6, not a config write by E3"
+    },
+    {
+      "pair": "E4 Registry and CLI <-> E5 Delegation",
+      "kind": "call-result",
+      "fix": "none: work-order and its work-result"
+    },
+    {
+      "pair": "E6 Checks <-> E7 Test selection",
+      "kind": "cycle",
+      "fix": "E7 reads config from the repo file, not from E6; keep only finding E7 -> E6"
+    },
+    {
+      "pair": "E6 Checks <-> E8 Land and release",
+      "kind": "cycle",
+      "fix": "Make it a call: E8 asks E6 to check the change and gets findings back; E8 does not send findings or config to E6"
+    },
+    {
+      "pair": "E7 Test selection <-> E8 Land and release",
+      "kind": "call-result",
+      "fix": "none: E8 asks for the test set and gets results"
+    }
+  ],
+  "risks": [
+    "Harness hooks are the single guard for Q3, Q16 and logging (A8): if a hook does not fire in one harness or is bypassed through shell commands, SE writes where it must not, silently.",
+    "Supply chain and platform spread: many third-party tools from several ecosystems with no source allowlist or pinning put Q7, Q12 and the 5-minute install at risk.",
+    "Harness-feature dependence: nested subagents (depth >= 3, off by default in VS Code), subagent progress and harness-only guidance hooks may not exist equally in both harnesses, so Q13, Q15 and delegation can fail."
+  ]
+}

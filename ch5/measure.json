@@ -37,6 +37,7 @@
   "E2 Session and state": {
    "functions": [
     "f05",
+    "f06",
     "f07",
     "f09",
     "f10",
@@ -44,10 +45,10 @@
     "f18"
    ],
    "crossing": [
+    "house-rules",
     "installation",
     "mode",
     "repo",
-    "session",
     "state",
     "step-done"
    ],
@@ -62,7 +63,7 @@
     "session-start",
     "state-report"
    ],
-   "depth": 0.4,
+   "depth": 0.47,
    "untyped": [],
    "options": [
     "K2.2",
@@ -75,7 +76,6 @@
   },
   "E3 Guidance": {
    "functions": [
-    "f06",
     "f12",
     "f13",
     "f14",
@@ -84,10 +84,9 @@
    "crossing": [
     "config",
     "decisions",
+    "house-rules",
     "installation",
     "mode",
-    "repo",
-    "session",
     "step-context"
    ],
    "boundary": [
@@ -98,7 +97,7 @@
     "go",
     "question"
    ],
-   "depth": 0.38,
+   "depth": 0.33,
    "untyped": [],
    "options": [
     "K3.12",
@@ -289,28 +288,8 @@
  },
  "loops": [
   [
-   "E1 Installer",
-   "E2 Session and state"
-  ],
-  [
-   "E2 Session and state",
-   "E3 Guidance"
-  ],
-  [
-   "E3 Guidance",
-   "E6 Checks"
-  ],
-  [
    "E4 Registry and CLI",
    "E5 Delegation"
-  ],
-  [
-   "E6 Checks",
-   "E7 Test selection"
-  ],
-  [
-   "E6 Checks",
-   "E8 Land and release"
   ],
   [
    "E7 Test selection",
@@ -319,17 +298,14 @@
  ],
  "edges": {
   "E1 Installer": [
-   "E2 Session and state",
    "E7 Test selection"
   ],
   "E2 Session and state": [
-   "E1 Installer",
-   "E3 Guidance"
+   "E3 Guidance",
+   "E6 Checks"
   ],
   "E3 Guidance": [
-   "E2 Session and state",
-   "E4 Registry and CLI",
-   "E6 Checks"
+   "E4 Registry and CLI"
   ],
   "E4 Registry and CLI": [
    "E2 Session and state",
@@ -342,9 +318,6 @@
    "E4 Registry and CLI"
   ],
   "E6 Checks": [
-   "E3 Guidance",
-   "E7 Test selection",
-   "E8 Land and release",
    "E9 Learning"
   ],
   "E7 Test selection": [
@@ -358,27 +331,19 @@
   ]
  },
  "via": {
-  "E1 Installer|E2 Session and state": [
-   "state"
-  ],
   "E1 Installer|E7 Test selection": [
    "perf-factor"
   ],
-  "E2 Session and state|E1 Installer": [
-   "state"
-  ],
   "E2 Session and state|E3 Guidance": [
-   "session"
+   "house-rules",
+   "mode"
   ],
-  "E3 Guidance|E2 Session and state": [
+  "E2 Session and state|E6 Checks": [
    "mode"
   ],
   "E3 Guidance|E4 Registry and CLI": [
    "decisions",
    "step-context"
-  ],
-  "E3 Guidance|E6 Checks": [
-   "mode"
   ],
   "E4 Registry and CLI|E2 Session and state": [
    "step-done"
@@ -398,19 +363,7 @@
   "E5 Delegation|E4 Registry and CLI": [
    "work-result"
   ],
-  "E6 Checks|E3 Guidance": [
-   "config"
-  ],
-  "E6 Checks|E7 Test selection": [
-   "config"
-  ],
-  "E6 Checks|E8 Land and release": [
-   "config",
-   "findings"
-  ],
   "E6 Checks|E9 Learning": [
-   "config",
-   "findings",
    "op-log"
   ],
   "E7 Test selection|E6 Checks": [

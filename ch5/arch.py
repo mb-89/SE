@@ -20,6 +20,8 @@ hand = json.load(open(C4 + 'option_functions.json'))
 reqs = json.load(open(C4 + 'ch3.json'))['reqs']
 cover = coverage(F, O, hand)
 BUS = {b['store'] for b in json.load(open(C4 + 'step41.out.json'))['bus']}  # shared stores: every element touches them
+# stores the decisions keep as repository files (DEC3 state from the repo, DEC6 config and ratchet file): read from the repository, so no element-to-element flow
+BUS |= {'state', 'config', 'findings'}
 
 def line(name):
     if name == 'W':

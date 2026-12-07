@@ -108,5 +108,29 @@
   ],
   "why": "usage data stays in local files (ccusage, Copilot OpenTelemetry file export); the installer sends nothing",
   "budget": null
+ },
+ "Q7": {
+  "on": [
+   "E1 Installer"
+  ],
+  "why": "the installer takes only SE's own repository and official sources (winget, apt, PyPI, Scoop, npm, crates.io) and refuses any other; the APM lockfile pins commit and SHA-256 per file and `apm install --frozen` refuses drift; the curl | sh routes are pruned",
+  "budget": null
+ },
+ "Q16": {
+  "on": [
+   "E6 Checks",
+   "E1 Installer"
+  ],
+  "why": "a path guard in the tool hooks refuses a write or a shell command that targets a path outside the installation and the repository, in every project; the installer writes harness settings only after the person confirms (f01 confirm)",
+  "budget": null
+ },
+ "Q14": {
+  "on": [
+   "E9 Learning",
+   "E4 Registry and CLI",
+   "E6 Checks"
+  ],
+  "why": "E9 owns one operation log in the installation; the CLI logs each command and the hooks log each tool call and finding, each line with an ISO 8601 UTC timestamp from the system clock, the clock the harness transcript uses",
+  "budget": null
  }
 }
