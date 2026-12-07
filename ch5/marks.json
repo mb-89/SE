@@ -236,7 +236,7 @@
  "doubts": [
   {
    "candidate": "L1",
-   "claim": "C1 needs three tiers on harness subagents (K4.2), so an integrator subagent must start worker subagents; Claude Code docs say subagents cannot spawn subagents (https://platform.claude.com/docs/en/agent-sdk/subagents), nesting is only reported since v2.1.172 with bugs (https://github.com/anthropics/claude-code/issues/61993), and Copilot nesting is not checked. If false, a veto or Delegation -1.",
+   "claim": "RESOLVED by spike: nested subagents ran four levels in Claude Code 2.1.337 with CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH=3, and Copilot CLI allows depth 4 by default. Left: SE must set that variable in Claude Code. No mark changes, because L1, L2 and L4 Delegation +1 already assumed nesting works. Was: C1 needs three tiers on harness subagents (K4.2), so an integrator subagent must start worker subagents; Claude Code docs say subagents cannot spawn subagents (https://platform.claude.com/docs/en/agent-sdk/subagents), nesting is only reported since v2.1.172 with bugs (https://github.com/anthropics/claude-code/issues/61993), and Copilot nesting is not checked. If false, a veto or Delegation -1.",
    "marks": [
     "Delegation"
    ]
@@ -320,7 +320,7 @@
   },
   {
    "candidate": "L2",
-   "claim": "Same nested-subagent question as L1 for C1's three tiers.",
+   "claim": "RESOLVED by spike: nested subagents ran four levels in Claude Code 2.1.337 with CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH=3, and Copilot CLI allows depth 4 by default. Left: SE must set that variable in Claude Code. No mark changes, because L1, L2 and L4 Delegation +1 already assumed nesting works. Was: Same nested-subagent question as L1 for C1's three tiers.",
    "marks": [
     "Delegation"
    ]

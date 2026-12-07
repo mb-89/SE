@@ -1,0 +1,506 @@
+{
+ "elements": {
+  "E1 Installer": {
+   "functions": [
+    "f01",
+    "f02",
+    "f03",
+    "f04",
+    "f08"
+   ],
+   "crossing": [
+    "installation",
+    "perf-factor",
+    "repo",
+    "state"
+   ],
+   "boundary": [
+    "confirm",
+    "harness-entry",
+    "install-cmd",
+    "install-report",
+    "package",
+    "se-release",
+    "uninstall-cmd",
+    "upgrade-list"
+   ],
+   "depth": 0.42,
+   "untyped": [],
+   "options": [
+    "K1.1",
+    "K1.2",
+    "K1.3",
+    "K1.12",
+    "K1.14"
+   ]
+  },
+  "E2 Session and state": {
+   "functions": [
+    "f05",
+    "f07",
+    "f09",
+    "f10",
+    "f11",
+    "f18"
+   ],
+   "crossing": [
+    "installation",
+    "mode",
+    "repo",
+    "session",
+    "state",
+    "step-done"
+   ],
+   "boundary": [
+    "identity",
+    "message",
+    "next-q",
+    "problem",
+    "proposal",
+    "remote-repo",
+    "reply",
+    "session-start",
+    "state-report"
+   ],
+   "depth": 0.4,
+   "untyped": [],
+   "options": [
+    "K2.2",
+    "K2.9",
+    "K2.10",
+    "K2.11",
+    "K2.5",
+    "K2.12"
+   ]
+  },
+  "E3 Guidance": {
+   "functions": [
+    "f06",
+    "f12",
+    "f13",
+    "f14",
+    "f15"
+   ],
+   "crossing": [
+    "config",
+    "decisions",
+    "installation",
+    "mode",
+    "repo",
+    "session",
+    "step-context"
+   ],
+   "boundary": [
+    "answer",
+    "correction",
+    "explain-q",
+    "explanation",
+    "go",
+    "question"
+   ],
+   "depth": 0.38,
+   "untyped": [],
+   "options": [
+    "K3.12",
+    "K3.16",
+    "K3.18",
+    "K3.21",
+    "K3.2",
+    "K3.5",
+    "K3.11",
+    "K2.7",
+    "K2.13"
+   ]
+  },
+  "E4 Registry and CLI": {
+   "functions": [
+    "f16",
+    "f19",
+    "f36"
+   ],
+   "crossing": [
+    "decisions",
+    "installation",
+    "land-q",
+    "repo",
+    "step-context",
+    "step-done",
+    "step-output",
+    "test-q",
+    "work-order",
+    "work-result"
+   ],
+   "boundary": [
+    "cli-cmd",
+    "cli-report"
+   ],
+   "depth": 0.25,
+   "untyped": [],
+   "options": [
+    "K4.12",
+    "K4.6",
+    "K4.11",
+    "K4.10"
+   ]
+  },
+  "E5 Delegation": {
+   "functions": [
+    "f17"
+   ],
+   "crossing": [
+    "work-order",
+    "work-result"
+   ],
+   "boundary": [],
+   "depth": 0.5,
+   "untyped": [],
+   "options": [
+    "K4.2"
+   ]
+  },
+  "E6 Checks": {
+   "functions": [
+    "f20",
+    "f21",
+    "f22",
+    "f23",
+    "f24",
+    "f27"
+   ],
+   "crossing": [
+    "config",
+    "finding",
+    "findings",
+    "installation",
+    "mode",
+    "op-log",
+    "repo",
+    "step-output"
+   ],
+   "boundary": [
+    "agent-action",
+    "agent-notice",
+    "switch-q",
+    "trace"
+   ],
+   "depth": 0.5,
+   "untyped": [],
+   "options": [
+    "K5.17",
+    "K5.2",
+    "K5.3",
+    "K5.9",
+    "K5.11"
+   ]
+  },
+  "E7 Test selection": {
+   "functions": [
+    "f25",
+    "f26"
+   ],
+   "crossing": [
+    "config",
+    "finding",
+    "perf-factor",
+    "repo",
+    "results",
+    "test-q",
+    "test-set"
+   ],
+   "boundary": [],
+   "depth": 0.29,
+   "untyped": [],
+   "options": [
+    "K6.2",
+    "K6.3",
+    "K6.5",
+    "K6.8",
+    "K6.6"
+   ]
+  },
+  "E8 Land and release": {
+   "functions": [
+    "f28",
+    "f29",
+    "f30"
+   ],
+   "crossing": [
+    "config",
+    "finding",
+    "findings",
+    "installation",
+    "land-q",
+    "landing",
+    "overhaul-due",
+    "repo",
+    "results",
+    "test-set"
+   ],
+   "boundary": [
+    "release-ok",
+    "release-q",
+    "release-report",
+    "tag"
+   ],
+   "depth": 0.21,
+   "untyped": [],
+   "options": [
+    "K7.3",
+    "K7.4",
+    "K7.5",
+    "K7.8",
+    "K7.10"
+   ]
+  },
+  "E9 Learning": {
+   "functions": [
+    "f31",
+    "f32",
+    "f33",
+    "f34",
+    "f35"
+   ],
+   "crossing": [
+    "config",
+    "findings",
+    "installation",
+    "landing",
+    "op-log",
+    "overhaul-due",
+    "repo"
+   ],
+   "boundary": [
+    "accept",
+    "agent-log",
+    "overhaul",
+    "retro",
+    "tool-proposal"
+   ],
+   "depth": 0.42,
+   "untyped": [],
+   "options": [
+    "K8.13",
+    "K8.3",
+    "K8.9",
+    "K8.11",
+    "K8.7"
+   ]
+  }
+ },
+ "loops": [
+  [
+   "E1 Installer",
+   "E2 Session and state"
+  ],
+  [
+   "E2 Session and state",
+   "E3 Guidance"
+  ],
+  [
+   "E3 Guidance",
+   "E6 Checks"
+  ],
+  [
+   "E4 Registry and CLI",
+   "E5 Delegation"
+  ],
+  [
+   "E6 Checks",
+   "E7 Test selection"
+  ],
+  [
+   "E6 Checks",
+   "E8 Land and release"
+  ],
+  [
+   "E7 Test selection",
+   "E8 Land and release"
+  ]
+ ],
+ "edges": {
+  "E1 Installer": [
+   "E2 Session and state",
+   "E7 Test selection"
+  ],
+  "E2 Session and state": [
+   "E1 Installer",
+   "E3 Guidance"
+  ],
+  "E3 Guidance": [
+   "E2 Session and state",
+   "E4 Registry and CLI",
+   "E6 Checks"
+  ],
+  "E4 Registry and CLI": [
+   "E2 Session and state",
+   "E5 Delegation",
+   "E6 Checks",
+   "E7 Test selection",
+   "E8 Land and release"
+  ],
+  "E5 Delegation": [
+   "E4 Registry and CLI"
+  ],
+  "E6 Checks": [
+   "E3 Guidance",
+   "E7 Test selection",
+   "E8 Land and release",
+   "E9 Learning"
+  ],
+  "E7 Test selection": [
+   "E6 Checks",
+   "E8 Land and release"
+  ],
+  "E8 Land and release": [
+   "E6 Checks",
+   "E7 Test selection",
+   "E9 Learning"
+  ]
+ },
+ "via": {
+  "E1 Installer|E2 Session and state": [
+   "state"
+  ],
+  "E1 Installer|E7 Test selection": [
+   "perf-factor"
+  ],
+  "E2 Session and state|E1 Installer": [
+   "state"
+  ],
+  "E2 Session and state|E3 Guidance": [
+   "session"
+  ],
+  "E3 Guidance|E2 Session and state": [
+   "mode"
+  ],
+  "E3 Guidance|E4 Registry and CLI": [
+   "decisions",
+   "step-context"
+  ],
+  "E3 Guidance|E6 Checks": [
+   "mode"
+  ],
+  "E4 Registry and CLI|E2 Session and state": [
+   "step-done"
+  ],
+  "E4 Registry and CLI|E5 Delegation": [
+   "work-order"
+  ],
+  "E4 Registry and CLI|E6 Checks": [
+   "step-output"
+  ],
+  "E4 Registry and CLI|E7 Test selection": [
+   "test-q"
+  ],
+  "E4 Registry and CLI|E8 Land and release": [
+   "land-q"
+  ],
+  "E5 Delegation|E4 Registry and CLI": [
+   "work-result"
+  ],
+  "E6 Checks|E3 Guidance": [
+   "config"
+  ],
+  "E6 Checks|E7 Test selection": [
+   "config"
+  ],
+  "E6 Checks|E8 Land and release": [
+   "config",
+   "findings"
+  ],
+  "E6 Checks|E9 Learning": [
+   "config",
+   "findings",
+   "op-log"
+  ],
+  "E7 Test selection|E6 Checks": [
+   "finding"
+  ],
+  "E7 Test selection|E8 Land and release": [
+   "results"
+  ],
+  "E8 Land and release|E6 Checks": [
+   "finding"
+  ],
+  "E8 Land and release|E7 Test selection": [
+   "test-set"
+  ],
+  "E8 Land and release|E9 Learning": [
+   "landing",
+   "overhaul-due"
+  ]
+ },
+ "functions_unallocated": [],
+ "functions_shared": {},
+ "requirements": {
+  "functional": 34,
+  "functional_reached": [
+   "F1",
+   "F10",
+   "F11",
+   "F12",
+   "F13",
+   "F14",
+   "F15",
+   "F16",
+   "F17",
+   "F18",
+   "F19",
+   "F2",
+   "F20",
+   "F21",
+   "F22",
+   "F23",
+   "F24",
+   "F25",
+   "F26",
+   "F27",
+   "F28",
+   "F29",
+   "F3",
+   "F30",
+   "F31",
+   "F32",
+   "F33",
+   "F34",
+   "F4",
+   "F5",
+   "F6",
+   "F7",
+   "F8",
+   "F9"
+  ],
+  "functional_not_reached": [],
+  "other_reached_by_function": [
+   "C1",
+   "C2",
+   "C3",
+   "C4",
+   "C5",
+   "C6",
+   "C7",
+   "IF1",
+   "IF2",
+   "IF3",
+   "Q12",
+   "Q14",
+   "Q16",
+   "Q6",
+   "Q7",
+   "Q9"
+  ],
+  "other_to_allocate": [
+   "Q1",
+   "Q10",
+   "Q11",
+   "Q13",
+   "Q15",
+   "Q17",
+   "Q2",
+   "Q3",
+   "Q4",
+   "Q5",
+   "Q8"
+  ]
+ }
+}

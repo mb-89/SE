@@ -1,0 +1,117 @@
+{
+ "name": "W Harness-native with grafts (declared winner)",
+ "line": [
+  "K2.13",
+  "K3.12",
+  "K3.16",
+  "K3.18",
+  "K3.21",
+  "K5.17",
+  "K8.13",
+  "K1.1",
+  "K1.2",
+  "K1.3",
+  "K1.12",
+  "K2.2",
+  "K2.9",
+  "K2.10",
+  "K2.11",
+  "K3.2",
+  "K3.5",
+  "K3.11",
+  "K4.2",
+  "K4.6",
+  "K5.2",
+  "K5.3",
+  "K5.9",
+  "K5.11",
+  "K6.2",
+  "K6.3",
+  "K6.5",
+  "K6.8",
+  "K6.6",
+  "K7.3",
+  "K7.4",
+  "K7.5",
+  "K7.8",
+  "K8.3",
+  "K8.9",
+  "K8.11",
+  "K2.7",
+  "K2.5",
+  "K2.12",
+  "K7.10",
+  "K8.7",
+  "K4.12",
+  "K1.14",
+  "K4.10",
+  "K4.11"
+ ],
+ "grafts": {
+  "kept": {
+   "G1": "K4.11 steps as build targets and K4.10 scaffold first: Tools and Without an agent +1 each; shipped patterns",
+   "G4": "K1.14 Microsoft APM in place of K1.13: Harness portability and State and recovery +1 each; APM writes hooks, rules, agents, skills and MCP for both harnesses, installs by pip, WinGet or Scoop, release 0.39.4 of 2 Dec 2026"
+  },
+  "dropped": {
+   "G2": "K4.4 MCP tool runner: no mark changes; MCP schemas may load into every session",
+   "G3": "K5.13 Vectimus: beta, last release July 2026, Copilot surface unclear; with G4 in, Harness portability is already +2"
+  }
+ },
+ "marks": {
+  "Speed": {
+   "mark": 1,
+   "because": "K6.2 testmon, K6.3 Go test cache and K6.5 Jest select tests by documented dependency data, and K6.8 runs them in the background, so landings (K7.3, K7.4) wait less than L0's slow test door and integrator (K6.1, K7.1).",
+   "basis": "sourced"
+  },
+  "Guidance": {
+   "mark": 2,
+   "because": "K3.2 Agent Skills and K3.12 path-scoped rules load guidance only when needed, K3.21 with K3.16/K3.18 shows what loaded and why, and K3.11 turns each correction into a check; L0 keeps no corrections and explains nothing.",
+   "basis": "guessed"
+  },
+  "Guardrails": {
+   "mark": 1,
+   "because": "K5.2 tool hooks can deny a call in both harnesses, K5.11 ratchet and K5.9 severity give warnings while working, and K7.4 checks the merged tree before push. Hooks: https://code.claude.com/docs/en/hooks and https://docs.github.com/en/copilot/reference/hooks-reference document a deny decision before a tool call. `--no-verify` can still skip the K7.3 gate.",
+   "basis": "sourced"
+  },
+  "Lean output": {
+   "mark": 1,
+   "because": "K5.17 contextgit traces requirements to design, code and tests, and K5.3 Vale checks prose rules; L0 has no trace or prose review.",
+   "basis": "guessed"
+  },
+  "Tools": {
+   "mark": 2,
+   "because": "G1: K4.10 writes each output's frame (template plus ids) and K4.11 reruns a step only when its inputs change, so the agent spends almost no time or tokens on boilerplate, on top of L1's K4.6, K2.12, K7.10 and K8.9.",
+   "basis": "guessed"
+  },
+  "Removable rules": {
+   "mark": 1,
+   "because": "K5.9 severity per rule in config, K3.11 one check per correction and K8.11 removal proposal in each retro make a removal one entry; K7.8 records switched-off rules in the tag.",
+   "basis": "guessed"
+  },
+  "Harness portability": {
+   "mark": 2,
+   "because": "G4: K1.14 APM writes each harness's own format from one apm.yml with targets [copilot, claude] and more harnesses (https://microsoft.github.io/apm/consumer/choose-harnesses/), so the open doubt that Claude Code reads K1.13 goes and a new harness is a new target, not a guidance change.",
+   "basis": "sourced"
+  },
+  "Modularity": {
+   "mark": 1,
+   "because": "Skills are separate folders in one plugin (K3.2) and K4.12 generates the CLI from a component registry, so a new component touches no other.",
+   "basis": "guessed"
+  },
+  "Delegation": {
+   "mark": 1,
+   "because": "K2.11 dispatcher session keeps the main session free to answer (F19) while K4.2 harness subagents work; context passes through the repository (K2.9, K2.10).",
+   "basis": "guessed"
+  },
+  "State and recovery": {
+   "mark": 2,
+   "because": "G4: K1.14's lockfile pins each dependency, SE included, by commit and SHA-256, so each project records its SE version (F18) and L0's 24 majors without a pin stop; this adds to L1's checkpoints (K2.10) and local gate (K7.3, K7.4).",
+   "basis": "guessed"
+  },
+  "Without an agent": {
+   "mark": 2,
+   "because": "G1: Each step is a build target (K4.11) that a person runs from the command line, and K4.10 gives the frame to fill by hand, so a person can do each step without an agent; K4.12 already gives each tool a command.",
+   "basis": "guessed"
+  }
+ }
+}
