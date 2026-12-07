@@ -22,6 +22,8 @@ cover = coverage(F, O, hand)
 BUS = {b['store'] for b in json.load(open(C4 + 'step41.out.json'))['bus']}  # shared stores: every element touches them
 
 def line(name):
+    if name == 'W':
+        w = json.load(open(C5 + 'winner.json')); return w['name'], w['line']
     m = [k for k in d4['lines'] if k.startswith(name)]
     if len(m) != 1: raise SystemExit(f'winner {name}: matches {m}')
     return m[0], d4['lines'][m[0]]

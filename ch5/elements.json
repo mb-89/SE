@@ -1,0 +1,118 @@
+{
+ "elements": {
+  "E1 Installer": {
+   "options": [
+    "K1.1",
+    "K1.2",
+    "K1.3",
+    "K1.12",
+    "K1.14"
+   ],
+   "driver": "change rate: install changes with harness releases, not with the method",
+   "functions": [
+    "f01",
+    "f02",
+    "f03",
+    "f04",
+    "f08"
+   ]
+  },
+  "E2 Session and state": {
+   "options": [
+    "K2.2",
+    "K2.9",
+    "K2.10",
+    "K2.11",
+    "K2.5",
+    "K2.12"
+   ],
+   "driver": "hides one decision: where state lives (repository, checkpoint commits)",
+   "functions": [
+    "f05",
+    "f07",
+    "f09",
+    "f10",
+    "f11",
+    "f18"
+   ],
+   "move": "f08 to E1 (the APM lock pins the version), f16 to E4 (the step runner); f11 stays here (next step from the process model)"
+  },
+  "E3 Guidance": {
+   "options": [
+    "K3.12",
+    "K3.16",
+    "K3.18",
+    "K3.21",
+    "K3.2",
+    "K3.5",
+    "K3.11",
+    "K2.7",
+    "K2.13"
+   ],
+   "driver": "hides one decision: the guidance format (skills, rules, AGENTS.md); moved K2.7 and K2.13 here because both write house rules, which are guidance"
+  },
+  "E4 Registry and CLI": {
+   "options": [
+    "K4.12",
+    "K4.6",
+    "K4.11",
+    "K4.10"
+   ],
+   "driver": "exchangeable: the component registry generates the CLI and task targets (Q17, F34)",
+   "functions": [
+    "f16",
+    "f19",
+    "f36"
+   ]
+  },
+  "E5 Delegation": {
+   "options": [
+    "K4.2"
+   ],
+   "driver": "split from step work: depends on the harness subagent feature and its depth setting, which change at the harness pace",
+   "functions": [
+    "f17"
+   ]
+  },
+  "E6 Checks": {
+   "options": [
+    "K5.17",
+    "K5.2",
+    "K5.3",
+    "K5.9",
+    "K5.11"
+   ],
+   "driver": "tested alone: each check has a deterministic input and finding"
+  },
+  "E7 Test selection": {
+   "options": [
+    "K6.2",
+    "K6.3",
+    "K6.5",
+    "K6.8",
+    "K6.6"
+   ],
+   "driver": "tested alone; one adapter per language"
+  },
+  "E8 Land and release": {
+   "options": [
+    "K7.3",
+    "K7.4",
+    "K7.5",
+    "K7.8",
+    "K7.10"
+   ],
+   "driver": "hides one decision: what lands on main"
+  },
+  "E9 Learning": {
+   "options": [
+    "K8.13",
+    "K8.3",
+    "K8.9",
+    "K8.11",
+    "K8.7"
+   ],
+   "driver": "change rate: retro methods change after each retro"
+  }
+ }
+}

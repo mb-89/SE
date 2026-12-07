@@ -1,0 +1,112 @@
+{
+ "Q1": {
+  "on": [
+   "E3 Guidance",
+   "E4 Registry and CLI",
+   "E7 Test selection"
+  ],
+  "why": "guidance loads on demand; frequent work runs as tools; tests run only where affected",
+  "budget": "ratio, not split: at most 80% of a plain agent's time on the benchmark"
+ },
+ "Q2": {
+  "on": [
+   "E1 Installer",
+   "E2 Session and state",
+   "E3 Guidance",
+   "E6 Checks",
+   "E7 Test selection",
+   "E8 Land and release"
+  ],
+  "why": "the three timed paths cross these elements",
+  "budget": {
+   "install 5 min": {
+    "E1 Installer: dependencies by winget or apt": "3 min",
+    "E1 Installer: APM install and plugin register": "1 min",
+    "reserve": "1 min"
+   },
+   "next step 30 s": {
+    "E2 Session and state: read state and the process model": "5 s",
+    "E3 Guidance: load the step guidance": "5 s",
+    "the agent's answer": "20 s"
+   },
+   "land 5 min": {
+    "E6 Checks: checks on the change": "1 min",
+    "E7 Test selection: selected tests": "2 min",
+    "E8 Land and release: merge, gate, push": "1 min",
+    "the agent's request and reply": "1 min"
+   }
+  }
+ },
+ "Q11": {
+  "on": [
+   "E7 Test selection"
+  ],
+  "why": "E7 runs SE's own suite",
+  "budget": {
+   "each of the 9 elements' tests": "13 s",
+   "reserve": "3 s"
+  }
+ },
+ "Q10": {
+  "on": [
+   "E6 Checks",
+   "E9 Learning"
+  ],
+  "why": "severity per rule in one config (K5.9); a retro proposes removals (K8.11)",
+  "budget": null
+ },
+ "Q13": {
+  "on": [
+   "E3 Guidance",
+   "E1 Installer"
+  ],
+  "why": "guidance in Agent Skills and AGENTS.md, read by both harnesses; APM writes each harness's format",
+  "budget": null
+ },
+ "Q15": {
+  "on": [
+   "E4 Registry and CLI",
+   "E5 Delegation"
+  ],
+  "why": "the task runner and the worker report progress; the dispatcher session answers meanwhile",
+  "budget": "not split: progress at least once a minute from each long operation"
+ },
+ "Q17": {
+  "on": [
+   "E4 Registry and CLI"
+  ],
+  "why": "a component registers itself; the CLI and task targets are generated from the registry (K4.12)",
+  "budget": null
+ },
+ "Q3": {
+  "on": [
+   "E2 Session and state",
+   "E6 Checks"
+  ],
+  "why": "E2 knows the project mode; E6's tool hooks refuse writes in a foreign project",
+  "budget": null
+ },
+ "Q4": {
+  "on": [
+   "E1 Installer"
+  ],
+  "why": "the README holds the one install line",
+  "budget": null
+ },
+ "Q5": {
+  "on": [
+   "E4 Registry and CLI",
+   "E6 Checks"
+  ],
+  "why": "cli-report carries the cause and the remedy; each finding names its fix",
+  "budget": null
+ },
+ "Q8": {
+  "on": [
+   "E9 Learning",
+   "E1 Installer"
+  ],
+  "why": "usage data stays in local files (ccusage, Copilot OpenTelemetry file export); the installer sends nothing",
+  "budget": null
+ }
+}
