@@ -70,5 +70,109 @@
   "2",
   "4",
   "5.2 spike 1"
+ ],
+ [
+  "R5",
+  "Risk",
+  "Q3 at risk: The new path guard does not help here: a foreign project is inside 'the repository', so only the mode check protects it. The hooks must find the target of every shell command, and SE's own writers outside the hooks (E2 K2.10 checkpoint commits, E3 K2.7 /init, K2.13 AGENTS.md) must also read the mode",
+  "3",
+  "4",
+  "5.6 walk"
+ ],
+ [
+  "R6",
+  "Risk",
+  "Q6 at risk: copier update merges the template into every project without conflicts; a project that edited a template file gets a merge conflict, which is manual migration",
+  "3",
+  "4",
+  "5.6 walk"
+ ],
+ [
+  "R7",
+  "Risk",
+  "Q8 at risk: The Copilot OpenTelemetry exporter stays set to a local file, not an OTLP endpoint, and no tool (Vale plugin, contextgit, APM) sends project content to a third party",
+  "3",
+  "4",
+  "5.6 walk"
+ ],
+ [
+  "R8",
+  "Risk",
+  "Q16 at risk: The guard can find the target path of every shell command (redirects, scripts, `python -c`, variables make this hard), and SE's own tools stay inside the two areas: the E7 K6.3 Go build cache, npm/pip caches and Vale styles write under the user's home by default",
+  "3",
+  "4",
+  "5.6 walk"
+ ],
+ [
+  "R9",
+  "Risk",
+  "Q1 at risk: SE's own overhead (hooks on every tool call, checks, checkpoint commits, guidance loading) is smaller than what on-demand guidance, tools and test selection save",
+  "3",
+  "3",
+  "5.6 walk"
+ ],
+ [
+  "R10",
+  "Risk",
+  "Q2 at risk: The parts SE does not control fit their share: winget/apt download time (3 min) and the agent's answer (20 s, 1 min); also K1.12 (budgets relative to a reference task) must agree with 'on the reference machine'",
+  "3",
+  "3",
+  "5.6 walk"
+ ],
+ [
+  "R11",
+  "Risk",
+  "Q5 at risk: Every refusal and failure goes through one of these two formats; refusals and failures in E1 (install), E2 (session start, restore), E8 (release refused) and harness hook refusals (agent-notice) are not allocated",
+  "3",
+  "3",
+  "5.6 walk"
+ ],
+ [
+  "R12",
+  "Risk",
+  "Q12 at risk: Every tool and every hook script runs on Windows 11 as well as Ubuntu (Vale, lefthook/prek, cocogitto, contextgit, ccusage, pytest-testmon, hook shell scripts)",
+  "3",
+  "3",
+  "5.6 walk"
+ ],
+ [
+  "R13",
+  "Risk",
+  "Q13 at risk: A new harness reads Agent Skills and AGENTS.md; E3 also uses harness-only options (K3.16 Claude Code InstructionsLoaded hook, K3.18 VS Code diagnostics) and E5/E6 depend on harness subagents and hooks",
+  "3",
+  "3",
+  "5.6 walk"
+ ],
+ [
+  "R14",
+  "Risk",
+  "Q15 at risk: Task runners (just, go-task) and harness subagents emit progress during work; subagents usually return only at the end. Long operations in E1 (install 5 min), E7 (tests) and E8 (land) are not allocated",
+  "3",
+  "3",
+  "5.6 walk"
+ ],
+ [
+  "R15",
+  "Risk",
+  "Q17 at risk: With the cycles gone, components are coupled by shared file formats (K5.9 config, K5.11 findings, the E9 log) and by direct calls: E8 calls E6 and E7, so E8 must still work when E6 or E7 is removed; reordering still means editing the K2.12 process model",
+  "3",
+  "3",
+  "5.6 walk"
+ ],
+ [
+  "R16",
+  "Risk",
+  "Q4 at risk: One line works on both Windows (winget) and Ubuntu (apt) and in both harnesses, and the harness is already installed and signed in",
+  "3",
+  "2",
+  "5.6 walk"
+ ],
+ [
+  "R17",
+  "Risk",
+  "Q11 at risk: Each element's tests finish in 13 s, which needs fakes for slow parts (E1 real install takes minutes, E8 git push and tag, E5 real subagents)",
+  "3",
+  "2",
+  "5.6 walk"
  ]
 ]
