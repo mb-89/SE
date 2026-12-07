@@ -41,5 +41,28 @@ ms = json.load(open(C5 + 'measure.json')); El = json.load(open(C5 + 'elements.js
 d4 = json.load(open(C4 + 'step44.out.json')); O = {o['id']: o for o in d4['options']}
 S['e956'] = table(X, Y + 1700, [('Element', 170), ('Options', 420), ('Functions', 200), ('Crossing', 70), ('Depth', 55), ('Driver', 420)],
  [[n, ', '.join(e['options']), ', '.join(ms['elements'][n]['functions']), len(ms['elements'][n]['crossing']), ms['elements'][n]['depth'], e['driver'] + ('. Moves: ' + e['move'] if e.get('move') else '')] for n, e in El.items()])
+# stack 5.4 to 5.6 vertically by estimated height
+def below(k, gap=40):
+    b = board.box(S[k]); return b[1] + b[3] + gap
+S['e955']['y'] = Y + 940
+S['e956']['y'] = below('e955')
+A6 = json.load(open(C5 + 'allocation.json')); wk = json.load(open(C5 + 'walk.json'))
+def bud(b):
+    if not b: return ''
+    if isinstance(b, str): return b
+    return '; '.join(f"{k}: " + ', '.join(f"{a} {v}" for a, v in d.items()) for k, d in b.items())
+S['e957'] = table(X, below('e956'), [('Req', 50), ('On', 300), ('How', 620), ('Budget', 560)], [[q, ', '.join(a['on']), a['why'], bud(a['budget'])] for q, a in A6.items()])
+S['e958'] = table(X, below('e957'), [('Req', 50), ('Damage', 60), ('Verdict', 90), ('Carried by, or the hinge', 900), ('Fitness test', 430)],
+  [[x['id'], x['damage'], x['verdict'], (x.get('carried_by') or '') + (' Hinge: ' + x['hinge'] if x.get('hinge') and x['verdict'] != 'addressed' else ''), x.get('test', '')] for x in wk['scenarios']])
+ms = json.load(open(C5 + 'measure.json'))
+cnt = {}
+for x in wk['scenarios']: cnt[x['verdict']] = cnt.get(x['verdict'], 0) + 1
+S['e959'] = shape(X, below('e958'), 1520, 330, "**5.5 and 5.6 findings**\n"
+ f"- Elements: 9, seeded from the 8 cluster rows; the clustering tool (`ch5/step55.ts`) grouped only the learning options, so each element names its driver. Every function sits on one element.\n"
+ f"- Trace (tool, `ch5/arch.py measure`): {len(ms['requirements']['functional_reached'])} of {ms['requirements']['functional']} functional requirements reach an element through their functions; the 14 qualities no function carries are named on elements (table above).\n"
+ f"- Walk by a fresh agent: " + ', '.join(f'{v} {k}' for k, v in cnt.items()) + ". The first walk found 3 unaddressed (Q7, Q14, Q16) and 5 cycles: sent back to 5.5, fixed, walked again.\n"
+ f"- Loops left: {len(ms['loops'])}, both a call and its result (E4-E5 work order, E7-E8 test set).\n"
+ "- Risks (to RAID): " + ' '.join(f'R{i+5}: {r}' for i, r in enumerate(wk['risks'])) + "\n"
+ "- Every quality has an automatic fitness test: candidates for chapter 7.")
 json.dump(dict(set=S, update=U), open(out, 'w'), ensure_ascii=False)
 print({k: len(json.dumps(v)) for k, v in S.items()})
