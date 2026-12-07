@@ -1,0 +1,994 @@
+{
+ "options": [
+  {
+   "cluster": "K1",
+   "finder": "prior art",
+   "name": "Old SE: RUNME and session bootstrap (baseline)",
+   "does": "Installs Git with winget or apt by hand. RUNME then installs Claude Code, uv and SE's binary. Each session start fills in anything missing. A second run installs nothing.",
+   "source": "`SE@origin/main:docs/install.md` (Getting it running; Everything else arrives by itself), `scripts/bootstrap.sh`",
+   "flows": "install-cmd, package, se-release → installation, install-report",
+   "evidence": "shipped (own use; Windows and Linux)"
+  },
+  {
+   "cluster": "K1",
+   "finder": "prior art",
+   "name": "Claude Code plugin marketplace",
+   "does": "A plugin bundles agents, skills, hooks and MCP servers. It installs as one unit from a marketplace and uninstalls the same way.",
+   "source": "code.claude.com/docs/en/plugins-reference",
+   "flows": "installation → harness-entry (f02); uninstall-cmd → harness-entry removed (f03)",
+   "evidence": "shipped"
+  },
+  {
+   "cluster": "K1",
+   "finder": "prior art",
+   "name": "Copilot agent plugins and repo files",
+   "does": "VS Code installs a plugin from source and reads `.claude-plugin/plugin.json`. Copilot CLI has `copilot plugin install`. Copilot reads repo hooks from `.github/hooks/*.json`.",
+   "source": "docs.github.com/en/copilot/concepts/agents/hooks; `SE@origin/main:docs/install.md` (Install table)",
+   "flows": "installation → harness-entry (Copilot)",
+   "evidence": "shipped"
+  },
+  {
+   "cluster": "K1",
+   "finder": "prior art",
+   "name": "`uv tool install` / `uvx` (Spec Kit's way)",
+   "does": "Installs a Python CLI from a git tag or PyPI into an isolated environment. Spec Kit pins a release tag from its own GitHub repository. Its `specify init --integration <agent>` registers it with Claude, Copilot and others.",
+   "source": "github.github.com/spec-kit/installation.html",
+   "flows": "install-cmd, se-release → installation; installation → harness-entry",
+   "evidence": "shipped"
+  },
+  {
+   "cluster": "K1",
+   "finder": "prior art",
+   "name": "BMAD installer (`npx bmad-method install`)",
+   "does": "Interactive installer with a non-interactive `--yes` mode. Has `--action quick-update` and `uninstall`, which removes chosen modules, IDE integrations or everything.",
+   "source": "docs.bmad-method.org/how-to/install-bmad/",
+   "flows": "install-cmd, confirm → installation, install-report; uninstall-cmd → install-report",
+   "evidence": "shipped (v6.12 moves to `npx skills add`)"
+  },
+  {
+   "cluster": "K1",
+   "finder": "prior art",
+   "name": "OS package managers: winget manifest, apt/.deb",
+   "does": "Publishes SE as a native package and lets the OS manager handle install, upgrade and remove.",
+   "source": "learn.microsoft.com/windows/package-manager; Debian policy",
+   "flows": "install-cmd, package → installation, upgrade-list",
+   "evidence": "shipped (as tools); idea for SE"
+  },
+  {
+   "cluster": "K1",
+   "finder": "prior art",
+   "name": "Dev container",
+   "does": "A `devcontainer.json` declares the tools. Claude Code and VS Code Copilot run inside the container.",
+   "source": "containers.dev",
+   "flows": "package → installation (per project)",
+   "evidence": "shipped. Needs a container engine on the host."
+  },
+  {
+   "cluster": "K1",
+   "finder": "prior art",
+   "name": "Machine factor: env multiplier or measured benchmark",
+   "does": "Multiplies time budgets by a factor for the machine. The factor is either set by hand (SaunaFS `..._TIMEOUT_MULTIPLIER`, OpenJDK `TIMEOUT_FACTOR`) or measured with a CPU and I/O benchmark (stx builder).",
+   "source": "sources.debian.org/src/saunafs/5.1.2-1/tests/tools/timeout.sh; mail.openjdk.org net-dev 2025-08; swing.fit.cvut.cz stx-goodies-builder README",
+   "flows": "installation → perf-factor (f04)",
+   "evidence": "shipped (in those projects)"
+  },
+  {
+   "cluster": "K1",
+   "finder": "prior art",
+   "name": "Old SE host and metrics records",
+   "does": "`host_size.py` measures what each host caps (a report only). `~/.se/metrics.jsonl` records wall time per command for each machine. There is no performance factor.",
+   "source": "`SE@origin/main:docs/start.md#Host sizes`, `docs/running.md#Metrics`",
+   "flows": "installation → host report, step-log (per machine)",
+   "evidence": "shipped (own use); partial for f04"
+  },
+  {
+   "cluster": "K2",
+   "finder": "prior art",
+   "name": "Old SE: start report and catch-up (baseline)",
+   "does": "The SessionStart hook prints \"SE <version> started\", refreshes SE and starts the core. Catch-up reads `.se/handover.md`, `git log`/`status`/`worktree list`, open issues and recent sessions, then sorts every worktree as live, stale, finished or superseded.",
+   "source": "`SE@origin/main:docs/start.md#Start and refresh`, `guidance/se/catch-up/02-procedure.md`, v18 \"handover is local\" (`content-map/se.md`)",
+   "flows": "session-start → identity, session; state, handover → state-report",
+   "evidence": "shipped (own use)"
+  },
+  {
+   "cluster": "K2",
+   "finder": "prior art",
+   "name": "Harness session hooks plus default agent",
+   "does": "Claude Code's `SessionStart` hook and `\"agent\"` setting, and Copilot's `sessionStart` hook, inject the identity and context at the start and on resume.",
+   "source": "code.claude.com/docs/en/plugins-reference; docs.github.com/en/copilot/concepts/agents/hooks",
+   "flows": "session-start → identity, session",
+   "evidence": "shipped"
+  },
+  {
+   "cluster": "K2",
+   "finder": "prior art",
+   "name": "beads (`bd`)",
+   "does": "A git-backed graph of issues with dependencies, stored in the repo. Agents ask it for ready, unblocked work instead of reading Markdown plans. There is a Claude Code plugin.",
+   "source": "github.com/steveyegge/beads",
+   "flows": "step-done → state; next-q, state → proposal (f11)",
+   "evidence": "shipped. The storage backend changed (JSONL+SQLite, then Dolt)."
+  },
+  {
+   "cluster": "K2",
+   "finder": "prior art",
+   "name": "OpenSpec changes folder",
+   "does": "`openspec/changes/<change>/` holds the open work. `openspec list` and `show` report it. `archive` merges finished deltas into `openspec/specs/` with a date.",
+   "source": "github.com/Fission-AI/OpenSpec",
+   "flows": "step-done → state; state → state-report",
+   "evidence": "shipped"
+  },
+  {
+   "cluster": "K2",
+   "finder": "prior art",
+   "name": "Copier (`copier copy` / `copier update`)",
+   "does": "Creates a project from a versioned template. Later, `copier update` replays template changes into the project, with the answers kept in `.copier-answers.yml`.",
+   "source": "copier.readthedocs.io",
+   "flows": "problem, mode → repo (f07); installation, state → state, repo (f08)",
+   "evidence": "shipped"
+  },
+  {
+   "cluster": "K2",
+   "finder": "prior art",
+   "name": "Old SE: no pin, per-major upgrade guide",
+   "does": "Projects do not pin SE. A breaking change reaches every project the next time SE works on it. `docs/upgrading.md` lists what each major broke, and `se update` / `refresh` updates the SE checkout.",
+   "source": "`SE@origin/main:docs/method.md#The pin`, `docs/upgrading.md`",
+   "flows": "installation, state → state (f08)",
+   "evidence": "shipped (own use; 24 majors in 3 weeks)"
+  },
+  {
+   "cluster": "K2",
+   "finder": "prior art",
+   "name": "House rules from code: Claude Code `/init`, Spec Kit constitution",
+   "does": "`/init` reads the codebase and writes CLAUDE.md. `/speckit.constitution` writes `memory/constitution.md` with the project's rules.",
+   "source": "code.claude.com/docs/en/memory; github.github.com/spec-kit",
+   "flows": "session, repo → house-rules (f06)",
+   "evidence": "shipped"
+  },
+  {
+   "cluster": "K2",
+   "finder": "prior art",
+   "name": "Feedback budgets plus background work",
+   "does": "Every command shows its first line within 1 s, and long work announces its phases. Work runs in a subagent or worker so the main session stays free to answer.",
+   "source": "`SE@origin/main:docs/running.md#Feedback budgets`; Q v2 `se-v2-design.md#11. The phone loop`",
+   "flows": "message, state → reply (f18)",
+   "evidence": "shipped (own use)"
+  },
+  {
+   "cluster": "K3",
+   "finder": "prior art",
+   "name": "Old SE: guidance notes and templates (baseline)",
+   "does": "Guidance lives in Markdown notes under `guidance/`. The template command prints the guidance first, once per session. Skills are generated from the notes. The decision deck brings decisions to the person through `templates/decision.md`.",
+   "source": "`SE@origin/main:docs/guidance.md`, `guidance/decision/`, `docs/decision-deck.md`",
+   "flows": "go, installation → step-context; step-context, answer → question, decisions",
+   "evidence": "shipped (own use)"
+  },
+  {
+   "cluster": "K3",
+   "finder": "prior art",
+   "name": "Agent Skills (`SKILL.md`, loaded on demand)",
+   "does": "The harness sees only each skill's name and description and loads the body when it is needed (\"discover cheap, load late\"). Claude Code and Copilot in VS Code both read skills, and plugins ship them.",
+   "source": "code.claude.com/docs/en/plugins-reference; `SE@origin/main:docs/install.md` (Copilot reads `skills/`)",
+   "flows": "go, installation → step-context",
+   "evidence": "shipped"
+  },
+  {
+   "cluster": "K3",
+   "finder": "prior art",
+   "name": "Superpowers skill library",
+   "does": "A skill set that covers the steps of a piece of work. `brainstorming` asks questions and saves a design doc. `writing-plans` turns the design into small tasks with checks. It is in the official Claude plugin marketplace.",
+   "source": "github.com/obra/superpowers; skills.sh/obra/superpowers",
+   "flows": "go → step-context; answer → decisions (design doc)",
+   "evidence": "shipped"
+  },
+  {
+   "cluster": "K3",
+   "finder": "prior art",
+   "name": "Spec Kit `/speckit.clarify` and `/speckit.specify`",
+   "does": "Fixed commands for each step. `clarify` asks targeted questions and writes the answers into the spec. Spec Kit works with 30+ agents, including Copilot and Claude.",
+   "source": "github.github.com/spec-kit",
+   "flows": "step-context, answer → question, decisions",
+   "evidence": "shipped"
+  },
+  {
+   "cluster": "K3",
+   "finder": "prior art",
+   "name": "MADR / adr-tools",
+   "does": "Markdown decision records: one file per decision, in a fixed template (context, options, outcome).",
+   "source": "adr.github.io/madr; github.com/npryce/adr-tools",
+   "flows": "answer → decisions (Markdown)",
+   "evidence": "shipped"
+  },
+  {
+   "cluster": "K3",
+   "finder": "prior art",
+   "name": "Claude Code memory and auto memory; Copilot custom instructions",
+   "does": "CLAUDE.md holds what the person writes. Auto memory keeps notes Claude takes from corrections in `~/.claude/projects/<p>/memory/`. Copilot reads `.github/copilot-instructions.md`. The docs say all of these are context, not enforcement.",
+   "source": "code.claude.com/docs/en/memory",
+   "flows": "correction → corrections (f14)",
+   "evidence": "shipped. Auto memory is Claude-only (IF1 gap)."
+  },
+  {
+   "cluster": "K3",
+   "finder": "prior art",
+   "name": "Tessl tiles and registry",
+   "does": "Installs packaged guidance (\"tiles\", such as a spec-driven methodology) per project, served to the agent over MCP (`tessl mcp`).",
+   "source": "docs.tessl.io; tessl.io/registry",
+   "flows": "installation → step-context",
+   "evidence": "shipped (the framework is in closed beta; vendor claims)"
+  },
+  {
+   "cluster": "K3",
+   "finder": "prior art",
+   "name": "quack lazy guide catalog and guidance library",
+   "does": "v1 has a catalog of guides loaded only when needed. v3 has a guidance library plus method cards (74). v5 has `spec/guidance/`.",
+   "source": "Q v1 `spec/decisions/guidance.md`; Q v3 `guidance/`, `deliverable/machines/methods/`; Q v5 `spec/guidance/guidance.md`",
+   "flows": "go → step-context",
+   "evidence": "shipped (own use)"
+  },
+  {
+   "cluster": "K4",
+   "finder": "prior art",
+   "name": "Old SE: worker, integrator and reviewer agents, tickets and components (baseline)",
+   "does": "SE briefs workers through `work_tickets.py` tickets. Each worker gets its own worktree and returns a field report. Frequent work runs as Go or Python components behind the MCP door.",
+   "source": "`SE@origin/main:agents/worker.md`, `guidance/work/worker/`, `docs/components.md`, `docs/scripts-become-components.md`",
+   "flows": "work-order → work-result; tool-call → tool-result",
+   "evidence": "shipped (own use)"
+  },
+  {
+   "cluster": "K4",
+   "finder": "prior art",
+   "name": "Harness subagents and custom agents",
+   "does": "Claude Code subagents run with their own context and tools. Copilot custom agents read the same `agents/<name>.md`.",
+   "source": "code.claude.com/docs/en/plugins-reference; `SE@origin/main:docs/install.md`",
+   "flows": "work-order → work-result",
+   "evidence": "shipped"
+  },
+  {
+   "cluster": "K4",
+   "finder": "prior art",
+   "name": "Superpowers `subagent-driven-development`",
+   "does": "Gives each task to a fresh subagent and reviews it in two stages (against the spec, then for code quality). An alternative mode runs batches with human checkpoints.",
+   "source": "github.com/obra/superpowers",
+   "flows": "work-order → work-result",
+   "evidence": "shipped"
+  },
+  {
+   "cluster": "K4",
+   "finder": "prior art",
+   "name": "MCP server as the tool runner",
+   "does": "Deterministic tools are served as MCP tools. One server works in Claude Code and Copilot. kern's MCP door and old SE `se/status` are examples.",
+   "source": "`kern@main:docs/mcp.md`; `SE@origin/main:docs/doors/mcp.md`",
+   "flows": "tool-call, installation, repo → tool-result, repo",
+   "evidence": "shipped (own use)"
+  },
+  {
+   "cluster": "K4",
+   "finder": "prior art",
+   "name": "Container Use (Dagger)",
+   "does": "Gives each agent task a container tracked by a git branch, served to any MCP agent.",
+   "source": "github.com/dagger/container-use (via zazencodes.substack.com review)",
+   "flows": "work-order → work-result (isolated)",
+   "evidence": "shipped (needs a container engine)"
+  },
+  {
+   "cluster": "K4",
+   "finder": "prior art",
+   "name": "Task runner (`just`, go-task)",
+   "does": "Named, deterministic project commands that both harnesses can call through the shell. Single binaries for Windows and Linux.",
+   "source": "just.systems; taskfile.dev",
+   "flows": "tool-call → tool-result",
+   "evidence": "shipped"
+  },
+  {
+   "cluster": "K4",
+   "finder": "prior art",
+   "name": "quack v3 cage",
+   "does": "Denies every native tool, so the agent reaches the project only through the `se` MCP server.",
+   "source": "Q v3 `README.md`; `content-map/lessons.md` (29,300 tokens/turn)",
+   "flows": "tool-call → tool-result",
+   "evidence": "shown (cost measured, then dropped in v4)"
+  },
+  {
+   "cluster": "K4",
+   "finder": "prior art",
+   "name": "BMAD agent personas",
+   "does": "Persona agents (PM, architect, dev) and workflows, installed per IDE or tool.",
+   "source": "docs.bmad-method.org",
+   "flows": "go → step-output (per persona)",
+   "evidence": "shipped"
+  },
+  {
+   "cluster": "K5",
+   "finder": "prior art",
+   "name": "Old SE: hook gate, doors, rule book, switches (baseline)",
+   "does": "The hook gate (`components/hook/gate.go`, `triggers.toml`) refuses direct `pytest` / `go test` and reaches outside the doors. The Stop hook runs `stop-check`. The rule book has rule IDs (`guidance/rules/*`). Switches live in `scripts/switches/*.toml` and `~/.se/local.toml`.",
+   "source": "`SE@origin/main:docs/tests.md#The test door`, `docs/fleet.md#Stop hook`, `guidance/rules/`, `scripts/switches/`",
+   "flows": "agent-action, config → agent-notice, finding; switch-q → config",
+   "evidence": "shipped (own use)"
+  },
+  {
+   "cluster": "K5",
+   "finder": "prior art",
+   "name": "Harness PreToolUse/PostToolUse hooks",
+   "does": "Claude Code `PreToolUse` and Copilot `preToolUse` approve or deny a tool call before it runs. Post hooks see the result. Copilot hook files carry both `bash` and `powershell` commands.",
+   "source": "code.claude.com/docs/en/plugins-reference; docs.github.com/en/copilot/concepts/agents/hooks",
+   "flows": "agent-action → agent-notice, finding (f20, f21)",
+   "evidence": "shipped"
+  },
+  {
+   "cluster": "K5",
+   "finder": "prior art",
+   "name": "Vale, plus the Vale agent-tools plugin",
+   "does": "Lints prose against style rules kept as YAML files in the repo, skipping code. The plugin's hook lints each prose file Claude writes and returns the alerts in the same turn. Rule levels are set in `.vale.ini`.",
+   "source": "vale.sh; github.com/vale-cli/agent-tools; quack tag `kept/vale-styles-first-cut`, Q v5 level zero",
+   "flows": "step-output, installation → finding (f22)",
+   "evidence": "shipped (the plugin is young; its hook needs Git Bash on Windows)"
+  },
+  {
+   "cluster": "K5",
+   "finder": "prior art",
+   "name": "write-good, proselint, markdownlint-cli2",
+   "does": "Small rule-based linters for English prose and for Markdown form.",
+   "source": "github.com/btford/write-good; github.com/amperser/proselint; github.com/DavidAnson/markdownlint-cli2",
+   "flows": "step-output → finding",
+   "evidence": "shipped"
+  },
+  {
+   "cluster": "K5",
+   "finder": "prior art",
+   "name": "OpenFastTrace",
+   "does": "Traces requirements written in \"Requirement-Enhanced Markdown\" (a Markdown superset) to coverage tags in code and tests. Reports what is uncovered.",
+   "source": "github.com/itsallcode/openfasttrace (user guide)",
+   "flows": "repo → trace, finding (f23)",
+   "evidence": "shipped (needs Java)"
+  },
+  {
+   "cluster": "K5",
+   "finder": "prior art",
+   "name": "StrictDoc",
+   "does": "Requirements tool with a trace matrix, links into source files, and ReqIF/HTML export. Its native format is SDoc, with newer Markdown input.",
+   "source": "strictdoc.readthedocs.io",
+   "flows": "repo → trace, finding",
+   "evidence": "shipped (Markdown support is partial; IF3 risk)"
+  },
+  {
+   "cluster": "K5",
+   "finder": "prior art",
+   "name": "quack trace: suspect/bless and edges",
+   "does": "v1: a change to an input marks what depends on it SUSPECT until re-attested, with edges in `spec/connections/*/edges.jsonl`. v3: a record of 363 requirements. v5: the editor draws the trace.",
+   "source": "Q v1 `spec/decisions/suspect-bless.md`; Q v3 `deliverable/machines/trace-schema.md`; Q v5 `spec/design_input/the-editor-draws-the-trace.md`",
+   "flows": "repo → trace, finding",
+   "evidence": "shipped (own use)"
+  },
+  {
+   "cluster": "K5",
+   "finder": "prior art",
+   "name": "SARIF findings file",
+   "does": "A standard JSON format for findings (rule, severity, location, fix). Many linters write it, so it can serve as the store for open findings.",
+   "source": "docs.oasis-open.org/sarif",
+   "flows": "finding → findings",
+   "evidence": "shipped (as a format)"
+  },
+  {
+   "cluster": "K5",
+   "finder": "prior art",
+   "name": "Config-level severity, changed only by the person",
+   "does": "Rules are set off, warn or error in a config file (`.vale.ini` levels, linter configs, old SE `[tests]` toml). A guard refuses agent edits to that file, so only the person changes it.",
+   "source": "vale.sh docs; `SE@origin/main:docs/running.md#Machine-local ~/.se/local.toml`",
+   "flows": "switch-q → config (f27)",
+   "evidence": "shipped (config); the guard is an idea"
+  },
+  {
+   "cluster": "K6",
+   "finder": "prior art",
+   "name": "Old SE: test door and impact selection (baseline)",
+   "does": "`work_tickets.py suite` selects tests from Python imports, `go list -test -deps` and an `se.toml [tests.selection]` map. Runners refuse to start outside the door. The run records a test budget and its selection.",
+   "source": "`SE@origin/main:docs/tests.md` (The test door, Selected runs, Test budget), `scripts/impact_selection.py`",
+   "flows": "test-q, repo → test-set; test-set, config → results, finding",
+   "evidence": "shipped (own use; the 91-min battery is in `content-map/lessons.md`)"
+  },
+  {
+   "cluster": "K6",
+   "finder": "prior art",
+   "name": "pytest-testmon",
+   "does": "Builds a dependency database from coverage (`.testmondata`). `pytest --testmon` then runs only the tests affected by changed code.",
+   "source": "pypi.org/project/pytest-testmon",
+   "flows": "test-q, repo, results → test-set",
+   "evidence": "shipped"
+  },
+  {
+   "cluster": "K6",
+   "finder": "prior art",
+   "name": "Go test cache plus `go list -deps`",
+   "does": "`go test` caches each package's result by its inputs and reruns only what changed.",
+   "source": "pkg.go.dev/cmd/go (Test packages, Build and test caching)",
+   "flows": "test-set → results (per input hash)",
+   "evidence": "shipped"
+  },
+  {
+   "cluster": "K6",
+   "finder": "prior art",
+   "name": "Bazel / Nx affected",
+   "does": "Bazel reruns a test only when the test or its dependencies changed, and caches results by input. `nx affected -t test` runs changed projects and everything that depends on them.",
+   "source": "bazel.build; nx.dev",
+   "flows": "repo → test-set; test-set → results",
+   "evidence": "shipped"
+  },
+  {
+   "cluster": "K6",
+   "finder": "prior art",
+   "name": "Jest `--onlyChanged` / `--changedSince`",
+   "does": "Selects tests by import graph from uncommitted changes, or from changes since a branch.",
+   "source": "jestjs.io/docs/cli",
+   "flows": "repo → test-set",
+   "evidence": "shipped"
+  },
+  {
+   "cluster": "K6",
+   "finder": "prior art",
+   "name": "kern and quack test rules",
+   "does": "No test waits on wall-clock time; I/O modules are faked, with one contract suite per fake; hot tests. quack v4 gates on new failures against a baseline, not on absolute red.",
+   "source": "`kern@main:docs/tests.md`, commit `6e247b5`; `SE@ff012043:spec/io.md`; Q v4 `spec/design_input/nothing-broken-lands.md`",
+   "flows": "test-set → results, finding",
+   "evidence": "shipped (own use)"
+  },
+  {
+   "cluster": "K7",
+   "finder": "prior art",
+   "name": "Old SE: integrator with a local verdict (baseline)",
+   "does": "`work_tickets.py integrate` merges, runs the suite and checks, and pushes. With `ci = false` the integrator's complete local run is the verdict. A landing records its release kind.",
+   "source": "`SE@origin/main:docs/tests.md#Landing without CI`, `agents/integrator.md`, `guidance/work/delivery/01-integration-branch.md`",
+   "flows": "land-q, findings, repo → landing, repo",
+   "evidence": "shipped (own use; slow landings in retro #2326)"
+  },
+  {
+   "cluster": "K7",
+   "finder": "prior art",
+   "name": "Old SE / kern release",
+   "does": "`work_tickets.py release` raises the version by the highest release kind since the last release. kern refuses an unmarked break and runs its consumers' tests before the tag.",
+   "source": "`SE@origin/main:guidance/work/integrator/03-release.md`; `kern@main:docs/release.md`, commit `95c78fa`",
+   "flows": "release-q, repo, results → release-report; release-ok → tag",
+   "evidence": "shipped (own use)"
+  },
+  {
+   "cluster": "K7",
+   "finder": "prior art",
+   "name": "Pre-push hook managers: lefthook, prek, pre-commit",
+   "does": "Run the landing checks locally on `git push` and refuse the push if they fail. lefthook and prek ship as single binaries and are in winget.",
+   "source": "lefthook.dev; github.com/j178/prek (docs.rs/prek)",
+   "flows": "land-q, repo → landing or refusal",
+   "evidence": "shipped"
+  },
+  {
+   "cluster": "K7",
+   "finder": "prior art",
+   "name": "\"Not rocket science\" rule, run locally",
+   "does": "Merge into a temporary branch, run every check on the merged tree, and fast-forward main only if it passes. Main always passes. (bors made this rule famous on hosted CI; here it runs locally.)",
+   "source": "graydon2.dreamwidth.org/1597.html; Q v4 `nothing-broken-lands.md`",
+   "flows": "land-q, findings, repo → landing",
+   "evidence": "described (the local form); shipped (the hosted form)"
+  },
+  {
+   "cluster": "K7",
+   "finder": "prior art",
+   "name": "cocogitto (`cog bump`) / git-cliff",
+   "does": "Works out the version from Conventional Commits, writes the changelog and creates the tag. Hooks run before and after the bump. Runs locally.",
+   "source": "github.com/cocogitto/cocogitto; git-cliff.org",
+   "flows": "release-ok, repo → tag, repo",
+   "evidence": "shipped"
+  },
+  {
+   "cluster": "K7",
+   "finder": "prior art",
+   "name": "changesets",
+   "does": "Each change carries a changeset file that states its bump kind. `changeset version` bumps versions and changelogs, and `changeset tag` tags. Runs locally.",
+   "source": "github.com/changesets/changesets",
+   "flows": "landing → (kind); release-ok → tag",
+   "evidence": "shipped"
+  },
+  {
+   "cluster": "K7",
+   "finder": "prior art",
+   "name": "release-please CLI",
+   "does": "Works out the next version and changelog from Conventional Commits. It can run as a CLI instead of an Action, but it opens release PRs through the GitHub API.",
+   "source": "github.com/googleapis/release-please (docs/cli.md)",
+   "flows": "release-q, repo → release-report, tag",
+   "evidence": "shipped (needs the GitHub API)"
+  },
+  {
+   "cluster": "K7",
+   "finder": "prior art",
+   "name": "Accepted deviations in the release record",
+   "does": "The V&V record lists every deviation the person accepted. This maps to a tag message, or git notes on the tag, that lists the rules switched off.",
+   "source": "Q v1 `spec/man-verification-validation.md`; git-scm.com/docs/git-notes",
+   "flows": "config, findings → tag (with switches)",
+   "evidence": "described (quack); idea (in the tag)"
+  },
+  {
+   "cluster": "K8",
+   "finder": "prior art",
+   "name": "Old SE: retro and overhaul with one trigger (baseline)",
+   "does": "One trigger (`components/review-due`) makes a retro due after 20 weighted landings or 7 days, within a ~7% time budget, and an overhaul after 3 retros. `retro.py collect` reads `metrics.jsonl`, landings and issues. The retro agent fills the `templates/retro*.md` templates with standing questions.",
+   "source": "`SE@origin/main:docs/fleet.md#Retro due`, `#Overhaul due`, `agents/retro.md`, `docs/running.md#Metrics`",
+   "flows": "landing, step-log, op-log, findings → retro, raid, overhaul-due; overhaul-due → overhaul",
+   "evidence": "shipped (own use; retro findings often not filed, per `content-map/lessons.md`)"
+  },
+  {
+   "cluster": "K8",
+   "finder": "prior art",
+   "name": "quack retro and overhaul methods",
+   "does": "v3 retro (\"fix what produced it, never only what it produced\"; \"Has the process gone stale?\"). v3 overhaul (lints land frozen; a false-positive budget). v4: \"every shell command is a tool that is missing\".",
+   "source": "Q v3 `guidance/method/retro.md`, `overhaul.md`; Q v4 `spec/guidance/methods/retro.md`",
+   "flows": "retro → tool-proposal (f33); overhaul-due → overhaul",
+   "evidence": "shipped (own use)"
+  },
+  {
+   "cluster": "K8",
+   "finder": "prior art",
+   "name": "ccusage",
+   "does": "Reads Claude Code's local JSONL transcripts (`~/.claude/projects/...`) and reports tokens and cost per day, session or 5-hour block, with JSON output.",
+   "source": "github.com/ryoppippi/ccusage; npmjs.com/package/ccusage",
+   "flows": "agent-log → step-log (tokens; f31)",
+   "evidence": "shipped (Claude only)"
+  },
+  {
+   "cluster": "K8",
+   "finder": "prior art",
+   "name": "Claude Code OpenTelemetry",
+   "does": "Opt-in metrics and events (`claude_code.token.usage`, `cost.usage`, `active_time.total`). They can go to a local collector or a file.",
+   "source": "code.claude.com/docs (monitoring); freecodecamp.org/news/claude-code-observability-with-opentelemetry",
+   "flows": "agent-log → step-log",
+   "evidence": "shipped (Claude only; Copilot needs a separate parser)"
+  },
+  {
+   "cluster": "K8",
+   "finder": "prior art",
+   "name": "Voyager skill library",
+   "does": "The agent writes code skills, checks them by running them, keeps those that work in a library indexed by description, and reuses them later.",
+   "source": "arxiv.org/abs/2305.16291",
+   "flows": "retro → tool-proposal → installation",
+   "evidence": "shown (paper; Minecraft)"
+  },
+  {
+   "cluster": "K8",
+   "finder": "prior art",
+   "name": "LATM (LLMs as tool makers), CRAFT",
+   "does": "A strong model writes a reusable Python tool once, and a cheaper model uses it afterwards. In the paper this matched a GPT-4-only setup at lower cost. A 2026 ACL paper warns that such libraries grow redundant.",
+   "source": "arxiv.org/abs/2305.17126; aclanthology.org/2026.acl-long.87",
+   "flows": "tool-proposal, accept → installation (f34)",
+   "evidence": "shown (papers)"
+  },
+  {
+   "cluster": "K8",
+   "finder": "prior art",
+   "name": "Anthropic skill-creator",
+   "does": "A skill that drafts a new skill, runs evals on it and tunes its description.",
+   "source": "github.com/anthropics/skills",
+   "flows": "tool-proposal, accept → installation",
+   "evidence": "shipped"
+  },
+  {
+   "cluster": "K8",
+   "finder": "prior art",
+   "name": "Retrospective practice; fitness functions",
+   "does": "Agile retros (set the stage, gather data, decide what to do). Fitness functions are automated checks of architecture goals, re-run at an overhaul.",
+   "source": "Derby & Larsen, *Agile Retrospectives* (2006); Ford et al., *Building Evolutionary Architectures*; Q v1 `product/quackitect/method/map/fitness-functions.md`",
+   "flows": "step-log, findings → retro; overhaul-due → overhaul",
+   "evidence": "described (documented practice)"
+  },
+  {
+   "cluster": "K1",
+   "finder": "trimming",
+   "name": "No installer: the harness plugin is the install",
+   "does": "f01, f02, f03 become one plugin install and remove in each harness; SE brings no own installer",
+   "source": "Claude Code and Copilot plugin docs (see prior art)",
+   "flows": "install-cmd, package → installation, harness-entry",
+   "evidence": "shipped (as harness feature)"
+  },
+  {
+   "cluster": "K1",
+   "finder": "TRIZ",
+   "name": "SE vendored and pinned in each project",
+   "does": "Separation in space: the installation lives in the project, so the version and the project cannot drift (one per machine vs one per project)",
+   "source": "idea; like lockfiles and .tool-versions (mise)",
+   "flows": "se-release → installation (per project), repo",
+   "evidence": "idea"
+  },
+  {
+   "cluster": "K1",
+   "finder": "trimming",
+   "name": "No machine factor: budgets relative to a reference task in the same run",
+   "does": "f04 goes; a timing check compares a task with a fixed reference task run just before, on the same machine",
+   "source": "heuristic: relative benchmarks (e.g. benchmark baselines in criterion, pytest-benchmark compare)",
+   "flows": "test-set → results (ratio, no factor)",
+   "evidence": "described"
+  },
+  {
+   "cluster": "K2",
+   "finder": "trimming",
+   "name": "No state file: the state is read from the repository",
+   "does": "f09 writes nothing extra: the state is which step outputs exist and the git log; the handover note stays only for what the files cannot say",
+   "source": "Make-style: targets exist or not",
+   "flows": "repo → state (derived)",
+   "evidence": "idea"
+  },
+  {
+   "cluster": "K2",
+   "finder": "analogy",
+   "name": "Checkpoint commit per step (HPC checkpoint and restart)",
+   "does": "Each finished step ends in a commit with a fixed message form; restore reads the last checkpoint",
+   "source": "HPC checkpoint/restart; game save points",
+   "flows": "step-done, repo → state, remote-repo",
+   "evidence": "described"
+  },
+  {
+   "cluster": "K2",
+   "finder": "TRIZ",
+   "name": "Dispatcher session",
+   "does": "Separation in time: the main session only talks and dispatches; every long task runs in a worker, so a reply never waits (f18)",
+   "source": "Claude Code background agents; old SE feedback budgets",
+   "flows": "message, state → reply; work-order → work-result",
+   "evidence": "shown (this session works so)"
+  },
+  {
+   "cluster": "K2",
+   "finder": "heuristics",
+   "name": "Next step from the process model, not from the agent",
+   "does": "f11 as a tool: the next step is the first step whose inputs exist and outputs do not",
+   "source": "Make, build graphs; quack v3 process model",
+   "flows": "state, installation → proposal",
+   "evidence": "idea"
+  },
+  {
+   "cluster": "K3",
+   "finder": "trimming",
+   "name": "Guidance inside the tools",
+   "does": "The step tool asks the questions and writes the template; no prose guidance to load",
+   "source": "quack v3 tools with method cards (prior art) taken further",
+   "flows": "go, installation → step-context (minimal)",
+   "evidence": "idea"
+  },
+  {
+   "cluster": "K3",
+   "finder": "analogy",
+   "name": "Checklist per step (do-confirm)",
+   "does": "A short checklist the agent confirms at the step's end, in place of long prose",
+   "source": "aviation checklists; Gawande, The Checklist Manifesto (2009)",
+   "flows": "step-context → step-output (confirmed)",
+   "evidence": "described"
+  },
+  {
+   "cluster": "K3",
+   "finder": "SCAMPER (modify)",
+   "name": "A correction becomes a check",
+   "does": "Each kept correction is turned into a guardrail or a test case, not a memory note",
+   "source": "quack v4 lesson: prose loses to the tree; old SE rule book",
+   "flows": "correction → corrections, installation (new check)",
+   "evidence": "idea"
+  },
+  {
+   "cluster": "K4",
+   "finder": "trimming",
+   "name": "No workers: one agent does all",
+   "does": "f17 goes; the main agent works the step itself",
+   "source": "baseline harness default",
+   "flows": "step-context → step-output",
+   "evidence": "shipped"
+  },
+  {
+   "cluster": "K4",
+   "finder": "heuristics",
+   "name": "Scaffold first: a tool writes the frame, the agent fills it",
+   "does": "Frequent outputs start as a generated skeleton (template plus ids), so the agent writes only content",
+   "source": "code generators; Yeoman, cookiecutter; old SE templates",
+   "flows": "tool-call → tool-result, repo",
+   "evidence": "shipped (pattern)"
+  },
+  {
+   "cluster": "K4",
+   "finder": "analogy",
+   "name": "Steps as build targets",
+   "does": "Each step declares inputs and outputs; a runner reruns a step only when its inputs changed",
+   "source": "Make, Bazel, DVC pipelines",
+   "flows": "step-context, repo → step-output, step-done",
+   "evidence": "shipped (in those tools)"
+  },
+  {
+   "cluster": "K5",
+   "finder": "trimming",
+   "name": "No live watching: checks at landing only",
+   "does": "f20, f21 go; all checks run once when the change lands",
+   "source": "old practice: pre-merge checks only",
+   "flows": "repo → finding (at land)",
+   "evidence": "shipped (pattern)"
+  },
+  {
+   "cluster": "K5",
+   "finder": "analogy",
+   "name": "Ratchet baseline: findings may only shrink",
+   "does": "Known findings are stored; a check fails only on new ones, so rules can be added to old projects",
+   "source": "betterer; ESLint/PHPStan baselines; quack v4 'new failures against a baseline'",
+   "flows": "finding, findings → findings, agent-notice",
+   "evidence": "shipped"
+  },
+  {
+   "cluster": "K5",
+   "finder": "heuristics",
+   "name": "Deterministic first, model second",
+   "does": "Prose and trace checks run as rules (word lists, sentence length, ids); a model reviews only what rules cannot judge",
+   "source": "ASD-STE100 checkers; Vale (prior art)",
+   "flows": "step-output → finding",
+   "evidence": "shipped (pattern)"
+  },
+  {
+   "cluster": "K6",
+   "finder": "trimming",
+   "name": "Run all tests, keep the suite under budget",
+   "does": "f25 goes; a fast suite runs whole every time",
+   "source": "practice; old SE's 91-min battery shows the limit",
+   "flows": "test-set → results",
+   "evidence": "shown against (old SE)"
+  },
+  {
+   "cluster": "K6",
+   "finder": "TRIZ",
+   "name": "Background runner on change",
+   "does": "Prior action: tests run on file save in the background, so the results exist when the agent asks",
+   "source": "watch modes (jest --watch, cargo watch); config 'background tests'",
+   "flows": "repo → results",
+   "evidence": "shipped (pattern)"
+  },
+  {
+   "cluster": "K7",
+   "finder": "trimming",
+   "name": "No landing step: commit on the default branch, check at release",
+   "does": "f28 goes; work lands at once; the release check catches what broke",
+   "source": "trunk-based development without gates",
+   "flows": "repo → repo; release-q → release-report",
+   "evidence": "shipped (pattern); breaks nothing but Guardrails' intent"
+  },
+  {
+   "cluster": "K7",
+   "finder": "SCAMPER (combine)",
+   "name": "One release command: check, confirm, tag",
+   "does": "f29 and f30 in one command with the person's yes in the middle",
+   "source": "cocogitto and changesets do part of it (prior art)",
+   "flows": "release-q, release-ok → release-report, tag",
+   "evidence": "shipped (pattern)"
+  },
+  {
+   "cluster": "K8",
+   "finder": "probe",
+   "name": "Repeated-sequence miner",
+   "does": "A tool counts repeated tool-call sequences in the agent log and proposes the top ones as tool candidates (f33)",
+   "source": "probe on this session's log: 361 calls; board writes (claim, write, order, id note, clear) repeat 10+ times: a real tool candidate",
+   "flows": "agent-log → step-log, tool-proposal",
+   "evidence": "shown (probe, 20 lines)"
+  },
+  {
+   "cluster": "K8",
+   "finder": "analogy",
+   "name": "Rule ablation trial",
+   "does": "To test if a rule still pays, the person switches it off in a trial branch and the benchmark compares",
+   "source": "A/B tests; ablation studies in ML",
+   "flows": "config, step-log → overhaul",
+   "evidence": "described"
+  },
+  {
+   "cluster": "K8",
+   "finder": "SCAMPER (combine)",
+   "name": "Overhaul inside every retro",
+   "does": "No separate overhaul: each retro also proposes one rule to switch off",
+   "source": "Kaizen: small steps each time",
+   "flows": "step-log, op-log → retro (with removal proposal)",
+   "evidence": "described"
+  },
+  {
+   "cluster": "K8",
+   "finder": "trimming",
+   "name": "No learning loop: SE changes only when the person changes it",
+   "does": "f31 to f35 go; the person reads logs when they choose",
+   "source": "the plain way of most tools",
+   "flows": "(none)",
+   "evidence": "shipped (pattern)"
+  }
+ ],
+ "pruned": [
+  {
+   "cluster": "K1",
+   "name": "`curl | sh` install scripts from project websites",
+   "reason": "(one of beads' install routes, for example): break Q7 when the script is not served from the project's official release. They also cover only Linux and macOS (Q12)."
+  },
+  {
+   "cluster": "K1",
+   "name": "Manual first message \"Act as the se agent defined in …\"",
+   "reason": "(old SE fallback for the cloud and Copilot): this is not a registration. Nothing is written to the harness, so f02 is not met. Kept only as a last resort."
+  },
+  {
+   "cluster": "K2",
+   "name": "Kiro steering files and specs",
+   "reason": "(`.kiro/steering/`, `requirements/design/tasks.md`): a pattern worth copying, but Kiro is its own IDE and agent. As a product it does not run inside Claude Code or Copilot (IF1)."
+  },
+  {
+   "cluster": "K2",
+   "name": "Old SE Timeline page",
+   "reason": "(`src/skills/timeline/SKILL.md`): a GitHub-built page, published hourly by a workflow. It runs on hosted CI, and its state lives outside the repo. A state report that depends on it breaks C7 in spirit and adds a remote dependency. It fits only as an optional view."
+  },
+  {
+   "cluster": "K3",
+   "name": "Guidance as prose with no check behind it",
+   "reason": "(quack v4 rules): not a constraint break, but marked as a known failure. 59 rules met 4,627 counter-examples in the tree (\"the tree teaches louder than the prompt\"). See `content-map/lessons.md`, Q v4 `prose-under-control.md`. It stays usable only when it is paired with K5 checks."
+  },
+  {
+   "cluster": "K3",
+   "name": "quack v2 enforcement-first, guidance never shipped",
+   "reason": "dropped by its own post-mortem (\"enforcement without guidance regresses below convention\", `e5bb0aaae:product/spec/v3-plan.md`)."
+  },
+  {
+   "cluster": "K4",
+   "name": "Claude Squad",
+   "reason": "runs agents in tmux sessions, and tmux has no native Windows build (Q12)."
+  },
+  {
+   "cluster": "K4",
+   "name": "Hosted cloud workers as the only path",
+   "reason": "(old SE Go-line fleet of cloud boxes on GitHub issues, Copilot cloud agent): these need GitHub-hosted runners. Their landing checks then run in hosted CI (C7). In old SE they were untested under Copilot. Fine as an extra, not as the path."
+  },
+  {
+   "cluster": "K5",
+   "name": "Inline suppression comments written by the agent",
+   "reason": "(`eslint-disable`, `# noqa`, `<!-- vale off -->`): the agent can switch a rule off by itself (F12). Usable only if a guard refuses suppressions the agent adds."
+  },
+  {
+   "cluster": "K5",
+   "name": "GitHub code scanning and Copilot code review as the findings store or gate",
+   "reason": "they run on GitHub's hosted runners or service (C7)."
+  },
+  {
+   "cluster": "K5",
+   "name": "sphinx-needs",
+   "reason": "needs Sphinx directives (reStructuredText or MyST `{need}` fences), which Obsidian shows as code, not as notes (IF3)."
+  },
+  {
+   "cluster": "K5",
+   "name": "quack v3 \"waiver\"",
+   "reason": "(agent-filed exceptions): already \"NOT adopted\" in Q v3 `spec/version-planning.md`. It would also break F12."
+  },
+  {
+   "cluster": "K6",
+   "name": "Launchable / CloudBees Smart Tests, and predictive test selection",
+   "reason": "(Facebook 2018): a machine-learning model picks the tests, and Launchable is a hosted service. This breaks C6 (the selection depends on a model, so it is not deterministic) and C7."
+  },
+  {
+   "cluster": "K6",
+   "name": "Old SE \"one suite run per tree\" via CI reuse",
+   "reason": "(`scripts/ci_reuse.py`): takes verdicts from GitHub Actions runs (C7). The idea of keying results by tree hash can be kept locally."
+  },
+  {
+   "cluster": "K6",
+   "name": "Timeout scaling inside unit tests",
+   "reason": "(multipliers from K1): a test during work that reads the wall clock breaks C6. A perf-factor may scale only the performance budgets that run outside the deterministic suite."
+  },
+  {
+   "cluster": "K7",
+   "name": "GitHub merge queue, bors-ng, Mergify",
+   "reason": "the landing check runs on hosted CI (C7)."
+  },
+  {
+   "cluster": "K7",
+   "name": "Old SE landing on the CI verdict and the `release-tag.yml` workflow",
+   "reason": "the default path takes the verdict from GitHub Actions `check`, and the release workflow tags in CI (C7). The `ci = false` path is kept above."
+  },
+  {
+   "cluster": "K7",
+   "name": "release-please as a GitHub Action",
+   "reason": "hosted CI (C7). Only the CLI form is listed."
+  },
+  {
+   "cluster": "K8",
+   "name": "Self-tuning overhaul that switches off rules that never fire",
+   "reason": "(an auto-applied overhaul result): SE would switch a rule off by itself (F12). An overhaul may only propose; the person switches."
+  },
+  {
+   "cluster": "K8",
+   "name": "Voyager-style tools added without the person's yes",
+   "reason": "breaks the `accept` gate of f34. Kept only in the form with a proposal and an accept (above)."
+  },
+  {
+   "cluster": "K8",
+   "name": "Hosted usage dashboards",
+   "reason": "(vendor analytics consoles): not a constraint break as such. They depend on API-key telemetry and cannot see subscription sessions or other machines, so they do not meet f31 on their own. Listed for completeness, not as an option."
+  }
+ ],
+ "coverage": [
+  [
+   "K1",
+   "9",
+   "1",
+   "skip: install is solved; prior art has 9",
+   "2",
+   "skip: prior art covers it",
+   "skip: no change to an option gave a new one",
+   "skip: every option is shipped"
+  ],
+  [
+   "K2",
+   "8",
+   "1",
+   "1",
+   "1",
+   "1",
+   "skip: beads and OpenSpec already are substitutes",
+   "skip: options shipped or cheap to try in 5.2"
+  ],
+  [
+   "K3",
+   "8",
+   "skip: its one option was a twin of Agent Skills, merged",
+   "1",
+   "1",
+   "skip: the guidance heuristics are the findings of quack v4 (prior art)",
+   "1",
+   "skip: tried in quack v1 to v4"
+  ],
+  [
+   "K4",
+   "8",
+   "skip: no contradiction found that prior art leaves open",
+   "1",
+   "1",
+   "1",
+   "skip: no new option",
+   "skip: shipped options"
+  ],
+  [
+   "K5",
+   "9",
+   "skip: the lenient-strict contradiction is solved by the requirement itself (separation in time)",
+   "1",
+   "1",
+   "1",
+   "skip: no new option",
+   "skip: Vale is shipped; tried at quack level zero"
+  ],
+  [
+   "K6",
+   "6",
+   "1",
+   "skip: build caches are already the prior art",
+   "1",
+   "skip: kern test rules are the prior art",
+   "skip: no new option",
+   "skip: the counter-evidence exists (old SE battery)"
+  ],
+  [
+   "K7",
+   "8",
+   "skip: no contradiction found",
+   "skip: merge queue is the analogy, pruned for C7; its local form is in prior art",
+   "1",
+   "skip: not rocket science rule is in prior art",
+   "1",
+   "skip: shipped options"
+  ],
+  [
+   "K8",
+   "8",
+   "skip: no contradiction found",
+   "1",
+   "1",
+   "skip: quack retro rules are the prior art",
+   "1",
+   "1"
+  ]
+ ],
+ "finders": [
+  "prior art",
+  "TRIZ",
+  "analogy",
+  "trimming",
+  "heuristics",
+  "SCAMPER",
+  "probe"
+ ]
+}
