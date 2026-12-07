@@ -1,1 +1,126 @@
-[{"name": "Speed", "reqs": ["F33", "Q1", "Q2", "F27", "F29", "F30", "C6", "Q11", "Q14", "Q15"]}, {"name": "Guidance", "reqs": ["F8"]}, {"name": "Guardrails", "reqs": ["F10"]}, {"name": "Lean output", "reqs": ["F31", "F32"]}, {"name": "Tools", "reqs": ["C5", "F8", "F23", "F33"]}, {"name": "Removable rules", "reqs": ["F25", "Q10"]}, {"name": "Harness portability", "reqs": ["IF1", "Q13"]}, {"name": "Modularity", "reqs": ["Q17"]}, {"name": "Delegation", "reqs": ["F19", "C1", "C2", "C3", "C4"]}, {"name": "State and recovery", "reqs": ["F4", "F5", "F6", "F18", "F26", "C7", "Q8"]}, {"name": "Without an agent", "reqs": ["F34"]}]
+[
+ {
+  "name": "Speed",
+  "reqs": [
+   "F33",
+   "Q1",
+   "Q2",
+   "F27",
+   "F29",
+   "F30",
+   "C6",
+   "Q11",
+   "Q14",
+   "Q15"
+  ],
+  "definition": "The agent finishes good work faster than without SE; SE's own checks, tests and logs cost little time",
+  "judged": "Benchmark time at equal quality; time SE's checks take per landing",
+  "weight": 3
+ },
+ {
+  "name": "Guidance",
+  "reqs": [
+   "F8"
+  ],
+  "definition": "The method loads with the agent; a correction sticks",
+  "judged": "Corrections made twice; guidance a step loads but does not use",
+  "weight": 3
+ },
+ {
+  "name": "Guardrails",
+  "reqs": [
+   "F10"
+  ],
+  "definition": "Output keeps its shape: warnings while working, strict at release",
+  "judged": "Improper work that lands or reaches a release",
+  "weight": 3
+ },
+ {
+  "name": "Lean output",
+  "reqs": [
+   "F31",
+   "F32"
+  ],
+  "definition": "Output carries only what a requirement needs",
+  "judged": "Code and prose that no requirement needs",
+  "weight": 3
+ },
+ {
+  "name": "Tools",
+  "reqs": [
+   "C5",
+   "F8",
+   "F23",
+   "F33"
+  ],
+  "definition": "Frequent work runs as fast, deterministic tools",
+  "judged": "Time and tokens on boilerplate",
+  "weight": 2
+ },
+ {
+  "name": "Removable rules",
+  "reqs": [
+   "F25",
+   "Q10"
+  ],
+  "definition": "A rule or guardrail can go without touching others",
+  "judged": "Changes that a removal spans",
+  "weight": 2
+ },
+ {
+  "name": "Harness portability",
+  "reqs": [
+   "IF1",
+   "Q13"
+  ],
+  "definition": "SE works in Claude Code and Copilot, and a new harness needs no change to the guidance",
+  "judged": "Harness-specific parts",
+  "weight": 2
+ },
+ {
+  "name": "Modularity",
+  "reqs": [
+   "Q17"
+  ],
+  "definition": "Components you choose, order and add without touching others'",
+  "judged": "Changes that span components; loaded parts not used",
+  "weight": 2
+ },
+ {
+  "name": "Delegation",
+  "reqs": [
+   "F19",
+   "C1",
+   "C2",
+   "C3",
+   "C4"
+  ],
+  "definition": "Long work runs in workers while the person can talk to SE",
+  "judged": "Reply time during long work; context carried across workers",
+  "weight": 1
+ },
+ {
+  "name": "State and recovery",
+  "reqs": [
+   "F4",
+   "F5",
+   "F6",
+   "F18",
+   "F26",
+   "C7",
+   "Q8"
+  ],
+  "definition": "Stop at any point, go on anywhere, nothing done twice",
+  "judged": "Work lost after a killed session; time to resume",
+  "weight": 1
+ },
+ {
+  "name": "Without an agent",
+  "reqs": [
+   "F34"
+  ],
+  "definition": "A person can do every step without an agent, from a CLI and HTML forms",
+  "judged": "Steps a person cannot do without an agent",
+  "weight": 1
+ }
+]

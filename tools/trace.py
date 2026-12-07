@@ -22,6 +22,21 @@ def sides(flows):
             a, b = part.split('→', 1); ins |= set(WORD.findall(a)); outs |= set(WORD.findall(b))
     return ins, outs
 
+def coverage(F, opts, hand):
+    """Functions each option covers: by id, by output flow in its cluster, or by the hand map."""
+    fns = {f['id']: f for f in F['functions']}
+    cover = {}
+    for oid, o in opts.items():
+        text = ' '.join([o['name'], o['does'], o['flows']])
+        c = set(re.findall(r'\bf\d\d\b', text)) & set(fns)
+        _, outs = sides(o['flows'])
+        for fid in F['clusters'][o['cluster']]['functions']:
+            if outs & set(fns[fid]['out']): c.add(fid)
+        h = hand.get(oid, {})
+        c |= set(h.get('add', [])); c -= set(h.get('drop', []))
+        cover[oid] = c
+    return cover
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument('ch3'); p.add_argument('functions'); p.add_argument('options')
@@ -49,16 +64,7 @@ def main():
         for q in f['reqs']:
             if q not in reqs: gaps.append(f'function {fid}: serves {q}, which is not a requirement')
     # 3. options -> functions
-    cover = {}
-    for oid, o in opts.items():
-        text = ' '.join([o['name'], o['does'], o['flows']])
-        c = set(re.findall(r'\bf\d\d\b', text)) & set(fns)
-        _, outs = sides(o['flows'])
-        for fid in F['clusters'][o['cluster']]['functions']:
-            if outs & set(fns[fid]['out']): c.add(fid)
-        h = hand.get(oid, {})
-        c |= set(h.get('add', [])); c -= set(h.get('drop', []))
-        cover[oid] = c
+    cover = coverage(F, opts, hand)
     for fid in fns:
         if not any(fid in c for c in cover.values()): gaps.append(f'function {fid}: no option covers it')
     # 4. lines -> functions

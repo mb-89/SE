@@ -1,0 +1,1385 @@
+{
+ "winner": "L1 Harness-native",
+ "elements": [
+  "K1.13",
+  "K2.13",
+  "K3.12",
+  "K3.16",
+  "K3.18",
+  "K3.21",
+  "K5.17",
+  "K8.13",
+  "K1.1",
+  "K1.2",
+  "K1.3",
+  "K1.12",
+  "K2.2",
+  "K2.9",
+  "K2.10",
+  "K2.11",
+  "K3.2",
+  "K3.5",
+  "K3.11",
+  "K4.2",
+  "K4.6",
+  "K5.2",
+  "K5.3",
+  "K5.9",
+  "K5.11",
+  "K6.2",
+  "K6.3",
+  "K6.5",
+  "K6.8",
+  "K6.6",
+  "K7.3",
+  "K7.4",
+  "K7.5",
+  "K7.8",
+  "K8.3",
+  "K8.9",
+  "K8.11",
+  "K2.7",
+  "K2.5",
+  "K2.12",
+  "K7.10",
+  "K8.7",
+  "K4.12"
+ ],
+ "names": {
+  "K1.13": "Agent Plugins 1.0 (open plugin standard)",
+  "K2.13": "AGENTS.md as the one house-rules file",
+  "K3.12": "Path-scoped guidance files",
+  "K3.16": "Claude Code InstructionsLoaded hook",
+  "K3.18": "VS Code chat customization Diagnostics and References",
+  "K3.21": "Provenance frontmatter plus load ledger (own)",
+  "K5.17": "contextgit",
+  "K8.13": "Copilot OpenTelemetry (CLI, VS Code, SDK, Copilot app)",
+  "K1.1": "Old SE: RUNME and session bootstrap (baseline)",
+  "K1.2": "Claude Code plugin marketplace",
+  "K1.3": "Copilot agent plugins and repo files",
+  "K1.12": "No machine factor: budgets relative to a reference task in the same run",
+  "K2.2": "Harness session hooks plus default agent",
+  "K2.9": "No state file: the state is read from the repository",
+  "K2.10": "Checkpoint commit per step (HPC checkpoint and restart)",
+  "K2.11": "Dispatcher session",
+  "K3.2": "Agent Skills (`SKILL.md`, loaded on demand)",
+  "K3.5": "MADR / adr-tools",
+  "K3.11": "A correction becomes a check",
+  "K4.2": "Harness subagents and custom agents",
+  "K4.6": "Task runner (`just`, go-task)",
+  "K5.2": "Harness PreToolUse/PostToolUse hooks",
+  "K5.3": "Vale, plus the Vale agent-tools plugin",
+  "K5.9": "Config-level severity, changed only by the person",
+  "K5.11": "Ratchet baseline: findings may only shrink",
+  "K6.2": "pytest-testmon",
+  "K6.3": "Go test cache plus `go list -deps`",
+  "K6.5": "Jest `--onlyChanged` / `--changedSince`",
+  "K6.8": "Background runner on change",
+  "K6.6": "kern and quack test rules",
+  "K7.3": "Pre-push hook managers: lefthook, prek, pre-commit",
+  "K7.4": "\"Not rocket science\" rule, run locally",
+  "K7.5": "cocogitto (`cog bump`) / git-cliff",
+  "K7.8": "Accepted deviations in the release record",
+  "K8.3": "ccusage",
+  "K8.9": "Repeated-sequence miner",
+  "K8.11": "Overhaul inside every retro",
+  "K2.7": "House rules from code: Claude Code `/init`, Spec Kit constitution",
+  "K2.5": "Copier (`copier copy` / `copier update`)",
+  "K2.12": "Next step from the process model, not from the agent",
+  "K7.10": "One release command: check, confirm, tag",
+  "K8.7": "Anthropic skill-creator",
+  "K4.12": "CLI generated from the component registry"
+ },
+ "allocation": {
+  "K1.13": [
+   "f01",
+   "f02",
+   "f03"
+  ],
+  "K2.13": [
+   "f06",
+   "f12"
+  ],
+  "K3.12": [
+   "f12"
+  ],
+  "K3.16": [
+   "f15"
+  ],
+  "K3.18": [
+   "f15"
+  ],
+  "K3.21": [
+   "f12",
+   "f14",
+   "f15"
+  ],
+  "K5.17": [
+   "f23"
+  ],
+  "K8.13": [
+   "f31"
+  ],
+  "K1.1": [
+   "f01",
+   "f02",
+   "f03"
+  ],
+  "K1.2": [
+   "f02",
+   "f03"
+  ],
+  "K1.3": [
+   "f02",
+   "f03"
+  ],
+  "K1.12": [
+   "f04"
+  ],
+  "K2.2": [
+   "f05",
+   "f16"
+  ],
+  "K2.9": [
+   "f08",
+   "f09",
+   "f10"
+  ],
+  "K2.10": [
+   "f08",
+   "f09",
+   "f10"
+  ],
+  "K2.11": [
+   "f18"
+  ],
+  "K3.2": [
+   "f12"
+  ],
+  "K3.5": [
+   "f13"
+  ],
+  "K3.11": [
+   "f14"
+  ],
+  "K4.2": [
+   "f16",
+   "f17"
+  ],
+  "K4.6": [
+   "f19"
+  ],
+  "K5.2": [
+   "f20",
+   "f21",
+   "f22",
+   "f23",
+   "f24"
+  ],
+  "K5.3": [
+   "f20",
+   "f21",
+   "f22",
+   "f23"
+  ],
+  "K5.9": [
+   "f27"
+  ],
+  "K5.11": [
+   "f20",
+   "f24"
+  ],
+  "K6.2": [
+   "f25"
+  ],
+  "K6.3": [
+   "f25",
+   "f26"
+  ],
+  "K6.5": [
+   "f25"
+  ],
+  "K6.8": [
+   "f26"
+  ],
+  "K6.6": [
+   "f26"
+  ],
+  "K7.3": [
+   "f28"
+  ],
+  "K7.4": [
+   "f28"
+  ],
+  "K7.5": [
+   "f28",
+   "f30"
+  ],
+  "K7.8": [
+   "f30"
+  ],
+  "K8.3": [
+   "f31"
+  ],
+  "K8.9": [
+   "f31",
+   "f33"
+  ],
+  "K8.11": [
+   "f32",
+   "f35"
+  ],
+  "K2.7": [
+   "f06"
+  ],
+  "K2.5": [
+   "f07",
+   "f08",
+   "f09"
+  ],
+  "K2.12": [
+   "f11"
+  ],
+  "K7.10": [
+   "f29",
+   "f30"
+  ],
+  "K8.7": [
+   "f34"
+  ],
+  "K4.12": [
+   "f19",
+   "f36"
+  ]
+ },
+ "shared": {
+  "f01": [
+   "K1.13",
+   "K1.1"
+  ],
+  "f02": [
+   "K1.13",
+   "K1.1",
+   "K1.2",
+   "K1.3"
+  ],
+  "f03": [
+   "K1.13",
+   "K1.1",
+   "K1.2",
+   "K1.3"
+  ],
+  "f06": [
+   "K2.13",
+   "K2.7"
+  ],
+  "f08": [
+   "K2.9",
+   "K2.10",
+   "K2.5"
+  ],
+  "f09": [
+   "K2.9",
+   "K2.10",
+   "K2.5"
+  ],
+  "f10": [
+   "K2.9",
+   "K2.10"
+  ],
+  "f12": [
+   "K2.13",
+   "K3.12",
+   "K3.21",
+   "K3.2"
+  ],
+  "f14": [
+   "K3.21",
+   "K3.11"
+  ],
+  "f15": [
+   "K3.16",
+   "K3.18",
+   "K3.21"
+  ],
+  "f16": [
+   "K2.2",
+   "K4.2"
+  ],
+  "f19": [
+   "K4.6",
+   "K4.12"
+  ],
+  "f20": [
+   "K5.2",
+   "K5.3",
+   "K5.11"
+  ],
+  "f21": [
+   "K5.2",
+   "K5.3"
+  ],
+  "f22": [
+   "K5.2",
+   "K5.3"
+  ],
+  "f23": [
+   "K5.17",
+   "K5.2",
+   "K5.3"
+  ],
+  "f24": [
+   "K5.2",
+   "K5.11"
+  ],
+  "f25": [
+   "K6.2",
+   "K6.3",
+   "K6.5"
+  ],
+  "f26": [
+   "K6.3",
+   "K6.8",
+   "K6.6"
+  ],
+  "f28": [
+   "K7.3",
+   "K7.4",
+   "K7.5"
+  ],
+  "f30": [
+   "K7.5",
+   "K7.8",
+   "K7.10"
+  ],
+  "f31": [
+   "K8.13",
+   "K8.3",
+   "K8.9"
+  ]
+ },
+ "unallocated": [],
+ "edges": {
+  "K1.13": [
+   "K1.1",
+   "K1.2",
+   "K1.3"
+  ],
+  "K2.13": [
+   "K3.12",
+   "K3.16",
+   "K3.18",
+   "K3.21",
+   "K2.2",
+   "K3.2",
+   "K3.5",
+   "K4.2",
+   "K5.2",
+   "K5.3",
+   "K2.7",
+   "K2.5"
+  ],
+  "K3.12": [
+   "K2.13",
+   "K3.16",
+   "K3.18",
+   "K3.21",
+   "K2.2",
+   "K3.2",
+   "K3.5",
+   "K4.2"
+  ],
+  "K3.16": [
+   "K3.18",
+   "K3.21"
+  ],
+  "K3.18": [
+   "K3.16",
+   "K3.21"
+  ],
+  "K3.21": [
+   "K2.13",
+   "K3.12",
+   "K3.16",
+   "K3.18",
+   "K2.2",
+   "K3.2",
+   "K3.5",
+   "K3.11",
+   "K4.2"
+  ],
+  "K5.17": [
+   "K5.2",
+   "K5.3",
+   "K5.11"
+  ],
+  "K8.13": [
+   "K8.3",
+   "K8.9",
+   "K8.11"
+  ],
+  "K1.1": [
+   "K1.13",
+   "K1.2",
+   "K1.3"
+  ],
+  "K1.2": [
+   "K1.13",
+   "K1.1",
+   "K1.3"
+  ],
+  "K1.3": [
+   "K1.13",
+   "K1.1",
+   "K1.2"
+  ],
+  "K1.12": [
+   "K6.3",
+   "K6.8",
+   "K6.6"
+  ],
+  "K2.2": [
+   "K2.13",
+   "K2.9",
+   "K2.10",
+   "K4.2",
+   "K4.6",
+   "K5.2",
+   "K5.3",
+   "K6.2",
+   "K6.3",
+   "K6.5",
+   "K7.3",
+   "K7.4",
+   "K7.5",
+   "K2.7",
+   "K2.5",
+   "K4.12"
+  ],
+  "K2.9": [
+   "K2.10",
+   "K2.11",
+   "K2.5",
+   "K2.12"
+  ],
+  "K2.10": [
+   "K2.9",
+   "K2.11",
+   "K2.5",
+   "K2.12"
+  ],
+  "K3.2": [
+   "K2.13",
+   "K3.12",
+   "K3.16",
+   "K3.18",
+   "K3.21",
+   "K2.2",
+   "K3.5",
+   "K4.2"
+  ],
+  "K3.5": [
+   "K2.2",
+   "K4.2"
+  ],
+  "K3.11": [
+   "K2.13",
+   "K3.12",
+   "K3.21",
+   "K3.2"
+  ],
+  "K4.2": [
+   "K2.2",
+   "K2.9",
+   "K2.10",
+   "K4.6",
+   "K5.2",
+   "K5.3",
+   "K6.2",
+   "K6.3",
+   "K6.5",
+   "K7.3",
+   "K7.4",
+   "K7.5",
+   "K2.5",
+   "K4.12"
+  ],
+  "K4.6": [
+   "K2.2",
+   "K4.2",
+   "K4.12"
+  ],
+  "K5.2": [
+   "K5.17",
+   "K5.3",
+   "K5.11",
+   "K7.3",
+   "K7.4",
+   "K7.5",
+   "K7.8",
+   "K8.11",
+   "K7.10"
+  ],
+  "K5.3": [
+   "K5.17",
+   "K5.2",
+   "K5.11"
+  ],
+  "K5.9": [
+   "K2.13",
+   "K3.12",
+   "K3.21",
+   "K3.2",
+   "K5.2",
+   "K5.3",
+   "K5.11",
+   "K6.3",
+   "K6.8",
+   "K6.6",
+   "K7.5",
+   "K7.8",
+   "K8.11",
+   "K7.10"
+  ],
+  "K5.11": [
+   "K5.2",
+   "K5.3",
+   "K7.3",
+   "K7.4",
+   "K7.5",
+   "K7.8",
+   "K8.11",
+   "K7.10"
+  ],
+  "K6.2": [
+   "K6.3",
+   "K6.5",
+   "K6.8",
+   "K6.6"
+  ],
+  "K6.3": [
+   "K5.2",
+   "K5.11",
+   "K6.2",
+   "K6.5",
+   "K6.8",
+   "K6.6",
+   "K7.10"
+  ],
+  "K6.5": [
+   "K6.2",
+   "K6.3",
+   "K6.8",
+   "K6.6"
+  ],
+  "K6.8": [
+   "K5.2",
+   "K5.11",
+   "K6.2",
+   "K6.3",
+   "K6.5",
+   "K6.6",
+   "K7.10"
+  ],
+  "K6.6": [
+   "K5.2",
+   "K5.11",
+   "K6.2",
+   "K6.3",
+   "K6.5",
+   "K6.8",
+   "K7.10"
+  ],
+  "K7.3": [
+   "K7.4",
+   "K7.5",
+   "K8.11"
+  ],
+  "K7.4": [
+   "K7.3",
+   "K7.5",
+   "K8.11"
+  ],
+  "K7.5": [
+   "K7.3",
+   "K7.4",
+   "K7.8",
+   "K8.11",
+   "K7.10"
+  ],
+  "K7.8": [
+   "K7.5",
+   "K7.10"
+  ],
+  "K8.3": [
+   "K8.13",
+   "K8.9",
+   "K8.11"
+  ],
+  "K8.9": [
+   "K8.13",
+   "K8.3",
+   "K8.11",
+   "K8.7"
+  ],
+  "K8.11": [
+   "K8.9"
+  ],
+  "K2.7": [
+   "K2.13",
+   "K3.12",
+   "K3.21",
+   "K3.2",
+   "K5.2",
+   "K5.3",
+   "K2.5"
+  ],
+  "K2.5": [
+   "K2.9",
+   "K2.10",
+   "K2.11",
+   "K2.12"
+  ],
+  "K7.10": [
+   "K5.2",
+   "K5.11",
+   "K6.3",
+   "K6.8",
+   "K6.6",
+   "K7.5",
+   "K7.8",
+   "K8.11"
+  ],
+  "K4.12": [
+   "K2.2",
+   "K4.2",
+   "K4.6"
+  ]
+ },
+ "via": {
+  "K1.13|K1.1": [
+   "shared f01",
+   "shared f02",
+   "shared f03"
+  ],
+  "K1.13|K1.2": [
+   "shared f02",
+   "shared f03"
+  ],
+  "K1.13|K1.3": [
+   "shared f02",
+   "shared f03"
+  ],
+  "K2.13|K3.12": [
+   "house-rules",
+   "mode",
+   "shared f12"
+  ],
+  "K2.13|K3.16": [
+   "step-context"
+  ],
+  "K2.13|K3.18": [
+   "step-context"
+  ],
+  "K2.13|K3.21": [
+   "house-rules",
+   "mode",
+   "step-context",
+   "shared f12"
+  ],
+  "K2.13|K2.2": [
+   "step-context"
+  ],
+  "K2.13|K3.2": [
+   "house-rules",
+   "mode",
+   "shared f12"
+  ],
+  "K2.13|K3.5": [
+   "step-context"
+  ],
+  "K2.13|K4.2": [
+   "step-context"
+  ],
+  "K2.13|K5.2": [
+   "mode"
+  ],
+  "K2.13|K5.3": [
+   "mode"
+  ],
+  "K2.13|K2.7": [
+   "shared f06"
+  ],
+  "K2.13|K2.5": [
+   "mode"
+  ],
+  "K3.12|K2.13": [
+   "shared f12"
+  ],
+  "K3.12|K3.16": [
+   "step-context"
+  ],
+  "K3.12|K3.18": [
+   "step-context"
+  ],
+  "K3.12|K3.21": [
+   "step-context",
+   "shared f12"
+  ],
+  "K3.12|K2.2": [
+   "step-context"
+  ],
+  "K3.12|K3.2": [
+   "shared f12"
+  ],
+  "K3.12|K3.5": [
+   "step-context"
+  ],
+  "K3.12|K4.2": [
+   "step-context"
+  ],
+  "K3.16|K3.18": [
+   "shared f15"
+  ],
+  "K3.16|K3.21": [
+   "shared f15"
+  ],
+  "K3.18|K3.16": [
+   "shared f15"
+  ],
+  "K3.18|K3.21": [
+   "shared f15"
+  ],
+  "K3.21|K2.13": [
+   "corrections",
+   "shared f12"
+  ],
+  "K3.21|K3.12": [
+   "corrections",
+   "shared f12"
+  ],
+  "K3.21|K3.16": [
+   "step-context",
+   "shared f15"
+  ],
+  "K3.21|K3.18": [
+   "step-context",
+   "shared f15"
+  ],
+  "K3.21|K2.2": [
+   "step-context"
+  ],
+  "K3.21|K3.2": [
+   "corrections",
+   "shared f12"
+  ],
+  "K3.21|K3.5": [
+   "step-context"
+  ],
+  "K3.21|K3.11": [
+   "shared f14"
+  ],
+  "K3.21|K4.2": [
+   "step-context"
+  ],
+  "K5.17|K5.2": [
+   "finding",
+   "shared f23"
+  ],
+  "K5.17|K5.3": [
+   "shared f23"
+  ],
+  "K5.17|K5.11": [
+   "finding"
+  ],
+  "K8.13|K8.3": [
+   "shared f31"
+  ],
+  "K8.13|K8.9": [
+   "shared f31"
+  ],
+  "K8.13|K8.11": [
+   "step-log"
+  ],
+  "K1.1|K1.13": [
+   "shared f01",
+   "shared f02",
+   "shared f03"
+  ],
+  "K1.1|K1.2": [
+   "shared f02",
+   "shared f03"
+  ],
+  "K1.1|K1.3": [
+   "shared f02",
+   "shared f03"
+  ],
+  "K1.2|K1.13": [
+   "shared f02",
+   "shared f03"
+  ],
+  "K1.2|K1.1": [
+   "shared f02",
+   "shared f03"
+  ],
+  "K1.2|K1.3": [
+   "shared f02",
+   "shared f03"
+  ],
+  "K1.3|K1.13": [
+   "shared f02",
+   "shared f03"
+  ],
+  "K1.3|K1.1": [
+   "shared f02",
+   "shared f03"
+  ],
+  "K1.3|K1.2": [
+   "shared f02",
+   "shared f03"
+  ],
+  "K1.12|K6.3": [
+   "perf-factor"
+  ],
+  "K1.12|K6.8": [
+   "perf-factor"
+  ],
+  "K1.12|K6.6": [
+   "perf-factor"
+  ],
+  "K2.2|K2.13": [
+   "session"
+  ],
+  "K2.2|K2.9": [
+   "session",
+   "step-done"
+  ],
+  "K2.2|K2.10": [
+   "session",
+   "step-done"
+  ],
+  "K2.2|K4.2": [
+   "work-order",
+   "shared f16"
+  ],
+  "K2.2|K4.6": [
+   "tool-call"
+  ],
+  "K2.2|K5.2": [
+   "step-output"
+  ],
+  "K2.2|K5.3": [
+   "step-output"
+  ],
+  "K2.2|K6.2": [
+   "test-q"
+  ],
+  "K2.2|K6.3": [
+   "test-q"
+  ],
+  "K2.2|K6.5": [
+   "test-q"
+  ],
+  "K2.2|K7.3": [
+   "land-q"
+  ],
+  "K2.2|K7.4": [
+   "land-q"
+  ],
+  "K2.2|K7.5": [
+   "land-q"
+  ],
+  "K2.2|K2.7": [
+   "session"
+  ],
+  "K2.2|K2.5": [
+   "step-done"
+  ],
+  "K2.2|K4.12": [
+   "tool-call"
+  ],
+  "K2.9|K2.10": [
+   "handover",
+   "state",
+   "shared f08",
+   "shared f09",
+   "shared f10"
+  ],
+  "K2.9|K2.11": [
+   "state"
+  ],
+  "K2.9|K2.5": [
+   "state",
+   "shared f08",
+   "shared f09"
+  ],
+  "K2.9|K2.12": [
+   "state"
+  ],
+  "K2.10|K2.9": [
+   "handover",
+   "state",
+   "shared f08",
+   "shared f09",
+   "shared f10"
+  ],
+  "K2.10|K2.11": [
+   "state"
+  ],
+  "K2.10|K2.5": [
+   "state",
+   "shared f08",
+   "shared f09"
+  ],
+  "K2.10|K2.12": [
+   "state"
+  ],
+  "K3.2|K2.13": [
+   "shared f12"
+  ],
+  "K3.2|K3.12": [
+   "shared f12"
+  ],
+  "K3.2|K3.16": [
+   "step-context"
+  ],
+  "K3.2|K3.18": [
+   "step-context"
+  ],
+  "K3.2|K3.21": [
+   "step-context",
+   "shared f12"
+  ],
+  "K3.2|K2.2": [
+   "step-context"
+  ],
+  "K3.2|K3.5": [
+   "step-context"
+  ],
+  "K3.2|K4.2": [
+   "step-context"
+  ],
+  "K3.5|K2.2": [
+   "decisions"
+  ],
+  "K3.5|K4.2": [
+   "decisions"
+  ],
+  "K3.11|K2.13": [
+   "corrections"
+  ],
+  "K3.11|K3.12": [
+   "corrections"
+  ],
+  "K3.11|K3.21": [
+   "corrections",
+   "shared f14"
+  ],
+  "K3.11|K3.2": [
+   "corrections"
+  ],
+  "K4.2|K2.2": [
+   "work-result",
+   "shared f16"
+  ],
+  "K4.2|K2.9": [
+   "step-done"
+  ],
+  "K4.2|K2.10": [
+   "step-done"
+  ],
+  "K4.2|K4.6": [
+   "tool-call"
+  ],
+  "K4.2|K5.2": [
+   "step-output"
+  ],
+  "K4.2|K5.3": [
+   "step-output"
+  ],
+  "K4.2|K6.2": [
+   "test-q"
+  ],
+  "K4.2|K6.3": [
+   "test-q"
+  ],
+  "K4.2|K6.5": [
+   "test-q"
+  ],
+  "K4.2|K7.3": [
+   "land-q"
+  ],
+  "K4.2|K7.4": [
+   "land-q"
+  ],
+  "K4.2|K7.5": [
+   "land-q"
+  ],
+  "K4.2|K2.5": [
+   "step-done"
+  ],
+  "K4.2|K4.12": [
+   "tool-call"
+  ],
+  "K4.6|K2.2": [
+   "tool-result"
+  ],
+  "K4.6|K4.2": [
+   "tool-result"
+  ],
+  "K4.6|K4.12": [
+   "shared f19"
+  ],
+  "K5.2|K5.17": [
+   "shared f23"
+  ],
+  "K5.2|K5.3": [
+   "shared f20",
+   "shared f21",
+   "shared f22",
+   "shared f23"
+  ],
+  "K5.2|K5.11": [
+   "finding",
+   "shared f20",
+   "shared f24"
+  ],
+  "K5.2|K7.3": [
+   "findings"
+  ],
+  "K5.2|K7.4": [
+   "findings"
+  ],
+  "K5.2|K7.5": [
+   "findings"
+  ],
+  "K5.2|K7.8": [
+   "findings"
+  ],
+  "K5.2|K8.11": [
+   "findings",
+   "op-log"
+  ],
+  "K5.2|K7.10": [
+   "findings"
+  ],
+  "K5.3|K5.17": [
+   "shared f23"
+  ],
+  "K5.3|K5.2": [
+   "finding",
+   "shared f20",
+   "shared f21",
+   "shared f22",
+   "shared f23"
+  ],
+  "K5.3|K5.11": [
+   "finding",
+   "shared f20"
+  ],
+  "K5.9|K2.13": [
+   "config"
+  ],
+  "K5.9|K3.12": [
+   "config"
+  ],
+  "K5.9|K3.21": [
+   "config"
+  ],
+  "K5.9|K3.2": [
+   "config"
+  ],
+  "K5.9|K5.2": [
+   "config"
+  ],
+  "K5.9|K5.3": [
+   "config"
+  ],
+  "K5.9|K5.11": [
+   "config"
+  ],
+  "K5.9|K6.3": [
+   "config"
+  ],
+  "K5.9|K6.8": [
+   "config"
+  ],
+  "K5.9|K6.6": [
+   "config"
+  ],
+  "K5.9|K7.5": [
+   "config"
+  ],
+  "K5.9|K7.8": [
+   "config"
+  ],
+  "K5.9|K8.11": [
+   "config"
+  ],
+  "K5.9|K7.10": [
+   "config"
+  ],
+  "K5.11|K5.2": [
+   "finding",
+   "shared f20",
+   "shared f24"
+  ],
+  "K5.11|K5.3": [
+   "shared f20"
+  ],
+  "K5.11|K7.3": [
+   "findings"
+  ],
+  "K5.11|K7.4": [
+   "findings"
+  ],
+  "K5.11|K7.5": [
+   "findings"
+  ],
+  "K5.11|K7.8": [
+   "findings"
+  ],
+  "K5.11|K8.11": [
+   "findings",
+   "op-log"
+  ],
+  "K5.11|K7.10": [
+   "findings"
+  ],
+  "K6.2|K6.3": [
+   "test-set",
+   "shared f25"
+  ],
+  "K6.2|K6.5": [
+   "shared f25"
+  ],
+  "K6.2|K6.8": [
+   "test-set"
+  ],
+  "K6.2|K6.6": [
+   "test-set"
+  ],
+  "K6.3|K5.2": [
+   "finding"
+  ],
+  "K6.3|K5.11": [
+   "finding"
+  ],
+  "K6.3|K6.2": [
+   "results",
+   "shared f25"
+  ],
+  "K6.3|K6.5": [
+   "results",
+   "shared f25"
+  ],
+  "K6.3|K6.8": [
+   "test-set",
+   "shared f26"
+  ],
+  "K6.3|K6.6": [
+   "test-set",
+   "shared f26"
+  ],
+  "K6.3|K7.10": [
+   "results"
+  ],
+  "K6.5|K6.2": [
+   "shared f25"
+  ],
+  "K6.5|K6.3": [
+   "test-set",
+   "shared f25"
+  ],
+  "K6.5|K6.8": [
+   "test-set"
+  ],
+  "K6.5|K6.6": [
+   "test-set"
+  ],
+  "K6.8|K5.2": [
+   "finding"
+  ],
+  "K6.8|K5.11": [
+   "finding"
+  ],
+  "K6.8|K6.2": [
+   "results"
+  ],
+  "K6.8|K6.3": [
+   "results",
+   "shared f26"
+  ],
+  "K6.8|K6.5": [
+   "results"
+  ],
+  "K6.8|K6.6": [
+   "shared f26"
+  ],
+  "K6.8|K7.10": [
+   "results"
+  ],
+  "K6.6|K5.2": [
+   "finding"
+  ],
+  "K6.6|K5.11": [
+   "finding"
+  ],
+  "K6.6|K6.2": [
+   "results"
+  ],
+  "K6.6|K6.3": [
+   "results",
+   "shared f26"
+  ],
+  "K6.6|K6.5": [
+   "results"
+  ],
+  "K6.6|K6.8": [
+   "shared f26"
+  ],
+  "K6.6|K7.10": [
+   "results"
+  ],
+  "K7.3|K7.4": [
+   "shared f28"
+  ],
+  "K7.3|K7.5": [
+   "shared f28"
+  ],
+  "K7.3|K8.11": [
+   "landing"
+  ],
+  "K7.4|K7.3": [
+   "shared f28"
+  ],
+  "K7.4|K7.5": [
+   "shared f28"
+  ],
+  "K7.4|K8.11": [
+   "landing"
+  ],
+  "K7.5|K7.3": [
+   "shared f28"
+  ],
+  "K7.5|K7.4": [
+   "shared f28"
+  ],
+  "K7.5|K7.8": [
+   "shared f30"
+  ],
+  "K7.5|K8.11": [
+   "landing"
+  ],
+  "K7.5|K7.10": [
+   "shared f30"
+  ],
+  "K7.8|K7.5": [
+   "shared f30"
+  ],
+  "K7.8|K7.10": [
+   "shared f30"
+  ],
+  "K8.3|K8.13": [
+   "shared f31"
+  ],
+  "K8.3|K8.9": [
+   "shared f31"
+  ],
+  "K8.3|K8.11": [
+   "step-log"
+  ],
+  "K8.9|K8.13": [
+   "shared f31"
+  ],
+  "K8.9|K8.3": [
+   "shared f31"
+  ],
+  "K8.9|K8.11": [
+   "step-log"
+  ],
+  "K8.9|K8.7": [
+   "tool-proposal"
+  ],
+  "K8.11|K8.9": [
+   "retro"
+  ],
+  "K2.7|K2.13": [
+   "house-rules",
+   "mode",
+   "shared f06"
+  ],
+  "K2.7|K3.12": [
+   "house-rules",
+   "mode"
+  ],
+  "K2.7|K3.21": [
+   "house-rules",
+   "mode"
+  ],
+  "K2.7|K3.2": [
+   "house-rules",
+   "mode"
+  ],
+  "K2.7|K5.2": [
+   "mode"
+  ],
+  "K2.7|K5.3": [
+   "mode"
+  ],
+  "K2.7|K2.5": [
+   "mode"
+  ],
+  "K2.5|K2.9": [
+   "handover",
+   "state",
+   "shared f08",
+   "shared f09"
+  ],
+  "K2.5|K2.10": [
+   "handover",
+   "state",
+   "shared f08",
+   "shared f09"
+  ],
+  "K2.5|K2.11": [
+   "state"
+  ],
+  "K2.5|K2.12": [
+   "state"
+  ],
+  "K7.10|K5.2": [
+   "finding"
+  ],
+  "K7.10|K5.11": [
+   "finding"
+  ],
+  "K7.10|K6.3": [
+   "test-set"
+  ],
+  "K7.10|K6.8": [
+   "test-set"
+  ],
+  "K7.10|K6.6": [
+   "test-set"
+  ],
+  "K7.10|K7.5": [
+   "shared f30"
+  ],
+  "K7.10|K7.8": [
+   "shared f30"
+  ],
+  "K7.10|K8.11": [
+   "overhaul-due"
+  ],
+  "K4.12|K2.2": [
+   "tool-result"
+  ],
+  "K4.12|K4.2": [
+   "tool-result"
+  ],
+  "K4.12|K4.6": [
+   "shared f19"
+  ]
+ }
+}
