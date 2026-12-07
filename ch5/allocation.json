@@ -3,10 +3,21 @@
   "on": [
    "E3 Guidance",
    "E4 Registry and CLI",
-   "E7 Test selection"
+   "E7 Test selection",
+   "E2 Session and state",
+   "E6 Checks"
   ],
-  "why": "guidance loads on demand; frequent work runs as tools; tests run only where affected",
-  "budget": "ratio, not split: at most 80% of a plain agent's time on the benchmark"
+  "why": "guidance loads on demand; frequent work runs as tools; tests run only where affected; SE's own overhead per use has a limit per element",
+  "budget": {
+   "ratio": "at most 80% of a plain agent's time on the end-to-end benchmark (reference task, with and without SE; at gates and releases)",
+   "overhead per use, measured without an agent on each change": {
+    "E6 Checks: hook per tool call": "0.2 s",
+    "E2 Session and state: checkpoint commit per step": "1 s",
+    "E6 Checks: Vale on a changed file": "1 s",
+    "E6 Checks: trace check": "2 s",
+    "E3 Guidance: load step guidance": "5 s (see Q2)"
+   }
+  }
  },
  "Q2": {
   "on": [
@@ -83,7 +94,7 @@
    "E2 Session and state",
    "E6 Checks"
   ],
-  "why": "E2 knows the project mode; E6's tool hooks refuse writes in a foreign project",
+  "why": "E2 knows the project mode; in a foreign project the sandbox (K5.21) leaves only the working folder writable, and E6's tool hooks refuse writes the mode does not allow",
   "budget": null
  },
  "Q4": {
@@ -121,7 +132,7 @@
    "E6 Checks",
    "E1 Installer"
   ],
-  "why": "a path guard in the tool hooks refuses a write or a shell command that targets a path outside the installation and the repository, in every project; the installer writes harness settings only after the person confirms (f01 confirm)",
+  "why": "the harness sandbox (K5.21) refuses writes outside the working folder at the operating-system level; where no sandbox exists (Claude Code on native Windows), the path guard in the tool hooks (K5.2) refuses them; the installer writes harness settings only after the person confirms (f01 confirm)",
   "budget": null
  },
  "Q14": {

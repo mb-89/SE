@@ -87,7 +87,8 @@
     "K5.2",
     "K5.3",
     "K5.9",
-    "K5.11"
+    "K5.11",
+    "K5.21"
    ],
    "driver": "tested alone: each check has a deterministic input and finding"
   },

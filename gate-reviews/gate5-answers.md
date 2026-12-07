@@ -21,6 +21,10 @@ Review: `gate5-first-pass.md`. Board: card e949, table e950.
 
 **Design rule.** Keep each dependency on an outside tool small and behind one interface, so a tool chain can change without breaking SE.
 
-## Still to do
-- Put the points 1 and 2 decisions into the data: a K5 sandbox option, the graft into W, Q16 and the write part of Q3 moved onto it; a Q1 overhead budget per element. Then the person gives the verdict.
-- Next talk: what could change this architecture, and how much breaks when SE goes back to something like the old system.
+## Changes made
+- 4.3: option K5.21 Harness OS sandbox (miss check row in `ch4/options-gap-search.md`; functions f20, f21). Trace: 0 gaps, 131 options.
+- 5.3: graft G5 into W: K5.21 in the line, Guardrails +1, W 35. E6 Checks holds K5.21. DEC6 names it.
+- 5.6: Q16 and Q3 on the sandbox first, the hook where no sandbox exists. Q1 budget: end-to-end ratio at gates, plus overhead per use measured without an agent on each change (hook 0.2 s per call, checkpoint commit 1 s, Vale 1 s, trace check 2 s).
+
+## Verdict, by the person (7 Dec)
+Pass. Points 1 and 2 are closed. Points 3 to 18 stay open as notes for later chapters. The talk items are on the backlog (card e951).

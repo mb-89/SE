@@ -15,7 +15,7 @@ Marks against L0 by a fresh agent; W is the declared winner after 5.3.
 |---|---|---|---|---|---|---|---|
 | Speed | 3 | 0 | +1 | +1 | -1 | +0 | +1 |
 | Guidance | 3 | 0 | +2 | +1 | +0 | +0 | +2 |
-| Guardrails | 3 | 0 | +1 | +0 | -1 | +1 | +1 |
+| Guardrails | 3 | 0 | +1 | +0 | -1 | +1 | +2 |
 | Lean output | 3 | 0 | +1 | +1 | +0 | +0 | +1 |
 | Tools | 2 | 0 | +1 | +2 | -1 | +0 | +2 |
 | Removable rules | 2 | 0 | +1 | +0 | -1 | +0 | +1 |
@@ -24,7 +24,7 @@ Marks against L0 by a fresh agent; W is the declared winner after 5.3.
 | Delegation | 1 | 0 | +1 | +1 | -2 | +1 | +1 |
 | State and recovery | 1 | 0 | +1 | +1 | +1 | +0 | +2 |
 | Without an agent | 1 | 0 | +1 | +2 | +0 | -1 | +2 |
-| **Total** | | 0 | 26 | 21 | -9 (veto) | 3 | 32 |
+| **Total** | | 0 | 26 | 21 | -9 (veto) | 3 | 35 |
 
 Suggestion: **W**
 Pareto front: W
@@ -53,9 +53,10 @@ Vetoes: L3: Breaks hard requirements by design: K4.9 one agent breaks C1 to C4 a
 
 - Kept G1: K4.11 steps as build targets and K4.10 scaffold first: Tools and Without an agent +1 each; shipped patterns
 - Kept G4: K1.14 Microsoft APM in place of K1.13: Harness portability and State and recovery +1 each; APM writes hooks, rules, agents, skills and MCP for both harnesses, installs by pip, WinGet or Scoop, release 0.39.4 of 2 Dec 2026
+- Kept G5: K5.21 harness OS sandbox (added at Gate 5): Guardrails +1; the operating system refuses writes outside the working folder, so the guard does not depend on parsing shell; the K5.2 hook stays the guard where no sandbox exists (Claude Code on native Windows)
 - Dropped G2: K4.4 MCP tool runner: no mark changes; MCP schemas may load into every session
 - Dropped G3: K5.13 Vectimus: beta, last release July 2026, Copilot surface unclear; with G4 in, Harness portability is already +2
-- Declared winner W: L1 with G1 and G4 (32 against L1's 26). Line: K2.13, K3.12, K3.16, K3.18, K3.21, K5.17, K8.13, K1.1, K1.2, K1.3, K1.12, K2.2, K2.9, K2.10, K2.11, K3.2, K3.5, K3.11, K4.2, K4.6, K5.2, K5.3, K5.9, K5.11, K6.2, K6.3, K6.5, K6.8, K6.6, K7.3, K7.4, K7.5, K7.8, K8.3, K8.9, K8.11, K2.7, K2.5, K2.12, K7.10, K8.7, K4.12, K1.14, K4.10, K4.11.
+- Declared winner W: L1 with G1, G4, G5 (35 against L1's 26). Line: K2.13, K3.12, K3.16, K3.18, K3.21, K5.17, K8.13, K1.1, K1.2, K1.3, K1.12, K2.2, K2.9, K2.10, K2.11, K3.2, K3.5, K3.11, K4.2, K4.6, K5.2, K5.3, K5.9, K5.11, K6.2, K6.3, K6.5, K6.8, K6.6, K7.3, K7.4, K7.5, K7.8, K8.3, K8.9, K8.11, K2.7, K2.5, K2.12, K7.10, K8.7, K4.12, K1.14, K4.10, K4.11, K5.21.
 
 ## 5.4 Decision records
 
@@ -70,7 +71,7 @@ In [[5.4-records]]; DEC2 to DEC9 go to the RAID register.
 | E3 Guidance | K3.12, K3.16, K3.18, K3.21, K3.2, K3.5, K3.11, K2.7, K2.13 | f12, f13, f14, f15 | config, decisions, house-rules, installation, mode, step-context | 0.33 | hides one decision: the guidance format (skills, rules, AGENTS.md); moved K2.7 and K2.13 here because both write house rules, which are guidance |
 | E4 Registry and CLI | K4.12, K4.6, K4.11, K4.10 | f16, f19, f36 | decisions, installation, land-q, repo, step-context, step-done, step-output, test-q, work-order, work-result | 0.25 | exchangeable: the component registry generates the CLI and task targets (Q17, F34) |
 | E5 Delegation | K4.2 | f17 | work-order, work-result | 0.5 | split from step work: depends on the harness subagent feature and its depth setting, which change at the harness pace |
-| E6 Checks | K5.17, K5.2, K5.3, K5.9, K5.11 | f20, f21, f22, f23, f24, f27 | config, finding, findings, installation, mode, op-log, repo, step-output | 0.5 | tested alone: each check has a deterministic input and finding |
+| E6 Checks | K5.17, K5.2, K5.3, K5.9, K5.11, K5.21 | f20, f21, f22, f23, f24, f27 | config, finding, findings, installation, mode, op-log, repo, step-output | 0.5 | tested alone: each check has a deterministic input and finding |
 | E7 Test selection | K6.2, K6.3, K6.5, K6.8, K6.6 | f25, f26 | config, finding, perf-factor, repo, results, test-q, test-set | 0.29 | tested alone; one adapter per language |
 | E8 Land and release | K7.3, K7.4, K7.5, K7.8, K7.10 | f28, f29, f30 | config, finding, findings, installation, land-q, landing, overhaul-due, repo, results, test-set | 0.21 | hides one decision: what lands on main |
 | E9 Learning | K8.13, K8.3, K8.9, K8.11, K8.7 | f31, f32, f33, f34, f35 | config, findings, installation, landing, op-log, overhaul-due, repo | 0.42 | change rate: retro methods change after each retro |
@@ -83,19 +84,19 @@ Trace: 34 of 34 functional requirements reach an element through their functions
 
 | Req | On | How | Budget |
 |---|---|---|---|
-| Q1 | E3 Guidance, E4 Registry and CLI, E7 Test selection | guidance loads on demand; frequent work runs as tools; tests run only where affected | ratio, not split: at most 80% of a plain agent's time on the benchmark |
+| Q1 | E3 Guidance, E4 Registry and CLI, E7 Test selection, E2 Session and state, E6 Checks | guidance loads on demand; frequent work runs as tools; tests run only where affected; SE's own overhead per use has a limit per element | ratio: at most 80% of a plain agent's time on the end-to-end benchmark (reference task, with and without SE; at gates and releases); overhead per use, measured without an agent on each change: E6 Checks: hook per tool call 0.2 s, E2 Session and state: checkpoint commit per step 1 s, E6 Checks: Vale on a changed file 1 s, E6 Checks: trace check 2 s, E3 Guidance: load step guidance 5 s (see Q2) |
 | Q2 | E1 Installer, E2 Session and state, E3 Guidance, E6 Checks, E7 Test selection, E8 Land and release | the three timed paths cross these elements | install 5 min: E1 Installer: dependencies by winget or apt 3 min, E1 Installer: APM install and plugin register 1 min, reserve 1 min; next step 30 s: E2 Session and state: read state and the process model 5 s, E3 Guidance: load the step guidance 5 s, the agent's answer 20 s; land 5 min: E6 Checks: checks on the change 1 min, E7 Test selection: selected tests 2 min, E8 Land and release: merge, gate, push 1 min, the agent's request and reply 1 min |
 | Q11 | E7 Test selection | E7 runs SE's own suite | each of the 9 elements' tests: 13 s; reserve: 3 s |
 | Q10 | E6 Checks, E9 Learning | severity per rule in one config (K5.9); a retro proposes removals (K8.11) |  |
 | Q13 | E3 Guidance, E1 Installer | guidance in Agent Skills and AGENTS.md, read by both harnesses; APM writes each harness's format |  |
 | Q15 | E4 Registry and CLI, E5 Delegation | the task runner and the worker report progress; the dispatcher session answers meanwhile | not split: progress at least once a minute from each long operation |
 | Q17 | E4 Registry and CLI | a component registers itself; the CLI and task targets are generated from the registry (K4.12) |  |
-| Q3 | E2 Session and state, E6 Checks | E2 knows the project mode; E6's tool hooks refuse writes in a foreign project |  |
+| Q3 | E2 Session and state, E6 Checks | E2 knows the project mode; in a foreign project the sandbox (K5.21) leaves only the working folder writable, and E6's tool hooks refuse writes the mode does not allow |  |
 | Q4 | E1 Installer | the README holds the one install line |  |
 | Q5 | E4 Registry and CLI, E6 Checks | cli-report carries the cause and the remedy; each finding names its fix |  |
 | Q8 | E9 Learning, E1 Installer | usage data stays in local files (ccusage, Copilot OpenTelemetry file export); the installer sends nothing |  |
 | Q7 | E1 Installer | the installer takes only SE's own repository and official sources (winget, apt, PyPI, Scoop, npm, crates.io) and refuses any other; the APM lockfile pins commit and SHA-256 per file and `apm install --frozen` refuses drift; the curl | sh routes are pruned |  |
-| Q16 | E6 Checks, E1 Installer | a path guard in the tool hooks refuses a write or a shell command that targets a path outside the installation and the repository, in every project; the installer writes harness settings only after the person confirms (f01 confirm) |  |
+| Q16 | E6 Checks, E1 Installer | the harness sandbox (K5.21) refuses writes outside the working folder at the operating-system level; where no sandbox exists (Claude Code on native Windows), the path guard in the tool hooks (K5.2) refuses them; the installer writes harness settings only after the person confirms (f01 confirm) |  |
 | Q14 | E9 Learning, E4 Registry and CLI, E6 Checks | E9 owns one operation log in the installation; the CLI logs each command and the hooks log each tool call and finding, each line with an ISO 8601 UTC timestamp from the system clock, the clock the harness transcript uses |  |
 
 Quality walk by a fresh agent (run twice: the first walk found Q7, Q14, Q16 unaddressed and 5 cycles; sent back to 5.5 and fixed):
@@ -130,7 +131,7 @@ Biggest risks: (1) Harness tool hooks are now the single guard for Q3, Q16 and Q
 | DEC3 | Decision | K2 Session and project state: AGENTS.md as the one house-rules file; Harness session hooks plus default agent; No state file: the state is read from the repository; Checkpoint commit per step (HPC checkpoint and restart); Dispatcher session; House rules from code: Claude Code `/init`, Spec Kit constitution; Copier (`copier copy` / `copier update`); Next step from the process model, not from the agent. Rejected: K2.1, K2.4, K2.6, K2.8. Tripwire: resume needs more than the git log to find the open step; fallback: add a derived state view (K2.4 pattern), still from the repository | 2 | 3 | 5.4 |
 | DEC4 | Decision | K3 Step guidance: Path-scoped guidance files; Claude Code InstructionsLoaded hook; VS Code chat customization Diagnostics and References; Provenance frontmatter plus load ledger (own); Agent Skills (`SKILL.md`, loaded on demand); MADR / adr-tools; A correction becomes a check. Rejected: K3.1, K3.10, K3.17, K3.20, K3.3, K3.4, K3.6, K3.9. Tripwire: a correction made twice (the Guidance measure); fallback: move the step's guidance into the step tool (K3.9) | 3 | 4 | 5.4 |
 | DEC5 | Decision | K4 Step work: Harness subagents and custom agents; Task runner (`just`, go-task); CLI generated from the component registry; Scaffold first: a tool writes the frame, the agent fills it; Steps as build targets. Rejected: K4.1, K4.3, K4.4, K4.9. Tripwire: a harness lowers or removes subagent nesting; fallback: workers as separate sessions started by the task runner (old SE pattern, K4.1) | 3 | 4 | 5.4 |
-| DEC6 | Decision | K5 Checks: contextgit; Harness PreToolUse/PostToolUse hooks; Vale, plus the Vale agent-tools plugin; Config-level severity, changed only by the person; Ratchet baseline: findings may only shrink. Rejected: K5.1, K5.10, K5.12, K5.4, K5.5, K5.8. Tripwire: contextgit cannot report what traces to nothing (F31); fallback: OpenFastTrace (K5.5), with Java | 3 | 3 | 5.4 |
+| DEC6 | Decision | K5 Checks: contextgit; Harness PreToolUse/PostToolUse hooks; Vale, plus the Vale agent-tools plugin; Config-level severity, changed only by the person; Ratchet baseline: findings may only shrink; Harness OS sandbox (K5.21, first write guard; the hook guards where no sandbox exists). Rejected: K5.1, K5.10, K5.12, K5.4, K5.5, K5.8. Tripwire: contextgit cannot report what traces to nothing (F31); fallback: OpenFastTrace (K5.5), with Java | 3 | 3 | 5.4 |
 | DEC7 | Decision | K6 Tests: pytest-testmon; Go test cache plus `go list -deps`; Jest `--onlyChanged` / `--changedSince`; Background runner on change; kern and quack test rules. Rejected: K6.1, K6.7. Tripwire: a selector misses an affected test (F29); fallback: run the whole suite of that language at landing | 3 | 3 | 5.4 |
 | DEC8 | Decision | K7 Land and release: Pre-push hook managers: lefthook, prek, pre-commit; "Not rocket science" rule, run locally; cocogitto (`cog bump`) / git-cliff; Accepted deviations in the release record; One release command: check, confirm, tag. Rejected: K7.1, K7.2. Tripwire: a push lands with --no-verify (A8); fallback: a server-side branch protection that requires the gate's signed status | 3 | 4 | 5.4 |
 | DEC9 | Decision | K8 Learning: Copilot OpenTelemetry (CLI, VS Code, SDK, Copilot app); ccusage; Repeated-sequence miner; Overhaul inside every retro; Anthropic skill-creator. Rejected: K8.1, K8.10, K8.12, K8.2, K8.8. Tripwire: a retro proposes nothing for three rounds; fallback: rule ablation trials (K8.10) | 2 | 3 | 5.4 |

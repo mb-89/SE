@@ -1149,6 +1149,16 @@
    "id": "K5.20"
   },
   {
+   "cluster": "K5",
+   "finder": "miss check",
+   "name": "Harness OS sandbox (Copilot CLI local sandbox; Claude Code sandbox)",
+   "does": "The operating system limits writes of the agent's shell commands to the working folder, the Git metadata, temp folders and added folders; network through a proxy with allowed hosts; `git push` works through a credential proxy (Copilot). Claude Code on native Windows runs commands without it. Added from the Gate 5 review.",
+   "source": "https://docs.github.com/en/copilot/how-tos/cloud-and-local-sandboxes/using-local-sandboxing ; https://code.claude.com/docs/en/sandboxing",
+   "flows": "f20, f21",
+   "evidence": "shipped (Copilot page says public preview); none: on native Windows with Claude Code the hook (K5.2) stays the guard.",
+   "id": "K5.21"
+  },
+  {
    "cluster": "K6",
    "finder": "miss check",
    "name": "pytest-impacted",
@@ -1543,6 +1553,7 @@
   "K5.18 tracey (Softleif, Rust)",
   "K5.19 tracey-cli (npm \"Project Tracey\")",
   "K5.20 specre, SpecTrace, specgraph, MarkSpec",
+  "K5.21 Harness OS sandbox (Copilot CLI local sandbox; Claude Code sandbox)",
   "K6.9 pytest-impacted",
   "K6.10 pytest-git-selector / pytest-git-diff",
   "K6.11 pytest-picked",
