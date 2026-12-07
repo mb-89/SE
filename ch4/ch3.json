@@ -58,7 +58,7 @@
     "UC5",
     "UC6",
     "Guidance",
-    "Tools; goal: good output from raw ideas"
+    "Tools"
    ]
   },
   "F9": {
@@ -143,8 +143,7 @@
    "text": "SE shall measure each machine's performance factor once, in the background, with a calibration run of computing, file and process work.",
    "kind": "Functional, 4",
    "from": [
-    "Q2",
-    "Q11"
+    "Speed"
    ]
   },
   "F21": {
@@ -204,7 +203,7 @@
    "text": "When an agent starts by hand a step that a tool replaces, SE shall, as the project's configuration sets for that step, either:\n- let it run, and warn with the tool's name; or\n- refuse it before it runs, naming the tool",
    "kind": "Functional, 5a",
    "from": [
-    "C5",
+    "Tools",
     "UC9"
    ]
   },
@@ -359,7 +358,7 @@
     "UC2",
     "UC3",
     "UC8",
-    "UC9 failures"
+    "UC9"
    ]
   },
   "Q6": {
@@ -440,6 +439,20 @@
    "from": [
     "UC6",
     "UC8"
+   ]
+  },
+  "F34": {
+   "text": "SE shall provide a person with the ability to run every step and every tool from a command line, without an agent.",
+   "kind": "Functional, 5a",
+   "from": [
+    "Without an agent"
+   ]
+  },
+  "Q17": {
+   "text": "SE shall consist of components that a person can add, remove or reorder without a change to any other component.",
+   "kind": "Maintainability: modularity, 5a",
+   "from": [
+    "Modularity"
    ]
   }
  },

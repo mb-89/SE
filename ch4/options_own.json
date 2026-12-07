@@ -109,6 +109,14 @@
    "Make, Bazel, DVC pipelines",
    "step-context, repo → step-output, step-done",
    "shipped (in those tools)"
+  ],
+  [
+   "heuristics",
+   "CLI generated from the component registry",
+   "Each component registers its steps and tools; the command line is generated from the registry, so every step and tool has a command (F34) and a new component needs no change elsewhere (Q17)",
+   "the person, 7 Dec; plugin registries (pluggy entry points, Cobra command trees)",
+   "installation, cli-cmd → cli-report, repo",
+   "described"
   ]
  ],
  "K5": [

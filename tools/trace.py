@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Trace check for the concept book: value proposition / use case / RAID -> requirement
--> function -> option -> candidate line, and criterion -> requirement.
+-> function -> option -> candidate (one option set per cluster), and criterion -> requirement.
 
 Usage: trace.py CH3.json FUNCTIONS.json OPTIONS_LINES.json [--criteria CRITERIA.json] [--map OPTION_FUNCTIONS.json]
 Prints each gap on one line, then a coverage summary. Exit code 1 when a gap exists.
@@ -62,10 +62,14 @@ def main():
     for fid in fns:
         if not any(fid in c for c in cover.values()): gaps.append(f'function {fid}: no option covers it')
     # 4. lines -> functions
+    absent = ol.get('absent', {})
     for line, ids in ol['lines'].items():
         got = set().union(*(cover[i] for i in ids))
-        miss = [f for f in fns if f not in got]
-        if miss: gaps.append(f'line {line}: no option for ' + ', '.join(f'{f} {fns[f]["name"]}' for f in miss))
+        miss = [f for f in fns if f not in got and f not in absent.get(line, {})]
+        if miss: gaps.append(f'candidate {line}: no option for ' + ', '.join(f'{f} {fns[f]["name"]}' for f in miss))
+        for f, why in absent.get(line, {}).items():
+            if f in got: gaps.append(f'candidate {line}: {f} marked absent but an option covers it')
+            else: print(f'absent by decision: {line}: {f} ({why})')
     # 5. criteria -> requirements
     if a.criteria:
         for c in json.load(open(a.criteria)):
@@ -73,7 +77,7 @@ def main():
             if not rq: gaps.append(f'criterion {c["name"]}: no requirement')
     for g in gaps: print(g)
     print(f'-- {len(gaps)} gaps; {len(reqs)} requirements, {len(fns)} functions, {len(opts)} options, '
-          f'{len(ol["lines"])} lines; hand map entries: {len(hand)}')
+          f'{len(ol["lines"])} candidates; hand map entries: {len(hand)}')
     sys.exit(1 if gaps else 0)
 
 if __name__ == '__main__': main()

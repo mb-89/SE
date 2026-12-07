@@ -694,6 +694,15 @@
    "evidence": "shipped (in those tools)"
   },
   {
+   "cluster": "K4",
+   "finder": "heuristics",
+   "name": "CLI generated from the component registry",
+   "does": "Each component registers its steps and tools; the command line is generated from the registry, so every step and tool has a command (F34) and a new component needs no change elsewhere (Q17)",
+   "source": "the person, 7 Dec; plugin registries (pluggy entry points, Cobra command trees)",
+   "flows": "installation, cli-cmd → cli-report, repo",
+   "evidence": "described"
+  },
+  {
    "cluster": "K5",
    "finder": "trimming",
    "name": "No live watching: checks at landing only",
@@ -797,107 +806,128 @@
   {
    "cluster": "K1",
    "name": "`curl | sh` install scripts from project websites",
-   "reason": "(one of beads' install routes, for example): break Q7 when the script is not served from the project's official release. They also cover only Linux and macOS (Q12)."
+   "reason": "(one of beads' install routes, for example): break Q7 when the script is not served from the project's official release. They also cover only Linux and macOS (Q12).",
+   "kind": "requirement break"
   },
   {
    "cluster": "K1",
    "name": "Manual first message \"Act as the se agent defined in …\"",
-   "reason": "(old SE fallback for the cloud and Copilot): this is not a registration. Nothing is written to the harness, so f02 is not met. Kept only as a last resort."
+   "reason": "(old SE fallback for the cloud and Copilot): this is not a registration. Nothing is written to the harness, so f02 is not met. Kept only as a last resort.",
+   "kind": "requirement break"
   },
   {
    "cluster": "K2",
    "name": "Kiro steering files and specs",
-   "reason": "(`.kiro/steering/`, `requirements/design/tasks.md`): a pattern worth copying, but Kiro is its own IDE and agent. As a product it does not run inside Claude Code or Copilot (IF1)."
+   "reason": "(`.kiro/steering/`, `requirements/design/tasks.md`): a pattern worth copying, but Kiro is its own IDE and agent. As a product it does not run inside Claude Code or Copilot (IF1).",
+   "kind": "requirement break"
   },
   {
    "cluster": "K2",
    "name": "Old SE Timeline page",
-   "reason": "(`src/skills/timeline/SKILL.md`): a GitHub-built page, published hourly by a workflow. It runs on hosted CI, and its state lives outside the repo. A state report that depends on it breaks C7 in spirit and adds a remote dependency. It fits only as an optional view."
+   "reason": "(`src/skills/timeline/SKILL.md`): a GitHub-built page, published hourly by a workflow. It runs on hosted CI, and its state lives outside the repo. A state report that depends on it breaks C7 in spirit and adds a remote dependency. It fits only as an optional view.",
+   "kind": "requirement break"
   },
   {
    "cluster": "K3",
    "name": "Guidance as prose with no check behind it",
-   "reason": "(quack v4 rules): not a constraint break, but marked as a known failure. 59 rules met 4,627 counter-examples in the tree (\"the tree teaches louder than the prompt\"). See `content-map/lessons.md`, Q v4 `prose-under-control.md`. It stays usable only when it is paired with K5 checks."
+   "reason": "(quack v4 rules): not a constraint break, but marked as a known failure. 59 rules met 4,627 counter-examples in the tree (\"the tree teaches louder than the prompt\"). See `content-map/lessons.md`, Q v4 `prose-under-control.md`. It stays usable only when it is paired with K5 checks.",
+   "kind": "known failure"
   },
   {
    "cluster": "K3",
    "name": "quack v2 enforcement-first, guidance never shipped",
-   "reason": "dropped by its own post-mortem (\"enforcement without guidance regresses below convention\", `e5bb0aaae:product/spec/v3-plan.md`)."
+   "reason": "dropped by its own post-mortem (\"enforcement without guidance regresses below convention\", `e5bb0aaae:product/spec/v3-plan.md`).",
+   "kind": "requirement break"
   },
   {
    "cluster": "K4",
    "name": "Claude Squad",
-   "reason": "runs agents in tmux sessions, and tmux has no native Windows build (Q12)."
+   "reason": "runs agents in tmux sessions, and tmux has no native Windows build (Q12).",
+   "kind": "requirement break"
   },
   {
    "cluster": "K4",
    "name": "Hosted cloud workers as the only path",
-   "reason": "(old SE Go-line fleet of cloud boxes on GitHub issues, Copilot cloud agent): these need GitHub-hosted runners. Their landing checks then run in hosted CI (C7). In old SE they were untested under Copilot. Fine as an extra, not as the path."
+   "reason": "(old SE Go-line fleet of cloud boxes on GitHub issues, Copilot cloud agent): these need GitHub-hosted runners. Their landing checks then run in hosted CI (C7). In old SE they were untested under Copilot. Fine as an extra, not as the path.",
+   "kind": "requirement break"
   },
   {
    "cluster": "K5",
    "name": "Inline suppression comments written by the agent",
-   "reason": "(`eslint-disable`, `# noqa`, `<!-- vale off -->`): the agent can switch a rule off by itself (F12). Usable only if a guard refuses suppressions the agent adds."
+   "reason": "(`eslint-disable`, `# noqa`, `<!-- vale off -->`): the agent can switch a rule off by itself (F12). Usable only if a guard refuses suppressions the agent adds.",
+   "kind": "requirement break"
   },
   {
    "cluster": "K5",
    "name": "GitHub code scanning and Copilot code review as the findings store or gate",
-   "reason": "they run on GitHub's hosted runners or service (C7)."
+   "reason": "they run on GitHub's hosted runners or service (C7).",
+   "kind": "requirement break"
   },
   {
    "cluster": "K5",
    "name": "sphinx-needs",
-   "reason": "needs Sphinx directives (reStructuredText or MyST `{need}` fences), which Obsidian shows as code, not as notes (IF3)."
+   "reason": "needs Sphinx directives (reStructuredText or MyST `{need}` fences), which Obsidian shows as code, not as notes (IF3).",
+   "kind": "requirement break"
   },
   {
    "cluster": "K5",
    "name": "quack v3 \"waiver\"",
-   "reason": "(agent-filed exceptions): already \"NOT adopted\" in Q v3 `spec/version-planning.md`. It would also break F12."
+   "reason": "(agent-filed exceptions): already \"NOT adopted\" in Q v3 `spec/version-planning.md`. It would also break F12.",
+   "kind": "requirement break"
   },
   {
    "cluster": "K6",
    "name": "Launchable / CloudBees Smart Tests, and predictive test selection",
-   "reason": "(Facebook 2018): a machine-learning model picks the tests, and Launchable is a hosted service. This breaks C6 (the selection depends on a model, so it is not deterministic) and C7."
+   "reason": "(Facebook 2018): a machine-learning model picks the tests, and Launchable is a hosted service. This breaks C6 (the selection depends on a model, so it is not deterministic) and C7.",
+   "kind": "requirement break"
   },
   {
    "cluster": "K6",
    "name": "Old SE \"one suite run per tree\" via CI reuse",
-   "reason": "(`scripts/ci_reuse.py`): takes verdicts from GitHub Actions runs (C7). The idea of keying results by tree hash can be kept locally."
+   "reason": "(`scripts/ci_reuse.py`): takes verdicts from GitHub Actions runs (C7). The idea of keying results by tree hash can be kept locally.",
+   "kind": "requirement break"
   },
   {
    "cluster": "K6",
    "name": "Timeout scaling inside unit tests",
-   "reason": "(multipliers from K1): a test during work that reads the wall clock breaks C6. A perf-factor may scale only the performance budgets that run outside the deterministic suite."
+   "reason": "(multipliers from K1): a test during work that reads the wall clock breaks C6. A perf-factor may scale only the performance budgets that run outside the deterministic suite.",
+   "kind": "requirement break"
   },
   {
    "cluster": "K7",
    "name": "GitHub merge queue, bors-ng, Mergify",
-   "reason": "the landing check runs on hosted CI (C7)."
+   "reason": "the landing check runs on hosted CI (C7).",
+   "kind": "requirement break"
   },
   {
    "cluster": "K7",
    "name": "Old SE landing on the CI verdict and the `release-tag.yml` workflow",
-   "reason": "the default path takes the verdict from GitHub Actions `check`, and the release workflow tags in CI (C7). The `ci = false` path is kept above."
+   "reason": "the default path takes the verdict from GitHub Actions `check`, and the release workflow tags in CI (C7). The `ci = false` path is kept above.",
+   "kind": "requirement break"
   },
   {
    "cluster": "K7",
    "name": "release-please as a GitHub Action",
-   "reason": "hosted CI (C7). Only the CLI form is listed."
+   "reason": "hosted CI (C7). Only the CLI form is listed.",
+   "kind": "requirement break"
   },
   {
    "cluster": "K8",
    "name": "Self-tuning overhaul that switches off rules that never fire",
-   "reason": "(an auto-applied overhaul result): SE would switch a rule off by itself (F12). An overhaul may only propose; the person switches."
+   "reason": "(an auto-applied overhaul result): SE would switch a rule off by itself (F12). An overhaul may only propose; the person switches.",
+   "kind": "requirement break"
   },
   {
    "cluster": "K8",
    "name": "Voyager-style tools added without the person's yes",
-   "reason": "breaks the `accept` gate of f34. Kept only in the form with a proposal and an accept (above)."
+   "reason": "breaks the `accept` gate of f34. Kept only in the form with a proposal and an accept (above).",
+   "kind": "requirement break"
   },
   {
    "cluster": "K8",
    "name": "Hosted usage dashboards",
-   "reason": "(vendor analytics consoles): not a constraint break as such. They depend on API-key telemetry and cannot see subscription sessions or other machines, so they do not meet f31 on their own. Listed for completeness, not as an option."
+   "reason": "(vendor analytics consoles): not a constraint break as such. They depend on API-key telemetry and cannot see subscription sessions or other machines, so they do not meet f31 on their own. Listed for completeness, not as an option.",
+   "kind": "known failure"
   }
  ],
  "coverage": [
@@ -937,7 +967,7 @@
    "skip: no contradiction found that prior art leaves open",
    "1",
    "1",
-   "1",
+   "2",
    "skip: no new option",
    "skip: shipped options"
   ],
