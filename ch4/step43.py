@@ -26,7 +26,7 @@ for part in re.split(r'^## ',gap,flags=re.M)[1:]:
             c=[x.strip() for x in line.strip('|').split(' | ')]
             if len(c)==6 and not c[0].startswith('Update'):
                 opts.append(dict(cluster=k,finder='miss check',name=c[0],does=c[1],source=c[2],flows=c[3],evidence=c[4]+('; '+c[5] if c[5].lower() not in ('none','none found') else '')))
-        mp=re.match(r'- (?:\*\*)?(.+?)(?:\*\*)?: (.*)',line)
+        mp=re.match(r'- (?:\*\*)?(.+?)(?:\*\*)?(?:: | \((?=Q|C|IF))(.*)',line)
         if inpr and mp: pruned.append(dict(cluster=k,name=mp.group(1),reason=mp.group(2),kind='requirement break'))
 # validators
 bad=[o['name'] for o in opts if not o['source'] or not o['flows']]
