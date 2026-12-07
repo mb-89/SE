@@ -1,0 +1,304 @@
+{
+ "vp": {
+  "Guidance": [
+   "F8"
+  ],
+  "Guardrails": [
+   "F10"
+  ],
+  "Tools": [
+   "C5",
+   "F8",
+   "F23",
+   "F33"
+  ],
+  "Lean output": [
+   "F31",
+   "F32"
+  ],
+  "Speed": [
+   "F33",
+   "Q1",
+   "Q2"
+  ],
+  "Modularity": [],
+  "Without an agent": []
+ },
+ "groups": [
+  {
+   "group": "R1",
+   "reqs": [
+    "F27",
+    "F29",
+    "F30",
+    "C6",
+    "Q11",
+    "Q14",
+    "Q15"
+   ],
+   "imp": "H",
+   "dif": "H",
+   "score": 6,
+   "raid": [
+    "R1",
+    "R3",
+    "R4"
+   ],
+   "covered_by_vps": false
+  },
+  {
+   "group": "A4",
+   "reqs": [
+    "C3",
+    "C4"
+   ],
+   "imp": "H",
+   "dif": "M",
+   "score": 5,
+   "raid": [
+    "A4"
+   ],
+   "covered_by_vps": false
+  },
+  {
+   "group": "I1",
+   "reqs": [
+    "Q1"
+   ],
+   "imp": "M",
+   "dif": "H",
+   "score": 5,
+   "raid": [
+    "I1",
+    "A2"
+   ],
+   "covered_by_vps": true
+  },
+  {
+   "group": "R2",
+   "reqs": [
+    "F25",
+    "Q10"
+   ],
+   "imp": "H",
+   "dif": "M",
+   "score": 5,
+   "raid": [
+    "R2"
+   ],
+   "covered_by_vps": false
+  },
+  {
+   "group": "UC4",
+   "reqs": [
+    "F8",
+    "F9",
+    "F10",
+    "F19",
+    "F31",
+    "F32",
+    "C1",
+    "C2",
+    "C4"
+   ],
+   "imp": "H",
+   "dif": "M",
+   "score": 5,
+   "raid": [
+    "DEP4",
+    "A5"
+   ],
+   "covered_by_vps": false
+  },
+  {
+   "group": "A5",
+   "reqs": [
+    "F31"
+   ],
+   "imp": "M",
+   "dif": "M",
+   "score": 4,
+   "raid": [
+    "A5"
+   ],
+   "covered_by_vps": true
+  },
+  {
+   "group": "DEP1",
+   "reqs": [
+    "IF1",
+    "Q13"
+   ],
+   "imp": "H",
+   "dif": "L",
+   "score": 4,
+   "raid": [
+    "DEP1"
+   ],
+   "covered_by_vps": false
+  },
+  {
+   "group": "UC1",
+   "reqs": [
+    "F1",
+    "F2",
+    "F3",
+    "Q2",
+    "Q4",
+    "Q5",
+    "Q6",
+    "Q7",
+    "Q12"
+   ],
+   "imp": "H",
+   "dif": "L",
+   "score": 4,
+   "raid": [
+    "DEP3"
+   ],
+   "covered_by_vps": false
+  },
+  {
+   "group": "UC2",
+   "reqs": [
+    "F4",
+    "F5",
+    "F6",
+    "F18",
+    "F26",
+    "C7",
+    "Q5",
+    "Q8"
+   ],
+   "imp": "H",
+   "dif": "L",
+   "score": 4,
+   "raid": [],
+   "covered_by_vps": false
+  },
+  {
+   "group": "UC9",
+   "reqs": [
+    "F21",
+    "F22",
+    "F23",
+    "F24",
+    "F25",
+    "F28",
+    "C5",
+    "Q5",
+    "Q14"
+   ],
+   "imp": "M",
+   "dif": "M",
+   "score": 4,
+   "raid": [
+    "DEP4"
+   ],
+   "covered_by_vps": false
+  },
+  {
+   "group": "DEP2",
+   "reqs": [
+    "IF2"
+   ],
+   "imp": "M",
+   "dif": "L",
+   "score": 3,
+   "raid": [
+    "DEP2"
+   ],
+   "covered_by_vps": false
+  },
+  {
+   "group": "UC10",
+   "reqs": [
+    "IF3"
+   ],
+   "imp": "M",
+   "dif": "L",
+   "score": 3,
+   "raid": [],
+   "covered_by_vps": false
+  },
+  {
+   "group": "UC3",
+   "reqs": [
+    "F7",
+    "F8",
+    "Q2",
+    "Q5"
+   ],
+   "imp": "M",
+   "dif": "L",
+   "score": 3,
+   "raid": [],
+   "covered_by_vps": false
+  },
+  {
+   "group": "UC5",
+   "reqs": [
+    "F8",
+    "F11",
+    "F12",
+    "Q9"
+   ],
+   "imp": "M",
+   "dif": "L",
+   "score": 3,
+   "raid": [],
+   "covered_by_vps": false
+  },
+  {
+   "group": "UC6",
+   "reqs": [
+    "F8",
+    "F13",
+    "F14",
+    "Q3",
+    "Q16"
+   ],
+   "imp": "M",
+   "dif": "L",
+   "score": 3,
+   "raid": [],
+   "covered_by_vps": false
+  },
+  {
+   "group": "UC7",
+   "reqs": [
+    "F15",
+    "F16",
+    "F26",
+    "F27",
+    "C7",
+    "Q9"
+   ],
+   "imp": "M",
+   "dif": "L",
+   "score": 3,
+   "raid": [],
+   "covered_by_vps": false
+  },
+  {
+   "group": "UC8",
+   "reqs": [
+    "F17",
+    "Q5",
+    "Q16"
+   ],
+   "imp": "M",
+   "dif": "L",
+   "score": 3,
+   "raid": [],
+   "covered_by_vps": false
+  }
+ ],
+ "picked": [
+  "R1",
+  "A4",
+  "R2",
+  "UC4"
+ ],
+ "tied_at_cut": []
+}

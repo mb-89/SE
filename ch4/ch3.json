@@ -1,0 +1,574 @@
+{
+ "reqs": {
+  "F1": {
+   "text": "When a person runs the install line from the README with only Git present, SE shall:\n1. install every missing dependency\n2. start a session with the person's agent",
+   "kind": "Functional, 4",
+   "from": [
+    "UC1"
+   ]
+  },
+  "F2": {
+   "text": "When a session starts, SE shall identify itself as an SE agent and name where its documentation is.",
+   "kind": "Functional, 5a",
+   "from": [
+    "UC1"
+   ]
+  },
+  "F3": {
+   "text": "When the install line runs where SE is installed, SE shall:\n- skip installed dependencies, without output\n- install missing dependencies\n- upgrade dependencies older than the version SE requires, after the person confirms the list of upgrades\n- update itself to the latest version, or move to the version the person names; before it moves to an older version, warn that this is a fallback from a broken newer one",
+   "kind": "Functional, 6",
+   "from": [
+    "UC1"
+   ]
+  },
+  "F4": {
+   "text": "When a person describes a new problem, SE shall create a Git repository for the project.",
+   "kind": "Functional, 5a",
+   "from": [
+    "UC2"
+   ]
+  },
+  "F5": {
+   "text": "SE shall keep the project's state in the project's repository:\n- recorded at the end of every step\n- with a handover written before every compaction or clear\n- pushed at every gate",
+   "kind": "Functional, 5a; reliability: recoverability",
+   "from": [
+    "UC2"
+   ]
+  },
+  "F6": {
+   "text": "When a session starts, or resumes after a compaction or a clear, SE shall read the project's state and its last handover from the repository, and report what is done and where the work goes on.",
+   "kind": "Functional, 5a",
+   "from": [
+    "UC2"
+   ]
+  },
+  "F7": {
+   "text": "When a person asks what to do next, SE shall propose one next step from the project's state in the process, or say the work is done when nothing is open.",
+   "kind": "Functional, 5a",
+   "from": [
+    "UC3"
+   ]
+  },
+  "F8": {
+   "text": "While working on a step, SE shall:\n- load only the guidance and tools that step needs\n- run the tool for each part of the step that a tool exists for\n- ask the person for information it lacks, instead of assuming it\n- record each decision the person makes in the project's repository\n- apply each correction the person makes in every later session\n- in an SE project, report each gap between the step's outputs and the step's template as a finding",
+   "kind": "Functional, 5a",
+   "from": [
+    "UC3",
+    "UC4",
+    "UC5",
+    "UC6",
+    "Guidance",
+    "Tools; goal: good output from raw ideas"
+   ]
+  },
+  "F9": {
+   "text": "SE shall provide a person with the ability to ask which guidance it follows for the current step.",
+   "kind": "Functional, 5a",
+   "from": [
+    "UC4"
+   ]
+  },
+  "F10": {
+   "text": "While work goes on in an SE project, SE shall run its monitors in the background, without agent turns of their own, and report each finding to the agent within 1 minute*, with:\n- its severity: info, warning, error, or critical when SE itself failed\n- the action it belongs to\n- a remedy",
+   "kind": "Functional, 5a; performance: time behaviour",
+   "from": [
+    "UC4",
+    "Guardrails"
+   ]
+  },
+  "F11": {
+   "text": "When a person asks to switch off a piece of guidance, a tool, a rule, or every guardrail at once, SE shall:\n- switch it off for the session or the project, as asked\n- record who switched it off, and when, in the project's repository",
+   "kind": "Functional, 5a",
+   "from": [
+    "UC5"
+   ]
+  },
+  "F12": {
+   "text": "SE shall not switch off a rule unless a person asks for it.",
+   "kind": "Functional, 5b",
+   "from": [
+    "UC5"
+   ]
+  },
+  "F13": {
+   "text": "While working in a repository without SE's marker file, SE shall follow the project's house rules, written or shown by its code and history, over its own guidance.",
+   "kind": "Functional, 5a",
+   "from": [
+    "UC6"
+   ]
+  },
+  "F14": {
+   "text": "While working in a repository without SE's marker file, SE shall not run its monitors.",
+   "kind": "Functional, 5a",
+   "from": [
+    "UC6"
+   ]
+  },
+  "F15": {
+   "text": "When a person starts a release, SE shall, in the background while work goes on:\n1. run the release suite on the release branch: every suite-only test, and every test without a passing result for its current inputs\n2. run every monitor on it\n3. report each open finding; a failed suite-only test also starts an overhaul (F25)",
+   "kind": "Functional, 5a",
+   "from": [
+    "UC7"
+   ]
+  },
+  "F16": {
+   "text": "When a person confirms a release that has no open warning, error or critical finding, SE shall tag it in the project's repository.",
+   "kind": "Functional, 5a",
+   "from": [
+    "UC7"
+   ]
+  },
+  "F17": {
+   "text": "When a person runs SE's uninstall command, SE shall remove everything it installed that no other program uses, and deregister itself from every harness.",
+   "kind": "Functional, 8",
+   "from": [
+    "UC8"
+   ]
+  },
+  "F18": {
+   "text": "SE shall record in each project the SE version the project runs on.",
+   "kind": "Functional, 6",
+   "from": [
+    "UC2"
+   ]
+  },
+  "F19": {
+   "text": "While delegated agents work, SE shall answer the person within 1 minute*.",
+   "kind": "Functional, 5a; performance: time behaviour",
+   "from": [
+    "UC4"
+   ]
+  },
+  "F20": {
+   "text": "SE shall measure each machine's performance factor once, in the background, with a calibration run of computing, file and process work.",
+   "kind": "Functional, 4",
+   "from": [
+    "Q2",
+    "Q11"
+   ]
+  },
+  "F21": {
+   "text": "When an agent finishes, SE shall extract from its log the time of each step and the commands it ran, and the tokens of each step where the harness logs them.",
+   "kind": "Functional, 5a",
+   "from": [
+    "UC9"
+   ]
+  },
+  "F22": {
+   "text": "After every 20* landings in a repository, SE shall run a retro that:\n- reports, from the agents' logs and the findings, where the time went, which steps repeated, which release failures the impact check missed, and which rules were switched off\n- lists the RAID entries whose condition came true, running each condition that has code\n- removes leftover branches and pull requests of work that landed or was dropped",
+   "kind": "Functional, 6",
+   "from": [
+    "UC9"
+   ]
+  },
+  "F23": {
+   "text": "When a retro finds a costly or repeated step, SE shall propose a tool for it.",
+   "kind": "Functional, 6",
+   "from": [
+    "UC9",
+    "Tools"
+   ]
+  },
+  "F24": {
+   "text": "When a person accepts a proposed tool, SE shall build it and run that step through it from then on.",
+   "kind": "Functional, 6",
+   "from": [
+    "UC9"
+   ]
+  },
+  "F25": {
+   "text": "After every third* retro, SE shall run an overhaul that proposes guidance, tools or guardrails to switch off.",
+   "kind": "Functional, 6",
+   "from": [
+    "UC9",
+    "R2"
+   ]
+  },
+  "F26": {
+   "text": "While an error or critical finding is open, SE shall refuse to land work on the project's default branch.",
+   "kind": "Functional, 5a",
+   "from": [
+    "UC2",
+    "UC7"
+   ]
+  },
+  "F27": {
+   "text": "SE shall report an error finding for:\n- each test that a change is proven to affect and that has not passed since the change\n- each test that gives different results on unchanged inputs",
+   "kind": "Functional, 5a",
+   "from": [
+    "R1",
+    "UC7"
+   ]
+  },
+  "F28": {
+   "text": "When an agent starts by hand a step that a tool replaces, SE shall, as the project's configuration sets for that step, either:\n- let it run, and warn with the tool's name; or\n- refuse it before it runs, naming the tool",
+   "kind": "Functional, 5a",
+   "from": [
+    "C5",
+    "UC9"
+   ]
+  },
+  "F29": {
+   "text": "In an SE project, SE shall run tests only through its test tool, which:\n- runs only the affected tests among those an agent asks for\n- treats a test as affected only when a change is proven to reach it; in doubt, it is not\n- treats the users of a part as not affected while that part's contract tests keep their results",
+   "kind": "Functional, 5a",
+   "from": [
+    "R1"
+   ]
+  },
+  "F30": {
+   "text": "SE shall run open tests in the background only where the project's configuration allows it.",
+   "kind": "Functional, 5a",
+   "from": [
+    "R1"
+   ]
+  },
+  "F31": {
+   "text": "SE shall trace each requirement in two branches:\n- design: each design element to the requirements it serves, and each region of code, build scripts included, to the design element it implements\n- tests: each test to the requirement it verifies\nIt shall report as a warning each region, design element or test that traces to nothing, and list for each requirement what serves only it.",
+   "kind": "Functional, 5a and 6",
+   "from": [
+    "Lean output",
+    "UC4",
+    "A5"
+   ]
+  },
+  "F32": {
+   "text": "SE shall have each prose output reviewed in the background against these rules, and report each break as a warning:\n- bottom line up front: the most important first, details after\n- each fact is written once; what SE does not own is referenced, not restated\n- simple technical English after ASD-STE100: short sentences, short paragraphs, common words, for engineers whose first language is not English\n- lists, tables and diagrams wherever they fit\n- written for a named reader, with only what that reader can act on or use\n- no inside baseball\n- a reference says only \"For details, see X\", without foreshadowing",
+   "kind": "Functional, 5a",
+   "from": [
+    "Lean output",
+    "UC4"
+   ]
+  },
+  "F33": {
+   "text": "When a tool of SE gets input that it can correct without doubt, SE shall correct it, go on, and report the correction with its next answer.",
+   "kind": "Functional, 5a",
+   "from": [
+    "Tools",
+    "Speed"
+   ]
+  },
+  "IF1": {
+   "text": "SE shall be able to run as an agent in Claude Code and in GitHub Copilot.",
+   "kind": "Interface, 4 and 5a; compatibility: interoperability",
+   "from": [
+    "DEP1"
+   ]
+  },
+  "IF2": {
+   "text": "SE shall install its dependencies through winget on Windows and the system package manager on Linux.",
+   "kind": "Interface, 4",
+   "from": [
+    "DEP2"
+   ]
+  },
+  "IF3": {
+   "text": "SE shall write its documents as Obsidian-compatible Markdown with standard links, each resolving to an existing document.",
+   "kind": "Interface, 5a and 8; compatibility: interoperability",
+   "from": [
+    "UC10"
+   ]
+  },
+  "C1": {
+   "text": "SE shall run as three tiers of agents: the SE agent the person talks to, one integrator per repository, and the workers, reviewers and researchers below them.",
+   "kind": "Constraint, 5a",
+   "from": [
+    "UC4"
+   ]
+  },
+  "C2": {
+   "text": "An integrator shall either do a step's work itself or start workers for it.",
+   "kind": "Constraint, 5a",
+   "from": [
+    "UC4"
+   ]
+  },
+  "C3": {
+   "text": "SE shall run at most one integrator, and under it at most one worker, at a time.",
+   "kind": "Constraint, 5a",
+   "from": [
+    "A4"
+   ]
+  },
+  "C4": {
+   "text": "When the next piece of work lies in another part of the project, the integrator shall start a fresh worker for it.",
+   "kind": "Constraint, 5a",
+   "from": [
+    "UC4",
+    "A4"
+   ]
+  },
+  "C5": {
+   "text": "SE shall keep each of its tools deterministic, and state for each what it is for and which manual steps it replaces.",
+   "kind": "Constraint, 6",
+   "from": [
+    "UC9",
+    "Tools"
+   ]
+  },
+  "C6": {
+   "text": "Every test that SE runs during work shall be code that needs neither a person nor a model and reads no wall clock, also for documents, CAD and other outputs. A test that cannot meet this, such as an end-to-end test, a timed test or one with a model, shall be marked suite-only.",
+   "kind": "Constraint, 1",
+   "from": [
+    "R1"
+   ]
+  },
+  "C7": {
+   "text": "SE shall run every check that gates a landing on the local machine, before the push, and depend on no hosted CI.",
+   "kind": "Constraint, 5a",
+   "from": [
+    "UC2",
+    "UC7"
+   ]
+  },
+  "Q1": {
+   "text": "SE should let an agent finish the benchmark problem in at most 80%* of the time a plain agent needs, at equal quality.",
+   "kind": "Performance: time behaviour, 5a",
+   "from": [
+    "Speed",
+    "I1"
+   ]
+  },
+  "Q2": {
+   "text": "On the reference machine, SE shall:\n- finish the install line on a clean machine within 5 minutes*\n- answer \"what do we do next?\" within 30 seconds*\n- land a one-file change whose tests pass within 5 minutes* of the agent's request",
+   "kind": "Performance: time behaviour, 4 and 5a",
+   "from": [
+    "UC1",
+    "UC3",
+    "Speed"
+   ]
+  },
+  "Q3": {
+   "text": "SE shall change no file in a foreign project unless a person asks for the change.",
+   "kind": "Compatibility: co-existence, 5a",
+   "from": [
+    "UC6"
+   ]
+  },
+  "Q4": {
+   "text": "SE shall provide a person who has never used SE with the ability to reach a running session using only the README.",
+   "kind": "Interaction: learnability, 4",
+   "from": [
+    "UC1"
+   ]
+  },
+  "Q5": {
+   "text": "When SE refuses or fails, SE shall name the cause and one action that resolves it.",
+   "kind": "Interaction: user error protection, 5a",
+   "from": [
+    "UC1",
+    "UC2",
+    "UC3",
+    "UC8",
+    "UC9 failures"
+   ]
+  },
+  "Q6": {
+   "text": "When SE moves to another version, SE shall bring every SE project to that version without manual migration.",
+   "kind": "Reliability: faultlessness, 6",
+   "from": [
+    "UC1"
+   ]
+  },
+  "Q7": {
+   "text": "SE shall install only from its own repository and from official package sources.",
+   "kind": "Security: integrity, 3",
+   "from": [
+    "UC1"
+   ]
+  },
+  "Q8": {
+   "text": "SE shall send project content only to the person's agent and to the project's own repository.",
+   "kind": "Security: confidentiality, 4 and 5a",
+   "from": [
+    "UC2"
+   ]
+  },
+  "Q9": {
+   "text": "When SE tags a release, SE shall list in it every rule that is switched off.",
+   "kind": "Security: accountability, 5b",
+   "from": [
+    "UC5",
+    "UC7"
+   ]
+  },
+  "Q10": {
+   "text": "SE shall let a person remove a guardrail without changing any other guardrail or tool.",
+   "kind": "Maintainability: modifiability, 1 and 6",
+   "from": [
+    "R2"
+   ]
+  },
+  "Q11": {
+   "text": "On the reference machine, SE's full test suite should finish within 2 minutes*.",
+   "kind": "Maintainability: testability, 1",
+   "from": [
+    "R1"
+   ]
+  },
+  "Q12": {
+   "text": "SE shall install on Windows 11 and on the current Ubuntu LTS*.",
+   "kind": "Flexibility: installability, 4",
+   "from": [
+    "UC1"
+   ]
+  },
+  "Q13": {
+   "text": "SE shall be able to support another harness without a change to its guidance.",
+   "kind": "Flexibility: adaptability, 6",
+   "from": [
+    "DEP1"
+   ]
+  },
+  "Q14": {
+   "text": "SE shall log every operation and every finding with a timestamp on the same clock as the agent's transcript.",
+   "kind": "Maintainability: analysability, 1 and 5a",
+   "from": [
+    "R1",
+    "UC9"
+   ]
+  },
+  "Q15": {
+   "text": "If an operation takes longer than 1 second*, then SE shall report its progress at least once a minute*.",
+   "kind": "Interaction: self-descriptiveness, 5a",
+   "from": [
+    "R1"
+   ]
+  },
+  "Q16": {
+   "text": "SE shall change nothing outside its own installation and the project's repository unless a person asks for it.",
+   "kind": "Safety: operational constraint, 5a and 8",
+   "from": [
+    "UC6",
+    "UC8"
+   ]
+  }
+ },
+ "raid": {
+  "R1": {
+   "type": "Risk",
+   "entry": "The process degenerates and takes too long, as it did twice before",
+   "P": 4,
+   "I": 5,
+   "from": "1.6 Top risks"
+  },
+  "R2": {
+   "type": "Risk",
+   "entry": "Guardrails grow back into scar tissue",
+   "P": 3,
+   "I": 4,
+   "from": "1.6 Top risks"
+  },
+  "A1": {
+   "type": "Assumption",
+   "entry": "Models are good enough for this work since mid-2026",
+   "P": 2,
+   "I": 5,
+   "from": "1.3 Why now"
+  },
+  "I1": {
+   "type": "Issue",
+   "entry": "No benchmark problem yet. Alternatives to measure against include a plain agent, Kiro and BMAD",
+   "P": 5,
+   "I": 3,
+   "from": "Gate 1"
+  },
+  "DEP1": {
+   "type": "Dependency",
+   "entry": "Claude Code and Copilot can load SE as an agent",
+   "P": 2,
+   "I": 4,
+   "from": "Story 2"
+  },
+  "DEP2": {
+   "type": "Dependency",
+   "entry": "winget and the Linux package managers install SE's dependencies",
+   "P": 2,
+   "I": 3,
+   "from": "Story 1"
+  },
+  "DEC1": {
+   "type": "Decision",
+   "entry": "Design input matters more than design output (the bet)",
+   "P": 2,
+   "I": 4,
+   "from": "1.1 Vision"
+  },
+  "A2": {
+   "type": "Assumption",
+   "entry": "A plain agent on the benchmark problem is a fair baseline for speed",
+   "P": 3,
+   "I": 3,
+   "from": "Q1"
+  },
+  "DEP3": {
+   "type": "Dependency",
+   "entry": "GitHub hosts SE's repository and releases, and is where packages are found; the install line installs `gh`",
+   "P": 1,
+   "I": 4,
+   "from": "F1, Q7"
+  },
+  "I2": {
+   "type": "Issue",
+   "entry": "The numbers marked * in the requirements are guesses",
+   "P": 5,
+   "I": 2,
+   "from": "3.3"
+  },
+  "A3": {
+   "type": "Assumption",
+   "entry": "A calibration run predicts a machine's speed for SE's work well enough",
+   "P": 3,
+   "I": 3,
+   "from": "F20"
+  },
+  "I3": {
+   "type": "Issue",
+   "entry": "C1 to C4, and the test tool with its contracts (F29), fix design inside the requirements; decide whether they stay",
+   "P": 5,
+   "I": 2,
+   "from": "Gate 3"
+  },
+  "A4": {
+   "type": "Assumption",
+   "entry": "One worker at a time costs no speed today, while we cannot yet run big fleets well. The goal is to make this false.",
+   "P": 3,
+   "I": 4,
+   "from": "Gate 3"
+  },
+  "DEP4": {
+   "type": "Dependency",
+   "entry": "Copilot offers what SE's monitors and logs need: hooks that refuse a command or pass findings to the agent, agent logs, and sub-agents. Without hooks, blocks fall back to warnings.",
+   "P": 3,
+   "I": 3,
+   "from": "F10, F21, F28, C1"
+  },
+  "R3": {
+   "type": "Risk",
+   "entry": "Agents get around the test block, for example by running a test from an inline script",
+   "P": 3,
+   "I": 3,
+   "from": "F29"
+  },
+  "R4": {
+   "type": "Risk",
+   "entry": "What the impact check misses shows up only in the release run; the retro learns from it",
+   "P": 4,
+   "I": 2,
+   "from": "F29"
+  },
+  "A5": {
+   "type": "Assumption",
+   "entry": "Code can be traced to requirements cheaply enough to pay for itself; if not, the tracing requirement goes",
+   "P": 3,
+   "I": 3,
+   "from": "F31, Lean output"
+  },
+  "A6": {
+   "type": "Assumption",
+   "entry": "Go can be installed through uv where corporate firewalls block the Go download",
+   "P": 3,
+   "I": 3,
+   "from": "Modularity proposal"
+  }
+ }
+}
