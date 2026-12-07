@@ -296,6 +296,16 @@
    "kind": "A",
    "type": "overhaul report: what to switch off",
    "to": "person"
+  },
+  "cli-cmd": {
+   "kind": "S",
+   "type": "command line call: a step or a tool, with arguments",
+   "from": "person"
+  },
+  "cli-report": {
+   "kind": "S",
+   "type": "command output: result, or cause and remedy",
+   "to": "person"
   }
  },
  "functions": [
@@ -899,6 +909,23 @@
     "overhaul"
    ],
    "cluster": "K8"
+  },
+  {
+   "id": "f36",
+   "name": "Run a step without an agent",
+   "reqs": [
+    "F34"
+   ],
+   "in": [
+    "cli-cmd",
+    "installation",
+    "repo"
+   ],
+   "out": [
+    "cli-report",
+    "repo"
+   ],
+   "cluster": "K4"
   }
  ],
  "clusters": {
@@ -938,7 +965,8 @@
    "functions": [
     "f16",
     "f17",
-    "f19"
+    "f19",
+    "f36"
    ]
   },
   "K5": {

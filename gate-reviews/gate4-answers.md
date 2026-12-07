@@ -1,18 +1,29 @@
-**Gate 4: answers to the review** (round 7; the review is in `gate-reviews/gate4-first-pass.md`)
-Fixed:
-- Criteria said two ways: the old "First pass on SE" row in the 4.2 step model is gone; the 4.2 table holds.
-- Candidate ids collided with constraints C1 to C7: the lines are now L0 to L4.
-- K1.10 "No installer" broke F1 and IF2: pruned; L1 and L3 install with the bootstrap line.
-- L3 Lean breaks requirements by design: now a reference line for the benchmark, not for approval.
-- Counts (prior art 64, other finders 24); flow kinds defined; 16 options marked as not searched.
-- The line check was hollow: `tools/trace.py` now checks source to requirement to function to option to line, with the option map in `ch4/option_functions.json`.
-Open points:
-- The trace check finds each line short of 6 to 10 functions; f15 Explain the guidance has no option at all. Fill in the next pass (`ch4/trace.out.txt`).
-- Two shapes missing: SE owns design input while an outside framework does design output (the vision's scope, DEC1); SE as its own agent on the vendor SDKs. Add as L5 and L6.
-- New prior art: Agent Plugins 1.0 (rewrite A7), AGENTS.md, Markdown trace tools, GSD.
-- Chapter 3 gaps, now found by the tool: Modularity and Without an agent have no requirement; F8, F20, F28 and Q5 trace to no source.
-- 4.1 black box; the own review rounds in 4.5; two prunes that break no requirement; pre-push hooks can be skipped (A8, for 5.2).
-- The person delegated the criteria order and weights to the agent: recorded, open to change.
+**Gate 4: answers to the review** (the review is in `gate-reviews/gate4-first-pass.md`)
+
+A candidate is one full design: for each cluster row of the box, it takes one choice of options. L0 to L4 are the candidates.
+
+Each open point is rated like a risk. Impact: what breaks if it stays open. Difficulty: how hard it is to close, or how likely it is that it cannot be closed. Blocking: impact H, or impact M with difficulty H. Gate 4 passes when the blocking points are closed. No second review.
+
+| # | Open point | Impact | Difficulty | Blocking | Status |
+|---|---|---|---|---|---|
+| 1 | No option for f15 Explain the guidance (F9) in any candidate | H | L | yes | GAP15 |
+| 2 | The search missed 2026 prior art that the reviewer found (Agent Plugins 1.0, AGENTS.md, Agent Skills standard, Markdown trace tools, GSD) | H | L | yes | GAPPA |
+| 3 | A7 rests on an old fact (Copilot reads Claude's manifest) | H | L | yes | GAPA7 |
+| 4 | Chapter 3 gaps: Modularity and Without an agent had no requirement; F8, F20, F28, Q5 had no source | H | L | yes | Closed: Q17 (modularity, a quality), F34 (every step and tool from a CLI); sources added |
+| 5 | Each candidate missed 2 to 10 functions | H | L | yes | Closed: gaps filled; the reference candidate L3 and the baseline L0 list their gaps as absent by design; `tools/trace.py` gives 0 gaps |
+| 6 | The candidate check was hollow (list indices, 5 pairs) | H | L | yes | Closed: `tools/trace.py` checks source → requirement → function → option → candidate by ID |
+| 7 | Shape missing: SE as its own agent on the vendor SDKs | M | L | no | GAPSDK |
+| 8 | 4.1 has no black box | L | L | no | Closed: boundary flows per outside actor, from `functions.json` |
+| 9 | Two prunes break no requirement | L | L | no | Closed: marked as known failures |
+| 10 | Own review rounds in 4.5 not run before the outside review | M | L | no | Accepted: the outside review ran the rounds; 4.3 now has a miss check |
+| 11 | Pre-push hooks can be skipped (A8) | M | M | no | Moved to 5.2 |
+| 12 | A row in a candidate can hold more than one option | M | M | no | Kept: options that work together are one choice; the alternatives are in the other candidates |
+| 13 | Too much text for the decision value | M | M | no | The board format changes after this run |
+| 14 | Effort undercounted (researcher tokens) | M | L | no | Token count across all sessions at the end of the run |
+| 15 | The 3 judgment exclusions are not checked by the person | L | L | no | Delegated, like the criteria order and weights |
+
 Rejected:
-- "A7 to A11 are in no file": they are in the RAID register (RAID page); the reviewer's copy was older.
-Verdict: the person's. Proposal: pass with open points. The form failed and the lines have gaps, but the gaps were found, and none breaks the candidate set at its core.
+- "SE owns design input, an outside framework does design output" as a missing candidate. SE writes design input as Obsidian-compatible Markdown, so other tools can connect to it. SE builds its own design-output guidance. No candidate for an outside framework is wanted.
+- "A7 to A11 are in no file": they are in the RAID register (RAID page).
+
+Verdict: pass once the blocking points are closed. No second review.

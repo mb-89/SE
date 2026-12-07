@@ -10,7 +10,7 @@ for i in range(1,len(secs),2):
             c=[x.strip() for x in line.strip('|').split(' | ')]
             if len(c)==5: opts.append(dict(cluster=k,finder='prior art',name=c[0],does=c[1],source=c[2],flows=c[3],evidence=c[4]))
         m=re.match(r'- \*\*(.+?)\*\*:? ?(.*)',line)
-        if m and 'Pruned' in body[:body.find(line)]: pruned.append(dict(cluster=k,name=m.group(1).rstrip(':'),reason=m.group(2)))
+        if m and 'Pruned' in body[:body.find(line)]: pruned.append(dict(cluster=k,name=m.group(1).rstrip(':'),reason=m.group(2),kind='known failure' if 'not a constraint break' in m.group(2) else 'requirement break'))
 for k,lst in own.items():
     for f,n,d,s,fl,ev in lst: opts.append(dict(cluster=k,finder=f,name=n,does=d,source=s,flows=fl,evidence=ev))
 # validators

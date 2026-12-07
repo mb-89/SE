@@ -7,8 +7,10 @@ for o in O:
     cnt[o['cluster']]=cnt.get(o['cluster'],0)+1; o['id']=f"{o['cluster']}.{cnt[o['cluster']]}"
 byidx={i:o for i,o in enumerate(O)}
 def oid(i): return O[i]['id']
+I={o['id']:i for i,o in enumerate(O)}
 # tool fit check: a trimming option removes functions; their flows vanish if no other function makes them
-removes={66:['f04'],74:['f17'],77:['f20','f21'],80:['f25'],82:['f28'],87:['f31','f32','f33','f34','f35']}
+removes_by_id={'K1.12':['f04'],'K4.9':['f17'],'K5.10':['f20','f21'],'K6.7':['f25'],'K7.9':['f28'],'K8.12':['f31','f32','f33','f34','f35']}
+removes={I[k]:v for k,v in removes_by_id.items()}
 fn={f['id']:f for f in F['functions']}
 excl=[]
 def lhs(o): return o['flows'].split('→')[0] if '→' in o['flows'] else ''
@@ -28,17 +30,18 @@ for t,fs in removes.items():
                 if 'work-result' in b and 'work-result' in gone: need.add('work-result')
         hit=need&gone
         if hit: excl.append([oid(t),oid(i),'tool',f"{O[t]['id']} removes {', '.join(sorted(hit))}, which {O[i]['id']} needs"])
-judg=[(65,14,'One pins SE per project, the other forbids a pin (f08)'),
-      (6,29,'Two container layers; on Windows 11 both need WSL2 and a container engine'),
-      (77,82,'No check runs before the release: nothing warns while working (Guardrails)'),
-      (74,27,'Same row: no workers vs worker-driven development (shown for clarity; rows hold one choice)')]
-for a,b,r in judg[:3]: excl.append([oid(a),oid(b),'judgment',r])
-lines={
- 'L0 Baseline: old SE, local path':[0,8,9,14,16,17,25,33,42,48,49,56],
- 'L1 Harness-native':[0,1,2,66,10,67,68,69,18,21,73,26,30,34,35,41,78,43,44,46,81,47,50,51,52,55,58,84,86],
- 'L2 SE as one tool':[3,1,2,7,12,68,70,71,72,21,28,75,76,26,79,37,40,41,78,42,44,47,51,83,55,84,57,62,85],
- 'L3 Lean (reference only)':[0,1,2,66,13,68,72,22,74,77,36,78,80,50,52,87],
- 'L4 Buy and integrate':[3,7,12,15,20,19,21,27,26,34,35,37,43,44,46,50,52,58,62,63]}
+judg=[('K1.11','K2.6','One pins SE per project, the other forbids a pin (f08)'),
+      ('K1.7','K4.5','Two container layers; on Windows 11 both need WSL2 and a container engine'),
+      ('K5.10','K7.9','No check runs before the release: nothing warns while working (Guardrails)'),
+      ('K4.9','K4.3','Same row: no workers vs worker-driven development (shown for clarity; rows hold one choice)')]
+for a,b,r in judg[:3]: excl.append([a,b,'judgment',r])
+lines_by_id={
+ 'L0 Baseline: old SE, local path':['K1.1','K1.9','K2.1','K2.6','K2.8','K3.1','K4.1','K5.1','K6.1','K7.1','K7.2','K8.1'],
+ 'L1 Harness-native':['K1.1','K1.2','K1.3','K1.12','K2.2','K2.9','K2.10','K2.11','K3.2','K3.5','K3.11','K4.2','K4.6','K5.2','K5.3','K5.9','K5.11','K6.2','K6.3','K6.5','K6.8','K6.6','K7.3','K7.4','K7.5','K7.8','K8.3','K8.9','K8.11','K2.7','K2.5','K2.12','K7.10','K8.7','K4.12'],
+ 'L2 SE as one tool':['K1.4','K1.2','K1.3','K1.8','K2.4','K2.10','K2.12','K3.9','K3.10','K3.5','K4.4','K4.10','K4.11','K4.2','K5.12','K5.5','K5.8','K5.9','K5.11','K6.1','K6.3','K6.6','K7.4','K7.10','K7.8','K8.9','K8.2','K8.7','K8.10','K2.2','K2.7','K3.11','K2.11'],
+ 'L3 Lean (reference only)':['K1.1','K1.2','K1.3','K1.12','K2.5','K2.10','K3.10','K3.6','K4.9','K5.10','K5.4','K5.11','K6.7','K7.3','K7.5','K8.12'],
+ 'L4 Buy and integrate':['K1.4','K1.8','K2.4','K2.7','K3.4','K3.3','K3.5','K4.3','K4.2','K5.2','K5.3','K5.5','K6.2','K6.3','K6.5','K7.3','K7.5','K8.3','K8.7','K8.8','K2.2','K2.12','K3.6','K2.11','K4.6','K5.9','K7.10','K8.9','K4.12']}
+lines={n:[I[i] for i in L] for n,L in lines_by_id.items()}
 pairs={(a,b) for a,b,_,_ in excl}|{(b,a) for a,b,_,_ in excl}
 probs=[]
 for n,L in lines.items():
@@ -51,6 +54,9 @@ print('line problems',probs)
 used={i for L in lines.values() for i in L}
 unused=[oid(i)+' '+O[i]['name'] for i in range(len(O)) if i not in used]
 print('excluded',len(excl),'unused',len(unused))
-json.dump(dict(options=O,excluded=excl,lines={n:[oid(i) for i in L] for n,L in lines.items()},unused=unused),open('step44.out.json','w'),ensure_ascii=False,indent=1)
+absent={'L0 Baseline: old SE, local path':{'f06':'old SE has no foreign-project mode','f14':'old SE keeps no corrections; its retro mines them from transcripts'},
+ 'L3 Lean (reference only)':{f:'reference candidate: lean output only, not a full SE' for f in ['f05','f06','f11','f13','f15','f18','f19','f27','f29','f36']}}
+ref=[f['id'] for f in F['functions']]
+json.dump(dict(absent=absent,options=O,excluded=excl,lines={n:[oid(i) for i in L] for n,L in lines.items()},unused=unused),open('step44.out.json','w'),ensure_ascii=False,indent=1)
 for e in excl: print(e)
 for u in unused: print(' ',u)
