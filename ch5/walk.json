@@ -4,9 +4,9 @@
       "id": "Q3",
       "damage": "H",
       "verdict": "at risk",
-      "carried_by": "E2 Session and state (project mode) + E6 Checks K5.2 PreToolUse hooks refuse writes in a foreign project",
-      "hinge": "A8-type assumption: a PreToolUse hook sees every write in both harnesses, including writes made through shell commands, and E2 knows the mode before the first write",
-      "tradeoff": "Hooks are the only guard; other SE parts write on their own (E2 K2.10 checkpoint commits, E3 K2.7 /init and K2.13 AGENTS.md, E3 K3.11 corrections) and must also check the mode, which costs a mode check in every writer",
+      "carried_by": "E2 Session and state f06 Tell the project mode (single owner) + E6 Checks K5.2 tool hooks refuse writes in a foreign project",
+      "hinge": "The new path guard does not help here: a foreign project is inside 'the repository', so only the mode check protects it. The hooks must find the target of every shell command, and SE's own writers outside the hooks (E2 K2.10 checkpoint commits, E3 K2.7 /init, K2.13 AGENTS.md) must also read the mode",
+      "tradeoff": "One mode owner removes the E2-E3 cycle and the risk of two different answers, but the guard is still a hook that sees only agent tool calls, not SE's own writers",
       "fitness": true,
       "test": "Run a scripted SE session in a fixture foreign repo and assert git status is clean and no new commit exists"
     },
@@ -23,10 +23,10 @@
     {
       "id": "Q7",
       "damage": "H",
-      "verdict": "unaddressed",
-      "carried_by": "",
-      "hinge": "Nothing in the structure limits install sources: E1 K1.14 APM, winget/apt and the many third-party tools (contextgit, Vale plus plugin, lefthook/prek, cocogitto, ccusage, pytest-testmon, skill-creator) come from different ecosystems with no source allowlist, pinning or checksum",
-      "tradeoff": "Reusing many external tools saves build effort but widens the supply chain; an allowlist plus lockfile with hashes in E1 would carry it at the cost of slower updates",
+      "verdict": "addressed",
+      "carried_by": "E1 Installer: allowlist of SE's own repository plus winget, apt, PyPI, Scoop, npm and crates.io, everything else refused; K1.14 APM lockfile pins commit and SHA-256 per file and `apm install --frozen` refuses drift; curl | sh routes removed",
+      "hinge": "Scoop counts as an official source, but its buckets are run by the community, not by the tool vendors. Package versions from winget, apt, PyPI, npm and crates.io must also be pinned; only the APM files are pinned by hash",
+      "tradeoff": "Frozen, pinned installs are safe and repeatable but slower to update, and a security fix waits for a new lockfile",
       "fitness": true,
       "test": "Parse the install manifest and lockfiles and assert every source URL is in the allowlist (SE repo, winget, apt, the official registries) and every package has a pinned hash"
     },
@@ -43,10 +43,10 @@
     {
       "id": "Q16",
       "damage": "H",
-      "verdict": "unaddressed",
-      "carried_by": "",
-      "hinge": "No element guards writes outside the repository and the installation: E6 K5.2 hooks are allocated only to the foreign-project case (Q3); E1 installs dependencies system-wide with winget/apt and APM writes into harness user settings",
-      "tradeoff": "Extending E6 hooks to refuse writes outside the repo and the install folder would carry it, but needs a clear definition of 'own installation' that covers system packages and harness config",
+      "verdict": "at risk",
+      "carried_by": "E6 Checks K5.2 path guard in the tool hooks refuses writes and shell commands that target a path outside the installation and the repository, in every project; E1 Installer writes harness settings only after the person confirms",
+      "hinge": "The guard can find the target path of every shell command (redirects, scripts, `python -c`, variables make this hard), and SE's own tools stay inside the two areas: the E7 K6.3 Go build cache, npm/pip caches and Vale styles write under the user's home by default",
+      "tradeoff": "A strict guard also blocks normal tool caches; pointing caches into the installation keeps it strict but needs settings for each tool. Refusing commands whose target is unknown is safe but blocks the agent more often",
       "fitness": true,
       "test": "In a container, snapshot the file system outside the repo and the SE install folder, run install plus a session, assert no other file changed"
     },
@@ -123,10 +123,10 @@
     {
       "id": "Q14",
       "damage": "M",
-      "verdict": "unaddressed",
-      "carried_by": "",
-      "hinge": "No element owns an operation log or the clock rule; the op-log flow from E6 hooks to E9 is the nearest point but covers only agent tool calls, not E1, E2, E4, E7, E8 operations",
-      "tradeoff": "A shared log writer with harness-clock timestamps in every element carries it but adds a dependency for every component (against Q17)",
+      "verdict": "addressed",
+      "carried_by": "E9 Learning owns one operation log in the installation; E4 K4.12 CLI logs each command; E6 K5.2 hooks log each tool call and finding; ISO 8601 UTC timestamps from the system clock",
+      "hinge": "Every operation passes through the CLI or a tool hook. Git hooks (E8 K7.3 lefthook/prek) and the install itself (before the log exists) must also call the logger, and both harness transcripts must use the system clock in UTC",
+      "tradeoff": "One log file is easy to read next to the transcript, but E4 and E6 now depend on E9's log format, and parallel workers (E5) need safe appends",
       "fitness": true,
       "test": "Run a scripted session and assert every operation and finding has a log line whose timestamp is within 1 s of the matching transcript entry"
     },
@@ -144,9 +144,9 @@
       "id": "Q17",
       "damage": "M",
       "verdict": "at risk",
-      "carried_by": "E4 Registry and CLI K4.12: components register themselves, CLI and task targets are generated",
-      "hinge": "Components have no direct dependencies on each other; but the flow cycles (E2-E3, E3-E6, E6-E7, E6-E8) and K2.12 process model order mean removing or reordering one breaks others",
-      "tradeoff": "The generated CLI hides the change at the command level; real independence needs flows through the registry or the repo, not direct calls",
+      "carried_by": "E4 Registry and CLI K4.12 (components register themselves; CLI and task targets generated) + state, config and findings as repository files that elements read directly",
+      "hinge": "With the cycles gone, components are coupled by shared file formats (K5.9 config, K5.11 findings, the E9 log) and by direct calls: E8 calls E6 and E7, so E8 must still work when E6 or E7 is removed; reordering still means editing the K2.12 process model",
+      "tradeoff": "Files in the repository remove the cycles and make each part testable alone, but a format change now touches every reader; a versioned schema per file is the cost of keeping that safe",
       "fitness": true,
       "test": "For each component, remove it from the registry, regenerate, and assert the other components' tests pass with no change to their files"
     },
@@ -173,34 +173,9 @@
   ],
   "loops": [
     {
-      "pair": "E1 Installer <-> E2 Session and state",
-      "kind": "cycle",
-      "fix": "E1 reads the project version from the repository (K2.9: state is in the repo) instead of from E2; keep only installation E1 -> E2"
-    },
-    {
-      "pair": "E2 Session and state <-> E3 Guidance",
-      "kind": "cycle",
-      "fix": "Move f06 'Tell the project mode' to E2 (the allocation already says E2 knows the mode); then mode and session flow only E2 -> E3"
-    },
-    {
-      "pair": "E3 Guidance <-> E6 Checks",
-      "kind": "cycle",
-      "fix": "Give config one owner (E6 K5.9) as a repo file that E3 only reads; a correction (K3.11) becomes a request to E6, not a config write by E3"
-    },
-    {
       "pair": "E4 Registry and CLI <-> E5 Delegation",
       "kind": "call-result",
       "fix": "none: work-order and its work-result"
-    },
-    {
-      "pair": "E6 Checks <-> E7 Test selection",
-      "kind": "cycle",
-      "fix": "E7 reads config from the repo file, not from E6; keep only finding E7 -> E6"
-    },
-    {
-      "pair": "E6 Checks <-> E8 Land and release",
-      "kind": "cycle",
-      "fix": "Make it a call: E8 asks E6 to check the change and gets findings back; E8 does not send findings or config to E6"
     },
     {
       "pair": "E7 Test selection <-> E8 Land and release",
@@ -209,8 +184,8 @@
     }
   ],
   "risks": [
-    "Harness hooks are the single guard for Q3, Q16 and logging (A8): if a hook does not fire in one harness or is bypassed through shell commands, SE writes where it must not, silently.",
-    "Supply chain and platform spread: many third-party tools from several ecosystems with no source allowlist or pinning put Q7, Q12 and the 5-minute install at risk.",
+    "Harness tool hooks are now the single guard for Q3, Q16 and Q14 (A8): a hook that does not fire in one harness, or a shell command whose target it cannot parse, lets SE write where it must not.",
+    "Platform and tool spread: many tools from several ecosystems put Q12 and the 5-minute install at risk, and their default caches under the user's home conflict with the Q16 path guard.",
     "Harness-feature dependence: nested subagents (depth >= 3, off by default in VS Code), subagent progress and harness-only guidance hooks may not exist equally in both harnesses, so Q13, Q15 and delegation can fail."
   ]
 }

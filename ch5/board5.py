@@ -62,7 +62,23 @@ S['e959'] = shape(X, below('e958'), 1520, 330, "**5.5 and 5.6 findings**\n"
  f"- Trace (tool, `ch5/arch.py measure`): {len(ms['requirements']['functional_reached'])} of {ms['requirements']['functional']} functional requirements reach an element through their functions; the 14 qualities no function carries are named on elements (table above).\n"
  f"- Walk by a fresh agent: " + ', '.join(f'{v} {k}' for k, v in cnt.items()) + ". The first walk found 3 unaddressed (Q7, Q14, Q16) and 5 cycles: sent back to 5.5, fixed, walked again.\n"
  f"- Loops left: {len(ms['loops'])}, both a call and its result (E4-E5 work order, E7-E8 test set).\n"
- "- Risks (to RAID): " + ' '.join(f'R{i+5}: {r}' for i, r in enumerate(wk['risks'])) + "\n"
+ "- The walk's three biggest risks: " + ' '.join(f'({i+1}) {r}' for i, r in enumerate(wk['risks'])) + " Each scenario at risk is a RAID risk (R5 to R17).\n"
  "- Every quality has an automatic fitness test: candidates for chapter 7.")
+S['e960'] = shape(X, below('e959'), 1520, 470, "**5.7 Gate preparation** (the author's pass)\n"
+ "- Every step has its outputs: 5.1 matrix and note, 5.2 one spike, 5.3 grafts and the declared winner, 5.4 eight records, 5.5 elements, 5.6 allocation, budgets and walk. Ok.\n"
+ "- Spikes: the one doubt that could veto the winner (nested subagents, C1) was spiked; no guessed mark flips the winner (tool), so no other spike. Ok.\n"
+ "- The matrix computes the winner against what exists today (L0). Ok.\n"
+ "- Graft check in the box: 4 grafts, 2 kept, 2 dropped, each with its reason. Ok.\n"
+ "- Each architectural decision has a record with rejected options and requirements: DEC2 to DEC9. Ok.\n"
+ "- Each function on one element; each crossing flow typed; each element and move names its driver. Ok.\n"
+ "- Every requirement reaches the structure (34 F through functions, 16 others through functions, 14 named on elements); the budgets add up (install 5 min, next step 30 s, landing 5 min, suite 2 min). Ok.\n"
+ "- Each quality has a fresh agent's verdict: 4 addressed, 13 at risk (RAID R5 to R17), 0 unaddressed. Ok.\n"
+ "- Effort: about 12 minutes wall clock; workers: scoring 214k tokens, walk 154k, docs check 109k, spike 62k plus one `claude -p` run.\n"
+ "Open: no outside review yet; the goals and passes-when are still drafts.")
+rd = json.load(open(C5 + 'raid-decisions.json'))
+n0 = len(g('e321')['rows'])
+U['e321'] = {'rows': {f'r{n0+i}': dict({'at': n0+i}, **{f'c{j+1}': str(v) for j, v in enumerate(r)}) for i, r in enumerate(rd)}}
+t = g('e926')['text']
+U['e926'] = {'text': t.replace('- Guess: the order and the bands are mine; correct them. No candidate existed when this was written.', '- Order, weights and bands: delegated to the agent by the person. No candidate existed when they were written.').replace('- Gap for chapter 3: no requirement traces to Modularity or Without an agent. They stay criteria, judged on the value proposition alone.\n', '')}
 json.dump(dict(set=S, update=U), open(out, 'w'), ensure_ascii=False)
 print({k: len(json.dumps(v)) for k, v in S.items()})
