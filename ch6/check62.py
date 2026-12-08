@@ -30,8 +30,9 @@ for path, parts in a['Q2']['budget'].items():
     total = mins(path.split()[-2] + ' ' + path.split()[-1]); s = sum(mins(v) for v in parts.values())
     budgets.append(f'Q2 {path}: parts {s:g} s of {total:g} s' + ('' if s <= total else '  <- over'))
     if s > total: errs.append(f'Q2 {path} over budget')
-q11 = a['Q11']['budget']; s11 = 9 * mins(q11["each of the 9 elements' tests"]) + mins(q11['reserve'])
-budgets.append(f'Q11 suite: 9 x 13 s + 3 s = {s11:g} s of 120 s' + ('' if s11 <= 120 else '  <- over'))
+q11 = a['Q11']['budget']; n11 = len(m['elements']); k11 = next(k for k in q11 if k != 'reserve')
+s11 = n11 * mins(q11[k11]) + mins(q11['reserve'])
+budgets.append(f'Q11 suite: {n11} x {q11[k11]} + {q11["reserve"]} = {s11:g} s of 120 s' + ('' if s11 <= 120 else '  <- over'))
 for k, v in a['Q1']['budget']['overhead per use, measured without an agent on each change'].items():
     el = k.split(':')[0]; amount = v.split()[0] + ' ' + v.split()[1]
     if not any(amount in c for c in D[el]['constraints']): errs.append(f'{el}: Q1 part "{k} {v}" not in its constraints')

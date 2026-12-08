@@ -9,7 +9,7 @@ Method: board, chapter 6 container and the step models 6.1 and 6.2; sources in [
 
 ## 6.1 Interfaces
 
-The list tool found 15 flows between elements, 41 flows to outside actors and 13 stores. Each is under one of 35 contracts, each contract with one owner.
+The list tool found 15 flows between elements, 41 flows to outside actors and 13 stores. Each is under one of 40 contracts, each contract with one owner.
 
 | ID | Contract | Owner | Users | Standard |
 |---|---|---|---|---|
@@ -48,6 +48,11 @@ The list tool found 15 flows between elements, 41 flows to outside actors and 13
 | C33 | Change a setting (person) | E2 Session and state | The person | Harness slash commands in both harnesses (prompt or skill files written by APM); harness prompt hooks |
 | C34 | Feed a change forward (person) | E2 Session and state | The person | - |
 | C35 | Change requests | E2 Session and state | - | - |
+| C36 | Files (I/O) | E10 Outside | E1 Installer, E2 Session and state, E3 Guidance, E4 Registry and CLI, E5 Delegation, E6 Checks, E7 Test selection, E8 Land and release, E9 Learning | Go `os` and `io/fs` |
+| C37 | Git (I/O) | E10 Outside | E2 Session and state, E5 Delegation, E6 Checks, E7 Test selection, E8 Land and release, E9 Learning | git 2.x command line (porcelain output where it exists) |
+| C38 | Programs (I/O) | E10 Outside | E1 Installer, E6 Checks, E7 Test selection, E8 Land and release | Go `os/exec`; each program's own command line, at the version in the lock (C01) |
+| C39 | Harness (I/O) | E10 Outside | E1 Installer, E2 Session and state, E6 Checks, E9 Learning | Claude Code hooks reference; Copilot CLI hooks reference; Claude Code transcript JSONL; Copilot OpenTelemetry file export |
+| C40 | Clock (I/O) | E10 Outside | E2 Session and state, E7 Test selection, E9 Learning | Go `time` |
 
 Decisions made in 6.1 (each in the contract's notes):
 - C01 Installed SE: One writer: E1. E9 does not write the installation; an accepted tool proposal is built as a component in the project (see C31). Gate 6: users made equal to the designs (E9 reads it, E8 does not).
@@ -59,21 +64,22 @@ Decisions made in 6.1 (each in the contract's notes):
 - C12 Machine performance factor (removed): Finding: the flow contradicts K1.12 in the winner. Removed; E9 times the reference task with and without SE (`se bench`, Gate 5 answers).
 - C14 House rules: Finding: 5.5 moved K2.7 and K2.13 to E3, but the flow still left E2. E3 owns it; the flow direction is reversed.
 
-Check: `contracts 35; flows and stores covered 67/67; errors 0`
+Check: `contracts 40; flows and stores covered 67/67; errors 0`
 
 ## 6.2 Element designs
 
 | Element | Depth | Why this depth | Offers | Uses | Owns |
 |---|---|---|---|---|---|
-| E1 Installer | thin | Wraps a bought part (APM) and the system package managers; no own algorithm. | C01, C12, C21, C22, C23 | C02, C13 | `apm.yml`, `apm.lock`, `install/` |
-| E2 Session and state | full | Where state lives and how a session resumes is expensive to change once projects carry it in their history. | C02, C03, C04, C13, C16, C24, C25, C26, C33, C34, C35 | C01, C06, C14, C15 | `process/`, `se.toml`, `.se/sessions/`, `docs/changes/` |
-| E3 Guidance | thin | The guidance format is fixed by DEC4 and by standards (Agent Skills, AGENTS.md, MADR); E3 holds files and a small load ledger. | C07, C08, C14, C15, C27 | C01, C03, C04, C13 | `skills/`, `rules/`, `AGENTS.md`, `docs/decisions/`, `.se/corrections.toml`, `.se/load-ledger` |
-| E4 Registry and CLI | full | The registry schema is what every component declares; changing it later touches every component. | C28 | C01, C02, C03, C06, C07, C15, C16, C17, C18, C19, C20 | `registry/`, `cli/`, `justfile`, `templates/` |
-| E5 Delegation | thin | Wraps the harness subagent feature; the work order is a short template. | C20 | C02, C04 | `agents/` |
-| E6 Checks | full | The write guard decides what an agent may do; a weak guard found after the build is the biggest risk (R8, Gate 5 point 1). | C05, C17, C29, C30 | C01, C02, C04, C06, C08, C13 | `checks/`, `hooks/`, `styles/`, `.se/findings.json` |
-| E7 Test selection | thin | Selection is bought per language (testmon, Go, Jest); E7 is an adapter per language behind C19. | C10, C19 | C04, C05, C02 | `testsel/`, `.se/results/` |
-| E8 Land and release | full | What may land on the default branch is the gate of all work; a wrong order of checks lands a broken main. | C18, C32 | C02, C04, C05, C09, C10, C17, C19 | `land/`, `lefthook.yml`, `cog.toml`, `.se/releases/` |
-| E9 Learning | full | The sequence miner is an algorithm whose normalization decides whether proposals are useful or noise. | C06, C09, C11, C31 | C01, C02, C04, C05, C18 | `learn/`, `.se/op.log`, `.se/step.log`, `.se/bench/`, `docs/raid.md`, `docs/retros/` |
+| E1 Installer | thin | Wraps a bought part (APM) and the system package managers; no own algorithm. | C01, C12, C21, C22, C23 | C02, C13, C36, C38, C39 | `apm.yml`, `apm.lock`, `install/` |
+| E2 Session and state | full | Where state lives and how a session resumes is expensive to change once projects carry it in their history. | C02, C03, C04, C13, C16, C24, C25, C26, C33, C34, C35 | C01, C06, C14, C15, C36, C37, C39, C40 | `process/`, `se.toml`, `.se/sessions/`, `docs/changes/` |
+| E3 Guidance | thin | The guidance format is fixed by DEC4 and by standards (Agent Skills, AGENTS.md, MADR); E3 holds files and a small load ledger. | C07, C08, C14, C15, C27 | C01, C03, C04, C13, C36 | `skills/`, `rules/`, `AGENTS.md`, `docs/decisions/`, `.se/corrections.toml`, `.se/load-ledger` |
+| E4 Registry and CLI | full | The registry schema is what every component declares; changing it later touches every component. | C28 | C01, C02, C03, C06, C07, C15, C16, C17, C18, C19, C20, C36 | `registry/`, `cli/`, `justfile`, `templates/` |
+| E5 Delegation | thin | Wraps the harness subagent feature; the work order is a short template. | C20 | C02, C04, C36, C37 | `agents/` |
+| E6 Checks | full | The write guard decides what an agent may do; a weak guard found after the build is the biggest risk (R8, Gate 5 point 1). | C05, C17, C29, C30 | C01, C02, C04, C06, C08, C13, C36, C37, C38, C39 | `checks/`, `hooks/`, `styles/`, `.se/findings.json` |
+| E7 Test selection | thin | Selection is bought per language (testmon, Go, Jest); E7 is an adapter per language behind C19. | C10, C19 | C04, C05, C02, C36, C37, C38, C40 | `testsel/`, `.se/results/` |
+| E8 Land and release | full | What may land on the default branch is the gate of all work; a wrong order of checks lands a broken main. | C18, C32 | C02, C04, C05, C09, C10, C17, C19, C36, C37, C38 | `land/`, `lefthook.yml`, `cog.toml`, `.se/releases/` |
+| E9 Learning | full | The sequence miner is an algorithm whose normalization decides whether proposals are useful or noise. | C06, C09, C11, C31 | C01, C02, C04, C05, C18, C36, C37, C39, C40 | `learn/`, `.se/op.log`, `.se/step.log`, `.se/bench/`, `docs/raid.md`, `docs/retros/` |
+| E10 Outside | full | Every element reaches the world through it, and every test depends on its fakes; changing the borders after the build touches all code and all tests (CR-3). | C36, C37, C38, C39, C40 |  |  |
 
 Design evidence (the cheap iterations of the full designs):
 
@@ -82,15 +88,16 @@ Design evidence (the cheap iterations of the full designs):
 - E6 Checks: `ch6/evidence/e6_guard.py`. Iteration 1: 13 of 15 commands as expected (missed `ls;` and `$X/f`). Iteration 2: 17 of 17 on the designer's set, but it failed open on 11 of the Gate 6 reviewer's probes (`cd /etc && ...`, `-C`, `-t`, `of=`, `>|`, symlinks, `--no-verify`) and refused the repository root. Iteration 3: an unknown program is unguarded, `cd` tracked, links resolved; 17 of 17 on each set (the reviewer's set was seen before iteration 3, so it is a regression set, not a blind test). 0.04 s per call with Python process start, printed by the sketch (budget 0.2 s). Learned: the hook cannot guard interpreters or PowerShell; the sandbox must, and a blind command set belongs in chapter 7. Iteration 4 (CR-1): the settings area guarded; 12 of 12 on the designer's settings cases and 4 of 4 tool calls; an interpreter write to `se.toml` stays unguarded, so E2 checks the hash. Iteration 5 (CR-2): every `se config set` from a tool call is refused (12 of 12 settings cases again); the person's typed `/se-config` reaches `se config` through the prompt hook (4 of 4 prompt cases). Whether both harnesses give the hook the typed slash command is A13, a chapter 7 test. Iteration 6 (package review): flags before `config`, `reset`, and the prefixes env, timeout, nohup are refused (7 of 7 on the reviewer's probes, seen); `bash -c`, interpreters and a nested harness stay unguarded, and are logged (SE guards against mistakes, not malice); the prompt hook parses its arguments and never runs them as shell (5 of 5).
 - E8 Land and release: `ch6/evidence/e8_land.py`. Seven scenarios with fake E6 and E7. Iteration 1 (check, then merge) landed a broken main twice and found conflicts late; iteration 2 (merge, then check the merged tree) refused all four bad cases. Budget: 1 + 2 + 1 = 4 of 5 min.
 - E9 Learning: `ch6/evidence/e9_miner.py`. Run on a real session transcript; the input is kept as `e9_calls.json` (142 tool calls; tool names and the first words of each shell command, paths masked). Iteration 1 (tool names) found only generic sequences such as Bash -> db_write -> Bash. Iteration 2 (verb level) found the board routine with shell assignments as noise. Iteration 3 drops the assignments and finds `db_list -> db_list -> Bash:cp` 5 times (read two board snapshots, copy them out): a real tool proposal. Learned: normalization decides the result; the kept input makes it reproducible.
+- E10 Outside: `ch6/evidence/e10_doors/RESULT.md`. One contract suite of four cases passes against the real files module and its map fake; the owned-path rule sits in the module. A block-list scan with the Go parser finds 3 of 3 walks around a module in a sample (one aliased) and 13 in the first 7.2 runner, which spawns the binary and uses the real disk. A spawned stand-in costs 1.49 ms a call, an in-memory call 0.34 us; a temporary git repository per case about 0.1 s.
 
 Check:
 
 ```
-designs 9 (5 full); owned paths 34; errors 0; named gaps 2
+designs 10 (6 full); owned paths 34; errors 0; named gaps 2
   Q2 install 5 min: parts 300 s of 300 s
   Q2 next step 30 s: parts 30 s of 30 s
   Q2 land 5 min: parts 300 s of 300 s
-  Q11 suite: 9 x 13 s + 3 s = 120 s of 120 s
+  Q11 suite: 10 x 11 s + 10 s = 120 s of 120 s
   gap E1 Installer: F20 gap: K1.12 drops the machine factor (Gate 5 point 6); decide F20 in chapter 3
   gap E1 Installer: Q6 gap: no migration of project data is designed; the formats that need it have no version yet (Gate 6 points 4 and 5)
 ```

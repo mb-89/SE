@@ -13,13 +13,7 @@
    "contracts": [],
    "gaps": [],
    "needs_test": false,
-   "tests": [
-    "UC4.main",
-    "UC4.v1",
-    "UC4.v2",
-    "UC4.v3",
-    "UC4.f1"
-   ]
+   "tests": []
   },
   "C2": {
    "text": "An integrator shall either do a step's work itself or start workers for it.",
@@ -35,13 +29,7 @@
    "contracts": [],
    "gaps": [],
    "needs_test": false,
-   "tests": [
-    "UC4.main",
-    "UC4.v1",
-    "UC4.v2",
-    "UC4.v3",
-    "UC4.f1"
-   ]
+   "tests": []
   },
   "C3": {
    "text": "SE shall run at most one integrator, and under it at most as many workers at a time as a setting allows. The default is 1.",
@@ -59,12 +47,7 @@
    "gaps": [],
    "needs_test": false,
    "tests": [
-    "UC5.main",
-    "UC5.v1",
-    "UC5.v2",
-    "UC5.f1",
-    "UC5.f2",
-    "UC5.f3"
+    "C20.e3"
    ]
   },
   "C4": {
@@ -80,13 +63,7 @@
    "contracts": [],
    "gaps": [],
    "needs_test": false,
-   "tests": [
-    "UC4.main",
-    "UC4.v1",
-    "UC4.v2",
-    "UC4.v3",
-    "UC4.f1"
-   ]
+   "tests": []
   },
   "C5": {
    "text": "SE shall keep each of its tools deterministic, and state for each what it is for and which manual steps it replaces.",
@@ -102,11 +79,7 @@
    "contracts": [],
    "gaps": [],
    "needs_test": false,
-   "tests": [
-    "UC9.main",
-    "UC9.v1",
-    "UC9.f1"
-   ]
+   "tests": []
   },
   "C6": {
    "text": "Every test that SE runs during work shall be code that needs neither a person nor a model and reads no wall clock, also for documents, CAD and other outputs. A test that cannot meet this, such as an end-to-end test, a timed test or one with a model, shall be marked suite-only.",
@@ -126,7 +99,9 @@
     "Inspection": "the suite marks its suite-only tests",
     "Test": "a suite-only test never runs during work"
    },
-   "tests": []
+   "tests": [
+    "E7.a1"
+   ]
   },
   "C7": {
    "text": "SE shall run every check that gates a landing on the local machine, before the push, and depend on no hosted CI.",
@@ -142,20 +117,7 @@
    "gaps": [],
    "needs_test": true,
    "tests": [
-    "E8.b1",
-    "E8.b3",
-    "E8.b4",
-    "E8.b5",
-    "E8.b6",
-    "E8.b7",
-    "E8.b9",
-    "E8.b10",
-    "UC2.main",
-    "UC2.v1",
-    "UC2.f1",
-    "UC7.main",
-    "UC7.v1",
-    "UC7.f1"
+    "C18.u1"
    ]
   },
   "F1": {
@@ -177,27 +139,7 @@
    "needs_test": true,
    "tests": [
     "C21.u1",
-    "C21.u2",
-    "C21.u3",
-    "C21.e1",
-    "C21.e2",
-    "C24.u1",
-    "C24.u2",
-    "C24.u3",
-    "C24.e1",
-    "E2.b1",
-    "E2.b3",
-    "E2.b4",
-    "E2.b6",
-    "E2.b7",
-    "E2.b8",
-    "E2.b9",
-    "E2.b10",
-    "E2.b11",
-    "E2.b12",
-    "UC1.main",
-    "UC1.v1",
-    "UC1.f1"
+    "UC1.main"
    ]
   },
   "F2": {
@@ -216,23 +158,7 @@
    "gaps": [],
    "needs_test": true,
    "tests": [
-    "C24.u1",
-    "C24.u2",
-    "C24.u3",
-    "C24.e1",
-    "E2.b1",
-    "E2.b3",
-    "E2.b4",
-    "E2.b6",
-    "E2.b7",
-    "E2.b8",
-    "E2.b9",
-    "E2.b10",
-    "E2.b11",
-    "E2.b12",
-    "UC1.main",
-    "UC1.v1",
-    "UC1.f1"
+    "C24.u2"
    ]
   },
   "F3": {
@@ -251,14 +177,8 @@
    "gaps": [],
    "needs_test": true,
    "tests": [
-    "C21.u1",
     "C21.u2",
-    "C21.u3",
-    "C21.e1",
-    "C21.e2",
-    "UC1.main",
-    "UC1.v1",
-    "UC1.f1"
+    "UC1.v1"
    ]
   },
   "F4": {
@@ -277,24 +197,7 @@
    "gaps": [],
    "needs_test": true,
    "tests": [
-    "C02.u1",
-    "C02.u2",
-    "C02.e1",
-    "C02.e2",
-    "C02.e3",
-    "E2.b1",
-    "E2.b3",
-    "E2.b4",
-    "E2.b6",
-    "E2.b7",
-    "E2.b8",
-    "E2.b9",
-    "E2.b10",
-    "E2.b11",
-    "E2.b12",
-    "UC2.main",
-    "UC2.v1",
-    "UC2.f1"
+    "UC2.v1"
    ]
   },
   "F5": {
@@ -313,21 +216,11 @@
    "gaps": [],
    "needs_test": true,
    "tests": [
+    "C02.u2",
     "C26.u1",
     "C26.e1",
-    "E2.b1",
-    "E2.b3",
-    "E2.b4",
     "E2.b6",
-    "E2.b7",
-    "E2.b8",
-    "E2.b9",
-    "E2.b10",
-    "E2.b11",
-    "E2.b12",
-    "UC2.main",
-    "UC2.v1",
-    "UC2.f1"
+    "UC2.main"
    ]
   },
   "F6": {
@@ -350,17 +243,7 @@
     "C25.e1",
     "E2.b1",
     "E2.b3",
-    "E2.b4",
-    "E2.b6",
-    "E2.b7",
-    "E2.b8",
-    "E2.b9",
-    "E2.b10",
-    "E2.b11",
-    "E2.b12",
-    "UC2.main",
-    "UC2.v1",
-    "UC2.f1"
+    "UC2.v1"
    ]
   },
   "F7": {
@@ -380,22 +263,12 @@
    "needs_test": true,
    "tests": [
     "C03.u1",
-    "C03.u2",
     "C03.e1",
-    "E2.b1",
+    "C24.u1",
+    "C24.e1",
     "E2.b2",
-    "E2.b3",
-    "E2.b4",
-    "E2.b6",
-    "E2.b7",
-    "E2.b8",
-    "E2.b9",
-    "E2.b10",
-    "E2.b11",
-    "E2.b12",
     "UC3.main",
-    "UC3.v1",
-    "UC3.f1"
+    "UC3.v1"
    ]
   },
   "F8": {
@@ -423,44 +296,14 @@
     "Test": "one test per item of F8"
    },
    "tests": [
-    "C05.u1",
-    "C05.u2",
-    "C05.e1",
-    "C05.e2",
+    "C07.u1",
+    "C08.u1",
     "C15.u1",
-    "C15.e1",
-    "C27.u1",
     "C27.u2",
     "C27.u3",
-    "C27.e1",
-    "E4.b1",
-    "E4.b2",
-    "E4.b6",
-    "E6.b1",
-    "E6.b2",
-    "E6.b3",
-    "E6.b4",
-    "E6.b5",
-    "E6.b6",
-    "E6.b8",
-    "E6.b9",
-    "UC3.main",
-    "UC3.v1",
-    "UC3.f1",
     "UC4.main",
     "UC4.v1",
-    "UC4.v2",
-    "UC4.v3",
-    "UC4.f1",
-    "UC5.main",
-    "UC5.v1",
-    "UC5.v2",
-    "UC5.f1",
-    "UC5.f2",
-    "UC5.f3",
-    "UC6.main",
-    "UC6.v1",
-    "UC6.f1"
+    "UC4.v3"
    ]
   },
   "F9": {
@@ -480,14 +323,7 @@
    "needs_test": true,
    "tests": [
     "C27.u1",
-    "C27.u2",
-    "C27.u3",
-    "C27.e1",
-    "UC4.main",
-    "UC4.v1",
-    "UC4.v2",
-    "UC4.v3",
-    "UC4.f1"
+    "UC4.v2"
    ]
   },
   "F10": {
@@ -509,18 +345,7 @@
     "Inspection": "the transcript shows no agent turns from the monitors"
    },
    "tests": [
-    "E6.b1",
-    "E6.b2",
-    "E6.b3",
-    "E6.b4",
-    "E6.b5",
-    "E6.b6",
-    "E6.b8",
-    "E6.b9",
-    "UC4.main",
-    "UC4.v1",
-    "UC4.v2",
-    "UC4.v3",
+    "C29.u4",
     "UC4.f1"
    ]
   },
@@ -542,36 +367,12 @@
    "needs_test": true,
    "tests": [
     "C04.u1",
-    "C04.u2",
-    "C04.u3",
-    "C04.u4",
-    "C04.e1",
-    "C04.e2",
-    "C04.e3",
-    "C04.e4",
     "C04.e5",
     "C33.u1",
     "C33.u2",
-    "C33.u3",
-    "C33.u4",
-    "C33.e1",
-    "C33.e2",
-    "E2.b1",
-    "E2.b3",
-    "E2.b4",
-    "E2.b6",
     "E2.b7",
-    "E2.b8",
-    "E2.b9",
-    "E2.b10",
-    "E2.b11",
-    "E2.b12",
     "UC5.main",
-    "UC5.v1",
-    "UC5.v2",
-    "UC5.f1",
-    "UC5.f2",
-    "UC5.f3"
+    "UC5.v1"
    ]
   },
   "F12": {
@@ -591,33 +392,16 @@
    "gaps": [],
    "needs_test": true,
    "tests": [
-    "C29.u1",
-    "C29.u2",
-    "C29.u3",
-    "C29.u4",
-    "C29.e1",
+    "C04.e2",
+    "C04.e3",
+    "C04.e4",
     "C33.u1",
-    "C33.u2",
-    "C33.u3",
-    "C33.u4",
     "C33.e1",
-    "C33.e2",
-    "E2.b1",
-    "E2.b3",
-    "E2.b4",
-    "E2.b6",
-    "E2.b7",
     "E2.b8",
     "E2.b9",
-    "E2.b10",
-    "E2.b11",
-    "E2.b12",
-    "UC5.main",
-    "UC5.v1",
-    "UC5.v2",
-    "UC5.f1",
-    "UC5.f2",
-    "UC5.f3"
+    "E6.b5",
+    "E6.b6",
+    "UC5.f2"
    ]
   },
   "F13": {
@@ -638,22 +422,6 @@
    "gaps": [],
    "needs_test": true,
    "tests": [
-    "C13.u1",
-    "C13.u2",
-    "C13.e1",
-    "C14.u1",
-    "C14.e1",
-    "E2.b1",
-    "E2.b3",
-    "E2.b4",
-    "E2.b5",
-    "E2.b6",
-    "E2.b7",
-    "E2.b8",
-    "E2.b9",
-    "E2.b10",
-    "E2.b11",
-    "E2.b12",
     "UC6.main",
     "UC6.v1",
     "UC6.f1"
@@ -676,30 +444,7 @@
    "gaps": [],
    "needs_test": true,
    "tests": [
-    "C13.u1",
-    "C13.u2",
-    "C13.e1",
-    "E2.b1",
-    "E2.b3",
-    "E2.b4",
-    "E2.b6",
-    "E2.b7",
-    "E2.b8",
-    "E2.b9",
-    "E2.b10",
-    "E2.b11",
-    "E2.b12",
-    "E6.b1",
-    "E6.b2",
-    "E6.b3",
-    "E6.b4",
-    "E6.b5",
-    "E6.b6",
-    "E6.b8",
-    "E6.b9",
-    "UC6.main",
-    "UC6.v1",
-    "UC6.f1"
+    "C13.u2"
    ]
   },
   "F15": {
@@ -718,18 +463,7 @@
    "gaps": [],
    "needs_test": true,
    "tests": [
-    "C32.u1",
-    "C32.e1",
-    "E8.b1",
-    "E8.b3",
-    "E8.b4",
-    "E8.b5",
-    "E8.b6",
-    "E8.b7",
-    "E8.b9",
-    "E8.b10",
     "UC7.main",
-    "UC7.v1",
     "UC7.f1"
    ]
   },
@@ -749,20 +483,9 @@
    "gaps": [],
    "needs_test": true,
    "tests": [
-    "C32.u1",
     "C32.e1",
-    "E8.b1",
-    "E8.b3",
-    "E8.b4",
-    "E8.b5",
-    "E8.b6",
-    "E8.b7",
     "E8.b8",
-    "E8.b9",
-    "E8.b10",
-    "UC7.main",
-    "UC7.v1",
-    "UC7.f1"
+    "E8.b9"
    ]
   },
   "F17": {
@@ -781,14 +504,9 @@
    "gaps": [],
    "needs_test": true,
    "tests": [
-    "C21.u1",
-    "C21.u2",
     "C21.u3",
-    "C21.e1",
-    "C21.e2",
     "UC8.main",
-    "UC8.v1",
-    "UC8.f1"
+    "UC8.v1"
    ]
   },
   "F18": {
@@ -807,9 +525,7 @@
    "gaps": [],
    "needs_test": false,
    "tests": [
-    "UC2.main",
-    "UC2.v1",
-    "UC2.f1"
+    "C01.u1"
    ]
   },
   "F19": {
@@ -828,25 +544,7 @@
    "gaps": [],
    "needs_test": true,
    "tests": [
-    "C24.u1",
-    "C24.u2",
-    "C24.u3",
-    "C24.e1",
-    "E2.b1",
-    "E2.b3",
-    "E2.b4",
-    "E2.b6",
-    "E2.b7",
-    "E2.b8",
-    "E2.b9",
-    "E2.b10",
-    "E2.b11",
-    "E2.b12",
-    "UC4.main",
-    "UC4.v1",
-    "UC4.v2",
-    "UC4.v3",
-    "UC4.f1"
+    "C24.u3"
    ]
   },
   "F20": {
@@ -878,11 +576,7 @@
    "gaps": [],
    "needs_test": true,
    "tests": [
-    "E9.b1",
-    "E9.b6",
-    "UC9.main",
-    "UC9.v1",
-    "UC9.f1"
+    "E9.b1"
    ]
   },
   "F22": {
@@ -899,10 +593,9 @@
    "gaps": [],
    "needs_test": true,
    "tests": [
+    "C31.u1",
     "E9.b2",
-    "E9.b6",
     "UC9.main",
-    "UC9.v1",
     "UC9.f1"
    ]
   },
@@ -920,11 +613,9 @@
    "gaps": [],
    "needs_test": true,
    "tests": [
+    "C31.u1",
     "E9.b3",
-    "E9.b6",
-    "UC9.main",
-    "UC9.v1",
-    "UC9.f1"
+    "UC9.main"
    ]
   },
   "F24": {
@@ -941,12 +632,10 @@
    "gaps": [],
    "needs_test": true,
    "tests": [
+    "C31.u2",
     "E4.b5",
     "E9.b4",
-    "E9.b6",
-    "UC9.main",
-    "UC9.v1",
-    "UC9.f1"
+    "UC9.main"
    ]
   },
   "F25": {
@@ -964,10 +653,7 @@
    "needs_test": true,
    "tests": [
     "E9.b5",
-    "E9.b6",
-    "UC9.main",
-    "UC9.v1",
-    "UC9.f1"
+    "UC9.v1"
    ]
   },
   "F26": {
@@ -986,27 +672,10 @@
    "gaps": [],
    "needs_test": true,
    "tests": [
-    "C18.u1",
     "C18.u2",
-    "C18.u3",
-    "C18.e1",
     "C18.e2",
-    "C18.e3",
-    "E8.b1",
-    "E8.b2",
-    "E8.b3",
-    "E8.b4",
-    "E8.b5",
-    "E8.b6",
-    "E8.b7",
-    "E8.b9",
-    "E8.b10",
-    "UC2.main",
-    "UC2.v1",
-    "UC2.f1",
-    "UC7.main",
-    "UC7.v1",
-    "UC7.f1"
+    "E6.b8",
+    "E8.b2"
    ]
   },
   "F27": {
@@ -1025,13 +694,7 @@
    "gaps": [],
    "needs_test": true,
    "tests": [
-    "C05.u1",
-    "C05.u2",
-    "C05.e1",
-    "C05.e2",
-    "UC7.main",
-    "UC7.v1",
-    "UC7.f1"
+    "E7.a3"
    ]
   },
   "F28": {
@@ -1050,26 +713,7 @@
    "gaps": [],
    "needs_test": true,
    "tests": [
-    "C04.u1",
-    "C04.u2",
-    "C04.u3",
-    "C04.u4",
-    "C04.e1",
-    "C04.e2",
-    "C04.e3",
-    "C04.e4",
-    "C04.e5",
-    "E6.b1",
-    "E6.b2",
-    "E6.b3",
-    "E6.b4",
-    "E6.b5",
-    "E6.b6",
-    "E6.b8",
-    "E6.b9",
-    "UC9.main",
-    "UC9.v1",
-    "UC9.f1"
+    "C29.u1"
    ]
   },
   "F29": {
@@ -1089,7 +733,6 @@
    "needs_test": true,
    "tests": [
     "C19.u1",
-    "C19.u2",
     "C19.u3",
     "C19.e1"
    ]
@@ -1110,15 +753,7 @@
    "gaps": [],
    "needs_test": true,
    "tests": [
-    "C04.u1",
-    "C04.u2",
-    "C04.u3",
-    "C04.u4",
-    "C04.e1",
-    "C04.e2",
-    "C04.e3",
-    "C04.e4",
-    "C04.e5"
+    "E7.a4"
    ]
   },
   "F31": {
@@ -1138,20 +773,7 @@
    "needs_test": true,
    "tests": [
     "C30.u1",
-    "C30.e1",
-    "E6.b1",
-    "E6.b2",
-    "E6.b3",
-    "E6.b4",
-    "E6.b5",
-    "E6.b6",
-    "E6.b8",
-    "E6.b9",
-    "UC4.main",
-    "UC4.v1",
-    "UC4.v2",
-    "UC4.v3",
-    "UC4.f1"
+    "C30.e1"
    ]
   },
   "F32": {
@@ -1168,20 +790,7 @@
    "gaps": [],
    "needs_test": true,
    "tests": [
-    "E6.b1",
-    "E6.b2",
-    "E6.b3",
-    "E6.b4",
-    "E6.b5",
-    "E6.b6",
-    "E6.b7",
-    "E6.b8",
-    "E6.b9",
-    "UC4.main",
-    "UC4.v1",
-    "UC4.v2",
-    "UC4.v3",
-    "UC4.f1"
+    "E6.b7"
    ]
   },
   "F33": {
@@ -1198,10 +807,7 @@
    "gaps": [],
    "needs_test": true,
    "tests": [
-    "E4.b1",
-    "E4.b2",
-    "E4.b3",
-    "E4.b6"
+    "E4.b3"
    ]
   },
   "F34": {
@@ -1218,9 +824,9 @@
    "gaps": [],
    "needs_test": true,
    "tests": [
-    "E4.b1",
-    "E4.b2",
-    "E4.b6"
+    "C16.u1",
+    "C28.u2",
+    "E4.b1"
    ]
   },
   "F35": {
@@ -1241,29 +847,7 @@
    "tests": [
     "C04.u1",
     "C04.u2",
-    "C04.u3",
-    "C04.u4",
-    "C04.e1",
-    "C04.e2",
-    "C04.e3",
-    "C04.e4",
-    "C04.e5",
-    "E2.b1",
-    "E2.b3",
-    "E2.b4",
-    "E2.b6",
-    "E2.b7",
-    "E2.b8",
-    "E2.b9",
-    "E2.b10",
-    "E2.b11",
-    "E2.b12",
-    "UC5.main",
-    "UC5.v1",
-    "UC5.v2",
-    "UC5.f1",
-    "UC5.f2",
-    "UC5.f3"
+    "C04.u3"
    ]
   },
   "F36": {
@@ -1282,27 +866,11 @@
    "gaps": [],
    "needs_test": true,
    "tests": [
-    "C33.u1",
-    "C33.u2",
+    "C04.u3",
     "C33.u3",
     "C33.u4",
-    "C33.e1",
-    "C33.e2",
-    "E2.b1",
-    "E2.b3",
-    "E2.b4",
-    "E2.b6",
-    "E2.b7",
-    "E2.b8",
-    "E2.b9",
-    "E2.b10",
     "E2.b11",
-    "E2.b12",
-    "UC5.main",
-    "UC5.v1",
     "UC5.v2",
-    "UC5.f1",
-    "UC5.f2",
     "UC5.f3"
    ]
   },
@@ -1334,19 +902,7 @@
     "C34.e1",
     "C34.e2",
     "C35.u1",
-    "E2.b1",
-    "E2.b3",
-    "E2.b4",
-    "E2.b6",
-    "E2.b7",
-    "E2.b8",
-    "E2.b9",
-    "E2.b10",
-    "E2.b11",
     "E2.b12",
-    "UC1.main",
-    "UC1.v1",
-    "UC1.f1",
     "UC11.main",
     "UC11.v1",
     "UC11.v2",
@@ -1372,7 +928,8 @@
    "needs_test": true,
    "tests": [
     "C23.u1",
-    "C23.e1"
+    "C23.e1",
+    "UC1.v1"
    ]
   },
   "IF2": {
@@ -1388,7 +945,9 @@
    "contracts": [],
    "gaps": [],
    "needs_test": true,
-   "tests": []
+   "tests": [
+    "E1.a1"
+   ]
   },
   "IF3": {
    "text": "SE shall write its documents as Obsidian-compatible Markdown with standard links, each resolving to an existing document.",
@@ -1409,12 +968,6 @@
     "Test": "a broken link is reported"
    },
    "tests": [
-    "E4.b1",
-    "E4.b2",
-    "E4.b6",
-    "UC1.main",
-    "UC1.v1",
-    "UC1.f1",
     "UC10.main",
     "UC10.v1",
     "UC10.f1"
@@ -1438,7 +991,9 @@
    "contracts": [],
    "gaps": [],
    "needs_test": false,
-   "tests": []
+   "tests": [
+    "C31.u4"
+   ]
   },
   "Q2": {
    "text": "On the reference machine, SE shall:\n- finish the install line on a clean machine within 5 minutes*\n- answer \"what do we do next?\" within 30 seconds*\n- land a one-file change whose tests pass within 5 minutes* of the agent's request",
@@ -1459,38 +1014,8 @@
    "gaps": [],
    "needs_test": true,
    "tests": [
-    "E2.b1",
-    "E2.b3",
-    "E2.b4",
-    "E2.b6",
-    "E2.b7",
-    "E2.b8",
-    "E2.b9",
-    "E2.b10",
-    "E2.b11",
-    "E2.b12",
-    "E6.b1",
-    "E6.b2",
-    "E6.b3",
-    "E6.b4",
-    "E6.b5",
-    "E6.b6",
-    "E6.b8",
-    "E6.b9",
-    "E8.b1",
-    "E8.b3",
-    "E8.b4",
-    "E8.b5",
-    "E8.b6",
-    "E8.b7",
-    "E8.b9",
-    "E8.b10",
     "UC1.main",
-    "UC1.v1",
-    "UC1.f1",
-    "UC3.main",
-    "UC3.v1",
-    "UC3.f1"
+    "UC3.main"
    ]
   },
   "Q3": {
@@ -1510,30 +1035,11 @@
    "gaps": [],
    "needs_test": true,
    "tests": [
-    "C13.u1",
-    "C13.u2",
-    "C13.e1",
-    "E2.b1",
-    "E2.b3",
-    "E2.b4",
-    "E2.b6",
-    "E2.b7",
-    "E2.b8",
-    "E2.b9",
-    "E2.b10",
-    "E2.b11",
-    "E2.b12",
-    "E6.b1",
+    "C02.e2",
+    "C14.e1",
     "E6.b2",
     "E6.b3",
-    "E6.b4",
-    "E6.b5",
-    "E6.b6",
-    "E6.b8",
-    "E6.b9",
-    "UC6.main",
-    "UC6.v1",
-    "UC6.f1"
+    "E8.b7"
    ]
   },
   "Q4": {
@@ -1553,13 +1059,7 @@
    "needs_test": true,
    "tests": [
     "C21.u1",
-    "C21.u2",
-    "C21.u3",
-    "C21.e1",
-    "C21.e2",
-    "UC1.main",
-    "UC1.v1",
-    "UC1.f1"
+    "UC1.main"
    ]
   },
   "Q5": {
@@ -1579,36 +1079,12 @@
    "gaps": [],
    "needs_test": true,
    "tests": [
+    "C05.e1",
+    "C21.e2",
     "C28.u1",
-    "C28.u2",
-    "C28.u3",
-    "C28.e1",
-    "E4.b1",
-    "E4.b2",
-    "E4.b6",
-    "E6.b1",
-    "E6.b2",
-    "E6.b3",
-    "E6.b4",
-    "E6.b5",
-    "E6.b6",
-    "E6.b8",
-    "E6.b9",
-    "UC1.main",
-    "UC1.v1",
     "UC1.f1",
-    "UC2.main",
-    "UC2.v1",
     "UC2.f1",
-    "UC3.main",
-    "UC3.v1",
-    "UC3.f1",
-    "UC8.main",
-    "UC8.v1",
-    "UC8.f1",
-    "UC9.main",
-    "UC9.v1",
-    "UC9.f1"
+    "UC8.f1"
    ]
   },
   "Q6": {
@@ -1625,9 +1101,7 @@
    ],
    "needs_test": true,
    "tests": [
-    "UC1.main",
-    "UC1.v1",
-    "UC1.f1"
+    "UC1.v1"
    ]
   },
   "Q7": {
@@ -1646,9 +1120,9 @@
    "gaps": [],
    "needs_test": false,
    "tests": [
-    "UC1.main",
-    "UC1.v1",
-    "UC1.f1"
+    "C21.e1",
+    "C22.u1",
+    "C22.e1"
    ]
   },
   "Q8": {
@@ -1665,11 +1139,7 @@
    "contracts": [],
    "gaps": [],
    "needs_test": false,
-   "tests": [
-    "UC2.main",
-    "UC2.v1",
-    "UC2.f1"
-   ]
+   "tests": []
   },
   "Q9": {
    "text": "When SE tags a release, SE shall use only the project settings and the defaults, not chat settings, and list in the release every project setting that differs from its default.",
@@ -1688,34 +1158,13 @@
    "gaps": [],
    "needs_test": true,
    "tests": [
-    "C04.u1",
-    "C04.u2",
-    "C04.u3",
     "C04.u4",
-    "C04.e1",
-    "C04.e2",
-    "C04.e3",
-    "C04.e4",
-    "C04.e5",
+    "C17.u3",
     "C32.u1",
-    "C32.e1",
-    "E8.b1",
-    "E8.b3",
-    "E8.b4",
-    "E8.b5",
-    "E8.b6",
-    "E8.b7",
+    "E2.b10",
     "E8.b9",
     "E8.b10",
-    "UC5.main",
-    "UC5.v1",
-    "UC5.v2",
-    "UC5.f1",
-    "UC5.f2",
-    "UC5.f3",
-    "UC7.main",
-    "UC7.v1",
-    "UC7.f1"
+    "UC7.v1"
    ]
   },
   "Q10": {
@@ -1735,7 +1184,9 @@
    ],
    "gaps": [],
    "needs_test": false,
-   "tests": []
+   "tests": [
+    "E6.b9"
+   ]
   },
   "Q11": {
    "text": "On the reference machine, SE's full test suite should finish within 2 minutes*.",
@@ -1750,7 +1201,9 @@
    "contracts": [],
    "gaps": [],
    "needs_test": true,
-   "tests": []
+   "tests": [
+    "E7.a2"
+   ]
   },
   "Q12": {
    "text": "SE shall install on Windows 11 and on the current Ubuntu LTS*.",
@@ -1766,9 +1219,10 @@
    "gaps": [],
    "needs_test": true,
    "tests": [
+    "C21.u1",
     "UC1.main",
     "UC1.v1",
-    "UC1.f1"
+    "UC8.v1"
    ]
   },
   "Q13": {
@@ -1807,9 +1261,7 @@
    "gaps": [],
    "needs_test": false,
    "tests": [
-    "UC9.main",
-    "UC9.v1",
-    "UC9.f1"
+    "C06.u1"
    ]
   },
   "Q15": {
@@ -1827,9 +1279,7 @@
    "gaps": [],
    "needs_test": true,
    "tests": [
-    "E4.b1",
-    "E4.b2",
-    "E4.b6"
+    "C20.u1"
    ]
   },
   "Q16": {
@@ -1852,20 +1302,7 @@
     "Inspection": "a clean install changes no file outside both (file list before and after)"
    },
    "tests": [
-    "E6.b1",
-    "E6.b2",
-    "E6.b3",
-    "E6.b4",
-    "E6.b5",
-    "E6.b6",
-    "E6.b8",
-    "E6.b9",
-    "UC6.main",
-    "UC6.v1",
-    "UC6.f1",
-    "UC8.main",
-    "UC8.v1",
-    "UC8.f1"
+    "E6.b1"
    ]
   },
   "Q17": {
@@ -1882,10 +1319,7 @@
    "gaps": [],
    "needs_test": true,
    "tests": [
-    "E4.b1",
-    "E4.b2",
-    "E4.b4",
-    "E4.b6"
+    "E4.b4"
    ]
   }
  },
@@ -1896,6 +1330,14 @@
    "P": "3",
    "I": "3",
    "from": "4.4 L1, L3, L4"
+  },
+  "A9": {
+   "type": "Assumption",
+   "entry": "Language-native test selection gives one deterministic interface for Python, Go and TypeScript",
+   "P": "3",
+   "I": "2",
+   "from": "4.4 L1, L4",
+   "why": "E7 Test selection: testmon, the Go test cache and Jest select deterministically"
   },
   "A12": {
    "type": "Assumption",
@@ -1933,14 +1375,6 @@
    "I": "3",
    "from": "4.4 L1 to L3",
    "why": "E1 Installer: one package registers SE in both harnesses"
-  },
-  "A9": {
-   "type": "Assumption",
-   "entry": "Language-native test selection gives one deterministic interface for Python, Go and TypeScript",
-   "P": "3",
-   "I": "2",
-   "from": "4.4 L1, L4",
-   "why": "E7 Test selection: testmon, the Go test cache and Jest select deterministically"
   },
   "DEC6-tripwire": {
    "type": "Tripwire",

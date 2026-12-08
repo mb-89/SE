@@ -99,11 +99,13 @@ D['E6 Checks'] = dict(depth='full', why_depth='The write guard decides what an a
 D['E7 Test selection'] = dict(depth='thin', why_depth='Selection is bought per language (testmon, Go, Jest); E7 is an adapter per language behind C19.',
   offers=['C10', 'C19'], uses=['C04', 'C05', 'C02'],
   owns=['testsel/', '.se/results/'],
-  constraints=['Medium: ' + GO + '; one adapter per language', 'Budget: selected tests 2 min at landing (Q2); SE\'s own suite: 13 s per element, 3 s reserve (Q11)',
-               'Tests need no person, no model, no wall clock (C6); fakes for the slow parts (R17)', 'Background runs only where the setting allows (C04, F30)'],
+  constraints=['Medium: ' + GO + '; one adapter per language', 'Budget: selected tests 2 min at landing (Q2); SE\'s own suite: 11 s per element, 10 s reserve (Q11)',
+               'Tests need no person, no model, no wall clock (C6): every test but an I/O module\'s own suite uses the fakes of E10 (C9)', 'Background runs only where the setting allows (C04, F30)'],
   not_done=['Does not decide whether a change lands (E8)', 'Does not write findings directly (reports through C05)'],
   covers={'C6': 'tests without a person, a model or the wall clock', 'F27': 'error finding for an affected test without a pass, and for a flaky test, through C05', 'F29': 'C19 runs only affected tests and keeps results per input hash',
-          'F30': 'background runs per their setting (C04)', 'Q1': 'only affected tests', 'Q2': 'the selected tests of a change in at most 2 min of the 5 min landing', 'Q11': '13 s per element'})
+          'F30': 'background runs per their setting (C04)', 'Q1': 'only affected tests', 'Q2': 'the selected tests of a change in at most 2 min of the 5 min landing', 'Q11': '11 s per element, 10 elements, 10 s reserve',
+          'C9': 'runs each contract suite against the fake on every change, and against the real module only when the module or its contract changed (F29 then keeps the users closed)',
+          'F39': 'contract-suite check: a contract use or error without a case, and a fake whose suite has not passed against the real module since the module or its contract changed -> error finding (C05)'})
 
 D['E8 Land and release'] = dict(depth='full', why_depth='What may land on the default branch is the gate of all work; a wrong order of checks lands a broken main.',
   offers=['C18', 'C32'], uses=['C02', 'C04', 'C05', 'C09', 'C10', 'C17', 'C19'],
@@ -132,6 +134,40 @@ D['E9 Learning'] = dict(depth='full', why_depth='The sequence miner is an algori
   evidence={'file': 'ch6/evidence/e9_miner.py', 'result': 'Run on a real session transcript; the input is kept as `e9_calls.json` (142 tool calls; tool names and the first words of each shell command, paths masked). Iteration 1 (tool names) found only generic sequences such as Bash -> db_write -> Bash. Iteration 2 (verb level) found the board routine with shell assignments as noise. Iteration 3 drops the assignments and finds `db_list -> db_list -> Bash:cp` 5 times (read two board snapshots, copy them out): a real tool proposal. Learned: normalization decides the result; the kept input makes it reproducible.'},
   covers={'C5': 'the miner and the log are deterministic', 'F21': 'step costs from each agent log', 'F22': 'retro after every 20th landing', 'F23': 'tool proposal from repeated sequences',
           'F24': 'accepted proposal built as a project component and used from then on', 'F25': 'overhaul after every third retro', 'Q10': 'retros propose removals', 'Q8': 'local files only; nothing is sent to SE\'s repository', 'Q1': '`se bench` and `se bench --agent` own the two benchmarks', 'Q14': 'one operation log, UTC timestamps'})
+
+D['E10 Outside'] = dict(depth='full', why_depth='Every element reaches the world through it, and every test depends on its fakes; changing the borders after the build touches all code and all tests (CR-3).',
+  offers=['C36', 'C37', 'C38', 'C39', 'C40'], uses=[],
+  owns=[],
+  constraints=['Medium: ' + GO + '; one Go package per I/O module, the real module and its fake side by side',
+               'One I/O module per outside thing: files, git, programs (one adapter per program), harness (one adapter per dialect), clock. SE calls no model itself; the harness does',
+               'Budget: the real suites of all I/O modules within its 11 s of the suite (Q11); a real suite runs only when its module or contract changed'],
+  not_done=['Decides nothing: it carries out what an element asks and reports what the world answered', 'Does not own the project paths: each write names the element that owns the path (C02)'],
+  principle='Only E10 reaches the outside world (C8). `se` main builds the real I/O modules and hands each element the ones it uses; a test hands in the fakes instead, and calls the same main function in memory, so it meets the code at the outermost door (the command line) without a spawned binary or a disk. Each I/O module is a Go interface (its contract), the real module, a fake that behaves (files: a map; git: commits, refs, trailers and a bare remote in memory; programs: a table that fails on an untaught command; harness: the recorded events of wave 0; clock: moves only when the test moves it), a block list, and one contract suite. The suite runs against the fake on every change, and against the real module when the module or its contract changed; the expensive real call is tested once, in one place (C9, F39). A write to a remote is tested against a local bare repository. A fake is never a scripted mock: a mock checks which calls were made, and a refactor turns it red with no behaviour broken. E6 reads the block lists from the contracts and reports a use outside the module (F38), in SE\'s own code as in every project\'s.',
+  behaviour=['`se` main with the fakes -> the same answers as with the real modules, for every case of every contract suite',
+             'a write to a path the caller does not own -> refused by the files module, with the owner (C02)',
+             'a program nobody taught the fake -> "not taught: <command>"; a test cannot pass by accident',
+             'an I/O module changed -> its suite runs against the real module before the landing; until it passes, F39 reports the fake',
+             'a push -> tested against a local bare repository; the fake remote can be told to refuse',
+             'the clock fake -> time moves only when the test moves it; no test sleeps',
+             'an `os/exec` import outside E10 -> error finding from E6 with the module that owns it (F38)'],
+  alternatives=['Each element reaches the outside itself, with its own fakes: rejected; the fakes multiply, no block list can name one owner, and test selection follows the import graph (old SE: a one-file change selected 84 of 124 test files; a 91-minute battery).',
+                'Scripted mocks per test: rejected; they test the calls, not the behaviour (quack v5 testing rationale, section 4).',
+                'Recorded answers in place of behaving fakes (kern hot tests): kept only for programs with large output (APM, test tools); a recording older than its module\'s last change is stale.',
+                'Tests at the inner seams of each element: rejected; a test meets the code at `se` main, so a refactor behind it stays green (quack v5, section 11).',
+                'A spawned `se` binary per test: rejected; in v5, 8 spawning tests cost 862 ms and 33 in memory 43 ms.'],
+  evidence={'file': 'ch6/evidence/e10_doors/RESULT.md', 'result': 'One contract suite of four cases passes against the real files module and its map fake; the owned-path rule sits in the module. A block-list scan with the Go parser finds 3 of 3 walks around a module in a sample (one aliased) and 13 in the first 7.2 runner, which spawns the binary and uses the real disk. A spawned stand-in costs 1.49 ms a call, an in-memory call 0.34 us; a temporary git repository per case about 0.1 s.'},
+  covers={'C8': 'the only element that reaches the outside world; one I/O module per outside thing, each with a block list',
+          'C9': 'one contract suite per I/O module, run against its fake and its real module'})
+
+# CR-3: every element reaches the outside only through the I/O modules of E10 (C8).
+IO = {'E1 Installer': ['C36', 'C38', 'C39'], 'E2 Session and state': ['C36', 'C37', 'C39', 'C40'], 'E3 Guidance': ['C36'], 'E4 Registry and CLI': ['C36'],
+      'E5 Delegation': ['C36', 'C37'], 'E6 Checks': ['C36', 'C37', 'C38', 'C39'], 'E7 Test selection': ['C36', 'C37', 'C38', 'C40'],
+      'E8 Land and release': ['C36', 'C37', 'C38'], 'E9 Learning': ['C36', 'C37', 'C39', 'C40']}
+for el, io in IO.items():
+    D[el]['uses'] = D[el]['uses'] + io
+    D[el]['covers']['C8'] = 'reaches the outside only through its I/O modules (' + ', '.join(io) + '); takes them as arguments'
+D['E6 Checks']['covers']['F38'] = 'block-list check in the change check (C17): reads each module\'s block list, reports each use outside its module as an error finding (C05)'
+D['E6 Checks']['behaviour'] = D['E6 Checks']['behaviour'] + ['an entry of a module\'s block list used outside that module -> error finding naming the module that owns it (F38)']
 
 json.dump({'designs': D}, open('ch6/designs.json', 'w'), indent=1, ensure_ascii=False)
 print(len(D), 'designs;', sum(d['depth'] == 'full' for d in D.values()), 'full')

@@ -12,7 +12,10 @@
    ],
    "uses": [
     "C02",
-    "C13"
+    "C13",
+    "C36",
+    "C38",
+    "C39"
    ],
    "owns": [
     "apm.yml",
@@ -47,7 +50,8 @@
     "Q2": "dependencies 3 min + APM install and register 1 min + reserve 1 min = 5 min",
     "Q13": "C23: one manifest, both harness formats",
     "Q4": "C21: one README line per OS",
-    "Q8": "the installer sends nothing; no telemetry setting is written"
+    "Q8": "the installer sends nothing; no telemetry setting is written",
+    "C8": "reaches the outside only through its I/O modules (C36, C38, C39); takes them as arguments"
    }
   },
   "E2 Session and state": {
@@ -70,7 +74,11 @@
     "C01",
     "C06",
     "C14",
-    "C15"
+    "C15",
+    "C36",
+    "C37",
+    "C39",
+    "C40"
    ],
    "owns": [
     "process/",
@@ -131,7 +139,8 @@
     "F35": "C04: chat over project over default; each element declares its defaults",
     "F36": "C33 show and session start: each setting off its default, with its scope",
     "Q10": "C04: a rule is switched off by one key in the settings; no other file or rule changes",
-    "F37": "C34 and C35: change request kept at once; suspects from the traces; gates with delta review or tools only; unreached chapters named"
+    "F37": "C34 and C35: change request kept at once; suspects from the traces; gates with delta review or tools only; unreached chapters named",
+    "C8": "reaches the outside only through its I/O modules (C36, C37, C39, C40); takes them as arguments"
    }
   },
   "E3 Guidance": {
@@ -148,7 +157,8 @@
     "C01",
     "C03",
     "C04",
-    "C13"
+    "C13",
+    "C36"
    ],
    "owns": [
     "skills/",
@@ -174,7 +184,8 @@
     "F13": "C14 house rules over own guidance in a foreign project",
     "Q1": "on-demand skills",
     "Q2": "5 s load",
-    "Q13": "standard formats only"
+    "Q13": "standard formats only",
+    "C8": "reaches the outside only through its I/O modules (C36); takes them as arguments"
    }
   },
   "E4 Registry and CLI": {
@@ -194,7 +205,8 @@
     "C17",
     "C18",
     "C19",
-    "C20"
+    "C20",
+    "C36"
    ],
    "owns": [
     "registry/",
@@ -241,7 +253,8 @@
     "Q15": "progress lines",
     "Q17": "generated from the registry",
     "Q5": "C28 cause and remedy",
-    "Q14": "C06 one line per command"
+    "Q14": "C06 one line per command",
+    "C8": "reaches the outside only through its I/O modules (C36); takes them as arguments"
    }
   },
   "E5 Delegation": {
@@ -252,7 +265,9 @@
    ],
    "uses": [
     "C02",
-    "C04"
+    "C04",
+    "C36",
+    "C37"
    ],
    "owns": [
     "agents/"
@@ -272,7 +287,8 @@
     "C2": "the integrator does the step or starts a worker",
     "C3": "the worker cap from C04, checked before a spawn; default 1; each worker in its own git worktree",
     "C4": "a fresh worker for work in another part of the project",
-    "Q15": "progress where the harness allows it"
+    "Q15": "progress where the harness allows it",
+    "C8": "reaches the outside only through its I/O modules (C36, C37); takes them as arguments"
    }
   },
   "E6 Checks": {
@@ -290,7 +306,11 @@
     "C04",
     "C06",
     "C08",
-    "C13"
+    "C13",
+    "C36",
+    "C37",
+    "C38",
+    "C39"
    ],
    "owns": [
     "checks/",
@@ -318,7 +338,8 @@
     "`se config set` from a tool call -> refuse, with the chat command for the person",
     "a prose file changed -> Vale in the background, warnings as findings (F32)",
     "error findings or findings above the baseline -> landing refused (C18)",
-    "a rule set off or lower in C04 -> the check stays silent or reports at that level"
+    "a rule set off or lower in C04 -> the check stays silent or reports at that level",
+    "an entry of a module's block list used outside that module -> error finding naming the module that owns it (F38)"
    ],
    "alternatives": [
     "Hook only (no sandbox): rejected at Gate 5; it cannot see inside interpreters, as the evidence shows.",
@@ -342,7 +363,9 @@
     "Q10": "one rule removed through its setting (C04) changes no other rule or tool",
     "Q3": "foreign mode refuses every write",
     "Q5": "each finding names its remedy",
-    "Q16": "sandbox first, hook guard second"
+    "Q16": "sandbox first, hook guard second",
+    "C8": "reaches the outside only through its I/O modules (C36, C37, C38, C39); takes them as arguments",
+    "F38": "block-list check in the change check (C17): reads each module's block list, reports each use outside its module as an error finding (C05)"
    }
   },
   "E7 Test selection": {
@@ -355,7 +378,11 @@
    "uses": [
     "C04",
     "C05",
-    "C02"
+    "C02",
+    "C36",
+    "C37",
+    "C38",
+    "C40"
    ],
    "owns": [
     "testsel/",
@@ -363,8 +390,8 @@
    ],
    "constraints": [
     "Medium: Go, inside the one `se` binary (the system language: one file per OS to install, starts in milliseconds at each hook call); one adapter per language",
-    "Budget: selected tests 2 min at landing (Q2); SE's own suite: 13 s per element, 3 s reserve (Q11)",
-    "Tests need no person, no model, no wall clock (C6); fakes for the slow parts (R17)",
+    "Budget: selected tests 2 min at landing (Q2); SE's own suite: 11 s per element, 10 s reserve (Q11)",
+    "Tests need no person, no model, no wall clock (C6): every test but an I/O module's own suite uses the fakes of E10 (C9)",
     "Background runs only where the setting allows (C04, F30)"
    ],
    "not_done": [
@@ -378,7 +405,10 @@
     "F30": "background runs per their setting (C04)",
     "Q1": "only affected tests",
     "Q2": "the selected tests of a change in at most 2 min of the 5 min landing",
-    "Q11": "13 s per element"
+    "Q11": "11 s per element, 10 elements, 10 s reserve",
+    "C9": "runs each contract suite against the fake on every change, and against the real module only when the module or its contract changed (F29 then keeps the users closed)",
+    "F39": "contract-suite check: a contract use or error without a case, and a fake whose suite has not passed against the real module since the module or its contract changed -> error finding (C05)",
+    "C8": "reaches the outside only through its I/O modules (C36, C37, C38, C40); takes them as arguments"
    }
   },
   "E8 Land and release": {
@@ -395,7 +425,10 @@
     "C09",
     "C10",
     "C17",
-    "C19"
+    "C19",
+    "C36",
+    "C37",
+    "C38"
    ],
    "owns": [
     "land/",
@@ -439,7 +472,8 @@
     "F16": "C32 tag only after the confirm with no open warning",
     "F26": "C18 refuse while an error finding is open",
     "Q9": "C32 the release reads project settings and defaults only, runs the checks again with them, and its record lists every project setting off its default (C04)",
-    "Q2": "merge, gate and push in at most 1 min of the 5 min landing"
+    "Q2": "merge, gate and push in at most 1 min of the 5 min landing",
+    "C8": "reaches the outside only through its I/O modules (C36, C37, C38); takes them as arguments"
    }
   },
   "E9 Learning": {
@@ -456,7 +490,11 @@
     "C02",
     "C04",
     "C05",
-    "C18"
+    "C18",
+    "C36",
+    "C37",
+    "C39",
+    "C40"
    ],
    "owns": [
     "learn/",
@@ -504,7 +542,55 @@
     "Q10": "retros propose removals",
     "Q8": "local files only; nothing is sent to SE's repository",
     "Q1": "`se bench` and `se bench --agent` own the two benchmarks",
-    "Q14": "one operation log, UTC timestamps"
+    "Q14": "one operation log, UTC timestamps",
+    "C8": "reaches the outside only through its I/O modules (C36, C37, C39, C40); takes them as arguments"
+   }
+  },
+  "E10 Outside": {
+   "depth": "full",
+   "why_depth": "Every element reaches the world through it, and every test depends on its fakes; changing the borders after the build touches all code and all tests (CR-3).",
+   "offers": [
+    "C36",
+    "C37",
+    "C38",
+    "C39",
+    "C40"
+   ],
+   "uses": [],
+   "owns": [],
+   "constraints": [
+    "Medium: Go, inside the one `se` binary (the system language: one file per OS to install, starts in milliseconds at each hook call); one Go package per I/O module, the real module and its fake side by side",
+    "One I/O module per outside thing: files, git, programs (one adapter per program), harness (one adapter per dialect), clock. SE calls no model itself; the harness does",
+    "Budget: the real suites of all I/O modules within its 11 s of the suite (Q11); a real suite runs only when its module or contract changed"
+   ],
+   "not_done": [
+    "Decides nothing: it carries out what an element asks and reports what the world answered",
+    "Does not own the project paths: each write names the element that owns the path (C02)"
+   ],
+   "principle": "Only E10 reaches the outside world (C8). `se` main builds the real I/O modules and hands each element the ones it uses; a test hands in the fakes instead, and calls the same main function in memory, so it meets the code at the outermost door (the command line) without a spawned binary or a disk. Each I/O module is a Go interface (its contract), the real module, a fake that behaves (files: a map; git: commits, refs, trailers and a bare remote in memory; programs: a table that fails on an untaught command; harness: the recorded events of wave 0; clock: moves only when the test moves it), a block list, and one contract suite. The suite runs against the fake on every change, and against the real module when the module or its contract changed; the expensive real call is tested once, in one place (C9, F39). A write to a remote is tested against a local bare repository. A fake is never a scripted mock: a mock checks which calls were made, and a refactor turns it red with no behaviour broken. E6 reads the block lists from the contracts and reports a use outside the module (F38), in SE's own code as in every project's.",
+   "behaviour": [
+    "`se` main with the fakes -> the same answers as with the real modules, for every case of every contract suite",
+    "a write to a path the caller does not own -> refused by the files module, with the owner (C02)",
+    "a program nobody taught the fake -> \"not taught: <command>\"; a test cannot pass by accident",
+    "an I/O module changed -> its suite runs against the real module before the landing; until it passes, F39 reports the fake",
+    "a push -> tested against a local bare repository; the fake remote can be told to refuse",
+    "the clock fake -> time moves only when the test moves it; no test sleeps",
+    "an `os/exec` import outside E10 -> error finding from E6 with the module that owns it (F38)"
+   ],
+   "alternatives": [
+    "Each element reaches the outside itself, with its own fakes: rejected; the fakes multiply, no block list can name one owner, and test selection follows the import graph (old SE: a one-file change selected 84 of 124 test files; a 91-minute battery).",
+    "Scripted mocks per test: rejected; they test the calls, not the behaviour (quack v5 testing rationale, section 4).",
+    "Recorded answers in place of behaving fakes (kern hot tests): kept only for programs with large output (APM, test tools); a recording older than its module's last change is stale.",
+    "Tests at the inner seams of each element: rejected; a test meets the code at `se` main, so a refactor behind it stays green (quack v5, section 11).",
+    "A spawned `se` binary per test: rejected; in v5, 8 spawning tests cost 862 ms and 33 in memory 43 ms."
+   ],
+   "evidence": {
+    "file": "ch6/evidence/e10_doors/RESULT.md",
+    "result": "One contract suite of four cases passes against the real files module and its map fake; the owned-path rule sits in the module. A block-list scan with the Go parser finds 3 of 3 walks around a module in a sample (one aliased) and 13 in the first 7.2 runner, which spawns the binary and uses the real disk. A spawned stand-in costs 1.49 ms a call, an in-memory call 0.34 us; a temporary git repository per case about 0.1 s."
+   },
+   "covers": {
+    "C8": "the only element that reaches the outside world; one I/O module per outside thing, each with a block list",
+    "C9": "one contract suite per I/O module, run against its fake and its real module"
    }
   }
  }

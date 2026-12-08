@@ -4,7 +4,8 @@
    "f37": "added by the feed forward of story 3.2 after Gate 5; 5.x chose W, so only the lines W comes from (L1) and the baseline get an option"
   },
   "L4 Buy and integrate": {
-   "f37": "added by the feed forward of story 3.2 after Gate 5; 5.x chose W, so only the lines W comes from (L1) and the baseline get an option"
+   "f37": "added by the feed forward of story 3.2 after Gate 5; 5.x chose W, so only the lines W comes from (L1) and the baseline get an option",
+   "f39": "added by CR-3 during chapter 7; 5.x chose W, so only the lines with K6.6 get an option"
   },
   "L0 Baseline: old SE, local path": {
    "f06": "old SE has no foreign-project mode",
@@ -20,7 +21,8 @@
    "f19": "reference candidate: lean output only, not a full SE",
    "f27": "reference candidate: lean output only, not a full SE",
    "f29": "reference candidate: lean output only, not a full SE",
-   "f36": "reference candidate: lean output only, not a full SE"
+   "f36": "reference candidate: lean output only, not a full SE",
+   "f39": "reference candidate: lean output only, not a full SE"
   }
  },
  "options": [

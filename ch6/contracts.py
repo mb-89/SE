@@ -292,5 +292,62 @@ c('C35', name='Change requests', owner='E2 Session and state', users=[],
   crosses='Files: id, idea, the person\'s words, entry chapter, suspects (rework or check, open or done), gates and their review.', errors=[],
   notes='Not shared: only E2 writes and reads it. Committed, so the change is traceable (F37).')
 
+# CR-3: the I/O modules (E10). Only E10 reaches the outside world (C8); every other element gets its I/O modules as
+# arguments at start. Each module has a fake that behaves and one contract suite, run against the fake on every change
+# and against the real module when the module or its contract changes (C9, F39). Its block list names what only it
+# may use; E6 reports a use elsewhere (F38).
+E = ['E1 Installer', 'E2 Session and state', 'E3 Guidance', 'E4 Registry and CLI', 'E5 Delegation', 'E6 Checks', 'E7 Test selection', 'E8 Land and release', 'E9 Learning']
+c('C36', name='Files (I/O)', owner='E10 Outside', users=E, flows=[],
+  uses=['files.read("se.toml")  ->  bytes, or "not found"',
+        'files.write("findings/open.json", data, by="E6 Checks")  ->  written (E6 owns `findings/`, C02)',
+        'files.list(".se/sessions/")  ->  ["4f2a.toml"]',
+        'Fake: a map of path to bytes; what a test writes, it reads back'],
+  crosses='Paths relative to the repository or the installation, and bytes. A write names the element that asks; the module checks the owned paths of 6.2.',
+  errors=['A write to a path the caller does not own -> refused: "findings/open.json is owned by E6 Checks"',
+          'A path outside the repository, the installation and the temp folder -> refused (Q16)',
+          'The installation is read-only for every element but E1 (C01) -> a write there is refused'],
+  standard='Go `os` and `io/fs`',
+  notes='Block list: `os.ReadFile`, `os.WriteFile`, `os.Create`, `os.Open`, `os.OpenFile`, `os.Remove`, `os.RemoveAll`, `os.Rename`, `os.Mkdir`, `os.MkdirAll`, `os.ReadDir`, `os.Stat`, `filepath.Walk`, `filepath.WalkDir`.')
+c('C37', name='Git (I/O)', owner='E10 Outside', users=['E2 Session and state', 'E5 Delegation', 'E6 Checks', 'E7 Test selection', 'E8 Land and release', 'E9 Learning'], flows=[],
+  uses=['git.commit(message, trailers={"SE-Step": "6.1"})  ->  "4f2a1c"',
+        'git.log(since="v7.1.0", trailer="SE-Step")  ->  commits with their trailers',
+        'git.changed(base="main")  ->  ["ch6/contracts.py"]',
+        'git.worktree_add("work/w1")  ->  path of the worktree (C20)',
+        'git.push("origin", "main")  ->  pushed, or the remote\'s reason',
+        'Fake: commits, refs, trailers and a bare remote in memory; a push to the fake remote can be told to fail'],
+  crosses='Commit messages with trailers, refs, changed paths, worktrees, the remote. The real module drives the `git` program; its suite pushes to a local bare repository, never to a service (kern: a write to a service cannot be tested against it).',
+  errors=['Push refused -> the remote\'s reason, unchanged (C26)',
+          'Merge conflict -> the conflicting paths',
+          'Not a repository -> "no git repository here" (C13 decides what that means)'],
+  standard='git 2.x command line (porcelain output where it exists)',
+  notes='Block list: running `git` through `os/exec` and any Go git library import (`go-git`).')
+c('C38', name='Programs (I/O)', owner='E10 Outside', users=['E1 Installer', 'E6 Checks', 'E7 Test selection', 'E8 Land and release'], flows=[],
+  uses=['programs.run("vale", ["--output=JSON", "ch6/chapter6.md"])  ->  exit 0, stdout JSON',
+        'programs.run("pytest", ["--testmon", "-q"])  ->  exit, stdout, stderr',
+        'One adapter per program: apm, winget, apt, vale, contextgit, pytest (testmon), go, jest, lefthook, cocogitto',
+        'Fake: a table of taught commands and their answers; a command nobody taught fails with "not taught: <command>"'],
+  crosses='A program name, its arguments and input; its exit code and output. The adapter of a program turns its output into SE\'s types (A9: each test tool has its own selection key).',
+  errors=['Program missing -> "vale is not installed; run se install --repair"',
+          'A program not on the list -> refused: a new program is a new adapter in E10'],
+  standard='Go `os/exec`; each program\'s own command line, at the version in the lock (C01)',
+  notes='Block list: `os/exec`, `syscall.Exec`, `os.StartProcess`, and each adapter\'s program name in a shell line.')
+c('C39', name='Harness (I/O)', owner='E10 Outside', users=['E1 Installer', 'E2 Session and state', 'E6 Checks', 'E9 Learning'], flows=[],
+  uses=['harness.event(stdin)  ->  Event{kind: "typed-command", chat: "f933..", name: "se-config", args: "set finding.level warn"}   (Claude Code UserPromptExpansion; Copilot userPromptSubmitted)',
+        'harness.answer(Refuse{reason, remedy})  ->  exit 2 and the reason on stderr (Claude Code); the Copilot dialect\'s deny output',
+        'harness.transcript(chat)  ->  the chat\'s entries (E2 rebuilds a chat file, E9 mines the log)',
+        'harness.write_settings(...)  ->  only after the person confirms (E1, Q16)',
+        'Fake: the events recorded in wave 0 (`se/tests/events/`), one file per dialect and event'],
+  crosses='Hook events in and hook answers out, per dialect; transcripts and usage files; the harness settings files. One adapter per dialect (Claude Code, Copilot).',
+  errors=['Payload in an unknown dialect -> allow, and log "unknown hook payload" (C29)',
+          'No transcript for the chat -> "no session log; check the harness log setting" (C31)'],
+  standard='Claude Code hooks reference; Copilot CLI hooks reference; Claude Code transcript JSONL; Copilot OpenTelemetry file export',
+  notes='Block list: reading `os.Stdin` or writing `os.Stdout` and `os.Stderr` in a hook handler outside E10; the harness environment variables (`CLAUDE_*`, `COPILOT_*`).')
+c('C40', name='Clock (I/O)', owner='E10 Outside', users=['E2 Session and state', 'E7 Test selection', 'E9 Learning'], flows=[],
+  uses=['clock.now()  ->  2026-12-08T19:27:20Z (UTC, the transcript\'s clock, Q14)',
+        'Fake: time moves only when the test moves it; no test sleeps (C6)'],
+  crosses='The current time in UTC.', errors=[],
+  standard='Go `time`',
+  notes='Block list: `time.Now`, `time.Since`, `time.Until`, `time.Sleep`, `time.After`, `time.Tick`, `time.NewTimer`, `time.NewTicker`.')
+
 json.dump({'contracts': C}, open('ch6/contracts.json', 'w'), indent=1, ensure_ascii=False)
 print(len(C), 'contracts')
