@@ -20,7 +20,7 @@
     "install/"
    ],
    "constraints": [
-    "Medium: the APM manifest plus a short install script per OS (winget on Windows, apt on Linux); `se install`, `se upgrade`, `se uninstall` in Go, inside the one `se` binary (Gate 5: Go for fixed tools)",
+    "Medium: the APM manifest plus a short install script per OS (winget on Windows, apt on Linux); `se install`, `se upgrade`, `se uninstall` in Go, inside the one `se` binary (the system language: one file per OS to install, starts in milliseconds at each hook call)",
     "Budget (Q2): dependencies 3 min, APM install and register 1 min, reserve 1 min",
     "Bought part: APM 0.39.4 (DEC2 tripwire: manifest change or lost hook output for one harness)",
     "Sources: only the allowlist of C22 (Q7)",
@@ -79,7 +79,7 @@
     "docs/changes/"
    ],
    "constraints": [
-    "Medium: Go, inside the one `se` binary (Gate 5: Go for fixed tools); the process model is a data file in `process/`",
+    "Medium: Go, inside the one `se` binary (the system language: one file per OS to install, starts in milliseconds at each hook call); the process model is a data file in `process/`",
     "Budget: checkpoint commit 1 s (Q1); read state and the process model 5 s (Q2 next step)",
     "Every write asks C13 first; in a foreign project E2 commits nothing (R5)",
     "Budget: read one setting through all layers within the hook budget (0.2 s, Q1); show all settings 1 s"
@@ -159,7 +159,7 @@
     ".se/load-ledger"
    ],
    "constraints": [
-    "Medium: Markdown with frontmatter (why, source); `se explain`, `se decide`, `se correct` in Go, inside the one `se` binary (Gate 5: Go for fixed tools)",
+    "Medium: Markdown with frontmatter (why, source); `se explain`, `se decide`, `se correct` in Go, inside the one `se` binary (the system language: one file per OS to install, starts in milliseconds at each hook call)",
     "Budget: load the step guidance 5 s (Q1, Q2)",
     "Format: Agent Skills, AGENTS.md, MADR 4.0; no harness-specific text in a note (Q13 fitness test)",
     "Load ledger from the Claude Code InstructionsLoaded hook and the VS Code Diagnostics view; where neither exists, from C15 (what the step asked for)"
@@ -203,7 +203,7 @@
     "templates/"
    ],
    "constraints": [
-    "Medium: Go, inside the one `se` binary (Gate 5: Go for fixed tools); the registry is one manifest per component",
+    "Medium: Go, inside the one `se` binary (the system language: one file per OS to install, starts in milliseconds at each hook call); the registry is one manifest per component",
     "Generated, never hand-written: the CLI, the task targets, one skill per tool group, the `se mcp` tool list",
     "Progress at least once a minute from each long operation (Q15)",
     "Each command logs one line through C06 (Q14)",
@@ -299,7 +299,7 @@
     ".se/findings.json"
    ],
    "constraints": [
-    "Medium: Go, inside the one `se` binary (Gate 5: Go for fixed tools); one hook adapter per harness dialect",
+    "Medium: Go, inside the one `se` binary (the system language: one file per OS to install, starts in milliseconds at each hook call); one hook adapter per harness dialect",
     "Budget: hook per tool call 0.2 s, Vale on a changed file 1 s, trace check 2 s (Q1); checks on a change 1 min (Q2 land)",
     "Bought parts: Vale 3.x, contextgit (DEC6 tripwire: it cannot report what traces to nothing), the harness OS sandboxes",
     "Severity per rule: info, warning, error; critical only for SE's own failures (F10). Each rule declares its default level; the level in force comes from C04 (story 3.1)"
@@ -362,7 +362,7 @@
     ".se/results/"
    ],
    "constraints": [
-    "Medium: Go, inside the one `se` binary (Gate 5: Go for fixed tools); one adapter per language",
+    "Medium: Go, inside the one `se` binary (the system language: one file per OS to install, starts in milliseconds at each hook call); one adapter per language",
     "Budget: selected tests 2 min at landing (Q2); SE's own suite: 13 s per element, 3 s reserve (Q11)",
     "Tests need no person, no model, no wall clock (C6); fakes for the slow parts (R17)",
     "Background runs only where the setting allows (C04, F30)"
@@ -404,7 +404,7 @@
     ".se/releases/"
    ],
    "constraints": [
-    "Medium: Go, inside the one `se` binary (Gate 5: Go for fixed tools); lefthook pre-push, cocogitto for tags",
+    "Medium: Go, inside the one `se` binary (the system language: one file per OS to install, starts in milliseconds at each hook call); lefthook pre-push, cocogitto for tags",
     "Budget: merge, gate and push 1 min of the 5 min landing (Q2)",
     "Every gate check runs locally, no hosted CI (C7)"
    ],
@@ -467,7 +467,7 @@
     "docs/retros/"
    ],
    "constraints": [
-    "Medium: Go, inside the one `se` binary (Gate 5: Go for fixed tools) for the log and the miner; retro and overhaul reports in Markdown",
+    "Medium: Go, inside the one `se` binary (the system language: one file per OS to install, starts in milliseconds at each hook call) for the log and the miner; retro and overhaul reports in Markdown",
     "Usage data stays in local files (Q8): ccusage, the Copilot OpenTelemetry file export",
     "Timestamps ISO 8601 UTC from the system clock (Q14)",
     "An accepted proposal is built as a component in the project (E4 reads project components); SE sends nothing to its own repository (Q8)",

@@ -6,7 +6,7 @@ constraints, not_done, covers (each allocated requirement: how, or 'gap: ...').
 Full designs add: principle, behaviour, alternatives, evidence (a cheap iteration in ch6/evidence/)."""
 import json
 D = {}
-GO = 'Go, inside the one `se` binary (Gate 5: Go for fixed tools)'
+GO = 'Go, inside the one `se` binary (the system language: one file per OS to install, starts in milliseconds at each hook call)'
 
 D['E1 Installer'] = dict(depth='thin', why_depth='Wraps a bought part (APM) and the system package managers; no own algorithm.',
   offers=['C01', 'C12', 'C21', 'C22', 'C23'], uses=['C02', 'C13'],
