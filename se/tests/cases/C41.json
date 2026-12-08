@@ -6,30 +6,92 @@
   "level": "contract",
   "reqs": [],
   "needs": [
-   "E2"
+   "E2",
+   "E4",
+   "E6",
+   "E9"
   ],
   "kind": "api",
-  "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "wave": 2,
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "chat": "c1"
+   },
+   {
+    "file": {
+     "path": "x/y.py",
+     "text": "def f():\n    return 1\n"
+    }
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "prompt": "/se-config set rule.tst-002.level warning"
+    },
+    {
+     "call": "E6.report_finding",
+     "args": {
+      "rule": "tst-002",
+      "path": "x/y.py",
+      "line": 12,
+      "severity": "error",
+      "remedy": "add a test for f"
+     }
+    }
+   ]
+  },
+  "want": {
+   "files": {
+    ".se/sessions/c1.toml": "format = \"settings/1\"",
+    ".se/op.log": "# format: op-log/1",
+    ".se/findings.json": "findings/1"
+   }
+  },
+  "status": "ready",
+  "note": "Three of the stored formats, each written by SE in the run (the chat file and the op log by the typed command, the findings file by C05). JSON spacing is not fixed: the findings file is checked for the name and version only."
  },
  {
   "id": "C41.u2",
   "source": "C41 use 2",
   "text": "A reader meets a newer major -> refused: \"findings/2 is newer than this SE reads; run RUNME --upgrade\"; an older major -> read as it is, or a named gap (Q6)",
   "level": "contract",
-  "reqs": [],
-  "needs": [
-   "E2"
+  "reqs": [
+   "Q5"
   ],
-  "kind": "api",
-  "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "needs": [
+   "E6",
+   "E4"
+  ],
+  "kind": "cli",
+  "wave": 2,
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": ".se/findings.json",
+     "text": "{\"format\": \"findings/2\", \"findings\": []}\n"
+    }
+   }
+  ],
+  "run": {
+   "cmd": "se findings --open"
+  },
+  "want": {
+   "exit": 2,
+   "stderr_contains": [
+    "se: refused: ",
+    "findings/2 is newer than this SE reads",
+    "RUNME --upgrade"
+   ]
+  },
+  "status": "ready",
+  "note": "The text of C41 put in the C43 form; the case checks the cause and the remedy as fragments. The older-major half is the named gap of Q6: no older major exists yet."
  },
  {
   "id": "C41.u3",
@@ -38,14 +100,22 @@
   "level": "contract",
   "reqs": [],
   "needs": [
-   "E2"
+   "E2",
+   "E4"
   ],
-  "kind": "api",
-  "wave": null,
+  "kind": "cli",
+  "wave": 2,
   "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "run": {
+   "cmd": "se new demo"
+  },
+  "want": {
+   "files": {
+    "demo/.gitignore": ".se/sessions"
+   }
+  },
+  "status": "ready",
+  "note": "Assumes se new <name> makes the folder <name> in the current folder (E2.b14). Checks one machine-local path of the C41 table; the others are .se/op.log, .se/step.log, .se/findings.json, .se/results/, .se/load-ledger and .se/bench/."
  },
  {
   "id": "C41.e1",
@@ -54,14 +124,37 @@
   "level": "contract",
   "reqs": [],
   "needs": [
-   "E2"
+   "E6",
+   "E2",
+   "E4"
   ],
-  "kind": "api",
-  "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "kind": "cli",
+  "wave": 2,
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "docs/raid.md",
+     "text": "# RAID\n\n| Id | Entry |\n|---|---|\n"
+    }
+   },
+   {
+    "commit": "raid"
+   }
+  ],
+  "run": {
+   "cmd": "se check docs/raid.md"
+  },
+  "want": {
+   "stdout_contains": [
+    "error",
+    "raid/1"
+   ]
+  },
+  "status": "ready",
+  "note": "docs/raid.md is an E9 file in format raid/1 (C41 table) and has no format line. Which check reports it (a rule id) is not fixed: the case checks the severity and the format name."
  },
  {
   "id": "C41.e2",
@@ -73,10 +166,11 @@
    "E2"
   ],
   "kind": "api",
-  "wave": null,
+  "wave": 5,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Not an se behaviour: the iface check of 6.1 is a book tool (ch6/iface.py check), and P-4 makes it an se command only when a step needs it. Finding: ch6/iface.py checks one contract and one owner per flow, but does not compare the owned paths (owns) of the designs, so two owners for one path are not reported yet."
  }
 ]

@@ -11,11 +11,12 @@
    "E1"
   ],
   "kind": "hook",
-  "wave": null,
+  "wave": 5,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Demonstration on clean machines: Windows with only winget and Linux with only apt. A person runs the install and checks that Git, uv and Node.js come from winget or apt, the PyPI tools through uv, and ccusage through npm, with no other source (IF2)."
  },
  {
   "id": "C22.e1",
@@ -30,7 +31,7 @@
    "E4"
   ],
   "kind": "cli",
-  "wave": null,
+  "wave": 5,
   "setup": [],
   "run": null,
   "want": {},

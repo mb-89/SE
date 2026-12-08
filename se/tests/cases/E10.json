@@ -11,11 +11,12 @@
    "E10"
   ],
   "kind": "api",
-  "wave": null,
+  "wave": 5,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Checked by the two runner modes: the same tables in memory (go test ./tests/) and against the spawned binary with real I/O (SE_MODE=real), and each I/O suite with SE_REAL=1. No single case can show it; a case that passes in one mode and fails in the other is the finding."
  },
  {
   "id": "E10.b2",
@@ -29,11 +30,12 @@
    "E10"
   ],
   "kind": "api",
-  "wave": null,
+  "wave": 5,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Checked by the C36 files contract suite (se/internal/io/files/contract_test.go, case \"write to a path another element owns is refused with the owner\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it."
  },
  {
   "id": "E10.b3",
@@ -47,11 +49,12 @@
    "E10"
   ],
   "kind": "api",
-  "wave": null,
+  "wave": 5,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Checked by the C38 programs contract suite (se/internal/io/programs/contract_test.go, test TestFakeNotTaught), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it."
  },
  {
   "id": "E10.b4",
@@ -65,11 +68,12 @@
    "E10"
   ],
   "kind": "api",
-  "wave": null,
+  "wave": 5,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "underspecified: where SE records that an I/O suite passed against the real module, and how F39 maps a changed file to its I/O module (one Go package per module, but no folder is fixed). Then the case is a change in internal/io/files and se land refused with an error finding that names the files fake."
  },
  {
   "id": "E10.b5",
@@ -83,11 +87,12 @@
    "E10"
   ],
   "kind": "api",
-  "wave": null,
+  "wave": 5,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Checked by the C37 git contract suite (se/internal/io/git/contract_test.go, case \"a refused push gives the remote's reason\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it. The case \"push to a bare remote\" pushes to a local bare repository. Seen from se: C37.e1."
  },
  {
   "id": "E10.b6",
@@ -101,11 +106,12 @@
    "E10"
   ],
   "kind": "api",
-  "wave": null,
+  "wave": 5,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Finding: the Git interface (se/internal/io/io.go) has no worktree_remove or branch_delete, and the C37 suite has no removal case. Once added, the suite case removes a worktree and its branch and checks both are gone, against the fake and the real module. Seen from se it is the retro's cleanup (E9.b2)."
  },
  {
   "id": "E10.b7",
@@ -113,17 +119,19 @@
   "text": "the clock fake -> time moves only when the test moves it; no test sleeps",
   "level": "element",
   "reqs": [
+   "C6",
    "C9"
   ],
   "needs": [
    "E10"
   ],
   "kind": "api",
-  "wave": null,
+  "wave": 5,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Checked by the C40 clock contract suite (se/internal/io/clock/contract_test.go, test TestFakeMovesOnlyWhenTold), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it."
  },
  {
   "id": "E10.b8",
@@ -137,10 +145,11 @@
    "E10"
   ],
   "kind": "api",
-  "wave": null,
+  "wave": 5,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "underspecified: where E6 reads a project's block lists (in C36 to C40 they are prose in the contract notes) and which code folder is each module's. Then the case is a Go file outside internal/io/programs that imports os/exec, and se check reports an error naming the programs module."
  }
 ]

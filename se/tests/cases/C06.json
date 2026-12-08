@@ -11,7 +11,7 @@
    "E9"
   ],
   "kind": "api",
-  "wave": null,
+  "wave": 1,
   "setup": [
    {
     "se_project": {}
@@ -46,7 +46,7 @@
    "E4"
   ],
   "kind": "cli",
-  "wave": null,
+  "wave": 2,
   "setup": [
    {
     "se_project": {}

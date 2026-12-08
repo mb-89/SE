@@ -4,18 +4,29 @@
   "source": "C43 use 1",
   "text": "A command that works  ->  its result on stdout, exit 0",
   "level": "contract",
-  "reqs": [
-   "Q5"
-  ],
+  "reqs": [],
   "needs": [
+   "E2",
    "E4"
   ],
-  "kind": "api",
-  "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "kind": "cli",
+  "wave": 1,
+  "setup": [
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "cmd": "se mode"
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "SE"
+   ]
+  },
+  "status": "ready",
+  "note": "Any command that works; se mode has a known result (C13 use 1)."
  },
  {
   "id": "C43.u2",
@@ -28,12 +39,26 @@
   "needs": [
    "E4"
   ],
-  "kind": "api",
-  "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "kind": "cli",
+  "wave": 1,
+  "setup": [
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "cmd": "se lnad"
+  },
+  "want": {
+   "exit": 2,
+   "stderr_contains": [
+    "se: refused: ",
+    "; remedy: ",
+    "land"
+   ]
+  },
+  "status": "ready",
+  "note": "An unknown name: the refusal lists the closest name. That nothing changes is not checked: no want key reads an unchanged tree."
  },
  {
   "id": "C43.u3",
@@ -41,17 +66,42 @@
   "text": "SE failed  ->  stderr \"se: critical: <cause>; remedy: <remedy>\", exit 1, a critical finding (F10)",
   "level": "contract",
   "reqs": [
-   "Q5"
+   "Q5",
+   "F10"
   ],
   "needs": [
+   "E6",
+   "E2",
    "E4"
   ],
-  "kind": "api",
-  "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "kind": "cli",
+  "wave": 1,
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "docs/a.md",
+     "text": "# A\n\nSome prose.\n"
+    }
+   }
+  ],
+  "run": {
+   "cmd": "se check docs/a.md"
+  },
+  "want": {
+   "exit": 1,
+   "stderr_contains": [
+    "se: critical: ",
+    "; remedy: "
+   ],
+   "files": {
+    ".se/findings.json": "critical"
+   }
+  },
+  "status": "ready",
+  "note": "SE fails because Vale cannot run: in memory nobody taught the fake vale, in real mode vale is not installed (C38 error 1). Assumes a test machine without vale in real mode."
  },
  {
   "id": "C43.u4",
@@ -62,14 +112,37 @@
    "Q5"
   ],
   "needs": [
+   "E6",
+   "E2",
    "E4"
   ],
   "kind": "hook",
-  "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "wave": 1,
+  "setup": [
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "hook": "PreToolUse",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Bash",
+    "tool_input": {
+     "command": "git push --no-verify origin work"
+    },
+    "tool_use_id": "toolu_test"
+   }
+  },
+  "want": {
+   "exit": 2,
+   "stderr_contains": [
+    "se: refused: --no-verify skips the landing checks (A8); remedy: se land"
+   ]
+  },
+  "status": "ready",
+  "note": "The Claude Code half: exit 2 and the C43 line on stderr, with the text of C29 use 2. The findings half after a tool call is C29.u6; the Copilot deny answer waits for wave 0 on the person's machine."
  },
  {
   "id": "C43.u5",
@@ -83,11 +156,12 @@
    "E4"
   ],
   "kind": "api",
-  "wave": null,
+  "wave": 5,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Holds only before the build, and every ready case checks it there: in red mode (SE_RED=1) a case is red for the right reason only when the answer is exit 3 with \"se: not implemented\" (7.4). After the build no command answers it."
  },
  {
   "id": "C43.e1",
@@ -101,10 +175,11 @@
    "E4"
   ],
   "kind": "api",
-  "wave": null,
+  "wave": 5,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Inspection of the case tables: each ready case of a refusal checks \"; remedy: \" on stderr (C9), so a refusal without a remedy fails its case. A person checks the tables at the 7.2 review."
  }
 ]

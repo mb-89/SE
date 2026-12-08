@@ -9,11 +9,12 @@
    "E10"
   ],
   "kind": "api",
-  "wave": null,
+  "wave": 5,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Checked by the C36 files contract suite (se/internal/io/files/contract_test.go, case \"read of a missing file is not found\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it. The read of se.toml is seen from se in C13.u1 and C13.e1 (mode)."
  },
  {
   "id": "C36.u2",
@@ -25,11 +26,12 @@
    "E10"
   ],
   "kind": "api",
-  "wave": null,
+  "wave": 5,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Checked by the C36 files contract suite (se/internal/io/files/contract_test.go, case \"write then read\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it."
  },
  {
   "id": "C36.u3",
@@ -41,11 +43,12 @@
    "E10"
   ],
   "kind": "api",
-  "wave": null,
+  "wave": 5,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Checked by the C36 files contract suite (se/internal/io/files/contract_test.go, case \"list\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it."
  },
  {
   "id": "C36.u4",
@@ -57,11 +60,12 @@
    "E10"
   ],
   "kind": "api",
-  "wave": null,
+  "wave": 5,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Checked by the C36 files contract suite (se/internal/io/files/contract_test.go, case \"write then read\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it. TestFake runs the suite against the map fake."
  },
  {
   "id": "C36.e1",
@@ -73,11 +77,12 @@
    "E10"
   ],
   "kind": "api",
-  "wave": null,
+  "wave": 5,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Checked by the C36 files contract suite (se/internal/io/files/contract_test.go, case \"write to a path another element owns is refused with the owner\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it. An element writes only its own paths, so no `se` command can make the refusal."
  },
  {
   "id": "C36.e2",
@@ -89,11 +94,12 @@
    "E10"
   ],
   "kind": "api",
-  "wave": null,
+  "wave": 5,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Checked by the C36 files contract suite (se/internal/io/files/contract_test.go, case \"path outside the three areas is refused\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it. Seen from se, the E6 refusal of an outside path is C17.e1 and E6.b1."
  },
  {
   "id": "C36.e3",
@@ -105,10 +111,11 @@
    "E10"
   ],
   "kind": "api",
-  "wave": null,
+  "wave": 5,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Checked by the C36 files contract suite (se/internal/io/files/contract_test.go, case \"installation is read-only but for the installer\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it."
  }
 ]

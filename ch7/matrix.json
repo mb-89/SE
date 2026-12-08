@@ -100,7 +100,8 @@
     "Test": "a suite-only test never runs during work"
    },
    "tests": [
-    "E7.b1",
+    "C40.u2",
+    "E10.b7",
     "E7.a1"
    ]
   },
@@ -118,8 +119,8 @@
    "gaps": [],
    "needs_test": true,
    "tests": [
-    "E8.b4",
-    "E8.b5"
+    "C18.u1",
+    "E8.b4"
    ]
   },
   "C8": {
@@ -173,8 +174,7 @@
     "E10.b3",
     "E10.b5",
     "E10.b6",
-    "E10.b7",
-    "E7.b1"
+    "E10.b7"
    ]
   },
   "F1": {
@@ -196,11 +196,6 @@
    "needs_test": true,
    "tests": [
     "C21.u1",
-    "C21.u3",
-    "C21.u4",
-    "C21.u5",
-    "E2.b15",
-    "E2.b16",
     "UC1.main"
    ]
   },
@@ -220,9 +215,7 @@
    "gaps": [],
    "needs_test": true,
    "tests": [
-    "C24.u2",
-    "E2.b15",
-    "E2.b16"
+    "C24.u2"
    ]
   },
   "F3": {
@@ -242,9 +235,6 @@
    "needs_test": true,
    "tests": [
     "C21.u2",
-    "C21.u3",
-    "C21.u4",
-    "C21.u5",
     "UC1.v1"
    ]
   },
@@ -265,8 +255,6 @@
    "needs_test": true,
    "tests": [
     "E2.b14",
-    "E2.b15",
-    "E2.b16",
     "UC2.v1"
    ]
   },
@@ -291,8 +279,6 @@
     "C26.e1",
     "E2.b6",
     "E2.b13",
-    "E2.b15",
-    "E2.b16",
     "UC2.main"
    ]
   },
@@ -313,12 +299,9 @@
    "needs_test": true,
    "tests": [
     "C25.u1",
-    "C25.u2",
     "C25.e1",
     "E2.b1",
     "E2.b3",
-    "E2.b15",
-    "E2.b16",
     "UC2.v1"
    ]
   },
@@ -342,9 +325,8 @@
     "C03.e1",
     "C24.u1",
     "C24.e1",
+    "C42.e2",
     "E2.b2",
-    "E2.b15",
-    "E2.b16",
     "UC3.main",
     "UC3.v1"
    ]
@@ -374,15 +356,12 @@
     "Test": "one test per item of F8"
    },
    "tests": [
-    "C05.u2",
     "C07.u1",
     "C08.u1",
     "C15.u1",
     "C27.u2",
     "C27.u3",
     "C27.u4",
-    "E6.b8",
-    "E6.b11",
     "UC4.main",
     "UC4.v1",
     "UC4.v3"
@@ -405,8 +384,6 @@
    "needs_test": true,
    "tests": [
     "C27.u1",
-    "C27.u3",
-    "C27.u4",
     "UC4.v2"
    ]
   },
@@ -429,9 +406,10 @@
     "Inspection": "the transcript shows no agent turns from the monitors"
    },
    "tests": [
+    "C25.u2",
     "C29.u6",
-    "E6.b8",
-    "E6.b11",
+    "C43.u3",
+    "E2.b15",
     "UC4.f1"
    ]
   },
@@ -453,14 +431,11 @@
    "needs_test": true,
    "tests": [
     "C04.u1",
-    "C04.u3",
     "C04.e5",
     "C33.u1",
     "C33.u2",
-    "C33.u4",
+    "C39.u1",
     "E2.b7",
-    "E2.b15",
-    "E2.b16",
     "E6.b10",
     "UC5.main",
     "UC5.v1"
@@ -486,17 +461,10 @@
     "C04.e2",
     "C04.e3",
     "C04.e4",
-    "C29.u3",
-    "C29.u5",
-    "C29.u7",
     "C33.u1",
-    "C33.u2",
-    "C33.u4",
     "C33.e1",
     "E2.b8",
     "E2.b9",
-    "E2.b15",
-    "E2.b16",
     "E6.b5",
     "E6.b6",
     "UC5.f2"
@@ -520,8 +488,6 @@
    "gaps": [],
    "needs_test": true,
    "tests": [
-    "E2.b15",
-    "E2.b16",
     "UC6.main",
     "UC6.v1",
     "UC6.f1"
@@ -544,11 +510,7 @@
    "gaps": [],
    "needs_test": true,
    "tests": [
-    "C13.u2",
-    "E2.b15",
-    "E2.b16",
-    "E6.b8",
-    "E6.b11"
+    "C13.u2"
    ]
   },
   "F15": {
@@ -568,7 +530,6 @@
    "needs_test": true,
    "tests": [
     "E8.b4",
-    "E8.b5",
     "UC7.main",
     "UC7.f1"
    ]
@@ -591,7 +552,6 @@
    "tests": [
     "C32.e1",
     "E8.b4",
-    "E8.b5",
     "E8.b8",
     "E8.b9"
    ]
@@ -612,9 +572,7 @@
    "gaps": [],
    "needs_test": true,
    "tests": [
-    "C21.u3",
     "C21.u4",
-    "C21.u5",
     "UC8.main",
     "UC8.v1"
    ]
@@ -656,9 +614,7 @@
    "gaps": [],
    "needs_test": true,
    "tests": [
-    "C24.u3",
-    "E2.b15",
-    "E2.b16"
+    "C24.u3"
    ]
   },
   "F21": {
@@ -773,9 +729,9 @@
    "gaps": [],
    "needs_test": true,
    "tests": [
-    "C18.u1",
     "C18.u2",
     "C18.e2",
+    "E6.b8",
     "E8.b2",
     "E8.b4",
     "E8.b5"
@@ -797,8 +753,6 @@
    "gaps": [],
    "needs_test": true,
    "tests": [
-    "C05.u2",
-    "E7.b1",
     "E7.a3"
    ]
   },
@@ -819,14 +773,9 @@
    "gaps": [],
    "needs_test": true,
    "tests": [
-    "C04.u3",
     "C29.u1",
-    "C29.u3",
     "C29.u5",
-    "C29.u7",
-    "E6.b8",
-    "E6.b9",
-    "E6.b11"
+    "E6.b9"
    ]
   },
   "F29": {
@@ -848,6 +797,7 @@
     "C19.u1",
     "C19.u3",
     "C19.e1",
+    "C29.u5",
     "E6.b9",
     "E7.b1"
    ]
@@ -868,8 +818,6 @@
    "gaps": [],
    "needs_test": true,
    "tests": [
-    "C04.u3",
-    "E7.b1",
     "E7.a4"
    ]
   },
@@ -890,9 +838,7 @@
    "needs_test": true,
    "tests": [
     "C30.u1",
-    "C30.e1",
-    "E6.b8",
-    "E6.b11"
+    "C30.e1"
    ]
   },
   "F32": {
@@ -909,9 +855,7 @@
    "gaps": [],
    "needs_test": true,
    "tests": [
-    "E6.b7",
-    "E6.b8",
-    "E6.b11"
+    "E6.b7"
    ]
   },
   "F33": {
@@ -968,9 +912,7 @@
    "tests": [
     "C04.u1",
     "C04.u2",
-    "C04.u3",
-    "E2.b15",
-    "E2.b16"
+    "C04.u3"
    ]
   },
   "F36": {
@@ -989,12 +931,10 @@
    "gaps": [],
    "needs_test": true,
    "tests": [
-    "C33.u2",
+    "C04.u3",
     "C33.u3",
     "C33.u4",
     "E2.b11",
-    "E2.b15",
-    "E2.b16",
     "UC5.v2",
     "UC5.f3"
    ]
@@ -1028,8 +968,6 @@
     "C34.e2",
     "C35.u1",
     "E2.b12",
-    "E2.b15",
-    "E2.b16",
     "UC11.main",
     "UC11.v1",
     "UC11.v2",
@@ -1055,10 +993,7 @@
    "gaps": [],
    "needs_test": true,
    "tests": [
-    "C05.u2",
     "E10.b8",
-    "E6.b8",
-    "E6.b11",
     "E6.b13"
    ]
   },
@@ -1078,9 +1013,7 @@
    "gaps": [],
    "needs_test": true,
    "tests": [
-    "C05.u2",
-    "E10.b4",
-    "E7.b1"
+    "E10.b4"
    ]
   },
   "IF1": {
@@ -1189,13 +1122,7 @@
    "gaps": [],
    "needs_test": true,
    "tests": [
-    "E2.b15",
-    "E2.b16",
-    "E6.b8",
-    "E6.b11",
-    "E7.b1",
     "E8.b4",
-    "E8.b5",
     "UC1.main",
     "UC3.main"
    ]
@@ -1219,12 +1146,8 @@
    "tests": [
     "C02.e2",
     "C14.e1",
-    "E2.b15",
-    "E2.b16",
     "E6.b2",
     "E6.b3",
-    "E6.b8",
-    "E6.b11",
     "E8.b7"
    ]
   },
@@ -1245,9 +1168,6 @@
    "needs_test": true,
    "tests": [
     "C21.u1",
-    "C21.u3",
-    "C21.u4",
-    "C21.u5",
     "UC1.main"
    ]
   },
@@ -1271,14 +1191,14 @@
     "C05.e1",
     "C21.e2",
     "C28.u1",
-    "C43.u1",
+    "C39.u2",
+    "C41.u2",
     "C43.u2",
     "C43.u3",
     "C43.u4",
     "C43.u5",
     "C43.e1",
-    "E6.b8",
-    "E6.b11",
+    "E2.b16",
     "UC1.f1",
     "UC2.f1",
     "UC8.f1"
@@ -1354,13 +1274,11 @@
    "gaps": [],
    "needs_test": true,
    "tests": [
-    "C04.u3",
     "C04.u4",
     "C17.u3",
     "C32.u1",
     "E2.b10",
     "E8.b4",
-    "E8.b5",
     "E8.b9",
     "E8.b10",
     "UC7.v1"
@@ -1401,7 +1319,6 @@
    "gaps": [],
    "needs_test": true,
    "tests": [
-    "E7.b1",
     "E7.a2"
    ]
   },
@@ -1480,7 +1397,8 @@
    "gaps": [],
    "needs_test": true,
    "tests": [
-    "C20.u1"
+    "C20.u1",
+    "C21.u5"
    ]
   },
   "Q16": {
@@ -1503,9 +1421,8 @@
     "Inspection": "a clean install changes no file outside both (file list before and after)"
    },
    "tests": [
-    "E6.b1",
-    "E6.b8",
-    "E6.b11"
+    "C39.u4",
+    "E6.b1"
    ]
   },
   "Q17": {
@@ -1527,7 +1444,6 @@
    "tests": [
     "C21.u3",
     "C21.u4",
-    "C21.u5",
     "E4.b4"
    ]
   }

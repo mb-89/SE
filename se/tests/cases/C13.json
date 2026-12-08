@@ -10,7 +10,7 @@
    "E4"
   ],
   "kind": "cli",
-  "wave": null,
+  "wave": 2,
   "setup": [
    {
     "se_project": {}
@@ -43,7 +43,7 @@
    "E4"
   ],
   "kind": "hook",
-  "wave": null,
+  "wave": 2,
   "setup": [
    {
     "repo": "main"
@@ -92,7 +92,7 @@
    "E4"
   ],
   "kind": "cli",
-  "wave": null,
+  "wave": 2,
   "setup": [],
   "run": {
    "cmd": "se mode"

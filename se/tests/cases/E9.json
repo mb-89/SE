@@ -11,7 +11,7 @@
    "E9"
   ],
   "kind": "hook",
-  "wave": null,
+  "wave": 5,
   "setup": [],
   "run": null,
   "want": {},
@@ -30,11 +30,12 @@
    "E9"
   ],
   "kind": "api",
-  "wave": null,
+  "wave": 5,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "underspecified: what starts the retro after the learn.retro_every-th landing (the landing, the next session start or the next-step proposal) is not fixed, and the runner cannot give a transcript in memory (C31.u1). Then the case is learn.retro_every = 1, one landing with a leftover worktree, and a retro report that removes it and ends with \"Anything else?\"."
  },
  {
   "id": "E9.b3",
@@ -48,7 +49,7 @@
    "E9"
   ],
   "kind": "cli",
-  "wave": null,
+  "wave": 5,
   "setup": [],
   "run": null,
   "want": {},
@@ -68,7 +69,7 @@
    "E4"
   ],
   "kind": "cli",
-  "wave": null,
+  "wave": 5,
   "setup": [],
   "run": null,
   "want": {},
@@ -87,7 +88,7 @@
    "E9"
   ],
   "kind": "cli",
-  "wave": null,
+  "wave": 5,
   "setup": [],
   "run": null,
   "want": {},
@@ -105,7 +106,7 @@
    "E4"
   ],
   "kind": "cli",
-  "wave": null,
+  "wave": 4,
   "setup": [
    {
     "se_project": {}

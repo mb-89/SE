@@ -12,7 +12,7 @@
    "E2"
   ],
   "kind": "cli",
-  "wave": null,
+  "wave": 5,
   "setup": [],
   "run": null,
   "want": {},
@@ -31,7 +31,7 @@
    "E3"
   ],
   "kind": "prompt",
-  "wave": null,
+  "wave": 5,
   "setup": [],
   "run": null,
   "want": {},
@@ -44,18 +44,18 @@
   "text": "SE asks when information is missing: lettered options, a proposed answer, and each prefilled field with its source; the person answers, picks a letter or says go",
   "level": "contract",
   "reqs": [
-   "F8",
-   "F9"
+   "F8"
   ],
   "needs": [
    "E3"
   ],
   "kind": "api",
-  "wave": null,
+  "wave": 5,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "eval",
+  "note": "The agent decides what is missing and how to ask. The eval gives a step with a missing input and checks lettered options, a proposed answer, and each prefilled field with its source; then that an answer, a letter, or go each lets the work go on."
  },
  {
   "id": "C27.u4",
@@ -63,18 +63,18 @@
   "text": "The person picks the depth: bless the whole, review the proposals, or check every field",
   "level": "contract",
   "reqs": [
-   "F8",
-   "F9"
+   "F8"
   ],
   "needs": [
    "E3"
   ],
   "kind": "api",
-  "wave": null,
+  "wave": 5,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "eval",
+  "note": "The agent offers the depth and follows it. The eval checks the agent offers the three depths (bless the whole, review the proposals, check every field) and then asks only at the depth the person picked."
  },
  {
   "id": "C27.e1",
@@ -88,7 +88,7 @@
    "E4"
   ],
   "kind": "cli",
-  "wave": null,
+  "wave": 3,
   "setup": [
    {
     "se_project": {}

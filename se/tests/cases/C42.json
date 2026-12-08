@@ -9,11 +9,43 @@
    "E2"
   ],
   "kind": "api",
-  "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "wave": 2,
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "process/model.toml",
+     "text": "format = \"process/1\"\n\n[[step]]\nid = \"5.6\"\nname = \"Interface plan\"\ninputs = []\nowns = [\"ch5/plan.md\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"6.1\"\nname = \"Interfaces\"\ninputs = [\"5.6\"]\nowns = [\"ch6/contracts.json\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n"
+    }
+   },
+   {
+    "commit": "process model"
+   }
+  ],
+  "run": {
+   "call": "E2.step",
+   "args": {
+    "id": "6.1"
+   }
+  },
+  "want": {
+   "result": {
+    "name": "Interfaces",
+    "inputs": [
+     "5.6"
+    ],
+    "owns": [
+     "ch6/contracts.json"
+    ],
+    "gate": false,
+    "repeatable": false,
+    "renamed_from": []
+   }
+  },
+  "status": "ready",
+  "note": "Call name E2.step and argument id are assumed. Assumes SE reads the project's process/model.toml (C41: committed, process/1) and one [[step]] table per step with the fields of C42 use 1; the contract names the fields, not the TOML layout."
  },
  {
   "id": "C42.u2",
@@ -25,11 +57,12 @@
    "E2"
   ],
   "kind": "api",
-  "wave": null,
+  "wave": 5,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Runner gap: gates() answers a list, and want.result checks only the fields of an object (as C19.u3). Once the runner checks a list, the case is a model with two gate steps G1 and G2 and one other step, and the answer [\"G1\", \"G2\"]."
  },
  {
   "id": "C42.u3",
@@ -38,14 +71,36 @@
   "level": "contract",
   "reqs": [],
   "needs": [
+   "E4",
    "E2"
   ],
-  "kind": "api",
-  "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "kind": "cli",
+  "wave": 2,
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "process/model.toml",
+     "text": "format = \"process/1\"\n\n[[step]]\nid = \"7.7\"\nname = \"Demo step\"\ninputs = []\nowns = [\"demo/out.md\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n"
+    }
+   },
+   {
+    "commit": "process model"
+   }
+  ],
+  "run": {
+   "cmd": "se --list"
+  },
+  "want": {
+   "stdout_contains": [
+    "7.7",
+    "Demo step"
+   ]
+  },
+  "status": "ready",
+  "note": "A step that only this project's model has: E4 lists it only if it reads the model and holds no copy of the step graph. Assumes SE reads the project's process/model.toml (C41: committed, process/1) and one [[step]] table per step with the fields of C42 use 1; the contract names the fields, not the TOML layout."
  },
  {
   "id": "C42.e1",
@@ -54,30 +109,107 @@
   "level": "contract",
   "reqs": [],
   "needs": [
-   "E2"
+   "E2",
+   "E4",
+   "E6"
   ],
-  "kind": "api",
-  "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "kind": "cli",
+  "wave": 2,
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "process/model.toml",
+     "text": "format = \"process/1\"\n\n[[step]]\nid = \"6.1\"\nname = \"Interfaces\"\ninputs = []\nowns = [\"ch6/contracts.json\"]\ngate = false\nrepeatable = false\nrenamed_from = [\"6.0\"]\n\n[[step]]\nid = \"6.2\"\nname = \"Designs\"\ninputs = [\"6.1\"]\nowns = [\"ch6/designs.json\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n"
+    }
+   },
+   {
+    "commit": "process model"
+   },
+   {
+    "file": {
+     "path": "ch6/contracts.json",
+     "text": "{}\n"
+    }
+   },
+   {
+    "commit": "contracts\n\nSE-Step: 6.0\nSE-Version: 7.2.0"
+   },
+   {
+    "file": {
+     "path": "notes/x.md",
+     "text": "X.\n"
+    }
+   },
+   {
+    "commit": "odd step\n\nSE-Step: 9.9\nSE-Version: 7.2.0"
+   }
+  ],
+  "run": {
+   "cmd": "se state"
+  },
+  "want": {
+   "stdout_contains": [
+    "done: 6.1",
+    "next: 6.2"
+   ],
+   "files": {
+    ".se/findings.json": "9.9"
+   }
+  },
+  "status": "ready",
+  "note": "SE-Step: 6.0 maps to 6.1 through renamed_from; 9.9 is unknown, so it gives a warning finding and is not counted. Assumes the finding names the step id. Assumes SE reads the project's process/model.toml (C41: committed, process/1) and one [[step]] table per step with the fields of C42 use 1; the contract names the fields, not the TOML layout."
  },
  {
   "id": "C42.e2",
   "source": "C42 error 2",
   "text": "A later step is done while an input is not -> `se state` says \"5.3 done before its input 5.2\"; next is the earliest step not done whose inputs are done",
   "level": "contract",
-  "reqs": [],
+  "reqs": [
+   "F7"
+  ],
   "needs": [
-   "E2"
+   "E2",
+   "E4"
   ],
   "kind": "cli",
-  "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "wave": 2,
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "process/model.toml",
+     "text": "format = \"process/1\"\n\n[[step]]\nid = \"5.2\"\nname = \"Options\"\ninputs = []\nowns = [\"ch5/options.md\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"5.3\"\nname = \"Choice\"\ninputs = [\"5.2\"]\nowns = [\"ch5/choice.md\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n"
+    }
+   },
+   {
+    "commit": "process model"
+   },
+   {
+    "file": {
+     "path": "ch5/choice.md",
+     "text": "# Choice\n"
+    }
+   },
+   {
+    "commit": "choice\n\nSE-Step: 5.3\nSE-Version: 7.2.0"
+   }
+  ],
+  "run": {
+   "cmd": "se state"
+  },
+  "want": {
+   "stdout_contains": [
+    "5.3 done before its input 5.2",
+    "next: 5.2"
+   ]
+  },
+  "status": "ready",
+  "note": "Assumes SE reads the project's process/model.toml (C41: committed, process/1) and one [[step]] table per step with the fields of C42 use 1; the contract names the fields, not the TOML layout."
  },
  {
   "id": "C42.e3",
@@ -86,14 +218,54 @@
   "level": "contract",
   "reqs": [],
   "needs": [
-   "E2"
+   "E2",
+   "E4"
   ],
-  "kind": "api",
-  "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "kind": "cli",
+  "wave": 2,
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "process/model.toml",
+     "text": "format = \"process/1\"\n\n[[step]]\nid = \"6.1\"\nname = \"Interfaces\"\ninputs = []\nowns = [\"ch6/contracts.json\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"6.2\"\nname = \"Designs\"\ninputs = [\"6.1\"]\nowns = [\"ch6/designs.json\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n"
+    }
+   },
+   {
+    "commit": "process model"
+   },
+   {
+    "file": {
+     "path": "ch6/contracts.json",
+     "text": "{}\n"
+    }
+   },
+   {
+    "commit": "contracts\n\nSE-Step: 6.1\nSE-Version: 7.2.0"
+   },
+   {
+    "file": {
+     "path": "ch6/contracts.json",
+     "text": "{\"contracts\": {}}\n"
+    }
+   },
+   {
+    "commit": "edit contracts"
+   }
+  ],
+  "run": {
+   "cmd": "se state"
+  },
+  "want": {
+   "stdout_contains": [
+    "open: 6.1",
+    "next: 6.1"
+   ]
+  },
+  "status": "ready",
+  "note": "An owned path of 6.1 changed in a commit after its checkpoint (rework); the uncommitted case is E2.b3. Assumes SE reads the project's process/model.toml (C41: committed, process/1) and one [[step]] table per step with the fields of C42 use 1; the contract names the fields, not the TOML layout."
  },
  {
   "id": "C42.e4",
@@ -102,13 +274,54 @@
   "level": "contract",
   "reqs": [],
   "needs": [
-   "E2"
+   "E2",
+   "E4"
   ],
   "kind": "cli",
-  "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "wave": 2,
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "process/model.toml",
+     "text": "format = \"process/1\"\n\n[[step]]\nid = \"6.1\"\nname = \"Interfaces\"\ninputs = []\nowns = [\"ch6/contracts.json\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"6.2\"\nname = \"Designs\"\ninputs = [\"6.1\"]\nowns = [\"ch6/designs.json\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n"
+    }
+   },
+   {
+    "commit": "process model"
+   },
+   {
+    "file": {
+     "path": "ch6/contracts.json",
+     "text": "{}\n"
+    }
+   },
+   {
+    "commit": "contracts (squashed, trailer lost)"
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "cmd": "se step done 6.1 --reason \"trailer lost in a squash\""
+    },
+    {
+     "cmd": "se state"
+    }
+   ]
+  },
+  "want": {
+   "stdout_contains": [
+    "done: 6.1",
+    "next: 6.2"
+   ],
+   "git_log_contains": [
+    "SE-Step: 6.1"
+   ]
+  },
+  "status": "ready",
+  "note": "The squash left 6.1's output without its trailer; the person marks the step, and the empty checkpoint carries the trailer. git_log_contains reads HEAD. Assumes SE reads the project's process/model.toml (C41: committed, process/1) and one [[step]] table per step with the fields of C42 use 1; the contract names the fields, not the TOML layout."
  }
 ]

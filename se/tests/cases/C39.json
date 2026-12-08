@@ -4,32 +4,84 @@
   "source": "C39 use 1",
   "text": "harness.event(stdin)  ->  Event{kind: \"typed-command\", chat: \"f933..\", name: \"se-config\", args: \"set rule.tst-002.level warning\"}   (Claude Code UserPromptExpansion; Copilot userPromptSubmitted)",
   "level": "contract",
-  "reqs": [],
-  "needs": [
-   "E10"
+  "reqs": [
+   "F11"
   ],
-  "kind": "api",
-  "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "needs": [
+   "E10",
+   "E2",
+   "E4",
+   "E6",
+   "E9"
+  ],
+  "kind": "prompt",
+  "wave": 2,
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "chat": "f933a41e-384d-426c-a5bc-87fbf7a7e607"
+   }
+  ],
+  "run": {
+   "prompt": "/se-config set rule.tst-002.level warning"
+  },
+  "want": {
+   "stdout_contains": [
+    "set for this chat"
+   ],
+   "files": {
+    ".se/sessions/f933a41e-384d-426c-a5bc-87fbf7a7e607.toml": "tst-002"
+   }
+  },
+  "status": "ready",
+  "note": "Seen from se: the recorded UserPromptExpansion event, read as a typed command with its chat, name and args, sets the setting for that chat. The I/O half is the C39 suite case \"a typed command\". The Copilot dialect waits for wave 0 on the person's machine."
  },
  {
   "id": "C39.u2",
   "source": "C39 use 2",
   "text": "harness.answer(Refuse{reason, remedy})  ->  exit 2 and the reason on stderr (Claude Code); the Copilot dialect's deny output",
   "level": "contract",
-  "reqs": [],
-  "needs": [
-   "E10"
+  "reqs": [
+   "Q5"
   ],
-  "kind": "api",
-  "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "needs": [
+   "E10",
+   "E6",
+   "E2",
+   "E4"
+  ],
+  "kind": "hook",
+  "wave": 2,
+  "setup": [
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "hook": "PreToolUse",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Write",
+    "tool_input": {
+     "file_path": "/etc/se-test.conf",
+     "content": "x\n"
+    },
+    "tool_use_id": "toolu_test"
+   }
+  },
+  "want": {
+   "exit": 2,
+   "stderr_contains": [
+    "se: refused: ",
+    "/etc/se-test.conf",
+    "; remedy: "
+   ]
+  },
+  "status": "ready",
+  "note": "Seen from se: a refusal in a hook is exit 2 with the reason and remedy on stderr (Claude Code). The I/O half is the C39 suite case \"a refusal is exit 2 with the reason on stderr\". The Copilot deny output waits for wave 0 on the person's machine."
  },
  {
   "id": "C39.u3",
@@ -41,27 +93,31 @@
    "E10"
   ],
   "kind": "api",
-  "wave": null,
+  "wave": 5,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Checked by the C39 harness contract suite (se/internal/io/harness/contract_test.go, case \"transcript\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it. The runner has no setup step that gives a chat a transcript, so the users (C04.e5, E9) cannot be seen from se in memory."
  },
  {
   "id": "C39.u4",
   "source": "C39 use 4",
   "text": "harness.write_settings(...)  ->  only after the person confirms (E1, Q16)",
   "level": "contract",
-  "reqs": [],
+  "reqs": [
+   "Q16"
+  ],
   "needs": [
    "E10"
   ],
   "kind": "api",
-  "wave": null,
+  "wave": 5,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Demonstration: E1 writes the harness settings during a real install, after the person confirms. Finding: the Harness interface has no write_settings and its suite has no case for it yet."
  },
  {
   "id": "C39.u5",
@@ -73,11 +129,12 @@
    "E10"
   ],
   "kind": "api",
-  "wave": null,
+  "wave": 5,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Checked by the C39 harness contract suite (se/internal/io/harness/contract_test.go, case \"a typed command\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it. TestFake and TestFakeMakeAndRecord run on the events in se/tests/events/claude; the Copilot events wait for wave 0."
  },
  {
   "id": "C39.e1",
@@ -86,14 +143,36 @@
   "level": "contract",
   "reqs": [],
   "needs": [
-   "E10"
+   "E10",
+   "E6",
+   "E2",
+   "E4",
+   "E9"
   ],
   "kind": "hook",
-  "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "wave": 2,
+  "setup": [
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "hook": "PostToolUse",
+   "event": {
+    "dialect": "unknown",
+    "payload": {
+     "x": 1
+    }
+   }
+  },
+  "want": {
+   "exit": 0,
+   "files": {
+    ".se/op.log": "unknown hook payload"
+   }
+  },
+  "status": "ready",
+  "note": "Seen from se, after a tool call (C29.e1 is the same before one). The I/O half is the C39 suite case \"an unknown payload is allowed and named\"."
  },
  {
   "id": "C39.e2",
@@ -102,13 +181,31 @@
   "level": "contract",
   "reqs": [],
   "needs": [
-   "E10"
+   "E10",
+   "E9",
+   "E4"
   ],
-  "kind": "api",
-  "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "kind": "cli",
+  "wave": 2,
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "fake": "claude"
+   }
+  ],
+  "run": {
+   "cmd": "se retro"
+  },
+  "want": {
+   "exit": 2,
+   "stderr_contains": [
+    "se: refused: ",
+    "no session log"
+   ]
+  },
+  "status": "ready",
+  "note": "Seen from se: Claude Code is the harness and the chat has no transcript. The fragment fits C39 (\"no session log\") and C31 (\"no session logs\"). The I/O half is the C39 suite case \"transcript\"."
  }
 ]

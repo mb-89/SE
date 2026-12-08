@@ -9,11 +9,12 @@
    "E10"
   ],
   "kind": "api",
-  "wave": null,
+  "wave": 5,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Checked by the C38 programs contract suite (se/internal/io/programs/contract_test.go, case \"run gives exit and output\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it."
  },
  {
   "id": "C38.u2",
@@ -25,11 +26,12 @@
    "E10"
   ],
   "kind": "api",
-  "wave": null,
+  "wave": 5,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Checked by the C38 programs contract suite (se/internal/io/programs/contract_test.go, case \"a failing program is an exit code, not an error\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it."
  },
  {
   "id": "C38.u3",
@@ -41,11 +43,12 @@
    "E10"
   ],
   "kind": "hook",
-  "wave": null,
+  "wave": 5,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Inspection: a person checks programs.List and one adapter per program in se/internal/io/programs. Finding: the list names cog (cocogitto), which CR-4 replaced by git-cliff, and has no git-cliff."
  },
  {
   "id": "C38.u4",
@@ -57,11 +60,12 @@
    "E10"
   ],
   "kind": "api",
-  "wave": null,
+  "wave": 5,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Checked by the C38 programs contract suite (se/internal/io/programs/contract_test.go, test TestFakeNotTaught), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it."
  },
  {
   "id": "C38.e1",
@@ -73,11 +77,12 @@
    "E10"
   ],
   "kind": "api",
-  "wave": null,
+  "wave": 5,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Checked by the C38 programs contract suite (se/internal/io/programs/contract_test.go, case \"a missing program says how to repair\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it. Seen from se, a missing tool is an SE failure (C43.u3); in memory an untaught program answers \"not taught\", not \"not installed\"."
  },
  {
   "id": "C38.e2",
@@ -89,10 +94,11 @@
    "E10"
   ],
   "kind": "api",
-  "wave": null,
+  "wave": 5,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Checked by the C38 programs contract suite (se/internal/io/programs/contract_test.go, case \"a program not on the list is refused\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it."
  }
 ]

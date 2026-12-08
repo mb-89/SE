@@ -9,7 +9,7 @@
    "E6"
   ],
   "kind": "api",
-  "wave": null,
+  "wave": 2,
   "setup": [
    {
     "se_project": {}
@@ -44,25 +44,75 @@
   "source": "C05 use 2",
   "text": "se findings --open  ->  \"3 open (1 error, 2 warning)\"",
   "level": "contract",
-  "reqs": [
-   "F27",
-   "F38",
-   "F39",
-   "F8"
-  ],
+  "reqs": [],
   "needs": [
-   "E6"
+   "E6",
+   "E4"
   ],
   "kind": "cli",
-  "wave": null,
-  "setup": [],
-  "run": "se findings --open",
+  "wave": 2,
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "x/y.py",
+     "text": "def f():\n    return 1\n"
+    }
+   },
+   {
+    "file": {
+     "path": "docs/a.md",
+     "text": "# A\n"
+    }
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "call": "E6.report_finding",
+     "args": {
+      "rule": "tst-002",
+      "path": "x/y.py",
+      "line": 12,
+      "severity": "error",
+      "remedy": "add a test for f"
+     }
+    },
+    {
+     "call": "E6.report_finding",
+     "args": {
+      "rule": "doc-003",
+      "path": "docs/a.md",
+      "line": 1,
+      "severity": "warning",
+      "remedy": "put the main point first"
+     }
+    },
+    {
+     "call": "E6.report_finding",
+     "args": {
+      "rule": "doc-003",
+      "path": "docs/a.md",
+      "line": 2,
+      "severity": "warning",
+      "remedy": "use a shorter sentence"
+     }
+    },
+    {
+     "cmd": "se findings --open"
+    }
+   ]
+  },
   "want": {
+   "exit": 0,
    "stdout_contains": [
     "3 open (1 error, 2 warning)"
    ]
   },
-  "status": "draft"
+  "status": "ready",
+  "note": "Three findings are reported through C05 use 1 before the command. No baseline (CR-4)."
  },
  {
   "id": "C05.e1",
@@ -76,7 +126,7 @@
    "E6"
   ],
   "kind": "api",
-  "wave": null,
+  "wave": 2,
   "setup": [
    {
     "se_project": {}

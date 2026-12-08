@@ -9,11 +9,12 @@
    "E10"
   ],
   "kind": "api",
-  "wave": null,
+  "wave": 5,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Checked by the C37 git contract suite (se/internal/io/git/contract_test.go, case \"commit with trailers, then log\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it. Seen from se: the checkpoint trailers in E2.b4 and C18.u3."
  },
  {
   "id": "C37.u2",
@@ -25,11 +26,12 @@
    "E10"
   ],
   "kind": "api",
-  "wave": null,
+  "wave": 5,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Checked by the C37 git contract suite (se/internal/io/git/contract_test.go, case \"commit with trailers, then log\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it. The suite reads the log of a ref; a log since a tag is not in the interface yet."
  },
  {
   "id": "C37.u3",
@@ -41,11 +43,12 @@
    "E10"
   ],
   "kind": "api",
-  "wave": null,
+  "wave": 5,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Checked by the C37 git contract suite (se/internal/io/git/contract_test.go, case \"changed since a base\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it."
  },
  {
   "id": "C37.u4",
@@ -57,11 +60,12 @@
    "E10"
   ],
   "kind": "api",
-  "wave": null,
+  "wave": 5,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Checked by the C37 git contract suite (se/internal/io/git/contract_test.go, case \"worktree on a new branch\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it. Finding: the Git interface has no worktree_remove or branch_delete, and the suite has no removal case yet (see E10.b6)."
  },
  {
   "id": "C37.u5",
@@ -73,11 +77,12 @@
    "E10"
   ],
   "kind": "api",
-  "wave": null,
+  "wave": 5,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Checked by the C37 git contract suite (se/internal/io/git/contract_test.go, case \"push to a bare remote\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it."
  },
  {
   "id": "C37.u6",
@@ -89,11 +94,12 @@
    "E10"
   ],
   "kind": "api",
-  "wave": null,
+  "wave": 5,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Checked by the C37 git contract suite (se/internal/io/git/contract_test.go, case \"push to a bare remote\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it. TestFake runs the suite against the in-memory fake, which a test can tell to refuse a push."
  },
  {
   "id": "C37.e1",
@@ -102,14 +108,45 @@
   "level": "contract",
   "reqs": [],
   "needs": [
-   "E10"
+   "E10",
+   "E8",
+   "E2",
+   "E4",
+   "E6",
+   "E7"
   ],
-  "kind": "api",
-  "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "kind": "cli",
+  "wave": 1,
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git init -q --bare .git/remote.git && printf '#!/bin/sh\\nexit 1\\n' > .git/remote.git/hooks/pre-receive && chmod +x .git/remote.git/hooks/pre-receive && git remote add origin .git/remote.git"
+   },
+   {
+    "sh": "git checkout -q -b work"
+   },
+   {
+    "file": {
+     "path": "notes/a.md",
+     "text": "A note.\n"
+    }
+   },
+   {
+    "commit": "work: add a note"
+   }
+  ],
+  "run": {
+   "cmd": "se land"
+  },
+  "want": {
+   "stderr_contains": [
+    "pre-receive hook declined"
+   ]
+  },
+  "status": "ready",
+  "note": "Seen from se: E8 pushes main after the landing, the remote's pre-receive hook refuses, and its reason reaches the person unchanged. The I/O half is the C37 suite case \"a refused push gives the remote's reason\". The exit code after a refused push is not fixed."
  },
  {
   "id": "C37.e2",
@@ -118,14 +155,68 @@
   "level": "contract",
   "reqs": [],
   "needs": [
-   "E10"
+   "E10",
+   "E8",
+   "E2",
+   "E4",
+   "E6",
+   "E7"
   ],
-  "kind": "api",
-  "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "kind": "cli",
+  "wave": 2,
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "notes/a.md",
+     "text": "Base.\n"
+    }
+   },
+   {
+    "commit": "base"
+   },
+   {
+    "sh": "git checkout -q -b work"
+   },
+   {
+    "file": {
+     "path": "notes/a.md",
+     "text": "Work.\n"
+    }
+   },
+   {
+    "commit": "work change"
+   },
+   {
+    "sh": "git checkout -q main"
+   },
+   {
+    "file": {
+     "path": "notes/a.md",
+     "text": "Main.\n"
+    }
+   },
+   {
+    "commit": "main change"
+   },
+   {
+    "sh": "git checkout -q work"
+   }
+  ],
+  "run": {
+   "cmd": "se land"
+  },
+  "want": {
+   "exit": 2,
+   "stderr_contains": [
+    "se: refused: ",
+    "notes/a.md"
+   ]
+  },
+  "status": "ready",
+  "note": "Seen from se: both branches change the same line, and the landing refusal names the conflicting path. Finding: the Git interface has no merge yet, so the C37 suite has no conflict case."
  },
  {
   "id": "C37.e3",
@@ -137,10 +228,11 @@
    "E10"
   ],
   "kind": "api",
-  "wave": null,
+  "wave": 5,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Checked by the C37 git contract suite (se/internal/io/git/contract_test.go, case \"not a repository\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it. Seen from se, C13 makes it the mode foreign (C13.e1)."
  }
 ]

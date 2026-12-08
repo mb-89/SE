@@ -9,26 +9,30 @@
    "E10"
   ],
   "kind": "api",
-  "wave": null,
+  "wave": 5,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Checked by the C40 clock contract suite (se/internal/io/clock/contract_test.go, case \"now is in UTC\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it. A case in the tables cannot check the time: real mode uses the real clock."
  },
  {
   "id": "C40.u2",
   "source": "C40 use 2",
   "text": "Fake: time moves only when the test moves it; no test sleeps (C6)",
   "level": "contract",
-  "reqs": [],
+  "reqs": [
+   "C6"
+  ],
   "needs": [
    "E10"
   ],
   "kind": "api",
-  "wave": null,
+  "wave": 5,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Checked by the C40 clock contract suite (se/internal/io/clock/contract_test.go, test TestFakeMovesOnlyWhenTold), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it."
  }
 ]

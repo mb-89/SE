@@ -14,7 +14,7 @@
    "E2"
   ],
   "kind": "cli",
-  "wave": null,
+  "wave": 5,
   "setup": [],
   "run": null,
   "want": {},
@@ -34,7 +34,7 @@
    "E4"
   ],
   "kind": "cli",
-  "wave": null,
+  "wave": 5,
   "setup": [],
   "run": null,
   "want": {},
@@ -47,21 +47,18 @@
   "text": "RUNME --remove vale  ->  \"removed vale; used by: E6 Checks (prose rules now report a critical finding)\"",
   "level": "contract",
   "reqs": [
-   "F1",
-   "F17",
-   "F3",
-   "Q17",
-   "Q4"
+   "Q17"
   ],
   "needs": [
    "E1"
   ],
   "kind": "api",
-  "wave": null,
+  "wave": 5,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Demonstration on Linux and Windows: RUNME is the installer script, not `se`, and a removal changes the machine. A person runs RUNME --remove vale, checks the report names E6 Checks, and that se check on a prose file then reports a critical finding."
  },
  {
   "id": "C21.u4",
@@ -69,21 +66,19 @@
   "text": "RUNME --uninstall  ->  \"removed every SE component; left: RUNME and folders in use; your project files are unchanged\"",
   "level": "contract",
   "reqs": [
-   "F1",
    "F17",
-   "F3",
-   "Q17",
-   "Q4"
+   "Q17"
   ],
   "needs": [
    "E1"
   ],
   "kind": "api",
-  "wave": null,
+  "wave": 5,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Demonstration on Linux and Windows: RUNME is the installer script, not `se`. A person runs RUNME --uninstall in a machine with an SE project and checks the report, that only RUNME and folders in use remain, that SE is gone from both harnesses, and that the project files are unchanged (git status is clean)."
  },
  {
   "id": "C21.u5",
@@ -91,21 +86,18 @@
   "text": "Each long operation prints a progress line at least once a minute (Q15)",
   "level": "contract",
   "reqs": [
-   "F1",
-   "F17",
-   "F3",
-   "Q17",
-   "Q4"
+   "Q15"
   ],
   "needs": [
    "E1"
   ],
   "kind": "api",
-  "wave": null,
+  "wave": 5,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Timing on a real machine: a person runs RUNME for an install, an upgrade, a removal and the uninstall, and checks a progress line at least once a minute during each. A test reads no clock (C6)."
  },
  {
   "id": "C21.e1",
@@ -119,7 +111,7 @@
    "E1"
   ],
   "kind": "cli",
-  "wave": null,
+  "wave": 5,
   "setup": [],
   "run": null,
   "want": {},
@@ -139,7 +131,7 @@
    "E4"
   ],
   "kind": "cli",
-  "wave": null,
+  "wave": 1,
   "setup": [],
   "run": {
    "cmd": "se install"

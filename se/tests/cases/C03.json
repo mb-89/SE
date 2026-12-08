@@ -12,7 +12,7 @@
    "E4"
   ],
   "kind": "cli",
-  "wave": null,
+  "wave": 3,
   "setup": [
    {
     "se_project": {}
@@ -58,7 +58,7 @@
    "E4"
   ],
   "kind": "cli",
-  "wave": null,
+  "wave": 3,
   "setup": [
    {
     "se_project": {}
@@ -105,7 +105,7 @@
    "E4"
   ],
   "kind": "cli",
-  "wave": null,
+  "wave": 3,
   "setup": [
    {
     "se_project": {}

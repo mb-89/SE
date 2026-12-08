@@ -12,7 +12,7 @@
    "E2"
   ],
   "kind": "cli",
-  "wave": null,
+  "wave": 4,
   "setup": [
    {
     "se_project": {}
@@ -43,7 +43,7 @@
    "E3"
   ],
   "kind": "cli",
-  "wave": null,
+  "wave": 4,
   "setup": [
    {
     "se_project": {}
@@ -88,7 +88,7 @@
    "E4"
   ],
   "kind": "cli",
-  "wave": null,
+  "wave": 5,
   "setup": [],
   "run": null,
   "want": {},
@@ -107,7 +107,7 @@
    "E4"
   ],
   "kind": "cli",
-  "wave": null,
+  "wave": 5,
   "setup": [],
   "run": null,
   "want": {},
@@ -127,7 +127,7 @@
    "E9"
   ],
   "kind": "cli",
-  "wave": null,
+  "wave": 5,
   "setup": [],
   "run": null,
   "want": {},
@@ -144,7 +144,7 @@
    "E4"
   ],
   "kind": "cli",
-  "wave": null,
+  "wave": 4,
   "setup": [
    {
     "se_project": {}

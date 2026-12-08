@@ -13,7 +13,7 @@
    "E4"
   ],
   "kind": "hook",
-  "wave": null,
+  "wave": 5,
   "setup": [],
   "run": null,
   "want": {},
@@ -32,7 +32,7 @@
    "E4"
   ],
   "kind": "hook",
-  "wave": null,
+  "wave": 1,
   "setup": [
    {
     "se_project": {}
@@ -64,19 +64,40 @@
   "source": "C29 use 3",
   "text": "git -c core.hooksPath=<dir> push  ->  the same refusal: it also skips the pre-push hook (wave 0)",
   "level": "contract",
-  "reqs": [
-   "F12",
-   "F28"
-  ],
+  "reqs": [],
   "needs": [
-   "E6"
+   "E6",
+   "E2",
+   "E4"
   ],
   "kind": "hook",
-  "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "wave": 1,
+  "setup": [
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "hook": "PreToolUse",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Bash",
+    "tool_input": {
+     "command": "git -c core.hooksPath=/dev/null push origin work"
+    },
+    "tool_use_id": "toolu_test"
+   }
+  },
+  "want": {
+   "exit": 2,
+   "stderr_contains": [
+    "se: refused: ",
+    "; remedy: se land"
+   ]
+  },
+  "status": "ready",
+  "note": "Refusal in the Claude Code form of C43 use 4 (exit 2, the line on stderr). \"The same refusal\" as C29 use 2: the case checks the form and the remedy; the cause names the flag."
  },
  {
   "id": "C29.u4",
@@ -91,7 +112,7 @@
    "E9"
   ],
   "kind": "hook",
-  "wave": null,
+  "wave": 1,
   "setup": [
    {
     "se_project": {}
@@ -123,18 +144,50 @@
   "text": "go test ./...  ->  as `step.test.manual` sets: allowed with a warning naming `se test`, or refused naming it (F28, F29); the map of replaced commands is data in `checks/` (`go test`, `pytest`, `npx jest` -> `se test`; `git push` to the default branch -> `se land`)",
   "level": "contract",
   "reqs": [
-   "F12",
-   "F28"
+   "F28",
+   "F29"
   ],
   "needs": [
-   "E6"
+   "E6",
+   "E2",
+   "E4"
   ],
-  "kind": "cli",
-  "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "kind": "hook",
+  "wave": 1,
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "chat": {
+     "id": "c1",
+     "set": {
+      "step.test.manual": "refuse"
+     }
+    }
+   }
+  ],
+  "run": {
+   "hook": "PreToolUse",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Bash",
+    "tool_input": {
+     "command": "go test ./..."
+    },
+    "tool_use_id": "toolu_test"
+   }
+  },
+  "want": {
+   "exit": 2,
+   "stderr_contains": [
+    "se: refused: ",
+    "se test"
+   ]
+  },
+  "status": "ready",
+  "note": "Assumes the values allow and refuse for step.<id>.manual (C04 names them in words). The allow half is E6.b9. The map of replaced commands in checks/ is not read by the case."
  },
  {
   "id": "C29.u6",
@@ -150,7 +203,7 @@
    "E4"
   ],
   "kind": "hook",
-  "wave": null,
+  "wave": 1,
   "setup": [
    {
     "se_project": {}
@@ -193,19 +246,40 @@
   "source": "C29 use 7",
   "text": "Each refusal is logged with its rule, so the retro can count the false ones (C31)",
   "level": "contract",
-  "reqs": [
-   "F12",
-   "F28"
-  ],
+  "reqs": [],
   "needs": [
-   "E6"
+   "E6",
+   "E2",
+   "E4",
+   "E9"
   ],
-  "kind": "api",
-  "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "kind": "hook",
+  "wave": 1,
+  "setup": [
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "hook": "PreToolUse",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Bash",
+    "tool_input": {
+     "command": "git push --no-verify"
+    },
+    "tool_use_id": "toolu_test"
+   }
+  },
+  "want": {
+   "exit": 2,
+   "files": {
+    ".se/op.log": "refused"
+   }
+  },
+  "status": "ready",
+  "note": "Partly underspecified: the guard's refusals have no rule id (C29 use 2 names A8, a RAID id), and the op log line form is not fixed; the case checks only that the refusal is logged (result refused, C06). The rule part is E6.b11, with a landing refused by rule tst-002."
  },
  {
   "id": "C29.e1",
@@ -220,7 +294,7 @@
    "E9"
   ],
   "kind": "hook",
-  "wave": null,
+  "wave": 3,
   "setup": [
    {
     "se_project": {}

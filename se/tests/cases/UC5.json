@@ -13,7 +13,7 @@
    "E5"
   ],
   "kind": "api",
-  "wave": null,
+  "wave": 5,
   "setup": [
    {
     "se_project": {}
@@ -57,15 +57,17 @@
    "E6"
   ],
   "kind": "api",
-  "wave": null,
+  "wave": 5,
   "setup": [
    {
     "se_project": {}
    },
    {
-    "file": {
-     "path": ".se/sessions/c1.toml",
-     "text": "rule.tst-002.level = \"warning\"\n"
+    "chat": {
+     "id": "c1",
+     "set": {
+      "rule.tst-002.level": "warning"
+     }
     }
    },
    {
@@ -85,7 +87,7 @@
    }
   },
   "status": "ready",
-  "note": "A setting of chat c1 is gone in the new chat c2. The project half is C33.u2. Result fields value and scope are assumed: the contract gives a pair."
+  "note": "A setting of chat c1 is gone in the new chat c2: the chat step sets it as /se-config leaves it, then the run is in chat c2. The project half is C33.u2. Result fields value and scope are assumed: the contract gives a pair."
  },
  {
   "id": "UC5.v2",
@@ -101,7 +103,7 @@
    "E6"
   ],
   "kind": "prompt",
-  "wave": null,
+  "wave": 5,
   "setup": [
    {
     "se_project": {}
@@ -143,7 +145,7 @@
    "E6"
   ],
   "kind": "prompt",
-  "wave": null,
+  "wave": 5,
   "setup": [
    {
     "se_project": {}
@@ -179,7 +181,7 @@
    "E6"
   ],
   "kind": "prompt",
-  "wave": null,
+  "wave": 5,
   "setup": [],
   "run": null,
   "want": {},
@@ -200,7 +202,7 @@
    "E6"
   ],
   "kind": "hook",
-  "wave": null,
+  "wave": 5,
   "setup": [
    {
     "se_project": {}
