@@ -103,7 +103,7 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int
 		if len(a.Details) > 0 {
 			a = logged(y, a, "hook", cmd) // a hook logs a line when it has details to log
 		}
-		return report(y, a).Hook(y.Harness, kind, cmd, stdout, stderr)
+		return report(y, failed(a, "se "+strings.Join(args[:min(2, len(args))], " "))).Hook(y.Harness, kind, cmd, stdout, stderr)
 	}
 	run, known := commands()[args[0]]
 	if !known {
@@ -122,7 +122,19 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int
 		return cli.Stub.Write(cmd, stdout, stderr)
 	}
 	a := logged(x, run(x, args[1:], stdin), "cli", cmd)
-	return report(x, a).Write(cmd, stdout, stderr)
+	return report(x, failed(a, "se "+args[0])).Write(cmd, stdout, stderr)
+}
+
+// failed adds the critical finding of SE's own failure in the command what (C43 use 4, F10), which the landing
+// reads (C18); the command that works again closes it.
+func failed(a cli.Answer, what string) cli.Answer {
+	switch a.Kind {
+	case cli.Critical:
+		return a.Report(api.Finding{Rule: checks.FailRule, Path: what, Severity: "critical", Cause: a.Note.Cause, Remedy: a.Note.Remedy})
+	case cli.Done:
+		return a.Report(api.Closed(checks.FailRule, what))
+	}
+	return a
 }
 
 // logged logs the line of the command cmd in an SE project, unless the command logged it itself, and adds the

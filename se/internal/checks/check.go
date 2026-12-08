@@ -101,13 +101,19 @@ var fileRules = []rule{
 // toolRule is SE's rule of a check tool that did not run (C05).
 const toolRule = "se-001"
 
+// FailRule is SE's rule of its own failure (C43 use 4, F10): a command answered "se: critical". Its path names the
+// command ("se state").
+const FailRule = "se-006"
+
 // levels are the default levels of the rules (C04); fileRules holds the checks built so far. E6 declares SE's own
 // rules too (C05, CR-6 E3): se-001 a check tool did not run (the strictest rule it serves: Vale serves the prose
 // rules, warnings for now, F32); se-002 a stored file without its format line (C41); se-003 the op log not written
 // (C06); se-004 a settings layer changed outside se config (critical; warning when committed, C04); se-005 a
-// trailer names an unknown step (C42). A person's level replaces the reporter's severity.
+// trailer names an unknown step (C42); se-006 SE failed (C43 use 4). A person's level replaces the reporter's
+// severity.
 var levels = map[string]string{"des-004": "error", "doc-003": "warning", "tst-002": "error",
-	"se-001": "warning", "se-002": "error", "se-003": "critical", "se-004": "critical", "se-005": "warning"}
+	"se-001": "warning", "se-002": "error", "se-003": "critical", "se-004": "critical", "se-005": "warning",
+	"se-006": "critical"}
 
 // level gives the severity of the rule id in force (C04), and false when the rule is off. reported is the
 // severity its reporter gave, which stands unless the person set the rule's level; "" takes the level in force.
