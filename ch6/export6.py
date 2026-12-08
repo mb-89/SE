@@ -34,17 +34,16 @@ Passes when, each with its evidence:
 - Every step has its inputs and its outputs. 6.1: in `ch6/iface-list.json` (from ch4 and ch5), out `ch6/contracts.json`. 6.2: in the pages, out `ch6/designs.json`, `ch6/pages/`, `ch6/evidence/`. Ok.
 - Each flow that crosses an element edge, and each shared store, has one contract and one owner; both sides agree: `iface.py check`, 0 errors. Ok.
 - Each element has a design with what it owns, its constraints and what it does not do: `check62.py`, 0 errors; 34 owned paths, none twice. Ok.
-- Each element with a decision that is expensive to change has principle, behaviour, alternatives and evidence: 5 full designs (E2, E4, E6, E8, E9), each with a sketch run twice. Ok.
-- Each allocated requirement is in a design, and the budgets add up: `check62.py`, 0 errors; two named gaps, F20 and Q6 (Q6 named at Gate 6). Ok, with the gaps open.
-- `tools/trace.py`: 0 gaps (61 requirements, 36 functions, 131 options). Ok.
+- Each element with a decision that is expensive to change has principle, behaviour, alternatives and evidence: 6 full designs (E2, E4, E6, E8, E9, E10), each with a sketch run twice or more. Ok.
+- Each allocated requirement is in a design, and the budgets add up: `check62.py`, 0 errors; one named gap, Q6 (migration, a later release; CR-4). Ok, with the gap open.
+- `tools/trace.py`: 0 gaps (67 requirements, 38 functions, 139 options). Ok.
 
 Open points for the reviewer:
-1. F20 (machine factor) is a gap: K1.12 drops it. Decide F20 in chapter 3 (Gate 5 point 6).
-2. 6.1 corrected the 4.1 and 5.5 data in eight places (see the decisions above). The contracts carry the corrections; `ch4/functions.json` and `ch5/measure.json` are not edited, so the tools still read the old flows.
-3. Depth is the agent's call: E3 Guidance and E7 Test selection are thin. E3's load ledger differs per harness (R13).
-4. The hook guard cannot see inside interpreters. Where no OS sandbox exists (Claude Code on native Windows), such writes are unguarded and logged (R8 stays).
-5. Not tried: the sandbox setting syntax and the Copilot hook payloads (Gate 5 points 3 and 14).
-6. Gate 5 points closed here: 8 (stores have an owner and a contract), 9 in part (refusals in C21, C24, C32; the mode in C13; progress in E4 and E5; E1 install progress is not yet named), 13 in part (E5 refuses below depth 3).
+1. 6.1 corrected the 4.1 and 5.5 data in eight places (see the decisions above). The contracts carry the corrections; `ch4/functions.json` and `ch5/measure.json` are not edited, so the tools still read the old flows.
+2. Depth is the agent's call: E3 Guidance and E7 Test selection are thin. E3's load ledger differs per harness (R13).
+3. The hook guard cannot see inside interpreters. Where no OS sandbox exists (Claude Code on native Windows), such writes are unguarded and logged (R8 stays).
+4. Not tried: the sandbox setting syntax and the Copilot hook payloads (Gate 5 points 3 and 14).
+5. Gate 5 points closed here: 8 (stores have an owner and a contract), 9 in part (refusals in C21, C24, C32; the mode in C13; progress in E4 and E5; E1 install progress is not yet named), 13 in part (E5 refuses below depth 3).
 
 Effort (this session, main agent only, no sub-agents): method talk 62 calls, 74,823 output tokens; run 33 calls, 49,502 output tokens up to the gate preparation.
 '''

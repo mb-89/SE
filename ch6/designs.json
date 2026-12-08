@@ -5,7 +5,6 @@
    "why_depth": "Wraps a bought part (APM) and the system package managers; no own algorithm.",
    "offers": [
     "C01",
-    "C12",
     "C21",
     "C22",
     "C23"
@@ -15,7 +14,9 @@
     "C13",
     "C36",
     "C38",
-    "C39"
+    "C39",
+    "C41",
+    "C43"
    ],
    "owns": [
     "apm.yml",
@@ -23,7 +24,10 @@
     "install/"
    ],
    "constraints": [
-    "Medium: the APM manifest plus a short install script per OS (winget on Windows, apt on Linux); `se install`, `se upgrade`, `se uninstall` in Go, inside the one `se` binary (the system language: one file per OS to install, starts in milliseconds at each hook call)",
+    "Medium: the APM manifest plus the RUNME script per OS (winget on Windows, apt on Linux), which also removes one component or, with `--uninstall`, all of them (Q17); `se install` and `se upgrade` in Go, inside the one `se` binary (the system language: one file per OS to install, starts in milliseconds at each hook call)",
+    "Sources (IF2): only winget or apt, and tools installed from there (C22); no Scoop, no crates.io",
+    "Sandbox (K5.21): writes the harness sandbox settings: Claude Code `sandbox` in `.claude/settings.json` (writes allowed in the working folder and the tool caches under the home folder: Go, uv, npm); on native Windows, where Claude Code has none, the hook guard alone (E6)",
+    "Progress: a line at least once a minute during install, upgrade and removal (Q15)",
     "Budget (Q2): dependencies 3 min, APM install and register 1 min, reserve 1 min",
     "Bought part: APM 0.39.4 (DEC2 tripwire: manifest change or lost hook output for one harness)",
     "Sources: only the allowlist of C22 (Q7)",
@@ -33,19 +37,20 @@
    "not_done": [
     "Does not write the project state or the settings (E2)",
     "Does not change the installation from a retro (E9 proposes; a release delivers)",
-    "Measures no machine factor (K1.12; C12 removed)"
+    "Measures no machine factor (K1.12; CR-4)"
    ],
    "covers": {
     "F1": "C21 install line; dependencies by winget or apt, then APM, then a session start hint",
     "F3": "C21 upgrade: skip, install, upgrade after confirm",
-    "F17": "C21 uninstall: APM uninstall plus the OS packages SE alone installed",
-    "F18": "C01 the lock holds the SE version; `se version`",
-    "F20": "gap: K1.12 drops the machine factor (Gate 5 point 6); decide F20 in chapter 3",
+    "F17": "C21 `RUNME --uninstall`: APM uninstall plus the OS packages SE alone installed",
     "IF1": "C23 APM targets claude and copilot",
-    "IF2": "winget and apt in the install script",
+    "F18": "an upgrade (C21) moves the project to the new version; E2 records it in the `SE-Version:` trailer (C02)",
+    "IF2": "C22: only winget or apt, and tools installed from there",
+    "Q17": "C21: RUNME removes one component or all; a removal that breaks a user names both",
+    "Q15": "progress lines from RUNME and `se install`",
     "Q12": "constraint: the install script and `se` run on Windows 11 and Ubuntu LTS",
     "Q16": "confirm before writing harness settings",
-    "Q6": "gap: no migration of project data is designed; the formats that need it have no version yet (Gate 6 points 4 and 5)",
+    "Q6": "gap: no migration (a later release, CR-4) of project data; every stored format carries a version (C41), so a newer format is refused, not misread",
     "Q7": "C22 allowlist and lock hashes",
     "Q2": "dependencies 3 min + APM install and register 1 min + reserve 1 min = 5 min",
     "Q13": "C23: one manifest, both harness formats",
@@ -68,7 +73,9 @@
     "C26",
     "C33",
     "C34",
-    "C35"
+    "C35",
+    "C41",
+    "C42"
    ],
    "uses": [
     "C01",
@@ -78,7 +85,8 @@
     "C36",
     "C37",
     "C39",
-    "C40"
+    "C40",
+    "C43"
    ],
    "owns": [
     "process/",
@@ -97,7 +105,7 @@
     "Does not run steps (E4)",
     "Does not land on the default branch (E8)"
    ],
-   "principle": "No state file. Each step ends with a checkpoint commit carrying `SE-Step:` and `SE-Version:` trailers. State = the set of steps with a trailer. The next step = the first step in the process model whose inputs are all done. A step is open when files in its owned paths changed after the last checkpoint: that is the resume point after a crash, a compaction or a clear. Before a compaction (the harness PreCompact hook) E2 writes a handover note and checkpoints it. Settings (story 3.1): each element declares its settings with a default; the project layer is the marker file `se.toml`; the chat layer is `.se/sessions/<session id>.toml`, ignored by Git and kept for the rest of that chat (a session is one chat). A read resolves chat over project over default and returns the scope too. Only the person changes a setting: the prompt-hook adapter applies a change only from a typed-command event (UserPromptExpansion in Claude Code; userPromptSubmitted in Copilot). `se config` offers no `set` to a tool call, and the hook guard refuses the forms it can read. SE guards against mistakes, not malice: the agent is told not to change settings; what slips past is logged, and the retro sees it. No setting is locked. A change is logged with the file's hash (C06); a project change is also committed with who, when and why. An uncommitted change that `se config` did not log (compared with HEAD and the log) raises a critical finding and skips that layer; a pull of a committed `se.toml` is not flagged. When the chat file is gone after a restart of the machine, E2 rebuilds it from the chat's own `/se-config` commands in the transcript. A release reads the project layer and the defaults only; a landing names the chat settings in force. Feed forward (story 3.2): a change request is a file in `docs/changes/`; its suspects are the items that trace to a changed item, following only what a suspect function makes and what a person gives it; requirements of a changed use case are \"check only\" and are not followed down.",
+   "principle": "No state file. Each step ends with a checkpoint commit carrying `SE-Step:` and `SE-Version:` trailers. State = the set of steps with a trailer. The next step = the first step in the process model whose inputs are all done. A step is open when files in its owned paths changed after the last checkpoint: that is the resume point after a crash, a compaction or a clear. Before a compaction (the harness PreCompact hook) and at a clear (SessionEnd with reason `clear`) E2 writes a handover note and checkpoints it. The step graph is one file, the process model (C42); E4 reads it. Settings (story 3.1): each element declares its settings with a default; the project layer is the marker file `se.toml`; the chat layer is `.se/sessions/<session id>.toml`, ignored by Git and kept for the rest of that chat (a session is one chat). A read resolves chat over project over default and returns the scope too. Only the person changes a setting: the prompt-hook adapter applies a change only from a typed-command event (UserPromptExpansion in Claude Code; userPromptSubmitted in Copilot). `se config` offers no `set` to a tool call, and the hook guard refuses the forms it can read. SE guards against mistakes, not malice: the agent is told not to change settings; what slips past is logged, and the retro sees it. No setting is locked. A change is logged with the file's hash (C06); a project change is also committed with who, when and why. An uncommitted change that `se config` did not log (compared with HEAD and the log) raises a critical finding and skips that layer; a pull of a committed `se.toml` is not flagged. When the chat file is gone after a restart of the machine, E2 rebuilds it from the chat's own `/se-config` commands in the transcript. A release reads the project layer and the defaults only; a landing names the chat settings in force. Feed forward (story 3.2): a change request is a file in `docs/changes/`; its suspects are the items that trace to a changed item, following only what a suspect function makes and what a person gives it; requirements of a changed use case are \"check only\" and are not followed down.",
    "behaviour": [
     "session start -> mode, state, next step in at most 5 s (C25)",
     "\"what next?\" -> one proposal, or \"done\" when nothing is ready (F7)",
@@ -110,7 +118,11 @@
     "a chat file edited outside `se config` -> critical finding; the chat layer is skipped",
     "release in a chat with overrides -> the release ignores them and runs the checks again",
     "a project setting changed -> committed; listed at each session start",
-    "an idea for an earlier chapter -> change request kept; the current step goes on; the next-step proposal offers to feed it forward"
+    "an idea for an earlier chapter -> change request kept; the current step goes on; the next-step proposal offers to feed it forward",
+    "a clear -> handover written and checkpointed (F5)",
+    "`se new <name>` -> a repository with `se.toml`, `.gitignore` (C41) and a first checkpoint (F4)",
+    "`se` cannot run in a hook -> the call passes with a critical notice; landing and release refuse until SE runs (C25)",
+    "a stored file in a newer format -> refused with the remedy (C41)"
    ],
    "alternatives": [
     "A state file (K2.4): faster to read, but it drifts from the history; kept as the DEC3 fallback (a derived view).",
@@ -125,7 +137,8 @@
     "F1": "C24 starts the session after the install",
     "F2": "C24 identity",
     "F4": "C02 creates the repository for a new problem",
-    "F5": "checkpoint per step, handover before compaction, push at every gate (C26)",
+    "F5": "checkpoint per step, handover before a compaction or a clear, push at every gate (C26)",
+    "F18": "C02: the `SE-Version:` trailer on every checkpoint records the SE version in the project",
     "F6": "C25 session start reads state and the last handover",
     "F7": "C03 next step from the process model",
     "F13": "C13 foreign mode; C14 house rules first",
@@ -158,7 +171,10 @@
     "C03",
     "C04",
     "C13",
-    "C36"
+    "C36",
+    "C41",
+    "C43",
+    "C42"
    ],
    "owns": [
     "skills/",
@@ -172,7 +188,9 @@
     "Medium: Markdown with frontmatter (why, source); `se explain`, `se decide`, `se correct` in Go, inside the one `se` binary (the system language: one file per OS to install, starts in milliseconds at each hook call)",
     "Budget: load the step guidance 5 s (Q1, Q2)",
     "Format: Agent Skills, AGENTS.md, MADR 4.0; no harness-specific text in a note (Q13 fitness test)",
-    "Load ledger from the Claude Code InstructionsLoaded hook and the VS Code Diagnostics view; where neither exists, from C15 (what the step asked for)"
+    "Load ledger from the Claude Code InstructionsLoaded hook and the VS Code Diagnostics view; where neither exists, from C15 (what the step asked for)",
+    "Guidance binding: each note and decision (C07) carries the tags of its steps; C15 gives a step its notes and decisions; a note is sent once per ledger, and the ledger resets at a compaction and a clear; each template states its size in lines",
+    "AGENTS.md holds the line \"Run `se state` first in each session\" (C14, C25)"
    ],
    "not_done": [
     "Does not enforce a rule (E6 does; E3 proposes the check for a correction)",
@@ -192,7 +210,8 @@
    "depth": "full",
    "why_depth": "The registry schema is what every component declares; changing it later touches every component.",
    "offers": [
-    "C28"
+    "C28",
+    "C43"
    ],
    "uses": [
     "C01",
@@ -206,7 +225,9 @@
     "C18",
     "C19",
     "C20",
-    "C36"
+    "C42",
+    "C36",
+    "C41"
    ],
    "owns": [
     "registry/",
@@ -225,7 +246,7 @@
     "Does not do a step's work itself (the agent or a worker does; E5)",
     "Does not check or test (E6, E7)"
    ],
-   "principle": "A component declares name, kind (step or tool), group, help, inputs, outputs and needs. One generator writes the CLI, the task targets (steps as build targets), the skill index and the MCP tools from it. A step target reruns only when the hash of its input names and contents changed; a scaffold writes the frame of its outputs before the agent fills it.",
+   "principle": "Steps come from the process model (C42); the registry adds the tools. A component declares name, kind (step or tool), group, help, inputs, outputs and needs. One generator writes the CLI, the task targets (steps as build targets), the skill index and the MCP tools from it. A step target reruns only when the hash of its input names and contents changed; a scaffold writes the frame of its outputs before the agent fills it.",
    "behaviour": [
     "`se --list` -> every step and tool, one line each",
     "`se 6.1` with unchanged inputs -> \"up to date\"",
@@ -252,7 +273,7 @@
     "Q1": "frequent work as tools",
     "Q15": "progress lines",
     "Q17": "generated from the registry",
-    "Q5": "C28 cause and remedy",
+    "Q5": "C43: one form of cause and remedy for every element",
     "Q14": "C06 one line per command",
     "C8": "reaches the outside only through its I/O modules (C36); takes them as arguments"
    }
@@ -267,7 +288,9 @@
     "C02",
     "C04",
     "C36",
-    "C37"
+    "C37",
+    "C41",
+    "C43"
    ],
    "owns": [
     "agents/"
@@ -276,7 +299,9 @@
     "Medium: agent definition files (Markdown) written to both harnesses by APM",
     "Spawn depth 3 needed; refused before the start when lower (A12)",
     "At most one integrator and under it at most `work.max_workers` workers at a time (C3; default 1, read through C04)",
-    "The worker reports progress at least once a minute where the harness allows it (Q15, R14)"
+    "The worker reports progress at least once a minute where the harness allows it (Q15, R14)",
+    "Agent files: SE agent, integrator, worker, reviewer, the release agent `se-release` (C32) and the prose reviewer `se-prose-review` (F32)",
+    "Escalation: one fix of its own per worker, then one level up per failure (C20); no harness feature that hides a pass or a refusal from the log"
    ],
    "not_done": [
     "Does not choose the work (E4 writes the order)",
@@ -310,7 +335,10 @@
     "C36",
     "C37",
     "C38",
-    "C39"
+    "C39",
+    "C41",
+    "C43",
+    "C42"
    ],
    "owns": [
     "checks/",
@@ -336,8 +364,11 @@
     "`git push --no-verify` -> refuse, remedy `se land` (A8)",
     "a write to `se.toml` or `.se/sessions/` outside `se config` -> refuse",
     "`se config set` from a tool call -> refuse, with the chat command for the person",
-    "a prose file changed -> Vale in the background, warnings as findings (F32)",
-    "error findings or findings above the baseline -> landing refused (C18)",
+    "a prose file changed -> Vale and the word rules in the background; each break at its rule's severity, warning for now (F32)",
+    "an error or critical finding open -> landing refused (C18); warnings are read only at release",
+    "a direct test command (`go test`, `pytest`) -> warn or refuse as `step.test.manual` sets, naming `se test` (F28, F29)",
+    "`rule.all.on = false` -> every check silent; logged once (F11)",
+    "each refusal -> logged with its rule (the retro counts false refusals)",
     "a rule set off or lower in C04 -> the check stays silent or reports at that level",
     "an entry of a module's block list used outside that module -> error finding naming the module that owns it (F38)"
    ],
@@ -353,9 +384,9 @@
    "covers": {
     "F10": "monitors in the background (hooks, Vale) without agent turns",
     "F14": "C13: no monitors without the marker",
-    "F28": "a hand-started step a tool replaces -> a finding at the level its setting gives (C04)",
+    "F28": "C29: the map of replaced commands; `step.<id>.manual` sets allow with a warning or refuse (C04)",
     "F31": "C30 trace through contextgit",
-    "F32": "Vale on prose in the background",
+    "F32": "tool part: Vale and the word rules in the background; judgment part: one prose review agent (E5 `se-prose-review`) reads all prose together at the end of the implementation step; each rule has a severity, warning for now",
     "F8": "a gap between a step's output and its template is a finding (C05)",
     "Q14": "each finding logged through C06",
     "Q1": "hook 0.2 s per call, Vale 1 s per changed file, trace check 2 s (constraints)",
@@ -382,7 +413,9 @@
     "C36",
     "C37",
     "C38",
-    "C40"
+    "C40",
+    "C41",
+    "C43"
    ],
    "owns": [
     "testsel/",
@@ -392,17 +425,20 @@
     "Medium: Go, inside the one `se` binary (the system language: one file per OS to install, starts in milliseconds at each hook call); one adapter per language",
     "Budget: selected tests 2 min at landing (Q2); SE's own suite: 11 s per element, 10 s reserve (Q11)",
     "Tests need no person, no model, no wall clock (C6): every test but an I/O module's own suite uses the fakes of E10 (C9)",
-    "Background runs only where the setting allows (C04, F30)"
+    "Background runs (F30): when `tests.background` is on, a PostToolUse hook on a changed file starts `se test --changed` in the background; one run at a time; a new change stops the old run; results go to `.se/results/` (C10)"
    ],
    "not_done": [
     "Does not decide whether a change lands (E8)",
     "Does not write findings directly (reports through C05)"
    ],
+   "behaviour": [
+    "a language with no selector -> none of its tests run at landing; a warning names it; the release suite runs them (C19, R4)"
+   ],
    "covers": {
     "C6": "tests without a person, a model or the wall clock",
     "F27": "error finding for an affected test without a pass, and for a flaky test, through C05",
     "F29": "C19 runs only affected tests and keeps results per input hash",
-    "F30": "background runs per their setting (C04)",
+    "F30": "background runs from the PostToolUse hook when `tests.background` is on (C04)",
     "Q1": "only affected tests",
     "Q2": "the selected tests of a change in at most 2 min of the 5 min landing",
     "Q11": "11 s per element, 10 elements, 10 s reserve",
@@ -428,16 +464,18 @@
     "C19",
     "C36",
     "C37",
-    "C38"
+    "C38",
+    "C41",
+    "C43"
    ],
    "owns": [
     "land/",
     "lefthook.yml",
-    "cog.toml",
+    "cliff.toml",
     ".se/releases/"
    ],
    "constraints": [
-    "Medium: Go, inside the one `se` binary (the system language: one file per OS to install, starts in milliseconds at each hook call); lefthook pre-push, cocogitto for tags",
+    "Medium: Go, inside the one `se` binary (the system language: one file per OS to install, starts in milliseconds at each hook call); lefthook pre-push, git-cliff for the version bump and the changelog (K7.5; cocogitto needs crates.io, IF2)",
     "Budget: merge, gate and push 1 min of the 5 min landing (Q2)",
     "Every gate check runs locally, no hosted CI (C7)"
    ],
@@ -445,14 +483,14 @@
     "Does not run checks or tests itself (asks E6 and E7)",
     "Does not start retros (E9 counts landings)"
    ],
-   "principle": "Not rocket science, run locally: merge the default branch into a temporary tree first, then check that merged tree (E6, changed files against main), run its affected tests (E7), compare the open findings with the baseline, and only then fast-forward main to exactly that tree and push. A refusal leaves main untouched. The release runs in its own new chat with the release agent, so it reads the project settings and the defaults only (never a chat setting), asks E6 to run the checks again on the release tree with those settings, checks the release suite, lists the landings made under chat settings, lists every project setting off its default and the open high risks, asks the person, and tags. A landing names the chat settings in force in its merge commit.",
+   "principle": "Not rocket science, run locally: merge the default branch into a temporary tree first, then check that merged tree (E6, changed files against main), run its affected tests (E7), refuse on any open error or critical finding (warnings are not read), and only then fast-forward main to exactly that tree and push. A refusal leaves main untouched. The release runs in its own new chat with the release agent (E5 `se-release`), so it reads the project settings and the defaults only (never a chat setting), asks E6 to run the checks again on the release tree with those settings, checks the release suite, lists the landings made under chat settings, lists every project setting off its default and the open high risks, asks the person, and tags. A landing names the chat settings in force in its merge commit.",
    "behaviour": [
     "clean -> landed",
     "own error finding -> refused (F26)",
     "merge breaks a test -> refused (the merged tree is tested)",
-    "merge adds a finding -> refused",
+    "merge adds an error finding -> refused",
+    "open warnings only -> landed (warnings are read at release)",
     "conflict -> refused before any check runs",
-    "findings above the baseline -> refused",
     "foreign project -> refused",
     "release with an open warning or worse -> no tag (F16)",
     "a rule switched off in a chat and a violation landed -> the release runs the checks again with project settings, finds it, and gives no tag",
@@ -494,7 +532,9 @@
     "C36",
     "C37",
     "C39",
-    "C40"
+    "C40",
+    "C41",
+    "C43"
    ],
    "owns": [
     "learn/",
@@ -518,7 +558,7 @@
    "principle": "From each finished agent log: steps, times, commands, tokens. The miner normalizes each tool call to its verb (the tool, the command and its first argument, paths masked) and counts repeated sequences of 3 to 5 calls; a sequence seen at least 3 times is a tool proposal. A retro runs after every 20th landing, an overhaul after every third retro; each proposes removals as well as additions.",
    "behaviour": [
     "agent finishes -> step costs in step.log (F21)",
-    "20th landing -> retro report (F22)",
+    "every `learn.retro_every`-th landing (default 20) -> retro report (F22): leftover worktrees and branches removed, RAID conditions with code run, debts with their repayment, refusals counted and sampled, \"Anything else?\" last",
     "repeated sequence -> tool proposal with its count (F23)",
     "accepted -> built as a project component through the normal steps; used from then on (F24)",
     "third retro -> overhaul list of what to switch off (F25)",
@@ -535,7 +575,7 @@
    "covers": {
     "C5": "the miner and the log are deterministic",
     "F21": "step costs from each agent log",
-    "F22": "retro after every 20th landing",
+    "F22": "retro after every `learn.retro_every`-th landing, with the parts of C31",
     "F23": "tool proposal from repeated sequences",
     "F24": "accepted proposal built as a project component and used from then on",
     "F25": "overhaul after every third retro",
@@ -574,6 +614,7 @@
     "a program nobody taught the fake -> \"not taught: <command>\"; a test cannot pass by accident",
     "an I/O module changed -> its suite runs against the real module before the landing; until it passes, F39 reports the fake",
     "a push -> tested against a local bare repository; the fake remote can be told to refuse",
+    "a worktree or branch removed -> gone from the fake and the real repository (C37)",
     "the clock fake -> time moves only when the test moves it; no test sleeps",
     "an `os/exec` import outside E10 -> error finding from E6 with the module that owns it (F38)"
    ],
