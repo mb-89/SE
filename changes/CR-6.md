@@ -15,6 +15,7 @@ State: decided by the integrator during the unattended build (8.4); open to the 
 | E8 | notes | C03 | `open` in `se state --json` is a list when more than one step is open. |
 | E9 | f7 | C31, C39 | A retro reads every chat of the project since the last retro. `harness.transcripts(since)`; Claude Code finds them through the event's `transcript_path` or the harness project folder of the repository. |
 | E10 | f15 | ch7 | Test defects: a case sets the chat through the product's own path (the SessionStart hook and `CLAUDE_ENV_FILE`), not `SE_CHAT_ID` directly; hook cases with absolute `file_path` as Claude Code sends it; a case with a transcript. |
+| E11 | fix-D | C36, C39 | `files.update` (locked change, atomic writes), `files.rel`; `harness.set_caller` writes the chat id at session start; with no `CLAUDE_ENV_FILE` the session start warns. |
 
 ## Ripple
 | Chapter | Change |

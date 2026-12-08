@@ -139,6 +139,40 @@
  {
   "id": "C39.u6",
   "source": "C39 use 6",
+  "text": "harness.set_caller(chat)  ->  at session start, `export SE_CHAT_ID=<chat>` into the file `CLAUDE_ENV_FILE` names; with no such file the session start warns that the agent's calls count as the person's (CR-6)",
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E10"
+  ],
+  "kind": "api",
+  "wave": 3,
+  "setup": [
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "hook": "SessionStart",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "SessionStart",
+    "source": "startup"
+   }
+  },
+  "want": {
+   "exit": 0,
+   "stderr_contains": [
+    "se: warning: ",
+    "CLAUDE_ENV_FILE"
+   ]
+  },
+  "status": "ready",
+  "note": "No chat step, so the runner gives no CLAUDE_ENV_FILE. The writing of SE_CHAT_ID itself is checked by every case with a chat step (runner_test.go reads the file) and by the C39 harness suite."
+ },
+ {
+  "id": "C39.u7",
+  "source": "C39 use 7",
   "text": "harness.transcripts(since)  ->  every chat of the project since that time. Claude Code: the folder of the event's `transcript_path`, or the harness project folder of the repository (CR-6)",
   "level": "contract",
   "reqs": [],
@@ -154,8 +188,8 @@
   "note": "Checked by the C39 harness contract suite (se/internal/io/harness/contract_test.go), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it. Finding: the Harness interface has no transcripts(since) yet and the suite has no case (CR-6 E9); the cases to add: two transcripts in the harness project folder of the repository, one older than since, give only the newer; with an event, the folder of its transcript_path is read. Seen from se: C31.e2 (needs the runner's transcript step)."
  },
  {
-  "id": "C39.u7",
-  "source": "C39 use 7",
+  "id": "C39.u8",
+  "source": "C39 use 8",
   "text": "harness.spawn_depth()  ->  3 (Claude Code `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH`, unset counts as 1; Copilot CLI 4 by default) (CR-5)",
   "level": "contract",
   "reqs": [],
@@ -171,8 +205,8 @@
   "note": "Checked by the C39 harness contract suite (se/internal/io/harness/contract_test.go), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it. Finding: the Harness interface has no spawn_depth() yet and the suite has no case (CR-5 D6); the case to add: 3 from CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH=3, 1 when unset (Claude Code), 4 by default (Copilot). Seen from se: C20.e1 (depth 1) and C20.e2 (not set)."
  },
  {
-  "id": "C39.u8",
-  "source": "C39 use 8",
+  "id": "C39.u9",
+  "source": "C39 use 9",
   "text": "Every event carries the working folder of the call (`cwd`) (CR-5)",
   "level": "contract",
   "reqs": [],
@@ -188,8 +222,8 @@
   "note": "Checked by the C39 harness contract suite (se/internal/io/harness/contract_test.go, on the recorded events in se/tests/events/claude, which carry cwd), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it. Finding: an Event has no cwd yet (CR-5 D13). Not ready from se: a case would name an absolute file_path under the event's cwd, and the table cannot name the real-mode temp folder."
  },
  {
-  "id": "C39.u9",
-  "source": "C39 use 9",
+  "id": "C39.u10",
+  "source": "C39 use 10",
   "text": "Fake: the events recorded in wave 0 (`se/tests/events/`), one file per dialect and event",
   "level": "contract",
   "reqs": [],

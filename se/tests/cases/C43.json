@@ -251,6 +251,44 @@
   "note": "The Claude Code half: exit 2 and the C43 line on stderr, with the text of C29 use 2. The findings half after a tool call is C29.u6; the Copilot deny answer waits for wave 0 on the person's machine."
  },
  {
+  "id": "C43.u7",
+  "source": "C43 use 7",
+  "text": "The stand-in before the build: \"se: not implemented: <command>\", exit 3 (chapter 7)",
+  "level": "contract",
+  "reqs": [
+   "Q5"
+  ],
+  "needs": [
+   "E4"
+  ],
+  "kind": "api",
+  "wave": 5,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "manual",
+  "note": "Holds only before the build, and every ready case checks it there: in red mode (SE_RED=1) a case is red for the right reason only when the answer is exit 3 with \"se: not implemented\" (7.4). After the build no command answers it."
+ },
+ {
+  "id": "C43.e1",
+  "source": "C43 error 1",
+  "text": "A refusal without a remedy -> a defect: a contract-suite case fails (C9)",
+  "level": "contract",
+  "reqs": [
+   "Q5"
+  ],
+  "needs": [
+   "E4"
+  ],
+  "kind": "api",
+  "wave": 5,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "manual",
+  "note": "Inspection of the case tables: each ready case of a refusal checks \"; remedy: \" on stderr (C9), so a refusal without a remedy fails its case. A person checks the tables at the 7.2 review."
+ },
+ {
   "id": "C43.a1",
   "source": "C43 use 6 (CR-6 E10)",
   "text": "After an Edit tool call with an absolute file_path inside the repository: the findings go to the agent as additional context",
@@ -311,43 +349,5 @@
   "status": "ready",
   "added": true,
   "note": "A change file (C41: change/1) with no format line gives se-002 (error, CR-6 E3) with its remedy, in the Claude Code form for a tool event (C43 use 6). file_path is absolute, as Claude Code sends it: {root} stands for the case's folder (the event's cwd). The runner does not replace {root} yet (CR-6 E10); until it does, the path is not inside the repository."
- },
- {
-  "id": "C43.u7",
-  "source": "C43 use 7",
-  "text": "The stand-in before the build: \"se: not implemented: <command>\", exit 3 (chapter 7)",
-  "level": "contract",
-  "reqs": [
-   "Q5"
-  ],
-  "needs": [
-   "E4"
-  ],
-  "kind": "api",
-  "wave": 5,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "manual",
-  "note": "Holds only before the build, and every ready case checks it there: in red mode (SE_RED=1) a case is red for the right reason only when the answer is exit 3 with \"se: not implemented\" (7.4). After the build no command answers it."
- },
- {
-  "id": "C43.e1",
-  "source": "C43 error 1",
-  "text": "A refusal without a remedy -> a defect: a contract-suite case fails (C9)",
-  "level": "contract",
-  "reqs": [
-   "Q5"
-  ],
-  "needs": [
-   "E4"
-  ],
-  "kind": "api",
-  "wave": 5,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "manual",
-  "note": "Inspection of the case tables: each ready case of a refusal checks \"; remedy: \" on stderr (C9), so a refusal without a remedy fails its case. A person checks the tables at the 7.2 review."
  }
 ]
