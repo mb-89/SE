@@ -56,39 +56,50 @@
    "offers": [
     "C02",
     "C03",
+    "C04",
     "C13",
     "C16",
     "C24",
     "C25",
-    "C26"
+    "C26",
+    "C33",
+    "C34",
+    "C35"
    ],
    "uses": [
     "C01",
+    "C06",
     "C14",
     "C15"
    ],
    "owns": [
     "process/",
-    ".se/project"
+    "se.toml",
+    ".se/sessions/",
+    "docs/changes/"
    ],
    "constraints": [
     "Medium: Go, inside the one `se` binary (Gate 5: Go for fixed tools); the process model is a data file in `process/`",
     "Budget: checkpoint commit 1 s (Q1); read state and the process model 5 s (Q2 next step)",
-    "Every write asks C13 first; in a foreign project E2 commits nothing (R5)"
+    "Every write asks C13 first; in a foreign project E2 commits nothing (R5)",
+    "Budget: read one setting through all layers within the hook budget (0.2 s, Q1); show all settings 1 s"
    ],
    "not_done": [
     "Does not choose guidance (E3)",
     "Does not run steps (E4)",
     "Does not land on the default branch (E8)"
    ],
-   "principle": "No state file. Each step ends with a checkpoint commit carrying `SE-Step:` and `SE-Version:` trailers. State = the set of steps with a trailer. The next step = the first step in the process model whose inputs are all done. A step is open when files in its owned paths changed after the last checkpoint: that is the resume point after a crash, a compaction or a clear. Before a compaction (the harness PreCompact hook) E2 writes a handover note and checkpoints it.",
+   "principle": "No state file. Each step ends with a checkpoint commit carrying `SE-Step:` and `SE-Version:` trailers. State = the set of steps with a trailer. The next step = the first step in the process model whose inputs are all done. A step is open when files in its owned paths changed after the last checkpoint: that is the resume point after a crash, a compaction or a clear. Before a compaction (the harness PreCompact hook) E2 writes a handover note and checkpoints it. Settings (story 3.1): each element declares its settings with a default; the project layer is the marker file `se.toml`; the session layer is `.se/sessions/<session id>.toml`, ignored by Git and valid only while that session is current. A read resolves session over project over default and returns the scope too. A change is logged (C06); a project change is also committed with who, when and why; a lower level needs the person's yes. Feed forward (story 3.2): a change request is a file in `docs/changes/`; its suspects are the items that trace to a changed item, following only what a suspect function makes and what a person gives it; requirements of a changed use case are \"check only\" and are not followed down.",
    "behaviour": [
     "session start -> mode, state, next step in at most 5 s (C25)",
     "\"what next?\" -> one proposal, or \"done\" when nothing is ready (F7)",
     "crash in a step -> resume on that step with its changed files listed",
     "a repeatable step (notes) can be done again; it never blocks the order",
     "foreign project -> state from nothing, no commits, house rules first (F13)",
-    "push refused -> checkpoint stays local, `se state` says \"not pushed\""
+    "push refused -> checkpoint stays local, `se state` says \"not pushed\"",
+    "a setting changed for the session -> applies at once; gone at the next session",
+    "a project setting changed -> committed; listed at each session start",
+    "an idea for an earlier chapter -> change request kept; the current step goes on; the next-step proposal offers to feed it forward"
    ],
    "alternatives": [
     "A state file (K2.4): faster to read, but it drifts from the history; kept as the DEC3 fallback (a derived view).",
@@ -96,7 +107,7 @@
    ],
    "evidence": {
     "file": "ch6/evidence/e2_state.py",
-    "result": "Iteration 1 (first step in model order not done) proposed a step whose inputs were not done; iteration 2 uses inputs-done order and finds the open step from changed owned files. Iteration 3 (Gate 6) switched on the empty-repository case: it failed, and now no commits means no steps done. State after 300 commits: 0.014 s (budget 5 s). Learned: the process model needs repeatable steps; rework, squash and rebase are not covered yet (Gate 6 point 15)."
+    "result": "Iteration 1 (first step in model order not done) proposed a step whose inputs were not done; iteration 2 uses inputs-done order and finds the open step from changed owned files. Iteration 3 (Gate 6) switched on the empty-repository case: it failed, and now no commits means no steps done. State after 300 commits: 0.014 s (budget 5 s). Learned: the process model needs repeatable steps; rework, squash and rebase are not covered yet (Gate 6 point 15). Second sketch, `ch6/evidence/e2_suspects.py`, on this book's own data for the 3.1 and 3.2 change: iteration 1 (every flow of a suspect function, and every requirement of a changed use case) marked 42 options and 18 contracts; iteration 2 (outputs and person inputs only; use-case neighbours as check only) marked 1 function, 3 options, 1 element, 2 contracts, 1 design, and named F35 to F37 as not reached until 4.1 had a function for them. Learned: the rule for following a store decides whether suspects are useful or noise."
    },
    "covers": {
     "F1": "C24 starts the session after the install",
@@ -110,7 +121,12 @@
     "F19": "C24 dispatcher session answers within 1 minute while workers run",
     "Q1": "checkpoint 1 s",
     "Q2": "state and model 5 s",
-    "Q3": "C13 one owner of the mode; every writer asks it"
+    "Q3": "C13 one owner of the mode; every writer asks it",
+    "F11": "C33 and C04: change at once per scope; logged; a project change committed with who, when and why; listed at session start",
+    "F12": "C04: a lower level or a rule off only with the person's yes",
+    "F35": "C04: session over project over default; each element declares its defaults",
+    "F36": "C33 show: each setting off its default, with its scope",
+    "F37": "C34 and C35: change request kept at once; suspects from the traces; gates with delta review or tools only; unreached chapters named"
    }
   },
   "E3 Guidance": {
@@ -257,7 +273,6 @@
    "depth": "full",
    "why_depth": "The write guard decides what an agent may do; a weak guard found after the build is the biggest risk (R8, Gate 5 point 1).",
    "offers": [
-    "C04",
     "C05",
     "C17",
     "C29",
@@ -266,6 +281,7 @@
    "uses": [
     "C01",
     "C02",
+    "C04",
     "C06",
     "C08",
     "C13"
@@ -274,14 +290,13 @@
     "checks/",
     "hooks/",
     "styles/",
-    "se.toml",
     ".se/findings.json"
    ],
    "constraints": [
     "Medium: Go, inside the one `se` binary (Gate 5: Go for fixed tools); one hook adapter per harness dialect",
     "Budget: hook per tool call 0.2 s, Vale on a changed file 1 s, trace check 2 s (Q1); checks on a change 1 min (Q2 land)",
     "Bought parts: Vale 3.x, contextgit (DEC6 tripwire: it cannot report what traces to nothing), the harness OS sandboxes",
-    "Severity per rule: info, warning, error; critical only for SE's own failures (F10). Changes only on the person's confirm (K5.9, F12)"
+    "Severity per rule: info, warning, error; critical only for SE's own failures (F10). Each rule declares its default level; the level in force comes from C04 (story 3.1)"
    ],
    "not_done": [
     "Does not land or refuse a landing itself (E8 asks it)",
@@ -295,7 +310,7 @@
     "`git push --no-verify` -> refuse, remedy `se land` (A8)",
     "a prose file changed -> Vale in the background, warnings as findings (F32)",
     "error findings or findings above the baseline -> landing refused (C18)",
-    "`se rule off X` -> confirm, then config"
+    "a rule set off or lower in C04 -> the check stays silent or reports at that level"
    ],
    "alternatives": [
     "Hook only (no sandbox): rejected at Gate 5; it cannot see inside interpreters, as the evidence shows.",
@@ -308,8 +323,6 @@
    },
    "covers": {
     "F10": "monitors in the background (hooks, Vale) without agent turns",
-    "F11": "C30 switch off on request, with confirm",
-    "F12": "only the person switches a rule off",
     "F14": "C13: no monitors without the marker",
     "F28": "a hand-started step a tool replaces -> warn or refuse per se.toml",
     "F31": "C30 trace through contextgit",
@@ -318,7 +331,7 @@
     "Q14": "each finding logged through C06",
     "Q1": "hook 0.2 s per call, Vale 1 s per changed file, trace check 2 s (constraints)",
     "Q2": "checks 1 min at landing",
-    "Q10": "severity per rule in one config",
+    "Q10": "one rule removed through its setting (C04) changes no other rule or tool",
     "Q3": "foreign mode refuses every write",
     "Q5": "each finding names its remedy",
     "Q16": "sandbox first, hook guard second"
@@ -415,7 +428,7 @@
     "F15": "C32 release suite in the background",
     "F16": "C32 tag only after the confirm with no open warning",
     "F26": "C18 refuse while an error finding is open",
-    "Q9": "C32 the release record lists the switched-off rules",
+    "Q9": "C32 the release record lists every project setting off its default (C04)",
     "Q2": "merge, gate and push in at most 1 min of the 5 min landing"
    }
   },

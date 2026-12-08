@@ -67,11 +67,11 @@ In [[5.4-records]]; DEC2 to DEC9 go to the RAID register.
 | Element | Options | Functions | Crossing flows | Depth | Driver |
 |---|---|---|---|---|---|
 | E1 Installer | K1.1, K1.2, K1.3, K1.12, K1.14 | f01, f02, f03, f04, f08 | installation, perf-factor, repo, state | 0.42 | change rate: install changes with harness releases, not with the method |
-| E2 Session and state | K2.2, K2.9, K2.10, K2.11, K2.5, K2.12 | f05, f06, f07, f09, f10, f11, f18 | house-rules, installation, mode, repo, state, step-done | 0.47 | hides one decision: where state lives (repository, checkpoint commits). Moves: f08 to E1 (the APM lock pins the version), f16 to E4 (the step runner); f11 stays here (next step from the process model); f06 Tell the project mode from E3 (5.6 walk: one owner of the mode) |
+| E2 Session and state | K2.2, K2.9, K2.10, K2.11, K2.5, K2.12, K5.23, K5.24, K2.20, K2.21 | f05, f06, f07, f09, f10, f11, f18, f27, f37 | config, house-rules, installation, mode, op-log, repo, state, step-done | 0.43 | hides one decision: where state lives (repository, checkpoint commits). Moves: f08 to E1 (the APM lock pins the version), f16 to E4 (the step runner); f11 stays here (next step from the process model); f06 Tell the project mode from E3 (5.6 walk: one owner of the mode); feed forward of stories 3.1 and 3.2 (8 Dec): f27 Change a setting from E6 (the project settings live in the marker file, so the settings and the mode have one owner), f37 Feed a change forward new |
 | E3 Guidance | K3.12, K3.16, K3.18, K3.21, K3.2, K3.5, K3.11, K2.7, K2.13 | f12, f13, f14, f15 | config, decisions, house-rules, installation, mode, step-context | 0.33 | hides one decision: the guidance format (skills, rules, AGENTS.md); moved K2.7 and K2.13 here because both write house rules, which are guidance |
 | E4 Registry and CLI | K4.12, K4.6, K4.11, K4.10 | f16, f19, f36 | decisions, installation, land-q, repo, step-context, step-done, step-output, test-q, work-order, work-result | 0.25 | exchangeable: the component registry generates the CLI and task targets (Q17, F34) |
 | E5 Delegation | K4.2 | f17 | work-order, work-result | 0.5 | split from step work: depends on the harness subagent feature and its depth setting, which change at the harness pace |
-| E6 Checks | K5.17, K5.2, K5.3, K5.9, K5.11, K5.21 | f20, f21, f22, f23, f24, f27 | config, finding, findings, installation, mode, op-log, repo, step-output | 0.5 | tested alone: each check has a deterministic input and finding |
+| E6 Checks | K5.17, K5.2, K5.3, K5.9, K5.11, K5.21 | f20, f21, f22, f23, f24 | config, finding, findings, installation, mode, op-log, repo, step-output | 0.45 | tested alone: each check has a deterministic input and finding. Moves: feed forward of story 3.1 (8 Dec): f27 Change a setting to E2 |
 | E7 Test selection | K6.2, K6.3, K6.5, K6.8, K6.6 | f25, f26 | config, finding, perf-factor, repo, results, test-q, test-set | 0.29 | tested alone; one adapter per language |
 | E8 Land and release | K7.3, K7.4, K7.5, K7.8, K7.10 | f28, f29, f30 | config, finding, findings, installation, land-q, landing, overhaul-due, repo, results, test-set | 0.21 | hides one decision: what lands on main |
 | E9 Learning | K8.13, K8.3, K8.9, K8.11, K8.7 | f31, f32, f33, f34, f35 | config, findings, installation, landing, op-log, overhaul-due, repo | 0.42 | change rate: retro methods change after each retro |
@@ -80,7 +80,7 @@ Loops left: E4 Registry and CLI and E5 Delegation; E7 Test selection and E8 Land
 
 ## 5.6 Allocation and fit
 
-Trace: 34 of 34 functional requirements reach an element through their functions; 16 other requirements also reach through functions; 14 qualities are named on elements:
+Trace: 37 of 37 functional requirements reach an element through their functions; 16 other requirements also reach through functions; 14 qualities are named on elements:
 
 | Req | On | How | Budget |
 |---|---|---|---|

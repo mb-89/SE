@@ -74,3 +74,11 @@ Method questions from the review (no change made):
 - Your doubt about 6.3 gate preparation: the backlog already asks whether the step earns its place. In this run it was the author's self-check against Passes when, and the reviewer repeated it.
 
 Proposed verdict: pass, with point 1 closed as above and the open points carried.
+
+## Verdict, by the person (8 Dec)
+Pass. Point 1 is closed. The open points stay as notes for later chapters and the next passes of 6.1 and 6.2.
+
+Decided with the verdict:
+- A change to how SE behaves is story 3.1 (session or project scope). A change for everyone is a change to SE itself, through its own release.
+- Feeding a late idea forward is story 3.2. A change enters at the earliest chapter it touches and flows down along its traces. Gates become delta gates. A change that touches no requirement, interface, budget or decision skips the outside review.
+- Both are fed forward now, as the first run of 3.2; then chapter 7.

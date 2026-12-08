@@ -158,6 +158,16 @@
    ]
   },
   {
+   "flow": "change-q",
+   "kind": "S",
+   "type": "an idea that belongs to an earlier chapter",
+   "actor": "person",
+   "direction": "in",
+   "elements": [
+    "E2 Session and state"
+   ]
+  },
+  {
    "flow": "cli-cmd",
    "kind": "S",
    "type": "command line call: a step or a tool, with arguments",
@@ -418,6 +428,16 @@
    ]
   },
   {
+   "flow": "settings-report",
+   "kind": "A",
+   "type": "the settings that differ from their defaults, each with its scope",
+   "actor": "person",
+   "direction": "out",
+   "elements": [
+    "E2 Session and state"
+   ]
+  },
+  {
    "flow": "state-report",
    "kind": "S",
    "type": "message: what is done, where work goes on",
@@ -428,13 +448,23 @@
    ]
   },
   {
+   "flow": "suspects",
+   "kind": "A",
+   "type": "the items a change makes suspect, per chapter, and the chapters the traces do not reach",
+   "actor": "person",
+   "direction": "out",
+   "elements": [
+    "E2 Session and state"
+   ]
+  },
+  {
    "flow": "switch-q",
    "kind": "S",
-   "type": "request to switch something off",
+   "type": "request to change a setting, for the session or the project",
    "actor": "person",
    "direction": "in",
    "elements": [
-    "E6 Checks"
+    "E2 Session and state"
    ]
   },
   {
@@ -490,13 +520,22 @@
  ],
  "stores": [
   {
-   "store": "config",
-   "type": "project configuration: rules on or off, refuse or warn per tool, background tests, SE version",
+   "store": "change-requests",
+   "type": "change requests: the idea, the chapter it enters, its suspects and their state",
    "writers": [
-    "E6 Checks"
+    "E2 Session and state"
+   ],
+   "readers": []
+  },
+  {
+   "store": "config",
+   "type": "settings: a default per setting; project settings in the marker file; session settings until the session ends",
+   "writers": [
+    "E2 Session and state"
    ],
    "readers": [
     "E3 Guidance",
+    "E6 Checks",
     "E7 Test selection",
     "E8 Land and release",
     "E9 Learning"
@@ -550,6 +589,7 @@
    "store": "op-log",
    "type": "SE operations and findings, timestamped",
    "writers": [
+    "E2 Session and state",
     "E6 Checks"
    ],
    "readers": [

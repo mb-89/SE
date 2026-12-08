@@ -77,14 +77,14 @@
    ]
   },
   "F11": {
-   "text": "When a person asks to switch off a piece of guidance, a tool, a rule, or every guardrail at once, SE shall:\n- switch it off for the session or the project, as asked\n- record who switched it off, and when, in the project's repository",
+   "text": "When a person asks to change a setting for the session or for the project, SE shall:\n- change it at once, for that scope only\n- record who changed it, when and why: in the operation log, and for the project also in the project's repository\n- list the project's changed settings at each session start\nA setting is: guidance, a tool, a rule or every guardrail at once, switched on or off; the level of a monitor's finding; a value such as a count or a budget.",
    "kind": "Functional, 5a",
    "from": [
     "UC5"
    ]
   },
   "F12": {
-   "text": "SE shall not switch off a rule unless a person asks for it.",
+   "text": "SE shall not switch off a rule, or lower the level of a finding, unless a person asks for it or confirms it.",
    "kind": "Functional, 5b",
    "from": [
     "UC5"
@@ -383,7 +383,7 @@
    ]
   },
   "Q9": {
-   "text": "When SE tags a release, SE shall list in it every rule that is switched off.",
+   "text": "When SE tags a release, SE shall list in it every project setting that differs from its default.",
    "kind": "Security: accountability, 5b",
    "from": [
     "UC5",
@@ -453,6 +453,27 @@
    "kind": "Maintainability: modularity, 5a",
    "from": [
     "Modularity"
+   ]
+  },
+  "F35": {
+   "text": "SE shall give every setting a default, and use a session setting over a project setting over the default.",
+   "kind": "Functional, 5a",
+   "from": [
+    "UC5"
+   ]
+  },
+  "F36": {
+   "text": "When a person asks what is set, SE shall show each setting that differs from its default, with the scope it comes from.",
+   "kind": "Functional, 5a",
+   "from": [
+    "UC5"
+   ]
+  },
+  "F37": {
+   "text": "When a person names an idea that belongs to an earlier chapter, SE shall:\n- record it as a change request at once, without stopping the current work\n- enter it in the earliest chapter it touches\n- mark as suspect each later item that traces to a changed item, and rework only those\n- give each gate it crosses a delta review, or the tools only when it touches no requirement, interface, budget or decision\n- name each chapter the traces do not reach, and ask the person\n- give a gate a full review when the change overturns that gate's decision",
+   "kind": "Functional, 5a",
+   "from": [
+    "UC11"
    ]
   }
  },
