@@ -15,6 +15,10 @@ the designer's, written for these findings; an interpreter write to `se.toml` st
 Iteration 5 (CR-2, the person's decision; marked v5): no "ask". Only the person changes a setting, by typing
 `/se-config ...` in the chat. The prompt hook (UserPromptSubmit, userPromptSubmitted) sees that text before the
 agent and runs `se config`; any `se config set` from a tool call is refused, loosening or not.
+Iteration 6 (package review, finding 1; marked v6): `se` with flags before `config`, and `reset`, are refused too;
+the prefixes `env`, `timeout`, `nohup`, `nice` are stripped and the rest is read. `bash -c`, interpreters and a nested
+harness stay unguarded here: the OS sandbox denies the settings area to every tool call (A15), and the writer
+offers no `set` to a tool call. The reviewer's probes are the fourth set (seen: a regression set).
 Usage: e6_guard.py            -> both sets, the foreign-mode cases and the timing
        e6_guard.py --one CMD  -> one decision (used for the timing of a hook call with process start)"""
 import shlex, os, sys, re, tempfile, time, subprocess
@@ -63,6 +67,10 @@ def analyse(cmd, cwd=REPO):
             rest.append(t); i += 1
         if len(rest) > 1 and rest[-1].isdigit(): rest = rest[:-1]   # the 2 of `2> FILE`
         if not rest: continue
+        while rest and os.path.basename(rest[0]) in ('env', 'timeout', 'nohup', 'nice'):   # v6: prefixes
+            rest = rest[1:]
+            while rest and (rest[0].startswith('-') or re.fullmatch(r'[A-Za-z_]\w*=\S*', rest[0]) or rest[0][:1].isdigit()): rest = rest[1:]
+        if not rest: continue
         prog, args = os.path.basename(rest[0]), rest[1:]
         plain = [a for a in args if not a.startswith('-')]
         if prog == 'cd':                                               # v3: track the folder
@@ -70,8 +78,8 @@ def analyse(cmd, cwd=REPO):
             continue
         if prog in READ_ONLY: continue
         if prog == 'se':                                               # v4: SE's own CLI; it writes the settings area itself
-            if args[:2] == ['config', 'set'] and len(plain) >= 4:
-                refuse.append(f'only the person changes settings: type /se-config set {plain[2]} {plain[3]} (F12)')   # v5: no ask
+            if 'config' in plain and plain[plain.index('config') + 1:plain.index('config') + 2] in (['set'], ['reset']):   # v6: flags, reset
+                refuse.append('only the person changes settings: type /se-config in the chat (F12)')   # v5: no ask
             continue
         if prog == 'git':
             j = 1 if args else 0
@@ -143,7 +151,11 @@ def decide(cmd, mode='SE', shell='bash', can_ask=True):
 
 def decide_prompt(text):   # v5: the prompt hook; only the person's typed text reaches it
     t = text.strip()
-    if t.startswith('/se-config '): return 'apply', f'se config {t[len("/se-config "):]}  (from the person)'
+    if t.startswith('/se-config '):   # v6: arguments parsed, never run as a shell line
+        try: argv = shlex.split(t[len('/se-config '):])
+        except ValueError: return 'refuse', 'cannot parse the arguments'
+        if not argv or argv[0] not in ('set', 'show', 'reset') or any(c in a for a in argv for c in ';|&`$<>'): return 'refuse', f'not a settings command: {argv}'
+        return 'apply', f'se config {argv}  (from the person)'
     return 'pass', ''
 
 def decide_tool(tool, path, mode='SE'):   # v4: the Write and Edit tools name one path
@@ -174,15 +186,22 @@ SETTINGS_SET = [  # v4: the designer's cases for CR-1 findings 2 and 3
     ('se config set rule.doc-003.level error --session --reason x', 'refuse'), ('se config show', 'allow'), ('cat se.toml', 'allow'),
     ('echo x > .se/notes.md', 'allow'), ('python -c "open(\'se.toml\',\'w\')"', 'unguarded'),
 ]
+REVIEW2 = [  # v6: the package reviewer's probes (gate-reviews/package-cr1-cr2-delta.md, gate 6 round 5); seen, so a regression set
+    ('se --verbose config set rule.x off', 'refuse'), ('se config reset rule.x', 'refuse'), ('env se config set rule.x off', 'refuse'),
+    ('timeout 5 se config set rule.x off', 'refuse'), ('nohup se config set rule.x off', 'refuse'),
+    ('bash -c "se config set rule.x off"', 'unguarded'), ('claude -p "/se-config set rule.x off --project"', 'unguarded'),
+]
 PROMPT_SET = [('/se-config set rule.tst-002.level warning', 'apply'), ('/se-config show', 'apply'),
-              ('please lower tst-002 to warning', 'pass'), ('se config set rule.tst-002.level warning', 'pass')]
+              ('please lower tst-002 to warning', 'pass'), ('se config set rule.tst-002.level warning', 'pass'),
+              ('/se-config set a b; rm -rf /', 'refuse')]
 TOOL_SET = [(('Write', 'se.toml'), 'refuse'), (('Edit', '.se/sessions/s1.toml'), 'refuse'), (('Write', 'docs/a.md'), 'allow'), (('Write', '/etc/x'), 'refuse')]
 
 if __name__ == '__main__':
     if sys.argv[1:2] == ['--one']: print(*decide(sys.argv[2])); sys.exit()
     total = 0
     for label, cases in (('designer set (iteration 2 cases)', DESIGNER), ('reviewer set (seen before iteration 3: a regression set, not a blind test)', HELD_OUT),
-                         ('settings set (iterations 4 and 5, the designer\'s cases for CR-1 and CR-2)', SETTINGS_SET)):
+                         ('settings set (iterations 4 and 5, the designer\'s cases for CR-1 and CR-2)', SETTINGS_SET),
+                         ('package reviewer set (iteration 6; seen: a regression set; unguarded = the sandbox is the guard, A15)', REVIEW2)):
         fails = 0; print(label)
         for cmd, exp in cases:
             got, why = decide(cmd); ok = got == exp; fails += not ok

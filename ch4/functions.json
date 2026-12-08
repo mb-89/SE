@@ -191,7 +191,7 @@
   },
   "config": {
    "kind": "T",
-   "type": "settings: a default per setting; project settings in the marker file; session settings until the session ends"
+   "type": "settings: a default per setting; project settings in the marker file; chat settings until the chat ends"
   },
   "finding": {
    "kind": "A",

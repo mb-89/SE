@@ -1,6 +1,6 @@
 **CR-2: settings only by the person's chat command; a session is one chat; the worker cap is a setting** (8 Dec 2026)
 
-State: fed forward through chapters 2 to 6, together with CR-1, as one change package. Review: open.
+State: fed forward through chapters 2 to 6, together with CR-1, as one change package. Review: `gate-reviews/package-cr1-cr2-delta.md`; answers `gate-reviews/package-answers.md`.
 
 ## The idea
 The person's words (8 Dec):
@@ -13,7 +13,7 @@ The person's words (8 Dec):
 
 ## Decided
 - Only the person changes a setting, by typing `/se-config set KEY VALUE` (this chat) or with `--project`. The agent cannot. No "ask" prompt: this replaces the CR-1 answer to finding #2.
-- How "only the person" is made true: the prompt hook (Claude Code UserPromptSubmit, Copilot userPromptSubmitted) sees the typed command before the agent and runs `se config`. In Claude Code the agent can run a custom slash command through its SlashCommand tool unless the command sets `disable-model-invocation: true`, so the command sets it. Read 8 Dec 2026: https://code.claude.com/docs/en/slash-commands, https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-hooks-reference. Not confirmed: whether Copilot passes a typed slash command to userPromptSubmitted (A13).
+- How "only the person" is made true: the prompt hook (Claude Code UserPromptSubmit, Copilot userPromptSubmitted) sees the typed command before the agent and runs `se config`. In Claude Code the agent can start a custom slash command through its Skill tool unless the command sets `disable-model-invocation: true`, so the command sets it. Changed after the package review: the hook is UserPromptExpansion (fires only for a typed command), not UserPromptSubmit (it also fires on turns the harness starts itself), and the OS sandbox denies the settings area to every tool call (A15). Read 8 Dec 2026: https://code.claude.com/docs/en/slash-commands, https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-hooks-reference. Not confirmed: whether Copilot passes a typed slash command to userPromptSubmitted (A13).
 - A session is one chat. A chat setting holds for the rest of that chat, also after a compaction, a resume or a restart of its machine (A14).
 - No setting is locked.
 - The worker cap is the setting `work.max_workers`, default 1.

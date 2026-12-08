@@ -88,7 +88,7 @@
       "hinge": "Every switched-off rule lives in the one K5.9 config; inline suppressions (for example Vale off comments) and pre-push hooks skipped outside the config are not seen",
       "tradeoff": "One config makes the list complete and simple, but forbids local inline suppressions",
       "fitness": true,
-      "test": "Switch off a rule in a fixture project and lower another for the session, run the release command, assert the tag's release record lists the first rule and the release used the project level of the second"
+      "test": "Switch off a rule in a fixture project and in a chat switch off a second and land a violation of it, run the release command, assert the release record lists the first rule and the release refuses the tag for the violation of the second"
     },
     {
       "id": "Q10",
