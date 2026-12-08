@@ -33,8 +33,36 @@ var flat = strings.NewReplacer("\t", `\t`, "\n", `\n`, "\r", `\r`)
 // Log appends one line to the operation log (C06): the time (ISO 8601 UTC), the source, the operation, the result
 // and any details ("findings=1"), separated by tabs. It appends through files.append (C36) and never rewrites the
 // log; a new log starts with its format line. E2, E4 and E6 log through Log; nothing else writes the log. The
-// caller goes on when Log fails.
+// caller goes on when Log fails: the failure is kept as a critical finding (C05) with its time, which the next
+// `se state` shows (C06 error 1); the next line written closes it.
 func Log(x sio.IO, source, operation, result string, details ...string) error {
+	now := x.Clock.Now().UTC().Format(time.RFC3339)
+	f := map[string]any{"rule": unwrittenRule, "path": opLogPath}
+	err := write(x, append([]string{now, source, operation, result}, details...))
+	if err != nil {
+		f["severity"], f["remedy"] = "critical", "make "+opLogPath+" a file SE can append to"
+		f["cause"] = "op-log not written since " + now + " (" + err.Error() + ")"
+		_ = call(x, "E6.report_finding", f)
+		return err
+	}
+	_ = call(x, "E6.resolve_finding", f)
+	return nil
+}
+
+// unwrittenRule is the rule of the finding of a log that cannot be written (C06 error 1).
+const unwrittenRule = "se-003"
+
+// call makes a call of another element (api.Registry) with args.
+func call(x sio.IO, name string, args any) error {
+	b, err := json.Marshal(args)
+	if err == nil {
+		_, err = api.Call(x, name, b)
+	}
+	return err
+}
+
+// write appends one line of fields to the log, after the format line when the log is new.
+func write(x sio.IO, fields []string) error {
 	dir, name := path.Split(opLogPath)
 	if names, err := x.Files.List(dir); !slices.Contains(names, name) {
 		if err != nil && !errors.Is(err, sio.ErrNotFound) {
@@ -44,7 +72,6 @@ func Log(x sio.IO, source, operation, result string, details ...string) error {
 			return err
 		}
 	}
-	fields := append([]string{x.Clock.Now().UTC().Format(time.RFC3339), source, operation, result}, details...)
 	for i, f := range fields {
 		fields[i] = flat.Replace(f)
 	}

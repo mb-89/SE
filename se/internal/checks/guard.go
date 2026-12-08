@@ -74,22 +74,32 @@ type reading struct {
 
 // Guard answers a tool call before it runs (C29): it refuses a call that breaks a rule and logs the refusal
 // (C06); it allows a command it cannot read and logs it as unguarded, but refuses it in a foreign project (C13).
-// Built so far: shell commands without write targets, and `se config set` (C04). Not built yet (answered as such):
-// write targets (outside the repository, the settings area), and the Write and Edit tools.
+// Built so far: shell commands without write targets but the settings area, `se config set` (C04), and the
+// Write and Edit tools on the settings area. Not built yet (answered as such): other write targets.
 func Guard(x sio.IO, ev sio.Event) cli.Answer {
 	var in struct {
 		Command string `json:"command"`
+		Path    string `json:"file_path"`
 	}
-	if ev.Name != "Bash" || json.Unmarshal([]byte(ev.Args), &in) != nil {
+	if json.Unmarshal([]byte(ev.Args), &in) != nil {
 		return cli.Stub
 	}
-	op := "Bash: " + in.Command
+	op := ev.Name + ": " + in.Command + in.Path
 	se := state.Mode(x.Files) == "SE"
 	refuse := func(r refusal) cli.Answer {
 		if se {
 			_ = learn.Log(x, "hook", op, "refused", "rule="+r.rule)
 		}
 		return cli.Refuse(r.cause, r.remedy)
+	}
+	switch {
+	case (ev.Name == "Write" || ev.Name == "Edit" || ev.Name == "MultiEdit") && in.Path != "":
+		if r := settingsWrite([]string{in.Path}); r != nil {
+			return refuse(*r)
+		}
+		return cli.Stub
+	case ev.Name != "Bash":
+		return cli.Stub
 	}
 	rd := read(in.Command, x.Env)
 	switch {

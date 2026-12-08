@@ -173,3 +173,26 @@
   registered by `app`. `Event.Cwd` is not used yet (an absolute `file_path` under cwd could now be checked).
   results/1 still holds totals, not one result per test and input hash (C10). Copilot halves of caller and spawn
   depth wait for wave 0.
+
+## w2-C05, w2-C04, w2-C41, w2-C06 (findings; settings guard and changed layers; stored formats; op-log failure)
+- Built: E6 `checks.ReportFinding` (call `E6.report_finding`): a remedy is required ("finding needs a remedy"), one
+  of the four severities, SE projects only; the same rule, path and line reported again while open stays as first
+  reported. `checks.Resolve` (call `E6.resolve_finding`) closes a reporter's finding. `se findings --open`:
+  "N open (1 error, 2 warning)", then one line each; findings/2 refused (C41). The guard refuses Write, Edit and
+  MultiEdit on se.toml or .se/sessions/ (rule C04, logged). E2: a layer changed outside se config is skipped with a
+  critical finding (rule se-004, E2.setting answers the default with no error); a good read or a new set closes it.
+  E9: `learn.Log` that cannot write keeps a critical finding (rule se-003) "op-log not written since <time>" (first
+  failure kept); the next line written closes it. E4: each CLI command in an SE project logs one line
+  (`cli.Answer.Log` adds details: a landing refused by findings logs `findings=N rule=<id>`). `se state` is still a
+  stub, but passes on E6's open critical findings as warnings (stderr; the C43 stand-in now prints warnings).
+  `se new <name>`: repository, se.toml, .gitignore with C41's local paths, first commit with `SE-Version:`.
+- I/O change (change requests for C36, C37): `Files.In(dir)` (the module of a folder of the repository, same
+  rules) and `Git.New(dir)` (git init on init.defaultBranch, else main); fake, real and suite cases. `.gitignore`
+  added to E2's owned paths in `files.Default` (designs.json E2 "owns" lacks it, C41 use 3 says E2 writes it).
+- Contract gaps (not changed): C05 has no way to close a reported finding (built `E6.resolve_finding`); the rule
+  ids se-003 and se-004 are named in no contract. C06 error 1 says where the warning shows, not where the time is
+  kept: it is the critical finding. Hook calls are not logged per call (only refusals and unguarded commands), so
+  `se config set` from the CLI logs two lines (E2's with the hash, E4's for the command).
+- Also green now: C18.e2, C18.u2, E2.b9, E2.b14, E6.b11. Next worker: the guard still answers "not built" for
+  Write and Edit on other paths (outside the repository, foreign project). When C03 builds `se state`, keep
+  `state.State`'s warnings.

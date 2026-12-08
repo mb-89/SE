@@ -28,9 +28,12 @@ type command func(x sio.IO, args []string, stdin io.Reader) cli.Answer
 // commands are the commands of the contracts (C28) and the element that answers each. nil: not built yet.
 var commands = map[string]command{
 	"--list": nil, "bench": nil, "change": nil, "correct": nil,
-	"explain": nil, "findings": nil, "house-rules": nil, "mcp": nil, "new": nil,
-	"raid": nil, "release": nil, "retro": nil, "state": nil, "step": nil, "trace": nil, "upgrade": nil,
+	"explain": nil, "house-rules": nil, "mcp": nil,
+	"raid": nil, "release": nil, "retro": nil, "step": nil, "trace": nil, "upgrade": nil,
 	"version":    nil,
+	"findings":   func(x sio.IO, args []string, _ io.Reader) cli.Answer { return checks.Findings(x, args) },
+	"new":        func(x sio.IO, args []string, _ io.Reader) cli.Answer { return state.New(x, args) },
+	"state":      func(x sio.IO, _ []string, _ io.Reader) cli.Answer { return state.State(checks.Critical(x)) },
 	"check":      func(x sio.IO, args []string, _ io.Reader) cli.Answer { return checks.Check(x, args) },
 	"checkpoint": func(x sio.IO, args []string, _ io.Reader) cli.Answer { return state.Checkpoint(x, args) },
 	"config":     func(x sio.IO, args []string, _ io.Reader) cli.Answer { return state.Config(x, schema(), args) },
@@ -76,8 +79,16 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int
 	case run == nil:
 		return cli.Stub.Write(cmd, stdout, stderr)
 	}
-	return run(x, args[1:], stdin).Write(cmd, stdout, stderr)
+	a := run(x, args[1:], stdin)
+	code := a.Write(cmd, stdout, stderr)
+	if state.Mode(x.Files) == "SE" {
+		_ = learn.Log(x, "cli", "se "+cmd, results[a.Kind], a.Details...) // each command logs one line (E4, C06)
+	}
+	return code
 }
+
+// results name the kind of an answer in the op log.
+var results = map[cli.Kind]string{cli.Done: "ok", cli.Refusal: "refused", cli.Critical: "failed", cli.NotBuilt: "not built"}
 
 // hook is `se hook <event>`: the harness sends a hook event on stdin (C39). It answers the event and its kind.
 func hook(x sio.IO, cmd string, stdin io.Reader) (cli.Answer, string) {

@@ -114,6 +114,30 @@ func suite(t *testing.T, make func(t *testing.T) (sio.Files, Rules)) {
 			t.Fatalf("%q %v", b, err)
 		}
 	})
+	t.Run("a folder of the repository: its own paths, the same rules", func(t *testing.T) {
+		f, _ := make(t)
+		in, err := f.In("demo")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := in.Write("se.toml", []byte("s"), "E2 Session and state"); err != nil {
+			t.Fatal(err)
+		}
+		if b, err := f.Read("demo/se.toml"); err != nil || string(b) != "s" {
+			t.Fatalf("%q %v", b, err)
+		}
+		if l, err := in.List("."); err != nil || len(l) != 1 || l[0] != "se.toml" {
+			t.Fatalf("%v %v", l, err)
+		}
+		if err := in.Write("main.go", nil, "E6 Checks"); err == nil {
+			t.Fatal("a write no element owns passed")
+		}
+		for _, dir := range []string{"..", ".", "/etc"} {
+			if _, err := f.In(dir); err == nil {
+				t.Errorf("In(%q) passed", dir)
+			}
+		}
+	})
 	t.Run("temp folder is open to every element", func(t *testing.T) {
 		f, r := make(t)
 		if err := f.Write(r.Temp+"/x", []byte("t"), "E7 Test selection"); err != nil {

@@ -14,9 +14,11 @@ import (
 // Owners maps an owned path to the element that owns it. A key that ends in "/" is a folder.
 type Owners map[string]string
 
-// Default is the owned paths of the designs (6.2, designs.json "owns").
+// Default is the owned paths of the designs (6.2, designs.json "owns"), and `.gitignore`, which E2 writes at the
+// project start (C41 use 3).
 var Default = Owners{
-	"apm.yml": "E1 Installer", "apm.lock": "E1 Installer", "install/": "E1 Installer",
+	".gitignore": "E2 Session and state",
+	"apm.yml":    "E1 Installer", "apm.lock": "E1 Installer", "install/": "E1 Installer",
 	"process/": "E2 Session and state", "se.toml": "E2 Session and state", ".se/sessions/": "E2 Session and state",
 	"docs/changes/": "E2 Session and state", "docs/handover.md": "E2 Session and state",
 	"skills/": "E3 Guidance", "rules/": "E3 Guidance", "AGENTS.md": "E3 Guidance", "docs/decisions/": "E3 Guidance",

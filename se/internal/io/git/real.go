@@ -254,6 +254,30 @@ func (r Real) DefaultBranch() (string, string, error) {
 	return branch, remote, nil
 }
 
+// New: see sio.Git.
+func (r Real) New(dir string) (sio.Git, error) {
+	if err := folder(dir); err != nil {
+		return nil, err
+	}
+	branch, err := r.git("", "config", "--get", "init.defaultBranch")
+	if branch = strings.TrimSpace(branch); err != nil || branch == "" {
+		branch = "main"
+	}
+	if _, err := r.git("", "init", "-q", "-b", branch, dir); err != nil {
+		return nil, err
+	}
+	return Real{Dir: filepath.Join(r.Dir, filepath.FromSlash(dir)), Env: r.Env}, nil
+}
+
+// folder checks that dir names a folder below the working folder.
+func folder(dir string) error {
+	q := path.Clean(strings.ReplaceAll(dir, "\\", "/"))
+	if path.IsAbs(q) || q == "." || q == ".." || strings.HasPrefix(q, "../") || filepath.IsAbs(dir) {
+		return &sio.Refused{Msg: dir + " is not a folder below the working folder"}
+	}
+	return nil
+}
+
 // WorktreeAdd makes a worktree on a new branch of that name, and answers its path relative to the repository.
 func (r Real) WorktreeAdd(name string) (string, error) {
 	rel := path.Join(WorktreeDir, name)

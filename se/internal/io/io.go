@@ -27,6 +27,9 @@ type Files interface {
 	// never rewrites the file. It makes a missing file.
 	Append(path, line, by string) error
 	List(dir string) ([]string, error)
+	// In gives the module of the folder dir of the repository (a new project's folder), with the same rules; its
+	// paths are relative to dir.
+	In(dir string) (Files, error)
 }
 
 // Trailer is one "Key: value" line at the end of a commit message (C37).
@@ -85,6 +88,9 @@ type Git interface {
 	Merge(ref, message string, trailers Trailers) (id string, conflicts []string, err error)
 	// FastForward moves a branch that is not checked out to id, when id descends from it.
 	FastForward(branch, id string) error
+	// New makes the folder dir of the working folder a new repository with no commit, on the branch that
+	// init.defaultBranch names, else main, and gives its module.
+	New(dir string) (Git, error)
 }
 
 // Result of a program run (C38).
