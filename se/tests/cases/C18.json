@@ -2,52 +2,24 @@
  {
   "id": "C18.u1",
   "source": "C18 use 1",
-  "text": "se land  ->  \"landed a1b2c3 on main: checks 0 error, tests 34/34 (selected), findings 3 -> 2\"",
+  "text": "se land  ->  \"landed a1b2c3 on main: checks 0 error, tests 34/34 (selected), no error finding\"",
   "level": "contract",
   "reqs": [
-   "C7"
+   "F26"
   ],
   "needs": [
-   "E8",
-   "E2",
-   "E4",
-   "E6",
-   "E7",
-   "E9"
+   "E8"
   ],
   "kind": "cli",
   "wave": null,
-  "setup": [
-   {
-    "se_project": {}
-   },
-   {
-    "sh": "git checkout -q -b work"
-   },
-   {
-    "file": {
-     "path": "notes/a.md",
-     "text": "A note.\n"
-    }
-   },
-   {
-    "commit": "work: add a note"
-   }
-  ],
-  "run": {
-   "cmd": "se land"
-  },
+  "setup": [],
+  "run": "se land",
   "want": {
    "stdout_contains": [
-    "landed ",
-    " on main"
-   ],
-   "git_log_contains": [
-    "SE-Landing: "
+    "landed a1b2c3 on main: checks 0 error, tests 34/34 (selected), no error finding"
    ]
   },
-  "status": "ready",
-  "note": "No remote and no CI exist in the fixture, so every gate check runs locally (C7). git_log_contains reads HEAD; assumes HEAD shows the landing commit after se land."
+  "status": "draft"
  },
  {
   "id": "C18.u2",

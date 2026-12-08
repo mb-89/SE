@@ -2,21 +2,20 @@
  {
   "id": "C22.u1",
   "source": "C22 use 1",
-  "text": "E1 fetches only from the allowlist: SE's own repository and the official registries",
+  "text": "E1 needs only winget (Windows) or apt (Linux); every other source is reached through a tool installed from there (IF2): winget or apt -> Git, uv, Node.js; uv -> APM, contextgit, Vale, lefthook, git-cliff, pytest-testmon (PyPI); npm -> ccusage",
   "level": "contract",
   "reqs": [
-   "Q7"
+   "IF2"
   ],
   "needs": [
    "E1"
   ],
-  "kind": "api",
+  "kind": "hook",
   "wave": null,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "note": "Inspection of the install sources: a person checks that the install script, apm.yml and the lock name only SE's repository and the official registries."
+  "status": "draft"
  },
  {
   "id": "C22.e1",

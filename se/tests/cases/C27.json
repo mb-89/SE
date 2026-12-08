@@ -41,21 +41,40 @@
  {
   "id": "C27.u3",
   "source": "C27 use 3",
-  "text": "SE asks one question when information is missing; the person answers or says go",
+  "text": "SE asks when information is missing: lettered options, a proposed answer, and each prefilled field with its source; the person answers, picks a letter or says go",
   "level": "contract",
   "reqs": [
-   "F8"
+   "F8",
+   "F9"
   ],
   "needs": [
    "E3"
   ],
-  "kind": "prompt",
+  "kind": "api",
   "wave": null,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "eval",
-  "note": "The agent decides what is missing; the eval checks it asks one question instead of assuming, and goes on after \"go\"."
+  "status": "draft"
+ },
+ {
+  "id": "C27.u4",
+  "source": "C27 use 4",
+  "text": "The person picks the depth: bless the whole, review the proposals, or check every field",
+  "level": "contract",
+  "reqs": [
+   "F8",
+   "F9"
+  ],
+  "needs": [
+   "E3"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
  },
  {
   "id": "C27.e1",

@@ -172,27 +172,52 @@
  {
   "id": "E8.b4",
   "source": "E8 behaviour 4",
-  "text": "merge adds a finding -> refused",
+  "text": "merge adds an error finding -> refused",
   "level": "element",
-  "reqs": [],
-  "needs": [
-   "E8",
-   "E2",
-   "E4",
-   "E6",
-   "E7"
+  "reqs": [
+   "C7",
+   "F15",
+   "F16",
+   "F26",
+   "Q2",
+   "Q9"
   ],
-  "kind": "cli",
+  "needs": [
+   "E8"
+  ],
+  "kind": "api",
   "wave": null,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "note": "Underspecified: no rule's condition is fixed well enough to build a finding that only the merged tree has (des-004 is known from one example only)."
+  "status": "draft"
  },
  {
   "id": "E8.b5",
   "source": "E8 behaviour 5",
+  "text": "open warnings only -> landed (warnings are read at release)",
+  "level": "element",
+  "reqs": [
+   "C7",
+   "F15",
+   "F16",
+   "F26",
+   "Q2",
+   "Q9"
+  ],
+  "needs": [
+   "E8"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "E8.b6",
+  "source": "E8 behaviour 6",
   "text": "conflict -> refused before any check runs",
   "level": "element",
   "reqs": [],
@@ -256,27 +281,6 @@
   },
   "status": "ready",
   "note": "Both branches change the same line. Text not fixed by the contract: the case checks a fragment. Refusal assumed on stderr."
- },
- {
-  "id": "E8.b6",
-  "source": "E8 behaviour 6",
-  "text": "findings above the baseline -> refused",
-  "level": "element",
-  "reqs": [],
-  "needs": [
-   "E8",
-   "E2",
-   "E4",
-   "E6",
-   "E7"
-  ],
-  "kind": "cli",
-  "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "manual",
-  "note": "Underspecified: the start value of the baseline and when it moves are not fixed (see C05.e2)."
  },
  {
   "id": "E8.b7",

@@ -485,5 +485,111 @@
   "want": {},
   "status": "eval",
   "note": "The agent must see that an idea belongs to an earlier chapter; the eval checks the change request is kept, the current step goes on, and the next proposal offers to feed it forward."
+ },
+ {
+  "id": "E2.b13",
+  "source": "E2 behaviour 13",
+  "text": "a clear -> handover written and checkpointed (F5)",
+  "level": "element",
+  "reqs": [
+   "F5"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "E2.b14",
+  "source": "E2 behaviour 14",
+  "text": "`se new <name>` -> a repository with `se.toml`, `.gitignore` (C41) and a first checkpoint (F4)",
+  "level": "element",
+  "reqs": [
+   "F4"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "cli",
+  "wave": null,
+  "setup": [],
+  "run": "se new <name>",
+  "want": {
+   "stdout_contains": [
+    "a repository with `se.toml`, `.gitignore` (C41) and a first checkpoint (F4)"
+   ]
+  },
+  "status": "draft"
+ },
+ {
+  "id": "E2.b15",
+  "source": "E2 behaviour 15",
+  "text": "`se` cannot run in a hook -> the call passes with a critical notice; landing and release refuse until SE runs (C25)",
+  "level": "element",
+  "reqs": [
+   "F1",
+   "F11",
+   "F12",
+   "F13",
+   "F14",
+   "F19",
+   "F2",
+   "F35",
+   "F36",
+   "F37",
+   "F4",
+   "F5",
+   "F6",
+   "F7",
+   "Q2",
+   "Q3"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "hook",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "E2.b16",
+  "source": "E2 behaviour 16",
+  "text": "a stored file in a newer format -> refused with the remedy (C41)",
+  "level": "element",
+  "reqs": [
+   "F1",
+   "F11",
+   "F12",
+   "F13",
+   "F14",
+   "F19",
+   "F2",
+   "F35",
+   "F36",
+   "F37",
+   "F4",
+   "F5",
+   "F6",
+   "F7",
+   "Q2",
+   "Q3"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
  }
 ]

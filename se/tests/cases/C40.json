@@ -1,0 +1,34 @@
+[
+ {
+  "id": "C40.u1",
+  "source": "C40 use 1",
+  "text": "clock.now()  ->  2026-12-08T19:27:20Z (UTC, the transcript's clock, Q14)",
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E10"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C40.u2",
+  "source": "C40 use 2",
+  "text": "Fake: time moves only when the test moves it; no test sleeps (C6)",
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E10"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ }
+]

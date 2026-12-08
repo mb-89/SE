@@ -1,0 +1,110 @@
+[
+ {
+  "id": "C43.u1",
+  "source": "C43 use 1",
+  "text": "A command that works  ->  its result on stdout, exit 0",
+  "level": "contract",
+  "reqs": [
+   "Q5"
+  ],
+  "needs": [
+   "E4"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C43.u2",
+  "source": "C43 use 2",
+  "text": "A refusal (a rule, a missing input, an unknown name)  ->  stderr \"se: refused: <cause>; remedy: <remedy>\", exit 2; an unknown name lists the closest names and changes nothing",
+  "level": "contract",
+  "reqs": [
+   "Q5"
+  ],
+  "needs": [
+   "E4"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C43.u3",
+  "source": "C43 use 3",
+  "text": "SE failed  ->  stderr \"se: critical: <cause>; remedy: <remedy>\", exit 1, a critical finding (F10)",
+  "level": "contract",
+  "reqs": [
+   "Q5"
+  ],
+  "needs": [
+   "E4"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C43.u4",
+  "source": "C43 use 4",
+  "text": "In a hook: a refusal is exit 2 with the same line on stderr (Claude Code), or the dialect's deny answer with the same text (Copilot); findings after a tool call go to the agent as additional context",
+  "level": "contract",
+  "reqs": [
+   "Q5"
+  ],
+  "needs": [
+   "E4"
+  ],
+  "kind": "hook",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C43.u5",
+  "source": "C43 use 5",
+  "text": "The stand-in before the build: \"se: not implemented: <command>\", exit 3 (chapter 7)",
+  "level": "contract",
+  "reqs": [
+   "Q5"
+  ],
+  "needs": [
+   "E4"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C43.e1",
+  "source": "C43 error 1",
+  "text": "A refusal without a remedy -> a defect: a contract-suite case fails (C9)",
+  "level": "contract",
+  "reqs": [
+   "Q5"
+  ],
+  "needs": [
+   "E4"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ }
+]

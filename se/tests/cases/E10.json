@@ -1,0 +1,146 @@
+[
+ {
+  "id": "E10.b1",
+  "source": "E10 behaviour 1",
+  "text": "`se` main with the fakes -> the same answers as with the real modules, for every case of every contract suite",
+  "level": "element",
+  "reqs": [
+   "C9"
+  ],
+  "needs": [
+   "E10"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "E10.b2",
+  "source": "E10 behaviour 2",
+  "text": "a write to a path the caller does not own -> refused by the files module, with the owner (C02)",
+  "level": "element",
+  "reqs": [
+   "C9"
+  ],
+  "needs": [
+   "E10"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "E10.b3",
+  "source": "E10 behaviour 3",
+  "text": "a program nobody taught the fake -> \"not taught: <command>\"; a test cannot pass by accident",
+  "level": "element",
+  "reqs": [
+   "C9"
+  ],
+  "needs": [
+   "E10"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "E10.b4",
+  "source": "E10 behaviour 4",
+  "text": "an I/O module changed -> its suite runs against the real module before the landing; until it passes, F39 reports the fake",
+  "level": "element",
+  "reqs": [
+   "F39"
+  ],
+  "needs": [
+   "E10"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "E10.b5",
+  "source": "E10 behaviour 5",
+  "text": "a push -> tested against a local bare repository; the fake remote can be told to refuse",
+  "level": "element",
+  "reqs": [
+   "C9"
+  ],
+  "needs": [
+   "E10"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "E10.b6",
+  "source": "E10 behaviour 6",
+  "text": "a worktree or branch removed -> gone from the fake and the real repository (C37)",
+  "level": "element",
+  "reqs": [
+   "C9"
+  ],
+  "needs": [
+   "E10"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "E10.b7",
+  "source": "E10 behaviour 7",
+  "text": "the clock fake -> time moves only when the test moves it; no test sleeps",
+  "level": "element",
+  "reqs": [
+   "C9"
+  ],
+  "needs": [
+   "E10"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "E10.b8",
+  "source": "E10 behaviour 8",
+  "text": "an `os/exec` import outside E10 -> error finding from E6 with the module that owns it (F38)",
+  "level": "element",
+  "reqs": [
+   "F38"
+  ],
+  "needs": [
+   "E10"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ }
+]

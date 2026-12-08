@@ -2,67 +2,55 @@
  {
   "id": "C25.u1",
   "source": "C25 use 1",
-  "text": "The harness calls the session-start hook; SE answers with the mode and the state in at most 5 s",
+  "text": "The harness calls the session-start hook; SE answers with the mode and the state in at most 5 s, and logs the SE version and the harness name and version (C06)",
   "level": "contract",
   "reqs": [
    "F6"
   ],
   "needs": [
-   "E2",
-   "E4"
-  ],
-  "kind": "hook",
-  "wave": null,
-  "setup": [
-   {
-    "se_project": {}
-   },
-   {
-    "file": {
-     "path": "ch6/goals.md",
-     "text": "# Goals\n"
-    }
-   },
-   {
-    "commit": "kickoff\n\nSE-Step: kickoff\nSE-Version: 7.2.0"
-   }
-  ],
-  "run": {
-   "hook": "SessionStart",
-   "event": {
-    "session_id": "c1",
-    "hook_event_name": "SessionStart",
-    "source": "startup"
-   }
-  },
-  "want": {
-   "exit": 0,
-   "stdout_contains": [
-    "kickoff",
-    "6.1"
-   ]
-  },
-  "status": "ready",
-  "note": "Assumes the process model of the E2 evidence sketch (kickoff, then 6.1 that owns ch6/contracts.json); no contract fixes the real model. Text not fixed by the contract: the case checks a fragment. The 5 s budget is timed in the suite, not here."
- },
- {
-  "id": "C25.e1",
-  "source": "C25 error 1",
-  "text": "The hook does not fire (a harness that has none) -> AGENTS.md tells the agent to run `se state` first",
-  "level": "contract",
-  "reqs": [
-   "F6"
-  ],
-  "needs": [
-   "E2",
-   "E3"
+   "E2"
   ],
   "kind": "hook",
   "wave": null,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "note": "Underspecified: no element is named to write the line in AGENTS.md that tells the agent to run se state first (C14 writes house rules from the code); a person inspects AGENTS.md."
+  "status": "draft"
+ },
+ {
+  "id": "C25.u2",
+  "source": "C25 use 2",
+  "text": "`se` cannot run in a hook (missing, crashed, timed out) -> the hook script lets the call pass and prints a critical notice; only the landing and the release refuse while SE is down (fail closed there only)",
+  "level": "contract",
+  "reqs": [
+   "F6"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "hook",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C25.e1",
+  "source": "C25 error 1",
+  "text": "The hook does not fire (a harness that has none) -> the AGENTS.md line written by E3 (C14) tells the agent to run `se state` first",
+  "level": "contract",
+  "reqs": [
+   "F6"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "cli",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
  }
 ]

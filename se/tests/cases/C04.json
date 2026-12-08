@@ -82,55 +82,28 @@
  {
   "id": "C04.u3",
   "source": "C04 use 3",
-  "text": "se config show  ->  \"rule.tst-002.level = warning (chat; default error); land.retro_every = 10 (project; default 20)\"",
+  "text": "se config show  ->  \"rule.tst-002.level = warning (chat; default error); learn.retro_every = 10 (project; default 20)\"",
   "level": "contract",
   "reqs": [
+   "F11",
+   "F28",
+   "F30",
    "F35",
-   "F36"
+   "Q9"
   ],
   "needs": [
-   "E2",
-   "E4",
-   "E6",
-   "E9"
+   "E2"
   ],
   "kind": "cli",
   "wave": null,
-  "setup": [
-   {
-    "se_project": {}
-   },
-   {
-    "file": {
-     "path": "se.toml",
-     "text": "land.retro_every = 10\n"
-    }
-   },
-   {
-    "commit": "project settings"
-   },
-   {
-    "chat": "c1"
-   }
-  ],
-  "run": {
-   "steps": [
-    {
-     "prompt": "/se-config set rule.tst-002.level warning"
-    },
-    {
-     "cmd": "se config show"
-    }
-   ]
-  },
+  "setup": [],
+  "run": "se config show",
   "want": {
    "stdout_contains": [
-    "rule.tst-002.level = warning (chat; default error)",
-    "land.retro_every = 10 (project; default 20)"
+    "rule.tst-002.level = warning (chat; default error); learn.retro_every = 10 (project; default 20)"
    ]
   },
-  "status": "ready",
-  "note": "The chat layer is set by the typed command: a hand-written chat file is flagged by C04 error 4. The project layer is a committed se.toml (not flagged)."
+  "status": "draft"
  },
  {
   "id": "C04.u4",

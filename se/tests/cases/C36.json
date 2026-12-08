@@ -1,0 +1,114 @@
+[
+ {
+  "id": "C36.u1",
+  "source": "C36 use 1",
+  "text": "files.read(\"se.toml\")  ->  bytes, or \"not found\"",
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E10"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C36.u2",
+  "source": "C36 use 2",
+  "text": "files.write(\"findings/open.json\", data, by=\"E6 Checks\")  ->  written (E6 owns `findings/`, C02)",
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E10"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C36.u3",
+  "source": "C36 use 3",
+  "text": "files.list(\".se/sessions/\")  ->  [\"4f2a.toml\"]",
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E10"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C36.u4",
+  "source": "C36 use 4",
+  "text": "Fake: a map of path to bytes; what a test writes, it reads back",
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E10"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C36.e1",
+  "source": "C36 error 1",
+  "text": "A write to a path the caller does not own -> refused: \"findings/open.json is owned by E6 Checks\"",
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E10"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C36.e2",
+  "source": "C36 error 2",
+  "text": "A path outside the repository, the installation and the temp folder -> refused (Q16)",
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E10"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C36.e3",
+  "source": "C36 error 3",
+  "text": "The installation is read-only for every element but E1 (C01) -> a write there is refused",
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E10"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ }
+]

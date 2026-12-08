@@ -1,5 +1,30 @@
 [
  {
+  "id": "E7.b1",
+  "source": "E7 behaviour 1",
+  "text": "a language with no selector -> none of its tests run at landing; a warning names it; the release suite runs them (C19, R4)",
+  "level": "element",
+  "reqs": [
+   "C6",
+   "C9",
+   "F27",
+   "F29",
+   "F30",
+   "F39",
+   "Q11",
+   "Q2"
+  ],
+  "needs": [
+   "E7"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
   "id": "E7.a1",
   "source": "added for C6",
   "text": "A suite-only test never runs during work.",

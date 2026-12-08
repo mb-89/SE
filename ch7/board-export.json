@@ -8,6 +8,62 @@
    "why": "One line is all a newcomer tries",
    "from": "UC1"
   },
+  "F2": {
+   "text": "When a session starts, SE shall identify itself as an SE agent and name where its documentation is.",
+   "kind": "Functional, 5a",
+   "verification": "Test: the first message has both",
+   "why": "You see SE runs, not a bare agent",
+   "from": "UC1"
+  },
+  "F3": {
+   "text": "When the install line runs where SE is installed, SE shall:\n- skip installed dependencies, without output\n- install missing dependencies\n- upgrade dependencies older than the version SE requires, after the person confirms the list of upgrades\n- update itself to the latest version, or move to the version the person names; before it moves to an older version, warn that this is a fallback from a broken newer one",
+   "kind": "Functional, 6",
+   "verification": "Test: a second run prints no install lines; an upgrade waits for confirmation; a downgrade warns first",
+   "why": "One line for every start; noise hides problems; shared programs change only with your yes; a bad update can be undone",
+   "from": "UC1"
+  },
+  "F4": {
+   "text": "When a person describes a new problem, SE shall create a Git repository for the project.",
+   "kind": "Functional, 5a",
+   "verification": "Test: the repository exists after the step",
+   "why": "Everything that persists needs a home",
+   "from": "UC2"
+  },
+  "F5": {
+   "text": "SE shall keep the project's state in the project's repository:\n- recorded at the end of every step\n- with a handover written before every compaction or clear\n- pushed at every gate",
+   "kind": "Functional, 5a; reliability: recoverability",
+   "verification": "Test: a session killed after a step loses nothing on this machine; a new machine gets the state of the last gate",
+   "why": "You can stop at any point. Work between two gates may be lost; pushing more often would run the battery more often",
+   "from": "UC2"
+  },
+  "F6": {
+   "text": "When a session starts, or resumes after a compaction or a clear, SE shall read the project's state and its last handover from the repository, and report what is done and where the work goes on.",
+   "kind": "Functional, 5a",
+   "verification": "Test on a clone on another machine, and after a forced compaction",
+   "why": "Work continues anywhere, and nothing done is done twice",
+   "from": "UC2"
+  },
+  "F7": {
+   "text": "When a person asks what to do next, SE shall propose one next step from the project's state in the process, or say the work is done when nothing is open.",
+   "kind": "Functional, 5a",
+   "verification": "Demonstration on the benchmark project",
+   "why": "Nobody needs to know the process",
+   "from": "UC3"
+  },
+  "F8": {
+   "text": "While working on a step, SE shall:\n- load only the guidance and tools that step needs\n- run the tool for each part of the step that a tool exists for\n- ask the person for information it lacks, instead of assuming it\n- record each decision the person makes in the project's repository\n- apply each correction the person makes in every later session\n- in an SE project, report each gap between the step's outputs and the step's template as a finding",
+   "kind": "Functional, 5a",
+   "verification": "Inspection of a session's loaded guidance; a test per item",
+   "why": "The work is guided, recorded and checked, and nothing unneeded loads",
+   "from": "UC3, UC4, UC5, UC6, Guidance, Tools"
+  },
+  "F9": {
+   "text": "SE shall provide a person with the ability to ask which guidance it follows for the current step.",
+   "kind": "Functional, 5a",
+   "verification": "Demonstration",
+   "why": "You can check how SE works",
+   "from": "UC4"
+  },
   "F10": {
    "text": "While work goes on in an SE project, SE shall run its monitors in the background, without agent turns of their own, and report each finding to the agent within 1 minute*, with:\n- its severity: info, warning, error, or critical when SE itself failed\n- the action it belongs to\n- a remedy",
    "kind": "Functional, 5a; performance: time behaviour",
@@ -77,13 +133,6 @@
    "verification": "Test: a message during a long step is answered in time",
    "why": "You can always talk to it",
    "from": "UC4"
-  },
-  "F20": {
-   "text": "SE shall measure each machine's performance factor once, in the background, with a calibration run of computing, file and process work.",
-   "kind": "Functional, 4",
-   "verification": "Test on two machines",
-   "why": "Time budgets hold on every machine",
-   "from": "Speed"
   },
   "F21": {
    "text": "When an agent finishes, SE shall extract from its log the time of each step and the commands it ran, and the tokens of each step where the harness logs them.",
@@ -163,7 +212,7 @@
    "from": "Lean output, UC4, A5"
   },
   "F32": {
-   "text": "SE shall have each prose output reviewed in the background against these rules, and report each break as a warning:\n- bottom line up front: the most important first, details after\n- each fact is written once; what SE does not own is referenced, not restated\n- simple technical English after ASD-STE100: short sentences, short paragraphs, common words, for engineers whose first language is not English\n- lists, tables and diagrams wherever they fit\n- written for a named reader, with only what that reader can act on or use\n- no inside baseball\n- a reference says only \"For details, see X\", without foreshadowing",
+   "text": "SE shall check each prose output against these rules, by a tool where a tool can decide, and by one review agent that reads all prose outputs together at the end of the implementation step, and report each break at the severity set for that rule (default: warning):\n- bottom line up front: the most important first, details after\n- each fact is written once; what SE does not own is referenced, not restated\n- simple technical English after ASD-STE100: short sentences, short paragraphs, common words, for engineers whose first language is not English\n- lists, tables and diagrams wherever they fit\n- written for a named reader, with only what that reader can act on or use\n- no inside baseball\n- a reference says only \"For details, see X\", without foreshadowing",
    "kind": "Functional, 5a",
    "verification": "Demonstration with a document that breaks each rule",
    "why": "Agents write too much; prose that breaks these rules costs every later reader",
@@ -204,6 +253,20 @@
    "why": "A late idea reaches the work without a new iteration, and the review costs only what changed",
    "from": "UC11"
   },
+  "F38": {
+   "text": "SE shall report as an error each use of an entry of a module's block list outside that module.",
+   "kind": "Functional, 5a",
+   "verification": "Test: a file outside the git I/O module that runs git directly gets an error finding; the same call inside the module gets none",
+   "why": "A rule that is only guidance is not kept (quack v5: fifteen test rules, none enforced, a slow suite). CR-3",
+   "from": "R1"
+  },
+  "F39": {
+   "text": "SE shall report as an error:\n- each contract use or error that has no case in the contract's suite\n- each fake whose suite has not passed against the real module since the module or its contract last changed",
+   "kind": "Functional, 5a",
+   "verification": "Test: a contract with a use and no case gets an error finding; a changed I/O module whose suite last passed only against its fake gets an error finding",
+   "why": "A fake that no suite holds to the real thing drifts, and a test over it proves only the fake (quack v5). CR-3",
+   "from": "R1"
+  },
   "IF1": {
    "text": "SE shall be able to run as an agent in Claude Code and in GitHub Copilot.",
    "kind": "Interface, 4 and 5a; compatibility: interoperability",
@@ -211,17 +274,10 @@
    "why": "You work in the harness you use",
    "from": "DEP1"
   },
-  "F2": {
-   "text": "When a session starts, SE shall identify itself as an SE agent and name where its documentation is.",
-   "kind": "Functional, 5a",
-   "verification": "Test: the first message has both",
-   "why": "You see SE runs, not a bare agent",
-   "from": "UC1"
-  },
   "IF2": {
-   "text": "SE shall install its dependencies through winget on Windows and the system package manager on Linux.",
+   "text": "SE shall need on the machine only winget on Windows or the system package manager on Linux, and shall install every other dependency through a tool installed from there.",
    "kind": "Interface, 4",
-   "verification": "Demonstration on clean machines",
+   "verification": "Demonstration on a clean machine that has only winget (Windows) or apt (Linux)",
    "why": "No manual installs",
    "from": "DEP2"
   },
@@ -281,54 +337,19 @@
    "why": "Corporate CI cannot be relied on; what is pushed is already clean. CI stays the project's choice",
    "from": "UC2, UC7"
   },
-  "F3": {
-   "text": "When the install line runs where SE is installed, SE shall:\n- skip installed dependencies, without output\n- install missing dependencies\n- upgrade dependencies older than the version SE requires, after the person confirms the list of upgrades\n- update itself to the latest version, or move to the version the person names; before it moves to an older version, warn that this is a fallback from a broken newer one",
-   "kind": "Functional, 6",
-   "verification": "Test: a second run prints no install lines; an upgrade waits for confirmation; a downgrade warns first",
-   "why": "One line for every start; noise hides problems; shared programs change only with your yes; a bad update can be undone",
-   "from": "UC1"
+  "C8": {
+   "text": "In an SE project, the code shall be split into modules, each behind a contract. Only I/O modules shall reach the outside world: files outside the module's own store, git, other programs, the network, the clock and models. Each module may declare a block list of the calls, imports, commands and hosts that only it may use; each I/O module shall declare one.",
+   "kind": "Constraint, 5a",
+   "verification": "Inspection of the module list; the checks of F38 and F39",
+   "why": "Tests of the other modules then run in memory against fakes, and a change behind an unchanged contract retests nothing across it (F29). Old SE: no module borders, a 91-minute battery. CR-3",
+   "from": "R1"
   },
-  "F4": {
-   "text": "When a person describes a new problem, SE shall create a Git repository for the project.",
-   "kind": "Functional, 5a",
-   "verification": "Test: the repository exists after the step",
-   "why": "Everything that persists needs a home",
-   "from": "UC2"
-  },
-  "F5": {
-   "text": "SE shall keep the project's state in the project's repository:\n- recorded at the end of every step\n- with a handover written before every compaction or clear\n- pushed at every gate",
-   "kind": "Functional, 5a; reliability: recoverability",
-   "verification": "Test: a session killed after a step loses nothing on this machine; a new machine gets the state of the last gate",
-   "why": "You can stop at any point. Work between two gates may be lost; pushing more often would run the battery more often",
-   "from": "UC2"
-  },
-  "F6": {
-   "text": "When a session starts, or resumes after a compaction or a clear, SE shall read the project's state and its last handover from the repository, and report what is done and where the work goes on.",
-   "kind": "Functional, 5a",
-   "verification": "Test on a clone on another machine, and after a forced compaction",
-   "why": "Work continues anywhere, and nothing done is done twice",
-   "from": "UC2"
-  },
-  "F7": {
-   "text": "When a person asks what to do next, SE shall propose one next step from the project's state in the process, or say the work is done when nothing is open.",
-   "kind": "Functional, 5a",
-   "verification": "Demonstration on the benchmark project",
-   "why": "Nobody needs to know the process",
-   "from": "UC3"
-  },
-  "F8": {
-   "text": "While working on a step, SE shall:\n- load only the guidance and tools that step needs\n- run the tool for each part of the step that a tool exists for\n- ask the person for information it lacks, instead of assuming it\n- record each decision the person makes in the project's repository\n- apply each correction the person makes in every later session\n- in an SE project, report each gap between the step's outputs and the step's template as a finding",
-   "kind": "Functional, 5a",
-   "verification": "Inspection of a session's loaded guidance; a test per item",
-   "why": "The work is guided, recorded and checked, and nothing unneeded loads",
-   "from": "UC3, UC4, UC5, UC6, Guidance, Tools"
-  },
-  "F9": {
-   "text": "SE shall provide a person with the ability to ask which guidance it follows for the current step.",
-   "kind": "Functional, 5a",
-   "verification": "Demonstration",
-   "why": "You can check how SE works",
-   "from": "UC4"
+  "C9": {
+   "text": "Each contract shall have one suite of cases, with a case for each use and each error, that runs against the module and against its fake. A test shall reach a real outside thing only in the suite of its I/O module; every other test shall use the fakes.",
+   "kind": "Constraint, 5a",
+   "verification": "Inspection of the suites; test: with the network and git cut off, every test outside the I/O modules' suites passes",
+   "why": "The expensive real call runs once, in one place; everything else is fast and repeatable (C6). CR-3",
+   "from": "R1"
   },
   "Q1": {
    "text": "SE should let an agent finish the benchmark problem in at most 80%* of the time a plain agent needs, at equal quality.",
@@ -336,6 +357,41 @@
    "verification": "Analysis of timed benchmark runs",
    "why": "Speed is a value proposition",
    "from": "Speed, I1"
+  },
+  "Q2": {
+   "text": "On the reference machine, SE shall:\n- finish the install line on a clean machine within 5 minutes*\n- answer \"what do we do next?\" within 30 seconds*\n- land a one-file change whose tests pass within 5 minutes* of the agent's request",
+   "kind": "Performance: time behaviour, 4 and 5a",
+   "verification": "Suite-only tests, timed, per item",
+   "why": "The first run sets the tone; what is done often must stay fast",
+   "from": "UC1, UC3, Speed"
+  },
+  "Q3": {
+   "text": "SE shall change no file in a foreign project unless a person asks for the change.",
+   "kind": "Compatibility: co-existence, 5a",
+   "verification": "Test",
+   "why": "SE can be brought anywhere",
+   "from": "UC6"
+  },
+  "Q4": {
+   "text": "SE shall provide a person who has never used SE with the ability to reach a running session using only the README.",
+   "kind": "Interaction: learnability, 4",
+   "verification": "Demonstration with a newcomer",
+   "why": "No manual to read first",
+   "from": "UC1"
+  },
+  "Q5": {
+   "text": "When SE refuses or fails, SE shall name the cause and one action that resolves it.",
+   "kind": "Interaction: user error protection, 5a",
+   "verification": "Test: every refusal and failure message carries a cause field and a remedy field",
+   "why": "A refusal without a way out blocks you",
+   "from": "UC1, UC2, UC3, UC8, UC9"
+  },
+  "Q6": {
+   "text": "When SE moves to another version, SE shall bring every SE project to that version without manual migration.",
+   "kind": "Reliability: faultlessness, 6",
+   "verification": "Test: update and fall back across releases",
+   "why": "Moving SE must not break running projects",
+   "from": "UC1"
   },
   "Q7": {
    "text": "SE shall install only from its own repository and from official package sources.",
@@ -400,13 +456,6 @@
    "why": "Nobody waits in the dark",
    "from": "R1"
   },
-  "Q2": {
-   "text": "On the reference machine, SE shall:\n- finish the install line on a clean machine within 5 minutes*\n- answer \"what do we do next?\" within 30 seconds*\n- land a one-file change whose tests pass within 5 minutes* of the agent's request",
-   "kind": "Performance: time behaviour, 4 and 5a",
-   "verification": "Suite-only tests, timed, per item",
-   "why": "The first run sets the tone; what is done often must stay fast",
-   "from": "UC1, UC3, Speed"
-  },
   "Q16": {
    "text": "SE shall change nothing outside its own installation and the project's repository unless a person asks for it.",
    "kind": "Safety: operational constraint, 5a and 8",
@@ -415,39 +464,11 @@
    "from": "UC6, UC8"
   },
   "Q17": {
-   "text": "SE shall consist of components that a person can add, remove or reorder without a change to any other component.",
+   "text": "SE shall consist of components that a person can add, remove or reorder without a change to any other component:\n- the RUNME script adds or removes one component, and with its uninstall flag removes every component, leaving only itself and the folders in use\n- when a removed component is missing for another, SE names both",
    "kind": "Maintainability: modularity, 5a",
-   "verification": "Test: add, remove and reorder a sample component; no file of another component changes",
+   "verification": "Test: add, remove and reorder a sample component through the RUNME script; no file of another component changes; the uninstall flag leaves only the RUNME script",
    "why": "You choose, order and add the components you need",
    "from": "Modularity"
-  },
-  "Q3": {
-   "text": "SE shall change no file in a foreign project unless a person asks for the change.",
-   "kind": "Compatibility: co-existence, 5a",
-   "verification": "Test",
-   "why": "SE can be brought anywhere",
-   "from": "UC6"
-  },
-  "Q4": {
-   "text": "SE shall provide a person who has never used SE with the ability to reach a running session using only the README.",
-   "kind": "Interaction: learnability, 4",
-   "verification": "Demonstration with a newcomer",
-   "why": "No manual to read first",
-   "from": "UC1"
-  },
-  "Q5": {
-   "text": "When SE refuses or fails, SE shall name the cause and one action that resolves it.",
-   "kind": "Interaction: user error protection, 5a",
-   "verification": "Test: every refusal and failure message carries a cause field and a remedy field",
-   "why": "A refusal without a way out blocks you",
-   "from": "UC1, UC2, UC3, UC8, UC9"
-  },
-  "Q6": {
-   "text": "When SE moves to another version, SE shall bring every SE project to that version without manual migration.",
-   "kind": "Reliability: faultlessness, 6",
-   "verification": "Test: update and fall back across releases",
-   "why": "Moving SE must not break running projects",
-   "from": "UC1"
   }
  },
  "raid": {
@@ -458,19 +479,68 @@
    "I": "5",
    "from": "1.6 Top risks"
   },
+  "R2": {
+   "type": "Risk",
+   "entry": "Guardrails grow back into scar tissue",
+   "P": "3",
+   "I": "4",
+   "from": "1.6 Top risks"
+  },
+  "A1": {
+   "type": "Assumption",
+   "entry": "Models are good enough for this work since mid-2026",
+   "P": "2",
+   "I": "5",
+   "from": "1.3 Why now"
+  },
+  "I1": {
+   "type": "Issue",
+   "entry": "No benchmark problem yet. Alternatives to measure against include a plain agent, Kiro and BMAD",
+   "P": "5",
+   "I": "3",
+   "from": "Gate 1"
+  },
+  "DEP1": {
+   "type": "Dependency",
+   "entry": "Claude Code and Copilot can load SE as an agent",
+   "P": "2",
+   "I": "4",
+   "from": "Story 2"
+  },
+  "DEP2": {
+   "type": "Dependency",
+   "entry": "winget and the Linux package managers install SE's dependencies",
+   "P": "2",
+   "I": "3",
+   "from": "Story 1"
+  },
+  "DEC1": {
+   "type": "Decision",
+   "entry": "Design input matters more than design output (the bet)",
+   "P": "2",
+   "I": "4",
+   "from": "1.1 Vision"
+  },
+  "A2": {
+   "type": "Assumption",
+   "entry": "A plain agent on the benchmark problem is a fair baseline for speed",
+   "P": "3",
+   "I": "3",
+   "from": "Q1"
+  },
+  "DEP3": {
+   "type": "Dependency",
+   "entry": "GitHub hosts SE's repository and releases, and is where packages are found; the install line installs `gh`",
+   "P": "1",
+   "I": "4",
+   "from": "F1, Q7"
+  },
   "I2": {
    "type": "Issue",
    "entry": "The numbers marked * in the requirements are guesses",
    "P": "5",
    "I": "2",
    "from": "3.3"
-  },
-  "A3": {
-   "type": "Assumption",
-   "entry": "A calibration run predicts a machine's speed for SE's work well enough",
-   "P": "3",
-   "I": "3",
-   "from": "F20"
   },
   "I3": {
    "type": "Issue",
@@ -527,13 +597,6 @@
    "P": "2",
    "I": "3",
    "from": "4.4 L1 to L3"
-  },
-  "R2": {
-   "type": "Risk",
-   "entry": "Guardrails grow back into scar tissue",
-   "P": "3",
-   "I": "4",
-   "from": "1.6 Top risks"
   },
   "A8": {
    "type": "Assumption",
@@ -605,13 +668,6 @@
    "I": "3",
    "from": "5.4"
   },
-  "A1": {
-   "type": "Assumption",
-   "entry": "Models are good enough for this work since mid-2026",
-   "P": "2",
-   "I": "5",
-   "from": "1.3 Why now"
-  },
   "DEC8": {
    "type": "Decision",
    "entry": "K7 Land and release: Pre-push hook managers: lefthook, prek, pre-commit; \"Not rocket science\" rule, run locally; cocogitto (`cog bump`) / git-cliff; Accepted deviations in the release record; One release command: check, confirm, tag. Rejected: K7.1, K7.2. Tripwire: a push lands with --no-verify (A8); fallback: a server-side branch protection that requires the gate's signed status",
@@ -670,7 +726,7 @@
   },
   "R10": {
    "type": "Risk",
-   "entry": "Q2 at risk: The parts SE does not control fit their share: winget/apt download time (3 min) and the agent's answer (20 s, 1 min); also K1.12 (budgets relative to a reference task) must agree with 'on the reference machine'",
+   "entry": "Q2 at risk: The parts SE does not control fit their share: winget/apt download time (3 min) and the agent's answer (20 s, 1 min)",
    "P": "3",
    "I": "3",
    "from": "5.6 walk"
@@ -681,13 +737,6 @@
    "P": "3",
    "I": "3",
    "from": "5.6 walk"
-  },
-  "I1": {
-   "type": "Issue",
-   "entry": "No benchmark problem yet. Alternatives to measure against include a plain agent, Kiro and BMAD",
-   "P": "5",
-   "I": "3",
-   "from": "Gate 1"
   },
   "R12": {
    "type": "Risk",
@@ -744,41 +793,6 @@
    "P": "3",
    "I": "3",
    "from": "CR-2, F11"
-  },
-  "DEP1": {
-   "type": "Dependency",
-   "entry": "Claude Code and Copilot can load SE as an agent",
-   "P": "2",
-   "I": "4",
-   "from": "Story 2"
-  },
-  "DEP2": {
-   "type": "Dependency",
-   "entry": "winget and the Linux package managers install SE's dependencies",
-   "P": "2",
-   "I": "3",
-   "from": "Story 1"
-  },
-  "DEC1": {
-   "type": "Decision",
-   "entry": "Design input matters more than design output (the bet)",
-   "P": "2",
-   "I": "4",
-   "from": "1.1 Vision"
-  },
-  "A2": {
-   "type": "Assumption",
-   "entry": "A plain agent on the benchmark problem is a fair baseline for speed",
-   "P": "3",
-   "I": "3",
-   "from": "Q1"
-  },
-  "DEP3": {
-   "type": "Dependency",
-   "entry": "GitHub hosts SE's repository and releases, and is where packages are found; the install line installs `gh`",
-   "P": "1",
-   "I": "4",
-   "from": "F1, Q7"
   }
  },
  "ucs": {

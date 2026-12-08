@@ -1,0 +1,114 @@
+[
+ {
+  "id": "C42.u1",
+  "source": "C42 use 1",
+  "text": "step(\"6.1\")  ->  {\"name\": \"Interfaces\", \"inputs\": [\"5.6\"], \"owns\": [\"ch6/contracts.json\"], \"gate\": false, \"repeatable\": false, \"renamed_from\": []}",
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E2"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C42.u2",
+  "source": "C42 use 2",
+  "text": "gates()  ->  [\"G1\", \"G2\", ...]  (a gate is a step with `gate: true`; its review is the gate review method)",
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E2"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C42.u3",
+  "source": "C42 use 3",
+  "text": "E4 generates the step targets from this model; it holds no copy of the step graph",
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E2"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C42.e1",
+  "source": "C42 error 1",
+  "text": "A trailer names a step the model does not know -> mapped through `renamed_from`; else a warning finding, and the commit is not counted",
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E2"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C42.e2",
+  "source": "C42 error 2",
+  "text": "A later step is done while an input is not -> `se state` says \"5.3 done before its input 5.2\"; next is the earliest step not done whose inputs are done",
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E2"
+  ],
+  "kind": "cli",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C42.e3",
+  "source": "C42 error 3",
+  "text": "A done step whose owned paths changed after its checkpoint -> open again (rework)",
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E2"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C42.e4",
+  "source": "C42 error 4",
+  "text": "A squash or rebase removed trailers -> state from the trailers that remain; the person can mark a step with `se step done <id> --reason`, which writes an empty checkpoint",
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E2"
+  ],
+  "kind": "cli",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ }
+]
