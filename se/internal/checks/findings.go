@@ -182,7 +182,7 @@ func Apply(x sio.IO, fs []Finding) error {
 	if slices.ContainsFunc(fs, func(f Finding) bool { return f.Severity != "" }) {
 		in = state.Read(x, Settings(), x.Harness.Caller(x.Env).Chat)
 	}
-	return change(x.Files, func(ff *findingsFile) bool {
+	apply := func(ff *findingsFile) bool {
 		changed := false
 		for _, f := range fs {
 			if f.Severity == "" {
@@ -208,7 +208,11 @@ func Apply(x sio.IO, fs []Finding) error {
 			changed = true
 		}
 		return changed
-	})
+	}
+	if ff, err := open(x.Files); err == nil && !apply(&ff) {
+		return nil // no change: no lock, no write (most commands and hooks)
+	}
+	return change(x.Files, apply)
 }
 
 // Resolve closes the open findings of the rule on the path p: the reporter found the cause gone. It writes
