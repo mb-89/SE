@@ -11,3 +11,6 @@
 - `se land` does not refuse uncommitted changes to tracked files. Decide: refuse, or land only the committed tree.
 - Several chat settings share one `SE-Chat-Setting` trailer, joined by ", ".
 - `main` and `origin` are fixed names in E8; no contract says where they come from.
+- C21.e2 is skipped in real mode: the machine has `claude` on PATH, so a harness is found. The real runner should give the spawned `se` a PATH the case controls (test defect, chapter 7 runner).
+- E5 depth check: when `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH` is not set, the order goes through. The harness default decides whether that is right; C20 should say what an unset value means.
+- `se decide` writes the file and does not commit; the step tags wait for C25.
