@@ -65,8 +65,13 @@ func hook(x sio.IO, _ []string, stdin io.Reader) cli.Answer {
 		return cli.Fail("cannot read the hook event ("+err.Error()+")", "run the hook again")
 	}
 	ev, err := x.Harness.Event(b)
-	if err != nil || ev.Kind != "pre-tool" {
+	switch {
+	case err != nil:
 		return cli.Stub
+	case ev.Kind == "pre-tool":
+		return checks.Guard(x, ev)
+	case ev.Kind == "post-tool":
+		return checks.After(x, ev)
 	}
-	return checks.Guard(ev)
+	return cli.Stub
 }

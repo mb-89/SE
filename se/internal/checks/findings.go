@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 
 	sio "se/internal/io"
 )
@@ -29,8 +30,8 @@ type findingsFile struct {
 	Findings []Finding `json:"findings"`
 }
 
-// report keeps f in the open findings (C41 findings/1). It replaces an open finding of the same rule and path.
-func report(fs sio.Files, f Finding) error {
+// keep puts found in the open findings (C41 findings/1) in place of the open findings of path p by the rules ids.
+func keep(fs sio.Files, p string, ids []string, found []Finding) error {
 	ff := findingsFile{Format: findingsFormat}
 	b, err := fs.Read(findingsPath)
 	switch {
@@ -46,11 +47,11 @@ func report(fs sio.Files, f Finding) error {
 	}
 	kept := []Finding{}
 	for _, o := range ff.Findings {
-		if o.Rule != f.Rule || o.Path != f.Path {
+		if o.Path != p || !slices.Contains(ids, o.Rule) {
 			kept = append(kept, o)
 		}
 	}
-	ff.Findings = append(kept, f)
+	ff.Findings = append(kept, found...)
 	b, err = json.MarshalIndent(ff, "", " ")
 	if err != nil {
 		return err

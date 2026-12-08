@@ -5,6 +5,7 @@ package cli
 import (
 	"fmt"
 	"io"
+	"strings"
 
 	sio "se/internal/io"
 )
@@ -74,13 +75,20 @@ func (a Answer) Write(cmd string, stdout, stderr io.Writer) int {
 	return exits[a.Kind]
 }
 
-// Hook prints the answer to a hook event: a result or a refusal in the harness dialect's form (C39), with the same
-// line as on the command line; anything else as Write does.
+// Hook prints the answer to a hook event: a result with its warnings, or a refusal, in the harness dialect's form
+// (C39), with the same lines as on the command line; anything else as Write does.
 func (a Answer) Hook(h sio.Harness, cmd string, stdout, stderr io.Writer) int {
 	var ans sio.Answer
 	switch a.Kind {
 	case Done:
-		ans.Context = a.Result
+		lines := []string{}
+		if a.Result != "" {
+			lines = append(lines, a.Result)
+		}
+		for _, w := range a.Warnings {
+			lines = append(lines, w.line("warning"))
+		}
+		ans.Context = strings.Join(lines, "\n")
 	case Refusal:
 		ans = sio.Answer{Refuse: true, Reason: "se: refused: " + a.Note.Cause, Remedy: a.Note.Remedy}
 	default:
