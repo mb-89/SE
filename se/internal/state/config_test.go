@@ -1,11 +1,13 @@
 package state
 
 import (
+	"encoding/json"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"se/internal/api"
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/clock"
@@ -104,11 +106,14 @@ func TestConfigCaller(t *testing.T) {
 	}
 }
 
-// Finding 20 of the wave 1 review: a session start with nothing to list answers nothing, with exit 0.
-func TestStartWithNothingToList(t *testing.T) {
+// C25 use 1: a session start answers the mode and the state, with exit 0 (finding 20: never a hook error).
+func TestStartSaysModeAndState(t *testing.T) {
 	x, tree, _ := project(t, "work")
 	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\n"))
-	if a := Start(x, schema, "c1"); a.Kind != cli.Done || a.Result != "" || len(a.Warnings) > 0 {
+	api.Registry["E6.resolve_finding"] = func(sio.IO, json.RawMessage) (any, error) { return nil, nil }
+	defer delete(api.Registry, "E6.resolve_finding")
+	a := Start(x, schema, sio.Event{Chat: "c1", Dialect: "claude"})
+	if a.Kind != cli.Done || a.Result != "mode: SE\nno steps done; next: kickoff Kickoff" || len(a.Warnings) > 0 {
 		t.Fatalf("got %+v", a)
 	}
 }

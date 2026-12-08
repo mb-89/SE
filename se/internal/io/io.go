@@ -65,6 +65,8 @@ type Git interface {
 	// Commit commits the changes of the named paths only (a path may be a folder), untracked files included; a
 	// local path is never committed. With no change in them it fails with "nothing to commit".
 	Commit(message string, trailers Trailers, paths []string) (string, error)
+	// CommitEmpty makes a commit with no change: the message and the trailers only. What is staged stays staged.
+	CommitEmpty(message string, trailers Trailers) (string, error)
 	// Log gives the commits of ref and its ancestors, newest first.
 	Log(ref string) ([]Commit, error)
 	// Show gives the bytes of a file as committed at ref, or ErrNotFound.

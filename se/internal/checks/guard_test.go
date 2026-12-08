@@ -98,3 +98,22 @@ func TestReplacedIsData(t *testing.T) {
 		t.Fatalf("%v", Settings())
 	}
 }
+
+// E6 behaviour 1: a tool's path outside the repository (the working folder of the call) is outside.
+func TestInRepo(t *testing.T) {
+	for _, c := range []struct {
+		p, cwd, want string
+		ok           bool
+	}{
+		{"/etc/se-test.conf", "/w/proj", "", false},
+		{"/w/proj/se.toml", "/w/proj", "se.toml", true},
+		{"/w/project/a.md", "/w/proj", "", false},
+		{"a/../se.toml", "/w/proj", "se.toml", true},
+		{"../x.md", "/w/proj", "", false},
+	} {
+		got, ok := inRepo(c.p, c.cwd)
+		if ok != c.ok || ok && got != c.want {
+			t.Errorf("%s in %s: %q %v", c.p, c.cwd, got, ok)
+		}
+	}
+}

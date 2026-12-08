@@ -221,12 +221,20 @@ func show(x sio.IO, schema Schema, chat string) cli.Answer {
 	return a
 }
 
-// Start is the part of the session start built so far: the project settings that differ from their defaults,
-// each with the date and the reason of the commit that set it (C33, F36), and a due retro (E9, F7). Not built yet:
-// mode, state and next step (C25). With nothing to list it answers nothing, never a hook error.
-func Start(x sio.IO, schema Schema, chat string) cli.Answer {
-	var lines []string
-	in := Read(x, schema, chat)
+// Start is the session start (C25): the mode, the state and the next step (C03), the project settings that differ
+// from their defaults, each with the date and the reason of the commit that set it (C33, F36), and a due retro
+// (E9, F7). In an SE project it logs the SE version and the harness (C06).
+func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
+	mode := Mode(x.Files)
+	lines := []string{"mode: " + mode}
+	st, err := ReadStatus(x)
+	if st.Model != nil {
+		lines = append(lines, st.Lines()...)
+	}
+	if mode == "SE" {
+		_ = learn.Log(x, "hook", "session start", "ok", "se_version="+Version, "harness="+ev.Dialect)
+	}
+	in := Read(x, schema, ev.Chat)
 	project := in.ls[len(in.ls)-1] // a layer that was skipped has no keys
 	if items := changedSettings(x, schema.entries([]layer{project})); len(items) > 0 {
 		lines = append(lines, "project settings changed: "+strings.Join(items, "; "))
@@ -237,7 +245,11 @@ func Start(x sio.IO, schema Schema, chat string) cli.Answer {
 			lines = append(lines, fmt.Sprintf("a retro is due: %d landings, one retro every %d; run se retro", landings, n))
 		}
 	}
-	return cli.Result(strings.Join(lines, "\n"))
+	a := cli.Result(strings.Join(lines, "\n"))
+	if err != nil {
+		a = a.Warn("cannot read the state ("+err.Error()+")", "check "+modelPath+", then se state")
+	}
+	return a
 }
 
 // changedSettings gives each entry with the date and the reason of the commit that set it (C37 log), or with its

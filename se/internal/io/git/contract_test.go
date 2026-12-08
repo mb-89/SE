@@ -141,6 +141,21 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 			t.Fatalf("got %v", err)
 		}
 	})
+	t.Run("an empty commit takes no file", func(t *testing.T) {
+		r := make(t)
+		r.write("a.md", "a\n")
+		id, err := r.g.CommitEmpty("step 6.1", sio.Trailers{{Key: "SE-Step", Value: "6.1"}})
+		if err != nil || id == "" {
+			t.Fatalf("%q %v", id, err)
+		}
+		l, _ := r.g.Log("HEAD")
+		if len(l) != 2 || l[0].ID != id || l[0].Trailers.Get("SE-Step") != "6.1" || len(l[0].Files) != 0 {
+			t.Fatalf("%+v", l)
+		}
+		if ch, err := r.g.Changed("HEAD"); err != nil || strings.Join(ch, " ") != "a.md" {
+			t.Fatalf("changed %v %v", ch, err)
+		}
+	})
 	t.Run("changed since a base", func(t *testing.T) {
 		r := make(t)
 		r.write("a.md", "a\n")
@@ -302,7 +317,8 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 	})
 	t.Run("a new repository in a folder, on init.defaultBranch, else main", func(t *testing.T) {
 		r := make(t)
-		for dir, branch := range map[string]string{"demo": "main", "other": "trunk"} {
+		for _, d := range [][2]string{{"demo", "main"}, {"other", "trunk"}} { // in this order: "other" sets the config
+			dir, branch := d[0], d[1]
 			if branch != "main" {
 				r.config("init.defaultBranch", branch)
 			}

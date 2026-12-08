@@ -91,3 +91,49 @@ func ownerOf(model []Step, p string) string {
 	}
 	return "no step"
 }
+
+// Step is `se step done <id> --reason <why>` (C42 error 4): it marks a step done whose trailer a squash or a rebase
+// removed, with an empty checkpoint that carries the trailers and the reason. The step's output must be there.
+func StepCmd(x sio.IO, args []string) cli.Answer {
+	if len(args) != 4 || args[0] != "done" || args[2] != "--reason" || strings.TrimSpace(args[3]) == "" {
+		return cli.Refuse("se step takes done <id> --reason <why>", `se step done <id> --reason "<why>"`)
+	}
+	id := args[1]
+	if Mode(x.Files) != "SE" {
+		return cli.Refuse("foreign project: SE does not commit here", "commit with git; se new <name> starts an SE project")
+	}
+	if cause, ok := onDefault(x.Git); ok {
+		return cli.Refuse(cause, "switch to a work branch (git checkout -b <name>), then se step done "+id+" --reason <why>")
+	}
+	model, err := Model(x.Files)
+	if err != nil {
+		return cli.Fail(err.Error(), "check "+modelPath)
+	}
+	i := slices.IndexFunc(model, func(s Step) bool { return s.ID == id })
+	if i < 0 {
+		ids := make([]string, len(model))
+		for j, s := range model {
+			ids[j] = s.ID
+		}
+		return cli.Refuse("no step "+id+" in the process model", "use "+strings.Join(cli.Closest(id, ids), " or "))
+	}
+	if !slices.ContainsFunc(model[i].Owns, func(p string) bool { return exists(x.Files, p) }) {
+		return cli.Refuse("step "+id+" has no output; nothing committed", "write the step's output in "+strings.Join(model[i].Owns, ", "))
+	}
+	c, err := x.Git.CommitEmpty("step "+id+" (marked done)", sio.Trailers{{Key: "SE-Step", Value: id},
+		{Key: "SE-Version", Value: Version}, {Key: "SE-Reason", Value: args[3]}})
+	if err != nil {
+		return cli.Fail("checkpoint commit failed ("+err.Error()+")", "run se step done "+id+" again")
+	}
+	return cli.Result(fmt.Sprintf("committed %.6s: step %s marked done (no files)", c, id))
+}
+
+// exists says whether the owned path p is there: a file, or a folder ("/" at the end) with a file in it.
+func exists(f sio.Files, p string) bool {
+	if strings.HasSuffix(p, "/") {
+		names, err := f.List(strings.TrimSuffix(p, "/"))
+		return err == nil && len(names) > 0
+	}
+	_, err := f.Read(p)
+	return err == nil
+}

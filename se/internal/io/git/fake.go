@@ -217,6 +217,13 @@ func (f *Fake) Commit(message string, trailers sio.Trailers, paths []string) (st
 	return f.commit(Message(message, trailers), tree, false)
 }
 
+func (f *Fake) CommitEmpty(message string, trailers sio.Trailers) (string, error) {
+	if !f.repo {
+		return "", ErrNoRepo
+	}
+	return f.commit(Message(message, trailers), maps.Clone(f.treeOf(f.refs[f.head])), true)
+}
+
 // lastTrailers reads the trailers of a message: its last paragraph, if every line is "Key: value".
 func lastTrailers(msg string) sio.Trailers {
 	paras := strings.Split(msg, "\n\n")
