@@ -144,6 +144,15 @@ type newer struct{ format string }
 
 func (e newer) Error() string { return e.format + " is newer than this SE reads; run RUNME --upgrade" }
 
+// outside is a layer changed outside `se config` (C04 error 4). Its critical finding is not built yet.
+type outside struct{ path string }
+
+func (e outside) Error() string {
+	return e.path + " changed outside se config; the critical finding: " + api.ErrNotImplemented.Error()
+}
+
+func (e outside) Unwrap() error { return api.ErrNotImplemented }
+
 // chatPath is the file of the chat layer, or "" when the chat names no file.
 func chatPath(chat string) string {
 	if chat == "" || chat == "." || chat == ".." || strings.ContainsAny(chat, `/\`) {
@@ -184,7 +193,7 @@ func read(x sio.IO, scope, p string) (layer, error) {
 		}
 	}
 	if len(keys) > 0 && !learn.Logged(x, p, b) && (scope != "project" || changed(x, p)) {
-		return l, fmt.Errorf("%s changed outside se config; the critical finding: %w", p, api.ErrNotImplemented)
+		return l, outside{p}
 	}
 	l.keys = keys
 	return l, nil
@@ -194,6 +203,13 @@ func read(x sio.IO, scope, p string) (layer, error) {
 func changed(x sio.IO, p string) bool {
 	ch, err := x.Git.Changed("HEAD")
 	return err != nil || slices.Contains(ch, p)
+}
+
+// keysOf gives the keys of a settings file, the format line left out.
+func keysOf(b []byte) map[string]string {
+	keys := settings(b)
+	delete(keys, "format")
+	return keys
 }
 
 // settings reads a settings file in the part of TOML 1.0 that SE writes: one `key = value` per line, dotted keys,

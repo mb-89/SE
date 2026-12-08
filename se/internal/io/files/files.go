@@ -100,6 +100,14 @@ func (r Rules) where(p string) (string, area, error) {
 	return "", 0, out
 }
 
+// oneLine checks the line of an append: one line, with no line break in it.
+func oneLine(p, line string) error {
+	if strings.ContainsAny(line, "\r\n") {
+		return &sio.Refused{Msg: "an append to " + p + " is one line"}
+	}
+	return nil
+}
+
 // canWrite checks a write of p by the element by.
 func (r Rules) canWrite(p, by string) (string, error) {
 	q, a, err := r.where(p)

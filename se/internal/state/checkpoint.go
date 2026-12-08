@@ -58,14 +58,17 @@ func Model(f sio.Files) ([]Step, error) {
 	return nil, fmt.Errorf("%s: %w", modelPath, sio.ErrNotImplemented)
 }
 
-// Checkpoint is `se checkpoint --step <id>` (C02): it commits the changed files of the step's owned paths with the
-// `SE-Step:` and `SE-Version:` trailers. Only E2 commits on the work branch.
+// Checkpoint is `se checkpoint --step <id>` (C02): it commits the changed files, which must all be in the step's
+// owned paths, and only them, with the `SE-Step:` and `SE-Version:` trailers. Only E2 commits, on the work branch.
 func Checkpoint(x sio.IO, args []string) cli.Answer {
 	if len(args) != 2 || args[0] != "--step" {
 		return cli.Refuse("se checkpoint takes --step <id>", "se checkpoint --step <id>")
 	}
 	if Mode(x.Files) != "SE" {
 		return cli.Refuse("foreign project: SE does not commit here", "commit with git; se new <name> starts an SE project")
+	}
+	if cause, ok := onDefault(x.Git); ok {
+		return cli.Refuse(cause, "switch to a work branch (git checkout -b <name>), then se checkpoint --step "+args[1])
 	}
 	model, err := Model(x.Files)
 	if errors.Is(err, sio.ErrNotImplemented) {
@@ -95,7 +98,7 @@ func Checkpoint(x sio.IO, args []string) cli.Answer {
 	if len(changed) == 0 {
 		return cli.Refuse("step "+step.ID+" has no output; nothing committed", "write the step's output in "+strings.Join(step.Owns, ", "))
 	}
-	id, err := x.Git.Commit("step "+step.ID, map[string]string{"SE-Step": step.ID, "SE-Version": Version})
+	id, err := x.Git.Commit("step "+step.ID, sio.Trailers{{Key: "SE-Step", Value: step.ID}, {Key: "SE-Version", Value: Version}}, changed)
 	if err != nil {
 		return cli.Fail("checkpoint commit failed ("+err.Error()+")", "run se checkpoint --step "+step.ID+" again")
 	}
@@ -104,6 +107,23 @@ func Checkpoint(x sio.IO, args []string) cli.Answer {
 		n = "1 file"
 	}
 	return cli.Result(fmt.Sprintf("committed %.6s: step %s (%s)", id, step.ID, n))
+}
+
+// onDefault gives the cause of the refusal of an E2 commit on the default branch (C02 error 4): only E8 writes it.
+// The one exception is the first commit of a new project, in a repository with no commits.
+func onDefault(g sio.Git) (string, bool) {
+	cur, err := g.Branch()
+	if err != nil {
+		return "", false // no branch checked out, or no repository: the commit answers
+	}
+	def, _, err := g.DefaultBranch()
+	if err != nil || cur != def {
+		return "", false
+	}
+	if _, err := g.Log("HEAD"); err != nil {
+		return "", false // no commit yet
+	}
+	return def + " is the default branch; only se land writes it", true
 }
 
 // ownerOf names the step or the element that owns p.

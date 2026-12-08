@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"path"
 	"slices"
 	"strings"
 	"time"
@@ -17,7 +18,7 @@ import (
 
 const (
 	opLogPath  = ".se/op.log"
-	opLogFirst = "# format: op-log/1\n"
+	opLogFirst = "# format: op-log/1"
 	owner      = "E9 Learning"
 )
 
@@ -27,23 +28,24 @@ func init() { api.Registry["E9.log"] = logCall }
 var flat = strings.NewReplacer("\t", `\t`, "\n", `\n`, "\r", `\r`)
 
 // Log appends one line to the operation log (C06): the time (ISO 8601 UTC), the source, the operation, the result
-// and any details ("findings=1"), separated by tabs. E2, E4 and E6 log through Log; nothing else writes the log.
-// The caller goes on when Log fails.
+// and any details ("findings=1"), separated by tabs. It appends through files.append (C36) and never rewrites the
+// log; a new log starts with its format line. E2, E4 and E6 log through Log; nothing else writes the log. The
+// caller goes on when Log fails.
 func Log(x sio.IO, source, operation, result string, details ...string) error {
-	old, err := x.Files.Read(opLogPath)
-	switch {
-	case errors.Is(err, sio.ErrNotFound) || err == nil && len(old) == 0:
-		old = []byte(opLogFirst)
-	case err != nil:
-		return err
-	case old[len(old)-1] != '\n':
-		old = append(old, '\n')
+	dir, name := path.Split(opLogPath)
+	if names, err := x.Files.List(dir); !slices.Contains(names, name) {
+		if err != nil && !errors.Is(err, sio.ErrNotFound) {
+			return err
+		}
+		if err := x.Files.Append(opLogPath, opLogFirst, owner); err != nil {
+			return err
+		}
 	}
 	fields := append([]string{x.Clock.Now().UTC().Format(time.RFC3339), source, operation, result}, details...)
 	for i, f := range fields {
 		fields[i] = flat.Replace(f)
 	}
-	return x.Files.Write(opLogPath, append(old, strings.Join(fields, "\t")+"\n"...), owner)
+	return x.Files.Append(opLogPath, strings.Join(fields, "\t"), owner)
 }
 
 // logCall is the call E9.log: {"source", "operation", "result"} and any other fields as details.

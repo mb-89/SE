@@ -1,0 +1,71 @@
+package state
+
+import (
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"se/internal/cli"
+	sio "se/internal/io"
+	"se/internal/io/clock"
+	"se/internal/io/files"
+	"se/internal/io/git"
+)
+
+func init() { Declare(map[string]any{"rule.doc-003.on": true, "rule.tst-002.level": "error"}) }
+
+// project is an SE project whose se.toml at HEAD sets rule.doc-003.on, on the branch.
+func project(t *testing.T, branch string) (sio.IO, *files.Fake, *git.Fake) {
+	t.Helper()
+	tree := files.NewFake(files.Rules{Owners: files.Default})
+	g := git.NewFake(tree)
+	g.Init("main")
+	if err := tree.Seed("se.toml", []byte("format = \"settings/1\"\nrule.doc-003.on = false\n")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := g.CommitAll("start", false); err != nil {
+		t.Fatal(err)
+	}
+	if branch != "main" {
+		if err := g.CheckoutNew(branch); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return sio.IO{Files: tree, Git: g, Clock: clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)), Env: map[string]string{}}, tree, g
+}
+
+// C04 error 5 and C37 use 6 (CR-5 D1, D2): a project set on an se.toml changed by hand starts from HEAD's se.toml,
+// names the dropped change, and commits se.toml alone.
+func TestSetProjectAfterHandEdit(t *testing.T) {
+	x, tree, g := project(t, "work")
+	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\nrule.doc-003.on = false\nlearn.x = 3\n"))
+	_ = tree.Seed("notes/wip.md", []byte("wip\n"))
+	a := config(x, "", "cli", "se config set", []string{"set", "rule.tst-002.level", "warning", "--project", "--reason", "r"})
+	if a.Kind != cli.Done || len(a.Warnings) != 1 || !strings.Contains(a.Warnings[0].Cause, "learn.x = 3") {
+		t.Fatalf("got %+v", a)
+	}
+	b, _ := tree.Read("se.toml")
+	if s := string(b); !strings.Contains(s, "rule.doc-003.on = false") || !strings.Contains(s, "rule.tst-002.level") || strings.Contains(s, "learn.x") {
+		t.Fatalf("se.toml is %q", s)
+	}
+	l, _ := g.Log("HEAD")
+	if !slices.Equal(l[0].Files, []string{"se.toml"}) {
+		t.Fatalf("committed %v", l[0].Files)
+	}
+	if ch, _ := g.Changed("HEAD"); !slices.Equal(ch, []string{"notes/wip.md"}) {
+		t.Fatalf("left %v", ch)
+	}
+}
+
+// C02 error 4 (CR-5 D16): a project setting on the default branch is refused, and nothing changes.
+func TestSetProjectOnDefaultBranch(t *testing.T) {
+	x, tree, _ := project(t, "main")
+	a := config(x, "", "cli", "se config set", []string{"set", "rule.tst-002.level", "warning", "--project", "--reason", "r"})
+	if a.Kind != cli.Refusal || a.Note.Cause != "main is the default branch; only se land writes it" {
+		t.Fatalf("got %+v", a)
+	}
+	if b, _ := tree.Read("se.toml"); strings.Contains(string(b), "tst-002") {
+		t.Fatalf("se.toml changed: %q", b)
+	}
+}

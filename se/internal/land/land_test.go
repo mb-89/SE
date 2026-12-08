@@ -51,7 +51,7 @@ func TestDirtyTreeRefused(t *testing.T) {
 	_ = tree.Seed("a.md", []byte("changed\n"))
 	before, _ := g.Log("main")
 	a := Land(x, nil)
-	if a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "a.md") || !strings.Contains(a.Note.Cause, "not committed") {
+	if a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "a.md") || !strings.Contains(a.Note.Cause, "1 file has uncommitted changes") {
 		t.Fatalf("got %+v", a)
 	}
 	if b, err := g.Branch(); err != nil || b != "work" {

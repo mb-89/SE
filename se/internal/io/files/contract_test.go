@@ -41,6 +41,37 @@ func suite(t *testing.T, make func(t *testing.T) (sio.Files, Rules)) {
 			t.Fatalf("list of a missing folder: %v", err)
 		}
 	})
+	t.Run("append: one line per append, never a rewrite (C36 use 4)", func(t *testing.T) {
+		f, _ := make(t)
+		for _, l := range []string{"# format: op-log/1", "2026-12-08T19:27:20Z\tcli\tse land\tok"} {
+			if err := f.Append(".se/op.log", l, "E9 Learning"); err != nil {
+				t.Fatal(err)
+			}
+		}
+		want := "# format: op-log/1\n2026-12-08T19:27:20Z\tcli\tse land\tok\n"
+		if b, err := f.Read(".se/op.log"); err != nil || string(b) != want {
+			t.Fatalf("%q %v", b, err)
+		}
+		// An append keeps what is there, even what another writer put there since.
+		if err := f.Write(".se/op.log", []byte("first\n"), "E9 Learning"); err != nil {
+			t.Fatal(err)
+		}
+		if err := f.Append(".se/op.log", "second", "E9 Learning"); err != nil {
+			t.Fatal(err)
+		}
+		if b, _ := f.Read(".se/op.log"); string(b) != "first\nsecond\n" {
+			t.Fatalf("%q", b)
+		}
+		if err := f.Append(".se/op.log", "x", "E2 Session and state"); err == nil || err.Error() != ".se/op.log is owned by E9 Learning" {
+			t.Fatalf("append by another element: %v", err)
+		}
+		if err := f.Append(".se/op.log", "two\nlines", "E9 Learning"); err == nil {
+			t.Fatal("an append of two lines passed")
+		}
+		if b, _ := f.Read(".se/op.log"); string(b) != "first\nsecond\n" {
+			t.Fatalf("a refused append changed the file: %q", b)
+		}
+	})
 	t.Run("write to a path another element owns is refused with the owner", func(t *testing.T) {
 		f, _ := make(t)
 		err := f.Write(".se/findings.json", []byte(`x`), "E2 Session and state")
