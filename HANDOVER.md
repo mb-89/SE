@@ -1,4 +1,4 @@
-# Handover: SE concept book, first run (state on 8 Dec 2026, 17:45 UTC)
+# Handover: SE concept book, first run (state on 8 Dec 2026, late evening UTC)
 
 Read this first. The transcripts hold more detail, but you should not need them.
 
@@ -15,10 +15,13 @@ Read this first. The transcripts hold more detail, but you should not need them.
 - Chapter 6 first pass done: `ch6/chapter6.md` (outputs, gate preparation, open points), `ch6/pages/index.html` (one design page per element). Gate 6 passed (8 Dec): review `gate-reviews/gate6-first-pass.md`, answers and verdict `gate-reviews/gate6-answers.md`; board card e980, table e982.
 - CR-1 (stories 3.1 and 3.2) fed forward through chapters 2 to 6: `changes/CR-1.md`. Delta review `gate-reviews/cr1-delta.md`; answers `gate-reviews/cr1-answers.md` (blocking #1 to #3 fixed); board card e990, table e991. Verdict per gate: the person's (round 8).
 - CR-1 and CR-2 done and blessed (8 Dec): `changes/`, reviews in `gate-reviews/` (cr1-*, package-*). The person's rules from it: a CR's verdict is one blessing, and each gate it crosses counts as passed; SE guards against mistakes, not malice (log and retro); a release runs in its own new chat with the release agent; parallel workers each in their own git worktree.
-- Chapter 7 Tests: method draft on the board (container e992, steps e996 to e1002, step models e1009 to e1012), `ch7/method7.md` (from `ch7/board7.py`), sources `ch7/sources.md`. Steps: 7.1 Verification plan, 7.2 Tests and stand-ins, 7.3 Waves (wave 0 assumptions A13 and A14, wave 1 walking skeleton), 7.4 Red for the right reason, 7.5 Gate preparation. Next: the person's reaction to the draft, then the run.
+- CR-3 (testability: I/O modules, block lists, contract suites; C8, C9, F38, F39; element E10 Outside) fed through chapters 3 to 6: `changes/CR-3.md`. The person's go-ahead (8 Dec): "now you go running, you do what you planned".
+- CR-4 (catch-up before the build) decided and fed through chapters 3 to 7: `changes/CR-4.md` (decisions, the person's words), input `changes/CR-4-inventory.md`. Key rules: landing refuses only error and critical findings, a release any warning; no ratchet; one prose review agent over all prose at the end of implementation (warnings for now); only winget or apt as the start of every install chain; every component removable through the RUNME script; no machine factor (ratio to a reference task); new contracts C41 stored formats, C42 process model, C43 answers and refusals.
+- Chapter 7 Tests: method on the board (e992 to e1012), `ch7/method7.md`. Wave 0: `ch7/wave0.md` (Claude halves done; Copilot halves wait for the person's machine). Cases: `se/tests/cases/*.json`; matrix `ch7/matrix.py --tests ch7/tests.json` (from `ch7/board-export.json`, made by `ch7/export_reqs.py` from a board snapshot); drafts `ch7/scaffold.py`; waves `ch7/waves.py`. Runner: in memory with the fakes by default, `SE_MODE=real` for the wave's integration test.
+- Chapter 8 Implementation: method on the board (container e1020, steps e1024 to e1030, step models e1037 to e1040), `ch8/method8.md` from `ch8/board8.py`. Steps: 8.1 Build an item, 8.2 Land an item, 8.3 Close a wave (integration test in real mode, one reviewer), 8.4 When stuck (optional), 8.5 Gate preparation (one prose review over all prose). No plan step; whole suite only at a release.
 
 ## The chapter 5 result
-The declared winner W is L1 Harness-native with three grafts: steps as build targets with scaffolds (K4.10, K4.11), Microsoft APM as the installer (K1.14), and the harness sandboxes as the first write guard (K5.21, added at Gate 5). Pugh: W 35, L1 26, L2 21, L4 3, L0 0, L3 vetoed. Nine elements (E1 Installer to E9 Learning). 17 qualities walked by a fresh agent: 4 addressed, 13 at risk, 0 unaddressed.
+The declared winner W is L1 Harness-native with three grafts: steps as build targets with scaffolds (K4.10, K4.11), Microsoft APM as the installer (K1.14), and the harness sandboxes as the first write guard (K5.21, added at Gate 5). Pugh: W 35, L1 26, L2 21, L4 3, L0 0, L3 vetoed. Nine elements then (E1 Installer to E9 Learning); CR-3 added E10 Outside. 17 qualities walked by a fresh agent: 4 addressed, 13 at risk, 0 unaddressed.
 
 How W meets "runs in Claude Code and Copilot" (IF1):
 - One source, two outputs. `apm.yml` declares skills, rules, agents, hooks and MCP servers with targets `claude` and `copilot`. `apm install` writes `.claude/` (and hooks into `.claude/settings.json`) for Claude Code, and `.github/` (hooks in `.github/hooks/`, skills in `.agents/skills/`) for Copilot. A lockfile pins each file by SHA-256.
@@ -30,7 +33,7 @@ How W meets "runs in Claude Code and Copilot" (IF1):
 ## Tools (all deterministic; same input, same output)
 - `ch6/iface.py list` and `ch6/iface.py check ch6/contracts.json ch6/designs.json`: crossing flows, outside flows, stores; one contract and one owner each; both ends name the contract. `ch6/contracts.py` and `ch6/designs.py` hold the data and write the JSON.
 - `ch6/check62.py ch6/designs.json`: requirements per element covered, budgets add up, no path with two owners, full designs complete. `ch6/pages.py`: the HTML pages. `ch6/export6.py`: rebuilds `ch6/chapter6.md`.
-- `tools/board.py plan EL.jsonl BOARD.jsonl CHANGES.json --claim c15skb05 --out DIR`: plans board writes from a db_list snapshot (as_file). Call 1 is the claim, call 2 holds the elements, the meta order, the "Next free id" note (e385) and the claim clear. CHANGES.json: `{"set":{id:data},"update":{id:partial},"delete":[ids]}`. Next free id: e952.
+- `tools/board.py plan EL.jsonl BOARD.jsonl CHANGES.json --claim c15skb05 --out DIR`: plans board writes from a db_list snapshot (as_file). Call 1 is the claim, call 2 holds the elements, the meta order, the "Next free id" note (e385) and the claim clear. CHANGES.json: `{"set":{id:data},"update":{id:partial},"delete":[ids]}`. Next free id: see the e385 note (e1052 on 8 Dec).
 - `tools/trace.py ch4/ch3.json ch4/functions.json ch4/step44.out.json --criteria ch4/criteria.json --map ch4/option_functions.json`: source → requirement → function → option → candidate. 0 gaps now.
 - `tools/pugh.py ch4/criteria.json ch5/marks.json`: totals, vetoes, Pareto front, weak spots, weight and mark flips.
 - `ch4/step43.py`, `ch4/step44.py`: options and candidates (IDs are stable; new options append at the end of a cluster).
@@ -40,13 +43,15 @@ How W meets "runs in Claude Code and Copilot" (IF1):
 - Simple technical English (ASD-STE100). Each fact once. No history, no forward claims.
 - Old systems are input, not answers. Prior art before solutions, and prior art means a real online search: start from what changed (vendor changelogs, GitHub search, package registries, standards bodies), one query per function, a link and a date per option. Memory only gives search words.
 - Trivial fixes: make them. Real choices: ask the person. When the person says "let's discuss", do not write it down yet.
-- At most one sub-agent at a time, in the background.
+- At most one sub-agent at a time, in the background. So the build runs one worker at a time.
+- Only the person changes settings; SE guards against mistakes, not malice. A session is one chat. Releases run in their own new chat with the release agent.
+- One system language for SE's own code (Go now; quick to install). Agents choose the language of ad hoc scripts freely; code SE keeps and tests is never a script.
 - The method is for any engineering field: no tool or harness names in step models.
 - No step that only checks again; just enough in every step. Ask a question when its answer can still be used without a loop.
 - While the process is under discussion, run no tools on the content.
 - Do mechanical work with tools; use judgment where it matters.
 - Gate verdicts: pass; pass once the blocking points are closed (no second review); or fail. Rate each open point by impact and difficulty; blocking is impact H, or impact M with difficulty H.
-- Board writes (next free id e1013): claim first, ifVersion on every update, at most 50 ops a call, the whole order list in board/meta, update the e385 note, clear the claim last, read before you write (the person edits at the same time).
+- Board writes: claim first (if the claim document is gone, create it with set and no ifVersion), ifVersion on every update, at most 50 ops a call, the whole order list in board/meta, update the e385 note, clear the claim last, read before you write (the person edits at the same time).
 
 ## Lessons of this run
 - The first option search used memory and only confirmed names on the web; the reviewer found 2026 tools it missed. Fixed in the 4.3 method (miss check, online-first).
