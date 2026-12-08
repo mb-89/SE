@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"path"
 	"slices"
 	"strings"
 	"time"
@@ -17,9 +16,10 @@ import (
 )
 
 const (
-	opLogPath  = ".se/op.log"
-	opLogFirst = "# format: op-log/1"
-	owner      = "E9 Learning"
+	opLogPath   = ".se/op.log"
+	opLogFormat = "op-log/1"
+	formatLine  = "# format: "
+	owner       = "E9 Learning"
 )
 
 // flat keeps one entry on one line: a tab or a line break in a field is written as its escape.
@@ -41,9 +41,13 @@ func Log(x sio.IO, source, operation, result string, details ...string) ([]api.F
 	err := write(x, append(lines, append([]string{now, source, operation, result}, details...))...)
 	switch {
 	case err != nil:
+		remedy := "make " + opLogPath + " a file SE can append to"
+		var nw api.Newer
+		if errors.As(err, &nw) {
+			_, remedy = nw.Refusal()
+		}
 		return []api.Finding{{Rule: unwrittenRule, Path: opLogPath, Severity: "critical",
-			Cause:  "op-log not written since " + now + " (" + err.Error() + ")",
-			Remedy: "make " + opLogPath + " a file SE can append to"}}, err
+			Cause: "op-log not written since " + now + " (" + err.Error() + ")", Remedy: remedy}}, err
 	case len(gaps) > 0:
 		return []api.Finding{api.Closed(unwrittenRule, opLogPath)}, nil
 	}
@@ -79,44 +83,59 @@ func unwritten(x sio.IO) []string {
 // it cannot tell: lines were not written since that write (C06 error 1), so the se-003 finding is open or a gap
 // line follows it.
 func Confirms(x sio.IO, p string, data []byte) (ok, gap bool) {
-	h, gap := last(x, p)
+	h, gap, err := last(x, p)
 	if h == SHA256(data) {
 		return true, false
 	}
-	return false, gap || len(unwritten(x)) > 0
+	return false, gap || err != nil || len(unwritten(x)) > 0
+}
+
+// logLines gives the lines of the log; none when there is no log. A log in a newer major format is refused
+// (api.Newer, C41 use 2); an older one, or one with no format line, is read as it is.
+func logLines(x sio.IO) ([]string, error) {
+	b, err := x.Files.Read(opLogPath)
+	switch {
+	case errors.Is(err, sio.ErrNotFound):
+		return nil, nil
+	case err != nil:
+		return nil, err
+	}
+	ls := strings.Split(string(b), "\n")
+	if f, ok := strings.CutPrefix(ls[0], formatLine); ok {
+		if err := api.CheckFormat(strings.TrimSpace(f), opLogFormat); err != nil {
+			return nil, fmt.Errorf("%s: %w", opLogPath, err)
+		}
+	}
+	return ls, nil
 }
 
 // last gives the sha256 of the last write of p that the log names, or "", and whether a gap line follows it.
-func last(x sio.IO, p string) (hash string, gap bool) {
-	b, err := x.Files.Read(opLogPath)
-	if err != nil {
-		return "", false
-	}
-	lines := strings.Split(string(b), "\n")
+func last(x sio.IO, p string) (hash string, gap bool, err error) {
+	lines, err := logLines(x)
 	for i := len(lines) - 1; i >= 0; i-- {
 		fields := strings.Split(lines[i], "\t")
 		for _, f := range fields {
 			if h, ok := strings.CutPrefix(f, p+" sha256="); ok {
-				return h, gap
+				return h, gap, nil
 			}
 		}
 		gap = gap || len(fields) > 2 && fields[1] == gapSource && fields[2] == gapOperation
 	}
-	return "", gap
+	return "", gap, err
 }
 
-// write appends lines of fields to the log, after the format line when the log is new.
-func write(x sio.IO, lines ...[]string) error {
-	dir, name := path.Split(opLogPath)
-	if names, err := x.Files.List(dir); !slices.Contains(names, name) {
-		if err != nil && !errors.Is(err, sio.ErrNotFound) {
-			return err
-		}
-		if err := x.Files.Append(opLogPath, opLogFirst, owner); err != nil {
+// write appends lines of fields to the log, after the format line when the log is new. A log in a newer major
+// format is not written (C41 use 2).
+func write(x sio.IO, add ...[]string) error {
+	switch old, err := logLines(x); {
+	case err != nil:
+		return err
+	case old == nil:
+		if err := x.Files.Append(opLogPath, formatLine+opLogFormat, owner); err != nil {
 			return err
 		}
 	}
-	for _, fields := range lines {
+	for _, fields := range add {
 		for i, f := range fields {
 			fields[i] = flat.Replace(f)
 		}
@@ -158,9 +177,9 @@ func Settings() map[string]any { return map[string]any{"learn.retro_every": 20} 
 func Hash(p string, data []byte) string { return p + " sha256=" + SHA256(data) }
 
 // Logged gives the sha256 (hex) of the last write of the file p that the log names, or "" (C06 logged).
-func Logged(x sio.IO, p string) string {
-	h, _ := last(x, p)
-	return h
+func Logged(x sio.IO, p string) (string, error) {
+	h, _, err := last(x, p)
+	return h, err
 }
 
 // transcriptDetail names the transcript of a chat in the line of its session start (C39: the chats of the project
@@ -172,8 +191,7 @@ func TranscriptDetail(p string) string { return transcriptDetail + p }
 
 // Transcript gives the transcript the last session start logged, or "".
 func Transcript(x sio.IO) string {
-	b, _ := x.Files.Read(opLogPath)
-	lines := strings.Split(string(b), "\n")
+	lines, _ := logLines(x)
 	for i := len(lines) - 1; i >= 0; i-- {
 		for _, f := range strings.Split(lines[i], "\t") {
 			if p, ok := strings.CutPrefix(f, transcriptDetail); ok {
@@ -197,7 +215,11 @@ func LoggedCall(x sio.IO, args json.RawMessage) (any, error) {
 		return nil, errors.New("logged needs a path")
 	}
 	var h *string
-	if s := Logged(x, a.Path); s != "" {
+	s, err := Logged(x, a.Path)
+	if err != nil {
+		return nil, err
+	}
+	if s != "" {
 		h = &s
 	}
 	return map[string]*string{"sha256": h}, nil

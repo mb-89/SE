@@ -28,7 +28,7 @@ func Checkpoint(x sio.IO, args []string) cli.Answer {
 	}
 	model, err := Model(x.Files)
 	if err != nil {
-		return cli.Fail(err.Error(), "check "+modelPath)
+		return unreadable(err, "check "+modelPath)
 	}
 	i := slices.IndexFunc(model, func(s Step) bool { return s.ID == args[1] })
 	if i < 0 {
@@ -115,7 +115,7 @@ func StepCmd(x sio.IO, args []string) cli.Answer {
 	}
 	model, err := Model(x.Files)
 	if err != nil {
-		return cli.Fail(err.Error(), "check "+modelPath)
+		return unreadable(err, "check "+modelPath)
 	}
 	i := slices.IndexFunc(model, func(s Step) bool { return s.ID == id })
 	if i < 0 {

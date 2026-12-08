@@ -280,3 +280,30 @@ func TestFailureKeepsACriticalFinding(t *testing.T) {
 		t.Fatalf("again: %d %q; findings %s", code, errs, read(tree, ".se/findings.json"))
 	}
 }
+
+// Finding 11 of the wave 2 review (C41 use 2): a newer major is refused by every reader. A process model in
+// process/2 is a refusal (exit 2), not SE's failure; an op log in op-log/2 is not appended to.
+func TestNewerFormatsRefused(t *testing.T) {
+	x, tree := world(t, true)
+	if err := x.Git.(*git.Fake).CheckoutNew("work"); err != nil {
+		t.Fatal(err)
+	}
+	_ = tree.Seed("process/model.toml", []byte("format = \"process/2\"\n"))
+	_ = tree.Seed("ch6/goals.md", []byte("# Goals\n"))
+	for _, args := range [][]string{{"state"}, {"--list"}, {"checkpoint", "--step", "kickoff"}} {
+		if code, _, errs := run(x, "", args...); code != 2 || !strings.Contains(errs, "process/2 is newer than this SE reads") {
+			t.Errorf("%v: %d %q", args, code, errs)
+		}
+	}
+	log := "# format: op-log/2\nnew\n"
+	_ = tree.Seed(".se/op.log", []byte(log))
+	if code, _, _ := run(x, "", "mode"); code != 0 || read(tree, ".se/op.log") != log {
+		t.Fatalf("op log: %d %q", code, read(tree, ".se/op.log"))
+	}
+	if f := read(tree, ".se/findings.json"); !strings.Contains(f, "op-log/2 is newer") || !strings.Contains(f, "RUNME --upgrade") {
+		t.Fatalf("findings: %s", f)
+	}
+	if _, err := Call(x, "E9.logged", []byte(`{"path": "se.toml"}`)); err == nil || !strings.Contains(err.Error(), "op-log/2") {
+		t.Fatalf("logged: %v", err)
+	}
+}
