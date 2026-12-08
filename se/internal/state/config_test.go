@@ -112,6 +112,7 @@ func TestStartSaysModeAndState(t *testing.T) {
 	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\n"))
 	api.Registry["E6.resolve_finding"] = func(sio.IO, json.RawMessage) (any, error) { return nil, nil }
 	defer delete(api.Registry, "E6.resolve_finding")
+	x.Env = map[string]string{"CLAUDE_ENV_FILE": "/harness/env/c1.sh"}
 	a := Start(x, schema, sio.Event{Chat: "c1", Dialect: "claude"})
 	if a.Kind != cli.Done || a.Result != "mode: SE\nno steps done; next: kickoff Kickoff" || len(a.Warnings) > 0 {
 		t.Fatalf("got %+v", a)
@@ -130,6 +131,12 @@ func TestStartNamesTheChat(t *testing.T) {
 	}
 	if got := h.EnvFiles["/harness/env/c1.sh"]; got != "export SE_CHAT_ID=c1\n" {
 		t.Fatalf("env file %q", got)
+	}
+	// with no env file the session start warns (C39 use 6, CR-6 E11)
+	x.Env = map[string]string{}
+	a := Start(x, schema, sio.Event{Chat: "c1", Dialect: "claude", Kind: "session-start"})
+	if !slices.ContainsFunc(a.Warnings, func(n cli.Note) bool { return strings.Contains(n.Cause, "CLAUDE_ENV_FILE") }) {
+		t.Fatalf("no env file: %+v", a)
 	}
 	x.Env = map[string]string{"SE_CHAT_ID": "c1"}
 	if a := Config(x, schema, []string{"set", "rule.tst-002.level", "warning"}); a.Kind != cli.Refusal {

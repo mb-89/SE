@@ -23,10 +23,11 @@ func Check(x sio.IO, args []string) cli.Answer {
 		return cli.Stub
 	}
 	p := args[0]
+	chat := x.Harness.Caller(x.Env).Chat
 	if path.Ext(p) == ".md" && files.Default.Owner(p) == "" {
-		return prose(x, p)
+		return prose(x, chat, p)
 	}
-	found, ok, err := checkFile(x, x.Harness.Caller(x.Env).Chat, p)
+	found, ok, err := checkFile(x, chat, p)
 	var nw state.Newer
 	switch {
 	case !ok:
@@ -63,21 +64,25 @@ func After(x sio.IO, ev sio.Event) cli.Answer {
 	return cli.Result(summary(found))
 }
 
-// prose runs Vale on the person's Markdown file. Built so far: up to running Vale. Only an SE project keeps the
-// finding (C13).
-func prose(x sio.IO, p string) cli.Answer {
-	if _, err := x.Programs.Run("vale", []string{"--output=JSON", p}, ""); err != nil {
-		f := Finding{Rule: "se-001", Path: p, Severity: "critical", Cause: "vale did not run (" + err.Error() + ")",
-			Remedy: "se install --repair"}
-		if state.Mode(x.Files) != "SE" {
-			return cli.Fail(f.Cause, f.Remedy)
-		}
-		if err := keep(x.Files, p, []string{f.Rule}, []Finding{f}); err != nil {
-			f.Cause += " and the finding was not kept (" + err.Error() + ")"
-		}
-		return cli.Fail(f.Cause, f.Remedy)
+// prose runs Vale on the person's Markdown file in the chat. Built so far: up to running Vale; when Vale does not
+// run, the finding se-001 at its level in force (CR-6 E3). Only an SE project keeps the finding (C13).
+func prose(x sio.IO, chat, p string) cli.Answer {
+	_, err := x.Programs.Run("vale", []string{"--output=JSON", p}, "")
+	if err == nil {
+		return cli.Stub // reading Vale's findings
 	}
-	return cli.Stub // reading Vale's findings
+	f := Finding{Rule: toolRule, Path: p, Cause: "vale did not run (" + err.Error() + ")", Remedy: "se install --repair"}
+	found := []Finding{}
+	if severity, on := level(state.Read(x, Settings(), chat), f.Rule, ""); on {
+		f.Severity = severity
+		found = append(found, f)
+	}
+	if state.Mode(x.Files) == "SE" {
+		if err := keep(x.Files, p, []string{f.Rule}, found); err != nil {
+			return cli.Fail("cannot keep the findings of "+p+" ("+err.Error()+")", "se check "+p)
+		}
+	}
+	return cli.Result(summary(found))
 }
 
 // rule is a check of one kind of file. Its level in force comes from C04.
@@ -92,8 +97,31 @@ var fileRules = []rule{
 	{id: "se-002", reads: func(p string) bool { return formatOf(p) != "" }, find: noFormat},
 }
 
-// levels are the default levels of E6's rules (C04); fileRules holds the checks built so far.
-var levels = map[string]string{"des-004": "error", "doc-003": "warning", "se-002": "error", "tst-002": "error"}
+// toolRule is SE's rule of a check tool that did not run (C05).
+const toolRule = "se-001"
+
+// levels are the default levels of the rules (C04); fileRules holds the checks built so far. E6 declares SE's own
+// rules too (C05, CR-6 E3): se-001 a check tool did not run (the strictest rule it serves: Vale serves the prose
+// rules, warnings for now, F32); se-002 a stored file without its format line (C41); se-003 the op log not written
+// (C06); se-004 a settings layer changed outside se config (critical; warning when committed, C04); se-005 a
+// trailer names an unknown step (C42). A person's level replaces the reporter's severity.
+var levels = map[string]string{"des-004": "error", "doc-003": "warning", "tst-002": "error",
+	"se-001": "warning", "se-002": "error", "se-003": "critical", "se-004": "critical", "se-005": "warning"}
+
+// level gives the severity of the rule id in force (C04), and false when the rule is off. reported is the
+// severity its reporter gave, which stands unless the person set the rule's level; "" takes the level in force.
+func level(in state.Layers, id, reported string) (string, bool) {
+	for _, k := range []string{"rule.all.on", "rule." + id + ".on"} {
+		if v, _ := in.Get(k); v.Value == false {
+			return "", false
+		}
+	}
+	v, _ := in.Get("rule." + id + ".level")
+	if s, ok := v.Value.(string); ok && (reported == "" || v.Scope != "default") {
+		return s, true
+	}
+	return reported, true
+}
 
 // Settings are the settings E6 reads, with their defaults (C04).
 func Settings() map[string]any {
@@ -112,10 +140,6 @@ func Settings() map[string]any {
 // error is sio.ErrNotFound.
 func checkFile(x sio.IO, chat, p string) (found []Finding, ok bool, err error) {
 	var in state.Layers // the settings, read once when a rule reads p
-	on := func(key string) bool {
-		v, _ := in.Get(key)
-		return v.Value != false
-	}
 	var ids []string
 	var b []byte
 	for _, r := range fileRules {
@@ -134,12 +158,12 @@ func checkFile(x sio.IO, chat, p string) (found []Finding, ok bool, err error) {
 			}
 		}
 		ids = append(ids, r.id)
-		if !on("rule.all.on") || !on("rule."+r.id+".on") {
+		severity, on := level(in, r.id, "")
+		if !on {
 			continue
 		}
-		level, _ := in.Get("rule." + r.id + ".level")
 		for _, f := range r.find(p, b) {
-			f.Rule, f.Path, f.Severity = r.id, p, fmt.Sprint(level.Value)
+			f.Rule, f.Path, f.Severity = r.id, p, severity
 			found = append(found, f)
 		}
 	}

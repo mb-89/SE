@@ -33,12 +33,13 @@ func TestDeletedFileHasNoFindings(t *testing.T) {
 	}
 }
 
-// Finding 10 of the wave 1 review (C13): in a foreign project the prose check keeps no finding.
+// Finding 10 of the wave 1 review (C13): in a foreign project the prose check keeps no finding. A missing Vale is
+// the warning se-001 (CR-6 E3).
 func TestProseInForeignProject(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Default})
 	_ = tree.Seed("notes/a.md", []byte("A.\n"))
 	x := sio.IO{Files: tree, Programs: programs.NewFake(), Harness: harness.NewFake(nil), Env: map[string]string{}}
-	if a := Check(x, []string{"notes/a.md"}); a.Kind != cli.Critical {
+	if a := Check(x, []string{"notes/a.md"}); a.Kind != cli.Done || !strings.Contains(a.Result, "se-001 warning") {
 		t.Fatalf("%+v", a)
 	}
 	if _, err := tree.Read(findingsPath); err == nil {
@@ -134,7 +135,7 @@ func TestSettingsReadOnce(t *testing.T) {
 	g.Init("main")
 	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\nrule.doc-003.on = false\n"))
 	_ = tree.Seed("ch6/contracts.json", []byte(`{"contracts": {"C1": {"users": []}}}`))
-	if _, err := g.CommitAll("start", false); err != nil {
+	if _, err := g.CommitAll("settings\n\nSE-Setting: rule.doc-003.on=false", false); err != nil {
 		t.Fatal(err)
 	}
 	c := &counting{Git: g}
@@ -147,11 +148,19 @@ func TestSettingsReadOnce(t *testing.T) {
 	}
 }
 
-// C05: a finding reported again while open stays as first reported; Resolve closes it; `se findings --open` counts.
+// C05: a finding reported again while open stays as first reported, unless its severity changed; Resolve closes it;
+// `se findings --open` counts.
 func TestReportFinding(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Default})
 	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\n"))
-	x := sio.IO{Files: tree}
+	x := sio.IO{Files: tree, Harness: harness.NewFake(nil), Env: map[string]string{}}
+	w := Finding{Rule: "se-004", Path: "se.toml", Severity: "critical", Cause: "changed", Remedy: "r"}
+	_ = ReportFinding(x, w)
+	w.Severity, w.Cause = "warning", "committed"
+	if err := ReportFinding(x, w); err != nil || len(Critical(x)) != 0 {
+		t.Fatalf("another severity: %v %+v", err, Critical(x))
+	}
+	_ = Resolve(x, "se-004", "se.toml")
 	f := Finding{Rule: "se-003", Path: ".se/op.log", Severity: "critical", Cause: "first", Remedy: "r"}
 	for _, cause := range []string{"first", "second"} {
 		f.Cause = cause

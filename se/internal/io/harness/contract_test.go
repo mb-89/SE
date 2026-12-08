@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	sio "se/internal/io"
 	"se/internal/io/files"
@@ -115,8 +116,12 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		if got := r.envFile(p); got != want {
 			t.Fatalf("env file %q, want %q", got, want)
 		}
-		if err := r.h.SetCaller("c1", map[string]string{}); err != nil {
+		if err := r.h.SetCaller("c1", map[string]string{}); !errors.Is(err, ErrNoEnvFile) ||
+			!strings.Contains(err.Error(), "CLAUDE_ENV_FILE") {
 			t.Fatalf("no env file: %v", err)
+		}
+		if err := r.h.SetCaller("", map[string]string{}); err != nil {
+			t.Fatalf("no chat: %v", err)
 		}
 	})
 	t.Run("spawn depth: the Claude Code setting, unset counts as 1", func(t *testing.T) {
@@ -141,12 +146,40 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 			t.Fatalf("got %v", err)
 		}
 	})
+	t.Run("transcripts: every chat of the project since a time", func(t *testing.T) {
+		r := make(t)
+		if _, err := r.h.Transcripts(time.Time{}, ""); !errors.Is(err, ErrNoTranscript) {
+			t.Fatalf("none: %v", err)
+		}
+		entry := func(chat, at string) string {
+			return `{"type":"user","sessionId":"` + chat + `","timestamp":"` + at + `"}`
+		}
+		r.transcript("c1", []string{`{"type":"summary"}`, entry("c1", "2026-11-30T09:00:00Z"), entry("c1", "2026-12-08T10:00:00.123Z")})
+		r.transcript("c2", []string{entry("c2", "2026-12-08T11:00:00Z")})
+		r.transcript("old", []string{entry("old", "2026-11-01T09:00:00Z")})
+		got, err := r.h.Transcripts(time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC), "")
+		if err != nil || len(got) != 2 || len(got["c1"]) != 2 || len(got["c2"]) != 1 {
+			t.Fatalf("since 1 Dec: %v %v", got, err)
+		}
+		if got, err := r.h.Transcripts(time.Time{}, ""); err != nil || len(got) != 3 || len(got["c1"]) != 3 {
+			t.Fatalf("since ever: %v %v", got, err)
+		}
+		if _, err := r.h.Transcripts(time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC), ""); !errors.Is(err, ErrNoTranscript) {
+			t.Fatalf("none since 9 Dec: %v", err)
+		}
+	})
+	t.Run("an event names its transcript", func(t *testing.T) {
+		e, err := make(t).h.Event(ev["PreToolUse.Bash"])
+		if err != nil || !strings.HasSuffix(e.Transcript, "/242bddcf-f35b-4d33-8dfe-02409a812759.jsonl") {
+			t.Fatalf("%+v %v", e, err)
+		}
+	})
 }
 
 func TestFake(t *testing.T) {
 	suite(t, func(t *testing.T) rig {
 		f := NewFake(recorded(t))
-		return rig{f, func(chat string, l []string) { f.Transcripts[chat] = l }, "/harness", func(p string) string { return f.EnvFiles[p] }}
+		return rig{f, func(chat string, l []string) { f.Chats[chat] = l }, "/harness", func(p string) string { return f.EnvFiles[p] }}
 	})
 }
 
@@ -155,20 +188,48 @@ func TestReal(t *testing.T) {
 		t.Skip("real module: set SE_REAL=1")
 	}
 	suite(t, func(t *testing.T) rig {
-		d := t.TempDir()
-		return rig{Real{TranscriptDir: d}, func(chat string, l []string) {
-			s := ""
-			for _, x := range l {
-				s += x + "\n"
-			}
-			if err := os.WriteFile(filepath.Join(d, chat+".jsonl"), []byte(s), 0o644); err != nil {
-				t.Fatal(err)
-			}
+		home := t.TempDir()
+		h := NewReal("/work/my_proj.x", map[string]string{"HOME": home})
+		return rig{h, func(chat string, l []string) {
+			writeTranscript(t, filepath.Join(home, ".claude", "projects", "-work-my-proj-x"), chat, l)
 		}, t.TempDir(), func(p string) string {
 			b, _ := os.ReadFile(p)
 			return string(b)
 		}}
 	})
+}
+
+func writeTranscript(t *testing.T, dir, chat string, l []string) {
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, chat+".jsonl"), []byte(strings.Join(l, "\n")+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// The real adapter finds the project's chats in Claude Code's folder of the repository (CLAUDE_CONFIG_DIR, else
+// ~/.claude) and next to the transcript an event named.
+func TestRealFolders(t *testing.T) {
+	if os.Getenv("SE_REAL") != "1" {
+		t.Skip("real module: set SE_REAL=1")
+	}
+	if got := ProjectFolder("/home/user/SE"); got != "-home-user-SE" {
+		t.Fatalf("project folder %q", got)
+	}
+	config, other := t.TempDir(), t.TempDir()
+	h := NewReal("/r", map[string]string{"HOME": "/nowhere", "CLAUDE_CONFIG_DIR": config})
+	writeTranscript(t, filepath.Join(config, "projects", "-r"), "c1", []string{`{"timestamp":"2026-12-08T10:00:00Z"}`})
+	writeTranscript(t, other, "c2", []string{`{"timestamp":"2026-12-08T10:00:00Z"}`})
+	if got, err := h.Transcripts(time.Time{}, ""); err != nil || len(got) != 1 || got["c1"] == nil {
+		t.Fatalf("config folder: %v %v", got, err)
+	}
+	if got, err := h.Transcripts(time.Time{}, filepath.Join(other, "c2.jsonl")); err != nil || len(got) != 2 {
+		t.Fatalf("event folder: %v %v", got, err)
+	}
+	if l, err := h.Transcript("c1"); err != nil || len(l) != 1 {
+		t.Fatalf("one chat: %v %v", l, err)
+	}
 }
 
 func TestFakeMakeAndRecord(t *testing.T) {

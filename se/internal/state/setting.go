@@ -62,7 +62,14 @@ type Layers struct {
 // Read reads the layers in force in the chat: the chat layer beats the project layer (se.toml) beats the default.
 // A release passes no chat: it reads the project layer and the defaults only (Q9).
 func Read(x sio.IO, schema Schema, chat string) Layers {
-	ls, err := layers(x, chat)
+	ls, err := layers(x, chat, true)
+	return Layers{schema, ls, err}
+}
+
+// Peek reads the layers as Read does, but keeps and closes no finding: a layer changed outside se config is skipped
+// quietly. E6 reads the settings of a rule with it while it keeps a finding (C05).
+func Peek(x sio.IO, schema Schema, chat string) Layers {
+	ls, err := layers(x, chat, false)
 	return Layers{schema, ls, err}
 }
 
@@ -182,24 +189,48 @@ func (e outside) Error() string {
 	return s
 }
 
-// outsideRule is the rule of the critical finding of a layer changed outside se config (C04 error 4).
+// outsideRule is the rule of the finding of a layer changed outside se config (C04 errors 4 and 5).
 const outsideRule = "se-004"
 
-// finding reports the critical finding of a layer changed outside se config, or with changed false closes it
-// (E6, C05).
-func finding(x sio.IO, p string, changed bool) error {
+// finding reports the finding of a layer changed outside se config with the severity, or with none closes it (E6,
+// C05).
+func finding(x sio.IO, p, severity, cause, remedy string) error {
 	f := map[string]any{"rule": outsideRule, "path": p}
 	name := "E6.resolve_finding"
-	if changed {
-		name, f["severity"] = "E6.report_finding", "critical"
-		f["cause"] = p + " changed outside se config; its settings are not used"
-		f["remedy"] = "set them again with /se-config set, or undo the change"
+	if severity != "" {
+		name, f["severity"], f["cause"], f["remedy"] = "E6.report_finding", severity, cause, remedy
 	}
 	b, err := json.Marshal(f)
 	if err == nil {
 		_, err = api.Call(x, name, b)
 	}
 	return err
+}
+
+// changedFinding is the critical finding of a layer with an uncommitted change that se config did not write (C04
+// error 4): the layer is not used.
+func changedFinding(x sio.IO, p string) error {
+	return finding(x, p, "critical", p+" changed outside se config; its settings are not used",
+		"set them again with /se-config set, or undo the change")
+}
+
+// commitFinding keeps the warning of the project layer when the last commit that changed it has no SE-Setting
+// trailer (a hand edit committed, pulled or checked out alike: C04 error 5, CR-6 E2), naming that commit; the
+// layer is used. Else it closes the finding.
+func commitFinding(x sio.IO, p string) error {
+	log, _ := x.Git.Log("HEAD")
+	for _, c := range log {
+		if !slices.Contains(c.Files, p) {
+			continue
+		}
+		if c.Trailers.Get("SE-Setting") != "" {
+			break
+		}
+		id := c.ID[:min(7, len(c.ID))]
+		return finding(x, p, "warning", p+" changed in commit "+id+" without se config; its settings are used",
+			"keep them with /se-config set <key> <value> --project --reason \"why\", or revert commit "+id)
+	}
+	return finding(x, p, "", "", "")
 }
 
 // reported drops from err the layers skipped with a kept finding: the finding tells the person.
@@ -238,22 +269,24 @@ func chatPath(chat string) string {
 }
 
 // layers reads the chat layer (when there is a chat) and the project layer; the first beats the second. A layer
-// in a newer format, or changed outside `se config`, has no keys, and err says why.
-func layers(x sio.IO, chat string) ([]layer, error) {
+// in a newer format, or changed outside `se config`, has no keys, and err says why. report keeps and closes the
+// findings of the layers.
+func layers(x sio.IO, chat string, report bool) ([]layer, error) {
 	var ls []layer
 	var errs []error
 	if p := chatPath(chat); p != "" {
-		l, err := read(x, "chat", p)
+		l, err := read(x, "chat", p, report)
 		ls, errs = append(ls, l), append(errs, err)
 	}
-	l, err := read(x, "project", projectFile)
+	l, err := read(x, "project", projectFile, report)
 	return append(ls, l), errors.Join(append(errs, err)...)
 }
 
-// read reads one layer. Its keys count only when the file is as `se config` wrote it (logged with its hash) or,
-// for the project layer, as committed at HEAD (C04: a pull or a checkout is not flagged). Git is asked only when
-// the log does not name the file's hash, and then for that one file.
-func read(x sio.IO, scope, p string) (layer, error) {
+// read reads one layer. Its keys count when the file is as `se config` wrote it (logged with its hash, or the log
+// cannot tell: C06 error 1) or, for the project layer, as committed at HEAD (C04: a pull or a checkout is not
+// flagged; a commit without se config's trailer is a warning). Git is asked only when the log does not confirm the
+// file, and then for that one file. report keeps and closes the finding se-004 of the layer.
+func read(x sio.IO, scope, p string, report bool) (layer, error) {
 	l := layer{scope: scope, path: p, keys: map[string]string{}}
 	b, err := x.Files.Read(p)
 	if errors.Is(err, sio.ErrNotFound) {
@@ -269,11 +302,28 @@ func read(x sio.IO, scope, p string) (layer, error) {
 			return l, fmt.Errorf("%s: %w", p, err)
 		}
 	}
-	if len(keys) > 0 && learn.Logged(x, p) != learn.SHA256(b) && (scope != "project" || !committed(x, p, b)) {
-		return l, outside{p, finding(x, p, true)}
+	if len(keys) == 0 {
+		return l, nil
 	}
-	if len(keys) > 0 {
-		_ = finding(x, p, false)
+	logged, gap := learn.Confirms(x, p, b)
+	project := !logged && scope == "project" && committed(x, p, b)
+	if !logged && !project && !gap {
+		var err error
+		if report {
+			err = changedFinding(x, p)
+		}
+		return l, outside{p, err}
+	}
+	if report {
+		switch {
+		case logged:
+			_ = finding(x, p, "", "", "")
+		case project:
+			_ = commitFinding(x, p)
+		case learn.Log(x, "state", "settings read after an op-log gap", "ok", learn.Hash(p, b)) == nil:
+			// the log lost the write; now it names the layer, so a later change outside se config shows again
+			_ = finding(x, p, "", "", "")
+		}
 	}
 	l.keys = keys
 	return l, nil
@@ -349,7 +399,7 @@ func ChatSettings(x sio.IO, schema Schema, chat string) ([]string, error) {
 	if p == "" {
 		return nil, nil
 	}
-	l, err := read(x, "chat", p)
+	l, err := read(x, "chat", p, true)
 	if err := reported(err); err != nil {
 		return nil, err
 	}

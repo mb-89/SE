@@ -45,8 +45,8 @@ var readOnly = set("ls cat grep rg head tail wc echo printf pwd true false test 
 var gitKnown = set("status log diff show branch rev-parse ls-files blame grep remote config add commit checkout " +
 	"switch restore merge stash reset rm mv tag fetch pull init apply push")
 
-// notBuilt are the programs whose reading is not built yet: the writing programs with their target forms, and
-// SE's own CLI but `se config set`.
+// notBuilt are the programs whose reading is not built yet: the writing programs (writes reads their targets for
+// the settings files only, C04), and SE's own CLI but `se config set`.
 var notBuilt = set("cp mv ln install rsync touch mkdir rm rmdir tee truncate chmod chown shred sed dd find tar unzip " +
 	"curl wget se")
 
@@ -86,8 +86,9 @@ type reading struct {
 
 // Guard answers a tool call before it runs (C29): it refuses a call that breaks a rule and logs the refusal
 // (C06); it allows a command it cannot read and logs it as unguarded, but refuses it in a foreign project (C13).
-// Built so far: shell commands without write targets but the settings area, `se config set` (C04), and the
-// Write and Edit tools on the settings area. Not built yet (answered as such): other write targets.
+// Built so far: shell commands without write targets but the settings area (redirects, the target forms of the
+// writing programs, cd), `se config set` (C04), and the Write and Edit tools on the settings area. Not built yet
+// (answered as such): other write targets.
 func Guard(x sio.IO, ev sio.Event) cli.Answer {
 	var in struct {
 		Command string `json:"command"`
@@ -154,13 +155,14 @@ func read(line string, env map[string]string) reading {
 	if vars == nil {
 		vars = map[string]string{}
 	}
-	rd.line(line, vars, 0)
+	rd.line(line, vars, "", 0)
 	return rd
 }
 
-// line reads a shell line into rd; depth counts the shells (-c) and evals around it. It answers false when a
-// refusal ends the reading.
-func (rd *reading) line(line string, vars map[string]string, depth int) bool {
+// line reads a shell line into rd. dir is the folder the line runs in, relative to the call's folder ("" for that
+// folder, unknownDir after a cd the guard cannot follow); depth counts the shells (-c) and evals around it. It
+// answers false when a refusal ends the reading.
+func (rd *reading) line(line string, vars map[string]string, dir string, depth int) bool {
 	cmds, err := split(line)
 	if err != nil {
 		rd.unguarded = append(rd.unguarded, err.Error())
@@ -206,6 +208,11 @@ func (rd *reading) line(line string, vars map[string]string, depth int) bool {
 		}
 		args = strip(args, vars)
 		targets = append(targets, writes(args)...)
+		for i, t := range targets {
+			if dir != "" && dir != unknownDir && !path.IsAbs(t) {
+				targets[i] = path.Join(dir, t)
+			}
+		}
 		if r := settingsWrite(targets); r != nil {
 			rd.refuse = r
 			return false
@@ -214,6 +221,10 @@ func (rd *reading) line(line string, vars map[string]string, depth int) bool {
 			rd.notBuilt = true
 		}
 		if len(args) == 0 {
+			continue
+		}
+		if args[0] == "cd" {
+			dir = cd(dir, args[1:])
 			continue
 		}
 		if args[0] == "export" {
@@ -227,7 +238,7 @@ func (rd *reading) line(line string, vars map[string]string, depth int) bool {
 		if inner, ok := wrapped(args); ok {
 			if depth == maxDepth {
 				rd.unguarded = append(rd.unguarded, args[0]+", nested too deep for the guard")
-			} else if !rd.line(inner, maps.Clone(vars), depth+1) {
+			} else if !rd.line(inner, maps.Clone(vars), dir, depth+1) {
 				return false
 			}
 			continue
@@ -349,13 +360,44 @@ func option(args []string, takes string) (name, value string, n int) {
 	return "", "", 0
 }
 
-// writes gives the files that the read-only programs write through an option: `sort -o <file>` and the output
+// unknownDir is the folder of a line after a cd the guard cannot follow (cd, cd -, cd ~).
+const unknownDir = "?"
+
+// cd gives the folder after `cd args` from dir.
+func cd(dir string, args []string) string {
+	for len(args) > 0 && (args[0] == "-P" || args[0] == "-L" || args[0] == "-e" || args[0] == "--") {
+		args = args[1:]
+	}
+	switch {
+	case len(args) == 0 || args[0] == "-" || strings.HasPrefix(args[0], "~") || dir == unknownDir && !path.IsAbs(args[0]):
+		return unknownDir
+	case path.IsAbs(args[0]):
+		return path.Clean(args[0])
+	}
+	return path.Join(dir, args[0])
+}
+
+// writers are the programs that write the files they name, each with the letters of its short options that take a
+// value (C04 error 3; E6: the last argument, -t, sed -i).
+var writers = map[string]string{"cp": "St", "mv": "St", "ln": "St", "install": "gmoSt", "rsync": "efBMT",
+	"tee": "", "sed": "efl", "dd": "", "truncate": "sr", "rm": "", "shred": "ns"}
+
+// writerLong are the long options of the writers that take a value in the next word.
+var writerLong = set("suffix target-directory group mode owner rsh filter exclude include temp-dir expression file " +
+	"line-length size reference iterations random-source")
+
+// writes gives the files a command writes or removes: the destination of cp, mv, ln, install and rsync (the last
+// argument, a file of the same name in a folder destination, or the files in the -t folder), the sources mv
+// removes, the files of tee, sed -i, truncate, rm and shred, the of= file of dd, `sort -o <file>` and the output
 // file of `uniq <in> <out>`.
 func writes(args []string) []string {
 	if len(args) == 0 {
 		return nil
 	}
 	prog := path.Base(args[0])
+	if takes, ok := writers[prog]; ok {
+		return written(prog, takes, args[1:])
+	}
 	if prog != "sort" && prog != "uniq" {
 		return nil
 	}
@@ -410,6 +452,98 @@ func writes(args []string) []string {
 		out = append(out, plain[1])
 	}
 	return out
+}
+
+// written gives the files the writer prog writes with the arguments args; takes are its short options with a value.
+func written(prog, takes string, args []string) []string {
+	var plain []string
+	folder, inPlace, script := "", false, false
+	for i := 0; i < len(args); i++ {
+		a := args[i]
+		switch {
+		case a == "--":
+			plain = append(plain, args[i+1:]...)
+			i = len(args)
+		case prog == "dd":
+			if f, ok := strings.CutPrefix(a, "of="); ok {
+				return []string{f}
+			}
+		case prog == "sed" && (a == "--in-place" || strings.HasPrefix(a, "--in-place=")):
+			inPlace = true
+		case prog == "sed" && len(a) > 1 && a[0] == '-' && a[1] != '-':
+			// a cluster of short options: i takes the rest as a suffix; e, f, l take the rest or the next word
+			for j := 1; j < len(a); j++ {
+				if a[j] == 'i' {
+					inPlace = true
+					break
+				}
+				if strings.IndexByte(takes, a[j]) >= 0 {
+					script = script || a[j] != 'l'
+					if j+1 == len(a) {
+						i++
+					}
+					break
+				}
+			}
+		case strings.HasPrefix(a, "-") && a != "-":
+			name, value, n := writerOption(args[i:], takes)
+			i += n - 1
+			switch name {
+			case "t", "target-directory":
+				folder = value
+			case "expression", "file":
+				script = true
+			}
+		default:
+			plain = append(plain, a)
+		}
+	}
+	switch prog {
+	case "tee", "truncate", "rm", "shred":
+		return plain
+	case "sed":
+		if !inPlace {
+			return nil
+		}
+		if !script && len(plain) > 0 {
+			plain = plain[1:] // the script
+		}
+		return plain
+	case "dd":
+		return nil
+	}
+	sources, dest := plain, folder
+	if folder == "" {
+		if len(plain) == 0 {
+			return nil
+		}
+		sources, dest = plain[:len(plain)-1], plain[len(plain)-1]
+		if prog == "ln" && len(plain) == 1 {
+			sources, dest = plain, "."
+		}
+	}
+	out := []string{dest}
+	c := path.Clean(dest)
+	if folder != "" || c == "." || c == ".." || strings.HasSuffix(dest, "/") || strings.HasSuffix("/"+c, "/.se/sessions") {
+		for _, s := range sources {
+			out = append(out, path.Join(dest, path.Base(s)))
+		}
+	}
+	if prog == "mv" {
+		out = append(out, sources...)
+	}
+	return out
+}
+
+// writerOption reads the option at the start of args as option does, with the long options of the writers.
+func writerOption(args []string, takes string) (name, value string, n int) {
+	if a := args[0]; strings.HasPrefix(a, "--") && !strings.Contains(a, "=") && writerLong[a[2:]] {
+		if len(args) > 1 {
+			return a[2:], args[1], 2
+		}
+		return a[2:], "", 1
+	}
+	return option(args, takes)
 }
 
 // settingsWrite refuses a write to a settings file, se.toml or a chat file in .se/sessions/ (C04 error 3): only

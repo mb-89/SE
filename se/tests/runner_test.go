@@ -258,6 +258,16 @@ func sessionStart(chat, cwd string) ([]string, string, error) {
 	return []string{"hook", "SessionStart"}, string(b), err
 }
 
+// transcriptStep reads a transcript step: the chat and the lines of its transcript.
+func transcriptStep(v any) (chat string, lines []string) {
+	m, _ := v.(map[string]any)
+	ls, _ := m["lines"].([]any)
+	for _, l := range ls {
+		lines = append(lines, fmt.Sprint(l))
+	}
+	return fmt.Sprint(m["chat"]), lines
+}
+
 // envVars reads the `export K=V` lines of an env file. None is an error: the session start did not name the chat.
 func envVars(text string) (map[string]string, error) {
 	vars := map[string]string{}

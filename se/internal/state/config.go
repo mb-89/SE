@@ -102,7 +102,7 @@ func set(x sio.IO, schema Schema, chat, source, op string, args []string) cli.An
 	if project {
 		scope, p, done = "project", projectFile, "set for the project; committed"
 	}
-	l, err := read(x, scope, p)
+	l, err := read(x, scope, p, true)
 	var warn []cli.Note
 	var nw Newer
 	switch {
@@ -137,7 +137,7 @@ func set(x sio.IO, schema Schema, chat, source, op string, args []string) cli.An
 	if err := learn.Log(x, source, op, "ok", details...); err != nil {
 		a = cli.Result(done).Warn("not logged ("+err.Error()+")", "se state")
 	} else {
-		_ = finding(x, p, false) // set again: the layer is used again
+		_ = finding(x, p, "", "", "") // set again: the layer is used again
 	}
 	for _, n := range warn {
 		a = a.Warn(n.Cause, n.Remedy)
@@ -201,7 +201,7 @@ func (s Schema) entries(ls []layer) []entry {
 
 // show is `show` (C33, F36): each setting that differs from its default, with its scope.
 func show(x sio.IO, schema Schema, chat string) cli.Answer {
-	ls, err := layers(x, chat)
+	ls, err := layers(x, chat, true)
 	var nw Newer
 	switch {
 	case errors.As(err, &nw):
@@ -234,7 +234,11 @@ func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 		lines = append(lines, st.Lines()...)
 	}
 	if mode == "SE" {
-		_ = learn.Log(x, "hook", "session start", "ok", "se_version="+Version, "harness="+ev.Dialect)
+		details := []string{"se_version=" + Version, "harness=" + ev.Dialect}
+		if ev.Transcript != "" {
+			details = append(details, learn.TranscriptDetail(ev.Transcript))
+		}
+		_ = learn.Log(x, "hook", "session start", "ok", details...)
 	}
 	in := Read(x, schema, ev.Chat)
 	project := in.ls[len(in.ls)-1] // a layer that was skipped has no keys
@@ -252,7 +256,8 @@ func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 		a = a.Warn("cannot read the state ("+err.Error()+")", "check "+modelPath+", then se state")
 	}
 	if named != nil {
-		a = a.Warn("cannot name the chat to the agent's shell calls ("+named.Error()+")", "start the chat again")
+		a = a.Warn("the agent's shell calls do not name this chat ("+named.Error()+")",
+			"start the chat again; until then the guard still refuses se config set from the agent")
 	}
 	return a
 }

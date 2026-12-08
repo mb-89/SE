@@ -54,6 +54,7 @@ Each step is an object with one key:
 | `{"env": {"K": "V"}}` | Sets environment variables for the run |
 | `{"chat": "id"}` | Starts the chat as the harness does: sends the session start event (`session_id` = the id) to `se hook SessionStart` with `CLAUDE_ENV_FILE` naming a file outside the repository. The variables SE leaves in that file go to the agent's runs only (C39 caller); a prompt step's `session_id` is the id |
 | `{"chat": {"id": "c1", "set": {"rule.tst-002.level": "warning"}}}` | Also sets chat settings, as `/se-config set` leaves them: the chat file `.se/sessions/c1.toml` and one line per setting in `.se/op.log` with the file's hash (C04, C06) |
+| `{"transcript": {"chat": "c1", "lines": ["{...}"]}}` | Writes the chat's Claude Code transcript where the product finds it (C39 transcripts): in real mode `<home>/.claude/projects/<the folder name of the repository path>/c1.jsonl`, with `HOME` of every run set to `<home>`, a folder outside the repository; in memory the harness fake's chats |
 | `{"fake": "claude"}` | Puts the harness stand-in on `PATH` (`claude` or `copilot`); it records each call in `.fake/<name>.log` |
 | `{"sh": "command"}` | Any other setup command (git, mkdir). Use it only where the steps above do not fit. |
 

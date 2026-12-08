@@ -1,11 +1,16 @@
 package learn
 
 import (
+	"strings"
 	"testing"
+	"time"
 
+	"se/internal/cli"
 	sio "se/internal/io"
+	"se/internal/io/clock"
 	"se/internal/io/files"
 	"se/internal/io/git"
+	"se/internal/io/harness"
 )
 
 // E9 behaviour 6: a retro is due when the landings reach the next multiple of learn.retro_every after the retros.
@@ -28,5 +33,29 @@ func TestRetroDue(t *testing.T) {
 	_ = tree.Seed(retrosDir+"/0001-retro.md", []byte("x\n"))
 	if _, due, _ := RetroDue(x, 2); due {
 		t.Error("due after one retro at 2 landings")
+	}
+}
+
+// Finding 7 of the wave 2 review (C31, C39, CR-6 E9): the person's retro reads every chat of the project since the
+// last retro, not the caller's chat; with none since then it is refused with the harness's answer.
+func TestRetroReadsEveryChatSinceTheLastRetro(t *testing.T) {
+	tree := files.NewFake(files.Rules{Owners: files.Default})
+	g := git.NewFake(tree)
+	g.Init("main")
+	g.Clock = clock.NewFake(time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC))
+	_ = tree.Seed(retrosDir+"/0001-retro.md", []byte("x\n"))
+	if _, err := g.CommitAll("retro 1", false); err != nil {
+		t.Fatal(err)
+	}
+	h := harness.NewFake(nil)
+	x := sio.IO{Files: tree, Git: g, Harness: h, Env: map[string]string{}}
+	h.Chats["old"] = []string{`{"type":"user","timestamp":"2026-11-30T10:00:00Z"}`}
+	if a := Retro(x, []string{"claude"}); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "no session log") {
+		t.Fatalf("only a chat before the last retro: %+v", a)
+	}
+	h.Chats["c1"] = []string{`{"type":"user","timestamp":"2026-12-08T10:00:00Z"}`}
+	h.Chats["c2"] = []string{`{"type":"user","timestamp":"2026-12-08T11:00:00Z"}`}
+	if a := Retro(x, []string{"claude"}); a.Kind == cli.Refusal {
+		t.Fatalf("two chats since the last retro, no chat of the caller: %+v", a)
 	}
 }

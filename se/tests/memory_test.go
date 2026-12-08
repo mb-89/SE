@@ -119,6 +119,9 @@ func (m *memory) setup(c *Case, step string, v any) error {
 			}
 			return m.appendFile(".se/op.log", line)
 		}
+	case "transcript":
+		chat, lines := transcriptStep(v)
+		m.harness.Chats[chat] = lines
 	case "fake":
 		// The harness program: it answers every call with exit 0 and records it in .fake/<name>.log, as
 		// tests/fake does on the disk.

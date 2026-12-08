@@ -37,7 +37,7 @@ func modules(dir string, env map[string]string) sio.IO {
 		Files:    files.Real{Root: top, Rules: files.Rules{Owners: files.Default, Temp: os.TempDir()}},
 		Git:      git.Real{Dir: top},
 		Programs: programs.Real{Dir: top},
-		Harness:  harness.Real{},
+		Harness:  harness.NewReal(top, env),
 		Clock:    clock.Real{},
 		Env:      env,
 		At:       func(d string) sio.IO { return modules(d, env) },
