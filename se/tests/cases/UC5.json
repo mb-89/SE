@@ -158,7 +158,9 @@
    "prompt": "/se-config set level warning"
   },
   "want": {
-   "stdout_contains": [
+   "exit": 2,
+   "stderr_contains": [
+    "se: refused: ",
     ".level"
    ],
    "files": {
@@ -166,7 +168,7 @@
    }
   },
   "status": "ready",
-  "note": "\"level\" fits many keys, so SE lists the closest and changes nothing. Text not fixed by the contract: the case checks a fragment."
+  "note": "\"level\" fits many keys, so SE lists the closest and changes nothing. Text not fixed by the contract: the case checks a fragment. CR-5 D14: a bad /se-config is a refusal on stderr."
  },
  {
   "id": "UC5.f2",
