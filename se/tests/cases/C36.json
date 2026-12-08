@@ -53,6 +53,22 @@
  {
   "id": "C36.u4",
   "source": "C36 use 4",
+  "text": "files.in(dir)  ->  the same module rooted at another folder (`se new` makes a project in a new folder) (CR-6)",
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E10"
+  ],
+  "kind": "cli",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C36.u5",
+  "source": "C36 use 5",
   "text": "files.append(\".se/op.log\", line, by=\"E9 Learning\")  ->  one append of one line; never a rewrite (C06; CR-5)",
   "level": "contract",
   "reqs": [],
@@ -68,8 +84,8 @@
   "note": "Checked by the C36 files contract suite (se/internal/io/files/contract_test.go), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it. Finding: the Files interface has no append yet and the suite has no append case (CR-5 D4); the case to add: two appends to .se/op.log by E9 Learning give two lines, the first unchanged. Seen from se: the op log keeps its lines (C06.u1, C29.u7)."
  },
  {
-  "id": "C36.u5",
-  "source": "C36 use 5",
+  "id": "C36.u6",
+  "source": "C36 use 6",
   "text": "Fake: a map of path to bytes; what a test writes, it reads back",
   "level": "contract",
   "reqs": [],

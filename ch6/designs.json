@@ -93,7 +93,8 @@
     "se.toml",
     ".se/sessions/",
     "docs/changes/",
-    "docs/handover.md"
+    "docs/handover.md",
+    ".gitignore"
    ],
    "constraints": [
     "Medium: Go, inside the one `se` binary (the system language: one file per OS to install, starts in milliseconds at each hook call); the process model is a data file in `process/`",

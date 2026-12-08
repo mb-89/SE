@@ -93,6 +93,28 @@
   "note": "Assumes the process model of the E2 evidence sketch (kickoff, then 6.1 that owns ch6/contracts.json); no contract fixes the real model. JSON spacing not fixed: keys and values are checked as fragments."
  },
  {
+  "id": "C03.u3",
+  "source": "C03 use 3",
+  "text": "se state --json with two open steps  ->  \"open\": [\"6.1\", \"6.2\"]: a list whenever more than one step is open (CR-6)",
+  "level": "contract",
+  "reqs": [
+   "F7"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "cli",
+  "wave": null,
+  "setup": [],
+  "run": "se state --json with two open steps",
+  "want": {
+   "stdout_contains": [
+    "open\": [\"6.1\", \"6.2\"]: a list whenever more than one step is open (CR-6)"
+   ]
+  },
+  "status": "draft"
+ },
+ {
   "id": "C03.e1",
   "source": "C03 error 1",
   "text": "No SE commits yet -> \"no steps done; next: kickoff\"",

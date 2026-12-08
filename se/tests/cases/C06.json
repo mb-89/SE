@@ -110,5 +110,21 @@
   },
   "status": "ready",
   "note": "A directory in place of .se/op.log makes the log unwritable; the warning is assumed on stderr."
+ },
+ {
+  "id": "C06.e2",
+  "source": "C06 error 2",
+  "text": "The time of the first unwritten line is kept in the se-003 critical finding; the next written line closes it (CR-6)",
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E9"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
  }
 ]
