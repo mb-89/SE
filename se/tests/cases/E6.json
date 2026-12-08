@@ -411,7 +411,8 @@
    }
   ],
   "run": {
-   "cmd": "se check ch6/contracts.json"
+   "cmd": "se check ch6/contracts.json",
+   "by": "agent"
   },
   "want": {
    "exit": 0,

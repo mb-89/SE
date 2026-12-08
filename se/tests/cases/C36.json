@@ -57,14 +57,26 @@
   "level": "contract",
   "reqs": [],
   "needs": [
-   "E10"
+   "E10",
+   "E2",
+   "E4"
   ],
   "kind": "cli",
-  "wave": null,
+  "wave": 3,
   "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "run": {
+   "cmd": "se new demo"
+  },
+  "want": {
+   "exit": 0,
+   "files": {
+    "demo/se.toml": "settings/1",
+    "demo/.gitignore": ".se/",
+    "se.toml": null
+   }
+  },
+  "status": "ready",
+  "note": "Seen from se: se new writes through the files module rooted at the new folder, so the files land in demo/ and nothing lands in the working folder. The module operation itself is the C36 files contract suite case \"a folder of the repository: its own paths, the same rules\" (se/internal/io/files/contract_test.go), against the fake always and the real module with SE_REAL=1. E2.b14 checks the same command for E2."
  },
  {
   "id": "C36.u5",

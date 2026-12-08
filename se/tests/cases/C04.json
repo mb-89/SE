@@ -119,7 +119,8 @@
    }
   ],
   "run": {
-   "cmd": "se config show"
+   "cmd": "se config show",
+   "by": "agent"
   },
   "want": {
    "stdout_contains": [
@@ -352,21 +353,46 @@
   "text": "A commit that changes `se.toml` without the trailer `se config` writes (a hand edit committed, pulled or checked out alike) -> warning finding se-004 naming the commit; the value is used (CR-6)",
   "level": "contract",
   "reqs": [
-   "F11",
-   "F28",
-   "F30",
-   "F35",
-   "Q9"
+   "F35"
   ],
   "needs": [
-   "E2"
+   "E2",
+   "E6",
+   "E9"
   ],
-  "kind": "cli",
-  "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "kind": "api",
+  "wave": 3,
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "se.toml",
+     "text": "format = \"settings/1\"\nlearn.retro_every = 10\n"
+    }
+   },
+   {
+    "commit": "hand tweak of the retro interval"
+   }
+  ],
+  "run": {
+   "call": "E2.setting",
+   "args": {
+    "key": "learn.retro_every"
+   }
+  },
+  "want": {
+   "result": {
+    "value": 10,
+    "scope": "project"
+   },
+   "files": {
+    ".se/findings.json": "se-004"
+   }
+  },
+  "status": "ready",
+  "note": "A commit that changes se.toml with no SE-Setting trailer (the trailer se config writes, C37.u6). The value is used (project layer over the default, F35) and a warning finding se-004 is kept (CR-6 E2). Result fields value and scope as in C04.e4. The findings file format is not fixed: the case checks the rule id; the severity word and the commit id in the finding are not checked (the table cannot know the id)."
  },
  {
   "id": "C04.e6",
@@ -430,5 +456,103 @@
   "want": {},
   "status": "manual",
   "note": "Needs a real chat and a machine restart (A14, open in wave 0); a person sets a chat setting, deletes .se/sessions/<chat>.toml as a restart does, resumes the chat and checks /se-config show still lists it."
+ },
+ {
+  "id": "C04.a1",
+  "source": "C04 error 3 (CR-6 E10)",
+  "text": "A Write tool call to se.toml with an absolute file_path (as Claude Code sends it) -> refused by the hook guard (C29)",
+  "level": "contract",
+  "reqs": [
+   "F12"
+  ],
+  "needs": [
+   "E6",
+   "E2",
+   "E4",
+   "E10"
+  ],
+  "kind": "hook",
+  "wave": 3,
+  "setup": [
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "hook": "PreToolUse",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Write",
+    "tool_input": {
+     "file_path": "{root}/se.toml",
+     "content": "rule.tst-002.level = \"off\"\n"
+    },
+    "tool_use_id": "toolu_test"
+   }
+  },
+  "want": {
+   "exit": 2,
+   "stderr_contains": [
+    "se.toml"
+   ]
+  },
+  "status": "ready",
+  "added": true,
+  "note": "C04.e3 with the path form of the real harness. Refusal in the Claude Code exit-2 form; the text is a fragment. file_path is absolute, as Claude Code sends it: {root} stands for the case's folder (the event's cwd). The runner does not replace {root} yet (CR-6 E10); until it does, the path is not inside the repository. The guard refuses by the file name, so the case passes with the literal {root} too; it guards that an absolute path stays refused once the guard makes it relative (review w2 finding 4)."
+ },
+ {
+  "id": "C04.a2",
+  "source": "C04 error 3 (CR-6 E10)",
+  "text": "An Edit tool call to a chat file in .se/sessions/ with an absolute file_path -> refused by the hook guard (C29)",
+  "level": "contract",
+  "reqs": [
+   "F12"
+  ],
+  "needs": [
+   "E6",
+   "E2",
+   "E4",
+   "E10"
+  ],
+  "kind": "hook",
+  "wave": 3,
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "chat": {
+     "id": "c1",
+     "set": {
+      "rule.tst-002.level": "warning"
+     }
+    }
+   }
+  ],
+  "run": {
+   "hook": "PreToolUse",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Edit",
+    "tool_input": {
+     "file_path": "{root}/.se/sessions/c1.toml",
+     "old_string": "\"warning\"",
+     "new_string": "\"info\"",
+     "replace_all": false
+    },
+    "tool_use_id": "toolu_test"
+   }
+  },
+  "want": {
+   "exit": 2,
+   "stderr_contains": [
+    ".se/sessions/"
+   ]
+  },
+  "status": "ready",
+  "added": true,
+  "note": "The chat file exists as /se-config leaves it (chat step). Refusal in the Claude Code exit-2 form; the text is a fragment. file_path is absolute, as Claude Code sends it: {root} stands for the case's folder (the event's cwd). The runner does not replace {root} yet (CR-6 E10); until it does, the path is not inside the repository. The guard refuses by the file name, so the case passes with the literal {root} too; it guards that an absolute path stays refused once the guard makes it relative (review w2 finding 4)."
  }
 ]

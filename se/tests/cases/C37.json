@@ -127,7 +127,8 @@
    }
   ],
   "run": {
-   "cmd": "se land"
+   "cmd": "se land",
+   "by": "agent"
   },
   "want": {
    "git_log_contains": [
@@ -233,14 +234,54 @@
   "level": "contract",
   "reqs": [],
   "needs": [
-   "E10"
+   "E10",
+   "E2",
+   "E4"
   ],
   "kind": "cli",
-  "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "wave": 3,
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git checkout -q -b work"
+   },
+   {
+    "file": {
+     "path": "ch6/goals.md",
+     "text": "# Goals\n"
+    }
+   },
+   {
+    "commit": "goals (trailer lost)"
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "cmd": "se new demo"
+    },
+    {
+     "cmd": "se step done kickoff --reason \"trailer lost\""
+    }
+   ]
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "marked done (no files)"
+   ],
+   "git_log_contains": [
+    "SE-Step: kickoff",
+    "SE-Reason: trailer lost"
+   ],
+   "files": {
+    "demo/se.toml": "settings/1"
+   }
+  },
+  "status": "ready",
+  "note": "Seen from se: se new makes the repository demo with git.new, and se step done makes a commit with no change through git.commit_empty. The first commit in demo is not read: git_log_contains reads the case folder. The module operations are the C37 git contract suite cases \"a new repository in a folder, on init.defaultBranch, else main\" and \"an empty commit takes no file\" (se/internal/io/git/contract_test.go), against the fake always and the real module with SE_REAL=1. A work branch: SE refuses a checkpoint on the default branch (C02 error 4)."
  },
  {
   "id": "C37.u11",
@@ -257,7 +298,7 @@
   "run": null,
   "want": {},
   "status": "manual",
-  "note": "Checked by the C37 git contract suite (se/internal/io/git/contract_test.go, the show case), against the fake always and the real module with SE_REAL=1. Seen from se: C04.e5."
+  "note": "Checked by the C37 git contract suite (se/internal/io/git/contract_test.go, the show case), against the fake always and the real module with SE_REAL=1. Seen from se: C04.e6."
  },
  {
   "id": "C37.u12",

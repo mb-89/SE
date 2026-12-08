@@ -538,7 +538,8 @@
      "prompt": "/se-config set rule.tst-002.level warning"
     },
     {
-     "cmd": "se land"
+     "cmd": "se land",
+     "by": "agent"
     }
    ]
   },
