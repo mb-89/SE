@@ -78,3 +78,17 @@
   settings share one `SE-Chat-Setting` trailer, joined by ", " (the trailers map has one value per key; C32 must
   split it). The default branch is the constant `main`, the remote `origin`: no contract names where they come from.
   Change request still open: add merge, checkout, fast-forward and remotes to C37's uses.
+
+## w1-C07, w1-C20, w1-C21 (se decide; delegate depth check; se install harness check)
+- Built: `guidance.Decide` (E3, C07, new package `se/internal/guidance/`): `se decide <title>` writes
+  `docs/decisions/NNNN-<slug>.md`, NNNN one above the highest number there, from a MADR 4.0 template in the code
+  (frontmatter `format: madr/4`, `status: proposed`, the date from the clock). It does not commit. `delegate.Delegate`
+  (E5, C20, call `E5.delegate {order}`): refuses when `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH` in the environment is
+  below 3; the rest answers not implemented. `install.Install` (E1, C21, new package `se/internal/install/`):
+  `install.Found` runs `claude --version` and `copilot --version`; none answers -> refused "install Claude Code or
+  Copilot first: <Claude Code setup link> or <Copilot CLI install link>"; else not implemented.
+- Next worker: the decision carries no step tags yet (E3 guidance binding needs the current step, C25 not built), and
+  the options of C07.e1 have no input (case manual). The template should come from the installation (C01) once
+  E1 installs files. With the variable unset, the depth check passes (the harness default is not known to SE).
+- Test environment: C21.e2 needs no `claude` on PATH. This machine has `/opt/node22/bin/claude`, so in real mode
+  the case skips (a harness is found, the rest is not built); with that folder off PATH it passes.
