@@ -9,7 +9,6 @@ import (
 	"strconv"
 	"strings"
 
-	"se/internal/api"
 	sio "se/internal/io"
 )
 
@@ -139,8 +138,8 @@ func stringArray(v string) ([]string, error) {
 	return out, nil
 }
 
-// stepCall is the call E2.step: {"id"} -> the step of the process model (C42).
-func stepCall(x sio.IO, args json.RawMessage) (any, error) {
+// StepCall is the call E2.step: {"id"} -> the step of the process model (C42).
+func StepCall(x sio.IO, args json.RawMessage) (any, error) {
 	var a struct{ ID string }
 	if err := json.Unmarshal(args, &a); err != nil || a.ID == "" {
 		return nil, errors.New("step needs an id")
@@ -154,5 +153,3 @@ func stepCall(x sio.IO, args json.RawMessage) (any, error) {
 	}
 	return nil, fmt.Errorf("no step %s in the process model", a.ID)
 }
-
-func init() { api.Registry["E2.step"] = stepCall }

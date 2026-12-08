@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 
-	"se/internal/api"
 	sio "se/internal/io"
 	"se/internal/state"
 )
@@ -14,8 +13,6 @@ const (
 	resultsDir    = ".se/results/"
 	resultsFormat = "results/1"
 )
-
-func init() { api.Registry["E7.results_for"] = resultsCall }
 
 // Results are the test results of one tree (C10): a result is valid only for the tree it ran on.
 type Results struct {
@@ -49,7 +46,8 @@ func ResultsFor(f sio.Files, tree string) (Results, error) {
 	return r, nil
 }
 
-func resultsCall(x sio.IO, args json.RawMessage) (any, error) {
+// ResultsCall is the call E7.results_for {tree} (C10).
+func ResultsCall(x sio.IO, args json.RawMessage) (any, error) {
 	var a struct{ Tree string }
 	if err := json.Unmarshal(args, &a); err != nil || a.Tree == "" {
 		return nil, fmt.Errorf("results_for needs a tree")

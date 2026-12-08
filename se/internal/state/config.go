@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 
+	"se/internal/api"
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/learn"
@@ -102,7 +103,7 @@ func set(x sio.IO, schema Schema, chat, source, op string, args []string) cli.An
 	if project {
 		scope, p, done = "project", projectFile, "set for the project; committed"
 	}
-	l, err := read(x, scope, p, true)
+	l, err := read(x, scope, p)
 	var warn []cli.Note
 	var nw Newer
 	switch {
@@ -123,26 +124,29 @@ func set(x sio.IO, schema Schema, chat, source, op string, args []string) cli.An
 	if err := x.Files.Write(p, data, owner); err != nil {
 		return cli.Fail("cannot write "+p+" ("+err.Error()+")", "type the command again")
 	}
+	// set logs its one line itself, with the file's hash (C04, C06); set again, the layer is used again
 	details := []string{learn.Hash(p, data)}
 	if project {
 		trailers := sio.Trailers{{Key: "SE-Setting", Value: key + "=" + text}, {Key: "SE-Reason", Value: reason}}
 		id, err := x.Git.Commit("settings: "+key+" = "+text, trailers, []string{p})
 		if err != nil {
-			_ = learn.Log(x, source, op, "not committed", details...)
-			return cli.Fail("cannot commit "+p+" ("+err.Error()+")", "commit "+p+" yourself")
+			found, _ := learn.Log(x, source, op, "not committed", details...)
+			a := cli.Fail("cannot commit "+p+" ("+err.Error()+")", "commit "+p+" yourself").Report(found...)
+			a.Logged = true
+			return a
 		}
 		details = append(details, "commit="+id)
 	}
 	a := cli.Result(done + "; logged")
-	if err := learn.Log(x, source, op, "ok", details...); err != nil {
+	found, err := learn.Log(x, source, op, "ok", details...)
+	if err != nil {
 		a = cli.Result(done).Warn("not logged ("+err.Error()+")", "se state")
-	} else {
-		_ = finding(x, p, "", "", "") // set again: the layer is used again
 	}
+	a.Logged = true
 	for _, n := range warn {
 		a = a.Warn(n.Cause, n.Remedy)
 	}
-	return a
+	return a.Report(found...).Report(api.Closed(outsideRule, p))
 }
 
 // restart gives the keys a layer changed outside se config starts again from (C04 error 5): the project layer as
@@ -201,14 +205,15 @@ func (s Schema) entries(ls []layer) []entry {
 
 // show is `show` (C33, F36): each setting that differs from its default, with its scope.
 func show(x sio.IO, schema Schema, chat string) cli.Answer {
-	ls, err := layers(x, chat, true)
+	in := Read(x, schema, chat)
+	err := in.err
 	var nw Newer
 	switch {
 	case errors.As(err, &nw):
 		return cli.Refuse(nw.Refusal())
 	}
 	var lines []string
-	for _, e := range schema.entries(ls) {
+	for _, e := range schema.entries(in.ls) {
 		lines = append(lines, fmt.Sprintf("%s = %s (%s; %s)", e.key, e.text, e.scope, e.note))
 	}
 	a := cli.Result("every setting is at its default")
@@ -218,7 +223,7 @@ func show(x sio.IO, schema Schema, chat string) cli.Answer {
 	for _, e := range flat(err) {
 		a = a.Warn(e.Error(), "/se-config set <key> <value> sets the layer again")
 	}
-	return a
+	return in.Tell(a)
 }
 
 // Start is the session start (C25): the mode, the state and the next step (C03), the project settings that differ
@@ -233,14 +238,15 @@ func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 	if st.Model != nil {
 		lines = append(lines, st.Lines()...)
 	}
+	in := Read(x, schema, ev.Chat)
+	var found []api.Finding
 	if mode == "SE" {
 		details := []string{"se_version=" + Version, "harness=" + ev.Dialect}
 		if ev.Transcript != "" {
 			details = append(details, learn.TranscriptDetail(ev.Transcript))
 		}
-		_ = learn.Log(x, "hook", "session start", "ok", details...)
+		found, _ = learn.Log(x, "hook", "session start", "ok", append(details, in.Logs()...)...)
 	}
-	in := Read(x, schema, ev.Chat)
 	project := in.ls[len(in.ls)-1] // a layer that was skipped has no keys
 	if items := changedSettings(x, schema.entries([]layer{project})); len(items) > 0 {
 		lines = append(lines, "project settings changed: "+strings.Join(items, "; "))
@@ -251,7 +257,7 @@ func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 			lines = append(lines, fmt.Sprintf("a retro is due: %d landings, one retro every %d; run se retro", landings, n))
 		}
 	}
-	a := cli.Result(strings.Join(lines, "\n"))
+	a := cli.Result(strings.Join(lines, "\n")).Report(append(append(found, in.Found()...), st.Found...)...)
 	if err != nil {
 		a = a.Warn("cannot read the state ("+err.Error()+")", "check "+modelPath+", then se state")
 	}

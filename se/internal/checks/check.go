@@ -73,7 +73,8 @@ func prose(x sio.IO, chat, p string) cli.Answer {
 	}
 	f := Finding{Rule: toolRule, Path: p, Cause: "vale did not run (" + err.Error() + ")", Remedy: "se install --repair"}
 	found := []Finding{}
-	if severity, on := level(state.Read(x, Settings(), chat), f.Rule, ""); on {
+	in := state.Read(x, Settings(), chat)
+	if severity, on := level(in, f.Rule, ""); on {
 		f.Severity = severity
 		found = append(found, f)
 	}
@@ -82,7 +83,7 @@ func prose(x sio.IO, chat, p string) cli.Answer {
 			return cli.Fail("cannot keep the findings of "+p+" ("+err.Error()+")", "se check "+p)
 		}
 	}
-	return cli.Result(summary(found))
+	return in.Tell(cli.Result(summary(found)))
 }
 
 // rule is a check of one kind of file. Its level in force comes from C04.
@@ -136,8 +137,8 @@ func Settings() map[string]any {
 }
 
 // checkFile runs the rules that read p, at the levels in force in the chat, and keeps their findings in an SE
-// project. ok is false when no rule reads p. A deleted file has no findings: its open findings are removed, and the
-// error is sio.ErrNotFound.
+// project, with the findings of its settings read. ok is false when no rule reads p. A deleted file has no
+// findings: its open findings are removed, and the error is sio.ErrNotFound.
 func checkFile(x sio.IO, chat, p string) (found []Finding, ok bool, err error) {
 	var in state.Layers // the settings, read once when a rule reads p
 	var ids []string
@@ -171,7 +172,7 @@ func checkFile(x sio.IO, chat, p string) (found []Finding, ok bool, err error) {
 		return nil, false, nil
 	}
 	if state.Mode(x.Files) == "SE" {
-		err = keep(x.Files, p, ids, found)
+		err = errors.Join(keep(x.Files, p, ids, found), Apply(x, in.Found()))
 	}
 	return found, true, err
 }

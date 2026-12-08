@@ -5,7 +5,9 @@ package app
 
 import (
 	"encoding/json"
+	"errors"
 	"io"
+	"maps"
 	"slices"
 	"strings"
 
@@ -25,25 +27,28 @@ import (
 type command func(x sio.IO, args []string, stdin io.Reader) cli.Answer
 
 // commands are the commands of the contracts (C28) and the element that answers each. nil: not built yet.
-var commands = map[string]command{
-	"bench": nil, "change": nil, "correct": nil,
-	"explain": nil, "house-rules": nil, "mcp": nil,
-	"raid": nil, "release": nil, "trace": nil, "upgrade": nil,
-	"version":    nil,
-	"retro":      func(x sio.IO, _ []string, _ io.Reader) cli.Answer { return learn.Retro(x, install.Found(x.Programs)) },
-	"step":       func(x sio.IO, args []string, _ io.Reader) cli.Answer { return state.StepCmd(x, args) },
-	"findings":   func(x sio.IO, args []string, _ io.Reader) cli.Answer { return checks.Findings(x, args) },
-	"new":        func(x sio.IO, args []string, _ io.Reader) cli.Answer { return state.New(x, args) },
-	"state":      func(x sio.IO, args []string, _ io.Reader) cli.Answer { return state.State(x, args, checks.Critical(x)) },
-	"check":      func(x sio.IO, args []string, _ io.Reader) cli.Answer { return checks.Check(x, args) },
-	"checkpoint": func(x sio.IO, args []string, _ io.Reader) cli.Answer { return state.Checkpoint(x, args) },
-	"config":     func(x sio.IO, args []string, _ io.Reader) cli.Answer { return state.Config(x, schema(), args) },
-	"decide":     func(x sio.IO, args []string, _ io.Reader) cli.Answer { return guidance.Decide(x, args) },
-	"hook":       nil, // Run answers it in the harness form
-	"install":    func(x sio.IO, args []string, _ io.Reader) cli.Answer { return install.Install(x, args) },
-	"land":       func(x sio.IO, args []string, _ io.Reader) cli.Answer { return land.Land(x, schema(), args) },
-	"mode":       func(x sio.IO, _ []string, _ io.Reader) cli.Answer { return cli.Result(state.Mode(x.Files)) },
-	"test":       func(x sio.IO, args []string, _ io.Reader) cli.Answer { return testsel.Test(x, args) },
+func commands() map[string]command {
+	return map[string]command{
+		"bench": nil, "change": nil, "correct": nil,
+		"explain": nil, "house-rules": nil, "mcp": nil,
+		"raid": nil, "release": nil, "trace": nil, "upgrade": nil,
+		"version":    nil,
+		"retro":      func(x sio.IO, _ []string, _ io.Reader) cli.Answer { return learn.Retro(x, install.Found(x.Programs)) },
+		"step":       func(x sio.IO, args []string, _ io.Reader) cli.Answer { return state.StepCmd(x, args) },
+		"findings":   func(x sio.IO, args []string, _ io.Reader) cli.Answer { return checks.Findings(x, args) },
+		"new":        func(x sio.IO, args []string, _ io.Reader) cli.Answer { return state.New(x, args) },
+		"state":      func(x sio.IO, args []string, _ io.Reader) cli.Answer { return state.State(x, args, checks.Critical(x)) },
+		"check":      func(x sio.IO, args []string, _ io.Reader) cli.Answer { return checks.Check(x, args) },
+		"checkpoint": func(x sio.IO, args []string, _ io.Reader) cli.Answer { return state.Checkpoint(x, args) },
+		"config":     func(x sio.IO, args []string, _ io.Reader) cli.Answer { return state.Config(x, schema(), args) },
+		"decide":     func(x sio.IO, args []string, _ io.Reader) cli.Answer { return guidance.Decide(x, args) },
+		"hook":       nil, // Run answers it in the harness form
+		"install":    func(x sio.IO, args []string, _ io.Reader) cli.Answer { return install.Install(x, args) },
+		"land":       func(x sio.IO, args []string, _ io.Reader) cli.Answer { return land.Land(x, schema(), args) },
+		"mode":       func(x sio.IO, _ []string, _ io.Reader) cli.Answer { return cli.Result(state.Mode(x.Files)) },
+		"test":       func(x sio.IO, args []string, _ io.Reader) cli.Answer { return testsel.Test(x, args) },
+		"--list":     func(x sio.IO, _ []string, _ io.Reader) cli.Answer { return list(x) },
+	}
 }
 
 // schema is the key schema (C04): each element declares the settings it reads, with their defaults.
@@ -51,22 +56,56 @@ func schema() state.Schema {
 	return state.NewSchema(checks.Settings(), delegate.Settings(), learn.Settings())
 }
 
-func init() {
-	commands["--list"] = func(x sio.IO, _ []string, _ io.Reader) cli.Answer { return list(x) } // list reads commands
-	api.Registry["E2.setting"] = func(x sio.IO, args json.RawMessage) (any, error) { return state.SettingCall(x, schema(), args) }
+// calls are the calls the elements offer each other (package api), built here once for a run. A call that reads
+// gives the findings it met; the call reports them, as a command does (C05).
+func calls() sio.Calls {
+	c := sio.Calls{
+		"E2.setting": func(x sio.IO, args json.RawMessage) (any, error) {
+			v, found, err := state.SettingCall(x, schema(), args)
+			return v, errors.Join(err, checks.Apply(x, found))
+		},
+		"E2.step":        state.StepCall,
+		"E5.delegate":    delegate.DelegateCall,
+		"E7.results_for": testsel.ResultsCall,
+		"E9.logged":      learn.LoggedCall,
+		"E9.log": func(x sio.IO, args json.RawMessage) (any, error) {
+			found, err := learn.LogCall(x, args)
+			return nil, errors.Join(err, checks.Apply(x, found))
+		},
+	}
+	maps.Copy(c, checks.Calls())
+	return c
 }
 
-// Run runs one `se` command and answers its exit code.
+// Call runs the call name of an element with args, as another element calls it (the tests call it so).
+func Call(x sio.IO, name string, args json.RawMessage) (any, error) {
+	return api.Call(withCalls(x), name, args)
+}
+
+// withCalls gives x with the calls of the elements, when it has none.
+func withCalls(x sio.IO) sio.IO {
+	if x.Calls == nil {
+		x.Calls = calls()
+	}
+	return x
+}
+
+// Run runs one `se` command and answers its exit code. It reports the findings the command met (C05) and, in an SE
+// project, logs one line for the command (E4, C06), unless the command logged its line itself.
 func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int {
+	x = withCalls(x)
 	cmd := strings.Join(args, " ")
 	if len(args) == 0 {
 		return cli.Refuse("no command", "se --list").Write(cmd, stdout, stderr)
 	}
 	if args[0] == "hook" {
-		a, kind := hook(x, cmd, stdin)
-		return a.Hook(x.Harness, kind, cmd, stdout, stderr)
+		a, kind, y := hook(x, cmd, stdin)
+		if len(a.Details) > 0 {
+			a = logged(y, a, "hook", cmd) // a hook logs a line when it has details to log
+		}
+		return report(y, a).Hook(y.Harness, kind, cmd, stdout, stderr)
 	}
-	run, known := commands[args[0]]
+	run, known := commands()[args[0]]
 	if !known {
 		model, _ := state.Model(x.Files) // a model it cannot read has no steps to name
 		names := tools()
@@ -82,18 +121,33 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int
 	if run == nil {
 		return cli.Stub.Write(cmd, stdout, stderr)
 	}
-	a := run(x, args[1:], stdin)
-	code := a.Write(cmd, stdout, stderr)
-	if state.Mode(x.Files) == "SE" {
-		_ = learn.Log(x, "cli", "se "+cmd, results[a.Kind], a.Details...) // each command logs one line (E4, C06)
+	a := logged(x, run(x, args[1:], stdin), "cli", cmd)
+	return report(x, a).Write(cmd, stdout, stderr)
+}
+
+// logged logs the line of the command cmd in an SE project, unless the command logged it itself, and adds the
+// finding of the log (C06 error 1).
+func logged(x sio.IO, a cli.Answer, source, cmd string) cli.Answer {
+	if a.Logged || state.Mode(x.Files) != "SE" {
+		return a
 	}
-	return code
+	found, _ := learn.Log(x, source, "se "+cmd, results[a.Kind], a.Details...)
+	a.Logged = true
+	return a.Report(found...)
+}
+
+// report keeps and closes the findings the command met (C05); a failure is a warning.
+func report(x sio.IO, a cli.Answer) cli.Answer {
+	if err := checks.Apply(x, a.Findings); err != nil {
+		a = a.Warn("findings not kept ("+err.Error()+")", "repair or remove .se/findings.json, then run the command again")
+	}
+	return a
 }
 
 // tools are the names of the commands, sorted.
 func tools() []string {
-	names := make([]string, 0, len(commands))
-	for n := range commands {
+	names := []string{}
+	for n := range commands() {
 		if n != "hook" && n != "--list" {
 			names = append(names, n)
 		}
@@ -123,24 +177,29 @@ func list(x sio.IO) cli.Answer {
 // results name the kind of an answer in the op log.
 var results = map[cli.Kind]string{cli.Done: "ok", cli.Refusal: "refused", cli.Critical: "failed", cli.NotBuilt: "not built"}
 
-// hook is `se hook <event>`: the harness sends a hook event on stdin (C39). It answers the event and its kind.
-func hook(x sio.IO, cmd string, stdin io.Reader) (cli.Answer, string) {
+// hook is `se hook <event>`: the harness sends a hook event on stdin (C39). It answers the event, its kind, and
+// the modules of the event's repository.
+func hook(x sio.IO, cmd string, stdin io.Reader) (cli.Answer, string, sio.IO) {
 	b, err := io.ReadAll(stdin)
 	if err != nil {
-		return cli.Fail("cannot read the hook event ("+err.Error()+")", "run the hook again"), ""
+		return cli.Fail("cannot read the hook event ("+err.Error()+")", "run the hook again"), "", x
 	}
 	ev, err := x.Harness.Event(b)
 	if err != nil {
 		// A payload in no dialect SE reads is allowed and logged: a guard that blocks all work is worse (C29).
+		a := cli.Result("")
 		if state.Mode(x.Files) == "SE" {
-			_ = learn.Log(x, "hook", "se "+cmd, err.Error())
+			found, _ := learn.Log(x, "hook", "se "+cmd, err.Error())
+			a = a.Report(found...)
 		}
-		return cli.Result(""), ev.Kind
+		return a, ev.Kind, x
 	}
 	if ev.Cwd != "" && x.At != nil {
-		x = x.At(ev.Cwd) // the event's folder may be a subfolder, or another repository (C13)
+		y := x.At(ev.Cwd) // the event's folder may be a subfolder, or another repository (C13)
+		y.Calls = x.Calls
+		x = y
 	}
-	return answer(x, ev), ev.Kind
+	return answer(x, ev), ev.Kind, x
 }
 
 // answer sends a hook event to the element that answers it.

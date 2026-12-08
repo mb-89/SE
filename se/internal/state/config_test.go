@@ -1,13 +1,11 @@
 package state
 
 import (
-	"encoding/json"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
-	"se/internal/api"
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/clock"
@@ -110,8 +108,6 @@ func TestConfigCaller(t *testing.T) {
 func TestStartSaysModeAndState(t *testing.T) {
 	x, tree, _ := project(t, "work")
 	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\n"))
-	api.Registry["E6.resolve_finding"] = func(sio.IO, json.RawMessage) (any, error) { return nil, nil }
-	defer delete(api.Registry, "E6.resolve_finding")
 	x.Env = map[string]string{"CLAUDE_ENV_FILE": "/harness/env/c1.sh"}
 	a := Start(x, schema, sio.Event{Chat: "c1", Dialect: "claude"})
 	if a.Kind != cli.Done || a.Result != "mode: SE\nno steps done; next: kickoff Kickoff" || len(a.Warnings) > 0 {

@@ -15,8 +15,6 @@ func Settings() map[string]any { return map[string]any{"work.max_workers": 1} }
 // NeedDepth is the subagent spawn depth SE needs: SE agent, integrator, worker (A12).
 const NeedDepth = 3
 
-func init() { api.Registry["E5.delegate"] = delegateCall }
-
 // Order is a work order (C20).
 type Order struct {
 	Step     string   `json:"step"`
@@ -42,7 +40,8 @@ func Delegate(x sio.IO, o Order) (any, error) {
 	return nil, fmt.Errorf("E5.delegate: %w", api.ErrNotImplemented)
 }
 
-func delegateCall(x sio.IO, args json.RawMessage) (any, error) {
+// DelegateCall is the call E5.delegate {order} (C20).
+func DelegateCall(x sio.IO, args json.RawMessage) (any, error) {
 	var a struct{ Order Order }
 	if err := json.Unmarshal(args, &a); err != nil {
 		return nil, fmt.Errorf("delegate needs an order: %w", err)

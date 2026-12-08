@@ -99,11 +99,15 @@ func Guard(x sio.IO, ev sio.Event) cli.Answer {
 	}
 	op := ev.Name + ": " + in.Command + in.Path
 	se := state.Mode(x.Files) == "SE"
+	var settings state.Layers
 	refuse := func(r refusal) cli.Answer {
+		a := cli.Refuse(r.cause, r.remedy)
 		if se {
-			_ = learn.Log(x, "hook", op, "refused", "rule="+r.rule)
+			found, _ := learn.Log(x, "hook", op, "refused", append([]string{"rule=" + r.rule}, settings.Logs()...)...)
+			a = a.Report(found...).Report(settings.Found()...)
+			a.Logged = true
 		}
-		return cli.Refuse(r.cause, r.remedy)
+		return a
 	}
 	switch {
 	case (ev.Name == "Write" || ev.Name == "Edit" || ev.Name == "MultiEdit") && in.Path != "":
@@ -129,7 +133,6 @@ func Guard(x sio.IO, ev sio.Event) cli.Answer {
 		return refuse(refusal{"C13", "foreign project: " + rd.unguarded[0], "run it yourself, outside the agent"})
 	}
 	a := cli.Result("")
-	var settings state.Layers
 	if len(rd.steps) > 0 {
 		settings = state.Read(x, Settings(), ev.Chat)
 	}
@@ -142,9 +145,10 @@ func Guard(x sio.IO, ev sio.Event) cli.Answer {
 		a = a.Warn(what, s.Tool)
 	}
 	for _, u := range rd.unguarded {
-		_ = learn.Log(x, "hook", op, "allowed", "unguarded: "+u)
+		found, _ := learn.Log(x, "hook", op, "allowed", "unguarded: "+u)
+		a = a.Report(found...)
 	}
-	return a
+	return settings.Tell(a)
 }
 
 // read reads a shell line, each simple command with the variables set before it in the line and the known

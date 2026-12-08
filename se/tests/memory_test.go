@@ -8,7 +8,6 @@ import (
 	"testing"
 	"time"
 
-	"se/internal/api"
 	"se/internal/app"
 	sio "se/internal/io"
 	"se/internal/io/clock"
@@ -213,7 +212,7 @@ func (m *memory) run(t *testing.T, c *Case, r Run) result {
 		args, stdin := hookStdin(t, c, r, memRoot)
 		return m.se(c, "harness", stdin, args)
 	case r.Call != "":
-		v, err := api.Call(m.io(c, r.by()), r.Call, r.Args)
+		v, err := app.Call(m.io(c, r.by()), r.Call, r.Args)
 		return result{value: v, err: err}
 	}
 	t.Fatalf("run has no cmd, prompt, hook, call or steps")
