@@ -55,8 +55,9 @@ used={i for L in lines.values() for i in L}
 unused=[oid(i)+' '+O[i]['name'] for i in range(len(O)) if i not in used]
 print('excluded',len(excl),'unused',len(unused))
 FF='added by the feed forward of story 3.2 after Gate 5; 5.x chose W, so only the lines W comes from (L1) and the baseline get an option'
-absent={'L2 SE as one tool':{'f37':FF},'L4 Buy and integrate':{'f37':FF},'L0 Baseline: old SE, local path':{'f06':'old SE has no foreign-project mode','f14':'old SE keeps no corrections; its retro mines them from transcripts','f15':'old SE has no explain step; the agent reads the skill text when asked'},
- 'L3 Lean (reference only)':{f:'reference candidate: lean output only, not a full SE' for f in ['f05','f11','f13','f15','f18','f19','f27','f29','f36']}}
+CR3='added by CR-3 during chapter 7; 5.x chose W, so only the lines with K6.6 get an option'
+absent={'L2 SE as one tool':{'f37':FF},'L4 Buy and integrate':{'f37':FF,'f39':CR3},'L0 Baseline: old SE, local path':{'f06':'old SE has no foreign-project mode','f14':'old SE keeps no corrections; its retro mines them from transcripts','f15':'old SE has no explain step; the agent reads the skill text when asked'},
+ 'L3 Lean (reference only)':{f:'reference candidate: lean output only, not a full SE' for f in ['f05','f11','f13','f15','f18','f19','f27','f29','f36','f39']}}
 ref=[f['id'] for f in F['functions']]
 json.dump(dict(absent=absent,options=O,excluded=excl,lines={n:[oid(i) for i in L] for n,L in lines.items()},unused=unused),open('step44.out.json','w'),ensure_ascii=False,indent=1)
 for e in excl: print(e)

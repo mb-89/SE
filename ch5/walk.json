@@ -164,7 +164,7 @@
       "id": "Q11",
       "damage": "L",
       "verdict": "at risk",
-      "carried_by": "E7 Test selection runs SE's own suite: 9 elements x 13 s + 3 s reserve",
+      "carried_by": "E7 Test selection runs SE's own suite: 10 elements x 11 s + 10 s reserve; the fakes of E10 keep each element in memory (CR-3)",
       "hinge": "Each element's tests finish in 13 s, which needs fakes for slow parts (E1 real install takes minutes, E8 git push and tag, E5 real subagents)",
       "tradeoff": "Fakes keep the suite fast but leave install and harness behaviour untested in the full suite",
       "fitness": true,

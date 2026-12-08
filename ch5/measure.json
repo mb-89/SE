@@ -177,7 +177,8 @@
     "f21",
     "f22",
     "f23",
-    "f24"
+    "f24",
+    "f38"
    ],
    "crossing": [
     "config",
@@ -207,7 +208,8 @@
   "E7 Test selection": {
    "functions": [
     "f25",
-    "f26"
+    "f26",
+    "f39"
    ],
    "crossing": [
     "config",
@@ -296,6 +298,17 @@
     "K8.11",
     "K8.7"
    ]
+  },
+  "E10 Outside": {
+   "functions": [],
+   "crossing": [],
+   "boundary": [],
+   "depth": null,
+   "untyped": [],
+   "options": [
+    "K6.6"
+   ],
+   "note": "Added by CR-3 in chapter 6: the I/O modules (C8). It carries no 4.1 function; every element uses it."
   }
  },
  "loops": [
@@ -402,7 +415,7 @@
  "functions_unallocated": [],
  "functions_shared": {},
  "requirements": {
-  "functional": 37,
+  "functional": 39,
   "functional_reached": [
    "F1",
    "F10",
@@ -435,6 +448,8 @@
    "F35",
    "F36",
    "F37",
+   "F38",
+   "F39",
    "F4",
    "F5",
    "F6",
@@ -451,6 +466,8 @@
    "C5",
    "C6",
    "C7",
+   "C8",
+   "C9",
    "IF1",
    "IF2",
    "IF3",

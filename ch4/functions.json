@@ -766,7 +766,8 @@
     "F29",
     "F30",
     "F27",
-    "C6"
+    "C6",
+    "C9"
    ],
    "in": [
     "test-set",
@@ -975,6 +976,40 @@
     "repo"
    ],
    "cluster": "K2"
+  },
+  {
+   "id": "f38",
+   "name": "Check module borders",
+   "reqs": [
+    "F38",
+    "C8"
+   ],
+   "in": [
+    "repo",
+    "config",
+    "installation"
+   ],
+   "out": [
+    "finding"
+   ],
+   "cluster": "K5"
+  },
+  {
+   "id": "f39",
+   "name": "Check contract suites",
+   "reqs": [
+    "F39",
+    "C9"
+   ],
+   "in": [
+    "repo",
+    "results",
+    "config"
+   ],
+   "out": [
+    "finding"
+   ],
+   "cluster": "K6"
   }
  ],
  "clusters": {
@@ -1027,14 +1062,16 @@
     "f22",
     "f23",
     "f24",
-    "f27"
+    "f27",
+    "f38"
    ]
   },
   "K6": {
    "name": "Tests",
    "functions": [
     "f25",
-    "f26"
+    "f26",
+    "f39"
    ]
   },
   "K7": {

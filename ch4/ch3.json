@@ -319,6 +319,20 @@
     "UC7"
    ]
   },
+  "C8": {
+   "text": "In an SE project, the code shall be split into modules, each behind a contract. Only I/O modules shall reach the outside world: files outside the module's own store, git, other programs, the network, the clock and models. Each module may declare a block list of the calls, imports, commands and hosts that only it may use; each I/O module shall declare one.",
+   "kind": "Constraint, 5a",
+   "from": [
+    "R1"
+   ]
+  },
+  "C9": {
+   "text": "Each contract shall have one suite of cases, with a case for each use and each error, that runs against the module and against its fake. A test shall reach a real outside thing only in the suite of its I/O module; every other test shall use the fakes.",
+   "kind": "Constraint, 5a",
+   "from": [
+    "R1"
+   ]
+  },
   "Q1": {
    "text": "SE should let an agent finish the benchmark problem in at most 80%* of the time a plain agent needs, at equal quality.",
    "kind": "Performance: time behaviour, 5a",
@@ -474,6 +488,20 @@
    "kind": "Functional, 5a",
    "from": [
     "UC11"
+   ]
+  },
+  "F38": {
+   "text": "SE shall report as an error each use of an entry of a module's block list outside that module.",
+   "kind": "Functional, 5a",
+   "from": [
+    "R1"
+   ]
+  },
+  "F39": {
+   "text": "SE shall report as an error:\n- each contract use or error that has no case in the contract's suite\n- each fake whose suite has not passed against the real module since the module or its contract last changed",
+   "kind": "Functional, 5a",
+   "from": [
+    "R1"
    ]
   }
  },

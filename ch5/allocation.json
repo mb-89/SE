@@ -54,8 +54,8 @@
   ],
   "why": "E7 runs SE's own suite",
   "budget": {
-   "each of the 9 elements' tests": "13 s",
-   "reserve": "3 s"
+   "each element's tests (10 elements)": "11 s",
+   "reserve": "10 s"
   }
  },
  "Q10": {
@@ -143,6 +143,30 @@
    "E6 Checks"
   ],
   "why": "E9 owns one operation log in the installation; the CLI logs each command and the hooks log each tool call and finding, each line with an ISO 8601 UTC timestamp from the system clock, the clock the harness transcript uses",
+  "budget": null
+ },
+ "C8": {
+  "on": [
+   "E1 Installer",
+   "E2 Session and state",
+   "E3 Guidance",
+   "E4 Registry and CLI",
+   "E5 Delegation",
+   "E6 Checks",
+   "E7 Test selection",
+   "E8 Land and release",
+   "E9 Learning",
+   "E10 Outside"
+  ],
+  "why": "every element keeps the border: only E10 reaches the outside (CR-3)",
+  "budget": null
+ },
+ "C9": {
+  "on": [
+   "E10 Outside",
+   "E7 Test selection"
+  ],
+  "why": "E10 holds the I/O modules' suites; E7 runs every contract suite (CR-3)",
   "budget": null
  }
 }
