@@ -1,0 +1,68 @@
+// Package learn is E9 Learning.
+package learn
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+
+	"se/internal/api"
+	sio "se/internal/io"
+)
+
+const (
+	opLogPath  = ".se/op.log"
+	opLogFirst = "# format: op-log/1\n"
+	owner      = "E9 Learning"
+)
+
+func init() { api.Registry["E9.log"] = logCall }
+
+// flat keeps one entry on one line: a tab or a line break in a field is written as its escape.
+var flat = strings.NewReplacer("\t", `\t`, "\n", `\n`, "\r", `\r`)
+
+// Log appends one line to the operation log (C06): the time (ISO 8601 UTC), the source, the operation, the result
+// and any details ("findings=1"), separated by tabs. E2, E4 and E6 log through Log; nothing else writes the log.
+// The caller goes on when Log fails.
+func Log(x sio.IO, source, operation, result string, details ...string) error {
+	old, err := x.Files.Read(opLogPath)
+	switch {
+	case errors.Is(err, sio.ErrNotFound) || err == nil && len(old) == 0:
+		old = []byte(opLogFirst)
+	case err != nil:
+		return err
+	case old[len(old)-1] != '\n':
+		old = append(old, '\n')
+	}
+	fields := append([]string{x.Clock.Now().UTC().Format(time.RFC3339), source, operation, result}, details...)
+	for i, f := range fields {
+		fields[i] = flat.Replace(f)
+	}
+	return x.Files.Write(opLogPath, append(old, strings.Join(fields, "\t")+"\n"...), owner)
+}
+
+// logCall is the call E9.log: {"source", "operation", "result"} and any other fields as details.
+func logCall(x sio.IO, args json.RawMessage) (any, error) {
+	var a map[string]any
+	if err := json.Unmarshal(args, &a); err != nil {
+		return nil, err
+	}
+	take := func(k string) string {
+		s, _ := a[k].(string)
+		delete(a, k)
+		return s
+	}
+	source, op, result := take("source"), take("operation"), take("result")
+	if source == "" || op == "" || result == "" {
+		return nil, errors.New("log needs a source, an operation and a result")
+	}
+	var details []string
+	for k, v := range a {
+		details = append(details, fmt.Sprintf("%s=%v", k, v))
+	}
+	slices.Sort(details)
+	return nil, Log(x, source, op, result, details...)
+}

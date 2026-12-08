@@ -11,3 +11,18 @@
 - Next worker: grow an element by giving its command a function in `app.commands`, and return `cli.Stub` from any
   path not built yet so other cases skip instead of fail. C29.u7 now fails (it skipped before): the guard refuses,
   but logging the refusal needs C06 `log()` of E9 (`se/internal/learn/`), outside this item's paths.
+
+## w1-C29 with w1-C06 (hook path guard; operation log)
+- Built: `learn.Log` (E9, C06): appends `time<TAB>source<TAB>operation<TAB>result[<TAB>details]` to `.se/op.log`
+  (first line `# format: op-log/1`, time RFC 3339 UTC from the clock), registered as the call `E9.log`.
+  `checks.Guard` (E6, C29): `split`/`expand` (shell.go) parse a line into simple commands (quotes, escapes, `$VAR`
+  from the line and the environment, redirects, `$( )`); `read` strips env/timeout/nohup/nice, refuses
+  `git push --no-verify` and `git -c core.hooksPath` (rule A8), finds the replaced commands (`replaced`, setting
+  `step.<id>.manual`, default allow = warning), marks any other program unguarded (logged; refused in a foreign
+  project). Each refusal is logged with `rule=<id>`. `checks.After`: findings of the changed file (Write, Edit) to
+  the agent. `checks.checkFile` runs `fileRules` (des-004 so far) at the level in force and keeps the findings.
+  `state.Setting` (C04): chat file beats `se.toml` beats the reader's default (small TOML reader, no hash check).
+- Next worker: the guard answers "not implemented" for a redirect to a file, the programs in `notBuilt` (writing
+  programs with target forms, and `se` itself for `se config set`) and the Write and Edit tools: add the target
+  reading there. A hook event carries no cwd and the files module refuses absolute paths in the repository, so an
+  absolute `file_path` cannot be checked yet (I/O module change). `cli.Answer.Hook` now passes warnings as context.
