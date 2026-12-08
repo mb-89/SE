@@ -10,6 +10,7 @@ import (
 
 	"se/internal/cli"
 	sio "se/internal/io"
+	"se/internal/state"
 )
 
 const (
@@ -18,7 +19,7 @@ const (
 )
 
 // template is the decision record (C07, MADR 4.0): status, context, options, outcome, consequences.
-// %[1]s is the title, %[2]s the date.
+// %[1]s is the title, %[2]s the date, %[3]s the options, one list item each.
 const template = `---
 format: madr/4
 status: proposed
@@ -33,12 +34,10 @@ date: %[2]s
 
 ## Considered Options
 
-* {title of option 1}
-* {title of option 2}
-
+%[3]s
 ## Decision Outcome
 
-Chosen option: "{title of option 1}", because {justification}.
+Chosen option: "{one of the options}", because {justification}.
 
 ### Consequences
 
@@ -46,19 +45,45 @@ Chosen option: "{title of option 1}", because {justification}.
 * Bad, because {negative consequence}
 `
 
-// Decide is `se decide <title>` (C07): it writes the next decision record of docs/decisions/ from the template.
+// Decide is `se decide "<title>" --option <A> --option <B> ...` (C07): it writes the next decision record of
+// docs/decisions/ from the template, with the options. Only in an SE project (C13).
 func Decide(x sio.IO, args []string) cli.Answer {
-	title := strings.TrimSpace(strings.Join(args, " "))
+	usage := `se decide "<title>" --option "<A>" --option "<B>"`
+	var words, options []string
+	for i := 0; i < len(args); i++ {
+		a := args[i]
+		switch {
+		case a == "--option" && i+1 < len(args):
+			i++
+			options = append(options, args[i])
+		case strings.HasPrefix(a, "--option="):
+			options = append(options, strings.TrimPrefix(a, "--option="))
+		case strings.HasPrefix(a, "-"):
+			return cli.Refuse("unknown option "+a, usage)
+		default:
+			words = append(words, a)
+		}
+	}
+	title := strings.TrimSpace(strings.Join(words, " "))
 	slug := Slug(title)
-	if slug == "" {
-		return cli.Refuse("a decision needs a title", `se decide "<title>"`)
+	switch {
+	case state.Mode(x.Files) != "SE":
+		return cli.Refuse("foreign project: SE writes no decision here", "se new <name> starts an SE project")
+	case slug == "":
+		return cli.Refuse("a decision needs a title", usage)
+	case len(options) < 2:
+		return cli.Refuse("a decision names at least two options", "add --option twice: "+usage)
 	}
 	names, err := x.Files.List(decisionsDir)
 	if err != nil && !errors.Is(err, sio.ErrNotFound) {
 		return cli.Fail("cannot list "+decisionsDir+" ("+err.Error()+")", "check the folder and run se decide again")
 	}
 	p := fmt.Sprintf("%s/%04d-%s.md", decisionsDir, Next(names), slug)
-	text := fmt.Sprintf(template, title, x.Clock.Now().UTC().Format("2006-01-02"))
+	list := ""
+	for _, o := range options {
+		list += "* " + o + "\n"
+	}
+	text := fmt.Sprintf(template, title, x.Clock.Now().UTC().Format("2006-01-02"), list)
 	if err := x.Files.Write(p, []byte(text), owner); err != nil {
 		return cli.Fail("cannot write "+p+" ("+err.Error()+")", "check the folder and run se decide again")
 	}

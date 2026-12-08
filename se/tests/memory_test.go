@@ -32,13 +32,15 @@ type memory struct {
 
 func newMemory(t *testing.T) *memory {
 	fs := files.NewFake(files.Rules{Owners: files.Default, Install: "/fake/se", Temp: "/fake/tmp"})
-	return &memory{
+	m := &memory{
 		files:   fs,
 		git:     git.NewFake(fs),
 		progs:   programs.NewFake(),
 		harness: harness.NewFake(events.Recorded),
 		clock:   clock.NewFake(time.Date(2026, 12, 8, 19, 27, 20, 0, time.UTC)),
 	}
+	m.git.Clock = m.clock
+	return m
 }
 
 // io hands the fakes to SE, with the case's environment.

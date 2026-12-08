@@ -32,6 +32,15 @@ var kinds = map[string]string{
 	"PreCompact":          "pre-compact",
 }
 
+// names maps SE's kind back to the Claude Code hook event name.
+var names = func() map[string]string {
+	m := map[string]string{}
+	for n, k := range kinds {
+		m[k] = n
+	}
+	return m
+}()
+
 // parse reads a Claude Code hook payload.
 func parse(stdin []byte) (sio.Event, error) {
 	ev := sio.Event{Dialect: "claude", Kind: "unknown", Raw: stdin}
@@ -48,7 +57,7 @@ func parse(stdin []byte) (sio.Event, error) {
 		return ev, ErrUnknown
 	}
 	k, ok := kinds[m.Hook]
-	if !ok {
+	if !ok || (k == "pre-tool" || k == "post-tool") && m.Tool == "" {
 		return ev, ErrUnknown
 	}
 	ev.Kind, ev.Chat = k, m.Session
@@ -64,7 +73,8 @@ func parse(stdin []byte) (sio.Event, error) {
 }
 
 // answer gives the Claude Code form: a refusal is exit 2 with the reason on stderr; otherwise exit 0 and the
-// context on stdout.
+// context on stdout. Claude Code passes plain stdout of a tool event only to the transcript view, so the context
+// of a tool event goes to the agent as JSON `hookSpecificOutput.additionalContext` (C43).
 func answer(a sio.Answer) (int, string, string) {
 	if a.Refuse {
 		msg := a.Reason
@@ -73,7 +83,15 @@ func answer(a sio.Answer) (int, string, string) {
 		}
 		return 2, "", msg + "\n"
 	}
-	return 0, a.Context, ""
+	if a.Context == "" || a.Event != "pre-tool" && a.Event != "post-tool" {
+		return 0, a.Context, ""
+	}
+	var out strings.Builder
+	enc := json.NewEncoder(&out)
+	enc.SetEscapeHTML(false)
+	_ = enc.Encode(map[string]any{"hookSpecificOutput": map[string]string{
+		"hookEventName": names[a.Event], "additionalContext": a.Context}})
+	return 0, out.String(), ""
 }
 
 // Real is the Claude Code adapter. Transcripts are <TranscriptDir>/<chat>.jsonl.

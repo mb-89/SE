@@ -88,10 +88,11 @@ func (a Answer) Write(cmd string, stdout, stderr io.Writer) int {
 	return exits[a.Kind]
 }
 
-// Hook prints the answer to a hook event: a result with its warnings, or a refusal, in the harness dialect's form
-// (C39), with the same lines as on the command line; anything else as Write does.
-func (a Answer) Hook(h sio.Harness, cmd string, stdout, stderr io.Writer) int {
-	var ans sio.Answer
+// Hook prints the answer to a hook event of the kind event: a result with its warnings (to the agent, C43), or a
+// refusal, in the harness dialect's form (C39), with the same lines as on the command line; anything else as
+// Write does.
+func (a Answer) Hook(h sio.Harness, event, cmd string, stdout, stderr io.Writer) int {
+	ans := sio.Answer{Event: event}
 	switch a.Kind {
 	case Done:
 		lines := []string{}
@@ -103,7 +104,7 @@ func (a Answer) Hook(h sio.Harness, cmd string, stdout, stderr io.Writer) int {
 		}
 		ans.Context = strings.Join(lines, "\n")
 	case Refusal:
-		ans = sio.Answer{Refuse: true, Reason: "se: refused: " + a.Note.Cause, Remedy: a.Note.Remedy}
+		ans.Refuse, ans.Reason, ans.Remedy = true, "se: refused: "+a.Note.Cause, a.Note.Remedy
 	default:
 		return a.Write(cmd, stdout, stderr)
 	}

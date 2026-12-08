@@ -33,7 +33,7 @@ var commands = map[string]command{
 	"checkpoint": func(x sio.IO, args []string, _ io.Reader) cli.Answer { return state.Checkpoint(x, args) },
 	"config":     func(x sio.IO, args []string, _ io.Reader) cli.Answer { return state.Config(x, args) },
 	"decide":     func(x sio.IO, args []string, _ io.Reader) cli.Answer { return guidance.Decide(x, args) },
-	"hook":       hook,
+	"hook":       nil, // Run answers it in the harness form
 	"install":    func(x sio.IO, args []string, _ io.Reader) cli.Answer { return install.Install(x, args) },
 	"land":       func(x sio.IO, args []string, _ io.Reader) cli.Answer { return land.Land(x, args) },
 	"mode":       func(x sio.IO, _ []string, _ io.Reader) cli.Answer { return cli.Result(state.Mode(x.Files)) },
@@ -53,6 +53,10 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int
 	if len(args) == 0 {
 		return cli.Refuse("no command", "se --list").Write(cmd, stdout, stderr)
 	}
+	if args[0] == "hook" {
+		a, kind := hook(x, cmd, stdin)
+		return a.Hook(x.Harness, kind, cmd, stdout, stderr)
+	}
 	run, known := commands[args[0]]
 	switch {
 	case !known && strings.IndexFunc(args[0], unicode.IsDigit) == 0:
@@ -68,27 +72,33 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int
 	case run == nil:
 		return cli.Stub.Write(cmd, stdout, stderr)
 	}
-	a := run(x, args[1:], stdin)
-	if args[0] == "hook" {
-		return a.Hook(x.Harness, cmd, stdout, stderr)
-	}
-	return a.Write(cmd, stdout, stderr)
+	return run(x, args[1:], stdin).Write(cmd, stdout, stderr)
 }
 
-// hook is `se hook <event>`: the harness sends a hook event on stdin (C39).
-func hook(x sio.IO, _ []string, stdin io.Reader) cli.Answer {
+// hook is `se hook <event>`: the harness sends a hook event on stdin (C39). It answers the event and its kind.
+func hook(x sio.IO, cmd string, stdin io.Reader) (cli.Answer, string) {
 	b, err := io.ReadAll(stdin)
 	if err != nil {
-		return cli.Fail("cannot read the hook event ("+err.Error()+")", "run the hook again")
+		return cli.Fail("cannot read the hook event ("+err.Error()+")", "run the hook again"), ""
 	}
 	ev, err := x.Harness.Event(b)
+	if err != nil {
+		// A payload in no dialect SE reads is allowed and logged: a guard that blocks all work is worse (C29).
+		if state.Mode(x.Files) == "SE" {
+			_ = learn.Log(x, "hook", "se "+cmd, err.Error())
+		}
+		return cli.Result(""), ev.Kind
+	}
+	return answer(x, ev), ev.Kind
+}
+
+// answer sends a hook event to the element that answers it.
+func answer(x sio.IO, ev sio.Event) cli.Answer {
 	switch {
-	case err != nil:
-		return cli.Stub
 	case ev.Kind == "typed-command":
 		return state.Typed(x, ev)
 	case ev.Kind == "session-start":
-		return state.Start(x)
+		return state.Start(x, ev.Chat)
 	case ev.Kind == "pre-tool":
 		return checks.Guard(x, ev)
 	case ev.Kind == "post-tool":

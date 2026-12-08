@@ -58,11 +58,15 @@ func After(x sio.IO, ev sio.Event) cli.Answer {
 	return cli.Result(summary(found))
 }
 
-// prose runs Vale on the person's Markdown file. Built so far: up to running Vale.
+// prose runs Vale on the person's Markdown file. Built so far: up to running Vale. Only an SE project keeps the
+// finding (C13).
 func prose(x sio.IO, p string) cli.Answer {
 	if _, err := x.Programs.Run("vale", []string{"--output=JSON", p}, ""); err != nil {
 		f := Finding{Rule: "se-001", Path: p, Severity: "critical", Cause: "vale did not run (" + err.Error() + ")",
 			Remedy: "se install --repair"}
+		if state.Mode(x.Files) != "SE" {
+			return cli.Fail(f.Cause, f.Remedy)
+		}
 		if err := keep(x.Files, p, []string{f.Rule}, []Finding{f}); err != nil {
 			f.Cause += " and the finding was not kept (" + err.Error() + ")"
 		}

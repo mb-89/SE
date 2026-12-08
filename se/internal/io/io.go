@@ -110,9 +110,10 @@ type Event struct {
 
 // Answer to a hook event.
 type Answer struct {
+	Event          string // the kind of the event answered ("post-tool")
 	Refuse         bool
 	Reason, Remedy string
-	Context        string // findings passed to the agent
+	Context        string // findings and warnings passed to the agent
 }
 
 // Harness (C39): one adapter per dialect.

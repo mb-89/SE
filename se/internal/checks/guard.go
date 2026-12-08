@@ -2,6 +2,7 @@ package checks
 
 import (
 	"encoding/json"
+	"maps"
 	"path"
 	"slices"
 	"strings"
@@ -33,7 +34,7 @@ var replaced = []step{
 // manualDefault is the default of every `step.<id>.manual` setting.
 const manualDefault = "allow"
 
-// readOnly are the programs that write nothing (but through a redirect).
+// readOnly are the programs that write nothing (but through a redirect, and the options that writes reads).
 var readOnly = set("ls cat grep rg head tail wc echo printf pwd true false test [ diff sort uniq cut tr stat file " +
 	"which date jq sleep basename dirname cd")
 
@@ -121,12 +122,12 @@ func read(line string, env map[string]string) reading {
 		rd.unguarded = append(rd.unguarded, err.Error())
 		return rd
 	}
-	vars := map[string]string{}
+	vars := maps.Clone(env)
+	if vars == nil {
+		vars = map[string]string{}
+	}
 	lookup := func(n string) (string, bool) {
-		if v, ok := vars[n]; ok {
-			return v, true
-		}
-		v, ok := env[n]
+		v, ok := vars[n]
 		return v, ok
 	}
 	for _, c := range cmds {
@@ -153,16 +154,37 @@ func read(line string, env map[string]string) reading {
 			}
 			args = append(args, v)
 		}
+		var targets []string
 		for _, t := range c.redirects {
-			if v, ok := expand(t, lookup); !ok || !quiet[v] {
+			v, ok := expand(t, lookup)
+			switch {
+			case !ok:
 				rd.notBuilt = true
+			case !quiet[v]:
+				targets = append(targets, v)
 			}
 		}
-		args = strip(args)
+		args = strip(args, vars)
+		targets = append(targets, writes(args)...)
+		if r := settingsWrite(targets); r != nil {
+			rd.refuse = r
+			return rd
+		}
+		if len(targets) > 0 {
+			rd.notBuilt = true
+		}
 		if len(args) == 0 {
 			continue
 		}
-		if r := rules(args); r != nil {
+		if args[0] == "export" {
+			for _, a := range args[1:] {
+				if n, v, ok := assignment(a); ok {
+					vars[n] = v
+				}
+			}
+			continue
+		}
+		if r := rules(args, vars); r != nil {
 			rd.refuse = r
 			return rd
 		}
@@ -182,12 +204,16 @@ func read(line string, env map[string]string) reading {
 	return rd
 }
 
-// strip removes the prefixes (env, timeout, nohup, nice) with their options, assignments and durations.
-func strip(args []string) []string {
+// strip removes the prefixes (env, timeout, nohup, nice) with their options, assignments and durations. The
+// assignments go into vars.
+func strip(args []string, vars map[string]string) []string {
 	for len(args) > 0 && prefixes[path.Base(args[0])] {
 		args = args[1:]
 		for len(args) > 0 {
-			_, _, isSet := assignment(args[0])
+			n, v, isSet := assignment(args[0])
+			if isSet {
+				vars[n] = v
+			}
 			if !strings.HasPrefix(args[0], "-") && !isSet && strings.Trim(args[0], "0123456789.smhd") != "" {
 				break
 			}
@@ -197,8 +223,92 @@ func strip(args []string) []string {
 	return args
 }
 
-// rules gives the refusal of a simple command, or nil.
-func rules(args []string) *refusal {
+// writes gives the files that the read-only programs write through an option: `sort -o <file>` and the output
+// file of `uniq <in> <out>`.
+func writes(args []string) []string {
+	if len(args) == 0 {
+		return nil
+	}
+	prog := path.Base(args[0])
+	if prog != "sort" && prog != "uniq" {
+		return nil
+	}
+	var out, plain []string
+	for i := 1; i < len(args); i++ {
+		a := args[i]
+		next := func() string {
+			if i+1 < len(args) {
+				i++
+				return args[i]
+			}
+			return ""
+		}
+		switch {
+		case a == "--":
+			plain = append(plain, args[i+1:]...)
+			i = len(args)
+		case strings.HasPrefix(a, "--"):
+			// a long option, or a unique start of one, with its value after "=" or in the next word
+			name, v, inline := strings.Cut(a[2:], "=")
+			takes := func(opts ...string) bool {
+				return slices.ContainsFunc(opts, func(o string) bool { return strings.HasPrefix(o, name) })
+			}
+			switch {
+			case prog == "sort" && takes("output") && inline:
+				out = append(out, v)
+			case prog == "sort" && takes("output"):
+				out = append(out, next())
+			case !inline && (prog == "uniq" && takes("skip-fields", "skip-chars", "check-chars") ||
+				prog == "sort" && takes("key", "field-separator", "buffer-size", "temporary-directory")):
+				next()
+			}
+		case prog == "sort" && strings.HasPrefix(a, "-"):
+			// a cluster of short options: o takes the rest or the next word as the file; k, t, S, T take theirs
+			if j := strings.IndexAny(a, "oktST"); j > 0 && a[j] == 'o' {
+				if j+1 < len(a) {
+					out = append(out, a[j+1:])
+				} else {
+					out = append(out, next())
+				}
+			} else if j > 0 && j+1 == len(a) {
+				next()
+			}
+		case prog == "uniq" && (a == "-f" || a == "-s" || a == "-w"):
+			next()
+		case strings.HasPrefix(a, "-") && a != "-":
+		default:
+			plain = append(plain, a)
+		}
+	}
+	if prog == "uniq" && len(plain) > 1 {
+		out = append(out, plain[1])
+	}
+	return out
+}
+
+// settingsWrite refuses a write to a settings file, se.toml or a chat file in .se/sessions/ (C04 error 3): only
+// se config writes them.
+func settingsWrite(targets []string) *refusal {
+	for _, t := range targets {
+		c := path.Clean(t)
+		if path.Base(c) == "se.toml" || strings.Contains("/"+c, "/.se/sessions/") {
+			return &refusal{"C04", "a write to " + t + " changes the settings outside se config (C04)",
+				"tell the person to type /se-config set <key> <value>"}
+		}
+	}
+	return nil
+}
+
+// skipsHooks is the refusal of a way to skip the pre-push hook (A8).
+func skipsHooks(how string) *refusal {
+	return &refusal{"A8", how + " skips the landing checks (A8)", "se land"}
+}
+
+// hooksPath says whether a config key is core.hooksPath (git keys ignore letter case).
+func hooksPath(key string) bool { return strings.EqualFold(key, "core.hooksPath") }
+
+// rules gives the refusal of a simple command with the variables in force, or nil.
+func rules(args []string, vars map[string]string) *refusal {
 	prog := path.Base(args[0])
 	if prog == "se" && len(args) > 2 && args[1] == "config" && args[2] == "set" {
 		cause, remedy := state.PersonOnly(args[3:])
@@ -209,12 +319,32 @@ func rules(args []string) *refusal {
 	}
 	sub, rest, configs := gitSub(args[1:])
 	for _, c := range configs {
-		if strings.HasPrefix(strings.ToLower(c), "core.hookspath") {
-			return &refusal{"A8", "git -c core.hooksPath skips the landing checks (A8)", "se land"}
+		if k, _, _ := strings.Cut(c, "="); hooksPath(k) {
+			return skipsHooks("git -c core.hooksPath")
 		}
 	}
-	if sub == "push" && slices.Contains(rest, "--no-verify") {
-		return &refusal{"A8", "--no-verify skips the landing checks (A8)", "se land"}
+	for _, n := range slices.Sorted(maps.Keys(vars)) {
+		v := vars[n]
+		if strings.HasPrefix(n, "GIT_CONFIG_KEY_") && hooksPath(v) ||
+			n == "GIT_CONFIG_PARAMETERS" && strings.Contains(strings.ToLower(v), "core.hookspath") {
+			return skipsHooks(n + " with core.hooksPath")
+		}
+	}
+	switch sub {
+	case "push":
+		// git takes a unique start of a long option (--no-verif); a start that is not unique fails in git
+		for _, a := range rest {
+			if len(a) > len("--no-") && strings.HasPrefix("--no-verify", a) {
+				return skipsHooks("--no-verify")
+			}
+		}
+	case "config":
+		// a value after the key sets it; the key alone reads it
+		for i, a := range rest {
+			if hooksPath(a) && slices.ContainsFunc(rest[i+1:], func(w string) bool { return !strings.HasPrefix(w, "-") }) {
+				return skipsHooks("git config core.hooksPath")
+			}
+		}
 	}
 	return nil
 }

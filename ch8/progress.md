@@ -130,3 +130,22 @@
   branch exists (else a machine's global setting points the landing at a branch the repository lacks): confirm.
 - Next worker: the git fake dates a commit by its `Clock` field (nil: 1 Jan 2026). The memory runner does not set
   it (`m.git.Clock = m.clock` in tests/memory_test.go, outside my paths), so C33.u4 "since 8 Dec" needs that line.
+
+## fix-B (wave 2: hooks, settings and decisions; D9, D14, CR-5 D17; review findings 7 to 10)
+- Built: `se decide "<title>" --option A --option B` (fewer than two refused; options listed in the record).
+  A bad `/se-config` (unknown key, bad value, unknown verb) is a C43 refusal (exit 2, stderr); `reset` still not
+  built. Session start: "since <commit date>" from the setting's commit, and "a retro is due" from
+  `learn.RetroDue` (last `SE-Landing` number against `learn.retro_every` and the reports in docs/retros/).
+  `sio.Answer.Event` carries the event kind: the context of a tool event goes out as Claude Code
+  `hookSpecificOutput.additionalContext` JSON (9). An unknown payload (also a tool event with no tool name) is
+  allowed and logged "unknown hook payload" in an SE project (8). Guard (7): unique starts of `--no-verify`,
+  `GIT_CONFIG_KEY_n`/`GIT_CONFIG_PARAMETERS` with core.hooksPath (line, `env`, `export`, environment),
+  `git config core.hooksPath <value>`, and writes to se.toml or .se/sessions/ by redirect, `sort -o`, `uniq in
+  out` (rule C04); other write targets still answer not built. Mode first (10): `se config set`, `se decide` and
+  the prose check write nothing in a foreign project. Memory runner: `m.git.Clock = m.clock`.
+- Case defect: UC5.f1 (wave 5, passed by chance) wants the closest keys on stdout; D14 and C33.e2/e3 make a bad
+  `/se-config` a refusal on stderr, so UC5.f1 now fails (the closest keys are in the stderr line). Change request:
+  UC5.f1 checks `stderr_contains ".level"` and exit 2.
+- Next worker: the Write and Edit tools before a call are still not built in the guard (C04.e3 needs the target
+  check there; `settingsWrite` in checks/guard.go does it for shell). The retro count assumes one report file per
+  retro in docs/retros/ (no contract fixes how SE finds the last retro).
