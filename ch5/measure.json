@@ -42,17 +42,22 @@
     "f09",
     "f10",
     "f11",
-    "f18"
+    "f18",
+    "f27",
+    "f37"
    ],
    "crossing": [
+    "config",
     "house-rules",
     "installation",
     "mode",
+    "op-log",
     "repo",
     "state",
     "step-done"
    ],
    "boundary": [
+    "change-q",
     "identity",
     "message",
     "next-q",
@@ -61,9 +66,12 @@
     "remote-repo",
     "reply",
     "session-start",
-    "state-report"
+    "settings-report",
+    "state-report",
+    "suspects",
+    "switch-q"
    ],
-   "depth": 0.47,
+   "depth": 0.43,
    "untyped": [],
    "options": [
     "K2.2",
@@ -71,7 +79,11 @@
     "K2.10",
     "K2.11",
     "K2.5",
-    "K2.12"
+    "K2.12",
+    "K5.23",
+    "K5.24",
+    "K2.20",
+    "K2.21"
    ]
   },
   "E3 Guidance": {
@@ -163,8 +175,7 @@
     "f21",
     "f22",
     "f23",
-    "f24",
-    "f27"
+    "f24"
    ],
    "crossing": [
     "config",
@@ -179,10 +190,9 @@
    "boundary": [
     "agent-action",
     "agent-notice",
-    "switch-q",
     "trace"
    ],
-   "depth": 0.5,
+   "depth": 0.45,
    "untyped": [],
    "options": [
     "K5.17",
@@ -303,7 +313,8 @@
   ],
   "E2 Session and state": [
    "E3 Guidance",
-   "E6 Checks"
+   "E6 Checks",
+   "E9 Learning"
   ],
   "E3 Guidance": [
    "E4 Registry and CLI"
@@ -341,6 +352,9 @@
   ],
   "E2 Session and state|E6 Checks": [
    "mode"
+  ],
+  "E2 Session and state|E9 Learning": [
+   "op-log"
   ],
   "E3 Guidance|E4 Registry and CLI": [
    "decisions",
@@ -387,7 +401,7 @@
  "functions_unallocated": [],
  "functions_shared": {},
  "requirements": {
-  "functional": 34,
+  "functional": 37,
   "functional_reached": [
    "F1",
    "F10",
@@ -417,6 +431,9 @@
    "F32",
    "F33",
    "F34",
+   "F35",
+   "F36",
+   "F37",
    "F4",
    "F5",
    "F6",

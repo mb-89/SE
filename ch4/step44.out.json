@@ -1,5 +1,11 @@
 {
  "absent": {
+  "L2 SE as one tool": {
+   "f37": "added by the feed forward of story 3.2 after Gate 5; 5.x chose W, so only the lines W comes from (L1) and the baseline get an option"
+  },
+  "L4 Buy and integrate": {
+   "f37": "added by the feed forward of story 3.2 after Gate 5; 5.x chose W, so only the lines W comes from (L1) and the baseline get an option"
+  },
   "L0 Baseline: old SE, local path": {
    "f06": "old SE has no foreign-project mode",
    "f14": "old SE keeps no corrections; its retro mines them from transcripts",
@@ -1327,6 +1333,86 @@
    "flows": "f15 (also f12, f14)",
    "evidence": "idea",
    "id": "K3.21"
+  },
+  {
+   "cluster": "K5",
+   "finder": "miss check",
+   "name": "Settings scopes of Claude Code",
+   "does": "Managed settings over command-line arguments (temporary session overrides) over local project settings (`.claude/settings.local.json`, not checked in) over shared project settings over user settings. Permission rules merge across scopes instead of override.",
+   "source": "https://code.claude.com/docs/en/settings",
+   "flows": "f27",
+   "evidence": "shipped (read 8 Dec 2026); IF1 as a product (Claude only); used here as a pattern for SE's own settings.",
+   "id": "K5.22"
+  },
+  {
+   "cluster": "K5",
+   "finder": "miss check",
+   "name": "git config scopes with origin",
+   "does": "Scopes system, global, local, worktree, command; the more specific scope wins; `git config --list --show-origin --show-scope` shows where each value comes from.",
+   "source": "https://git-scm.com/docs/git-config",
+   "flows": "f27",
+   "evidence": "shipped (read 8 Dec 2026); none (pattern).",
+   "id": "K5.23"
+  },
+  {
+   "cluster": "K5",
+   "finder": "miss check",
+   "name": "koanf (Go)",
+   "does": "Layered configuration: each `Load()` merges into the state, so defaults load first and a later source (file, then overrides) wins on the same key.",
+   "source": "https://github.com/knadh/koanf",
+   "flows": "f27",
+   "evidence": "shipped (MIT; read 8 Dec 2026); none found.",
+   "id": "K5.24"
+  },
+  {
+   "cluster": "K5",
+   "finder": "miss check",
+   "name": "quack v3 config layers",
+   "does": "Built-in default per key, a tracked file, a per-box file, the environment; `quack cfg set` holds an override in memory until restart; `quack cfg show` prints the stack.",
+   "source": "https://github.com/mb-89/quackitect (main, `spec/rationales/config-comes-in-layers.md`, `spec/design_output/config.md`)",
+   "flows": "f27",
+   "evidence": "shipped in quack; none.",
+   "id": "K5.25"
+  },
+  {
+   "cluster": "K2",
+   "finder": "miss check",
+   "name": "Suspect links (IBM ELM link validity, PTC Integrity, Jama)",
+   "does": "A change to an item marks the linked downstream items suspect; a person reviews each and clears it. Research notes many false positives without semantic trace data.",
+   "source": "https://www.ibm.com/docs/SSYMRC_7.2/com.ibm.jazz.vvc.doc/topics/c_linkval.html ; https://support.ptc.com/help/rvs/r13.5.0.0/en/IntegrityHelp/int-user/client_docs_managing_suspect_trace_relationships.html ; https://www.arxiv.org/pdf/1608.02757",
+   "flows": "f37",
+   "evidence": "shipped (read 8 Dec 2026); C7 as a product (hosted, commercial); used here as a pattern.",
+   "id": "K2.18"
+  },
+  {
+   "cluster": "K2",
+   "finder": "miss check",
+   "name": "OpenFastTrace revisions",
+   "does": "A specification item carries a revision; a higher revision makes the existing coverage \"outdated\", so only the items that cover it need a look. Raise the revision only when the meaning changes.",
+   "source": "https://github.com/itsallcode/openfasttrace/blob/main/doc/user_guide.md",
+   "flows": "f37, f23",
+   "evidence": "shipped (read 8 Dec 2026); none found; it is already the DEC6 fallback.",
+   "id": "K2.19"
+  },
+  {
+   "cluster": "K2",
+   "finder": "miss check",
+   "name": "Change classes (EIA-649 major and minor; ITIL standard, normal, emergency)",
+   "does": "A change is classed by what it touches. A minor or pre-approved standard change skips the change board; a major or normal change gets an assessment and an approval.",
+   "source": "https://apps.dtic.mil/sti/pdfs/AD1014072.pdf ; https://www.servicenow.com/docs/r/xanadu/it-service-management/change-management/change-types.html",
+   "flows": "f37",
+   "evidence": "practice (read 8 Dec 2026); none.",
+   "id": "K2.20"
+  },
+  {
+   "cluster": "K2",
+   "finder": "miss check",
+   "name": "quack v3 tickets with routes",
+   "does": "A note ticket records an idea in one line mid-work; the retro decides it. Other routes (trivial, standard, experiment) set the steps a ticket takes.",
+   "source": "https://github.com/mb-89/quackitect (main, `spec/processes/`, `spec/rationales/tickets.md`)",
+   "flows": "f37",
+   "evidence": "shipped in quack; none.",
+   "id": "K2.21"
   }
  ],
  "excluded": [
@@ -1374,7 +1460,8 @@
    "K6.1",
    "K7.1",
    "K7.2",
-   "K8.1"
+   "K8.1",
+   "K2.21"
   ],
   "L1 Harness-native": [
    "K1.13",
@@ -1419,7 +1506,11 @@
    "K2.12",
    "K7.10",
    "K8.7",
-   "K4.12"
+   "K4.12",
+   "K5.23",
+   "K5.24",
+   "K2.20",
+   "K2.21"
   ],
   "L2 SE as one tool": [
    "K3.20",
@@ -1564,6 +1655,10 @@
   "K7.14 APM lock export (CycloneDX / SPDX)",
   "K8.14 Claude Code `/insights`",
   "K8.15 insights → skills CLI",
-  "K3.19 Transcript / OTel parse"
+  "K3.19 Transcript / OTel parse",
+  "K5.22 Settings scopes of Claude Code",
+  "K5.25 quack v3 config layers",
+  "K2.18 Suspect links (IBM ELM link validity, PTC Integrity, Jama)",
+  "K2.19 OpenFastTrace revisions"
  ]
 }

@@ -157,3 +157,22 @@ Why the first search could miss these:
 - **Function words, not category words.** Searching by the function's verb and data ("traceability Markdown frontmatter", "select tests git diff AST", "policy engine hooks Cedar") reaches package registries (PyPI, npm, crates.io), where small new tools live. Category words ("requirements tool") return the old leaders.
 - **A function with no seed gets no search.** f15 had no example, so it got no query. One query per function, including the ones with empty rows, would have found the diagnostics views and the InstructionsLoaded hook.
 - **Check the standards bodies.** Searching the governance side (Agentic AI Foundation, agent-plugins.org) shows which formats are now shared across both harnesses.
+
+## K5 Checks: settings in layers (feed forward of story 3.1, 8 Dec 2026)
+
+| Option | What it does | Source URL | Functions | Evidence | Breaks a constraint? |
+|---|---|---|---|---|---|
+| Settings scopes of Claude Code | Managed settings over command-line arguments (temporary session overrides) over local project settings (`.claude/settings.local.json`, not checked in) over shared project settings over user settings. Permission rules merge across scopes instead of override. | https://code.claude.com/docs/en/settings | f27 | shipped (read 8 Dec 2026) | IF1 as a product (Claude only); used here as a pattern for SE's own settings. |
+| git config scopes with origin | Scopes system, global, local, worktree, command; the more specific scope wins; `git config --list --show-origin --show-scope` shows where each value comes from. | https://git-scm.com/docs/git-config | f27 | shipped (read 8 Dec 2026) | none (pattern). |
+| koanf (Go) | Layered configuration: each `Load()` merges into the state, so defaults load first and a later source (file, then overrides) wins on the same key. | https://github.com/knadh/koanf | f27 | shipped (MIT; read 8 Dec 2026) | none found. |
+| quack v3 config layers | Built-in default per key, a tracked file, a per-box file, the environment; `quack cfg set` holds an override in memory until restart; `quack cfg show` prints the stack. | https://github.com/mb-89/quackitect (main, `spec/rationales/config-comes-in-layers.md`, `spec/design_output/config.md`) | f27 | shipped in quack | none. |
+
+## K2 Session and project state: feed a change forward (feed forward of story 3.2, 8 Dec 2026)
+
+| Option | What it does | Source URL | Functions | Evidence | Breaks a constraint? |
+|---|---|---|---|---|---|
+| Suspect links (IBM ELM link validity, PTC Integrity, Jama) | A change to an item marks the linked downstream items suspect; a person reviews each and clears it. Research notes many false positives without semantic trace data. | https://www.ibm.com/docs/SSYMRC_7.2/com.ibm.jazz.vvc.doc/topics/c_linkval.html ; https://support.ptc.com/help/rvs/r13.5.0.0/en/IntegrityHelp/int-user/client_docs_managing_suspect_trace_relationships.html ; https://www.arxiv.org/pdf/1608.02757 | f37 | shipped (read 8 Dec 2026) | C7 as a product (hosted, commercial); used here as a pattern. |
+| OpenFastTrace revisions | A specification item carries a revision; a higher revision makes the existing coverage "outdated", so only the items that cover it need a look. Raise the revision only when the meaning changes. | https://github.com/itsallcode/openfasttrace/blob/main/doc/user_guide.md | f37, f23 | shipped (read 8 Dec 2026) | none found; it is already the DEC6 fallback. |
+| Change classes (EIA-649 major and minor; ITIL standard, normal, emergency) | A change is classed by what it touches. A minor or pre-approved standard change skips the change board; a major or normal change gets an assessment and an approval. | https://apps.dtic.mil/sti/pdfs/AD1014072.pdf ; https://www.servicenow.com/docs/r/xanadu/it-service-management/change-management/change-types.html | f37 | practice (read 8 Dec 2026) | none. |
+| quack v3 tickets with routes | A note ticket records an idea in one line mid-work; the retro decides it. Other routes (trivial, standard, experiment) set the steps a ticket takes. | https://github.com/mb-89/quackitect (main, `spec/processes/`, `spec/rationales/tickets.md`) | f37 | shipped in quack | none. |
+| Update: contextgit stale links | contextgit flags a link stale by a checksum of the upstream text: the suspect mark of f37 from the trace tool already chosen (K5). | https://pypi.org/project/contextgit/ | f37 | shipped | DEC6 tripwire already true (Gate 6 point 12). |

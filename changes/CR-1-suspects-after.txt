@@ -1,0 +1,13 @@
+3 requirements           5  F11, F12, F35, F36, F37
+3 check only (v2)        2  F8, Q9
+4.1 functions            2  f27, f37
+4.1 flows                8  change-q, change-requests, config, op-log, repo, settings-report, suspects, switch-q
+4.2 criteria             0  
+4.3 options             11  K2.18, K2.19, K2.20, K2.21, K5.1, K5.9, K5.13, K5.22, K5.23, K5.24, K5.25
+4.4 candidate lines      4  L0 Baseline: old SE, local path, L1 Harness-native, L2 SE as one tool, L4 Buy and integrate
+5.5 elements             1  E2 Session and state
+5.6 qualities            0  
+6.1 contracts            6  C02, C04, C06, C33, C34, C35
+6.2 designs              2  E2 Session and state, E9 Learning
+not reached (no function serves them yet; enter them in 4.1): none
+chapters 7 to 10: not reached (no trace data yet)

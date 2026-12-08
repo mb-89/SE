@@ -191,7 +191,7 @@
   },
   "config": {
    "kind": "T",
-   "type": "project configuration: rules on or off, refuse or warn per tool, background tests, SE version"
+   "type": "settings: a default per setting; project settings in the marker file; session settings until the session ends"
   },
   "finding": {
    "kind": "A",
@@ -208,7 +208,7 @@
   },
   "switch-q": {
    "kind": "S",
-   "type": "request to switch something off",
+   "type": "request to change a setting, for the session or the project",
    "from": "person"
   },
   "test-q": {
@@ -305,6 +305,25 @@
   "cli-report": {
    "kind": "S",
    "type": "command output: result, or cause and remedy",
+   "to": "person"
+  },
+  "settings-report": {
+   "kind": "A",
+   "type": "the settings that differ from their defaults, each with its scope",
+   "to": "person"
+  },
+  "change-q": {
+   "kind": "S",
+   "type": "an idea that belongs to an earlier chapter",
+   "from": "person"
+  },
+  "change-requests": {
+   "kind": "T",
+   "type": "change requests: the idea, the chapter it enters, its suspects and their state"
+  },
+  "suspects": {
+   "kind": "A",
+   "type": "the items a change makes suspect, per chapter, and the chapters the traces do not reach",
    "to": "person"
   }
  },
@@ -487,7 +506,8 @@
    "in": [
     "next-q",
     "state",
-    "installation"
+    "installation",
+    "change-requests"
    ],
    "out": [
     "proposal"
@@ -757,16 +777,22 @@
   },
   {
    "id": "f27",
-   "name": "Switch a rule off",
+   "name": "Change a setting",
    "reqs": [
     "F11",
-    "F12"
+    "F12",
+    "F35",
+    "F36"
    ],
    "in": [
-    "switch-q"
+    "switch-q",
+    "config",
+    "installation"
    ],
    "out": [
-    "config"
+    "config",
+    "settings-report",
+    "op-log"
    ],
    "cluster": "K5"
   },
@@ -926,6 +952,24 @@
     "repo"
    ],
    "cluster": "K4"
+  },
+  {
+   "id": "f37",
+   "name": "Feed a change forward",
+   "reqs": [
+    "F37"
+   ],
+   "in": [
+    "change-q",
+    "repo",
+    "state"
+   ],
+   "out": [
+    "change-requests",
+    "suspects",
+    "repo"
+   ],
+   "cluster": "K2"
   }
  ],
  "clusters": {
@@ -948,7 +992,8 @@
     "f09",
     "f10",
     "f11",
-    "f18"
+    "f18",
+    "f37"
    ]
   },
   "K3": {

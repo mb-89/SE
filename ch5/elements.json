@@ -24,7 +24,11 @@
     "K2.10",
     "K2.11",
     "K2.5",
-    "K2.12"
+    "K2.12",
+    "K5.23",
+    "K5.24",
+    "K2.20",
+    "K2.21"
    ],
    "driver": "hides one decision: where state lives (repository, checkpoint commits)",
    "functions": [
@@ -34,9 +38,11 @@
     "f09",
     "f10",
     "f11",
-    "f18"
+    "f18",
+    "f27",
+    "f37"
    ],
-   "move": "f08 to E1 (the APM lock pins the version), f16 to E4 (the step runner); f11 stays here (next step from the process model); f06 Tell the project mode from E3 (5.6 walk: one owner of the mode)"
+   "move": "f08 to E1 (the APM lock pins the version), f16 to E4 (the step runner); f11 stays here (next step from the process model); f06 Tell the project mode from E3 (5.6 walk: one owner of the mode); feed forward of stories 3.1 and 3.2 (8 Dec): f27 Change a setting from E6 (the project settings live in the marker file, so the settings and the mode have one owner), f37 Feed a change forward new"
   },
   "E3 Guidance": {
    "options": [
@@ -90,7 +96,15 @@
     "K5.11",
     "K5.21"
    ],
-   "driver": "tested alone: each check has a deterministic input and finding"
+   "driver": "tested alone: each check has a deterministic input and finding",
+   "functions": [
+    "f20",
+    "f21",
+    "f22",
+    "f23",
+    "f24"
+   ],
+   "move": "feed forward of story 3.1 (8 Dec): f27 Change a setting to E2"
   },
   "E7 Test selection": {
    "options": [

@@ -9,16 +9,16 @@ Method: board, chapter 6 container and the step models 6.1 and 6.2; sources in [
 
 ## 6.1 Interfaces
 
-The list tool found 15 flows between elements, 38 flows to outside actors and 12 stores. Each is under one of 32 contracts, each contract with one owner.
+The list tool found 15 flows between elements, 41 flows to outside actors and 13 stores. Each is under one of 35 contracts, each contract with one owner.
 
 | ID | Contract | Owner | Users | Standard |
 |---|---|---|---|---|
 | C01 | Installed SE | E1 Installer | E2 Session and state, E3 Guidance, E4 Registry and CLI, E6 Checks, E9 Learning | APM manifest `apm.yml` and `apm.lock` (APM 0.39.4, 2 Dec 2026) |
 | C02 | Project repository and checkpoints | E2 Session and state | E1 Installer, E4 Registry and CLI, E5 Delegation, E6 Checks, E7 Test selection, E8 Land and release, E9 Learning | Git (commit trailers `SE-Step:`, `SE-Version:`) |
 | C03 | Project state | E2 Session and state | E3 Guidance, E4 Registry and CLI, The person | - |
-| C04 | Project configuration | E6 Checks | E3 Guidance, E7 Test selection, E8 Land and release, E9 Learning, The person | TOML 1.0 |
+| C04 | Settings | E2 Session and state | E3 Guidance, E6 Checks, E7 Test selection, E8 Land and release, E9 Learning, The person | TOML 1.0 |
 | C05 | Findings | E6 Checks | E7 Test selection, E8 Land and release, E9 Learning | - |
-| C06 | Operation log | E9 Learning | E4 Registry and CLI, E6 Checks | - |
+| C06 | Operation log | E9 Learning | E2 Session and state, E4 Registry and CLI, E6 Checks | - |
 | C07 | Decision records | E3 Guidance | E4 Registry and CLI, The person | MADR 4.0 |
 | C08 | Kept corrections | E3 Guidance | E6 Checks | - |
 | C09 | RAID register | E9 Learning | The person, E8 Land and release | - |
@@ -42,39 +42,43 @@ The list tool found 15 flows between elements, 38 flows to outside actors and 12
 | C27 | Ask and explain guidance (person) | E3 Guidance | The person | - |
 | C28 | Command line (person and agent) | E4 Registry and CLI | The person, The agent | MCP (for `se mcp`) |
 | C29 | Guard the agent's actions (harness) | E6 Checks | - | Claude Code PreToolUse and PostToolUse hooks; Copilot preToolUse and postToolUse hooks; the harness OS sandbox settings (K5.21) |
-| C30 | Rules and trace (person) | E6 Checks | The person | contextgit frontmatter (fallback OpenFastTrace, DEC6) |
+| C30 | Trace (person) | E6 Checks | The person | contextgit frontmatter (fallback OpenFastTrace, DEC6) |
 | C31 | Learn: retro, overhaul, proposals (person, harness) | E9 Learning | The person | Claude Code transcript JSONL (read by ccusage); Copilot OpenTelemetry file export |
 | C32 | Release (person, remote) | E8 Land and release | The person | Semantic Versioning 2.0; Conventional Commits 1.0 through cocogitto |
+| C33 | Change a setting (person) | E2 Session and state | The person, The agent | Harness slash commands in both harnesses (prompt or skill files written by APM) |
+| C34 | Feed a change forward (person) | E2 Session and state | The person | - |
+| C35 | Change requests | E2 Session and state | - | - |
 
 Decisions made in 6.1 (each in the contract's notes):
 - C01 Installed SE: One writer: E1. E9 does not write the installation; an accepted tool proposal is built as a component in the project (see C31). Gate 6: users made equal to the designs (E9 reads it, E8 does not).
 - C02 Project repository and checkpoints: Five writers in 5.5 become one committer on the work branch. Other elements write files; the commit goes through E2. Two writers of commits stay, by rule: E2 on the work branch, E8 on the default branch and tags (C18). Gate 6: E5 added as a user.
 - C03 Project state: State had two writers (E1, E2) and no reader in 5.5. E1 no longer writes it: the SE version is in the lock (C01). Readers named here.
-- C06 Operation log: Owner moves from E6 to E9 (5.6 Q14 names E9). E4 and E6 append through log(); nothing else writes it.
+- C04 Settings: Feed forward of story 3.1 (8 Dec): owner moves from E6 to E2, because the project settings live in the marker file and E2 owns the mode; three layers in place of one file. E6 declares the rules and their default levels; E2 resolves the layers.
+- C06 Operation log: Owner moves from E6 to E9 (5.6 Q14 names E9). E2, E4 and E6 append through log(); nothing else writes it. E2 logs each settings change (F11).
 - C08 Kept corrections: No reader in 5.5. A correction becomes a check, so E6 reads it.
 - C09 RAID register: No reader in 5.5. E8 lists the open high risks in the release report.
 - C12 Machine performance factor (removed): Finding: the flow contradicts K1.12 in the winner. Removed; E9 times the reference task with and without SE (`se bench`, Gate 5 answers).
 - C14 House rules: Finding: 5.5 moved K2.7 and K2.13 to E3, but the flow still left E2. E3 owns it; the flow direction is reversed.
 
-Check: `contracts 32; flows and stores covered 63/63; errors 0`
+Check: `contracts 35; flows and stores covered 67/67; errors 0`
 
 ## 6.2 Element designs
 
 | Element | Depth | Why this depth | Offers | Uses | Owns |
 |---|---|---|---|---|---|
 | E1 Installer | thin | Wraps a bought part (APM) and the system package managers; no own algorithm. | C01, C12, C21, C22, C23 | C02, C13 | `apm.yml`, `apm.lock`, `install/` |
-| E2 Session and state | full | Where state lives and how a session resumes is expensive to change once projects carry it in their history. | C02, C03, C13, C16, C24, C25, C26 | C01, C14, C15 | `process/`, `.se/project` |
+| E2 Session and state | full | Where state lives and how a session resumes is expensive to change once projects carry it in their history. | C02, C03, C04, C13, C16, C24, C25, C26, C33, C34, C35 | C01, C06, C14, C15 | `process/`, `se.toml`, `.se/sessions/`, `docs/changes/` |
 | E3 Guidance | thin | The guidance format is fixed by DEC4 and by standards (Agent Skills, AGENTS.md, MADR); E3 holds files and a small load ledger. | C07, C08, C14, C15, C27 | C01, C03, C04, C13 | `skills/`, `rules/`, `AGENTS.md`, `docs/decisions/`, `.se/corrections.toml`, `.se/load-ledger` |
 | E4 Registry and CLI | full | The registry schema is what every component declares; changing it later touches every component. | C28 | C01, C02, C03, C06, C07, C15, C16, C17, C18, C19, C20 | `registry/`, `cli/`, `justfile`, `templates/` |
 | E5 Delegation | thin | Wraps the harness subagent feature; the work order is a short template. | C20 | C02 | `agents/` |
-| E6 Checks | full | The write guard decides what an agent may do; a weak guard found after the build is the biggest risk (R8, Gate 5 point 1). | C04, C05, C17, C29, C30 | C01, C02, C06, C08, C13 | `checks/`, `hooks/`, `styles/`, `se.toml`, `.se/findings.json` |
+| E6 Checks | full | The write guard decides what an agent may do; a weak guard found after the build is the biggest risk (R8, Gate 5 point 1). | C05, C17, C29, C30 | C01, C02, C04, C06, C08, C13 | `checks/`, `hooks/`, `styles/`, `.se/findings.json` |
 | E7 Test selection | thin | Selection is bought per language (testmon, Go, Jest); E7 is an adapter per language behind C19. | C10, C19 | C04, C05, C02 | `testsel/`, `.se/results/` |
 | E8 Land and release | full | What may land on the default branch is the gate of all work; a wrong order of checks lands a broken main. | C18, C32 | C02, C04, C05, C09, C10, C17, C19 | `land/`, `lefthook.yml`, `cog.toml`, `.se/releases/` |
 | E9 Learning | full | The sequence miner is an algorithm whose normalization decides whether proposals are useful or noise. | C06, C09, C11, C31 | C01, C02, C04, C05, C18 | `learn/`, `.se/op.log`, `.se/step.log`, `.se/bench/`, `docs/raid.md`, `docs/retros/` |
 
 Design evidence (the cheap iterations of the full designs):
 
-- E2 Session and state: `ch6/evidence/e2_state.py`. Iteration 1 (first step in model order not done) proposed a step whose inputs were not done; iteration 2 uses inputs-done order and finds the open step from changed owned files. Iteration 3 (Gate 6) switched on the empty-repository case: it failed, and now no commits means no steps done. State after 300 commits: 0.014 s (budget 5 s). Learned: the process model needs repeatable steps; rework, squash and rebase are not covered yet (Gate 6 point 15).
+- E2 Session and state: `ch6/evidence/e2_state.py`. Iteration 1 (first step in model order not done) proposed a step whose inputs were not done; iteration 2 uses inputs-done order and finds the open step from changed owned files. Iteration 3 (Gate 6) switched on the empty-repository case: it failed, and now no commits means no steps done. State after 300 commits: 0.014 s (budget 5 s). Learned: the process model needs repeatable steps; rework, squash and rebase are not covered yet (Gate 6 point 15). Second sketch, `ch6/evidence/e2_suspects.py`, on this book's own data for the 3.1 and 3.2 change: iteration 1 (every flow of a suspect function, and every requirement of a changed use case) marked 42 options and 18 contracts; iteration 2 (outputs and person inputs only; use-case neighbours as check only) marked 1 function, 3 options, 1 element, 2 contracts, 1 design, and named F35 to F37 as not reached until 4.1 had a function for them. Learned: the rule for following a store decides whether suspects are useful or noise.
 - E4 Registry and CLI: `ch6/evidence/e4_registry.py`. One registry generated the CLI, task targets, skill index and MCP list; a step reran only on changed inputs. Iteration 1 missed a renamed input; iteration 2 hashes the input names too. Removing a component left the other CLI lines unchanged.
 - E6 Checks: `ch6/evidence/e6_guard.py`. Iteration 1: 13 of 15 commands as expected (missed `ls;` and `$X/f`). Iteration 2: 17 of 17 on the designer's set, but it failed open on 11 of the Gate 6 reviewer's probes (`cd /etc && ...`, `-C`, `-t`, `of=`, `>|`, symlinks, `--no-verify`) and refused the repository root. Iteration 3: an unknown program is unguarded, `cd` tracked, links resolved; 17 of 17 on each set (the reviewer's set was seen before iteration 3, so it is a regression set, not a blind test). 0.04 s per call with Python process start, printed by the sketch (budget 0.2 s). Learned: the hook cannot guard interpreters or PowerShell; the sandbox must, and a blind command set belongs in chapter 7.
 - E8 Land and release: `ch6/evidence/e8_land.py`. Seven scenarios with fake E6 and E7. Iteration 1 (check, then merge) landed a broken main twice and found conflicts late; iteration 2 (merge, then check the merged tree) refused all four bad cases. Budget: 1 + 2 + 1 = 4 of 5 min.
@@ -83,7 +87,7 @@ Design evidence (the cheap iterations of the full designs):
 Check:
 
 ```
-designs 9 (5 full); owned paths 33; errors 0; named gaps 2
+designs 9 (5 full); owned paths 34; errors 0; named gaps 2
   Q2 install 5 min: parts 300 s of 300 s
   Q2 next step 30 s: parts 30 s of 30 s
   Q2 land 5 min: parts 300 s of 300 s

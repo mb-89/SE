@@ -36,14 +36,18 @@ c('C03', name='Project state', owner='E2 Session and state',
   crosses='Steps done, the open step, the next step from the process model. Read from the commit trailers; there is no state file (DEC3).',
   errors=['No SE commits yet -> "no steps done; next: kickoff"'],
   notes='State had two writers (E1, E2) and no reader in 5.5. E1 no longer writes it: the SE version is in the lock (C01). Readers named here.')
-c('C04', name='Project configuration', owner='E6 Checks',
-  users=['E3 Guidance', 'E7 Test selection', 'E8 Land and release', 'E9 Learning', 'The person'],
+c('C04', name='Settings', owner='E2 Session and state',
+  users=['E3 Guidance', 'E6 Checks', 'E7 Test selection', 'E8 Land and release', 'E9 Learning', 'The person'],
   flows=['config'],
-  uses=['se config  ->  "rules: 41 on, 2 off (doc-003, tst-002); severity: error 30, warning 11; background tests: on"',
-        'se rule off doc-003 --reason "..."  ->  asks the person to confirm, then writes se.toml'],
-  crosses='One file `se.toml`: rule on or off, the severity per rule (info, warning, error; critical is kept for SE\'s own failures, F10), background tests on or off. Changed only on the person\'s confirmation (K5.9).',
-  errors=['An agent changes se.toml directly -> the hook refuses the write: "se.toml changes only with se rule, confirmed by the person"'],
-  standard='TOML 1.0')
+  uses=['setting("rule.tst-002.level")  ->  ("warning", "session")   (an element reads a value and where it comes from)',
+        'se config show  ->  "rule.tst-002.level = warning (session; default error); land.retro_every = 10 (project; default 20)"',
+        'se config set rule.tst-002.level warning --session --reason "half-built in bootstrap"  ->  asks the person to confirm (a lower level), then "set for this session"'],
+  crosses='Every setting has a default, declared by the element that reads it. The project layer is the marker file `se.toml` (committed): its presence makes a repository an SE project (C13). The session layer is a file per session, ignored by Git, valid only while that session is current. A session setting beats a project setting beats the default (F35).',
+  errors=['Unknown key -> "no setting rule.tst-02; closest: rule.tst-002.level"',
+          'A lower level or a rule off without the person\'s confirmation -> refused (F12)',
+          'An agent edits se.toml directly -> the hook guard refuses the write (C29): "settings change only with se config"'],
+  standard='TOML 1.0',
+  notes='Feed forward of story 3.1 (8 Dec): owner moves from E6 to E2, because the project settings live in the marker file and E2 owns the mode; three layers in place of one file. E6 declares the rules and their default levels; E2 resolves the layers.')
 c('C05', name='Findings', owner='E6 Checks',
   users=['E7 Test selection', 'E8 Land and release', 'E9 Learning'],
   flows=['finding', 'findings'],
@@ -54,12 +58,12 @@ c('C05', name='Findings', owner='E6 Checks',
           'More open findings than the baseline -> refuse at landing (C18)'],
   notes='E7 and E8 report through E6; they do not write the findings file. Gate 6: severity names are the four of F10; refuse and warn were the names of an action, not of a severity.')
 c('C06', name='Operation log', owner='E9 Learning',
-  users=['E4 Registry and CLI', 'E6 Checks'],
+  users=['E2 Session and state', 'E4 Registry and CLI', 'E6 Checks'],
   flows=['op-log'],
   uses=['log("cli", "se land", result="refused", findings=1)  ->  one line, ISO 8601 UTC timestamp'],
   crosses='Append-only lines: time, source, operation, result. One file in the project, `.se/op.log` (Q14); the installation stays read-only (C01).',
   errors=['The log cannot be written -> the operation goes on, and the next `se state` warns "op-log not written since <time>"'],
-  notes='Owner moves from E6 to E9 (5.6 Q14 names E9). E4 and E6 append through log(); nothing else writes it.')
+  notes='Owner moves from E6 to E9 (5.6 Q14 names E9). E2, E4 and E6 append through log(); nothing else writes it. E2 logs each settings change (F11).')
 c('C07', name='Decision records', owner='E3 Guidance',
   users=['E4 Registry and CLI', 'The person'],
   flows=['decisions'],
@@ -104,7 +108,7 @@ c('C13', name='Project mode', owner='E2 Session and state',
   flows=['mode'],
   uses=['se mode  ->  "SE" or "foreign"',
         'mode() in a hook or a tool  ->  "foreign"  (before any write)'],
-  crosses='One value, SE or foreign, from the presence of SE\'s files in the repository.',
+  crosses='One value, SE or foreign, from the presence of the marker file `se.toml` in the repository root (C04).',
   errors=['Not in a Git repository -> "foreign" (the safe value)'],
   notes='One owner of the mode (5.6). Every writer in SE asks for the mode first, also E2\'s own checkpoint (R5).')
 c('C14', name='House rules', owner='E3 Guidance',
@@ -230,13 +234,13 @@ c('C29', name='Guard the agent\'s actions (harness)', owner='E6 Checks', users=[
   errors=['Payload in an unknown dialect -> allow and log "unknown hook payload" (a guard that blocks all work is worse)'],
   standard='Claude Code PreToolUse and PostToolUse hooks; Copilot preToolUse and postToolUse hooks; the harness OS sandbox settings (K5.21)',
   notes='One adapter per harness dialect over the same checks (Gate 5). Gate 6: a command the guard cannot read is unguarded (logged in an SE project, refused in a foreign one); `--no-verify` moved here from C18.')
-c('C30', name='Rules and trace (person)', owner='E6 Checks', users=['The person'],
-  flows=['switch-q', 'trace'],
-  uses=['se rule off doc-003 --reason "..."  ->  confirm, then C04',
-        'se trace F31  ->  "F31 -> 6.2 E9 design -> src/learn/miner.py -> tests/test_miner.py"'],
-  crosses='A request to switch a rule; a trace from a requirement to design, code and tests.',
+c('C30', name='Trace (person)', owner='E6 Checks', users=['The person'],
+  flows=['trace'],
+  uses=['se trace F31  ->  "F31 -> 6.2 E9 design -> src/learn/miner.py -> tests/test_miner.py"'],
+  crosses='A trace from a requirement to design, code and tests.',
   errors=['A requirement with no design -> listed as a gap'],
-  standard='contextgit frontmatter (fallback OpenFastTrace, DEC6)')
+  standard='contextgit frontmatter (fallback OpenFastTrace, DEC6)',
+  notes='Feed forward of story 3.1 (8 Dec): switching a rule moved to C33 (E2).')
 c('C31', name='Learn: retro, overhaul, proposals (person, harness)', owner='E9 Learning', users=['The person'],
   flows=['accept', 'agent-log', 'overhaul', 'retro', 'tool-proposal'],
   uses=['se retro  ->  "retro 12: 3 repeated sequences, 1 tool proposal, 2 rules to switch off; accept each? [y/N]"',
@@ -252,6 +256,32 @@ c('C32', name='Release (person, remote)', owner='E8 Land and release', users=['T
   crosses='The request, the report, the confirmation; a tag with the switched-off rules in its record (K7.8).',
   errors=['An open warning, error or critical finding -> no tag, with the finding (F16)'],
   standard='Semantic Versioning 2.0; Conventional Commits 1.0 through cocogitto')
+
+c('C33', name='Change a setting (person)', owner='E2 Session and state', users=['The person', 'The agent'],
+  flows=['switch-q', 'settings-report'],
+  uses=['In the chat: /se-config rule.tst-002.level warning --session  ->  confirm, then "set for this session; logged"',
+        'In the chat: /se-config show  ->  each setting that differs from its default, with its scope (F36)',
+        'Session start  ->  "project settings changed: rule doc-003 off (since 3 Dec, by the person: reason ...)"'],
+  crosses='A request to change, show or reset a setting, with its scope and a reason; the report of what is set. The chat command calls `se config` (C04).',
+  errors=['The agent asks to lower a level -> the person is asked; without a yes, refused (F12)',
+          'No scope given -> "for this session or for the project?"'],
+  standard='Harness slash commands in both harnesses (prompt or skill files written by APM)',
+  notes='Feed forward of story 3.1 (8 Dec). A chat command, because a person in a cloud session has no shell.')
+c('C34', name='Feed a change forward (person)', owner='E2 Session and state', users=['The person'],
+  flows=['change-q', 'suspects'],
+  uses=['In the chat: "this belongs in chapter 2: a story for settings"  ->  "kept as change request CR-3 (enters at chapter 2); go on with 6.2, or feed it forward now?"',
+        'se change suspects CR-3  ->  "3: F11, F12 (rework), F8, Q9 (check); 4.1: f27; 5.5: E6; 6.1: C04, C30; 6.2: E6; not reached: chapters 7 to 10"',
+        'se change gates CR-3  ->  "delta review: gates 2, 3, 5, 6 (requirements and interfaces touched); tools only: gate 4"'],
+  crosses='The idea and the chapter it enters; the suspects per chapter from the traces, the chapters the traces do not reach, and the gates it crosses with the review each needs.',
+  errors=['The traces do not reach a chapter -> named; the person decides (F37)',
+          'The change overturns a gate decision -> "gate 5 decision DEC3 changes: full review of gate 5"'],
+  notes='Feed forward of story 3.2 (8 Dec). Change requests are files in `docs/changes/`, committed (E2).')
+
+c('C35', name='Change requests', owner='E2 Session and state', users=[],
+  flows=['change-requests'],
+  uses=['Internal to E2: one Markdown file per change request in `docs/changes/` (the idea, the chapter it enters, its suspects and their state); the next-step proposal reads the open ones (F7).'],
+  crosses='Files: id, idea, the person\'s words, entry chapter, suspects (rework or check, open or done), gates and their review.', errors=[],
+  notes='Not shared: only E2 writes and reads it. Committed, so the change is traceable (F37).')
 
 json.dump({'contracts': C}, open('ch6/contracts.json', 'w'), indent=1, ensure_ascii=False)
 print(len(C), 'contracts')

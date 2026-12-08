@@ -1,0 +1,13 @@
+3 requirements           5  F11, F12, F35, F36, F37
+3 check only (v2)        2  F8, Q9
+4.1 functions            1  f27
+4.1 flows                2  config, switch-q
+4.2 criteria             0  
+4.3 options              3  K5.1, K5.9, K5.13
+4.4 candidate lines      4  L0 Baseline: old SE, local path, L1 Harness-native, L2 SE as one tool, L4 Buy and integrate
+5.5 elements             1  E6 Checks
+5.6 qualities            0  
+6.1 contracts            2  C04, C30
+6.2 designs              1  E6 Checks
+not reached (no function serves them yet; enter them in 4.1): F35, F36, F37
+chapters 7 to 10: not reached (no trace data yet)

@@ -12,7 +12,7 @@ or removes covers by hand: {"K3.2": {"add": ["f15"], "drop": []}}. Every hand en
 import json, re, sys, argparse
 
 VPS = ['Guidance', 'Tools', 'Guardrails', 'Speed', 'Lean output', 'Modularity', 'Without an agent']
-UCS = [f'UC{i}' for i in range(1, 11)]
+UCS = [f'UC{i}' for i in range(1, 12)]
 WORD = re.compile(r'[a-z]+(?:-[a-z]+)*')
 
 def sides(flows):
