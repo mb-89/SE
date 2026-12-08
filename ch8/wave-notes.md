@@ -28,3 +28,4 @@
 - State does not check that a step's owned paths existed in its checkpoint commit (C42 crosses).
 - Rule se-005 is named in no contract. `se state --json` "open" is a string, several steps joined by ", " (C03 shows one).
 - C31 does not say whose transcripts `se retro` reads; built as the caller's chat.
+- Correction to the wave 2 checkpoint commit: the time was 21:14 to 22:39 UTC (about 1 h 25 min), and the subagent tokens were about 1.78 M (seven workers, one case writer, one review).
