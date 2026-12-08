@@ -33,7 +33,7 @@ type memory struct {
 }
 
 func newMemory(t *testing.T) *memory {
-	fs := files.NewFake(files.Rules{Owners: files.Default, Install: "/fake/se", Temp: "/fake/tmp", Repo: memRoot})
+	fs := files.NewFake(files.Rules{Owners: files.Default(), Install: "/fake/se", Temp: "/fake/tmp", Repo: memRoot})
 	m := &memory{
 		files:   fs,
 		git:     git.NewFake(fs),

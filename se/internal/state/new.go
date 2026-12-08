@@ -32,7 +32,7 @@ func New(x sio.IO, args []string) cli.Answer {
 		err = fs.Write(projectFile, Schema{}.render(nil), owner)
 	}
 	if err == nil {
-		err = fs.Write(".gitignore", []byte("# machine-local files of SE (C41)\n"+strings.Join(files.Local, "\n")+"\n"), owner)
+		err = fs.Write(".gitignore", []byte("# machine-local files of SE (C41)\n"+strings.Join(files.Local(), "\n")+"\n"), owner)
 	}
 	if err != nil {
 		return cli.Fail("cannot write the files of "+name+" ("+err.Error()+")", "remove "+name+", then se new "+name)

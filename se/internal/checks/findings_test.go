@@ -18,7 +18,7 @@ import (
 
 // Finding 5 of the wave 1 review: the open findings of a deleted file are removed when a check meets it.
 func TestDeletedFileHasNoFindings(t *testing.T) {
-	tree := files.NewFake(files.Rules{Owners: files.Default})
+	tree := files.NewFake(files.Rules{Owners: files.Default()})
 	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\n"))
 	_ = tree.Seed(findingsPath, []byte(`{"format": "findings/1", "findings": [`+
 		`{"rule": "des-004", "path": "ch6/contracts.json", "severity": "error", "cause": "c", "remedy": "r"},`+
@@ -36,7 +36,7 @@ func TestDeletedFileHasNoFindings(t *testing.T) {
 // Finding 10 of the wave 1 review (C13): in a foreign project the prose check keeps no finding. A missing Vale is
 // the warning se-001 (CR-6 E3).
 func TestProseInForeignProject(t *testing.T) {
-	tree := files.NewFake(files.Rules{Owners: files.Default})
+	tree := files.NewFake(files.Rules{Owners: files.Default()})
 	_ = tree.Seed("notes/a.md", []byte("A.\n"))
 	x := sio.IO{Files: tree, Programs: programs.NewFake(), Harness: harness.NewFake(nil), Env: map[string]string{}}
 	if a := Check(x, []string{"notes/a.md"}); a.Kind != cli.Done || !strings.Contains(a.Result, "se-001 warning") {
@@ -49,7 +49,7 @@ func TestProseInForeignProject(t *testing.T) {
 
 // Finding 19 of the wave 1 review (C41): a newer major of the findings file is refused, an older one is read.
 func TestFindingsFormat(t *testing.T) {
-	tree := files.NewFake(files.Rules{Owners: files.Default})
+	tree := files.NewFake(files.Rules{Owners: files.Default()})
 	_ = tree.Seed(findingsPath, []byte(`{"format": "findings/2", "findings": []}`))
 	if _, err := open(tree); err == nil || !strings.HasSuffix(err.Error(), "findings/2 is newer than this SE reads; run RUNME --upgrade") {
 		t.Fatalf("newer: %v", err)
@@ -63,7 +63,7 @@ func TestFindingsFormat(t *testing.T) {
 // Finding 19 of the wave 1 review (C41 error 1): a file SE writes with no format line is an error finding that
 // names the format.
 func TestMissingFormatLine(t *testing.T) {
-	tree := files.NewFake(files.Rules{Owners: files.Default})
+	tree := files.NewFake(files.Rules{Owners: files.Default()})
 	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\n"))
 	x := sio.IO{Files: tree, Harness: harness.NewFake(nil), Env: map[string]string{}}
 	for p, text := range map[string]string{
@@ -96,7 +96,7 @@ func TestMissingFormatLine(t *testing.T) {
 // Finding 23 of the wave 1 review: E6 passes its own settings schema (no schema filled by an init), so a check
 // without the app reads the levels in force: the default, or the project's.
 func TestCheckReadsItsSchema(t *testing.T) {
-	tree := files.NewFake(files.Rules{Owners: files.Default})
+	tree := files.NewFake(files.Rules{Owners: files.Default()})
 	g := git.NewFake(tree)
 	g.Init("main")
 	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\nrule.des-004.level = \"warning\"\n"))
@@ -130,7 +130,7 @@ func (c *counting) Show(ref, p string) ([]byte, error) {
 // Finding 25 of the wave 1 review: a check reads the settings layers once, and compares se.toml with HEAD only
 // when the op log does not name its hash (after a clone), reading that one file.
 func TestSettingsReadOnce(t *testing.T) {
-	tree := files.NewFake(files.Rules{Owners: files.Default})
+	tree := files.NewFake(files.Rules{Owners: files.Default()})
 	g := git.NewFake(tree)
 	g.Init("main")
 	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\nrule.doc-003.on = false\n"))
@@ -151,7 +151,7 @@ func TestSettingsReadOnce(t *testing.T) {
 // C05: a finding reported again while open stays as first reported, unless its severity changed; Resolve closes it;
 // `se findings --open` counts.
 func TestReportFinding(t *testing.T) {
-	tree := files.NewFake(files.Rules{Owners: files.Default})
+	tree := files.NewFake(files.Rules{Owners: files.Default()})
 	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\n"))
 	x := sio.IO{Files: tree, Harness: harness.NewFake(nil), Env: map[string]string{}}
 	w := Finding{Rule: "se-004", Path: "se.toml", Severity: "critical", Cause: "changed", Remedy: "r"}
@@ -186,7 +186,7 @@ func TestReportFinding(t *testing.T) {
 // Finding 3 of the wave 2 review (C05): hooks that run at the same time keep every finding, and no reader meets a
 // half-written findings file.
 func TestParallelFindings(t *testing.T) {
-	tree := files.Real{Root: t.TempDir(), Rules: files.Rules{Owners: files.Default}}
+	tree := files.Real{Root: t.TempDir(), Rules: files.Rules{Owners: files.Default()}}
 	if err := tree.Write("se.toml", []byte("format = \"settings/1\"\n"), "E2 Session and state"); err != nil {
 		t.Fatal(err)
 	}
@@ -222,7 +222,7 @@ func TestParallelFindings(t *testing.T) {
 // Finding 2 of the wave 2 review (C29, C43 use 6): after a tool call, an absolute file_path in the repository, as
 // Claude Code sends it, is checked as its path in the repository; a path outside is not checked.
 func TestAfterAbsolutePath(t *testing.T) {
-	tree := files.NewFake(files.Rules{Owners: files.Default, Repo: "/w/repo"})
+	tree := files.NewFake(files.Rules{Owners: files.Default(), Repo: "/w/repo"})
 	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\n"))
 	_ = tree.Seed("docs/changes/c1.md", []byte("# Change 1\n"))
 	x := sio.IO{Files: tree, Harness: harness.NewFake(nil), Env: map[string]string{}}

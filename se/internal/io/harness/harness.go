@@ -35,14 +35,15 @@ var kinds = map[string]string{
 	"PreCompact":          "pre-compact",
 }
 
-// names maps SE's kind back to the Claude Code hook event name.
-var names = func() map[string]string {
-	m := map[string]string{}
+// name gives the Claude Code hook event name of SE's kind.
+func name(kind string) string {
 	for n, k := range kinds {
-		m[k] = n
+		if k == kind {
+			return n
+		}
 	}
-	return m
-}()
+	return ""
+}
 
 // parse reads a Claude Code hook payload.
 func parse(stdin []byte) (sio.Event, error) {
@@ -95,7 +96,7 @@ func answer(a sio.Answer) (int, string, string) {
 	enc := json.NewEncoder(&out)
 	enc.SetEscapeHTML(false)
 	_ = enc.Encode(map[string]any{"hookSpecificOutput": map[string]string{
-		"hookEventName": names[a.Event], "additionalContext": a.Context}})
+		"hookEventName": name(a.Event), "additionalContext": a.Context}})
 	return 0, out.String(), ""
 }
 

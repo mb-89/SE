@@ -160,7 +160,7 @@ func TestReplacedIsData(t *testing.T) {
 // E6 behaviour 1 and finding 4 of the wave 2 review: a Write outside the repository is refused; an absolute path
 // in the repository is inside, whatever folder of it the call runs in.
 func TestGuardWriteTarget(t *testing.T) {
-	tree := files.NewFake(files.Rules{Owners: files.Default, Repo: "/w/proj"})
+	tree := files.NewFake(files.Rules{Owners: files.Default(), Repo: "/w/proj"})
 	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\n"))
 	x := sio.IO{Files: tree, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}), Env: map[string]string{}}
 	for _, c := range []struct {

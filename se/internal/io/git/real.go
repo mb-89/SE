@@ -114,7 +114,7 @@ func pathspec(paths []string) []string {
 	if len(out) == 1 {
 		return nil
 	}
-	for _, l := range files.Local {
+	for _, l := range files.Local() {
 		out = append(out, ":(exclude)"+l)
 	}
 	return out

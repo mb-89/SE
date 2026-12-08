@@ -15,7 +15,7 @@ import (
 // Finding 4 of the wave 1 review: the local files of C41 are not in the step's owned-path check and never
 // committed, with or without a .gitignore.
 func TestCheckpointLeavesLocalFiles(t *testing.T) {
-	tree := files.NewFake(files.Rules{Owners: files.Default})
+	tree := files.NewFake(files.Rules{Owners: files.Default()})
 	g := git.NewFake(tree)
 	g.Init("main")
 	seed := func(p, s string) {
@@ -65,7 +65,7 @@ func TestCheckpointNeedsAWorkBranch(t *testing.T) {
 			return g.Checkout(l[0].ID)
 		}, "no branch"},
 	} {
-		tree := files.NewFake(files.Rules{Owners: files.Default})
+		tree := files.NewFake(files.Rules{Owners: files.Default()})
 		g := git.NewFake(tree)
 		g.Init("trunk")
 		_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\n"))

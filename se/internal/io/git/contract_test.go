@@ -349,7 +349,7 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 
 func TestFake(t *testing.T) {
 	suite(t, func(t *testing.T) rig {
-		tree := files.NewFake(files.Rules{Owners: files.Default})
+		tree := files.NewFake(files.Rules{Owners: files.Default()})
 		f := NewFake(tree)
 		f.Clock = at(date)
 		f.Init("main")

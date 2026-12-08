@@ -34,7 +34,7 @@ func main() {
 func modules(dir string, env map[string]string) sio.IO {
 	top := git.Top(dir)
 	return sio.IO{
-		Files:    files.Real{Root: top, Rules: files.Rules{Owners: files.Default, Temp: os.TempDir()}},
+		Files:    files.Real{Root: top, Rules: files.Rules{Owners: files.Default(), Temp: os.TempDir()}},
 		Git:      git.Real{Dir: top},
 		Programs: programs.Real{Dir: top},
 		Harness:  harness.NewReal(top, env),

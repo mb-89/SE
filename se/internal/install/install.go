@@ -6,8 +6,8 @@ import (
 	sio "se/internal/io"
 )
 
-// Harnesses are the harness programs SE installs for (C23), in the order of the report.
-var Harnesses = []string{"claude", "copilot"}
+// harnesses are the harness programs SE installs for (C23), in the order of the report.
+func harnesses() []string { return []string{"claude", "copilot"} }
 
 // links are where a person gets a harness.
 const links = "https://code.claude.com/docs/en/setup or " +
@@ -16,7 +16,7 @@ const links = "https://code.claude.com/docs/en/setup or " +
 // Found lists the harnesses that answer `<name> --version` on this machine.
 func Found(p sio.Programs) []string {
 	var out []string
-	for _, h := range Harnesses {
+	for _, h := range harnesses() {
 		if r, err := p.Run(h, []string{"--version"}, ""); err == nil && r.Exit == 0 {
 			out = append(out, h)
 		}

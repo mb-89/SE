@@ -22,7 +22,7 @@ const noUsers = `{"contracts": {"C1": {"users": []}}}` + "\n"
 // world is an SE project with a.md and b.md on main and a work branch, checked out, that adds notes/a.md.
 func world(t *testing.T) (sio.IO, *files.Fake, *git.Fake) {
 	t.Helper()
-	tree := files.NewFake(files.Rules{Owners: files.Default})
+	tree := files.NewFake(files.Rules{Owners: files.Default()})
 	g := git.NewFake(tree)
 	g.Init("main")
 	seed := func(p, s string) {

@@ -209,7 +209,7 @@ func suite(t *testing.T, make func(t *testing.T) (sio.Files, Rules)) {
 
 func TestFake(t *testing.T) {
 	suite(t, func(t *testing.T) (sio.Files, Rules) {
-		r := Rules{Owners: Default, Install: "/opt/se", Temp: "/tmp/se", Repo: "/w/repo"}
+		r := Rules{Owners: Default(), Install: "/opt/se", Temp: "/tmp/se", Repo: "/w/repo"}
 		return NewFake(r), r
 	})
 }
@@ -221,7 +221,7 @@ func TestReal(t *testing.T) {
 	suite(t, func(t *testing.T) (sio.Files, Rules) {
 		d := t.TempDir()
 		root := filepath.Join(d, "repo")
-		r := Rules{Owners: Default, Install: filepath.ToSlash(filepath.Join(d, "install")), Temp: filepath.ToSlash(filepath.Join(d, "tmp")),
+		r := Rules{Owners: Default(), Install: filepath.ToSlash(filepath.Join(d, "install")), Temp: filepath.ToSlash(filepath.Join(d, "tmp")),
 			Repo: filepath.ToSlash(root)}
 		return Real{Root: root, Rules: r}, r
 	})
@@ -229,7 +229,7 @@ func TestReal(t *testing.T) {
 
 // The fake has folders too: a write where a folder is fails, as on the disk.
 func TestFakeFolder(t *testing.T) {
-	f := NewFake(Rules{Owners: Default})
+	f := NewFake(Rules{Owners: Default()})
 	_ = f.Mkdir(".se/op.log")
 	if err := f.Write(".se/op.log", []byte("x"), "E9 Learning"); err == nil {
 		t.Fatal("write onto a folder passed")
@@ -242,7 +242,7 @@ func TestRealWriteIsWhole(t *testing.T) {
 	if os.Getenv("SE_REAL") != "1" {
 		t.Skip("real module: set SE_REAL=1")
 	}
-	f := Real{Root: t.TempDir(), Rules: Rules{Owners: Default}}
+	f := Real{Root: t.TempDir(), Rules: Rules{Owners: Default()}}
 	a, b := []byte(strings.Repeat("a", 1<<16)), []byte(strings.Repeat("b", 1<<17))
 	if err := f.Write(".se/findings.json", a, "E6 Checks"); err != nil {
 		t.Fatal(err)

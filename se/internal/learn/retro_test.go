@@ -15,7 +15,7 @@ import (
 
 // E9 behaviour 6: a retro is due when the landings reach the next multiple of learn.retro_every after the retros.
 func TestRetroDue(t *testing.T) {
-	tree := files.NewFake(files.Rules{Owners: files.Default})
+	tree := files.NewFake(files.Rules{Owners: files.Default()})
 	g := git.NewFake(tree)
 	g.Init("main")
 	for i, msg := range []string{"start", "land: a\n\nSE-Landing: 1", "land: b\n\nSE-Landing: 2"} {
@@ -39,7 +39,7 @@ func TestRetroDue(t *testing.T) {
 // Finding 7 of the wave 2 review (C31, C39, CR-6 E9): the person's retro reads every chat of the project since the
 // last retro, not the caller's chat; with none since then it is refused with the harness's answer.
 func TestRetroReadsEveryChatSinceTheLastRetro(t *testing.T) {
-	tree := files.NewFake(files.Rules{Owners: files.Default})
+	tree := files.NewFake(files.Rules{Owners: files.Default()})
 	g := git.NewFake(tree)
 	g.Init("main")
 	g.Clock = clock.NewFake(time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC))
