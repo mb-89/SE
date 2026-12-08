@@ -598,16 +598,6 @@
    ]
   },
   {
-   "store": "perf-factor",
-   "type": "machine performance factor, number",
-   "writers": [
-    "E1 Installer"
-   ],
-   "readers": [
-    "E7 Test selection"
-   ]
-  },
-  {
    "store": "raid",
    "type": "RAID register",
    "writers": [
