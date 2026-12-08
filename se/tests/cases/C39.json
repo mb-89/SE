@@ -122,6 +122,54 @@
  {
   "id": "C39.u5",
   "source": "C39 use 5",
+  "text": "harness.caller()  ->  {chat: \"f933..\", by: \"agent\"} for a shell call of the agent, {chat: none, by: \"person\"} otherwise. Claude Code: the SessionStart hook writes `SE_CHAT_ID` to `CLAUDE_ENV_FILE`; Copilot: wave 0 (CR-5)",
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E10"
+  ],
+  "kind": "hook",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C39.u6",
+  "source": "C39 use 6",
+  "text": "harness.spawn_depth()  ->  3 (Claude Code `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH`, unset counts as 1; Copilot CLI 4 by default) (CR-5)",
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E10"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C39.u7",
+  "source": "C39 use 7",
+  "text": "Every event carries the working folder of the call (`cwd`) (CR-5)",
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E10"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C39.u8",
+  "source": "C39 use 8",
   "text": "Fake: the events recorded in wave 0 (`se/tests/events/`), one file per dialect and event",
   "level": "contract",
   "reqs": [],

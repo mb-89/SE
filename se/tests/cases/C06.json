@@ -35,6 +35,22 @@
   "note": "Argument names after the contract example; the ISO 8601 UTC timestamp form is not checked by a fragment."
  },
  {
+  "id": "C06.u2",
+  "source": "C06 use 2",
+  "text": "logged(\"se.toml\")  ->  the sha256 of the last write of that path that `se config` logged, or none (E2 reads it for C04; CR-5)",
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E9"
+  ],
+  "kind": "cli",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
   "id": "C06.e1",
   "source": "C06 error 1",
   "text": "The log cannot be written -> the operation goes on, and the next `se state` warns \"op-log not written since <time>\"",
