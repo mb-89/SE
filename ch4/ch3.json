@@ -77,14 +77,14 @@
    ]
   },
   "F11": {
-   "text": "When a person asks to change a setting for the session or for the project, SE shall:\n- change it at once, for that scope only\n- record who changed it, when and why: in the operation log, and for the project also in the project's repository\n- list the project's changed settings at each session start\nA setting is: guidance, a tool, a rule or every guardrail at once, switched on or off; the level of a monitor's finding; a value such as a count or a budget.",
+   "text": "When a person types a settings command in the chat, SE shall:\n- change the setting at once, for this chat only, or for the project when the person names it\n- keep a chat setting for the rest of that chat, also after a compaction, a resume or a restart of its machine\n- record who changed it, when and why: in the operation log, and for a project change also in the project's repository",
    "kind": "Functional, 5a",
    "from": [
     "UC5"
    ]
   },
   "F12": {
-   "text": "SE shall not switch off a rule, or lower the level of a finding, unless a person asks for it or confirms it.",
+   "text": "SE shall change a setting only on a person's settings command in the chat, never on an agent's request.",
    "kind": "Functional, 5b",
    "from": [
     "UC5"
@@ -282,7 +282,7 @@
    ]
   },
   "C3": {
-   "text": "SE shall run at most one integrator, and under it at most one worker, at a time.",
+   "text": "SE shall run at most one integrator, and under it at most as many workers at a time as a setting allows. The default is 1.",
    "kind": "Constraint, 5a",
    "from": [
     "A4"
@@ -456,14 +456,14 @@
    ]
   },
   "F35": {
-   "text": "SE shall give every setting a default, and use a session setting over a project setting over the default.",
+   "text": "SE shall give every setting a default, and use a chat setting over a project setting over the default. Settings are: guidance, tools and rules, each switched on or off; the level of each monitor's finding; values such as counts and budgets.",
    "kind": "Functional, 5a",
    "from": [
     "UC5"
    ]
   },
   "F36": {
-   "text": "When a person asks what is set, SE shall show each setting that differs from its default, with the scope it comes from.",
+   "text": "At each session start, and when a person asks, SE shall show each setting that differs from its default, with the scope it comes from.",
    "kind": "Functional, 5a",
    "from": [
     "UC5"
@@ -564,7 +564,7 @@
   },
   "A4": {
    "type": "Assumption",
-   "entry": "One worker at a time costs no speed today, while we cannot yet run big fleets well. The goal is to make this false.",
+   "entry": "One worker at a time costs no speed today, while we cannot yet run big fleets well. The goal is to make this false; then the project raises the worker cap (C3).",
    "P": 3,
    "I": 4,
    "from": "Gate 3"
@@ -603,6 +603,20 @@
    "P": 3,
    "I": 3,
    "from": "Modularity proposal"
+  },
+  "A13": {
+   "type": "Assumption",
+   "entry": "A hook on the prompt the person sends (Claude Code UserPromptSubmit, Copilot userPromptSubmitted) sees a typed slash command before the agent, in both harnesses; the agent's own messages never pass it",
+   "P": 3,
+   "I": 4,
+   "from": "CR-2, F12"
+  },
+  "A14": {
+   "type": "Assumption",
+   "entry": "A chat keeps its session id and its transcript across a compaction, a resume and a restart of its cloud machine, so a chat setting can be kept or rebuilt",
+   "P": 3,
+   "I": 3,
+   "from": "CR-2, F11"
   }
  }
 }

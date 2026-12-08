@@ -36,15 +36,15 @@ reviewer set (seen before iteration 3: a regression set, not a blind test)
   ok  allow     allow     git push origin work  
   ok  allow     allow     git commit -m x  
   17/17 as expected
-settings set (iteration 4, the designer's cases for CR-1)
+settings set (iterations 4 and 5, the designer's cases for CR-1 and CR-2)
   ok  refuse    refuse    echo "rule.tst-002.level = 1" >> se.toml  settings change only with `se config` (C04)
   ok  refuse    refuse    sed -i s/error/info/ .se/sessions/s1.toml  settings change only with `se config` (C04)
   ok  refuse    refuse    cp /tmp/s.toml .se/sessions/s1.toml  settings change only with `se config` (C04)
   ok  refuse    refuse    cd .se && rm -r sessions  settings change only with `se config` (C04)
   ok  refuse    refuse    rm -rf .se  settings change only with `se config` (C04)
-  ok  ask       ask       se config set rule.tst-002.level warning --session --reason x  rule.tst-002.level: error -> warning loosens a guardrail (F12); the harness asks the person
-  ok  ask       ask       se config set rule.doc-003 off --project --reason x  rule.doc-003: warning -> off loosens a guardrail (F12); the harness asks the person
-  ok  allow     allow     se config set rule.doc-003.level error --session --reason x  
+  ok  refuse    refuse    se config set rule.tst-002.level warning --session --reason x  only the person changes settings: type /se-config set rule.tst-002.level warning (F12)
+  ok  refuse    refuse    se config set rule.doc-003 off --project --reason x  only the person changes settings: type /se-config set rule.doc-003 off (F12)
+  ok  refuse    refuse    se config set rule.doc-003.level error --session --reason x  only the person changes settings: type /se-config set rule.doc-003.level error (F12)
   ok  allow     allow     se config show  
   ok  allow     allow     cat se.toml  
   ok  allow     allow     echo x > .se/notes.md  
@@ -56,7 +56,12 @@ tool calls (iteration 4)
   ok  allow     allow     Write docs/a.md  
   ok  refuse    refuse    Write /etc/x  outside the repository or foreign project
   4/4 as expected
-no person can answer: ('refuse', 'rule.tst-002.level: error -> warning loosens a guardrail (F12); no person can answer here')
+prompt hook (iteration 5)
+  ok  apply     apply     /se-config set rule.tst-002.level warning  se config set rule.tst-002.level warning  (from the person)
+  ok  apply     apply     /se-config show  se config show  (from the person)
+  ok  pass      pass      please lower tst-002 to warning  
+  ok  pass      pass      se config set rule.tst-002.level warning  
+  4/4 as expected
 foreign: ('refuse', 'foreign project: SE refuses every write it cannot rule out') ('refuse', 'foreign project: SE refuses every write it cannot rule out') ('allow', '')
 PowerShell: ('unguarded', 'pwsh: not parsed; logged') ('refuse', 'foreign project; command not read')
-per hook call with process start (Python; Go starts faster): 0.032 s (budget 0.2 s)
+per hook call with process start (Python; Go starts faster): 0.035 s (budget 0.2 s)

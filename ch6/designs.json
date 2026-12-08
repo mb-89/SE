@@ -89,7 +89,7 @@
     "Does not run steps (E4)",
     "Does not land on the default branch (E8)"
    ],
-   "principle": "No state file. Each step ends with a checkpoint commit carrying `SE-Step:` and `SE-Version:` trailers. State = the set of steps with a trailer. The next step = the first step in the process model whose inputs are all done. A step is open when files in its owned paths changed after the last checkpoint: that is the resume point after a crash, a compaction or a clear. Before a compaction (the harness PreCompact hook) E2 writes a handover note and checkpoints it. Settings (story 3.1): each element declares its settings with a default; the project layer is the marker file `se.toml`; the session layer is `.se/sessions/<session id>.toml`, ignored by Git and valid only while that session is current. A read resolves session over project over default and returns the scope too. A change is logged (C06); a project change is also committed with who, when and why. A lower level or a rule off needs the person's yes through the harness permission prompt (the hook returns \"ask\"), which the model cannot answer; where no person can answer, it is refused. Only `se config` writes the settings area, and it logs each file's hash; a read that finds another hash (an interpreter edited the file) raises a critical finding and skips that layer. A release reads the project layer and the defaults only; a landing names the session settings in force. Feed forward (story 3.2): a change request is a file in `docs/changes/`; its suspects are the items that trace to a changed item, following only what a suspect function makes and what a person gives it; requirements of a changed use case are \"check only\" and are not followed down.",
+   "principle": "No state file. Each step ends with a checkpoint commit carrying `SE-Step:` and `SE-Version:` trailers. State = the set of steps with a trailer. The next step = the first step in the process model whose inputs are all done. A step is open when files in its owned paths changed after the last checkpoint: that is the resume point after a crash, a compaction or a clear. Before a compaction (the harness PreCompact hook) E2 writes a handover note and checkpoints it. Settings (story 3.1): each element declares its settings with a default; the project layer is the marker file `se.toml`; the chat layer is `.se/sessions/<session id>.toml`, ignored by Git and kept for the rest of that chat (a session is one chat). A read resolves chat over project over default and returns the scope too. Only the person changes a setting: the prompt hook sees the typed `/se-config` command before the agent and runs `se config`; a `se config set` from an agent's tool call is refused. No setting is locked. A change is logged with the file's hash (C06); a project change is also committed with who, when and why. A read that finds another hash (an interpreter edited the file) raises a critical finding and skips that layer. When the chat file is gone after a restart of the machine, E2 rebuilds it from the chat's own `/se-config` commands in the transcript. A release reads the project layer and the defaults only; a landing names the chat settings in force. Feed forward (story 3.2): a change request is a file in `docs/changes/`; its suspects are the items that trace to a changed item, following only what a suspect function makes and what a person gives it; requirements of a changed use case are \"check only\" and are not followed down.",
    "behaviour": [
     "session start -> mode, state, next step in at most 5 s (C25)",
     "\"what next?\" -> one proposal, or \"done\" when nothing is ready (F7)",
@@ -97,10 +97,10 @@
     "a repeatable step (notes) can be done again; it never blocks the order",
     "foreign project -> state from nothing, no commits, house rules first (F13)",
     "push refused -> checkpoint stays local, `se state` says \"not pushed\"",
-    "a setting changed for the session -> applies at once; gone at the next session",
-    "a lower level asked by the agent -> the permission prompt asks the person; no person can answer -> refused",
-    "a session file edited outside `se config` -> critical finding; the session layer is skipped",
-    "release in a session with overrides -> the release ignores them",
+    "/se-config set in the chat -> applies at once for this chat; still set after a compaction, a resume or a machine restart; gone in a new chat",
+    "the agent runs `se config set` -> refused, with the command for the person",
+    "a chat file edited outside `se config` -> critical finding; the chat layer is skipped",
+    "release in a chat with overrides -> the release ignores them",
     "a project setting changed -> committed; listed at each session start",
     "an idea for an earlier chapter -> change request kept; the current step goes on; the next-step proposal offers to feed it forward"
    ],
@@ -126,10 +126,10 @@
     "Q1": "checkpoint 1 s",
     "Q2": "state and model 5 s",
     "Q3": "C13 one owner of the mode; every writer asks it",
-    "F11": "C33 and C04: change at once per scope; logged; a project change committed with who, when and why; listed at session start",
-    "F12": "C04: a lower level or a rule off only with the person's yes through the harness permission prompt; refused where no person can answer; other writes to the settings area refused (C29) or detected by hash",
+    "F11": "C33 and C04: the typed command changes the chat or the project at once; the chat file is kept for the chat, rebuilt from the transcript after a restart; logged; a project change committed with who, when and why",
+    "F12": "C33: only the prompt hook runs `se config set`, on the person's typed command; an agent call is refused (C29); other writes to the settings area refused (C29) or detected by hash",
     "F35": "C04: session over project over default; each element declares its defaults",
-    "F36": "C33 show: each setting off its default, with its scope",
+    "F36": "C33 show and session start: each setting off its default, with its scope",
     "Q10": "C04: a rule is switched off by one key in the settings; no other file or rule changes",
     "F37": "C34 and C35: change request kept at once; suspects from the traces; gates with delta review or tools only; unreached chapters named"
    }
@@ -251,7 +251,8 @@
     "C20"
    ],
    "uses": [
-    "C02"
+    "C02",
+    "C04"
    ],
    "owns": [
     "agents/"
@@ -259,7 +260,7 @@
    "constraints": [
     "Medium: agent definition files (Markdown) written to both harnesses by APM",
     "Spawn depth 3 needed; refused before the start when lower (A12)",
-    "At most one integrator and under it one worker at a time (C3)",
+    "At most one integrator and under it at most `work.max_workers` workers at a time (C3; default 1, read through C04)",
     "The worker reports progress at least once a minute where the harness allows it (Q15, R14)"
    ],
    "not_done": [
@@ -269,7 +270,7 @@
    "covers": {
     "C1": "three tiers: SE agent, integrator, worker agent files",
     "C2": "the integrator does the step or starts a worker",
-    "C3": "one at a time, checked before a spawn",
+    "C3": "the worker cap from C04, checked before a spawn; default 1",
     "C4": "a fresh worker for work in another part of the project",
     "Q15": "progress where the harness allows it"
    }
@@ -307,14 +308,14 @@
     "Does not land or refuse a landing itself (E8 asks it)",
     "Does not keep corrections (E3); it turns them into checks"
    ],
-   "principle": "Two lines of defence. First, the harness OS sandbox (K5.21) refuses writes outside the working folder wherever it exists; E1 writes its settings. Second, the hook path guard: it parses each shell command into simple commands, tracks `cd`, resolves variables set in the same line and known environment variables, and reads a command only when it knows the program: read-only programs, writing programs with their target forms (redirects of every kind, last argument or -t, -C, -d, -o, of=, sed -i, find -delete, git -C), and git subcommands. Targets are resolved through symbolic links; the repository root and /dev/null, stdout, stderr count as inside. A target outside the repository is refused, and so is a write to the settings area (`se.toml`, `.se/sessions/`) by anything but `se config`, through the shell or the Write and Edit tools. A `se config set` that loosens a guardrail gets \"ask\", so the harness asks the person; where \"ask\" becomes \"deny\", it is refused. A link to outside, `git push --no-verify` and `git -c core.hooksPath` are refused (A8). Any other program, an unknown variable or a shell it does not parse (PowerShell) is unguarded: allowed and logged in an SE project, refused in a foreign one. In a foreign project every write is refused. Findings go to one file with a baseline that may only shrink.",
+   "principle": "Two lines of defence. First, the harness OS sandbox (K5.21) refuses writes outside the working folder wherever it exists; E1 writes its settings. Second, the hook path guard: it parses each shell command into simple commands, tracks `cd`, resolves variables set in the same line and known environment variables, and reads a command only when it knows the program: read-only programs, writing programs with their target forms (redirects of every kind, last argument or -t, -C, -d, -o, of=, sed -i, find -delete, git -C), and git subcommands. Targets are resolved through symbolic links; the repository root and /dev/null, stdout, stderr count as inside. A target outside the repository is refused, and so is a write to the settings area (`se.toml`, `.se/sessions/`) by anything but `se config`, through the shell or the Write and Edit tools. A `se config set` from an agent's tool call is refused: only the prompt hook runs it, on the person's typed command. A link to outside, `git push --no-verify` and `git -c core.hooksPath` are refused (A8). Any other program, an unknown variable or a shell it does not parse (PowerShell) is unguarded: allowed and logged in an SE project, refused in a foreign one. In a foreign project every write is refused. Findings go to one file with a baseline that may only shrink.",
    "behaviour": [
     "write outside the repository -> refuse, with the path and the remedy",
     "foreign project -> refuse every write",
     "a command it cannot read (interpreter, unknown program, PowerShell) -> allow, log \"unguarded\" (the sandbox is the guard); refuse in a foreign project",
     "`git push --no-verify` -> refuse, remedy `se land` (A8)",
     "a write to `se.toml` or `.se/sessions/` outside `se config` -> refuse",
-    "`se config set` that loosens -> ask the person; refuse where no person can answer",
+    "`se config set` from a tool call -> refuse, with the chat command for the person",
     "a prose file changed -> Vale in the background, warnings as findings (F32)",
     "error findings or findings above the baseline -> landing refused (C18)",
     "a rule set off or lower in C04 -> the check stays silent or reports at that level"
@@ -326,7 +327,7 @@
    ],
    "evidence": {
     "file": "ch6/evidence/e6_guard.py",
-    "result": "Iteration 1: 13 of 15 commands as expected (missed `ls;` and `$X/f`). Iteration 2: 17 of 17 on the designer's set, but it failed open on 11 of the Gate 6 reviewer's probes (`cd /etc && ...`, `-C`, `-t`, `of=`, `>|`, symlinks, `--no-verify`) and refused the repository root. Iteration 3: an unknown program is unguarded, `cd` tracked, links resolved; 17 of 17 on each set (the reviewer's set was seen before iteration 3, so it is a regression set, not a blind test). 0.04 s per call with Python process start, printed by the sketch (budget 0.2 s). Learned: the hook cannot guard interpreters or PowerShell; the sandbox must, and a blind command set belongs in chapter 7. Iteration 4 (CR-1): the settings area and the \"ask\" for a loosening `se config set`; 12 of 12 on the designer's settings cases and 4 of 4 tool calls; an interpreter write to `se.toml` stays unguarded, so E2 checks the hash."
+    "result": "Iteration 1: 13 of 15 commands as expected (missed `ls;` and `$X/f`). Iteration 2: 17 of 17 on the designer's set, but it failed open on 11 of the Gate 6 reviewer's probes (`cd /etc && ...`, `-C`, `-t`, `of=`, `>|`, symlinks, `--no-verify`) and refused the repository root. Iteration 3: an unknown program is unguarded, `cd` tracked, links resolved; 17 of 17 on each set (the reviewer's set was seen before iteration 3, so it is a regression set, not a blind test). 0.04 s per call with Python process start, printed by the sketch (budget 0.2 s). Learned: the hook cannot guard interpreters or PowerShell; the sandbox must, and a blind command set belongs in chapter 7. Iteration 4 (CR-1): the settings area guarded; 12 of 12 on the designer's settings cases and 4 of 4 tool calls; an interpreter write to `se.toml` stays unguarded, so E2 checks the hash. Iteration 5 (CR-2): every `se config set` from a tool call is refused (12 of 12 settings cases again); the person's typed `/se-config` reaches `se config` through the prompt hook (4 of 4 prompt cases). Whether both harnesses give the hook the typed slash command is A13, a chapter 7 test."
    },
    "covers": {
     "F10": "monitors in the background (hooks, Vale) without agent turns",
