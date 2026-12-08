@@ -1,7 +1,7 @@
 """7.3 Waves (tool): puts every case in one wave; the waves are the build order, and each wave ends green before the next.
 Wave 0: the assumptions (ch7/wave0.md; run against the real tools before the build).
 Wave 1: the walking skeleton: per element its first ready case (a thin path through every element), plus the uses of the
-        settings (C04, C33), the operation log (C06) and the guard (C29).
+        settings (C04, C33), the operation log (C06), the guard (C29) and the answer form (C43).
 Wave 2: the other cases of the contracts that three or more elements use (what unblocks the most).
 Wave 3: the other contract cases.
 Wave 4: the element behaviours.
@@ -14,7 +14,7 @@ from collections import Counter, defaultdict
 
 C = json.load(open('ch6/contracts.json'))['contracts']
 D = json.load(open('ch6/designs.json'))['designs']
-SKELETON = {'C04', 'C33', 'C06', 'C29'}
+SKELETON = {'C04', 'C33', 'C06', 'C29', 'C43'}   # C43: the answer form every element uses (CR-4)
 fan = Counter()
 for cn, c in C.items():
     fan[cn] = len({u.split()[0] for u in c['users'] if u.startswith('E')} | {e.split()[0] for e, d in D.items() if cn in d['uses']})
