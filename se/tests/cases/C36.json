@@ -81,6 +81,23 @@
  {
   "id": "C36.u5",
   "source": "C36 use 5",
+  "text": "files.update(\".se/findings.json\", fn, by=\"E6 Checks\")  ->  read, change and write under a lock; every write is atomic (temp file, then rename), so a reader never sees half a file and parallel hooks lose nothing; files.rel(\"/abs/path\")  ->  the path relative to the repository, or \"outside\" (CR-6)",
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E10"
+  ],
+  "kind": "hook",
+  "wave": 5,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "manual",
+  "note": "Checked by the C36 files contract suite (se/internal/io/files, the update, atomic write and rel cases), against the fake always and the real module with SE_REAL=1. Seen from se: 30 parallel hooks keep 30 findings (review-w2 finding 3); C29.a1 (an absolute file_path)."
+ },
+ {
+  "id": "C36.u6",
+  "source": "C36 use 6",
   "text": "files.append(\".se/op.log\", line, by=\"E9 Learning\")  ->  one append of one line; never a rewrite (C06; CR-5)",
   "level": "contract",
   "reqs": [],
@@ -96,8 +113,8 @@
   "note": "Checked by the C36 files contract suite (se/internal/io/files/contract_test.go), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it. Finding: the Files interface has no append yet and the suite has no append case (CR-5 D4); the case to add: two appends to .se/op.log by E9 Learning give two lines, the first unchanged. Seen from se: the op log keeps its lines (C06.u1, C29.u7)."
  },
  {
-  "id": "C36.u6",
-  "source": "C36 use 6",
+  "id": "C36.u7",
+  "source": "C36 use 7",
   "text": "Fake: a map of path to bytes; what a test writes, it reads back",
   "level": "contract",
   "reqs": [],
