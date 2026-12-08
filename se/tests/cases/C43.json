@@ -63,6 +63,66 @@
  {
   "id": "C43.u3",
   "source": "C43 use 3",
+  "text": "A warning while the command works  ->  the result on stdout; stderr \"se: warning: <cause>; remedy: <remedy>\"; exit 0",
+  "level": "contract",
+  "reqs": [
+   "Q5"
+  ],
+  "needs": [
+   "E4",
+   "E7",
+   "E2"
+  ],
+  "kind": "cli",
+  "wave": 1,
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "Cargo.toml",
+     "text": "[package]\nname = \"m\"\nversion = \"0.1.0\"\nedition = \"2021\"\n"
+    }
+   },
+   {
+    "file": {
+     "path": "src/lib.rs",
+     "text": "pub fn a() -> i32 { 1 }\n"
+    }
+   },
+   {
+    "file": {
+     "path": "tests/a.rs",
+     "text": "#[test]\nfn a() { assert_eq!(m::a(), 1); }\n"
+    }
+   },
+   {
+    "commit": "a Rust crate with one test"
+   },
+   {
+    "file": {
+     "path": "src/lib.rs",
+     "text": "/// Returns one.\npub fn a() -> i32 { 1 }\n"
+    }
+   }
+  ],
+  "run": {
+   "cmd": "se test"
+  },
+  "want": {
+   "exit": 0,
+   "stderr_contains": [
+    "se: warning: ",
+    "; remedy: "
+   ]
+  },
+  "status": "ready",
+  "note": "The warning of C19 error 1 (a language with no selector) in the C43 form: the command works, exit 0, the warning on stderr."
+ },
+ {
+  "id": "C43.u4",
+  "source": "C43 use 4",
   "text": "SE failed  ->  stderr \"se: critical: <cause>; remedy: <remedy>\", exit 1, a critical finding (F10)",
   "level": "contract",
   "reqs": [
@@ -104,8 +164,8 @@
   "note": "SE fails because Vale cannot run: in memory nobody taught the fake vale, in real mode vale is not installed (C38 error 1). Assumes a test machine without vale in real mode."
  },
  {
-  "id": "C43.u4",
-  "source": "C43 use 4",
+  "id": "C43.u5",
+  "source": "C43 use 5",
   "text": "In a hook: a refusal is exit 2 with the same line on stderr (Claude Code), or the dialect's deny answer with the same text (Copilot); findings after a tool call go to the agent as additional context",
   "level": "contract",
   "reqs": [
@@ -145,8 +205,8 @@
   "note": "The Claude Code half: exit 2 and the C43 line on stderr, with the text of C29 use 2. The findings half after a tool call is C29.u6; the Copilot deny answer waits for wave 0 on the person's machine."
  },
  {
-  "id": "C43.u5",
-  "source": "C43 use 5",
+  "id": "C43.u6",
+  "source": "C43 use 6",
   "text": "The stand-in before the build: \"se: not implemented: <command>\", exit 3 (chapter 7)",
   "level": "contract",
   "reqs": [

@@ -222,7 +222,7 @@ c('C27', name='Ask and explain guidance (person)', owner='E3 Guidance', users=['
   errors=['No load ledger for this session -> "explain works from the next step on"'])
 c('C28', name='Command line (person and agent)', owner='E4 Registry and CLI', users=['The person', 'The agent'],
   flows=['cli-cmd', 'cli-report'],
-  uses=['se <step> or se <tool> [args]  ->  the result, or "cause: ...; remedy: ..."',
+  uses=['se <step> or se <tool> [args]  ->  the result, or "se: refused: <cause>; remedy: <remedy>" (C43)',
         'se --list  ->  the steps and tools from the component registry, with one line each',
         'se mcp  ->  the same tools as an MCP server'],
   crosses='A command with arguments; a report with result, or cause and remedy (Q5).',
@@ -255,11 +255,11 @@ c('C31', name='Learn: retro, overhaul, proposals (person, harness)', owner='E9 L
         'se bench  ->  "overhead per use (limit): hook <t> s (0.2), checkpoint <t> s (1), Vale <t> s (1), trace <t> s (2)"; no agent, on each change',
         'se bench --agent  ->  "reference task with SE: <n> % of the plain agent\'s time (limit 80 %, Q1)"; at gates and releases only'],
   crosses='The harness transcripts and usage files in; a retro report, an overhaul list and proposals out; the person\'s yes in. A retro runs after every `learn.retro_every`-th landing (default 20, F22): it also removes leftover worktrees and branches (C37), runs each RAID condition that has code, names the repayment of each debt, counts the refusals in the op log and samples them for false ones (each false refusal becomes a test), and ends with "Anything else?". An overhaul runs after every third retro (F25).',
-  errors=['No transcripts found -> "no session logs; check the Copilot OpenTelemetry file setting"'],
+  errors=['No transcripts found -> the harness module\'s answer (C39): "no session log; check the harness log setting"'],
   standard='Claude Code transcript JSONL (read by ccusage); Copilot OpenTelemetry file export')
 c('C32', name='Release (person, remote)', owner='E8 Land and release', users=['The person'],
   flows=['release-q', 'release-ok', 'release-report', 'tag'],
-  uses=['se release  ->  "7.3.0 (minor): 12 landings; passes: all checks; project settings off default: rule doc-003 off (reason ...); chat settings: ignored, checks run again with project settings; landings under chat settings since the last tag: 2; high risks: R8. Tag? [y/N]"'],
+  uses=['se release  ->  "7.3.0 (minor): 12 landings; passes: all checks; project settings off default: rule.doc-003.on = false (reason ...); chat settings: ignored, checks run again with project settings; landings under chat settings since the last tag: 2; high risks: R8. Tag? [y/N]"'],
   crosses='The request, the report, the confirmation; a tag whose record lists every project setting that differs from its default (K7.8, Q9). A release runs in its own new chat, started with the release agent (`agents/se-release.md`, E5), so no chat setting exists there; it reads the project layer and the defaults only, and asks E6 to run the checks again on the release tree with those settings, so a rule switched off or lowered in a chat cannot hide a finding (Q9). It lists the landings whose trailers name chat settings.',
   errors=['An open warning, error or critical finding -> no tag, with the finding (F16)'],
   standard='Semantic Versioning 2.0; Conventional Commits 1.0 through git-cliff')
@@ -354,7 +354,7 @@ c('C41', name='Stored formats', owner='E2 Session and state', users=[e for e in 
   uses=['Every file SE writes names its format and version: a TOML key `format = "settings/1"`, a JSON field `"format": "findings/1"`, a Markdown frontmatter line `format: change/1`, or a first line `# format: op-log/1`',
         'A reader meets a newer major -> refused: "findings/2 is newer than this SE reads; run RUNME --upgrade"; an older major -> read as it is, or a named gap (Q6)',
         '`.gitignore` written by E2 at the project start lists the machine-local files'],
-  crosses='The table of stored formats: path, owner, committed or local, format name. Committed: `se.toml` (E2, settings/1), `docs/changes/` (E2, change/1), `docs/decisions/` (E3, MADR 4.0), `.se/corrections.toml` (E3, corrections/1), `docs/raid.md` (E9, raid/1), `docs/retros/` (E9, retro/1), `.se/releases/` (E8, release/1), `process/` (E2, process/1, C42), `registry/` (E4, component/1), `apm.yml` and `apm.lock` (E1, APM). Local (ignored by Git): `.se/sessions/` (E2, settings/1), `.se/op.log` (E9, op-log/1), `.se/step.log` (E9, step-log/1), `.se/findings.json` (E6, findings/1), `.se/results/` (E7, results/1), `.se/load-ledger` (E3, ledger/1), `.se/bench/` (E9, bench/1). The person\'s own files (AGENTS.md, source code) carry no format line.',
+  crosses='The table of stored formats: path, owner, committed or local, format name. Committed: `se.toml` (E2, settings/1), `docs/changes/` (E2, change/1), `docs/decisions/` (E3, MADR 4.0), `.se/corrections.toml` (E3, corrections/1), `docs/raid.md` (E9, raid/1), `docs/retros/` (E9, retro/1), `.se/releases/` (E8, release/1), `docs/handover.md` (E2, handover/1: the open step, what was done, what is next, written before a compaction or a clear), `modules.toml` (E6, modules/1: each module of the project with its folder and its block list, read by the F38 check), `.se/io-suites.toml` (E7, io-suites/1: per I/O module the hash of its code and contract when its suite last passed against the real module), `process/` (E2, process/1, C42), `registry/` (E4, component/1), `apm.yml` and `apm.lock` (E1, APM). Local (ignored by Git): `.se/sessions/` (E2, settings/1), `.se/op.log` (E9, op-log/1), `.se/step.log` (E9, step-log/1), `.se/findings.json` (E6, findings/1), `.se/results/` (E7, results/1), `.se/load-ledger` (E3, ledger/1), `.se/bench/` (E9, bench/1). The person\'s own files (AGENTS.md, source code) carry no format line.',
   errors=['A file without a format line where one is required -> error finding naming the format', 'Two owners for one path -> error at the iface check (6.1)'],
   notes='CR-4 (T-1). Migration of older majors is the named gap of Q6. When a value last changed is read from Git for committed files and from the op log for local ones.')
 c('C42', name='Process model', owner='E2 Session and state', users=['E3 Guidance', 'E4 Registry and CLI', 'E6 Checks'], flows=[],
@@ -370,6 +370,7 @@ c('C42', name='Process model', owner='E2 Session and state', users=['E3 Guidance
 c('C43', name='Answers and refusals', owner='E4 Registry and CLI', users=[e for e in E if e != 'E4 Registry and CLI'] + ['The person', 'The agent'], flows=[],
   uses=['A command that works  ->  its result on stdout, exit 0',
         'A refusal (a rule, a missing input, an unknown name)  ->  stderr "se: refused: <cause>; remedy: <remedy>", exit 2; an unknown name lists the closest names and changes nothing',
+        'A warning while the command works  ->  the result on stdout; stderr "se: warning: <cause>; remedy: <remedy>"; exit 0',
         'SE failed  ->  stderr "se: critical: <cause>; remedy: <remedy>", exit 1, a critical finding (F10)',
         'In a hook: a refusal is exit 2 with the same line on stderr (Claude Code), or the dialect\'s deny answer with the same text (Copilot); findings after a tool call go to the agent as additional context',
         'The stand-in before the build: "se: not implemented: <command>", exit 3 (chapter 7)'],

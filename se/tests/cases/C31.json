@@ -95,9 +95,11 @@
  {
   "id": "C31.e1",
   "source": "C31 error 1",
-  "text": "No transcripts found -> \"no session logs; check the Copilot OpenTelemetry file setting\"",
+  "text": "No transcripts found -> the harness module's answer (C39): \"no session log; check the harness log setting\"",
   "level": "contract",
-  "reqs": [],
+  "reqs": [
+   "F22"
+  ],
   "needs": [
    "E9",
    "E4"
@@ -114,10 +116,10 @@
   },
   "want": {
    "stderr_contains": [
-    "no session logs; check the Copilot OpenTelemetry file setting"
+    "no session log; check the harness log setting"
    ]
   },
   "status": "ready",
-  "note": "A new directory has no transcripts. Refusal assumed on stderr."
+  "note": "A new project has no transcripts; the text is the harness module's (C39)."
  }
 ]

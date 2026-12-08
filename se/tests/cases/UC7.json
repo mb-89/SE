@@ -72,7 +72,7 @@
   },
   "want": {
    "stdout_contains": [
-    "project settings off default: rule doc-003 off"
+    "project settings off default: rule.doc-003.on = false"
    ]
   },
   "status": "ready",

@@ -72,12 +72,12 @@ Check: `contracts 42; flows and stores covered 66/66; errors 0`
 | Element | Depth | Why this depth | Offers | Uses | Owns |
 |---|---|---|---|---|---|
 | E1 Installer | thin | Wraps a bought part (APM) and the system package managers; no own algorithm. | C01, C21, C22, C23 | C02, C13, C36, C38, C39, C41, C43 | `apm.yml`, `apm.lock`, `install/` |
-| E2 Session and state | full | Where state lives and how a session resumes is expensive to change once projects carry it in their history. | C02, C03, C04, C13, C16, C24, C25, C26, C33, C34, C35, C41, C42 | C01, C06, C14, C15, C36, C37, C39, C40, C43 | `process/`, `se.toml`, `.se/sessions/`, `docs/changes/` |
+| E2 Session and state | full | Where state lives and how a session resumes is expensive to change once projects carry it in their history. | C02, C03, C04, C13, C16, C24, C25, C26, C33, C34, C35, C41, C42 | C01, C06, C14, C15, C36, C37, C39, C40, C43 | `process/`, `se.toml`, `.se/sessions/`, `docs/changes/`, `docs/handover.md` |
 | E3 Guidance | thin | The guidance format is fixed by DEC4 and by standards (Agent Skills, AGENTS.md, MADR); E3 holds files and a small load ledger. | C07, C08, C14, C15, C27 | C01, C03, C04, C13, C36, C41, C43, C42 | `skills/`, `rules/`, `AGENTS.md`, `docs/decisions/`, `.se/corrections.toml`, `.se/load-ledger` |
 | E4 Registry and CLI | full | The registry schema is what every component declares; changing it later touches every component. | C28, C43 | C01, C02, C03, C06, C07, C15, C16, C17, C18, C19, C20, C42, C36, C41 | `registry/`, `cli/`, `justfile`, `templates/` |
 | E5 Delegation | thin | Wraps the harness subagent feature; the work order is a short template. | C20 | C02, C04, C36, C37, C41, C43 | `agents/` |
-| E6 Checks | full | The write guard decides what an agent may do; a weak guard found after the build is the biggest risk (R8, Gate 5 point 1). | C05, C17, C29, C30 | C01, C02, C04, C06, C08, C13, C36, C37, C38, C39, C41, C43, C42 | `checks/`, `hooks/`, `styles/`, `.se/findings.json` |
-| E7 Test selection | thin | Selection is bought per language (testmon, Go, Jest); E7 is an adapter per language behind C19. | C10, C19 | C04, C05, C02, C36, C37, C38, C40, C41, C43 | `testsel/`, `.se/results/` |
+| E6 Checks | full | The write guard decides what an agent may do; a weak guard found after the build is the biggest risk (R8, Gate 5 point 1). | C05, C17, C29, C30 | C01, C02, C04, C06, C08, C13, C36, C37, C38, C39, C41, C43, C42 | `checks/`, `hooks/`, `styles/`, `.se/findings.json`, `modules.toml` |
+| E7 Test selection | thin | Selection is bought per language (testmon, Go, Jest); E7 is an adapter per language behind C19. | C10, C19 | C04, C05, C02, C36, C37, C38, C40, C41, C43 | `testsel/`, `.se/results/`, `.se/io-suites.toml` |
 | E8 Land and release | full | What may land on the default branch is the gate of all work; a wrong order of checks lands a broken main. | C18, C32 | C02, C04, C05, C09, C10, C17, C19, C36, C37, C38, C41, C43 | `land/`, `lefthook.yml`, `cliff.toml`, `.se/releases/` |
 | E9 Learning | full | The sequence miner is an algorithm whose normalization decides whether proposals are useful or noise. | C06, C09, C11, C31 | C01, C02, C04, C05, C18, C36, C37, C39, C40, C41, C43 | `learn/`, `.se/op.log`, `.se/step.log`, `.se/bench/`, `docs/raid.md`, `docs/retros/` |
 | E10 Outside | full | Every element reaches the world through it, and every test depends on its fakes; changing the borders after the build touches all code and all tests (CR-3). | C36, C37, C38, C39, C40 |  |  |
@@ -94,7 +94,7 @@ Design evidence (the cheap iterations of the full designs):
 Check:
 
 ```
-designs 10 (6 full); owned paths 34; errors 0; named gaps 1
+designs 10 (6 full); owned paths 37; errors 0; named gaps 1
   Q2 install 5 min: parts 300 s of 300 s
   Q2 next step 30 s: parts 30 s of 30 s
   Q2 land 5 min: parts 300 s of 300 s

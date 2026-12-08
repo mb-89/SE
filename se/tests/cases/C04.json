@@ -315,7 +315,7 @@
    {
     "file": {
      "path": "se.toml",
-     "text": "land.retro_every = 10\n"
+     "text": "learn.retro_every = 10\n"
     }
    },
    {
@@ -324,14 +324,14 @@
    {
     "file": {
      "path": "se.toml",
-     "text": "land.retro_every = 5\n"
+     "text": "learn.retro_every = 5\n"
     }
    }
   ],
   "run": {
    "call": "E2.setting",
    "args": {
-    "key": "land.retro_every"
+    "key": "learn.retro_every"
    }
   },
   "want": {

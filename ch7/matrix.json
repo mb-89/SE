@@ -327,6 +327,7 @@
     "C24.e1",
     "C42.e2",
     "E2.b2",
+    "E9.b6",
     "UC3.main",
     "UC3.v1"
    ]
@@ -408,7 +409,7 @@
    "tests": [
     "C25.u2",
     "C29.u6",
-    "C43.u3",
+    "C43.u4",
     "E2.b15",
     "UC4.f1"
    ]
@@ -651,7 +652,9 @@
    "needs_test": true,
    "tests": [
     "C31.u1",
+    "C31.e1",
     "E9.b2",
+    "E9.b6",
     "UC9.main",
     "UC9.f1"
    ]
@@ -988,7 +991,8 @@
    ],
    "contracts": [
     "C05",
-    "C17"
+    "C17",
+    "C41"
    ],
    "gaps": [],
    "needs_test": true,
@@ -1008,7 +1012,8 @@
     "E7 Test selection"
    ],
    "contracts": [
-    "C05"
+    "C05",
+    "C41"
    ],
    "gaps": [],
    "needs_test": true,
@@ -1197,6 +1202,7 @@
     "C43.u3",
     "C43.u4",
     "C43.u5",
+    "C43.u6",
     "C43.e1",
     "E2.b16",
     "UC1.f1",

@@ -15,7 +15,7 @@ import (
 
 // List is the programs SE may run (C38): one adapter each. A new program is a new adapter here.
 // claude and copilot are the harness programs (E5 delegation, E9 retro).
-var List = []string{"apm", "winget", "apt", "vale", "contextgit", "pytest", "go", "jest", "lefthook", "cog", "claude", "copilot"}
+var List = []string{"apm", "winget", "apt", "vale", "contextgit", "pytest", "go", "jest", "lefthook", "git-cliff", "claude", "copilot"}
 
 func onList(list []string, name string) error {
 	for _, p := range list {

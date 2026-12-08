@@ -2,7 +2,7 @@
  {
   "id": "C28.u1",
   "source": "C28 use 1",
-  "text": "se <step> or se <tool> [args]  ->  the result, or \"cause: ...; remedy: ...\"",
+  "text": "se <step> or se <tool> [args]  ->  the result, or \"se: refused: <cause>; remedy: <remedy>\" (C43)",
   "level": "contract",
   "reqs": [
    "Q5"
@@ -29,7 +29,7 @@
   },
   "want": {
    "stderr_contains": [
-    "cause: ",
+    "se: refused: ",
     "remedy: "
    ]
   },

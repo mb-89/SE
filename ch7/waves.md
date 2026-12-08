@@ -4,10 +4,10 @@ Wave 0 is in [wave0.md](wave0.md).
 
 | Wave | What | Ready | Manual | Eval | Elements |
 |---|---|---|---|---|---|
-| 1 | walking skeleton: one case per element; settings, op log, guard | 28 | 0 | 0 | E1, E10, E2, E3, E4, E5, E6, E7, E8, E9 |
+| 1 | walking skeleton: one case per element; settings, op log, guard | 29 | 0 | 0 | E1, E10, E2, E3, E4, E5, E6, E7, E8, E9 |
 | 2 | contracts that three or more elements use | 28 | 0 | 0 | E10, E2, E4, E6, E7, E8, E9 |
 | 3 | the other contract cases | 37 | 0 | 0 | E1, E2, E3, E4, E6, E7, E8, E9 |
-| 4 | element behaviours | 37 | 0 | 0 | E2, E3, E4, E6, E7, E8, E9 |
+| 4 | element behaviours | 38 | 0 | 0 | E2, E3, E4, E6, E7, E8, E9 |
 | 5 | use-case paths end to end; manual and eval cases | 9 | 109 | 27 | E2, E4, E5, E6, E7, E8, E9 |
 
 ## Wave 1 cases
@@ -24,7 +24,7 @@ Wave 0 is in [wave0.md](wave0.md).
 - `C18.u1` se land  ->  "landed a1b2c3 on main: checks 0 error, tests 34/34 (selected), no error finding"
 - `C20.e1` Spawn depth too low -> refused before the start: "subagent depth is 1; SE needs 3 (CLAUDE_CODE_MAX_SUBAGENT_SP
 - `C21.e2` No harness found -> "install Claude Code or Copilot first: <link>"
-- `C28.u1` se <step> or se <tool> [args]  ->  the result, or "cause: ...; remedy: ..."
+- `C28.u1` se <step> or se <tool> [args]  ->  the result, or "se: refused: <cause>; remedy: <remedy>" (C43)
 - `C29.u2` git push --no-verify  ->  "refused: --no-verify skips the landing checks (A8); remedy: se land"
 - `C29.u3` git -c core.hooksPath=<dir> push  ->  the same refusal: it also skips the pre-push hook (wave 0)
 - `C29.u4` python tools/gen.py  ->  allowed; op log: "unguarded: python, the guard cannot see what it writes" (refused in
@@ -38,8 +38,9 @@ Wave 0 is in [wave0.md](wave0.md).
 - `C37.e1` Push refused -> the remote's reason, unchanged (C26)
 - `C43.u1` A command that works  ->  its result on stdout, exit 0
 - `C43.u2` A refusal (a rule, a missing input, an unknown name)  ->  stderr "se: refused: <cause>; remedy: <remedy>", exi
-- `C43.u3` SE failed  ->  stderr "se: critical: <cause>; remedy: <remedy>", exit 1, a critical finding (F10)
-- `C43.u4` In a hook: a refusal is exit 2 with the same line on stderr (Claude Code), or the dialect's deny answer with t
+- `C43.u3` A warning while the command works  ->  the result on stdout; stderr "se: warning: <cause>; remedy: <remedy>"; 
+- `C43.u4` SE failed  ->  stderr "se: critical: <cause>; remedy: <remedy>", exit 1, a critical finding (F10)
+- `C43.u5` In a hook: a refusal is exit 2 with the same line on stderr (Claude Code), or the dialect's deny answer with t
 
 ## Check
 

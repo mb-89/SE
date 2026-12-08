@@ -92,7 +92,8 @@
     "process/",
     "se.toml",
     ".se/sessions/",
-    "docs/changes/"
+    "docs/changes/",
+    "docs/handover.md"
    ],
    "constraints": [
     "Medium: Go, inside the one `se` binary (the system language: one file per OS to install, starts in milliseconds at each hook call); the process model is a data file in `process/`",
@@ -344,7 +345,8 @@
     "checks/",
     "hooks/",
     "styles/",
-    ".se/findings.json"
+    ".se/findings.json",
+    "modules.toml"
    ],
    "constraints": [
     "Medium: Go, inside the one `se` binary (the system language: one file per OS to install, starts in milliseconds at each hook call); one hook adapter per harness dialect",
@@ -396,7 +398,7 @@
     "Q5": "each finding names its remedy",
     "Q16": "sandbox first, hook guard second",
     "C8": "reaches the outside only through its I/O modules (C36, C37, C38, C39); takes them as arguments",
-    "F38": "block-list check in the change check (C17): reads each module's block list, reports each use outside its module as an error finding (C05)"
+    "F38": "block-list check in the change check (C17): reads each module's folder and block list from `modules.toml` (C41), reports each use outside its module as an error finding (C05)"
    }
   },
   "E7 Test selection": {
@@ -419,7 +421,8 @@
    ],
    "owns": [
     "testsel/",
-    ".se/results/"
+    ".se/results/",
+    ".se/io-suites.toml"
    ],
    "constraints": [
     "Medium: Go, inside the one `se` binary (the system language: one file per OS to install, starts in milliseconds at each hook call); one adapter per language",
@@ -443,7 +446,7 @@
     "Q2": "the selected tests of a change in at most 2 min of the 5 min landing",
     "Q11": "11 s per element, 10 elements, 10 s reserve",
     "C9": "runs each contract suite against the fake on every change, and against the real module only when the module or its contract changed (F29 then keeps the users closed)",
-    "F39": "contract-suite check: a contract use or error without a case, and a fake whose suite has not passed against the real module since the module or its contract changed -> error finding (C05)",
+    "F39": "contract-suite check (the last real pass per I/O module is in `.se/io-suites.toml`, C41): a contract use or error without a case, and a fake whose suite has not passed against the real module since the module or its contract changed -> error finding (C05)",
     "C8": "reaches the outside only through its I/O modules (C36, C37, C38, C40); takes them as arguments"
    }
   },
@@ -562,6 +565,7 @@
     "repeated sequence -> tool proposal with its count (F23)",
     "accepted -> built as a project component through the normal steps; used from then on (F24)",
     "third retro -> overhaul list of what to switch off (F25)",
+    "a retro is due (landings counted from the `SE-Landing:` trailers, C18) -> the next session start says so and the next-step proposal offers it (F7)",
     "no transcripts -> a message that names the missing setting"
    ],
    "alternatives": [
