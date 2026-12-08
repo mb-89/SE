@@ -1,0 +1,38 @@
+[
+ {
+  "id": "C25.u1",
+  "source": "C25 use 1",
+  "text": "The harness calls the session-start hook; SE answers with the mode and the state in at most 5 s",
+  "level": "contract",
+  "reqs": [
+   "F6"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "hook",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C25.e1",
+  "source": "C25 error 1",
+  "text": "The hook does not fire (a harness that has none) -> AGENTS.md tells the agent to run `se state` first",
+  "level": "contract",
+  "reqs": [
+   "F6"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "cli",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ }
+]

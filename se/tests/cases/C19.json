@@ -1,0 +1,82 @@
+[
+ {
+  "id": "C19.u1",
+  "source": "C19 use 1",
+  "text": "se test  ->  \"34 selected of 212 (changed: 3 files); 34 passed in 9 s\"",
+  "level": "contract",
+  "reqs": [
+   "F29"
+  ],
+  "needs": [
+   "E7"
+  ],
+  "kind": "cli",
+  "wave": null,
+  "setup": [],
+  "run": "se test",
+  "want": {
+   "stdout_contains": [
+    "34 selected of 212 (changed: 3 files); 34 passed in 9 s"
+   ]
+  },
+  "status": "draft"
+ },
+ {
+  "id": "C19.u2",
+  "source": "C19 use 2",
+  "text": "se test --all  ->  every test of every language",
+  "level": "contract",
+  "reqs": [
+   "F29"
+  ],
+  "needs": [
+   "E7"
+  ],
+  "kind": "cli",
+  "wave": null,
+  "setup": [],
+  "run": "se test --all",
+  "want": {
+   "stdout_contains": [
+    "every test of every language"
+   ]
+  },
+  "status": "draft"
+ },
+ {
+  "id": "C19.u3",
+  "source": "C19 use 3",
+  "text": "tests_for(changed=[\"x/y.py\"])  ->  [\"tests/test_y.py::test_f\", ...]  (E8 calls this at landing)",
+  "level": "contract",
+  "reqs": [
+   "F29"
+  ],
+  "needs": [
+   "E7"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C19.e1",
+  "source": "C19 error 1",
+  "text": "A language with no selector -> run all its tests and warn \"no selector for <lang>\"",
+  "level": "contract",
+  "reqs": [
+   "F29"
+  ],
+  "needs": [
+   "E7"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ }
+]

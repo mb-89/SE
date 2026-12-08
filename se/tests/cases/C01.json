@@ -1,0 +1,54 @@
+[
+ {
+  "id": "C01.u1",
+  "source": "C01 use 1",
+  "text": "se version  ->  se 7.2.0 (apm.lock 3f9c..; claude, copilot)",
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E1"
+  ],
+  "kind": "cli",
+  "wave": null,
+  "setup": [],
+  "run": "se version",
+  "want": {
+   "stdout_contains": [
+    "se 7.2.0 (apm.lock 3f9c..; claude, copilot)"
+   ]
+  },
+  "status": "draft"
+ },
+ {
+  "id": "C01.u2",
+  "source": "C01 use 2",
+  "text": "An element reads its own files from the installed path; it never writes there.",
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E1"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C01.e1",
+  "source": "C01 error 1",
+  "text": "Drift: a file differs from the lock -> `se version` reports \"drift in <file>; run se install --frozen\"",
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E1"
+  ],
+  "kind": "cli",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ }
+]

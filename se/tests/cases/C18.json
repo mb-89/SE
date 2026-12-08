@@ -1,0 +1,118 @@
+[
+ {
+  "id": "C18.u1",
+  "source": "C18 use 1",
+  "text": "se land  ->  \"landed a1b2c3 on main: checks 0 error, tests 34/34 (selected), findings 3 -> 2\"",
+  "level": "contract",
+  "reqs": [
+   "F26"
+  ],
+  "needs": [
+   "E8"
+  ],
+  "kind": "cli",
+  "wave": null,
+  "setup": [],
+  "run": "se land",
+  "want": {
+   "stdout_contains": [
+    "landed a1b2c3 on main: checks 0 error, tests 34/34 (selected), findings 3 -> 2"
+   ]
+  },
+  "status": "draft"
+ },
+ {
+  "id": "C18.u2",
+  "source": "C18 use 2",
+  "text": "se land  ->  \"refused: 1 error finding (tst-002 in x/y.py:12); remedy: add a test for f\"",
+  "level": "contract",
+  "reqs": [
+   "F26"
+  ],
+  "needs": [
+   "E8"
+  ],
+  "kind": "cli",
+  "wave": null,
+  "setup": [],
+  "run": "se land",
+  "want": {
+   "stdout_contains": [
+    "refused: 1 error finding (tst-002 in x/y.py:12); remedy: add a test for f"
+   ]
+  },
+  "status": "draft"
+ },
+ {
+  "id": "C18.u3",
+  "source": "C18 use 3",
+  "text": "E9 reads the landing record from the merge commit trailers (`SE-Landing: 41`) and counts: a retro after every 20th landing (F22), an overhaul after every third retro (F25)",
+  "level": "contract",
+  "reqs": [
+   "F26"
+  ],
+  "needs": [
+   "E8"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C18.e1",
+  "source": "C18 error 1",
+  "text": "Behind the default branch -> merge locally first, then check the merged tree (K7.4)",
+  "level": "contract",
+  "reqs": [
+   "F26"
+  ],
+  "needs": [
+   "E8"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C18.e2",
+  "source": "C18 error 2",
+  "text": "An error or critical finding open -> refused (F26)",
+  "level": "contract",
+  "reqs": [
+   "F26"
+  ],
+  "needs": [
+   "E8"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C18.e3",
+  "source": "C18 error 3",
+  "text": "Push with --no-verify -> git skips the pre-push hook, so the hook guard refuses the command before it runs (C29, E6; A8)",
+  "level": "contract",
+  "reqs": [
+   "F26"
+  ],
+  "needs": [
+   "E8"
+  ],
+  "kind": "hook",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ }
+]

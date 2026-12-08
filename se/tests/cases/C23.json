@@ -1,0 +1,38 @@
+[
+ {
+  "id": "C23.u1",
+  "source": "C23 use 1",
+  "text": "apm install  ->  writes .claude/ and .github/ (agents, skills, hooks, MCP)",
+  "level": "contract",
+  "reqs": [
+   "IF1"
+  ],
+  "needs": [
+   "E1"
+  ],
+  "kind": "hook",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C23.e1",
+  "source": "C23 error 1",
+  "text": "A harness version that does not read a file kind -> warn with the kind and the harness version",
+  "level": "contract",
+  "reqs": [
+   "IF1"
+  ],
+  "needs": [
+   "E1"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ }
+]

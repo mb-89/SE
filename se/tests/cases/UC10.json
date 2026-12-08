@@ -1,0 +1,56 @@
+[
+ {
+  "id": "UC10.main",
+  "source": "UC10 main",
+  "text": "open the project's documents in another tool or agent; they read as Obsidian-compatible Markdown with standard links.",
+  "level": "system",
+  "reqs": [
+   "IF3"
+  ],
+  "needs": [
+   "E4"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "UC10.v1",
+  "source": "UC10 v1",
+  "text": "Obsidian; another agent; another framework for design output.",
+  "level": "system",
+  "reqs": [
+   "IF3"
+  ],
+  "needs": [
+   "E4"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "UC10.f1",
+  "source": "UC10 f1",
+  "text": "a document links to one that is missing: the reader shows the link as broken.",
+  "level": "system",
+  "reqs": [
+   "IF3"
+  ],
+  "needs": [
+   "E4"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ }
+]

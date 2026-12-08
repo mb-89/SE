@@ -1,0 +1,18 @@
+[
+ {
+  "id": "C12.u1",
+  "source": "C12 use 1",
+  "text": "None: K1.12 sets budgets relative to a reference task in the same run, so no machine factor exists.",
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E1"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ }
+]

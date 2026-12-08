@@ -1,0 +1,82 @@
+[
+ {
+  "id": "C05.u1",
+  "source": "C05 use 1",
+  "text": "A checker reports: report_finding(rule=\"tst-002\", path=\"x/y.py\", line=12, severity=\"error\", remedy=\"add a test for f\")",
+  "level": "contract",
+  "reqs": [
+   "F27",
+   "F8"
+  ],
+  "needs": [
+   "E6"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C05.u2",
+  "source": "C05 use 2",
+  "text": "se findings --open  ->  \"3 open (1 error, 2 warning); baseline 12 -> 3\"",
+  "level": "contract",
+  "reqs": [
+   "F27",
+   "F8"
+  ],
+  "needs": [
+   "E6"
+  ],
+  "kind": "cli",
+  "wave": null,
+  "setup": [],
+  "run": "se findings --open",
+  "want": {
+   "stdout_contains": [
+    "3 open (1 error, 2 warning); baseline 12 -> 3"
+   ]
+  },
+  "status": "draft"
+ },
+ {
+  "id": "C05.e1",
+  "source": "C05 error 1",
+  "text": "A finding without a remedy -> rejected: \"finding needs a remedy\"",
+  "level": "contract",
+  "reqs": [
+   "F27",
+   "F8"
+  ],
+  "needs": [
+   "E6"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C05.e2",
+  "source": "C05 error 2",
+  "text": "More open findings than the baseline -> refuse at landing (C18)",
+  "level": "contract",
+  "reqs": [
+   "F27",
+   "F8"
+  ],
+  "needs": [
+   "E6"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ }
+]

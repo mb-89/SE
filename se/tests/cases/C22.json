@@ -1,0 +1,34 @@
+[
+ {
+  "id": "C22.u1",
+  "source": "C22 use 1",
+  "text": "E1 fetches only from the allowlist: SE's own repository and the official registries",
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E1"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C22.e1",
+  "source": "C22 error 1",
+  "text": "A hash that does not match the lock -> refused",
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E1"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ }
+]

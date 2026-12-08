@@ -1,0 +1,20 @@
+[
+ {
+  "id": "C35.u1",
+  "source": "C35 use 1",
+  "text": "Internal to E2: one Markdown file per change request in `docs/changes/` (the idea, the chapter it enters, its suspects and their state); the next-step proposal reads the open ones (F7).",
+  "level": "contract",
+  "reqs": [
+   "F37"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ }
+]

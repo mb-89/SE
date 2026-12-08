@@ -1,0 +1,74 @@
+[
+ {
+  "id": "UC7.main",
+  "source": "UC7 main",
+  "text": "say the work is ready; SE checks the repository and its artifacts with every guardrail at full strictness, and releases them once all pass.",
+  "level": "system",
+  "reqs": [
+   "C7",
+   "F15",
+   "F16",
+   "F26",
+   "F27",
+   "Q9"
+  ],
+  "needs": [
+   "E7",
+   "E8"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "UC7.v1",
+  "source": "UC7 v1",
+  "text": "rules are switched off: the release lists them.",
+  "level": "system",
+  "reqs": [
+   "C7",
+   "F15",
+   "F16",
+   "F26",
+   "F27",
+   "Q9"
+  ],
+  "needs": [
+   "E7",
+   "E8"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "UC7.f1",
+  "source": "UC7 f1",
+  "text": "a check fails: SE says which, and fixes it or asks.",
+  "level": "system",
+  "reqs": [
+   "C7",
+   "F15",
+   "F16",
+   "F26",
+   "F27",
+   "Q9"
+  ],
+  "needs": [
+   "E7",
+   "E8"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ }
+]

@@ -1,0 +1,34 @@
+[
+ {
+  "id": "C16.u1",
+  "source": "C16 use 1",
+  "text": "se checkpoint --step 6.1  (the step runner calls it when a step target is built)",
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E2"
+  ],
+  "kind": "cli",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C16.e1",
+  "source": "C16 error 1",
+  "text": "See C02",
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E2"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ }
+]

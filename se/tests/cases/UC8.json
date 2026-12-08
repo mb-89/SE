@@ -1,0 +1,68 @@
+[
+ {
+  "id": "UC8.main",
+  "source": "UC8 main",
+  "text": "run SE's uninstall command; SE removes what it installed and deregisters itself from your harnesses.",
+  "level": "system",
+  "reqs": [
+   "F17",
+   "Q16",
+   "Q5"
+  ],
+  "needs": [
+   "E1",
+   "E4",
+   "E6"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "UC8.v1",
+  "source": "UC8 v1",
+  "text": "Linux or Windows.",
+  "level": "system",
+  "reqs": [
+   "F17",
+   "Q16",
+   "Q5"
+  ],
+  "needs": [
+   "E1",
+   "E4",
+   "E6"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "UC8.f1",
+  "source": "UC8 f1",
+  "text": "something cannot be removed: SE says what, and how to remove it by hand.",
+  "level": "system",
+  "reqs": [
+   "F17",
+   "Q16",
+   "Q5"
+  ],
+  "needs": [
+   "E1",
+   "E4",
+   "E6"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ }
+]

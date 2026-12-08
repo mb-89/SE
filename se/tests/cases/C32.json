@@ -1,0 +1,46 @@
+[
+ {
+  "id": "C32.u1",
+  "source": "C32 use 1",
+  "text": "se release  ->  \"7.3.0 (minor): 12 landings; passes: all checks; project settings off default: rule doc-003 off (reason ...); chat settings: ignored, checks run again with project settings; landings under chat settings since the last tag: 2; high risks: R8. Tag? [y/N]\"",
+  "level": "contract",
+  "reqs": [
+   "F15",
+   "F16",
+   "Q9"
+  ],
+  "needs": [
+   "E8"
+  ],
+  "kind": "cli",
+  "wave": null,
+  "setup": [],
+  "run": "se release",
+  "want": {
+   "stdout_contains": [
+    "7.3.0 (minor): 12 landings; passes: all checks; project settings off default: rule doc-003 off (reason ...); chat settings: ignored, checks run again with project settings; landings under chat settings since the last tag: 2; high risks: R8. Tag? [y/N]"
+   ]
+  },
+  "status": "draft"
+ },
+ {
+  "id": "C32.e1",
+  "source": "C32 error 1",
+  "text": "An open warning, error or critical finding -> no tag, with the finding (F16)",
+  "level": "contract",
+  "reqs": [
+   "F15",
+   "F16",
+   "Q9"
+  ],
+  "needs": [
+   "E8"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ }
+]

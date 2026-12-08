@@ -1,5 +1,5 @@
 {
- "exported": "2026-12-08 from board e336, e337 (requirements) and e321 (RAID)",
+ "exported": "2026-12-08 from board e336, e337 (requirements) and e321 (RAID); use cases from their UC cards",
  "reqs": {
   "F1": {
    "text": "When a person runs the install line from the README with only Git present, SE shall:\n1. install every missing dependency\n2. start a session with the person's agent",
@@ -779,6 +779,63 @@
    "P": "1",
    "I": "4",
    "from": "F1, Q7"
+  }
+ },
+ "ucs": {
+  "UC1": {
+   "board": "e267",
+   "name": "Start SE",
+   "text": "Main path: start SE in a session; it installs what is missing, boots, and identifies itself.\nVariations: the first run from the README line, or a later one, which updates SE silently or moves it to a version you name; Linux or Windows; Claude or Copilot.\nFailures: a dependency fails to install, or no supported agent is found: SE says which, and how to fix it.\nFrom: stories 1, 2, 3."
+  },
+  "UC2": {
+   "board": "e268",
+   "name": "Work on a project",
+   "text": "Main path: drop into a project, work, and drop out; SE runs its tools for routine steps and tracks the progress in the project's repository, so you can stop at any point.\nVariations: start a new project from a problem; continue one, on any machine; stop without finishing.\nFailures: the repository cannot be created, or its state is incomplete or conflicting: SE says what is wrong, and how to recover.\nFrom: stories 2, 3."
+  },
+  "UC3": {
+   "board": "e270",
+   "name": "Propose the next step",
+   "text": "Main path: ask \"what do we do next?\"; SE proposes a step from where the work stands.\nVariations: nothing is open: SE says the work is done.\nFailures: SE cannot tell where the work stands: it says so, and asks.\nFrom: story 3."
+  },
+  "UC4": {
+   "board": "e271",
+   "name": "Work through a step",
+   "text": "Main path: SE loads only what the step needs, does the work itself or through agents of its own, asks what it needs, records your decisions, and produces outputs.\nVariations: you overrule a proposal: SE records your decision and follows it. You ask how it works: SE explains its guidance. You correct SE: the correction holds in later sessions.\nFailures: an output breaks a guardrail while you work: SE warns, and keeps going.\nFrom: stories 2, 3."
+  },
+  "UC5": {
+   "board": "e272",
+   "name": "Change how SE behaves",
+   "text": "Main path: type a settings command in the chat (a finding's level, a rule, a value); SE changes it visibly.\nVariations: for this chat, or for the project. Ask what is set, and where it comes from.\nFailures: it is unclear which setting you mean: SE asks. The agent wants a setting changed: it can only tell you the command. A forgotten project change: listed at each session start.\nFrom: story 3.1."
+  },
+  "UC6": {
+   "board": "e273",
+   "name": "Work in a foreign project",
+   "text": "Main path: start SE in a repository without its marker file; the house rules win and SE's guardrails stay off.\nVariations: the project writes no house rules down: SE follows what its code and history already do.\nFailures: a house rule is unclear: SE asks.\nFrom: story 4."
+  },
+  "UC7": {
+   "board": "e299",
+   "name": "Release the project",
+   "text": "Main path: say the work is ready; SE checks the repository and its artifacts with every guardrail at full strictness, and releases them once all pass.\nVariations: rules are switched off: the release lists them.\nFailures: a check fails: SE says which, and fixes it or asks.\nFrom: story 5."
+  },
+  "UC8": {
+   "board": "e334",
+   "name": "Remove SE",
+   "text": "Main path: run SE's uninstall command; SE removes what it installed and deregisters itself from your harnesses.\nVariations: Linux or Windows.\nFailures: something cannot be removed: SE says what, and how to remove it by hand.\nFrom: story 6."
+  },
+  "UC9": {
+   "board": "e366",
+   "name": "Improve SE from its own work",
+   "text": "Main path: SE logs each step's time and commands; after a set number of landings in a repository, a retro reads the logs, finds the costliest or most repeated steps, and proposes tools; on your yes it builds them.\nVariations: some retros are overhauls that propose what to switch off.\nFailures: a log is missing or unreadable: the retro says which, and works from the rest.\nFrom: story 7."
+  },
+  "UC10": {
+   "board": "e379",
+   "name": "Read the work without SE",
+   "text": "Main path: open the project's documents in another tool or agent; they read as Obsidian-compatible Markdown with standard links.\nVariations: Obsidian; another agent; another framework for design output.\nFailures: a document links to one that is missing: the reader shows the link as broken.\nFrom: story 8."
+  },
+  "UC11": {
+   "board": "e989",
+   "name": "Feed forward a late idea",
+   "text": "Main path: name an idea that belongs to an earlier chapter; SE records it, enters it there, reworks only what its traces mark suspect, and gives each gate it crosses a delta review.\nVariations: now, or at the next gate. Drop the idea, or keep it for later: the change request stays, closed or open. No requirement, interface, budget or decision touched: tools only.\nFailures: the traces do not reach a chapter: SE names it, and you decide. The change overturns a gate decision: that gate gets a full review.\nFrom: story 3.2."
   }
  }
 }

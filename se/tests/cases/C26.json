@@ -1,0 +1,38 @@
+[
+ {
+  "id": "C26.u1",
+  "source": "C26 use 1",
+  "text": "git push at every gate (F5), when a remote exists",
+  "level": "contract",
+  "reqs": [
+   "F5"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C26.e1",
+  "source": "C26 error 1",
+  "text": "Push refused -> the checkpoint stays local; `se state` shows \"not pushed\"",
+  "level": "contract",
+  "reqs": [
+   "F5"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "cli",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ }
+]

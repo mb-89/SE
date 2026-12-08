@@ -1,0 +1,176 @@
+[
+ {
+  "id": "UC5.main",
+  "source": "UC5 main",
+  "text": "type a settings command in the chat (a finding's level, a rule, a value); SE changes it visibly.",
+  "level": "system",
+  "reqs": [
+   "C3",
+   "F11",
+   "F12",
+   "F35",
+   "F36",
+   "F8",
+   "Q9"
+  ],
+  "needs": [
+   "E2",
+   "E3",
+   "E4",
+   "E5",
+   "E6",
+   "E8"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "UC5.v1",
+  "source": "UC5 v1",
+  "text": "for this chat, or for the project.",
+  "level": "system",
+  "reqs": [
+   "C3",
+   "F11",
+   "F12",
+   "F35",
+   "F36",
+   "F8",
+   "Q9"
+  ],
+  "needs": [
+   "E2",
+   "E3",
+   "E4",
+   "E5",
+   "E6",
+   "E8"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "UC5.v2",
+  "source": "UC5 v2",
+  "text": "Ask what is set, and where it comes from.",
+  "level": "system",
+  "reqs": [
+   "C3",
+   "F11",
+   "F12",
+   "F35",
+   "F36",
+   "F8",
+   "Q9"
+  ],
+  "needs": [
+   "E2",
+   "E3",
+   "E4",
+   "E5",
+   "E6",
+   "E8"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "UC5.f1",
+  "source": "UC5 f1",
+  "text": "it is unclear which setting you mean: SE asks.",
+  "level": "system",
+  "reqs": [
+   "C3",
+   "F11",
+   "F12",
+   "F35",
+   "F36",
+   "F8",
+   "Q9"
+  ],
+  "needs": [
+   "E2",
+   "E3",
+   "E4",
+   "E5",
+   "E6",
+   "E8"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "UC5.f2",
+  "source": "UC5 f2",
+  "text": "The agent wants a setting changed: it can only tell you the command.",
+  "level": "system",
+  "reqs": [
+   "C3",
+   "F11",
+   "F12",
+   "F35",
+   "F36",
+   "F8",
+   "Q9"
+  ],
+  "needs": [
+   "E2",
+   "E3",
+   "E4",
+   "E5",
+   "E6",
+   "E8"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "UC5.f3",
+  "source": "UC5 f3",
+  "text": "A forgotten project change: listed at each session start.",
+  "level": "system",
+  "reqs": [
+   "C3",
+   "F11",
+   "F12",
+   "F35",
+   "F36",
+   "F8",
+   "Q9"
+  ],
+  "needs": [
+   "E2",
+   "E3",
+   "E4",
+   "E5",
+   "E6",
+   "E8"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ }
+]

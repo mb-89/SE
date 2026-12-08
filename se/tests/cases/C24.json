@@ -1,0 +1,82 @@
+[
+ {
+  "id": "C24.u1",
+  "source": "C24 use 1",
+  "text": "\"what next?\"  ->  \"Next: 6.1 Interfaces. 15 element flows and 38 outside flows to put under contract. Start?\"",
+  "level": "contract",
+  "reqs": [
+   "F1",
+   "F19",
+   "F2"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C24.u2",
+  "source": "C24 use 2",
+  "text": "\"who are you?\"  ->  \"SE, a systematic engineering agent. Docs: <link>\"",
+  "level": "contract",
+  "reqs": [
+   "F1",
+   "F19",
+   "F2"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C24.u3",
+  "source": "C24 use 3",
+  "text": "Any message during work  ->  a reply within 1 minute, while the work goes on (dispatcher session)",
+  "level": "contract",
+  "reqs": [
+   "F1",
+   "F19",
+   "F2"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C24.e1",
+  "source": "C24 error 1",
+  "text": "Asked for a step whose inputs are missing -> \"6.2 needs the contracts of 6.1; start 6.1?\"",
+  "level": "contract",
+  "reqs": [
+   "F1",
+   "F19",
+   "F2"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ }
+]

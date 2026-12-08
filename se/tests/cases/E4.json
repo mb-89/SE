@@ -1,0 +1,132 @@
+[
+ {
+  "id": "E4.b1",
+  "source": "E4 behaviour 1",
+  "text": "`se --list` -> every step and tool, one line each",
+  "level": "element",
+  "reqs": [
+   "F33",
+   "F34",
+   "F8",
+   "IF3",
+   "Q15",
+   "Q17",
+   "Q5"
+  ],
+  "needs": [
+   "E4"
+  ],
+  "kind": "cli",
+  "wave": null,
+  "setup": [],
+  "run": "se --list",
+  "want": {
+   "stdout_contains": [
+    "every step and tool, one line each"
+   ]
+  },
+  "status": "draft"
+ },
+ {
+  "id": "E4.b2",
+  "source": "E4 behaviour 2",
+  "text": "`se 6.1` with unchanged inputs -> \"up to date\"",
+  "level": "element",
+  "reqs": [
+   "F33",
+   "F34",
+   "F8",
+   "IF3",
+   "Q15",
+   "Q17",
+   "Q5"
+  ],
+  "needs": [
+   "E4"
+  ],
+  "kind": "cli",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "E4.b3",
+  "source": "E4 behaviour 3",
+  "text": "a tool corrects input without doubt -> goes on and reports the correction (F33)",
+  "level": "element",
+  "reqs": [
+   "F33"
+  ],
+  "needs": [
+   "E4"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "E4.b4",
+  "source": "E4 behaviour 4",
+  "text": "remove a component -> regenerate; the other commands are unchanged (Q17)",
+  "level": "element",
+  "reqs": [
+   "Q17"
+  ],
+  "needs": [
+   "E4"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "E4.b5",
+  "source": "E4 behaviour 5",
+  "text": "a project component (an accepted tool proposal, F24) -> read next to the installed ones",
+  "level": "element",
+  "reqs": [
+   "F24"
+  ],
+  "needs": [
+   "E4"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "E4.b6",
+  "source": "E4 behaviour 6",
+  "text": "unknown command -> the closest names",
+  "level": "element",
+  "reqs": [
+   "F33",
+   "F34",
+   "F8",
+   "IF3",
+   "Q15",
+   "Q17",
+   "Q5"
+  ],
+  "needs": [
+   "E4"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ }
+]

@@ -1,0 +1,86 @@
+[
+ {
+  "id": "UC9.main",
+  "source": "UC9 main",
+  "text": "SE logs each step's time and commands; after a set number of landings in a repository, a retro reads the logs, finds the costliest or most repeated steps, and proposes tools; on your yes it builds them.",
+  "level": "system",
+  "reqs": [
+   "C5",
+   "F21",
+   "F22",
+   "F23",
+   "F24",
+   "F25",
+   "F28",
+   "Q14",
+   "Q5"
+  ],
+  "needs": [
+   "E4",
+   "E6",
+   "E9"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "UC9.v1",
+  "source": "UC9 v1",
+  "text": "some retros are overhauls that propose what to switch off.",
+  "level": "system",
+  "reqs": [
+   "C5",
+   "F21",
+   "F22",
+   "F23",
+   "F24",
+   "F25",
+   "F28",
+   "Q14",
+   "Q5"
+  ],
+  "needs": [
+   "E4",
+   "E6",
+   "E9"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "UC9.f1",
+  "source": "UC9 f1",
+  "text": "a log is missing or unreadable: the retro says which, and works from the rest.",
+  "level": "system",
+  "reqs": [
+   "C5",
+   "F21",
+   "F22",
+   "F23",
+   "F24",
+   "F25",
+   "F28",
+   "Q14",
+   "Q5"
+  ],
+  "needs": [
+   "E4",
+   "E6",
+   "E9"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ }
+]
