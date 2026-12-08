@@ -58,7 +58,7 @@
   "run": null,
   "want": {},
   "status": "manual",
-  "note": "Demonstration on Linux and Windows: RUNME is the installer script, not `se`, and a removal changes the machine. A person runs RUNME --remove vale, checks the report names E6 Checks, and that se check on a prose file then reports a critical finding."
+  "note": "Demonstration on Linux and Windows: RUNME is the installer script, not `se`, and a removal changes the machine. A person runs RUNME --remove vale, checks the report names E6 Checks, and that se check on a prose file then reports se-001 at the level of the prose rules (a warning while prose rules are warnings, CR-6 E3)."
  },
  {
   "id": "C21.u4",
