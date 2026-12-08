@@ -1,0 +1,213 @@
+package tests
+
+// Real mode (SE_MODE=real): the same tables against the spawned `se` binary, a temp folder and real git. Each
+// wave runs it once as its integration test. This is the only test file that touches the disk, spawns programs or
+// runs git outside the I/O modules.
+
+import (
+	"bytes"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"testing"
+
+	"se/internal/api"
+	sio "se/internal/io"
+	"se/internal/io/clock"
+	"se/internal/io/files"
+	"se/internal/io/git"
+	"se/internal/io/harness"
+	"se/internal/io/programs"
+)
+
+var bin string // folder with se and the harness stand-in
+
+var exe = map[bool]string{true: ".exe"}[runtime.GOOS == "windows"]
+
+// identity lets the real git of setup and of SE commit on any machine.
+var identity = []string{"GIT_AUTHOR_NAME=SE Test", "GIT_AUTHOR_EMAIL=test@example.invalid",
+	"GIT_COMMITTER_NAME=SE Test", "GIT_COMMITTER_EMAIL=test@example.invalid"}
+
+// realMain builds se and the harness stand-in, then runs the tests.
+func realMain(m *testing.M) int {
+	dir, err := os.MkdirTemp("", "se-bin-")
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 2
+	}
+	defer os.RemoveAll(dir)
+	for _, b := range [][2]string{{"se" + exe, "./cmd/se"}, {"fake" + exe, "./tests/fake"}} {
+		c := exec.Command("go", "build", "-o", filepath.Join(dir, b[0]), b[1])
+		c.Dir = ".."
+		if out, err := c.CombinedOutput(); err != nil {
+			fmt.Fprintf(os.Stderr, "build %s: %v\n%s", b[1], err, out)
+			return 2
+		}
+	}
+	bin = dir
+	return m.Run()
+}
+
+type realWorld struct{ dir string }
+
+func newReal(t *testing.T) *realWorld { return &realWorld{dir: t.TempDir()} }
+
+func (w *realWorld) git(args ...string) error {
+	cmd := exec.Command("git", args...)
+	cmd.Dir, cmd.Env = w.dir, append(os.Environ(), identity...)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("git %v: %v: %s", args, err, out)
+	}
+	return nil
+}
+
+func (w *realWorld) write(p, text string) error {
+	full := filepath.Join(w.dir, filepath.FromSlash(p))
+	if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+		return err
+	}
+	return os.WriteFile(full, []byte(text), 0o644)
+}
+
+func (w *realWorld) setup(c *Case, step string, v any) error {
+	var err error
+	switch step {
+	case "repo", "se_project":
+		branch := "main"
+		if s, ok := v.(string); ok && s != "" {
+			branch = s
+		}
+		if err = w.git("init", "-q", "-b", branch); err == nil {
+			err = w.git("commit", "-q", "--allow-empty", "-m", "start")
+		}
+		if err == nil && step == "se_project" {
+			if err = w.write("se.toml", ""); err == nil {
+				if err = w.git("add", "se.toml"); err == nil {
+					err = w.git("commit", "-q", "-m", "se project")
+				}
+			}
+		}
+	case "file":
+		m, _ := v.(map[string]any)
+		err = w.write(fmt.Sprint(m["path"]), fmt.Sprint(m["text"]))
+	case "commit":
+		if err = w.git("add", "-A"); err == nil {
+			err = w.git("commit", "-q", "--allow-empty", "-m", fmt.Sprint(v))
+		}
+	case "env":
+		m, _ := v.(map[string]any)
+		for k, x := range m {
+			c.extra[k] = fmt.Sprint(x)
+		}
+	case "chat":
+		id, set := chatStep(v)
+		c.extra["SE_CHAT_ID"] = id
+		if len(set) > 0 {
+			p, text, line := chatFiles(id, set, clock.Real{}.Now())
+			if err = w.write(p, text); err == nil {
+				old, _ := os.ReadFile(filepath.Join(w.dir, ".se", "op.log"))
+				err = w.write(".se/op.log", string(old)+line)
+			}
+		}
+	case "fake":
+		b, e := os.ReadFile(filepath.Join(bin, "fake"+exe))
+		if e == nil {
+			fd := filepath.Join(w.dir, ".fakebin")
+			_ = os.MkdirAll(fd, 0o755)
+			e = os.WriteFile(filepath.Join(fd, fmt.Sprint(v)+exe), b, 0o755)
+		}
+		err = e
+	case "sh":
+		cmd := exec.Command("sh", "-c", fmt.Sprint(v))
+		cmd.Dir, cmd.Env = w.dir, append(os.Environ(), identity...)
+		if out, e := cmd.CombinedOutput(); e != nil {
+			err = fmt.Errorf("sh %v: %v: %s", v, e, out)
+		}
+	default:
+		err = fmt.Errorf("unknown setup step %q", step)
+	}
+	return err
+}
+
+func (w *realWorld) env(c *Case, by string) []string {
+	e := append(os.Environ(), identity...)
+	e = append(e, "PATH="+filepath.Join(w.dir, ".fakebin")+string(os.PathListSeparator)+bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	if by == "agent" {
+		e = append(e, "SE_CALLER=agent")
+	}
+	for k, v := range c.extra {
+		e = append(e, k+"="+v)
+	}
+	return e
+}
+
+func (w *realWorld) se(c *Case, by, stdin string, args []string) result {
+	cmd := exec.Command(filepath.Join(bin, "se"+exe), args...)
+	cmd.Dir, cmd.Env = w.dir, w.env(c, by)
+	var o, e bytes.Buffer
+	cmd.Stdout, cmd.Stderr, cmd.Stdin = &o, &e, bytes.NewBufferString(stdin)
+	err := cmd.Run()
+	r := result{stdout: o.String(), stderr: e.String()}
+	var x *exec.ExitError
+	if errors.As(err, &x) {
+		r.exit = x.ExitCode()
+	} else if err != nil {
+		r.exit, r.err = -1, err
+	}
+	return r
+}
+
+// io is the real modules over the case's folder, for api calls (an in-process call has no binary to spawn).
+func (w *realWorld) io(c *Case) sio.IO {
+	env := map[string]string{}
+	for k, v := range c.extra {
+		env[k] = v
+	}
+	return sio.IO{
+		Files:    files.Real{Root: w.dir, Rules: files.Rules{Owners: files.Default, Temp: os.TempDir()}},
+		Git:      git.Real{Dir: w.dir, Env: identity},
+		Programs: programs.Real{Dir: w.dir, Env: w.env(c, "person")},
+		Harness:  harness.Real{},
+		Clock:    clock.Real{},
+		Env:      env,
+	}
+}
+
+func (w *realWorld) run(t *testing.T, c *Case, r Run) result {
+	switch {
+	case len(r.Steps) > 0:
+		var last result
+		for _, s := range r.Steps {
+			last = w.run(t, c, s)
+		}
+		return last
+	case r.Cmd != "":
+		return w.se(c, r.By, r.Stdin, seArgs(t, r.Cmd))
+	case r.Prompt != "":
+		args, stdin := hookStdin(t, c, r, w.dir)
+		return w.se(c, "person", stdin, args)
+	case r.Hook != "":
+		args, stdin := hookStdin(t, c, r, w.dir)
+		return w.se(c, "agent", stdin, args)
+	case r.Call != "":
+		v, err := api.Call(w.io(c), r.Call, r.Args)
+		return result{value: v, err: err}
+	}
+	t.Fatalf("run has no cmd, prompt, hook, call or steps")
+	return result{}
+}
+
+func (w *realWorld) file(p string) (string, bool) {
+	b, err := os.ReadFile(filepath.Join(w.dir, filepath.FromSlash(p)))
+	return string(b), err == nil
+}
+
+func (w *realWorld) gitLog() string {
+	cmd := exec.Command("git", "log", "--format=%B")
+	cmd.Dir = w.dir
+	out, _ := cmd.Output()
+	return string(out)
+}

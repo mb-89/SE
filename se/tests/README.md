@@ -4,6 +4,25 @@ Chapter 7 made these tests before the build. Each test is a case in a table in `
 (`C04.json`), element (`E2.json`) and use case (`UC5.json`). `ch7/scaffold.py` writes the drafts; an agent fills them.
 The Go runner (`go test ./tests/`) runs every case with status `ready`.
 
+## Two modes
+
+| Mode | Command | Runs |
+|---|---|---|
+| in memory (default) | `go test ./tests/` | Calls SE's main function (`internal/app.Run`) directly with the fakes of the I/O modules (`internal/io/*`): files in a map, git in memory, a table of taught programs, the recorded harness events, a clock that moves only when told. No spawned binary, no disk, no git. |
+| real | `SE_MODE=real go test ./tests/` | Builds `se`, runs each case in a new temp folder with real git and the spawned binary. Each wave runs it once, as its integration test. |
+
+Both modes read the same tables. Filters: `SE_CASES=C04,E2` (case files), `SE_WAVE=1` (waves up to 1).
+Add `-v` to see the counts.
+
+In the default run, a case passes, or answers "not implemented" (skipped and counted: not built yet), or fails.
+`SE_RED=1` is red mode (7.4): every case must fail, and only with "not implemented" (exit 3, or `ErrNotImplemented`
+from an api call). A setup that fails is the wrong reason. A case that passes before the build is a finding.
+
+A setup step the fakes cannot build (an `sh` line with no fake) makes the case real-mode only. In memory it is
+skipped and listed, never passed. The `sh` lines with a fake: `git checkout [-b] <branch>`, `mkdir -p <dir>`,
+`git init --bare <path>`, `git remote add <name> <url>`, and a `pre-receive` hook that refuses (`printf ... >`,
+`chmod +x`), joined by `&&`.
+
 ## A case
 
 | Field | Meaning |
@@ -34,11 +53,15 @@ Each step is an object with one key:
 | `{"commit": "message"}` | `git add -A`, `git commit` |
 | `{"env": {"K": "V"}}` | Sets environment variables for the run |
 | `{"chat": "id"}` | Sets the chat (session) id the run sees, as the harness does (`SE_CHAT_ID`) |
+| `{"chat": {"id": "c1", "set": {"rule.tst-002.level": "warning"}}}` | Also sets chat settings, as `/se-config set` leaves them: the chat file `.se/sessions/c1.toml` and one line per setting in `.se/op.log` with the file's hash (C04, C06) |
 | `{"fake": "claude"}` | Puts the harness stand-in on `PATH` (`claude` or `copilot`); it records each call in `.fake/<name>.log` |
 | `{"sh": "command"}` | Any other setup command (git, mkdir). Use it only where the steps above do not fit. |
 
-A setup step never calls `se`. A case that needs an earlier SE action as its start writes the files that action
-leaves (for example the chat settings file), so the case tests one thing.
+A setup step never calls `se`. A case that needs an earlier SE action as its start builds what that action leaves,
+so the case tests one thing. A chat setting is set through the `chat` step, never with a `file` step: C04 makes a
+chat file that `se config` did not log a critical finding. The `chat` step builds the file and the log line as if
+`/se-config` wrote them. A case may also run the typed command itself (`{"prompt": "/se-config set ..."}`) as a run
+step. A `file` step that writes a chat file is right only in a case that checks that finding (E2.b9).
 
 ## Run
 
@@ -64,9 +87,14 @@ leaves (for example the chat settings file), so the case tests one thing.
 
 ## Stand-ins (7.2)
 
-- `cmd/se`: the `se` binary. Each command answers `se: not implemented: <args>` with exit code 3.
-- `internal/api`: the call registry. Each call answers `not implemented`.
-- `tests/fake`: the harness stand-in (`claude`, `copilot`). Hook events come from `tests/events/`, recorded from the
-  real harnesses in wave 0.
+- `internal/app`: SE's main function, `Run(args, stdin, stdout, stderr, io)`. Each command answers
+  `se: not implemented: <args>` and exit code 3. `cmd/se` builds the real I/O modules and calls it.
+- `internal/api`: the call registry. Each call answers `not implemented`. A call gets the I/O modules of its caller.
+- `internal/io/*`: the I/O modules (E10), each with its real module, its fake and one contract suite. The suite runs
+  against the fake always, and against the real module with `SE_REAL=1`.
+- `tests/fake`: the harness program stand-in for real mode (`claude`, `copilot`). In memory, the `fake` step teaches
+  the programs fake the same behaviour: every call answers exit 0 and is recorded in `.fake/<name>.log`.
+- `tests/events/`: hook events recorded from the real harnesses in wave 0. Both modes build a hook's input from
+  the recorded event of that kind, with the case's fields over it.
 
 Before the build every `ready` case must fail with "not implemented", and with nothing else (7.4: red for the right reason).
