@@ -26,7 +26,7 @@ func Check(x sio.IO, args []string) cli.Answer {
 	if path.Ext(p) == ".md" && files.Default.Owner(p) == "" {
 		return prose(x, p)
 	}
-	found, ok, err := checkFile(x, x.Env["SE_CHAT_ID"], p)
+	found, ok, err := checkFile(x, x.Harness.Caller(x.Env).Chat, p)
 	switch {
 	case !ok:
 		return cli.Stub

@@ -54,7 +54,7 @@ func open(fs sio.Files) (findingsFile, error) {
 // has no findings: its open findings are removed.
 func Blocking(x sio.IO, changed []string) ([]Finding, error) {
 	for _, p := range changed {
-		if _, _, err := checkFile(x, x.Env["SE_CHAT_ID"], p); err != nil && !errors.Is(err, sio.ErrNotFound) {
+		if _, _, err := checkFile(x, x.Harness.Caller(x.Env).Chat, p); err != nil && !errors.Is(err, sio.ErrNotFound) {
 			return nil, err
 		}
 	}

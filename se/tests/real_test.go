@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 
 	"se/internal/api"
@@ -24,6 +25,10 @@ import (
 )
 
 var bin string // folder with se and the harness stand-in
+
+// tools are the host programs a case may need besides se and the stand-ins. The spawned se sees only these on
+// PATH, not the host's PATH, so a case controls which harness and which tools exist (C21.e2: no harness).
+var tools = []string{"git", "go"}
 
 var exe = map[bool]string{true: ".exe"}[runtime.GOOS == "windows"]
 
@@ -44,6 +49,20 @@ func realMain(m *testing.M) int {
 		c.Dir = ".."
 		if out, err := c.CombinedOutput(); err != nil {
 			fmt.Fprintf(os.Stderr, "build %s: %v\n%s", b[1], err, out)
+			return 2
+		}
+	}
+	if err := os.Mkdir(filepath.Join(dir, "tools"), 0o755); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 2
+	}
+	for _, t := range tools {
+		p, err := exec.LookPath(t)
+		if err == nil {
+			err = os.Symlink(p, filepath.Join(dir, "tools", filepath.Base(p)))
+		}
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "tool %s: %v\n", t, err)
 			return 2
 		}
 	}
@@ -134,7 +153,7 @@ func (w *realWorld) setup(c *Case, step string, v any) error {
 
 func (w *realWorld) env(c *Case, by string) []string {
 	e := append(os.Environ(), identity...)
-	e = append(e, "PATH="+filepath.Join(w.dir, ".fakebin")+string(os.PathListSeparator)+bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	e = append(e, "PATH="+strings.Join([]string{filepath.Join(w.dir, ".fakebin"), bin, filepath.Join(bin, "tools")}, string(os.PathListSeparator)))
 	if by == "agent" {
 		e = append(e, "SE_CALLER=agent")
 	}

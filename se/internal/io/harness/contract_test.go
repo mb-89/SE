@@ -79,6 +79,40 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 			t.Fatalf("no context: %q", out)
 		}
 	})
+	t.Run("every event carries the working folder of the call", func(t *testing.T) {
+		for name, b := range ev {
+			var m struct{ Cwd string }
+			if err := json.Unmarshal(b, &m); err != nil || m.Cwd == "" {
+				t.Fatalf("%s: recorded with no cwd (%v)", name, err)
+			}
+			if e, err := make(t).h.Event(b); err != nil || e.Cwd != m.Cwd {
+				t.Fatalf("%s: %+v %v", name, e, err)
+			}
+		}
+	})
+	t.Run("caller: a shell call of the agent carries its chat; any other call is the person's", func(t *testing.T) {
+		h := make(t).h
+		if c := h.Caller(map[string]string{"SE_CHAT_ID": "f933"}); c != (sio.Caller{Chat: "f933", By: "agent"}) {
+			t.Fatalf("with a chat: %+v", c)
+		}
+		for _, env := range []map[string]string{nil, {"SE_CHAT_ID": ""}, {"SE_CALLER": "agent"}} {
+			if c := h.Caller(env); c != (sio.Caller{By: "person"}) {
+				t.Fatalf("%v: %+v", env, c)
+			}
+		}
+	})
+	t.Run("spawn depth: the Claude Code setting, unset counts as 1", func(t *testing.T) {
+		h := make(t).h
+		const v = "CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH"
+		for _, c := range []struct {
+			env  map[string]string
+			want int
+		}{{map[string]string{v: "3"}, 3}, {map[string]string{v: "1"}, 1}, {nil, 1}, {map[string]string{v: "many"}, 1}} {
+			if d, s := h.SpawnDepth(c.env); d != c.want || s != v {
+				t.Fatalf("%v: %d %q", c.env, d, s)
+			}
+		}
+	})
 	t.Run("transcript", func(t *testing.T) {
 		r := make(t)
 		r.transcript("c1", []string{`{"type":"user"}`, `{"type":"assistant"}`})

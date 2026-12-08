@@ -9,6 +9,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/git"
+	"se/internal/io/harness"
 	"se/internal/state"
 )
 
@@ -41,7 +42,7 @@ func world(t *testing.T) (sio.IO, *files.Fake, *git.Fake) {
 	if _, err := g.CommitAll("work: add a note", false); err != nil {
 		t.Fatal(err)
 	}
-	return sio.IO{Files: tree, Git: g, Env: map[string]string{}}, tree, g
+	return sio.IO{Files: tree, Git: g, Harness: harness.NewFake(nil), Env: map[string]string{}}, tree, g
 }
 
 // Finding 1 of the wave 1 review: a tracked change that is not committed is refused before any checkout, and it

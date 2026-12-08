@@ -13,13 +13,14 @@ import (
 	"se/internal/learn"
 )
 
-// Config is `se config` (C04). `set` from a tool call (SE_CALLER=agent) is refused with the command for the
-// person; the chat is SE_CHAT_ID.
+// Config is `se config` (C04) for the caller the harness names (C39): `set` from the agent's shell call is refused
+// with the command for the person; the chat is the caller's.
 func Config(x sio.IO, args []string) cli.Answer {
-	if len(args) > 0 && args[0] == "set" && x.Env["SE_CALLER"] == "agent" {
+	c := x.Harness.Caller(x.Env)
+	if len(args) > 0 && args[0] == "set" && c.By == "agent" {
 		return cli.Refuse(PersonOnly(args[1:]))
 	}
-	return config(x, x.Env["SE_CHAT_ID"], "cli", "se config "+cli.Join(args), args)
+	return config(x, c.Chat, "cli", "se config "+cli.Join(args), args)
 }
 
 // Typed is the prompt-hook adapter (C33): it applies `/se-config` from a typed-command event, which only the
@@ -103,9 +104,10 @@ func set(x sio.IO, chat, source, op string, args []string) cli.Answer {
 	}
 	l, err := read(x, scope, p)
 	var warn []cli.Note
+	var nw Newer
 	switch {
-	case errors.As(err, new(newer)):
-		return cli.Refuse(err.Error(), "run RUNME --upgrade")
+	case errors.As(err, &nw):
+		return cli.Refuse(nw.Refusal())
 	case errors.As(err, new(outside)):
 		var n cli.Note
 		l.keys, n = restart(x, scope, p, l.data, key)
@@ -198,10 +200,10 @@ func entries(ls []layer) []entry {
 // show is `show` (C33, F36): each setting that differs from its default, with its scope.
 func show(x sio.IO, chat string) cli.Answer {
 	ls, err := layers(x, chat)
-	var nw newer
+	var nw Newer
 	switch {
 	case errors.As(err, &nw):
-		return cli.Refuse(nw.format+" is newer than this SE reads", "run RUNME --upgrade")
+		return cli.Refuse(nw.Refusal())
 	case err != nil:
 		return cli.Stub // a layer changed outside se config: its critical finding is not built yet
 	}

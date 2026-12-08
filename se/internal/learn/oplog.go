@@ -22,7 +22,10 @@ const (
 	owner      = "E9 Learning"
 )
 
-func init() { api.Registry["E9.log"] = logCall }
+func init() {
+	api.Registry["E9.log"] = logCall
+	api.Registry["E9.logged"] = loggedCall
+}
 
 // flat keeps one entry on one line: a tab or a line break in a field is written as its escape.
 var flat = strings.NewReplacer("\t", `\t`, "\n", `\n`, "\r", `\r`)
@@ -75,25 +78,41 @@ func logCall(x sio.IO, args json.RawMessage) (any, error) {
 var Settings = map[string]any{"learn.retro_every": 20}
 
 // Hash is the detail that logs a file SE wrote with the file's hash (C04): "<path> sha256=<hex>".
-func Hash(p string, data []byte) string {
-	h := sha256.Sum256(data)
-	return p + " sha256=" + hex.EncodeToString(h[:])
-}
+func Hash(p string, data []byte) string { return p + " sha256=" + SHA256(data) }
 
-// Logged says whether the last line of the log that names a hash of the file p names the hash of data: the file
-// is as SE wrote it (C04).
-func Logged(x sio.IO, p string, data []byte) bool {
+// Logged gives the sha256 (hex) of the last write of the file p that the log names, or "" (C06 logged). E2
+// compares it with the file's hash: the file is as `se config` wrote it (C04).
+func Logged(x sio.IO, p string) string {
 	b, err := x.Files.Read(opLogPath)
 	if err != nil {
-		return false
+		return ""
 	}
 	lines := strings.Split(string(b), "\n")
 	for i := len(lines) - 1; i >= 0; i-- {
 		for _, f := range strings.Split(lines[i], "\t") {
-			if strings.HasPrefix(f, p+" sha256=") {
-				return f == Hash(p, data)
+			if h, ok := strings.CutPrefix(f, p+" sha256="); ok {
+				return h
 			}
 		}
 	}
-	return false
+	return ""
+}
+
+// SHA256 is the hex sha256 of data, as Hash and Logged name it.
+func SHA256(data []byte) string {
+	h := sha256.Sum256(data)
+	return hex.EncodeToString(h[:])
+}
+
+// loggedCall is the call E9.logged: {"path"} -> {"sha256": hex}, or {"sha256": null} when the log names none.
+func loggedCall(x sio.IO, args json.RawMessage) (any, error) {
+	var a struct{ Path string }
+	if err := json.Unmarshal(args, &a); err != nil || a.Path == "" {
+		return nil, errors.New("logged needs a path")
+	}
+	var h *string
+	if s := Logged(x, a.Path); s != "" {
+		h = &s
+	}
+	return map[string]*string{"sha256": h}, nil
 }

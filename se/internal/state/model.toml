@@ -1,0 +1,47 @@
+# The process model of the installation (C42): a project with no process/model.toml uses it.
+format = "process/1"
+
+[[step]]
+id = "kickoff"
+name = "Kickoff"
+inputs = []
+owns = ["ch6/goals.md"]
+gate = false
+repeatable = false
+renamed_from = []
+
+[[step]]
+id = "6.1"
+name = "Interfaces"
+inputs = ["kickoff"]
+owns = ["ch6/contracts.json"]
+gate = false
+repeatable = false
+renamed_from = []
+
+[[step]]
+id = "6.2"
+name = "Designs"
+inputs = ["6.1"]
+owns = ["ch6/designs/"]
+gate = false
+repeatable = false
+renamed_from = []
+
+[[step]]
+id = "6.3"
+name = "Chapter 6"
+inputs = ["6.2"]
+owns = ["ch6/chapter6.md"]
+gate = false
+repeatable = false
+renamed_from = []
+
+[[step]]
+id = "notes"
+name = "Notes"
+inputs = []
+owns = ["notes/"]
+gate = false
+repeatable = true
+renamed_from = []
