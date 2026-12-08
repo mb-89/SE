@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"maps"
 	"path"
+	"slices"
 	"sort"
 	"strings"
 
@@ -120,13 +121,18 @@ func diff(a, b map[string][]byte) []string {
 	return out
 }
 
-// CommitAll commits the whole working tree with the message as given ("git add -A; git commit").
+// CommitAll commits the whole working tree with the message as given ("git add -A; git commit"), local paths
+// included: the test that builds the world commits as git does with no .gitignore.
 func (f *Fake) CommitAll(message string, allowEmpty bool) (string, error) {
+	return f.commit(message, f.Tree.Snapshot(), allowEmpty)
+}
+
+// commit commits tree on HEAD.
+func (f *Fake) commit(message string, tree map[string][]byte, allowEmpty bool) (string, error) {
 	if !f.repo {
 		return "", ErrNoRepo
 	}
 	parent := f.refs[f.head]
-	tree := f.Tree.Snapshot()
 	changed := diff(f.treeOf(parent), tree)
 	if len(changed) == 0 && !allowEmpty {
 		return "", fmt.Errorf("nothing to commit, working tree clean")
@@ -164,7 +170,21 @@ func (f *Fake) ancestors(id string) map[string]bool {
 }
 
 func (f *Fake) Commit(message string, trailers map[string]string) (string, error) {
-	return f.CommitAll(Message(message, trailers), false)
+	if !f.repo {
+		return "", ErrNoRepo
+	}
+	tree, head := f.Tree.Snapshot(), f.treeOf(f.refs[f.head])
+	for p := range tree {
+		if files.IsLocal(p) {
+			delete(tree, p)
+		}
+	}
+	for p, b := range head {
+		if files.IsLocal(p) {
+			tree[p] = b
+		}
+	}
+	return f.commit(Message(message, trailers), tree, false)
 }
 
 // lastTrailers reads the trailers of a message: its last paragraph, if every line is "Key: value".
@@ -205,7 +225,23 @@ func (f *Fake) Changed(base string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	return diff(f.treeOf(id), f.Tree.Snapshot()), nil
+	return slices.DeleteFunc(diff(f.treeOf(id), f.Tree.Snapshot()), files.IsLocal), nil
+}
+
+// Untracked: with no commit on HEAD, every file is untracked.
+func (f *Fake) Untracked() ([]string, error) {
+	if !f.repo {
+		return nil, ErrNoRepo
+	}
+	head := f.treeOf(f.refs[f.head])
+	var out []string
+	for p := range f.Tree.Snapshot() {
+		if _, ok := head[p]; !ok && !files.IsLocal(p) {
+			out = append(out, p)
+		}
+	}
+	sort.Strings(out)
+	return out, nil
 }
 
 func (f *Fake) Branch() (string, error) {

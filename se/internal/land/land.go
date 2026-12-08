@@ -12,6 +12,7 @@ import (
 	"se/internal/checks"
 	"se/internal/cli"
 	sio "se/internal/io"
+	"se/internal/io/git"
 	"se/internal/state"
 	"se/internal/testsel"
 )
@@ -21,9 +22,10 @@ const (
 	Remote = "origin" // the remote a landing pushes to, when the repository has it
 )
 
-// Land is `se land` (C18). It merges the work branch into main in a temporary tree (main's commit, no branch checked
-// out), with the landing number and the chat settings in force as trailers. It checks the merged tree (E6), runs
-// its affected tests (E7) and refuses on an open error or critical finding. Only then it moves main to that merge
+// Land is `se land` (C18). It refuses a tracked change that is not committed, staged or not. It merges the work
+// branch into main in a temporary tree (main's commit, no branch checked out), with the landing number and the chat
+// settings in force as trailers. It checks the merged tree as committed (E6), runs its affected tests (E7) and
+// refuses on an open error or critical finding. Untracked files take no part. Only then it moves main to that merge
 // commit, checks main out and pushes it. A refusal leaves main as it was and the work branch checked out.
 func Land(x sio.IO, args []string) cli.Answer {
 	if len(args) > 0 {
@@ -38,6 +40,14 @@ func Land(x sio.IO, args []string) cli.Answer {
 		return cli.Refuse(err.Error(), "check out the work branch, then se land")
 	case work == Main:
 		return cli.Refuse("on "+Main+": no work branch to land", "se land on the work branch")
+	}
+	untracked, dirty, err := local(x.Git)
+	switch {
+	case err != nil:
+		return cli.Fail("cannot list the local changes ("+git.Line(err)+")", "se land again")
+	case len(dirty) > 0:
+		return cli.Refuse("changes not committed: "+brief(dirty),
+			"commit them with se checkpoint --step <id>, or undo them, then se land")
 	}
 	onMain, err := x.Git.Log(Main)
 	if err != nil {
@@ -61,48 +71,51 @@ func Land(x sio.IO, args []string) cli.Answer {
 		trailers["SE-Chat-Setting"] = strings.Join(chat, ", ")
 	}
 	if err := x.Git.Checkout(onMain[0].ID); err != nil {
-		return cli.Refuse("cannot check out "+Main+" ("+err.Error()+")", "commit or remove the local changes, then se land")
+		return cli.Refuse("cannot check out "+Main+" ("+git.Line(err)+")",
+			"move the untracked files that "+Main+" also holds out of the way, then se land")
 	}
-	a, id := gate(x, work, onMain[0].ID, trailers)
+	a, id := gate(x, work, onMain[0].ID, trailers, untracked)
 	if a.Kind != cli.Done {
 		if err := x.Git.Checkout(work); err != nil {
-			return cli.Fail("cannot check out "+work+" again ("+err.Error()+")", "git checkout "+work)
+			return cli.Fail("cannot check out "+work+" again ("+git.Line(err)+")", "git checkout "+work)
 		}
 		return a
 	}
 	if err := x.Git.FastForward(Main, id); err != nil {
 		_ = x.Git.Checkout(work)
-		return cli.Fail("cannot move "+Main+" ("+err.Error()+")", "se land again")
+		return cli.Fail("cannot move "+Main+" ("+git.Line(err)+")", "se land again")
 	}
 	if err := x.Git.Checkout(Main); err != nil {
-		return cli.Fail("cannot check out "+Main+" ("+err.Error()+")", "git checkout "+Main)
+		return cli.Fail("cannot check out "+Main+" ("+git.Line(err)+")", "git checkout "+Main)
 	}
 	remotes, err := x.Git.Remotes()
 	if err == nil && slices.Contains(remotes, Remote) {
 		err = x.Git.Push(Remote, Main)
 	}
 	if err != nil {
-		return cli.Refuse(fmt.Sprintf("landed %.6s on %s here, but the push to %s failed: %s", id, Main, Remote, err),
+		return cli.Refuse(fmt.Sprintf("landed %.6s on %s here, but the push to %s failed: %s", id, Main, Remote, git.Line(err)),
 			"fix what the remote names, then push "+Main+" to "+Remote)
 	}
 	return a
 }
 
 // gate merges work into HEAD (main's commit, base) with the trailers, then checks the merged tree and runs its
-// affected tests. It answers the landing's answer and the merge commit.
-func gate(x sio.IO, work, base string, trailers map[string]string) (cli.Answer, string) {
+// affected tests. With no tracked change in the working tree, the files the merge commit changes are the changed
+// files but the untracked ones. It answers the landing's answer and the merge commit.
+func gate(x sio.IO, work, base string, trailers map[string]string, untracked []string) (cli.Answer, string) {
 	id, conflicts, err := x.Git.Merge(work, "land "+work, trailers)
 	switch {
 	case err != nil:
-		return cli.Fail("cannot merge "+work+" ("+err.Error()+")", "se land again"), ""
+		return cli.Fail("cannot merge "+work+" ("+git.Line(err)+")", "se land again"), ""
 	case len(conflicts) > 0:
 		return cli.Refuse("merge conflict with "+Main+" in "+strings.Join(conflicts, ", "),
 			"merge "+Main+" into "+work+", solve the conflicts, commit, then se land"), ""
 	}
 	changed, err := x.Git.Changed(base)
 	if err != nil {
-		return cli.Fail("cannot list the changed files ("+err.Error()+")", "se land again"), ""
+		return cli.Fail("cannot list the changed files ("+git.Line(err)+")", "se land again"), ""
 	}
+	changed = slices.DeleteFunc(changed, func(p string) bool { return slices.Contains(untracked, p) })
 	found, err := checks.Blocking(x, changed)
 	switch {
 	case err != nil:
@@ -117,6 +130,23 @@ func gate(x sio.IO, work, base string, trailers map[string]string) (cli.Answer, 
 	a := cli.Result(fmt.Sprintf("landed %.6s on %s: checks 0 error, tests %d/%d (selected), no error finding",
 		id, Main, len(tests), len(tests)))
 	return testsel.Warn(a, changed), id
+}
+
+// local answers the untracked files and the tracked files with a change that is not committed.
+func local(g sio.Git) (untracked, dirty []string, err error) {
+	if untracked, err = g.Untracked(); err != nil {
+		return nil, nil, err
+	}
+	changed, err := g.Changed("HEAD")
+	return untracked, slices.DeleteFunc(changed, func(p string) bool { return slices.Contains(untracked, p) }), err
+}
+
+// brief names the first three paths and counts the rest, for one line.
+func brief(paths []string) string {
+	if len(paths) <= 3 {
+		return strings.Join(paths, ", ")
+	}
+	return fmt.Sprintf("%s and %d more", strings.Join(paths[:3], ", "), len(paths)-3)
 }
 
 // number is the number of the next landing: one more than the last `SE-Landing:` trailer on main (E9 counts them).

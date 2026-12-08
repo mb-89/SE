@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	sio "se/internal/io"
+	"se/internal/io/files"
 )
 
 // ErrNoRepo: the folder is not a git repository (C13 decides what that means).
@@ -52,6 +53,29 @@ func (r Real) git(stdin string, args ...string) (string, error) {
 	return o.String(), nil
 }
 
+// Line is the line of git's message that says what happened, as SE answers in one line (C43): for a refused push
+// the remote's reason (C37), its first "remote:" line or else its "! [rejected]" line; for anything else the first
+// line that is not blank, a hint, a warning or the "To <url>" line of a push. The module's errors keep git's text.
+func Line(err error) string {
+	ls := lines(err.Error())
+	for _, prefix := range []string{"remote: ", "! ["} {
+		for _, l := range ls {
+			if strings.HasPrefix(l, prefix) {
+				return l
+			}
+		}
+	}
+	for _, l := range ls {
+		if !strings.HasPrefix(l, "hint:") && !strings.HasPrefix(l, "warning:") && !strings.HasPrefix(l, "To ") {
+			return l
+		}
+	}
+	if len(ls) > 0 {
+		return ls[0]
+	}
+	return ""
+}
+
 // Message joins a message and its trailers the way both modules write them.
 func Message(message string, trailers map[string]string) string {
 	msg := strings.TrimSpace(message)
@@ -71,8 +95,17 @@ func Message(message string, trailers map[string]string) string {
 	return b.String()
 }
 
+// all is the pathspec of the whole working tree but the local paths (C41).
+var all = func() []string {
+	out := []string{"--", "."}
+	for _, l := range files.Local {
+		out = append(out, ":(exclude)"+l)
+	}
+	return out
+}()
+
 func (r Real) Commit(message string, trailers map[string]string) (string, error) {
-	if _, err := r.git("", "add", "-A"); err != nil {
+	if _, err := r.git("", append([]string{"add", "-A"}, all...)...); err != nil {
 		return "", err
 	}
 	if _, err := r.git(Message(message, trailers), "commit", "-q", "-F", "-"); err != nil {
@@ -120,17 +153,22 @@ func trailers(s string) map[string]string {
 }
 
 func (r Real) Changed(base string) ([]string, error) {
-	d, err := r.git("", "diff", "--name-only", base, "--")
+	d, err := r.git("", append([]string{"diff", "--name-only", base}, all...)...)
 	if err != nil {
 		return nil, err
 	}
-	u, err := r.git("", "ls-files", "--others", "--exclude-standard")
+	u, err := r.Untracked()
 	if err != nil {
 		return nil, err
 	}
-	out := lines(d + "\n" + u)
+	out := append(lines(d), u...)
 	sort.Strings(out)
 	return slices.Compact(out), nil
+}
+
+func (r Real) Untracked() ([]string, error) {
+	u, err := r.git("", append([]string{"ls-files", "--others", "--exclude-standard"}, all...)...)
+	return lines(u), err
 }
 
 // lines are the lines of s that are not empty.

@@ -13,6 +13,19 @@ import (
 // Note is one line of cause and remedy.
 type Note struct{ Cause, Remedy string }
 
+// note makes a Note of one line (C43): of a text with several lines, such as a program's output, the first line
+// that is not blank.
+func note(cause, remedy string) Note { return Note{first(cause), first(remedy)} }
+
+func first(s string) string {
+	for _, l := range strings.Split(s, "\n") {
+		if strings.TrimSpace(l) != "" {
+			return strings.TrimRight(l, " \t\r")
+		}
+	}
+	return ""
+}
+
 func (n Note) line(kind string) string {
 	return "se: " + kind + ": " + n.Cause + "; remedy: " + n.Remedy
 }
@@ -41,17 +54,17 @@ type Answer struct {
 func Result(s string) Answer { return Answer{Result: s} }
 
 // Refuse answers a refusal.
-func Refuse(cause, remedy string) Answer { return Answer{Kind: Refusal, Note: Note{cause, remedy}} }
+func Refuse(cause, remedy string) Answer { return Answer{Kind: Refusal, Note: note(cause, remedy)} }
 
 // Fail answers SE's own failure.
-func Fail(cause, remedy string) Answer { return Answer{Kind: Critical, Note: Note{cause, remedy}} }
+func Fail(cause, remedy string) Answer { return Answer{Kind: Critical, Note: note(cause, remedy)} }
 
 // Stub answers for a part that is not built yet.
 var Stub = Answer{Kind: NotBuilt}
 
 // Warn adds a warning to a result.
 func (a Answer) Warn(cause, remedy string) Answer {
-	a.Warnings = append(a.Warnings, Note{cause, remedy})
+	a.Warnings = append(a.Warnings, note(cause, remedy))
 	return a
 }
 
