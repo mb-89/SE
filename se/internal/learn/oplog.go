@@ -2,6 +2,8 @@
 package learn
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -65,4 +67,31 @@ func logCall(x sio.IO, args json.RawMessage) (any, error) {
 	}
 	slices.Sort(details)
 	return nil, Log(x, source, op, result, details...)
+}
+
+// Settings are the settings E9 reads, with their defaults (C04).
+var Settings = map[string]any{"learn.retro_every": 20}
+
+// Hash is the detail that logs a file SE wrote with the file's hash (C04): "<path> sha256=<hex>".
+func Hash(p string, data []byte) string {
+	h := sha256.Sum256(data)
+	return p + " sha256=" + hex.EncodeToString(h[:])
+}
+
+// Logged says whether the last line of the log that names a hash of the file p names the hash of data: the file
+// is as SE wrote it (C04).
+func Logged(x sio.IO, p string, data []byte) bool {
+	b, err := x.Files.Read(opLogPath)
+	if err != nil {
+		return false
+	}
+	lines := strings.Split(string(b), "\n")
+	for i := len(lines) - 1; i >= 0; i-- {
+		for _, f := range strings.Split(lines[i], "\t") {
+			if strings.HasPrefix(f, p+" sha256=") {
+				return f == Hash(p, data)
+			}
+		}
+	}
+	return false
 }

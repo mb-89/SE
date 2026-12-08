@@ -42,7 +42,7 @@ var gitKnown = set("status log diff show branch rev-parse ls-files blame grep re
 	"switch restore merge stash reset rm mv tag fetch pull init apply push")
 
 // notBuilt are the programs whose reading is not built yet: the writing programs with their target forms, and
-// SE's own CLI (`se config set` from a tool call, C04).
+// SE's own CLI but `se config set`.
 var notBuilt = set("cp mv ln install rsync touch mkdir rm rmdir tee truncate chmod chown shred sed dd find tar unzip " +
 	"curl wget se")
 
@@ -70,8 +70,8 @@ type reading struct {
 
 // Guard answers a tool call before it runs (C29): it refuses a call that breaks a rule and logs the refusal
 // (C06); it allows a command it cannot read and logs it as unguarded, but refuses it in a foreign project (C13).
-// Built so far: shell commands without write targets. Not built yet (answered as such): write targets (outside the
-// repository, the settings area), `se config set`, and the Write and Edit tools.
+// Built so far: shell commands without write targets, and `se config set` (C04). Not built yet (answered as such):
+// write targets (outside the repository, the settings area), and the Write and Edit tools.
 func Guard(x sio.IO, ev sio.Event) cli.Answer {
 	var in struct {
 		Command string `json:"command"`
@@ -101,7 +101,7 @@ func Guard(x sio.IO, ev sio.Event) cli.Answer {
 	for _, s := range rd.steps {
 		what := strings.Join(s.words, " ") + " is a hand-started step that " + s.tool + " replaces (F28)"
 		key := "step." + s.id + ".manual"
-		if v, _ := state.Setting(x.Files, ev.Chat, key, manualDefault); v == "refuse" {
+		if v, _ := state.Setting(x, ev.Chat, key); v.Value == "refuse" {
 			return refuse(refusal{key, what, s.tool})
 		}
 		a = a.Warn(what, s.tool)
@@ -199,7 +199,12 @@ func strip(args []string) []string {
 
 // rules gives the refusal of a simple command, or nil.
 func rules(args []string) *refusal {
-	if path.Base(args[0]) != "git" {
+	prog := path.Base(args[0])
+	if prog == "se" && len(args) > 2 && args[1] == "config" && args[2] == "set" {
+		cause, remedy := state.PersonOnly(args[3:])
+		return &refusal{"C04", cause, remedy}
+	}
+	if prog != "git" {
 		return nil
 	}
 	sub, rest, configs := gitSub(args[1:])

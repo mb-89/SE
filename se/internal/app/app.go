@@ -11,7 +11,9 @@ import (
 
 	"se/internal/checks"
 	"se/internal/cli"
+	"se/internal/delegate"
 	sio "se/internal/io"
+	"se/internal/learn"
 	"se/internal/state"
 	"se/internal/testsel"
 )
@@ -20,14 +22,22 @@ type command func(x sio.IO, args []string, stdin io.Reader) cli.Answer
 
 // commands are the commands of the contracts (C28) and the element that answers each. nil: not built yet.
 var commands = map[string]command{
-	"--list": nil, "bench": nil, "change": nil, "checkpoint": nil, "config": nil, "correct": nil, "decide": nil,
+	"--list": nil, "bench": nil, "change": nil, "checkpoint": nil, "correct": nil, "decide": nil,
 	"explain": nil, "findings": nil, "house-rules": nil, "install": nil, "land": nil, "mcp": nil, "new": nil,
 	"raid": nil, "release": nil, "retro": nil, "state": nil, "step": nil, "trace": nil, "upgrade": nil,
 	"version": nil,
 	"check":   func(x sio.IO, args []string, _ io.Reader) cli.Answer { return checks.Check(x, args) },
+	"config":  func(x sio.IO, args []string, _ io.Reader) cli.Answer { return state.Config(x, args) },
 	"hook":    hook,
 	"mode":    func(x sio.IO, _ []string, _ io.Reader) cli.Answer { return cli.Result(state.Mode(x.Files)) },
 	"test":    func(x sio.IO, args []string, _ io.Reader) cli.Answer { return testsel.Test(x, args) },
+}
+
+// The key schema (C04): each element declares the settings it reads, with their defaults.
+func init() {
+	for _, s := range []map[string]any{checks.Settings, delegate.Settings, learn.Settings} {
+		state.Declare(s)
+	}
 }
 
 // Run runs one `se` command and answers its exit code.
@@ -68,6 +78,10 @@ func hook(x sio.IO, _ []string, stdin io.Reader) cli.Answer {
 	switch {
 	case err != nil:
 		return cli.Stub
+	case ev.Kind == "typed-command":
+		return state.Typed(x, ev)
+	case ev.Kind == "session-start":
+		return state.Start(x)
 	case ev.Kind == "pre-tool":
 		return checks.Guard(x, ev)
 	case ev.Kind == "post-tool":

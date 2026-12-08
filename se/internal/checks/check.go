@@ -70,23 +70,38 @@ func prose(x sio.IO, p string) cli.Answer {
 	return cli.Stub // reading Vale's findings
 }
 
-// rule is a check of one kind of file. level is its default level; the level in force comes from C04.
+// rule is a check of one kind of file. Its level in force comes from C04.
 type rule struct {
-	id, level string
-	reads     func(p string) bool
-	find      func(b []byte) []Finding // checkFile sets Rule, Path and Severity
+	id    string
+	reads func(p string) bool
+	find  func(b []byte) []Finding // checkFile sets Rule, Path and Severity
 }
 
 var fileRules = []rule{
-	{id: "des-004", level: "error", reads: func(p string) bool { return path.Base(p) == "contracts.json" }, find: noUsers},
+	{id: "des-004", reads: func(p string) bool { return path.Base(p) == "contracts.json" }, find: noUsers},
 }
+
+// levels are the default levels of E6's rules (C04); fileRules holds the checks built so far.
+var levels = map[string]string{"des-004": "error", "doc-003": "warning", "tst-002": "error"}
+
+// Settings are the settings E6 reads, with their defaults (C04).
+var Settings = func() map[string]any {
+	m := map[string]any{"rule.all.on": true}
+	for id, level := range levels {
+		m["rule."+id+".on"], m["rule."+id+".level"] = true, level
+	}
+	for _, s := range replaced {
+		m["step."+s.id+".manual"] = manualDefault
+	}
+	return m
+}()
 
 // checkFile runs the rules that read p, at the levels in force in the chat, and keeps their findings in an SE
 // project. ok is false when no rule reads p.
 func checkFile(x sio.IO, chat, p string) (found []Finding, ok bool, err error) {
 	on := func(key string) bool {
-		v, _ := state.Setting(x.Files, chat, key, "true")
-		return v != "false"
+		v, _ := state.Setting(x, chat, key)
+		return v.Value != false
 	}
 	var ids []string
 	var b []byte
@@ -103,9 +118,9 @@ func checkFile(x sio.IO, chat, p string) (found []Finding, ok bool, err error) {
 		if !on("rule.all.on") || !on("rule."+r.id+".on") {
 			continue
 		}
-		level, _ := state.Setting(x.Files, chat, "rule."+r.id+".level", r.level)
+		level, _ := state.Setting(x, chat, "rule."+r.id+".level")
 		for _, f := range r.find(b) {
-			f.Rule, f.Path, f.Severity = r.id, p, level
+			f.Rule, f.Path, f.Severity = r.id, p, fmt.Sprint(level.Value)
 			found = append(found, f)
 		}
 	}
