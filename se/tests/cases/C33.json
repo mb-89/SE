@@ -250,5 +250,25 @@
   },
   "status": "ready",
   "note": "Key from the C04 error 1 example; nothing changes, so no chat file is written."
+ },
+ {
+  "id": "C33.e3",
+  "source": "C33 error 3",
+  "text": "Any bad `/se-config` (unknown key, bad value, unknown verb) -> a refusal in the C43 form, which the harness shows to the person; nothing changes (CR-5)",
+  "level": "contract",
+  "reqs": [
+   "F11",
+   "F12",
+   "F36"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
  }
 ]

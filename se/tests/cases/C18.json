@@ -334,5 +334,59 @@
   },
   "status": "ready",
   "note": "Refusal in the Claude Code exit-2 form (stderr to the agent); the contract fixes the text, not the form. Text from C29 use 2."
+ },
+ {
+  "id": "C18.e4",
+  "source": "C18 error 4",
+  "text": "Uncommitted changes to tracked files -> refused before anything moves: \"3 files have uncommitted changes\"; remedy: se checkpoint, or stash them (CR-5)",
+  "level": "contract",
+  "reqs": [
+   "F26"
+  ],
+  "needs": [
+   "E8"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C18.e5",
+  "source": "C18 error 5",
+  "text": "The push fails after the local landing -> the landing stands; a warning (C43): \"landed a1b2c3 on main; not pushed: <the remote's reason>\" (CR-5)",
+  "level": "contract",
+  "reqs": [
+   "F26"
+  ],
+  "needs": [
+   "E8"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C18.e6",
+  "source": "C18 error 6",
+  "text": "No remote -> the landing stays local and says so (CR-5)",
+  "level": "contract",
+  "reqs": [
+   "F26"
+  ],
+  "needs": [
+   "E8"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
  }
 ]

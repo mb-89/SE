@@ -43,13 +43,14 @@
     "Each element writes files only in the paths it owns (6.2) and leaves them uncommitted.",
     "se checkpoint --step 6.1  ->  \"committed 4f2a1c: step 6.1 (3 files)\""
    ],
-   "crosses": "Files on the work branch, and commits. Only E2 commits on the work branch; only E8 writes the default branch and tags (C18).",
+   "crosses": "Files on the work branch, and commits. A commit names its paths: the changed files in the step's owned paths; the local files of C41 are never committed (CR-5). Only E2 commits on the work branch; only E8 writes the default branch and tags (C18).",
    "errors": [
     "Nothing changed -> \"step 6.1 has no output; nothing committed\"",
     "Foreign project -> refused: \"foreign project: SE does not commit here\"",
-    "A file outside the step's owned paths -> refused, with the path and its owner"
+    "A file outside the step's owned paths -> refused, with the path and its owner",
+    "A checkpoint or a project setting on the default branch -> refused: \"main is the default branch; only se land writes it\"; remedy: switch to a work branch (CR-5)"
    ],
-   "standard": "Git (commit trailers `SE-Step:`, `SE-Version:`)",
+   "standard": "Git (commit trailers `SE-Step:`, `SE-Version:`; the version is that of the `se` program, CR-5)",
    "notes": "Five writers in 5.5 become one committer on the work branch. Other elements write files; the commit goes through E2. Two writers of commits stay, by rule: E2 on the work branch, E8 on the default branch and tags (C18). Gate 6: E5 added as a user."
   },
   "C03": {
@@ -100,6 +101,7 @@
     "An agent runs `se config set` -> refused by the hook guard (C29): \"only the person changes settings: type /se-config set rule.tst-002.level warning\"",
     "Any other write to `se.toml` or `.se/sessions/` (shell, Write, Edit) -> refused by the hook guard (C29)",
     "An uncommitted change to `se.toml`, or a chat file, that `se config` did not log (compared with HEAD and the log) -> critical finding; that layer is not used until the person sets it again. A pull or checkout of a committed `se.toml` is not flagged",
+    "The person sets a key on a layer that changed outside `se config` -> the new layer starts from HEAD (project) or empty (chat), plus the new key; the answer names the dropped change (CR-5)",
     "The chat file is gone after a restart of the machine -> rebuilt from the chat's own `/se-config` commands in its transcript (A14)"
    ],
    "standard": "TOML 1.0",
@@ -139,9 +141,10 @@
     "op-log"
    ],
    "uses": [
-    "log(\"cli\", \"se land\", result=\"refused\", findings=1)  ->  one line, ISO 8601 UTC timestamp"
+    "log(\"cli\", \"se land\", result=\"refused\", findings=1)  ->  one line, ISO 8601 UTC timestamp",
+    "logged(\"se.toml\")  ->  the sha256 of the last write of that path that `se config` logged, or none (E2 reads it for C04; CR-5)"
    ],
-   "crosses": "Append-only lines: time, source, operation, result. One file in the project, `.se/op.log` (Q14); the installation stays read-only (C01).",
+   "crosses": "Append-only lines, written through `files.append` (C36), never rewritten: time, source, operation, result. One file in the project, `.se/op.log` (Q14); the installation stays read-only (C01).",
    "errors": [
     "The log cannot be written -> the operation goes on, and the next `se state` warns \"op-log not written since <time>\""
    ],
@@ -158,11 +161,11 @@
     "decisions"
    ],
    "uses": [
-    "se decide \"Store state in commit trailers\"  ->  writes docs/decisions/0007-store-state-in-commit-trailers.md from the template"
+    "se decide \"Store state in commit trailers\" --option \"commit trailers\" --option \"a state file\"  ->  writes docs/decisions/0007-store-state-in-commit-trailers.md from the template, with the two options"
    ],
-   "crosses": "One Markdown file per decision: status, context, options, outcome, consequences.",
+   "crosses": "One Markdown file per decision: status, context, options, outcome, consequences. Front matter starts with `format: madr/4` (C41). The file is left uncommitted; the step's checkpoint commits it (C02).",
    "errors": [
-    "A decision with no options -> rejected: \"a decision names at least two options\""
+    "A decision with fewer than two options -> refused: \"a decision names at least two options\"; remedy: add --option twice"
    ],
    "standard": "MADR 4.0"
   },
@@ -349,11 +352,14 @@
     "se land  ->  \"refused: 1 error finding (tst-002 in x/y.py:12); remedy: add a test for f\"",
     "E9 reads the landing record from the merge commit trailers (`SE-Landing: 41`) and counts: a retro after every 20th landing (F22), an overhaul after every third retro (F25)"
    ],
-   "crosses": "The request to land the work branch; the answer is the landing (merge commit on the default branch) or the refusal with its findings. The merge commit names each chat setting in force (`SE-Chat-Setting: rule.tst-002.level=warning`), so a landing under a chat setting stays visible in the history (F11).",
+   "crosses": "The request to land the work branch; the answer is the landing (merge commit on the default branch) or the refusal with its findings. The merge commit names each chat setting in force (`SE-Chat-Setting: rule.tst-002.level=warning`), so a landing under a chat setting stays visible in the history (F11). The default branch and its remote come from `git.default_branch()` (C37). A landing checks the committed merged tree and reads only error and critical findings; a missing tool of a warning-level rule does not stop it (CR-4 I-1, CR-5).",
    "errors": [
     "Behind the default branch -> merge locally first, then check the merged tree (K7.4)",
     "An error or critical finding open -> refused (F26)",
-    "Push with --no-verify -> git skips the pre-push hook, so the hook guard refuses the command before it runs (C29, E6; A8)"
+    "Push with --no-verify -> git skips the pre-push hook, so the hook guard refuses the command before it runs (C29, E6; A8)",
+    "Uncommitted changes to tracked files -> refused before anything moves: \"3 files have uncommitted changes\"; remedy: se checkpoint, or stash them (CR-5)",
+    "The push fails after the local landing -> the landing stands; a warning (C43): \"landed a1b2c3 on main; not pushed: <the remote's reason>\" (CR-5)",
+    "No remote -> the landing stays local and says so (CR-5)"
    ],
    "standard": "Git pre-push hook through lefthook 1.x"
   },
@@ -396,6 +402,7 @@
    "crosses": "A work order (step, reads, writes, done-when) and a work result (status, changed files, notes or one question). E5 starts a worker only while fewer than the cap run (`work.max_workers`, default 1; C3, C04). Each worker runs in its own git worktree on its own branch (Claude Code subagent isolation `worktree`; elsewhere E5 makes the worktree); the integrator merges the worker branches into the work branch. A worker gets one fix of its own; each further failure goes one level up: worker, integrator, SE agent, the person. E5 counts the tries in the op log (C06). No harness feature that hides a pass or a refusal from the log is used.",
    "errors": [
     "Spawn depth too low -> refused before the start: \"subagent depth is 1; SE needs 3 (CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH)\"",
+    "Spawn depth not set -> the harness default from `harness.spawn_depth()` (C39): Claude Code counts it as 1 and refuses; Copilot CLI 4 (CR-5)",
     "The worker writes outside `writes` -> refused by C02",
     "The cap is reached -> the order waits: \"1 of 1 workers busy; raise work.max_workers to run more\""
    ],
@@ -675,7 +682,8 @@
    "crosses": "The person's typed command (set, show or reset; a key, a value; the project when named) and the report of what is set. The prompt-hook adapter (E2) applies a change only from a typed-command event: Claude Code UserPromptExpansion with command `se-config` (fires only when a person types the command), Copilot userPromptSubmitted with a prompt that starts `/se-config` (A13). It parses the arguments; it never runs the line as shell. UserPromptSubmit is not used: it also fires on turns the harness starts itself. The command file sets `disable-model-invocation: true`. This keeps it out of the agent's skill list, but when the person names the command in a message the agent can still start it through the Skill tool (wave 0, Claude Code 2.1.339). Such a start sends no typed-command event, so it changes nothing. The command text itself never changes a setting.",
    "errors": [
     "The agent asks to change a setting -> it can only tell the person the command; `se config set` from a tool call is refused (C04)",
-    "Unclear key -> the closest keys; nothing changes"
+    "Unclear key -> the closest keys; nothing changes",
+    "Any bad `/se-config` (unknown key, bad value, unknown verb) -> a refusal in the C43 form, which the harness shows to the person; nothing changes (CR-5)"
    ],
    "standard": "Harness slash commands in both harnesses (prompt or skill files written by APM); harness prompt hooks",
    "notes": "Story 3.1. A chat command, because a person in a cloud session has no shell. Once per chat: a chat setting holds for the rest of that chat (F11)."
@@ -735,6 +743,7 @@
     "files.read(\"se.toml\")  ->  bytes, or \"not found\"",
     "files.write(\"findings/open.json\", data, by=\"E6 Checks\")  ->  written (E6 owns `findings/`, C02)",
     "files.list(\".se/sessions/\")  ->  [\"4f2a.toml\"]",
+    "files.append(\".se/op.log\", line, by=\"E9 Learning\")  ->  one append of one line; never a rewrite (C06; CR-5)",
     "Fake: a map of path to bytes; what a test writes, it reads back"
    ],
    "crosses": "Paths relative to the repository or the installation, and bytes. A write names the element that asks; the module checks the owned paths of 6.2.",
@@ -764,6 +773,10 @@
     "git.changed(base=\"main\")  ->  [\"ch6/contracts.py\"]",
     "git.worktree_add(\"work/w1\")  ->  path of the worktree (C20); git.worktree_remove(\"work/w1\"), git.branch_delete(\"w1\")  ->  removed (the retro's cleanup, C31)",
     "git.push(\"origin\", \"main\")  ->  pushed, or the remote's reason",
+    "git.commit(message, trailers=[(\"SE-Chat-Setting\", \"a=b\"), (\"SE-Chat-Setting\", \"c=d\")], paths=[\"se.toml\"])  ->  commits only the named paths; trailers are an ordered list, a key may repeat (CR-5)",
+    "git.log(...)  ->  each commit with its id, date, author and trailers (CR-5)",
+    "git.default_branch()  ->  (\"main\", \"origin\"): `origin/HEAD` when set, else `init.defaultBranch`, else the one of main or master that exists; the remote is its upstream remote, else the only remote, else none (CR-5)",
+    "git.merge(ref, message, trailers), git.checkout(branch or id), git.fast_forward(branch, id), git.remotes()  ->  what a landing needs (C18; CR-5)",
     "Fake: commits, refs, trailers and a bare remote in memory; a push to the fake remote can be told to fail"
    ],
    "crosses": "Commit messages with trailers, refs, changed paths, worktrees, the remote. The real module drives the `git` program; its suite pushes to a local bare repository, never to a service (kern: a write to a service cannot be tested against it).",
@@ -814,6 +827,9 @@
     "harness.answer(Refuse{reason, remedy})  ->  exit 2 and the reason on stderr (Claude Code); the Copilot dialect's deny output",
     "harness.transcript(chat)  ->  the chat's entries (E2 rebuilds a chat file, E9 mines the log)",
     "harness.write_settings(...)  ->  only after the person confirms (E1, Q16)",
+    "harness.caller()  ->  {chat: \"f933..\", by: \"agent\"} for a shell call of the agent, {chat: none, by: \"person\"} otherwise. Claude Code: the SessionStart hook writes `SE_CHAT_ID` to `CLAUDE_ENV_FILE`; Copilot: wave 0 (CR-5)",
+    "harness.spawn_depth()  ->  3 (Claude Code `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH`, unset counts as 1; Copilot CLI 4 by default) (CR-5)",
+    "Every event carries the working folder of the call (`cwd`) (CR-5)",
     "Fake: the events recorded in wave 0 (`se/tests/events/`), one file per dialect and event"
    ],
    "crosses": "Hook events in and hook answers out, per dialect; transcripts and usage files; the harness settings files. One adapter per dialect (Claude Code, Copilot).",
@@ -862,7 +878,7 @@
     "A reader meets a newer major -> refused: \"findings/2 is newer than this SE reads; run RUNME --upgrade\"; an older major -> read as it is, or a named gap (Q6)",
     "`.gitignore` written by E2 at the project start lists the machine-local files"
    ],
-   "crosses": "The table of stored formats: path, owner, committed or local, format name. Committed: `se.toml` (E2, settings/1), `docs/changes/` (E2, change/1), `docs/decisions/` (E3, MADR 4.0), `.se/corrections.toml` (E3, corrections/1), `docs/raid.md` (E9, raid/1), `docs/retros/` (E9, retro/1), `.se/releases/` (E8, release/1), `docs/handover.md` (E2, handover/1: the open step, what was done, what is next, written before a compaction or a clear), `modules.toml` (E6, modules/1: each module of the project with its folder and its block list, read by the F38 check), `.se/io-suites.toml` (E7, io-suites/1: per I/O module the hash of its code and contract when its suite last passed against the real module), `process/` (E2, process/1, C42), `registry/` (E4, component/1), `apm.yml` and `apm.lock` (E1, APM). Local (ignored by Git): `.se/sessions/` (E2, settings/1), `.se/op.log` (E9, op-log/1), `.se/step.log` (E9, step-log/1), `.se/findings.json` (E6, findings/1), `.se/results/` (E7, results/1), `.se/load-ledger` (E3, ledger/1), `.se/bench/` (E9, bench/1). The person's own files (AGENTS.md, source code) carry no format line.",
+   "crosses": "The table of stored formats: path, owner, committed or local, format name. Committed: `se.toml` (E2, settings/1), `docs/changes/` (E2, change/1), `docs/decisions/` (E3, MADR 4.0, front matter `format: madr/4`), `.se/corrections.toml` (E3, corrections/1), `docs/raid.md` (E9, raid/1), `docs/retros/` (E9, retro/1), `.se/releases/` (E8, release/1), `docs/handover.md` (E2, handover/1: the open step, what was done, what is next, written before a compaction or a clear), `modules.toml` (E6, modules/1: each module of the project with its folder and its block list, read by the F38 check), `.se/io-suites.toml` (E7, io-suites/1: per I/O module the hash of its code and contract when its suite last passed against the real module), `process/` (E2, process/1, C42), `registry/` (E4, component/1), `apm.yml` and `apm.lock` (E1, APM). Local (ignored by Git): `.se/sessions/` (E2, settings/1), `.se/op.log` (E9, op-log/1), `.se/step.log` (E9, step-log/1), `.se/findings.json` (E6, findings/1), `.se/results/` (E7, results/1), `.se/load-ledger` (E3, ledger/1), `.se/bench/` (E9, bench/1). The person's own files (AGENTS.md, source code) carry no format line.",
    "errors": [
     "A file without a format line where one is required -> error finding naming the format",
     "Two owners for one path -> error at the iface check (6.1)"
@@ -881,7 +897,8 @@
    "uses": [
     "step(\"6.1\")  ->  {\"name\": \"Interfaces\", \"inputs\": [\"5.6\"], \"owns\": [\"ch6/contracts.json\"], \"gate\": false, \"repeatable\": false, \"renamed_from\": []}",
     "gates()  ->  [\"G1\", \"G2\", ...]  (a gate is a step with `gate: true`; its review is the gate review method)",
-    "E4 generates the step targets from this model; it holds no copy of the step graph"
+    "E4 generates the step targets from this model; it holds no copy of the step graph",
+    "A project with no `process/model.toml` uses the model of the installation (C01) (CR-5)"
    ],
    "crosses": "One file, `process/model.toml` (process/1): each step with its id, name, inputs (step ids), owned paths, gate flag, repeatable flag, and earlier ids it was renamed from. A step is done when a checkpoint commit with its `SE-Step:` trailer exists and its owned paths existed in that commit (C16).",
    "errors": [
