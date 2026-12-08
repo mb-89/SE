@@ -88,6 +88,22 @@
  {
   "id": "C20.e2",
   "source": "C20 error 2",
+  "text": "Spawn depth not set -> the harness default from `harness.spawn_depth()` (C39): Claude Code counts it as 1 and refuses; Copilot CLI 4 (CR-5)",
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E5"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C20.e3",
+  "source": "C20 error 3",
   "text": "The worker writes outside `writes` -> refused by C02",
   "level": "contract",
   "reqs": [],
@@ -104,8 +120,8 @@
   "note": "Underspecified: how the order's writes list reaches the C02 refusal is not fixed (C02 checks a step's owned paths, not an order's writes); a person checks a worker's write outside writes is refused."
  },
  {
-  "id": "C20.e3",
-  "source": "C20 error 3",
+  "id": "C20.e4",
+  "source": "C20 error 4",
   "text": "The cap is reached -> the order waits: \"1 of 1 workers busy; raise work.max_workers to run more\"",
   "level": "contract",
   "reqs": [

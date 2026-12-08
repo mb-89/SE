@@ -103,6 +103,22 @@
   "note": "A step that only this project's model has: E4 lists it only if it reads the model and holds no copy of the step graph. Assumes SE reads the project's process/model.toml (C41: committed, process/1) and one [[step]] table per step with the fields of C42 use 1; the contract names the fields, not the TOML layout."
  },
  {
+  "id": "C42.u4",
+  "source": "C42 use 4",
+  "text": "A project with no `process/model.toml` uses the model of the installation (C01) (CR-5)",
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E2"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
   "id": "C42.e1",
   "source": "C42 error 1",
   "text": "A trailer names a step the model does not know -> mapped through `renamed_from`; else a warning finding, and the commit is not counted",

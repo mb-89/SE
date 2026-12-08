@@ -2,86 +2,37 @@
  {
   "id": "C07.u1",
   "source": "C07 use 1",
-  "text": "se decide \"Store state in commit trailers\"  ->  writes docs/decisions/0007-store-state-in-commit-trailers.md from the template",
+  "text": "se decide \"Store state in commit trailers\" --option \"commit trailers\" --option \"a state file\"  ->  writes docs/decisions/0007-store-state-in-commit-trailers.md from the template, with the two options",
   "level": "contract",
-  "reqs": [
-   "F8"
-  ],
+  "reqs": [],
   "needs": [
-   "E3",
-   "E2",
-   "E4"
+   "E3"
   ],
   "kind": "cli",
-  "wave": 1,
-  "setup": [
-   {
-    "se_project": {}
-   },
-   {
-    "file": {
-     "path": "docs/decisions/0001-decision-1.md",
-     "text": "# Decision\n"
-    }
-   },
-   {
-    "file": {
-     "path": "docs/decisions/0002-decision-2.md",
-     "text": "# Decision\n"
-    }
-   },
-   {
-    "file": {
-     "path": "docs/decisions/0003-decision-3.md",
-     "text": "# Decision\n"
-    }
-   },
-   {
-    "file": {
-     "path": "docs/decisions/0004-decision-4.md",
-     "text": "# Decision\n"
-    }
-   },
-   {
-    "file": {
-     "path": "docs/decisions/0005-decision-5.md",
-     "text": "# Decision\n"
-    }
-   },
-   {
-    "file": {
-     "path": "docs/decisions/0006-decision-6.md",
-     "text": "# Decision\n"
-    }
-   }
-  ],
-  "run": {
-   "cmd": "se decide \"Store state in commit trailers\""
-  },
+  "wave": null,
+  "setup": [],
+  "run": "se decide \"Store state in commit trailers\" --option \"commit trailers\" --option \"a state file\"",
   "want": {
-   "files": {
-    "docs/decisions/0007-store-state-in-commit-trailers.md": "Store state in commit trailers"
-   }
+   "stdout_contains": [
+    "writes docs/decisions/0007-store-state-in-commit-trailers.md from the template, with the two options"
+   ]
   },
-  "status": "ready",
-  "note": "Six decisions exist, so the next number is 0007; the MADR template text is not checked."
+  "status": "draft"
  },
  {
   "id": "C07.e1",
   "source": "C07 error 1",
-  "text": "A decision with no options -> rejected: \"a decision names at least two options\"",
+  "text": "A decision with fewer than two options -> refused: \"a decision names at least two options\"; remedy: add --option twice",
   "level": "contract",
   "reqs": [],
   "needs": [
-   "E3",
-   "E4"
+   "E3"
   ],
-  "kind": "cli",
-  "wave": 5,
+  "kind": "api",
+  "wave": null,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "note": "Underspecified: how the options of a decision reach se decide (flags, stdin or the filled template) is not fixed, and C07 use 1 writes a decision from a title alone."
+  "status": "draft"
  }
 ]

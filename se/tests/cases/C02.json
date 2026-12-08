@@ -188,5 +188,23 @@
   },
   "status": "ready",
   "note": "Assumes the process model of the E2 evidence sketch (kickoff, then 6.1 that owns ch6/contracts.json); no contract fixes the real model. Owner named as E3 (the design owns docs/decisions/ there); Text not fixed by the contract: the case checks a fragment."
+ },
+ {
+  "id": "C02.e4",
+  "source": "C02 error 4",
+  "text": "A checkpoint or a project setting on the default branch -> refused: \"main is the default branch; only se land writes it\"; remedy: switch to a work branch (CR-5)",
+  "level": "contract",
+  "reqs": [
+   "F4"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
  }
 ]

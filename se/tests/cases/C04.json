@@ -349,6 +349,28 @@
  {
   "id": "C04.e5",
   "source": "C04 error 5",
+  "text": "The person sets a key on a layer that changed outside `se config` -> the new layer starts from HEAD (project) or empty (chat), plus the new key; the answer names the dropped change (CR-5)",
+  "level": "contract",
+  "reqs": [
+   "F11",
+   "F28",
+   "F30",
+   "F35",
+   "Q9"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "cli",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C04.e6",
+  "source": "C04 error 6",
   "text": "The chat file is gone after a restart of the machine -> rebuilt from the chat's own `/se-config` commands in its transcript (A14)",
   "level": "contract",
   "reqs": [
