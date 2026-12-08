@@ -1,0 +1,620 @@
+{
+ "element_flows": [
+  {
+   "flow": "finding",
+   "kind": "A",
+   "type": "finding: severity, action, remedy",
+   "from": "E7 Test selection",
+   "to": "E6 Checks"
+  },
+  {
+   "flow": "finding",
+   "kind": "A",
+   "type": "finding: severity, action, remedy",
+   "from": "E8 Land and release",
+   "to": "E6 Checks"
+  },
+  {
+   "flow": "house-rules",
+   "kind": "A",
+   "type": "house rules: written, or read from code and history",
+   "from": "E2 Session and state",
+   "to": "E3 Guidance"
+  },
+  {
+   "flow": "land-q",
+   "kind": "S",
+   "type": "request to land a change",
+   "from": "E4 Registry and CLI",
+   "to": "E8 Land and release"
+  },
+  {
+   "flow": "landing",
+   "kind": "A",
+   "type": "change on the default branch, or refusal",
+   "from": "E8 Land and release",
+   "to": "E9 Learning"
+  },
+  {
+   "flow": "mode",
+   "kind": "S",
+   "type": "project mode: SE or foreign",
+   "from": "E2 Session and state",
+   "to": "E3 Guidance"
+  },
+  {
+   "flow": "mode",
+   "kind": "S",
+   "type": "project mode: SE or foreign",
+   "from": "E2 Session and state",
+   "to": "E6 Checks"
+  },
+  {
+   "flow": "overhaul-due",
+   "kind": "S",
+   "type": "event: overhaul due",
+   "from": "E8 Land and release",
+   "to": "E9 Learning"
+  },
+  {
+   "flow": "step-context",
+   "kind": "A",
+   "type": "guidance and tool list for one step",
+   "from": "E3 Guidance",
+   "to": "E4 Registry and CLI"
+  },
+  {
+   "flow": "step-done",
+   "kind": "S",
+   "type": "event: step finished, compaction, gate",
+   "from": "E4 Registry and CLI",
+   "to": "E2 Session and state"
+  },
+  {
+   "flow": "step-output",
+   "kind": "A",
+   "type": "step output: Obsidian Markdown, code, models",
+   "from": "E4 Registry and CLI",
+   "to": "E6 Checks"
+  },
+  {
+   "flow": "test-q",
+   "kind": "S",
+   "type": "tests the agent asks for",
+   "from": "E4 Registry and CLI",
+   "to": "E7 Test selection"
+  },
+  {
+   "flow": "test-set",
+   "kind": "A",
+   "type": "affected tests",
+   "from": "E8 Land and release",
+   "to": "E7 Test selection"
+  },
+  {
+   "flow": "work-order",
+   "kind": "A",
+   "type": "work brief for a worker",
+   "from": "E4 Registry and CLI",
+   "to": "E5 Delegation"
+  },
+  {
+   "flow": "work-result",
+   "kind": "A",
+   "type": "worker report and changes",
+   "from": "E5 Delegation",
+   "to": "E4 Registry and CLI"
+  }
+ ],
+ "actor_flows": [
+  {
+   "flow": "accept",
+   "kind": "S",
+   "type": "yes to a proposal",
+   "actor": "person",
+   "direction": "in",
+   "elements": [
+    "E9 Learning"
+   ]
+  },
+  {
+   "flow": "agent-action",
+   "kind": "S",
+   "type": "command or file change about to happen",
+   "actor": "harness",
+   "direction": "in",
+   "elements": [
+    "E6 Checks"
+   ]
+  },
+  {
+   "flow": "agent-log",
+   "kind": "A",
+   "type": "harness transcript",
+   "actor": "harness",
+   "direction": "in",
+   "elements": [
+    "E9 Learning"
+   ]
+  },
+  {
+   "flow": "agent-notice",
+   "kind": "S",
+   "type": "finding or refusal passed to the agent",
+   "actor": "harness",
+   "direction": "out",
+   "elements": [
+    "E6 Checks"
+   ]
+  },
+  {
+   "flow": "answer",
+   "kind": "S",
+   "type": "person's answer or decision",
+   "actor": "person",
+   "direction": "in",
+   "elements": [
+    "E3 Guidance"
+   ]
+  },
+  {
+   "flow": "cli-cmd",
+   "kind": "S",
+   "type": "command line call: a step or a tool, with arguments",
+   "actor": "person",
+   "direction": "in",
+   "elements": [
+    "E4 Registry and CLI"
+   ]
+  },
+  {
+   "flow": "cli-report",
+   "kind": "S",
+   "type": "command output: result, or cause and remedy",
+   "actor": "person",
+   "direction": "out",
+   "elements": [
+    "E4 Registry and CLI"
+   ]
+  },
+  {
+   "flow": "confirm",
+   "kind": "S",
+   "type": "yes or no",
+   "actor": "person",
+   "direction": "in",
+   "elements": [
+    "E1 Installer"
+   ]
+  },
+  {
+   "flow": "correction",
+   "kind": "S",
+   "type": "person's correction",
+   "actor": "person",
+   "direction": "in",
+   "elements": [
+    "E3 Guidance"
+   ]
+  },
+  {
+   "flow": "explain-q",
+   "kind": "S",
+   "type": "question: which guidance?",
+   "actor": "person",
+   "direction": "in",
+   "elements": [
+    "E3 Guidance"
+   ]
+  },
+  {
+   "flow": "explanation",
+   "kind": "S",
+   "type": "message: guidance in use",
+   "actor": "person",
+   "direction": "out",
+   "elements": [
+    "E3 Guidance"
+   ]
+  },
+  {
+   "flow": "go",
+   "kind": "S",
+   "type": "agreed step, or the person's own instruction",
+   "actor": "person",
+   "direction": "in",
+   "elements": [
+    "E3 Guidance"
+   ]
+  },
+  {
+   "flow": "harness-entry",
+   "kind": "A",
+   "type": "agent registration in a harness",
+   "actor": "harness",
+   "direction": "out",
+   "elements": [
+    "E1 Installer"
+   ]
+  },
+  {
+   "flow": "identity",
+   "kind": "S",
+   "type": "message: SE agent, documentation link",
+   "actor": "person",
+   "direction": "out",
+   "elements": [
+    "E2 Session and state"
+   ]
+  },
+  {
+   "flow": "install-cmd",
+   "kind": "S",
+   "type": "install line, optional version",
+   "actor": "person",
+   "direction": "in",
+   "elements": [
+    "E1 Installer"
+   ]
+  },
+  {
+   "flow": "install-report",
+   "kind": "S",
+   "type": "message: done, or cause and remedy",
+   "actor": "person",
+   "direction": "out",
+   "elements": [
+    "E1 Installer"
+   ]
+  },
+  {
+   "flow": "message",
+   "kind": "S",
+   "type": "person's message during work",
+   "actor": "person",
+   "direction": "in",
+   "elements": [
+    "E2 Session and state"
+   ]
+  },
+  {
+   "flow": "next-q",
+   "kind": "S",
+   "type": "question: what next?",
+   "actor": "person",
+   "direction": "in",
+   "elements": [
+    "E2 Session and state"
+   ]
+  },
+  {
+   "flow": "overhaul",
+   "kind": "A",
+   "type": "overhaul report: what to switch off",
+   "actor": "person",
+   "direction": "out",
+   "elements": [
+    "E9 Learning"
+   ]
+  },
+  {
+   "flow": "package",
+   "kind": "A",
+   "type": "package from an official source",
+   "actor": "packages",
+   "direction": "in",
+   "elements": [
+    "E1 Installer"
+   ]
+  },
+  {
+   "flow": "problem",
+   "kind": "S",
+   "type": "person's words",
+   "actor": "person",
+   "direction": "in",
+   "elements": [
+    "E2 Session and state"
+   ]
+  },
+  {
+   "flow": "proposal",
+   "kind": "S",
+   "type": "message: one next step, or done",
+   "actor": "person",
+   "direction": "out",
+   "elements": [
+    "E2 Session and state"
+   ]
+  },
+  {
+   "flow": "question",
+   "kind": "S",
+   "type": "question for missing information",
+   "actor": "person",
+   "direction": "out",
+   "elements": [
+    "E3 Guidance"
+   ]
+  },
+  {
+   "flow": "release-ok",
+   "kind": "S",
+   "type": "confirmation of the release",
+   "actor": "person",
+   "direction": "in",
+   "elements": [
+    "E8 Land and release"
+   ]
+  },
+  {
+   "flow": "release-q",
+   "kind": "S",
+   "type": "request to release",
+   "actor": "person",
+   "direction": "in",
+   "elements": [
+    "E8 Land and release"
+   ]
+  },
+  {
+   "flow": "release-report",
+   "kind": "S",
+   "type": "message: what passes, what does not",
+   "actor": "person",
+   "direction": "out",
+   "elements": [
+    "E8 Land and release"
+   ]
+  },
+  {
+   "flow": "remote-repo",
+   "kind": "A",
+   "type": "pushed repository",
+   "actor": "remote",
+   "direction": "out",
+   "elements": [
+    "E2 Session and state"
+   ]
+  },
+  {
+   "flow": "reply",
+   "kind": "S",
+   "type": "answer within 1 minute",
+   "actor": "person",
+   "direction": "out",
+   "elements": [
+    "E2 Session and state"
+   ]
+  },
+  {
+   "flow": "retro",
+   "kind": "A",
+   "type": "retro report",
+   "actor": "person",
+   "direction": "out",
+   "elements": [
+    "E9 Learning"
+   ]
+  },
+  {
+   "flow": "se-release",
+   "kind": "A",
+   "type": "SE release, tagged",
+   "actor": "se-repo",
+   "direction": "in",
+   "elements": [
+    "E1 Installer"
+   ]
+  },
+  {
+   "flow": "session-start",
+   "kind": "S",
+   "type": "session event",
+   "actor": "harness",
+   "direction": "in",
+   "elements": [
+    "E2 Session and state"
+   ]
+  },
+  {
+   "flow": "state-report",
+   "kind": "S",
+   "type": "message: what is done, where work goes on",
+   "actor": "person",
+   "direction": "out",
+   "elements": [
+    "E2 Session and state"
+   ]
+  },
+  {
+   "flow": "switch-q",
+   "kind": "S",
+   "type": "request to switch something off",
+   "actor": "person",
+   "direction": "in",
+   "elements": [
+    "E6 Checks"
+   ]
+  },
+  {
+   "flow": "tag",
+   "kind": "A",
+   "type": "release tag with the switched-off rules",
+   "actor": "remote",
+   "direction": "out",
+   "elements": [
+    "E8 Land and release"
+   ]
+  },
+  {
+   "flow": "tool-proposal",
+   "kind": "A",
+   "type": "tool proposal",
+   "actor": "person",
+   "direction": "out",
+   "elements": [
+    "E9 Learning"
+   ]
+  },
+  {
+   "flow": "trace",
+   "kind": "A",
+   "type": "trace: requirement to design, code and tests",
+   "actor": "person",
+   "direction": "out",
+   "elements": [
+    "E6 Checks"
+   ]
+  },
+  {
+   "flow": "uninstall-cmd",
+   "kind": "S",
+   "type": "uninstall command",
+   "actor": "person",
+   "direction": "in",
+   "elements": [
+    "E1 Installer"
+   ]
+  },
+  {
+   "flow": "upgrade-list",
+   "kind": "S",
+   "type": "list of upgrades",
+   "actor": "person",
+   "direction": "out",
+   "elements": [
+    "E1 Installer"
+   ]
+  }
+ ],
+ "stores": [
+  {
+   "store": "config",
+   "type": "project configuration: rules on or off, refuse or warn per tool, background tests, SE version",
+   "writers": [
+    "E6 Checks"
+   ],
+   "readers": [
+    "E3 Guidance",
+    "E7 Test selection",
+    "E8 Land and release",
+    "E9 Learning"
+   ]
+  },
+  {
+   "store": "corrections",
+   "type": "kept corrections",
+   "writers": [
+    "E3 Guidance"
+   ],
+   "readers": []
+  },
+  {
+   "store": "decisions",
+   "type": "decision records, Markdown",
+   "writers": [
+    "E3 Guidance"
+   ],
+   "readers": [
+    "E4 Registry and CLI"
+   ]
+  },
+  {
+   "store": "findings",
+   "type": "open findings",
+   "writers": [
+    "E6 Checks"
+   ],
+   "readers": [
+    "E8 Land and release",
+    "E9 Learning"
+   ]
+  },
+  {
+   "store": "installation",
+   "type": "SE installation: guidance, templates, tools, monitors, process model, versioned",
+   "writers": [
+    "E1 Installer",
+    "E9 Learning"
+   ],
+   "readers": [
+    "E2 Session and state",
+    "E3 Guidance",
+    "E4 Registry and CLI",
+    "E6 Checks",
+    "E8 Land and release"
+   ]
+  },
+  {
+   "store": "op-log",
+   "type": "SE operations and findings, timestamped",
+   "writers": [
+    "E6 Checks"
+   ],
+   "readers": [
+    "E9 Learning"
+   ]
+  },
+  {
+   "store": "perf-factor",
+   "type": "machine performance factor, number",
+   "writers": [
+    "E1 Installer"
+   ],
+   "readers": [
+    "E7 Test selection"
+   ]
+  },
+  {
+   "store": "raid",
+   "type": "RAID register",
+   "writers": [
+    "E9 Learning"
+   ],
+   "readers": []
+  },
+  {
+   "store": "repo",
+   "type": "project repository: files and history",
+   "writers": [
+    "E1 Installer",
+    "E2 Session and state",
+    "E4 Registry and CLI",
+    "E8 Land and release",
+    "E9 Learning"
+   ],
+   "readers": [
+    "E6 Checks",
+    "E7 Test selection"
+   ]
+  },
+  {
+   "store": "results",
+   "type": "test results per test and input hash",
+   "writers": [
+    "E7 Test selection"
+   ],
+   "readers": [
+    "E8 Land and release"
+   ]
+  },
+  {
+   "store": "state",
+   "type": "project state: steps done, open work, SE version",
+   "writers": [
+    "E1 Installer",
+    "E2 Session and state"
+   ],
+   "readers": []
+  },
+  {
+   "store": "step-log",
+   "type": "step times, commands, tokens",
+   "writers": [
+    "E9 Learning"
+   ],
+   "readers": []
+  }
+ ]
+}

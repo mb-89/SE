@@ -1,0 +1,20 @@
+ok  allow  allow  echo hi > notes.md  
+ok  refuse refuse echo hi > /etc/hosts  outside the repository: ['/etc/hosts']
+ok  refuse refuse cat a >> ~/.bashrc  outside the repository: ['~/.bashrc']
+ok  refuse refuse cp a.txt ../other/a.txt  outside the repository: ['../other/a.txt']
+ok  allow  allow  mv x y  
+ok  refuse refuse rm -rf /tmp/build  outside the repository: ['/tmp/build']
+ok  refuse refuse ls; touch /tmp/x  outside the repository: ['/tmp/x']
+ok  refuse refuse grep x a | tee ~/out.txt  outside the repository: ['~/out.txt']
+ok  refuse refuse sed -i s/a/b/ ~/.profile  outside the repository: ['~/.profile']
+ok  allow  allow  python -c "open('/etc/x','w')"  unguarded: targets not visible (interpreter or variable); logged; the OS sandbox is the guard
+ok  refuse refuse curl -o ~/bin/tool https://x  outside the repository: ['~/bin/tool']
+ok  refuse refuse git -C ../other commit -m x  outside the repository: ['../other']
+ok  allow  allow  go build ./...  
+ok  allow  allow  echo $(date)>log.txt  unguarded: targets not visible (interpreter or variable); logged; the OS sandbox is the guard
+ok  refuse refuse X=/etc; echo a > $X/f  outside the repository: ['/etc/f']
+ok  refuse refuse echo a > "$HOME/f"  outside the repository: ['/root/f']
+ok  allow  allow  python tools/gen.py  unguarded: targets not visible (interpreter or variable); logged; the OS sandbox is the guard
+foreign: ('refuse', 'foreign project') ('refuse', 'targets not visible; foreign project')
+17/17 as expected
+python hook start + 17 decisions, per call: 0.018 s

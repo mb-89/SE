@@ -1,0 +1,9 @@
+88 tool calls
+iteration 1 (tool names)
+  4x  Bash -> mcp__claude-artifacts__db_write -> Bash
+  4x  mcp__claude-artifacts__db_list -> mcp__claude-artifacts__db_list -> Bash
+  3x  Bash -> Bash -> ToolSearch
+  3x  mcp__claude-artifacts__db_list -> Bash -> Bash
+  3x  mcp__claude-artifacts__db_write -> Bash -> Bash
+iteration 2 (verb-level)
+  4x  db_list -> db_list -> Bash:S=<path>
