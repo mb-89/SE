@@ -3,7 +3,8 @@
 
 Usage: ch6/iface.py list            -> ch6/iface-list.json and a summary
        ch6/iface.py check CONTRACTS [DESIGNS] -> report: each listed flow and store has one contract and one owner;
-                                       both ends name the same contract and version.
+                                       both ends name the same contract; the users of each contract are
+                                       the elements whose designs use it. (Versions: not checked; Gate 6 point 4.)
 Inputs: ch4/functions.json (flows, functions), ch5/measure.json (elements and their functions).
 Deterministic: same input, same output.
 """
@@ -75,6 +76,10 @@ def cmd_check(path):
             if o in designs and cid not in designs[o]['offers']: errs.append(f'{o}: owns {cid} but does not offer it')
             for el, d in designs.items():
                 if cid in d['offers'] and el != o: errs.append(f'{el}: offers {cid}, owned by {o}')
+            listed = {u for u in k.get('users', []) if u in designs}        # Gate 6: users agree with the designs
+            using = {el for el, d in designs.items() if cid in d['uses']}
+            for el in sorted(listed - using): errs.append(f'{cid}: lists {el} as a user; its design does not use it')
+            for el in sorted(using - listed): errs.append(f'{cid}: used by {el}, not in its users')
     print(f'contracts {len(contracts)}; flows and stores covered {len(need) - sum(1 for n in need if len(by_flow[n]) != 1)}/{len(need)}; errors {len(errs)}')
     for e in errs: print(' ', e)
     return 1 if errs else 0

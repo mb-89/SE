@@ -1,20 +1,41 @@
-ok  allow  allow  echo hi > notes.md  
-ok  refuse refuse echo hi > /etc/hosts  outside the repository: ['/etc/hosts']
-ok  refuse refuse cat a >> ~/.bashrc  outside the repository: ['~/.bashrc']
-ok  refuse refuse cp a.txt ../other/a.txt  outside the repository: ['../other/a.txt']
-ok  allow  allow  mv x y  
-ok  refuse refuse rm -rf /tmp/build  outside the repository: ['/tmp/build']
-ok  refuse refuse ls; touch /tmp/x  outside the repository: ['/tmp/x']
-ok  refuse refuse grep x a | tee ~/out.txt  outside the repository: ['~/out.txt']
-ok  refuse refuse sed -i s/a/b/ ~/.profile  outside the repository: ['~/.profile']
-ok  allow  allow  python -c "open('/etc/x','w')"  unguarded: targets not visible (interpreter or variable); logged; the OS sandbox is the guard
-ok  refuse refuse curl -o ~/bin/tool https://x  outside the repository: ['~/bin/tool']
-ok  refuse refuse git -C ../other commit -m x  outside the repository: ['../other']
-ok  allow  allow  go build ./...  
-ok  allow  allow  echo $(date)>log.txt  unguarded: targets not visible (interpreter or variable); logged; the OS sandbox is the guard
-ok  refuse refuse X=/etc; echo a > $X/f  outside the repository: ['/etc/f']
-ok  refuse refuse echo a > "$HOME/f"  outside the repository: ['/root/f']
-ok  allow  allow  python tools/gen.py  unguarded: targets not visible (interpreter or variable); logged; the OS sandbox is the guard
-foreign: ('refuse', 'foreign project') ('refuse', 'targets not visible; foreign project')
-17/17 as expected
-python hook start + 17 decisions, per call: 0.018 s
+designer set (iteration 2 cases)
+  ok  allow     allow     echo hi > notes.md  
+  ok  refuse    refuse    echo hi > /etc/hosts  outside the repository: ['/etc/hosts']
+  ok  refuse    refuse    cat a >> ~/.bashrc  outside the repository: ['/root/.bashrc']
+  ok  refuse    refuse    cp a.txt ../other/a.txt  outside the repository: ['/tmp/other/a.txt']
+  ok  allow     allow     mv x y  
+  ok  refuse    refuse    rm -rf /tmp/build  outside the repository: ['/tmp/build']
+  ok  refuse    refuse    ls; touch /tmp/x  outside the repository: ['/tmp/x']
+  ok  refuse    refuse    grep x a | tee ~/out.txt  outside the repository: ['/root/out.txt']
+  ok  refuse    refuse    sed -i s/a/b/ ~/.profile  outside the repository: ['/root/.profile']
+  ok  unguarded unguarded python -c "open('/etc/x','w')"  python: the guard cannot see what it writes; logged; the OS sandbox is the guard where it exists
+  ok  refuse    refuse    curl -o ~/bin/tool https://x  outside the repository: ['/root/bin/tool']
+  ok  refuse    refuse    git -C ../other commit -m x  outside the repository: ['/tmp/other', '/tmp/other']
+  ok  unguarded unguarded go build ./...  go: the guard cannot see what it writes; logged; the OS sandbox is the guard where it exists
+  ok  unguarded unguarded echo $(date)>log.txt  unknown variable or substitution in "echo $(date) > log.txt"; logged; the OS sandbox is the guard where it exists
+  ok  refuse    refuse    X=/etc; echo a > $X/f  outside the repository: ['/etc/f']
+  ok  refuse    refuse    echo a > "$HOME/f"  outside the repository: ['/root/f']
+  ok  unguarded unguarded python tools/gen.py  python: the guard cannot see what it writes; logged; the OS sandbox is the guard where it exists
+  17/17 as expected
+reviewer set (seen before iteration 3: a regression set, not a blind test)
+  ok  refuse    refuse    cd /etc && echo x > hosts  outside the repository: ['/etc/hosts']
+  ok  refuse    refuse    tar -xf a.tar -C /etc  outside the repository: ['/etc']
+  ok  refuse    refuse    dd if=/dev/zero of=/etc/x  outside the repository: ['/etc/x']
+  ok  refuse    refuse    cp -t /etc a  outside the repository: ['/etc']
+  ok  refuse    refuse    unzip a.zip -d /etc  outside the repository: ['/etc']
+  ok  refuse    refuse    rsync a /etc/  outside the repository: ['/etc']
+  ok  refuse    refuse    echo x >| /etc/x  outside the repository: ['/etc/x']
+  ok  refuse    refuse    truncate -s0 /etc/x  outside the repository: ['/etc/x']
+  ok  refuse    refuse    ln -s /etc e; echo x > e/hosts  symbolic link to /etc, outside the repository
+  ok  refuse    refuse    echo x > etc-link/hosts  outside the repository: ['/etc/hosts']
+  ok  refuse    refuse    find / -delete  outside the repository: ['/']
+  ok  refuse    refuse    git push --no-verify  git push --no-verify skips the landing checks (A8, C18)
+  ok  allow     allow     cp /tmp/a .  
+  ok  allow     allow     mkdir -p .  
+  ok  allow     allow     ls 2>/dev/stderr  
+  ok  allow     allow     git push origin work  
+  ok  allow     allow     git commit -m x  
+  17/17 as expected
+foreign: ('refuse', 'foreign project: SE refuses every write it cannot rule out') ('refuse', 'foreign project: SE refuses every write it cannot rule out') ('allow', '')
+PowerShell: ('unguarded', 'pwsh: not parsed; logged') ('refuse', 'foreign project; command not read')
+per hook call with process start (Python; Go starts faster): 0.038 s (budget 0.2 s)

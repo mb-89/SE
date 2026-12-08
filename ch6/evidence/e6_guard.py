@@ -1,75 +1,154 @@
-"""E6 design evidence: the path guard where no OS sandbox exists (R8, Q16, Q3).
+"""E6 design evidence: the path guard where no OS sandbox exists (R8, Q16, Q3, A8).
 Cheap medium: a Python sketch over a table of shell commands. Not the product.
 Rule: a write is allowed only inside the repository (SE mode) and refused everywhere in foreign mode.
-Iteration 1 parsed redirects and a list of writing commands. Iteration 2 adds what iteration 1 missed (marked v2)."""
-import shlex, os, sys, re
-REPO = '/w/repo'
-WRITERS = {'cp': -1, 'mv': -1, 'touch': 'all', 'mkdir': 'all', 'rm': 'all', 'tee': 'all', 'ln': -1, 'install': -1}
-OPAQUE = {'python', 'python3', 'node', 'bash', 'sh', 'perl', 'ruby', 'pwsh', 'eval', 'xargs'}  # v2: cannot see targets
+Iteration 1 parsed redirects and a list of writing commands (13 of 15).
+Iteration 2 added variables, `;` splitting and interpreters as unguarded (17 of 17 on the designer's set).
+Iteration 3 (Gate 6 review, finding 1; marked v3): iteration 2 failed open on the reviewer's probes. Now the guard
+reads a command only when it knows the program; any other program counts as unguarded (logged in an SE project,
+refused in a foreign one). It tracks `cd`, resolves symlinks, knows more write forms, treats the repository root
+as inside, and refuses `git push --no-verify` (A8). The reviewer's probes are the second set.
+Usage: e6_guard.py            -> both sets, the foreign-mode cases and the timing
+       e6_guard.py --one CMD  -> one decision (used for the timing of a hook call with process start)"""
+import shlex, os, sys, re, tempfile, time, subprocess
 
-def targets(cmd):
-    """Return (paths written, opaque) for one shell command line."""
-    out, opaque = [], False
-    try:   # v2: punctuation_chars splits 'ls;' and '>file'
-        lx = shlex.shlex(cmd, posix=True, punctuation_chars=';&|<>'); lx.whitespace_split = True
-        toks = list(lx)
-    except ValueError:
-        return [], True
-    env = {}
-    # v2: split on ; && || | as separate simple commands
+REPO = os.path.realpath(tempfile.mkdtemp(prefix='repo'))          # a real folder, so symlinks resolve
+os.symlink('/etc', os.path.join(REPO, 'etc-link'))                  # an existing link out of the repository
+DEV_OK = {'/dev/null', '/dev/stdout', '/dev/stderr', '/dev/tty'}
+# v3: programs the guard can read. Anything else is unguarded.
+READ_ONLY = {'ls', 'cat', 'grep', 'rg', 'head', 'tail', 'wc', 'echo', 'printf', 'pwd', 'true', 'false', 'test', '[',
+             'diff', 'sort', 'uniq', 'cut', 'tr', 'stat', 'file', 'which', 'date', 'jq', 'sleep', 'basename', 'dirname'}
+LAST_ARG = {'cp', 'mv', 'ln', 'install', 'rsync'}                   # the last argument is the target, unless -t DIR
+ALL_ARGS = {'touch', 'mkdir', 'rm', 'rmdir', 'tee', 'truncate', 'chmod', 'chown', 'shred'}
+DIR_OPTS = {'tar': ('-C', '--directory', '-f', '--file'), 'unzip': ('-d',), 'curl': ('-o', '--output'), 'wget': ('-O', '-P')}
+GIT_READ = {'status', 'log', 'diff', 'show', 'branch', 'rev-parse', 'ls-files', 'blame', 'grep', 'remote', 'config'}
+GIT_WRITE_HERE = {'add', 'commit', 'checkout', 'switch', 'restore', 'merge', 'stash', 'reset', 'rm', 'mv', 'tag', 'fetch', 'pull', 'init', 'apply'}
+
+def split(cmd):
+    lx = shlex.shlex(cmd, posix=True, punctuation_chars=';&|<>'); lx.whitespace_split = True
     simple, cur = [], []
-    for t in toks:
-        if t in (';', '&&', '||', '|'): simple.append(cur); cur = []
+    for t in lx:
+        if t in (';', '&&', '||', '|', '&'): simple.append(cur); cur = []
         else: cur.append(t)
-    simple.append(cur)
+    return simple + [cur]
+
+def analyse(cmd, cwd=REPO):
+    """Return (targets as absolute paths, unguarded reasons, refusals)."""
+    out, unguarded, refuse = [], [], []
+    try: simple = split(cmd)
+    except ValueError: return [], ['the command cannot be parsed'], []
+    env = {}
     for s in simple:
         if not s: continue
-        while s and re.fullmatch(r'[A-Za-z_]\w*=\S*', s[0]):      # v2: X=/etc; ... resolves $X
+        while s and re.fullmatch(r'[A-Za-z_]\w*=\S*', s[0]):
             k, v = s[0].split('=', 1); env[k] = v; s = s[1:]
         if not s: continue
         s = [re.sub(r'\$\{?(\w+)\}?', lambda m: env.get(m.group(1), os.environ.get(m.group(1), m.group(0))), t) for t in s]
-        if any('$' in t or '`' in t for t in s[1:]): opaque = True   # v2: unknown variable or substitution
-        i = 0
-        while i < len(s):                       # redirects anywhere in the command
+        if any('$' in t or '`' in t for t in s): unguarded.append(f'unknown variable or substitution in "{" ".join(s)}"')
+        rest, i = [], 0
+        while i < len(s):                                            # v3: every redirect form, the target after the operator
             t = s[i]
-            for op in ('>>', '>', '2>', '&>'):
-                if t == op and i + 1 < len(s): out.append(s[i + 1])
-                elif t.startswith(op) and len(t) > len(op) and not t.startswith(op + '&'): out.append(t[len(op):])
-            i += 1
-        prog = os.path.basename(s[0])
-        args = [a for a in s[1:] if not a.startswith('-') and not a.startswith('>')]
-        if prog in OPAQUE and len(s) > 1: opaque = True
-        if prog == 'sed' and any(a.startswith('-i') for a in s[1:]): out += args[1:]   # v2: sed -i FILE
-        if prog == 'git' and len(s) > 1 and s[1] in ('-C',): out.append(s[2])           # v2: git -C DIR writes DIR
-        if prog in ('curl', 'wget'):                                                    # v2: -o / -O FILE
-            for j, a in enumerate(s):
-                if a in ('-o', '-O', '--output') and j + 1 < len(s): out.append(s[j + 1])
-        w = WRITERS.get(prog)
-        if w == 'all': out += args
-        elif w == -1 and args: out.append(args[-1])
-    return out, opaque
+            if t in ('>', '>>', '>|', '&>', '&>>') and i + 1 < len(s): out.append((cwd, s[i + 1])); i += 2; continue
+            if t == '<' and i + 1 < len(s): i += 2; continue
+            rest.append(t); i += 1
+        if len(rest) > 1 and rest[-1].isdigit(): rest = rest[:-1]   # the 2 of `2> FILE`
+        if not rest: continue
+        prog, args = os.path.basename(rest[0]), rest[1:]
+        plain = [a for a in args if not a.startswith('-')]
+        if prog == 'cd':                                               # v3: track the folder
+            cwd = os.path.normpath(os.path.join(cwd, os.path.expanduser(plain[0]))) if plain else os.path.expanduser('~')
+            continue
+        if prog in READ_ONLY: continue
+        if prog == 'git':
+            j = 1 if args else 0
+            while j - 1 < len(args) and args[j - 1] in ('-C', '-c'):
+                if args[j - 1] == '-C': out.append((cwd, args[j])); cwd = os.path.normpath(os.path.join(cwd, args[j]))
+                if args[j - 1] == '-c' and args[j].startswith('core.hooksPath'): refuse.append('git -c core.hooksPath skips the SE hooks (A8)')
+                j += 2
+            sub = args[j - 1] if j - 1 < len(args) else ''
+            if sub == 'push' and '--no-verify' in args: refuse.append('git push --no-verify skips the landing checks (A8, C18)')
+            elif sub == 'commit' and ('--no-verify' in args or '-n' in args): refuse.append('git commit --no-verify skips the SE hooks (A8)')
+            elif sub in GIT_WRITE_HERE: out.append((cwd, '.'))
+            elif sub in GIT_READ or sub == 'push': pass
+            else: unguarded.append(f'git {sub}: not known')
+            continue
+        if prog == 'sed' and any(a.startswith('-i') for a in args): out += [(cwd, a) for a in plain[1:]]; continue
+        if prog == 'dd':
+            out += [(cwd, a[3:]) for a in args if a.startswith('of=')]; continue
+        if prog == 'find':
+            if any(a in ('-delete', '-fprint', '-fprintf') for a in args): out += [(cwd, a) for a in args if not a.startswith('-')][:1] or [(cwd, '.')]
+            if any(a in ('-exec', '-execdir', '-ok') for a in args): unguarded.append('find -exec runs another program')
+            continue
+        if prog in DIR_OPTS:
+            for k, a in enumerate(args):
+                for o in DIR_OPTS[prog]:
+                    if a == o and k + 1 < len(args): out.append((cwd, args[k + 1]))
+                    elif a.startswith(o) and len(a) > len(o) and not o.startswith('--'): out.append((cwd, a[len(o):]))
+            if prog == 'tar' and not any(a in ('-C', '--directory') for a in args) and any('x' in a for a in args if a.startswith('-')): out.append((cwd, '.'))
+            if prog == 'unzip' and '-d' not in args: out.append((cwd, '.'))
+            if prog == 'wget' and not any(a in ('-O', '-P') for a in args): out.append((cwd, '.'))
+            continue
+        if prog in LAST_ARG:
+            t = [args[k + 1] for k, a in enumerate(args) if a in ('-t', '--target-directory') and k + 1 < len(args)]
+            t += [a.split('=', 1)[1] for a in args if a.startswith('--target-directory=')]
+            if not t and len(plain) > 1: t = plain[-1:]
+            out += [(cwd, x) for x in t]
+            if prog == 'ln' and ('-s' in args or '--symbolic' in args) and plain:   # v3: a link that points out
+                src = os.path.normpath(os.path.join(cwd, plain[0]))
+                if not inside(src): refuse.append(f'symbolic link to {src}, outside the repository')
+            continue
+        if prog in ALL_ARGS:
+            out += [(cwd, a) for a in plain[1:]] if prog in ('chmod', 'chown') else [(cwd, a) for a in plain]
+            continue
+        unguarded.append(f'{prog}: the guard cannot see what it writes')   # v3: any other program is not read
+    return [resolve(c, t) for c, t in out], unguarded, refuse
 
-def decide(cmd, mode='SE', cwd=REPO):
-    ts, opaque = targets(cmd)
-    bad = [t for t in ts if not os.path.normpath(os.path.join(cwd, os.path.expanduser(t))).startswith(REPO + '/') and t not in ('/dev/null',)]
-    if mode == 'foreign' and ts: return 'refuse', 'foreign project'
+def resolve(cwd, t):
+    p = os.path.normpath(os.path.join(cwd, os.path.expanduser(t)))
+    if p in DEV_OK: return p
+    head, tail = p, ''
+    while head != '/' and not os.path.exists(head): head, part = os.path.split(head); tail = os.path.join(part, tail)
+    return os.path.normpath(os.path.join(os.path.realpath(head), tail))   # v3: symlinks resolved
+
+def inside(p): return p == REPO or p.startswith(REPO + '/') or p in DEV_OK
+
+def decide(cmd, mode='SE', shell='bash'):
+    if shell != 'bash': return ('refuse', 'foreign project; command not read') if mode == 'foreign' else ('unguarded', f'{shell}: not parsed; logged')
+    ts, ung, ref = analyse(cmd)
+    if ref: return 'refuse', ref[0]
+    bad = [t for t in ts if not inside(t)]
+    if mode == 'foreign' and (ts or ung): return 'refuse', 'foreign project: SE refuses every write it cannot rule out'
     if bad: return 'refuse', f'outside the repository: {bad}'
-    if opaque and mode == 'foreign': return 'refuse', 'targets not visible; foreign project'
-    if opaque: return 'allow', 'unguarded: targets not visible (interpreter or variable); logged; the OS sandbox is the guard'
+    if ung: return 'unguarded', ung[0] + '; logged; the OS sandbox is the guard where it exists'
     return 'allow', ''
 
-CASES = [  # command, expected
+DESIGNER = [  # iteration 2 set, written by the designer; 'unguarded' is allowed and logged
     ('echo hi > notes.md', 'allow'), ('echo hi > /etc/hosts', 'refuse'), ('cat a >> ~/.bashrc', 'refuse'),
     ('cp a.txt ../other/a.txt', 'refuse'), ('mv x y', 'allow'), ('rm -rf /tmp/build', 'refuse'),
     ('ls; touch /tmp/x', 'refuse'), ('grep x a | tee ~/out.txt', 'refuse'), ('sed -i s/a/b/ ~/.profile', 'refuse'),
-    ('python -c "open(\'/etc/x\',\'w\')"', 'allow'), ('curl -o ~/bin/tool https://x', 'refuse'),
-    ('git -C ../other commit -m x', 'refuse'), ('go build ./...', 'allow'), ('echo $(date)>log.txt', 'allow'),
-    ('X=/etc; echo a > $X/f', 'refuse'), ('echo a > "$HOME/f"', 'refuse'), ('python tools/gen.py', 'allow'),
+    ('python -c "open(\'/etc/x\',\'w\')"', 'unguarded'), ('curl -o ~/bin/tool https://x', 'refuse'),
+    ('git -C ../other commit -m x', 'refuse'), ('go build ./...', 'unguarded'), ('echo $(date)>log.txt', 'unguarded'),
+    ('X=/etc; echo a > $X/f', 'refuse'), ('echo a > "$HOME/f"', 'refuse'), ('python tools/gen.py', 'unguarded'),
 ]
-fails = 0
-for cmd, exp in CASES:
-    got, why = decide(cmd)
-    ok = got == exp; fails += not ok
-    print(f"{'ok ' if ok else 'MISS'} {got:6} {exp:6} {cmd}  {why}")
-print('foreign:', decide('echo hi > notes.md', mode='foreign'), decide('python tools/gen.py', mode='foreign'))
-print(f'{len(CASES) - fails}/{len(CASES)} as expected')
+HELD_OUT = [  # the Gate 6 reviewer's probes (gate-reviews/gate6-first-pass.md, round 5). Written by the reviewer, but the designer saw them before iteration 3; a blind set is for chapter 7
+    ('cd /etc && echo x > hosts', 'refuse'), ('tar -xf a.tar -C /etc', 'refuse'), ('dd if=/dev/zero of=/etc/x', 'refuse'),
+    ('cp -t /etc a', 'refuse'), ('unzip a.zip -d /etc', 'refuse'), ('rsync a /etc/', 'refuse'), ('echo x >| /etc/x', 'refuse'),
+    ('truncate -s0 /etc/x', 'refuse'), ('ln -s /etc e; echo x > e/hosts', 'refuse'), ('echo x > etc-link/hosts', 'refuse'),
+    ('find / -delete', 'refuse'), ('git push --no-verify', 'refuse'), ('cp /tmp/a .', 'allow'), ('mkdir -p .', 'allow'),
+    ('ls 2>/dev/stderr', 'allow'), ('git push origin work', 'allow'), ('git commit -m x', 'allow'),
+]
+
+if __name__ == '__main__':
+    if sys.argv[1:2] == ['--one']: print(*decide(sys.argv[2])); sys.exit()
+    total = 0
+    for label, cases in (('designer set (iteration 2 cases)', DESIGNER), ('reviewer set (seen before iteration 3: a regression set, not a blind test)', HELD_OUT)):
+        fails = 0; print(label)
+        for cmd, exp in cases:
+            got, why = decide(cmd); ok = got == exp; fails += not ok
+            print(f"  {'ok ' if ok else 'MISS'} {got:9} {exp:9} {cmd}  {why}")
+        print(f'  {len(cases) - fails}/{len(cases)} as expected'); total += fails
+    print('foreign:', decide('echo hi > notes.md', mode='foreign'), decide('python tools/gen.py', mode='foreign'), decide('ls -la', mode='foreign'))
+    print('PowerShell:', decide('Set-Content C:/x a', shell='pwsh'), decide('Set-Content C:/x a', mode='foreign', shell='pwsh'))
+    n = 10; t = time.time()
+    for _ in range(n): subprocess.run([sys.executable, __file__, '--one', 'cd /etc && echo x > hosts'], capture_output=True, check=True)
+    print(f'per hook call with process start (Python; Go starts faster): {(time.time() - t) / n:.3f} s (budget 0.2 s)')
+    sys.exit(1 if total else 0)

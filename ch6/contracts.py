@@ -9,16 +9,16 @@ def c(cid, **k): C[cid] = k
 
 # --- stores -------------------------------------------------------------------------------
 c('C01', name='Installed SE', owner='E1 Installer',
-  users=['E2 Session and state', 'E3 Guidance', 'E4 Registry and CLI', 'E6 Checks', 'E8 Land and release'],
+  users=['E2 Session and state', 'E3 Guidance', 'E4 Registry and CLI', 'E6 Checks', 'E9 Learning'],
   flows=['installation'],
   uses=['se version  ->  se 7.2.0 (apm.lock 3f9c..; claude, copilot)',
         'An element reads its own files from the installed path; it never writes there.'],
   crosses='The installed files (skills, rules, agents, hooks, tools, process model) and the lockfile with one version and one SHA-256 per file. Read-only for every element but E1.',
   errors=['Drift: a file differs from the lock -> `se version` reports "drift in <file>; run se install --frozen"'],
   standard='APM manifest `apm.yml` and `apm.lock` (APM 0.39.4, 2 Dec 2026)',
-  notes='One writer: E1. E9 does not write the installation; an accepted change goes to SE\'s own repository as a proposal and arrives with the next release (see C31).')
+  notes='One writer: E1. E9 does not write the installation; an accepted tool proposal is built as a component in the project (see C31). Gate 6: users made equal to the designs (E9 reads it, E8 does not).')
 c('C02', name='Project repository and checkpoints', owner='E2 Session and state',
-  users=['E1 Installer', 'E4 Registry and CLI', 'E6 Checks', 'E7 Test selection', 'E8 Land and release', 'E9 Learning'],
+  users=['E1 Installer', 'E4 Registry and CLI', 'E5 Delegation', 'E6 Checks', 'E7 Test selection', 'E8 Land and release', 'E9 Learning'],
   flows=['repo'],
   uses=['Each element writes files only in the paths it owns (6.2) and leaves them uncommitted.',
         'se checkpoint --step 6.1  ->  "committed 4f2a1c: step 6.1 (3 files)"'],
@@ -27,7 +27,7 @@ c('C02', name='Project repository and checkpoints', owner='E2 Session and state'
           'Foreign project -> refused: "foreign project: SE does not commit here"',
           'A file outside the step\'s owned paths -> refused, with the path and its owner'],
   standard='Git (commit trailers `SE-Step:`, `SE-Version:`)',
-  notes='Five writers in 5.5 become one committer. Other elements write files; the commit goes through E2.')
+  notes='Five writers in 5.5 become one committer on the work branch. Other elements write files; the commit goes through E2. Two writers of commits stay, by rule: E2 on the work branch, E8 on the default branch and tags (C18). Gate 6: E5 added as a user.')
 c('C03', name='Project state', owner='E2 Session and state',
   users=['E3 Guidance', 'E4 Registry and CLI', 'The person'],
   flows=['state'],
@@ -39,25 +39,25 @@ c('C03', name='Project state', owner='E2 Session and state',
 c('C04', name='Project configuration', owner='E6 Checks',
   users=['E3 Guidance', 'E7 Test selection', 'E8 Land and release', 'E9 Learning', 'The person'],
   flows=['config'],
-  uses=['se config  ->  "rules: 41 on, 2 off (doc-003, tst-002); severity: refuse 30, warn 11; background tests: on"',
+  uses=['se config  ->  "rules: 41 on, 2 off (doc-003, tst-002); severity: error 30, warning 11; background tests: on"',
         'se rule off doc-003 --reason "..."  ->  asks the person to confirm, then writes se.toml'],
-  crosses='One file `se.toml`: rule on or off, refuse or warn per rule, background tests on or off. Changed only on the person\'s confirmation (K5.9).',
+  crosses='One file `se.toml`: rule on or off, the severity per rule (info, warning, error; critical is kept for SE\'s own failures, F10), background tests on or off. Changed only on the person\'s confirmation (K5.9).',
   errors=['An agent changes se.toml directly -> the hook refuses the write: "se.toml changes only with se rule, confirmed by the person"'],
   standard='TOML 1.0')
 c('C05', name='Findings', owner='E6 Checks',
   users=['E7 Test selection', 'E8 Land and release', 'E9 Learning'],
   flows=['finding', 'findings'],
-  uses=['A checker reports: report_finding(rule="tst-002", path="x/y.py", line=12, severity="refuse", remedy="add a test for f")',
-        'se findings --open  ->  "3 open (1 refuse, 2 warn); baseline 12 -> 3"'],
-  crosses='A finding: rule, path, line, severity, cause, remedy. Open findings are one file with a baseline; the count may only shrink (K5.11).',
+  uses=['A checker reports: report_finding(rule="tst-002", path="x/y.py", line=12, severity="error", remedy="add a test for f")',
+        'se findings --open  ->  "3 open (1 error, 2 warning); baseline 12 -> 3"'],
+  crosses='A finding: rule, path, line, severity (info, warning, error, critical: F10), cause, remedy. Open findings are one file with a baseline; the count may only shrink (K5.11).',
   errors=['A finding without a remedy -> rejected: "finding needs a remedy"',
           'More open findings than the baseline -> refuse at landing (C18)'],
-  notes='E7 and E8 report through E6; they do not write the findings file.')
+  notes='E7 and E8 report through E6; they do not write the findings file. Gate 6: severity names are the four of F10; refuse and warn were the names of an action, not of a severity.')
 c('C06', name='Operation log', owner='E9 Learning',
   users=['E4 Registry and CLI', 'E6 Checks'],
   flows=['op-log'],
   uses=['log("cli", "se land", result="refused", findings=1)  ->  one line, ISO 8601 UTC timestamp'],
-  crosses='Append-only lines: time, source, operation, result. One file in the installation\'s data folder (Q14).',
+  crosses='Append-only lines: time, source, operation, result. One file in the project, `.se/op.log` (Q14); the installation stays read-only (C01).',
   errors=['The log cannot be written -> the operation goes on, and the next `se state` warns "op-log not written since <time>"'],
   notes='Owner moves from E6 to E9 (5.6 Q14 names E9). E4 and E6 append through log(); nothing else writes it.')
 c('C07', name='Decision records', owner='E3 Guidance',
@@ -96,7 +96,7 @@ c('C12', name='Machine performance factor (removed)', owner='E1 Installer', user
   flows=['perf-factor'],
   uses=['None: K1.12 sets budgets relative to a reference task in the same run, so no machine factor exists.'],
   crosses='Nothing.', errors=[],
-  notes='Finding: the flow contradicts K1.12 in the winner. Removed; E7 times its budget against the reference task.')
+  notes='Finding: the flow contradicts K1.12 in the winner. Removed; E9 times the reference task with and without SE (`se bench`, Gate 5 answers).')
 
 # --- between elements ----------------------------------------------------------------------
 c('C13', name='Project mode', owner='E2 Session and state',
@@ -116,7 +116,7 @@ c('C14', name='House rules', owner='E3 Guidance',
   standard='AGENTS.md (agents.md, as both harnesses read it)',
   notes='Finding: 5.5 moved K2.7 and K2.13 to E3, but the flow still left E2. E3 owns it; the flow direction is reversed.')
 c('C15', name='Step context', owner='E3 Guidance',
-  users=['E4 Registry and CLI'],
+  users=['E2 Session and state', 'E4 Registry and CLI'],
   flows=['step-context'],
   uses=['step_context("6.1")  ->  {"skills": ["interfaces"], "rules": ["des-004"], "tools": ["iface list", "iface check"], "template": "contract"}'],
   crosses='For one step: the guidance names, the rules, the tool names and the scaffold template. Names only; the harness loads the text.',
@@ -131,19 +131,20 @@ c('C16', name='Step done', owner='E2 Session and state',
 c('C17', name='Check a change', owner='E6 Checks',
   users=['E4 Registry and CLI', 'E8 Land and release'],
   flows=['step-output'],
-  uses=['se check ch6/contracts.json  ->  "2 findings: doc-003 warn (line 4), des-004 refuse (C12 has no users); remedy: ..."',
+  uses=['se check ch6/contracts.json  ->  "2 findings: doc-003 warning (line 4), des-004 error (C12 has no users); remedy: ..."',
         'se check --changed  ->  checks every file changed since the last checkpoint'],
   crosses='Paths in; findings out (C05). Same input, same findings.',
   errors=['A path outside the repository -> refused'])
 c('C18', name='Land a change', owner='E8 Land and release',
   users=['E4 Registry and CLI', 'E9 Learning', 'The person'],
   flows=['land-q', 'landing', 'overhaul-due'],
-  uses=['se land  ->  "landed a1b2c3 on main: checks 0 refuse, tests 34/34 (selected), findings 3 -> 2"',
-        'se land  ->  "refused: 1 refuse finding (tst-002 in x/y.py:12); remedy: add a test for f"',
+  uses=['se land  ->  "landed a1b2c3 on main: checks 0 error, tests 34/34 (selected), findings 3 -> 2"',
+        'se land  ->  "refused: 1 error finding (tst-002 in x/y.py:12); remedy: add a test for f"',
         'E9 reads the landing record from the merge commit trailers (`SE-Landing: 41`) and counts: a retro after every 20th landing (F22), an overhaul after every third retro (F25)'],
   crosses='The request to land the work branch; the answer is the landing (merge commit on the default branch) or the refusal with its findings.',
   errors=['Behind the default branch -> merge locally first, then check the merged tree (K7.4)',
-          'Push with --no-verify -> refused by the pre-push hook (A8; the hook cannot refuse it in every case, see RAID A8)'],
+          'An error or critical finding open -> refused (F26)',
+          'Push with --no-verify -> git skips the pre-push hook, so the hook guard refuses the command before it runs (C29, E6; A8)'],
   standard='Git pre-push hook through lefthook 1.x')
 c('C19', name='Select and run tests', owner='E7 Test selection',
   users=['E4 Registry and CLI', 'E8 Land and release'],
@@ -201,7 +202,7 @@ c('C25', name='Session start (harness)', owner='E2 Session and state', users=[],
   standard='Claude Code SessionStart hook; Copilot sessionStart hook')
 c('C26', name='Push (remote)', owner='E2 Session and state', users=[],
   flows=['remote-repo'],
-  uses=['git push after each checkpoint, when a remote exists'],
+  uses=['git push at every gate (F5), when a remote exists'],
   crosses='The work branch.', errors=['Push refused -> the checkpoint stays local; `se state` shows "not pushed"'],
   standard='Git')
 c('C27', name='Ask and explain guidance (person)', owner='E3 Guidance', users=['The person'],
@@ -222,11 +223,13 @@ c('C28', name='Command line (person and agent)', owner='E4 Registry and CLI', us
 c('C29', name='Guard the agent\'s actions (harness)', owner='E6 Checks', users=[],
   flows=['agent-action', 'agent-notice'],
   uses=['Before a tool call: allow, or refuse with the rule and the remedy, in at most 0.2 s',
+        'git push --no-verify  ->  "refused: --no-verify skips the landing checks (A8); remedy: se land"',
+        'python tools/gen.py  ->  allowed; op log: "unguarded: python, the guard cannot see what it writes" (refused in a foreign project)',
         'After a tool call: findings on the changed file, passed to the agent'],
   crosses='The tool call the agent is about to make; allow or refuse, and findings.',
   errors=['Payload in an unknown dialect -> allow and log "unknown hook payload" (a guard that blocks all work is worse)'],
   standard='Claude Code PreToolUse and PostToolUse hooks; Copilot preToolUse and postToolUse hooks; the harness OS sandbox settings (K5.21)',
-  notes='One adapter per harness dialect over the same checks (Gate 5).')
+  notes='One adapter per harness dialect over the same checks (Gate 5). Gate 6: a command the guard cannot read is unguarded (logged in an SE project, refused in a foreign one); `--no-verify` moved here from C18.')
 c('C30', name='Rules and trace (person)', owner='E6 Checks', users=['The person'],
   flows=['switch-q', 'trace'],
   uses=['se rule off doc-003 --reason "..."  ->  confirm, then C04',
@@ -237,7 +240,9 @@ c('C30', name='Rules and trace (person)', owner='E6 Checks', users=['The person'
 c('C31', name='Learn: retro, overhaul, proposals (person, harness)', owner='E9 Learning', users=['The person'],
   flows=['accept', 'agent-log', 'overhaul', 'retro', 'tool-proposal'],
   uses=['se retro  ->  "retro 12: 3 repeated sequences, 1 tool proposal, 2 rules to switch off; accept each? [y/N]"',
-        'An accepted proposal  ->  an issue in SE\'s own repository, never a change to the installation'],
+        'An accepted proposal  ->  a proposal file in docs/retros/, then built as a component in the project through the normal steps (F24); SE sends nothing to its own repository (Q8)',
+        'se bench  ->  "overhead per use (limit): hook <t> s (0.2), checkpoint <t> s (1), Vale <t> s (1), trace <t> s (2)"; no agent, on each change',
+        'se bench --agent  ->  "reference task with SE: <n> % of the plain agent\'s time (limit 80 %, Q1)"; at gates and releases only'],
   crosses='The harness transcripts and usage files in; a retro report, an overhaul list and proposals out; the person\'s yes in.',
   errors=['No transcripts found -> "no session logs; check the Copilot OpenTelemetry file setting"'],
   standard='Claude Code transcript JSONL (read by ccusage); Copilot OpenTelemetry file export')
@@ -245,7 +250,7 @@ c('C32', name='Release (person, remote)', owner='E8 Land and release', users=['T
   flows=['release-q', 'release-ok', 'release-report', 'tag'],
   uses=['se release  ->  "7.3.0 (minor): 12 landings; passes: all checks; off: doc-003 (reason ...); high risks: R8. Tag? [y/N]"'],
   crosses='The request, the report, the confirmation; a tag with the switched-off rules in its record (K7.8).',
-  errors=['A refuse finding open -> no release, with the finding'],
+  errors=['An open warning, error or critical finding -> no tag, with the finding (F16)'],
   standard='Semantic Versioning 2.0; Conventional Commits 1.0 through cocogitto')
 
 json.dump({'contracts': C}, open('ch6/contracts.json', 'w'), indent=1, ensure_ascii=False)
