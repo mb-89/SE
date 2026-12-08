@@ -86,7 +86,7 @@ func set(x sio.IO, schema Schema, chat, source, op string, args []string) cli.An
 	}
 	switch {
 	case err != nil && schema[key] == nil:
-		return cli.Refuse(err.Error(), "/se-config set "+schema.closest(key)[0]+" "+text)
+		return cli.Refuse(err.Error(), schema.nearest(key, text))
 	case err != nil:
 		return cli.Refuse(err.Error(), usage)
 	case project && reason == "":
@@ -241,7 +241,11 @@ func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 	in := Read(x, schema, ev.Chat)
 	var found []api.Finding
 	if mode == "SE" {
-		details := []string{"se_version=" + Version, "harness=" + ev.Dialect}
+		v := x.Harness.Version(x.Env)
+		if v == "" {
+			v = "unknown"
+		}
+		details := []string{"se_version=" + Version, "harness=" + ev.Dialect, "harness_version=" + v}
 		if ev.Transcript != "" {
 			details = append(details, learn.TranscriptDetail(ev.Transcript))
 		}

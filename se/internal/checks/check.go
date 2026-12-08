@@ -65,7 +65,7 @@ func After(x sio.IO, ev sio.Event) cli.Answer {
 }
 
 // prose runs Vale on the person's Markdown file in the chat. Built so far: up to running Vale; when Vale does not
-// run, the finding se-001 at its level in force (CR-6 E3). Only an SE project keeps the finding (C13).
+// run, the finding se-001 at the level of toolLevel (CR-6 E3). Only an SE project keeps the finding (C13).
 func prose(x sio.IO, chat, p string) cli.Answer {
 	_, err := x.Programs.Run("vale", []string{"--output=JSON", p}, "")
 	if err == nil {
@@ -74,7 +74,7 @@ func prose(x sio.IO, chat, p string) cli.Answer {
 	f := Finding{Rule: toolRule, Path: p, Cause: "vale did not run (" + err.Error() + ")", Remedy: "se install --repair"}
 	found := []Finding{}
 	in := state.Read(x, Settings(), chat)
-	if severity, on := level(in, f.Rule, ""); on {
+	if severity, on := toolLevel(in, "vale"); on {
 		f.Severity = severity
 		found = append(found, f)
 	}
@@ -84,6 +84,34 @@ func prose(x sio.IO, chat, p string) cli.Answer {
 		}
 	}
 	return in.Tell(cli.Result(summary(found)))
+}
+
+// served gives the rules a check tool serves: Vale serves the prose rules (F32).
+func served(tool string) []string {
+	if tool == "vale" {
+		return []string{"doc-003"}
+	}
+	return nil
+}
+
+// toolLevel gives the severity of se-001 for a check tool that did not run (C05, CR-6 E3): the level the person set
+// for se-001, else the strictest level in force of the rules the tool serves; false when se-001 is off or the tool
+// serves no rule that is on.
+func toolLevel(in state.Layers, tool string) (string, bool) {
+	severity, on := level(in, toolRule, "")
+	if v, _ := in.Get("rule." + toolRule + ".level"); !on || v.Scope != "default" {
+		return severity, on
+	}
+	strictest := len(severities)
+	for _, id := range served(tool) {
+		if s, on := level(in, id, ""); on && slices.Contains(severities, s) {
+			strictest = min(strictest, slices.Index(severities, s))
+		}
+	}
+	if strictest == len(severities) {
+		return "", false
+	}
+	return severities[strictest], true
 }
 
 // rule is a check of one kind of file. Its level in force comes from C04.
@@ -107,7 +135,7 @@ const FailRule = "se-006"
 
 // levels are the default levels of the rules (C04); fileRules holds the checks built so far. E6 declares SE's own
 // rules too (C05, CR-6 E3): se-001 a check tool did not run (the strictest rule it serves: Vale serves the prose
-// rules, warnings for now, F32); se-002 a stored file without its format line (C41); se-003 the op log not written
+// rules, warnings for now, F32: toolLevel); se-002 a stored file without its format line (C41); se-003 the op log not written
 // (C06); se-004 a settings layer changed outside se config (critical; warning when committed, C04); se-005 a
 // trailer names an unknown step (C42); se-006 SE failed (C43 use 4). A person's level replaces the reporter's
 // severity.

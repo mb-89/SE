@@ -136,6 +136,15 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 			}
 		}
 	})
+	t.Run("version: the Claude Code version its hooks get, else none", func(t *testing.T) {
+		h := make(t).h
+		if v := h.Version(map[string]string{"CLAUDE_CODE_VERSION": "2.1.3"}); v != "2.1.3" {
+			t.Fatalf("got %q", v)
+		}
+		if v := h.Version(nil); v != "" {
+			t.Fatalf("unset: %q", v)
+		}
+	})
 	t.Run("transcript", func(t *testing.T) {
 		r := make(t)
 		r.transcript("c1", []string{`{"type":"user"}`, `{"type":"assistant"}`})

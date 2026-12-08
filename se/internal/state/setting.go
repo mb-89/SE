@@ -159,6 +159,18 @@ func (s Schema) unknown(key string) error {
 	return fmt.Errorf("no setting %s; closest: %s", key, strings.Join(s.closest(key), " or "))
 }
 
+// nearest is the remedy of an unknown key with the value text (C43, F33): the whole command when one reading is
+// certain (one closest key, which takes the value), else the closest keys.
+func (s Schema) nearest(key, text string) string {
+	near := s.closest(key)
+	if len(near) == 1 {
+		if _, err := s.parse(near[0], text); err == nil {
+			return "/se-config set " + near[0] + " " + text
+		}
+	}
+	return "use " + strings.Join(near, " or ")
+}
+
 // closest gives the keys nearest to name: the keys that start or end with name as dotted parts, else the keys
 // with a dotted start (the whole key included) at the smallest edit distance.
 func (s Schema) closest(name string) []string {

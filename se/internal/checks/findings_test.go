@@ -238,3 +238,27 @@ func TestAfterAbsolutePath(t *testing.T) {
 		t.Fatalf("outside: %+v", a)
 	}
 }
+
+// CR-6 E3 (C05): se-001, a check tool that did not run, has the severity of the strictest rule in force that the
+// tool serves (Vale: the prose rules), unless the person set rule.se-001.level.
+func TestToolRuleSeverity(t *testing.T) {
+	for settings, want := range map[string]string{
+		"":                               "se-001 warning",
+		"rule.doc-003.level = \"error\"": "se-001 error",
+		"rule.doc-003.level = \"error\"\nrule.se-001.level = \"info\"": "se-001 info",
+		"rule.doc-003.on = false": "0 findings",
+	} {
+		tree := files.NewFake(files.Rules{Owners: files.Default()})
+		g := git.NewFake(tree)
+		g.Init("main")
+		_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\n"+settings+"\n"))
+		_ = tree.Seed("docs/a.md", []byte("# A\n"))
+		if _, err := g.CommitAll("settings\n\nSE-Setting: x=y", false); err != nil {
+			t.Fatal(err)
+		}
+		x := sio.IO{Files: tree, Git: g, Programs: programs.NewFake(), Harness: harness.NewFake(nil), Env: map[string]string{}}
+		if a := Check(x, []string{"docs/a.md"}); !strings.Contains(a.Result, want) {
+			t.Errorf("%q: %+v", settings, a)
+		}
+	}
+}
