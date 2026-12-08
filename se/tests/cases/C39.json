@@ -1,0 +1,114 @@
+[
+ {
+  "id": "C39.u1",
+  "source": "C39 use 1",
+  "text": "harness.event(stdin)  ->  Event{kind: \"typed-command\", chat: \"f933..\", name: \"se-config\", args: \"set rule.tst-002.level warning\"}   (Claude Code UserPromptExpansion; Copilot userPromptSubmitted)",
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E10"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C39.u2",
+  "source": "C39 use 2",
+  "text": "harness.answer(Refuse{reason, remedy})  ->  exit 2 and the reason on stderr (Claude Code); the Copilot dialect's deny output",
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E10"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C39.u3",
+  "source": "C39 use 3",
+  "text": "harness.transcript(chat)  ->  the chat's entries (E2 rebuilds a chat file, E9 mines the log)",
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E10"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C39.u4",
+  "source": "C39 use 4",
+  "text": "harness.write_settings(...)  ->  only after the person confirms (E1, Q16)",
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E10"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C39.u5",
+  "source": "C39 use 5",
+  "text": "Fake: the events recorded in wave 0 (`se/tests/events/`), one file per dialect and event",
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E10"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C39.e1",
+  "source": "C39 error 1",
+  "text": "Payload in an unknown dialect -> allow, and log \"unknown hook payload\" (C29)",
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E10"
+  ],
+  "kind": "hook",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C39.e2",
+  "source": "C39 error 2",
+  "text": "No transcript for the chat -> \"no session log; check the harness log setting\" (C31)",
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E10"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ }
+]

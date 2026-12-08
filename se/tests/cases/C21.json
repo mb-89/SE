@@ -44,22 +44,68 @@
  {
   "id": "C21.u3",
   "source": "C21 use 3",
-  "text": "se uninstall  ->  \"removed SE; your project files are unchanged\"",
+  "text": "RUNME --remove vale  ->  \"removed vale; used by: E6 Checks (prose rules now report a critical finding)\"",
   "level": "contract",
   "reqs": [
-   "F17"
+   "F1",
+   "F17",
+   "F3",
+   "Q17",
+   "Q4"
   ],
   "needs": [
-   "E1",
-   "E4"
+   "E1"
   ],
-  "kind": "cli",
+  "kind": "api",
   "wave": null,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "note": "Demonstration on Linux and Windows: a person runs se uninstall and checks the report, that nothing of SE remains, and that the project files are unchanged."
+  "status": "draft"
+ },
+ {
+  "id": "C21.u4",
+  "source": "C21 use 4",
+  "text": "RUNME --uninstall  ->  \"removed every SE component; left: RUNME and folders in use; your project files are unchanged\"",
+  "level": "contract",
+  "reqs": [
+   "F1",
+   "F17",
+   "F3",
+   "Q17",
+   "Q4"
+  ],
+  "needs": [
+   "E1"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C21.u5",
+  "source": "C21 use 5",
+  "text": "Each long operation prints a progress line at least once a minute (Q15)",
+  "level": "contract",
+  "reqs": [
+   "F1",
+   "F17",
+   "F3",
+   "Q17",
+   "Q4"
+  ],
+  "needs": [
+   "E1"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
  },
  {
   "id": "C21.e1",

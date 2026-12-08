@@ -154,21 +154,19 @@
  {
   "id": "C19.e1",
   "source": "C19 error 1",
-  "text": "A language with no selector -> run all its tests and warn \"no selector for <lang>\"",
+  "text": "A language with no selector -> none of its tests is affected (F29: in doubt, not affected); warn \"no selector for <lang>: its tests run in the release suite\" (R4)",
   "level": "contract",
   "reqs": [
    "F29"
   ],
   "needs": [
-   "E7",
-   "E4"
+   "E7"
   ],
-  "kind": "cli",
+  "kind": "api",
   "wave": null,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "note": "Underspecified: how E7 finds and runs the tests of a language with no selector, and the language name in \"no selector for <lang>\", are not fixed."
+  "status": "draft"
  }
 ]

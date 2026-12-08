@@ -247,7 +247,7 @@
  {
   "id": "E6.b7",
   "source": "E6 behaviour 7",
-  "text": "a prose file changed -> Vale in the background, warnings as findings (F32)",
+  "text": "a prose file changed -> Vale and the word rules in the background; each break at its rule's severity, warning for now (F32)",
   "level": "element",
   "reqs": [
    "F32"
@@ -255,79 +255,109 @@
   "needs": [
    "E6"
   ],
-  "kind": "hook",
+  "kind": "api",
   "wave": null,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "note": "Demonstration (F32): the Vale styles for the prose rules are not fixed; a person changes a document that breaks each rule and checks a warning finding for each, made in the background."
+  "status": "draft"
  },
  {
   "id": "E6.b8",
   "source": "E6 behaviour 8",
-  "text": "error findings or findings above the baseline -> landing refused (C18)",
+  "text": "an error or critical finding open -> landing refused (C18); warnings are read only at release",
   "level": "element",
   "reqs": [
-   "F26"
+   "F10",
+   "F14",
+   "F28",
+   "F31",
+   "F32",
+   "F38",
+   "F8",
+   "Q16",
+   "Q2",
+   "Q3",
+   "Q5"
   ],
   "needs": [
-   "E8",
-   "E2",
-   "E4",
-   "E6",
-   "E7"
+   "E6"
   ],
-  "kind": "cli",
+  "kind": "api",
   "wave": null,
-  "setup": [
-   {
-    "se_project": {}
-   },
-   {
-    "sh": "git checkout -q -b work"
-   },
-   {
-    "file": {
-     "path": "notes/a.md",
-     "text": "A note.\n"
-    }
-   },
-   {
-    "commit": "work: add a note"
-   },
-   {
-    "file": {
-     "path": "ch6/contracts.json",
-     "text": "{\n \"contracts\": {\n  \"C12\": {\n   \"name\": \"Machine performance factor\",\n   \"owner\": \"E1 Installer\",\n   \"users\": [],\n   \"uses\": [],\n   \"errors\": []\n  }\n }\n}\n"
-    }
-   },
-   {
-    "commit": "work: contracts"
-   }
-  ],
-  "run": {
-   "steps": [
-    {
-     "cmd": "se check ch6/contracts.json"
-    },
-    {
-     "cmd": "se land"
-    }
-   ]
-  },
-  "want": {
-   "stderr_contains": [
-    "refused",
-    "des-004"
-   ]
-  },
-  "status": "ready",
-  "note": "The error finding is open when the landing starts. Assumes des-004 flags a contract with an empty users list, as the C17 example shows (\"C12 has no users\"). Refusal assumed on stderr."
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
  },
  {
   "id": "E6.b9",
   "source": "E6 behaviour 9",
+  "text": "a direct test command (`go test`, `pytest`) -> warn or refuse as `step.test.manual` sets, naming `se test` (F28, F29)",
+  "level": "element",
+  "reqs": [
+   "F28",
+   "F29"
+  ],
+  "needs": [
+   "E6"
+  ],
+  "kind": "cli",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "E6.b10",
+  "source": "E6 behaviour 10",
+  "text": "`rule.all.on = false` -> every check silent; logged once (F11)",
+  "level": "element",
+  "reqs": [
+   "F11"
+  ],
+  "needs": [
+   "E6"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "E6.b11",
+  "source": "E6 behaviour 11",
+  "text": "each refusal -> logged with its rule (the retro counts false refusals)",
+  "level": "element",
+  "reqs": [
+   "F10",
+   "F14",
+   "F28",
+   "F31",
+   "F32",
+   "F38",
+   "F8",
+   "Q16",
+   "Q2",
+   "Q3",
+   "Q5"
+  ],
+  "needs": [
+   "E6"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "E6.b12",
+  "source": "E6 behaviour 12",
   "text": "a rule set off or lower in C04 -> the check stays silent or reports at that level",
   "level": "element",
   "reqs": [
@@ -370,5 +400,23 @@
   },
   "status": "ready",
   "note": "The project lowers the rule; the check reports at that level. Assumes des-004 flags a contract with an empty users list, as the C17 example shows (\"C12 has no users\")."
+ },
+ {
+  "id": "E6.b13",
+  "source": "E6 behaviour 13",
+  "text": "an entry of a module's block list used outside that module -> error finding naming the module that owns it (F38)",
+  "level": "element",
+  "reqs": [
+   "F38"
+  ],
+  "needs": [
+   "E6"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
  }
 ]

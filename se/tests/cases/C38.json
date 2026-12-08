@@ -1,0 +1,98 @@
+[
+ {
+  "id": "C38.u1",
+  "source": "C38 use 1",
+  "text": "programs.run(\"vale\", [\"--output=JSON\", \"ch6/chapter6.md\"])  ->  exit 0, stdout JSON",
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E10"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C38.u2",
+  "source": "C38 use 2",
+  "text": "programs.run(\"pytest\", [\"--testmon\", \"-q\"])  ->  exit, stdout, stderr",
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E10"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C38.u3",
+  "source": "C38 use 3",
+  "text": "One adapter per program: apm, winget, apt, vale, contextgit, pytest (testmon), go, jest, lefthook, git-cliff",
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E10"
+  ],
+  "kind": "hook",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C38.u4",
+  "source": "C38 use 4",
+  "text": "Fake: a table of taught commands and their answers; a command nobody taught fails with \"not taught: <command>\"",
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E10"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C38.e1",
+  "source": "C38 error 1",
+  "text": "Program missing -> \"vale is not installed; run se install --repair\"",
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E10"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C38.e2",
+  "source": "C38 error 2",
+  "text": "A program not on the list -> refused: a new program is a new adapter in E10",
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E10"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ }
+]

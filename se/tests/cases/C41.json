@@ -1,0 +1,82 @@
+[
+ {
+  "id": "C41.u1",
+  "source": "C41 use 1",
+  "text": "Every file SE writes names its format and version: a TOML key `format = \"settings/1\"`, a JSON field `\"format\": \"findings/1\"`, a Markdown frontmatter line `format: change/1`, or a first line `# format: op-log/1`",
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E2"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C41.u2",
+  "source": "C41 use 2",
+  "text": "A reader meets a newer major -> refused: \"findings/2 is newer than this SE reads; run RUNME --upgrade\"; an older major -> read as it is, or a named gap (Q6)",
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E2"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C41.u3",
+  "source": "C41 use 3",
+  "text": "`.gitignore` written by E2 at the project start lists the machine-local files",
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E2"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C41.e1",
+  "source": "C41 error 1",
+  "text": "A file without a format line where one is required -> error finding naming the format",
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E2"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C41.e2",
+  "source": "C41 error 2",
+  "text": "Two owners for one path -> error at the iface check (6.1)",
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E2"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ }
+]

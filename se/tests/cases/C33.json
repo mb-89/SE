@@ -42,44 +42,22 @@
  {
   "id": "C33.u2",
   "source": "C33 use 2",
-  "text": "In the chat: /se-config set rule.doc-003 off --project --reason \"half-built\"  ->  \"set for the project; committed; logged\"",
+  "text": "In the chat: /se-config set rule.doc-003.on false --project --reason \"half-built\"  ->  \"set for the project; committed; logged\"",
   "level": "contract",
   "reqs": [
-   "F11"
+   "F11",
+   "F12",
+   "F36"
   ],
   "needs": [
-   "E2",
-   "E4",
-   "E6",
-   "E9"
+   "E2"
   ],
-  "kind": "prompt",
+  "kind": "api",
   "wave": null,
-  "setup": [
-   {
-    "se_project": {}
-   },
-   {
-    "chat": "c1"
-   }
-  ],
-  "run": {
-   "prompt": "/se-config set rule.doc-003 off --project --reason \"half-built\""
-  },
-  "want": {
-   "stdout_contains": [
-    "set for the project; committed; logged"
-   ],
-   "files": {
-    "se.toml": "doc-003",
-    ".se/op.log": "doc-003"
-   },
-   "git_log_contains": [
-    "half-built"
-   ]
-  },
-  "status": "ready",
-  "note": "The commit form of who, when and why is not fixed: the case checks the reason."
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
  },
  {
   "id": "C33.u3",
@@ -136,50 +114,22 @@
  {
   "id": "C33.u4",
   "source": "C33 use 4",
-  "text": "Session start  ->  \"project settings changed: rule doc-003 off (since 3 Dec, by the person: reason ...)\"",
+  "text": "Session start  ->  \"project settings changed: rule.doc-003.on = false (since 3 Dec, by the person: reason ...)\"",
   "level": "contract",
   "reqs": [
+   "F11",
+   "F12",
    "F36"
   ],
   "needs": [
-   "E2",
-   "E4",
-   "E6",
-   "E9"
+   "E2"
   ],
-  "kind": "hook",
+  "kind": "api",
   "wave": null,
-  "setup": [
-   {
-    "se_project": {}
-   },
-   {
-    "chat": "c1"
-   }
-  ],
-  "run": {
-   "steps": [
-    {
-     "prompt": "/se-config set rule.doc-003 off --project --reason \"half-built\""
-    },
-    {
-     "hook": "SessionStart",
-     "event": {
-      "session_id": "c1",
-      "hook_event_name": "SessionStart",
-      "source": "startup"
-     }
-    }
-   ]
-  },
-  "want": {
-   "stdout_contains": [
-    "project settings changed: rule doc-003 off",
-    "half-built"
-   ]
-  },
-  "status": "ready",
-  "note": "The date and the person in the line are not checked."
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
  },
  {
   "id": "C33.e1",

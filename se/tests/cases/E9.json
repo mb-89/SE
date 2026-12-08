@@ -21,22 +21,20 @@
  {
   "id": "E9.b2",
   "source": "E9 behaviour 2",
-  "text": "20th landing -> retro report (F22)",
+  "text": "every `learn.retro_every`-th landing (default 20) -> retro report (F22): leftover worktrees and branches removed, RAID conditions with code run, debts with their repayment, refusals counted and sampled, \"Anything else?\" last",
   "level": "element",
   "reqs": [
    "F22"
   ],
   "needs": [
-   "E9",
-   "E8"
+   "E9"
   ],
-  "kind": "cli",
+  "kind": "api",
   "wave": null,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "note": "Underspecified: what starts the retro after the 20th landing (the landing, the next session start or the next-step proposal) is not fixed, and the transcript location is not fixed (C31.u1)."
+  "status": "draft"
  },
  {
   "id": "E9.b3",

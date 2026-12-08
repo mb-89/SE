@@ -62,6 +62,25 @@
  {
   "id": "C29.u3",
   "source": "C29 use 3",
+  "text": "git -c core.hooksPath=<dir> push  ->  the same refusal: it also skips the pre-push hook (wave 0)",
+  "level": "contract",
+  "reqs": [
+   "F12",
+   "F28"
+  ],
+  "needs": [
+   "E6"
+  ],
+  "kind": "hook",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C29.u4",
+  "source": "C29 use 4",
   "text": "python tools/gen.py  ->  allowed; op log: \"unguarded: python, the guard cannot see what it writes\" (refused in a foreign project)",
   "level": "contract",
   "reqs": [],
@@ -99,8 +118,27 @@
   "status": "ready"
  },
  {
-  "id": "C29.u4",
-  "source": "C29 use 4",
+  "id": "C29.u5",
+  "source": "C29 use 5",
+  "text": "go test ./...  ->  as `step.test.manual` sets: allowed with a warning naming `se test`, or refused naming it (F28, F29); the map of replaced commands is data in `checks/` (`go test`, `pytest`, `npx jest` -> `se test`; `git push` to the default branch -> `se land`)",
+  "level": "contract",
+  "reqs": [
+   "F12",
+   "F28"
+  ],
+  "needs": [
+   "E6"
+  ],
+  "kind": "cli",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C29.u6",
+  "source": "C29 use 6",
   "text": "After a tool call: findings on the changed file, passed to the agent",
   "level": "contract",
   "reqs": [
@@ -149,6 +187,25 @@
   },
   "status": "ready",
   "note": "Assumes the findings go to the agent on stdout (additional context); the form is not fixed by the contract. Assumes des-004 flags a contract with an empty users list, as the C17 example shows (\"C12 has no users\")."
+ },
+ {
+  "id": "C29.u7",
+  "source": "C29 use 7",
+  "text": "Each refusal is logged with its rule, so the retro can count the false ones (C31)",
+  "level": "contract",
+  "reqs": [
+   "F12",
+   "F28"
+  ],
+  "needs": [
+   "E6"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
  },
  {
   "id": "C29.e1",
