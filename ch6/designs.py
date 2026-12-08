@@ -1,0 +1,133 @@
+#!/usr/bin/env python3
+"""6.2 element designs for SE itself, as data. Run to write ch6/designs.json.
+depth: full (a decision that is expensive to change after the build) or thin.
+Every design: offers, uses (contract ids from ch6/contracts.json), owns (paths; no two owners),
+constraints, not_done, covers (each allocated requirement: how, or 'gap: ...').
+Full designs add: principle, behaviour, alternatives, evidence (a cheap iteration in ch6/evidence/)."""
+import json
+D = {}
+GO = 'Go, inside the one `se` binary (Gate 5: Go for fixed tools)'
+
+D['E1 Installer'] = dict(depth='thin', why_depth='Wraps a bought part (APM) and the system package managers; no own algorithm.',
+  offers=['C01', 'C12', 'C21', 'C22', 'C23'], uses=['C02', 'C13'],
+  owns=['apm.yml', 'apm.lock', 'install/'],
+  constraints=['Medium: the APM manifest plus a short install script per OS (winget on Windows, apt on Linux); `se install`, `se upgrade`, `se uninstall` in ' + GO,
+               'Budget (Q2): dependencies 3 min, APM install and register 1 min, reserve 1 min',
+               'Bought part: APM 0.39.4 (DEC2 tripwire: manifest change or lost hook output for one harness)',
+               'Sources: only the allowlist of C22 (Q7)',
+               'Writes harness settings only after the person confirms (Q16)',
+               'Sets or checks the subagent spawn depth (3) in both harnesses (A12)'],
+  not_done=['Does not write the project state or the configuration (E2, E6)', 'Does not change the installation from a retro (E9 proposes; a release delivers)', 'Measures no machine factor (K1.12; C12 removed)'],
+  covers={'F1': 'C21 install line; dependencies by winget or apt, then APM, then a session start hint', 'F3': 'C21 upgrade: skip, install, upgrade after confirm', 'F17': 'C21 uninstall: APM uninstall plus the OS packages SE alone installed',
+          'F18': 'C01 the lock holds the SE version; `se version`', 'F20': 'gap: K1.12 drops the machine factor (Gate 5 point 6); decide F20 in chapter 3',
+          'IF1': 'C23 APM targets claude and copilot', 'IF2': 'winget and apt in the install script', 'Q12': 'constraint: the install script and `se` run on Windows 11 and Ubuntu LTS',
+          'Q16': 'confirm before writing harness settings', 'Q6': 'C21 upgrade keeps each project on its pinned SE version until the person upgrades it', 'Q7': 'C22 allowlist and lock hashes',
+          'Q2': 'budget split above', 'Q13': 'C23: one manifest, both harness formats', 'Q4': 'C21: one README line per OS', 'Q8': 'the installer sends nothing; no telemetry setting is written'})
+
+D['E2 Session and state'] = dict(depth='full', why_depth='Where state lives and how a session resumes is expensive to change once projects carry it in their history.',
+  offers=['C02', 'C03', 'C13', 'C16', 'C24', 'C25', 'C26'], uses=['C01', 'C14', 'C15'],
+  owns=['process/', '.se/project'],
+  constraints=['Medium: ' + GO + '; the process model is a data file in `process/`',
+               'Budget: checkpoint commit 1 s (Q1); read state and the process model 5 s (Q2 next step)',
+               'Every write asks C13 first; in a foreign project E2 commits nothing (R5)'],
+  not_done=['Does not choose guidance (E3)', 'Does not run steps (E4)', 'Does not land on the default branch (E8)'],
+  principle='No state file. Each step ends with a checkpoint commit carrying `SE-Step:` and `SE-Version:` trailers. State = the set of steps with a trailer. The next step = the first step in the process model whose inputs are all done. A step is open when files in its owned paths changed after the last checkpoint: that is the resume point after a crash, a compaction or a clear. Before a compaction (the harness PreCompact hook) E2 writes a handover note and checkpoints it.',
+  behaviour=['session start -> mode, state, next step in at most 5 s (C25)', '"what next?" -> one proposal, or "done" when nothing is ready (F7)',
+             'crash in a step -> resume on that step with its changed files listed', 'a repeatable step (notes) can be done again; it never blocks the order',
+             'foreign project -> state from nothing, no commits, house rules first (F13)', 'push refused -> checkpoint stays local, `se state` says "not pushed"'],
+  alternatives=['A state file (K2.4): faster to read, but it drifts from the history; kept as the DEC3 fallback (a derived view).',
+                'Next step chosen by the agent: rejected by K2.12; the agent guesses where the model knows.'],
+  evidence={'file': 'ch6/evidence/e2_state.py', 'result': 'Iteration 1 (first step in model order not done) proposed a step whose inputs were not done; iteration 2 uses inputs-done order and finds the open step from changed owned files. State after 300 commits: 0.012 s (budget 5 s). Learned: the process model needs repeatable steps.'},
+  covers={'F1': 'C24 starts the session after the install', 'F2': 'C24 identity', 'F4': 'C02 creates the repository for a new problem', 'F5': 'checkpoint per step, handover before compaction, push at every gate (C26)',
+          'F6': 'C25 session start reads state and the last handover', 'F7': 'C03 next step from the process model', 'F13': 'C13 foreign mode; C14 house rules first',
+          'F14': 'C13 mode tells E6 not to run monitors without the marker', 'F19': 'C24 dispatcher session answers within 1 minute while workers run',
+          'Q1': 'checkpoint 1 s', 'Q2': 'state and model 5 s', 'Q3': 'C13 one owner of the mode; every writer asks it'})
+
+D['E3 Guidance'] = dict(depth='thin', why_depth='The guidance format is fixed by DEC4 and by standards (Agent Skills, AGENTS.md, MADR); E3 holds files and a small load ledger.',
+  offers=['C07', 'C08', 'C14', 'C15', 'C27'], uses=['C01', 'C03', 'C04', 'C13'],
+  owns=['skills/', 'rules/', 'AGENTS.md', 'docs/decisions/', '.se/corrections.toml', '.se/load-ledger'],
+  constraints=['Medium: Markdown with frontmatter (why, source); `se explain`, `se decide`, `se correct` in ' + GO,
+               'Budget: load the step guidance 5 s (Q1, Q2)', 'Format: Agent Skills, AGENTS.md, MADR 4.0; no harness-specific text in a note (Q13 fitness test)',
+               'Load ledger from the Claude Code InstructionsLoaded hook and the VS Code Diagnostics view; where neither exists, from C15 (what the step asked for)'],
+  not_done=['Does not enforce a rule (E6 does; E3 proposes the check for a correction)', 'Does not decide the next step (E2)'],
+  covers={'F8': 'C15 only the step\'s guidance and tools; questions instead of assumptions (C27)', 'F9': 'C27 `se explain` from the load ledger',
+          'F13': 'C14 house rules over own guidance in a foreign project', 'Q1': 'on-demand skills', 'Q2': '5 s load', 'Q13': 'standard formats only'})
+
+D['E4 Registry and CLI'] = dict(depth='full', why_depth='The registry schema is what every component declares; changing it later touches every component.',
+  offers=['C28'], uses=['C01', 'C02', 'C03', 'C06', 'C07', 'C15', 'C16', 'C17', 'C18', 'C19', 'C20'],
+  owns=['registry/', 'cli/', 'justfile', 'templates/'],
+  constraints=['Medium: ' + GO + '; the registry is one manifest per component', 'Generated, never hand-written: the CLI, the task targets, one skill per tool group, the `se mcp` tool list',
+               'Progress at least once a minute from each long operation (Q15)', 'Each command logs one line through C06 (Q14)', 'Each tool states its purpose and the manual steps it replaces (C5)'],
+  not_done=['Does not do a step\'s work itself (the agent or a worker does; E5)', 'Does not check or test (E6, E7)'],
+  principle='A component declares name, kind (step or tool), group, help, inputs, outputs and needs. One generator writes the CLI, the task targets (steps as build targets), the skill index and the MCP tools from it. A step target reruns only when the hash of its input names and contents changed; a scaffold writes the frame of its outputs before the agent fills it.',
+  behaviour=['`se --list` -> every step and tool, one line each', '`se 6.1` with unchanged inputs -> "up to date"', 'a tool corrects input without doubt -> goes on and reports the correction (F33)',
+             'remove a component -> regenerate; the other commands are unchanged (Q17)', 'unknown command -> the closest names'],
+  alternatives=['Hand-written CLI and skills: rejected (K4.12); they drift from the components.', 'MCP-only tools (K4.4): dropped at 5.3; MCP schemas may load into every session. MCP stays one way in.'],
+  evidence={'file': 'ch6/evidence/e4_registry.py', 'result': 'One registry generated the CLI, task targets, skill index and MCP list; a step reran only on changed inputs. Iteration 1 missed a renamed input; iteration 2 hashes the input names too. Removing a component left the other CLI lines unchanged.'},
+  covers={'C2': 'the step runner lets the integrator do a step or hand it to E5', 'C5': 'each tool declares purpose and replaced manual steps', 'F33': 'tools correct input without doubt and report it',
+          'F34': 'every step and tool runs from the command line, without an agent', 'F8': 'C15 the step\'s tools only', 'IF3': 'scaffolds write Obsidian Markdown with standard links',
+          'Q1': 'frequent work as tools', 'Q15': 'progress lines', 'Q17': 'generated from the registry', 'Q5': 'C28 cause and remedy', 'Q14': 'C06 one line per command'})
+
+D['E5 Delegation'] = dict(depth='thin', why_depth='Wraps the harness subagent feature; the work order is a short template.',
+  offers=['C20'], uses=['C02'],
+  owns=['agents/'],
+  constraints=['Medium: agent definition files (Markdown) written to both harnesses by APM', 'Spawn depth 3 needed; refused before the start when lower (A12)',
+               'At most one integrator and under it one worker at a time (C3)', 'The worker reports progress at least once a minute where the harness allows it (Q15, R14)'],
+  not_done=['Does not choose the work (E4 writes the order)', 'Does not commit (E2)'],
+  covers={'C1': 'three tiers: SE agent, integrator, worker agent files', 'C2': 'the integrator does the step or starts a worker', 'C3': 'one at a time, checked before a spawn',
+          'C4': 'a fresh worker for work in another part of the project', 'Q15': 'progress where the harness allows it'})
+
+D['E6 Checks'] = dict(depth='full', why_depth='The write guard decides what an agent may do; a weak guard found after the build is the biggest risk (R8, Gate 5 point 1).',
+  offers=['C04', 'C05', 'C17', 'C29', 'C30'], uses=['C01', 'C06', 'C08', 'C13'],
+  owns=['checks/', 'hooks/', 'styles/', 'se.toml', '.se/findings.json'],
+  constraints=['Medium: ' + GO + '; one hook adapter per harness dialect', 'Budget: hook per tool call 0.2 s, Vale on a changed file 1 s, trace check 2 s (Q1); checks on a change 1 min (Q2 land)',
+               'Bought parts: Vale 3.x, contextgit (DEC6 tripwire: it cannot report what traces to nothing), the harness OS sandboxes', 'Severity changes only on the person\'s confirm (K5.9, F12)'],
+  not_done=['Does not land or refuse a landing itself (E8 asks it)', 'Does not keep corrections (E3); it turns them into checks'],
+  principle='Two lines of defence. First, the harness OS sandbox (K5.21) refuses writes outside the working folder wherever it exists; E1 writes its settings. Second, the hook path guard: it parses each shell command into simple commands, resolves variables set in the same line and known environment variables, and collects write targets (redirects, writing programs, sed -i, curl -o, git -C). A target outside the repository is refused; in a foreign project every write is refused. Targets it cannot see (an interpreter, an unknown variable) are allowed and logged as unguarded in an SE project, refused in a foreign one. Findings go to one file with a baseline that may only shrink.',
+  behaviour=['write outside the repository -> refuse, with the path and the remedy', 'foreign project -> refuse every write', 'interpreter command -> allow, log "unguarded" (the sandbox is the guard)',
+             'a prose file changed -> Vale in the background, warnings as findings (F32)', 'findings above the baseline -> landing refused (C18)', '`se rule off X` -> confirm, then config'],
+  alternatives=['Hook only (no sandbox): rejected at Gate 5; it cannot see inside interpreters, as the evidence shows.', 'Sandbox only: native Windows has none for Claude Code; the hook stays there.',
+                'Ask on every opaque command: rejected; it would ask on every `python x.py`.'],
+  evidence={'file': 'ch6/evidence/e6_guard.py', 'result': 'Iteration 1: 13 of 15 commands as expected (missed `ls;` and `$X/f`). Iteration 2: 17 of 17, with variables resolved and interpreters marked unguarded. 0.018 s per call including process start (budget 0.2 s). Learned: the hook cannot guard interpreters; the sandbox must.'},
+  covers={'F10': 'monitors in the background (hooks, Vale) without agent turns', 'F11': 'C30 switch off on request, with confirm', 'F12': 'only the person switches a rule off', 'F14': 'C13: no monitors without the marker',
+          'F28': 'a hand-started step a tool replaces -> warn or refuse per se.toml', 'F31': 'C30 trace through contextgit', 'F32': 'Vale on prose in the background', 'F8': 'records each finding',
+          'Q14': 'each finding logged through C06', 'Q1': 'budgets above', 'Q2': 'checks 1 min at landing', 'Q10': 'severity per rule in one config', 'Q3': 'foreign mode refuses every write', 'Q5': 'each finding names its remedy', 'Q16': 'sandbox first, hook guard second'})
+
+D['E7 Test selection'] = dict(depth='thin', why_depth='Selection is bought per language (testmon, Go, Jest); E7 is an adapter per language behind C19.',
+  offers=['C10', 'C19'], uses=['C04', 'C05', 'C02'],
+  owns=['testsel/', '.se/results/'],
+  constraints=['Medium: ' + GO + '; one adapter per language', 'Budget: selected tests 2 min at landing (Q2); SE\'s own suite: 13 s per element, 3 s reserve (Q11)',
+               'Tests need no person, no model, no wall clock (C6); fakes for the slow parts (R17)', 'Background runs only where se.toml allows (F30)'],
+  not_done=['Does not decide whether a change lands (E8)', 'Does not write findings directly (reports through C05)'],
+  covers={'C6': 'tests without a person, a model or the wall clock', 'F27': 'error finding for an affected test without a pass, and for a flaky test, through C05', 'F29': 'C19 runs only affected tests and keeps results per input hash',
+          'F30': 'background runs per se.toml', 'Q1': 'only affected tests', 'Q2': '2 min share', 'Q11': '13 s per element'})
+
+D['E8 Land and release'] = dict(depth='full', why_depth='What may land on the default branch is the gate of all work; a wrong order of checks lands a broken main.',
+  offers=['C18', 'C32'], uses=['C02', 'C04', 'C05', 'C09', 'C10', 'C17', 'C19'],
+  owns=['land/', 'lefthook.yml', 'cog.toml', '.se/releases/'],
+  constraints=['Medium: ' + GO + '; lefthook pre-push, cocogitto for tags', 'Budget: merge, gate and push 1 min of the 5 min landing (Q2)', 'Every gate check runs locally, no hosted CI (C7)'],
+  not_done=['Does not run checks or tests itself (asks E6 and E7)', 'Does not start retros (E9 counts landings)'],
+  principle='Not rocket science, run locally: merge the default branch into a temporary tree first, then check that merged tree (E6, changed files against main), run its affected tests (E7), compare the open findings with the baseline, and only then fast-forward main to exactly that tree and push. A refusal leaves main untouched. The release command checks the release suite, lists the switched-off rules and open high risks, asks the person, and tags.',
+  behaviour=['clean -> landed', 'own refuse finding -> refused', 'merge breaks a test -> refused (the merged tree is tested)', 'merge adds a finding -> refused', 'conflict -> refused before any check runs',
+             'findings above the baseline -> refused', 'foreign project -> refused', 'release with an open warning or worse -> no tag (F16)'],
+  alternatives=['Check the work branch, then merge (iteration 1): lands a broken main when the merge breaks something.', 'Hosted merge queue (bors style): rejected by C7.'],
+  evidence={'file': 'ch6/evidence/e8_land.py', 'result': 'Seven scenarios with fake E6 and E7. Iteration 1 (check, then merge) landed a broken main twice and found conflicts late; iteration 2 (merge, then check the merged tree) refused all four bad cases. Budget: 1 + 2 + 1 = 4 of 5 min.'},
+  covers={'C7': 'all gate checks run locally before the push', 'F15': 'C32 release suite in the background', 'F16': 'C32 tag only after the confirm with no open warning', 'F26': 'C18 refuse while an error finding is open',
+          'Q9': 'C32 the release record lists the switched-off rules', 'Q2': '1 min share'})
+
+D['E9 Learning'] = dict(depth='full', why_depth='The sequence miner is an algorithm whose normalization decides whether proposals are useful or noise.',
+  offers=['C06', 'C09', 'C11', 'C31'], uses=['C01', 'C02', 'C04', 'C05', 'C18'],
+  owns=['learn/', '.se/op.log', '.se/step.log', 'docs/raid.md', 'docs/retros/'],
+  constraints=['Medium: ' + GO + ' for the log and the miner; retro and overhaul reports in Markdown', 'Usage data stays in local files (Q8): ccusage, the Copilot OpenTelemetry file export',
+               'Timestamps ISO 8601 UTC from the system clock (Q14)', 'An accepted proposal becomes an issue in SE\'s own repository, never a change to the installation'],
+  not_done=['Does not switch anything off (the person does, through E6)', 'Does not change the installation (E1)'],
+  principle='From each finished agent log: steps, times, commands, tokens. The miner normalizes each tool call to its verb (the tool, the command and its first argument, paths masked) and counts repeated sequences of 3 to 5 calls; a sequence seen at least 3 times is a tool proposal. A retro runs after every 20th landing, an overhaul after every third retro; each proposes removals as well as additions.',
+  behaviour=['agent finishes -> step costs in step.log (F21)', '20th landing -> retro report (F22)', 'repeated sequence -> tool proposal with its count (F23)', 'accepted -> issue in SE\'s repository; built in a release (F24)',
+             'third retro -> overhaul list of what to switch off (F25)', 'no transcripts -> a message that names the missing setting'],
+  alternatives=['Raw tool names (iteration 1): only noise such as Bash -> db_write -> Bash.', 'Rule ablation trials (K8.10): the DEC9 fallback when retros propose nothing.'],
+  evidence={'file': 'ch6/evidence/e9_miner.py', 'result': 'Run on this session\'s own transcript (88 tool calls). Iteration 1 found only generic sequences; iteration 2 (verb level) found the board-write routine (snapshot, snapshot, copy) 4 times: a real tool proposal. Learned: drop shell variable assignments before the verb.'},
+  covers={'C5': 'the miner and the log are deterministic', 'F21': 'step costs from each agent log', 'F22': 'retro after every 20th landing', 'F23': 'tool proposal from repeated sequences',
+          'F24': 'accepted proposal built and used from the next release', 'F25': 'overhaul after every third retro', 'Q10': 'retros propose removals', 'Q8': 'local files only', 'Q14': 'one operation log, UTC timestamps'})
+
+json.dump({'designs': D}, open('ch6/designs.json', 'w'), indent=1, ensure_ascii=False)
+print(len(D), 'designs;', sum(d['depth'] == 'full' for d in D.values()), 'full')

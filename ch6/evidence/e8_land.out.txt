@@ -1,0 +1,17 @@
+iteration 1
+  clean                  -> landed
+  own refuse finding     -> refused: 1 refuse findings
+  merge breaks a test    -> landed, but main is broken
+  merge adds a finding   -> landed, but main is broken
+  conflict               -> refused late: conflict found after the checks ran
+  findings grew          -> refused: findings above the baseline
+  foreign project        -> refused: foreign project
+iteration 2
+  clean                  -> landed
+  own refuse finding     -> refused: 1 refuse findings
+  merge breaks a test    -> refused: 1 failing tests
+  merge adds a finding   -> refused: 1 refuse findings
+  conflict               -> refused: merge conflict with main; resolve on the work branch
+  findings grew          -> refused: findings above the baseline
+  foreign project        -> refused: foreign project
+budget: E6 1 min + E7 2 min + merge/gate/push 1 min = 4 min of the 5 min land budget (Q2)

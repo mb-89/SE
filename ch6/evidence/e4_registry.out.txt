@@ -1,0 +1,17 @@
+CLI
+se iface-list   list crossing flows and stores
+se iface-check  check contracts against flows
+se 6.1          interfaces
+task targets
+iface-list: 
+    se run iface-list
+iface-check: 
+    se run iface-check
+6.1: iface-list
+    se run 6.1
+skills {'design': ['iface-list', 'iface-check', '6.1']}
+mcp ['iface-list', 'iface-check']
+6.1 first: ran | again: up to date
+6.1 after input change: ran
+6.1 with a new input name (v2): ran
+remove iface-check -> other CLI lines unchanged: True
