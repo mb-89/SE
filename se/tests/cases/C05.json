@@ -115,6 +115,27 @@
   "note": "Three findings are reported through C05 use 1 before the command. No baseline (CR-4)."
  },
  {
+  "id": "C05.u3",
+  "source": "C05 use 3",
+  "text": "resolve_finding(rule=\"tst-002\", path=\"x/y.py\")  ->  closed; a checker closes its own finding when the cause is gone (CR-6)",
+  "level": "contract",
+  "reqs": [
+   "F27",
+   "F38",
+   "F39",
+   "F8"
+  ],
+  "needs": [
+   "E6"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
   "id": "C05.e1",
   "source": "C05 error 1",
   "text": "A finding without a remedy -> rejected: \"finding needs a remedy\"",

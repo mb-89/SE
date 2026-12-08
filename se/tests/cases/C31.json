@@ -121,5 +121,23 @@
   },
   "status": "ready",
   "note": "A new project has no transcripts; the text is the harness module's (C39)."
+ },
+ {
+  "id": "C31.e2",
+  "source": "C31 error 2",
+  "text": "A retro reads the transcripts of every chat of the project since the last retro, not only the caller's chat (CR-6)",
+  "level": "contract",
+  "reqs": [
+   "F22"
+  ],
+  "needs": [
+   "E9"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
  }
 ]

@@ -28,7 +28,7 @@ D['E1 Installer'] = dict(depth='thin', why_depth='Wraps a bought part (APM) and 
 
 D['E2 Session and state'] = dict(depth='full', why_depth='Where state lives and how a session resumes is expensive to change once projects carry it in their history.',
   offers=['C02', 'C03', 'C04', 'C13', 'C16', 'C24', 'C25', 'C26', 'C33', 'C34', 'C35', 'C41', 'C42'], uses=['C01', 'C06', 'C14', 'C15'],
-  owns=['process/', 'se.toml', '.se/sessions/', 'docs/changes/', 'docs/handover.md'],
+  owns=['process/', 'se.toml', '.se/sessions/', 'docs/changes/', 'docs/handover.md', '.gitignore'],
   constraints=['Medium: ' + GO + '; the process model is a data file in `process/`',
                'Budget: checkpoint commit 1 s (Q1); read state and the process model 5 s (Q2 next step)',
                'Every write asks C13 first; in a foreign project E2 commits nothing (R5)',
