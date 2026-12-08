@@ -1,7 +1,7 @@
 # Chapter 7 method (draft, 8 Dec 2026; the board is the source)
 
 Steps after verification planning (NASA verification matrix, 15288 verification), ISO/IEC/IEEE 29119-3 test documentation and the integration strategies of Pezzè and Young (ch. 21). Sources: `ch7/sources.md`. Draft, 8 Dec. Tests are written before the build, from the outside: requirements, contracts, designs, use cases. Their order in waves is the build order of chapter 8.
-- 7.1 Verification plan: each requirement gets a method (test, demonstration, inspection, analysis) and a level (element, contract, system). Each assumption a design rests on gets a test first (wave 0).
+- 7.1 Verification plan: each requirement keeps its method from chapter 3 and gets a level (element, contract, system) and the name of its test. Each assumption a design rests on gets a test first (wave 0).
 - 7.2 Tests and stand-ins: contract tests from the usage examples, element tests from the behaviours, system tests from the use cases. Each element gets a stand-in that answers "not implemented".
 - 7.3 Waves: a tool orders the tests. Wave 0: the assumptions, against the real harnesses and bought parts. Wave 1: a walking skeleton through every element, with settings, the op log and the guard. Then what unblocks the most; then whole end-to-end paths, so a worker finishes a path and frees its slot.
 - 7.4 Red for the right reason: a tool runs every test against the stand-ins; each must fail with "not implemented". An early pass or another failure is a finding. Once, here; chapter 8 does not check it again.
@@ -39,7 +39,7 @@ Steps after verification planning (NASA verification matrix, 15288 verification)
 
 **Process**
 1. Matrix (tool): each requirement with its method from chapter 3, the elements and contracts that cover it (6.2), and a level: element, contract or system.
-2. Method (agent): where the field names more than one method, give each part one: test, demonstration, inspection or analysis. Test where a machine can decide; the person only where judgement is the point.
+2. Method (agent): chapter 3 gives each requirement its method. Only where its field names more than one ("Inspection and test"), say which part each method checks.
 3. Assumptions (agent): each assumption or dependency a design rests on gets a test against the real thing (wave 0).
 4. Check (tool): each requirement has a method and a level; each one verified by test names its test.
 
@@ -50,7 +50,7 @@ Steps after verification planning (NASA verification matrix, 15288 verification)
 **Customers**
 - 7.2: what to write
 - 7.3: wave 0
-- The verification at the end: the matrix is its checklist
+- Chapter 9 Verification and validation: the matrix is its checklist
 - Gate 7
 
 **Enablers**

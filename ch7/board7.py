@@ -2,7 +2,7 @@
 import json
 X, Y = 2605.861880550825, 8300.0
 INTRO = """Steps after verification planning (NASA verification matrix, 15288 verification), ISO/IEC/IEEE 29119-3 test documentation and the integration strategies of Pezzè and Young (ch. 21). Sources: `ch7/sources.md`. Draft, 8 Dec. Tests are written before the build, from the outside: requirements, contracts, designs, use cases. Their order in waves is the build order of chapter 8.
-- 7.1 Verification plan: each requirement gets a method (test, demonstration, inspection, analysis) and a level (element, contract, system). Each assumption a design rests on gets a test first (wave 0).
+- 7.1 Verification plan: each requirement keeps its method from chapter 3 and gets a level (element, contract, system) and the name of its test. Each assumption a design rests on gets a test first (wave 0).
 - 7.2 Tests and stand-ins: contract tests from the usage examples, element tests from the behaviours, system tests from the use cases. Each element gets a stand-in that answers "not implemented".
 - 7.3 Waves: a tool orders the tests. Wave 0: the assumptions, against the real harnesses and bought parts. Wave 1: a walking skeleton through every element, with settings, the op log and the guard. Then what unblocks the most; then whole end-to-end paths, so a worker finishes a path and frees its slot.
 - 7.4 Red for the right reason: a tool runs every test against the stand-ins; each must fail with "not implemented". An early pass or another failure is a finding. Once, here; chapter 8 does not check it again.
@@ -26,9 +26,9 @@ M = {
 '7.1 Verification plan': [
  ('Suppliers', "- Chapter 3: the requirements with their verification field\n- 6.1: the contracts\n- 6.2: the designs with their covers, behaviours and budgets\n- RAID: the assumptions and dependencies\n- The person"),
  ('Inputs', "- Each requirement with its verification method\n- Each design cover (which element or contract carries which requirement)\n- The budgets\n- The assumptions a design rests on"),
- ('Process', "1. Matrix (tool): each requirement with its method from chapter 3, the elements and contracts that cover it (6.2), and a level: element, contract or system.\n2. Method (agent): where the field names more than one method, give each part one: test, demonstration, inspection or analysis. Test where a machine can decide; the person only where judgement is the point.\n3. Assumptions (agent): each assumption or dependency a design rests on gets a test against the real thing (wave 0).\n4. Check (tool): each requirement has a method and a level; each one verified by test names its test."),
+ ('Process', "1. Matrix (tool): each requirement with its method from chapter 3, the elements and contracts that cover it (6.2), and a level: element, contract or system.\n2. Method (agent): chapter 3 gives each requirement its method. Only where its field names more than one (\"Inspection and test\"), say which part each method checks.\n3. Assumptions (agent): each assumption or dependency a design rests on gets a test against the real thing (wave 0).\n4. Check (tool): each requirement has a method and a level; each one verified by test names its test."),
  ('Outputs', "- The verification matrix: requirement, method, level, element or contract, test name\n- The wave 0 list: the assumptions to test first"),
- ('Customers', "- 7.2: what to write\n- 7.3: wave 0\n- The verification at the end: the matrix is its checklist\n- Gate 7"),
+ ('Customers', "- 7.2: what to write\n- 7.3: wave 0\n- Chapter 9 Verification and validation: the matrix is its checklist\n- Gate 7"),
  ('Enablers', "- Requirements verification matrix (NASA SE Handbook, appendix D)\n- Verification planned with the requirements (NASA SWE-028)\n- Tools: `tools/trace.py`; a matrix tool (to build)"),
  ('Why the step pays', "A requirement with no planned verification is found at the end, when it costs most. The matrix shows it now."),
  ('Skip', "Never. A change request runs it for its changed requirements only."),
@@ -70,19 +70,25 @@ def board():
     def nid():
         i = f'e{n[0]}'; n[0] += 1; return i
     c = nid(); els[c] = dict(type='container', x=X, y=Y, w=1392, h=1500, text='Chapter 7 · Tests: the steps to the seventh gate')
-    t = nid(); els[t] = dict(type='text', size='small', x=X + 24, y=Y + 24, w=1340, text=INTRO)
+    t = nid(); els[t] = dict(type='text', size='small', x=X + 24, y=Y + 24, wrap=1340, text=INTRO)
     g = nid(); els[g] = dict(type='shape', kind='rect', color='white', size='small', x=X + 24, y=Y + 520, w=300, h=330, textAlign='left', text=GOALS)
     p = nid(); els[p] = dict(type='shape', kind='rect', color='white', size='small', x=X + 984, y=Y + 720, w=380, h=330, textAlign='left', text=PASSES)
     ids = []
     for k, s in enumerate(STEPS):
         i = nid(); ids.append(i)
-        els[i] = dict(type='shape', kind='rounded', color='white', size='body', x=X + 576, y=Y + 520 + 140 * k, w=240, h=60, text=s)
+        els[i] = dict(type='shape', kind='rounded', color='blue' if s[0].isdigit() else 'white', size='body', x=X + 576, y=Y + 520 + 140 * k, w=240, h=60, text=s)
     for a, b in zip(ids, ids[1:]):
         els[nid()] = dict(type='arrow', **{'from': a}, to=b, fromSide='bottom', toSide='top')
+    tabs = []
     for k, (name, rows) in enumerate(M.items()):
         r = {'r0': {'at': 0, 'c1': name, 'c2': 'Step model: suppliers, inputs, process, outputs, customers, enablers'}}
         for j, (a, b) in enumerate(rows, 1): r[f'r{j}'] = {'at': j, 'c1': a, 'c2': b}
-        els[nid()] = dict(type='table', size='small', x=4100 + 780 * k, y=Y, cols={'c1': {'at': 1, 'w': 130}, 'c2': {'at': 2, 'w': 600}}, rows=r)
+        tabs.append(nid()); els[tabs[-1]] = dict(type='table', size='small', x=4100 + 780 * k, y=Y, cols={'c1': {'at': 1, 'w': 130}, 'c2': {'at': 2, 'w': 600}}, rows=r)
+    dash = dict(type='arrow', dash=True, head='none')   # as chapter 6: goals to kickoff, gate to passes, step model to its step
+    els[nid()] = dict(dash, **{'from': g}, to=ids[0], fromSide='right', toSide='left')
+    els[nid()] = dict(dash, **{'from': ids[-1]}, to=p, fromSide='right', toSide='left')
+    for tb, st in zip(tabs, ids[1:5]): els[nid()] = dict(dash, **{'from': tb}, to=st)
+    els[nid()] = dict(type='arrow', color='ink', head='none', heads=['none', 'none'], **{'from': c}, to='e51')   # to "7 Tests" in the part overview
     return els, f'e{n[0]}'
 def md():
     L = ['# Chapter 7 method (draft, 8 Dec 2026; the board is the source)', '', INTRO, '', GOALS, '', PASSES]
