@@ -24,7 +24,8 @@ The wave 1 code had to guess where a contract was silent. Each guess is a defect
 | D14 | notes | C33 | A bad `/se-config` is a refusal in the C43 form; nothing changes. |
 | D15 | notes | C18 | A landing reads error and critical findings only. A missing tool of a warning-level rule does not stop it. |
 | D16 | f1, f6 | C18, C02 | New errors: uncommitted changes refuse a landing; a checkpoint or a project setting on the default branch is refused. |
-| D17 | review | ch7 | Test defects: E9.b6 (looks for the retro sentence), C29.u6 (findings as additional context), C33.u4 (the date), a checkpoint with `.se/` files present. |
+| D18 | fix-1 | C02, C37, C43 | The first commit of a new project may be on the default branch. `git.untracked()`; the C41 local paths count as ignored without a `.gitignore`. A multi-line cause from another program keeps its first meaningful line. |
+| D17 | review | ch7 | Test defects: C02.u2, E2.b4 and C33.u2 commit on main (setups need a work branch); E9.b6 (looks for the retro sentence), C29.u6 (findings as additional context), C33.u4 (the date), a checkpoint with `.se/` files present. |
 
 ## Ripple
 | Chapter | Change |
