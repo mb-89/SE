@@ -1,0 +1,21 @@
+{
+ "note": "7.1 steps 2 and 3 (agent), 8 Dec 2026. Method parts where chapter 3 names more than one; assumptions a design rests on that the designs do not name by id.",
+ "method_parts": {
+  "C6": {"Inspection": "the suite marks its suite-only tests", "Test": "a suite-only test never runs during work"},
+  "F8": {"Inspection": "a session's loaded guidance per step", "Test": "one test per item of F8"},
+  "F10": {"Test": "a known breach is reported within 1 minute", "Inspection": "the transcript shows no agent turns from the monitors"},
+  "F37": {"Demonstration": "a seeded change runs through the chapters", "Test": "recall of the suspect mark on a seeded set with a known answer (CR-1 #8: not 'exactly')"},
+  "IF3": {"Inspection": "the files are Markdown with standard links", "Test": "a broken link is reported"},
+  "Q16": {"Test": "a write outside the repository and the installation is refused", "Inspection": "a clean install changes no file outside both (file list before and after)"}
+ },
+ "wave0_add": {
+  "DEP4": "E6 hook adapter (Copilot dialect), E9 logs: Copilot hooks refuse a command and pass findings",
+  "A7": "E1 Installer: one package registers SE in both harnesses",
+  "A9": "E7 Test selection: testmon, the Go test cache and Jest select deterministically",
+  "DEC6-tripwire": "E6, F31, F37: contextgit reports what traces to nothing, and its stale links can mark suspects"
+ },
+ "wave0_where": {
+  "here": "Claude Code 2.1.339, Python, Go, uv and contextgit 1.2.0 (pip) exist in this cloud session",
+  "blocked": "Copilot CLI is not installed and needs the person's login: the Copilot halves of A8, A12, A13, A14, DEP4 and A7 wait for the person's machine"
+ }
+}

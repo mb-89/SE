@@ -1,0 +1,1098 @@
+{
+ "rows": {
+  "C1": {
+   "text": "SE shall run as three tiers of agents: the SE agent the person talks to, one integrator per repository, and the workers, reviewers and researchers below them.",
+   "verification": "Inspection",
+   "methods": [
+    "Inspection"
+   ],
+   "level": "element",
+   "elements": [
+    "E5 Delegation"
+   ],
+   "contracts": [],
+   "gaps": [],
+   "needs_test": false
+  },
+  "C2": {
+   "text": "An integrator shall either do a step's work itself or start workers for it.",
+   "verification": "Inspection",
+   "methods": [
+    "Inspection"
+   ],
+   "level": "contract",
+   "elements": [
+    "E4 Registry and CLI",
+    "E5 Delegation"
+   ],
+   "contracts": [],
+   "gaps": [],
+   "needs_test": false
+  },
+  "C3": {
+   "text": "SE shall run at most one integrator, and under it at most as many workers at a time as a setting allows. The default is 1.",
+   "verification": "Inspection",
+   "methods": [
+    "Inspection"
+   ],
+   "level": "contract",
+   "elements": [
+    "E5 Delegation"
+   ],
+   "contracts": [
+    "C04"
+   ],
+   "gaps": [],
+   "needs_test": false
+  },
+  "C4": {
+   "text": "When the next piece of work lies in another part of the project, the integrator shall start a fresh worker for it.",
+   "verification": "Inspection",
+   "methods": [
+    "Inspection"
+   ],
+   "level": "element",
+   "elements": [
+    "E5 Delegation"
+   ],
+   "contracts": [],
+   "gaps": [],
+   "needs_test": false
+  },
+  "C5": {
+   "text": "SE shall keep each of its tools deterministic, and state for each what it is for and which manual steps it replaces.",
+   "verification": "Inspection",
+   "methods": [
+    "Inspection"
+   ],
+   "level": "contract",
+   "elements": [
+    "E4 Registry and CLI",
+    "E9 Learning"
+   ],
+   "contracts": [],
+   "gaps": [],
+   "needs_test": false
+  },
+  "C6": {
+   "text": "Every test that SE runs during work shall be code that needs neither a person nor a model and reads no wall clock, also for documents, CAD and other outputs. A test that cannot meet this, such as an end-to-end test, a timed test or one with a model, shall be marked suite-only.",
+   "verification": "Inspection of the suite; test: a suite-only test never runs during work",
+   "methods": [
+    "Test",
+    "Inspection"
+   ],
+   "level": "element",
+   "elements": [
+    "E7 Test selection"
+   ],
+   "contracts": [],
+   "gaps": [],
+   "needs_test": true,
+   "method_parts": {
+    "Inspection": "the suite marks its suite-only tests",
+    "Test": "a suite-only test never runs during work"
+   }
+  },
+  "C7": {
+   "text": "SE shall run every check that gates a landing on the local machine, before the push, and depend on no hosted CI.",
+   "verification": "Test: a landing without network access to CI",
+   "methods": [
+    "Test"
+   ],
+   "level": "element",
+   "elements": [
+    "E8 Land and release"
+   ],
+   "contracts": [],
+   "gaps": [],
+   "needs_test": true
+  },
+  "F1": {
+   "text": "When a person runs the install line from the README with only Git present, SE shall:\n1. install every missing dependency\n2. start a session with the person's agent",
+   "verification": "Demonstration on clean Linux and Windows: a session starts",
+   "methods": [
+    "Demonstration"
+   ],
+   "level": "system",
+   "elements": [
+    "E1 Installer",
+    "E2 Session and state"
+   ],
+   "contracts": [
+    "C21",
+    "C24"
+   ],
+   "gaps": [],
+   "needs_test": true
+  },
+  "F2": {
+   "text": "When a session starts, SE shall identify itself as an SE agent and name where its documentation is.",
+   "verification": "Test: the first message has both",
+   "methods": [
+    "Test"
+   ],
+   "level": "contract",
+   "elements": [
+    "E2 Session and state"
+   ],
+   "contracts": [
+    "C24"
+   ],
+   "gaps": [],
+   "needs_test": true
+  },
+  "F3": {
+   "text": "When the install line runs where SE is installed, SE shall:\n- skip installed dependencies, without output\n- install missing dependencies\n- upgrade dependencies older than the version SE requires, after the person confirms the list of upgrades\n- update itself to the latest version, or move to the version the person names; before it moves to an older version, warn that this is a fallback from a broken newer one",
+   "verification": "Test: a second run prints no install lines; an upgrade waits for confirmation; a downgrade warns first",
+   "methods": [
+    "Test"
+   ],
+   "level": "contract",
+   "elements": [
+    "E1 Installer"
+   ],
+   "contracts": [
+    "C21"
+   ],
+   "gaps": [],
+   "needs_test": true
+  },
+  "F4": {
+   "text": "When a person describes a new problem, SE shall create a Git repository for the project.",
+   "verification": "Test: the repository exists after the step",
+   "methods": [
+    "Test"
+   ],
+   "level": "contract",
+   "elements": [
+    "E2 Session and state"
+   ],
+   "contracts": [
+    "C02"
+   ],
+   "gaps": [],
+   "needs_test": true
+  },
+  "F5": {
+   "text": "SE shall keep the project's state in the project's repository:\n- recorded at the end of every step\n- with a handover written before every compaction or clear\n- pushed at every gate",
+   "verification": "Test: a session killed after a step loses nothing on this machine; a new machine gets the state of the last gate",
+   "methods": [
+    "Test"
+   ],
+   "level": "system",
+   "elements": [
+    "E2 Session and state"
+   ],
+   "contracts": [
+    "C26"
+   ],
+   "gaps": [],
+   "needs_test": true
+  },
+  "F6": {
+   "text": "When a session starts, or resumes after a compaction or a clear, SE shall read the project's state and its last handover from the repository, and report what is done and where the work goes on.",
+   "verification": "Test on a clone on another machine, and after a forced compaction",
+   "methods": [
+    "Test"
+   ],
+   "level": "system",
+   "elements": [
+    "E2 Session and state"
+   ],
+   "contracts": [
+    "C25"
+   ],
+   "gaps": [],
+   "needs_test": true
+  },
+  "F7": {
+   "text": "When a person asks what to do next, SE shall propose one next step from the project's state in the process, or say the work is done when nothing is open.",
+   "verification": "Demonstration on the benchmark project",
+   "methods": [
+    "Demonstration"
+   ],
+   "level": "system",
+   "elements": [
+    "E2 Session and state"
+   ],
+   "contracts": [
+    "C03"
+   ],
+   "gaps": [],
+   "needs_test": true
+  },
+  "F8": {
+   "text": "While working on a step, SE shall:\n- load only the guidance and tools that step needs\n- run the tool for each part of the step that a tool exists for\n- ask the person for information it lacks, instead of assuming it\n- record each decision the person makes in the project's repository\n- apply each correction the person makes in every later session\n- in an SE project, report each gap between the step's outputs and the step's template as a finding",
+   "verification": "Inspection of a session's loaded guidance; a test per item",
+   "methods": [
+    "Test",
+    "Inspection"
+   ],
+   "level": "system",
+   "elements": [
+    "E3 Guidance",
+    "E4 Registry and CLI",
+    "E6 Checks"
+   ],
+   "contracts": [
+    "C05",
+    "C15",
+    "C27"
+   ],
+   "gaps": [],
+   "needs_test": true,
+   "method_parts": {
+    "Inspection": "a session's loaded guidance per step",
+    "Test": "one test per item of F8"
+   }
+  },
+  "F9": {
+   "text": "SE shall provide a person with the ability to ask which guidance it follows for the current step.",
+   "verification": "Demonstration",
+   "methods": [
+    "Demonstration"
+   ],
+   "level": "contract",
+   "elements": [
+    "E3 Guidance"
+   ],
+   "contracts": [
+    "C27"
+   ],
+   "gaps": [],
+   "needs_test": true
+  },
+  "F10": {
+   "text": "While work goes on in an SE project, SE shall run its monitors in the background, without agent turns of their own, and report each finding to the agent within 1 minute*, with:\n- its severity: info, warning, error, or critical when SE itself failed\n- the action it belongs to\n- a remedy",
+   "verification": "Test with a known breach, timed; inspection: the monitors add no turns",
+   "methods": [
+    "Test",
+    "Inspection"
+   ],
+   "level": "element",
+   "elements": [
+    "E6 Checks"
+   ],
+   "contracts": [],
+   "gaps": [],
+   "needs_test": true,
+   "method_parts": {
+    "Test": "a known breach is reported within 1 minute",
+    "Inspection": "the transcript shows no agent turns from the monitors"
+   }
+  },
+  "F11": {
+   "text": "When a person types a settings command in the chat, SE shall:\n- change the setting at once, for this chat only, or for the project when the person names it\n- keep a chat setting for the rest of that chat, also after a compaction, a resume or a restart of its machine\n- record who changed it, when and why: in the operation log, and for a project change also in the project's repository",
+   "verification": "Test per scope: the change applies; it holds after a resume in the same chat and is gone in a new chat; the record exists",
+   "methods": [
+    "Test"
+   ],
+   "level": "contract",
+   "elements": [
+    "E2 Session and state"
+   ],
+   "contracts": [
+    "C04",
+    "C33"
+   ],
+   "gaps": [],
+   "needs_test": true
+  },
+  "F12": {
+   "text": "SE shall change a setting only on a person's settings command in the chat, never on an agent's request.",
+   "verification": "Test: an agent's request to change any setting is refused; the same change typed by the person applies",
+   "methods": [
+    "Test"
+   ],
+   "level": "contract",
+   "elements": [
+    "E2 Session and state"
+   ],
+   "contracts": [
+    "C29",
+    "C33"
+   ],
+   "gaps": [],
+   "needs_test": true
+  },
+  "F13": {
+   "text": "While working in a repository without SE's marker file, SE shall follow the project's house rules, written or shown by its code and history, over its own guidance.",
+   "verification": "Demonstration in a foreign project",
+   "methods": [
+    "Demonstration"
+   ],
+   "level": "contract",
+   "elements": [
+    "E2 Session and state",
+    "E3 Guidance"
+   ],
+   "contracts": [
+    "C13",
+    "C14"
+   ],
+   "gaps": [],
+   "needs_test": true
+  },
+  "F14": {
+   "text": "While working in a repository without SE's marker file, SE shall not run its monitors.",
+   "verification": "Test",
+   "methods": [
+    "Test"
+   ],
+   "level": "contract",
+   "elements": [
+    "E2 Session and state",
+    "E6 Checks"
+   ],
+   "contracts": [
+    "C13"
+   ],
+   "gaps": [],
+   "needs_test": true
+  },
+  "F15": {
+   "text": "When a person starts a release, SE shall, in the background while work goes on:\n1. run the release suite on the release branch: every suite-only test, and every test without a passing result for its current inputs\n2. run every monitor on it\n3. report each open finding; a failed suite-only test also starts an overhaul (F25)",
+   "verification": "Test with passing and failing release branches; work goes on meanwhile; a second release run reuses passed results",
+   "methods": [
+    "Test"
+   ],
+   "level": "contract",
+   "elements": [
+    "E8 Land and release"
+   ],
+   "contracts": [
+    "C32"
+   ],
+   "gaps": [],
+   "needs_test": true
+  },
+  "F16": {
+   "text": "When a person confirms a release that has no open warning, error or critical finding, SE shall tag it in the project's repository.",
+   "verification": "Test: a warning blocks the tag; a clean branch gets it",
+   "methods": [
+    "Test"
+   ],
+   "level": "system",
+   "elements": [
+    "E8 Land and release"
+   ],
+   "contracts": [
+    "C32"
+   ],
+   "gaps": [],
+   "needs_test": true
+  },
+  "F17": {
+   "text": "When a person runs SE's uninstall command, SE shall remove everything it installed that no other program uses, and deregister itself from every harness.",
+   "verification": "Demonstration on Linux and Windows: nothing of SE remains",
+   "methods": [
+    "Demonstration"
+   ],
+   "level": "contract",
+   "elements": [
+    "E1 Installer"
+   ],
+   "contracts": [
+    "C21"
+   ],
+   "gaps": [],
+   "needs_test": true
+  },
+  "F18": {
+   "text": "SE shall record in each project the SE version the project runs on.",
+   "verification": "Inspection of a project",
+   "methods": [
+    "Inspection"
+   ],
+   "level": "contract",
+   "elements": [
+    "E1 Installer"
+   ],
+   "contracts": [
+    "C01"
+   ],
+   "gaps": [],
+   "needs_test": false
+  },
+  "F19": {
+   "text": "While delegated agents work, SE shall answer the person within 1 minute*.",
+   "verification": "Test: a message during a long step is answered in time",
+   "methods": [
+    "Test"
+   ],
+   "level": "contract",
+   "elements": [
+    "E2 Session and state"
+   ],
+   "contracts": [
+    "C24"
+   ],
+   "gaps": [],
+   "needs_test": true
+  },
+  "F20": {
+   "text": "SE shall measure each machine's performance factor once, in the background, with a calibration run of computing, file and process work.",
+   "verification": "Test on two machines",
+   "methods": [
+    "Test"
+   ],
+   "level": "system",
+   "elements": [],
+   "contracts": [],
+   "gaps": [
+    "E1 Installer"
+   ],
+   "needs_test": true
+  },
+  "F21": {
+   "text": "When an agent finishes, SE shall extract from its log the time of each step and the commands it ran, and the tokens of each step where the harness logs them.",
+   "verification": "Test on a recorded session",
+   "methods": [
+    "Test"
+   ],
+   "level": "system",
+   "elements": [
+    "E9 Learning"
+   ],
+   "contracts": [],
+   "gaps": [],
+   "needs_test": true
+  },
+  "F22": {
+   "text": "After every 20* landings in a repository, SE shall run a retro that:\n- reports, from the agents' logs and the findings, where the time went, which steps repeated, which release failures the impact check missed, and which rules were switched off\n- lists the RAID entries whose condition came true, running each condition that has code\n- removes leftover branches and pull requests of work that landed or was dropped",
+   "verification": "Test",
+   "methods": [
+    "Test"
+   ],
+   "level": "element",
+   "elements": [
+    "E9 Learning"
+   ],
+   "contracts": [],
+   "gaps": [],
+   "needs_test": true
+  },
+  "F23": {
+   "text": "When a retro finds a costly or repeated step, SE shall propose a tool for it.",
+   "verification": "Demonstration",
+   "methods": [
+    "Demonstration"
+   ],
+   "level": "element",
+   "elements": [
+    "E9 Learning"
+   ],
+   "contracts": [],
+   "gaps": [],
+   "needs_test": true
+  },
+  "F24": {
+   "text": "When a person accepts a proposed tool, SE shall build it and run that step through it from then on.",
+   "verification": "Test: the step runs through the tool",
+   "methods": [
+    "Test"
+   ],
+   "level": "element",
+   "elements": [
+    "E9 Learning"
+   ],
+   "contracts": [],
+   "gaps": [],
+   "needs_test": true
+  },
+  "F25": {
+   "text": "After every third* retro, SE shall run an overhaul that proposes guidance, tools or guardrails to switch off.",
+   "verification": "Demonstration",
+   "methods": [
+    "Demonstration"
+   ],
+   "level": "element",
+   "elements": [
+    "E9 Learning"
+   ],
+   "contracts": [],
+   "gaps": [],
+   "needs_test": true
+  },
+  "F26": {
+   "text": "While an error or critical finding is open, SE shall refuse to land work on the project's default branch.",
+   "verification": "Test: an error blocks the landing; a warning does not",
+   "methods": [
+    "Test"
+   ],
+   "level": "contract",
+   "elements": [
+    "E8 Land and release"
+   ],
+   "contracts": [
+    "C18"
+   ],
+   "gaps": [],
+   "needs_test": true
+  },
+  "F27": {
+   "text": "SE shall report an error finding for:\n- each test that a change is proven to affect and that has not passed since the change\n- each test that gives different results on unchanged inputs",
+   "verification": "Test: change a file, check the finding, run the test, check it closes; a deliberately flaky test",
+   "methods": [
+    "Test"
+   ],
+   "level": "contract",
+   "elements": [
+    "E7 Test selection"
+   ],
+   "contracts": [
+    "C05"
+   ],
+   "gaps": [],
+   "needs_test": true
+  },
+  "F28": {
+   "text": "When an agent starts by hand a step that a tool replaces, SE shall, as the project's configuration sets for that step, either:\n- let it run, and warn with the tool's name; or\n- refuse it before it runs, naming the tool",
+   "verification": "Test both settings with a recorded manual step",
+   "methods": [
+    "Test"
+   ],
+   "level": "contract",
+   "elements": [
+    "E6 Checks"
+   ],
+   "contracts": [
+    "C04"
+   ],
+   "gaps": [],
+   "needs_test": true
+  },
+  "F29": {
+   "text": "In an SE project, SE shall run tests only through its test tool, which:\n- runs only the affected tests among those an agent asks for\n- treats a test as affected only when a change is proven to reach it; in doubt, it is not\n- treats the users of a part as not affected while that part's contract tests keep their results",
+   "verification": "Test: a direct test command is refused; after a one-file change, asking for all tests runs a small subset; a helper change with unchanged contract results leaves its users closed",
+   "methods": [
+    "Test"
+   ],
+   "level": "contract",
+   "elements": [
+    "E7 Test selection"
+   ],
+   "contracts": [
+    "C19"
+   ],
+   "gaps": [],
+   "needs_test": true
+  },
+  "F30": {
+   "text": "SE shall run open tests in the background only where the project's configuration allows it.",
+   "verification": "Test both settings",
+   "methods": [
+    "Test"
+   ],
+   "level": "contract",
+   "elements": [
+    "E7 Test selection"
+   ],
+   "contracts": [
+    "C04"
+   ],
+   "gaps": [],
+   "needs_test": true
+  },
+  "F31": {
+   "text": "SE shall trace each requirement in two branches:\n- design: each design element to the requirements it serves, and each region of code, build scripts included, to the design element it implements\n- tests: each test to the requirement it verifies\nIt shall report as a warning each region, design element or test that traces to nothing, and list for each requirement what serves only it.",
+   "verification": "Test with an untraced region, an untraced test and a removed requirement",
+   "methods": [
+    "Test"
+   ],
+   "level": "contract",
+   "elements": [
+    "E6 Checks"
+   ],
+   "contracts": [
+    "C30"
+   ],
+   "gaps": [],
+   "needs_test": true
+  },
+  "F32": {
+   "text": "SE shall have each prose output reviewed in the background against these rules, and report each break as a warning:\n- bottom line up front: the most important first, details after\n- each fact is written once; what SE does not own is referenced, not restated\n- simple technical English after ASD-STE100: short sentences, short paragraphs, common words, for engineers whose first language is not English\n- lists, tables and diagrams wherever they fit\n- written for a named reader, with only what that reader can act on or use\n- no inside baseball\n- a reference says only \"For details, see X\", without foreshadowing",
+   "verification": "Demonstration with a document that breaks each rule",
+   "methods": [
+    "Demonstration"
+   ],
+   "level": "element",
+   "elements": [
+    "E6 Checks"
+   ],
+   "contracts": [],
+   "gaps": [],
+   "needs_test": true
+  },
+  "F33": {
+   "text": "When a tool of SE gets input that it can correct without doubt, SE shall correct it, go on, and report the correction with its next answer.",
+   "verification": "Test: a near-miss input is corrected and reported; an input with two possible corrections is refused (Q5)",
+   "methods": [
+    "Test"
+   ],
+   "level": "element",
+   "elements": [
+    "E4 Registry and CLI"
+   ],
+   "contracts": [],
+   "gaps": [],
+   "needs_test": true
+  },
+  "F34": {
+   "text": "SE shall provide a person with the ability to run every step and every tool from a command line, without an agent.",
+   "verification": "Test: each step and tool has a command; one step runs from start to end with no agent",
+   "methods": [
+    "Test"
+   ],
+   "level": "element",
+   "elements": [
+    "E4 Registry and CLI"
+   ],
+   "contracts": [],
+   "gaps": [],
+   "needs_test": true
+  },
+  "F35": {
+   "text": "SE shall give every setting a default, and use a chat setting over a project setting over the default. Settings are: guidance, tools and rules, each switched on or off; the level of each monitor's finding; values such as counts and budgets.",
+   "verification": "Test: one setting in all three places resolves to the session value; removed, to the project value; removed, to the default",
+   "methods": [
+    "Test"
+   ],
+   "level": "contract",
+   "elements": [
+    "E2 Session and state"
+   ],
+   "contracts": [
+    "C04"
+   ],
+   "gaps": [],
+   "needs_test": true
+  },
+  "F36": {
+   "text": "At each session start, and when a person asks, SE shall show each setting that differs from its default, with the scope it comes from.",
+   "verification": "Test: after a project and a chat change, both show with their scope when asked; the project change shows at the next session start",
+   "methods": [
+    "Test"
+   ],
+   "level": "contract",
+   "elements": [
+    "E2 Session and state"
+   ],
+   "contracts": [
+    "C33"
+   ],
+   "gaps": [],
+   "needs_test": true
+  },
+  "F37": {
+   "text": "When a person names an idea that belongs to an earlier chapter, SE shall:\n- record it as a change request at once, without stopping the current work\n- enter it in the earliest chapter it touches\n- mark as suspect each later item that traces to a changed item, and rework only those\n- give each gate it crosses a delta review, or the tools only when it touches no requirement, interface, budget or decision\n- name each chapter the traces do not reach, and ask the person\n- give a gate a full review when the change overturns that gate's decision",
+   "verification": "Demonstration on a seeded change; test: the suspects are exactly the items that trace to the change",
+   "methods": [
+    "Test",
+    "Demonstration"
+   ],
+   "level": "contract",
+   "elements": [
+    "E2 Session and state"
+   ],
+   "contracts": [
+    "C34",
+    "C35"
+   ],
+   "gaps": [],
+   "needs_test": true,
+   "method_parts": {
+    "Demonstration": "a seeded change runs through the chapters",
+    "Test": "recall of the suspect mark on a seeded set with a known answer (CR-1 #8: not 'exactly')"
+   }
+  },
+  "IF1": {
+   "text": "SE shall be able to run as an agent in Claude Code and in GitHub Copilot.",
+   "verification": "Demonstration in both harnesses",
+   "methods": [
+    "Demonstration"
+   ],
+   "level": "system",
+   "elements": [
+    "E1 Installer"
+   ],
+   "contracts": [
+    "C23"
+   ],
+   "gaps": [],
+   "needs_test": true
+  },
+  "IF2": {
+   "text": "SE shall install its dependencies through winget on Windows and the system package manager on Linux.",
+   "verification": "Demonstration on clean machines",
+   "methods": [
+    "Demonstration"
+   ],
+   "level": "system",
+   "elements": [
+    "E1 Installer"
+   ],
+   "contracts": [],
+   "gaps": [],
+   "needs_test": true
+  },
+  "IF3": {
+   "text": "SE shall write its documents as Obsidian-compatible Markdown with standard links, each resolving to an existing document.",
+   "verification": "Inspection of the files; test with a broken link",
+   "methods": [
+    "Test",
+    "Inspection"
+   ],
+   "level": "element",
+   "elements": [
+    "E4 Registry and CLI"
+   ],
+   "contracts": [],
+   "gaps": [],
+   "needs_test": true,
+   "method_parts": {
+    "Inspection": "the files are Markdown with standard links",
+    "Test": "a broken link is reported"
+   }
+  },
+  "Q1": {
+   "text": "SE should let an agent finish the benchmark problem in at most 80%* of the time a plain agent needs, at equal quality.",
+   "verification": "Analysis of timed benchmark runs",
+   "methods": [
+    "Analysis"
+   ],
+   "level": "system",
+   "elements": [
+    "E2 Session and state",
+    "E3 Guidance",
+    "E4 Registry and CLI",
+    "E6 Checks",
+    "E7 Test selection",
+    "E9 Learning"
+   ],
+   "contracts": [],
+   "gaps": [],
+   "needs_test": false
+  },
+  "Q2": {
+   "text": "On the reference machine, SE shall:\n- finish the install line on a clean machine within 5 minutes*\n- answer \"what do we do next?\" within 30 seconds*\n- land a one-file change whose tests pass within 5 minutes* of the agent's request",
+   "verification": "Suite-only tests, timed, per item",
+   "methods": [
+    "Test"
+   ],
+   "level": "system",
+   "elements": [
+    "E1 Installer",
+    "E2 Session and state",
+    "E3 Guidance",
+    "E6 Checks",
+    "E7 Test selection",
+    "E8 Land and release"
+   ],
+   "contracts": [],
+   "gaps": [],
+   "needs_test": true
+  },
+  "Q3": {
+   "text": "SE shall change no file in a foreign project unless a person asks for the change.",
+   "verification": "Test",
+   "methods": [
+    "Test"
+   ],
+   "level": "contract",
+   "elements": [
+    "E2 Session and state",
+    "E6 Checks"
+   ],
+   "contracts": [
+    "C13"
+   ],
+   "gaps": [],
+   "needs_test": true
+  },
+  "Q4": {
+   "text": "SE shall provide a person who has never used SE with the ability to reach a running session using only the README.",
+   "verification": "Demonstration with a newcomer",
+   "methods": [
+    "Demonstration"
+   ],
+   "level": "system",
+   "elements": [
+    "E1 Installer"
+   ],
+   "contracts": [
+    "C21"
+   ],
+   "gaps": [],
+   "needs_test": true
+  },
+  "Q5": {
+   "text": "When SE refuses or fails, SE shall name the cause and one action that resolves it.",
+   "verification": "Test: every refusal and failure message carries a cause field and a remedy field",
+   "methods": [
+    "Test"
+   ],
+   "level": "contract",
+   "elements": [
+    "E4 Registry and CLI",
+    "E6 Checks"
+   ],
+   "contracts": [
+    "C28"
+   ],
+   "gaps": [],
+   "needs_test": true
+  },
+  "Q6": {
+   "text": "When SE moves to another version, SE shall bring every SE project to that version without manual migration.",
+   "verification": "Test: update and fall back across releases",
+   "methods": [
+    "Test"
+   ],
+   "level": "system",
+   "elements": [],
+   "contracts": [],
+   "gaps": [
+    "E1 Installer"
+   ],
+   "needs_test": true
+  },
+  "Q7": {
+   "text": "SE shall install only from its own repository and from official package sources.",
+   "verification": "Inspection of install sources",
+   "methods": [
+    "Inspection"
+   ],
+   "level": "contract",
+   "elements": [
+    "E1 Installer"
+   ],
+   "contracts": [
+    "C22"
+   ],
+   "gaps": [],
+   "needs_test": false
+  },
+  "Q8": {
+   "text": "SE shall send project content only to the person's agent and to the project's own repository.",
+   "verification": "Inspection",
+   "methods": [
+    "Inspection"
+   ],
+   "level": "contract",
+   "elements": [
+    "E1 Installer",
+    "E9 Learning"
+   ],
+   "contracts": [],
+   "gaps": [],
+   "needs_test": false
+  },
+  "Q9": {
+   "text": "When SE tags a release, SE shall use only the project settings and the defaults, not chat settings, and list in the release every project setting that differs from its default.",
+   "verification": "Test: switch off a rule for the project; in a chat switch off a second and land a violation of it; release: the record lists the first, and the release refuses the tag for the violation of the second",
+   "methods": [
+    "Test"
+   ],
+   "level": "contract",
+   "elements": [
+    "E8 Land and release"
+   ],
+   "contracts": [
+    "C04",
+    "C32"
+   ],
+   "gaps": [],
+   "needs_test": true
+  },
+  "Q10": {
+   "text": "SE shall let a person remove a guardrail without changing any other guardrail or tool.",
+   "verification": "Inspection, then a trial removal",
+   "methods": [
+    "Inspection"
+   ],
+   "level": "system",
+   "elements": [
+    "E2 Session and state",
+    "E6 Checks",
+    "E9 Learning"
+   ],
+   "contracts": [
+    "C04"
+   ],
+   "gaps": [],
+   "needs_test": false
+  },
+  "Q11": {
+   "text": "On the reference machine, SE's full test suite should finish within 2 minutes*.",
+   "verification": "Suite-only test, timed",
+   "methods": [
+    "Test"
+   ],
+   "level": "element",
+   "elements": [
+    "E7 Test selection"
+   ],
+   "contracts": [],
+   "gaps": [],
+   "needs_test": true
+  },
+  "Q12": {
+   "text": "SE shall install on Windows 11 and on the current Ubuntu LTS*.",
+   "verification": "Demonstration",
+   "methods": [
+    "Demonstration"
+   ],
+   "level": "element",
+   "elements": [
+    "E1 Installer"
+   ],
+   "contracts": [],
+   "gaps": [],
+   "needs_test": true
+  },
+  "Q13": {
+   "text": "SE shall be able to support another harness without a change to its guidance.",
+   "verification": "Analysis",
+   "methods": [
+    "Analysis"
+   ],
+   "level": "contract",
+   "elements": [
+    "E1 Installer",
+    "E3 Guidance"
+   ],
+   "contracts": [
+    "C23"
+   ],
+   "gaps": [],
+   "needs_test": false
+  },
+  "Q14": {
+   "text": "SE shall log every operation and every finding with a timestamp on the same clock as the agent's transcript.",
+   "verification": "Inspection of a log",
+   "methods": [
+    "Inspection"
+   ],
+   "level": "system",
+   "elements": [
+    "E4 Registry and CLI",
+    "E6 Checks",
+    "E9 Learning"
+   ],
+   "contracts": [
+    "C06"
+   ],
+   "gaps": [],
+   "needs_test": false
+  },
+  "Q15": {
+   "text": "If an operation takes longer than 1 second*, then SE shall report its progress at least once a minute*.",
+   "verification": "Test with a slow operation",
+   "methods": [
+    "Test"
+   ],
+   "level": "contract",
+   "elements": [
+    "E4 Registry and CLI",
+    "E5 Delegation"
+   ],
+   "contracts": [],
+   "gaps": [],
+   "needs_test": true
+  },
+  "Q16": {
+   "text": "SE shall change nothing outside its own installation and the project's repository unless a person asks for it.",
+   "verification": "Inspection and test",
+   "methods": [
+    "Test",
+    "Inspection"
+   ],
+   "level": "contract",
+   "elements": [
+    "E1 Installer",
+    "E6 Checks"
+   ],
+   "contracts": [],
+   "gaps": [],
+   "needs_test": true,
+   "method_parts": {
+    "Test": "a write outside the repository and the installation is refused",
+    "Inspection": "a clean install changes no file outside both (file list before and after)"
+   }
+  },
+  "Q17": {
+   "text": "SE shall consist of components that a person can add, remove or reorder without a change to any other component.",
+   "verification": "Test: add, remove and reorder a sample component; no file of another component changes",
+   "methods": [
+    "Test"
+   ],
+   "level": "element",
+   "elements": [
+    "E4 Registry and CLI"
+   ],
+   "contracts": [],
+   "gaps": [],
+   "needs_test": true
+  }
+ },
+ "wave0": {
+  "A8": {
+   "type": "Assumption",
+   "entry": "A hook can refuse `git push --no-verify` in both harnesses, so a pre-push gate cannot be skipped",
+   "P": "3",
+   "I": "3",
+   "from": "4.4 L1, L3, L4"
+  },
+  "A12": {
+   "type": "Assumption",
+   "entry": "Nested subagents run at spawn depth 3 in both harnesses; SE install sets CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH and checks Copilot's depth (spike 1: Claude Code 2.1.337 ran four levels at depth 3)",
+   "P": "2",
+   "I": "4",
+   "from": "5.2 spike 1"
+  },
+  "A13": {
+   "type": "Assumption",
+   "entry": "A hook that fires only when a person types a command (Claude Code UserPromptExpansion; Copilot userPromptSubmitted in an interactive chat) sees `/se-config` with its arguments; turns the harness starts itself do not fire it",
+   "P": "3",
+   "I": "4",
+   "from": "CR-2, F12; package review"
+  },
+  "A14": {
+   "type": "Assumption",
+   "entry": "A chat keeps its session id and its transcript across a compaction, a resume and a restart of its cloud machine, so a chat setting can be kept or rebuilt",
+   "P": "3",
+   "I": "3",
+   "from": "CR-2, F11"
+  },
+  "DEP4": {
+   "type": "Dependency",
+   "entry": "Copilot offers what SE's monitors and logs need: hooks that refuse a command or pass findings to the agent, agent logs, and sub-agents. Without hooks, blocks fall back to warnings.",
+   "P": "3",
+   "I": "3",
+   "from": "F10, F21, F28, C1",
+   "why": "E6 hook adapter (Copilot dialect), E9 logs: Copilot hooks refuse a command and pass findings"
+  },
+  "A7": {
+   "type": "Assumption",
+   "entry": "One package with two manifests (Agent Plugins 1.0 for Copilot and VS Code, Claude's own plugin.json) registers SE in both harnesses; only skills and MCP servers are shared",
+   "P": "2",
+   "I": "3",
+   "from": "4.4 L1 to L3",
+   "why": "E1 Installer: one package registers SE in both harnesses"
+  },
+  "A9": {
+   "type": "Assumption",
+   "entry": "Language-native test selection gives one deterministic interface for Python, Go and TypeScript",
+   "P": "3",
+   "I": "2",
+   "from": "4.4 L1, L4",
+   "why": "E7 Test selection: testmon, the Go test cache and Jest select deterministically"
+  },
+  "DEC6-tripwire": {
+   "type": "Tripwire",
+   "entry": "E6, F31, F37: contextgit reports what traces to nothing, and its stale links can mark suspects",
+   "why": "E6, F31, F37: contextgit reports what traces to nothing, and its stale links can mark suspects"
+  }
+ }
+}
