@@ -233,13 +233,17 @@
    }
   },
   "want": {
+   "exit": 0,
    "stdout_contains": [
+    "\"hookSpecificOutput\"",
+    "\"additionalContext\"",
+    "\"PostToolUse\"",
     "des-004",
     "remedy"
    ]
   },
   "status": "ready",
-  "note": "Assumes the findings go to the agent on stdout (additional context); the form is not fixed by the contract. Assumes des-004 flags a contract with an empty users list, as the C17 example shows (\"C12 has no users\")."
+  "note": "The findings go to the agent as additional context (C43): for Claude Code the JSON {\"hookSpecificOutput\": {\"hookEventName\": \"PostToolUse\", \"additionalContext\": ...}} on stdout with exit 0; plain stdout reaches only the transcript view. Assumes des-004 flags a contract with an empty users list, as the C17 example shows (\"C12 has no users\")."
  },
  {
   "id": "C29.u7",

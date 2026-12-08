@@ -6,18 +6,69 @@
   "level": "contract",
   "reqs": [],
   "needs": [
-   "E3"
+   "E3",
+   "E4"
   ],
   "kind": "cli",
-  "wave": null,
-  "setup": [],
-  "run": "se decide \"Store state in commit trailers\" --option \"commit trailers\" --option \"a state file\"",
-  "want": {
-   "stdout_contains": [
-    "writes docs/decisions/0007-store-state-in-commit-trailers.md from the template, with the two options"
-   ]
+  "wave": 2,
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "docs/decisions/0001-decision-1.md",
+     "text": "---\nformat: madr/4\nstatus: accepted\n---\n\n# Decision 1\n"
+    }
+   },
+   {
+    "file": {
+     "path": "docs/decisions/0002-decision-2.md",
+     "text": "---\nformat: madr/4\nstatus: accepted\n---\n\n# Decision 2\n"
+    }
+   },
+   {
+    "file": {
+     "path": "docs/decisions/0003-decision-3.md",
+     "text": "---\nformat: madr/4\nstatus: accepted\n---\n\n# Decision 3\n"
+    }
+   },
+   {
+    "file": {
+     "path": "docs/decisions/0004-decision-4.md",
+     "text": "---\nformat: madr/4\nstatus: accepted\n---\n\n# Decision 4\n"
+    }
+   },
+   {
+    "file": {
+     "path": "docs/decisions/0005-decision-5.md",
+     "text": "---\nformat: madr/4\nstatus: accepted\n---\n\n# Decision 5\n"
+    }
+   },
+   {
+    "file": {
+     "path": "docs/decisions/0006-decision-6.md",
+     "text": "---\nformat: madr/4\nstatus: accepted\n---\n\n# Decision 6\n"
+    }
+   },
+   {
+    "commit": "decisions 1 to 6"
+   }
+  ],
+  "run": {
+   "cmd": "se decide \"Store state in commit trailers\" --option \"commit trailers\" --option \"a state file\""
   },
-  "status": "draft"
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "docs/decisions/0007-store-state-in-commit-trailers.md"
+   ],
+   "files": {
+    "docs/decisions/0007-store-state-in-commit-trailers.md": "a state file"
+   }
+  },
+  "status": "ready",
+  "note": "Six decisions exist, so the next number is 0007. The second option is checked in the file (the first is also in the title). The template parts are not checked."
  },
  {
   "id": "C07.e1",
@@ -26,13 +77,31 @@
   "level": "contract",
   "reqs": [],
   "needs": [
-   "E3"
+   "E3",
+   "E4"
   ],
-  "kind": "api",
-  "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "kind": "cli",
+  "wave": 2,
+  "setup": [
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "cmd": "se decide \"Use X\" --option \"only one\""
+  },
+  "want": {
+   "exit": 2,
+   "stderr_contains": [
+    "se: refused: a decision names at least two options",
+    "; remedy: ",
+    "--option"
+   ],
+   "files": {
+    "docs/decisions/0001-use-x.md": null
+   }
+  },
+  "status": "ready",
+  "note": "One option only: refused, and no decision file is written."
  }
 ]

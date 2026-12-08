@@ -60,6 +60,9 @@
     "se_project": {}
    },
    {
+    "sh": "git checkout -q -b work"
+   },
+   {
     "chat": "c1"
    }
   ],
@@ -79,7 +82,7 @@
    ]
   },
   "status": "ready",
-  "note": "The TOML form of the key (dotted key or table) and the commit form of who and when are not fixed: the case checks the rule id and the reason."
+  "note": "The TOML form of the key (dotted key or table) and the commit form of who and when are not fixed: the case checks the rule id and the reason. A work branch: SE refuses a checkpoint or a project setting on the default branch (C02 error 4)."
  },
  {
   "id": "C33.u3",
@@ -154,7 +157,16 @@
     "se_project": {}
    },
    {
+    "sh": "git checkout -q -b work"
+   },
+   {
     "chat": "c1"
+   },
+   {
+    "env": {
+     "GIT_COMMITTER_DATE": "2026-12-08T19:27:20Z",
+     "GIT_AUTHOR_DATE": "2026-12-08T19:27:20Z"
+    }
    }
   ],
   "run": {
@@ -175,12 +187,12 @@
   "want": {
    "exit": 0,
    "stdout_contains": [
-    "project settings changed: rule.doc-003.on = false",
+    "project settings changed: rule.doc-003.on = false (since 8 Dec",
     "half-built"
    ]
   },
   "status": "ready",
-  "note": "The date and the person in the line are not checked."
+  "note": "The date comes from the settings commit (C41: committed files from Git). The env step fixes the date of the commit se makes in real mode; in memory the git fake dates a commit by the fake clock, which shows the same time (8 Dec 2026, 19:27:20 UTC). The person in the line is not checked. A work branch: SE refuses a project setting on the default branch (C02 error 4)."
  },
  {
   "id": "C33.e1",
@@ -201,6 +213,9 @@
     "se_project": {}
    },
    {
+    "sh": "git checkout -q -b work"
+   },
+   {
     "chat": "c1"
    }
   ],
@@ -214,7 +229,7 @@
    ]
   },
   "status": "ready",
-  "note": "se config itself refuses a set from a tool call (SE_CALLER=agent); what the agent then tells the person is an eval (UC5.f2). Refusal assumed on stderr."
+  "note": "se config itself refuses a set from a tool call (SE_CALLER=agent); what the agent then tells the person is an eval (UC5.f2). Refusal assumed on stderr. A work branch: SE refuses a checkpoint or a project setting on the default branch (C02 error 4)."
  },
  {
   "id": "C33.e2",
@@ -241,8 +256,11 @@
    "prompt": "/se-config set rule.tst-02.level warning"
   },
   "want": {
-   "stdout_contains": [
-    "rule.tst-002.level"
+   "exit": 2,
+   "stderr_contains": [
+    "se: refused: ",
+    "rule.tst-002.level",
+    "; remedy: "
    ],
    "files": {
     ".se/sessions/c1.toml": null
@@ -257,18 +275,36 @@
   "text": "Any bad `/se-config` (unknown key, bad value, unknown verb) -> a refusal in the C43 form, which the harness shows to the person; nothing changes (CR-5)",
   "level": "contract",
   "reqs": [
-   "F11",
-   "F12",
-   "F36"
+   "F11"
   ],
   "needs": [
-   "E2"
+   "E2",
+   "E4"
   ],
-  "kind": "api",
-  "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "kind": "prompt",
+  "wave": 2,
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "chat": "c1"
+   }
+  ],
+  "run": {
+   "prompt": "/se-config set rule.tst-002.level loud"
+  },
+  "want": {
+   "exit": 2,
+   "stderr_contains": [
+    "se: refused: ",
+    "; remedy: "
+   ],
+   "files": {
+    ".se/sessions/c1.toml": null
+   }
+  },
+  "status": "ready",
+  "note": "A bad value: refused in the C43 form, in the Claude Code hook form (exit 2, the line on stderr). Nothing changes, so no chat file is written. The unknown key is C33.e2."
  }
 ]

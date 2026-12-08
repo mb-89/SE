@@ -92,14 +92,40 @@
   "level": "contract",
   "reqs": [],
   "needs": [
-   "E5"
+   "E5",
+   "E10"
   ],
   "kind": "api",
-  "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "wave": 2,
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "fake": "claude"
+   }
+  ],
+  "run": {
+   "call": "E5.delegate",
+   "args": {
+    "order": {
+     "step": "6.2",
+     "element": "E6",
+     "reads": [
+      "ch6/pages/E6.html"
+     ],
+     "writes": [
+      "ch6/designs/E6.json"
+     ],
+     "done_when": "the design has every field"
+    }
+   }
+  },
+  "want": {
+   "error": "subagent depth is 1; SE needs 3 (CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH)"
+  },
+  "status": "ready",
+  "note": "The Claude Code half: the harness stand-in is claude and CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH is not set in the case (an api call sees only the case's environment), so the depth counts as 1. The Copilot half (4 by default) waits for wave 0. The argument name order is assumed, as in C20.e1."
  },
  {
   "id": "C20.e3",

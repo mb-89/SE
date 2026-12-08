@@ -352,21 +352,43 @@
   "text": "The person sets a key on a layer that changed outside `se config` -> the new layer starts from HEAD (project) or empty (chat), plus the new key; the answer names the dropped change (CR-5)",
   "level": "contract",
   "reqs": [
-   "F11",
-   "F28",
-   "F30",
-   "F35",
-   "Q9"
+   "F11"
   ],
   "needs": [
-   "E2"
+   "E2",
+   "E4",
+   "E9"
   ],
-  "kind": "cli",
-  "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "kind": "prompt",
+  "wave": 2,
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "chat": "c1"
+   },
+   {
+    "file": {
+     "path": ".se/sessions/c1.toml",
+     "text": "rule.doc-003.on = false\n"
+    }
+   }
+  ],
+  "run": {
+   "prompt": "/se-config set rule.tst-002.level warning"
+  },
+  "want": {
+   "stdout_contains": [
+    "set for this chat",
+    "rule.doc-003.on"
+   ],
+   "files": {
+    ".se/sessions/c1.toml": "rule.tst-002.level"
+   }
+  },
+  "status": "ready",
+  "note": "The chat file is written by hand (a change outside se config: no op-log line). The answer names the dropped change by its key; assumed on stdout, where a prompt hook puts the answer and its warnings. That the new layer drops rule.doc-003.on is not checked: no want key reads a missing line."
  },
  {
   "id": "C04.e6",

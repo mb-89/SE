@@ -36,6 +36,9 @@
     "se_project": {}
    },
    {
+    "sh": "git checkout -q -b work"
+   },
+   {
     "file": {
      "path": "ch6/goals.md",
      "text": "# Goals\n"
@@ -54,6 +57,6 @@
    ]
   },
   "status": "ready",
-  "note": "C16 refers to the errors of C02; this repeats C02.e1 for the call. Assumes the process model of the E2 evidence sketch (kickoff, then 6.1 that owns ch6/contracts.json); no contract fixes the real model."
+  "note": "C16 refers to the errors of C02; this repeats C02.e1 for the call. Assumes the process model of the E2 evidence sketch (kickoff, then 6.1 that owns ch6/contracts.json); no contract fixes the real model. A work branch: SE refuses a checkpoint or a project setting on the default branch (C02 error 4)."
  }
 ]

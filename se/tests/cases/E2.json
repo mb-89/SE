@@ -124,6 +124,9 @@
     "se_project": {}
    },
    {
+    "sh": "git checkout -q -b work"
+   },
+   {
     "file": {
      "path": "notes/a.md",
      "text": "A.\n"
@@ -149,7 +152,7 @@
    ]
   },
   "status": "ready",
-  "note": "Assumes the repeatable step notes of the E2 evidence sketch, which owns notes/."
+  "note": "Assumes the repeatable step notes of the E2 evidence sketch, which owns notes/. A work branch: SE refuses a checkpoint or a project setting on the default branch (C02 error 4)."
  },
  {
   "id": "E2.b5",
@@ -441,6 +444,9 @@
     "se_project": {}
    },
    {
+    "sh": "git checkout -q -b work"
+   },
+   {
     "chat": "c1"
    }
   ],
@@ -465,7 +471,7 @@
    ]
   },
   "status": "ready",
-  "note": "Text not fixed by the contract: the case checks a fragment."
+  "note": "Text not fixed by the contract: the case checks a fragment. A work branch: SE refuses a checkpoint or a project setting on the default branch (C02 error 4)."
  },
  {
   "id": "E2.b12",
@@ -595,5 +601,75 @@
   },
   "status": "ready",
   "note": "A committed se.toml from a newer SE. Text after C41 use 2, in the C43 form."
+ },
+ {
+  "id": "E2.a1",
+  "source": "E2 CR-5 D17",
+  "text": "se checkpoint with .se/op.log and .se/findings.json present and no .gitignore -> the checkpoint commits only the step's files; the local files stay uncommitted",
+  "level": "element",
+  "reqs": [
+   "F5"
+  ],
+  "needs": [
+   "E2",
+   "E4"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git checkout -q -b work"
+   },
+   {
+    "file": {
+     "path": "ch6/goals.md",
+     "text": "# Goals\n"
+    }
+   },
+   {
+    "commit": "kickoff\n\nSE-Step: kickoff\nSE-Version: 7.2.0"
+   },
+   {
+    "file": {
+     "path": "ch6/contracts.json",
+     "text": "{}\n"
+    }
+   },
+   {
+    "file": {
+     "path": ".se/op.log",
+     "text": "# format: op-log/1\n2026-12-08T19:27:20Z\tcli\tse mode\tok\n"
+    }
+   },
+   {
+    "file": {
+     "path": ".se/findings.json",
+     "text": "{\"format\": \"findings/1\", \"findings\": []}\n"
+    }
+   }
+  ],
+  "run": {
+   "cmd": "se checkpoint --step 6.1"
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "committed ",
+    "step 6.1 (1 file)"
+   ],
+   "git_log_contains": [
+    "SE-Step: 6.1"
+   ],
+   "files": {
+    ".se/op.log": "se mode",
+    ".se/findings.json": "findings/1"
+   }
+  },
+  "status": "ready",
+  "added": true,
+  "note": "The local files of C41 are not ignored by a .gitignore, yet they are neither outside the step's paths (C02 error 3) nor committed: the commit holds one file. They stay on the disk. Assumes the process model of the E2 evidence sketch (kickoff, then 6.1 that owns ch6/contracts.json); no contract fixes the real model.",
+  "wave": 2
  }
 ]
