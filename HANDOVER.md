@@ -15,7 +15,7 @@ Read this first. The transcripts hold more detail, but you should not need them.
 - Chapter 6 first pass done: `ch6/chapter6.md` (outputs, gate preparation, open points), `ch6/pages/index.html` (one design page per element). Gate 6 passed (8 Dec): review `gate-reviews/gate6-first-pass.md`, answers and verdict `gate-reviews/gate6-answers.md`; board card e980, table e982.
 - CR-1 (stories 3.1 and 3.2) fed forward through chapters 2 to 6: `changes/CR-1.md`. Delta review `gate-reviews/cr1-delta.md`; answers `gate-reviews/cr1-answers.md` (blocking #1 to #3 fixed); board card e990, table e991. Verdict per gate: the person's (round 8).
 - CR-1 and CR-2 done and blessed (8 Dec): `changes/`, reviews in `gate-reviews/` (cr1-*, package-*). The person's rules from it: a CR's verdict is one blessing, and each gate it crosses counts as passed; SE guards against mistakes, not malice (log and retro); a release runs in its own new chat with the release agent; parallel workers each in their own git worktree.
-- Chapter 7 Tests, method under discussion: waves; wave 1 a walking skeleton with settings and the op log (agreed by the person); "red for the right reason" checked once, in chapter 7. Next: draft the 7.x step models.
+- Chapter 7 Tests: method draft on the board (container e992, steps e996 to e1002, step models e1009 to e1012), `ch7/method7.md` (from `ch7/board7.py`), sources `ch7/sources.md`. Steps: 7.1 Verification plan, 7.2 Tests and stand-ins, 7.3 Waves (wave 0 assumptions A13 and A14, wave 1 walking skeleton), 7.4 Red for the right reason, 7.5 Gate preparation. Next: the person's reaction to the draft, then the run.
 
 ## The chapter 5 result
 The declared winner W is L1 Harness-native with three grafts: steps as build targets with scaffolds (K4.10, K4.11), Microsoft APM as the installer (K1.14), and the harness sandboxes as the first write guard (K5.21, added at Gate 5). Pugh: W 35, L1 26, L2 21, L4 3, L0 0, L3 vetoed. Nine elements (E1 Installer to E9 Learning). 17 qualities walked by a fresh agent: 4 addressed, 13 at risk, 0 unaddressed.
@@ -46,7 +46,7 @@ How W meets "runs in Claude Code and Copilot" (IF1):
 - While the process is under discussion, run no tools on the content.
 - Do mechanical work with tools; use judgment where it matters.
 - Gate verdicts: pass; pass once the blocking points are closed (no second review); or fail. Rate each open point by impact and difficulty; blocking is impact H, or impact M with difficulty H.
-- Board writes (next free id e992): claim first, ifVersion on every update, at most 50 ops a call, the whole order list in board/meta, update the e385 note, clear the claim last, read before you write (the person edits at the same time).
+- Board writes (next free id e1013): claim first, ifVersion on every update, at most 50 ops a call, the whole order list in board/meta, update the e385 note, clear the claim last, read before you write (the person edits at the same time).
 
 ## Lessons of this run
 - The first option search used memory and only confirmed names on the web; the reviewer found 2026 tools it missed. Fixed in the 4.3 method (miss check, online-first).
