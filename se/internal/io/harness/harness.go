@@ -97,8 +97,28 @@ func answer(a sio.Answer) (int, string, string) {
 }
 
 // chatVar names the chat of an agent's shell call: SE's SessionStart hook writes it to the file that
-// CLAUDE_ENV_FILE names, and Claude Code sets it in every shell call of the agent (C39).
+// CLAUDE_ENV_FILE names (SetCaller), and Claude Code sets it in every shell call of the agent (C39).
 const chatVar = "SE_CHAT_ID"
+
+// envVar names the file of the variables that Claude Code sets in every shell call of the agent of the session
+// (shell lines; SessionStart hooks have it).
+const envVar = "CLAUDE_ENV_FILE"
+
+// setCaller appends the line that sets the chat variable to the env file with write; with no env file, nothing.
+func setCaller(chat string, env map[string]string, write func(path, line string) error) error {
+	if p := env[envVar]; p != "" && chat != "" {
+		return write(p, "export "+chatVar+"="+quote(chat)+"\n")
+	}
+	return nil
+}
+
+// quote gives s as one shell word: as it is when it has only safe characters, else in single quotes.
+func quote(s string) string {
+	if strings.Trim(s, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_.") == "" {
+		return s
+	}
+	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
+}
 
 // depthVar is the Claude Code setting of the subagent spawn depth; unset counts as 1 (C39).
 const depthVar = "CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH"
@@ -125,6 +145,16 @@ type Real struct{ TranscriptDir string }
 func (Real) Event(stdin []byte) (sio.Event, error)     { return parse(stdin) }
 func (Real) Answer(a sio.Answer) (int, string, string) { return answer(a) }
 func (Real) Caller(env map[string]string) sio.Caller   { return caller(env) }
+func (Real) SetCaller(chat string, env map[string]string) error {
+	return setCaller(chat, env, func(p, line string) error {
+		f, err := os.OpenFile(p, os.O_WRONLY|os.O_APPEND|os.O_CREATE, 0o600)
+		if err != nil {
+			return err
+		}
+		_, err = f.WriteString(line)
+		return errors.Join(err, f.Close())
+	})
+}
 func (Real) SpawnDepth(env map[string]string) (int, string) {
 	return spawnDepth(env)
 }
@@ -151,15 +181,17 @@ func lines(s string) []string {
 }
 
 // Fake is the harness of a test. Recorded holds the recorded events by file name without ".json"
-// ("UserPromptExpansion", "PreToolUse.Bash"). Answers holds every answer SE gave.
+// ("UserPromptExpansion", "PreToolUse.Bash"). Answers holds every answer SE gave; EnvFiles the env files SE wrote
+// (path to text).
 type Fake struct {
 	Recorded    map[string][]byte
 	Transcripts map[string][]string
 	Answers     []sio.Answer
+	EnvFiles    map[string]string
 }
 
 func NewFake(recorded map[string][]byte) *Fake {
-	return &Fake{Recorded: recorded, Transcripts: map[string][]string{}}
+	return &Fake{Recorded: recorded, Transcripts: map[string][]string{}, EnvFiles: map[string]string{}}
 }
 
 // Load reads the recorded events of one dialect folder through a files module.
@@ -224,7 +256,13 @@ func (f *Fake) Answer(a sio.Answer) (int, string, string) {
 	return answer(a)
 }
 
-func (f *Fake) Caller(env map[string]string) sio.Caller        { return caller(env) }
+func (f *Fake) Caller(env map[string]string) sio.Caller { return caller(env) }
+func (f *Fake) SetCaller(chat string, env map[string]string) error {
+	return setCaller(chat, env, func(p, line string) error {
+		f.EnvFiles[p] += line
+		return nil
+	})
+}
 func (f *Fake) SpawnDepth(env map[string]string) (int, string) { return spawnDepth(env) }
 
 func (f *Fake) Transcript(chat string) ([]string, error) {

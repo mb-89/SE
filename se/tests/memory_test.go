@@ -19,7 +19,10 @@ import (
 )
 
 // The in-memory world: SE's main function called directly with the fakes. No spawned binary, no disk, no git.
-const memRoot = "/fake/repo" // the cwd a hook event names
+const (
+	memRoot = "/fake/repo"    // the repository: the cwd a hook event names
+	memEnv  = "/fake/harness" // the folder of the harness's env files, outside the repository
+)
 
 // memory is one case's world of fakes.
 type memory struct {
@@ -31,7 +34,7 @@ type memory struct {
 }
 
 func newMemory(t *testing.T) *memory {
-	fs := files.NewFake(files.Rules{Owners: files.Default, Install: "/fake/se", Temp: "/fake/tmp"})
+	fs := files.NewFake(files.Rules{Owners: files.Default, Install: "/fake/se", Temp: "/fake/tmp", Repo: memRoot})
 	m := &memory{
 		files:   fs,
 		git:     git.NewFake(fs),
@@ -43,14 +46,16 @@ func newMemory(t *testing.T) *memory {
 	return m
 }
 
-// io hands the fakes to SE, with the case's environment.
+// io hands the fakes to SE, with the case's environment; an agent's run also has the variables of its chat.
 func (m *memory) io(c *Case, by string) sio.IO {
 	env := map[string]string{}
 	for k, v := range c.extra {
 		env[k] = v
 	}
 	if by == "agent" {
-		env["SE_CALLER"] = "agent"
+		for k, v := range c.agent {
+			env[k] = v
+		}
 	}
 	return sio.IO{Files: m.files, Git: m.git, Programs: m.progs, Harness: m.harness, Clock: m.clock, Env: env}
 }
@@ -77,7 +82,11 @@ func (m *memory) setup(c *Case, step string, v any) error {
 		f, _ := v.(map[string]any)
 		return m.files.Seed(fmt.Sprint(f["path"]), []byte(fmt.Sprint(f["text"])))
 	case "commit":
-		_, err := m.git.CommitAll(fmt.Sprint(v), true)
+		// git add -A but the local paths of C41, as the .gitignore of se new leaves them out
+		_, err := m.git.Commit(fmt.Sprint(v), nil, []string{"."})
+		if err != nil && strings.Contains(err.Error(), "nothing to commit") {
+			_, err = m.git.CommitEmpty(fmt.Sprint(v), nil)
+		}
 		return err
 	case "env":
 		e, _ := v.(map[string]any)
@@ -86,7 +95,23 @@ func (m *memory) setup(c *Case, step string, v any) error {
 		}
 	case "chat":
 		id, set := chatStep(v)
-		c.extra["SE_CHAT_ID"] = id
+		envFile := memEnv + "/" + id + ".sh"
+		args, stdin, err := sessionStart(id, memRoot)
+		if err != nil {
+			return err
+		}
+		start := *c
+		start.extra = map[string]string{"CLAUDE_ENV_FILE": envFile}
+		for k, v := range c.extra {
+			start.extra[k] = v
+		}
+		if r := m.se(&start, "harness", stdin, args); r.exit != 0 {
+			return fmt.Errorf("session start: exit %d %s", r.exit, r.stderr)
+		}
+		if c.agent, err = envVars(m.harness.EnvFiles[envFile]); err != nil {
+			return err
+		}
+		c.chat = id
 		if len(set) > 0 {
 			p, text, line := chatFiles(id, set, m.clock.Now())
 			if err := m.files.Seed(p, []byte(text)); err != nil {
@@ -177,15 +202,15 @@ func (m *memory) run(t *testing.T, c *Case, r Run) result {
 		}
 		return last
 	case r.Cmd != "":
-		return m.se(c, r.By, r.Stdin, seArgs(t, r.Cmd))
+		return m.se(c, r.by(), r.Stdin, seArgs(t, r.Cmd))
 	case r.Prompt != "":
 		args, stdin := hookStdin(t, c, r, memRoot)
 		return m.se(c, "person", stdin, args)
 	case r.Hook != "":
 		args, stdin := hookStdin(t, c, r, memRoot)
-		return m.se(c, "agent", stdin, args)
+		return m.se(c, "harness", stdin, args)
 	case r.Call != "":
-		v, err := api.Call(m.io(c, "person"), r.Call, r.Args)
+		v, err := api.Call(m.io(c, r.by()), r.Call, r.Args)
 		return result{value: v, err: err}
 	}
 	t.Fatalf("run has no cmd, prompt, hook, call or steps")
@@ -252,8 +277,8 @@ func TestMemoryWorld(t *testing.T) {
 	if s, _ := m.file(".se/op.log"); !strings.Contains(s, "/se-config set rule.tst-002.level warning") || !strings.Contains(s, "sha256=") {
 		t.Errorf("op log %q", s)
 	}
-	if c.extra["SE_CHAT_ID"] != "c1" {
-		t.Errorf("chat id %q", c.extra["SE_CHAT_ID"])
+	if c.chat != "c1" || c.agent["SE_CHAT_ID"] != "c1" || c.extra["SE_CHAT_ID"] != "" {
+		t.Errorf("chat %q, agent %v, env %v", c.chat, c.agent, c.extra)
 	}
 	if err := m.setup(c, "sh", "for i in 1 2; do echo x; done"); !errors.Is(err, errRealOnly) {
 		t.Errorf("unmapped sh: %v", err)

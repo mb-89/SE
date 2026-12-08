@@ -1,18 +1,33 @@
 package files
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"sort"
+	"time"
 
 	sio "se/internal/io"
 )
 
-// Real is the files module on the disk. Relative paths are under Root, the repository.
+// Real is the files module on the disk. Relative paths are under Root, the repository. With Rules.Repo unset, the
+// absolute path of Root is the repository.
 type Real struct {
 	Root string
 	Rules
+}
+
+// rules are the rules with the repository's absolute path.
+func (r Real) rules() Rules {
+	if r.Repo == "" {
+		if abs, err := filepath.Abs(r.Root); err == nil {
+			r.Repo = filepath.ToSlash(abs)
+		}
+	}
+	return r.Rules
 }
 
 func (r Real) full(q string, a area) string {
@@ -24,18 +39,22 @@ func (r Real) full(q string, a area) string {
 
 // In is the module of the folder dir of the repository, with the same rules.
 func (r Real) In(dir string) (sio.Files, error) {
-	q, a, err := r.where(dir)
+	q, a, err := r.rules().where(dir)
 	if err == nil && (a != repo || q == ".") {
 		err = &sio.Refused{Msg: dir + " is not a folder in the repository"}
 	}
 	if err != nil {
 		return nil, err
 	}
-	return Real{Root: r.full(q, a), Rules: r.Rules}, nil
+	in := Real{Root: r.full(q, a), Rules: r.Rules}
+	in.Repo = ""
+	return in, nil
 }
 
+func (r Real) Rel(p string) (string, error) { return r.rules().rel(p) }
+
 func (r Real) Read(p string) ([]byte, error) {
-	q, a, err := r.where(p)
+	q, a, err := r.rules().where(p)
 	if err != nil {
 		return nil, err
 	}
@@ -46,32 +65,113 @@ func (r Real) Read(p string) ([]byte, error) {
 	return b, err
 }
 
+// target checks a write of p by the element by and gives the file on the disk.
+func (r Real) target(p, by string) (string, error) {
+	rl := r.rules()
+	q, err := rl.canWrite(p, by)
+	if err != nil {
+		return "", err
+	}
+	_, a, _ := rl.where(q)
+	full := r.full(q, a)
+	return full, os.MkdirAll(filepath.Dir(full), 0o755)
+}
+
+// Write writes a temp file next to the file, then renames it over the file: a reader sees the old or the new
+// bytes whole.
 func (r Real) Write(p string, data []byte, by string) error {
-	q, err := r.canWrite(p, by)
+	full, err := r.target(p, by)
 	if err != nil {
 		return err
 	}
-	_, a, _ := r.where(q)
-	full := r.full(q, a)
-	if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+	return replace(full, data)
+}
+
+func replace(full string, data []byte) error {
+	f, err := os.CreateTemp(filepath.Dir(full), "."+filepath.Base(full)+".tmp-*")
+	if err != nil {
 		return err
 	}
-	return os.WriteFile(full, data, 0o644)
+	_, err = f.Write(data)
+	err = errors.Join(err, f.Close())
+	if err == nil {
+		err = os.Chmod(f.Name(), 0o644)
+	}
+	if err == nil {
+		err = os.Rename(f.Name(), full)
+	}
+	if err != nil {
+		_ = os.Remove(f.Name())
+	}
+	return err
+}
+
+// Update reads, changes and replaces the file while it holds the file's lock.
+func (r Real) Update(p, by string, change func(old []byte) ([]byte, error)) error {
+	full, err := r.target(p, by)
+	if err != nil {
+		return err
+	}
+	unlock, err := lock(full)
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	old, err := os.ReadFile(full)
+	if errors.Is(err, os.ErrNotExist) {
+		old, err = nil, nil
+	}
+	if err != nil {
+		return err
+	}
+	data, err := change(old)
+	if err != nil || data == nil {
+		return err
+	}
+	return replace(full, data)
+}
+
+// The lock of a file: a lock file in the system temp folder, named by the hash of the file's path, so the
+// repository holds no lock file. A lock older than staleLock was left by a stopped process.
+const (
+	lockWait  = 30 * time.Second
+	staleLock = 10 * time.Second
+)
+
+func lock(full string) (unlock func(), err error) {
+	abs, err := filepath.Abs(full)
+	if err != nil {
+		return nil, err
+	}
+	h := sha256.Sum256([]byte(abs))
+	l := filepath.Join(os.TempDir(), "se-lock-"+hex.EncodeToString(h[:12]))
+	for end := time.Now().Add(lockWait); ; {
+		f, err := os.OpenFile(l, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+		if err == nil {
+			return func() { _ = os.Remove(l) }, f.Close()
+		}
+		if !errors.Is(err, os.ErrExist) {
+			return nil, err
+		}
+		if time.Now().After(end) {
+			return nil, fmt.Errorf("%s: locked for %v by another se (lock file %s)", full, lockWait, l)
+		}
+		if st, err := os.Stat(l); err == nil && time.Since(st.ModTime()) > staleLock {
+			_ = os.Remove(l)
+		} else {
+			time.Sleep(2 * time.Millisecond)
+		}
+	}
 }
 
 // Append opens the file for appending only (O_APPEND) and writes the line with its line break in one write, so
 // lines that callers append at the same time do not overwrite each other.
 func (r Real) Append(p, line, by string) error {
-	q, err := r.canWrite(p, by)
+	full, err := r.target(p, by)
 	if err == nil {
 		err = oneLine(p, line)
 	}
 	if err != nil {
-		return err
-	}
-	_, a, _ := r.where(q)
-	full := r.full(q, a)
-	if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
 		return err
 	}
 	f, err := os.OpenFile(full, os.O_WRONLY|os.O_APPEND|os.O_CREATE, 0o644)
@@ -83,7 +183,7 @@ func (r Real) Append(p, line, by string) error {
 }
 
 func (r Real) List(dir string) ([]string, error) {
-	q, a, err := r.where(dir)
+	q, a, err := r.rules().where(dir)
 	if err != nil {
 		return nil, err
 	}

@@ -2,8 +2,11 @@ package files
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
+	"sync"
 	"testing"
 
 	sio "se/internal/io"
@@ -138,6 +141,64 @@ func suite(t *testing.T, make func(t *testing.T) (sio.Files, Rules)) {
 			}
 		}
 	})
+	t.Run("an absolute path in the repository is a path of the repository", func(t *testing.T) {
+		f, r := make(t)
+		if err := f.Write(r.Repo+"/se.toml", []byte("s"), "E2 Session and state"); err != nil {
+			t.Fatal(err)
+		}
+		if b, err := f.Read("se.toml"); err != nil || string(b) != "s" {
+			t.Fatalf("%q %v", b, err)
+		}
+		if err := f.Write(r.Repo+"/main.go", nil, "E6 Checks"); err == nil || err.Error() != "main.go is owned by no element" {
+			t.Fatalf("owner check: %v", err)
+		}
+		for p, want := range map[string]string{r.Repo + "/docs/a.md": "docs/a.md", "a/../se.toml": "se.toml", r.Repo: "."} {
+			if got, err := f.Rel(p); err != nil || got != want {
+				t.Errorf("Rel(%q) = %q %v", p, got, err)
+			}
+		}
+		for _, p := range []string{"/etc/passwd", "../x", r.Temp + "/x", r.Repo + "x/a.md"} {
+			if _, err := f.Rel(p); err == nil || err.Error() != p+" is outside the repository" {
+				t.Errorf("Rel(%q): %v", p, err)
+			}
+		}
+	})
+	t.Run("update: updates at the same time lose no change", func(t *testing.T) {
+		f, _ := make(t)
+		const n = 30
+		var wg sync.WaitGroup
+		var errs [n]error
+		for i := range n {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				errs[i] = f.Update(".se/findings.json", "E6 Checks", func(old []byte) ([]byte, error) {
+					return fmt.Appendf(old, "%d\n", i), nil
+				})
+			}()
+		}
+		wg.Wait()
+		if err := errors.Join(errs[:]...); err != nil {
+			t.Fatal(err)
+		}
+		if b, _ := f.Read(".se/findings.json"); strings.Count(string(b), "\n") != n {
+			t.Fatalf("%d of %d changes kept: %q", strings.Count(string(b), "\n"), n, b)
+		}
+		if err := f.Update(".se/findings.json", "E2 Session and state", func([]byte) ([]byte, error) { return nil, nil }); err == nil ||
+			err.Error() != ".se/findings.json is owned by E6 Checks" {
+			t.Fatalf("update by another element: %v", err)
+		}
+		stop := errors.New("stop")
+		if err := f.Update(".se/findings.json", "E6 Checks", func([]byte) ([]byte, error) { return []byte("x"), stop }); err != stop {
+			t.Fatalf("a failed change: %v", err)
+		}
+		if err := f.Update(".se/findings.json", "E6 Checks", func([]byte) ([]byte, error) { return nil, nil }); err != nil {
+			t.Fatal(err)
+		}
+		if b, _ := f.Read(".se/findings.json"); strings.Count(string(b), "\n") != n {
+			t.Fatalf("a change that failed or gave nil wrote: %q", b)
+		}
+	})
 	t.Run("temp folder is open to every element", func(t *testing.T) {
 		f, r := make(t)
 		if err := f.Write(r.Temp+"/x", []byte("t"), "E7 Test selection"); err != nil {
@@ -148,7 +209,7 @@ func suite(t *testing.T, make func(t *testing.T) (sio.Files, Rules)) {
 
 func TestFake(t *testing.T) {
 	suite(t, func(t *testing.T) (sio.Files, Rules) {
-		r := Rules{Owners: Default, Install: "/opt/se", Temp: "/tmp/se"}
+		r := Rules{Owners: Default, Install: "/opt/se", Temp: "/tmp/se", Repo: "/w/repo"}
 		return NewFake(r), r
 	})
 }
@@ -159,8 +220,9 @@ func TestReal(t *testing.T) {
 	}
 	suite(t, func(t *testing.T) (sio.Files, Rules) {
 		d := t.TempDir()
-		r := Rules{Owners: Default, Install: filepath.ToSlash(filepath.Join(d, "install")), Temp: filepath.ToSlash(filepath.Join(d, "tmp"))}
 		root := filepath.Join(d, "repo")
+		r := Rules{Owners: Default, Install: filepath.ToSlash(filepath.Join(d, "install")), Temp: filepath.ToSlash(filepath.Join(d, "tmp")),
+			Repo: filepath.ToSlash(root)}
 		return Real{Root: root, Rules: r}, r
 	})
 }
@@ -171,5 +233,39 @@ func TestFakeFolder(t *testing.T) {
 	_ = f.Mkdir(".se/op.log")
 	if err := f.Write(".se/op.log", []byte("x"), "E9 Learning"); err == nil {
 		t.Fatal("write onto a folder passed")
+	}
+}
+
+// Finding 3 of the wave 2 review: a write replaces the file whole, so a reader at the same time sees the old or the
+// new bytes, never a part.
+func TestRealWriteIsWhole(t *testing.T) {
+	if os.Getenv("SE_REAL") != "1" {
+		t.Skip("real module: set SE_REAL=1")
+	}
+	f := Real{Root: t.TempDir(), Rules: Rules{Owners: Default}}
+	a, b := []byte(strings.Repeat("a", 1<<16)), []byte(strings.Repeat("b", 1<<17))
+	if err := f.Write(".se/findings.json", a, "E6 Checks"); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error)
+	go func() {
+		for i := range 200 {
+			if err := f.Write(".se/findings.json", [][]byte{a, b}[i%2], "E6 Checks"); err != nil {
+				done <- err
+				return
+			}
+		}
+		done <- nil
+	}()
+	for range 200 {
+		if got, err := f.Read(".se/findings.json"); err != nil || string(got) != string(a) && string(got) != string(b) {
+			t.Fatalf("read %d bytes (%v)", len(got), err)
+		}
+	}
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	if l, _ := f.List(".se"); len(l) != 1 {
+		t.Fatalf("left %v", l)
 	}
 }

@@ -54,16 +54,24 @@ type findingsFile struct {
 	Findings []Finding `json:"findings"`
 }
 
-// open reads the open findings (C41 findings/1); none when the file is not there. A newer major is refused
-// (state.Newer); an older major, or a file with no format line, is read as it is (se-002 reports the missing line).
+// open reads the open findings; none when the file is not there.
 func open(fs sio.Files) (findingsFile, error) {
-	ff := findingsFile{Format: findingsFormat}
 	b, err := fs.Read(findingsPath)
 	switch {
 	case errors.Is(err, sio.ErrNotFound):
-		return ff, nil
+		return parse(nil)
 	case err != nil:
-		return ff, err
+		return findingsFile{Format: findingsFormat}, err
+	}
+	return parse(b)
+}
+
+// parse reads the bytes of the findings file (C41 findings/1); nil is no file. A newer major is refused
+// (state.Newer); an older major, or a file with no format line, is read as it is (se-002 reports the missing line).
+func parse(b []byte) (findingsFile, error) {
+	ff := findingsFile{Format: findingsFormat}
+	if b == nil {
+		return ff, nil
 	}
 	if err := json.Unmarshal(b, &ff); err != nil {
 		return ff, fmt.Errorf("%s: %w", findingsPath, err)
@@ -75,6 +83,19 @@ func open(fs sio.Files) (findingsFile, error) {
 		return ff, fmt.Errorf("%s: %w", findingsPath, err)
 	}
 	return ff, nil
+}
+
+// change changes the open findings under the lock of the files module, so hooks that run at the same time lose
+// no finding (C05). f answers false for no change.
+func change(fs sio.Files, f func(ff *findingsFile) bool) error {
+	return fs.Update(findingsPath, owner, func(old []byte) ([]byte, error) {
+		ff, err := parse(old)
+		if err != nil || !f(&ff) {
+			return nil, err
+		}
+		b, err := json.MarshalIndent(ff, "", " ")
+		return append(b, '\n'), err
+	})
 }
 
 // Report is what the checks of a landing found (C05): the findings of the rules run now on the changed files,
@@ -138,17 +159,13 @@ func ReportFinding(x sio.IO, f Finding) error {
 	case state.Mode(x.Files) != "SE":
 		return errors.New("foreign project: SE keeps no findings here")
 	}
-	ff, err := open(x.Files)
-	if err != nil {
-		return err
-	}
-	for _, o := range ff.Findings {
-		if o.Rule == f.Rule && o.Path == f.Path && o.Line == f.Line {
-			return nil
+	return change(x.Files, func(ff *findingsFile) bool {
+		if slices.ContainsFunc(ff.Findings, func(o Finding) bool { return o.Rule == f.Rule && o.Path == f.Path && o.Line == f.Line }) {
+			return false
 		}
-	}
-	ff.Findings = append(ff.Findings, f)
-	return save(x.Files, ff)
+		ff.Findings = append(ff.Findings, f)
+		return true
+	})
 }
 
 // Resolve closes the open findings of the rule on the path p: the reporter found the cause gone. It writes
@@ -202,25 +219,14 @@ func Critical(x sio.IO) []cli.Note {
 // keep puts found in the open findings in place of the open findings of path p by the rules ids; ids nil stands
 // for every rule.
 func keep(fs sio.Files, p string, ids []string, found []Finding) error {
-	ff, err := open(fs)
-	if err != nil {
-		return err
-	}
-	kept := []Finding{}
-	for _, o := range ff.Findings {
-		if o.Path != p || ids != nil && !slices.Contains(ids, o.Rule) {
-			kept = append(kept, o)
+	return change(fs, func(ff *findingsFile) bool {
+		kept := []Finding{}
+		for _, o := range ff.Findings {
+			if o.Path != p || ids != nil && !slices.Contains(ids, o.Rule) {
+				kept = append(kept, o)
+			}
 		}
-	}
-	ff.Findings = append(kept, found...)
-	return save(fs, ff)
-}
-
-// save writes the open findings.
-func save(fs sio.Files, ff findingsFile) error {
-	b, err := json.MarshalIndent(ff, "", " ")
-	if err != nil {
-		return err
-	}
-	return fs.Write(findingsPath, append(b, '\n'), owner)
+		ff.Findings = append(kept, found...)
+		return true
+	})
 }

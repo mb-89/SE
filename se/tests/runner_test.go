@@ -41,6 +41,8 @@ type Case struct {
 	Status string            `json:"status"`
 	Note   string            `json:"note"`
 	extra  map[string]string // env from setup
+	chat   string            // the chat of the last chat step
+	agent  map[string]string // the variables the chat's session start left for the agent's shell calls
 }
 
 type Run struct {
@@ -245,6 +247,46 @@ func chatFiles(chat string, set map[string]any, now time.Time) (chatFile, chatTe
 	return chatFile, text.String(), log.String()
 }
 
+// The chat step starts the chat as the harness does: it sends the session start event (session_id = the chat id) to
+// `se hook SessionStart` with CLAUDE_ENV_FILE naming a file outside the repository. The variables SE leaves in that
+// file go only to the agent's runs (C39 caller: a shell call of the agent carries its chat).
+
+// sessionStart gives the args and stdin of the session start of the chat; cwd is the folder the world runs in.
+func sessionStart(chat, cwd string) ([]string, string, error) {
+	b, err := events.Make("SessionStart", map[string]any{"session_id": chat, "hook_event_name": "SessionStart",
+		"source": "startup", "cwd": cwd})
+	return []string{"hook", "SessionStart"}, string(b), err
+}
+
+// envVars reads the `export K=V` lines of an env file. None is an error: the session start did not name the chat.
+func envVars(text string) (map[string]string, error) {
+	vars := map[string]string{}
+	for _, l := range strings.Split(text, "\n") {
+		w := splitArgs(strings.TrimSpace(l))
+		if len(w) == 2 && w[0] == "export" {
+			if k, v, ok := strings.Cut(w[1], "="); ok {
+				vars[k] = v
+			}
+		}
+	}
+	if len(vars) == 0 {
+		return nil, fmt.Errorf("the session start left no variable in CLAUDE_ENV_FILE (%q)", text)
+	}
+	return vars, nil
+}
+
+// by gives who makes a run: a cmd run is the person's unless "by" says "agent"; an api call is made as the agent (an
+// element's call inside an agent's se call) unless "by" says "person".
+func (r Run) by() string {
+	switch {
+	case r.By != "":
+		return r.By
+	case r.Call != "":
+		return "agent"
+	}
+	return "person"
+}
+
 // chatStep reads a chat step: {"chat": "c1"} or {"chat": {"id": "c1", "set": {"key": value}}}.
 func chatStep(v any) (string, map[string]any) {
 	if m, ok := v.(map[string]any); ok {
@@ -255,17 +297,19 @@ func chatStep(v any) (string, map[string]any) {
 }
 
 // hookStdin builds the payload of a prompt or hook run from the recorded event of that kind (the case's fields
-// over it). cwd is the folder the world runs in.
+// over it). cwd is the folder the world runs in; {root} in the event stands for it. A prompt is typed in the chat.
 func hookStdin(t *testing.T, c *Case, r Run, cwd string) (args []string, stdin string) {
 	var name string
 	fields := map[string]any{}
 	if r.Prompt != "" {
 		n, a, _ := strings.Cut(strings.TrimPrefix(r.Prompt, "/"), " ")
 		name, args = "UserPromptExpansion", []string{"hook", "prompt"}
-		fields = map[string]any{"session_id": c.extra["SE_CHAT_ID"], "prompt": r.Prompt, "command_name": n, "command_args": a}
+		fields = map[string]any{"session_id": c.chat, "prompt": r.Prompt, "command_name": n, "command_args": a}
 	} else {
 		name, args = r.Hook, []string{"hook", r.Hook}
-		if err := json.Unmarshal(r.Event, &fields); err != nil {
+		root, _ := json.Marshal(cwd)
+		event := strings.ReplaceAll(string(r.Event), "{root}", strings.Trim(string(root), `"`))
+		if err := json.Unmarshal([]byte(event), &fields); err != nil {
 			t.Fatalf("run.event: %v", err)
 		}
 	}

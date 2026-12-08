@@ -4,6 +4,7 @@ import (
 	"path"
 	"sort"
 	"strings"
+	"sync"
 
 	sio "se/internal/io"
 )
@@ -14,10 +15,13 @@ type Fake struct {
 	Rules
 	m    map[string][]byte
 	dirs map[string]bool
-	base string // the folder of the repository in the map ("" for the root): At
+	base string      // the folder of the repository in the map ("" for the root): At
+	mu   *sync.Mutex // Update's lock
 }
 
-func NewFake(r Rules) *Fake { return &Fake{Rules: r, m: map[string][]byte{}, dirs: map[string]bool{}} }
+func NewFake(r Rules) *Fake {
+	return &Fake{Rules: r, m: map[string][]byte{}, dirs: map[string]bool{}, mu: &sync.Mutex{}}
+}
 
 // key gives the key in the map of a cleaned path q in the area a.
 func (f *Fake) key(q string, a area) string {
@@ -42,10 +46,16 @@ func (f *Fake) At(dir string) (*Fake, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Fake{Rules: f.Rules, m: f.m, dirs: f.dirs, base: f.key(q, a)}, nil
+	r := f.Rules
+	if r.Repo != "" {
+		r.Repo = path.Join(r.Repo, q)
+	}
+	return &Fake{Rules: r, m: f.m, dirs: f.dirs, base: f.key(q, a), mu: f.mu}, nil
 }
 
 func (f *Fake) In(dir string) (sio.Files, error) { return f.At(dir) }
+
+func (f *Fake) Rel(p string) (string, error) { return f.rel(p) }
 
 func (f *Fake) Read(p string) ([]byte, error) {
 	q, err := f.at(p)
@@ -65,6 +75,22 @@ func (f *Fake) Write(p string, data []byte, by string) error {
 		return err
 	}
 	q, _ = f.at(q)
+	return f.put(q, data)
+}
+
+// Update changes the file under a lock that every Update of the fake shares.
+func (f *Fake) Update(p, by string, change func(old []byte) ([]byte, error)) error {
+	q, err := f.canWrite(p, by)
+	if err != nil {
+		return err
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	q, _ = f.at(q)
+	data, err := change(f.m[q])
+	if err != nil || data == nil {
+		return err
+	}
 	return f.put(q, data)
 }
 

@@ -17,7 +17,7 @@ import (
 func TestCheckpointLeavesLocalFiles(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Default})
 	g := git.NewFake(tree)
-	g.Init("work")
+	g.Init("main")
 	seed := func(p, s string) {
 		if err := tree.Seed(p, []byte(s)); err != nil {
 			t.Fatal(err)
@@ -25,6 +25,9 @@ func TestCheckpointLeavesLocalFiles(t *testing.T) {
 	}
 	seed("se.toml", "format = \"settings/1\"\n")
 	if _, err := g.CommitAll("start", false); err != nil {
+		t.Fatal(err)
+	}
+	if err := g.CheckoutNew("work"); err != nil {
 		t.Fatal(err)
 	}
 	x := sio.IO{Files: tree, Git: g, Harness: harness.NewFake(nil), Env: map[string]string{}}
@@ -45,5 +48,40 @@ func TestCheckpointLeavesLocalFiles(t *testing.T) {
 	}
 	if b, err := tree.Read(".se/op.log"); err != nil || string(b) != "x\n" {
 		t.Fatalf("the op log is %q %v", b, err)
+	}
+}
+
+// Finding 13 of the wave 2 review (C02 error 4): with no default branch known, or with no branch checked out, an E2
+// commit is refused, as the landing refuses.
+func TestCheckpointNeedsAWorkBranch(t *testing.T) {
+	for _, c := range []struct {
+		name  string
+		setup func(g *git.Fake) error
+		cause string
+	}{
+		{"one branch, trunk", func(*git.Fake) error { return nil }, "no default branch"},
+		{"detached HEAD", func(g *git.Fake) error {
+			l, _ := g.Log("HEAD")
+			return g.Checkout(l[0].ID)
+		}, "no branch"},
+	} {
+		tree := files.NewFake(files.Rules{Owners: files.Default})
+		g := git.NewFake(tree)
+		g.Init("trunk")
+		_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\n"))
+		if _, err := g.CommitAll("start", false); err != nil {
+			t.Fatal(err)
+		}
+		if err := c.setup(g); err != nil {
+			t.Fatal(err)
+		}
+		_ = tree.Seed("ch6/goals.md", []byte("# Goals\n"))
+		x := sio.IO{Files: tree, Git: g, Harness: harness.NewFake(nil), Env: map[string]string{}}
+		if a := Checkpoint(x, []string{"--step", "kickoff"}); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, c.cause) {
+			t.Errorf("%s: %+v", c.name, a)
+		}
+		if a := StepCmd(x, []string{"done", "kickoff", "--reason", "r"}); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, c.cause) {
+			t.Errorf("%s: step done: %+v", c.name, a)
+		}
 	}
 }

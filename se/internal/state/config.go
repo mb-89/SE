@@ -94,8 +94,8 @@ func set(x sio.IO, schema Schema, chat, source, op string, args []string) cli.An
 		return cli.Refuse("no chat to set it for", "/se-config set "+key+" "+text+" --project --reason \"why\"")
 	}
 	if project {
-		if cause, ok := onDefault(x.Git); ok {
-			return cli.Refuse(cause, "switch to a work branch (git checkout -b <name>), then type the command again")
+		if cause, fix, ok := onDefault(x.Git); ok {
+			return cli.Refuse(cause, fix+", then type the command again")
 		}
 	}
 	scope, p, done := "chat", chatPath(chat), "set for this chat"
@@ -223,8 +223,10 @@ func show(x sio.IO, schema Schema, chat string) cli.Answer {
 
 // Start is the session start (C25): the mode, the state and the next step (C03), the project settings that differ
 // from their defaults, each with the date and the reason of the commit that set it (C33, F36), and a due retro
-// (E9, F7). In an SE project it logs the SE version and the harness (C06).
+// (E9, F7). In an SE project it logs the SE version and the harness (C06). It names the chat to every later shell
+// call of the agent (C39 caller), so an agent's call is told from the person's.
 func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
+	named := x.Harness.SetCaller(ev.Chat, x.Env)
 	mode := Mode(x.Files)
 	lines := []string{"mode: " + mode}
 	st, err := ReadStatus(x)
@@ -248,6 +250,9 @@ func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 	a := cli.Result(strings.Join(lines, "\n"))
 	if err != nil {
 		a = a.Warn("cannot read the state ("+err.Error()+")", "check "+modelPath+", then se state")
+	}
+	if named != nil {
+		a = a.Warn("cannot name the chat to the agent's shell calls ("+named.Error()+")", "start the chat again")
 	}
 	return a
 }

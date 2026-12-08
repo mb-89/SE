@@ -219,3 +219,27 @@
   several open steps are joined by ", ". C31 does not say whose transcripts a person's `se retro` reads (built: the
   caller's chat). Rule `se-005` is named in no contract. The guard does not resolve symbolic links yet.
 - Also green now: C03.u1, C03.u2, C03.e1, C26.e1, C28.u2, C31.e1, E2.b5, E2.b6, E4.b1.
+
+## fix-D (wave 3: review w2 findings 1, 2, 3, 4, 13; runner R1, R2)
+- Built: C39 `Harness.SetCaller(chat, env)`: the session start (`state.Start`, every mode) appends
+  `export SE_CHAT_ID=<chat>` (shell-quoted) to the file `CLAUDE_ENV_FILE` names (none set: nothing) (1). Guard: reads
+  `sh|bash|zsh|... -c <line>` and `eval` (nested up to 8), strips `exec`, `command`, `sudo`, `xargs`, `time`, ... with
+  the options that take a value (`env -u` unsets, `env -S` splits) (1). C36 `Files.Rel(p)` (absolute path in the
+  repository -> relative, anything else "<p> is outside the repository"); `Rules.Repo` (Real: Root made absolute);
+  After and the guard use it (2). C36 `Files.Write` is atomic (temp file + rename) and `Files.Update(path, by,
+  change)` changes a file under a lock (real: an O_EXCL lock file in the system temp folder, stale after 10 s);
+  findings.json changes only through it (3). `git.Top(dir)`; `cmd/se` roots every module at the top folder, and
+  `sio.IO.At(dir)` re-roots at a hook event's `cwd` (app.hook) (4). onDefault refuses with no branch checked out and
+  with no default branch known (as `se land`); a repository with no commit still passes (13).
+- Runner: the chat step runs `se hook SessionStart` (session_id = chat id, CLAUDE_ENV_FILE outside the repository)
+  and gives the file's variables to `by: agent` runs and api calls (as the agent unless `by: person`); hooks get none;
+  a prompt's session_id is the chat id; `{root}` in an event is the run's cwd; no SE_CALLER. The commit step leaves
+  out C41's local paths (as se new's .gitignore): the session start now writes `.se/op.log` before commit steps, and
+  E8.b10 failed with the op log tracked on the work branch.
+- Counts: memory and real both 133/4/29 before, 135/2/29 after (C29.a1, C43.a1 green; C03.u3, C04.e5 are fix-E's).
+- Change requests: C36 gains `update` and `rel`, and says a write is whole; C39 gains `set_caller` (the write to
+  CLAUDE_ENV_FILE) and `sio.IO.At`. A harness with no CLAUDE_ENV_FILE leaves the agent's calls as the person's
+  (silent; the guard still refuses the wrapped forms).
+- Next worker: the atomic write leaves a `.<name>.tmp-*` file next to the target for a moment; it is not in C41's
+  local paths. Symbolic links are not resolved: an event cwd through a link (macOS /var) makes an absolute path
+  outside. The session start answer has no line break at its end (pre-existing).

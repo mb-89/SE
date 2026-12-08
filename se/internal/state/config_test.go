@@ -117,3 +117,22 @@ func TestStartSaysModeAndState(t *testing.T) {
 		t.Fatalf("got %+v", a)
 	}
 }
+
+// Finding 1 of the wave 2 review (C39 use 5, CR-5 D5): the session start names the chat to every later shell call
+// of the agent, through the harness's env file, so the agent's `se config set` is refused.
+func TestStartNamesTheChat(t *testing.T) {
+	x, _, _ := project(t, "work")
+	h := harness.NewFake(nil)
+	x.Harness = h
+	x.Env = map[string]string{"CLAUDE_ENV_FILE": "/harness/env/c1.sh"}
+	if a := Start(x, schema, sio.Event{Chat: "c1", Dialect: "claude", Kind: "session-start"}); a.Kind != cli.Done {
+		t.Fatalf("%+v", a)
+	}
+	if got := h.EnvFiles["/harness/env/c1.sh"]; got != "export SE_CHAT_ID=c1\n" {
+		t.Fatalf("env file %q", got)
+	}
+	x.Env = map[string]string{"SE_CHAT_ID": "c1"}
+	if a := Config(x, schema, []string{"set", "rule.tst-002.level", "warning"}); a.Kind != cli.Refusal {
+		t.Fatalf("the agent's set: %+v", a)
+	}
+}

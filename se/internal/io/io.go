@@ -22,7 +22,11 @@ func (r *Refused) Error() string { return r.Msg }
 // Files (C36). A write names the element that asks; the module checks the owned paths (C02).
 type Files interface {
 	Read(path string) ([]byte, error)
+	// Write replaces the file whole: a reader at the same time reads the old or the new bytes, never a part.
 	Write(path string, data []byte, by string) error
+	// Update changes a file under the file's lock: change gets the bytes there (nil for no file) and gives the new
+	// bytes (nil: no change). Updates of one file at the same time wait for each other, so none is lost.
+	Update(path, by string, change func(old []byte) ([]byte, error)) error
 	// Append adds one line (no line break in it) and its line break to the end of the file, in one append; it
 	// never rewrites the file. It makes a missing file.
 	Append(path, line, by string) error
@@ -30,6 +34,9 @@ type Files interface {
 	// In gives the module of the folder dir of the repository (a new project's folder), with the same rules; its
 	// paths are relative to dir.
 	In(dir string) (Files, error)
+	// Rel gives p as a path of the repository: cleaned and relative; an absolute path in the repository is made
+	// relative. Any other path is refused: "<p> is outside the repository".
+	Rel(p string) (string, error)
 }
 
 // Trailer is one "Key: value" line at the end of a commit message (C37).
@@ -139,6 +146,9 @@ type Harness interface {
 	Transcript(chat string) ([]string, error)
 	// Caller gives the chat and who made the CLI call that has the environment env.
 	Caller(env map[string]string) Caller
+	// SetCaller makes every later shell call of the agent of the chat carry the chat, so Caller names it. The
+	// session start calls it with the environment of the hook. A harness that gives no way to do it: nothing.
+	SetCaller(chat string, env map[string]string) error
 	// SpawnDepth gives the subagent spawn depth in force under env, with the harness setting that sets it.
 	SpawnDepth(env map[string]string) (depth int, setting string)
 }
@@ -154,4 +164,7 @@ type IO struct {
 	Harness  Harness
 	Clock    Clock
 	Env      map[string]string // the process environment: the harness module reads it, the guard expands it
+	// At gives the modules of the repository that holds the folder dir (the working folder of a hook event, C39),
+	// rooted at its top folder; nil keeps these.
+	At func(dir string) IO
 }

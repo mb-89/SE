@@ -64,3 +64,20 @@ func TestFindingsToTheAgent(t *testing.T) {
 		t.Fatalf("%d %q", code, out)
 	}
 }
+
+// Finding 4 of the wave 2 review (C13, C39 use 7): a hook event works on the repository of the event's working
+// folder, which may be a subfolder.
+func TestHookInTheEventsFolder(t *testing.T) {
+	x, _ := world(t, false) // the process's folder: a foreign project
+	project, _ := world(t, true)
+	var asked []string
+	x.At = func(dir string) sio.IO {
+		asked = append(asked, dir)
+		return project
+	}
+	ev := `{"session_id": "c1", "cwd": "/w/repo/ch6", "hook_event_name": "PreToolUse", "tool_name": "Bash", ` +
+		`"tool_input": {"command": "python x.py"}}`
+	if code, _, errs := run(x, ev, "hook", "PreToolUse"); code != 0 || len(asked) != 1 || asked[0] != "/w/repo/ch6" {
+		t.Fatalf("%d %q; asked %v", code, errs, asked)
+	}
+}
