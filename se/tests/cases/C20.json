@@ -1,0 +1,82 @@
+[
+ {
+  "id": "C20.u1",
+  "source": "C20 use 1",
+  "text": "delegate(order)  where order = {\"step\": \"6.2\", \"element\": \"E6\", \"reads\": [\"ch6/pages/E6.html\"], \"writes\": [\"ch6/designs/E6.json\"], \"done_when\": \"...\"}",
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E5"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C20.u2",
+  "source": "C20 use 2",
+  "text": "->  {\"status\": \"done\", \"changed\": [\"ch6/designs/E6.json\"], \"notes\": \"...\"}  or  {\"status\": \"blocked\", \"question\": \"...\"}",
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E5"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C20.e1",
+  "source": "C20 error 1",
+  "text": "Spawn depth too low -> refused before the start: \"subagent depth is 1; SE needs 3 (CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH)\"",
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E5"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C20.e2",
+  "source": "C20 error 2",
+  "text": "The worker writes outside `writes` -> refused by C02",
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E5"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C20.e3",
+  "source": "C20 error 3",
+  "text": "The cap is reached -> the order waits: \"1 of 1 workers busy; raise work.max_workers to run more\"",
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E5"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ }
+]

@@ -1,0 +1,64 @@
+[
+ {
+  "id": "C03.u1",
+  "source": "C03 use 1",
+  "text": "se state  ->  \"done: 4.1-4.4, 5.1-5.6; open: 6.1; next: 6.1 Interfaces\"",
+  "level": "contract",
+  "reqs": [
+   "F7"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "cli",
+  "wave": null,
+  "setup": [],
+  "run": "se state",
+  "want": {
+   "stdout_contains": [
+    "done: 4.1-4.4, 5.1-5.6; open: 6.1; next: 6.1 Interfaces"
+   ]
+  },
+  "status": "draft"
+ },
+ {
+  "id": "C03.u2",
+  "source": "C03 use 2",
+  "text": "se state --json  ->  {\"done\": [...], \"open\": \"6.1\", \"next\": \"6.1\", \"se_version\": \"7.2.0\"}",
+  "level": "contract",
+  "reqs": [
+   "F7"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "cli",
+  "wave": null,
+  "setup": [],
+  "run": "se state --json",
+  "want": {
+   "stdout_contains": [
+    "{\"done\": [...], \"open\": \"6.1\", \"next\": \"6.1\", \"se_version\": \"7.2.0\"}"
+   ]
+  },
+  "status": "draft"
+ },
+ {
+  "id": "C03.e1",
+  "source": "C03 error 1",
+  "text": "No SE commits yet -> \"no steps done; next: kickoff\"",
+  "level": "contract",
+  "reqs": [
+   "F7"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ }
+]

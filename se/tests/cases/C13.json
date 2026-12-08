@@ -1,0 +1,66 @@
+[
+ {
+  "id": "C13.u1",
+  "source": "C13 use 1",
+  "text": "se mode  ->  \"SE\" or \"foreign\"",
+  "level": "contract",
+  "reqs": [
+   "F13",
+   "F14",
+   "Q3"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "cli",
+  "wave": null,
+  "setup": [],
+  "run": "se mode",
+  "want": {
+   "stdout_contains": [
+    "SE\" or \"foreign"
+   ]
+  },
+  "status": "draft"
+ },
+ {
+  "id": "C13.u2",
+  "source": "C13 use 2",
+  "text": "mode() in a hook or a tool  ->  \"foreign\"  (before any write)",
+  "level": "contract",
+  "reqs": [
+   "F13",
+   "F14",
+   "Q3"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "hook",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C13.e1",
+  "source": "C13 error 1",
+  "text": "Not in a Git repository -> \"foreign\" (the safe value)",
+  "level": "contract",
+  "reqs": [
+   "F13",
+   "F14",
+   "Q3"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ }
+]

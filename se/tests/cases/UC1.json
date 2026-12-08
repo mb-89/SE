@@ -1,0 +1,104 @@
+[
+ {
+  "id": "UC1.main",
+  "source": "UC1 main",
+  "text": "start SE in a session; it installs what is missing, boots, and identifies itself.",
+  "level": "system",
+  "reqs": [
+   "F1",
+   "F2",
+   "F3",
+   "F37",
+   "IF3",
+   "Q12",
+   "Q2",
+   "Q4",
+   "Q5",
+   "Q6",
+   "Q7"
+  ],
+  "needs": [
+   "E1",
+   "E2",
+   "E3",
+   "E4",
+   "E6",
+   "E7",
+   "E8"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "UC1.v1",
+  "source": "UC1 v1",
+  "text": "the first run from the README line, or a later one, which updates SE silently or moves it to a version you name; Linux or Windows; Claude or Copilot.",
+  "level": "system",
+  "reqs": [
+   "F1",
+   "F2",
+   "F3",
+   "F37",
+   "IF3",
+   "Q12",
+   "Q2",
+   "Q4",
+   "Q5",
+   "Q6",
+   "Q7"
+  ],
+  "needs": [
+   "E1",
+   "E2",
+   "E3",
+   "E4",
+   "E6",
+   "E7",
+   "E8"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "UC1.f1",
+  "source": "UC1 f1",
+  "text": "a dependency fails to install, or no supported agent is found: SE says which, and how to fix it.",
+  "level": "system",
+  "reqs": [
+   "F1",
+   "F2",
+   "F3",
+   "F37",
+   "IF3",
+   "Q12",
+   "Q2",
+   "Q4",
+   "Q5",
+   "Q6",
+   "Q7"
+  ],
+  "needs": [
+   "E1",
+   "E2",
+   "E3",
+   "E4",
+   "E6",
+   "E7",
+   "E8"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ }
+]

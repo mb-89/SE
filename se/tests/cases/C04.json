@@ -1,0 +1,204 @@
+[
+ {
+  "id": "C04.u1",
+  "source": "C04 use 1",
+  "text": "setting(\"rule.tst-002.level\")  ->  (\"warning\", \"chat\")   (an element reads a value and where it comes from)",
+  "level": "contract",
+  "reqs": [
+   "F11",
+   "F28",
+   "F30",
+   "F35",
+   "Q9"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C04.u2",
+  "source": "C04 use 2",
+  "text": "setting(\"work.max_workers\")  ->  (1, \"default\")   (E5 reads the worker cap, C3)",
+  "level": "contract",
+  "reqs": [
+   "F11",
+   "F28",
+   "F30",
+   "F35",
+   "Q9"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C04.u3",
+  "source": "C04 use 3",
+  "text": "se config show  ->  \"rule.tst-002.level = warning (chat; default error); land.retro_every = 10 (project; default 20)\"",
+  "level": "contract",
+  "reqs": [
+   "F11",
+   "F28",
+   "F30",
+   "F35",
+   "Q9"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "cli",
+  "wave": null,
+  "setup": [],
+  "run": "se config show",
+  "want": {
+   "stdout_contains": [
+    "rule.tst-002.level = warning (chat; default error); land.retro_every = 10 (project; default 20)"
+   ]
+  },
+  "status": "draft"
+ },
+ {
+  "id": "C04.u4",
+  "source": "C04 use 4",
+  "text": "setting(\"rule.tst-002.level\", release=True)  ->  (\"error\", \"default\")   (a release reads the project layer and the defaults only)",
+  "level": "contract",
+  "reqs": [
+   "F11",
+   "F28",
+   "F30",
+   "F35",
+   "Q9"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C04.e1",
+  "source": "C04 error 1",
+  "text": "Unknown key -> \"no setting rule.tst-02; closest: rule.tst-002.level\"",
+  "level": "contract",
+  "reqs": [
+   "F11",
+   "F28",
+   "F30",
+   "F35",
+   "Q9"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C04.e2",
+  "source": "C04 error 2",
+  "text": "An agent runs `se config set` -> refused by the hook guard (C29): \"only the person changes settings: type /se-config set rule.tst-002.level warning\"",
+  "level": "contract",
+  "reqs": [
+   "F11",
+   "F28",
+   "F30",
+   "F35",
+   "Q9"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "cli",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C04.e3",
+  "source": "C04 error 3",
+  "text": "Any other write to `se.toml` or `.se/sessions/` (shell, Write, Edit) -> refused by the hook guard (C29)",
+  "level": "contract",
+  "reqs": [
+   "F11",
+   "F28",
+   "F30",
+   "F35",
+   "Q9"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "hook",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C04.e4",
+  "source": "C04 error 4",
+  "text": "An uncommitted change to `se.toml`, or a chat file, that `se config` did not log (compared with HEAD and the log) -> critical finding; that layer is not used until the person sets it again. A pull or checkout of a committed `se.toml` is not flagged",
+  "level": "contract",
+  "reqs": [
+   "F11",
+   "F28",
+   "F30",
+   "F35",
+   "Q9"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "cli",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C04.e5",
+  "source": "C04 error 5",
+  "text": "The chat file is gone after a restart of the machine -> rebuilt from the chat's own `/se-config` commands in its transcript (A14)",
+  "level": "contract",
+  "reqs": [
+   "F11",
+   "F28",
+   "F30",
+   "F35",
+   "Q9"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ }
+]

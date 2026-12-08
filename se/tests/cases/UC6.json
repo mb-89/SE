@@ -1,0 +1,80 @@
+[
+ {
+  "id": "UC6.main",
+  "source": "UC6 main",
+  "text": "start SE in a repository without its marker file; the house rules win and SE's guardrails stay off.",
+  "level": "system",
+  "reqs": [
+   "F13",
+   "F14",
+   "F8",
+   "Q16",
+   "Q3"
+  ],
+  "needs": [
+   "E1",
+   "E2",
+   "E3",
+   "E4",
+   "E6"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "UC6.v1",
+  "source": "UC6 v1",
+  "text": "the project writes no house rules down: SE follows what its code and history already do.",
+  "level": "system",
+  "reqs": [
+   "F13",
+   "F14",
+   "F8",
+   "Q16",
+   "Q3"
+  ],
+  "needs": [
+   "E1",
+   "E2",
+   "E3",
+   "E4",
+   "E6"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "UC6.f1",
+  "source": "UC6 f1",
+  "text": "a house rule is unclear: SE asks.",
+  "level": "system",
+  "reqs": [
+   "F13",
+   "F14",
+   "F8",
+   "Q16",
+   "Q3"
+  ],
+  "needs": [
+   "E1",
+   "E2",
+   "E3",
+   "E4",
+   "E6"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ }
+]

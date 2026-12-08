@@ -1,0 +1,82 @@
+[
+ {
+  "id": "C27.u1",
+  "source": "C27 use 1",
+  "text": "se explain  ->  \"loaded for this step: skill interfaces (why: ..., source: ...), rule des-004\"",
+  "level": "contract",
+  "reqs": [
+   "F8",
+   "F9"
+  ],
+  "needs": [
+   "E3"
+  ],
+  "kind": "cli",
+  "wave": null,
+  "setup": [],
+  "run": "se explain",
+  "want": {
+   "stdout_contains": [
+    "loaded for this step: skill interfaces (why: ..., source: ...), rule des-004"
+   ]
+  },
+  "status": "draft"
+ },
+ {
+  "id": "C27.u2",
+  "source": "C27 use 2",
+  "text": "\"no, never do X\"  ->  kept as a correction (C08)",
+  "level": "contract",
+  "reqs": [
+   "F8",
+   "F9"
+  ],
+  "needs": [
+   "E3"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C27.u3",
+  "source": "C27 use 3",
+  "text": "SE asks one question when information is missing; the person answers or says go",
+  "level": "contract",
+  "reqs": [
+   "F8",
+   "F9"
+  ],
+  "needs": [
+   "E3"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C27.e1",
+  "source": "C27 error 1",
+  "text": "No load ledger for this session -> \"explain works from the next step on\"",
+  "level": "contract",
+  "reqs": [
+   "F8",
+   "F9"
+  ],
+  "needs": [
+   "E3"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ }
+]

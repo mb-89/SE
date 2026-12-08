@@ -1,0 +1,110 @@
+[
+ {
+  "id": "UC11.main",
+  "source": "UC11 main",
+  "text": "name an idea that belongs to an earlier chapter; SE records it, enters it there, reworks only what its traces mark suspect, and gives each gate it crosses a delta review.",
+  "level": "system",
+  "reqs": [
+   "F37"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "UC11.v1",
+  "source": "UC11 v1",
+  "text": "now, or at the next gate.",
+  "level": "system",
+  "reqs": [
+   "F37"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "UC11.v2",
+  "source": "UC11 v2",
+  "text": "Drop the idea, or keep it for later: the change request stays, closed or open.",
+  "level": "system",
+  "reqs": [
+   "F37"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "UC11.v3",
+  "source": "UC11 v3",
+  "text": "No requirement, interface, budget or decision touched: tools only.",
+  "level": "system",
+  "reqs": [
+   "F37"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "UC11.f1",
+  "source": "UC11 f1",
+  "text": "the traces do not reach a chapter: SE names it, and you decide.",
+  "level": "system",
+  "reqs": [
+   "F37"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "UC11.f2",
+  "source": "UC11 f2",
+  "text": "The change overturns a gate decision: that gate gets a full review.",
+  "level": "system",
+  "reqs": [
+   "F37"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ }
+]

@@ -1,0 +1,152 @@
+[
+ {
+  "id": "UC4.main",
+  "source": "UC4 main",
+  "text": "SE loads only what the step needs, does the work itself or through agents of its own, asks what it needs, records your decisions, and produces outputs.",
+  "level": "system",
+  "reqs": [
+   "C1",
+   "C2",
+   "C4",
+   "F10",
+   "F19",
+   "F31",
+   "F32",
+   "F8",
+   "F9"
+  ],
+  "needs": [
+   "E2",
+   "E3",
+   "E4",
+   "E5",
+   "E6"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "UC4.v1",
+  "source": "UC4 v1",
+  "text": "you overrule a proposal: SE records your decision and follows it.",
+  "level": "system",
+  "reqs": [
+   "C1",
+   "C2",
+   "C4",
+   "F10",
+   "F19",
+   "F31",
+   "F32",
+   "F8",
+   "F9"
+  ],
+  "needs": [
+   "E2",
+   "E3",
+   "E4",
+   "E5",
+   "E6"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "UC4.v2",
+  "source": "UC4 v2",
+  "text": "You ask how it works: SE explains its guidance.",
+  "level": "system",
+  "reqs": [
+   "C1",
+   "C2",
+   "C4",
+   "F10",
+   "F19",
+   "F31",
+   "F32",
+   "F8",
+   "F9"
+  ],
+  "needs": [
+   "E2",
+   "E3",
+   "E4",
+   "E5",
+   "E6"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "UC4.v3",
+  "source": "UC4 v3",
+  "text": "You correct SE: the correction holds in later sessions.",
+  "level": "system",
+  "reqs": [
+   "C1",
+   "C2",
+   "C4",
+   "F10",
+   "F19",
+   "F31",
+   "F32",
+   "F8",
+   "F9"
+  ],
+  "needs": [
+   "E2",
+   "E3",
+   "E4",
+   "E5",
+   "E6"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "UC4.f1",
+  "source": "UC4 f1",
+  "text": "an output breaks a guardrail while you work: SE warns, and keeps going.",
+  "level": "system",
+  "reqs": [
+   "C1",
+   "C2",
+   "C4",
+   "F10",
+   "F19",
+   "F31",
+   "F32",
+   "F8",
+   "F9"
+  ],
+  "needs": [
+   "E2",
+   "E3",
+   "E4",
+   "E5",
+   "E6"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ }
+]

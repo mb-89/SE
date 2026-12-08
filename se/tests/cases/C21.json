@@ -1,0 +1,115 @@
+[
+ {
+  "id": "C21.u1",
+  "source": "C21 use 1",
+  "text": "One line from the README per operating system  ->  \"SE 7.2.0 installed for claude, copilot. Start a session and ask: what next?\"",
+  "level": "contract",
+  "reqs": [
+   "F1",
+   "F17",
+   "F3",
+   "Q4"
+  ],
+  "needs": [
+   "E1"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C21.u2",
+  "source": "C21 use 2",
+  "text": "se upgrade  ->  \"2 upgrades: SE 7.2.0 -> 7.3.0, Vale 3.9 -> 3.10. Go on? [y/N]\"",
+  "level": "contract",
+  "reqs": [
+   "F1",
+   "F17",
+   "F3",
+   "Q4"
+  ],
+  "needs": [
+   "E1"
+  ],
+  "kind": "cli",
+  "wave": null,
+  "setup": [],
+  "run": "se upgrade",
+  "want": {
+   "stdout_contains": [
+    "2 upgrades: SE 7.2.0 -> 7.3.0, Vale 3.9 -> 3.10. Go on? [y/N]"
+   ]
+  },
+  "status": "draft"
+ },
+ {
+  "id": "C21.u3",
+  "source": "C21 use 3",
+  "text": "se uninstall  ->  \"removed SE; your project files are unchanged\"",
+  "level": "contract",
+  "reqs": [
+   "F1",
+   "F17",
+   "F3",
+   "Q4"
+  ],
+  "needs": [
+   "E1"
+  ],
+  "kind": "cli",
+  "wave": null,
+  "setup": [],
+  "run": "se uninstall",
+  "want": {
+   "stdout_contains": [
+    "removed SE; your project files are unchanged"
+   ]
+  },
+  "status": "draft"
+ },
+ {
+  "id": "C21.e1",
+  "source": "C21 error 1",
+  "text": "A source outside the allowlist -> refused: \"not an allowed source: <url>\" (Q7)",
+  "level": "contract",
+  "reqs": [
+   "F1",
+   "F17",
+   "F3",
+   "Q4"
+  ],
+  "needs": [
+   "E1"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C21.e2",
+  "source": "C21 error 2",
+  "text": "No harness found -> \"install Claude Code or Copilot first: <link>\"",
+  "level": "contract",
+  "reqs": [
+   "F1",
+   "F17",
+   "F3",
+   "Q4"
+  ],
+  "needs": [
+   "E1"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ }
+]

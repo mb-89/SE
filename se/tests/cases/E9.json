@@ -1,0 +1,114 @@
+[
+ {
+  "id": "E9.b1",
+  "source": "E9 behaviour 1",
+  "text": "agent finishes -> step costs in step.log (F21)",
+  "level": "element",
+  "reqs": [
+   "F21"
+  ],
+  "needs": [
+   "E9"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "E9.b2",
+  "source": "E9 behaviour 2",
+  "text": "20th landing -> retro report (F22)",
+  "level": "element",
+  "reqs": [
+   "F22"
+  ],
+  "needs": [
+   "E9"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "E9.b3",
+  "source": "E9 behaviour 3",
+  "text": "repeated sequence -> tool proposal with its count (F23)",
+  "level": "element",
+  "reqs": [
+   "F23"
+  ],
+  "needs": [
+   "E9"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "E9.b4",
+  "source": "E9 behaviour 4",
+  "text": "accepted -> built as a project component through the normal steps; used from then on (F24)",
+  "level": "element",
+  "reqs": [
+   "F24"
+  ],
+  "needs": [
+   "E9"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "E9.b5",
+  "source": "E9 behaviour 5",
+  "text": "third retro -> overhaul list of what to switch off (F25)",
+  "level": "element",
+  "reqs": [
+   "F25"
+  ],
+  "needs": [
+   "E9"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "E9.b6",
+  "source": "E9 behaviour 6",
+  "text": "no transcripts -> a message that names the missing setting",
+  "level": "element",
+  "reqs": [
+   "F21",
+   "F22",
+   "F23",
+   "F24",
+   "F25"
+  ],
+  "needs": [
+   "E9"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ }
+]

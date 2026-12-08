@@ -1,0 +1,38 @@
+[
+ {
+  "id": "C09.u1",
+  "source": "C09 use 1",
+  "text": "se raid add risk \"APM changes its manifest\" --p 3 --i 3 --tripwire \"...\"  ->  \"R46 added\"",
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E9"
+  ],
+  "kind": "cli",
+  "wave": null,
+  "setup": [],
+  "run": "se raid add risk \"APM changes its manifest\" --p 3 --i 3 --tripwire \"...\"",
+  "want": {
+   "stdout_contains": [
+    "R46 added"
+   ]
+  },
+  "status": "draft"
+ },
+ {
+  "id": "C09.e1",
+  "source": "C09 error 1",
+  "text": "A risk with impact 4 or more and no tripwire -> rejected",
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E9"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ }
+]

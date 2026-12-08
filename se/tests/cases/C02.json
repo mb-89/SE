@@ -1,0 +1,96 @@
+[
+ {
+  "id": "C02.u1",
+  "source": "C02 use 1",
+  "text": "Each element writes files only in the paths it owns (6.2) and leaves them uncommitted.",
+  "level": "contract",
+  "reqs": [
+   "F4"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C02.u2",
+  "source": "C02 use 2",
+  "text": "se checkpoint --step 6.1  ->  \"committed 4f2a1c: step 6.1 (3 files)\"",
+  "level": "contract",
+  "reqs": [
+   "F4"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "cli",
+  "wave": null,
+  "setup": [],
+  "run": "se checkpoint --step 6.1",
+  "want": {
+   "stdout_contains": [
+    "committed 4f2a1c: step 6.1 (3 files)"
+   ]
+  },
+  "status": "draft"
+ },
+ {
+  "id": "C02.e1",
+  "source": "C02 error 1",
+  "text": "Nothing changed -> \"step 6.1 has no output; nothing committed\"",
+  "level": "contract",
+  "reqs": [
+   "F4"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C02.e2",
+  "source": "C02 error 2",
+  "text": "Foreign project -> refused: \"foreign project: SE does not commit here\"",
+  "level": "contract",
+  "reqs": [
+   "F4"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C02.e3",
+  "source": "C02 error 3",
+  "text": "A file outside the step's owned paths -> refused, with the path and its owner",
+  "level": "contract",
+  "reqs": [
+   "F4"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ }
+]

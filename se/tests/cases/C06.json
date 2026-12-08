@@ -1,0 +1,34 @@
+[
+ {
+  "id": "C06.u1",
+  "source": "C06 use 1",
+  "text": "log(\"cli\", \"se land\", result=\"refused\", findings=1)  ->  one line, ISO 8601 UTC timestamp",
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E9"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C06.e1",
+  "source": "C06 error 1",
+  "text": "The log cannot be written -> the operation goes on, and the next `se state` warns \"op-log not written since <time>\"",
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E9"
+  ],
+  "kind": "cli",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ }
+]

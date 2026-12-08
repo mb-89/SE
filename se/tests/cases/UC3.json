@@ -1,0 +1,83 @@
+[
+ {
+  "id": "UC3.main",
+  "source": "UC3 main",
+  "text": "ask \"what do we do next?\"; SE proposes a step from where the work stands.",
+  "level": "system",
+  "reqs": [
+   "F7",
+   "F8",
+   "Q2",
+   "Q5"
+  ],
+  "needs": [
+   "E1",
+   "E2",
+   "E3",
+   "E4",
+   "E6",
+   "E7",
+   "E8"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "UC3.v1",
+  "source": "UC3 v1",
+  "text": "nothing is open: SE says the work is done.",
+  "level": "system",
+  "reqs": [
+   "F7",
+   "F8",
+   "Q2",
+   "Q5"
+  ],
+  "needs": [
+   "E1",
+   "E2",
+   "E3",
+   "E4",
+   "E6",
+   "E7",
+   "E8"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "UC3.f1",
+  "source": "UC3 f1",
+  "text": "SE cannot tell where the work stands: it says so, and asks.",
+  "level": "system",
+  "reqs": [
+   "F7",
+   "F8",
+   "Q2",
+   "Q5"
+  ],
+  "needs": [
+   "E1",
+   "E2",
+   "E3",
+   "E4",
+   "E6",
+   "E7",
+   "E8"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ }
+]

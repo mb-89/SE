@@ -1,0 +1,86 @@
+[
+ {
+  "id": "C28.u1",
+  "source": "C28 use 1",
+  "text": "se <step> or se <tool> [args]  ->  the result, or \"cause: ...; remedy: ...\"",
+  "level": "contract",
+  "reqs": [
+   "Q5"
+  ],
+  "needs": [
+   "E4"
+  ],
+  "kind": "cli",
+  "wave": null,
+  "setup": [],
+  "run": "se <step> or se <tool> [args]",
+  "want": {
+   "stdout_contains": [
+    "the result, or \"cause: ...; remedy: ..."
+   ]
+  },
+  "status": "draft"
+ },
+ {
+  "id": "C28.u2",
+  "source": "C28 use 2",
+  "text": "se --list  ->  the steps and tools from the component registry, with one line each",
+  "level": "contract",
+  "reqs": [
+   "Q5"
+  ],
+  "needs": [
+   "E4"
+  ],
+  "kind": "cli",
+  "wave": null,
+  "setup": [],
+  "run": "se --list",
+  "want": {
+   "stdout_contains": [
+    "the steps and tools from the component registry, with one line each"
+   ]
+  },
+  "status": "draft"
+ },
+ {
+  "id": "C28.u3",
+  "source": "C28 use 3",
+  "text": "se mcp  ->  the same tools as an MCP server",
+  "level": "contract",
+  "reqs": [
+   "Q5"
+  ],
+  "needs": [
+   "E4"
+  ],
+  "kind": "cli",
+  "wave": null,
+  "setup": [],
+  "run": "se mcp",
+  "want": {
+   "stdout_contains": [
+    "the same tools as an MCP server"
+   ]
+  },
+  "status": "draft"
+ },
+ {
+  "id": "C28.e1",
+  "source": "C28 error 1",
+  "text": "Unknown command -> the closest names from the registry",
+  "level": "contract",
+  "reqs": [
+   "Q5"
+  ],
+  "needs": [
+   "E4"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ }
+]

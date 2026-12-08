@@ -1,0 +1,38 @@
+[
+ {
+  "id": "C08.u1",
+  "source": "C08 use 1",
+  "text": "se correct \"Never commit generated files\"  ->  \"kept as c-012; proposed check: gen-001 (refuse writes to gen/)\"",
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E3"
+  ],
+  "kind": "cli",
+  "wave": null,
+  "setup": [],
+  "run": "se correct \"Never commit generated files\"",
+  "want": {
+   "stdout_contains": [
+    "kept as c-012; proposed check: gen-001 (refuse writes to gen/)"
+   ]
+  },
+  "status": "draft"
+ },
+ {
+  "id": "C08.e1",
+  "source": "C08 error 1",
+  "text": "The same correction a second time -> \"c-012 already kept; its check gen-001 is off\" (the DEC4 tripwire)",
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E3"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ }
+]

@@ -1,0 +1,78 @@
+[
+ {
+  "id": "C17.u1",
+  "source": "C17 use 1",
+  "text": "se check ch6/contracts.json  ->  \"2 findings: doc-003 warning (line 4), des-004 error (C12 has no users); remedy: ...\"",
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E6"
+  ],
+  "kind": "cli",
+  "wave": null,
+  "setup": [],
+  "run": "se check ch6/contracts.json",
+  "want": {
+   "stdout_contains": [
+    "2 findings: doc-003 warning (line 4), des-004 error (C12 has no users); remedy: ..."
+   ]
+  },
+  "status": "draft"
+ },
+ {
+  "id": "C17.u2",
+  "source": "C17 use 2",
+  "text": "se check --changed  ->  checks every file changed since the last checkpoint",
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E6"
+  ],
+  "kind": "cli",
+  "wave": null,
+  "setup": [],
+  "run": "se check --changed",
+  "want": {
+   "stdout_contains": [
+    "checks every file changed since the last checkpoint"
+   ]
+  },
+  "status": "draft"
+ },
+ {
+  "id": "C17.u3",
+  "source": "C17 use 3",
+  "text": "se check --all --release  ->  checks the whole release tree with the project settings and defaults only (E8 at release, Q9)",
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E6"
+  ],
+  "kind": "cli",
+  "wave": null,
+  "setup": [],
+  "run": "se check --all --release",
+  "want": {
+   "stdout_contains": [
+    "checks the whole release tree with the project settings and defaults only (E8 at release, Q9)"
+   ]
+  },
+  "status": "draft"
+ },
+ {
+  "id": "C17.e1",
+  "source": "C17 error 1",
+  "text": "A path outside the repository -> refused",
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E6"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ }
+]

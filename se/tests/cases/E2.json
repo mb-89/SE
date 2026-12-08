@@ -1,0 +1,372 @@
+[
+ {
+  "id": "E2.b1",
+  "source": "E2 behaviour 1",
+  "text": "session start -> mode, state, next step in at most 5 s (C25)",
+  "level": "element",
+  "reqs": [
+   "F1",
+   "F11",
+   "F12",
+   "F13",
+   "F14",
+   "F19",
+   "F2",
+   "F35",
+   "F36",
+   "F37",
+   "F4",
+   "F5",
+   "F6",
+   "F7",
+   "Q2",
+   "Q3"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "E2.b2",
+  "source": "E2 behaviour 2",
+  "text": "\"what next?\" -> one proposal, or \"done\" when nothing is ready (F7)",
+  "level": "element",
+  "reqs": [
+   "F7"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "E2.b3",
+  "source": "E2 behaviour 3",
+  "text": "crash in a step -> resume on that step with its changed files listed",
+  "level": "element",
+  "reqs": [
+   "F1",
+   "F11",
+   "F12",
+   "F13",
+   "F14",
+   "F19",
+   "F2",
+   "F35",
+   "F36",
+   "F37",
+   "F4",
+   "F5",
+   "F6",
+   "F7",
+   "Q2",
+   "Q3"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "E2.b4",
+  "source": "E2 behaviour 4",
+  "text": "a repeatable step (notes) can be done again; it never blocks the order",
+  "level": "element",
+  "reqs": [
+   "F1",
+   "F11",
+   "F12",
+   "F13",
+   "F14",
+   "F19",
+   "F2",
+   "F35",
+   "F36",
+   "F37",
+   "F4",
+   "F5",
+   "F6",
+   "F7",
+   "Q2",
+   "Q3"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "E2.b5",
+  "source": "E2 behaviour 5",
+  "text": "foreign project -> state from nothing, no commits, house rules first (F13)",
+  "level": "element",
+  "reqs": [
+   "F13"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "E2.b6",
+  "source": "E2 behaviour 6",
+  "text": "push refused -> checkpoint stays local, `se state` says \"not pushed\"",
+  "level": "element",
+  "reqs": [
+   "F1",
+   "F11",
+   "F12",
+   "F13",
+   "F14",
+   "F19",
+   "F2",
+   "F35",
+   "F36",
+   "F37",
+   "F4",
+   "F5",
+   "F6",
+   "F7",
+   "Q2",
+   "Q3"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "cli",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "E2.b7",
+  "source": "E2 behaviour 7",
+  "text": "/se-config set in the chat -> applies at once for this chat; still set after a compaction, a resume or a machine restart; gone in a new chat",
+  "level": "element",
+  "reqs": [
+   "F1",
+   "F11",
+   "F12",
+   "F13",
+   "F14",
+   "F19",
+   "F2",
+   "F35",
+   "F36",
+   "F37",
+   "F4",
+   "F5",
+   "F6",
+   "F7",
+   "Q2",
+   "Q3"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "prompt",
+  "wave": null,
+  "setup": [],
+  "run": "/se-config set in the chat",
+  "want": {
+   "stdout_contains": [
+    "applies at once for this chat; still set after a compaction, a resume or a machine restart; gone in a new chat"
+   ]
+  },
+  "status": "draft"
+ },
+ {
+  "id": "E2.b8",
+  "source": "E2 behaviour 8",
+  "text": "the agent runs `se config set` -> refused, with the command for the person",
+  "level": "element",
+  "reqs": [
+   "F1",
+   "F11",
+   "F12",
+   "F13",
+   "F14",
+   "F19",
+   "F2",
+   "F35",
+   "F36",
+   "F37",
+   "F4",
+   "F5",
+   "F6",
+   "F7",
+   "Q2",
+   "Q3"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "cli",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "E2.b9",
+  "source": "E2 behaviour 9",
+  "text": "a chat file edited outside `se config` -> critical finding; the chat layer is skipped",
+  "level": "element",
+  "reqs": [
+   "F1",
+   "F11",
+   "F12",
+   "F13",
+   "F14",
+   "F19",
+   "F2",
+   "F35",
+   "F36",
+   "F37",
+   "F4",
+   "F5",
+   "F6",
+   "F7",
+   "Q2",
+   "Q3"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "cli",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "E2.b10",
+  "source": "E2 behaviour 10",
+  "text": "release in a chat with overrides -> the release ignores them and runs the checks again",
+  "level": "element",
+  "reqs": [
+   "F1",
+   "F11",
+   "F12",
+   "F13",
+   "F14",
+   "F19",
+   "F2",
+   "F35",
+   "F36",
+   "F37",
+   "F4",
+   "F5",
+   "F6",
+   "F7",
+   "Q2",
+   "Q3"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "E2.b11",
+  "source": "E2 behaviour 11",
+  "text": "a project setting changed -> committed; listed at each session start",
+  "level": "element",
+  "reqs": [
+   "F1",
+   "F11",
+   "F12",
+   "F13",
+   "F14",
+   "F19",
+   "F2",
+   "F35",
+   "F36",
+   "F37",
+   "F4",
+   "F5",
+   "F6",
+   "F7",
+   "Q2",
+   "Q3"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "E2.b12",
+  "source": "E2 behaviour 12",
+  "text": "an idea for an earlier chapter -> change request kept; the current step goes on; the next-step proposal offers to feed it forward",
+  "level": "element",
+  "reqs": [
+   "F1",
+   "F11",
+   "F12",
+   "F13",
+   "F14",
+   "F19",
+   "F2",
+   "F35",
+   "F36",
+   "F37",
+   "F4",
+   "F5",
+   "F6",
+   "F7",
+   "Q2",
+   "Q3"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ }
+]

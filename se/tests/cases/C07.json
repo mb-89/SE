@@ -1,0 +1,38 @@
+[
+ {
+  "id": "C07.u1",
+  "source": "C07 use 1",
+  "text": "se decide \"Store state in commit trailers\"  ->  writes docs/decisions/0007-store-state-in-commit-trailers.md from the template",
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E3"
+  ],
+  "kind": "cli",
+  "wave": null,
+  "setup": [],
+  "run": "se decide \"Store state in commit trailers\"",
+  "want": {
+   "stdout_contains": [
+    "writes docs/decisions/0007-store-state-in-commit-trailers.md from the template"
+   ]
+  },
+  "status": "draft"
+ },
+ {
+  "id": "C07.e1",
+  "source": "C07 error 1",
+  "text": "A decision with no options -> rejected: \"a decision names at least two options\"",
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E3"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ }
+]

@@ -1,0 +1,122 @@
+[
+ {
+  "id": "C33.u1",
+  "source": "C33 use 1",
+  "text": "In the chat: /se-config set rule.tst-002.level warning  ->  \"set for this chat; logged\"",
+  "level": "contract",
+  "reqs": [
+   "F11",
+   "F12",
+   "F36"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C33.u2",
+  "source": "C33 use 2",
+  "text": "In the chat: /se-config set rule.doc-003 off --project --reason \"half-built\"  ->  \"set for the project; committed; logged\"",
+  "level": "contract",
+  "reqs": [
+   "F11",
+   "F12",
+   "F36"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C33.u3",
+  "source": "C33 use 3",
+  "text": "In the chat: /se-config show  ->  each setting that differs from its default, with its scope (F36)",
+  "level": "contract",
+  "reqs": [
+   "F11",
+   "F12",
+   "F36"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C33.u4",
+  "source": "C33 use 4",
+  "text": "Session start  ->  \"project settings changed: rule doc-003 off (since 3 Dec, by the person: reason ...)\"",
+  "level": "contract",
+  "reqs": [
+   "F11",
+   "F12",
+   "F36"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C33.e1",
+  "source": "C33 error 1",
+  "text": "The agent asks to change a setting -> it can only tell the person the command; `se config set` from a tool call is refused (C04)",
+  "level": "contract",
+  "reqs": [
+   "F11",
+   "F12",
+   "F36"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "cli",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C33.e2",
+  "source": "C33 error 2",
+  "text": "Unclear key -> the closest keys; nothing changes",
+  "level": "contract",
+  "reqs": [
+   "F11",
+   "F12",
+   "F36"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ }
+]

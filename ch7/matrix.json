@@ -12,7 +12,14 @@
    ],
    "contracts": [],
    "gaps": [],
-   "needs_test": false
+   "needs_test": false,
+   "tests": [
+    "UC4.main",
+    "UC4.v1",
+    "UC4.v2",
+    "UC4.v3",
+    "UC4.f1"
+   ]
   },
   "C2": {
    "text": "An integrator shall either do a step's work itself or start workers for it.",
@@ -27,7 +34,14 @@
    ],
    "contracts": [],
    "gaps": [],
-   "needs_test": false
+   "needs_test": false,
+   "tests": [
+    "UC4.main",
+    "UC4.v1",
+    "UC4.v2",
+    "UC4.v3",
+    "UC4.f1"
+   ]
   },
   "C3": {
    "text": "SE shall run at most one integrator, and under it at most as many workers at a time as a setting allows. The default is 1.",
@@ -43,7 +57,15 @@
     "C04"
    ],
    "gaps": [],
-   "needs_test": false
+   "needs_test": false,
+   "tests": [
+    "UC5.main",
+    "UC5.v1",
+    "UC5.v2",
+    "UC5.f1",
+    "UC5.f2",
+    "UC5.f3"
+   ]
   },
   "C4": {
    "text": "When the next piece of work lies in another part of the project, the integrator shall start a fresh worker for it.",
@@ -57,7 +79,14 @@
    ],
    "contracts": [],
    "gaps": [],
-   "needs_test": false
+   "needs_test": false,
+   "tests": [
+    "UC4.main",
+    "UC4.v1",
+    "UC4.v2",
+    "UC4.v3",
+    "UC4.f1"
+   ]
   },
   "C5": {
    "text": "SE shall keep each of its tools deterministic, and state for each what it is for and which manual steps it replaces.",
@@ -72,7 +101,12 @@
    ],
    "contracts": [],
    "gaps": [],
-   "needs_test": false
+   "needs_test": false,
+   "tests": [
+    "UC9.main",
+    "UC9.v1",
+    "UC9.f1"
+   ]
   },
   "C6": {
    "text": "Every test that SE runs during work shall be code that needs neither a person nor a model and reads no wall clock, also for documents, CAD and other outputs. A test that cannot meet this, such as an end-to-end test, a timed test or one with a model, shall be marked suite-only.",
@@ -91,7 +125,8 @@
    "method_parts": {
     "Inspection": "the suite marks its suite-only tests",
     "Test": "a suite-only test never runs during work"
-   }
+   },
+   "tests": []
   },
   "C7": {
    "text": "SE shall run every check that gates a landing on the local machine, before the push, and depend on no hosted CI.",
@@ -105,7 +140,23 @@
    ],
    "contracts": [],
    "gaps": [],
-   "needs_test": true
+   "needs_test": true,
+   "tests": [
+    "E8.b1",
+    "E8.b3",
+    "E8.b4",
+    "E8.b5",
+    "E8.b6",
+    "E8.b7",
+    "E8.b9",
+    "E8.b10",
+    "UC2.main",
+    "UC2.v1",
+    "UC2.f1",
+    "UC7.main",
+    "UC7.v1",
+    "UC7.f1"
+   ]
   },
   "F1": {
    "text": "When a person runs the install line from the README with only Git present, SE shall:\n1. install every missing dependency\n2. start a session with the person's agent",
@@ -123,7 +174,31 @@
     "C24"
    ],
    "gaps": [],
-   "needs_test": true
+   "needs_test": true,
+   "tests": [
+    "C21.u1",
+    "C21.u2",
+    "C21.u3",
+    "C21.e1",
+    "C21.e2",
+    "C24.u1",
+    "C24.u2",
+    "C24.u3",
+    "C24.e1",
+    "E2.b1",
+    "E2.b3",
+    "E2.b4",
+    "E2.b6",
+    "E2.b7",
+    "E2.b8",
+    "E2.b9",
+    "E2.b10",
+    "E2.b11",
+    "E2.b12",
+    "UC1.main",
+    "UC1.v1",
+    "UC1.f1"
+   ]
   },
   "F2": {
    "text": "When a session starts, SE shall identify itself as an SE agent and name where its documentation is.",
@@ -139,7 +214,26 @@
     "C24"
    ],
    "gaps": [],
-   "needs_test": true
+   "needs_test": true,
+   "tests": [
+    "C24.u1",
+    "C24.u2",
+    "C24.u3",
+    "C24.e1",
+    "E2.b1",
+    "E2.b3",
+    "E2.b4",
+    "E2.b6",
+    "E2.b7",
+    "E2.b8",
+    "E2.b9",
+    "E2.b10",
+    "E2.b11",
+    "E2.b12",
+    "UC1.main",
+    "UC1.v1",
+    "UC1.f1"
+   ]
   },
   "F3": {
    "text": "When the install line runs where SE is installed, SE shall:\n- skip installed dependencies, without output\n- install missing dependencies\n- upgrade dependencies older than the version SE requires, after the person confirms the list of upgrades\n- update itself to the latest version, or move to the version the person names; before it moves to an older version, warn that this is a fallback from a broken newer one",
@@ -155,7 +249,17 @@
     "C21"
    ],
    "gaps": [],
-   "needs_test": true
+   "needs_test": true,
+   "tests": [
+    "C21.u1",
+    "C21.u2",
+    "C21.u3",
+    "C21.e1",
+    "C21.e2",
+    "UC1.main",
+    "UC1.v1",
+    "UC1.f1"
+   ]
   },
   "F4": {
    "text": "When a person describes a new problem, SE shall create a Git repository for the project.",
@@ -171,7 +275,27 @@
     "C02"
    ],
    "gaps": [],
-   "needs_test": true
+   "needs_test": true,
+   "tests": [
+    "C02.u1",
+    "C02.u2",
+    "C02.e1",
+    "C02.e2",
+    "C02.e3",
+    "E2.b1",
+    "E2.b3",
+    "E2.b4",
+    "E2.b6",
+    "E2.b7",
+    "E2.b8",
+    "E2.b9",
+    "E2.b10",
+    "E2.b11",
+    "E2.b12",
+    "UC2.main",
+    "UC2.v1",
+    "UC2.f1"
+   ]
   },
   "F5": {
    "text": "SE shall keep the project's state in the project's repository:\n- recorded at the end of every step\n- with a handover written before every compaction or clear\n- pushed at every gate",
@@ -187,7 +311,24 @@
     "C26"
    ],
    "gaps": [],
-   "needs_test": true
+   "needs_test": true,
+   "tests": [
+    "C26.u1",
+    "C26.e1",
+    "E2.b1",
+    "E2.b3",
+    "E2.b4",
+    "E2.b6",
+    "E2.b7",
+    "E2.b8",
+    "E2.b9",
+    "E2.b10",
+    "E2.b11",
+    "E2.b12",
+    "UC2.main",
+    "UC2.v1",
+    "UC2.f1"
+   ]
   },
   "F6": {
    "text": "When a session starts, or resumes after a compaction or a clear, SE shall read the project's state and its last handover from the repository, and report what is done and where the work goes on.",
@@ -203,7 +344,24 @@
     "C25"
    ],
    "gaps": [],
-   "needs_test": true
+   "needs_test": true,
+   "tests": [
+    "C25.u1",
+    "C25.e1",
+    "E2.b1",
+    "E2.b3",
+    "E2.b4",
+    "E2.b6",
+    "E2.b7",
+    "E2.b8",
+    "E2.b9",
+    "E2.b10",
+    "E2.b11",
+    "E2.b12",
+    "UC2.main",
+    "UC2.v1",
+    "UC2.f1"
+   ]
   },
   "F7": {
    "text": "When a person asks what to do next, SE shall propose one next step from the project's state in the process, or say the work is done when nothing is open.",
@@ -219,7 +377,26 @@
     "C03"
    ],
    "gaps": [],
-   "needs_test": true
+   "needs_test": true,
+   "tests": [
+    "C03.u1",
+    "C03.u2",
+    "C03.e1",
+    "E2.b1",
+    "E2.b2",
+    "E2.b3",
+    "E2.b4",
+    "E2.b6",
+    "E2.b7",
+    "E2.b8",
+    "E2.b9",
+    "E2.b10",
+    "E2.b11",
+    "E2.b12",
+    "UC3.main",
+    "UC3.v1",
+    "UC3.f1"
+   ]
   },
   "F8": {
    "text": "While working on a step, SE shall:\n- load only the guidance and tools that step needs\n- run the tool for each part of the step that a tool exists for\n- ask the person for information it lacks, instead of assuming it\n- record each decision the person makes in the project's repository\n- apply each correction the person makes in every later session\n- in an SE project, report each gap between the step's outputs and the step's template as a finding",
@@ -244,7 +421,47 @@
    "method_parts": {
     "Inspection": "a session's loaded guidance per step",
     "Test": "one test per item of F8"
-   }
+   },
+   "tests": [
+    "C05.u1",
+    "C05.u2",
+    "C05.e1",
+    "C05.e2",
+    "C15.u1",
+    "C15.e1",
+    "C27.u1",
+    "C27.u2",
+    "C27.u3",
+    "C27.e1",
+    "E4.b1",
+    "E4.b2",
+    "E4.b6",
+    "E6.b1",
+    "E6.b2",
+    "E6.b3",
+    "E6.b4",
+    "E6.b5",
+    "E6.b6",
+    "E6.b8",
+    "E6.b9",
+    "UC3.main",
+    "UC3.v1",
+    "UC3.f1",
+    "UC4.main",
+    "UC4.v1",
+    "UC4.v2",
+    "UC4.v3",
+    "UC4.f1",
+    "UC5.main",
+    "UC5.v1",
+    "UC5.v2",
+    "UC5.f1",
+    "UC5.f2",
+    "UC5.f3",
+    "UC6.main",
+    "UC6.v1",
+    "UC6.f1"
+   ]
   },
   "F9": {
    "text": "SE shall provide a person with the ability to ask which guidance it follows for the current step.",
@@ -260,7 +477,18 @@
     "C27"
    ],
    "gaps": [],
-   "needs_test": true
+   "needs_test": true,
+   "tests": [
+    "C27.u1",
+    "C27.u2",
+    "C27.u3",
+    "C27.e1",
+    "UC4.main",
+    "UC4.v1",
+    "UC4.v2",
+    "UC4.v3",
+    "UC4.f1"
+   ]
   },
   "F10": {
    "text": "While work goes on in an SE project, SE shall run its monitors in the background, without agent turns of their own, and report each finding to the agent within 1 minute*, with:\n- its severity: info, warning, error, or critical when SE itself failed\n- the action it belongs to\n- a remedy",
@@ -279,7 +507,22 @@
    "method_parts": {
     "Test": "a known breach is reported within 1 minute",
     "Inspection": "the transcript shows no agent turns from the monitors"
-   }
+   },
+   "tests": [
+    "E6.b1",
+    "E6.b2",
+    "E6.b3",
+    "E6.b4",
+    "E6.b5",
+    "E6.b6",
+    "E6.b8",
+    "E6.b9",
+    "UC4.main",
+    "UC4.v1",
+    "UC4.v2",
+    "UC4.v3",
+    "UC4.f1"
+   ]
   },
   "F11": {
    "text": "When a person types a settings command in the chat, SE shall:\n- change the setting at once, for this chat only, or for the project when the person names it\n- keep a chat setting for the rest of that chat, also after a compaction, a resume or a restart of its machine\n- record who changed it, when and why: in the operation log, and for a project change also in the project's repository",
@@ -296,7 +539,40 @@
     "C33"
    ],
    "gaps": [],
-   "needs_test": true
+   "needs_test": true,
+   "tests": [
+    "C04.u1",
+    "C04.u2",
+    "C04.u3",
+    "C04.u4",
+    "C04.e1",
+    "C04.e2",
+    "C04.e3",
+    "C04.e4",
+    "C04.e5",
+    "C33.u1",
+    "C33.u2",
+    "C33.u3",
+    "C33.u4",
+    "C33.e1",
+    "C33.e2",
+    "E2.b1",
+    "E2.b3",
+    "E2.b4",
+    "E2.b6",
+    "E2.b7",
+    "E2.b8",
+    "E2.b9",
+    "E2.b10",
+    "E2.b11",
+    "E2.b12",
+    "UC5.main",
+    "UC5.v1",
+    "UC5.v2",
+    "UC5.f1",
+    "UC5.f2",
+    "UC5.f3"
+   ]
   },
   "F12": {
    "text": "SE shall change a setting only on a person's settings command in the chat, never on an agent's request.",
@@ -313,7 +589,36 @@
     "C33"
    ],
    "gaps": [],
-   "needs_test": true
+   "needs_test": true,
+   "tests": [
+    "C29.u1",
+    "C29.u2",
+    "C29.u3",
+    "C29.u4",
+    "C29.e1",
+    "C33.u1",
+    "C33.u2",
+    "C33.u3",
+    "C33.u4",
+    "C33.e1",
+    "C33.e2",
+    "E2.b1",
+    "E2.b3",
+    "E2.b4",
+    "E2.b6",
+    "E2.b7",
+    "E2.b8",
+    "E2.b9",
+    "E2.b10",
+    "E2.b11",
+    "E2.b12",
+    "UC5.main",
+    "UC5.v1",
+    "UC5.v2",
+    "UC5.f1",
+    "UC5.f2",
+    "UC5.f3"
+   ]
   },
   "F13": {
    "text": "While working in a repository without SE's marker file, SE shall follow the project's house rules, written or shown by its code and history, over its own guidance.",
@@ -331,7 +636,28 @@
     "C14"
    ],
    "gaps": [],
-   "needs_test": true
+   "needs_test": true,
+   "tests": [
+    "C13.u1",
+    "C13.u2",
+    "C13.e1",
+    "C14.u1",
+    "C14.e1",
+    "E2.b1",
+    "E2.b3",
+    "E2.b4",
+    "E2.b5",
+    "E2.b6",
+    "E2.b7",
+    "E2.b8",
+    "E2.b9",
+    "E2.b10",
+    "E2.b11",
+    "E2.b12",
+    "UC6.main",
+    "UC6.v1",
+    "UC6.f1"
+   ]
   },
   "F14": {
    "text": "While working in a repository without SE's marker file, SE shall not run its monitors.",
@@ -348,7 +674,33 @@
     "C13"
    ],
    "gaps": [],
-   "needs_test": true
+   "needs_test": true,
+   "tests": [
+    "C13.u1",
+    "C13.u2",
+    "C13.e1",
+    "E2.b1",
+    "E2.b3",
+    "E2.b4",
+    "E2.b6",
+    "E2.b7",
+    "E2.b8",
+    "E2.b9",
+    "E2.b10",
+    "E2.b11",
+    "E2.b12",
+    "E6.b1",
+    "E6.b2",
+    "E6.b3",
+    "E6.b4",
+    "E6.b5",
+    "E6.b6",
+    "E6.b8",
+    "E6.b9",
+    "UC6.main",
+    "UC6.v1",
+    "UC6.f1"
+   ]
   },
   "F15": {
    "text": "When a person starts a release, SE shall, in the background while work goes on:\n1. run the release suite on the release branch: every suite-only test, and every test without a passing result for its current inputs\n2. run every monitor on it\n3. report each open finding; a failed suite-only test also starts an overhaul (F25)",
@@ -364,7 +716,22 @@
     "C32"
    ],
    "gaps": [],
-   "needs_test": true
+   "needs_test": true,
+   "tests": [
+    "C32.u1",
+    "C32.e1",
+    "E8.b1",
+    "E8.b3",
+    "E8.b4",
+    "E8.b5",
+    "E8.b6",
+    "E8.b7",
+    "E8.b9",
+    "E8.b10",
+    "UC7.main",
+    "UC7.v1",
+    "UC7.f1"
+   ]
   },
   "F16": {
    "text": "When a person confirms a release that has no open warning, error or critical finding, SE shall tag it in the project's repository.",
@@ -380,7 +747,23 @@
     "C32"
    ],
    "gaps": [],
-   "needs_test": true
+   "needs_test": true,
+   "tests": [
+    "C32.u1",
+    "C32.e1",
+    "E8.b1",
+    "E8.b3",
+    "E8.b4",
+    "E8.b5",
+    "E8.b6",
+    "E8.b7",
+    "E8.b8",
+    "E8.b9",
+    "E8.b10",
+    "UC7.main",
+    "UC7.v1",
+    "UC7.f1"
+   ]
   },
   "F17": {
    "text": "When a person runs SE's uninstall command, SE shall remove everything it installed that no other program uses, and deregister itself from every harness.",
@@ -396,7 +779,17 @@
     "C21"
    ],
    "gaps": [],
-   "needs_test": true
+   "needs_test": true,
+   "tests": [
+    "C21.u1",
+    "C21.u2",
+    "C21.u3",
+    "C21.e1",
+    "C21.e2",
+    "UC8.main",
+    "UC8.v1",
+    "UC8.f1"
+   ]
   },
   "F18": {
    "text": "SE shall record in each project the SE version the project runs on.",
@@ -412,7 +805,12 @@
     "C01"
    ],
    "gaps": [],
-   "needs_test": false
+   "needs_test": false,
+   "tests": [
+    "UC2.main",
+    "UC2.v1",
+    "UC2.f1"
+   ]
   },
   "F19": {
    "text": "While delegated agents work, SE shall answer the person within 1 minute*.",
@@ -428,7 +826,28 @@
     "C24"
    ],
    "gaps": [],
-   "needs_test": true
+   "needs_test": true,
+   "tests": [
+    "C24.u1",
+    "C24.u2",
+    "C24.u3",
+    "C24.e1",
+    "E2.b1",
+    "E2.b3",
+    "E2.b4",
+    "E2.b6",
+    "E2.b7",
+    "E2.b8",
+    "E2.b9",
+    "E2.b10",
+    "E2.b11",
+    "E2.b12",
+    "UC4.main",
+    "UC4.v1",
+    "UC4.v2",
+    "UC4.v3",
+    "UC4.f1"
+   ]
   },
   "F20": {
    "text": "SE shall measure each machine's performance factor once, in the background, with a calibration run of computing, file and process work.",
@@ -442,7 +861,8 @@
    "gaps": [
     "E1 Installer"
    ],
-   "needs_test": true
+   "needs_test": true,
+   "tests": []
   },
   "F21": {
    "text": "When an agent finishes, SE shall extract from its log the time of each step and the commands it ran, and the tokens of each step where the harness logs them.",
@@ -456,7 +876,14 @@
    ],
    "contracts": [],
    "gaps": [],
-   "needs_test": true
+   "needs_test": true,
+   "tests": [
+    "E9.b1",
+    "E9.b6",
+    "UC9.main",
+    "UC9.v1",
+    "UC9.f1"
+   ]
   },
   "F22": {
    "text": "After every 20* landings in a repository, SE shall run a retro that:\n- reports, from the agents' logs and the findings, where the time went, which steps repeated, which release failures the impact check missed, and which rules were switched off\n- lists the RAID entries whose condition came true, running each condition that has code\n- removes leftover branches and pull requests of work that landed or was dropped",
@@ -470,7 +897,14 @@
    ],
    "contracts": [],
    "gaps": [],
-   "needs_test": true
+   "needs_test": true,
+   "tests": [
+    "E9.b2",
+    "E9.b6",
+    "UC9.main",
+    "UC9.v1",
+    "UC9.f1"
+   ]
   },
   "F23": {
    "text": "When a retro finds a costly or repeated step, SE shall propose a tool for it.",
@@ -484,7 +918,14 @@
    ],
    "contracts": [],
    "gaps": [],
-   "needs_test": true
+   "needs_test": true,
+   "tests": [
+    "E9.b3",
+    "E9.b6",
+    "UC9.main",
+    "UC9.v1",
+    "UC9.f1"
+   ]
   },
   "F24": {
    "text": "When a person accepts a proposed tool, SE shall build it and run that step through it from then on.",
@@ -498,7 +939,15 @@
    ],
    "contracts": [],
    "gaps": [],
-   "needs_test": true
+   "needs_test": true,
+   "tests": [
+    "E4.b5",
+    "E9.b4",
+    "E9.b6",
+    "UC9.main",
+    "UC9.v1",
+    "UC9.f1"
+   ]
   },
   "F25": {
    "text": "After every third* retro, SE shall run an overhaul that proposes guidance, tools or guardrails to switch off.",
@@ -512,7 +961,14 @@
    ],
    "contracts": [],
    "gaps": [],
-   "needs_test": true
+   "needs_test": true,
+   "tests": [
+    "E9.b5",
+    "E9.b6",
+    "UC9.main",
+    "UC9.v1",
+    "UC9.f1"
+   ]
   },
   "F26": {
    "text": "While an error or critical finding is open, SE shall refuse to land work on the project's default branch.",
@@ -528,7 +984,30 @@
     "C18"
    ],
    "gaps": [],
-   "needs_test": true
+   "needs_test": true,
+   "tests": [
+    "C18.u1",
+    "C18.u2",
+    "C18.u3",
+    "C18.e1",
+    "C18.e2",
+    "C18.e3",
+    "E8.b1",
+    "E8.b2",
+    "E8.b3",
+    "E8.b4",
+    "E8.b5",
+    "E8.b6",
+    "E8.b7",
+    "E8.b9",
+    "E8.b10",
+    "UC2.main",
+    "UC2.v1",
+    "UC2.f1",
+    "UC7.main",
+    "UC7.v1",
+    "UC7.f1"
+   ]
   },
   "F27": {
    "text": "SE shall report an error finding for:\n- each test that a change is proven to affect and that has not passed since the change\n- each test that gives different results on unchanged inputs",
@@ -544,7 +1023,16 @@
     "C05"
    ],
    "gaps": [],
-   "needs_test": true
+   "needs_test": true,
+   "tests": [
+    "C05.u1",
+    "C05.u2",
+    "C05.e1",
+    "C05.e2",
+    "UC7.main",
+    "UC7.v1",
+    "UC7.f1"
+   ]
   },
   "F28": {
    "text": "When an agent starts by hand a step that a tool replaces, SE shall, as the project's configuration sets for that step, either:\n- let it run, and warn with the tool's name; or\n- refuse it before it runs, naming the tool",
@@ -560,7 +1048,29 @@
     "C04"
    ],
    "gaps": [],
-   "needs_test": true
+   "needs_test": true,
+   "tests": [
+    "C04.u1",
+    "C04.u2",
+    "C04.u3",
+    "C04.u4",
+    "C04.e1",
+    "C04.e2",
+    "C04.e3",
+    "C04.e4",
+    "C04.e5",
+    "E6.b1",
+    "E6.b2",
+    "E6.b3",
+    "E6.b4",
+    "E6.b5",
+    "E6.b6",
+    "E6.b8",
+    "E6.b9",
+    "UC9.main",
+    "UC9.v1",
+    "UC9.f1"
+   ]
   },
   "F29": {
    "text": "In an SE project, SE shall run tests only through its test tool, which:\n- runs only the affected tests among those an agent asks for\n- treats a test as affected only when a change is proven to reach it; in doubt, it is not\n- treats the users of a part as not affected while that part's contract tests keep their results",
@@ -576,7 +1086,13 @@
     "C19"
    ],
    "gaps": [],
-   "needs_test": true
+   "needs_test": true,
+   "tests": [
+    "C19.u1",
+    "C19.u2",
+    "C19.u3",
+    "C19.e1"
+   ]
   },
   "F30": {
    "text": "SE shall run open tests in the background only where the project's configuration allows it.",
@@ -592,7 +1108,18 @@
     "C04"
    ],
    "gaps": [],
-   "needs_test": true
+   "needs_test": true,
+   "tests": [
+    "C04.u1",
+    "C04.u2",
+    "C04.u3",
+    "C04.u4",
+    "C04.e1",
+    "C04.e2",
+    "C04.e3",
+    "C04.e4",
+    "C04.e5"
+   ]
   },
   "F31": {
    "text": "SE shall trace each requirement in two branches:\n- design: each design element to the requirements it serves, and each region of code, build scripts included, to the design element it implements\n- tests: each test to the requirement it verifies\nIt shall report as a warning each region, design element or test that traces to nothing, and list for each requirement what serves only it.",
@@ -608,7 +1135,24 @@
     "C30"
    ],
    "gaps": [],
-   "needs_test": true
+   "needs_test": true,
+   "tests": [
+    "C30.u1",
+    "C30.e1",
+    "E6.b1",
+    "E6.b2",
+    "E6.b3",
+    "E6.b4",
+    "E6.b5",
+    "E6.b6",
+    "E6.b8",
+    "E6.b9",
+    "UC4.main",
+    "UC4.v1",
+    "UC4.v2",
+    "UC4.v3",
+    "UC4.f1"
+   ]
   },
   "F32": {
    "text": "SE shall have each prose output reviewed in the background against these rules, and report each break as a warning:\n- bottom line up front: the most important first, details after\n- each fact is written once; what SE does not own is referenced, not restated\n- simple technical English after ASD-STE100: short sentences, short paragraphs, common words, for engineers whose first language is not English\n- lists, tables and diagrams wherever they fit\n- written for a named reader, with only what that reader can act on or use\n- no inside baseball\n- a reference says only \"For details, see X\", without foreshadowing",
@@ -622,7 +1166,23 @@
    ],
    "contracts": [],
    "gaps": [],
-   "needs_test": true
+   "needs_test": true,
+   "tests": [
+    "E6.b1",
+    "E6.b2",
+    "E6.b3",
+    "E6.b4",
+    "E6.b5",
+    "E6.b6",
+    "E6.b7",
+    "E6.b8",
+    "E6.b9",
+    "UC4.main",
+    "UC4.v1",
+    "UC4.v2",
+    "UC4.v3",
+    "UC4.f1"
+   ]
   },
   "F33": {
    "text": "When a tool of SE gets input that it can correct without doubt, SE shall correct it, go on, and report the correction with its next answer.",
@@ -636,7 +1196,13 @@
    ],
    "contracts": [],
    "gaps": [],
-   "needs_test": true
+   "needs_test": true,
+   "tests": [
+    "E4.b1",
+    "E4.b2",
+    "E4.b3",
+    "E4.b6"
+   ]
   },
   "F34": {
    "text": "SE shall provide a person with the ability to run every step and every tool from a command line, without an agent.",
@@ -650,7 +1216,12 @@
    ],
    "contracts": [],
    "gaps": [],
-   "needs_test": true
+   "needs_test": true,
+   "tests": [
+    "E4.b1",
+    "E4.b2",
+    "E4.b6"
+   ]
   },
   "F35": {
    "text": "SE shall give every setting a default, and use a chat setting over a project setting over the default. Settings are: guidance, tools and rules, each switched on or off; the level of each monitor's finding; values such as counts and budgets.",
@@ -666,7 +1237,34 @@
     "C04"
    ],
    "gaps": [],
-   "needs_test": true
+   "needs_test": true,
+   "tests": [
+    "C04.u1",
+    "C04.u2",
+    "C04.u3",
+    "C04.u4",
+    "C04.e1",
+    "C04.e2",
+    "C04.e3",
+    "C04.e4",
+    "C04.e5",
+    "E2.b1",
+    "E2.b3",
+    "E2.b4",
+    "E2.b6",
+    "E2.b7",
+    "E2.b8",
+    "E2.b9",
+    "E2.b10",
+    "E2.b11",
+    "E2.b12",
+    "UC5.main",
+    "UC5.v1",
+    "UC5.v2",
+    "UC5.f1",
+    "UC5.f2",
+    "UC5.f3"
+   ]
   },
   "F36": {
    "text": "At each session start, and when a person asks, SE shall show each setting that differs from its default, with the scope it comes from.",
@@ -682,7 +1280,31 @@
     "C33"
    ],
    "gaps": [],
-   "needs_test": true
+   "needs_test": true,
+   "tests": [
+    "C33.u1",
+    "C33.u2",
+    "C33.u3",
+    "C33.u4",
+    "C33.e1",
+    "C33.e2",
+    "E2.b1",
+    "E2.b3",
+    "E2.b4",
+    "E2.b6",
+    "E2.b7",
+    "E2.b8",
+    "E2.b9",
+    "E2.b10",
+    "E2.b11",
+    "E2.b12",
+    "UC5.main",
+    "UC5.v1",
+    "UC5.v2",
+    "UC5.f1",
+    "UC5.f2",
+    "UC5.f3"
+   ]
   },
   "F37": {
    "text": "When a person names an idea that belongs to an earlier chapter, SE shall:\n- record it as a change request at once, without stopping the current work\n- enter it in the earliest chapter it touches\n- mark as suspect each later item that traces to a changed item, and rework only those\n- give each gate it crosses a delta review, or the tools only when it touches no requirement, interface, budget or decision\n- name each chapter the traces do not reach, and ask the person\n- give a gate a full review when the change overturns that gate's decision",
@@ -704,7 +1326,34 @@
    "method_parts": {
     "Demonstration": "a seeded change runs through the chapters",
     "Test": "recall of the suspect mark on a seeded set with a known answer (CR-1 #8: not 'exactly')"
-   }
+   },
+   "tests": [
+    "C34.u1",
+    "C34.u2",
+    "C34.u3",
+    "C34.e1",
+    "C34.e2",
+    "C35.u1",
+    "E2.b1",
+    "E2.b3",
+    "E2.b4",
+    "E2.b6",
+    "E2.b7",
+    "E2.b8",
+    "E2.b9",
+    "E2.b10",
+    "E2.b11",
+    "E2.b12",
+    "UC1.main",
+    "UC1.v1",
+    "UC1.f1",
+    "UC11.main",
+    "UC11.v1",
+    "UC11.v2",
+    "UC11.v3",
+    "UC11.f1",
+    "UC11.f2"
+   ]
   },
   "IF1": {
    "text": "SE shall be able to run as an agent in Claude Code and in GitHub Copilot.",
@@ -720,7 +1369,11 @@
     "C23"
    ],
    "gaps": [],
-   "needs_test": true
+   "needs_test": true,
+   "tests": [
+    "C23.u1",
+    "C23.e1"
+   ]
   },
   "IF2": {
    "text": "SE shall install its dependencies through winget on Windows and the system package manager on Linux.",
@@ -734,7 +1387,8 @@
    ],
    "contracts": [],
    "gaps": [],
-   "needs_test": true
+   "needs_test": true,
+   "tests": []
   },
   "IF3": {
    "text": "SE shall write its documents as Obsidian-compatible Markdown with standard links, each resolving to an existing document.",
@@ -753,7 +1407,18 @@
    "method_parts": {
     "Inspection": "the files are Markdown with standard links",
     "Test": "a broken link is reported"
-   }
+   },
+   "tests": [
+    "E4.b1",
+    "E4.b2",
+    "E4.b6",
+    "UC1.main",
+    "UC1.v1",
+    "UC1.f1",
+    "UC10.main",
+    "UC10.v1",
+    "UC10.f1"
+   ]
   },
   "Q1": {
    "text": "SE should let an agent finish the benchmark problem in at most 80%* of the time a plain agent needs, at equal quality.",
@@ -772,7 +1437,8 @@
    ],
    "contracts": [],
    "gaps": [],
-   "needs_test": false
+   "needs_test": false,
+   "tests": []
   },
   "Q2": {
    "text": "On the reference machine, SE shall:\n- finish the install line on a clean machine within 5 minutes*\n- answer \"what do we do next?\" within 30 seconds*\n- land a one-file change whose tests pass within 5 minutes* of the agent's request",
@@ -791,7 +1457,41 @@
    ],
    "contracts": [],
    "gaps": [],
-   "needs_test": true
+   "needs_test": true,
+   "tests": [
+    "E2.b1",
+    "E2.b3",
+    "E2.b4",
+    "E2.b6",
+    "E2.b7",
+    "E2.b8",
+    "E2.b9",
+    "E2.b10",
+    "E2.b11",
+    "E2.b12",
+    "E6.b1",
+    "E6.b2",
+    "E6.b3",
+    "E6.b4",
+    "E6.b5",
+    "E6.b6",
+    "E6.b8",
+    "E6.b9",
+    "E8.b1",
+    "E8.b3",
+    "E8.b4",
+    "E8.b5",
+    "E8.b6",
+    "E8.b7",
+    "E8.b9",
+    "E8.b10",
+    "UC1.main",
+    "UC1.v1",
+    "UC1.f1",
+    "UC3.main",
+    "UC3.v1",
+    "UC3.f1"
+   ]
   },
   "Q3": {
    "text": "SE shall change no file in a foreign project unless a person asks for the change.",
@@ -808,7 +1508,33 @@
     "C13"
    ],
    "gaps": [],
-   "needs_test": true
+   "needs_test": true,
+   "tests": [
+    "C13.u1",
+    "C13.u2",
+    "C13.e1",
+    "E2.b1",
+    "E2.b3",
+    "E2.b4",
+    "E2.b6",
+    "E2.b7",
+    "E2.b8",
+    "E2.b9",
+    "E2.b10",
+    "E2.b11",
+    "E2.b12",
+    "E6.b1",
+    "E6.b2",
+    "E6.b3",
+    "E6.b4",
+    "E6.b5",
+    "E6.b6",
+    "E6.b8",
+    "E6.b9",
+    "UC6.main",
+    "UC6.v1",
+    "UC6.f1"
+   ]
   },
   "Q4": {
    "text": "SE shall provide a person who has never used SE with the ability to reach a running session using only the README.",
@@ -824,7 +1550,17 @@
     "C21"
    ],
    "gaps": [],
-   "needs_test": true
+   "needs_test": true,
+   "tests": [
+    "C21.u1",
+    "C21.u2",
+    "C21.u3",
+    "C21.e1",
+    "C21.e2",
+    "UC1.main",
+    "UC1.v1",
+    "UC1.f1"
+   ]
   },
   "Q5": {
    "text": "When SE refuses or fails, SE shall name the cause and one action that resolves it.",
@@ -841,7 +1577,39 @@
     "C28"
    ],
    "gaps": [],
-   "needs_test": true
+   "needs_test": true,
+   "tests": [
+    "C28.u1",
+    "C28.u2",
+    "C28.u3",
+    "C28.e1",
+    "E4.b1",
+    "E4.b2",
+    "E4.b6",
+    "E6.b1",
+    "E6.b2",
+    "E6.b3",
+    "E6.b4",
+    "E6.b5",
+    "E6.b6",
+    "E6.b8",
+    "E6.b9",
+    "UC1.main",
+    "UC1.v1",
+    "UC1.f1",
+    "UC2.main",
+    "UC2.v1",
+    "UC2.f1",
+    "UC3.main",
+    "UC3.v1",
+    "UC3.f1",
+    "UC8.main",
+    "UC8.v1",
+    "UC8.f1",
+    "UC9.main",
+    "UC9.v1",
+    "UC9.f1"
+   ]
   },
   "Q6": {
    "text": "When SE moves to another version, SE shall bring every SE project to that version without manual migration.",
@@ -855,7 +1623,12 @@
    "gaps": [
     "E1 Installer"
    ],
-   "needs_test": true
+   "needs_test": true,
+   "tests": [
+    "UC1.main",
+    "UC1.v1",
+    "UC1.f1"
+   ]
   },
   "Q7": {
    "text": "SE shall install only from its own repository and from official package sources.",
@@ -871,7 +1644,12 @@
     "C22"
    ],
    "gaps": [],
-   "needs_test": false
+   "needs_test": false,
+   "tests": [
+    "UC1.main",
+    "UC1.v1",
+    "UC1.f1"
+   ]
   },
   "Q8": {
    "text": "SE shall send project content only to the person's agent and to the project's own repository.",
@@ -886,7 +1664,12 @@
    ],
    "contracts": [],
    "gaps": [],
-   "needs_test": false
+   "needs_test": false,
+   "tests": [
+    "UC2.main",
+    "UC2.v1",
+    "UC2.f1"
+   ]
   },
   "Q9": {
    "text": "When SE tags a release, SE shall use only the project settings and the defaults, not chat settings, and list in the release every project setting that differs from its default.",
@@ -903,7 +1686,37 @@
     "C32"
    ],
    "gaps": [],
-   "needs_test": true
+   "needs_test": true,
+   "tests": [
+    "C04.u1",
+    "C04.u2",
+    "C04.u3",
+    "C04.u4",
+    "C04.e1",
+    "C04.e2",
+    "C04.e3",
+    "C04.e4",
+    "C04.e5",
+    "C32.u1",
+    "C32.e1",
+    "E8.b1",
+    "E8.b3",
+    "E8.b4",
+    "E8.b5",
+    "E8.b6",
+    "E8.b7",
+    "E8.b9",
+    "E8.b10",
+    "UC5.main",
+    "UC5.v1",
+    "UC5.v2",
+    "UC5.f1",
+    "UC5.f2",
+    "UC5.f3",
+    "UC7.main",
+    "UC7.v1",
+    "UC7.f1"
+   ]
   },
   "Q10": {
    "text": "SE shall let a person remove a guardrail without changing any other guardrail or tool.",
@@ -921,7 +1734,8 @@
     "C04"
    ],
    "gaps": [],
-   "needs_test": false
+   "needs_test": false,
+   "tests": []
   },
   "Q11": {
    "text": "On the reference machine, SE's full test suite should finish within 2 minutes*.",
@@ -935,7 +1749,8 @@
    ],
    "contracts": [],
    "gaps": [],
-   "needs_test": true
+   "needs_test": true,
+   "tests": []
   },
   "Q12": {
    "text": "SE shall install on Windows 11 and on the current Ubuntu LTS*.",
@@ -949,7 +1764,12 @@
    ],
    "contracts": [],
    "gaps": [],
-   "needs_test": true
+   "needs_test": true,
+   "tests": [
+    "UC1.main",
+    "UC1.v1",
+    "UC1.f1"
+   ]
   },
   "Q13": {
    "text": "SE shall be able to support another harness without a change to its guidance.",
@@ -966,7 +1786,8 @@
     "C23"
    ],
    "gaps": [],
-   "needs_test": false
+   "needs_test": false,
+   "tests": []
   },
   "Q14": {
    "text": "SE shall log every operation and every finding with a timestamp on the same clock as the agent's transcript.",
@@ -984,7 +1805,12 @@
     "C06"
    ],
    "gaps": [],
-   "needs_test": false
+   "needs_test": false,
+   "tests": [
+    "UC9.main",
+    "UC9.v1",
+    "UC9.f1"
+   ]
   },
   "Q15": {
    "text": "If an operation takes longer than 1 second*, then SE shall report its progress at least once a minute*.",
@@ -999,7 +1825,12 @@
    ],
    "contracts": [],
    "gaps": [],
-   "needs_test": true
+   "needs_test": true,
+   "tests": [
+    "E4.b1",
+    "E4.b2",
+    "E4.b6"
+   ]
   },
   "Q16": {
    "text": "SE shall change nothing outside its own installation and the project's repository unless a person asks for it.",
@@ -1019,7 +1850,23 @@
    "method_parts": {
     "Test": "a write outside the repository and the installation is refused",
     "Inspection": "a clean install changes no file outside both (file list before and after)"
-   }
+   },
+   "tests": [
+    "E6.b1",
+    "E6.b2",
+    "E6.b3",
+    "E6.b4",
+    "E6.b5",
+    "E6.b6",
+    "E6.b8",
+    "E6.b9",
+    "UC6.main",
+    "UC6.v1",
+    "UC6.f1",
+    "UC8.main",
+    "UC8.v1",
+    "UC8.f1"
+   ]
   },
   "Q17": {
    "text": "SE shall consist of components that a person can add, remove or reorder without a change to any other component.",
@@ -1033,7 +1880,13 @@
    ],
    "contracts": [],
    "gaps": [],
-   "needs_test": true
+   "needs_test": true,
+   "tests": [
+    "E4.b1",
+    "E4.b2",
+    "E4.b4",
+    "E4.b6"
+   ]
   }
  },
  "wave0": {

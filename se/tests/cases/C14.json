@@ -1,0 +1,42 @@
+[
+ {
+  "id": "C14.u1",
+  "source": "C14 use 1",
+  "text": "se house-rules  ->  writes or updates AGENTS.md from the code and the history, then asks the person to confirm",
+  "level": "contract",
+  "reqs": [
+   "F13"
+  ],
+  "needs": [
+   "E3"
+  ],
+  "kind": "cli",
+  "wave": null,
+  "setup": [],
+  "run": "se house-rules",
+  "want": {
+   "stdout_contains": [
+    "writes or updates AGENTS.md from the code and the history, then asks the person to confirm"
+   ]
+  },
+  "status": "draft"
+ },
+ {
+  "id": "C14.e1",
+  "source": "C14 error 1",
+  "text": "Foreign project -> refused: \"foreign project: SE writes no house rules here\"",
+  "level": "contract",
+  "reqs": [
+   "F13"
+  ],
+  "needs": [
+   "E3"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ }
+]

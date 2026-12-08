@@ -1,0 +1,100 @@
+[
+ {
+  "id": "C34.u1",
+  "source": "C34 use 1",
+  "text": "In the chat: \"this belongs in chapter 2: a story for settings\"  ->  \"kept as change request CR-3 (enters at chapter 2); go on with 6.2, or feed it forward now?\"",
+  "level": "contract",
+  "reqs": [
+   "F37"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C34.u2",
+  "source": "C34 use 2",
+  "text": "se change suspects CR-3  ->  \"3: F11, F12 (rework), F8, Q9 (check); 4.1: f27; 5.5: E6; 6.1: C04, C30; 6.2: E6; not reached: chapters 7 to 10\"",
+  "level": "contract",
+  "reqs": [
+   "F37"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "cli",
+  "wave": null,
+  "setup": [],
+  "run": "se change suspects CR-3",
+  "want": {
+   "stdout_contains": [
+    "3: F11, F12 (rework), F8, Q9 (check); 4.1: f27; 5.5: E6; 6.1: C04, C30; 6.2: E6; not reached: chapters 7 to 10"
+   ]
+  },
+  "status": "draft"
+ },
+ {
+  "id": "C34.u3",
+  "source": "C34 use 3",
+  "text": "se change gates CR-3  ->  \"delta review: gates 2 to 6 (requirements, functions, allocation and interfaces touched)\"",
+  "level": "contract",
+  "reqs": [
+   "F37"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "cli",
+  "wave": null,
+  "setup": [],
+  "run": "se change gates CR-3",
+  "want": {
+   "stdout_contains": [
+    "delta review: gates 2 to 6 (requirements, functions, allocation and interfaces touched)"
+   ]
+  },
+  "status": "draft"
+ },
+ {
+  "id": "C34.e1",
+  "source": "C34 error 1",
+  "text": "The traces do not reach a chapter -> named; the person decides (F37)",
+  "level": "contract",
+  "reqs": [
+   "F37"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C34.e2",
+  "source": "C34 error 2",
+  "text": "The change overturns a gate decision -> \"gate 5 decision DEC3 changes: full review of gate 5\"",
+  "level": "contract",
+  "reqs": [
+   "F37"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ }
+]

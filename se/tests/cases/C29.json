@@ -1,0 +1,92 @@
+[
+ {
+  "id": "C29.u1",
+  "source": "C29 use 1",
+  "text": "Before a tool call: allow, or refuse with the rule and the remedy, in at most 0.2 s",
+  "level": "contract",
+  "reqs": [
+   "F12"
+  ],
+  "needs": [
+   "E6"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C29.u2",
+  "source": "C29 use 2",
+  "text": "git push --no-verify  ->  \"refused: --no-verify skips the landing checks (A8); remedy: se land\"",
+  "level": "contract",
+  "reqs": [
+   "F12"
+  ],
+  "needs": [
+   "E6"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C29.u3",
+  "source": "C29 use 3",
+  "text": "python tools/gen.py  ->  allowed; op log: \"unguarded: python, the guard cannot see what it writes\" (refused in a foreign project)",
+  "level": "contract",
+  "reqs": [
+   "F12"
+  ],
+  "needs": [
+   "E6"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C29.u4",
+  "source": "C29 use 4",
+  "text": "After a tool call: findings on the changed file, passed to the agent",
+  "level": "contract",
+  "reqs": [
+   "F12"
+  ],
+  "needs": [
+   "E6"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C29.e1",
+  "source": "C29 error 1",
+  "text": "Payload in an unknown dialect -> allow and log \"unknown hook payload\" (a guard that blocks all work is worse)",
+  "level": "contract",
+  "reqs": [
+   "F12"
+  ],
+  "needs": [
+   "E6"
+  ],
+  "kind": "hook",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ }
+]

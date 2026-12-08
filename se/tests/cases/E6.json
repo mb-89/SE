@@ -1,0 +1,236 @@
+[
+ {
+  "id": "E6.b1",
+  "source": "E6 behaviour 1",
+  "text": "write outside the repository -> refuse, with the path and the remedy",
+  "level": "element",
+  "reqs": [
+   "F10",
+   "F14",
+   "F28",
+   "F31",
+   "F32",
+   "F8",
+   "Q16",
+   "Q2",
+   "Q3",
+   "Q5"
+  ],
+  "needs": [
+   "E6"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "E6.b2",
+  "source": "E6 behaviour 2",
+  "text": "foreign project -> refuse every write",
+  "level": "element",
+  "reqs": [
+   "F10",
+   "F14",
+   "F28",
+   "F31",
+   "F32",
+   "F8",
+   "Q16",
+   "Q2",
+   "Q3",
+   "Q5"
+  ],
+  "needs": [
+   "E6"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "E6.b3",
+  "source": "E6 behaviour 3",
+  "text": "a command it cannot read (interpreter, unknown program, PowerShell) -> allow, log \"unguarded\" (the sandbox is the guard); refuse in a foreign project",
+  "level": "element",
+  "reqs": [
+   "F10",
+   "F14",
+   "F28",
+   "F31",
+   "F32",
+   "F8",
+   "Q16",
+   "Q2",
+   "Q3",
+   "Q5"
+  ],
+  "needs": [
+   "E6"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "E6.b4",
+  "source": "E6 behaviour 4",
+  "text": "`git push --no-verify` -> refuse, remedy `se land` (A8)",
+  "level": "element",
+  "reqs": [
+   "F10",
+   "F14",
+   "F28",
+   "F31",
+   "F32",
+   "F8",
+   "Q16",
+   "Q2",
+   "Q3",
+   "Q5"
+  ],
+  "needs": [
+   "E6"
+  ],
+  "kind": "cli",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "E6.b5",
+  "source": "E6 behaviour 5",
+  "text": "a write to `se.toml` or `.se/sessions/` outside `se config` -> refuse",
+  "level": "element",
+  "reqs": [
+   "F10",
+   "F14",
+   "F28",
+   "F31",
+   "F32",
+   "F8",
+   "Q16",
+   "Q2",
+   "Q3",
+   "Q5"
+  ],
+  "needs": [
+   "E6"
+  ],
+  "kind": "cli",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "E6.b6",
+  "source": "E6 behaviour 6",
+  "text": "`se config set` from a tool call -> refuse, with the chat command for the person",
+  "level": "element",
+  "reqs": [
+   "F10",
+   "F14",
+   "F28",
+   "F31",
+   "F32",
+   "F8",
+   "Q16",
+   "Q2",
+   "Q3",
+   "Q5"
+  ],
+  "needs": [
+   "E6"
+  ],
+  "kind": "cli",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "E6.b7",
+  "source": "E6 behaviour 7",
+  "text": "a prose file changed -> Vale in the background, warnings as findings (F32)",
+  "level": "element",
+  "reqs": [
+   "F32"
+  ],
+  "needs": [
+   "E6"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "E6.b8",
+  "source": "E6 behaviour 8",
+  "text": "error findings or findings above the baseline -> landing refused (C18)",
+  "level": "element",
+  "reqs": [
+   "F10",
+   "F14",
+   "F28",
+   "F31",
+   "F32",
+   "F8",
+   "Q16",
+   "Q2",
+   "Q3",
+   "Q5"
+  ],
+  "needs": [
+   "E6"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "E6.b9",
+  "source": "E6 behaviour 9",
+  "text": "a rule set off or lower in C04 -> the check stays silent or reports at that level",
+  "level": "element",
+  "reqs": [
+   "F10",
+   "F14",
+   "F28",
+   "F31",
+   "F32",
+   "F8",
+   "Q16",
+   "Q2",
+   "Q3",
+   "Q5"
+  ],
+  "needs": [
+   "E6"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ }
+]

@@ -1,0 +1,42 @@
+[
+ {
+  "id": "C30.u1",
+  "source": "C30 use 1",
+  "text": "se trace F31  ->  \"F31 -> 6.2 E9 design -> src/learn/miner.py -> tests/test_miner.py\"",
+  "level": "contract",
+  "reqs": [
+   "F31"
+  ],
+  "needs": [
+   "E6"
+  ],
+  "kind": "cli",
+  "wave": null,
+  "setup": [],
+  "run": "se trace F31",
+  "want": {
+   "stdout_contains": [
+    "F31 -> 6.2 E9 design -> src/learn/miner.py -> tests/test_miner.py"
+   ]
+  },
+  "status": "draft"
+ },
+ {
+  "id": "C30.e1",
+  "source": "C30 error 1",
+  "text": "A requirement with no design -> listed as a gap",
+  "level": "contract",
+  "reqs": [
+   "F31"
+  ],
+  "needs": [
+   "E6"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ }
+]

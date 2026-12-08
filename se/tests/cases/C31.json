@@ -1,0 +1,94 @@
+[
+ {
+  "id": "C31.u1",
+  "source": "C31 use 1",
+  "text": "se retro  ->  \"retro 12: 3 repeated sequences, 1 tool proposal, 2 rules to switch off; accept each? [y/N]\"",
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E9"
+  ],
+  "kind": "cli",
+  "wave": null,
+  "setup": [],
+  "run": "se retro",
+  "want": {
+   "stdout_contains": [
+    "retro 12: 3 repeated sequences, 1 tool proposal, 2 rules to switch off; accept each? [y/N]"
+   ]
+  },
+  "status": "draft"
+ },
+ {
+  "id": "C31.u2",
+  "source": "C31 use 2",
+  "text": "An accepted proposal  ->  a proposal file in docs/retros/, then built as a component in the project through the normal steps (F24); SE sends nothing to its own repository (Q8)",
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E9"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C31.u3",
+  "source": "C31 use 3",
+  "text": "se bench  ->  \"overhead per use (limit): hook <t> s (0.2), checkpoint <t> s (1), Vale <t> s (1), trace <t> s (2)\"; no agent, on each change",
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E9"
+  ],
+  "kind": "cli",
+  "wave": null,
+  "setup": [],
+  "run": "se bench",
+  "want": {
+   "stdout_contains": [
+    "overhead per use (limit): hook <t> s (0.2), checkpoint <t> s (1), Vale <t> s (1), trace <t> s (2)\"; no agent, on each change"
+   ]
+  },
+  "status": "draft"
+ },
+ {
+  "id": "C31.u4",
+  "source": "C31 use 4",
+  "text": "se bench --agent  ->  \"reference task with SE: <n> % of the plain agent's time (limit 80 %, Q1)\"; at gates and releases only",
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E9"
+  ],
+  "kind": "cli",
+  "wave": null,
+  "setup": [],
+  "run": "se bench --agent",
+  "want": {
+   "stdout_contains": [
+    "reference task with SE: <n> % of the plain agent's time (limit 80 %, Q1)\"; at gates and releases only"
+   ]
+  },
+  "status": "draft"
+ },
+ {
+  "id": "C31.e1",
+  "source": "C31 error 1",
+  "text": "No transcripts found -> \"no session logs; check the Copilot OpenTelemetry file setting\"",
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E9"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ }
+]
