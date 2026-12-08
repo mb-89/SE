@@ -404,7 +404,7 @@
   "run": {
    "steps": [
     {
-     "prompt": "/se-config set rule.des-004 off"
+     "prompt": "/se-config set rule.des-004.on false"
     },
     {
      "cmd": "se release",
@@ -447,7 +447,7 @@
   "run": {
    "steps": [
     {
-     "prompt": "/se-config set land.retro_every 10 --project --reason \"short cycle\""
+     "prompt": "/se-config set learn.retro_every 10 --project --reason \"short cycle\""
     },
     {
      "hook": "SessionStart",

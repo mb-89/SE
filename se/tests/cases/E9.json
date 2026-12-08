@@ -98,6 +98,71 @@
  {
   "id": "E9.b6",
   "source": "E9 behaviour 6",
+  "text": "a retro is due (landings counted from the `SE-Landing:` trailers, C18) -> the next session start says so and the next-step proposal offers it (F7)",
+  "level": "element",
+  "reqs": [
+   "F7",
+   "F22"
+  ],
+  "needs": [
+   "E9",
+   "E2",
+   "E4"
+  ],
+  "kind": "hook",
+  "wave": 4,
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "se.toml",
+     "text": "format = \"settings/1\"\n\n[learn]\nretro_every = 2\n"
+    }
+   },
+   {
+    "commit": "settings: retro every 2 landings"
+   },
+   {
+    "file": {
+     "path": "notes/a.md",
+     "text": "A.\n"
+    }
+   },
+   {
+    "commit": "land: a\n\nSE-Landing: 1"
+   },
+   {
+    "file": {
+     "path": "notes/b.md",
+     "text": "B.\n"
+    }
+   },
+   {
+    "commit": "land: b\n\nSE-Landing: 2"
+   }
+  ],
+  "run": {
+   "hook": "SessionStart",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "SessionStart",
+    "source": "startup"
+   }
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "retro"
+   ]
+  },
+  "status": "ready",
+  "note": "Two landings with retro_every 2: the session start names the due retro."
+ },
+ {
+  "id": "E9.b7",
+  "source": "E9 behaviour 7",
   "text": "no transcripts -> a message that names the missing setting",
   "level": "element",
   "reqs": [],

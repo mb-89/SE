@@ -2,7 +2,7 @@
  {
   "id": "C32.u1",
   "source": "C32 use 1",
-  "text": "se release  ->  \"7.3.0 (minor): 12 landings; passes: all checks; project settings off default: rule doc-003 off (reason ...); chat settings: ignored, checks run again with project settings; landings under chat settings since the last tag: 2; high risks: R8. Tag? [y/N]\"",
+  "text": "se release  ->  \"7.3.0 (minor): 12 landings; passes: all checks; project settings off default: rule.doc-003.on = false (reason ...); chat settings: ignored, checks run again with project settings; landings under chat settings since the last tag: 2; high risks: R8. Tag? [y/N]\"",
   "level": "contract",
   "reqs": [
    "Q9"

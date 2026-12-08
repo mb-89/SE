@@ -28,7 +28,7 @@ D['E1 Installer'] = dict(depth='thin', why_depth='Wraps a bought part (APM) and 
 
 D['E2 Session and state'] = dict(depth='full', why_depth='Where state lives and how a session resumes is expensive to change once projects carry it in their history.',
   offers=['C02', 'C03', 'C04', 'C13', 'C16', 'C24', 'C25', 'C26', 'C33', 'C34', 'C35', 'C41', 'C42'], uses=['C01', 'C06', 'C14', 'C15'],
-  owns=['process/', 'se.toml', '.se/sessions/', 'docs/changes/'],
+  owns=['process/', 'se.toml', '.se/sessions/', 'docs/changes/', 'docs/handover.md'],
   constraints=['Medium: ' + GO + '; the process model is a data file in `process/`',
                'Budget: checkpoint commit 1 s (Q1); read state and the process model 5 s (Q2 next step)',
                'Every write asks C13 first; in a foreign project E2 commits nothing (R5)',
@@ -90,7 +90,7 @@ D['E5 Delegation'] = dict(depth='thin', why_depth='Wraps the harness subagent fe
 
 D['E6 Checks'] = dict(depth='full', why_depth='The write guard decides what an agent may do; a weak guard found after the build is the biggest risk (R8, Gate 5 point 1).',
   offers=['C05', 'C17', 'C29', 'C30'], uses=['C01', 'C02', 'C04', 'C06', 'C08', 'C13'],
-  owns=['checks/', 'hooks/', 'styles/', '.se/findings.json'],
+  owns=['checks/', 'hooks/', 'styles/', '.se/findings.json', 'modules.toml'],
   constraints=['Medium: ' + GO + '; one hook adapter per harness dialect', 'Budget: hook per tool call 0.2 s, Vale on a changed file 1 s, trace check 2 s (Q1); checks on a change 1 min (Q2 land)',
                'Bought parts: Vale 3.x, contextgit (DEC6 tripwire: it cannot report what traces to nothing), the harness OS sandboxes', 'Severity per rule: info, warning, error; critical only for SE\'s own failures (F10). Each rule declares its default level; the level in force comes from C04 (story 3.1)'],
   not_done=['Does not land or refuse a landing itself (E8 asks it)', 'Does not keep corrections (E3); it turns them into checks'],
@@ -107,7 +107,7 @@ D['E6 Checks'] = dict(depth='full', why_depth='The write guard decides what an a
 
 D['E7 Test selection'] = dict(depth='thin', why_depth='Selection is bought per language (testmon, Go, Jest); E7 is an adapter per language behind C19.',
   offers=['C10', 'C19'], uses=['C04', 'C05', 'C02'],
-  owns=['testsel/', '.se/results/'],
+  owns=['testsel/', '.se/results/', '.se/io-suites.toml'],
   constraints=['Medium: ' + GO + '; one adapter per language', 'Budget: selected tests 2 min at landing (Q2); SE\'s own suite: 11 s per element, 10 s reserve (Q11)',
                'Tests need no person, no model, no wall clock (C6): every test but an I/O module\'s own suite uses the fakes of E10 (C9)', 'Background runs (F30): when `tests.background` is on, a PostToolUse hook on a changed file starts `se test --changed` in the background; one run at a time; a new change stops the old run; results go to `.se/results/` (C10)'],
   not_done=['Does not decide whether a change lands (E8)', 'Does not write findings directly (reports through C05)'],
@@ -115,7 +115,7 @@ D['E7 Test selection'] = dict(depth='thin', why_depth='Selection is bought per l
   covers={'C6': 'tests without a person, a model or the wall clock', 'F27': 'error finding for an affected test without a pass, and for a flaky test, through C05', 'F29': 'C19 runs only affected tests and keeps results per input hash',
           'F30': 'background runs from the PostToolUse hook when `tests.background` is on (C04)', 'Q1': 'only affected tests', 'Q2': 'the selected tests of a change in at most 2 min of the 5 min landing', 'Q11': '11 s per element, 10 elements, 10 s reserve',
           'C9': 'runs each contract suite against the fake on every change, and against the real module only when the module or its contract changed (F29 then keeps the users closed)',
-          'F39': 'contract-suite check: a contract use or error without a case, and a fake whose suite has not passed against the real module since the module or its contract changed -> error finding (C05)'})
+          'F39': 'contract-suite check (the last real pass per I/O module is in `.se/io-suites.toml`, C41): a contract use or error without a case, and a fake whose suite has not passed against the real module since the module or its contract changed -> error finding (C05)'})
 
 D['E8 Land and release'] = dict(depth='full', why_depth='What may land on the default branch is the gate of all work; a wrong order of checks lands a broken main.',
   offers=['C18', 'C32'], uses=['C02', 'C04', 'C05', 'C09', 'C10', 'C17', 'C19'],
@@ -139,7 +139,7 @@ D['E9 Learning'] = dict(depth='full', why_depth='The sequence miner is an algori
   not_done=['Does not switch anything off (the person does, through E6)', 'Does not change the installation (E1)'],
   principle='From each finished agent log: steps, times, commands, tokens. The miner normalizes each tool call to its verb (the tool, the command and its first argument, paths masked) and counts repeated sequences of 3 to 5 calls; a sequence seen at least 3 times is a tool proposal. A retro runs after every 20th landing, an overhaul after every third retro; each proposes removals as well as additions.',
   behaviour=['agent finishes -> step costs in step.log (F21)', 'every `learn.retro_every`-th landing (default 20) -> retro report (F22): leftover worktrees and branches removed, RAID conditions with code run, debts with their repayment, refusals counted and sampled, "Anything else?" last', 'repeated sequence -> tool proposal with its count (F23)', 'accepted -> built as a project component through the normal steps; used from then on (F24)',
-             'third retro -> overhaul list of what to switch off (F25)', 'no transcripts -> a message that names the missing setting'],
+             'third retro -> overhaul list of what to switch off (F25)', 'a retro is due (landings counted from the `SE-Landing:` trailers, C18) -> the next session start says so and the next-step proposal offers it (F7)', 'no transcripts -> a message that names the missing setting'],
   alternatives=['Raw tool names (iteration 1): only noise such as Bash -> db_write -> Bash.', 'Rule ablation trials (K8.10): the DEC9 fallback when retros propose nothing.'],
   evidence={'file': 'ch6/evidence/e9_miner.py', 'result': 'Run on a real session transcript; the input is kept as `e9_calls.json` (142 tool calls; tool names and the first words of each shell command, paths masked). Iteration 1 (tool names) found only generic sequences such as Bash -> db_write -> Bash. Iteration 2 (verb level) found the board routine with shell assignments as noise. Iteration 3 drops the assignments and finds `db_list -> db_list -> Bash:cp` 5 times (read two board snapshots, copy them out): a real tool proposal. Learned: normalization decides the result; the kept input makes it reproducible.'},
   covers={'C5': 'the miner and the log are deterministic', 'F21': 'step costs from each agent log', 'F22': 'retro after every `learn.retro_every`-th landing, with the parts of C31', 'F23': 'tool proposal from repeated sequences',
@@ -181,7 +181,7 @@ for el, d in D.items():
     if el == 'E10 Outside': continue
     d['uses'] = d['uses'] + [c for c in ('C41', 'C43') if c not in d['offers']]
 for el in ('E3 Guidance', 'E6 Checks'): D[el]['uses'].append('C42')
-D['E6 Checks']['covers']['F38'] = 'block-list check in the change check (C17): reads each module\'s block list, reports each use outside its module as an error finding (C05)'
+D['E6 Checks']['covers']['F38'] = 'block-list check in the change check (C17): reads each module\'s folder and block list from `modules.toml` (C41), reports each use outside its module as an error finding (C05)'
 D['E6 Checks']['behaviour'] = D['E6 Checks']['behaviour'] + ['an entry of a module\'s block list used outside that module -> error finding naming the module that owns it (F38)']
 
 json.dump({'designs': D}, open('ch6/designs.json', 'w'), indent=1, ensure_ascii=False)

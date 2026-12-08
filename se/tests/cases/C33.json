@@ -104,7 +104,7 @@
    {
     "file": {
      "path": "se.toml",
-     "text": "land.retro_every = 10\n"
+     "text": "learn.retro_every = 10\n"
     }
    },
    {
@@ -127,7 +127,7 @@
   "want": {
    "stdout_contains": [
     "rule.tst-002.level = warning (chat",
-    "land.retro_every = 10 (project"
+    "learn.retro_every = 10 (project"
    ]
   },
   "status": "ready",
@@ -205,12 +205,12 @@
    }
   ],
   "run": {
-   "cmd": "se config set rule.doc-003 off --project",
+   "cmd": "se config set rule.doc-003.on false --project",
    "by": "agent"
   },
   "want": {
    "stderr_contains": [
-    "/se-config set rule.doc-003 off"
+    "/se-config set rule.doc-003.on false"
    ]
   },
   "status": "ready",
