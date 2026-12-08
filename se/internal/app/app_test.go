@@ -18,7 +18,7 @@ import (
 // world is a repository in memory; with se it is an SE project.
 func world(t *testing.T, se bool) (sio.IO, *files.Fake) {
 	t.Helper()
-	tree := files.NewFake(files.Rules{Owners: files.Default})
+	tree := files.NewFake(files.Rules{Owners: files.Default()})
 	if se {
 		if err := tree.Seed("se.toml", []byte("format = \"settings/1\"\n")); err != nil {
 			t.Fatal(err)

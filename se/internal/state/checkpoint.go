@@ -94,7 +94,7 @@ func ownerOf(model []Step, p string) string {
 			return "step " + s.ID
 		}
 	}
-	if o := files.Default.Owner(p); o != "" {
+	if o := files.Default().Owner(p); o != "" {
 		return o
 	}
 	return "no step"

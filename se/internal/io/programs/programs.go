@@ -13,9 +13,11 @@ import (
 	sio "se/internal/io"
 )
 
-// List is the programs SE may run (C38): one adapter each. A new program is a new adapter here.
+// List gives the programs SE may run (C38): one adapter each. A new program is a new adapter here.
 // claude and copilot are the harness programs (E5 delegation, E9 retro).
-var List = []string{"apm", "winget", "apt", "vale", "contextgit", "pytest", "go", "jest", "lefthook", "git-cliff", "claude", "copilot"}
+func List() []string {
+	return []string{"apm", "winget", "apt", "vale", "contextgit", "pytest", "go", "jest", "lefthook", "git-cliff", "claude", "copilot"}
+}
 
 func onList(list []string, name string) error {
 	for _, p := range list {
@@ -40,7 +42,7 @@ type Real struct {
 func (r Real) Run(name string, args []string, stdin string) (sio.Result, error) {
 	list := r.List
 	if list == nil {
-		list = List
+		list = List()
 	}
 	if err := onList(list, name); err != nil {
 		return sio.Result{}, err
@@ -111,7 +113,7 @@ func (f *Fake) Taught() []string {
 func (f *Fake) Run(name string, args []string, stdin string) (sio.Result, error) {
 	list := f.List
 	if list == nil {
-		list = List
+		list = List()
 	}
 	if err := onList(list, name); err != nil {
 		return sio.Result{}, err

@@ -14,34 +14,38 @@ import (
 // Owners maps an owned path to the element that owns it. A key that ends in "/" is a folder.
 type Owners map[string]string
 
-// Default is the owned paths of the designs (6.2, designs.json "owns"), and `.gitignore`, which E2 writes at the
-// project start (C41 use 3).
-var Default = Owners{
-	".gitignore": "E2 Session and state",
-	"apm.yml":    "E1 Installer", "apm.lock": "E1 Installer", "install/": "E1 Installer",
-	"process/": "E2 Session and state", "se.toml": "E2 Session and state", ".se/sessions/": "E2 Session and state",
-	"docs/changes/": "E2 Session and state", "docs/handover.md": "E2 Session and state",
-	"skills/": "E3 Guidance", "rules/": "E3 Guidance", "AGENTS.md": "E3 Guidance", "docs/decisions/": "E3 Guidance",
-	".se/corrections.toml": "E3 Guidance", ".se/load-ledger": "E3 Guidance",
-	"registry/": "E4 Registry and CLI", "cli/": "E4 Registry and CLI", "justfile": "E4 Registry and CLI",
-	"templates/": "E4 Registry and CLI",
-	"agents/":    "E5 Delegation",
-	"checks/":    "E6 Checks", "hooks/": "E6 Checks", "styles/": "E6 Checks", ".se/findings.json": "E6 Checks", "modules.toml": "E6 Checks",
-	"testsel/": "E7 Test selection", ".se/results/": "E7 Test selection", ".se/io-suites.toml": "E7 Test selection",
-	"land/": "E8 Land and release", "lefthook.yml": "E8 Land and release", "cliff.toml": "E8 Land and release",
-	".se/releases/": "E8 Land and release",
-	"learn/":        "E9 Learning", ".se/op.log": "E9 Learning", ".se/step.log": "E9 Learning", ".se/bench/": "E9 Learning",
-	"docs/raid.md": "E9 Learning", "docs/retros/": "E9 Learning",
+// Default gives the owned paths of the designs (6.2, designs.json "owns"), and `.gitignore`, which E2 writes at the
+// project start (C41 use 3). `se` main hands them to the module; a new table each call, so no caller changes another's.
+func Default() Owners {
+	return Owners{
+		".gitignore": "E2 Session and state",
+		"apm.yml":    "E1 Installer", "apm.lock": "E1 Installer", "install/": "E1 Installer",
+		"process/": "E2 Session and state", "se.toml": "E2 Session and state", ".se/sessions/": "E2 Session and state",
+		"docs/changes/": "E2 Session and state", "docs/handover.md": "E2 Session and state",
+		"skills/": "E3 Guidance", "rules/": "E3 Guidance", "AGENTS.md": "E3 Guidance", "docs/decisions/": "E3 Guidance",
+		".se/corrections.toml": "E3 Guidance", ".se/load-ledger": "E3 Guidance",
+		"registry/": "E4 Registry and CLI", "cli/": "E4 Registry and CLI", "justfile": "E4 Registry and CLI",
+		"templates/": "E4 Registry and CLI",
+		"agents/":    "E5 Delegation",
+		"checks/":    "E6 Checks", "hooks/": "E6 Checks", "styles/": "E6 Checks", ".se/findings.json": "E6 Checks", "modules.toml": "E6 Checks",
+		"testsel/": "E7 Test selection", ".se/results/": "E7 Test selection", ".se/io-suites.toml": "E7 Test selection",
+		"land/": "E8 Land and release", "lefthook.yml": "E8 Land and release", "cliff.toml": "E8 Land and release",
+		".se/releases/": "E8 Land and release",
+		"learn/":        "E9 Learning", ".se/op.log": "E9 Learning", ".se/step.log": "E9 Learning", ".se/bench/": "E9 Learning",
+		"docs/raid.md": "E9 Learning", "docs/retros/": "E9 Learning",
+	}
 }
 
-// Local are the machine-local paths of C41's table of stored formats: ignored by Git and never committed, whether a
-// .gitignore lists them or not. A path that ends in "/" is a folder.
-var Local = []string{".se/sessions/", ".se/op.log", ".se/step.log", ".se/findings.json", ".se/results/",
-	".se/load-ledger", ".se/bench/"}
+// Local gives the machine-local paths of C41's table of stored formats: ignored by Git and never committed, whether
+// a .gitignore lists them or not. A path that ends in "/" is a folder.
+func Local() []string {
+	return []string{".se/sessions/", ".se/op.log", ".se/step.log", ".se/findings.json", ".se/results/",
+		".se/load-ledger", ".se/bench/"}
+}
 
 // IsLocal says whether p is one of the Local paths.
 func IsLocal(p string) bool {
-	for _, l := range Local {
+	for _, l := range Local() {
 		if p == l || (strings.HasSuffix(l, "/") && strings.HasPrefix(p, l)) {
 			return true
 		}

@@ -24,7 +24,7 @@ func Check(x sio.IO, args []string) cli.Answer {
 	}
 	p := args[0]
 	chat := x.Harness.Caller(x.Env).Chat
-	if path.Ext(p) == ".md" && files.Default.Owner(p) == "" {
+	if path.Ext(p) == ".md" && files.Default().Owner(p) == "" {
 		return prose(x, chat, p)
 	}
 	found, ok, err := checkFile(x, chat, p)

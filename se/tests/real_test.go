@@ -117,7 +117,7 @@ func (w *realWorld) setup(c *Case, step string, v any) error {
 	case "commit":
 		// git add -A but the local paths of C41, as the .gitignore of se new leaves them out
 		add := []string{"add", "-A", "--", "."}
-		for _, l := range files.Local {
+		for _, l := range files.Local() {
 			add = append(add, ":(exclude)"+l)
 		}
 		if err = w.git(add...); err == nil {
@@ -239,7 +239,7 @@ func (w *realWorld) io(c *Case, by string) sio.IO {
 		}
 	}
 	return sio.IO{
-		Files:    files.Real{Root: w.dir, Rules: files.Rules{Owners: files.Default, Temp: os.TempDir()}},
+		Files:    files.Real{Root: w.dir, Rules: files.Rules{Owners: files.Default(), Temp: os.TempDir()}},
 		Git:      git.Real{Dir: w.dir, Env: identity},
 		Programs: programs.Real{Dir: w.dir, Env: w.env(c, "person")},
 		Harness:  harness.Real{},

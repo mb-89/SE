@@ -35,7 +35,7 @@ func TestSlug(t *testing.T) {
 // decideIn runs se decide in a repository in memory; with se it is an SE project.
 func decideIn(t *testing.T, se bool, args ...string) (cli.Answer, *files.Fake) {
 	t.Helper()
-	tree := files.NewFake(files.Rules{Owners: files.Default})
+	tree := files.NewFake(files.Rules{Owners: files.Default()})
 	if se {
 		_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\n"))
 	}
