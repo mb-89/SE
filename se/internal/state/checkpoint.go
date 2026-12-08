@@ -125,8 +125,9 @@ func StepCmd(x sio.IO, args []string) cli.Answer {
 		}
 		return cli.Refuse("no step "+id+" in the process model", "use "+strings.Join(cli.Closest(id, ids), " or "))
 	}
-	if !slices.ContainsFunc(model[i].Owns, func(p string) bool { return exists(x.Files, p) }) {
-		return cli.Refuse("step "+id+" has no output; nothing committed", "write the step's output in "+strings.Join(model[i].Owns, ", "))
+	if log, err := x.Git.Log("HEAD"); err != nil || !holds(x.Git, log, model[i]) {
+		return cli.Refuse("step "+id+" has no committed output; nothing committed",
+			"write the step's output in "+strings.Join(model[i].Owns, ", ")+" and commit it with se checkpoint --step "+id)
 	}
 	c, err := x.Git.CommitEmpty("step "+id+" (marked done)", sio.Trailers{{Key: "SE-Step", Value: id},
 		{Key: "SE-Version", Value: Version}, {Key: "SE-Reason", Value: args[3]}})
@@ -134,14 +135,4 @@ func StepCmd(x sio.IO, args []string) cli.Answer {
 		return cli.Fail("checkpoint commit failed ("+err.Error()+")", "run se step done "+id+" again")
 	}
 	return cli.Result(fmt.Sprintf("committed %.6s: step %s marked done (no files)", c, id))
-}
-
-// exists says whether the owned path p is there: a file, or a folder ("/" at the end) with a file in it.
-func exists(f sio.Files, p string) bool {
-	if strings.HasSuffix(p, "/") {
-		names, err := f.List(strings.TrimSuffix(p, "/"))
-		return err == nil && len(names) > 0
-	}
-	_, err := f.Read(p)
-	return err == nil
 }
