@@ -7,19 +7,22 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+
+	sio "se/internal/io"
 )
 
 // ErrNotImplemented is the stand-in answer of every call that no element has registered yet.
 var ErrNotImplemented = errors.New("not implemented")
 
-// Registry maps a call name ("E2.setting") to its function.
-var Registry = map[string]func(args json.RawMessage) (any, error){}
+// Registry maps a call name ("E2.setting") to its function. A call gets the I/O modules of the caller: the real
+// ones in `se`, the fakes in a test.
+var Registry = map[string]func(x sio.IO, args json.RawMessage) (any, error){}
 
 // Call runs a registered call, or answers ErrNotImplemented.
-func Call(name string, args json.RawMessage) (any, error) {
+func Call(x sio.IO, name string, args json.RawMessage) (any, error) {
 	f, ok := Registry[name]
 	if !ok {
 		return nil, fmt.Errorf("%s: %w", name, ErrNotImplemented)
 	}
-	return f(args)
+	return f(x, args)
 }

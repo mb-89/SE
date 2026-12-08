@@ -1,0 +1,120 @@
+package files
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"testing"
+
+	sio "se/internal/io"
+)
+
+// The contract suite of C36: one set of cases, run against the fake always and against the real module when
+// SE_REAL=1 (C9). make returns a new empty module and the rules it was built with.
+func suite(t *testing.T, make func(t *testing.T) (sio.Files, Rules)) {
+	t.Run("write then read", func(t *testing.T) {
+		f, _ := make(t)
+		if err := f.Write(".se/findings.json", []byte(`[]`), "E6 Checks"); err != nil {
+			t.Fatal(err)
+		}
+		if b, err := f.Read(".se/findings.json"); err != nil || string(b) != "[]" {
+			t.Fatalf("%q %v", b, err)
+		}
+	})
+	t.Run("read of a missing file is not found", func(t *testing.T) {
+		f, _ := make(t)
+		if _, err := f.Read("se.toml"); !errors.Is(err, sio.ErrNotFound) {
+			t.Fatalf("got %v", err)
+		}
+	})
+	t.Run("list", func(t *testing.T) {
+		f, _ := make(t)
+		for _, p := range []string{".se/sessions/b.toml", ".se/sessions/4f2a.toml"} {
+			if err := f.Write(p, nil, "E2 Session and state"); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if l, err := f.List(".se/sessions/"); err != nil || len(l) != 2 || l[0] != "4f2a.toml" {
+			t.Fatalf("%v %v", l, err)
+		}
+		if _, err := f.List("nope"); !errors.Is(err, sio.ErrNotFound) {
+			t.Fatalf("list of a missing folder: %v", err)
+		}
+	})
+	t.Run("write to a path another element owns is refused with the owner", func(t *testing.T) {
+		f, _ := make(t)
+		err := f.Write(".se/findings.json", []byte(`x`), "E2 Session and state")
+		if err == nil || err.Error() != ".se/findings.json is owned by E6 Checks" {
+			t.Fatalf("got %v", err)
+		}
+		if _, err := f.Read(".se/findings.json"); !errors.Is(err, sio.ErrNotFound) {
+			t.Fatalf("the refused write left a file: %v", err)
+		}
+	})
+	t.Run("write to a path no element owns is refused", func(t *testing.T) {
+		f, _ := make(t)
+		err := f.Write("main.go", nil, "E6 Checks")
+		if err == nil || err.Error() != "main.go is owned by no element" {
+			t.Fatalf("got %v", err)
+		}
+	})
+	t.Run("path outside the three areas is refused", func(t *testing.T) {
+		f, _ := make(t)
+		for _, p := range []string{"../x", "/etc/passwd"} {
+			var r *sio.Refused
+			if _, err := f.Read(p); !errors.As(err, &r) {
+				t.Errorf("read %s: %v", p, err)
+			}
+			if err := f.Write(p, nil, Installer); !errors.As(err, &r) {
+				t.Errorf("write %s: %v", p, err)
+			}
+		}
+	})
+	t.Run("installation is read-only but for the installer", func(t *testing.T) {
+		f, r := make(t)
+		p := r.Install + "/skills/a.md"
+		if err := f.Write(p, []byte("a"), "E3 Guidance"); err == nil {
+			t.Fatal("write by E3 into the installation was not refused")
+		}
+		if err := f.Write(p, []byte("a"), Installer); err != nil {
+			t.Fatal(err)
+		}
+		if b, err := f.Read(p); err != nil || string(b) != "a" {
+			t.Fatalf("%q %v", b, err)
+		}
+	})
+	t.Run("temp folder is open to every element", func(t *testing.T) {
+		f, r := make(t)
+		if err := f.Write(r.Temp+"/x", []byte("t"), "E7 Test selection"); err != nil {
+			t.Fatal(err)
+		}
+	})
+}
+
+func TestFake(t *testing.T) {
+	suite(t, func(t *testing.T) (sio.Files, Rules) {
+		r := Rules{Owners: Default, Install: "/opt/se", Temp: "/tmp/se"}
+		return NewFake(r), r
+	})
+}
+
+func TestReal(t *testing.T) {
+	if os.Getenv("SE_REAL") != "1" {
+		t.Skip("real module: set SE_REAL=1")
+	}
+	suite(t, func(t *testing.T) (sio.Files, Rules) {
+		d := t.TempDir()
+		r := Rules{Owners: Default, Install: filepath.ToSlash(filepath.Join(d, "install")), Temp: filepath.ToSlash(filepath.Join(d, "tmp"))}
+		root := filepath.Join(d, "repo")
+		return Real{Root: root, Rules: r}, r
+	})
+}
+
+// The fake has folders too: a write where a folder is fails, as on the disk.
+func TestFakeFolder(t *testing.T) {
+	f := NewFake(Rules{Owners: Default})
+	_ = f.Mkdir(".se/op.log")
+	if err := f.Write(".se/op.log", []byte("x"), "E9 Learning"); err == nil {
+		t.Fatal("write onto a folder passed")
+	}
+}

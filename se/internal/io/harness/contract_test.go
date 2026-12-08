@@ -1,0 +1,114 @@
+package harness
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"testing"
+
+	sio "se/internal/io"
+	"se/internal/io/files"
+)
+
+// recorded reads the events recorded from the real harness (wave 0).
+func recorded(t *testing.T) map[string][]byte {
+	m, err := Load(files.Real{Root: "../../../tests"}, "events/claude")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return m
+}
+
+// rig is one harness module and a way to give a chat a transcript.
+type rig struct {
+	h          sio.Harness
+	transcript func(chat string, lines []string)
+}
+
+// The contract suite of C39, run against the fake always and against the real adapter when SE_REAL=1. The
+// events are the recorded ones, so both read what the real harness sends.
+func suite(t *testing.T, make func(t *testing.T) rig) {
+	ev := recorded(t)
+	t.Run("a typed command", func(t *testing.T) {
+		e, err := make(t).h.Event(ev["UserPromptExpansion"])
+		if err != nil || e.Kind != "typed-command" || e.Name != "se-config" || e.Args != "set finding.level warn" ||
+			e.Chat != "f933a41e-384d-426c-a5bc-87fbf7a7e607" {
+			t.Fatalf("%+v %v", e, err)
+		}
+	})
+	t.Run("a tool call", func(t *testing.T) {
+		e, err := make(t).h.Event(ev["PreToolUse.Bash"])
+		if err != nil || e.Kind != "pre-tool" || e.Name != "Bash" || e.Args == "" {
+			t.Fatalf("%+v %v", e, err)
+		}
+	})
+	t.Run("an unknown payload is allowed and named", func(t *testing.T) {
+		e, err := make(t).h.Event([]byte(`{"toolName":"bash"}`))
+		if !errors.Is(err, ErrUnknown) || e.Kind != "unknown" || err.Error() != "unknown hook payload" {
+			t.Fatalf("%+v %v", e, err)
+		}
+	})
+	t.Run("a refusal is exit 2 with the reason on stderr", func(t *testing.T) {
+		code, out, errOut := make(t).h.Answer(sio.Answer{Refuse: true, Reason: "refused: --no-verify skips the landing checks (A8)", Remedy: "se land"})
+		if code != 2 || out != "" || errOut != "refused: --no-verify skips the landing checks (A8); remedy: se land\n" {
+			t.Fatalf("%d %q %q", code, out, errOut)
+		}
+	})
+	t.Run("an allow passes the findings to the agent", func(t *testing.T) {
+		code, out, _ := make(t).h.Answer(sio.Answer{Context: "1 finding"})
+		if code != 0 || out != "1 finding" {
+			t.Fatalf("%d %q", code, out)
+		}
+	})
+	t.Run("transcript", func(t *testing.T) {
+		r := make(t)
+		r.transcript("c1", []string{`{"type":"user"}`, `{"type":"assistant"}`})
+		if l, err := r.h.Transcript("c1"); err != nil || len(l) != 2 {
+			t.Fatalf("%v %v", l, err)
+		}
+		if _, err := r.h.Transcript("c2"); err == nil || err.Error() != "no session log; check the harness log setting" {
+			t.Fatalf("got %v", err)
+		}
+	})
+}
+
+func TestFake(t *testing.T) {
+	suite(t, func(t *testing.T) rig {
+		f := NewFake(recorded(t))
+		return rig{f, func(chat string, l []string) { f.Transcripts[chat] = l }}
+	})
+}
+
+func TestReal(t *testing.T) {
+	if os.Getenv("SE_REAL") != "1" {
+		t.Skip("real module: set SE_REAL=1")
+	}
+	suite(t, func(t *testing.T) rig {
+		d := t.TempDir()
+		return rig{Real{TranscriptDir: d}, func(chat string, l []string) {
+			s := ""
+			for _, x := range l {
+				s += x + "\n"
+			}
+			if err := os.WriteFile(filepath.Join(d, chat+".jsonl"), []byte(s), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}}
+	})
+}
+
+func TestFakeMakeAndRecord(t *testing.T) {
+	f := NewFake(recorded(t))
+	b, err := f.Make("UserPromptExpansion", map[string]any{"session_id": "c1", "command_args": "show"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e, err := f.Event(b)
+	if err != nil || e.Chat != "c1" || e.Args != "show" || e.Name != "se-config" {
+		t.Fatalf("%+v %v", e, err)
+	}
+	f.Answer(sio.Answer{Refuse: true, Reason: "no"})
+	if len(f.Answers) != 1 || !f.Answers[0].Refuse {
+		t.Fatalf("%+v", f.Answers)
+	}
+}

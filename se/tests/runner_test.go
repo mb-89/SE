@@ -1,26 +1,30 @@
-// Package tests runs the case tables in cases/ (7.2). See README.md for the case format.
+// Package tests runs the case tables in cases/ (7.2). See README.md for the case format and the two modes.
 //
-//	go test ./tests/                  every ready case must pass
-//	SE_RED=1 go test ./tests/         every ready case must fail, and only with "not implemented" (7.4)
-//	SE_CASES=C04,E2 go test ./tests/  only these case files
-//	SE_WAVE=1 go test ./tests/        only the cases of waves up to 1 (7.3)
+//	go test ./tests/                    every ready case, in memory against the fakes; each must pass
+//	SE_RED=1 go test ./tests/           every ready case must fail, and only with "not implemented" (7.4)
+//	SE_MODE=real go test ./tests/       the same tables against the spawned binary, a temp folder and real git
+//	SE_CASES=C04,E2 go test ./tests/    only these case files
+//	SE_WAVE=1 go test ./tests/          only the cases of waves up to 1 (7.3)
+//
+// Add -v to see the counts.
 package tests
 
 import (
-	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
-	"path/filepath"
-	"runtime"
 	"sort"
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"se/internal/api"
+	"se/internal/io/files"
+	"se/internal/io/harness"
 )
 
 type Case struct {
@@ -57,38 +61,48 @@ type result struct {
 	err            error
 }
 
-// notImplemented: the stand-in answer (cmd/se exit 3, internal/api ErrNotImplemented).
+// notImplemented: the stand-in answer (app.Run exit 3, internal/api ErrNotImplemented).
 func (r result) notImplemented() bool {
 	return (r.exit == 3 && strings.Contains(r.stderr, "se: not implemented")) || errors.Is(r.err, api.ErrNotImplemented)
 }
 
-var bin string // directory with se and the harness stand-ins
+// world is where a case runs: the fakes in memory (memory_test.go) or a temp folder with the spawned binary and
+// real git (real_test.go). Both read the same tables.
+type world interface {
+	setup(c *Case, step string, v any) error // errRealOnly: the step has no fake
+	run(t *testing.T, c *Case, r Run) result
+	file(path string) (string, bool)
+	gitLog() string // the messages of HEAD's log, as git log --format=%B
+}
+
+// errRealOnly marks a setup step the fakes cannot build. The case runs in real mode only; in memory it is skipped
+// and counted, never passed.
+var errRealOnly = errors.New("real-mode only")
+
+var (
+	realMode = os.Getenv("SE_MODE") == "real"
+	disk     = files.Real{Root: "."} // the tables and the recorded events, read through the files module
+	events   *harness.Fake           // makes hook payloads from the recorded events, in both modes
+)
 
 func TestMain(m *testing.M) {
-	dir, err := os.MkdirTemp("", "se-bin-")
+	rec, err := harness.Load(disk, "events/claude")
 	if err != nil {
-		panic(err)
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(2)
 	}
-	exe := ""
-	if runtime.GOOS == "windows" {
-		exe = ".exe"
+	events = harness.NewFake(rec)
+	if realMode {
+		os.Exit(realMain(m))
 	}
-	for _, b := range [][2]string{{"se" + exe, "./cmd/se"}, {"fake" + exe, "./tests/fake"}} {
-		c := exec.Command("go", "build", "-o", filepath.Join(dir, b[0]), b[1])
-		c.Dir = ".."
-		if out, err := c.CombinedOutput(); err != nil {
-			fmt.Fprintf(os.Stderr, "build %s: %v\n%s", b[1], err, out)
-			os.Exit(2)
-		}
-	}
-	bin = dir
-	code := m.Run()
-	os.RemoveAll(dir)
-	os.Exit(code)
+	os.Exit(m.Run())
 }
 
 func load(t *testing.T) []Case {
-	files, _ := filepath.Glob("cases/*.json")
+	names, err := disk.List("cases")
+	if err != nil {
+		t.Fatal(err)
+	}
 	only := map[string]bool{}
 	for _, s := range strings.Split(os.Getenv("SE_CASES"), ",") {
 		if s != "" {
@@ -100,17 +114,17 @@ func load(t *testing.T) []Case {
 		maxWave, _ = strconv.Atoi(w)
 	}
 	var all []Case
-	for _, f := range files {
-		if len(only) > 0 && !only[strings.TrimSuffix(filepath.Base(f), ".json")] {
+	for _, n := range names {
+		if !strings.HasSuffix(n, ".json") || (len(only) > 0 && !only[strings.TrimSuffix(n, ".json")]) {
 			continue
 		}
-		b, err := os.ReadFile(f)
+		b, err := disk.Read("cases/" + n)
 		if err != nil {
 			t.Fatal(err)
 		}
 		var cs []Case
 		if err := json.Unmarshal(b, &cs); err != nil {
-			t.Fatalf("%s: %v", f, err)
+			t.Fatalf("%s: %v", n, err)
 		}
 		for _, c := range cs {
 			if c.Status != "ready" || (maxWave >= 0 && (c.Wave == nil || *c.Wave > maxWave)) {
@@ -125,174 +139,133 @@ func load(t *testing.T) []Case {
 
 func TestCases(t *testing.T) {
 	red := os.Getenv("SE_RED") != ""
-	for _, c := range load(t) {
+	mode := "memory"
+	if realMode {
+		mode = "real"
+	}
+	var right, passed, realOnly []string
+	wrong := map[string]string{}
+	early := []string{}
+	cases := load(t)
+	for _, c := range cases {
 		c := c
 		t.Run(c.ID, func(t *testing.T) {
-			dir := t.TempDir()
+			var w world
+			if realMode {
+				w = newReal(t)
+			} else {
+				w = newMemory(t)
+			}
 			c.extra = map[string]string{}
-			if err := setup(dir, &c); err != nil {
-				t.Fatalf("setup (wrong reason): %v", err) // a setup that fails is never the right red
+			for _, st := range c.Setup {
+				for k, v := range st {
+					err := w.setup(&c, k, v)
+					if errors.Is(err, errRealOnly) {
+						realOnly = append(realOnly, c.ID)
+						t.Skipf("%v", err)
+					}
+					if err != nil {
+						wrong[c.ID] = "setup: " + err.Error()
+						t.Fatalf("setup (wrong reason): %v", err) // a setup that fails is never the right red
+					}
+				}
 			}
 			var run Run
 			if err := json.Unmarshal(c.Run, &run); err != nil {
+				wrong[c.ID] = "run: " + err.Error()
 				t.Fatalf("run: %v", err)
 			}
-			r := do(t, dir, &c, run)
-			fails := check(dir, c, r)
+			r := w.run(t, &c, run)
+			fails := check(w, c, r)
 			switch {
 			case red && len(fails) == 0:
+				early = append(early, c.ID)
 				t.Errorf("passes before the build: the case checks nothing the stand-in lacks")
 			case red && !r.notImplemented():
+				wrong[c.ID] = fmt.Sprintf("exit %d, stderr %q, err %v", r.exit, r.stderr, r.err)
 				t.Errorf("red for the wrong reason: exit %d, stderr %q, err %v; fails: %v", r.exit, r.stderr, r.err, fails)
-			case !red && len(fails) > 0:
+			case red:
+				right = append(right, c.ID)
+			case len(fails) > 0:
 				t.Errorf("%s (%s)\n  %s", c.ID, c.Source, strings.Join(fails, "\n  "))
+			default:
+				passed = append(passed, c.ID)
 			}
 		})
 	}
+	ids := make([]string, 0, len(wrong))
+	for id, why := range wrong {
+		ids = append(ids, id+" ("+why+")")
+	}
+	sort.Strings(ids)
+	t.Logf("%s mode: %d ready cases", mode, len(cases))
+	if red {
+		t.Logf("red for the right reason: %d", len(right))
+		t.Logf("red for the wrong reason: %d %v", len(wrong), ids)
+		t.Logf("early pass: %d %v", len(early), early)
+	} else {
+		t.Logf("pass: %d; fail or wrong setup: %d", len(passed), len(cases)-len(passed)-len(realOnly))
+	}
+	t.Logf("real-mode only (skipped in memory): %d %v", len(realOnly), realOnly)
 }
 
-func setup(dir string, c *Case) error {
-	git := func(args ...string) error {
-		cmd := exec.Command("git", append([]string{"-c", "user.name=SE Test", "-c", "user.email=test@example.invalid"}, args...)...)
-		cmd.Dir = dir
-		if out, err := cmd.CombinedOutput(); err != nil {
-			return fmt.Errorf("git %v: %v: %s", args, err, out)
-		}
-		return nil
+// chatFiles builds what `/se-config set` leaves for each setting of a chat step: the chat file and one op-log
+// line per setting with the file's hash (C04, C06). A test sets a chat setting this way, never by writing the chat
+// file: C04 flags a chat file that se config did not log. When E2 and E9 fix the formats, this follows them.
+func chatFiles(chat string, set map[string]any, now time.Time) (chatFile, chatText, logLine string) {
+	keys := make([]string, 0, len(set))
+	for k := range set {
+		keys = append(keys, k)
 	}
-	for _, st := range c.Setup {
-		for k, v := range st {
-			var err error
-			switch k {
-			case "repo", "se_project":
-				branch := "main"
-				if s, ok := v.(string); ok && s != "" {
-					branch = s
-				}
-				if err = git("init", "-q", "-b", branch); err == nil {
-					err = git("commit", "-q", "--allow-empty", "-m", "start")
-				}
-				if err == nil && k == "se_project" {
-					if err = os.WriteFile(filepath.Join(dir, "se.toml"), nil, 0o644); err == nil {
-						err = git("add", "se.toml")
-						if err == nil {
-							err = git("commit", "-q", "-m", "se project")
-						}
-					}
-				}
-			case "file":
-				m, _ := v.(map[string]any)
-				p := filepath.Join(dir, fmt.Sprint(m["path"]))
-				if err = os.MkdirAll(filepath.Dir(p), 0o755); err == nil {
-					err = os.WriteFile(p, []byte(fmt.Sprint(m["text"])), 0o644)
-				}
-			case "commit":
-				if err = git("add", "-A"); err == nil {
-					err = git("commit", "-q", "--allow-empty", "-m", fmt.Sprint(v))
-				}
-			case "env":
-				m, _ := v.(map[string]any)
-				for ek, ev := range m {
-					c.extra[ek] = fmt.Sprint(ev)
-				}
-			case "chat":
-				c.extra["SE_CHAT_ID"] = fmt.Sprint(v)
-			case "fake":
-				name := fmt.Sprint(v)
-				exe := ""
-				if runtime.GOOS == "windows" {
-					exe = ".exe"
-				}
-				b, e := os.ReadFile(filepath.Join(bin, "fake"+exe))
-				if e == nil {
-					fd := filepath.Join(dir, ".fakebin")
-					_ = os.MkdirAll(fd, 0o755)
-					e = os.WriteFile(filepath.Join(fd, name+exe), b, 0o755)
-				}
-				err = e
-			case "sh":
-				cmd := exec.Command("sh", "-c", fmt.Sprint(v))
-				cmd.Dir = dir
-				if out, e := cmd.CombinedOutput(); e != nil {
-					err = fmt.Errorf("sh %v: %v: %s", v, e, out)
-				}
-			default:
-				err = fmt.Errorf("unknown setup step %q", k)
-			}
-			if err != nil {
-				return err
-			}
+	sort.Strings(keys)
+	var text, log strings.Builder
+	chatFile = ".se/sessions/" + chat + ".toml"
+	for _, k := range keys {
+		v := set[k]
+		if s, ok := v.(string); ok {
+			fmt.Fprintf(&text, "%s = %q\n", k, s)
+		} else {
+			fmt.Fprintf(&text, "%s = %v\n", k, v)
+		}
+		h := sha256.Sum256([]byte(text.String()))
+		fmt.Fprintf(&log, "%s\tprompt\t/se-config set %s %v\tok\t%s sha256=%s\n",
+			now.UTC().Format(time.RFC3339), k, v, chatFile, hex.EncodeToString(h[:]))
+	}
+	return chatFile, text.String(), log.String()
+}
+
+// chatStep reads a chat step: {"chat": "c1"} or {"chat": {"id": "c1", "set": {"key": value}}}.
+func chatStep(v any) (string, map[string]any) {
+	if m, ok := v.(map[string]any); ok {
+		set, _ := m["set"].(map[string]any)
+		return fmt.Sprint(m["id"]), set
+	}
+	return fmt.Sprint(v), nil
+}
+
+// hookStdin builds the payload of a prompt or hook run from the recorded event of that kind (the case's fields
+// over it). cwd is the folder the world runs in.
+func hookStdin(t *testing.T, c *Case, r Run, cwd string) (args []string, stdin string) {
+	var name string
+	fields := map[string]any{}
+	if r.Prompt != "" {
+		n, a, _ := strings.Cut(strings.TrimPrefix(r.Prompt, "/"), " ")
+		name, args = "UserPromptExpansion", []string{"hook", "prompt"}
+		fields = map[string]any{"session_id": c.extra["SE_CHAT_ID"], "prompt": r.Prompt, "command_name": n, "command_args": a}
+	} else {
+		name, args = r.Hook, []string{"hook", r.Hook}
+		if err := json.Unmarshal(r.Event, &fields); err != nil {
+			t.Fatalf("run.event: %v", err)
 		}
 	}
-	return nil
-}
-
-func env(dir string, c *Case, by string) []string {
-	e := os.Environ()
-	e = append(e, "PATH="+filepath.Join(dir, ".fakebin")+string(os.PathListSeparator)+bin+string(os.PathListSeparator)+os.Getenv("PATH"))
-	if by == "agent" {
-		e = append(e, "SE_CALLER=agent")
+	if _, ok := fields["cwd"]; !ok {
+		fields["cwd"] = cwd
 	}
-	for k, v := range c.extra {
-		e = append(e, k+"="+v)
+	b, err := events.Make(name, fields)
+	if err != nil {
+		t.Fatal(err)
 	}
-	return e
-}
-
-func se(dir string, c *Case, by, stdin string, args ...string) result {
-	cmd := exec.Command(filepath.Join(bin, "se"), args...)
-	cmd.Dir, cmd.Env = dir, env(dir, c, by)
-	var o, e bytes.Buffer
-	cmd.Stdout, cmd.Stderr, cmd.Stdin = &o, &e, strings.NewReader(stdin)
-	err := cmd.Run()
-	r := result{stdout: o.String(), stderr: e.String()}
-	var x *exec.ExitError
-	if errors.As(err, &x) {
-		r.exit = x.ExitCode()
-	} else if err != nil {
-		r.exit, r.err = -1, err
-	}
-	return r
-}
-
-// promptEvent: the event a harness sends for a typed slash command. Wave 0 records the real one in
-// events/claude/UserPromptExpansion.json; this frame is used until then.
-func promptEvent(dir, chat, prompt string) string {
-	name, args, _ := strings.Cut(strings.TrimPrefix(prompt, "/"), " ")
-	ev := map[string]any{"hook_event_name": "UserPromptExpansion", "session_id": chat, "cwd": dir,
-		"prompt": prompt, "command_name": name, "command_args": args}
-	if b, err := os.ReadFile("events/claude/UserPromptExpansion.json"); err == nil {
-		_ = json.Unmarshal(b, &ev)
-		ev["session_id"], ev["cwd"], ev["prompt"], ev["command_name"], ev["command_args"] = chat, dir, prompt, name, args
-	}
-	b, _ := json.Marshal(ev)
-	return string(b)
-}
-
-func do(t *testing.T, dir string, c *Case, r Run) result {
-	switch {
-	case len(r.Steps) > 0:
-		var last result
-		for _, s := range r.Steps {
-			last = do(t, dir, c, s)
-		}
-		return last
-	case r.Cmd != "":
-		f := strings.Fields(r.Cmd)
-		if len(f) == 0 || f[0] != "se" {
-			t.Fatalf("run.cmd must start with se: %q", r.Cmd)
-		}
-		return se(dir, c, r.By, r.Stdin, splitArgs(r.Cmd)[1:]...)
-	case r.Prompt != "":
-		return se(dir, c, "person", promptEvent(dir, c.extra["SE_CHAT_ID"], r.Prompt), "hook", "prompt")
-	case r.Hook != "":
-		return se(dir, c, "agent", string(r.Event), "hook", r.Hook)
-	case r.Call != "":
-		v, err := api.Call(r.Call, r.Args)
-		return result{value: v, err: err}
-	}
-	t.Fatalf("run has no cmd, prompt, hook, call or steps")
-	return result{}
+	return args, string(b)
 }
 
 // splitArgs splits a command line on spaces, keeping "double" and 'single' quoted parts together.
@@ -324,6 +297,15 @@ func splitArgs(s string) []string {
 	return out
 }
 
+// seArgs reads run.cmd, which must start with se.
+func seArgs(t *testing.T, cmd string) []string {
+	a := splitArgs(cmd)
+	if len(a) == 0 || a[0] != "se" {
+		t.Fatalf("run.cmd must start with se: %q", cmd)
+	}
+	return a[1:]
+}
+
 func strs(v any) []string {
 	switch x := v.(type) {
 	case string:
@@ -338,7 +320,7 @@ func strs(v any) []string {
 	return nil
 }
 
-func check(dir string, c Case, r result) []string {
+func check(w world, c Case, r result) []string {
 	var fails []string
 	for k, v := range c.Want {
 		switch k {
@@ -359,22 +341,20 @@ func check(dir string, c Case, r result) []string {
 		case "files":
 			m, _ := v.(map[string]any)
 			for p, want := range m {
-				b, err := os.ReadFile(filepath.Join(dir, p))
+				text, ok := w.file(p)
 				switch {
-				case want == nil && err == nil:
+				case want == nil && ok:
 					fails = append(fails, "file exists: "+p)
-				case want != nil && err != nil:
+				case want != nil && !ok:
 					fails = append(fails, "no file: "+p)
-				case want != nil && !strings.Contains(string(b), fmt.Sprint(want)):
+				case want != nil && !strings.Contains(text, fmt.Sprint(want)):
 					fails = append(fails, fmt.Sprintf("file %s lacks %q", p, want))
 				}
 			}
 		case "git_log_contains":
-			cmd := exec.Command("git", "log", "--format=%B")
-			cmd.Dir = dir
-			out, _ := cmd.Output()
+			log := w.gitLog()
 			for _, s := range strs(v) {
-				if !strings.Contains(string(out), s) {
+				if !strings.Contains(log, s) {
 					fails = append(fails, fmt.Sprintf("git log lacks %q", s))
 				}
 			}
@@ -383,9 +363,9 @@ func check(dir string, c Case, r result) []string {
 			var gm map[string]any
 			_ = json.Unmarshal(got, &gm)
 			m, _ := v.(map[string]any)
-			for f, w := range m {
-				if fmt.Sprint(gm[f]) != fmt.Sprint(w) {
-					fails = append(fails, fmt.Sprintf("result.%s = %v, want %v", f, gm[f], w))
+			for f, want := range m {
+				if fmt.Sprint(gm[f]) != fmt.Sprint(want) {
+					fails = append(fails, fmt.Sprintf("result.%s = %v, want %v", f, gm[f], want))
 				}
 			}
 			if r.err != nil {

@@ -1,14 +1,38 @@
-// Command se is SE's one binary. Chapter 7: a stand-in. Every command answers "not implemented" with exit
-// code 3, so every test is red for the right reason before the build (7.4). Chapter 8 replaces it, element by element.
+// Command se is SE's one binary: it builds the real I/O modules and calls app.Run (E10). The work is in
+// internal/app.
 package main
 
 import (
-	"fmt"
 	"os"
 	"strings"
+
+	"se/internal/app"
+	sio "se/internal/io"
+	"se/internal/io/clock"
+	"se/internal/io/files"
+	"se/internal/io/git"
+	"se/internal/io/harness"
+	"se/internal/io/programs"
 )
 
 func main() {
-	fmt.Fprintln(os.Stderr, "se: not implemented:", strings.Join(os.Args[1:], " "))
-	os.Exit(3)
+	dir, err := os.Getwd()
+	if err != nil {
+		dir = "."
+	}
+	env := map[string]string{}
+	for _, kv := range os.Environ() {
+		if k, v, ok := strings.Cut(kv, "="); ok {
+			env[k] = v
+		}
+	}
+	x := sio.IO{
+		Files:    files.Real{Root: dir, Rules: files.Rules{Owners: files.Default, Temp: os.TempDir()}},
+		Git:      git.Real{Dir: dir},
+		Programs: programs.Real{Dir: dir},
+		Harness:  harness.Real{},
+		Clock:    clock.Real{},
+		Env:      env,
+	}
+	os.Exit(app.Run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr, x))
 }

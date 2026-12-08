@@ -1,6 +1,6 @@
 // Package io holds the contracts of SE's I/O modules (E10, C36 to C40): the only code that reaches the outside world
-// (C8). Each contract is a Go interface. fake.go holds the fakes (built in chapter 7, with the tests); the real modules
-// come in chapter 8 and must pass the same contract suites (C9).
+// (C8). Each contract is a Go interface. Each module is one package below this one (files, git, programs, harness,
+// clock) with the real module and its fake side by side, and one contract suite run against both (C9).
 package io
 
 import (
@@ -13,6 +13,12 @@ var (
 	ErrNotImplemented = errors.New("not implemented")
 )
 
+// Refused is the error of a module that will not do what was asked (an owned path, a program not on the list).
+// The text is the contract's text.
+type Refused struct{ Msg string }
+
+func (r *Refused) Error() string { return r.Msg }
+
 // Files (C36). A write names the element that asks; the module checks the owned paths (C02).
 type Files interface {
 	Read(path string) ([]byte, error)
@@ -20,7 +26,7 @@ type Files interface {
 	List(dir string) ([]string, error)
 }
 
-// Commit is one commit as Git (C37) reports it.
+// Commit is one commit as Git (C37) reports it. Message is the whole message, trailers included.
 type Commit struct {
 	ID       string
 	Message  string

@@ -1,0 +1,108 @@
+// Package files is the files I/O module (C36): the real module on the disk and a fake that is a map.
+// Both check the same rules: the owned paths of 6.2 (C02), the three areas SE may touch (Q16), and the read-only
+// installation (C01).
+package files
+
+import (
+	"fmt"
+	"path"
+	"strings"
+
+	sio "se/internal/io"
+)
+
+// Owners maps an owned path to the element that owns it. A key that ends in "/" is a folder.
+type Owners map[string]string
+
+// Default is the owned paths of the designs (6.2, designs.json "owns").
+var Default = Owners{
+	"apm.yml": "E1 Installer", "apm.lock": "E1 Installer", "install/": "E1 Installer",
+	"process/": "E2 Session and state", "se.toml": "E2 Session and state", ".se/sessions/": "E2 Session and state",
+	"docs/changes/": "E2 Session and state",
+	"skills/":       "E3 Guidance", "rules/": "E3 Guidance", "AGENTS.md": "E3 Guidance", "docs/decisions/": "E3 Guidance",
+	".se/corrections.toml": "E3 Guidance", ".se/load-ledger": "E3 Guidance",
+	"registry/": "E4 Registry and CLI", "cli/": "E4 Registry and CLI", "justfile": "E4 Registry and CLI",
+	"templates/": "E4 Registry and CLI",
+	"agents/":    "E5 Delegation",
+	"checks/":    "E6 Checks", "hooks/": "E6 Checks", "styles/": "E6 Checks", ".se/findings.json": "E6 Checks",
+	"testsel/": "E7 Test selection", ".se/results/": "E7 Test selection",
+	"land/": "E8 Land and release", "lefthook.yml": "E8 Land and release", "cog.toml": "E8 Land and release",
+	".se/releases/": "E8 Land and release",
+	"learn/":        "E9 Learning", ".se/op.log": "E9 Learning", ".se/step.log": "E9 Learning", ".se/bench/": "E9 Learning",
+	"docs/raid.md": "E9 Learning", "docs/retros/": "E9 Learning",
+}
+
+// Installer is the one element that writes the installation (C01).
+const Installer = "E1 Installer"
+
+// Owner names the element that owns p, or "" if no element does.
+func (o Owners) Owner(p string) string {
+	best, owner := "", ""
+	for k, v := range o {
+		ok := p == k || (strings.HasSuffix(k, "/") && strings.HasPrefix(p, k))
+		if ok && len(k) > len(best) {
+			best, owner = k, v
+		}
+	}
+	return owner
+}
+
+// Rules are the checks both modules share.
+type Rules struct {
+	Owners  Owners
+	Install string // absolute path of the installation; "" for none
+	Temp    string // absolute path of the temp folder; "" for none
+}
+
+type area int
+
+const (
+	repo area = iota
+	install
+	temp
+)
+
+// where cleans p and says which area it is in. A relative path is in the repository.
+func (r Rules) where(p string) (string, area, error) {
+	q := path.Clean(strings.ReplaceAll(p, "\\", "/"))
+	out := &sio.Refused{Msg: p + " is outside the repository, the installation and the temp folder"}
+	if !path.IsAbs(q) {
+		if q == ".." || strings.HasPrefix(q, "../") {
+			return "", 0, out
+		}
+		return q, repo, nil
+	}
+	in := func(root string) bool {
+		root = path.Clean(strings.ReplaceAll(root, "\\", "/"))
+		return root != "." && (q == root || strings.HasPrefix(q, strings.TrimSuffix(root, "/")+"/"))
+	}
+	switch {
+	case r.Install != "" && in(r.Install):
+		return q, install, nil
+	case r.Temp != "" && in(r.Temp):
+		return q, temp, nil
+	}
+	return "", 0, out
+}
+
+// canWrite checks a write of p by the element by.
+func (r Rules) canWrite(p, by string) (string, error) {
+	q, a, err := r.where(p)
+	if err != nil {
+		return "", err
+	}
+	switch a {
+	case install:
+		if by != Installer {
+			return "", &sio.Refused{Msg: fmt.Sprintf("%s is in the installation; only %s writes there", p, Installer)}
+		}
+	case repo:
+		if o := r.Owners.Owner(q); o != by {
+			if o == "" {
+				o = "no element"
+			}
+			return "", &sio.Refused{Msg: fmt.Sprintf("%s is owned by %s", q, o)}
+		}
+	}
+	return q, nil
+}
