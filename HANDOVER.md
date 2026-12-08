@@ -13,7 +13,9 @@ Read this first. The transcripts hold more detail, but you should not need them.
 - Gate 5 passed (7 Dec): `gate-reviews/gate5-first-pass.md`, answers and changes in `gate-reviews/gate5-answers.md`. Board: Gate 5 e754, card e949, table e950 (points 3 to 18 open as notes), RAID rows r24 to r45 in e321, backlog card e951 (talk items: change impact, tool dependency rule, sandbox-only access through SE tools, the two benchmarks).
 - Chapter 6 (Design) method agreed on 8 Dec: 6.1 Interfaces (all at once), 6.2 Element design (one element at a time, just enough: full design only where a decision is expensive to change after the build), 6.3 Gate preparation. Board: container e952, step models e974 (6.1) and e976 (6.2), result card e978. Sources: `ch6/sources.md`. The case per element moved into 5.5 (step 7 there).
 - Chapter 6 first pass done: `ch6/chapter6.md` (outputs, gate preparation, open points), `ch6/pages/index.html` (one design page per element). Gate 6 passed (8 Dec): review `gate-reviews/gate6-first-pass.md`, answers and verdict `gate-reviews/gate6-answers.md`; board card e980, table e982.
-- Next: feed forward stories 3.1 (change how SE behaves) and 3.2 (feed forward a late idea) through chapters 2 to 6, then chapter 7 Tests. The person wants one full pass through all chapters first; the backlog waits.
+- CR-1 (stories 3.1 and 3.2) fed forward through chapters 2 to 6: `changes/CR-1.md`. Delta review `gate-reviews/cr1-delta.md`; answers `gate-reviews/cr1-answers.md` (blocking #1 to #3 fixed); board card e990, table e991. Verdict per gate: the person's (round 8).
+- CR-2 kept, not fed forward: `changes/CR-2.md` (the cap on parallel workers becomes a setting, default 1; CR-1 open points 4, 5, 12, 16, 17).
+- Chapter 7 Tests, method under discussion: waves; wave 1 a walking skeleton with settings and the op log (agreed by the person); "red for the right reason" checked once, in chapter 7. Next: draft the 7.x step models.
 
 ## The chapter 5 result
 The declared winner W is L1 Harness-native with three grafts: steps as build targets with scaffolds (K4.10, K4.11), Microsoft APM as the installer (K1.14), and the harness sandboxes as the first write guard (K5.21, added at Gate 5). Pugh: W 35, L1 26, L2 21, L4 3, L0 0, L3 vetoed. Nine elements (E1 Installer to E9 Learning). 17 qualities walked by a fresh agent: 4 addressed, 13 at risk, 0 unaddressed.
@@ -44,7 +46,7 @@ How W meets "runs in Claude Code and Copilot" (IF1):
 - While the process is under discussion, run no tools on the content.
 - Do mechanical work with tools; use judgment where it matters.
 - Gate verdicts: pass; pass once the blocking points are closed (no second review); or fail. Rate each open point by impact and difficulty; blocking is impact H, or impact M with difficulty H.
-- Board writes (next free id e983): claim first, ifVersion on every update, at most 50 ops a call, the whole order list in board/meta, update the e385 note, clear the claim last, read before you write (the person edits at the same time).
+- Board writes (next free id e992): claim first, ifVersion on every update, at most 50 ops a call, the whole order list in board/meta, update the e385 note, clear the claim last, read before you write (the person edits at the same time).
 
 ## Lessons of this run
 - The first option search used memory and only confirmed names on the web; the reviewer found 2026 tools it missed. Fixed in the 4.3 method (miss check, online-first).

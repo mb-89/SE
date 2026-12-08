@@ -28,7 +28,8 @@
     "K5.23",
     "K5.24",
     "K2.20",
-    "K2.21"
+    "K2.21",
+    "K5.9"
    ],
    "driver": "hides one decision: where state lives (repository, checkpoint commits)",
    "functions": [
@@ -92,7 +93,6 @@
     "K5.17",
     "K5.2",
     "K5.3",
-    "K5.9",
     "K5.11",
     "K5.21"
    ],

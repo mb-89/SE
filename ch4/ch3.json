@@ -383,7 +383,7 @@
    ]
   },
   "Q9": {
-   "text": "When SE tags a release, SE shall list in it every project setting that differs from its default.",
+   "text": "When SE tags a release, SE shall use only the project settings and the defaults, not session settings, and list in the release every project setting that differs from its default.",
    "kind": "Security: accountability, 5b",
    "from": [
     "UC5",

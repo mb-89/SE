@@ -60,10 +60,11 @@
  },
  "Q10": {
   "on": [
+   "E2 Session and state",
    "E6 Checks",
    "E9 Learning"
   ],
-  "why": "severity per rule in one config (K5.9); a retro proposes removals (K8.11)",
+  "why": "severity per rule in the settings (K5.9, E2); the rules declare their levels (E6); a retro proposes removals (K8.11)",
   "budget": null
  },
  "Q13": {
