@@ -1,20 +1,72 @@
 // Package app is SE's main function. `se` main (cmd/se) builds the real I/O modules and calls Run; a test hands in
 // the fakes and calls Run in memory, so it meets the code at the command line without a spawned binary (E10).
-//
-// Chapter 7: a stand-in. Every command answers "not implemented" with exit code 3, so every test is red for the
-// right reason before the build (7.4). Chapter 8 replaces it, element by element.
+// Run sends each command to the element that answers it and prints the answer in the C43 form (E4).
 package app
 
 import (
-	"fmt"
 	"io"
+	"slices"
 	"strings"
+	"unicode"
 
+	"se/internal/checks"
+	"se/internal/cli"
 	sio "se/internal/io"
+	"se/internal/state"
+	"se/internal/testsel"
 )
+
+type command func(x sio.IO, args []string, stdin io.Reader) cli.Answer
+
+// commands are the commands of the contracts (C28) and the element that answers each. nil: not built yet.
+var commands = map[string]command{
+	"--list": nil, "bench": nil, "change": nil, "checkpoint": nil, "config": nil, "correct": nil, "decide": nil,
+	"explain": nil, "findings": nil, "house-rules": nil, "install": nil, "land": nil, "mcp": nil, "new": nil,
+	"raid": nil, "release": nil, "retro": nil, "state": nil, "step": nil, "trace": nil, "upgrade": nil,
+	"version": nil,
+	"check":   func(x sio.IO, args []string, _ io.Reader) cli.Answer { return checks.Check(x, args) },
+	"hook":    hook,
+	"mode":    func(x sio.IO, _ []string, _ io.Reader) cli.Answer { return cli.Result(state.Mode(x.Files)) },
+	"test":    func(x sio.IO, args []string, _ io.Reader) cli.Answer { return testsel.Test(x, args) },
+}
 
 // Run runs one `se` command and answers its exit code.
 func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int {
-	fmt.Fprintln(stderr, "se: not implemented:", strings.Join(args, " "))
-	return 3
+	cmd := strings.Join(args, " ")
+	if len(args) == 0 {
+		return cli.Refuse("no command", "se --list").Write(cmd, stdout, stderr)
+	}
+	run, known := commands[args[0]]
+	switch {
+	case !known && strings.IndexFunc(args[0], unicode.IsDigit) == 0:
+		return cli.Stub.Write(cmd, stdout, stderr) // a step of the process model (C42): not built yet
+	case !known:
+		names := make([]string, 0, len(commands))
+		for n := range commands {
+			names = append(names, n)
+		}
+		slices.Sort(names)
+		near := cli.Closest(args[0], names)
+		return cli.Refuse("unknown command "+args[0], "use "+strings.Join(near, " or ")).Write(cmd, stdout, stderr)
+	case run == nil:
+		return cli.Stub.Write(cmd, stdout, stderr)
+	}
+	a := run(x, args[1:], stdin)
+	if args[0] == "hook" {
+		return a.Hook(x.Harness, cmd, stdout, stderr)
+	}
+	return a.Write(cmd, stdout, stderr)
+}
+
+// hook is `se hook <event>`: the harness sends a hook event on stdin (C39).
+func hook(x sio.IO, _ []string, stdin io.Reader) cli.Answer {
+	b, err := io.ReadAll(stdin)
+	if err != nil {
+		return cli.Fail("cannot read the hook event ("+err.Error()+")", "run the hook again")
+	}
+	ev, err := x.Harness.Event(b)
+	if err != nil || ev.Kind != "pre-tool" {
+		return cli.Stub
+	}
+	return checks.Guard(ev)
 }
