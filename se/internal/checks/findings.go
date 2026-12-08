@@ -19,29 +19,32 @@ const (
 	owner          = "E6 Checks"
 )
 
-func init() {
-	api.Registry["E6.report_finding"] = func(x sio.IO, args json.RawMessage) (any, error) {
-		var f Finding
-		if err := json.Unmarshal(args, &f); err != nil {
-			return nil, err
-		}
-		return nil, ReportFinding(x, f)
-	}
-	api.Registry["E6.resolve_finding"] = func(x sio.IO, args json.RawMessage) (any, error) {
-		var f Finding
-		if err := json.Unmarshal(args, &f); err != nil {
-			return nil, err
-		}
-		return nil, Resolve(x, f.Rule, f.Path)
-	}
-	// E6.open_findings {rule}: the open findings of the rule, every open finding for none (C05 findings --open).
-	api.Registry["E6.open_findings"] = func(x sio.IO, args json.RawMessage) (any, error) {
-		var a struct{ Rule string }
-		if err := json.Unmarshal(args, &a); err != nil {
-			return nil, err
-		}
-		ff, err := open(x.Files)
-		return slices.DeleteFunc(ff.Findings, func(f Finding) bool { return a.Rule != "" && f.Rule != a.Rule }), err
+// Calls are the calls E6 offers (C05): report_finding, resolve_finding, and open_findings {rule}: the open findings
+// of the rule, every open finding for none (the read of se findings --open).
+func Calls() map[string]func(x sio.IO, args json.RawMessage) (any, error) {
+	return map[string]func(x sio.IO, args json.RawMessage) (any, error){
+		"E6.report_finding": func(x sio.IO, args json.RawMessage) (any, error) {
+			var f Finding
+			if err := json.Unmarshal(args, &f); err != nil {
+				return nil, err
+			}
+			return nil, ReportFinding(x, f)
+		},
+		"E6.resolve_finding": func(x sio.IO, args json.RawMessage) (any, error) {
+			var f Finding
+			if err := json.Unmarshal(args, &f); err != nil {
+				return nil, err
+			}
+			return nil, Resolve(x, f.Rule, f.Path)
+		},
+		"E6.open_findings": func(x sio.IO, args json.RawMessage) (any, error) {
+			var a struct{ Rule string }
+			if err := json.Unmarshal(args, &a); err != nil {
+				return nil, err
+			}
+			ff, err := open(x.Files)
+			return slices.DeleteFunc(ff.Findings, func(f Finding) bool { return a.Rule != "" && f.Rule != a.Rule }), err
+		},
 	}
 }
 
@@ -49,14 +52,7 @@ func init() {
 var severities = []string{"critical", "error", "warning", "info"}
 
 // Finding is one finding (C05). Severity is info, warning, error or critical (F10).
-type Finding struct {
-	Rule     string `json:"rule"`
-	Path     string `json:"path"`
-	Line     int    `json:"line,omitempty"`
-	Severity string `json:"severity"`
-	Cause    string `json:"cause"`
-	Remedy   string `json:"remedy"`
-}
+type Finding = api.Finding
 
 type findingsFile struct {
 	Format   string    `json:"format"`
@@ -157,10 +153,7 @@ func Blocking(x sio.IO, changed []string) (Report, error) {
 }
 
 // ReportFinding adds a finding to the open findings (C05 report_finding). A finding needs a remedy (Q5). The
-// settings of its rule apply (C04, CR-6 E3): a rule that is off keeps no finding, and a level the person set
-// replaces the reporter's severity. The same finding (rule, path, line and severity) reported again while it is
-// open stays as first reported; with another severity it replaces the open one. Only an SE project keeps findings
-// (C13).
+// settings of its rule apply (Apply). Only an SE project keeps findings (C13).
 func ReportFinding(x sio.IO, f Finding) error {
 	switch {
 	case f.Remedy == "":
@@ -172,35 +165,55 @@ func ReportFinding(x sio.IO, f Finding) error {
 	case state.Mode(x.Files) != "SE":
 		return errors.New("foreign project: SE keeps no findings here")
 	}
-	// Peek: the settings read reports no finding of its own here
-	severity, on := level(state.Peek(x, Settings(), x.Harness.Caller(x.Env).Chat), f.Rule, f.Severity)
-	if !on {
+	return Apply(x, []Finding{f})
+}
+
+// Apply keeps and closes the findings a command met (C05), in one change of the findings file, which it writes
+// only when something changes; nothing outside an SE project (C13). A finding with no severity closes the open
+// findings of its rule on its path. The settings of a rule apply (C04, CR-6 E3): a rule that is off keeps no
+// finding, and a level the person set replaces the reporter's severity. The same finding (rule, path, line and
+// severity) reported again while it is open stays as first reported; with another severity it replaces the open
+// one.
+func Apply(x sio.IO, fs []Finding) error {
+	if len(fs) == 0 || state.Mode(x.Files) != "SE" {
 		return nil
 	}
-	f.Severity = severity
+	var in state.Layers // read when a finding needs its level; what this read finds is not reported: no loop
+	if slices.ContainsFunc(fs, func(f Finding) bool { return f.Severity != "" }) {
+		in = state.Read(x, Settings(), x.Harness.Caller(x.Env).Chat)
+	}
 	return change(x.Files, func(ff *findingsFile) bool {
-		i := slices.IndexFunc(ff.Findings, func(o Finding) bool { return o.Rule == f.Rule && o.Path == f.Path && o.Line == f.Line })
-		switch {
-		case i < 0:
-			ff.Findings = append(ff.Findings, f)
-		case ff.Findings[i].Severity == f.Severity:
-			return false
-		default:
-			ff.Findings[i] = f
+		changed := false
+		for _, f := range fs {
+			if f.Severity == "" {
+				n := len(ff.Findings)
+				ff.Findings = slices.DeleteFunc(ff.Findings, func(o Finding) bool { return o.Rule == f.Rule && o.Path == f.Path })
+				changed = changed || len(ff.Findings) < n
+				continue
+			}
+			severity, on := level(in, f.Rule, f.Severity)
+			if !on {
+				continue
+			}
+			f.Severity = severity
+			i := slices.IndexFunc(ff.Findings, func(o Finding) bool { return o.Rule == f.Rule && o.Path == f.Path && o.Line == f.Line })
+			switch {
+			case i < 0:
+				ff.Findings = append(ff.Findings, f)
+			case ff.Findings[i].Severity == f.Severity:
+				continue
+			default:
+				ff.Findings[i] = f
+			}
+			changed = true
 		}
-		return true
+		return changed
 	})
 }
 
 // Resolve closes the open findings of the rule on the path p: the reporter found the cause gone. It writes
 // nothing when none is open.
-func Resolve(x sio.IO, rule, p string) error {
-	ff, err := open(x.Files)
-	if err != nil || !slices.ContainsFunc(ff.Findings, func(f Finding) bool { return f.Rule == rule && f.Path == p }) {
-		return err
-	}
-	return keep(x.Files, p, []string{rule}, nil)
-}
+func Resolve(x sio.IO, rule, p string) error { return Apply(x, []Finding{api.Closed(rule, p)}) }
 
 // Findings is `se findings --open` (C05): the count of the open findings by severity, then one line each.
 func Findings(x sio.IO, args []string) cli.Answer {

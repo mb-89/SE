@@ -11,6 +11,8 @@ import (
 	"se/internal/io/git"
 	"se/internal/io/harness"
 	"se/internal/io/programs"
+	"se/internal/learn"
+	"se/internal/state"
 )
 
 // world is a repository in memory; with se it is an SE project.
@@ -206,5 +208,58 @@ func TestOwnRules(t *testing.T) {
 	if f := read(tree, ".se/findings.json"); strings.Contains(f, "se-001") || !strings.Contains(f, `"se-003"`) ||
 		!strings.Contains(f, `"error"`) {
 		t.Fatalf("with settings: %s", f)
+	}
+}
+
+// Finding 16 of the wave 2 review: reads stay reads. Reading a setting, reading the state and appending a log line
+// keep and close no finding; the command reports what they found.
+func TestReadsKeepNoFindings(t *testing.T) {
+	x, tree := world(t, true)
+	g := x.Git.(*git.Fake)
+	if err := g.CheckoutNew("work"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := g.CommitEmpty("old step", sio.Trailers{{Key: "SE-Step", Value: "9.9"}}); err != nil {
+		t.Fatal(err)
+	}
+	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\nlearn.retro_every = 10\n")) // a hand change
+	state.Read(x, schema(), "")
+	if _, err := state.ReadStatus(x); err != nil {
+		t.Fatal(err)
+	}
+	if f := read(tree, ".se/findings.json"); f != "" {
+		t.Fatalf("a read kept findings: %s", f)
+	}
+	run(x, "", "state")
+	run(x, "", "config", "show")
+	if f := read(tree, ".se/findings.json"); !strings.Contains(f, "se-005") || !strings.Contains(f, "se-004") {
+		t.Fatalf("the commands did not report them: %s", f)
+	}
+	tree.Delete(".se/op.log")
+	if err := tree.Mkdir(".se/op.log"); err != nil {
+		t.Fatal(err)
+	}
+	_, _ = learn.Log(x, "cli", "se mode", "ok")
+	if f := read(tree, ".se/findings.json"); strings.Contains(f, "se-003") {
+		t.Fatalf("a log line kept a finding: %s", f)
+	}
+	run(x, "", "mode")
+	if f := read(tree, ".se/findings.json"); !strings.Contains(f, "se-003") {
+		t.Fatalf("the command did not report it: %s", f)
+	}
+}
+
+// Finding 22 of the wave 2 review (E4, C06): each command logs one line; se config set logs its line with the hash.
+func TestOneLogLinePerCommand(t *testing.T) {
+	x, tree := world(t, true)
+	if err := x.Git.(*git.Fake).CheckoutNew("work"); err != nil {
+		t.Fatal(err)
+	}
+	if code, _, errs := run(x, "", "config", "set", "learn.retro_every", "12", "--project", "--reason", "r"); code != 0 {
+		t.Fatalf("set: %q", errs)
+	}
+	lines := strings.Split(strings.TrimSpace(read(tree, ".se/op.log")), "\n")
+	if len(lines) != 2 || !strings.Contains(lines[1], "se.toml sha256=") {
+		t.Fatalf("op log: %q", lines)
 	}
 }

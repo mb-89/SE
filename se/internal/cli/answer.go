@@ -7,6 +7,7 @@ import (
 	"io"
 	"strings"
 
+	"se/internal/api"
 	sio "se/internal/io"
 )
 
@@ -49,11 +50,21 @@ type Answer struct {
 	Warnings []Note   // Done: stderr
 	Note     Note     // Refusal, Critical
 	Details  []string // what the op log keeps with the command ("rule=tst-002"), C06
+	// Logged: the command wrote its op-log line itself, with what only it knows (C06); none is added
+	Logged bool
+	// Findings are the findings the command met, to keep or to close (C05): E4 reports them after the command
+	Findings []api.Finding
 }
 
 // Log adds details for the op log line of the command (C06).
 func (a Answer) Log(details ...string) Answer {
 	a.Details = append(a.Details, details...)
+	return a
+}
+
+// Report adds findings to keep or to close (C05).
+func (a Answer) Report(fs ...api.Finding) Answer {
+	a.Findings = append(a.Findings, fs...)
 	return a
 }
 

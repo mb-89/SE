@@ -24,11 +24,12 @@ type Status struct {
 	Early   []string            // "5.3 done before its input 5.2"
 	Next    *Step               // nil: nothing is ready
 	Local   string              // "not pushed: ..." when the branch is not on its remote (C26 error 1)
+	Found   []api.Finding       // the finding of the unknown steps, to keep or to close (C42 error 1)
 }
 
 // ReadStatus reads the project state. A foreign project has no state: SE starts from nothing there (F13). A trailer
-// that names a step the model does not know is mapped through renamed_from; else it is not counted and a warning
-// finding names it.
+// that names a step the model does not know is mapped through renamed_from; else it is not counted, and Found
+// holds the warning finding that names it. It writes nothing.
 func ReadStatus(x sio.IO) (Status, error) {
 	model, err := Model(x.Files)
 	if err != nil {
@@ -110,7 +111,8 @@ func ReadStatus(x sio.IO) (Status, error) {
 	}
 	st.next(done)
 	st.Local = unpushed(x.Git, log)
-	return st, unknownFinding(x, unknown)
+	st.Found = []api.Finding{unknownFinding(unknown)}
+	return st, nil
 }
 
 // unpushed says "not pushed" when a remote exists and the branch's commit is not the one the remote has.
@@ -146,21 +148,15 @@ func (st *Status) next(done map[string]bool) {
 	}
 }
 
-// unknownFinding keeps one warning finding that names the unknown steps, or closes it when there are none (E6, C05).
-func unknownFinding(x sio.IO, unknown []string) error {
-	f := map[string]any{"rule": unknownRule, "path": modelPath}
-	name := "E6.resolve_finding"
-	if len(unknown) > 0 {
-		name, f["severity"] = "E6.report_finding", "warning"
-		f["cause"] = "SE-Step trailers name steps the process model does not know: " + strings.Join(unknown, ", ") +
-			"; those commits are not counted"
-		f["remedy"] = "add each id to renamed_from of its step in " + modelPath + ", or mark the step with se step done <id> --reason <why>"
+// unknownFinding is the one warning finding that names the unknown steps, or with none the one that closes it (C05).
+func unknownFinding(unknown []string) api.Finding {
+	if len(unknown) == 0 {
+		return api.Closed(unknownRule, modelPath)
 	}
-	b, err := json.Marshal(f)
-	if err == nil {
-		_, err = api.Call(x, name, b)
-	}
-	return err
+	return api.Finding{Rule: unknownRule, Path: modelPath, Severity: "warning",
+		Cause: "SE-Step trailers name steps the process model does not know: " + strings.Join(unknown, ", ") +
+			"; those commits are not counted",
+		Remedy: "add each id to renamed_from of its step in " + modelPath + ", or mark the step with se step done <id> --reason <why>"}
 }
 
 // Lines gives the state as text: "done: kickoff, 6.1-6.3; open: 6.4; next: 6.4 Interfaces", then the steps done
@@ -225,7 +221,7 @@ func State(x sio.IO, args []string, failures []cli.Note) cli.Answer {
 		return cli.Refuse("se state takes no arguments but --json", "se state")
 	}
 	st, err := ReadStatus(x)
-	if err != nil && st.Model == nil {
+	if err != nil {
 		return cli.Fail(err.Error(), "check "+modelPath)
 	}
 	var a cli.Answer
@@ -246,11 +242,8 @@ func State(x sio.IO, args []string, failures []cli.Note) cli.Answer {
 	} else {
 		a = cli.Result(strings.Join(st.Lines(), "\n"))
 	}
-	if err != nil {
-		a = a.Warn("the finding of an unknown step was not kept ("+err.Error()+")", "run se state again")
-	}
 	for _, n := range failures {
 		a = a.Warn(n.Cause, n.Remedy)
 	}
-	return a
+	return a.Report(st.Found...)
 }

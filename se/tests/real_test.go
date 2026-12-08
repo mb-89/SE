@@ -16,7 +16,7 @@ import (
 	"strings"
 	"testing"
 
-	"se/internal/api"
+	"se/internal/app"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
@@ -265,7 +265,7 @@ func (w *realWorld) run(t *testing.T, c *Case, r Run) result {
 		args, stdin := hookStdin(t, c, r, w.dir)
 		return w.se(c, "harness", stdin, args)
 	case r.Call != "":
-		v, err := api.Call(w.io(c, r.by()), r.Call, r.Args)
+		v, err := app.Call(w.io(c, r.by()), r.Call, r.Args)
 		return result{value: v, err: err}
 	}
 	t.Fatalf("run has no cmd, prompt, hook, call or steps")

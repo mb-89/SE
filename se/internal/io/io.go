@@ -4,6 +4,7 @@
 package io
 
 import (
+	"encoding/json"
 	"errors"
 	"time"
 )
@@ -174,4 +175,9 @@ type IO struct {
 	// At gives the modules of the repository that holds the folder dir (the working folder of a hook event, C39),
 	// rooted at its top folder; nil keeps these.
 	At func(dir string) IO
+	// Calls are the calls the elements offer each other (package api), built once by `se` main's app.
+	Calls Calls
 }
+
+// Calls maps a call name ("E2.setting") to its function.
+type Calls map[string]func(x IO, args json.RawMessage) (any, error)
