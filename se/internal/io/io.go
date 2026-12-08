@@ -23,29 +23,58 @@ func (r *Refused) Error() string { return r.Msg }
 type Files interface {
 	Read(path string) ([]byte, error)
 	Write(path string, data []byte, by string) error
+	// Append adds one line (no line break in it) and its line break to the end of the file, in one append; it
+	// never rewrites the file. It makes a missing file.
+	Append(path, line, by string) error
 	List(dir string) ([]string, error)
 }
 
-// Commit is one commit as Git (C37) reports it. Message is the whole message, trailers included.
+// Trailer is one "Key: value" line at the end of a commit message (C37).
+type Trailer struct{ Key, Value string }
+
+// Trailers are the trailers of a commit in their order; a key may repeat (C37).
+type Trailers []Trailer
+
+// Get gives the value of the first trailer with the key, or "".
+func (ts Trailers) Get(key string) string {
+	for _, t := range ts {
+		if t.Key == key {
+			return t.Value
+		}
+	}
+	return ""
+}
+
+// Commit is one commit as Git (C37) reports it. Message is the whole message, trailers included. Author is
+// "name <email>".
 type Commit struct {
 	ID       string
+	Date     time.Time
+	Author   string
 	Message  string
-	Trailers map[string]string
+	Trailers Trailers
 	Files    []string
 }
 
 // Git (C37). The machine-local paths of C41 count as ignored, with or without a .gitignore: no answer names them
 // and no commit takes them.
 type Git interface {
-	// Commit commits every change of the working tree, untracked files included.
-	Commit(message string, trailers map[string]string) (string, error)
+	// Commit commits the changes of the named paths only (a path may be a folder), untracked files included; a
+	// local path is never committed. With no change in them it fails with "nothing to commit".
+	Commit(message string, trailers Trailers, paths []string) (string, error)
 	// Log gives the commits of ref and its ancestors, newest first.
 	Log(ref string) ([]Commit, error)
+	// Show gives the bytes of a file as committed at ref, or ErrNotFound.
+	Show(ref, path string) ([]byte, error)
 	// Changed gives the paths where the working tree differs from base, untracked files included.
 	Changed(base string) ([]string, error)
 	// Untracked gives the files of the working tree that Git does not track.
 	Untracked() ([]string, error)
 	Branch() (string, error)
+	// DefaultBranch gives the default branch and its remote: the branch of origin/HEAD when set, else the branch
+	// init.defaultBranch names, else main or master, whichever exists (a named branch must exist). The remote
+	// is the branch's upstream remote, else the only remote, else "".
+	DefaultBranch() (branch, remote string, err error)
 	WorktreeAdd(name string) (string, error)
 	Remotes() ([]string, error)
 	Push(remote, ref string) error
@@ -53,7 +82,7 @@ type Git interface {
 	Checkout(ref string) error
 	// Merge merges ref into HEAD with a merge commit (never a fast-forward) and answers its id. On a conflict
 	// nothing changes, and it answers the conflicting paths.
-	Merge(ref, message string, trailers map[string]string) (id string, conflicts []string, err error)
+	Merge(ref, message string, trailers Trailers) (id string, conflicts []string, err error)
 	// FastForward moves a branch that is not checked out to id, when id descends from it.
 	FastForward(branch, id string) error
 }

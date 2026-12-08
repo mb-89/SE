@@ -89,15 +89,28 @@ func set(x sio.IO, chat, source, op string, args []string) cli.Answer {
 	case !project && chatPath(chat) == "":
 		return cli.Refuse("no chat to set it for", "/se-config set "+key+" "+text+" --project --reason \"why\"")
 	}
+	if project {
+		if cause, ok := onDefault(x.Git); ok {
+			return cli.Refuse(cause, "switch to a work branch (git checkout -b <name>), then type the command again")
+		}
+	}
 	scope, p, done := "chat", chatPath(chat), "set for this chat"
 	if project {
 		scope, p, done = "project", projectFile, "set for the project; committed"
 	}
 	l, err := read(x, scope, p)
-	if errors.As(err, new(newer)) {
+	var warn []cli.Note
+	switch {
+	case errors.As(err, new(newer)):
 		return cli.Refuse(err.Error(), "run RUNME --upgrade")
+	case errors.As(err, new(outside)):
+		var n cli.Note
+		l.keys, n = restart(x, scope, p, l.data, key)
+		warn = append(warn, n)
+	case err != nil:
+		return cli.Fail("cannot read "+p+" ("+err.Error()+")", "type the command again")
 	}
-	l.keys[key] = text // a layer changed outside se config starts again from this key
+	l.keys[key] = text
 	data := render(l.keys)
 	if err == nil && bytes.Equal(data, l.data) {
 		return cli.Result("already set; nothing changed")
@@ -107,18 +120,49 @@ func set(x sio.IO, chat, source, op string, args []string) cli.Answer {
 	}
 	details := []string{learn.Hash(p, data)}
 	if project {
-		trailers := map[string]string{"SE-Setting": key + "=" + text, "SE-Reason": reason}
-		id, err := x.Git.Commit("settings: "+key+" = "+text, trailers)
+		trailers := sio.Trailers{{Key: "SE-Setting", Value: key + "=" + text}, {Key: "SE-Reason", Value: reason}}
+		id, err := x.Git.Commit("settings: "+key+" = "+text, trailers, []string{p})
 		if err != nil {
 			_ = learn.Log(x, source, op, "not committed", details...)
 			return cli.Fail("cannot commit "+p+" ("+err.Error()+")", "commit "+p+" yourself")
 		}
 		details = append(details, "commit="+id)
 	}
+	a := cli.Result(done + "; logged")
 	if err := learn.Log(x, source, op, "ok", details...); err != nil {
-		return cli.Result(done).Warn("not logged ("+err.Error()+")", "se state")
+		a = cli.Result(done).Warn("not logged ("+err.Error()+")", "se state")
 	}
-	return cli.Result(done + "; logged")
+	for _, n := range warn {
+		a = a.Warn(n.Cause, n.Remedy)
+	}
+	return a
+}
+
+// restart gives the keys a layer changed outside se config starts again from (C04 error 5): the project layer as
+// at HEAD, the chat layer empty. The note names the dropped change, the key being set left out.
+func restart(x sio.IO, scope, p string, data []byte, key string) (map[string]string, cli.Note) {
+	keys := map[string]string{}
+	if scope == "project" {
+		if b, err := x.Git.Show("HEAD", p); err == nil {
+			keys = keysOf(b)
+		}
+	}
+	hand, dropped := keysOf(data), []string{}
+	for _, k := range slices.Sorted(maps.Keys(hand)) {
+		if v, ok := keys[k]; k != key && (!ok || v != hand[k]) {
+			dropped = append(dropped, k+" = "+hand[k])
+		}
+	}
+	for _, k := range slices.Sorted(maps.Keys(keys)) {
+		if _, ok := hand[k]; k != key && !ok {
+			dropped = append(dropped, "the removal of "+k)
+		}
+	}
+	cause := "dropped a change to " + p + " made outside se config"
+	if len(dropped) > 0 {
+		cause += ": " + strings.Join(dropped, ", ")
+	}
+	return keys, cli.Note{Cause: cause, Remedy: "set again with /se-config set what you want to keep"}
 }
 
 // entry is a setting of a layer that differs from its default, or a key the schema does not know.
@@ -185,9 +229,9 @@ func Start(x sio.IO) cli.Answer {
 	for _, e := range es {
 		note := e.note
 		for _, c := range log {
-			if k, _, _ := strings.Cut(c.Trailers["SE-Setting"], "="); k == e.key {
-				if c.Trailers["SE-Setting"] == e.key+"="+e.text {
-					note = "by the person: reason " + c.Trailers["SE-Reason"]
+			if k, _, _ := strings.Cut(c.Trailers.Get("SE-Setting"), "="); k == e.key {
+				if c.Trailers.Get("SE-Setting") == e.key+"="+e.text {
+					note = "by the person: reason " + c.Trailers.Get("SE-Reason")
 				}
 				break
 			}

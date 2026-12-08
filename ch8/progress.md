@@ -115,3 +115,18 @@
   program's text with several lines gives its first meaningful line.
 - Next worker: the git fake has no index, so a new file that is staged but not committed is untracked there and
   tracked in real git. `Commit` still takes every other change (finding 2).
+
+## fix-A (wave 2: CR-5 git, landing and checkpoint; D1 to D4, D7, D8, D16)
+- Built: C37 `sio.Git`: `Commit(message, trailers, paths)` commits only the named paths (real: `add -A -- <paths>`,
+  then `commit --only`; what else is staged stays staged), never a local path; `Trailers` is an ordered list (`Get`
+  gives the first value); `Commit` has `Date` and `Author` ("name <email>"); `DefaultBranch()` (D7); `Show(ref,
+  path)`. C36 `Files.Append(path, line, by)` (real: `O_APPEND`, one write). Suite cases for both, fake and real.
+  E9's op log appends only. E2: checkpoint and `set --project` refused on the default branch (not in a repository
+  with no commits); both commit only their paths; a set on a layer changed outside se config starts from HEAD's
+  se.toml or empty and warns with the dropped change. E8: default branch and remote from `DefaultBranch`, one
+  `SE-Chat-Setting` per setting, "N files have uncommitted changes", a failed push is a warning, no remote is said.
+- Contract gaps (not changed): C37 lists no read of a file at a ref; D2 (start from HEAD's se.toml) needs it, so
+  `Git.Show` is built: change request. C37 use 8 says "else init.defaultBranch"; the module takes it only when that
+  branch exists (else a machine's global setting points the landing at a branch the repository lacks): confirm.
+- Next worker: the git fake dates a commit by its `Clock` field (nil: 1 Jan 2026). The memory runner does not set
+  it (`m.git.Clock = m.clock` in tests/memory_test.go, outside my paths), so C33.u4 "since 8 Dec" needs that line.

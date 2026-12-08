@@ -17,16 +17,13 @@ import (
 	"se/internal/testsel"
 )
 
-const (
-	Main   = "main"   // the default branch
-	Remote = "origin" // the remote a landing pushes to, when the repository has it
-)
-
 // Land is `se land` (C18). It refuses a tracked change that is not committed, staged or not. It merges the work
-// branch into main in a temporary tree (main's commit, no branch checked out), with the landing number and the chat
-// settings in force as trailers. It checks the merged tree as committed (E6), runs its affected tests (E7) and
-// refuses on an open error or critical finding. Untracked files take no part. Only then it moves main to that merge
-// commit, checks main out and pushes it. A refusal leaves main as it was and the work branch checked out.
+// branch into the default branch (C37 default_branch) in a temporary tree (its commit, no branch checked out), with
+// the landing number and one trailer per chat setting in force. It checks the merged tree as committed (E6), runs
+// its affected tests (E7) and refuses on an open error or critical finding. Untracked files take no part. Only then
+// it moves the default branch to that merge commit and checks it out. A refusal leaves the default branch as it was
+// and the work branch checked out. Then it pushes to the default branch's remote: a push that fails is a warning,
+// the landing stands; with no remote the landing stays local and says so.
 func Land(x sio.IO, args []string) cli.Answer {
 	if len(args) > 0 {
 		return cli.Stub
@@ -35,66 +32,71 @@ func Land(x sio.IO, args []string) cli.Answer {
 		return cli.Refuse("foreign project: SE does not land here", "land with git; se new <name> starts an SE project")
 	}
 	work, err := x.Git.Branch()
+	if err != nil {
+		return cli.Refuse(git.Line(err), "check out the work branch, then se land")
+	}
+	main, remote, err := x.Git.DefaultBranch()
 	switch {
 	case err != nil:
-		return cli.Refuse(err.Error(), "check out the work branch, then se land")
-	case work == Main:
-		return cli.Refuse("on "+Main+": no work branch to land", "se land on the work branch")
+		return cli.Refuse(git.Line(err), "name it with git config init.defaultBranch <branch>, then se land")
+	case work == main:
+		return cli.Refuse("on "+main+": no work branch to land", "se land on the work branch")
 	}
 	untracked, dirty, err := local(x.Git)
 	switch {
 	case err != nil:
 		return cli.Fail("cannot list the local changes ("+git.Line(err)+")", "se land again")
-	case len(dirty) > 0:
-		return cli.Refuse("changes not committed: "+brief(dirty),
-			"commit them with se checkpoint --step <id>, or undo them, then se land")
+	case len(dirty) == 1:
+		return cli.Refuse("1 file has uncommitted changes ("+dirty[0]+")", "se checkpoint --step <id>, or stash it, then se land")
+	case len(dirty) > 1:
+		return cli.Refuse(fmt.Sprintf("%d files have uncommitted changes (%s)", len(dirty), brief(dirty)),
+			"se checkpoint --step <id>, or stash them, then se land")
 	}
-	onMain, err := x.Git.Log(Main)
+	onMain, err := x.Git.Log(main)
 	if err != nil {
-		return cli.Fail("cannot read "+Main+" ("+err.Error()+")", "se land again")
+		return cli.Fail("cannot read "+main+" ("+git.Line(err)+")", "se land again")
 	}
 	head, err := x.Git.Log("HEAD")
 	if err != nil {
-		return cli.Fail("cannot read "+work+" ("+err.Error()+")", "se land again")
+		return cli.Fail("cannot read "+work+" ("+git.Line(err)+")", "se land again")
 	}
 	if slices.ContainsFunc(onMain, func(c sio.Commit) bool { return c.ID == head[0].ID }) {
-		return cli.Refuse("nothing to land: "+work+" has no commit that "+Main+" lacks", "commit the work with se checkpoint, then se land")
+		return cli.Refuse("nothing to land: "+work+" has no commit that "+main+" lacks", "commit the work with se checkpoint, then se land")
 	}
-	trailers := map[string]string{"SE-Landing": strconv.Itoa(number(onMain))}
+	trailers := sio.Trailers{{Key: "SE-Landing", Value: strconv.Itoa(number(onMain))}}
 	chat, err := state.ChatSettings(x, x.Env["SE_CHAT_ID"])
 	switch {
 	case errors.Is(err, api.ErrNotImplemented):
 		return cli.Stub // a chat file changed outside se config: its critical finding
 	case err != nil:
 		return cli.Refuse("cannot read the chat settings ("+err.Error()+")", "se config show")
-	case len(chat) > 0:
-		trailers["SE-Chat-Setting"] = strings.Join(chat, ", ")
+	}
+	for _, c := range chat {
+		trailers = append(trailers, sio.Trailer{Key: "SE-Chat-Setting", Value: c})
 	}
 	if err := x.Git.Checkout(onMain[0].ID); err != nil {
-		return cli.Refuse("cannot check out "+Main+" ("+git.Line(err)+")",
-			"move the untracked files that "+Main+" also holds out of the way, then se land")
+		return cli.Refuse("cannot check out "+main+" ("+git.Line(err)+")",
+			"move the untracked files that "+main+" also holds out of the way, then se land")
 	}
-	a, id := gate(x, work, onMain[0].ID, trailers, untracked)
+	a, id := gate(x, work, main, onMain[0].ID, trailers, untracked)
 	if a.Kind != cli.Done {
 		if err := x.Git.Checkout(work); err != nil {
 			return cli.Fail("cannot check out "+work+" again ("+git.Line(err)+")", "git checkout "+work)
 		}
 		return a
 	}
-	if err := x.Git.FastForward(Main, id); err != nil {
+	if err := x.Git.FastForward(main, id); err != nil {
 		_ = x.Git.Checkout(work)
-		return cli.Fail("cannot move "+Main+" ("+git.Line(err)+")", "se land again")
+		return cli.Fail("cannot move "+main+" ("+git.Line(err)+")", "se land again")
 	}
-	if err := x.Git.Checkout(Main); err != nil {
-		return cli.Fail("cannot check out "+Main+" ("+git.Line(err)+")", "git checkout "+Main)
+	if err := x.Git.Checkout(main); err != nil {
+		return cli.Fail("cannot check out "+main+" ("+git.Line(err)+")", "git checkout "+main)
 	}
-	remotes, err := x.Git.Remotes()
-	if err == nil && slices.Contains(remotes, Remote) {
-		err = x.Git.Push(Remote, Main)
-	}
-	if err != nil {
-		return cli.Refuse(fmt.Sprintf("landed %.6s on %s here, but the push to %s failed: %s", id, Main, Remote, git.Line(err)),
-			"fix what the remote names, then push "+Main+" to "+Remote)
+	if remote == "" {
+		a.Result += "; no remote: the landing stays local"
+	} else if err := x.Git.Push(remote, main); err != nil {
+		a = a.Warn(fmt.Sprintf("landed %.6s on %s; not pushed: %s", id, main, git.Line(err)),
+			"fix what the remote names, then git push "+remote+" "+main)
 	}
 	return a
 }
@@ -102,14 +104,14 @@ func Land(x sio.IO, args []string) cli.Answer {
 // gate merges work into HEAD (main's commit, base) with the trailers, then checks the merged tree and runs its
 // affected tests. With no tracked change in the working tree, the files the merge commit changes are the changed
 // files but the untracked ones. It answers the landing's answer and the merge commit.
-func gate(x sio.IO, work, base string, trailers map[string]string, untracked []string) (cli.Answer, string) {
+func gate(x sio.IO, work, main, base string, trailers sio.Trailers, untracked []string) (cli.Answer, string) {
 	id, conflicts, err := x.Git.Merge(work, "land "+work, trailers)
 	switch {
 	case err != nil:
 		return cli.Fail("cannot merge "+work+" ("+git.Line(err)+")", "se land again"), ""
 	case len(conflicts) > 0:
-		return cli.Refuse("merge conflict with "+Main+" in "+strings.Join(conflicts, ", "),
-			"merge "+Main+" into "+work+", solve the conflicts, commit, then se land"), ""
+		return cli.Refuse("merge conflict with "+main+" in "+strings.Join(conflicts, ", "),
+			"merge "+main+" into "+work+", solve the conflicts, commit, then se land"), ""
 	}
 	changed, err := x.Git.Changed(base)
 	if err != nil {
@@ -128,7 +130,7 @@ func gate(x sio.IO, work, base string, trailers map[string]string, untracked []s
 		return cli.Stub, "" // running the selected tests
 	}
 	a := cli.Result(fmt.Sprintf("landed %.6s on %s: checks 0 error, tests %d/%d (selected), no error finding",
-		id, Main, len(tests), len(tests)))
+		id, main, len(tests), len(tests)))
 	return testsel.Warn(a, changed), id
 }
 
@@ -153,7 +155,7 @@ func brief(paths []string) string {
 func number(onMain []sio.Commit) int {
 	n := 0
 	for _, c := range onMain {
-		if v, err := strconv.Atoi(c.Trailers["SE-Landing"]); err == nil && v > n {
+		if v, err := strconv.Atoi(c.Trailers.Get("SE-Landing")); err == nil && v > n {
 			n = v
 		}
 	}

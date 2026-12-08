@@ -37,6 +37,17 @@ func (f *Fake) Write(p string, data []byte, by string) error {
 	return f.put(q, data)
 }
 
+func (f *Fake) Append(p, line, by string) error {
+	q, err := f.canWrite(p, by)
+	if err == nil {
+		err = oneLine(p, line)
+	}
+	if err != nil {
+		return err
+	}
+	return f.put(q, append(f.m[q], line+"\n"...))
+}
+
 func (f *Fake) put(q string, data []byte) error {
 	if f.isDir(q) {
 		return &sio.Refused{Msg: q + " is a directory"}

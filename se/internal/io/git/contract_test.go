@@ -8,20 +8,33 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	sio "se/internal/io"
 	"se/internal/io/files"
 )
 
 // rig is one git module on a repository with one commit ("start") on main, and the ways a test changes the world.
+// Its commits carry the author and the date of the rig.
 type rig struct {
 	g      sio.Git
+	author string
 	write  func(path, text string)
-	branch func(name string)          // a new branch at HEAD, checked out
-	remote func(name string)          // a bare remote that takes pushes
-	refuse func(name, reason string)  // a bare remote whose pre-receive hook refuses
-	norepo func(t *testing.T) sio.Git // the module on a folder that is not a repository
+	remove func(path string)
+	branch func(name string)           // a new branch at HEAD, checked out
+	remote func(name string)           // a bare remote that takes pushes
+	refuse func(name, reason string)   // a bare remote whose pre-receive hook refuses
+	norepo func(t *testing.T) sio.Git  // the module on a folder that is not a repository
+	config func(key, value string)     // git config in the repository
+	head   func(remote, branch string) // the branch the remote's HEAD names (origin/HEAD)
 }
+
+// date is the date of the rig's commits.
+var date = time.Date(2026, 12, 8, 19, 27, 20, 0, time.UTC)
+
+type at time.Time
+
+func (a at) Now() time.Time { return time.Time(a) }
 
 // The contract suite of C37, run against the fake always and against the real module when SE_REAL=1 (the real
 // suite pushes to a local bare repository, never to a service).
@@ -29,7 +42,8 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 	t.Run("commit with trailers, then log", func(t *testing.T) {
 		r := make(t)
 		r.write("ch6/contracts.py", "x = 1\n")
-		id, err := r.g.Commit("step 6.1", map[string]string{"SE-Step": "6.1"})
+		trailers := sio.Trailers{{Key: "SE-Step", Value: "6.1"}, {Key: "SE-Chat-Setting", Value: "a=b"}, {Key: "SE-Chat-Setting", Value: "c=d"}}
+		id, err := r.g.Commit("step 6.1", trailers, []string{"ch6/contracts.py"})
 		if err != nil || id == "" {
 			t.Fatalf("%q %v", id, err)
 		}
@@ -38,21 +52,99 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 			t.Fatalf("%+v %v", l, err)
 		}
 		c := l[0]
-		if c.ID != id || c.Message != "step 6.1\n\nSE-Step: 6.1" || c.Trailers["SE-Step"] != "6.1" ||
+		if c.ID != id || c.Message != "step 6.1\n\nSE-Step: 6.1\nSE-Chat-Setting: a=b\nSE-Chat-Setting: c=d" ||
+			!slices.Equal(c.Trailers, trailers) || c.Trailers.Get("SE-Chat-Setting") != "a=b" ||
 			len(c.Files) != 1 || c.Files[0] != "ch6/contracts.py" || l[1].Message != "start" {
 			t.Fatalf("%+v", l)
+		}
+		if !c.Date.Equal(date) || c.Author != r.author {
+			t.Fatalf("date %v, author %q", c.Date, c.Author)
+		}
+	})
+	t.Run("a commit takes only the named paths", func(t *testing.T) {
+		r := make(t)
+		for _, p := range []string{"a.md", "b.md", "ch6/x.md", "ch6/y.md"} {
+			r.write(p, p+"\n")
+		}
+		if _, err := r.g.Commit("two", nil, []string{"a.md", "ch6/"}); err != nil {
+			t.Fatal(err)
+		}
+		l, _ := r.g.Log("HEAD")
+		if strings.Join(l[0].Files, " ") != "a.md ch6/x.md ch6/y.md" {
+			t.Fatalf("committed %v", l[0].Files)
+		}
+		if ch, err := r.g.Changed("HEAD"); err != nil || strings.Join(ch, " ") != "b.md" {
+			t.Fatalf("left %v %v", ch, err)
+		}
+		r.remove("a.md")
+		r.write("ch6/x.md", "changed\n")
+		if _, err := r.g.Commit("gone", nil, []string{"a.md"}); err != nil {
+			t.Fatal(err)
+		}
+		l, _ = r.g.Log("HEAD")
+		if strings.Join(l[0].Files, " ") != "a.md" {
+			t.Fatalf("committed %v", l[0].Files)
+		}
+		if ch, _ := r.g.Changed("HEAD"); strings.Join(ch, " ") != "b.md ch6/x.md" {
+			t.Fatalf("left %v", ch)
+		}
+		if _, err := r.g.Commit("none", nil, []string{"a.md"}); err == nil || !strings.Contains(err.Error(), "nothing to commit") {
+			t.Fatalf("a commit of an unchanged path: %v", err)
+		}
+	})
+	t.Run("show a file as committed", func(t *testing.T) {
+		r := make(t)
+		r.write("se.toml", "a = 1\n")
+		if _, err := r.g.Commit("se.toml", nil, []string{"se.toml"}); err != nil {
+			t.Fatal(err)
+		}
+		r.write("se.toml", "a = 2\n")
+		if b, err := r.g.Show("HEAD", "se.toml"); err != nil || string(b) != "a = 1\n" {
+			t.Fatalf("%q %v", b, err)
+		}
+		if _, err := r.g.Show("HEAD", "nope.toml"); !errors.Is(err, sio.ErrNotFound) {
+			t.Fatalf("a missing file: %v", err)
+		}
+	})
+	t.Run("default branch and its remote", func(t *testing.T) {
+		r := make(t)
+		want := func(branch, remote string) {
+			t.Helper()
+			if b, rm, err := r.g.DefaultBranch(); err != nil || b != branch || rm != remote {
+				t.Fatalf("(%q, %q) %v, want (%q, %q)", b, rm, err, branch, remote)
+			}
+		}
+		want("main", "") // no origin/HEAD, no init.defaultBranch, main exists; no remote
+		r.remote("origin")
+		want("main", "origin") // the only remote
+		r.remote("backup")
+		want("main", "") // two remotes, no upstream
+		r.config("branch.main.remote", "backup")
+		want("main", "backup") // the upstream remote
+		r.config("init.defaultBranch", "nope")
+		want("main", "backup") // a branch that does not exist is not the default branch
+		r.branch("trunk")
+		r.config("init.defaultBranch", "trunk")
+		want("trunk", "")
+		if err := r.g.Push("origin", "main"); err != nil {
+			t.Fatal(err)
+		}
+		r.head("origin", "main")
+		want("main", "backup") // origin/HEAD beats init.defaultBranch
+		if _, _, err := make(t).norepo(t).DefaultBranch(); !errors.Is(err, ErrNoRepo) {
+			t.Fatalf("not a repository: %v", err)
 		}
 	})
 	t.Run("commit with nothing changed fails", func(t *testing.T) {
 		r := make(t)
-		if _, err := r.g.Commit("empty", nil); err == nil || !strings.Contains(err.Error(), "nothing to commit") {
+		if _, err := r.g.Commit("empty", nil, nil); err == nil || !strings.Contains(err.Error(), "nothing to commit") {
 			t.Fatalf("got %v", err)
 		}
 	})
 	t.Run("changed since a base", func(t *testing.T) {
 		r := make(t)
 		r.write("a.md", "a\n")
-		if _, err := r.g.Commit("a", nil); err != nil {
+		if _, err := r.g.Commit("a", nil, []string{"a.md"}); err != nil {
 			t.Fatal(err)
 		}
 		r.write("b.md", "b\n")
@@ -64,7 +156,7 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 	t.Run("untracked files; the local paths of C41 count as ignored with no .gitignore", func(t *testing.T) {
 		r := make(t)
 		r.write("a.md", "a\n")
-		if _, err := r.g.Commit("a", nil); err != nil {
+		if _, err := r.g.Commit("a", nil, []string{"a.md"}); err != nil {
 			t.Fatal(err)
 		}
 		for _, p := range []string{"a.md", "b.md", ".se/op.log", ".se/sessions/c1.toml", ".se/findings.json"} {
@@ -77,14 +169,14 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		if ch, err := r.g.Changed("HEAD"); err != nil || strings.Join(ch, " ") != "a.md b.md" {
 			t.Fatalf("changed %v %v", ch, err)
 		}
-		if _, err := r.g.Commit("b", nil); err != nil {
+		if _, err := r.g.Commit("b", nil, []string{"."}); err != nil {
 			t.Fatal(err)
 		}
 		l, _ := r.g.Log("HEAD")
 		if strings.Join(l[0].Files, " ") != "a.md b.md" {
 			t.Fatalf("committed %v", l[0].Files)
 		}
-		if _, err := r.g.Commit("local only", nil); err == nil || !strings.Contains(err.Error(), "nothing") {
+		if _, err := r.g.Commit("local only", nil, []string{".se/op.log", ".se/"}); err == nil || !strings.Contains(err.Error(), "nothing") {
 			t.Fatalf("a commit of local files only: %v", err)
 		}
 	})
@@ -136,10 +228,12 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 	// diverged: main and work each have a commit after the commit "base".
 	diverged := func(t *testing.T, r rig, base, work, main map[string]string) {
 		commit := func(msg string, fs map[string]string) {
+			var paths []string
 			for p, s := range fs {
 				r.write(p, s)
+				paths = append(paths, p)
 			}
-			if _, err := r.g.Commit(msg, nil); err != nil {
+			if _, err := r.g.Commit(msg, nil, paths); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -161,12 +255,12 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		if b, err := r.g.Branch(); err == nil {
 			t.Fatalf("detached HEAD on branch %q", b)
 		}
-		id, conflicts, err := r.g.Merge("work", "land work", map[string]string{"SE-Landing": "1"})
+		id, conflicts, err := r.g.Merge("work", "land work", sio.Trailers{{Key: "SE-Landing", Value: "1"}})
 		if err != nil || len(conflicts) != 0 || id == "" {
 			t.Fatalf("%q %v %v", id, conflicts, err)
 		}
 		l, err = r.g.Log("HEAD")
-		if err != nil || len(l) != 5 || l[0].ID != id || l[0].Message != "land work\n\nSE-Landing: 1" || l[0].Trailers["SE-Landing"] != "1" {
+		if err != nil || len(l) != 5 || l[0].ID != id || l[0].Message != "land work\n\nSE-Landing: 1" || l[0].Trailers.Get("SE-Landing") != "1" {
 			t.Fatalf("%+v %v", l, err)
 		}
 		if ch, err := r.g.Changed("work"); err != nil || len(ch) != 1 || ch[0] != "m.md" {
@@ -218,6 +312,7 @@ func TestFake(t *testing.T) {
 	suite(t, func(t *testing.T) rig {
 		tree := files.NewFake(files.Rules{Owners: files.Default})
 		f := NewFake(tree)
+		f.Clock = at(date)
 		f.Init("main")
 		if _, err := f.CommitAll("start", true); err != nil {
 			t.Fatal(err)
@@ -231,8 +326,10 @@ func TestFake(t *testing.T) {
 			return b
 		}
 		return rig{
-			g:     f,
-			write: func(p, s string) { _ = tree.Seed(p, []byte(s)) },
+			g:      f,
+			author: FakeAuthor,
+			write:  func(p, s string) { _ = tree.Seed(p, []byte(s)) },
+			remove: tree.Delete,
 			branch: func(n string) {
 				if err := f.CheckoutNew(n); err != nil {
 					t.Fatal(err)
@@ -241,13 +338,17 @@ func TestFake(t *testing.T) {
 			remote: func(n string) { bare(n) },
 			refuse: func(n, reason string) { bare(n).Refuse(reason) },
 			norepo: func(*testing.T) sio.Git { return NewFake(files.NewFake(files.Rules{})) },
+			config: f.SetConfig,
+			head:   f.SetRemoteHEAD,
 		}
 	})
 }
 
-// author is the identity of the real suite's commits.
+// author is the identity and the date of the real suite's commits; the machine's own git config takes no part.
 var author = []string{"GIT_AUTHOR_NAME=SE Test", "GIT_AUTHOR_EMAIL=test@example.invalid",
-	"GIT_COMMITTER_NAME=SE Test", "GIT_COMMITTER_EMAIL=test@example.invalid"}
+	"GIT_COMMITTER_NAME=SE Test", "GIT_COMMITTER_EMAIL=test@example.invalid",
+	"GIT_AUTHOR_DATE=" + date.Format(time.RFC3339), "GIT_COMMITTER_DATE=" + date.Format(time.RFC3339),
+	"GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1"}
 
 func TestReal(t *testing.T) {
 	if os.Getenv("SE_REAL") != "1" {
@@ -275,7 +376,13 @@ func TestReal(t *testing.T) {
 			return p
 		}
 		return rig{
-			g: Real{Dir: dir, Env: author},
+			g:      Real{Dir: dir, Env: author},
+			author: "SE Test <test@example.invalid>",
+			remove: func(p string) {
+				if err := os.Remove(filepath.Join(dir, filepath.FromSlash(p))); err != nil {
+					t.Fatal(err)
+				}
+			},
 			write: func(p, s string) {
 				full := filepath.Join(dir, filepath.FromSlash(p))
 				_ = os.MkdirAll(filepath.Dir(full), 0o755)
@@ -292,6 +399,10 @@ func TestReal(t *testing.T) {
 				}
 			},
 			norepo: func(t *testing.T) sio.Git { return Real{Dir: t.TempDir()} },
+			config: func(k, v string) { sh(dir, "config", k, v) },
+			head: func(remote, branch string) {
+				sh(dir, "symbolic-ref", "refs/remotes/"+remote+"/HEAD", "refs/remotes/"+remote+"/"+branch)
+			},
 		}
 	})
 }

@@ -47,6 +47,29 @@ func (r Real) Write(p string, data []byte, by string) error {
 	return os.WriteFile(full, data, 0o644)
 }
 
+// Append opens the file for appending only (O_APPEND) and writes the line with its line break in one write, so
+// lines that callers append at the same time do not overwrite each other.
+func (r Real) Append(p, line, by string) error {
+	q, err := r.canWrite(p, by)
+	if err == nil {
+		err = oneLine(p, line)
+	}
+	if err != nil {
+		return err
+	}
+	_, a, _ := r.where(q)
+	full := r.full(q, a)
+	if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+		return err
+	}
+	f, err := os.OpenFile(full, os.O_WRONLY|os.O_APPEND|os.O_CREATE, 0o644)
+	if err != nil {
+		return err
+	}
+	_, err = f.Write([]byte(line + "\n"))
+	return errors.Join(err, f.Close())
+}
+
 func (r Real) List(dir string) ([]string, error) {
 	q, a, err := r.where(dir)
 	if err != nil {

@@ -12,6 +12,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"time"
 
 	sio "se/internal/io"
 	"se/internal/io/files"
@@ -76,39 +77,58 @@ func Line(err error) string {
 	return ""
 }
 
-// Message joins a message and its trailers the way both modules write them.
-func Message(message string, trailers map[string]string) string {
+// Message joins a message and its trailers, in their order, the way both modules write them.
+func Message(message string, trailers sio.Trailers) string {
 	msg := strings.TrimSpace(message)
 	if len(trailers) == 0 {
 		return msg
 	}
-	keys := make([]string, 0, len(trailers))
-	for k := range trailers {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
 	var b strings.Builder
 	b.WriteString(msg + "\n")
-	for _, k := range keys {
-		fmt.Fprintf(&b, "\n%s: %s", k, trailers[k])
+	for _, t := range trailers {
+		fmt.Fprintf(&b, "\n%s: %s", t.Key, t.Value)
 	}
 	return b.String()
 }
 
 // all is the pathspec of the whole working tree but the local paths (C41).
-var all = func() []string {
-	out := []string{"--", "."}
+var all = pathspec([]string{"."})
+
+// pathspec is the pathspec of the paths but the local paths (C41), after "--".
+func pathspec(paths []string) []string {
+	out := []string{"--"}
+	for _, p := range paths {
+		if !files.IsLocal(p) {
+			out = append(out, p)
+		}
+	}
+	if len(out) == 1 {
+		return nil
+	}
 	for _, l := range files.Local {
 		out = append(out, ":(exclude)"+l)
 	}
 	return out
-}()
+}
 
-func (r Real) Commit(message string, trailers map[string]string) (string, error) {
-	if _, err := r.git("", append([]string{"add", "-A"}, all...)...); err != nil {
+// Commit adds the named paths (new, changed and deleted files) and commits them alone ("git commit --only"):
+// what else is staged stays staged and uncommitted.
+func (r Real) Commit(message string, trailers sio.Trailers, paths []string) (string, error) {
+	spec := pathspec(paths)
+	st := ""
+	if spec != nil {
+		var err error
+		if st, err = r.git("", append([]string{"status", "--porcelain"}, spec...)...); err != nil {
+			return "", err
+		}
+	}
+	if strings.TrimSpace(st) == "" {
+		return "", errors.New("nothing to commit, working tree clean")
+	}
+	if _, err := r.git("", append([]string{"add", "-A"}, spec...)...); err != nil {
 		return "", err
 	}
-	if _, err := r.git(Message(message, trailers), "commit", "-q", "-F", "-"); err != nil {
+	if _, err := r.git(Message(message, trailers), append([]string{"commit", "-q", "-F", "-"}, spec...)...); err != nil {
 		return "", err
 	}
 	id, err := r.git("", "rev-parse", "HEAD")
@@ -119,18 +139,22 @@ func (r Real) Log(ref string) ([]sio.Commit, error) {
 	if ref == "" {
 		ref = "HEAD"
 	}
-	out, err := r.git("", "log", "--format=%x1e%H%x1f%B%x1f%(trailers:only,unfold)%x1f", "--name-only", ref, "--")
+	out, err := r.git("", "log", "--format=%x1e%H%x1f%aI%x1f%an <%ae>%x1f%B%x1f%(trailers:only,unfold)%x1f", "--name-only", ref, "--")
 	if err != nil {
 		return nil, err
 	}
 	var cs []sio.Commit
 	for _, part := range strings.Split(out, "\x1e") {
 		f := strings.Split(part, "\x1f")
-		if len(f) < 4 {
+		if len(f) < 6 {
 			continue
 		}
-		c := sio.Commit{ID: f[0], Message: strings.TrimSpace(f[1]), Trailers: trailers(f[2])}
-		for _, l := range strings.Split(f[3], "\n") {
+		date, err := time.Parse(time.RFC3339, f[1])
+		if err != nil {
+			return nil, err
+		}
+		c := sio.Commit{ID: f[0], Date: date, Author: f[2], Message: strings.TrimSpace(f[3]), Trailers: trailers(f[4])}
+		for _, l := range strings.Split(f[5], "\n") {
 			if l = strings.TrimSpace(l); l != "" {
 				c.Files = append(c.Files, l)
 			}
@@ -141,15 +165,26 @@ func (r Real) Log(ref string) ([]sio.Commit, error) {
 	return cs, nil
 }
 
-// trailers reads "Key: value" lines.
-func trailers(s string) map[string]string {
-	m := map[string]string{}
+// trailers reads "Key: value" lines, in their order.
+func trailers(s string) sio.Trailers {
+	var out sio.Trailers
 	for _, l := range strings.Split(s, "\n") {
 		if k, v, ok := strings.Cut(l, ": "); ok && k != "" && !strings.ContainsAny(k, " \t") {
-			m[k] = strings.TrimSpace(v)
+			out = append(out, sio.Trailer{Key: k, Value: strings.TrimSpace(v)})
 		}
 	}
-	return m
+	return out
+}
+
+func (r Real) Show(ref, p string) ([]byte, error) {
+	if _, err := r.git("", "cat-file", "-e", ref+":"+p); err != nil {
+		if errors.Is(err, ErrNoRepo) {
+			return nil, err
+		}
+		return nil, sio.ErrNotFound
+	}
+	out, err := r.git("", "cat-file", "blob", ref+":"+p)
+	return []byte(out), err
 }
 
 func (r Real) Changed(base string) ([]string, error) {
@@ -187,6 +222,38 @@ func (r Real) Branch() (string, error) {
 	return strings.TrimSpace(b), err
 }
 
+// DefaultBranch: see sio.Git.
+func (r Real) DefaultBranch() (string, string, error) {
+	if _, err := r.Branch(); errors.Is(err, ErrNoRepo) {
+		return "", "", err
+	}
+	exists := func(b string) bool {
+		_, err := r.git("", "rev-parse", "--verify", "-q", "refs/heads/"+b)
+		return b != "" && err == nil
+	}
+	branch := ""
+	if h, err := r.git("", "symbolic-ref", "-q", "--short", "refs/remotes/origin/HEAD"); err == nil {
+		branch = strings.TrimPrefix(strings.TrimSpace(h), "origin/")
+	} else if c, _ := r.git("", "config", "--get", "init.defaultBranch"); exists(strings.TrimSpace(c)) {
+		branch = strings.TrimSpace(c)
+	} else if i := slices.IndexFunc([]string{"main", "master"}, exists); i >= 0 {
+		branch = []string{"main", "master"}[i]
+	} else {
+		return "", "", errors.New("no default branch: no origin/HEAD, no init.defaultBranch, no main or master")
+	}
+	remote, _ := r.git("", "config", "--get", "branch."+branch+".remote")
+	if remote = strings.TrimSpace(remote); remote == "" {
+		rs, err := r.Remotes()
+		if err != nil {
+			return "", "", err
+		}
+		if len(rs) == 1 {
+			remote = rs[0]
+		}
+	}
+	return branch, remote, nil
+}
+
 // WorktreeAdd makes a worktree on a new branch of that name, and answers its path relative to the repository.
 func (r Real) WorktreeAdd(name string) (string, error) {
 	rel := path.Join(WorktreeDir, name)
@@ -213,7 +280,7 @@ func (r Real) Checkout(ref string) error {
 }
 
 // Merge answers the conflicting paths of a merge that stops on a conflict, and undoes it.
-func (r Real) Merge(ref, message string, trailers map[string]string) (string, []string, error) {
+func (r Real) Merge(ref, message string, trailers sio.Trailers) (string, []string, error) {
 	before, err := r.git("", "rev-parse", "HEAD")
 	if err != nil {
 		return "", nil, err
