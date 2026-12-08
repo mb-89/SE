@@ -251,7 +251,7 @@ func State(x sio.IO, args []string, failures []cli.Note) cli.Answer {
 	}
 	st, err := ReadStatus(x)
 	if err != nil {
-		return cli.Fail(err.Error(), "check "+modelPath)
+		return unreadable(err, "check "+modelPath)
 	}
 	var a cli.Answer
 	if len(args) == 1 {
