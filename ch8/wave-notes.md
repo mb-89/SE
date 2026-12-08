@@ -6,3 +6,4 @@
 - C37 git: `Commit` adds every change (`add -A`); a settings commit takes other uncommitted files. `Commit` has no date or author, so "since <date>" (C33) is missing.
 - C39 harness: a hook event carries no cwd; an absolute `file_path` inside the repository cannot be checked yet (w1-C29).
 - `/se-config` with a bad set answers on stdout, exit 0 ("nothing changed"), as C33.e2 asks; C43 would make it a refusal. Align C33 error 2 with C43.
+- C37 lists a merge conflict error but no merge, checkout or fast-forward use. The w1-C37 worker adds them to the Go interface (fake, real, contract suite) for `se land` (C18). Change request: add the uses to C37.
