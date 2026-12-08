@@ -1,0 +1,93 @@
+// Package cli is E4's answer form (C43), the one form of every element's answer: a result on stdout with any
+// warnings, a refusal, or SE's own failure, each with one line of cause and remedy (Q5).
+package cli
+
+import (
+	"fmt"
+	"io"
+
+	sio "se/internal/io"
+)
+
+// Note is one line of cause and remedy.
+type Note struct{ Cause, Remedy string }
+
+func (n Note) line(kind string) string {
+	return "se: " + kind + ": " + n.Cause + "; remedy: " + n.Remedy
+}
+
+// Kind is the kind of an answer. Its exit code is in exits.
+type Kind int
+
+const (
+	Done     Kind = iota // the result, with any warnings: exit 0
+	Refusal              // a rule, a missing input, an unknown name: exit 2
+	Critical             // SE failed (F10): exit 1
+	NotBuilt             // the stand-in of a part not built yet (C43 use 6): exit 3
+)
+
+var exits = [...]int{Done: 0, Refusal: 2, Critical: 1, NotBuilt: 3}
+
+// Answer is what an element gives for one command.
+type Answer struct {
+	Kind     Kind
+	Result   string // Done: stdout
+	Warnings []Note // Done: stderr
+	Note     Note   // Refusal, Critical
+}
+
+// Result answers a command that works.
+func Result(s string) Answer { return Answer{Result: s} }
+
+// Refuse answers a refusal.
+func Refuse(cause, remedy string) Answer { return Answer{Kind: Refusal, Note: Note{cause, remedy}} }
+
+// Fail answers SE's own failure.
+func Fail(cause, remedy string) Answer { return Answer{Kind: Critical, Note: Note{cause, remedy}} }
+
+// Stub answers for a part that is not built yet.
+var Stub = Answer{Kind: NotBuilt}
+
+// Warn adds a warning to a result.
+func (a Answer) Warn(cause, remedy string) Answer {
+	a.Warnings = append(a.Warnings, Note{cause, remedy})
+	return a
+}
+
+// Write prints the answer of the command cmd and gives its exit code.
+func (a Answer) Write(cmd string, stdout, stderr io.Writer) int {
+	switch a.Kind {
+	case Done:
+		if a.Result != "" {
+			fmt.Fprintln(stdout, a.Result)
+		}
+		for _, w := range a.Warnings {
+			fmt.Fprintln(stderr, w.line("warning"))
+		}
+	case Refusal:
+		fmt.Fprintln(stderr, a.Note.line("refused"))
+	case Critical:
+		fmt.Fprintln(stderr, a.Note.line("critical"))
+	case NotBuilt:
+		fmt.Fprintln(stderr, "se: not implemented:", cmd)
+	}
+	return exits[a.Kind]
+}
+
+// Hook prints the answer to a hook event: a result or a refusal in the harness dialect's form (C39), with the same
+// line as on the command line; anything else as Write does.
+func (a Answer) Hook(h sio.Harness, cmd string, stdout, stderr io.Writer) int {
+	var ans sio.Answer
+	switch a.Kind {
+	case Done:
+		ans.Context = a.Result
+	case Refusal:
+		ans = sio.Answer{Refuse: true, Reason: "se: refused: " + a.Note.Cause, Remedy: a.Note.Remedy}
+	default:
+		return a.Write(cmd, stdout, stderr)
+	}
+	code, o, e := h.Answer(ans)
+	io.WriteString(stdout, o)
+	io.WriteString(stderr, e)
+	return code
+}
