@@ -246,7 +246,7 @@ func TestToolRuleSeverity(t *testing.T) {
 		"":                               "se-001 warning",
 		"rule.doc-003.level = \"error\"": "se-001 error",
 		"rule.doc-003.level = \"error\"\nrule.se-001.level = \"info\"": "se-001 info",
-		"rule.doc-003.on = false": "0 findings",
+		"rule.doc-003.on = false":                                      "0 findings",
 	} {
 		tree := files.NewFake(files.Rules{Owners: files.Default()})
 		g := git.NewFake(tree)

@@ -167,3 +167,34 @@ func TestStartLogsTheHarnessVersion(t *testing.T) {
 		t.Fatalf("op log %q", b)
 	}
 }
+
+// Finding 10 of the wave 2 review (C04: TOML 1.0): a set changes the one line of its key and keeps the comments,
+// the blank lines and the tables of the layer; inline tables and arrays over several lines are read as TOML reads
+// them.
+func TestSetKeepsTheLayout(t *testing.T) {
+	x, tree, g := project(t, "work")
+	toml := "format = \"settings/1\"\n# why: the team agreed\nlearn.retro_every = 10 # every ten\n\n" +
+		"[rule.tst-002]\n# warnings only for now\nlevel = \"warning\"\n"
+	_ = tree.Seed("se.toml", []byte(toml))
+	if _, err := g.CommitAll("hand\n\nSE-Setting: learn.retro_every=10", false); err != nil {
+		t.Fatal(err)
+	}
+	set := func(k, v string) {
+		t.Helper()
+		if a := Config(x, schema, []string{"set", k, v, "--project", "--reason", "r"}); a.Kind != cli.Done || len(a.Warnings) > 0 {
+			t.Fatalf("set %s: %+v", k, a)
+		}
+	}
+	set("learn.retro_every", "12")
+	set("rule.tst-002.level", "error")
+	set("rule.doc-003.on", "true")
+	want := "format = \"settings/1\"\n# why: the team agreed\nlearn.retro_every = 12 # every ten\nrule.doc-003.on = true\n\n" +
+		"[rule.tst-002]\n# warnings only for now\nlevel = \"error\"\n"
+	if b, _ := tree.Read("se.toml"); string(b) != want {
+		t.Fatalf("se.toml:\n%s", b)
+	}
+	keys := settings([]byte("rule = { tst-002 = { level = \"info\" }, doc-003.on = false }\nlist = [\n  \"a\",\n  \"b = c\",\n]\n"))
+	if keys["rule.tst-002.level"] != "info" || keys["rule.doc-003.on"] != "false" || len(keys) != 3 {
+		t.Fatalf("keys: %v", keys)
+	}
+}
