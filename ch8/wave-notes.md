@@ -35,3 +35,4 @@
 - `rule.<id>.level` takes info, warning, error: the person can lower se-003 and se-004, not set critical. The se-004 default stands for both severities unless the person sets one.
 - The Claude Code project folder name ignores Claude Code's shortening of very long paths and symbolic links.
 - C43.u4 now fails SE through a broken findings file (CR-6 E3 ripple); the critical finding cannot be kept then.
+- fix-F: "SE failed" is rule se-006 (a critical finding on the path "se <command>"; the same command working again closes it); C05 does not name it. Which rules a check tool serves is in no contract (Vale serves doc-003 here). `Harness.Version` reads `CLAUDE_CODE_VERSION`, seen in Claude Code's environment but not documented; Copilot gives none. With a broken findings file every command warns "findings not kept".
