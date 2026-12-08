@@ -26,3 +26,18 @@
   programs with target forms, and `se` itself for `se config set`) and the Write and Edit tools: add the target
   reading there. A hook event carries no cwd and the files module refuses absolute paths in the repository, so an
   absolute `file_path` cannot be checked yet (I/O module change). `cli.Answer.Hook` now passes warnings as context.
+
+## w1-C04 with w1-C33 (settings; the person's /se-config)
+- Built: the key schema in `state` (E2): each element declares the keys it reads with their defaults (`Settings`
+  maps in checks, learn, delegate; `app` init hands them to `state.Declare`); the value type comes from the default,
+  the string values from `choices` (level, manual). `state.Setting(x, chat, key)` gives `Value{value, scope}`; chat
+  "" is the release read (Q9). It is registered as the call `E2.setting`. A layer counts only when the file is as
+  `se config` wrote it (`learn.Logged`: the last op-log line with `<path> sha256=<hex>`) or, for se.toml, as at
+  HEAD; else the layer is skipped and the error wraps `api.ErrNotImplemented` (the critical finding is C04 error 4).
+  `state.Config` (`se config show|set`), `state.Typed` (UserPromptExpansion `se-config`, words split by
+  `cli.Fields`, never shell; a refusal there answers "nothing changed" with the cause on stdout), `state.Start`
+  (session start: project settings off default with the `SE-Reason` trailer of the commit that set them). The
+  guard refuses `se config set` (rule C04) with `state.PersonOnly`.
+- Next worker: `state.Start` answers "not built" when it has nothing to list (C25 mode, state and next step are
+  not built). The critical finding of a layer changed outside `se config` needs E6's report_finding (C05).
+  `/se-config reset` is not built. se.toml is rewritten flat (dotted keys, sorted): comments are lost.
