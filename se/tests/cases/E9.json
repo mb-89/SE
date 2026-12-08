@@ -154,11 +154,11 @@
   "want": {
    "exit": 0,
    "stdout_contains": [
-    "retro"
+    "retro is due"
    ]
   },
   "status": "ready",
-  "note": "Two landings with retro_every 2: the session start names the due retro."
+  "note": "Two landings with retro_every 2: the session start names the due retro. The sentence is assumed from the E9 design line \"a retro is due\"; the word retro alone also matches learn.retro_every in the settings line."
  },
  {
   "id": "E9.b7",

@@ -91,14 +91,52 @@
   "level": "contract",
   "reqs": [],
   "needs": [
-   "E10"
+   "E10",
+   "E8",
+   "E2",
+   "E4",
+   "E6",
+   "E7"
   ],
-  "kind": "api",
-  "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "kind": "cli",
+  "wave": 2,
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "chat": {
+     "id": "c1",
+     "set": {
+      "rule.tst-002.level": "warning",
+      "rule.doc-003.on": false
+     }
+    }
+   },
+   {
+    "sh": "git checkout -q -b work"
+   },
+   {
+    "file": {
+     "path": "notes/a.md",
+     "text": "A note.\n"
+    }
+   },
+   {
+    "commit": "work: add a note"
+   }
+  ],
+  "run": {
+   "cmd": "se land"
+  },
+  "want": {
+   "git_log_contains": [
+    "SE-Chat-Setting: rule.doc-003.on=false\n",
+    "SE-Chat-Setting: rule.tst-002.level=warning\n"
+   ]
+  },
+  "status": "ready",
+  "note": "Seen from se: two chat settings in force give two SE-Chat-Setting trailers, one per line (a key may repeat). Their order is not checked. The paths half (only the named paths are committed) is E2.a1. The I/O half is the C37 suite case \"commit with trailers, then log\" (se/internal/io/git/contract_test.go); finding: Commit takes a map of trailers and no paths yet (CR-5 D1, D8). git_log_contains reads HEAD; assumes HEAD shows the landing commit after se land."
  },
  {
   "id": "C37.u7",
@@ -110,11 +148,12 @@
    "E10"
   ],
   "kind": "api",
-  "wave": null,
+  "wave": 5,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Checked by the C37 git contract suite (se/internal/io/git/contract_test.go, case \"commit with trailers, then log\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it. Finding: a Commit has no date or author yet (CR-5 D12); the suite case must check them. Seen from se: the \"since <date>\" of C33.u4."
  },
  {
   "id": "C37.u8",
@@ -123,14 +162,52 @@
   "level": "contract",
   "reqs": [],
   "needs": [
-   "E10"
+   "E10",
+   "E8",
+   "E2",
+   "E4",
+   "E6",
+   "E7"
   ],
-  "kind": "api",
-  "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "kind": "cli",
+  "wave": 2,
+  "setup": [
+   {
+    "se_project": "master"
+   },
+   {
+    "sh": "git checkout -q -b work"
+   },
+   {
+    "file": {
+     "path": "notes/a.md",
+     "text": "A note.\n"
+    }
+   },
+   {
+    "commit": "work: add a note"
+   },
+   {
+    "env": {
+     "GIT_CONFIG_GLOBAL": "/dev/null"
+    }
+   }
+  ],
+  "run": {
+   "cmd": "se land"
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "landed ",
+    " on master"
+   ],
+   "git_log_contains": [
+    "SE-Landing: "
+   ]
+  },
+  "status": "ready",
+  "note": "Seen from se: no origin/HEAD and no init.defaultBranch, and master is the one of main and master that exists, so the landing goes to master. GIT_CONFIG_GLOBAL=/dev/null keeps a machine's own init.defaultBranch out of real mode. The origin/HEAD and init.defaultBranch rules and the remote half are for the C37 suite (se/internal/io/git/contract_test.go); finding: the Git interface has no default_branch yet (CR-5 D7). git_log_contains reads HEAD; assumes HEAD shows the landing commit after se land."
  },
  {
   "id": "C37.u9",
@@ -142,11 +219,12 @@
    "E10"
   ],
   "kind": "api",
-  "wave": null,
+  "wave": 5,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Checked by the C37 git contract suite (se/internal/io/git/contract_test.go, cases \"land: merge on a detached main, then fast-forward\", \"a merge conflict gives the conflicting paths and changes nothing\" and \"remotes\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it. Seen from se: the landings C18.u1, C18.e1 and C37.e2."
  },
  {
   "id": "C37.u10",
@@ -158,11 +236,12 @@
    "E10"
   ],
   "kind": "api",
-  "wave": null,
+  "wave": 5,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Checked by the C37 git contract suite (se/internal/io/git/contract_test.go, case \"untracked files; the local paths of C41 count as ignored with no .gitignore\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it. Seen from se: a checkpoint with .se/ files and no .gitignore (E2.a1)."
  },
  {
   "id": "C37.u11",

@@ -43,12 +43,34 @@
   "needs": [
    "E9"
   ],
-  "kind": "cli",
-  "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "kind": "api",
+  "wave": 2,
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "chat": {
+     "id": "c1",
+     "set": {
+      "rule.tst-002.level": "warning"
+     }
+    }
+   }
+  ],
+  "run": {
+   "call": "E9.logged",
+   "args": {
+    "path": ".se/sessions/c1.toml"
+   }
+  },
+  "want": {
+   "result": {
+    "sha256": "3fcfe98d05b30964846f1f43951be60609ff4545e69d692df141ffb5cfecc304"
+   }
+  },
+  "status": "ready",
+  "note": "The chat step logs the chat file as /se-config does, with the sha256 of its text (rule.tst-002.level = \"warning\"). The chat file stands in for se.toml: the hash of a se.toml that se config writes is not known to the table. Call name E9.logged, argument path and result field sha256 are assumed. The \"none\" half is not checked."
  },
  {
   "id": "C06.e1",

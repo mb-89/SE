@@ -35,6 +35,9 @@
     "se_project": {}
    },
    {
+    "sh": "git checkout -q -b work"
+   },
+   {
     "file": {
      "path": "ch6/goals.md",
      "text": "# Goals\n"
@@ -64,7 +67,7 @@
    ]
   },
   "status": "ready",
-  "note": "Assumes the process model of the E2 evidence sketch (kickoff, then 6.1 that owns ch6/contracts.json); no contract fixes the real model. Hash and file count not checked."
+  "note": "Assumes the process model of the E2 evidence sketch (kickoff, then 6.1 that owns ch6/contracts.json); no contract fixes the real model. Hash and file count not checked. A work branch: SE refuses a checkpoint or a project setting on the default branch (C02 error 4)."
  },
  {
   "id": "C02.e1",
@@ -81,6 +84,9 @@
   "setup": [
    {
     "se_project": {}
+   },
+   {
+    "sh": "git checkout -q -b work"
    },
    {
     "file": {
@@ -101,7 +107,7 @@
    ]
   },
   "status": "ready",
-  "note": "Assumes the process model of the E2 evidence sketch (kickoff, then 6.1 that owns ch6/contracts.json); no contract fixes the real model. Refusal assumed on stderr."
+  "note": "Assumes the process model of the E2 evidence sketch (kickoff, then 6.1 that owns ch6/contracts.json); no contract fixes the real model. Refusal assumed on stderr. A work branch: SE refuses a checkpoint or a project setting on the default branch (C02 error 4)."
  },
  {
   "id": "C02.e2",
@@ -122,6 +128,9 @@
     "repo": "main"
    },
    {
+    "sh": "git checkout -q -b work"
+   },
+   {
     "file": {
      "path": "ch6/contracts.json",
      "text": "{}\n"
@@ -137,7 +146,7 @@
    ]
   },
   "status": "ready",
-  "note": "Refusal assumed on stderr."
+  "note": "Refusal assumed on stderr. A work branch: SE refuses a checkpoint or a project setting on the default branch (C02 error 4)."
  },
  {
   "id": "C02.e3",
@@ -154,6 +163,9 @@
   "setup": [
    {
     "se_project": {}
+   },
+   {
+    "sh": "git checkout -q -b work"
    },
    {
     "file": {
@@ -187,24 +199,51 @@
    ]
   },
   "status": "ready",
-  "note": "Assumes the process model of the E2 evidence sketch (kickoff, then 6.1 that owns ch6/contracts.json); no contract fixes the real model. Owner named as E3 (the design owns docs/decisions/ there); Text not fixed by the contract: the case checks a fragment."
+  "note": "Assumes the process model of the E2 evidence sketch (kickoff, then 6.1 that owns ch6/contracts.json); no contract fixes the real model. Owner named as E3 (the design owns docs/decisions/ there); Text not fixed by the contract: the case checks a fragment. A work branch: SE refuses a checkpoint or a project setting on the default branch (C02 error 4)."
  },
  {
   "id": "C02.e4",
   "source": "C02 error 4",
   "text": "A checkpoint or a project setting on the default branch -> refused: \"main is the default branch; only se land writes it\"; remedy: switch to a work branch. The one exception is the first commit of a new project (`se new`, a repository with no commits) (CR-5)",
   "level": "contract",
-  "reqs": [
-   "F4"
-  ],
+  "reqs": [],
   "needs": [
-   "E2"
+   "E2",
+   "E4"
   ],
   "kind": "cli",
-  "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "wave": 2,
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "ch6/goals.md",
+     "text": "# Goals\n"
+    }
+   },
+   {
+    "commit": "kickoff\n\nSE-Step: kickoff\nSE-Version: 7.2.0"
+   },
+   {
+    "file": {
+     "path": "ch6/contracts.json",
+     "text": "{}\n"
+    }
+   }
+  ],
+  "run": {
+   "cmd": "se checkpoint --step 6.1"
+  },
+  "want": {
+   "exit": 2,
+   "stderr_contains": [
+    "se: refused: main is the default branch; only se land writes it",
+    "; remedy: "
+   ]
+  },
+  "status": "ready",
+  "note": "The project has commits, so the exception for the first commit of a new project does not apply (that half is E2.b14). The project-setting half (/se-config set ... --project on main) is not checked here: no want key reads an unchanged se.toml. Assumes the process model of the E2 evidence sketch (kickoff, then 6.1 that owns ch6/contracts.json); no contract fixes the real model."
  }
 ]

@@ -172,14 +172,42 @@
    "Q5"
   ],
   "needs": [
-   "E4"
+   "E4",
+   "E8",
+   "E10"
   ],
-  "kind": "api",
-  "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "kind": "cli",
+  "wave": 2,
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git init -q --bare .git/remote.git && printf '#!/bin/sh\\nexit 1\\n' > .git/remote.git/hooks/pre-receive && chmod +x .git/remote.git/hooks/pre-receive && git remote add origin .git/remote.git"
+   },
+   {
+    "sh": "git checkout -q -b work"
+   },
+   {
+    "file": {
+     "path": "notes/a.md",
+     "text": "A note.\n"
+    }
+   },
+   {
+    "commit": "work: add a note"
+   }
+  ],
+  "run": {
+   "cmd": "se land"
+  },
+  "want": {
+   "stderr_contains": [
+    "(pre-receive hook declined); remedy: "
+   ]
+  },
+  "status": "ready",
+  "note": "Seen from se: git's refused push has several lines (To <url>, the rejected ref, error: failed to push some refs). The answer keeps the meaningful line, so the remedy follows it on the same line. The answer kind (refusal, or the warning of C18 error 5) is not checked."
  },
  {
   "id": "C43.u6",

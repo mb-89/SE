@@ -129,11 +129,12 @@
    "E10"
   ],
   "kind": "hook",
-  "wave": null,
+  "wave": 5,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Two halves. The C39 harness contract suite (se/internal/io/harness/contract_test.go), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it. Finding: the Harness interface has no caller() yet and the suite has no case (CR-5 D5); the case to add: SE_CHAT_ID set gives the chat and by agent, unset gives by person. Demonstration in a real Claude Code chat: the SessionStart hook writes SE_CHAT_ID to CLAUDE_ENV_FILE, and a shell call of the agent carries it. The env file belongs to the harness, outside the repository, so no want key can read it. Copilot waits for wave 0."
  },
  {
   "id": "C39.u6",
@@ -145,11 +146,12 @@
    "E10"
   ],
   "kind": "api",
-  "wave": null,
+  "wave": 5,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Checked by the C39 harness contract suite (se/internal/io/harness/contract_test.go), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it. Finding: the Harness interface has no spawn_depth() yet and the suite has no case (CR-5 D6); the case to add: 3 from CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH=3, 1 when unset (Claude Code), 4 by default (Copilot). Seen from se: C20.e1 (depth 1) and C20.e2 (not set)."
  },
  {
   "id": "C39.u7",
@@ -161,11 +163,12 @@
    "E10"
   ],
   "kind": "api",
-  "wave": null,
+  "wave": 5,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Checked by the C39 harness contract suite (se/internal/io/harness/contract_test.go, on the recorded events in se/tests/events/claude, which carry cwd), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it. Finding: an Event has no cwd yet (CR-5 D13). Not ready from se: a case would name an absolute file_path under the event's cwd, and the table cannot name the real-mode temp folder."
  },
  {
   "id": "C39.u8",

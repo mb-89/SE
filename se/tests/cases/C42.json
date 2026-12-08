@@ -112,11 +112,28 @@
    "E2"
   ],
   "kind": "api",
-  "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "wave": 2,
+  "setup": [
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "call": "E2.step",
+   "args": {
+    "id": "6.1"
+   }
+  },
+  "want": {
+   "result": {
+    "name": "Interfaces",
+    "owns": [
+     "ch6/contracts.json"
+    ]
+   }
+  },
+  "status": "ready",
+  "note": "The project has no process/model.toml. Assumes the model of the installation has step 6.1 as C42 use 1 shows it. Call name E2.step and argument id are assumed, as in C42.u1."
  },
  {
   "id": "C42.e1",
@@ -300,6 +317,9 @@
     "se_project": {}
    },
    {
+    "sh": "git checkout -q -b work"
+   },
+   {
     "file": {
      "path": "process/model.toml",
      "text": "format = \"process/1\"\n\n[[step]]\nid = \"6.1\"\nname = \"Interfaces\"\ninputs = []\nowns = [\"ch6/contracts.json\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"6.2\"\nname = \"Designs\"\ninputs = [\"6.1\"]\nowns = [\"ch6/designs.json\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n"
@@ -338,6 +358,6 @@
    ]
   },
   "status": "ready",
-  "note": "The squash left 6.1's output without its trailer; the person marks the step, and the empty checkpoint carries the trailer. git_log_contains reads HEAD. Assumes SE reads the project's process/model.toml (C41: committed, process/1) and one [[step]] table per step with the fields of C42 use 1; the contract names the fields, not the TOML layout."
+  "note": "The squash left 6.1's output without its trailer; the person marks the step, and the empty checkpoint carries the trailer. git_log_contains reads HEAD. Assumes SE reads the project's process/model.toml (C41: committed, process/1) and one [[step]] table per step with the fields of C42 use 1; the contract names the fields, not the TOML layout. A work branch: SE refuses a checkpoint or a project setting on the default branch (C02 error 4)."
  }
 ]
