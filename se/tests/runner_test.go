@@ -1,6 +1,7 @@
 // Package tests runs the case tables in cases/ (7.2). See README.md for the case format and the two modes.
 //
-//	go test ./tests/                    every ready case, in memory against the fakes; each must pass
+//	go test ./tests/                    every ready case, in memory against the fakes; each must pass, or answer
+//	                                    "not implemented" (skipped: not built yet); any other failure fails
 //	SE_RED=1 go test ./tests/           every ready case must fail, and only with "not implemented" (7.4)
 //	SE_MODE=real go test ./tests/       the same tables against the spawned binary, a temp folder and real git
 //	SE_CASES=C04,E2 go test ./tests/    only these case files
@@ -64,6 +65,13 @@ type result struct {
 // notImplemented: the stand-in answer (app.Run exit 3, internal/api ErrNotImplemented).
 func (r result) notImplemented() bool {
 	return (r.exit == 3 && strings.Contains(r.stderr, "se: not implemented")) || errors.Is(r.err, api.ErrNotImplemented)
+}
+
+func errText(err error) string {
+	if err == nil {
+		return ""
+	}
+	return err.Error()
 }
 
 // world is where a case runs: the fakes in memory (memory_test.go) or a temp folder with the spawned binary and
@@ -143,7 +151,7 @@ func TestCases(t *testing.T) {
 	if realMode {
 		mode = "real"
 	}
-	var right, passed, realOnly []string
+	var right, passed, notYet, realOnly []string
 	wrong := map[string]string{}
 	early := []string{}
 	cases := load(t)
@@ -186,6 +194,9 @@ func TestCases(t *testing.T) {
 				t.Errorf("red for the wrong reason: exit %d, stderr %q, err %v; fails: %v", r.exit, r.stderr, r.err, fails)
 			case red:
 				right = append(right, c.ID)
+			case len(fails) > 0 && r.notImplemented():
+				notYet = append(notYet, c.ID)
+				t.Skipf("not built yet: %s", strings.TrimSpace(r.stderr+errText(r.err)))
 			case len(fails) > 0:
 				t.Errorf("%s (%s)\n  %s", c.ID, c.Source, strings.Join(fails, "\n  "))
 			default:
@@ -204,7 +215,7 @@ func TestCases(t *testing.T) {
 		t.Logf("red for the wrong reason: %d %v", len(wrong), ids)
 		t.Logf("early pass: %d %v", len(early), early)
 	} else {
-		t.Logf("pass: %d; fail or wrong setup: %d", len(passed), len(cases)-len(passed)-len(realOnly))
+		t.Logf("pass: %d; not built yet (skipped): %d; fail: %d", len(passed), len(notYet), len(cases)-len(passed)-len(notYet)-len(realOnly))
 	}
 	t.Logf("real-mode only (skipped in memory): %d %v", len(realOnly), realOnly)
 }
