@@ -33,9 +33,9 @@ G = '''
 Passes when, each with its evidence:
 - Every step has its inputs and its outputs. 6.1: in `ch6/iface-list.json` (from ch4 and ch5), out `ch6/contracts.json`. 6.2: in the pages, out `ch6/designs.json`, `ch6/pages/`, `ch6/evidence/`. Ok.
 - Each flow that crosses an element edge, and each shared store, has one contract and one owner; both sides agree: `iface.py check`, 0 errors. Ok.
-- Each element has a design with what it owns, its constraints and what it does not do: `check62.py`, 0 errors; 32 owned paths, none twice. Ok.
+- Each element has a design with what it owns, its constraints and what it does not do: `check62.py`, 0 errors; 33 owned paths, none twice. Ok.
 - Each element with a decision that is expensive to change has principle, behaviour, alternatives and evidence: 5 full designs (E2, E4, E6, E8, E9), each with a sketch run twice. Ok.
-- Each allocated requirement is in a design, and the budgets add up: `check62.py`, 0 errors; one named gap, F20. Ok, with the gap open.
+- Each allocated requirement is in a design, and the budgets add up: `check62.py`, 0 errors; two named gaps, F20 and Q6 (Q6 named at Gate 6). Ok, with the gaps open.
 - `tools/trace.py`: 0 gaps (61 requirements, 36 functions, 131 options). Ok.
 
 Open points for the reviewer:

@@ -1,5 +1,5 @@
-empty     no commits
+empty     {'done': [], 'open': None, 'next': 'kickoff', 'ready': ['kickoff', 'notes']}
 kickoff   {'done': ['kickoff'], 'open': None, 'next': '6.1', 'ready': ['6.1', 'notes']}
 6.1 done  {'done': ['6.1', 'kickoff'], 'open': None, 'next': '6.2', 'ready': ['6.2', 'notes']}
 crash in 6.2 (file left, no commit): {'done': ['6.1', 'kickoff'], 'open': '6.2', 'next': '6.2', 'ready': ['6.2', 'notes']}
-after 300 more commits: 0.012 s for state (budget 5 s)
+after 300 more commits: 0.014 s for state (budget 5 s)
