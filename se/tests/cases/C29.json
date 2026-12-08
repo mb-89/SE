@@ -286,6 +286,64 @@
   "note": "Partly underspecified: the guard's refusals have no rule id (C29 use 2 names A8, a RAID id), and the op log line form is not fixed; the case checks only that the refusal is logged (result refused, C06). The rule part is E6.b11, with a landing refused by rule tst-002."
  },
  {
+  "id": "C29.a1",
+  "source": "C29 use 6 (CR-6 E10)",
+  "text": "After a Write tool call with an absolute file_path inside the repository (as Claude Code sends it): findings on the changed file, passed to the agent",
+  "level": "contract",
+  "reqs": [
+   "F10"
+  ],
+  "needs": [
+   "E6",
+   "E2",
+   "E4",
+   "E10"
+  ],
+  "kind": "hook",
+  "wave": 3,
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "ch6/contracts.json",
+     "text": "{\n \"contracts\": {\n  \"C12\": {\n   \"name\": \"Machine performance factor\",\n   \"owner\": \"E1 Installer\",\n   \"users\": [],\n   \"uses\": [],\n   \"errors\": []\n  }\n }\n}\n"
+    }
+   }
+  ],
+  "run": {
+   "hook": "PostToolUse",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "PostToolUse",
+    "tool_name": "Write",
+    "tool_input": {
+     "file_path": "{root}/ch6/contracts.json",
+     "content": "{\n \"contracts\": {\n  \"C12\": {\n   \"name\": \"Machine performance factor\",\n   \"owner\": \"E1 Installer\",\n   \"users\": [],\n   \"uses\": [],\n   \"errors\": []\n  }\n }\n}\n"
+    },
+    "tool_response": {
+     "filePath": "{root}/ch6/contracts.json",
+     "success": true
+    },
+    "tool_use_id": "toolu_test"
+   }
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "\"hookSpecificOutput\"",
+    "\"additionalContext\"",
+    "\"PostToolUse\"",
+    "des-004",
+    "remedy"
+   ]
+  },
+  "status": "ready",
+  "added": true,
+  "note": "C29.u6 with the path form of the real harness (review w2 finding 2: After passes the absolute path to the check unchanged and answers nothing). file_path is absolute, as Claude Code sends it: {root} stands for the case's folder (the event's cwd). The runner does not replace {root} yet (CR-6 E10); until it does, the path is not inside the repository. In real mode the case folder is inside the system temp folder, which the files module opens to every element, so with {root} replaced the read works there by chance; in memory it does not. C43.a1 does not depend on it."
+ },
+ {
   "id": "C29.e1",
   "source": "C29 error 1",
   "text": "Payload in an unknown dialect -> allow and log \"unknown hook payload\" (a guard that blocks all work is worse)",

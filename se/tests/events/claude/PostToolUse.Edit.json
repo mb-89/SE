@@ -1,0 +1,27 @@
+{
+ "session_id": "7c1e0d52-3b8a-4f6e-9a21-5d4c8e2f1b37",
+ "transcript_path": "/home/user/.claude/projects/-work-proj/7c1e0d52-3b8a-4f6e-9a21-5d4c8e2f1b37.jsonl",
+ "cwd": "/work/proj",
+ "prompt_id": "5e3b8d27-1c4f-4a96-b8e0-7d2a6c9f4e15",
+ "permission_mode": "default",
+ "effort": {
+  "level": "medium"
+ },
+ "hook_event_name": "PostToolUse",
+ "tool_name": "Edit",
+ "tool_input": {
+  "file_path": "/work/proj/docs/notes.md",
+  "old_string": "A first note.",
+  "new_string": "A second note.",
+  "replace_all": false
+ },
+ "tool_response": {
+  "filePath": "/work/proj/docs/notes.md",
+  "oldString": "A first note.",
+  "newString": "A second note.",
+  "replaceAll": false,
+  "userModified": false
+ },
+ "tool_use_id": "toolu_01Ed1tExamp1eB7xQw4Lm9Np",
+ "_note": "Not recorded from a live session: made in wave 3 (CR-6 E10) from the Claude Code hooks reference (https://docs.claude.com/en/docs/claude-code/hooks, PostToolUse input: tool_input.file_path absolute, tool_response, transcript_path, cwd) and the fields of PreToolUse.Bash.json in this folder. Replace it with a recording from the person's machine (wave 0 method)."
+}

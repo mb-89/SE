@@ -98,7 +98,7 @@
   "run": null,
   "want": {},
   "status": "manual",
-  "note": "Checked by the C39 harness contract suite (se/internal/io/harness/contract_test.go, case \"transcript\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it. The runner has no setup step that gives a chat a transcript, so the users (C04.e5, E9) cannot be seen from se in memory."
+  "note": "Checked by the C39 harness contract suite (se/internal/io/harness/contract_test.go, case \"transcript\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it. The runner has no setup step that gives a chat a transcript, so the users (C04.e7, E9) cannot be seen from se in memory."
  },
  {
   "id": "C39.u4",
@@ -146,11 +146,12 @@
    "E10"
   ],
   "kind": "api",
-  "wave": null,
+  "wave": 5,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Checked by the C39 harness contract suite (se/internal/io/harness/contract_test.go), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it. Finding: the Harness interface has no transcripts(since) yet and the suite has no case (CR-6 E9); the cases to add: two transcripts in the harness project folder of the repository, one older than since, give only the newer; with an event, the folder of its transcript_path is read. Seen from se: C31.e2 (needs the runner's transcript step)."
  },
  {
   "id": "C39.u7",

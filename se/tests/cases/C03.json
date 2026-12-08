@@ -97,22 +97,53 @@
   "source": "C03 use 3",
   "text": "se state --json with two open steps  ->  \"open\": [\"6.1\", \"6.2\"]: a list whenever more than one step is open (CR-6)",
   "level": "contract",
-  "reqs": [
-   "F7"
-  ],
+  "reqs": [],
   "needs": [
-   "E2"
+   "E2",
+   "E4"
   ],
   "kind": "cli",
-  "wave": null,
-  "setup": [],
-  "run": "se state --json with two open steps",
+  "wave": 3,
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "ch6/goals.md",
+     "text": "# Goals\n"
+    }
+   },
+   {
+    "commit": "kickoff\n\nSE-Step: kickoff\nSE-Version: 7.2.0"
+   },
+   {
+    "file": {
+     "path": "ch6/contracts.json",
+     "text": "{}\n"
+    }
+   },
+   {
+    "file": {
+     "path": "ch6/designs/E1.md",
+     "text": "# E1\n"
+    }
+   }
+  ],
+  "run": {
+   "cmd": "se state --json"
+  },
   "want": {
+   "exit": 0,
    "stdout_contains": [
-    "open\": [\"6.1\", \"6.2\"]: a list whenever more than one step is open (CR-6)"
+    "\"open\":[\"6.1\",\"6.2\"]"
+   ],
+   "stdout_not_contains": [
+    "6.1, 6.2"
    ]
   },
-  "status": "draft"
+  "status": "ready",
+  "note": "Two steps are open: 6.1 (ch6/contracts.json) and 6.2 (ch6/designs/) have changed owned files after the last checkpoint. Assumes the process model of the E2 evidence sketch (kickoff, 6.1 owns ch6/contracts.json, 6.2 owns ch6/designs/). Assumes compact JSON with no spaces, as Go's encoding/json writes it (C03.u2 checks fragments); the old form, one string \"6.1, 6.2\", must be gone."
  },
  {
   "id": "C03.e1",

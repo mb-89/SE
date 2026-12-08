@@ -251,6 +251,68 @@
   "note": "The Claude Code half: exit 2 and the C43 line on stderr, with the text of C29 use 2. The findings half after a tool call is C29.u6; the Copilot deny answer waits for wave 0 on the person's machine."
  },
  {
+  "id": "C43.a1",
+  "source": "C43 use 6 (CR-6 E10)",
+  "text": "After an Edit tool call with an absolute file_path inside the repository: the findings go to the agent as additional context",
+  "level": "contract",
+  "reqs": [
+   "Q5"
+  ],
+  "needs": [
+   "E6",
+   "E2",
+   "E4",
+   "E10"
+  ],
+  "kind": "hook",
+  "wave": 3,
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "docs/changes/c1.md",
+     "text": "# Change 1\n\nNew text.\n"
+    }
+   }
+  ],
+  "run": {
+   "hook": "PostToolUse",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "PostToolUse",
+    "tool_name": "Edit",
+    "tool_input": {
+     "file_path": "{root}/docs/changes/c1.md",
+     "old_string": "Old text.",
+     "new_string": "New text.",
+     "replace_all": false
+    },
+    "tool_response": {
+     "filePath": "{root}/docs/changes/c1.md",
+     "oldString": "Old text.",
+     "newString": "New text.",
+     "replaceAll": false,
+     "userModified": false
+    },
+    "tool_use_id": "toolu_test"
+   }
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "\"hookSpecificOutput\"",
+    "\"additionalContext\"",
+    "se-002",
+    "remedy: "
+   ]
+  },
+  "status": "ready",
+  "added": true,
+  "note": "A change file (C41: change/1) with no format line gives se-002 (error, CR-6 E3) with its remedy, in the Claude Code form for a tool event (C43 use 6). file_path is absolute, as Claude Code sends it: {root} stands for the case's folder (the event's cwd). The runner does not replace {root} yet (CR-6 E10); until it does, the path is not inside the repository."
+ },
+ {
   "id": "C43.u7",
   "source": "C43 use 7",
   "text": "The stand-in before the build: \"se: not implemented: <command>\", exit 3 (chapter 7)",

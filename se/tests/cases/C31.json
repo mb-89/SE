@@ -131,13 +131,46 @@
    "F22"
   ],
   "needs": [
-   "E9"
+   "E9",
+   "E10",
+   "E4"
   ],
-  "kind": "api",
-  "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "kind": "cli",
+  "wave": 5,
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "fake": "claude"
+   },
+   {
+    "transcript": {
+     "chat": "c1",
+     "lines": [
+      "{\"type\":\"user\",\"sessionId\":\"c1\",\"timestamp\":\"2026-12-08T10:00:00Z\",\"message\":{\"role\":\"user\",\"content\":\"se check ch6/contracts.json\"}}"
+     ]
+    }
+   },
+   {
+    "transcript": {
+     "chat": "c2",
+     "lines": [
+      "{\"type\":\"user\",\"sessionId\":\"c2\",\"timestamp\":\"2026-12-08T11:00:00Z\",\"message\":{\"role\":\"user\",\"content\":\"se land\"}}"
+     ]
+    }
+   }
+  ],
+  "run": {
+   "cmd": "se retro"
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "retro "
+   ]
+  },
+  "status": "manual",
+  "note": "Not ready: the runner has no transcript step (the step in setup is the one it needs). The person runs se retro (no chat of its own); two chats of the project have transcripts; the retro must read both and not answer \"no session log\". Claude Code keeps them as <home>/.claude/projects/<repository path, / and . as ->/<chat>.jsonl, the folder of each event's transcript_path (C39 use 6). The runner needs: real mode, HOME set to a folder in the case's temp folder (outside the repository) and the file written there; in memory, the harness fake's transcripts filled (Transcripts and transcripts(since)). Ready, wave 3, once that step exists. Until the retro report is built, a run that gets past the transcripts answers \"not implemented\"."
  }
 ]

@@ -284,7 +284,7 @@
    }
   },
   "status": "ready",
-  "note": "A compaction keeps the chat id (A14 holds in wave 0); a machine restart is C04.e5, a new chat is UC5.v1. Result fields value and scope are assumed: the contract gives a pair."
+  "note": "A compaction keeps the chat id (A14 holds in wave 0); a machine restart is C04.e7, a new chat is UC5.v1. Result fields value and scope are assumed: the contract gives a pair."
  },
  {
   "id": "E2.b8",

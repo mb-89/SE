@@ -119,21 +119,59 @@
   "source": "C05 use 3",
   "text": "resolve_finding(rule=\"tst-002\", path=\"x/y.py\")  ->  closed; a checker closes its own finding when the cause is gone (CR-6)",
   "level": "contract",
-  "reqs": [
-   "F27",
-   "F38",
-   "F39",
-   "F8"
-  ],
+  "reqs": [],
   "needs": [
-   "E6"
+   "E6",
+   "E4"
   ],
   "kind": "api",
-  "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "wave": 3,
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "x/y.py",
+     "text": "def f():\n    return 1\n"
+    }
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "call": "E6.report_finding",
+     "args": {
+      "rule": "tst-002",
+      "path": "x/y.py",
+      "line": 12,
+      "severity": "error",
+      "remedy": "add a test for f"
+     }
+    },
+    {
+     "call": "E6.resolve_finding",
+     "args": {
+      "rule": "tst-002",
+      "path": "x/y.py"
+     }
+    },
+    {
+     "cmd": "se findings --open"
+    }
+   ]
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "0 open"
+   ],
+   "stdout_not_contains": [
+    "tst-002"
+   ]
+  },
+  "status": "ready",
+  "note": "The finding is reported through C05 use 1, then closed by its own checker. Call name E6.resolve_finding and its arguments as in the contract example; seen through se findings --open (C05 use 2)."
  },
  {
   "id": "C05.e1",
