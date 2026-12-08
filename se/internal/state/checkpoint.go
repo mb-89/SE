@@ -8,6 +8,7 @@ import (
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/files"
+	"se/internal/io/git"
 )
 
 // Version is the SE version that the `SE-Version:` trailer records (F18).
@@ -22,8 +23,8 @@ func Checkpoint(x sio.IO, args []string) cli.Answer {
 	if Mode(x.Files) != "SE" {
 		return cli.Refuse("foreign project: SE does not commit here", "commit with git; se new <name> starts an SE project")
 	}
-	if cause, ok := onDefault(x.Git); ok {
-		return cli.Refuse(cause, "switch to a work branch (git checkout -b <name>), then se checkpoint --step "+args[1])
+	if cause, fix, ok := onDefault(x.Git); ok {
+		return cli.Refuse(cause, fix+", then se checkpoint --step "+args[1])
 	}
 	model, err := Model(x.Files)
 	if err != nil {
@@ -62,21 +63,28 @@ func Checkpoint(x sio.IO, args []string) cli.Answer {
 	return cli.Result(fmt.Sprintf("committed %.6s: step %s (%s)", id, step.ID, n))
 }
 
-// onDefault gives the cause of the refusal of an E2 commit on the default branch (C02 error 4): only E8 writes it.
-// The one exception is the first commit of a new project, in a repository with no commits.
-func onDefault(g sio.Git) (string, bool) {
+// onDefault gives the cause of the refusal of an E2 commit that is not on a work branch (C02 error 4): only E8
+// writes the default branch. A commit with no branch checked out, or with no default branch known, is refused as
+// well, as the landing refuses it. The one exception is the first commit of a new project, in a repository with no
+// commits; with no repository the commit answers.
+// The fix is the first half of the remedy.
+func onDefault(g sio.Git) (cause, fix string, ok bool) {
+	const work = "switch to a work branch (git checkout -b <name>)"
+	if _, err := g.Log("HEAD"); err != nil {
+		return "", "", false // no commit yet, or no repository
+	}
 	cur, err := g.Branch()
 	if err != nil {
-		return "", false // no branch checked out, or no repository: the commit answers
+		return "no branch is checked out (" + git.Line(err) + ")", work, true
 	}
 	def, _, err := g.DefaultBranch()
-	if err != nil || cur != def {
-		return "", false
+	switch {
+	case err != nil:
+		return git.Line(err), "name it with git config init.defaultBranch <branch>", true
+	case cur == def:
+		return def + " is the default branch; only se land writes it", work, true
 	}
-	if _, err := g.Log("HEAD"); err != nil {
-		return "", false // no commit yet
-	}
-	return def + " is the default branch; only se land writes it", true
+	return "", "", false
 }
 
 // ownerOf names the step or the element that owns p.
@@ -102,8 +110,8 @@ func StepCmd(x sio.IO, args []string) cli.Answer {
 	if Mode(x.Files) != "SE" {
 		return cli.Refuse("foreign project: SE does not commit here", "commit with git; se new <name> starts an SE project")
 	}
-	if cause, ok := onDefault(x.Git); ok {
-		return cli.Refuse(cause, "switch to a work branch (git checkout -b <name>), then se step done "+id+" --reason <why>")
+	if cause, fix, ok := onDefault(x.Git); ok {
+		return cli.Refuse(cause, fix+", then se step done "+id+" --reason <why>")
 	}
 	model, err := Model(x.Files)
 	if err != nil {

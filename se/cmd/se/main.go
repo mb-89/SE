@@ -26,13 +26,20 @@ func main() {
 			env[k] = v
 		}
 	}
-	x := sio.IO{
-		Files:    files.Real{Root: dir, Rules: files.Rules{Owners: files.Default, Temp: os.TempDir()}},
-		Git:      git.Real{Dir: dir},
-		Programs: programs.Real{Dir: dir},
+	os.Exit(app.Run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr, modules(dir, env)))
+}
+
+// modules are the real modules of the repository that holds the folder dir, rooted at its top folder (C13: the
+// marker file is in the repository root, wherever in it se runs).
+func modules(dir string, env map[string]string) sio.IO {
+	top := git.Top(dir)
+	return sio.IO{
+		Files:    files.Real{Root: top, Rules: files.Rules{Owners: files.Default, Temp: os.TempDir()}},
+		Git:      git.Real{Dir: top},
+		Programs: programs.Real{Dir: top},
 		Harness:  harness.Real{},
 		Clock:    clock.Real{},
 		Env:      env,
+		At:       func(d string) sio.IO { return modules(d, env) },
 	}
-	os.Exit(app.Run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr, x))
 }

@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 
@@ -70,9 +71,10 @@ func realMain(m *testing.M) int {
 	return m.Run()
 }
 
-type realWorld struct{ dir string }
+// realWorld is a case's folder, and a folder outside it for the harness's env files.
+type realWorld struct{ dir, harness string }
 
-func newReal(t *testing.T) *realWorld { return &realWorld{dir: t.TempDir()} }
+func newReal(t *testing.T) *realWorld { return &realWorld{dir: t.TempDir(), harness: t.TempDir()} }
 
 func (w *realWorld) git(args ...string) error {
 	cmd := exec.Command("git", args...)
@@ -113,7 +115,12 @@ func (w *realWorld) setup(c *Case, step string, v any) error {
 		m, _ := v.(map[string]any)
 		err = w.write(fmt.Sprint(m["path"]), fmt.Sprint(m["text"]))
 	case "commit":
-		if err = w.git("add", "-A"); err == nil {
+		// git add -A but the local paths of C41, as the .gitignore of se new leaves them out
+		add := []string{"add", "-A", "--", "."}
+		for _, l := range files.Local {
+			add = append(add, ":(exclude)"+l)
+		}
+		if err = w.git(add...); err == nil {
 			err = w.git("commit", "-q", "--allow-empty", "-m", fmt.Sprint(v))
 		}
 	case "env":
@@ -123,7 +130,24 @@ func (w *realWorld) setup(c *Case, step string, v any) error {
 		}
 	case "chat":
 		id, set := chatStep(v)
-		c.extra["SE_CHAT_ID"] = id
+		envFile := filepath.Join(w.harness, id+".sh")
+		args, stdin, e := sessionStart(id, w.dir)
+		if e != nil {
+			return e
+		}
+		start := *c
+		start.extra = map[string]string{"CLAUDE_ENV_FILE": envFile}
+		for k, x := range c.extra {
+			start.extra[k] = x
+		}
+		if r := w.se(&start, "harness", stdin, args); r.exit != 0 {
+			return fmt.Errorf("session start: exit %d %s", r.exit, r.stderr)
+		}
+		b, _ := os.ReadFile(envFile)
+		if c.agent, err = envVars(string(b)); err != nil {
+			return err
+		}
+		c.chat = id
 		if len(set) > 0 {
 			p, text, line := chatFiles(id, set, clock.Real{}.Now())
 			if err = w.write(p, text); err == nil {
@@ -151,11 +175,23 @@ func (w *realWorld) setup(c *Case, step string, v any) error {
 	return err
 }
 
+// harnessVars are the harness variables of the host, which no run inherits: a case sets them itself.
+var harnessVars = []string{"SE_CHAT_ID=", "CLAUDE_ENV_FILE="}
+
+// env is the environment of a run: an agent's run also has the variables of its chat.
 func (w *realWorld) env(c *Case, by string) []string {
-	e := append(os.Environ(), identity...)
+	var e []string
+	for _, kv := range os.Environ() {
+		if !slices.ContainsFunc(harnessVars, func(p string) bool { return strings.HasPrefix(kv, p) }) {
+			e = append(e, kv)
+		}
+	}
+	e = append(e, identity...)
 	e = append(e, "PATH="+strings.Join([]string{filepath.Join(w.dir, ".fakebin"), bin, filepath.Join(bin, "tools")}, string(os.PathListSeparator)))
 	if by == "agent" {
-		e = append(e, "SE_CALLER=agent")
+		for k, v := range c.agent {
+			e = append(e, k+"="+v)
+		}
 	}
 	for k, v := range c.extra {
 		e = append(e, k+"="+v)
@@ -180,10 +216,15 @@ func (w *realWorld) se(c *Case, by, stdin string, args []string) result {
 }
 
 // io is the real modules over the case's folder, for api calls (an in-process call has no binary to spawn).
-func (w *realWorld) io(c *Case) sio.IO {
+func (w *realWorld) io(c *Case, by string) sio.IO {
 	env := map[string]string{}
 	for k, v := range c.extra {
 		env[k] = v
+	}
+	if by == "agent" {
+		for k, v := range c.agent {
+			env[k] = v
+		}
 	}
 	return sio.IO{
 		Files:    files.Real{Root: w.dir, Rules: files.Rules{Owners: files.Default, Temp: os.TempDir()}},
@@ -204,15 +245,15 @@ func (w *realWorld) run(t *testing.T, c *Case, r Run) result {
 		}
 		return last
 	case r.Cmd != "":
-		return w.se(c, r.By, r.Stdin, seArgs(t, r.Cmd))
+		return w.se(c, r.by(), r.Stdin, seArgs(t, r.Cmd))
 	case r.Prompt != "":
 		args, stdin := hookStdin(t, c, r, w.dir)
 		return w.se(c, "person", stdin, args)
 	case r.Hook != "":
 		args, stdin := hookStdin(t, c, r, w.dir)
-		return w.se(c, "agent", stdin, args)
+		return w.se(c, "harness", stdin, args)
 	case r.Call != "":
-		v, err := api.Call(w.io(c), r.Call, r.Args)
+		v, err := api.Call(w.io(c, r.by()), r.Call, r.Args)
 		return result{value: v, err: err}
 	}
 	t.Fatalf("run has no cmd, prompt, hook, call or steps")

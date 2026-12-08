@@ -54,6 +54,15 @@ func (r Real) git(stdin string, args ...string) (string, error) {
 	return o.String(), nil
 }
 
+// Top gives the top folder of the work tree that holds the folder dir, or dir when none does (C13: foreign).
+func Top(dir string) string {
+	out, err := Real{Dir: dir}.git("", "rev-parse", "--show-toplevel")
+	if top := strings.TrimSpace(out); err == nil && top != "" {
+		return filepath.FromSlash(top)
+	}
+	return dir
+}
+
 // Line is the line of git's message that says what happened, as SE answers in one line (C43): for a refused push
 // the remote's reason (C37), its first "remote:" line or else its "! [rejected]" line; for anything else the first
 // line that is not blank, a hint, a warning or the "To <url>" line of a push. The module's errors keep git's text.

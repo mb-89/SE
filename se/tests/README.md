@@ -50,14 +50,14 @@ Each step is an object with one key:
 | `{"repo": "main"}` | `git init -b main`, one empty commit |
 | `{"se_project": {}}` | `repo`, then `se.toml` with no keys (a project SE knows) |
 | `{"file": {"path": "p", "text": "..."}}` | Writes a file |
-| `{"commit": "message"}` | `git add -A`, `git commit` |
+| `{"commit": "message"}` | `git add -A` but the machine-local paths of C41 (as the `.gitignore` of `se new` leaves them out), `git commit` |
 | `{"env": {"K": "V"}}` | Sets environment variables for the run |
-| `{"chat": "id"}` | Sets the chat (session) id the run sees, as the harness does (`SE_CHAT_ID`) |
+| `{"chat": "id"}` | Starts the chat as the harness does: sends the session start event (`session_id` = the id) to `se hook SessionStart` with `CLAUDE_ENV_FILE` naming a file outside the repository. The variables SE leaves in that file go to the agent's runs only (C39 caller); a prompt step's `session_id` is the id |
 | `{"chat": {"id": "c1", "set": {"rule.tst-002.level": "warning"}}}` | Also sets chat settings, as `/se-config set` leaves them: the chat file `.se/sessions/c1.toml` and one line per setting in `.se/op.log` with the file's hash (C04, C06) |
 | `{"fake": "claude"}` | Puts the harness stand-in on `PATH` (`claude` or `copilot`); it records each call in `.fake/<name>.log` |
 | `{"sh": "command"}` | Any other setup command (git, mkdir). Use it only where the steps above do not fit. |
 
-A setup step never calls `se`. A case that needs an earlier SE action as its start builds what that action leaves,
+A setup step never calls `se`, but the `chat` step, which makes this one call: the session start. A case that needs an earlier SE action as its start builds what that action leaves,
 so the case tests one thing. A chat setting is set through the `chat` step, never with a `file` step: C04 makes a
 chat file that `se config` did not log a critical finding. The `chat` step builds the file and the log line as if
 `/se-config` wrote them. A case may also run the typed command itself (`{"prompt": "/se-config set ..."}`) as a run
@@ -67,10 +67,10 @@ step. A `file` step that writes a chat file is right only in a case that checks 
 
 | Kind | Run |
 |---|---|
-| `cli` | `{"cmd": "se config get finding.level", "stdin": "...", "by": "agent"}`. `by`: `person` (default) or `agent` (the call comes from an agent's tool call: `SE_CALLER=agent`) |
+| `cli` | `{"cmd": "se config get finding.level", "stdin": "...", "by": "agent"}`. `by`: `person` (default) or `agent` (the call comes from an agent's tool call: it has the variables the chat's session start left) |
 | `prompt` | `{"prompt": "/se-config set finding.level warn"}`. The runner sends the harness event for a typed command (UserPromptExpansion) to `se hook prompt` |
-| `hook` | `{"hook": "PreToolUse", "event": {...}}`. The runner sends the event as JSON to `se hook <hook>` |
-| `api` | `{"call": "E2.setting", "args": {...}}` |
+| `hook` | `{"hook": "PreToolUse", "event": {...}}`. The runner sends the event as JSON to `se hook <hook>`. `{root}` in the event stands for the folder the case runs in (the event's `cwd`), as in an absolute `file_path` |
+| `api` | `{"call": "E2.setting", "args": {...}}`. Made as the agent (an element's call inside an agent's `se` call), unless `"by": "person"` |
 | more than one | `{"steps": [run, run, ...]}`; `want` applies to the last one, `files` and `git` to the end state |
 
 ## Want

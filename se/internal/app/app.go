@@ -137,6 +137,9 @@ func hook(x sio.IO, cmd string, stdin io.Reader) (cli.Answer, string) {
 		}
 		return cli.Result(""), ev.Kind
 	}
+	if ev.Cwd != "" && x.At != nil {
+		x = x.At(ev.Cwd) // the event's folder may be a subfolder, or another repository (C13)
+	}
 	return answer(x, ev), ev.Kind
 }
 

@@ -1,6 +1,17 @@
 package checks
 
-import "testing"
+import (
+	"encoding/json"
+	"strings"
+	"testing"
+	"time"
+
+	"se/internal/cli"
+	sio "se/internal/io"
+	"se/internal/io/clock"
+	"se/internal/io/files"
+	"se/internal/io/harness"
+)
 
 // TestRead checks how the guard reads shell lines: refused (rule), not built yet, unguarded, or allowed.
 func TestRead(t *testing.T) {
@@ -61,6 +72,23 @@ func TestRead(t *testing.T) {
 		{"uniq -f 1 x y", "not built"},
 		{"sort -t o x", "allow"},
 		{"uniq -f 1 x", "allow"},
+		// Finding 1 of the wave 2 review: an agent's `se config set` in a wrapped form.
+		{`sh -c "se config set rule.des-004.on false --project --reason x"`, "refuse C04"},
+		{`bash -lc 'cd sub && se config set rule.x off'`, "refuse C04"},
+		{`bash -o pipefail -c "se config set rule.x off"`, "refuse C04"},
+		{`eval "se config set rule.x off"`, "refuse C04"},
+		{"env -u SE_CHAT_ID se config set rule.x off", "refuse C04"},
+		{"env -i PATH=/bin /usr/local/bin/se config set rule.x off", "refuse C04"},
+		{`env -S "se config set rule.x off"`, "refuse C04"},
+		{"echo off | xargs -n 1 se config set rule.x", "refuse C04"},
+		{"exec se config set rule.x off", "refuse C04"},
+		{"command se config set rule.x off", "refuse C04"},
+		{"sudo -u me se config set rule.x off", "refuse C04"},
+		{"timeout -s KILL 5 se config set rule.x off", "refuse C04"},
+		{"nice -n 5 git push --no-verify", "refuse A8"},
+		{`sh -c "sh -c 'git push --no-verify'"`, "refuse A8"},
+		{`sh -c "ls"`, "allow"},
+		{"sh tools/x.sh", "unguarded"},
 	} {
 		rd := read(c.line, env)
 		got := "allow"
@@ -99,21 +127,31 @@ func TestReplacedIsData(t *testing.T) {
 	}
 }
 
-// E6 behaviour 1: a tool's path outside the repository (the working folder of the call) is outside.
-func TestInRepo(t *testing.T) {
+// E6 behaviour 1 and finding 4 of the wave 2 review: a Write outside the repository is refused; an absolute path
+// in the repository is inside, whatever folder of it the call runs in.
+func TestGuardWriteTarget(t *testing.T) {
+	tree := files.NewFake(files.Rules{Owners: files.Default, Repo: "/w/proj"})
+	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\n"))
+	x := sio.IO{Files: tree, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}), Env: map[string]string{}}
 	for _, c := range []struct {
-		p, cwd, want string
-		ok           bool
+		p, want string
 	}{
-		{"/etc/se-test.conf", "/w/proj", "", false},
-		{"/w/proj/se.toml", "/w/proj", "se.toml", true},
-		{"/w/project/a.md", "/w/proj", "", false},
-		{"a/../se.toml", "/w/proj", "se.toml", true},
-		{"../x.md", "/w/proj", "", false},
+		{"/etc/se-test.conf", "refuse Q16"},
+		{"/w/project/a.md", "refuse Q16"},
+		{"../x.md", "refuse Q16"},
+		{"/w/proj/notes/a.md", "not built"},
+		{"a/../notes/a.md", "not built"},
+		{"/w/proj/se.toml", "refuse C04"},
+		{"/w/proj/ch6/../.se/sessions/c1.toml", "refuse C04"},
 	} {
-		got, ok := inRepo(c.p, c.cwd)
-		if ok != c.ok || ok && got != c.want {
-			t.Errorf("%s in %s: %q %v", c.p, c.cwd, got, ok)
+		args, _ := json.Marshal(map[string]string{"file_path": c.p, "content": "x"})
+		a := Guard(x, sio.Event{Kind: "pre-tool", Name: "Write", Cwd: "/w/proj/ch6", Args: string(args)})
+		got := map[cli.Kind]string{cli.Refusal: "refuse", cli.NotBuilt: "not built", cli.Done: "allow"}[a.Kind]
+		if a.Kind == cli.Refusal {
+			got += " " + map[bool]string{true: "Q16", false: "C04"}[strings.Contains(a.Note.Cause, "outside the repository")]
+		}
+		if got != c.want {
+			t.Errorf("%s: %s, want %s (%+v)", c.p, got, c.want, a)
 		}
 	}
 }

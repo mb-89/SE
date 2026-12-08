@@ -2,8 +2,10 @@ package checks
 
 import (
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	"se/internal/cli"
@@ -169,5 +171,61 @@ func TestReportFinding(t *testing.T) {
 	f.Severity = "fatal"
 	if err := ReportFinding(x, f); err == nil {
 		t.Fatal("a fifth severity passed")
+	}
+}
+
+// Finding 3 of the wave 2 review (C05): hooks that run at the same time keep every finding, and no reader meets a
+// half-written findings file.
+func TestParallelFindings(t *testing.T) {
+	tree := files.Real{Root: t.TempDir(), Rules: files.Rules{Owners: files.Default}}
+	if err := tree.Write("se.toml", []byte("format = \"settings/1\"\n"), "E2 Session and state"); err != nil {
+		t.Fatal(err)
+	}
+	x := sio.IO{Files: tree, Harness: harness.NewFake(nil), Env: map[string]string{}}
+	const n = 30
+	errs := make(chan error, 2*n)
+	var wg sync.WaitGroup
+	for i := range n {
+		wg.Add(2)
+		go func() {
+			defer wg.Done()
+			errs <- ReportFinding(x, Finding{Rule: "se-002", Path: fmt.Sprintf("docs/changes/c%d.md", i),
+				Severity: "error", Cause: "no format line", Remedy: "add it"})
+		}()
+		go func() {
+			defer wg.Done()
+			_, err := open(tree)
+			errs <- err
+		}()
+	}
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		if err != nil {
+			t.Error(err)
+		}
+	}
+	if ff, err := open(tree); err != nil || len(ff.Findings) != n {
+		t.Fatalf("%d findings kept of %d (%v)", len(ff.Findings), n, err)
+	}
+}
+
+// Finding 2 of the wave 2 review (C29, C43 use 6): after a tool call, an absolute file_path in the repository, as
+// Claude Code sends it, is checked as its path in the repository; a path outside is not checked.
+func TestAfterAbsolutePath(t *testing.T) {
+	tree := files.NewFake(files.Rules{Owners: files.Default, Repo: "/w/repo"})
+	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\n"))
+	_ = tree.Seed("docs/changes/c1.md", []byte("# Change 1\n"))
+	x := sio.IO{Files: tree, Harness: harness.NewFake(nil), Env: map[string]string{}}
+	ev := sio.Event{Kind: "post-tool", Name: "Edit", Chat: "c1", Cwd: "/w/repo/docs", Args: `{"file_path": "/w/repo/docs/changes/c1.md"}`}
+	if a := After(x, ev); a.Kind != cli.Done || !strings.Contains(a.Result, "docs/changes/c1.md:1: se-002 error") || len(a.Warnings) > 0 {
+		t.Fatalf("%+v", a)
+	}
+	if b, _ := tree.Read(findingsPath); !strings.Contains(string(b), `"path": "docs/changes/c1.md"`) {
+		t.Fatalf("%s", b)
+	}
+	ev.Args = `{"file_path": "/etc/c1.md"}`
+	if a := After(x, ev); a.Kind != cli.Done || a.Result != "" || len(a.Warnings) > 0 {
+		t.Fatalf("outside: %+v", a)
 	}
 }

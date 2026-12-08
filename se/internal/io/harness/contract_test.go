@@ -21,10 +21,12 @@ func recorded(t *testing.T) map[string][]byte {
 	return m
 }
 
-// rig is one harness module and a way to give a chat a transcript.
+// rig is one harness module, a way to give a chat a transcript, a folder for env files and a way to read one.
 type rig struct {
 	h          sio.Harness
 	transcript func(chat string, lines []string)
+	dir        string
+	envFile    func(path string) string
 }
 
 // The contract suite of C39, run against the fake always and against the real adapter when SE_REAL=1. The
@@ -101,6 +103,22 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 			}
 		}
 	})
+	t.Run("caller: the session start makes every later shell call of the agent carry the chat", func(t *testing.T) {
+		r := make(t)
+		p := r.dir + "/env.sh"
+		for _, chat := range []string{"f933a41e-384d-426c-a5bc-87fbf7a7e607", "it's"} {
+			if err := r.h.SetCaller(chat, map[string]string{"CLAUDE_ENV_FILE": p}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		want := "export SE_CHAT_ID=f933a41e-384d-426c-a5bc-87fbf7a7e607\nexport SE_CHAT_ID='it'\\''s'\n"
+		if got := r.envFile(p); got != want {
+			t.Fatalf("env file %q, want %q", got, want)
+		}
+		if err := r.h.SetCaller("c1", map[string]string{}); err != nil {
+			t.Fatalf("no env file: %v", err)
+		}
+	})
 	t.Run("spawn depth: the Claude Code setting, unset counts as 1", func(t *testing.T) {
 		h := make(t).h
 		const v = "CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH"
@@ -128,7 +146,7 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 func TestFake(t *testing.T) {
 	suite(t, func(t *testing.T) rig {
 		f := NewFake(recorded(t))
-		return rig{f, func(chat string, l []string) { f.Transcripts[chat] = l }}
+		return rig{f, func(chat string, l []string) { f.Transcripts[chat] = l }, "/harness", func(p string) string { return f.EnvFiles[p] }}
 	})
 }
 
@@ -146,6 +164,9 @@ func TestReal(t *testing.T) {
 			if err := os.WriteFile(filepath.Join(d, chat+".jsonl"), []byte(s), 0o644); err != nil {
 				t.Fatal(err)
 			}
+		}, t.TempDir(), func(p string) string {
+			b, _ := os.ReadFile(p)
+			return string(b)
 		}}
 	})
 }

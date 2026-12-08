@@ -69,6 +69,7 @@ type Rules struct {
 	Owners  Owners
 	Install string // absolute path of the installation; "" for none
 	Temp    string // absolute path of the temp folder; "" for none
+	Repo    string // absolute path of the repository: an absolute path in it is a path of the repository
 }
 
 type area int
@@ -79,9 +80,10 @@ const (
 	temp
 )
 
-// where cleans p and says which area it is in. A relative path is in the repository.
+// where cleans p and says which area it is in. A relative path is in the repository, and so is an absolute path
+// in Repo; it is made relative.
 func (r Rules) where(p string) (string, area, error) {
-	q := path.Clean(strings.ReplaceAll(p, "\\", "/"))
+	q := clean(p)
 	out := &sio.Refused{Msg: p + " is outside the repository, the installation and the temp folder"}
 	if !path.IsAbs(q) {
 		if q == ".." || strings.HasPrefix(q, "../") {
@@ -89,17 +91,41 @@ func (r Rules) where(p string) (string, area, error) {
 		}
 		return q, repo, nil
 	}
-	in := func(root string) bool {
-		root = path.Clean(strings.ReplaceAll(root, "\\", "/"))
-		return root != "." && (q == root || strings.HasPrefix(q, strings.TrimSuffix(root, "/")+"/"))
+	// under gives q relative to root, when q is in root.
+	under := func(root string) (string, bool) {
+		if root == "" {
+			return "", false
+		}
+		root = clean(root)
+		if q == root {
+			return ".", true
+		}
+		return strings.CutPrefix(q, strings.TrimSuffix(root, "/")+"/")
 	}
-	switch {
-	case r.Install != "" && in(r.Install):
-		return q, install, nil
-	case r.Temp != "" && in(r.Temp):
-		return q, temp, nil
+	if rel, ok := under(r.Repo); ok {
+		return rel, repo, nil
+	}
+	for _, a := range []struct {
+		root string
+		area area
+	}{{r.Install, install}, {r.Temp, temp}} {
+		if _, ok := under(a.root); ok {
+			return q, a.area, nil
+		}
 	}
 	return "", 0, out
+}
+
+// clean cleans a path with "/" for every separator.
+func clean(p string) string { return path.Clean(strings.ReplaceAll(p, "\\", "/")) }
+
+// rel gives p as a path of the repository (sio.Files.Rel).
+func (r Rules) rel(p string) (string, error) {
+	q, a, err := r.where(p)
+	if err != nil || a != repo {
+		return "", &sio.Refused{Msg: p + " is outside the repository"}
+	}
+	return q, nil
 }
 
 // oneLine checks the line of an append: one line, with no line break in it.

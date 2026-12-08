@@ -53,8 +53,20 @@ var notBuilt = set("cp mv ln install rsync touch mkdir rm rmdir tee truncate chm
 // quiet are the redirect targets that write no file.
 var quiet = set("/dev/null /dev/stdout /dev/stderr /dev/tty")
 
-// prefixes are programs that run the rest of the line; the guard strips them and reads the rest.
-var prefixes = set("env timeout nohup nice")
+// prefixes are programs that run the rest of the line, each with the letters of its short options that take a
+// value; the guard strips them and reads the rest.
+var prefixes = map[string]string{"env": "uCS", "timeout": "sk", "nohup": "", "nice": "n", "exec": "a",
+	"command": "", "builtin": "", "time": "fo", "sudo": "ugCDhprtU", "doas": "uC", "xargs": "IndLPsaE", "stdbuf": "ioe"}
+
+// longValue are the long options of the prefixes that take a value in the next word.
+var longValue = set("unset chdir split-string signal kill-after adjustment user group max-args max-lines max-procs " +
+	"delimiter arg-file eof replace")
+
+// shells run the line after their option -c.
+var shells = set("sh bash zsh dash ksh ash mksh")
+
+// maxDepth bounds the shells within shells the guard reads (sh -c "sh -c '...'").
+const maxDepth = 8
 
 func set(words string) map[string]bool {
 	m := map[string]bool{}
@@ -94,9 +106,9 @@ func Guard(x sio.IO, ev sio.Event) cli.Answer {
 	}
 	switch {
 	case (ev.Name == "Write" || ev.Name == "Edit" || ev.Name == "MultiEdit") && in.Path != "":
-		p, ok := inRepo(in.Path, ev.Cwd)
-		if !ok {
-			return refuse(refusal{"Q16", in.Path + " is outside the repository", "write inside the repository " + ev.Cwd})
+		p, err := x.Files.Rel(in.Path)
+		if err != nil {
+			return refuse(refusal{"Q16", err.Error(), "write inside the repository"})
 		}
 		if r := settingsWrite([]string{p}); r != nil {
 			return refuse(*r)
@@ -134,32 +146,25 @@ func Guard(x sio.IO, ev sio.Event) cli.Answer {
 	return a
 }
 
-// inRepo gives the path p of a tool call relative to the repository, the working folder cwd of the call (the
-// folder se runs in). An absolute path with no cwd known is taken as inside. ok is false outside the repository.
-func inRepo(p, cwd string) (string, bool) {
-	if path.IsAbs(p) {
-		if cwd == "" {
-			return p, true
-		}
-		rel, ok := strings.CutPrefix(path.Clean(p), strings.TrimSuffix(path.Clean(cwd), "/")+"/")
-		return rel, ok || path.Clean(p) == path.Clean(cwd)
-	}
-	q := path.Clean(p)
-	return q, q != ".." && !strings.HasPrefix(q, "../")
-}
-
 // read reads a shell line, each simple command with the variables set before it in the line and the known
 // environment. A command the guard cannot read is unguarded.
 func read(line string, env map[string]string) reading {
 	var rd reading
-	cmds, err := split(line)
-	if err != nil {
-		rd.unguarded = append(rd.unguarded, err.Error())
-		return rd
-	}
 	vars := maps.Clone(env)
 	if vars == nil {
 		vars = map[string]string{}
+	}
+	rd.line(line, vars, 0)
+	return rd
+}
+
+// line reads a shell line into rd; depth counts the shells (-c) and evals around it. It answers false when a
+// refusal ends the reading.
+func (rd *reading) line(line string, vars map[string]string, depth int) bool {
+	cmds, err := split(line)
+	if err != nil {
+		rd.unguarded = append(rd.unguarded, err.Error())
+		return true
 	}
 	lookup := func(n string) (string, bool) {
 		v, ok := vars[n]
@@ -203,7 +208,7 @@ func read(line string, env map[string]string) reading {
 		targets = append(targets, writes(args)...)
 		if r := settingsWrite(targets); r != nil {
 			rd.refuse = r
-			return rd
+			return false
 		}
 		if len(targets) > 0 {
 			rd.notBuilt = true
@@ -219,9 +224,17 @@ func read(line string, env map[string]string) reading {
 			}
 			continue
 		}
+		if inner, ok := wrapped(args); ok {
+			if depth == maxDepth {
+				rd.unguarded = append(rd.unguarded, args[0]+", nested too deep for the guard")
+			} else if !rd.line(inner, maps.Clone(vars), depth+1) {
+				return false
+			}
+			continue
+		}
 		if r := rules(args, vars); r != nil {
 			rd.refuse = r
-			return rd
+			return false
 		}
 		if notBuilt[path.Base(args[0])] {
 			rd.notBuilt = true
@@ -236,26 +249,104 @@ func read(line string, env map[string]string) reading {
 			rd.unguarded = append(rd.unguarded, u)
 		}
 	}
-	return rd
+	return true
 }
 
-// strip removes the prefixes (env, timeout, nohup, nice) with their options, assignments and durations. The
-// assignments go into vars.
+// wrapped gives the line that a shell runs with -c, or that eval runs.
+func wrapped(args []string) (string, bool) {
+	prog := path.Base(args[0])
+	if prog == "eval" {
+		return strings.Join(args[1:], " "), true
+	}
+	if !shells[prog] {
+		return "", false
+	}
+	c := false
+	for i := 1; i < len(args); i++ {
+		a := args[i]
+		switch {
+		case a == "-o" || a == "+o" || a == "-O" || a == "+O" || a == "--rcfile" || a == "--init-file":
+			i++
+		case strings.HasPrefix(a, "--"):
+		case len(a) > 1 && (a[0] == '-' || a[0] == '+'):
+			c = c || a[0] == '-' && strings.ContainsRune(a, 'c')
+		default:
+			return a, c // a script file without -c: the guard cannot read it
+		}
+	}
+	return "", false
+}
+
+// strip removes the prefixes (env, timeout, xargs, exec, sudo and the like) with their options,
+// assignments and durations. The assignments go into vars; `env -u` removes one; `env -S` splits its string into
+// the words of the command.
 func strip(args []string, vars map[string]string) []string {
-	for len(args) > 0 && prefixes[path.Base(args[0])] {
+	for len(args) > 0 {
+		takes, ok := prefixes[path.Base(args[0])]
+		if !ok {
+			break
+		}
 		args = args[1:]
 		for len(args) > 0 {
-			n, v, isSet := assignment(args[0])
-			if isSet {
-				vars[n] = v
+			name, value, n := option(args, takes)
+			if n > 0 {
+				args = args[n:]
+				switch name {
+				case "u", "unset":
+					delete(vars, value)
+				case "S", "split-string":
+					args = append(strings.Fields(value), args...)
+				}
+				continue
 			}
-			if !strings.HasPrefix(args[0], "-") && !isSet && strings.Trim(args[0], "0123456789.smhd") != "" {
-				break
+			k, v, isSet := assignment(args[0])
+			if isSet {
+				vars[k] = v
+			} else if strings.Trim(args[0], "0123456789.smhd") != "" {
+				break // the program
 			}
 			args = args[1:]
 		}
 	}
 	return args
+}
+
+// option reads the option at the start of args: its name, its value when it takes one (a short option letter in
+// takes, a long option in longValue or with "="), and the number of words it fills; 0 when args[0] is no option.
+func option(args []string, takes string) (name, value string, n int) {
+	a := args[0]
+	next := func() (string, int) {
+		if len(args) > 1 {
+			return args[1], 2
+		}
+		return "", 1
+	}
+	switch {
+	case a == "-" || a == "--":
+		return "", "", 1
+	case strings.HasPrefix(a, "--"):
+		name, v, inline := strings.Cut(a[2:], "=")
+		if inline {
+			return name, v, 1
+		}
+		if longValue[name] {
+			v, n = next()
+			return name, v, n
+		}
+		return name, "", 1
+	case strings.HasPrefix(a, "-"):
+		for i := 1; i < len(a); i++ {
+			if strings.IndexByte(takes, a[i]) >= 0 {
+				if i+1 < len(a) {
+					return a[i : i+1], a[i+1:], 1
+				}
+				v, n := next()
+				return a[i : i+1], v, n
+			}
+		}
+		return a[1:], "", 1
+	}
+	return "", "", 0
 }
 
 // writes gives the files that the read-only programs write through an option: `sort -o <file>` and the output

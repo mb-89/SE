@@ -39,8 +39,9 @@ func Check(x sio.IO, args []string) cli.Answer {
 	return cli.Result(summary(found))
 }
 
-// After answers a tool call after it ran (C29): the findings on the file it changed go to the agent. No check
-// runs in a foreign project (C13). Built so far: the Write and Edit tools.
+// After answers a tool call after it ran (C29): the findings on the file it changed go to the agent. The file
+// path is the repository's: Claude Code sends an absolute path. No check runs in a foreign project (C13), or on a
+// file outside the repository. Built so far: the Write and Edit tools.
 func After(x sio.IO, ev sio.Event) cli.Answer {
 	var in struct {
 		Path string `json:"file_path"`
@@ -48,12 +49,13 @@ func After(x sio.IO, ev sio.Event) cli.Answer {
 	if ev.Name != "Write" && ev.Name != "Edit" || json.Unmarshal([]byte(ev.Args), &in) != nil || in.Path == "" {
 		return cli.Stub
 	}
-	if state.Mode(x.Files) != "SE" {
+	p, err := x.Files.Rel(in.Path)
+	if err != nil || state.Mode(x.Files) != "SE" {
 		return cli.Result("")
 	}
-	found, _, err := checkFile(x, ev.Chat, in.Path)
+	found, _, err := checkFile(x, ev.Chat, p)
 	if err != nil {
-		return cli.Result("").Warn("cannot check "+in.Path+" ("+err.Error()+")", "se check "+in.Path)
+		return cli.Result("").Warn("cannot check "+p+" ("+err.Error()+")", "se check "+p)
 	}
 	if len(found) == 0 {
 		return cli.Result("")
