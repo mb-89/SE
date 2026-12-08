@@ -92,3 +92,26 @@
   E1 installs files. With the variable unset, the depth check passes (the harness default is not known to SE).
 - Test environment: C21.e2 needs no `claude` on PATH. This machine has `/opt/node22/bin/claude`, so in real mode
   the case skips (a harness is found, the rest is not built); with that folder off PATH it passes.
+
+## fix-1 with fix-2 (wave 1 review findings 1, 4, 5, 12; finding 6 stuck)
+- Built: `files.Local` (the local entries of C41's table) and `files.IsLocal`. The git module counts them as ignored
+  with or without a .gitignore: `Changed`, the new `Untracked` and `Commit` (real: `:(exclude)` pathspecs; fake:
+  filtered) never name or commit them, so the checkpoint's owned-path check and every commit leave them out
+  (finding 4). `se land` refuses a tracked change that is not committed (staged or not) before any checkout:
+  "changes not committed: <paths>; remedy: commit them with se checkpoint --step <id>, or undo them, then se land".
+  Untracked files take no part: the landing's changed files are the merged tree's minus the untracked ones (1).
+  `checks.Blocking` answers only findings on the landing's changed files, and removes the findings of a changed
+  file that is gone; `checkFile` removes the findings of a deleted file it meets (5). `cli.Refuse`, `Fail` and
+  `Warn` keep the first line that is not blank; `git.Line(err)` picks git's meaningful line (the remote's reason of
+  a refused push, else the first line that is not a hint, a warning or "To <url>") (12).
+- Stuck, finding 6 (E2 commits on the default branch): a refusal on `main` makes passing cases fail. C02.u2, E2.b4
+  (`se checkpoint`) and C33.u2 (`/se-config set --project`) commit on `main`: their `se_project` setup makes `main`
+  and no work branch (tried: 6 cases fail, C02.e1/e3/C16.e1 too when the check runs before the others). The E2
+  design also has `se new` make "a first checkpoint" on the new repository's only branch. Change request: the cases
+  check out a work branch (as C18.u1 does), and C02 adds the error and says what `se new` commits. Proposed text:
+  "se: refused: on main: only se land writes the default branch; remedy: git checkout -b <work branch>, then
+  se checkpoint --step <id>". Not built.
+- Change requests: C37 gains `git.untracked()` and says that the C41 local paths count as ignored; C43 says that a
+  program's text with several lines gives its first meaningful line.
+- Next worker: the git fake has no index, so a new file that is staged but not committed is untracked there and
+  tracked in real git. `Commit` still takes every other change (finding 2).

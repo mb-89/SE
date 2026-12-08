@@ -49,8 +49,9 @@ func open(fs sio.Files) (findingsFile, error) {
 	return ff, nil
 }
 
-// Blocking runs the rules on the changed files at the levels in force, and answers the open error and critical
-// findings: the only ones a landing reads (C05, F26). A deleted file has no findings.
+// Blocking runs the rules on the changed files at the levels in force, and answers their open error and critical
+// findings: the only ones a landing reads (C05, F26). Findings on other files are not the landing's. A deleted file
+// has no findings: its open findings are removed.
 func Blocking(x sio.IO, changed []string) ([]Finding, error) {
 	for _, p := range changed {
 		if _, _, err := checkFile(x, x.Env["SE_CHAT_ID"], p); err != nil && !errors.Is(err, sio.ErrNotFound) {
@@ -63,14 +64,22 @@ func Blocking(x sio.IO, changed []string) ([]Finding, error) {
 	}
 	var out []Finding
 	for _, f := range ff.Findings {
-		if f.Severity == "error" || f.Severity == "critical" {
-			out = append(out, f)
+		if f.Severity != "error" && f.Severity != "critical" || !slices.Contains(changed, f.Path) {
+			continue
 		}
+		if _, err := x.Files.Read(f.Path); errors.Is(err, sio.ErrNotFound) {
+			if err := keep(x.Files, f.Path, nil, nil); err != nil {
+				return nil, err
+			}
+			continue
+		}
+		out = append(out, f)
 	}
 	return out, nil
 }
 
-// keep puts found in the open findings in place of the open findings of path p by the rules ids.
+// keep puts found in the open findings in place of the open findings of path p by the rules ids; ids nil stands
+// for every rule.
 func keep(fs sio.Files, p string, ids []string, found []Finding) error {
 	ff, err := open(fs)
 	if err != nil {
@@ -78,7 +87,7 @@ func keep(fs sio.Files, p string, ids []string, found []Finding) error {
 	}
 	kept := []Finding{}
 	for _, o := range ff.Findings {
-		if o.Path != p || !slices.Contains(ids, o.Rule) {
+		if o.Path != p || ids != nil && !slices.Contains(ids, o.Rule) {
 			kept = append(kept, o)
 		}
 	}

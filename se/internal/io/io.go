@@ -34,12 +34,17 @@ type Commit struct {
 	Files    []string
 }
 
-// Git (C37).
+// Git (C37). The machine-local paths of C41 count as ignored, with or without a .gitignore: no answer names them
+// and no commit takes them.
 type Git interface {
+	// Commit commits every change of the working tree, untracked files included.
 	Commit(message string, trailers map[string]string) (string, error)
 	// Log gives the commits of ref and its ancestors, newest first.
 	Log(ref string) ([]Commit, error)
+	// Changed gives the paths where the working tree differs from base, untracked files included.
 	Changed(base string) ([]string, error)
+	// Untracked gives the files of the working tree that Git does not track.
+	Untracked() ([]string, error)
 	Branch() (string, error)
 	WorktreeAdd(name string) (string, error)
 	Remotes() ([]string, error)

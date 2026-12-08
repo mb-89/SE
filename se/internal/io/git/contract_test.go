@@ -61,6 +61,33 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 			t.Fatalf("%v %v", ch, err)
 		}
 	})
+	t.Run("untracked files; the local paths of C41 count as ignored with no .gitignore", func(t *testing.T) {
+		r := make(t)
+		r.write("a.md", "a\n")
+		if _, err := r.g.Commit("a", nil); err != nil {
+			t.Fatal(err)
+		}
+		for _, p := range []string{"a.md", "b.md", ".se/op.log", ".se/sessions/c1.toml", ".se/findings.json"} {
+			r.write(p, "x\n")
+		}
+		u, err := r.g.Untracked()
+		if err != nil || strings.Join(u, " ") != "b.md" {
+			t.Fatalf("untracked %v %v", u, err)
+		}
+		if ch, err := r.g.Changed("HEAD"); err != nil || strings.Join(ch, " ") != "a.md b.md" {
+			t.Fatalf("changed %v %v", ch, err)
+		}
+		if _, err := r.g.Commit("b", nil); err != nil {
+			t.Fatal(err)
+		}
+		l, _ := r.g.Log("HEAD")
+		if strings.Join(l[0].Files, " ") != "a.md b.md" {
+			t.Fatalf("committed %v", l[0].Files)
+		}
+		if _, err := r.g.Commit("local only", nil); err == nil || !strings.Contains(err.Error(), "nothing") {
+			t.Fatalf("a commit of local files only: %v", err)
+		}
+	})
 	t.Run("branch", func(t *testing.T) {
 		if b, err := make(t).g.Branch(); err != nil || b != "main" {
 			t.Fatalf("%q %v", b, err)

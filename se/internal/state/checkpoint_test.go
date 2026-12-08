@@ -1,0 +1,48 @@
+package state
+
+import (
+	"slices"
+	"strings"
+	"testing"
+
+	"se/internal/cli"
+	sio "se/internal/io"
+	"se/internal/io/files"
+	"se/internal/io/git"
+)
+
+// Finding 4 of the wave 1 review: the local files of C41 are not in the step's owned-path check and never
+// committed, with or without a .gitignore.
+func TestCheckpointLeavesLocalFiles(t *testing.T) {
+	tree := files.NewFake(files.Rules{Owners: files.Default})
+	g := git.NewFake(tree)
+	g.Init("work")
+	seed := func(p, s string) {
+		if err := tree.Seed(p, []byte(s)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	seed("se.toml", "format = \"settings/1\"\n")
+	if _, err := g.CommitAll("start", false); err != nil {
+		t.Fatal(err)
+	}
+	x := sio.IO{Files: tree, Git: g, Env: map[string]string{}}
+	for _, p := range []string{".se/op.log", ".se/sessions/c1.toml", ".se/findings.json", ".se/results/t.json"} {
+		seed(p, "x\n")
+	}
+	if a := Checkpoint(x, []string{"--step", "kickoff"}); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "has no output") {
+		t.Fatalf("only local files: %+v", a)
+	}
+	seed("ch6/goals.md", "# Goals\n")
+	a := Checkpoint(x, []string{"--step", "kickoff"})
+	if a.Kind != cli.Done || !strings.Contains(a.Result, "(1 file)") {
+		t.Fatalf("got %+v", a)
+	}
+	l, _ := g.Log("HEAD")
+	if !slices.Equal(l[0].Files, []string{"ch6/goals.md"}) {
+		t.Fatalf("committed %v", l[0].Files)
+	}
+	if b, err := tree.Read(".se/op.log"); err != nil || string(b) != "x\n" {
+		t.Fatalf("the op log is %q %v", b, err)
+	}
+}

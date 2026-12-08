@@ -3,6 +3,7 @@ package checks
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
 	"path"
@@ -97,7 +98,8 @@ var Settings = func() map[string]any {
 }()
 
 // checkFile runs the rules that read p, at the levels in force in the chat, and keeps their findings in an SE
-// project. ok is false when no rule reads p.
+// project. ok is false when no rule reads p. A deleted file has no findings: its open findings are removed, and the
+// error is sio.ErrNotFound.
 func checkFile(x sio.IO, chat, p string) (found []Finding, ok bool, err error) {
 	on := func(key string) bool {
 		v, _ := state.Setting(x, chat, key)
@@ -110,7 +112,12 @@ func checkFile(x sio.IO, chat, p string) (found []Finding, ok bool, err error) {
 			continue
 		}
 		if b == nil {
-			if b, err = x.Files.Read(p); err != nil {
+			if b, err = x.Files.Read(p); errors.Is(err, sio.ErrNotFound) && state.Mode(x.Files) == "SE" {
+				if e := keep(x.Files, p, nil, nil); e != nil {
+					err = e
+				}
+			}
+			if err != nil {
 				return nil, true, err
 			}
 		}

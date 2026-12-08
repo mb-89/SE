@@ -32,6 +32,21 @@ var Default = Owners{
 	"docs/raid.md": "E9 Learning", "docs/retros/": "E9 Learning",
 }
 
+// Local are the machine-local paths of C41's table of stored formats: ignored by Git and never committed, whether a
+// .gitignore lists them or not. A path that ends in "/" is a folder.
+var Local = []string{".se/sessions/", ".se/op.log", ".se/step.log", ".se/findings.json", ".se/results/",
+	".se/load-ledger", ".se/bench/"}
+
+// IsLocal says whether p is one of the Local paths.
+func IsLocal(p string) bool {
+	for _, l := range Local {
+		if p == l || (strings.HasSuffix(l, "/") && strings.HasPrefix(p, l)) {
+			return true
+		}
+	}
+	return false
+}
+
 // Installer is the one element that writes the installation (C01).
 const Installer = "E1 Installer"
 
