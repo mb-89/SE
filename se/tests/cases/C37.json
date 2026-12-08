@@ -158,7 +158,7 @@
  {
   "id": "C37.u8",
   "source": "C37 use 8",
-  "text": "git.default_branch()  ->  (\"main\", \"origin\"): `origin/HEAD` when set, else `init.defaultBranch`, else the one of main or master that exists; the remote is its upstream remote, else the only remote, else none (CR-5)",
+  "text": "git.default_branch()  ->  (\"main\", \"origin\"): `origin/HEAD` when set, else `init.defaultBranch`, else the one of main or master that exists (`init.defaultBranch` counts only when that branch exists); the remote is its upstream remote, else the only remote, else none (CR-5)",
   "level": "contract",
   "reqs": [],
   "needs": [
@@ -229,6 +229,23 @@
  {
   "id": "C37.u10",
   "source": "C37 use 10",
+  "text": "git.show(ref, path)  ->  the bytes of a file at a commit (C04: a set starts from HEAD's `se.toml`) (CR-5)",
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E10"
+  ],
+  "kind": "api",
+  "wave": 5,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "manual",
+  "note": "Checked by the C37 git contract suite (se/internal/io/git/contract_test.go, the show case), against the fake always and the real module with SE_REAL=1. Seen from se: C04.e5."
+ },
+ {
+  "id": "C37.u11",
+  "source": "C37 use 11",
   "text": "git.untracked()  ->  the untracked paths; the local paths of C41 count as ignored, with or without a `.gitignore`, in `changed`, `untracked` and `commit` (CR-5)",
   "level": "contract",
   "reqs": [],
@@ -244,8 +261,8 @@
   "note": "Checked by the C37 git contract suite (se/internal/io/git/contract_test.go, case \"untracked files; the local paths of C41 count as ignored with no .gitignore\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it. Seen from se: a checkpoint with .se/ files and no .gitignore (E2.a1)."
  },
  {
-  "id": "C37.u11",
-  "source": "C37 use 11",
+  "id": "C37.u12",
+  "source": "C37 use 12",
   "text": "Fake: commits, refs, trailers and a bare remote in memory; a push to the fake remote can be told to fail",
   "level": "contract",
   "reqs": [],
