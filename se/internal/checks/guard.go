@@ -1,6 +1,7 @@
 package checks
 
 import (
+	_ "embed"
 	"encoding/json"
 	"maps"
 	"path"
@@ -19,16 +20,18 @@ type refusal struct{ rule, cause, remedy string }
 
 // step is a hand-started step that a tool replaces (F28): a command that starts with words is the step id.
 type step struct {
-	words    []string
-	id, tool string
+	Words    []string
+	ID, Tool string
 }
 
-// replaced is the map of replaced commands (C29). `step.<id>.manual` sets allow (with a warning) or refuse.
-// Not built yet: `git push` to the default branch -> `se land`.
-var replaced = []step{
-	{[]string{"go", "test"}, "test", "se test"},
-	{[]string{"pytest"}, "test", "se test"},
-	{[]string{"npx", "jest"}, "test", "se test"},
+//go:embed replaced.json
+var replacedData []byte
+
+// replaced is the map of replaced commands (C29), data in replaced.json.
+func replaced() []step {
+	var m struct{ Steps []step }
+	_ = json.Unmarshal(replacedData, &m) // the embedded file; TestReplaced reads it
+	return m.Steps
 }
 
 // manualDefault is the default of every `step.<id>.manual` setting.
@@ -99,13 +102,17 @@ func Guard(x sio.IO, ev sio.Event) cli.Answer {
 		return refuse(refusal{"C13", "foreign project: " + rd.unguarded[0], "run it yourself, outside the agent"})
 	}
 	a := cli.Result("")
+	var settings state.Layers
+	if len(rd.steps) > 0 {
+		settings = state.Read(x, Settings(), ev.Chat)
+	}
 	for _, s := range rd.steps {
-		what := strings.Join(s.words, " ") + " is a hand-started step that " + s.tool + " replaces (F28)"
-		key := "step." + s.id + ".manual"
-		if v, _ := state.Setting(x, ev.Chat, key); v.Value == "refuse" {
-			return refuse(refusal{key, what, s.tool})
+		what := strings.Join(s.Words, " ") + " is a hand-started step that " + s.Tool + " replaces (F28)"
+		key := "step." + s.ID + ".manual"
+		if v, _ := settings.Get(key); v.Value == "refuse" {
+			return refuse(refusal{key, what, s.Tool})
 		}
-		a = a.Warn(what, s.tool)
+		a = a.Warn(what, s.Tool)
 	}
 	for _, u := range rd.unguarded {
 		_ = learn.Log(x, "hook", op, "allowed", "unguarded: "+u)
@@ -191,9 +198,9 @@ func read(line string, env map[string]string) reading {
 		if notBuilt[path.Base(args[0])] {
 			rd.notBuilt = true
 		}
-		for _, s := range replaced {
-			n := len(s.words)
-			if len(args) >= n && path.Base(args[0]) == s.words[0] && slices.Equal(args[1:n], s.words[1:]) {
+		for _, s := range replaced() {
+			n := len(s.Words)
+			if len(args) >= n && path.Base(args[0]) == s.Words[0] && slices.Equal(args[1:n], s.Words[1:]) {
 				rd.steps = append(rd.steps, s)
 			}
 		}

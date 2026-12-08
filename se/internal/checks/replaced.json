@@ -1,0 +1,8 @@
+{
+ "_": "The map of replaced commands (C29, F28): a command that starts with words is the hand-started step id, which the tool replaces. step.<id>.manual sets allow (with a warning) or refuse. Not in it yet: git push to the default branch -> se land.",
+ "steps": [
+  {"words": ["go", "test"], "id": "test", "tool": "se test"},
+  {"words": ["pytest"], "id": "test", "tool": "se test"},
+  {"words": ["npx", "jest"], "id": "test", "tool": "se test"}
+ ]
+}

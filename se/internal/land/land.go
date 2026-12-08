@@ -24,7 +24,7 @@ import (
 // it moves the default branch to that merge commit and checks it out. A refusal leaves the default branch as it was
 // and the work branch checked out. Then it pushes to the default branch's remote: a push that fails is a warning,
 // the landing stands; with no remote the landing stays local and says so.
-func Land(x sio.IO, args []string) cli.Answer {
+func Land(x sio.IO, schema state.Schema, args []string) cli.Answer {
 	if len(args) > 0 {
 		return cli.Stub
 	}
@@ -64,7 +64,7 @@ func Land(x sio.IO, args []string) cli.Answer {
 		return cli.Refuse("nothing to land: "+work+" has no commit that "+main+" lacks", "commit the work with se checkpoint, then se land")
 	}
 	trailers := sio.Trailers{{Key: "SE-Landing", Value: strconv.Itoa(number(onMain))}}
-	chat, err := state.ChatSettings(x, x.Harness.Caller(x.Env).Chat)
+	chat, err := state.ChatSettings(x, schema, x.Harness.Caller(x.Env).Chat)
 	switch {
 	case errors.Is(err, api.ErrNotImplemented):
 		return cli.Stub // a chat file changed outside se config: its critical finding
@@ -118,20 +118,41 @@ func gate(x sio.IO, work, main, base string, trailers sio.Trailers, untracked []
 		return cli.Fail("cannot list the changed files ("+git.Line(err)+")", "se land again"), ""
 	}
 	changed = slices.DeleteFunc(changed, func(p string) bool { return slices.Contains(untracked, p) })
-	found, err := checks.Blocking(x, changed)
+	r, err := checks.Blocking(x, changed)
+	var nw state.Newer
 	switch {
+	case errors.As(err, &nw):
+		return cli.Refuse(nw.Refusal()), ""
 	case err != nil:
 		return cli.Fail("cannot check the merged tree ("+err.Error()+")", "se land again"), ""
-	case len(found) > 0:
-		return cli.Refuse(refusal(found)), ""
+	case len(r.Blocking) > 0:
+		return cli.Refuse(refusal(r.Blocking)), ""
 	}
 	tests, err := testsel.For(changed)
 	if err != nil {
 		return cli.Stub, "" // running the selected tests
 	}
-	a := cli.Result(fmt.Sprintf("landed %.6s on %s: checks 0 error, tests %d/%d (selected), no error finding",
-		id, main, len(tests), len(tests)))
-	return testsel.Warn(a, changed), id
+	res := testsel.Results{Selected: len(tests)}
+	if len(tests) > 0 {
+		if res, err = testsel.ResultsFor(x.Files, id); err != nil {
+			return cli.Refuse(err.Error(), "se test, then se land"), ""
+		}
+	}
+	return testsel.Warn(cli.Result(line(id, main, r, res)), changed), id
+}
+
+// line is the landing line (C18): what the checks found on the merged tree, the tests of the selection and the
+// open error findings.
+func line(id, main string, r checks.Report, res testsel.Results) string {
+	s := fmt.Sprintf("landed %.6s on %s: checks %d error", id, main, checks.Count(r.Found, "error")+checks.Count(r.Found, "critical"))
+	if n := checks.Count(r.Found, "warning"); n > 0 {
+		s += fmt.Sprintf(", %d warning", n)
+	}
+	s += fmt.Sprintf(", tests %d/%d (selected), ", res.Passed, res.Selected)
+	if len(r.Blocking) == 0 {
+		return s + "no error finding"
+	}
+	return s + fmt.Sprintf("%d open error findings", len(r.Blocking))
 }
 
 // local answers the untracked files and the tracked files with a change that is not committed.

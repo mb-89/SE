@@ -27,9 +27,12 @@ func Check(x sio.IO, args []string) cli.Answer {
 		return prose(x, p)
 	}
 	found, ok, err := checkFile(x, x.Harness.Caller(x.Env).Chat, p)
+	var nw state.Newer
 	switch {
 	case !ok:
 		return cli.Stub
+	case errors.As(err, &nw):
+		return cli.Refuse(nw.Refusal())
 	case err != nil:
 		return cli.Fail("cannot check "+p+" ("+err.Error()+")", "se check "+p)
 	}
@@ -79,34 +82,36 @@ func prose(x sio.IO, p string) cli.Answer {
 type rule struct {
 	id    string
 	reads func(p string) bool
-	find  func(b []byte) []Finding // checkFile sets Rule, Path and Severity
+	find  func(p string, b []byte) []Finding // checkFile sets Rule, Path and Severity
 }
 
 var fileRules = []rule{
 	{id: "des-004", reads: func(p string) bool { return path.Base(p) == "contracts.json" }, find: noUsers},
+	{id: "se-002", reads: func(p string) bool { return formatOf(p) != "" }, find: noFormat},
 }
 
 // levels are the default levels of E6's rules (C04); fileRules holds the checks built so far.
-var levels = map[string]string{"des-004": "error", "doc-003": "warning", "tst-002": "error"}
+var levels = map[string]string{"des-004": "error", "doc-003": "warning", "se-002": "error", "tst-002": "error"}
 
 // Settings are the settings E6 reads, with their defaults (C04).
-var Settings = func() map[string]any {
+func Settings() map[string]any {
 	m := map[string]any{"rule.all.on": true}
 	for id, level := range levels {
 		m["rule."+id+".on"], m["rule."+id+".level"] = true, level
 	}
-	for _, s := range replaced {
-		m["step."+s.id+".manual"] = manualDefault
+	for _, s := range replaced() {
+		m["step."+s.ID+".manual"] = manualDefault
 	}
 	return m
-}()
+}
 
 // checkFile runs the rules that read p, at the levels in force in the chat, and keeps their findings in an SE
 // project. ok is false when no rule reads p. A deleted file has no findings: its open findings are removed, and the
 // error is sio.ErrNotFound.
 func checkFile(x sio.IO, chat, p string) (found []Finding, ok bool, err error) {
+	var in state.Layers // the settings, read once when a rule reads p
 	on := func(key string) bool {
-		v, _ := state.Setting(x, chat, key)
+		v, _ := in.Get(key)
 		return v.Value != false
 	}
 	var ids []string
@@ -115,7 +120,8 @@ func checkFile(x sio.IO, chat, p string) (found []Finding, ok bool, err error) {
 		if !r.reads(p) {
 			continue
 		}
-		if b == nil {
+		if ids == nil {
+			in = state.Read(x, Settings(), chat)
 			if b, err = x.Files.Read(p); errors.Is(err, sio.ErrNotFound) && state.Mode(x.Files) == "SE" {
 				if e := keep(x.Files, p, nil, nil); e != nil {
 					err = e
@@ -129,8 +135,8 @@ func checkFile(x sio.IO, chat, p string) (found []Finding, ok bool, err error) {
 		if !on("rule.all.on") || !on("rule."+r.id+".on") {
 			continue
 		}
-		level, _ := state.Setting(x, chat, "rule."+r.id+".level")
-		for _, f := range r.find(b) {
+		level, _ := in.Get("rule." + r.id + ".level")
+		for _, f := range r.find(p, b) {
 			f.Rule, f.Path, f.Severity = r.id, p, fmt.Sprint(level.Value)
 			found = append(found, f)
 		}
@@ -145,7 +151,7 @@ func checkFile(x sio.IO, chat, p string) (found []Finding, ok bool, err error) {
 }
 
 // noUsers is des-004: a contract that no element uses.
-func noUsers(b []byte) []Finding {
+func noUsers(_ string, b []byte) []Finding {
 	var doc struct {
 		Contracts map[string]struct {
 			Users []string `json:"users"`
