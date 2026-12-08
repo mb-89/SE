@@ -37,11 +37,20 @@ type Commit struct {
 // Git (C37).
 type Git interface {
 	Commit(message string, trailers map[string]string) (string, error)
+	// Log gives the commits of ref and its ancestors, newest first.
 	Log(ref string) ([]Commit, error)
 	Changed(base string) ([]string, error)
 	Branch() (string, error)
 	WorktreeAdd(name string) (string, error)
+	Remotes() ([]string, error)
 	Push(remote, ref string) error
+	// Checkout moves to a branch, or to a commit id with no branch (detached HEAD). Untracked files stay.
+	Checkout(ref string) error
+	// Merge merges ref into HEAD with a merge commit (never a fast-forward) and answers its id. On a conflict
+	// nothing changes, and it answers the conflicting paths.
+	Merge(ref, message string, trailers map[string]string) (id string, conflicts []string, err error)
+	// FastForward moves a branch that is not checked out to id, when id descends from it.
+	FastForward(branch, id string) error
 }
 
 // Result of a program run (C38).

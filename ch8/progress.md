@@ -58,3 +58,23 @@
   `FastForward(branch, id string) error`, with fake, real and contract suite. No land code written.
 - Design gap: no contract fixes the real process model; the built-in default is the evidence sketch's model, which
   the cases assume. The real model should come from the installation (C01) or `process/model.toml`.
+
+## w1-C37 with w1-C18 (git merge, checkout, fast-forward; `se land`)
+- Built: `sio.Git` gains `Remotes`, `Checkout(ref)` (a branch, or a commit id: detached HEAD), `Merge(ref, message,
+  trailers) (id, conflicts, err)` (always a merge commit; on a conflict nothing changes and it answers the paths; with
+  nothing to merge an error) and `FastForward(branch, id)` (only a branch that is not checked out, only forward).
+  Fake: commits have parents, `Log` gives every ancestor newest first, a merge works on whole files (a file both
+  sides changed is a conflict, where git may merge the lines). Real: `git merge --no-ff`, `merge --abort` on a
+  conflict, `merge-base --is-ancestor` + `update-ref`. Three new C37 suite cases (remotes, land, conflict).
+- `land.Land` (E8, C18): mode, work branch, nothing-to-land check, then checks out main's commit (the temporary
+  tree), merges the work branch with `SE-Landing: <n+1>` and `SE-Chat-Setting: k=v[, k=v]` (state.ChatSettings),
+  refuses on a conflict, runs `checks.Blocking` (E6: file rules on the changed files, then the open error and
+  critical findings) and `testsel.For` (E7: no tests yet; a language with a selector answers not built), then
+  fast-forwards main, checks out main (HEAD shows the landing) and pushes main to `origin` if it exists. Any
+  refusal checks the work branch out again; main is untouched. A refused push answers a refusal with git's text.
+- Next worker: landing runs no Vale prose check (C18.u1 has notes/a.md and no Vale; Vale findings are warnings,
+  which a landing does not read). Uncommitted tracked changes are not refused: they ride into the merged tree's
+  checks but not into the merge commit (the git port cannot tell tracked from untracked changes). Several chat
+  settings share one `SE-Chat-Setting` trailer, joined by ", " (the trailers map has one value per key; C32 must
+  split it). The default branch is the constant `main`, the remote `origin`: no contract names where they come from.
+  Change request still open: add merge, checkout, fast-forward and remotes to C37's uses.

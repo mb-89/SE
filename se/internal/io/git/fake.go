@@ -5,6 +5,7 @@ import (
 	"crypto/sha1"
 	"encoding/hex"
 	"fmt"
+	"maps"
 	"path"
 	"sort"
 	"strings"
@@ -14,10 +15,12 @@ import (
 )
 
 type commit struct {
-	id, parent string
-	message    string
-	tree       map[string][]byte
-	files      []string
+	id      string
+	parents []string
+	n       int // commit order: Log is newest first
+	message string
+	tree    map[string][]byte
+	files   []string
 }
 
 // Bare is a bare repository in memory: the far side of a remote.
@@ -31,12 +34,13 @@ type Bare struct {
 // The reason may be empty.
 func (b *Bare) Refuse(reason string) { b.refused, b.reason = true, reason }
 
-// Fake is git in memory. Its working tree is a files fake; a commit takes a copy of it. Init, CommitAll, Checkout,
-// CheckoutNew, InitBare and AddRemote are for the test that builds the world.
+// Fake is git in memory. Its working tree is a files fake; a commit takes a copy of it. Init, CommitAll,
+// CheckoutNew, InitBare and AddRemote are for the test that builds the world. A merge works on whole files: a file
+// both sides changed is a conflict, where git may merge the lines.
 type Fake struct {
 	Tree    *files.Fake
 	repo    bool
-	head    string // the current branch
+	head    string // the current branch, or "HEAD" when detached: the ref "HEAD" then holds the commit
 	refs    map[string]string
 	commits map[string]*commit
 	remotes map[string]string // name -> url
@@ -127,12 +131,36 @@ func (f *Fake) CommitAll(message string, allowEmpty bool) (string, error) {
 	if len(changed) == 0 && !allowEmpty {
 		return "", fmt.Errorf("nothing to commit, working tree clean")
 	}
+	var parents []string
+	if parent != "" {
+		parents = []string{parent}
+	}
+	return f.add(parents, message, tree, changed), nil
+}
+
+// add makes a commit and moves HEAD to it.
+func (f *Fake) add(parents []string, message string, tree map[string][]byte, changed []string) string {
 	f.n++
-	h := sha1.Sum([]byte(fmt.Sprintf("%s\x00%s\x00%d", parent, message, f.n)))
+	h := sha1.Sum([]byte(fmt.Sprintf("%v\x00%s\x00%d", parents, message, f.n)))
 	id := hex.EncodeToString(h[:])
-	f.commits[id] = &commit{id: id, parent: parent, message: strings.TrimSpace(message), tree: tree, files: changed}
+	f.commits[id] = &commit{id: id, parents: parents, n: f.n, message: strings.TrimSpace(message), tree: tree, files: changed}
 	f.refs[f.head] = id
-	return id, nil
+	return id
+}
+
+// ancestors are id and every commit it descends from.
+func (f *Fake) ancestors(id string) map[string]bool {
+	seen := map[string]bool{}
+	todo := []string{id}
+	for len(todo) > 0 {
+		c := todo[len(todo)-1]
+		todo = todo[:len(todo)-1]
+		if c != "" && !seen[c] {
+			seen[c] = true
+			todo = append(todo, f.commits[c].parents...)
+		}
+	}
+	return seen
 }
 
 func (f *Fake) Commit(message string, trailers map[string]string) (string, error) {
@@ -160,11 +188,14 @@ func (f *Fake) Log(ref string) ([]sio.Commit, error) {
 	if err != nil {
 		return nil, err
 	}
-	var out []sio.Commit
-	for id != "" {
-		c := f.commits[id]
-		out = append(out, sio.Commit{ID: c.id, Message: c.message, Trailers: lastTrailers(c.message), Files: append([]string(nil), c.files...)})
-		id = c.parent
+	var cs []*commit
+	for a := range f.ancestors(id) {
+		cs = append(cs, f.commits[a])
+	}
+	sort.Slice(cs, func(i, j int) bool { return cs[i].n > cs[j].n })
+	out := make([]sio.Commit, len(cs))
+	for i, c := range cs {
+		out[i] = sio.Commit{ID: c.id, Message: c.message, Trailers: lastTrailers(c.message), Files: append([]string(nil), c.files...)}
 	}
 	return out, nil
 }
@@ -181,32 +212,58 @@ func (f *Fake) Branch() (string, error) {
 	if !f.repo {
 		return "", ErrNoRepo
 	}
+	if f.head == "HEAD" {
+		return "", fmt.Errorf("fatal: ref HEAD is not a symbolic ref")
+	}
 	return f.head, nil
 }
 
-// Checkout moves to a branch: the files of the old commit leave the working tree, the files of the new one come in.
-// Files no commit holds stay, as with git.
-func (f *Fake) Checkout(branch string) error {
+// Checkout moves to a branch, or to a commit with no branch. The files of the old commit leave the working tree, the
+// files of the new one come in; files no commit holds stay, as with git.
+func (f *Fake) Checkout(ref string) error {
 	if !f.repo {
 		return ErrNoRepo
 	}
-	id, ok := f.refs[branch]
-	if !ok {
-		return fmt.Errorf("error: pathspec '%s' did not match any file(s) known to git", branch)
+	id, ok := f.refs[ref]
+	if _, c := f.commits[ref]; c {
+		id, ok = ref, true
 	}
-	old := f.treeOf(f.refs[f.head])
-	for _, p := range diff(old, f.Tree.Snapshot()) {
-		if _, tracked := old[p]; tracked {
-			return fmt.Errorf("error: your local changes to %s would be overwritten by checkout", p)
+	if !ok || ref == "HEAD" {
+		return fmt.Errorf("error: pathspec '%s' did not match any file(s) known to git", ref)
+	}
+	if err := f.move(f.treeOf(f.refs[f.head]), f.treeOf(id), "checkout"); err != nil {
+		return err
+	}
+	delete(f.refs, "HEAD")
+	f.head = ref
+	if id == ref {
+		f.head, f.refs["HEAD"] = "HEAD", id
+	}
+	return nil
+}
+
+// move changes the working tree from the commit tree old to new. A local change to a path the move changes stops
+// it, as git does.
+func (f *Fake) move(old, new map[string][]byte, by string) error {
+	now := f.Tree.Snapshot()
+	paths := diff(old, new)
+	same := func(a, b map[string][]byte, p string) bool {
+		x, inA := a[p]
+		y, inB := b[p]
+		return inA == inB && bytes.Equal(x, y)
+	}
+	for _, p := range paths {
+		if !same(now, old, p) && !same(now, new, p) {
+			return fmt.Errorf("error: your local changes to %s would be overwritten by %s", p, by)
 		}
 	}
-	for p := range old {
-		f.Tree.Delete(p)
+	for _, p := range paths {
+		if b, ok := new[p]; ok {
+			_ = f.Tree.Seed(p, b)
+		} else {
+			f.Tree.Delete(p)
+		}
 	}
-	for p, b := range f.treeOf(id) {
-		_ = f.Tree.Seed(p, b)
-	}
-	f.head = branch
 	return nil
 }
 
@@ -261,5 +318,81 @@ func (f *Fake) Push(remote, ref string) error {
 	if ok {
 		f.refs[remote+"/"+ref] = id
 	}
+	return nil
+}
+
+func (f *Fake) Remotes() ([]string, error) {
+	if !f.repo {
+		return nil, ErrNoRepo
+	}
+	names := make([]string, 0, len(f.remotes))
+	for n := range f.remotes {
+		names = append(names, n)
+	}
+	sort.Strings(names)
+	return names, nil
+}
+
+func (f *Fake) Merge(ref, message string, trailers map[string]string) (string, []string, error) {
+	ours, err := f.resolve("HEAD")
+	if err != nil {
+		return "", nil, err
+	}
+	theirs, err := f.resolve(ref)
+	if err != nil {
+		return "", nil, fmt.Errorf("merge: %s - not something we can merge", ref)
+	}
+	a, b := f.ancestors(ours), f.ancestors(theirs)
+	if a[theirs] {
+		return "", nil, fmt.Errorf("already up to date")
+	}
+	base := ""
+	for c := range a {
+		if b[c] && (base == "" || f.commits[c].n > f.commits[base].n) {
+			base = c
+		}
+	}
+	o, t, bt := f.treeOf(ours), f.treeOf(theirs), f.treeOf(base)
+	tree := maps.Clone(o)
+	var conflicts []string
+	for _, p := range diff(bt, t) {
+		x, inO := o[p]
+		y, inT := t[p]
+		z, inB := bt[p]
+		switch {
+		case inO == inB && bytes.Equal(x, z): // only theirs changed p
+			if inT {
+				tree[p] = y
+			} else {
+				delete(tree, p)
+			}
+		case inO != inT || !bytes.Equal(x, y):
+			conflicts = append(conflicts, p)
+		}
+	}
+	if len(conflicts) > 0 {
+		return "", conflicts, nil
+	}
+	if err := f.move(o, tree, "merge"); err != nil {
+		return "", nil, err
+	}
+	return f.add([]string{ours, theirs}, Message(message, trailers), tree, nil), nil, nil
+}
+
+func (f *Fake) FastForward(branch, id string) error {
+	old, ok := f.refs[branch]
+	switch {
+	case !f.repo:
+		return ErrNoRepo
+	case !ok || branch == "HEAD":
+		return fmt.Errorf("fatal: no branch %s", branch)
+	case branch == f.head:
+		return fmt.Errorf("fatal: %s is checked out", branch)
+	case f.commits[id] == nil:
+		return fmt.Errorf("fatal: bad revision '%s'", id)
+	case !f.ancestors(id)[old]:
+		return fmt.Errorf("not a fast-forward: %s is not an ancestor of %s", branch, id)
+	}
+	f.refs[branch] = id
 	return nil
 }

@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -127,16 +128,20 @@ func (r Real) Changed(base string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	seen := map[string]bool{}
+	out := lines(d + "\n" + u)
+	sort.Strings(out)
+	return slices.Compact(out), nil
+}
+
+// lines are the lines of s that are not empty.
+func lines(s string) []string {
 	var out []string
-	for _, l := range strings.Split(d+"\n"+u, "\n") {
-		if l = strings.TrimSpace(l); l != "" && !seen[l] {
-			seen[l] = true
+	for _, l := range strings.Split(s, "\n") {
+		if l = strings.TrimSpace(l); l != "" {
 			out = append(out, l)
 		}
 	}
-	sort.Strings(out)
-	return out, nil
+	return out
 }
 
 func (r Real) Branch() (string, error) {
@@ -156,5 +161,54 @@ func (r Real) WorktreeAdd(name string) (string, error) {
 // Push answers the remote's reason, unchanged, when the push is refused (C26).
 func (r Real) Push(remote, ref string) error {
 	_, err := r.git("", "push", "-q", remote, ref)
+	return err
+}
+
+func (r Real) Remotes() ([]string, error) {
+	out, err := r.git("", "remote")
+	return lines(out), err
+}
+
+func (r Real) Checkout(ref string) error {
+	_, err := r.git("", "checkout", "-q", ref)
+	return err
+}
+
+// Merge answers the conflicting paths of a merge that stops on a conflict, and undoes it.
+func (r Real) Merge(ref, message string, trailers map[string]string) (string, []string, error) {
+	before, err := r.git("", "rev-parse", "HEAD")
+	if err != nil {
+		return "", nil, err
+	}
+	if _, err := r.git("", "merge", "-q", "--no-ff", "--no-edit", "-m", Message(message, trailers), ref); err != nil {
+		u, _ := r.git("", "diff", "--name-only", "--diff-filter=U")
+		conflicts := lines(u)
+		if len(conflicts) == 0 {
+			return "", nil, err
+		}
+		if _, err := r.git("", "merge", "--abort"); err != nil {
+			return "", nil, err
+		}
+		return "", conflicts, nil
+	}
+	id, err := r.git("", "rev-parse", "HEAD")
+	if err == nil && id == before {
+		err = errors.New("already up to date")
+	}
+	return strings.TrimSpace(id), nil, err
+}
+
+func (r Real) FastForward(branch, id string) error {
+	if b, _ := r.Branch(); b == branch {
+		return fmt.Errorf("fatal: %s is checked out", branch)
+	}
+	old, err := r.git("", "rev-parse", "--verify", "-q", "refs/heads/"+branch)
+	if err != nil {
+		return fmt.Errorf("fatal: no branch %s", branch)
+	}
+	if _, err := r.git("", "merge-base", "--is-ancestor", strings.TrimSpace(old), id); err != nil {
+		return fmt.Errorf("not a fast-forward: %s is not an ancestor of %s", branch, id)
+	}
+	_, err = r.git("", "update-ref", "refs/heads/"+branch, id, strings.TrimSpace(old))
 	return err
 }

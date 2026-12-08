@@ -245,3 +245,21 @@ func render(keys map[string]string) []byte {
 	}
 	return []byte(b.String())
 }
+
+// ChatSettings lists the chat settings in force that differ from their defaults, as `key=value`, by key. A landing
+// names them in its merge commit (C18, F11).
+func ChatSettings(x sio.IO, chat string) ([]string, error) {
+	p := chatPath(chat)
+	if p == "" {
+		return nil, nil
+	}
+	l, err := read(x, "chat", p)
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, e := range entries([]layer{l}) {
+		out = append(out, e.key+"="+e.text)
+	}
+	return out, nil
+}
