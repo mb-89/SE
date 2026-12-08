@@ -6,7 +6,7 @@ The first run of story 3.2 on this book. The idea came during chapter 6; it belo
 The person's words (8 Dec): "we need to be able to configure the behavior of the system while it's running ... override the level for certain monitor events ... while bootstrapping, we can switch off something that is only halfway working. That would be an operation that gets logged ... Every config value has a default value ... that file that also marks a repo as a SE repo ... contains config overrides for the current repo ... an SE command where we, for the current session, can override again." And: "during an iteration, we see that we missed something and we want to feed forward."
 
 Decided with the person:
-- Two stories under story 3 (the epic "work on a project"): 3.1 Change how SE behaves, 3.2 Feed forward a late idea.
+- Two stories under story 3 "Continue a project" (the epic): 3.1 Change how SE behaves, 3.2 Feed forward a late idea.
 - 3.1 has two scopes, session and project. A change for everyone is a change to SE itself, through its own release. No personal or machine layer.
 - The person changes the session through a chat command (a person in a cloud session has no shell).
 - A change that touches no requirement, interface, budget or decision skips the outside review; the tools still run.
@@ -41,6 +41,29 @@ Before the rework (`ch6/evidence/e2_suspects.out.txt`): f27; options K5.1, K5.9,
 - 6.2 (`ch6/designs.py`): E2 offers C04, C33, C34, C35; owns `se.toml`, `.se/sessions/`, `docs/changes/`; principle and behaviour extended; covers F11, F12, F35, F36, F37. E6 no longer owns `se.toml` and uses C04. E8's Q9 cover changed. `check62.py`: 0 errors, the two named gaps of Gate 6 (F20, Q6).
 - Design evidence: `ch6/evidence/e2_suspects.py`. Iteration 1 marked 42 options and 18 contracts (noise); iteration 2 marked 1 function, 3 options, 1 element, 2 contracts, 1 design.
 
+## State per suspect (C35 shape; added in round 7, delta review finding 7)
+| Item | Chapter | Found by | Kind | State |
+|---|---|---|---|---|
+| F11, F12 | 3 | the change | rework | done |
+| F35, F36, F37 | 3 | the change (new) | rework | done |
+| F8 | 3 | tool, check only | check | done: no change |
+| Q9 | 3 | tool, check only | check, then rework | done: changed at entry, and again in round 7 (a release ignores session settings) |
+| f27, f37 | 4.1 | tool | rework | done |
+| f11 | 4.1 | not marked (the author) | rework | done: reads the change requests |
+| K2.18 to K2.21, K5.22 to K5.25 | 4.3 | the change (new) | rework | done |
+| K5.1, K5.13 | 4.3 | tool (they serve f27) | check | done: no change; f27 still switches rules |
+| K5.9 | 4.3, 5.5 | tool | check, then rework | done in round 7: moved from E6 to E2 with f27 (finding 10) |
+| L0, L1 | 4.4 | not marked (the author) | rework | done: new options in the lines; Pugh marks still hold (notes in DEC3 and DEC6) |
+| L2, L4 | 4.4 | tool | rework | done: f37 absent by decision |
+| E2, E6 | 5.5 | tool | rework | done |
+| C04, C33, C34, C35 | 6.1 | tool | rework | done; C04, C33, C34 again in round 7 |
+| C02, C06 | 6.1 | tool (stores `repo`, `op-log`) | check | done: no change (shared stores; noise of the rule) |
+| C13, C30 | 6.1 | not marked / tool | rework | done |
+| E2, E6, E8 designs | 6.2 | tool / not marked | rework | done; again in round 7 |
+| E9 design | 6.2 | tool (store `op-log`) | check | done: no change |
+| Missed by the rule: E1 `not_done`, E6 F28 cover, E7 constraint and F30 cover, C32, 5.6 rows Q9 and Q10, DEC3, DEC6 | 5, 6 | the delta review (finding 6) | rework | done in round 7 |
+| C18 (landing names session settings), E6 guard iteration 4 | 6 | the delta review (findings 1 to 3) | rework | done in round 7 |
+
 ## Gates crossed
 | Gate | Touched | Review |
 |---|---|---|
@@ -54,3 +77,6 @@ One outside reviewer runs the delta review for all five gates, as at the Gate 3 
 
 ## Not reached
 Chapters 7 to 10: no trace data yet. Chapter 7 starts with this change in.
+
+## Review
+Delta review of gates 2 to 6: `gate-reviews/cr1-delta.md`. Answers (round 7): `gate-reviews/cr1-answers.md`.

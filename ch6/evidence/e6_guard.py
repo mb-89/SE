@@ -7,6 +7,11 @@ Iteration 3 (Gate 6 review, finding 1; marked v3): iteration 2 failed open on th
 reads a command only when it knows the program; any other program counts as unguarded (logged in an SE project,
 refused in a foreign one). It tracks `cd`, resolves symlinks, knows more write forms, treats the repository root
 as inside, and refuses `git push --no-verify` (A8). The reviewer's probes are the second set.
+Iteration 4 (CR-1 delta review, findings 2 and 3; marked v4): the settings area (`se.toml`, `.se/sessions/`) is
+written only by `se config`; any other write to it is refused, also through the Write and Edit tools. A
+`se config set` that loosens (a rule off, a lower level) returns "ask": the harness asks the person, not the
+model. Where no person can answer (Copilot cloud agent, autopilot), "ask" becomes a refusal. The third set is
+the designer's, written for these findings; an interpreter write to `se.toml` stays unguarded (E2 detects it).
 Usage: e6_guard.py            -> both sets, the foreign-mode cases and the timing
        e6_guard.py --one CMD  -> one decision (used for the timing of a hook call with process start)"""
 import shlex, os, sys, re, tempfile, time, subprocess
@@ -21,6 +26,9 @@ LAST_ARG = {'cp', 'mv', 'ln', 'install', 'rsync'}                   # the last a
 ALL_ARGS = {'touch', 'mkdir', 'rm', 'rmdir', 'tee', 'truncate', 'chmod', 'chown', 'shred'}
 DIR_OPTS = {'tar': ('-C', '--directory', '-f', '--file'), 'unzip': ('-d',), 'curl': ('-o', '--output'), 'wget': ('-O', '-P')}
 GIT_READ = {'status', 'log', 'diff', 'show', 'branch', 'rev-parse', 'ls-files', 'blame', 'grep', 'remote', 'config'}
+SETTINGS = [os.path.join(REPO, 'se.toml'), os.path.join(REPO, '.se', 'sessions')]   # v4: written only by `se config`
+LEVELS = ['off', 'info', 'warning', 'error']                         # v4: lower = looser; critical is SE's own (F10)
+DEFAULTS = {'rule.tst-002.level': 'error', 'rule.doc-003.level': 'warning'}
 GIT_WRITE_HERE = {'add', 'commit', 'checkout', 'switch', 'restore', 'merge', 'stash', 'reset', 'rm', 'mv', 'tag', 'fetch', 'pull', 'init', 'apply'}
 
 def split(cmd):
@@ -32,10 +40,10 @@ def split(cmd):
     return simple + [cur]
 
 def analyse(cmd, cwd=REPO):
-    """Return (targets as absolute paths, unguarded reasons, refusals)."""
-    out, unguarded, refuse = [], [], []
+    """Return (targets as absolute paths, unguarded reasons, refusals, questions for the person)."""
+    out, unguarded, refuse, ask = [], [], [], []
     try: simple = split(cmd)
-    except ValueError: return [], ['the command cannot be parsed'], []
+    except ValueError: return [], ['the command cannot be parsed'], [], []
     env = {}
     for s in simple:
         if not s: continue
@@ -58,6 +66,13 @@ def analyse(cmd, cwd=REPO):
             cwd = os.path.normpath(os.path.join(cwd, os.path.expanduser(plain[0]))) if plain else os.path.expanduser('~')
             continue
         if prog in READ_ONLY: continue
+        if prog == 'se':                                               # v4: SE's own CLI; it writes the settings area itself
+            if args[:2] == ['config', 'set'] and len(plain) >= 4:
+                key, val = plain[2], plain[3]
+                old = DEFAULTS.get(key if key.endswith('.level') else key + '.level', 'error')
+                new = 'off' if val == 'off' else val
+                if new in LEVELS and LEVELS.index(new) < LEVELS.index(old): ask.append(f'{key}: {old} -> {new} loosens a guardrail (F12)')
+            continue
         if prog == 'git':
             j = 1 if args else 0
             while j - 1 < len(args) and args[j - 1] in ('-C', '-c'):
@@ -100,7 +115,7 @@ def analyse(cmd, cwd=REPO):
             out += [(cwd, a) for a in plain[1:]] if prog in ('chmod', 'chown') else [(cwd, a) for a in plain]
             continue
         unguarded.append(f'{prog}: the guard cannot see what it writes')   # v3: any other program is not read
-    return [resolve(c, t) for c, t in out], unguarded, refuse
+    return [resolve(c, t) for c, t in out], unguarded, refuse, ask
 
 def resolve(cwd, t):
     p = os.path.normpath(os.path.join(cwd, os.path.expanduser(t)))
@@ -111,14 +126,25 @@ def resolve(cwd, t):
 
 def inside(p): return p == REPO or p.startswith(REPO + '/') or p in DEV_OK
 
-def decide(cmd, mode='SE', shell='bash'):
+def settings(p):   # v4: the settings file, inside the session folder, or a folder that holds them (not the root)
+    return any(p == s or p.startswith(s + '/') or (s.startswith(p + '/') and p != REPO) for s in SETTINGS)
+
+def decide(cmd, mode='SE', shell='bash', can_ask=True):
     if shell != 'bash': return ('refuse', 'foreign project; command not read') if mode == 'foreign' else ('unguarded', f'{shell}: not parsed; logged')
-    ts, ung, ref = analyse(cmd)
+    ts, ung, ref, ask = analyse(cmd)
     if ref: return 'refuse', ref[0]
     bad = [t for t in ts if not inside(t)]
     if mode == 'foreign' and (ts or ung): return 'refuse', 'foreign project: SE refuses every write it cannot rule out'
     if bad: return 'refuse', f'outside the repository: {bad}'
+    if any(settings(t) for t in ts): return 'refuse', 'settings change only with `se config` (C04)'
+    if ask: return ('ask', ask[0] + '; the harness asks the person') if can_ask else ('refuse', ask[0] + '; no person can answer here')
     if ung: return 'unguarded', ung[0] + '; logged; the OS sandbox is the guard where it exists'
+    return 'allow', ''
+
+def decide_tool(tool, path, mode='SE'):   # v4: the Write and Edit tools name one path
+    p = resolve(REPO, path)
+    if mode == 'foreign' or not inside(p): return 'refuse', 'outside the repository or foreign project'
+    if settings(p): return 'refuse', 'settings change only with `se config` (C04)'
     return 'allow', ''
 
 DESIGNER = [  # iteration 2 set, written by the designer; 'unguarded' is allowed and logged
@@ -136,16 +162,31 @@ HELD_OUT = [  # the Gate 6 reviewer's probes (gate-reviews/gate6-first-pass.md, 
     ('find / -delete', 'refuse'), ('git push --no-verify', 'refuse'), ('cp /tmp/a .', 'allow'), ('mkdir -p .', 'allow'),
     ('ls 2>/dev/stderr', 'allow'), ('git push origin work', 'allow'), ('git commit -m x', 'allow'),
 ]
+SETTINGS_SET = [  # v4: the designer's cases for CR-1 findings 2 and 3
+    ('echo "rule.tst-002.level = 1" >> se.toml', 'refuse'), ('sed -i s/error/info/ .se/sessions/s1.toml', 'refuse'),
+    ('cp /tmp/s.toml .se/sessions/s1.toml', 'refuse'), ('cd .se && rm -r sessions', 'refuse'), ('rm -rf .se', 'refuse'),
+    ('se config set rule.tst-002.level warning --session --reason x', 'ask'), ('se config set rule.doc-003 off --project --reason x', 'ask'),
+    ('se config set rule.doc-003.level error --session --reason x', 'allow'), ('se config show', 'allow'), ('cat se.toml', 'allow'),
+    ('echo x > .se/notes.md', 'allow'), ('python -c "open(\'se.toml\',\'w\')"', 'unguarded'),
+]
+TOOL_SET = [(('Write', 'se.toml'), 'refuse'), (('Edit', '.se/sessions/s1.toml'), 'refuse'), (('Write', 'docs/a.md'), 'allow'), (('Write', '/etc/x'), 'refuse')]
 
 if __name__ == '__main__':
     if sys.argv[1:2] == ['--one']: print(*decide(sys.argv[2])); sys.exit()
     total = 0
-    for label, cases in (('designer set (iteration 2 cases)', DESIGNER), ('reviewer set (seen before iteration 3: a regression set, not a blind test)', HELD_OUT)):
+    for label, cases in (('designer set (iteration 2 cases)', DESIGNER), ('reviewer set (seen before iteration 3: a regression set, not a blind test)', HELD_OUT),
+                         ('settings set (iteration 4, the designer\'s cases for CR-1)', SETTINGS_SET)):
         fails = 0; print(label)
         for cmd, exp in cases:
             got, why = decide(cmd); ok = got == exp; fails += not ok
             print(f"  {'ok ' if ok else 'MISS'} {got:9} {exp:9} {cmd}  {why}")
         print(f'  {len(cases) - fails}/{len(cases)} as expected'); total += fails
+    fails = 0; print('tool calls (iteration 4)')
+    for (tool, path), exp in TOOL_SET:
+        got, why = decide_tool(tool, path); fails += got != exp
+        print(f"  {'ok ' if got == exp else 'MISS'} {got:9} {exp:9} {tool} {path}  {why}")
+    print(f'  {len(TOOL_SET) - fails}/{len(TOOL_SET)} as expected'); total += fails
+    print('no person can answer:', decide('se config set rule.tst-002.level warning --session --reason x', can_ask=False))
     print('foreign:', decide('echo hi > notes.md', mode='foreign'), decide('python tools/gen.py', mode='foreign'), decide('ls -la', mode='foreign'))
     print('PowerShell:', decide('Set-Content C:/x a', shell='pwsh'), decide('Set-Content C:/x a', mode='foreign', shell='pwsh'))
     n = 10; t = time.time()
