@@ -2,7 +2,7 @@
 behaviour (element level) and per use-case path (system level).
 Inputs: ch6/contracts.json, ch6/designs.json, ch7/board-export.json (use cases), ch7/matrix.json (7.1).
 Output: se/tests/cases/<source>.json, one file per contract, element and use case. A case that is not "draft" any more
-is kept as it is; the tool only adds new drafts and removes drafts whose source line is gone.
+is kept (matched by its text, renumbered if lines moved); the tool only adds new drafts and removes drafts whose source line is gone.
 Each draft names its candidate requirements: for a contract, the requirements whose matrix row names it; for a
 behaviour, the ids in the line, else the requirements the element covers; for a use case, the requirements made from
 it. Step 2 (agent) writes setup, run and want, and keeps only the requirements the case really checks.
@@ -61,10 +61,11 @@ n = dict(draft=0, kept=0)
 for src, new in cases.items():
     path = os.path.join(OUT, src + '.json')
     old = {x['id']: x for x in json.load(open(path))} if os.path.exists(path) else {}
+    by_text = {o['text']: o for o in old.values() if o['status'] != 'draft' and not o.get('added')}
     out = []
     for x in new:
-        o = old.get(x['id'])
-        if o and o['status'] != 'draft' and o['text'] == x['text']: out.append(o); n['kept'] += 1
+        o = by_text.get(x['text'])   # matched by text: a line inserted above renumbers the ids, not the cases
+        if o: out.append(dict(o, id=x['id'], source=x['source'])); n['kept'] += 1
         else: out.append(x); n['draft'] += 1
     out += [o for i, o in old.items() if o['status'] != 'draft' and i not in {x['id'] for x in new} and o.get('added')]   # cases step 2 added
     json.dump(out, open(path, 'w'), indent=1, ensure_ascii=False)

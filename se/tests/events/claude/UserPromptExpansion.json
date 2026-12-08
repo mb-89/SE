@@ -1,0 +1,13 @@
+{
+ "session_id": "f933a41e-384d-426c-a5bc-87fbf7a7e607",
+ "transcript_path": "/home/user/.claude/projects/-work-proj/f933a41e-384d-426c-a5bc-87fbf7a7e607.jsonl",
+ "cwd": "/work/proj",
+ "prompt_id": "c7ca43fa-04ee-4aa0-837e-c2e1ac38201f",
+ "permission_mode": "default",
+ "hook_event_name": "UserPromptExpansion",
+ "expansion_type": "slash_command",
+ "command_name": "se-config",
+ "command_args": "set finding.level warn",
+ "command_source": "projectSettings",
+ "prompt": "/se-config set finding.level warn"
+}
