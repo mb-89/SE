@@ -1,4 +1,4 @@
-# Handover: SE concept book, first run (state on 7 Dec 2026, 21:40 UTC)
+# Handover: SE concept book, first run (state on 8 Dec 2026, 17:45 UTC)
 
 Read this first. The transcripts hold more detail, but you should not need them.
 
@@ -11,7 +11,9 @@ Read this first. The transcripts hold more detail, but you should not need them.
 - Gates 1 to 4 passed. Gate 4 answers and rated open points: `gate-reviews/gate4-answers.md` (also on the board under Gate 4, e946 to e948).
 - Chapter 5 first pass is done. Outputs are in Markdown, not on the board (the person agreed: board writes are too expensive): `ch5/chapter5.md`, which links `ch5/5.1-pugh.md`, `ch5/spikes.md` and `ch5/5.4-records.md`.
 - Gate 5 passed (7 Dec): `gate-reviews/gate5-first-pass.md`, answers and changes in `gate-reviews/gate5-answers.md`. Board: Gate 5 e754, card e949, table e950 (points 3 to 18 open as notes), RAID rows r24 to r45 in e321, backlog card e951 (talk items: change impact, tool dependency rule, sandbox-only access through SE tools, the two benchmarks).
-- Next: chapter 6. The person wants one full pass through all chapters first; the backlog waits.
+- Chapter 6 (Design) method agreed on 8 Dec: 6.1 Interfaces (all at once), 6.2 Element design (one element at a time, just enough: full design only where a decision is expensive to change after the build), 6.3 Gate preparation. Board: container e952, step models e974 (6.1) and e976 (6.2), result card e978. Sources: `ch6/sources.md`. The case per element moved into 5.5 (step 7 there).
+- Chapter 6 first pass done: `ch6/chapter6.md` (outputs, gate preparation, open points), `ch6/pages/index.html` (one design page per element). Gate 6 review not yet run.
+- Next: the Gate 6 review (method on the Methods page), then chapter 7 Tests. The person wants one full pass through all chapters first; the backlog waits.
 
 ## The chapter 5 result
 The declared winner W is L1 Harness-native with three grafts: steps as build targets with scaffolds (K4.10, K4.11), Microsoft APM as the installer (K1.14), and the harness sandboxes as the first write guard (K5.21, added at Gate 5). Pugh: W 35, L1 26, L2 21, L4 3, L0 0, L3 vetoed. Nine elements (E1 Installer to E9 Learning). 17 qualities walked by a fresh agent: 4 addressed, 13 at risk, 0 unaddressed.
@@ -24,6 +26,8 @@ How W meets "runs in Claude Code and Copilot" (IF1):
 - Not yet tried on Copilot. The risks are RAID R5 to R17; the three biggest are in `ch5/chapter5.md` (hooks as the only write guard; many tools from several ecosystems; harness features that differ).
 
 ## Tools (all deterministic; same input, same output)
+- `ch6/iface.py list` and `ch6/iface.py check ch6/contracts.json ch6/designs.json`: crossing flows, outside flows, stores; one contract and one owner each; both ends name the contract. `ch6/contracts.py` and `ch6/designs.py` hold the data and write the JSON.
+- `ch6/check62.py ch6/designs.json`: requirements per element covered, budgets add up, no path with two owners, full designs complete. `ch6/pages.py`: the HTML pages. `ch6/export6.py`: rebuilds `ch6/chapter6.md`.
 - `tools/board.py plan EL.jsonl BOARD.jsonl CHANGES.json --claim c15skb05 --out DIR`: plans board writes from a db_list snapshot (as_file). Call 1 is the claim, call 2 holds the elements, the meta order, the "Next free id" note (e385) and the claim clear. CHANGES.json: `{"set":{id:data},"update":{id:partial},"delete":[ids]}`. Next free id: e952.
 - `tools/trace.py ch4/ch3.json ch4/functions.json ch4/step44.out.json --criteria ch4/criteria.json --map ch4/option_functions.json`: source → requirement → function → option → candidate. 0 gaps now.
 - `tools/pugh.py ch4/criteria.json ch5/marks.json`: totals, vetoes, Pareto front, weak spots, weight and mark flips.
@@ -35,9 +39,12 @@ How W meets "runs in Claude Code and Copilot" (IF1):
 - Old systems are input, not answers. Prior art before solutions, and prior art means a real online search: start from what changed (vendor changelogs, GitHub search, package registries, standards bodies), one query per function, a link and a date per option. Memory only gives search words.
 - Trivial fixes: make them. Real choices: ask the person. When the person says "let's discuss", do not write it down yet.
 - At most one sub-agent at a time, in the background.
+- The method is for any engineering field: no tool or harness names in step models.
+- No step that only checks again; just enough in every step. Ask a question when its answer can still be used without a loop.
+- While the process is under discussion, run no tools on the content.
 - Do mechanical work with tools; use judgment where it matters.
 - Gate verdicts: pass; pass once the blocking points are closed (no second review); or fail. Rate each open point by impact and difficulty; blocking is impact H, or impact M with difficulty H.
-- Board writes: claim first, ifVersion on every update, at most 50 ops a call, the whole order list in board/meta, update the e385 note, clear the claim last, read before you write (the person edits at the same time).
+- Board writes (next free id e980): claim first, ifVersion on every update, at most 50 ops a call, the whole order list in board/meta, update the e385 note, clear the claim last, read before you write (the person edits at the same time).
 
 ## Lessons of this run
 - The first option search used memory and only confirmed names on the web; the reviewer found 2026 tools it missed. Fixed in the 4.3 method (miss check, online-first).
