@@ -42,3 +42,9 @@ Checks after the fixes: `iface.py check` 35 contracts, 67/67, 0 errors; `check62
 | 4 | Pass. Open: #4 |
 | 5 | Pass. Open: #6 |
 | 6 | Pass: #1 and #2 closed. Open: #3, #4, #6, #7 |
+
+## The person's decisions on these answers (8 Dec)
+- **No arming against malice.** SE guards against mistakes. What the agent can do on purpose is logged and audited, and the retro sees it. So the sandbox line of #1 is dropped, and A15 with it. What stays: the typed-command hook, no `set` for a tool call, the hook guard for the forms it can read, the log.
+- **A release runs in its own new chat**, started with the release agent, against the project settings. No chat setting exists there. The recheck of #2 stays as the release suite run with those settings.
+- **Parallel workers each run in their own git worktree** on their own branch under the integrator, which merges them. The warning of #6 is dropped; C20, E5 and the DEC5 note say this.
+- **Verdict:** the person blesses the verdict for the change. Each gate a change request crosses counts as passed with it. CR-1 and CR-2 are blessed; gate 6 stays passed. Next: chapter 7.

@@ -17,7 +17,7 @@ Iteration 5 (CR-2, the person's decision; marked v5): no "ask". Only the person 
 agent and runs `se config`; any `se config set` from a tool call is refused, loosening or not.
 Iteration 6 (package review, finding 1; marked v6): `se` with flags before `config`, and `reset`, are refused too;
 the prefixes `env`, `timeout`, `nohup`, `nice` are stripped and the rest is read. `bash -c`, interpreters and a nested
-harness stay unguarded here: the OS sandbox denies the settings area to every tool call (A15), and the writer
+harness stay unguarded and logged: SE guards against mistakes, not malice (the person, 8 Dec), and the writer
 offers no `set` to a tool call. The reviewer's probes are the fourth set (seen: a regression set).
 Usage: e6_guard.py            -> both sets, the foreign-mode cases and the timing
        e6_guard.py --one CMD  -> one decision (used for the timing of a hook call with process start)"""
@@ -201,7 +201,7 @@ if __name__ == '__main__':
     total = 0
     for label, cases in (('designer set (iteration 2 cases)', DESIGNER), ('reviewer set (seen before iteration 3: a regression set, not a blind test)', HELD_OUT),
                          ('settings set (iterations 4 and 5, the designer\'s cases for CR-1 and CR-2)', SETTINGS_SET),
-                         ('package reviewer set (iteration 6; seen: a regression set; unguarded = the sandbox is the guard, A15)', REVIEW2)):
+                         ('package reviewer set (iteration 6; seen: a regression set; unguarded = logged; the retro sees it)', REVIEW2)):
         fails = 0; print(label)
         for cmd, exp in cases:
             got, why = decide(cmd); ok = got == exp; fails += not ok

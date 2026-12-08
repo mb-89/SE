@@ -94,7 +94,7 @@
     "se config show  ->  \"rule.tst-002.level = warning (chat; default error); land.retro_every = 10 (project; default 20)\"",
     "setting(\"rule.tst-002.level\", release=True)  ->  (\"error\", \"default\")   (a release reads the project layer and the defaults only)"
    ],
-   "crosses": "Every setting has a default, declared by the element that reads it. The project layer is the marker file `se.toml` (committed): its presence makes a repository an SE project (C13). The chat layer is a file per chat (a session is one chat), ignored by Git, kept for the rest of that chat. A chat setting beats a project setting beats the default (F35). A release ignores the chat layer (Q9). Only the person changes a setting, through the chat command (C33). Two lines make this true. First, the harness OS sandbox denies every tool-call process (shell, interpreter, a nested harness, `se` itself) writes to `se.toml` and `.se/sessions/`; the prompt hook runs outside the sandbox, so it alone can write (A15). Second, where no sandbox exists, `se config` has no `set` or `reset` for a tool call (CLI or MCP) and writes only on a typed-command hook event, the hook guard refuses the forms it can read, and each write logs the file's hash (C06).",
+   "crosses": "Every setting has a default, declared by the element that reads it. The project layer is the marker file `se.toml` (committed): its presence makes a repository an SE project (C13). The chat layer is a file per chat (a session is one chat), ignored by Git, kept for the rest of that chat. A chat setting beats a project setting beats the default (F35). A release ignores the chat layer (Q9). Only the person changes a setting, through the chat command (C33). SE guards against mistakes, not malice: the agent is told not to change settings, the hook guard refuses the forms it can read, and every write is logged with the file's hash (C06); the retro (E9) reads the log",
    "errors": [
     "Unknown key -> \"no setting rule.tst-02; closest: rule.tst-002.level\"",
     "An agent runs `se config set` -> refused by the hook guard (C29): \"only the person changes settings: type /se-config set rule.tst-002.level warning\"",
@@ -408,12 +408,11 @@
     "delegate(order)  where order = {\"step\": \"6.2\", \"element\": \"E6\", \"reads\": [\"ch6/pages/E6.html\"], \"writes\": [\"ch6/designs/E6.json\"], \"done_when\": \"...\"}",
     "->  {\"status\": \"done\", \"changed\": [\"ch6/designs/E6.json\"], \"notes\": \"...\"}  or  {\"status\": \"blocked\", \"question\": \"...\"}"
    ],
-   "crosses": "A work order (step, reads, writes, done-when) and a work result (status, changed files, notes or one question). E5 starts a worker only while fewer than the cap run (`work.max_workers`, default 1; C3, C04).",
+   "crosses": "A work order (step, reads, writes, done-when) and a work result (status, changed files, notes or one question). E5 starts a worker only while fewer than the cap run (`work.max_workers`, default 1; C3, C04). Each worker runs in its own git worktree on its own branch (Claude Code subagent isolation `worktree`; elsewhere E5 makes the worktree); the integrator merges the worker branches into the work branch.",
    "errors": [
     "Spawn depth too low -> refused before the start: \"subagent depth is 1; SE needs 3 (CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH)\"",
     "The worker writes outside `writes` -> refused by C02",
-    "The cap is reached -> the order waits: \"1 of 1 workers busy; raise work.max_workers to run more\"",
-    "work.max_workers above 1 -> warning finding: \"workers share one working tree; more than one is not designed yet (DEC5)\""
+    "The cap is reached -> the order waits: \"1 of 1 workers busy; raise work.max_workers to run more\""
    ],
    "standard": "Harness subagents: Claude Code agent files, Copilot custom agents (both written by APM)"
   },
@@ -658,7 +657,7 @@
    "uses": [
     "se release  ->  \"7.3.0 (minor): 12 landings; passes: all checks; project settings off default: rule doc-003 off (reason ...); chat settings: ignored, checks run again with project settings; landings under chat settings since the last tag: 2; high risks: R8. Tag? [y/N]\""
    ],
-   "crosses": "The request, the report, the confirmation; a tag whose record lists every project setting that differs from its default (K7.8, Q9). The release reads the project layer and the defaults only, never a chat setting, and asks E6 to run the checks again on the release tree with those settings, so a rule switched off or lowered in a chat cannot hide a finding (Q9). It lists the landings whose trailers name chat settings.",
+   "crosses": "The request, the report, the confirmation; a tag whose record lists every project setting that differs from its default (K7.8, Q9). A release runs in its own new chat, started with the release agent, so no chat setting exists there; it reads the project layer and the defaults only, and asks E6 to run the checks again on the release tree with those settings, so a rule switched off or lowered in a chat cannot hide a finding (Q9). It lists the landings whose trailers name chat settings.",
    "errors": [
     "An open warning, error or critical finding -> no tag, with the finding (F16)"
    ],

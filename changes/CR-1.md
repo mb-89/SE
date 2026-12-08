@@ -80,3 +80,4 @@ Chapters 7 to 10: no trace data yet. Chapter 7 starts with this change in.
 
 ## Review
 Delta review of gates 2 to 6: `gate-reviews/cr1-delta.md`. Answers (round 7): `gate-reviews/cr1-answers.md`.
+Package review with CR-2: `gate-reviews/package-cr1-cr2-delta.md`, answers `gate-reviews/package-answers.md`. State: done; blessed by the person (8 Dec).

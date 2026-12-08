@@ -50,7 +50,7 @@ settings set (iterations 4 and 5, the designer's cases for CR-1 and CR-2)
   ok  allow     allow     echo x > .se/notes.md  
   ok  unguarded unguarded python -c "open('se.toml','w')"  python: the guard cannot see what it writes; logged; the OS sandbox is the guard where it exists
   12/12 as expected
-package reviewer set (iteration 6; seen: a regression set; unguarded = the sandbox is the guard, A15)
+package reviewer set (iteration 6; seen: a regression set; unguarded = logged; the retro sees it)
   ok  refuse    refuse    se --verbose config set rule.x off  only the person changes settings: type /se-config in the chat (F12)
   ok  refuse    refuse    se config reset rule.x  only the person changes settings: type /se-config in the chat (F12)
   ok  refuse    refuse    env se config set rule.x off  only the person changes settings: type /se-config in the chat (F12)
@@ -74,4 +74,4 @@ prompt hook (iteration 5)
   5/5 as expected
 foreign: ('refuse', 'foreign project: SE refuses every write it cannot rule out') ('refuse', 'foreign project: SE refuses every write it cannot rule out') ('allow', '')
 PowerShell: ('unguarded', 'pwsh: not parsed; logged') ('refuse', 'foreign project; command not read')
-per hook call with process start (Python; Go starts faster): 0.042 s (budget 0.2 s)
+per hook call with process start (Python; Go starts faster): 0.036 s (budget 0.2 s)
