@@ -98,8 +98,8 @@ func (a Answer) Write(cmd string, stdout, stderr io.Writer) int {
 	return exits[a.Kind]
 }
 
-// Hook prints the answer to a hook event of the kind event: a result with its warnings (to the agent, C43), or a
-// refusal, in the harness dialect's form (C39), with the same lines as on the command line; anything else as
+// Hook prints the answer to a hook event of the kind event: a result with its warnings (to the agent, C43; the
+// warnings also on stderr, as on the command line), or a refusal, in the harness dialect's form (C39), with the same lines as on the command line; anything else as
 // Write does.
 func (a Answer) Hook(h sio.Harness, event, cmd string, stdout, stderr io.Writer) int {
 	ans := sio.Answer{Event: event}
@@ -121,5 +121,10 @@ func (a Answer) Hook(h sio.Harness, event, cmd string, stdout, stderr io.Writer)
 	code, o, e := h.Answer(ans)
 	io.WriteString(stdout, o)
 	io.WriteString(stderr, e)
+	if a.Kind == Done {
+		for _, w := range a.Warnings {
+			fmt.Fprintln(stderr, w.line("warning")) // for the person too (C43 use 3)
+		}
+	}
 	return code
 }

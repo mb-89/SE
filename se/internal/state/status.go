@@ -230,7 +230,11 @@ func State(x sio.IO, args []string, failures []cli.Note) cli.Answer {
 	}
 	var a cli.Answer
 	if len(args) == 1 {
-		v := map[string]any{"done": st.Done, "open": strings.Join(st.Open, ", "), "next": "", "se_version": Version}
+		// one open step is a string, more than one a list (C03, CR-6 E8)
+		v := map[string]any{"done": st.Done, "open": strings.Join(st.Open, ""), "next": "", "se_version": Version}
+		if len(st.Open) > 1 {
+			v["open"] = st.Open
+		}
 		if st.Done == nil {
 			v["done"] = []string{}
 		}

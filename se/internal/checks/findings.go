@@ -34,6 +34,15 @@ func init() {
 		}
 		return nil, Resolve(x, f.Rule, f.Path)
 	}
+	// E6.open_findings {rule}: the open findings of the rule, every open finding for none (C05 findings --open).
+	api.Registry["E6.open_findings"] = func(x sio.IO, args json.RawMessage) (any, error) {
+		var a struct{ Rule string }
+		if err := json.Unmarshal(args, &a); err != nil {
+			return nil, err
+		}
+		ff, err := open(x.Files)
+		return slices.DeleteFunc(ff.Findings, func(f Finding) bool { return a.Rule != "" && f.Rule != a.Rule }), err
+	}
 }
 
 // severities are the severities of a finding (F10), the most severe first.
@@ -98,8 +107,9 @@ func change(fs sio.Files, f func(ff *findingsFile) bool) error {
 	})
 }
 
-// Report is what the checks of a landing found (C05): the findings of the rules run now on the changed files,
-// and the open error and critical findings on them, the only ones a landing reads (F26).
+// Report is what the checks of a landing found (C05): the findings of the rules run now on the changed files, and
+// the open findings a landing reads (F26): the error and critical findings on the changed files, and every critical
+// finding wherever it sits, for SE is down (C25, CR-6 E1).
 type Report struct {
 	Found, Blocking []Finding
 }
@@ -115,8 +125,8 @@ func Count(fs []Finding, severity string) int {
 	return n
 }
 
-// Blocking runs the rules on the changed files at the levels in force, and reports. Findings on other files are
-// not the landing's. A deleted file has no findings: its open findings are removed.
+// Blocking runs the rules on the changed files at the levels in force, and reports. Error findings on other files
+// are not the landing's; critical ones are. A deleted file has no findings: its open findings are removed.
 func Blocking(x sio.IO, changed []string) (Report, error) {
 	var r Report
 	for _, p := range changed {
@@ -131,10 +141,11 @@ func Blocking(x sio.IO, changed []string) (Report, error) {
 		return r, err
 	}
 	for _, f := range ff.Findings {
-		if f.Severity != "error" && f.Severity != "critical" || !slices.Contains(changed, f.Path) {
+		mine := slices.Contains(changed, f.Path)
+		if f.Severity != "critical" && (f.Severity != "error" || !mine) {
 			continue
 		}
-		if _, err := x.Files.Read(f.Path); errors.Is(err, sio.ErrNotFound) {
+		if _, err := x.Files.Read(f.Path); mine && errors.Is(err, sio.ErrNotFound) {
 			if err := keep(x.Files, f.Path, nil, nil); err != nil {
 				return r, err
 			}
@@ -145,9 +156,11 @@ func Blocking(x sio.IO, changed []string) (Report, error) {
 	return r, nil
 }
 
-// ReportFinding adds a finding to the open findings (C05 report_finding). A finding needs a remedy (Q5). The same
-// finding (rule, path and line) reported again while it is open stays as first reported. Only an SE project keeps
-// findings (C13).
+// ReportFinding adds a finding to the open findings (C05 report_finding). A finding needs a remedy (Q5). The
+// settings of its rule apply (C04, CR-6 E3): a rule that is off keeps no finding, and a level the person set
+// replaces the reporter's severity. The same finding (rule, path, line and severity) reported again while it is
+// open stays as first reported; with another severity it replaces the open one. Only an SE project keeps findings
+// (C13).
 func ReportFinding(x sio.IO, f Finding) error {
 	switch {
 	case f.Remedy == "":
@@ -159,11 +172,22 @@ func ReportFinding(x sio.IO, f Finding) error {
 	case state.Mode(x.Files) != "SE":
 		return errors.New("foreign project: SE keeps no findings here")
 	}
+	// Peek: the settings read reports no finding of its own here
+	severity, on := level(state.Peek(x, Settings(), x.Harness.Caller(x.Env).Chat), f.Rule, f.Severity)
+	if !on {
+		return nil
+	}
+	f.Severity = severity
 	return change(x.Files, func(ff *findingsFile) bool {
-		if slices.ContainsFunc(ff.Findings, func(o Finding) bool { return o.Rule == f.Rule && o.Path == f.Path && o.Line == f.Line }) {
+		i := slices.IndexFunc(ff.Findings, func(o Finding) bool { return o.Rule == f.Rule && o.Path == f.Path && o.Line == f.Line })
+		switch {
+		case i < 0:
+			ff.Findings = append(ff.Findings, f)
+		case ff.Findings[i].Severity == f.Severity:
 			return false
+		default:
+			ff.Findings[i] = f
 		}
-		ff.Findings = append(ff.Findings, f)
 		return true
 	})
 }

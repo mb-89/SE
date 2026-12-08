@@ -243,3 +243,35 @@
 - Next worker: the atomic write leaves a `.<name>.tmp-*` file next to the target for a moment; it is not in C41's
   local paths. Symbolic links are not resolved: an event cwd through a link (macOS /var) makes an absolute path
   outside. The session start answer has no line break at its end (pre-existing).
+
+## fix-E (wave 3: CR-6 E1, E2, E3, E7, E8, E9, E11; review w2 findings 5, 6, 7, 8, 9, 18)
+- Built: `se state --json` gives `open` as a list when more than one step is open (E8). A session start with a chat
+  and no `CLAUDE_ENV_FILE` warns (`harness.ErrNoEnvFile`); `cli.Answer.Hook` now also prints a hook's warnings on
+  stderr in the C43 form (E11). E2 reads a layer as: logged hash -> used; else project layer as at HEAD -> used, and
+  when the last commit that changed it has no `SE-Setting` trailer a warning se-004 names that commit (E2, f9); else
+  the log cannot tell (se-003 open, or a gap line after the layer's last logged write) -> used, and E2 logs the layer's
+  hash ("settings read after an op-log gap") so a later hand change shows again (f5); else critical se-004. E9: the
+  next written line after a failure writes a gap line, then closes se-003 (E7). Landing: open errors on the changed
+  files plus every open critical finding anywhere (E1, f6). C39 `Harness.Transcripts(since, at)` (fake, real, suite):
+  Claude Code's `<CLAUDE_CONFIG_DIR or ~/.claude>/projects/<repository path, every non-alphanumeric as ->` and the
+  folder of `at`, an event's `transcript_path` (`Event.Transcript`; the session start logs it as `transcript=`);
+  `se retro` reads every chat since the date of the last commit that changed docs/retros/, then answers not built (f7).
+  Guard: targets of cp, mv (and its sources), ln, install, rsync (last argument, a folder destination, `-t`), tee,
+  sed -i, dd of=, truncate, rm, shred, and `cd` before a redirect or a writer, for se.toml and .se/sessions/ (f8).
+  Rules se-001 to se-005 in E6's `levels` with `rule.<id>.on/level`; `ReportFinding` applies them (off: not kept; a
+  level the person set replaces the reporter's severity) through `state.Peek` (a settings read that reports nothing,
+  so no loop); the same finding with another severity replaces the open one. se-001 (Vale missing) is a warning:
+  `se check <md>` answers the finding, exit 0 (f18, E3). Runner: setup step `transcript` (memory: the fake's chats;
+  real: HOME in the case's harness folder).
+- Case defect (now failing, passed before): C43.u4 uses a missing Vale as its "SE failed" path; CR-6 E3 makes that a
+  warning (and with E1 a critical se-001 would block every landing on a machine without Vale, against C18 "a missing
+  tool of a warning-level rule does not stop it"). Change request: C43.u4 needs another SE failure (fix-F finding 14
+  makes every `cli.Fail` keep a critical finding). Manual C21.u3 still says "prose rules now report a critical finding".
+- Counts: memory and real both 135/3/29 before, 137/1/29 after (C03.u3, C04.e5, C39.u6 green; C43.u4 red, above).
+- Contract notes (not changed): C39 transcripts takes `at` as well as `since`. `rule.<id>.level` takes info, warning,
+  error, so the person can lower se-003 and se-004 but not set critical; the se-004 default level stands for both
+  severities unless the person sets one. New registry call `E6.open_findings {rule}` (C05 read use; E9 reads se-003).
+  Op-log sources "learn" (gap line) and "state" (layer logged after a gap) are new. C31.e2 can be ready now.
+- Next worker: the project folder name ignores Claude Code's shortening of very long paths and symbolic links (git
+  gives the real path). A gap lets an unlogged chat-file change through once, at the first read after the repair.
+  The guard reads settings targets only; other targets of the writers still answer not built.

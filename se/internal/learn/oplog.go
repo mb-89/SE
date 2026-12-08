@@ -33,24 +33,84 @@ var flat = strings.NewReplacer("\t", `\t`, "\n", `\n`, "\r", `\r`)
 // Log appends one line to the operation log (C06): the time (ISO 8601 UTC), the source, the operation, the result
 // and any details ("findings=1"), separated by tabs. It appends through files.append (C36) and never rewrites the
 // log; a new log starts with its format line. E2, E4 and E6 log through Log; nothing else writes the log. The
-// caller goes on when Log fails: the failure is kept as a critical finding (C05) with its time, which the next
-// `se state` shows (C06 error 1); the next line written closes it.
+// caller goes on when Log fails: the failure is kept as a critical finding se-003 (C05) with the time of the first
+// line not written, which the next `se state` shows (C06 error 1). The next line written closes it, after a gap
+// line that names it: the log cannot confirm a write made in the gap (Confirms).
 func Log(x sio.IO, source, operation, result string, details ...string) error {
 	now := x.Clock.Now().UTC().Format(time.RFC3339)
 	f := map[string]any{"rule": unwrittenRule, "path": opLogPath}
-	err := write(x, append([]string{now, source, operation, result}, details...))
+	gaps := unwritten(x)
+	var lines [][]string
+	for _, cause := range gaps {
+		lines = append(lines, []string{now, gapSource, gapOperation, "lines not written", cause})
+	}
+	err := write(x, append(lines, append([]string{now, source, operation, result}, details...))...)
 	if err != nil {
 		f["severity"], f["remedy"] = "critical", "make "+opLogPath+" a file SE can append to"
 		f["cause"] = "op-log not written since " + now + " (" + err.Error() + ")"
 		_ = call(x, "E6.report_finding", f)
 		return err
 	}
-	_ = call(x, "E6.resolve_finding", f)
+	if len(gaps) > 0 {
+		_ = call(x, "E6.resolve_finding", f)
+	}
 	return nil
 }
 
 // unwrittenRule is the rule of the finding of a log that cannot be written (C06 error 1).
 const unwrittenRule = "se-003"
+
+// gapSource and gapOperation name a gap line: the log was not written before it (C06 error 1).
+const (
+	gapSource    = "learn"
+	gapOperation = "op-log gap"
+)
+
+// unwritten gives the cause of each open se-003 finding (E6, C05): the log has lines that were not written.
+func unwritten(x sio.IO) []string {
+	r, err := api.Call(x, "E6.open_findings", json.RawMessage(`{"rule": "`+unwrittenRule+`"}`))
+	if err != nil {
+		return nil
+	}
+	b, _ := json.Marshal(r)
+	var fs []struct{ Cause string }
+	_ = json.Unmarshal(b, &fs)
+	var out []string
+	for _, f := range fs {
+		out = append(out, f.Cause)
+	}
+	return out
+}
+
+// Confirms says whether the log confirms that data is the file p as `se config` last wrote it (C04). gap says that
+// it cannot tell: lines were not written since that write (C06 error 1), so the se-003 finding is open or a gap
+// line follows it.
+func Confirms(x sio.IO, p string, data []byte) (ok, gap bool) {
+	h, gap := last(x, p)
+	if h == SHA256(data) {
+		return true, false
+	}
+	return false, gap || len(unwritten(x)) > 0
+}
+
+// last gives the sha256 of the last write of p that the log names, or "", and whether a gap line follows it.
+func last(x sio.IO, p string) (hash string, gap bool) {
+	b, err := x.Files.Read(opLogPath)
+	if err != nil {
+		return "", false
+	}
+	lines := strings.Split(string(b), "\n")
+	for i := len(lines) - 1; i >= 0; i-- {
+		fields := strings.Split(lines[i], "\t")
+		for _, f := range fields {
+			if h, ok := strings.CutPrefix(f, p+" sha256="); ok {
+				return h, gap
+			}
+		}
+		gap = gap || len(fields) > 2 && fields[1] == gapSource && fields[2] == gapOperation
+	}
+	return "", gap
+}
 
 // call makes a call of another element (api.Registry) with args.
 func call(x sio.IO, name string, args any) error {
@@ -61,8 +121,8 @@ func call(x sio.IO, name string, args any) error {
 	return err
 }
 
-// write appends one line of fields to the log, after the format line when the log is new.
-func write(x sio.IO, fields []string) error {
+// write appends lines of fields to the log, after the format line when the log is new.
+func write(x sio.IO, lines ...[]string) error {
 	dir, name := path.Split(opLogPath)
 	if names, err := x.Files.List(dir); !slices.Contains(names, name) {
 		if err != nil && !errors.Is(err, sio.ErrNotFound) {
@@ -72,10 +132,15 @@ func write(x sio.IO, fields []string) error {
 			return err
 		}
 	}
-	for i, f := range fields {
-		fields[i] = flat.Replace(f)
+	for _, fields := range lines {
+		for i, f := range fields {
+			fields[i] = flat.Replace(f)
+		}
+		if err := x.Files.Append(opLogPath, strings.Join(fields, "\t"), owner); err != nil {
+			return err
+		}
 	}
-	return x.Files.Append(opLogPath, strings.Join(fields, "\t"), owner)
+	return nil
 }
 
 // logCall is the call E9.log: {"source", "operation", "result"} and any other fields as details.
@@ -107,18 +172,27 @@ func Settings() map[string]any { return map[string]any{"learn.retro_every": 20} 
 // Hash is the detail that logs a file SE wrote with the file's hash (C04): "<path> sha256=<hex>".
 func Hash(p string, data []byte) string { return p + " sha256=" + SHA256(data) }
 
-// Logged gives the sha256 (hex) of the last write of the file p that the log names, or "" (C06 logged). E2
-// compares it with the file's hash: the file is as `se config` wrote it (C04).
+// Logged gives the sha256 (hex) of the last write of the file p that the log names, or "" (C06 logged).
 func Logged(x sio.IO, p string) string {
-	b, err := x.Files.Read(opLogPath)
-	if err != nil {
-		return ""
-	}
+	h, _ := last(x, p)
+	return h
+}
+
+// transcriptDetail names the transcript of a chat in the line of its session start (C39: the chats of the project
+// lie next to it).
+const transcriptDetail = "transcript="
+
+// TranscriptDetail is the detail of a session start line that names the chat's transcript p.
+func TranscriptDetail(p string) string { return transcriptDetail + p }
+
+// Transcript gives the transcript the last session start logged, or "".
+func Transcript(x sio.IO) string {
+	b, _ := x.Files.Read(opLogPath)
 	lines := strings.Split(string(b), "\n")
 	for i := len(lines) - 1; i >= 0; i-- {
 		for _, f := range strings.Split(lines[i], "\t") {
-			if h, ok := strings.CutPrefix(f, p+" sha256="); ok {
-				return h
+			if p, ok := strings.CutPrefix(f, transcriptDetail); ok {
+				return p
 			}
 		}
 	}

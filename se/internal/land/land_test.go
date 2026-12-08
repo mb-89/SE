@@ -128,3 +128,18 @@ func TestLandingLineCounts(t *testing.T) {
 		t.Fatalf("got %+v", a)
 	}
 }
+
+// Finding 6 of the wave 2 review (C05, C18 error 2, CR-6 E1): an open critical finding blocks a landing wherever it
+// sits, also on a machine-local file the landing does not change; SE is down (C25).
+func TestCriticalFindingAnywhereBlocks(t *testing.T) {
+	x, tree, g := world(t)
+	_ = tree.Seed(".se/findings.json", []byte(`{"format": "findings/1", "findings": [{"rule": "se-003", `+
+		`"path": ".se/op.log", "severity": "critical", "cause": "op-log not written since 2026-12-01T10:00:00Z", "remedy": "r"}]}`))
+	before, _ := g.Log("main")
+	if a := Land(x, schema(), nil); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "se-003") {
+		t.Fatalf("got %+v", a)
+	}
+	if after, _ := g.Log("main"); after[0].ID != before[0].ID {
+		t.Fatal("main moved")
+	}
+}

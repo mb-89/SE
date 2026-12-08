@@ -119,9 +119,11 @@ type Event struct {
 	Kind    string // "typed-command", "prompt", "pre-tool", "post-tool", "session-start", "pre-compact", "unknown"
 	Chat    string
 	Cwd     string // the working folder of the call
-	Name    string // command name for a typed command; tool name for a tool event
-	Args    string // command arguments, or the tool input as JSON
-	Raw     []byte
+	// Transcript is the file of the chat's transcript, when the harness names it (Claude Code transcript_path)
+	Transcript string
+	Name       string // command name for a typed command; tool name for a tool event
+	Args       string // command arguments, or the tool input as JSON
+	Raw        []byte
 }
 
 // Answer to a hook event.
@@ -143,7 +145,12 @@ type Caller struct {
 type Harness interface {
 	Event(stdin []byte) (Event, error)
 	Answer(a Answer) (exit int, stdout, stderr string)
+	// Transcript gives the entries of the chat's transcript, or the error "no session log; ..." (C31).
 	Transcript(chat string) ([]string, error)
+	// Transcripts gives the entries of every chat of the project since the time, by chat: the entries with a time
+	// before it are left out, and a chat with none after it. at is the transcript a hook event named, or "": the
+	// chats next to it are the project's too. None: the error of Transcript.
+	Transcripts(since time.Time, at string) (map[string][]string, error)
 	// Caller gives the chat and who made the CLI call that has the environment env.
 	Caller(env map[string]string) Caller
 	// SetCaller makes every later shell call of the agent of the chat carry the chat, so Caller names it. The

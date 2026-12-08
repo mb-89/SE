@@ -10,6 +10,7 @@ import (
 	"se/internal/io/files"
 	"se/internal/io/git"
 	"se/internal/io/harness"
+	"se/internal/io/programs"
 )
 
 // world is a repository in memory; with se it is an SE project.
@@ -26,7 +27,7 @@ func world(t *testing.T, se bool) (sio.IO, *files.Fake) {
 	if _, err := g.CommitAll("start", true); err != nil {
 		t.Fatal(err)
 	}
-	return sio.IO{Files: tree, Git: g, Harness: harness.NewFake(nil),
+	return sio.IO{Files: tree, Git: g, Harness: harness.NewFake(nil), Programs: programs.NewFake(),
 		Clock: clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)), Env: map[string]string{}}, tree
 }
 
@@ -79,5 +80,131 @@ func TestHookInTheEventsFolder(t *testing.T) {
 		`"tool_input": {"command": "python x.py"}}`
 	if code, _, errs := run(x, ev, "hook", "PreToolUse"); code != 0 || len(asked) != 1 || asked[0] != "/w/repo/ch6" {
 		t.Fatalf("%d %q; asked %v", code, errs, asked)
+	}
+}
+
+// typed is the person's typed command /se-config <args> in the chat c1, as a hook event.
+func typed(x sio.IO, args string) (int, string, string) {
+	return run(x, `{"session_id": "c1", "hook_event_name": "UserPromptExpansion", "command_name": "se-config", `+
+		`"command_args": "`+args+`"}`, "hook", "UserPromptExpansion")
+}
+
+// read gives the text of a file of the tree, "" for none.
+func read(tree *files.Fake, p string) string {
+	b, _ := tree.Read(p)
+	return string(b)
+}
+
+// Finding 5 of the wave 2 review (C06 error 1, CR-6 E7): a setting set while the op log cannot be written is used and
+// raises no critical finding se-004; the se-003 finding keeps the time of the first unwritten line.
+func TestSetWhileTheOpLogFails(t *testing.T) {
+	x, tree := world(t, true)
+	if err := tree.Mkdir(".se/op.log"); err != nil {
+		t.Fatal(err)
+	}
+	if code, out, errs := typed(x, "set rule.tst-002.level warning"); code != 0 || !strings.Contains(out, "set for this chat") {
+		t.Fatalf("set: %d %q %q", code, out, errs)
+	}
+	x.Clock = clock.NewFake(time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC))
+	x.Env = map[string]string{"SE_CHAT_ID": "c1"}
+	if _, out, errs := run(x, "", "config", "show"); !strings.Contains(out, "rule.tst-002.level = warning (chat") {
+		t.Fatalf("show: %q %q", out, errs)
+	}
+	f := read(tree, ".se/findings.json")
+	if strings.Contains(f, "se-004") || !strings.Contains(f, "op-log not written since 2026-12-08T00:00:00Z") {
+		t.Fatalf("findings: %s", f)
+	}
+}
+
+// Finding 5 of the wave 2 review, after the repair (CR-6 E7): the next written line closes the se-003 finding and
+// marks the gap, so a setting the log could not confirm stays used.
+func TestOpLogGapAfterRepair(t *testing.T) {
+	x, tree := world(t, true)
+	_ = tree.Seed(".se/sessions/c1.toml", []byte("format = \"settings/1\"\nrule.tst-002.level = \"warning\"\n"))
+	_ = tree.Seed(".se/findings.json", []byte(`{"format": "findings/1", "findings": [{"rule": "se-003", `+
+		`"path": ".se/op.log", "severity": "critical", "cause": "op-log not written since 2026-12-01T10:00:00Z", "remedy": "r"}]}`))
+	run(x, "", "mode")
+	x.Env = map[string]string{"SE_CHAT_ID": "c1"}
+	_, out, errs := run(x, "", "config", "show")
+	if f := read(tree, ".se/findings.json"); !strings.Contains(out, "rule.tst-002.level = warning (chat") ||
+		strings.Contains(f, "se-00") {
+		t.Fatalf("show: %q %q; findings %s", out, errs, f)
+	}
+	// the read logged the layer: a later hand edit is found again
+	_ = tree.Seed(".se/sessions/c1.toml", []byte("format = \"settings/1\"\nrule.tst-002.level = \"error\"\n"))
+	if _, out, _ := run(x, "", "config", "show"); strings.Contains(out, "rule.tst-002") || !strings.Contains(read(tree, ".se/findings.json"), "se-004") {
+		t.Fatalf("hand edit: %q", out)
+	}
+}
+
+// Finding 9 of the wave 2 review (C04 error 5, CR-6 E2): a commit that changes se.toml without the trailer of se
+// config: the value is used and a warning finding se-004 names the commit; a project set closes it.
+func TestHandCommittedSettings(t *testing.T) {
+	x, tree := world(t, true)
+	g := x.Git.(*git.Fake)
+	// an old gap in the log does not hide the commit
+	_ = tree.Seed(".se/op.log", []byte("# format: op-log/1\n2026-12-01T10:00:00Z\tlearn\top-log gap\tlines not written\tx\n"))
+	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\nlearn.retro_every = 10\n"))
+	id, err := g.CommitAll("hand tweak", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, out, _ := run(x, "", "config", "show"); !strings.Contains(out, "learn.retro_every = 10 (project") {
+		t.Fatalf("show: %q", out)
+	}
+	if f := read(tree, ".se/findings.json"); !strings.Contains(f, `"se-004"`) || !strings.Contains(f, `"warning"`) ||
+		!strings.Contains(f, id[:7]) {
+		t.Fatalf("findings: %s", f)
+	}
+	if err := g.CheckoutNew("work"); err != nil {
+		t.Fatal(err)
+	}
+	if code, _, errs := run(x, "", "config", "set", "learn.retro_every", "12", "--project", "--reason", "r"); code != 0 {
+		t.Fatalf("set: %q", errs)
+	}
+	if _, out, _ := run(x, "", "config", "show"); !strings.Contains(out, "learn.retro_every = 12 (project") ||
+		strings.Contains(read(tree, ".se/findings.json"), "se-004") {
+		t.Fatalf("after set: %q %s", out, read(tree, ".se/findings.json"))
+	}
+}
+
+// Finding 18 of the wave 2 review (C05, CR-6 E3): SE's own rules se-001 to se-005 have rule.<id>.on and
+// rule.<id>.level settings; se-001 for a missing Vale is a warning, as the prose rules are.
+func TestOwnRules(t *testing.T) {
+	s := schema()
+	for _, id := range []string{"se-001", "se-002", "se-003", "se-004", "se-005"} {
+		if s["rule."+id+".on"] != true || s["rule."+id+".level"] == nil {
+			t.Errorf("%s: no settings", id)
+		}
+	}
+	for id, want := range map[string]string{"se-001": "warning", "se-002": "error", "se-003": "critical", "se-005": "warning"} {
+		if got := s["rule."+id+".level"]; got != want {
+			t.Errorf("%s: level %v", id, got)
+		}
+	}
+	x, tree := world(t, true)
+	_ = tree.Seed("docs/a.md", []byte("# A\n"))
+	if code, out, errs := run(x, "", "check", "docs/a.md"); code != 0 || !strings.Contains(out, "se-001 warning") {
+		t.Fatalf("no vale: %d %q %q", code, out, errs)
+	}
+	if f := read(tree, ".se/findings.json"); !strings.Contains(f, `"warning"`) || strings.Contains(f, "critical") {
+		t.Fatalf("findings: %s", f)
+	}
+	// the person's settings: se-001 off, se-003 at error
+	if err := x.Git.(*git.Fake).CheckoutNew("work"); err != nil {
+		t.Fatal(err)
+	}
+	for _, kv := range [][2]string{{"rule.se-001.on", "false"}, {"rule.se-003.level", "error"}} {
+		if code, _, errs := run(x, "", "config", "set", kv[0], kv[1], "--project", "--reason", "r"); code != 0 {
+			t.Fatalf("set %s: %q", kv[0], errs)
+		}
+	}
+	tree.Delete(".se/findings.json")
+	tree.Delete(".se/op.log")
+	_ = tree.Mkdir(".se/op.log")
+	run(x, "", "check", "docs/a.md")
+	if f := read(tree, ".se/findings.json"); strings.Contains(f, "se-001") || !strings.Contains(f, `"se-003"`) ||
+		!strings.Contains(f, `"error"`) {
+		t.Fatalf("with settings: %s", f)
 	}
 }

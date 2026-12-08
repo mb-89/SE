@@ -9,9 +9,11 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	sio "se/internal/io"
 )
@@ -48,6 +50,7 @@ func parse(stdin []byte) (sio.Event, error) {
 	var m struct {
 		Session   string          `json:"session_id"`
 		Cwd       string          `json:"cwd"`
+		Path      string          `json:"transcript_path"`
 		Hook      string          `json:"hook_event_name"`
 		Command   string          `json:"command_name"`
 		CmdArgs   string          `json:"command_args"`
@@ -62,7 +65,7 @@ func parse(stdin []byte) (sio.Event, error) {
 	if !ok || (k == "pre-tool" || k == "post-tool") && m.Tool == "" {
 		return ev, ErrUnknown
 	}
-	ev.Kind, ev.Chat, ev.Cwd = k, m.Session, m.Cwd
+	ev.Kind, ev.Chat, ev.Cwd, ev.Transcript = k, m.Session, m.Cwd, m.Path
 	switch k {
 	case "typed-command":
 		ev.Name, ev.Args = m.Command, m.CmdArgs
@@ -104,12 +107,20 @@ const chatVar = "SE_CHAT_ID"
 // (shell lines; SessionStart hooks have it).
 const envVar = "CLAUDE_ENV_FILE"
 
-// setCaller appends the line that sets the chat variable to the env file with write; with no env file, nothing.
+// ErrNoEnvFile: the session start has no env file, so no later shell call of the agent names its chat (C39).
+var ErrNoEnvFile = errors.New(envVar + " is not set, so the agent's shell calls count as the person's")
+
+// setCaller appends the line that sets the chat variable to the env file with write. With no chat, nothing; with
+// no env file, ErrNoEnvFile.
 func setCaller(chat string, env map[string]string, write func(path, line string) error) error {
-	if p := env[envVar]; p != "" && chat != "" {
+	switch p := env[envVar]; {
+	case chat == "":
+		return nil
+	case p == "":
+		return ErrNoEnvFile
+	default:
 		return write(p, "export "+chatVar+"="+quote(chat)+"\n")
 	}
-	return nil
 }
 
 // quote gives s as one shell word: as it is when it has only safe characters, else in single quotes.
@@ -139,8 +150,40 @@ func spawnDepth(env map[string]string) (int, string) {
 	return 1, depthVar
 }
 
-// Real is the Claude Code adapter. Transcripts are <TranscriptDir>/<chat>.jsonl.
-type Real struct{ TranscriptDir string }
+// configVar names the folder of Claude Code's own files when it is not ~/.claude.
+const configVar = "CLAUDE_CONFIG_DIR"
+
+// Real is the Claude Code adapter of the repository with the top folder Root (absolute). Config is Claude Code's
+// folder (~/.claude); the transcripts of a project are <Config>/projects/<folder>/<chat>.jsonl (C39).
+type Real struct{ Root, Config string }
+
+// NewReal gives the adapter of the repository root under the environment env.
+func NewReal(root string, env map[string]string) Real {
+	c := env[configVar]
+	if c == "" && env["HOME"] != "" {
+		c = filepath.Join(env["HOME"], ".claude")
+	}
+	return Real{Root: root, Config: c}
+}
+
+// unsafe are the characters Claude Code replaces with "-" when it names the folder of a project.
+var unsafe = regexp.MustCompile(`[^a-zA-Z0-9]`)
+
+// ProjectFolder is the folder name Claude Code gives the transcripts of the project in the folder root.
+func ProjectFolder(root string) string { return unsafe.ReplaceAllString(root, "-") }
+
+// folders are the folders that hold the project's transcripts: the folder of the transcript a hook event named,
+// and the project's folder under Config.
+func (r Real) folders(at string) []string {
+	var out []string
+	if at != "" {
+		out = append(out, filepath.Dir(at))
+	}
+	if r.Config != "" && r.Root != "" {
+		out = append(out, filepath.Join(r.Config, "projects", ProjectFolder(r.Root)))
+	}
+	return out
+}
 
 func (Real) Event(stdin []byte) (sio.Event, error)     { return parse(stdin) }
 func (Real) Answer(a sio.Answer) (int, string, string) { return answer(a) }
@@ -160,14 +203,57 @@ func (Real) SpawnDepth(env map[string]string) (int, string) {
 }
 
 func (r Real) Transcript(chat string) ([]string, error) {
-	if r.TranscriptDir == "" {
+	for _, d := range r.folders("") {
+		if b, err := os.ReadFile(filepath.Join(d, chat+".jsonl")); err == nil && chat != "" {
+			return lines(string(b)), nil
+		}
+	}
+	return nil, ErrNoTranscript
+}
+
+func (r Real) Transcripts(since time.Time, at string) (map[string][]string, error) {
+	all := map[string][]string{}
+	for _, d := range r.folders(at) {
+		names, _ := filepath.Glob(filepath.Join(d, "*.jsonl"))
+		for _, n := range names {
+			chat := strings.TrimSuffix(filepath.Base(n), ".jsonl")
+			if _, ok := all[chat]; ok {
+				continue
+			}
+			if b, err := os.ReadFile(n); err == nil {
+				all[chat] = lines(string(b))
+			}
+		}
+	}
+	return after(all, since)
+}
+
+// after keeps the entries at or after since of each chat, and the chats with one; an entry with no time stays with
+// its chat. None left: ErrNoTranscript.
+func after(all map[string][]string, since time.Time) (map[string][]string, error) {
+	out := map[string][]string{}
+	for chat, ls := range all {
+		var kept []string
+		recent := false
+		for _, l := range ls {
+			var e struct {
+				Timestamp time.Time `json:"timestamp"`
+			}
+			switch {
+			case json.Unmarshal([]byte(l), &e) != nil || e.Timestamp.IsZero():
+				kept = append(kept, l)
+			case !e.Timestamp.Before(since):
+				kept, recent = append(kept, l), true
+			}
+		}
+		if recent {
+			out[chat] = kept
+		}
+	}
+	if len(out) == 0 {
 		return nil, ErrNoTranscript
 	}
-	b, err := os.ReadFile(filepath.Join(r.TranscriptDir, chat+".jsonl"))
-	if err != nil {
-		return nil, ErrNoTranscript
-	}
-	return lines(string(b)), nil
+	return out, nil
 }
 
 func lines(s string) []string {
@@ -181,17 +267,17 @@ func lines(s string) []string {
 }
 
 // Fake is the harness of a test. Recorded holds the recorded events by file name without ".json"
-// ("UserPromptExpansion", "PreToolUse.Bash"). Answers holds every answer SE gave; EnvFiles the env files SE wrote
-// (path to text).
+// ("UserPromptExpansion", "PreToolUse.Bash"). Chats holds the transcript of each chat of the project; Answers every
+// answer SE gave; EnvFiles the env files SE wrote (path to text).
 type Fake struct {
-	Recorded    map[string][]byte
-	Transcripts map[string][]string
-	Answers     []sio.Answer
-	EnvFiles    map[string]string
+	Recorded map[string][]byte
+	Chats    map[string][]string
+	Answers  []sio.Answer
+	EnvFiles map[string]string
 }
 
 func NewFake(recorded map[string][]byte) *Fake {
-	return &Fake{Recorded: recorded, Transcripts: map[string][]string{}, EnvFiles: map[string]string{}}
+	return &Fake{Recorded: recorded, Chats: map[string][]string{}, EnvFiles: map[string]string{}}
 }
 
 // Load reads the recorded events of one dialect folder through a files module.
@@ -266,9 +352,14 @@ func (f *Fake) SetCaller(chat string, env map[string]string) error {
 func (f *Fake) SpawnDepth(env map[string]string) (int, string) { return spawnDepth(env) }
 
 func (f *Fake) Transcript(chat string) ([]string, error) {
-	t, ok := f.Transcripts[chat]
+	t, ok := f.Chats[chat]
 	if !ok {
 		return nil, ErrNoTranscript
 	}
 	return t, nil
+}
+
+// Transcripts gives the chats since the time; the fake holds the project's chats only.
+func (f *Fake) Transcripts(since time.Time, _ string) (map[string][]string, error) {
+	return after(f.Chats, since)
 }

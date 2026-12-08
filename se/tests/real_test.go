@@ -155,6 +155,18 @@ func (w *realWorld) setup(c *Case, step string, v any) error {
 				err = w.write(".se/op.log", string(old)+line)
 			}
 		}
+	case "transcript":
+		chat, lines := transcriptStep(v)
+		home := filepath.Join(w.harness, "home")
+		c.extra["HOME"] = home
+		root, e := filepath.EvalSymlinks(w.dir) // git names the repository by its real path
+		if e != nil {
+			return e
+		}
+		dir := filepath.Join(home, ".claude", "projects", harness.ProjectFolder(root))
+		if err = os.MkdirAll(dir, 0o755); err == nil {
+			err = os.WriteFile(filepath.Join(dir, chat+".jsonl"), []byte(strings.Join(lines, "\n")+"\n"), 0o600)
+		}
 	case "fake":
 		b, e := os.ReadFile(filepath.Join(bin, "fake"+exe))
 		if e == nil {
@@ -176,7 +188,7 @@ func (w *realWorld) setup(c *Case, step string, v any) error {
 }
 
 // harnessVars are the harness variables of the host, which no run inherits: a case sets them itself.
-var harnessVars = []string{"SE_CHAT_ID=", "CLAUDE_ENV_FILE="}
+var harnessVars = []string{"SE_CHAT_ID=", "CLAUDE_ENV_FILE=", "CLAUDE_CONFIG_DIR="}
 
 // env is the environment of a run: an agent's run also has the variables of its chat.
 func (w *realWorld) env(c *Case, by string) []string {
