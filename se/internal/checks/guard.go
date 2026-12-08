@@ -94,7 +94,11 @@ func Guard(x sio.IO, ev sio.Event) cli.Answer {
 	}
 	switch {
 	case (ev.Name == "Write" || ev.Name == "Edit" || ev.Name == "MultiEdit") && in.Path != "":
-		if r := settingsWrite([]string{in.Path}); r != nil {
+		p, ok := inRepo(in.Path, ev.Cwd)
+		if !ok {
+			return refuse(refusal{"Q16", in.Path + " is outside the repository", "write inside the repository " + ev.Cwd})
+		}
+		if r := settingsWrite([]string{p}); r != nil {
 			return refuse(*r)
 		}
 		return cli.Stub
@@ -128,6 +132,20 @@ func Guard(x sio.IO, ev sio.Event) cli.Answer {
 		_ = learn.Log(x, "hook", op, "allowed", "unguarded: "+u)
 	}
 	return a
+}
+
+// inRepo gives the path p of a tool call relative to the repository, the working folder cwd of the call (the
+// folder se runs in). An absolute path with no cwd known is taken as inside. ok is false outside the repository.
+func inRepo(p, cwd string) (string, bool) {
+	if path.IsAbs(p) {
+		if cwd == "" {
+			return p, true
+		}
+		rel, ok := strings.CutPrefix(path.Clean(p), strings.TrimSuffix(path.Clean(cwd), "/")+"/")
+		return rel, ok || path.Clean(p) == path.Clean(cwd)
+	}
+	q := path.Clean(p)
+	return q, q != ".." && !strings.HasPrefix(q, "../")
 }
 
 // read reads a shell line, each simple command with the variables set before it in the line and the known

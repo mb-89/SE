@@ -135,6 +135,15 @@ func (r Real) Commit(message string, trailers sio.Trailers, paths []string) (str
 	return strings.TrimSpace(id), err
 }
 
+// CommitEmpty commits nothing but the message ("git commit --allow-empty --only" with no paths).
+func (r Real) CommitEmpty(message string, trailers sio.Trailers) (string, error) {
+	if _, err := r.git(Message(message, trailers), "commit", "-q", "--allow-empty", "--only", "-F", "-"); err != nil {
+		return "", err
+	}
+	id, err := r.git("", "rev-parse", "HEAD")
+	return strings.TrimSpace(id), err
+}
+
 func (r Real) Log(ref string) ([]sio.Commit, error) {
 	if ref == "" {
 		ref = "HEAD"

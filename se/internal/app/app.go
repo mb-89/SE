@@ -8,7 +8,6 @@ import (
 	"io"
 	"slices"
 	"strings"
-	"unicode"
 
 	"se/internal/api"
 	"se/internal/checks"
@@ -27,13 +26,15 @@ type command func(x sio.IO, args []string, stdin io.Reader) cli.Answer
 
 // commands are the commands of the contracts (C28) and the element that answers each. nil: not built yet.
 var commands = map[string]command{
-	"--list": nil, "bench": nil, "change": nil, "correct": nil,
+	"bench": nil, "change": nil, "correct": nil,
 	"explain": nil, "house-rules": nil, "mcp": nil,
-	"raid": nil, "release": nil, "retro": nil, "step": nil, "trace": nil, "upgrade": nil,
+	"raid": nil, "release": nil, "trace": nil, "upgrade": nil,
 	"version":    nil,
+	"retro":      func(x sio.IO, _ []string, _ io.Reader) cli.Answer { return learn.Retro(x, install.Found(x.Programs)) },
+	"step":       func(x sio.IO, args []string, _ io.Reader) cli.Answer { return state.StepCmd(x, args) },
 	"findings":   func(x sio.IO, args []string, _ io.Reader) cli.Answer { return checks.Findings(x, args) },
 	"new":        func(x sio.IO, args []string, _ io.Reader) cli.Answer { return state.New(x, args) },
-	"state":      func(x sio.IO, _ []string, _ io.Reader) cli.Answer { return state.State(checks.Critical(x)) },
+	"state":      func(x sio.IO, args []string, _ io.Reader) cli.Answer { return state.State(x, args, checks.Critical(x)) },
 	"check":      func(x sio.IO, args []string, _ io.Reader) cli.Answer { return checks.Check(x, args) },
 	"checkpoint": func(x sio.IO, args []string, _ io.Reader) cli.Answer { return state.Checkpoint(x, args) },
 	"config":     func(x sio.IO, args []string, _ io.Reader) cli.Answer { return state.Config(x, schema(), args) },
@@ -51,6 +52,7 @@ func schema() state.Schema {
 }
 
 func init() {
+	commands["--list"] = func(x sio.IO, _ []string, _ io.Reader) cli.Answer { return list(x) } // list reads commands
 	api.Registry["E2.setting"] = func(x sio.IO, args json.RawMessage) (any, error) { return state.SettingCall(x, schema(), args) }
 }
 
@@ -65,18 +67,19 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int
 		return a.Hook(x.Harness, kind, cmd, stdout, stderr)
 	}
 	run, known := commands[args[0]]
-	switch {
-	case !known && strings.IndexFunc(args[0], unicode.IsDigit) == 0:
-		return cli.Stub.Write(cmd, stdout, stderr) // a step of the process model (C42): not built yet
-	case !known:
-		names := make([]string, 0, len(commands))
-		for n := range commands {
-			names = append(names, n)
+	if !known {
+		model, _ := state.Model(x.Files) // a model it cannot read has no steps to name
+		names := tools()
+		for _, s := range model {
+			if s.ID == args[0] {
+				return cli.Stub.Write(cmd, stdout, stderr) // a step target (C42): running a step is not built yet
+			}
+			names = append(names, s.ID)
 		}
-		slices.Sort(names)
 		near := cli.Closest(args[0], names)
 		return cli.Refuse("unknown command "+args[0], "use "+strings.Join(near, " or ")).Write(cmd, stdout, stderr)
-	case run == nil:
+	}
+	if run == nil {
 		return cli.Stub.Write(cmd, stdout, stderr)
 	}
 	a := run(x, args[1:], stdin)
@@ -85,6 +88,36 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int
 		_ = learn.Log(x, "cli", "se "+cmd, results[a.Kind], a.Details...) // each command logs one line (E4, C06)
 	}
 	return code
+}
+
+// tools are the names of the commands, sorted.
+func tools() []string {
+	names := make([]string, 0, len(commands))
+	for n := range commands {
+		if n != "hook" && n != "--list" {
+			names = append(names, n)
+		}
+	}
+	slices.Sort(names)
+	return names
+}
+
+// list is `se --list` (C28): the steps, generated from the process model (C42; E4 keeps no copy of the step
+// graph), and the tools, one line each.
+func list(x sio.IO) cli.Answer {
+	model, err := state.Model(x.Files)
+	if err != nil {
+		return cli.Fail(err.Error(), "check process/model.toml")
+	}
+	lines := []string{"steps:"}
+	for _, s := range model {
+		lines = append(lines, "  "+s.ID+"  "+s.Name)
+	}
+	lines = append(lines, "tools:")
+	for _, n := range tools() {
+		lines = append(lines, "  "+n)
+	}
+	return cli.Result(strings.Join(lines, "\n"))
 }
 
 // results name the kind of an answer in the op log.
@@ -113,7 +146,7 @@ func answer(x sio.IO, ev sio.Event) cli.Answer {
 	case ev.Kind == "typed-command":
 		return state.Typed(x, schema(), ev)
 	case ev.Kind == "session-start":
-		return state.Start(x, schema(), ev.Chat)
+		return state.Start(x, schema(), ev)
 	case ev.Kind == "pre-tool":
 		return checks.Guard(x, ev)
 	case ev.Kind == "post-tool":

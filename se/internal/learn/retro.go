@@ -2,9 +2,11 @@ package learn
 
 import (
 	"errors"
+	"slices"
 	"strconv"
 	"strings"
 
+	"se/internal/cli"
 	sio "se/internal/io"
 )
 
@@ -33,4 +35,16 @@ func RetroDue(x sio.IO, every int) (landings int, due bool, err error) {
 		}
 	}
 	return landings, every > 0 && landings >= (retros+1)*every, nil
+}
+
+// Retro is `se retro` (C31) for the harnesses found on this machine. Built so far: the transcript of the caller's
+// chat must be there (C39 error 2). The Copilot transcripts (OpenTelemetry file export) are not built yet.
+func Retro(x sio.IO, harnesses []string) cli.Answer {
+	if slices.Equal(harnesses, []string{"copilot"}) {
+		return cli.Stub
+	}
+	if _, err := x.Harness.Transcript(x.Harness.Caller(x.Env).Chat); err != nil {
+		return cli.Refuse(err.Error(), "turn on the harness's session log, then se retro")
+	}
+	return cli.Stub
 }

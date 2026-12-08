@@ -196,3 +196,26 @@
 - Also green now: C18.e2, C18.u2, E2.b9, E2.b14, E6.b11. Next worker: the guard still answers "not built" for
   Write and Edit on other paths (outside the repository, foreign project). When C03 builds `se state`, keep
   `state.State`'s warnings.
+
+## w2-C42 with C03, C25, w2-C39 (process model state; se state; session start; hook refusal; no transcript)
+- Built: `state.ReadStatus` (E2, C03, C42): state from the `SE-Step:` trailers of HEAD's history and the model; a
+  trailer the model does not know maps through `renamed_from`, else it is not counted and one warning finding
+  (rule `se-005`, path process/model.toml) names the ids (closed when none is left). A step is open when its owned
+  files differ (`Git.Changed`) from its last checkpoint (not done: from the newest checkpoint, else the root
+  commit), uncommitted files included; an open step is not done. "5.3 done before its input 5.2"; next = earliest
+  step not done whose inputs are done (repeatable steps never block and are never proposed; none: "next: done").
+  "not pushed" when the branch's commit is not on its remote. Foreign project: state from nothing. `se state`
+  ("done: 4.1-4.4, ...; open: ..; next: <id> <name>", then early steps, changed files of each open step, not
+  pushed), `se state --json`. Session start: "mode: SE", the state lines, then settings and retro; logs
+  `se_version` and the harness dialect. `se step done <id> --reason <why>`: work branch, step in the model, an owned
+  path there, then an empty commit with `SE-Step`, `SE-Version`, `SE-Reason`. E4: `se --list` from the model
+  (steps, then tools); `se <id>` is a step only when the model has it (else unknown, closest of tools and steps).
+  Guard: Write/Edit/MultiEdit outside the repository (the event's cwd, where se runs) refused (rule Q16).
+  `se retro` (E9): the caller's chat transcript must exist, else the C39 refusal; Copilot only on PATH: not built.
+- I/O change (change request C37): `Git.CommitEmpty(message, trailers)` (real: `commit --allow-empty --only`, what
+  is staged stays staged); fake, real, suite case. Also fixed a flaky git suite case (map order of `New`).
+- Gaps (not changed): no Copilot recording in se/tests/events/, so C39.u2's Copilot deny output is not built (Claude
+  Code only). C42 "owned paths existed in that commit" is not checked in the state. C03's JSON `open` is a string;
+  several open steps are joined by ", ". C31 does not say whose transcripts a person's `se retro` reads (built: the
+  caller's chat). Rule `se-005` is named in no contract. The guard does not resolve symbolic links yet.
+- Also green now: C03.u1, C03.u2, C03.e1, C26.e1, C28.u2, C31.e1, E2.b5, E2.b6, E4.b1.
