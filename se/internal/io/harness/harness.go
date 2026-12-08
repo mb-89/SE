@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 
 	sio "se/internal/io"
@@ -46,6 +47,7 @@ func parse(stdin []byte) (sio.Event, error) {
 	ev := sio.Event{Dialect: "claude", Kind: "unknown", Raw: stdin}
 	var m struct {
 		Session   string          `json:"session_id"`
+		Cwd       string          `json:"cwd"`
 		Hook      string          `json:"hook_event_name"`
 		Command   string          `json:"command_name"`
 		CmdArgs   string          `json:"command_args"`
@@ -60,7 +62,7 @@ func parse(stdin []byte) (sio.Event, error) {
 	if !ok || (k == "pre-tool" || k == "post-tool") && m.Tool == "" {
 		return ev, ErrUnknown
 	}
-	ev.Kind, ev.Chat = k, m.Session
+	ev.Kind, ev.Chat, ev.Cwd = k, m.Session, m.Cwd
 	switch k {
 	case "typed-command":
 		ev.Name, ev.Args = m.Command, m.CmdArgs
@@ -94,11 +96,38 @@ func answer(a sio.Answer) (int, string, string) {
 	return 0, out.String(), ""
 }
 
+// chatVar names the chat of an agent's shell call: SE's SessionStart hook writes it to the file that
+// CLAUDE_ENV_FILE names, and Claude Code sets it in every shell call of the agent (C39).
+const chatVar = "SE_CHAT_ID"
+
+// depthVar is the Claude Code setting of the subagent spawn depth; unset counts as 1 (C39).
+const depthVar = "CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH"
+
+// caller gives who made a CLI call: a call with the chat variable is the agent's, any other the person's.
+func caller(env map[string]string) sio.Caller {
+	if c := env[chatVar]; c != "" {
+		return sio.Caller{Chat: c, By: "agent"}
+	}
+	return sio.Caller{By: "person"}
+}
+
+// spawnDepth gives the spawn depth: the setting's whole number, else 1.
+func spawnDepth(env map[string]string) (int, string) {
+	if d, err := strconv.Atoi(env[depthVar]); err == nil && d >= 0 {
+		return d, depthVar
+	}
+	return 1, depthVar
+}
+
 // Real is the Claude Code adapter. Transcripts are <TranscriptDir>/<chat>.jsonl.
 type Real struct{ TranscriptDir string }
 
 func (Real) Event(stdin []byte) (sio.Event, error)     { return parse(stdin) }
 func (Real) Answer(a sio.Answer) (int, string, string) { return answer(a) }
+func (Real) Caller(env map[string]string) sio.Caller   { return caller(env) }
+func (Real) SpawnDepth(env map[string]string) (int, string) {
+	return spawnDepth(env)
+}
 
 func (r Real) Transcript(chat string) ([]string, error) {
 	if r.TranscriptDir == "" {
@@ -194,6 +223,9 @@ func (f *Fake) Answer(a sio.Answer) (int, string, string) {
 	f.Answers = append(f.Answers, a)
 	return answer(a)
 }
+
+func (f *Fake) Caller(env map[string]string) sio.Caller        { return caller(env) }
+func (f *Fake) SpawnDepth(env map[string]string) (int, string) { return spawnDepth(env) }
 
 func (f *Fake) Transcript(chat string) ([]string, error) {
 	t, ok := f.Transcripts[chat]

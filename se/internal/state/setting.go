@@ -68,7 +68,7 @@ func settingCall(x sio.IO, args json.RawMessage) (any, error) {
 	if err := json.Unmarshal(args, &a); err != nil {
 		return nil, err
 	}
-	chat := x.Env["SE_CHAT_ID"]
+	chat := x.Harness.Caller(x.Env).Chat
 	if a.Release {
 		chat = ""
 	}
@@ -139,11 +139,6 @@ type layer struct {
 	data        []byte
 }
 
-// newer is a settings file in a newer format than this SE reads (C41).
-type newer struct{ format string }
-
-func (e newer) Error() string { return e.format + " is newer than this SE reads; run RUNME --upgrade" }
-
 // outside is a layer changed outside `se config` (C04 error 4). Its critical finding is not built yet.
 type outside struct{ path string }
 
@@ -188,11 +183,11 @@ func read(x sio.IO, scope, p string) (layer, error) {
 	keys := settings(b)
 	if f, ok := keys["format"]; ok {
 		delete(keys, "format")
-		if n, _ := strconv.Atoi(strings.TrimPrefix(f, "settings/")); n > 1 {
-			return l, newer{f}
+		if err := CheckFormat(f, settingsFormat); err != nil {
+			return l, fmt.Errorf("%s: %w", p, err)
 		}
 	}
-	if len(keys) > 0 && !learn.Logged(x, p, b) && (scope != "project" || changed(x, p)) {
+	if len(keys) > 0 && learn.Logged(x, p) != learn.SHA256(b) && (scope != "project" || changed(x, p)) {
 		return l, outside{p}
 	}
 	l.keys = keys

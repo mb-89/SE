@@ -103,6 +103,7 @@ type Event struct {
 	Dialect string // "claude" or "copilot"
 	Kind    string // "typed-command", "prompt", "pre-tool", "post-tool", "session-start", "pre-compact", "unknown"
 	Chat    string
+	Cwd     string // the working folder of the call
 	Name    string // command name for a typed command; tool name for a tool event
 	Args    string // command arguments, or the tool input as JSON
 	Raw     []byte
@@ -116,11 +117,22 @@ type Answer struct {
 	Context        string // findings and warnings passed to the agent
 }
 
-// Harness (C39): one adapter per dialect.
+// Caller is who made a CLI call (C39): an agent's shell call names its chat; the person's call has no chat.
+type Caller struct {
+	Chat string // "" for none
+	By   string // "agent" or "person"
+}
+
+// Harness (C39): one adapter per dialect. Only this module reads the harness's environment variables; the
+// caller hands it the process environment.
 type Harness interface {
 	Event(stdin []byte) (Event, error)
 	Answer(a Answer) (exit int, stdout, stderr string)
 	Transcript(chat string) ([]string, error)
+	// Caller gives the chat and who made the CLI call that has the environment env.
+	Caller(env map[string]string) Caller
+	// SpawnDepth gives the subagent spawn depth in force under env, with the harness setting that sets it.
+	SpawnDepth(env map[string]string) (depth int, setting string)
 }
 
 // Clock (C40).
@@ -133,5 +145,5 @@ type IO struct {
 	Programs Programs
 	Harness  Harness
 	Clock    Clock
-	Env      map[string]string // the process environment SE reads (SE_CHAT_ID, SE_CALLER)
+	Env      map[string]string // the process environment: the harness module reads it, the guard expands it
 }

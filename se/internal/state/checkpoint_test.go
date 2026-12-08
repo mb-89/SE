@@ -9,6 +9,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/git"
+	"se/internal/io/harness"
 )
 
 // Finding 4 of the wave 1 review: the local files of C41 are not in the step's owned-path check and never
@@ -26,7 +27,7 @@ func TestCheckpointLeavesLocalFiles(t *testing.T) {
 	if _, err := g.CommitAll("start", false); err != nil {
 		t.Fatal(err)
 	}
-	x := sio.IO{Files: tree, Git: g, Env: map[string]string{}}
+	x := sio.IO{Files: tree, Git: g, Harness: harness.NewFake(nil), Env: map[string]string{}}
 	for _, p := range []string{".se/op.log", ".se/sessions/c1.toml", ".se/findings.json", ".se/results/t.json"} {
 		seed(p, "x\n")
 	}

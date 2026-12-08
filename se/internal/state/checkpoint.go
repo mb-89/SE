@@ -1,7 +1,6 @@
 package state
 
 import (
-	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -13,50 +12,6 @@ import (
 
 // Version is the SE version that the `SE-Version:` trailer records (F18).
 const Version = "7.2.0"
-
-// Step is one step of the process model (C42).
-type Step struct {
-	ID          string   `json:"id"`
-	Name        string   `json:"name"`
-	Inputs      []string `json:"inputs"`
-	Owns        []string `json:"owns"`
-	Gate        bool     `json:"gate"`
-	Repeatable  bool     `json:"repeatable"`
-	RenamedFrom []string `json:"renamed_from"`
-}
-
-// owned says whether p is in the step's owned paths. An owned path that ends in "/" is a folder.
-func (s Step) owned(p string) bool {
-	for _, o := range s.Owns {
-		if p == o || (strings.HasSuffix(o, "/") && strings.HasPrefix(p, o)) {
-			return true
-		}
-	}
-	return false
-}
-
-const modelPath = "process/model.toml"
-
-// defaultModel is the model of the E2 design evidence, used when the project has no process/model.toml.
-var defaultModel = []Step{
-	{ID: "kickoff", Name: "Kickoff", Owns: []string{"ch6/goals.md"}},
-	{ID: "6.1", Name: "Interfaces", Inputs: []string{"kickoff"}, Owns: []string{"ch6/contracts.json"}},
-	{ID: "6.2", Name: "Designs", Inputs: []string{"6.1"}, Owns: []string{"ch6/designs/"}},
-	{ID: "6.3", Name: "Chapter 6", Inputs: []string{"6.2"}, Owns: []string{"ch6/chapter6.md"}},
-	{ID: "notes", Name: "Notes", Owns: []string{"notes/"}, Repeatable: true},
-}
-
-// Model is the process model (C42). Reading the project's own process/model.toml is not built yet.
-func Model(f sio.Files) ([]Step, error) {
-	_, err := f.Read(modelPath)
-	switch {
-	case errors.Is(err, sio.ErrNotFound):
-		return defaultModel, nil
-	case err != nil:
-		return nil, err
-	}
-	return nil, fmt.Errorf("%s: %w", modelPath, sio.ErrNotImplemented)
-}
 
 // Checkpoint is `se checkpoint --step <id>` (C02): it commits the changed files, which must all be in the step's
 // owned paths, and only them, with the `SE-Step:` and `SE-Version:` trailers. Only E2 commits, on the work branch.
@@ -71,9 +26,7 @@ func Checkpoint(x sio.IO, args []string) cli.Answer {
 		return cli.Refuse(cause, "switch to a work branch (git checkout -b <name>), then se checkpoint --step "+args[1])
 	}
 	model, err := Model(x.Files)
-	if errors.Is(err, sio.ErrNotImplemented) {
-		return cli.Stub
-	} else if err != nil {
+	if err != nil {
 		return cli.Fail(err.Error(), "check "+modelPath)
 	}
 	i := slices.IndexFunc(model, func(s Step) bool { return s.ID == args[1] })

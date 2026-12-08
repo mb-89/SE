@@ -11,6 +11,7 @@ import (
 	"se/internal/io/clock"
 	"se/internal/io/files"
 	"se/internal/io/git"
+	"se/internal/io/harness"
 )
 
 func init() { Declare(map[string]any{"rule.doc-003.on": true, "rule.tst-002.level": "error"}) }
@@ -32,7 +33,7 @@ func project(t *testing.T, branch string) (sio.IO, *files.Fake, *git.Fake) {
 			t.Fatal(err)
 		}
 	}
-	return sio.IO{Files: tree, Git: g, Clock: clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)), Env: map[string]string{}}, tree, g
+	return sio.IO{Files: tree, Git: g, Clock: clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)), Harness: harness.NewFake(nil), Env: map[string]string{}}, tree, g
 }
 
 // C04 error 5 and C37 use 6 (CR-5 D1, D2): a project set on an se.toml changed by hand starts from HEAD's se.toml,
@@ -83,5 +84,21 @@ func TestSetInForeignProject(t *testing.T) {
 		if _, err := tree.Read(p); err == nil {
 			t.Errorf("wrote %s", p)
 		}
+	}
+}
+
+// Finding 15 of the wave 1 review (CR-5 D5): the harness names the caller. A call with the chat of an agent's shell
+// call is the agent's, and its `se config set` is refused; the person's call has no chat.
+func TestConfigCaller(t *testing.T) {
+	x, _, _ := project(t, "work")
+	x.Env = map[string]string{"SE_CHAT_ID": "c1"}
+	if a := Config(x, []string{"set", "rule.tst-002.level", "warning"}); a.Kind != cli.Refusal ||
+		!strings.Contains(a.Note.Cause, "only the person changes settings") {
+		t.Fatalf("agent: %+v", a)
+	}
+	x.Env = map[string]string{}
+	if a := Config(x, []string{"set", "rule.tst-002.level", "warning"}); a.Kind != cli.Refusal ||
+		!strings.Contains(a.Note.Cause, "no chat to set it for") {
+		t.Fatalf("person: %+v", a)
 	}
 }

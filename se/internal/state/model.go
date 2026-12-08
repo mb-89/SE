@@ -1,0 +1,158 @@
+package state
+
+import (
+	_ "embed"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"slices"
+	"strconv"
+	"strings"
+
+	"se/internal/api"
+	sio "se/internal/io"
+)
+
+const (
+	modelPath   = "process/model.toml"
+	modelFormat = "process/1"
+)
+
+// installed is the process model of the installation (C42, C01): it ships with the se program.
+//
+//go:embed model.toml
+var installed []byte
+
+// Step is one step of the process model (C42).
+type Step struct {
+	ID          string   `json:"id"`
+	Name        string   `json:"name"`
+	Inputs      []string `json:"inputs"`
+	Owns        []string `json:"owns"`
+	Gate        bool     `json:"gate"`
+	Repeatable  bool     `json:"repeatable"`
+	RenamedFrom []string `json:"renamed_from"`
+}
+
+// owned says whether p is in the step's owned paths. An owned path that ends in "/" is a folder.
+func (s Step) owned(p string) bool {
+	for _, o := range s.Owns {
+		if p == o || (strings.HasSuffix(o, "/") && strings.HasPrefix(p, o)) {
+			return true
+		}
+	}
+	return false
+}
+
+// Model is the process model (C42): the project's process/model.toml, else the model of the installation.
+func Model(f sio.Files) ([]Step, error) {
+	b, err := f.Read(modelPath)
+	switch {
+	case errors.Is(err, sio.ErrNotFound):
+		return parseModel("the installed model", installed)
+	case err != nil:
+		return nil, err
+	}
+	return parseModel(modelPath, b)
+}
+
+// parseModel reads a model file (process/1): a format line, then one [[step]] table per step with the fields of
+// Step, each `key = value` on one line; a value is a string, true or false, or an array of strings.
+func parseModel(name string, b []byte) ([]Step, error) {
+	var steps []Step
+	format := ""
+	for i, l := range strings.Split(string(b), "\n") {
+		l = strings.TrimSpace(l)
+		if l == "" || strings.HasPrefix(l, "#") {
+			continue
+		}
+		if l == "[[step]]" {
+			steps = append(steps, Step{Inputs: []string{}, Owns: []string{}, RenamedFrom: []string{}})
+			continue
+		}
+		k, v, ok := strings.Cut(l, "=")
+		k, v = strings.TrimSpace(k), strings.TrimSpace(v)
+		bad := fmt.Errorf("%s line %d: cannot read %q", name, i+1, l)
+		if !ok {
+			return nil, bad
+		}
+		if len(steps) == 0 {
+			if k != "format" {
+				return nil, bad
+			}
+			f, err := strconv.Unquote(v)
+			if err != nil {
+				return nil, bad
+			}
+			if err := CheckFormat(f, modelFormat); err != nil {
+				return nil, fmt.Errorf("%s: %w", name, err)
+			}
+			format = f
+			continue
+		}
+		s := &steps[len(steps)-1]
+		var err error
+		switch k {
+		case "id":
+			s.ID, err = strconv.Unquote(v)
+		case "name":
+			s.Name, err = strconv.Unquote(v)
+		case "inputs":
+			s.Inputs, err = stringArray(v)
+		case "owns":
+			s.Owns, err = stringArray(v)
+		case "renamed_from":
+			s.RenamedFrom, err = stringArray(v)
+		case "gate":
+			s.Gate, err = strconv.ParseBool(v)
+		case "repeatable":
+			s.Repeatable, err = strconv.ParseBool(v)
+		default:
+			err = errors.New("unknown key")
+		}
+		if err != nil {
+			return nil, bad
+		}
+	}
+	if format == "" {
+		return nil, fmt.Errorf("%s has no format line; %s required", name, modelFormat)
+	}
+	return steps, nil
+}
+
+// stringArray reads a one-line TOML array of strings.
+func stringArray(v string) ([]string, error) {
+	inner, ok := strings.CutPrefix(v, "[")
+	if inner, ok = strings.CutSuffix(inner, "]"); !ok {
+		return nil, errors.New("not an array")
+	}
+	out := []string{}
+	for rest := strings.TrimSpace(inner); rest != ""; {
+		q, err := strconv.QuotedPrefix(rest)
+		if err != nil {
+			return nil, err
+		}
+		s, _ := strconv.Unquote(q)
+		out = append(out, s)
+		rest = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(rest[len(q):]), ","))
+	}
+	return out, nil
+}
+
+// stepCall is the call E2.step: {"id"} -> the step of the process model (C42).
+func stepCall(x sio.IO, args json.RawMessage) (any, error) {
+	var a struct{ ID string }
+	if err := json.Unmarshal(args, &a); err != nil || a.ID == "" {
+		return nil, errors.New("step needs an id")
+	}
+	model, err := Model(x.Files)
+	if err != nil {
+		return nil, err
+	}
+	if i := slices.IndexFunc(model, func(s Step) bool { return s.ID == a.ID }); i >= 0 {
+		return model[i], nil
+	}
+	return nil, fmt.Errorf("no step %s in the process model", a.ID)
+}
+
+func init() { api.Registry["E2.step"] = stepCall }

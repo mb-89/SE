@@ -64,7 +64,7 @@ func Land(x sio.IO, args []string) cli.Answer {
 		return cli.Refuse("nothing to land: "+work+" has no commit that "+main+" lacks", "commit the work with se checkpoint, then se land")
 	}
 	trailers := sio.Trailers{{Key: "SE-Landing", Value: strconv.Itoa(number(onMain))}}
-	chat, err := state.ChatSettings(x, x.Env["SE_CHAT_ID"])
+	chat, err := state.ChatSettings(x, x.Harness.Caller(x.Env).Chat)
 	switch {
 	case errors.Is(err, api.ErrNotImplemented):
 		return cli.Stub // a chat file changed outside se config: its critical finding
