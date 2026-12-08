@@ -7,3 +7,7 @@
 - C39 harness: a hook event carries no cwd; an absolute `file_path` inside the repository cannot be checked yet (w1-C29).
 - `/se-config` with a bad set answers on stdout, exit 0 ("nothing changed"), as C33.e2 asks; C43 would make it a refusal. Align C33 error 2 with C43.
 - C37 lists a merge conflict error but no merge, checkout or fast-forward use. The w1-C37 worker adds them to the Go interface (fake, real, contract suite) for `se land` (C18). Change request: add the uses to C37.
+- `se land` (w1-C18) runs no Vale prose check. This agrees with the landing rule (prose rules are warnings; landing looks only at error and critical findings). Check that C18 and E8 say so.
+- `se land` does not refuse uncommitted changes to tracked files. Decide: refuse, or land only the committed tree.
+- Several chat settings share one `SE-Chat-Setting` trailer, joined by ", ".
+- `main` and `origin` are fixed names in E8; no contract says where they come from.
