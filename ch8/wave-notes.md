@@ -1,0 +1,8 @@
+# Notes for the wave reviews (8.3) and change requests (8.4)
+
+## Wave 1
+- E9.b6 passes by accident (landed with w1-C04): it looks for "retro" in the session start, and finds `retro_every` in the settings line. Test defect: the case should look for the due-retro sentence. Change request for chapter 7.
+- C06 offers only log(); E2 reads the op log through `learn.Logged` (w1-C04). Contract addition to C06: a read of the log lines.
+- C37 git: `Commit` adds every change (`add -A`); a settings commit takes other uncommitted files. `Commit` has no date or author, so "since <date>" (C33) is missing.
+- C39 harness: a hook event carries no cwd; an absolute `file_path` inside the repository cannot be checked yet (w1-C29).
+- `/se-config` with a bad set answers on stdout, exit 0 ("nothing changed"), as C33.e2 asks; C43 would make it a refusal. Align C33 error 2 with C43.
