@@ -4,7 +4,9 @@
   "source": "C22 use 1",
   "text": "E1 fetches only from the allowlist: SE's own repository and the official registries",
   "level": "contract",
-  "reqs": [],
+  "reqs": [
+   "Q7"
+  ],
   "needs": [
    "E1"
   ],
@@ -13,22 +15,27 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Inspection of the install sources: a person checks that the install script, apm.yml and the lock name only SE's repository and the official registries."
  },
  {
   "id": "C22.e1",
   "source": "C22 error 1",
   "text": "A hash that does not match the lock -> refused",
   "level": "contract",
-  "reqs": [],
-  "needs": [
-   "E1"
+  "reqs": [
+   "Q7"
   ],
-  "kind": "api",
+  "needs": [
+   "E1",
+   "E4"
+  ],
+  "kind": "cli",
   "wave": null,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Needs the real package sources; a person changes one SHA-256 in apm.lock and checks se install --frozen refuses and installs nothing."
  }
 ]

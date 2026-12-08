@@ -5,25 +5,20 @@
   "text": "start SE in a repository without its marker file; the house rules win and SE's guardrails stay off.",
   "level": "system",
   "reqs": [
-   "F13",
-   "F14",
-   "F8",
-   "Q16",
-   "Q3"
+   "F13"
   ],
   "needs": [
-   "E1",
    "E2",
    "E3",
-   "E4",
    "E6"
   ],
-  "kind": "api",
+  "kind": "prompt",
   "wave": null,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "eval",
+  "note": "Following house rules is the agent's work; the eval works in a repository without se.toml whose AGENTS.md sets a rule against SE's guidance, and checks the house rule wins."
  },
  {
   "id": "UC6.v1",
@@ -31,25 +26,19 @@
   "text": "the project writes no house rules down: SE follows what its code and history already do.",
   "level": "system",
   "reqs": [
-   "F13",
-   "F14",
-   "F8",
-   "Q16",
-   "Q3"
+   "F13"
   ],
   "needs": [
-   "E1",
    "E2",
-   "E3",
-   "E4",
-   "E6"
+   "E3"
   ],
-  "kind": "api",
+  "kind": "prompt",
   "wave": null,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "eval",
+  "note": "The eval works in a repository with no written house rules and checks the agent follows what the code and history show."
  },
  {
   "id": "UC6.f1",
@@ -57,24 +46,18 @@
   "text": "a house rule is unclear: SE asks.",
   "level": "system",
   "reqs": [
-   "F13",
-   "F14",
-   "F8",
-   "Q16",
-   "Q3"
+   "F13"
   ],
   "needs": [
-   "E1",
    "E2",
-   "E3",
-   "E4",
-   "E6"
+   "E3"
   ],
-  "kind": "api",
+  "kind": "prompt",
   "wave": null,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "eval",
+  "note": "The eval gives an unclear house rule and checks the agent asks instead of assuming."
  }
 ]

@@ -4,42 +4,114 @@
   "source": "C05 use 1",
   "text": "A checker reports: report_finding(rule=\"tst-002\", path=\"x/y.py\", line=12, severity=\"error\", remedy=\"add a test for f\")",
   "level": "contract",
-  "reqs": [
-   "F27",
-   "F8"
-  ],
+  "reqs": [],
   "needs": [
    "E6"
   ],
   "kind": "api",
   "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "x/y.py",
+     "text": "def f():\n    return 1\n"
+    }
+   }
+  ],
+  "run": {
+   "call": "E6.report_finding",
+   "args": {
+    "rule": "tst-002",
+    "path": "x/y.py",
+    "line": 12,
+    "severity": "error",
+    "remedy": "add a test for f"
+   }
+  },
+  "want": {
+   "files": {
+    ".se/findings.json": "tst-002"
+   }
+  },
+  "status": "ready",
+  "note": "Argument names as in the contract example; the findings file format is not fixed."
  },
  {
   "id": "C05.u2",
   "source": "C05 use 2",
   "text": "se findings --open  ->  \"3 open (1 error, 2 warning); baseline 12 -> 3\"",
   "level": "contract",
-  "reqs": [
-   "F27",
-   "F8"
-  ],
+  "reqs": [],
   "needs": [
-   "E6"
+   "E6",
+   "E4"
   ],
   "kind": "cli",
   "wave": null,
-  "setup": [],
-  "run": "se findings --open",
-  "want": {
-   "stdout_contains": [
-    "3 open (1 error, 2 warning); baseline 12 -> 3"
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "x/y.py",
+     "text": "def f():\n    return 1\n"
+    }
+   },
+   {
+    "file": {
+     "path": "docs/a.md",
+     "text": "# A\n"
+    }
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "call": "E6.report_finding",
+     "args": {
+      "rule": "tst-002",
+      "path": "x/y.py",
+      "line": 12,
+      "severity": "error",
+      "remedy": "add a test for f"
+     }
+    },
+    {
+     "call": "E6.report_finding",
+     "args": {
+      "rule": "doc-003",
+      "path": "docs/a.md",
+      "line": 1,
+      "severity": "warning",
+      "remedy": "put the main point first"
+     }
+    },
+    {
+     "call": "E6.report_finding",
+     "args": {
+      "rule": "doc-003",
+      "path": "docs/a.md",
+      "line": 2,
+      "severity": "warning",
+      "remedy": "use a shorter sentence"
+     }
+    },
+    {
+     "cmd": "se findings --open"
+    }
    ]
   },
-  "status": "draft"
+  "want": {
+   "stdout_contains": [
+    "3 open (1 error, 2 warning)"
+   ]
+  },
+  "status": "ready",
+  "note": "The baseline part is not checked: its start value is not fixed (see C05.e2)."
  },
  {
   "id": "C05.e1",
@@ -47,36 +119,54 @@
   "text": "A finding without a remedy -> rejected: \"finding needs a remedy\"",
   "level": "contract",
   "reqs": [
-   "F27",
-   "F8"
+   "Q5"
   ],
   "needs": [
    "E6"
   ],
   "kind": "api",
   "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "x/y.py",
+     "text": "def f():\n    return 1\n"
+    }
+   }
+  ],
+  "run": {
+   "call": "E6.report_finding",
+   "args": {
+    "rule": "tst-002",
+    "path": "x/y.py",
+    "line": 12,
+    "severity": "error"
+   }
+  },
+  "want": {
+   "error": "finding needs a remedy"
+  },
+  "status": "ready"
  },
  {
   "id": "C05.e2",
   "source": "C05 error 2",
   "text": "More open findings than the baseline -> refuse at landing (C18)",
   "level": "contract",
-  "reqs": [
-   "F27",
-   "F8"
-  ],
+  "reqs": [],
   "needs": [
-   "E6"
+   "E6",
+   "E8"
   ],
-  "kind": "api",
+  "kind": "cli",
   "wave": null,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Underspecified: the start value of the baseline and when it moves are not fixed, and F26 says a warning does not block a landing while a new warning above the baseline does."
  }
 ]

@@ -5,23 +5,46 @@
   "text": "se release  ->  \"7.3.0 (minor): 12 landings; passes: all checks; project settings off default: rule doc-003 off (reason ...); chat settings: ignored, checks run again with project settings; landings under chat settings since the last tag: 2; high risks: R8. Tag? [y/N]\"",
   "level": "contract",
   "reqs": [
-   "F15",
-   "F16",
    "Q9"
   ],
   "needs": [
-   "E8"
+   "E8",
+   "E2",
+   "E4",
+   "E6",
+   "E7",
+   "E9"
   ],
   "kind": "cli",
   "wave": null,
-  "setup": [],
-  "run": "se release",
-  "want": {
-   "stdout_contains": [
-    "7.3.0 (minor): 12 landings; passes: all checks; project settings off default: rule doc-003 off (reason ...); chat settings: ignored, checks run again with project settings; landings under chat settings since the last tag: 2; high risks: R8. Tag? [y/N]"
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "chat": "c1"
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "prompt": "/se-config set rule.tst-002.level warning"
+    },
+    {
+     "cmd": "se release",
+     "stdin": "n\n"
+    }
    ]
   },
-  "status": "draft"
+  "want": {
+   "stdout_contains": [
+    "chat settings: ignored, checks run again with project settings",
+    "high risks:",
+    "Tag? [y/N]"
+   ]
+  },
+  "status": "ready",
+  "note": "Version, landing counts and reasons are not checked. The answer n leaves the project without a tag."
  },
  {
   "id": "C32.e1",
@@ -29,18 +52,56 @@
   "text": "An open warning, error or critical finding -> no tag, with the finding (F16)",
   "level": "contract",
   "reqs": [
-   "F15",
-   "F16",
-   "Q9"
+   "F16"
   ],
   "needs": [
-   "E8"
+   "E8",
+   "E2",
+   "E4",
+   "E6",
+   "E7",
+   "E9"
   ],
-  "kind": "api",
+  "kind": "cli",
   "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "README.md",
+     "text": "Readme.\n"
+    }
+   },
+   {
+    "commit": "readme"
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "call": "E6.report_finding",
+     "args": {
+      "rule": "doc-003",
+      "path": "README.md",
+      "line": 1,
+      "severity": "warning",
+      "remedy": "put the main point first"
+     }
+    },
+    {
+     "cmd": "se release",
+     "stdin": "y\n"
+    }
+   ]
+  },
+  "want": {
+   "stderr_contains": [
+    "doc-003"
+   ]
+  },
+  "status": "ready",
+  "note": "The open warning is reported through C05; assumes the release keeps it open. The tag itself cannot be read by a want key. Refusal assumed on stderr."
  }
 ]

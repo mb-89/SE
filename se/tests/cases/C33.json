@@ -6,18 +6,38 @@
   "level": "contract",
   "reqs": [
    "F11",
-   "F12",
-   "F36"
+   "F12"
   ],
   "needs": [
-   "E2"
+   "E2",
+   "E4",
+   "E6",
+   "E9"
   ],
-  "kind": "api",
+  "kind": "prompt",
   "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "chat": "c1"
+   }
+  ],
+  "run": {
+   "prompt": "/se-config set rule.tst-002.level warning"
+  },
+  "want": {
+   "stdout_contains": [
+    "set for this chat; logged"
+   ],
+   "files": {
+    ".se/sessions/c1.toml": "tst-002",
+    ".se/op.log": "tst-002"
+   }
+  },
+  "status": "ready",
+  "note": "File formats are not fixed: the case checks the key in both files."
  },
  {
   "id": "C33.u2",
@@ -25,19 +45,41 @@
   "text": "In the chat: /se-config set rule.doc-003 off --project --reason \"half-built\"  ->  \"set for the project; committed; logged\"",
   "level": "contract",
   "reqs": [
-   "F11",
-   "F12",
-   "F36"
+   "F11"
   ],
   "needs": [
-   "E2"
+   "E2",
+   "E4",
+   "E6",
+   "E9"
   ],
-  "kind": "api",
+  "kind": "prompt",
   "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "chat": "c1"
+   }
+  ],
+  "run": {
+   "prompt": "/se-config set rule.doc-003 off --project --reason \"half-built\""
+  },
+  "want": {
+   "stdout_contains": [
+    "set for the project; committed; logged"
+   ],
+   "files": {
+    "se.toml": "doc-003",
+    ".se/op.log": "doc-003"
+   },
+   "git_log_contains": [
+    "half-built"
+   ]
+  },
+  "status": "ready",
+  "note": "The commit form of who, when and why is not fixed: the case checks the reason."
  },
  {
   "id": "C33.u3",
@@ -45,19 +87,51 @@
   "text": "In the chat: /se-config show  ->  each setting that differs from its default, with its scope (F36)",
   "level": "contract",
   "reqs": [
-   "F11",
-   "F12",
    "F36"
   ],
   "needs": [
-   "E2"
+   "E2",
+   "E4",
+   "E6",
+   "E9"
   ],
-  "kind": "api",
+  "kind": "prompt",
   "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "se.toml",
+     "text": "land.retro_every = 10\n"
+    }
+   },
+   {
+    "commit": "project settings"
+   },
+   {
+    "chat": "c1"
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "prompt": "/se-config set rule.tst-002.level warning"
+    },
+    {
+     "prompt": "/se-config show"
+    }
+   ]
+  },
+  "want": {
+   "stdout_contains": [
+    "rule.tst-002.level = warning (chat",
+    "land.retro_every = 10 (project"
+   ]
+  },
+  "status": "ready",
+  "note": "Line form as in se config show (C04 use 3)."
  },
  {
   "id": "C33.u4",
@@ -65,19 +139,47 @@
   "text": "Session start  ->  \"project settings changed: rule doc-003 off (since 3 Dec, by the person: reason ...)\"",
   "level": "contract",
   "reqs": [
-   "F11",
-   "F12",
    "F36"
   ],
   "needs": [
-   "E2"
+   "E2",
+   "E4",
+   "E6",
+   "E9"
   ],
-  "kind": "api",
+  "kind": "hook",
   "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "chat": "c1"
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "prompt": "/se-config set rule.doc-003 off --project --reason \"half-built\""
+    },
+    {
+     "hook": "SessionStart",
+     "event": {
+      "session_id": "c1",
+      "hook_event_name": "SessionStart",
+      "source": "startup"
+     }
+    }
+   ]
+  },
+  "want": {
+   "stdout_contains": [
+    "project settings changed: rule doc-003 off",
+    "half-built"
+   ]
+  },
+  "status": "ready",
+  "note": "The date and the person in the line are not checked."
  },
  {
   "id": "C33.e1",
@@ -85,38 +187,67 @@
   "text": "The agent asks to change a setting -> it can only tell the person the command; `se config set` from a tool call is refused (C04)",
   "level": "contract",
   "reqs": [
-   "F11",
-   "F12",
-   "F36"
+   "F12"
   ],
   "needs": [
-   "E2"
+   "E2",
+   "E4"
   ],
   "kind": "cli",
   "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "chat": "c1"
+   }
+  ],
+  "run": {
+   "cmd": "se config set rule.doc-003 off --project",
+   "by": "agent"
+  },
+  "want": {
+   "stderr_contains": [
+    "/se-config set rule.doc-003 off"
+   ]
+  },
+  "status": "ready",
+  "note": "se config itself refuses a set from a tool call (SE_CALLER=agent); what the agent then tells the person is an eval (UC5.f2). Refusal assumed on stderr."
  },
  {
   "id": "C33.e2",
   "source": "C33 error 2",
   "text": "Unclear key -> the closest keys; nothing changes",
   "level": "contract",
-  "reqs": [
-   "F11",
-   "F12",
-   "F36"
-  ],
+  "reqs": [],
   "needs": [
-   "E2"
+   "E2",
+   "E4",
+   "E6"
   ],
-  "kind": "api",
+  "kind": "prompt",
   "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "chat": "c1"
+   }
+  ],
+  "run": {
+   "prompt": "/se-config set rule.tst-02.level warning"
+  },
+  "want": {
+   "stdout_contains": [
+    "rule.tst-002.level"
+   ],
+   "files": {
+    ".se/sessions/c1.toml": null
+   }
+  },
+  "status": "ready",
+  "note": "Key from the C04 error 1 example; nothing changes, so no chat file is written."
  }
 ]

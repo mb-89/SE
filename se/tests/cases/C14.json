@@ -4,22 +4,18 @@
   "source": "C14 use 1",
   "text": "se house-rules  ->  writes or updates AGENTS.md from the code and the history, then asks the person to confirm",
   "level": "contract",
-  "reqs": [
-   "F13"
-  ],
+  "reqs": [],
   "needs": [
-   "E3"
+   "E3",
+   "E2"
   ],
   "kind": "cli",
   "wave": null,
   "setup": [],
-  "run": "se house-rules",
-  "want": {
-   "stdout_contains": [
-    "writes or updates AGENTS.md from the code and the history, then asks the person to confirm"
-   ]
-  },
-  "status": "draft"
+  "run": null,
+  "want": {},
+  "status": "eval",
+  "note": "The house rules come from reading the code and the history (a model's work); the eval checks AGENTS.md names a rule the fixture's code shows, and that the person is asked to confirm."
  },
  {
   "id": "C14.e1",
@@ -27,16 +23,32 @@
   "text": "Foreign project -> refused: \"foreign project: SE writes no house rules here\"",
   "level": "contract",
   "reqs": [
-   "F13"
+   "Q3"
   ],
   "needs": [
-   "E3"
+   "E3",
+   "E2",
+   "E4"
   ],
-  "kind": "api",
+  "kind": "cli",
   "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "setup": [
+   {
+    "repo": "main"
+   }
+  ],
+  "run": {
+   "cmd": "se house-rules"
+  },
+  "want": {
+   "stderr_contains": [
+    "foreign project: SE writes no house rules here"
+   ],
+   "files": {
+    "AGENTS.md": null
+   }
+  },
+  "status": "ready",
+  "note": "Refusal assumed on stderr."
  }
 ]

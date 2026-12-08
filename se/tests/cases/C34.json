@@ -10,12 +10,13 @@
   "needs": [
    "E2"
   ],
-  "kind": "api",
+  "kind": "prompt",
   "wave": null,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "eval",
+  "note": "The agent must see that the idea belongs to an earlier chapter; the eval checks a change request file in docs/changes/, the answer names it and its chapter, and the current step goes on."
  },
  {
   "id": "C34.u2",
@@ -26,18 +27,16 @@
    "F37"
   ],
   "needs": [
-   "E2"
+   "E2",
+   "E6"
   ],
   "kind": "cli",
   "wave": null,
   "setup": [],
-  "run": "se change suspects CR-3",
-  "want": {
-   "stdout_contains": [
-    "3: F11, F12 (rework), F8, Q9 (check); 4.1: f27; 5.5: E6; 6.1: C04, C30; 6.2: E6; not reached: chapters 7 to 10"
-   ]
-  },
-  "status": "draft"
+  "run": null,
+  "want": {},
+  "status": "manual",
+  "note": "Underspecified: the change request file format in docs/changes/ and the trace data a fixture must hold are not fixed; a person runs se change suspects on a seeded change with a known answer and checks the recall."
  },
  {
   "id": "C34.u3",
@@ -48,18 +47,16 @@
    "F37"
   ],
   "needs": [
-   "E2"
+   "E2",
+   "E6"
   ],
   "kind": "cli",
   "wave": null,
   "setup": [],
-  "run": "se change gates CR-3",
-  "want": {
-   "stdout_contains": [
-    "delta review: gates 2 to 6 (requirements, functions, allocation and interfaces touched)"
-   ]
-  },
-  "status": "draft"
+  "run": null,
+  "want": {},
+  "status": "manual",
+  "note": "Underspecified: the change request file format in docs/changes/ and the trace data a fixture must hold are not fixed; a person checks se change gates names each gate crossed with a delta review."
  },
  {
   "id": "C34.e1",
@@ -70,14 +67,16 @@
    "F37"
   ],
   "needs": [
-   "E2"
+   "E2",
+   "E6"
   ],
-  "kind": "api",
+  "kind": "cli",
   "wave": null,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Underspecified: the change request file format in docs/changes/ and the trace data a fixture must hold are not fixed; a person checks a chapter the traces do not reach is named and the person is asked."
  },
  {
   "id": "C34.e2",
@@ -88,13 +87,15 @@
    "F37"
   ],
   "needs": [
-   "E2"
+   "E2",
+   "E6"
   ],
-  "kind": "api",
+  "kind": "cli",
   "wave": null,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Underspecified: the change request file format in docs/changes/ and the trace data a fixture must hold are not fixed; a person checks a change that overturns DEC3 gives \"gate 5 decision DEC3 changes: full review of gate 5\"."
  }
 ]

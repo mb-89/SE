@@ -10,12 +10,13 @@
   "needs": [
    "E4"
   ],
-  "kind": "api",
+  "kind": "cli",
   "wave": null,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Inspection: a person opens the project's documents in Obsidian and checks they are Markdown with standard links that resolve."
  },
  {
   "id": "UC10.v1",
@@ -28,12 +29,13 @@
   "needs": [
    "E4"
   ],
-  "kind": "api",
+  "kind": "cli",
   "wave": null,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "A person reads the documents with Obsidian, with another agent and with another framework for design output, and checks each reads them without SE."
  },
  {
   "id": "UC10.f1",
@@ -44,13 +46,15 @@
    "IF3"
   ],
   "needs": [
-   "E4"
+   "E4",
+   "E6"
   ],
-  "kind": "api",
+  "kind": "cli",
   "wave": null,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Underspecified: no design names the check that reports a broken link (E4 covers IF3 only by its scaffolds); once named, a document that links to a missing one gives a finding."
  }
 ]

@@ -13,6 +13,7 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Removed contract: nothing to call; a person inspects that SE measures no machine factor (F20 stays a named gap)."
  }
 ]

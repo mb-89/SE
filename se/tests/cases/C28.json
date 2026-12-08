@@ -8,18 +8,33 @@
    "Q5"
   ],
   "needs": [
-   "E4"
+   "E4",
+   "E2"
   ],
   "kind": "cli",
   "wave": null,
-  "setup": [],
-  "run": "se <step> or se <tool> [args]",
+  "setup": [
+   {
+    "repo": "main"
+   },
+   {
+    "file": {
+     "path": "ch6/contracts.json",
+     "text": "{}\n"
+    }
+   }
+  ],
+  "run": {
+   "cmd": "se checkpoint --step 6.1"
+  },
   "want": {
-   "stdout_contains": [
-    "the result, or \"cause: ...; remedy: ..."
+   "stderr_contains": [
+    "cause: ",
+    "remedy: "
    ]
   },
-  "status": "draft"
+  "status": "ready",
+  "note": "A refused checkpoint in a foreign project must carry both fields. Refusal assumed on stderr."
  },
  {
   "id": "C28.u2",
@@ -27,60 +42,86 @@
   "text": "se --list  ->  the steps and tools from the component registry, with one line each",
   "level": "contract",
   "reqs": [
-   "Q5"
+   "F34"
   ],
   "needs": [
    "E4"
   ],
   "kind": "cli",
   "wave": null,
-  "setup": [],
-  "run": "se --list",
+  "setup": [
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "cmd": "se --list"
+  },
   "want": {
    "stdout_contains": [
-    "the steps and tools from the component registry, with one line each"
+    "checkpoint",
+    "land",
+    "6.1"
    ]
   },
-  "status": "draft"
+  "status": "ready",
+  "note": "Fragments: tools and a step that the contracts name."
  },
  {
   "id": "C28.u3",
   "source": "C28 use 3",
   "text": "se mcp  ->  the same tools as an MCP server",
   "level": "contract",
-  "reqs": [
-   "Q5"
-  ],
+  "reqs": [],
   "needs": [
    "E4"
   ],
   "kind": "cli",
   "wave": null,
-  "setup": [],
-  "run": "se mcp",
+  "setup": [
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "cmd": "se mcp",
+   "stdin": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-06-18\",\"capabilities\":{},\"clientInfo\":{\"name\":\"test\",\"version\":\"0\"}}}\n{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}\n{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\"}\n"
+  },
   "want": {
    "stdout_contains": [
-    "the same tools as an MCP server"
+    "\"tools\"",
+    "checkpoint"
    ]
   },
-  "status": "draft"
+  "status": "ready",
+  "note": "MCP over stdio; the MCP name of a tool is not fixed, so the case checks a fragment."
  },
  {
   "id": "C28.e1",
   "source": "C28 error 1",
   "text": "Unknown command -> the closest names from the registry",
   "level": "contract",
-  "reqs": [
-   "Q5"
-  ],
+  "reqs": [],
   "needs": [
    "E4"
   ],
-  "kind": "api",
+  "kind": "cli",
   "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "setup": [
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "cmd": "se laid"
+  },
+  "want": {
+   "stderr_contains": [
+    "land",
+    "raid"
+   ]
+  },
+  "status": "ready",
+  "note": "\"laid\" is one letter from land and from raid, so no correction without doubt is possible (F33). Refusal assumed on stderr."
  }
 ]

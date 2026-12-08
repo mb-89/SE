@@ -13,7 +13,8 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Underspecified: results_for takes a tree hash, and no contract says whether a ref such as HEAD is accepted or where results are kept, so a case cannot name the tree of its fixture."
  },
  {
   "id": "C10.e1",
@@ -26,9 +27,20 @@
   ],
   "kind": "api",
   "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "setup": [
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "call": "E7.results_for",
+   "args": {
+    "tree": "a1b2c3"
+   }
+  },
+  "want": {
+   "error": "no results for a1b2c3; run se test"
+  },
+  "status": "ready"
  }
 ]

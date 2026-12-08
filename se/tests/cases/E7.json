@@ -1,1 +1,92 @@
-[]
+[
+ {
+  "id": "E7.a1",
+  "source": "added for C6",
+  "text": "A suite-only test never runs during work.",
+  "level": "element",
+  "reqs": [
+   "C6"
+  ],
+  "needs": [
+   "E7"
+  ],
+  "kind": "cli",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "manual",
+  "added": true,
+  "note": "Underspecified: how a test is marked suite-only (a pytest marker, a Go build tag, a list) is not fixed; once fixed, se test --all during work skips the marked test of a fixture."
+ },
+ {
+  "id": "E7.a2",
+  "source": "added for Q11",
+  "text": "SE's full test suite finishes within 2 minutes on the reference machine (suite-only test, timed).",
+  "level": "element",
+  "reqs": [
+   "Q11"
+  ],
+  "needs": [
+   "E1",
+   "E2",
+   "E3",
+   "E4",
+   "E5",
+   "E6",
+   "E7",
+   "E8",
+   "E9"
+  ],
+  "kind": "cli",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "manual",
+  "added": true,
+  "note": "Timing on the reference machine: a person runs go test ./tests/ there and checks it ends within 2 minutes (13 s per element, 3 s reserve)."
+ },
+ {
+  "id": "E7.a3",
+  "source": "added for F27",
+  "text": "Change a file, check the finding, run the test, check it closes; a deliberately flaky test.",
+  "level": "contract",
+  "reqs": [
+   "F27"
+  ],
+  "needs": [
+   "E7",
+   "E6"
+  ],
+  "kind": "cli",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "manual",
+  "added": true,
+  "note": "Underspecified: when E7 reports the finding for an affected test without a pass (checkpoint, se check or landing), and how many runs show a test is flaky, are not fixed."
+ },
+ {
+  "id": "E7.a4",
+  "source": "added for F30",
+  "text": "Test both settings: open tests run in the background only where the project's configuration allows it.",
+  "level": "contract",
+  "reqs": [
+   "F30"
+  ],
+  "needs": [
+   "E7",
+   "E2"
+  ],
+  "kind": "cli",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "manual",
+  "added": true,
+  "note": "Underspecified: the setting key for background test runs is not fixed (the E7 design says only 'the setting'), nor what starts a background run."
+ }
+]

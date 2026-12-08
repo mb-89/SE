@@ -6,18 +6,35 @@
   "level": "contract",
   "reqs": [],
   "needs": [
-   "E6"
+   "E6",
+   "E2",
+   "E4"
   ],
   "kind": "cli",
   "wave": null,
-  "setup": [],
-  "run": "se check ch6/contracts.json",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "ch6/contracts.json",
+     "text": "{\n \"contracts\": {\n  \"C12\": {\n   \"name\": \"Machine performance factor\",\n   \"owner\": \"E1 Installer\",\n   \"users\": [],\n   \"uses\": [],\n   \"errors\": []\n  }\n }\n}\n"
+    }
+   }
+  ],
+  "run": {
+   "cmd": "se check ch6/contracts.json"
+  },
   "want": {
    "stdout_contains": [
-    "2 findings: doc-003 warning (line 4), des-004 error (C12 has no users); remedy: ..."
+    "des-004 error",
+    "C12 has no users",
+    "remedy:"
    ]
   },
-  "status": "draft"
+  "status": "ready",
+  "note": "Assumes des-004 flags a contract with an empty users list, as the C17 example shows (\"C12 has no users\"). doc-003 is not reproduced: its rule is not given."
  },
  {
   "id": "C17.u2",
@@ -26,38 +43,92 @@
   "level": "contract",
   "reqs": [],
   "needs": [
-   "E6"
+   "E6",
+   "E2",
+   "E4"
   ],
   "kind": "cli",
   "wave": null,
-  "setup": [],
-  "run": "se check --changed",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "ch6/goals.md",
+     "text": "# Goals\n"
+    }
+   },
+   {
+    "commit": "kickoff\n\nSE-Step: kickoff\nSE-Version: 7.2.0"
+   },
+   {
+    "file": {
+     "path": "ch6/contracts.json",
+     "text": "{\n \"contracts\": {\n  \"C12\": {\n   \"name\": \"Machine performance factor\",\n   \"owner\": \"E1 Installer\",\n   \"users\": [],\n   \"uses\": [],\n   \"errors\": []\n  }\n }\n}\n"
+    }
+   }
+  ],
+  "run": {
+   "cmd": "se check --changed"
+  },
   "want": {
    "stdout_contains": [
-    "checks every file changed since the last checkpoint"
+    "des-004"
    ]
   },
-  "status": "draft"
+  "status": "ready",
+  "note": "The changed file since the last checkpoint holds a known breach. Assumes des-004 flags a contract with an empty users list, as the C17 example shows (\"C12 has no users\")."
  },
  {
   "id": "C17.u3",
   "source": "C17 use 3",
   "text": "se check --all --release  ->  checks the whole release tree with the project settings and defaults only (E8 at release, Q9)",
   "level": "contract",
-  "reqs": [],
+  "reqs": [
+   "Q9"
+  ],
   "needs": [
-   "E6"
+   "E6",
+   "E2",
+   "E4"
   ],
   "kind": "cli",
   "wave": null,
-  "setup": [],
-  "run": "se check --all --release",
-  "want": {
-   "stdout_contains": [
-    "checks the whole release tree with the project settings and defaults only (E8 at release, Q9)"
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "ch6/contracts.json",
+     "text": "{\n \"contracts\": {\n  \"C12\": {\n   \"name\": \"Machine performance factor\",\n   \"owner\": \"E1 Installer\",\n   \"users\": [],\n   \"uses\": [],\n   \"errors\": []\n  }\n }\n}\n"
+    }
+   },
+   {
+    "commit": "contracts"
+   },
+   {
+    "chat": "c1"
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "prompt": "/se-config set rule.des-004 off"
+    },
+    {
+     "cmd": "se check --all --release"
+    }
    ]
   },
-  "status": "draft"
+  "want": {
+   "stdout_contains": [
+    "des-004 error"
+   ]
+  },
+  "status": "ready",
+  "note": "The chat switches the rule off; the release check must ignore it. Assumes des-004 flags a contract with an empty users list, as the C17 example shows (\"C12 has no users\")."
  },
  {
   "id": "C17.e1",
@@ -66,13 +137,26 @@
   "level": "contract",
   "reqs": [],
   "needs": [
-   "E6"
+   "E6",
+   "E4"
   ],
-  "kind": "api",
+  "kind": "cli",
   "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "setup": [
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "cmd": "se check /etc/hostname"
+  },
+  "want": {
+   "stderr_contains": [
+    "refused",
+    "/etc/hostname"
+   ]
+  },
+  "status": "ready",
+  "note": "The word refused is from the contract; the rest of the text is not fixed. Refusal assumed on stderr."
  }
 ]

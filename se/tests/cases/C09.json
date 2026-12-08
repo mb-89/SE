@@ -6,18 +6,29 @@
   "level": "contract",
   "reqs": [],
   "needs": [
-   "E9"
+   "E9",
+   "E4"
   ],
   "kind": "cli",
   "wave": null,
-  "setup": [],
-  "run": "se raid add risk \"APM changes its manifest\" --p 3 --i 3 --tripwire \"...\"",
+  "setup": [
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "cmd": "se raid add risk \"APM changes its manifest\" --p 3 --i 3 --tripwire \"apm.yml schema changes\""
+  },
   "want": {
    "stdout_contains": [
-    "R46 added"
-   ]
+    "added"
+   ],
+   "files": {
+    "docs/raid.md": "APM changes its manifest"
+   }
   },
-  "status": "draft"
+  "status": "ready",
+  "note": "The id (R46 in the example) depends on the register; an empty register is not fixed to start at R1."
  },
  {
   "id": "C09.e1",
@@ -26,13 +37,28 @@
   "level": "contract",
   "reqs": [],
   "needs": [
-   "E9"
+   "E9",
+   "E4"
   ],
-  "kind": "api",
+  "kind": "cli",
   "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "setup": [
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "cmd": "se raid add risk \"APM changes its manifest\" --p 3 --i 4"
+  },
+  "want": {
+   "stderr_contains": [
+    "tripwire"
+   ],
+   "files": {
+    "docs/raid.md": null
+   }
+  },
+  "status": "ready",
+  "note": "Text not fixed by the contract: the case checks a fragment. Refusal assumed on stderr."
  }
 ]

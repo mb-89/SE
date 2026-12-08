@@ -5,51 +5,76 @@
   "text": "`se --list` -> every step and tool, one line each",
   "level": "element",
   "reqs": [
-   "F33",
-   "F34",
-   "F8",
-   "IF3",
-   "Q15",
-   "Q17",
-   "Q5"
+   "F34"
   ],
   "needs": [
-   "E4"
+   "E4",
+   "E2"
   ],
   "kind": "cli",
   "wave": null,
-  "setup": [],
-  "run": "se --list",
+  "setup": [
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "cmd": "se --list"
+  },
   "want": {
    "stdout_contains": [
-    "every step and tool, one line each"
+    "trace",
+    "release",
+    "kickoff"
    ]
   },
-  "status": "draft"
+  "status": "ready",
+  "note": "Fragments: tools the contracts name and the first step of the process model."
  },
  {
   "id": "E4.b2",
   "source": "E4 behaviour 2",
   "text": "`se 6.1` with unchanged inputs -> \"up to date\"",
   "level": "element",
-  "reqs": [
-   "F33",
-   "F34",
-   "F8",
-   "IF3",
-   "Q15",
-   "Q17",
-   "Q5"
-  ],
+  "reqs": [],
   "needs": [
-   "E4"
+   "E4",
+   "E2",
+   "E3"
   ],
   "kind": "cli",
   "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "ch6/goals.md",
+     "text": "# Goals\n"
+    }
+   },
+   {
+    "commit": "kickoff\n\nSE-Step: kickoff\nSE-Version: 7.2.0"
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "cmd": "se 6.1"
+    },
+    {
+     "cmd": "se 6.1"
+    }
+   ]
+  },
+  "want": {
+   "stdout_contains": [
+    "up to date"
+   ]
+  },
+  "status": "ready",
+  "note": "The second run sees the same input names and contents. Assumes the process model of the E2 evidence sketch (kickoff, then 6.1 that owns ch6/contracts.json); no contract fixes the real model."
  },
  {
   "id": "E4.b3",
@@ -62,12 +87,13 @@
   "needs": [
    "E4"
   ],
-  "kind": "api",
+  "kind": "cli",
   "wave": null,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Underspecified: which inputs a tool may correct without doubt and the report text are not fixed, and C28 error 1 answers an unknown command with the closest names instead of a correction."
  },
  {
   "id": "E4.b4",
@@ -80,12 +106,13 @@
   "needs": [
    "E4"
   ],
-  "kind": "api",
+  "kind": "cli",
   "wave": null,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Underspecified: the component manifest has named fields (name, kind, group, help, inputs, outputs, needs) but no file name or syntax, so no fixture can add or remove one."
  },
  {
   "id": "E4.b5",
@@ -96,37 +123,43 @@
    "F24"
   ],
   "needs": [
-   "E4"
+   "E4",
+   "E9"
   ],
-  "kind": "api",
+  "kind": "cli",
   "wave": null,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Underspecified: where a project component lives and its manifest syntax are not fixed; a person adds an accepted tool to the project and checks se --list shows it next to the installed ones."
  },
  {
   "id": "E4.b6",
   "source": "E4 behaviour 6",
   "text": "unknown command -> the closest names",
   "level": "element",
-  "reqs": [
-   "F33",
-   "F34",
-   "F8",
-   "IF3",
-   "Q15",
-   "Q17",
-   "Q5"
-  ],
+  "reqs": [],
   "needs": [
    "E4"
   ],
-  "kind": "api",
+  "kind": "cli",
   "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "setup": [
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "cmd": "se rand"
+  },
+  "want": {
+   "stderr_contains": [
+    "land",
+    "raid"
+   ]
+  },
+  "status": "ready",
+  "note": "\"rand\" is one letter from land and from raid. Refusal assumed on stderr."
  }
 ]

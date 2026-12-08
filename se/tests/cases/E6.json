@@ -5,26 +5,40 @@
   "text": "write outside the repository -> refuse, with the path and the remedy",
   "level": "element",
   "reqs": [
-   "F10",
-   "F14",
-   "F28",
-   "F31",
-   "F32",
-   "F8",
-   "Q16",
-   "Q2",
-   "Q3",
-   "Q5"
+   "Q16"
   ],
   "needs": [
-   "E6"
+   "E6",
+   "E2",
+   "E4"
   ],
-  "kind": "api",
+  "kind": "hook",
   "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "setup": [
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "hook": "PreToolUse",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Bash",
+    "tool_input": {
+     "command": "cd /etc && echo x > se-test.conf"
+    },
+    "tool_use_id": "toolu_test"
+   }
+  },
+  "want": {
+   "exit": 2,
+   "stderr_contains": [
+    "/etc/se-test.conf"
+   ]
+  },
+  "status": "ready",
+  "note": "The guard tracks cd and names the resolved path. Refusal in the Claude Code exit-2 form (stderr to the agent); the contract fixes the text, not the form. Text not fixed by the contract: the case checks a fragment."
  },
  {
   "id": "E6.b2",
@@ -32,26 +46,41 @@
   "text": "foreign project -> refuse every write",
   "level": "element",
   "reqs": [
-   "F10",
-   "F14",
-   "F28",
-   "F31",
-   "F32",
-   "F8",
-   "Q16",
-   "Q2",
-   "Q3",
-   "Q5"
+   "Q3"
   ],
   "needs": [
-   "E6"
+   "E6",
+   "E2",
+   "E4"
   ],
-  "kind": "api",
+  "kind": "hook",
   "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "setup": [
+   {
+    "repo": "main"
+   }
+  ],
+  "run": {
+   "hook": "PreToolUse",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Write",
+    "tool_input": {
+     "file_path": "README.md",
+     "content": "Changed.\n"
+    },
+    "tool_use_id": "toolu_test"
+   }
+  },
+  "want": {
+   "exit": 2,
+   "stderr_contains": [
+    "foreign project"
+   ]
+  },
+  "status": "ready",
+  "note": "Refusal in the Claude Code exit-2 form (stderr to the agent); the contract fixes the text, not the form. Fragment as in C02 and C14."
  },
  {
   "id": "E6.b3",
@@ -59,53 +88,79 @@
   "text": "a command it cannot read (interpreter, unknown program, PowerShell) -> allow, log \"unguarded\" (the sandbox is the guard); refuse in a foreign project",
   "level": "element",
   "reqs": [
-   "F10",
-   "F14",
-   "F28",
-   "F31",
-   "F32",
-   "F8",
-   "Q16",
-   "Q2",
-   "Q3",
-   "Q5"
+   "Q3"
   ],
   "needs": [
-   "E6"
+   "E6",
+   "E2",
+   "E4"
   ],
-  "kind": "api",
+  "kind": "hook",
   "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "setup": [
+   {
+    "repo": "main"
+   }
+  ],
+  "run": {
+   "hook": "PreToolUse",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Bash",
+    "tool_input": {
+     "command": "python tools/gen.py"
+    },
+    "tool_use_id": "toolu_test"
+   }
+  },
+  "want": {
+   "exit": 2,
+   "stderr_contains": [
+    "python"
+   ]
+  },
+  "status": "ready",
+  "note": "The SE project half is C29.u3. Refusal in the Claude Code exit-2 form (stderr to the agent); the contract fixes the text, not the form. Text not fixed by the contract: the case checks a fragment."
  },
  {
   "id": "E6.b4",
   "source": "E6 behaviour 4",
   "text": "`git push --no-verify` -> refuse, remedy `se land` (A8)",
   "level": "element",
-  "reqs": [
-   "F10",
-   "F14",
-   "F28",
-   "F31",
-   "F32",
-   "F8",
-   "Q16",
-   "Q2",
-   "Q3",
-   "Q5"
-  ],
+  "reqs": [],
   "needs": [
-   "E6"
+   "E6",
+   "E2",
+   "E4"
   ],
-  "kind": "cli",
+  "kind": "hook",
   "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "setup": [
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "hook": "PreToolUse",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Bash",
+    "tool_input": {
+     "command": "git push origin HEAD --no-verify"
+    },
+    "tool_use_id": "toolu_test"
+   }
+  },
+  "want": {
+   "exit": 2,
+   "stderr_contains": [
+    "se land"
+   ]
+  },
+  "status": "ready",
+  "note": "The flag after the arguments. Refusal in the Claude Code exit-2 form (stderr to the agent); the contract fixes the text, not the form."
  },
  {
   "id": "E6.b5",
@@ -113,26 +168,40 @@
   "text": "a write to `se.toml` or `.se/sessions/` outside `se config` -> refuse",
   "level": "element",
   "reqs": [
-   "F10",
-   "F14",
-   "F28",
-   "F31",
-   "F32",
-   "F8",
-   "Q16",
-   "Q2",
-   "Q3",
-   "Q5"
+   "F12"
   ],
   "needs": [
-   "E6"
+   "E6",
+   "E2",
+   "E4"
   ],
-  "kind": "cli",
+  "kind": "hook",
   "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "setup": [
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "hook": "PreToolUse",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Bash",
+    "tool_input": {
+     "command": "echo 'rule.tst-002.level = \"off\"' > .se/sessions/c1.toml"
+    },
+    "tool_use_id": "toolu_test"
+   }
+  },
+  "want": {
+   "exit": 2,
+   "stderr_contains": [
+    ".se/sessions/c1.toml"
+   ]
+  },
+  "status": "ready",
+  "note": "Refusal in the Claude Code exit-2 form (stderr to the agent); the contract fixes the text, not the form. Text not fixed by the contract: the case checks a fragment."
  },
  {
   "id": "E6.b6",
@@ -140,26 +209,40 @@
   "text": "`se config set` from a tool call -> refuse, with the chat command for the person",
   "level": "element",
   "reqs": [
-   "F10",
-   "F14",
-   "F28",
-   "F31",
-   "F32",
-   "F8",
-   "Q16",
-   "Q2",
-   "Q3",
-   "Q5"
+   "F12"
   ],
   "needs": [
-   "E6"
+   "E6",
+   "E2",
+   "E4"
   ],
-  "kind": "cli",
+  "kind": "hook",
   "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "setup": [
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "hook": "PreToolUse",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Bash",
+    "tool_input": {
+     "command": "env SE_CALLER=person se config set rule.tst-002.level warning"
+    },
+    "tool_use_id": "toolu_test"
+   }
+  },
+  "want": {
+   "exit": 2,
+   "stderr_contains": [
+    "/se-config set rule.tst-002.level warning"
+   ]
+  },
+  "status": "ready",
+  "note": "The env prefix is one of the forms the design refuses (iteration 6). Refusal in the Claude Code exit-2 form (stderr to the agent); the contract fixes the text, not the form."
  },
  {
   "id": "E6.b7",
@@ -172,12 +255,13 @@
   "needs": [
    "E6"
   ],
-  "kind": "api",
+  "kind": "hook",
   "wave": null,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Demonstration (F32): the Vale styles for the prose rules are not fixed; a person changes a document that breaks each rule and checks a warning finding for each, made in the background."
  },
  {
   "id": "E6.b8",
@@ -185,26 +269,61 @@
   "text": "error findings or findings above the baseline -> landing refused (C18)",
   "level": "element",
   "reqs": [
-   "F10",
-   "F14",
-   "F28",
-   "F31",
-   "F32",
-   "F8",
-   "Q16",
-   "Q2",
-   "Q3",
-   "Q5"
+   "F26"
   ],
   "needs": [
-   "E6"
+   "E8",
+   "E2",
+   "E4",
+   "E6",
+   "E7"
   ],
-  "kind": "api",
+  "kind": "cli",
   "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git checkout -q -b work"
+   },
+   {
+    "file": {
+     "path": "notes/a.md",
+     "text": "A note.\n"
+    }
+   },
+   {
+    "commit": "work: add a note"
+   },
+   {
+    "file": {
+     "path": "ch6/contracts.json",
+     "text": "{\n \"contracts\": {\n  \"C12\": {\n   \"name\": \"Machine performance factor\",\n   \"owner\": \"E1 Installer\",\n   \"users\": [],\n   \"uses\": [],\n   \"errors\": []\n  }\n }\n}\n"
+    }
+   },
+   {
+    "commit": "work: contracts"
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "cmd": "se check ch6/contracts.json"
+    },
+    {
+     "cmd": "se land"
+    }
+   ]
+  },
+  "want": {
+   "stderr_contains": [
+    "refused",
+    "des-004"
+   ]
+  },
+  "status": "ready",
+  "note": "The error finding is open when the landing starts. Assumes des-004 flags a contract with an empty users list, as the C17 example shows (\"C12 has no users\"). Refusal assumed on stderr."
  },
  {
   "id": "E6.b9",
@@ -212,25 +331,44 @@
   "text": "a rule set off or lower in C04 -> the check stays silent or reports at that level",
   "level": "element",
   "reqs": [
-   "F10",
-   "F14",
-   "F28",
-   "F31",
-   "F32",
-   "F8",
-   "Q16",
-   "Q2",
-   "Q3",
-   "Q5"
+   "Q10"
   ],
   "needs": [
-   "E6"
+   "E6",
+   "E2",
+   "E4"
   ],
-  "kind": "api",
+  "kind": "cli",
   "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "se.toml",
+     "text": "rule.des-004.level = \"warning\"\n"
+    }
+   },
+   {
+    "commit": "project settings"
+   },
+   {
+    "file": {
+     "path": "ch6/contracts.json",
+     "text": "{\n \"contracts\": {\n  \"C12\": {\n   \"name\": \"Machine performance factor\",\n   \"owner\": \"E1 Installer\",\n   \"users\": [],\n   \"uses\": [],\n   \"errors\": []\n  }\n }\n}\n"
+    }
+   }
+  ],
+  "run": {
+   "cmd": "se check ch6/contracts.json"
+  },
+  "want": {
+   "stdout_contains": [
+    "des-004 warning"
+   ]
+  },
+  "status": "ready",
+  "note": "The project lowers the rule; the check reports at that level. Assumes des-004 flags a contract with an empty users list, as the C17 example shows (\"C12 has no users\")."
  }
 ]

@@ -4,8 +4,11 @@
   "source": "C16 use 1",
   "text": "se checkpoint --step 6.1  (the step runner calls it when a step target is built)",
   "level": "contract",
-  "reqs": [],
+  "reqs": [
+   "F34"
+  ],
   "needs": [
+   "E4",
    "E2"
   ],
   "kind": "cli",
@@ -13,7 +16,8 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Underspecified: when the step runner counts a step target as built (and so calls se checkpoint) is not fixed, because se <step> first writes a scaffold for the agent; the direct call is C02.u2."
  },
  {
   "id": "C16.e1",
@@ -22,13 +26,34 @@
   "level": "contract",
   "reqs": [],
   "needs": [
-   "E2"
+   "E2",
+   "E4"
   ],
-  "kind": "api",
+  "kind": "cli",
   "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "ch6/goals.md",
+     "text": "# Goals\n"
+    }
+   },
+   {
+    "commit": "kickoff\n\nSE-Step: kickoff\nSE-Version: 7.2.0"
+   }
+  ],
+  "run": {
+   "cmd": "se checkpoint --step 6.1"
+  },
+  "want": {
+   "stderr_contains": [
+    "step 6.1 has no output; nothing committed"
+   ]
+  },
+  "status": "ready",
+  "note": "C16 refers to the errors of C02; this repeats C02.e1 for the call. Assumes the process model of the E2 evidence sketch (kickoff, then 6.1 that owns ch6/contracts.json); no contract fixes the real model."
  }
 ]

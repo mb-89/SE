@@ -5,22 +5,19 @@
   "text": "se explain  ->  \"loaded for this step: skill interfaces (why: ..., source: ...), rule des-004\"",
   "level": "contract",
   "reqs": [
-   "F8",
    "F9"
   ],
   "needs": [
-   "E3"
+   "E3",
+   "E2"
   ],
   "kind": "cli",
   "wave": null,
   "setup": [],
-  "run": "se explain",
-  "want": {
-   "stdout_contains": [
-    "loaded for this step: skill interfaces (why: ..., source: ...), rule des-004"
-   ]
-  },
-  "status": "draft"
+  "run": null,
+  "want": {},
+  "status": "manual",
+  "note": "Demonstration: the load ledger comes from the harness (InstructionsLoaded); a person runs se explain at step 6.1 and checks it lists skill interfaces with why and source, and rule des-004."
  },
  {
   "id": "C27.u2",
@@ -28,18 +25,18 @@
   "text": "\"no, never do X\"  ->  kept as a correction (C08)",
   "level": "contract",
   "reqs": [
-   "F8",
-   "F9"
+   "F8"
   ],
   "needs": [
    "E3"
   ],
-  "kind": "api",
+  "kind": "prompt",
   "wave": null,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "eval",
+  "note": "The agent must see a correction in the person's words; the eval checks \"no, never do X\" is kept in .se/corrections.toml and applies in the next session."
  },
  {
   "id": "C27.u3",
@@ -47,36 +44,49 @@
   "text": "SE asks one question when information is missing; the person answers or says go",
   "level": "contract",
   "reqs": [
-   "F8",
-   "F9"
+   "F8"
   ],
   "needs": [
    "E3"
   ],
-  "kind": "api",
+  "kind": "prompt",
   "wave": null,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "eval",
+  "note": "The agent decides what is missing; the eval checks it asks one question instead of assuming, and goes on after \"go\"."
  },
  {
   "id": "C27.e1",
   "source": "C27 error 1",
   "text": "No load ledger for this session -> \"explain works from the next step on\"",
   "level": "contract",
-  "reqs": [
-   "F8",
-   "F9"
-  ],
+  "reqs": [],
   "needs": [
-   "E3"
+   "E3",
+   "E2",
+   "E4"
   ],
-  "kind": "api",
+  "kind": "cli",
   "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "chat": "c1"
+   }
+  ],
+  "run": {
+   "cmd": "se explain"
+  },
+  "want": {
+   "stderr_contains": [
+    "explain works from the next step on"
+   ]
+  },
+  "status": "ready",
+  "note": "Refusal assumed on stderr."
  }
 ]

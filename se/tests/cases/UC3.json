@@ -6,25 +6,19 @@
   "level": "system",
   "reqs": [
    "F7",
-   "F8",
-   "Q2",
-   "Q5"
+   "Q2"
   ],
   "needs": [
-   "E1",
    "E2",
-   "E3",
-   "E4",
-   "E6",
-   "E7",
-   "E8"
+   "E3"
   ],
-  "kind": "api",
+  "kind": "prompt",
   "wave": null,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "eval",
+  "note": "The proposal is the agent's words; the eval checks one next step from the state of the benchmark project, within 30 seconds on the reference machine."
  },
  {
   "id": "UC3.v1",
@@ -32,52 +26,34 @@
   "text": "nothing is open: SE says the work is done.",
   "level": "system",
   "reqs": [
-   "F7",
-   "F8",
-   "Q2",
-   "Q5"
+   "F7"
   ],
   "needs": [
-   "E1",
-   "E2",
-   "E3",
-   "E4",
-   "E6",
-   "E7",
-   "E8"
+   "E2"
   ],
-  "kind": "api",
+  "kind": "prompt",
   "wave": null,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "eval",
+  "note": "The answer is the agent's words; the eval checks it says the work is done on a project with every step done."
  },
  {
   "id": "UC3.f1",
   "source": "UC3 f1",
   "text": "SE cannot tell where the work stands: it says so, and asks.",
   "level": "system",
-  "reqs": [
-   "F7",
-   "F8",
-   "Q2",
-   "Q5"
-  ],
+  "reqs": [],
   "needs": [
-   "E1",
-   "E2",
-   "E3",
-   "E4",
-   "E6",
-   "E7",
-   "E8"
+   "E2"
   ],
-  "kind": "api",
+  "kind": "prompt",
   "wave": null,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Underspecified: no contract or design names a state E2 cannot tell (C03 always answers), so the failure path has no trigger."
  }
 ]

@@ -5,53 +5,98 @@
   "text": "Before a tool call: allow, or refuse with the rule and the remedy, in at most 0.2 s",
   "level": "contract",
   "reqs": [
-   "F12"
+   "F28"
   ],
   "needs": [
-   "E6"
+   "E6",
+   "E2",
+   "E4"
   ],
-  "kind": "api",
+  "kind": "hook",
   "wave": null,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Underspecified: F28 needs a hand-started step that a tool replaces, but no contract says how the guard knows which commands a tool replaces (C5) or names the warn or refuse setting; allow, refuse and the 0.2 s budget are in C29.u2, C29.u3 and C31.u3."
  },
  {
   "id": "C29.u2",
   "source": "C29 use 2",
   "text": "git push --no-verify  ->  \"refused: --no-verify skips the landing checks (A8); remedy: se land\"",
   "level": "contract",
-  "reqs": [
-   "F12"
-  ],
+  "reqs": [],
   "needs": [
-   "E6"
+   "E6",
+   "E2",
+   "E4"
   ],
-  "kind": "api",
+  "kind": "hook",
   "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "setup": [
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "hook": "PreToolUse",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Bash",
+    "tool_input": {
+     "command": "git push --no-verify"
+    },
+    "tool_use_id": "toolu_test"
+   }
+  },
+  "want": {
+   "exit": 2,
+   "stderr_contains": [
+    "refused: --no-verify skips the landing checks (A8); remedy: se land"
+   ]
+  },
+  "status": "ready",
+  "note": "Refusal in the Claude Code exit-2 form (stderr to the agent); the contract fixes the text, not the form."
  },
  {
   "id": "C29.u3",
   "source": "C29 use 3",
   "text": "python tools/gen.py  ->  allowed; op log: \"unguarded: python, the guard cannot see what it writes\" (refused in a foreign project)",
   "level": "contract",
-  "reqs": [
-   "F12"
-  ],
+  "reqs": [],
   "needs": [
-   "E6"
+   "E6",
+   "E2",
+   "E4",
+   "E9"
   ],
-  "kind": "api",
+  "kind": "hook",
   "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "setup": [
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "hook": "PreToolUse",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Bash",
+    "tool_input": {
+     "command": "python tools/gen.py"
+    },
+    "tool_use_id": "toolu_test"
+   }
+  },
+  "want": {
+   "exit": 0,
+   "files": {
+    ".se/op.log": "unguarded: python, the guard cannot see what it writes"
+   }
+  },
+  "status": "ready"
  },
  {
   "id": "C29.u4",
@@ -59,34 +104,86 @@
   "text": "After a tool call: findings on the changed file, passed to the agent",
   "level": "contract",
   "reqs": [
-   "F12"
+   "F10"
   ],
   "needs": [
-   "E6"
+   "E6",
+   "E2",
+   "E4"
   ],
-  "kind": "api",
+  "kind": "hook",
   "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "ch6/contracts.json",
+     "text": "{\n \"contracts\": {\n  \"C12\": {\n   \"name\": \"Machine performance factor\",\n   \"owner\": \"E1 Installer\",\n   \"users\": [],\n   \"uses\": [],\n   \"errors\": []\n  }\n }\n}\n"
+    }
+   }
+  ],
+  "run": {
+   "hook": "PostToolUse",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "PostToolUse",
+    "tool_name": "Write",
+    "tool_input": {
+     "file_path": "ch6/contracts.json",
+     "content": "{\n \"contracts\": {\n  \"C12\": {\n   \"name\": \"Machine performance factor\",\n   \"owner\": \"E1 Installer\",\n   \"users\": [],\n   \"uses\": [],\n   \"errors\": []\n  }\n }\n}\n"
+    },
+    "tool_response": {
+     "filePath": "ch6/contracts.json",
+     "success": true
+    },
+    "tool_use_id": "toolu_test"
+   }
+  },
+  "want": {
+   "stdout_contains": [
+    "des-004",
+    "remedy"
+   ]
+  },
+  "status": "ready",
+  "note": "Assumes the findings go to the agent on stdout (additional context); the form is not fixed by the contract. Assumes des-004 flags a contract with an empty users list, as the C17 example shows (\"C12 has no users\")."
  },
  {
   "id": "C29.e1",
   "source": "C29 error 1",
   "text": "Payload in an unknown dialect -> allow and log \"unknown hook payload\" (a guard that blocks all work is worse)",
   "level": "contract",
-  "reqs": [
-   "F12"
-  ],
+  "reqs": [],
   "needs": [
-   "E6"
+   "E6",
+   "E2",
+   "E4",
+   "E9"
   ],
   "kind": "hook",
   "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "setup": [
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "hook": "PreToolUse",
+   "event": {
+    "dialect": "unknown",
+    "payload": {
+     "x": 1
+    }
+   }
+  },
+  "want": {
+   "exit": 0,
+   "files": {
+    ".se/op.log": "unknown hook payload"
+   }
+  },
+  "status": "ready"
  }
 ]

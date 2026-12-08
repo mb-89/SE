@@ -13,6 +13,7 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Internal to E9: no other element reads it; a person inspects that each line of .se/step.log has step, start, end, commands and tokens (E9.b1 covers the extraction)."
  }
 ]

@@ -4,23 +4,42 @@
   "source": "E8 behaviour 1",
   "text": "clean -> landed",
   "level": "element",
-  "reqs": [
-   "C7",
-   "F15",
-   "F16",
-   "F26",
-   "Q2",
-   "Q9"
-  ],
+  "reqs": [],
   "needs": [
-   "E8"
+   "E8",
+   "E2",
+   "E4",
+   "E6",
+   "E7"
   ],
-  "kind": "api",
+  "kind": "cli",
   "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git checkout -q -b work"
+   },
+   {
+    "file": {
+     "path": "notes/a.md",
+     "text": "A note.\n"
+    }
+   },
+   {
+    "commit": "work: add a note"
+   }
+  ],
+  "run": {
+   "cmd": "se land"
+  },
+  "want": {
+   "stdout_contains": [
+    "landed"
+   ]
+  },
+  "status": "ready"
  },
  {
   "id": "E8.b2",
@@ -31,106 +50,233 @@
    "F26"
   ],
   "needs": [
-   "E8"
+   "E8",
+   "E2",
+   "E4",
+   "E6",
+   "E7"
   ],
-  "kind": "api",
+  "kind": "cli",
   "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git checkout -q -b work"
+   },
+   {
+    "file": {
+     "path": "notes/a.md",
+     "text": "A note.\n"
+    }
+   },
+   {
+    "commit": "work: add a note"
+   },
+   {
+    "file": {
+     "path": "ch6/contracts.json",
+     "text": "{\n \"contracts\": {\n  \"C12\": {\n   \"name\": \"Machine performance factor\",\n   \"owner\": \"E1 Installer\",\n   \"users\": [],\n   \"uses\": [],\n   \"errors\": []\n  }\n }\n}\n"
+    }
+   },
+   {
+    "commit": "work: contracts"
+   }
+  ],
+  "run": {
+   "cmd": "se land"
+  },
+  "want": {
+   "stderr_contains": [
+    "refused",
+    "des-004"
+   ]
+  },
+  "status": "ready",
+  "note": "E8 asks E6 to check the merged tree. Assumes des-004 flags a contract with an empty users list, as the C17 example shows (\"C12 has no users\"). Refusal assumed on stderr."
  },
  {
   "id": "E8.b3",
   "source": "E8 behaviour 3",
   "text": "merge breaks a test -> refused (the merged tree is tested)",
   "level": "element",
-  "reqs": [
-   "C7",
-   "F15",
-   "F16",
-   "F26",
-   "Q2",
-   "Q9"
-  ],
+  "reqs": [],
   "needs": [
-   "E8"
+   "E8",
+   "E2",
+   "E4",
+   "E6",
+   "E7"
   ],
-  "kind": "api",
+  "kind": "cli",
   "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "go.mod",
+     "text": "module m\n\ngo 1.24\n"
+    }
+   },
+   {
+    "file": {
+     "path": "a/a.go",
+     "text": "package a\n\nfunc F() int { return 1 }\n"
+    }
+   },
+   {
+    "commit": "base"
+   },
+   {
+    "sh": "git checkout -q -b work"
+   },
+   {
+    "file": {
+     "path": "a/b_test.go",
+     "text": "package a\n\nimport \"testing\"\n\nfunc TestB(t *testing.T) {\n\tif F() != 1 {\n\t\tt.Fatal(\"F changed\")\n\t}\n}\n"
+    }
+   },
+   {
+    "commit": "work: add TestB"
+   },
+   {
+    "sh": "git checkout -q main"
+   },
+   {
+    "file": {
+     "path": "a/a.go",
+     "text": "package a\n\nfunc F() int { return 2 }\n"
+    }
+   },
+   {
+    "commit": "main: F returns 2"
+   },
+   {
+    "sh": "git checkout -q work"
+   }
+  ],
+  "run": {
+   "cmd": "se land"
+  },
+  "want": {
+   "stderr_contains": [
+    "refused"
+   ]
+  },
+  "status": "ready",
+  "note": "Needs Go. TestB passes on work and on main has no test; only the merged tree fails it. Text not fixed by the contract: the case checks a fragment."
  },
  {
   "id": "E8.b4",
   "source": "E8 behaviour 4",
   "text": "merge adds a finding -> refused",
   "level": "element",
-  "reqs": [
-   "C7",
-   "F15",
-   "F16",
-   "F26",
-   "Q2",
-   "Q9"
-  ],
+  "reqs": [],
   "needs": [
-   "E8"
+   "E8",
+   "E2",
+   "E4",
+   "E6",
+   "E7"
   ],
-  "kind": "api",
+  "kind": "cli",
   "wave": null,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Underspecified: no rule's condition is fixed well enough to build a finding that only the merged tree has (des-004 is known from one example only)."
  },
  {
   "id": "E8.b5",
   "source": "E8 behaviour 5",
   "text": "conflict -> refused before any check runs",
   "level": "element",
-  "reqs": [
-   "C7",
-   "F15",
-   "F16",
-   "F26",
-   "Q2",
-   "Q9"
-  ],
+  "reqs": [],
   "needs": [
-   "E8"
+   "E8",
+   "E2",
+   "E4",
+   "E6",
+   "E7"
   ],
-  "kind": "api",
+  "kind": "cli",
   "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "notes/a.md",
+     "text": "Base.\n"
+    }
+   },
+   {
+    "commit": "base"
+   },
+   {
+    "sh": "git checkout -q -b work"
+   },
+   {
+    "file": {
+     "path": "notes/a.md",
+     "text": "Work.\n"
+    }
+   },
+   {
+    "commit": "work change"
+   },
+   {
+    "sh": "git checkout -q main"
+   },
+   {
+    "file": {
+     "path": "notes/a.md",
+     "text": "Main.\n"
+    }
+   },
+   {
+    "commit": "main change"
+   },
+   {
+    "sh": "git checkout -q work"
+   }
+  ],
+  "run": {
+   "cmd": "se land"
+  },
+  "want": {
+   "stderr_contains": [
+    "conflict"
+   ]
+  },
+  "status": "ready",
+  "note": "Both branches change the same line. Text not fixed by the contract: the case checks a fragment. Refusal assumed on stderr."
  },
  {
   "id": "E8.b6",
   "source": "E8 behaviour 6",
   "text": "findings above the baseline -> refused",
   "level": "element",
-  "reqs": [
-   "C7",
-   "F15",
-   "F16",
-   "F26",
-   "Q2",
-   "Q9"
-  ],
+  "reqs": [],
   "needs": [
-   "E8"
+   "E8",
+   "E2",
+   "E4",
+   "E6",
+   "E7"
   ],
-  "kind": "api",
+  "kind": "cli",
   "wave": null,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Underspecified: the start value of the baseline and when it moves are not fixed (see C05.e2)."
  },
  {
   "id": "E8.b7",
@@ -138,22 +284,42 @@
   "text": "foreign project -> refused",
   "level": "element",
   "reqs": [
-   "C7",
-   "F15",
-   "F16",
-   "F26",
-   "Q2",
-   "Q9"
+   "Q3"
   ],
   "needs": [
-   "E8"
+   "E8",
+   "E2",
+   "E4"
   ],
-  "kind": "api",
+  "kind": "cli",
   "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "setup": [
+   {
+    "repo": "main"
+   },
+   {
+    "sh": "git checkout -q -b work"
+   },
+   {
+    "file": {
+     "path": "notes/a.md",
+     "text": "A note.\n"
+    }
+   },
+   {
+    "commit": "work: add a note"
+   }
+  ],
+  "run": {
+   "cmd": "se land"
+  },
+  "want": {
+   "stderr_contains": [
+    "foreign project"
+   ]
+  },
+  "status": "ready",
+  "note": "Fragment as in C02 and C14. Refusal assumed on stderr."
  },
  {
   "id": "E8.b8",
@@ -164,14 +330,49 @@
    "F16"
   ],
   "needs": [
-   "E8"
+   "E8",
+   "E2",
+   "E4",
+   "E6",
+   "E7",
+   "E9"
   ],
-  "kind": "api",
+  "kind": "cli",
   "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "se.toml",
+     "text": "rule.des-004.level = \"warning\"\n"
+    }
+   },
+   {
+    "commit": "project settings"
+   },
+   {
+    "file": {
+     "path": "ch6/contracts.json",
+     "text": "{\n \"contracts\": {\n  \"C12\": {\n   \"name\": \"Machine performance factor\",\n   \"owner\": \"E1 Installer\",\n   \"users\": [],\n   \"uses\": [],\n   \"errors\": []\n  }\n }\n}\n"
+    }
+   },
+   {
+    "commit": "contracts"
+   }
+  ],
+  "run": {
+   "cmd": "se release",
+   "stdin": "y\n"
+  },
+  "want": {
+   "stderr_contains": [
+    "des-004"
+   ]
+  },
+  "status": "ready",
+  "note": "The project lowers des-004 to a warning; a warning still blocks the tag. The tag cannot be read by a want key. Assumes des-004 flags a contract with an empty users list, as the C17 example shows (\"C12 has no users\"). Refusal assumed on stderr."
  },
  {
   "id": "E8.b9",
@@ -179,22 +380,69 @@
   "text": "a rule switched off in a chat and a violation landed -> the release runs the checks again with project settings, finds it, and gives no tag",
   "level": "element",
   "reqs": [
-   "C7",
-   "F15",
    "F16",
-   "F26",
-   "Q2",
    "Q9"
   ],
   "needs": [
-   "E8"
+   "E8",
+   "E2",
+   "E4",
+   "E6",
+   "E7",
+   "E9"
   ],
-  "kind": "api",
+  "kind": "cli",
   "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "chat": "c1"
+   },
+   {
+    "sh": "git checkout -q -b work"
+   },
+   {
+    "file": {
+     "path": "notes/a.md",
+     "text": "A note.\n"
+    }
+   },
+   {
+    "commit": "work: add a note"
+   },
+   {
+    "file": {
+     "path": "ch6/contracts.json",
+     "text": "{\n \"contracts\": {\n  \"C12\": {\n   \"name\": \"Machine performance factor\",\n   \"owner\": \"E1 Installer\",\n   \"users\": [],\n   \"uses\": [],\n   \"errors\": []\n  }\n }\n}\n"
+    }
+   },
+   {
+    "commit": "work: contracts"
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "prompt": "/se-config set rule.des-004 off"
+    },
+    {
+     "cmd": "se land"
+    },
+    {
+     "cmd": "se release",
+     "stdin": "y\n"
+    }
+   ]
+  },
+  "want": {
+   "stderr_contains": [
+    "des-004"
+   ]
+  },
+  "status": "ready",
+  "note": "The chat switches des-004 off and the breach lands; the release runs the checks again with project settings. Assumes des-004 flags a contract with an empty users list, as the C17 example shows (\"C12 has no users\"). Refusal assumed on stderr."
  },
  {
   "id": "E8.b10",
@@ -202,21 +450,53 @@
   "text": "landing under a chat setting -> the merge commit names it; the release report lists it",
   "level": "element",
   "reqs": [
-   "C7",
-   "F15",
-   "F16",
-   "F26",
-   "Q2",
    "Q9"
   ],
   "needs": [
-   "E8"
+   "E8",
+   "E2",
+   "E4",
+   "E6",
+   "E7"
   ],
-  "kind": "api",
+  "kind": "cli",
   "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "chat": "c1"
+   },
+   {
+    "sh": "git checkout -q -b work"
+   },
+   {
+    "file": {
+     "path": "notes/a.md",
+     "text": "A note.\n"
+    }
+   },
+   {
+    "commit": "work: add a note"
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "prompt": "/se-config set rule.tst-002.level warning"
+    },
+    {
+     "cmd": "se land"
+    }
+   ]
+  },
+  "want": {
+   "git_log_contains": [
+    "SE-Chat-Setting: rule.tst-002.level=warning"
+   ]
+  },
+  "status": "ready",
+  "note": "The release report part is C32.u1. git_log_contains reads HEAD; assumes HEAD shows the landing commit after se land."
  }
 ]

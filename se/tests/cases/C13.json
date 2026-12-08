@@ -4,24 +4,30 @@
   "source": "C13 use 1",
   "text": "se mode  ->  \"SE\" or \"foreign\"",
   "level": "contract",
-  "reqs": [
-   "F13",
-   "F14",
-   "Q3"
-  ],
+  "reqs": [],
   "needs": [
-   "E2"
+   "E2",
+   "E4"
   ],
   "kind": "cli",
   "wave": null,
-  "setup": [],
-  "run": "se mode",
+  "setup": [
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "cmd": "se mode"
+  },
   "want": {
    "stdout_contains": [
-    "SE\" or \"foreign"
+    "SE"
+   ],
+   "stdout_not_contains": [
+    "foreign"
    ]
   },
-  "status": "draft"
+  "status": "ready"
  },
  {
   "id": "C13.u2",
@@ -29,38 +35,74 @@
   "text": "mode() in a hook or a tool  ->  \"foreign\"  (before any write)",
   "level": "contract",
   "reqs": [
-   "F13",
-   "F14",
-   "Q3"
+   "F14"
   ],
   "needs": [
-   "E2"
+   "E6",
+   "E2",
+   "E4"
   ],
   "kind": "hook",
   "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "setup": [
+   {
+    "repo": "main"
+   },
+   {
+    "file": {
+     "path": "ch6/contracts.json",
+     "text": "{\n \"contracts\": {\n  \"C12\": {\n   \"name\": \"Machine performance factor\",\n   \"owner\": \"E1 Installer\",\n   \"users\": [],\n   \"uses\": [],\n   \"errors\": []\n  }\n }\n}\n"
+    }
+   }
+  ],
+  "run": {
+   "hook": "PostToolUse",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "PostToolUse",
+    "tool_name": "Write",
+    "tool_input": {
+     "file_path": "ch6/contracts.json",
+     "content": "{\n \"contracts\": {\n  \"C12\": {\n   \"name\": \"Machine performance factor\",\n   \"owner\": \"E1 Installer\",\n   \"users\": [],\n   \"uses\": [],\n   \"errors\": []\n  }\n }\n}\n"
+    },
+    "tool_response": {
+     "filePath": "ch6/contracts.json",
+     "success": true
+    },
+    "tool_use_id": "toolu_test"
+   }
+  },
+  "want": {
+   "exit": 0,
+   "stdout_not_contains": [
+    "des-004"
+   ]
+  },
+  "status": "ready",
+  "note": "The hook asks mode() first: in a foreign project no monitor runs, so the known breach gives no finding. Assumes des-004 flags a contract with an empty users list, as the C17 example shows (\"C12 has no users\")."
  },
  {
   "id": "C13.e1",
   "source": "C13 error 1",
   "text": "Not in a Git repository -> \"foreign\" (the safe value)",
   "level": "contract",
-  "reqs": [
-   "F13",
-   "F14",
-   "Q3"
-  ],
+  "reqs": [],
   "needs": [
-   "E2"
+   "E2",
+   "E4"
   ],
-  "kind": "api",
+  "kind": "cli",
   "wave": null,
   "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "run": {
+   "cmd": "se mode"
+  },
+  "want": {
+   "stdout_contains": [
+    "foreign"
+   ]
+  },
+  "status": "ready",
+  "note": "Runs in a new empty directory, outside any Git repository."
  }
 ]

@@ -10,12 +10,13 @@
   "needs": [
    "E2"
   ],
-  "kind": "api",
+  "kind": "prompt",
   "wave": null,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Demonstration (F37): a person names a seeded idea for an earlier chapter and checks it is recorded, entered there, only suspect items are reworked, and each gate crossed gets a delta review."
  },
  {
   "id": "UC11.v1",
@@ -28,12 +29,13 @@
   "needs": [
    "E2"
   ],
-  "kind": "api",
+  "kind": "prompt",
   "wave": null,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "eval",
+  "note": "The offer is the agent's words; the eval checks the agent offers to feed the change forward now or at the next gate, and does what the person picks."
  },
  {
   "id": "UC11.v2",
@@ -46,12 +48,13 @@
   "needs": [
    "E2"
   ],
-  "kind": "api",
+  "kind": "cli",
   "wave": null,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Underspecified: how a change request is dropped or kept and its closed or open state in docs/changes/ are not fixed; a person checks the file stays with the right state."
  },
  {
   "id": "UC11.v3",
@@ -62,14 +65,16 @@
    "F37"
   ],
   "needs": [
-   "E2"
+   "E2",
+   "E6"
   ],
-  "kind": "api",
+  "kind": "cli",
   "wave": null,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Underspecified: the change request file format in docs/changes/ and the trace data a fixture must hold are not fixed; a person checks a change that touches no requirement, interface, budget or decision gets tools only."
  },
  {
   "id": "UC11.f1",
@@ -80,14 +85,16 @@
    "F37"
   ],
   "needs": [
-   "E2"
+   "E2",
+   "E6"
   ],
-  "kind": "api",
+  "kind": "cli",
   "wave": null,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Underspecified: the change request file format in docs/changes/ and the trace data a fixture must hold are not fixed; see C34.e1."
  },
  {
   "id": "UC11.f2",
@@ -98,13 +105,15 @@
    "F37"
   ],
   "needs": [
-   "E2"
+   "E2",
+   "E6"
   ],
-  "kind": "api",
+  "kind": "cli",
   "wave": null,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Underspecified: the change request file format in docs/changes/ and the trace data a fixture must hold are not fixed; see C34.e2."
  }
 ]

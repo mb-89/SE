@@ -4,16 +4,21 @@
   "source": "C20 use 1",
   "text": "delegate(order)  where order = {\"step\": \"6.2\", \"element\": \"E6\", \"reads\": [\"ch6/pages/E6.html\"], \"writes\": [\"ch6/designs/E6.json\"], \"done_when\": \"...\"}",
   "level": "contract",
-  "reqs": [],
+  "reqs": [
+   "Q15"
+  ],
   "needs": [
-   "E5"
+   "E5",
+   "E2",
+   "E4"
   ],
   "kind": "api",
   "wave": null,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "eval",
+  "note": "A real harness worker does the order (a model's work); the eval checks the worker runs in its own worktree on its own branch, and reports progress at least once a minute where the harness allows it (Q15)."
  },
  {
   "id": "C20.u2",
@@ -22,14 +27,16 @@
   "level": "contract",
   "reqs": [],
   "needs": [
-   "E5"
+   "E5",
+   "E2"
   ],
   "kind": "api",
   "wave": null,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "eval",
+  "note": "The work result comes from a real worker (a model's work); the eval checks the answer is done with the changed files, or blocked with one question."
  },
  {
   "id": "C20.e1",
@@ -38,14 +45,45 @@
   "level": "contract",
   "reqs": [],
   "needs": [
-   "E5"
+   "E5",
+   "E2"
   ],
   "kind": "api",
   "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "fake": "claude"
+   },
+   {
+    "env": {
+     "CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH": "1"
+    }
+   }
+  ],
+  "run": {
+   "call": "E5.delegate",
+   "args": {
+    "order": {
+     "step": "6.2",
+     "element": "E6",
+     "reads": [
+      "ch6/pages/E6.html"
+     ],
+     "writes": [
+      "ch6/designs/E6.json"
+     ],
+     "done_when": "the design has every field"
+    }
+   }
+  },
+  "want": {
+   "error": "subagent depth is 1; SE needs 3 (CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH)"
+  },
+  "status": "ready",
+  "note": "The harness stand-in is claude; the depth comes from the environment variable. The argument name order is assumed (the contract writes delegate(order))."
  },
  {
   "id": "C20.e2",
@@ -54,29 +92,35 @@
   "level": "contract",
   "reqs": [],
   "needs": [
-   "E5"
+   "E5",
+   "E2"
   ],
   "kind": "api",
   "wave": null,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Underspecified: how the order's writes list reaches the C02 refusal is not fixed (C02 checks a step's owned paths, not an order's writes); a person checks a worker's write outside writes is refused."
  },
  {
   "id": "C20.e3",
   "source": "C20 error 3",
   "text": "The cap is reached -> the order waits: \"1 of 1 workers busy; raise work.max_workers to run more\"",
   "level": "contract",
-  "reqs": [],
+  "reqs": [
+   "C3"
+  ],
   "needs": [
-   "E5"
+   "E5",
+   "E2"
   ],
   "kind": "api",
   "wave": null,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Needs a worker that stays busy (a real harness; the 7.2 fake exits at once); a person starts two orders with work.max_workers 1 and checks the second waits with \"1 of 1 workers busy; raise work.max_workers to run more\"."
  }
 ]

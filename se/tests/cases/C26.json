@@ -8,14 +8,16 @@
    "F5"
   ],
   "needs": [
-   "E2"
+   "E2",
+   "E4"
   ],
-  "kind": "api",
+  "kind": "cli",
   "wave": null,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Underspecified: which steps are gates is not fixed in a contract, so a case cannot make a gate checkpoint; a person checks a push after each gate when a remote exists."
  },
  {
   "id": "C26.e1",
@@ -26,13 +28,37 @@
    "F5"
   ],
   "needs": [
-   "E2"
+   "E2",
+   "E4"
   ],
   "kind": "cli",
   "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "ch6/goals.md",
+     "text": "# Goals\n"
+    }
+   },
+   {
+    "commit": "kickoff\n\nSE-Step: kickoff\nSE-Version: 7.2.0"
+   },
+   {
+    "sh": "git remote add origin /nonexistent/se-remote.git"
+   }
+  ],
+  "run": {
+   "cmd": "se state"
+  },
+  "want": {
+   "stdout_contains": [
+    "not pushed"
+   ]
+  },
+  "status": "ready",
+  "note": "The remote cannot be reached, so the checkpoint stays local; assumes se state compares the work branch with the remote."
  }
 ]

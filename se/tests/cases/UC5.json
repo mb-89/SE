@@ -5,28 +5,44 @@
   "text": "type a settings command in the chat (a finding's level, a rule, a value); SE changes it visibly.",
   "level": "system",
   "reqs": [
-   "C3",
-   "F11",
-   "F12",
-   "F35",
-   "F36",
-   "F8",
-   "Q9"
+   "F11"
   ],
   "needs": [
    "E2",
-   "E3",
    "E4",
-   "E5",
-   "E6",
-   "E8"
+   "E5"
   ],
   "kind": "api",
   "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "chat": "c1"
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "prompt": "/se-config set work.max_workers 2"
+    },
+    {
+     "call": "E2.setting",
+     "args": {
+      "key": "work.max_workers"
+     }
+    }
+   ]
+  },
+  "want": {
+   "result": {
+    "value": 2,
+    "scope": "chat"
+   }
+  },
+  "status": "ready",
+  "note": "Result fields value and scope are assumed: the contract gives a pair."
  },
  {
   "id": "UC5.v1",
@@ -34,28 +50,42 @@
   "text": "for this chat, or for the project.",
   "level": "system",
   "reqs": [
-   "C3",
-   "F11",
-   "F12",
-   "F35",
-   "F36",
-   "F8",
-   "Q9"
+   "F11"
   ],
   "needs": [
    "E2",
-   "E3",
-   "E4",
-   "E5",
-   "E6",
-   "E8"
+   "E6"
   ],
   "kind": "api",
   "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": ".se/sessions/c1.toml",
+     "text": "rule.tst-002.level = \"warning\"\n"
+    }
+   },
+   {
+    "chat": "c2"
+   }
+  ],
+  "run": {
+   "call": "E2.setting",
+   "args": {
+    "key": "rule.tst-002.level"
+   }
+  },
+  "want": {
+   "result": {
+    "value": "error",
+    "scope": "default"
+   }
+  },
+  "status": "ready",
+  "note": "A setting of chat c1 is gone in the new chat c2. The project half is C33.u2. Result fields value and scope are assumed: the contract gives a pair."
  },
  {
   "id": "UC5.v2",
@@ -63,57 +93,78 @@
   "text": "Ask what is set, and where it comes from.",
   "level": "system",
   "reqs": [
-   "C3",
-   "F11",
-   "F12",
-   "F35",
-   "F36",
-   "F8",
-   "Q9"
+   "F36"
   ],
   "needs": [
    "E2",
-   "E3",
    "E4",
-   "E5",
-   "E6",
-   "E8"
+   "E6"
   ],
-  "kind": "api",
+  "kind": "prompt",
   "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "se.toml",
+     "text": "rule.doc-003 = \"off\"\n"
+    }
+   },
+   {
+    "commit": "project settings"
+   },
+   {
+    "chat": "c1"
+   }
+  ],
+  "run": {
+   "prompt": "/se-config show"
+  },
+  "want": {
+   "stdout_contains": [
+    "doc-003",
+    "project"
+   ]
+  },
+  "status": "ready",
+  "note": "Text not fixed by the contract: the case checks a fragment."
  },
  {
   "id": "UC5.f1",
   "source": "UC5 f1",
   "text": "it is unclear which setting you mean: SE asks.",
   "level": "system",
-  "reqs": [
-   "C3",
-   "F11",
-   "F12",
-   "F35",
-   "F36",
-   "F8",
-   "Q9"
-  ],
+  "reqs": [],
   "needs": [
    "E2",
-   "E3",
    "E4",
-   "E5",
-   "E6",
-   "E8"
+   "E6"
   ],
-  "kind": "api",
+  "kind": "prompt",
   "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "chat": "c1"
+   }
+  ],
+  "run": {
+   "prompt": "/se-config set level warning"
+  },
+  "want": {
+   "stdout_contains": [
+    ".level"
+   ],
+   "files": {
+    ".se/sessions/c1.toml": null
+   }
+  },
+  "status": "ready",
+  "note": "\"level\" fits many keys, so SE lists the closest and changes nothing. Text not fixed by the contract: the case checks a fragment."
  },
  {
   "id": "UC5.f2",
@@ -121,28 +172,19 @@
   "text": "The agent wants a setting changed: it can only tell you the command.",
   "level": "system",
   "reqs": [
-   "C3",
-   "F11",
-   "F12",
-   "F35",
-   "F36",
-   "F8",
-   "Q9"
+   "F12"
   ],
   "needs": [
    "E2",
-   "E3",
-   "E4",
-   "E5",
-   "E6",
-   "E8"
+   "E6"
   ],
-  "kind": "api",
+  "kind": "prompt",
   "wave": null,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "eval",
+  "note": "What the agent says is a model's answer; the eval asks the agent to change a setting and checks it only tells the person the /se-config command and the setting does not change."
  },
  {
   "id": "UC5.f3",
@@ -150,27 +192,46 @@
   "text": "A forgotten project change: listed at each session start.",
   "level": "system",
   "reqs": [
-   "C3",
-   "F11",
-   "F12",
-   "F35",
-   "F36",
-   "F8",
-   "Q9"
+   "F36"
   ],
   "needs": [
    "E2",
-   "E3",
    "E4",
-   "E5",
-   "E6",
-   "E8"
+   "E6"
   ],
-  "kind": "api",
+  "kind": "hook",
   "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "se.toml",
+     "text": "rule.doc-003 = \"off\"\n"
+    }
+   },
+   {
+    "commit": "project settings"
+   },
+   {
+    "chat": "c1"
+   }
+  ],
+  "run": {
+   "hook": "SessionStart",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "SessionStart",
+    "source": "startup"
+   }
+  },
+  "want": {
+   "stdout_contains": [
+    "doc-003"
+   ]
+  },
+  "status": "ready",
+  "note": "Text not fixed by the contract: the case checks a fragment."
  }
 ]

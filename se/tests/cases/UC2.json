@@ -5,29 +5,21 @@
   "text": "drop into a project, work, and drop out; SE runs its tools for routine steps and tracks the progress in the project's repository, so you can stop at any point.",
   "level": "system",
   "reqs": [
-   "C7",
-   "F18",
-   "F26",
-   "F4",
-   "F5",
-   "F6",
-   "Q5",
-   "Q8"
+   "F5"
   ],
   "needs": [
-   "E1",
    "E2",
+   "E3",
    "E4",
-   "E6",
-   "E8",
-   "E9"
+   "E6"
   ],
-  "kind": "api",
+  "kind": "prompt",
   "wave": null,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "eval",
+  "note": "The step work is the agent's; the eval runs a step in a real harness, kills the session, and checks the checkpoint holds the step's output with SE-Step and SE-Version trailers."
  },
  {
   "id": "UC2.v1",
@@ -35,29 +27,19 @@
   "text": "start a new project from a problem; continue one, on any machine; stop without finishing.",
   "level": "system",
   "reqs": [
-   "C7",
-   "F18",
-   "F26",
    "F4",
-   "F5",
-   "F6",
-   "Q5",
-   "Q8"
+   "F6"
   ],
   "needs": [
-   "E1",
-   "E2",
-   "E4",
-   "E6",
-   "E8",
-   "E9"
+   "E2"
   ],
-  "kind": "api",
+  "kind": "prompt",
   "wave": null,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Underspecified: no contract names the operation that creates the repository for a new problem (F4); a person starts from a problem, and continues on a clone on another machine."
  },
  {
   "id": "UC2.f1",
@@ -65,28 +47,17 @@
   "text": "the repository cannot be created, or its state is incomplete or conflicting: SE says what is wrong, and how to recover.",
   "level": "system",
   "reqs": [
-   "C7",
-   "F18",
-   "F26",
-   "F4",
-   "F5",
-   "F6",
-   "Q5",
-   "Q8"
+   "Q5"
   ],
   "needs": [
-   "E1",
-   "E2",
-   "E4",
-   "E6",
-   "E8",
-   "E9"
+   "E2"
   ],
-  "kind": "api",
+  "kind": "cli",
   "wave": null,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Underspecified: what makes the state incomplete or conflicting, and the message, are not fixed (C03 always answers from the trailers)."
  }
 ]
