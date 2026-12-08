@@ -41,19 +41,20 @@ func ReadStatus(x sio.IO) (Status, error) {
 		return st, nil
 	}
 	ids := map[string]string{} // trailer value -> step id
+	steps := map[string]Step{}
 	for _, s := range model {
 		for _, old := range s.RenamedFrom {
 			ids[old] = s.ID
 		}
 	}
 	for _, s := range model {
-		ids[s.ID] = s.ID
+		ids[s.ID], steps[s.ID] = s.ID, s
 	}
 	log, _ := x.Git.Log("HEAD")       // no commits: no steps done (C03 error 1)
 	checkpoint := map[string]string{} // step -> its newest checkpoint commit
 	last := ""                        // the newest checkpoint commit of any step
 	var unknown []string
-	for _, c := range log {
+	for i, c := range log {
 		t := c.Trailers.Get("SE-Step")
 		id, ok := ids[t]
 		switch {
@@ -64,7 +65,7 @@ func ReadStatus(x sio.IO) (Status, error) {
 				unknown = append(unknown, t)
 			}
 			continue
-		case checkpoint[id] == "":
+		case checkpoint[id] == "" && holds(x.Git, log[i:], steps[id]):
 			checkpoint[id] = c.ID
 		}
 		if last == "" {
@@ -113,6 +114,34 @@ func ReadStatus(x sio.IO) (Status, error) {
 	st.Local = unpushed(x.Git, log)
 	st.Found = []api.Finding{unknownFinding(unknown)}
 	return st, nil
+}
+
+// holds says whether the commit log[0] holds an owned path of the step (C42: a checkpoint counts when its owned
+// paths existed in that commit). log is the commit and its ancestors: an owned folder holds a file one of them
+// changed, when the commit has it.
+func holds(g sio.Git, log []sio.Commit, s Step) bool {
+	seen := map[string]bool{}
+	has := func(p string) bool {
+		if seen[p] {
+			return false
+		}
+		seen[p] = true
+		_, err := g.Show(log[0].ID, p)
+		return err == nil
+	}
+	for _, o := range s.Owns {
+		if !strings.HasSuffix(o, "/") && has(o) {
+			return true
+		}
+	}
+	for _, c := range log {
+		for _, p := range c.Files {
+			if strings.HasSuffix(s.ownerOf(p), "/") && has(p) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // unpushed says "not pushed" when a remote exists and the branch's commit is not the one the remote has.

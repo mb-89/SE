@@ -34,13 +34,16 @@ type Step struct {
 }
 
 // owned says whether p is in the step's owned paths. An owned path that ends in "/" is a folder.
-func (s Step) owned(p string) bool {
+func (s Step) owned(p string) bool { return s.ownerOf(p) != "" }
+
+// ownerOf gives the owned path of the step that holds p, or "".
+func (s Step) ownerOf(p string) string {
 	for _, o := range s.Owns {
 		if p == o || (strings.HasSuffix(o, "/") && strings.HasPrefix(p, o)) {
-			return true
+			return o
 		}
 	}
-	return false
+	return ""
 }
 
 // Model is the process model (C42): the project's process/model.toml, else the model of the installation.
