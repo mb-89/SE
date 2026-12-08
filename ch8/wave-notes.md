@@ -23,3 +23,8 @@
 - C06 error 1: the "since <time>" is kept in a critical finding. Say so in C06.
 - Each CLI command logs one line (E4); hooks are not logged per call; `se config set` from the CLI writes two lines.
 - fix-C: se.toml is compared with HEAD whenever the op log does not confirm its hash (C04 error 4). `api.Registry` is still filled by init; results/1 stores only totals.
+- C37 gains `Git.CommitEmpty` for the empty checkpoint of `se step done` (C42 error 4). Change request.
+- The Copilot deny answer (C39.u2) is not built: no Copilot recording in se/tests/events/ (wave 0 Copilot half).
+- State does not check that a step's owned paths existed in its checkpoint commit (C42 crosses).
+- Rule se-005 is named in no contract. `se state --json` "open" is a string, several steps joined by ", " (C03 shows one).
+- C31 does not say whose transcripts `se retro` reads; built as the caller's chat.
