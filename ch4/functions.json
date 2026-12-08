@@ -902,7 +902,7 @@
     "accept"
    ],
    "out": [
-    "installation"
+    "repo"
    ],
    "cluster": "K8"
   },

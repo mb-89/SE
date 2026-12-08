@@ -124,7 +124,7 @@
       "id": "Q14",
       "damage": "M",
       "verdict": "addressed",
-      "carried_by": "E9 Learning owns one operation log in the installation; E4 K4.12 CLI logs each command; E6 K5.2 hooks log each tool call and finding; ISO 8601 UTC timestamps from the system clock",
+      "carried_by": "E9 Learning owns one operation log in the project (`.se/op.log`, C06); E4 K4.12 CLI logs each command; E6 K5.2 hooks log each tool call and finding; ISO 8601 UTC timestamps from the system clock",
       "hinge": "Every operation passes through the CLI or a tool hook. Git hooks (E8 K7.3 lefthook/prek) and the install itself (before the log exists) must also call the logger, and both harness transcripts must use the system clock in UTC",
       "tradeoff": "One log file is easy to read next to the transcript, but E4 and E6 now depend on E9's log format, and parallel workers (E5) need safe appends",
       "fitness": true,
@@ -165,7 +165,7 @@
       "damage": "L",
       "verdict": "at risk",
       "carried_by": "E7 Test selection runs SE's own suite: 10 elements x 11 s + 10 s reserve; the fakes of E10 keep each element in memory (CR-3)",
-      "hinge": "Each element's tests finish in 13 s, which needs fakes for slow parts (E1 real install takes minutes, E8 git push and tag, E5 real subagents)",
+      "hinge": "Each element's tests finish in 11 s (10 elements, 10 s reserve), which needs fakes for slow parts (E1 real install takes minutes, E8 git push and tag, E5 real subagents)",
       "tradeoff": "Fakes keep the suite fast but leave install and harness behaviour untested in the full suite",
       "fitness": true,
       "test": "CI job times the full suite on the reference machine and fails above 120 s"
