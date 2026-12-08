@@ -75,7 +75,9 @@ def brief(name):
     print(f'# Item {name}\n\nCases (se/tests/cases/{src}.json): ' + ', '.join(c['id'] for c in cl))
     print(f'Element: {dk}; design page ch6/pages/{el}.html; data ch6/designs.json["{dk}"]')
     if dk: print('Contracts it offers:', ', '.join(D[dk]['offers']), '; uses:', ', '.join(D[dk]['uses']))
-    print('Paths it may write:', ', '.join(PKG.get(el, [])), '(plus a new file in se/internal/app/ only to wire a command)')
+    need = sorted({e for c in cl for e in c.get('needs', [])} | {el}, key=lambda e: int(e[1:]))
+    print('Elements its cases cross:', ', '.join(need))
+    print('Paths it may write:', ', '.join(p for e in need for p in PKG.get(e, [])) + ' (the packages of those elements; se/internal/app/ wires the commands)')
     print(f'Run its tests: cd se && SE_CASES={src} go test ./tests/ -run TestCases -count=1')
     print('Never change: ' + ', '.join(FIXED))
 
