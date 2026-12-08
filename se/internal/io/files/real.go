@@ -22,6 +22,18 @@ func (r Real) full(q string, a area) string {
 	return filepath.FromSlash(q)
 }
 
+// In is the module of the folder dir of the repository, with the same rules.
+func (r Real) In(dir string) (sio.Files, error) {
+	q, a, err := r.where(dir)
+	if err == nil && (a != repo || q == ".") {
+		err = &sio.Refused{Msg: dir + " is not a folder in the repository"}
+	}
+	if err != nil {
+		return nil, err
+	}
+	return Real{Root: r.full(q, a), Rules: r.Rules}, nil
+}
+
 func (r Real) Read(p string) ([]byte, error) {
 	q, a, err := r.where(p)
 	if err != nil {

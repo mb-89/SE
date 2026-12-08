@@ -5,7 +5,10 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 
+	"se/internal/api"
+	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/state"
 )
@@ -15,6 +18,26 @@ const (
 	findingsFormat = "findings/1"
 	owner          = "E6 Checks"
 )
+
+func init() {
+	api.Registry["E6.report_finding"] = func(x sio.IO, args json.RawMessage) (any, error) {
+		var f Finding
+		if err := json.Unmarshal(args, &f); err != nil {
+			return nil, err
+		}
+		return nil, ReportFinding(x, f)
+	}
+	api.Registry["E6.resolve_finding"] = func(x sio.IO, args json.RawMessage) (any, error) {
+		var f Finding
+		if err := json.Unmarshal(args, &f); err != nil {
+			return nil, err
+		}
+		return nil, Resolve(x, f.Rule, f.Path)
+	}
+}
+
+// severities are the severities of a finding (F10), the most severe first.
+var severities = []string{"critical", "error", "warning", "info"}
 
 // Finding is one finding (C05). Severity is info, warning, error or critical (F10).
 type Finding struct {
@@ -101,6 +124,81 @@ func Blocking(x sio.IO, changed []string) (Report, error) {
 	return r, nil
 }
 
+// ReportFinding adds a finding to the open findings (C05 report_finding). A finding needs a remedy (Q5). The same
+// finding (rule, path and line) reported again while it is open stays as first reported. Only an SE project keeps
+// findings (C13).
+func ReportFinding(x sio.IO, f Finding) error {
+	switch {
+	case f.Remedy == "":
+		return errors.New("finding needs a remedy")
+	case f.Rule == "" || f.Path == "":
+		return errors.New("finding needs a rule and a path")
+	case !slices.Contains(severities, f.Severity):
+		return fmt.Errorf("severity %q is not one of %s", f.Severity, strings.Join(severities, ", "))
+	case state.Mode(x.Files) != "SE":
+		return errors.New("foreign project: SE keeps no findings here")
+	}
+	ff, err := open(x.Files)
+	if err != nil {
+		return err
+	}
+	for _, o := range ff.Findings {
+		if o.Rule == f.Rule && o.Path == f.Path && o.Line == f.Line {
+			return nil
+		}
+	}
+	ff.Findings = append(ff.Findings, f)
+	return save(x.Files, ff)
+}
+
+// Resolve closes the open findings of the rule on the path p: the reporter found the cause gone. It writes
+// nothing when none is open.
+func Resolve(x sio.IO, rule, p string) error {
+	ff, err := open(x.Files)
+	if err != nil || !slices.ContainsFunc(ff.Findings, func(f Finding) bool { return f.Rule == rule && f.Path == p }) {
+		return err
+	}
+	return keep(x.Files, p, []string{rule}, nil)
+}
+
+// Findings is `se findings --open` (C05): the count of the open findings by severity, then one line each.
+func Findings(x sio.IO, args []string) cli.Answer {
+	if len(args) != 1 || args[0] != "--open" {
+		return cli.Stub
+	}
+	ff, err := open(x.Files)
+	var nw state.Newer
+	switch {
+	case errors.As(err, &nw):
+		return cli.Refuse(nw.Refusal())
+	case err != nil:
+		return cli.Fail("cannot read the findings ("+err.Error()+")", "repair or remove "+findingsPath+", then se check <path>")
+	}
+	head := fmt.Sprintf("%d open", len(ff.Findings))
+	var counts []string
+	for _, s := range severities {
+		if n := Count(ff.Findings, s); n > 0 {
+			counts = append(counts, fmt.Sprintf("%d %s", n, s))
+		}
+	}
+	if len(counts) > 0 {
+		head += " (" + strings.Join(counts, ", ") + ")"
+	}
+	return cli.Result(strings.Join(append([]string{head}, lines(ff.Findings)...), "\n"))
+}
+
+// Critical gives the open critical findings, SE's own failures (F10), as notes; none when they cannot be read.
+func Critical(x sio.IO) []cli.Note {
+	ff, _ := open(x.Files)
+	var out []cli.Note
+	for _, f := range ff.Findings {
+		if f.Severity == "critical" {
+			out = append(out, cli.Note{Cause: f.Cause, Remedy: f.Remedy})
+		}
+	}
+	return out
+}
+
 // keep puts found in the open findings in place of the open findings of path p by the rules ids; ids nil stands
 // for every rule.
 func keep(fs sio.Files, p string, ids []string, found []Finding) error {
@@ -115,6 +213,11 @@ func keep(fs sio.Files, p string, ids []string, found []Finding) error {
 		}
 	}
 	ff.Findings = append(kept, found...)
+	return save(fs, ff)
+}
+
+// save writes the open findings.
+func save(fs sio.Files, ff findingsFile) error {
 	b, err := json.MarshalIndent(ff, "", " ")
 	if err != nil {
 		return err

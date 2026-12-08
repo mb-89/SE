@@ -300,6 +300,29 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 			t.Fatalf("%v %v %s", ch, err, l[0].Message)
 		}
 	})
+	t.Run("a new repository in a folder, on init.defaultBranch, else main", func(t *testing.T) {
+		r := make(t)
+		for dir, branch := range map[string]string{"demo": "main", "other": "trunk"} {
+			if branch != "main" {
+				r.config("init.defaultBranch", branch)
+			}
+			g, err := r.g.New(dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			r.write(dir+"/se.toml", "format = \"settings/1\"\n")
+			if _, err := g.Commit("se new "+dir, nil, []string{"se.toml"}); err != nil {
+				t.Fatal(err)
+			}
+			l, err := g.Log("HEAD")
+			if b, _ := g.Branch(); err != nil || len(l) != 1 || b != branch || len(l[0].Files) != 1 || l[0].Files[0] != "se.toml" {
+				t.Fatalf("%s: %+v %v %s", dir, l, err, b)
+			}
+		}
+		if _, err := r.g.New("../out"); err == nil {
+			t.Fatal("a repository outside the working folder was made")
+		}
+	})
 	t.Run("not a repository", func(t *testing.T) {
 		g := make(t).norepo(t)
 		if _, err := g.Log("HEAD"); !errors.Is(err, ErrNoRepo) || err.Error() != "no git repository here" {

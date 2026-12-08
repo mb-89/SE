@@ -1,6 +1,7 @@
 package files
 
 import (
+	"path"
 	"sort"
 	"strings"
 
@@ -13,12 +14,41 @@ type Fake struct {
 	Rules
 	m    map[string][]byte
 	dirs map[string]bool
+	base string // the folder of the repository in the map ("" for the root): At
 }
 
 func NewFake(r Rules) *Fake { return &Fake{Rules: r, m: map[string][]byte{}, dirs: map[string]bool{}} }
 
+// key gives the key in the map of a cleaned path q in the area a.
+func (f *Fake) key(q string, a area) string {
+	if a != repo || f.base == "" {
+		return q
+	}
+	return path.Join(f.base, q)
+}
+
+// at cleans p and gives its key in the map.
+func (f *Fake) at(p string) (string, error) {
+	q, a, err := f.where(p)
+	return f.key(q, a), err
+}
+
+// At is the fake of the folder dir of the repository, over the same map: In for the git fake.
+func (f *Fake) At(dir string) (*Fake, error) {
+	q, a, err := f.where(dir)
+	if err == nil && (a != repo || q == ".") {
+		err = &sio.Refused{Msg: dir + " is not a folder in the repository"}
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &Fake{Rules: f.Rules, m: f.m, dirs: f.dirs, base: f.key(q, a)}, nil
+}
+
+func (f *Fake) In(dir string) (sio.Files, error) { return f.At(dir) }
+
 func (f *Fake) Read(p string) ([]byte, error) {
-	q, _, err := f.where(p)
+	q, err := f.at(p)
 	if err != nil {
 		return nil, err
 	}
@@ -34,6 +64,7 @@ func (f *Fake) Write(p string, data []byte, by string) error {
 	if err != nil {
 		return err
 	}
+	q, _ = f.at(q)
 	return f.put(q, data)
 }
 
@@ -45,6 +76,7 @@ func (f *Fake) Append(p, line, by string) error {
 	if err != nil {
 		return err
 	}
+	q, _ = f.at(q)
 	return f.put(q, append(f.m[q], line+"\n"...))
 }
 
@@ -69,7 +101,7 @@ func (f *Fake) isDir(q string) bool {
 }
 
 func (f *Fake) List(dir string) ([]string, error) {
-	q, _, err := f.where(dir)
+	q, err := f.at(dir)
 	if err != nil {
 		return nil, err
 	}
@@ -102,7 +134,7 @@ func (f *Fake) List(dir string) ([]string, error) {
 
 // Seed writes a file as the world does (no owner check).
 func (f *Fake) Seed(p string, data []byte) error {
-	q, _, err := f.where(p)
+	q, err := f.at(p)
 	if err != nil {
 		return err
 	}
@@ -111,7 +143,7 @@ func (f *Fake) Seed(p string, data []byte) error {
 
 // Mkdir makes a folder, with its parents.
 func (f *Fake) Mkdir(p string) error {
-	q, _, err := f.where(p)
+	q, err := f.at(p)
 	if err != nil {
 		return err
 	}
@@ -126,15 +158,21 @@ func (f *Fake) Mkdir(p string) error {
 
 // Delete removes a file.
 func (f *Fake) Delete(p string) {
-	if q, _, err := f.where(p); err == nil {
+	if q, err := f.at(p); err == nil {
 		delete(f.m, q)
 	}
 }
 
-// Snapshot copies every file (path to bytes); folders are left out.
+// Snapshot copies every file of the repository (path to bytes); folders are left out.
 func (f *Fake) Snapshot() map[string][]byte {
 	out := make(map[string][]byte, len(f.m))
 	for k, v := range f.m {
+		if f.base != "" {
+			var ok bool
+			if k, ok = strings.CutPrefix(k, f.base+"/"); !ok {
+				continue
+			}
+		}
 		out[k] = append([]byte(nil), v...)
 	}
 	return out

@@ -181,13 +181,22 @@ func lineOf(b []byte, s string) int {
 
 // summary is the answer of a check (C17): the count, then one line per finding with its remedy.
 func summary(found []Finding) string {
-	lines := []string{fmt.Sprintf("%d findings", len(found))}
+	head := fmt.Sprintf("%d findings", len(found))
 	if len(found) == 1 {
-		lines[0] = "1 finding"
+		head = "1 finding"
 	}
-	for _, f := range found {
-		lines = append(lines, fmt.Sprintf("%s:%d: %s %s (%s); remedy: %s", f.Path, f.Line, f.Rule, f.Severity,
-			f.Cause, f.Remedy))
+	return strings.Join(append([]string{head}, lines(found)...), "\n")
+}
+
+// lines gives one line per finding with its remedy.
+func lines(fs []Finding) []string {
+	var out []string
+	for _, f := range fs {
+		cause := ""
+		if f.Cause != "" {
+			cause = " (" + f.Cause + ")"
+		}
+		out = append(out, fmt.Sprintf("%s:%d: %s %s%s; remedy: %s", f.Path, f.Line, f.Rule, f.Severity, cause, f.Remedy))
 	}
-	return strings.Join(lines, "\n")
+	return out
 }

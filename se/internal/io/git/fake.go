@@ -290,6 +290,25 @@ func (f *Fake) Untracked() ([]string, error) {
 	return out, nil
 }
 
+// New: see sio.Git. The new repository's working tree is the folder dir of this one's tree.
+func (f *Fake) New(dir string) (sio.Git, error) {
+	if err := folder(dir); err != nil {
+		return nil, err
+	}
+	t, err := f.Tree.At(dir)
+	if err != nil {
+		return nil, err
+	}
+	g := NewFake(t)
+	g.Clock = f.Clock
+	branch := f.config["init.defaultBranch"]
+	if branch == "" {
+		branch = "main"
+	}
+	g.Init(branch)
+	return g, nil
+}
+
 func (f *Fake) Branch() (string, error) {
 	if !f.repo {
 		return "", ErrNoRepo

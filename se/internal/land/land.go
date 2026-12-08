@@ -8,7 +8,6 @@ import (
 	"strconv"
 	"strings"
 
-	"se/internal/api"
 	"se/internal/checks"
 	"se/internal/cli"
 	sio "se/internal/io"
@@ -65,10 +64,7 @@ func Land(x sio.IO, schema state.Schema, args []string) cli.Answer {
 	}
 	trailers := sio.Trailers{{Key: "SE-Landing", Value: strconv.Itoa(number(onMain))}}
 	chat, err := state.ChatSettings(x, schema, x.Harness.Caller(x.Env).Chat)
-	switch {
-	case errors.Is(err, api.ErrNotImplemented):
-		return cli.Stub // a chat file changed outside se config: its critical finding
-	case err != nil:
+	if err != nil {
 		return cli.Refuse("cannot read the chat settings ("+err.Error()+")", "se config show")
 	}
 	for _, c := range chat {
@@ -126,7 +122,13 @@ func gate(x sio.IO, work, main, base string, trailers sio.Trailers, untracked []
 	case err != nil:
 		return cli.Fail("cannot check the merged tree ("+err.Error()+")", "se land again"), ""
 	case len(r.Blocking) > 0:
-		return cli.Refuse(refusal(r.Blocking)), ""
+		details := []string{fmt.Sprintf("findings=%d", len(r.Blocking))}
+		for _, f := range r.Blocking {
+			if d := "rule=" + f.Rule; !slices.Contains(details, d) {
+				details = append(details, d)
+			}
+		}
+		return cli.Refuse(refusal(r.Blocking)).Log(details...), ""
 	}
 	tests, err := testsel.For(changed)
 	if err != nil {

@@ -144,3 +144,30 @@ func TestSettingsReadOnce(t *testing.T) {
 		t.Fatalf("git calls %v", c.calls)
 	}
 }
+
+// C05: a finding reported again while open stays as first reported; Resolve closes it; `se findings --open` counts.
+func TestReportFinding(t *testing.T) {
+	tree := files.NewFake(files.Rules{Owners: files.Default})
+	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\n"))
+	x := sio.IO{Files: tree}
+	f := Finding{Rule: "se-003", Path: ".se/op.log", Severity: "critical", Cause: "first", Remedy: "r"}
+	for _, cause := range []string{"first", "second"} {
+		f.Cause = cause
+		if err := ReportFinding(x, f); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if n := Critical(x); len(n) != 1 || n[0].Cause != "first" {
+		t.Fatalf("%+v", n)
+	}
+	if a := Findings(x, []string{"--open"}); !strings.HasPrefix(a.Result, "1 open (1 critical)\n") {
+		t.Fatalf("%q", a.Result)
+	}
+	if err := Resolve(x, "se-003", ".se/op.log"); err != nil || len(Critical(x)) != 0 {
+		t.Fatal(err)
+	}
+	f.Severity = "fatal"
+	if err := ReportFinding(x, f); err == nil {
+		t.Fatal("a fifth severity passed")
+	}
+}

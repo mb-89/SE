@@ -45,9 +45,16 @@ var exits = [...]int{Done: 0, Refusal: 2, Critical: 1, NotBuilt: 3}
 // Answer is what an element gives for one command.
 type Answer struct {
 	Kind     Kind
-	Result   string // Done: stdout
-	Warnings []Note // Done: stderr
-	Note     Note   // Refusal, Critical
+	Result   string   // Done: stdout
+	Warnings []Note   // Done: stderr
+	Note     Note     // Refusal, Critical
+	Details  []string // what the op log keeps with the command ("rule=tst-002"), C06
+}
+
+// Log adds details for the op log line of the command (C06).
+func (a Answer) Log(details ...string) Answer {
+	a.Details = append(a.Details, details...)
+	return a
 }
 
 // Result answers a command that works.
@@ -62,7 +69,7 @@ func Fail(cause, remedy string) Answer { return Answer{Kind: Critical, Note: not
 // Stub answers for a part that is not built yet.
 var Stub = Answer{Kind: NotBuilt}
 
-// Warn adds a warning to a result.
+// Warn adds a warning to a result, or to the stand-in of a part not built yet.
 func (a Answer) Warn(cause, remedy string) Answer {
 	a.Warnings = append(a.Warnings, note(cause, remedy))
 	return a
@@ -83,6 +90,9 @@ func (a Answer) Write(cmd string, stdout, stderr io.Writer) int {
 	case Critical:
 		fmt.Fprintln(stderr, a.Note.line("critical"))
 	case NotBuilt:
+		for _, w := range a.Warnings {
+			fmt.Fprintln(stderr, w.line("warning"))
+		}
 		fmt.Fprintln(stderr, "se: not implemented:", cmd)
 	}
 	return exits[a.Kind]

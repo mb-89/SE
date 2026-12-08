@@ -99,7 +99,8 @@ func SettingCall(x sio.IO, schema Schema, args json.RawMessage) (any, error) {
 	if a.Release {
 		chat = ""
 	}
-	return Read(x, schema, chat).Get(a.Key)
+	v, err := Read(x, schema, chat).Get(a.Key)
+	return v, reported(err)
 }
 
 // parse reads the text of a value of key as the schema types it.
@@ -166,14 +167,67 @@ type layer struct {
 	data        []byte
 }
 
-// outside is a layer changed outside `se config` (C04 error 4). Its critical finding is not built yet.
-type outside struct{ path string }
-
-func (e outside) Error() string {
-	return e.path + " changed outside se config; the critical finding: " + api.ErrNotImplemented.Error()
+// outside is a layer changed outside `se config` (C04 error 4): it is not used, and a critical finding says so.
+// err is why the finding was not kept, or nil.
+type outside struct {
+	path string
+	err  error
 }
 
-func (e outside) Unwrap() error { return api.ErrNotImplemented }
+func (e outside) Error() string {
+	s := e.path + " changed outside se config; its settings are not used"
+	if e.err != nil {
+		s += ", and the finding was not kept (" + e.err.Error() + ")"
+	}
+	return s
+}
+
+// outsideRule is the rule of the critical finding of a layer changed outside se config (C04 error 4).
+const outsideRule = "se-004"
+
+// finding reports the critical finding of a layer changed outside se config, or with changed false closes it
+// (E6, C05).
+func finding(x sio.IO, p string, changed bool) error {
+	f := map[string]any{"rule": outsideRule, "path": p}
+	name := "E6.resolve_finding"
+	if changed {
+		name, f["severity"] = "E6.report_finding", "critical"
+		f["cause"] = p + " changed outside se config; its settings are not used"
+		f["remedy"] = "set them again with /se-config set, or undo the change"
+	}
+	b, err := json.Marshal(f)
+	if err == nil {
+		_, err = api.Call(x, name, b)
+	}
+	return err
+}
+
+// reported drops from err the layers skipped with a kept finding: the finding tells the person.
+func reported(err error) error {
+	var rest []error
+	for _, e := range flat(err) {
+		if o, ok := e.(outside); !ok || o.err != nil {
+			rest = append(rest, e)
+		}
+	}
+	return errors.Join(rest...)
+}
+
+// flat gives the errors joined in err.
+func flat(err error) []error {
+	j, ok := err.(interface{ Unwrap() []error })
+	if !ok {
+		if err == nil {
+			return nil
+		}
+		return []error{err}
+	}
+	var out []error
+	for _, e := range j.Unwrap() {
+		out = append(out, flat(e)...)
+	}
+	return out
+}
 
 // chatPath is the file of the chat layer, or "" when the chat names no file.
 func chatPath(chat string) string {
@@ -216,7 +270,10 @@ func read(x sio.IO, scope, p string) (layer, error) {
 		}
 	}
 	if len(keys) > 0 && learn.Logged(x, p) != learn.SHA256(b) && (scope != "project" || !committed(x, p, b)) {
-		return l, outside{p}
+		return l, outside{p, finding(x, p, true)}
+	}
+	if len(keys) > 0 {
+		_ = finding(x, p, false)
 	}
 	l.keys = keys
 	return l, nil
@@ -293,7 +350,7 @@ func ChatSettings(x sio.IO, schema Schema, chat string) ([]string, error) {
 		return nil, nil
 	}
 	l, err := read(x, "chat", p)
-	if err != nil {
+	if err := reported(err); err != nil {
 		return nil, err
 	}
 	var out []string

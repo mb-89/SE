@@ -136,6 +136,8 @@ func set(x sio.IO, schema Schema, chat, source, op string, args []string) cli.An
 	a := cli.Result(done + "; logged")
 	if err := learn.Log(x, source, op, "ok", details...); err != nil {
 		a = cli.Result(done).Warn("not logged ("+err.Error()+")", "se state")
+	} else {
+		_ = finding(x, p, false) // set again: the layer is used again
 	}
 	for _, n := range warn {
 		a = a.Warn(n.Cause, n.Remedy)
@@ -204,17 +206,19 @@ func show(x sio.IO, schema Schema, chat string) cli.Answer {
 	switch {
 	case errors.As(err, &nw):
 		return cli.Refuse(nw.Refusal())
-	case err != nil:
-		return cli.Stub // a layer changed outside se config: its critical finding is not built yet
 	}
 	var lines []string
 	for _, e := range schema.entries(ls) {
 		lines = append(lines, fmt.Sprintf("%s = %s (%s; %s)", e.key, e.text, e.scope, e.note))
 	}
-	if len(lines) == 0 {
-		return cli.Result("every setting is at its default")
+	a := cli.Result("every setting is at its default")
+	if len(lines) > 0 {
+		a = cli.Result(strings.Join(lines, "\n"))
 	}
-	return cli.Result(strings.Join(lines, "\n"))
+	for _, e := range flat(err) {
+		a = a.Warn(e.Error(), "/se-config set <key> <value> sets the layer again")
+	}
+	return a
 }
 
 // Start is the part of the session start built so far: the project settings that differ from their defaults,
