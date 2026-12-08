@@ -41,3 +41,20 @@
 - Next worker: `state.Start` answers "not built" when it has nothing to list (C25 mode, state and next step are
   not built). The critical finding of a layer changed outside `se config` needs E6's report_finding (C05).
   `/se-config reset` is not built. se.toml is rewritten flat (dotted keys, sorted): comments are lost.
+
+## w1-C02, w1-C10, w1-C18 (checkpoint; test results; landing: stuck)
+- Built: `state.Checkpoint` (E2, C02: `se checkpoint --step <id>`): mode first (foreign refused), the step from the
+  process model, every changed file must be in the step's owned paths (else refused with the owning step or
+  element), no change refused ("has no output"), then one commit `step <id>` with `SE-Step:` and `SE-Version:`
+  (`state.Version`). `state.Model` (C42) answers the model of the E2 evidence sketch (kickoff, 6.1, 6.2, 6.3, notes)
+  when the project has no `process/model.toml`; reading that file answers `ErrNotImplemented` (C42 cases).
+  `testsel.ResultsFor` (E7, C10), call `E7.results_for {tree}`: reads `.se/results/<tree>.json` (results/1, fields of
+  C10 use 1); none -> "no results for <tree>; run se test". Nothing writes results yet.
+- Stuck, C18.u1 (`se land`): the C37 Go interface (`sio.Git`) has no merge, no checkout and no way to move the
+  default branch ref, so E8 cannot merge main into a temporary tree, fast-forward main, or leave HEAD on the
+  landing commit. This is an I/O module change (se/internal/io/, outside the item's paths). Proposal: add to
+  `sio.Git` `Merge(ref, message string, trailers map[string]string) (id string, conflicts []string, err error)`
+  (C37 error "merge conflict -> the conflicting paths"), `Checkout(branch string) error` (the fake has one) and
+  `FastForward(branch, id string) error`, with fake, real and contract suite. No land code written.
+- Design gap: no contract fixes the real process model; the built-in default is the evidence sketch's model, which
+  the cases assume. The real model should come from the installation (C01) or `process/model.toml`.

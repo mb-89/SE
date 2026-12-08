@@ -22,15 +22,16 @@ type command func(x sio.IO, args []string, stdin io.Reader) cli.Answer
 
 // commands are the commands of the contracts (C28) and the element that answers each. nil: not built yet.
 var commands = map[string]command{
-	"--list": nil, "bench": nil, "change": nil, "checkpoint": nil, "correct": nil, "decide": nil,
+	"--list": nil, "bench": nil, "change": nil, "correct": nil, "decide": nil,
 	"explain": nil, "findings": nil, "house-rules": nil, "install": nil, "land": nil, "mcp": nil, "new": nil,
 	"raid": nil, "release": nil, "retro": nil, "state": nil, "step": nil, "trace": nil, "upgrade": nil,
-	"version": nil,
-	"check":   func(x sio.IO, args []string, _ io.Reader) cli.Answer { return checks.Check(x, args) },
-	"config":  func(x sio.IO, args []string, _ io.Reader) cli.Answer { return state.Config(x, args) },
-	"hook":    hook,
-	"mode":    func(x sio.IO, _ []string, _ io.Reader) cli.Answer { return cli.Result(state.Mode(x.Files)) },
-	"test":    func(x sio.IO, args []string, _ io.Reader) cli.Answer { return testsel.Test(x, args) },
+	"version":    nil,
+	"check":      func(x sio.IO, args []string, _ io.Reader) cli.Answer { return checks.Check(x, args) },
+	"checkpoint": func(x sio.IO, args []string, _ io.Reader) cli.Answer { return state.Checkpoint(x, args) },
+	"config":     func(x sio.IO, args []string, _ io.Reader) cli.Answer { return state.Config(x, args) },
+	"hook":       hook,
+	"mode":       func(x sio.IO, _ []string, _ io.Reader) cli.Answer { return cli.Result(state.Mode(x.Files)) },
+	"test":       func(x sio.IO, args []string, _ io.Reader) cli.Answer { return testsel.Test(x, args) },
 }
 
 // The key schema (C04): each element declares the settings it reads, with their defaults.
