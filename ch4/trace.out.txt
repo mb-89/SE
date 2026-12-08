@@ -14,4 +14,4 @@ absent by decision: L3 Lean (reference only): f36 (reference candidate: lean out
 absent by decision: L3 Lean (reference only): f39 (reference candidate: lean output only, not a full SE)
 absent by decision: L4 Buy and integrate: f37 (added by the feed forward of story 3.2 after Gate 5; 5.x chose W, so only the lines W comes from (L1) and the baseline get an option)
 absent by decision: L4 Buy and integrate: f39 (added by CR-3 during chapter 7; 5.x chose W, so only the lines with K6.6 get an option)
--- 0 gaps; 68 requirements, 39 functions, 139 options, 5 candidates; hand map entries: 70
+-- 0 gaps; 67 requirements, 38 functions, 139 options, 5 candidates; hand map entries: 70

@@ -139,13 +139,6 @@
     "UC4"
    ]
   },
-  "F20": {
-   "text": "SE shall measure each machine's performance factor once, in the background, with a calibration run of computing, file and process work.",
-   "kind": "Functional, 4",
-   "from": [
-    "Speed"
-   ]
-  },
   "F21": {
    "text": "When an agent finishes, SE shall extract from its log the time of each step and the commands it ran, and the tokens of each step where the harness logs them.",
    "kind": "Functional, 5a",
@@ -231,7 +224,7 @@
    ]
   },
   "F32": {
-   "text": "SE shall have each prose output reviewed in the background against these rules, and report each break as a warning:\n- bottom line up front: the most important first, details after\n- each fact is written once; what SE does not own is referenced, not restated\n- simple technical English after ASD-STE100: short sentences, short paragraphs, common words, for engineers whose first language is not English\n- lists, tables and diagrams wherever they fit\n- written for a named reader, with only what that reader can act on or use\n- no inside baseball\n- a reference says only \"For details, see X\", without foreshadowing",
+   "text": "SE shall check each prose output against these rules, by a tool where a tool can decide, and by one review agent that reads all prose outputs together at the end of the implementation step, and report each break at the severity set for that rule (default: warning):\n- bottom line up front: the most important first, details after\n- each fact is written once; what SE does not own is referenced, not restated\n- simple technical English after ASD-STE100: short sentences, short paragraphs, common words, for engineers whose first language is not English\n- lists, tables and diagrams wherever they fit\n- written for a named reader, with only what that reader can act on or use\n- no inside baseball\n- a reference says only \"For details, see X\", without foreshadowing",
    "kind": "Functional, 5a",
    "from": [
     "Lean output",
@@ -254,7 +247,7 @@
    ]
   },
   "IF2": {
-   "text": "SE shall install its dependencies through winget on Windows and the system package manager on Linux.",
+   "text": "SE shall need on the machine only winget on Windows or the system package manager on Linux, and shall install every other dependency through a tool installed from there.",
    "kind": "Interface, 4",
    "from": [
     "DEP2"
@@ -463,7 +456,7 @@
    ]
   },
   "Q17": {
-   "text": "SE shall consist of components that a person can add, remove or reorder without a change to any other component.",
+   "text": "SE shall consist of components that a person can add, remove or reorder without a change to any other component:\n- the RUNME script adds or removes one component, and with its uninstall flag removes every component, leaving only itself and the folders in use\n- when a removed component is missing for another, SE names both",
    "kind": "Maintainability: modularity, 5a",
    "from": [
     "Modularity"
@@ -575,13 +568,6 @@
    "P": 5,
    "I": 2,
    "from": "3.3"
-  },
-  "A3": {
-   "type": "Assumption",
-   "entry": "A calibration run predicts a machine's speed for SE's work well enough",
-   "P": 3,
-   "I": 3,
-   "from": "F20"
   },
   "I3": {
    "type": "Issue",

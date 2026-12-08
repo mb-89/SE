@@ -45,10 +45,6 @@
    "type": "agent registration in a harness",
    "to": "harness"
   },
-  "perf-factor": {
-   "kind": "T",
-   "type": "machine performance factor, number"
-  },
   "session-start": {
    "kind": "S",
    "type": "session event",
@@ -381,20 +377,6 @@
    "out": [
     "install-report",
     "harness-entry"
-   ],
-   "cluster": "K1"
-  },
-  {
-   "id": "f04",
-   "name": "Measure the machine",
-   "reqs": [
-    "F20"
-   ],
-   "in": [
-    "installation"
-   ],
-   "out": [
-    "perf-factor"
    ],
    "cluster": "K1"
   },
@@ -771,8 +753,7 @@
    ],
    "in": [
     "test-set",
-    "config",
-    "perf-factor"
+    "config"
    ],
    "out": [
     "results",
@@ -1018,8 +999,7 @@
    "functions": [
     "f01",
     "f02",
-    "f03",
-    "f04"
+    "f03"
    ]
   },
   "K2": {
