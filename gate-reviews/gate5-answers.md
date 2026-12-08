@@ -17,6 +17,8 @@ Review: `gate5-first-pass.md`. Board: card e949, table e950.
 
 **Tools.** Go for fixed tools, Python for ad hoc scripts. In some company networks Go comes through uv; SE must allow this route. Fewer outside tools (point 11): each one adds an install, a version and a Windows check.
 
+*Correction by the person (8 Dec):* this was not a fixed decision. SE needs one system language for all its own code; it must be quick and easy to install. Go meets both, so it stays. Agents choose the language of their ad hoc scripts freely, and SE does not test those scripts. Code that SE keeps and tests is never a script: it is part of the system, in the system language.
+
 **Discovery.** A CLI alone is hard for the agent to find. The component registry generates the CLI, a skill per tool group (both harnesses load skill names and descriptions at session start), and an MCP server from the same binary (`se mcp`). MCP is one way in, not the only way.
 
 **Design rule.** Keep each dependency on an outside tool small and behind one interface, so a tool chain can change without breaking SE.
