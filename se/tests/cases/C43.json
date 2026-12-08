@@ -145,6 +145,12 @@
      "path": "docs/a.md",
      "text": "# A\n\nSome prose.\n"
     }
+   },
+   {
+    "file": {
+     "path": ".se/findings.json",
+     "text": "{not json"
+    }
    }
   ],
   "run": {
@@ -155,13 +161,10 @@
    "stderr_contains": [
     "se: critical: ",
     "; remedy: "
-   ],
-   "files": {
-    ".se/findings.json": "critical"
-   }
+   ]
   },
   "status": "ready",
-  "note": "SE fails because Vale cannot run: in memory nobody taught the fake vale, in real mode vale is not installed (C38 error 1). Assumes a test machine without vale in real mode."
+  "note": "SE fails because its own findings file is broken and cannot be kept. A missing Vale is no longer a failure: it is se-001 at the level of the rule it serves (CR-6 E3). The critical finding itself cannot be kept while the findings file is broken; the answer is the only trace."
  },
  {
   "id": "C43.u5",
