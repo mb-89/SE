@@ -53,6 +53,22 @@
  {
   "id": "C36.u4",
   "source": "C36 use 4",
+  "text": "files.append(\".se/op.log\", line, by=\"E9 Learning\")  ->  one append of one line; never a rewrite (C06; CR-5)",
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E10"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C36.u5",
+  "source": "C36 use 5",
   "text": "Fake: a map of path to bytes; what a test writes, it reads back",
   "level": "contract",
   "reqs": [],

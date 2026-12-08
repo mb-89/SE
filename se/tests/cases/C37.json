@@ -87,6 +87,70 @@
  {
   "id": "C37.u6",
   "source": "C37 use 6",
+  "text": "git.commit(message, trailers=[(\"SE-Chat-Setting\", \"a=b\"), (\"SE-Chat-Setting\", \"c=d\")], paths=[\"se.toml\"])  ->  commits only the named paths; trailers are an ordered list, a key may repeat (CR-5)",
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E10"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C37.u7",
+  "source": "C37 use 7",
+  "text": "git.log(...)  ->  each commit with its id, date, author and trailers (CR-5)",
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E10"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C37.u8",
+  "source": "C37 use 8",
+  "text": "git.default_branch()  ->  (\"main\", \"origin\"): `origin/HEAD` when set, else `init.defaultBranch`, else the one of main or master that exists; the remote is its upstream remote, else the only remote, else none (CR-5)",
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E10"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C37.u9",
+  "source": "C37 use 9",
+  "text": "git.merge(ref, message, trailers), git.checkout(branch or id), git.fast_forward(branch, id), git.remotes()  ->  what a landing needs (C18; CR-5)",
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E10"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C37.u10",
+  "source": "C37 use 10",
   "text": "Fake: commits, refs, trailers and a bare remote in memory; a push to the fake remote can be told to fail",
   "level": "contract",
   "reqs": [],
