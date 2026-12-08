@@ -460,7 +460,7 @@
   {
    "flow": "switch-q",
    "kind": "S",
-   "type": "request to change a setting, for the session or the project",
+   "type": "settings command typed by the person in the chat, for the chat or the project",
    "actor": "person",
    "direction": "in",
    "elements": [
@@ -529,12 +529,13 @@
   },
   {
    "store": "config",
-   "type": "settings: a default per setting; project settings in the marker file; session settings until the session ends",
+   "type": "settings: a default per setting; project settings in the marker file; chat settings until the chat ends",
    "writers": [
     "E2 Session and state"
    ],
    "readers": [
     "E3 Guidance",
+    "E5 Delegation",
     "E6 Checks",
     "E7 Test selection",
     "E8 Land and release",

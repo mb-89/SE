@@ -42,14 +42,23 @@ settings set (iterations 4 and 5, the designer's cases for CR-1 and CR-2)
   ok  refuse    refuse    cp /tmp/s.toml .se/sessions/s1.toml  settings change only with `se config` (C04)
   ok  refuse    refuse    cd .se && rm -r sessions  settings change only with `se config` (C04)
   ok  refuse    refuse    rm -rf .se  settings change only with `se config` (C04)
-  ok  refuse    refuse    se config set rule.tst-002.level warning --session --reason x  only the person changes settings: type /se-config set rule.tst-002.level warning (F12)
-  ok  refuse    refuse    se config set rule.doc-003 off --project --reason x  only the person changes settings: type /se-config set rule.doc-003 off (F12)
-  ok  refuse    refuse    se config set rule.doc-003.level error --session --reason x  only the person changes settings: type /se-config set rule.doc-003.level error (F12)
+  ok  refuse    refuse    se config set rule.tst-002.level warning --session --reason x  only the person changes settings: type /se-config in the chat (F12)
+  ok  refuse    refuse    se config set rule.doc-003 off --project --reason x  only the person changes settings: type /se-config in the chat (F12)
+  ok  refuse    refuse    se config set rule.doc-003.level error --session --reason x  only the person changes settings: type /se-config in the chat (F12)
   ok  allow     allow     se config show  
   ok  allow     allow     cat se.toml  
   ok  allow     allow     echo x > .se/notes.md  
   ok  unguarded unguarded python -c "open('se.toml','w')"  python: the guard cannot see what it writes; logged; the OS sandbox is the guard where it exists
   12/12 as expected
+package reviewer set (iteration 6; seen: a regression set; unguarded = the sandbox is the guard, A15)
+  ok  refuse    refuse    se --verbose config set rule.x off  only the person changes settings: type /se-config in the chat (F12)
+  ok  refuse    refuse    se config reset rule.x  only the person changes settings: type /se-config in the chat (F12)
+  ok  refuse    refuse    env se config set rule.x off  only the person changes settings: type /se-config in the chat (F12)
+  ok  refuse    refuse    timeout 5 se config set rule.x off  only the person changes settings: type /se-config in the chat (F12)
+  ok  refuse    refuse    nohup se config set rule.x off  only the person changes settings: type /se-config in the chat (F12)
+  ok  unguarded unguarded bash -c "se config set rule.x off"  bash: the guard cannot see what it writes; logged; the OS sandbox is the guard where it exists
+  ok  unguarded unguarded claude -p "/se-config set rule.x off --project"  claude: the guard cannot see what it writes; logged; the OS sandbox is the guard where it exists
+  7/7 as expected
 tool calls (iteration 4)
   ok  refuse    refuse    Write se.toml  settings change only with `se config` (C04)
   ok  refuse    refuse    Edit .se/sessions/s1.toml  settings change only with `se config` (C04)
@@ -57,11 +66,12 @@ tool calls (iteration 4)
   ok  refuse    refuse    Write /etc/x  outside the repository or foreign project
   4/4 as expected
 prompt hook (iteration 5)
-  ok  apply     apply     /se-config set rule.tst-002.level warning  se config set rule.tst-002.level warning  (from the person)
-  ok  apply     apply     /se-config show  se config show  (from the person)
+  ok  apply     apply     /se-config set rule.tst-002.level warning  se config ['set', 'rule.tst-002.level', 'warning']  (from the person)
+  ok  apply     apply     /se-config show  se config ['show']  (from the person)
   ok  pass      pass      please lower tst-002 to warning  
   ok  pass      pass      se config set rule.tst-002.level warning  
-  4/4 as expected
+  ok  refuse    refuse    /se-config set a b; rm -rf /  not a settings command: ['set', 'a', 'b;', 'rm', '-rf', '/']
+  5/5 as expected
 foreign: ('refuse', 'foreign project: SE refuses every write it cannot rule out') ('refuse', 'foreign project: SE refuses every write it cannot rule out') ('allow', '')
 PowerShell: ('unguarded', 'pwsh: not parsed; logged') ('refuse', 'foreign project; command not read')
-per hook call with process start (Python; Go starts faster): 0.035 s (budget 0.2 s)
+per hook call with process start (Python; Go starts faster): 0.042 s (budget 0.2 s)

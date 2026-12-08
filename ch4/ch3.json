@@ -383,7 +383,7 @@
    ]
   },
   "Q9": {
-   "text": "When SE tags a release, SE shall use only the project settings and the defaults, not session settings, and list in the release every project setting that differs from its default.",
+   "text": "When SE tags a release, SE shall use only the project settings and the defaults, not chat settings, and list in the release every project setting that differs from its default.",
    "kind": "Security: accountability, 5b",
    "from": [
     "UC5",
@@ -606,7 +606,7 @@
   },
   "A13": {
    "type": "Assumption",
-   "entry": "A hook on the prompt the person sends (Claude Code UserPromptSubmit, Copilot userPromptSubmitted) sees a typed slash command before the agent, in both harnesses; the agent's own messages never pass it",
+   "entry": "A hook that fires only when a person types a command (Claude Code UserPromptExpansion; Copilot userPromptSubmitted in an interactive chat) sees `/se-config` with its arguments; turns the harness starts itself do not fire it",
    "P": 3,
    "I": 4,
    "from": "CR-2, F12"
@@ -617,6 +617,13 @@
    "P": 3,
    "I": 3,
    "from": "CR-2, F11"
+  },
+  "A15": {
+   "type": "Assumption",
+   "entry": "The harness OS sandbox applies to tool-call processes and not to hook commands, and can deny writes to named paths inside the repository, in both harnesses",
+   "P": 3,
+   "I": 4,
+   "from": "Package review #1, F12"
   }
  }
 }
