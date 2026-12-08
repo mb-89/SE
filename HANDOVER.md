@@ -54,6 +54,7 @@ How W meets "runs in Claude Code and Copilot" (IF1):
 - Board writes: claim first (if the claim document is gone, create it with set and no ifVersion), ifVersion on every update, at most 50 ops a call, the whole order list in board/meta, update the e385 note, clear the claim last, read before you write (the person edits at the same time).
 
 ## Lessons of this run
+- Build workers: the harness's own worktree isolation bases the worktree on `origin/main` (the old SE), not on `concept-research`. Make the worktree yourself (`git worktree add -b build/<item> /home/user/wt/<item> concept-research`) and point the worker at it; land with `ch8/build.py land build/<item>`.
 - The first option search used memory and only confirmed names on the web; the reviewer found 2026 tools it missed. Fixed in the 4.3 method (miss check, online-first).
 - A trace tool would have found the chapter 3 gaps early. Run `tools/trace.py` at every gate.
 - This cloud environment sets `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH=1`; a `claude -p` run with depth 3 showed nesting works.
