@@ -23,17 +23,13 @@ func Config(x sio.IO, args []string) cli.Answer {
 }
 
 // Typed is the prompt-hook adapter (C33): it applies `/se-config` from a typed-command event, which only the
-// person's typed command sends. It splits the arguments into words; it never runs them as shell. A command
-// that changes nothing answers why on stdout, so the person reads it in the chat.
+// person's typed command sends. It splits the arguments into words; it never runs them as shell. A bad command
+// is a refusal in the C43 form, which the harness shows to the person (CR-5 D14).
 func Typed(x sio.IO, ev sio.Event) cli.Answer {
 	if ev.Name != "se-config" {
 		return cli.Stub
 	}
-	a := config(x, ev.Chat, "prompt", "/se-config "+ev.Args, cli.Fields(ev.Args))
-	if a.Kind == cli.Refusal {
-		return cli.Result("nothing changed").Warn(a.Note.Cause, a.Note.Remedy)
-	}
-	return a
+	return config(x, ev.Chat, "prompt", "/se-config "+ev.Args, cli.Fields(ev.Args))
 }
 
 // PersonOnly is the refusal of `se config set` from a tool call (C04): the command for the person to type.
@@ -48,13 +44,22 @@ func config(x sio.IO, chat, source, op string, args []string) cli.Answer {
 		return show(x, chat)
 	case len(args) > 0 && args[0] == "set":
 		return set(x, chat, source, op, args[1:])
+	case len(args) > 0 && args[0] == "reset":
+		return cli.Stub
 	}
-	return cli.Stub
+	cause := "no verb"
+	if len(args) > 0 {
+		cause = "unknown verb " + args[0]
+	}
+	return cli.Refuse(cause, "set <key> <value>, show or reset")
 }
 
-// set is `set <key> <value> [--project --reason <why>]` (C33): it writes the chat file, or se.toml and commits
-// it with the reason, and logs the write with the file's hash (C04, C06).
+// set is `set <key> <value> [--project --reason <why>]` (C33): in an SE project only (C13), it writes the chat
+// file, or se.toml and commits it with the reason, and logs the write with the file's hash (C04, C06).
 func set(x sio.IO, chat, source, op string, args []string) cli.Answer {
+	if Mode(x.Files) != "SE" {
+		return cli.Refuse("foreign project: SE keeps no settings here", "se new <name> starts an SE project")
+	}
 	var words []string
 	project, reason := false, ""
 	for i := 0; i < len(args); i++ {
@@ -84,8 +89,6 @@ func set(x sio.IO, chat, source, op string, args []string) cli.Answer {
 		return cli.Refuse(err.Error(), usage)
 	case project && reason == "":
 		return cli.Refuse("a project setting needs a reason", "/se-config set "+key+" "+text+" --project --reason \"why\"")
-	case project && Mode(x.Files) != "SE":
-		return cli.Refuse("this is not an SE project", "/se-config set "+key+" "+text)
 	case !project && chatPath(chat) == "":
 		return cli.Refuse("no chat to set it for", "/se-config set "+key+" "+text+" --project --reason \"why\"")
 	}
@@ -212,18 +215,31 @@ func show(x sio.IO, chat string) cli.Answer {
 	return cli.Result(strings.Join(lines, "\n"))
 }
 
-// Start is the part of the session start built so far (C33, F36): the project settings that differ from their
-// defaults, each with the reason of the commit that set it. Not built yet: mode, state and next step (C25); a
-// start with no project setting to list answers as not built.
-func Start(x sio.IO) cli.Answer {
-	l, err := read(x, "project", projectFile)
-	if err != nil {
+// Start is the part of the session start built so far: the project settings that differ from their defaults,
+// each with the date and the reason of the commit that set it (C33, F36), and a due retro (E9, F7). Not built yet:
+// mode, state and next step (C25); a start with nothing to say answers as not built.
+func Start(x sio.IO, chat string) cli.Answer {
+	var lines []string
+	if l, err := read(x, "project", projectFile); err == nil {
+		if items := changedSettings(x, entries([]layer{l})); len(items) > 0 {
+			lines = append(lines, "project settings changed: "+strings.Join(items, "; "))
+		}
+	}
+	every, _ := Setting(x, chat, "learn.retro_every")
+	if n, ok := every.Value.(int); ok {
+		if landings, due, err := learn.RetroDue(x, n); err == nil && due {
+			lines = append(lines, fmt.Sprintf("a retro is due: %d landings, one retro every %d; run se retro", landings, n))
+		}
+	}
+	if len(lines) == 0 {
 		return cli.Stub
 	}
-	es := entries([]layer{l})
-	if len(es) == 0 {
-		return cli.Stub
-	}
+	return cli.Result(strings.Join(lines, "\n"))
+}
+
+// changedSettings gives each entry with the date and the reason of the commit that set it (C37 log), or with its
+// default when no commit of se config set it.
+func changedSettings(x sio.IO, es []entry) []string {
 	log, _ := x.Git.Log("HEAD")
 	var items []string
 	for _, e := range es {
@@ -231,12 +247,12 @@ func Start(x sio.IO) cli.Answer {
 		for _, c := range log {
 			if k, _, _ := strings.Cut(c.Trailers.Get("SE-Setting"), "="); k == e.key {
 				if c.Trailers.Get("SE-Setting") == e.key+"="+e.text {
-					note = "by the person: reason " + c.Trailers.Get("SE-Reason")
+					note = "since " + c.Date.UTC().Format("2 Jan") + ", by the person: reason " + c.Trailers.Get("SE-Reason")
 				}
 				break
 			}
 		}
 		items = append(items, fmt.Sprintf("%s = %s (%s)", e.key, e.text, note))
 	}
-	return cli.Result("project settings changed: " + strings.Join(items, "; "))
+	return items
 }

@@ -1,9 +1,11 @@
 package harness
 
 import (
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	sio "se/internal/io"
@@ -43,9 +45,11 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		}
 	})
 	t.Run("an unknown payload is allowed and named", func(t *testing.T) {
-		e, err := make(t).h.Event([]byte(`{"toolName":"bash"}`))
-		if !errors.Is(err, ErrUnknown) || e.Kind != "unknown" || err.Error() != "unknown hook payload" {
-			t.Fatalf("%+v %v", e, err)
+		for _, p := range []string{`{"toolName":"bash"}`, `{"hook_event_name":"PreToolUse","dialect":"unknown"}`} {
+			e, err := make(t).h.Event([]byte(p))
+			if !errors.Is(err, ErrUnknown) || e.Kind != "unknown" || err.Error() != "unknown hook payload" {
+				t.Fatalf("%s: %+v %v", p, e, err)
+			}
 		}
 	})
 	t.Run("a refusal is exit 2 with the reason on stderr", func(t *testing.T) {
@@ -54,10 +58,25 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 			t.Fatalf("%d %q %q", code, out, errOut)
 		}
 	})
-	t.Run("an allow passes the findings to the agent", func(t *testing.T) {
-		code, out, _ := make(t).h.Answer(sio.Answer{Context: "1 finding"})
+	t.Run("a session start passes its context on stdout", func(t *testing.T) {
+		code, out, _ := make(t).h.Answer(sio.Answer{Event: "session-start", Context: "1 finding"})
 		if code != 0 || out != "1 finding" {
 			t.Fatalf("%d %q", code, out)
+		}
+	})
+	t.Run("findings after a tool call go to the agent as additional context", func(t *testing.T) {
+		for kind, name := range map[string]string{"post-tool": "PostToolUse", "pre-tool": "PreToolUse"} {
+			code, out, _ := make(t).h.Answer(sio.Answer{Event: kind, Context: "1 finding\nx.md:1: <a> & \"b\""})
+			var got struct {
+				Out struct{ HookEventName, AdditionalContext string } `json:"hookSpecificOutput"`
+			}
+			if code != 0 || json.Unmarshal([]byte(out), &got) != nil || got.Out.HookEventName != name ||
+				got.Out.AdditionalContext != "1 finding\nx.md:1: <a> & \"b\"" || strings.Contains(out, `\u003c`) {
+				t.Fatalf("%s: %d %q", kind, code, out)
+			}
+		}
+		if _, out, _ := make(t).h.Answer(sio.Answer{Event: "post-tool"}); out != "" {
+			t.Fatalf("no context: %q", out)
 		}
 	})
 	t.Run("transcript", func(t *testing.T) {

@@ -69,3 +69,19 @@ func TestSetProjectOnDefaultBranch(t *testing.T) {
 		t.Fatalf("se.toml changed: %q", b)
 	}
 }
+
+// Finding 10 of the wave 1 review (C13): in a foreign project `se config set` refuses and writes nothing.
+func TestSetInForeignProject(t *testing.T) {
+	tree := files.NewFake(files.Rules{Owners: files.Default})
+	x := sio.IO{Files: tree, Git: git.NewFake(tree), Clock: clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)),
+		Env: map[string]string{}}
+	a := config(x, "c1", "cli", "se config set", []string{"set", "rule.tst-002.level", "warning"})
+	if a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "foreign project") {
+		t.Fatalf("got %+v", a)
+	}
+	for _, p := range []string{".se/sessions/c1.toml", ".se/op.log"} {
+		if _, err := tree.Read(p); err == nil {
+			t.Errorf("wrote %s", p)
+		}
+	}
+}
