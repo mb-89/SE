@@ -2,12 +2,14 @@ package checks
 
 import (
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/files"
+	"se/internal/io/git"
 	"se/internal/io/harness"
 	"se/internal/io/programs"
 )
@@ -39,5 +41,106 @@ func TestProseInForeignProject(t *testing.T) {
 	}
 	if _, err := tree.Read(findingsPath); err == nil {
 		t.Fatal("kept a finding in a foreign project")
+	}
+}
+
+// Finding 19 of the wave 1 review (C41): a newer major of the findings file is refused, an older one is read.
+func TestFindingsFormat(t *testing.T) {
+	tree := files.NewFake(files.Rules{Owners: files.Default})
+	_ = tree.Seed(findingsPath, []byte(`{"format": "findings/2", "findings": []}`))
+	if _, err := open(tree); err == nil || !strings.HasSuffix(err.Error(), "findings/2 is newer than this SE reads; run RUNME --upgrade") {
+		t.Fatalf("newer: %v", err)
+	}
+	_ = tree.Seed(findingsPath, []byte(`{"format": "findings/0", "findings": [{"rule": "x-001", "path": "a"}]}`))
+	if ff, err := open(tree); err != nil || len(ff.Findings) != 1 {
+		t.Fatalf("older: %+v %v", ff, err)
+	}
+}
+
+// Finding 19 of the wave 1 review (C41 error 1): a file SE writes with no format line is an error finding that
+// names the format.
+func TestMissingFormatLine(t *testing.T) {
+	tree := files.NewFake(files.Rules{Owners: files.Default})
+	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\n"))
+	x := sio.IO{Files: tree, Harness: harness.NewFake(nil), Env: map[string]string{}}
+	for p, text := range map[string]string{
+		"docs/raid.md":             "# RAID\n",
+		"docs/decisions/0001-a.md": "---\nstatus: proposed\n---\n# A\n",
+		".se/findings.json":        `{"findings": []}`,
+		"process/model.toml":       "[[step]]\nid = \"a\"\n",
+	} {
+		_ = tree.Seed(p, []byte(text))
+		found, ok, _ := checkFile(x, "", p)
+		if !ok || len(found) != 1 || found[0].Rule != "se-002" || found[0].Severity != "error" ||
+			!strings.Contains(found[0].Cause, formatOf(p)) {
+			t.Errorf("%s: %+v", p, found)
+		}
+	}
+	for p, text := range map[string]string{
+		"docs/raid.md":             "---\nformat: raid/1\n---\n# RAID\n",
+		"docs/decisions/0001-a.md": "---\nformat: madr/4\nstatus: proposed\n---\n",
+		".se/op.log":               "# format: op-log/1\n",
+		"process/model.toml":       "format = \"process/1\"\n",
+		"se.toml":                  "format = \"settings/1\"\n",
+	} {
+		_ = tree.Seed(p, []byte(text))
+		if found, ok, _ := checkFile(x, "", p); !ok || len(found) != 0 {
+			t.Errorf("%s: %+v", p, found)
+		}
+	}
+}
+
+// Finding 23 of the wave 1 review: E6 passes its own settings schema (no schema filled by an init), so a check
+// without the app reads the levels in force: the default, or the project's.
+func TestCheckReadsItsSchema(t *testing.T) {
+	tree := files.NewFake(files.Rules{Owners: files.Default})
+	g := git.NewFake(tree)
+	g.Init("main")
+	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\nrule.des-004.level = \"warning\"\n"))
+	_ = tree.Seed("ch6/contracts.json", []byte(`{"contracts": {"C1": {"users": []}}}`))
+	if _, err := g.CommitAll("start", false); err != nil {
+		t.Fatal(err)
+	}
+	x := sio.IO{Files: tree, Git: g, Harness: harness.NewFake(nil), Env: map[string]string{}}
+	found, _, err := checkFile(x, "", "ch6/contracts.json")
+	if err != nil || len(found) != 1 || found[0].Severity != "warning" {
+		t.Fatalf("%+v %v", found, err)
+	}
+}
+
+// counting counts the git calls of a check.
+type counting struct {
+	sio.Git
+	calls []string
+}
+
+func (c *counting) Changed(base string) ([]string, error) {
+	c.calls = append(c.calls, "changed")
+	return c.Git.Changed(base)
+}
+
+func (c *counting) Show(ref, p string) ([]byte, error) {
+	c.calls = append(c.calls, "show "+p)
+	return c.Git.Show(ref, p)
+}
+
+// Finding 25 of the wave 1 review: a check reads the settings layers once, and compares se.toml with HEAD only
+// when the op log does not name its hash (after a clone), reading that one file.
+func TestSettingsReadOnce(t *testing.T) {
+	tree := files.NewFake(files.Rules{Owners: files.Default})
+	g := git.NewFake(tree)
+	g.Init("main")
+	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\nrule.doc-003.on = false\n"))
+	_ = tree.Seed("ch6/contracts.json", []byte(`{"contracts": {"C1": {"users": []}}}`))
+	if _, err := g.CommitAll("start", false); err != nil {
+		t.Fatal(err)
+	}
+	c := &counting{Git: g}
+	x := sio.IO{Files: tree, Git: c, Harness: harness.NewFake(nil), Env: map[string]string{}}
+	if _, _, err := checkFile(x, "", "ch6/contracts.json"); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(c.calls, []string{"show se.toml"}) {
+		t.Fatalf("git calls %v", c.calls)
 	}
 }

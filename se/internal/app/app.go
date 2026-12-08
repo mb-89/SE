@@ -4,11 +4,13 @@
 package app
 
 import (
+	"encoding/json"
 	"io"
 	"slices"
 	"strings"
 	"unicode"
 
+	"se/internal/api"
 	"se/internal/checks"
 	"se/internal/cli"
 	"se/internal/delegate"
@@ -31,20 +33,22 @@ var commands = map[string]command{
 	"version":    nil,
 	"check":      func(x sio.IO, args []string, _ io.Reader) cli.Answer { return checks.Check(x, args) },
 	"checkpoint": func(x sio.IO, args []string, _ io.Reader) cli.Answer { return state.Checkpoint(x, args) },
-	"config":     func(x sio.IO, args []string, _ io.Reader) cli.Answer { return state.Config(x, args) },
+	"config":     func(x sio.IO, args []string, _ io.Reader) cli.Answer { return state.Config(x, schema(), args) },
 	"decide":     func(x sio.IO, args []string, _ io.Reader) cli.Answer { return guidance.Decide(x, args) },
 	"hook":       nil, // Run answers it in the harness form
 	"install":    func(x sio.IO, args []string, _ io.Reader) cli.Answer { return install.Install(x, args) },
-	"land":       func(x sio.IO, args []string, _ io.Reader) cli.Answer { return land.Land(x, args) },
+	"land":       func(x sio.IO, args []string, _ io.Reader) cli.Answer { return land.Land(x, schema(), args) },
 	"mode":       func(x sio.IO, _ []string, _ io.Reader) cli.Answer { return cli.Result(state.Mode(x.Files)) },
 	"test":       func(x sio.IO, args []string, _ io.Reader) cli.Answer { return testsel.Test(x, args) },
 }
 
-// The key schema (C04): each element declares the settings it reads, with their defaults.
+// schema is the key schema (C04): each element declares the settings it reads, with their defaults.
+func schema() state.Schema {
+	return state.NewSchema(checks.Settings(), delegate.Settings(), learn.Settings())
+}
+
 func init() {
-	for _, s := range []map[string]any{checks.Settings, delegate.Settings, learn.Settings} {
-		state.Declare(s)
-	}
+	api.Registry["E2.setting"] = func(x sio.IO, args json.RawMessage) (any, error) { return state.SettingCall(x, schema(), args) }
 }
 
 // Run runs one `se` command and answers its exit code.
@@ -96,9 +100,9 @@ func hook(x sio.IO, cmd string, stdin io.Reader) (cli.Answer, string) {
 func answer(x sio.IO, ev sio.Event) cli.Answer {
 	switch {
 	case ev.Kind == "typed-command":
-		return state.Typed(x, ev)
+		return state.Typed(x, schema(), ev)
 	case ev.Kind == "session-start":
-		return state.Start(x, ev.Chat)
+		return state.Start(x, schema(), ev.Chat)
 	case ev.Kind == "pre-tool":
 		return checks.Guard(x, ev)
 	case ev.Kind == "post-tool":

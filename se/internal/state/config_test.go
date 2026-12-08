@@ -14,7 +14,8 @@ import (
 	"se/internal/io/harness"
 )
 
-func init() { Declare(map[string]any{"rule.doc-003.on": true, "rule.tst-002.level": "error"}) }
+// schema is the key schema of the tests.
+var schema = Schema{"rule.doc-003.on": true, "rule.tst-002.level": "error", "learn.retro_every": 20}
 
 // project is an SE project whose se.toml at HEAD sets rule.doc-003.on, on the branch.
 func project(t *testing.T, branch string) (sio.IO, *files.Fake, *git.Fake) {
@@ -42,7 +43,7 @@ func TestSetProjectAfterHandEdit(t *testing.T) {
 	x, tree, g := project(t, "work")
 	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\nrule.doc-003.on = false\nlearn.x = 3\n"))
 	_ = tree.Seed("notes/wip.md", []byte("wip\n"))
-	a := config(x, "", "cli", "se config set", []string{"set", "rule.tst-002.level", "warning", "--project", "--reason", "r"})
+	a := config(x, schema, "", "cli", "se config set", []string{"set", "rule.tst-002.level", "warning", "--project", "--reason", "r"})
 	if a.Kind != cli.Done || len(a.Warnings) != 1 || !strings.Contains(a.Warnings[0].Cause, "learn.x = 3") {
 		t.Fatalf("got %+v", a)
 	}
@@ -62,7 +63,7 @@ func TestSetProjectAfterHandEdit(t *testing.T) {
 // C02 error 4 (CR-5 D16): a project setting on the default branch is refused, and nothing changes.
 func TestSetProjectOnDefaultBranch(t *testing.T) {
 	x, tree, _ := project(t, "main")
-	a := config(x, "", "cli", "se config set", []string{"set", "rule.tst-002.level", "warning", "--project", "--reason", "r"})
+	a := config(x, schema, "", "cli", "se config set", []string{"set", "rule.tst-002.level", "warning", "--project", "--reason", "r"})
 	if a.Kind != cli.Refusal || a.Note.Cause != "main is the default branch; only se land writes it" {
 		t.Fatalf("got %+v", a)
 	}
@@ -76,7 +77,7 @@ func TestSetInForeignProject(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Default})
 	x := sio.IO{Files: tree, Git: git.NewFake(tree), Clock: clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)),
 		Env: map[string]string{}}
-	a := config(x, "c1", "cli", "se config set", []string{"set", "rule.tst-002.level", "warning"})
+	a := config(x, schema, "c1", "cli", "se config set", []string{"set", "rule.tst-002.level", "warning"})
 	if a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "foreign project") {
 		t.Fatalf("got %+v", a)
 	}
@@ -92,13 +93,22 @@ func TestSetInForeignProject(t *testing.T) {
 func TestConfigCaller(t *testing.T) {
 	x, _, _ := project(t, "work")
 	x.Env = map[string]string{"SE_CHAT_ID": "c1"}
-	if a := Config(x, []string{"set", "rule.tst-002.level", "warning"}); a.Kind != cli.Refusal ||
+	if a := Config(x, schema, []string{"set", "rule.tst-002.level", "warning"}); a.Kind != cli.Refusal ||
 		!strings.Contains(a.Note.Cause, "only the person changes settings") {
 		t.Fatalf("agent: %+v", a)
 	}
 	x.Env = map[string]string{}
-	if a := Config(x, []string{"set", "rule.tst-002.level", "warning"}); a.Kind != cli.Refusal ||
+	if a := Config(x, schema, []string{"set", "rule.tst-002.level", "warning"}); a.Kind != cli.Refusal ||
 		!strings.Contains(a.Note.Cause, "no chat to set it for") {
 		t.Fatalf("person: %+v", a)
+	}
+}
+
+// Finding 20 of the wave 1 review: a session start with nothing to list answers nothing, with exit 0.
+func TestStartWithNothingToList(t *testing.T) {
+	x, tree, _ := project(t, "work")
+	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\n"))
+	if a := Start(x, schema, "c1"); a.Kind != cli.Done || a.Result != "" || len(a.Warnings) > 0 {
+		t.Fatalf("got %+v", a)
 	}
 }

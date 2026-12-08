@@ -149,3 +149,27 @@
 - Next worker: the Write and Edit tools before a call are still not built in the guard (C04.e3 needs the target
   check there; `settingsWrite` in checks/guard.go does it for shell). The retro count assumes one report file per
   retro in docs/retros/ (no contract fixes how SE finds the last retro).
+
+## fix-C (wave 2: harness port, stored formats, real runner; CR-5 D5, D6, D10, D11, D13; findings 11, 15, 16, 19, 20, 23, 24, 25)
+- Built: C39 `Harness.Caller(env)` ({chat, by}: `SE_CHAT_ID` set -> the agent's call with that chat, else the
+  person's; `SE_CALLER` is no longer read) and `Harness.SpawnDepth(env)` (`CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH`,
+  unset or not a number counts as 1), `Event.Cwd`; suite cases for fake and real. Only `internal/io/harness` names
+  those variables; the elements pass `x.Env`. `E9.logged {path}` -> `{sha256}` (null for none). `state.Model`: the
+  project's `process/model.toml` (process/1, `[[step]]` tables), else the installed model (`state/model.toml`,
+  embedded in `se`). `E2.step {id}`. Landing line from E6's report (`checks.Blocking` -> `Report{Found, Blocking}`,
+  warnings counted) and E7 (`tests P/S`: the selection, `results_for` of the merge commit when it selects tests).
+  C41: `state.CheckFormat` (newer major refused with `state.Newer`, older read) in the settings, findings, results
+  and model readers; rule `se-002` (E6, level error) finds a missing format line on the paths of C41's table
+  (`checks/formats.json`). Session start answers exit 0 with nothing. No schema global: `state.Schema` is passed
+  (`app.schema()`, `checks.Settings()`, ...), `state.Read(x, schema, chat)` reads the layers once per call; se.toml is
+  compared with HEAD (`git.Show` of that one file) only when the op log does not confirm its hash. Replaced commands:
+  `checks/replaced.json`. Real runner: the spawned `se` gets PATH = the fakes, `se`, and links to git and go.
+- Cases: C06.u2, C20.e2, C42.u4 pass; also C42.u1 and C41.e1. C21.e2 runs (passes) in real mode.
+- Now failing (skipped before): C25.u1, E2.b1, E2.b3. Finding 20 makes an empty session start exit 0, so these
+  cases of the C25 part of session start (mode, state, next step: not built) fail instead of skip.
+- Choice to review (finding 25): the brief says "compare with HEAD only when the hash is unknown"; C04 error 4 says a
+  pull or checkout of a committed se.toml is not flagged, so a known hash that differs is compared with HEAD too.
+- Left: `api.Registry` is still filled by package `init` (the test runner calls `api.Call`); `E2.setting` is now
+  registered by `app`. `Event.Cwd` is not used yet (an absolute `file_path` under cwd could now be checked).
+  results/1 still holds totals, not one result per test and input hash (C10). Copilot halves of caller and spawn
+  depth wait for wave 0.

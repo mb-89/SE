@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	sio "se/internal/io"
+	"se/internal/state"
 )
 
 const (
@@ -30,7 +31,8 @@ type findingsFile struct {
 	Findings []Finding `json:"findings"`
 }
 
-// open reads the open findings (C41 findings/1); none when the file is not there.
+// open reads the open findings (C41 findings/1); none when the file is not there. A newer major is refused
+// (state.Newer); an older major, or a file with no format line, is read as it is (se-002 reports the missing line).
 func open(fs sio.Files) (findingsFile, error) {
 	ff := findingsFile{Format: findingsFormat}
 	b, err := fs.Read(findingsPath)
@@ -43,39 +45,60 @@ func open(fs sio.Files) (findingsFile, error) {
 	if err := json.Unmarshal(b, &ff); err != nil {
 		return ff, fmt.Errorf("%s: %w", findingsPath, err)
 	}
-	if ff.Format != findingsFormat {
-		return ff, fmt.Errorf("%s is %s, not %s", findingsPath, ff.Format, findingsFormat)
+	if ff.Format == "" {
+		return ff, nil
+	}
+	if err := state.CheckFormat(ff.Format, findingsFormat); err != nil {
+		return ff, fmt.Errorf("%s: %w", findingsPath, err)
 	}
 	return ff, nil
 }
 
-// Blocking runs the rules on the changed files at the levels in force, and answers their open error and critical
-// findings: the only ones a landing reads (C05, F26). Findings on other files are not the landing's. A deleted file
-// has no findings: its open findings are removed.
-func Blocking(x sio.IO, changed []string) ([]Finding, error) {
-	for _, p := range changed {
-		if _, _, err := checkFile(x, x.Harness.Caller(x.Env).Chat, p); err != nil && !errors.Is(err, sio.ErrNotFound) {
-			return nil, err
+// Report is what the checks of a landing found (C05): the findings of the rules run now on the changed files,
+// and the open error and critical findings on them, the only ones a landing reads (F26).
+type Report struct {
+	Found, Blocking []Finding
+}
+
+// Count gives the number of findings of the severity.
+func Count(fs []Finding, severity string) int {
+	n := 0
+	for _, f := range fs {
+		if f.Severity == severity {
+			n++
 		}
+	}
+	return n
+}
+
+// Blocking runs the rules on the changed files at the levels in force, and reports. Findings on other files are
+// not the landing's. A deleted file has no findings: its open findings are removed.
+func Blocking(x sio.IO, changed []string) (Report, error) {
+	var r Report
+	for _, p := range changed {
+		found, _, err := checkFile(x, x.Harness.Caller(x.Env).Chat, p)
+		if err != nil && !errors.Is(err, sio.ErrNotFound) {
+			return r, err
+		}
+		r.Found = append(r.Found, found...)
 	}
 	ff, err := open(x.Files)
 	if err != nil {
-		return nil, err
+		return r, err
 	}
-	var out []Finding
 	for _, f := range ff.Findings {
 		if f.Severity != "error" && f.Severity != "critical" || !slices.Contains(changed, f.Path) {
 			continue
 		}
 		if _, err := x.Files.Read(f.Path); errors.Is(err, sio.ErrNotFound) {
 			if err := keep(x.Files, f.Path, nil, nil); err != nil {
-				return nil, err
+				return r, err
 			}
 			continue
 		}
-		out = append(out, f)
+		r.Blocking = append(r.Blocking, f)
 	}
-	return out, nil
+	return r, nil
 }
 
 // keep puts found in the open findings in place of the open findings of path p by the rules ids; ids nil stands

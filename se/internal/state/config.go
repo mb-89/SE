@@ -15,22 +15,22 @@ import (
 
 // Config is `se config` (C04) for the caller the harness names (C39): `set` from the agent's shell call is refused
 // with the command for the person; the chat is the caller's.
-func Config(x sio.IO, args []string) cli.Answer {
+func Config(x sio.IO, schema Schema, args []string) cli.Answer {
 	c := x.Harness.Caller(x.Env)
 	if len(args) > 0 && args[0] == "set" && c.By == "agent" {
 		return cli.Refuse(PersonOnly(args[1:]))
 	}
-	return config(x, c.Chat, "cli", "se config "+cli.Join(args), args)
+	return config(x, schema, c.Chat, "cli", "se config "+cli.Join(args), args)
 }
 
 // Typed is the prompt-hook adapter (C33): it applies `/se-config` from a typed-command event, which only the
 // person's typed command sends. It splits the arguments into words; it never runs them as shell. A bad command
 // is a refusal in the C43 form, which the harness shows to the person (CR-5 D14).
-func Typed(x sio.IO, ev sio.Event) cli.Answer {
+func Typed(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 	if ev.Name != "se-config" {
 		return cli.Stub
 	}
-	return config(x, ev.Chat, "prompt", "/se-config "+ev.Args, cli.Fields(ev.Args))
+	return config(x, schema, ev.Chat, "prompt", "/se-config "+ev.Args, cli.Fields(ev.Args))
 }
 
 // PersonOnly is the refusal of `se config set` from a tool call (C04): the command for the person to type.
@@ -39,12 +39,12 @@ func PersonOnly(args []string) (cause, remedy string) {
 }
 
 // config runs `set` or `show` for the chat; source and op name it in the op log (C06). Not built yet: `reset`.
-func config(x sio.IO, chat, source, op string, args []string) cli.Answer {
+func config(x sio.IO, schema Schema, chat, source, op string, args []string) cli.Answer {
 	switch {
 	case len(args) == 1 && args[0] == "show":
-		return show(x, chat)
+		return show(x, schema, chat)
 	case len(args) > 0 && args[0] == "set":
-		return set(x, chat, source, op, args[1:])
+		return set(x, schema, chat, source, op, args[1:])
 	case len(args) > 0 && args[0] == "reset":
 		return cli.Stub
 	}
@@ -57,7 +57,7 @@ func config(x sio.IO, chat, source, op string, args []string) cli.Answer {
 
 // set is `set <key> <value> [--project --reason <why>]` (C33): in an SE project only (C13), it writes the chat
 // file, or se.toml and commits it with the reason, and logs the write with the file's hash (C04, C06).
-func set(x sio.IO, chat, source, op string, args []string) cli.Answer {
+func set(x sio.IO, schema Schema, chat, source, op string, args []string) cli.Answer {
 	if Mode(x.Files) != "SE" {
 		return cli.Refuse("foreign project: SE keeps no settings here", "se new <name> starts an SE project")
 	}
@@ -79,13 +79,13 @@ func set(x sio.IO, chat, source, op string, args []string) cli.Answer {
 		return cli.Refuse("set takes a key and a value", usage)
 	}
 	key, text := words[0], words[1]
-	v, err := parse(key, text)
+	v, err := schema.parse(key, text)
 	if err == nil {
 		text = fmt.Sprint(v)
 	}
 	switch {
-	case err != nil && defaults[key] == nil:
-		return cli.Refuse(err.Error(), "/se-config set "+closest(key)[0]+" "+text)
+	case err != nil && schema[key] == nil:
+		return cli.Refuse(err.Error(), "/se-config set "+schema.closest(key)[0]+" "+text)
 	case err != nil:
 		return cli.Refuse(err.Error(), usage)
 	case project && reason == "":
@@ -116,7 +116,7 @@ func set(x sio.IO, chat, source, op string, args []string) cli.Answer {
 		return cli.Fail("cannot read "+p+" ("+err.Error()+")", "type the command again")
 	}
 	l.keys[key] = text
-	data := render(l.keys)
+	data := schema.render(l.keys)
 	if err == nil && bytes.Equal(data, l.data) {
 		return cli.Result("already set; nothing changed")
 	}
@@ -175,7 +175,7 @@ type entry struct{ key, text, scope, note string }
 
 // entries lists the settings in force that differ from their defaults, by key; each comes from the first layer
 // that holds it.
-func entries(ls []layer) []entry {
+func (s Schema) entries(ls []layer) []entry {
 	var out []entry
 	seen := map[string]bool{}
 	for _, l := range ls {
@@ -184,12 +184,12 @@ func entries(ls []layer) []entry {
 				continue
 			}
 			seen[k] = true
-			v, err := parse(k, l.keys[k])
+			v, err := s.parse(k, l.keys[k])
 			switch {
 			case err != nil:
 				out = append(out, entry{k, l.keys[k], l.scope, err.Error()})
-			case v != defaults[k]:
-				out = append(out, entry{k, fmt.Sprint(v), l.scope, fmt.Sprintf("default %v", defaults[k])})
+			case v != s[k]:
+				out = append(out, entry{k, fmt.Sprint(v), l.scope, fmt.Sprintf("default %v", s[k])})
 			}
 		}
 	}
@@ -198,7 +198,7 @@ func entries(ls []layer) []entry {
 }
 
 // show is `show` (C33, F36): each setting that differs from its default, with its scope.
-func show(x sio.IO, chat string) cli.Answer {
+func show(x sio.IO, schema Schema, chat string) cli.Answer {
 	ls, err := layers(x, chat)
 	var nw Newer
 	switch {
@@ -208,7 +208,7 @@ func show(x sio.IO, chat string) cli.Answer {
 		return cli.Stub // a layer changed outside se config: its critical finding is not built yet
 	}
 	var lines []string
-	for _, e := range entries(ls) {
+	for _, e := range schema.entries(ls) {
 		lines = append(lines, fmt.Sprintf("%s = %s (%s; %s)", e.key, e.text, e.scope, e.note))
 	}
 	if len(lines) == 0 {
@@ -219,22 +219,19 @@ func show(x sio.IO, chat string) cli.Answer {
 
 // Start is the part of the session start built so far: the project settings that differ from their defaults,
 // each with the date and the reason of the commit that set it (C33, F36), and a due retro (E9, F7). Not built yet:
-// mode, state and next step (C25); a start with nothing to say answers as not built.
-func Start(x sio.IO, chat string) cli.Answer {
+// mode, state and next step (C25). With nothing to list it answers nothing, never a hook error.
+func Start(x sio.IO, schema Schema, chat string) cli.Answer {
 	var lines []string
-	if l, err := read(x, "project", projectFile); err == nil {
-		if items := changedSettings(x, entries([]layer{l})); len(items) > 0 {
-			lines = append(lines, "project settings changed: "+strings.Join(items, "; "))
-		}
+	in := Read(x, schema, chat)
+	project := in.ls[len(in.ls)-1] // a layer that was skipped has no keys
+	if items := changedSettings(x, schema.entries([]layer{project})); len(items) > 0 {
+		lines = append(lines, "project settings changed: "+strings.Join(items, "; "))
 	}
-	every, _ := Setting(x, chat, "learn.retro_every")
+	every, _ := in.Get("learn.retro_every")
 	if n, ok := every.Value.(int); ok {
 		if landings, due, err := learn.RetroDue(x, n); err == nil && due {
 			lines = append(lines, fmt.Sprintf("a retro is due: %d landings, one retro every %d; run se retro", landings, n))
 		}
-	}
-	if len(lines) == 0 {
-		return cli.Stub
 	}
 	return cli.Result(strings.Join(lines, "\n"))
 }

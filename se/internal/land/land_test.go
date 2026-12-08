@@ -13,7 +13,8 @@ import (
 	"se/internal/state"
 )
 
-func init() { state.Declare(checks.Settings) }
+// schema is the key schema of the landing: E6's settings.
+func schema() state.Schema { return state.NewSchema(checks.Settings()) }
 
 // noUsers is a contracts file with one contract that no element uses: a des-004 error finding.
 const noUsers = `{"contracts": {"C1": {"users": []}}}` + "\n"
@@ -51,7 +52,7 @@ func TestDirtyTreeRefused(t *testing.T) {
 	x, tree, g := world(t)
 	_ = tree.Seed("a.md", []byte("changed\n"))
 	before, _ := g.Log("main")
-	a := Land(x, nil)
+	a := Land(x, schema(), nil)
 	if a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "a.md") || !strings.Contains(a.Note.Cause, "1 file has uncommitted changes") {
 		t.Fatalf("got %+v", a)
 	}
@@ -70,7 +71,7 @@ func TestDirtyTreeRefused(t *testing.T) {
 func TestUntrackedIgnored(t *testing.T) {
 	x, tree, g := world(t)
 	_ = tree.Seed("scratch/contracts.json", []byte(noUsers))
-	a := Land(x, nil)
+	a := Land(x, schema(), nil)
 	if a.Kind != cli.Done || !strings.Contains(a.Result, "landed ") {
 		t.Fatalf("got %+v", a)
 	}
@@ -88,7 +89,7 @@ func TestFindingsOfTheLanding(t *testing.T) {
 	x, tree, g := world(t)
 	_ = tree.Seed(".se/findings.json", []byte(`{"format": "findings/1", "findings": [`+
 		`{"rule": "x-001", "path": "b.md", "severity": "error", "cause": "c", "remedy": "r"}]}`))
-	if a := Land(x, nil); a.Kind != cli.Done {
+	if a := Land(x, schema(), nil); a.Kind != cli.Done {
 		t.Fatalf("a finding on a file the landing does not change blocked: %+v", a)
 	}
 	next := func(branch string, change func()) cli.Answer {
@@ -99,7 +100,7 @@ func TestFindingsOfTheLanding(t *testing.T) {
 		if _, err := g.CommitAll(branch, false); err != nil {
 			t.Fatal(err)
 		}
-		return Land(x, nil)
+		return Land(x, schema(), nil)
 	}
 	if a := next("work2", func() { tree.Delete("b.md") }); a.Kind != cli.Done {
 		t.Fatalf("a finding on a deleted file blocked: %+v", a)
@@ -109,6 +110,21 @@ func TestFindingsOfTheLanding(t *testing.T) {
 	}
 	a := next("work3", func() { _ = tree.Seed("ch6/contracts.json", []byte(noUsers)) })
 	if a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "des-004 in ch6/contracts.json") {
+		t.Fatalf("got %+v", a)
+	}
+}
+
+// Finding 11: the landing line counts what the checks found (a warning does not block, and is counted) and the
+// tests of the selection; it is no fixed text.
+func TestLandingLineCounts(t *testing.T) {
+	x, tree, g := world(t)
+	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\nrule.des-004.level = \"warning\"\n"))
+	_ = tree.Seed("ch6/contracts.json", []byte(noUsers))
+	if _, err := g.CommitAll("a contract with no users, at warning level", false); err != nil {
+		t.Fatal(err)
+	}
+	a := Land(x, schema(), nil)
+	if a.Kind != cli.Done || !strings.Contains(a.Result, ": checks 0 error, 1 warning, tests 0/0 (selected), no error finding") {
 		t.Fatalf("got %+v", a)
 	}
 }

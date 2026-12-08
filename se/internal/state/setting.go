@@ -1,6 +1,7 @@
 package state
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -21,35 +22,61 @@ const (
 	owner          = "E2 Session and state"
 )
 
-func init() { api.Registry["E2.setting"] = settingCall }
-
 // Value is a setting in force and its scope, the layer it comes from: "chat", "project" or "default" (C04).
 type Value struct {
 	Value any    `json:"value"`
 	Scope string `json:"scope"`
 }
 
-// defaults is the key schema (C04): each key with its default, declared by the element that reads it.
-var defaults = map[string]any{}
+// Schema is the key schema (C04): each key with its default (a bool, an int or a string), as the element that
+// reads it declares it. The caller passes it: SE keeps no schema of its own.
+type Schema map[string]any
 
-// Declare adds the settings of an element to the schema: each key with its default, a bool, an int or a string.
-func Declare(settings map[string]any) { maps.Copy(defaults, settings) }
-
-// choices are the values of the string keys, by the last part of the key.
-var choices = map[string][]string{"level": {"info", "warning", "error"}, "manual": {"allow", "refuse"}}
-
-// Setting is the value of key in force in the chat (C04): the chat layer beats the project layer (se.toml) beats
-// the default. A release passes no chat: it reads the project layer and the defaults only (Q9). The value is
-// always one to use; an error names a layer that was skipped, or the unknown key.
-func Setting(x sio.IO, chat, key string) (Value, error) {
-	def, ok := defaults[key]
-	if !ok {
-		return Value{}, unknown(key)
+// NewSchema joins the settings the elements declare.
+func NewSchema(parts ...map[string]any) Schema {
+	s := Schema{}
+	for _, p := range parts {
+		maps.Copy(s, p)
 	}
+	return s
+}
+
+// choices are the values of a string key, by the last part of the key.
+func choices(key string) []string {
+	switch key[strings.LastIndex(key, ".")+1:] {
+	case "level":
+		return []string{"info", "warning", "error"}
+	case "manual":
+		return []string{"allow", "refuse"}
+	}
+	return nil
+}
+
+// Layers are the settings layers in force in one chat, read once for a call (C04; the E2 budget of a hook).
+type Layers struct {
+	schema Schema
+	ls     []layer
+	err    error
+}
+
+// Read reads the layers in force in the chat: the chat layer beats the project layer (se.toml) beats the default.
+// A release passes no chat: it reads the project layer and the defaults only (Q9).
+func Read(x sio.IO, schema Schema, chat string) Layers {
 	ls, err := layers(x, chat)
-	for _, l := range ls {
+	return Layers{schema, ls, err}
+}
+
+// Get is the value of key in force. The value is always one to use; an error names a layer that was skipped, or
+// the unknown key.
+func (s Layers) Get(key string) (Value, error) {
+	def, ok := s.schema[key]
+	if !ok {
+		return Value{}, s.schema.unknown(key)
+	}
+	err := s.err
+	for _, l := range s.ls {
 		if text, ok := l.keys[key]; ok {
-			v, perr := parse(key, text)
+			v, perr := s.schema.parse(key, text)
 			if perr == nil {
 				return Value{v, l.scope}, err
 			}
@@ -59,8 +86,8 @@ func Setting(x sio.IO, chat, key string) (Value, error) {
 	return Value{def, "default"}, err
 }
 
-// settingCall is the call E2.setting: {"key", "release"}; the chat is the caller's.
-func settingCall(x sio.IO, args json.RawMessage) (any, error) {
+// SettingCall is the call E2.setting: {"key", "release"}; the chat is the caller's.
+func SettingCall(x sio.IO, schema Schema, args json.RawMessage) (any, error) {
 	var a struct {
 		Key     string `json:"key"`
 		Release bool   `json:"release"`
@@ -72,14 +99,14 @@ func settingCall(x sio.IO, args json.RawMessage) (any, error) {
 	if a.Release {
 		chat = ""
 	}
-	return Setting(x, chat, a.Key)
+	return Read(x, schema, chat).Get(a.Key)
 }
 
 // parse reads the text of a value of key as the schema types it.
-func parse(key, text string) (any, error) {
-	def, ok := defaults[key]
+func (s Schema) parse(key, text string) (any, error) {
+	def, ok := s[key]
 	if !ok {
-		return nil, unknown(key)
+		return nil, s.unknown(key)
 	}
 	switch def.(type) {
 	case bool:
@@ -93,21 +120,21 @@ func parse(key, text string) (any, error) {
 		}
 		return nil, fmt.Errorf("%s takes a whole number", key)
 	}
-	c := choices[key[strings.LastIndex(key, ".")+1:]]
+	c := choices(key)
 	if len(c) > 0 && !slices.Contains(c, text) {
 		return nil, fmt.Errorf("%s takes %s", key, strings.Join(c, ", "))
 	}
 	return text, nil
 }
 
-func unknown(key string) error {
-	return fmt.Errorf("no setting %s; closest: %s", key, strings.Join(closest(key), " or "))
+func (s Schema) unknown(key string) error {
+	return fmt.Errorf("no setting %s; closest: %s", key, strings.Join(s.closest(key), " or "))
 }
 
 // closest gives the keys nearest to name: the keys that start or end with name as dotted parts, else the keys
 // with a dotted start (the whole key included) at the smallest edit distance.
-func closest(name string) []string {
-	keys := slices.Sorted(maps.Keys(defaults))
+func (s Schema) closest(name string) []string {
+	keys := slices.Sorted(maps.Keys(s))
 	var near []string
 	for _, k := range keys {
 		if strings.HasPrefix(k, name+".") || strings.HasSuffix(k, "."+name) {
@@ -170,7 +197,8 @@ func layers(x sio.IO, chat string) ([]layer, error) {
 }
 
 // read reads one layer. Its keys count only when the file is as `se config` wrote it (logged with its hash) or,
-// for the project layer, as committed at HEAD (C04).
+// for the project layer, as committed at HEAD (C04: a pull or a checkout is not flagged). Git is asked only when
+// the log does not name the file's hash, and then for that one file.
 func read(x sio.IO, scope, p string) (layer, error) {
 	l := layer{scope: scope, path: p, keys: map[string]string{}}
 	b, err := x.Files.Read(p)
@@ -187,17 +215,17 @@ func read(x sio.IO, scope, p string) (layer, error) {
 			return l, fmt.Errorf("%s: %w", p, err)
 		}
 	}
-	if len(keys) > 0 && learn.Logged(x, p) != learn.SHA256(b) && (scope != "project" || changed(x, p)) {
+	if len(keys) > 0 && learn.Logged(x, p) != learn.SHA256(b) && (scope != "project" || !committed(x, p, b)) {
 		return l, outside{p}
 	}
 	l.keys = keys
 	return l, nil
 }
 
-// changed says whether p differs from HEAD, or there is no HEAD to compare with.
-func changed(x sio.IO, p string) bool {
-	ch, err := x.Git.Changed("HEAD")
-	return err != nil || slices.Contains(ch, p)
+// committed says whether p is as committed at HEAD.
+func committed(x sio.IO, p string, b []byte) bool {
+	h, err := x.Git.Show("HEAD", p)
+	return err == nil && bytes.Equal(h, b)
 }
 
 // keysOf gives the keys of a settings file, the format line left out.
@@ -242,12 +270,12 @@ func settings(b []byte) map[string]string {
 
 // render writes the keys of a layer as a settings file (C41): the format line, then one dotted key per line. A
 // bool or an int is bare; any other value is a string.
-func render(keys map[string]string) []byte {
+func (s Schema) render(keys map[string]string) []byte {
 	var b strings.Builder
 	fmt.Fprintf(&b, "format = %q\n", settingsFormat)
 	for _, k := range slices.Sorted(maps.Keys(keys)) {
 		text := keys[k]
-		switch v, _ := parse(k, text); v.(type) {
+		switch v, _ := s.parse(k, text); v.(type) {
 		case bool, int:
 		default:
 			text = strconv.Quote(text)
@@ -259,7 +287,7 @@ func render(keys map[string]string) []byte {
 
 // ChatSettings lists the chat settings in force that differ from their defaults, as `key=value`, by key. A landing
 // names them in its merge commit (C18, F11).
-func ChatSettings(x sio.IO, chat string) ([]string, error) {
+func ChatSettings(x sio.IO, schema Schema, chat string) ([]string, error) {
 	p := chatPath(chat)
 	if p == "" {
 		return nil, nil
@@ -269,7 +297,7 @@ func ChatSettings(x sio.IO, chat string) ([]string, error) {
 		return nil, err
 	}
 	var out []string
-	for _, e := range entries([]layer{l}) {
+	for _, e := range schema.entries([]layer{l}) {
 		out = append(out, e.key+"="+e.text)
 	}
 	return out, nil

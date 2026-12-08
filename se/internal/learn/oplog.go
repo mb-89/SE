@@ -75,7 +75,7 @@ func logCall(x sio.IO, args json.RawMessage) (any, error) {
 }
 
 // Settings are the settings E9 reads, with their defaults (C04).
-var Settings = map[string]any{"learn.retro_every": 20}
+func Settings() map[string]any { return map[string]any{"learn.retro_every": 20} }
 
 // Hash is the detail that logs a file SE wrote with the file's hash (C04): "<path> sha256=<hex>".
 func Hash(p string, data []byte) string { return p + " sha256=" + SHA256(data) }

@@ -86,3 +86,15 @@ func TestReplaced(t *testing.T) {
 		}
 	}
 }
+
+// Finding 23 of the wave 1 review: the map of replaced commands is data (replaced.json), and each step has its
+// manual setting.
+func TestReplacedIsData(t *testing.T) {
+	steps := replaced()
+	if len(steps) == 0 || steps[0].ID == "" || len(steps[0].Words) == 0 || steps[0].Tool == "" {
+		t.Fatalf("%+v", steps)
+	}
+	if Settings()["step."+steps[0].ID+".manual"] != manualDefault {
+		t.Fatalf("%v", Settings())
+	}
+}

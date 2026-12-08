@@ -7,6 +7,7 @@ import (
 
 	"se/internal/api"
 	sio "se/internal/io"
+	"se/internal/state"
 )
 
 const (
@@ -25,7 +26,8 @@ type Results struct {
 	SkippedUnaffected int    `json:"skipped_unaffected"`
 }
 
-// ResultsFor gives the results of the tree, kept in `.se/results/<tree>.json` (C41 results/1).
+// ResultsFor gives the results of the tree, kept in `.se/results/<tree>.json` (C41 results/1). A newer major is
+// refused (state.Newer); an older major, or a file with no format line, is read as it is.
 func ResultsFor(f sio.Files, tree string) (Results, error) {
 	p := resultsDir + tree + ".json"
 	b, err := f.Read(p)
@@ -39,8 +41,10 @@ func ResultsFor(f sio.Files, tree string) (Results, error) {
 	if err := json.Unmarshal(b, &r); err != nil {
 		return Results{}, fmt.Errorf("%s: %w", p, err)
 	}
-	if r.Format != resultsFormat {
-		return Results{}, fmt.Errorf("%s is %s, not %s", p, r.Format, resultsFormat)
+	if r.Format != "" {
+		if err := state.CheckFormat(r.Format, resultsFormat); err != nil {
+			return Results{}, fmt.Errorf("%s: %w", p, err)
+		}
 	}
 	return r, nil
 }
