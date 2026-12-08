@@ -5,21 +5,51 @@
   "text": "se land  ->  \"landed a1b2c3 on main: checks 0 error, tests 34/34 (selected), no error finding\"",
   "level": "contract",
   "reqs": [
-   "F26"
+   "C7"
   ],
   "needs": [
-   "E8"
+   "E8",
+   "E2",
+   "E4",
+   "E6",
+   "E7",
+   "E9"
   ],
   "kind": "cli",
-  "wave": null,
-  "setup": [],
-  "run": "se land",
+  "wave": 1,
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git checkout -q -b work"
+   },
+   {
+    "file": {
+     "path": "notes/a.md",
+     "text": "A note.\n"
+    }
+   },
+   {
+    "commit": "work: add a note"
+   }
+  ],
+  "run": {
+   "cmd": "se land"
+  },
   "want": {
+   "exit": 0,
    "stdout_contains": [
-    "landed a1b2c3 on main: checks 0 error, tests 34/34 (selected), no error finding"
+    "landed ",
+    " on main: checks 0 error",
+    "no error finding"
+   ],
+   "git_log_contains": [
+    "SE-Landing: "
    ]
   },
-  "status": "draft"
+  "status": "ready",
+  "note": "No remote and no CI exist in the fixture, so every gate check runs locally (C7). The commit id and the test counts are not checked: the fixture has no tests. git_log_contains reads HEAD; assumes HEAD shows the landing commit after se land."
  },
  {
   "id": "C18.u2",
@@ -37,7 +67,7 @@
    "E7"
   ],
   "kind": "cli",
-  "wave": null,
+  "wave": 3,
   "setup": [
    {
     "se_project": {}
@@ -103,7 +133,7 @@
    "E7"
   ],
   "kind": "cli",
-  "wave": null,
+  "wave": 3,
   "setup": [
    {
     "se_project": {}
@@ -149,7 +179,7 @@
    "E7"
   ],
   "kind": "cli",
-  "wave": null,
+  "wave": 3,
   "setup": [
    {
     "se_project": {}
@@ -213,7 +243,7 @@
    "E7"
   ],
   "kind": "cli",
-  "wave": null,
+  "wave": 3,
   "setup": [
    {
     "se_project": {}
@@ -278,7 +308,7 @@
    "E4"
   ],
   "kind": "hook",
-  "wave": null,
+  "wave": 3,
   "setup": [
    {
     "se_project": {}

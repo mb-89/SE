@@ -12,7 +12,7 @@
    "E2"
   ],
   "kind": "api",
-  "wave": null,
+  "wave": 3,
   "setup": [
    {
     "se_project": {}
@@ -53,7 +53,7 @@
    "E2"
   ],
   "kind": "api",
-  "wave": null,
+  "wave": 3,
   "setup": [
    {
     "se_project": {}

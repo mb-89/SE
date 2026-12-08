@@ -13,7 +13,7 @@
    "E4"
   ],
   "kind": "hook",
-  "wave": null,
+  "wave": 4,
   "setup": [
    {
     "se_project": {}
@@ -54,7 +54,7 @@
    "E4"
   ],
   "kind": "hook",
-  "wave": null,
+  "wave": 4,
   "setup": [
    {
     "repo": "main"
@@ -96,7 +96,7 @@
    "E4"
   ],
   "kind": "hook",
-  "wave": null,
+  "wave": 4,
   "setup": [
    {
     "repo": "main"
@@ -135,7 +135,7 @@
    "E4"
   ],
   "kind": "hook",
-  "wave": null,
+  "wave": 4,
   "setup": [
    {
     "se_project": {}
@@ -176,7 +176,7 @@
    "E4"
   ],
   "kind": "hook",
-  "wave": null,
+  "wave": 4,
   "setup": [
    {
     "se_project": {}
@@ -217,7 +217,7 @@
    "E4"
   ],
   "kind": "hook",
-  "wave": null,
+  "wave": 4,
   "setup": [
    {
     "se_project": {}
@@ -256,11 +256,12 @@
    "E6"
   ],
   "kind": "api",
-  "wave": null,
+  "wave": 5,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "underspecified: the prose rules are not fixed (the Vale styles and the word rules), and the runner cannot teach Vale's answer in memory. Demonstration (F32): a person changes a document that breaks each rule and checks a warning finding for each, made in the background."
  },
  {
   "id": "E6.b8",
@@ -268,27 +269,62 @@
   "text": "an error or critical finding open -> landing refused (C18); warnings are read only at release",
   "level": "element",
   "reqs": [
-   "F10",
-   "F14",
-   "F28",
-   "F31",
-   "F32",
-   "F38",
-   "F8",
-   "Q16",
-   "Q2",
-   "Q3",
-   "Q5"
+   "F26"
   ],
   "needs": [
-   "E6"
+   "E8",
+   "E2",
+   "E4",
+   "E6",
+   "E7"
   ],
-  "kind": "api",
-  "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "kind": "cli",
+  "wave": 4,
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git checkout -q -b work"
+   },
+   {
+    "file": {
+     "path": "notes/a.md",
+     "text": "A note.\n"
+    }
+   },
+   {
+    "commit": "work: add a note"
+   },
+   {
+    "file": {
+     "path": "ch6/contracts.json",
+     "text": "{\n \"contracts\": {\n  \"C12\": {\n   \"name\": \"Machine performance factor\",\n   \"owner\": \"E1 Installer\",\n   \"users\": [],\n   \"uses\": [],\n   \"errors\": []\n  }\n }\n}\n"
+    }
+   },
+   {
+    "commit": "work: contracts"
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "cmd": "se check ch6/contracts.json"
+    },
+    {
+     "cmd": "se land"
+    }
+   ]
+  },
+  "want": {
+   "exit": 2,
+   "stderr_contains": [
+    "se: refused: ",
+    "des-004"
+   ]
+  },
+  "status": "ready",
+  "note": "The error finding is open when the landing starts. The warning half is E8.b5. Assumes des-004 flags a contract with an empty users list, as the C17 example shows (\"C12 has no users\")."
  },
  {
   "id": "E6.b9",
@@ -300,14 +336,45 @@
    "F29"
   ],
   "needs": [
-   "E6"
+   "E6",
+   "E2",
+   "E4"
   ],
-  "kind": "cli",
-  "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "kind": "hook",
+  "wave": 4,
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "chat": {
+     "id": "c1",
+     "set": {
+      "step.test.manual": "allow"
+     }
+    }
+   }
+  ],
+  "run": {
+   "hook": "PreToolUse",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Bash",
+    "tool_input": {
+     "command": "pytest -q"
+    },
+    "tool_use_id": "toolu_test"
+   }
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "se test"
+   ]
+  },
+  "status": "ready",
+  "note": "The allow half: the call runs, and the warning names the tool. Assumes the values allow and refuse for step.<id>.manual, and the warning to the agent on stdout (additional context, C43 use 4). The refuse half is C29.u5."
  },
  {
   "id": "E6.b10",
@@ -318,42 +385,110 @@
    "F11"
   ],
   "needs": [
-   "E6"
+   "E6",
+   "E2",
+   "E4"
   ],
-  "kind": "api",
-  "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "kind": "cli",
+  "wave": 4,
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "ch6/contracts.json",
+     "text": "{\n \"contracts\": {\n  \"C12\": {\n   \"name\": \"Machine performance factor\",\n   \"owner\": \"E1 Installer\",\n   \"users\": [],\n   \"uses\": [],\n   \"errors\": []\n  }\n }\n}\n"
+    }
+   },
+   {
+    "chat": {
+     "id": "c1",
+     "set": {
+      "rule.all.on": false
+     }
+    }
+   }
+  ],
+  "run": {
+   "cmd": "se check ch6/contracts.json"
+  },
+  "want": {
+   "exit": 0,
+   "stdout_not_contains": [
+    "des-004"
+   ]
+  },
+  "status": "ready",
+  "note": "The file breaks des-004, but every rule is off in this chat. \"Logged once\" is not checked: the chat step already writes the log line of the setting. Assumes des-004 flags a contract with an empty users list, as the C17 example shows."
  },
  {
   "id": "E6.b11",
   "source": "E6 behaviour 11",
   "text": "each refusal -> logged with its rule (the retro counts false refusals)",
   "level": "element",
-  "reqs": [
-   "F10",
-   "F14",
-   "F28",
-   "F31",
-   "F32",
-   "F38",
-   "F8",
-   "Q16",
-   "Q2",
-   "Q3",
-   "Q5"
-  ],
+  "reqs": [],
   "needs": [
-   "E6"
+   "E8",
+   "E2",
+   "E4",
+   "E6",
+   "E7",
+   "E9"
   ],
-  "kind": "api",
-  "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "kind": "cli",
+  "wave": 4,
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git checkout -q -b work"
+   },
+   {
+    "file": {
+     "path": "notes/a.md",
+     "text": "A note.\n"
+    }
+   },
+   {
+    "commit": "work: add a note"
+   },
+   {
+    "file": {
+     "path": "x/y.py",
+     "text": "def f():\n    return 1\n"
+    }
+   },
+   {
+    "commit": "work: add x/y.py"
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "call": "E6.report_finding",
+     "args": {
+      "rule": "tst-002",
+      "path": "x/y.py",
+      "line": 12,
+      "severity": "error",
+      "remedy": "add a test for f"
+     }
+    },
+    {
+     "cmd": "se land"
+    }
+   ]
+  },
+  "want": {
+   "exit": 2,
+   "files": {
+    ".se/op.log": "tst-002"
+   }
+  },
+  "status": "ready",
+  "note": "A landing refused by an open finding of rule tst-002; the op log line names the rule. Guard refusals have no rule id yet (C29.u7)."
  },
  {
   "id": "E6.b12",
@@ -369,7 +504,7 @@
    "E4"
   ],
   "kind": "cli",
-  "wave": null,
+  "wave": 4,
   "setup": [
    {
     "se_project": {}
@@ -413,10 +548,11 @@
    "E6"
   ],
   "kind": "api",
-  "wave": null,
+  "wave": 5,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "underspecified: where E6 reads a project's block lists (prose in the contract notes) and which code folder is each module's (as E10.b8). Then the case is a Go file outside internal/io/files that calls os.ReadFile, and se check reports an error naming the files module."
  }
 ]

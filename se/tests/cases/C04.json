@@ -14,7 +14,7 @@
    "E6"
   ],
   "kind": "api",
-  "wave": null,
+  "wave": 1,
   "setup": [
    {
     "se_project": {}
@@ -58,7 +58,7 @@
    "E5"
   ],
   "kind": "api",
-  "wave": null,
+  "wave": 1,
   "setup": [
    {
     "se_project": {}
@@ -85,25 +85,50 @@
   "text": "se config show  ->  \"rule.tst-002.level = warning (chat; default error); learn.retro_every = 10 (project; default 20)\"",
   "level": "contract",
   "reqs": [
-   "F11",
-   "F28",
-   "F30",
    "F35",
-   "Q9"
+   "F36"
   ],
   "needs": [
-   "E2"
+   "E2",
+   "E4",
+   "E6",
+   "E9"
   ],
   "kind": "cli",
-  "wave": null,
-  "setup": [],
-  "run": "se config show",
+  "wave": 1,
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "se.toml",
+     "text": "format = \"settings/1\"\nlearn.retro_every = 10\n"
+    }
+   },
+   {
+    "commit": "project settings"
+   },
+   {
+    "chat": {
+     "id": "c1",
+     "set": {
+      "rule.tst-002.level": "warning"
+     }
+    }
+   }
+  ],
+  "run": {
+   "cmd": "se config show"
+  },
   "want": {
    "stdout_contains": [
-    "rule.tst-002.level = warning (chat; default error); learn.retro_every = 10 (project; default 20)"
+    "rule.tst-002.level = warning (chat; default error)",
+    "learn.retro_every = 10 (project; default 20)"
    ]
   },
-  "status": "draft"
+  "status": "ready",
+  "note": "The chat layer comes from the chat step (as /se-config leaves it); the project layer is a committed se.toml (not flagged by C04 error 4). The two settings are checked as two fragments: the separator between them is not fixed."
  },
  {
   "id": "C04.u4",
@@ -119,7 +144,7 @@
    "E6"
   ],
   "kind": "api",
-  "wave": null,
+  "wave": 1,
   "setup": [
    {
     "se_project": {}
@@ -162,7 +187,7 @@
    "E6"
   ],
   "kind": "api",
-  "wave": null,
+  "wave": 2,
   "setup": [
    {
     "se_project": {}
@@ -193,7 +218,7 @@
    "E4"
   ],
   "kind": "hook",
-  "wave": null,
+  "wave": 1,
   "setup": [
    {
     "se_project": {}
@@ -237,7 +262,7 @@
    "E4"
   ],
   "kind": "hook",
-  "wave": null,
+  "wave": 2,
   "setup": [
    {
     "se_project": {}
@@ -282,7 +307,7 @@
    "E9"
   ],
   "kind": "api",
-  "wave": null,
+  "wave": 2,
   "setup": [
    {
     "se_project": {}
@@ -333,7 +358,7 @@
    "E2"
   ],
   "kind": "prompt",
-  "wave": null,
+  "wave": 5,
   "setup": [],
   "run": null,
   "want": {},

@@ -12,7 +12,7 @@
    "E3"
   ],
   "kind": "prompt",
-  "wave": null,
+  "wave": 5,
   "setup": [],
   "run": null,
   "want": {},
@@ -31,7 +31,7 @@
    "E2"
   ],
   "kind": "prompt",
-  "wave": null,
+  "wave": 5,
   "setup": [],
   "run": null,
   "want": {},
@@ -51,7 +51,7 @@
    "E5"
   ],
   "kind": "prompt",
-  "wave": null,
+  "wave": 5,
   "setup": [],
   "run": null,
   "want": {},
@@ -71,7 +71,7 @@
    "E3"
   ],
   "kind": "prompt",
-  "wave": null,
+  "wave": 5,
   "setup": [],
   "run": null,
   "want": {},

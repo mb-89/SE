@@ -15,7 +15,7 @@
    "E6"
   ],
   "kind": "prompt",
-  "wave": null,
+  "wave": 5,
   "setup": [],
   "run": null,
   "want": {},
@@ -34,7 +34,7 @@
    "E3"
   ],
   "kind": "prompt",
-  "wave": null,
+  "wave": 5,
   "setup": [],
   "run": null,
   "want": {},
@@ -53,7 +53,7 @@
    "E3"
   ],
   "kind": "prompt",
-  "wave": null,
+  "wave": 5,
   "setup": [],
   "run": null,
   "want": {},
@@ -73,7 +73,7 @@
    "E6"
   ],
   "kind": "prompt",
-  "wave": null,
+  "wave": 5,
   "setup": [],
   "run": null,
   "want": {},
@@ -94,7 +94,7 @@
    "E4"
   ],
   "kind": "hook",
-  "wave": null,
+  "wave": 5,
   "setup": [
    {
     "se_project": {}

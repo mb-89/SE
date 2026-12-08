@@ -16,7 +16,7 @@
    "E9"
   ],
   "kind": "cli",
-  "wave": null,
+  "wave": 3,
   "setup": [
    {
     "se_project": {}
@@ -63,7 +63,7 @@
    "E9"
   ],
   "kind": "cli",
-  "wave": null,
+  "wave": 3,
   "setup": [
    {
     "se_project": {}

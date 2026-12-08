@@ -5,24 +5,69 @@
   "text": "a language with no selector -> none of its tests run at landing; a warning names it; the release suite runs them (C19, R4)",
   "level": "element",
   "reqs": [
-   "C6",
-   "C9",
-   "F27",
-   "F29",
-   "F30",
-   "F39",
-   "Q11",
-   "Q2"
+   "F29"
   ],
   "needs": [
+   "E8",
+   "E2",
+   "E4",
+   "E6",
    "E7"
   ],
-  "kind": "api",
-  "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "kind": "cli",
+  "wave": 4,
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "Cargo.toml",
+     "text": "[package]\nname = \"m\"\nversion = \"0.1.0\"\nedition = \"2021\"\n"
+    }
+   },
+   {
+    "file": {
+     "path": "src/lib.rs",
+     "text": "pub fn a() -> i32 { 1 }\n"
+    }
+   },
+   {
+    "file": {
+     "path": "tests/a.rs",
+     "text": "#[test]\nfn a() { assert_eq!(m::a(), 1); }\n"
+    }
+   },
+   {
+    "commit": "a Rust crate with one test"
+   },
+   {
+    "sh": "git checkout -q -b work"
+   },
+   {
+    "file": {
+     "path": "src/lib.rs",
+     "text": "/// Returns one.\npub fn a() -> i32 { 1 }\n"
+    }
+   },
+   {
+    "commit": "work: comment"
+   }
+  ],
+  "run": {
+   "cmd": "se land"
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "landed"
+   ],
+   "stderr_contains": [
+    "no selector for "
+   ]
+  },
+  "status": "ready",
+  "note": "Rust has no selector, so none of its tests run at landing and the landing goes on with a warning. That the release suite runs them is C32. Warning assumed on stderr: C43 gives no form for a warning."
  },
  {
   "id": "E7.a1",
@@ -36,7 +81,7 @@
    "E7"
   ],
   "kind": "cli",
-  "wave": null,
+  "wave": 5,
   "setup": [],
   "run": null,
   "want": {},
@@ -64,7 +109,7 @@
    "E9"
   ],
   "kind": "cli",
-  "wave": null,
+  "wave": 5,
   "setup": [],
   "run": null,
   "want": {},
@@ -85,7 +130,7 @@
    "E6"
   ],
   "kind": "cli",
-  "wave": null,
+  "wave": 5,
   "setup": [],
   "run": null,
   "want": {},
@@ -106,7 +151,7 @@
    "E2"
   ],
   "kind": "cli",
-  "wave": null,
+  "wave": 5,
   "setup": [],
   "run": null,
   "want": {},

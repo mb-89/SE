@@ -12,7 +12,7 @@
    "E4"
   ],
   "kind": "hook",
-  "wave": null,
+  "wave": 4,
   "setup": [
    {
     "se_project": {}
@@ -48,7 +48,7 @@
    "E3"
   ],
   "kind": "prompt",
-  "wave": null,
+  "wave": 5,
   "setup": [],
   "run": null,
   "want": {},
@@ -68,7 +68,7 @@
    "E4"
   ],
   "kind": "hook",
-  "wave": null,
+  "wave": 4,
   "setup": [
    {
     "se_project": {}
@@ -118,7 +118,7 @@
    "E4"
   ],
   "kind": "cli",
-  "wave": null,
+  "wave": 4,
   "setup": [
    {
     "se_project": {}
@@ -162,7 +162,7 @@
    "E4"
   ],
   "kind": "cli",
-  "wave": null,
+  "wave": 4,
   "setup": [
    {
     "repo": "main"
@@ -201,7 +201,7 @@
    "E4"
   ],
   "kind": "cli",
-  "wave": null,
+  "wave": 4,
   "setup": [
    {
     "se_project": {}
@@ -244,7 +244,7 @@
    "E6"
   ],
   "kind": "api",
-  "wave": null,
+  "wave": 4,
   "setup": [
    {
     "se_project": {}
@@ -296,7 +296,7 @@
    "E4"
   ],
   "kind": "cli",
-  "wave": null,
+  "wave": 4,
   "setup": [
    {
     "se_project": {}
@@ -333,7 +333,7 @@
    "E6"
   ],
   "kind": "api",
-  "wave": null,
+  "wave": 4,
   "setup": [
    {
     "se_project": {}
@@ -383,7 +383,7 @@
    "E9"
   ],
   "kind": "cli",
-  "wave": null,
+  "wave": 4,
   "setup": [
    {
     "se_project": {}
@@ -435,7 +435,7 @@
    "E9"
   ],
   "kind": "hook",
-  "wave": null,
+  "wave": 4,
   "setup": [
    {
     "se_project": {}
@@ -479,7 +479,7 @@
    "E2"
   ],
   "kind": "prompt",
-  "wave": null,
+  "wave": 5,
   "setup": [],
   "run": null,
   "want": {},
@@ -498,11 +498,12 @@
    "E2"
   ],
   "kind": "api",
-  "wave": null,
+  "wave": 5,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "underspecified: the handover note has no path or format (C41's table has no handover file), and the checkpoint message of a handover is not fixed. Then the case is a SessionEnd event with reason clear, and a handover file and its checkpoint commit."
  },
  {
   "id": "E2.b14",
@@ -513,18 +514,26 @@
    "F4"
   ],
   "needs": [
-   "E2"
+   "E2",
+   "E4"
   ],
   "kind": "cli",
-  "wave": null,
+  "wave": 4,
   "setup": [],
-  "run": "se new <name>",
+  "run": {
+   "cmd": "se new demo"
+  },
   "want": {
+   "files": {
+    "demo/se.toml": "settings/1",
+    "demo/.gitignore": ".se/"
+   },
    "stdout_contains": [
-    "a repository with `se.toml`, `.gitignore` (C41) and a first checkpoint (F4)"
+    "demo"
    ]
   },
-  "status": "draft"
+  "status": "ready",
+  "note": "Assumes se new <name> makes the folder <name> in the current folder. The first checkpoint is in demo's history, which git_log_contains cannot read (it reads the case folder)."
  },
  {
   "id": "E2.b15",
@@ -532,32 +541,18 @@
   "text": "`se` cannot run in a hook -> the call passes with a critical notice; landing and release refuse until SE runs (C25)",
   "level": "element",
   "reqs": [
-   "F1",
-   "F11",
-   "F12",
-   "F13",
-   "F14",
-   "F19",
-   "F2",
-   "F35",
-   "F36",
-   "F37",
-   "F4",
-   "F5",
-   "F6",
-   "F7",
-   "Q2",
-   "Q3"
+   "F10"
   ],
   "needs": [
    "E2"
   ],
   "kind": "hook",
-  "wave": null,
+  "wave": 5,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Demonstration with a real harness, as C25.u2: the hook script is not `se`. A person makes se missing and checks a tool call passes with a critical notice, and se land and se release are refused until se runs."
  },
  {
   "id": "E2.b16",
@@ -565,31 +560,40 @@
   "text": "a stored file in a newer format -> refused with the remedy (C41)",
   "level": "element",
   "reqs": [
-   "F1",
-   "F11",
-   "F12",
-   "F13",
-   "F14",
-   "F19",
-   "F2",
-   "F35",
-   "F36",
-   "F37",
-   "F4",
-   "F5",
-   "F6",
-   "F7",
-   "Q2",
-   "Q3"
+   "Q5"
   ],
   "needs": [
-   "E2"
+   "E2",
+   "E4"
   ],
-  "kind": "api",
-  "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "kind": "cli",
+  "wave": 4,
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "se.toml",
+     "text": "format = \"settings/2\"\n"
+    }
+   },
+   {
+    "commit": "settings from a newer SE"
+   }
+  ],
+  "run": {
+   "cmd": "se config show"
+  },
+  "want": {
+   "exit": 2,
+   "stderr_contains": [
+    "se: refused: ",
+    "settings/2 is newer than this SE reads",
+    "RUNME --upgrade"
+   ]
+  },
+  "status": "ready",
+  "note": "A committed se.toml from a newer SE. Text after C41 use 2, in the C43 form."
  }
 ]

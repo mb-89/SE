@@ -13,7 +13,7 @@
    "E7"
   ],
   "kind": "cli",
-  "wave": null,
+  "wave": 4,
   "setup": [
    {
     "se_project": {}
@@ -57,7 +57,7 @@
    "E7"
   ],
   "kind": "cli",
-  "wave": null,
+  "wave": 4,
   "setup": [
    {
     "se_project": {}
@@ -110,7 +110,7 @@
    "E7"
   ],
   "kind": "cli",
-  "wave": null,
+  "wave": 4,
   "setup": [
    {
     "se_project": {}
@@ -186,11 +186,12 @@
    "E8"
   ],
   "kind": "api",
-  "wave": null,
+  "wave": 5,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "underspecified: no rule is fixed well enough to build a finding that only the merged tree has (des-004 is known from one example, and it looks at one contract). A merge that breaks a test is E8.b3."
  },
  {
   "id": "E8.b5",
@@ -198,22 +199,68 @@
   "text": "open warnings only -> landed (warnings are read at release)",
   "level": "element",
   "reqs": [
-   "C7",
-   "F15",
-   "F16",
-   "F26",
-   "Q2",
-   "Q9"
+   "F26"
   ],
   "needs": [
-   "E8"
+   "E8",
+   "E2",
+   "E4",
+   "E6",
+   "E7"
   ],
-  "kind": "api",
-  "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "kind": "cli",
+  "wave": 4,
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git checkout -q -b work"
+   },
+   {
+    "file": {
+     "path": "notes/a.md",
+     "text": "A note.\n"
+    }
+   },
+   {
+    "commit": "work: add a note"
+   },
+   {
+    "file": {
+     "path": "README.md",
+     "text": "Readme.\n"
+    }
+   },
+   {
+    "commit": "work: readme"
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "call": "E6.report_finding",
+     "args": {
+      "rule": "doc-003",
+      "path": "README.md",
+      "line": 1,
+      "severity": "warning",
+      "remedy": "put the main point first"
+     }
+    },
+    {
+     "cmd": "se land"
+    }
+   ]
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "landed"
+   ]
+  },
+  "status": "ready",
+  "note": "An open warning does not block a landing (CR-4 I-1); a release reads it (C32.e1)."
  },
  {
   "id": "E8.b6",
@@ -229,7 +276,7 @@
    "E7"
   ],
   "kind": "cli",
-  "wave": null,
+  "wave": 4,
   "setup": [
    {
     "se_project": {}
@@ -296,7 +343,7 @@
    "E4"
   ],
   "kind": "cli",
-  "wave": null,
+  "wave": 4,
   "setup": [
    {
     "repo": "main"
@@ -342,7 +389,7 @@
    "E9"
   ],
   "kind": "cli",
-  "wave": null,
+  "wave": 4,
   "setup": [
    {
     "se_project": {}
@@ -396,7 +443,7 @@
    "E9"
   ],
   "kind": "cli",
-  "wave": null,
+  "wave": 4,
   "setup": [
    {
     "se_project": {}
@@ -464,7 +511,7 @@
    "E7"
   ],
   "kind": "cli",
-  "wave": null,
+  "wave": 4,
   "setup": [
    {
     "se_project": {}

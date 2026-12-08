@@ -9,7 +9,7 @@
    "E2"
   ],
   "kind": "api",
-  "wave": null,
+  "wave": 5,
   "setup": [],
   "run": null,
   "want": {},
@@ -29,7 +29,7 @@
    "E4"
   ],
   "kind": "cli",
-  "wave": null,
+  "wave": 1,
   "setup": [
    {
     "se_project": {}
@@ -77,7 +77,7 @@
    "E4"
   ],
   "kind": "cli",
-  "wave": null,
+  "wave": 2,
   "setup": [
    {
     "se_project": {}
@@ -116,7 +116,7 @@
    "E4"
   ],
   "kind": "cli",
-  "wave": null,
+  "wave": 2,
   "setup": [
    {
     "repo": "main"
@@ -150,7 +150,7 @@
    "E4"
   ],
   "kind": "cli",
-  "wave": null,
+  "wave": 2,
   "setup": [
    {
     "se_project": {}

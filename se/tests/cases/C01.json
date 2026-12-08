@@ -12,7 +12,7 @@
    "E4"
   ],
   "kind": "cli",
-  "wave": null,
+  "wave": 5,
   "setup": [],
   "run": null,
   "want": {},
@@ -29,7 +29,7 @@
    "E1"
   ],
   "kind": "api",
-  "wave": null,
+  "wave": 5,
   "setup": [],
   "run": null,
   "want": {},
@@ -47,7 +47,7 @@
    "E4"
   ],
   "kind": "cli",
-  "wave": null,
+  "wave": 5,
   "setup": [],
   "run": null,
   "want": {},

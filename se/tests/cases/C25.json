@@ -8,14 +8,43 @@
    "F6"
   ],
   "needs": [
-   "E2"
+   "E2",
+   "E4",
+   "E9"
   ],
   "kind": "hook",
-  "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "wave": 3,
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "ch6/goals.md",
+     "text": "# Goals\n"
+    }
+   },
+   {
+    "commit": "kickoff\n\nSE-Step: kickoff\nSE-Version: 7.2.0"
+   }
+  ],
+  "run": {
+   "hook": "SessionStart",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "SessionStart",
+    "source": "startup"
+   }
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "kickoff",
+    "6.1"
+   ]
+  },
+  "status": "ready",
+  "note": "Assumes the process model of the E2 evidence sketch (kickoff, then 6.1 that owns ch6/contracts.json). Text not fixed by the contract: the case checks a fragment. The 5 s budget is timed in the suite, not here. The log line (SE version, harness name and version) is not checked: its form is not fixed, and the recorded events carry no harness version."
  },
  {
   "id": "C25.u2",
@@ -23,17 +52,18 @@
   "text": "`se` cannot run in a hook (missing, crashed, timed out) -> the hook script lets the call pass and prints a critical notice; only the landing and the release refuse while SE is down (fail closed there only)",
   "level": "contract",
   "reqs": [
-   "F6"
+   "F10"
   ],
   "needs": [
    "E2"
   ],
   "kind": "hook",
-  "wave": null,
+  "wave": 5,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Demonstration with a real harness: the hook script is the harness's command, not `se`, and the runner only runs `se`. A person makes se missing, crashing and slow in turn, and checks each tool call passes with a critical notice, and that a landing and a release are refused until se runs again."
  },
  {
   "id": "C25.e1",
@@ -44,13 +74,27 @@
    "F6"
   ],
   "needs": [
-   "E2"
+   "E3",
+   "E2",
+   "E4"
   ],
   "kind": "cli",
-  "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "wave": 3,
+  "setup": [
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "cmd": "se house-rules",
+   "stdin": "y\n"
+  },
+  "want": {
+   "files": {
+    "AGENTS.md": "Run `se state` first in each session"
+   }
+  },
+  "status": "ready",
+  "note": "C14 and E3 fix the line in AGENTS.md. The person confirms with y. The house rules around it are a model's work (C14.u1 eval); the case checks only the fixed line."
  }
 ]

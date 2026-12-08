@@ -13,7 +13,7 @@
    "E4"
   ],
   "kind": "cli",
-  "wave": null,
+  "wave": 3,
   "setup": [
    {
     "se_project": {}
@@ -82,7 +82,7 @@
    "E4"
   ],
   "kind": "cli",
-  "wave": null,
+  "wave": 3,
   "setup": [
    {
     "se_project": {}
@@ -144,7 +144,7 @@
    "E7"
   ],
   "kind": "api",
-  "wave": null,
+  "wave": 5,
   "setup": [],
   "run": null,
   "want": {},
@@ -160,13 +160,58 @@
    "F29"
   ],
   "needs": [
-   "E7"
+   "E7",
+   "E2",
+   "E4"
   ],
-  "kind": "api",
-  "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "kind": "cli",
+  "wave": 3,
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "Cargo.toml",
+     "text": "[package]\nname = \"m\"\nversion = \"0.1.0\"\nedition = \"2021\"\n"
+    }
+   },
+   {
+    "file": {
+     "path": "src/lib.rs",
+     "text": "pub fn a() -> i32 { 1 }\n"
+    }
+   },
+   {
+    "file": {
+     "path": "tests/a.rs",
+     "text": "#[test]\nfn a() { assert_eq!(m::a(), 1); }\n"
+    }
+   },
+   {
+    "commit": "a Rust crate with one test"
+   },
+   {
+    "file": {
+     "path": "src/lib.rs",
+     "text": "/// Returns one.\npub fn a() -> i32 { 1 }\n"
+    }
+   }
+  ],
+  "run": {
+   "cmd": "se test"
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "0 selected"
+   ],
+   "stderr_contains": [
+    "no selector for ",
+    ": its tests run in the release suite"
+   ]
+  },
+  "status": "ready",
+  "note": "Rust has no selector (C19 standard: testmon, Go, Jest), so its test is not affected and SE does not run cargo (not on the program list, C38). The language name in the warning is not fixed: the case checks the two fixed parts. Warning assumed on stderr: C43 gives no form for a warning."
  }
 ]

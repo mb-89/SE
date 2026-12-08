@@ -15,7 +15,7 @@
    "E9"
   ],
   "kind": "prompt",
-  "wave": null,
+  "wave": 1,
   "setup": [
    {
     "se_project": {}
@@ -45,19 +45,41 @@
   "text": "In the chat: /se-config set rule.doc-003.on false --project --reason \"half-built\"  ->  \"set for the project; committed; logged\"",
   "level": "contract",
   "reqs": [
-   "F11",
-   "F12",
-   "F36"
+   "F11"
   ],
   "needs": [
-   "E2"
+   "E2",
+   "E4",
+   "E6",
+   "E9"
   ],
-  "kind": "api",
-  "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "kind": "prompt",
+  "wave": 1,
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "chat": "c1"
+   }
+  ],
+  "run": {
+   "prompt": "/se-config set rule.doc-003.on false --project --reason \"half-built\""
+  },
+  "want": {
+   "stdout_contains": [
+    "set for the project; committed; logged"
+   ],
+   "files": {
+    "se.toml": "doc-003",
+    ".se/op.log": "doc-003"
+   },
+   "git_log_contains": [
+    "half-built"
+   ]
+  },
+  "status": "ready",
+  "note": "The TOML form of the key (dotted key or table) and the commit form of who and when are not fixed: the case checks the rule id and the reason."
  },
  {
   "id": "C33.u3",
@@ -74,7 +96,7 @@
    "E9"
   ],
   "kind": "prompt",
-  "wave": null,
+  "wave": 1,
   "setup": [
    {
     "se_project": {}
@@ -117,19 +139,48 @@
   "text": "Session start  ->  \"project settings changed: rule.doc-003.on = false (since 3 Dec, by the person: reason ...)\"",
   "level": "contract",
   "reqs": [
-   "F11",
-   "F12",
    "F36"
   ],
   "needs": [
-   "E2"
+   "E2",
+   "E4",
+   "E6",
+   "E9"
   ],
-  "kind": "api",
-  "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "kind": "hook",
+  "wave": 1,
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "chat": "c1"
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "prompt": "/se-config set rule.doc-003.on false --project --reason \"half-built\""
+    },
+    {
+     "hook": "SessionStart",
+     "event": {
+      "session_id": "c1",
+      "hook_event_name": "SessionStart",
+      "source": "startup"
+     }
+    }
+   ]
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "project settings changed: rule.doc-003.on = false",
+    "half-built"
+   ]
+  },
+  "status": "ready",
+  "note": "The date and the person in the line are not checked."
  },
  {
   "id": "C33.e1",
@@ -144,7 +195,7 @@
    "E4"
   ],
   "kind": "cli",
-  "wave": null,
+  "wave": 3,
   "setup": [
    {
     "se_project": {}
@@ -177,7 +228,7 @@
    "E6"
   ],
   "kind": "prompt",
-  "wave": null,
+  "wave": 3,
   "setup": [
    {
     "se_project": {}
