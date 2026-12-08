@@ -12,6 +12,8 @@ import (
 	"se/internal/checks"
 	"se/internal/cli"
 	"se/internal/delegate"
+	"se/internal/guidance"
+	"se/internal/install"
 	sio "se/internal/io"
 	"se/internal/land"
 	"se/internal/learn"
@@ -23,14 +25,16 @@ type command func(x sio.IO, args []string, stdin io.Reader) cli.Answer
 
 // commands are the commands of the contracts (C28) and the element that answers each. nil: not built yet.
 var commands = map[string]command{
-	"--list": nil, "bench": nil, "change": nil, "correct": nil, "decide": nil,
-	"explain": nil, "findings": nil, "house-rules": nil, "install": nil, "mcp": nil, "new": nil,
+	"--list": nil, "bench": nil, "change": nil, "correct": nil,
+	"explain": nil, "findings": nil, "house-rules": nil, "mcp": nil, "new": nil,
 	"raid": nil, "release": nil, "retro": nil, "state": nil, "step": nil, "trace": nil, "upgrade": nil,
 	"version":    nil,
 	"check":      func(x sio.IO, args []string, _ io.Reader) cli.Answer { return checks.Check(x, args) },
 	"checkpoint": func(x sio.IO, args []string, _ io.Reader) cli.Answer { return state.Checkpoint(x, args) },
 	"config":     func(x sio.IO, args []string, _ io.Reader) cli.Answer { return state.Config(x, args) },
+	"decide":     func(x sio.IO, args []string, _ io.Reader) cli.Answer { return guidance.Decide(x, args) },
 	"hook":       hook,
+	"install":    func(x sio.IO, args []string, _ io.Reader) cli.Answer { return install.Install(x, args) },
 	"land":       func(x sio.IO, args []string, _ io.Reader) cli.Answer { return land.Land(x, args) },
 	"mode":       func(x sio.IO, _ []string, _ io.Reader) cli.Answer { return cli.Result(state.Mode(x.Files)) },
 	"test":       func(x sio.IO, args []string, _ io.Reader) cli.Answer { return testsel.Test(x, args) },
