@@ -139,3 +139,31 @@ func TestStartNamesTheChat(t *testing.T) {
 		t.Fatalf("the agent's set: %+v", a)
 	}
 }
+
+// Finding 21 of the wave 2 review (C43, F33): an unknown key is refused with the closest keys; the remedy gives a
+// whole command only when one reading is certain (one closest key that takes the value).
+func TestUnknownKeyClosest(t *testing.T) {
+	x, _, _ := project(t, "work")
+	for args, want := range map[string]string{
+		"learn.retro_evry 5":      "/se-config set learn.retro_every 5",
+		"rule.tst-002.levl loud":  "use rule.tst-002.level",
+		"rule.doc-003.of 1":       "use rule.doc-003.on",
+		"learn.retro_every.x yes": "use learn.retro_every",
+	} {
+		a := Config(x, schema, append([]string{"set"}, strings.Fields(args)...))
+		if a.Kind != cli.Refusal || a.Note.Remedy != want {
+			t.Errorf("%s: %+v", args, a)
+		}
+	}
+}
+
+// Finding 20 of the wave 2 review (C25 use 1): the session start logs the SE version and the harness name and
+// version.
+func TestStartLogsTheHarnessVersion(t *testing.T) {
+	x, tree, _ := project(t, "work")
+	x.Env = map[string]string{"CLAUDE_CODE_VERSION": "2.1.3"}
+	Start(x, schema, sio.Event{Chat: "c1", Dialect: "claude", Kind: "session-start"})
+	if b, _ := tree.Read(".se/op.log"); !strings.Contains(string(b), "harness=claude\tharness_version=2.1.3") {
+		t.Fatalf("op log %q", b)
+	}
+}

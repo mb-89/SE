@@ -151,6 +151,9 @@ func spawnDepth(env map[string]string) (int, string) {
 	return 1, depthVar
 }
 
+// versionVar names the Claude Code version in the environment Claude Code gives its hooks and shell calls.
+const versionVar = "CLAUDE_CODE_VERSION"
+
 // configVar names the folder of Claude Code's own files when it is not ~/.claude.
 const configVar = "CLAUDE_CONFIG_DIR"
 
@@ -202,6 +205,8 @@ func (Real) SetCaller(chat string, env map[string]string) error {
 func (Real) SpawnDepth(env map[string]string) (int, string) {
 	return spawnDepth(env)
 }
+
+func (Real) Version(env map[string]string) string { return env[versionVar] }
 
 func (r Real) Transcript(chat string) ([]string, error) {
 	for _, d := range r.folders("") {
@@ -351,6 +356,7 @@ func (f *Fake) SetCaller(chat string, env map[string]string) error {
 	})
 }
 func (f *Fake) SpawnDepth(env map[string]string) (int, string) { return spawnDepth(env) }
+func (f *Fake) Version(env map[string]string) string           { return env[versionVar] }
 
 func (f *Fake) Transcript(chat string) ([]string, error) {
 	t, ok := f.Chats[chat]

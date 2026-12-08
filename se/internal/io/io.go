@@ -159,6 +159,8 @@ type Harness interface {
 	SetCaller(chat string, env map[string]string) error
 	// SpawnDepth gives the subagent spawn depth in force under env, with the harness setting that sets it.
 	SpawnDepth(env map[string]string) (depth int, setting string)
+	// Version gives the version of the harness that runs SE under env, or "" when the harness does not say (C25).
+	Version(env map[string]string) string
 }
 
 // Clock (C40).
