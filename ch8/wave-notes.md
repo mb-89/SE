@@ -14,3 +14,12 @@
 - C21.e2 is skipped in real mode: the machine has `claude` on PATH, so a harness is found. The real runner should give the spawned `se` a PATH the case controls (test defect, chapter 7 runner).
 - E5 depth check: when `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH` is not set, the order goes through. The harness default decides whether that is right; C20 should say what an unset value means.
 - `se decide` writes the file and does not commit; the step tags wait for C25.
+
+## Wave 2
+- C36 and C37 gain `Files.In(dir)` and `Git.New(dir)` for `se new` (C41.u3). Change request: add the uses.
+- E2 owns `.gitignore` (C41 use 3); designs.json does not list it. Change request on E2's owned paths.
+- C05 has no way to close a finding; the worker built `E6.resolve_finding`. Change request: add the use to C05.
+- No contract names the rule ids se-003 (op log not written) and se-004 (settings layer changed outside se config).
+- C06 error 1: the "since <time>" is kept in a critical finding. Say so in C06.
+- Each CLI command logs one line (E4); hooks are not logged per call; `se config set` from the CLI writes two lines.
+- fix-C: se.toml is compared with HEAD whenever the op log does not confirm its hash (C04 error 4). `api.Registry` is still filled by init; results/1 stores only totals.
