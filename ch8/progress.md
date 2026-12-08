@@ -275,3 +275,29 @@
 - Next worker: the project folder name ignores Claude Code's shortening of very long paths and symbolic links (git
   gives the real path). A gap lets an unlogged chat-file change through once, at the first read after the repair.
   The guard reads settings targets only; other targets of the writers still answer not built.
+
+## fix-F (wave 3: review w2 findings 10, 11, 12, 14, 16, 17, 20, 21, 22; CR-6 E3 se-001 severity)
+- Built: reads stay reads (16): `state.Read`, `state.ReadStatus` and `learn.Log` write no finding; they give
+  `api.Finding` values (no severity = close), the command adds them to its answer (`cli.Answer.Report`) and app
+  applies them with `checks.Apply` (one locked change, and no lock or write when nothing changes). A layer read after
+  an op-log gap gives its hash for the command's log line (`Layers.Logs`). `state.Peek` is gone. One op-log line
+  per command (22): a command that logs its own line (se config set, with the hash) sets `Answer.Logged`. No global
+  state (17): no `init`; app builds the commands and the calls (`sio.IO.Calls`, `app.Call` for the runners);
+  `files.Default()`, `files.Local()`, `programs.List()` are functions; a cmd/se test fails on any `init` or exported
+  map or slice variable. SE failed (14): every "se: critical" keeps se-006 critical on path "se <command>"; the
+  command that works again closes it. Checkpoints (12): a trailer commit counts only when it holds an owned path
+  (`git.show`; for an owned folder, a file a commit of its history changed); `se step done` needs the output committed.
+  Formats (11): a newer process model is a refusal (exit 2); the op log reader and writer read its format line
+  (format check now `api.CheckFormat`). TOML (10): a set changes only its key's line; inline tables and arrays over
+  several lines are read. Harness version (20): new C39 `Harness.Version(env)` (Claude Code: `CLAUDE_CODE_VERSION`),
+  logged as `harness_version=` (unknown when unset). Closest keys (21): a whole command only when one reading is
+  certain. se-001: the strictest level in force of the rules the tool serves (Vale: doc-003), unless the person set
+  rule.se-001.level; none of them on: no finding.
+- Counts: memory and real both 138/0/29 before and after.
+- Contract gaps (not changed): C05's own rules lack one for "SE failed" (C43 use 4): built as se-006, its path names
+  the command, not a file. C39 lacks a harness version: `Harness.Version` reads `CLAUDE_CODE_VERSION`, seen in Claude
+  Code's environment, not documented; Copilot gives none. No contract lists which rules a check tool serves: Vale
+  serves doc-003 (`checks.served`). The calls registry rides in `sio.IO.Calls` (E9 reads E6's open se-003 through it).
+- Next worker: a hook logs a line only when its answer has details (a gap hash); the gap hash of a check's own
+  settings read is not logged (the next command logs it). With a broken or newer findings file every command warns
+  "findings not kept". `se step done` answers "has no committed output" (was "has no output").
