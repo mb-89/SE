@@ -106,20 +106,24 @@ func set(x sio.IO, schema Schema, chat, source, op string, args []string) cli.An
 	l, err := read(x, scope, p)
 	var warn []cli.Note
 	var nw Newer
+	base := l.data
 	switch {
 	case errors.As(err, &nw):
 		return cli.Refuse(nw.Refusal())
 	case errors.As(err, new(outside)):
 		var n cli.Note
-		l.keys, n = restart(x, scope, p, l.data, key)
+		base, n = restart(x, scope, p, l.data, key)
 		warn = append(warn, n)
 	case err != nil:
 		return cli.Fail("cannot read "+p+" ("+err.Error()+")", "type the command again")
 	}
-	l.keys[key] = text
-	data := schema.render(l.keys)
+	data, kept := schema.set(base, key, text)
 	if err == nil && bytes.Equal(data, l.data) {
 		return cli.Result("already set; nothing changed")
+	}
+	if !kept {
+		warn = append(warn, cli.Note{Cause: p + " was written whole: " + key + " sits in an inline table, so its comments and layout are gone",
+			Remedy: "write the keys of " + p + " as dotted keys, then set them again"})
 	}
 	if err := x.Files.Write(p, data, owner); err != nil {
 		return cli.Fail("cannot write "+p+" ("+err.Error()+")", "type the command again")
@@ -149,15 +153,16 @@ func set(x sio.IO, schema Schema, chat, source, op string, args []string) cli.An
 	return a.Report(found...).Report(api.Closed(outsideRule, p))
 }
 
-// restart gives the keys a layer changed outside se config starts again from (C04 error 5): the project layer as
+// restart gives the file a layer changed outside se config starts again from (C04 error 5): the project layer as
 // at HEAD, the chat layer empty. The note names the dropped change, the key being set left out.
-func restart(x sio.IO, scope, p string, data []byte, key string) (map[string]string, cli.Note) {
-	keys := map[string]string{}
+func restart(x sio.IO, scope, p string, data []byte, key string) ([]byte, cli.Note) {
+	var base []byte
 	if scope == "project" {
 		if b, err := x.Git.Show("HEAD", p); err == nil {
-			keys = keysOf(b)
+			base = b
 		}
 	}
+	keys := keysOf(base)
 	hand, dropped := keysOf(data), []string{}
 	for _, k := range slices.Sorted(maps.Keys(hand)) {
 		if v, ok := keys[k]; k != key && (!ok || v != hand[k]) {
@@ -173,7 +178,7 @@ func restart(x sio.IO, scope, p string, data []byte, key string) (map[string]str
 	if len(dropped) > 0 {
 		cause += ": " + strings.Join(dropped, ", ")
 	}
-	return keys, cli.Note{Cause: cause, Remedy: "set again with /se-config set what you want to keep"}
+	return base, cli.Note{Cause: cause, Remedy: "set again with /se-config set what you want to keep"}
 }
 
 // entry is a setting of a layer that differs from its default, or a key the schema does not know.

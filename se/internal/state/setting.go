@@ -349,54 +349,191 @@ func keysOf(b []byte) map[string]string {
 	return keys
 }
 
-// settings reads a settings file in the part of TOML 1.0 that SE writes: one `key = value` per line, dotted keys,
-// strings, booleans and integers; a table header adds its name to the keys under it. It gives each value as text.
-func settings(b []byte) map[string]string {
-	out, table := map[string]string{}, ""
+// line is one line of a settings file as SE reads it (C04: TOML 1.0): a table header, a key line with its value
+// text (its comment included), or another line (blank, a comment, the rest of a value over several lines).
+type line struct {
+	table  string // the table the line is in, with a "." at its end; "" at the top
+	header bool
+	key    string // the key as written, of a key line
+	value  string
+}
+
+// scan splits a settings file into its lines. An array or an inline table that goes on over several lines belongs
+// to its key line; the lines after it are other lines.
+func scan(b []byte) []line {
+	var out []line
+	table, open := "", 0
 	for _, l := range strings.Split(string(b), "\n") {
-		l = strings.TrimSpace(l)
-		if strings.HasPrefix(l, "[") && strings.HasSuffix(l, "]") {
-			table = strings.TrimSpace(strings.Trim(l, "[]")) + "."
+		t := strings.TrimSpace(l)
+		switch {
+		case open > 0:
+			open += depth(t)
+			out = append(out, line{table: table})
+			continue
+		case strings.HasPrefix(t, "[") && !strings.Contains(t, "="):
+			table = strings.TrimSpace(strings.Trim(t, "[]")) + "."
+			out = append(out, line{table: table, header: true})
 			continue
 		}
-		k, v, ok := strings.Cut(l, "=")
-		if !ok || strings.HasPrefix(l, "#") {
+		k, v, ok := strings.Cut(t, "=")
+		if !ok || strings.HasPrefix(t, "#") {
+			out = append(out, line{table: table})
 			continue
 		}
 		v = strings.TrimSpace(v)
-		switch {
-		case strings.HasPrefix(v, `"`):
-			q, err := strconv.QuotedPrefix(v)
-			if err != nil {
-				continue
-			}
-			v, _ = strconv.Unquote(q)
-		case strings.HasPrefix(v, "'"):
-			v, _, _ = strings.Cut(v[1:], "'")
-		default:
-			v, _, _ = strings.Cut(v, "#")
-			v = strings.TrimSpace(v)
-		}
-		out[table+strings.TrimSpace(k)] = v
+		open = depth(v)
+		out = append(out, line{table: table, key: strings.TrimSpace(k), value: v})
 	}
 	return out
 }
 
-// render writes the keys of a layer as a settings file (C41): the format line, then one dotted key per line. A
-// bool or an int is bare; any other value is a string.
+// depth gives how many more brackets and braces the text opens than it closes, strings and comments left out.
+func depth(t string) int {
+	d, quote := 0, rune(0)
+	for i, r := range t {
+		switch {
+		case quote != 0:
+			if r == quote && (quote == '\'' || i == 0 || t[i-1] != '\\') {
+				quote = 0
+			}
+		case r == '"' || r == '\'':
+			quote = r
+		case r == '#':
+			return d
+		case r == '[' || r == '{':
+			d++
+		case r == ']' || r == '}':
+			d--
+		}
+	}
+	return d
+}
+
+// settings reads a settings file in the part of TOML 1.0 that settings use: dotted keys, tables, inline tables,
+// strings, booleans and integers. It gives each value as text; an array is kept as its text (no setting is one).
+func settings(b []byte) map[string]string {
+	out := map[string]string{}
+	for _, l := range scan(b) {
+		if l.key != "" {
+			pairs(out, l.table+l.key, l.value)
+		}
+	}
+	return out
+}
+
+// pairs puts the value text of key in out; an inline table puts each of its keys, under key.
+func pairs(out map[string]string, key, v string) {
+	switch {
+	case strings.HasPrefix(v, "{"):
+		inner := strings.TrimSpace(v[1:])
+		if i := strings.LastIndex(inner, "}"); i >= 0 {
+			inner = inner[:i]
+		}
+		for _, part := range split(inner) {
+			if k, w, ok := strings.Cut(part, "="); ok {
+				pairs(out, key+"."+strings.TrimSpace(k), strings.TrimSpace(w))
+			}
+		}
+	case strings.HasPrefix(v, `"`):
+		if q, err := strconv.QuotedPrefix(v); err == nil {
+			out[key], _ = strconv.Unquote(q)
+		}
+	case strings.HasPrefix(v, "'"):
+		out[key], _, _ = strings.Cut(v[1:], "'")
+	case strings.HasPrefix(v, "["):
+		out[key] = v
+	default:
+		v, _, _ = strings.Cut(v, "#")
+		out[key] = strings.TrimSpace(v)
+	}
+}
+
+// split splits the inside of an inline table at its commas, those in strings and nested values left out.
+func split(t string) []string {
+	var out []string
+	start, d, quote := 0, 0, rune(0)
+	for i, r := range t {
+		switch {
+		case quote != 0:
+			if r == quote && (quote == '\'' || t[i-1] != '\\') {
+				quote = 0
+			}
+		case r == '"' || r == '\'':
+			quote = r
+		case r == '[' || r == '{':
+			d++
+		case r == ']' || r == '}':
+			d--
+		case r == ',' && d == 0:
+			out = append(out, t[start:i])
+			start = i + 1
+		}
+	}
+	return append(out, t[start:])
+}
+
+// render writes the keys of a layer as a settings file (C41): the format line, then one dotted key per line.
 func (s Schema) render(keys map[string]string) []byte {
 	var b strings.Builder
 	fmt.Fprintf(&b, "format = %q\n", settingsFormat)
 	for _, k := range slices.Sorted(maps.Keys(keys)) {
-		text := keys[k]
-		switch v, _ := s.parse(k, text); v.(type) {
-		case bool, int:
-		default:
-			text = strconv.Quote(text)
-		}
-		fmt.Fprintf(&b, "%s = %s\n", k, text)
+		fmt.Fprintf(&b, "%s = %s\n", k, s.value(k, keys[k]))
 	}
 	return []byte(b.String())
+}
+
+// value writes the value text of key as TOML: a bool or an int bare, any other value as a string.
+func (s Schema) value(key, text string) string {
+	switch v, _ := s.parse(key, text); v.(type) {
+	case bool, int:
+		return text
+	}
+	return strconv.Quote(text)
+}
+
+// set gives the settings file b with key set to text, the rest of the file as it is: the key's line changes, or a
+// new line goes at the end of the key's table (the longest table its key starts with), else after the last key
+// at the top. A file with no format line gets one first. ok is false when the key sits in an inline table: then
+// the file is written whole, without its comments and layout.
+func (s Schema) set(b []byte, key, text string) (out []byte, ok bool) {
+	switch {
+	case len(bytes.TrimSpace(b)) == 0:
+		return s.render(map[string]string{key: text}), true
+	case settings(b)["format"] == "":
+		b = append([]byte(fmt.Sprintf("format = %q\n", settingsFormat)), b...)
+	}
+	ls, rows := scan(b), strings.Split(string(b), "\n")
+	at, table := -1, ""
+	for i, l := range ls {
+		full := l.table + l.key
+		switch {
+		case l.key != "" && full == key:
+			k, _, _ := strings.Cut(rows[i], "=")
+			comment := ""
+			if c := strings.Index(l.value, "#"); c >= 0 && depth(l.value[:c]) == 0 && !strings.ContainsAny(l.value[:c], `"'`) {
+				comment = " " + l.value[c:]
+			} else if q, err := strconv.QuotedPrefix(l.value); err == nil && strings.Contains(l.value[len(q):], "#") {
+				comment = " " + strings.TrimSpace(l.value[len(q):])
+			}
+			rows[i] = strings.TrimRight(k, " ") + " = " + s.value(key, text) + comment
+			return []byte(strings.Join(rows, "\n")), true
+		case l.key != "" && strings.HasPrefix(key, full+"."):
+			keys := keysOf(b)
+			keys[key] = text
+			return s.render(keys), false
+		case l.key != "" && (l.table == "" || strings.HasPrefix(key, l.table)) && len(l.table) >= len(table):
+			at, table = i, l.table
+		case l.header && strings.HasPrefix(key, l.table) && len(l.table) > len(table):
+			at, table = i, l.table
+		}
+	}
+	for at+1 < len(ls) && ls[at+1].key == "" && !ls[at+1].header && strings.TrimSpace(rows[at+1]) != "" &&
+		!strings.HasPrefix(strings.TrimSpace(rows[at+1]), "#") {
+		at++ // the rest of a value over several lines
+	}
+	row := strings.TrimPrefix(key, table) + " = " + s.value(key, text)
+	rows = slices.Insert(rows, at+1, row)
+	return []byte(strings.Join(rows, "\n")), true
 }
 
 // ChatSettings lists the chat settings in force that differ from their defaults, as `key=value`, by key. A landing
