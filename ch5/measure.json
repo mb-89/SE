@@ -5,12 +5,10 @@
     "f01",
     "f02",
     "f03",
-    "f04",
     "f08"
    ],
    "crossing": [
     "installation",
-    "perf-factor",
     "repo",
     "state"
    ],
@@ -214,7 +212,6 @@
    "crossing": [
     "config",
     "finding",
-    "perf-factor",
     "repo",
     "results",
     "test-q",
@@ -357,9 +354,6 @@
   ]
  },
  "via": {
-  "E1 Installer|E7 Test selection": [
-   "perf-factor"
-  ],
   "E2 Session and state|E3 Guidance": [
    "house-rules",
    "mode"
@@ -429,7 +423,6 @@
    "F18",
    "F19",
    "F2",
-   "F20",
    "F21",
    "F22",
    "F23",

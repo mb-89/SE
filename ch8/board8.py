@@ -7,6 +7,7 @@ INTRO = """Steps after the implementation and integration processes of ISO/IEC/I
 - 8.2 Land an item: a tool merges the default branch first, checks the merged tree, runs the affected tests, and moves the default branch only when all pass.
 - 8.3 Close a wave: the wave's integration test (its cases through the real `se` program and the real I/O modules) and one review by an agent that did not build the wave. Then the next wave starts.
 - 8.4 When stuck (optional): a question for the person, a change request or a parked item. The build goes on with the next item; it never waits and never works around a test.
+- 8.5 Gate preparation: one review agent reads all prose outputs together against the prose rules (F32), then the gate review.
 - Not here: new requirements or designs (a change request goes back to its chapter); the whole suite (it runs at a release); the proof that SE meets its requirements (chapter 9)."""
 GOALS = """**Goals** (draft)
 - Every ready test of chapter 7 passes, and no test, contract or design changed to make it pass.
@@ -21,6 +22,7 @@ PASSES = """**Passes when** (draft)
 - no open error or critical finding (tool)
 - each wave had one review by an agent that did not build it; each finding is fixed or a change request
 - every parked item and question is answered by the person, or carried to chapter 9 as a named gap
+- the prose review read all prose outputs together; each break is a finding at its rule's severity (F32)
 - no test, contract or design changed during the build except through a change request (tool: diff against the gate 7 tag)"""
 STEPS = ['Kickoff', '8.1 Build an item', '8.2 Land an item', '8.3 Close a wave', '8.4 When stuck (optional)', '8.5 Gate preparation', 'Gate 8: open']
 M = {
