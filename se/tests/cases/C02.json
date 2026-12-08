@@ -192,7 +192,7 @@
  {
   "id": "C02.e4",
   "source": "C02 error 4",
-  "text": "A checkpoint or a project setting on the default branch -> refused: \"main is the default branch; only se land writes it\"; remedy: switch to a work branch (CR-5)",
+  "text": "A checkpoint or a project setting on the default branch -> refused: \"main is the default branch; only se land writes it\"; remedy: switch to a work branch. The one exception is the first commit of a new project (`se new`, a repository with no commits) (CR-5)",
   "level": "contract",
   "reqs": [
    "F4"
@@ -200,7 +200,7 @@
   "needs": [
    "E2"
   ],
-  "kind": "api",
+  "kind": "cli",
   "wave": null,
   "setup": [],
   "run": null,

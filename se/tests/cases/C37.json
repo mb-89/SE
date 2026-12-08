@@ -151,6 +151,22 @@
  {
   "id": "C37.u10",
   "source": "C37 use 10",
+  "text": "git.untracked()  ->  the untracked paths; the local paths of C41 count as ignored, with or without a `.gitignore`, in `changed`, `untracked` and `commit` (CR-5)",
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E10"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C37.u11",
+  "source": "C37 use 11",
   "text": "Fake: commits, refs, trailers and a bare remote in memory; a push to the fake remote can be told to fail",
   "level": "contract",
   "reqs": [],

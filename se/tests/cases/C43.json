@@ -166,6 +166,24 @@
  {
   "id": "C43.u5",
   "source": "C43 use 5",
+  "text": "A cause that comes from another program with several lines (git, a remote)  ->  its first meaningful line only, so the answer stays one line (CR-5)",
+  "level": "contract",
+  "reqs": [
+   "Q5"
+  ],
+  "needs": [
+   "E4"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C43.u6",
+  "source": "C43 use 6",
   "text": "In a hook: a refusal is exit 2 with the same line on stderr (Claude Code), or the dialect's deny answer with the same text (Copilot); findings after a tool call go to the agent as additional context",
   "level": "contract",
   "reqs": [
@@ -205,8 +223,8 @@
   "note": "The Claude Code half: exit 2 and the C43 line on stderr, with the text of C29 use 2. The findings half after a tool call is C29.u6; the Copilot deny answer waits for wave 0 on the person's machine."
  },
  {
-  "id": "C43.u6",
-  "source": "C43 use 6",
+  "id": "C43.u7",
+  "source": "C43 use 7",
   "text": "The stand-in before the build: \"se: not implemented: <command>\", exit 3 (chapter 7)",
   "level": "contract",
   "reqs": [
