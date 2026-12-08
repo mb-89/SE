@@ -29,3 +29,9 @@
 - Rule se-005 is named in no contract. `se state --json` "open" is a string, several steps joined by ", " (C03 shows one).
 - C31 does not say whose transcripts `se retro` reads; built as the caller's chat.
 - Correction to the wave 2 checkpoint commit: the time was 21:14 to 22:39 UTC (about 1 h 25 min), and the subagent tokens were about 1.78 M (seven workers, one case writer, one review).
+
+## Wave 3
+- fix-E: `harness.transcripts` takes `at` (an event's transcript_path) as well as `since`; new registry call `E6.open_findings {rule}` (a read use of C05); op-log sources "learn" (gap line) and "state" (layer logged after a gap). Fold into the contracts at the wave 3 close.
+- `rule.<id>.level` takes info, warning, error: the person can lower se-003 and se-004, not set critical. The se-004 default stands for both severities unless the person sets one.
+- The Claude Code project folder name ignores Claude Code's shortening of very long paths and symbolic links.
+- C43.u4 now fails SE through a broken findings file (CR-6 E3 ripple); the critical finding cannot be kept then.
