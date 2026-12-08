@@ -30,19 +30,50 @@ type findingsFile struct {
 	Findings []Finding `json:"findings"`
 }
 
-// keep puts found in the open findings (C41 findings/1) in place of the open findings of path p by the rules ids.
-func keep(fs sio.Files, p string, ids []string, found []Finding) error {
+// open reads the open findings (C41 findings/1); none when the file is not there.
+func open(fs sio.Files) (findingsFile, error) {
 	ff := findingsFile{Format: findingsFormat}
 	b, err := fs.Read(findingsPath)
 	switch {
-	case err == nil:
-		if err := json.Unmarshal(b, &ff); err != nil {
-			return fmt.Errorf("%s: %w", findingsPath, err)
+	case errors.Is(err, sio.ErrNotFound):
+		return ff, nil
+	case err != nil:
+		return ff, err
+	}
+	if err := json.Unmarshal(b, &ff); err != nil {
+		return ff, fmt.Errorf("%s: %w", findingsPath, err)
+	}
+	if ff.Format != findingsFormat {
+		return ff, fmt.Errorf("%s is %s, not %s", findingsPath, ff.Format, findingsFormat)
+	}
+	return ff, nil
+}
+
+// Blocking runs the rules on the changed files at the levels in force, and answers the open error and critical
+// findings: the only ones a landing reads (C05, F26). A deleted file has no findings.
+func Blocking(x sio.IO, changed []string) ([]Finding, error) {
+	for _, p := range changed {
+		if _, _, err := checkFile(x, x.Env["SE_CHAT_ID"], p); err != nil && !errors.Is(err, sio.ErrNotFound) {
+			return nil, err
 		}
-		if ff.Format != findingsFormat {
-			return fmt.Errorf("%s is %s, not %s", findingsPath, ff.Format, findingsFormat)
+	}
+	ff, err := open(x.Files)
+	if err != nil {
+		return nil, err
+	}
+	var out []Finding
+	for _, f := range ff.Findings {
+		if f.Severity == "error" || f.Severity == "critical" {
+			out = append(out, f)
 		}
-	case !errors.Is(err, sio.ErrNotFound):
+	}
+	return out, nil
+}
+
+// keep puts found in the open findings in place of the open findings of path p by the rules ids.
+func keep(fs sio.Files, p string, ids []string, found []Finding) error {
+	ff, err := open(fs)
+	if err != nil {
 		return err
 	}
 	kept := []Finding{}
@@ -52,7 +83,7 @@ func keep(fs sio.Files, p string, ids []string, found []Finding) error {
 		}
 	}
 	ff.Findings = append(kept, found...)
-	b, err = json.MarshalIndent(ff, "", " ")
+	b, err := json.MarshalIndent(ff, "", " ")
 	if err != nil {
 		return err
 	}

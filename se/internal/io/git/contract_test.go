@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -16,6 +17,7 @@ import (
 type rig struct {
 	g      sio.Git
 	write  func(path, text string)
+	branch func(name string)          // a new branch at HEAD, checked out
 	remote func(name string)          // a bare remote that takes pushes
 	refuse func(name, reason string)  // a bare remote whose pre-receive hook refuses
 	norepo func(t *testing.T) sio.Git // the module on a folder that is not a repository
@@ -94,6 +96,89 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 			t.Fatalf("got %v", err)
 		}
 	})
+	t.Run("remotes", func(t *testing.T) {
+		r := make(t)
+		if l, err := r.g.Remotes(); err != nil || len(l) != 0 {
+			t.Fatalf("%v %v", l, err)
+		}
+		r.remote("origin")
+		if l, err := r.g.Remotes(); err != nil || len(l) != 1 || l[0] != "origin" {
+			t.Fatalf("%v %v", l, err)
+		}
+	})
+	// diverged: main and work each have a commit after the commit "base".
+	diverged := func(t *testing.T, r rig, base, work, main map[string]string) {
+		commit := func(msg string, fs map[string]string) {
+			for p, s := range fs {
+				r.write(p, s)
+			}
+			if _, err := r.g.Commit(msg, nil); err != nil {
+				t.Fatal(err)
+			}
+		}
+		commit("base", base)
+		r.branch("work")
+		commit("work change", work)
+		if err := r.g.Checkout("main"); err != nil {
+			t.Fatal(err)
+		}
+		commit("main change", main)
+	}
+	t.Run("land: merge on a detached main, then fast-forward", func(t *testing.T) {
+		r := make(t)
+		diverged(t, r, map[string]string{"a.md": "a\n"}, map[string]string{"w.md": "w\n"}, map[string]string{"m.md": "m\n"})
+		l, _ := r.g.Log("main")
+		if err := r.g.Checkout(l[0].ID); err != nil {
+			t.Fatal(err)
+		}
+		if b, err := r.g.Branch(); err == nil {
+			t.Fatalf("detached HEAD on branch %q", b)
+		}
+		id, conflicts, err := r.g.Merge("work", "land work", map[string]string{"SE-Landing": "1"})
+		if err != nil || len(conflicts) != 0 || id == "" {
+			t.Fatalf("%q %v %v", id, conflicts, err)
+		}
+		l, err = r.g.Log("HEAD")
+		if err != nil || len(l) != 5 || l[0].ID != id || l[0].Message != "land work\n\nSE-Landing: 1" || l[0].Trailers["SE-Landing"] != "1" {
+			t.Fatalf("%+v %v", l, err)
+		}
+		if ch, err := r.g.Changed("work"); err != nil || len(ch) != 1 || ch[0] != "m.md" {
+			t.Fatalf("merged tree: %v %v", ch, err)
+		}
+		base := l[slices.IndexFunc(l, func(c sio.Commit) bool { return c.Message == "base" })].ID
+		if err := r.g.FastForward("work", base); err == nil || !strings.Contains(err.Error(), "not a fast-forward") {
+			t.Fatalf("backward move: %v", err)
+		}
+		if err := r.g.FastForward("main", id); err != nil {
+			t.Fatal(err)
+		}
+		if err := r.g.Checkout("main"); err != nil {
+			t.Fatal(err)
+		}
+		if b, err := r.g.Branch(); err != nil || b != "main" {
+			t.Fatalf("%q %v", b, err)
+		}
+		if err := r.g.FastForward("main", id); err == nil {
+			t.Fatal("fast-forward of the checked-out branch passed")
+		}
+		if _, _, err := r.g.Merge("work", "again", nil); err == nil {
+			t.Fatal("a merge with nothing to merge passed")
+		}
+	})
+	t.Run("a merge conflict gives the conflicting paths and changes nothing", func(t *testing.T) {
+		r := make(t)
+		diverged(t, r, map[string]string{"a.md": "base\n", "b.md": "b\n"}, map[string]string{"a.md": "work\n", "b.md": "w\n"},
+			map[string]string{"a.md": "main\n", "b.md": "m\n"})
+		id, conflicts, err := r.g.Merge("work", "land work", nil)
+		if err != nil || id != "" || strings.Join(conflicts, " ") != "a.md b.md" {
+			t.Fatalf("%q %v %v", id, conflicts, err)
+		}
+		l, _ := r.g.Log("HEAD")
+		ch, err := r.g.Changed("HEAD")
+		if err != nil || len(ch) != 0 || l[0].Message != "main change" {
+			t.Fatalf("%v %v %s", ch, err, l[0].Message)
+		}
+	})
 	t.Run("not a repository", func(t *testing.T) {
 		g := make(t).norepo(t)
 		if _, err := g.Log("HEAD"); !errors.Is(err, ErrNoRepo) || err.Error() != "no git repository here" {
@@ -119,8 +204,13 @@ func TestFake(t *testing.T) {
 			return b
 		}
 		return rig{
-			g:      f,
-			write:  func(p, s string) { _ = tree.Seed(p, []byte(s)) },
+			g:     f,
+			write: func(p, s string) { _ = tree.Seed(p, []byte(s)) },
+			branch: func(n string) {
+				if err := f.CheckoutNew(n); err != nil {
+					t.Fatal(err)
+				}
+			},
 			remote: func(n string) { bare(n) },
 			refuse: func(n, reason string) { bare(n).Refuse(reason) },
 			norepo: func(*testing.T) sio.Git { return NewFake(files.NewFake(files.Rules{})) },
@@ -166,6 +256,7 @@ func TestReal(t *testing.T) {
 					t.Fatal(err)
 				}
 			},
+			branch: func(n string) { sh(dir, "checkout", "-q", "-b", n) },
 			remote: func(n string) { bare(n) },
 			refuse: func(n, reason string) {
 				hook := filepath.Join(bare(n), "hooks", "pre-receive")
