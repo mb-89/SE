@@ -1,0 +1,7 @@
+[
+ {"kind": "skill", "name": "interfaces", "steps": ["6.1"]},
+ {"kind": "rule", "name": "des-004", "steps": ["6.1"]},
+ {"kind": "tool", "name": "iface list", "steps": ["6.1"]},
+ {"kind": "tool", "name": "iface check", "steps": ["6.1"]},
+ {"kind": "template", "name": "contract", "steps": ["6.1"]}
+]
