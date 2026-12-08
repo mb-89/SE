@@ -24,30 +24,32 @@ import (
 	"se/internal/testsel"
 )
 
-type command func(x sio.IO, args []string, stdin io.Reader) cli.Answer
+type command func(x sio.IO, args []string, t cli.Term) cli.Answer
 
 // commands are the commands of the contracts (C28) and the element that answers each. nil: not built yet.
 func commands() map[string]command {
 	return map[string]command{
-		"bench": nil, "change": nil, "correct": nil,
-		"explain": nil, "house-rules": nil, "mcp": nil,
+		"bench": nil, "change": nil, "mcp": nil,
 		"raid": nil, "release": nil, "trace": nil, "upgrade": nil,
-		"version":    nil,
-		"retro":      func(x sio.IO, _ []string, _ io.Reader) cli.Answer { return learn.Retro(x, install.Found(x.Programs)) },
-		"step":       func(x sio.IO, args []string, _ io.Reader) cli.Answer { return state.StepCmd(x, args) },
-		"findings":   func(x sio.IO, args []string, _ io.Reader) cli.Answer { return checks.Findings(x, args) },
-		"new":        func(x sio.IO, args []string, _ io.Reader) cli.Answer { return state.New(x, args) },
-		"state":      func(x sio.IO, args []string, _ io.Reader) cli.Answer { return state.State(x, args, checks.Critical(x)) },
-		"check":      func(x sio.IO, args []string, _ io.Reader) cli.Answer { return checks.Check(x, args) },
-		"checkpoint": func(x sio.IO, args []string, _ io.Reader) cli.Answer { return state.Checkpoint(x, args) },
-		"config":     func(x sio.IO, args []string, _ io.Reader) cli.Answer { return state.Config(x, schema(), args) },
-		"decide":     func(x sio.IO, args []string, _ io.Reader) cli.Answer { return guidance.Decide(x, args) },
-		"hook":       nil, // Run answers it in the harness form
-		"install":    func(x sio.IO, args []string, _ io.Reader) cli.Answer { return install.Install(x, args) },
-		"land":       func(x sio.IO, args []string, _ io.Reader) cli.Answer { return land.Land(x, schema(), args) },
-		"mode":       func(x sio.IO, _ []string, _ io.Reader) cli.Answer { return cli.Result(state.Mode(x.Files)) },
-		"test":       func(x sio.IO, args []string, _ io.Reader) cli.Answer { return testsel.Test(x, args) },
-		"--list":     func(x sio.IO, _ []string, _ io.Reader) cli.Answer { return list(x) },
+		"version":     nil,
+		"retro":       func(x sio.IO, _ []string, _ cli.Term) cli.Answer { return learn.Retro(x, install.Found(x.Programs)) },
+		"step":        func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.StepCmd(x, args) },
+		"findings":    func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Findings(x, args) },
+		"new":         func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.New(x, args) },
+		"state":       func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.State(x, args, checks.Critical(x)) },
+		"check":       func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Check(x, args) },
+		"checkpoint":  func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.Checkpoint(x, args) },
+		"config":      func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.Config(x, schema(), args) },
+		"decide":      func(x sio.IO, args []string, _ cli.Term) cli.Answer { return guidance.Decide(x, args) },
+		"correct":     func(x sio.IO, args []string, _ cli.Term) cli.Answer { return guidance.Correct(x, args) },
+		"explain":     func(x sio.IO, _ []string, _ cli.Term) cli.Answer { return guidance.Explain(x) },
+		"house-rules": func(x sio.IO, _ []string, t cli.Term) cli.Answer { return guidance.HouseRules(x, t) },
+		"hook":        nil, // Run answers it in the harness form
+		"install":     func(x sio.IO, args []string, _ cli.Term) cli.Answer { return install.Install(x, args) },
+		"land":        func(x sio.IO, args []string, _ cli.Term) cli.Answer { return land.Land(x, schema(), args) },
+		"mode":        func(x sio.IO, _ []string, _ cli.Term) cli.Answer { return cli.Result(state.Mode(x.Files)) },
+		"test":        func(x sio.IO, args []string, _ cli.Term) cli.Answer { return testsel.Test(x, args) },
+		"--list":      func(x sio.IO, _ []string, _ cli.Term) cli.Answer { return list(x) },
 	}
 }
 
@@ -64,10 +66,11 @@ func calls() sio.Calls {
 			v, found, err := state.SettingCall(x, schema(), args)
 			return v, errors.Join(err, checks.Apply(x, found))
 		},
-		"E2.step":        state.StepCall,
-		"E5.delegate":    delegate.DelegateCall,
-		"E7.results_for": testsel.ResultsCall,
-		"E9.logged":      learn.LoggedCall,
+		"E2.step":         state.StepCall,
+		"E3.step_context": guidance.StepContextCall,
+		"E5.delegate":     delegate.DelegateCall,
+		"E7.results_for":  testsel.ResultsCall,
+		"E9.logged":       learn.LoggedCall,
 		"E9.log": func(x sio.IO, args json.RawMessage) (any, error) {
 			found, err := learn.LogCall(x, args)
 			return nil, errors.Join(err, checks.Apply(x, found))
@@ -121,7 +124,7 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int
 	if run == nil {
 		return cli.Stub.Write(cmd, stdout, stderr)
 	}
-	a := logged(x, run(x, args[1:], stdin), "cli", cmd)
+	a := logged(x, run(x, args[1:], cli.Term{In: stdin, Out: stdout}), "cli", cmd)
 	return report(x, failed(a, "se "+args[0])).Write(cmd, stdout, stderr)
 }
 

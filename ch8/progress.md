@@ -301,3 +301,23 @@
 - Next worker: a hook logs a line only when its answer has details (a gap hash); the gap hash of a check's own
   settings read is not logged (the next command logs it). With a broken or newer findings file every command warns
   "findings not kept". `se step done` answers "has no committed output" (was "has no output").
+
+## w3-C08, w3-C14, w3-C15, w3-C27, w3-C25 (E3 guidance: corrections, house rules, step context, explain; C25.e1)
+- Built (`se/internal/guidance/`): `se correct "<words>"` (C08) keeps `[[correction]]` id/words in
+  `.se/corrections.toml` (corrections/1, appended under the file lock; other keys stay), ids `c-NNN` one above the
+  highest; the same words again (letter case, blanks, end stop do not count) answer "c-NNN already kept; ..." and
+  log `repeated=c-NNN` (DEC4 tripwire). `se house-rules` (C14): refused in a foreign project; adds the SE line
+  "Run `se state` first in each session." to AGENTS.md after the person answers y (C25.e1); a file that holds it is
+  left as it is. `E3.step_context {step}` (C15): the step must be in `state.Model` (else "no step 6.9 in the process
+  model; steps: <closest>"); the notes with its tag come from the embedded `guidance/guidance.json`. `se explain`
+  (C27): no `.se/load-ledger` -> refused "no load ledger for this session; remedy: explain works from the next step
+  on; ..."; a ledger there answers not built. E4: a command gets `cli.Term` (stdin and stdout); `Term.Confirm` asks.
+- Counts: memory and real both 138/0/30 before (the brief said 29), 145/0/23 after.
+- Gaps (not changed): the check a correction becomes is a model's work: SE answers "proposed check: none" and keeps
+  no check; with no check the on/off state of C08 error 1 is not read. `guidance.json` stands in for the installed
+  notes and their step tags (C01 not built); the project's own skills/ and rules/ and the decisions' step tags are not
+  read. C27 does not say which chat a person's `se explain` reads, and nothing writes the ledger yet. The house rules
+  from the code and the history are the agent's part (C14.u1 eval); SE only writes its line.
+- Next worker: E3's committed files (`.se/corrections.toml`, AGENTS.md, docs/decisions/) are in no step's owned
+  paths, so `se checkpoint` refuses them ("owner is E3 Guidance"), though C07 says the step's checkpoint commits a
+  decision. No contract says who commits them: change request for C02 or C07.
