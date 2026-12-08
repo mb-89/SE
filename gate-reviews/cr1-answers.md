@@ -2,6 +2,8 @@
 
 Review: `cr1-delta.md` (goldfish reviewer, rounds 1 to 6; about 210k tokens, 42 tool calls, 8 min). Proposed verdicts: gates 2, 4, 5 pass; gate 3 passes once #1 is closed; gate 6 passes once #1, #2 and #3 are closed. No second review.
 
+Superseded in part by CR-2 (`changes/CR-2.md`, the person's decisions of 8 Dec): #2 is now the person's typed `/se-config` command through the prompt hook, not a permission prompt; #4 and #5 are closed; no setting is locked.
+
 Round 7: every finding has an answer: fixed, open (with where it goes), or a decision for the person.
 
 ## Fixed in this pass

@@ -160,11 +160,12 @@
     "f17"
    ],
    "crossing": [
+    "config",
     "work-order",
     "work-result"
    ],
    "boundary": [],
-   "depth": 0.5,
+   "depth": 0.33,
    "untyped": [],
    "options": [
     "K4.2"

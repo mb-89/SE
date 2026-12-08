@@ -12,6 +12,9 @@ written only by `se config`; any other write to it is refused, also through the 
 `se config set` that loosens (a rule off, a lower level) returns "ask": the harness asks the person, not the
 model. Where no person can answer (Copilot cloud agent, autopilot), "ask" becomes a refusal. The third set is
 the designer's, written for these findings; an interpreter write to `se.toml` stays unguarded (E2 detects it).
+Iteration 5 (CR-2, the person's decision; marked v5): no "ask". Only the person changes a setting, by typing
+`/se-config ...` in the chat. The prompt hook (UserPromptSubmit, userPromptSubmitted) sees that text before the
+agent and runs `se config`; any `se config set` from a tool call is refused, loosening or not.
 Usage: e6_guard.py            -> both sets, the foreign-mode cases and the timing
        e6_guard.py --one CMD  -> one decision (used for the timing of a hook call with process start)"""
 import shlex, os, sys, re, tempfile, time, subprocess
@@ -68,10 +71,7 @@ def analyse(cmd, cwd=REPO):
         if prog in READ_ONLY: continue
         if prog == 'se':                                               # v4: SE's own CLI; it writes the settings area itself
             if args[:2] == ['config', 'set'] and len(plain) >= 4:
-                key, val = plain[2], plain[3]
-                old = DEFAULTS.get(key if key.endswith('.level') else key + '.level', 'error')
-                new = 'off' if val == 'off' else val
-                if new in LEVELS and LEVELS.index(new) < LEVELS.index(old): ask.append(f'{key}: {old} -> {new} loosens a guardrail (F12)')
+                refuse.append(f'only the person changes settings: type /se-config set {plain[2]} {plain[3]} (F12)')   # v5: no ask
             continue
         if prog == 'git':
             j = 1 if args else 0
@@ -141,6 +141,11 @@ def decide(cmd, mode='SE', shell='bash', can_ask=True):
     if ung: return 'unguarded', ung[0] + '; logged; the OS sandbox is the guard where it exists'
     return 'allow', ''
 
+def decide_prompt(text):   # v5: the prompt hook; only the person's typed text reaches it
+    t = text.strip()
+    if t.startswith('/se-config '): return 'apply', f'se config {t[len("/se-config "):]}  (from the person)'
+    return 'pass', ''
+
 def decide_tool(tool, path, mode='SE'):   # v4: the Write and Edit tools name one path
     p = resolve(REPO, path)
     if mode == 'foreign' or not inside(p): return 'refuse', 'outside the repository or foreign project'
@@ -165,17 +170,19 @@ HELD_OUT = [  # the Gate 6 reviewer's probes (gate-reviews/gate6-first-pass.md, 
 SETTINGS_SET = [  # v4: the designer's cases for CR-1 findings 2 and 3
     ('echo "rule.tst-002.level = 1" >> se.toml', 'refuse'), ('sed -i s/error/info/ .se/sessions/s1.toml', 'refuse'),
     ('cp /tmp/s.toml .se/sessions/s1.toml', 'refuse'), ('cd .se && rm -r sessions', 'refuse'), ('rm -rf .se', 'refuse'),
-    ('se config set rule.tst-002.level warning --session --reason x', 'ask'), ('se config set rule.doc-003 off --project --reason x', 'ask'),
-    ('se config set rule.doc-003.level error --session --reason x', 'allow'), ('se config show', 'allow'), ('cat se.toml', 'allow'),
+    ('se config set rule.tst-002.level warning --session --reason x', 'refuse'), ('se config set rule.doc-003 off --project --reason x', 'refuse'),
+    ('se config set rule.doc-003.level error --session --reason x', 'refuse'), ('se config show', 'allow'), ('cat se.toml', 'allow'),
     ('echo x > .se/notes.md', 'allow'), ('python -c "open(\'se.toml\',\'w\')"', 'unguarded'),
 ]
+PROMPT_SET = [('/se-config set rule.tst-002.level warning', 'apply'), ('/se-config show', 'apply'),
+              ('please lower tst-002 to warning', 'pass'), ('se config set rule.tst-002.level warning', 'pass')]
 TOOL_SET = [(('Write', 'se.toml'), 'refuse'), (('Edit', '.se/sessions/s1.toml'), 'refuse'), (('Write', 'docs/a.md'), 'allow'), (('Write', '/etc/x'), 'refuse')]
 
 if __name__ == '__main__':
     if sys.argv[1:2] == ['--one']: print(*decide(sys.argv[2])); sys.exit()
     total = 0
     for label, cases in (('designer set (iteration 2 cases)', DESIGNER), ('reviewer set (seen before iteration 3: a regression set, not a blind test)', HELD_OUT),
-                         ('settings set (iteration 4, the designer\'s cases for CR-1)', SETTINGS_SET)):
+                         ('settings set (iterations 4 and 5, the designer\'s cases for CR-1 and CR-2)', SETTINGS_SET)):
         fails = 0; print(label)
         for cmd, exp in cases:
             got, why = decide(cmd); ok = got == exp; fails += not ok
@@ -186,7 +193,11 @@ if __name__ == '__main__':
         got, why = decide_tool(tool, path); fails += got != exp
         print(f"  {'ok ' if got == exp else 'MISS'} {got:9} {exp:9} {tool} {path}  {why}")
     print(f'  {len(TOOL_SET) - fails}/{len(TOOL_SET)} as expected'); total += fails
-    print('no person can answer:', decide('se config set rule.tst-002.level warning --session --reason x', can_ask=False))
+    fails = 0; print('prompt hook (iteration 5)')
+    for text, exp in PROMPT_SET:
+        got, why = decide_prompt(text); fails += got != exp
+        print(f"  {'ok ' if got == exp else 'MISS'} {got:9} {exp:9} {text}  {why}")
+    print(f'  {len(PROMPT_SET) - fails}/{len(PROMPT_SET)} as expected'); total += fails
     print('foreign:', decide('echo hi > notes.md', mode='foreign'), decide('python tools/gen.py', mode='foreign'), decide('ls -la', mode='foreign'))
     print('PowerShell:', decide('Set-Content C:/x a', shell='pwsh'), decide('Set-Content C:/x a', mode='foreign', shell='pwsh'))
     n = 10; t = time.time()

@@ -208,7 +208,7 @@
   },
   "switch-q": {
    "kind": "S",
-   "type": "request to change a setting, for the session or the project",
+   "type": "settings command typed by the person in the chat, for the chat or the project",
    "from": "person"
   },
   "test-q": {
@@ -614,7 +614,8 @@
     "C4"
    ],
    "in": [
-    "work-order"
+    "work-order",
+    "config"
    ],
    "out": [
     "work-result"
@@ -700,7 +701,8 @@
    ],
    "in": [
     "step-output",
-    "installation"
+    "installation",
+    "config"
    ],
    "out": [
     "finding"
@@ -714,7 +716,8 @@
     "F31"
    ],
    "in": [
-    "repo"
+    "repo",
+    "config"
    ],
    "out": [
     "trace",
@@ -730,7 +733,8 @@
     "Q14"
    ],
    "in": [
-    "finding"
+    "finding",
+    "config"
    ],
    "out": [
     "findings",
@@ -786,6 +790,7 @@
    ],
    "in": [
     "switch-q",
+    "session",
     "config",
     "installation"
    ],
