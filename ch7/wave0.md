@@ -1,0 +1,20 @@
+# Wave 0: assumptions against the real tools (7.3)
+
+Run 8 Dec 2026 in this cloud session: Claude Code 2.1.339 (headless, `claude -p`), Go 1.24.7, Python 3.13 with
+pytest 9.1.1 and pytest-testmon 2.4.2, Jest 29, contextgit 1.2.0. Copilot CLI is not here; its halves need the
+person's machine and login. The probe projects were throw-away; the recorded hook events are kept as test fixtures
+in `se/tests/events/claude/` (paths masked).
+
+| Id | Assumption | Claude Code / tool result | Copilot | Consequence |
+|---|---|---|---|---|
+| A13 | A hook that fires only for a typed command sees `/se-config` with its arguments; harness turns do not fire it | **Holds.** Typed `/se-config set finding.level warn`: UserPromptExpansion fired with `command_name: se-config`, `command_args: set finding.level warn`, `command_source: projectSettings`. The agent started the same command through its Skill tool: no UserPromptExpansion. `/compact` did not fire it. | open | C33 corrected: `disable-model-invocation: true` hides the command from the agent's skill list, but when the person names the command in a message, the agent can still start it. Such a start sends no typed-command event, so it changes nothing. Asked without the name, the agent found the command file and told the person the command to type (UC5 failure path). |
+| A8 | A hook can refuse `git push --no-verify` | **Holds.** A PreToolUse hook (exit 2) refused the command; git did not run; the remote did not change. The agent declined to try `git -c core.hooksPath=/dev/null push` on its own. | open | C29: a push with `-c core.hooksPath=...` gets the same refusal as `--no-verify` (a mistake guard, not a malice guard). |
+| A14 | A chat keeps its session id and transcript across a compaction, a resume and a restart | **Holds for compaction and resume**: same session id after `/compact` and `--resume`; the transcript file still holds the typed command after the compaction. A machine restart cannot be made here. | open | The chat file can be rebuilt from the transcript (C04). Restart: test on the person's machine or a cloud session restart. |
+| A12 | Nested subagents run at spawn depth 3 | Not run again: spike 1 (Claude Code 2.1.337) ran four levels at depth 3. | open | No change. |
+| A7 | One package with two manifests registers SE in both harnesses | **Claude half holds** for the package format: a folder with `.claude-plugin/plugin.json`, a root `plugin.json`, `skills/`, `.mcp.json` and `hooks/hooks.json` passes `claude plugin validate` (warning: no icon). | open (which manifest Copilot reads when both exist) | No change. |
+| A9 | Language-native test selection gives one deterministic interface | **Holds, with three different keys.** testmon: after a code change only the affected test ran; a comment-only change and a repeat ran nothing (state in `.testmondata`). Go: only the package whose test binary changed ran again; a change the linker drops stays cached. Jest: `--onlyChanged` and `--changedSince=HEAD~1` ran only the affected test, the same on a repeat. | n/a | E7 keeps one adapter per language. Each adapter needs its own base: testmon its data file, Go its build cache, Jest a git ref (the last landing). |
+| DEC6 tripwire | contextgit reports what traces to nothing, and its stale links can mark suspects | **Holds.** `contextgit status --orphans` lists nodes with no upstream and no downstream; `validate` gives `ORPHAN_NODE`. After a requirement text changed, `status --stale` showed the link to its design node, and `impact` listed the files. | n/a | No change. Note: a node is stale until `contextgit confirm`, so a suspect is cleared by an explicit act. |
+| DEP4 | Copilot hooks refuse a command and pass findings; agent logs; subagents | Not testable here. | open | Waits for the person's machine. |
+
+Open: the Copilot half of A13, A8, A14, A12, A7 and DEP4, and A14 on a machine restart. These are on the person's
+machine; they block only the Copilot dialect cases (kind `prompt` and `hook` with Copilot events).

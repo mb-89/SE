@@ -1,0 +1,17 @@
+{
+ "session_id": "242bddcf-f35b-4d33-8dfe-02409a812759",
+ "transcript_path": "/home/user/.claude/projects/-work-proj/242bddcf-f35b-4d33-8dfe-02409a812759.jsonl",
+ "cwd": "/work/proj",
+ "prompt_id": "013b8668-59ec-47e1-bc23-6bcf9209048a",
+ "permission_mode": "default",
+ "effort": {
+  "level": "medium"
+ },
+ "hook_event_name": "PreToolUse",
+ "tool_name": "Bash",
+ "tool_input": {
+  "command": "ls -la && git status && which se; ls .se* 2>/dev/null; grep -ril \"max_workers\" . 2>/dev/null | head",
+  "description": "Inspect project and look for SE config"
+ },
+ "tool_use_id": "toolu_01Qa6F8peejdmpumjWCumoyQ"
+}
