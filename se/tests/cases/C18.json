@@ -5,21 +5,49 @@
   "text": "se land  ->  \"landed a1b2c3 on main: checks 0 error, tests 34/34 (selected), findings 3 -> 2\"",
   "level": "contract",
   "reqs": [
-   "F26"
+   "C7"
   ],
   "needs": [
-   "E8"
+   "E8",
+   "E2",
+   "E4",
+   "E6",
+   "E7",
+   "E9"
   ],
   "kind": "cli",
   "wave": null,
-  "setup": [],
-  "run": "se land",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git checkout -q -b work"
+   },
+   {
+    "file": {
+     "path": "notes/a.md",
+     "text": "A note.\n"
+    }
+   },
+   {
+    "commit": "work: add a note"
+   }
+  ],
+  "run": {
+   "cmd": "se land"
+  },
   "want": {
    "stdout_contains": [
-    "landed a1b2c3 on main: checks 0 error, tests 34/34 (selected), findings 3 -> 2"
+    "landed ",
+    " on main"
+   ],
+   "git_log_contains": [
+    "SE-Landing: "
    ]
   },
-  "status": "draft"
+  "status": "ready",
+  "note": "No remote and no CI exist in the fixture, so every gate check runs locally (C7). git_log_contains reads HEAD; assumes HEAD shows the landing commit after se land."
  },
  {
   "id": "C18.u2",
@@ -30,54 +58,172 @@
    "F26"
   ],
   "needs": [
-   "E8"
+   "E8",
+   "E2",
+   "E4",
+   "E6",
+   "E7"
   ],
   "kind": "cli",
   "wave": null,
-  "setup": [],
-  "run": "se land",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git checkout -q -b work"
+   },
+   {
+    "file": {
+     "path": "notes/a.md",
+     "text": "A note.\n"
+    }
+   },
+   {
+    "commit": "work: add a note"
+   },
+   {
+    "file": {
+     "path": "x/y.py",
+     "text": "def f():\n    return 1\n"
+    }
+   },
+   {
+    "commit": "work: add x/y.py"
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "call": "E6.report_finding",
+     "args": {
+      "rule": "tst-002",
+      "path": "x/y.py",
+      "line": 12,
+      "severity": "error",
+      "remedy": "add a test for f"
+     }
+    },
+    {
+     "cmd": "se land"
+    }
+   ]
+  },
   "want": {
-   "stdout_contains": [
+   "stderr_contains": [
     "refused: 1 error finding (tst-002 in x/y.py:12); remedy: add a test for f"
    ]
   },
-  "status": "draft"
+  "status": "ready",
+  "note": "The finding is reported through C05 before the landing. Refusal assumed on stderr."
  },
  {
   "id": "C18.u3",
   "source": "C18 use 3",
   "text": "E9 reads the landing record from the merge commit trailers (`SE-Landing: 41`) and counts: a retro after every 20th landing (F22), an overhaul after every third retro (F25)",
   "level": "contract",
-  "reqs": [
-   "F26"
-  ],
+  "reqs": [],
   "needs": [
-   "E8"
+   "E8",
+   "E2",
+   "E4",
+   "E6",
+   "E7"
   ],
-  "kind": "api",
+  "kind": "cli",
   "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "commit": "land 40\n\nSE-Landing: 40"
+   },
+   {
+    "sh": "git checkout -q -b work"
+   },
+   {
+    "file": {
+     "path": "notes/a.md",
+     "text": "A note.\n"
+    }
+   },
+   {
+    "commit": "work: add a note"
+   }
+  ],
+  "run": {
+   "cmd": "se land"
+  },
+  "want": {
+   "git_log_contains": [
+    "SE-Landing: 41"
+   ]
+  },
+  "status": "ready",
+  "note": "E8 writes the count E9 reads; git_log_contains reads HEAD; assumes HEAD shows the landing commit after se land."
  },
  {
   "id": "C18.e1",
   "source": "C18 error 1",
   "text": "Behind the default branch -> merge locally first, then check the merged tree (K7.4)",
   "level": "contract",
-  "reqs": [
-   "F26"
-  ],
+  "reqs": [],
   "needs": [
-   "E8"
+   "E8",
+   "E2",
+   "E4",
+   "E6",
+   "E7"
   ],
-  "kind": "api",
+  "kind": "cli",
   "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git checkout -q -b work"
+   },
+   {
+    "file": {
+     "path": "notes/a.md",
+     "text": "A note.\n"
+    }
+   },
+   {
+    "commit": "work change"
+   },
+   {
+    "sh": "git checkout -q main"
+   },
+   {
+    "file": {
+     "path": "docs/b.md",
+     "text": "B.\n"
+    }
+   },
+   {
+    "commit": "main change"
+   },
+   {
+    "sh": "git checkout -q work"
+   }
+  ],
+  "run": {
+   "cmd": "se land"
+  },
+  "want": {
+   "stdout_contains": [
+    "landed"
+   ],
+   "git_log_contains": [
+    "work change",
+    "main change"
+   ]
+  },
+  "status": "ready",
+  "note": "The work branch is behind main; the landing holds both changes. git_log_contains reads HEAD; assumes HEAD shows the landing commit after se land."
  },
  {
   "id": "C18.e2",
@@ -88,31 +234,103 @@
    "F26"
   ],
   "needs": [
-   "E8"
+   "E8",
+   "E2",
+   "E4",
+   "E6",
+   "E7"
   ],
-  "kind": "api",
+  "kind": "cli",
   "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git checkout -q -b work"
+   },
+   {
+    "file": {
+     "path": "notes/a.md",
+     "text": "A note.\n"
+    }
+   },
+   {
+    "commit": "work: add a note"
+   },
+   {
+    "file": {
+     "path": "x/y.py",
+     "text": "def f():\n    return 1\n"
+    }
+   },
+   {
+    "commit": "work: add x/y.py"
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "call": "E6.report_finding",
+     "args": {
+      "rule": "tst-002",
+      "path": "x/y.py",
+      "line": 1,
+      "severity": "critical",
+      "remedy": "report the failure"
+     }
+    },
+    {
+     "cmd": "se land"
+    }
+   ]
+  },
+  "want": {
+   "stderr_contains": [
+    "refused",
+    "critical"
+   ]
+  },
+  "status": "ready",
+  "note": "A critical finding blocks like an error. Text not fixed by the contract: the case checks a fragment."
  },
  {
   "id": "C18.e3",
   "source": "C18 error 3",
   "text": "Push with --no-verify -> git skips the pre-push hook, so the hook guard refuses the command before it runs (C29, E6; A8)",
   "level": "contract",
-  "reqs": [
-   "F26"
-  ],
+  "reqs": [],
   "needs": [
-   "E8"
+   "E6",
+   "E2",
+   "E4"
   ],
   "kind": "hook",
   "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "setup": [
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "hook": "PreToolUse",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Bash",
+    "tool_input": {
+     "command": "git push --no-verify origin work"
+    },
+    "tool_use_id": "toolu_test"
+   }
+  },
+  "want": {
+   "exit": 2,
+   "stderr_contains": [
+    "refused: --no-verify skips the landing checks (A8); remedy: se land"
+   ]
+  },
+  "status": "ready",
+  "note": "Refusal in the Claude Code exit-2 form (stderr to the agent); the contract fixes the text, not the form. Text from C29 use 2."
  }
 ]

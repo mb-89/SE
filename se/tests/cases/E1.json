@@ -1,1 +1,22 @@
-[]
+[
+ {
+  "id": "E1.a1",
+  "source": "added for IF2",
+  "text": "Install the dependencies through winget on Windows and the system package manager on Linux (demonstration on clean machines).",
+  "level": "system",
+  "reqs": [
+   "IF2"
+  ],
+  "needs": [
+   "E1"
+  ],
+  "kind": "cli",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "manual",
+  "added": true,
+  "note": "Demonstration on clean Windows 11 and Ubuntu LTS: a person runs the README line and checks each dependency comes from winget or apt, and nothing from another source."
+ }
+]

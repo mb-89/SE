@@ -8,18 +8,16 @@
    "F31"
   ],
   "needs": [
-   "E6"
+   "E6",
+   "E4"
   ],
   "kind": "cli",
   "wave": null,
   "setup": [],
-  "run": "se trace F31",
-  "want": {
-   "stdout_contains": [
-    "F31 -> 6.2 E9 design -> src/learn/miner.py -> tests/test_miner.py"
-   ]
-  },
-  "status": "draft"
+  "run": null,
+  "want": {},
+  "status": "manual",
+  "note": "Underspecified: the contextgit frontmatter a fixture must write for a requirement, a design, code and a test is not fixed in a contract; once fixed, se trace F31 prints the chain to the test."
  },
  {
   "id": "C30.e1",
@@ -30,13 +28,15 @@
    "F31"
   ],
   "needs": [
-   "E6"
+   "E6",
+   "E4"
   ],
-  "kind": "api",
+  "kind": "cli",
   "wave": null,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Underspecified: the same trace fixture as C30.u1, and the text of a gap, are not fixed; a person checks a requirement with no design is listed as a gap."
  }
 ]

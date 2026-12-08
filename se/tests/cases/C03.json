@@ -8,40 +8,89 @@
    "F7"
   ],
   "needs": [
-   "E2"
+   "E2",
+   "E4"
   ],
   "kind": "cli",
   "wave": null,
-  "setup": [],
-  "run": "se state",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "ch6/goals.md",
+     "text": "# Goals\n"
+    }
+   },
+   {
+    "commit": "kickoff\n\nSE-Step: kickoff\nSE-Version: 7.2.0"
+   },
+   {
+    "file": {
+     "path": "ch6/contracts.json",
+     "text": "{}\n"
+    }
+   }
+  ],
+  "run": {
+   "cmd": "se state"
+  },
   "want": {
    "stdout_contains": [
-    "done: 4.1-4.4, 5.1-5.6; open: 6.1; next: 6.1 Interfaces"
+    "done: kickoff",
+    "open: 6.1",
+    "next: 6.1"
    ]
   },
-  "status": "draft"
+  "status": "ready",
+  "note": "Assumes the process model of the E2 evidence sketch (kickoff, then 6.1 that owns ch6/contracts.json); no contract fixes the real model. The step list 4.1-5.6 of the example needs the book's full model."
  },
  {
   "id": "C03.u2",
   "source": "C03 use 2",
   "text": "se state --json  ->  {\"done\": [...], \"open\": \"6.1\", \"next\": \"6.1\", \"se_version\": \"7.2.0\"}",
   "level": "contract",
-  "reqs": [
-   "F7"
-  ],
+  "reqs": [],
   "needs": [
-   "E2"
+   "E2",
+   "E1",
+   "E4"
   ],
   "kind": "cli",
   "wave": null,
-  "setup": [],
-  "run": "se state --json",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "ch6/goals.md",
+     "text": "# Goals\n"
+    }
+   },
+   {
+    "commit": "kickoff\n\nSE-Step: kickoff\nSE-Version: 7.2.0"
+   },
+   {
+    "file": {
+     "path": "ch6/contracts.json",
+     "text": "{}\n"
+    }
+   }
+  ],
+  "run": {
+   "cmd": "se state --json"
+  },
   "want": {
    "stdout_contains": [
-    "{\"done\": [...], \"open\": \"6.1\", \"next\": \"6.1\", \"se_version\": \"7.2.0\"}"
+    "\"open\"",
+    "\"6.1\"",
+    "\"se_version\""
    ]
   },
-  "status": "draft"
+  "status": "ready",
+  "note": "Assumes the process model of the E2 evidence sketch (kickoff, then 6.1 that owns ch6/contracts.json); no contract fixes the real model. JSON spacing not fixed: keys and values are checked as fragments."
  },
  {
   "id": "C03.e1",
@@ -52,13 +101,24 @@
    "F7"
   ],
   "needs": [
-   "E2"
+   "E2",
+   "E4"
   ],
-  "kind": "api",
+  "kind": "cli",
   "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "setup": [
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "cmd": "se state"
+  },
+  "want": {
+   "stdout_contains": [
+    "no steps done; next: kickoff"
+   ]
+  },
+  "status": "ready"
  }
 ]

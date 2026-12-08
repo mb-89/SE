@@ -4,20 +4,34 @@
   "source": "C07 use 1",
   "text": "se decide \"Store state in commit trailers\"  ->  writes docs/decisions/0007-store-state-in-commit-trailers.md from the template",
   "level": "contract",
-  "reqs": [],
+  "reqs": [
+   "F8"
+  ],
   "needs": [
-   "E3"
+   "E3",
+   "E2",
+   "E4"
   ],
   "kind": "cli",
   "wave": null,
-  "setup": [],
-  "run": "se decide \"Store state in commit trailers\"",
-  "want": {
-   "stdout_contains": [
-    "writes docs/decisions/0007-store-state-in-commit-trailers.md from the template"
-   ]
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "mkdir -p docs/decisions && for i in 1 2 3 4 5 6; do echo '# Decision' > docs/decisions/000$i-decision-$i.md; done"
+   }
+  ],
+  "run": {
+   "cmd": "se decide \"Store state in commit trailers\""
   },
-  "status": "draft"
+  "want": {
+   "files": {
+    "docs/decisions/0007-store-state-in-commit-trailers.md": "Store state in commit trailers"
+   }
+  },
+  "status": "ready",
+  "note": "Six decisions exist, so the next number is 0007; the MADR template text is not checked."
  },
  {
   "id": "C07.e1",
@@ -26,13 +40,15 @@
   "level": "contract",
   "reqs": [],
   "needs": [
-   "E3"
+   "E3",
+   "E4"
   ],
-  "kind": "api",
+  "kind": "cli",
   "wave": null,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Underspecified: how the options of a decision reach se decide (flags, stdin or the filled template) is not fixed, and C07 use 1 writes a decision from a title alone."
  }
 ]

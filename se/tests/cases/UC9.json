@@ -5,27 +5,22 @@
   "text": "SE logs each step's time and commands; after a set number of landings in a repository, a retro reads the logs, finds the costliest or most repeated steps, and proposes tools; on your yes it builds them.",
   "level": "system",
   "reqs": [
-   "C5",
-   "F21",
    "F22",
    "F23",
-   "F24",
-   "F25",
-   "F28",
-   "Q14",
-   "Q5"
+   "F24"
   ],
   "needs": [
+   "E9",
    "E4",
-   "E6",
-   "E9"
+   "E8"
   ],
-  "kind": "api",
+  "kind": "cli",
   "wave": null,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Demonstration: a person works through 20 landings in real sessions and checks the retro reads the logs, proposes a tool for the most repeated steps, and builds it on yes."
  },
  {
   "id": "UC9.v1",
@@ -33,27 +28,18 @@
   "text": "some retros are overhauls that propose what to switch off.",
   "level": "system",
   "reqs": [
-   "C5",
-   "F21",
-   "F22",
-   "F23",
-   "F24",
-   "F25",
-   "F28",
-   "Q14",
-   "Q5"
+   "F25"
   ],
   "needs": [
-   "E4",
-   "E6",
    "E9"
   ],
-  "kind": "api",
+  "kind": "cli",
   "wave": null,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Demonstration: after the third retro a person checks the overhaul proposes what to switch off."
  },
  {
   "id": "UC9.f1",
@@ -61,26 +47,17 @@
   "text": "a log is missing or unreadable: the retro says which, and works from the rest.",
   "level": "system",
   "reqs": [
-   "C5",
-   "F21",
-   "F22",
-   "F23",
-   "F24",
-   "F25",
-   "F28",
-   "Q14",
-   "Q5"
+   "F22"
   ],
   "needs": [
-   "E4",
-   "E6",
    "E9"
   ],
-  "kind": "api",
+  "kind": "cli",
   "wave": null,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Underspecified: the transcript location is not fixed (C31.u1); a person removes one log and checks the retro names it and works from the rest."
  }
 ]

@@ -10,12 +10,13 @@
   "needs": [
    "E1"
   ],
-  "kind": "hook",
+  "kind": "cli",
   "wave": null,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Demonstration in both harnesses: a person runs apm install and checks .claude/ and .github/ hold the agents, skills, hooks and MCP entries, and SE runs in Claude Code and Copilot."
  },
  {
   "id": "C23.e1",
@@ -28,11 +29,12 @@
   "needs": [
    "E1"
   ],
-  "kind": "api",
+  "kind": "cli",
   "wave": null,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Underspecified: which harness versions read which file kinds is not fixed, so no fixture can name an old version; a person checks the warning names the kind and the version."
  }
 ]

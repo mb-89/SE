@@ -6,19 +6,20 @@
   "level": "contract",
   "reqs": [
    "F1",
-   "F17",
-   "F3",
-   "Q4"
+   "Q4",
+   "Q12"
   ],
   "needs": [
-   "E1"
+   "E1",
+   "E2"
   ],
-  "kind": "api",
+  "kind": "cli",
   "wave": null,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Demonstration on clean Windows 11 and Ubuntu LTS: a person runs the README line and checks the report \"SE <version> installed for claude, copilot. Start a session and ask: what next?\"."
  },
  {
   "id": "C21.u2",
@@ -26,24 +27,19 @@
   "text": "se upgrade  ->  \"2 upgrades: SE 7.2.0 -> 7.3.0, Vale 3.9 -> 3.10. Go on? [y/N]\"",
   "level": "contract",
   "reqs": [
-   "F1",
-   "F17",
-   "F3",
-   "Q4"
+   "F3"
   ],
   "needs": [
-   "E1"
+   "E1",
+   "E4"
   ],
   "kind": "cli",
   "wave": null,
   "setup": [],
-  "run": "se upgrade",
-  "want": {
-   "stdout_contains": [
-    "2 upgrades: SE 7.2.0 -> 7.3.0, Vale 3.9 -> 3.10. Go on? [y/N]"
-   ]
-  },
-  "status": "draft"
+  "run": null,
+  "want": {},
+  "status": "manual",
+  "note": "Needs an older installation and the real package sources; a person checks the upgrade list, that N changes nothing, and that a second install run prints no install lines."
  },
  {
   "id": "C21.u3",
@@ -51,24 +47,19 @@
   "text": "se uninstall  ->  \"removed SE; your project files are unchanged\"",
   "level": "contract",
   "reqs": [
-   "F1",
-   "F17",
-   "F3",
-   "Q4"
+   "F17"
   ],
   "needs": [
-   "E1"
+   "E1",
+   "E4"
   ],
   "kind": "cli",
   "wave": null,
   "setup": [],
-  "run": "se uninstall",
-  "want": {
-   "stdout_contains": [
-    "removed SE; your project files are unchanged"
-   ]
-  },
-  "status": "draft"
+  "run": null,
+  "want": {},
+  "status": "manual",
+  "note": "Demonstration on Linux and Windows: a person runs se uninstall and checks the report, that nothing of SE remains, and that the project files are unchanged."
  },
  {
   "id": "C21.e1",
@@ -76,20 +67,18 @@
   "text": "A source outside the allowlist -> refused: \"not an allowed source: <url>\" (Q7)",
   "level": "contract",
   "reqs": [
-   "F1",
-   "F17",
-   "F3",
-   "Q4"
+   "Q7"
   ],
   "needs": [
    "E1"
   ],
-  "kind": "api",
+  "kind": "cli",
   "wave": null,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Underspecified: how a source reaches E1 (a flag, an entry in apm.yml) is not fixed; a person adds a source outside the allowlist and checks \"not an allowed source: <url>\"."
  },
  {
   "id": "C21.e2",
@@ -97,19 +86,24 @@
   "text": "No harness found -> \"install Claude Code or Copilot first: <link>\"",
   "level": "contract",
   "reqs": [
-   "F1",
-   "F17",
-   "F3",
-   "Q4"
+   "Q5"
   ],
   "needs": [
-   "E1"
+   "E1",
+   "E4"
   ],
-  "kind": "api",
+  "kind": "cli",
   "wave": null,
   "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "run": {
+   "cmd": "se install"
+  },
+  "want": {
+   "stderr_contains": [
+    "install Claude Code or Copilot first: "
+   ]
+  },
+  "status": "ready",
+  "note": "No harness is on PATH: the case has no fake step. Refusal assumed on stderr."
  }
 ]

@@ -8,40 +8,129 @@
    "F29"
   ],
   "needs": [
-   "E7"
+   "E7",
+   "E2",
+   "E4"
   ],
   "kind": "cli",
   "wave": null,
-  "setup": [],
-  "run": "se test",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "go.mod",
+     "text": "module m\n\ngo 1.24\n"
+    }
+   },
+   {
+    "file": {
+     "path": "a/a.go",
+     "text": "package a\n\nfunc A() int { return 1 }\n"
+    }
+   },
+   {
+    "file": {
+     "path": "a/a_test.go",
+     "text": "package a\n\nimport \"testing\"\n\nfunc TestA(t *testing.T) {\n\tif A() != 1 {\n\t\tt.Fatal(\"A\")\n\t}\n}\n"
+    }
+   },
+   {
+    "file": {
+     "path": "b/b.go",
+     "text": "package b\n\nfunc B() int { return 2 }\n"
+    }
+   },
+   {
+    "file": {
+     "path": "b/b_test.go",
+     "text": "package b\n\nimport \"testing\"\n\nfunc TestB(t *testing.T) {\n\tif B() != 2 {\n\t\tt.Fatal(\"B\")\n\t}\n}\n"
+    }
+   },
+   {
+    "commit": "two Go packages with one test each"
+   },
+   {
+    "file": {
+     "path": "a/a.go",
+     "text": "package a\n\n// A returns one.\nfunc A() int { return 1 }\n"
+    }
+   }
+  ],
+  "run": {
+   "cmd": "se test"
+  },
   "want": {
    "stdout_contains": [
-    "34 selected of 212 (changed: 3 files); 34 passed in 9 s"
+    "1 selected of 2",
+    "1 passed"
    ]
   },
-  "status": "draft"
+  "status": "ready",
+  "note": "Needs Go on the test machine; package b does not import a, so only TestA is affected. The time is not checked."
  },
  {
   "id": "C19.u2",
   "source": "C19 use 2",
   "text": "se test --all  ->  every test of every language",
   "level": "contract",
-  "reqs": [
-   "F29"
-  ],
+  "reqs": [],
   "needs": [
-   "E7"
+   "E7",
+   "E2",
+   "E4"
   ],
   "kind": "cli",
   "wave": null,
-  "setup": [],
-  "run": "se test --all",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "go.mod",
+     "text": "module m\n\ngo 1.24\n"
+    }
+   },
+   {
+    "file": {
+     "path": "a/a.go",
+     "text": "package a\n\nfunc A() int { return 1 }\n"
+    }
+   },
+   {
+    "file": {
+     "path": "a/a_test.go",
+     "text": "package a\n\nimport \"testing\"\n\nfunc TestA(t *testing.T) {\n\tif A() != 1 {\n\t\tt.Fatal(\"A\")\n\t}\n}\n"
+    }
+   },
+   {
+    "file": {
+     "path": "b/b.go",
+     "text": "package b\n\nfunc B() int { return 2 }\n"
+    }
+   },
+   {
+    "file": {
+     "path": "b/b_test.go",
+     "text": "package b\n\nimport \"testing\"\n\nfunc TestB(t *testing.T) {\n\tif B() != 2 {\n\t\tt.Fatal(\"B\")\n\t}\n}\n"
+    }
+   },
+   {
+    "commit": "two Go packages with one test each"
+   }
+  ],
+  "run": {
+   "cmd": "se test --all"
+  },
   "want": {
    "stdout_contains": [
-    "every test of every language"
+    "2 passed"
    ]
   },
-  "status": "draft"
+  "status": "ready",
+  "note": "Needs Go on the test machine; one language only. Text not fixed by the contract: the case checks a fragment."
  },
  {
   "id": "C19.u3",
@@ -59,7 +148,8 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Runner gap: tests_for answers a list, and want.result checks only the fields of an object; once the runner checks a list item, the case is pytest-testmon on x/y.py and tests/test_y.py::test_f."
  },
  {
   "id": "C19.e1",
@@ -70,13 +160,15 @@
    "F29"
   ],
   "needs": [
-   "E7"
+   "E7",
+   "E4"
   ],
-  "kind": "api",
+  "kind": "cli",
   "wave": null,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Underspecified: how E7 finds and runs the tests of a language with no selector, and the language name in \"no selector for <lang>\", are not fixed."
  }
 ]

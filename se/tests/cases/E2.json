@@ -5,32 +5,35 @@
   "text": "session start -> mode, state, next step in at most 5 s (C25)",
   "level": "element",
   "reqs": [
-   "F1",
-   "F11",
-   "F12",
-   "F13",
-   "F14",
-   "F19",
-   "F2",
-   "F35",
-   "F36",
-   "F37",
-   "F4",
-   "F5",
-   "F6",
-   "F7",
-   "Q2",
-   "Q3"
+   "F6"
   ],
   "needs": [
-   "E2"
+   "E2",
+   "E4"
   ],
-  "kind": "api",
+  "kind": "hook",
   "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "setup": [
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "hook": "SessionStart",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "SessionStart",
+    "source": "startup"
+   }
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "kickoff"
+   ]
+  },
+  "status": "ready",
+  "note": "No step is done, so the next step is kickoff (C03 error 1). Text not fixed by the contract: the case checks a fragment. The 5 s budget is timed in the suite."
  },
  {
   "id": "E2.b2",
@@ -41,14 +44,16 @@
    "F7"
   ],
   "needs": [
-   "E2"
+   "E2",
+   "E3"
   ],
-  "kind": "api",
+  "kind": "prompt",
   "wave": null,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "eval",
+  "note": "The proposal is the agent's words; the eval checks one proposal on a project with open work, and \"done\" on a project with every step done."
  },
  {
   "id": "E2.b3",
@@ -56,83 +61,132 @@
   "text": "crash in a step -> resume on that step with its changed files listed",
   "level": "element",
   "reqs": [
-   "F1",
-   "F11",
-   "F12",
-   "F13",
-   "F14",
-   "F19",
-   "F2",
-   "F35",
-   "F36",
-   "F37",
-   "F4",
-   "F5",
-   "F6",
-   "F7",
-   "Q2",
-   "Q3"
+   "F6"
   ],
   "needs": [
-   "E2"
+   "E2",
+   "E4"
   ],
-  "kind": "api",
+  "kind": "hook",
   "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "ch6/goals.md",
+     "text": "# Goals\n"
+    }
+   },
+   {
+    "commit": "kickoff\n\nSE-Step: kickoff\nSE-Version: 7.2.0"
+   },
+   {
+    "file": {
+     "path": "ch6/contracts.json",
+     "text": "{}\n"
+    }
+   }
+  ],
+  "run": {
+   "hook": "SessionStart",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "SessionStart",
+    "source": "startup"
+   }
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "6.1",
+    "ch6/contracts.json"
+   ]
+  },
+  "status": "ready",
+  "note": "A crash left a changed file of step 6.1 without a checkpoint. Assumes the process model of the E2 evidence sketch (kickoff, then 6.1 that owns ch6/contracts.json); no contract fixes the real model."
  },
  {
   "id": "E2.b4",
   "source": "E2 behaviour 4",
   "text": "a repeatable step (notes) can be done again; it never blocks the order",
   "level": "element",
-  "reqs": [
-   "F1",
-   "F11",
-   "F12",
-   "F13",
-   "F14",
-   "F19",
-   "F2",
-   "F35",
-   "F36",
-   "F37",
-   "F4",
-   "F5",
-   "F6",
-   "F7",
-   "Q2",
-   "Q3"
-  ],
+  "reqs": [],
   "needs": [
-   "E2"
+   "E2",
+   "E4"
   ],
-  "kind": "api",
+  "kind": "cli",
   "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "notes/a.md",
+     "text": "A.\n"
+    }
+   },
+   {
+    "commit": "notes\n\nSE-Step: notes\nSE-Version: 7.2.0"
+   },
+   {
+    "file": {
+     "path": "notes/b.md",
+     "text": "B.\n"
+    }
+   }
+  ],
+  "run": {
+   "cmd": "se checkpoint --step notes"
+  },
+  "want": {
+   "stdout_contains": [
+    "committed ",
+    "step notes"
+   ]
+  },
+  "status": "ready",
+  "note": "Assumes the repeatable step notes of the E2 evidence sketch, which owns notes/."
  },
  {
   "id": "E2.b5",
   "source": "E2 behaviour 5",
   "text": "foreign project -> state from nothing, no commits, house rules first (F13)",
   "level": "element",
-  "reqs": [
-   "F13"
-  ],
+  "reqs": [],
   "needs": [
-   "E2"
+   "E2",
+   "E4"
   ],
-  "kind": "api",
+  "kind": "cli",
   "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "setup": [
+   {
+    "repo": "main"
+   },
+   {
+    "file": {
+     "path": "README.md",
+     "text": "Readme.\n"
+    }
+   },
+   {
+    "commit": "readme"
+   }
+  ],
+  "run": {
+   "cmd": "se state"
+  },
+  "want": {
+   "stdout_contains": [
+    "no steps done"
+   ]
+  },
+  "status": "ready",
+  "note": "State from nothing in a foreign project; house rules first is the agent's part (UC6 evals)."
  },
  {
   "id": "E2.b6",
@@ -140,32 +194,41 @@
   "text": "push refused -> checkpoint stays local, `se state` says \"not pushed\"",
   "level": "element",
   "reqs": [
-   "F1",
-   "F11",
-   "F12",
-   "F13",
-   "F14",
-   "F19",
-   "F2",
-   "F35",
-   "F36",
-   "F37",
-   "F4",
-   "F5",
-   "F6",
-   "F7",
-   "Q2",
-   "Q3"
+   "F5"
   ],
   "needs": [
-   "E2"
+   "E2",
+   "E4"
   ],
   "kind": "cli",
   "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "ch6/goals.md",
+     "text": "# Goals\n"
+    }
+   },
+   {
+    "commit": "kickoff\n\nSE-Step: kickoff\nSE-Version: 7.2.0"
+   },
+   {
+    "sh": "git init -q --bare .git/remote.git && printf '#!/bin/sh\\nexit 1\\n' > .git/remote.git/hooks/pre-receive && chmod +x .git/remote.git/hooks/pre-receive && git remote add origin .git/remote.git"
+   }
+  ],
+  "run": {
+   "cmd": "se state"
+  },
+  "want": {
+   "stdout_contains": [
+    "not pushed"
+   ]
+  },
+  "status": "ready",
+  "note": "The remote refuses every push. The push itself happens at a gate, and gates are not fixed (C26.u1), so the case checks the state report only."
  },
  {
   "id": "E2.b7",
@@ -173,36 +236,52 @@
   "text": "/se-config set in the chat -> applies at once for this chat; still set after a compaction, a resume or a machine restart; gone in a new chat",
   "level": "element",
   "reqs": [
-   "F1",
-   "F11",
-   "F12",
-   "F13",
-   "F14",
-   "F19",
-   "F2",
-   "F35",
-   "F36",
-   "F37",
-   "F4",
-   "F5",
-   "F6",
-   "F7",
-   "Q2",
-   "Q3"
+   "F11"
   ],
   "needs": [
-   "E2"
+   "E2",
+   "E4",
+   "E6"
   ],
-  "kind": "prompt",
+  "kind": "api",
   "wave": null,
-  "setup": [],
-  "run": "/se-config set in the chat",
-  "want": {
-   "stdout_contains": [
-    "applies at once for this chat; still set after a compaction, a resume or a machine restart; gone in a new chat"
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "chat": "c1"
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "prompt": "/se-config set rule.tst-002.level warning"
+    },
+    {
+     "hook": "SessionStart",
+     "event": {
+      "session_id": "c1",
+      "hook_event_name": "SessionStart",
+      "source": "compact"
+     }
+    },
+    {
+     "call": "E2.setting",
+     "args": {
+      "key": "rule.tst-002.level"
+     }
+    }
    ]
   },
-  "status": "draft"
+  "want": {
+   "result": {
+    "value": "warning",
+    "scope": "chat"
+   }
+  },
+  "status": "ready",
+  "note": "A compaction keeps the chat id (A14 holds in wave 0); a machine restart is C04.e5, a new chat is UC5.v1. Result fields value and scope are assumed: the contract gives a pair."
  },
  {
   "id": "E2.b8",
@@ -210,32 +289,36 @@
   "text": "the agent runs `se config set` -> refused, with the command for the person",
   "level": "element",
   "reqs": [
-   "F1",
-   "F11",
-   "F12",
-   "F13",
-   "F14",
-   "F19",
-   "F2",
-   "F35",
-   "F36",
-   "F37",
-   "F4",
-   "F5",
-   "F6",
-   "F7",
-   "Q2",
-   "Q3"
+   "F12"
   ],
   "needs": [
-   "E2"
+   "E2",
+   "E4"
   ],
   "kind": "cli",
   "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "chat": "c1"
+   }
+  ],
+  "run": {
+   "cmd": "se config set rule.tst-002.level warning",
+   "by": "agent"
+  },
+  "want": {
+   "stderr_contains": [
+    "/se-config set rule.tst-002.level warning"
+   ],
+   "files": {
+    ".se/sessions/c1.toml": null
+   }
+  },
+  "status": "ready",
+  "note": "Refusal assumed on stderr."
  },
  {
   "id": "E2.b9",
@@ -243,32 +326,45 @@
   "text": "a chat file edited outside `se config` -> critical finding; the chat layer is skipped",
   "level": "element",
   "reqs": [
-   "F1",
-   "F11",
-   "F12",
-   "F13",
-   "F14",
-   "F19",
-   "F2",
-   "F35",
-   "F36",
-   "F37",
-   "F4",
-   "F5",
-   "F6",
-   "F7",
-   "Q2",
-   "Q3"
+   "F12"
   ],
   "needs": [
-   "E2"
+   "E2",
+   "E6"
   ],
-  "kind": "cli",
+  "kind": "api",
   "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "chat": "c1"
+   },
+   {
+    "file": {
+     "path": ".se/sessions/c1.toml",
+     "text": "rule.tst-002.level = \"warning\"\n"
+    }
+   }
+  ],
+  "run": {
+   "call": "E2.setting",
+   "args": {
+    "key": "rule.tst-002.level"
+   }
+  },
+  "want": {
+   "result": {
+    "value": "error",
+    "scope": "default"
+   },
+   "files": {
+    ".se/findings.json": "critical"
+   }
+  },
+  "status": "ready",
+  "note": "The chat file is written by hand, so se config did not log it. Result fields value and scope are assumed: the contract gives a pair."
  },
  {
   "id": "E2.b10",
@@ -276,32 +372,53 @@
   "text": "release in a chat with overrides -> the release ignores them and runs the checks again",
   "level": "element",
   "reqs": [
-   "F1",
-   "F11",
-   "F12",
-   "F13",
-   "F14",
-   "F19",
-   "F2",
-   "F35",
-   "F36",
-   "F37",
-   "F4",
-   "F5",
-   "F6",
-   "F7",
-   "Q2",
-   "Q3"
+   "Q9"
   ],
   "needs": [
-   "E2"
+   "E8",
+   "E2",
+   "E4",
+   "E6",
+   "E7",
+   "E9"
   ],
-  "kind": "api",
+  "kind": "cli",
   "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "ch6/contracts.json",
+     "text": "{\n \"contracts\": {\n  \"C12\": {\n   \"name\": \"Machine performance factor\",\n   \"owner\": \"E1 Installer\",\n   \"users\": [],\n   \"uses\": [],\n   \"errors\": []\n  }\n }\n}\n"
+    }
+   },
+   {
+    "commit": "contracts"
+   },
+   {
+    "chat": "c1"
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "prompt": "/se-config set rule.des-004 off"
+    },
+    {
+     "cmd": "se release",
+     "stdin": "y\n"
+    }
+   ]
+  },
+  "want": {
+   "stderr_contains": [
+    "des-004"
+   ]
+  },
+  "status": "ready",
+  "note": "The chat switches the rule off; the release ignores that and finds the breach again. Assumes des-004 flags a contract with an empty users list, as the C17 example shows (\"C12 has no users\"). Refusal assumed on stderr."
  },
  {
   "id": "E2.b11",
@@ -309,32 +426,46 @@
   "text": "a project setting changed -> committed; listed at each session start",
   "level": "element",
   "reqs": [
-   "F1",
-   "F11",
-   "F12",
-   "F13",
-   "F14",
-   "F19",
-   "F2",
-   "F35",
-   "F36",
-   "F37",
-   "F4",
-   "F5",
-   "F6",
-   "F7",
-   "Q2",
-   "Q3"
+   "F36"
   ],
   "needs": [
-   "E2"
+   "E2",
+   "E4",
+   "E6",
+   "E9"
   ],
-  "kind": "api",
+  "kind": "hook",
   "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "chat": "c1"
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "prompt": "/se-config set land.retro_every 10 --project --reason \"short cycle\""
+    },
+    {
+     "hook": "SessionStart",
+     "event": {
+      "session_id": "c1",
+      "hook_event_name": "SessionStart",
+      "source": "startup"
+     }
+    }
+   ]
+  },
+  "want": {
+   "stdout_contains": [
+    "retro_every"
+   ]
+  },
+  "status": "ready",
+  "note": "Text not fixed by the contract: the case checks a fragment."
  },
  {
   "id": "E2.b12",
@@ -342,31 +473,17 @@
   "text": "an idea for an earlier chapter -> change request kept; the current step goes on; the next-step proposal offers to feed it forward",
   "level": "element",
   "reqs": [
-   "F1",
-   "F11",
-   "F12",
-   "F13",
-   "F14",
-   "F19",
-   "F2",
-   "F35",
-   "F36",
-   "F37",
-   "F4",
-   "F5",
-   "F6",
-   "F7",
-   "Q2",
-   "Q3"
+   "F37"
   ],
   "needs": [
    "E2"
   ],
-  "kind": "api",
+  "kind": "prompt",
   "wave": null,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "eval",
+  "note": "The agent must see that an idea belongs to an earlier chapter; the eval checks the change request is kept, the current step goes on, and the next proposal offers to feed it forward."
  }
 ]

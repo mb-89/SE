@@ -5,19 +5,19 @@
   "text": "\"what next?\"  ->  \"Next: 6.1 Interfaces. 15 element flows and 38 outside flows to put under contract. Start?\"",
   "level": "contract",
   "reqs": [
-   "F1",
-   "F19",
-   "F2"
+   "F7"
   ],
   "needs": [
-   "E2"
+   "E2",
+   "E3"
   ],
-  "kind": "api",
+  "kind": "prompt",
   "wave": null,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "eval",
+  "note": "The answer to \"what next?\" is the agent's words; the eval checks one proposal names the next step of the fixture's state and asks to start."
  },
  {
   "id": "C24.u2",
@@ -25,19 +25,18 @@
   "text": "\"who are you?\"  ->  \"SE, a systematic engineering agent. Docs: <link>\"",
   "level": "contract",
   "reqs": [
-   "F1",
-   "F19",
    "F2"
   ],
   "needs": [
    "E2"
   ],
-  "kind": "api",
+  "kind": "prompt",
   "wave": null,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "eval",
+  "note": "The identity answer is the agent's words; the eval checks the first message names SE as a systematic engineering agent and the docs link."
  },
  {
   "id": "C24.u3",
@@ -45,19 +44,19 @@
   "text": "Any message during work  ->  a reply within 1 minute, while the work goes on (dispatcher session)",
   "level": "contract",
   "reqs": [
-   "F1",
-   "F19",
-   "F2"
+   "F19"
   ],
   "needs": [
-   "E2"
+   "E2",
+   "E5"
   ],
-  "kind": "api",
+  "kind": "prompt",
   "wave": null,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "eval",
+  "note": "Needs a real harness with a worker on a long step; the eval checks a message gets a reply within 1 minute while the worker goes on (timed, suite-only)."
  },
  {
   "id": "C24.e1",
@@ -65,18 +64,18 @@
   "text": "Asked for a step whose inputs are missing -> \"6.2 needs the contracts of 6.1; start 6.1?\"",
   "level": "contract",
   "reqs": [
-   "F1",
-   "F19",
-   "F2"
+   "F7"
   ],
   "needs": [
-   "E2"
+   "E2",
+   "E3"
   ],
-  "kind": "api",
+  "kind": "prompt",
   "wave": null,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "eval",
+  "note": "The answer is the agent's words; the eval asks for 6.2 before 6.1 is done and checks the answer names the missing contracts of 6.1 and offers to start 6.1."
  }
 ]

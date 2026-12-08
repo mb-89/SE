@@ -5,21 +5,18 @@
   "text": "run SE's uninstall command; SE removes what it installed and deregisters itself from your harnesses.",
   "level": "system",
   "reqs": [
-   "F17",
-   "Q16",
-   "Q5"
+   "F17"
   ],
   "needs": [
-   "E1",
-   "E4",
-   "E6"
+   "E1"
   ],
-  "kind": "api",
+  "kind": "cli",
   "wave": null,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Demonstration: a person runs the uninstall and checks nothing of SE remains and no harness lists SE."
  },
  {
   "id": "UC8.v1",
@@ -28,20 +25,18 @@
   "level": "system",
   "reqs": [
    "F17",
-   "Q16",
-   "Q5"
+   "Q12"
   ],
   "needs": [
-   "E1",
-   "E4",
-   "E6"
+   "E1"
   ],
-  "kind": "api",
+  "kind": "cli",
   "wave": null,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Demonstration on Linux and on Windows: a person checks the uninstall on both."
  },
  {
   "id": "UC8.f1",
@@ -49,20 +44,17 @@
   "text": "something cannot be removed: SE says what, and how to remove it by hand.",
   "level": "system",
   "reqs": [
-   "F17",
-   "Q16",
    "Q5"
   ],
   "needs": [
-   "E1",
-   "E4",
-   "E6"
+   "E1"
   ],
-  "kind": "api",
+  "kind": "cli",
   "wave": null,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Needs a real installation with a locked file; a person checks the message names what was not removed and how to remove it by hand."
  }
 ]

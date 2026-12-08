@@ -4,36 +4,41 @@
   "source": "C31 use 1",
   "text": "se retro  ->  \"retro 12: 3 repeated sequences, 1 tool proposal, 2 rules to switch off; accept each? [y/N]\"",
   "level": "contract",
-  "reqs": [],
+  "reqs": [
+   "F22",
+   "F23"
+  ],
   "needs": [
-   "E9"
+   "E9",
+   "E4"
   ],
   "kind": "cli",
   "wave": null,
   "setup": [],
-  "run": "se retro",
-  "want": {
-   "stdout_contains": [
-    "retro 12: 3 repeated sequences, 1 tool proposal, 2 rules to switch off; accept each? [y/N]"
-   ]
-  },
-  "status": "draft"
+  "run": null,
+  "want": {},
+  "status": "manual",
+  "note": "Underspecified: where E9 finds the transcripts and usage files is not fixed, so no fixture can feed a retro; a person runs se retro after real sessions and checks the counts and the [y/N] question."
  },
  {
   "id": "C31.u2",
   "source": "C31 use 2",
   "text": "An accepted proposal  ->  a proposal file in docs/retros/, then built as a component in the project through the normal steps (F24); SE sends nothing to its own repository (Q8)",
   "level": "contract",
-  "reqs": [],
-  "needs": [
-   "E9"
+  "reqs": [
+   "F24"
   ],
-  "kind": "api",
+  "needs": [
+   "E9",
+   "E4"
+  ],
+  "kind": "cli",
   "wave": null,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "eval",
+  "note": "Building the accepted tool is the agent's work through the normal steps; the eval checks a proposal file in docs/retros/, the new project component, and that nothing is sent to SE's repository."
  },
  {
   "id": "C31.u3",
@@ -42,38 +47,50 @@
   "level": "contract",
   "reqs": [],
   "needs": [
-   "E9"
+   "E9",
+   "E2",
+   "E4",
+   "E6"
   ],
   "kind": "cli",
   "wave": null,
-  "setup": [],
-  "run": "se bench",
+  "setup": [
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "cmd": "se bench"
+  },
   "want": {
    "stdout_contains": [
-    "overhead per use (limit): hook <t> s (0.2), checkpoint <t> s (1), Vale <t> s (1), trace <t> s (2)\"; no agent, on each change"
+    "overhead per use (limit): hook ",
+    " s (0.2), checkpoint ",
+    "trace "
    ]
   },
-  "status": "draft"
+  "status": "ready",
+  "note": "Checks the form of the report only; the times are compared with the limits on the reference machine."
  },
  {
   "id": "C31.u4",
   "source": "C31 use 4",
   "text": "se bench --agent  ->  \"reference task with SE: <n> % of the plain agent's time (limit 80 %, Q1)\"; at gates and releases only",
   "level": "contract",
-  "reqs": [],
+  "reqs": [
+   "Q1"
+  ],
   "needs": [
-   "E9"
+   "E9",
+   "E4"
   ],
   "kind": "cli",
   "wave": null,
   "setup": [],
-  "run": "se bench --agent",
-  "want": {
-   "stdout_contains": [
-    "reference task with SE: <n> % of the plain agent's time (limit 80 %, Q1)\"; at gates and releases only"
-   ]
-  },
-  "status": "draft"
+  "run": null,
+  "want": {},
+  "status": "manual",
+  "note": "Needs the real harness and a model, timed on the reference machine (gates and releases only); a person checks the ratio against the 80 % limit."
  },
  {
   "id": "C31.e1",
@@ -82,13 +99,25 @@
   "level": "contract",
   "reqs": [],
   "needs": [
-   "E9"
+   "E9",
+   "E4"
   ],
-  "kind": "api",
+  "kind": "cli",
   "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "setup": [
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "cmd": "se retro"
+  },
+  "want": {
+   "stderr_contains": [
+    "no session logs; check the Copilot OpenTelemetry file setting"
+   ]
+  },
+  "status": "ready",
+  "note": "A new directory has no transcripts. Refusal assumed on stderr."
  }
 ]

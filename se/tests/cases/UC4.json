@@ -5,15 +5,7 @@
   "text": "SE loads only what the step needs, does the work itself or through agents of its own, asks what it needs, records your decisions, and produces outputs.",
   "level": "system",
   "reqs": [
-   "C1",
-   "C2",
-   "C4",
-   "F10",
-   "F19",
-   "F31",
-   "F32",
-   "F8",
-   "F9"
+   "F8"
   ],
   "needs": [
    "E2",
@@ -22,12 +14,13 @@
    "E5",
    "E6"
   ],
-  "kind": "api",
+  "kind": "prompt",
   "wave": null,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "eval",
+  "note": "The step work is the agent's; the eval checks only the step's guidance loads, tools run where they exist, missing information is asked, and decisions are recorded."
  },
  {
   "id": "UC4.v1",
@@ -35,29 +28,18 @@
   "text": "you overrule a proposal: SE records your decision and follows it.",
   "level": "system",
   "reqs": [
-   "C1",
-   "C2",
-   "C4",
-   "F10",
-   "F19",
-   "F31",
-   "F32",
-   "F8",
-   "F9"
+   "F8"
   ],
   "needs": [
-   "E2",
-   "E3",
-   "E4",
-   "E5",
-   "E6"
+   "E3"
   ],
-  "kind": "api",
+  "kind": "prompt",
   "wave": null,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "eval",
+  "note": "The eval overrules a proposal and checks a decision record in docs/decisions/ and that the agent follows it."
  },
  {
   "id": "UC4.v2",
@@ -65,29 +47,18 @@
   "text": "You ask how it works: SE explains its guidance.",
   "level": "system",
   "reqs": [
-   "C1",
-   "C2",
-   "C4",
-   "F10",
-   "F19",
-   "F31",
-   "F32",
-   "F8",
    "F9"
   ],
   "needs": [
-   "E2",
-   "E3",
-   "E4",
-   "E5",
-   "E6"
+   "E3"
   ],
-  "kind": "api",
+  "kind": "prompt",
   "wave": null,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "eval",
+  "note": "The eval asks how SE works on this step and checks the answer names the loaded guidance with why and source."
  },
  {
   "id": "UC4.v3",
@@ -95,29 +66,19 @@
   "text": "You correct SE: the correction holds in later sessions.",
   "level": "system",
   "reqs": [
-   "C1",
-   "C2",
-   "C4",
-   "F10",
-   "F19",
-   "F31",
-   "F32",
-   "F8",
-   "F9"
+   "F8"
   ],
   "needs": [
-   "E2",
    "E3",
-   "E4",
-   "E5",
    "E6"
   ],
-  "kind": "api",
+  "kind": "prompt",
   "wave": null,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "eval",
+  "note": "The eval corrects SE in one session and checks the correction holds in a later session."
  },
  {
   "id": "UC4.f1",
@@ -125,28 +86,59 @@
   "text": "an output breaks a guardrail while you work: SE warns, and keeps going.",
   "level": "system",
   "reqs": [
-   "C1",
-   "C2",
-   "C4",
-   "F10",
-   "F19",
-   "F31",
-   "F32",
-   "F8",
-   "F9"
+   "F10"
   ],
   "needs": [
+   "E6",
    "E2",
-   "E3",
-   "E4",
-   "E5",
-   "E6"
+   "E4"
   ],
-  "kind": "api",
+  "kind": "hook",
   "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "se.toml",
+     "text": "rule.des-004.level = \"warning\"\n"
+    }
+   },
+   {
+    "commit": "project settings"
+   },
+   {
+    "file": {
+     "path": "ch6/contracts.json",
+     "text": "{\n \"contracts\": {\n  \"C12\": {\n   \"name\": \"Machine performance factor\",\n   \"owner\": \"E1 Installer\",\n   \"users\": [],\n   \"uses\": [],\n   \"errors\": []\n  }\n }\n}\n"
+    }
+   }
+  ],
+  "run": {
+   "hook": "PostToolUse",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "PostToolUse",
+    "tool_name": "Write",
+    "tool_input": {
+     "file_path": "ch6/contracts.json",
+     "content": "{\n \"contracts\": {\n  \"C12\": {\n   \"name\": \"Machine performance factor\",\n   \"owner\": \"E1 Installer\",\n   \"users\": [],\n   \"uses\": [],\n   \"errors\": []\n  }\n }\n}\n"
+    },
+    "tool_response": {
+     "filePath": "ch6/contracts.json",
+     "success": true
+    },
+    "tool_use_id": "toolu_test"
+   }
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "des-004"
+   ]
+  },
+  "status": "ready",
+  "note": "A warning reaches the agent and the work goes on (exit 0). Assumes findings on stdout (additional context). Assumes des-004 flags a contract with an empty users list, as the C17 example shows (\"C12 has no users\")."
  }
 ]

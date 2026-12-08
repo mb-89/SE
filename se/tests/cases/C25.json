@@ -8,14 +8,42 @@
    "F6"
   ],
   "needs": [
-   "E2"
+   "E2",
+   "E4"
   ],
   "kind": "hook",
   "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "ch6/goals.md",
+     "text": "# Goals\n"
+    }
+   },
+   {
+    "commit": "kickoff\n\nSE-Step: kickoff\nSE-Version: 7.2.0"
+   }
+  ],
+  "run": {
+   "hook": "SessionStart",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "SessionStart",
+    "source": "startup"
+   }
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "kickoff",
+    "6.1"
+   ]
+  },
+  "status": "ready",
+  "note": "Assumes the process model of the E2 evidence sketch (kickoff, then 6.1 that owns ch6/contracts.json); no contract fixes the real model. Text not fixed by the contract: the case checks a fragment. The 5 s budget is timed in the suite, not here."
  },
  {
   "id": "C25.e1",
@@ -26,13 +54,15 @@
    "F6"
   ],
   "needs": [
-   "E2"
+   "E2",
+   "E3"
   ],
-  "kind": "cli",
+  "kind": "hook",
   "wave": null,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Underspecified: no element is named to write the line in AGENTS.md that tells the agent to run se state first (C14 writes house rules from the code); a person inspects AGENTS.md."
  }
 ]

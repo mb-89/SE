@@ -10,12 +10,13 @@
   "needs": [
    "E9"
   ],
-  "kind": "api",
+  "kind": "hook",
   "wave": null,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Underspecified: which harness event starts the extraction (Stop, SubagentStop) is not fixed, and the case needs a recorded transcript (wave 0); then .se/step.log has step, start, end, commands and tokens."
  },
  {
   "id": "E9.b2",
@@ -26,14 +27,16 @@
    "F22"
   ],
   "needs": [
-   "E9"
+   "E9",
+   "E8"
   ],
-  "kind": "api",
+  "kind": "cli",
   "wave": null,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Underspecified: what starts the retro after the 20th landing (the landing, the next session start or the next-step proposal) is not fixed, and the transcript location is not fixed (C31.u1)."
  },
  {
   "id": "E9.b3",
@@ -46,12 +49,13 @@
   "needs": [
    "E9"
   ],
-  "kind": "api",
+  "kind": "cli",
   "wave": null,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Demonstration (F23): a person runs a retro on the kept input ch6/evidence/e9_calls.json and checks the proposal db_list -> db_list -> Bash:cp with its count 5."
  },
  {
   "id": "E9.b4",
@@ -62,14 +66,16 @@
    "F24"
   ],
   "needs": [
-   "E9"
+   "E9",
+   "E4"
   ],
-  "kind": "api",
+  "kind": "cli",
   "wave": null,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "eval",
+  "note": "Building the tool is the agent's work; the eval accepts a proposal and checks the step then runs through the new project component."
  },
  {
   "id": "E9.b5",
@@ -82,33 +88,43 @@
   "needs": [
    "E9"
   ],
-  "kind": "api",
+  "kind": "cli",
   "wave": null,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Demonstration (F25): after a third retro a person checks the overhaul list proposes guidance, tools or rules to switch off."
  },
  {
   "id": "E9.b6",
   "source": "E9 behaviour 6",
   "text": "no transcripts -> a message that names the missing setting",
   "level": "element",
-  "reqs": [
-   "F21",
-   "F22",
-   "F23",
-   "F24",
-   "F25"
-  ],
+  "reqs": [],
   "needs": [
-   "E9"
+   "E9",
+   "E4"
   ],
-  "kind": "api",
+  "kind": "cli",
   "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "fake": "copilot"
+   }
+  ],
+  "run": {
+   "cmd": "se retro"
+  },
+  "want": {
+   "stderr_contains": [
+    "OpenTelemetry"
+   ]
+  },
+  "status": "ready",
+  "note": "Copilot is the harness and no export file exists. Refusal assumed on stderr."
  }
 ]

@@ -4,16 +4,35 @@
   "source": "C06 use 1",
   "text": "log(\"cli\", \"se land\", result=\"refused\", findings=1)  ->  one line, ISO 8601 UTC timestamp",
   "level": "contract",
-  "reqs": [],
+  "reqs": [
+   "Q14"
+  ],
   "needs": [
    "E9"
   ],
   "kind": "api",
   "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "setup": [
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "call": "E9.log",
+   "args": {
+    "source": "cli",
+    "operation": "se land",
+    "result": "refused",
+    "findings": 1
+   }
+  },
+  "want": {
+   "files": {
+    ".se/op.log": "se land"
+   }
+  },
+  "status": "ready",
+  "note": "Argument names after the contract example; the ISO 8601 UTC timestamp form is not checked by a fragment."
  },
  {
   "id": "C06.e1",
@@ -22,13 +41,36 @@
   "level": "contract",
   "reqs": [],
   "needs": [
-   "E9"
+   "E9",
+   "E2",
+   "E4"
   ],
   "kind": "cli",
   "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "mkdir -p .se/op.log"
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "cmd": "se mode"
+    },
+    {
+     "cmd": "se state"
+    }
+   ]
+  },
+  "want": {
+   "stderr_contains": [
+    "op-log not written since"
+   ]
+  },
+  "status": "ready",
+  "note": "A directory in place of .se/op.log makes the log unwritable; the warning is assumed on stderr."
  }
 ]

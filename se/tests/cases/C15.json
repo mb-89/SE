@@ -8,31 +8,67 @@
    "F8"
   ],
   "needs": [
-   "E3"
+   "E3",
+   "E2"
   ],
   "kind": "api",
   "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "setup": [
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "call": "E3.step_context",
+   "args": {
+    "step": "6.1"
+   }
+  },
+  "want": {
+   "result": {
+    "skills": [
+     "interfaces"
+    ],
+    "rules": [
+     "des-004"
+    ],
+    "tools": [
+     "iface list",
+     "iface check"
+    ],
+    "template": "contract"
+   }
+  },
+  "status": "ready",
+  "note": "Assumes the installed guidance and process model of this book for step 6.1."
  },
  {
   "id": "C15.e1",
   "source": "C15 error 1",
   "text": "Unknown step -> \"no step 6.9 in the process model; steps: 6.1, 6.2, 6.3\"",
   "level": "contract",
-  "reqs": [
-   "F8"
-  ],
+  "reqs": [],
   "needs": [
-   "E3"
+   "E3",
+   "E2"
   ],
   "kind": "api",
   "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "setup": [
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "call": "E3.step_context",
+   "args": {
+    "step": "6.9"
+   }
+  },
+  "want": {
+   "error": "no step 6.9 in the process model"
+  },
+  "status": "ready",
+  "note": "The list of steps after it depends on the process model and is not checked."
  }
 ]

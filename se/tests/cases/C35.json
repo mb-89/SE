@@ -15,6 +15,7 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Internal to E2: a person inspects docs/changes/ after C34.u1 (one Markdown file per change request, committed) and that the next-step proposal names the open ones."
  }
 ]

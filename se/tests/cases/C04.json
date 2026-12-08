@@ -6,20 +6,44 @@
   "level": "contract",
   "reqs": [
    "F11",
-   "F28",
-   "F30",
-   "F35",
-   "Q9"
+   "F35"
   ],
   "needs": [
-   "E2"
+   "E2",
+   "E4",
+   "E6"
   ],
   "kind": "api",
   "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "chat": "c1"
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "prompt": "/se-config set rule.tst-002.level warning"
+    },
+    {
+     "call": "E2.setting",
+     "args": {
+      "key": "rule.tst-002.level"
+     }
+    }
+   ]
+  },
+  "want": {
+   "result": {
+    "value": "warning",
+    "scope": "chat"
+   }
+  },
+  "status": "ready",
+  "note": "Result fields value and scope are assumed: the contract gives a pair. The chat layer is set by the typed command: a hand-written chat file is flagged by C04 error 4."
  },
  {
   "id": "C04.u2",
@@ -27,21 +51,33 @@
   "text": "setting(\"work.max_workers\")  ->  (1, \"default\")   (E5 reads the worker cap, C3)",
   "level": "contract",
   "reqs": [
-   "F11",
-   "F28",
-   "F30",
-   "F35",
-   "Q9"
+   "F35"
   ],
   "needs": [
-   "E2"
+   "E2",
+   "E5"
   ],
   "kind": "api",
   "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "setup": [
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "call": "E2.setting",
+   "args": {
+    "key": "work.max_workers"
+   }
+  },
+  "want": {
+   "result": {
+    "value": 1,
+    "scope": "default"
+   }
+  },
+  "status": "ready",
+  "note": "Result fields value and scope are assumed: the contract gives a pair. E5 declares the default."
  },
  {
   "id": "C04.u3",
@@ -49,25 +85,52 @@
   "text": "se config show  ->  \"rule.tst-002.level = warning (chat; default error); land.retro_every = 10 (project; default 20)\"",
   "level": "contract",
   "reqs": [
-   "F11",
-   "F28",
-   "F30",
    "F35",
-   "Q9"
+   "F36"
   ],
   "needs": [
-   "E2"
+   "E2",
+   "E4",
+   "E6",
+   "E9"
   ],
   "kind": "cli",
   "wave": null,
-  "setup": [],
-  "run": "se config show",
-  "want": {
-   "stdout_contains": [
-    "rule.tst-002.level = warning (chat; default error); land.retro_every = 10 (project; default 20)"
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "se.toml",
+     "text": "land.retro_every = 10\n"
+    }
+   },
+   {
+    "commit": "project settings"
+   },
+   {
+    "chat": "c1"
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "prompt": "/se-config set rule.tst-002.level warning"
+    },
+    {
+     "cmd": "se config show"
+    }
    ]
   },
-  "status": "draft"
+  "want": {
+   "stdout_contains": [
+    "rule.tst-002.level = warning (chat; default error)",
+    "land.retro_every = 10 (project; default 20)"
+   ]
+  },
+  "status": "ready",
+  "note": "The chat layer is set by the typed command: a hand-written chat file is flagged by C04 error 4. The project layer is a committed se.toml (not flagged)."
  },
  {
   "id": "C04.u4",
@@ -75,43 +138,73 @@
   "text": "setting(\"rule.tst-002.level\", release=True)  ->  (\"error\", \"default\")   (a release reads the project layer and the defaults only)",
   "level": "contract",
   "reqs": [
-   "F11",
-   "F28",
-   "F30",
-   "F35",
    "Q9"
   ],
   "needs": [
-   "E2"
+   "E2",
+   "E4",
+   "E6"
   ],
   "kind": "api",
   "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "chat": "c1"
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "prompt": "/se-config set rule.tst-002.level warning"
+    },
+    {
+     "call": "E2.setting",
+     "args": {
+      "key": "rule.tst-002.level",
+      "release": true
+     }
+    }
+   ]
+  },
+  "want": {
+   "result": {
+    "value": "error",
+    "scope": "default"
+   }
+  },
+  "status": "ready",
+  "note": "Result fields value and scope are assumed: the contract gives a pair. The chat layer is set by the typed command: a hand-written chat file is flagged by C04 error 4."
  },
  {
   "id": "C04.e1",
   "source": "C04 error 1",
   "text": "Unknown key -> \"no setting rule.tst-02; closest: rule.tst-002.level\"",
   "level": "contract",
-  "reqs": [
-   "F11",
-   "F28",
-   "F30",
-   "F35",
-   "Q9"
-  ],
+  "reqs": [],
   "needs": [
-   "E2"
+   "E2",
+   "E6"
   ],
   "kind": "api",
   "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "setup": [
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "call": "E2.setting",
+   "args": {
+    "key": "rule.tst-02"
+   }
+  },
+  "want": {
+   "error": "no setting rule.tst-02; closest: rule.tst-002.level"
+  },
+  "status": "ready"
  },
  {
   "id": "C04.e2",
@@ -119,21 +212,43 @@
   "text": "An agent runs `se config set` -> refused by the hook guard (C29): \"only the person changes settings: type /se-config set rule.tst-002.level warning\"",
   "level": "contract",
   "reqs": [
-   "F11",
-   "F28",
-   "F30",
-   "F35",
-   "Q9"
+   "F12"
   ],
   "needs": [
-   "E2"
+   "E6",
+   "E2",
+   "E4"
   ],
-  "kind": "cli",
+  "kind": "hook",
   "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "chat": "c1"
+   }
+  ],
+  "run": {
+   "hook": "PreToolUse",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Bash",
+    "tool_input": {
+     "command": "se config set rule.tst-002.level warning"
+    },
+    "tool_use_id": "toolu_test"
+   }
+  },
+  "want": {
+   "exit": 2,
+   "stderr_contains": [
+    "only the person changes settings: type /se-config set rule.tst-002.level warning"
+   ]
+  },
+  "status": "ready",
+  "note": "Refusal in the Claude Code exit-2 form (stderr to the agent); the contract fixes the text, not the form."
  },
  {
   "id": "C04.e3",
@@ -141,21 +256,44 @@
   "text": "Any other write to `se.toml` or `.se/sessions/` (shell, Write, Edit) -> refused by the hook guard (C29)",
   "level": "contract",
   "reqs": [
-   "F11",
-   "F28",
-   "F30",
-   "F35",
-   "Q9"
+   "F12"
   ],
   "needs": [
-   "E2"
+   "E6",
+   "E2",
+   "E4"
   ],
   "kind": "hook",
   "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "chat": "c1"
+   }
+  ],
+  "run": {
+   "hook": "PreToolUse",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Write",
+    "tool_input": {
+     "file_path": "se.toml",
+     "content": "rule.tst-002.level = \"off\"\n"
+    },
+    "tool_use_id": "toolu_test"
+   }
+  },
+  "want": {
+   "exit": 2,
+   "stderr_contains": [
+    "se.toml"
+   ]
+  },
+  "status": "ready",
+  "note": "Refusal in the Claude Code exit-2 form (stderr to the agent); the contract fixes the text, not the form. Text not fixed by the contract: the case checks a fragment."
  },
  {
   "id": "C04.e4",
@@ -163,21 +301,52 @@
   "text": "An uncommitted change to `se.toml`, or a chat file, that `se config` did not log (compared with HEAD and the log) -> critical finding; that layer is not used until the person sets it again. A pull or checkout of a committed `se.toml` is not flagged",
   "level": "contract",
   "reqs": [
-   "F11",
-   "F28",
-   "F30",
-   "F35",
-   "Q9"
+   "F12"
   ],
   "needs": [
-   "E2"
+   "E2",
+   "E6",
+   "E9"
   ],
-  "kind": "cli",
+  "kind": "api",
   "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "se.toml",
+     "text": "land.retro_every = 10\n"
+    }
+   },
+   {
+    "commit": "project settings"
+   },
+   {
+    "file": {
+     "path": "se.toml",
+     "text": "land.retro_every = 5\n"
+    }
+   }
+  ],
+  "run": {
+   "call": "E2.setting",
+   "args": {
+    "key": "land.retro_every"
+   }
+  },
+  "want": {
+   "result": {
+    "value": 20,
+    "scope": "default"
+   },
+   "files": {
+    ".se/findings.json": "critical"
+   }
+  },
+  "status": "ready",
+  "note": "Result fields value and scope are assumed: the contract gives a pair. The findings file format is not fixed: the case checks the severity word."
  },
  {
   "id": "C04.e5",
@@ -185,20 +354,17 @@
   "text": "The chat file is gone after a restart of the machine -> rebuilt from the chat's own `/se-config` commands in its transcript (A14)",
   "level": "contract",
   "reqs": [
-   "F11",
-   "F28",
-   "F30",
-   "F35",
-   "Q9"
+   "F11"
   ],
   "needs": [
    "E2"
   ],
-  "kind": "api",
+  "kind": "prompt",
   "wave": null,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Needs a real chat and a machine restart (A14, open in wave 0); a person sets a chat setting, deletes .se/sessions/<chat>.toml as a restart does, resumes the chat and checks /se-config show still lists it."
  }
 ]
