@@ -621,8 +621,8 @@ func rewritten(stdout, cmd string) (out string, deny bool) {
 	return cmd, false
 }
 
-// shellVars splits a command line the door rewrote into the variables it sets before the program (`export K=V; `
-// or `K=V `) and the rest.
+// shellVars splits a command line into the variables it sets before the program (`export K=V; ` or `K=V `) and the
+// rest. The door no longer sets variables (CR-13 #815); a case's own command line still may.
 func shellVars(line string) (map[string]string, string) {
 	vars := map[string]string{}
 	for {
@@ -658,6 +658,11 @@ func agentCmd(c *Case, cmd string, send func(Run) result, exec func(cmd string, 
 		return d
 	}
 	vars, rest := shellVars(line)
+	// CR-13 #815: the door gives the chat as se's own argument (`se --chat <id> ...`); se reads it itself, and an
+	// element's call inside that se call (an api step "by agent") gets it as the chat variable
+	if w := splitArgs(rest); len(w) >= 3 && w[0] == "se" && w[1] == "--chat" {
+		vars["SE_CHAT"] = w[2]
+	}
 	return exec(rest, vars)
 }
 
