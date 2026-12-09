@@ -49,6 +49,9 @@
     "se_project": {}
    },
    {
+    "sh": "git checkout -q -b work"
+   },
+   {
     "file": {
      "path": "ch6/goals.md",
      "text": "# Goals\n"
@@ -56,12 +59,18 @@
    },
    {
     "commit": "kickoff\n\nSE-Step: kickoff\nSE-Version: 7.2.0"
+   },
+   {
+    "file": {
+     "path": "ch6/contracts.json",
+     "text": "{}\n"
+    }
    }
   ],
   "run": {
    "steps": [
     {
-     "cmd": "se 6.1"
+     "cmd": "se checkpoint --step 6.1"
     },
     {
      "cmd": "se 6.1"
@@ -74,7 +83,7 @@
    ]
   },
   "status": "ready",
-  "note": "The second run sees the same input names and contents. Assumes the process model of the E2 evidence sketch (kickoff, then 6.1 that owns ch6/contracts.json); no contract fixes the real model."
+  "note": "6.1 has a checkpoint whose SE-Inputs hash matches its inputs now, so it is up to date (CR-8 H1). Assumes the process model of the E2 evidence sketch (kickoff, then 6.1 that owns ch6/contracts.json)."
  },
  {
   "id": "E4.b3",
