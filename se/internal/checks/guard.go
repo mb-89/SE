@@ -2,7 +2,6 @@ package checks
 
 import (
 	"cmp"
-	_ "embed"
 	"encoding/json"
 	"errors"
 	"maps"
@@ -17,54 +16,42 @@ import (
 	"se/internal/state"
 )
 
-// refusal is a rule of the guard that refuses a tool call. rule names the RAID entry, the contract or the setting
-// it comes from; the op log keeps it, so the retro can count the false refusals (C31).
-type refusal struct{ rule, cause, remedy string }
+// refusal is an answer of the door that refuses a tool call: the module and the entry of the list it comes from
+// (or the rule of the door's code: "outside the repository"); the op log keeps them, so the retro can count the
+// false refusals (C29 use 8, C31).
+type refusal struct{ module, entry, cause, remedy string }
 
-// step is a hand-started step that a tool replaces (F28): a command that starts with words is the step id; a git
-// command with Default is it only when it writes the default branch (C29 use 10).
-type step struct {
-	Words    []string
-	ID, Tool string
-	Default  bool   `json:"default_branch"`
-	Release  bool   `json:"release_branch"`
-	Manual   string // the default of step.<id>.manual; "" is manualDefault
-	what     string // the cause of the answer, when it is not the plain one
-}
-
-// landing is a git command that writes the branches it names (as landed gives them); on is the branch checked out
-// before it when the line switched (moved).
-type landing struct {
-	step
-	names []string
-	on    string
-	moved bool
-}
-
-//go:embed replaced.json
-var replacedData string
-
-// replaced is the map of replaced commands (C29), data in replaced.json.
-func replaced() []step {
-	var m struct{ Steps []step }
-	_ = json.Unmarshal([]byte(replacedData), &m) // the embedded file; TestReplaced reads it
-	return m.Steps
-}
-
-// tools gives the hand commands the project's tools replace (C28 use 6, E4.replaced): each is the step of its tool.
-func tools(x sio.IO) []step {
+// tools gives the hand commands the project's tools replace (C28 use 6, E4.replaced), as entries of the list
+// "tools": each follows step.<id>.manual and names its tool.
+func tools(x sio.IO) []entry {
 	r, err := api.Call(x, "E4.replaced", nil)
 	if err != nil {
 		return nil
 	}
 	b, _ := json.Marshal(r)
-	var out []step
-	_ = json.Unmarshal(b, &out)
+	var steps []struct {
+		Words    []string
+		ID, Tool string
+	}
+	_ = json.Unmarshal(b, &steps)
+	var out []entry
+	for _, s := range steps {
+		w := strings.Join(s.Words, " ")
+		out = append(out, entry{Match: w, Do: "step." + s.ID + ".manual", Remedy: s.Tool,
+			Cause: w + " is a hand-started step that " + s.Tool + " replaces", module: "tools"})
+	}
 	return out
 }
 
-// manualDefault is the default of a `step.<id>.manual` setting whose step names none.
+// manualDefault is the default of a `step.<id>.manual` setting that stepDefaults does not name.
 const manualDefault = "allow"
+
+// stepDefaults are the defaults of the step settings the lists name (C04): a hand push of the release branch is
+// refused unless the person allows it (F28).
+func stepDefaults() map[string]string {
+	return map[string]string{"step.test.manual": "allow", "step.push-dev.manual": "allow",
+		"step.push-release.manual": "refuse"}
+}
 
 // releaseBranch is the key of E8's release branch (C04, C32); the guard reads it to find a hand push of it.
 const releaseBranch = "release.branch"
@@ -116,10 +103,10 @@ type reading struct {
 	targets   []string    // the files the line writes: absolute, or relative to the call's folder
 	folders   []string    // the folders git works in (-C, --work-tree, --git-dir), as targets are given: a write when outside the repository
 	links     [][2]string // each link ln, cp or rsync makes and the file it leads to, as targets are given
-	steps     []step
-	tools     []step // the commands the project's tools replace
-	lands     []landing
-	branch    string // the branch the line switched to (moved), for the git commands after it
+	paths     []entry     // the files list: the paths it refuses or warns of
+	commands  []entry     // the other lists and the project's tools: the commands
+	hits      []hit       // the entries the line matched that do not refuse by themselves
+	branch    string      // the branch the line switched to (moved), for the git commands after it
 	moved     bool
 	unguarded []string // "python, the guard cannot see what it writes"
 	// rel gives the path in the repository of a path as targets are given; false outside the repository
@@ -132,8 +119,8 @@ func writeTools() map[string]string {
 		"NotebookEdit": "notebook_path"}
 }
 
-// Guard answers a tool call before it runs (C29): it refuses a call that breaks a rule and logs the refusal with
-// its rule (C06). It reads shell lines (Bash) and the tools that write a file: a write must be in the repository,
+// Guard answers a tool call before it runs (C29): it applies the shell block lists of the installed I/O modules
+// (C36 to C39) and logs each refusal and warning with its module and entry (C06, C29 use 8). It reads shell lines (Bash) and the tools that write a file: a write must be in the repository,
 // the temp folder or the harness's own folders (Q16, CR-7 G3), and not in the settings area (C04). A shell target
 // is taken in its real folder: `~`, `$HOME`, cd, `env -C`, `sudo -D` and `git -C` lead it there. A command it
 // cannot read is unguarded: allowed and logged. Any other tool is unguarded: allowed and logged (CR-7 G2). In a
@@ -149,22 +136,23 @@ func Guard(x sio.IO, ev sio.Event) cli.Answer {
 	command, file := text("command"), text(writeTools()[ev.Name])
 	op := strings.TrimSuffix(ev.Name+": "+command+cmp.Or(file, text("file_path")), ": ")
 	var settings state.Layers
+	paths, commands, broken := lists(x)
 	refuse := func(r refusal) cli.Answer {
-		found, _ := learn.Log(x, "hook", op, "refused", "rule="+r.rule)
-		a := cli.Refuse(r.cause, r.remedy).Report(found...).Report(settings.Found()...)
+		found, _ := learn.Log(x, "hook", op, "refused", "module="+r.module, "entry="+r.entry)
+		a := cli.Refuse(r.cause, r.remedy).Report(broken...).Report(found...).Report(settings.Found()...)
 		a.Logged = true
 		return a
 	}
-	var rd reading
-	steps := tools(x)
+	rel := func(t string) (string, bool) {
+		p, err := x.Files.Rel(x.Path(t))
+		return p, err == nil
+	}
+	rd := reading{rel: rel, paths: paths}
 	switch {
 	case writeTools()[ev.Name] != "" && file != "":
 		rd.targets = []string{file}
 	case ev.Name == "Bash" && in != nil:
-		rd = readIn(command, x.Env, func(t string) (string, bool) {
-			p, err := x.Files.Rel(x.Path(t))
-			return p, err == nil
-		}, steps...)
+		rd = readIn(command, x.Env, rel, paths, append(commands, tools(x)...))
 	default:
 		rd.unguarded = []string{ev.Name}
 	}
@@ -172,13 +160,13 @@ func Guard(x sio.IO, ev sio.Event) cli.Answer {
 		return refuse(*rd.refuse)
 	}
 	for _, t := range rd.targets {
-		if r := write(x, t); r != nil {
+		if r := write(x, paths, t); r != nil {
 			return refuse(*r)
 		}
 	}
 	for _, d := range rd.folders { // git's own changes in the repository stay allowed, as without -C
 		if _, err := x.Files.Rel(x.Path(d)); err != nil {
-			if r := write(x, d); r != nil {
+			if r := write(x, paths, d); r != nil {
 				return refuse(*r)
 			}
 		}
@@ -186,68 +174,79 @@ func Guard(x sio.IO, ev sio.Event) cli.Answer {
 	for _, l := range rd.links { // E6: a link in the repository to outside it
 		_, in := rd.rel(l[0])
 		if _, to := rd.rel(l[1]); in && !to {
-			return refuse(refusal{"Q16", l[0] + " would be a link to " + x.Path(l[1]) + ", outside the repository",
-				"copy the file into the repository, or leave it where it is"})
+			return refuse(refusal{"files", "a link to outside the repository", l[0] + " would be a link to " +
+				x.Path(l[1]) + ", outside the repository", "copy the file into the repository, or leave it where it is"})
 		}
-	}
-	if len(rd.lands) > 0 {
-		settings = state.Read(x, Settings(), ev.Chat)
-		v, _ := settings.Get(releaseBranch)
-		rel, _ := v.Value.(string)
-		rd.steps = append(rd.steps, landings(x.Git, rd.lands, rel)...)
 	}
 	a := cli.Result("")
-	if len(rd.steps) > 0 {
+	if len(rd.hits) > 0 {
 		schema := Settings()
-		for _, s := range steps {
-			schema["step."+s.ID+".manual"] = manualDefault
+		for _, h := range rd.hits {
+			if _, ok := schema[h.Do]; !ok && strings.HasPrefix(h.Do, "step.") {
+				schema[h.Do] = manualDefault
+			}
 		}
 		settings = state.Read(x, schema, ev.Chat)
-	}
-	for _, s := range rd.steps {
-		what := cmp.Or(s.what, strings.Join(s.Words, " ")+" is a hand-started step that "+s.Tool+" replaces")
-		key := "step." + s.ID + ".manual"
-		if v, _ := settings.Get(key); v.Value == "refuse" {
-			return refuse(refusal{key, what, s.Tool})
+		v, _ := settings.Get(releaseBranch)
+		release, _ := v.Value.(string)
+		for _, h := range onBranch(x.Git, rd.hits, release) {
+			do := h.Do
+			if strings.HasPrefix(do, "step.") {
+				v, _ := settings.Get(do)
+				do, _ = v.Value.(string)
+			}
+			if do == "refuse" {
+				return refuse(refusal{h.module, h.Match, h.Cause, h.Remedy})
+			}
+			found, _ := learn.Log(x, "hook", op, "warned", "module="+h.module, "entry="+h.Match)
+			a = a.Warn(h.Cause, h.Remedy).Report(found...)
 		}
-		a = a.Warn(what, s.Tool)
 	}
 	rewrite, err := x.Harness.Door(ev) // the chat ID for se in the call (C29 use 1, C39 door)
 	if errors.Is(err, sio.ErrNoRewrite) {
-		return refuse(refusal{"C29", "this harness cannot give the chat ID to a shell call", "run SE's commands through the tools of se mcp"})
+		// the door's own answer (C29 use 11): no list can say what a harness cannot do
+		return refuse(refusal{"harness", "no rewrite", "this harness cannot give the chat ID to a shell call",
+			"run SE's commands through the tools of se mcp"})
 	}
-	a = settings.Tell(a.Report(unguardedLog(x, op, rd.unguarded)...))
+	a = settings.Tell(a.Report(broken...).Report(unguardedLog(x, op, rd.unguarded)...))
 	a.Input = rewrite
 	return a
 }
 
-// landings gives the steps of the git commands that write the default branch (the dev branch), found as se push dev
-// finds it (C29 use 10), or push the release branch rel. With no default branch known, none: se push dev refuses then.
-func landings(g sio.Git, lands []landing, rel string) []step {
-	if len(lands) == 0 {
-		return nil
-	}
-	def, _, err := g.DefaultBranch()
-	if err != nil {
-		return nil
-	}
-	cur, _ := g.Branch()
-	var out []step
-	for _, l := range lands {
-		on := cur
-		if l.moved {
-			on = l.on
+// onBranch gives the hits that stand: an entry with no branch, and an entry with {dev} or {release} whose git
+// command writes that branch: the default branch, found as se push dev finds it (C29 use 10), or the release branch
+// rel. The cause of such a hit names the command and the branch. With no default branch known, no {dev} entry
+// stands: se push dev refuses then.
+func onBranch(g sio.Git, hits []hit, rel string) []hit {
+	var out []hit
+	def, cur, read := "", "", false
+	for _, h := range hits {
+		if h.branch == "" {
+			out = append(out, h)
+			continue
 		}
+		if !read {
+			if d, _, err := g.DefaultBranch(); err == nil {
+				def = d
+			}
+			cur, _ = g.Branch()
+			read = true
+		}
+		on := cur
+		if h.moved {
+			on = h.on
+		}
+		cmd := strings.Join(h.words, " ")
 		switch {
-		case l.Release && slices.ContainsFunc(l.names, func(n string) bool {
+		case h.branch == relBranch && slices.ContainsFunc(h.names, func(n string) bool {
 			// a pattern (--all, --mirror, a glob) writes the release branch only when it is there
 			return writesBranch(n, rel, on) && (!strings.ContainsAny(n, "*?[") || hasBranch(g, rel))
 		}):
-			l.what = "push to release by hand: " + strings.Join(l.Words, " ") + " writes " + rel + ", the release branch"
-			out = append(out, l.step)
-		case l.Default && slices.ContainsFunc(l.names, func(n string) bool { return writesBranch(n, def, on) }):
-			l.what = "push to dev by hand: " + strings.Join(l.Words, " ") + " writes " + def + ", the default branch"
-			out = append(out, l.step)
+			h.Cause += ": " + cmd + " writes " + rel + ", the release branch"
+			out = append(out, h)
+		case h.branch == devBranch && def != "" && slices.ContainsFunc(h.names, func(n string) bool { return writesBranch(n, def, on) }):
+			h.Cause += ": " + cmd + " writes " + def + ", the default branch"
+			out = append(out, h)
 		}
 	}
 	return out
@@ -269,34 +268,30 @@ func unguardedLog(x sio.IO, op string, unguarded []string) []api.Finding {
 	return out
 }
 
-// write checks a write of the file t, absolute or relative to the call's folder: in the repository, not in the
-// settings area (C04); outside it, only in the temp folder or the harness's own folders (Q16, CR-7 G3).
-func write(x sio.IO, t string) *refusal {
+// write checks a write of the file t, absolute or relative to the call's folder: in the repository, against the
+// files list paths; outside it, only in the temp folder or the harness's own folders. The rule outside the
+// repository is the door's code (Q16, CR-7 G3): no path of the list can say it.
+func write(x sio.IO, paths []entry, t string) *refusal {
 	abs := x.Path(t)
 	p, err := x.Files.Rel(abs)
 	switch {
-	case err == nil && settingsPath(p):
-		return settingsRefusal(p)
 	case err == nil:
+		if e := pathEntry(paths, p); e != nil {
+			return pathRefusal(*e, p)
+		}
 		return nil
 	case x.Files.Within(abs, x.Harness.Folders(x.Env)):
 		return nil
 	}
-	return &refusal{"Q16", abs + " is outside the repository", "write inside the repository or the temp folder"}
+	return &refusal{"files", "outside the repository", abs + " is outside the repository",
+		"write inside the repository or the temp folder"}
 }
 
-// read reads a shell line that runs in the repository root (an absolute path is outside it), as readIn does.
-func read(line string, env map[string]string) reading {
-	return readIn(line, env, func(t string) (string, bool) {
-		c := path.Clean(t)
-		return c, !path.IsAbs(c) && c != ".." && !strings.HasPrefix(c, "../")
-	})
-}
-
-// readIn reads a shell line, each simple command with the variables set before it in the line and the known
-// environment; rel places a path in the repository. A command the guard cannot read is unguarded.
-func readIn(line string, env map[string]string, rel func(string) (string, bool), tools ...step) reading {
-	rd := reading{rel: rel, tools: tools}
+// readIn reads a shell line against the files list paths and the command entries, each simple command with the
+// variables set before it in the line and the known environment; rel places a path in the repository. A command the
+// guard cannot read is unguarded.
+func readIn(line string, env map[string]string, rel func(string) (string, bool), paths, commands []entry) reading {
+	rd := reading{rel: rel, paths: paths, commands: commands}
 	vars := maps.Clone(env)
 	if vars == nil {
 		vars = map[string]string{}
@@ -423,7 +418,7 @@ func (rd *reading) line(line string, vars map[string]string, dir string, depth i
 				rd.unguarded = append(rd.unguarded, why)
 			}
 			if _, in := rd.rel(gitAt); in { // a git command in this repository
-				rd.git(args)
+				rd.git(args, vars)
 			}
 		}
 		for _, t := range gitWrites(args) { // the settings check only: git's own changes elsewhere stay allowed
@@ -439,7 +434,9 @@ func (rd *reading) line(line string, vars map[string]string, dir string, depth i
 			if at == unknownDir && !path.IsAbs(f) {
 				continue // a write the guard cannot place: unguarded already
 			}
-			if p, ok := rd.rel(join(at, f)); ok && (reaches(p, "se.toml") || reaches(p, chatFile)) && !named(p) {
+			if p, ok := rd.rel(join(at, f)); ok && slices.ContainsFunc(rd.paths, func(e entry) bool {
+				return reaches(p, inside(e))
+			}) && rd.named(p) == nil {
 				rd.unguarded = append(rd.unguarded, path.Base(args[0])+" into "+p+", the guard cannot see which files it writes")
 			}
 		}
@@ -469,14 +466,16 @@ func (rd *reading) line(line string, vars map[string]string, dir string, depth i
 			}
 			continue
 		}
-		if r := rules(args, vars); r != nil {
-			rd.refuse = r
-			return false
-		}
-		for _, s := range append(replaced(), rd.tools...) {
-			n := len(s.Words)
-			if !s.Default && !s.Release && len(args) >= n && path.Base(args[0]) == s.Words[0] && slices.Equal(args[1:n], s.Words[1:]) {
-				rd.steps = append(rd.steps, s)
+		for _, e := range rd.commands {
+			ok, branch, rest := match(e.Match, args, vars)
+			e = told(e, rest)
+			switch {
+			case !ok || branch != "": // a branch entry: git reads it
+			case e.Do == "refuse":
+				rd.refuse = &refusal{e.module, e.Match, e.Cause, e.Remedy}
+				return false
+			default:
+				rd.hits = append(rd.hits, hit{entry: e, words: args})
 			}
 		}
 		if u := unguarded(args); u != "" {
@@ -486,13 +485,14 @@ func (rd *reading) line(line string, vars map[string]string, dir string, depth i
 	return true
 }
 
-// git reads a git command in the repository: the default-branch steps it may be, and the branch it switches to.
-func (rd *reading) git(args []string) {
+// git reads a git command in the repository: the entries with {dev} or {release} it matches, with the branches it
+// writes, and the branch it switches to.
+func (rd *reading) git(args []string, vars map[string]string) {
 	sub, rest, _ := gitSub(args[1:])
 	names := landed(sub, rest)
-	for _, s := range replaced() {
-		if (s.Default || s.Release) && s.Words[1] == sub && len(names) > 0 {
-			rd.lands = append(rd.lands, landing{s, names, rd.branch, rd.moved})
+	for _, e := range rd.commands {
+		if ok, branch, _ := match(e.Match, args, vars); ok && branch != "" && len(names) > 0 {
+			rd.hits = append(rd.hits, hit{entry: e, words: args, branch: branch, names: names, on: rd.branch, moved: rd.moved})
 		}
 	}
 	if b, ok := switched(sub, rest); ok {
@@ -844,21 +844,32 @@ func writerOption(args []string, takes string) (name, value string, n int) {
 	return option(args, takes)
 }
 
-// settingsPath says whether the path p of the repository is in the settings area: se.toml in the root, or
-// .se/sessions/ (C04, C13).
-func settingsPath(p string) bool {
+// pathEntry gives the entry of the files list that names the path p of the repository: the file, or a path in the
+// folder (a match that ends in "/"); nil for none.
+func pathEntry(paths []entry, p string) *entry {
 	p = path.Clean(p)
-	return p == "se.toml" || p == ".se/sessions" || strings.HasPrefix(p, ".se/sessions/")
+	for i, e := range paths {
+		m := path.Clean(e.Match)
+		if p == m || strings.HasSuffix(e.Match, "/") && strings.HasPrefix(p, m+"/") {
+			return &paths[i]
+		}
+	}
+	return nil
 }
 
-// settingsRefusal refuses a write to the settings file p (C04 error 3): only se config writes it.
-func settingsRefusal(p string) *refusal {
-	return &refusal{"C04", "a write to " + p + " changes the settings outside se config",
-		"tell the person to type /se-config set <key> <value>"}
+// pathRefusal refuses a write to the path p that the entry e names.
+func pathRefusal(e entry, p string) *refusal {
+	return &refusal{e.module, e.Match, "a write to " + p + ": " + e.Cause, e.Remedy}
 }
 
-// chatFile stands for a chat layer when the guard asks whether a folder or a pattern takes one.
-const chatFile = ".se/sessions/chat.toml"
+// inside gives a file the entry e names: its file, or a file in its folder. A file in a folder entry stands as
+// chat.toml, as the chat layers in .se/sessions/ are named (C04).
+func inside(e entry) string {
+	if strings.HasSuffix(e.Match, "/") {
+		return path.Clean(e.Match) + "/chat.toml"
+	}
+	return path.Clean(e.Match)
+}
 
 // matches says whether the path p, which may hold the patterns of the shell (* ? [ ]), names the path q.
 func matches(p, q string) bool {
@@ -869,10 +880,18 @@ func matches(p, q string) bool {
 	return ok && strings.ContainsAny(p, "*?[")
 }
 
-// named says whether the path p of the repository, with its patterns, names a path of the settings area (C04).
-func named(p string) bool {
+// named gives the entry of the files list that the path p of the repository, with its patterns, names; nil for
+// none.
+func (rd *reading) named(p string) *entry {
 	parts := strings.Split(p, "/")
-	return matches(p, "se.toml") || len(parts) > 1 && matches(path.Join(parts[:2]...), ".se/sessions")
+	for i, e := range rd.paths {
+		m := path.Clean(e.Match)
+		k := len(strings.Split(m, "/"))
+		if matches(p, m) || strings.HasSuffix(e.Match, "/") && len(parts) >= k && matches(path.Join(parts[:k]...), m) {
+			return &rd.paths[i]
+		}
+	}
+	return nil
 }
 
 // reaches says whether the path p, with its patterns, names the path q of the repository or a folder above it.
@@ -886,19 +905,27 @@ func reaches(p, q string) bool {
 	return false
 }
 
-// settings refuses a write to the settings area (C04 error 3): of the files written (as targets are given, with
-// the shell's patterns); of the files written after a cd the guard cannot follow, whose folder may be the root (any
-// se.toml or .se/sessions/ there); of the files a removal of whole folders may take (rm, mv, find -delete and the
-// like: the folders that hold the settings, and their name tests).
+// settings refuses a write to a path of the files list (C04 error 3): of the files written (as targets are given,
+// with the shell's patterns); of the files written after a cd the guard cannot follow, whose folder may be the root
+// (any such path there); of the files a removal of whole folders may take (rm, mv, find -delete and the like: the
+// folders that hold the paths, and their name tests). A file entry is a tracked file: a removal of untracked files
+// leaves it; a folder entry holds local files (C41).
 func (rd *reading) settings(written, astray []string, trees []tree) *refusal {
 	for _, t := range written {
-		if p, ok := rd.rel(t); ok && named(p) {
-			return settingsRefusal(p)
+		if p, ok := rd.rel(t); ok {
+			if e := rd.named(p); e != nil {
+				return pathRefusal(*e, p)
+			}
 		}
 	}
 	for _, t := range astray {
-		if c := path.Clean(t); path.Base(c) == "se.toml" || strings.Contains("/"+c+"/", "/.se/sessions/") {
-			return settingsRefusal(t)
+		c := path.Clean(t)
+		for _, e := range rd.paths {
+			m := path.Clean(e.Match)
+			if !strings.HasSuffix(e.Match, "/") && path.Base(c) == path.Base(m) ||
+				strings.HasSuffix(e.Match, "/") && strings.Contains("/"+c+"/", "/"+m+"/") {
+				return pathRefusal(e, t)
+			}
 		}
 	}
 	for _, tr := range trees {
@@ -906,64 +933,11 @@ func (rd *reading) settings(written, astray []string, trees []tree) *refusal {
 		if !ok {
 			continue
 		}
-		switch {
-		case reaches(p, "se.toml") && tr.takes("se.toml") && !tr.untracked:
-			return settingsRefusal("se.toml")
-		case reaches(p, chatFile) && tr.takes(path.Base(chatFile)):
-			return settingsRefusal(".se/sessions/")
-		}
-	}
-	return nil
-}
-
-// skipsHooks is the refusal of a way to skip the pre-push hook (A8).
-func skipsHooks(how string) *refusal {
-	return &refusal{"A8", how + " skips the push checks (A8)", "se push dev"}
-}
-
-// hooksPath says whether a config key is core.hooksPath (git keys ignore letter case).
-func hooksPath(key string) bool { return strings.EqualFold(key, "core.hooksPath") }
-
-// rules gives the refusal of a simple command with the variables in force, or nil.
-func rules(args []string, vars map[string]string) *refusal {
-	prog := path.Base(args[0])
-	if prog == "se" && len(args) > 1 && args[1] == "hook" { // C29 use 11, F12
-		return &refusal{"C29", "se hook in a tool call: only the harness calls a hook, so the agent's call cannot pass " +
-			"as the person's typed command", "run the se command itself (se --list)"}
-	}
-	if prog == "se" && len(args) > 2 && args[1] == "config" && state.Changes(args[2]) {
-		cause, remedy := state.PersonOnly(args[2:])
-		return &refusal{"C04", cause, remedy}
-	}
-	if prog != "git" {
-		return nil
-	}
-	sub, rest, configs := gitSub(args[1:])
-	for _, c := range configs {
-		if k, _, _ := strings.Cut(c, "="); hooksPath(k) {
-			return skipsHooks("git -c core.hooksPath")
-		}
-	}
-	for _, n := range slices.Sorted(maps.Keys(vars)) {
-		v := vars[n]
-		if strings.HasPrefix(n, "GIT_CONFIG_KEY_") && hooksPath(v) ||
-			n == "GIT_CONFIG_PARAMETERS" && strings.Contains(strings.ToLower(v), "core.hookspath") {
-			return skipsHooks(n + " with core.hooksPath")
-		}
-	}
-	switch sub {
-	case "push":
-		// git takes a unique start of a long option (--no-verif); a start that is not unique fails in git
-		for _, a := range rest {
-			if len(a) > len("--no-") && strings.HasPrefix("--no-verify", a) {
-				return skipsHooks("--no-verify")
-			}
-		}
-	case "config":
-		// a value after the key sets it; the key alone reads it
-		for i, a := range rest {
-			if hooksPath(a) && slices.ContainsFunc(rest[i+1:], func(w string) bool { return !strings.HasPrefix(w, "-") }) {
-				return skipsHooks("git config core.hooksPath")
+		for _, e := range rd.paths {
+			in := inside(e)
+			folder := strings.HasSuffix(e.Match, "/")
+			if reaches(p, in) && tr.takes(path.Base(in)) && (folder || !tr.untracked) {
+				return pathRefusal(e, e.Match)
 			}
 		}
 	}

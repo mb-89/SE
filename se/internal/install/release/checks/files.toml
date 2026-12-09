@@ -1,0 +1,18 @@
+# The shell block list of the files module (C36, C29). A write of a path (by a shell line, Write or Edit) is matched
+# against these entries: match is a path of the repository, a folder when it ends in "/"; do is refuse or warn.
+# The door's code keeps what a path cannot say (Q16): a write outside the repository, the harness's own folders and
+# the temp folder is refused, and so is a link in the repository to outside it.
+format = "blocklist/1"
+module = "files"
+
+[[entry]]
+match = "se.toml"
+do = "refuse"
+cause = "only se config changes the settings (C04)"
+remedy = "tell the person to type /se-config set <key> <value>"
+
+[[entry]]
+match = ".se/sessions/"
+do = "refuse"
+cause = "only se config changes the settings (C04)"
+remedy = "tell the person to type /se-config set <key> <value>"

@@ -1,0 +1,22 @@
+# The shell block list of the harness module (C39, C29): the commands only the person or the harness runs. The form
+# of an entry is the git list's (checks/git.toml).
+format = "blocklist/1"
+module = "harness"
+
+[[entry]]
+match = "se hook"
+do = "refuse"
+cause = "se hook in a tool call: only the harness calls a hook, so the agent's call cannot pass as the person's typed command"
+remedy = "run the se command itself (se --list)"
+
+[[entry]]
+match = "se config set"
+do = "refuse"
+cause = "only the person changes settings: type /se-config set {args}"
+remedy = "/se-config set {args}"
+
+[[entry]]
+match = "se config reset"
+do = "refuse"
+cause = "only the person changes settings: type /se-config reset {args}"
+remedy = "/se-config reset {args}"

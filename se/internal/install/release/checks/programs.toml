@@ -1,0 +1,22 @@
+# The shell block list of the programs module (C38, C29): the test runners that se test replaces (F28, F29). The
+# form of an entry is the git list's (checks/git.toml).
+format = "blocklist/1"
+module = "programs"
+
+[[entry]]
+match = "go test"
+do = "step.test.manual"
+cause = "go test by hand: a hand-started step that se test replaces"
+remedy = "se test"
+
+[[entry]]
+match = "pytest"
+do = "step.test.manual"
+cause = "pytest by hand: a hand-started step that se test replaces"
+remedy = "se test"
+
+[[entry]]
+match = "npx jest"
+do = "step.test.manual"
+cause = "npx jest by hand: a hand-started step that se test replaces"
+remedy = "se test"

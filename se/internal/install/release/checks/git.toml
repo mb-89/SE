@@ -1,4 +1,118 @@
-# The shell block list of the git module (C37, C29).
+# The shell block list of the git module (C37, C29). Each entry: match (the command), do (refuse, warn, or the
+# setting step.<id>.manual that decides), cause and remedy. A match is the program, then its words: the first word
+# is the subcommand (after git's own options), each later word comes in that order anywhere after it. A word is
+# found as it is, case aside; `*` is any word that is no option; a long option also matches a start of it longer
+# than half of it, as git takes one. `-c <key>` before the subcommand is a setting of git's (-c, --config-env, the
+# GIT_CONFIG_* variables). {dev} is the dev branch (the default branch) and {release} the release branch
+# (release.branch, C04): the entry matches only when the command writes that branch. In a cause or a remedy, {args}
+# stands for the words of the command after those of the match.
 format = "blocklist/1"
 module = "git"
-refused = ["git push --no-verify", "git commit --no-verify"]
+
+[[entry]]
+match = "git push --no-verify"
+do = "refuse"
+cause = "--no-verify skips the push checks (A8)"
+remedy = "se push dev"
+
+[[entry]]
+match = "git -c core.hooksPath"
+do = "refuse"
+cause = "core.hooksPath set for one command skips the push checks (A8)"
+remedy = "se push dev"
+
+[[entry]]
+match = "git config core.hooksPath *"
+do = "refuse"
+cause = "git config core.hooksPath skips the push checks (A8)"
+remedy = "se push dev"
+
+[[entry]]
+match = "git push {release}"
+do = "step.push-release.manual"
+cause = "push to release by hand"
+remedy = "se push release"
+
+[[entry]]
+match = "git push {dev}"
+do = "step.push-dev.manual"
+cause = "push to dev by hand"
+remedy = "se push dev"
+
+[[entry]]
+match = "git commit {dev}"
+do = "step.push-dev.manual"
+cause = "push to dev by hand"
+remedy = "se push dev"
+
+[[entry]]
+match = "git merge {dev}"
+do = "step.push-dev.manual"
+cause = "push to dev by hand"
+remedy = "se push dev"
+
+[[entry]]
+match = "git pull {dev}"
+do = "step.push-dev.manual"
+cause = "push to dev by hand"
+remedy = "se push dev"
+
+[[entry]]
+match = "git rebase {dev}"
+do = "step.push-dev.manual"
+cause = "push to dev by hand"
+remedy = "se push dev"
+
+[[entry]]
+match = "git cherry-pick {dev}"
+do = "step.push-dev.manual"
+cause = "push to dev by hand"
+remedy = "se push dev"
+
+[[entry]]
+match = "git revert {dev}"
+do = "step.push-dev.manual"
+cause = "push to dev by hand"
+remedy = "se push dev"
+
+[[entry]]
+match = "git am {dev}"
+do = "step.push-dev.manual"
+cause = "push to dev by hand"
+remedy = "se push dev"
+
+[[entry]]
+match = "git reset {dev}"
+do = "step.push-dev.manual"
+cause = "push to dev by hand"
+remedy = "se push dev"
+
+[[entry]]
+match = "git branch {dev}"
+do = "step.push-dev.manual"
+cause = "push to dev by hand"
+remedy = "se push dev"
+
+[[entry]]
+match = "git update-ref {dev}"
+do = "step.push-dev.manual"
+cause = "push to dev by hand"
+remedy = "se push dev"
+
+[[entry]]
+match = "git checkout {dev}"
+do = "step.push-dev.manual"
+cause = "push to dev by hand"
+remedy = "se push dev"
+
+[[entry]]
+match = "git switch {dev}"
+do = "step.push-dev.manual"
+cause = "push to dev by hand"
+remedy = "se push dev"
+
+[[entry]]
+match = "git fetch {dev}"
+do = "step.push-dev.manual"
+cause = "push to dev by hand"
+remedy = "se push dev"

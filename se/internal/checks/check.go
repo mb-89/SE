@@ -385,8 +385,8 @@ func Settings() map[string]any {
 		m["rule."+id+".on"], m["rule."+id+".level"] = true, level
 	}
 	m[releaseBranch] = "release" // E8 declares it too (land.Settings): the guard reads it
-	for _, s := range replaced() {
-		m["step."+s.ID+".manual"] = cmp.Or(s.Manual, manualDefault)
+	for k, v := range stepDefaults() {
+		m[k] = v
 	}
 	return m
 }
