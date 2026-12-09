@@ -18,7 +18,7 @@
    "E10"
   ],
   "kind": "hook",
-  "wave": 5,
+  "wave": 3,
   "setup": [
    {
     "se_project": {}

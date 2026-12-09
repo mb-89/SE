@@ -35,7 +35,8 @@
     ".se"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 1
  },
  {
   "id": "C28.u1b",
@@ -80,7 +81,8 @@
     "a"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 3
  },
  {
   "id": "C28.u1c",
@@ -124,7 +126,8 @@
    "unchanged": true
   },
   "status": "ready",
-  "note": "A checkpoint in a foreign project is refused (C02.e2); SE writes nothing there."
+  "note": "A checkpoint in a foreign project is refused (C02.e2); SE writes nothing there.",
+  "wave": 3
  },
  {
   "id": "C28.u2",
@@ -165,7 +168,8 @@
    ]
   },
   "status": "ready",
-  "note": "The form of a line is not fixed."
+  "note": "The form of a line is not fixed.",
+  "wave": 3
  },
  {
   "id": "C28.u3",
@@ -200,7 +204,8 @@
     "push"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 3
  },
  {
   "id": "C28.u4",
@@ -245,7 +250,8 @@
    ]
   },
   "status": "ready",
-  "note": "The harness starts se mcp, not a shell call of the agent: no chat ID. Assumes the MCP tool \"config\" with the argument list args."
+  "note": "The harness starts se mcp, not a shell call of the agent: no chat ID. Assumes the MCP tool \"config\" with the argument list args.",
+  "wave": 3
  },
  {
   "id": "C28.u5",
@@ -260,7 +266,7 @@
    "E4"
   ],
   "kind": "api",
-  "wave": 4,
+  "wave": 3,
   "setup": [
    {
     "se_project": {}
@@ -324,6 +330,7 @@
     ".se"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 3
  }
 ]

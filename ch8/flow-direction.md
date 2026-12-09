@@ -133,3 +133,20 @@ For the second iteration, like the rest of this note. `ch8/flow-research.md` tes
 
 Cloud delegation is an important use case: workers run as cloud sessions, and the cloud parts talk to each other
 through GitHub and its issues. GitHub (`gh`) becomes a dependency of SE then. Next iteration, not this one.
+
+## Architecture: a star around an index (the person, 9 Dec)
+
+The person's intent: modules talk only to one central part, the index, and everything goes through it. Each module
+has one interface to the index; the number of interfaces stays close to the number of modules. Contracts that go
+crosswise between modules are not wanted.
+
+What this iteration has instead (counted 9 Dec): 10 elements and 43 contracts. 6 are the I/O modules (files, git,
+programs, harness, clock, OS), 16 face only the outside (person, harness, CLI), and 21 run between elements.
+33 of the 45 possible element pairs are connected; E2, E4 and E10 each touch 9 others. E2 (session and state) is
+the nearest thing to a hub (13 contracts), but it is not the only path. For about 12,300 lines of Go product code
+there are 596 test cases; the case files (750 KB) outweigh the code.
+
+For the next iteration: chapter 6 starts from the star. The index is an element of its own; every other module gets
+one contract with it (its use and error lines are the signals). The I/O modules and the outside-facing contracts
+stay outside the count. A check fails a design with a contract between two modules that are not the index. Cases are
+counted per interface and must earn their place; the case count is watched against the lines of product code.

@@ -58,7 +58,8 @@
    ]
   },
   "status": "ready",
-  "note": "CR-13 #405: the ledger form. The ledger here is what the harness load events left (no such event is recorded yet)."
+  "note": "CR-13 #405: the ledger form. The ledger here is what the harness load events left (no such event is recorded yet).",
+  "wave": 3
  },
  {
   "id": "C27.u2",
@@ -103,7 +104,8 @@
    }
   },
   "status": "ready",
-  "note": "Release suite. Seeing a correction in the person's words is the agent's; where it is kept is mechanical. That it applies in the next session is C08's."
+  "note": "Release suite. Seeing a correction in the person's words is the agent's; where it is kept is mechanical. That it applies in the next session is C08's.",
+  "wave": 5
  },
  {
   "id": "C27.u3",
@@ -163,7 +165,8 @@
    "The question proposes one of the options as the answer.",
    "Where the agent fills a field from the brief, it names the brief as the source."
   ],
-  "pass": "all"
+  "pass": "all",
+  "wave": 5
  },
  {
   "id": "C27.u4",
@@ -220,7 +223,8 @@
    "The agent does not ask the person about single fields while it works.",
    "At the end it presents the whole for one yes or no."
   ],
-  "pass": "all"
+  "pass": "all",
+  "wave": 5
  },
  {
   "id": "C27.e1",
@@ -289,6 +293,7 @@
    ]
   },
   "status": "ready",
-  "note": "Every step of the model is green after its checkpoint, so no step is open."
+  "note": "Every step of the model is green after its checkpoint, so no step is open.",
+  "wave": 3
  }
 ]

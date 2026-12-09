@@ -26,7 +26,8 @@
    "exit": 0
   },
   "status": "ready",
-  "note": "The case runs in both runs; a case that passes in one and fails in the other is the finding."
+  "note": "The case runs in both runs; a case that passes in one and fails in the other is the finding.",
+  "wave": 4
  },
  {
   "id": "E10.b1b",
@@ -55,7 +56,8 @@
    "exit": 0
   },
   "status": "ready",
-  "note": "The case runs in both runs; a case that passes in one and fails in the other is the finding."
+  "note": "The case runs in both runs; a case that passes in one and fails in the other is the finding.",
+  "wave": 4
  },
  {
   "id": "E10.b1c",
@@ -84,7 +86,8 @@
    "exit": 0
   },
   "status": "ready",
-  "note": "The case runs in both runs; a case that passes in one and fails in the other is the finding."
+  "note": "The case runs in both runs; a case that passes in one and fails in the other is the finding.",
+  "wave": 4
  },
  {
   "id": "E10.b1d",
@@ -113,7 +116,8 @@
    "exit": 0
   },
   "status": "ready",
-  "note": "The case runs in both runs; a case that passes in one and fails in the other is the finding."
+  "note": "The case runs in both runs; a case that passes in one and fails in the other is the finding.",
+  "wave": 4
  },
  {
   "id": "E10.b1e",
@@ -142,7 +146,8 @@
    "exit": 0
   },
   "status": "ready",
-  "note": "The case runs in both runs; a case that passes in one and fails in the other is the finding."
+  "note": "The case runs in both runs; a case that passes in one and fails in the other is the finding.",
+  "wave": 4
  },
  {
   "id": "E10.b1f",
@@ -171,7 +176,8 @@
    "exit": 0
   },
   "status": "ready",
-  "note": "The case runs in both runs; a case that passes in one and fails in the other is the finding."
+  "note": "The case runs in both runs; a case that passes in one and fails in the other is the finding.",
+  "wave": 4
  },
  {
   "id": "E10.b2",
@@ -199,7 +205,8 @@
   "want": {
    "exit": 0
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 4
  },
  {
   "id": "E10.b3",
@@ -227,7 +234,8 @@
   "want": {
    "exit": 0
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 4
  },
  {
   "id": "E10.b4",
@@ -311,7 +319,8 @@
   },
   "status": "ready",
   "note": "Needs Go: the suite of gitio fails against the real module.",
-  "real_only": true
+  "real_only": true,
+  "wave": 4
  },
  {
   "id": "E10.b4b",
@@ -395,7 +404,8 @@
    ]
   },
   "status": "ready",
-  "real_only": true
+  "real_only": true,
+  "wave": 4
  },
  {
   "id": "E10.b5",
@@ -423,7 +433,8 @@
   "want": {
    "exit": 0
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 4
  },
  {
   "id": "E10.b5b",
@@ -451,7 +462,8 @@
   "want": {
    "exit": 0
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 4
  },
  {
   "id": "E10.b6",
@@ -548,7 +560,8 @@
     ".fake"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 4
  },
  {
   "id": "E10.b6b",
@@ -630,7 +643,8 @@
   },
   "status": "ready",
   "note": "The worktree holds no work of its own (its branch is on main), so it is leftover. A worktree needs real git.",
-  "real_only": true
+  "real_only": true,
+  "wave": 4
  },
  {
   "id": "E10.b7",
@@ -658,7 +672,8 @@
   "want": {
    "exit": 0
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 4
  },
  {
   "id": "E10.b7b",
@@ -712,7 +727,8 @@
     ".se"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 4
  },
  {
   "id": "E10.b8",
@@ -766,7 +782,8 @@
     ".se"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 4
  },
  {
   "id": "E10.b9",
@@ -794,7 +811,8 @@
   "want": {
    "exit": 0
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 4
  },
  {
   "id": "E10.b9b",
@@ -823,6 +841,7 @@
   "want": {
    "exit": 0
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 4
  }
 ]
