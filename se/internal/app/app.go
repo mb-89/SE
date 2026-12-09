@@ -189,7 +189,7 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int
 		x = land.NoChat(x)
 	}
 	if corrected != "" {
-		fmt.Fprintln(stdout, corrected) // the correction is reported, and the command goes on
+		fmt.Fprintln(stderr, corrected) // the correction is reported, and the command goes on (C43 use 9)
 	}
 	a := logged(x, run(x, args[1:], cli.Term{In: stdin, Out: stdout}), "cli", cmd)
 	return report(x, failed(a, "se "+args[0])).Write(cmd, stdout, stderr)

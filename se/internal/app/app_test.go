@@ -669,3 +669,16 @@ func TestForeignUnhandledHooks(t *testing.T) {
 		}
 	}
 }
+
+// C43 use 9 (F33): a certain correction is said on stderr, then the answer of the corrected command on stdout; a
+// name with two readings in another letter case is no correction.
+func TestCorrection(t *testing.T) {
+	x, _ := world(t, true)
+	code, out, errs := run(x, "", "STATE")
+	if code != 0 || errs != "se: corrected: STATE -> state\n" || strings.Contains(out, "corrected") || !strings.Contains(out, "next: ") {
+		t.Errorf("STATE: exit %d, stdout %q, stderr %q", code, out, errs)
+	}
+	if _, ok := caseFix("ab", []string{"Ab", "aB"}); ok {
+		t.Error("two readings corrected")
+	}
+}
