@@ -1,10 +1,10 @@
 # Chapter 8 Implementation: outputs and gate preparation (9 Dec 2026)
 
-Method: [method8.md](method8.md) (the board is the source). CR-5 to CR-8 ran through this chapter: [CR-5](../changes/CR-5.md), [CR-6](../changes/CR-6.md), [CR-7](../changes/CR-7.md), [CR-8](../changes/CR-8.md). The integrator decided them during the unattended run; they are open to the person's review.
+Method: [method8.md](method8.md) (the board is the source). CR-5 to CR-9 ran through this chapter: [CR-5](../changes/CR-5.md), [CR-6](../changes/CR-6.md), [CR-7](../changes/CR-7.md), [CR-8](../changes/CR-8.md), [CR-9](../changes/CR-9.md). The integrator decided CR-5 to CR-8 during the unattended run; they are open to the person's review. CR-9 follows the person's answer at the gate preparation.
 
 ## Bottom line
 - SE is built: every ready case passes, in memory and through the real program with real files, git and harness events.
-- Two questions wait for the person. They are at the end of this file.
+- The person answered the two questions; CR-9 follows the answers (end of this file).
 - 29 cases stay manual because a contract or design does not say enough. Each one names the missing fact. They go to chapter 9 as named gaps, or to a change request.
 
 ## Outputs
@@ -34,7 +34,7 @@ Passes when, each with its evidence:
 - Each wave had one review by an agent that did not build it: review-w1 to review-w5. Ok.
 - Every parked item and question is answered by the person, or carried to chapter 9 as a named gap: no item was parked. Two questions are open (below). Open.
 - The prose review read all prose outputs together: [prose-review.md](prose-review.md), 70 warnings and 5 on the set. The stale case notes are fixed (18 notes); the CR questions now point here; fix-M cleaned up the text that `se` shows (help, "not built yet" in the list, no book ids, shorter answers). The rest are warnings for the gate reviewer. Ok.
-- No test, contract or design changed during the build except through a change request: `git log 147bbb9c..HEAD -- se/tests/cases ch6/contracts.py ch6/designs.py`. Each change is a change request (CR-5 to CR-8 and their ripples) or a test defect that a review routed to the integrator (UC5.f1, UC5.v2, UC5.f3, UC7.v1, E8.b9, C43.u4, C02.u4) or a manual case written once its contract said enough. Ok, but test defects did not go through a change request: the method should say that the integrator fixes them, with the review finding as the evidence.
+- No test, contract or design changed during the build except through a change request: `git log 147bbb9c..HEAD -- se/tests/cases ch6/contracts.py ch6/designs.py`. Each change is a change request (CR-5 to CR-9 and their ripples) or a test defect that a review routed to the integrator (UC5.f1, UC5.v2, UC5.f3, UC7.v1, E8.b9, C43.u4, C02.u4) or a manual case written once its contract said enough. Ok, but test defects did not go through a change request: the method should say that the integrator fixes them, with the review finding as the evidence.
 
 The manual and eval cases (`python3 ch8/gate8.py`):
 
@@ -55,8 +55,9 @@ Open points for the reviewer (this list owns the open points of chapter 8; the c
 4. The harness module changed for w5-B (SessionEnd events, transcripts with no timed entry): a change request against C39 is still to be written.
 5. Wave 0's Copilot halves (A13, A8, A14, A12, A7, DEP4) still wait for the person's machine; the Copilot dialect has no recorded events.
 
-## Questions for the person
-1. In a repository without `se.toml` (a foreign project), should SE refuse the agent's writes, as the E6 design says, or stay out? The build follows the design for file writes and for `se new`, but git commands that write are still allowed there. I recommend that SE stays out of a foreign project, except that it says once that it is not an SE project.
-2. SE's folders in the person's project: plain names (`cli/`, `checks/`, ...) as now, or all under one SE folder? I recommend one folder, so that SE's files never mix with the person's.
+## The person's answers (9 Dec)
+1. Foreign projects: SE must work in them (UC6, F13, Q3): the agent writes as usual, the guard does not fire, and SE writes nothing of its own unless the person asks. The E6 design had drifted from the requirements. [CR-9](../changes/CR-9.md) K1 to K3.
+2. "SE folders in the person's project" was a wrong question: the designs mixed SE's own code folders with the project's paths. CR-9 K4 splits them. A new project gets SE's layout; an existing one keeps its own, and the agent uses judgment within the house rules.
+3. Backlog for the next session: the SE code folders (12 plus 3 files) break the rule of 5.
 
 Gate 8 tag: the commit that holds this file is the gate 8 state.
