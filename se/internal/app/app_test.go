@@ -606,8 +606,8 @@ func TestForeignWritersNameSeNew(t *testing.T) {
 	calls := [][]string{
 		{"checkpoint", "--step", "kickoff"},
 		{"step", "done", "kickoff", "--reason", "squashed"},
-		{"land"},
-		{"release"},
+		{"push", "dev"},
+		{"push", "release"},
 		{"house-rules"},
 		{"decide", "Store", "--option", "a", "--option", "b"},
 		{"correct", "no tabs"},

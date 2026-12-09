@@ -740,14 +740,14 @@ func TestGuardForeignNew(t *testing.T) {
 }
 
 // guardLanding runs the guard on the shell line in an SE project with a remote whose default branch is main, on the
-// branch on (made from main when it is new); with refuse, the project sets step.land.manual = "refuse". It names
-// the answer: "refuse", "warn" (a warning naming se land) or "allow"; and gives the answer.
+// branch on (made from main when it is new); with refuse, the project sets step.push-dev.manual = "refuse". It names
+// the answer: "refuse", "warn" (a warning naming se push dev) or "allow"; and gives the answer.
 func guardLanding(t *testing.T, line, on string, refuse bool) (string, cli.Answer) {
 	t.Helper()
 	tree := files.NewFake(files.Rules{Owners: files.Default(), Repo: "/w/proj", Temp: "/tmp/se"})
 	toml := "format = \"settings/1\"\n"
 	if refuse {
-		toml += "\n[step.land]\nmanual = \"refuse\"\n"
+		toml += "\n[step.push-dev]\nmanual = \"refuse\"\n"
 	}
 	_ = tree.Seed("se.toml", []byte(toml))
 	g := git.NewFake(tree)
@@ -767,9 +767,9 @@ func guardLanding(t *testing.T, line, on string, refuse bool) (string, cli.Answe
 	args, _ := json.Marshal(map[string]string{"command": line})
 	a := Guard(x, sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: "/w/proj", Args: string(args)})
 	switch {
-	case a.Kind == cli.Refusal && strings.Contains(a.Note.Remedy, "se land"):
+	case a.Kind == cli.Refusal && strings.Contains(a.Note.Remedy, "se push dev"):
 		return "refuse", a
-	case a.Kind == cli.Done && slices.ContainsFunc(a.Warnings, func(n cli.Note) bool { return strings.Contains(n.Remedy, "se land") }):
+	case a.Kind == cli.Done && slices.ContainsFunc(a.Warnings, func(n cli.Note) bool { return strings.Contains(n.Remedy, "se push dev") }):
 		return "warn", a
 	case a.Kind == cli.Done:
 		return "allow", a
@@ -778,8 +778,8 @@ func guardLanding(t *testing.T, line, on string, refuse bool) (string, cli.Answe
 }
 
 // CR-10 L1 (C29 use 10, C02, F28): a hand-started landing, a git command that writes the default branch, is
-// allowed with a warning naming se land, or refused naming it, as step.land.manual sets (default allow). The
-// default branch is found as se land finds it.
+// allowed with a warning naming se push dev, or refused naming it, as step.push-dev.manual sets (default allow). The
+// default branch is found as se push dev finds it.
 func TestGuardLanding(t *testing.T) {
 	for _, c := range []struct {
 		line, on string
@@ -878,7 +878,7 @@ func TestGuardLanding(t *testing.T) {
 	}
 }
 
-// The default branch is the one se land finds: origin/HEAD first, then init.defaultBranch, then main or master.
+// The default branch is the one se push dev finds: origin/HEAD first, then init.defaultBranch, then main or master.
 func TestGuardLandingDefault(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Default(), Repo: "/w/proj", Temp: "/tmp/se"})
 	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\n"))
