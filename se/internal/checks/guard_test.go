@@ -317,3 +317,22 @@ func TestGuardUnread(t *testing.T) {
 		}
 	}
 }
+
+// Finding 6 of the wave 3 review (C29 use 7): each refusal is logged with its rule; a line that only reads the
+// settings is no refusal and logs nothing, so the retro counts no false refusal.
+func TestGuardLogsRefusalsWithRule(t *testing.T) {
+	tree := files.NewFake(files.Rules{Owners: files.Default(), Repo: "/w/proj"})
+	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\n"))
+	g := git.NewFake(tree)
+	g.Init("main")
+	x := sio.IO{Files: tree, Git: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}), Env: map[string]string{}}
+	for _, line := range []string{"cat < se.toml", "wc -l < .se/sessions/c1.toml", "cat <<'X'\nse.toml\nX", "echo x > /etc/a", "cp x se.toml"} {
+		args, _ := json.Marshal(map[string]string{"command": line})
+		Guard(x, sio.Event{Kind: "pre-tool", Name: "Bash", Args: string(args)})
+	}
+	b, _ := tree.Read(".se/op.log")
+	lines := strings.Split(strings.TrimSpace(string(b)), "\n")[1:]
+	if len(lines) != 2 || !strings.HasSuffix(lines[0], "\trefused\trule=Q16") || !strings.HasSuffix(lines[1], "\trefused\trule=C04") {
+		t.Fatalf("%q", lines)
+	}
+}
