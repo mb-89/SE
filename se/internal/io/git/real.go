@@ -157,7 +157,8 @@ func (r Real) Log(ref string) ([]sio.Commit, error) {
 	if ref == "" {
 		ref = "HEAD"
 	}
-	out, err := r.git("", "log", "--format=%x1e%H%x1f%aI%x1f%an <%ae>%x1f%B%x1f%(trailers:only,unfold)%x1f", "--name-only", ref, "--")
+	out, err := r.git("", "log", "--format=%x1e%H%x1f%aI%x1f%an <%ae>%x1f%B%x1f%(trailers:only,unfold)%x1f", "--name-only",
+		"--no-renames", "-z", ref, "--")
 	if err != nil {
 		return nil, err
 	}
@@ -172,10 +173,8 @@ func (r Real) Log(ref string) ([]sio.Commit, error) {
 			return nil, err
 		}
 		c := sio.Commit{ID: f[0], Date: date, Author: f[2], Message: strings.TrimSpace(f[3]), Trailers: trailers(f[4])}
-		for _, l := range strings.Split(f[5], "\n") {
-			if l = strings.TrimSpace(l); l != "" {
-				c.Files = append(c.Files, l)
-			}
+		for _, n := range names(f[5]) {
+			c.Files = append(c.Files, strings.TrimPrefix(n, "\n")) // a line break comes before the first name
 		}
 		sort.Strings(c.Files)
 		cs = append(cs, c)
@@ -206,7 +205,7 @@ func (r Real) Show(ref, p string) ([]byte, error) {
 }
 
 func (r Real) Changed(base string) ([]string, error) {
-	d, err := r.git("", append([]string{"diff", "--name-only", base}, all...)...)
+	d, err := r.git("", append([]string{"diff", "--name-only", "--no-renames", "-z", base}, all...)...)
 	if err != nil {
 		return nil, err
 	}
@@ -214,17 +213,17 @@ func (r Real) Changed(base string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	out := append(lines(d), u...)
+	out := append(names(d), u...)
 	sort.Strings(out)
 	return slices.Compact(out), nil
 }
 
 func (r Real) Files(ref string) ([]string, error) {
-	out, err := r.git("", "ls-tree", "-r", "--name-only", "--full-tree", ref)
+	out, err := r.git("", "ls-tree", "-r", "-z", "--name-only", "--full-tree", ref)
 	if err != nil {
 		return nil, err
 	}
-	return slices.DeleteFunc(lines(out), files.IsLocal), nil
+	return slices.DeleteFunc(names(out), files.IsLocal), nil
 }
 
 // Tags: an annotated tag names the commit it points to (%(*objectname)), a lightweight one its own object.
@@ -254,8 +253,19 @@ func (r Real) Tag(name, message string) error {
 }
 
 func (r Real) Untracked() ([]string, error) {
-	u, err := r.git("", append([]string{"ls-files", "--others", "--exclude-standard"}, all...)...)
-	return lines(u), err
+	u, err := r.git("", append([]string{"ls-files", "-z", "--others", "--exclude-standard"}, all...)...)
+	return names(u), err
+}
+
+// names are the paths of git's -z output: NUL after each, no quotes, every byte as it is (C37 porcelain).
+func names(s string) []string {
+	var out []string
+	for _, n := range strings.Split(s, "\x00") {
+		if n != "" && n != "\n" {
+			out = append(out, n)
+		}
+	}
+	return out
 }
 
 // lines are the lines of s that are not empty.
@@ -362,8 +372,8 @@ func (r Real) Merge(ref, message string, trailers sio.Trailers) (string, []strin
 		return "", nil, err
 	}
 	if _, err := r.git("", "merge", "-q", "--no-ff", "--no-edit", "-m", Message(message, trailers), ref); err != nil {
-		u, _ := r.git("", "diff", "--name-only", "--diff-filter=U")
-		conflicts := lines(u)
+		u, _ := r.git("", "diff", "--name-only", "-z", "--diff-filter=U")
+		conflicts := names(u)
 		if len(conflicts) == 0 {
 			return "", nil, err
 		}

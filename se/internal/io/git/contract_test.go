@@ -201,6 +201,39 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 			t.Fatalf("%v %v", ch, err)
 		}
 	})
+	t.Run("paths as they are: blanks, quotes, non-ASCII, renames (C37 porcelain; finding 7 of the wave 3 review)", func(t *testing.T) {
+		r := make(t)
+		names := []string{"a b/x y.md", "old.txt", `q"uote.txt`, "ä/contracts.json"}
+		for _, p := range names {
+			r.write(p, "the same text, long enough for git to see a rename\n")
+		}
+		if _, err := r.g.Commit("add", nil, names); err != nil {
+			t.Fatal(err)
+		}
+		want := strings.Join(names, "|")
+		if l, err := r.g.Log("HEAD"); err != nil || strings.Join(l[0].Files, "|") != want {
+			t.Fatalf("log: %q %v", l[0].Files, err)
+		}
+		if fs, err := r.g.Files("HEAD"); err != nil || strings.Join(fs, "|") != want {
+			t.Fatalf("files: %q %v", fs, err)
+		}
+		r.remove("old.txt")
+		r.write("new.txt", "the same text, long enough for git to see a rename\n")
+		r.write("ü n.txt", "u\n")
+		if u, err := r.g.Untracked(); err != nil || strings.Join(u, "|") != "new.txt|ü n.txt" {
+			t.Fatalf("untracked: %q %v", u, err)
+		}
+		if _, err := r.g.Commit("rename", nil, []string{"old.txt", "new.txt"}); err != nil {
+			t.Fatal(err)
+		}
+		l, _ := r.g.Log("HEAD")
+		if strings.Join(l[0].Files, "|") != "new.txt|old.txt" {
+			t.Fatalf("a rename names both paths: %q", l[0].Files)
+		}
+		if ch, err := r.g.Changed(l[1].ID); err != nil || strings.Join(ch, "|") != "new.txt|old.txt|ü n.txt" {
+			t.Fatalf("changed: %q %v", ch, err)
+		}
+	})
 	t.Run("untracked files; the local paths of C41 count as ignored with no .gitignore", func(t *testing.T) {
 		r := make(t)
 		r.write("a.md", "a\n")
