@@ -82,8 +82,8 @@ func Bench(x sio.IO, args []string, foreign string, uses []Use) cli.Answer {
 		}
 		switch {
 		case u.Run == nil: // no action for the user: the result says it, with no warning
-			t.Note = "not built yet"
-			parts = append(parts, fmt.Sprintf("%s not built yet (%s)", u.Name, limit))
+			t.Note = "not timed"
+			parts = append(parts, fmt.Sprintf("%s not timed yet (%s)", u.Name, limit))
 		case err != nil:
 			t.Note = err.Error()
 			parts = append(parts, fmt.Sprintf("%s not timed (%s)", u.Name, limit))

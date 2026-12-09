@@ -144,7 +144,7 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 		return stopped(err, "read the RAID register")
 	}
 	version, kind, note := nextVersion(x.Programs, last, since)
-	items := report(version, kind, branch, since, suite, settings, risks)
+	items := report(version, kind, branch, since, suite, settings, risks, open)
 	if x.OS != nil { // the operating system the suites ran on (F40)
 		if name, _, err := x.OS.Name(); err == nil {
 			items = append(items, "tested on: "+name)
@@ -342,7 +342,7 @@ func lastLine(s string) string {
 // release branch with the pushes to dev since the last tag, what passed, the tests run and reused, the languages
 // whose tests did not run (se-007 switched off), the project settings off their defaults, the pushes to dev under
 // chat settings and the open high risks.
-func report(version, kind, branch string, since []sio.Commit, suite testsel.Outcome, settings, risks []string) []string {
+func report(version, kind, branch string, since []sio.Commit, suite testsel.Outcome, settings, risks []string, open []checks.Finding) []string {
 	pushes := 0
 	var chat []string
 	for _, c := range since {
@@ -365,7 +365,19 @@ func report(version, kind, branch string, since []sio.Commit, suite testsel.Outc
 	if pushes == 1 {
 		plural = ""
 	}
-	items := []string{fmt.Sprintf("%s (%s) on %s: %d push%s to dev", version, kind, branch, pushes, plural), "passes: all checks"}
+	passes := "passes: all checks"
+	if len(open) > 0 { // the release stops for them below: the report does not say it passes
+		var each []string
+		for _, f := range open {
+			each = append(each, f.Rule+" ("+f.Severity+")")
+		}
+		passes = fmt.Sprintf("checks: %d open finding", len(open))
+		if len(open) > 1 {
+			passes += "s"
+		}
+		passes += ": " + strings.Join(each, ", ")
+	}
+	items := []string{fmt.Sprintf("%s (%s) on %s: %d push%s to dev", version, kind, branch, pushes, plural), passes}
 	if suite.Selected > 0 {
 		items = append(items, fmt.Sprintf("tests: %d run, %d reused (passed on the same inputs)", suite.Selected-suite.Reused, suite.Reused))
 	}

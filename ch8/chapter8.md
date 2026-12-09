@@ -10,9 +10,9 @@ Round 2 rebuilt the code after the chapter 7 rework (CR-11 to CR-14). Gate 7 pas
 
 ## Outputs (round 2)
 - The code: `se/` (Go), 16 100 lines, plus 8 300 lines of package tests. The runner (`se/tests/`) has 2 700 lines.
-- The cases: 199 in 24 files (CR-14 cut the manual and eval cases): 191 ready and 8 judged. 20 are agent runs and 5 are timed; all 25 run only in the release suite.
+- The cases: 199 in 24 files (CR-14 cut 423 cases that served only a contract line or a design behaviour; package tests check those now): 191 ready and 8 judged. 20 are agent runs and 5 are timed; all 25 run only in the release suite.
 - Items: i1-push, i2-runme, i3-state, i4-learn, i5-checks, i6-start, i7-change, i8-os, i9-suite. Each item's hand-in note is in [progress/](progress/).
-- Review: [review-r2.md](review-r2.md) (16 findings: 0 critical, 6 errors, 7 warnings, 3 info). fix-r1 and fix-r2 fixed findings, the integrator fixed others, and a few went to chapter 9 (below).
+- Review: [review-r2.md](review-r2.md) (16 findings: 0 critical, 6 errors, 7 warnings, 3 info). Two fix items ([fix-r1](progress/fix-r1.md): findings 1, 2, 13 and 14; [fix-r2](progress/fix-r2.md): 3 to 6 and 8) and the integrator (7, 9, 14 and 16) fixed them. Four went to chapter 9 (below), and #12 was closed under the person's rule: SE guards against mistakes, not malice.
 - 52 commits and 58 merges since the gate 7 state (`df30e860`, 21:13 UTC), in about 1 h 40 min.
 
 ## 8.5 Gate preparation (round 2, the author's pass)
@@ -22,7 +22,8 @@ Round 2 rebuilt the code after the chapter 7 rework (CR-11 to CR-14). Gate 7 pas
 - No open error or critical finding: each of review-r2's 6 errors is fixed. #6 is fixed in part: the result is kept, but the background run for an untested OS is not built. That is a named gap. Ok, with that note.
 - One outside review of the build: review-r2. Ok.
 - No test, contract or design changed except through a change request: each change since `df30e860` is a row of CR-13 part 7 (801 to 818). Ok.
-- The prose review and the gate review: see below.
+- The prose review read all round 2 prose ([prose-review-r2.md](prose-review-r2.md)): 23 errors and 137 warnings. The integrator fixed the 13 numbered errors (CR-13 #820). The warnings, most of them sentences over 25 words, stay for the next iteration. Ok, with that note.
+- The gate review: [gate8-r2.md](../gate-reviews/gate8-r2.md).
 
 ## Decisions taken without the person (to confirm)
 - CR-13 #806: RAID checks run through `sh` on the programs module.
