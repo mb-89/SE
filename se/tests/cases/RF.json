@@ -1723,7 +1723,8 @@
     "notes/draft.md": "Not committed."
    },
    "unchanged": [
-    "refs/heads/release"
+    "refs/heads/release",
+    ".se"
    ]
   },
   "status": "ready",
@@ -1791,7 +1792,8 @@
     "refs/heads/release": null
    },
    "unchanged": [
-    "refs/heads/stable"
+    "refs/heads/stable",
+    ".se"
    ]
   },
   "status": "ready",
@@ -5275,7 +5277,8 @@
     "tested on: linux"
    ],
    "unchanged": [
-    "refs/heads/release"
+    "refs/heads/release",
+    ".se"
    ]
   },
   "status": "ready",
