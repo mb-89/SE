@@ -26,7 +26,7 @@
    "E3 Guidance",
    "E6 Checks",
    "E7 Test selection",
-   "E8 Land and release"
+   "E8 Push and release"
   ],
   "why": "the three timed paths cross these elements",
   "budget": {
@@ -40,10 +40,10 @@
     "E3 Guidance: load the step guidance": "5 s",
     "the agent's answer": "20 s"
    },
-   "land 5 min": {
+   "push to dev 5 min": {
     "E6 Checks: checks on the change": "1 min",
     "E7 Test selection: selected tests": "2 min",
-    "E8 Land and release: merge, gate, push": "1 min",
+    "E8 Push and release: merge, gate, push": "1 min",
     "the agent's request and reply": "1 min"
    }
   }
@@ -154,7 +154,7 @@
    "E5 Delegation",
    "E6 Checks",
    "E7 Test selection",
-   "E8 Land and release",
+   "E8 Push and release",
    "E9 Learning",
    "E10 Outside"
   ],
@@ -167,6 +167,15 @@
    "E7 Test selection"
   ],
   "why": "E10 holds the I/O modules' suites; E7 runs every contract suite (CR-3)",
+  "budget": null
+ },
+ "F40": {
+  "on": [
+   "E2 Session and state",
+   "E7 Test selection",
+   "E10 Outside"
+  ],
+  "why": "E2 compares the operating system (C44) with the systems the installed release was tested on (C01) at session start; E7 runs the OS door's suite in the background; E10 holds the OS door and its suite (CR-12)",
   "budget": null
  }
 }
