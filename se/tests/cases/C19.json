@@ -68,7 +68,8 @@
    ]
   },
   "status": "ready",
-  "note": "Needs Go on the test machine; package b does not import a, so only TestA is affected. The time is not checked."
+  "note": "Needs Go on the test machine; package b does not import a, so only TestA is affected. The time is not checked.",
+  "real_only": true
  },
  {
   "id": "C19.u2",
@@ -130,7 +131,8 @@
    ]
   },
   "status": "ready",
-  "note": "Needs Go on the test machine; one language only. Text not fixed by the contract: the case checks a fragment."
+  "note": "Needs Go on the test machine; one language only. Text not fixed by the contract: the case checks a fragment.",
+  "real_only": true
  },
  {
   "id": "C19.u3",
