@@ -54,6 +54,7 @@ func Check(x sio.IO, args []string) cli.Answer {
 		paths, err = sinceCheckpoint(x.Git)
 	case all:
 		paths, err = Tree(x.Git)
+		paths = append(paths, Gone(x, paths)...)
 	}
 	if err != nil {
 		return cli.Fail("cannot list the files to check ("+git.Line(err)+")", "se check <path>")
@@ -90,6 +91,20 @@ func Tree(g sio.Git) ([]string, error) {
 		return nil, err
 	}
 	return slices.Compact(slices.Sorted(slices.Values(append(committed, changed...)))), nil
+}
+
+// Gone gives the paths of the open findings that are not in paths and whose file is gone: a check of them closes
+// the findings of its rules there (C05: a checker closes its own finding when the cause is gone). A whole-tree
+// check (--all, the release) adds them.
+func Gone(x sio.IO, paths []string) []string {
+	open, _ := Open(x) // no findings to read: none to close
+	var out []string
+	for _, f := range open {
+		if _, err := x.Files.Read(f.Path); errors.Is(err, sio.ErrNotFound) && !slices.Contains(paths, f.Path) && !slices.Contains(out, f.Path) {
+			out = append(out, f.Path)
+		}
+	}
+	return out
 }
 
 // sinceCheckpoint gives the files changed since the last checkpoint: the newest commit with an `SE-Step:` trailer

@@ -64,7 +64,8 @@ func Release(x sio.IO, schema state.Schema, args []string, t cli.Term) cli.Answe
 	if err != nil {
 		return cli.Fail("cannot list the release tree ("+git.Line(err)+")", "se release again")
 	}
-	if _, _, err := checks.Paths(x, "", files); err != nil { // the project settings and the defaults only (Q9)
+	// the project settings and the defaults only (Q9); the findings of files that are gone close
+	if _, _, err := checks.Paths(x, "", append(slices.Clip(files), checks.Gone(x, files)...)); err != nil {
 		return stopped(err, "check the release tree")
 	}
 	suite, err := testsel.All(x, files, log[0].ID)
