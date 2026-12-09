@@ -22,7 +22,8 @@ func agentFile(h string) string { return "/." + h + "/agents/se.md" }
 func hooks(x sio.IO) map[string]string {
 	se := x.Install + "/bin/se hook "
 	return map[string]string{"SessionStart": se + "SessionStart", "PreToolUse": x.Install + "/hooks/pre.sh",
-		"PostToolUse": se + "PostToolUse"}
+		"PostToolUse": se + "PostToolUse", "UserPromptExpansion": se + "UserPromptExpansion",
+		"PreCompact": se + "PreCompact", "SessionEnd": se + "SessionEnd", "Stop": se + "Stop"}
 }
 
 // register writes the harness files of SE for the harness h.

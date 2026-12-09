@@ -489,6 +489,48 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 			t.Fatalf("the worktree w1 is still there: %q %v", p, err)
 		}
 	})
+	t.Run("branches and unpushed work: a repeated change counts as pushed (the retro's cleanup, C31)", func(t *testing.T) {
+		r := make(t)
+		r.branch("w1")
+		r.write("notes/w1.md", "Work 1.\n")
+		if _, err := r.g.Commit("work 1", nil, []string{"notes/"}); err != nil {
+			t.Fatal(err)
+		}
+		if err := r.g.Checkout("main"); err != nil {
+			t.Fatal(err)
+		}
+		r.write("notes/w1.md", "Work 1.\n")
+		if _, err := r.g.Commit("Push to dev 1", nil, []string{"notes/"}); err != nil {
+			t.Fatal(err)
+		}
+		r.branch("w2")
+		r.write("notes/w2.md", "Work 2.\n")
+		w2, err := r.g.Commit("work 2", nil, []string{"notes/"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := r.g.Checkout("main"); err != nil {
+			t.Fatal(err)
+		}
+		if b, err := r.g.Branches(); err != nil || strings.Join(b, " ") != "main w1 w2" {
+			t.Fatalf("%v %v", b, err)
+		}
+		if u, err := r.g.Unpushed("main", "w1"); err != nil || len(u) != 0 {
+			t.Fatalf("w1: %v %v", u, err)
+		}
+		if u, err := r.g.Unpushed("main", "w2"); err != nil || len(u) != 1 || u[0] != w2 {
+			t.Fatalf("w2: %v %v, want %s", u, err, w2)
+		}
+		if err := r.g.BranchDelete("main"); err == nil {
+			t.Fatal("deleted the branch checked out")
+		}
+		if err := r.g.BranchDelete("w1"); err != nil {
+			t.Fatal(err)
+		}
+		if b, _ := r.g.Branches(); strings.Join(b, " ") != "main w2" {
+			t.Fatalf("%v", b)
+		}
+	})
 	t.Run("tag target: the branches that hold the tagged commit (C37 use 15)", func(t *testing.T) {
 		r := make(t)
 		r.branch("release")

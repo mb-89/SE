@@ -617,11 +617,97 @@ func (f *Fake) FastForward(branch, id string) error {
 }
 
 // The stand-ins of C37 uses 2, 4 and 15 (7.2): chapter 8 builds them.
+// WorktreeRemove: the fake keeps no worktree folders; the branch WorktreeAdd made stays until BranchDelete.
 func (f *Fake) WorktreeRemove(name string) error {
-	return fmt.Errorf("git.worktree_remove: %w", sio.ErrNotImplemented)
+	if _, ok := f.refs[name]; !ok {
+		return fmt.Errorf("fatal: '%s' is not a working tree", path.Join(WorktreeDir, name))
+	}
+	return nil
 }
+
+// BranchDelete deletes a branch, merged or not (git branch -D); never the branch checked out.
 func (f *Fake) BranchDelete(name string) error {
-	return fmt.Errorf("git.branch_delete: %w", sio.ErrNotImplemented)
+	switch _, ok := f.refs[name]; {
+	case !f.repo:
+		return ErrNoRepo
+	case name == "HEAD" || f.isRemoteRef(name) || !ok:
+		return fmt.Errorf("error: branch '%s' not found", name)
+	case name == f.head:
+		return fmt.Errorf("error: cannot delete branch '%s' checked out", name)
+	}
+	delete(f.refs, name)
+	return nil
+}
+
+func (f *Fake) isRemoteRef(k string) bool {
+	r, _, ok := strings.Cut(k, "/")
+	_, remote := f.remotes[r]
+	return ok && remote
+}
+
+func (f *Fake) Branches() ([]string, error) {
+	if !f.repo {
+		return nil, ErrNoRepo
+	}
+	var out []string
+	for k := range f.refs {
+		if k != "HEAD" && !f.isRemoteRef(k) {
+			out = append(out, k)
+		}
+	}
+	sort.Strings(out)
+	return out, nil
+}
+
+// change is what a commit changes against its first parent: path -> new bytes, deleted as nil.
+func (f *Fake) change(id string) map[string]string {
+	c := f.commits[id]
+	var old map[string][]byte
+	if len(c.parents) > 0 {
+		old = f.treeOf(c.parents[0])
+	}
+	out := map[string]string{}
+	for p, b := range c.tree {
+		if o, ok := old[p]; !ok || !bytes.Equal(o, b) {
+			out[p] = "+" + string(b)
+		}
+	}
+	for p := range old {
+		if _, ok := c.tree[p]; !ok {
+			out[p] = "-"
+		}
+	}
+	return out
+}
+
+func (f *Fake) Unpushed(base, branch string) ([]string, error) {
+	b, err := f.resolve(base)
+	if err != nil {
+		return nil, err
+	}
+	h, err := f.resolve(branch)
+	if err != nil {
+		return nil, err
+	}
+	onBase, onBranch := f.ancestors(b), f.ancestors(h)
+	var baseOnly []map[string]string
+	for id := range onBase {
+		if !onBranch[id] {
+			baseOnly = append(baseOnly, f.change(id))
+		}
+	}
+	var out []string
+	for id := range onBranch {
+		if onBase[id] {
+			continue
+		}
+		ch := f.change(id)
+		if !slices.ContainsFunc(baseOnly, func(m map[string]string) bool { return maps.Equal(m, ch) }) {
+			out = append(out, id)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return f.commits[out[i]].n < f.commits[out[j]].n })
+	return out, nil
 }
 func (f *Fake) LogSince(since, trailer string) ([]sio.Commit, error) {
 	return nil, fmt.Errorf("git.log since: %w", sio.ErrNotImplemented)

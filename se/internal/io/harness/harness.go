@@ -42,6 +42,7 @@ func kinds() map[string]string {
 		"SessionStart":        "session-start",
 		"PreCompact":          "pre-compact",
 		"SessionEnd":          "session-end",
+		"Stop":                "agent-end", // the agent finished its answer (CR-13 #15): the step log (C11)
 	}
 }
 
