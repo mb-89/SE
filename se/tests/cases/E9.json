@@ -51,7 +51,8 @@
    ]
   },
   "status": "ready",
-  "note": "Time and commands are S7.r1 and S7.r1b (C11.u1)."
+  "note": "Time and commands are S7.r1 and S7.r1b (C11.u1).",
+  "wave": 4
  },
  {
   "id": "E9.b2",
@@ -138,7 +139,8 @@
    "stdout_ends": "Anything else?"
   },
   "status": "ready",
-  "note": "C31.u5, CR-13 #506. Leftover branches: F22.ve; RAID conditions with code: F22.vd; worktrees: E10.b6b."
+  "note": "C31.u5, CR-13 #506. Leftover branches: F22.ve; RAID conditions with code: F22.vd; worktrees: E10.b6b.",
+  "wave": 4
  },
  {
   "id": "E9.b2b",
@@ -213,7 +215,8 @@
    ]
   },
   "status": "ready",
-  "note": "C09.u2 and C31.u5, CR-13 #507. A new register numbers from R1 (as F22.vd)."
+  "note": "C09.u2 and C31.u5, CR-13 #507. A new register numbers from R1 (as F22.vd).",
+  "wave": 4
  },
  {
   "id": "E9.b2c",
@@ -284,7 +287,8 @@
     "retro due: run se retro"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 4
  },
  {
   "id": "E9.b3",
@@ -353,7 +357,8 @@
    ]
   },
   "status": "ready",
-  "note": "The transcript holds the sequence three times. C31.u1, CR-13 #505."
+  "note": "The transcript holds the sequence three times. C31.u1, CR-13 #505.",
+  "wave": 4
  },
  {
   "id": "E9.b4",
@@ -431,7 +436,8 @@
    }
   },
   "status": "ready",
-  "note": "Release suite (real harness). The last step is the shell door after the build (C28.u6)."
+  "note": "Release suite (real harness). The last step is the shell door after the build (C28.u6).",
+  "wave": 4
  },
  {
   "id": "E9.b6",
@@ -493,7 +499,8 @@
    ]
   },
   "status": "ready",
-  "note": "The next-step proposal is made from this line (C31.u1)."
+  "note": "The next-step proposal is made from this line (C31.u1).",
+  "wave": 4
  },
  {
   "id": "E9.b6b",
@@ -553,7 +560,8 @@
     ".se"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 4
  },
  {
   "id": "E9.b7",
@@ -597,6 +605,7 @@
    ]
   },
   "status": "ready",
-  "note": "C31.e1. Copilot is paused (CR-11 K7)."
+  "note": "C31.e1. Copilot is paused (CR-11 K7).",
+  "wave": 4
  }
 ]

@@ -124,7 +124,8 @@
   "status": "ready",
   "note": "C22's contract suite against the real thing: a fake that disagrees with the real sources shows up here. Real mode, release suite (it installs from the network).",
   "real_only": true,
-  "suite": true
+  "suite": true,
+  "wave": 5
  },
  {
   "id": "C22.e1",
@@ -236,6 +237,7 @@
     "no SE component installed"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 5
  }
 ]

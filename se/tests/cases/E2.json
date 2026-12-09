@@ -46,7 +46,8 @@
    ]
   },
   "status": "ready",
-  "note": "No step is done: the state is \"no steps done; next: kickoff\" (C03.e1). The mode of a foreign project is E2.b5b."
+  "note": "No step is done: the state is \"no steps done; next: kickoff\" (C03.e1). The mode of a foreign project is E2.b5b.",
+  "wave": 4
  },
  {
   "id": "E2.b1b",
@@ -88,7 +89,8 @@
   },
   "status": "ready",
   "note": "Wall time: a suite-only case (C6).",
-  "suite": true
+  "suite": true,
+  "wave": 4
  },
  {
   "id": "E2.b2",
@@ -141,7 +143,8 @@
    ]
   },
   "status": "ready",
-  "note": "The engine half: se state names the next step (C42.u9). How the agent words the proposal is C24.u1."
+  "note": "The engine half: se state names the next step (C42.u9). How the agent words the proposal is C24.u1.",
+  "wave": 4
  },
  {
   "id": "E2.b2b",
@@ -205,7 +208,8 @@
     ".se"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 4
  },
  {
   "id": "E2.b3",
@@ -285,7 +289,8 @@
    ]
   },
   "status": "ready",
-  "note": "The crash is the file b.md changed with no checkpoint of b; the new session starts on it."
+  "note": "The crash is the file b.md changed with no checkpoint of b; the new session starts on it.",
+  "wave": 4
  },
  {
   "id": "E2.b4",
@@ -362,7 +367,8 @@
     ".se"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 4
  },
  {
   "id": "E2.b4b",
@@ -436,7 +442,8 @@
     ".se"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 4
  },
  {
   "id": "E2.b5",
@@ -482,7 +489,8 @@
    ],
    "unchanged": true
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 4
  },
  {
   "id": "E2.b5b",
@@ -535,7 +543,8 @@
    "unchanged": true
   },
   "status": "ready",
-  "note": "Reading and following the house rules is the agent's (S4.r1, UC6); the engine says it first."
+  "note": "Reading and following the house rules is the agent's (S4.r1, UC6); the engine says it first.",
+  "wave": 4
  },
  {
   "id": "E2.b6",
@@ -612,7 +621,8 @@
    ]
   },
   "status": "ready",
-  "note": "A gate step pushes the current branch at its checkpoint (C26.u1); the remote refuses every push."
+  "note": "A gate step pushes the current branch at its checkpoint (C26.u1); the remote refuses every push.",
+  "wave": 4
  },
  {
   "id": "E2.b7",
@@ -660,7 +670,8 @@
    ]
   },
   "status": "ready",
-  "note": "setting() answers the value and its layer (C04.u1)."
+  "note": "setting() answers the value and its layer (C04.u1).",
+  "wave": 4
  },
  {
   "id": "E2.b7b",
@@ -715,7 +726,8 @@
     "chat"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 4
  },
  {
   "id": "E2.b7c",
@@ -770,7 +782,8 @@
     "chat"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 4
  },
  {
   "id": "E2.b7d",
@@ -819,7 +832,8 @@
    ]
   },
   "status": "ready",
-  "note": "The chat step starts the chat with no chat file, as after a restart (C04.e4, A14)."
+  "note": "The chat step starts the chat with no chat file, as after a restart (C04.e4, A14).",
+  "wave": 4
  },
  {
   "id": "E2.b7e",
@@ -867,7 +881,8 @@
     "default"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 4
  },
  {
   "id": "E2.b8",
@@ -912,7 +927,8 @@
    ]
   },
   "status": "ready",
-  "note": "The agent's call carries the chat ID (C04.e2, C39.u5)."
+  "note": "The agent's call carries the chat ID (C04.e2, C39.u5).",
+  "wave": 4
  },
  {
   "id": "E2.b9",
@@ -971,7 +987,8 @@
    ]
   },
   "status": "ready",
-  "note": "The first read gives the default; the hand edit is used at the next read (C04.u6). No findings file appears."
+  "note": "The first read gives the default; the hand edit is used at the next read (C04.u6). No findings file appears.",
+  "wave": 4
  },
  {
   "id": "E2.b10",
@@ -1043,7 +1060,8 @@
    ]
   },
   "status": "ready",
-  "note": "doc-001 (a broken link) is a warning (C05); the chat switched it off."
+  "note": "doc-001 (a broken link) is a warning (C05); the chat switched it off.",
+  "wave": 4
  },
  {
   "id": "E2.b11",
@@ -1111,7 +1129,8 @@
    ]
   },
   "status": "ready",
-  "note": "The session start of a new chat (c2) lists it (C33.u4)."
+  "note": "The session start of a new chat (c2) lists it (C33.u4).",
+  "wave": 4
  },
  {
   "id": "E2.b12",
@@ -1189,7 +1208,8 @@
    ]
   },
   "status": "ready",
-  "note": "Seeing that the idea belongs to an earlier step is the agent's judgment: the agent run S3.2.r1b."
+  "note": "Seeing that the idea belongs to an earlier step is the agent's judgment: the agent run S3.2.r1b.",
+  "wave": 4
  },
  {
   "id": "E2.b12b",
@@ -1269,7 +1289,8 @@
    ]
   },
   "status": "ready",
-  "note": "C03.u5 is CR-13 #501."
+  "note": "C03.u5 is CR-13 #501.",
+  "wave": 4
  },
  {
   "id": "E2.b14",
@@ -1311,7 +1332,8 @@
   },
   "status": "ready",
   "note": "se.toml and .gitignore are S2.r2. The wants read the case folder's repository, so a shell step reads the log of demo: real mode only.",
-  "real_only": true
+  "real_only": true,
+  "wave": 4
  },
  {
   "id": "E2.b15",
@@ -1366,7 +1388,8 @@
   },
   "status": "ready",
   "note": "The installed hook script runs with se not on its PATH (C25.u2, CR-13 #503).",
-  "real_only": true
+  "real_only": true,
+  "wave": 4
  },
  {
   "id": "E2.b15b",
@@ -1442,7 +1465,8 @@
   },
   "status": "ready",
   "note": "The session start writes the project's pre-push hook where it is missing (C25.u2, CR-13 #503); git exits 1 when a pre-push hook refuses.",
-  "real_only": true
+  "real_only": true,
+  "wave": 4
  },
  {
   "id": "E2.b15c",
@@ -1523,7 +1547,8 @@
    }
   },
   "status": "ready",
-  "real_only": true
+  "real_only": true,
+  "wave": 4
  },
  {
   "id": "E2.b16",
@@ -1571,7 +1596,8 @@
     ".se"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 4
  },
  {
   "id": "E2.b17",
@@ -1635,7 +1661,8 @@
     ".se"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 4
  },
  {
   "id": "E2.b17b",
@@ -1687,6 +1714,7 @@
    ]
   },
   "status": "ready",
-  "note": "The answer and its warning on stdout: C33.u5, CR-13 #509."
+  "note": "The answer and its warning on stdout: C33.u5, CR-13 #509.",
+  "wave": 4
  }
 ]

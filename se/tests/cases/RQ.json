@@ -38,7 +38,8 @@
   "status": "ready",
   "note": "Timed: suite-only. Real mode on the reference machine, a clean Ubuntu LTS container with only git and apt; the release suite runs it there.",
   "suite": true,
-  "real_only": true
+  "real_only": true,
+  "wave": 5
  },
  {
   "id": "Q2.vb",
@@ -77,7 +78,8 @@
    ]
   },
   "status": "ready",
-  "note": "The real harness, headless: the release suite."
+  "note": "The real harness, headless: the release suite.",
+  "wave": 5
  },
  {
   "id": "Q2.vc",
@@ -154,7 +156,8 @@
   "status": "ready",
   "note": "Timed: suite-only, on the reference machine. Needs the real go program.",
   "suite": true,
-  "real_only": true
+  "real_only": true,
+  "wave": 5
  },
  {
   "id": "Q3.vb",
@@ -201,7 +204,8 @@
    "unchanged": true
   },
   "status": "ready",
-  "note": "In an SE project the same event writes the handover (S2.r5b)."
+  "note": "In an SE project the same event writes the handover (S2.r5b).",
+  "wave": 5
  },
  {
   "id": "Q4.vb",
@@ -242,7 +246,8 @@
    "The newcomer does not need any source but the README to list them.",
    "Nothing the newcomer calls unclear would stop them from reaching a running session."
   ],
-  "pass": "all"
+  "pass": "all",
+  "wave": 5
  },
  {
   "id": "Q5.vb",
@@ -290,7 +295,8 @@
     ".se"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 5
  },
  {
   "id": "Q6.v",
@@ -380,7 +386,8 @@
     "migrat"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 5
  },
  {
   "id": "Q6.vb",
@@ -470,7 +477,8 @@
     "migrat"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 5
  },
  {
   "id": "Q9.v",
@@ -577,7 +585,8 @@
    ]
   },
   "status": "ready",
-  "note": "The push to release runs from the work branch; it reads the committed dev branch. doc-001 (a broken link) is a warning, which stops a release (F16)."
+  "note": "The push to release runs from the work branch; it reads the committed dev branch. doc-001 (a broken link) is a warning, which stops a release (F16).",
+  "wave": 5
  },
  {
   "id": "Q11.v",
@@ -612,7 +621,8 @@
   "status": "ready",
   "note": "Timed: suite-only, on the reference machine. The full suite is every work test of SE's own repository as released, run by SE's test tool.",
   "suite": true,
-  "real_only": true
+  "real_only": true,
+  "wave": 5
  },
  {
   "id": "Q15.v",
@@ -667,7 +677,8 @@
   "status": "ready",
   "note": "Timed (a real wall clock): suite-only. The progress line is C43.u8 (CR-13 part 2 #45).",
   "suite": true,
-  "real_only": true
+  "real_only": true,
+  "wave": 5
  },
  {
   "id": "Q16.v",
@@ -717,7 +728,8 @@
    ]
   },
   "status": "ready",
-  "note": "The files module's shell block list (C36 notes): a write outside the repository, the harness's folders and the temp folder."
+  "note": "The files module's shell block list (C36 notes): a write outside the repository, the harness's folders and the temp folder.",
+  "wave": 5
  },
  {
   "id": "Q17.vb",
@@ -766,7 +778,8 @@
     "used by: E6 Checks"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 5
  },
  {
   "id": "Q17.vc",
@@ -828,6 +841,7 @@
    ]
   },
   "status": "ready",
-  "note": "Components have no order (C21.u12, CR-13 part 2 #46); \"no file of another component changes\" is checked by the lockfile at the next session start (F10.vb)."
+  "note": "Components have no order (C21.u12, CR-13 part 2 #46); \"no file of another component changes\" is checked by the lockfile at the next session start (F10.vb).",
+  "wave": 5
  }
 ]

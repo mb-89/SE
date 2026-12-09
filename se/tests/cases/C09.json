@@ -79,7 +79,8 @@
     ".se"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 3
  },
  {
   "id": "C09.e1",
@@ -142,7 +143,7 @@
    "E8"
   ],
   "kind": "cli",
-  "wave": 4,
+  "wave": 3,
   "setup": [
    {
     "se_project": {}
@@ -224,6 +225,7 @@
     ".se"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 3
  }
 ]

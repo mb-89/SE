@@ -57,7 +57,8 @@
     ".fake"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 5
  },
  {
   "id": "S6.r1b",
@@ -116,7 +117,8 @@
    ]
   },
   "status": "ready",
-  "note": "The list names the harnesses SE is registered in (C01.u1); with nothing installed it says so (C21.u3, CR-13 #21)."
+  "note": "The list names the harnesses SE is registered in (C01.u1); with nothing installed it says so (C21.u3, CR-13 #21).",
+  "wave": 5
  },
  {
   "id": "S6.r1c",
@@ -164,6 +166,7 @@
     "removed every SE component"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 5
  }
 ]

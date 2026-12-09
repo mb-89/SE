@@ -60,7 +60,8 @@
    ]
   },
   "status": "ready",
-  "note": "The release branch is prepared locally (F15), so it may appear; no tag and no remote branch."
+  "note": "The release branch is prepared locally (F15), so it may appear; no tag and no remote branch.",
+  "wave": 5
  },
  {
   "id": "S5.r1b",
@@ -121,7 +122,8 @@
     ".se"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 5
  },
  {
   "id": "S5.r1c",
@@ -187,7 +189,8 @@
     ".se"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 5
  },
  {
   "id": "S5.r2",
@@ -251,7 +254,8 @@
    ]
   },
   "status": "ready",
-  "note": "Release suite. The last step runs the release checks again, as the person does."
+  "note": "Release suite. The last step runs the release checks again, as the person does.",
+  "wave": 5
  },
  {
   "id": "S5.r3",
@@ -327,6 +331,7 @@
    ]
   },
   "status": "ready",
-  "note": "The first release is 0.1.0 (C32.u3, CR-13 #20)."
+  "note": "The first release is 0.1.0 (C32.u3, CR-13 #20).",
+  "wave": 5
  }
 ]

@@ -39,7 +39,8 @@
     "docs/decisions/0001-store-photos-in-sqlite.md": "---\nformat: madr/4"
    }
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 5
  },
  {
   "id": "S8.r1b",
@@ -84,6 +85,7 @@
    ]
   },
   "status": "ready",
-  "note": "Rule doc-001: CR-13 #18."
+  "note": "Rule doc-001: CR-13 #18.",
+  "wave": 5
  }
 ]

@@ -109,7 +109,8 @@
    ]
   },
   "status": "ready",
-  "note": "A registration with a fake program only: a run in Copilot is paused (CR-11 K7)."
+  "note": "A registration with a fake program only: a run in Copilot is paused (CR-11 K7).",
+  "wave": 5
  },
  {
   "id": "C21.u2",
@@ -360,7 +361,8 @@
    "exit": 0,
    "stdout_starts": "SE 7.3.0-dev"
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 5
  },
  {
   "id": "C21.u6",
@@ -412,7 +414,8 @@
     "removed vale; used by: E6 Checks (prose rules now report se-001)"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 5
  },
  {
   "id": "C21.u7",
@@ -478,7 +481,8 @@
     ".fake"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 5
  },
  {
   "id": "C21.u8",
@@ -526,7 +530,8 @@
     ".se"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 5
  },
  {
   "id": "C21.u9",
@@ -589,7 +594,8 @@
    ]
   },
   "status": "ready",
-  "note": "The session start asks E1 itself (C21.u9, CR-13 part 3); the agent shows the text."
+  "note": "The session start asks E1 itself (C21.u9, CR-13 part 3); the agent shows the text.",
+  "wave": 5
  },
  {
   "id": "C21.u10",
@@ -631,7 +637,8 @@
   "status": "ready",
   "note": "Timed and real: an install from the real sources takes longer than a second (C43.u8). Release suite.",
   "real_only": true,
-  "suite": true
+  "suite": true,
+  "wave": 5
  },
  {
   "id": "C21.e1",
@@ -694,7 +701,7 @@
    "E10"
   ],
   "kind": "cli",
-  "wave": 1,
+  "wave": 5,
   "setup": [
    {
     "os": "linux"

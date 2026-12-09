@@ -64,7 +64,8 @@
    }
   },
   "status": "ready",
-  "note": "The transcript has one sequence of 3 calls (go vet, go build, git status) 3 times: one tool proposal. S7.r2b checks the same report after the set number of pushes."
+  "note": "The transcript has one sequence of 3 calls (go vet, go build, git status) 3 times: one tool proposal. S7.r2b checks the same report after the set number of pushes.",
+  "wave": 3
  },
  {
   "id": "C31.u1b",
@@ -136,7 +137,8 @@
    ]
   },
   "status": "ready",
-  "note": "Two retros are recorded (retro/1, C41), so this one is the third: an overhaul (C31 crosses). The transcript is dated after the commit of the second retro, so the retro reads it."
+  "note": "Two retros are recorded (retro/1, C41), so this one is the third: an overhaul (C31 crosses). The transcript is dated after the commit of the second retro, so the retro reads it.",
+  "wave": 3
  },
  {
   "id": "C31.u2",
@@ -200,7 +202,8 @@
    }
   },
   "status": "ready",
-  "note": "\"Then built as a component in the project through the normal steps\" is the agent's work: S7.r3b. The remote stands for any repository SE could send to."
+  "note": "\"Then built as a component in the project through the normal steps\" is the agent's work: S7.r3b. The remote stands for any repository SE could send to.",
+  "wave": 3
  },
  {
   "id": "C31.u3",
@@ -252,7 +255,8 @@
    }
   },
   "status": "ready",
-  "note": "The form of the report; the times are compared with the limits on the reference machine."
+  "note": "The form of the report; the times are compared with the limits on the reference machine.",
+  "wave": 3
  },
  {
   "id": "C31.u4",
@@ -299,7 +303,8 @@
   "status": "ready",
   "note": "Release suite: two real headless agent runs, timed. That an overhaul runs it is F25.vb.",
   "real_only": true,
-  "suite": true
+  "suite": true,
+  "wave": 5
  },
  {
   "id": "C31.e1",
@@ -343,7 +348,8 @@
     "docs/retros/retro-1.md": null
    }
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 3
  },
  {
   "id": "C31.e2",
@@ -411,6 +417,7 @@
    ]
   },
   "status": "ready",
-  "note": "The agent of chat c1 runs the retro; the third sighting is in chat c2."
+  "note": "The agent of chat c1 runs the retro; the third sighting is in chat c2.",
+  "wave": 3
  }
 ]

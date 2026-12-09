@@ -51,6 +51,7 @@
    }
   },
   "status": "ready",
-  "note": "Release suite. Seeing that the idea belongs to an earlier chapter is the agent's; keeping it is se change add (C34.u4). The first change request of a project is CR-1."
+  "note": "Release suite. Seeing that the idea belongs to an earlier chapter is the agent's; keeping it is se change add (C34.u4). The first change request of a project is CR-1.",
+  "wave": 5
  }
 ]
