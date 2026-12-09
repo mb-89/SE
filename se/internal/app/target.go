@@ -1,6 +1,7 @@
 package app
 
 import (
+	"slices"
 	"strings"
 
 	"se/internal/cli"
@@ -9,30 +10,41 @@ import (
 )
 
 // target is `se <step>`, the step target generated from the process model (C42; E4 keeps no copy of the step
-// graph). Its inputs are the owned paths of its input steps. It answers "up to date" only when the step's latest
-// checkpoint carries the hash of their names and contents now and its input steps are done (C42 use 5, CR-8 H1);
-// else running the step lets the integrator do it (C2): the answer names the step's outputs and its checkpoint.
+// graph). It answers "up to date" only when the step is green (C42 use 9). Else, when the step's output is written
+// (its owned files changed), it ends the step with its checkpoint: a step runs from start to end without an agent
+// (F34). Else running the step lets the integrator do it (C2): the answer names its inputs, its outputs and its
+// checkpoint.
 func target(x sio.IO, s state.Step, model []state.Step, args []string) cli.Answer {
 	if len(args) > 0 {
 		return cli.Refuse("se "+s.ID+" takes no arguments", "se "+s.ID)
-	}
-	paths, hash, err := state.Inputs(x.Files, model, s)
-	if err != nil {
-		return cli.Fail("cannot read the inputs of step "+s.ID+" ("+err.Error()+")", "check "+strings.Join(paths, ", ")+", then se "+s.ID)
 	}
 	st, err := state.ReadStatus(x)
 	if err != nil {
 		return cli.Fail("cannot read the state ("+err.Error()+")", "se state, then se "+s.ID)
 	}
-	if st.UpToDate(s, hash) {
+	switch {
+	case st.Is(s.ID, "green"):
 		return cli.Result(s.Label() + ": up to date (inputs unchanged since its checkpoint)")
+	case len(st.Changed[s.ID]) > 0:
+		return state.Checkpoint(x, []string{"--step", s.ID})
+	}
+	var paths, waiting []string
+	for _, in := range s.Inputs {
+		if !st.Is(in, "green") && slices.ContainsFunc(model, func(m state.Step) bool { return m.ID == in && !m.Repeatable }) {
+			waiting = append(waiting, in)
+		}
+		for _, m := range model {
+			if m.ID == in {
+				paths = append(paths, m.Owns...)
+			}
+		}
 	}
 	from := "no inputs"
 	if len(paths) > 0 {
 		from = "inputs " + strings.Join(paths, ", ")
 	}
-	if waiting := st.Waiting(s); len(waiting) > 0 {
-		from += "; not done: " + strings.Join(waiting, ", ")
+	if len(waiting) > 0 {
+		from += "; not green: " + strings.Join(waiting, ", ")
 	}
 	return cli.Result(s.Label() + ": run (" + from + "): write " + strings.Join(s.Owns, ", ") +
 		", then se checkpoint --step " + s.ID)

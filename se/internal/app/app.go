@@ -379,6 +379,8 @@ func answer(x sio.IO, ev sio.Event) cli.Answer {
 		return state.Start(x, schema(), ev)
 	case ev.Kind == "session-end":
 		return state.End(x, ev)
+	case ev.Kind == "pre-compact":
+		return state.Handover(x) // before a compaction (F5, C39)
 	case ev.Kind == "pre-tool":
 		return checks.Guard(x, ev)
 	case ev.Kind == "post-tool":
