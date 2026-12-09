@@ -528,6 +528,15 @@ func (s *setup) removeAll() cli.Answer {
 	return a
 }
 
+// File gives a file of the installed SE, the path relative to the installation (C01: an element reads its own
+// files from the installed path); with no SE installed (a work tree, a test), the file of this build's release.
+func File(x sio.IO, p string) ([]byte, error) {
+	if Installed(x) == "" {
+		return release.ReadFile("release/" + p)
+	}
+	return x.Files.Read(x.Install + "/" + p)
+}
+
 // Installed gives the SE release that is installed, or "" for none (C01).
 func Installed(x sio.IO) string {
 	l, _ := readLock(x)

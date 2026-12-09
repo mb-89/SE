@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"maps"
+	"path"
 	"slices"
 	"strings"
 	"testing"
@@ -21,14 +22,14 @@ import (
 func TestRead(t *testing.T) {
 	env := map[string]string{"HOME": "/home/p"}
 	for _, c := range []struct{ line, want string }{
-		{"git push --no-verify", "refuse A8"},
-		{"git push origin HEAD --no-verify", "refuse A8"},
-		{"ls && git push --no-verify origin work", "refuse A8"},
-		{"git -c core.hooksPath=/dev/null push origin work", "refuse A8"},
-		{"git -c 'core.hooksPath=/tmp/x' commit -m x", "refuse A8"},
-		{"git --config-env=core.hooksPath=X push", "refuse A8"},
-		{"env FOO=1 timeout 5 git push --no-verify", "refuse A8"},
-		{"G=git; $G push --no-verify", "refuse A8"},
+		{"git push --no-verify", "refuse git"},
+		{"git push origin HEAD --no-verify", "refuse git"},
+		{"ls && git push --no-verify origin work", "refuse git"},
+		{"git -c core.hooksPath=/dev/null push origin work", "refuse git"},
+		{"git -c 'core.hooksPath=/tmp/x' commit -m x", "refuse git"},
+		{"git --config-env=core.hooksPath=X push", "refuse git"},
+		{"env FOO=1 timeout 5 git push --no-verify", "refuse git"},
+		{"G=git; $G push --no-verify", "refuse git"},
 		{"git push origin work", "allow"},
 		{"git log --oneline | head -5 2>&1", "allow"},
 		{"ls > /dev/null", "allow"},
@@ -37,11 +38,11 @@ func TestRead(t *testing.T) {
 		{"echo x > notes.md", "write notes.md"},
 		{"cd /etc && echo x > hosts", "write /etc/hosts"},
 		{"cp a b", "write b"},
-		{"se config set rule.x off", "refuse C04"},
-		{"env SE_CALLER=person se config set rule.x off --project", "refuse C04"},
+		{"se config set rule.x off", "refuse harness"},
+		{"env SE_CALLER=person se config set rule.x off --project", "refuse harness"},
 		{"se config show", "allow"},
 		// Finding 8 of the wave 5 review (C04): a reset changes a setting too.
-		{"se config reset rule.x.on", "refuse C04"},
+		{"se config reset rule.x.on", "refuse harness"},
 		{"python tools/gen.py", "unguarded"},
 		{"go build ./...", "unguarded"},
 		{"echo $(date)", "unguarded"},
@@ -50,40 +51,40 @@ func TestRead(t *testing.T) {
 		{"echo 'open", "unguarded"},
 		{"git frobnicate", "unguarded"},
 		// Finding 7 of the wave 1 review: the forms the guard can read.
-		{"git push --no-verif origin work", "refuse A8"},
-		{"git push --no-veri", "refuse A8"},
+		{"git push --no-verif origin work", "refuse git"},
+		{"git push --no-veri", "refuse git"},
 		{"git push --no-verbose origin work", "allow"},
-		{"GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/dev/null git push", "refuse A8"},
-		{"env GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hookspath GIT_CONFIG_VALUE_0=x git push", "refuse A8"},
-		{"export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=x; git push", "refuse A8"},
-		{`GIT_CONFIG_PARAMETERS="'core.hooksPath'='/dev/null'" git push`, "refuse A8"},
+		{"GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/dev/null git push", "refuse git"},
+		{"env GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hookspath GIT_CONFIG_VALUE_0=x git push", "refuse git"},
+		{"export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=x; git push", "refuse git"},
+		{`GIT_CONFIG_PARAMETERS="'core.hooksPath'='/dev/null'" git push`, "refuse git"},
 		{"GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=user.name GIT_CONFIG_VALUE_0=x git push", "allow"},
-		{"git config core.hooksPath /dev/null", "refuse A8"},
-		{"git config --local core.hooksPath /dev/null", "refuse A8"},
-		{"git config set core.hooksPath x", "refuse A8"},
+		{"git config core.hooksPath /dev/null", "refuse git"},
+		{"git config --local core.hooksPath /dev/null", "refuse git"},
+		{"git config set core.hooksPath x", "refuse git"},
 		{"git config core.hooksPath", "allow"},
 		{"git config --get core.hooksPath", "allow"},
 		{"git config --unset core.hooksPath", "allow"},
-		{"sort -o se.toml x", "refuse C04"},
-		{"sort -ose.toml x", "refuse C04"},
-		{"sort -ro ./se.toml x", "refuse C04"},
-		{"sort --output=se.toml x", "refuse C04"},
-		{"sort --out se.toml x", "refuse C04"},
-		{"uniq --skip-fields 1 x se.toml", "refuse C04"},
+		{"sort -o se.toml x", "refuse files"},
+		{"sort -ose.toml x", "refuse files"},
+		{"sort -ro ./se.toml x", "refuse files"},
+		{"sort --output=se.toml x", "refuse files"},
+		{"sort --out se.toml x", "refuse files"},
+		{"uniq --skip-fields 1 x se.toml", "refuse files"},
 		{"uniq --skip-fields 1 x", "allow"},
-		{"uniq x .se/sessions/c1.toml", "refuse C04"},
-		{"echo 'a = 1' > .se/sessions/c1.toml", "refuse C04"},
-		{"cat x >> se.toml", "refuse C04"},
+		{"uniq x .se/sessions/c1.toml", "refuse files"},
+		{"echo 'a = 1' > .se/sessions/c1.toml", "refuse files"},
+		{"cat x >> se.toml", "refuse files"},
 		// Finding 25 of the wave 3 review: git writes a settings file from its store.
-		{"git checkout HEAD~1 -- se.toml", "refuse C04"},
-		{"git checkout se.toml", "refuse C04"},
-		{"git -C . checkout -b x HEAD -- .se/sessions/c1.toml", "refuse C04"},
-		{"git restore --source=HEAD~1 se.toml", "refuse C04"},
-		{"git restore -s HEAD~1 -W se.toml", "refuse C04"},
+		{"git checkout HEAD~1 -- se.toml", "refuse files"},
+		{"git checkout se.toml", "refuse files"},
+		{"git -C . checkout -b x HEAD -- .se/sessions/c1.toml", "refuse files"},
+		{"git restore --source=HEAD~1 se.toml", "refuse files"},
+		{"git restore -s HEAD~1 -W se.toml", "refuse files"},
 		{"git restore --staged se.toml", "allow"},
-		{"git rm se.toml", "refuse C04"},
+		{"git rm se.toml", "refuse files"},
 		{"git rm --cached se.toml", "allow"},
-		{"git mv se.toml old.toml", "refuse C04"},
+		{"git mv se.toml old.toml", "refuse files"},
 		{"git checkout -b work", "allow"},
 		{"git checkout main -- notes/a.md", "allow"},
 		{"git switch main", "allow"},
@@ -92,47 +93,47 @@ func TestRead(t *testing.T) {
 		{"sort -t o x", "allow"},
 		{"uniq -f 1 x", "allow"},
 		// Finding 1 of the wave 2 review: an agent's `se config set` in a wrapped form.
-		{`sh -c "se config set rule.des-004.on false --project --reason x"`, "refuse C04"},
-		{`bash -lc 'cd sub && se config set rule.x off'`, "refuse C04"},
-		{`bash -o pipefail -c "se config set rule.x off"`, "refuse C04"},
-		{`eval "se config set rule.x off"`, "refuse C04"},
-		{"env -u SE_CHAT se config set rule.x off", "refuse C04"},
-		{"env -i PATH=/bin /usr/local/bin/se config set rule.x off", "refuse C04"},
-		{`env -S "se config set rule.x off"`, "refuse C04"},
-		{"echo off | xargs -n 1 se config set rule.x", "refuse C04"},
-		{"exec se config set rule.x off", "refuse C04"},
-		{"command se config set rule.x off", "refuse C04"},
-		{"sudo -u me se config set rule.x off", "refuse C04"},
-		{"timeout -s KILL 5 se config set rule.x off", "refuse C04"},
-		{"nice -n 5 git push --no-verify", "refuse A8"},
-		{`sh -c "sh -c 'git push --no-verify'"`, "refuse A8"},
+		{`sh -c "se config set rule.des-004.on false --project --reason x"`, "refuse harness"},
+		{`bash -lc 'cd sub && se config set rule.x off'`, "refuse harness"},
+		{`bash -o pipefail -c "se config set rule.x off"`, "refuse harness"},
+		{`eval "se config set rule.x off"`, "refuse harness"},
+		{"env -u SE_CHAT se config set rule.x off", "refuse harness"},
+		{"env -i PATH=/bin /usr/local/bin/se config set rule.x off", "refuse harness"},
+		{`env -S "se config set rule.x off"`, "refuse harness"},
+		{"echo off | xargs -n 1 se config set rule.x", "refuse harness"},
+		{"exec se config set rule.x off", "refuse harness"},
+		{"command se config set rule.x off", "refuse harness"},
+		{"sudo -u me se config set rule.x off", "refuse harness"},
+		{"timeout -s KILL 5 se config set rule.x off", "refuse harness"},
+		{"nice -n 5 git push --no-verify", "refuse git"},
+		{`sh -c "sh -c 'git push --no-verify'"`, "refuse git"},
 		{`sh -c "ls"`, "allow"},
 		{"sh tools/x.sh", "unguarded"},
 		// Finding 8 of the wave 2 review (C04 error 3): the other writes to the settings files.
-		{"cp /tmp/x se.toml", "refuse C04"},
-		{"cp -f /tmp/x ./se.toml", "refuse C04"},
-		{"cp /tmp/se.toml .", "refuse C04"},
-		{"cp -t .se/sessions /tmp/c9.toml", "refuse C04"},
-		{"cp --target-directory=.se/sessions /tmp/c9.toml", "refuse C04"},
-		{"mv x se.toml", "refuse C04"},
-		{"mv se.toml se.toml.bak", "refuse C04"},
-		{"mv x .se/sessions", "refuse C04"},
-		{"ln -sf /tmp/x se.toml", "refuse C04"},
-		{"install -m 644 x se.toml", "refuse C04"},
-		{"rsync -a x se.toml", "refuse C04"},
-		{"tee se.toml", "refuse C04"},
-		{"printf x | tee -a .se/sessions/c9.toml", "refuse C04"},
-		{"echo x | tee out.txt se.toml > /dev/null", "refuse C04"},
-		{"sed -i s/a/b/ se.toml", "refuse C04"},
-		{"sed -i.bak -e s/a/b/ se.toml", "refuse C04"},
-		{"sed --in-place 's/a/b/' .se/sessions/c1.toml", "refuse C04"},
-		{"dd if=/tmp/x of=se.toml", "refuse C04"},
-		{"truncate -s 0 se.toml", "refuse C04"},
-		{"rm se.toml", "refuse C04"},
-		{"rm -f .se/sessions/c1.toml", "refuse C04"},
-		{"cd .se/sessions && echo a > c9.toml", "refuse C04"},
-		{"cd .se && cp /tmp/x sessions/c9.toml", "refuse C04"},
-		{"cd /tmp && cd - && echo a > se.toml", "refuse C04"},
+		{"cp /tmp/x se.toml", "refuse files"},
+		{"cp -f /tmp/x ./se.toml", "refuse files"},
+		{"cp /tmp/se.toml .", "refuse files"},
+		{"cp -t .se/sessions /tmp/c9.toml", "refuse files"},
+		{"cp --target-directory=.se/sessions /tmp/c9.toml", "refuse files"},
+		{"mv x se.toml", "refuse files"},
+		{"mv se.toml se.toml.bak", "refuse files"},
+		{"mv x .se/sessions", "refuse files"},
+		{"ln -sf /tmp/x se.toml", "refuse files"},
+		{"install -m 644 x se.toml", "refuse files"},
+		{"rsync -a x se.toml", "refuse files"},
+		{"tee se.toml", "refuse files"},
+		{"printf x | tee -a .se/sessions/c9.toml", "refuse files"},
+		{"echo x | tee out.txt se.toml > /dev/null", "refuse files"},
+		{"sed -i s/a/b/ se.toml", "refuse files"},
+		{"sed -i.bak -e s/a/b/ se.toml", "refuse files"},
+		{"sed --in-place 's/a/b/' .se/sessions/c1.toml", "refuse files"},
+		{"dd if=/tmp/x of=se.toml", "refuse files"},
+		{"truncate -s 0 se.toml", "refuse files"},
+		{"rm se.toml", "refuse files"},
+		{"rm -f .se/sessions/c1.toml", "refuse files"},
+		{"cd .se/sessions && echo a > c9.toml", "refuse files"},
+		{"cd .se && cp /tmp/x sessions/c9.toml", "refuse files"},
+		{"cd /tmp && cd - && echo a > se.toml", "refuse files"},
 		{"sed s/a/b/ se.toml", "allow"},
 		{"sed -n p se.toml", "allow"},
 		{"tee out.txt", "write out.txt"},
@@ -150,12 +151,12 @@ func TestRead(t *testing.T) {
 		{"cat < se.toml", "allow"},
 		{"wc -l < .se/sessions/c1.toml", "allow"},
 		{"cat 0< se.toml", "allow"},
-		{"echo x <> se.toml", "refuse C04"},
+		{"echo x <> se.toml", "refuse files"},
 		{"cat <<< 'a b'", "allow"},
 		{"cat <<'X' > notes.md\nline > se.toml\npython x\nX", "write notes.md"},
 		{"cat <<-X\n\tpython evil\n\tX\nls", "allow"},
-		{"cat <<X | git push --no-verify\nbody\nX", "refuse A8"},
-		{"cat <<X\nbody\nX\ngit push --no-verify", "refuse A8"},
+		{"cat <<X | git push --no-verify\nbody\nX", "refuse git"},
+		{"cat <<X\nbody\nX\ngit push --no-verify", "refuse git"},
 		{"diff <(git show HEAD:a) b", "unguarded"},
 		{"(cd sub && ls) && ls", "allow"},
 		{"{ echo a; echo b; } > out.txt", "write out.txt"},
@@ -166,10 +167,10 @@ func TestRead(t *testing.T) {
 		{"echo x > docs/examples/se.toml", "write docs/examples/se.toml"},
 		{"echo x > /tmp/other/se.toml", "write /tmp/other/se.toml"},
 		{"cp a sub/.se/sessions/c1.toml", "write sub/.se/sessions/c1.toml"},
-		{"cd docs && echo x > ../se.toml", "refuse C04"},
+		{"cd docs && echo x > ../se.toml", "refuse files"},
 		{"cd docs && echo x > se.toml", "write docs/se.toml"},
 		// Finding 10 of the wave 4 review (E6: -C, -d, -o, find -delete): the writing programs the guard reads.
-		{"curl -o se.toml http://x", "refuse C04"},
+		{"curl -o se.toml http://x", "refuse files"},
 		{"curl -sSo out.json http://x/a", "write out.json"},
 		{"curl --output=out.json http://x/a", "write out.json"},
 		{"curl -O http://x/f/a.tgz?v=1", "write a.tgz"},
@@ -179,14 +180,14 @@ func TestRead(t *testing.T) {
 		{"curl -H 'X: -o' -o - http://x", "allow"},
 		{"wget http://x/f/a.tgz", "write a.tgz"},
 		{"wget http://x", "write index.html"},
-		{"wget -O se.toml http://x", "refuse C04"},
+		{"wget -O se.toml http://x", "refuse files"},
 		{"wget -qO- http://x", "allow"},
 		{"wget -P /etc http://x/a", "write /etc/a"},
 		{"wget -r http://x/", "unguarded"}, // finding 3 of the wave 5 review: files it cannot name in the root
 		{"wget -q -o log.txt -O - http://x", "write log.txt"},
-		{"find . -name se.toml -delete", "refuse C04"},
-		{"find . -delete", "refuse C04"},
-		{"find .se -name '*.toml' -delete", "refuse C04"},
+		{"find . -name se.toml -delete", "refuse files"},
+		{"find . -delete", "refuse files"},
+		{"find .se -name '*.toml' -delete", "refuse files"},
 		{"find . -name '*.tmp' -delete", "write ."},
 		{"find build /tmp/x -name '*.o' -delete", "write build /tmp/x"},
 		{"find . -name x", "allow"},
@@ -196,7 +197,7 @@ func TestRead(t *testing.T) {
 		{"tar -xzf a.tgz -C /etc", "write /etc"},
 		{"tar --extract --file=a.tar --directory=out", "write out"},
 		{"tar -C out -x -f a.tar", "write out"},
-		{"tar czf se.toml src", "refuse C04"},
+		{"tar czf se.toml src", "refuse files"},
 		{"tar -cf out.tar src", "write out.tar"},
 		{"tar tf a.tar", "allow"},
 		{"tar -tvf a.tar", "allow"},
@@ -209,7 +210,7 @@ func TestRead(t *testing.T) {
 		{"unzip -p a.zip x > y", "write y"},
 		{"ln -s /etc/passwd p2", "write p2"},
 		// Finding 13 of the wave 4 review (E6: tracks cd): a subshell's cd and variables end with it.
-		{"(cd /tmp); echo x > se.toml", "refuse C04"},
+		{"(cd /tmp); echo x > se.toml", "refuse files"},
 		{"(cd /etc) && echo x > a", "write a"},
 		{"(cd /etc; echo x > a)", "write /etc/a"},
 		{"(cd sub; (cd x); echo y > b); echo z > c", "write sub/b c"},
@@ -221,7 +222,7 @@ func TestRead(t *testing.T) {
 		got := "allow"
 		switch {
 		case rd.refuse != nil:
-			got = "refuse " + rd.refuse.rule
+			got = "refuse " + rd.refuse.module
 		case len(rd.unguarded) > 0:
 			got = "unguarded"
 		case len(rd.targets) > 0:
@@ -233,25 +234,34 @@ func TestRead(t *testing.T) {
 	}
 }
 
-// TestReplaced checks the map of replaced commands.
+// TestReplaced checks the test runners of the programs list (C38): each is a hit, the step se test replaces.
 func TestReplaced(t *testing.T) {
-	for line, n := range map[string]int{"go test ./...": 1, "pytest -q": 1, "npx jest && go test": 2, "go build": 0} {
-		if got := len(read(line, nil).steps); got != n {
-			t.Errorf("%q: %d steps, want %d", line, got, n)
+	for line, n := range map[string]int{"go test ./...": 1, "pytest -q": 1, "npx jest && go test": 2, "go build": 0,
+		"go build ./test": 0} {
+		if got := len(read(line, nil).hits); got != n {
+			t.Errorf("%q: %d hits, want %d", line, got, n)
 		}
 	}
 }
 
-// Finding 23 of the wave 1 review: the map of replaced commands is data (replaced.json), and each step has its
-// manual setting.
-func TestReplacedIsData(t *testing.T) {
-	steps := replaced()
-	if len(steps) == 0 || steps[0].ID == "" || len(steps[0].Words) == 0 || steps[0].Tool == "" {
-		t.Fatalf("%+v", steps)
+// Finding 23 of the wave 1 review: each step a list names has its manual setting.
+func TestStepSettings(t *testing.T) {
+	_, commands, _ := lists(sio.IO{})
+	for _, e := range commands {
+		if _, ok := Settings()[e.Do]; strings.HasPrefix(e.Do, "step.") && !ok {
+			t.Errorf("%s: no setting %s", e.Match, e.Do)
+		}
 	}
-	if Settings()["step."+steps[0].ID+".manual"] != manualDefault {
-		t.Fatalf("%v", Settings())
-	}
+}
+
+// read reads a shell line that runs in the repository root (an absolute path is outside it), with the lists of
+// this build's release.
+func read(line string, env map[string]string) reading {
+	paths, commands, _ := lists(sio.IO{})
+	return readIn(line, env, func(t string) (string, bool) {
+		c := path.Clean(t)
+		return c, !path.IsAbs(c) && c != ".." && !strings.HasPrefix(c, "../")
+	}, paths, commands)
 }
 
 // E6 behaviour 1 and finding 4 of the wave 2 review: a Write outside the repository is refused; an absolute path
@@ -465,7 +475,8 @@ func TestGuardLogsRefusalsWithRule(t *testing.T) {
 	}
 	b, _ := tree.Read(".se/op.log")
 	lines := strings.Split(strings.TrimSpace(string(b)), "\n")[1:]
-	if len(lines) != 2 || !strings.HasSuffix(lines[0], "\trefused\trule=Q16") || !strings.HasSuffix(lines[1], "\trefused\trule=C04") {
+	if len(lines) != 2 || !strings.HasSuffix(lines[0], "\trefused\tmodule=files\tentry=outside the repository") ||
+		!strings.HasSuffix(lines[1], "\trefused\tmodule=files\tentry=se.toml") {
 		t.Fatalf("%q", lines)
 	}
 }
@@ -739,10 +750,10 @@ func TestGuardForeignNew(t *testing.T) {
 	}
 }
 
-// guardLanding runs the guard on the shell line in an SE project with a remote whose default branch is main, on the
+// guardPushDev runs the guard on the shell line in an SE project with a remote whose default branch is main, on the
 // branch on (made from main when it is new); with refuse, the project sets step.push-dev.manual = "refuse". It names
 // the answer: "refuse", "warn" (a warning naming se push dev) or "allow"; and gives the answer.
-func guardLanding(t *testing.T, line, on string, refuse bool) (string, cli.Answer) {
+func guardPushDev(t *testing.T, line, on string, refuse bool) (string, cli.Answer) {
 	t.Helper()
 	tree := files.NewFake(files.Rules{Owners: files.Default(), Repo: "/w/proj", Temp: "/tmp/se"})
 	toml := "format = \"settings/1\"\n"
@@ -777,10 +788,10 @@ func guardLanding(t *testing.T, line, on string, refuse bool) (string, cli.Answe
 	return "other", a
 }
 
-// CR-10 L1 (C29 use 10, C02, F28): a hand-started landing, a git command that writes the default branch, is
+// CR-10 L1 (C29 use 10, C02, F28): a hand push to dev, a git command that writes the default branch, is
 // allowed with a warning naming se push dev, or refused naming it, as step.push-dev.manual sets (default allow). The
 // default branch is found as se push dev finds it.
-func TestGuardLanding(t *testing.T) {
+func TestGuardPushDev(t *testing.T) {
 	for _, c := range []struct {
 		line, on string
 		lands    bool
@@ -866,20 +877,20 @@ func TestGuardLanding(t *testing.T) {
 		{"git -C /tmp/se/other commit -m x", "main", false},
 	} {
 		want := map[bool]string{true: "warn", false: "allow"}[c.lands]
-		if got, a := guardLanding(t, c.line, c.on, false); got != want {
+		if got, a := guardPushDev(t, c.line, c.on, false); got != want {
 			t.Errorf("on %s, %s: %s, want %s (%+v)", c.on, c.line, got, want, a)
 		}
 		if !c.lands {
 			continue
 		}
-		if got, a := guardLanding(t, c.line, c.on, true); got != "refuse" || !strings.Contains(a.Note.Cause, "main, the default branch") {
+		if got, a := guardPushDev(t, c.line, c.on, true); got != "refuse" || !strings.Contains(a.Note.Cause, "main, the default branch") {
 			t.Errorf("on %s, %s, refuse: %s (%+v)", c.on, c.line, got, a)
 		}
 	}
 }
 
 // The default branch is the one se push dev finds: origin/HEAD first, then init.defaultBranch, then main or master.
-func TestGuardLandingDefault(t *testing.T) {
+func TestGuardPushDevDefault(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Default(), Repo: "/w/proj", Temp: "/tmp/se"})
 	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\n"))
 	g := git.NewFake(tree)
@@ -903,8 +914,8 @@ func TestGuardLandingDefault(t *testing.T) {
 	}
 }
 
-// CR-10 L1, CR-9: in a foreign project the landing guard does not fire either.
-func TestGuardLandingForeign(t *testing.T) {
+// CR-10 L1, CR-9: in a foreign project the door does not fire on a push to dev either.
+func TestGuardPushDevForeign(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Default(), Repo: "/w/proj"})
 	g := git.NewFake(tree)
 	g.Init("main")
@@ -941,7 +952,7 @@ func TestGuardSeHook(t *testing.T) {
 		{"se state", "allow"},
 		{"se check ch6/goals.md", "allow"},
 	})
-	if !strings.Contains(log, "\trefused\trule=C29") {
+	if !strings.Contains(log, "\trefused\tmodule=harness\tentry=se hook") {
 		t.Errorf("op log: %s", log)
 	}
 	for _, line := range []string{"se hook prompt", "sh -c 'se hook prompt'"} {
