@@ -105,5 +105,5 @@ def md():
 if __name__ == '__main__':
     import sys
     els, nxt = board()
-    if sys.argv[1:] == ['md']: open('ch7/method7.md', 'w').write(md()); print('method7.md written')
+    if sys.argv[1:] == ['md']: sys.exit('Retired by CR-14: method7.md is edited by hand now; this text is the pre-CR-14 method.')
     else: json.dump({'els': els, 'next': nxt}, open(sys.argv[1], 'w'), ensure_ascii=False); print(len(els), 'elements; next free', nxt)

@@ -133,8 +133,8 @@ func (c *counting) Show(ref, p string) ([]byte, error) {
 	return c.Git.Show(ref, p)
 }
 
-// Finding 25 of the wave 1 review: a check reads the settings layers once, and compares se.toml with HEAD only
-// when the op log does not name its hash (after a clone), reading that one file.
+// Finding 25 of the wave 1 review: a check reads the settings layers once, as they are on disk (C04 use 6): it
+// reads no file from Git.
 func TestSettingsReadOnce(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Default()})
 	g := git.NewFake(tree)
@@ -149,7 +149,7 @@ func TestSettingsReadOnce(t *testing.T) {
 	if _, _, err := checkFile(x, "", "ch6/contracts.json", true); err != nil {
 		t.Fatal(err)
 	}
-	if strings.Count(strings.Join(c.calls, ","), "show se.toml") != 1 { // tst-002 lists the tree too
+	if strings.Contains(strings.Join(c.calls, ","), "show") { // tst-002 lists the tree, but reads no file from Git
 		t.Fatalf("git calls %v", c.calls)
 	}
 }

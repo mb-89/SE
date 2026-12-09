@@ -7,6 +7,8 @@ Each draft names its candidate requirements: for a contract, the requirements wh
 behaviour, the ids in the line, else the requirements the element covers; for a use case, the requirements made from
 it. Step 2 (agent) writes setup, run and want, and keeps only the requirements the case really checks.
 Usage: python3 ch7/scaffold.py   -> writes the case files, prints counts and the list ch7/tests.json for matrix.py"""
+import sys
+sys.exit('Retired by CR-14: it would recreate the case files of contract lines and design behaviours, and delete the story and requirement files.')
 import json, os, re
 
 C = json.load(open('ch6/contracts.json'))['contracts']
