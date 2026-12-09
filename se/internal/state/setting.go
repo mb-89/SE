@@ -15,7 +15,6 @@ import (
 	"se/internal/api"
 	"se/internal/cli"
 	sio "se/internal/io"
-	"se/internal/learn"
 )
 
 const (
@@ -65,11 +64,11 @@ type Layers struct {
 // A release passes no chat: it reads the project layer and the defaults only (Q9). It writes nothing: what the
 // command must report or log is in Found and Details.
 func Read(x sio.IO, schema Schema, chat string) Layers {
-	ls, err := layers(x, chat)
+	ls, err := layers(x, schema, chat)
 	return Layers{schema, ls, err}
 }
 
-// Found gives the findings se-004 of the layers, to keep or to close (C04 errors 4 and 5).
+// Found gives the findings se-004 of the layers, to keep or to close.
 func (s Layers) Found() []api.Finding {
 	var out []api.Finding
 	for _, l := range s.ls {
@@ -78,20 +77,8 @@ func (s Layers) Found() []api.Finding {
 	return out
 }
 
-// Logs gives the op-log details of the layers read after an op-log gap: their hashes, for the command's line, so a
-// later change outside se config shows again (C06 error 1).
-func (s Layers) Logs() []string {
-	var out []string
-	for _, l := range s.ls {
-		if l.logs != "" {
-			out = append(out, l.logs)
-		}
-	}
-	return out
-}
-
-// Tell adds to the answer of a command what the read found: the findings and the op-log details.
-func (s Layers) Tell(a cli.Answer) cli.Answer { return a.Log(s.Logs()...).Report(s.Found()...) }
+// Tell adds to the answer of a command the findings of the read.
+func (s Layers) Tell(a cli.Answer) cli.Answer { return a.Report(s.Found()...) }
 
 // Get is the value of key in force. The value is always one to use; an error names a layer that was skipped, or
 // the unknown key.
@@ -129,7 +116,7 @@ func SettingCall(x sio.IO, schema Schema, args json.RawMessage) (any, []api.Find
 	}
 	in := Read(x, schema, chat)
 	v, err := in.Get(a.Key)
-	return v, in.Found(), reported(err)
+	return v, in.Found(), err
 }
 
 // parse reads the text of a value of key as the schema types it.
@@ -201,36 +188,21 @@ func (s Schema) closest(name string) []string {
 	return slices.Compact(near)
 }
 
-// layer is one settings file: the value text of each key it holds, and its bytes; the findings se-004 the read
-// met, and the op-log detail of a layer read after an op-log gap.
+// layer is one settings file: the value text of each key it holds, and its bytes; the finding se-004 the read
+// met.
 type layer struct {
 	scope, path string
 	keys        map[string]string
 	data        []byte
 	found       []api.Finding
-	logs        string
 }
 
-// outside is a layer changed outside `se config` (C04 error 4): it is not used, and a critical finding says so.
-type outside struct{ path string }
-
-func (e outside) Error() string {
-	return e.path + " changed outside se config; its settings are not used"
-}
-
-// outsideRule is the rule of the finding of a layer changed outside se config (C04 errors 4 and 5).
+// outsideRule is the rule of the warning of a project layer committed without se config.
 const outsideRule = "se-004"
 
-// changedFinding is the critical finding of a layer with an uncommitted change that se config did not write (C04
-// error 4): the layer is not used.
-func changedFinding(p string) api.Finding {
-	return api.Finding{Rule: outsideRule, Path: p, Severity: "critical",
-		Cause: p + " changed outside se config; its settings are not used", Remedy: "set them again with /se-config set, or undo the change"}
-}
-
 // commitFinding is the warning of the project layer when the last commit that changed it has no SE-Setting
-// trailer (a hand edit committed, pulled or checked out alike: C04 error 5, CR-6 E2), naming that commit; the
-// layer is used. Else it is the finding that closes it.
+// trailer, naming that commit; the layer is used (a hand edit applies at the next read, C04 use 6). Else it is the
+// finding that closes it.
 func commitFinding(x sio.IO, p string) api.Finding {
 	log, _ := x.Git.Log("HEAD")
 	for _, c := range log {
@@ -246,17 +218,6 @@ func commitFinding(x sio.IO, p string) api.Finding {
 			Remedy: "keep them with /se-config set <key> <value> --project --reason \"why\", or revert commit " + id}
 	}
 	return api.Closed(outsideRule, p)
-}
-
-// reported drops from err the layers skipped with a finding: the finding tells the person.
-func reported(err error) error {
-	var rest []error
-	for _, e := range flat(err) {
-		if _, ok := e.(outside); !ok {
-			rest = append(rest, e)
-		}
-	}
-	return errors.Join(rest...)
 }
 
 // flat gives the errors joined in err.
@@ -284,22 +245,20 @@ func chatPath(chat string) string {
 }
 
 // layers reads the chat layer (when there is a chat) and the project layer; the first beats the second. A layer
-// in a newer format, or changed outside `se config`, has no keys, and err says why.
-func layers(x sio.IO, chat string) ([]layer, error) {
+// in a newer format, or no TOML, has no keys, and err says why.
+func layers(x sio.IO, schema Schema, chat string) ([]layer, error) {
 	var ls []layer
 	var errs []error
 	if p := chatPath(chat); p != "" {
-		l, err := read(x, "chat", p)
+		l, err := chatLayer(x, schema, chat)
 		ls, errs = append(ls, l), append(errs, err)
 	}
 	l, err := read(x, "project", projectFile)
 	return append(ls, l), errors.Join(append(errs, err)...)
 }
 
-// read reads one layer. Its keys count when the file is as `se config` wrote it (logged with its hash, or the log
-// cannot tell: C06 error 1) or, for the project layer, as committed at HEAD (C04: a pull or a checkout is not
-// flagged; a commit without se config's trailer is a warning). Git is asked only when the log does not confirm the
-// file, and then for that one file. The layer holds the finding se-004 to keep or to close.
+// read reads one layer as it is on disk (C04: a hand edit applies at the next read). The project layer holds the
+// finding se-004 to keep or to close.
 func read(x sio.IO, scope, p string) (layer, error) {
 	l := layer{scope: scope, path: p, keys: map[string]string{}}
 	b, err := x.Files.Read(p)
@@ -319,26 +278,66 @@ func read(x sio.IO, scope, p string) (layer, error) {
 	if len(keys) == 0 && perr == nil {
 		return l, nil
 	}
-	logged, gap := learn.Confirms(x, p, b)
-	project := !logged && scope == "project" && committed(x, p, b)
-	switch {
-	case !logged && !project && !gap:
-		l.found = []api.Finding{changedFinding(p)}
-		return l, outside{p}
-	case project:
+	if scope == "project" {
 		l.found = []api.Finding{commitFinding(x, p)}
-	default:
-		l.found = []api.Finding{api.Closed(outsideRule, p)}
-		if !logged {
-			// the log lost the write: the command logs the layer, so a later change outside se config shows again
-			l.logs = learn.Hash(p, b)
-		}
 	}
 	if perr != nil {
 		return l, notTOML{p, perr}
 	}
 	l.keys = keys
 	return l, nil
+}
+
+// chatLayer reads the chat layer. With no chat file (gone after a restart of the machine) it is rebuilt from the
+// chat's own /se-config commands in its transcript (C04 error 4, A14): the person's typed set and reset, in order;
+// a command that was refused then changes nothing now. The file is written at the next set.
+func chatLayer(x sio.IO, schema Schema, chat string) (layer, error) {
+	l, err := read(x, "chat", chatPath(chat))
+	if l.data != nil || err != nil {
+		return l, err
+	}
+	entries, _ := x.Harness.Transcript(chat) // no transcript: nothing to rebuild
+	for _, e := range entries {
+		args, ok := typedConfig(e)
+		switch {
+		case !ok:
+		case len(args) == 3 && args[0] == "set":
+			if v, err := schema.parse(args[1], args[2]); err == nil {
+				l.keys[args[1]] = fmt.Sprint(v)
+			}
+		case len(args) == 2 && args[0] == "reset":
+			delete(l.keys, args[1])
+		}
+	}
+	if len(l.keys) > 0 {
+		l.data = schema.render(l.keys)
+	}
+	return l, nil
+}
+
+// typedConfig gives the words of a /se-config command the person typed, from a transcript entry (Claude Code: a
+// user entry whose content is the command, or the command's name and args tags).
+func typedConfig(entry string) ([]string, bool) {
+	var e struct {
+		Type    string `json:"type"`
+		Message struct {
+			Content any `json:"content"`
+		} `json:"message"`
+	}
+	if json.Unmarshal([]byte(entry), &e) != nil || e.Type != "user" {
+		return nil, false
+	}
+	text, _ := e.Message.Content.(string)
+	if args, ok := strings.CutPrefix(text, "/se-config "); ok {
+		return cli.Fields(args), true
+	}
+	if _, rest, ok := strings.Cut(text, "<command-name>/se-config</command-name>"); ok {
+		if _, args, ok := strings.Cut(rest, "<command-args>"); ok {
+			args, _, _ = strings.Cut(args, "</command-args>")
+			return cli.Fields(args), true
+		}
+	}
+	return nil, false
 }
 
 // notTOML is a layer that is no TOML 1.0: it has no keys.
@@ -352,12 +351,6 @@ func (e notTOML) Error() string { return e.path + " is no TOML 1.0 (" + e.err.Er
 // Refusal is the refusal of a change of the layer (C43).
 func (e notTOML) Refusal() (cause, remedy string) {
 	return e.Error(), "fix " + e.path + ", or undo the change"
-}
-
-// committed says whether p is as committed at HEAD.
-func committed(x sio.IO, p string, b []byte) bool {
-	h, err := x.Git.Show("HEAD", p)
-	return err == nil && bytes.Equal(h, b)
 }
 
 // keysOf gives the keys of a settings file, the format line left out; none for a file that is no TOML.
@@ -585,8 +578,8 @@ func ChatSettings(x sio.IO, schema Schema, chat string) ([]string, []api.Finding
 	if p == "" {
 		return nil, nil, nil
 	}
-	l, err := read(x, "chat", p)
-	if err := reported(err); err != nil {
+	l, err := chatLayer(x, schema, chat)
+	if err != nil {
 		return nil, l.found, err
 	}
 	var out []string

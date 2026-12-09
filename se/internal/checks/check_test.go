@@ -46,6 +46,7 @@ func TestCheckForms(t *testing.T) {
 			t.Errorf("%s: %+v", args, a)
 		}
 	}
+	tree.Delete(".se/sessions/c1.toml") // the chat layer applies outside a release
 	if a := Check(x, []string{"/r/b/contracts.json"}); a.Kind != cli.Done || !strings.Contains(a.Result, "C2 has no users") {
 		t.Fatalf("an absolute path in the repository: %+v", a)
 	}

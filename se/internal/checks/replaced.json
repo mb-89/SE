@@ -1,5 +1,5 @@
 {
- "_": "The map of replaced commands (C29, F28): a command that starts with words is the hand-started step id, which the tool replaces; a git subcommand counts after git's own options. With default_branch, the git command is the step only when it writes the default branch (C02: only se push dev writes it): a push to it, or a commit, merge or move of it. step.<id>.manual sets allow (with a warning) or refuse.",
+ "_": "The map of replaced commands (C29, F28): a command that starts with words is the hand-started step id, which the tool replaces; a git subcommand counts after git's own options. With default_branch, the git command is the step only when it writes the default branch (C02: only se push dev writes it): a push to it, or a commit, merge or move of it. With release_branch, it is the step only when it pushes the release branch (release.branch, E8). step.<id>.manual sets allow (with a warning) or refuse; manual is its default (else allow).",
  "steps": [
   {"words": ["go", "test"], "id": "test", "tool": "se test"},
   {"words": ["pytest"], "id": "test", "tool": "se test"},
@@ -17,6 +17,7 @@
   {"words": ["git", "update-ref"], "id": "push-dev", "tool": "se push dev", "default_branch": true},
   {"words": ["git", "checkout"], "id": "push-dev", "tool": "se push dev", "default_branch": true},
   {"words": ["git", "switch"], "id": "push-dev", "tool": "se push dev", "default_branch": true},
-  {"words": ["git", "fetch"], "id": "push-dev", "tool": "se push dev", "default_branch": true}
+  {"words": ["git", "fetch"], "id": "push-dev", "tool": "se push dev", "default_branch": true},
+  {"words": ["git", "push"], "id": "push-release", "tool": "se push release", "release_branch": true, "manual": "refuse"}
  ]
 }
