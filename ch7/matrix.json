@@ -176,6 +176,10 @@
    "contracts": [],
    "gaps": [],
    "needs_test": true,
+   "method_parts": {
+    "Inspection": "the I/O modules' suites are read: they are the only tests that need the network or git",
+    "Test": "with the network and git cut off, every test outside the I/O modules' suites passes (C9.v)"
+   },
    "tests": [
     "C9.v"
    ],
@@ -346,6 +350,10 @@
    ],
    "gaps": [],
    "needs_test": true,
+   "method_parts": {
+    "Demonstration": "on the benchmark project, in the release suite (chapter 9)",
+    "Test": "a changed step output makes the next step out of date and the one after unknown; the same output redone makes it green (F7.vb to F7.vd)"
+   },
    "tests": [
     "F7.vb",
     "F7.vc",
@@ -848,6 +856,8 @@
    "tests": [
     "F28.vb",
     "F28.vc",
+    "F28.vd",
+    "F28.ve",
     "S3.r5",
     "S7.r3b",
     "S7.r3c"
