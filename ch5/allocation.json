@@ -95,7 +95,7 @@
    "E2 Session and state",
    "E6 Checks"
   ],
-  "why": "E2 knows the project mode; in a foreign project the sandbox (K5.21) leaves only the working folder writable, and E6's tool hooks refuse writes the mode does not allow",
+  "why": "E2 knows the project mode; in a foreign project SE's own writers (checkpoints, house rules, findings, logs) ask it and write nothing, and E6's guard does not fire, so the agent works as the project's house rules say (UC6) (CR-9)",
   "budget": null
  },
  "Q4": {

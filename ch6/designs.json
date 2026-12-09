@@ -18,10 +18,11 @@
     "C41",
     "C43"
    ],
-   "owns": [
+   "owns": [],
+   "code": [
+    "install/",
     "apm.yml",
-    "apm.lock",
-    "install/"
+    "apm.lock"
    ],
    "constraints": [
     "Medium: the APM manifest plus the RUNME script per OS (winget on Windows, apt on Linux), which also removes one component or, with `--uninstall`, all of them (Q17); `se install` and `se upgrade` in Go, inside the one `se` binary (the system language: one file per OS to install, starts in milliseconds at each hook call)",
@@ -179,12 +180,14 @@
     "C42"
    ],
    "owns": [
-    "skills/",
-    "rules/",
     "AGENTS.md",
     "docs/decisions/",
     ".se/corrections.toml",
     ".se/load-ledger"
+   ],
+   "code": [
+    "skills/",
+    "rules/"
    ],
    "constraints": [
     "Medium: Markdown with frontmatter (why, source); `se explain`, `se decide`, `se correct` in Go, inside the one `se` binary (the system language: one file per OS to install, starts in milliseconds at each hook call)",
@@ -232,7 +235,9 @@
     "C41"
    ],
    "owns": [
-    "registry/",
+    "registry/"
+   ],
+   "code": [
     "cli/",
     "justfile",
     "templates/"
@@ -294,7 +299,8 @@
     "C41",
     "C43"
    ],
-   "owns": [
+   "owns": [],
+   "code": [
     "agents/"
    ],
    "constraints": [
@@ -343,12 +349,14 @@
     "C42"
    ],
    "owns": [
-    "checks/",
-    "hooks/",
-    "styles/",
     ".vale.ini",
     ".se/findings.json",
     "modules.toml"
+   ],
+   "code": [
+    "checks/",
+    "hooks/",
+    "styles/"
    ],
    "constraints": [
     "Medium: Go, inside the one `se` binary (the system language: one file per OS to install, starts in milliseconds at each hook call); one hook adapter per harness dialect",
@@ -360,11 +368,11 @@
     "Does not land or refuse a landing itself (E8 asks it)",
     "Does not keep corrections (E3); it turns them into checks"
    ],
-   "principle": "Two lines of defence. First, the harness OS sandbox (K5.21) refuses writes outside the working folder wherever it exists; E1 writes its settings. Second, the hook path guard: it parses each shell command into simple commands, tracks `cd`, resolves variables set in the same line and known environment variables, and reads a command only when it knows the program: read-only programs, writing programs with their target forms (redirects of every kind, last argument or -t, -C, -d, -o, of=, sed -i, find -delete, git -C), and git subcommands. Targets are resolved through symbolic links; the repository root and /dev/null, stdout, stderr count as inside. A target outside the repository is refused, and so is a write to the settings area (`se.toml`, `.se/sessions/`) by anything but `se config`, through the shell or the Write and Edit tools. A `se config set` from an agent's tool call is refused: only the prompt hook runs it, on the person's typed command. A link to outside, `git push --no-verify` and `git -c core.hooksPath` are refused (A8). Any other program, an unknown variable or a shell it does not parse (PowerShell) is unguarded: allowed and logged in an SE project, refused in a foreign one. In a foreign project every write is refused. Findings go to one file with a baseline that may only shrink.",
+   "principle": "Two lines of defence. First, the harness OS sandbox (K5.21) refuses writes outside the working folder wherever it exists; E1 writes its settings. Second, the hook path guard: it parses each shell command into simple commands, tracks `cd`, resolves variables set in the same line and known environment variables, and reads a command only when it knows the program: read-only programs, writing programs with their target forms (redirects of every kind, last argument or -t, -C, -d, -o, of=, sed -i, find -delete, git -C), and git subcommands. Targets are resolved through symbolic links; the repository root and /dev/null, stdout, stderr count as inside. A target outside the repository is refused, and so is a write to the settings area (`se.toml`, `.se/sessions/`) by anything but `se config`, through the shell or the Write and Edit tools. A `se config set` from an agent's tool call is refused: only the prompt hook runs it, on the person's typed command. A link to outside, `git push --no-verify` and `git -c core.hooksPath` are refused (A8). Any other program, an unknown variable or a shell it does not parse (PowerShell) is unguarded: allowed and logged. In a foreign project the guard does not fire: it allows every call and writes nothing, because the project's house rules win and SE changes no file there unless the person asks (UC6, F13, Q3). Findings go to one file with a baseline that may only shrink.",
    "behaviour": [
     "write outside the repository -> refuse, with the path and the remedy",
-    "foreign project -> refuse every write",
-    "a command it cannot read (interpreter, unknown program, PowerShell) -> allow, log \"unguarded\" (the sandbox is the guard); refuse in a foreign project",
+    "foreign project -> allow every call; no finding, no log line (UC6, Q3)",
+    "a command it cannot read (interpreter, unknown program, PowerShell) -> allow, log \"unguarded\" (the sandbox is the guard); in a foreign project allow and log nothing",
     "`git push --no-verify` -> refuse, remedy `se land` (A8)",
     "a write to `se.toml` or `.se/sessions/` outside `se config` -> refuse",
     "`se config set` from a tool call -> refuse, with the chat command for the person",
@@ -396,7 +404,7 @@
     "Q1": "hook 0.2 s per call, Vale 1 s per changed file, trace check 2 s (constraints)",
     "Q2": "checks 1 min at landing",
     "Q10": "one rule removed through its setting (C04) changes no other rule or tool",
-    "Q3": "foreign mode refuses every write",
+    "Q3": "foreign mode: the guard does not fire and E6 writes nothing (C13)",
     "Q5": "each finding names its remedy",
     "Q16": "sandbox first, hook guard second",
     "C8": "reaches the outside only through its I/O modules (C36, C37, C38, C39); takes them as arguments",
@@ -422,9 +430,11 @@
     "C43"
    ],
    "owns": [
-    "testsel/",
     ".se/results/",
     ".se/io-suites.toml"
+   ],
+   "code": [
+    "testsel/"
    ],
    "constraints": [
     "Medium: Go, inside the one `se` binary (the system language: one file per OS to install, starts in milliseconds at each hook call); one adapter per language",
@@ -474,10 +484,12 @@
     "C43"
    ],
    "owns": [
-    "land/",
     "lefthook.yml",
     "cliff.toml",
     ".se/releases/"
+   ],
+   "code": [
+    "land/"
    ],
    "constraints": [
     "Medium: Go, inside the one `se` binary (the system language: one file per OS to install, starts in milliseconds at each hook call); lefthook pre-push, git-cliff for the version bump and the changelog (K7.5; cocogitto needs crates.io, IF2)",
@@ -542,12 +554,14 @@
     "C43"
    ],
    "owns": [
-    "learn/",
     ".se/op.log",
     ".se/step.log",
     ".se/bench/",
     "docs/raid.md",
     "docs/retros/"
+   ],
+   "code": [
+    "learn/"
    ],
    "constraints": [
     "Medium: Go, inside the one `se` binary (the system language: one file per OS to install, starts in milliseconds at each hook call) for the log and the miner; retro and overhaul reports in Markdown",

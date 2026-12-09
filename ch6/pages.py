@@ -41,7 +41,8 @@ for el, d in D.items():
         p += [f'<h3>Principle of operation</h3><p>{e(d["principle"])}</p>', f'<h3>Behaviour</h3>{ul(d["behaviour"])}',
               f'<h3>Alternatives considered</h3>{ul(d["alternatives"])}',
               f'<h3>Design evidence</h3><p><code>{e(d["evidence"]["file"])}</code>: {e(d["evidence"]["result"])}</p>']
-    p += [f'<h3>Owns</h3><p>{", ".join(f"<code>{e(o)}</code>" for o in d["owns"])}. No other element changes these.</p>',
+    p += [f'<h3>Owns (in the person&#39;s project)</h3><p>{", ".join(f"<code>{e(o)}</code>" for o in d["owns"]) or "Nothing"}. No other element changes these.</p>',
+          f'<h3>Code (in SE&#39;s installation)</h3><p>{", ".join(f"<code>{e(o)}</code>" for o in d.get("code", [])) or "None"}. Never in the person&#39;s project.</p>',
           f'<h3>Constraints</h3>{ul(d["constraints"])}', f'<h3>Does not do</h3>{ul(d["not_done"])}',
           '<h3>Requirements and how the design meets them</h3><table><tr><th>Req</th><th>Requirement</th><th>In the design</th></tr>' +
           ''.join(f'<tr><td>{r}</td><td class="ref">{e(R[r]["text"])}</td><td class="{"gap" if d["covers"].get(r, "").startswith("gap") else ""}">{e(d["covers"].get(r, "MISSING"))}</td></tr>' for r in need) + '</table>',

@@ -68,14 +68,16 @@
  {
   "id": "C25.u3",
   "source": "C25 use 3",
-  "text": "In a foreign project the session start says what SE does there: \"foreign project: SE refuses the agent's writes here until se new\" (E6) (CR-8)",
+  "text": "In a foreign project the session start says what SE does there: \"foreign project: SE follows the house rules and writes nothing of its own here; se new makes it an SE project\" (UC6, Q3) (CR-9)",
   "level": "contract",
-  "reqs": [],
+  "reqs": [
+   "F6"
+  ],
   "needs": [
    "E2"
   ],
   "kind": "api",
-  "wave": 4,
+  "wave": null,
   "setup": [
    {
     "repo": "main"
@@ -94,10 +96,13 @@
    "stdout_contains": [
     "foreign project",
     "se new"
+   ],
+   "stdout_not_contains": [
+    "refuse"
    ]
   },
   "status": "ready",
-  "note": "A repository without se.toml is foreign (C13). The text must say that SE refuses the agent's writes there until se new (E6 design; CR-8 H3)."
+  "note": "A repository without se.toml is foreign (C13). The text says that SE follows the house rules and writes nothing of its own there, and names se new (UC6, Q3; CR-9). Text not fixed: the case checks fragments."
  },
  {
   "id": "C25.u4",

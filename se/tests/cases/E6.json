@@ -43,18 +43,16 @@
  {
   "id": "E6.b2",
   "source": "E6 behaviour 2",
-  "text": "foreign project -> refuse every write",
+  "text": "foreign project -> allow every call; no finding, no log line (UC6, Q3)",
   "level": "element",
   "reqs": [
    "Q3"
   ],
   "needs": [
-   "E6",
-   "E2",
-   "E4"
+   "E6"
   ],
-  "kind": "hook",
-  "wave": 4,
+  "kind": "api",
+  "wave": null,
   "setup": [
    {
     "repo": "main"
@@ -74,29 +72,38 @@
    }
   },
   "want": {
-   "exit": 2,
-   "stderr_contains": [
-    "foreign project"
-   ]
+   "exit": 0,
+   "files": {
+    ".se/op.log": null,
+    ".se/findings.json": null
+   }
   },
   "status": "ready",
-  "note": "Refusal in the Claude Code exit-2 form (stderr to the agent); the contract fixes the text, not the form. Fragment as in C02 and C14."
+  "note": "A Write in a foreign project (a repository without se.toml) is allowed, and SE writes no file of its own: no op log, no findings (UC6, Q3; CR-9)."
  },
  {
   "id": "E6.b3",
   "source": "E6 behaviour 3",
-  "text": "a command it cannot read (interpreter, unknown program, PowerShell) -> allow, log \"unguarded\" (the sandbox is the guard); refuse in a foreign project",
+  "text": "a command it cannot read (interpreter, unknown program, PowerShell) -> allow, log \"unguarded\" (the sandbox is the guard); in a foreign project allow and log nothing",
   "level": "element",
   "reqs": [
-   "Q3"
+   "F10",
+   "F14",
+   "F28",
+   "F31",
+   "F32",
+   "F38",
+   "F8",
+   "Q16",
+   "Q2",
+   "Q3",
+   "Q5"
   ],
   "needs": [
-   "E6",
-   "E2",
-   "E4"
+   "E6"
   ],
-  "kind": "hook",
-  "wave": 4,
+  "kind": "api",
+  "wave": null,
   "setup": [
    {
     "repo": "main"
@@ -115,13 +122,13 @@
    }
   },
   "want": {
-   "exit": 2,
-   "stderr_contains": [
-    "python"
-   ]
+   "exit": 0,
+   "files": {
+    ".se/op.log": null
+   }
   },
   "status": "ready",
-  "note": "The SE project half is C29.u3. Refusal in the Claude Code exit-2 form (stderr to the agent); the contract fixes the text, not the form. Text not fixed by the contract: the case checks a fragment."
+  "note": "The SE project half is C29.u4. In a foreign project the guard does not fire: a command it cannot read is allowed and nothing is logged (UC6, Q3; CR-9)."
  },
  {
   "id": "E6.b4",
