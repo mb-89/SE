@@ -24,6 +24,7 @@ import (
 	"se/internal/io/files"
 	"se/internal/io/git"
 	"se/internal/io/harness"
+	"se/internal/io/osdoor"
 	"se/internal/io/programs"
 )
 
@@ -276,6 +277,7 @@ func (w *realWorld) io(c *Case, vars map[string]string) sio.IO {
 		Programs: programs.Real{Dir: w.dir, Env: w.env(c, nil)},
 		Harness:  harness.Real{},
 		Clock:    clock.Real{},
+		OS:       osdoor.Real{},
 		Env:      env,
 	}
 }
