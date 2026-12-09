@@ -60,7 +60,7 @@
    }
   },
   "status": "ready",
-  "note": "The agent-end event (Claude Code Stop) is CR-13 #15; its recording is a wave 0 task.",
+  "note": "The agent-end event (Claude Code Stop) is CR-13 #15; it is not recorded yet (open, chapter 9).",
   "wave": 2
  },
  {

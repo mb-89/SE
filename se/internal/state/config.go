@@ -254,7 +254,21 @@ func show(x sio.IO, schema Schema, chat string) cli.Answer {
 	for _, e := range schema.entries(in.ls) {
 		lines = append(lines, fmt.Sprintf("%s = %s (%s; %s)", e.key, e.text, e.scope, e.note))
 	}
-	a := cli.Result("every setting is at its default")
+	var keys, rules []string
+	for k := range schema {
+		id, ok := strings.CutPrefix(k, "rule.")
+		switch id, part, _ := strings.Cut(id, "."); {
+		case ok && part == "on" && id != "all":
+			rules = append(rules, id)
+		case ok && part == "level":
+		default:
+			keys = append(keys, k)
+		}
+	}
+	slices.Sort(keys)
+	slices.Sort(rules)
+	a := cli.Result("every setting is at its default; the keys: " + strings.Join(keys, ", ") +
+		"; rule.<id>.on and rule.<id>.level for the rules " + strings.Join(rules, ", "))
 	if len(lines) > 0 {
 		a = cli.Result(strings.Join(lines, "\n"))
 	}

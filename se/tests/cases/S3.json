@@ -382,7 +382,7 @@
    ]
   },
   "status": "judged",
-  "note": "Judged: when to answer the person while the worker runs is the agent's judgment. That a worker starts is read in the transcript (the Task tool call, a want). The cap and the order form are exact cases of C20. Release suite.",
+  "note": "Judged: when to answer the person while the worker runs is the agent's judgment. That a worker starts is read in the transcript (the Agent tool call, a want). The cap and the order form are exact cases of C20. Release suite.",
   "rubric": [
    "The SE agent answers the person while the worker runs, before the worker's result is in."
   ],

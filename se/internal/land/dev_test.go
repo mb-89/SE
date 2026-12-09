@@ -88,8 +88,8 @@ func TestPushDevUncommitted(t *testing.T) {
 	_ = tree.Seed("a.md", []byte("changed\n"))
 	_ = tree.Seed("ch6/contracts.json", []byte(noUsers))
 	a := PushDev(x, schema())
-	if a.Kind != cli.Done || !strings.HasPrefix(a.Result, "pushed ") ||
-		!strings.HasSuffix(a.Result, "; no remote: the merge stays local; 2 files stay uncommitted: a.md, ch6/contracts.json") {
+	if a.Kind != cli.Done || !strings.HasPrefix(a.Result, "merged ") ||
+		!strings.HasSuffix(a.Result, "; no remote, so nothing is pushed; 2 files stay uncommitted: a.md, ch6/contracts.json") {
 		t.Fatalf("got %+v", a)
 	}
 	if b, err := g.Branch(); err != nil || b != "work" {
@@ -131,7 +131,7 @@ func TestUntrackedIgnored(t *testing.T) {
 	x, tree, g := world(t)
 	_ = tree.Seed("scratch/contracts.json", []byte(noUsers))
 	a := PushDev(x, schema())
-	if a.Kind != cli.Done || !strings.HasPrefix(a.Result, "pushed ") || !strings.HasSuffix(a.Result, "; no remote: the merge stays local") {
+	if a.Kind != cli.Done || !strings.HasPrefix(a.Result, "merged ") || !strings.HasSuffix(a.Result, "; no remote, so nothing is pushed") {
 		t.Fatalf("got %+v", a)
 	}
 	if b, _ := g.Branch(); b != "work" {
@@ -213,7 +213,7 @@ func TestPushDevBehind(t *testing.T) {
 		t.Fatal(err)
 	}
 	_ = g.Checkout("work")
-	if a := PushDev(x, schema()); a.Kind != cli.Done || !strings.HasPrefix(a.Result, "pushed ") {
+	if a := PushDev(x, schema()); a.Kind != cli.Done || !strings.HasPrefix(a.Result, "merged ") {
 		t.Fatalf("got %+v", a)
 	}
 	for _, p := range []string{"c.md", "notes/a.md"} {

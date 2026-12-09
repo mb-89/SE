@@ -120,7 +120,8 @@ func pushDev(x sio.IO, schema state.Schema, work, main, remote string, untracked
 		return cli.Fail("cannot check out "+work+" again ("+git.Line(err)+")", "git checkout "+work)
 	}
 	if remote == "" {
-		a.Result += "; no remote: the merge stays local"
+		a.Result = fmt.Sprintf("merged %.6s into %s", id, main) + strings.TrimPrefix(a.Result, fmt.Sprintf("pushed %.6s to %s", id, main)) +
+			"; no remote, so nothing is pushed"
 	} else if err := x.Git.Push(remote, main); err != nil { // the merge stands, not pushed (C18 error 3)
 		a.Result = fmt.Sprintf("merged %.6s into %s", id, main) + strings.TrimPrefix(a.Result, fmt.Sprintf("pushed %.6s to %s", id, main))
 		a = a.Warn(fmt.Sprintf("merged %.6s into %s; not pushed: %s", id, main, git.Line(err)),

@@ -511,8 +511,8 @@
   "want": {
    "exit": 0,
    "stdout_contains": [
-    "pushed ",
-    " to main"
+    "merged ",
+    " into main"
    ],
    "refs": {
     "refs/heads/main": "SE-Push-Dev: "

@@ -311,7 +311,7 @@
    }
   },
   "status": "ready",
-  "note": "The pre-compact event (Claude Code PreCompact) is CR-13 part 2 #24; its recording is a wave 0 task. Before a clear is S2.r5b.",
+  "note": "The pre-compact event (Claude Code PreCompact) is CR-13 part 2 #24; it is not recorded yet (open, chapter 9). Before a clear is S2.r5b.",
   "wave": 3
  },
  {
@@ -3002,8 +3002,8 @@
   "want": {
    "exit": 0,
    "stdout_contains": [
-    "pushed ",
-    " to main"
+    "merged ",
+    " into main"
    ],
    "refs": {
     "refs/heads/main": "SE-Push-Dev: "
@@ -3149,7 +3149,7 @@
   "want": {
    "exit": 0,
    "stdout_contains": [
-    " to master"
+    " into master"
    ],
    "refs": {
     "refs/heads/master": "SE-Push-Dev: ",

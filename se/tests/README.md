@@ -23,7 +23,7 @@ in `cases/`: one file per story (`S2.json`), use case (`UC5.json`) and kind of r
 | `SE_RED=1` | Red mode (7.4): every case must fail, and only with "not implemented" (exit 3, or `ErrNotImplemented`). |
 | `SE_WRONG=1` | Can fail (7.4 step 3): each passing case is checked twice more, (a) with the wrong exit code (0 becomes 2, any other becomes 0) and (b) as if SE did nothing (the state before the run, no output, the same exit code). Its want must fail both. A want that still holds is the finding "want cannot fail". A want whose words ask that SE says and changes nothing (`"unchanged": true` and only `exit`, `_not_contains` and `_empty` keys: a guardrail that does not fire in a foreign project) skips (b), and so does a `suite` case (its checks are in the suite case; only its result can be wrong). |
 | `SE_SUITE=1` | Also runs the release suite: the judged tests, graded (below), the timed tests (`"suite": true`), and, in real mode, the agent runs (`claude -p`, headless). They cost model calls and wall time. |
-| `SE_CASES=C04,E2` | Only these case files. |
+| `SE_CASES=S1,UC1` | Only these case files. |
 | `SE_WAVE=1` | Only the cases of waves up to 1 (7.3). |
 
 Add `-v` to see the counts and the lists. At the end the runner reports: pass, fail, not built yet, and each kind
@@ -91,10 +91,10 @@ setup put there.
 
 | Kind | Run |
 |---|---|
-| `cli` | `{"cmd": "se config get finding.level", "stdin": "...", "by": "agent"}`, or `{"cmd": "RUNME setup install"}` (C21: E1's own program). `by`: `person` (default) or `agent`. An agent's command goes first to the shell door as the harness sends it (`se hook PreToolUse`, a Bash call with this command, in the chat of the `chat` step). If the door refuses, that is the answer. Else the runner runs the command the door gives back (`updatedInput`), with the variables its rewrite sets (`export K=V; ...`, CR-11 K3, C29, C39). A command the door does not rewrite runs as it is: the person's call |
+| `cli` | `{"cmd": "se config get finding.level", "stdin": "...", "by": "agent"}`, or `{"cmd": "RUNME setup install"}` (C21: E1's own program). `by`: `person` (default) or `agent`. An agent's command goes first to the shell door as the harness sends it (`se hook PreToolUse`, a Bash call with this command, in the chat of the `chat` step). If the door refuses, that is the answer. Else the runner runs the command the door gives back (`updatedInput`): the door puts `--chat <id>` after each `se` of the line (CR-13 #815, C29, C39). A command the door does not rewrite runs as it is: the person's call |
 | `prompt` | `{"prompt": "/se-config set finding.level warn"}`: the typed-command event to `se hook prompt` |
 | `hook` | `{"hook": "PreToolUse", "event": {...}}`: the event as JSON to `se hook <hook>`. `{root}` stands for the case folder, `{tmp}` for the temp folder (C36). |
-| `api` | `{"call": "E2.setting", "args": {...}}`, made as the agent unless `"by": "person"`. As the agent, the call has the variables the door gives an agent's `se` call in the chat |
+| `api` | `{"call": "E2.setting", "args": {...}}`, made as the agent unless `"by": "person"`. As the agent, the call has the chat that the door gives an agent's `se` call (`se --chat <id>`, CR-13 #819) |
 | `suite` | `{"suite": "files", "test": "write then read"}`: one case of an I/O module's contract suite (`internal/io/<module>/contract_test.go`; modules `files`, `git`, `programs`, `harness`, `clock`, `os`). In memory it runs against the fake (`TestFake/<test>`), in real mode against the real module (`TestReal/<test>`, `SE_REAL=1`). A `test` that starts with `Test` names a test function or one of its cases (`TestFakeTold/windows: ...`), the same in both modes; `"test": "all"` is every case of the shared suite (`TestFake` in memory, `TestReal` in real mode). Exit 0: the suite case passed; 1: it failed or does not exist; 3 with "se: not implemented": the module is a stand-in (its suite case skips with "not implemented"). The want is `{"exit": 0}`; the suite case holds the checks. |
 | `agent` | `{"agent": "<prompt>", "max_turns": 10, "allow": ["Write", "Bash(se:*)"]}` (below) |
 | more than one | `{"steps": [run, run, ...]}`: the output wants apply to the last step, the place wants to the end state. Each step before the last must exit 0, or the exit it states (`{"cmd": "...", "exit": 2}`). A step that answers "not implemented" ends the run with that answer (the later steps need what it did not build) |
@@ -182,18 +182,17 @@ Each exits 1 when it finds an error or a gap.
 
 ## Stand-ins and fakes
 
-- `internal/app`: SE's main function. Before the build each command answers `se: not implemented: <args>`, exit 3.
+- `internal/app`: SE's main function. A command that is not built answers `se: not implemented: <args>`, exit 3 (C43 use 6).
 - `internal/runme`, `cmd/runme`: the program behind `RUNME` (C21): `RUNME setup` is E1 (`internal/install`), every other RUNME command goes to `se`.
 - `internal/api`: the call registry. Before the build each call answers `not implemented`.
 - `internal/io/*`: the I/O modules, each with its real module, its fake and one contract suite. The suite runs
   against the fake always, and against the real module with `SE_REAL=1`. A table case of kind `suite` names the
-  suite case that checks its contract line. The OS door (`internal/io/osdoor`, C44) is a stand-in: each of its
-  suite cases skips with "not implemented" but the package operations of its fake. The release source
-  (`internal/io/releases`, C22) has a fake only; its real source answers "not implemented". What the runner reads from git in memory
+  suite case that checks its contract line. The real release source (`internal/io/releases`, C22)
+  offers only the release this build carries: it does not list the releases on GitHub yet. What the runner reads from git in memory
   (refs by their full names, the remotes' far side) is in the git fake and its suite.
 - Vale in memory: the fake machine has a Vale that finds nothing. A case that needs Vale's alerts teaches it a line; a case that needs Vale missing says so with the setup step `{"missing": "vale"}` (any program; memory only).
 - `tests/fake`: the harness stand-in for real mode (`claude`, `copilot`). In memory the `fake` step teaches the
   programs fake the same: every call answers exit 0 and is recorded in `.fake/<name>.log`, but `--version`, which is answered and not recorded.
-- `tests/events/`: hook events recorded from the real harnesses in wave 0. A hook's input is the recorded event of
+- `tests/events/`: hook events recorded from the real harnesses. `Stop` and `PreCompact` of Claude Code are not recorded yet (open, chapter 9). A hook's input is the recorded event of
   that kind with the case's fields over it.
 - `cases/_smoke.json`: two cases that check the runner itself (an agent run, a judged test). They serve no unit.

@@ -223,8 +223,8 @@ func Resolve(x sio.IO, rule, p string) error { return Apply(x, []Finding{api.Clo
 
 // Findings is `se findings --open` (C05): the count of the open findings by severity, then one line each.
 func Findings(x sio.IO, args []string) cli.Answer {
-	if len(args) != 1 || args[0] != "--open" {
-		return cli.Stub()
+	if len(args) > 1 || len(args) == 1 && args[0] != "--open" { // the open findings are the only list (C05)
+		return cli.Refuse("se findings lists the open findings; it takes no "+strings.Join(args, " "), "se findings --open")
 	}
 	ff, err := open(x.Files)
 	var nw state.Newer

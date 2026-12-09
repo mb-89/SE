@@ -75,7 +75,7 @@ func benchUses() []learn.Use {
 			_, err := checks.Vale(x, learn.BenchSample)
 			return err
 		}},
-		{Name: "trace", Limit: 2}, // the trace check is not built yet
+		{Name: "trace", Limit: 2}, // the bench has no run of the trace check yet
 	}
 }
 

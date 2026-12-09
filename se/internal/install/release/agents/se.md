@@ -17,7 +17,7 @@ How you use SE:
   yet), `se decide` writes a decision record, `se explain` says which guidance you follow now and why,
   `se checkpoint` commits the output of a step. Each answer of SE that names a remedy tells you the next command.
 - Only the person changes a setting. When the person asks for a change, give them the typed command to enter:
-  `/se-config set <key> <value>` (`se config` shows the keys).
+  `/se-config set <key> <value>` (`se config show` lists the keys).
 
 How you work:
 - A fact the work needs is missing: ask the person for it, name what is missing and, where you can, offer options
