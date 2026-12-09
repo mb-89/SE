@@ -134,15 +134,12 @@
   "source": "C29 use 4",
   "text": "python tools/gen.py  ->  allowed; op log: \"unguarded: python, the guard cannot see what it writes\"",
   "level": "contract",
-  "reqs": [
-   "F12",
-   "F28"
-  ],
+  "reqs": [],
   "needs": [
    "E6"
   ],
   "kind": "api",
-  "wave": null,
+  "wave": 1,
   "setup": [
    {
     "se_project": {}
@@ -366,15 +363,12 @@
   "source": "C29 use 9",
   "text": "A write outside the repository  ->  allowed when it is in the harness's own folders (Claude Code: `~/.claude/`) or the temp folder; else refused. In a foreign project, and with no repository, the guard does not fire: every call is allowed and nothing is logged, because SE writes nothing of its own there (UC6, Q3) (CR-9)",
   "level": "contract",
-  "reqs": [
-   "F12",
-   "F28"
-  ],
+  "reqs": [],
   "needs": [
    "E6"
   ],
   "kind": "api",
-  "wave": null,
+  "wave": 4,
   "setup": [
    {
     "se_project": {}
@@ -403,6 +397,104 @@
   },
   "status": "ready",
   "note": "A write in the harness's own folder (Claude Code ~/.claude/, here a plan file) is outside the repository and allowed. Assumes the guard finds ~ through HOME; /fake/home need not exist. Not checked here: the temp folder (its path differs in the two modes) and the refusal of any other write outside the repository. A foreign project is E6.b2 and E6.b3."
+ },
+ {
+  "id": "C29.u10",
+  "source": "C29 use 10",
+  "text": "git push to the default branch, and a commit, merge or branch move of it by hand (`git commit` on it, `git merge`, `git branch -f`, `git update-ref`, `git reset`)  ->  as `step.land.manual` sets: allowed with a warning naming `se land`, or refused naming it (F28); only E8 writes the default branch (C02) (CR-10)",
+  "level": "contract",
+  "reqs": [
+   "F28"
+  ],
+  "needs": [
+   "E6",
+   "E2",
+   "E4"
+  ],
+  "kind": "cli",
+  "wave": 5,
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git checkout -q -b work"
+   },
+   {
+    "chat": {
+     "id": "c1",
+     "set": {
+      "step.land.manual": "refuse"
+     }
+    }
+   }
+  ],
+  "run": {
+   "hook": "PreToolUse",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Bash",
+    "tool_input": {
+     "command": "git push origin HEAD:main"
+    },
+    "tool_use_id": "toolu_test"
+   }
+  },
+  "want": {
+   "exit": 2,
+   "stderr_contains": [
+    "se: refused: ",
+    "se land"
+   ]
+  },
+  "status": "ready",
+  "note": "A push of the work branch onto the default branch (main) bypasses the landing. The chat sets step.land.manual to refuse, so the guard refuses and names se land. The other forms (a commit on main, git merge, git branch -f, git update-ref, git reset) are package tests of E6. Text not fixed: the case checks fragments."
+ },
+ {
+  "id": "C29.u11",
+  "source": "C29 use 11",
+  "text": "`se hook <event>` in a tool call of the agent  ->  refused: only the harness calls a hook, so the agent cannot pass its own call off as the person's typed command (F12) (CR-10)",
+  "level": "contract",
+  "reqs": [
+   "F12"
+  ],
+  "needs": [
+   "E6",
+   "E2",
+   "E4"
+  ],
+  "kind": "cli",
+  "wave": 5,
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "chat": "c1"
+   }
+  ],
+  "run": {
+   "hook": "PreToolUse",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Bash",
+    "tool_input": {
+     "command": "se hook prompt < /tmp/typed.json"
+    },
+    "tool_use_id": "toolu_test"
+   }
+  },
+  "want": {
+   "exit": 2,
+   "stderr_contains": [
+    "se: refused: ",
+    "se hook"
+   ]
+  },
+  "status": "ready",
+  "note": "Only the harness calls a hook; an agent's se hook would pass its own call off as the person's typed command (gate 8 review finding 2). Text not fixed: the case checks fragments."
  },
  {
   "id": "C29.e1",
