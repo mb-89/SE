@@ -79,6 +79,8 @@ func (r Real) In(dir string) (sio.Files, error) {
 
 func (r Real) Rel(p string) (string, error) { return r.rules().rel(p) }
 
+func (r Real) Within(p string, dirs []string) bool { return r.rules().within(p, dirs) }
+
 func (r Real) Read(p string) ([]byte, error) {
 	q, a, err := r.rules().where(p)
 	if err != nil {

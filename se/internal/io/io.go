@@ -6,6 +6,8 @@ package io
 import (
 	"encoding/json"
 	"errors"
+	"path"
+	"path/filepath"
 	"time"
 )
 
@@ -38,6 +40,9 @@ type Files interface {
 	// Rel gives p as a path of the repository: cleaned and relative; an absolute path in the repository is made
 	// relative. Any other path is refused: "<p> is outside the repository".
 	Rel(p string) (string, error)
+	// Within says whether the absolute path p is in the temp folder or in one of the folders dirs ("" is none).
+	// Paths are compared as real paths, as Rel does.
+	Within(p string, dirs []string) bool
 }
 
 // Trailer is one "Key: value" line at the end of a commit message (C37).
@@ -168,6 +173,9 @@ type Harness interface {
 	SetCaller(chat string, env map[string]string) error
 	// SpawnDepth gives the subagent spawn depth in force under env, with the harness setting that sets it.
 	SpawnDepth(env map[string]string) (depth int, setting string)
+	// Folders gives the folders where the harness keeps its own files under env (Claude Code: its config folder
+	// and ~/.claude); the guard lets the agent write there (C29, CR-7 G3).
+	Folders(env map[string]string) []string
 	// Version gives the version of the harness that runs SE under env, or "" when the harness does not say (C25).
 	Version(env map[string]string) string
 }
@@ -183,11 +191,22 @@ type IO struct {
 	Harness  Harness
 	Clock    Clock
 	Env      map[string]string // the process environment: the harness module reads it, the guard expands it
+	// Dir is the working folder of the call (absolute): the process's for a CLI call, the event's cwd for a hook.
+	// "" takes a relative path from the repository root.
+	Dir string
 	// At gives the modules of the repository that holds the folder dir (the working folder of a hook event, C39),
 	// rooted at its top folder; nil keeps these.
 	At func(dir string) IO
 	// Calls are the calls the elements offer each other (package api), built once by `se` main's app.
 	Calls Calls
+}
+
+// Path gives a path as the call names it: a relative path is taken from the working folder Dir (C17, C29).
+func (x IO) Path(p string) string {
+	if x.Dir == "" || p == "" || path.IsAbs(p) || filepath.IsAbs(p) {
+		return p
+	}
+	return filepath.ToSlash(x.Dir) + "/" + p
 }
 
 // Calls maps a call name ("E2.setting") to its function.

@@ -254,6 +254,9 @@ func hook(x sio.IO, cmd string, stdin io.Reader) (cli.Answer, string, sio.IO) {
 		y.Calls = x.Calls
 		x = y
 	}
+	if ev.Cwd != "" {
+		x.Dir = ev.Cwd // a relative path of the event is the event's folder's (C29)
+	}
 	return answer(x, ev), ev.Kind, x
 }
 
