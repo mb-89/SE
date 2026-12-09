@@ -320,12 +320,12 @@ const FailRule = "se-006"
 // levels gives the default levels of the rules (C04); fileRules holds the checks built so far. E6 declares SE's own
 // rules too (C05, CR-6 E3): se-001 a check tool did not run (the strictest rule it serves: Vale serves the prose
 // rules, warnings for now, F32: toolLevel); se-002 a stored file without its format line (C41); se-003 the op log not written
-// (C06); se-004 a settings layer changed outside se config (critical; warning when committed, C04); se-005 a
+// (C06); se-004 se.toml committed without se config (warning); se-005 a
 // trailer names an unknown step (C42); se-006 SE failed (C43 use 4); se-007 tests did not run (C32 error 2, E7
 // reports it). A person's level replaces the reporter's severity.
 func levels() map[string]string {
 	return map[string]string{"des-004": "error", "doc-003": "warning", "tst-002": "error",
-		"se-001": "warning", "se-002": "error", "se-003": "critical", "se-004": "critical", "se-005": "warning",
+		"se-001": "warning", "se-002": "error", "se-003": "critical", "se-004": "warning", "se-005": "warning",
 		"se-006": "critical", "se-007": "warning"}
 }
 
