@@ -48,9 +48,6 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		r := make(t)
 		r.missing("vale")
 		_, err := r.p.Run("vale", []string{"--version"}, "")
-		if err != nil && strings.HasSuffix(err.Error(), "run se install --repair") {
-			t.Skipf("not implemented: the remedy RUNME setup repair (CR-11 K5) is not built: %v", err)
-		}
 		if err == nil || err.Error() != "vale is not installed; remedy: RUNME setup repair" {
 			t.Fatalf("got %v", err)
 		}

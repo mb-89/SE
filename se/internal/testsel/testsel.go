@@ -162,8 +162,8 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 			return o, err
 		case err != nil:
 			o.Notes = append(o.Notes, cli.Note{Cause: l + " tests did not run (" + err.Error() + ")",
-				Remedy: "se install --repair, then se test"})
-			o.failed = append(o.failed, skip{l, err.Error(), "se install --repair"})
+				Remedy: "RUNME setup repair, then se test"})
+			o.failed = append(o.failed, skip{l, err.Error(), "RUNME setup repair"})
 			continue
 		}
 		o.Total += r.total

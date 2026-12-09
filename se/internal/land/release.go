@@ -303,7 +303,7 @@ func nextVersion(p sio.Programs, last string, since []sio.Commit) (string, strin
 	if err != nil {
 		cause += " (" + err.Error() + ")"
 	}
-	note := &cli.Note{Cause: cause + ": the version comes from the commit types", Remedy: "se install --repair"}
+	note := &cli.Note{Cause: cause + ": the version comes from the commit types", Remedy: "RUNME setup repair"}
 	// the header of a Conventional Commits 1.0 message: "type(scope)!: description"
 	conventional := regexp.MustCompile(`^(\w+)(\([^)]*\))?(!)?: `)
 	level := 2 // 0 major, 1 minor, 2 patch
