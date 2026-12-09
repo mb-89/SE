@@ -74,3 +74,36 @@ func TestCheckAllClosesGoneFiles(t *testing.T) {
 		t.Fatalf("open: %+v", open)
 	}
 }
+
+// Finding 5 of the wave 3 review (C17 use 1): a relative path is the working folder's, not the repository root's;
+// a path that is not there is a refusal with the closest names; a gone file with findings closes them.
+func TestCheckRelativePaths(t *testing.T) {
+	tree := files.NewFake(files.Rules{Owners: files.Default(), Repo: "/r"})
+	g := git.NewFake(tree)
+	g.Init("main")
+	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\n"))
+	_ = tree.Seed("ch6/contracts.json", []byte(`{"contracts": {"C1": {"users": []}}}`))
+	x := sio.IO{Files: tree, Git: g, Programs: programs.NewFake(), Harness: harness.NewFake(nil), Env: map[string]string{}, Dir: "/r/ch6"}
+	for _, p := range []string{"contracts.json", "./contracts.json", "../ch6/contracts.json", "/r/ch6/contracts.json"} {
+		if a := Check(x, []string{p}); a.Kind != cli.Done || !strings.HasPrefix(a.Result, "1 finding\nch6/contracts.json:1: des-004") {
+			t.Errorf("%s: %+v", p, a)
+		}
+	}
+	if a := Check(x, []string{"../x"}); a.Kind != cli.Refusal || a.Note.Cause != "no file x" {
+		t.Errorf("../x: %+v", a)
+	}
+	if a := Check(x, []string{"../../x"}); a.Kind != cli.Refusal || a.Note.Cause != "/x is outside the repository" {
+		t.Errorf("../../x: %+v", a)
+	}
+	if a := Check(x, []string{"contract.json"}); a.Kind != cli.Refusal || a.Note.Cause != "no file ch6/contract.json" ||
+		a.Note.Remedy != "se check contracts.json" {
+		t.Errorf("a misspelled path: %+v", a)
+	}
+	tree.Delete("ch6/contracts.json")
+	if a := Check(x, []string{"contracts.json"}); a.Kind != cli.Done || a.Result != "0 findings" {
+		t.Errorf("a gone file with findings: %+v", a)
+	}
+	if open, _ := Open(x); len(open) != 0 {
+		t.Errorf("open: %+v", open)
+	}
+}
