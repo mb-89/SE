@@ -248,8 +248,8 @@ func (m *memory) run(t *testing.T, c *Case, r Run) result {
 		p, text := fileStep(r.File, "", "")
 		m.home[p] = text
 		return result{}
-	case r.Shell != "":
-		t.Fatalf("a shell run step needs real mode: mark the case real_only")
+	case r.Shell != "" || r.Dir != "":
+		t.Fatalf("a shell run step or a cmd in a folder needs real mode: mark the case real_only")
 	case r.File != nil && deletes(r.File):
 		p, _ := fileStep(r.File, "/fake/se", "/fake/home")
 		m.files.Delete(p)

@@ -94,7 +94,10 @@ func runSuite(module, test string, real bool) result {
 		return result{exit: 1, stderr: err.Error()}
 	}
 	name := suiteName(test)
-	if !strings.HasPrefix(test, "Test") {
+	switch {
+	case test == "all": // every case of the shared suite: TestFake in memory, TestReal in real mode (E10.b1)
+		name = map[bool]string{false: "TestFake", true: "TestReal"}[real]
+	case !strings.HasPrefix(test, "Test"):
 		name = map[bool]string{false: "TestFake/", true: "TestReal/"}[real] + name
 	}
 	c, ok := res[name]

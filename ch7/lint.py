@@ -17,7 +17,7 @@ from units import ROOT, cases
 
 WANT_KEYS = {'exit', 'stdout_contains', 'stderr_contains', 'stdout_not_contains', 'stderr_not_contains',
              'transcript_contains', 'files', 'git_log_contains', 'refs', 'branch_log', 'tags', 'remote', 'head',
-             'unchanged', 'remedy', 'result', 'error', 'within', 'stdout_starts'}
+             'unchanged', 'remedy', 'result', 'error', 'within', 'stdout_starts', 'stdout_ends'}
 
 
 def agent_run(r):
