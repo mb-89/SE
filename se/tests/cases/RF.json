@@ -2148,7 +2148,8 @@
   "serves": [
    "F22.v",
    "C31.u5",
-   "C09.u1"
+   "C09.u1",
+   "E9.b2"
   ],
   "claims": [
    "F22: the retro lists the RAID entries whose condition came true, running each condition that has code"
@@ -2232,7 +2233,8 @@
   "serves": [
    "F22.v",
    "C31.u5",
-   "C37.u4"
+   "C37.u4",
+   "E9.b2"
   ],
   "claims": [
    "F22: the retro removes leftover branches of work that was pushed to dev"

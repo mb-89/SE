@@ -151,7 +151,7 @@
  {
   "id": "C25.u2",
   "source": "C25 use 2",
-  "text": "`se` cannot run in a hook (missing, crashed, timed out) -> the hook script lets the call pass and prints a critical notice; only a push to dev and a push to release refuse while SE is down (fail closed there only). The hook scripts are `hooks/` of the installation and run the installed `bin/se` (C01; CR-13 #404)",
+  "text": "`se` cannot run in a hook (missing, crashed, timed out) -> the installed hook script (`hooks/pre.sh`) lets the call pass, exit 0, and prints on stdout \"critical: SE is not running (<cause>); remedy: RUNME setup repair\"; only a push to dev and a push to release refuse while SE is down (fail closed there only): the project's git pre-push hook, which `se new` writes and the session start writes where it is missing, refuses a push of the dev or the release branch while `se` cannot run: \"SE is not running; remedy: RUNME setup repair\" (CR-13 #503). The hook scripts run the installed `bin/se` (C01; CR-13 #404)",
   "serves": [
    "C25.u2"
   ],
@@ -200,12 +200,12 @@
    ]
   },
   "status": "ready",
-  "note": "CR-13 #404: the hook scripts in {install}/hooks/ run {install}/bin/se; here it crashes (exit 1). The real harness runs the hook script: release suite."
+  "note": "CR-13 #404 and #503: the hook script {install}/hooks/pre.sh runs {install}/bin/se; here it crashes (exit 1). The real harness runs the hook script: release suite."
  },
  {
   "id": "C25.u2b",
   "source": "C25 use 2",
-  "text": "`se` cannot run in a hook (missing, crashed, timed out) -> the hook script lets the call pass and prints a critical notice; only a push to dev and a push to release refuse while SE is down (fail closed there only). The hook scripts are `hooks/` of the installation and run the installed `bin/se` (C01; CR-13 #404)",
+  "text": "`se` cannot run in a hook (missing, crashed, timed out) -> the installed hook script (`hooks/pre.sh`) lets the call pass, exit 0, and prints on stdout \"critical: SE is not running (<cause>); remedy: RUNME setup repair\"; only a push to dev and a push to release refuse while SE is down (fail closed there only): the project's git pre-push hook, which `se new` writes and the session start writes where it is missing, refuses a push of the dev or the release branch while `se` cannot run: \"SE is not running; remedy: RUNME setup repair\" (CR-13 #503). The hook scripts run the installed `bin/se` (C01; CR-13 #404)",
   "serves": [
    "C25.u2"
   ],
@@ -235,6 +235,14 @@
      "cmd": "RUNME setup install"
     },
     {
+     "hook": "SessionStart",
+     "event": {
+      "session_id": "c1",
+      "hook_event_name": "SessionStart",
+      "source": "startup"
+     }
+    },
+    {
      "file": {
       "path": "{install}/bin/se",
       "text": "#!/bin/sh\nexit 1\n"
@@ -258,7 +266,7 @@
    ]
   },
   "status": "ready",
-  "note": "Release suite. The hook script refuses the push itself, because se cannot check it."
+  "note": "Release suite. The session start writes the project's pre-push hook (CR-13 #503); while se cannot run, it refuses the push of the dev branch."
  },
  {
   "id": "C25.u3",

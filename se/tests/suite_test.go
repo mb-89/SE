@@ -25,6 +25,7 @@ import (
 // suiteDirs maps a module of C29's shell block lists (checks/<module>.toml) to its package.
 var suiteDirs = map[string]string{
 	"files": "files", "git": "git", "programs": "programs", "harness": "harness", "clock": "clock", "os": "osdoor",
+	"cli": "../cli", // the answer form of C43 (its stand-in answer), not an I/O module
 }
 
 type suiteCase struct {

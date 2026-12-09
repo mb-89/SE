@@ -620,7 +620,7 @@
   "text": "Test with a slow operation",
   "serves": [
    "Q15.v",
-   "C43.u7"
+   "C43.u8"
   ],
   "claims": [
    "Q15.v: an operation that takes longer than 1 second (a slow test of 65 s) reports its progress at least once a minute"

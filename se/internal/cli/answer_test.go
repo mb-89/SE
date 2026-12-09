@@ -33,3 +33,12 @@ func TestNear(t *testing.T) {
 		}
 	}
 }
+
+// C43 use 7: the stand-in before the build answers "se: not implemented: <command>", exit 3 (chapter 7).
+func TestStub(t *testing.T) {
+	var out, errb strings.Builder
+	code := Stub().Write("push dev", &out, &errb)
+	if code != 3 || out.String() != "" || errb.String() != "se: not implemented: push dev\n" {
+		t.Fatalf("exit %d, stdout %q, stderr %q", code, out.String(), errb.String())
+	}
+}

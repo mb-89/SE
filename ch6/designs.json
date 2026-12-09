@@ -459,7 +459,7 @@
     "Does not write findings directly (reports through C05)"
    ],
    "behaviour": [
-    "a language with no selector -> none of its tests run at a push to dev; a warning names it; the release suite runs them (C19, R4)",
+    "a language with no selector -> none of its tests run at a push to dev; a warning names it; the release suite runs them, or, where the language has no runner either (C38), reports se-007 and gives no push and no tag (C19, C32, R4; CR-13 #504)",
     "`se test --suite os --background` -> the OS door's suite against the real operating system, no agent turns; se-009 info on a pass, a warning naming each failed case (C19, F40)"
    ],
    "covers": {
