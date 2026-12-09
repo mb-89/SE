@@ -58,11 +58,32 @@
   ],
   "kind": "api",
   "wave": 5,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "manual",
-  "note": "Runner gap: gates() answers a list, and want.result checks only the fields of an object (as C19.u3). Once the runner checks a list, the case is a model with two gate steps G1 and G2 and one other step, and the answer [\"G1\", \"G2\"]."
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "process/model.toml",
+     "text": "format = \"process/1\"\n\n[[step]]\nid = \"G1\"\nname = \"Gate one\"\ninputs = []\nowns = [\"g/one.md\"]\ngate = true\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"S1\"\nname = \"Other step\"\ninputs = []\nowns = [\"s/one.md\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"G2\"\nname = \"Gate two\"\ninputs = []\nowns = [\"g/two.md\"]\ngate = true\nrepeatable = false\nrenamed_from = []\n"
+    }
+   },
+   {
+    "commit": "process model"
+   }
+  ],
+  "run": {
+   "call": "E2.gates",
+   "args": {}
+  },
+  "want": {
+   "result": [
+    "G1",
+    "G2"
+   ]
+  },
+  "status": "ready",
+  "note": "Written after the runner learned to check a list answer (wave 5 gate preparation)."
  },
  {
   "id": "C42.u3",
