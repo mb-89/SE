@@ -176,8 +176,9 @@ type Harness interface {
 	// Folders gives the folders where the harness keeps its own files under env (Claude Code: its config folder
 	// and ~/.claude); the guard lets the agent write there (C29, CR-7 G3).
 	Folders(env map[string]string) []string
-	// Version gives the version of the harness that runs SE under env, or "" when the harness does not say (C25).
-	Version(env map[string]string) string
+	// Version gives the version of the harness that runs the chat, from the chat's transcript (at: the transcript a
+	// hook event named, or ""), or "" when the harness does not say (C25, CR-7 G6).
+	Version(chat, at string) string
 }
 
 // Clock (C40).

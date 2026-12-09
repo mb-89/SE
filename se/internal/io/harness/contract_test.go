@@ -136,13 +136,18 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 			}
 		}
 	})
-	t.Run("version: the Claude Code version its hooks get, else none", func(t *testing.T) {
-		h := make(t).h
-		if v := h.Version(map[string]string{"CLAUDE_CODE_VERSION": "2.1.3"}); v != "2.1.3" {
+	t.Run("version: the version field of the chat's transcript entries, else none (CR-7 G6)", func(t *testing.T) {
+		r := make(t)
+		r.transcript("c1", []string{`{"type":"summary"}`, `{"type":"user","version":"2.1.33"}`, `{"type":"assistant","version":"2.1.34"}`})
+		r.transcript("c2", []string{`{"type":"user"}`})
+		if v := r.h.Version("c1", ""); v != "2.1.34" {
 			t.Fatalf("got %q", v)
 		}
-		if v := h.Version(nil); v != "" {
-			t.Fatalf("unset: %q", v)
+		if v := r.h.Version("c2", ""); v != "" {
+			t.Fatalf("no version field: %q", v)
+		}
+		if v := r.h.Version("c3", ""); v != "" {
+			t.Fatalf("no transcript: %q", v)
 		}
 	})
 	t.Run("folders: the harness's own folders, Claude Code's config folder and ~/.claude (CR-7 G3)", func(t *testing.T) {

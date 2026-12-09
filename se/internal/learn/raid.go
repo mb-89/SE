@@ -3,8 +3,10 @@ package learn
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"se/internal/api"
 	"se/internal/cli"
@@ -15,6 +17,9 @@ const (
 	raidPath   = "docs/raid.md" // the RAID register (C09)
 	raidFormat = "raid/1"       // C41
 	raidUsage  = `se raid add <risk|assumption|issue|dependency> "<entry>" [--p 1-5 --i 1-5] [--tripwire "<sign>"] [--fallback "<plan>"] [--source "<where>"]`
+	closeUsage = `se raid close <id> --reason "<why>"`
+	// closedHead heads the list of closed entries below the table: "- R46 closed 2026-12-09 by person: <why>".
+	closedHead = "## Closed"
 	// highImpact: a risk of this impact or more needs a tripwire (C09 error 1) and is a high risk for a release.
 	highImpact = 4
 )
@@ -51,15 +56,18 @@ func Raid(x sio.IO, args []string, project bool) cli.Answer {
 	if !project {
 		return cli.Refuse("foreign project: SE keeps no RAID register here", "se new <name> starts an SE project")
 	}
+	if len(args) > 0 && args[0] == "close" {
+		return closeRaid(x, args[1:])
+	}
 	if len(args) == 0 || args[0] != "add" {
-		return cli.Refuse("se raid knows add only", raidUsage)
+		return cli.Refuse("se raid knows add and close", raidUsage+"; "+closeUsage)
 	}
 	e, a := parseRaid(x, args[1:])
 	if a.Kind != cli.Done {
 		return a
 	}
 	err := x.Files.Update(raidPath, owner, func(old []byte) ([]byte, error) {
-		rows, err := readRaid(old)
+		rows, _, err := readRaid(old)
 		if err != nil {
 			return nil, err
 		}
@@ -74,7 +82,7 @@ func Raid(x sio.IO, args []string, project bool) cli.Answer {
 			old = []byte("---\nformat: " + raidFormat + "\n---\n\n# RAID register\n\n" + columns().row() + "\n" +
 				strings.Repeat("|---", len(e)) + "|\n")
 		}
-		return append(old, e.row()+"\n"...), nil
+		return insertRow(old, e.row()), nil
 	})
 	if cause, remedy, ok := api.AsRefusal(err); ok {
 		return cli.Refuse(cause, remedy)
@@ -135,12 +143,80 @@ func parseRaid(x sio.IO, args []string) (entry, cli.Answer) {
 		}
 	}
 	if e[7] == "" {
-		e[7] = "person"
-		if c := x.Harness.Caller(x.Env); c.Chat != "" {
-			e[7] = "chat " + c.Chat
-		}
+		e[7] = source(x)
 	}
 	return e, cli.Result("")
+}
+
+// source names the caller: its chat, else the person.
+func source(x sio.IO) string {
+	if c := x.Harness.Caller(x.Env); c.Chat != "" {
+		return "chat " + c.Chat
+	}
+	return "person"
+}
+
+// insertRow puts the row after the last line of the table, so a list of closed entries below it stays below.
+func insertRow(b []byte, row string) []byte {
+	lines := strings.SplitAfter(string(b), "\n")
+	at := len(lines)
+	for i := len(lines) - 1; i >= 0; i-- {
+		if len(cellsOf(lines[i])) == len(entry{}) {
+			at = i + 1
+			break
+		}
+	}
+	if at == len(lines) && !strings.HasSuffix(string(b), "\n") {
+		row = "\n" + row
+	}
+	return []byte(strings.Join(lines[:at], "") + row + "\n" + strings.Join(lines[at:], ""))
+}
+
+// closeRaid is `se raid close <id> --reason "<why>"` (C09 error 2): the entry is closed, with the date, the caller
+// and the reason in the list of closed entries below the table. A closed risk is no longer a high risk.
+func closeRaid(x sio.IO, args []string) cli.Answer {
+	if len(args) != 3 || args[1] != "--reason" || strings.TrimSpace(args[2]) == "" {
+		return cli.Refuse("se raid close takes an id and a reason", closeUsage)
+	}
+	id, why := args[0], strings.Join(strings.Fields(args[2]), " ")
+	var refusal cli.Answer
+	err := x.Files.Update(raidPath, owner, func(old []byte) ([]byte, error) {
+		rows, closed, err := readRaid(old)
+		if err != nil {
+			return nil, err
+		}
+		ids := make([]string, len(rows))
+		for i, r := range rows {
+			ids[i] = r[0]
+		}
+		switch {
+		case !slices.Contains(ids, id) && len(ids) == 0:
+			refusal = cli.Refuse("no entry "+id+" in "+raidPath, "add it with se raid add")
+			return nil, nil
+		case !slices.Contains(ids, id):
+			refusal = cli.Refuse("no entry "+id+" in "+raidPath, "use "+strings.Join(cli.Closest(id, ids), " or "))
+			return nil, nil
+		case closed[id]:
+			refusal = cli.Refuse(id+" is closed already", "nothing to do")
+			return nil, nil
+		}
+		s := strings.TrimRight(string(old), "\n") + "\n"
+		if !slices.Contains(strings.Split(s, "\n"), closedHead) {
+			s += "\n" + closedHead + "\n\n"
+		}
+		line := fmt.Sprintf("- %s closed %s by %s: %s\n", id, x.Clock.Now().UTC().Format(time.DateOnly), source(x), why)
+		return []byte(s + line), nil
+	})
+	if cause, remedy, ok := api.AsRefusal(err); ok {
+		return cli.Refuse(cause, remedy)
+	}
+	if err != nil {
+		return cli.Fail("cannot close "+id+" in "+raidPath+" ("+err.Error()+")", "check "+raidPath+", then se raid close again")
+	}
+	if refusal.Kind == cli.Refusal {
+		return refusal
+	}
+	return cli.Result(id + " closed")
 }
 
 // row is the entry as one Markdown table row; a "|" in a cell is escaped.
@@ -152,11 +228,11 @@ func (e entry) row() string {
 	return "| " + strings.Join(out, " | ") + " |"
 }
 
-// readRaid reads the register (raid/1): the format line of its front matter, then the rows of its table. No
-// register: no rows.
-func readRaid(b []byte) ([]entry, error) {
+// readRaid reads the register (raid/1): the format line of its front matter, the rows of its table and the ids in
+// the list of closed entries. No register: no rows.
+func readRaid(b []byte) ([]entry, map[string]bool, error) {
 	if b == nil {
-		return nil, nil
+		return nil, nil, nil
 	}
 	lines := strings.Split(string(b), "\n")
 	format := ""
@@ -171,17 +247,24 @@ func readRaid(b []byte) ([]entry, error) {
 		}
 	}
 	if err := api.Format(raidPath, format, raidFormat); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	var rows []entry
+	closed, inClosed := map[string]bool{}, false
 	for _, l := range lines {
+		if strings.HasPrefix(l, "## ") {
+			inClosed = strings.TrimSpace(l) == closedHead
+		}
+		if f := strings.Fields(l); inClosed && len(f) > 2 && f[0] == "-" && f[2] == "closed" {
+			closed[f[1]] = true
+		}
 		cells := cellsOf(l)
 		if len(cells) != len(entry{}) || cells[0] == "id" || strings.HasPrefix(cells[0], "-") {
 			continue
 		}
 		rows = append(rows, entry(cells))
 	}
-	return rows, nil
+	return rows, closed, nil
 }
 
 // cellsOf gives the cells of a Markdown table row, or none for another line. "\|" is a "|" in a cell.
@@ -208,7 +291,7 @@ func cellsOf(l string) []string {
 }
 
 // HighRisks gives the open high risks of the RAID register (C09) for the release report (E8): each risk with
-// impact 4 or more, as "R3 <entry> (P2 I4; tripwire: <sign>)". No register: none.
+// impact 4 or more that is not closed, as "R3 <entry> (P2 I4; tripwire: <sign>)". No register: none.
 func HighRisks(f sio.Files) ([]string, error) {
 	b, err := f.Read(raidPath)
 	switch {
@@ -217,13 +300,13 @@ func HighRisks(f sio.Files) ([]string, error) {
 	case err != nil:
 		return nil, err
 	}
-	rows, err := readRaid(b)
+	rows, closed, err := readRaid(b)
 	if err != nil {
 		return nil, err
 	}
 	var high []string
 	for _, r := range rows {
-		if r[1] == "risk" && r.impact() >= highImpact {
+		if r[1] == "risk" && r.impact() >= highImpact && !closed[r[0]] {
 			high = append(high, fmt.Sprintf("%s %s (P%s I%s; tripwire: %s)", r[0], r[2], r[3], r[4], r[5]))
 		}
 	}

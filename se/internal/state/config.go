@@ -246,7 +246,7 @@ func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 	in := Read(x, schema, ev.Chat)
 	var found []api.Finding
 	if mode == "SE" {
-		v := x.Harness.Version(x.Env)
+		v := x.Harness.Version(ev.Chat, ev.Transcript)
 		if v == "" {
 			v = "unknown"
 		}
