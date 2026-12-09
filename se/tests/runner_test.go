@@ -325,10 +325,10 @@ func load(t *testing.T) []Case {
 // tally keeps the lists the run reports.
 type tally struct {
 	passed, notYet, realOnly, memOnly, refOnly, todo, suite, right, early, defaultExit []string
-	failed, cannotFail                                                        []string
-	wrongNA                                                                   int
-	wrong                                                                     map[string]string
-	judged                                                                    []judgedResult
+	failed, cannotFail                                                                 []string
+	wrongNA                                                                            int
+	wrong                                                                              map[string]string
+	judged                                                                             []judgedResult
 }
 
 func (l *tally) add(list *[]string, id string) { *list = append(*list, id) }
