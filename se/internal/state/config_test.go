@@ -2,6 +2,7 @@ package state
 
 import (
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -37,18 +38,18 @@ func project(t *testing.T, branch string) (sio.IO, *files.Fake, *git.Fake) {
 	return sio.IO{Files: tree, Git: g, Clock: clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)), Harness: harness.NewFake(nil), Env: map[string]string{}}, tree, g
 }
 
-// C04 error 5 and C37 use 6 (CR-5 D1, D2): a project set on an se.toml changed by hand starts from HEAD's se.toml,
-// names the dropped change, and commits se.toml alone.
+// C04 use 6, C37 use 6 (CR-5 D1): a project set on an se.toml changed by hand keeps the hand edit (it applies at
+// the next read) and commits se.toml alone.
 func TestSetProjectAfterHandEdit(t *testing.T) {
 	x, tree, g := project(t, "work")
 	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\nrule.doc-003.on = false\nlearn.x = 3\n"))
 	_ = tree.Seed("notes/wip.md", []byte("wip\n"))
 	a := config(x, schema, "", "cli", "se config set", []string{"set", "rule.tst-002.level", "warning", "--project", "--reason", "r"})
-	if a.Kind != cli.Done || len(a.Warnings) != 1 || !strings.Contains(a.Warnings[0].Cause, "learn.x = 3") {
+	if a.Kind != cli.Done || len(a.Warnings) != 0 {
 		t.Fatalf("got %+v", a)
 	}
 	b, _ := tree.Read("se.toml")
-	if s := string(b); !strings.Contains(s, "rule.doc-003.on = false") || !strings.Contains(s, "rule.tst-002.level") || strings.Contains(s, "learn.x") {
+	if s := string(b); !strings.Contains(s, "rule.doc-003.on = false") || !strings.Contains(s, "rule.tst-002.level") || !strings.Contains(s, "learn.x") {
 		t.Fatalf("se.toml is %q", s)
 	}
 	l, _ := g.Log("HEAD")
@@ -110,7 +111,7 @@ func TestStartSaysModeAndState(t *testing.T) {
 	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\n"))
 	x.Env = map[string]string{"CLAUDE_ENV_FILE": "/harness/env/c1.sh"}
 	a := Start(x, schema, sio.Event{Chat: "c1", Dialect: "claude"})
-	if a.Kind != cli.Done || a.Result != "SE "+Version+", a systematic engineering agent. Docs: "+docs+"\nmode: SE\nno steps done; next: kickoff" || len(a.Warnings) > 0 {
+	if a.Kind != cli.Done || a.Result != "SE "+Version+", a systematic engineering agent. Docs: "+docs+"\nmode: SE\nno steps done; out of date: kickoff, 6.1-6.3; next: kickoff" || len(a.Warnings) > 0 {
 		t.Fatalf("got %+v", a)
 	}
 }
@@ -334,5 +335,37 @@ func TestConfigNamesTheWrongWord(t *testing.T) {
 	a := Start(x, schema, sio.Event{Chat: "c1", Dialect: "claude"})
 	if len(a.Warnings) != 1 || a.Warnings[0] != (cli.Note{Cause: "CLAUDE_ENV_FILE is not set, so SE counts the agent's shell calls as the person's", Remedy: "start the chat again"}) {
 		t.Errorf("no env file: %+v", a.Warnings)
+	}
+}
+
+// C04 error 4 (A14): with no chat file the chat layer is rebuilt from the person's /se-config commands in the chat's
+// transcript, in order; a refused command, a project set and the agent's words count for nothing. A later set
+// keeps what was rebuilt.
+func TestChatLayerFromTheTranscript(t *testing.T) {
+	x, tree, _ := project(t, "work")
+	user := func(text string) string {
+		return `{"type":"user","sessionId":"c1","message":{"role":"user","content":` + strconv.Quote(text) + `}}`
+	}
+	x.Harness.(*harness.Fake).Chats["c1"] = []string{
+		user("/se-config set rule.tst-002.level warning"),
+		user("/se-config set learn.retro_every 7"),
+		user("/se-config reset learn.retro_every"),
+		user("/se-config set learn.retro_every many"),
+		user("/se-config set rule.doc-003.on true --project --reason r"),
+		`{"type":"assistant","message":{"role":"assistant","content":"/se-config set rule.tst-002.level info"}}`,
+		user("<command-name>/se-config</command-name>\n<command-args>set learn.retro_every 9</command-args>"),
+	}
+	in := Read(x, schema, "c1")
+	for key, want := range map[string]Value{"rule.tst-002.level": {"warning", "chat"}, "learn.retro_every": {9, "chat"},
+		"rule.doc-003.on": {false, "project"}} {
+		if v, err := in.Get(key); err != nil || v != want {
+			t.Errorf("%s: %+v %v", key, v, err)
+		}
+	}
+	if a := config(x, schema, "c1", "prompt", "/se-config set", []string{"set", "rule.tst-002.level", "info"}); a.Kind != cli.Done {
+		t.Fatalf("set: %+v", a)
+	}
+	if b, _ := tree.Read(".se/sessions/c1.toml"); !strings.Contains(string(b), "learn.retro_every = 9") {
+		t.Fatalf("chat file: %s", b)
 	}
 }
