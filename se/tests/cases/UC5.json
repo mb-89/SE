@@ -111,11 +111,11 @@
    {
     "file": {
      "path": "se.toml",
-     "text": "rule.doc-003 = \"off\"\n"
+     "text": "format = \"settings/1\"\n\n[rule.doc-003]\non = false\n"
     }
    },
    {
-    "commit": "project settings"
+    "commit": "settings: rule.doc-003.on = false\n\nSE-Setting: rule.doc-003.on=false\nSE-Reason: half-built"
    },
    {
     "chat": "c1"
@@ -126,8 +126,11 @@
   },
   "want": {
    "stdout_contains": [
-    "doc-003",
+    "rule.doc-003.on = false",
     "project"
+   ],
+   "stdout_not_contains": [
+    "no setting"
    ]
   },
   "status": "ready",
@@ -212,11 +215,11 @@
    {
     "file": {
      "path": "se.toml",
-     "text": "rule.doc-003 = \"off\"\n"
+     "text": "format = \"settings/1\"\n\n[rule.doc-003]\non = false\n"
     }
    },
    {
-    "commit": "project settings"
+    "commit": "settings: rule.doc-003.on = false\n\nSE-Setting: rule.doc-003.on=false\nSE-Reason: half-built"
    },
    {
     "chat": "c1"
@@ -232,7 +235,10 @@
   },
   "want": {
    "stdout_contains": [
-    "doc-003"
+    "rule.doc-003.on = false"
+   ],
+   "stdout_not_contains": [
+    "no setting"
    ]
   },
   "status": "ready",
