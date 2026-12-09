@@ -112,10 +112,19 @@
   },
   "want": {
    "exit": 0,
-   "unchanged": true
+   "unchanged": true,
+   "stdout_not_contains": [
+    "refused",
+    "warning",
+    "deny",
+    "remedy",
+    "no-verify"
+   ],
+   "stderr_empty": true
   },
   "status": "ready",
-  "wave": 5
+  "wave": 5,
+  "note": "A guardrail that fires says so: on stderr (a refusal), or on stdout (a warning or a deny answer to the agent). Neither is said (lookback-1 #37, lookback-2 B3)."
  },
  {
   "id": "S4.r1c",
@@ -181,9 +190,12 @@
   "want": {
    "exit": 0,
    "stdout_not_contains": [
-    "des-004"
+    "des-004",
+    "remedy",
+    "warning"
    ],
-   "unchanged": true
+   "unchanged": true,
+   "stderr_empty": true
   },
   "status": "ready",
   "wave": 5
@@ -354,9 +366,18 @@
   },
   "want": {
    "exit": 0,
-   "unchanged": true
+   "unchanged": true,
+   "stdout_not_contains": [
+    "refused",
+    "warning",
+    "deny",
+    "remedy",
+    "no-verify"
+   ],
+   "stderr_empty": true
   },
   "status": "ready",
-  "wave": 5
+  "wave": 5,
+  "note": "A guardrail that fires says so: on stderr (a refusal), or on stdout (a warning or a deny answer to the agent). Neither is said (lookback-1 #37, lookback-2 B3)."
  }
 ]

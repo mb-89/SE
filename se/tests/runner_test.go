@@ -132,9 +132,9 @@ type world interface {
 // ref is a ref of the world: the commit it names, that commit's message, and its history.
 type ref struct {
 	id, msg string
-	log     string          // every message of its history, as git log --format=%B
-	ids     map[string]bool // every commit of its history
-	tree    map[string]bool // the paths of the files its commit holds (git ls-tree -r)
+	log     string            // every message of its history, as git log --format=%B
+	ids     map[string]bool   // every commit of its history
+	tree    map[string]string // the files its commit holds, path to text (git ls-tree -r, git cat-file)
 }
 
 // state is what a case can see of the world: taken before the run and after it.
@@ -772,13 +772,33 @@ func fakeStep(v any) (name, version string) {
 }
 
 // osStep reads an os setup step: the name of the operating system the OS door's fake plays (linux or windows), and
-// the package operations it is told to fail ("install vale", "remove vale") (C44 fake).
+// the package operations it is told to fail ("install vale", "remove vale") (C44 fake). "fail" is a list, or a map
+// from the operation to the output the package manager gives when it fails (osFailOutput).
 func osStep(v any) (name string, fail []string) {
 	if s, ok := v.(string); ok {
 		return s, nil
 	}
 	m, _ := v.(map[string]any)
+	if fm, ok := m["fail"].(map[string]any); ok {
+		for op := range fm {
+			fail = append(fail, op)
+		}
+		sort.Strings(fail)
+		return fmt.Sprint(m["name"]), fail
+	}
 	return fmt.Sprint(m["name"]), strs(m["fail"])
+}
+
+// osFailOutput reads the output each failing package operation of an os step gives: {"fail": {"install vale":
+// "E: Unable to locate package vale\n..."}} (C44 fake, C21.e3: SE reports its first meaningful line).
+func osFailOutput(v any) map[string]string {
+	m, _ := v.(map[string]any)
+	fm, _ := m["fail"].(map[string]any)
+	out := map[string]string{}
+	for op, text := range fm {
+		out[op] = fmt.Sprint(text)
+	}
+	return out
 }
 
 // osTakes reads the fake seconds each package operation of an os step takes on the fake clock (C44 fake, C43.u8):
@@ -919,8 +939,9 @@ func check(c Case, before, after *state, r result) []string {
 				}
 			}
 		case "commit_files":
-			// {"<ref>": ["path", ...]} or {"<ref>": {"path": true, "other": null}}: the commit the ref names holds
-			// (true, or listed) or does not hold (null) each file
+			// {"<ref>": ["path", ...]} or {"<ref>": {"path": true, "other": null, "third": "text"}}: the commit the
+			// ref names holds (true, or listed) or does not hold (null) each file; a text (or a list): the file
+			// there holds it
 			m, _ := v.(map[string]any)
 			for n, want := range m {
 				got, ok := after.find(n)
@@ -937,11 +958,14 @@ func check(c Case, before, after *state, r result) []string {
 					}
 				}
 				for p, w := range paths {
+					text, holds := got.tree[p]
 					switch {
-					case w == nil && got.tree[p]:
+					case w == nil && holds:
 						fails = append(fails, fmt.Sprintf("the commit of %s holds %s", n, p))
-					case w != nil && !got.tree[p]:
+					case w != nil && !holds:
 						fails = append(fails, fmt.Sprintf("the commit of %s does not hold %s", n, p))
+					case w != nil && w != true:
+						textsIn(&fails, fmt.Sprintf("%s in the commit of %s", p, n), text, strs(w))
 					}
 				}
 			}

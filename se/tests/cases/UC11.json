@@ -95,7 +95,10 @@
     "closed CR-1"
    ],
    "files": {
-    "docs/changes/CR-1.md": "state: closed"
+    "docs/changes/CR-1.md": [
+     "state: closed",
+     "not needed"
+    ]
    },
    "unchanged": [
     "docs/changes/CR-1.md",

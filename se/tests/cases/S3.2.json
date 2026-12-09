@@ -91,7 +91,11 @@
     "kept as change request CR-1 (enters at s2)"
    ],
    "files": {
-    "docs/changes/CR-1.md": "format: change/1"
+    "docs/changes/CR-1.md": [
+     "format: change/1",
+     "state: open",
+     "enters: s2"
+    ]
    },
    "unchanged": [
     "docs/changes",
@@ -436,8 +440,8 @@
   "want": {
    "exit": 0,
    "stdout_contains": [
-    "s3: F11",
-    "s6: C04"
+    "s3: F11 (rework)",
+    "s6: C04 (check)"
    ],
    "stdout_not_contains": [
     "F12"
@@ -448,7 +452,7 @@
    ]
   },
   "status": "ready",
-  "note": "Trace data and change/1: CR-13 #13. The rework of the suspects is the agent's work through the normal steps.",
+  "note": "Trace data and change/1: CR-13 #13. The rework of the suspects is the agent's work through the normal steps. F11 traces to the changed story itself: rework; C04 traces to F11: check (C34.u2 form, lookback-3 #34).",
   "wave": 5
  },
  {

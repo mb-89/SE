@@ -15,7 +15,8 @@
    "S2.r1: the session start names SE, so the person sees it is running (CR-13 #9)",
    "S1.r2: it shows where the documentation is",
    "S2.r1: it boots: the state follows (next: kickoff)",
-   "F2.v: the first message names SE and where its documentation is"
+   "F2.v: the first message names SE and where its documentation is",
+   "F2.v: the first message: the line that names SE comes first (C25.u1)"
   ],
   "level": "system",
   "reqs": [
@@ -47,7 +48,8 @@
    ],
    "unchanged": [
     ".se"
-   ]
+   ],
+   "stdout_starts": "SE "
   },
   "status": "ready",
   "wave": 5
@@ -247,6 +249,44 @@
   "wave": 5
  },
  {
+  "id": "S2.r2d",
+  "source": "S2.r2",
+  "text": "you: Describe your problem freely | SE: Loads only the guidance and tools the work needs, so the session is not filled with the rest. For something new, it creates a Git repository for the project",
+  "serves": [
+   "S2.r2",
+   "UC2.v1",
+   "E2.b14",
+   "F4.v"
+  ],
+  "claims": [
+   "S2.r2: for something new, SE creates a Git repository for the project: photos is a repository on its default branch"
+  ],
+  "level": "system",
+  "reqs": [
+   "F4"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "cli",
+  "setup": [],
+  "run": {
+   "cmd": "se new photos"
+  },
+  "want": {
+   "exit": 0,
+   "files": {
+    "photos/.git/HEAD": "ref: refs/heads/"
+   },
+   "unchanged": [
+    "photos"
+   ]
+  },
+  "status": "ready",
+  "note": "Real git: a repository holds .git/HEAD. The in-memory fake keeps no .git folder, so the case is real-mode only (lookback-1 #7).",
+  "real_only": true
+ },
+ {
   "id": "S2.r3",
   "source": "S2.r3",
   "text": "you: Answer its questions and make the decisions it asks for | SE: Guides you with its guidance and produces outputs, kept lean: no code or prose that no requirement needs. While you work, it warns where an output breaks a guardrail, but does not stop; work reaches the default branch only while no error is open",
@@ -283,7 +323,10 @@
   "want": {
    "exit": 0,
    "files": {
-    "docs/decisions/0001-store-photos-in-sqlite.md": "plain files"
+    "docs/decisions/0001-store-photos-in-sqlite.md": [
+     "* SQLite",
+     "* plain files"
+    ]
    },
    "unchanged": [
     "docs/decisions/0001-store-photos-in-sqlite.md",
@@ -291,7 +334,8 @@
    ]
   },
   "status": "ready",
-  "wave": 5
+  "wave": 5,
+  "note": "MADR 4.0 (C41) lists the considered options as a list (\"* <option>\"): both options are read (lookback-1 #40)."
  },
  {
   "id": "S2.r3b",
@@ -387,6 +431,9 @@
     "se_project": {}
    },
    {
+    "sh": "git init -q --bare .git/remote.git && git remote add origin .git/remote.git"
+   },
+   {
     "sh": "git checkout -q -b work"
    },
    {
@@ -410,10 +457,13 @@
    "remedy": "",
    "unchanged": [
     ".se"
-   ]
+   ],
+   "remote": {
+    "origin/main": null
+   }
   },
   "status": "ready",
-  "note": "The remedy is the finding's own; its text is not fixed, so only its presence is checked.",
+  "note": "The remedy is the finding's own; its text is not fixed, so only its presence is checked. The bare remote shows that the remote does not move (lookback-1 #26).",
   "wave": 5
  },
  {
@@ -487,7 +537,6 @@
   "text": "you: Answer its questions and make the decisions it asks for | SE: Guides you with its guidance and produces outputs, kept lean: no code or prose that no requirement needs. While you work, it warns where an output breaks a guardrail, but does not stop; work reaches the default branch only while no error is open",
   "serves": [
    "S2.r3",
-   "C30.u1",
    "F31.v"
   ],
   "claims": [
@@ -650,7 +699,8 @@
   ],
   "claims": [
    "S2.r5: at the end of a step its output is committed in the project's repository, so the person can stop",
-   "F5.v: the state is recorded at the end of every step: a session killed after the step loses nothing on this machine"
+   "F5.v: the state is recorded at the end of every step: a session killed after the step loses nothing on this machine",
+   "S2.r5: the commit holds the step's output a.md, not only its trailer"
   ],
   "level": "system",
   "reqs": [
@@ -697,7 +747,12 @@
     "refs/heads/work",
     "HEAD",
     ".se"
-   ]
+   ],
+   "commit_files": {
+    "work": [
+     "a.md"
+    ]
+   }
   },
   "status": "ready",
   "wave": 5
@@ -758,7 +813,12 @@
     "refs/heads/work",
     "HEAD",
     ".se"
-   ]
+   ],
+   "commit_files": {
+    "work": [
+     "docs/handover.md"
+    ]
+   }
   },
   "status": "ready",
   "wave": 5

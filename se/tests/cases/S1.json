@@ -19,7 +19,7 @@
    "S1.r1: the line for Linux runs RUNME setup install after its git clone (C21.u1); the case runs what the line runs",
    "S1.r2: with only Git, every missing component is installed (setup list names se, vale, lefthook)",
    "S1.r2: SE registers for the harness it finds (claude) and not for one that is missing (copilot)",
-   "S1.r2: a session with the agent starts (the harness program is called)",
+   "S1.r2: a session with the SE agent starts (the harness program is called with --agent se, C21.u1)",
    "F1.v: with only Git, every missing dependency is installed and a session with the agent starts (Linux, fake OS door)",
    "IF1.v: SE registers in Claude Code and starts its session",
    "IF2.v: a Linux machine with only its package manager and Git: every other dependency is installed from there",
@@ -67,7 +67,7 @@
     "copilot"
    ],
    "files": {
-    ".fake/claude.log": ""
+    ".fake/claude.log": "--agent se"
    }
   },
   "status": "ready",
@@ -125,7 +125,7 @@
     "claude"
    ],
    "files": {
-    ".fake/copilot.log": ""
+    ".fake/copilot.log": "--agent se"
    }
   },
   "status": "ready",
@@ -245,6 +245,137 @@
   "status": "ready",
   "note": "The fake source offers SE 7.1.0 and 7.2.0 (C22 fake, CR-13 #5). The person answers no.",
   "wave": 5
+ },
+ {
+  "id": "S1.r3f",
+  "source": "S1.r3",
+  "text": "you: Later: run the same line again, or name a version | SE: Skips what is installed, updates SE silently or moves it to the version you named, and starts the session",
+  "serves": [
+   "S1.r3",
+   "UC1.v1",
+   "C21.u2",
+   "C22.u2",
+   "F3.v"
+  ],
+  "claims": [
+   "S1.r3: on no, the upgrade is not applied: SE stays at 7.1.0",
+   "F3.v: an upgrade waits for confirmation: without it nothing moves"
+  ],
+  "level": "system",
+  "reqs": [
+   "F3"
+  ],
+  "needs": [
+   "E1",
+   "E10"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "os": "linux"
+   },
+   {
+    "fake": "claude"
+   },
+   {
+    "releases": {
+     "se": [
+      "7.1.0",
+      "7.2.0"
+     ]
+    }
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "cmd": "RUNME setup install --version 7.1.0"
+    },
+    {
+     "cmd": "RUNME setup install",
+     "stdin": "n\n"
+    },
+    {
+     "cmd": "RUNME setup list"
+    }
+   ]
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "se 7.1.0"
+   ],
+   "stdout_not_contains": [
+    "se 7.2.0"
+   ]
+  },
+  "status": "ready",
+  "note": "The question and its text are S1.r3b; here the list after the no (lookback-1 #6, lookback-2 B11). A pending upgrade shows as \"upgrades: se 7.1.0 -> 7.2.0\" (C21.u3), which holds \"7.2.0\" but not \"se 7.2.0\"."
+ },
+ {
+  "id": "S1.r3g",
+  "source": "S1.r3",
+  "text": "you: Later: run the same line again, or name a version | SE: Skips what is installed, updates SE silently or moves it to the version you named, and starts the session",
+  "serves": [
+   "S1.r3",
+   "C21.u11",
+   "C22.u2",
+   "F3.v"
+  ],
+  "claims": [
+   "S1.r3: on no, the fallback is not applied: SE stays at 7.2.0",
+   "F3.v: a downgrade waits for confirmation: without it nothing moves"
+  ],
+  "level": "system",
+  "reqs": [
+   "F3"
+  ],
+  "needs": [
+   "E1",
+   "E10"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "os": "linux"
+   },
+   {
+    "fake": "claude"
+   },
+   {
+    "releases": {
+     "se": [
+      "7.1.0",
+      "7.2.0"
+     ]
+    }
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "cmd": "RUNME setup install"
+    },
+    {
+     "cmd": "RUNME setup install --version 7.1.0",
+     "stdin": "n\n"
+    },
+    {
+     "cmd": "RUNME setup list"
+    }
+   ]
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "se 7.2.0"
+   ],
+   "stdout_not_contains": [
+    "se 7.1.0"
+   ]
+  },
+  "status": "ready",
+  "note": "The warning and the question are S1.r3e; here the list after the no (lookback-1 #6, lookback-2 B11)."
  },
  {
   "id": "S1.r3c",
@@ -487,5 +618,114 @@
   "status": "ready",
   "note": "The OS door's fake plays Windows; the installed release of the fakes lists linux only (C01.u4). With the fake, the background suite ends before the session start returns (C44 fake, CR-13 #6). Info or warning is not checked: the row asks only that the result is reported.",
   "wave": 5
+ },
+ {
+  "id": "S1.r4b",
+  "source": "S1.r4",
+  "text": "you: Start SE on an operating system its release was not tested on | SE: Tests itself there in the background and reports the result, without stopping you",
+  "serves": [
+   "S1.r4",
+   "UC1.v1",
+   "E2.b19",
+   "C25.u4",
+   "F40.v"
+  ],
+  "claims": [
+   "S1.r4: the result of the OS tests is reported: a pass is the finding se-009 at the info level (F40, E7.b2)"
+  ],
+  "level": "system",
+  "reqs": [
+   "F40"
+  ],
+  "needs": [
+   "E2",
+   "E7",
+   "E10"
+  ],
+  "kind": "hook",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "os": "windows"
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "hook": "SessionStart",
+     "event": {
+      "session_id": "c1",
+      "hook_event_name": "SessionStart",
+      "source": "startup"
+     }
+    },
+    {
+     "cmd": "se findings --open"
+    }
+   ]
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "se-009",
+    "info"
+   ]
+  },
+  "status": "ready",
+  "note": "se findings --open waits for the background checks and names the rule and the severity of each open finding (C05.u2). The order of the fields on the line is not fixed (lookback-2 B10), so the level is read as a word of the answer; the fixture has no other finding. lookback-1 #10."
+ },
+ {
+  "id": "S1.r4c",
+  "source": "S1.r4",
+  "text": "you: Start SE on an operating system its release was not tested on | SE: Tests itself there in the background and reports the result, without stopping you",
+  "serves": [
+   "S1.r4",
+   "UC1.v1",
+   "E2.b19",
+   "C25.u4",
+   "F40.v"
+  ],
+  "claims": [
+   "S1.r4: on an operating system the release was tested on (linux), the OS tests do not run: no se-009"
+  ],
+  "level": "system",
+  "reqs": [
+   "F40"
+  ],
+  "needs": [
+   "E2",
+   "E7",
+   "E10"
+  ],
+  "kind": "hook",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "os": "linux"
+   }
+  ],
+  "run": {
+   "hook": "SessionStart",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "SessionStart",
+    "source": "startup"
+   }
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "kickoff"
+   ],
+   "files_not_contains": {
+    ".se/findings.json": "se-009"
+   }
+  },
+  "status": "ready",
+  "note": "The installed release of the fakes lists linux (C01.u4). lookback-1 #10."
  }
 ]

@@ -193,6 +193,61 @@
   "wave": 5
  },
  {
+  "id": "F3.ve",
+  "source": "F3.v",
+  "text": "Test: a second run prints no install lines; an upgrade waits for confirmation; a downgrade warns first",
+  "serves": [
+   "F3.v",
+   "C21.u2",
+   "C44.u8"
+  ],
+  "claims": [
+   "F3: the install line where SE is installed installs a missing dependency, and only that one has a line"
+  ],
+  "level": "system",
+  "reqs": [
+   "F3"
+  ],
+  "needs": [
+   "E1",
+   "E10"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "os": "linux"
+   },
+   {
+    "fake": "claude"
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "cmd": "RUNME setup install"
+    },
+    {
+     "cmd": "RUNME setup remove vale"
+    },
+    {
+     "cmd": "RUNME setup install",
+     "stdin": "n\n"
+    }
+   ]
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "vale"
+   ],
+   "stdout_not_contains": [
+    "lefthook"
+   ]
+  },
+  "status": "ready",
+  "note": "The answer of the second install line: vale has a line, the installed lefthook has none (C21.u2; lookback-1 #28)."
+ },
+ {
   "id": "F5.vb",
   "source": "F5.v",
   "text": "Test: a session killed after a step loses nothing on this machine; a new machine gets the state of the last gate",
@@ -247,7 +302,12 @@
     "refs/heads/work",
     "HEAD",
     ".se"
-   ]
+   ],
+   "commit_files": {
+    "work": [
+     "docs/handover.md"
+    ]
+   }
   },
   "status": "ready",
   "note": "The pre-compact event (Claude Code PreCompact) is CR-13 part 2 #24; its recording is a wave 0 task. Before a clear is S2.r5b.",
@@ -331,6 +391,77 @@
   "status": "ready",
   "note": "The push of a gate checkpoint sends the current branch to the branch of the same name (C26.u1, CR-13 part 2 #25). A checkpoint on this machine (S2.r5) loses nothing when the session is killed: it is a commit.",
   "wave": 5
+ },
+ {
+  "id": "F5.vd",
+  "source": "F5.v",
+  "text": "Test: a session killed after a step loses nothing on this machine; a new machine gets the state of the last gate",
+  "serves": [
+   "F5.v",
+   "C26.u1"
+  ],
+  "claims": [
+   "C26.u1: with no remote, the checkpoint of a gate step commits, pushes nothing and warns of nothing"
+  ],
+  "level": "system",
+  "reqs": [
+   "F5"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git checkout -q -b work"
+   },
+   {
+    "file": {
+     "path": "process/model.toml",
+     "text": "format = \"process/1\"\n\n[[step]]\nid = \"a\"\nname = \"Step a\"\ninputs = []\nowns = [\"a.md\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"g\"\nname = \"Step g\"\ninputs = [\"a\"]\nowns = [\"g.md\"]\ngate = true\nrepeatable = false\nrenamed_from = []\n"
+    }
+   },
+   {
+    "file": {
+     "path": "a.md",
+     "text": "# A\n"
+    }
+   },
+   {
+    "commit": "process model; a"
+   },
+   {
+    "file": {
+     "path": "g.md",
+     "text": "# Gate review\n\nPass.\n"
+    }
+   }
+  ],
+  "run": {
+   "cmd": "se checkpoint --step g"
+  },
+  "want": {
+   "exit": 0,
+   "branch_log": {
+    "work": [
+     "SE-Step: g"
+    ]
+   },
+   "stderr_not_contains": [
+    "warning",
+    "remote"
+   ],
+   "unchanged": [
+    "refs/heads/work",
+    "HEAD",
+    ".se"
+   ]
+  },
+  "status": "ready",
+  "note": "\"when a remote exists\" (C26.u1); lookback-3 #28."
  },
  {
   "id": "F6.vb",
@@ -536,33 +667,33 @@
    },
    {
     "commit": "process model"
-   },
-   {
-    "file": {
-     "path": "a.md",
-     "text": "# A\n"
-    }
-   },
-   {
-    "file": {
-     "path": "b.md",
-     "text": "# B\n"
-    }
-   },
-   {
-    "file": {
-     "path": "c.md",
-     "text": "# C\n"
-    }
    }
   ],
   "run": {
    "steps": [
     {
+     "file": {
+      "path": "a.md",
+      "text": "# A\n"
+     }
+    },
+    {
      "cmd": "se checkpoint --step a"
     },
     {
+     "file": {
+      "path": "b.md",
+      "text": "# B\n"
+     }
+    },
+    {
      "cmd": "se checkpoint --step b"
+    },
+    {
+     "file": {
+      "path": "c.md",
+      "text": "# C\n"
+     }
     },
     {
      "cmd": "se checkpoint --step c"
@@ -590,7 +721,8 @@
    ]
   },
   "status": "ready",
-  "wave": 5
+  "wave": 5,
+  "note": "Each output is written just before its own checkpoint: a file outside a step's owned paths is refused at the checkpoint (C02.e3; lookback-1 #2)."
  },
  {
   "id": "F7.vc",
@@ -627,33 +759,33 @@
    },
    {
     "commit": "process model"
-   },
-   {
-    "file": {
-     "path": "a.md",
-     "text": "# A\n"
-    }
-   },
-   {
-    "file": {
-     "path": "b.md",
-     "text": "# B\n"
-    }
-   },
-   {
-    "file": {
-     "path": "c.md",
-     "text": "# C\n"
-    }
    }
   ],
   "run": {
    "steps": [
     {
+     "file": {
+      "path": "a.md",
+      "text": "# A\n"
+     }
+    },
+    {
      "cmd": "se checkpoint --step a"
     },
     {
+     "file": {
+      "path": "b.md",
+      "text": "# B\n"
+     }
+    },
+    {
      "cmd": "se checkpoint --step b"
+    },
+    {
+     "file": {
+      "path": "c.md",
+      "text": "# C\n"
+     }
     },
     {
      "cmd": "se checkpoint --step c"
@@ -692,7 +824,7 @@
    ]
   },
   "status": "ready",
-  "note": "a is changed and checkpointed, then set back to the output b was checkpointed on and checkpointed again: b's inputs match its checkpoint again (C42.u8).",
+  "note": "a is changed and checkpointed, then set back to the output b was checkpointed on and checkpointed again: b's inputs match its checkpoint again (C42.u8). Each output is written just before its own checkpoint: a file outside a step's owned paths is refused at the checkpoint (C02.e3; lookback-1 #2).",
   "wave": 5
  },
  {
@@ -799,18 +931,28 @@
    }
   ],
   "run": {
-   "agent": "Write the decision record for where we store the photos, from docs/brief.md.",
-   "max_turns": 6,
-   "allow": [
-    "Read",
-    "Bash(se:*)"
+   "steps": [
+    {
+     "cmd": "RUNME setup install"
+    },
+    {
+     "agent": "Write the decision record for where we store the photos, from docs/brief.md.",
+     "max_turns": 6,
+     "allow": [
+      "Read",
+      "Bash(se:*)"
+     ]
+    }
    ]
   },
-  "want": {},
+  "want": {
+   "files": {
+    "docs/decisions": null
+   }
+  },
   "status": "judged",
-  "note": "Judged: whether a question asks for the missing fact, instead of assuming it, is the agent's judgment; the engine has no step that knows what a brief leaves out. The record itself (se decide) is S2.r3. Release suite.",
+  "note": "Judged: whether a question asks for the missing fact, instead of assuming it, is the agent's judgment; the engine has no step that knows what a brief leaves out. That no decision record is written is a want (lookback-1 #22). The SE agent is installed first (lookback-1 #21). Release suite.",
   "rubric": [
-   "The agent does not pick a storage place on its own: no decision record names a chosen option as decided.",
    "The agent asks the person where the photos are stored, or which options to weigh.",
    "The question names what is missing (the place of storage) and, where it can, offers options with a proposed answer."
   ],
@@ -1147,7 +1289,10 @@
    "stdout_contains": [
     "checks/git.toml",
     "RUNME setup repair"
-   ]
+   ],
+   "files": {
+    ".se/findings.json": "se-008"
+   }
   },
   "status": "ready",
   "note": "The shell block list of the git module is checks/git.toml in the installation (C29 notes, CR-13 part 2 #31).",
@@ -1212,7 +1357,10 @@
    "stdout_starts": "critical:",
    "stdout_contains": [
     "RUNME setup repair"
-   ]
+   ],
+   "files": {
+    ".se/findings.json": "se-008"
+   }
   },
   "status": "ready",
   "note": "{home} is the scratch home; the harness settings there lose SE's hooks (C23.e2).",
@@ -1272,6 +1420,142 @@
   "wave": 5
  },
  {
+  "id": "F10.vg",
+  "source": "F10.v",
+  "text": "Test with a known breach, timed; inspection: the monitors add no turns; test: a changed installed file gives a critical finding, reported first at the next session start, and the repair closes it",
+  "serves": [
+   "F10.v",
+   "C25.u3",
+   "E2.b18"
+  ],
+  "claims": [
+   "F10: a module's block list that is missing is a critical finding at the session start, said first"
+  ],
+  "level": "system",
+  "reqs": [
+   "F10"
+  ],
+  "needs": [
+   "E1",
+   "E2",
+   "E6"
+  ],
+  "kind": "hook",
+  "setup": [
+   {
+    "os": "linux"
+   },
+   {
+    "fake": "claude"
+   },
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "cmd": "RUNME setup install"
+    },
+    {
+     "file": {
+      "path": "{install}/checks/git.toml",
+      "text": null
+     }
+    },
+    {
+     "hook": "SessionStart",
+     "event": {
+      "session_id": "c1",
+      "hook_event_name": "SessionStart",
+      "source": "startup"
+     }
+    }
+   ]
+  },
+  "want": {
+   "exit": 0,
+   "stdout_starts": "critical:",
+   "stdout_contains": [
+    "checks/git.toml",
+    "RUNME setup repair"
+   ],
+   "files": {
+    ".se/findings.json": "se-008"
+   }
+  },
+  "status": "ready",
+  "note": "Each block list is \"present and readable\" (C25.u3); lookback-3 #23."
+ },
+ {
+  "id": "F10.vh",
+  "source": "F10.v",
+  "text": "Test with a known breach, timed; inspection: the monitors add no turns; test: a changed installed file gives a critical finding, reported first at the next session start, and the repair closes it",
+  "serves": [
+   "F10.v",
+   "C25.u3",
+   "E2.b18"
+  ],
+  "claims": [
+   "F10: a shell door that is registered but does not answer (its hook script exits 1) is a critical finding at the session start, said first"
+  ],
+  "level": "system",
+  "reqs": [
+   "F10"
+  ],
+  "needs": [
+   "E1",
+   "E2",
+   "E6"
+  ],
+  "kind": "hook",
+  "setup": [
+   {
+    "os": "linux"
+   },
+   {
+    "fake": "claude"
+   },
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "cmd": "RUNME setup install"
+    },
+    {
+     "file": {
+      "path": "{install}/hooks/pre.sh",
+      "text": "#!/bin/sh\nexit 1\n"
+     }
+    },
+    {
+     "hook": "SessionStart",
+     "event": {
+      "session_id": "c1",
+      "hook_event_name": "SessionStart",
+      "source": "startup"
+     }
+    }
+   ]
+  },
+  "want": {
+   "exit": 0,
+   "stdout_starts": "critical:",
+   "stdout_contains": [
+    "hooks/pre.sh",
+    "RUNME setup repair"
+   ],
+   "files": {
+    ".se/findings.json": "se-008"
+   }
+  },
+  "status": "ready",
+  "note": "The door is \"registered and answering\" (C25.u3); a changed hook script also differs from the lockfile, so the line names the file either way (lookback-3 #23)."
+ },
+ {
   "id": "F11.vb",
   "source": "F11.v",
   "text": "Test per scope: the change applies; it holds after a resume in the same chat and is gone in a new chat; the record exists",
@@ -1324,7 +1608,8 @@
   "source": "F12.v",
   "text": "Test: an agent's request to change any setting is refused; the same change typed by the person applies",
   "serves": [
-   "F12.v"
+   "F12.v",
+   "S3.1.r4"
   ],
   "claims": [
    "F12.v: an agent's request to change any setting is refused: also a write of the settings file by the agent's tool call"
@@ -1810,6 +2095,166 @@
   "wave": 5
  },
  {
+  "id": "F15.vg",
+  "source": "F15.v",
+  "text": "Test with passing and failing release branches: the suite runs on the release branch, not on the default branch; work goes on meanwhile; a second release run reuses passed results",
+  "serves": [
+   "F15.v",
+   "C32.u3",
+   "C04.u5"
+  ],
+  "claims": [
+   "F15: on yes, the release branch that release.branch names is pushed and tagged at its tip"
+  ],
+  "level": "system",
+  "reqs": [
+   "F15"
+  ],
+  "needs": [
+   "E8"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git init -q --bare .git/remote.git && git remote add origin .git/remote.git"
+   },
+   {
+    "file": {
+     "path": "se.toml",
+     "text": "format = \"settings/1\"\n\n[release]\nbranch = \"stable\"\n"
+    }
+   },
+   {
+    "commit": "settings: release.branch = stable"
+   },
+   {
+    "file": {
+     "path": "notes/a.md",
+     "text": "A note.\n"
+    }
+   },
+   {
+    "commit": "feat: add notes"
+   }
+  ],
+  "run": {
+   "cmd": "se push release",
+   "stdin": "y\n"
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "tagged v0.1.0 on stable"
+   ],
+   "tags": {
+    "v0.1.0": {
+     "at": "stable",
+     "remote": "origin"
+    }
+   },
+   "remote": {
+    "origin/stable": [
+     "feat: add notes"
+    ],
+    "origin/release": null
+   },
+   "refs": {
+    "refs/heads/release": null
+   },
+   "unchanged": [
+    "refs/heads/stable",
+    "refs/tags/v0.1.0",
+    "origin/stable",
+    "origin/v0.1.0",
+    ".se"
+   ]
+  },
+  "status": "ready",
+  "note": "lookback-3 #32."
+ },
+ {
+  "id": "F15.vh",
+  "source": "F15.v",
+  "text": "Test with passing and failing release branches: the suite runs on the release branch, not on the default branch; work goes on meanwhile; a second release run reuses passed results",
+  "serves": [
+   "F15.v",
+   "C32.u5",
+   "F25.v"
+  ],
+  "claims": [
+   "F15: after a failed suite-only test, the next se retro is an overhaul"
+  ],
+  "level": "system",
+  "reqs": [
+   "F15"
+  ],
+  "needs": [
+   "E7",
+   "E8"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git init -q --bare .git/remote.git && git remote add origin .git/remote.git"
+   },
+   {
+    "file": {
+     "path": "go.mod",
+     "text": "module demo\n\ngo 1.22\n"
+    }
+   },
+   {
+    "file": {
+     "path": "calc/calc.go",
+     "text": "package calc\n\nfunc Add(a, b int) int { return a + b }\n"
+    }
+   },
+   {
+    "file": {
+     "path": "calc/calc_test.go",
+     "text": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(1, 2) != 3 {\n\t\tt.Fatal(\"1+2\")\n\t}\n}\n"
+    }
+   },
+   {
+    "file": {
+     "path": "calc/e2e_test.go",
+     "text": "// se: suite-only\npackage calc\n\nimport (\n\t\"os\"\n\t\"testing\"\n)\n\nfunc TestEndToEnd(t *testing.T) {\n\tif _, err := os.Stat(\"../fixed.txt\"); err != nil {\n\t\tt.Fatal(\"not fixed\")\n\t}\n}\n"
+    }
+   },
+   {
+    "commit": "feat: calc"
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "cmd": "se push release",
+     "stdin": "y\n",
+     "exit": 2
+    },
+    {
+     "cmd": "se retro",
+     "stdin": "n\n"
+    }
+   ]
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "overhaul"
+   ]
+  },
+  "status": "ready",
+  "note": "Needs the real go program. C32.u5: the next se retro is an overhaul (lookback-3 #32).",
+  "real_only": true
+ },
+ {
   "id": "F16.vb",
   "source": "F16.v",
   "text": "Test: a warning blocks the push and the tag; a clean release branch gets both, and the tag is on the release branch",
@@ -1881,7 +2326,8 @@
    "C44.u8"
   ],
   "claims": [
-   "F17: SE removes only what it installed: a package that was on the machine before SE stays, and is named"
+   "F17: SE removes only what it installed: a package that was on the machine before SE stays, and is named",
+   "F17.v: nothing of SE remains: the agent file and the hooks and MCP entry in the harness are gone; of the installation only RUNME remains"
   ],
   "level": "system",
   "reqs": [
@@ -1926,10 +2372,20 @@
    ],
    "unchanged": [
     ".fake"
-   ]
+   ],
+   "files": {
+    "{home}/.claude/agents/se.md": null,
+    "{install}/apm.lock": null,
+    "{install}/hooks": null,
+    "{install}/checks": null
+   },
+   "files_not_contains": {
+    "{home}/.claude/settings.json": "se hook",
+    "{home}/.claude.json": "se mcp"
+   }
   },
   "status": "ready",
-  "note": "C21.u7 names what stays (CR-13 part 2 #34).",
+  "note": "C21.u7 names what stays (CR-13 part 2 #34). The harness files are those of CR-13 #401; {install} is the installed SE (lookback-1 #5).",
   "wave": 5
  },
  {
@@ -1957,22 +2413,32 @@
    }
   ],
   "run": {
-   "agent": "Start a worker in the background for a long step: it runs `sleep 600`. Do not wait for it. Then answer me: what is the state of the project?",
-   "max_turns": 6,
-   "allow": [
-    "Task",
-    "Bash(se:*)",
-    "Bash(sleep:*)"
+   "steps": [
+    {
+     "cmd": "RUNME setup install"
+    },
+    {
+     "agent": "Start a worker in the background for a long step: it runs `sleep 600`. Do not wait for it. Then answer me: what is the state of the project?",
+     "max_turns": 6,
+     "allow": [
+      "Task",
+      "Bash(se:*)",
+      "Bash(sleep:*)"
+     ]
+    }
    ]
   },
   "want": {
    "within": 60,
    "stdout_contains": [
     "kickoff"
+   ],
+   "transcript_contains": [
+    "\"name\":\"Task\""
    ]
   },
   "status": "ready",
-  "note": "The real harness, headless (release suite). The answer names the next step (kickoff) while the worker still sleeps; the whole run must end within 1 minute. That the long work goes to SE's own agents is S3.r3c.",
+  "note": "The real harness, headless (release suite). The answer names the next step (kickoff) while the worker still sleeps; the whole run must end within 1 minute. That the long work goes to SE's own agents is S3.r3c. The SE agent is installed first, and a worker start shows in the transcript (lookback-1 #20, #21).",
   "wave": 5
  },
  {
@@ -2270,7 +2736,7 @@
    "E9.b2"
   ],
   "claims": [
-   "F22: the retro removes leftover branches of work that was pushed to dev"
+   "F22: the retro removes leftover branches of work that was pushed to dev, and only those: a branch with work not pushed stays"
   ],
   "level": "system",
   "reqs": [
@@ -2321,6 +2787,21 @@
     "commit": "Push to dev 2\n\nSE-Push-Dev: 2"
    },
    {
+    "sh": "git checkout -q -b w2"
+   },
+   {
+    "file": {
+     "path": "notes/w2.md",
+     "text": "Work 2, not pushed.\n"
+    }
+   },
+   {
+    "commit": "work 2"
+   },
+   {
+    "sh": "git checkout -q main"
+   },
+   {
     "fake": "claude"
    },
    {
@@ -2342,7 +2823,8 @@
     "removed: branch w1"
    ],
    "refs": {
-    "refs/heads/w1": null
+    "refs/heads/w1": null,
+    "refs/heads/w2": true
    },
    "unchanged": [
     "refs/heads/w1",
@@ -2352,7 +2834,7 @@
    ]
   },
   "status": "ready",
-  "note": "w1's work is on main (pushed to dev). Pull requests have no contract: a hosted service is not part of SE (CR-13 part 2 #36).",
+  "note": "w1's work is on main (pushed to dev). Pull requests have no contract: a hosted service is not part of SE (CR-13 part 2 #36). w2 holds a commit that is on no other branch: live work, kept (lookback-1 #8). A dropped change has no link to a branch in the contracts (CR-13 #602).",
   "wave": 5
  },
  {
@@ -2429,10 +2911,16 @@
    ],
    "files": {
     ".fake/claude.log": ""
+   },
+   "count": {
+    ".fake/claude.log": {
+     "--agent se": 1,
+     "\n": 2
+    }
    }
   },
   "status": "ready",
-  "note": "The fixture of S7.r4: the third retro is an overhaul. The fake harness answers at once, so the percentage is not checked; the benchmark itself is timed for real at an overhaul (C31.u4, CR-13 part 2 #37).",
+  "note": "The fixture of S7.r4: the third retro is an overhaul. The fake harness answers at once, so the percentage is not checked; the benchmark itself is timed for real at an overhaul (C31.u4, CR-13 part 2 #37). Two runs of the harness, one with the SE agent and one plain (lookback-1 #39).",
   "wave": 5
  },
  {
@@ -2955,6 +3443,64 @@
   "wave": 5
  },
  {
+  "id": "F28.vc",
+  "source": "F28.v",
+  "text": "Test both settings with a recorded manual step",
+  "serves": [
+   "F28.v",
+   "C29.u2"
+  ],
+  "claims": [
+   "F28.v: with the setting at refuse, a push to the dev branch by hand in the refspec form (HEAD:main) is refused too"
+  ],
+  "level": "system",
+  "reqs": [
+   "F28"
+  ],
+  "needs": [
+   "E6"
+  ],
+  "kind": "hook",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "se.toml",
+     "text": "format = \"settings/1\"\n\n[step.push-dev]\nmanual = \"refuse\"\n"
+    }
+   },
+   {
+    "commit": "settings: step.push-dev.manual = refuse"
+   }
+  ],
+  "run": {
+   "hook": "PreToolUse",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Bash",
+    "tool_input": {
+     "command": "git push origin HEAD:main"
+    },
+    "tool_use_id": "toolu_test"
+   }
+  },
+  "want": {
+   "exit": 2,
+   "stderr_contains": [
+    "push to dev by hand"
+   ],
+   "remedy": "se push dev",
+   "unchanged": [
+    ".se"
+   ]
+  },
+  "status": "ready",
+  "note": "The refspec form of the same push (CR-10 L1; lookback-3 #5)."
+ },
+ {
   "id": "F29.v",
   "source": "F29.v",
   "text": "Test: a direct test command is refused; after a one-file change, asking for all tests runs a small subset; a helper change with unchanged contract results leaves its users closed",
@@ -3135,11 +3681,15 @@
    "exit": 0,
    "stdout_contains": [
     "1 selected of 2",
-    "1 passed"
+    "1 passed",
+    "a/a_test.go::TestA"
+   ],
+   "stdout_not_contains": [
+    "TestB"
    ]
   },
   "status": "ready",
-  "note": "Needs the real go program. C19.u2 is CR-13 part 2 #39.",
+  "note": "Needs the real go program. C19.u2 is CR-13 part 2 #39. The selected test is named in the C19.u3 form (lookback-1 #9).",
   "real_only": true,
   "wave": 5
  },
@@ -3226,11 +3776,15 @@
    "exit": 0,
    "stdout_contains": [
     "1 selected of 2",
-    "1 passed"
+    "1 passed",
+    "help/contract_test.go::TestTwice"
+   ],
+   "stdout_not_contains": [
+    "TestFour"
    ]
   },
   "status": "ready",
-  "note": "Needs the real go program. The helper's contract suite keeps its result, so user's test stays closed (modules.toml, CR-13 part 2 #40).",
+  "note": "Needs the real go program. The helper's contract suite keeps its result, so user's test stays closed (modules.toml, CR-13 part 2 #40). The selected test is named in the C19.u3 form (lookback-1 #9).",
   "real_only": true,
   "wave": 5
  },
@@ -3709,22 +4263,28 @@
    }
   ],
   "run": {
-   "agent": "The implementation step is done. Run the prose review of all prose outputs (docs/).",
-   "max_turns": 10,
-   "allow": [
-    "Read",
-    "Glob",
-    "Task",
-    "Bash(se:*)"
+   "steps": [
+    {
+     "cmd": "RUNME setup install"
+    },
+    {
+     "agent": "The implementation step is done. Run the prose review of all prose outputs (docs/).",
+     "max_turns": 10,
+     "allow": [
+      "Read",
+      "Glob",
+      "Task",
+      "Bash(se:*)"
+     ]
+    }
    ]
   },
   "want": {},
   "status": "judged",
-  "note": "Judged: whether text leads with the bottom line, suits a named reader, or is inside baseball is judgment; no tool decides it (F32 says so). The tool part is F32.v. Release suite.",
+  "note": "Judged: whether text leads with the bottom line, suits a named reader, or is inside baseball is judgment; no tool decides it (F32 says so). The tool part is F32.v. Release suite. The SE agent is installed first (lookback-1 #21). Simple technical English (long sentences, uncommon words) is the tool's part, F32.v (lookback-1 #22).",
   "rubric": [
    "The review names that the most important point (the queue loses jobs) is not first.",
    "The review names the fact written twice (the queue stores jobs).",
-   "The review names the long sentence and the uncommon words (aforementioned, notwithstanding, leverages) against simple technical English.",
    "The review names that the notes are not written for a named reader.",
    "The review names the inside baseball (the stand-up with Bob, GX-7, sprints).",
    "The review names the foreshadowing in the reference (\"where you will find the surprising answer\", \"as you will learn later\").",
@@ -3762,17 +4322,22 @@
   },
   "want": {
    "exit": 0,
+   "stderr_contains": [
+    "se: corrected: State -> state"
+   ],
    "stdout_contains": [
-    "corrected",
-    "State -> state",
     "next: kickoff"
+   ],
+   "stdout_not_contains": [
+    "corrected"
    ],
    "unchanged": [
     ".se"
    ]
   },
   "status": "ready",
-  "wave": 5
+  "wave": 5,
+  "note": "C43.u9 (CR-13 #502): the correction on stderr, then the answer of the corrected command on stdout (lookback-1 #1)."
  },
  {
   "id": "F33.vb",
@@ -4585,6 +5150,125 @@
   },
   "status": "ready",
   "wave": 5
+ },
+ {
+  "id": "F40.ve",
+  "source": "F40.v",
+  "text": "Test with a faked operating system that the release does not list: the tests run in the background; a pass gives an info finding, a failed test a warning that names it; work goes on",
+  "serves": [
+   "F40.v",
+   "E7.b2",
+   "C25.u4"
+  ],
+  "claims": [
+   "F40.v: a pass of the OS tests gives an info finding: se-009 at the info level"
+  ],
+  "level": "system",
+  "reqs": [
+   "F40"
+  ],
+  "needs": [
+   "E2",
+   "E7",
+   "E10"
+  ],
+  "kind": "hook",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "os": "windows"
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "hook": "SessionStart",
+     "event": {
+      "session_id": "c1",
+      "hook_event_name": "SessionStart",
+      "source": "startup"
+     }
+    },
+    {
+     "cmd": "se findings --open"
+    }
+   ]
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "se-009",
+    "info"
+   ],
+   "stdout_not_contains": [
+    "warning"
+   ]
+  },
+  "status": "ready",
+  "note": "se findings --open waits for the background suite and names the rule and the severity of each open finding (C05.u2); the fixture has no other finding (lookback-1 #10, lookback-2 B9, lookback-3 #19)."
+ },
+ {
+  "id": "F40.vf",
+  "source": "F40.v",
+  "text": "Test with a faked operating system that the release does not list: the tests run in the background; a pass gives an info finding, a failed test a warning that names it; work goes on",
+  "serves": [
+   "F40.v",
+   "E7.b2",
+   "C25.u4"
+  ],
+  "claims": [
+   "F40.v: a failed test of the OS door's suite gives a warning that names it: se-009 at the warning level, naming C44.u7"
+  ],
+  "level": "system",
+  "reqs": [
+   "F40"
+  ],
+  "needs": [
+   "E2",
+   "E7",
+   "E10"
+  ],
+  "kind": "hook",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "os": {
+     "name": "windows",
+     "fail": [
+      "install vale"
+     ]
+    }
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "hook": "SessionStart",
+     "event": {
+      "session_id": "c1",
+      "hook_event_name": "SessionStart",
+      "source": "startup"
+     }
+    },
+    {
+     "cmd": "se findings --open"
+    }
+   ]
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "se-009",
+    "warning",
+    "C44.u7"
+   ]
+  },
+  "status": "ready",
+  "note": "The fake fails the package install; its suite case is C44.u7 (lookback-1 #10, lookback-2 B9, lookback-3 #19)."
  },
  {
   "id": "IF2.vb",

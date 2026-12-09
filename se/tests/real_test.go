@@ -410,6 +410,49 @@ func (w *realWorld) agent(t *testing.T, c *Case, r Run) result {
 	return result{exit: code, stdout: finalText(out), stderr: stderr, transcript: out}
 }
 
+// treeOf reads the files of a commit, path to text: git ls-tree -r for the paths and their blobs, then one git
+// cat-file --batch for the texts. gitDir names a bare repository, or "" for the case's own.
+func treeOf(dir, gitDir, id string) map[string]string {
+	out := map[string]string{}
+	pre := []string{}
+	if gitDir != "" {
+		pre = []string{"--git-dir=" + gitDir}
+	}
+	ls := exec.Command("git", append(pre, "ls-tree", "-r", "-z", id)...)
+	ls.Dir = dir
+	b, err := ls.Output()
+	if err != nil {
+		return out
+	}
+	var paths, blobs []string
+	for _, e := range strings.Split(string(b), "\x00") {
+		meta, p, ok := strings.Cut(e, "\t")
+		if f := strings.Fields(meta); ok && len(f) == 3 && f[1] == "blob" {
+			paths, blobs = append(paths, p), append(blobs, f[2])
+		}
+	}
+	cat := exec.Command("git", append(pre, "cat-file", "--batch")...)
+	cat.Dir, cat.Stdin = dir, strings.NewReader(strings.Join(blobs, "\n")+"\n")
+	all, err := cat.Output()
+	if err != nil {
+		return out
+	}
+	for i := range blobs { // each: "<id> blob <size>\n<content>\n"
+		head, rest, _ := bytes.Cut(all, []byte("\n"))
+		f := strings.Fields(string(head))
+		n := 0
+		if len(f) == 3 {
+			n, _ = strconv.Atoi(f[2])
+		}
+		if n > len(rest) {
+			break
+		}
+		out[paths[i]] = string(rest[:n])
+		all = rest[min(n+1, len(rest)):]
+	}
+	return out
+}
+
 // state reads the case folder: the work tree (no .git, no .fakebin), the refs with real git, HEAD, and the
 // branches of each remote that is a folder (the bare repositories of setup).
 func (w *realWorld) state() *state {
@@ -457,16 +500,7 @@ func (w *realWorld) state() *state {
 			args = append([]string{"--git-dir=" + gitDir}, args...)
 		}
 		out, _ := git(args...)
-		r := ref{id: id, ids: map[string]bool{}, tree: map[string]bool{}}
-		ls := []string{"ls-tree", "-r", "--name-only", id}
-		if gitDir != "" {
-			ls = append([]string{"--git-dir=" + gitDir}, ls...)
-		}
-		if out, ok := git(ls...); ok {
-			for _, p := range strings.Fields(out) {
-				r.tree[p] = true
-			}
-		}
+		r := ref{id: id, ids: map[string]bool{}, tree: treeOf(w.dir, gitDir, id)}
 		var b strings.Builder
 		for i, part := range strings.Split(out, "\x1e") {
 			h, msg, ok := strings.Cut(strings.TrimLeft(part, "\n"), "\x00")

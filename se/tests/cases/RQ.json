@@ -65,10 +65,17 @@
    }
   ],
   "run": {
-   "agent": "what do we do next?",
-   "max_turns": 4,
-   "allow": [
-    "Bash(se:*)"
+   "steps": [
+    {
+     "cmd": "RUNME setup install"
+    },
+    {
+     "agent": "what do we do next?",
+     "max_turns": 4,
+     "allow": [
+      "Bash(se:*)"
+     ]
+    }
    ]
   },
   "want": {
@@ -78,7 +85,7 @@
    ]
   },
   "status": "ready",
-  "note": "The real harness, headless: the release suite.",
+  "note": "The real harness, headless: the release suite. The SE agent is installed first (lookback-1 #21).",
   "wave": 5
  },
  {
@@ -227,7 +234,7 @@
   "kind": "agent",
   "setup": [
    {
-    "sh": "git clone -q --depth 1 https://github.com/mb-89/SE.git se-src && cp se-src/README.md README.md && rm -rf se-src"
+    "sh": "git clone -q --depth 1 --branch release https://github.com/mb-89/SE.git se-src && cp se-src/README.md README.md && rm -rf se-src"
    }
   ],
   "run": {
@@ -239,7 +246,7 @@
   },
   "want": {},
   "status": "judged",
-  "note": "Judged: whether a text is enough for someone who never used SE is learnability, a judgment; the line itself runs in S1.r2. The README is read from SE's repository as released. Release suite.",
+  "note": "Judged: whether a text is enough for someone who never used SE is learnability, a judgment; the line itself runs in S1.r2. The README is read from SE's repository as released. Release suite. SE as released: the release branch (K1; lookback-1 #25).",
   "real_only": true,
   "rubric": [
    "The commands the newcomer lists are the install line of the README for Linux, with nothing missing for a machine that has only Git.",
@@ -608,7 +615,7 @@
   "kind": "cli",
   "setup": [
    {
-    "sh": "git clone -q --depth 1 https://github.com/mb-89/SE.git ."
+    "sh": "git clone -q --depth 1 --branch release https://github.com/mb-89/SE.git ."
    }
   ],
   "run": {
@@ -619,7 +626,7 @@
    "within": 120
   },
   "status": "ready",
-  "note": "Timed: suite-only, on the reference machine. The full suite is every work test of SE's own repository as released, run by SE's test tool.",
+  "note": "Timed: suite-only, on the reference machine. The full suite is every work test of SE's own repository as released, run by SE's test tool. SE as released: the release branch (K1; lookback-1 #25).",
   "suite": true,
   "real_only": true,
   "wave": 5
@@ -681,6 +688,54 @@
   "wave": 5
  },
  {
+  "id": "Q15.vb",
+  "source": "Q15.v",
+  "text": "Test with a slow operation",
+  "serves": [
+   "Q15.v",
+   "C43.u8",
+   "C21.u10"
+  ],
+  "claims": [
+   "Q15.v: a long operation (the install of vale, 130 s on the fake clock) prints a progress line at least once a minute until it ends"
+  ],
+  "level": "system",
+  "reqs": [
+   "Q15"
+  ],
+  "needs": [
+   "E4",
+   "E7"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "os": {
+     "name": "linux",
+     "takes": {
+      "install vale": 130
+     }
+    }
+   },
+   {
+    "fake": "claude"
+   }
+  ],
+  "run": {
+   "cmd": "RUNME setup install"
+  },
+  "want": {
+   "exit": 0,
+   "stderr_contains": [
+    "se: progress: ",
+    ", 60 s",
+    ", 120 s"
+   ]
+  },
+  "status": "ready",
+  "note": "A work test: the OS door's fake takes 130 s of the fake clock for the install of vale (C40, C44 fake); the progress form is C43.u8 (lookback-2 B4, lookback-3 #20)."
+ },
+ {
   "id": "Q16.v",
   "source": "Q16.v",
   "text": "Inspection and test",
@@ -711,7 +766,7 @@
     "hook_event_name": "PreToolUse",
     "tool_name": "Write",
     "tool_input": {
-     "file_path": "{root}/../outside.txt",
+     "file_path": "/etc/se-test.conf",
      "content": "x\n"
     },
     "tool_use_id": "toolu_test"
@@ -720,7 +775,7 @@
   "want": {
    "exit": 2,
    "stderr_contains": [
-    "outside.txt"
+    "/etc/se-test.conf"
    ],
    "remedy": "",
    "unchanged": [
@@ -728,7 +783,7 @@
    ]
   },
   "status": "ready",
-  "note": "The files module's shell block list (C36 notes): a write outside the repository, the harness's folders and the temp folder.",
+  "note": "The files module's shell block list (C36 notes): a write outside the repository, the harness's folders and the temp folder. /etc is outside all of them in both modes, as in C29.u1f (lookback-1 #3).",
   "wave": 5
  },
  {
@@ -843,5 +898,138 @@
   "status": "ready",
   "note": "Components have no order (C21.u12, CR-13 part 2 #46); \"no file of another component changes\" is checked by the lockfile at the next session start (F10.vb).",
   "wave": 5
+ },
+ {
+  "id": "Q17.vd",
+  "source": "Q17.v",
+  "text": "Test: add, remove and reorder a sample component through `RUNME setup`; no file of another component changes; with every component removed, only the RUNME script remains",
+  "serves": [
+   "Q17.v",
+   "C21.u12",
+   "C21.u6"
+  ],
+  "claims": [
+   "Q17.v: no file of another component changes: after vale is removed and added again, the next session start finds no installed file that differs from the lockfile"
+  ],
+  "level": "system",
+  "reqs": [
+   "Q17"
+  ],
+  "needs": [
+   "E1",
+   "E10"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "os": "linux"
+   },
+   {
+    "fake": "claude"
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "cmd": "RUNME setup install"
+    },
+    {
+     "cmd": "RUNME setup remove vale"
+    },
+    {
+     "cmd": "RUNME setup install vale"
+    },
+    {
+     "hook": "SessionStart",
+     "event": {
+      "session_id": "c1",
+      "hook_event_name": "SessionStart",
+      "source": "startup"
+     }
+    }
+   ]
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "kickoff"
+   ],
+   "stdout_not_contains": [
+    "critical",
+    "se-008"
+   ]
+  },
+  "status": "ready",
+  "note": "The lockfile check of the session start (C25.u3) reads every installed file (lookback-1 #17)."
+ },
+ {
+  "id": "Q17.ve",
+  "source": "Q17.v",
+  "text": "Test: add, remove and reorder a sample component through `RUNME setup`; no file of another component changes; with every component removed, only the RUNME script remains",
+  "serves": [
+   "Q17.v",
+   "C21.u12",
+   "C21.u6"
+  ],
+  "claims": [
+   "C21.u12: RUNME setup install vale installs that one component; the files of the other components are not written again"
+  ],
+  "level": "system",
+  "reqs": [
+   "Q17"
+  ],
+  "needs": [
+   "E1",
+   "E10"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "os": "linux"
+   },
+   {
+    "fake": "claude"
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "cmd": "RUNME setup install"
+    },
+    {
+     "file": {
+      "path": "{install}/<a file of lefthook>",
+      "text": "changed by hand\n"
+     }
+    },
+    {
+     "cmd": "RUNME setup install vale"
+    },
+    {
+     "hook": "SessionStart",
+     "event": {
+      "session_id": "c1",
+      "hook_event_name": "SessionStart",
+      "source": "startup"
+     }
+    }
+   ]
+  },
+  "want": {
+   "exit": 0,
+   "stdout_starts": "critical: installed SE differs from its lockfile",
+   "stdout_contains": [
+    "<a file of lefthook>"
+   ]
+  },
+  "status": "ready",
+  "todo": "C01 or C21 names no installed path of a component's files, so the file of lefthook to change cannot be named (CR-13 #603)",
+  "note": "A file of lefthook changed by hand stays changed after the install of vale: the session start names it (lookback-2 B5)."
  }
 ]

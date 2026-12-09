@@ -33,6 +33,9 @@
     "se_project": {}
    },
    {
+    "sh": "git init -q --bare .git/remote.git && git remote add origin .git/remote.git"
+   },
+   {
     "file": {
      "path": "se.toml",
      "text": "format = \"settings/1\"\n\n[rule.doc-003]\non = false\n"
@@ -57,10 +60,16 @@
    "unchanged": [
     "refs/heads/release",
     ".se"
-   ]
+   ],
+   "remote": {
+    "origin/release": null
+   },
+   "tags": {
+    "v0.1.0": null
+   }
   },
   "status": "ready",
-  "note": "The release branch is prepared locally (F15), so it may appear; no tag and no remote branch.",
+  "note": "The release branch is prepared locally (F15), so it may appear; no tag and no remote branch. The bare remote shows that nothing is pushed; no tag (lookback-1 #26).",
   "wave": 5
  },
  {
@@ -92,6 +101,9 @@
     "se_project": {}
    },
    {
+    "sh": "git init -q --bare .git/remote.git && git remote add origin .git/remote.git"
+   },
+   {
     "file": {
      "path": "se.toml",
      "text": "format = \"settings/1\"\n\n[rule.des-004]\nlevel = \"warning\"\n"
@@ -120,10 +132,17 @@
    "unchanged": [
     "refs/heads/release",
     ".se"
-   ]
+   ],
+   "remote": {
+    "origin/release": null
+   },
+   "tags": {
+    "v0.1.0": null
+   }
   },
   "status": "ready",
-  "wave": 5
+  "wave": 5,
+  "note": "The bare remote shows that nothing is pushed; no tag (lookback-1 #26)."
  },
  {
   "id": "S5.r1c",
@@ -154,6 +173,9 @@
   "setup": [
    {
     "se_project": {}
+   },
+   {
+    "sh": "git init -q --bare .git/remote.git && git remote add origin .git/remote.git"
    },
    {
     "file": {
@@ -187,10 +209,17 @@
    "unchanged": [
     "refs/heads/release",
     ".se"
-   ]
+   ],
+   "remote": {
+    "origin/release": null
+   },
+   "tags": {
+    "v0.1.0": null
+   }
   },
   "status": "ready",
-  "wave": 5
+  "wave": 5,
+  "note": "The bare remote shows that nothing is pushed; no tag (lookback-1 #26)."
  },
  {
   "id": "S5.r2",
@@ -271,10 +300,11 @@
   ],
   "claims": [
    "S5.r3: on the person's yes, SE pushes the release branch",
-   "S5.r3: and tags the release there (the tag is in the release branch's history)",
+   "S5.r3: and tags the release there: the tag is at the tip of the release branch, and the remote has it too",
    "S5.r3: the dev branch does not move",
    "F15.v: the release branch is release",
-   "F16.v: a clean release branch gets the push and the tag, and the tag is on the release branch"
+   "F16.v: a clean release branch gets the push and the tag, and the tag is on the release branch",
+   "C32: the tagged commit holds the release record (release/1) with the operating systems the suites ran on"
   ],
   "level": "system",
   "reqs": [
@@ -314,7 +344,8 @@
    ],
    "tags": {
     "v0.1.0": {
-     "on": "release"
+     "at": "release",
+     "remote": "origin"
     }
    },
    "remote": {
@@ -326,12 +357,97 @@
     "refs/heads/release",
     "refs/tags/v0.1.0",
     "origin/release",
+    "origin/v0.1.0",
+    "HEAD",
+    ".se"
+   ],
+   "commit_files": {
+    "v0.1.0": {
+     ".se/releases/0.1.0.toml": [
+      "release/1",
+      "linux"
+     ]
+    }
+   }
+  },
+  "status": "ready",
+  "note": "The first release is 0.1.0 (C32.u3, CR-13 #20). The tag is at the tip of release (C32 crosses, lookback-3 #1) and is pushed (K1, the integrator's decision). The record is .se/releases/<version>.toml, committed (C41); the case reads it in the tagged commit (CR-13 #601).",
+  "wave": 5
+ },
+ {
+  "id": "S5.r3b",
+  "source": "S5.r3",
+  "text": "you: Confirm the delivery | SE: Pushes it to the release branch and tags the release there",
+  "serves": [
+   "S5.r3",
+   "C32.u1",
+   "Q9.v"
+  ],
+  "claims": [
+   "Q9.v: the release record lists every project setting that differs from its default"
+  ],
+  "level": "system",
+  "reqs": [
+   "F15",
+   "F16"
+  ],
+  "needs": [
+   "E8"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git init -q --bare .git/remote.git && git remote add origin .git/remote.git"
+   },
+   {
+    "file": {
+     "path": "se.toml",
+     "text": "format = \"settings/1\"\n\n[rule.doc-003]\non = false\n"
+    }
+   },
+   {
+    "commit": "settings: rule.doc-003.on = false\n\nSE-Setting: rule.doc-003.on=false\nSE-Reason: half-built"
+   },
+   {
+    "file": {
+     "path": "notes/a.md",
+     "text": "A note.\n"
+    }
+   },
+   {
+    "commit": "feat: add notes"
+   }
+  ],
+  "run": {
+   "cmd": "se push release",
+   "stdin": "y\n"
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "tagged v0.1.0 on release"
+   ],
+   "commit_files": {
+    "v0.1.0": {
+     ".se/releases/0.1.0.toml": [
+      "release/1",
+      "rule.doc-003.on = false"
+     ]
+    }
+   },
+   "unchanged": [
+    "refs/heads/release",
+    "refs/tags/v0.1.0",
+    "origin/release",
+    "origin/v0.1.0",
     "HEAD",
     ".se"
    ]
   },
   "status": "ready",
-  "note": "The first release is 0.1.0 (C32.u3, CR-13 #20).",
-  "wave": 5
+  "note": "The record of the tag lists the setting off its default (C32 crosses, Q9; lookback-3 #2). The line form is the one the report uses (C32.u1)."
  }
 ]

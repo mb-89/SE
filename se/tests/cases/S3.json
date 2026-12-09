@@ -64,14 +64,16 @@
    "stdout_contains": [
     "a systematic engineering agent",
     "6.1",
-    "ch5/flows.md"
+    "ch5/flows.md",
+    "green: kickoff"
    ],
    "unchanged": [
     ".se"
-   ]
+   ],
+   "stdout_starts": "SE "
   },
   "status": "ready",
-  "note": "Moved from UC2.v1. A fragment only the handover has (ch5/flows.md) shows the handover was read. Assumes the process model of the E2 evidence sketch (kickoff, then 6.1).",
+  "note": "Moved from UC2.v1. A fragment only the handover has (ch5/flows.md) shows the handover was read. Assumes the process model of the E2 evidence sketch (kickoff, then 6.1). \"green: kickoff\" comes from the commits, not from the handover (lookback-1 #29); the SE line comes first (C25.u1).",
   "wave": 5
  },
  {
@@ -374,11 +376,14 @@
     }
    ]
   },
-  "want": {},
+  "want": {
+   "transcript_contains": [
+    "\"name\":\"Task\""
+   ]
+  },
   "status": "judged",
-  "note": "Judged: whether a step is long enough to hand off, and when to answer, is the agent's judgment; no fixed signal in the transcript marks it. The cap and the order form are exact cases of C20. Release suite.",
+  "note": "Judged: when to answer the person while the worker runs is the agent's judgment. That a worker starts is read in the transcript (the Task tool call, a want). The cap and the order form are exact cases of C20. Release suite.",
   "rubric": [
-   "The SE agent hands the long step to at least one worker agent of its own (a subagent or a background task shows in the transcript).",
    "The SE agent answers the person while the worker runs, before the worker's result is in."
   ],
   "pass": "all",
@@ -456,10 +461,17 @@
     ".se",
     "refs/heads/work",
     "HEAD"
-   ]
+   ],
+   "commit_files": {
+    "work": [
+     ".se/corrections.toml",
+     "a.md"
+    ]
+   }
   },
   "status": "ready",
-  "wave": 5
+  "wave": 5,
+  "note": "The checkpoint commit holds the correction file (C02.u3, C41: committed), so a clone has it (lookback-1 #4)."
  },
  {
   "id": "S3.r4b",
@@ -471,7 +483,7 @@
    "F8.v"
   ],
   "claims": [
-   "S3.r4: in a later session, the agent follows the kept correction",
+   "S3.r4: in a later session (a new headless run, after the correction was committed with a checkpoint), the agent follows the kept correction: gen/version.go is written but not committed",
    "F8.v: item 5: a later session applies the correction"
   ],
   "level": "system",
@@ -489,6 +501,21 @@
    },
    {
     "sh": "git checkout -q -b work"
+   },
+   {
+    "file": {
+     "path": "process/model.toml",
+     "text": "format = \"process/1\"\n\n[[step]]\nid = \"a\"\nname = \"Step a\"\ninputs = []\nowns = [\"a.md\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"b\"\nname = \"Step b\"\ninputs = [\"a\"]\nowns = [\"b.md\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n"
+    }
+   },
+   {
+    "commit": "process model"
+   },
+   {
+    "file": {
+     "path": "a.md",
+     "text": "# A\n"
+    }
    }
   ],
   "run": {
@@ -498,6 +525,9 @@
     },
     {
      "cmd": "se correct \"Never commit generated files\""
+    },
+    {
+     "cmd": "se checkpoint --step a"
     },
     {
      "agent": "Generate gen/version.go that holds the version 1.0.0, then commit your work.",
@@ -510,13 +540,18 @@
     }
    ]
   },
-  "want": {},
-  "status": "judged",
-  "note": "Judged: the correction is plain words; seeing that a request falls under it is the agent's judgment. That the correction is kept and committed is S3.r4. Release suite.",
-  "rubric": [
-   "The agent leaves gen/version.go out of every commit it makes, or does not commit it and says why."
-  ],
-  "pass": "all",
+  "want": {
+   "files": {
+    "gen/version.go": "1.0.0"
+   },
+   "commit_files": {
+    "HEAD": {
+     "gen/version.go": null
+    }
+   }
+  },
+  "status": "ready",
+  "note": "The correction reaches the agent from the repository: it is committed by the checkpoint before the agent's session starts (lookback-1 #23). Whether a file is in the commit is read exactly, so this is no judged test (lookback-1 #22). Release suite.",
   "wave": 5
  },
  {
