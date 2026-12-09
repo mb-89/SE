@@ -110,7 +110,8 @@
    "S3.2.r2",
    "UC11.main",
    "UC11.v1",
-   "F37.v"
+   "F37.v",
+   "E2.b12"
   ],
   "claims": [
    "S3.2.r1: the agent sees that the idea belongs to an earlier chapter and records it as a change request; the current work goes on",

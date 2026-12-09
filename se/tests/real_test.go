@@ -294,16 +294,14 @@ func (w *realWorld) run(t *testing.T, c *Case, r Run) result {
 		var last result
 		for _, s := range r.Steps {
 			last = w.run(t, c, s)
+			if last.notImplemented() { // a step that is a stand-in: the steps after it need what it does
+				return last
+			}
 		}
 		return last
 	case r.Cmd != "":
 		if prog, args := program(t, r.Cmd); prog == "RUNME" {
 			return w.runme(c, r.by(), r.Stdin, args)
-		}
-		if r.Dir != "" {
-			sub := *w
-			sub.dir = filepath.Join(w.dir, filepath.FromSlash(r.Dir))
-			return sub.se(c, r.by(), r.Stdin, seArgs(t, r.Cmd))
 		}
 		return w.se(c, r.by(), r.Stdin, seArgs(t, r.Cmd))
 	case r.Prompt != "":
