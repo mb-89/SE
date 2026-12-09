@@ -58,6 +58,10 @@ type Case struct {
 	Pass   any      `json:"pass"`
 	// RealOnly: the case needs what only the real world has (the real go program); in memory it is skipped
 	RealOnly bool `json:"real_only"`
+	// Reference: in real mode the case reinstalls a package through the system package manager (apt, winget), so it
+	// runs only on the reference machine, a clean machine kept for it (SE_REFERENCE=1); elsewhere it is skipped and
+	// listed. In memory the OS door's fake runs it
+	Reference bool `json:"reference"`
 	// Suite: a suite-only case that is not an agent run, such as a timed test (C6): it runs only in the release
 	// suite (SE_SUITE=1); otherwise it is skipped and listed with the release suite
 	Suite bool              `json:"suite"`
@@ -320,7 +324,7 @@ func load(t *testing.T) []Case {
 
 // tally keeps the lists the run reports.
 type tally struct {
-	passed, notYet, realOnly, memOnly, todo, suite, right, early, defaultExit []string
+	passed, notYet, realOnly, memOnly, refOnly, todo, suite, right, early, defaultExit []string
 	failed, cannotFail                                                        []string
 	wrongNA                                                                   int
 	wrong                                                                     map[string]string
@@ -363,6 +367,9 @@ func TestCases(t *testing.T) {
 			case run.hasAgent() && !suiteOn:
 				l.add(&l.suite, c.ID)
 				t.Skip("agent run, release suite: set SE_SUITE=1 (it costs model calls)")
+			case realMode && c.Reference && os.Getenv("SE_REFERENCE") != "1":
+				l.add(&l.refOnly, c.ID)
+				t.Skip("reinstalls a package through the system package manager: the reference machine only (SE_REFERENCE=1)")
 			case c.Suite && (!suiteOn || red):
 				l.add(&l.suite, c.ID)
 				t.Skip("suite-only (a timed test), release suite: set SE_SUITE=1")
@@ -470,6 +477,7 @@ func report(t *testing.T, mode string, n int, l *tally, red, wrongMode, suiteOn 
 	}
 	t.Logf("skipped, todo (not written yet): %d %v", len(l.todo), l.todo)
 	t.Logf("skipped, real-mode only: %d %v", len(l.realOnly), l.realOnly)
+	t.Logf("skipped, reference machine only (reinstalls a package through the package manager, SE_REFERENCE=1): %d %v", len(l.refOnly), l.refOnly)
 	t.Logf("skipped, memory only (a faked operating system or release source): %d %v", len(l.memOnly), l.memOnly)
 	t.Logf("skipped, release suite (SE_SUITE=1: judged tests, agent runs): %d %v", len(l.suite), l.suite)
 	t.Logf("ran with the default exit 0 (no exit in want): %d", len(l.defaultExit))

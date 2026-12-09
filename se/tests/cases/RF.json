@@ -193,7 +193,7 @@
   "wave": 3
  },
  {
-  "id": "F3.ve",
+  "id": "F3.ve", "reference": true,
   "source": "F3.v",
   "text": "Test: a second run prints no install lines; an upgrade waits for confirmation; a downgrade warns first",
   "serves": [
