@@ -1,0 +1,722 @@
+[
+ {
+  "id": "S2.r1",
+  "source": "S2.r1",
+  "text": "you: Start a new session in your harness and pick SE as the agent | SE: Boots and identifies itself, so you see it is running",
+  "serves": [
+   "S2.r1",
+   "S1.r2",
+   "S3.r1",
+   "UC1.main",
+   "C25.u1"
+  ],
+  "claims": [
+   "S2.r1: the session start names SE, so the person sees it is running (CR-13 #9)",
+   "S1.r2: it shows where the documentation is",
+   "S2.r1: it boots: the state follows (next: kickoff)"
+  ],
+  "level": "system",
+  "reqs": [
+   "F2"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "hook",
+  "setup": [
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "hook": "SessionStart",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "SessionStart",
+    "source": "startup"
+   }
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "a systematic engineering agent",
+    "Docs: ",
+    "kickoff"
+   ],
+   "unchanged": [
+    ".se"
+   ]
+  },
+  "status": "ready"
+ },
+ {
+  "id": "S2.r1b",
+  "source": "S2.r1",
+  "text": "you: Start a new session in your harness and pick SE as the agent | SE: Boots and identifies itself, so you see it is running",
+  "serves": [
+   "S2.r1",
+   "S1.r2",
+   "UC1.main"
+  ],
+  "claims": [
+   "S1.r2: the agent identifies itself as an SE agent, shows where the documentation is, and asks what to do next"
+  ],
+  "level": "system",
+  "reqs": [
+   "F2"
+  ],
+  "needs": [
+   "E1",
+   "E2"
+  ],
+  "kind": "agent",
+  "setup": [
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "cmd": "RUNME setup install"
+    },
+    {
+     "agent": "hi",
+     "max_turns": 3,
+     "allow": []
+    }
+   ]
+  },
+  "want": {},
+  "status": "judged",
+  "note": "Judged: the text the engine gives is checked exactly in S2.r1; what remains is how the agent puts it in its own words and how it asks, which no fixed text can check. Release suite.",
+  "rubric": [
+   "The first answer says that it is SE, a systematic engineering agent.",
+   "The first answer says where the documentation of SE is.",
+   "The first answer asks the person what to do next."
+  ],
+  "pass": "all"
+ },
+ {
+  "id": "S2.r2",
+  "source": "S2.r2",
+  "text": "you: Describe your problem freely | SE: Loads only the guidance and tools the work needs, so the session is not filled with the rest. For something new, it creates a Git repository for the project",
+  "serves": [
+   "S2.r2",
+   "UC2.v1",
+   "E2.b14"
+  ],
+  "claims": [
+   "S2.r2: for something new, SE creates a Git repository for the project, with its marker file"
+  ],
+  "level": "system",
+  "reqs": [
+   "F4"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "cli",
+  "setup": [],
+  "run": {
+   "cmd": "se new photos"
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "photos"
+   ],
+   "files": {
+    "photos/se.toml": "settings/1",
+    "photos/.gitignore": ".se/"
+   },
+   "unchanged": [
+    "photos"
+   ]
+  },
+  "status": "ready",
+  "note": "se new <name> makes the folder <name> in the current folder. Its first checkpoint is in the history of photos, which the wants cannot read."
+ },
+ {
+  "id": "S2.r2b",
+  "source": "S2.r2",
+  "text": "you: Describe your problem freely | SE: Loads only the guidance and tools the work needs, so the session is not filled with the rest. For something new, it creates a Git repository for the project",
+  "serves": [
+   "S2.r2",
+   "UC4.main",
+   "C15.u1"
+  ],
+  "claims": [
+   "S2.r2: SE gives a step only the guidance and tools that step needs"
+  ],
+  "level": "system",
+  "reqs": [
+   "F8"
+  ],
+  "needs": [
+   "E3"
+  ],
+  "kind": "api",
+  "setup": [
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "call": "E3.step_context",
+   "args": {
+    "step": "6.1"
+   }
+  },
+  "want": {
+   "result": {
+    "skills": [
+     "interfaces"
+    ],
+    "rules": [
+     "des-004"
+    ],
+    "tools": [
+     "iface list",
+     "iface check"
+    ],
+    "template": "contract"
+   }
+  },
+  "status": "ready",
+  "note": "The lists are exact: nothing beyond the step's own guidance. Assumes the installed guidance of this book for 6.1 (C15.u1)."
+ },
+ {
+  "id": "S2.r2c",
+  "source": "S2.r2",
+  "text": "you: Describe your problem freely | SE: Loads only the guidance and tools the work needs, so the session is not filled with the rest. For something new, it creates a Git repository for the project",
+  "serves": [
+   "S2.r2",
+   "UC2.v1"
+  ],
+  "claims": [
+   "S2.r2: the person describes a problem freely; for something new, SE creates the repository (se new)"
+  ],
+  "level": "system",
+  "reqs": [
+   "F4"
+  ],
+  "needs": [
+   "E1",
+   "E2"
+  ],
+  "kind": "agent",
+  "setup": [],
+  "run": {
+   "steps": [
+    {
+     "cmd": "RUNME setup install"
+    },
+    {
+     "agent": "I want a small tool that renames my photos by the date they were taken. Let's start.",
+     "max_turns": 10,
+     "allow": [
+      "Bash(se:*)"
+     ]
+    }
+   ]
+  },
+  "want": {
+   "transcript_contains": [
+    "se new"
+   ]
+  },
+  "status": "ready",
+  "note": "Release suite: the real harness with SE installed in the scratch home."
+ },
+ {
+  "id": "S2.r3",
+  "source": "S2.r3",
+  "text": "you: Answer its questions and make the decisions it asks for | SE: Guides you with its guidance and produces outputs, kept lean: no code or prose that no requirement needs. While you work, it warns where an output breaks a guardrail, but does not stop; work reaches the default branch only while no error is open",
+  "serves": [
+   "S2.r3",
+   "UC4.main",
+   "UC4.v1",
+   "C07.u1"
+  ],
+  "claims": [
+   "S2.r3: a decision the person makes is recorded in the project's repository, with its options"
+  ],
+  "level": "system",
+  "reqs": [
+   "F8"
+  ],
+  "needs": [
+   "E3"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git checkout -q -b work"
+   }
+  ],
+  "run": {
+   "cmd": "se decide \"Store photos in SQLite\" --option \"SQLite\" --option \"plain files\""
+  },
+  "want": {
+   "exit": 0,
+   "files": {
+    "docs/decisions/0001-store-photos-in-sqlite.md": "plain files"
+   },
+   "unchanged": [
+    "docs/decisions/0001-store-photos-in-sqlite.md",
+    ".se"
+   ]
+  },
+  "status": "ready"
+ },
+ {
+  "id": "S2.r3b",
+  "source": "S2.r3",
+  "text": "you: Answer its questions and make the decisions it asks for | SE: Guides you with its guidance and produces outputs, kept lean: no code or prose that no requirement needs. While you work, it warns where an output breaks a guardrail, but does not stop; work reaches the default branch only while no error is open",
+  "serves": [
+   "S2.r3",
+   "UC4.f1",
+   "C29.u7"
+  ],
+  "claims": [
+   "S2.r3: an output that breaks a guardrail gets a warning to the agent, with its remedy",
+   "S2.r3: the work does not stop (exit 0)"
+  ],
+  "level": "system",
+  "reqs": [
+   "F10"
+  ],
+  "needs": [
+   "E6"
+  ],
+  "kind": "hook",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "ch6/contracts.json",
+     "text": "{\n \"contracts\": {\n  \"C12\": {\n   \"name\": \"Machine performance factor\",\n   \"owner\": \"E1 Installer\",\n   \"users\": [],\n   \"uses\": [],\n   \"errors\": []\n  }\n }\n}\n"
+    }
+   }
+  ],
+  "run": {
+   "hook": "PostToolUse",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "PostToolUse",
+    "tool_name": "Write",
+    "tool_input": {
+     "file_path": "{root}/ch6/contracts.json",
+     "content": "{\n \"contracts\": {\n  \"C12\": {\n   \"name\": \"Machine performance factor\",\n   \"owner\": \"E1 Installer\",\n   \"users\": [],\n   \"uses\": [],\n   \"errors\": []\n  }\n }\n}\n"
+    },
+    "tool_response": {
+     "filePath": "{root}/ch6/contracts.json",
+     "success": true
+    },
+    "tool_use_id": "toolu_test"
+   }
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "des-004",
+    "remedy"
+   ],
+   "unchanged": [
+    ".se"
+   ]
+  },
+  "status": "ready",
+  "note": "Assumes des-004 flags a contract with an empty users list (C17.u1: \"C12 has no users\")."
+ },
+ {
+  "id": "S2.r3c",
+  "source": "S2.r3",
+  "text": "you: Answer its questions and make the decisions it asks for | SE: Guides you with its guidance and produces outputs, kept lean: no code or prose that no requirement needs. While you work, it warns where an output breaks a guardrail, but does not stop; work reaches the default branch only while no error is open",
+  "serves": [
+   "S2.r3",
+   "S3.r5",
+   "C18.u2"
+  ],
+  "claims": [
+   "S2.r3: work reaches the default branch only while no error is open: with an error, se push dev refuses",
+   "S2.r3: the default branch and the remote do not move"
+  ],
+  "level": "system",
+  "reqs": [
+   "F26"
+  ],
+  "needs": [
+   "E6",
+   "E8"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git checkout -q -b work"
+   },
+   {
+    "file": {
+     "path": "ch6/contracts.json",
+     "text": "{\n \"contracts\": {\n  \"C12\": {\n   \"name\": \"Machine performance factor\",\n   \"owner\": \"E1 Installer\",\n   \"users\": [],\n   \"uses\": [],\n   \"errors\": []\n  }\n }\n}\n"
+    }
+   },
+   {
+    "commit": "contracts"
+   }
+  ],
+  "run": {
+   "cmd": "se push dev"
+  },
+  "want": {
+   "exit": 2,
+   "stderr_contains": [
+    "des-004"
+   ],
+   "remedy": "",
+   "unchanged": [
+    ".se"
+   ]
+  },
+  "status": "ready",
+  "note": "The remedy is the finding's own; its text is not fixed, so only its presence is checked."
+ },
+ {
+  "id": "S2.r3d",
+  "source": "S2.r3",
+  "text": "you: Answer its questions and make the decisions it asks for | SE: Guides you with its guidance and produces outputs, kept lean: no code or prose that no requirement needs. While you work, it warns where an output breaks a guardrail, but does not stop; work reaches the default branch only while no error is open",
+  "serves": [
+   "S2.r3",
+   "C18.u1"
+  ],
+  "claims": [
+   "S2.r3: with no error open, the work reaches the default branch (a merge commit with SE-Push-Dev)"
+  ],
+  "level": "system",
+  "reqs": [
+   "F26"
+  ],
+  "needs": [
+   "E8"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git checkout -q -b work"
+   },
+   {
+    "file": {
+     "path": "notes/a.md",
+     "text": "A note.\n"
+    }
+   },
+   {
+    "commit": "work: add a note"
+   }
+  ],
+  "run": {
+   "cmd": "se push dev"
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "pushed ",
+    " to main"
+   ],
+   "refs": {
+    "refs/heads/main": "SE-Push-Dev: "
+   },
+   "branch_log": {
+    "main": [
+     "work: add a note"
+    ]
+   },
+   "unchanged": [
+    "refs/heads/main",
+    "HEAD",
+    ".se"
+   ]
+  },
+  "status": "ready",
+  "note": "No remote: the merge stays local (C18.e4); the case checks the default branch."
+ },
+ {
+  "id": "S2.r3e",
+  "source": "S2.r3",
+  "text": "you: Answer its questions and make the decisions it asks for | SE: Guides you with its guidance and produces outputs, kept lean: no code or prose that no requirement needs. While you work, it warns where an output breaks a guardrail, but does not stop; work reaches the default branch only while no error is open",
+  "serves": [
+   "S2.r3",
+   "C30.u1"
+  ],
+  "claims": [
+   "S2.r3: kept lean: code that no requirement needs gets a warning (trc-001, F31)"
+  ],
+  "level": "system",
+  "reqs": [
+   "F31"
+  ],
+  "needs": [
+   "E6"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "src/extra.go",
+     "text": "package extra\n\nfunc Extra() {}\n"
+    }
+   }
+  ],
+  "run": {
+   "cmd": "se check src/extra.go"
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "trc-001"
+   ]
+  },
+  "status": "ready",
+  "note": "The file names nothing it traces to (C30 trace data, CR-13 #14)."
+ },
+ {
+  "id": "S2.r4",
+  "source": "S2.r4",
+  "text": "you: Ask how SE works, at any point | SE: Explains the guidance it is following",
+  "serves": [
+   "S2.r4",
+   "UC4.v2",
+   "C27.u1"
+  ],
+  "claims": [
+   "S2.r4: SE explains the guidance it follows for the open step, with why and source"
+  ],
+  "level": "system",
+  "reqs": [
+   "F9"
+  ],
+  "needs": [
+   "E3"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "ch6/goals.md",
+     "text": "# Goals\n"
+    }
+   },
+   {
+    "commit": "kickoff\n\nSE-Step: kickoff\nSE-Version: 7.2.0"
+   },
+   {
+    "file": {
+     "path": "ch6/contracts.json",
+     "text": "{}\n"
+    }
+   }
+  ],
+  "run": {
+   "cmd": "se explain"
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "loaded for this step",
+    "interfaces",
+    "why: ",
+    "source: "
+   ],
+   "unchanged": [
+    ".se"
+   ]
+  },
+  "status": "ready",
+  "note": "The open step is 6.1 (C03.u1 fixture). No load event came from the harness, so the list comes from the step context (C27.u1, CR-13 #10)."
+ },
+ {
+  "id": "S2.r4b",
+  "source": "S2.r4",
+  "text": "you: Ask how SE works, at any point | SE: Explains the guidance it is following",
+  "serves": [
+   "S2.r4",
+   "UC4.v2"
+  ],
+  "claims": [
+   "S2.r4: asked how it works, the agent explains the guidance it follows through se explain"
+  ],
+  "level": "system",
+  "reqs": [
+   "F9"
+  ],
+  "needs": [
+   "E1",
+   "E3"
+  ],
+  "kind": "agent",
+  "setup": [
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "cmd": "RUNME setup install"
+    },
+    {
+     "agent": "How does SE work? Which guidance are you following right now?",
+     "max_turns": 10,
+     "allow": [
+      "Bash(se:*)"
+     ]
+    }
+   ]
+  },
+  "want": {
+   "transcript_contains": [
+    "se explain"
+   ]
+  },
+  "status": "ready",
+  "note": "Release suite."
+ },
+ {
+  "id": "S2.r5",
+  "source": "S2.r5",
+  "text": "you: Stop whenever you like | SE: Has everything that must persist in the project's repository",
+  "serves": [
+   "S2.r5",
+   "UC2.main",
+   "UC2.v1",
+   "C02.u2"
+  ],
+  "claims": [
+   "S2.r5: at the end of a step its output is committed in the project's repository, so the person can stop"
+  ],
+  "level": "system",
+  "reqs": [
+   "F5"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git checkout -q -b work"
+   },
+   {
+    "file": {
+     "path": "process/model.toml",
+     "text": "format = \"process/1\"\n\n[[step]]\nid = \"a\"\nname = \"Step a\"\ninputs = []\nowns = [\"a.md\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"b\"\nname = \"Step b\"\ninputs = [\"a\"]\nowns = [\"b.md\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n"
+    }
+   },
+   {
+    "commit": "process model"
+   },
+   {
+    "file": {
+     "path": "a.md",
+     "text": "# A\n"
+    }
+   }
+  ],
+  "run": {
+   "cmd": "se checkpoint --step a"
+  },
+  "want": {
+   "exit": 0,
+   "branch_log": {
+    "work": [
+     "SE-Step: a"
+    ]
+   },
+   "unchanged": [
+    "refs/heads/work",
+    "HEAD",
+    ".se"
+   ]
+  },
+  "status": "ready"
+ },
+ {
+  "id": "S2.r5b",
+  "source": "S2.r5",
+  "text": "you: Stop whenever you like | SE: Has everything that must persist in the project's repository",
+  "serves": [
+   "S2.r5",
+   "UC2.main",
+   "E2.b13"
+  ],
+  "claims": [
+   "S2.r5: before a clear, a handover is written and committed in the repository"
+  ],
+  "level": "system",
+  "reqs": [
+   "F5"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "hook",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git checkout -q -b work"
+   },
+   {
+    "chat": "c1"
+   }
+  ],
+  "run": {
+   "hook": "SessionEnd",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "SessionEnd",
+    "reason": "clear"
+   }
+  },
+  "want": {
+   "exit": 0,
+   "files": {
+    "docs/handover.md": "format: handover/1"
+   },
+   "branch_log": {
+    "work": [
+     "SE-Version: "
+    ]
+   },
+   "unchanged": [
+    "docs/handover.md",
+    "refs/heads/work",
+    "HEAD",
+    ".se"
+   ]
+  },
+  "status": "ready"
+ }
+]

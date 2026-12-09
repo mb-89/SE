@@ -1,99 +1,24 @@
 [
  {
-  "id": "UC2.main",
-  "source": "UC2 main",
-  "text": "drop into a project, work, and drop out; SE runs its tools for routine steps and tracks the progress in the project's repository, so you can stop at any point.",
-  "level": "system",
-  "reqs": [
-   "F5"
-  ],
-  "serves": [],
-  "needs": [
-   "E2",
-   "E3",
-   "E4",
-   "E6"
-  ],
-  "kind": "prompt",
-  "wave": 5,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "judged",
-  "note": "The step work is the agent's; the eval runs a step in a real harness, kills the session, and checks the checkpoint holds the step's output with SE-Step and SE-Version trailers."
- },
- {
-  "id": "UC2.v1",
-  "source": "UC2 v1",
-  "text": "start a new project from a problem; continue one, on any machine; stop without finishing.",
-  "level": "system",
-  "reqs": [
-   "F6"
-  ],
-  "serves": [],
-  "needs": [
-   "E2"
-  ],
-  "kind": "hook",
-  "wave": 5,
-  "setup": [
-   {
-    "se_project": {}
-   },
-   {
-    "sh": "git checkout -q -b work"
-   },
-   {
-    "file": {
-     "path": "ch6/goals.md",
-     "text": "# Goals\n"
-    }
-   },
-   {
-    "commit": "kickoff\n\nSE-Step: kickoff\nSE-Version: 7.2.0"
-   },
-   {
-    "file": {
-     "path": "docs/handover.md",
-     "text": "---\nformat: handover/1\n---\n\nOpen step: none.\nDone: kickoff.\nNext: 6.1; start from the flows in ch5/flows.md.\n"
-    }
-   },
-   {
-    "commit": "handover"
-   }
-  ],
-  "run": {
-   "hook": "SessionStart",
-   "event": {
-    "session_id": "c2",
-    "hook_event_name": "SessionStart",
-    "source": "startup"
-   }
-  },
-  "want": {
-   "exit": 0,
-   "stdout_contains": [
-    "6.1",
-    "ch5/flows.md"
-   ]
-  },
-  "status": "ready",
-  "note": "Continue on another machine: the folder holds only what a clone has (the commits and the committed handover docs/handover.md, C41), no .se/ files. The session start reads the state from the trailers and the last handover (F6). Assumes it passes the handover's text on to the agent: the case checks a fragment that only the handover has. Assumes the process model of the E2 evidence sketch (kickoff, then 6.1). A new project is E2.b14 (F4 dropped here); stopping needs no check."
- },
- {
   "id": "UC2.f1",
-  "source": "UC2 f1",
+  "source": "UC2.f1",
   "text": "the repository cannot be created, or its state is incomplete or conflicting: SE says what is wrong, and how to recover.",
+  "serves": [
+   "UC2.f1",
+   "C37.u10"
+  ],
+  "claims": [
+   "UC2.f1: the repository cannot be created (the name is a file): SE says what is wrong, and how to recover",
+   "UC2.f1: nothing is created"
+  ],
   "level": "system",
   "reqs": [
    "Q5"
   ],
-  "serves": [],
   "needs": [
    "E2"
   ],
   "kind": "cli",
-  "wave": 5,
   "setup": [
    {
     "file": {
@@ -106,15 +31,14 @@
    "cmd": "se new demo"
   },
   "want": {
+   "exit": 2,
    "stderr_contains": [
-    "demo",
-    "; remedy: "
+    "demo"
    ],
-   "files": {
-    "demo/se.toml": null
-   }
+   "remedy": "",
+   "unchanged": true
   },
   "status": "ready",
-  "note": "The repository cannot be created: demo is a file. SE names the cause and one remedy (Q5, C43). Whether it is a refusal or a failure is not fixed, so the exit code is not checked. The incomplete and conflicting states are C42.e2 and C42.e4."
+  "note": "A name that is a file is wrong input: a refusal (C43.u2). The incomplete and conflicting states are C42.e2 and C42.e4."
  }
 ]

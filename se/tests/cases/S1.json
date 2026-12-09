@@ -1,0 +1,459 @@
+[
+ {
+  "id": "S1.r2",
+  "source": "S1.r1",
+  "text": "you: Copy the line for your system from SE's README on GitHub | SE: -",
+  "serves": [
+   "S1.r1",
+   "S1.r2",
+   "UC1.main",
+   "UC1.v1",
+   "C21.u1"
+  ],
+  "claims": [
+   "S1.r1: the line for Linux runs RUNME setup install after its git clone (C21.u1); the case runs what the line runs",
+   "S1.r2: with only Git, every missing component is installed (setup list names se, vale, lefthook)",
+   "S1.r2: SE registers for the harness it finds (claude) and not for one that is missing (copilot)",
+   "S1.r2: a session with the agent starts (the harness program is called)"
+  ],
+  "level": "system",
+  "reqs": [
+   "F1",
+   "IF1",
+   "IF2"
+  ],
+  "needs": [
+   "E1",
+   "E10"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "os": "linux"
+   },
+   {
+    "fake": "claude"
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "cmd": "RUNME setup install"
+    },
+    {
+     "cmd": "RUNME setup list"
+    }
+   ]
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "se ",
+    "vale",
+    "lefthook",
+    "claude"
+   ],
+   "stdout_not_contains": [
+    "copilot"
+   ],
+   "files": {
+    ".fake/claude.log": ""
+   }
+  },
+  "status": "ready",
+  "note": "The clone of the README line is git's work; the case starts at RUNME setup install (CR-13 #2). The OS door's fake plays Linux with only git; the harness found is the fake claude. The output wants read the list after the install; the call of claude is the session start (CR-13 #1). What the agent says first is S2.r1 and S2.r1b."
+ },
+ {
+  "id": "S1.r2b",
+  "source": "S1.r2",
+  "text": "you: Run it, with only Git installed | SE: Clones itself, installs what is missing, and starts a session with your agent, Claude or Copilot. The agent identifies itself as an SE agent, shows where the documentation is, and asks what to do next",
+  "serves": [
+   "S1.r2",
+   "UC1.v1"
+  ],
+  "claims": [
+   "S1.r2: Copilot as the person's agent: SE registers for copilot only and starts its session"
+  ],
+  "level": "system",
+  "reqs": [
+   "F1",
+   "IF1"
+  ],
+  "needs": [
+   "E1",
+   "E10"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "os": "linux"
+   },
+   {
+    "fake": "copilot"
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "cmd": "RUNME setup install"
+    },
+    {
+     "cmd": "RUNME setup list"
+    }
+   ]
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "se ",
+    "copilot"
+   ],
+   "stdout_not_contains": [
+    "claude"
+   ],
+   "files": {
+    ".fake/copilot.log": ""
+   }
+  },
+  "status": "ready"
+ },
+ {
+  "id": "S1.r3",
+  "source": "S1.r3",
+  "text": "you: Later: run the same line again, or name a version | SE: Skips what is installed, updates SE silently or moves it to the version you named, and starts the session",
+  "serves": [
+   "S1.r3",
+   "UC1.v1",
+   "C21.u2"
+  ],
+  "claims": [
+   "S1.r3: the same line again skips what is installed, with no line for an installed component (F3)"
+  ],
+  "level": "system",
+  "reqs": [
+   "F3"
+  ],
+  "needs": [
+   "E1",
+   "E10"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "os": "linux"
+   },
+   {
+    "fake": "claude"
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "cmd": "RUNME setup install"
+    },
+    {
+     "cmd": "RUNME setup install",
+     "stdin": "n\n"
+    }
+   ]
+  },
+  "want": {
+   "exit": 0,
+   "stdout_not_contains": [
+    "vale",
+    "lefthook"
+   ]
+  },
+  "status": "ready",
+  "note": "Row wording after CR-11 K5 is CR-13 #3: the same line lists the upgrades, SE among them, and applies them once the person confirms. Here nothing newer exists, so nothing is asked."
+ },
+ {
+  "id": "S1.r3b",
+  "source": "S1.r3",
+  "text": "you: Later: run the same line again, or name a version | SE: Skips what is installed, updates SE silently or moves it to the version you named, and starts the session",
+  "serves": [
+   "S1.r3",
+   "UC1.v1",
+   "C21.u2",
+   "C22.u2"
+  ],
+  "claims": [
+   "S1.r3: the same line again lists the upgrade of SE and asks before it applies it"
+  ],
+  "level": "system",
+  "reqs": [
+   "F3"
+  ],
+  "needs": [
+   "E1",
+   "E10"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "os": "linux"
+   },
+   {
+    "fake": "claude"
+   },
+   {
+    "releases": {
+     "se": [
+      "7.1.0",
+      "7.2.0"
+     ]
+    }
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "cmd": "RUNME setup install --version 7.1.0"
+    },
+    {
+     "cmd": "RUNME setup install",
+     "stdin": "n\n"
+    }
+   ]
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "7.1.0 -> 7.2.0",
+    "Go on? [y/N]"
+   ]
+  },
+  "status": "ready",
+  "note": "The fake source offers SE 7.1.0 and 7.2.0 (C22 fake, CR-13 #5). The person answers no."
+ },
+ {
+  "id": "S1.r3c",
+  "source": "S1.r3",
+  "text": "you: Later: run the same line again, or name a version | SE: Skips what is installed, updates SE silently or moves it to the version you named, and starts the session",
+  "serves": [
+   "S1.r3",
+   "UC1.v1",
+   "C21.u2",
+   "C22.u2"
+  ],
+  "claims": [
+   "S1.r3: on yes, SE is updated to the latest release"
+  ],
+  "level": "system",
+  "reqs": [
+   "F3"
+  ],
+  "needs": [
+   "E1",
+   "E10"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "os": "linux"
+   },
+   {
+    "fake": "claude"
+   },
+   {
+    "releases": {
+     "se": [
+      "7.1.0",
+      "7.2.0"
+     ]
+    }
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "cmd": "RUNME setup install --version 7.1.0"
+    },
+    {
+     "cmd": "RUNME setup install",
+     "stdin": "y\n"
+    },
+    {
+     "cmd": "RUNME setup list"
+    }
+   ]
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "se 7.2.0"
+   ]
+  },
+  "status": "ready"
+ },
+ {
+  "id": "S1.r3d",
+  "source": "S1.r3",
+  "text": "you: Later: run the same line again, or name a version | SE: Skips what is installed, updates SE silently or moves it to the version you named, and starts the session",
+  "serves": [
+   "S1.r3",
+   "UC1.v1",
+   "C21.u11",
+   "C22.u2"
+  ],
+  "claims": [
+   "S1.r3: name a version: SE moves to the version named"
+  ],
+  "level": "system",
+  "reqs": [
+   "F3"
+  ],
+  "needs": [
+   "E1",
+   "E10"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "os": "linux"
+   },
+   {
+    "fake": "claude"
+   },
+   {
+    "releases": {
+     "se": [
+      "7.1.0",
+      "7.2.0"
+     ]
+    }
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "cmd": "RUNME setup install"
+    },
+    {
+     "cmd": "RUNME setup install --version 7.1.0",
+     "stdin": "y\n"
+    },
+    {
+     "cmd": "RUNME setup list"
+    }
+   ]
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "se 7.1.0"
+   ]
+  },
+  "status": "ready"
+ },
+ {
+  "id": "S1.r3e",
+  "source": "S1.r3",
+  "text": "you: Later: run the same line again, or name a version | SE: Skips what is installed, updates SE silently or moves it to the version you named, and starts the session",
+  "serves": [
+   "S1.r3",
+   "C21.u11",
+   "C22.u2"
+  ],
+  "claims": [
+   "S1.r3: before it moves to an older version, SE warns that this is a fallback and asks (F3)"
+  ],
+  "level": "system",
+  "reqs": [
+   "F3"
+  ],
+  "needs": [
+   "E1",
+   "E10"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "os": "linux"
+   },
+   {
+    "fake": "claude"
+   },
+   {
+    "releases": {
+     "se": [
+      "7.1.0",
+      "7.2.0"
+     ]
+    }
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "cmd": "RUNME setup install"
+    },
+    {
+     "cmd": "RUNME setup install --version 7.1.0",
+     "stdin": "n\n"
+    }
+   ]
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "7.1.0 is older than 7.2.0",
+    "fallback",
+    "Go on? [y/N]"
+   ]
+  },
+  "status": "ready"
+ },
+ {
+  "id": "S1.r4",
+  "source": "S1.r4",
+  "text": "you: Start SE on an operating system its release was not tested on | SE: Tests itself there in the background and reports the result, without stopping you",
+  "serves": [
+   "S1.r4",
+   "UC1.v1",
+   "E2.b19",
+   "C25.u4"
+  ],
+  "claims": [
+   "S1.r4: on an operating system the installed release was not tested on, SE runs its OS tests in the background and reports the result as a finding (se-009)",
+   "S1.r4: without stopping you: the session start answers with the state, exit 0"
+  ],
+  "level": "system",
+  "reqs": [
+   "F40"
+  ],
+  "needs": [
+   "E2",
+   "E7",
+   "E10"
+  ],
+  "kind": "hook",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "os": "windows"
+   }
+  ],
+  "run": {
+   "hook": "SessionStart",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "SessionStart",
+    "source": "startup"
+   }
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "kickoff"
+   ],
+   "files": {
+    ".se/findings.json": "se-009"
+   }
+  },
+  "status": "ready",
+  "note": "The OS door's fake plays Windows; the installed release of the fakes lists linux only (C01.u4). With the fake, the background suite ends before the session start returns (C44 fake, CR-13 #6). Info or warning is not checked: the row asks only that the result is reported."
+ }
+]

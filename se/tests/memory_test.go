@@ -15,6 +15,7 @@ import (
 	"se/internal/io/git"
 	"se/internal/io/harness"
 	"se/internal/io/programs"
+	"se/internal/runme"
 )
 
 // The in-memory world: SE's main function called directly with the fakes. No spawned binary, no disk, no git.
@@ -30,6 +31,11 @@ type memory struct {
 	progs   *programs.Fake
 	harness *harness.Fake
 	clock   *clock.Fake
+	// os and releases are what the case names for the OS door's fake (C44) and the fake release source (C22):
+	// kept for those fakes; none is built yet.
+	os       string
+	osFail   []string
+	releases map[string]any
 }
 
 func newMemory(t *testing.T) *memory {
@@ -133,6 +139,10 @@ func (m *memory) setup(c *Case, step string, v any) error {
 		return m.sh(fmt.Sprint(v))
 	case "home_file":
 		return fmt.Errorf("%w: no fake for a file in the scratch home", errRealOnly)
+	case "os":
+		m.os, m.osFail = osStep(v)
+	case "releases":
+		m.releases, _ = v.(map[string]any)
 	default:
 		return fmt.Errorf("unknown setup step %q", step)
 	}
@@ -206,6 +216,11 @@ func (m *memory) run(t *testing.T, c *Case, r Run) result {
 		}
 		return last
 	case r.Cmd != "":
+		if prog, args := program(t, r.Cmd); prog == "RUNME" {
+			var o, e bytes.Buffer
+			code := runme.Run(args, strings.NewReader(r.Stdin), &o, &e, m.io(c, r.by()))
+			return result{exit: code, stdout: o.String(), stderr: e.String()}
+		}
 		return m.se(c, r.by(), r.Stdin, seArgs(t, r.Cmd))
 	case r.Prompt != "":
 		args, stdin := hookStdin(t, c, r, memRoot)

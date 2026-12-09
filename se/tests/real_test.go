@@ -47,7 +47,7 @@ func realMain(m *testing.M) int {
 		return 2
 	}
 	defer os.RemoveAll(dir)
-	for _, b := range [][2]string{{"se" + exe, "./cmd/se"}, {"fake" + exe, "./tests/fake"}} {
+	for _, b := range [][2]string{{"se" + exe, "./cmd/se"}, {"runme" + exe, "./cmd/runme"}, {"fake" + exe, "./tests/fake"}} {
 		c := exec.Command("go", "build", "-o", filepath.Join(dir, b[0]), b[1])
 		c.Dir = ".."
 		if out, err := c.CombinedOutput(); err != nil {
@@ -184,6 +184,13 @@ func (w *realWorld) setup(c *Case, step string, v any) error {
 		if err = os.MkdirAll(filepath.Dir(full), 0o755); err == nil {
 			err = os.WriteFile(full, []byte(fmt.Sprint(m["text"])), 0o644)
 		}
+	case "os":
+		// the real operating system cannot be told to be another one, or to fail a package operation (C44 fake)
+		if name, fail := osStep(v); name != runtime.GOOS || len(fail) > 0 {
+			err = fmt.Errorf("%w: the os step %v needs the OS door's fake", errMemoryOnly, v)
+		}
+	case "releases":
+		err = fmt.Errorf("%w: the releases step needs the fake release source (C22)", errMemoryOnly)
 	case "sh":
 		cmd := exec.Command("sh", "-c", fmt.Sprint(v))
 		cmd.Dir, cmd.Env = w.dir, append(os.Environ(), identity...)
@@ -243,6 +250,23 @@ func (w *realWorld) se(c *Case, by, stdin string, args []string) result {
 	return r
 }
 
+// runme runs the RUNME program (C21) as se is run.
+func (w *realWorld) runme(c *Case, by, stdin string, args []string) result {
+	cmd := exec.Command(filepath.Join(bin, "runme"+exe), args...)
+	cmd.Dir, cmd.Env = w.dir, w.env(c, by)
+	var o, e bytes.Buffer
+	cmd.Stdout, cmd.Stderr, cmd.Stdin = &o, &e, bytes.NewBufferString(stdin)
+	err := cmd.Run()
+	r := result{stdout: o.String(), stderr: e.String()}
+	var x *exec.ExitError
+	if errors.As(err, &x) {
+		r.exit = x.ExitCode()
+	} else if err != nil {
+		r.exit, r.err = -1, err
+	}
+	return r
+}
+
 // io is the real modules over the case's folder, for api calls (an in-process call has no binary to spawn).
 func (w *realWorld) io(c *Case, by string) sio.IO {
 	env := map[string]string{}
@@ -273,6 +297,9 @@ func (w *realWorld) run(t *testing.T, c *Case, r Run) result {
 		}
 		return last
 	case r.Cmd != "":
+		if prog, args := program(t, r.Cmd); prog == "RUNME" {
+			return w.runme(c, r.by(), r.Stdin, args)
+		}
 		return w.se(c, r.by(), r.Stdin, seArgs(t, r.Cmd))
 	case r.Prompt != "":
 		args, stdin := hookStdin(t, c, r, w.dir)

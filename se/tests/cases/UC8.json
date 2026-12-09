@@ -1,63 +1,62 @@
 [
  {
-  "id": "UC8.main",
-  "source": "UC8 main",
-  "text": "run SE's uninstall command; SE removes what it installed and deregisters itself from your harnesses.",
+  "id": "UC8.f1",
+  "source": "UC8.f1",
+  "text": "something cannot be removed: SE says what, and how to remove it by hand.",
+  "serves": [
+   "UC8.f1",
+   "C21.e4",
+   "C44.u8"
+  ],
+  "claims": [
+   "UC8.f1: something cannot be removed: SE says what",
+   "UC8.f1: and how to remove it by hand",
+   "UC8.f1: the rest is removed"
+  ],
   "level": "system",
   "reqs": [
+   "Q5",
    "F17"
   ],
-  "serves": [],
   "needs": [
-   "E1"
+   "E1",
+   "E10"
   ],
   "kind": "cli",
-  "wave": 5,
-  "setup": [],
-  "run": null,
-  "want": {},
+  "setup": [
+   {
+    "os": {
+     "name": "linux",
+     "fail": [
+      "remove vale"
+     ]
+    }
+   },
+   {
+    "fake": "claude"
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "cmd": "RUNME setup install"
+    },
+    {
+     "cmd": "RUNME setup remove --all"
+    }
+   ]
+  },
+  "want": {
+   "exit": 0,
+   "stderr_contains": [
+    "could not remove vale"
+   ],
+   "remedy": "apt remove vale",
+   "stdout_contains": [
+    "removed"
+   ]
+  },
   "status": "ready",
-  "todo": "Demonstration: a person runs the uninstall and checks nothing of SE remains and no harness lists SE."
- },
- {
-  "id": "UC8.v1",
-  "source": "UC8 v1",
-  "text": "Linux or Windows.",
-  "level": "system",
-  "reqs": [
-   "F17",
-   "Q12"
-  ],
-  "serves": [],
-  "needs": [
-   "E1"
-  ],
-  "kind": "cli",
-  "wave": 5,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "ready",
-  "todo": "Demonstration on Linux and on Windows: a person checks the uninstall on both."
- },
- {
-  "id": "UC8.f1",
-  "source": "UC8 f1",
-  "text": "something cannot be removed: SE says what, and how to remove it by hand.",
-  "level": "system",
-  "reqs": [
-   "Q5"
-  ],
-  "serves": [],
-  "needs": [
-   "E1"
-  ],
-  "kind": "cli",
-  "wave": 5,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "ready",
-  "todo": "Needs a real installation with a locked file; a person checks the message names what was not removed and how to remove it by hand."
+  "note": "The OS door's fake fails the removal of vale (CR-13 #6, #8)."
  }
 ]

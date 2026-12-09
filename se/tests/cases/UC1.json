@@ -1,70 +1,89 @@
 [
  {
-  "id": "UC1.main",
-  "source": "UC1 main",
-  "text": "start SE in a session; it installs what is missing, boots, and identifies itself.",
-  "level": "system",
-  "reqs": [
-   "F1",
-   "Q2",
-   "Q4",
-   "Q12"
-  ],
-  "serves": [],
-  "needs": [
-   "E1",
-   "E2"
-  ],
-  "kind": "cli",
-  "wave": 5,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "ready",
-  "todo": "Demonstration on a clean machine with a real harness login: a newcomer runs the README line; a person checks the install ends within 5 minutes and a session starts and names SE."
- },
- {
-  "id": "UC1.v1",
-  "source": "UC1 v1",
-  "text": "the first run from the README line, or a later one, which updates SE silently or moves it to a version you name; Linux or Windows; Claude or Copilot.",
-  "level": "system",
-  "reqs": [
-   "F3",
-   "IF1",
-   "Q6",
-   "Q12"
-  ],
-  "serves": [],
-  "needs": [
-   "E1",
-   "E2"
-  ],
-  "kind": "cli",
-  "wave": 5,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "ready",
-  "todo": "Underspecified: no migration of project data is designed (Q6 is a named gap of E1 and C41). A person runs a second install, an upgrade to a named version and a fallback on Linux and Windows, in Claude Code and Copilot."
- },
- {
   "id": "UC1.f1",
-  "source": "UC1 f1",
+  "source": "UC1.f1",
   "text": "a dependency fails to install, or no supported agent is found: SE says which, and how to fix it.",
+  "serves": [
+   "UC1.f1",
+   "C21.e2"
+  ],
+  "claims": [
+   "UC1.f1: no supported agent is found: SE says which, and how to fix it"
+  ],
   "level": "system",
   "reqs": [
-   "Q5"
+   "Q5",
+   "F1"
   ],
-  "serves": [],
   "needs": [
-   "E1"
+   "E1",
+   "E10"
   ],
   "kind": "cli",
-  "wave": 5,
-  "setup": [],
-  "run": null,
-  "want": {},
+  "setup": [
+   {
+    "os": "linux"
+   }
+  ],
+  "run": {
+   "cmd": "RUNME setup install"
+  },
+  "want": {
+   "exit": 2,
+   "stderr_contains": [
+    "no harness found"
+   ],
+   "remedy": "install Claude Code or Copilot first"
+  },
   "status": "ready",
-  "todo": "Needs a clean machine where one dependency cannot install; a person checks the message names the dependency and how to fix it (no harness found is C21.e2)."
+  "note": "No harness program is taught: the case has no fake step."
+ },
+ {
+  "id": "UC1.f1b",
+  "source": "UC1.f1",
+  "text": "a dependency fails to install, or no supported agent is found: SE says which, and how to fix it.",
+  "serves": [
+   "UC1.f1",
+   "C21.e3",
+   "C44.u8"
+  ],
+  "claims": [
+   "UC1.f1: a dependency fails to install: SE says which, and how to fix it"
+  ],
+  "level": "system",
+  "reqs": [
+   "Q5",
+   "F1"
+  ],
+  "needs": [
+   "E1",
+   "E10"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "os": {
+     "name": "linux",
+     "fail": [
+      "install vale"
+     ]
+    }
+   },
+   {
+    "fake": "claude"
+   }
+  ],
+  "run": {
+   "cmd": "RUNME setup install"
+  },
+  "want": {
+   "exit": 1,
+   "stderr_contains": [
+    "could not install vale"
+   ],
+   "remedy": "RUNME setup install"
+  },
+  "status": "ready",
+  "note": "The OS door's fake fails the install of vale (CR-13 #6, #7)."
  }
 ]

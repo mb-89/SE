@@ -30,7 +30,9 @@
    "contracts": [],
    "gaps": [],
    "needs_test": false,
-   "tests": [],
+   "tests": [
+    "S3.r3c"
+   ],
    "todo": []
   },
   "C3": {
@@ -87,7 +89,7 @@
    "todo": []
   },
   "C6": {
-   "text": "Every test that SE runs during work shall be code that needs neither a person nor a model and reads no wall clock, also for documents, CAD and other outputs. A test that cannot meet this, such as an end-to-end test, a timed test or one with a model, shall be marked suite-only.",
+   "text": "Every test that SE runs during work shall be code that needs neither a person nor a model and reads no wall clock, also for documents, CAD and other outputs. A test that cannot meet this, such as an end-to-end test, a timed test or a judged test (a model judges the result), shall be marked suite-only; it runs in the release suite (F15). A judged test shall be used only where no mechanical test can substitute, and shall say why.",
    "verification": "Inspection of the suite; test: a suite-only test never runs during work",
    "methods": [
     "Test",
@@ -206,10 +208,14 @@
    ],
    "gaps": [],
    "needs_test": true,
-   "tests": [],
+   "tests": [
+    "S1.r2",
+    "S1.r2b",
+    "UC1.f1",
+    "UC1.f1b"
+   ],
    "todo": [
-    "C21.u1",
-    "UC1.main"
+    "C21.u1"
    ]
   },
   "F2": {
@@ -228,7 +234,10 @@
    "gaps": [],
    "needs_test": true,
    "tests": [
-    "C24.u2"
+    "C24.u2",
+    "S2.r1",
+    "S2.r1b",
+    "S3.r1"
    ],
    "todo": []
   },
@@ -247,10 +256,15 @@
    ],
    "gaps": [],
    "needs_test": true,
-   "tests": [],
+   "tests": [
+    "S1.r3",
+    "S1.r3b",
+    "S1.r3c",
+    "S1.r3d",
+    "S1.r3e"
+   ],
    "todo": [
-    "C21.u2",
-    "UC1.v1"
+    "C21.u2"
    ]
   },
   "F4": {
@@ -269,7 +283,9 @@
    "gaps": [],
    "needs_test": true,
    "tests": [
-    "E2.b14"
+    "E2.b14",
+    "S2.r2",
+    "S2.r2c"
    ],
    "todo": []
   },
@@ -297,7 +313,8 @@
     "E2.a1",
     "E2.b13",
     "E2.b6",
-    "UC2.main"
+    "S2.r5",
+    "S2.r5b"
    ],
    "todo": []
   },
@@ -321,7 +338,7 @@
     "C25.u1",
     "E2.b1",
     "E2.b3",
-    "UC2.v1"
+    "S3.r1"
    ],
    "todo": []
   },
@@ -350,8 +367,10 @@
     "C42.e2",
     "E2.b2",
     "E9.b6",
-    "UC3.main",
-    "UC3.v1"
+    "S3.2.r5",
+    "S3.r2",
+    "S3.r2b",
+    "UC3.f1"
    ],
    "todo": []
   },
@@ -385,9 +404,13 @@
     "C27.u2",
     "C27.u3",
     "C27.u4",
-    "UC4.main",
-    "UC4.v1",
-    "UC4.v3"
+    "S2.r2b",
+    "S2.r3",
+    "S3.r3",
+    "S3.r3b",
+    "S3.r4",
+    "S3.r4b",
+    "UC6.f1"
    ],
    "todo": []
   },
@@ -407,7 +430,8 @@
    "gaps": [],
    "needs_test": true,
    "tests": [
-    "UC4.v2"
+    "S2.r4",
+    "S2.r4b"
    ],
    "todo": [
     "C27.u1"
@@ -439,7 +463,7 @@
     "C29.a1",
     "C29.u6",
     "C43.u4",
-    "UC4.f1"
+    "S2.r3b"
    ],
    "todo": [
     "C25.u2",
@@ -471,8 +495,11 @@
     "C39.u1",
     "E2.b7",
     "E6.b10",
-    "UC5.main",
-    "UC5.v1"
+    "S3.1.r1",
+    "S3.1.r1b",
+    "S3.1.r1c",
+    "S3.1.r2",
+    "S3.1.r4"
    ],
    "todo": [
     "C04.e7"
@@ -510,7 +537,9 @@
     "E2.b9",
     "E6.b5",
     "E6.b6",
-    "UC5.f2"
+    "S3.1.r4",
+    "S3.1.r4b",
+    "S3.1.r4c"
    ],
    "todo": []
   },
@@ -532,8 +561,10 @@
    "gaps": [],
    "needs_test": true,
    "tests": [
+    "S4.r1",
+    "S4.r1d",
+    "S4.r2",
     "UC6.f1",
-    "UC6.main",
     "UC6.v1"
    ],
    "todo": []
@@ -555,7 +586,10 @@
    "gaps": [],
    "needs_test": true,
    "tests": [
-    "C13.u2"
+    "C13.u2",
+    "S4.r1b",
+    "S4.r1c",
+    "S4.r2b"
    ],
    "todo": []
   },
@@ -577,8 +611,8 @@
    "needs_test": true,
    "tests": [
     "C32.e2",
-    "UC7.f1",
-    "UC7.main"
+    "S5.r1",
+    "S5.r3"
    ],
    "todo": [
     "E8.b4"
@@ -603,7 +637,11 @@
     "C32.e1",
     "C32.e2",
     "E8.b8",
-    "E8.b9"
+    "E8.b9",
+    "S5.r1b",
+    "S5.r1c",
+    "S5.r2",
+    "S5.r3"
    ],
    "todo": [
     "E8.b4"
@@ -624,11 +662,14 @@
    ],
    "gaps": [],
    "needs_test": true,
-   "tests": [],
+   "tests": [
+    "S6.r1",
+    "S6.r1b",
+    "S6.r1c",
+    "UC8.f1"
+   ],
    "todo": [
-    "C21.u4",
-    "UC8.main",
-    "UC8.v1"
+    "C21.u4"
    ]
   },
   "F18": {
@@ -669,7 +710,8 @@
    "gaps": [],
    "needs_test": true,
    "tests": [
-    "C24.u3"
+    "C24.u3",
+    "S3.r3c"
    ],
    "todo": []
   },
@@ -686,7 +728,10 @@
    "contracts": [],
    "gaps": [],
    "needs_test": true,
-   "tests": [],
+   "tests": [
+    "S7.r1",
+    "S7.r1b"
+   ],
    "todo": [
     "E9.b1"
    ]
@@ -712,11 +757,11 @@
     "C31.u1",
     "E9.b2",
     "E9.b6",
+    "S7.r2",
+    "S7.r2b",
     "UC9.f1"
    ],
-   "todo": [
-    "UC9.main"
-   ]
+   "todo": []
   },
   "F23": {
    "text": "When a retro finds a costly or repeated step, SE shall propose a tool for it.",
@@ -732,11 +777,11 @@
    "gaps": [],
    "needs_test": true,
    "tests": [
-    "C31.u1"
+    "C31.u1",
+    "S7.r2b"
    ],
    "todo": [
-    "E9.b3",
-    "UC9.main"
+    "E9.b3"
    ]
   },
   "F24": {
@@ -755,14 +800,14 @@
    "tests": [
     "C31.u2",
     "E4.b5",
-    "E9.b4"
+    "E9.b4",
+    "S7.r3",
+    "S7.r3b"
    ],
-   "todo": [
-    "UC9.main"
-   ]
+   "todo": []
   },
   "F25": {
-   "text": "After every third* retro, SE shall run an overhaul that proposes guidance, tools or guardrails to switch off.",
+   "text": "After every third* retro, SE shall run an overhaul that:\n1. runs the benchmark (Q1) against a plain agent\n2. proposes guidance, tools or guardrails to switch off.",
    "verification": "Demonstration",
    "methods": [
     "Demonstration"
@@ -774,10 +819,11 @@
    "contracts": [],
    "gaps": [],
    "needs_test": true,
-   "tests": [],
+   "tests": [
+    "S7.r4"
+   ],
    "todo": [
-    "E9.b5",
-    "UC9.v1"
+    "E9.b5"
    ]
   },
   "F26": {
@@ -800,7 +846,9 @@
     "C18.u2",
     "E6.b8",
     "E8.b2",
-    "E8.b5"
+    "E8.b5",
+    "S2.r3c",
+    "S2.r3d"
    ],
    "todo": [
     "E8.b4"
@@ -846,7 +894,9 @@
     "C29.u1",
     "C29.u10",
     "C29.u5",
-    "E6.b9"
+    "E6.b9",
+    "S3.r5",
+    "S7.r3b"
    ],
    "todo": []
   },
@@ -911,7 +961,9 @@
    ],
    "gaps": [],
    "needs_test": true,
-   "tests": [],
+   "tests": [
+    "S2.r3e"
+   ],
    "todo": [
     "C30.e1",
     "C30.u1"
@@ -949,7 +1001,8 @@
    "gaps": [],
    "needs_test": true,
    "tests": [
-    "E4.b3"
+    "E4.b3",
+    "UC5.f1"
    ],
    "todo": []
   },
@@ -1017,8 +1070,8 @@
     "C33.u3",
     "C33.u4",
     "E2.b11",
-    "UC5.f3",
-    "UC5.v2"
+    "S3.1.r2",
+    "S3.1.r3"
    ],
    "todo": []
   },
@@ -1046,19 +1099,23 @@
    "tests": [
     "C34.u1",
     "E2.b12",
-    "UC11.v1"
+    "S3.2.r1",
+    "S3.2.r1b",
+    "S3.2.r2",
+    "S3.2.r3",
+    "S3.2.r4",
+    "S3.2.r4b",
+    "S3.2.r5",
+    "UC11.f1",
+    "UC11.f2",
+    "UC11.v2"
    ],
    "todo": [
     "C34.e1",
     "C34.e2",
     "C34.u2",
     "C34.u3",
-    "C35.u1",
-    "UC11.f1",
-    "UC11.f2",
-    "UC11.main",
-    "UC11.v2",
-    "UC11.v3"
+    "C35.u1"
    ]
   },
   "F38": {
@@ -1128,7 +1185,9 @@
    ],
    "gaps": [],
    "needs_test": true,
-   "tests": [],
+   "tests": [
+    "S1.r4"
+   ],
    "todo": []
   },
   "IF1": {
@@ -1146,11 +1205,13 @@
    ],
    "gaps": [],
    "needs_test": true,
-   "tests": [],
+   "tests": [
+    "S1.r2",
+    "S1.r2b"
+   ],
    "todo": [
     "C23.e1",
-    "C23.u1",
-    "UC1.v1"
+    "C23.u1"
    ]
   },
   "IF2": {
@@ -1169,7 +1230,9 @@
    ],
    "gaps": [],
    "needs_test": true,
-   "tests": [],
+   "tests": [
+    "S1.r2"
+   ],
    "todo": [
     "C22.u1",
     "E1.a1"
@@ -1193,16 +1256,15 @@
     "Inspection": "the files are Markdown with standard links",
     "Test": "a broken link is reported"
    },
-   "tests": [],
-   "todo": [
-    "UC10.f1",
-    "UC10.main",
-    "UC10.v1"
-   ]
+   "tests": [
+    "S8.r1",
+    "S8.r1b"
+   ],
+   "todo": []
   },
   "Q1": {
    "text": "SE should let an agent finish the benchmark problem in at most 80%* of the time a plain agent needs, at equal quality.",
-   "verification": "Analysis of timed benchmark runs",
+   "verification": "Analysis of timed benchmark runs, at each overhaul (F25)",
    "methods": [
     "Analysis"
    ],
@@ -1241,12 +1303,9 @@
    "contracts": [],
    "gaps": [],
    "needs_test": true,
-   "tests": [
-    "UC3.main"
-   ],
+   "tests": [],
    "todo": [
-    "E8.b4",
-    "UC1.main"
+    "E8.b4"
    ]
   },
   "Q3": {
@@ -1270,7 +1329,10 @@
     "C14.e1",
     "E6.b2",
     "E6.b3",
-    "E8.b7"
+    "E8.b7",
+    "S4.r1",
+    "S4.r1b",
+    "S4.r1c"
    ],
    "todo": []
   },
@@ -1291,8 +1353,7 @@
    "needs_test": true,
    "tests": [],
    "todo": [
-    "C21.u1",
-    "UC1.main"
+    "C21.u1"
    ]
   },
   "Q5": {
@@ -1324,13 +1385,15 @@
     "C43.u5",
     "C43.u6",
     "E2.b16",
-    "UC2.f1"
+    "UC1.f1",
+    "UC1.f1b",
+    "UC2.f1",
+    "UC5.f1",
+    "UC8.f1"
    ],
    "todo": [
     "C43.e1",
-    "C43.u7",
-    "UC1.f1",
-    "UC8.f1"
+    "C43.u7"
    ]
   },
   "Q6": {
@@ -1347,9 +1410,7 @@
    ],
    "needs_test": true,
    "tests": [],
-   "todo": [
-    "UC1.v1"
-   ]
+   "todo": []
   },
   "Q7": {
    "text": "SE shall install only from its own repository and from official package sources.",
@@ -1412,7 +1473,8 @@
     "E2.b10",
     "E8.b10",
     "E8.b9",
-    "UC7.v1"
+    "S5.r1",
+    "S5.r1c"
    ],
    "todo": [
     "E8.b4"
@@ -1475,10 +1537,7 @@
    "needs_test": true,
    "tests": [],
    "todo": [
-    "C21.u1",
-    "UC1.main",
-    "UC1.v1",
-    "UC8.v1"
+    "C21.u1"
    ]
   },
   "Q13": {
@@ -1519,7 +1578,8 @@
    "needs_test": false,
    "tests": [
     "C06.e2",
-    "C06.u1"
+    "C06.u1",
+    "S7.r1b"
    ],
    "todo": []
   },
@@ -1590,7 +1650,8 @@
    "gaps": [],
    "needs_test": true,
    "tests": [
-    "E4.b4"
+    "E4.b4",
+    "S6.r1"
    ],
    "todo": [
     "C21.u3",

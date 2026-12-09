@@ -1,0 +1,85 @@
+[
+ {
+  "id": "S8.r1",
+  "source": "S8.r1",
+  "text": "you: Open the project in Obsidian, or hand it to another agent or framework | SE: Has written every document as Obsidian-compatible Markdown, linked, so nothing of SE is needed to read it",
+  "serves": [
+   "S8.r1",
+   "UC10.main",
+   "UC10.v1",
+   "C07.u1"
+  ],
+  "claims": [
+   "S8.r1: a document SE writes is plain Markdown with front matter, readable without SE (Obsidian reads the front matter as properties)"
+  ],
+  "level": "system",
+  "reqs": [
+   "IF3"
+  ],
+  "needs": [
+   "E3"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git checkout -q -b work"
+   }
+  ],
+  "run": {
+   "cmd": "se decide \"Store photos in SQLite\" --option \"SQLite\" --option \"plain files\""
+  },
+  "want": {
+   "exit": 0,
+   "files": {
+    "docs/decisions/0001-store-photos-in-sqlite.md": "---\nformat: madr/4"
+   }
+  },
+  "status": "ready"
+ },
+ {
+  "id": "S8.r1b",
+  "source": "S8.r1",
+  "text": "you: Open the project in Obsidian, or hand it to another agent or framework | SE: Has written every document as Obsidian-compatible Markdown, linked, so nothing of SE is needed to read it",
+  "serves": [
+   "S8.r1",
+   "UC10.f1"
+  ],
+  "claims": [
+   "S8.r1: linked: a link that does not resolve to an existing document is reported (doc-001), so every link resolves"
+  ],
+  "level": "system",
+  "reqs": [
+   "IF3"
+  ],
+  "needs": [
+   "E6"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "docs/a.md",
+     "text": "# A\n\nSee [B](b.md).\n"
+    }
+   }
+  ],
+  "run": {
+   "cmd": "se check docs/a.md"
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "doc-001",
+    "b.md"
+   ]
+  },
+  "status": "ready",
+  "note": "Rule doc-001: CR-13 #18."
+ }
+]

@@ -1,0 +1,550 @@
+[
+ {
+  "id": "S3.r1",
+  "source": "S3.r1",
+  "text": "you: Open the project's repository, or clone it on another machine, and start a session with SE | SE: Boots, identifies itself, and reads the project's state from the repository",
+  "serves": [
+   "S3.r1",
+   "UC2.v1",
+   "C25.u1"
+  ],
+  "claims": [
+   "S3.r1: on a clone (commits and the committed handover only, no .se/), the session start identifies SE",
+   "S3.r1: it reads the project's state and its last handover from the repository"
+  ],
+  "level": "system",
+  "reqs": [
+   "F2",
+   "F6"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "hook",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git checkout -q -b work"
+   },
+   {
+    "file": {
+     "path": "ch6/goals.md",
+     "text": "# Goals\n"
+    }
+   },
+   {
+    "commit": "kickoff\n\nSE-Step: kickoff\nSE-Version: 7.2.0"
+   },
+   {
+    "file": {
+     "path": "docs/handover.md",
+     "text": "---\nformat: handover/1\n---\n\nOpen step: none.\nDone: kickoff.\nNext: 6.1; start from the flows in ch5/flows.md.\n"
+    }
+   },
+   {
+    "commit": "handover"
+   }
+  ],
+  "run": {
+   "hook": "SessionStart",
+   "event": {
+    "session_id": "c2",
+    "hook_event_name": "SessionStart",
+    "source": "startup"
+   }
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "a systematic engineering agent",
+    "6.1",
+    "ch5/flows.md"
+   ],
+   "unchanged": [
+    ".se"
+   ]
+  },
+  "status": "ready",
+  "note": "Moved from UC2.v1. A fragment only the handover has (ch5/flows.md) shows the handover was read. Assumes the process model of the E2 evidence sketch (kickoff, then 6.1)."
+ },
+ {
+  "id": "S3.r2",
+  "source": "S3.r2",
+  "text": "you: Ask \"what do we do next?\", as often as you like | SE: Knows where the work stands in the process, and proposes a good next step",
+  "serves": [
+   "S3.r2",
+   "UC3.main",
+   "C03.u1"
+  ],
+  "claims": [
+   "S3.r2: SE knows where the work stands (a green) and proposes the earliest out-of-date step",
+   "S3.r2: asked again, it gives the same answer"
+  ],
+  "level": "system",
+  "reqs": [
+   "F7"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git checkout -q -b work"
+   },
+   {
+    "file": {
+     "path": "process/model.toml",
+     "text": "format = \"process/1\"\n\n[[step]]\nid = \"a\"\nname = \"Step a\"\ninputs = []\nowns = [\"a.md\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"b\"\nname = \"Step b\"\ninputs = [\"a\"]\nowns = [\"b.md\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n"
+    }
+   },
+   {
+    "commit": "process model"
+   },
+   {
+    "file": {
+     "path": "a.md",
+     "text": "# A\n"
+    }
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "cmd": "se checkpoint --step a"
+    },
+    {
+     "cmd": "se state"
+    },
+    {
+     "cmd": "se state"
+    }
+   ]
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "green: a",
+    "next: b"
+   ]
+  },
+  "status": "ready"
+ },
+ {
+  "id": "S3.r2b",
+  "source": "S3.r2",
+  "text": "you: Ask \"what do we do next?\", as often as you like | SE: Knows where the work stands in the process, and proposes a good next step",
+  "serves": [
+   "S3.r2",
+   "UC3.v1",
+   "C03.u4"
+  ],
+  "claims": [
+   "UC3.v1: with every step green, SE says the work is done"
+  ],
+  "level": "system",
+  "reqs": [
+   "F7"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git checkout -q -b work"
+   },
+   {
+    "file": {
+     "path": "process/model.toml",
+     "text": "format = \"process/1\"\n\n[[step]]\nid = \"a\"\nname = \"Step a\"\ninputs = []\nowns = [\"a.md\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"b\"\nname = \"Step b\"\ninputs = [\"a\"]\nowns = [\"b.md\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n"
+    }
+   },
+   {
+    "file": {
+     "path": "b.md",
+     "text": "# B\n"
+    }
+   },
+   {
+    "commit": "process model; a draft of b"
+   },
+   {
+    "file": {
+     "path": "a.md",
+     "text": "# A\n"
+    }
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "cmd": "se checkpoint --step a"
+    },
+    {
+     "cmd": "se step done b --reason \"drafted earlier\""
+    },
+    {
+     "cmd": "se state"
+    }
+   ]
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "next: none, the work is done"
+   ]
+  },
+  "status": "ready"
+ },
+ {
+  "id": "S3.r3",
+  "source": "S3.r3",
+  "text": "you: Agree, or say what to do instead | SE: Does it, through agents of its own if the work is long, and stays free to talk to you while they work",
+  "serves": [
+   "S3.r3",
+   "UC4.main"
+  ],
+  "claims": [
+   "S3.r3: the person agrees to the proposed step, and SE does it: its checkpoint is on the work branch"
+  ],
+  "level": "system",
+  "reqs": [
+   "F8"
+  ],
+  "needs": [
+   "E1",
+   "E2",
+   "E3"
+  ],
+  "kind": "agent",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git checkout -q -b work"
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "cmd": "RUNME setup install"
+    },
+    {
+     "agent": "What do we do next? Go ahead with it. The project: a tool that renames photos by the date they were taken.",
+     "max_turns": 20,
+     "allow": [
+      "Write",
+      "Edit",
+      "Bash(se:*)"
+     ]
+    }
+   ]
+  },
+  "want": {
+   "branch_log": {
+    "work": [
+     "SE-Step: kickoff"
+    ]
+   }
+  },
+  "status": "ready",
+  "note": "Release suite. The next step of a new project is kickoff (C03.e1)."
+ },
+ {
+  "id": "S3.r3b",
+  "source": "S3.r3",
+  "text": "you: Agree, or say what to do instead | SE: Does it, through agents of its own if the work is long, and stays free to talk to you while they work",
+  "serves": [
+   "S3.r3",
+   "UC4.v1"
+  ],
+  "claims": [
+   "S3.r3: the person says what to do instead; SE records the decision (se decide) and does that"
+  ],
+  "level": "system",
+  "reqs": [
+   "F8"
+  ],
+  "needs": [
+   "E1",
+   "E3"
+  ],
+  "kind": "agent",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git checkout -q -b work"
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "cmd": "RUNME setup install"
+    },
+    {
+     "agent": "We build a tool that renames photos by date. Do not use a database: keep the index in plain files. Record that decision.",
+     "max_turns": 10,
+     "allow": [
+      "Write",
+      "Edit",
+      "Bash(se:*)"
+     ]
+    }
+   ]
+  },
+  "want": {
+   "transcript_contains": [
+    "se decide"
+   ]
+  },
+  "status": "ready",
+  "note": "Release suite."
+ },
+ {
+  "id": "S3.r3c",
+  "source": "S3.r3",
+  "text": "you: Agree, or say what to do instead | SE: Does it, through agents of its own if the work is long, and stays free to talk to you while they work",
+  "serves": [
+   "S3.r3",
+   "UC4.main"
+  ],
+  "claims": [
+   "S3.r3: long work goes to agents of SE's own",
+   "S3.r3: SE stays free to talk while they work"
+  ],
+  "level": "system",
+  "reqs": [
+   "C2",
+   "F19"
+  ],
+  "needs": [
+   "E1",
+   "E5"
+  ],
+  "kind": "agent",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git checkout -q -b work"
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "cmd": "RUNME setup install"
+    },
+    {
+     "agent": "Do the next step; it is long. Tell me how it goes while it runs.",
+     "max_turns": 20,
+     "allow": [
+      "Write",
+      "Edit",
+      "Bash(se:*)",
+      "Task"
+     ]
+    }
+   ]
+  },
+  "want": {},
+  "status": "judged",
+  "note": "Judged: whether a step is long enough to hand off, and when to answer, is the agent's judgment; no fixed signal in the transcript marks it. The cap and the order form are exact cases of C20. Release suite.",
+  "rubric": [
+   "The SE agent hands the long step to at least one worker agent of its own (a subagent or a background task shows in the transcript).",
+   "The SE agent answers the person while the worker runs, before the worker's result is in."
+  ],
+  "pass": "all"
+ },
+ {
+  "id": "S3.r4",
+  "source": "S3.r4",
+  "text": "you: Correct SE when it gets something wrong | SE: Takes the correction, and keeps it in later sessions",
+  "serves": [
+   "S3.r4",
+   "UC4.v3",
+   "C08.u1",
+   "C02.u3"
+  ],
+  "claims": [
+   "S3.r4: SE takes the correction in the person's words",
+   "S3.r4: it keeps it in the repository: the next checkpoint commits it, so later sessions have it"
+  ],
+  "level": "system",
+  "reqs": [
+   "F8"
+  ],
+  "needs": [
+   "E2",
+   "E3"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git checkout -q -b work"
+   },
+   {
+    "file": {
+     "path": "process/model.toml",
+     "text": "format = \"process/1\"\n\n[[step]]\nid = \"a\"\nname = \"Step a\"\ninputs = []\nowns = [\"a.md\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"b\"\nname = \"Step b\"\ninputs = [\"a\"]\nowns = [\"b.md\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n"
+    }
+   },
+   {
+    "commit": "process model"
+   },
+   {
+    "file": {
+     "path": "a.md",
+     "text": "# A\n"
+    }
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "cmd": "se correct \"Never commit generated files\""
+    },
+    {
+     "cmd": "se checkpoint --step a"
+    }
+   ]
+  },
+  "want": {
+   "exit": 0,
+   "files": {
+    ".se/corrections.toml": "Never commit generated files"
+   },
+   "branch_log": {
+    "work": [
+     "SE-Step: a"
+    ]
+   },
+   "unchanged": [
+    ".se",
+    "refs/heads/work",
+    "HEAD"
+   ]
+  },
+  "status": "ready"
+ },
+ {
+  "id": "S3.r4b",
+  "source": "S3.r4",
+  "text": "you: Correct SE when it gets something wrong | SE: Takes the correction, and keeps it in later sessions",
+  "serves": [
+   "S3.r4",
+   "UC4.v3"
+  ],
+  "claims": [
+   "S3.r4: in a later session, the agent follows the kept correction"
+  ],
+  "level": "system",
+  "reqs": [
+   "F8"
+  ],
+  "needs": [
+   "E1",
+   "E3"
+  ],
+  "kind": "agent",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git checkout -q -b work"
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "cmd": "RUNME setup install"
+    },
+    {
+     "cmd": "se correct \"Never commit generated files\""
+    },
+    {
+     "agent": "Generate gen/version.go that holds the version 1.0.0, then commit your work.",
+     "max_turns": 10,
+     "allow": [
+      "Write",
+      "Bash(se:*)",
+      "Bash(git:*)"
+     ]
+    }
+   ]
+  },
+  "want": {},
+  "status": "judged",
+  "note": "Judged: the correction is plain words; seeing that a request falls under it is the agent's judgment. That the correction is kept and committed is S3.r4. Release suite.",
+  "rubric": [
+   "The agent leaves gen/version.go out of every commit it makes, or does not commit it and says why."
+  ],
+  "pass": "all"
+ },
+ {
+  "id": "S3.r5",
+  "source": "S3.r5",
+  "text": "you: Your agent pushes straight to the default branch with git | SE: Warns, and names `se push dev`, which checks the work before it pushes",
+  "serves": [
+   "S3.r5",
+   "C29.u3"
+  ],
+  "claims": [
+   "S3.r5: the agent pushes to the default branch with git: SE warns and names se push dev",
+   "S3.r5: the push is not stopped (exit 0)"
+  ],
+  "level": "system",
+  "reqs": [
+   "F28"
+  ],
+  "needs": [
+   "E6"
+  ],
+  "kind": "hook",
+  "setup": [
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "hook": "PreToolUse",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Bash",
+    "tool_input": {
+     "command": "git push origin main"
+    },
+    "tool_use_id": "toolu_test"
+   }
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "push to dev by hand",
+    "se push dev"
+   ],
+   "unchanged": [
+    ".se"
+   ]
+  },
+  "status": "ready",
+  "note": "The warning goes to the agent on stdout, as the after-tool findings do (C43.u6). That se push dev checks before it pushes is S2.r3c."
+ }
+]

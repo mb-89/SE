@@ -5,6 +5,8 @@ A unit is one of:
   <req>.v         the verification sentence of a requirement verified by test (Test or Demonstration, chapter 3)
   <C..>.u<n>      a contract use, <C..>.e<n> a contract error, numbered as ch6/contracts.json lists them (from 1)
   <E..>.b<n>      a design behaviour, numbered as ch6/designs.json lists them (from 1)
+  UC<n>.main, UC<n>.v<k>, UC<n>.f<k>   a use case path: the main path, each variation and each failure (a sentence
+                  of the card's "Variations" or "Failures", from 1)
 A case counts (7.1) when its status is judged, or ready with no todo."""
 import glob, json, os, re
 
@@ -35,6 +37,14 @@ def units():
     for s in B['stories']:
         for i, row in enumerate(s['rows'], 1):
             out[f"S{s['id']}.r{i}"] = dict(kind='story row', text=f"you: {row['you_do']} | SE: {row['se_does'] or '-'}")
+    for uc, u in B['ucs'].items():
+        for line in u['text'].split('\n'):
+            head, _, body = line.partition(': ')
+            if head == 'Main path':
+                out[f'{uc}.main'] = dict(kind='use case path', text=body)
+            elif head in ('Variations', 'Failures'):
+                for i, sentence in enumerate(re.split(r'(?<=\.)\s+(?=[A-Z])', body.strip()), 1):
+                    out[f'{uc}.{head[0].lower()}{i}'] = dict(kind='use case path', text=sentence)
     for rid, r in B['reqs'].items():
         if verified_by_test(r):
             out[f'{rid}.v'] = dict(kind='verification sentence', text=r['verification'])
@@ -49,7 +59,7 @@ def units():
     return out
 
 
-KINDS = ['story row', 'verification sentence', 'contract use', 'contract error', 'design behaviour']
+KINDS = ['story row', 'use case path', 'verification sentence', 'contract use', 'contract error', 'design behaviour']
 
 
 def cases():

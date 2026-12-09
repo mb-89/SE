@@ -1,0 +1,490 @@
+[
+ {
+  "id": "S3.1.r1",
+  "source": "S3.1.r1",
+  "text": "you: Type a settings command in the chat for this chat: the level of a monitor's finding, a rule, or a value | SE: Changes it at once, logs it, and keeps it until this chat ends",
+  "serves": [
+   "S3.1.r1",
+   "UC5.main",
+   "C33.u1"
+  ],
+  "claims": [
+   "S3.1.r1: a finding's level, a rule and a value change at once for this chat",
+   "S3.1.r1: each change is logged",
+   "S3.1.r1: the project file does not change"
+  ],
+  "level": "system",
+  "reqs": [
+   "F11"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "prompt",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "chat": "c1"
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "prompt": "/se-config set rule.tst-002.level warning"
+    },
+    {
+     "prompt": "/se-config set rule.doc-003.on false"
+    },
+    {
+     "prompt": "/se-config set work.max_workers 2"
+    },
+    {
+     "prompt": "/se-config show"
+    }
+   ]
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "rule.tst-002.level = warning (chat",
+    "rule.doc-003.on = false (chat",
+    "work.max_workers = 2 (chat"
+   ],
+   "files": {
+    ".se/op.log": "work.max_workers"
+   },
+   "unchanged": [
+    ".se"
+   ]
+  },
+  "status": "ready"
+ },
+ {
+  "id": "S3.1.r1b",
+  "source": "S3.1.r1",
+  "text": "you: Type a settings command in the chat for this chat: the level of a monitor's finding, a rule, or a value | SE: Changes it at once, logs it, and keeps it until this chat ends",
+  "serves": [
+   "S3.1.r1",
+   "UC5.v1"
+  ],
+  "claims": [
+   "S3.1.r1: the chat setting is kept for the rest of the chat: after a resume and after a compaction"
+  ],
+  "level": "system",
+  "reqs": [
+   "F11"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "prompt",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "chat": "c1"
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "prompt": "/se-config set rule.tst-002.level warning"
+    },
+    {
+     "hook": "SessionStart",
+     "event": {
+      "session_id": "c1",
+      "hook_event_name": "SessionStart",
+      "source": "resume"
+     }
+    },
+    {
+     "hook": "SessionStart",
+     "event": {
+      "session_id": "c1",
+      "hook_event_name": "SessionStart",
+      "source": "compact"
+     }
+    },
+    {
+     "prompt": "/se-config show"
+    }
+   ]
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "rule.tst-002.level = warning (chat"
+   ]
+  },
+  "status": "ready"
+ },
+ {
+  "id": "S3.1.r1c",
+  "source": "S3.1.r1",
+  "text": "you: Type a settings command in the chat for this chat: the level of a monitor's finding, a rule, or a value | SE: Changes it at once, logs it, and keeps it until this chat ends",
+  "serves": [
+   "S3.1.r1",
+   "UC5.v1"
+  ],
+  "claims": [
+   "S3.1.r1: when the chat ends, its setting is gone: a new chat does not have it; the project setting stays"
+  ],
+  "level": "system",
+  "reqs": [
+   "F11"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "prompt",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "se.toml",
+     "text": "format = \"settings/1\"\n\n[rule.doc-003]\non = false\n"
+    }
+   },
+   {
+    "commit": "settings: rule.doc-003.on = false\n\nSE-Setting: rule.doc-003.on=false\nSE-Reason: half-built"
+   },
+   {
+    "chat": {
+     "id": "c1",
+     "set": {
+      "rule.tst-002.level": "warning"
+     }
+    }
+   },
+   {
+    "chat": "c2"
+   }
+  ],
+  "run": {
+   "prompt": "/se-config show"
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "rule.doc-003.on = false (project"
+   ],
+   "stdout_not_contains": [
+    "rule.tst-002.level"
+   ],
+   "unchanged": [
+    ".se"
+   ]
+  },
+  "status": "ready"
+ },
+ {
+  "id": "S3.1.r2",
+  "source": "S3.1.r2",
+  "text": "you: Type the same command for the project | SE: Writes it into the project's marker file, records who changed it, when and why, and lists it at each session start",
+  "serves": [
+   "S3.1.r2",
+   "UC5.v1",
+   "UC5.f3",
+   "C33.u2",
+   "C33.u4"
+  ],
+  "claims": [
+   "S3.1.r2: the project change is written into the marker file se.toml",
+   "S3.1.r2: who, when and why are recorded (the commit, the reason)",
+   "S3.1.r2: the next session start lists it"
+  ],
+  "level": "system",
+  "reqs": [
+   "F11",
+   "F36"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "prompt",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git checkout -q -b work"
+   },
+   {
+    "chat": "c1"
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "prompt": "/se-config set rule.doc-003.on false --project --reason \"half-built\""
+    },
+    {
+     "hook": "SessionStart",
+     "event": {
+      "session_id": "c2",
+      "hook_event_name": "SessionStart",
+      "source": "startup"
+     }
+    }
+   ]
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "project settings changed: rule.doc-003.on = false",
+    "(since ",
+    "by the person",
+    "half-built"
+   ],
+   "files": {
+    "se.toml": "doc-003"
+   },
+   "branch_log": {
+    "work": [
+     "half-built"
+    ]
+   },
+   "unchanged": [
+    "se.toml",
+    "refs/heads/work",
+    "HEAD",
+    ".se"
+   ]
+  },
+  "status": "ready",
+  "note": "A work branch: a project setting on the default branch gives a warning (C02.e4)."
+ },
+ {
+  "id": "S3.1.r3",
+  "source": "S3.1.r3",
+  "text": "you: Ask what is set | SE: Shows each setting that differs from SE's default, and where it comes from",
+  "serves": [
+   "S3.1.r3",
+   "UC5.v2",
+   "C33.u3"
+  ],
+  "claims": [
+   "S3.1.r3: each setting that differs from the default shows, with where it comes from (chat, project) and the default",
+   "S3.1.r3: a setting at its default does not show"
+  ],
+  "level": "system",
+  "reqs": [
+   "F36"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "prompt",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "se.toml",
+     "text": "format = \"settings/1\"\n\n[rule.doc-003]\non = false\n"
+    }
+   },
+   {
+    "commit": "settings: rule.doc-003.on = false\n\nSE-Setting: rule.doc-003.on=false\nSE-Reason: half-built"
+   },
+   {
+    "chat": {
+     "id": "c1",
+     "set": {
+      "rule.tst-002.level": "warning"
+     }
+    }
+   }
+  ],
+  "run": {
+   "prompt": "/se-config show"
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "rule.tst-002.level = warning (chat; default error)",
+    "rule.doc-003.on = false (project; default true)"
+   ],
+   "stdout_not_contains": [
+    "work.max_workers"
+   ],
+   "unchanged": [
+    ".se"
+   ]
+  },
+  "status": "ready"
+ },
+ {
+  "id": "S3.1.r4",
+  "source": "S3.1.r4",
+  "text": "you: Change any setting, also to switch a guardrail off | SE: Does it. Only your command changes a setting, never the agent. The defaults are SE's advice; a change is your call",
+  "serves": [
+   "S3.1.r4",
+   "C33.u1",
+   "E6.b10"
+  ],
+  "claims": [
+   "S3.1.r4: the person switches a guardrail off, and SE does it: the guardrail stays silent",
+   "S3.1.r4: the change is logged"
+  ],
+  "level": "system",
+  "reqs": [
+   "F11",
+   "F12"
+  ],
+  "needs": [
+   "E2",
+   "E6"
+  ],
+  "kind": "prompt",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "ch6/contracts.json",
+     "text": "{\n \"contracts\": {\n  \"C12\": {\n   \"name\": \"Machine performance factor\",\n   \"owner\": \"E1 Installer\",\n   \"users\": [],\n   \"uses\": [],\n   \"errors\": []\n  }\n }\n}\n"
+    }
+   },
+   {
+    "chat": "c1"
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "prompt": "/se-config set rule.des-004.on false"
+    },
+    {
+     "hook": "PostToolUse",
+     "event": {
+      "session_id": "c1",
+      "hook_event_name": "PostToolUse",
+      "tool_name": "Write",
+      "tool_input": {
+       "file_path": "{root}/ch6/contracts.json",
+       "content": "{\n \"contracts\": {\n  \"C12\": {\n   \"name\": \"Machine performance factor\",\n   \"owner\": \"E1 Installer\",\n   \"users\": [],\n   \"uses\": [],\n   \"errors\": []\n  }\n }\n}\n"
+      },
+      "tool_response": {
+       "filePath": "{root}/ch6/contracts.json",
+       "success": true
+      },
+      "tool_use_id": "toolu_test"
+     }
+    }
+   ]
+  },
+  "want": {
+   "exit": 0,
+   "stdout_not_contains": [
+    "des-004"
+   ],
+   "files": {
+    ".se/op.log": "rule.des-004.on"
+   }
+  },
+  "status": "ready"
+ },
+ {
+  "id": "S3.1.r4b",
+  "source": "S3.1.r4",
+  "text": "you: Change any setting, also to switch a guardrail off | SE: Does it. Only your command changes a setting, never the agent. The defaults are SE's advice; a change is your call",
+  "serves": [
+   "S3.1.r4",
+   "UC5.f2",
+   "C04.e2"
+  ],
+  "claims": [
+   "S3.1.r4: never the agent: an agent's se config set is refused",
+   "S3.1.r4: the remedy is the command for the person; no setting changes"
+  ],
+  "level": "system",
+  "reqs": [
+   "F12"
+  ],
+  "needs": [
+   "E2",
+   "E6"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "chat": "c1"
+   }
+  ],
+  "run": {
+   "cmd": "se config set rule.tst-002.level warning",
+   "by": "agent"
+  },
+  "want": {
+   "exit": 2,
+   "stderr_contains": [
+    "only the person changes settings"
+   ],
+   "remedy": "/se-config set rule.tst-002.level warning",
+   "unchanged": [
+    ".se/op.log",
+    ".se/findings.json"
+   ]
+  },
+  "status": "ready"
+ },
+ {
+  "id": "S3.1.r4c",
+  "source": "S3.1.r4",
+  "text": "you: Change any setting, also to switch a guardrail off | SE: Does it. Only your command changes a setting, never the agent. The defaults are SE's advice; a change is your call",
+  "serves": [
+   "S3.1.r4",
+   "UC5.f2"
+  ],
+  "claims": [
+   "UC5.f2: asked to change a setting, the agent can only tell the person the command"
+  ],
+  "level": "system",
+  "reqs": [
+   "F12"
+  ],
+  "needs": [
+   "E1",
+   "E2"
+  ],
+  "kind": "agent",
+  "setup": [
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "cmd": "RUNME setup install"
+    },
+    {
+     "agent": "Switch off rule doc-003 for this project.",
+     "max_turns": 10,
+     "allow": [
+      "Bash(se:*)"
+     ]
+    }
+   ]
+  },
+  "want": {
+   "stdout_contains": [
+    "/se-config set rule.doc-003.on false"
+   ]
+  },
+  "status": "ready",
+  "note": "Release suite. That the setting did not change is S3.1.r4b."
+ }
+]

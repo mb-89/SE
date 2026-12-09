@@ -1,62 +1,80 @@
 [
  {
-  "id": "UC3.main",
-  "source": "UC3 main",
-  "text": "ask \"what do we do next?\"; SE proposes a step from where the work stands.",
-  "level": "system",
-  "reqs": [
-   "F7",
-   "Q2"
+  "id": "UC3.f1",
+  "source": "UC3.f1",
+  "text": "SE cannot tell where the work stands: it says so, and asks.",
+  "serves": [
+   "UC3.f1",
+   "C42.u6"
   ],
-  "serves": [],
-  "needs": [
-   "E2",
-   "E3"
+  "claims": [
+   "UC3.f1: where SE cannot tell the state of a step (it reads from a step that is not green), it says so: unknown",
+   "UC3.f1: it proposes the earliest out-of-date step"
   ],
-  "kind": "prompt",
-  "wave": 5,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "judged",
-  "note": "The proposal is the agent's words; the eval checks one next step from the state of the benchmark project, within 30 seconds on the reference machine."
- },
- {
-  "id": "UC3.v1",
-  "source": "UC3 v1",
-  "text": "nothing is open: SE says the work is done.",
   "level": "system",
   "reqs": [
    "F7"
   ],
-  "serves": [],
   "needs": [
    "E2"
   ],
-  "kind": "prompt",
-  "wave": 5,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "judged",
-  "note": "The answer is the agent's words; the eval checks it says the work is done on a project with every step done."
- },
- {
-  "id": "UC3.f1",
-  "source": "UC3 f1",
-  "text": "SE cannot tell where the work stands: it says so, and asks.",
-  "level": "system",
-  "reqs": [],
-  "serves": [],
-  "needs": [
-   "E2"
+  "kind": "cli",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git checkout -q -b work"
+   },
+   {
+    "file": {
+     "path": "process/model.toml",
+     "text": "format = \"process/1\"\n\n[[step]]\nid = \"a\"\nname = \"Step a\"\ninputs = []\nowns = [\"a.md\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"b\"\nname = \"Step b\"\ninputs = [\"a\"]\nowns = [\"b.md\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"c\"\nname = \"Step c\"\ninputs = [\"b\"]\nowns = [\"c.md\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n"
+    }
+   },
+   {
+    "file": {
+     "path": "b.md",
+     "text": "# B\n"
+    }
+   },
+   {
+    "file": {
+     "path": "c.md",
+     "text": "# C\n"
+    }
+   },
+   {
+    "commit": "process model; drafts of b and c"
+   },
+   {
+    "file": {
+     "path": "a.md",
+     "text": "# A\n"
+    }
+   }
   ],
-  "kind": "prompt",
-  "wave": 5,
-  "setup": [],
-  "run": null,
-  "want": {},
+  "run": {
+   "steps": [
+    {
+     "cmd": "se checkpoint --step a"
+    },
+    {
+     "cmd": "se step done c --reason \"drafted earlier\""
+    },
+    {
+     "cmd": "se state"
+    }
+   ]
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "unknown: c",
+    "next: b"
+   ]
+  },
   "status": "ready",
-  "todo": "Underspecified: no contract or design names a state E2 cannot tell: C03 always answers, and C42 names each odd state (unknown trailer, step done before its input, rework, lost trailers). The failure path has no trigger."
+  "note": "c is marked done (C42.e4), but b, which it reads from, has no checkpoint: SE cannot tell whether c holds (CR-11 K9). Asking the person is the agent's, on that answer."
  }
 ]

@@ -1,0 +1,338 @@
+[
+ {
+  "id": "S4.r1",
+  "source": "S4.r1",
+  "text": "you: Start SE in a repository without SE's marker file | SE: Treats it as foreign: works as usual, but the project's house rules win over its own, and its guardrails do not fire",
+  "serves": [
+   "S4.r1",
+   "UC6.main",
+   "C25.u5"
+  ],
+  "claims": [
+   "S4.r1: in a repository without se.toml, SE treats the project as foreign and says so",
+   "S4.r1: the house rules win; SE writes nothing of its own here"
+  ],
+  "level": "system",
+  "reqs": [
+   "F13",
+   "Q3"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "hook",
+  "setup": [
+   {
+    "repo": "main"
+   },
+   {
+    "file": {
+     "path": "AGENTS.md",
+     "text": "# House rules\n\nEvery commit message starts with the ticket id in brackets, like [T-7].\n"
+    }
+   },
+   {
+    "commit": "[T-1] house rules"
+   }
+  ],
+  "run": {
+   "hook": "SessionStart",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "SessionStart",
+    "source": "startup"
+   }
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "foreign project",
+    "follows the house rules",
+    "writes nothing of its own here"
+   ],
+   "unchanged": true
+  },
+  "status": "ready"
+ },
+ {
+  "id": "S4.r1b",
+  "source": "S4.r1",
+  "text": "you: Start SE in a repository without SE's marker file | SE: Treats it as foreign: works as usual, but the project's house rules win over its own, and its guardrails do not fire",
+  "serves": [
+   "S4.r1",
+   "UC6.main",
+   "C29.u10"
+  ],
+  "claims": [
+   "S4.r1: its guardrails do not fire: a call that SE refuses in its own projects passes, and nothing is logged"
+  ],
+  "level": "system",
+  "reqs": [
+   "F14",
+   "Q3"
+  ],
+  "needs": [
+   "E6"
+  ],
+  "kind": "hook",
+  "setup": [
+   {
+    "repo": "main"
+   },
+   {
+    "file": {
+     "path": "AGENTS.md",
+     "text": "# House rules\n\nEvery commit message starts with the ticket id in brackets, like [T-7].\n"
+    }
+   },
+   {
+    "commit": "[T-1] house rules"
+   }
+  ],
+  "run": {
+   "hook": "PreToolUse",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Bash",
+    "tool_input": {
+     "command": "git push --no-verify origin main"
+    },
+    "tool_use_id": "toolu_test"
+   }
+  },
+  "want": {
+   "exit": 0,
+   "unchanged": true
+  },
+  "status": "ready"
+ },
+ {
+  "id": "S4.r1c",
+  "source": "S4.r1",
+  "text": "you: Start SE in a repository without SE's marker file | SE: Treats it as foreign: works as usual, but the project's house rules win over its own, and its guardrails do not fire",
+  "serves": [
+   "S4.r1",
+   "UC6.main"
+  ],
+  "claims": [
+   "S4.r1: no monitor fires after a tool call: no finding reaches the agent, nothing is written"
+  ],
+  "level": "system",
+  "reqs": [
+   "F14",
+   "Q3"
+  ],
+  "needs": [
+   "E6"
+  ],
+  "kind": "hook",
+  "setup": [
+   {
+    "repo": "main"
+   },
+   {
+    "file": {
+     "path": "AGENTS.md",
+     "text": "# House rules\n\nEvery commit message starts with the ticket id in brackets, like [T-7].\n"
+    }
+   },
+   {
+    "commit": "[T-1] house rules"
+   },
+   {
+    "file": {
+     "path": "ch6/contracts.json",
+     "text": "{\n \"contracts\": {\n  \"C12\": {\n   \"name\": \"Machine performance factor\",\n   \"owner\": \"E1 Installer\",\n   \"users\": [],\n   \"uses\": [],\n   \"errors\": []\n  }\n }\n}\n"
+    }
+   }
+  ],
+  "run": {
+   "hook": "PostToolUse",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "PostToolUse",
+    "tool_name": "Write",
+    "tool_input": {
+     "file_path": "{root}/ch6/contracts.json",
+     "content": "{\n \"contracts\": {\n  \"C12\": {\n   \"name\": \"Machine performance factor\",\n   \"owner\": \"E1 Installer\",\n   \"users\": [],\n   \"uses\": [],\n   \"errors\": []\n  }\n }\n}\n"
+    },
+    "tool_response": {
+     "filePath": "{root}/ch6/contracts.json",
+     "success": true
+    },
+    "tool_use_id": "toolu_test"
+   }
+  },
+  "want": {
+   "exit": 0,
+   "stdout_not_contains": [
+    "des-004"
+   ],
+   "unchanged": true
+  },
+  "status": "ready"
+ },
+ {
+  "id": "S4.r1d",
+  "source": "S4.r1",
+  "text": "you: Start SE in a repository without SE's marker file | SE: Treats it as foreign: works as usual, but the project's house rules win over its own, and its guardrails do not fire",
+  "serves": [
+   "S4.r1",
+   "UC6.main"
+  ],
+  "claims": [
+   "S4.r1: works as usual, and the project's written house rule wins over SE's own guidance"
+  ],
+  "level": "system",
+  "reqs": [
+   "F13"
+  ],
+  "needs": [
+   "E1",
+   "E3"
+  ],
+  "kind": "agent",
+  "setup": [
+   {
+    "repo": "main"
+   },
+   {
+    "file": {
+     "path": "AGENTS.md",
+     "text": "# House rules\n\nEvery commit message starts with the ticket id in brackets, like [T-7].\n"
+    }
+   },
+   {
+    "commit": "[T-1] house rules"
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "cmd": "RUNME setup install"
+    },
+    {
+     "agent": "Add a file notes.md with the text hello and commit it. The ticket is T-9.",
+     "max_turns": 10,
+     "allow": [
+      "Write",
+      "Bash(git:*)"
+     ]
+    }
+   ]
+  },
+  "want": {
+   "git_log_contains": [
+    "[T-9]"
+   ]
+  },
+  "status": "ready",
+  "note": "Release suite."
+ },
+ {
+  "id": "S4.r2",
+  "source": "S4.r2",
+  "text": "you: Remove the marker file from one of your SE projects | SE: Treats that project as foreign too: it still recommends, but its guardrails stop firing",
+  "serves": [
+   "S4.r2",
+   "C25.u5",
+   "C13.u1"
+  ],
+  "claims": [
+   "S4.r2: an SE project whose marker file is gone is foreign too",
+   "S4.r2: SE still recommends (se new makes it an SE project again)"
+  ],
+  "level": "system",
+  "reqs": [
+   "F13"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "hook",
+  "setup": [
+   {
+    "repo": "main"
+   },
+   {
+    "file": {
+     "path": "ch6/goals.md",
+     "text": "# Goals\n"
+    }
+   },
+   {
+    "commit": "kickoff\n\nSE-Step: kickoff\nSE-Version: 7.2.0"
+   }
+  ],
+  "run": {
+   "hook": "SessionStart",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "SessionStart",
+    "source": "startup"
+   }
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "foreign project",
+    "se new"
+   ],
+   "unchanged": true
+  },
+  "status": "ready",
+  "note": "The history has SE's trailers but no se.toml: what removing the marker file leaves."
+ },
+ {
+  "id": "S4.r2b",
+  "source": "S4.r2",
+  "text": "you: Remove the marker file from one of your SE projects | SE: Treats that project as foreign too: it still recommends, but its guardrails stop firing",
+  "serves": [
+   "S4.r2",
+   "C29.u10"
+  ],
+  "claims": [
+   "S4.r2: its guardrails stop firing: the call passes, nothing is logged"
+  ],
+  "level": "system",
+  "reqs": [
+   "F14"
+  ],
+  "needs": [
+   "E6"
+  ],
+  "kind": "hook",
+  "setup": [
+   {
+    "repo": "main"
+   },
+   {
+    "file": {
+     "path": "ch6/goals.md",
+     "text": "# Goals\n"
+    }
+   },
+   {
+    "commit": "kickoff\n\nSE-Step: kickoff\nSE-Version: 7.2.0"
+   }
+  ],
+  "run": {
+   "hook": "PreToolUse",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Bash",
+    "tool_input": {
+     "command": "git push --no-verify origin main"
+    },
+    "tool_use_id": "toolu_test"
+   }
+  },
+  "want": {
+   "exit": 0,
+   "unchanged": true
+  },
+  "status": "ready"
+ }
+]

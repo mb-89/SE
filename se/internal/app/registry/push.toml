@@ -1,0 +1,9 @@
+# A component of SE (E4): the CLI, se --list and the se mcp tools come from these files.
+format = "component/1"
+name = "push"
+kind = "tool"
+group = "E8 Push and release"
+help = "push the work to the dev branch (se push dev) or to the release branch (se push release)"
+inputs = [".se/findings.json", ".se/results/"]
+outputs = []
+needs = ["git"]

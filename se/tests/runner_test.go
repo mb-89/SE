@@ -195,6 +195,10 @@ func allowed(change string, list []string) bool {
 // and counted, never passed.
 var errRealOnly = errors.New("real-mode only")
 
+// errMemoryOnly marks a setup step only the fakes can build (an operating system or a release source that the test
+// names, C44, C22). The case runs in memory only; in real mode it is skipped and counted, never passed.
+var errMemoryOnly = errors.New("memory only")
+
 var (
 	realMode = os.Getenv("SE_MODE") == "real"
 	disk     = files.Real{Root: "."} // the tables and the recorded events, read through the files module
@@ -260,11 +264,11 @@ func load(t *testing.T) []Case {
 
 // tally keeps the lists the run reports.
 type tally struct {
-	passed, notYet, realOnly, todo, suite, right, early, defaultExit []string
-	failed, cannotFail                                               []string
-	wrongNA                                                          int
-	wrong                                                            map[string]string
-	judged                                                           []judgedResult
+	passed, notYet, realOnly, memOnly, todo, suite, right, early, defaultExit []string
+	failed, cannotFail                                                        []string
+	wrongNA                                                                   int
+	wrong                                                                     map[string]string
+	judged                                                                    []judgedResult
 }
 
 func (l *tally) add(list *[]string, id string) { *list = append(*list, id) }
@@ -324,6 +328,10 @@ func TestCases(t *testing.T) {
 						l.add(&l.realOnly, c.ID)
 						t.Skipf("%v", err)
 					}
+					if errors.Is(err, errMemoryOnly) {
+						l.add(&l.memOnly, c.ID)
+						t.Skipf("%v", err)
+					}
 					if err != nil {
 						l.wrong[c.ID] = "setup: " + err.Error()
 						t.Fatalf("setup (wrong reason): %v", err) // a setup that fails is never the right red
@@ -363,6 +371,9 @@ func TestCases(t *testing.T) {
 			case len(fails) > 0:
 				l.add(&l.failed, c.ID)
 				t.Errorf("%s (%s)\n  %s", c.ID, c.Source, strings.Join(fails, "\n  "))
+				if os.Getenv("SE_DEBUG") != "" {
+					t.Logf("stdout %q stderr %q", r.stdout, r.stderr)
+				}
 			default:
 				l.add(&l.passed, c.ID)
 				if wrongMode {
@@ -396,6 +407,7 @@ func report(t *testing.T, mode string, n int, l *tally, red, wrongMode, suiteOn 
 	}
 	t.Logf("skipped, todo (not written yet): %d %v", len(l.todo), l.todo)
 	t.Logf("skipped, real-mode only: %d %v", len(l.realOnly), l.realOnly)
+	t.Logf("skipped, memory only (a faked operating system or release source): %d %v", len(l.memOnly), l.memOnly)
 	t.Logf("skipped, release suite (SE_SUITE=1: judged tests, agent runs): %d %v", len(l.suite), l.suite)
 	t.Logf("ran with the default exit 0 (no exit in want): %d", len(l.defaultExit))
 	if wrongMode {
@@ -432,10 +444,26 @@ func cannotFail(c Case, before, after *state, r result, na *int) []string {
 	} else {
 		*na++
 	}
-	if len(check(c, before, before, result{exit: r.exit})) == 0 {
+	if silent(c) {
+		*na++ // the words ask that SE does nothing here: doing nothing is not a wrong answer
+	} else if len(check(c, before, before, result{exit: r.exit})) == 0 {
 		out = append(out, "holds when SE does nothing")
 	}
 	return out
+}
+
+// silent is a want whose words ask that SE says nothing and changes nothing (a guardrail that does not fire in a
+// foreign project, UC6): "unchanged": true, and no key that wants output or a place to exist.
+func silent(c Case) bool {
+	if c.Want["unchanged"] != true {
+		return false
+	}
+	for k := range c.Want {
+		if k != "unchanged" && k != "exit" && !strings.HasSuffix(k, "_not_contains") {
+			return false
+		}
+	}
+	return true
 }
 
 // chatFiles builds what `/se-config set` leaves for each setting of a chat step: the chat file and one op-log
@@ -585,6 +613,26 @@ func seArgs(t *testing.T, cmd string) []string {
 		t.Fatalf("run.cmd must start with se: %q", cmd)
 	}
 	return a[1:]
+}
+
+// program splits a run.cmd into its program, se or RUNME (C21: `RUNME setup` runs E1's own program), and its
+// arguments.
+func program(t *testing.T, cmd string) (string, []string) {
+	a := splitArgs(cmd)
+	if len(a) == 0 || (a[0] != "se" && a[0] != "RUNME") {
+		t.Fatalf("run.cmd must start with se or RUNME: %q", cmd)
+	}
+	return a[0], a[1:]
+}
+
+// osStep reads an os setup step: the name of the operating system the OS door's fake plays (linux or windows), and
+// the package operations it is told to fail ("install vale", "remove vale") (C44 fake).
+func osStep(v any) (name string, fail []string) {
+	if s, ok := v.(string); ok {
+		return s, nil
+	}
+	m, _ := v.(map[string]any)
+	return fmt.Sprint(m["name"]), strs(m["fail"])
 }
 
 func strs(v any) []string {
