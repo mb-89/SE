@@ -121,32 +121,37 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 			}
 		}
 	})
-	t.Run("door: the agent's shell call is rewritten so se in it names its chat; the answer carries it", func(t *testing.T) {
+	t.Run("door: the agent's shell call gets the command the door gives; the answer carries it, with no decision", func(t *testing.T) {
 		h := make(t).h
 		e, err := h.Event(ev["PreToolUse.Bash"])
 		if err != nil {
 			t.Fatal(err)
 		}
-		e.Chat, e.Args = "it's", `{"command": "se config show", "description": "show <settings>"}`
-		in, err := h.Door(e)
-		if err != nil || in != `{"command":"export SE_CHAT='it'\\''s'; se config show","description":"show <settings>"}` {
+		e.Chat, e.Args = "c1", `{"command": "se config show", "description": "show <settings>"}`
+		in, err := h.Door(e, "se --chat c1 config show")
+		if err != nil || in != `{"command":"se --chat c1 config show","description":"show <settings>"}` {
 			t.Fatalf("%s %v", in, err)
 		}
 		code, out, _ := h.Answer(sio.Answer{Event: "pre-tool", Input: in})
 		var a struct {
 			Hook struct {
-				Updated struct{ Command string } `json:"updatedInput"`
+				Decision string                   `json:"permissionDecision"`
+				Updated  struct{ Command string } `json:"updatedInput"`
 			} `json:"hookSpecificOutput"`
 		}
-		if code != 0 || json.Unmarshal([]byte(out), &a) != nil || a.Hook.Updated.Command != "export SE_CHAT='it'\\''s'; se config show" {
+		if code != 0 || json.Unmarshal([]byte(out), &a) != nil || a.Hook.Updated.Command != "se --chat c1 config show" ||
+			a.Hook.Decision != "" {
 			t.Fatalf("answer %d %q", code, out)
 		}
+		if in, err := h.Door(e, "se config show"); in != "" || err != nil {
+			t.Fatalf("the same command: %q %v", in, err)
+		}
 		e.Chat = ""
-		if in, err := h.Door(e); in != "" || err != nil {
+		if in, err := h.Door(e, "se --chat c1 config show"); in != "" || err != nil {
 			t.Fatalf("no chat: %q %v", in, err)
 		}
 		e.Chat, e.Dialect = "c1", "copilot"
-		if _, err := h.Door(e); !errors.Is(err, sio.ErrNoRewrite) {
+		if _, err := h.Door(e, "se config show"); !errors.Is(err, sio.ErrNoRewrite) {
 			t.Fatalf("copilot: %v", err)
 		}
 	})

@@ -11,3 +11,13 @@
   the project tools' commands (E4.replaced, module=tools).
 - Op log: `refused|warned  module=<m>  entry=<match>`. The retro still counts only "refused" lines.
 - #13 parked: C32.u1 and S5.r1c run `se push release` as the agent and want the release's own des-004 refusal.
+
+## fix-r1, second part: CR-13 #815 (the door rewrites only se calls)
+- The door puts ` --chat <id>` after each top-level se of an agent's shell line (word end offsets from `split`,
+  `simple.ends`); other commands stay as typed; a line with no se gets no updatedInput. No permissionDecision.
+  An se inside `sh -c`/`eval` is not rewritten and runs as the person's.
+- `se --chat <id> ...` sets SE_CHAT for the run (`app.Run`); `--chat <id>` after the command is refused with
+  the corrected command as remedy. The lists' matcher skips se's leading `--chat <id>`.
+- `sio.Harness.Door(ev, cmd)` now takes the command the door gives.
+- The runner (`tests/runner_test.go` `shellVars`) no longer gets SE_CHAT from the rewrite: an api call "by agent"
+  runs as the person's until the runner reads `--chat` (no case fails today).

@@ -107,3 +107,11 @@ func TestDoorRemedyNamesTheCommand(t *testing.T) {
 		t.Errorf("%+v", a)
 	}
 }
+
+// CR-13 #815: se's own --chat before the command does not hide the command from the lists.
+func TestDoorReadsPastChat(t *testing.T) {
+	x := door(t, nil)
+	if a := call(x, "se --chat other config set rule.x off"); a.Kind != cli.Refusal {
+		t.Errorf("%+v", a)
+	}
+}
