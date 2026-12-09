@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"maps"
 	"path"
+	"path/filepath"
 	"slices"
 	"strings"
 
@@ -20,8 +21,9 @@ import (
 
 // Check is `se check` (C17): `se check <path>...`, `se check --changed` (every file changed since the last
 // checkpoint) or `se check --all` (every file of the tree: committed, and untracked but not ignored). With
-// `--release` it reads the project settings and the defaults only, never a chat's (Q9: E8 at release). A path
-// outside the repository is refused. One path that no check reads is not built yet.
+// `--release` it reads the project settings and the defaults only, never a chat's (Q9: E8 at release). A relative
+// path is the working folder's. A path outside the repository, or one that is not there, is refused (a file that is
+// gone with open findings is checked: they close). One path that no check reads is not built yet.
 func Check(x sio.IO, args []string) cli.Answer {
 	const usage = "se check <path>, se check --changed or se check --all [--release]"
 	var paths []string
@@ -38,7 +40,7 @@ func Check(x sio.IO, args []string) cli.Answer {
 			if strings.HasPrefix(a, "-") {
 				return cli.Refuse("unknown option "+a, usage)
 			}
-			p, err := x.Files.Rel(a)
+			p, err := x.Files.Rel(x.Path(a))
 			if err != nil {
 				return cli.Refuse(err.Error(), "check a file of the repository: "+usage)
 			}
@@ -47,6 +49,11 @@ func Check(x sio.IO, args []string) cli.Answer {
 	}
 	if n := len(slices.DeleteFunc([]bool{changed, all, len(paths) > 0}, func(b bool) bool { return !b })); n != 1 {
 		return cli.Refuse("name the files to check once", usage)
+	}
+	for _, p := range paths {
+		if !exists(x.Files, p) && !slices.Contains(Gone(x, nil), p) {
+			return cli.Refuse("no file "+p, nearest(x, p, usage))
+		}
 	}
 	var err error
 	switch {
@@ -66,7 +73,7 @@ func Check(x sio.IO, args []string) cli.Answer {
 	found, read, err := Paths(x, chat, paths)
 	var nw state.Newer
 	switch {
-	case errors.Is(err, sio.ErrNotImplemented) || err == nil && len(args) == 1 && len(paths) == 1 && read == 0:
+	case errors.Is(err, sio.ErrNotImplemented) || err == nil && len(args) == 1 && len(paths) == 1 && read == 0 && exists(x.Files, paths[0]):
 		return cli.Stub
 	case errors.As(err, &nw):
 		return cli.Refuse(nw.Refusal())
@@ -77,6 +84,27 @@ func Check(x sio.IO, args []string) cli.Answer {
 		return cli.Result(fmt.Sprintf("checked %d files: ", read) + summary(found))
 	}
 	return cli.Result(summary(found))
+}
+
+// nearest names the files nearest to the missing path p in its folder, as the working folder reaches them, or else
+// the usage.
+func nearest(x sio.IO, p, usage string) string {
+	dir := path.Dir(p)
+	names, err := x.Files.List(dir)
+	if err != nil || len(names) == 0 {
+		return usage
+	}
+	cwd, err := x.Files.Rel(x.Path("."))
+	if err != nil {
+		cwd = "."
+	}
+	near := cli.Closest(path.Base(p), names)
+	for i, n := range near {
+		if r, err := filepath.Rel(cwd, path.Join(dir, n)); err == nil {
+			near[i] = filepath.ToSlash(r)
+		}
+	}
+	return "se check " + strings.Join(near, " or se check ")
 }
 
 // Tree gives the files of the working tree that Git tracks or would track: the files of HEAD and the files changed
@@ -105,6 +133,12 @@ func Gone(x sio.IO, paths []string) []string {
 		}
 	}
 	return out
+}
+
+// exists says whether the file p is there.
+func exists(f sio.Files, p string) bool {
+	_, err := f.Read(p)
+	return !errors.Is(err, sio.ErrNotFound)
 }
 
 // sinceCheckpoint gives the files changed since the last checkpoint: the newest commit with an `SE-Step:` trailer

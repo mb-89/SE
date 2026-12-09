@@ -206,7 +206,7 @@ func (x IO) Path(p string) string {
 	if x.Dir == "" || p == "" || path.IsAbs(p) || filepath.IsAbs(p) {
 		return p
 	}
-	return filepath.ToSlash(x.Dir) + "/" + p
+	return filepath.ToSlash(filepath.Join(x.Dir, p))
 }
 
 // Calls maps a call name ("E2.setting") to its function.
