@@ -228,18 +228,18 @@
      "path": "a.md",
      "text": "# A\n"
     }
-   },
-   {
-    "file": {
-     "path": "b.md",
-     "text": "# B\n"
-    }
    }
   ],
   "run": {
    "steps": [
     {
      "cmd": "se checkpoint --step 5.6"
+    },
+    {
+     "file": {
+      "path": "b.md",
+      "text": "# B\n"
+     }
     },
     {
      "cmd": "se checkpoint --step 6.1"
@@ -297,18 +297,18 @@
      "path": "a.md",
      "text": "# A\n"
     }
-   },
-   {
-    "file": {
-     "path": "b.md",
-     "text": "# B\n"
-    }
    }
   ],
   "run": {
    "steps": [
     {
      "cmd": "se checkpoint --step 5.6"
+    },
+    {
+     "file": {
+      "path": "b.md",
+      "text": "# B\n"
+     }
     },
     {
      "cmd": "se checkpoint --step 6.1"
@@ -329,6 +329,9 @@
   },
   "want": {
    "exit": 0,
+   "stdout_contains": [
+    "6.1"
+   ],
    "stdout_not_contains": [
     "up to date"
    ]

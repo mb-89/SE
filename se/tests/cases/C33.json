@@ -266,10 +266,11 @@
   },
   "want": {
    "stderr_contains": [
+    "se: refused: ",
     "/se-config set rule.doc-003.on false"
    ],
    "exit": 2,
-   "remedy": "/se-config set rule.doc-003.on false",
+   "remedy": "",
    "unchanged": [
     ".se"
    ]

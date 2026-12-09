@@ -56,7 +56,7 @@
  {
   "id": "C38.u3",
   "source": "C38 use 3",
-  "text": "One adapter per program: apm, vale, contextgit, pytest (testmon), go, jest, lefthook, git-cliff; the system package manager (winget, apt) is the OS door's (C44), and each program starts through the OS door",
+  "text": "One adapter per program: apm, vale, contextgit, pytest (testmon), go, jest, lefthook, git-cliff; and the harness programs claude and copilot (E5, E9; CR-13 #410); the system package manager (winget, apt) is the OS door's (C44), and each program starts through the OS door",
   "serves": [
    "C38.u3"
   ],
@@ -84,7 +84,7 @@
  {
   "id": "C38.u3b",
   "source": "C38 use 3",
-  "text": "One adapter per program: apm, vale, contextgit, pytest (testmon), go, jest, lefthook, git-cliff; the system package manager (winget, apt) is the OS door's (C44), and each program starts through the OS door",
+  "text": "One adapter per program: apm, vale, contextgit, pytest (testmon), go, jest, lefthook, git-cliff; and the harness programs claude and copilot (E5, E9; CR-13 #410); the system package manager (winget, apt) is the OS door's (C44), and each program starts through the OS door",
   "serves": [
    "C38.u3"
   ],

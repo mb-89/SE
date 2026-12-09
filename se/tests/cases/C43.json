@@ -165,7 +165,7 @@
   ],
   "needs": [
    "E4",
-   "E2",
+   "E7",
    "E6"
   ],
   "kind": "cli",
@@ -178,16 +178,19 @@
    },
    {
     "file": {
-     "path": "process/model.toml",
-     "text": "format = \"process/1\"\n[[step\n"
+     "path": "test_a.py",
+     "text": "def test_a():\n    assert True\n"
     }
    },
    {
-    "commit": "a broken process model"
+    "file": {
+     "path": ".se/results",
+     "text": "not a folder\n"
+    }
    }
   ],
   "run": {
-   "cmd": "se state"
+   "cmd": "se test"
   },
   "want": {
    "exit": 1,
@@ -200,7 +203,7 @@
    }
   },
   "status": "ready",
-  "note": "The process model is not valid TOML, so se state cannot work. A finding needs a remedy (C05), so the answer has one."
+  "note": ".se/results is a file where SE keeps a folder (C41), so se test cannot keep its results: SE failed. A finding needs a remedy (C05), so the answer has one."
  },
  {
   "id": "C43.u5",

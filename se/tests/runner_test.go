@@ -581,7 +581,8 @@ func chatStep(v any) (string, map[string]any) {
 }
 
 // hookStdin builds the payload of a prompt or hook run from the recorded event of that kind (the case's fields
-// over it). cwd is the folder the world runs in; {root} in the event stands for it. A prompt is typed in the chat.
+// over it). cwd is the folder the world runs in; {root} in the event stands for it, {tmp} for the temp folder. A
+// prompt is typed in the chat.
 func hookStdin(t *testing.T, c *Case, r Run, cwd string) (args []string, stdin string) {
 	var name string
 	fields := map[string]any{}
@@ -593,6 +594,8 @@ func hookStdin(t *testing.T, c *Case, r Run, cwd string) (args []string, stdin s
 		name, args = r.Hook, []string{"hook", r.Hook}
 		root, _ := json.Marshal(cwd)
 		event := strings.ReplaceAll(string(r.Event), "{root}", strings.Trim(string(root), `"`))
+		tmp, _ := json.Marshal(map[bool]string{false: "/fake/tmp", true: os.TempDir()}[realMode]) // the temp folder (C36)
+		event = strings.ReplaceAll(event, "{tmp}", strings.Trim(string(tmp), `"`))
 		if err := json.Unmarshal([]byte(event), &fields); err != nil {
 			t.Fatalf("run.event: %v", err)
 		}

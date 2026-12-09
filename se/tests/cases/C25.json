@@ -2,7 +2,7 @@
  {
   "id": "C25.u1",
   "source": "C25 use 1",
-  "text": "The harness calls the session-start hook; SE answers, in at most 5 s, first (after a critical finding, which is said before everything, u3; CR-13) with a line that names SE and its documentation (\"SE 7.2.0, a systematic engineering agent. Docs: <link>\", F2; CR-13), then with the mode and the state, and logs the SE version and the harness name and version (C06)",
+  "text": "The harness calls the session-start hook; SE answers, in at most 5 s, first (after a critical finding, which is said before everything, u3; CR-13) with a line that names SE and its documentation (\"SE 7.2.0, a systematic engineering agent. Docs: <link>\", F2; CR-13), then with the mode (\"mode: SE\"; CR-13 #403) and the state, and logs the SE version and the harness name and version (C06)",
   "serves": [
    "C25.u1"
   ],
@@ -66,12 +66,12 @@
    }
   },
   "status": "ready",
-  "note": "CR-13 #404: the mode is the line \"mode: SE\". The SE version in the first line is the installed release; the case checks the form. The harness version comes from the chat's transcript (C39.u11)."
+  "note": "CR-13 #403: the mode is the line \"mode: SE\". The SE version in the first line is the installed release; the case checks the form. The harness version comes from the chat's transcript (C39.u11)."
  },
  {
   "id": "C25.u1b",
   "source": "C25 use 1",
-  "text": "The harness calls the session-start hook; SE answers, in at most 5 s, first (after a critical finding, which is said before everything, u3; CR-13) with a line that names SE and its documentation (\"SE 7.2.0, a systematic engineering agent. Docs: <link>\", F2; CR-13), then with the mode and the state, and logs the SE version and the harness name and version (C06)",
+  "text": "The harness calls the session-start hook; SE answers, in at most 5 s, first (after a critical finding, which is said before everything, u3; CR-13) with a line that names SE and its documentation (\"SE 7.2.0, a systematic engineering agent. Docs: <link>\", F2; CR-13), then with the mode (\"mode: SE\"; CR-13 #403) and the state, and logs the SE version and the harness name and version (C06)",
   "serves": [
    "C25.u1"
   ],
@@ -113,7 +113,7 @@
  {
   "id": "C25.u1c",
   "source": "C25 use 1",
-  "text": "The harness calls the session-start hook; SE answers, in at most 5 s, first (after a critical finding, which is said before everything, u3; CR-13) with a line that names SE and its documentation (\"SE 7.2.0, a systematic engineering agent. Docs: <link>\", F2; CR-13), then with the mode and the state, and logs the SE version and the harness name and version (C06)",
+  "text": "The harness calls the session-start hook; SE answers, in at most 5 s, first (after a critical finding, which is said before everything, u3; CR-13) with a line that names SE and its documentation (\"SE 7.2.0, a systematic engineering agent. Docs: <link>\", F2; CR-13), then with the mode (\"mode: SE\"; CR-13 #403) and the state, and logs the SE version and the harness name and version (C06)",
   "serves": [
    "C25.u1"
   ],
@@ -151,7 +151,7 @@
  {
   "id": "C25.u2",
   "source": "C25 use 2",
-  "text": "`se` cannot run in a hook (missing, crashed, timed out) -> the hook script lets the call pass and prints a critical notice; only a push to dev and a push to release refuse while SE is down (fail closed there only)",
+  "text": "`se` cannot run in a hook (missing, crashed, timed out) -> the hook script lets the call pass and prints a critical notice; only a push to dev and a push to release refuse while SE is down (fail closed there only). The hook scripts are `hooks/` of the installation and run the installed `bin/se` (C01; CR-13 #404)",
   "serves": [
    "C25.u2"
   ],
@@ -200,12 +200,12 @@
    ]
   },
   "status": "ready",
-  "note": "CR-13 #405: the hook scripts in {install}/hooks/ run {install}/bin/se; here it crashes (exit 1). The real harness runs the hook script: release suite."
+  "note": "CR-13 #404: the hook scripts in {install}/hooks/ run {install}/bin/se; here it crashes (exit 1). The real harness runs the hook script: release suite."
  },
  {
   "id": "C25.u2b",
   "source": "C25 use 2",
-  "text": "`se` cannot run in a hook (missing, crashed, timed out) -> the hook script lets the call pass and prints a critical notice; only a push to dev and a push to release refuse while SE is down (fail closed there only)",
+  "text": "`se` cannot run in a hook (missing, crashed, timed out) -> the hook script lets the call pass and prints a critical notice; only a push to dev and a push to release refuse while SE is down (fail closed there only). The hook scripts are `hooks/` of the installation and run the installed `bin/se` (C01; CR-13 #404)",
   "serves": [
    "C25.u2"
   ],
