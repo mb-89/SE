@@ -25,6 +25,7 @@ Read this first. The transcripts hold more detail, but you should not need them.
   - Wave state: `git log --grep SE-Wave`. For details, see `ch8/wave-notes.md`. Reviews: `ch8/review-w1.md` to `ch8/review-w5.md`. Prose review: `ch8/prose-review.md`.
   - Change requests CR-5 to CR-8 (`changes/`): decided by the integrator, open to the person's review. CR-9: from the person's answers.
   - After each review: contract gaps into a CR (`ch6/contracts.py`, then `ch7/scaffold.py`; never change an existing contract line's text without restoring its written case), a case writer for the drafts, then fix items, then the wave's own items.
+  - The person's decisions of 9 Dec (Copilot paused until January; lenient by default; `RUNME setup` owns the life cycle): end of `gate-reviews/gate8-answers.md`.
   - Next: the person's gate 8 verdict (`gate-reviews/gate8-answers.md`: accept or reverse CR-5 to CR-8 and CR-10; the default of `step.land.manual`). Then chapter 9. Backlog for the next session: group SE's code folders (rule of 5).
 
 ## The chapter 5 result

@@ -38,3 +38,8 @@ State after this pass: 193 ready cases pass in real mode (60 s) and 190 in memor
 2. `step.land.manual` defaults to warn, as `step.test.manual` does. Keep warn, or make a hand-started landing refuse by default?
 
 Proposed verdict: pass, with conditions 1 to 3 closed as above, condition 4 and the two points for the person answered, and the open points carried. No second review: conditions 1 and 2 come with cases that pass in real mode.
+
+## The person's decisions (9 Dec, review session)
+1. Copilot: paused until January. Each part that touches the harness stays as close to Copilot as we can make it, but no Copilot test runs before then. Wave 0's Copilot halves and IF1 on Copilot wait until then.
+2. Lenient by default: SE fixes a problem once it happens. It does not guard in advance against each thing that could go wrong. Apply this rule in the review of CR-10 and of each guard.
+3. Direction for a change request (to write): the life cycle of SE is outside SE. `RUNME setup` installs, removes, lists, repairs and upgrades components. It is a separate branch in the RUNME scripts and uses existing managers (APM, uv, winget, apt) where it can. Every other RUNME command only routes to `se`. At session start, the SE agent asks `RUNME setup` for pending upgrades and shows them. `se` installs nothing; its remedies name `RUNME setup`.
