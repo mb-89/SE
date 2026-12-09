@@ -70,6 +70,24 @@
   "note": "Assumes the process model of the E2 evidence sketch (kickoff, then 6.1 that owns ch6/contracts.json); no contract fixes the real model. Hash and file count not checked. A work branch: SE refuses a checkpoint or a project setting on the default branch (C02 error 4)."
  },
  {
+  "id": "C02.u3",
+  "source": "C02 use 3",
+  "text": "An element-owned file outside every step (AGENTS.md, `.se/corrections.toml`, `docs/decisions/`) is committed with the checkpoint of the step in which it changed (C07) (CR-7)",
+  "level": "contract",
+  "reqs": [
+   "F4"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
   "id": "C02.e1",
   "source": "C02 error 1",
   "text": "Nothing changed -> \"step 6.1 has no output; nothing committed\"",

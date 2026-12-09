@@ -97,6 +97,22 @@
   "note": "MCP over stdio; the MCP name of a tool is not fixed, so the case checks a fragment."
  },
  {
+  "id": "C28.u4",
+  "source": "C28 use 4",
+  "text": "se mcp serves the agent: every tools/call is the agent's call, so the agent's limits hold there too (C04 error 2) (CR-7)",
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E4"
+  ],
+  "kind": "cli",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
   "id": "C28.e1",
   "source": "C28 error 1",
   "text": "Unknown command -> the closest names from the registry",

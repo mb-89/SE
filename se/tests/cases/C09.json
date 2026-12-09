@@ -60,5 +60,21 @@
   },
   "status": "ready",
   "note": "Text not fixed by the contract: the case checks a fragment. Refusal assumed on stderr."
+ },
+ {
+  "id": "C09.e2",
+  "source": "C09 error 2",
+  "text": "A risk is high when its impact is 4 or more; each risk is open or closed (`se raid close R46 --reason`); the release lists the open high risks (CR-7)",
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E9"
+  ],
+  "kind": "cli",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
  }
 ]

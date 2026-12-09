@@ -103,5 +103,25 @@
   },
   "status": "ready",
   "note": "The open warning is reported through C05; assumes the release keeps it open. The tag itself cannot be read by a want key. Refusal assumed on stderr."
+ },
+ {
+  "id": "C32.e2",
+  "source": "C32 error 2",
+  "text": "Tests did not run (a language with no runner, a runner that failed to start) -> a warning finding se-007 \"tests not run\"; like every warning it stops the tag until fixed or switched off (F16) (CR-7)",
+  "level": "contract",
+  "reqs": [
+   "F15",
+   "F16",
+   "Q9"
+  ],
+  "needs": [
+   "E8"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
  }
 ]

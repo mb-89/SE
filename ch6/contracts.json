@@ -41,7 +41,8 @@
    ],
    "uses": [
     "Each element writes files only in the paths it owns (6.2) and leaves them uncommitted.",
-    "se checkpoint --step 6.1  ->  \"committed 4f2a1c: step 6.1 (3 files)\""
+    "se checkpoint --step 6.1  ->  \"committed 4f2a1c: step 6.1 (3 files)\"",
+    "An element-owned file outside every step (AGENTS.md, `.se/corrections.toml`, `docs/decisions/`) is committed with the checkpoint of the step in which it changed (C07) (CR-7)"
    ],
    "crosses": "Files on the work branch, and commits. A commit names its paths: the changed files in the step's owned paths; the local files of C41 are never committed (CR-5). Only E2 commits on the work branch; only E8 writes the default branch and tags (C18).",
    "errors": [
@@ -126,7 +127,7 @@
     "se findings --open  ->  \"3 open (1 error, 2 warning)\"",
     "resolve_finding(rule=\"tst-002\", path=\"x/y.py\")  ->  closed; a checker closes its own finding when the cause is gone (CR-6)"
    ],
-   "crosses": "A finding: rule, path, line, severity (info, warning, error, critical: F10), cause, remedy. Open findings are one file, `.se/findings.json` (C41). A landing reads only the error and critical findings (F26); a release reads every warning too (F16). There is no baseline (CR-4). A landing reads the open error findings on the files it changes and every open critical finding, wherever it sits (SE is down, C25) (CR-6). SE's own rules (CR-6): se-001 a check tool did not run (the severity of the strictest rule it serves: a prose tool is a warning while prose rules are warnings); se-002 a stored file without its format line (error, C41); se-003 the op log not written (critical, C06); se-004 a settings layer changed outside `se config` (critical when uncommitted; warning when committed, C04); se-005 a trailer names an unknown step (warning, C42). Each has `rule.<id>.on` and `rule.<id>.level` like every rule (C04: no setting is locked).",
+   "crosses": "A finding: rule, path, line, severity (info, warning, error, critical: F10), cause, remedy. Open findings are one file, `.se/findings.json` (C41). A landing reads only the error and critical findings (F26); a release reads every warning too (F16). There is no baseline (CR-4). A landing reads the open error findings on the files it changes and every open critical finding, wherever it sits (SE is down, C25) (CR-6). SE's own rules (CR-6): se-001 a check tool did not run (the severity of the strictest rule it serves: a prose tool is a warning while prose rules are warnings); se-002 a stored file without its format line (error, C41); se-003 the op log not written (critical, C06); se-004 a settings layer changed outside `se config` (critical when uncommitted; warning when committed, C04); se-005 a trailer names an unknown step (warning, C42). se-006 SE failed (critical, on the path `se <command>`; the same command working again closes it, C43); se-007 tests did not run (warning, C32) (CR-7). Each has `rule.<id>.on` and `rule.<id>.level` like every rule (C04: no setting is locked).",
    "errors": [
     "A finding without a remedy -> rejected: \"finding needs a remedy\""
    ],
@@ -206,7 +207,8 @@
    ],
    "crosses": "Rows: id, type, entry, probability, impact, tripwire, fallback, source.",
    "errors": [
-    "A risk with impact 4 or more and no tripwire -> rejected"
+    "A risk with impact 4 or more and no tripwire -> rejected",
+    "A risk is high when its impact is 4 or more; each risk is open or closed (`se raid close R46 --reason`); the release lists the open high risks (CR-7)"
    ],
    "notes": "No reader in 5.5. E8 lists the open high risks in the release report."
   },
@@ -570,7 +572,8 @@
    "uses": [
     "se <step> or se <tool> [args]  ->  the result, or \"se: refused: <cause>; remedy: <remedy>\" (C43)",
     "se --list  ->  the steps and tools from the component registry, with one line each",
-    "se mcp  ->  the same tools as an MCP server"
+    "se mcp  ->  the same tools as an MCP server",
+    "se mcp serves the agent: every tools/call is the agent's call, so the agent's limits hold there too (C04 error 2) (CR-7)"
    ],
    "crosses": "A command with arguments; a report with result, or cause and remedy (Q5).",
    "errors": [
@@ -593,7 +596,9 @@
     "python tools/gen.py  ->  allowed; op log: \"unguarded: python, the guard cannot see what it writes\" (refused in a foreign project)",
     "go test ./...  ->  as `step.test.manual` sets: allowed with a warning naming `se test`, or refused naming it (F28, F29); the map of replaced commands is data in `checks/` (`go test`, `pytest`, `npx jest` -> `se test`; `git push` to the default branch -> `se land`)",
     "After a tool call: findings on the changed file, passed to the agent",
-    "Each refusal is logged with its rule, so the retro can count the false ones (C31)"
+    "Each refusal is logged with its rule, so the retro can count the false ones (C31)",
+    "A tool call the guard does not read (Read, Grep, an MCP tool, a shell line it cannot parse)  ->  allowed and logged \"unguarded: <tool>\", exit 0; never \"not implemented\" (CR-7)",
+    "A write outside the repository  ->  allowed when it is in the harness's own folders (Claude Code: `~/.claude/`) or the temp folder; else refused. With no repository, or in a foreign project, the guard allows and logs (C13) (CR-7)"
    ],
    "crosses": "The tool call the agent is about to make; allow or refuse, and findings.",
    "errors": [
@@ -664,7 +669,8 @@
    ],
    "crosses": "The request, the report, the confirmation; a tag whose record lists every project setting that differs from its default (K7.8, Q9). A release runs in its own new chat, started with the release agent (`agents/se-release.md`, E5), so no chat setting exists there; it reads the project layer and the defaults only, and asks E6 to run the checks again on the release tree with those settings, so a rule switched off or lowered in a chat cannot hide a finding (Q9). It lists the landings whose trailers name chat settings.",
    "errors": [
-    "An open warning, error or critical finding -> no tag, with the finding (F16)"
+    "An open warning, error or critical finding -> no tag, with the finding (F16)",
+    "Tests did not run (a language with no runner, a runner that failed to start) -> a warning finding se-007 \"tests not run\"; like every warning it stops the tag until fixed or switched off (F16) (CR-7)"
    ],
    "standard": "Semantic Versioning 2.0; Conventional Commits 1.0 through git-cliff"
   },
@@ -787,7 +793,8 @@
     "git.new(dir)  ->  a new repository (`se new`); git.commit_empty(message, trailers)  ->  a commit with no change (`se step done`, C42) (CR-6)",
     "git.show(ref, path)  ->  the bytes of a file at a commit (C04: a set starts from HEAD's `se.toml`) (CR-5)",
     "git.untracked()  ->  the untracked paths; the local paths of C41 count as ignored, with or without a `.gitignore`, in `changed`, `untracked` and `commit` (CR-5)",
-    "Fake: commits, refs, trailers and a bare remote in memory; a push to the fake remote can be told to fail"
+    "Fake: commits, refs, trailers and a bare remote in memory; a push to the fake remote can be told to fail",
+    "git.files(ref), git.tags(), git.tag(name, message)  ->  what a release needs (C32) (CR-7)"
    ],
    "crosses": "Commit messages with trailers, refs, changed paths, worktrees, the remote. The real module drives the `git` program; its suite pushes to a local bare repository, never to a service (kern: a write to a service cannot be tested against it).",
    "errors": [
@@ -812,7 +819,8 @@
     "programs.run(\"vale\", [\"--output=JSON\", \"ch6/chapter6.md\"])  ->  exit 0, stdout JSON",
     "programs.run(\"pytest\", [\"--testmon\", \"-q\"])  ->  exit, stdout, stderr",
     "One adapter per program: apm, winget, apt, vale, contextgit, pytest (testmon), go, jest, lefthook, git-cliff",
-    "Fake: a table of taught commands and their answers; a command nobody taught fails with \"not taught: <command>\""
+    "Fake: a table of taught commands and their answers; a command nobody taught fails with \"not taught: <command>\"",
+    "Each check adapter declares the rules it serves (Vale: the prose rules); a tool that did not run reports se-001 at the strictest level in force of those rules (C05) (CR-7)"
    ],
    "crosses": "A program name, its arguments and input; its exit code and output. The adapter of a program turns its output into SE's types (A9: each test tool has its own selection key).",
    "errors": [
@@ -842,7 +850,8 @@
     "harness.transcripts(since)  ->  every chat of the project since that time. Claude Code: the folder of the event's `transcript_path`, or the harness project folder of the repository (CR-6)",
     "harness.spawn_depth()  ->  3 (Claude Code `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH`, unset counts as 1; Copilot CLI 4 by default) (CR-5)",
     "Every event carries the working folder of the call (`cwd`) (CR-5)",
-    "Fake: the events recorded in wave 0 (`se/tests/events/`), one file per dialect and event"
+    "Fake: the events recorded in wave 0 (`se/tests/events/`), one file per dialect and event",
+    "harness.version()  ->  the harness version from the `version` field of the chat's transcript entries (Claude Code), else \"unknown\"; never an undocumented variable (CR-7)"
    ],
    "crosses": "Hook events in and hook answers out, per dialect; transcripts and usage files; the harness settings files. One adapter per dialect (Claude Code, Copilot).",
    "errors": [
