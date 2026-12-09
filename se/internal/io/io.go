@@ -135,13 +135,15 @@ type Programs interface {
 // Event is a hook event in SE's own terms (C39).
 type Event struct {
 	Dialect string // "claude" or "copilot"
-	Kind    string // "typed-command", "prompt", "pre-tool", "post-tool", "session-start", "pre-compact", "unknown"
-	Chat    string
-	Cwd     string // the working folder of the call
+	// Kind is "typed-command", "prompt", "pre-tool", "post-tool", "session-start", "pre-compact", "session-end" or
+	// "unknown"
+	Kind string
+	Chat string
+	Cwd  string // the working folder of the call
 	// Transcript is the file of the chat's transcript, when the harness names it (Claude Code transcript_path)
 	Transcript string
 	Name       string // command name for a typed command; tool name for a tool event
-	Args       string // command arguments, or the tool input as JSON
+	Args       string // command arguments, the tool input as JSON, or why a session ended ("clear")
 	Raw        []byte
 }
 

@@ -41,6 +41,7 @@ func kinds() map[string]string {
 		"PostToolUse":         "post-tool",
 		"SessionStart":        "session-start",
 		"PreCompact":          "pre-compact",
+		"SessionEnd":          "session-end",
 	}
 }
 
@@ -67,6 +68,7 @@ func parse(stdin []byte) (sio.Event, error) {
 		Prompt    string          `json:"prompt"`
 		Tool      string          `json:"tool_name"`
 		ToolInput json.RawMessage `json:"tool_input"`
+		Reason    string          `json:"reason"`
 	}
 	if err := json.Unmarshal(stdin, &m); err != nil {
 		return ev, ErrUnknown
@@ -83,6 +85,8 @@ func parse(stdin []byte) (sio.Event, error) {
 		ev.Args = m.Prompt
 	case "pre-tool", "post-tool":
 		ev.Name, ev.Args = m.Tool, string(m.ToolInput)
+	case "session-end":
+		ev.Args = m.Reason
 	}
 	return ev, nil
 }
@@ -282,13 +286,14 @@ func (r Real) Transcripts(since time.Time, at string) (map[string][]string, erro
 	return after(all, since)
 }
 
-// after keeps the entries at or after since of each chat, and the chats with one; an entry with no time stays with
-// its chat. None left: ErrNoTranscript.
+// after keeps the entries at or after since of each chat, and the chats with one; an entry with no time (or one
+// that is not JSON) stays with its chat. A chat with no entry that has a time is kept whole: its time is not known,
+// and the reader names what it cannot read (UC9 f1). None left: ErrNoTranscript.
 func after(all map[string][]string, since time.Time) (map[string][]string, error) {
 	out := map[string][]string{}
 	for chat, ls := range all {
 		var kept []string
-		recent := false
+		recent, timed := false, false
 		for _, l := range ls {
 			var e struct {
 				Timestamp time.Time `json:"timestamp"`
@@ -297,10 +302,12 @@ func after(all map[string][]string, since time.Time) (map[string][]string, error
 			case json.Unmarshal([]byte(l), &e) != nil || e.Timestamp.IsZero():
 				kept = append(kept, l)
 			case !e.Timestamp.Before(since):
-				kept, recent = append(kept, l), true
+				kept, recent, timed = append(kept, l), true, true
+			default:
+				timed = true
 			}
 		}
-		if recent {
+		if recent || !timed && len(kept) > 0 {
 			out[chat] = kept
 		}
 	}

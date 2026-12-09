@@ -211,6 +211,21 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 			t.Fatalf("none since 9 Dec: %v", err)
 		}
 	})
+	t.Run("transcripts: a chat with no entry that has a time is kept whole (UC9 f1)", func(t *testing.T) {
+		r := make(t)
+		r.transcript("c1", []string{`{"type":"user","timestamp":"2026-12-08T10:00:00Z"}`})
+		r.transcript("c2", []string{"this line is not JSON"})
+		got, err := r.h.Transcripts(time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC), "")
+		if err != nil || len(got) != 2 || len(got["c2"]) != 1 || got["c2"][0] != "this line is not JSON" {
+			t.Fatalf("%v %v", got, err)
+		}
+	})
+	t.Run("a session end names why it ended (E2 behaviour 13)", func(t *testing.T) {
+		e, err := make(t).h.Event([]byte(`{"session_id":"c1","cwd":"/p","hook_event_name":"SessionEnd","reason":"clear"}`))
+		if err != nil || e.Kind != "session-end" || e.Args != "clear" || e.Chat != "c1" || e.Cwd != "/p" {
+			t.Fatalf("%+v %v", e, err)
+		}
+	})
 	t.Run("an event names its transcript", func(t *testing.T) {
 		e, err := make(t).h.Event(ev["PreToolUse.Bash"])
 		if err != nil || !strings.HasSuffix(e.Transcript, "/242bddcf-f35b-4d33-8dfe-02409a812759.jsonl") {

@@ -574,3 +574,36 @@
   command that writes in the repository (commit, checkout) is still allowed (E6: every write; not in the review).
 - Next worker: the git readers are in checks/git.go; `trees` (removals) and `fills` (unnamed files) in
   checks/programs.go; `named` and `reaches` match shell patterns against the settings paths.
+
+## w5-B (w5-C42, w5-C26, w5-C31, w5-E9, w5-UC9, w5-E2, w5-UC2, w5-E4: C42.u2, C26.u1, C31.u1, E9.b2, UC9.f1, E2.b13, UC2.v1, E4.b3)
+- Built: `E2.gates` (C42 use 2, `state.Gates`/`GatesCall`): the gate ids in model order. Gate push (C26 use 1):
+  `se checkpoint` and `se step done` of a gate push the work branch to the remote `DefaultBranch` names; the answer
+  ends "; pushed to origin"; a refused push is a warning, the checkpoint stays local and `se state` says "not
+  pushed". Handover (E2 b13, F5; state/handover.go): SessionEnd with reason clear writes docs/handover.md
+  (handover/1: "Open step: ... Done: ... Next: ...", from the state) and commits it alone, message "handover",
+  trailer SE-Version only; on the default branch it is written, not committed, with a warning; foreign: nothing.
+  Session start (F6): "last handover (docs/handover.md):" and the note without its front matter, after the state;
+  a note with no or another format line is a warning. Letter case (E4 b3, F33): an unknown command that is one
+  tool or step in another letter case runs as that one, with "se: corrected: STATE -> state" first on stdout.
+  Retro (C31 use 1, E9 b2, UC9 f1; learn/miner.go): the miner of the E9 principle and its evidence sketch; header
+  "retro N: R repeated sequences, P tool proposals, 0 rules to switch off; accept each?" on the terminal, one
+  `[y/N]` per proposal (one buffered reader), then the report: chats, entries, harness versions, the sequences,
+  the accepted proposals, the refusals of the op log since the last retro with a sample of 3, "Anything else?"
+  last. A transcript line that is not JSON: a warning that names the chat, and the retro works from the rest.
+- I/O change (C39, change request): `SessionEnd` -> kind "session-end", its reason in `Event.Args`; `Transcripts`
+  keeps a chat with no entry that has a time whole (its time is not known; before, a chat of unreadable lines
+  was dropped, so the retro could not name it). Suite cases in fake and SE_REAL=1.
+- Choices: verb = the tool; a shell call is "Bash:<command> <first argument>", a word with "/" or "~" or a leading
+  "." is "<path>", a leading `cd <dir> &&` and NAME=value words dropped, the command cut at the first of ;|&<>();
+  an MCP tool is its own name. Sequences are counted within a chat at each start (overlapping); repeated = seen at
+  least twice, proposal = at least 3 times (E9); one verb repeated is no sequence; a run inside a longer sequence
+  seen as often is left out. Rules to switch off: always 0 (no source is settled). The handover commit has no
+  SE-Step (it would mark the open step done, C42). PreCompact is not wired (the E2 principle names it; no case).
+- Not built (the retro's warning says so): proposal files, the report in docs/retros/ (so the retro stays due:
+  an uncommitted report there would make later checkpoints refuse, C02 use 3 lists no docs/retros/, and no
+  contract says who commits it), cleanup of worktrees and branches (C37 has no worktree_remove/branch_delete in
+  sio.Git), RAID conditions with code, debts, overhaul. "Anything else?" reads no answer.
+- Counts (pass/not built/fail): memory 180/1/7 -> 188/0/0 (3 real-only skipped; TestCases 0.13 s); real
+  183/1/7 -> 191/0/0. None lost.
+- Next worker: `python3 ch8/build.py brief w5-UC2` (and w5-UC9) crashes: a use-case item has no element (None).
+  A transcript file the real module cannot open is still skipped without a word (C39 Transcripts).
