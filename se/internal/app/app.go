@@ -105,6 +105,7 @@ func calls() sio.Calls {
 		"E3.step_context": guidance.StepContextCall,
 		"E5.delegate":     delegate.DelegateCall,
 		"E7.results_for":  testsel.ResultsCall,
+		"E7.os_suite":     testsel.OSSuiteCall,
 		"E9.logged":       learn.LoggedCall,
 		"E9.log": func(x sio.IO, args json.RawMessage) (any, error) {
 			found, err := learn.LogCall(x, args)

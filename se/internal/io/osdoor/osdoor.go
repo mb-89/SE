@@ -48,6 +48,14 @@ func (s sys) lines(b []byte) []string {
 	return l
 }
 
+// shell gives the shell of the system and its flag for a command line.
+func (s sys) shell() (string, string) {
+	if s == "windows" {
+		return "powershell", "-Command"
+	}
+	return "bash", "-c"
+}
+
 // manager gives the package manager of the system and its install line for the package ("vale" or "vale=3.10").
 func (s sys) manager(pkg string) (string, []string) {
 	if s == "windows" {
@@ -155,6 +163,14 @@ func (f *Fake) Start(program string, args []string, _ map[string]string, _ strin
 		}
 	}
 	if len(keys) == 0 {
+		// The fake's own shell answers echo.
+		if sh, flag := sys(f.OS).shell(); program == sh && len(args) == 2 && args[0] == flag && strings.HasPrefix(args[1], "echo ") {
+			end := map[string]string{"windows": "\r\n"}[f.OS]
+			if end == "" {
+				end = "\n"
+			}
+			return sio.Result{Stdout: strings.TrimPrefix(args[1], "echo ") + end}, nil
+		}
 		return sio.Result{}, fmt.Errorf("not taught: %s", line)
 	}
 	sort.Slice(keys, func(i, j int) bool { return len(keys[i]) > len(keys[j]) })
@@ -180,8 +196,8 @@ func (f *Fake) Mode(path string, mode uint32) error { return chmod(path, mode) }
 
 func (f *Fake) Lines(b []byte) ([]string, error) { return sys(f.OS).lines(b), nil }
 
-// Install starts the package manager of the system as a taught program; "vale=3.10" names the version. A package
-// told to fail gives its output (FailOut, or the manager's "unable to locate" line).
+// Install starts the package manager of the system as a taught program; untaught, it installs; "vale=3.10" names
+// the version. A package told to fail gives its output (FailOut, or the manager's "unable to locate" line).
 func (f *Fake) Install(pkg string) error {
 	name, version, _ := strings.Cut(pkg, "=")
 	m, args := sys(f.OS).manager(pkg)
@@ -233,6 +249,10 @@ func (f *Fake) op(verb, name, m string, args []string) error {
 			}
 			return sio.Result{Exit: 100, Stderr: out}, nil
 		}
-		return f.Start(m, args, nil, "")
+		r, err := f.Start(m, args, nil, "")
+		if err != nil && strings.HasPrefix(err.Error(), "not taught: ") {
+			return sio.Result{}, nil // untaught, the package manager does its work
+		}
+		return r, err
 	})
 }
