@@ -111,7 +111,7 @@ func TestCorrectUnreadableIsRefusal(t *testing.T) {
 // this session's.
 func TestExplainFromTheLedger(t *testing.T) {
 	x, tree := seProject(t, nil)
-	x.Env["SE_CHAT_ID"] = "c1"
+	x.Env["SE_CHAT"] = "c1"
 	if a := Explain(x); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "explain works from the next step on") ||
 		a.Note.Remedy != "start the next step (se <step>), then run se explain" {
 		t.Fatalf("no ledger: %+v", a)
@@ -126,12 +126,12 @@ func TestExplainFromTheLedger(t *testing.T) {
 	if b, _ := tree.Read(ledgerPath); !strings.HasPrefix(string(b), "# format: ledger/1\nc1\t6.1\tskill\tinterfaces\t") {
 		t.Fatalf("ledger %q", b)
 	}
-	x.Env["SE_CHAT_ID"] = "c2"
+	x.Env["SE_CHAT"] = "c2"
 	if a := Explain(x); a.Kind != cli.Refusal {
 		t.Fatalf("another chat: %+v", a)
 	}
 	_, _ = StepContext(x, "6.2")
-	x.Env["SE_CHAT_ID"] = "c1"
+	x.Env["SE_CHAT"] = "c1"
 	if a := Explain(x); !strings.HasPrefix(a.Result, "loaded for step 6.1: ") {
 		t.Fatalf("c1 after c2 loaded: %+v", a)
 	}

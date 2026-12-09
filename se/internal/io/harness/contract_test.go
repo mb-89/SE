@@ -27,7 +27,6 @@ type rig struct {
 	h          sio.Harness
 	transcript func(chat string, lines []string)
 	dir        string
-	envFile    func(path string) string
 	export     func(path string) // makes the file of Copilot's OpenTelemetry export
 }
 
@@ -113,33 +112,42 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 	})
 	t.Run("caller: a shell call of the agent carries its chat; any other call is the person's", func(t *testing.T) {
 		h := make(t).h
-		if c := h.Caller(map[string]string{"SE_CHAT_ID": "f933"}); c != (sio.Caller{Chat: "f933", By: "agent"}) {
+		if c := h.Caller(map[string]string{"SE_CHAT": "f933"}); c != (sio.Caller{Chat: "f933", By: "agent"}) {
 			t.Fatalf("with a chat: %+v", c)
 		}
-		for _, env := range []map[string]string{nil, {"SE_CHAT_ID": ""}, {"SE_CALLER": "agent"}} {
+		for _, env := range []map[string]string{nil, {"SE_CHAT": ""}, {"SE_CALLER": "agent"}} {
 			if c := h.Caller(env); c != (sio.Caller{By: "person"}) {
 				t.Fatalf("%v: %+v", env, c)
 			}
 		}
 	})
-	t.Run("caller: the session start makes every later shell call of the agent carry the chat", func(t *testing.T) {
-		r := make(t)
-		p := r.dir + "/env.sh"
-		for _, chat := range []string{"f933a41e-384d-426c-a5bc-87fbf7a7e607", "it's"} {
-			if err := r.h.SetCaller(chat, map[string]string{"CLAUDE_ENV_FILE": p}); err != nil {
-				t.Fatal(err)
-			}
+	t.Run("door: the agent's shell call is rewritten so se in it names its chat; the answer carries it", func(t *testing.T) {
+		h := make(t).h
+		e, err := h.Event(ev["PreToolUse.Bash"])
+		if err != nil {
+			t.Fatal(err)
 		}
-		want := "export SE_CHAT_ID=f933a41e-384d-426c-a5bc-87fbf7a7e607\nexport SE_CHAT_ID='it'\\''s'\n"
-		if got := r.envFile(p); got != want {
-			t.Fatalf("env file %q, want %q", got, want)
+		e.Chat, e.Args = "it's", `{"command": "se config show", "description": "show <settings>"}`
+		in, err := h.Door(e)
+		if err != nil || in != `{"command":"export SE_CHAT='it'\\''s'; se config show","description":"show <settings>"}` {
+			t.Fatalf("%s %v", in, err)
 		}
-		if err := r.h.SetCaller("c1", map[string]string{}); !errors.Is(err, ErrNoEnvFile) ||
-			!strings.Contains(err.Error(), "CLAUDE_ENV_FILE") {
-			t.Fatalf("no env file: %v", err)
+		code, out, _ := h.Answer(sio.Answer{Event: "pre-tool", Input: in})
+		var a struct {
+			Hook struct {
+				Updated struct{ Command string } `json:"updatedInput"`
+			} `json:"hookSpecificOutput"`
 		}
-		if err := r.h.SetCaller("", map[string]string{}); err != nil {
-			t.Fatalf("no chat: %v", err)
+		if code != 0 || json.Unmarshal([]byte(out), &a) != nil || a.Hook.Updated.Command != "export SE_CHAT='it'\\''s'; se config show" {
+			t.Fatalf("answer %d %q", code, out)
+		}
+		e.Chat = ""
+		if in, err := h.Door(e); in != "" || err != nil {
+			t.Fatalf("no chat: %q %v", in, err)
+		}
+		e.Chat, e.Dialect = "c1", "copilot"
+		if _, err := h.Door(e); !errors.Is(err, sio.ErrNoRewrite) {
+			t.Fatalf("copilot: %v", err)
 		}
 	})
 	t.Run("spawn depth: the Claude Code setting, unset counts as 1", func(t *testing.T) {
@@ -254,8 +262,7 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 func TestFake(t *testing.T) {
 	suite(t, func(t *testing.T) rig {
 		f := NewFake(recorded(t))
-		return rig{f, func(chat string, l []string) { f.Chats[chat] = l }, "/harness", func(p string) string { return f.EnvFiles[p] },
-			func(p string) { f.Exports[p] = true }}
+		return rig{f, func(chat string, l []string) { f.Chats[chat] = l }, "/harness", func(p string) { f.Exports[p] = true }}
 	})
 }
 
@@ -268,10 +275,7 @@ func TestReal(t *testing.T) {
 		h := NewReal("/work/my_proj.x", map[string]string{"HOME": home})
 		return rig{h, func(chat string, l []string) {
 			writeTranscript(t, filepath.Join(home, ".claude", "projects", "-work-my-proj-x"), chat, l)
-		}, t.TempDir(), func(p string) string {
-			b, _ := os.ReadFile(p)
-			return string(b)
-		}, func(p string) {
+		}, t.TempDir(), func(p string) {
 			if err := os.WriteFile(p, []byte("{}\n"), 0o644); err != nil {
 				t.Fatal(err)
 			}

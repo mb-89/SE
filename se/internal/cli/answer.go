@@ -55,6 +55,8 @@ type Answer struct {
 	Logged bool
 	// Findings are the findings the command met, to keep or to close (C05): E4 reports them after the command
 	Findings []api.Finding
+	// Input is the tool input a hook answer gives the harness to run in place of the call's (the door's rewrite, C29)
+	Input string
 }
 
 // Log adds details for the op log line of the command (C06).
@@ -114,7 +116,7 @@ func (a Answer) Write(cmd string, stdout, stderr io.Writer) int {
 // warnings also on stderr, as on the command line), or a refusal, in the harness dialect's form (C39), with the same lines as on the command line; anything else as
 // Write does.
 func (a Answer) Hook(h sio.Harness, event, cmd string, stdout, stderr io.Writer) int {
-	ans := sio.Answer{Event: event}
+	ans := sio.Answer{Event: event, Input: a.Input}
 	switch a.Kind {
 	case Done:
 		lines := []string{}

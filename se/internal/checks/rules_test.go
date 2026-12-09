@@ -4,8 +4,11 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+	"time"
 
+	"se/internal/cli"
 	sio "se/internal/io"
+	"se/internal/io/clock"
 	"se/internal/io/files"
 	"se/internal/io/git"
 	"se/internal/io/harness"
@@ -28,6 +31,7 @@ func ruleWorld(t *testing.T, fs map[string]string) sio.IO {
 	p := programs.NewFake()
 	p.Missing("vale")
 	return sio.IO{Files: tree, Git: g, Programs: p, Harness: harness.NewFake(nil), Env: map[string]string{},
+		Clock: clock.NewFake(time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC)),
 		Calls: sio.Calls{"E7.io_stale": func(sio.IO, json.RawMessage) (any, error) { return false, nil }}}
 }
 
@@ -118,5 +122,24 @@ func TestAfterSkipsTreeRules(t *testing.T) {
 	a := After(x, sio.Event{Name: "Write", Args: `{"file_path": "src/b.go"}`}, nil)
 	if strings.Contains(a.Result, "trc-001") {
 		t.Fatal(a.Result)
+	}
+}
+
+// C29 use 1: an allowed shell call of the agent comes back with the chat ID in front (C39 door); a harness that
+// cannot rewrite gets no shell; a foreign project gets no rewrite.
+func TestGuardAddsChat(t *testing.T) {
+	x := ruleWorld(t, nil)
+	ev := sio.Event{Kind: "pre-tool", Dialect: "claude", Chat: "c1", Name: "Bash", Args: `{"command": "se config show"}`}
+	if a := Guard(x, ev); a.Input != `{"command":"export SE_CHAT=c1; se config show"}` {
+		t.Fatalf("%+v", a)
+	}
+	ev.Dialect = "copilot"
+	if a := Guard(x, ev); a.Kind != cli.Refusal || a.Note.Remedy != "run SE's commands through the tools of se mcp" {
+		t.Fatalf("copilot: %+v", a)
+	}
+	x.Files.(*files.Fake).Delete("se.toml")
+	ev.Dialect = "claude"
+	if a := Guard(x, ev); a.Input != "" {
+		t.Fatalf("foreign: %+v", a)
 	}
 }

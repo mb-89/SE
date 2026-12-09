@@ -24,7 +24,7 @@ func TestCheckForms(t *testing.T) {
 		t.Fatal(err)
 	}
 	x := sio.IO{Files: tree, Git: g, Programs: programs.NewFake(), Harness: harness.NewFake(nil),
-		Env: map[string]string{"SE_CHAT_ID": "c1"}}
+		Env: map[string]string{"SE_CHAT": "c1"}}
 	_ = tree.Seed("b/contracts.json", []byte(`{"contracts": {"C2": {"users": []}}}`))
 	if a := Check(x, []string{"--changed"}); a.Kind != cli.Done || !strings.HasPrefix(a.Result, "checked 1 files: 1 finding\nb/contracts.json") {
 		t.Fatalf("since the first commit: %+v", a)
