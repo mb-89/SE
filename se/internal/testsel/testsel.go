@@ -44,12 +44,15 @@ type selection struct {
 	all     bool
 	base    string
 	changed []string
+	passed  map[Result]bool // the passed results kept before, by id and inputs: a release suite reuses them
 }
 
 // ran is what one language's adapter gives: the number of tests it knows, and the result of each it ran.
 type ran struct {
-	total int
-	tests []Result
+	total     int
+	tests     []Result
+	reused    int
+	suiteOnly []string
 }
 
 // adapter runs the tests of one language (C19 standard). An error is a tool that did not run; an error that wraps
@@ -71,7 +74,11 @@ type Outcome struct {
 	Took   time.Duration
 	NotRun []string
 	Found  []api.Finding
-	failed []skip // the languages whose tool did not run
+	// Reused counts the tests of Tests that did not run: they passed before on the same inputs (F15).
+	Reused int
+	// SuiteOnly names the tests that run only in the release suite (Q2).
+	SuiteOnly []string
+	failed    []skip // the languages whose tool did not run
 }
 
 // skip is a language whose tests did not run, and why.
@@ -95,7 +102,7 @@ func Select(x sio.IO, base string, changed []string, tree string) (Outcome, erro
 // se-007 on the language's first file (C32 error 2).
 func All(x sio.IO, files []string, tree string) (Outcome, error) {
 	langs, none := split(files)
-	o, err := run(x, langs, selection{all: true}, tree)
+	o, err := run(x, langs, selection{all: true, passed: passed(x.Files)}, tree)
 	var skipped []skip
 	for _, l := range none {
 		o.Notes = append(o.Notes, cli.Note{Cause: "no test runner for " + l + ": its tests did not run", Remedy: "run them by hand"})
@@ -148,6 +155,8 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 		}
 		o.Total += r.total
 		o.Selected += len(r.tests)
+		o.Reused += r.reused
+		o.SuiteOnly = append(o.SuiteOnly, r.suiteOnly...)
 		for _, t := range r.tests {
 			switch t.Result {
 			case "pass":

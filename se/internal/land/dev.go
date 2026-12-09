@@ -1,4 +1,4 @@
-// Package land is E8 Land and release.
+// Package land is E8 Push and release.
 package land
 
 import (
@@ -16,56 +16,64 @@ import (
 	"se/internal/testsel"
 )
 
-// Land is `se land` (C18). It refuses a tracked change that is not committed, staged or not. It merges the work
-// branch into the default branch (C37 default_branch) in a temporary tree (its commit, no branch checked out), with
-// the landing number and one trailer per chat setting in force. It checks the merged tree as committed (E6), runs
-// its affected tests (E7) and refuses on an open error or critical finding. Untracked files take no part. Only then
-// it moves the default branch to that merge commit and checks it out. A refusal leaves the default branch as it was
-// and the work branch checked out. Then it pushes to the default branch's remote: a push that fails is a warning,
-// the landing stands; with no remote the landing stays local and says so.
-func Land(x sio.IO, schema state.Schema, args []string) cli.Answer {
-	if len(args) > 0 {
-		return cli.Stub()
+// Push is `se push dev` (C18) and `se push release` (C32).
+func Push(x sio.IO, schema state.Schema, args []string, t cli.Term) cli.Answer {
+	switch {
+	case len(args) == 1 && args[0] == "dev":
+		return PushDev(x, schema)
+	case len(args) == 1 && args[0] == "release":
+		return PushRelease(x, schema, t)
 	}
+	return cli.Refuse("se push takes dev or release", "se push dev, or se push release")
+}
+
+// PushDev is `se push dev` (C18). It refuses a tracked change that is not committed, staged or not. It merges the
+// work branch into the dev branch (the default branch, C37 default_branch) in a temporary tree (its commit, no
+// branch checked out), with the push number and one trailer per chat setting in force. It checks the merged tree as
+// committed (E6), runs its affected tests (E7) and refuses on an open error or critical finding. Untracked files
+// take no part. Only then it moves the dev branch to that merge commit and checks the work branch out again. A
+// refusal leaves the dev branch as it was. Then it pushes the dev branch to its remote: a push that fails is a
+// warning, the merge stands; with no remote the merge stays local and says so.
+func PushDev(x sio.IO, schema state.Schema) cli.Answer {
 	if state.Mode(x) != "SE" {
-		return state.Foreign(x, "SE does not land here", "land with git")
+		return state.Foreign(x, "SE does not push here", "push with git")
 	}
 	work, err := x.Git.Branch()
 	if err != nil {
-		return cli.Refuse(git.Line(err), "check out the work branch, then se land")
+		return cli.Refuse(git.Line(err), "check out the work branch, then se push dev")
 	}
 	main, remote, err := x.Git.DefaultBranch()
 	switch {
 	case err != nil:
-		return cli.Refuse(git.Line(err), "name it with git config init.defaultBranch <branch>, then se land")
+		return cli.Refuse(git.Line(err), "name it with git config init.defaultBranch <branch>, then se push dev")
 	case work == main:
-		return cli.Refuse("on "+main+": no work branch to land", "se land on the work branch")
+		return cli.Refuse("on "+main+": no work branch to push", "se push dev on the work branch")
 	}
 	untracked, dirty, err := local(x.Git)
 	switch {
 	case err != nil:
-		return cli.Fail("cannot list the local changes ("+git.Line(err)+")", "se land again")
+		return cli.Fail("cannot list the local changes ("+git.Line(err)+")", "se push dev again")
 	case len(dirty) == 1:
-		return cli.Refuse("1 file has uncommitted changes ("+dirty[0]+")", "se checkpoint --step <id>, or stash it, then se land")
+		return cli.Refuse("1 file has uncommitted changes ("+dirty[0]+")", "se checkpoint --step <id>, or stash it, then se push dev")
 	case len(dirty) > 1:
 		return cli.Refuse(fmt.Sprintf("%d files have uncommitted changes (%s)", len(dirty), brief(dirty)),
-			"se checkpoint --step <id>, or stash them, then se land")
+			"se checkpoint --step <id>, or stash them, then se push dev")
 	}
 	onMain, err := x.Git.Log(main)
 	if err != nil {
-		return cli.Fail("cannot read "+main+" ("+git.Line(err)+")", "se land again")
+		return cli.Fail("cannot read "+main+" ("+git.Line(err)+")", "se push dev again")
 	}
 	head, err := x.Git.Log("HEAD")
 	if err != nil {
-		return cli.Fail("cannot read "+work+" ("+git.Line(err)+")", "se land again")
+		return cli.Fail("cannot read "+work+" ("+git.Line(err)+")", "se push dev again")
 	}
 	if slices.ContainsFunc(onMain, func(c sio.Commit) bool { return c.ID == head[0].ID }) {
-		return cli.Refuse("nothing to land: "+work+" has no commit that "+main+" lacks", "commit the work with se checkpoint, then se land")
+		return cli.Refuse("nothing to push: "+work+" has no commit that "+main+" lacks", "commit the work with se checkpoint, then se push dev")
 	}
-	trailers := sio.Trailers{{Key: "SE-Landing", Value: strconv.Itoa(number(onMain))}}
+	trailers := sio.Trailers{{Key: "SE-Push-Dev", Value: strconv.Itoa(number(onMain))}}
 	chat, found, err := state.ChatSettings(x, schema, x.Harness.Caller(x.Env).Chat)
 	if e := checks.Apply(x, found); e != nil { // before the checks: a critical finding of the chat layer blocks
-		return cli.Fail("cannot keep the findings of the chat settings ("+e.Error()+")", "se land again")
+		return cli.Fail("cannot keep the findings of the chat settings ("+e.Error()+")", "se push dev again")
 	}
 	if err != nil {
 		return cli.Refuse("cannot read the chat settings ("+err.Error()+")", "se config show")
@@ -75,7 +83,7 @@ func Land(x sio.IO, schema state.Schema, args []string) cli.Answer {
 	}
 	if err := x.Git.Checkout(onMain[0].ID); err != nil {
 		return cli.Refuse("cannot check out "+main+" ("+git.Line(err)+")",
-			"move the untracked files that "+main+" also holds out of the way, then se land")
+			"move the untracked files that "+main+" also holds out of the way, then se push dev")
 	}
 	a, id := gate(x, work, main, onMain[0].ID, trailers, untracked)
 	if a.Kind != cli.Done {
@@ -86,15 +94,15 @@ func Land(x sio.IO, schema state.Schema, args []string) cli.Answer {
 	}
 	if err := x.Git.FastForward(main, id); err != nil {
 		_ = x.Git.Checkout(work)
-		return cli.Fail("cannot move "+main+" ("+git.Line(err)+")", "se land again")
+		return cli.Fail("cannot move "+main+" ("+git.Line(err)+")", "se push dev again")
 	}
-	if err := x.Git.Checkout(main); err != nil {
-		return cli.Fail("cannot check out "+main+" ("+git.Line(err)+")", "git checkout "+main)
+	if err := x.Git.Checkout(work); err != nil {
+		return cli.Fail("cannot check out "+work+" again ("+git.Line(err)+")", "git checkout "+work)
 	}
 	if remote == "" {
-		a.Result += "; not pushed: no remote"
+		a.Result += "; no remote: the merge stays local"
 	} else if err := x.Git.Push(remote, main); err != nil {
-		a = a.Warn(fmt.Sprintf("landed %.6s on %s; not pushed: %s", id, main, git.Line(err)),
+		a = a.Warn(fmt.Sprintf("merged %.6s into %s; not pushed: %s", id, main, git.Line(err)),
 			"fix what the remote names, then git push "+remote+" "+main)
 	}
 	return a
@@ -102,19 +110,19 @@ func Land(x sio.IO, schema state.Schema, args []string) cli.Answer {
 
 // gate merges work into HEAD (main's commit, base) with the trailers, then checks the merged tree and runs its
 // affected tests. With no tracked change in the working tree, the files the merge commit changes are the changed
-// files but the untracked ones. It answers the landing's answer and the merge commit.
+// files but the untracked ones. It answers the push's answer and the merge commit.
 func gate(x sio.IO, work, main, base string, trailers sio.Trailers, untracked []string) (cli.Answer, string) {
-	id, conflicts, err := x.Git.Merge(work, "land "+work, trailers)
+	id, conflicts, err := x.Git.Merge(work, "push "+work+" to dev", trailers)
 	switch {
 	case err != nil:
-		return cli.Fail("cannot merge "+work+" ("+git.Line(err)+")", "se land again"), ""
+		return cli.Fail("cannot merge "+work+" ("+git.Line(err)+")", "se push dev again"), ""
 	case len(conflicts) > 0:
 		return cli.Refuse("merge conflict with "+main+" in "+strings.Join(conflicts, ", "),
-			"merge "+main+" into "+work+", solve the conflicts, commit, then se land"), ""
+			"merge "+main+" into "+work+", solve the conflicts, commit, then se push dev"), ""
 	}
 	changed, err := x.Git.Changed(base)
 	if err != nil {
-		return cli.Fail("cannot list the changed files ("+git.Line(err)+")", "se land again"), ""
+		return cli.Fail("cannot list the changed files ("+git.Line(err)+")", "se push dev again"), ""
 	}
 	changed = slices.DeleteFunc(changed, func(p string) bool { return slices.Contains(untracked, p) })
 	r, err := checks.Blocking(x, changed)
@@ -123,7 +131,7 @@ func gate(x sio.IO, work, main, base string, trailers sio.Trailers, untracked []
 	case errors.As(err, &nw):
 		return cli.Refuse(nw.Refusal()), ""
 	case err != nil:
-		return cli.Fail("cannot check the merged tree ("+err.Error()+")", "se land again"), ""
+		return cli.Fail("cannot check the merged tree ("+err.Error()+")", "se push dev again"), ""
 	case len(r.Blocking) > 0:
 		details := []string{fmt.Sprintf("findings=%d", len(r.Blocking))}
 		for _, f := range r.Blocking {
@@ -138,17 +146,17 @@ func gate(x sio.IO, work, main, base string, trailers sio.Trailers, untracked []
 	case errors.Is(err, sio.ErrNotImplemented):
 		return cli.Stub(), ""
 	case err != nil:
-		return cli.Fail("cannot run the tests of the merged tree ("+err.Error()+")", "se land again"), ""
+		return cli.Fail("cannot run the tests of the merged tree ("+err.Error()+")", "se push dev again"), ""
 	}
 	res := run.Results
 	if res.Selected > 0 {
 		if res, err = testsel.ResultsFor(x.Files, id); err != nil { // C10: the results of the merged tree
-			return cli.Refuse(err.Error(), "se test, then se land"), ""
+			return cli.Refuse(err.Error(), "se test, then se push dev"), ""
 		}
 	}
 	if ids := run.FailedIDs(); len(ids) > 0 {
 		return cli.Refuse(fmt.Sprintf("%d of %d selected tests fail on the merged tree (%s)", res.Failed, res.Selected, brief(ids)),
-			"merge "+main+" into "+work+", make the tests pass, commit, then se land").Log(fmt.Sprintf("tests_failed=%d", res.Failed)), ""
+			"merge "+main+" into "+work+", make the tests pass, commit, then se push dev").Log(fmt.Sprintf("tests_failed=%d", res.Failed)), ""
 	}
 	a := cli.Result(line(id, main, r, res))
 	for _, n := range run.Notes {
@@ -157,10 +165,10 @@ func gate(x sio.IO, work, main, base string, trailers sio.Trailers, untracked []
 	return a, id
 }
 
-// line is the landing line (C18): what the checks found on the merged tree, with the warnings named, the tests of
-// the selection, and "no error finding" (an open error finding refuses the landing).
+// line is the line of a push to dev (C18): what the checks found on the merged tree, with the warnings named, the tests of
+// the selection, and "no error finding" (an open error finding refuses the push).
 func line(id, main string, r checks.Report, res testsel.Results) string {
-	s := fmt.Sprintf("landed %.6s on %s: checks %d error", id, main, checks.Count(r.Found, "error")+checks.Count(r.Found, "critical"))
+	s := fmt.Sprintf("pushed %.6s to %s: checks %d error", id, main, checks.Count(r.Found, "error")+checks.Count(r.Found, "critical"))
 	var warned []string
 	for _, f := range r.Found {
 		if f.Severity == "warning" {
@@ -202,18 +210,18 @@ func brief(paths []string) string {
 	return fmt.Sprintf("%s and %d more", strings.Join(paths[:3], ", "), len(paths)-3)
 }
 
-// number is the number of the next landing: one more than the last `SE-Landing:` trailer on main (E9 counts them).
+// number is the number of the next push to dev: one more than the last `SE-Push-Dev:` trailer on main (E9 counts them).
 func number(onMain []sio.Commit) int {
 	n := 0
 	for _, c := range onMain {
-		if v, err := strconv.Atoi(c.Trailers.Get("SE-Landing")); err == nil && v > n {
+		if v, err := strconv.Atoi(c.Trailers.Get("SE-Push-Dev")); err == nil && v > n {
 			n = v
 		}
 	}
 	return n + 1
 }
 
-// refusal gives the cause and the remedy of a landing refused for open findings (F26): per severity the count and
+// refusal gives the cause and the remedy of a push refused for open findings (F26): per severity the count and
 // where they are, then each remedy once.
 func refusal(found []checks.Finding) (cause, remedy string) {
 	var parts, remedies []string
