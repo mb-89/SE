@@ -37,7 +37,7 @@ type tool struct {
 func commands() map[string]tool {
 	return map[string]tool{
 		"bench": {"time SE's overhead per use against its limits (Q1)", func(x sio.IO, args []string, _ cli.Term) cli.Answer {
-			return learn.Bench(x, args, state.Mode(x.Files) == "SE", learn.Reference, benchUses())
+			return learn.Bench(x, args, state.Mode(x.Files) == "SE", benchUses())
 		}},
 		"change": {"record a change of the requirements", nil},
 		"mcp":    {"serve these tools over MCP on stdin and stdout", mcp},

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	sio "se/internal/io"
+	"se/internal/io/clock"
 	"se/internal/io/files"
 )
 
@@ -31,10 +32,6 @@ type rig struct {
 
 // date is the date of the rig's commits.
 var date = time.Date(2026, 12, 8, 19, 27, 20, 0, time.UTC)
-
-type at time.Time
-
-func (a at) Now() time.Time { return time.Time(a) }
 
 // The contract suite of C37, run against the fake always and against the real module when SE_REAL=1 (the real
 // suite pushes to a local bare repository, never to a service).
@@ -417,7 +414,7 @@ func TestFake(t *testing.T) {
 	suite(t, func(t *testing.T) rig {
 		tree := files.NewFake(files.Rules{Owners: files.Default()})
 		f := NewFake(tree)
-		f.Clock = at(date)
+		f.Clock = clock.NewFake(date)
 		f.Init("main")
 		if _, err := f.CommitAll("start", true); err != nil {
 			t.Fatal(err)

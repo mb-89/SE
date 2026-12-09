@@ -312,3 +312,14 @@ func TestNewerFormatsRefused(t *testing.T) {
 		t.Fatalf("logged: %v", err)
 	}
 }
+
+// Finding 10 of the wave 3 review (C40, C31 use 3): `se bench` times the reference task and every use by the clock
+// port, so with the fake clock it takes the fake's reference time and does no work for the processor (before, it
+// ran the task for real: about 2.5 s, and the fake clock said 0.00 s).
+func TestBenchByTheClock(t *testing.T) {
+	x, _ := world(t, true)
+	code, out, errs := run(x, "", "bench")
+	if code != 0 || !strings.Contains(out, "reference task 2.00 s") {
+		t.Fatalf("%d %q %q", code, out, errs)
+	}
+}

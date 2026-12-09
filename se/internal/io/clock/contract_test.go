@@ -15,6 +15,20 @@ func suite(t *testing.T, c sio.Clock) {
 			t.Fatalf("zone %v", c.Now().Location())
 		}
 	})
+	t.Run("sleep waits, the reference task takes time", func(t *testing.T) {
+		a := c.Now()
+		c.Sleep(time.Millisecond)
+		if c.Now().Sub(a) < time.Millisecond {
+			t.Fatalf("slept %v", c.Now().Sub(a))
+		}
+		if testing.Short() {
+			return
+		}
+		a = c.Now()
+		if d := c.Reference(); d <= 0 || c.Now().Sub(a) < d {
+			t.Fatalf("reference %v, clock moved %v", d, c.Now().Sub(a))
+		}
+	})
 	t.Run("time does not go back", func(t *testing.T) {
 		a := c.Now()
 		if b := c.Now(); b.Before(a) {
