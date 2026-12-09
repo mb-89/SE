@@ -1,0 +1,117 @@
+package state
+
+import (
+	"strings"
+	"testing"
+
+	"se/internal/cli"
+	sio "se/internal/io"
+)
+
+// changeModel is a process model of four steps and one gate.
+const changeModel = `format = "process/1"
+[[step]]
+id = "s2"
+owns = ["ch2/"]
+[[step]]
+id = "s3"
+inputs = ["s2"]
+owns = ["ch3/"]
+[[step]]
+id = "G3"
+inputs = ["s3"]
+owns = ["g/"]
+gate = true
+[[step]]
+id = "s6"
+inputs = ["G3"]
+owns = ["ch6/"]
+`
+
+// items stands in for E6's trace reader (C30).
+func items(_ sio.Files, _ []string) ([]Item, error) {
+	return []Item{
+		{ID: "S3.1", Kind: "story", Path: "ch2/S31.md"},
+		{ID: "F11", Kind: "requirement", Path: "ch3/F11.md", Traces: []string{"S3.1"}},
+		{ID: "DEC3", Kind: "decision", Gate: "G3", Path: "g/DEC3.md", Traces: []string{"F11"}},
+		{ID: "C04", Kind: "interface", Path: "ch6/C04.md", Traces: []string{"DEC3"}},
+	}, nil
+}
+
+func change(t *testing.T, x sio.IO, args ...string) cli.Answer {
+	t.Helper()
+	return Change(x, args, items)
+}
+
+// C34 use 4: each new change request takes the next number; an unknown step is refused with the closest names.
+func TestChangeAdd(t *testing.T) {
+	x, tree, _ := project(t, "work")
+	_ = tree.Seed(modelPath, []byte(changeModel))
+	if a := change(t, x, "add", "an idea", "--enters", "s3"); a.Result != "kept as change request CR-1 (enters at s3)" {
+		t.Fatalf("%+v", a)
+	}
+	if a := change(t, x, "add", "another", "--enters", "s2"); a.Result != "kept as change request CR-2 (enters at s2)" {
+		t.Fatalf("%+v", a)
+	}
+	b, _ := tree.Read("docs/changes/CR-2.md")
+	want := "---\nformat: change/1\nid: CR-2\nenters: s2\nchanges: []\nstate: open\n---\n\nanother\n"
+	if string(b) != want {
+		t.Fatalf("%q", b)
+	}
+	a := change(t, x, "add", "x", "--enters", "s7")
+	if a.Kind != cli.Refusal || a.Note.Cause != "no step s7 in the process model" || !strings.Contains(a.Note.Remedy, "s6") {
+		t.Fatalf("%+v", a)
+	}
+	if a := change(t, x, "add", "--enters", "s2"); a.Kind != cli.Refusal {
+		t.Fatalf("no idea: %+v", a)
+	}
+}
+
+// C34 use 5: a dropped change request stays, closed, with the reason; it cannot be dropped twice. An unknown change
+// request is refused with the closest names.
+func TestChangeDrop(t *testing.T) {
+	x, tree, _ := project(t, "work")
+	_ = tree.Seed(modelPath, []byte(changeModel))
+	change(t, x, "add", "an idea", "--enters", "s2")
+	if a := change(t, x, "drop", "CR-1", "--reason", "not needed"); a.Result != "closed CR-1" {
+		t.Fatalf("%+v", a)
+	}
+	b, _ := tree.Read("docs/changes/CR-1.md")
+	if !strings.Contains(string(b), "state: closed\nreason: not needed\n") || !strings.HasSuffix(string(b), "\nan idea\n") {
+		t.Fatalf("%q", b)
+	}
+	if a := change(t, x, "drop", "CR-1", "--reason", "again"); a.Kind != cli.Refusal || a.Note.Cause != "CR-1 is closed already" {
+		t.Fatalf("%+v", a)
+	}
+	if a := change(t, x, "drop", "CR-9", "--reason", "x"); a.Kind != cli.Refusal || !strings.Contains(a.Note.Remedy, "CR-1") {
+		t.Fatalf("%+v", a)
+	}
+}
+
+// C41 use 2: a change request in a newer major format is refused.
+func TestChangeNewerFormat(t *testing.T) {
+	x, tree, _ := project(t, "work")
+	_ = tree.Seed(modelPath, []byte(changeModel))
+	_ = tree.Seed("docs/changes/CR-1.md", []byte("---\nformat: change/2\nid: CR-1\n---\n"))
+	if a := change(t, x, "suspects", "CR-1"); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "change/2 is newer") {
+		t.Fatalf("%+v", a)
+	}
+}
+
+// C34 uses 2 and 3, error 1: an item that traces to a changed item is reworked, one that traces to a reworked item
+// is checked, and is not followed further; a later chapter with no suspect is named; a gate is no chapter.
+func TestChangeSuspects(t *testing.T) {
+	x, tree, _ := project(t, "work")
+	_ = tree.Seed(modelPath, []byte(changeModel))
+	_ = tree.Seed("docs/changes/CR-1.md", []byte("---\nformat: change/1\nid: CR-1\nenters: s2\nchanges: [S3.1]\nstate: open\n---\n"))
+	if a := change(t, x, "suspects", "CR-1"); a.Result != "s3: F11 (rework); G3: DEC3 (check); not reached: s6" {
+		t.Fatalf("%+v", a)
+	}
+	if a := change(t, x, "gates", "CR-1"); a.Result != "delta review: G3 (requirement, decision touched)" {
+		t.Fatalf("%+v", a)
+	}
+	_ = tree.Seed("docs/changes/CR-2.md", []byte("---\nformat: change/1\nid: CR-2\nenters: s6\nchanges: [C04]\nstate: open\n---\n"))
+	if a := change(t, x, "gates", "CR-2"); a.Result != "no gate after s6: no review" {
+		t.Fatalf("%+v", a)
+	}
+}
