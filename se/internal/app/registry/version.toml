@@ -1,0 +1,9 @@
+# A component of SE (E4): the CLI, se --list and the se mcp tools come from these files.
+format = "component/1"
+name = "version"
+kind = "tool"
+group = "E1 Installer"
+help = "show the version of SE and of its installed files"
+inputs = ["apm.lock"]
+outputs = []
+needs = []

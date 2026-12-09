@@ -1,0 +1,9 @@
+# A component of SE (E4): the CLI, se --list and the se mcp tools come from these files.
+format = "component/1"
+name = "explain"
+kind = "tool"
+group = "E3 Guidance"
+help = "explain what guidance was loaded and why"
+inputs = [".se/load-ledger"]
+outputs = []
+needs = []

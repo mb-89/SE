@@ -148,12 +148,12 @@ func serve(x sio.IO, m rpc) (any, *rpcError) {
 	case "ping":
 		return map[string]any{}, nil
 	case "tools/list":
-		all := commands()
 		var list []map[string]any
-		for _, n := range mcpTools() {
+		for _, c := range mcpTools(x) {
+			n := c.Name
 			list = append(list, map[string]any{
 				"name":        n,
-				"description": all[n].help,
+				"description": c.Help,
 				"inputSchema": map[string]any{
 					"type": "object", "additionalProperties": false,
 					"properties": map[string]any{"args": map[string]any{
@@ -175,8 +175,12 @@ func serve(x sio.IO, m rpc) (any, *rpcError) {
 		if a := bytes.TrimSpace(p.Arguments); len(a) > 0 && a[0] != '{' && string(a) != "null" {
 			return nil, &rpcError{-32602, "invalid params: arguments must be an object"}
 		}
-		if !slices.Contains(mcpTools(), *p.Name) {
-			return nil, &rpcError{-32602, "Unknown tool: " + *p.Name + "; closest: " + strings.Join(cli.Closest(*p.Name, mcpTools()), ", ")}
+		var names []string
+		for _, c := range mcpTools(x) {
+			names = append(names, c.Name)
+		}
+		if !slices.Contains(names, *p.Name) {
+			return nil, &rpcError{-32602, "Unknown tool: " + *p.Name + "; closest: " + strings.Join(cli.Closest(*p.Name, names), ", ")}
 		}
 		var in struct {
 			Args []string `json:"args"`
@@ -210,8 +214,9 @@ func (h agentHarness) Caller(env map[string]string) sio.Caller {
 	return c
 }
 
-// mcpTools are the tools `se mcp` serves: the commands that are built, but mcp itself.
-func mcpTools() []string {
-	all := commands()
-	return slices.DeleteFunc(tools(), func(n string) bool { return n == "mcp" || all[n].run == nil })
+// mcpTools are the tools `se mcp` serves: the tools of the registry that are built, but mcp itself.
+func mcpTools(x sio.IO) []component {
+	all, _ := registry(x)
+	run := commands()
+	return slices.DeleteFunc(all, func(c component) bool { return c.Name == "mcp" || run[c.Name] == nil })
 }

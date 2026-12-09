@@ -1,0 +1,9 @@
+# A component of SE (E4): the CLI, se --list and the se mcp tools come from these files.
+format = "component/1"
+name = "bench"
+kind = "tool"
+group = "E9 Learning"
+help = "time SE's overhead per use against its limits (Q1)"
+inputs = []
+outputs = [".se/bench/"]
+needs = ["git"]

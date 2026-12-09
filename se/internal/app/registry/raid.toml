@@ -1,0 +1,9 @@
+# A component of SE (E4): the CLI, se --list and the se mcp tools come from these files.
+format = "component/1"
+name = "raid"
+kind = "tool"
+group = "E9 Learning"
+help = "add or close an entry of the RAID register docs/raid.md"
+inputs = ["docs/raid.md"]
+outputs = ["docs/raid.md"]
+needs = []

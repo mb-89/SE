@@ -1,0 +1,9 @@
+# A component of SE (E4): the CLI, se --list and the se mcp tools come from these files.
+format = "component/1"
+name = "test"
+kind = "tool"
+group = "E7 Test selection"
+help = "run the tests the changes affect"
+inputs = []
+outputs = [".se/results/"]
+needs = ["go", "pytest", "jest"]

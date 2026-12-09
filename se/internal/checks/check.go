@@ -288,8 +288,8 @@ func fileRules() []rule {
 // toolRule is SE's rule of a check tool that did not run (C05).
 const toolRule = "se-001"
 
-// FailRule is SE's rule of its own failure (C43 use 4, F10): a command answered "se: critical". Its path names the
-// command ("se state").
+// FailRule is SE's rule of its own failure (C05, CR-7 G5; C43 use 4, F10): a command answered "se: critical". It is
+// critical, on the path "se <command>" ("se state"); the same command working again closes it (app.failed).
 const FailRule = "se-006"
 
 // levels gives the default levels of the rules (C04); fileRules holds the checks built so far. E6 declares SE's own

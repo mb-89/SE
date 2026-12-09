@@ -1,0 +1,9 @@
+# A component of SE (E4): the CLI, se --list and the se mcp tools come from these files.
+format = "component/1"
+name = "upgrade"
+kind = "tool"
+group = "E1 Installer"
+help = "upgrade the installed SE"
+inputs = ["apm.yml", "apm.lock"]
+outputs = ["install/"]
+needs = ["apm"]

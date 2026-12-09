@@ -1,0 +1,9 @@
+# A component of SE (E4): the CLI, se --list and the se mcp tools come from these files.
+format = "component/1"
+name = "check"
+kind = "tool"
+group = "E6 Checks"
+help = "check files: se check <path>, --changed or --all"
+inputs = ["se.toml"]
+outputs = [".se/findings.json"]
+needs = ["vale"]

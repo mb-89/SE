@@ -1,0 +1,9 @@
+# A component of SE (E4): the CLI, se --list and the se mcp tools come from these files.
+format = "component/1"
+name = "step"
+kind = "tool"
+group = "E2 Session and state"
+help = "mark a step done without its tool: se step done <id> --reason <why>"
+inputs = ["process/"]
+outputs = []
+needs = ["git"]
