@@ -302,6 +302,11 @@ func (w *realWorld) run(t *testing.T, c *Case, r Run) result {
 		if prog, args := program(t, r.Cmd); prog == "RUNME" {
 			return w.runme(c, r.by(), r.Stdin, args)
 		}
+		if r.Dir != "" {
+			sub := *w
+			sub.dir = filepath.Join(w.dir, filepath.FromSlash(r.Dir))
+			return sub.se(c, r.by(), r.Stdin, seArgs(t, r.Cmd))
+		}
 		return w.se(c, r.by(), r.Stdin, seArgs(t, r.Cmd))
 	case r.Prompt != "":
 		args, stdin := hookStdin(t, c, r, w.dir)
@@ -309,16 +314,47 @@ func (w *realWorld) run(t *testing.T, c *Case, r Run) result {
 	case r.Hook != "":
 		args, stdin := hookStdin(t, c, r, w.dir)
 		return w.se(c, "harness", stdin, args)
+	case r.Suite != "":
+		return runSuite(r.Suite, r.Test, true)
 	case r.Call != "":
 		v, err := app.Call(w.io(c, r.by()), r.Call, r.Args)
 		return result{value: v, err: err}
 	case r.Agent != "":
 		return w.agent(t, c, r)
+	case r.Shell != "":
+		home := w.home(c)
+		line := strings.NewReplacer("{install}", filepath.Join(home, ".se"), "{home}", home).Replace(r.Shell)
+		cmd := exec.Command("sh", "-c", line)
+		cmd.Dir, cmd.Env = w.dir, w.env(c, r.by())
+		if r.NoSE {
+			for i, kv := range cmd.Env {
+				if strings.HasPrefix(kv, "PATH=") {
+					cmd.Env[i] = "PATH=" + strings.Join([]string{filepath.Join(w.dir, ".fakebin"), filepath.Join(bin, "tools")}, string(os.PathListSeparator))
+				}
+			}
+		}
+		var o, e bytes.Buffer
+		cmd.Stdout, cmd.Stderr, cmd.Stdin = &o, &e, bytes.NewBufferString(r.Stdin)
+		err := cmd.Run()
+		res := result{stdout: o.String(), stderr: e.String()}
+		var x *exec.ExitError
+		if errors.As(err, &x) {
+			res.exit = x.ExitCode()
+		} else if err != nil {
+			res.exit, res.err = -1, err
+		}
+		return res
 	case r.File != nil:
 		home := w.home(c)
 		p, text := fileStep(r.File, filepath.Join(home, ".se"), home)
 		if !filepath.IsAbs(p) {
 			p = filepath.Join(w.dir, filepath.FromSlash(p))
+		}
+		if deletes(r.File) {
+			if err := os.Remove(p); err != nil && !os.IsNotExist(err) {
+				t.Fatalf("file %s: %v", p, err)
+			}
+			return result{}
 		}
 		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
 			t.Fatalf("file %s: %v", p, err)
@@ -328,7 +364,7 @@ func (w *realWorld) run(t *testing.T, c *Case, r Run) result {
 		}
 		return result{}
 	}
-	t.Fatalf("run has no cmd, prompt, hook, call, agent, file or steps")
+	t.Fatalf("run has no cmd, prompt, hook, call, suite, agent, file, shell or steps")
 	return result{}
 }
 

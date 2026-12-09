@@ -8,7 +8,7 @@ Errors:
   - a case sets SE_CALLER, or a variable that no contract names (ch6/contracts.json), in an env step
   - a timed case ("within" in want) that is not suite-only: "suite": true, or an agent run (C6: a test during work
     reads no wall clock)
-Counted, not errors: the ready cli, prompt and hook cases with no "exit" in want (they rely on the runner's
+Counted, not errors: the ready cli, prompt, hook and suite cases with no "exit" in want (they rely on the runner's
 default exit 0), and the ready cases with a todo (not written yet).
 Usage: python3 ch7/lint.py   -> the errors and the counts; exit 1 on an error"""
 import re, sys
@@ -17,7 +17,7 @@ from units import ROOT, cases
 
 WANT_KEYS = {'exit', 'stdout_contains', 'stderr_contains', 'stdout_not_contains', 'stderr_not_contains',
              'transcript_contains', 'files', 'git_log_contains', 'refs', 'branch_log', 'tags', 'remote', 'head',
-             'unchanged', 'remedy', 'result', 'error', 'within', 'stdout_starts'}
+             'unchanged', 'remedy', 'result', 'error', 'within', 'stdout_starts', 'stdout_ends'}
 
 
 def agent_run(r):
@@ -43,7 +43,7 @@ for f, x in cases():
         err(cid, 'a status other than ready and judged', st)
     if x.get('todo'):
         todo.append(cid)
-    elif st == 'ready' and x.get('kind') in ('cli', 'prompt', 'hook') and 'exit' not in want:
+    elif st == 'ready' and x.get('kind') in ('cli', 'prompt', 'hook', 'suite') and 'exit' not in want:
         default_exit.append(cid)
     if want.get('exit') == 2 and 'remedy' not in want:
         err(cid, 'exit 2 (a refusal) with no remedy')
@@ -67,7 +67,7 @@ for f, x in cases():
 
 print(f"{sum(n.values())} cases: {', '.join(f'{k} {v}' for k, v in sorted(n.items(), key=str))}; "
       f"ready with a todo (not written yet): {len(todo)}")
-print(f'ready cli, prompt and hook cases relying on the default exit 0: {len(default_exit)}')
+print(f'ready cli, prompt, hook and suite cases relying on the default exit 0: {len(default_exit)}')
 print(f'errors: {len(errors)}')
 for what, k in Counter(w for w, _ in errors).most_common():
     ids = [c for w, c in errors if w == what]

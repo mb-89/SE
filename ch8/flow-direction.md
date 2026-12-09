@@ -124,4 +124,12 @@ For the second iteration, like the rest of this note. `ch8/flow-research.md` tes
   a single requirement is too cheap to review alone.
 - **The pre-review is switchable.** The reviewer agent before the person, and each other element of the loop, can be
   switched on and off (settings), and is tried out before it becomes the default.
-- **Architecture candidates in parallel:** possible, but the person may not want to review several; open.
+- **Architecture:** the person reviews the morphological box (the options per function and their scores), not
+  whole architecture candidates. Agents may work candidates out from the box; they do not go to the person's queue.
+- **Where the plan and two fronts match:** wherever a high-level separation is fixed first and planned, so that the
+  details can then be worked out in parallel.
+
+## Cloud delegation (the person, 9 Dec)
+
+Cloud delegation is an important use case: workers run as cloud sessions, and the cloud parts talk to each other
+through GitHub and its issues. GitHub (`gh`) becomes a dependency of SE then. Next iteration, not this one.
