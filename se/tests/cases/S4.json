@@ -56,7 +56,8 @@
    ],
    "unchanged": true
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 5
  },
  {
   "id": "S4.r1b",
@@ -113,7 +114,8 @@
    "exit": 0,
    "unchanged": true
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 5
  },
  {
   "id": "S4.r1c",
@@ -183,7 +185,8 @@
    ],
    "unchanged": true
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 5
  },
  {
   "id": "S4.r1d",
@@ -242,7 +245,8 @@
    ]
   },
   "status": "ready",
-  "note": "Release suite."
+  "note": "Release suite.",
+  "wave": 5
  },
  {
   "id": "S4.r2",
@@ -298,7 +302,8 @@
    "unchanged": true
   },
   "status": "ready",
-  "note": "The history has SE's trailers but no se.toml: what removing the marker file leaves."
+  "note": "The history has SE's trailers but no se.toml: what removing the marker file leaves.",
+  "wave": 5
  },
  {
   "id": "S4.r2b",
@@ -351,6 +356,7 @@
    "exit": 0,
    "unchanged": true
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 5
  }
 ]

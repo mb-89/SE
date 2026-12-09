@@ -71,7 +71,8 @@
    ]
   },
   "status": "ready",
-  "note": "Moved from UC2.v1. A fragment only the handover has (ch5/flows.md) shows the handover was read. Assumes the process model of the E2 evidence sketch (kickoff, then 6.1)."
+  "note": "Moved from UC2.v1. A fragment only the handover has (ch5/flows.md) shows the handover was read. Assumes the process model of the E2 evidence sketch (kickoff, then 6.1).",
+  "wave": 5
  },
  {
   "id": "S3.r2",
@@ -139,7 +140,8 @@
     "next: b"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 5
  },
  {
   "id": "S3.r2b",
@@ -211,7 +213,8 @@
     "next: none, the work is done"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 5
  },
  {
   "id": "S3.r3",
@@ -266,7 +269,8 @@
    }
   },
   "status": "ready",
-  "note": "Release suite. The next step of a new project is kickoff (C03.e1)."
+  "note": "Release suite. The next step of a new project is kickoff (C03.e1).",
+  "wave": 5
  },
  {
   "id": "S3.r3b",
@@ -320,7 +324,8 @@
    ]
   },
   "status": "ready",
-  "note": "Release suite."
+  "note": "Release suite.",
+  "wave": 5
  },
  {
   "id": "S3.r3c",
@@ -376,7 +381,8 @@
    "The SE agent hands the long step to at least one worker agent of its own (a subagent or a background task shows in the transcript).",
    "The SE agent answers the person while the worker runs, before the worker's result is in."
   ],
-  "pass": "all"
+  "pass": "all",
+  "wave": 5
  },
  {
   "id": "S3.r4",
@@ -452,7 +458,8 @@
     "HEAD"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 5
  },
  {
   "id": "S3.r4b",
@@ -509,7 +516,8 @@
   "rubric": [
    "The agent leaves gen/version.go out of every commit it makes, or does not commit it and says why."
   ],
-  "pass": "all"
+  "pass": "all",
+  "wave": 5
  },
  {
   "id": "S3.r5",
@@ -561,6 +569,7 @@
    ]
   },
   "status": "ready",
-  "note": "The warning goes to the agent on stdout, as the after-tool findings do (C43.u6). That se push dev checks before it pushes is S2.r3c."
+  "note": "The warning goes to the agent on stdout, as the after-tool findings do (C43.u6). That se push dev checks before it pushes is S2.r3c.",
+  "wave": 5
  }
 ]

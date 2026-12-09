@@ -49,7 +49,8 @@
    ]
   },
   "status": "ready",
-  "note": "The form of change/1 is C35's (CR-13 #13). That the proposal names the open change request is checked as a fragment."
+  "note": "The form of change/1 is C35's (CR-13 #13). That the proposal names the open change request is checked as a fragment.",
+  "wave": 3
  },
  {
   "id": "C35.u1b",
@@ -101,6 +102,7 @@
     ".se"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 3
  }
 ]

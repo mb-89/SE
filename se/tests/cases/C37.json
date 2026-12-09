@@ -26,7 +26,8 @@
    "exit": 0
   },
   "status": "ready",
-  "note": "The git module's contract suite (se/internal/io/git/contract_test.go): against the fake in memory and the real module in real mode."
+  "note": "The git module's contract suite (se/internal/io/git/contract_test.go): against the fake in memory and the real module in real mode.",
+  "wave": 2
  },
  {
   "id": "C37.u2",
@@ -53,7 +54,8 @@
    "exit": 0
   },
   "status": "ready",
-  "note": "The git module's contract suite (se/internal/io/git/contract_test.go): against the fake in memory and the real module in real mode."
+  "note": "The git module's contract suite (se/internal/io/git/contract_test.go): against the fake in memory and the real module in real mode.",
+  "wave": 2
  },
  {
   "id": "C37.u3",
@@ -80,7 +82,8 @@
    "exit": 0
   },
   "status": "ready",
-  "note": "The git module's contract suite (se/internal/io/git/contract_test.go): against the fake in memory and the real module in real mode."
+  "note": "The git module's contract suite (se/internal/io/git/contract_test.go): against the fake in memory and the real module in real mode.",
+  "wave": 2
  },
  {
   "id": "C37.u3b",
@@ -107,7 +110,8 @@
    "exit": 0
   },
   "status": "ready",
-  "note": "The git module's contract suite (se/internal/io/git/contract_test.go): against the fake in memory and the real module in real mode."
+  "note": "The git module's contract suite (se/internal/io/git/contract_test.go): against the fake in memory and the real module in real mode.",
+  "wave": 2
  },
  {
   "id": "C37.u4",
@@ -134,7 +138,8 @@
    "exit": 0
   },
   "status": "ready",
-  "note": "The git module's contract suite (se/internal/io/git/contract_test.go): against the fake in memory and the real module in real mode."
+  "note": "The git module's contract suite (se/internal/io/git/contract_test.go): against the fake in memory and the real module in real mode.",
+  "wave": 2
  },
  {
   "id": "C37.u4b",
@@ -161,7 +166,8 @@
    "exit": 0
   },
   "status": "ready",
-  "note": "The git module's contract suite (se/internal/io/git/contract_test.go): against the fake in memory and the real module in real mode."
+  "note": "The git module's contract suite (se/internal/io/git/contract_test.go): against the fake in memory and the real module in real mode.",
+  "wave": 2
  },
  {
   "id": "C37.u5",
@@ -188,7 +194,8 @@
    "exit": 0
   },
   "status": "ready",
-  "note": "The git module's contract suite (se/internal/io/git/contract_test.go): against the fake in memory and the real module in real mode."
+  "note": "The git module's contract suite (se/internal/io/git/contract_test.go): against the fake in memory and the real module in real mode.",
+  "wave": 2
  },
  {
   "id": "C37.u5b",
@@ -217,7 +224,8 @@
    "exit": 0
   },
   "status": "ready",
-  "note": "The git module's contract suite (se/internal/io/git/contract_test.go): against the fake in memory and the real module in real mode."
+  "note": "The git module's contract suite (se/internal/io/git/contract_test.go): against the fake in memory and the real module in real mode.",
+  "wave": 2
  },
  {
   "id": "C37.u6",
@@ -244,7 +252,8 @@
    "exit": 0
   },
   "status": "ready",
-  "note": "The git module's contract suite (se/internal/io/git/contract_test.go): against the fake in memory and the real module in real mode."
+  "note": "The git module's contract suite (se/internal/io/git/contract_test.go): against the fake in memory and the real module in real mode.",
+  "wave": 2
  },
  {
   "id": "C37.u6b",
@@ -271,7 +280,8 @@
    "exit": 0
   },
   "status": "ready",
-  "note": "The git module's contract suite (se/internal/io/git/contract_test.go): against the fake in memory and the real module in real mode."
+  "note": "The git module's contract suite (se/internal/io/git/contract_test.go): against the fake in memory and the real module in real mode.",
+  "wave": 2
  },
  {
   "id": "C37.u8",
@@ -299,7 +309,8 @@
    "exit": 0
   },
   "status": "ready",
-  "note": "The git module's contract suite (se/internal/io/git/contract_test.go): against the fake in memory and the real module in real mode."
+  "note": "The git module's contract suite (se/internal/io/git/contract_test.go): against the fake in memory and the real module in real mode.",
+  "wave": 2
  },
  {
   "id": "C37.u9",
@@ -326,7 +337,8 @@
    "exit": 0
   },
   "status": "ready",
-  "note": "The git module's contract suite (se/internal/io/git/contract_test.go): against the fake in memory and the real module in real mode."
+  "note": "The git module's contract suite (se/internal/io/git/contract_test.go): against the fake in memory and the real module in real mode.",
+  "wave": 2
  },
  {
   "id": "C37.u9b",
@@ -353,7 +365,8 @@
    "exit": 0
   },
   "status": "ready",
-  "note": "The git module's contract suite (se/internal/io/git/contract_test.go): against the fake in memory and the real module in real mode."
+  "note": "The git module's contract suite (se/internal/io/git/contract_test.go): against the fake in memory and the real module in real mode.",
+  "wave": 2
  },
  {
   "id": "C37.u10",
@@ -380,7 +393,8 @@
    "exit": 0
   },
   "status": "ready",
-  "note": "The git module's contract suite (se/internal/io/git/contract_test.go): against the fake in memory and the real module in real mode."
+  "note": "The git module's contract suite (se/internal/io/git/contract_test.go): against the fake in memory and the real module in real mode.",
+  "wave": 2
  },
  {
   "id": "C37.u10b",
@@ -407,7 +421,8 @@
    "exit": 0
   },
   "status": "ready",
-  "note": "The git module's contract suite (se/internal/io/git/contract_test.go): against the fake in memory and the real module in real mode."
+  "note": "The git module's contract suite (se/internal/io/git/contract_test.go): against the fake in memory and the real module in real mode.",
+  "wave": 2
  },
  {
   "id": "C37.u11",
@@ -434,7 +449,8 @@
    "exit": 0
   },
   "status": "ready",
-  "note": "The git module's contract suite (se/internal/io/git/contract_test.go): against the fake in memory and the real module in real mode."
+  "note": "The git module's contract suite (se/internal/io/git/contract_test.go): against the fake in memory and the real module in real mode.",
+  "wave": 2
  },
  {
   "id": "C37.u12",
@@ -462,7 +478,8 @@
    "exit": 0
   },
   "status": "ready",
-  "note": "The git module's contract suite (se/internal/io/git/contract_test.go): against the fake in memory and the real module in real mode."
+  "note": "The git module's contract suite (se/internal/io/git/contract_test.go): against the fake in memory and the real module in real mode.",
+  "wave": 2
  },
  {
   "id": "C37.u13",
@@ -489,7 +506,8 @@
    "exit": 0
   },
   "status": "ready",
-  "note": "The fake in both modes (TestFake)."
+  "note": "The fake in both modes (TestFake).",
+  "wave": 2
  },
  {
   "id": "C37.u13b",
@@ -516,7 +534,8 @@
    "exit": 0
   },
   "status": "ready",
-  "note": "The fake in both modes (TestFake)."
+  "note": "The fake in both modes (TestFake).",
+  "wave": 2
  },
  {
   "id": "C37.u14",
@@ -543,7 +562,8 @@
    "exit": 0
   },
   "status": "ready",
-  "note": "The git module's contract suite (se/internal/io/git/contract_test.go): against the fake in memory and the real module in real mode."
+  "note": "The git module's contract suite (se/internal/io/git/contract_test.go): against the fake in memory and the real module in real mode.",
+  "wave": 2
  },
  {
   "id": "C37.u14b",
@@ -570,7 +590,8 @@
    "exit": 0
   },
   "status": "ready",
-  "note": "The git module's contract suite (se/internal/io/git/contract_test.go): against the fake in memory and the real module in real mode."
+  "note": "The git module's contract suite (se/internal/io/git/contract_test.go): against the fake in memory and the real module in real mode.",
+  "wave": 2
  },
  {
   "id": "C37.u15",
@@ -597,7 +618,8 @@
    "exit": 0
   },
   "status": "ready",
-  "note": "The git module's contract suite (se/internal/io/git/contract_test.go): against the fake in memory and the real module in real mode."
+  "note": "The git module's contract suite (se/internal/io/git/contract_test.go): against the fake in memory and the real module in real mode.",
+  "wave": 2
  },
  {
   "id": "C37.e2",
@@ -624,7 +646,8 @@
    "exit": 0
   },
   "status": "ready",
-  "note": "The git module's contract suite (se/internal/io/git/contract_test.go): against the fake in memory and the real module in real mode."
+  "note": "The git module's contract suite (se/internal/io/git/contract_test.go): against the fake in memory and the real module in real mode.",
+  "wave": 2
  },
  {
   "id": "C37.e3",
@@ -651,6 +674,7 @@
    "exit": 0
   },
   "status": "ready",
-  "note": "The git module's contract suite (se/internal/io/git/contract_test.go): against the fake in memory and the real module in real mode."
+  "note": "The git module's contract suite (se/internal/io/git/contract_test.go): against the fake in memory and the real module in real mode.",
+  "wave": 2
  }
 ]

@@ -66,7 +66,8 @@
    }
   },
   "status": "ready",
-  "note": "CR-13 #403: the mode is the line \"mode: SE\". The SE version in the first line is the installed release; the case checks the form. The harness version comes from the chat's transcript (C39.u11)."
+  "note": "CR-13 #403: the mode is the line \"mode: SE\". The SE version in the first line is the installed release; the case checks the form. The harness version comes from the chat's transcript (C39.u11).",
+  "wave": 3
  },
  {
   "id": "C25.u1b",
@@ -108,7 +109,8 @@
   },
   "status": "ready",
   "note": "Timed: release suite (C6).",
-  "suite": true
+  "suite": true,
+  "wave": 3
  },
  {
   "id": "C25.u1c",
@@ -146,7 +148,8 @@
     ".se/op.log": "claude"
    }
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 3
  },
  {
   "id": "C25.u2",
@@ -200,7 +203,8 @@
    ]
   },
   "status": "ready",
-  "note": "CR-13 #404 and #503: the hook script {install}/hooks/pre.sh runs {install}/bin/se; here it crashes (exit 1). The real harness runs the hook script: release suite."
+  "note": "CR-13 #404 and #503: the hook script {install}/hooks/pre.sh runs {install}/bin/se; here it crashes (exit 1). The real harness runs the hook script: release suite.",
+  "wave": 5
  },
  {
   "id": "C25.u2b",
@@ -266,7 +270,8 @@
    ]
   },
   "status": "ready",
-  "note": "Release suite. The session start writes the project's pre-push hook (CR-13 #503); while se cannot run, it refuses the push of the dev branch."
+  "note": "Release suite. The session start writes the project's pre-push hook (CR-13 #503); while se cannot run, it refuses the push of the dev branch.",
+  "wave": 5
  },
  {
   "id": "C25.u3",
@@ -334,7 +339,8 @@
     ".se/findings.json": "se-008"
    }
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 5
  },
  {
   "id": "C25.u3b",
@@ -406,7 +412,8 @@
     "critical"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 5
  },
  {
   "id": "C25.u5",
@@ -447,7 +454,8 @@
    ],
    "unchanged": true
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 3
  },
  {
   "id": "C25.u6",
@@ -486,7 +494,8 @@
    }
   },
   "status": "ready",
-  "note": "The chat c1 has no transcript. That the retro reads the versions from the transcripts is the C39 suite case \"version\" and C31."
+  "note": "The chat c1 has no transcript. That the retro reads the versions from the transcripts is the C39 suite case \"version\" and C31.",
+  "wave": 3
  },
  {
   "id": "C25.e1",
@@ -522,6 +531,7 @@
    }
   },
   "status": "ready",
-  "note": "C14 and E3 fix the line in AGENTS.md. The person confirms with y."
+  "note": "C14 and E3 fix the line in AGENTS.md. The person confirms with y.",
+  "wave": 3
  }
 ]

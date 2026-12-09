@@ -58,11 +58,12 @@ files = sorted(glob.glob('se/tests/cases/*.json'))
 cases = {f: json.load(open(f)) for f in files}
 allc = [x for f in files for x in cases[f]]
 src = lambda x: x['id'].split('.')[0]
+OWNER = {cn: c['owner'].split()[0] for cn, c in C.items()}
 first = {}
-for x in allc:   # per element: its first ready cli or api case, contract cases first (they cross an interface)
+for x in allc:   # per element: its first ready cli or api case of a contract it owns (it crosses an interface)
     if counts(x) and x['status'] == 'ready' and x['level'] == 'contract' and x['kind'] in ('cli', 'api', 'prompt', 'hook'):
-        for e in x['needs'][:1]: first.setdefault(e, x['id'])
-for x in allc:
+        if (e := OWNER.get(src(x))): first.setdefault(e, x['id'])
+for x in allc:   # else its first ready behaviour case
     if counts(x) and x['status'] == 'ready' and x['level'] == 'element':
         first.setdefault(src(x), x['id'])
 skeleton_ids = set(first.values())
@@ -88,7 +89,6 @@ if missing := els - have[1]: report.append(f'wave 1 does not cross {", ".join(so
 for x in allc:
     if counts(x) and (miss := set(x['needs']) - els):
         report.append(f"{x['id']}: needs {', '.join(sorted(miss))}, which is no element")
-OWNER = {cn: c['owner'].split()[0] for cn, c in C.items()}
 report += later_wave(allc, lambda x: OWNER.get(src(x)) if src(x) in OWNER else (src(x) if src(x) in els else None))
 
 per = Counter((x['wave'], 'todo' if x.get('todo') else x['status']) for x in allc)

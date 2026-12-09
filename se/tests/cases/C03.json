@@ -335,7 +335,8 @@
     "green: 5.1-5.2; next: none, the work is done"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 3
  },
  {
   "id": "C03.e1",
