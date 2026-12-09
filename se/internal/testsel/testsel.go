@@ -197,7 +197,7 @@ func Test(x sio.IO, args []string) cli.Answer {
 	}
 	switch {
 	case errors.Is(err, sio.ErrNotImplemented):
-		return cli.Stub
+		return cli.Stub()
 	case err != nil:
 		return cli.Fail("cannot keep the test results ("+err.Error()+")", "se test")
 	}

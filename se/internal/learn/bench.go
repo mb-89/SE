@@ -37,7 +37,7 @@ type Use struct {
 func Bench(x sio.IO, args []string, project bool, uses []Use) cli.Answer {
 	switch {
 	case len(args) == 1 && args[0] == "--agent":
-		return cli.Stub
+		return cli.Stub()
 	case len(args) > 0:
 		return cli.Refuse("unknown argument "+args[0], "se bench, or se bench --agent")
 	case !project:

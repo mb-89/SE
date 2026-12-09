@@ -29,5 +29,5 @@ func Install(x sio.IO, _ []string) cli.Answer {
 	if len(Found(x.Programs)) == 0 {
 		return cli.Refuse("no harness found", "install Claude Code or Copilot first: "+links)
 	}
-	return cli.Stub
+	return cli.Stub()
 }

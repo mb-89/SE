@@ -8,12 +8,12 @@ import (
 )
 
 //go:embed formats.json
-var formatsData []byte
+var formatsData string
 
 // formatOf gives the format a file at p names (C41's table), or "" when the table has no entry for p.
 func formatOf(p string) string {
 	var table map[string]string
-	if json.Unmarshal(formatsData, &table) != nil {
+	if json.Unmarshal([]byte(formatsData), &table) != nil {
 		return ""
 	}
 	best, format := "", ""

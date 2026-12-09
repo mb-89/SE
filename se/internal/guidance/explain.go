@@ -20,5 +20,5 @@ func Explain(x sio.IO) cli.Answer {
 	case err != nil:
 		return cli.Fail("cannot read "+ledgerPath+" ("+err.Error()+")", "check the file and run se explain again")
 	}
-	return cli.Stub
+	return cli.Stub()
 }

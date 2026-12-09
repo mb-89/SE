@@ -26,18 +26,20 @@ var (
 )
 
 // kinds maps a Claude Code hook event name to SE's kind.
-var kinds = map[string]string{
-	"UserPromptExpansion": "typed-command",
-	"UserPromptSubmit":    "prompt",
-	"PreToolUse":          "pre-tool",
-	"PostToolUse":         "post-tool",
-	"SessionStart":        "session-start",
-	"PreCompact":          "pre-compact",
+func kinds() map[string]string {
+	return map[string]string{
+		"UserPromptExpansion": "typed-command",
+		"UserPromptSubmit":    "prompt",
+		"PreToolUse":          "pre-tool",
+		"PostToolUse":         "post-tool",
+		"SessionStart":        "session-start",
+		"PreCompact":          "pre-compact",
+	}
 }
 
 // name gives the Claude Code hook event name of SE's kind.
 func name(kind string) string {
-	for n, k := range kinds {
+	for n, k := range kinds() {
 		if k == kind {
 			return n
 		}
@@ -62,7 +64,7 @@ func parse(stdin []byte) (sio.Event, error) {
 	if err := json.Unmarshal(stdin, &m); err != nil {
 		return ev, ErrUnknown
 	}
-	k, ok := kinds[m.Hook]
+	k, ok := kinds()[m.Hook]
 	if !ok || (k == "pre-tool" || k == "post-tool") && m.Tool == "" {
 		return ev, ErrUnknown
 	}

@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -45,8 +46,9 @@ func TestSubfolder(t *testing.T) {
 	}
 }
 
-// Finding 17 of the wave 2 review: no global mutable state. No package fills a table in init, and no package
-// exports a map or a slice variable that another could change: main and app build them and pass them in.
+// Finding 17 of the wave 2 review and finding 18 of the wave 3 review: no global mutable state. No package fills a
+// table in init, and no package has a variable at package level, exported or not, but a sentinel error, a compiled
+// regular expression or replacer, and an embedded file held as a string: main and app build the rest and pass it in.
 func TestNoGlobalState(t *testing.T) {
 	fset := token.NewFileSet()
 	for _, dir := range []string{"../../internal", "."} {
@@ -54,7 +56,7 @@ func TestNoGlobalState(t *testing.T) {
 			if err != nil || d.IsDir() || !strings.HasSuffix(p, ".go") || strings.HasSuffix(p, "_test.go") {
 				return err
 			}
-			f, err := parser.ParseFile(fset, p, nil, 0)
+			f, err := parser.ParseFile(fset, p, nil, parser.ParseComments)
 			if err != nil {
 				return err
 			}
@@ -71,8 +73,8 @@ func TestNoGlobalState(t *testing.T) {
 					for _, s := range d.Specs {
 						v := s.(*ast.ValueSpec)
 						for i, n := range v.Names {
-							if n.IsExported() && i < len(v.Values) && table(v.Values[i]) || n.IsExported() && table(v.Type) {
-								t.Errorf("%s: exported table %s", p, n.Name)
+							if !fixed(d, v, i) {
+								t.Errorf("%s: package-level variable %s", p, n.Name)
 							}
 						}
 					}
@@ -86,22 +88,29 @@ func TestNoGlobalState(t *testing.T) {
 	}
 }
 
-// table says whether e is a map or a slice: its type, or a literal of one.
-func table(e ast.Expr) bool {
-	if c, ok := e.(*ast.CompositeLit); ok {
-		e = c.Type
-	}
-	switch t := e.(type) {
-	case *ast.MapType:
-		return true
-	case *ast.ArrayType:
-		return t.Len == nil
-	case *ast.Ident:
-		if t.Obj == nil {
+// fixed says whether the i-th variable of the spec is one that cannot change: a call of errors.New,
+// regexp.MustCompile or strings.NewReplacer, or a string with a //go:embed line.
+func fixed(d *ast.GenDecl, v *ast.ValueSpec, i int) bool {
+	if i < len(v.Values) {
+		c, ok := v.Values[i].(*ast.CallExpr)
+		if !ok {
 			return false
 		}
-		ts, ok := t.Obj.Decl.(*ast.TypeSpec)
-		return ok && table(ts.Type)
+		sel, ok := c.Fun.(*ast.SelectorExpr)
+		if !ok {
+			return false
+		}
+		pkg, _ := sel.X.(*ast.Ident)
+		return pkg != nil && map[string]bool{"errors.New": true, "regexp.MustCompile": true, "strings.NewReplacer": true}[pkg.Name+"."+sel.Sel.Name]
+	}
+	id, ok := v.Type.(*ast.Ident)
+	if !ok || id.Name != "string" {
+		return false
+	}
+	for _, doc := range []*ast.CommentGroup{v.Doc, d.Doc} {
+		if doc != nil && slices.ContainsFunc(doc.List, func(c *ast.Comment) bool { return strings.HasPrefix(c.Text, "//go:embed ") }) {
+			return true
+		}
 	}
 	return false
 }

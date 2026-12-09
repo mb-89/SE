@@ -17,7 +17,7 @@ import (
 // tags of its steps. It ships with the se program.
 //
 //go:embed guidance.json
-var installed []byte
+var installed string
 
 // Context is the guidance of one step (C15): names only; the harness loads the text.
 type Context struct {
@@ -45,7 +45,7 @@ func StepContext(x sio.IO, step string) (Context, error) {
 		Kind, Name string
 		Steps      []string
 	}
-	if err := json.Unmarshal(installed, &notes); err != nil {
+	if err := json.Unmarshal([]byte(installed), &notes); err != nil {
 		return Context{}, err
 	}
 	c := Context{Skills: []string{}, Rules: []string{}, Tools: []string{}}

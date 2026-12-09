@@ -29,12 +29,12 @@ type step struct {
 }
 
 //go:embed replaced.json
-var replacedData []byte
+var replacedData string
 
 // replaced is the map of replaced commands (C29), data in replaced.json.
 func replaced() []step {
 	var m struct{ Steps []step }
-	_ = json.Unmarshal(replacedData, &m) // the embedded file; TestReplaced reads it
+	_ = json.Unmarshal([]byte(replacedData), &m) // the embedded file; TestReplaced reads it
 	return m.Steps
 }
 
@@ -42,42 +42,51 @@ func replaced() []step {
 const manualDefault = "allow"
 
 // readOnly are the programs that write nothing (but through a redirect, and the options that writes reads).
-var readOnly = set("ls cat grep rg head tail wc echo printf pwd true false test [ diff sort uniq cut tr stat file " +
-	"which date jq sleep basename dirname cd")
+func readOnly(w string) bool {
+	return oneOf("ls cat grep rg head tail wc echo printf pwd true false test [ diff sort uniq cut tr stat file "+
+		"which date jq sleep basename dirname cd", w)
+}
 
 // gitKnown are the git subcommands the guard reads.
-var gitKnown = set("status log diff show branch rev-parse ls-files blame grep remote config add commit checkout " +
-	"switch restore merge stash reset rm mv tag fetch pull init apply push")
+func gitKnown(w string) bool {
+	return oneOf("status log diff show branch rev-parse ls-files blame grep remote config add commit checkout "+
+		"switch restore merge stash reset rm mv tag fetch pull init apply push", w)
+}
 
 // reserved are the words of the shell's grammar before a command (if, then, a group's braces); the guard reads the
 // command after them.
-var reserved = set("! { } if then else elif fi do done while until")
+func reserved(w string) bool {
+	return oneOf("! { } if then else elif fi do done while until", w)
+}
 
 // quiet are the redirect targets that write no file.
-var quiet = set("/dev/null /dev/stdout /dev/stderr /dev/tty")
+func quiet(w string) bool {
+	return oneOf("/dev/null /dev/stdout /dev/stderr /dev/tty", w)
+}
 
 // prefixes are programs that run the rest of the line, each with the letters of its short options that take a
 // value; the guard strips them and reads the rest.
-var prefixes = map[string]string{"env": "uCS", "timeout": "sk", "nohup": "", "nice": "n", "exec": "a",
-	"command": "", "builtin": "", "time": "fo", "sudo": "ugCDhprtU", "doas": "uC", "xargs": "IndLPsaE", "stdbuf": "ioe"}
+func prefixes() map[string]string {
+	return map[string]string{"env": "uCS", "timeout": "sk", "nohup": "", "nice": "n", "exec": "a",
+		"command": "", "builtin": "", "time": "fo", "sudo": "ugCDhprtU", "doas": "uC", "xargs": "IndLPsaE", "stdbuf": "ioe"}
+}
 
 // longValue are the long options of the prefixes that take a value in the next word.
-var longValue = set("unset chdir split-string signal kill-after adjustment user group max-args max-lines max-procs " +
-	"delimiter arg-file eof replace")
+func longValue(w string) bool {
+	return oneOf("unset chdir split-string signal kill-after adjustment user group max-args max-lines max-procs "+
+		"delimiter arg-file eof replace", w)
+}
 
 // shells run the line after their option -c.
-var shells = set("sh bash zsh dash ksh ash mksh")
+func shells(w string) bool {
+	return oneOf("sh bash zsh dash ksh ash mksh", w)
+}
 
 // maxDepth bounds the shells within shells the guard reads (sh -c "sh -c '...'").
 const maxDepth = 8
 
-func set(words string) map[string]bool {
-	m := map[string]bool{}
-	for _, w := range strings.Fields(words) {
-		m[w] = true
-	}
-	return m
-}
+// oneOf says whether w is one of the words.
+func oneOf(words, w string) bool { return slices.Contains(strings.Fields(words), w) }
 
 // reading is what the guard reads in one shell line.
 type reading struct {
@@ -88,8 +97,10 @@ type reading struct {
 }
 
 // writeTools are the harness tools that write the file their input names, with the field that names it.
-var writeTools = map[string]string{"Write": "file_path", "Edit": "file_path", "MultiEdit": "file_path",
-	"NotebookEdit": "notebook_path"}
+func writeTools() map[string]string {
+	return map[string]string{"Write": "file_path", "Edit": "file_path", "MultiEdit": "file_path",
+		"NotebookEdit": "notebook_path"}
+}
 
 // Guard answers a tool call before it runs (C29): it refuses a call that breaks a rule and logs the refusal with
 // its rule (C06). It reads shell lines (Bash) and the tools that write a file: a write must be in the repository,
@@ -100,7 +111,7 @@ func Guard(x sio.IO, ev sio.Event) cli.Answer {
 	var in map[string]any
 	_ = json.Unmarshal([]byte(ev.Args), &in) // an input the guard cannot read: the tool is unguarded
 	text := func(k string) string { s, _ := in[k].(string); return s }
-	command, file := text("command"), text(writeTools[ev.Name])
+	command, file := text("command"), text(writeTools()[ev.Name])
 	op := strings.TrimSuffix(ev.Name+": "+command+cmp.Or(file, text("file_path")), ": ")
 	se := state.Mode(x.Files) == "SE"
 	var settings state.Layers
@@ -115,7 +126,7 @@ func Guard(x sio.IO, ev sio.Event) cli.Answer {
 	}
 	var rd reading
 	switch {
-	case writeTools[ev.Name] != "" && file != "":
+	case writeTools()[ev.Name] != "" && file != "":
 		rd.targets = []string{file}
 	case ev.Name == "Bash" && in != nil:
 		rd = read(command, x.Env)
@@ -239,11 +250,11 @@ func (rd *reading) line(line string, vars map[string]string, dir string, depth i
 			switch {
 			case !ok:
 				rd.unguarded = append(rd.unguarded, "a write to "+t+", the guard cannot read the target")
-			case !quiet[v]:
+			case !quiet(v):
 				targets = append(targets, v)
 			}
 		}
-		for len(args) > 0 && reserved[args[0]] {
+		for len(args) > 0 && reserved(args[0]) {
 			args = args[1:]
 		}
 		args = strip(args, vars)
@@ -312,7 +323,7 @@ func wrapped(args []string) (string, bool) {
 	if prog == "eval" {
 		return strings.Join(args[1:], " "), true
 	}
-	if !shells[prog] {
+	if !shells(prog) {
 		return "", false
 	}
 	c := false
@@ -336,7 +347,7 @@ func wrapped(args []string) (string, bool) {
 // the words of the command.
 func strip(args []string, vars map[string]string) []string {
 	for len(args) > 0 {
-		takes, ok := prefixes[path.Base(args[0])]
+		takes, ok := prefixes()[path.Base(args[0])]
 		if !ok {
 			break
 		}
@@ -383,7 +394,7 @@ func option(args []string, takes string) (name, value string, n int) {
 		if inline {
 			return name, v, 1
 		}
-		if longValue[name] {
+		if longValue(name) {
 			v, n = next()
 			return name, v, n
 		}
@@ -422,13 +433,17 @@ func cd(dir string, args []string) string {
 
 // writers are the programs that write the files they name, each with the letters of its short options that take a
 // value (C04 error 3; E6: the last argument, -t, sed -i).
-var writers = map[string]string{"cp": "St", "mv": "St", "ln": "St", "install": "gmoSt", "rsync": "efBMT",
-	"tee": "", "sed": "efl", "dd": "", "truncate": "sr", "rm": "", "shred": "ns", "touch": "drt", "mkdir": "m",
-	"rmdir": "", "chmod": "", "chown": "", "chgrp": ""}
+func writers() map[string]string {
+	return map[string]string{"cp": "St", "mv": "St", "ln": "St", "install": "gmoSt", "rsync": "efBMT",
+		"tee": "", "sed": "efl", "dd": "", "truncate": "sr", "rm": "", "shred": "ns", "touch": "drt", "mkdir": "m",
+		"rmdir": "", "chmod": "", "chown": "", "chgrp": ""}
+}
 
 // writerLong are the long options of the writers that take a value in the next word.
-var writerLong = set("suffix target-directory group mode owner rsh filter exclude include temp-dir expression file " +
-	"line-length size reference iterations random-source")
+func writerLong(w string) bool {
+	return oneOf("suffix target-directory group mode owner rsh filter exclude include temp-dir expression file "+
+		"line-length size reference iterations random-source", w)
+}
 
 // writes gives the files a command writes or removes: the destination of cp, mv, ln, install and rsync (the last
 // argument, a file of the same name in a folder destination, or the files in the -t folder), the sources mv
@@ -439,7 +454,7 @@ func writes(args []string) []string {
 		return nil
 	}
 	prog := path.Base(args[0])
-	if takes, ok := writers[prog]; ok {
+	if takes, ok := writers()[prog]; ok {
 		return written(prog, takes, args[1:])
 	}
 	if prog != "sort" && prog != "uniq" {
@@ -586,7 +601,7 @@ func written(prog, takes string, args []string) []string {
 
 // writerOption reads the option at the start of args as option does, with the long options of the writers.
 func writerOption(args []string, takes string) (name, value string, n int) {
-	if a := args[0]; strings.HasPrefix(a, "--") && !strings.Contains(a, "=") && writerLong[a[2:]] {
+	if a := args[0]; strings.HasPrefix(a, "--") && !strings.Contains(a, "=") && writerLong(a[2:]) {
 		if len(args) > 1 {
 			return a[2:], args[1], 2
 		}
@@ -683,12 +698,12 @@ func gitSub(args []string) (sub string, rest, configs []string) {
 // unguarded says why the guard cannot read a simple command, or "" when it can.
 func unguarded(args []string) string {
 	prog := path.Base(args[0])
-	_, writer := writers[prog]
+	_, writer := writers()[prog]
 	switch {
-	case readOnly[prog] || writer || prog == "se": // se checks its own writes
+	case readOnly(prog) || writer || prog == "se": // se checks its own writes
 		return ""
 	case prog == "git":
-		if sub, _, _ := gitSub(args[1:]); !gitKnown[sub] {
+		if sub, _, _ := gitSub(args[1:]); !gitKnown(sub) {
 			return "git " + sub + ", the guard does not know this git command"
 		}
 		return ""

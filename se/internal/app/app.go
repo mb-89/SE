@@ -149,7 +149,7 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int
 		names := tools()
 		for _, s := range model {
 			if s.ID == args[0] {
-				return cli.Stub.Write(cmd, stdout, stderr) // a step target (C42): running a step is not built yet
+				return cli.Stub().Write(cmd, stdout, stderr) // a step target (C42): running a step is not built yet
 			}
 			names = append(names, s.ID)
 		}
@@ -157,7 +157,7 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int
 		return cli.Refuse("unknown command "+args[0], "use "+strings.Join(near, " or ")).Write(cmd, stdout, stderr)
 	}
 	if c.run == nil {
-		return cli.Stub.Write(cmd, stdout, stderr)
+		return cli.Stub().Write(cmd, stdout, stderr)
 	}
 	a := logged(x, c.run(x, args[1:], cli.Term{In: stdin, Out: stdout}), "cli", cmd)
 	return report(x, failed(a, "se "+args[0])).Write(cmd, stdout, stderr)
@@ -181,7 +181,7 @@ func logged(x sio.IO, a cli.Answer, source, cmd string) cli.Answer {
 	if a.Logged || state.Mode(x.Files) != "SE" {
 		return a
 	}
-	found, _ := learn.Log(x, source, "se "+cmd, results[a.Kind], a.Details...)
+	found, _ := learn.Log(x, source, "se "+cmd, results()[a.Kind], a.Details...)
 	a.Logged = true
 	return a.Report(found...)
 }
@@ -228,7 +228,9 @@ func list(x sio.IO) cli.Answer {
 }
 
 // results name the kind of an answer in the op log.
-var results = map[cli.Kind]string{cli.Done: "ok", cli.Refusal: "refused", cli.Critical: "failed", cli.NotBuilt: "not built"}
+func results() map[cli.Kind]string {
+	return map[cli.Kind]string{cli.Done: "ok", cli.Refusal: "refused", cli.Critical: "failed", cli.NotBuilt: "not built"}
+}
 
 // hook is `se hook <event>`: the harness sends a hook event on stdin (C39). It answers the event, its kind, and
 // the modules of the event's repository.
@@ -270,5 +272,5 @@ func answer(x sio.IO, ev sio.Event) cli.Answer {
 	case ev.Kind == "post-tool":
 		return checks.After(x, ev)
 	}
-	return cli.Stub
+	return cli.Stub()
 }

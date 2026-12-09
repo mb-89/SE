@@ -41,7 +41,8 @@ const (
 	NotBuilt             // the stand-in of a part not built yet (C43 use 6): exit 3
 )
 
-var exits = [...]int{Done: 0, Refusal: 2, Critical: 1, NotBuilt: 3}
+// exit gives the exit code of a kind of answer.
+func (k Kind) exit() int { return [...]int{Done: 0, Refusal: 2, Critical: 1, NotBuilt: 3}[k] }
 
 // Answer is what an element gives for one command.
 type Answer struct {
@@ -78,7 +79,7 @@ func Refuse(cause, remedy string) Answer { return Answer{Kind: Refusal, Note: no
 func Fail(cause, remedy string) Answer { return Answer{Kind: Critical, Note: note(cause, remedy)} }
 
 // Stub answers for a part that is not built yet.
-var Stub = Answer{Kind: NotBuilt}
+func Stub() Answer { return Answer{Kind: NotBuilt} }
 
 // Warn adds a warning to a result, or to the stand-in of a part not built yet.
 func (a Answer) Warn(cause, remedy string) Answer {
@@ -106,7 +107,7 @@ func (a Answer) Write(cmd string, stdout, stderr io.Writer) int {
 		}
 		fmt.Fprintln(stderr, "se: not implemented:", cmd)
 	}
-	return exits[a.Kind]
+	return a.Kind.exit()
 }
 
 // Hook prints the answer to a hook event of the kind event: a result with its warnings (to the agent, C43; the
