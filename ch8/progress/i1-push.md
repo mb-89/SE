@@ -15,10 +15,10 @@
 - Git port (integrator's go): `FastForward` makes a missing branch at id (the first release branch); the real
   `Commit` gives the C41 excludes only when a named folder holds a local path (git adds no file of a new folder
   named by itself when any exclude is given).
-- Still red: F15.v, F15.vb, F15.vg, S5.r3 (se-001 "Vale did not run" is a warning and stops a release; F15.vb/vg
-  also get se-004 for se.toml committed without SE-Setting), S5.r3b (its `unchanged` lacks
-  refs/remotes/origin/release, which the push moves; C7.v names both forms); "tested on" waits for the OS door in
-  `sio.IO`, Q9.v (the shell door does not yet give the agent's call its chat), F15.vh (E9 overhaul),
-  F26.vc (RUNME).
+- Still red: F15.v and F15.vb (their `unchanged` lists lack `.se`, which every run writes: op log, findings,
+  results), F15.vb and F15.vg (se-004 for se.toml committed without SE-Setting; i6 removes it, C04 use 6), S5.r3
+  and S5.r3b (their `unchanged` lists lack refs/remotes/origin/release, which the push moves; C7.v names both
+  forms), Q9.v (the shell door's chat rewrite, i5), F15.vh (E9 overhaul, i4). The release report ends with
+  "tested on: <os>" from the OS door; the release branch is prepared before the question, also for a no.
 - Next worker: E9 `learn.RetroDue` still counts `SE-Landing` (i4). Pushes with uncommitted changes (C18 use 4: needs a
   temp worktree in the git port) are not built; uncommitted tracked changes are still refused.

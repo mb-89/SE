@@ -14,6 +14,7 @@ import (
 	"se/internal/io/files"
 	"se/internal/io/git"
 	"se/internal/io/harness"
+	"se/internal/io/osdoor"
 	"se/internal/io/programs"
 	"se/internal/state"
 )
@@ -34,7 +35,8 @@ func releaseWorld(t *testing.T) (sio.IO, *files.Fake, *git.Fake, *programs.Fake)
 	}
 	_ = g.Checkout("main")
 	p := programs.NewFake()
-	return sio.IO{Files: tree, Git: g, Programs: p, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}), Env: map[string]string{}}, tree, g, p
+	return sio.IO{Files: tree, Git: g, Programs: p, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
+		OS: osdoor.NewFake("linux"), Env: map[string]string{}}, tree, g, p
 }
 
 // commit commits a file with the message, as a push to dev brings it.
@@ -65,7 +67,7 @@ func TestReleaseTags(t *testing.T) {
 	want := "0.1.0 (first release) on release: 1 push to dev\npasses: all checks\nproject settings off default: " +
 		"rule.tst-002.level = warning (since 1 Jan, by the person: reason slow suite)\nchat settings: ignored, checks run " +
 		"again with project settings\npushes to dev under chat settings since the last tag: 1 (push 1: rule.des-004.on=false)\n" +
-		"high risks: none\nPush and tag? [y/N] "
+		"high risks: none\ntested on: linux\nPush and tag? [y/N] "
 	if a.Kind != cli.Done || a.Result != "no push, no tag" || out != want {
 		t.Fatalf("got %+v\n%q", a, out)
 	}
@@ -76,7 +78,7 @@ func TestReleaseTags(t *testing.T) {
 		t.Fatalf("got %+v", a)
 	}
 	if b, err := g.Show("v0.1.0", ".se/releases/0.1.0.toml"); err != nil || !strings.HasPrefix(string(b), "format = \"release/1\"\n") ||
-		!strings.Contains(string(b), "rule.tst-002.level = warning") {
+		!strings.Contains(string(b), "rule.tst-002.level = warning") || !strings.Contains(string(b), "tested on: linux") {
 		t.Fatalf("record %q %v", b, err)
 	}
 	if h, _ := g.Branch(); h != "main" {
