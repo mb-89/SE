@@ -129,12 +129,11 @@ func Release(x sio.IO, schema state.Schema, args []string, t cli.Term) cli.Answe
 // stopped answers a release that could not do the step what: a part not built, a newer stored format, or SE's
 // own failure.
 func stopped(err error, what string) cli.Answer {
-	var nw state.Newer
-	switch {
-	case errors.Is(err, sio.ErrNotImplemented):
+	if errors.Is(err, sio.ErrNotImplemented) {
 		return cli.Stub
-	case errors.As(err, &nw):
-		return cli.Refuse(nw.Refusal())
+	}
+	if cause, remedy, ok := api.AsRefusal(err); ok {
+		return cli.Refuse(cause, remedy)
 	}
 	return cli.Fail("cannot "+what+" ("+err.Error()+")", "se release again")
 }

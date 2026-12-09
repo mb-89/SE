@@ -210,11 +210,9 @@ func tools() []string {
 // graph), and the tools, one line each.
 func list(x sio.IO) cli.Answer {
 	model, err := state.Model(x.Files)
-	var nw state.Newer
-	switch {
-	case errors.As(err, &nw):
-		return cli.Refuse(nw.Refusal())
-	case err != nil:
+	if cause, remedy, ok := api.AsRefusal(err); ok {
+		return cli.Refuse(cause, remedy)
+	} else if err != nil {
 		return cli.Fail(err.Error(), "check process/model.toml")
 	}
 	lines := []string{"steps:"}

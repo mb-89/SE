@@ -1,7 +1,6 @@
 package guidance
 
 import (
-	"errors"
 	"fmt"
 	"strconv"
 	"strings"
@@ -53,9 +52,8 @@ func Correct(x sio.IO, args []string) cli.Answer {
 		}
 		return fmt.Appendf(old, "\n[[correction]]\nid = %q\nwords = %q\n", id, words), nil
 	})
-	var nw api.Newer
-	if errors.As(err, &nw) {
-		return cli.Refuse(nw.Refusal())
+	if cause, remedy, ok := api.AsRefusal(err); ok {
+		return cli.Refuse(cause, remedy)
 	}
 	if err != nil {
 		return cli.Fail("cannot keep the correction ("+err.Error()+")", "check "+correctionsPath+" and run se correct again")
@@ -110,15 +108,12 @@ func corrections(b []byte) ([]correction, error) {
 		}
 		v, err := strconv.Unquote(strings.TrimSpace(v))
 		if err != nil {
-			return nil, fmt.Errorf("%s line %d: cannot read %q", correctionsPath, i+1, l)
+			return nil, api.Unreadable{Path: correctionsPath, Format: correctionsFormat, Cause: fmt.Sprintf("line %d: %q", i+1, l)}
 		}
 		*field = v
 	}
-	switch {
-	case b == nil:
+	if b == nil {
 		return nil, nil
-	case format == "":
-		return nil, fmt.Errorf("%s has no format line; %s required", correctionsPath, correctionsFormat)
 	}
-	return out, api.CheckFormat(format, correctionsFormat)
+	return out, api.Format(correctionsPath, format, correctionsFormat)
 }

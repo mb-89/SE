@@ -265,19 +265,24 @@ func TestOneLogLinePerCommand(t *testing.T) {
 }
 
 // Finding 14 of the wave 2 review (C43 use 4, F10): SE failed -> exit 1 and a critical finding, which the landing
-// reads; the command that works again closes it.
+// reads; the command that works again closes it. A folder where the register must be is such a failure; a model SE
+// cannot read is the file's fault, a refusal (finding 11 of the wave 3 review).
 func TestFailureKeepsACriticalFinding(t *testing.T) {
 	x, tree := world(t, true)
-	_ = tree.Seed("process/model.toml", []byte("format = \"process/1\"\n[[step]]\nid = \"6.1\"\nbad\n"))
-	if code, _, errs := run(x, "", "state"); code != 1 || !strings.Contains(errs, "se: critical: ") {
+	_ = tree.Seed("docs/raid.md/x", nil)
+	if code, _, errs := run(x, "", "raid", "add", "issue", "x"); code != 1 || !strings.Contains(errs, "se: critical: ") {
 		t.Fatalf("%d %q", code, errs)
 	}
-	if f := read(tree, ".se/findings.json"); !strings.Contains(f, `"critical"`) || !strings.Contains(f, "se state") {
+	if f := read(tree, ".se/findings.json"); !strings.Contains(f, `"critical"`) || !strings.Contains(f, "se raid") {
 		t.Fatalf("findings: %s", f)
 	}
-	tree.Delete("process/model.toml")
-	if code, _, errs := run(x, "", "state"); code != 0 || strings.Contains(read(tree, ".se/findings.json"), "critical") {
+	tree.Delete("docs/raid.md/x")
+	if code, _, errs := run(x, "", "raid", "add", "issue", "x"); code != 0 || strings.Contains(read(tree, ".se/findings.json"), "critical") {
 		t.Fatalf("again: %d %q; findings %s", code, errs, read(tree, ".se/findings.json"))
+	}
+	_ = tree.Seed("process/model.toml", []byte("format = \"process/1\"\n[[step]]\nid = \"6.1\"\nbad\n"))
+	if code, _, errs := run(x, "", "state"); code != 2 || !strings.Contains(errs, "process/model.toml cannot be read (line 4") {
+		t.Fatalf("model: %d %q", code, errs)
 	}
 }
 
