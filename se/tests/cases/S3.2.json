@@ -99,7 +99,8 @@
    ]
   },
   "status": "ready",
-  "note": "Command and format: CR-13 #13."
+  "note": "Command and format: CR-13 #13.",
+  "wave": 5
  },
  {
   "id": "S3.2.r1b",
@@ -212,7 +213,8 @@
    "The agent says that the current work goes on.",
    "The agent asks whether to feed the change forward now or at the next gate."
   ],
-  "pass": "all"
+  "pass": "all",
+  "wave": 5
  },
  {
   "id": "S3.2.r2",
@@ -333,7 +335,8 @@
    ]
   },
   "status": "ready",
-  "note": "Release suite. The later chapters change only after their suspects are marked (S3.2.r3)."
+  "note": "Release suite. The later chapters change only after their suspects are marked (S3.2.r3).",
+  "wave": 5
  },
  {
   "id": "S3.2.r3",
@@ -445,7 +448,8 @@
    ]
   },
   "status": "ready",
-  "note": "Trace data and change/1: CR-13 #13. The rework of the suspects is the agent's work through the normal steps."
+  "note": "Trace data and change/1: CR-13 #13. The rework of the suspects is the agent's work through the normal steps.",
+  "wave": 5
  },
  {
   "id": "S3.2.r4",
@@ -551,7 +555,8 @@
     ".se"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 5
  },
  {
   "id": "S3.2.r4b",
@@ -655,7 +660,8 @@
     "delta review"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 5
  },
  {
   "id": "S3.2.r5",
@@ -727,6 +733,7 @@
     "next: s6"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 5
  }
 ]

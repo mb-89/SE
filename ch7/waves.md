@@ -2,45 +2,86 @@
 
 Wave 0 is in [wave0.md](wave0.md).
 
-| Wave | What | Ready | Manual | Eval | Elements |
+| Wave | What | Ready | Todo (not written yet) | Judged | Elements |
 |---|---|---|---|---|---|
-| 1 | walking skeleton: one case per element; settings, op log, guard | 29 | 0 | 0 | E1, E10, E2, E3, E4, E5, E6, E7, E8, E9 |
-| 2 | contracts that three or more elements use | 28 | 0 | 0 | E10, E2, E4, E6, E7, E8, E9 |
-| 3 | the other contract cases | 37 | 0 | 0 | E1, E2, E3, E4, E6, E7, E8, E9 |
-| 4 | element behaviours | 38 | 0 | 0 | E2, E3, E4, E6, E7, E8, E9 |
-| 5 | use-case paths end to end; manual and eval cases | 9 | 109 | 27 | E2, E4, E5, E6, E7, E8, E9 |
+| 1 | walking skeleton: one case per element; settings, op log, guard | 70 | 0 | 0 | E1, E10, E2, E3, E4, E5, E6, E7, E8, E9 |
+| 2 | contracts that three or more elements use | 125 | 0 | 0 | E1, E10, E2, E4, E6, E7, E9 |
+| 3 | the other contract cases | 90 | 0 | 0 | E10, E2, E3, E4, E5, E6, E7, E8, E9 |
+| 4 | element behaviours | 99 | 0 | 0 | E1, E10, E2, E4, E6, E7, E8, E9 |
+| 5 | use-case paths end to end; judged tests; todo cases | 198 | 0 | 14 | E1, E10, E2, E3, E4, E5, E6, E7, E8, E9 |
 
 ## Wave 1 cases
 
-- `C02.u2` se checkpoint --step 6.1  ->  "committed 4f2a1c: step 6.1 (3 files)"
+- `C01.u1` RUNME setup list  ->  "se 7.2.0 (apm.lock 3f9c..; claude, copilot); tested on: linux" (C21)
+- `C02.u1` Each element writes files only in the paths it owns (6.2) and leaves them uncommitted.
 - `C04.u1` setting("rule.tst-002.level")  ->  ("warning", "chat")   (an element reads a value and where it comes from)
 - `C04.u2` setting("work.max_workers")  ->  (1, "default")   (E5 reads the worker cap, C3)
 - `C04.u3` se config show  ->  "rule.tst-002.level = warning (chat; default error); learn.retro_every = 10 (project; defa
-- `C04.u4` setting("rule.tst-002.level", release=True)  ->  ("error", "default")   (a release reads the project layer and
-- `C04.e2` An agent runs `se config set` -> refused by the hook guard (C29): "only the person changes settings: type /se-
-- `C06.u1` log("cli", "se land", result="refused", findings=1)  ->  one line, ISO 8601 UTC timestamp
-- `C07.u1` se decide "Store state in commit trailers"  ->  writes docs/decisions/0007-store-state-in-commit-trailers.md f
-- `C10.e1` No result for this tree -> "no results for a1b2c3; run se test"
-- `C18.u1` se land  ->  "landed a1b2c3 on main: checks 0 error, tests 34/34 (selected), no error finding"
+- `C04.u4` setting("rule.tst-002.level", release=True)  ->  ("error", "default")   (a push to release reads the project l
+- `C04.u5` setting("release.branch")  ->  ("release", "default")   (E8 reads the release branch, C32)
+- `C04.u6` The person edits `se.toml` by hand  ->  the new value applies at the next read; no finding
+- `C04.u6b` The person edits `se.toml` by hand  ->  the new value applies at the next read; no finding
+- `C05.u1` A checker reports: report_finding(rule="tst-002", path="x/y.py", line=12, severity="error", remedy="add a test
+- `C06.u1` log("cli", "se push dev", result="refused", findings=1)  ->  one line, ISO 8601 UTC timestamp: `<time>\t<sourc
+- `C07.u1` se decide "Store state in commit trailers" --option "commit trailers" --option "a state file"  ->  writes docs
+- `C10.u1` results_for(tree="a1b2c3")  ->  {"passed": 212, "failed": 0, "selected": 34, "skipped_unaffected": 178}; resul
+- `C18.u1` se push dev  ->  "pushed a1b2c3 to main: checks 0 error, tests 34/34 (selected), no error finding"
 - `C20.e1` Spawn depth too low -> refused before the start: "subagent depth is 1; SE needs 3 (CLAUDE_CODE_MAX_SUBAGENT_SP
-- `C21.e2` No harness found -> "install Claude Code or Copilot first: <link>"
 - `C28.u1` se <step> or se <tool> [args]  ->  the result, or "se: refused: <cause>; remedy: <remedy>" (C43)
-- `C29.u2` git push --no-verify  ->  "refused: --no-verify skips the landing checks (A8); remedy: se land"
-- `C29.u3` git -c core.hooksPath=<dir> push  ->  the same refusal: it also skips the pre-push hook (wave 0)
-- `C29.u4` python tools/gen.py  ->  allowed; op log: "unguarded: python, the guard cannot see what it writes" (refused in
-- `C29.u5` go test ./...  ->  as `step.test.manual` sets: allowed with a warning naming `se test`, or refused naming it (
-- `C29.u6` After a tool call: findings on the changed file, passed to the agent
-- `C29.u7` Each refusal is logged with its rule, so the retro can count the false ones (C31)
+- `C29.u1` Before each shell call of the agent: the door adds the chat ID to the call (C39) and applies the shell block l
+- `C29.u1b` Before each shell call of the agent: the door adds the chat ID to the call (C39) and applies the shell block l
+- `C29.u1c` Before each shell call of the agent: the door adds the chat ID to the call (C39) and applies the shell block l
+- `C29.u1d` Before each shell call of the agent: the door adds the chat ID to the call (C39) and applies the shell block l
+- `C29.u2` An entry for a step that a tool replaces follows `step.<id>.manual` (C04): allowed with a warning naming the t
+- `C29.u2b` An entry for a step that a tool replaces follows `step.<id>.manual` (C04): allowed with a warning naming the t
+- `C29.u3` git push origin main  ->  an entry of the git list (C37): with `step.push-dev.manual` at its default, allowed 
+- `C29.u4` git push --no-verify  ->  "refused: --no-verify skips the push checks (A8); remedy: se push dev" (C37)
+- `C29.u5` Write and Edit calls pass the same door, as a write to their path (the files list, C36)
+- `C29.u5b` Write and Edit calls pass the same door, as a write to their path (the files list, C36)
+- `C29.u6` python tools/gen.py  ->  allowed; op log: "unguarded: python, the door cannot see what it writes"
+- `C29.u7` After a tool call: findings on the changed file, passed to the agent
+- `C29.u8` Each refusal and warning is logged with its module and entry, so the retro can count the false ones (C31)
+- `C29.u8b` Each refusal and warning is logged with its module and entry, so the retro can count the false ones (C31)
+- `C29.u8c` Each refusal and warning is logged with its module and entry, so the retro can count the false ones (C31)
+- `C29.u9` A tool call the door does not read (Read, Grep, an MCP tool, a shell line it cannot parse)  ->  allowed and lo
+- `C29.u9b` A tool call the door does not read (Read, Grep, an MCP tool, a shell line it cannot parse)  ->  allowed and lo
+- `C29.u9c` A tool call the door does not read (Read, Grep, an MCP tool, a shell line it cannot parse)  ->  allowed and lo
+- `C29.u9d` A tool call the door does not read (Read, Grep, an MCP tool, a shell line it cannot parse)  ->  allowed and lo
+- `C29.u10` In a foreign project, and with no repository, the door applies no list: every call is allowed and nothing is l
+- `C29.u10b` In a foreign project, and with no repository, the door applies no list: every call is allowed and nothing is l
+- `C29.u11` A harness whose hook cannot rewrite a command  ->  the agent has no shell tool; the MCP tool `shell` of `se mc
+- `C29.u11b` A harness whose hook cannot rewrite a command  ->  the agent has no shell tool; the MCP tool `shell` of `se mc
+- `C29.u12` A list starts small; an entry is added when a missed form causes a problem
+- `C29.u1f` Before each shell call of the agent: the door adds the chat ID to the call (C39) and applies the shell block l
+- `C29.u1g` Before each shell call of the agent: the door adds the chat ID to the call (C39) and applies the shell block l
+- `C29.u1h` Before each shell call of the agent: the door adds the chat ID to the call (C39) and applies the shell block l
+- `C29.u1i` Before each shell call of the agent: the door adds the chat ID to the call (C39) and applies the shell block l
+- `C29.u1j` Before each shell call of the agent: the door adds the chat ID to the call (C39) and applies the shell block l
+- `C29.u1k` Before each shell call of the agent: the door adds the chat ID to the call (C39) and applies the shell block l
+- `C29.u1l` Before each shell call of the agent: the door adds the chat ID to the call (C39) and applies the shell block l
+- `C29.u1m` Before each shell call of the agent: the door adds the chat ID to the call (C39) and applies the shell block l
+- `C29.u1n` Before each shell call of the agent: the door adds the chat ID to the call (C39) and applies the shell block l
+- `C29.u1o` Before each shell call of the agent: the door adds the chat ID to the call (C39) and applies the shell block l
+- `C29.u1p` Before each shell call of the agent: the door adds the chat ID to the call (C39) and applies the shell block l
+- `C29.u1q` Before each shell call of the agent: the door adds the chat ID to the call (C39) and applies the shell block l
+- `C29.u1r` Before each shell call of the agent: the door adds the chat ID to the call (C39) and applies the shell block l
+- `C29.u1s` Before each shell call of the agent: the door adds the chat ID to the call (C39) and applies the shell block l
+- `C29.u1t` Before each shell call of the agent: the door adds the chat ID to the call (C39) and applies the shell block l
+- `C29.u1u` Before each shell call of the agent: the door adds the chat ID to the call (C39) and applies the shell block l
+- `C29.u1v` Before each shell call of the agent: the door adds the chat ID to the call (C39) and applies the shell block l
 - `C33.u1` In the chat: /se-config set rule.tst-002.level warning  ->  "set for this chat; logged"
 - `C33.u2` In the chat: /se-config set rule.doc-003.on false --project --reason "half-built"  ->  "set for the project; c
 - `C33.u3` In the chat: /se-config show  ->  each setting that differs from its default, with its scope (F36)
 - `C33.u4` Session start  ->  "project settings changed: rule.doc-003.on = false (since 3 Dec, by the person: reason ...)
-- `C37.e1` Push refused -> the remote's reason, unchanged (C26)
+- `C36.u4b` files.in(dir)  ->  the same module rooted at another folder (`se new` makes a project in a new folder) (CR-6)
 - `C43.u1` A command that works  ->  its result on stdout, exit 0
 - `C43.u2` A refusal (a rule, a missing input, an unknown name)  ->  stderr "se: refused: <cause>; remedy: <remedy>", exi
 - `C43.u3` A warning while the command works  ->  the result on stdout; stderr "se: warning: <cause>; remedy: <remedy>"; 
-- `C43.u4` SE failed  ->  stderr "se: critical: <cause>; remedy: <remedy>", exit 1, a critical finding (F10)
-- `C43.u5` In a hook: a refusal is exit 2 with the same line on stderr (Claude Code), or the dialect's deny answer with t
+- `C43.u4` SE failed  ->  stderr "se: failed: <cause>; remedy: <remedy>", exit 1, the warning finding se-006 (C05)
+- `C43.u5` A cause that comes from another program with several lines (git, a remote)  ->  its first meaningful line only
+- `C43.u6` In a hook: a refusal is exit 2 with the same line on stderr (Claude Code), or the dialect's deny answer with t
+- `C43.u6b` In a hook: a refusal is exit 2 with the same line on stderr (Claude Code), or the dialect's deny answer with t
+- `C43.u7` The stand-in before the build: "se: not implemented: <command>", exit 3 (chapter 7)
 
 ## Check
 

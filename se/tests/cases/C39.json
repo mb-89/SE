@@ -26,7 +26,8 @@
    "exit": 0
   },
   "status": "ready",
-  "note": "The harness module's contract suite (se/internal/io/harness/contract_test.go): against the fake in memory and the real module in real mode."
+  "note": "The harness module's contract suite (se/internal/io/harness/contract_test.go): against the fake in memory and the real module in real mode.",
+  "wave": 2
  },
  {
   "id": "C39.u1b",
@@ -99,7 +100,8 @@
    "exit": 0
   },
   "status": "ready",
-  "note": "The harness module's contract suite (se/internal/io/harness/contract_test.go): against the fake in memory and the real module in real mode."
+  "note": "The harness module's contract suite (se/internal/io/harness/contract_test.go): against the fake in memory and the real module in real mode.",
+  "wave": 2
  },
  {
   "id": "C39.u2b",
@@ -183,7 +185,8 @@
    "exit": 0
   },
   "status": "ready",
-  "note": "The harness module's contract suite (se/internal/io/harness/contract_test.go): against the fake in memory and the real module in real mode."
+  "note": "The harness module's contract suite (se/internal/io/harness/contract_test.go): against the fake in memory and the real module in real mode.",
+  "wave": 2
  },
  {
   "id": "C39.u4",
@@ -239,7 +242,8 @@
    ]
   },
   "status": "ready",
-  "note": "CR-13 #409: the person confirms by running RUNME setup; se and the agent never write the harness settings (the files shell block list)."
+  "note": "CR-13 #409: the person confirms by running RUNME setup; se and the agent never write the harness settings (the files shell block list).",
+  "wave": 2
  },
  {
   "id": "C39.u5",
@@ -266,7 +270,8 @@
    "exit": 0
   },
   "status": "ready",
-  "note": "The harness module's contract suite (se/internal/io/harness/contract_test.go): against the fake in memory and the real module in real mode."
+  "note": "The harness module's contract suite (se/internal/io/harness/contract_test.go): against the fake in memory and the real module in real mode.",
+  "wave": 2
  },
  {
   "id": "C39.u5b",
@@ -293,7 +298,8 @@
    "exit": 0
   },
   "status": "ready",
-  "note": "The harness module's contract suite (se/internal/io/harness/contract_test.go): against the fake in memory and the real module in real mode."
+  "note": "The harness module's contract suite (se/internal/io/harness/contract_test.go): against the fake in memory and the real module in real mode.",
+  "wave": 2
  },
  {
   "id": "C39.u6",
@@ -338,7 +344,8 @@
    ]
   },
   "status": "ready",
-  "note": "Claude Code can rewrite (wave 0 A15); the block of a dialect that cannot is C29.u11."
+  "note": "Claude Code can rewrite (wave 0 A15); the block of a dialect that cannot is C29.u11.",
+  "wave": 2
  },
  {
   "id": "C39.u7",
@@ -365,7 +372,8 @@
    "exit": 0
   },
   "status": "ready",
-  "note": "The harness module's contract suite (se/internal/io/harness/contract_test.go): against the fake in memory and the real module in real mode."
+  "note": "The harness module's contract suite (se/internal/io/harness/contract_test.go): against the fake in memory and the real module in real mode.",
+  "wave": 2
  },
  {
   "id": "C39.u7b",
@@ -392,7 +400,8 @@
    "exit": 0
   },
   "status": "ready",
-  "note": "The harness module's contract suite (se/internal/io/harness/contract_test.go): against the fake in memory and the real module in real mode."
+  "note": "The harness module's contract suite (se/internal/io/harness/contract_test.go): against the fake in memory and the real module in real mode.",
+  "wave": 2
  },
  {
   "id": "C39.u8",
@@ -419,7 +428,8 @@
    "exit": 0
   },
   "status": "ready",
-  "note": "The harness module's contract suite (se/internal/io/harness/contract_test.go): against the fake in memory and the real module in real mode."
+  "note": "The harness module's contract suite (se/internal/io/harness/contract_test.go): against the fake in memory and the real module in real mode.",
+  "wave": 2
  },
  {
   "id": "C39.u9",
@@ -446,7 +456,8 @@
    "exit": 0
   },
   "status": "ready",
-  "note": "The harness module's contract suite (se/internal/io/harness/contract_test.go): against the fake in memory and the real module in real mode."
+  "note": "The harness module's contract suite (se/internal/io/harness/contract_test.go): against the fake in memory and the real module in real mode.",
+  "wave": 2
  },
  {
   "id": "C39.u10",
@@ -473,7 +484,8 @@
    "exit": 0
   },
   "status": "ready",
-  "note": "The harness module's contract suite (se/internal/io/harness/contract_test.go): against the fake in memory and the real module in real mode."
+  "note": "The harness module's contract suite (se/internal/io/harness/contract_test.go): against the fake in memory and the real module in real mode.",
+  "wave": 2
  },
  {
   "id": "C39.u11",
@@ -500,7 +512,8 @@
    "exit": 0
   },
   "status": "ready",
-  "note": "The harness module's contract suite (se/internal/io/harness/contract_test.go): against the fake in memory and the real module in real mode."
+  "note": "The harness module's contract suite (se/internal/io/harness/contract_test.go): against the fake in memory and the real module in real mode.",
+  "wave": 2
  },
  {
   "id": "C39.u12",
@@ -527,7 +540,8 @@
    "exit": 0
   },
   "status": "ready",
-  "note": "The harness module's contract suite (se/internal/io/harness/contract_test.go): against the fake in memory and the real module in real mode."
+  "note": "The harness module's contract suite (se/internal/io/harness/contract_test.go): against the fake in memory and the real module in real mode.",
+  "wave": 2
  },
  {
   "id": "C39.u13",
@@ -554,7 +568,8 @@
    "exit": 0
   },
   "status": "ready",
-  "note": "The harness module's contract suite (se/internal/io/harness/contract_test.go): against the fake in memory and the real module in real mode."
+  "note": "The harness module's contract suite (se/internal/io/harness/contract_test.go): against the fake in memory and the real module in real mode.",
+  "wave": 2
  },
  {
   "id": "C39.u13b",
@@ -611,7 +626,8 @@
    }
   },
   "status": "ready",
-  "note": "The step log form is C11.u1 (CR-13 #35). The Stop event is to be recorded in wave 0."
+  "note": "The step log form is C11.u1 (CR-13 #35). The Stop event is to be recorded in wave 0.",
+  "wave": 2
  },
  {
   "id": "C39.u14",
@@ -638,7 +654,8 @@
    "exit": 0
   },
   "status": "ready",
-  "note": "The harness module's contract suite (se/internal/io/harness/contract_test.go): against the fake in memory and the real module in real mode."
+  "note": "The harness module's contract suite (se/internal/io/harness/contract_test.go): against the fake in memory and the real module in real mode.",
+  "wave": 2
  },
  {
   "id": "C39.e1",
@@ -665,7 +682,8 @@
    "exit": 0
   },
   "status": "ready",
-  "note": "The harness module's contract suite (se/internal/io/harness/contract_test.go): against the fake in memory and the real module in real mode."
+  "note": "The harness module's contract suite (se/internal/io/harness/contract_test.go): against the fake in memory and the real module in real mode.",
+  "wave": 2
  },
  {
   "id": "C39.e1b",

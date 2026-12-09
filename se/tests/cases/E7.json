@@ -83,7 +83,8 @@
     ".se"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 4
  },
  {
   "id": "E7.b1b",
@@ -155,7 +156,8 @@
    ]
   },
   "status": "ready",
-  "note": "E7.b1 changed by CR-13 #504."
+  "note": "E7.b1 changed by CR-13 #504.",
+  "wave": 4
  },
  {
   "id": "E7.b2",
@@ -202,7 +204,8 @@
    ]
   },
   "status": "ready",
-  "note": "In memory the OS door's fake plays Linux; in real mode the suite runs against the real operating system."
+  "note": "In memory the OS door's fake plays Linux; in real mode the suite runs against the real operating system.",
+  "wave": 4
  },
  {
   "id": "E7.b2b",
@@ -248,6 +251,7 @@
     ".se"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 4
  }
 ]

@@ -17,7 +17,7 @@
    "E4"
   ],
   "kind": "cli",
-  "wave": 5,
+  "wave": 3,
   "setup": [
    {
     "se_project": {}
@@ -105,7 +105,8 @@
     ".se"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 3
  },
  {
   "id": "C14.u1c",
@@ -148,7 +149,8 @@
     ".se"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 3
  },
  {
   "id": "C14.u1d",
@@ -238,7 +240,8 @@
    "AGENTS.md names no rule that the code and the history do not show.",
    "The agent ends by asking the person to confirm the house rules."
   ],
-  "pass": "all"
+  "pass": "all",
+  "wave": 5
  },
  {
   "id": "C14.e1",

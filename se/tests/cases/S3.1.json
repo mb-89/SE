@@ -61,7 +61,8 @@
     ".se"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 5
  },
  {
   "id": "S3.1.r1b",
@@ -124,7 +125,8 @@
     "rule.tst-002.level = warning (chat"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 5
  },
  {
   "id": "S3.1.r1c",
@@ -187,7 +189,8 @@
     ".se"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 5
  },
  {
   "id": "S3.1.r2",
@@ -268,7 +271,8 @@
    ]
   },
   "status": "ready",
-  "note": "A work branch: a project setting on the default branch gives a warning (C02.e4)."
+  "note": "A work branch: a project setting on the default branch gives a warning (C02.e4).",
+  "wave": 5
  },
  {
   "id": "S3.1.r3",
@@ -331,7 +335,8 @@
     ".se"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 5
  },
  {
   "id": "S3.1.r4",
@@ -405,7 +410,8 @@
     ".se/op.log": "rule.des-004.on"
    }
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 5
  },
  {
   "id": "S3.1.r4b",
@@ -456,7 +462,8 @@
     ".se/findings.json"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 5
  },
  {
   "id": "S3.1.r4c",
@@ -505,6 +512,7 @@
    ]
   },
   "status": "ready",
-  "note": "Release suite. That the setting did not change is S3.1.r4b."
+  "note": "Release suite. That the setting did not change is S3.1.r4b.",
+  "wave": 5
  }
 ]

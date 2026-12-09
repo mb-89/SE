@@ -61,6 +61,7 @@
    ]
   },
   "status": "ready",
-  "note": "The OS door's fake fails the removal of vale (CR-13 #6, #8)."
+  "note": "The OS door's fake fails the removal of vale (CR-13 #6, #8).",
+  "wave": 5
  }
 ]

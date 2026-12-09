@@ -57,7 +57,8 @@
    ]
   },
   "status": "ready",
-  "note": "Release suite. What the next step is, is the engine's (se state, C03); the agent puts it into one proposal. The work count of the example (flows to put under contract) is the step's own text: not checked."
+  "note": "Release suite. What the next step is, is the engine's (se state, C03); the agent puts it into one proposal. The work count of the example (flows to put under contract) is the step's own text: not checked.",
+  "wave": 5
  },
  {
   "id": "C24.u2",
@@ -103,7 +104,8 @@
    ]
   },
   "status": "ready",
-  "note": "Release suite. The session start gives the line (C25.u1); the agent repeats it."
+  "note": "Release suite. The session start gives the line (C25.u1); the agent repeats it.",
+  "wave": 5
  },
  {
   "id": "C24.u3",
@@ -155,7 +157,8 @@
    ]
   },
   "status": "ready",
-  "note": "Release suite, timed. The run ends within the minute while the worker it started has 5 minutes of work left."
+  "note": "Release suite, timed. The run ends within the minute while the worker it started has 5 minutes of work left.",
+  "wave": 5
  },
  {
   "id": "C24.e1",
@@ -218,6 +221,7 @@
    }
   },
   "status": "ready",
-  "note": "Release suite. That 6.2 needs 6.1 is the engine's (C42 inputs); nothing of 6.2 is written."
+  "note": "Release suite. That 6.2 needs 6.1 is the engine's (C42 inputs); nothing of 6.2 is written.",
+  "wave": 5
  }
 ]

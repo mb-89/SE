@@ -48,7 +48,8 @@
     ".se"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 1
  },
  {
   "id": "C29.u1b",
@@ -97,7 +98,8 @@
    ],
    "unchanged": true
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 1
  },
  {
   "id": "C29.u1c",
@@ -143,7 +145,8 @@
    ]
   },
   "status": "ready",
-  "note": "The rewrite is the Claude Code answer of a hook before a tool call (updatedInput, held in wave 0 A15). How the chat ID is passed inside the command is not fixed."
+  "note": "The rewrite is the Claude Code answer of a hook before a tool call (updatedInput, held in wave 0 A15). How the chat ID is passed inside the command is not fixed.",
+  "wave": 1
  },
  {
   "id": "C29.u1d",
@@ -185,7 +188,8 @@
   },
   "status": "ready",
   "note": "Timed: release suite (C6).",
-  "suite": true
+  "suite": true,
+  "wave": 1
  },
  {
   "id": "C29.u1e",
@@ -247,7 +251,8 @@
    ]
   },
   "status": "ready",
-  "note": "CR-13 #406: a shell block list is TOML, blocklist/1, with one [[entry]] table per entry; a list with no entry blocks nothing."
+  "note": "CR-13 #406: a shell block list is TOML, blocklist/1, with one [[entry]] table per entry; a list with no entry blocks nothing.",
+  "wave": 5
  },
  {
   "id": "C29.u2",
@@ -293,7 +298,8 @@
     ".se"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 1
  },
  {
   "id": "C29.u2b",
@@ -350,7 +356,8 @@
     ".se"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 1
  },
  {
   "id": "C29.u3",
@@ -399,7 +406,8 @@
     ".se"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 1
  },
  {
   "id": "C29.u4",
@@ -447,7 +455,8 @@
     ".se"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 1
  },
  {
   "id": "C29.u5",
@@ -495,7 +504,8 @@
     ".se"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 1
  },
  {
   "id": "C29.u5b",
@@ -545,7 +555,8 @@
     ".se"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 1
  },
  {
   "id": "C29.u6",
@@ -591,7 +602,8 @@
     ".se/op.log"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 1
  },
  {
   "id": "C29.u7",
@@ -651,7 +663,8 @@
    ]
   },
   "status": "ready",
-  "note": "Assumes des-004 flags a contract with an empty users list, as the C17 example shows (\"C12 has no users\")."
+  "note": "Assumes des-004 flags a contract with an empty users list, as the C17 example shows (\"C12 has no users\").",
+  "wave": 1
  },
  {
   "id": "C29.u8",
@@ -695,7 +708,8 @@
     ".se/op.log": "git"
    }
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 1
  },
  {
   "id": "C29.u8b",
@@ -738,7 +752,8 @@
     ".se/op.log": "--no-verify"
    }
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 1
  },
  {
   "id": "C29.u8c",
@@ -780,7 +795,8 @@
     ".se/op.log": "programs"
    }
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 1
  },
  {
   "id": "C29.u9",
@@ -835,7 +851,8 @@
     ".se/op.log"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 1
  },
  {
   "id": "C29.u9b",
@@ -891,7 +908,8 @@
     ".se/op.log"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 1
  },
  {
   "id": "C29.u9c",
@@ -946,7 +964,8 @@
     ".se/op.log"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 1
  },
  {
   "id": "C29.u9d",
@@ -991,7 +1010,8 @@
     ".se/op.log"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 1
  },
  {
   "id": "C29.u10",
@@ -1033,7 +1053,8 @@
    "exit": 0,
    "unchanged": true
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 1
  },
  {
   "id": "C29.u10b",
@@ -1070,7 +1091,8 @@
    "exit": 0,
    "unchanged": true
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 1
  },
  {
   "id": "C29.u11",
@@ -1109,7 +1131,8 @@
    ]
   },
   "status": "ready",
-  "note": "CR-13 #407: the MCP tool is \"shell\" with the argument command. The harness without a rewrite is Copilot (paused, CR-11 K7); the tool itself runs here."
+  "note": "CR-13 #407: the MCP tool is \"shell\" with the argument command. The harness without a rewrite is Copilot (paused, CR-11 K7); the tool itself runs here.",
+  "wave": 1
  },
  {
   "id": "C29.u11b",
@@ -1149,7 +1172,8 @@
     "hello-from-file"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 1
  },
  {
   "id": "C29.u12",
@@ -1197,7 +1221,8 @@
    "unchanged": true
   },
   "status": "ready",
-  "note": "\"An entry is added when a missed form causes a problem\" is how a list grows (K6), not a behaviour of SE."
+  "note": "\"An entry is added when a missed form causes a problem\" is how a list grows (K6), not a behaviour of SE.",
+  "wave": 1
  },
  {
   "id": "C29.e1",
@@ -1240,7 +1265,8 @@
     ".se/op.log"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 3
  },
  {
   "id": "C29.e2",
@@ -1301,7 +1327,8 @@
     "refused"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 5
  },
  {
   "id": "C29.e2b",
@@ -1362,7 +1389,8 @@
    ]
   },
   "status": "ready",
-  "note": "An empty file has no format line: it cannot be read as a list."
+  "note": "An empty file has no format line: it cannot be read as a list.",
+  "wave": 5
  },
  {
   "id": "C29.u1f",
@@ -1408,7 +1436,8 @@
     ".se"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 1
  },
  {
   "id": "C29.u1g",
@@ -1457,7 +1486,8 @@
    "unchanged": true
   },
   "status": "ready",
-  "note": "HOME is the variable C44 use 4 names; /fake/home need not exist."
+  "note": "HOME is the variable C44 use 4 names; /fake/home need not exist.",
+  "wave": 1
  },
  {
   "id": "C29.u1h",
@@ -1500,7 +1530,8 @@
    ],
    "unchanged": true
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 1
  },
  {
   "id": "C29.u1i",
@@ -1551,7 +1582,8 @@
   },
   "status": "ready",
   "note": "A symbolic link needs the real disk.",
-  "real_only": true
+  "real_only": true,
+  "wave": 1
  },
  {
   "id": "C29.u1j",
@@ -1598,7 +1630,8 @@
     ".se"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 1
  },
  {
   "id": "C29.u1k",
@@ -1645,7 +1678,8 @@
     ".se"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 1
  },
  {
   "id": "C29.u1l",
@@ -1697,7 +1731,8 @@
     ".se"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 1
  },
  {
   "id": "C29.u1m",
@@ -1752,7 +1787,8 @@
     ".se"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 1
  },
  {
   "id": "C29.u1n",
@@ -1801,7 +1837,8 @@
     ".se"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 1
  },
  {
   "id": "C29.u1o",
@@ -1850,7 +1887,8 @@
     ".se"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 1
  },
  {
   "id": "C29.u1p",
@@ -1896,7 +1934,8 @@
     ".se"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 1
  },
  {
   "id": "C29.u1q",
@@ -1943,7 +1982,8 @@
     ".se"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 1
  },
  {
   "id": "C29.u1r",
@@ -1993,7 +2033,8 @@
     ".se"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 1
  },
  {
   "id": "C29.u1s",
@@ -2040,7 +2081,8 @@
     ".se"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 1
  },
  {
   "id": "C29.u1t",
@@ -2086,7 +2128,8 @@
     ".se"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 1
  },
  {
   "id": "C29.u1u",
@@ -2132,7 +2175,8 @@
     ".se"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 1
  },
  {
   "id": "C29.u1v",
@@ -2183,6 +2227,7 @@
     ".se"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 1
  }
 ]

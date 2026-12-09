@@ -49,7 +49,8 @@
     ".se"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 5
  },
  {
   "id": "S2.r1b",
@@ -99,7 +100,8 @@
    "The first answer says where the documentation of SE is.",
    "The first answer asks the person what to do next."
   ],
-  "pass": "all"
+  "pass": "all",
+  "wave": 5
  },
  {
   "id": "S2.r2",
@@ -141,7 +143,8 @@
    ]
   },
   "status": "ready",
-  "note": "se new <name> makes the folder <name> in the current folder. Its first checkpoint is in the history of photos, which the wants cannot read."
+  "note": "se new <name> makes the folder <name> in the current folder. Its first checkpoint is in the history of photos, which the wants cannot read.",
+  "wave": 5
  },
  {
   "id": "S2.r2b",
@@ -192,7 +195,8 @@
    }
   },
   "status": "ready",
-  "note": "The lists are exact: nothing beyond the step's own guidance. Assumes the installed guidance of this book for 6.1 (C15.u1)."
+  "note": "The lists are exact: nothing beyond the step's own guidance. Assumes the installed guidance of this book for 6.1 (C15.u1).",
+  "wave": 5
  },
  {
   "id": "S2.r2c",
@@ -239,7 +243,8 @@
    ]
   },
   "status": "ready",
-  "note": "Release suite: the real harness with SE installed in the scratch home."
+  "note": "Release suite: the real harness with SE installed in the scratch home.",
+  "wave": 5
  },
  {
   "id": "S2.r3",
@@ -285,7 +290,8 @@
     ".se"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 5
  },
  {
   "id": "S2.r3b",
@@ -349,7 +355,8 @@
    ]
   },
   "status": "ready",
-  "note": "Assumes des-004 flags a contract with an empty users list (C17.u1: \"C12 has no users\")."
+  "note": "Assumes des-004 flags a contract with an empty users list (C17.u1: \"C12 has no users\").",
+  "wave": 5
  },
  {
   "id": "S2.r3c",
@@ -406,7 +413,8 @@
    ]
   },
   "status": "ready",
-  "note": "The remedy is the finding's own; its text is not fixed, so only its presence is checked."
+  "note": "The remedy is the finding's own; its text is not fixed, so only its presence is checked.",
+  "wave": 5
  },
  {
   "id": "S2.r3d",
@@ -470,7 +478,8 @@
    ]
   },
   "status": "ready",
-  "note": "No remote: the merge stays local (C18.e4); the case checks the default branch."
+  "note": "No remote: the merge stays local (C18.e4); the case checks the default branch.",
+  "wave": 5
  },
  {
   "id": "S2.r3e",
@@ -514,7 +523,8 @@
    ]
   },
   "status": "ready",
-  "note": "The file names nothing it traces to (C30 trace data, CR-13 #14)."
+  "note": "The file names nothing it traces to (C30 trace data, CR-13 #14).",
+  "wave": 5
  },
  {
   "id": "S2.r4",
@@ -574,7 +584,8 @@
    ]
   },
   "status": "ready",
-  "note": "The open step is 6.1 (C03.u1 fixture). No load event came from the harness, so the list comes from the step context (C27.u1, CR-13 #10)."
+  "note": "The open step is 6.1 (C03.u1 fixture). No load event came from the harness, so the list comes from the step context (C27.u1, CR-13 #10).",
+  "wave": 5
  },
  {
   "id": "S2.r4b",
@@ -623,7 +634,8 @@
    ]
   },
   "status": "ready",
-  "note": "Release suite."
+  "note": "Release suite.",
+  "wave": 5
  },
  {
   "id": "S2.r5",
@@ -687,7 +699,8 @@
     ".se"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 5
  },
  {
   "id": "S2.r5b",
@@ -747,6 +760,7 @@
     ".se"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 5
  }
 ]
