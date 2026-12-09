@@ -75,8 +75,8 @@ Each step is an object with one key. They run in order in a new empty folder.
 | `{"home_file": {"path": ".claude/settings.json", "text": "..."}}` | Writes a file in the scratch home (what an installer leaves there). Real mode only. |
 | `{"fake": "claude"}` | Puts the harness stand-in on `PATH`; it records each call in `.fake/<name>.log` |
 | `{"os": "windows"}`, `{"os": {"name": "linux", "fail": ["install vale"], "installed": {"vale": "3.9"}, "manager": "none"}}` | The operating system the OS door's fake plays, the package operations it fails, the packages already on the machine with their versions, and `"manager": "none"` for a machine with no package manager (C44 fake). Memory only: in real mode a case that names another operating system, or a failure, is skipped and listed |
-| `{"releases": {"se": ["7.1.0", "7.2.0"]}}` | The SE releases and package versions the fake source offers (C22 fake). Memory only |
-| `{"sh": "command"}` | Any other setup command. In memory only these have a fake: `git checkout [-b] <branch>`, `mkdir -p <dir>`, `git init --bare <path>`, `git remote add <name> <url>`, a `pre-receive` hook that refuses, joined by `&&`. Any other makes the case real-mode only. |
+| `{"releases": {"se": ["7.1.0", "7.2.0"], "vale": ["3.10"], "bad_hash": ["vale 3.10"], "builds": {"/tmp/se-dev": "7.3.0-dev"}}}` | The SE releases and package versions the fake source offers, each release tested on linux; the packages whose hash does not match the lock; the dev builds it offers in a folder (C22 fake). Memory only |
+| `{"sh": "command"}` | Any other setup command. In memory only these have a fake: `git checkout [-b] <branch>`, `mkdir -p <dir>`, `git init -b <branch>` (a repository with no commits), `git init --bare <path>`, `git remote add <name> <url>`, a `pre-receive` hook that refuses, joined by `&&`. Any other makes the case real-mode only. |
 
 A setup step never calls `se`, except the session start of the `chat` step. A case that needs an earlier SE
 action builds what that action leaves.
@@ -93,7 +93,7 @@ setup put there.
 | `hook` | `{"hook": "PreToolUse", "event": {...}}`: the event as JSON to `se hook <hook>`. `{root}` stands for the case folder. |
 | `api` | `{"call": "E2.setting", "args": {...}}`, made as the agent unless `"by": "person"` |
 | `agent` | `{"agent": "<prompt>", "max_turns": 10, "allow": ["Write", "Bash(se:*)"]}` (below) |
-| more than one | `{"steps": [run, run, ...]}`: the output wants apply to the last step, the place wants to the end state |
+| more than one | `{"steps": [run, run, ...]}`: the output wants apply to the last step, the place wants to the end state. A step that answers "not implemented" ends the run with that answer (the later steps need what it did not build) |
 | an edit between steps | `{"file": {"path": "a.md", "text": "..."}}` inside `steps`: the agent or the person changes a file between two commands. `{install}` is the installed SE (C01; in real mode `$HOME/.se`), `{home}` the scratch home (in memory kept for the harness fake) |
 
 ### Agent runs

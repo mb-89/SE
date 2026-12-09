@@ -2,21 +2,73 @@
  {
   "id": "C11.u1",
   "source": "C11 use 1",
-  "text": "Internal to E9: step times, commands and tokens, read by the sequence miner.",
-  "level": "contract",
-  "reqs": [],
+  "text": "Internal to E9: step times, commands and tokens, read by the sequence miner. One line per step in `.se/step.log`: the step, its time, the commands the agent ran, and, where the harness logs them, its tokens as the sum of input and output (`tokens 1234`) (F21; CR-13). A line is `<step>\\t<start>\\t<end>\\t<commands, joined by \"; \">\\ttokens <n>`; times in ISO 8601 UTC from the transcript; the step is the open step (C03) when the agent ended, `-` when none (CR-13)",
   "serves": [
    "C11.u1"
   ],
-  "needs": [
-   "E9"
+  "claims": [
+   "one line in .se/step.log for the step: the open step, its start and end, the commands the agent ran, and its tokens as the sum of input and output"
   ],
-  "kind": "api",
+  "level": "contract",
+  "reqs": [
+   "F21"
+  ],
+  "needs": [
+   "E9",
+   "E10"
+  ],
+  "kind": "hook",
   "wave": 5,
-  "setup": [],
-  "run": null,
-  "want": {},
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git checkout -q -b work"
+   },
+   {
+    "file": {
+     "path": "process/model.toml",
+     "text": "format = \"process/1\"\n\n[[step]]\nid = \"a\"\nname = \"Step a\"\ninputs = []\nowns = [\"a.md\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n"
+    }
+   },
+   {
+    "commit": "process model"
+   },
+   {
+    "file": {
+     "path": "a.md",
+     "text": "# A\n"
+    }
+   },
+   {
+    "chat": "c1"
+   },
+   {
+    "transcript": {
+     "chat": "c1",
+     "lines": [
+      "{\"type\":\"assistant\",\"sessionId\":\"c1\",\"timestamp\":\"2026-12-08T10:01:00Z\",\"version\":\"2.1.339\",\"message\":{\"role\":\"assistant\",\"usage\":{\"input_tokens\":1200,\"output_tokens\":30},\"content\":[{\"type\":\"tool_use\",\"id\":\"toolu_01\",\"name\":\"Bash\",\"input\":{\"command\":\"go vet ./...\"}}]}}",
+      "{\"type\":\"assistant\",\"sessionId\":\"c1\",\"timestamp\":\"2026-12-08T10:02:00Z\",\"version\":\"2.1.339\",\"message\":{\"role\":\"assistant\",\"usage\":{\"input_tokens\":0,\"output_tokens\":4},\"content\":[{\"type\":\"tool_use\",\"id\":\"toolu_02\",\"name\":\"Bash\",\"input\":{\"command\":\"go build ./...\"}}]}}"
+     ]
+    }
+   }
+  ],
+  "run": {
+   "hook": "Stop",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false
+   }
+  },
+  "want": {
+   "exit": 0,
+   "files": {
+    ".se/step.log": "a\t2026-12-08T10:01:00Z\t2026-12-08T10:02:00Z\tgo vet ./...; go build ./...\ttokens 1234"
+   }
+  },
   "status": "ready",
-  "todo": "Internal to E9: no other element reads it; a person inspects that each line of .se/step.log has step, start, end, commands and tokens (E9.b1 covers the extraction)."
+  "note": "The line form is C11.u1 (CR-13 part 3). Step a is open: a.md changed and not committed."
  }
 ]
