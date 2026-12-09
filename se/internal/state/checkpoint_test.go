@@ -118,7 +118,7 @@ func TestCheckpointTakesElementFiles(t *testing.T) {
 }
 
 // Finding 4 of the wave 4 review (C02 error 3, CR-7 G8): outside the step's owned paths a checkpoint takes only
-// AGENTS.md, .se/corrections.toml and docs/decisions/; a person's file in a folder an element owns is refused.
+// AGENTS.md, .se/corrections.toml and docs/decisions/; a person's file elsewhere (cli/, process/) is refused.
 func TestCheckpointRefusesOtherElementPaths(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Default()})
 	g := git.NewFake(tree)
@@ -145,5 +145,30 @@ func TestCheckpointRefusesOtherElementPaths(t *testing.T) {
 	a := Checkpoint(x, []string{"--step", "kickoff"})
 	if a.Kind != cli.Done || !strings.Contains(a.Result, "(3 files)") {
 		t.Fatalf("got %+v", a)
+	}
+}
+
+// CR-9 K4 (C36, Q3): a person's file in a folder of SE's own code (cli/, checks/) has no SE owner: the checkpoint
+// treats it as any file of the person outside the step's owned paths.
+func TestCheckpointPersonsFileInACodeFolder(t *testing.T) {
+	tree := files.NewFake(files.Rules{Owners: files.Default()})
+	g := git.NewFake(tree)
+	g.Init("main")
+	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\n"))
+	if _, err := g.CommitAll("start", false); err != nil {
+		t.Fatal(err)
+	}
+	if err := g.CheckoutNew("work"); err != nil {
+		t.Fatal(err)
+	}
+	x := sio.IO{Files: tree, Git: g, Harness: harness.NewFake(nil), Env: map[string]string{}}
+	_ = tree.Seed("ch6/goals.md", []byte("# Goals\n"))
+	for _, p := range []string{"cli/main.go", "checks/a.go"} {
+		_ = tree.Seed(p, []byte("x\n"))
+		if a := Checkpoint(x, []string{"--step", "kickoff"}); a.Kind != cli.Refusal ||
+			a.Note.Cause != p+" is outside the owned paths of step kickoff; its owner is no step" {
+			t.Errorf("%s: %+v", p, a)
+		}
+		tree.Delete(p)
 	}
 }

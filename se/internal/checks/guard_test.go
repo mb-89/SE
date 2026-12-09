@@ -1,7 +1,9 @@
 package checks
 
 import (
+	"bytes"
 	"encoding/json"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -361,39 +363,42 @@ func kind(a cli.Answer) string {
 	return got
 }
 
-// Finding 22 of the wave 3 review (CR-7 G3, C13): in a foreign project a write in the repository is refused, a
-// write outside it is allowed; with no repository every write is allowed.
-func TestGuardForeignWrites(t *testing.T) {
-	for _, c := range []struct {
-		repo    bool
-		p, want string
-	}{
-		{true, "README.md", "refuse C13"},
-		{true, "/w/proj/README.md", "refuse C13"},
-		{true, "/etc/x.conf", "allow"},
-		{true, "/home/p/.claude/plans/p.md", "allow"},
-		{false, "README.md", "allow"},
-		{false, "/etc/x.conf", "allow"},
-	} {
+// CR-9 K1 (C29 use 9, E6 b2 and b3; UC6, Q3): in a foreign project, and with no repository, the guard does not fire:
+// it allows every call, also one it refuses in an SE project, and writes no file (no op log, no findings).
+func TestGuardForeign(t *testing.T) {
+	for _, repo := range []bool{true, false} {
 		tree := files.NewFake(files.Rules{Owners: files.Default(), Repo: "/w/proj", Temp: "/tmp/se"})
 		g := git.NewFake(tree)
-		if c.repo {
+		if repo {
 			g.Init("main")
 		}
 		x := sio.IO{Files: tree, Git: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
 			Env: map[string]string{"HOME": "/home/p"}, Dir: "/w/proj"}
-		for _, tool := range []string{"Write", "Bash"} {
-			args, _ := json.Marshal(map[string]string{"file_path": c.p, "content": "x"})
-			if tool == "Bash" {
-				args, _ = json.Marshal(map[string]string{"command": "echo x > " + c.p})
+		before := tree.Snapshot()
+		for _, c := range []struct{ tool, in string }{
+			{"Write", "README.md"},
+			{"Write", "/w/proj/README.md"},
+			{"Write", "/etc/x.conf"},
+			{"Write", "se.toml"},
+			{"Bash", "echo x > README.md"},
+			{"Bash", "echo x > /etc/x.conf"},
+			{"Bash", "python tools/gen.py"},
+			{"Bash", "git push --no-verify"},
+			{"Bash", "go test ./..."},
+			{"Bash", "echo 'open"},
+			{"Read", "README.md"},
+		} {
+			args, _ := json.Marshal(map[string]string{"file_path": c.in, "content": "x"})
+			if c.tool == "Bash" {
+				args, _ = json.Marshal(map[string]string{"command": c.in})
 			}
-			a := Guard(x, sio.Event{Kind: "pre-tool", Name: tool, Args: string(args)})
-			if got := kind(a); got != c.want {
-				t.Errorf("repo %v, %s %s: %s, want %s (%+v)", c.repo, tool, c.p, got, c.want, a)
+			a := Guard(x, sio.Event{Kind: "pre-tool", Name: c.tool, Args: string(args)})
+			if a.Kind != cli.Done || a.Result != "" || len(a.Warnings) > 0 || len(a.Findings) > 0 || len(a.Details) > 0 {
+				t.Errorf("repo %v, %s %s: %+v", repo, c.tool, c.in, a)
 			}
 		}
-		if b, _ := tree.Read(".se/op.log"); len(b) > 0 {
-			t.Errorf("a foreign project got an op log: %s", b)
+		if after := tree.Snapshot(); !maps.EqualFunc(before, after, bytes.Equal) {
+			t.Errorf("repo %v: the guard wrote files: %v", repo, slices.Sorted(maps.Keys(after)))
 		}
 	}
 }
@@ -717,17 +722,15 @@ func TestGuardWritesThroughArguments(t *testing.T) {
 	}
 }
 
-// Finding 2 of the wave 5 review (C29, E6: a foreign project refuses every write of the agent; C25 use 3): the
-// agent's se new in a foreign project is refused, in every form the guard reads; in an SE project it is allowed.
+// CR-9 K3 (Q3): the agent's se new is allowed in a foreign project, in every form the guard reads, and in an SE
+// project: it is the person's ask, passed on by the agent.
 func TestGuardForeignNew(t *testing.T) {
-	guardIn(t, false, []struct{ line, want string }{
-		{"se new", "refuse C13"},
-		{"se new demo", "refuse C13"},
-		{"/usr/local/bin/se new", "refuse C13"},
-		{"sh -c 'cd docs && se new'", "refuse C13"},
-	})
-	guardIn(t, true, []struct{ line, want string }{
-		{"se new", "allow"},
-		{"se new demo", "allow"},
-	})
+	for _, se := range []bool{false, true} {
+		guardIn(t, se, []struct{ line, want string }{
+			{"se new", "allow"},
+			{"se new demo", "allow"},
+			{"/usr/local/bin/se new", "allow"},
+			{"sh -c 'cd docs && se new'", "allow"},
+		})
+	}
 }

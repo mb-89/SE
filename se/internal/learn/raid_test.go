@@ -91,7 +91,7 @@ func TestBench(t *testing.T) {
 	if err != nil || !strings.Contains(string(b), `"format": "bench/1"`) || !strings.Contains(string(b), `"seconds": null`) {
 		t.Errorf("record %s %v", b, err)
 	}
-	if n, _ := tree.Read(benchRepo + "/learn/bench.txt"); string(n) != "1\n" {
+	if n, _ := tree.Read(benchRepo + "/docs/retros/bench.txt"); string(n) != "1\n" {
 		t.Errorf("scratch commit: %q", n)
 	}
 	if a := Bench(x, nil, true, uses[1:2]); a.Kind != cli.Done || len(a.Warnings) != 0 {

@@ -630,3 +630,22 @@
 - Next worker: a hook answer with a warning prints it twice on stderr, and the harness's copy has no line end
   ("...; remedy: start the chat againse: warning: ...", cli.Answer.Hook). An unknown option of a known command still
   answers "not implemented" in land, findings, bench --agent (only --help gives the usage).
+
+## fix-N (CR-9 K1 to K4: foreign projects and owned paths; C25.u3, E6.b2, E6.b3)
+- Built: the guard (`checks.Guard`) does not fire outside an SE project (foreign, or no repository): every call is
+  allowed, exit 0, and nothing is written (no op log, no findings); the foreign branches of the guard (C13 refusals,
+  `noRepo`, `reading.news`) are gone. PostToolUse already kept no finding there; a package test now holds it. The
+  session start in a foreign project says "mode: foreign project: SE follows the house rules and writes nothing of
+  its own here; se new makes it an SE project"; with no repository "mode: foreign: not a Git repository; SE writes
+  nothing of its own here; se new <name> starts an SE project". The agent's se new is allowed in a foreign project
+  (shell and `se mcp`; `state.ForeignNew` removed). `files.Default` lists only the designs' `owns` paths: a file in
+  cli/, checks/ and the other code folders has no owner, so a checkpoint refuses it with "its owner is no step".
+- Choices: in a foreign project the guard allows also what it refuses in an SE project (`git push --no-verify`, a
+  write to se.toml, a write outside the repository): C29 use 9 says every call. The bench's scratch commit moved
+  from learn/bench.txt (no longer owned) to docs/retros/bench.txt (E9), in .se/bench/repo only.
+- Counts (pass/fail/skip): memory 185/3/0 (3 real-only skipped) -> 188/0/0; real 188/3/0 -> 191/0/0. None lost.
+- Checked by hand (built binary, scratch repository with no se.toml): the hooks answer exit 0 with no output and no
+  file; the agent's `se new demo` and the `new` tool of `se mcp` work; checkpoint, land and house-rules still refuse.
+- Next worker: `se new <name>` with no Git identity fails as "cannot commit in demo (Author identity unknown; remedy:
+  ..." (the git message's first line is cut; the closing parenthesis is lost). The checkpoint's ownerOf now names
+  "no step" for a person's file in a code folder; C02 has no case for that text.

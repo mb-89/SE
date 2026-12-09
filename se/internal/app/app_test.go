@@ -1,7 +1,9 @@
 package app
 
 import (
+	"bytes"
 	"io/fs"
+	"maps"
 	"path"
 	"regexp"
 	"slices"
@@ -485,28 +487,44 @@ func TestRegistryReadsTOML(t *testing.T) {
 	}
 }
 
-// Finding 2 of the wave 5 review (C29, E6, C25 use 3): the agent's se new in a foreign project is refused and
-// writes nothing, from its shell (the chat's caller) and over se mcp; the person's se new still works there.
+// CR-9 K3 (Q3): the agent's se new in a foreign project is allowed, from its shell (the chat's caller) and over
+// se mcp: it is the person's ask, passed on by the agent. It adds only SE's missing files.
 func TestAgentNewInAForeignProject(t *testing.T) {
 	x, tree := world(t, false)
 	x.Env = map[string]string{"SE_CHAT_ID": "c1"}
-	for _, args := range [][]string{{"new"}, {"new", "demo"}} {
-		if code, _, errs := run(x, "", args...); code != 2 || !strings.Contains(errs, "only the person") {
-			t.Fatalf("%v: %d %q", args, code, errs)
-		}
+	if code, out, errs := run(x, "", "new", "demo"); code != 0 || !strings.Contains(out, "new SE project demo") {
+		t.Fatalf("new demo: %d %q %q", code, out, errs)
 	}
-	x.Env = map[string]string{}
 	in := `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"new","arguments":{"args":[]}}}`
-	if _, out, _ := run(x, in, "mcp"); !strings.Contains(out, "only the person") || !strings.Contains(out, `"isError":true`) {
+	if _, out, _ := run(x, in, "mcp"); !strings.Contains(out, "wrote se.toml") || strings.Contains(out, `"isError":true`) {
 		t.Fatalf("mcp: %s", out)
 	}
 	for _, p := range []string{"se.toml", ".vale.ini", "demo/se.toml"} {
-		if _, err := tree.Read(p); err == nil {
-			t.Fatalf("wrote %s", p)
+		if _, err := tree.Read(p); err != nil {
+			t.Fatalf("no %s", p)
 		}
 	}
-	if code, out, errs := run(x, "", "new"); code != 0 || !strings.Contains(out, "wrote se.toml") {
-		t.Fatalf("the person: %d %q %q", code, out, errs)
+}
+
+// CR-9 K1 (C29 use 9, E6 b2 and b3; UC6, Q3): in a foreign project the hooks before and after a tool call allow it
+// and write no file of SE's: no op log, no findings, nothing else.
+func TestHooksInAForeignProject(t *testing.T) {
+	x, tree := world(t, false)
+	_ = tree.Seed("ch6/contracts.json", []byte(`{"contracts": {"C12": {"users": []}}}`))
+	before := tree.Snapshot()
+	for _, c := range []struct{ hook, tool, in string }{
+		{"PreToolUse", "Write", `{"file_path": "ch6/contracts.json", "content": "x"}`},
+		{"PreToolUse", "Bash", `{"command": "python tools/gen.py > out.txt"}`},
+		{"PreToolUse", "Bash", `{"command": "git push --no-verify"}`},
+		{"PostToolUse", "Write", `{"file_path": "ch6/contracts.json", "content": "x"}`},
+	} {
+		ev := `{"session_id": "c1", "hook_event_name": "` + c.hook + `", "tool_name": "` + c.tool + `", "tool_input": ` + c.in + `}`
+		if code, out, errs := run(x, ev, "hook", c.hook); code != 0 || out != "" || errs != "" {
+			t.Errorf("%s %s: %d %q %q", c.hook, c.in, code, out, errs)
+		}
+	}
+	if after := tree.Snapshot(); !maps.EqualFunc(before, after, bytes.Equal) {
+		t.Errorf("the hooks wrote files: %v", slices.Sorted(maps.Keys(after)))
 	}
 }
 

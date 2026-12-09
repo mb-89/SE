@@ -124,8 +124,8 @@ func BenchCommit(x sio.IO) error {
 	if err != nil {
 		return err
 	}
-	const p = "learn/bench.txt" // a path E9 owns, also in the scratch repository
-	old, _ := f.Read(p)         // none on the first run
+	const p = "docs/retros/bench.txt" // a path E9 owns, also in the scratch repository
+	old, _ := f.Read(p)               // none on the first run
 	n, _ := strconv.Atoi(strings.TrimSpace(string(old)))
 	if err := f.Write(p, []byte(strconv.Itoa(n+1)+"\n"), owner); err != nil {
 		return err
