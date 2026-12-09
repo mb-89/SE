@@ -35,3 +35,12 @@ The wave 1 code had to guess where a contract was silent. Each guess is a defect
 | 6.2 | none: the designs name the contracts, not the operations |
 | 7 | cases for the new and changed lines (scaffold, then written); D17 |
 | 8 | wave 2 items for the code |
+
+## The person's verdict (9 Dec, gate 8 review)
+Accepted, except where this list says otherwise. The changes go into [CR-11](CR-11.md).
+- D2: reversed. SE reads the settings file as it is on disk, and reads it again when it changes. The layers are the defaults, then `se.toml`, then the chat command; the higher layer wins. `se config show` names the winning layer. The check of the logged hash for a hand edit is removed (lenient by default).
+- D3: accepted. The local result stands, and the answer says that the push failed.
+- D5: accepted. The engine adds the ID; the agent has no part in it. CR-11 K3 changes how the ID gets in.
+- D10: accepted. A project with no process model of its own follows the process of the installed SE, and so changes with each upgrade. The person wants no old processes.
+- D15: accepted, under the new names of CR-11 K1.
+- D16: replaced. Uncommitted changes do not stop a push to dev. SE checks and pushes the committed state only. The answer names the files that stay uncommitted on the branch. A checkpoint or a setting on the default branch gives a warning, not a refusal.
