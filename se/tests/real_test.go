@@ -17,6 +17,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"se/internal/app"
 	sio "se/internal/io"
@@ -24,6 +25,7 @@ import (
 	"se/internal/io/files"
 	"se/internal/io/git"
 	"se/internal/io/harness"
+	"se/internal/io/osdoor"
 	"se/internal/io/programs"
 )
 
@@ -276,6 +278,7 @@ func (w *realWorld) io(c *Case, vars map[string]string) sio.IO {
 		Programs: programs.Real{Dir: w.dir, Env: w.env(c, nil)},
 		Harness:  harness.Real{},
 		Clock:    clock.Real{},
+		OS:       osdoor.Real{},
 		Env:      env,
 	}
 }
@@ -286,9 +289,11 @@ func (w *realWorld) run(t *testing.T, c *Case, r Run) result {
 		var last result
 		var stepFails []string
 		for i, s := range r.Steps {
+			start := time.Now()
 			if last = w.run(t, c, s); last.notImplemented() {
 				return last // the later steps need what this one did not build: red for the right reason
 			}
+			last.elapsed = time.Since(start) // want "within" times the last step: the steps before prepare it
 			if i < len(r.Steps)-1 {
 				if f := stepExit(i, s, last); f != "" {
 					stepFails = append(stepFails, f)

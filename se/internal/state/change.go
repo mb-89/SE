@@ -1,0 +1,289 @@
+package state
+
+import (
+	"errors"
+	"fmt"
+	"slices"
+	"strconv"
+	"strings"
+
+	"se/internal/api"
+	"se/internal/cli"
+	sio "se/internal/io"
+)
+
+const (
+	changesDir   = "docs/changes"
+	changeFormat = "change/1"
+)
+
+// Item is one item of the trace data (C30): its id, kind, gate (a decision only), file and the ids it traces to.
+type Item struct {
+	ID, Kind, Gate, Path string
+	Traces               []string
+}
+
+// Items reads the trace data of the files below the folders dirs (E6, C30).
+type Items func(f sio.Files, dirs []string) ([]Item, error)
+
+// changeRequest is one file of docs/changes/ (change/1): front matter, then the idea in the person's words.
+type changeRequest struct {
+	ID, Enters, State, Reason string
+	Changes                   []string
+	Idea                      string
+}
+
+func (c changeRequest) path() string { return changesDir + "/" + c.ID + ".md" }
+
+func (c changeRequest) text() []byte {
+	reason := ""
+	if c.Reason != "" {
+		reason = "reason: " + c.Reason + "\n"
+	}
+	return fmt.Appendf(nil, "---\nformat: %s\nid: %s\nenters: %s\nchanges: [%s]\nstate: %s\n%s---\n\n%s\n",
+		changeFormat, c.ID, c.Enters, strings.Join(c.Changes, ", "), c.State, reason, c.Idea)
+}
+
+// Change is `se change add|suspects|gates|drop` (C34): it keeps an idea for an earlier step as a change request,
+// and names what the change makes suspect and the review each gate it crosses needs, from the traces (C30).
+func Change(x sio.IO, args []string, items Items) cli.Answer {
+	use := `se change add "<idea>" --enters <step> | suspects <CR> | gates <CR> | drop <CR> --reason "<why>"`
+	if Mode(x) != "SE" {
+		return Foreign(x, "SE keeps no change requests here", "")
+	}
+	model, err := Model(x.Files)
+	if err != nil {
+		return unreadable(err, "check "+modelPath)
+	}
+	switch {
+	case len(args) == 4 && args[0] == "add" && args[2] == "--enters" && strings.TrimSpace(args[1]) != "":
+		return add(x, model, args[1], args[3])
+	case len(args) == 4 && args[0] == "drop" && args[2] == "--reason" && strings.TrimSpace(args[3]) != "":
+		return drop(x, args[1], args[3])
+	case len(args) == 2 && (args[0] == "suspects" || args[0] == "gates"):
+		c, a, ok := readChange(x.Files, args[1])
+		if !ok {
+			return a
+		}
+		i := slices.IndexFunc(model, func(s Step) bool { return s.ID == c.Enters })
+		if i < 0 {
+			return cli.Refuse(c.ID+" enters at "+c.Enters+", no step of the process model", "set enters in "+c.path()+" to a step id")
+		}
+		var dirs []string
+		for _, s := range model {
+			dirs = append(dirs, s.Owns...)
+		}
+		all, err := items(x.Files, dirs)
+		if err != nil {
+			return cli.Fail("cannot read the trace data ("+err.Error()+")", "run se change "+args[0]+" "+c.ID+" again")
+		}
+		later := model[i+1:]
+		rework, check := suspects(c.Changes, all)
+		if args[0] == "suspects" {
+			return cli.Result(suspectLines(later, rework, check, all))
+		}
+		return cli.Result(gateLines(later, c, rework, check, all))
+	}
+	return cli.Refuse("se change takes add, suspects, gates or drop", use)
+}
+
+// add writes a new change request, state open, with the next free number (C34 use 4). It commits nothing: the
+// open step stays open.
+func add(x sio.IO, model []Step, idea, enters string) cli.Answer {
+	if !slices.ContainsFunc(model, func(s Step) bool { return s.ID == enters }) {
+		return cli.Refuse("no step "+enters+" in the process model", "use "+strings.Join(cli.Closest(enters, ids(model)), " or "))
+	}
+	names, err := x.Files.List(changesDir)
+	if err != nil && !errors.Is(err, sio.ErrNotFound) {
+		return cli.Fail("cannot read "+changesDir+" ("+err.Error()+")", "run se change add again")
+	}
+	n := 0
+	for _, name := range names {
+		if k, err := strconv.Atoi(strings.TrimSuffix(strings.TrimPrefix(name, "CR-"), ".md")); err == nil && k > n {
+			n = k
+		}
+	}
+	c := changeRequest{ID: fmt.Sprintf("CR-%d", n+1), Enters: enters, State: "open", Changes: []string{}, Idea: idea}
+	if err := x.Files.Write(c.path(), c.text(), owner); err != nil {
+		return cli.Fail("cannot write "+c.path()+" ("+err.Error()+")", "run se change add again")
+	}
+	return cli.Result("kept as change request " + c.ID + " (enters at " + enters + ")")
+}
+
+// drop closes a change request with the reason; the file stays (C34 use 5).
+func drop(x sio.IO, id, reason string) cli.Answer {
+	c, a, ok := readChange(x.Files, id)
+	if !ok {
+		return a
+	}
+	if c.State == "closed" {
+		return cli.Refuse(c.ID+" is closed already", "nothing to do")
+	}
+	c.State, c.Reason = "closed", reason
+	if err := x.Files.Write(c.path(), c.text(), owner); err != nil {
+		return cli.Fail("cannot write "+c.path()+" ("+err.Error()+")", "run se change drop again")
+	}
+	return cli.Result("closed " + c.ID)
+}
+
+// readChange reads the change request id; else the refusal, with the closest names.
+func readChange(f sio.Files, id string) (changeRequest, cli.Answer, bool) {
+	c := changeRequest{ID: id}
+	b, err := f.Read(c.path())
+	if errors.Is(err, sio.ErrNotFound) {
+		names, _ := f.List(changesDir)
+		var known []string
+		for _, n := range names {
+			known = append(known, strings.TrimSuffix(n, ".md"))
+		}
+		if len(known) == 0 {
+			return c, cli.Refuse("no change request "+id, `se change add "<idea>" --enters <step> keeps one`), false
+		}
+		return c, cli.Refuse("no change request "+id, "use "+strings.Join(cli.Closest(id, known), " or ")), false
+	}
+	if err != nil {
+		return c, cli.Fail("cannot read "+c.path()+" ("+err.Error()+")", "run the command again"), false
+	}
+	keys, body := FrontMatter(b)
+	if err := api.Format(c.path(), keys["format"], changeFormat); err != nil {
+		return c, unreadable(err, "check "+c.path()), false
+	}
+	c.Enters, c.State, c.Reason = keys["enters"], keys["state"], keys["reason"]
+	c.Changes, c.Idea = List(keys["changes"]), strings.TrimSpace(body)
+	return c, cli.Answer{}, true
+}
+
+// suspects gives the items to rework, those that trace to a changed item, and the items to check, those that trace
+// to an item to rework; a check is not followed further (the E2 design's evidence, iteration 2).
+func suspects(changed []string, all []Item) (rework, check map[string]bool) {
+	rework, check = map[string]bool{}, map[string]bool{}
+	tracesTo := func(it Item, set func(string) bool) bool { return slices.ContainsFunc(it.Traces, set) }
+	for _, it := range all {
+		if !slices.Contains(changed, it.ID) && tracesTo(it, func(id string) bool { return slices.Contains(changed, id) }) {
+			rework[it.ID] = true
+		}
+	}
+	for _, it := range all {
+		if !rework[it.ID] && !slices.Contains(changed, it.ID) && tracesTo(it, func(id string) bool { return rework[id] }) {
+			check[it.ID] = true
+		}
+	}
+	return rework, check
+}
+
+// suspectLines names the suspects of each later step and the later steps that are no gate and hold no suspect
+// (C34 use 2, error 1): "s3: F11 (rework); s6: C04 (check); not reached: s7".
+func suspectLines(later []Step, rework, check map[string]bool, all []Item) string {
+	var parts, unreached []string
+	for _, s := range later {
+		var r, c []string
+		for _, it := range all {
+			if s.owned(it.Path) && rework[it.ID] {
+				r = append(r, it.ID)
+			}
+			if s.owned(it.Path) && check[it.ID] {
+				c = append(c, it.ID)
+			}
+		}
+		var ps []string
+		if len(r) > 0 {
+			ps = append(ps, strings.Join(r, ", ")+" (rework)")
+		}
+		if len(c) > 0 {
+			ps = append(ps, strings.Join(c, ", ")+" (check)")
+		}
+		switch {
+		case len(ps) > 0:
+			parts = append(parts, s.ID+": "+strings.Join(ps, ", "))
+		case !s.Gate:
+			unreached = append(unreached, s.ID)
+		}
+	}
+	if len(parts) == 0 {
+		parts = []string{"no suspects"}
+	}
+	if len(unreached) > 0 {
+		parts = append(parts, "not reached: "+strings.Join(unreached, ", "))
+	}
+	return strings.Join(parts, "; ")
+}
+
+// gateLines names the review of each later gate (C34 use 3, error 2): a full review where the change overturns a
+// decision of the gate; a delta review where the change or its suspects touch a requirement, interface, budget or
+// decision; else the tools only.
+func gateLines(later []Step, c changeRequest, rework, check map[string]bool, all []Item) string {
+	var lines, delta, tools []string
+	var touched []string
+	for _, kind := range []string{"requirement", "interface", "budget", "decision"} {
+		if slices.ContainsFunc(all, func(it Item) bool {
+			return it.Kind == kind && (rework[it.ID] || check[it.ID] || slices.Contains(c.Changes, it.ID))
+		}) {
+			touched = append(touched, kind)
+		}
+	}
+	for _, s := range later {
+		if !s.Gate {
+			continue
+		}
+		var overturned []string
+		for _, it := range all {
+			if it.Kind == "decision" && it.Gate == s.ID && slices.Contains(c.Changes, it.ID) {
+				overturned = append(overturned, it.ID)
+			}
+		}
+		switch {
+		case len(overturned) > 0:
+			lines = append(lines, "gate "+s.ID+" decision "+strings.Join(overturned, ", ")+" changes: full review of gate "+s.ID)
+		case len(touched) > 0:
+			delta = append(delta, s.ID)
+		default:
+			tools = append(tools, s.ID)
+		}
+	}
+	if len(delta) > 0 {
+		lines = append(lines, "delta review: "+strings.Join(delta, ", ")+" ("+strings.Join(touched, ", ")+" touched)")
+	}
+	if len(tools) > 0 {
+		lines = append(lines, "tools only: "+strings.Join(tools, ", "))
+	}
+	if len(lines) == 0 {
+		return "no gate after " + c.Enters + ": no review"
+	}
+	return strings.Join(lines, "\n")
+}
+
+// FrontMatter gives the keys of the front matter of a Markdown file ("key: value" lines between two "---" lines)
+// and the text after it. A file with no front matter gives no keys and the whole text.
+func FrontMatter(b []byte) (map[string]string, string) {
+	keys := map[string]string{}
+	head, rest, ok := strings.Cut(strings.TrimPrefix(string(b), "---\n"), "\n---\n")
+	if !strings.HasPrefix(string(b), "---\n") || !ok {
+		return keys, string(b)
+	}
+	for _, l := range strings.Split(head, "\n") {
+		if k, v, ok := strings.Cut(l, ":"); ok {
+			keys[strings.TrimSpace(k)] = strings.TrimSpace(v)
+		}
+	}
+	return keys, rest
+}
+
+// List reads a front matter list, "[a, b]", as its items.
+func List(v string) []string {
+	out := []string{}
+	for _, s := range strings.Split(strings.Trim(v, "[]"), ",") {
+		if s = strings.TrimSpace(s); s != "" {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+// ids gives the ids of the steps.
+func ids(model []Step) []string {
+	out := make([]string, len(model))
+	for i, s := range model {
+		out[i] = s.ID
+	}
+	return out
+}
