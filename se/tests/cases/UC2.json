@@ -27,19 +27,56 @@
   "text": "start a new project from a problem; continue one, on any machine; stop without finishing.",
   "level": "system",
   "reqs": [
-   "F4",
    "F6"
   ],
   "needs": [
    "E2"
   ],
-  "kind": "prompt",
+  "kind": "hook",
   "wave": 5,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "manual",
-  "note": "Underspecified: no contract names the operation that creates the repository for a new problem (F4); a person starts from a problem, and continues on a clone on another machine."
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git checkout -q -b work"
+   },
+   {
+    "file": {
+     "path": "ch6/goals.md",
+     "text": "# Goals\n"
+    }
+   },
+   {
+    "commit": "kickoff\n\nSE-Step: kickoff\nSE-Version: 7.2.0"
+   },
+   {
+    "file": {
+     "path": "docs/handover.md",
+     "text": "---\nformat: handover/1\n---\n\nOpen step: none.\nDone: kickoff.\nNext: 6.1; start from the flows in ch5/flows.md.\n"
+    }
+   },
+   {
+    "commit": "handover"
+   }
+  ],
+  "run": {
+   "hook": "SessionStart",
+   "event": {
+    "session_id": "c2",
+    "hook_event_name": "SessionStart",
+    "source": "startup"
+   }
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "6.1",
+    "ch5/flows.md"
+   ]
+  },
+  "status": "ready",
+  "note": "Continue on another machine: the folder holds only what a clone has (the commits and the committed handover docs/handover.md, C41), no .se/ files. The session start reads the state from the trailers and the last handover (F6). Assumes it passes the handover's text on to the agent: the case checks a fragment that only the handover has. Assumes the process model of the E2 evidence sketch (kickoff, then 6.1). A new project is E2.b14 (F4 dropped here); stopping needs no check."
  },
  {
   "id": "UC2.f1",
@@ -54,10 +91,27 @@
   ],
   "kind": "cli",
   "wave": 5,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "manual",
-  "note": "Underspecified: what makes the state incomplete or conflicting, and the message, are not fixed (C03 always answers from the trailers)."
+  "setup": [
+   {
+    "file": {
+     "path": "demo",
+     "text": "A file, not a folder.\n"
+    }
+   }
+  ],
+  "run": {
+   "cmd": "se new demo"
+  },
+  "want": {
+   "stderr_contains": [
+    "demo",
+    "; remedy: "
+   ],
+   "files": {
+    "demo/se.toml": null
+   }
+  },
+  "status": "ready",
+  "note": "The repository cannot be created: demo is a file. SE names the cause and one remedy (Q5, C43). Whether it is a refusal or a failure is not fixed, so the exit code is not checked. The incomplete and conflicting states are C42.e2 and C42.e4."
  }
 ]

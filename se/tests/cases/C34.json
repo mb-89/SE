@@ -36,7 +36,7 @@
   "run": null,
   "want": {},
   "status": "manual",
-  "note": "Underspecified: the change request file format in docs/changes/ and the trace data a fixture must hold are not fixed; a person runs se change suspects on a seeded change with a known answer and checks the recall."
+  "note": "Underspecified: C35 names the fields of a change request but not their syntax in change/1, and no contract fixes the trace data that suspects follow. A person runs se change suspects on a seeded change with a known answer and checks the recall."
  },
  {
   "id": "C34.u3",
@@ -56,7 +56,7 @@
   "run": null,
   "want": {},
   "status": "manual",
-  "note": "Underspecified: the change request file format in docs/changes/ and the trace data a fixture must hold are not fixed; a person checks se change gates names each gate crossed with a delta review."
+  "note": "Underspecified: C35 names the fields of a change request but not their syntax in change/1, and no contract fixes the trace data that suspects follow. A person checks se change gates names each gate crossed with a delta review."
  },
  {
   "id": "C34.e1",
@@ -76,7 +76,7 @@
   "run": null,
   "want": {},
   "status": "manual",
-  "note": "Underspecified: the change request file format in docs/changes/ and the trace data a fixture must hold are not fixed; a person checks a chapter the traces do not reach is named and the person is asked."
+  "note": "Underspecified: C35 names the fields of a change request but not their syntax in change/1, and no contract fixes the trace data that suspects follow. A person checks a chapter the traces do not reach is named and the person is asked."
  },
  {
   "id": "C34.e2",
@@ -96,6 +96,6 @@
   "run": null,
   "want": {},
   "status": "manual",
-  "note": "Underspecified: the change request file format in docs/changes/ and the trace data a fixture must hold are not fixed; a person checks a change that overturns DEC3 gives \"gate 5 decision DEC3 changes: full review of gate 5\"."
+  "note": "Underspecified: the change/1 syntax and the trace data are not fixed (as C34.u2), nor where a gate decision such as DEC3 records its gate. A person checks a change that overturns DEC3 gives \"gate 5 decision DEC3 changes: full review of gate 5\"."
  }
 ]

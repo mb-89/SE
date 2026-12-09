@@ -43,7 +43,7 @@
   "run": null,
   "want": {},
   "status": "manual",
-  "note": "Underspecified: no migration of project data is designed (Q6 is a gap in E1); a person runs a second install, an upgrade to a named version and a fallback on Linux and Windows, in Claude Code and Copilot."
+  "note": "Underspecified: no migration of project data is designed (Q6 is a named gap of E1 and C41). A person runs a second install, an upgrade to a named version and a fallback on Linux and Windows, in Claude Code and Copilot."
  },
  {
   "id": "UC1.f1",

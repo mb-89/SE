@@ -98,11 +98,23 @@
   ],
   "kind": "cli",
   "wave": 5,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "manual",
-  "note": "Underspecified: which inputs a tool may correct without doubt and the report text are not fixed, and C28 error 1 answers an unknown command with the closest names instead of a correction."
+  "setup": [
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "cmd": "se STATE"
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "next: kickoff",
+    "state"
+   ]
+  },
+  "status": "ready",
+  "note": "Letter case is one of the certain readings of C43 (F33): STATE can only be state. The command goes on (no steps done, C03 error 1) and reports the correction with its answer on stdout. The text of the report is not fixed: the case checks that it names state, which the answer of se state does not contain."
  },
  {
   "id": "E4.b4",
@@ -117,11 +129,51 @@
   ],
   "kind": "cli",
   "wave": 5,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "manual",
-  "note": "Underspecified: the component manifest has named fields (name, kind, group, help, inputs, outputs, needs) but no file name or syntax, so no fixture can add or remove one."
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "registry/tidy.toml",
+     "text": "format = \"component/1\"\nname = \"tidy\"\nkind = \"tool\"\nhelp = \"tidy the notes\"\n"
+    }
+   },
+   {
+    "commit": "component tidy"
+   },
+   {
+    "sh": "git checkout -q -b sweep"
+   },
+   {
+    "file": {
+     "path": "registry/sweep.toml",
+     "text": "format = \"component/1\"\nname = \"sweep\"\nkind = \"tool\"\nhelp = \"sweep the build folder\"\n"
+    }
+   },
+   {
+    "commit": "component sweep"
+   },
+   {
+    "sh": "git checkout -q main"
+   }
+  ],
+  "run": {
+   "cmd": "se --list"
+  },
+  "want": {
+   "stdout_contains": [
+    "tidy",
+    "tidy the notes",
+    "checkpoint",
+    "land"
+   ],
+   "stdout_not_contains": [
+    "sweep"
+   ]
+  },
+  "status": "ready",
+  "note": "The checkout of main removes the manifest of sweep from the working tree, as a removal does. The list is made again from the registry: sweep is gone, and the other component and the installed tools are still listed. Manifests are registry/<name>.toml in component/1 (C28, CR-8 H5) with fields of the E4 design."
  },
  {
   "id": "E4.b5",
@@ -137,11 +189,33 @@
   ],
   "kind": "cli",
   "wave": 5,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "manual",
-  "note": "Underspecified: where a project component lives and its manifest syntax are not fixed; a person adds an accepted tool to the project and checks se --list shows it next to the installed ones."
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "registry/tidy.toml",
+     "text": "format = \"component/1\"\nname = \"tidy\"\nkind = \"tool\"\nhelp = \"tidy the notes\"\n"
+    }
+   },
+   {
+    "commit": "component tidy, from an accepted tool proposal"
+   }
+  ],
+  "run": {
+   "cmd": "se --list"
+  },
+  "want": {
+   "stdout_contains": [
+    "tidy",
+    "tidy the notes",
+    "checkpoint",
+    "land"
+   ]
+  },
+  "status": "ready",
+  "note": "A project component is a manifest in the project's registry/ (C41: committed, component/1; C28). se --list shows it next to the installed tools checkpoint and land. How the tool runs is not checked."
  },
  {
   "id": "E4.b6",

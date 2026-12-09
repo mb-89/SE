@@ -54,10 +54,53 @@
   ],
   "kind": "cli",
   "wave": 5,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "manual",
-  "note": "Underspecified: the transcript location is not fixed (C31.u1); a person removes one log and checks the retro names it and works from the rest."
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "fake": "claude"
+   },
+   {
+    "transcript": {
+     "chat": "c1",
+     "lines": [
+      "{\"type\":\"assistant\",\"sessionId\":\"c1\",\"timestamp\":\"2026-12-08T10:01:00Z\",\"version\":\"2.1.339\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"tool_use\",\"id\":\"toolu_01\",\"name\":\"Bash\",\"input\":{\"command\":\"go vet ./...\"}}]}}",
+      "{\"type\":\"assistant\",\"sessionId\":\"c1\",\"timestamp\":\"2026-12-08T10:02:00Z\",\"version\":\"2.1.339\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"tool_use\",\"id\":\"toolu_02\",\"name\":\"Bash\",\"input\":{\"command\":\"go build ./...\"}}]}}",
+      "{\"type\":\"assistant\",\"sessionId\":\"c1\",\"timestamp\":\"2026-12-08T10:03:00Z\",\"version\":\"2.1.339\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"tool_use\",\"id\":\"toolu_03\",\"name\":\"Bash\",\"input\":{\"command\":\"git status\"}}]}}",
+      "{\"type\":\"assistant\",\"sessionId\":\"c1\",\"timestamp\":\"2026-12-08T10:04:00Z\",\"version\":\"2.1.339\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"tool_use\",\"id\":\"toolu_04\",\"name\":\"Bash\",\"input\":{\"command\":\"go vet ./...\"}}]}}",
+      "{\"type\":\"assistant\",\"sessionId\":\"c1\",\"timestamp\":\"2026-12-08T10:05:00Z\",\"version\":\"2.1.339\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"tool_use\",\"id\":\"toolu_05\",\"name\":\"Bash\",\"input\":{\"command\":\"go build ./...\"}}]}}",
+      "{\"type\":\"assistant\",\"sessionId\":\"c1\",\"timestamp\":\"2026-12-08T10:06:00Z\",\"version\":\"2.1.339\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"tool_use\",\"id\":\"toolu_06\",\"name\":\"Bash\",\"input\":{\"command\":\"git status\"}}]}}",
+      "{\"type\":\"assistant\",\"sessionId\":\"c1\",\"timestamp\":\"2026-12-08T10:07:00Z\",\"version\":\"2.1.339\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"tool_use\",\"id\":\"toolu_07\",\"name\":\"Bash\",\"input\":{\"command\":\"go vet ./...\"}}]}}",
+      "{\"type\":\"assistant\",\"sessionId\":\"c1\",\"timestamp\":\"2026-12-08T10:08:00Z\",\"version\":\"2.1.339\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"tool_use\",\"id\":\"toolu_08\",\"name\":\"Bash\",\"input\":{\"command\":\"go build ./...\"}}]}}",
+      "{\"type\":\"assistant\",\"sessionId\":\"c1\",\"timestamp\":\"2026-12-08T10:09:00Z\",\"version\":\"2.1.339\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"tool_use\",\"id\":\"toolu_09\",\"name\":\"Bash\",\"input\":{\"command\":\"git status\"}}]}}"
+     ]
+    }
+   },
+   {
+    "transcript": {
+     "chat": "c2",
+     "lines": [
+      "this line is not JSON"
+     ]
+    }
+   }
+  ],
+  "run": {
+   "cmd": "se retro",
+   "stdin": "n\n"
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "retro "
+   ],
+   "stderr_contains": [
+    "se: warning: ",
+    "c2"
+   ]
+  },
+  "status": "ready",
+  "note": "The transcript of chat c2 cannot be read; the retro names it and works from c1. Assumes the unreadable log is a warning in the C43 form (the command works). The text is not fixed: the case checks that the warning names c2."
  }
 ]

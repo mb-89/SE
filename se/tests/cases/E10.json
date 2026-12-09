@@ -73,7 +73,7 @@
   "run": null,
   "want": {},
   "status": "manual",
-  "note": "underspecified: where SE records that an I/O suite passed against the real module, and how F39 maps a changed file to its I/O module (one Go package per module, but no folder is fixed). Then the case is a change in internal/io/files and se land refused with an error finding that names the files fake."
+  "note": "underspecified: C41 names .se/io-suites.toml and modules.toml but not their keys (a module's folder, which modules are I/O modules, the hash of code and contract). Then the case is a change in internal/io/files and se land refused with an error finding that names the files fake."
  },
  {
   "id": "E10.b5",
@@ -150,6 +150,6 @@
   "run": null,
   "want": {},
   "status": "manual",
-  "note": "underspecified: where E6 reads a project's block lists (in C36 to C40 they are prose in the contract notes) and which code folder is each module's. Then the case is a Go file outside internal/io/programs that imports os/exec, and se check reports an error naming the programs module."
+  "note": "underspecified: C41 names modules.toml (each module with its folder and block list) but not its keys. Then the case is a Go file outside internal/io/programs that imports os/exec, and se check reports an error naming the programs module."
  }
 ]

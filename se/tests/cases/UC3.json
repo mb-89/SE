@@ -54,6 +54,6 @@
   "run": null,
   "want": {},
   "status": "manual",
-  "note": "Underspecified: no contract or design names a state E2 cannot tell (C03 always answers), so the failure path has no trigger."
+  "note": "Underspecified: no contract or design names a state E2 cannot tell: C03 always answers, and C42 names each odd state (unknown trailer, step done before its input, rework, lost trailers). The failure path has no trigger."
  }
 ]

@@ -116,7 +116,7 @@
   "run": null,
   "want": {},
   "status": "manual",
-  "note": "Underspecified: how a source reaches E1 (a flag, an entry in apm.yml) is not fixed; a person adds a source outside the allowlist and checks \"not an allowed source: <url>\"."
+  "note": "Underspecified: C21 does not say how a source reaches E1 (a flag of the install line, an entry in apm.yml). A person adds a source outside the allowlist and checks \"not an allowed source: <url>\"."
  },
  {
   "id": "C21.e2",

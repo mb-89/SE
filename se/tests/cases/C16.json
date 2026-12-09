@@ -17,7 +17,7 @@
   "run": null,
   "want": {},
   "status": "manual",
-  "note": "Underspecified: when the step runner counts a step target as built (and so calls se checkpoint) is not fixed, because se <step> first writes a scaffold for the agent; the direct call is C02.u2."
+  "note": "Underspecified: E4 and C42 do not say when the step runner counts a step target as built and calls se checkpoint (se <step> first writes a scaffold for the agent). The direct call is C02.u2."
  },
  {
   "id": "C16.e1",
