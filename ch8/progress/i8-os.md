@@ -15,9 +15,9 @@
 - E7 `testsel.OSSuite` / call `E7.os_suite {tested_on}` gives se-009: info on a pass, a warning naming the failed
   cases. E1 `install.TestedOn()` gives ["linux"]. E2 `state.Start` calls `E7.os_suite` through `x.Calls` (testsel
   imports state, so no direct call) when `x.OS` names a system not in TestedOn; the finding goes in the answer.
-- `sio.IO.OS` is wired (with the integrator's leave): `cmd/se` main and real mode hand `osdoor.Real{}`; memory mode
-  hands `memory.door()`, the fake of the case's os step (fail, fail output, installed, `manager: none`, takes),
-  Linux when the case has none. `internal/app` registers `E7.os_suite`. F40.vb/vc/ve/vf and S1.r4/r4b/r4c pass.
+- `sio.IO.OS` is wired: `cmd/se` main and real mode hand `osdoor.Real{}`; memory mode hands the fake of the case's
+  os step, Linux when it has none (i2-runme's `memory.setOS`, kept at the merge). `internal/app` registers
+  `E7.os_suite`. F40.vb/vc/ve/vf and S1.r4/r4b/r4c pass.
   F40.vd fails until `se push release` says "tested on: <x.OS.Name()>" (i1-push).
 - Open: the suite runs inside the session start, not in the background (no background run exists yet, C19
   `se test --suite os --background` is a command of E4/E7); move it to the programs module's background start once

@@ -69,6 +69,7 @@ func (o Owners) Owner(p string) string {
 type Rules struct {
 	Owners  Owners
 	Install string // absolute path of the installation; "" for none
+	Home    string // absolute path of the person's home folder, where E1 writes the harness files (C23); "" for none
 	Temp    string // absolute path of the temp folder; "" for none
 	Repo    string // absolute path of the repository: an absolute path in it is a path of the repository
 	// real gives the real path of an absolute path: every symbolic link resolved, as far as the path exists
@@ -82,6 +83,7 @@ const (
 	repo area = iota
 	install
 	temp
+	home
 )
 
 // where cleans p and says which area it is in. A relative path is in the repository, and so is an absolute path
@@ -103,7 +105,7 @@ func (r Rules) where(p string) (string, area, error) {
 	for _, a := range []struct {
 		root string
 		area area
-	}{{r.Install, install}, {r.Temp, temp}} {
+	}{{r.Install, install}, {r.Temp, temp}, {r.Home, home}} {
 		if _, ok := r.under(q, a.root); ok {
 			return q, a.area, nil
 		}
@@ -173,7 +175,7 @@ func (r Rules) canWrite(p, by string) (string, error) {
 		return "", err
 	}
 	switch a {
-	case install:
+	case install, home:
 		if by != Installer {
 			return "", &sio.Refused{Msg: fmt.Sprintf("%s is in the installation; only %s writes there", p, Installer)}
 		}

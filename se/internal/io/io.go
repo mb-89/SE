@@ -39,6 +39,8 @@ type Files interface {
 	// file than its first line.
 	Head(path, first, by string) (string, error)
 	List(dir string) ([]string, error)
+	// Remove removes the file; a missing file is no error. The same owners as Write.
+	Remove(path, by string) error
 	// In gives the module of the folder dir of the repository (a new project's folder), with the same rules; its
 	// paths are relative to dir.
 	In(dir string) (Files, error)
@@ -203,6 +205,8 @@ type Clock interface {
 	Now() time.Time
 	// Sleep waits d (the fake: moves its time by d at once).
 	Sleep(d time.Duration)
+	// After gives a channel that receives the time once d has passed (the fake: once its time has moved by d).
+	After(d time.Duration) <-chan time.Time
 	// Reference runs the reference task of the bench (C31 use 3, CR-4: fixed work for the processor, about 2 s on a
 	// normal machine) and gives the time it took (the fake: does no work, moves its time by a set time).
 	Reference() time.Duration
@@ -226,8 +230,24 @@ type OS interface {
 	Mode(path string, mode uint32) error
 	// Lines splits text into lines, without the line ending of the system.
 	Lines(b []byte) ([]string, error)
-	// Install installs a package through the system package manager (winget on Windows, apt on Linux).
+	// Install installs a package through the system package manager (winget on Windows, apt on Linux); "vale=3.10"
+	// names the version. No package manager: the Refused error of NoManager.
 	Install(pkg string) error
+	// Remove removes a package through the system package manager.
+	Remove(pkg string) error
+	// Packages gives the packages on the machine with their versions.
+	Packages() (map[string]string, error)
+}
+
+// NoManager is the cause of a package operation on a machine with no system package manager (C44 error 1).
+const NoManager = "no system package manager found (winget or apt)"
+
+// Releases is the source of SE's releases and of the package versions they require (C22).
+type Releases interface {
+	// SE gives the SE releases on offer, oldest first.
+	SE() ([]string, error)
+	// Package gives the newest version of the package on offer: the version an SE release requires.
+	Package(name string) (string, error)
 }
 
 // IO is what `se` main hands each element: the real modules in use, the fakes in a test.
@@ -237,8 +257,11 @@ type IO struct {
 	Programs Programs
 	Harness  Harness
 	Clock    Clock
-	OS       OS                // the OS door (C44); nil where the caller hands none
-	Env      map[string]string // the process environment: the harness module reads it, the guard expands it
+	OS       OS       // the OS door (C44); nil where the caller hands none
+	Releases Releases // the source of SE's releases (C22); nil where the caller hands none
+	// Home is the person's home folder (the harness files, C23); Install is the installed SE in it (C01).
+	Home, Install string
+	Env           map[string]string // the process environment: the harness module reads it, the guard expands it
 	// Dir is the working folder of the call (absolute): the process's for a CLI call, the event's cwd for a hook.
 	// "" takes a relative path from the repository root.
 	Dir string

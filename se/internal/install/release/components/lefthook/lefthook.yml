@@ -1,0 +1,4 @@
+pre-push:
+  commands:
+    se:
+      run: se hook pre-push

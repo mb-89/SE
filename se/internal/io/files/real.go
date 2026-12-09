@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"sort"
@@ -118,6 +119,18 @@ func (r Real) Write(p string, data []byte, by string) error {
 		return err
 	}
 	return replace(full, data)
+}
+
+// Remove removes the file; a missing file is no error.
+func (r Real) Remove(p, by string) error {
+	full, err := r.target(p, by)
+	if err != nil {
+		return err
+	}
+	if err := os.Remove(full); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	return nil
 }
 
 func replace(full string, data []byte) error {

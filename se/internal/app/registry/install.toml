@@ -1,9 +1,0 @@
-# A component of SE (E4): the CLI, se --list and the se mcp tools come from these files.
-format = "component/1"
-name = "install"
-kind = "tool"
-group = "E1 Installer"
-help = "install SE for the harnesses on this machine"
-inputs = ["apm.yml"]
-outputs = ["install/"]
-needs = ["apm", "claude", "copilot"]
