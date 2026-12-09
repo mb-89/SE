@@ -4,7 +4,9 @@
 package osdoor
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
 	"slices"
 	"sort"
 	"strings"
@@ -192,7 +194,13 @@ func (f *Fake) Lock(path string) (func(), error) {
 }
 
 // Mode sets the mode of the file on disk: the files a test hands the fake are real temporary files.
-func (f *Fake) Mode(path string, mode uint32) error { return chmod(path, mode) }
+// Mode sets the mode of a file on disk; a path that is not on disk is a file of the files fake: nothing to set.
+func (f *Fake) Mode(path string, mode uint32) error {
+	if err := chmod(path, mode); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	return nil
+}
 
 func (f *Fake) Lines(b []byte) ([]string, error) { return sys(f.OS).lines(b), nil }
 
