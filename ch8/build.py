@@ -35,8 +35,17 @@ def cases(root=ROOT):
     return out
 
 def results(root=ROOT):
-    """Runs every ready case in memory; returns {case id: True/False}."""
-    r = sh('go test ./tests/ -run TestCases -count=1 -json', cwd=os.path.join(root, 'se'), check=False)
+    """Runs every ready case in memory, and the real-only cases in real mode; returns {case id: True/False}."""
+    res = run(root, '')
+    ro = [c for c in cases(root) if c.get('real_only')]
+    if ro:
+        srcs = ','.join(sorted({c['id'].split('.')[0] for c in ro}))
+        real = run(root, f'SE_MODE=real SE_CASES={srcs} ')
+        res.update({c['id']: real.get(c['id'], False) for c in ro})
+    return res
+
+def run(root, env):
+    r = sh(env + 'go test ./tests/ -run TestCases -count=1 -json', cwd=os.path.join(root, 'se'), check=False)
     res = {}
     for line in r.stdout.splitlines():
         try: e = json.loads(line)
