@@ -257,8 +257,8 @@ type IO struct {
 	Programs Programs
 	Harness  Harness
 	Clock    Clock
-	OS       OS
-	Releases Releases
+	OS       OS       // the OS door (C44); nil where the caller hands none
+	Releases Releases // the source of SE's releases (C22); nil where the caller hands none
 	// Home is the person's home folder (the harness files, C23); Install is the installed SE in it (C01).
 	Home, Install string
 	Env           map[string]string // the process environment: the harness module reads it, the guard expands it

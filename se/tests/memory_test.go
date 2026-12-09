@@ -58,11 +58,9 @@ func newMemory(t *testing.T) *memory {
 	return m
 }
 
-// setOS puts the OS door's fake in place: its package managers answer, its package operations take fake time.
+// setOS puts the OS door's fake in place: its package operations take fake time.
 func (m *memory) setOS(f *osdoor.Fake) {
 	f.Clock = m.clock
-	f.Teach("apt", sio.Result{})
-	f.Teach("winget", sio.Result{})
 	m.os = f
 }
 
