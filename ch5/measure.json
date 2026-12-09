@@ -228,7 +228,7 @@
     "K6.6"
    ]
   },
-  "E8 Land and release": {
+  "E8 Push and release": {
    "functions": [
     "f28",
     "f29",
@@ -315,7 +315,7 @@
   ],
   [
    "E7 Test selection",
-   "E8 Land and release"
+   "E8 Push and release"
   ]
  ],
  "edges": {
@@ -335,7 +335,7 @@
    "E5 Delegation",
    "E6 Checks",
    "E7 Test selection",
-   "E8 Land and release"
+   "E8 Push and release"
   ],
   "E5 Delegation": [
    "E4 Registry and CLI"
@@ -345,9 +345,9 @@
   ],
   "E7 Test selection": [
    "E6 Checks",
-   "E8 Land and release"
+   "E8 Push and release"
   ],
-  "E8 Land and release": [
+  "E8 Push and release": [
    "E6 Checks",
    "E7 Test selection",
    "E9 Learning"
@@ -380,7 +380,7 @@
   "E4 Registry and CLI|E7 Test selection": [
    "test-q"
   ],
-  "E4 Registry and CLI|E8 Land and release": [
+  "E4 Registry and CLI|E8 Push and release": [
    "land-q"
   ],
   "E5 Delegation|E4 Registry and CLI": [
@@ -392,16 +392,16 @@
   "E7 Test selection|E6 Checks": [
    "finding"
   ],
-  "E7 Test selection|E8 Land and release": [
+  "E7 Test selection|E8 Push and release": [
    "results"
   ],
-  "E8 Land and release|E6 Checks": [
+  "E8 Push and release|E6 Checks": [
    "finding"
   ],
-  "E8 Land and release|E7 Test selection": [
+  "E8 Push and release|E7 Test selection": [
    "test-set"
   ],
-  "E8 Land and release|E9 Learning": [
+  "E8 Push and release|E9 Learning": [
    "landing",
    "overhaul-due"
   ]

@@ -14,12 +14,14 @@
     "installation"
    ],
    "uses": [
-    "se version  ->  se 7.2.0 (apm.lock 3f9c..; claude, copilot)",
-    "An element reads its own files from the installed path; it never writes there."
+    "RUNME setup list  ->  \"se 7.2.0 (apm.lock 3f9c..; claude, copilot); tested on: linux\" (C21)",
+    "An element reads its own files from the installed path; it never writes there.",
+    "installed.verify()  ->  the installed files that differ from the lockfile, or none (E2 calls it at each session start, C25)",
+    "installed.tested_on()  ->  [\"linux\"]: the operating systems the suites of the installed release ran on (F40)"
    ],
-   "crosses": "The installed files (skills, rules, agents, hooks, tools, process model) and the lockfile with one version and one SHA-256 per file. Read-only for every element but E1.",
+   "crosses": "The installed files (skills, rules, agents, hooks, the shell block lists of the I/O modules in `checks/`, tools, process model) and the lockfile with one version and one SHA-256 per file, and the operating systems the release was tested on. Read-only for every element but E1. SE changes only through `RUNME setup` (C21), never by hand; an upgrade writes the files and the lockfile together. Changes to SE's source do not touch the installed SE.",
    "errors": [
-    "Drift: a file differs from the lock -> `se version` reports \"drift in <file>; run se install --frozen\""
+    "A file differs from the lockfile -> the critical finding se-008 at the next session start (C25): \"installed SE differs from its lockfile: <file>\"; remedy: RUNME setup repair"
    ],
    "standard": "APM manifest `apm.yml` and `apm.lock` (APM 0.39.4, 2 Dec 2026)",
    "notes": "One writer: E1. E9 does not write the installation; an accepted tool proposal is built as a component in the project (see C31). Gate 6: users made equal to the designs (E9 reads it, E8 does not)."
@@ -33,7 +35,7 @@
     "E5 Delegation",
     "E6 Checks",
     "E7 Test selection",
-    "E8 Land and release",
+    "E8 Push and release",
     "E9 Learning"
    ],
    "flows": [
@@ -45,15 +47,15 @@
     "An element-owned file outside every step (AGENTS.md, `.se/corrections.toml`, `docs/decisions/`) is committed with the checkpoint of the step in which it changed (C07) (CR-7)",
     "se checkpoint --step 6.1  ->  the commit carries `SE-Inputs: <hash>` of the step's inputs (C42) (CR-8)"
    ],
-   "crosses": "Files on the work branch, and commits. A commit names its paths: the changed files in the step's owned paths; the local files of C41 are never committed (CR-5). Only E2 commits on the work branch; only E8 writes the default branch and tags (C18).",
+   "crosses": "Files on the work branch, and commits. A commit names its paths: the changed files in the step's owned paths; the local files of C41 are never committed (CR-5). E2 makes the checkpoint commits; E8 makes the merge commits of a push to dev or to release, and the tags (C18, C32).",
    "errors": [
     "Nothing changed -> \"step 6.1 has no output; nothing committed\"",
     "Foreign project -> refused: \"foreign project: SE does not commit here\"",
     "A file outside the step's owned paths -> refused, with the path and its owner",
-    "A checkpoint or a project setting on the default branch -> refused: \"main is the default branch; only se land writes it\"; remedy: switch to a work branch. The one exception is the first commit of a new project (`se new`, a repository with no commits) (CR-5)"
+    "A checkpoint or a project setting on the default branch -> committed, with a warning: \"main is the dev branch; work on a work branch and push with se push dev\". The first commit of a new project (`se new`, a repository with no commits) gives no warning"
    ],
    "standard": "Git (commit trailers `SE-Step:`, `SE-Version:`; the version is that of the `se` program, CR-5)",
-   "notes": "Five writers in 5.5 become one committer on the work branch. Other elements write files; the commit goes through E2. Two writers of commits stay, by rule: E2 on the work branch, E8 on the default branch and tags (C18). Gate 6: E5 added as a user."
+   "notes": "Five writers in 5.5 become one committer on the work branch. Other elements write files; the commit goes through E2. Two writers of commits stay, by rule: E2 for checkpoints, E8 for pushes and tags (C18, C32). Gate 6: E5 added as a user."
   },
   "C03": {
    "name": "Project state",
@@ -67,11 +69,11 @@
     "state"
    ],
    "uses": [
-    "se state  ->  \"done: 4.1-4.4, 5.1-5.6; open: 6.1; next: 6.1 Interfaces\"",
+    "se state  ->  \"green: 4.1-4.4, 5.1-5.6; out of date: 6.1; unknown: 6.2; open: 6.1; next: 6.1 Interfaces\"",
     "se state --json  ->  {\"done\": [...], \"open\": \"6.1\", \"next\": \"6.1\", \"se_version\": \"7.2.0\"}",
     "se state --json with two open steps  ->  \"open\": [\"6.1\", \"6.2\"]: a list whenever more than one step is open (CR-6)"
    ],
-   "crosses": "Steps done, the open step, the next step from the process model. Read from the commit trailers; there is no state file (DEC3).",
+   "crosses": "The state of each step (green, unknown or out of date, C42), the open step, and the next step: the earliest out-of-date step (F7). Read from the commit trailers; there is no state file (DEC3).",
    "errors": [
     "No SE commits yet -> \"no steps done; next: kickoff\""
    ],
@@ -85,7 +87,7 @@
     "E5 Delegation",
     "E6 Checks",
     "E7 Test selection",
-    "E8 Land and release",
+    "E8 Push and release",
     "E9 Learning",
     "The person"
    ],
@@ -96,16 +98,15 @@
     "setting(\"rule.tst-002.level\")  ->  (\"warning\", \"chat\")   (an element reads a value and where it comes from)",
     "setting(\"work.max_workers\")  ->  (1, \"default\")   (E5 reads the worker cap, C3)",
     "se config show  ->  \"rule.tst-002.level = warning (chat; default error); learn.retro_every = 10 (project; default 20)\"",
-    "setting(\"rule.tst-002.level\", release=True)  ->  (\"error\", \"default\")   (a release reads the project layer and the defaults only)"
+    "setting(\"rule.tst-002.level\", release=True)  ->  (\"error\", \"default\")   (a push to release reads the project layer and the defaults only)",
+    "setting(\"release.branch\")  ->  (\"release\", \"default\")   (E8 reads the release branch, C32)",
+    "The person edits `se.toml` by hand  ->  the new value applies at the next read; no finding"
    ],
-   "crosses": "Every setting has a default, declared by the element that reads it. Keys (one schema; in TOML a key is a value or a table, never both): `rule.<id>.on` (true or false), `rule.<id>.level` (info, warning, error), `rule.all.on` (every rule off at once, logged), `step.<id>.manual` (allow or refuse a hand-started step that a tool replaces, F28), `tests.background` (F30), `learn.retro_every` (F22), `work.max_workers` (C3). Each file carries its format version (C41). The project layer is the marker file `se.toml` (committed): its presence makes a repository an SE project (C13). The chat layer is a file per chat (a session is one chat), ignored by Git, kept for the rest of that chat. A chat setting beats a project setting beats the default (F35). A release ignores the chat layer (Q9). Only the person changes a setting, through the chat command (C33). SE guards against mistakes, not malice: the agent is told not to change settings, the hook guard refuses the forms it can read, and every write is logged with the file's hash (C06); the retro (E9) reads the log",
+   "crosses": "Every setting has a default, declared by the element that reads it. Keys (one schema; in TOML a key is a value or a table, never both): `rule.<id>.on` (true or false), `rule.<id>.level` (info, warning, error), `rule.all.on` (every rule off at once, logged), `step.<id>.manual` (allow with a warning, or refuse, a hand-started step that a tool replaces, F28; `step.test.manual` and `step.push-dev.manual` default to warn, `step.push-release.manual` to refuse), `release.branch` (default `release`, F15), `tests.background` (F30), `learn.retro_every` (F22), `work.max_workers` (C3). Each file carries its format version (C41). The project layer is the marker file `se.toml` (committed): its presence makes a repository an SE project (C13). The chat layer is a file per chat (a session is one chat), ignored by Git, kept for the rest of that chat. A chat setting beats a project setting beats the default (F35); `se config show` names the layer that wins. E2 reads each layer as it is on disk, and reads it again when the file changes. A push to release ignores the chat layer (Q9). Only the person changes a setting: through the chat command (C33), or by hand in `se.toml`. SE guards against mistakes, not malice: the agent is told not to change settings, `se config set` refuses a call that carries a chat ID (C39), and the files module's shell block list refuses the agent's shell writes to the settings files (C36); each `se config` change is logged (C06), and the retro (E9) reads the log",
    "errors": [
     "Unknown key -> \"no setting rule.tst-02; closest: rule.tst-002.level\"",
-    "An agent runs `se config set` -> refused by the hook guard (C29): \"only the person changes settings: type /se-config set rule.tst-002.level warning\"",
-    "Any other write to `se.toml` or `.se/sessions/` (shell, Write, Edit) -> refused by the hook guard (C29)",
-    "An uncommitted change to `se.toml`, or a chat file, that `se config` did not log (compared with HEAD and the log) -> critical finding; that layer is not used until the person sets it again. A pull or checkout of a committed `se.toml` is not flagged",
-    "A commit that changes `se.toml` without the trailer `se config` writes (a hand edit committed, pulled or checked out alike) -> warning finding se-004 naming the commit; the value is used (CR-6)",
-    "The person sets a key on a layer that changed outside `se config` -> the new layer starts from HEAD (project) or empty (chat), plus the new key; the answer names the dropped change (CR-5)",
+    "An agent runs `se config set` -> refused by `se config` itself, because the call carries the chat ID the shell door adds (C29, C39): \"only the person changes settings: type /se-config set rule.tst-002.level warning\"",
+    "A settings file that is not valid TOML -> that layer is not used; a warning names the file and the line; the next valid read uses it again",
     "The chat file is gone after a restart of the machine -> rebuilt from the chat's own `/se-config` commands in its transcript (A14)"
    ],
    "standard": "TOML 1.0",
@@ -115,8 +116,9 @@
    "name": "Findings",
    "owner": "E6 Checks",
    "users": [
+    "E2 Session and state",
     "E7 Test selection",
-    "E8 Land and release",
+    "E8 Push and release",
     "E9 Learning"
    ],
    "flows": [
@@ -128,11 +130,11 @@
     "se findings --open  ->  \"3 open (1 error, 2 warning)\"",
     "resolve_finding(rule=\"tst-002\", path=\"x/y.py\")  ->  closed; a checker closes its own finding when the cause is gone (CR-6)"
    ],
-   "crosses": "A finding: rule, path, line, severity (info, warning, error, critical: F10), cause, remedy. Open findings are one file, `.se/findings.json` (C41). A landing reads only the error and critical findings (F26); a release reads every warning too (F16). There is no baseline (CR-4). A landing reads the open error findings on the files it changes and every open critical finding, wherever it sits (SE is down, C25) (CR-6). SE's own rules (CR-6): se-001 a check tool did not run (the severity of the strictest rule it serves: a prose tool is a warning while prose rules are warnings); se-002 a stored file without its format line (error, C41); se-003 the op log not written (critical, C06); se-004 a settings layer changed outside `se config` (critical when uncommitted; warning when committed, C04); se-005 a trailer names an unknown step (warning, C42). se-006 SE failed (critical, on the path `se <command>`; the same command working again closes it, C43); se-007 tests did not run (warning, C32) (CR-7). Each has `rule.<id>.on` and `rule.<id>.level` like every rule (C04: no setting is locked).",
+   "crosses": "A finding: rule, path, line, severity (info, warning, error, critical: F10), cause, remedy. Open findings are one file, `.se/findings.json` (C41). A push to dev reads only the error and critical findings (F26): the open error findings on the files it changes and every open critical finding, wherever it sits. A push to release reads every warning too (F16). There is no baseline (CR-4). Critical means that SE's own machinery is not in force (F10); every other failure of SE is a warning. SE's own rules: se-001 a check tool did not run (the severity of the strictest rule it serves: a prose tool is a warning while prose rules are warnings); se-002 a stored file without its format line (error, C41); se-003 the op log not written (warning, C06); se-005 a trailer names an unknown step (warning, C42); se-006 SE failed (warning, on the path `se <command>`; the same command working again closes it, C43); se-007 tests did not run (warning, C32); se-008 SE's own machinery is not in force: the installed SE differs from its lockfile, the shell door is not registered or does not answer, or a module's block list is missing or cannot be read (critical, checked at each session start, C25; the same check passing again closes it); se-009 the OS door's suite on an operating system the installed release was not tested on (info when it passes, warning naming each failed case, C44, F40). Each has `rule.<id>.on` and `rule.<id>.level` like every rule (C04: no setting is locked).",
    "errors": [
     "A finding without a remedy -> rejected: \"finding needs a remedy\""
    ],
-   "notes": "E7 and E8 report through E6; they do not write the findings file. Gate 6: severity names are the four of F10; refuse and warn were the names of an action, not of a severity."
+   "notes": "E2, E7 and E8 report through E6; they do not write the findings file. Gate 6: severity names are the four of F10; refuse and warn were the names of an action, not of a severity."
   },
   "C06": {
    "name": "Operation log",
@@ -146,13 +148,12 @@
     "op-log"
    ],
    "uses": [
-    "log(\"cli\", \"se land\", result=\"refused\", findings=1)  ->  one line, ISO 8601 UTC timestamp",
-    "logged(\"se.toml\")  ->  the sha256 of the last write of that path that `se config` logged, or none (E2 reads it for C04; CR-5)"
+    "log(\"cli\", \"se push dev\", result=\"refused\", findings=1)  ->  one line, ISO 8601 UTC timestamp"
    ],
    "crosses": "Append-only lines, written through `files.append` (C36), never rewritten: time, source, operation, result. One file in the project, `.se/op.log` (Q14); the installation stays read-only (C01).",
    "errors": [
     "The log cannot be written -> the operation goes on, and the next `se state` warns \"op-log not written since <time>\"",
-    "The time of the first unwritten line is kept in the se-003 critical finding; the next written line closes it (CR-6)"
+    "The time of the first unwritten line is kept in the se-003 warning finding; the next written line closes it"
    ],
    "notes": "Owner moves from E6 to E9 (5.6 Q14 names E9). E2, E4 and E6 append through log(); nothing else writes it. E2 logs each settings change (F11)."
   },
@@ -198,7 +199,7 @@
    "owner": "E9 Learning",
    "users": [
     "The person",
-    "E8 Land and release"
+    "E8 Push and release"
    ],
    "flows": [
     "raid"
@@ -217,7 +218,7 @@
    "name": "Test results",
    "owner": "E7 Test selection",
    "users": [
-    "E8 Land and release"
+    "E8 Push and release"
    ],
    "flows": [
     "results"
@@ -326,7 +327,7 @@
    "owner": "E6 Checks",
    "users": [
     "E4 Registry and CLI",
-    "E8 Land and release"
+    "E8 Push and release"
    ],
    "flows": [
     "step-output"
@@ -334,7 +335,7 @@
    "uses": [
     "se check ch6/contracts.json  ->  \"2 findings: doc-003 warning (line 4), des-004 error (C12 has no users); remedy: ...\"",
     "se check --changed  ->  checks every file changed since the last checkpoint",
-    "se check --all --release  ->  checks the whole release tree with the project settings and defaults only (E8 at release, Q9)"
+    "se check --all --release  ->  checks the whole release tree with the project settings and defaults only (E8 at a push to release, Q9)"
    ],
    "crosses": "Paths in; findings out (C05). Same input, same findings.",
    "errors": [
@@ -342,8 +343,8 @@
    ]
   },
   "C18": {
-   "name": "Land a change",
-   "owner": "E8 Land and release",
+   "name": "Push to dev",
+   "owner": "E8 Push and release",
    "users": [
     "E4 Registry and CLI",
     "E9 Learning",
@@ -355,18 +356,17 @@
     "overhaul-due"
    ],
    "uses": [
-    "se land  ->  \"landed a1b2c3 on main: checks 0 error, tests 34/34 (selected), no error finding\"",
-    "se land  ->  \"refused: 1 error finding (tst-002 in x/y.py:12); remedy: add a test for f\"",
-    "E9 reads the landing record from the merge commit trailers (`SE-Landing: 41`) and counts: a retro after every 20th landing (F22), an overhaul after every third retro (F25)"
+    "se push dev  ->  \"pushed a1b2c3 to main: checks 0 error, tests 34/34 (selected), no error finding\"",
+    "se push dev  ->  \"refused: 1 error finding (tst-002 in x/y.py:12); remedy: add a test for f\"",
+    "E9 reads the push record from the merge commit trailers (`SE-Push-Dev: 41`) and counts: a retro after every 20th push to dev (F22), an overhaul after every third retro (F25)",
+    "se push dev with uncommitted changes  ->  the committed state is checked and pushed; the answer names the files that stay uncommitted on the branch: \"pushed a1b2c3 to main; 3 files stay uncommitted: x/y.py, ...\""
    ],
-   "crosses": "The request to land the work branch; the answer is the landing (merge commit on the default branch) or the refusal with its findings. The merge commit names each chat setting in force (`SE-Chat-Setting: rule.tst-002.level=warning`), so a landing under a chat setting stays visible in the history (F11). The default branch and its remote come from `git.default_branch()` (C37). A landing checks the committed merged tree and reads only error and critical findings; a missing tool of a warning-level rule does not stop it (CR-4 I-1, CR-5).",
+   "crosses": "The request to push the work branch to the dev branch: the default branch, with its remote, from `git.default_branch()` (C37). The answer is the push (a merge commit on the dev branch) or the refusal with its findings. The merge commit names each chat setting in force (`SE-Chat-Setting: rule.tst-002.level=warning`), so a push under a chat setting stays visible in the history (F11). A push to dev checks and pushes the committed merged tree only, and reads only error and critical findings; a missing tool of a warning-level rule does not stop it (CR-4 I-1). A hand push of the dev branch is an entry of the git module's shell block list (C37).",
    "errors": [
-    "Behind the default branch -> merge locally first, then check the merged tree (K7.4)",
+    "Behind the dev branch -> merge locally first, then check the merged tree (K7.4)",
     "An error or critical finding open -> refused (F26)",
-    "Push with --no-verify -> git skips the pre-push hook, so the hook guard refuses the command before it runs (C29, E6; A8)",
-    "Uncommitted changes to tracked files -> refused before anything moves: \"3 files have uncommitted changes\"; remedy: se checkpoint, or stash them (CR-5)",
-    "The push fails after the local landing -> the landing stands; a warning (C43): \"landed a1b2c3 on main; not pushed: <the remote's reason>\" (CR-5)",
-    "No remote -> the landing stays local and says so (CR-5)"
+    "The push fails after the local merge -> the merge stands; a warning (C43): \"merged a1b2c3 into main; not pushed: <the remote's reason>\"",
+    "No remote -> the merge stays local and says so"
    ],
    "standard": "Git pre-push hook through lefthook 1.x"
   },
@@ -374,8 +374,9 @@
    "name": "Select and run tests",
    "owner": "E7 Test selection",
    "users": [
+    "E2 Session and state",
     "E4 Registry and CLI",
-    "E8 Land and release"
+    "E8 Push and release"
    ],
    "flows": [
     "test-q",
@@ -384,7 +385,8 @@
    "uses": [
     "se test  ->  \"34 selected of 212 (changed: 3 files); 34 passed in 9 s\"",
     "se test --all  ->  every test of every language",
-    "tests_for(changed=[\"x/y.py\"])  ->  [\"tests/test_y.py::test_f\", ...]  (E8 calls this at landing)"
+    "tests_for(changed=[\"x/y.py\"])  ->  [\"tests/test_y.py::test_f\", ...]  (E8 calls this at a push to dev)",
+    "se test --suite os --background  ->  runs the OS door's suite against the real operating system, with no agent turns; the result is the finding se-009 (C05; E2 starts it at session start, F40)"
    ],
    "crosses": "Changed files or a test pattern in; selected tests and their results out (C10).",
    "errors": [
@@ -416,7 +418,7 @@
    "standard": "Harness subagents: Claude Code agent files, Copilot custom agents (both written by APM)"
   },
   "C21": {
-   "name": "Install, upgrade and remove (person)",
+   "name": "Set up SE: install, upgrade, repair and remove (person)",
    "owner": "E1 Installer",
    "users": [
     "The person"
@@ -429,13 +431,18 @@
     "uninstall-cmd"
    ],
    "uses": [
-    "One line from the README per operating system  ->  \"SE 7.2.0 installed for claude, copilot. Start a session and ask: what next?\"",
-    "se upgrade  ->  \"2 upgrades: SE 7.2.0 -> 7.3.0, Vale 3.9 -> 3.10. Go on? [y/N]\"",
-    "RUNME --remove vale  ->  \"removed vale; used by: E6 Checks (prose rules now report a critical finding)\"",
-    "RUNME --uninstall  ->  \"removed every SE component; left: RUNME and folders in use; your project files are unchanged\"",
+    "One line from the README per operating system (it runs `RUNME setup install`)  ->  \"SE 7.2.0 installed for claude, copilot. Start a session and ask: what next?\"",
+    "RUNME setup upgrade  ->  \"2 upgrades: SE 7.2.0 -> 7.3.0, Vale 3.9 -> 3.10. Go on? [y/N]\"; the files and the lockfile are written together (C01)",
+    "RUNME setup list  ->  each installed component with its version, and the pending upgrades",
+    "RUNME setup repair  ->  writes again each installed file that differs from the lockfile; the next session start finds no se-008 (C05)",
+    "RUNME setup install --from <build>  ->  installs a dev build of SE in place of the installed release",
+    "RUNME setup remove vale  ->  \"removed vale; used by: E6 Checks (prose rules now report se-001)\"",
+    "RUNME setup remove --all  ->  \"removed every SE component; left: RUNME and folders in use; your project files are unchanged\"",
+    "Every other RUNME command routes to `se`: `RUNME state` runs `se state`",
+    "At session start the SE agent asks `RUNME setup list` for pending upgrades and shows them",
     "Each long operation prints a progress line at least once a minute (Q15)"
    ],
-   "crosses": "The install line with an optional version; a yes or no; a report (done, or cause and remedy). Removal is the RUNME script's job (Q17): one component, or every component with `--uninstall`. A removal may break a component that used the removed one; SE then names both. The agent never removes a component.",
+   "crosses": "The setup verb (install, remove, list, repair, upgrade) and its arguments; a yes or no; a report (done, or cause and remedy). `RUNME setup` owns the life cycle of SE, outside `se`: it works through APM, uv, and winget or apt (C22, C44) where it can (Q17). `se` installs nothing; a remedy that needs an install names `RUNME setup`. A removal may break a component that used the removed one; SE then names both. The agent never removes a component.",
    "errors": [
     "A source outside the allowlist -> refused: \"not an allowed source: <url>\" (Q7)",
     "No harness found -> \"install Claude Code or Copilot first: <link>\""
@@ -450,7 +457,7 @@
     "se-release"
    ],
    "uses": [
-    "E1 needs only winget (Windows) or apt (Linux); every other source is reached through a tool installed from there (IF2): winget or apt -> Git, uv, Node.js; uv -> APM, contextgit, Vale, lefthook, git-cliff, pytest-testmon (PyPI); npm -> ccusage"
+    "E1 needs only winget (Windows) or apt (Linux), reached through the OS door (C44); every other source is reached through a tool installed from there (IF2): winget or apt -> Git, uv, Node.js; uv -> APM, contextgit, Vale, lefthook, git-cliff, pytest-testmon (PyPI); npm -> ccusage"
    ],
    "crosses": "Packages and tagged SE releases, each pinned by version and SHA-256.",
    "errors": [
@@ -467,11 +474,12 @@
     "harness-entry"
    ],
    "uses": [
-    "apm install  ->  writes .claude/ and .github/ (agents, skills, hooks, MCP)"
+    "RUNME setup install  ->  apm install writes .claude/ and .github/ (agents, skills, hooks with the shell door, MCP)"
    ],
-   "crosses": "The harness files for each target.",
+   "crosses": "The harness files for each target. The hook before a tool call is the shell door (C29).",
    "errors": [
-    "A harness version that does not read a file kind -> warn with the kind and the harness version"
+    "A harness version that does not read a file kind -> warn with the kind and the harness version",
+    "The shell door is not registered -> the critical finding se-008 at the next session start (C25); remedy: RUNME setup repair"
    ],
    "standard": "APM targets `claude` and `copilot` (APM 0.39.4)"
   },
@@ -510,7 +518,9 @@
    ],
    "uses": [
     "The harness calls the session-start hook; SE answers with the mode and the state in at most 5 s, and logs the SE version and the harness name and version (C06)",
-    "`se` cannot run in a hook (missing, crashed, timed out) -> the hook script lets the call pass and prints a critical notice; only the landing and the release refuse while SE is down (fail closed there only)",
+    "`se` cannot run in a hook (missing, crashed, timed out) -> the hook script lets the call pass and prints a critical notice; only a push to dev and a push to release refuse while SE is down (fail closed there only)",
+    "At each session start SE checks its own machinery: the installed SE against its lockfile (C01), the shell door registered and answering (C39), and each module's block list present and readable. A failure is the critical finding se-008 (C05), said first: \"critical: installed SE differs from its lockfile (hooks/pre.sh); remedy: RUNME setup repair\"; the same check passing again closes it",
+    "On an operating system that the installed release was not tested on (C01, C44), the session start starts the OS door's suite in the background (C19) and goes on; the result comes later as the finding se-009 (F40)",
     "In a foreign project the session start says what SE does there: \"foreign project: SE follows the house rules and writes nothing of its own here; se new makes it an SE project\" (UC6, Q3) (CR-9)",
     "At the first start of a chat the harness version may be \"unknown\" (no transcript entry yet); the retro reads the versions from the transcripts (CR-8)"
    ],
@@ -586,7 +596,7 @@
    "standard": "MCP (for `se mcp`)"
   },
   "C29": {
-   "name": "Guard the agent's actions (harness)",
+   "name": "Shell door (harness)",
    "owner": "E6 Checks",
    "users": [],
    "flows": [
@@ -594,24 +604,26 @@
     "agent-notice"
    ],
    "uses": [
-    "Before a tool call: allow, or refuse with the rule and the remedy, in at most 0.2 s",
-    "git push --no-verify  ->  \"refused: --no-verify skips the landing checks (A8); remedy: se land\"",
-    "git -c core.hooksPath=<dir> push  ->  the same refusal: it also skips the pre-push hook (wave 0)",
-    "python tools/gen.py  ->  allowed; op log: \"unguarded: python, the guard cannot see what it writes\"",
-    "go test ./...  ->  as `step.test.manual` sets: allowed with a warning naming `se test`, or refused naming it (F28, F29); the map of replaced commands is data in `checks/` (`go test`, `pytest`, `npx jest` -> `se test`; `git push` to the default branch -> `se land`)",
+    "Before each shell call of the agent: the door adds the chat ID to the call (C39) and applies the shell block lists of all I/O modules (C36 to C40, C44); it allows, warns or refuses with the entry's remedy, in at most 0.2 s. It has no rules of its own",
+    "An entry for a step that a tool replaces follows `step.<id>.manual` (C04): allowed with a warning naming the tool, or refused naming it (F28)",
+    "git push origin main  ->  an entry of the git list (C37): with `step.push-dev.manual` at its default, allowed with the warning \"push to dev by hand; remedy: se push dev\"",
+    "git push --no-verify  ->  \"refused: --no-verify skips the push checks (A8); remedy: se push dev\" (C37)",
+    "Write and Edit calls pass the same door, as a write to their path (the files list, C36)",
+    "python tools/gen.py  ->  allowed; op log: \"unguarded: python, the door cannot see what it writes\"",
     "After a tool call: findings on the changed file, passed to the agent",
-    "Each refusal is logged with its rule, so the retro can count the false ones (C31)",
-    "A tool call the guard does not read (Read, Grep, an MCP tool, a shell line it cannot parse)  ->  allowed and logged \"unguarded: <tool>\", exit 0; never \"not implemented\" (CR-7)",
-    "A write outside the repository  ->  allowed when it is in the harness's own folders (Claude Code: `~/.claude/`) or the temp folder; else refused. In a foreign project, and with no repository, the guard does not fire: every call is allowed and nothing is logged, because SE writes nothing of its own there (UC6, Q3) (CR-9)",
-    "git push to the default branch, and a commit, merge or branch move of it by hand (`git commit` on it, `git merge`, `git branch -f`, `git update-ref`, `git reset`)  ->  as `step.land.manual` sets: allowed with a warning naming `se land`, or refused naming it (F28); only E8 writes the default branch (C02) (CR-10)",
-    "`se hook <event>` in a tool call of the agent  ->  refused: only the harness calls a hook, so the agent cannot pass its own call off as the person's typed command (F12) (CR-10)"
+    "Each refusal and warning is logged with its module and entry, so the retro can count the false ones (C31)",
+    "A tool call the door does not read (Read, Grep, an MCP tool, a shell line it cannot parse)  ->  allowed and logged \"unguarded: <tool>\", exit 0; never \"not implemented\" (CR-7)",
+    "In a foreign project, and with no repository, the door applies no list: every call is allowed and nothing is logged, because SE writes nothing of its own there (UC6, Q3) (CR-9)",
+    "A harness whose hook cannot rewrite a command  ->  the agent has no shell tool; an MCP tool of `se mcp` (C28) runs each command through the same door",
+    "A list starts small; an entry is added when a missed form causes a problem"
    ],
-   "crosses": "The tool call the agent is about to make; allow or refuse, and findings.",
+   "crosses": "The tool call the agent is about to make, with the chat ID added; allow, warn or refuse, and findings.",
    "errors": [
-    "Payload in an unknown dialect -> allow and log \"unknown hook payload\" (a guard that blocks all work is worse)"
+    "Payload in an unknown dialect -> allow and log \"unknown hook payload\" (a door that blocks all work is worse)",
+    "A module's shell block list is missing or cannot be read -> the call is allowed; the critical finding se-008 (C05, C25)"
    ],
-   "standard": "Claude Code PreToolUse and PostToolUse hooks; Copilot preToolUse and postToolUse hooks; the harness OS sandbox settings (K5.21)",
-   "notes": "One adapter per harness dialect over the same checks (Gate 5). Gate 6: a command the guard cannot read is unguarded and logged; in a foreign project the guard does not fire (CR-9); `--no-verify` moved here from C18."
+   "standard": "Claude Code PreToolUse and PostToolUse hooks (to verify: the PreToolUse hook rewrites or blocks a command); Copilot preToolUse and postToolUse hooks; the harness OS sandbox settings (K5.21)",
+   "notes": "One adapter per harness dialect over the same door (Gate 5). The door holds no rules: each I/O module declares a shell block list next to its code block list (F38), and the shell block lists live in the installation (`checks/`, C01). Gate 6: a command the door cannot read is unguarded and logged; in a foreign project the door does not fire (CR-9)."
   },
   "C30": {
    "name": "Trace (person)",
@@ -651,7 +663,7 @@
     "se bench  ->  \"overhead per use (limit): hook <t> s (0.2), checkpoint <t> s (1), Vale <t> s (1), trace <t> s (2)\"; no agent, on each change",
     "se bench --agent  ->  \"reference task with SE: <n> % of the plain agent's time (limit 80 %, Q1)\"; at gates and releases only"
    ],
-   "crosses": "The harness transcripts and usage files in; a retro report, an overhaul list and proposals out; the person's yes in. A retro runs after every `learn.retro_every`-th landing (default 20, F22): it also removes leftover worktrees and branches (C37), runs each RAID condition that has code, names the repayment of each debt, counts the refusals in the op log and samples them for false ones (each false refusal becomes a test), and ends with \"Anything else?\". An overhaul runs after every third retro (F25).",
+   "crosses": "The harness transcripts and usage files in; a retro report, an overhaul list and proposals out; the person's yes in. A retro runs after every `learn.retro_every`-th push to dev (default 20, F22): it also removes leftover worktrees and branches (C37), runs each RAID condition that has code, names the repayment of each debt, counts the refusals in the op log and samples them for false ones (each false refusal becomes a test), and ends with \"Anything else?\". An overhaul runs after every third retro (F25).",
    "errors": [
     "No transcripts found -> the harness module's answer (C39): \"no session log; check the harness log setting\"",
     "A retro reads the transcripts of every chat of the project since the last retro, not only the caller's chat (CR-6)"
@@ -659,8 +671,8 @@
    "standard": "Claude Code transcript JSONL (read by ccusage); Copilot OpenTelemetry file export"
   },
   "C32": {
-   "name": "Release (person, remote)",
-   "owner": "E8 Land and release",
+   "name": "Push to release (person, remote)",
+   "owner": "E8 Push and release",
    "users": [
     "The person"
    ],
@@ -671,12 +683,16 @@
     "tag"
    ],
    "uses": [
-    "se release  ->  \"7.3.0 (minor): 12 landings; passes: all checks; project settings off default: rule.doc-003.on = false (reason ...); chat settings: ignored, checks run again with project settings; landings under chat settings since the last tag: 2; high risks: R8. Tag? [y/N]\""
+    "se push release  ->  \"7.3.0 (minor) on release: 12 pushes to dev; passes: all checks; project settings off default: rule.doc-003.on = false (reason ...); chat settings: ignored, checks run again with project settings; pushes to dev under chat settings since the last tag: 2; high risks: R8; tested on: linux. Push and tag? [y/N]\"",
+    "y  ->  \"pushed release a1b2c3; tagged v7.3.0 on release\"",
+    "The release branch is `release`, or the branch `release.branch` names (C04); at the first release it starts from the dev branch"
    ],
-   "crosses": "The request, the report, the confirmation; a tag whose record lists every project setting that differs from its default (K7.8, Q9). A release runs in its own new chat, started with the release agent (`agents/se-release.md`, E5), so no chat setting exists there; it reads the project layer and the defaults only, and asks E6 to run the checks again on the release tree with those settings, so a rule switched off or lowered in a chat cannot hide a finding (Q9). It lists the landings whose trailers name chat settings.",
+   "crosses": "The request, the report, the confirmation; the release branch pushed and a tag on its tip, whose record lists every project setting that differs from its default (K7.8, Q9) and the operating systems the suites ran on (F40). A push to release merges the committed dev branch into the release branch locally and runs the release suite there (F15). It runs in its own new chat, started with the release agent (`agents/se-release.md`, E5), so no chat setting exists there; it reads the project layer and the defaults only, and asks E6 to run the checks again on the release tree with those settings, so a rule switched off or lowered in a chat cannot hide a finding (Q9). It lists the pushes to dev whose trailers name chat settings. A hand write of the release branch is an entry of the git module's shell block list (C37).",
    "errors": [
-    "An open warning, error or critical finding -> no tag, with the finding (F16)",
-    "Tests did not run (a language with no runner, a runner that failed to start) -> a warning finding se-007 \"tests not run\"; like every warning it stops the tag until fixed or switched off (F16) (CR-7)"
+    "An open warning, error or critical finding -> no push and no tag, with the finding (F16)",
+    "Tests did not run (a language with no runner, a runner that failed to start) -> a warning finding se-007 \"tests not run\"; like every warning it stops the push and the tag until fixed or switched off (F16)",
+    "A merge conflict between the dev and the release branch -> refused before any check runs, with the conflicting paths",
+    "The push of the release branch fails -> no tag; the remote's reason (C43)"
    ],
    "standard": "Semantic Versioning 2.0; Conventional Commits 1.0 through git-cliff"
   },
@@ -752,7 +768,7 @@
     "E5 Delegation",
     "E6 Checks",
     "E7 Test selection",
-    "E8 Land and release",
+    "E8 Push and release",
     "E9 Learning"
    ],
    "flows": [],
@@ -764,7 +780,7 @@
     "files.update(\".se/findings.json\", fn, by=\"E6 Checks\")  ->  read, change and write under a lock; every write is atomic (temp file, then rename), so a reader never sees half a file and parallel hooks lose nothing; files.rel(\"/abs/path\")  ->  the path relative to the repository, or \"outside\" (CR-6)",
     "files.append(\".se/op.log\", line, by=\"E9 Learning\")  ->  one append of one line; never a rewrite (C06; CR-5)",
     "Fake: a map of path to bytes; what a test writes, it reads back",
-    "files.within(path, dirs)  ->  true when the real path lies in one of the folders or the temp folder (the guard, C29) (CR-7)"
+    "files.within(path, dirs)  ->  true when the real path lies in one of the folders or the temp folder (the shell door, C29) (CR-7)"
    ],
    "crosses": "Paths relative to the repository or the installation, and bytes. A write names the element that asks; the module checks the owned paths of 6.2.",
    "errors": [
@@ -773,7 +789,7 @@
     "The installation is read-only for every element but E1 (C01) -> a write there is refused"
    ],
    "standard": "Go `os` and `io/fs`",
-   "notes": "Block list: `os.ReadFile`, `os.WriteFile`, `os.Create`, `os.Open`, `os.OpenFile`, `os.Remove`, `os.RemoveAll`, `os.Rename`, `os.Mkdir`, `os.MkdirAll`, `os.ReadDir`, `os.Stat`, `filepath.Walk`, `filepath.WalkDir`."
+   "notes": "Code block list: `os.ReadFile`, `os.WriteFile`, `os.Create`, `os.Open`, `os.OpenFile`, `os.Remove`, `os.RemoveAll`, `os.Rename`, `os.Mkdir`, `os.MkdirAll`, `os.ReadDir`, `os.Stat`, `filepath.Walk`, `filepath.WalkDir`. Shell block list (C29): a write outside the repository, the harness's own folders (Claude Code: `~/.claude/`) and the temp folder, with links resolved -> refused (Q16); a write to `se.toml` or `.se/sessions/` -> refused, remedy: the person types `/se-config` (F12). Paths, separators, file locks and modes, and line endings come from the OS door (C44)."
   },
   "C37": {
    "name": "Git (I/O)",
@@ -783,7 +799,7 @@
     "E5 Delegation",
     "E6 Checks",
     "E7 Test selection",
-    "E8 Land and release",
+    "E8 Push and release",
     "E9 Learning"
    ],
    "flows": [],
@@ -796,12 +812,13 @@
     "git.commit(message, trailers=[(\"SE-Chat-Setting\", \"a=b\"), (\"SE-Chat-Setting\", \"c=d\")], paths=[\"se.toml\"])  ->  commits only the named paths; trailers are an ordered list, a key may repeat (CR-5)",
     "git.log(...)  ->  each commit with its id, date, author and trailers (CR-5)",
     "git.default_branch()  ->  (\"main\", \"origin\"): `origin/HEAD` when set, else `init.defaultBranch`, else the one of main or master that exists (`init.defaultBranch` counts only when that branch exists); the remote is its upstream remote, else the only remote, else none (CR-5)",
-    "git.merge(ref, message, trailers), git.checkout(branch or id), git.fast_forward(branch, id), git.remotes()  ->  what a landing needs (C18; CR-5)",
+    "git.merge(ref, message, trailers), git.checkout(branch or id), git.fast_forward(branch, id), git.remotes()  ->  what a push to dev or to release needs (C18, C32)",
     "git.new(dir)  ->  a new repository (`se new`); git.commit_empty(message, trailers)  ->  a commit with no change (`se step done`, C42) (CR-6)",
     "git.show(ref, path)  ->  the bytes of a file at a commit (C04: a set starts from HEAD's `se.toml`) (CR-5)",
     "git.untracked()  ->  the untracked paths; the local paths of C41 count as ignored, with or without a `.gitignore`, in `changed`, `untracked` and `commit` (CR-5)",
     "Fake: commits, refs, trailers and a bare remote in memory; a push to the fake remote can be told to fail",
-    "git.files(ref), git.tags(), git.tag(name, message)  ->  what a release needs (C32) (CR-7)"
+    "git.files(ref), git.tags(), git.tag(name, message)  ->  what a push to release needs (C32) (CR-7)",
+    "git.tag_target(name)  ->  the branches that hold the tagged commit (a case checks that a release tag is on the release branch, C32)"
    ],
    "crosses": "Commit messages with trailers, refs, changed paths, worktrees, the remote. The real module drives the `git` program; its suite pushes to a local bare repository, never to a service (kern: a write to a service cannot be tested against it).",
    "errors": [
@@ -810,7 +827,7 @@
     "Not a repository -> \"no git repository here\" (C13 decides what that means)"
    ],
    "standard": "git 2.x command line (porcelain output where it exists)",
-   "notes": "Block list: running `git` through `os/exec` and any Go git library import (`go-git`)."
+   "notes": "Code block list: running `git` through `os/exec` and any Go git library import (`go-git`). Shell block list (C29): `git push` to the dev branch, and a commit, merge or branch move of it by hand (`git commit` on it, `git merge`, `git branch -f`, `git update-ref`, `git reset`) -> as `step.push-dev.manual` sets (default warn), remedy `se push dev` (F28); the same for the release branch -> as `step.push-release.manual` sets (default refuse), remedy `se push release`; `git push --no-verify` and `git -c core.hooksPath=<dir>` -> refused, because they skip the pre-push checks (A8), remedy `se push dev`."
   },
   "C38": {
    "name": "Programs (I/O)",
@@ -819,23 +836,23 @@
     "E1 Installer",
     "E6 Checks",
     "E7 Test selection",
-    "E8 Land and release"
+    "E8 Push and release"
    ],
    "flows": [],
    "uses": [
     "programs.run(\"vale\", [\"--output=JSON\", \"ch6/chapter6.md\"])  ->  exit 0, stdout JSON",
     "programs.run(\"pytest\", [\"--testmon\", \"-q\"])  ->  exit, stdout, stderr",
-    "One adapter per program: apm, winget, apt, vale, contextgit, pytest (testmon), go, jest, lefthook, git-cliff",
+    "One adapter per program: apm, vale, contextgit, pytest (testmon), go, jest, lefthook, git-cliff; the system package manager (winget, apt) is the OS door's (C44), and each program starts through the OS door",
     "Fake: a table of taught commands and their answers; a command nobody taught fails with \"not taught: <command>\"",
     "Each check adapter declares the rules it serves (Vale: the prose rules); a tool that did not run reports se-001 at the strictest level in force of those rules (C05) (CR-7)"
    ],
    "crosses": "A program name, its arguments and input; its exit code and output. The adapter of a program turns its output into SE's types (A9: each test tool has its own selection key).",
    "errors": [
-    "Program missing -> \"vale is not installed; run se install --repair\"",
+    "Program missing -> \"vale is not installed; remedy: RUNME setup repair\"",
     "A program not on the list -> refused: a new program is a new adapter in E10"
    ],
-   "standard": "Go `os/exec`; each program's own command line, at the version in the lock (C01)",
-   "notes": "Block list: `os/exec`, `syscall.Exec`, `os.StartProcess`, and each adapter's program name in a shell line."
+   "standard": "Each program's own command line, at the version in the lock (C01)",
+   "notes": "Code block list: each adapter's program name in a shell line. Shell block list (C29): `go test`, `pytest`, `npx jest` -> as `step.test.manual` sets (default warn), remedy `se test` (F28, F29)."
   },
   "C39": {
    "name": "Harness (I/O)",
@@ -852,8 +869,8 @@
     "harness.answer(Refuse{reason, remedy})  ->  exit 2 and the reason on stderr (Claude Code); the Copilot dialect's deny output",
     "harness.transcript(chat)  ->  the chat's entries (E2 rebuilds a chat file, E9 mines the log)",
     "harness.write_settings(...)  ->  only after the person confirms (E1, Q16)",
-    "harness.caller()  ->  {chat: \"f933..\", by: \"agent\"} for a shell call of the agent, {chat: none, by: \"person\"} otherwise. Claude Code: the SessionStart hook writes `SE_CHAT_ID` to `CLAUDE_ENV_FILE`; Copilot: wave 0 (CR-5)",
-    "harness.set_caller(chat)  ->  at session start, `export SE_CHAT_ID=<chat>` into the file `CLAUDE_ENV_FILE` names; with no such file the session start warns that the agent's calls count as the person's (CR-6)",
+    "harness.caller()  ->  {chat: \"f933..\", by: \"agent\"} for a shell call that carries the chat ID the shell door added (C29), {chat: none, by: \"person\"} for a call without it",
+    "harness.door(event)  ->  the agent's shell command, rewritten so that `se` in it sees the chat ID, or a block where the dialect cannot rewrite (C29)",
     "harness.transcripts(since)  ->  every chat of the project since that time. Claude Code: the folder of the event's `transcript_path`, or the harness project folder of the repository (CR-6)",
     "harness.spawn_depth()  ->  3 (Claude Code `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH`, unset counts as 1; Copilot CLI 4 by default) (CR-5)",
     "Every event carries the working folder of the call (`cwd`) (CR-5)",
@@ -867,7 +884,7 @@
     "No transcript for the chat -> \"no session log; check the harness log setting\" (C31)"
    ],
    "standard": "Claude Code hooks reference; Copilot CLI hooks reference; Claude Code transcript JSONL; Copilot OpenTelemetry file export",
-   "notes": "Block list: reading `os.Stdin` or writing `os.Stdout` and `os.Stderr` in a hook handler outside E10; the harness environment variables (`CLAUDE_*`, `COPILOT_*`)."
+   "notes": "Code block list: reading `os.Stdin` or writing `os.Stdout` and `os.Stderr` in a hook handler outside E10; the harness environment variables (`CLAUDE_*`, `COPILOT_*`). Shell block list (C29): `se hook <event>` in a shell call of the agent -> refused: only the harness calls a hook, so the agent cannot pass its own call off as the person's typed command (F12)."
   },
   "C40": {
    "name": "Clock (I/O)",
@@ -885,7 +902,7 @@
    "crosses": "The current time in UTC.",
    "errors": [],
    "standard": "Go `time`",
-   "notes": "Block list: `time.Now`, `time.Since`, `time.Until`, `time.Sleep`, `time.After`, `time.Tick`, `time.NewTimer`, `time.NewTicker`."
+   "notes": "Code block list: `time.Now`, `time.Since`, `time.Until`, `time.Sleep`, `time.After`, `time.Tick`, `time.NewTimer`, `time.NewTicker`. Shell block list (C29): none."
   },
   "C41": {
    "name": "Stored formats",
@@ -897,14 +914,14 @@
     "E5 Delegation",
     "E6 Checks",
     "E7 Test selection",
-    "E8 Land and release",
+    "E8 Push and release",
     "E9 Learning",
     "The person"
    ],
    "flows": [],
    "uses": [
     "Every file SE writes names its format and version: a TOML key `format = \"settings/1\"`, a JSON field `\"format\": \"findings/1\"`, a Markdown frontmatter line `format: change/1`, or a first line `# format: op-log/1`",
-    "A reader meets a newer major -> refused: \"findings/2 is newer than this SE reads; run RUNME --upgrade\"; an older major -> read as it is, or a named gap (Q6)",
+    "A reader meets a newer major -> refused: \"findings/2 is newer than this SE reads; remedy: RUNME setup upgrade\"; an older major -> read as it is, or a named gap (Q6)",
     "`.gitignore` written by E2 at the project start lists the machine-local files"
    ],
    "crosses": "The table of stored formats: path, owner, committed or local, format name. Committed: `se.toml` (E2, settings/1), `docs/changes/` (E2, change/1), `docs/decisions/` (E3, MADR 4.0, front matter `format: madr/4`), `.se/corrections.toml` (E3, corrections/1), `docs/raid.md` (E9, raid/1), `docs/retros/` (E9, retro/1), `.se/releases/` (E8, release/1), `docs/handover.md` (E2, handover/1: the open step, what was done, what is next, written before a compaction or a clear), `.vale.ini` (E6, Vale's own format, no format line: the prose styles of `styles/`; `se new` writes it, and `se new` in an SE project writes only what is missing) (CR-8), `modules.toml` (E6, modules/1: each module of the project with its folder and its block list, read by the F38 check), `.se/io-suites.toml` (E7, io-suites/1: per I/O module the hash of its code and contract when its suite last passed against the real module), `process/` (E2, process/1, C42), `registry/` (E4, component/1), `apm.yml` and `apm.lock` (E1, APM). Local (ignored by Git): `.se/sessions/` (E2, settings/1), `.se/op.log` (E9, op-log/1), `.se/step.log` (E9, step-log/1), `.se/findings.json` (E6, findings/1), `.se/results/` (E7, results/1), `.se/load-ledger` (E3, ledger/1), `.se/bench/` (E9, bench/1). The person's own files (AGENTS.md, source code) carry no format line.",
@@ -928,12 +945,16 @@
     "gates()  ->  [\"G1\", \"G2\", ...]  (a gate is a step with `gate: true`; its review is the gate review method)",
     "E4 generates the step targets from this model; it holds no copy of the step graph",
     "A project with no `process/model.toml` uses the model of the installation (C01) (CR-5)",
-    "se 6.1  ->  \"up to date\" only when the step's latest checkpoint carries `SE-Inputs: <hash>` equal to the hash of its input names and contents now; a step with no checkpoint, or whose input steps are not done, is never up to date (CR-8)"
+    "state(\"6.1\")  ->  \"green\": the fingerprint of the step's inputs (the hash of their names and contents) equals the `SE-Inputs:` hash of its last checkpoint, and every step it reads from is green",
+    "state(\"6.2\")  ->  \"unknown\": the fingerprint matches, but a step it reads from is not green, so SE cannot tell yet",
+    "state(\"6.3\")  ->  \"out of date\": the fingerprint does not match, or the step has no checkpoint",
+    "A step redone with the same output leaves the fingerprint of the next step unchanged, so the next step is green again: a change ripples only when a step's output changes",
+    "se 6.1  ->  \"up to date\" only when the step is green; \"what next\" proposes the earliest out-of-date step (C03, F7)"
    ],
    "crosses": "One file, `process/model.toml` (process/1): each step with its id, name, inputs (step ids), owned paths, gate flag, repeatable flag, and earlier ids it was renamed from. A step is done when a checkpoint commit with its `SE-Step:` trailer exists and its owned paths existed in that commit (C16).",
    "errors": [
     "A trailer names a step the model does not know -> mapped through `renamed_from`; else a warning finding, and the commit is not counted",
-    "A later step is done while an input is not -> `se state` says \"5.3 done before its input 5.2\"; next is the earliest step not done whose inputs are done",
+    "A later step is done while an input is not -> `se state` says \"5.3 done before its input 5.2\"; next is the earliest out-of-date step",
     "A done step whose owned paths changed after its checkpoint -> open again (rework)",
     "A squash or rebase removed trailers -> state from the trailers that remain; the person can mark a step with `se step done <id> --reason`, which writes an empty checkpoint"
    ],
@@ -949,7 +970,7 @@
     "E5 Delegation",
     "E6 Checks",
     "E7 Test selection",
-    "E8 Land and release",
+    "E8 Push and release",
     "E9 Learning",
     "The person",
     "The agent"
@@ -959,7 +980,7 @@
     "A command that works  ->  its result on stdout, exit 0",
     "A refusal (a rule, a missing input, an unknown name)  ->  stderr \"se: refused: <cause>; remedy: <remedy>\", exit 2; an unknown name lists the closest names and changes nothing",
     "A warning while the command works  ->  the result on stdout; stderr \"se: warning: <cause>; remedy: <remedy>\"; exit 0",
-    "SE failed  ->  stderr \"se: critical: <cause>; remedy: <remedy>\", exit 1, a critical finding (F10)",
+    "SE failed  ->  stderr \"se: failed: <cause>; remedy: <remedy>\", exit 1, the warning finding se-006 (C05)",
     "A cause that comes from another program with several lines (git, a remote)  ->  its first meaningful line only, so the answer stays one line (CR-5)",
     "In a hook: a refusal is exit 2 with the same line on stderr (Claude Code), or the dialect's deny answer with the same text (Copilot); findings after a tool call go to the agent as additional context",
     "The stand-in before the build: \"se: not implemented: <command>\", exit 3 (chapter 7)"
@@ -969,6 +990,33 @@
     "A refusal without a remedy -> a defect: a contract-suite case fails (C9)"
    ],
    "notes": "CR-4 (T-3; Gate 6 point 18). Each contract's errors give the cause; this contract gives the form."
+  },
+  "C44": {
+   "name": "OS (I/O)",
+   "owner": "E10 Outside",
+   "users": [
+    "E1 Installer",
+    "E2 Session and state"
+   ],
+   "flows": [],
+   "uses": [
+    "os.name()  ->  (\"linux\", \"Ubuntu 24.04\") or (\"windows\", \"11 24H2\")",
+    "os.join(\"docs\", \"a.md\"), os.abs(path)  ->  paths with the separator of the system (the files module uses them, C36)",
+    "os.start(program, args, env, dir)  ->  exit, stdout, stderr: a process and its shell (bash on Linux, PowerShell on Windows); the programs module starts each program through it (C38)",
+    "os.env(\"HOME\")  ->  the value, or none",
+    "os.lock(path), os.mode(path, mode)  ->  a file lock, a file mode (C36)",
+    "os.lines(bytes)  ->  the lines, without the line ending of the system",
+    "os.packages.install(\"git\")  ->  through winget (Windows) or apt (Linux) (E1, C22, IF2)",
+    "Fake: an operating system that the test names (linux or windows): its separator, line ending, shell and package manager, and a table of taught programs",
+    "The OS door's contract suite is the only test that depends on the operating system. SE is built and tested on Linux; on an operating system that the installed release was not tested on, the suite runs at session start in the background (C25, F40)"
+   ],
+   "crosses": "Everything that depends on the operating system: paths and separators, starting a process and its shell, environment variables, file locks and modes, line endings, the system package manager (winget or apt). Every other I/O module and every element is OS-neutral and calls the OS door for these.",
+   "errors": [
+    "No winget or apt on the machine -> refused: \"no system package manager found (winget or apt)\" (IF2)",
+    "The package manager fails -> its first meaningful line (C43)"
+   ],
+   "standard": "Go `os`, `os/exec`, `path/filepath`, `runtime`; winget; apt",
+   "notes": "CR-12 M1. Code block list: `os/exec`, `syscall.Exec`, `os.StartProcess`, `os.Getenv`, `os.Setenv`, `os.Environ`, `os.Chmod`, `syscall.Flock`, `runtime.GOOS`, `filepath.Separator`, and the names winget and apt in a shell line. Shell block list (C29): none."
   }
  }
 }
