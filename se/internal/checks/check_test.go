@@ -50,3 +50,27 @@ func TestCheckForms(t *testing.T) {
 		t.Fatalf("an absolute path in the repository: %+v", a)
 	}
 }
+
+// Finding 8 of the wave 3 review (C05: a checker closes its own finding when the cause is gone): `se check --all`
+// closes the findings of a file that is gone and was never committed; another reporter's finding stays.
+func TestCheckAllClosesGoneFiles(t *testing.T) {
+	tree := files.NewFake(files.Rules{Owners: files.Default()})
+	g := git.NewFake(tree)
+	g.Init("main")
+	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\n"))
+	if _, err := g.CommitAll("start", false); err != nil {
+		t.Fatal(err)
+	}
+	_ = tree.Seed(findingsPath, []byte(`{"format": "findings/1", "findings": [`+
+		`{"rule": "des-004", "path": "ch6/contracts.json", "line": 1, "severity": "error", "cause": "c", "remedy": "r"},`+
+		`{"rule": "se-002", "path": "docs/raid.md", "severity": "error", "cause": "c", "remedy": "r"},`+
+		`{"rule": "tst-002", "path": "x/y.py", "severity": "error", "cause": "c", "remedy": "r"}]}`))
+	x := sio.IO{Files: tree, Git: g, Programs: programs.NewFake(), Harness: harness.NewFake(nil), Env: map[string]string{}}
+	if a := Check(x, []string{"--all"}); a.Kind != cli.Done {
+		t.Fatalf("%+v", a)
+	}
+	open, _ := Open(x)
+	if len(open) != 1 || open[0].Path != "x/y.py" {
+		t.Fatalf("open: %+v", open)
+	}
+}

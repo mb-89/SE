@@ -229,3 +229,16 @@ func TestReleaseRefusalChangesNothing(t *testing.T) {
 		t.Fatalf("tags %v", tags)
 	}
 }
+
+// Finding 8 of the wave 3 review: a finding on a file that is gone does not stop the release; it is closed.
+func TestReleaseClosesGoneFindings(t *testing.T) {
+	x, tree, _, _ := releaseWorld(t)
+	_ = tree.Seed(".se/findings.json", []byte(`{"format": "findings/1", "findings": [`+
+		`{"rule": "des-004", "path": "ch6/contracts.json", "line": 1, "severity": "error", "cause": "c", "remedy": "r"}]}`))
+	if a, _ := release(x, "n\n"); a.Kind != cli.Done || a.Result != "no tag" {
+		t.Fatalf("got %+v", a)
+	}
+	if open, _ := checks.Open(x); len(open) != 0 {
+		t.Fatalf("open: %+v", open)
+	}
+}
