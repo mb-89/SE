@@ -96,7 +96,7 @@ func trailers(id, hash string) sio.Trailers {
 
 // onDefault gives the cause of the refusal of an E2 commit that is not on a work branch (C02 error 4): only E8
 // writes the default branch. A commit with no branch checked out, or with no default branch known, is refused as
-// well, as the landing refuses it. The one exception is the first commit of a new project, in a repository with no
+// well, as se push dev refuses it. The one exception is the first commit of a new project, in a repository with no
 // commits; with no repository the commit answers.
 // The fix is the first half of the remedy.
 func onDefault(g sio.Git) (cause, fix string, ok bool) {
@@ -113,7 +113,7 @@ func onDefault(g sio.Git) (cause, fix string, ok bool) {
 	case err != nil:
 		return git.Line(err), "name it with git config init.defaultBranch <branch>", true
 	case cur == def:
-		return def + " is the default branch; only se land writes it", work, true
+		return def + " is the default branch; only se push dev writes it", work, true
 	}
 	return "", "", false
 }
