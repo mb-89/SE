@@ -1394,6 +1394,9 @@
     "se_project": {}
    },
    {
+    "missing": "vale"
+   },
+   {
     "file": {
      "path": "docs/a.md",
      "text": "# A\n\nA short note.\n"
@@ -1418,7 +1421,7 @@
    ]
   },
   "status": "ready",
-  "note": "No setup installs Vale, so the prose tool cannot run (C38.e1, C05 se-001: the severity of the prose rules, warning).",
+  "note": "Vale is missing on the machine (the setup step missing), so the prose tool cannot run (C38.e1, C05 se-001: the severity of the prose rules, warning). Memory only: a real machine may have Vale.",
   "wave": 3
  },
  {
@@ -1860,6 +1863,12 @@
     }
    },
    {
+    "file": {
+     "path": "modules.toml",
+     "text": "format = \"modules/1\"\n\n[[module]]\nname = \"calc\"\nfolder = \"calc\"\n"
+    }
+   },
+   {
     "commit": "feat: calc"
    }
   ],
@@ -1882,7 +1891,7 @@
    ]
   },
   "status": "ready",
-  "note": "Needs the real go program. On the default branch TestEndToEnd fails (no fixed.txt); on the merged release branch it passes.",
+  "note": "Needs the real go program. On the default branch TestEndToEnd fails (no fixed.txt); on the merged release branch it passes. The calc code is a module of the project (modules.toml), so it traces to its module (C30 trc-001, C8).",
   "real_only": true,
   "wave": 3
  },
@@ -1940,6 +1949,12 @@
     }
    },
    {
+    "file": {
+     "path": "modules.toml",
+     "text": "format = \"modules/1\"\n\n[[module]]\nname = \"calc\"\nfolder = \"calc\"\n"
+    }
+   },
+   {
     "commit": "feat: calc"
    }
   ],
@@ -1969,7 +1984,7 @@
    ]
   },
   "status": "ready",
-  "note": "Needs the real go program. C32.u5 is CR-13 part 2 #32.",
+  "note": "Needs the real go program. C32.u5 is CR-13 part 2 #32. The calc code is a module of the project (modules.toml), so it traces to its module (C30 trc-001, C8).",
   "real_only": true,
   "wave": 3
  },
@@ -2016,6 +2031,12 @@
     }
    },
    {
+    "file": {
+     "path": "modules.toml",
+     "text": "format = \"modules/1\"\n\n[[module]]\nname = \"calc\"\nfolder = \"calc\"\n"
+    }
+   },
+   {
     "commit": "feat: calc"
    }
   ],
@@ -2038,7 +2059,7 @@
    ]
   },
   "status": "ready",
-  "note": "Needs the real go program. C32.u4 is CR-13 part 2 #33.",
+  "note": "Needs the real go program. C32.u4 is CR-13 part 2 #33. The calc code is a module of the project (modules.toml), so it traces to its module (C30 trc-001, C8).",
   "real_only": true,
   "wave": 3
  },
@@ -3070,11 +3091,13 @@
    ],
    "remedy": "RUNME setup repair",
    "unchanged": [
-    ".se"
+    ".se",
+    ".fake"
    ]
   },
   "status": "ready",
-  "wave": 3
+  "wave": 3,
+  "note": "The harness fake records its start in .fake/ (the session the install line starts, S1.r2); that is not SE writing the project."
  },
  {
   "id": "F26.vd",

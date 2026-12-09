@@ -105,12 +105,16 @@ func TestConfigCaller(t *testing.T) {
 	}
 }
 
-// C25 use 1: a session start answers the mode and the state, with exit 0 (finding 20: never a hook error).
+// C25 use 1: a session start answers first the line that names SE and its documentation (F2), then the mode and
+// the state, with exit 0 (finding 20: never a hook error).
 func TestStartSaysModeAndState(t *testing.T) {
 	x, tree, _ := project(t, "work")
 	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\n"))
 	a := Start(x, schema, sio.Event{Chat: "c1", Dialect: "claude"})
-	if a.Kind != cli.Done || a.Result != "mode: SE\nno steps done; out of date: kickoff, 6.1-6.3; next: kickoff" || len(a.Warnings) > 0 {
+	if Identity != "SE 7.2.0, a systematic engineering agent. Docs: "+Docs {
+		t.Fatalf("identity %q", Identity)
+	}
+	if a.Kind != cli.Done || a.Result != Identity+"\nmode: SE\nno steps done; out of date: kickoff, 6.1-6.3; next: kickoff" || len(a.Warnings) > 0 {
 		t.Fatalf("got %+v", a)
 	}
 }

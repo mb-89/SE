@@ -12,7 +12,9 @@ import (
 	"se/internal/io/files"
 	"se/internal/io/git"
 	"se/internal/io/harness"
+	"se/internal/io/osdoor"
 	"se/internal/io/programs"
+	"se/internal/io/releases"
 )
 
 func main() {
@@ -31,14 +33,25 @@ func main() {
 
 // modules are the real modules of the repository that holds the folder dir, rooted at its top folder (C13: the
 // marker file is in the repository root, wherever in it se runs); a relative path of the call is dir's.
+// The installed SE is ~/.se (C01).
 func modules(dir string, env map[string]string) sio.IO {
 	top := git.Top(dir)
+	home := env["HOME"]
+	if home == "" {
+		home = env["USERPROFILE"]
+	}
+	install := home + "/.se"
 	return sio.IO{
-		Files:    files.Real{Root: top, Rules: files.Rules{Owners: files.Default(), Temp: os.TempDir()}, Clock: clock.Real{}},
+		Files: files.Real{Root: top, Rules: files.Rules{Owners: files.Default(), Temp: os.TempDir(), Install: install, Home: home},
+			Clock: clock.Real{}},
 		Git:      git.Real{Dir: top},
 		Programs: programs.Real{Dir: top},
 		Harness:  harness.NewReal(top, env),
 		Clock:    clock.Real{},
+		OS:       osdoor.Real{},
+		Releases: releases.Real{},
+		Home:     home,
+		Install:  install,
 		Env:      env,
 		Dir:      dir,
 		At:       func(d string) sio.IO { return modules(d, env) },
