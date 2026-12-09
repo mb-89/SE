@@ -58,6 +58,8 @@ type Case struct {
 	Pass   any      `json:"pass"`
 	// RealOnly: the case needs what only the real world has (the real go program); in memory it is skipped
 	RealOnly bool `json:"real_only"`
+	// MemoryOnly: the case checks a fake itself (C38 untaught program, C40 clock); in real mode it is skipped
+	MemoryOnly bool `json:"memory_only"`
 	// Suite: a suite-only case that is not an agent run, such as a timed test (C6): it runs only in the release
 	// suite (SE_SUITE=1); otherwise it is skipped and listed with the release suite
 	Suite bool              `json:"suite"`
@@ -81,8 +83,18 @@ type Run struct {
 	Allow    []string `json:"allow"` // the tools the agent may use without asking (--allowedTools); none by default
 	// File: an edit between two commands of the steps (the agent or the person changes a file). The path is in the
 	// case folder; {install} is the installed SE (C01), {home} the scratch home
-	File  map[string]any `json:"file"`
-	Steps []Run          `json:"steps"`
+	File map[string]any `json:"file"`
+	// Shell: a command line the person or the harness runs outside se (the installed hook script, a hand git push),
+	// real mode only (the case is real_only). NoSE: se is not on its PATH (SE is down, C25.u2)
+	Shell string `json:"shell"`
+	// Dir: a cmd runs in this folder of the case folder (a project se new made), real mode only (real_only)
+	Dir   string `json:"dir"`
+	NoSE  bool   `json:"no_se"`
+	Steps []Run  `json:"steps"`
+	// Suite and Test: one case of an I/O module's contract suite (suite_test.go): the fake in memory, the real
+	// module in real mode
+	Suite string `json:"suite"`
+	Test  string `json:"test"`
 }
 
 // hasAgent says whether the run or one of its steps is an agent run.
@@ -308,6 +320,9 @@ func TestCases(t *testing.T) {
 			case c.RealOnly && !realMode:
 				l.add(&l.realOnly, c.ID)
 				t.Skip("real-only")
+			case c.MemoryOnly && realMode:
+				l.add(&l.memOnly, c.ID)
+				t.Skip("memory only: the case checks a fake")
 			case run.hasAgent() && !realMode:
 				l.add(&l.realOnly, c.ID)
 				t.Skip("agent run: real mode only")
@@ -419,7 +434,7 @@ func report(t *testing.T, mode string, n int, l *tally, red, wrongMode, suiteOn 
 	}
 	t.Logf("skipped, todo (not written yet): %d %v", len(l.todo), l.todo)
 	t.Logf("skipped, real-mode only: %d %v", len(l.realOnly), l.realOnly)
-	t.Logf("skipped, memory only (a faked operating system or release source): %d %v", len(l.memOnly), l.memOnly)
+	t.Logf("skipped, memory only (a faked operating system or release source, or a fake itself): %d %v", len(l.memOnly), l.memOnly)
 	t.Logf("skipped, release suite (SE_SUITE=1: judged tests, agent runs): %d %v", len(l.suite), l.suite)
 	t.Logf("ran with the default exit 0 (no exit in want): %d", len(l.defaultExit))
 	if wrongMode {
@@ -432,7 +447,7 @@ func report(t *testing.T, mode string, n int, l *tally, red, wrongMode, suiteOn 
 }
 
 // exitKinds are the kinds of run whose exit code a case checks, 0 when its want names none.
-var exitKinds = []string{"cli", "prompt", "hook"}
+var exitKinds = []string{"cli", "prompt", "hook", "suite"}
 
 // defaultExit says whether the case relies on the default exit 0.
 func defaultExit(c Case) bool {
@@ -456,8 +471,10 @@ func cannotFail(c Case, before, after *state, r result, na *int) []string {
 	} else {
 		*na++
 	}
-	if silent(c) {
-		*na++ // the words ask that SE does nothing here: doing nothing is not a wrong answer
+	if silent(c) || c.Kind == "suite" {
+		// the words ask that SE does nothing here: doing nothing is not a wrong answer; a suite case's want is the
+		// suite case's own checks, so only its result (the exit) can be wrong
+		*na++
 	} else if len(check(c, before, before, result{exit: r.exit})) == 0 {
 		out = append(out, "holds when SE does nothing")
 	}
@@ -664,6 +681,12 @@ func fileStep(f map[string]any, install, home string) (p, text string) {
 	return p, fmt.Sprint(f["text"])
 }
 
+// deletes says whether a file step removes its file ("text": null).
+func deletes(f map[string]any) bool {
+	t, ok := f["text"]
+	return ok && t == nil
+}
+
 func strs(v any) []string {
 	switch x := v.(type) {
 	case string:
@@ -731,6 +754,10 @@ func check(c Case, before, after *state, r result) []string {
 			if n, ok := v.(float64); !ok || r.elapsed > time.Duration(n*float64(time.Second)) {
 				fails = append(fails, fmt.Sprintf("took %s, want within %v s", r.elapsed.Round(time.Millisecond), v))
 			}
+		case "stdout_ends":
+			if !strings.HasSuffix(strings.TrimRight(r.stdout, "\n "), fmt.Sprint(v)) {
+				fails = append(fails, fmt.Sprintf("stdout does not end with %q", v))
+			}
 		case "stdout_starts":
 			if !strings.HasPrefix(strings.TrimLeft(r.stdout, "\n"), fmt.Sprint(v)) {
 				fails = append(fails, fmt.Sprintf("stdout does not start with %q (first line %q)", v, strings.SplitN(strings.TrimLeft(r.stdout, "\n"), "\n", 2)[0]))
@@ -789,9 +816,16 @@ func check(c Case, before, after *state, r result) []string {
 					fails = append(fails, "no tag: "+n)
 				case want != nil && want != true:
 					on, _ := want.(map[string]any)
-					r, found := after.find(fmt.Sprint(on["on"]))
-					if !found || !r.ids[got.id] {
-						fails = append(fails, fmt.Sprintf("tag %s is not in the history of %v", n, on["on"]))
+					if b, set := on["on"]; set {
+						r, found := after.find(fmt.Sprint(b))
+						if !found || !r.ids[got.id] {
+							fails = append(fails, fmt.Sprintf("tag %s is not in the history of %v", n, b))
+						}
+					}
+					if b, set := on["not_on"]; set {
+						if r, found := after.find(fmt.Sprint(b)); found && r.ids[got.id] {
+							fails = append(fails, fmt.Sprintf("tag %s is in the history of %v", n, b))
+						}
 					}
 				}
 			}
