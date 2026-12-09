@@ -43,7 +43,7 @@
    ]
   },
   "F7": {
-   "text": "When a person asks what to do next, SE shall propose one next step from the project's state in the process, or say the work is done when nothing is open.",
+   "text": "When a person asks what to do next, SE shall propose the earliest step that is out of date, or say the work is done when every step is green. A step is:\n- green when its inputs are unchanged since its last checkpoint and every step it reads from is green\n- unknown when its inputs are unchanged but a step it reads from is not green\n- out of date when its inputs changed since its last checkpoint, or it has no checkpoint",
    "kind": "Functional, 5a",
    "from": [
     "UC3"
@@ -69,7 +69,7 @@
    ]
   },
   "F10": {
-   "text": "While work goes on in an SE project, SE shall run its monitors in the background, without agent turns of their own, and report each finding to the agent within 1 minute*, with:\n- its severity: info, warning, error, or critical when SE itself failed\n- the action it belongs to\n- a remedy",
+   "text": "While work goes on in an SE project, SE shall run its monitors in the background, without agent turns of their own, and report each finding to the agent within 1 minute*, with:\n- its severity: info, warning, error, or critical when SE's own machinery is not in force\n- the action it belongs to\n- a remedy\nSE's own machinery is not in force when the installed SE differs from its lockfile, its guard of the agent's shell calls is not registered or does not answer, or a module's block list is missing or cannot be read. SE checks this at each session start and reports a critical finding first. Any other failure of SE is a warning.",
    "kind": "Functional, 5a; performance: time behaviour",
    "from": [
     "UC4",
@@ -105,21 +105,21 @@
    ]
   },
   "F15": {
-   "text": "When a person starts a release, SE shall, in the background while work goes on:\n1. run the release suite on the release branch: every suite-only test, and every test without a passing result for its current inputs\n2. run every monitor on it\n3. report each open finding; a failed suite-only test also starts an overhaul (F25)",
+   "text": "When a person starts a release, SE shall, in the background while work goes on:\n1. merge the committed work of the default branch into the release branch on the local machine: the branch `release`, or the branch the project settings name\n2. run the release suite on the release branch: every suite-only test, and every test without a passing result for its current inputs\n3. run every monitor on it\n4. report each open finding; a failed suite-only test also starts an overhaul (F25)",
    "kind": "Functional, 5a",
    "from": [
     "UC7"
    ]
   },
   "F16": {
-   "text": "When a person confirms a release that has no open warning, error or critical finding, SE shall tag it in the project's repository.",
+   "text": "When a person confirms a release that has no open warning, error or critical finding, SE shall push the release branch and tag the release on it.",
    "kind": "Functional, 5a",
    "from": [
     "UC7"
    ]
   },
   "F17": {
-   "text": "When a person runs SE's uninstall command, SE shall remove everything it installed that no other program uses, and deregister itself from every harness.",
+   "text": "When a person removes every component of SE through the RUNME script, SE shall remove everything it installed that no other program uses, and deregister itself from every harness.",
    "kind": "Functional, 8",
    "from": [
     "UC8"
@@ -147,7 +147,7 @@
    ]
   },
   "F22": {
-   "text": "After every 20* landings in a repository, SE shall run a retro that:\n- reports, from the agents' logs and the findings, where the time went, which steps repeated, which release failures the impact check missed, and which rules were switched off\n- lists the RAID entries whose condition came true, running each condition that has code\n- removes leftover branches and pull requests of work that landed or was dropped",
+   "text": "After every 20* pushes to the dev branch (F26) in a repository, SE shall run a retro that:\n- reports, from the agents' logs and the findings, where the time went, which steps repeated, which release failures the impact check missed, and which rules were switched off\n- lists the RAID entries whose condition came true, running each condition that has code\n- removes leftover branches and pull requests of work that was pushed or dropped",
    "kind": "Functional, 6",
    "from": [
     "UC9"
@@ -177,7 +177,7 @@
    ]
   },
   "F26": {
-   "text": "While an error or critical finding is open, SE shall refuse to land work on the project's default branch.",
+   "text": "While an error or critical finding is open, SE shall refuse to push work to the dev branch: the project's default branch.",
    "kind": "Functional, 5a",
    "from": [
     "UC2",
@@ -305,7 +305,7 @@
    ]
   },
   "C7": {
-   "text": "SE shall run every check that gates a landing on the local machine, before the push, and depend on no hosted CI.",
+   "text": "SE shall run every check that gates a push to the dev branch or the release branch on the local machine, before the push, and depend on no hosted CI.",
    "kind": "Constraint, 5a",
    "from": [
     "UC2",
@@ -335,7 +335,7 @@
    ]
   },
   "Q2": {
-   "text": "On the reference machine, SE shall:\n- finish the install line on a clean machine within 5 minutes*\n- answer \"what do we do next?\" within 30 seconds*\n- land a one-file change whose tests pass within 5 minutes* of the agent's request",
+   "text": "On the reference machine, SE shall:\n- finish the install line on a clean machine within 5 minutes*\n- answer \"what do we do next?\" within 30 seconds*\n- push a one-file change whose tests pass to the dev branch within 5 minutes* of the agent's request",
    "kind": "Performance: time behaviour, 4 and 5a",
    "from": [
     "UC1",
@@ -456,14 +456,14 @@
    ]
   },
   "Q17": {
-   "text": "SE shall consist of components that a person can add, remove or reorder without a change to any other component:\n- the RUNME script adds or removes one component, and with its uninstall flag removes every component, leaving only itself and the folders in use\n- when a removed component is missing for another, SE names both",
+   "text": "SE shall consist of components that a person can add, remove or reorder without a change to any other component:\n- the setup command of the RUNME script installs, removes, lists, repairs and upgrades components; with every component removed, only the RUNME script and the folders in use remain\n- SE itself installs nothing; a remedy that needs an install names the setup command\n- when a removed component is missing for another, SE names both",
    "kind": "Maintainability: modularity, 5a",
    "from": [
     "Modularity"
    ]
   },
   "F35": {
-   "text": "SE shall give every setting a default, and use a chat setting over a project setting over the default. Settings are: guidance, tools and rules, each switched on or off; the level of each monitor's finding; values such as counts and budgets.",
+   "text": "SE shall give every setting a default, and use a chat setting over a project setting over the default, each as it is on disk at the time of the read. Settings are: guidance, tools and rules, each switched on or off; the level of each monitor's finding; values such as counts and budgets.",
    "kind": "Functional, 5a",
    "from": [
     "UC5"
@@ -495,6 +495,13 @@
    "kind": "Functional, 5a",
    "from": [
     "R1"
+   ]
+  },
+  "F40": {
+   "text": "When SE starts on an operating system that its installed release was not tested on, SE shall, in the background and without agent turns:\n- run the tests of its parts that depend on the operating system\n- report the result as a finding: info when they pass, a warning naming each failed test when they do not\nIt shall stop no work. Each release shall list the operating systems its tests ran on.",
+   "kind": "Functional, 5a; flexibility: installability",
+   "from": [
+    "UC1"
    ]
   }
  },
