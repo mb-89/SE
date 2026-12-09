@@ -14,13 +14,15 @@ import (
 	"time"
 
 	sio "se/internal/io"
+	"se/internal/io/clock"
 )
 
 // Real is the files module on the disk. Relative paths are under Root, the repository. With Rules.Repo unset, the
-// absolute path of Root is the repository.
+// absolute path of Root is the repository. Clock times the file locks (nil: the system clock).
 type Real struct {
 	Root string
 	Rules
+	Clock sio.Clock
 }
 
 // rules are the rules with the repository's absolute path, comparing real paths.
@@ -75,7 +77,7 @@ func (r Real) In(dir string) (sio.Files, error) {
 	if err != nil {
 		return nil, err
 	}
-	in := Real{Root: r.full(q, a), Rules: r.Rules}
+	in := Real{Root: r.full(q, a), Rules: r.Rules, Clock: r.Clock}
 	in.Repo = ""
 	return in, nil
 }
@@ -143,7 +145,7 @@ func (r Real) Update(p, by string, change func(old []byte) ([]byte, error)) erro
 	if err != nil {
 		return err
 	}
-	unlock, err := lock(full)
+	unlock, err := r.lock(full)
 	if err != nil {
 		return err
 	}
@@ -163,36 +165,97 @@ func (r Real) Update(p, by string, change func(old []byte) ([]byte, error)) erro
 }
 
 // The lock of a file: a lock file in the system temp folder, named by the hash of the file's path, so the
-// repository holds no lock file. A lock older than staleLock was left by a stopped process.
+// repository holds no lock file. A lock older than staleLock was left by a stopped process. Every wait and every
+// age goes by the module's clock (C40).
 const (
 	lockWait  = 30 * time.Second
 	staleLock = 10 * time.Second
 )
 
-func lock(full string) (unlock func(), err error) {
+// lock takes the file's lock. The lock file holds the name of the temp file it was linked from, its holder's
+// token: unlock removes the lock only while it is still its holder's. A stale lock is removed only by the holder
+// of a second lock file (".break"), who looks again first, so two waiters cannot both remove locks and both hold one.
+func (r Real) lock(full string) (unlock func(), err error) {
 	abs, err := filepath.Abs(full)
 	if err != nil {
 		return nil, err
 	}
 	h := sha256.Sum256([]byte(abs))
 	l := filepath.Join(os.TempDir(), "se-lock-"+hex.EncodeToString(h[:12]))
-	for end := time.Now().Add(lockWait); ; {
-		f, err := os.OpenFile(l, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	c := r.clock()
+	for end := c.Now().Add(lockWait); ; {
+		token, err := take(l)
 		if err == nil {
-			return func() { _ = os.Remove(l) }, f.Close()
+			return func() {
+				if b, err := os.ReadFile(l); err == nil && string(b) == token {
+					_ = os.Remove(l)
+				}
+			}, nil
 		}
 		if !errors.Is(err, os.ErrExist) {
 			return nil, err
 		}
-		if time.Now().After(end) {
+		if c.Now().After(end) {
 			return nil, fmt.Errorf("%s: locked for %v by another se (lock file %s)", full, lockWait, l)
 		}
-		if st, err := os.Stat(l); err == nil && time.Since(st.ModTime()) > staleLock {
-			_ = os.Remove(l)
+		if r.stale(l) {
+			r.breakLock(l)
 		} else {
-			time.Sleep(2 * time.Millisecond)
+			c.Sleep(2 * time.Millisecond)
 		}
 	}
+}
+
+// take makes the lock file l with a new token, or fails with os.ErrExist when it is there.
+func take(l string) (string, error) {
+	t, err := os.CreateTemp(filepath.Dir(l), filepath.Base(l)+".tmp-*")
+	if err != nil {
+		return "", err
+	}
+	defer os.Remove(t.Name())
+	token := filepath.Base(t.Name())
+	_, err = t.WriteString(token)
+	if err = errors.Join(err, t.Close()); err != nil {
+		return "", err
+	}
+	if err := os.Link(t.Name(), l); err != nil {
+		if _, serr := os.Lstat(l); serr == nil {
+			return "", os.ErrExist
+		}
+		return "", err
+	}
+	return token, nil
+}
+
+// stale says whether the lock file l is older than staleLock by the clock.
+func (r Real) stale(l string) bool {
+	st, err := os.Stat(l)
+	return err == nil && r.clock().Now().Sub(st.ModTime()) > staleLock
+}
+
+// breakLock removes the stale lock l under the second lock l.break; a break lock that is stale itself is removed.
+func (r Real) breakLock(l string) {
+	b := l + ".break"
+	f, err := os.OpenFile(b, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	if err != nil {
+		if r.stale(b) {
+			_ = os.Remove(b)
+		}
+		return
+	}
+	_ = f.Close()
+	if r.stale(l) {
+		_ = os.Remove(l)
+	}
+	_ = os.Remove(b)
+}
+
+// clock gives the module's clock: the system clock unless the module names one.
+func (r Real) clock() sio.Clock {
+	if r.Clock == nil {
+		return clock.Real{}
+	}
+	return r.Clock
 }
 
 // Append opens the file for appending only (O_APPEND) and writes the line with its line break in one write, so
