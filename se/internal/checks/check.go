@@ -288,6 +288,13 @@ func valeRemedy(x sio.IO, p string, err error) string {
 	if !exists(x.Files, ValeConfig) {
 		return "se new (it writes the missing " + ValeConfig + ")"
 	}
+	if b, _ := x.Files.Read(ValeConfig); strings.Contains(string(b), ".vale/styles") { // SE's settings name SE's style
+		for p := range valeStyle() {
+			if !exists(x.Files, p) {
+				return "se new (it writes SE's missing Vale style)"
+			}
+		}
+	}
 	return "fix " + ValeConfig + " as Vale says, then se check " + p
 }
 
@@ -346,14 +353,14 @@ const FailRule = "se-006"
 // levels gives the default levels of the rules (C04); fileRules holds the checks built so far. E6 declares SE's own
 // rules too (C05, CR-6 E3): se-001 a check tool did not run (the strictest rule it serves: Vale serves the prose
 // rules, warnings for now, F32: toolLevel); se-002 a stored file without its format line (C41); se-003 the op log not written
-// (C06); se-005 a
-// trailer names an unknown step (C42); se-006 SE failed (C43 use 4); se-007 tests did not run (C32 error 2, E7
-// reports it). A person's level replaces the reporter's severity.
+// (C06); se-005 a trailer names an unknown step (C42); se-006 SE failed (C43 use 4); se-007 tests did not run (C32
+// error 2, E7 reports it); se-008 SE's own machinery not in force (C25); se-009 the OS door's suite (C44). No rule is
+// locked (C04): each has rule.<id>.on and .level. A person's level replaces the reporter's severity.
 func levels() map[string]string {
 	return map[string]string{"des-004": "error", "doc-001": "warning", "doc-003": "warning", "tpl-001": "warning",
 		"trc-001": "warning", "mod-001": "error", "tst-002": "error", "tst-003": "error",
 		"se-001": "warning", "se-002": "error", "se-003": "warning", "se-005": "warning",
-		"se-006": "warning", "se-007": "warning"}
+		"se-006": "warning", "se-007": "warning", "se-008": "critical", "se-009": "warning", "tst-001": "error"}
 }
 
 // level gives the severity of the rule id in force (C04), and false when the rule is off. reported is the

@@ -134,6 +134,33 @@ func TestValeRemedy(t *testing.T) {
 			t.Errorf("%s %v on %q: %s, want %s", c.name, c.params, c.match, got, c.want)
 		}
 	}
+	// SE's sentence rule matches the sentence's first word: the remedy names the sentence, not the word (review r2 #16).
+	if got := (alert{Check: "SE.Sentences", Match: "We"}).remedy(); got != "split this sentence into shorter ones" {
+		t.Errorf("SE.Sentences: %s", got)
+	}
+}
+
+// Review r2 #16: SE's .vale.ini names SE's style; with the style gone, se new writes it again.
+func TestValeStyleMissing(t *testing.T) {
+	stderr := `{"Code":"E100","Text":"E100 [NewE201] Runtime error\n\nThe path '/w/.vale/styles' does not exist.\n\nExecution stopped with code 1."}`
+	x, tree := valeWorld(t, "", sio.Result{Exit: 2, Stderr: stderr})
+	if _, err := Start(x.Files); err != nil {
+		t.Fatal(err)
+	}
+	tree.Delete(".vale/styles/SE/Words.yml")
+	if a := Check(x, []string{"docs/a.md"}); !strings.HasSuffix(a.Result, "remedy: se new (it writes SE's missing Vale style)") {
+		t.Fatalf("%+v", a)
+	}
+}
+
+// Review r2 #9 (C04: no setting is locked): each of SE's rules has rule.<id>.on and rule.<id>.level.
+func TestEveryRuleHasSettings(t *testing.T) {
+	s := Settings()
+	for _, id := range []string{"tst-001", "tst-002", "tst-003", "mod-001", "trc-001", "se-008", "se-009"} {
+		if _, ok := s["rule."+id+".on"]; !ok {
+			t.Errorf("no rule.%s.on", id)
+		}
+	}
 }
 
 // Finding 7 of the wave 4 review (C29 use 6, E6, F32): after a Write or an Edit of a prose file, Vale runs on it and
