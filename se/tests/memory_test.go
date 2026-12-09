@@ -14,6 +14,7 @@ import (
 	"se/internal/io/files"
 	"se/internal/io/git"
 	"se/internal/io/harness"
+	"se/internal/io/osdoor"
 	"se/internal/io/programs"
 	"se/internal/runme"
 )
@@ -33,7 +34,7 @@ type memory struct {
 	harness *harness.Fake
 	clock   *clock.Fake
 	// os and releases are what the case names for the OS door's fake (C44) and the fake release source (C22):
-	// kept for those fakes; none is built yet.
+	// the OS door's fake is built from them for each call (door); the release source's fake is not built yet.
 	os          string
 	osFail      []string
 	osInstalled map[string]any
@@ -71,7 +72,29 @@ func (m *memory) io(c *Case, vars map[string]string) sio.IO {
 	for k, v := range vars {
 		env[k] = v
 	}
-	return sio.IO{Files: m.files, Git: m.git, Programs: m.progs, Harness: m.harness, Clock: m.clock, Env: env}
+	return sio.IO{Files: m.files, Git: m.git, Programs: m.progs, Harness: m.harness, Clock: m.clock, OS: m.door(), Env: env}
+}
+
+// door is the OS door's fake the case names in its os step (C44 use 8); with none, the fake plays Linux.
+func (m *memory) door() *osdoor.Fake {
+	name := m.os
+	if name == "" {
+		name = "linux"
+	}
+	d := osdoor.NewFake(name)
+	d.Fail, d.NoManager = m.osFail, m.osManager == "none"
+	for k, v := range m.osInstalled {
+		d.Installed[k] = fmt.Sprint(v)
+	}
+	for k, v := range m.osTakes {
+		if n, ok := v.(float64); ok {
+			d.Takes[k] = int(n)
+		}
+	}
+	for k, v := range m.osFailOut {
+		d.FailOut[k] = v
+	}
+	return d
 }
 
 func (m *memory) setup(c *Case, step string, v any) error {

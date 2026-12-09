@@ -12,6 +12,7 @@ import (
 	"se/internal/io/files"
 	"se/internal/io/git"
 	"se/internal/io/harness"
+	"se/internal/io/osdoor"
 	"se/internal/io/programs"
 )
 
@@ -39,6 +40,7 @@ func modules(dir string, env map[string]string) sio.IO {
 		Programs: programs.Real{Dir: top},
 		Harness:  harness.NewReal(top, env),
 		Clock:    clock.Real{},
+		OS:       osdoor.Real{},
 		Env:      env,
 		Dir:      dir,
 		At:       func(d string) sio.IO { return modules(d, env) },

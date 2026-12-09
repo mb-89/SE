@@ -15,10 +15,11 @@
 - E7 `testsel.OSSuite` / call `E7.os_suite {tested_on}` gives se-009: info on a pass, a warning naming the failed
   cases. E1 `install.TestedOn()` gives ["linux"]. E2 `state.Start` calls `E7.os_suite` through `x.Calls` (testsel
   imports state, so no direct call) when `x.OS` names a system not in TestedOn; the finding goes in the answer.
-- `sio.IO` has the field `OS`. Not wired (outside this item's paths): `cmd/se` main must set `OS: osdoor.Real{}`,
-  `internal/app` must register `"E7.os_suite": testsel.OSSuiteCall`, and `tests/memory_test.go` must hand
-  `osdoor.NewFake(m.os)` with `Fail = m.osFail` when a case has an os step. With these three, F40.vb/vc/ve/vf and
-  S1.r4/r4b pass (checked locally); S1.r4c passes now. F40.vd waits for `se push release` (i1-push).
+- `sio.IO.OS` is wired (with the integrator's leave): `cmd/se` main and real mode hand `osdoor.Real{}`; memory mode
+  hands `memory.door()`, the fake of the case's os step (fail, fail output, installed, `manager: none`, takes),
+  Linux when the case has none. `internal/app` registers `E7.os_suite`. F40.vb/vc/ve/vf and S1.r4/r4b/r4c pass.
+  F40.vd fails until `se push release` says "tested on: <x.OS.Name()>" (i1-push).
 - Open: the suite runs inside the session start, not in the background (no background run exists yet, C19
-  `se test --suite os --background` is a command of E4/E7). On a real untested system the install (u7) can take
+  `se test --suite os --background` is a command of E4/E7); move it to the programs module's background start once
+  i5-checks lands one. On a real untested system the install (u7) can take
   longer than the 5 s of C25. TestedOn is a constant until the installed release records its systems (C01 use 4).
