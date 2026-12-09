@@ -72,9 +72,9 @@ func handoverBody(st Status) string {
 	}
 	done := "none"
 	if len(st.Done) > 0 {
-		done = st.ranges()
+		done = st.ranges(st.Done)
 	}
-	next := "done (no step is ready)"
+	next := "none, the work is done"
 	if st.Next != nil {
 		next = st.Next.Label()
 	}
