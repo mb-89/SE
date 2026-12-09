@@ -72,14 +72,14 @@ func TestRaid(t *testing.T) {
 func TestBench(t *testing.T) {
 	x, tree := project()
 	c := x.Clock.(*clock.Fake)
-	reference := func() uint64 { c.Advance(time.Second); return 0 } // the reference task takes 1 s: times double
+	c.SetReference(time.Second) // the reference task takes 1 s: times double
 	uses := []Use{
 		{Name: "hook", Limit: 0.2, Run: func(sio.IO) error { c.Advance(50 * time.Millisecond); return nil }},
 		{Name: "checkpoint", Limit: 1, Run: BenchCommit},
 		{Name: "Vale", Limit: 1, Run: func(sio.IO) error { c.Advance(time.Second); return nil }},
 		{Name: "trace", Limit: 2},
 	}
-	a := Bench(x, nil, true, reference, uses)
+	a := Bench(x, nil, true, uses)
 	if a.Kind != cli.Done || !strings.HasPrefix(a.Result,
 		"overhead per use (limit): hook 0.10 s (0.2), checkpoint 0.00 s (1), Vale 2.00 s (1), trace not timed (2)\n") {
 		t.Fatalf("%+v", a)
@@ -94,13 +94,13 @@ func TestBench(t *testing.T) {
 	if n, _ := tree.Read(benchRepo + "/learn/bench.txt"); string(n) != "1\n" {
 		t.Errorf("scratch commit: %q", n)
 	}
-	if a := Bench(x, nil, true, reference, uses[1:2]); a.Kind != cli.Done || len(a.Warnings) != 0 {
+	if a := Bench(x, nil, true, uses[1:2]); a.Kind != cli.Done || len(a.Warnings) != 0 {
 		t.Errorf("second run: %+v", a)
 	}
-	if a := Bench(x, []string{"--agent"}, true, reference, uses); a.Kind != cli.NotBuilt {
+	if a := Bench(x, []string{"--agent"}, true, uses); a.Kind != cli.NotBuilt {
 		t.Errorf("--agent: %+v", a)
 	}
-	if a := Bench(x, nil, false, reference, uses); a.Kind != cli.Refusal {
+	if a := Bench(x, nil, false, uses); a.Kind != cli.Refusal {
 		t.Errorf("foreign project: %+v", a)
 	}
 }

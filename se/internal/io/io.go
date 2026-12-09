@@ -181,8 +181,15 @@ type Harness interface {
 	Version(chat, at string) string
 }
 
-// Clock (C40).
-type Clock interface{ Now() time.Time }
+// Clock (C40). Every wait and every timing of SE goes through it, so a test with the fake never waits.
+type Clock interface {
+	Now() time.Time
+	// Sleep waits d (the fake: moves its time by d at once).
+	Sleep(d time.Duration)
+	// Reference runs the reference task of the bench (C31 use 3, CR-4: fixed work for the processor, about 2 s on a
+	// normal machine) and gives the time it took (the fake: does no work, moves its time by a set time).
+	Reference() time.Duration
+}
 
 // IO is what `se` main hands each element: the real modules in use, the fakes in a test.
 type IO struct {

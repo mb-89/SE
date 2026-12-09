@@ -31,10 +31,10 @@ type Use struct {
 }
 
 // Bench is `se bench` (C31 use 3, Q1): the overhead per use, without an agent. It runs the reference task, then
-// each use once, timed by the clock (C40), and gives each time on the reference task's scale: "overhead per use
+// each use once, all timed by the clock (C40), and gives each time on the reference task's scale: "overhead per use
 // (limit): hook 0.01 s (0.2), ...". A use over its limit, or not timed, is a warning. The run is kept in
 // .se/bench/ (bench/1), for the retro. `se bench --agent` (C31 use 4) is not built yet. Only in an SE project.
-func Bench(x sio.IO, args []string, project bool, reference func() uint64, uses []Use) cli.Answer {
+func Bench(x sio.IO, args []string, project bool, uses []Use) cli.Answer {
 	switch {
 	case len(args) == 1 && args[0] == "--agent":
 		return cli.Stub
@@ -47,7 +47,7 @@ func Bench(x sio.IO, args []string, project bool, reference func() uint64, uses 
 	if err := x.Files.Write(BenchSample, []byte("# Sample\n\nThe bench checks this file as a changed file.\n"), owner); err != nil {
 		return cli.Fail("cannot write "+BenchSample+" ("+err.Error()+")", "check "+benchDir+", then se bench again")
 	}
-	ref := seconds(x, func() { reference() })
+	ref := x.Clock.Reference().Seconds()
 	scale := 1.0
 	if ref > 0 {
 		scale = referenceTime / ref
@@ -110,16 +110,6 @@ func seconds(x sio.IO, f func()) float64 {
 	t := x.Clock.Now()
 	f()
 	return x.Clock.Now().Sub(t).Seconds()
-}
-
-// Reference is the reference task of the bench: fixed work for the processor (a chain of FNV-1a steps), about
-// 2 s on a normal machine.
-func Reference() uint64 {
-	h := uint64(14695981039346656037)
-	for i := range uint64(2_000_000_000) {
-		h = (h ^ i) * 1099511628211
-	}
-	return h
 }
 
 // BenchCommit is the checkpoint use of the bench: one commit of one changed file with the trailers of a
