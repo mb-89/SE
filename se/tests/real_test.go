@@ -307,6 +307,8 @@ func (w *realWorld) run(t *testing.T, c *Case, r Run) result {
 	case r.Hook != "":
 		args, stdin := hookStdin(t, c, r, w.dir)
 		return w.se(c, "harness", stdin, args)
+	case r.Suite != "":
+		return runSuite(r.Suite, r.Test, true)
 	case r.Call != "":
 		v, err := app.Call(w.io(c, r.by()), r.Call, r.Args)
 		return result{value: v, err: err}
@@ -355,7 +357,7 @@ func (w *realWorld) run(t *testing.T, c *Case, r Run) result {
 		}
 		return result{}
 	}
-	t.Fatalf("run has no cmd, prompt, hook, call, agent, file or steps")
+	t.Fatalf("run has no cmd, prompt, hook, call, suite, agent, file, shell or steps")
 	return result{}
 }
 

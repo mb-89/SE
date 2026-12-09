@@ -1,6 +1,7 @@
-// Package io holds the contracts of SE's I/O modules (E10, C36 to C40): the only code that reaches the outside world
-// (C8). Each contract is a Go interface. Each module is one package below this one (files, git, programs, harness,
-// clock) with the real module and its fake side by side, and one contract suite run against both (C9).
+// Package io holds the contracts of SE's I/O modules (E10, C36 to C40, C44): the only code that reaches the outside
+// world (C8). Each contract is a Go interface. Each module is one package below this one (files, git, programs,
+// harness, clock, osdoor) with the real module and its fake side by side, and one contract suite run against both
+// (C9).
 package io
 
 import (
@@ -198,6 +199,28 @@ type Clock interface {
 	// Reference runs the reference task of the bench (C31 use 3, CR-4: fixed work for the processor, about 2 s on a
 	// normal machine) and gives the time it took (the fake: does no work, moves its time by a set time).
 	Reference() time.Duration
+}
+
+// OS (C44): the OS door. Everything that depends on the operating system: paths and separators, starting a process
+// and its shell, environment variables, file locks and modes, line endings, the system package manager. Every other
+// module and every element is OS-neutral and calls the OS door for these (CR-12 M1).
+type OS interface {
+	// Name gives the operating system and its version: ("linux", "Ubuntu 24.04") or ("windows", "11 24H2").
+	Name() (name, version string, err error)
+	// Join joins path parts with the separator of the system; Abs gives the absolute path.
+	Join(parts ...string) (string, error)
+	Abs(p string) (string, error)
+	// Start runs a program with its arguments, variables and folder, through the shell of the system.
+	Start(program string, args []string, env map[string]string, dir string) (Result, error)
+	// Env gives the value of a variable; ok is false when it is not set.
+	Env(key string) (value string, ok bool, err error)
+	// Lock takes a file lock on the path until unlock is called; Mode sets the file mode of the path.
+	Lock(path string) (unlock func(), err error)
+	Mode(path string, mode uint32) error
+	// Lines splits text into lines, without the line ending of the system.
+	Lines(b []byte) ([]string, error)
+	// Install installs a package through the system package manager (winget on Windows, apt on Linux).
+	Install(pkg string) error
 }
 
 // IO is what `se` main hands each element: the real modules in use, the fakes in a test.
