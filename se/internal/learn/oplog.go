@@ -30,7 +30,7 @@ var flat = strings.NewReplacer("\t", `\t`, "\n", `\n`, "\r", `\r`)
 // log; a new log starts with its format line. E2, E4 and E6 log through Log; nothing else writes the log. The
 // caller goes on when Log fails, and reports the finding Log gives: the warning se-003 (C05) with the time
 // of the first line not written, which the next `se state` shows (C06 error 1). The next line written gives the
-// finding that closes it, after a gap line that names it: the log cannot confirm a write made in the gap (Confirms).
+// finding that closes it, after a gap line that names it.
 func Log(x sio.IO, source, operation, result string, details ...string) ([]api.Finding, error) {
 	now := x.Clock.Now().UTC().Format(time.RFC3339)
 	gaps := unwritten(x)
@@ -77,17 +77,6 @@ func unwritten(x sio.IO) []string {
 		out = append(out, f.Cause)
 	}
 	return out
-}
-
-// Confirms says whether the log confirms that data is the file p as `se config` last wrote it (C04). gap says that
-// it cannot tell: lines were not written since that write (C06 error 1), so the se-003 finding is open or a gap
-// line follows it.
-func Confirms(x sio.IO, p string, data []byte) (ok, gap bool) {
-	h, gap, err := last(x, p)
-	if h == SHA256(data) {
-		return true, false
-	}
-	return false, gap || err != nil || len(unwritten(x)) > 0
 }
 
 // logLines gives the lines of the log; none when there is no log. A log in a newer major format is refused

@@ -79,6 +79,8 @@ func (a alert) remedy() string {
 	}
 	s := fmt.Sprintf("rewrite %q", a.Match)
 	switch {
+	case a.Check == "SE.Sentences": // an occurrence rule matches the sentence's first word, not the sentence
+		s = "split this sentence into shorter ones"
 	case len(fix) > 0:
 		s = fmt.Sprintf("replace %q with %q", a.Match, fix[0])
 		for _, f := range fix[1:] {

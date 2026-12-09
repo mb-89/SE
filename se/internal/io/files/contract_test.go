@@ -52,12 +52,12 @@ func suite(t *testing.T, make func(t *testing.T) (sio.Files, Rules), link func(t
 	})
 	t.Run("append: one line per append, never a rewrite (C36 use 4)", func(t *testing.T) {
 		f, _ := make(t)
-		for _, l := range []string{"# format: op-log/1", "2026-12-08T19:27:20Z\tcli\tse land\tok"} {
+		for _, l := range []string{"# format: op-log/1", "2026-12-08T19:27:20Z\tcli\tse push dev\tok"} {
 			if err := f.Append(".se/op.log", l, "E9 Learning"); err != nil {
 				t.Fatal(err)
 			}
 		}
-		want := "# format: op-log/1\n2026-12-08T19:27:20Z\tcli\tse land\tok\n"
+		want := "# format: op-log/1\n2026-12-08T19:27:20Z\tcli\tse push dev\tok\n"
 		if b, err := f.Read(".se/op.log"); err != nil || string(b) != want {
 			t.Fatalf("%q %v", b, err)
 		}

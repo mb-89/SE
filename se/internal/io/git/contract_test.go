@@ -395,12 +395,12 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		if b, err := r.g.Branch(); err == nil {
 			t.Fatalf("detached HEAD on branch %q", b)
 		}
-		id, conflicts, err := r.g.Merge("work", "land work", sio.Trailers{{Key: "SE-Landing", Value: "1"}})
+		id, conflicts, err := r.g.Merge("work", "push work to dev", sio.Trailers{{Key: "SE-Push-Dev", Value: "1"}})
 		if err != nil || len(conflicts) != 0 || id == "" {
 			t.Fatalf("%q %v %v", id, conflicts, err)
 		}
 		l, err = r.g.Log("HEAD")
-		if err != nil || len(l) != 5 || l[0].ID != id || l[0].Message != "land work\n\nSE-Landing: 1" || l[0].Trailers.Get("SE-Landing") != "1" {
+		if err != nil || len(l) != 5 || l[0].ID != id || l[0].Message != "push work to dev\n\nSE-Push-Dev: 1" || l[0].Trailers.Get("SE-Push-Dev") != "1" {
 			t.Fatalf("%+v %v", l, err)
 		}
 		if ch, err := r.g.Changed("work"); err != nil || len(ch) != 1 || ch[0] != "m.md" {

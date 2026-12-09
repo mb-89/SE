@@ -1,5 +1,6 @@
 // Command blockscan: the bootstrap F38 check for the chapter 8 build (E6 replaces it). It reads the block lists of
-// the I/O contracts (C36 to C40, the "Block list:" line of their notes in ch6/contracts.json) and reports each use of
+// the I/O contracts (C36 to C40 and C44, the "Code block list:" of their notes in ch6/contracts.json, up to the
+// "Shell block list") and reports each use of
 // a blocked import or call in a Go file outside the module that owns it.
 // Usage: blockscan CONTRACTS.json SE-ROOT     Exit 1 when there is a finding.
 package main
@@ -18,10 +19,11 @@ import (
 	"strings"
 )
 
-var folder = map[string]string{"C36": "internal/io/files", "C37": "internal/io/git", "C38": "internal/io/programs", "C39": "internal/io/harness", "C40": "internal/io/clock"}
+var folder = map[string]string{"C36": "internal/io/files", "C37": "internal/io/git", "C38": "internal/io/programs", "C39": "internal/io/harness", "C40": "internal/io/clock", "C44": "internal/io/osdoor"}
 
-// Exempt: the composition root builds the real modules; real mode and its harness stand-in are the integration test.
-var exempt = []string{"cmd/se/", "tests/real_test.go", "tests/fake/"}
+// Exempt: the composition roots build the real modules (cmd/se, and cmd/runme, the setup program); the test runner
+// (tests/) drives the real world in real mode.
+var exempt = []string{"cmd/se/", "cmd/runme/", "tests/"}
 
 func main() {
 	var doc struct {
@@ -38,11 +40,16 @@ func main() {
 	tick := regexp.MustCompile("`([^`]+)`")
 	for c, dir := range folder {
 		n := doc.Contracts[c].Notes
-		i := strings.Index(n, "Block list:")
+		i := strings.Index(n, "Code block list:")
 		if i < 0 {
-			continue
+			fmt.Fprintf(os.Stderr, "%s: no Code block list in its notes\n", c)
+			os.Exit(2)
 		}
-		for _, m := range tick.FindAllStringSubmatch(n[i:], -1) {
+		list := n[i:]
+		if j := strings.Index(list, "Shell block list"); j >= 0 {
+			list = list[:j]
+		}
+		for _, m := range tick.FindAllStringSubmatch(list, -1) {
 			e := m[1]
 			if strings.Contains(e, "/") || strings.Contains(e, ".") || strings.HasPrefix(e, "go-") {
 				owners[e] = append(owners[e], dir)
@@ -50,6 +57,10 @@ func main() {
 		}
 	}
 	root := os.Args[2]
+	if st, err := os.Stat(root); err != nil || !st.IsDir() {
+		fmt.Fprintf(os.Stderr, "%s: not a folder\n", root)
+		os.Exit(2)
+	}
 	var finds []string
 	allowed := func(rel, entry string) bool {
 		// E10 is one element: its I/O modules may use each other's entries (the harness module reads transcripts).
@@ -67,8 +78,11 @@ func main() {
 		}
 		return false
 	}
-	_ = filepath.Walk(root, func(p string, info os.FileInfo, err error) error {
-		if err != nil || info.IsDir() || !strings.HasSuffix(p, ".go") {
+	walkErr := filepath.Walk(root, func(p string, info os.FileInfo, err error) error {
+		if err != nil {
+			return err
+		}
+		if info.IsDir() || !strings.HasSuffix(p, ".go") {
 			return nil
 		}
 		rel, _ := filepath.Rel(root, p)
@@ -115,6 +129,10 @@ func main() {
 		})
 		return nil
 	})
+	if walkErr != nil {
+		fmt.Fprintln(os.Stderr, walkErr)
+		os.Exit(2)
+	}
 	sort.Strings(finds)
 	for _, x := range finds {
 		fmt.Println(x)
