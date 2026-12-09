@@ -17,5 +17,5 @@
   `Git.Commit` cannot add a new file under `.se/` when the C41 exclude pathspecs are given; "tested on" needs the
   OS door in `sio.IO`), Q9.v (the shell door does not yet give the agent's call its chat), F15.vh (E9 overhaul),
   F26.vc (RUNME).
-- Next worker: E9 `learn.RetroDue` still counts `SE-Landing` (i4). Pushes with uncommitted changes (C18 use 4: needs a temp worktree in the git port) are not built; uncommitted
-  tracked changes are still refused. `cmd/se` TestNoGlobalState now allows `var _ T = ...` (interface checks).
+- Next worker: E9 `learn.RetroDue` still counts `SE-Landing` (i4). Pushes with uncommitted changes (C18 use 4: needs a
+  temp worktree in the git port) are not built; uncommitted tracked changes are still refused.
