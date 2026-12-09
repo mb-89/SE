@@ -15,17 +15,21 @@ import (
 const unknownRule = "se-005"
 
 // Status is the project state (C03): read from the `SE-Step:` trailers of HEAD's history (DEC3) and the process
-// model (C42). There is no state file.
+// model (C42). There is no state file. Each step is green, unknown or out of date (C42); a repeatable step is
+// listed only when green.
 type Status struct {
-	Model   []Step
-	Done    []string            // steps done, in model order
-	Open    []string            // steps with changed owned files after their checkpoint, in model order
-	Changed map[string][]string // the changed owned files of each open step
-	Inputs  map[string]string   // the SE-Inputs trailer of each step's latest checkpoint (C42)
-	Early   []string            // "5.3 done before its input 5.2"
-	Next    *Step               // nil: nothing is ready
-	Local   string              // "not pushed: ..." when the branch is not on its remote (C26 error 1)
-	Found   []api.Finding       // the finding of the unknown steps, to keep or to close (C42 error 1)
+	Model     []Step
+	Done      []string // steps with a checkpoint, in model order
+	Green     []string // in model order
+	OutOfDate []string
+	Unknown   []string
+	Open      []string            // steps with changed owned files after their checkpoint, in model order
+	Changed   map[string][]string // the changed owned files of each open step
+	Inputs    map[string]string   // the SE-Inputs trailer of each step's latest checkpoint (C42)
+	Early     []string            // "5.3 done before its input 5.2"
+	Next      *Step               // the earliest out-of-date step; nil: the work is done
+	Local     string              // "not pushed: ..." when the branch is not on its remote (C26 error 1)
+	Found     []api.Finding       // the finding of the unknown steps, to keep or to close (C42 error 1)
 }
 
 // ReadStatus reads the project state. A foreign project has no state: SE starts from nothing there (F13). A trailer
@@ -38,8 +42,7 @@ func ReadStatus(x sio.IO) (Status, error) {
 	}
 	st := Status{Model: model, Changed: map[string][]string{}, Inputs: map[string]string{}}
 	if Mode(x) != "SE" {
-		st.next(map[string]bool{})
-		return st, nil
+		return st, st.states(x.Files, map[string]bool{})
 	}
 	ids := map[string]string{} // trailer value -> step id
 	steps := map[string]Step{}
@@ -111,10 +114,46 @@ func ReadStatus(x sio.IO) (Status, error) {
 			}
 		}
 	}
-	st.next(done)
 	st.Local = unpushed(x.Git, log)
 	st.Found = []api.Finding{unknownFinding(unknown)}
-	return st, nil
+	return st, st.states(x.Files, done)
+}
+
+// states sets the state of each step (C42) and the next step, the earliest out-of-date one (C03, F7). A step is
+// out of date when it is not done, its output changed after its checkpoint, or the hash of its inputs differs from
+// its checkpoint's SE-Inputs (a step with no inputs has nothing to compare); else unknown when a step it reads from is not green; else green. A repeatable step
+// never blocks the order: it counts as green for the steps that read it, and is never proposed.
+func (st *Status) states(f sio.Files, done map[string]bool) error {
+	green := map[string]bool{}
+	for i, s := range st.Model {
+		_, hash, err := Inputs(f, st.Model, s)
+		if err != nil {
+			return err
+		}
+		switch {
+		case !done[s.ID] || len(st.Changed[s.ID]) > 0 || len(s.Inputs) > 0 && st.Inputs[s.ID] != hash:
+			if !s.Repeatable {
+				st.OutOfDate = append(st.OutOfDate, s.ID)
+				if st.Next == nil {
+					st.Next = &st.Model[i]
+				}
+			}
+		case slices.ContainsFunc(s.Inputs, func(in string) bool { return !green[in] && !repeatable(st.Model, in) }):
+			if !s.Repeatable {
+				st.Unknown = append(st.Unknown, s.ID)
+			}
+		default:
+			green[s.ID] = true
+			st.Green = append(st.Green, s.ID)
+		}
+	}
+	return nil
+}
+
+// repeatable says whether the step id is repeatable.
+func repeatable(model []Step, id string) bool {
+	i := slices.IndexFunc(model, func(s Step) bool { return s.ID == id })
+	return i >= 0 && model[i].Repeatable
 }
 
 // holds says whether the commit log[0] holds an owned path of the step (C42: a checkpoint counts when its owned
@@ -160,43 +199,12 @@ func unpushed(g sio.Git, log []sio.Commit) string {
 
 // ready says whether the input step in is done; a repeatable step never blocks the order.
 func ready(model []Step, done map[string]bool, in string) bool {
-	i := slices.IndexFunc(model, func(s Step) bool { return s.ID == in })
-	return done[in] || i >= 0 && model[i].Repeatable
+	return done[in] || repeatable(model, in)
 }
 
-// Waiting gives the input steps of s that are not done; a repeatable step never waits.
-func (st Status) Waiting(s Step) []string {
-	done := map[string]bool{}
-	for _, id := range st.Done {
-		done[id] = true
-	}
-	var out []string
-	for _, in := range s.Inputs {
-		if !ready(st.Model, done, in) {
-			out = append(out, in)
-		}
-	}
-	return out
-}
-
-// UpToDate says whether step s is up to date (C42 use 5, CR-8 H1): its latest checkpoint carries SE-Inputs equal
-// to hash, the hash of its inputs now, and its input steps are done. A step with no checkpoint never is.
-func (st Status) UpToDate(s Step, hash string) bool {
-	return hash != "" && st.Inputs[s.ID] == hash && len(st.Waiting(s)) == 0
-}
-
-// next sets the next step: the earliest step not done whose inputs are done. A repeatable step is never proposed.
-func (st *Status) next(done map[string]bool) {
-	st.Next = nil
-	for i, s := range st.Model {
-		if done[s.ID] || s.Repeatable {
-			continue
-		}
-		if !slices.ContainsFunc(s.Inputs, func(in string) bool { return !ready(st.Model, done, in) }) {
-			st.Next = &st.Model[i]
-			return
-		}
-	}
+// Is says whether the step id is in the state ("green", "unknown" or "out of date").
+func (st Status) Is(id, state string) bool {
+	return slices.Contains(map[string][]string{"green": st.Green, "unknown": st.Unknown, "out of date": st.OutOfDate}[state], id)
 }
 
 // unknownFinding is the one warning finding that names the unknown steps, or with none the one that closes it (C05).
@@ -210,17 +218,26 @@ func unknownFinding(unknown []string) api.Finding {
 		Remedy: "add each id to renamed_from of its step in " + modelPath + ", or mark the step with se step done <id> --reason <why>"}
 }
 
-// Lines gives the state as text: "done: kickoff, 6.1-6.3; open: 6.4; next: 6.4 Interfaces", then the steps done
-// before an input, then the changed files of each open step (the resume point after a crash).
+// Lines gives the state as text (C03): "green: 4.1-4.4, 6.1; out of date: 6.2; unknown: 6.3; open: 6.2; next: 6.2
+// Designs", then the steps done before an input, then the changed files of each open step (the resume point after
+// a crash).
 func (st Status) Lines() []string {
-	parts := []string{"no steps done"}
-	if len(st.Done) > 0 {
-		parts[0] = "done: " + st.ranges()
+	var parts []string
+	if len(st.Done) == 0 {
+		parts = append(parts, "no steps done")
+	}
+	for _, p := range []struct {
+		name string
+		ids  []string
+	}{{"green", st.Green}, {"out of date", st.OutOfDate}, {"unknown", st.Unknown}} {
+		if len(p.ids) > 0 {
+			parts = append(parts, p.name+": "+st.ranges(p.ids))
+		}
 	}
 	if len(st.Open) > 0 {
 		parts = append(parts, "open: "+strings.Join(st.Open, ", "))
 	}
-	next := "next: done (no step is ready)"
+	next := "next: none, the work is done"
 	if st.Next != nil {
 		next = "next: " + st.Next.Label()
 	}
@@ -234,9 +251,9 @@ func (st Status) Lines() []string {
 	return lines
 }
 
-// ranges joins the done steps; a run of two or more steps next to each other in the model, in one chapter (the id
+// ranges joins the steps ids; a run of two or more steps next to each other in the model, in one chapter (the id
 // before its last "."), is shown as "first-last".
-func (st Status) ranges() string {
+func (st Status) ranges(ids []string) string {
 	chapter := func(id string) string {
 		if i := strings.LastIndex(id, "."); i > 0 {
 			return id[:i]
@@ -246,12 +263,12 @@ func (st Status) ranges() string {
 	var out []string
 	for i := 0; i < len(st.Model); {
 		s := st.Model[i]
-		if !slices.Contains(st.Done, s.ID) {
+		if !slices.Contains(ids, s.ID) {
 			i++
 			continue
 		}
 		j := i
-		for j+1 < len(st.Model) && slices.Contains(st.Done, st.Model[j+1].ID) && chapter(s.ID) != "" &&
+		for j+1 < len(st.Model) && slices.Contains(ids, st.Model[j+1].ID) && chapter(s.ID) != "" &&
 			chapter(st.Model[j+1].ID) == chapter(s.ID) {
 			j++
 		}
@@ -278,11 +295,11 @@ func State(x sio.IO, args []string, failures []cli.Note) cli.Answer {
 	var a cli.Answer
 	if len(args) == 1 {
 		// one open step is a string, more than one a list (C03, CR-6 E8)
-		v := map[string]any{"done": st.Done, "open": strings.Join(st.Open, ""), "next": "", "se_version": Version}
+		v := map[string]any{"done": st.Green, "open": strings.Join(st.Open, ""), "next": "", "se_version": Version}
 		if len(st.Open) > 1 {
 			v["open"] = st.Open
 		}
-		if st.Done == nil {
+		if st.Green == nil {
 			v["done"] = []string{}
 		}
 		if st.Next != nil {

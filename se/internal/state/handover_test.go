@@ -68,7 +68,7 @@ func TestStartPassesTheHandoverOn(t *testing.T) {
 	}
 	_ = tree.Seed(handoverPath, []byte("Next: 6.1.\n"))
 	a = Start(x, schema, sio.Event{Chat: "c1", Dialect: "claude"})
-	if a.Kind != cli.Done || strings.Contains(a.Result, "6.1") || !slices.ContainsFunc(a.Warnings, func(n cli.Note) bool {
+	if a.Kind != cli.Done || strings.Contains(a.Result, "Next: 6.1") || !slices.ContainsFunc(a.Warnings, func(n cli.Note) bool {
 		return strings.Contains(n.Cause, "cannot read the last handover") && strings.Contains(n.Cause, "no format line")
 	}) {
 		t.Fatalf("no format line: %+v", a)

@@ -131,7 +131,7 @@ func Guard(x sio.IO, ev sio.Event) cli.Answer {
 	op := strings.TrimSuffix(ev.Name+": "+command+cmp.Or(file, text("file_path")), ": ")
 	var settings state.Layers
 	refuse := func(r refusal) cli.Answer {
-		found, _ := learn.Log(x, "hook", op, "refused", append([]string{"rule=" + r.rule}, settings.Logs()...)...)
+		found, _ := learn.Log(x, "hook", op, "refused", "rule="+r.rule)
 		a := cli.Refuse(r.cause, r.remedy).Report(found...).Report(settings.Found()...)
 		a.Logged = true
 		return a
