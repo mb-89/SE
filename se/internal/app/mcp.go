@@ -31,7 +31,7 @@ type rpcError struct {
 
 // mcp is `se mcp` (C28 use 3): the tools of the registry as an MCP server on stdin and stdout (MCP stdio
 // transport: one JSON-RPC 2.0 message per line). It answers initialize, ping, tools/list and tools/call; a call
-// runs the command as `se <tool> <args>` does and gives its output. It ends when stdin ends.
+// runs the command as the agent's `se <tool> <args>` does (C28 use 4) and gives its output. It ends when stdin ends.
 func mcp(x sio.IO, args []string, t cli.Term) cli.Answer {
 	if len(args) > 0 {
 		return cli.Refuse("se mcp takes no arguments", "se mcp, started by the harness as an MCP server")
@@ -128,7 +128,9 @@ func serve(x sio.IO, m rpc) (any, *rpcError) {
 			return nil, &rpcError{-32602, "unknown tool " + p.Name + "; closest: " + strings.Join(cli.Closest(p.Name, mcpTools()), ", ")}
 		}
 		var stdout, stderr bytes.Buffer
-		code := Run(append([]string{p.Name}, p.Arguments.Args...), nil, &stdout, &stderr, x)
+		agent := x
+		agent.Harness = agentHarness{x.Harness}
+		code := Run(append([]string{p.Name}, p.Arguments.Args...), nil, &stdout, &stderr, agent)
 		text := strings.TrimRight(stdout.String()+stderr.String(), "\n")
 		return map[string]any{
 			"content": []map[string]any{{"type": "text", "text": text}},
@@ -136,6 +138,17 @@ func serve(x sio.IO, m rpc) (any, *rpcError) {
 		}, nil
 	}
 	return nil, &rpcError{-32601, "method not found: " + m.Method}
+}
+
+// agentHarness names the agent as the caller of every tools/call (C28 use 4, CR-7 G1): the harness starts
+// `se mcp`, so its environment names no chat, but only the agent calls its tools. The agent's limits hold there
+// too (C04 error 2).
+type agentHarness struct{ sio.Harness }
+
+func (h agentHarness) Caller(env map[string]string) sio.Caller {
+	c := h.Harness.Caller(env)
+	c.By = "agent"
+	return c
 }
 
 // mcpTools are the tools `se mcp` serves: the commands that are built, but mcp itself.

@@ -381,3 +381,26 @@
 - Next worker: set `real_only` on C19.u1, C19.u2 and E8.b3. `se bench --agent` and the retro's proposals, cleanup,
   overhaul and report are wave 4/5. The MCP server has no resources or prompts, and a call gets no stdin (a
   question such as release's Tag? reads no answer, so it is no).
+
+## fix-G (wave 4: review w3 findings 1, 2, 3, 4; CR-7 G1, G4, G7)
+- Built: `se mcp` runs every tools/call with `agentHarness` (app/mcp.go): the caller is the agent, so `se config
+  set` there is refused as C04 error 2 (1, G1). E6 Vale adapter (checks/vale.go): `vale --output=JSON <file>` through
+  the programs module; exit 0 or 1 -> each alert of the path map is a finding of the prose rule doc-003 at its level
+  in force (warning now), line, cause "<Check>: <Message>", remedy from Suggestions or the action (replace, remove,
+  else rewrite), with Vale's link; exit 2 (its JSON error on stderr), unreadable output or missing -> se-001 at the
+  strictest level of the rules the adapter serves (`served`, G7). Vale that did not run leaves the open prose findings
+  of the file as they are (C32.e1); a deleted Markdown file drops its findings. The landing now runs the same per-path
+  checks (`checks.Paths`), so a prose rule raised to error stops a landing (2). E7 `All` gives se-007 warnings ("tests
+  not run: ...", on the language's first file) for a language with no runner and for a runner that did not run; the
+  release closes the open se-007 and applies the new ones before it reads the open findings; the record says "tests
+  not run: rust" and no "release suite" for them (3, G4). C36: the files module compares real paths: an absolute path
+  and the repository, installation and temp roots are resolved through symbolic links (real: `filepath.EvalSymlinks`
+  of the longest existing part, dangling links followed; fake: `Fake.Link`); suite case in fake and SE_REAL=1 (4).
+- Counts: memory 161/6/8 -> 163/4/8; real 164/6/5 -> 166/4/5 (pass/fail/skip). C28.u4 and C32.e2 green in both
+  modes; none lost. Still red: C02.u3, C09.e2, C29.u9, C39.u11 (other wave 4 items).
+- Next worker: a Write or Edit inside the repository that is not a settings file still answers "not implemented"
+  (exit 3) in the guard: finding 13 (fix-H, G2). A Vale run replaces every open doc-003 finding of the file, also one
+  another reporter gave (findings do not name their reporter). The memory world teaches no `vale`: its "not taught"
+  is a Vale that did not run (se-001 warning), as on a machine without Vale. `se test --all` names the languages that
+  did not run as warnings only; se-007 is kept by the release. The MCP caller has no chat (the harness gives the
+  server none), so a tools/call reads no chat layer.

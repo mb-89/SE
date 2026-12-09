@@ -80,7 +80,10 @@ func benchUses() []learn.Use {
 			return err
 		}},
 		{Name: "checkpoint", Limit: 1, Run: learn.BenchCommit},
-		{Name: "Vale", Limit: 1, Run: func(x sio.IO) error { return checks.Vale(x, learn.BenchSample) }},
+		{Name: "Vale", Limit: 1, Run: func(x sio.IO) error {
+			_, err := checks.Vale(x, learn.BenchSample)
+			return err
+		}},
 		{Name: "trace", Limit: 2}, // the trace check is not built yet
 	}
 }

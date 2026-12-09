@@ -12,9 +12,14 @@ import (
 	"strings"
 	"time"
 
+	"se/internal/api"
 	"se/internal/cli"
 	sio "se/internal/io"
 )
+
+// NotRunRule is SE's rule of tests that did not run in the release suite (C05, C32 error 2): a warning, so it stops
+// the tag until the tests run or the person switches it off (F16).
+const NotRunRule = "se-007"
 
 // languages maps a file extension to its language.
 func languages() map[string]string {
@@ -57,13 +62,20 @@ func adapters() map[string]adapter {
 }
 
 // Outcome is one run of tests: the results kept for the tree (C10), the tests known, what did not run, and the
-// time it took.
+// time it took. In the release suite, NotRun names the languages whose tests did not run and Found holds a finding
+// se-007 for each.
 type Outcome struct {
 	Results
-	Total int
-	Notes []cli.Note
-	Took  time.Duration
+	Total  int
+	Notes  []cli.Note
+	Took   time.Duration
+	NotRun []string
+	Found  []api.Finding
+	failed []skip // the languages whose tool did not run
 }
+
+// skip is a language whose tests did not run, and why.
+type skip struct{ lang, cause, remedy string }
 
 // Select runs the tests that the changed files affect (C19 tests_for, F29), the changes being against the commit
 // base, and keeps the results for the tree (C10). A language with no selector affects none of its tests: a note
@@ -79,12 +91,22 @@ func Select(x sio.IO, base string, changed []string, tree string) (Outcome, erro
 }
 
 // All runs every test of every language of the files (the release suite, F15) and keeps the results for the tree.
-// A language SE has no runner for is named in a note: its tests do not run.
+// The tests of a language SE has no runner for, or whose runner did not run, did not run: a note, and a finding
+// se-007 on the language's first file (C32 error 2).
 func All(x sio.IO, files []string, tree string) (Outcome, error) {
 	langs, none := split(files)
 	o, err := run(x, langs, selection{all: true}, tree)
+	var skipped []skip
 	for _, l := range none {
 		o.Notes = append(o.Notes, cli.Note{Cause: "no test runner for " + l + ": its tests did not run", Remedy: "run them by hand"})
+		off := "/se-config set rule." + NotRunRule + ".on false --project --reason <why>"
+		skipped = append(skipped, skip{l, "SE has no test runner for " + l, "run the " + l + " tests by hand, then type " + off})
+	}
+	for _, s := range append(skipped, o.failed...) {
+		i := slices.IndexFunc(files, func(p string) bool { return language(p) == s.lang })
+		o.NotRun = append(o.NotRun, s.lang)
+		o.Found = append(o.Found, api.Finding{Rule: NotRunRule, Path: files[i], Severity: "warning",
+			Cause: "tests not run: " + s.cause, Remedy: s.remedy})
 	}
 	return o, err
 }
@@ -121,6 +143,7 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 		case err != nil:
 			o.Notes = append(o.Notes, cli.Note{Cause: l + " tests did not run (" + err.Error() + ")",
 				Remedy: "se install --repair, then se test"})
+			o.failed = append(o.failed, skip{l, err.Error(), "se install --repair"})
 			continue
 		}
 		o.Total += r.total

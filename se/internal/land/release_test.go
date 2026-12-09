@@ -157,3 +157,51 @@ func TestLastTag(t *testing.T) {
 		t.Fatalf("%s %v", last, since)
 	}
 }
+
+// Finding 3 of the wave 3 review (C32 error 2, CR-7 G4): tests that did not run (a language with no runner, a
+// runner that did not start) give the warning se-007, which stops the tag until fixed or switched off; the tag
+// record then does not name a release suite for them.
+func TestReleaseTestsNotRun(t *testing.T) {
+	x, tree, g, p := releaseWorld(t)
+	commit(t, tree, g, "src/lib.rs", "feat: add")
+	a, out := release(x, "y\n")
+	if a.Kind != cli.Refusal || out != "" || !strings.HasPrefix(a.Note.Cause,
+		"no tag: 1 open finding: se-007 warning in src/lib.rs (tests not run: SE has no test runner for rust)") {
+		t.Fatalf("no runner: %+v %q", a, out)
+	}
+	p.Missing("go")
+	commit(t, tree, g, "main.go", "feat: main")
+	if a, _ = release(x, "y\n"); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "2 open findings") ||
+		!strings.Contains(a.Note.Cause, "se-007 warning in main.go (tests not run: go is not installed; run se install --repair)") {
+		t.Fatalf("runner missing: %+v", a)
+	}
+	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\nrule.se-007.on = false\n"))
+	if _, err := g.Commit("setting", sio.Trailers{{Key: "SE-Setting", Value: "rule.se-007.on=false"}, {Key: "SE-Reason", Value: "ran by hand"}}, []string{"se.toml"}); err != nil {
+		t.Fatal(err)
+	}
+	a, out = release(x, "y\n")
+	if a.Result != "tagged v0.1.0; no remote: the tag stays local" || strings.Contains(out, "release suite") ||
+		!strings.Contains(out, "passes: all checks; tests not run: rust, go;") || len(a.Warnings) != 2 {
+		t.Fatalf("switched off: %+v\n%q", a, out)
+	}
+	if open, _ := checks.Open(x); len(open) != 0 {
+		t.Fatalf("open: %+v", open)
+	}
+}
+
+// Finding 2 of the wave 3 review (C32, F16): a project with prose releases: Vale's alerts are open warnings that
+// give no tag; with none, it tags.
+func TestReleaseProse(t *testing.T) {
+	x, tree, g, p := releaseWorld(t)
+	commit(t, tree, g, "README.md", "docs: readme")
+	p.Teach("vale --output=JSON README.md", sio.Result{Exit: 1, Stdout: `{"README.md": [{"Check": "Vale.Spelling", ` +
+		`"Message": "Did you really mean 'readme'?", "Match": "readme", "Line": 1}]}`})
+	if a, _ := release(x, "y\n"); a.Kind != cli.Refusal ||
+		a.Note.Cause != "no tag: 1 open finding: doc-003 warning in README.md:1 (Vale.Spelling: Did you really mean 'readme'?)" {
+		t.Fatalf("alert: %+v", a)
+	}
+	p.Teach("vale --output=JSON README.md", sio.Result{Stdout: "{}\n"})
+	if a, _ := release(x, "y\n"); a.Result != "tagged v0.1.0; no remote: the tag stays local" {
+		t.Fatalf("clean: %+v", a)
+	}
+}

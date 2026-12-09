@@ -20,14 +20,40 @@ type Real struct {
 	Rules
 }
 
-// rules are the rules with the repository's absolute path.
+// rules are the rules with the repository's absolute path, comparing real paths.
 func (r Real) rules() Rules {
 	if r.Repo == "" {
 		if abs, err := filepath.Abs(r.Root); err == nil {
 			r.Repo = filepath.ToSlash(abs)
 		}
 	}
+	r.Rules.real = realPath
 	return r.Rules
+}
+
+// realPath gives the absolute path p with its symbolic links resolved: the longest part of it that exists is
+// resolved, and the rest (a file not written yet) is added as it is. A link to a target that does not exist yet
+// leads there all the same (up to 40 such links, as the disk allows).
+func realPath(p string) string {
+	dir, rest := filepath.FromSlash(p), ""
+	for links := 0; ; {
+		if d, err := filepath.EvalSymlinks(dir); err == nil {
+			return filepath.ToSlash(filepath.Join(d, rest))
+		}
+		if to, err := os.Readlink(dir); err == nil && links < 40 {
+			if !filepath.IsAbs(to) {
+				to = filepath.Join(filepath.Dir(dir), to)
+			}
+			dir, links = filepath.Join(to, rest), links+1
+			rest = ""
+			continue
+		}
+		up := filepath.Dir(dir)
+		if up == dir {
+			return p
+		}
+		dir, rest = up, filepath.Join(filepath.Base(dir), rest)
+	}
 }
 
 func (r Real) full(q string, a area) string {

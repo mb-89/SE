@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -13,8 +14,9 @@ import (
 )
 
 // The contract suite of C36: one set of cases, run against the fake always and against the real module when
-// SE_REAL=1 (C9). make returns a new empty module and the rules it was built with.
-func suite(t *testing.T, make func(t *testing.T) (sio.Files, Rules)) {
+// SE_REAL=1 (C9). make returns a new empty module and the rules it was built with; link makes the absolute path
+// link a symbolic link to the absolute path target, as the world does.
+func suite(t *testing.T, make func(t *testing.T) (sio.Files, Rules), link func(t *testing.T, f sio.Files, link, target string)) {
 	t.Run("write then read", func(t *testing.T) {
 		f, _ := make(t)
 		if err := f.Write(".se/findings.json", []byte(`[]`), "E6 Checks"); err != nil {
@@ -163,6 +165,31 @@ func suite(t *testing.T, make func(t *testing.T) (sio.Files, Rules)) {
 			}
 		}
 	})
+	t.Run("symbolic links: the real paths are compared (finding 4 of the wave 3 review)", func(t *testing.T) {
+		f, r := make(t)
+		if err := f.Write("se.toml", []byte("s"), "E2 Session and state"); err != nil {
+			t.Fatal(err)
+		}
+		// The event's folder names the repository through a link (macOS /tmp and /var, a linked home folder).
+		via := path.Dir(r.Repo) + "/via"
+		link(t, f, via, r.Repo)
+		for p, want := range map[string]string{via + "/notes/new.md": "notes/new.md", via: ".", via + "/se.toml": "se.toml"} {
+			if got, err := f.Rel(p); err != nil || got != want {
+				t.Errorf("Rel(%q) = %q %v", p, got, err)
+			}
+		}
+		if err := f.Write(via+"/docs/decisions/0001-a.md", []byte("d"), "E3 Guidance"); err != nil {
+			t.Fatal(err)
+		}
+		if b, err := f.Read("docs/decisions/0001-a.md"); err != nil || string(b) != "d" {
+			t.Fatalf("%q %v", b, err)
+		}
+		// A link in the repository to a folder outside it leads outside.
+		link(t, f, r.Repo+"/out", path.Dir(r.Repo)+"/elsewhere")
+		if _, err := f.Rel(r.Repo + "/out/a.md"); err == nil || err.Error() != r.Repo+"/out/a.md is outside the repository" {
+			t.Errorf("Rel through a link to outside: %v", err)
+		}
+	})
 	t.Run("update: updates at the same time lose no change", func(t *testing.T) {
 		f, _ := make(t)
 		const n = 30
@@ -211,7 +238,7 @@ func TestFake(t *testing.T) {
 	suite(t, func(t *testing.T) (sio.Files, Rules) {
 		r := Rules{Owners: Default(), Install: "/opt/se", Temp: "/tmp/se", Repo: "/w/repo"}
 		return NewFake(r), r
-	})
+	}, func(t *testing.T, f sio.Files, link, target string) { f.(*Fake).Link(link, target) })
 }
 
 func TestReal(t *testing.T) {
@@ -224,6 +251,10 @@ func TestReal(t *testing.T) {
 		r := Rules{Owners: Default(), Install: filepath.ToSlash(filepath.Join(d, "install")), Temp: filepath.ToSlash(filepath.Join(d, "tmp")),
 			Repo: filepath.ToSlash(root)}
 		return Real{Root: root, Rules: r}, r
+	}, func(t *testing.T, _ sio.Files, link, target string) {
+		if err := os.Symlink(filepath.FromSlash(target), filepath.FromSlash(link)); err != nil {
+			t.Skip("no symbolic links here: " + err.Error())
+		}
 	})
 }
 
