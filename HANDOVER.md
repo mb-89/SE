@@ -55,7 +55,7 @@ How W meets "runs in Claude Code and Copilot" (IF1):
 - Simple technical English (ASD-STE100). Each fact once. No history, no forward claims.
 - Old systems are input, not answers. Prior art before solutions, and prior art means a real online search: start from what changed (vendor changelogs, GitHub search, package registries, standards bodies), one query per function, a link and a date per option. Memory only gives search words.
 - Trivial fixes: make them. Real choices: ask the person. When the person says "let's discuss", do not write it down yet.
-- At most one sub-agent at a time, in the background. So the build runs one worker at a time.
+- No sub-agents, ever: they cannot be seen. Delegated work runs as sessions the person can watch, and each reports back with a message. Sessions may run in parallel when their inputs are ready and each works in its own files. The number of parallel sessions is governed by a fixed rule or, once it is in place, by the flow (`ch8/flow-direction.md`); too many lose sync.
 - Only the person changes settings; SE guards against mistakes, not malice. A session is one chat. Releases run in their own new chat with the release agent.
 - One system language for SE's own code (Go now; quick to install). Agents choose the language of ad hoc scripts freely; code SE keeps and tests is never a script.
 - The method is for any engineering field: no tool or harness names in step models.
