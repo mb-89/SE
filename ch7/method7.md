@@ -1,8 +1,8 @@
 # Chapter 7 method (second version, 9 Dec 2026; the board is the source)
 
 Steps after verification planning (NASA verification matrix, 15288 verification), ISO/IEC/IEEE 29119-3 test documentation, the integration strategies of Pezzè and Young (ch. 21) and double-loop TDD (Freeman and Pryce; acceptance tests from stories, Adzic). Sources: `ch7/sources.md`. Second version, 9 Dec, after the failed gate 7 (`gate-reviews/gate7-answers.md`). Tests are written before the build, from the outside. The outer loop: each story row becomes an acceptance case. The inner loop (red, green, refactor) is chapter 8. Every case runs with no person. What depends on the operating system is tested only in the OS door's suite; another operating system is accepted test debt (CR-12).
-- 7.1 Verification plan: each requirement keeps its method from chapter 3 and gets a level and its cases. Only a ready or eval case counts. Each assumption a design rests on gets a test first (wave 0).
-- 7.2 Tests and stand-ins: acceptance cases from the story rows; requirement cases from each verification sentence; contract cases from each claim of each usage example and error; element cases from the behaviours; eval cases where only judgment can check. A reader who did not write them looks back from each case to the words it serves. A gap goes to a change request now.
+- 7.1 Verification plan: each requirement keeps its method from chapter 3 and gets a level and its cases. Only a ready or judged case counts. Each assumption a design rests on gets a test first (wave 0).
+- 7.2 Tests and stand-ins: acceptance cases from the story rows; requirement cases from each verification sentence; contract cases from each claim of each usage example and error; element cases from the behaviours; judged tests only where no mechanical test can check. A reader who did not write them looks back from each case to the words it serves. A gap goes to a change request now.
 - 7.3 Waves: a tool orders the tests. Wave 0: the assumptions, against the real harnesses and bought parts. Wave 1: a walking skeleton through every element. Then what unblocks the most; then whole end-to-end paths.
 - 7.4 Red for the right reason: every case fails against the stand-ins for the right reason, and its want can fail.
 - 7.5 Gate preparation, then an outside review. Chapter 8 does not start before gate 7 passes.
@@ -11,17 +11,17 @@ Steps after verification planning (NASA verification matrix, 15288 verification)
 **Goals**
 - The build starts with every test written and red for the right reason.
 - Tests come from the outside (stories, requirements, contracts), not from the code. Each case checks all that its words say, and says which words it serves.
-- No case needs a person. A model's judgment is an eval case with a rubric, and it runs.
+- No case needs a person, and almost none a model. Work tests (every change) need no model, no clock and no real harness. The release suite adds the suite-only tests: real headless agent runs, timed tests, and judged tests (a model judges against a rubric) where no mechanical test can substitute. The benchmark runs at overhauls.
 - The waves are the build order. Each wave ends green before the next starts. The first wave is a thin path through every element.
 - What a design assumes about the harnesses and bought parts is tested first, before anything is built on it.
 
 **Passes when**
 - every step above has its inputs and its outputs
-- each requirement verified by test has a ready or eval case; the matrix counts nothing else (tool)
+- each requirement verified by test has a ready or judged case; the matrix counts nothing else (tool)
 - each story row has an acceptance case; each clause of a verification sentence and each claim of a contract line maps to a case (tool)
 - each case checks its exit code; where its words name a place (branch, tag, remote, file), it checks that place and that nothing else changed; each refusal checks its remedy (tool)
 - no case needs a person; only the OS door's suite depends on the operating system (tool)
-- each eval case has a fixture, a run, a rubric and a pass rule, and runs (tool)
+- each judged test has a fixture, a run, a rubric and a pass rule, says why no mechanical test can substitute, and runs in the release suite (tool)
 - no case is underspecified: each gap is in a change request (tool)
 - the look-back read finds no case that checks less than its words, or that contradicts a story
 - every test is in one wave; no test needs a later wave; wave 1 crosses every element (tool)
@@ -45,10 +45,10 @@ Steps after verification planning (NASA verification matrix, 15288 verification)
 - The assumptions a design rests on
 
 **Process**
-1. Matrix (tool): each requirement with its method from chapter 3, the elements and contracts that cover it (6.2), a level (element, contract or system) and its cases. Only a ready or eval case counts; a requirement verified by test with neither is a gap.
-2. Method (agent): a demonstration is a system case through the real program, run headless. An inspection is a tool check, or an eval case where only judgment can read it. Where a field names more than one method, say which part each checks.
+1. Matrix (tool): each requirement with its method from chapter 3, the elements and contracts that cover it (6.2), a level (element, contract or system) and its cases. Only a ready or judged case counts; a requirement verified by test with neither is a gap.
+2. Method (agent): a demonstration is a system case through the real program, run headless. An inspection is a tool check, or a judged test where only judgment can read it. Where a field names more than one method, say which part each checks.
 3. Assumptions (agent): each assumption or dependency a design rests on gets a test against the real thing (wave 0).
-4. Check (tool): each requirement has a method and a level; each one verified by test has a ready or eval case.
+4. Check (tool): each requirement has a method and a level; each one verified by test has a ready or judged case.
 
 **Outputs**
 - The verification matrix: requirement, method, level, element or contract, cases
@@ -94,7 +94,7 @@ Never. A change request runs it for its changed requirements only.
 2. Acceptance cases (agent): one per story row, from the person's side, through the real program. The outer loop.
 3. Requirement cases (agent): from each verification sentence. Each noun and condition in it (who, where, when, which branch, tag or file) is checked.
 4. Contract and element cases (agent): every claim of each usage example and error, not only the first; every behaviour. Each case checks its exit code; where the words name a place, the case checks that place and that nothing else changed; each refusal checks its remedy.
-5. Eval cases (agent): only where judgment must read the result. A fixture, a run, a rubric and a pass rule; a model grades. A deterministic result is never an eval case.
+5. Judged tests (agent): avoid them. First split: what the engine decides is an exact case; only the agent's judgment is left. A judged test has a fixture, a run, a rubric and a pass rule; a model judges; it runs in the release suite only (C6 suite-only). A deterministic result is never a judged test.
 6. Fakes (agent): one for each slow or outside part (git remote, harness, model, clock, operating system), so a case needs no person and no wall clock (C6). The real harness runs headless.
 7. Look back (agent that did not write the cases): from each case to the words it serves and the value behind them. A case that checks less than its words, or that contradicts a story, is a finding; a story that contradicts a design goes back to 6.2.
 8. Gaps (agent): a case that cannot be written because a contract or design does not say enough is a change request against chapter 6, now. No case stays underspecified.
@@ -113,7 +113,7 @@ Never. A change request runs it for its changed requirements only.
 - Outside-in, double-loop TDD (Freeman and Pryce)
 - Specification by example (Adzic)
 - Usage examples in the contracts (6.1)
-- Tools: `ch7/scaffold.py`, the claim check, the case lint, the eval runner, go test
+- Tools: `ch7/scaffold.py`, the claim check, the case lint, the judged-test runner, go test
 
 **Why the step pays**
 Tests written after the code test what the code does, not what was asked. A case that checks only part of its words lets a wrong build pass; the look back finds it before the build.
