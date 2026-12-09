@@ -26,6 +26,8 @@ type step struct {
 	Words    []string
 	ID, Tool string
 	Default  bool   `json:"default_branch"`
+	Release  bool   `json:"release_branch"`
+	Manual   string // the default of step.<id>.manual; "" is manualDefault
 	what     string // the cause of the answer, when it is not the plain one
 }
 
@@ -48,8 +50,11 @@ func replaced() []step {
 	return m.Steps
 }
 
-// manualDefault is the default of every `step.<id>.manual` setting.
+// manualDefault is the default of a `step.<id>.manual` setting whose step names none.
 const manualDefault = "allow"
+
+// releaseBranch is the key of E8's release branch (C04, C32); the guard reads it to find a hand push of it.
+const releaseBranch = "release.branch"
 
 // readOnly are the programs that write nothing (but through a redirect, and the options that writes reads).
 func readOnly(w string) bool {
@@ -131,7 +136,7 @@ func Guard(x sio.IO, ev sio.Event) cli.Answer {
 	op := strings.TrimSuffix(ev.Name+": "+command+cmp.Or(file, text("file_path")), ": ")
 	var settings state.Layers
 	refuse := func(r refusal) cli.Answer {
-		found, _ := learn.Log(x, "hook", op, "refused", append([]string{"rule=" + r.rule}, settings.Logs()...)...)
+		found, _ := learn.Log(x, "hook", op, "refused", "rule="+r.rule)
 		a := cli.Refuse(r.cause, r.remedy).Report(found...).Report(settings.Found()...)
 		a.Logged = true
 		return a
@@ -170,7 +175,12 @@ func Guard(x sio.IO, ev sio.Event) cli.Answer {
 				"copy the file into the repository, or leave it where it is"})
 		}
 	}
-	rd.steps = append(rd.steps, landings(x.Git, rd.lands)...)
+	if len(rd.lands) > 0 {
+		settings = state.Read(x, Settings(), ev.Chat)
+		v, _ := settings.Get(releaseBranch)
+		rel, _ := v.Value.(string)
+		rd.steps = append(rd.steps, landings(x.Git, rd.lands, rel)...)
+	}
 	a := cli.Result("")
 	if len(rd.steps) > 0 {
 		settings = state.Read(x, Settings(), ev.Chat)
@@ -187,8 +197,8 @@ func Guard(x sio.IO, ev sio.Event) cli.Answer {
 }
 
 // landings gives the steps of the git commands that write the default branch (the dev branch), found as se push dev
-// finds it (C29 use 10). With no default branch known, none: se push dev refuses then.
-func landings(g sio.Git, lands []landing) []step {
+// finds it (C29 use 10), or push the release branch rel. With no default branch known, none: se push dev refuses then.
+func landings(g sio.Git, lands []landing, rel string) []step {
 	if len(lands) == 0 {
 		return nil
 	}
@@ -203,12 +213,25 @@ func landings(g sio.Git, lands []landing) []step {
 		if l.moved {
 			on = l.on
 		}
-		if slices.ContainsFunc(l.names, func(n string) bool { return writesBranch(n, def, on) }) {
+		switch {
+		case l.Release && slices.ContainsFunc(l.names, func(n string) bool {
+			// a pattern (--all, --mirror, a glob) writes the release branch only when it is there
+			return writesBranch(n, rel, on) && (!strings.ContainsAny(n, "*?[") || hasBranch(g, rel))
+		}):
+			l.what = "push to release by hand: " + strings.Join(l.Words, " ") + " writes " + rel + ", the release branch"
+			out = append(out, l.step)
+		case l.Default && slices.ContainsFunc(l.names, func(n string) bool { return writesBranch(n, def, on) }):
 			l.what = "push to dev by hand: " + strings.Join(l.Words, " ") + " writes " + def + ", the default branch"
 			out = append(out, l.step)
 		}
 	}
 	return out
+}
+
+// hasBranch says whether the branch b is there.
+func hasBranch(g sio.Git, b string) bool {
+	_, err := g.Log("refs/heads/" + b)
+	return err == nil
 }
 
 // unguardedLog logs each part of the call op that the guard could not read (C29) and gives the findings of the log.
@@ -427,7 +450,7 @@ func (rd *reading) line(line string, vars map[string]string, dir string, depth i
 		}
 		for _, s := range replaced() {
 			n := len(s.Words)
-			if !s.Default && len(args) >= n && path.Base(args[0]) == s.Words[0] && slices.Equal(args[1:n], s.Words[1:]) {
+			if !s.Default && !s.Release && len(args) >= n && path.Base(args[0]) == s.Words[0] && slices.Equal(args[1:n], s.Words[1:]) {
 				rd.steps = append(rd.steps, s)
 			}
 		}
@@ -443,7 +466,7 @@ func (rd *reading) git(args []string) {
 	sub, rest, _ := gitSub(args[1:])
 	names := landed(sub, rest)
 	for _, s := range replaced() {
-		if s.Default && s.Words[1] == sub && len(names) > 0 {
+		if (s.Default || s.Release) && s.Words[1] == sub && len(names) > 0 {
 			rd.lands = append(rd.lands, landing{s, names, rd.branch, rd.moved})
 		}
 	}

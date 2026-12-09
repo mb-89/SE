@@ -964,3 +964,40 @@ func guardAnswer(t *testing.T, line string) cli.Answer {
 	args, _ := json.Marshal(map[string]string{"command": line})
 	return Guard(x, sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: "/w/proj", Args: string(args)})
 }
+
+// F28, C29 use 1 (C04 step.push-release.manual, default refuse): a hand push of the release branch (release.branch)
+// is refused naming se push release; set to allow, it is a warning. Another branch is not the release branch.
+func TestGuardPushRelease(t *testing.T) {
+	for _, c := range []struct{ line, toml, want string }{
+		{"git push origin release", "", "refuse"},
+		{"git push origin HEAD:release", "", "refuse"},
+		{"git push origin stable", "\n[release]\nbranch = \"stable\"\n", "refuse"},
+		{"git push origin release", "\n[release]\nbranch = \"stable\"\n", "allow"},
+		{"git push origin release", "\n[step.push-release]\nmanual = \"allow\"\n", "warn"},
+	} {
+		tree := files.NewFake(files.Rules{Owners: files.Default(), Repo: "/w/proj", Temp: "/tmp/se"})
+		_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\n"+c.toml))
+		g := git.NewFake(tree)
+		g.Init("main")
+		if _, err := g.CommitAll("first", true); err != nil {
+			t.Fatal(err)
+		}
+		_ = g.CheckoutNew("work")
+		x := sio.IO{Files: tree, Git: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
+			Env: map[string]string{"HOME": "/home/p"}, Dir: "/w/proj"}
+		args, _ := json.Marshal(map[string]string{"command": c.line})
+		a := Guard(x, sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: "/w/proj", Args: string(args)})
+		got := "allow"
+		switch {
+		case a.Kind == cli.Refusal && a.Note.Remedy == "se push release" && strings.HasPrefix(a.Note.Cause, "push to release by hand"):
+			got = "refuse"
+		case slices.ContainsFunc(a.Warnings, func(n cli.Note) bool { return n.Remedy == "se push release" }):
+			got = "warn"
+		case a.Kind != cli.Done:
+			got = "other"
+		}
+		if got != c.want {
+			t.Errorf("%q %q: %s, want %s: %+v", c.line, c.toml, got, c.want, a)
+		}
+	}
+}

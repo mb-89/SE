@@ -9,13 +9,13 @@
   tags its tip, pushes the tag; then checks out the branch of the call again. `se land`/`se release` are gone.
 - E6: rule doc-001 (broken Markdown link, warning; `checks/links.go`); Markdown files get the file rules after
   Vale. Guard: the hand push is step `push-dev` ("push to dev by hand: ...", remedy `se push dev`); A8 names
-  `se push dev`. E7: `// se: suite-only` test files run only in the release suite (`-skip` at a push to dev);
+  `se push dev`. A hand push of the release branch is step `push-release` (default refuse, remedy `se push
+  release`); the guard reads `release.branch` (declared by E6 and E8 with the same default). E7: `// se: suite-only` test files run only in the release suite (`-skip` at a push to dev);
   the release suite reuses passed results with the same inputs (`Outcome.Reused`, "tests: N run, M reused").
 - Still red (not mine, or a case or port gap; see the report): F15.v, F15.vb, F15.vg, S5.r3, S5.r3b (the C37 port
   cannot create the release branch; se-001 for the missing Vale and se-004 in F15.vb/vg block a release; the real
   `Git.Commit` cannot add a new file under `.se/` when the C41 exclude pathspecs are given; "tested on" needs the
   OS door in `sio.IO`), Q9.v (the shell door does not yet give the agent's call its chat), F15.vh (E9 overhaul),
   F26.vc (RUNME).
-- Next worker: E9 `learn.RetroDue` still counts `SE-Landing` (i4). `step.push-release.manual` (default refuse) and
-  pushes with uncommitted changes (C18 use 4: needs a temp worktree in the git port) are not built; uncommitted
+- Next worker: E9 `learn.RetroDue` still counts `SE-Landing` (i4). Pushes with uncommitted changes (C18 use 4: needs a temp worktree in the git port) are not built; uncommitted
   tracked changes are still refused. `cmd/se` TestNoGlobalState now allows `var _ T = ...` (interface checks).

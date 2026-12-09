@@ -1,8 +1,10 @@
 # SE tests
 
-Chapter 7 writes these tests before the build, from the outside: story rows, verification sentences, contract
-lines, design behaviours. Each test is a case in a table in `cases/`: one file per contract (`C04.json`), element
-(`E2.json`) and use case (`UC5.json`). The Go runner (`go test ./tests/`) runs them. No case needs a person.
+Chapter 7 writes these tests before the build, from the outside: story rows, use case paths and verification
+sentences (CR-14: contract lines and design behaviours are Go tests next to the code). Each test is a case in a table
+in `cases/`: one file per story (`S2.json`), use case (`UC5.json`) and kind of requirement (`RF.json`, `RQ.json`,
+`RC.json`); a few cases that also serve a contract line keep their contract's file (`C18.json`). The Go runner
+(`go test ./tests/`) runs them. No case needs a person.
 
 ## Two tiers
 
