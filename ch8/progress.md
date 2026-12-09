@@ -404,3 +404,32 @@
   is a Vale that did not run (se-001 warning), as on a machine without Vale. `se test --all` names the languages that
   did not run as warnings only; se-007 is kept by the release. The MCP caller has no chat (the harness gives the
   server none), so a tools/call reads no chat layer.
+
+## fix-H (wave 4: review w3 findings 5, 6, 7, 8, 11, 12, 13, 22; CR-7 G2, G3)
+- Built: guard (13, G2): every tool call gets an answer, never "not implemented": Bash, and Write, Edit, MultiEdit,
+  NotebookEdit by their target; any other tool (Read, Grep, MCP), an input it cannot read, a line it cannot parse and
+  PostToolUse on any tool but Write/Edit/MultiEdit are allowed and logged "unguarded: <tool>" (SE project only). The
+  shell reader gives the written files (redirects, the writers plus touch, mkdir, rmdir, chmod, chown, chgrp); `se` is
+  read. Writes (22, G3): in the repository allowed (settings area refused, C04), outside it only in the temp folder or
+  the harness's folders (Claude Code `CLAUDE_CONFIG_DIR`, `~/.claude`), else Q16; foreign project: a write in the
+  repository refused (E6.b2), outside allowed; no repository: allowed. Parser (6): `<`, `<&`, `<<<` are reads;
+  here-document bodies skipped; `( )`, `{ }`, if/then/do words read; `<( )` unguarded. Relative paths (5): new
+  `sio.IO.Dir` (process cwd; a hook's event cwd) and `IO.Path`; `se check` takes paths from there; a missing path is
+  a refusal with the nearest files. Gone files (8): `checks.Gone`: `se check --all` and the release also check the
+  paths of open findings whose file is gone, so their findings close. Release (12): "not on main" before any check.
+  Unreadable stored files (11): `api.Unreadable`, `api.Format`, `api.AsRefusal`: RAID register, corrections file
+  and process model with no or another format line or a bad line are refusals (exit 2), no se-006. Git (7): `-z`
+  output for ls-tree, diff, ls-files, log; `--no-renames`, so a rename names both paths.
+- I/O change (change requests): C36 `files.within(p, dirs)` (temp folder or dirs, real paths); C39
+  `harness.folders(env)`; `sio.IO.Dir`. Suite cases in fake and real.
+- Counts: memory 163/4/8 -> 167/3/5; real 166/4/5 -> 170/3/2 (pass/fail/skip). Green now: C29.u8, C29.u9, E6.b1,
+  E6.b2; none lost. Still red: C02.u3, C09.e2, C39.u11 (other items).
+- Readings to confirm (not changed): G3 "allows and logs" with no repository or in a foreign project: SE keeps no op
+  log there (C13), so nothing is logged. G3 covers writes; an unguarded shell command with no repository is still
+  refused (C29 use 4: no repository is foreign). Finding 12: every refusal that needs no check comes first and
+  changes nothing; a release refused by findings or failed tests keeps the findings it names (C32.e1 assumes so) and
+  E7's results of the suite that ran (C36 has no delete). Finding 11: the refusing command reports no se-002 (C41
+  error 1); `se check` of the file does.
+- Next worker: a `cd` inside `( )` still counts after it; `$( )` and `<( )` are not read inside (unguarded).
+  TestFailureKeepsACriticalFinding now fails SE with a folder where docs/raid.md must be. Every Read or Grep call in
+  an SE project now adds an op-log line.
