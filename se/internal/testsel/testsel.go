@@ -73,11 +73,11 @@ type Outcome struct {
 	Results
 	Total     int
 	SuiteOnly int // suite-only tests a work run left for the release suite (C6)
-	Notes  []cli.Note
-	Took   time.Duration
-	NotRun []string
-	Found  []api.Finding
-	failed []skip // the languages whose tool did not run
+	Notes     []cli.Note
+	Took      time.Duration
+	NotRun    []string
+	Found     []api.Finding
+	failed    []skip // the languages whose tool did not run
 }
 
 // skip is a language whose tests did not run, and why.
