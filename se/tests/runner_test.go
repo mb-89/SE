@@ -29,20 +29,22 @@ import (
 )
 
 type Case struct {
-	ID     string            `json:"id"`
-	Source string            `json:"source"`
-	Reqs   []string          `json:"reqs"`
-	Needs  []string          `json:"needs"`
-	Kind   string            `json:"kind"`
-	Wave   *int              `json:"wave"`
-	Setup  []map[string]any  `json:"setup"`
-	Run    json.RawMessage   `json:"run"`
-	Want   map[string]any    `json:"want"`
-	Status string            `json:"status"`
-	Note   string            `json:"note"`
-	extra  map[string]string // env from setup
-	chat   string            // the chat of the last chat step
-	agent  map[string]string // the variables the chat's session start left for the agent's shell calls
+	ID     string           `json:"id"`
+	Source string           `json:"source"`
+	Reqs   []string         `json:"reqs"`
+	Needs  []string         `json:"needs"`
+	Kind   string           `json:"kind"`
+	Wave   *int             `json:"wave"`
+	Setup  []map[string]any `json:"setup"`
+	Run    json.RawMessage  `json:"run"`
+	Want   map[string]any   `json:"want"`
+	Status string           `json:"status"`
+	Note   string           `json:"note"`
+	// RealOnly: the case needs what only the real world has (the real go program); in memory it is skipped
+	RealOnly bool              `json:"real_only"`
+	extra    map[string]string // env from setup
+	chat     string            // the chat of the last chat step
+	agent    map[string]string // the variables the chat's session start left for the agent's shell calls
 }
 
 type Run struct {
@@ -165,6 +167,10 @@ func TestCases(t *testing.T) {
 				w = newReal(t)
 			} else {
 				w = newMemory(t)
+			}
+			if c.RealOnly && !realMode {
+				realOnly = append(realOnly, c.ID)
+				t.Skip("real-only")
 			}
 			c.extra = map[string]string{}
 			for _, st := range c.Setup {

@@ -26,31 +26,62 @@ import (
 
 type command func(x sio.IO, args []string, t cli.Term) cli.Answer
 
-// commands are the commands of the contracts (C28) and the element that answers each. nil: not built yet.
-func commands() map[string]command {
-	return map[string]command{
-		"bench": nil, "change": nil, "mcp": nil,
-		"raid": nil, "trace": nil, "upgrade": nil,
-		"version":     nil,
-		"retro":       func(x sio.IO, _ []string, _ cli.Term) cli.Answer { return learn.Retro(x, install.Found(x.Programs)) },
-		"step":        func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.StepCmd(x, args) },
-		"findings":    func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Findings(x, args) },
-		"new":         func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.New(x, args) },
-		"state":       func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.State(x, args, checks.Critical(x)) },
-		"check":       func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Check(x, args) },
-		"checkpoint":  func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.Checkpoint(x, args) },
-		"config":      func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.Config(x, schema(), args) },
-		"decide":      func(x sio.IO, args []string, _ cli.Term) cli.Answer { return guidance.Decide(x, args) },
-		"correct":     func(x sio.IO, args []string, _ cli.Term) cli.Answer { return guidance.Correct(x, args) },
-		"explain":     func(x sio.IO, _ []string, _ cli.Term) cli.Answer { return guidance.Explain(x) },
-		"house-rules": func(x sio.IO, _ []string, t cli.Term) cli.Answer { return guidance.HouseRules(x, t) },
-		"hook":        nil, // Run answers it in the harness form
-		"install":     func(x sio.IO, args []string, _ cli.Term) cli.Answer { return install.Install(x, args) },
-		"land":        func(x sio.IO, args []string, _ cli.Term) cli.Answer { return land.Land(x, schema(), args) },
-		"release":     func(x sio.IO, args []string, t cli.Term) cli.Answer { return land.Release(x, schema(), args, t) },
-		"mode":        func(x sio.IO, _ []string, _ cli.Term) cli.Answer { return cli.Result(state.Mode(x.Files)) },
-		"test":        func(x sio.IO, args []string, _ cli.Term) cli.Answer { return testsel.Test(x, args) },
-		"--list":      func(x sio.IO, _ []string, _ cli.Term) cli.Answer { return list(x) },
+// tool is one command of the registry (C28): what it is for, and the element's function that answers it (nil:
+// not built yet). The CLI, `se --list` and the `se mcp` tools all come from this one table.
+type tool struct {
+	help string
+	run  command
+}
+
+// commands are the commands of the contracts (C28) and the element that answers each.
+func commands() map[string]tool {
+	return map[string]tool{
+		"bench": {"time SE's overhead per use against its limits (Q1)", func(x sio.IO, args []string, _ cli.Term) cli.Answer {
+			return learn.Bench(x, args, state.Mode(x.Files) == "SE", learn.Reference, benchUses())
+		}},
+		"change": {"record a change of the requirements", nil},
+		"mcp":    {"serve these tools over MCP on stdin and stdout", mcp},
+		"raid": {"add an entry to the RAID register docs/raid.md", func(x sio.IO, args []string, _ cli.Term) cli.Answer {
+			return learn.Raid(x, args, state.Mode(x.Files) == "SE")
+		}},
+		"trace":       {"check the trace from requirements to tests", nil},
+		"upgrade":     {"upgrade the installed SE", nil},
+		"version":     {"show the version of SE and of its installed files", nil},
+		"retro":       {"run a retro over the chats since the last retro", func(x sio.IO, _ []string, _ cli.Term) cli.Answer { return learn.Retro(x, install.Found(x.Programs)) }},
+		"step":        {"mark a step done without its tool: se step done <id> --reason <why>", func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.StepCmd(x, args) }},
+		"findings":    {"list the open findings: se findings --open", func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Findings(x, args) }},
+		"new":         {"start a new SE project: se new <name>", func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.New(x, args) }},
+		"state":       {"show the steps done, open and next", func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.State(x, args, checks.Critical(x)) }},
+		"check":       {"check files: se check <path>, --changed or --all", func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Check(x, args) }},
+		"checkpoint":  {"commit a step's output: se checkpoint --step <id>", func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.Checkpoint(x, args) }},
+		"config":      {"show or set settings: se config show|set", func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.Config(x, schema(), args) }},
+		"decide":      {"write a decision record: se decide <title> --option A --option B", func(x sio.IO, args []string, _ cli.Term) cli.Answer { return guidance.Decide(x, args) }},
+		"correct":     {"keep the person's correction: se correct <words>", func(x sio.IO, args []string, _ cli.Term) cli.Answer { return guidance.Correct(x, args) }},
+		"explain":     {"explain what guidance was loaded and why", func(x sio.IO, _ []string, _ cli.Term) cli.Answer { return guidance.Explain(x) }},
+		"house-rules": {"add SE's line to AGENTS.md", func(x sio.IO, _ []string, t cli.Term) cli.Answer { return guidance.HouseRules(x, t) }},
+		"hook":        {"answer a harness hook event on stdin", nil}, // Run answers it in the harness form
+		"install":     {"install SE for the harnesses on this machine", func(x sio.IO, args []string, _ cli.Term) cli.Answer { return install.Install(x, args) }},
+		"land":        {"land the work branch on the default branch", func(x sio.IO, args []string, _ cli.Term) cli.Answer { return land.Land(x, schema(), args) }},
+		"release":     {"check the whole tree and tag a release", func(x sio.IO, args []string, t cli.Term) cli.Answer { return land.Release(x, schema(), args, t) }},
+		"mode":        {"say whether this is an SE project", func(x sio.IO, _ []string, _ cli.Term) cli.Answer { return cli.Result(state.Mode(x.Files)) }},
+		"test":        {"run the tests the changes affect", func(x sio.IO, args []string, _ cli.Term) cli.Answer { return testsel.Test(x, args) }},
+		"--list":      {"list the steps and tools", func(x sio.IO, _ []string, _ cli.Term) cli.Answer { return list(x) }},
+	}
+}
+
+// benchUses are the uses `se bench` times, with their limits (Q1).
+func benchUses() []learn.Use {
+	return []learn.Use{
+		{Name: "hook", Limit: 0.2, Run: func(x sio.IO) error {
+			ev, err := x.Harness.Event([]byte(`{"hook_event_name":"PreToolUse","session_id":"bench","tool_name":"Bash","tool_input":{"command":"git status"}}`))
+			if err == nil {
+				answer(x, ev) // the answer is timed, not used
+			}
+			return err
+		}},
+		{Name: "checkpoint", Limit: 1, Run: learn.BenchCommit},
+		{Name: "Vale", Limit: 1, Run: func(x sio.IO) error { return checks.Vale(x, learn.BenchSample) }},
+		{Name: "trace", Limit: 2}, // the trace check is not built yet
 	}
 }
 
@@ -109,7 +140,7 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int
 		}
 		return report(y, failed(a, "se "+strings.Join(args[:min(2, len(args))], " "))).Hook(y.Harness, kind, cmd, stdout, stderr)
 	}
-	run, known := commands()[args[0]]
+	c, known := commands()[args[0]]
 	if !known {
 		model, _ := state.Model(x.Files) // a model it cannot read has no steps to name
 		names := tools()
@@ -122,10 +153,10 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int
 		near := cli.Closest(args[0], names)
 		return cli.Refuse("unknown command "+args[0], "use "+strings.Join(near, " or ")).Write(cmd, stdout, stderr)
 	}
-	if run == nil {
+	if c.run == nil {
 		return cli.Stub.Write(cmd, stdout, stderr)
 	}
-	a := logged(x, run(x, args[1:], cli.Term{In: stdin, Out: stdout}), "cli", cmd)
+	a := logged(x, c.run(x, args[1:], cli.Term{In: stdin, Out: stdout}), "cli", cmd)
 	return report(x, failed(a, "se "+args[0])).Write(cmd, stdout, stderr)
 }
 
@@ -188,8 +219,9 @@ func list(x sio.IO) cli.Answer {
 		lines = append(lines, "  "+s.ID+"  "+s.Name)
 	}
 	lines = append(lines, "tools:")
+	all := commands()
 	for _, n := range tools() {
-		lines = append(lines, "  "+n)
+		lines = append(lines, "  "+n+"  "+all[n].help)
 	}
 	return cli.Result(strings.Join(lines, "\n"))
 }

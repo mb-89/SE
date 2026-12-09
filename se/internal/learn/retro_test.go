@@ -55,7 +55,11 @@ func TestRetroReadsEveryChatSinceTheLastRetro(t *testing.T) {
 	}
 	h.Chats["c1"] = []string{`{"type":"user","timestamp":"2026-12-08T10:00:00Z"}`}
 	h.Chats["c2"] = []string{`{"type":"user","timestamp":"2026-12-08T11:00:00Z"}`}
-	if a := Retro(x, []string{"claude"}); a.Kind == cli.Refusal {
+	a := Retro(x, []string{"claude"})
+	if a.Kind != cli.Done || !strings.HasPrefix(a.Result, "retro 2: 2 chats, 2 transcript entries since the last retro (2026-12-01") {
 		t.Fatalf("two chats since the last retro, no chat of the caller: %+v", a)
+	}
+	if len(a.Warnings) != 1 || !strings.Contains(a.Warnings[0].Cause, "not implemented") {
+		t.Errorf("the rest of the retro: %+v", a.Warnings)
 	}
 }

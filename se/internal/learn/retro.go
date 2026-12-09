@@ -2,6 +2,7 @@ package learn
 
 import (
 	"errors"
+	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -25,30 +26,57 @@ func RetroDue(x sio.IO, every int) (landings int, due bool, err error) {
 			landings = n
 		}
 	}
-	names, err := x.Files.List(retrosDir)
-	if err != nil && !errors.Is(err, sio.ErrNotFound) {
+	retros, err := retros(x.Files)
+	if err != nil {
 		return landings, false, err
-	}
-	retros := 0
-	for _, n := range names {
-		if strings.HasSuffix(n, ".md") {
-			retros++
-		}
 	}
 	return landings, every > 0 && landings >= (retros+1)*every, nil
 }
 
+// retros counts the retro reports in docs/retros/.
+func retros(f sio.Files) (int, error) {
+	names, err := f.List(retrosDir)
+	if err != nil && !errors.Is(err, sio.ErrNotFound) {
+		return 0, err
+	}
+	n := 0
+	for _, name := range names {
+		if strings.HasSuffix(name, ".md") {
+			n++
+		}
+	}
+	return n, nil
+}
+
 // Retro is `se retro` (C31) for the harnesses found on this machine. Built so far: it reads the transcripts of
 // every chat of the project since the last retro (C39 transcripts, CR-6 E9), else answers the harness module's
-// refusal. The retro report and the Copilot transcripts (OpenTelemetry file export) are not built yet.
+// refusal, and says what it read. The rest of the retro (repeated sequences, tool proposals, rules to switch off,
+// the cleanup, the overhaul, the report in docs/retros/) and the Copilot transcripts (OpenTelemetry file export)
+// are not built yet: a warning says so, and no report is written, so the retro stays due.
 func Retro(x sio.IO, harnesses []string) cli.Answer {
 	if slices.Equal(harnesses, []string{"copilot"}) {
 		return cli.Stub
 	}
-	if _, err := x.Harness.Transcripts(lastRetro(x), Transcript(x)); err != nil {
+	since := lastRetro(x)
+	chats, err := x.Harness.Transcripts(since, Transcript(x))
+	if err != nil {
 		return cli.Refuse(err.Error(), "turn on the harness's session log, then se retro")
 	}
-	return cli.Stub
+	n, err := retros(x.Files)
+	if err != nil {
+		return cli.Fail("cannot list "+retrosDir+" ("+err.Error()+")", "check the folder, then se retro again")
+	}
+	entries := 0
+	for _, lines := range chats {
+		entries += len(lines)
+	}
+	from := "the start"
+	if !since.IsZero() {
+		from = "the last retro (" + since.UTC().Format(time.RFC3339) + ")"
+	}
+	return cli.Result(fmt.Sprintf("retro %d: %d chats, %d transcript entries since %s", n+1, len(chats), entries, from)).
+		Warn("not implemented: repeated sequences, tool proposals, rules to switch off, cleanup and overhaul",
+			"none yet; the retro stays due until it writes its report")
 }
 
 // lastRetro is the time of the last retro: the date of the newest commit that changed a report in docs/retros/;

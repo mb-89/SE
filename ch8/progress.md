@@ -354,3 +354,30 @@
   warns. F15's reuse of a passing result for the same inputs and F27's error finding for a failed test are not built
   (no rule id; `se test` warns). testmon and Jest keep their own selection key: no input hash. `.testmondata` and
   `.pytest_cache` are not C41 local paths. Go: one module at the root; embed and cgo files are not in the hash.
+
+## w3-C09, w3-C31, w3-C28 (E9 RAID register, bench, retro reads; E4 se mcp; runner real_only)
+- Built: `se raid add <risk|assumption|issue|dependency> "<entry>" --p --i --tripwire --fallback --source` (C09):
+  docs/raid.md (raid/1: front matter `format: raid/1`, one Markdown table with C09's eight columns, `\|` in a cell),
+  ids per type R/A/I/D one above the highest, source the caller's chat or "person"; a risk needs --p and --i (1 to 5),
+  impact 4 or more needs a tripwire. `learn.HighRisks` reads it now: risks with impact 4 or more go to the release
+  report. `se bench` (C31 use 3): a fixed CPU reference task (FNV chain, about 2.5 s here), then hook (parse + answer
+  of a PreToolUse Bash event, in process), checkpoint (one commit with SE-Step in a scratch repository
+  `.se/bench/repo`), Vale (`checks.Vale` on `.se/bench/sample.md`) and trace (not built: "not timed"), each scaled
+  to the 2 s reference; over a limit or not timed is a warning; each run kept in `.se/bench/<time>.json` (bench/1).
+  `se retro` with transcripts: "retro N: M chats, K transcript entries since ..." and a warning that the rest is
+  not implemented; no report is written, so the retro stays due. `se mcp` (C28 use 3, standard library only): MCP
+  stdio, one JSON-RPC 2.0 message per line; initialize (2025-06-18, 2025-03-26, 2024-11-05), ping, tools/list,
+  tools/call (`arguments.args`, a string list, run through `app.Run`, so each call logs its line). The command
+  table now carries one help line per command (`tool{help, run}`): `se --list` and the MCP descriptions use it;
+  MCP serves the built commands but mcp and hook. Runner: case field `"real_only": true` (skipped in memory,
+  "real-only"), in README.
+- Counts: memory 156/0/12 -> 161/0/7; real 159/0/9 -> 164/0/4 (C09.u1, C09.e1, C31.u3, C31.e2, C28.u3 green).
+- Gaps (not changed): C09 does not say what a "high" risk is (built: impact 4 or more, the tripwire bar) or whether
+  entries close (no status column: every risk counts as open), nor the id prefix of the other types. C31 use 3 does
+  not say what each use times: the hook is timed in process (no process start), the checkpoint as its commit in a
+  scratch repository (the project's history stays as it is). E9 does not use C38, so Vale runs through E6
+  (`checks.Vale`); app wires the uses and their Q1 limits. The reference task is CPU only; its size is a guess at
+  "about 2 s on a normal machine" (2.5 s on this 2.1 GHz cloud core). The memory suite now spends that time too.
+- Next worker: set `real_only` on C19.u1, C19.u2 and E8.b3. `se bench --agent` and the retro's proposals, cleanup,
+  overhaul and report are wave 4/5. The MCP server has no resources or prompts, and a call gets no stdin (a
+  question such as release's Tag? reads no answer, so it is no).

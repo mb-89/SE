@@ -40,6 +40,7 @@ skipped and listed, never passed. The `sh` lines with a fake: `git checkout [-b]
 | `status` | `draft` (not filled), `ready` (the runner runs it), `manual` (a person or a real harness must do it: demonstration, clean machine, timing on the reference machine), `eval` (needs a model's answer; runs with a real harness, suite-only, C6) |
 | `added` | `true` for a case that no source line made (for a requirement no draft names) |
 | `note` | Optional. Why the case is manual or eval, or what it assumes |
+| `real_only` | Optional. `true`: the case needs what only the real world has (such as the real `go` program). It runs in real mode only; in memory it is skipped with the reason "real-only" and counted with the real-mode only cases, never passed |
 
 ## Setup steps
 
