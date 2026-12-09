@@ -28,7 +28,7 @@ var flat = strings.NewReplacer("\t", `\t`, "\n", `\n`, "\r", `\r`)
 // Log appends one line to the operation log (C06): the time (ISO 8601 UTC), the source, the operation, the result
 // and any details ("findings=1"), separated by tabs. It appends through files.append (C36) and never rewrites the
 // log; a new log starts with its format line. E2, E4 and E6 log through Log; nothing else writes the log. The
-// caller goes on when Log fails, and reports the finding Log gives: the critical finding se-003 (C05) with the time
+// caller goes on when Log fails, and reports the finding Log gives: the warning se-003 (C05) with the time
 // of the first line not written, which the next `se state` shows (C06 error 1). The next line written gives the
 // finding that closes it, after a gap line that names it: the log cannot confirm a write made in the gap (Confirms).
 func Log(x sio.IO, source, operation, result string, details ...string) ([]api.Finding, error) {
@@ -46,7 +46,7 @@ func Log(x sio.IO, source, operation, result string, details ...string) ([]api.F
 		if errors.As(err, &nw) {
 			_, remedy = nw.Refusal()
 		}
-		return []api.Finding{{Rule: unwrittenRule, Path: opLogPath, Severity: "critical",
+		return []api.Finding{{Rule: unwrittenRule, Path: opLogPath, Severity: "warning",
 			Cause: "op-log not written since " + now + " (" + err.Error() + ")", Remedy: remedy}}, err
 	case len(gaps) > 0:
 		return []api.Finding{api.Closed(unwrittenRule, opLogPath)}, nil

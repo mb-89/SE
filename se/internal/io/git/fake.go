@@ -603,8 +603,11 @@ func (f *Fake) FastForward(branch, id string) error {
 	switch {
 	case !f.repo:
 		return ErrNoRepo
-	case !ok || branch == "HEAD":
+	case branch == "HEAD":
 		return fmt.Errorf("fatal: no branch %s", branch)
+	case !ok && f.commits[id] != nil: // a missing branch starts at id
+		f.refs[branch] = id
+		return nil
 	case branch == f.head:
 		return fmt.Errorf("fatal: %s is checked out", branch)
 	case f.commits[id] == nil:

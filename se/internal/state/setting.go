@@ -68,7 +68,7 @@ func Read(x sio.IO, schema Schema, chat string) Layers {
 	return Layers{schema, ls, err}
 }
 
-// Found gives the findings se-004 of the layers, to keep or to close.
+// Found gives the findings of the layers, to keep or to close (none since CR-11 K8 removed se-004).
 func (s Layers) Found() []api.Finding {
 	var out []api.Finding
 	for _, l := range s.ls {
@@ -188,36 +188,12 @@ func (s Schema) closest(name string) []string {
 	return slices.Compact(near)
 }
 
-// layer is one settings file: the value text of each key it holds, and its bytes; the finding se-004 the read
-// met.
+// layer is one settings file: the value text of each key it holds, and its bytes; the findings the read met.
 type layer struct {
 	scope, path string
 	keys        map[string]string
 	data        []byte
 	found       []api.Finding
-}
-
-// outsideRule is the rule of the warning of a project layer committed without se config.
-const outsideRule = "se-004"
-
-// commitFinding is the warning of the project layer when the last commit that changed it has no SE-Setting
-// trailer, naming that commit; the layer is used (a hand edit applies at the next read, C04 use 6). Else it is the
-// finding that closes it.
-func commitFinding(x sio.IO, p string) api.Finding {
-	log, _ := x.Git.Log("HEAD")
-	for _, c := range log {
-		if !slices.Contains(c.Files, p) {
-			continue
-		}
-		if c.Trailers.Get("SE-Setting") != "" {
-			break
-		}
-		id := c.ID[:min(7, len(c.ID))]
-		return api.Finding{Rule: outsideRule, Path: p, Severity: "warning",
-			Cause:  p + " changed in commit " + id + " without se config; its settings are used",
-			Remedy: "keep them with /se-config set <key> <value> --project --reason \"why\", or revert commit " + id}
-	}
-	return api.Closed(outsideRule, p)
 }
 
 // flat gives the errors joined in err.
@@ -257,8 +233,7 @@ func layers(x sio.IO, schema Schema, chat string) ([]layer, error) {
 	return append(ls, l), errors.Join(append(errs, err)...)
 }
 
-// read reads one layer as it is on disk (C04: a hand edit applies at the next read). The project layer holds the
-// finding se-004 to keep or to close.
+// read reads one layer as it is on disk (C04: a hand edit applies at the next read, with no finding: CR-11 K8).
 func read(x sio.IO, scope, p string) (layer, error) {
 	l := layer{scope: scope, path: p, keys: map[string]string{}}
 	b, err := x.Files.Read(p)
@@ -277,9 +252,6 @@ func read(x sio.IO, scope, p string) (layer, error) {
 	}
 	if len(keys) == 0 && perr == nil {
 		return l, nil
-	}
-	if scope == "project" {
-		l.found = []api.Finding{commitFinding(x, p)}
 	}
 	if perr != nil {
 		return l, notTOML{p, perr}

@@ -94,6 +94,18 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 			t.Fatalf("a commit of an unchanged path: %v", err)
 		}
 	})
+	t.Run("a commit takes a new file in a new folder, next to local paths (C41: .se/releases/ is committed)", func(t *testing.T) {
+		r := make(t)
+		r.write(".se/op.log", "x\n")
+		r.write(".se/releases/0.1.0.toml", "format = \"release/1\"\n")
+		if _, err := r.g.Commit("release", nil, []string{".se/releases/0.1.0.toml"}); err != nil {
+			t.Fatal(err)
+		}
+		l, _ := r.g.Log("HEAD")
+		if strings.Join(l[0].Files, " ") != ".se/releases/0.1.0.toml" {
+			t.Fatalf("committed %v", l[0].Files)
+		}
+	})
 	t.Run("show a file as committed", func(t *testing.T) {
 		r := make(t)
 		r.write("se.toml", "a = 1\n")
@@ -412,6 +424,20 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		}
 		if _, _, err := r.g.Merge("work", "again", nil); err == nil {
 			t.Fatal("a merge with nothing to merge passed")
+		}
+	})
+	t.Run("fast-forward makes a missing branch at the commit (C32: the first release branch)", func(t *testing.T) {
+		r := make(t)
+		diverged(t, r, map[string]string{"a.md": "a\n"}, map[string]string{"w.md": "w\n"}, map[string]string{"m.md": "m\n"})
+		l, _ := r.g.Log("main")
+		if err := r.g.FastForward("release", l[0].ID); err != nil {
+			t.Fatal(err)
+		}
+		if rl, err := r.g.Log("release"); err != nil || rl[0].ID != l[0].ID {
+			t.Fatalf("%v %v", rl, err)
+		}
+		if err := r.g.FastForward("other", "no-such-commit"); err == nil {
+			t.Fatal("a branch at a commit that is not there")
 		}
 	})
 	t.Run("a merge conflict gives the conflicting paths and changes nothing", func(t *testing.T) {
