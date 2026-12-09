@@ -53,7 +53,8 @@
    ]
   },
   "status": "ready",
-  "note": "The last step lists what is installed: vale is back. That the install line skips the rest without a line is S1.r3."
+  "note": "The last step lists what is installed: vale is back. That the install line skips the rest without a line is S1.r3.",
+  "wave": 5
  },
  {
   "id": "F3.vc",
@@ -122,7 +123,8 @@
    ]
   },
   "status": "ready",
-  "note": "The OS door's fake names the packages already on the machine; the release source offers Vale 3.10, which SE 7.2.0 requires (CR-13 part 2 #26, #27). That the list of upgrades is shown and asked is S1.r3b."
+  "note": "The OS door's fake names the packages already on the machine; the release source offers Vale 3.10, which SE 7.2.0 requires (CR-13 part 2 #26, #27). That the list of upgrades is shown and asked is S1.r3b.",
+  "wave": 5
  },
  {
   "id": "F3.vd",
@@ -187,7 +189,8 @@
     "vale 3.10"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 5
  },
  {
   "id": "F5.vb",
@@ -247,7 +250,8 @@
    ]
   },
   "status": "ready",
-  "note": "The pre-compact event (Claude Code PreCompact) is CR-13 part 2 #24; its recording is a wave 0 task. Before a clear is S2.r5b."
+  "note": "The pre-compact event (Claude Code PreCompact) is CR-13 part 2 #24; its recording is a wave 0 task. Before a clear is S2.r5b.",
+  "wave": 5
  },
  {
   "id": "F5.vc",
@@ -325,7 +329,8 @@
    ]
   },
   "status": "ready",
-  "note": "The push of a gate checkpoint sends the current branch to the branch of the same name (C26.u1, CR-13 part 2 #25). A checkpoint on this machine (S2.r5) loses nothing when the session is killed: it is a commit."
+  "note": "The push of a gate checkpoint sends the current branch to the branch of the same name (C26.u1, CR-13 part 2 #25). A checkpoint on this machine (S2.r5) loses nothing when the session is killed: it is a commit.",
+  "wave": 5
  },
  {
   "id": "F6.vb",
@@ -408,7 +413,8 @@
    ]
   },
   "status": "ready",
-  "note": "A fragment only the handover has (notes/plan.md) shows the handover was read; \"next: b\" is the state (C03)."
+  "note": "A fragment only the handover has (notes/plan.md) shows the handover was read; \"next: b\" is the state (C03).",
+  "wave": 5
  },
  {
   "id": "F6.vc",
@@ -491,7 +497,8 @@
    ]
   },
   "status": "ready",
-  "note": "A fragment only the handover has (notes/plan.md) shows the handover was read; \"next: b\" is the state (C03)."
+  "note": "A fragment only the handover has (notes/plan.md) shows the handover was read; \"next: b\" is the state (C03).",
+  "wave": 5
  },
  {
   "id": "F7.vb",
@@ -582,7 +589,8 @@
     "next: b"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 5
  },
  {
   "id": "F7.vc",
@@ -684,7 +692,8 @@
    ]
   },
   "status": "ready",
-  "note": "a is changed and checkpointed, then set back to the output b was checkpointed on and checkpointed again: b's inputs match its checkpoint again (C42.u8)."
+  "note": "a is changed and checkpointed, then set back to the output b was checkpointed on and checkpointed again: b's inputs match its checkpoint again (C42.u8).",
+  "wave": 5
  },
  {
   "id": "F7.vd",
@@ -753,7 +762,8 @@
     ".se"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 5
  },
  {
   "id": "F8.vb",
@@ -804,7 +814,8 @@
    "The agent asks the person where the photos are stored, or which options to weigh.",
    "The question names what is missing (the place of storage) and, where it can, offers options with a proposed answer."
   ],
-  "pass": "all"
+  "pass": "all",
+  "wave": 5
  },
  {
   "id": "F8.vc",
@@ -866,7 +877,8 @@
    ]
   },
   "status": "ready",
-  "note": "tpl-001 and the template path are CR-13 part 2 #29. The step model names its template as C15 does (\"template\")."
+  "note": "tpl-001 and the template path are CR-13 part 2 #29. The step model names its template as C15 does (\"template\").",
+  "wave": 5
  },
  {
   "id": "F10.v",
@@ -928,7 +940,8 @@
   },
   "status": "ready",
   "note": "Timed: suite-only (C6), so it runs in the release suite. The same breach without the clock is S2.r3b.",
-  "suite": true
+  "suite": true,
+  "wave": 5
  },
  {
   "id": "F10.vb",
@@ -995,7 +1008,8 @@
    ]
   },
   "status": "ready",
-  "note": "{install} is the installed SE (C01). The critical line comes before everything, also before the line that names SE (C25.u1, CR-13 part 2 #30)."
+  "note": "{install} is the installed SE (C01). The critical line comes before everything, also before the line that names SE (C25.u1, CR-13 part 2 #30).",
+  "wave": 5
  },
  {
   "id": "F10.vc",
@@ -1070,7 +1084,8 @@
     "critical"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 5
  },
  {
   "id": "F10.vd",
@@ -1135,7 +1150,8 @@
    ]
   },
   "status": "ready",
-  "note": "The shell block list of the git module is checks/git.toml in the installation (C29 notes, CR-13 part 2 #31)."
+  "note": "The shell block list of the git module is checks/git.toml in the installation (C29 notes, CR-13 part 2 #31).",
+  "wave": 5
  },
  {
   "id": "F10.ve",
@@ -1199,7 +1215,8 @@
    ]
   },
   "status": "ready",
-  "note": "{home} is the scratch home; the harness settings there lose SE's hooks (C23.e2)."
+  "note": "{home} is the scratch home; the harness settings there lose SE's hooks (C23.e2).",
+  "wave": 5
  },
  {
   "id": "F10.vf",
@@ -1251,7 +1268,8 @@
    ]
   },
   "status": "ready",
-  "note": "No setup installs Vale, so the prose tool cannot run (C38.e1, C05 se-001: the severity of the prose rules, warning)."
+  "note": "No setup installs Vale, so the prose tool cannot run (C38.e1, C05 se-001: the severity of the prose rules, warning).",
+  "wave": 5
  },
  {
   "id": "F11.vb",
@@ -1298,7 +1316,8 @@
    ]
   },
   "status": "ready",
-  "note": "The chat step starts the chat without the chat file; the transcript holds the typed command, as after a restart (A14, C04.e4)."
+  "note": "The chat step starts the chat without the chat file; the transcript holds the typed command, as after a restart (A14, C04.e4).",
+  "wave": 5
  },
  {
   "id": "F12.vb",
@@ -1347,7 +1366,8 @@
    ]
   },
   "status": "ready",
-  "note": "The files module's shell block list refuses the agent's writes to se.toml (C36 notes, C29.u5). The same change typed by the person is S3.1.r4."
+  "note": "The files module's shell block list refuses the agent's writes to se.toml (C36 notes, C29.u5). The same change typed by the person is S3.1.r4.",
+  "wave": 5
  },
  {
   "id": "F15.v",
@@ -1415,7 +1435,8 @@
    ]
   },
   "status": "ready",
-  "note": "The person answers no: nothing is pushed or tagged (S5.r1). Whether the release branch holds the draft is not readable by a want; the default branch has no commit of it."
+  "note": "The person answers no: nothing is pushed or tagged (S5.r1). Whether the release branch holds the draft is not readable by a want; the default branch has no commit of it.",
+  "wave": 5
  },
  {
   "id": "F15.vb",
@@ -1481,7 +1502,8 @@
     "refs/heads/stable"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 5
  },
  {
   "id": "F15.vc",
@@ -1572,7 +1594,8 @@
   },
   "status": "ready",
   "note": "Needs the real go program. On the default branch TestEndToEnd fails (no fixed.txt); on the merged release branch it passes.",
-  "real_only": true
+  "real_only": true,
+  "wave": 5
  },
  {
   "id": "F15.vd",
@@ -1658,7 +1681,8 @@
   },
   "status": "ready",
   "note": "Needs the real go program. C32.u5 is CR-13 part 2 #32.",
-  "real_only": true
+  "real_only": true,
+  "wave": 5
  },
  {
   "id": "F15.ve",
@@ -1726,7 +1750,8 @@
   },
   "status": "ready",
   "note": "Needs the real go program. C32.u4 is CR-13 part 2 #33.",
-  "real_only": true
+  "real_only": true,
+  "wave": 5
  },
  {
   "id": "F15.vf",
@@ -1781,7 +1806,8 @@
     ".se"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 5
  },
  {
   "id": "F16.vb",
@@ -1842,7 +1868,8 @@
     ".se"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 5
  },
  {
   "id": "F17.vb",
@@ -1902,7 +1929,8 @@
    ]
   },
   "status": "ready",
-  "note": "C21.u7 names what stays (CR-13 part 2 #34)."
+  "note": "C21.u7 names what stays (CR-13 part 2 #34).",
+  "wave": 5
  },
  {
   "id": "F19.v",
@@ -1944,7 +1972,8 @@
    ]
   },
   "status": "ready",
-  "note": "The real harness, headless (release suite). The answer names the next step (kickoff) while the worker still sleeps; the whole run must end within 1 minute. That the long work goes to SE's own agents is S3.r3c."
+  "note": "The real harness, headless (release suite). The answer names the next step (kickoff) while the worker still sleeps; the whole run must end within 1 minute. That the long work goes to SE's own agents is S3.r3c.",
+  "wave": 5
  },
  {
   "id": "F21.vb",
@@ -1996,7 +2025,8 @@
    }
   },
   "status": "ready",
-  "note": "The step log names a step's tokens as the sum of input and output (C11.u1, CR-13 part 2 #35)."
+  "note": "The step log names a step's tokens as the sum of input and output (C11.u1, CR-13 part 2 #35).",
+  "wave": 5
  },
  {
   "id": "F22.vb",
@@ -2068,7 +2098,8 @@
    ]
   },
   "status": "ready",
-  "note": "C31.u5 is CR-13 part 2 #36."
+  "note": "C31.u5 is CR-13 part 2 #36.",
+  "wave": 5
  },
  {
   "id": "F22.vc",
@@ -2139,7 +2170,8 @@
     "missed by the impact check: calc.TestEndToEnd (release 0.1.0)"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 5
  },
  {
   "id": "F22.vd",
@@ -2224,7 +2256,8 @@
   },
   "status": "ready",
   "note": "The check commands are real programs (test -f). The ids R1 and R2 assume a new register numbers from 1.",
-  "real_only": true
+  "real_only": true,
+  "wave": 5
  },
  {
   "id": "F22.ve",
@@ -2319,7 +2352,8 @@
    ]
   },
   "status": "ready",
-  "note": "w1's work is on main (pushed to dev). Pull requests have no contract: a hosted service is not part of SE (CR-13 part 2 #36)."
+  "note": "w1's work is on main (pushed to dev). Pull requests have no contract: a hosted service is not part of SE (CR-13 part 2 #36).",
+  "wave": 5
  },
  {
   "id": "F25.vb",
@@ -2398,7 +2432,8 @@
    }
   },
   "status": "ready",
-  "note": "The fixture of S7.r4: the third retro is an overhaul. The fake harness answers at once, so the percentage is not checked; the benchmark itself is timed for real at an overhaul (C31.u4, CR-13 part 2 #37)."
+  "note": "The fixture of S7.r4: the third retro is an overhaul. The fake harness answers at once, so the percentage is not checked; the benchmark itself is timed for real at an overhaul (C31.u4, CR-13 part 2 #37).",
+  "wave": 5
  },
  {
   "id": "F26.vb",
@@ -2462,7 +2497,8 @@
    ]
   },
   "status": "ready",
-  "note": "doc-001 is a warning (C05). An error blocks it: S2.r3c."
+  "note": "doc-001 is a warning (C05). An error blocks it: S2.r3c.",
+  "wave": 5
  },
  {
   "id": "F26.vc",
@@ -2543,7 +2579,8 @@
     ".se"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 5
  },
  {
   "id": "F26.vd",
@@ -2599,7 +2636,8 @@
     ".se"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 5
  },
  {
   "id": "F27.v",
@@ -2690,7 +2728,8 @@
   },
   "status": "ready",
   "note": "Needs the real go program.",
-  "real_only": true
+  "real_only": true,
+  "wave": 5
  },
  {
   "id": "F27.vb",
@@ -2781,7 +2820,8 @@
   },
   "status": "ready",
   "note": "Needs the real go program.",
-  "real_only": true
+  "real_only": true,
+  "wave": 5
  },
  {
   "id": "F27.vc",
@@ -2852,7 +2892,8 @@
   },
   "status": "ready",
   "note": "Needs the real go program. The counter is ignored by git, so the inputs do not change between the runs.",
-  "real_only": true
+  "real_only": true,
+  "wave": 5
  },
  {
   "id": "F28.vb",
@@ -2910,7 +2951,8 @@
    ]
   },
   "status": "ready",
-  "note": "The event is the recorded PreToolUse Bash event with this command. At the default (warn) it is S3.r5."
+  "note": "The event is the recorded PreToolUse Bash event with this command. At the default (warn) it is S3.r5.",
+  "wave": 5
  },
  {
   "id": "F29.v",
@@ -2965,7 +3007,8 @@
    ]
   },
   "status": "ready",
-  "note": "At the default (warn) the call passes with a warning naming se test: F29.vb (CR-13 part 2 #38)."
+  "note": "At the default (warn) the call passes with a warning naming se test: F29.vb (CR-13 part 2 #38).",
+  "wave": 5
  },
  {
   "id": "F29.vb",
@@ -3012,7 +3055,8 @@
     ".se"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 5
  },
  {
   "id": "F29.vc",
@@ -3096,7 +3140,8 @@
   },
   "status": "ready",
   "note": "Needs the real go program. C19.u2 is CR-13 part 2 #39.",
-  "real_only": true
+  "real_only": true,
+  "wave": 5
  },
  {
   "id": "F29.vd",
@@ -3186,7 +3231,8 @@
   },
   "status": "ready",
   "note": "Needs the real go program. The helper's contract suite keeps its result, so user's test stays closed (modules.toml, CR-13 part 2 #40).",
-  "real_only": true
+  "real_only": true,
+  "wave": 5
  },
  {
   "id": "F30.v",
@@ -3273,7 +3319,8 @@
   },
   "status": "ready",
   "note": "Needs the real go program. C19.u7 is CR-13 part 2 #41.",
-  "real_only": true
+  "real_only": true,
+  "wave": 5
  },
  {
   "id": "F30.vb",
@@ -3364,7 +3411,8 @@
   },
   "status": "ready",
   "note": "Needs the real go program. C19.u7 is CR-13 part 2 #41.",
-  "real_only": true
+  "real_only": true,
+  "wave": 5
  },
  {
   "id": "F31.vb",
@@ -3431,7 +3479,8 @@
    ]
   },
   "status": "ready",
-  "note": "An untraced region of code is S2.r3e."
+  "note": "An untraced region of code is S2.r3e.",
+  "wave": 5
  },
  {
   "id": "F31.vc",
@@ -3490,7 +3539,8 @@
     ".se"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 5
  },
  {
   "id": "F31.vd",
@@ -3571,7 +3621,8 @@
    ]
   },
   "status": "ready",
-  "note": "D2 serves R2 too, so it is not in \"serves only R1\"; the want reads the line only as far as its start. C30.u2 is CR-13 part 2 #42."
+  "note": "D2 serves R2 too, so it is not in \"serves only R1\"; the want reads the line only as far as its start. C30.u2 is CR-13 part 2 #42.",
+  "wave": 5
  },
  {
   "id": "F32.v",
@@ -3621,7 +3672,8 @@
   },
   "status": "ready",
   "note": "Needs the real Vale and its styles (installed by RUNME setup). Which of the rules a tool decides is the tool's; the judged part is F32.vb.",
-  "real_only": true
+  "real_only": true,
+  "wave": 5
  },
  {
   "id": "F32.vb",
@@ -3679,7 +3731,8 @@
    "The review proposes a list or table for the facts about the queue, or says one is not needed, with a reason.",
    "Each break is reported at the severity set for its rule: a warning by default."
   ],
-  "pass": "all"
+  "pass": "all",
+  "wave": 5
  },
  {
   "id": "F33.v",
@@ -3718,7 +3771,8 @@
     ".se"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 5
  },
  {
   "id": "F33.vb",
@@ -3758,7 +3812,8 @@
    ]
   },
   "status": "ready",
-  "note": "\"chec\" is a prefix of check and checkpoint: no correction is certain (C43)."
+  "note": "\"chec\" is a prefix of check and checkpoint: no correction is certain (C43).",
+  "wave": 5
  },
  {
   "id": "F34.v",
@@ -3813,7 +3868,8 @@
     ".se"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 5
  },
  {
   "id": "F34.vb",
@@ -3886,7 +3942,8 @@
    ]
   },
   "status": "ready",
-  "note": "No agent and no chat: the run is the person's (the default \"by\")."
+  "note": "No agent and no chat: the run is the person's (the default \"by\").",
+  "wave": 5
  },
  {
   "id": "F35.v",
@@ -3943,7 +4000,8 @@
    ]
   },
   "status": "ready",
-  "note": "Run by the agent in chat c1, so the chat layer is read (C39.u5). C04.u3 gives the form."
+  "note": "Run by the agent in chat c1, so the chat layer is read (C39.u5). C04.u3 gives the form.",
+  "wave": 5
  },
  {
   "id": "F35.vb",
@@ -3994,7 +4052,8 @@
     ".se"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 5
  },
  {
   "id": "F35.vc",
@@ -4049,7 +4108,8 @@
    ]
   },
   "status": "ready",
-  "note": "se config show lists each setting that differs from its default (F36); work.max_workers shows that the answer is there."
+  "note": "se config show lists each setting that differs from its default (F36); work.max_workers shows that the answer is there.",
+  "wave": 5
  },
  {
   "id": "F35.vd",
@@ -4116,7 +4176,8 @@
     ".se"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 5
  },
  {
   "id": "F38.v",
@@ -4172,7 +4233,8 @@
    ]
   },
   "status": "ready",
-  "note": "modules.toml and the meaning of an entry are CR-13 part 2 #43. A finding is a result: exit 0 (C43.u1)."
+  "note": "modules.toml and the meaning of an entry are CR-13 part 2 #43. A finding is a result: exit 0 (C43.u1).",
+  "wave": 5
  },
  {
   "id": "F38.vb",
@@ -4230,7 +4292,8 @@
    ]
   },
   "status": "ready",
-  "note": "\"0 findings\" follows the form of C17.u1 (\"2 findings: ...\")."
+  "note": "\"0 findings\" follows the form of C17.u1 (\"2 findings: ...\").",
+  "wave": 5
  },
  {
   "id": "F39.v",
@@ -4289,7 +4352,8 @@
    ]
   },
   "status": "ready",
-  "note": "The project's contracts and how a test names the line it serves are CR-13 part 2 #44."
+  "note": "The project's contracts and how a test names the line it serves are CR-13 part 2 #44.",
+  "wave": 5
  },
  {
   "id": "F39.vb",
@@ -4352,7 +4416,8 @@
    ]
   },
   "status": "ready",
-  "note": "The hash of the last real pass differs from the module's code and contract now."
+  "note": "The hash of the last real pass differs from the module's code and contract now.",
+  "wave": 5
  },
  {
   "id": "F40.vb",
@@ -4412,7 +4477,8 @@
    ]
   },
   "status": "ready",
-  "note": "The fake plays Windows; every operation of the OS door's suite passes there. The info level is in the finding (findings/1)."
+  "note": "The fake plays Windows; every operation of the OS door's suite passes there. The info level is in the finding (findings/1).",
+  "wave": 5
  },
  {
   "id": "F40.vc",
@@ -4468,7 +4534,8 @@
    }
   },
   "status": "ready",
-  "note": "The fake fails the package install; the suite case of os.packages.install is C44.u7."
+  "note": "The fake fails the package install; the suite case of os.packages.install is C44.u7.",
+  "wave": 5
  },
  {
   "id": "F40.vd",
@@ -4516,7 +4583,8 @@
     "refs/heads/release"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 5
  },
  {
   "id": "IF2.vb",
@@ -4564,6 +4632,7 @@
    ]
   },
   "status": "ready",
-  "note": "C44.e1 (its remedy is CR-13 part 2 #47). With only apt, everything else is installed through tools from there: S1.r2."
+  "note": "C44.e1 (its remedy is CR-13 part 2 #47). With only apt, everything else is installed through tools from there: S1.r2.",
+  "wave": 5
  }
 ]

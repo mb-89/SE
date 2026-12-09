@@ -54,7 +54,8 @@
    ]
   },
   "status": "ready",
-  "note": "The project's process model replaces the installation's (C42.u4); the tools are those the contracts name."
+  "note": "The project's process model replaces the installation's (C42.u4); the tools are those the contracts name.",
+  "wave": 4
  },
  {
   "id": "E4.b2",
@@ -118,7 +119,8 @@
     ".se"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 4
  },
  {
   "id": "E4.b3",
@@ -161,7 +163,8 @@
    ]
   },
   "status": "ready",
-  "note": "C43.u9 is CR-13 #502."
+  "note": "C43.u9 is CR-13 #502.",
+  "wave": 4
  },
  {
   "id": "E4.b4",
@@ -230,7 +233,8 @@
    ]
   },
   "status": "ready",
-  "note": "The checkout of main removes the manifest of sweep, as a removal does (C28.u5)."
+  "note": "The checkout of main removes the manifest of sweep, as a removal does (C28.u5).",
+  "wave": 4
  },
  {
   "id": "E4.b5",
@@ -279,7 +283,8 @@
     ".se"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 4
  },
  {
   "id": "E4.b6",
@@ -318,6 +323,7 @@
     ".se"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 4
  }
 ]

@@ -67,7 +67,8 @@
     ".se"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 3
  },
  {
   "id": "C26.e1",
@@ -139,6 +140,7 @@
     "origin/work": null
    }
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 3
  }
 ]

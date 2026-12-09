@@ -71,7 +71,8 @@
    }
   },
   "status": "ready",
-  "note": "The clone of the README line is git's work; the case starts at RUNME setup install (CR-13 #2). The OS door's fake plays Linux with only git; the harness found is the fake claude. The output wants read the list after the install; the call of claude is the session start (CR-13 #1). What the agent says first is S2.r1 and S2.r1b."
+  "note": "The clone of the README line is git's work; the case starts at RUNME setup install (CR-13 #2). The OS door's fake plays Linux with only git; the harness found is the fake claude. The output wants read the list after the install; the call of claude is the session start (CR-13 #1). What the agent says first is S2.r1 and S2.r1b.",
+  "wave": 5
  },
  {
   "id": "S1.r2b",
@@ -127,7 +128,8 @@
     ".fake/copilot.log": ""
    }
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 5
  },
  {
   "id": "S1.r3",
@@ -179,7 +181,8 @@
    ]
   },
   "status": "ready",
-  "note": "Row wording after CR-11 K5 is CR-13 #3: the same line lists the upgrades, SE among them, and applies them once the person confirms. Here nothing newer exists, so nothing is asked."
+  "note": "Row wording after CR-11 K5 is CR-13 #3: the same line lists the upgrades, SE among them, and applies them once the person confirms. Here nothing newer exists, so nothing is asked.",
+  "wave": 5
  },
  {
   "id": "S1.r3b",
@@ -240,7 +243,8 @@
    ]
   },
   "status": "ready",
-  "note": "The fake source offers SE 7.1.0 and 7.2.0 (C22 fake, CR-13 #5). The person answers no."
+  "note": "The fake source offers SE 7.1.0 and 7.2.0 (C22 fake, CR-13 #5). The person answers no.",
+  "wave": 5
  },
  {
   "id": "S1.r3c",
@@ -302,7 +306,8 @@
     "se 7.2.0"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 5
  },
  {
   "id": "S1.r3d",
@@ -364,7 +369,8 @@
     "se 7.1.0"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 5
  },
  {
   "id": "S1.r3e",
@@ -424,7 +430,8 @@
     "Go on? [y/N]"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 5
  },
  {
   "id": "S1.r4",
@@ -478,6 +485,7 @@
    }
   },
   "status": "ready",
-  "note": "The OS door's fake plays Windows; the installed release of the fakes lists linux only (C01.u4). With the fake, the background suite ends before the session start returns (C44 fake, CR-13 #6). Info or warning is not checked: the row asks only that the result is reported."
+  "note": "The OS door's fake plays Windows; the installed release of the fakes lists linux only (C01.u4). With the fake, the background suite ends before the session start returns (C44 fake, CR-13 #6). Info or warning is not checked: the row asks only that the result is reported.",
+  "wave": 5
  }
 ]

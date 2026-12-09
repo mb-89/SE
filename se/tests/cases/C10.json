@@ -17,7 +17,7 @@
    "E7"
   ],
   "kind": "api",
-  "wave": 5,
+  "wave": 1,
   "setup": [
    {
     "se_project": {}
@@ -104,7 +104,7 @@
    "E7"
   ],
   "kind": "api",
-  "wave": 1,
+  "wave": 3,
   "setup": [
    {
     "se_project": {}

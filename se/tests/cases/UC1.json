@@ -38,7 +38,8 @@
    "remedy": "install Claude Code or Copilot first"
   },
   "status": "ready",
-  "note": "No harness program is taught: the case has no fake step."
+  "note": "No harness program is taught: the case has no fake step.",
+  "wave": 5
  },
  {
   "id": "UC1.f1b",
@@ -88,6 +89,7 @@
    "remedy": "RUNME setup install"
   },
   "status": "ready",
-  "note": "The OS door's fake fails the install of vale (CR-13 #6, #7)."
+  "note": "The OS door's fake fails the install of vale (CR-13 #6, #7).",
+  "wave": 5
  }
 ]
