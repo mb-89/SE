@@ -133,7 +133,7 @@
    "E6 Checks",
    "E1 Installer"
   ],
-  "why": "the harness sandbox (K5.21) refuses writes outside the working folder at the operating-system level; where no sandbox exists (Claude Code on native Windows), the path guard in the tool hooks (K5.2) refuses them; the installer writes harness settings only after the person confirms (f01 confirm)",
+  "why": "the harness sandbox (K5.21) refuses writes outside the working folder at the operating-system level; where no sandbox exists (Claude Code on native Windows), the path guard in the tool hooks (K5.2) refuses them; the installer writes harness settings only after the person confirms (f01 confirm); in a foreign project the path guard does not fire (UC6, CR-9), so there only the sandbox refuses them",
   "budget": null
  },
  "Q14": {
