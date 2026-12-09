@@ -19,7 +19,7 @@ lines, design behaviours. Each test is a case in a table in `cases/`: one file p
 | `go test ./tests/` | In memory (default): SE's main function (`internal/app.Run`) with the fakes of the I/O modules (`internal/io/*`). No spawned binary, no disk, no git. |
 | `SE_MODE=real go test ./tests/` | Real: builds `se`, runs each case in a new temp folder with real git and the spawned binary. |
 | `SE_RED=1` | Red mode (7.4): every case must fail, and only with "not implemented" (exit 3, or `ErrNotImplemented`). |
-| `SE_WRONG=1` | Can fail (7.4 step 3): each passing case is checked twice more, (a) with the wrong exit code (0 becomes 2, any other becomes 0) and (b) as if SE did nothing (the state before the run, no output, the same exit code). Its want must fail both. A want that still holds is the finding "want cannot fail". A want whose words ask that SE says and changes nothing (`"unchanged": true` and only `exit` and `_not_contains` keys: a guardrail that does not fire in a foreign project) skips (b). |
+| `SE_WRONG=1` | Can fail (7.4 step 3): each passing case is checked twice more, (a) with the wrong exit code (0 becomes 2, any other becomes 0) and (b) as if SE did nothing (the state before the run, no output, the same exit code). Its want must fail both. A want that still holds is the finding "want cannot fail". A want whose words ask that SE says and changes nothing (`"unchanged": true` and only `exit` and `_not_contains` keys: a guardrail that does not fire in a foreign project) skips (b), and so does a `suite` case (its checks are in the suite case; only its result can be wrong). |
 | `SE_SUITE=1` | Also runs the release suite: the judged tests, graded (below), the timed tests (`"suite": true`), and, in real mode, the agent runs (`claude -p`, headless). They cost model calls and wall time. |
 | `SE_CASES=C04,E2` | Only these case files. |
 | `SE_WAVE=1` | Only the cases of waves up to 1 (7.3). |
@@ -38,7 +38,7 @@ of skip by name (todo, real-mode only, memory only, release suite), so a skip is
 | `level` | `contract`, `element` or `system` (7.1) |
 | `reqs` | The requirements the case checks. Keep only those the `want` really shows. |
 | `needs` | The elements that must exist before the case can pass (7.3 uses it for the waves) |
-| `kind` | `cli` (`se ...`), `prompt` (a typed slash command), `hook` (a harness event), `api` (a call between elements), `agent` (the real harness, headless) |
+| `kind` | `cli` (`se ...`), `prompt` (a typed slash command), `hook` (a harness event), `api` (a call between elements), `suite` (a case of an I/O module's contract suite), `agent` (the real harness, headless) |
 | `wave` | Set in 7.3 |
 | `setup`, `run`, `want` | Below |
 | `status` | `ready` (the runner runs it) or `judged` (a judged test: a model grades it; release suite). Nothing else. |
@@ -93,6 +93,7 @@ setup put there.
 | `prompt` | `{"prompt": "/se-config set finding.level warn"}`: the typed-command event to `se hook prompt` |
 | `hook` | `{"hook": "PreToolUse", "event": {...}}`: the event as JSON to `se hook <hook>`. `{root}` stands for the case folder. |
 | `api` | `{"call": "E2.setting", "args": {...}}`, made as the agent unless `"by": "person"` |
+| `suite` | `{"suite": "files", "test": "write then read"}`: one case of an I/O module's contract suite (`internal/io/<module>/contract_test.go`; modules `files`, `git`, `programs`, `harness`, `clock`, `os`). In memory it runs against the fake (`TestFake/<test>`), in real mode against the real module (`TestReal/<test>`, `SE_REAL=1`). A `test` that starts with `Test` names a test function or one of its cases (`TestFakeTold/windows: ...`), the same in both modes. Exit 0: the suite case passed; 1: it failed or does not exist; 3 with "se: not implemented": the module is a stand-in (its suite case skips with "not implemented"). The want is `{"exit": 0}`; the suite case holds the checks. |
 | `agent` | `{"agent": "<prompt>", "max_turns": 10, "allow": ["Write", "Bash(se:*)"]}` (below) |
 | more than one | `{"steps": [run, run, ...]}`: the output wants apply to the last step, the place wants to the end state |
 | an edit between steps | `{"file": {"path": "a.md", "text": "..."}}` inside `steps`: the agent or the person changes a file between two commands. `{install}` is the installed SE (C01; in real mode `$HOME/.se`), `{home}` the scratch home (in memory kept for the harness fake) |
@@ -175,7 +176,9 @@ Each exits 1 when it finds an error or a gap.
 - `internal/runme`, `cmd/runme`: the program behind `RUNME setup` (C21). Before the build it answers `se: not implemented: RUNME <args>`, exit 3.
 - `internal/api`: the call registry. Before the build each call answers `not implemented`.
 - `internal/io/*`: the I/O modules, each with its real module, its fake and one contract suite. The suite runs
-  against the fake always, and against the real module with `SE_REAL=1`. What the runner reads from git in memory
+  against the fake always, and against the real module with `SE_REAL=1`. A table case of kind `suite` names the
+  suite case that checks its contract line. The OS door (`internal/io/osdoor`, C44) is a stand-in: each of its
+  suite cases skips with "not implemented". What the runner reads from git in memory
   (refs by their full names, the remotes' far side) is in the git fake and its suite.
 - `tests/fake`: the harness stand-in for real mode (`claude`, `copilot`). In memory the `fake` step teaches the
   programs fake the same: every call answers exit 0 and is recorded in `.fake/<name>.log`.
