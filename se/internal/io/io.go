@@ -237,6 +237,7 @@ type IO struct {
 	Programs Programs
 	Harness  Harness
 	Clock    Clock
+	OS       OS                // the OS door (C44); nil where the caller hands none
 	Env      map[string]string // the process environment: the harness module reads it, the guard expands it
 	// Dir is the working folder of the call (absolute): the process's for a CLI call, the event's cwd for a hook.
 	// "" takes a relative path from the repository root.

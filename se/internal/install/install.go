@@ -13,6 +13,10 @@ func harnesses() []string { return []string{"claude", "copilot"} }
 const links = "https://code.claude.com/docs/en/setup or " +
 	"https://docs.github.com/en/copilot/how-tos/copilot-cli/set-up-copilot-cli/install-copilot-cli"
 
+// TestedOn gives the operating systems the suites of the installed release ran on (C01 use 4): SE is built and
+// tested on Linux (C44).
+func TestedOn() []string { return []string{"linux"} }
+
 // Found lists the harnesses that answer `<name> --version` on this machine.
 func Found(p sio.Programs) []string {
 	var out []string
