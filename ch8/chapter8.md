@@ -16,11 +16,11 @@ Round 2 rebuilt the code after the chapter 7 rework (CR-11 to CR-14). Gate 7 pas
 - 52 commits and 58 merges since the gate 7 state (`df30e860`, 21:13 UTC), in about 1 h 40 min.
 
 ## Release suite (round 2)
-The method runs the whole suite at a release, not at this gate (8, "Not here"). It ran once here, after CR-13 #815. The runs are claude -p with the person's allow list, headless. 20 of 25 pass ([progress/i9-suite.md](progress/i9-suite.md)). The 5 that fail:
+The method runs the whole suite at a release, not at this gate (8, "Not here"). It ran once here, after CR-13 #815. The runs are claude -p with the person's allow list, headless. 20 of 25 pass ([progress/i9-suite.md](progress/i9-suite.md)): F10.v, F19.v, F8.vb, Q2.v, Q2.vb, Q2.vc, S2.r1b, S2.r2c, S2.r4b, S3.1.r4c, S3.2.r2, S3.r3, S3.r3b, S3.r4b, S4.r1d, S5.r2, UC6.f1, UC6.v1 and the two smoke cases. The run cost 1.58 USD for 18 agent runs, plus 6 small grader calls, and took about 7 minutes. The 5 that fail:
 - Q11.v and Q4.vb: they read SE's own `release` branch on GitHub. SE has no release yet. They pass after the first release.
 - F32.vb (4 of 7 criteria): it needs the `se-prose-review` agent of E5, which is not built. Named gap.
-- Q15.v (a timed test): 135 s for a 65 s run, against a limit of 120 s, and `se test` gives no "se: progress:" line. Named gap: the progress line and the overhead.
-- S3.r3c is flaky. It passed the run before. In this run the agent asked for the goals and started no worker, because no project was described.
+- Q15.v (a timed test): 135 s for a 65 s run, against a limit of 120 s, and `se test` gives no "se: progress:" line. Named gap: the progress line and the overhead (it may run the test twice: `go test -count=2`, a worker's choice for flaky tests).
+- S3.r3c is flaky. It passed the run before. In this run the agent asked for the goals and started no worker: the prompt describes no project. The case could name the project, as S3.r3 does.
 
 Seen in the transcripts, without a failing case: after `se kickoff`, `se explain` still answers "no step open". A step tool with no output (`se s2`) refuses ("nothing committed") instead of opening the step. Both go to chapter 9.
 
