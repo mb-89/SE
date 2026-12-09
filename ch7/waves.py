@@ -6,11 +6,47 @@ Wave 2: the other cases of the contracts that three or more elements use (what u
 Wave 3: the other contract cases.
 Wave 4: the element behaviours.
 Wave 5: the use-case paths, end to end; each path is one piece of work, so a worker finishes it and frees its slot.
-        Manual and eval cases also go here: they need the whole system and run at the gate (C6: suite-only).
-Checks: every case has one wave; wave 1 crosses every element; no case needs an element that no earlier or equal wave has.
-Usage: python3 ch7/waves.py   -> writes "wave" into se/tests/cases/*.json, ch7/waves.md, and prints the check"""
-import json, glob, os
+        Eval cases and the cases not written yet (todo) also go here.
+Checks: every case has one wave; wave 1 crosses every element; no case needs a later wave: an element is built in
+the first wave that holds one of its own cases (a case of a behaviour of the element, or of a contract the element
+owns), and a case that needs an element built in a later wave, or in no wave, is a finding.
+Only ready cases with no todo, and eval cases, take part (units.counts).
+Usage: python3 ch7/waves.py              -> writes "wave" into se/tests/cases/*.json, ch7/waves.md, and prints the check
+       python3 ch7/waves.py --check      -> checks the waves as the case files hold them; writes nothing
+       python3 ch7/waves.py --selftest   -> shows on a made-up plan that the "later wave" check fires; writes nothing"""
+import json, glob, os, sys
 from collections import Counter, defaultdict
+from units import counts
+
+
+def later_wave(allc, owner):
+    """The cases that need an element built in a later wave, or in no wave. owner(case) is the element whose own
+    case it is, or None."""
+    built = {}
+    for x in allc:
+        if counts(x) and (e := owner(x)):
+            built[e] = min(built.get(e, 99), x['wave'])
+    out = []
+    for x in allc:
+        if not counts(x):
+            continue
+        for e in x['needs']:
+            if e not in built:
+                out.append(f"{x['id']} (wave {x['wave']}) needs {e}, which no wave builds (no case of its own)")
+            elif built[e] > x['wave']:
+                out.append(f"{x['id']} (wave {x['wave']}) needs {e}, first built in wave {built[e]}")
+    return out
+
+
+if '--selftest' in sys.argv:
+    plan = [dict(id='C01.u1', wave=1, needs=['E1'], status='ready'), dict(id='E2.b1', wave=2, needs=['E2'], status='ready'),
+            dict(id='C02.u1', wave=1, needs=['E1', 'E2'], status='ready'), dict(id='C03.u1', wave=1, needs=['E3'], status='ready'),
+            dict(id='E4.b1', wave=1, needs=['E4'], status='ready', todo='not written')]
+    own = {'C01': 'E1', 'C02': 'E1', 'C03': 'E1'}
+    got = later_wave(plan, lambda x: own.get(x['id'].split('.')[0]) or (x['id'].split('.')[0] if x['id'][0] == 'E' else None))
+    want = ['C02.u1 (wave 1) needs E2, first built in wave 2', 'C03.u1 (wave 1) needs E3, which no wave builds (no case of its own)']
+    print('selftest:', 'fires as it should' if got == want else f'WRONG: {got}')
+    sys.exit(0 if got == want else 1)
 
 C = json.load(open('ch6/contracts.json'))['contracts']
 D = json.load(open('ch6/designs.json'))['designs']
@@ -24,43 +60,47 @@ allc = [x for f in files for x in cases[f]]
 src = lambda x: x['id'].split('.')[0]
 first = {}
 for x in allc:   # per element: its first ready cli or api case, contract cases first (they cross an interface)
-    if x['status'] == 'ready' and x['level'] == 'contract' and x['kind'] in ('cli', 'api', 'prompt', 'hook'):
+    if counts(x) and x['status'] == 'ready' and x['level'] == 'contract' and x['kind'] in ('cli', 'api', 'prompt', 'hook'):
         for e in x['needs'][:1]: first.setdefault(e, x['id'])
 for x in allc:
-    if x['status'] == 'ready' and x['level'] == 'element':
+    if counts(x) and x['status'] == 'ready' and x['level'] == 'element':
         first.setdefault(src(x), x['id'])
 skeleton_ids = set(first.values())
-for x in allc:
+CHECK = '--check' in sys.argv
+for x in ([] if CHECK else allc):
     s = src(x)
-    if x['status'] in ('manual', 'eval') or x['level'] == 'system': w = 5
+    if not counts(x) or x['status'] == 'eval' or x['level'] == 'system': w = 5
     elif x['id'] in skeleton_ids or (s in SKELETON and '.u' in x['id']): w = 1
     elif x['level'] == 'contract': w = 2 if fan[s] >= 3 else 3
     else: w = 4
     x['wave'] = w
-for f in files: json.dump(cases[f], open(f, 'w'), indent=1, ensure_ascii=False)
+if CHECK:
+    for x in allc: x['wave'] = x['wave'] if x.get('wave') is not None else 5   # a case with no wave yet: the last
+else:
+    for f in files: json.dump(cases[f], open(f, 'w'), indent=1, ensure_ascii=False)
 
 report, have = [], defaultdict(set)
 for x in allc:
-    if x['status'] == 'ready':
+    if counts(x) and x['status'] == 'ready':
         for e in x['needs']: have[x['wave']].add(e)
 els = {e.split()[0] for e in D}
 if missing := els - have[1]: report.append(f'wave 1 does not cross {", ".join(sorted(missing))}')
 for x in allc:
-    if x['status'] != 'ready': continue
-    seen = set().union(*(have[w] for w in range(1, x['wave'] + 1)))
-    if miss := set(x['needs']) - seen - els: report.append(f"{x['id']}: needs {', '.join(sorted(miss))}, which is no element")
-    if x['status'] == 'draft': report.append(f"{x['id']}: still a draft")
-report += [f"{x['id']}: still a draft" for x in allc if x['status'] == 'draft']
+    if counts(x) and (miss := set(x['needs']) - els):
+        report.append(f"{x['id']}: needs {', '.join(sorted(miss))}, which is no element")
+OWNER = {cn: c['owner'].split()[0] for cn, c in C.items()}
+report += later_wave(allc, lambda x: OWNER.get(src(x)) if src(x) in OWNER else (src(x) if src(x) in els else None))
 
-per = Counter((x['wave'], x['status']) for x in allc)
+per = Counter((x['wave'], 'todo' if x.get('todo') else x['status']) for x in allc)
 L = ['# Waves (7.3; generated by `ch7/waves.py`)', '', 'Wave 0 is in [wave0.md](wave0.md).', '',
-     '| Wave | What | Ready | Manual | Eval | Elements |', '|---|---|---|---|---|---|']
+     '| Wave | What | Ready | Todo (not written yet) | Eval | Elements |', '|---|---|---|---|---|---|']
 WHAT = {1: 'walking skeleton: one case per element; settings, op log, guard', 2: 'contracts that three or more elements use',
-        3: 'the other contract cases', 4: 'element behaviours', 5: 'use-case paths end to end; manual and eval cases'}
+        3: 'the other contract cases', 4: 'element behaviours', 5: 'use-case paths end to end; eval cases; todo cases'}
 for w in range(1, 6):
-    L.append(f"| {w} | {WHAT[w]} | {per[(w, 'ready')]} | {per[(w, 'manual')]} | {per[(w, 'eval')]} | {', '.join(sorted(have[w]))} |")
+    L.append(f"| {w} | {WHAT[w]} | {per[(w, 'ready')]} | {per[(w, 'todo')]} | {per[(w, 'eval')]} | {', '.join(sorted(have[w]))} |")
 L += ['', '## Wave 1 cases', ''] + [f"- `{x['id']}` {x['text'][:110]}" for x in allc if x['wave'] == 1]
 L += ['', '## Check', ''] + ([f'- {r}' for r in report] or ['- no findings'])
-open('ch7/waves.md', 'w').write('\n'.join(L) + '\n')
+if not CHECK: open('ch7/waves.md', 'w').write('\n'.join(L) + '\n')
 print(f"{len(allc)} cases; " + '; '.join(f"wave {w}: {sum(1 for x in allc if x['wave'] == w)}" for w in range(1, 6)) + f"; findings {len(report)}")
 for r in report: print(' ', r)
+sys.exit(1 if report else 0)

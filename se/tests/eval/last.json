@@ -1,9 +1,9 @@
 {
  "cases": [
   {
-   "id": "_tmp.evalfail",
+   "id": "_smoke.eval",
    "passed": true,
-   "pass": 2,
+   "pass": "all",
    "criteria_passed": 2,
    "verdicts": [
     {
@@ -14,15 +14,10 @@
     {
      "criterion": "The output says how to get the usage of one tool.",
      "verdict": "pass",
-     "reason": "The first line says 'se \u003ctool\u003e --help gives the tool's usage'."
-    },
-    {
-     "criterion": "The output is written in French.",
-     "verdict": "fail",
-     "reason": "The output is written in English, not French."
+     "reason": "The usage line says 'se \u003ctool\u003e --help gives the tool's usage'."
     }
    ]
   }
  ],
- "run": "2026-12-09T19:19:57Z"
+ "run": "2026-12-09T19:24:57Z"
 }
