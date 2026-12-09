@@ -42,3 +42,30 @@ to be built better, in Markdown rendered with obs.
 - Gate 7 judges the plan and the acceptance tests. Gate 8 judges that every package is accepted, every story
   is green, and the documentation (`docs-direction.md`).
 - Open: whether SE offers this flow to its users (requirements), or it is only how SE is built for now.
+
+## The person, later on 9 Dec
+
+- **When:** the second iteration of SE. The current rework of chapters 7 and 8 goes on as planned.
+- **Where the plan goes:** the plan is part of the implementation, not of the tests, so it may belong in chapter 8.
+  Chapter 7 then gets thin (the stories' acceptance tests, and the plan's calculation in place of the waves) and
+  needs a new name.
+- **The person is the bottleneck, on purpose.** SE shall not build faster than the person can review. The length
+  of the person's queue is the gauge for the number of agents: target about 5, with hysteresis (spawn below 5,
+  spawn no more above 10). If the queue is short of design reviews, add workers to the design front; if it is
+  short of output reviews, add workers to the build front.
+
+## Critical points to work out (red team, 9 Dec)
+
+1. Review fatigue: hundreds of small reviews invite rubber-stamping. Mechanical checks run before the person sees
+   a page; the share of rejected reviews is watched (none at all is a warning sign).
+2. Coherence: many local designs can drift from the architecture. A check of the whole at milestones.
+3. Handed-over checks pile up on late packages. Count them per card and cap them.
+4. Using output before it is accepted makes rejecting it expensive later, which pushes towards accepting.
+5. Evidence written by the worker is not verification: output acceptance shows test runs that SE ran itself.
+6. What the dispatcher blesses (test fakes, tools) decides what the product's tests mean. Fakes need a check of
+   their own (contract suites against the real thing).
+7. Scaling: the queue answers late (a design takes hours), so a pure queue rule swings. Scale on the queue and
+   the work buffer together, with a cap; more workers do not help past the critical path.
+8. The queue counts items, not their age. Watch the oldest item too.
+9. Sorting by buffer gain ignores risk. Risky packages (spikes) go first.
+10. Progress counts packages, not value. Show the stories' acceptance tests turning green (burn-up).
