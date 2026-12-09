@@ -29,6 +29,14 @@ func suite(t *testing.T, c sio.Clock) {
 			t.Fatalf("reference %v, clock moved %v", d, c.Now().Sub(a))
 		}
 	})
+	t.Run("after fires once the time has passed", func(t *testing.T) {
+		a := c.Now()
+		ch := c.After(time.Millisecond)
+		c.Sleep(time.Millisecond)
+		if got := <-ch; got.Sub(a) < time.Millisecond {
+			t.Fatalf("fired at %v, %v after the call", got, got.Sub(a))
+		}
+	})
 	t.Run("time does not go back", func(t *testing.T) {
 		a := c.Now()
 		if b := c.Now(); b.Before(a) {

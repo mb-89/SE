@@ -8,6 +8,7 @@ import (
 	"se/internal/api"
 	"se/internal/cli"
 	sio "se/internal/io"
+	"se/internal/state"
 )
 
 const (
@@ -74,8 +75,9 @@ func load(x sio.IO, step string, notes []entry) error {
 }
 
 // Explain is `se explain` (C27): the guidance loaded for this step in the caller's chat, from the load ledger:
-// "loaded for this step: skill interfaces (why: ..., source: ...), rule des-004 (...)". With nothing loaded in the
-// chat, explain works from the next step on (C27 error 1).
+// "loaded for this step: skill interfaces (why: ..., source: ...), rule des-004 (...)". Where the harness sent no
+// load event and the chat has none in the ledger, the guidance of the open step's context (C15). No step open: a
+// refusal (C27 error 1).
 func Explain(x sio.IO) cli.Answer {
 	b, err := x.Files.Read(ledgerPath)
 	if err != nil && !errors.Is(err, sio.ErrNotFound) {
@@ -86,16 +88,28 @@ func Explain(x sio.IO) cli.Answer {
 		return cli.Refuse(cause, remedy)
 	}
 	chat := x.Harness.Caller(x.Env).Chat
-	var parts []string
-	step := ""
+	var loaded []entry
 	for _, e := range all {
 		if e.chat == chat {
-			step = e.step
-			parts = append(parts, fmt.Sprintf("%s %s (why: %s, source: %s)", e.kind, e.name, e.why, e.source))
+			loaded = append(loaded, e)
 		}
 	}
-	if len(parts) == 0 {
-		return cli.Refuse("no load ledger for this session: explain works from the next step on", "start the next step (se <step>), then run se explain")
+	if len(loaded) == 0 {
+		st, _ := state.ReadStatus(x) // a state it cannot read has no open step
+		for _, step := range st.Open {
+			ns, err := notes(step)
+			if err != nil {
+				return cli.Fail("cannot read the installed guidance ("+err.Error()+")", "RUNME setup repair")
+			}
+			loaded = append(loaded, ns...)
+		}
 	}
-	return cli.Result("loaded for step " + step + ": " + strings.Join(parts, ", "))
+	if len(loaded) == 0 {
+		return cli.Refuse("no step open; explain works once a step starts", "start the next step (se <step>), then run se explain")
+	}
+	parts := make([]string, len(loaded))
+	for i, e := range loaded {
+		parts[i] = fmt.Sprintf("%s %s (why: %s, source: %s)", e.kind, e.name, e.why, e.source)
+	}
+	return cli.Result("loaded for this step: " + strings.Join(parts, ", "))
 }
