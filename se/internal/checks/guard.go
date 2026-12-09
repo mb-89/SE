@@ -20,10 +20,22 @@ import (
 // it comes from; the op log keeps it, so the retro can count the false refusals (C31).
 type refusal struct{ rule, cause, remedy string }
 
-// step is a hand-started step that a tool replaces (F28): a command that starts with words is the step id.
+// step is a hand-started step that a tool replaces (F28): a command that starts with words is the step id; a git
+// command with Default is it only when it writes the default branch (C29 use 10).
 type step struct {
 	Words    []string
 	ID, Tool string
+	Default  bool   `json:"default_branch"`
+	what     string // the cause of the answer, when it is not the plain one
+}
+
+// landing is a git command that writes the branches it names (as landed gives them); on is the branch checked out
+// before it when the line switched (moved).
+type landing struct {
+	step
+	names []string
+	on    string
+	moved bool
 }
 
 //go:embed replaced.json
@@ -87,6 +99,9 @@ type reading struct {
 	folders   []string    // the folders git works in (-C, --work-tree, --git-dir), as targets are given: a write when outside the repository
 	links     [][2]string // each link ln, cp or rsync makes and the file it leads to, as targets are given
 	steps     []step
+	lands     []landing
+	branch    string // the branch the line switched to (moved), for the git commands after it
+	moved     bool
 	unguarded []string // "python, the guard cannot see what it writes"
 	// rel gives the path in the repository of a path as targets are given; false outside the repository
 	rel func(t string) (string, bool)
@@ -155,12 +170,13 @@ func Guard(x sio.IO, ev sio.Event) cli.Answer {
 				"copy the file into the repository, or leave it where it is"})
 		}
 	}
+	rd.steps = append(rd.steps, landings(x.Git, rd.lands)...)
 	a := cli.Result("")
 	if len(rd.steps) > 0 {
 		settings = state.Read(x, Settings(), ev.Chat)
 	}
 	for _, s := range rd.steps {
-		what := strings.Join(s.Words, " ") + " is a hand-started step that " + s.Tool + " replaces"
+		what := cmp.Or(s.what, strings.Join(s.Words, " ")+" is a hand-started step that "+s.Tool+" replaces")
 		key := "step." + s.ID + ".manual"
 		if v, _ := settings.Get(key); v.Value == "refuse" {
 			return refuse(refusal{key, what, s.Tool})
@@ -168,6 +184,32 @@ func Guard(x sio.IO, ev sio.Event) cli.Answer {
 		a = a.Warn(what, s.Tool)
 	}
 	return settings.Tell(a.Report(unguardedLog(x, op, rd.unguarded)...))
+}
+
+// landings gives the steps of the git commands that write the default branch, found as se land finds it (C29 use
+// 10). With no default branch known, none: se land refuses then.
+func landings(g sio.Git, lands []landing) []step {
+	if len(lands) == 0 {
+		return nil
+	}
+	def, _, err := g.DefaultBranch()
+	if err != nil {
+		return nil
+	}
+	cur, _ := g.Branch()
+	var out []step
+	for _, l := range lands {
+		on := cur
+		if l.moved {
+			on = l.on
+		}
+		if slices.ContainsFunc(l.names, func(n string) bool { return writesBranch(n, def, on) }) {
+			l.what = strings.Join(l.Words, " ") + " writes " + def + ", the default branch: a hand-started landing that " +
+				l.Tool + " replaces"
+			out = append(out, l.step)
+		}
+	}
+	return out
 }
 
 // unguardedLog logs each part of the call op that the guard could not read (C29) and gives the findings of the log.
@@ -333,6 +375,9 @@ func (rd *reading) line(line string, vars map[string]string, dir string, depth i
 			if why != "" {
 				rd.unguarded = append(rd.unguarded, why)
 			}
+			if _, in := rd.rel(gitAt); in { // a git command in this repository
+				rd.git(args)
+			}
 		}
 		for _, t := range gitWrites(args) { // the settings check only: git's own changes elsewhere stay allowed
 			if gitAt != unknownDir {
@@ -383,7 +428,7 @@ func (rd *reading) line(line string, vars map[string]string, dir string, depth i
 		}
 		for _, s := range replaced() {
 			n := len(s.Words)
-			if len(args) >= n && path.Base(args[0]) == s.Words[0] && slices.Equal(args[1:n], s.Words[1:]) {
+			if !s.Default && len(args) >= n && path.Base(args[0]) == s.Words[0] && slices.Equal(args[1:n], s.Words[1:]) {
 				rd.steps = append(rd.steps, s)
 			}
 		}
@@ -392,6 +437,20 @@ func (rd *reading) line(line string, vars map[string]string, dir string, depth i
 		}
 	}
 	return true
+}
+
+// git reads a git command in the repository: the default-branch steps it may be, and the branch it switches to.
+func (rd *reading) git(args []string) {
+	sub, rest, _ := gitSub(args[1:])
+	names := landed(sub, rest)
+	for _, s := range replaced() {
+		if s.Default && s.Words[1] == sub && len(names) > 0 {
+			rd.lands = append(rd.lands, landing{s, names, rd.branch, rd.moved})
+		}
+	}
+	if b, ok := switched(sub, rest); ok {
+		rd.branch, rd.moved = b, true
+	}
 }
 
 // wrapped gives the line that a shell runs with -c, or that eval runs.
@@ -821,6 +880,10 @@ func hooksPath(key string) bool { return strings.EqualFold(key, "core.hooksPath"
 // rules gives the refusal of a simple command with the variables in force, or nil.
 func rules(args []string, vars map[string]string) *refusal {
 	prog := path.Base(args[0])
+	if prog == "se" && len(args) > 1 && args[1] == "hook" { // C29 use 11, F12
+		return &refusal{"C29", "se hook in a tool call: only the harness calls a hook, so the agent's call cannot pass " +
+			"as the person's typed command", "run the se command itself (se --list)"}
+	}
 	if prog == "se" && len(args) > 2 && args[1] == "config" && state.Changes(args[2]) {
 		cause, remedy := state.PersonOnly(args[2:])
 		return &refusal{"C04", cause, remedy}

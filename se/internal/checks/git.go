@@ -259,3 +259,162 @@ func gitWrites(args []string) []string {
 	}
 	return out
 }
+
+// gitArgs splits the arguments of a git subcommand into its plain words and its options with their values
+// (a short cluster gives each letter); valued are the options that take a value, in the next word or, for a long
+// option, after "=" (a short one: the rest of its word). After "--" every word is plain; dashed says "--" was there.
+func gitArgs(rest []string, valued string) (plain []string, opts map[string]string, dashed bool) {
+	opts = map[string]string{}
+	for i := 0; i < len(rest); i++ {
+		a := rest[i]
+		next := func() string {
+			if i+1 < len(rest) {
+				i++
+				return rest[i]
+			}
+			return ""
+		}
+		switch {
+		case a == "--":
+			return append(plain, rest[i+1:]...), opts, true
+		case strings.HasPrefix(a, "--"):
+			name, v, inline := strings.Cut(a, "=")
+			if !inline && oneOf(valued, name) {
+				v = next()
+			}
+			opts[name] = v
+		case len(a) > 1 && a[0] == '-':
+			for j := 1; j < len(a); j++ {
+				n := "-" + a[j:j+1]
+				if oneOf(valued, n) {
+					opts[n] = cmp.Or(a[j+1:], next())
+					break
+				}
+				opts[n] = ""
+			}
+		default:
+			plain = append(plain, a)
+		}
+	}
+	return plain, opts, false
+}
+
+// landValued are the options that take a value of the git subcommands that may write the default branch.
+func landValued(sub string) string {
+	return map[string]string{
+		"push":       "-o --push-option --repo --receive-pack --exec",
+		"fetch":      "-o --server-option --depth --deepen --shallow-since --shallow-exclude -j --jobs --upload-pack --refmap --negotiation-tip --filter",
+		"commit":     "-m -F -C -c -t --message --file --reuse-message --reedit-message --template --author --date --fixup --squash --cleanup",
+		"merge":      "-m -F -s -X --message --file --strategy --strategy-option --cleanup",
+		"pull":       "-s -X --strategy --strategy-option --depth --upload-pack",
+		"rebase":     "-s -X -x --onto --strategy --strategy-option --exec",
+		"branch":     "-u --set-upstream-to",
+		"checkout":   "-b -B --orphan",
+		"switch":     "-c -C --create --force-create --orphan",
+		"update-ref": "-m",
+	}[sub]
+}
+
+// landed gives the branches a git command writes by hand (C29 use 10), as named: "HEAD" for the branch checked
+// out, "*" for every branch. A push writes the branches it names on the remote (each destination of a refspec;
+// --all and --mirror every branch; no refspec the branch checked out); a commit, merge, pull, rebase, cherry-pick,
+// revert, am and a reset to a commit write the branch checked out (a rebase with a branch, that branch); git branch
+// -f, -m, -c, update-ref, checkout -B, switch -C and a fetch into a local branch move the branch they name.
+func landed(sub string, rest []string) []string {
+	plain, opts, dashed := gitArgs(rest, landValued(sub))
+	has := func(names ...string) bool {
+		return slices.ContainsFunc(names, func(n string) bool { _, ok := opts[n]; return ok })
+	}
+	switch sub {
+	case "push", "fetch":
+		if sub == "push" && has("--all", "--branches", "--mirror") {
+			return []string{"*"}
+		}
+		if _, ok := opts["--repo"]; !ok && len(plain) > 0 {
+			plain = plain[1:] // the remote
+		}
+		if sub == "push" && len(plain) == 0 && !has("--tags") {
+			return []string{"HEAD"}
+		}
+		var out []string
+		for _, r := range plain {
+			src, dst, refspec := strings.Cut(strings.TrimPrefix(r, "+"), ":")
+			switch {
+			case refspec:
+				out = append(out, cmp.Or(dst, "*")) // ":" alone pushes the matching branches
+			case sub == "push":
+				out = append(out, src)
+			}
+		}
+		return out
+	case "commit", "merge", "pull", "cherry-pick", "revert", "am":
+		return []string{"HEAD"}
+	case "rebase":
+		if len(plain) > 1 {
+			return plain[1:2] // git checks out the branch first
+		}
+		return []string{"HEAD"}
+	case "reset":
+		if dashed || len(plain) != 1 || plain[0] == "HEAD" || has("-p", "--patch") {
+			return nil // a reset of the index or of paths, or to HEAD itself: the branch stays
+		}
+		return []string{"HEAD"}
+	case "branch":
+		switch {
+		case len(plain) > 0 && has("-m", "-M", "-c", "-C", "--move", "--copy"):
+			return plain[len(plain)-1:]
+		case len(plain) > 0 && has("-f", "--force"):
+			return plain[:1]
+		}
+	case "update-ref":
+		if len(plain) > 0 {
+			return plain[:1]
+		}
+	case "checkout", "switch":
+		for _, o := range []string{"-B", "-C", "--force-create"} {
+			if b, ok := opts[o]; ok {
+				return []string{b}
+			}
+		}
+	}
+	return nil
+}
+
+// switched gives the branch a git checkout or switch leaves checked out ("" for none: --detach, or "-", which the
+// guard cannot follow), and false when the command switches no branch (it restores paths).
+func switched(sub string, rest []string) (string, bool) {
+	if sub != "checkout" && sub != "switch" {
+		return "", false
+	}
+	plain, opts, dashed := gitArgs(rest, landValued(sub))
+	for _, o := range []string{"-b", "-B", "-c", "-C", "--create", "--force-create", "--orphan"} {
+		if b, ok := opts[o]; ok {
+			return b, true
+		}
+	}
+	switch _, detach := opts["--detach"]; {
+	case detach:
+		return "", true
+	case dashed || len(plain) != 1 || plain[0] == "HEAD":
+		return "", false
+	case plain[0] == "-":
+		return "", true
+	}
+	return plain[0], true
+}
+
+// writesBranch says whether the name a git command writes (as landed gives it) is the branch def, with cur the
+// branch checked out: a full ref under refs/heads/ is its branch, another full ref no branch; a name may hold the
+// patterns of a refspec.
+func writesBranch(name, def, cur string) bool {
+	if name == "HEAD" || name == "@" {
+		name = cur
+	}
+	if b, ok := strings.CutPrefix(name, "refs/heads/"); ok {
+		name = b
+	} else if strings.HasPrefix(name, "refs/") {
+		return false
+	}
+	ok, _ := path.Match(name, def)
+	return name != "" && (name == def || ok)
+}

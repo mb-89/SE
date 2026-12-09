@@ -738,3 +738,229 @@ func TestGuardForeignNew(t *testing.T) {
 		})
 	}
 }
+
+// guardLanding runs the guard on the shell line in an SE project with a remote whose default branch is main, on the
+// branch on (made from main when it is new); with refuse, the project sets step.land.manual = "refuse". It names
+// the answer: "refuse", "warn" (a warning naming se land) or "allow"; and gives the answer.
+func guardLanding(t *testing.T, line, on string, refuse bool) (string, cli.Answer) {
+	t.Helper()
+	tree := files.NewFake(files.Rules{Owners: files.Default(), Repo: "/w/proj", Temp: "/tmp/se"})
+	toml := "format = \"settings/1\"\n"
+	if refuse {
+		toml += "\n[step.land]\nmanual = \"refuse\"\n"
+	}
+	_ = tree.Seed("se.toml", []byte(toml))
+	g := git.NewFake(tree)
+	g.Init("main")
+	if _, err := g.CommitAll("first", true); err != nil {
+		t.Fatal(err)
+	}
+	g.InitBare("/r/origin.git")
+	_ = g.AddRemote("origin", "/r/origin.git")
+	if on != "main" {
+		if err := g.CheckoutNew(on); err != nil {
+			t.Fatal(err)
+		}
+	}
+	x := sio.IO{Files: tree, Git: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
+		Env: map[string]string{"HOME": "/home/p"}, Dir: "/w/proj"}
+	args, _ := json.Marshal(map[string]string{"command": line})
+	a := Guard(x, sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: "/w/proj", Args: string(args)})
+	switch {
+	case a.Kind == cli.Refusal && strings.Contains(a.Note.Remedy, "se land"):
+		return "refuse", a
+	case a.Kind == cli.Done && slices.ContainsFunc(a.Warnings, func(n cli.Note) bool { return strings.Contains(n.Remedy, "se land") }):
+		return "warn", a
+	case a.Kind == cli.Done:
+		return "allow", a
+	}
+	return "other", a
+}
+
+// CR-10 L1 (C29 use 10, C02, F28): a hand-started landing, a git command that writes the default branch, is
+// allowed with a warning naming se land, or refused naming it, as step.land.manual sets (default allow). The
+// default branch is found as se land finds it.
+func TestGuardLanding(t *testing.T) {
+	for _, c := range []struct {
+		line, on string
+		lands    bool
+	}{
+		// a push whose target is the default branch, in every refspec form
+		{"git push origin HEAD:main", "work", true},
+		{"git push origin w2:main", "work", true},
+		{"git push origin HEAD:refs/heads/main", "work", true},
+		{"git push origin +HEAD:main", "work", true},
+		{"git push -f origin main", "work", true},
+		{"git push --force origin main", "work", true},
+		{"git push --force-with-lease=main:abc origin HEAD:main", "work", true},
+		{"git push --mirror", "work", true},
+		{"git push --all origin", "work", true},
+		{"git push origin 'refs/heads/*:refs/heads/*'", "work", true},
+		{"git push origin :main", "work", true},
+		{"git push origin --delete main", "work", true},
+		{"git push -o ci.skip origin HEAD:main", "work", true},
+		{"git push", "main", true},
+		{"git push origin", "main", true},
+		{"git push -u origin HEAD", "main", true},
+		{"git -C . push origin HEAD:main", "work", true},
+		{"env GIT_TRACE=1 git push origin HEAD:main", "work", true},
+		{"sh -c 'git push origin HEAD:main'", "work", true},
+		{"/usr/bin/git push origin HEAD:main", "work", true},
+		{"git push origin work", "work", false},
+		{"git push -u origin HEAD", "work", false},
+		{"git push", "work", false},
+		{"git push origin HEAD:refs/heads/mainline", "work", false},
+		{"git push origin main:work", "work", false},
+		{"git push origin --tags", "main", false},
+		{"git push origin HEAD:refs/tags/main", "work", false},
+		// a commit, merge or branch move of the default branch while it is checked out
+		{"git commit -m x", "main", true},
+		{"git commit --no-verify -am x", "main", true},
+		{"git merge w2", "main", true},
+		{"git pull", "main", true},
+		{"git pull --rebase origin main", "main", true},
+		{"git rebase work", "main", true},
+		{"git cherry-pick abc123", "main", true},
+		{"git revert HEAD", "main", true},
+		{"git reset --hard HEAD~1", "main", true},
+		{"git reset --soft abc123", "main", true},
+		{"git commit -m x", "work", false},
+		{"git merge main", "work", false},
+		{"git pull origin main", "work", false},
+		{"git rebase main", "work", false},
+		{"git cherry-pick abc123", "work", false},
+		{"git reset --hard HEAD~1", "work", false},
+		{"git reset", "main", false},
+		{"git reset --hard", "main", false},
+		{"git reset HEAD a.md", "main", false},
+		{"git reset -- a.md", "main", false},
+		{"git status && git log", "main", false},
+		{"git checkout main", "work", false},
+		// after a switch to the default branch in the same line, and back
+		{"git checkout main && git merge w2", "work", true},
+		{"git switch main && git pull", "work", true},
+		{"git checkout -q main; git commit -m x", "work", true},
+		{"git checkout main && git reset --hard w2", "work", true},
+		{"cd sub && git switch main && git cherry-pick abc", "work", true},
+		{"git checkout work && git merge main", "main", false},
+		{"git switch -c fix && git commit -m x", "main", false},
+		{"git checkout -b fix && git commit -m x", "main", false},
+		{"git checkout --detach && git commit -m x", "main", false},
+		{"git checkout main -- a.md && git commit -m x", "work", false},
+		// a move of the default branch from any branch
+		{"git branch -f main HEAD", "work", true},
+		{"git branch --force main w2", "work", true},
+		{"git branch -M w2 main", "work", true},
+		{"git update-ref refs/heads/main HEAD", "work", true},
+		{"git update-ref -d refs/heads/main", "work", true},
+		{"git update-ref HEAD abc", "main", true},
+		{"git checkout -B main w2", "work", true},
+		{"git switch -C main", "work", true},
+		{"git fetch . w2:main", "work", true},
+		{"git branch -f fix HEAD", "work", false},
+		{"git branch fix", "work", false},
+		{"git update-ref refs/heads/fix HEAD", "work", false},
+		{"git fetch origin main", "work", false},
+		{"git fetch origin main:refs/remotes/origin/main", "work", false},
+		// git in another repository
+		{"git -C /tmp/se/other commit -m x", "main", false},
+	} {
+		want := map[bool]string{true: "warn", false: "allow"}[c.lands]
+		if got, a := guardLanding(t, c.line, c.on, false); got != want {
+			t.Errorf("on %s, %s: %s, want %s (%+v)", c.on, c.line, got, want, a)
+		}
+		if !c.lands {
+			continue
+		}
+		if got, a := guardLanding(t, c.line, c.on, true); got != "refuse" || !strings.Contains(a.Note.Cause, "main, the default branch") {
+			t.Errorf("on %s, %s, refuse: %s (%+v)", c.on, c.line, got, a)
+		}
+	}
+}
+
+// The default branch is the one se land finds: origin/HEAD first, then init.defaultBranch, then main or master.
+func TestGuardLandingDefault(t *testing.T) {
+	tree := files.NewFake(files.Rules{Owners: files.Default(), Repo: "/w/proj", Temp: "/tmp/se"})
+	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\n"))
+	g := git.NewFake(tree)
+	g.Init("trunk")
+	if _, err := g.CommitAll("first", true); err != nil {
+		t.Fatal(err)
+	}
+	_ = g.CheckoutNew("main")
+	g.SetConfig("init.defaultBranch", "trunk")
+	x := sio.IO{Files: tree, Git: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
+		Env: map[string]string{"HOME": "/home/p"}, Dir: "/w/proj"}
+	guard := func(line string) cli.Answer {
+		args, _ := json.Marshal(map[string]string{"command": line})
+		return Guard(x, sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: "/w/proj", Args: string(args)})
+	}
+	if a := guard("git commit -m x"); len(a.Warnings) > 0 {
+		t.Errorf("a commit on main, the default branch is trunk: %+v", a)
+	}
+	if a := guard("git push origin HEAD:trunk"); len(a.Warnings) != 1 || !strings.Contains(a.Warnings[0].Cause, "trunk, the default branch") {
+		t.Errorf("a push to trunk: %+v", a)
+	}
+}
+
+// CR-10 L1, CR-9: in a foreign project the landing guard does not fire either.
+func TestGuardLandingForeign(t *testing.T) {
+	tree := files.NewFake(files.Rules{Owners: files.Default(), Repo: "/w/proj"})
+	g := git.NewFake(tree)
+	g.Init("main")
+	_, _ = g.CommitAll("first", true)
+	x := sio.IO{Files: tree, Git: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}), Env: map[string]string{}}
+	for _, line := range []string{"git push origin HEAD:main", "git commit -m x", "git branch -f main HEAD", "se hook prompt"} {
+		args, _ := json.Marshal(map[string]string{"command": line})
+		if a := Guard(x, sio.Event{Kind: "pre-tool", Name: "Bash", Args: string(args)}); a.Kind != cli.Done || len(a.Warnings) > 0 {
+			t.Errorf("%s: %+v", line, a)
+		}
+	}
+	if _, err := tree.Read(".se/op.log"); err == nil {
+		t.Error("the guard wrote the op log in a foreign project")
+	}
+}
+
+// CR-10 L2 (C29 use 11, F12): se hook in a tool call of the agent is refused, in every form the guard reads; only
+// the harness calls a hook.
+func TestGuardSeHook(t *testing.T) {
+	log := guardIn(t, true, []struct{ line, want string }{
+		{"se hook prompt < /tmp/typed.json", "refuse C04"},
+		{"se hook PreToolUse", "refuse C04"},
+		{"echo '{}' | se hook prompt", "refuse C04"},
+		{"env SE_CHAT_ID= se hook prompt", "refuse C04"},
+		{"env -u SE_CHAT_ID se hook prompt", "refuse C04"},
+		{"SE_CHAT_ID= se hook prompt", "refuse C04"},
+		{"sh -c 'se hook prompt'", "refuse C04"},
+		{"bash -lc \"se hook prompt < x.json\"", "refuse C04"},
+		{"/usr/local/bin/se hook prompt", "refuse C04"},
+		{"./bin/se hook prompt", "refuse C04"},
+		{"exec se hook prompt", "refuse C04"},
+		{"command se hook prompt", "refuse C04"},
+		{"eval se hook prompt", "refuse C04"},
+		{"se state", "allow"},
+		{"se check ch6/goals.md", "allow"},
+	})
+	if !strings.Contains(log, "\trefused\trule=C29") {
+		t.Errorf("op log: %s", log)
+	}
+	for _, line := range []string{"se hook prompt", "sh -c 'se hook prompt'"} {
+		a := guardAnswer(t, line)
+		if a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "se hook") || !strings.Contains(a.Note.Cause, "only the harness") {
+			t.Errorf("%s: %+v", line, a)
+		}
+	}
+}
+
+// guardAnswer runs the guard on one shell line in an SE project at /w/proj and gives its answer.
+func guardAnswer(t *testing.T, line string) cli.Answer {
+	t.Helper()
+	tree := files.NewFake(files.Rules{Owners: files.Default(), Repo: "/w/proj", Temp: "/tmp/se"})
+	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\n"))
+	g := git.NewFake(tree)
+	g.Init("main")
+	x := sio.IO{Files: tree, Git: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
+		Env: map[string]string{"HOME": "/home/p"}, Dir: "/w/proj"}
+	args, _ := json.Marshal(map[string]string{"command": line})
+	return Guard(x, sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: "/w/proj", Args: string(args)})
+}
