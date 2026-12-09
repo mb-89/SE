@@ -964,3 +964,38 @@ func guardAnswer(t *testing.T, line string) cli.Answer {
 	args, _ := json.Marshal(map[string]string{"command": line})
 	return Guard(x, sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: "/w/proj", Args: string(args)})
 }
+
+// C28 use 6: a project tool states the hand commands it replaces (E4.replaced); the guard warns naming the tool, or
+// refuses as step.<tool>.manual says.
+func TestGuardProjectTool(t *testing.T) {
+	for _, c := range []struct {
+		toml, line string
+		want       cli.Kind
+		warns      bool
+	}{
+		{"", "go vet ./...", cli.Done, true},
+		{"", "go vet ./... -v", cli.Done, true},
+		{"", "go vet", cli.Done, false},
+		{"", "go build ./...", cli.Done, false},
+		{"[step.vet-build]\nmanual = \"refuse\"\n", "go vet ./...", cli.Refusal, false},
+	} {
+		tree := files.NewFake(files.Rules{Owners: files.Default(), Repo: "/w/proj", Temp: "/tmp/se"})
+		_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\n"+c.toml))
+		g := git.NewFake(tree)
+		g.Init("main")
+		if _, err := g.Commit("settings", nil, []string{"se.toml"}); err != nil {
+			t.Fatal(err)
+		}
+		x := sio.IO{Files: tree, Git: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
+			Env: map[string]string{"HOME": "/home/p"}, Dir: "/w/proj", Calls: sio.Calls{
+				"E4.replaced": func(sio.IO, json.RawMessage) (any, error) {
+					return []map[string]any{{"words": []string{"go", "vet", "./..."}, "id": "vet-build", "tool": "se vet-build"}}, nil
+				}}}
+		args, _ := json.Marshal(map[string]string{"command": c.line})
+		a := Guard(x, sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: "/w/proj", Args: string(args)})
+		warned := slices.ContainsFunc(a.Warnings, func(n cli.Note) bool { return n.Remedy == "se vet-build" })
+		if a.Kind != c.want || warned != c.warns || c.want == cli.Refusal && a.Note.Remedy != "se vet-build" {
+			t.Errorf("%q %q: %+v", c.toml, c.line, a)
+		}
+	}
+}
