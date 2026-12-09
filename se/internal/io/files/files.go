@@ -99,16 +99,25 @@ func (r Rules) where(p string) (string, area, error) {
 		return q, repo, nil
 	}
 	q = r.realPath(q)
-	if rel, ok := r.under(q, r.Repo); ok {
-		return rel, repo, nil
-	}
+	// the most specific area wins: run from the home folder, the repository holds the installation (~/.se) and the
+	// harness files (~/.claude). On a tie (the repository is the home folder) the other area wins (gate 8 r2, error 1)
+	rel, inRepo := r.under(q, r.Repo)
+	best, bestRel, found := area(0), "", false
 	for _, a := range []struct {
 		root string
 		area area
 	}{{r.Install, install}, {r.Temp, temp}, {r.Home, home}} {
-		if _, ok := r.under(q, a.root); ok {
-			return q, a.area, nil
+		if sub, ok := r.under(q, a.root); ok && (!inRepo || len(sub) <= len(rel)) {
+			if !found || len(sub) < len(bestRel) {
+				best, bestRel, found = a.area, sub, true
+			}
 		}
+	}
+	switch {
+	case found:
+		return q, best, nil
+	case inRepo:
+		return rel, repo, nil
 	}
 	return "", 0, out
 }
