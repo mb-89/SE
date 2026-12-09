@@ -158,11 +158,42 @@ func TestRaidClose(t *testing.T) {
 		t.Fatalf("%+v", a)
 	}
 	b, _ := tree.Read(raidPath)
-	if !strings.HasSuffix(string(b), "| R3 | risk | Three | 1 | 4 | c |  | person |\n\n## Closed\n\n- R2 closed 2026-12-09 by person: pinned\n") {
+	if !strings.HasSuffix(string(b), "| R3 | risk | Three | 1 | 4 | c |  | person |  |\n\n## Closed\n\n- R2 closed 2026-12-09 by person: pinned\n") {
 		t.Errorf("register:\n%s", b)
 	}
 	high, err := HighRisks(tree)
 	if err != nil || len(high) != 2 || !strings.HasPrefix(high[0], "R1 ") || !strings.HasPrefix(high[1], "R3 ") {
 		t.Errorf("high risks: %q %v", high, err)
+	}
+}
+
+// C09 use 1, F22: a RAID entry keeps its check command; the retro runs each open one (sh -c) and names the entries
+// whose check exits 0: "RAID came true: R1".
+func TestRaidChecks(t *testing.T) {
+	x, tree := project()
+	progs := programs.NewFake()
+	x.Programs = progs
+	for _, args := range [][]string{
+		{"add", "risk", "a", "--p", "3", "--i", "3", "--check", "test -f trip.txt"},
+		{"add", "risk", "b", "--p", "2", "--i", "2", "--check", "test -f none.txt"},
+		{"add", "issue", "c"},
+		{"add", "risk", "d", "--p", "1", "--i", "1", "--check", "true"},
+	} {
+		if a := Raid(x, args, ""); a.Kind != cli.Done {
+			t.Fatalf("%v: %+v", args, a)
+		}
+	}
+	if a := Raid(x, []string{"close", "R3", "--reason", "gone"}, ""); a.Kind != cli.Done {
+		t.Fatalf("close: %+v", a)
+	}
+	if b, _ := tree.Read(raidPath); !strings.Contains(string(b), "| test -f trip.txt |") {
+		t.Fatalf("register %s", b)
+	}
+	progs.Teach("sh -c test -f trip.txt", sio.Result{})
+	progs.Teach("sh -c test -f none.txt", sio.Result{Exit: 1})
+	progs.Teach("sh -c true", sio.Result{})
+	got, err := cameTrue(x)
+	if err != nil || !slices.Equal(got, []string{"RAID came true: R1"}) {
+		t.Fatalf("%v %v", got, err)
 	}
 }
