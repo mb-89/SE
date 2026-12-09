@@ -2,6 +2,7 @@ package state
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
@@ -10,6 +11,7 @@ import (
 
 	"se/internal/api"
 	"se/internal/cli"
+	"se/internal/install"
 	sio "se/internal/io"
 	"se/internal/io/harness"
 	"se/internal/learn"
@@ -316,6 +318,7 @@ func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 			lines = append(lines, fmt.Sprintf("a retro is due: %d landings, one retro every %d; run se retro", landings, n))
 		}
 	}
+	found = append(found, osSuite(x)...)
 	a := cli.Result(strings.Join(lines, "\n")).Report(append(append(found, in.Found()...), st.Found...)...)
 	if err != nil {
 		a = a.Warn("cannot read the state ("+err.Error()+")", "check "+modelPath+", then se state")
@@ -331,6 +334,25 @@ func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 		a = a.Warn(cause, "start the chat again")
 	}
 	return a
+}
+
+// osSuite runs the OS door's suite (E7) on an operating system the installed release was not tested on and gives
+// its finding se-009 (C25 use 4, F40); none on a tested one, or when it cannot run. The work goes on either way.
+func osSuite(x sio.IO) []api.Finding {
+	if x.OS == nil {
+		return nil
+	}
+	tested := install.TestedOn()
+	if name, _, err := x.OS.Name(); err != nil || slices.Contains(tested, name) {
+		return nil
+	}
+	args, _ := json.Marshal(map[string][]string{"tested_on": tested})
+	if f, err := api.Call(x, "E7.os_suite", args); err == nil {
+		if f, ok := f.(api.Finding); ok {
+			return []api.Finding{f}
+		}
+	}
+	return nil
 }
 
 // OffDefault lists the project settings that differ from their defaults, each with the date and the reason of the

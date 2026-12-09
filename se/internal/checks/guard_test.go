@@ -740,14 +740,14 @@ func TestGuardForeignNew(t *testing.T) {
 }
 
 // guardLanding runs the guard on the shell line in an SE project with a remote whose default branch is main, on the
-// branch on (made from main when it is new); with refuse, the project sets step.land.manual = "refuse". It names
-// the answer: "refuse", "warn" (a warning naming se land) or "allow"; and gives the answer.
+// branch on (made from main when it is new); with refuse, the project sets step.push-dev.manual = "refuse". It names
+// the answer: "refuse", "warn" (a warning naming se push dev) or "allow"; and gives the answer.
 func guardLanding(t *testing.T, line, on string, refuse bool) (string, cli.Answer) {
 	t.Helper()
 	tree := files.NewFake(files.Rules{Owners: files.Default(), Repo: "/w/proj", Temp: "/tmp/se"})
 	toml := "format = \"settings/1\"\n"
 	if refuse {
-		toml += "\n[step.land]\nmanual = \"refuse\"\n"
+		toml += "\n[step.push-dev]\nmanual = \"refuse\"\n"
 	}
 	_ = tree.Seed("se.toml", []byte(toml))
 	g := git.NewFake(tree)
@@ -767,9 +767,9 @@ func guardLanding(t *testing.T, line, on string, refuse bool) (string, cli.Answe
 	args, _ := json.Marshal(map[string]string{"command": line})
 	a := Guard(x, sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: "/w/proj", Args: string(args)})
 	switch {
-	case a.Kind == cli.Refusal && strings.Contains(a.Note.Remedy, "se land"):
+	case a.Kind == cli.Refusal && strings.Contains(a.Note.Remedy, "se push dev"):
 		return "refuse", a
-	case a.Kind == cli.Done && slices.ContainsFunc(a.Warnings, func(n cli.Note) bool { return strings.Contains(n.Remedy, "se land") }):
+	case a.Kind == cli.Done && slices.ContainsFunc(a.Warnings, func(n cli.Note) bool { return strings.Contains(n.Remedy, "se push dev") }):
 		return "warn", a
 	case a.Kind == cli.Done:
 		return "allow", a
@@ -778,8 +778,8 @@ func guardLanding(t *testing.T, line, on string, refuse bool) (string, cli.Answe
 }
 
 // CR-10 L1 (C29 use 10, C02, F28): a hand-started landing, a git command that writes the default branch, is
-// allowed with a warning naming se land, or refused naming it, as step.land.manual sets (default allow). The
-// default branch is found as se land finds it.
+// allowed with a warning naming se push dev, or refused naming it, as step.push-dev.manual sets (default allow). The
+// default branch is found as se push dev finds it.
 func TestGuardLanding(t *testing.T) {
 	for _, c := range []struct {
 		line, on string
@@ -878,7 +878,7 @@ func TestGuardLanding(t *testing.T) {
 	}
 }
 
-// The default branch is the one se land finds: origin/HEAD first, then init.defaultBranch, then main or master.
+// The default branch is the one se push dev finds: origin/HEAD first, then init.defaultBranch, then main or master.
 func TestGuardLandingDefault(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Default(), Repo: "/w/proj", Temp: "/tmp/se"})
 	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\n"))
@@ -963,4 +963,41 @@ func guardAnswer(t *testing.T, line string) cli.Answer {
 		Env: map[string]string{"HOME": "/home/p"}, Dir: "/w/proj"}
 	args, _ := json.Marshal(map[string]string{"command": line})
 	return Guard(x, sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: "/w/proj", Args: string(args)})
+}
+
+// F28, C29 use 1 (C04 step.push-release.manual, default refuse): a hand push of the release branch (release.branch)
+// is refused naming se push release; set to allow, it is a warning. Another branch is not the release branch.
+func TestGuardPushRelease(t *testing.T) {
+	for _, c := range []struct{ line, toml, want string }{
+		{"git push origin release", "", "refuse"},
+		{"git push origin HEAD:release", "", "refuse"},
+		{"git push origin stable", "\n[release]\nbranch = \"stable\"\n", "refuse"},
+		{"git push origin release", "\n[release]\nbranch = \"stable\"\n", "allow"},
+		{"git push origin release", "\n[step.push-release]\nmanual = \"allow\"\n", "warn"},
+	} {
+		tree := files.NewFake(files.Rules{Owners: files.Default(), Repo: "/w/proj", Temp: "/tmp/se"})
+		_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\n"+c.toml))
+		g := git.NewFake(tree)
+		g.Init("main")
+		if _, err := g.CommitAll("first", true); err != nil {
+			t.Fatal(err)
+		}
+		_ = g.CheckoutNew("work")
+		x := sio.IO{Files: tree, Git: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
+			Env: map[string]string{"HOME": "/home/p"}, Dir: "/w/proj"}
+		args, _ := json.Marshal(map[string]string{"command": c.line})
+		a := Guard(x, sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: "/w/proj", Args: string(args)})
+		got := "allow"
+		switch {
+		case a.Kind == cli.Refusal && a.Note.Remedy == "se push release" && strings.HasPrefix(a.Note.Cause, "push to release by hand"):
+			got = "refuse"
+		case slices.ContainsFunc(a.Warnings, func(n cli.Note) bool { return n.Remedy == "se push release" }):
+			got = "warn"
+		case a.Kind != cli.Done:
+			got = "other"
+		}
+		if got != c.want {
+			t.Errorf("%q %q: %s, want %s: %+v", c.line, c.toml, got, c.want, a)
+		}
+	}
 }
