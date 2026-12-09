@@ -65,7 +65,7 @@ func TestSetProjectAfterHandEdit(t *testing.T) {
 func TestSetProjectOnDefaultBranch(t *testing.T) {
 	x, tree, _ := project(t, "main")
 	a := config(x, schema, "", "cli", "se config set", []string{"set", "rule.tst-002.level", "warning", "--project", "--reason", "r"})
-	if a.Kind != cli.Refusal || a.Note.Cause != "main is the default branch; only se land writes it" {
+	if a.Kind != cli.Refusal || a.Note.Cause != "main is the default branch; only se push dev writes it" {
 		t.Fatalf("got %+v", a)
 	}
 	if b, _ := tree.Read("se.toml"); strings.Contains(string(b), "tst-002") {

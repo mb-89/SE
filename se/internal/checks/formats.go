@@ -1,6 +1,8 @@
 package checks
 
 import (
+	sio "se/internal/io"
+
 	_ "embed"
 	"encoding/json"
 	"regexp"
@@ -31,7 +33,7 @@ func formatOf(p string) string {
 const formatLine = `(?m)(^\s*(#\s*)?format\s*[:=]\s*"?|"format"\s*:\s*")%s/[0-9]+`
 
 // noFormat is se-002 (C41 error 1): a file SE writes that has no format line naming its format.
-func noFormat(p string, b []byte) []Finding {
+func noFormat(_ sio.IO, p string, b []byte) []Finding {
 	f := formatOf(p)
 	name, _, _ := strings.Cut(f, "/")
 	if regexp.MustCompile(strings.Replace(formatLine, "%s", regexp.QuoteMeta(name), 1)).Match(b) {
