@@ -143,13 +143,15 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int
 		model, _ := state.Model(x.Files) // a model it cannot read has no steps to name
 		names := tools(x)
 		for _, s := range model {
-			if s.ID == args[0] {
-				return cli.Stub().Write(cmd, stdout, stderr) // a step target (C42): running a step is not built yet
+			if s.ID == args[0] { // a step target (C42)
+				run = func(x sio.IO, args []string, _ cli.Term) cli.Answer { return target(x, s, model, args) }
 			}
 			names = append(names, s.ID)
 		}
-		near := cli.Closest(args[0], names)
-		return cli.Refuse("unknown command "+args[0], "use "+strings.Join(near, " or ")).Write(cmd, stdout, stderr)
+		if run == nil {
+			near := cli.Closest(args[0], names)
+			return cli.Refuse("unknown command "+args[0], "use "+strings.Join(near, " or ")).Write(cmd, stdout, stderr)
+		}
 	}
 	if run == nil { // a tool not built yet, or a project component with no code in se
 		return cli.Stub().Write(cmd, stdout, stderr)

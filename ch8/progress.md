@@ -462,3 +462,29 @@
 - Counts (pass/fail/skip): memory 167/3/5 -> 170/0/5, run 2.55 s -> 0.05 s; real 170/3/2 -> 173/0/2. Green now:
   C02.u3, C09.e2, C39.u11; none lost.
 - Next worker: a project component answers "not implemented" (exit 3): running project tools is not built.
+
+## w4-E4, w4-E9 (E4.b2 step targets; E9.b7 Copilot OpenTelemetry export)
+- Built: `se <step>` is the step target of the process model (app/target.go; C42, E4 keeps no copy of the graph).
+  Inputs: the owned paths of its input steps (a folder: every file below it). Hash: sha256 of one line per input
+  file, "<path> sha256=<hex>" or "<path> missing", so names and contents count. Same hash as the last run that
+  worked -> "6.1 Interfaces: up to date (inputs unchanged since its last run)"; else the run lets the integrator do
+  the step (C2): "6.1 Interfaces: run (inputs ch6/goals.md): write ch6/contracts.json, then se checkpoint --step
+  6.1", exit 0. Arguments to a step target are refused. Handing the step to E5 is not built.
+- Where the hash is kept: E4 names no place. Not the checkpoint trailers: a step has no checkpoint before its first
+  run, and a run with no output cannot make one (C02 error 1), so E4.b2 (two runs, no checkpoint between) could
+  not pass. It rides in the op-log line of the run (detail `inputs=<hex>`, C06; C41 notes "a value last changed is
+  read ... from the op log for local ones"); `learn.Last(x, op, key)` reads the newest "ok" line of the operation.
+  So "up to date" is per machine, and a foreign project (no op log) always runs. Change request: E4 or C42 should
+  name the store (a `SE-Inputs` trailer on the step's checkpoint would add a committed record once a step is done).
+- E9: C39 `Harness.Export(env)` (I/O change, change request): the file `COPILOT_OTEL_FILE_EXPORTER_PATH` names
+  (Copilot CLI's OpenTelemetry file export; setting it turns the export on and selects the file exporter; no default
+  file: GitHub Docs, "OpenTelemetry reference", https://docs.github.com/en/copilot/reference/enterprise-administrators/opentelemetry-reference,
+  read 9 Dec 2026). Unset, or no regular file there -> `ErrNoExport` "no session log: no Copilot OpenTelemetry file
+  export (COPILOT_OTEL_FILE_EXPORTER_PATH names no file); check the harness log setting". `se retro` with Copilot
+  as the only harness refuses with it (exit 2); with an export it still answers not implemented (reading the
+  export's spans is not built). Suite case in fake (`Fake.Exports`) and SE_REAL=1.
+- Counts (pass/fail/skip): memory 170/0/5 -> 172/0/3 (0.06 s); real 173/0/2 -> 175/0/0. E4.b2, E9.b7 green in both;
+  none lost.
+- Next worker: a step target counts a run that answered "run" as built, as the E4 evidence sketch does: a second
+  `se 6.1` before the step's checkpoint says "up to date". Copilot's export can rotate into numbered archives
+  (`COPILOT_OTEL_FILE_EXPORTER_MAX_BYTES`); only the named file is looked for.
