@@ -239,6 +239,22 @@
   "note": "Checked by the C39 harness contract suite (se/internal/io/harness/contract_test.go, case \"a typed command\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it. TestFake and TestFakeMakeAndRecord run on the events in se/tests/events/claude; the Copilot events wait for wave 0."
  },
  {
+  "id": "C39.u11",
+  "source": "C39 use 11",
+  "text": "harness.version()  ->  the harness version from the `version` field of the chat's transcript entries (Claude Code), else \"unknown\"; never an undocumented variable (CR-7)",
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E10"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
   "id": "C39.e1",
   "source": "C39 error 1",
   "text": "Payload in an unknown dialect -> allow, and log \"unknown hook payload\" (C29)",

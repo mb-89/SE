@@ -335,6 +335,22 @@
   "note": "Checked by the C37 git contract suite (se/internal/io/git/contract_test.go, case \"push to a bare remote\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it. TestFake runs the suite against the in-memory fake, which a test can tell to refuse a push."
  },
  {
+  "id": "C37.u14",
+  "source": "C37 use 14",
+  "text": "git.files(ref), git.tags(), git.tag(name, message)  ->  what a release needs (C32) (CR-7)",
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E10"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
   "id": "C37.e1",
   "source": "C37 error 1",
   "text": "Push refused -> the remote's reason, unchanged (C26)",

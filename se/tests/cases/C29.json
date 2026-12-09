@@ -286,6 +286,44 @@
   "note": "Partly underspecified: the guard's refusals have no rule id (C29 use 2 names A8, a RAID id), and the op log line form is not fixed; the case checks only that the refusal is logged (result refused, C06). The rule part is E6.b11, with a landing refused by rule tst-002."
  },
  {
+  "id": "C29.u8",
+  "source": "C29 use 8",
+  "text": "A tool call the guard does not read (Read, Grep, an MCP tool, a shell line it cannot parse)  ->  allowed and logged \"unguarded: <tool>\", exit 0; never \"not implemented\" (CR-7)",
+  "level": "contract",
+  "reqs": [
+   "F12",
+   "F28"
+  ],
+  "needs": [
+   "E6"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
+  "id": "C29.u9",
+  "source": "C29 use 9",
+  "text": "A write outside the repository  ->  allowed when it is in the harness's own folders (Claude Code: `~/.claude/`) or the temp folder; else refused. With no repository, or in a foreign project, the guard allows and logs (C13) (CR-7)",
+  "level": "contract",
+  "reqs": [
+   "F12",
+   "F28"
+  ],
+  "needs": [
+   "E6"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
   "id": "C29.e1",
   "source": "C29 error 1",
   "text": "Payload in an unknown dialect -> allow and log \"unknown hook payload\" (a guard that blocks all work is worse)",

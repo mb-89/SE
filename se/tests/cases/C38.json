@@ -68,6 +68,22 @@
   "note": "Checked by the C38 programs contract suite (se/internal/io/programs/contract_test.go, test TestFakeNotTaught), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it."
  },
  {
+  "id": "C38.u5",
+  "source": "C38 use 5",
+  "text": "Each check adapter declares the rules it serves (Vale: the prose rules); a tool that did not run reports se-001 at the strictest level in force of those rules (C05) (CR-7)",
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E10"
+  ],
+  "kind": "api",
+  "wave": null,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "draft"
+ },
+ {
   "id": "C38.e1",
   "source": "C38 error 1",
   "text": "Program missing -> \"vale is not installed; run se install --repair\"",
