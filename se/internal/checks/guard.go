@@ -92,6 +92,7 @@ func oneOf(words, w string) bool { return slices.Contains(strings.Fields(words),
 type reading struct {
 	refuse    *refusal
 	targets   []string // the files the line writes: absolute, or relative to the call's folder
+	folders   []string // the folders git -C changes, as targets are given: a write when outside the repository
 	steps     []step
 	unguarded []string // "python, the guard cannot see what it writes"
 }
@@ -104,7 +105,8 @@ func writeTools() map[string]string {
 
 // Guard answers a tool call before it runs (C29): it refuses a call that breaks a rule and logs the refusal with
 // its rule (C06). It reads shell lines (Bash) and the tools that write a file: a write must be in the repository,
-// the temp folder or the harness's own folders (Q16, CR-7 G3), and not in the settings area (C04). A command it
+// the temp folder or the harness's own folders (Q16, CR-7 G3), and not in the settings area (C04). A shell target
+// is taken in its real folder: `~`, `$HOME`, cd, `env -C`, `sudo -D` and `git -C` lead it there. A command it
 // cannot read is unguarded: allowed and logged, but refused in a foreign project (C13); in a foreign project every
 // write in the repository is refused. Any other tool is unguarded: allowed and logged (CR-7 G2).
 func Guard(x sio.IO, ev sio.Event) cli.Answer {
@@ -139,6 +141,13 @@ func Guard(x sio.IO, ev sio.Event) cli.Answer {
 	for _, t := range rd.targets {
 		if r := write(x, se, t); r != nil {
 			return refuse(*r)
+		}
+	}
+	for _, d := range rd.folders { // git's own changes in the repository stay allowed, as without -C
+		if _, err := x.Files.Rel(x.Path(d)); err != nil {
+			if r := write(x, se, d); r != nil {
+				return refuse(*r)
+			}
 		}
 	}
 	if len(rd.unguarded) > 0 && !se && ev.Name == "Bash" {
@@ -235,11 +244,12 @@ func (rd *reading) line(line string, vars map[string]string, dir string, depth i
 			words = words[1:]
 		}
 		var args []string
+		lost := false // a cd to a folder the guard cannot read
 		for _, w := range words {
 			v, ok := expand(w, lookup)
 			if !ok {
 				rd.unguarded = append(rd.unguarded, "an unknown variable or substitution in "+w)
-				args = nil
+				args, lost = nil, words[0] == "cd"
 				break
 			}
 			args = append(args, v)
@@ -257,25 +267,39 @@ func (rd *reading) line(line string, vars map[string]string, dir string, depth i
 		for len(args) > 0 && reserved(args[0]) {
 			args = args[1:]
 		}
-		args = strip(args, vars)
-		targets = append(targets, writes(args)...)
+		args, chdirs := strip(args, vars)
+		at := dir // the folder the command runs in: env -C and sudo -D move it for the command alone
+		for _, d := range chdirs {
+			at = cd(at, []string{d}, "")
+		}
 		var relative []string // targets relative to the call's folder, or to a folder the guard cannot follow
-		for _, t := range targets {
-			switch {
-			case path.IsAbs(t):
-				rd.targets = append(rd.targets, path.Clean(t))
-				continue
-			case dir == unknownDir:
-				rd.unguarded = append(rd.unguarded, "a write to "+t+" after a cd the guard cannot follow")
-			default:
-				t = path.Join(dir, t)
-				rd.targets = append(rd.targets, t)
+		add := func(base string, ts []string) {
+			for _, t := range ts {
+				switch {
+				case path.IsAbs(t):
+					rd.targets = append(rd.targets, path.Clean(t))
+					continue
+				case base == unknownDir:
+					rd.unguarded = append(rd.unguarded, "a write to "+t+" after a cd the guard cannot follow")
+				default:
+					t = path.Join(base, t)
+					rd.targets = append(rd.targets, t)
+				}
+				relative = append(relative, t)
 			}
-			relative = append(relative, t)
+		}
+		add(dir, targets) // the shell opens a redirect in its own folder
+		add(at, writes(args))
+		gitAt, moved := gitFolder(at, args)
+		switch {
+		case moved && gitAt == unknownDir:
+			rd.unguarded = append(rd.unguarded, "git -C, the guard cannot follow the folder")
+		case moved && gitWritesIn(args):
+			rd.folders = append(rd.folders, gitAt)
 		}
 		for _, t := range gitWrites(args) { // the settings check only: git's own changes elsewhere stay allowed
-			if dir != unknownDir && !path.IsAbs(t) {
-				relative = append(relative, path.Join(dir, t))
+			if gitAt != unknownDir && !path.IsAbs(t) {
+				relative = append(relative, path.Join(gitAt, t))
 			}
 		}
 		if r := settingsWrite(relative); r != nil {
@@ -283,10 +307,13 @@ func (rd *reading) line(line string, vars map[string]string, dir string, depth i
 			return false
 		}
 		if len(args) == 0 {
+			if lost {
+				dir = unknownDir
+			}
 			continue
 		}
 		if args[0] == "cd" {
-			dir = cd(dir, args[1:])
+			dir = cd(dir, args[1:], vars["HOME"])
 			continue
 		}
 		if args[0] == "export" {
@@ -300,7 +327,7 @@ func (rd *reading) line(line string, vars map[string]string, dir string, depth i
 		if inner, ok := wrapped(args); ok {
 			if depth == maxDepth {
 				rd.unguarded = append(rd.unguarded, args[0]+", nested too deep for the guard")
-			} else if !rd.line(inner, maps.Clone(vars), dir, depth+1) {
+			} else if !rd.line(inner, maps.Clone(vars), at, depth+1) {
 				return false
 			}
 			continue
@@ -348,37 +375,46 @@ func wrapped(args []string) (string, bool) {
 }
 
 // strip removes the prefixes (env, timeout, xargs, exec, sudo and the like) with their options,
-// assignments and durations. The assignments go into vars; `env -u` removes one; `env -S` splits its string into
-// the words of the command.
-func strip(args []string, vars map[string]string) []string {
+// assignments and the duration of timeout. The assignments go into vars; `env -u` removes one; `env -S` splits
+// its string into the words of the command. chdirs are the folders `env -C` and `sudo -D` (--chdir) move the
+// command to, in their order.
+func strip(args []string, vars map[string]string) (rest, chdirs []string) {
 	for len(args) > 0 {
-		takes, ok := prefixes()[path.Base(args[0])]
+		prog := path.Base(args[0])
+		takes, ok := prefixes()[prog]
 		if !ok {
 			break
 		}
 		args = args[1:]
+		duration := prog == "timeout"
+	options:
 		for len(args) > 0 {
 			name, value, n := option(args, takes)
 			if n > 0 {
 				args = args[n:]
-				switch name {
-				case "u", "unset":
+				switch {
+				case name == "u" || name == "unset":
 					delete(vars, value)
-				case "S", "split-string":
+				case name == "S" || name == "split-string":
 					args = append(strings.Fields(value), args...)
+				case name == "chdir" || prog == "env" && name == "C" || prog == "sudo" && name == "D":
+					chdirs = append(chdirs, value)
 				}
 				continue
 			}
 			k, v, isSet := assignment(args[0])
-			if isSet {
+			switch {
+			case isSet:
 				vars[k] = v
-			} else if strings.Trim(args[0], "0123456789.smhd") != "" {
-				break // the program
+			case duration:
+				duration = false
+			default:
+				break options // the program
 			}
 			args = args[1:]
 		}
 	}
-	return args
+	return args, chdirs
 }
 
 // option reads the option at the start of args: its name, its value when it takes one (a short option letter in
@@ -419,16 +455,19 @@ func option(args []string, takes string) (name, value string, n int) {
 	return "", "", 0
 }
 
-// unknownDir is the folder of a line after a cd the guard cannot follow (cd, cd -, cd ~).
+// unknownDir is the folder of a line after a cd the guard cannot follow (cd -, cd with no HOME known).
 const unknownDir = "?"
 
-// cd gives the folder after `cd args` from dir.
-func cd(dir string, args []string) string {
+// cd gives the folder after `cd args` from dir; home is HOME, where cd with no folder goes ("" unknown).
+func cd(dir string, args []string, home string) string {
 	for len(args) > 0 && (args[0] == "-P" || args[0] == "-L" || args[0] == "-e" || args[0] == "--") {
 		args = args[1:]
 	}
+	if len(args) == 0 {
+		args = []string{cmp.Or(home, "-")}
+	}
 	switch {
-	case len(args) == 0 || args[0] == "-" || strings.HasPrefix(args[0], "~") || dir == unknownDir && !path.IsAbs(args[0]):
+	case args[0] == "-" || dir == unknownDir && !path.IsAbs(args[0]):
 		return unknownDir
 	case path.IsAbs(args[0]):
 		return path.Clean(args[0])
@@ -698,6 +737,30 @@ func gitSub(args []string) (sub string, rest, configs []string) {
 		}
 	}
 	return "", nil, configs
+}
+
+// gitFolder gives the folder a git command works in: at, moved by each `git -C <dir>`; moved says it was.
+func gitFolder(at string, args []string) (dir string, moved bool) {
+	if len(args) == 0 || path.Base(args[0]) != "git" {
+		return at, false
+	}
+	for i := 1; i+1 < len(args) && strings.HasPrefix(args[i], "-"); i++ {
+		switch args[i] {
+		case "-C":
+			at, moved = cd(at, args[i+1:i+2], ""), true
+			i++
+		case "-c":
+			i++
+		}
+	}
+	return at, moved
+}
+
+// gitWritesIn says whether a git command may write in the folder it works in: any subcommand but those that only
+// read.
+func gitWritesIn(args []string) bool {
+	sub, _, _ := gitSub(args[1:])
+	return !oneOf("status log diff show rev-parse ls-files blame grep", sub)
 }
 
 // gitWrites gives the files a git command writes in the working tree from Git's store (C04 error 3): the paths of

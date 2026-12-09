@@ -243,7 +243,7 @@ func prose(x sio.IO, chat, p string) ([]Finding, error) {
 		}
 	}
 	if state.Mode(x.Files) == "SE" {
-		if err := errors.Join(keep(x.Files, p, ids, found), Apply(x, in.Found())); err != nil {
+		if err := errors.Join(keep(x.Files, p, ids, found), apply(x, chat, in.Found())); err != nil {
 			return nil, fmt.Errorf("cannot keep the findings of %s (%w)", p, err)
 		}
 	}
@@ -367,7 +367,7 @@ func checkFile(x sio.IO, chat, p string) (found []Finding, ok bool, err error) {
 		return nil, false, nil
 	}
 	if state.Mode(x.Files) == "SE" {
-		err = errors.Join(keep(x.Files, p, ids, found), Apply(x, in.Found()))
+		err = errors.Join(keep(x.Files, p, ids, found), apply(x, chat, in.Found()))
 	}
 	return found, true, err
 }

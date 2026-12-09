@@ -15,6 +15,7 @@ import (
 	"se/internal/io/git"
 	"se/internal/io/harness"
 	"se/internal/io/programs"
+	"se/internal/state"
 )
 
 // releaseWorld is an SE project on main with commits but no tag; the programs fake knows no program.
@@ -240,5 +241,30 @@ func TestReleaseClosesGoneFindings(t *testing.T) {
 	}
 	if open, _ := checks.Open(x); len(open) != 0 {
 		t.Fatalf("open: %+v", open)
+	}
+}
+
+// Finding 1 of the wave 4 review (C32, C04, Q9): no level and no on/off in a release comes from a chat, also for
+// se-007 and SE's own rules (se-004).
+func TestReleaseIgnoresTheChat(t *testing.T) {
+	for _, chat := range [][]string{{"rule.se-007.on false", "rule.se-004.on false"},
+		{"rule.se-007.level info", "rule.se-004.level info"}} {
+		x, tree, g, _ := releaseWorld(t)
+		for _, set := range chat { // the person types /se-config set in chat c1
+			if a := state.Typed(x, schema(), sio.Event{Name: "se-config", Chat: "c1", Args: "set " + set}); a.Kind != cli.Done {
+				t.Fatalf("%s: %+v", set, a)
+			}
+		}
+		x.Env["SE_CHAT_ID"] = "c1"
+		commit(t, tree, g, "x.rb", "feat: x")
+		_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\nrule.des-004.on = false\n"))
+		if _, err := g.Commit("by hand", nil, []string{"se.toml"}); err != nil {
+			t.Fatal(err)
+		}
+		a, out := release(x, "y\n")
+		if a.Kind != cli.Refusal || out != "" || !strings.Contains(a.Note.Cause, "se-007 warning in x.rb") ||
+			!strings.Contains(a.Note.Cause, "se-004 warning") {
+			t.Fatalf("chat %q: %+v %q", chat, a, out)
+		}
 	}
 }

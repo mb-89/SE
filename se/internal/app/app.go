@@ -156,6 +156,9 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int
 	if run == nil { // a tool not built yet, or a project component with no code in se
 		return cli.Stub().Write(cmd, stdout, stderr)
 	}
+	if args[0] == "release" { // its findings too are kept at the project's levels (Q9)
+		x = land.NoChat(x)
+	}
 	a := logged(x, run(x, args[1:], cli.Term{In: stdin, Out: stdout}), "cli", cmd)
 	return report(x, failed(a, "se "+args[0])).Write(cmd, stdout, stderr)
 }
