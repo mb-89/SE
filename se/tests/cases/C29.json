@@ -14,11 +14,41 @@
   ],
   "kind": "hook",
   "wave": 5,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "manual",
-  "note": "Underspecified: F28 needs a hand-started step that a tool replaces, but no contract says how the guard knows which commands a tool replaces (C5) or names the warn or refuse setting; allow, refuse and the 0.2 s budget are in C29.u2, C29.u3 and C31.u3."
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "chat": {
+     "id": "c1",
+     "set": {
+      "step.test.manual": "refuse"
+     }
+    }
+   }
+  ],
+  "run": {
+   "hook": "PreToolUse",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Bash",
+    "tool_input": {
+     "command": "pytest -q"
+    },
+    "tool_use_id": "toolu_test"
+   }
+  },
+  "want": {
+   "exit": 2,
+   "stderr_contains": [
+    "se: refused: ",
+    "; remedy: ",
+    "se test"
+   ]
+  },
+  "status": "ready",
+  "note": "F28: pytest is a hand-started step that se test replaces (the map of C29 use 5), and the chat sets step.test.manual to refuse, so the guard refuses with cause and remedy. Assumes the values allow and refuse, as C29.u5 does. Allow is C29.u4 and E6.b9; the 0.2 s budget is C31.u3."
  },
  {
   "id": "C29.u2",

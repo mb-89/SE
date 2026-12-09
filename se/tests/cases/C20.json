@@ -143,7 +143,7 @@
   "run": null,
   "want": {},
   "status": "manual",
-  "note": "Underspecified: how the order's writes list reaches the C02 refusal is not fixed (C02 checks a step's owned paths, not an order's writes); a person checks a worker's write outside writes is refused."
+  "note": "Underspecified: C20 does not say how an order's writes list reaches the C02 refusal (C02 checks a step's owned paths, not an order's writes). A person checks that a worker's write outside writes is refused."
  },
  {
   "id": "C20.e4",

@@ -87,7 +87,7 @@
   "want": {},
   "status": "manual",
   "added": true,
-  "note": "Underspecified: how a test is marked suite-only (a pytest marker, a Go build tag, a list) is not fixed; once fixed, se test --all during work skips the marked test of a fixture."
+  "note": "Underspecified: no contract or design says how a test is marked suite-only (a pytest marker, a Go build tag, a list). Once fixed, se test --all during work skips the marked test of a fixture."
  },
  {
   "id": "E7.a2",
@@ -136,7 +136,7 @@
   "want": {},
   "status": "manual",
   "added": true,
-  "note": "Underspecified: when E7 reports the finding for an affected test without a pass (checkpoint, se check or landing), and how many runs show a test is flaky, are not fixed."
+  "note": "Underspecified: the E7 design (F27) does not say when E7 reports the finding for an affected test without a pass (checkpoint, se check or landing), nor how many runs show a test is flaky."
  },
  {
   "id": "E7.a4",
@@ -157,6 +157,6 @@
   "want": {},
   "status": "manual",
   "added": true,
-  "note": "Underspecified: the setting key for background test runs is not fixed (the E7 design says only 'the setting'), nor what starts a background run."
+  "note": "Underspecified: the E7 design fixes tests.background and the PostToolUse start, but results/1 has no file layout in .se/results/, so no case can see that a background run started. A person changes a file with the setting on and off and checks a run starts only when it is on."
  }
 ]

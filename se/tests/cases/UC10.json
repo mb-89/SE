@@ -55,6 +55,6 @@
   "run": null,
   "want": {},
   "status": "manual",
-  "note": "Underspecified: no design names the check that reports a broken link (E4 covers IF3 only by its scaffolds); once named, a document that links to a missing one gives a finding."
+  "note": "Underspecified: no design names the check that reports a broken link, or its rule (E4 covers IF3 only by its scaffolds). Once named, a document that links to a missing one gives a finding."
  }
 ]

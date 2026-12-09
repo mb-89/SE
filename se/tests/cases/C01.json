@@ -34,7 +34,7 @@
   "run": null,
   "want": {},
   "status": "manual",
-  "note": "Underspecified: the installed path is not fixed, and the runner has no setup step for an installation; a person checks that no file in the installation changes during a session's work."
+  "note": "Underspecified: C01 does not fix the installed path, and the runner has no setup step that makes an installation. A person checks that no installed file changes during a session's work."
  },
  {
   "id": "C01.e1",
@@ -52,6 +52,6 @@
   "run": null,
   "want": {},
   "status": "manual",
-  "note": "Underspecified: the installed path and the lock format a test can change are not fixed; a person changes one installed file and checks se version reports \"drift in <file>; run se install --frozen\"."
+  "note": "Underspecified: C01 does not fix the installed path, so a case cannot change an installed file against apm.lock. A person changes one installed file and checks se version reports \"drift in <file>; run se install --frozen\"."
  }
 ]

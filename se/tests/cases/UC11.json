@@ -54,7 +54,7 @@
   "run": null,
   "want": {},
   "status": "manual",
-  "note": "Underspecified: how a change request is dropped or kept and its closed or open state in docs/changes/ are not fixed; a person checks the file stays with the right state."
+  "note": "Underspecified: C35 gives a change request no open or closed state, and no command drops or keeps one. A person checks the file stays in docs/changes/ with the right state."
  },
  {
   "id": "UC11.v3",
@@ -74,7 +74,7 @@
   "run": null,
   "want": {},
   "status": "manual",
-  "note": "Underspecified: the change request file format in docs/changes/ and the trace data a fixture must hold are not fixed; a person checks a change that touches no requirement, interface, budget or decision gets tools only."
+  "note": "Underspecified: C35 names the fields of a change request but not their syntax in change/1, and no contract fixes the trace data that suspects follow. A person checks a change that touches no requirement, interface, budget or decision gets tools only."
  },
  {
   "id": "UC11.f1",
@@ -94,7 +94,7 @@
   "run": null,
   "want": {},
   "status": "manual",
-  "note": "Underspecified: the change request file format in docs/changes/ and the trace data a fixture must hold are not fixed; see C34.e1."
+  "note": "Underspecified: the change/1 syntax and the trace data are not fixed, as in C34.e1."
  },
  {
   "id": "UC11.f2",
@@ -114,6 +114,6 @@
   "run": null,
   "want": {},
   "status": "manual",
-  "note": "Underspecified: the change request file format in docs/changes/ and the trace data a fixture must hold are not fixed; see C34.e2."
+  "note": "Underspecified: the change/1 syntax, the trace data and the gate of a decision are not fixed, as in C34.e2."
  }
 ]

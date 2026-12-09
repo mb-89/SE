@@ -16,7 +16,7 @@
   "run": null,
   "want": {},
   "status": "manual",
-  "note": "Underspecified: which harness event starts the extraction (Stop, SubagentStop) is not fixed, and the case needs a recorded transcript (wave 0); then .se/step.log has step, start, end, commands and tokens."
+  "note": "Underspecified: no contract or design names the harness event that starts the extraction of step costs (Stop, SubagentStop). Then the case is that event with a transcript, and .se/step.log has step, start, end, commands and tokens."
  },
  {
   "id": "E9.b2",
@@ -27,15 +27,73 @@
    "F22"
   ],
   "needs": [
-   "E9"
+   "E9",
+   "E6"
   ],
-  "kind": "api",
+  "kind": "cli",
   "wave": 5,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "manual",
-  "note": "underspecified: what starts the retro after the learn.retro_every-th landing (the landing, the next session start or the next-step proposal) is not fixed, and the runner cannot give a transcript in memory (C31.u1). Then the case is learn.retro_every = 1, one landing with a leftover worktree, and a retro report that removes it and ends with \"Anything else?\"."
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "fake": "claude"
+   },
+   {
+    "chat": {
+     "id": "c1",
+     "set": {
+      "learn.retro_every": 1
+     }
+    }
+   },
+   {
+    "file": {
+     "path": "notes/a.md",
+     "text": "A.\n"
+    }
+   },
+   {
+    "commit": "land: a\n\nSE-Landing: 1"
+   },
+   {
+    "transcript": {
+     "chat": "c1",
+     "lines": [
+      "{\"type\":\"assistant\",\"sessionId\":\"c1\",\"timestamp\":\"2026-12-08T10:00:00Z\",\"version\":\"2.1.339\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"tool_use\",\"id\":\"toolu_01\",\"name\":\"Bash\",\"input\":{\"command\":\"git status\"}}]}}"
+     ]
+    }
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "hook": "PreToolUse",
+     "event": {
+      "session_id": "c1",
+      "hook_event_name": "PreToolUse",
+      "tool_name": "Bash",
+      "tool_input": {
+       "command": "git push --no-verify"
+      },
+      "tool_use_id": "toolu_test"
+     }
+    },
+    {
+     "cmd": "se retro",
+     "stdin": "n\n"
+    }
+   ]
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "refus",
+    "Anything else?"
+   ]
+  },
+  "status": "ready",
+  "note": "One landing with learn.retro_every 1: the retro is due (E9.b6 checks the notice). The person starts it with se retro. The guard's refusal is in the op log, so the report counts refusals; the count text is not fixed, so the case checks a fragment. Not checked: which worktrees and branches count as leftover is not fixed (C31, C37), and no RAID condition or debt is in the fixture."
  },
  {
   "id": "E9.b3",

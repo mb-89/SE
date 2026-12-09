@@ -192,7 +192,7 @@
   "run": null,
   "want": {},
   "status": "manual",
-  "note": "underspecified: no rule is fixed well enough to build a finding that only the merged tree has (des-004 is known from one example, and it looks at one contract). A merge that breaks a test is E8.b3."
+  "note": "underspecified: no contract fixes an error rule that looks at more than one file, so no fixture makes a finding that only the merged tree has (se-002 and the C41 format line look at one file). A merge that breaks a test is E8.b3."
  },
  {
   "id": "E8.b5",

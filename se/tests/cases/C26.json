@@ -13,11 +13,55 @@
   ],
   "kind": "cli",
   "wave": 5,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "manual",
-  "note": "Underspecified: which steps are gates is not fixed in a contract, so a case cannot make a gate checkpoint; a person checks a push after each gate when a remote exists."
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git init -q --bare .git/remote.git && git remote add origin .git/remote.git"
+   },
+   {
+    "sh": "git checkout -q -b work"
+   },
+   {
+    "file": {
+     "path": "process/model.toml",
+     "text": "format = \"process/1\"\n\n[[step]]\nid = \"G1\"\nname = \"Gate one\"\ninputs = []\nowns = [\"g/one.md\"]\ngate = true\nrepeatable = false\nrenamed_from = []\n"
+    }
+   },
+   {
+    "commit": "process model"
+   },
+   {
+    "file": {
+     "path": "g/one.md",
+     "text": "# Gate one\n"
+    }
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "cmd": "se checkpoint --step G1"
+    },
+    {
+     "cmd": "se state"
+    }
+   ]
+  },
+  "want": {
+   "stdout_contains": [
+    "done: G1"
+   ],
+   "stdout_not_contains": [
+    "not pushed"
+   ],
+   "git_log_contains": [
+    "SE-Step: G1"
+   ]
+  },
+  "status": "ready",
+  "note": "G1 is a gate (gate = true, C42) and the remote takes every push, so the gate's checkpoint is pushed and se state does not say \"not pushed\". Assumes se state compares the work branch with the remote, as C26.e1 does. Assumes one [[step]] table per step with the fields of C42 use 1, as C42.u1 does."
  },
  {
   "id": "C26.e1",

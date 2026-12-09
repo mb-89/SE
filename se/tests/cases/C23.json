@@ -35,6 +35,6 @@
   "run": null,
   "want": {},
   "status": "manual",
-  "note": "Underspecified: which harness versions read which file kinds is not fixed, so no fixture can name an old version; a person checks the warning names the kind and the version."
+  "note": "Underspecified: C23 does not say which harness versions read which file kinds, so no fixture can name a version that does not read one. A person checks the warning names the kind and the harness version."
  }
 ]

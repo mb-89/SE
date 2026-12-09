@@ -503,13 +503,38 @@
   "needs": [
    "E2"
   ],
-  "kind": "api",
+  "kind": "hook",
   "wave": 5,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "manual",
-  "note": "underspecified: the handover note has no path or format (C41's table has no handover file), and the checkpoint message of a handover is not fixed. Then the case is a SessionEnd event with reason clear, and a handover file and its checkpoint commit."
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git checkout -q -b work"
+   },
+   {
+    "chat": "c1"
+   }
+  ],
+  "run": {
+   "hook": "SessionEnd",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "SessionEnd",
+    "reason": "clear"
+   }
+  },
+  "want": {
+   "exit": 0,
+   "files": {
+    "docs/handover.md": "format: handover/1"
+   },
+   "git_log_contains": [
+    "SE-Version: "
+   ]
+  },
+  "status": "ready",
+  "note": "A clear is SessionEnd with reason clear (E2 design). The handover is docs/handover.md in handover/1 (C41), with a Markdown format line. No setup commit has an SE-Version trailer, so the trailer shows the checkpoint (C02). Its message and SE-Step trailer are not fixed. A work branch: SE refuses a checkpoint on the default branch (C02 error 4)."
  },
  {
   "id": "E2.b14",

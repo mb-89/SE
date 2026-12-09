@@ -14,7 +14,7 @@
   "run": null,
   "want": {},
   "status": "manual",
-  "note": "Underspecified: results_for takes a tree hash, and no contract says whether a ref such as HEAD is accepted or where results are kept, so a case cannot name the tree of its fixture."
+  "note": "Underspecified: C10 takes a tree hash and does not say whether a ref such as HEAD is accepted, so a case cannot name the tree its own se test ran on."
  },
  {
   "id": "C10.e1",
