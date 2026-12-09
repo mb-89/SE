@@ -33,7 +33,7 @@ Passes when, each with its evidence:
 - No open error or critical finding: each error and critical finding of the five reviews was fixed by a fix item (fix-1 to fix-L) or became a change request. The last item, w5-B (8 cases), had no review of its own. Ok, with that note.
 - Each wave had one review by an agent that did not build it: review-w1 to review-w5. Ok.
 - Every parked item and question is answered by the person, or carried to chapter 9 as a named gap: no item was parked. Two questions are open (below). Open.
-- The prose review read all prose outputs together: [prose-review.md](prose-review.md). Ok when it is in.
+- The prose review read all prose outputs together: [prose-review.md](prose-review.md), 70 warnings and 5 on the set. The stale case notes are fixed (18 notes); the CR questions now point here; the text that `se` shows goes to fix-M. The rest are warnings for the gate reviewer. Ok.
 - No test, contract or design changed during the build except through a change request: `git log 147bbb9c..HEAD -- se/tests/cases ch6/contracts.py ch6/designs.py`. Each change is a change request (CR-5 to CR-8 and their ripples) or a test defect that a review routed to the integrator (UC5.f1, UC5.v2, UC5.f3, UC7.v1, E8.b9, C43.u4, C02.u4) or a manual case written once its contract said enough. Ok, but test defects did not go through a change request: the method should say that the integrator fixes them, with the review finding as the evidence.
 
 The manual and eval cases (`python3 ch8/gate8.py`):
@@ -48,7 +48,7 @@ The manual and eval cases (`python3 ch8/gate8.py`):
 | Underspecified: a contract or design does not say enough | 29 | named gaps (below) |
 | Other | 2 | C41.e2 (a book tool, not `se`); E10.b6 (a finding note) |
 
-Open points for the reviewer:
+Open points for the reviewer (this list owns the open points of chapter 8; the change requests and the wave notes refer here):
 1. Gaps that a change request should fill (from the cases that stay manual): C41 keys of `modules.toml` and `io-suites.toml`; C35 the change/1 syntax, its trace data and an open or closed state; the tree argument of C10 `results_for`; the event that starts E9's step-cost extraction; the installed path (C01); the suite-only test marker (E7); the prose rules as Vale styles (E6.b7); the broken-link check (UC10).
 2. Gaps found by the build, without a case: which step commits a change of `process/`, `registry/` or `.gitignore`; how a project component runs (the manifest does not say); who commits the retro report (so the retro stays due); PreCompact is not wired; `process/model.toml` has its own reader, not the TOML library.
 3. The harness module changed for w5-B (SessionEnd events, transcripts with no timed entry): a change request against C39 is still to be written.

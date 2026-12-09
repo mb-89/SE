@@ -499,7 +499,7 @@
   },
   "status": "ready",
   "added": true,
-  "note": "C04.e3 with the path form of the real harness. Refusal in the Claude Code exit-2 form; the text is a fragment. file_path is absolute, as Claude Code sends it: {root} stands for the case's folder (the event's cwd). The runner does not replace {root} yet (CR-6 E10); until it does, the path is not inside the repository. The guard refuses by the file name, so the case passes with the literal {root} too; it guards that an absolute path stays refused once the guard makes it relative (review w2 finding 4)."
+  "note": "C04.e3 with the path form of the real harness. Refusal in the Claude Code exit-2 form; the text is a fragment. file_path is absolute, as Claude Code sends it: {root} stands for the case's folder (the event's cwd). It guards that an absolute path stays refused (review-w2 finding 4)."
  },
  {
   "id": "C04.a2",
@@ -553,6 +553,6 @@
   },
   "status": "ready",
   "added": true,
-  "note": "The chat file exists as /se-config leaves it (chat step). Refusal in the Claude Code exit-2 form; the text is a fragment. file_path is absolute, as Claude Code sends it: {root} stands for the case's folder (the event's cwd). The runner does not replace {root} yet (CR-6 E10); until it does, the path is not inside the repository. The guard refuses by the file name, so the case passes with the literal {root} too; it guards that an absolute path stays refused once the guard makes it relative (review w2 finding 4)."
+  "note": "The chat file exists as /se-config leaves it (chat step). Refusal in the Claude Code exit-2 form; the text is a fragment. file_path is absolute, as Claude Code sends it: {root} stands for the case's folder (the event's cwd). It guards that an absolute path stays refused (review-w2 finding 4)."
  }
 ]

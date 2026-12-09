@@ -154,7 +154,7 @@
    ]
   },
   "status": "ready",
-  "note": "docs/raid.md is an E9 file in format raid/1 (C41 table) and has no format line. Which check reports it (a rule id) is not fixed: the case checks the severity and the format name."
+  "note": "docs/raid.md is an E9 file in format raid/1 (C41 table) and has no format line. se-002 reports it (CR-6 E3); the case checks the severity and the format name."
  },
  {
   "id": "C41.e2",
@@ -171,6 +171,6 @@
   "run": null,
   "want": {},
   "status": "manual",
-  "note": "Not an se behaviour: the iface check of 6.1 is a book tool (ch6/iface.py check), and P-4 makes it an se command only when a step needs it. Finding: ch6/iface.py checks one contract and one owner per flow, but does not compare the owned paths (owns) of the designs, so two owners for one path are not reported yet."
+  "note": "Not an se behaviour: the iface check of 6.1 is a book tool (ch6/iface.py check), and P-4 makes it an se command only when a step needs it. For two owners of one path, see ch6/check62.py."
  }
 ]

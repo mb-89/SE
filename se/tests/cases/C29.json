@@ -496,6 +496,6 @@
   },
   "status": "ready",
   "added": true,
-  "note": "C29.u6 with the path form of the real harness (review w2 finding 2: After passes the absolute path to the check unchanged and answers nothing). file_path is absolute, as Claude Code sends it: {root} stands for the case's folder (the event's cwd). The runner does not replace {root} yet (CR-6 E10); until it does, the path is not inside the repository. In real mode the case folder is inside the system temp folder, which the files module opens to every element, so with {root} replaced the read works there by chance; in memory it does not. C43.a1 does not depend on it."
+  "note": "C29.u6 with the path form of the real harness (review w2 finding 2: After passes the absolute path to the check unchanged and answers nothing). file_path is absolute, as Claude Code sends it: {root} stands for the case's folder (the event's cwd)."
  }
 ]

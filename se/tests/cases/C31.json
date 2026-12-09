@@ -203,6 +203,6 @@
    ]
   },
   "status": "ready",
-  "note": "The transcript setup step writes each chat where the product looks (memory: the harness fake; real: HOME in the case folder). Red until se retro is built."
+  "note": "The transcript setup step writes each chat where the product looks (memory: the harness fake; real: HOME in the case folder)."
  }
 ]

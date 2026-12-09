@@ -12,7 +12,7 @@ State: decided by the integrator during the unattended build (8.4); open to the 
 | H5 | f16 | C28 | A component manifest is TOML 1.0, read by the same TOML reader as `se.toml`. |
 
 ## For the gate (not decided here)
-- E2, E3, E4 and E6 own folders with plain names in the person's project (`cli/`, `checks/`, `hooks/`, `rules/`, `skills/`, `templates/`). A project of the person may use the same names (review-w4 finding 4). Keep plain names, or put SE's files under one folder? A design choice for the person at gate 8.
+- Folder names in the person's project: for details, see `ch8/chapter8.md`, question 2.
 
 ## Ripple
 | Chapter | Change |
