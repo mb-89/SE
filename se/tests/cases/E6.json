@@ -489,7 +489,7 @@
    }
   },
   "status": "ready",
-  "note": "A landing refused by an open finding of rule tst-002; the op log line names the rule. Guard refusals have no rule id yet (C29.u7)."
+  "note": "A landing refused by an open finding of rule tst-002; the op log line names the rule."
  },
  {
   "id": "E6.b12",

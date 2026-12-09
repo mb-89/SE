@@ -351,6 +351,6 @@
   },
   "status": "ready",
   "added": true,
-  "note": "A change file (C41: change/1) with no format line gives se-002 (error, CR-6 E3) with its remedy, in the Claude Code form for a tool event (C43 use 6). file_path is absolute, as Claude Code sends it: {root} stands for the case's folder (the event's cwd). The runner does not replace {root} yet (CR-6 E10); until it does, the path is not inside the repository."
+  "note": "A change file (C41: change/1) with no format line gives se-002 (error, CR-6 E3) with its remedy, in the Claude Code form for a tool event (C43 use 6). file_path is absolute, as Claude Code sends it: {root} stands for the case's folder (the event's cwd)."
  }
 ]

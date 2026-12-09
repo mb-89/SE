@@ -83,7 +83,7 @@
    ]
   },
   "status": "ready",
-  "note": "Written after the runner learned to check a list answer (wave 5 gate preparation)."
+  "note": "A process model with two gate steps and one other step; gates() answers the gates in model order."
  },
  {
   "id": "C42.u3",

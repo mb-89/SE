@@ -151,7 +151,7 @@
   "run": null,
   "want": {},
   "status": "manual",
-  "note": "Needs pytest-testmon as a real program: the programs fake cannot answer what testmon selects. The runner now checks a list answer (want.result as a list); with testmon installed the case is x/y.py changed and the answer [\"tests/test_y.py::test_f\"]."
+  "note": "Needs pytest-testmon as a real program: the programs fake cannot answer what testmon selects. With testmon installed the case is x/y.py changed and the answer [\"tests/test_y.py::test_f\"]."
  },
  {
   "id": "C19.e1",

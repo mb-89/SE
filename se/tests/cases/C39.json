@@ -98,7 +98,7 @@
   "run": null,
   "want": {},
   "status": "manual",
-  "note": "Checked by the C39 harness contract suite (se/internal/io/harness/contract_test.go, case \"transcript\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it. The runner has no setup step that gives a chat a transcript, so the users (C04.e7, E9) cannot be seen from se in memory."
+  "note": "Checked by the C39 harness contract suite (se/internal/io/harness/contract_test.go, case \"transcript\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it. Seen from se: C31.u1, UC9.f1."
  },
  {
   "id": "C39.u4",

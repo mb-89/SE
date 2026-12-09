@@ -26,4 +26,4 @@ State: decided by the integrator during the unattended build (8.4); open to the 
 | 8 | wave 4 fix items |
 
 ## Question for the person
-- E6 (gate 6) refuses every write of the agent in a foreign project (a repository without `se.toml`). So SE, once installed in a harness, blocks the agent's edits in every other repository until it becomes an SE project. Keep this, or let SE stay out of foreign projects (allow and do nothing)? Recommendation: stay out, because SE is installed per harness and the person works in other repositories too. Kept as designed until the person answers.
+- Foreign projects: for details, see `ch8/chapter8.md`, question 1.
