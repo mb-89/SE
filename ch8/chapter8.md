@@ -18,22 +18,22 @@ Method: [method8.md](method8.md) (the board is the source). CR-5 to CR-8 ran thr
 | 2 | 8 Dec 22:39 | 1 h 25 min | 1.78 M | [review-w2.md](review-w2.md) |
 | 3 | 9 Dec 00:35 | 2 h | 2.06 M | [review-w3.md](review-w3.md) |
 | 4 | 9 Dec 02:26 | 1 h 51 min | 2.01 M | [review-w4.md](review-w4.md) |
-| 5 | 9 Dec 03:28 | 1 h 2 min | 1.01 M | [review-w5.md](review-w5.md) |
+| 5 | 9 Dec 03:28 | 1 h 2 min | 1.01 M (then 8.5: about 0.46 M, the prose review and fix-M) | [review-w5.md](review-w5.md) |
 
 - Gaps found per wave and the choices the workers made: [wave-notes.md](wave-notes.md). Workers' hand-in notes: [progress.md](progress.md).
-- Prose review (8.5): [prose-review.md](prose-review.md).
+- Prose review (8.5): [prose-review.md](prose-review.md); after it, fix-M (the text `se` shows).
 - Lists for the gate: `python3 ch8/gate8.py` (the cases that are not ready, by how they are checked).
 
 ## 8.5 Gate preparation (the author's pass)
 Passes when, each with its evidence:
 - Every step has its inputs and its outputs: above. Ok.
-- Every ready test passes on the default branch: `cd se && go test ./tests/` (188 pass, 3 real-only skip, 0.13 s) and `SE_MODE=real go test ./tests/` (191 pass, 53 s). Ok.
+- Every ready test passes on the default branch: `cd se && go test ./tests/` (188 pass, 3 real-only skip, 0.11 s) and `SE_MODE=real go test ./tests/` (191 pass, 49 s), after fix-M. Ok.
 - Every wave's integration test passed through the real program and the real I/O modules: the five `SE-Wave` commits, each after a real-mode run. Ok.
 - No block-list use outside its module: `ch8/blockscan.sh se`, 0 findings. Ok. No code region that traces to nothing (F31): no tool yet (`tools/trace.py` stops at the options). Open.
 - No open error or critical finding: each error and critical finding of the five reviews was fixed by a fix item (fix-1 to fix-L) or became a change request. The last item, w5-B (8 cases), had no review of its own. Ok, with that note.
 - Each wave had one review by an agent that did not build it: review-w1 to review-w5. Ok.
 - Every parked item and question is answered by the person, or carried to chapter 9 as a named gap: no item was parked. Two questions are open (below). Open.
-- The prose review read all prose outputs together: [prose-review.md](prose-review.md), 70 warnings and 5 on the set. The stale case notes are fixed (18 notes); the CR questions now point here; the text that `se` shows goes to fix-M. The rest are warnings for the gate reviewer. Ok.
+- The prose review read all prose outputs together: [prose-review.md](prose-review.md), 70 warnings and 5 on the set. The stale case notes are fixed (18 notes); the CR questions now point here; fix-M cleaned up the text that `se` shows (help, "not built yet" in the list, no book ids, shorter answers). The rest are warnings for the gate reviewer. Ok.
 - No test, contract or design changed during the build except through a change request: `git log 147bbb9c..HEAD -- se/tests/cases ch6/contracts.py ch6/designs.py`. Each change is a change request (CR-5 to CR-8 and their ripples) or a test defect that a review routed to the integrator (UC5.f1, UC5.v2, UC5.f3, UC7.v1, E8.b9, C43.u4, C02.u4) or a manual case written once its contract said enough. Ok, but test defects did not go through a change request: the method should say that the integrator fixes them, with the review finding as the evidence.
 
 The manual and eval cases (`python3 ch8/gate8.py`):
@@ -51,8 +51,9 @@ The manual and eval cases (`python3 ch8/gate8.py`):
 Open points for the reviewer (this list owns the open points of chapter 8; the change requests and the wave notes refer here):
 1. Gaps that a change request should fill (from the cases that stay manual): C41 keys of `modules.toml` and `io-suites.toml`; C35 the change/1 syntax, its trace data and an open or closed state; the tree argument of C10 `results_for`; the event that starts E9's step-cost extraction; the installed path (C01); the suite-only test marker (E7); the prose rules as Vale styles (E6.b7); the broken-link check (UC10).
 2. Gaps found by the build, without a case: which step commits a change of `process/`, `registry/` or `.gitignore`; how a project component runs (the manifest does not say); who commits the retro report (so the retro stays due); PreCompact is not wired; `process/model.toml` has its own reader, not the TOML library.
-3. The harness module changed for w5-B (SessionEnd events, transcripts with no timed entry): a change request against C39 is still to be written.
-4. Wave 0's Copilot halves (A13, A8, A14, A12, A7, DEP4) still wait for the person's machine; the Copilot dialect has no recorded events.
+3. Ready cases that check book ids or long answers in what the user sees held fix-M back: "(A8)" in the `--no-verify` refusal (C18.e3, C29.u2, C43.u6), "checks 0 error" and "no error finding" in the landing answer (C18.u1). A hook warning prints twice on stderr. A change request should let these cases check the cause, not the id.
+4. The harness module changed for w5-B (SessionEnd events, transcripts with no timed entry): a change request against C39 is still to be written.
+5. Wave 0's Copilot halves (A13, A8, A14, A12, A7, DEP4) still wait for the person's machine; the Copilot dialect has no recorded events.
 
 ## Questions for the person
 1. In a repository without `se.toml` (a foreign project), should SE refuse the agent's writes, as the E6 design says, or stay out? The build follows the design for file writes and for `se new`, but git commands that write are still allowed there. I recommend that SE stays out of a foreign project, except that it says once that it is not an SE project.
