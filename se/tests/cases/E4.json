@@ -3,53 +3,77 @@
   "id": "E4.b1",
   "source": "E4 behaviour 1",
   "text": "`se --list` -> every step and tool, one line each",
-  "level": "element",
-  "reqs": [
-   "F34"
-  ],
   "serves": [
    "E4.b1"
   ],
+  "claims": [
+   "E4.b1: se --list lists every step of the process model",
+   "E4.b1: and every tool"
+  ],
+  "level": "element",
+  "reqs": [
+   "F8"
+  ],
   "needs": [
-   "E4",
-   "E2"
+   "E4"
   ],
   "kind": "cli",
-  "wave": 4,
   "setup": [
    {
     "se_project": {}
+   },
+   {
+    "file": {
+     "path": "process/model.toml",
+     "text": "format = \"process/1\"\n\n[[step]]\nid = \"a\"\nname = \"Step a\"\ninputs = []\nowns = [\"a.md\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"b\"\nname = \"Step b\"\ninputs = [\"a\"]\nowns = [\"b.md\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n"
+    }
+   },
+   {
+    "commit": "process model"
    }
   ],
   "run": {
    "cmd": "se --list"
   },
   "want": {
+   "exit": 0,
    "stdout_contains": [
+    "Step a",
+    "Step b",
+    "push",
+    "checkpoint",
+    "state",
+    "check",
+    "test",
     "trace",
-    "release",
-    "kickoff"
+    "retro",
+    "config"
+   ],
+   "unchanged": [
+    ".se"
    ]
   },
   "status": "ready",
-  "note": "Fragments: tools the contracts name and the first step of the process model."
+  "note": "The project's process model replaces the installation's (C42.u4); the tools are those the contracts name."
  },
  {
   "id": "E4.b2",
   "source": "E4 behaviour 2",
-  "text": "`se 6.1` with unchanged inputs -> \"up to date\"",
-  "level": "element",
-  "reqs": [],
+  "text": "`se 6.1` on a green step -> \"up to date\"",
   "serves": [
    "E4.b2"
   ],
+  "claims": [
+   "E4.b2: se <step> on a green step says \"up to date\""
+  ],
+  "level": "element",
+  "reqs": [
+   "F7"
+  ],
   "needs": [
-   "E4",
-   "E2",
-   "E3"
+   "E4"
   ],
   "kind": "cli",
-  "wave": 4,
   "setup": [
    {
     "se_project": {}
@@ -59,54 +83,63 @@
    },
    {
     "file": {
-     "path": "ch6/goals.md",
-     "text": "# Goals\n"
+     "path": "process/model.toml",
+     "text": "format = \"process/1\"\n\n[[step]]\nid = \"a\"\nname = \"Step a\"\ninputs = []\nowns = [\"a.md\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n"
     }
    },
    {
-    "commit": "kickoff\n\nSE-Step: kickoff\nSE-Version: 7.2.0"
+    "commit": "process model"
    },
    {
     "file": {
-     "path": "ch6/contracts.json",
-     "text": "{}\n"
+     "path": "a.md",
+     "text": "# A\n"
     }
    }
   ],
   "run": {
    "steps": [
     {
-     "cmd": "se checkpoint --step 6.1"
+     "cmd": "se checkpoint --step a"
     },
     {
-     "cmd": "se 6.1"
+     "cmd": "se a"
     }
    ]
   },
   "want": {
+   "exit": 0,
    "stdout_contains": [
     "up to date"
+   ],
+   "unchanged": [
+    "refs/heads/work",
+    "HEAD",
+    ".se"
    ]
   },
-  "status": "ready",
-  "note": "6.1 has a checkpoint whose SE-Inputs hash matches its inputs now, so it is up to date (CR-8 H1). Assumes the process model of the E2 evidence sketch (kickoff, then 6.1 that owns ch6/contracts.json)."
+  "status": "ready"
  },
  {
   "id": "E4.b3",
   "source": "E4 behaviour 3",
   "text": "a tool corrects input without doubt -> goes on and reports the correction (F33)",
+  "serves": [
+   "E4.b3",
+   "C43.u9"
+  ],
+  "claims": [
+   "E4.b3: a certain correction (letter case): the command goes on",
+   "E4.b3: and reports the correction"
+  ],
   "level": "element",
   "reqs": [
    "F33"
-  ],
-  "serves": [
-   "E4.b3"
   ],
   "needs": [
    "E4"
   ],
   "kind": "cli",
-  "wave": 5,
   "setup": [
    {
     "se_project": {}
@@ -118,29 +151,37 @@
   "want": {
    "exit": 0,
    "stdout_contains": [
-    "next: kickoff",
-    "state"
+    "next: kickoff"
+   ],
+   "stderr_contains": [
+    "se: corrected: STATE -> state"
+   ],
+   "unchanged": [
+    ".se"
    ]
   },
   "status": "ready",
-  "note": "Letter case is one of the certain readings of C43 (F33): STATE can only be state. The command goes on (no steps done, C03 error 1) and reports the correction with its answer on stdout. The text of the report is not fixed: the case checks that it names state, which the answer of se state does not contain."
+  "note": "C43.u9 is CR-13 #502."
  },
  {
   "id": "E4.b4",
   "source": "E4 behaviour 4",
   "text": "remove a component -> regenerate; the other commands are unchanged (Q17)",
+  "serves": [
+   "E4.b4"
+  ],
+  "claims": [
+   "E4.b4: a removed component is gone from the regenerated list",
+   "E4.b4: the other commands are unchanged"
+  ],
   "level": "element",
   "reqs": [
    "Q17"
-  ],
-  "serves": [
-   "E4.b4"
   ],
   "needs": [
    "E4"
   ],
   "kind": "cli",
-  "wave": 5,
   "setup": [
    {
     "se_project": {}
@@ -174,36 +215,41 @@
    "cmd": "se --list"
   },
   "want": {
+   "exit": 0,
    "stdout_contains": [
     "tidy",
     "tidy the notes",
     "checkpoint",
-    "land"
+    "push"
    ],
    "stdout_not_contains": [
     "sweep"
+   ],
+   "unchanged": [
+    ".se"
    ]
   },
   "status": "ready",
-  "note": "The checkout of main removes the manifest of sweep from the working tree, as a removal does. The list is made again from the registry: sweep is gone, and the other component and the installed tools are still listed. Manifests are registry/<name>.toml in component/1 (C28, CR-8 H5) with fields of the E4 design."
+  "note": "The checkout of main removes the manifest of sweep, as a removal does (C28.u5)."
  },
  {
   "id": "E4.b5",
   "source": "E4 behaviour 5",
   "text": "a project component (an accepted tool proposal, F24) -> read next to the installed ones",
+  "serves": [
+   "E4.b5"
+  ],
+  "claims": [
+   "E4.b5: a project component is read next to the installed ones"
+  ],
   "level": "element",
   "reqs": [
    "F24"
   ],
-  "serves": [
-   "E4.b5"
-  ],
   "needs": [
-   "E4",
-   "E9"
+   "E4"
   ],
   "kind": "cli",
-  "wave": 5,
   "setup": [
    {
     "se_project": {}
@@ -222,45 +268,56 @@
    "cmd": "se --list"
   },
   "want": {
+   "exit": 0,
    "stdout_contains": [
     "tidy",
     "tidy the notes",
     "checkpoint",
-    "land"
+    "push"
+   ],
+   "unchanged": [
+    ".se"
    ]
   },
-  "status": "ready",
-  "note": "A project component is a manifest in the project's registry/ (C41: committed, component/1; C28). se --list shows it next to the installed tools checkpoint and land. How the tool runs is not checked."
+  "status": "ready"
  },
  {
   "id": "E4.b6",
   "source": "E4 behaviour 6",
   "text": "unknown command -> the closest names",
-  "level": "element",
-  "reqs": [],
   "serves": [
    "E4.b6"
+  ],
+  "claims": [
+   "E4.b6: an unknown command is refused with the closest names",
+   "E4.b6: nothing changes"
+  ],
+  "level": "element",
+  "reqs": [
+   "F33"
   ],
   "needs": [
    "E4"
   ],
   "kind": "cli",
-  "wave": 4,
   "setup": [
    {
     "se_project": {}
    }
   ],
   "run": {
-   "cmd": "se rand"
+   "cmd": "se pussh dev"
   },
   "want": {
+   "exit": 2,
    "stderr_contains": [
-    "land",
-    "raid"
+    "push"
+   ],
+   "remedy": "push",
+   "unchanged": [
+    ".se"
    ]
   },
-  "status": "ready",
-  "note": "\"rand\" is one letter from land and from raid. Refusal assumed on stderr."
+  "status": "ready"
  }
 ]

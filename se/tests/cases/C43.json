@@ -366,5 +366,34 @@
   },
   "status": "ready",
   "note": "A change file (change/1) with no format line gives se-002 with its remedy."
+ },
+ {
+  "id": "C43.u7",
+  "source": "C43 use 7",
+  "text": "The stand-in before the build: \"se: not implemented: <command>\", exit 3 (chapter 7)",
+  "serves": [
+   "C43.u7"
+  ],
+  "claims": [
+   "C43.u7: the stand-in before the build answers \"se: not implemented: <command>\"",
+   "C43.u7: exit 3",
+   "C43.u7: nothing on stdout"
+  ],
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E4"
+  ],
+  "kind": "suite",
+  "setup": [],
+  "run": {
+   "suite": "cli",
+   "test": "TestStub"
+  },
+  "want": {
+   "exit": 0
+  },
+  "status": "ready",
+  "note": "The stand-in answer itself (internal/cli TestStub), so the case holds before and after the build; the red runner (7.4) checks that every case of an unbuilt part gets it."
  }
 ]

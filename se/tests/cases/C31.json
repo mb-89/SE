@@ -2,7 +2,7 @@
  {
   "id": "C31.u1",
   "source": "C31 use 1",
-  "text": "se retro  ->  \"retro 12: most time: 6.1 (40 %); 3 repeated sequences, 1 tool proposal, 2 rules to switch off; accept each? [y/N]\"; an overhaul (every third retro) adds \"overhaul: switch off ...\"; when a retro is due, the session start says \"retro due: run se retro\" (E9.b6) (CR-13)",
+  "text": "se retro  ->  \"retro 12: most time: 6.1 (40 %); 3 repeated sequences, 1 tool proposal, 2 rules to switch off; accept each? [y/N]\"; an overhaul (every third retro) adds \"overhaul: switch off ...\"; when a retro is due, the session start says \"retro due: run se retro\" (E9.b6) (CR-13); each proposal names its sequence and how often it repeated: \"proposal: go vet ./... -> go build ./... -> git status (3 times)\" (F23; CR-13 #505)",
   "serves": [
    "C31.u1"
   ],
@@ -69,7 +69,7 @@
  {
   "id": "C31.u1b",
   "source": "C31 use 1",
-  "text": "se retro  ->  \"retro 12: most time: 6.1 (40 %); 3 repeated sequences, 1 tool proposal, 2 rules to switch off; accept each? [y/N]\"; an overhaul (every third retro) adds \"overhaul: switch off ...\"; when a retro is due, the session start says \"retro due: run se retro\" (E9.b6) (CR-13)",
+  "text": "se retro  ->  \"retro 12: most time: 6.1 (40 %); 3 repeated sequences, 1 tool proposal, 2 rules to switch off; accept each? [y/N]\"; an overhaul (every third retro) adds \"overhaul: switch off ...\"; when a retro is due, the session start says \"retro due: run se retro\" (E9.b6) (CR-13); each proposal names its sequence and how often it repeated: \"proposal: go vet ./... -> go build ./... -> git status (3 times)\" (F23; CR-13 #505)",
   "serves": [
    "C31.u1"
   ],
