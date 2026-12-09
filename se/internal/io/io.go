@@ -106,6 +106,11 @@ type Git interface {
 	// WorktreeRemove removes the worktree of that name; BranchDelete removes the branch (the retro's cleanup, C31).
 	WorktreeRemove(name string) error
 	BranchDelete(name string) error
+	// Branches gives the local branches, sorted.
+	Branches() ([]string, error)
+	// Unpushed gives the ids of the commits of branch that base does not hold, oldest first: a commit base holds,
+	// or whose change a commit of base repeats (a cherry-pick, a rebase), is not counted (git cherry).
+	Unpushed(base, branch string) ([]string, error)
 	// LogSince gives the commits after since (a ref) up to HEAD that carry the trailer key, newest first (C37 use 2).
 	LogSince(since, trailer string) ([]Commit, error)
 	// TagTarget gives the branches that hold the commit of the tag (C37 use 15).
@@ -145,8 +150,8 @@ type Programs interface {
 // Event is a hook event in SE's own terms (C39).
 type Event struct {
 	Dialect string // "claude" or "copilot"
-	// Kind is "typed-command", "prompt", "pre-tool", "post-tool", "session-start", "pre-compact", "session-end" or
-	// "unknown"
+	// Kind is "typed-command", "prompt", "pre-tool", "post-tool", "session-start", "pre-compact", "session-end",
+	// "agent-end" or "unknown"
 	Kind string
 	Chat string
 	Cwd  string // the working folder of the call

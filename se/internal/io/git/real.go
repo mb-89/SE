@@ -413,10 +413,29 @@ func (r Real) FastForward(branch, id string) error {
 
 // The stand-ins of C37 uses 2, 4 and 15 (7.2): chapter 8 builds them.
 func (r Real) WorktreeRemove(name string) error {
-	return fmt.Errorf("git.worktree_remove: %w", sio.ErrNotImplemented)
+	_, err := r.git("", "worktree", "remove", "--force", filepath.Join(r.Dir, filepath.FromSlash(path.Join(WorktreeDir, name))))
+	return err
 }
+
 func (r Real) BranchDelete(name string) error {
-	return fmt.Errorf("git.branch_delete: %w", sio.ErrNotImplemented)
+	_, err := r.git("", "branch", "-q", "-D", name)
+	return err
+}
+
+func (r Real) Branches() ([]string, error) {
+	out, err := r.git("", "for-each-ref", "--format=%(refname:short)", "--sort=refname", "refs/heads/")
+	return lines(out), err
+}
+
+func (r Real) Unpushed(base, branch string) ([]string, error) {
+	out, err := r.git("", "cherry", base, branch)
+	var ids []string
+	for _, l := range lines(out) {
+		if id, ok := strings.CutPrefix(l, "+ "); ok {
+			ids = append(ids, id)
+		}
+	}
+	return ids, err
 }
 func (r Real) LogSince(since, trailer string) ([]sio.Commit, error) {
 	return nil, fmt.Errorf("git.log since: %w", sio.ErrNotImplemented)
