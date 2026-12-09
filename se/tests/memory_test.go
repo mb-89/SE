@@ -219,6 +219,9 @@ func (m *memory) run(t *testing.T, c *Case, r Run) result {
 		var last result
 		for _, s := range r.Steps {
 			last = m.run(t, c, s)
+			if last.notImplemented() { // a step that is a stand-in: the steps after it need what it does
+				return last
+			}
 		}
 		return last
 	case r.Cmd != "":
@@ -248,8 +251,8 @@ func (m *memory) run(t *testing.T, c *Case, r Run) result {
 		p, text := fileStep(r.File, "", "")
 		m.home[p] = text
 		return result{}
-	case r.Shell != "" || r.Dir != "":
-		t.Fatalf("a shell run step or a cmd in a folder needs real mode: mark the case real_only")
+	case r.Shell != "":
+		t.Fatalf("a shell run step needs real mode: mark the case real_only")
 	case r.File != nil && deletes(r.File):
 		p, _ := fileStep(r.File, "/fake/se", "/fake/home")
 		m.files.Delete(p)

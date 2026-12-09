@@ -44,7 +44,6 @@ of skip by name (todo, real-mode only, memory only, release suite), so a skip is
 | `status` | `ready` (the runner runs it) or `judged` (a judged test: a model grades it; release suite). Nothing else. |
 | `todo` | The case is not written yet; the text says what is missing. The runner skips it and lists it. It does not count in the matrix or the claim check. |
 | `real_only` | `true`: the case needs what only the real world has (such as the real `go` program). In memory it is skipped and listed. |
-| `memory_only` | `true`: the case checks a fake itself (the programs fake's untaught command, the clock fake). In real mode it is skipped and listed. |
 | `suite` | `true`: a suite-only case that is not an agent run, such as a timed test (C6: a work test reads no wall clock). It runs only with `SE_SUITE=1` (in memory or real mode, as `real_only` says); otherwise it is skipped and listed with the release suite. Requirement Q cases with a time budget use it with the want `within`. |
 | `rubric`, `pass` | Judged tests only (below) |
 | `note` | Optional. What the case assumes. |
@@ -95,10 +94,9 @@ setup put there.
 | `api` | `{"call": "E2.setting", "args": {...}}`, made as the agent unless `"by": "person"` |
 | `suite` | `{"suite": "files", "test": "write then read"}`: one case of an I/O module's contract suite (`internal/io/<module>/contract_test.go`; modules `files`, `git`, `programs`, `harness`, `clock`, `os`). In memory it runs against the fake (`TestFake/<test>`), in real mode against the real module (`TestReal/<test>`, `SE_REAL=1`). A `test` that starts with `Test` names a test function or one of its cases (`TestFakeTold/windows: ...`), the same in both modes; `"test": "all"` is every case of the shared suite (`TestFake` in memory, `TestReal` in real mode). Exit 0: the suite case passed; 1: it failed or does not exist; 3 with "se: not implemented": the module is a stand-in (its suite case skips with "not implemented"). The want is `{"exit": 0}`; the suite case holds the checks. |
 | `agent` | `{"agent": "<prompt>", "max_turns": 10, "allow": ["Write", "Bash(se:*)"]}` (below) |
-| more than one | `{"steps": [run, run, ...]}`: the output wants apply to the last step, the place wants to the end state |
+| more than one | `{"steps": [run, run, ...]}`: the output wants apply to the last step, the place wants to the end state; a step that answers "not implemented" (a stand-in) ends the run there, so the case is not built yet |
 | an edit between steps | `{"file": {"path": "a.md", "text": "..."}}` inside `steps`: the agent or the person changes a file between two commands. `{install}` is the installed SE (C01; in real mode `$HOME/.se`), `{home}` the scratch home (in memory kept for the harness fake) |
 | a file removed between steps | `{"file": {"path": "{install}/checks/git.toml", "text": null}}` inside `steps`: the file is gone |
-| in a folder | `{"cmd": "se state", "dir": "demo"}`: the command runs in that folder of the case folder (a project `se new` made), real mode only (mark the case `real_only`) |
 | outside `se` | `{"shell": "{install}/hooks/pre.sh", "stdin": "...", "no_se": true}` inside `steps`: a command line the person or the harness runs outside `se` (the installed hook script, a hand `git push`), real mode only (mark the case `real_only`). `no_se`: `se` is not on its `PATH` (SE is down, C25.u2) |
 
 ### Agent runs
