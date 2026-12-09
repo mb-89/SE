@@ -3,6 +3,9 @@
 The person, 9 Dec 2026, after showing the LUNA cockpit (snapshot of 9 Dec, 14:20). Not decided in detail yet; this
 records the direction so the chapter 7 and 8 rework can follow it. It comes from a flow that worked well on LUNA.
 
+This iteration finishes under the old model, with the board, the waves and the gates as they are. The second
+iteration moves away from the board, uses more tools, and switches to this work model.
+
 What carries over is the flow, not LUNA's formats: the cards, the design input page and the output report are
 to be built better, in Markdown rendered with obs.
 
@@ -90,3 +93,19 @@ The person's answers, 9 Dec:
   person is away, the loop waits.
 - **7 Scaling:** running workers finish, never stopped; the total is capped; a rough size check by Little's law.
   The control loop itself is worked out later.
+
+## Where the flow applies (the person, 9 Dec)
+
+The flow has two parts, and they apply in different places.
+
+- **The plan with its schedule and two fronts** fits heavy, parallel, well-framed work: many units with known
+  dependencies, each heavy enough that reviewing it is cheaper than doing it, and each judged on its own against
+  something fixed. That is implementation, test writing and detailed design per element, after gate 6. It does not
+  fit discovery (needs, use cases, requirements) or one integrated decision (the architecture).
+- **The review loop applies in every chapter. Decided: it becomes the one way SE asks the person for a decision.**
+  An agent proposes; mechanical checks and a reviewer agent go first; the person gets small items in one queue,
+  sorted by what each one unblocks (and by risk), and blesses or rejects each. Examples today: choices made in a
+  feed-through (CR-11, CR-12), gaps (CR-13), gate findings, the suspects of a change request, retro proposals.
+  They no longer reach the person as a list at the end; each reaches the queue when it is ready, while work goes on.
+
+For the second iteration, like the rest of this note. `ch8/flow-research.md` tests both parts against sources.
