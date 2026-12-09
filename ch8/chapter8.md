@@ -1,8 +1,9 @@
 # Chapter 8 Implementation: round 2 outputs and gate preparation (9 Dec 2026)
 
-Round 2 rebuilt the code after the chapter 7 rework (CR-11 to CR-14). Gate 7 passed provisionally ([gate7-second-pass.md](../gate-reviews/gate7-second-pass.md)). Round 1 follows below as history. Method: [method8.md](method8.md), with one change: round 2 ran as nine items, not waves (`ch8/items.json`). Each item was built in a visible cloud session on its own branch and landed by `python3 ch8/build.py land`. Change requests: [CR-11](../changes/CR-11.md), [CR-12](../changes/CR-12.md), [CR-13](../changes/CR-13.md) (part 7: the integrator's rows 801 to 818), [CR-14](../changes/CR-14.md). [CR-15](../changes/CR-15.md) (the hub) is for the next iteration.
+Round 2 rebuilt the code after the chapter 7 rework (CR-11 to CR-14). Gate 7 passed provisionally ([gate7-second-pass.md](../gate-reviews/gate7-second-pass.md)). Round 1 follows below as history. Method: [method8.md](method8.md), with one change: round 2 ran as nine items, not waves (`ch8/items.json`). Each item was built in a visible cloud session on its own branch and landed by `python3 ch8/build.py land`. Change requests: [CR-11](../changes/CR-11.md), [CR-12](../changes/CR-12.md), [CR-13](../changes/CR-13.md) (part 7: the integrator's rows 801 to 822), [CR-14](../changes/CR-14.md). [CR-15](../changes/CR-15.md) (the hub) is for the next iteration.
 
 ## Bottom line (round 2)
+- Gate 8 (round 2) passes. The outside review ([gate8-r2.md](../gate-reviews/gate8-r2.md)) gave pass with conditions. Conditions 1 and 2 are fixed, and condition 3 is in the open points. After the fixes: memory 157 pass, real mode 145 pass, 0 fail. The person still confirms the provisional decisions (below).
 - Every ready work test passes: in memory (157 pass, 0 fail) and through the real program with real files, git, Vale, Lefthook and harness events (145 pass, 0 fail). Four cases reinstall a package through apt and run only on the reference machine (CR-13 #818).
 - The release suite (agent runs, judged and timed tests, `SE_SUITE=1`, real mode): 20 of 25 pass. The 5 that fail are named below.
 - Built in round 2, absent in round 1: the installer for real (`RUNME setup`, `bin/se`, hooks with mode 0755, the lockfile check), push to dev and to release, the shell door with block lists as data files, the OS door (C44), the retro and the operation log, the change flow, and the session start.
@@ -27,19 +28,19 @@ Seen in the transcripts, without a failing case: after `se kickoff`, `se explain
 ## 8.5 Gate preparation (round 2, the author's pass)
 - Every ready test passes on the default branch. Commands: `cd se && go test ./...`; `go test ./tests/` (157 pass); `SE_MODE=real go test ./tests/` (145 pass, 4 reference-machine only), with vale 3.30.0 and lefthook on `PATH`; `SE_WRONG=1 go test ./tests/` passes; `SE_REAL=1 go test ./internal/io/...` passes. Ok.
 - No block-list use outside its module: `sh ch8/blockscan.sh se` gives 0 findings. In round 1 the scan read the wrong list and checked nothing (review-r2 #7); it now reads the code block lists. A planted `os.ReadFile` and a planted `time.Now` each give a finding. Ok.
-- No code region that traces to nothing (F31): there is still no tool for it. Open: chapter 9.
+- No code region that traces to nothing (F31): a tool exists (`se trace`, rule trc-001), but SE's own code is not set up for it: it has no `modules.toml` and no `traces:` lines. Open: chapter 9 gives SE's tree a `modules.toml`.
 - No open error or critical finding: each of review-r2's 6 errors is fixed. #6 is fixed in part: the result is kept, but the background run for an untested OS is not built. That is a named gap. Ok, with that note.
 - One outside review of the build: review-r2. Ok.
-- No test, contract or design changed except through a change request: each change since `df30e860` is a row of CR-13 part 7 (801 to 818). Ok.
+- No test, contract or design changed except through a change request: each change since `df30e860` is a row of CR-13 part 7 (801 to 822). Ok.
 - The prose review read all round 2 prose ([prose-review-r2.md](prose-review-r2.md)): 23 errors and 137 warnings. The integrator fixed the 13 numbered errors (CR-13 #820). The warnings, most of them sentences over 25 words, stay for the next iteration. Ok, with that note.
-- The gate review: [gate8-r2.md](../gate-reviews/gate8-r2.md).
+- The gate review: [gate8-r2.md](../gate-reviews/gate8-r2.md), pass with conditions (0 critical, 1 error, 6 warnings, 5 info). Condition 1, the installer run from the home folder, is fixed (CR-13 #822): a Go test, and the install line run once from a scratch home. Condition 2: CR-13 #821, #820 fed into C18, C05, C32 and C33, and the row count corrected. Condition 3: findings 4 to 7 are open points below. Ok.
 
 ## Decisions taken without the person (to confirm)
 - CR-13 #806: RAID checks run through `sh` on the programs module.
 - CR-13 #808: SE writes its own Vale style (`.vale/styles/SE`: sentences of at most 25 words, a word list).
 - CR-13 #814: Claude Code gets no MCP entry. `se` in the shell is the only path, and `se mcp` stays for a harness that cannot rewrite.
 - CR-13 #815 (found in a real agent run): the door rewrites only the `se` calls of a command, to `se --chat <id>`. Before, it put `export SE_CHAT=...;` in front of every command, and Claude Code then asked approval for each shell call under an allow list. The door gives no allow decision.
-- CR-13 #817: no door entry refuses an agent's `se push release`; the release's own checks refuse it. This reverses the provisional decision for review-r2 #13.
+- CR-13 #817: no door entry refuses an agent's `se push release`. An open finding stops the release, and with clean checks the y/N question stops an agent's call (its stdin is empty, so it answers no). This reverses the provisional decision for review-r2 #13.
 - CR-13 #818: the `reference` case key.
 - Choices the workers made beyond the words (in their progress notes): these rule ids: mod-001 (a block list use), tst-001 (a failed, flaky or pending test) and tst-003 (a stale I/O suite). `go test -count=2` for flaky tests. `step.<tool>.manual` is known only to the guard. Change suspects read only Markdown front matter. The release source offers only the release this build carries (no network listing yet).
 
@@ -48,7 +49,14 @@ Seen in the transcripts, without a failing case: after `se kickoff`, `se explain
 2. Not built: one background run at a time (a new change does not stop the old run). The release source lists no releases on GitHub.
 3. To review: `install.File` (E1) and the `{args}` placeholder of the block lists (C29 notes, CR-13 #816). `agents/se.md`, which i9 wrote: it is E5's file. `osdoor.Fake.Mode` ignoring a path that is not on disk.
 4. F30.v (background test runs) failed once in five full real runs and passed alone. It looks timing-bound. In that run the tally also counted 0 failures, so the runner's count misses a failure that comes late. Both go to chapter 9.
-5. Windows and macOS stay test debt through the OS door. Copilot is paused until January.
+5. From the gate 8 review ([gate8-r2.md](../gate-reviews/gate8-r2.md)), for chapter 9:
+   - After a refused push to dev, the remedy "git push origin main" is warned by the shell door, and `se push dev` then refuses "nothing to push". The remedies go in a circle (finding 4). Fix: `se push dev` pushes a main that is ahead of its remote.
+   - The four `reference` cases (F3.ve, Q17.vc, Q17.vd, Q17.ve) have not run on a reference machine yet (finding 6). Run them once on a clean Ubuntu before the first release.
+   - git-cliff is never installed, so every release warns. The remedy, `RUNME setup repair`, does nothing (finding 7).
+   - The code that landed after review-r2 (`ed24a1a`) had no build review, only this gate's sample. The first review of the next iteration starts there (info 1).
+   - An `se` call inside `$(...)` is not rewritten, so it runs as the person's (info 3).
+   - `RUNME setup list` says "(apt)" for a tool that was there before SE (info 5).
+6. Windows and macOS stay test debt through the OS door. Copilot is paused until January.
 
 ---
 
