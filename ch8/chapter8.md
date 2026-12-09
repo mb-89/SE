@@ -1,14 +1,15 @@
 # Chapter 8 Implementation: outputs and gate preparation (9 Dec 2026)
 
-Method: [method8.md](method8.md) (the board is the source). CR-5 to CR-9 ran through this chapter: [CR-5](../changes/CR-5.md), [CR-6](../changes/CR-6.md), [CR-7](../changes/CR-7.md), [CR-8](../changes/CR-8.md), [CR-9](../changes/CR-9.md). The integrator decided CR-5 to CR-8 during the unattended run; they are open to the person's review. CR-9 follows the person's answer at the gate preparation.
+Method: [method8.md](method8.md) (the board is the source). CR-5 to CR-10 ran through this chapter: [CR-5](../changes/CR-5.md), [CR-6](../changes/CR-6.md), [CR-7](../changes/CR-7.md), [CR-8](../changes/CR-8.md), [CR-9](../changes/CR-9.md), [CR-10](../changes/CR-10.md). The integrator decided CR-5 to CR-8 during the unattended run and CR-10 from the gate review; they are open to the person's review. CR-9 follows the person's answer at the gate preparation. Gate review: [gate8-first-pass.md](../gate-reviews/gate8-first-pass.md), answers in [gate8-answers.md](../gate-reviews/gate8-answers.md).
 
 ## Bottom line
-- SE is built: every ready case passes, in memory and through the real program with real files, git and harness events.
+- What is built passes: every ready case passes, in memory and through the real program with real files, git and harness events.
+- What is not built (stand-ins, named gaps for chapter 9): the installer (`se install`, so no hooks are registered in a harness; `se upgrade`, `se version`); the installed process model (a 5-step sketch with no gate step, so F5 "pushed at every gate" never fires); the guidance content (5 entries for 6.1); `se trace` and `se change`; handing a step to a worker (E5); the prose rules as Vale styles; PreCompact. 27 requirements that need a test have no ready case: C6, C9, F1, F2, F3, F9, F13, F17, F19, F21, F25, F27, F30, F31, F32, F37, F38, F39, IF1, IF2, IF3, Q2, Q4, Q6, Q11, Q12, Q15. Most wait for the installer, a real harness, or a contract that says enough.
 - The person answered the two questions; CR-9 follows the answers (end of this file).
 - 29 cases stay manual because a contract or design does not say enough. Each one names the missing fact. They go to chapter 9 as named gaps, or to a change request.
 
 ## Outputs
-- The code: `se/` (Go), 17 200 lines, 5 400 of them package tests. One package per element; the I/O modules (E10) are in `se/internal/io/`.
+- The code: `se/` (Go), about 17 600 lines, 5 800 of them package tests. One package per element; the I/O modules (E10) are in `se/internal/io/`.
 - The cases: 329 in `se/tests/cases/` (63 files): 191 ready, 111 manual, 27 eval. At gate 7 there were 141 ready; the change requests and the gate preparation added the rest.
 - Five waves, each closed with a checkpoint commit (`SE-Wave: N`):
 
@@ -35,7 +36,7 @@ Passes when, each with its evidence:
 - Each wave had one review by an agent that did not build it: review-w1 to review-w5. Ok.
 - Every parked item and question is answered by the person, or carried to chapter 9 as a named gap: no item was parked. Two questions are open (below). Open.
 - The prose review read all prose outputs together: [prose-review.md](prose-review.md), 70 warnings and 5 on the set. The stale case notes are fixed (18 notes); the CR questions now point here; fix-M cleaned up the text that `se` shows (help, "not built yet" in the list, no book ids, shorter answers). The rest are warnings for the gate reviewer. Ok.
-- No test, contract or design changed during the build except through a change request: `git log 147bbb9c..HEAD -- se/tests/cases ch6/contracts.py ch6/designs.py`. Each change is a change request (CR-5 to CR-9 and their ripples) or a test defect that a review routed to the integrator (UC5.f1, UC5.v2, UC5.f3, UC7.v1, E8.b9, C43.u4, C02.u4) or a manual case written once its contract said enough. Ok, but test defects did not go through a change request: the method should say that the integrator fixes them, with the review finding as the evidence.
+- No test, contract or design changed during the build except through a change request: `git log 147bbb9c..HEAD -- se/tests/cases ch6/contracts.py ch6/designs.py`. Each change is a change request (CR-5 to CR-9 and their ripples) or a test defect that a review routed to the integrator (UC5.f1, UC5.v2, UC5.f3, UC7.v1, E8.b9, C43.u4, C02.u4) or a manual case written once its contract said enough. Ok, with these exceptions, which the method should allow by name: test defects fixed by the integrator with the review finding as the evidence; manual cases made ready once their contract said enough (`0c776693`, 11 cases); the runner (`se/tests/*_test.go`) changed by workers in seven commits (`989913ff`, `6271bd57`, `7abb291e`, `c8f528a0`, `04202179`, `58485d0c`, `507f4adc`; `build.py` does not protect it); I/O operations added to the Go interfaces before their change request (fix-1, fix-A, fix-D, fix-H; each folded into CR-5 to CR-7).
 
 The manual and eval cases (`python3 ch8/gate8.py`):
 
