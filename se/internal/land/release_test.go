@@ -2,6 +2,7 @@ package land
 
 import (
 	"bytes"
+	"path"
 	"strings"
 	"testing"
 	"time"
@@ -35,8 +36,13 @@ func releaseWorld(t *testing.T) (sio.IO, *files.Fake, *git.Fake, *programs.Fake)
 // commit commits a file with the message, as a landing brings it.
 func commit(t *testing.T, tree *files.Fake, g *git.Fake, p, msg string) {
 	t.Helper()
-	_ = tree.Seed(p, []byte(msg+"\n"))
-	if _, err := g.Commit(msg, nil, []string{p}); err != nil {
+	text, paths := msg+"\n", []string{p}
+	if path.Ext(p) == ".rs" || path.Ext(p) == ".go" || path.Ext(p) == ".rb" { // traces to a module: no trc-001
+		text, paths = "// traces: app\n"+text, append(paths, "modules.toml")
+		_ = tree.Seed("modules.toml", []byte("format = \"modules/1\"\n\n[[module]]\nname = \"app\"\nfolder = \"app\"\n"))
+	}
+	_ = tree.Seed(p, []byte(text))
+	if _, err := g.Commit(msg, nil, paths); err != nil {
 		t.Fatal(err)
 	}
 }
