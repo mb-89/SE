@@ -21,3 +21,6 @@ State: decided by the integrator during the unattended build (8.4); open to the 
 | 6.2 | E6 owns `.vale.ini` |
 | 7 | 5 new cases; E4.b2 and the release cases per the review's test defects |
 | 8 | wave 4 fix items (fix-J, fix-K) |
+
+## The person's verdict (9 Dec, gate 8 review)
+Accepted. H1 gets the step states of [CR-11](CR-11.md) K9: a change ripples one step at a time, and only when an output changes.
