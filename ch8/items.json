@@ -1,0 +1,283 @@
+{
+ "i1-push": {
+  "title": "Push to dev and to release (replaces se land and se release)",
+  "elements": [
+   "E8",
+   "E6",
+   "E2",
+   "E4"
+  ],
+  "cases": [
+   "C18.e2",
+   "C32.u1",
+   "C7.v",
+   "C7.vb",
+   "C7.vc",
+   "F15.v",
+   "F15.vb",
+   "F15.vc",
+   "F15.vd",
+   "F15.ve",
+   "F15.vf",
+   "F15.vg",
+   "F15.vh",
+   "F16.vb",
+   "F26.vb",
+   "F26.vc",
+   "F26.vd",
+   "F28.vb",
+   "F28.vc",
+   "Q2.vc",
+   "Q5.vb",
+   "Q9.v",
+   "S2.r3c",
+   "S2.r3d",
+   "S5.r1",
+   "S5.r1b",
+   "S5.r1c",
+   "S5.r3",
+   "S5.r3b",
+   "S3.r5"
+  ]
+ },
+ "i2-runme": {
+  "title": "RUNME setup: install, list, upgrade, fallback, remove, repair",
+  "elements": [
+   "E1",
+   "E10",
+   "E4"
+  ],
+  "cases": [
+   "F3.vb",
+   "F3.vc",
+   "F3.vd",
+   "F3.ve",
+   "F10.vb",
+   "F10.vc",
+   "F10.vd",
+   "F10.ve",
+   "F10.vg",
+   "F10.vh",
+   "F17.vb",
+   "IF2.vb",
+   "Q2.v",
+   "Q6.v",
+   "Q6.vb",
+   "Q15.vb",
+   "Q17.vb",
+   "Q17.vc",
+   "Q17.vd",
+   "Q17.ve",
+   "S1.r2",
+   "S1.r2b",
+   "S1.r3",
+   "S1.r3b",
+   "S1.r3f",
+   "S1.r3g",
+   "S1.r3c",
+   "S1.r3d",
+   "S1.r3e",
+   "S6.r1",
+   "S6.r1b",
+   "S6.r1c",
+   "UC1.f1",
+   "UC1.f1b",
+   "UC1.f1c",
+   "UC8.f1",
+   "UC8.f1b"
+  ]
+ },
+ "i3-state": {
+  "title": "Step states, checkpoints and settings layers",
+  "elements": [
+   "E2",
+   "E4"
+  ],
+  "cases": [
+   "F5.vb",
+   "F5.vc",
+   "F5.vd",
+   "F6.vb",
+   "F6.vc",
+   "F7.vb",
+   "F7.vc",
+   "F7.vd",
+   "F34.v",
+   "F34.vb",
+   "S2.r5",
+   "S2.r5b",
+   "S3.r2",
+   "S3.r2b",
+   "S3.r4",
+   "UC3.f1",
+   "F11.vb",
+   "F12.vb",
+   "F35.v",
+   "F35.vb",
+   "F35.vc",
+   "F35.vd",
+   "S3.1.r1",
+   "S3.1.r1b",
+   "S3.1.r1c",
+   "S3.1.r2",
+   "S3.1.r3",
+   "S3.1.r4",
+   "S3.1.r4b",
+   "S3.1.r4d",
+   "UC5.f1"
+  ]
+ },
+ "i4-learn": {
+  "title": "Retro, overhaul, operation log and step log",
+  "elements": [
+   "E9",
+   "E4"
+  ],
+  "cases": [
+   "F21.vb",
+   "F22.vb",
+   "F22.vc",
+   "F22.vd",
+   "F22.ve",
+   "F25.vb",
+   "S7.r1",
+   "S7.r1b",
+   "S7.r2",
+   "S7.r2b",
+   "S7.r2c",
+   "S7.r3",
+   "S7.r3b",
+   "S7.r3c",
+   "S7.r4",
+   "S7.r4b",
+   "UC9.f1"
+  ]
+ },
+ "i5-checks": {
+  "title": "Checks, the shell door, test selection and trace",
+  "elements": [
+   "E6",
+   "E7",
+   "E4"
+  ],
+  "cases": [
+   "F8.vc",
+   "F10.vf",
+   "F31.vb",
+   "F31.vc",
+   "F31.vd",
+   "F32.v",
+   "F38.v",
+   "F38.vb",
+   "F39.v",
+   "F39.vb",
+   "S2.r3e",
+   "S8.r1b",
+   "F27.v",
+   "F27.vb",
+   "F27.vc",
+   "F29.v",
+   "F29.vb",
+   "F29.vc",
+   "F29.vd",
+   "F30.v",
+   "F30.vb",
+   "C6.v",
+   "C9.v",
+   "Q16.v",
+   "S4.r1",
+   "S4.r1b",
+   "S4.r1c",
+   "S4.r2",
+   "S4.r2b"
+  ]
+ },
+ "i6-start": {
+  "title": "Session start, guidance, explain, answers",
+  "elements": [
+   "E2",
+   "E3",
+   "E4"
+  ],
+  "cases": [
+   "F10.v",
+   "F33.v",
+   "F33.vb",
+   "Q3.vb",
+   "Q11.v",
+   "Q15.v",
+   "S2.r1",
+   "S2.r2",
+   "S2.r2b",
+   "S2.r2d",
+   "S2.r3",
+   "S2.r3b",
+   "S2.r4",
+   "S3.r1",
+   "S8.r1",
+   "UC2.f1"
+  ]
+ },
+ "i7-change": {
+  "title": "Change requests: add, suspects, gates, drop",
+  "elements": [
+   "E2",
+   "E4"
+  ],
+  "cases": [
+   "S3.2.r1",
+   "S3.2.r3",
+   "S3.2.r4",
+   "S3.2.r4b",
+   "S3.2.r5",
+   "UC11.v2",
+   "UC11.f1",
+   "UC11.f2"
+  ]
+ },
+ "i8-os": {
+  "title": "The OS door and the finding se-009",
+  "elements": [
+   "E10",
+   "E1",
+   "E6"
+  ],
+  "cases": [
+   "F40.vb",
+   "F40.vc",
+   "F40.vd",
+   "F40.ve",
+   "F40.vf",
+   "S1.r4",
+   "S1.r4b",
+   "S1.r4c"
+  ]
+ },
+ "i9-suite": {
+  "title": "The release suite: agent runs and judged tests",
+  "elements": [],
+  "cases": [
+   "F8.vb",
+   "F19.v",
+   "F32.vb",
+   "Q2.vb",
+   "Q4.vb",
+   "S2.r1b",
+   "S2.r2c",
+   "S2.r4b",
+   "S3.1.r4c",
+   "S3.2.r1b",
+   "S3.2.r2",
+   "S3.r3",
+   "S3.r3b",
+   "S3.r3c",
+   "S3.r4b",
+   "S4.r1d",
+   "S5.r2",
+   "UC6.v1",
+   "UC6.f1",
+   "_smoke.agent",
+   "_smoke.judged"
+  ]
+ }
+}
