@@ -77,11 +77,12 @@
    "E10"
   ],
   "kind": "api",
-  "wave": null,
+  "wave": 5,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "The declaration is part of each check adapter: to be checked by the C38 programs contract suite (se/internal/io/programs/contract_test.go; finding: it has no case yet that reads the rules an adapter serves), against the fake always and the real module with SE_REAL=1. Seen from se, the se-001 half is built (CR-6 E3: checks.served and toolLevel): a chat that sets rule.doc-003.level error gives \"se-001 error\" on a Markdown file when Vale does not run, so a ready case would pass before wave 4."
  },
  {
   "id": "C38.e1",

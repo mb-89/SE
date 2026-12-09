@@ -68,13 +68,47 @@
   "level": "contract",
   "reqs": [],
   "needs": [
-   "E9"
+   "E9",
+   "E8",
+   "E2",
+   "E4",
+   "E6",
+   "E7"
   ],
   "kind": "cli",
-  "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "wave": 4,
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "docs/raid.md",
+     "text": "---\nformat: raid/1\n---\n\n# RAID register\n\n| id | type | entry | probability | impact | tripwire | fallback | source |\n|---|---|---|---|---|---|---|---|\n| R45 | risk | Vale changes its rule format | 2 | 5 | a Vale release notes a new rule format |  | person |\n| R46 | risk | APM changes its manifest | 3 | 4 | apm.yml schema changes |  | person |\n| R47 | risk | The CI runner is slow | 3 | 2 |  |  | person |\n"
+    }
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "cmd": "se raid close R46 --reason \"apm.yml is pinned in apm.lock\""
+    },
+    {
+     "cmd": "se release",
+     "stdin": "n\n"
+    }
+   ]
+  },
+  "want": {
+   "stdout_contains": [
+    "high risks: R45"
+   ],
+   "stdout_not_contains": [
+    "R46",
+    "R47"
+   ]
+  },
+  "status": "ready",
+  "note": "R45 (impact 5) is open and high; R46 (impact 4) is high but closed by the run; R47 (impact 2) is not high. The release lists only R45. The register uses the format raid/1 of C41; how a closed risk is stored is not fixed, so the case closes it with se raid close. The register is not committed: the release refuses changes to committed files, and the close changes the register just before the release (an untracked file does not stop it). The answer n leaves the project without a tag."
  }
 ]

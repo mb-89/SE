@@ -245,14 +245,48 @@
   "level": "contract",
   "reqs": [],
   "needs": [
-   "E10"
+   "E10",
+   "E2",
+   "E4",
+   "E9"
   ],
-  "kind": "api",
-  "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "kind": "hook",
+  "wave": 4,
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "env": {
+     "CLAUDE_CODE_VERSION": "9.9.9"
+    }
+   },
+   {
+    "transcript": {
+     "chat": "c1",
+     "lines": [
+      "{\"type\":\"user\",\"sessionId\":\"c1\",\"version\":\"2.1.34\",\"cwd\":\"/work/proj\",\"timestamp\":\"2026-12-08T10:00:00Z\",\"message\":{\"role\":\"user\",\"content\":\"Start the interfaces step.\"}}",
+      "{\"type\":\"assistant\",\"sessionId\":\"c1\",\"version\":\"2.1.34\",\"cwd\":\"/work/proj\",\"timestamp\":\"2026-12-08T10:00:05Z\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Reading the goals first.\"}]}}"
+     ]
+    }
+   }
+  ],
+  "run": {
+   "hook": "SessionStart",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "SessionStart",
+    "source": "resume"
+   }
+  },
+  "want": {
+   "exit": 0,
+   "files": {
+    ".se/op.log": "2.1.34"
+   }
+  },
+  "status": "ready",
+  "note": "Seen from se: the session start logs the harness version (C25 use 1, C06), and harness.version() takes it from the version field of the chat's transcript entries. CLAUDE_CODE_VERSION is set to another value to show that the undocumented variable is not read (review w3 finding 21). The resumed chat has a transcript. The form of the log line is not fixed: the case checks the version text only. The \"unknown\" half (no transcript) is not checked."
  },
  {
   "id": "C39.e1",

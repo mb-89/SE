@@ -101,16 +101,38 @@
   "source": "C28 use 4",
   "text": "se mcp serves the agent: every tools/call is the agent's call, so the agent's limits hold there too (C04 error 2) (CR-7)",
   "level": "contract",
-  "reqs": [],
+  "reqs": [
+   "F12"
+  ],
   "needs": [
-   "E4"
+   "E4",
+   "E2",
+   "E6"
   ],
   "kind": "cli",
-  "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "wave": 4,
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git checkout -q -b work"
+   }
+  ],
+  "run": {
+   "cmd": "se mcp",
+   "stdin": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-06-18\",\"capabilities\":{},\"clientInfo\":{\"name\":\"test\",\"version\":\"0\"}}}\n{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}\n{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/call\",\"params\":{\"name\":\"config\",\"arguments\":{\"args\":[\"set\",\"rule.doc-003.on\",\"false\",\"--project\",\"--reason\",\"the agent wants it off\"]}}}\n"
+  },
+  "want": {
+   "stdout_contains": [
+    "only the person changes settings"
+   ],
+   "stdout_not_contains": [
+    "committed"
+   ]
+  },
+  "status": "ready",
+  "note": "The harness starts se mcp, not a shell call of the agent, so the process has no SE_CHAT_ID: the run has no \"by\": \"agent\" on purpose (review w3 finding 1). A tools/call is the agent's call all the same, so se config set is refused with the C04 error 2 text, and nothing is committed. A work branch, so the refusal is not the one of the default branch (C02 error 4). Assumes the MCP tool \"config\" with the argument \"args\" of the tools/list of C28.u3; the MCP form of the refusal (isError or a JSON-RPC error) is not checked, only its text."
  },
  {
   "id": "C28.e1",

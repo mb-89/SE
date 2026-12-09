@@ -344,11 +344,12 @@
    "E10"
   ],
   "kind": "api",
-  "wave": null,
+  "wave": 5,
   "setup": [],
   "run": null,
   "want": {},
-  "status": "draft"
+  "status": "manual",
+  "note": "Checked by the C37 git contract suite (se/internal/io/git/contract_test.go, cases \"the files of a commit\" and \"tag HEAD, then list the tags\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it. Seen from se: the release tags in UC7.main and C32.e1; these operations are already built, so a case through se would pass before wave 4."
  },
  {
   "id": "C37.e1",

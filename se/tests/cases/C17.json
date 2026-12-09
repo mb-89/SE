@@ -109,26 +109,26 @@
     "commit": "contracts"
    },
    {
-    "chat": "c1"
+    "chat": {
+     "id": "c1",
+     "set": {
+      "rule.des-004.on": false
+     }
+    }
    }
   ],
   "run": {
-   "steps": [
-    {
-     "prompt": "/se-config set rule.des-004.on false"
-    },
-    {
-     "cmd": "se check --all --release"
-    }
-   ]
+   "cmd": "se check --all --release",
+   "by": "agent"
   },
   "want": {
    "stdout_contains": [
-    "des-004 error"
+    "des-004 error",
+    "C12 has no users"
    ]
   },
   "status": "ready",
-  "note": "The chat switches the rule off; the release check must ignore it. Assumes des-004 flags a contract with an empty users list, as the C17 example shows (\"C12 has no users\")."
+  "note": "The chat c1 switches des-004 off, and the agent of c1 runs the check, so the call has the chat's settings (review w3 finding 9, CR-7 G11): without --release it would give no finding. --release must ignore the chat and report des-004 at its project level (the default, error). Assumes des-004 flags a contract with an empty users list, as the C17 example shows (\"C12 has no users\")."
  },
  {
   "id": "C17.e1",
