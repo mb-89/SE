@@ -146,34 +146,19 @@ func TestOpLogGapAfterRepair(t *testing.T) {
 	}
 }
 
-// Finding 9 of the wave 2 review (CR-6 E2): a commit that changes se.toml without the trailer of se
-// config: the value is used and a warning finding se-004 names the commit; a project set closes it.
+// A commit that changes se.toml by hand: the value is used, with no finding (CR-11 K8 removed se-004).
 func TestHandCommittedSettings(t *testing.T) {
 	x, tree := world(t, true)
 	g := x.Git.(*git.Fake)
-	// an old gap in the log does not hide the commit
-	_ = tree.Seed(".se/op.log", []byte("# format: op-log/1\n2026-12-01T10:00:00Z\tlearn\top-log gap\tlines not written\tx\n"))
 	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\nlearn.retro_every = 10\n"))
-	id, err := g.CommitAll("hand tweak", false)
-	if err != nil {
+	if _, err := g.CommitAll("hand tweak", false); err != nil {
 		t.Fatal(err)
 	}
 	if _, out, _ := run(x, "", "config", "show"); !strings.Contains(out, "learn.retro_every = 10 (project") {
 		t.Fatalf("show: %q", out)
 	}
-	if f := read(tree, ".se/findings.json"); !strings.Contains(f, `"se-004"`) || !strings.Contains(f, `"warning"`) ||
-		!strings.Contains(f, id[:7]) {
+	if f := read(tree, ".se/findings.json"); strings.Contains(f, "se-004") {
 		t.Fatalf("findings: %s", f)
-	}
-	if err := g.CheckoutNew("work"); err != nil {
-		t.Fatal(err)
-	}
-	if code, _, errs := run(x, "", "config", "set", "learn.retro_every", "12", "--project", "--reason", "r"); code != 0 {
-		t.Fatalf("set: %q", errs)
-	}
-	if _, out, _ := run(x, "", "config", "show"); !strings.Contains(out, "learn.retro_every = 12 (project") ||
-		strings.Contains(read(tree, ".se/findings.json"), "se-004") {
-		t.Fatalf("after set: %q %s", out, read(tree, ".se/findings.json"))
 	}
 }
 
@@ -181,12 +166,12 @@ func TestHandCommittedSettings(t *testing.T) {
 // rule.<id>.level settings; se-001 for a missing Vale is a warning, as the prose rules are.
 func TestOwnRules(t *testing.T) {
 	s := schema()
-	for _, id := range []string{"se-001", "se-002", "se-003", "se-004", "se-005"} {
+	for _, id := range []string{"se-001", "se-002", "se-003", "se-005", "se-006"} {
 		if s["rule."+id+".on"] != true || s["rule."+id+".level"] == nil {
 			t.Errorf("%s: no settings", id)
 		}
 	}
-	for id, want := range map[string]string{"se-001": "warning", "se-002": "error", "se-003": "critical", "se-005": "warning"} {
+	for id, want := range map[string]string{"se-001": "warning", "se-002": "error", "se-003": "warning", "se-005": "warning", "se-006": "warning"} {
 		if got := s["rule."+id+".level"]; got != want {
 			t.Errorf("%s: level %v", id, got)
 		}
@@ -239,7 +224,7 @@ func TestReadsKeepNoFindings(t *testing.T) {
 	}
 	run(x, "", "state")
 	run(x, "", "config", "show")
-	if f := read(tree, ".se/findings.json"); !strings.Contains(f, "se-005") || !strings.Contains(f, "se-004") {
+	if f := read(tree, ".se/findings.json"); !strings.Contains(f, "se-005") {
 		t.Fatalf("the commands did not report them: %s", f)
 	}
 	tree.Delete(".se/op.log")
@@ -271,20 +256,20 @@ func TestOneLogLinePerCommand(t *testing.T) {
 	}
 }
 
-// Finding 14 of the wave 2 review (C43 use 4, F10): SE failed -> exit 1 and a critical finding, which the landing
-// reads; the command that works again closes it. A folder where the register must be is such a failure; a model SE
+// Finding 14 of the wave 2 review (C43 use 4, F10): SE failed -> exit 1 and a warning se-006 (CR-11 K8), which a
+// release reads; the command that works again closes it. A folder where the register must be is such a failure; a model SE
 // cannot read is the file's fault, a refusal (finding 11 of the wave 3 review).
-func TestFailureKeepsACriticalFinding(t *testing.T) {
+func TestFailureKeepsAFinding(t *testing.T) {
 	x, tree := world(t, true)
 	_ = tree.Seed("docs/raid.md/x", nil)
 	if code, _, errs := run(x, "", "raid", "add", "issue", "x"); code != 1 || !strings.Contains(errs, "se: critical: ") {
 		t.Fatalf("%d %q", code, errs)
 	}
-	if f := read(tree, ".se/findings.json"); !strings.Contains(f, `"critical"`) || !strings.Contains(f, "se raid") {
+	if f := read(tree, ".se/findings.json"); !strings.Contains(f, `"se-006"`) || !strings.Contains(f, "se raid") {
 		t.Fatalf("findings: %s", f)
 	}
 	tree.Delete("docs/raid.md/x")
-	if code, _, errs := run(x, "", "raid", "add", "issue", "x"); code != 0 || strings.Contains(read(tree, ".se/findings.json"), "critical") {
+	if code, _, errs := run(x, "", "raid", "add", "issue", "x"); code != 0 || strings.Contains(read(tree, ".se/findings.json"), "se-006") {
 		t.Fatalf("again: %d %q; findings %s", code, errs, read(tree, ".se/findings.json"))
 	}
 	_ = tree.Seed("process/model.toml", []byte("format = \"process/1\"\n[[step]]\nid = \"6.1\"\nbad\n"))
