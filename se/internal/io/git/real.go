@@ -103,7 +103,8 @@ func Message(message string, trailers sio.Trailers) string {
 // all is the pathspec of the whole working tree but the local paths (C41).
 func all() []string { return pathspec([]string{"."}) }
 
-// pathspec is the pathspec of the paths but the local paths (C41), after "--".
+// pathspec is the pathspec of the paths but the local paths (C41), after "--". A local path is excluded only when
+// a folder of the paths holds it: with any exclude, git adds no file of a new folder that is named by itself.
 func pathspec(paths []string) []string {
 	out := []string{"--"}
 	for _, p := range paths {
@@ -115,7 +116,12 @@ func pathspec(paths []string) []string {
 		return nil
 	}
 	for _, l := range files.Local() {
-		out = append(out, ":(exclude)"+l)
+		if slices.ContainsFunc(out[1:], func(p string) bool {
+			d := strings.TrimSuffix(path.Clean(p), "/") + "/"
+			return p == "." || strings.HasPrefix(l, d)
+		}) {
+			out = append(out, ":(exclude)"+l)
+		}
 	}
 	return out
 }
@@ -394,8 +400,9 @@ func (r Real) FastForward(branch, id string) error {
 		return fmt.Errorf("fatal: %s is checked out", branch)
 	}
 	old, err := r.git("", "rev-parse", "--verify", "-q", "refs/heads/"+branch)
-	if err != nil {
-		return fmt.Errorf("fatal: no branch %s", branch)
+	if err != nil { // a missing branch starts at id
+		_, err = r.git("", "update-ref", "refs/heads/"+branch, id, "")
+		return err
 	}
 	if _, err := r.git("", "merge-base", "--is-ancestor", strings.TrimSpace(old), id); err != nil {
 		return fmt.Errorf("not a fast-forward: %s is not an ancestor of %s", branch, id)
