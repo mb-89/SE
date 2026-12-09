@@ -186,6 +186,7 @@ Each exits 1 when it finds an error or a gap.
   suite case that checks its contract line. The OS door (`internal/io/osdoor`, C44) is a stand-in: each of its
   suite cases skips with "not implemented". What the runner reads from git in memory
   (refs by their full names, the remotes' far side) is in the git fake and its suite.
+- Vale in memory: the fake machine has a Vale that finds nothing. A case that needs Vale's alerts teaches it a line; a case that needs Vale missing says so.
 - `tests/fake`: the harness stand-in for real mode (`claude`, `copilot`). In memory the `fake` step teaches the
   programs fake the same: every call answers exit 0 and is recorded in `.fake/<name>.log`.
 - `tests/events/`: hook events recorded from the real harnesses in wave 0. A hook's input is the recorded event of
