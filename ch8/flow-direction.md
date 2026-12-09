@@ -46,15 +46,14 @@ to be built better, in Markdown rendered with obs.
 ## The person, later on 9 Dec
 
 - **When:** the second iteration of SE. The current rework of chapters 7 and 8 goes on as planned.
-- **Where the plan goes:** the plan is part of the implementation, not of the tests, so it may belong in chapter 8.
-  Chapter 7 then gets thin (the stories' acceptance tests, and the plan's calculation in place of the waves) and
-  needs a new name.
+- **Where the plan goes:** chapter 7. The plan replaces the waves, which were in chapter 7 already. Chapter 7 is then
+  tests and planning, and gets a new name to say so.
 - **The person is the bottleneck, on purpose.** SE shall not build faster than the person can review. The length
   of the person's queue is the gauge for the number of agents: target about 5, with hysteresis (spawn below 5,
   spawn no more above 10). If the queue is short of design reviews, add workers to the design front; if it is
   short of output reviews, add workers to the build front.
 
-## Critical points to work out (red team, 9 Dec)
+## Critical points to work out (red team, 9 Dec), with the person's answers
 
 1. Review fatigue: hundreds of small reviews invite rubber-stamping. Mechanical checks run before the person sees
    a page; the share of rejected reviews is watched (none at all is a warning sign).
@@ -69,3 +68,25 @@ to be built better, in Markdown rendered with obs.
 8. The queue counts items, not their age. Watch the oldest item too.
 9. Sorting by buffer gain ignores risk. Risky packages (spikes) go first.
 10. Progress counts packages, not value. Show the stories' acceptance tests turning green (burn-up).
+
+The person's answers, 9 Dec:
+
+- **1 Review fatigue:** an accepted danger. Mechanical checks before the person sees a page: yes. A second agent
+  (a reviewer agent) reads the page first: yes. Only what is critical goes to the person. A loop learns from each
+  judgment: where the person agrees with the agent on trivial things, more of those go to the agent in future. The
+  rejection rate is one input to that loop; the details are to work out.
+- **2 Coherence:** sprints. At points that make sense everything converges into a visible new feature, shippable
+  in principle; that is where a coherence check runs. Retros stay too, after a number of packages; they may get a
+  new name (coherence check or similar).
+- **3 Handed-over checks:** they pile up only if the agent abuses them. Discourage the agent from handing over.
+- **4 Using output before acceptance:** a mode switch. With time and a token budget to protect: no provisional use.
+  Short of time and willing to accept rework: provisional use.
+- **5 Self-reported evidence:** agreed, it is not independent verification.
+- **6 What the dispatcher blesses:** agreed; a system with a reviewer agent, and a judgment about what it may
+  review, is to work out.
+- **9 Risk:** agreed; risky packages come earlier. This goes into the scheduling algorithm.
+- **Tooling size:** LUNA's scripts are large because SE on main is broken; in SE they belong to the engine.
+- **The person as single point of failure:** accepted. Keeping the person in the loop is the point; when the
+  person is away, the loop waits.
+- **7 Scaling:** running workers finish, never stopped; the total is capped; a rough size check by Little's law.
+  The control loop itself is worked out later.
