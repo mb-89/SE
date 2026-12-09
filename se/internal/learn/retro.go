@@ -67,9 +67,10 @@ func retros(f sio.Files) (int, error) {
 
 // Retro is `se retro` (C31) for the harnesses found on this machine; every is learn.retro_every and rules are the
 // ids of the rules the person may switch off. The retro's number is the pushes to dev over every, or one more than
-// the reports there are; every third is an overhaul (F25). It reads the transcripts of every chat of the project
-// since the last retro (C39 transcripts, CR-6 E9), else answers the harness module's refusal. A transcript line
-// that is not JSON is named in a warning, and the retro works from the rest (UC9 f1). The miner finds the repeated
+// the reports there are; every third is an overhaul (F25), and so is the first after a failed suite-only test
+// (F15). It reads the transcripts of every chat of the project since the last retro (C39 transcripts, CR-6 E9);
+// with none, the harness module's answer is a warning. A transcript line that is not JSON is named in a warning.
+// Either way the retro works from the rest (UC9 f1). The miner finds the repeated
 // sequences and the tool proposals (F23); the person answers each proposal on t (C31 use 1). The report names the
 // time per step (C11), the chats and their harness versions (C25 use 4), the sequences, the accepted proposals, the
 // leftover branches it removes, the rules switched off in the project, the tests a release missed, the refusals of the op log since the last retro
@@ -88,10 +89,7 @@ func Retro(x sio.IO, harnesses []string, every int, rules []string, t cli.Term) 
 		return cli.Stub()
 	}
 	since := lastRetro(x)
-	chats, err := x.Harness.Transcripts(since, Transcript(x))
-	if err != nil {
-		return cli.Refuse(err.Error(), "turn on the harness's session log, then se retro")
-	}
+	chats, noLog := x.Harness.Transcripts(since, Transcript(x)) // none: named in a warning, the retro goes on (UC9 f1)
 	done, err := retros(x.Files)
 	if err != nil {
 		return cli.Fail("cannot list "+retrosDir+" ("+err.Error()+")", "check the folder, then se retro again")
@@ -109,6 +107,9 @@ func Retro(x sio.IO, harnesses []string, every int, rules []string, t cli.Term) 
 	var verbs [][]string
 	seen := map[string]string{} // verb -> the call first seen for it
 	var warn []cli.Note
+	if noLog != nil {
+		warn = append(warn, cli.Note{Cause: noLog.Error(), Remedy: "turn on the harness's session log, then se retro"})
+	}
 	for _, chat := range slices.Sorted(maps.Keys(chats)) {
 		entries += len(chats[chat])
 		versions = append(versions, cmp.Or(x.Harness.Version(chat, ""), "unknown"))
