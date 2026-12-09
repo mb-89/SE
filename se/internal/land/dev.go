@@ -27,8 +27,8 @@ func Push(x sio.IO, schema state.Schema, args []string, t cli.Term) cli.Answer {
 	return cli.Refuse("se push takes dev or release", "se push dev, or se push release")
 }
 
-// PushDev is `se push dev` (C18). It refuses a tracked change that is not committed, staged or not. It merges the
-// work branch into the dev branch (the default branch, C37 default_branch) in a temporary tree (its commit, no
+// PushDev is `se push dev` (C18). It checks and pushes the committed state: tracked changes that are not committed
+// are put aside meanwhile, and the answer names them (use 4). It merges the work branch into the dev branch (the default branch, C37 default_branch) in a temporary tree (its commit, no
 // branch checked out), with the push number and one trailer per chat setting in force. It checks the merged tree as
 // committed (E6), runs its affected tests (E7) and refuses on an open error or critical finding. Untracked files
 // take no part. Only then it moves the dev branch to that merge commit and checks the work branch out again. A
@@ -50,15 +50,35 @@ func PushDev(x sio.IO, schema state.Schema) cli.Answer {
 		return cli.Refuse("on "+main+": no work branch to push", "se push dev on the work branch")
 	}
 	untracked, dirty, err := local(x.Git)
-	switch {
-	case err != nil:
+	if err != nil {
 		return cli.Fail("cannot list the local changes ("+git.Line(err)+")", "se push dev again")
-	case len(dirty) == 1:
-		return cli.Refuse("1 file has uncommitted changes ("+dirty[0]+")", "se checkpoint --step <id>, or stash it, then se push dev")
-	case len(dirty) > 1:
-		return cli.Refuse(fmt.Sprintf("%d files have uncommitted changes (%s)", len(dirty), brief(dirty)),
-			"se checkpoint --step <id>, or stash them, then se push dev")
 	}
+	if len(dirty) == 0 {
+		return pushDev(x, schema, work, main, remote, untracked)
+	}
+	// the committed state is checked and pushed; the uncommitted changes are put aside meanwhile (C18 use 4)
+	put, err := x.Git.Stash()
+	if err != nil {
+		return cli.Fail("cannot put the uncommitted changes aside ("+git.Line(err)+")", "commit or stash them, then se push dev")
+	}
+	a := pushDev(x, schema, work, main, remote, untracked)
+	if put {
+		if err := x.Git.Unstash(); err != nil {
+			return cli.Fail("cannot give back the uncommitted changes ("+git.Line(err)+")", "git stash pop --index")
+		}
+	}
+	if a.Kind == cli.Done {
+		stay := "1 file stays"
+		if len(dirty) > 1 {
+			stay = fmt.Sprintf("%d files stay", len(dirty))
+		}
+		a.Result += "; " + stay + " uncommitted: " + brief(dirty)
+	}
+	return a
+}
+
+// pushDev pushes the committed work branch to the dev branch, with a working tree that holds no tracked change.
+func pushDev(x sio.IO, schema state.Schema, work, main, remote string, untracked []string) cli.Answer {
 	onMain, err := x.Git.Log(main)
 	if err != nil {
 		return cli.Fail("cannot read "+main+" ("+git.Line(err)+")", "se push dev again")
@@ -101,7 +121,8 @@ func PushDev(x sio.IO, schema state.Schema) cli.Answer {
 	}
 	if remote == "" {
 		a.Result += "; no remote: the merge stays local"
-	} else if err := x.Git.Push(remote, main); err != nil {
+	} else if err := x.Git.Push(remote, main); err != nil { // the merge stands, not pushed (C18 error 3)
+		a.Result = fmt.Sprintf("merged %.6s into %s", id, main) + strings.TrimPrefix(a.Result, fmt.Sprintf("pushed %.6s to %s", id, main))
 		a = a.Warn(fmt.Sprintf("merged %.6s into %s; not pushed: %s", id, main, git.Line(err)),
 			"fix what the remote names, then git push "+remote+" "+main)
 	}

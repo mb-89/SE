@@ -319,6 +319,9 @@ func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 			lines = append(lines, "retro due: run se retro")
 		}
 	}
+	if ups := install.Upgrades(x); len(ups) > 0 { // C21 use 9
+		lines = append(lines, "upgrades: "+strings.Join(ups, ", ")+"; run RUNME setup upgrade")
+	}
 	found = append(found, osSuite(x)...)
 	a := cli.Result(strings.Join(lines, "\n")).Report(append(append(append(found, in.Found()...), st.Found...), own)...)
 	if err != nil {
@@ -358,13 +361,15 @@ func machinery(x sio.IO) ([]string, api.Finding) {
 const machineryRule = "se-008"
 
 // osSuite runs the OS door's suite (E7) on an operating system the installed release was not tested on and gives
-// its finding se-009 (C25 use 4, F40); none on a tested one, or when it cannot run. The work goes on either way.
+// its finding se-009 (C25 use 4, F40); none on a tested one, when its result is kept (E6 keeps the finding), or
+// when it cannot run. The work goes on either way.
 func osSuite(x sio.IO) []api.Finding {
 	if x.OS == nil {
 		return nil
 	}
 	tested := install.TestedOn()
-	if name, _, err := x.OS.Name(); err != nil || slices.Contains(tested, name) {
+	name, _, err := x.OS.Name()
+	if err != nil || slices.Contains(tested, name) || osSuiteKept(x, name) {
 		return nil
 	}
 	args, _ := json.Marshal(map[string][]string{"tested_on": tested})
@@ -374,6 +379,14 @@ func osSuite(x sio.IO) []api.Finding {
 		}
 	}
 	return nil
+}
+
+// osSuiteKept tells whether the result of the OS door's suite on that system is kept: its se-009 (E6). The next
+// start does not run the suite again.
+func osSuiteKept(x sio.IO, name string) bool {
+	r, err := api.Call(x, "E6.open_findings", json.RawMessage(`{"rule": "se-009"}`))
+	kept, _ := r.([]api.Finding)
+	return err == nil && slices.ContainsFunc(kept, func(f api.Finding) bool { return f.Path == "os/"+name })
 }
 
 // OffDefault lists the project settings that differ from their defaults, each with the date and the reason of the

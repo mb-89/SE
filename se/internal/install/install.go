@@ -397,24 +397,18 @@ func (s *setup) list() cli.Answer {
 	if s.l.SE == "" && len(s.l.Components) == 0 {
 		return cli.Result("no SE component installed")
 	}
-	var lines, ups []string
+	var lines []string
 	if s.l.SE != "" {
 		b, _ := s.x.Files.Read(s.x.Install + "/" + lockName)
 		lines = append(lines, fmt.Sprintf("se %s (%s %s..; %s); tested on: %s", s.l.SE, lockName, sum(b)[:4],
 			strings.Join(s.l.Harnesses, ", "), strings.Join(s.l.TestedOn, ", ")))
-		if offered, err := s.x.Releases.SE(); err == nil && len(offered) > 0 && releases.Compare(offered[len(offered)-1], s.l.SE) > 0 {
-			ups = append(ups, "se "+s.l.SE+" -> "+offered[len(offered)-1])
-		}
 	}
 	for _, p := range packages() {
 		if c, ok := s.l.Components[p]; ok {
 			lines = append(lines, p+" "+c.Version+" ("+c.Source+")")
-			if want, err := s.x.Releases.Package(p); err == nil && releases.Compare(c.Version, want) < 0 {
-				ups = append(ups, p+" "+c.Version+" -> "+want)
-			}
 		}
 	}
-	if len(ups) > 0 {
+	if ups := upgrades(s.x, s.l); len(ups) > 0 {
 		lines = append(lines, "upgrades: "+strings.Join(ups, ", "))
 	}
 	return cli.Result(strings.Join(lines, "\n"))
@@ -526,6 +520,36 @@ func (s *setup) removeAll() cli.Answer {
 	}
 	a.Result = strings.Join(lines, "\n")
 	return a
+}
+
+// Upgrades gives the pending upgrades of the installation ("se 7.2.0 -> 7.3.0"), as RUNME setup list names them
+// (C21 use 9: the session start shows them). None with no installation or no release source.
+func Upgrades(x sio.IO) []string {
+	l, err := readLock(x)
+	if err != nil {
+		return nil
+	}
+	return upgrades(x, l)
+}
+
+func upgrades(x sio.IO, l lock) []string {
+	if x.Releases == nil {
+		return nil
+	}
+	var ups []string
+	if l.SE != "" {
+		if offered, err := x.Releases.SE(); err == nil && len(offered) > 0 && releases.Compare(offered[len(offered)-1], l.SE) > 0 {
+			ups = append(ups, "se "+l.SE+" -> "+offered[len(offered)-1])
+		}
+	}
+	for _, p := range packages() {
+		if c, ok := l.Components[p]; ok {
+			if want, err := x.Releases.Package(p); err == nil && releases.Compare(c.Version, want) < 0 {
+				ups = append(ups, p+" "+c.Version+" -> "+want)
+			}
+		}
+	}
+	return ups
 }
 
 // Installed gives the SE release that is installed, or "" for none (C01).
