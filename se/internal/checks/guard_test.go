@@ -140,7 +140,7 @@ func TestRead(t *testing.T) {
 		{"cd && echo x > a", "write /home/p/a"},
 		{"cd ~ && echo x > a", "write /home/p/a"},
 		{"cd ~nobody && echo x > a", "unguarded"},
-		{"find . -name x -delete", "unguarded"},
+		{"find . -name x -delete", "write ."},
 		// Finding 6 of the wave 3 review: what a line reads is no write; here-documents, subshells, groups.
 		{"cat < se.toml", "allow"},
 		{"wc -l < .se/sessions/c1.toml", "allow"},
@@ -156,6 +156,60 @@ func TestRead(t *testing.T) {
 		{"{ echo a; echo b; } > out.txt", "write out.txt"},
 		{"if true; then echo a > x; fi", "write x"},
 		{"cd .se/sessions && ls", "allow"},
+		// Finding 9 of the wave 4 review (C04, C13): the settings are se.toml in the repository root and
+		// .se/sessions/ there, no file of that name elsewhere.
+		{"echo x > docs/examples/se.toml", "write docs/examples/se.toml"},
+		{"echo x > /tmp/other/se.toml", "write /tmp/other/se.toml"},
+		{"cp a sub/.se/sessions/c1.toml", "write sub/.se/sessions/c1.toml"},
+		{"cd docs && echo x > ../se.toml", "refuse C04"},
+		{"cd docs && echo x > se.toml", "write docs/se.toml"},
+		// Finding 10 of the wave 4 review (E6: -C, -d, -o, find -delete): the writing programs the guard reads.
+		{"curl -o se.toml http://x", "refuse C04"},
+		{"curl -sSo out.json http://x/a", "write out.json"},
+		{"curl --output=out.json http://x/a", "write out.json"},
+		{"curl -O http://x/f/a.tgz?v=1", "write a.tgz"},
+		{"curl --output-dir /etc -O http://x/a", "write /etc/a"},
+		{"curl -D h.txt -c jar.txt http://x", "write h.txt jar.txt"},
+		{"curl http://x", "allow"},
+		{"curl -H 'X: -o' -o - http://x", "allow"},
+		{"wget http://x/f/a.tgz", "write a.tgz"},
+		{"wget http://x", "write index.html"},
+		{"wget -O se.toml http://x", "refuse C04"},
+		{"wget -qO- http://x", "allow"},
+		{"wget -P /etc http://x/a", "write /etc/a"},
+		{"wget -r http://x/", "write ."},
+		{"wget -q -o log.txt -O - http://x", "write log.txt"},
+		{"find . -name se.toml -delete", "refuse C04"},
+		{"find . -delete", "refuse C04"},
+		{"find .se -name '*.toml' -delete", "refuse C04"},
+		{"find . -name '*.tmp' -delete", "write ."},
+		{"find build /tmp/x -name '*.o' -delete", "write build /tmp/x"},
+		{"find . -name x", "allow"},
+		{"find . -name x -fprint out.txt", "write out.txt"},
+		{"find . -exec rm {} ;", "unguarded"},
+		{"tar xf a.tar", "write ."},
+		{"tar -xzf a.tgz -C /etc", "write /etc"},
+		{"tar --extract --file=a.tar --directory=out", "write out"},
+		{"tar -C out -x -f a.tar", "write out"},
+		{"tar czf se.toml src", "refuse C04"},
+		{"tar -cf out.tar src", "write out.tar"},
+		{"tar tf a.tar", "allow"},
+		{"tar -tvf a.tar", "allow"},
+		{"tar czf - src | cat > out.tgz", "write out.tgz"},
+		{"unzip -o a.zip", "write ."},
+		{"unzip a.zip -d /etc", "write /etc"},
+		{"unzip -qd out a.zip", "write out"},
+		{"unzip -l a.zip", "allow"},
+		{"unzip -p a.zip x > y", "write y"},
+		{"ln -s /etc/passwd p2", "write p2"},
+		// Finding 13 of the wave 4 review (E6: tracks cd): a subshell's cd and variables end with it.
+		{"(cd /tmp); echo x > se.toml", "refuse C04"},
+		{"(cd /etc) && echo x > a", "write a"},
+		{"(cd /etc; echo x > a)", "write /etc/a"},
+		{"(cd sub; (cd x); echo y > b); echo z > c", "write sub/b c"},
+		{"(H=/etc); echo x > $H/a", "unguarded"},
+		{"H=/etc; (H=/x); echo x > $H/a", "write /etc/a"},
+		{"cd /etc; (cd /tmp); echo x > a", "write /etc/a"},
 	} {
 		rd := read(c.line, env)
 		got := "allow"
@@ -364,12 +418,16 @@ func TestGuardUnread(t *testing.T) {
 			if ev.Kind == "post-tool" {
 				f = After
 			}
+			before, _ := tree.Read(".se/op.log")
 			a := f(x, ev)
 			if a.Kind != cli.Done {
 				t.Errorf("SE %v, %s %s: %+v", se, ev.Kind, ev.Name, a)
 			}
 			b, _ := tree.Read(".se/op.log")
-			if logged := strings.Contains(string(b), "unguarded: "+ev.Name); logged != se {
+			b = b[len(before):]
+			// Finding 8 of the wave 4 review (C29, C31): after a tool call nothing is logged; the guard logged the
+			// call before it ran, so the retro counts each unguarded call once.
+			if logged := strings.Contains(string(b), "unguarded: "+ev.Name); logged != (se && ev.Kind == "pre-tool") {
 				t.Errorf("SE %v, %s %s: logged %v: %s", se, ev.Kind, ev.Name, logged, b)
 			}
 		}
@@ -396,5 +454,45 @@ func TestGuardLogsRefusalsWithRule(t *testing.T) {
 	lines := strings.Split(strings.TrimSpace(string(b)), "\n")[1:]
 	if len(lines) != 2 || !strings.HasSuffix(lines[0], "\trefused\trule=Q16") || !strings.HasSuffix(lines[1], "\trefused\trule=C04") {
 		t.Fatalf("%q", lines)
+	}
+}
+
+// Findings 9, 10 and 13 of the wave 4 review (C04, C29, E6): the settings are the repository's own; the writing
+// programs are read (no unguarded log); a link in the repository to outside it is refused; a subshell's cd ends
+// with it.
+func TestGuardWritingPrograms(t *testing.T) {
+	tree := files.NewFake(files.Rules{Owners: files.Default(), Repo: "/w/proj", Temp: "/tmp/se"})
+	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\n"))
+	g := git.NewFake(tree)
+	g.Init("main")
+	x := sio.IO{Files: tree, Git: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
+		Env: map[string]string{"HOME": "/home/p"}, Dir: "/w/proj"}
+	for _, c := range []struct{ line, want string }{
+		{"echo x > docs/examples/se.toml", "allow"},
+		{"echo x > /tmp/se/other/se.toml", "allow"},
+		{"cd docs && touch .se/sessions/c1.toml", "allow"},
+		{"cd docs && touch ../.se/sessions/c1.toml", "refuse C04"},
+		{"echo x > /w/proj/se.toml", "refuse C04"},
+		{"(cd /tmp/se); echo x > se.toml", "refuse C04"},
+		{"curl -o se.toml http://x", "refuse C04"},
+		{"curl -o out.json http://x", "allow"},
+		{"find . -name se.toml -delete", "refuse C04"},
+		{"find . -name '*.tmp' -delete", "allow"},
+		{"tar xf a.tar", "allow"},
+		{"unzip -o a.zip -d /etc", "refuse Q16"},
+		{"ln -s /etc/passwd p2", "refuse Q16"},
+		{"ln -s ../../x l", "refuse Q16"},
+		{"ln /etc/passwd p2", "refuse Q16"},
+		{"ln -s ../a.md docs/l", "allow"},
+		{"ln -s /etc/passwd /tmp/se/p", "allow"},
+	} {
+		args, _ := json.Marshal(map[string]string{"command": c.line})
+		a := Guard(x, sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: "/w/proj", Args: string(args)})
+		if got := kind(a); got != c.want {
+			t.Errorf("%s: %s, want %s (%+v)", c.line, got, c.want, a)
+		}
+	}
+	if log, _ := tree.Read(".se/op.log"); strings.Contains(string(log), "unguarded") {
+		t.Errorf("op log: %s", log)
 	}
 }

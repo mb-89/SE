@@ -127,6 +127,16 @@ func TestStartInAForeignProject(t *testing.T) {
 	if _, err := tree.Read(".se/op.log"); err == nil {
 		t.Fatal("an op log in a foreign project")
 	}
+	// Finding 11 of the wave 4 review (C25 use 3, CR-8 H3): it says what SE does there, as the guard does it.
+	if want := "mode: foreign project: SE refuses the agent's writes here until se new"; !strings.HasPrefix(a.Result, want) {
+		t.Fatalf("got %q, want %q", a.Result, want)
+	}
+	// With no repository the guard allows the writes (C29, CR-7 G3): the start does not say it refuses them.
+	x.Git = git.NewFake(tree)
+	if a := Start(x, schema, sio.Event{Chat: "c1", Dialect: "claude"}); !strings.HasPrefix(a.Result, "mode: foreign") ||
+		strings.Contains(a.Result, "refuses the agent's writes") {
+		t.Fatalf("no repository: %+v", a)
+	}
 }
 
 // Finding 1 of the wave 2 review (C39 use 5, CR-5 D5): the session start names the chat to every later shell call

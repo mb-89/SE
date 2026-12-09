@@ -157,7 +157,7 @@ func sinceCheckpoint(g sio.Git) ([]string, error) {
 
 // Paths runs the checks of each path at the levels in force in the chat ("" for a release: the project settings
 // and the defaults only, Q9) and keeps their findings in an SE project (C05). read counts the paths a check read;
-// a deleted path has no findings. Vale's findings are not read yet: the error then is sio.ErrNotImplemented.
+// a deleted path has no findings.
 func Paths(x sio.IO, chat string, paths []string) (found []Finding, read int, err error) {
 	for _, p := range paths {
 		var fs []Finding
@@ -184,25 +184,21 @@ func Paths(x sio.IO, chat string, paths []string) (found []Finding, read int, er
 func isProse(p string) bool { return path.Ext(p) == ".md" && files.Default().Owner(p) == "" }
 
 // After answers a tool call after it ran (C29): the findings on the file that Write, Edit or MultiEdit changed go
-// to the agent; a relative path is the call's folder's. No check runs in a foreign project (C13), or on a file
-// outside the repository. Any other tool is unguarded: allowed and logged (CR-7 G2).
+// to the agent, Vale's on a prose file included (E6, F32); a relative path is the call's folder's. No check runs
+// in a foreign project (C13), or on a file outside the repository. Nothing is logged: the guard logged the call
+// before it ran (C31 counts each unguarded call once).
 func After(x sio.IO, ev sio.Event) cli.Answer {
 	var in struct {
 		Path string `json:"file_path"`
 	}
-	se := state.Mode(x.Files) == "SE"
 	if ev.Name != "Write" && ev.Name != "Edit" && ev.Name != "MultiEdit" || json.Unmarshal([]byte(ev.Args), &in) != nil || in.Path == "" {
-		a := cli.Result("")
-		if se {
-			a = a.Report(unguardedLog(x, "after "+ev.Name, []string{ev.Name})...)
-		}
-		return a
-	}
-	p, err := x.Files.Rel(x.Path(in.Path))
-	if err != nil || !se {
 		return cli.Result("")
 	}
-	found, _, err := checkFile(x, ev.Chat, p)
+	p, err := x.Files.Rel(x.Path(in.Path))
+	if err != nil || state.Mode(x.Files) != "SE" {
+		return cli.Result("")
+	}
+	found, _, err := Paths(x, ev.Chat, []string{p})
 	if err != nil {
 		return cli.Result("").Warn("cannot check "+p+" ("+err.Error()+")", "se check "+p)
 	}
@@ -230,7 +226,7 @@ func prose(x sio.IO, chat, p string) ([]Finding, error) {
 	if err != nil {
 		if severity, on := toolLevel(in, "vale"); on {
 			found = append(found, Finding{Rule: toolRule, Path: p, Severity: severity,
-				Cause: "vale did not run (" + err.Error() + ")", Remedy: "se install --repair"})
+				Cause: "vale did not run (" + err.Error() + ")", Remedy: valeRemedy(x, p, err)})
 		}
 	} else {
 		ids = append(ids, served("vale")...)
@@ -248,6 +244,19 @@ func prose(x sio.IO, chat, p string) ([]Finding, error) {
 		}
 	}
 	return found, nil
+}
+
+// valeRemedy is the remedy of a Vale that did not run on p: Vale's runtime error is fixed in the project's Vale
+// settings (se new writes a missing .vale.ini, CR-8 H2); a Vale that is missing or answers what SE cannot read is
+// repaired by the installer (C38).
+func valeRemedy(x sio.IO, p string, err error) string {
+	if !errors.As(err, new(runError)) {
+		return "se install --repair"
+	}
+	if !exists(x.Files, ValeConfig) {
+		return "se new (it writes the missing " + ValeConfig + ")"
+	}
+	return "fix " + ValeConfig + " as Vale says, then se check " + p
 }
 
 // toolLevel gives the severity of se-001 for a check tool that did not run (C05, CR-6 E3): the level the person set

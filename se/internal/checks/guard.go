@@ -91,10 +91,13 @@ func oneOf(words, w string) bool { return slices.Contains(strings.Fields(words),
 // reading is what the guard reads in one shell line.
 type reading struct {
 	refuse    *refusal
-	targets   []string // the files the line writes: absolute, or relative to the call's folder
-	folders   []string // the folders git -C changes, as targets are given: a write when outside the repository
+	targets   []string    // the files the line writes: absolute, or relative to the call's folder
+	folders   []string    // the folders git -C changes, as targets are given: a write when outside the repository
+	links     [][2]string // each link ln makes and the file it leads to, as targets are given
 	steps     []step
 	unguarded []string // "python, the guard cannot see what it writes"
+	// rel gives the path in the repository of a path as targets are given; false outside the repository
+	rel func(t string) (string, bool)
 }
 
 // writeTools are the harness tools that write the file their input names, with the field that names it.
@@ -131,7 +134,10 @@ func Guard(x sio.IO, ev sio.Event) cli.Answer {
 	case writeTools()[ev.Name] != "" && file != "":
 		rd.targets = []string{file}
 	case ev.Name == "Bash" && in != nil:
-		rd = read(command, x.Env)
+		rd = readIn(command, x.Env, func(t string) (string, bool) {
+			p, err := x.Files.Rel(x.Path(t))
+			return p, err == nil
+		})
 	default:
 		rd.unguarded = []string{ev.Name}
 	}
@@ -148,6 +154,13 @@ func Guard(x sio.IO, ev sio.Event) cli.Answer {
 			if r := write(x, se, d); r != nil {
 				return refuse(*r)
 			}
+		}
+	}
+	for _, l := range rd.links { // E6: a link in the repository to outside it
+		_, in := rd.rel(l[0])
+		if _, to := rd.rel(l[1]); se && in && !to {
+			return refuse(refusal{"Q16", l[0] + " would be a link to " + x.Path(l[1]) + ", outside the repository",
+				"copy the file into the repository, or leave it where it is"})
 		}
 	}
 	if len(rd.unguarded) > 0 && !se && ev.Name == "Bash" {
@@ -190,8 +203,10 @@ func write(x sio.IO, se bool, t string) *refusal {
 	switch {
 	case err == nil && !se && !noRepo(x):
 		return &refusal{"C13", "foreign project: a write to " + p, "write it yourself, outside the agent"}
+	case err == nil && settingsPath(p):
+		return settingsRefusal(p)
 	case err == nil:
-		return settingsWrite([]string{p})
+		return nil
 	case !se || x.Files.Within(abs, x.Harness.Folders(x.Env)):
 		return nil
 	}
@@ -204,10 +219,18 @@ func noRepo(x sio.IO) bool {
 	return errors.Is(err, git.ErrNoRepo)
 }
 
-// read reads a shell line, each simple command with the variables set before it in the line and the known
-// environment. A command the guard cannot read is unguarded.
+// read reads a shell line that runs in the repository root (an absolute path is outside it), as readIn does.
 func read(line string, env map[string]string) reading {
-	var rd reading
+	return readIn(line, env, func(t string) (string, bool) {
+		c := path.Clean(t)
+		return c, !path.IsAbs(c) && c != ".." && !strings.HasPrefix(c, "../")
+	})
+}
+
+// readIn reads a shell line, each simple command with the variables set before it in the line and the known
+// environment; rel places a path in the repository. A command the guard cannot read is unguarded.
+func readIn(line string, env map[string]string, rel func(string) (string, bool)) reading {
+	rd := reading{rel: rel}
 	vars := maps.Clone(env)
 	if vars == nil {
 		vars = map[string]string{}
@@ -229,7 +252,21 @@ func (rd *reading) line(line string, vars map[string]string, dir string, depth i
 		v, ok := vars[n]
 		return v, ok
 	}
+	type frame struct {
+		dir  string
+		vars map[string]string
+	}
+	var subshells []frame // the folder and the variables before each open subshell: they come back at its end
 	for _, c := range cmds {
+		if n := len(subshells); c.sub > 0 {
+			subshells = append(subshells, frame{dir, maps.Clone(vars)})
+			continue
+		} else if c.sub < 0 {
+			if n > 0 {
+				dir, vars, subshells = subshells[n-1].dir, subshells[n-1].vars, subshells[:n-1]
+			}
+			continue
+		}
 		words := c.words
 		for len(words) > 0 {
 			n, raw, ok := assignment(words[0])
@@ -272,24 +309,30 @@ func (rd *reading) line(line string, vars map[string]string, dir string, depth i
 		for _, d := range chdirs {
 			at = cd(at, []string{d}, "")
 		}
-		var relative []string // targets relative to the call's folder, or to a folder the guard cannot follow
+		var written, astray []string // the files the command writes; those after a cd the guard cannot follow
 		add := func(base string, ts []string) {
 			for _, t := range ts {
 				switch {
 				case path.IsAbs(t):
-					rd.targets = append(rd.targets, path.Clean(t))
-					continue
+					t = path.Clean(t)
 				case base == unknownDir:
 					rd.unguarded = append(rd.unguarded, "a write to "+t+" after a cd the guard cannot follow")
+					astray = append(astray, t)
+					continue
 				default:
 					t = path.Join(base, t)
-					rd.targets = append(rd.targets, t)
 				}
-				relative = append(relative, t)
+				rd.targets = append(rd.targets, t)
+				written = append(written, t)
 			}
 		}
 		add(dir, targets) // the shell opens a redirect in its own folder
 		add(at, writes(args))
+		for _, l := range linked(args) {
+			if at != unknownDir {
+				rd.links = append(rd.links, [2]string{join(at, l[0]), join(at, l[1])})
+			}
+		}
 		gitAt, moved := gitFolder(at, args)
 		switch {
 		case moved && gitAt == unknownDir:
@@ -298,11 +341,11 @@ func (rd *reading) line(line string, vars map[string]string, dir string, depth i
 			rd.folders = append(rd.folders, gitAt)
 		}
 		for _, t := range gitWrites(args) { // the settings check only: git's own changes elsewhere stay allowed
-			if gitAt != unknownDir && !path.IsAbs(t) {
-				relative = append(relative, path.Join(gitAt, t))
+			if gitAt != unknownDir {
+				written = append(written, join(gitAt, t))
 			}
 		}
-		if r := settingsWrite(relative); r != nil {
+		if r := rd.settings(written, astray, deleted(at, args)); r != nil {
 			rd.refuse = r
 			return false
 		}
@@ -501,7 +544,23 @@ func writes(args []string) []string {
 	if takes, ok := writers()[prog]; ok {
 		return written(prog, takes, args[1:])
 	}
-	if prog != "sort" && prog != "uniq" {
+	switch prog {
+	case "curl":
+		return curl(args[1:])
+	case "wget":
+		return wget(args[1:])
+	case "tar":
+		return tar(args[1:])
+	case "unzip":
+		return unzip(args[1:])
+	case "find":
+		f := found(args)
+		if f.del {
+			return append(f.starts, f.files...)
+		}
+		return f.files
+	case "sort", "uniq":
+	default:
 		return nil
 	}
 	var out, plain []string
@@ -654,14 +713,43 @@ func writerOption(args []string, takes string) (name, value string, n int) {
 	return option(args, takes)
 }
 
-// settingsWrite refuses a write to a settings file, se.toml or a chat file in .se/sessions/ (C04 error 3): only
-// se config writes them.
-func settingsWrite(targets []string) *refusal {
-	for _, t := range targets {
-		c := path.Clean(t)
-		if path.Base(c) == "se.toml" || strings.Contains("/"+c, "/.se/sessions/") {
-			return &refusal{"C04", "a write to " + t + " changes the settings outside se config (C04)",
-				"tell the person to type /se-config set <key> <value>"}
+// settingsPath says whether the path p of the repository is in the settings area: se.toml in the root, or
+// .se/sessions/ (C04, C13).
+func settingsPath(p string) bool {
+	p = path.Clean(p)
+	return p == "se.toml" || p == ".se/sessions" || strings.HasPrefix(p, ".se/sessions/")
+}
+
+// settingsRefusal refuses a write to the settings file p (C04 error 3): only se config writes it.
+func settingsRefusal(p string) *refusal {
+	return &refusal{"C04", "a write to " + p + " changes the settings outside se config (C04)",
+		"tell the person to type /se-config set <key> <value>"}
+}
+
+// settings refuses a write to the settings area (C04 error 3): of the files written (as targets are given); of
+// the files written after a cd the guard cannot follow, whose folder may be the root (any se.toml or .se/sessions/
+// there); of the files a removal of whole folders may take (find -delete: the folders and their name tests).
+func (rd *reading) settings(written, astray []string, trees []tree) *refusal {
+	for _, t := range written {
+		if p, ok := rd.rel(t); ok && settingsPath(p) {
+			return settingsRefusal(p)
+		}
+	}
+	for _, t := range astray {
+		if c := path.Clean(t); path.Base(c) == "se.toml" || strings.Contains("/"+c+"/", "/.se/sessions/") {
+			return settingsRefusal(t)
+		}
+	}
+	for _, tr := range trees {
+		p, ok := rd.rel(tr.dir)
+		if !ok {
+			continue
+		}
+		switch {
+		case p == "." && tr.takes("se.toml"):
+			return settingsRefusal("se.toml")
+		case (p == "." || p == ".se" || settingsPath(p)) && tr.takes("chat.toml"):
+			return settingsRefusal(".se/sessions/")
 		}
 	}
 	return nil
@@ -811,7 +899,9 @@ func unguarded(args []string) string {
 	prog := path.Base(args[0])
 	_, writer := writers()[prog]
 	switch {
-	case readOnly(prog) || writer || prog == "se": // se checks its own writes
+	case prog == "find":
+		return found(args).unread
+	case readOnly(prog) || writer || fetchers(prog) || prog == "se": // se checks its own writes
 		return ""
 	case prog == "git":
 		if sub, _, _ := gitSub(args[1:]); !gitKnown(sub) {

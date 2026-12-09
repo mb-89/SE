@@ -513,3 +513,32 @@
   element paths are now refused by a checkpoint too (C02 error 3; G8 lists only the three).
 - Next worker: TestReleaseChecksWithProjectSettings seeds a chat file by hand, which C04 error 4 discards (no
   logged write), so it never tested a chat layer; set chat settings with `state.Typed` (as TestReleaseIgnoresTheChat).
+
+## fix-K (wave 4: review w4 findings 5 to 17; CR-8 H2 to H5)
+- Built: Vale (5, 12): a runtime error is one line ("E100 [.vale.ini not found] Runtime error: no config file
+  found", Vale 3.9.1's stderr JSON); remedy `se new` when .vale.ini is missing, else "fix .vale.ini as Vale says";
+  missing Vale stays `se install --repair`. Remedies follow Vale 3.9.1's actions (no Suggestions field): replace,
+  remove, suggest/spellings ("fix the spelling of"), edit (regex, trim, trim_left, trim_right, truncate, split).
+  `.vale.ini` (6, H2): owner E6 in the files table; `checks.Start` writes it; `se new <name>` commits it; `se new`
+  with no name in a repository writes only what is missing (se.toml, the missing .gitignore lines, .vale.ini) and
+  commits nothing. After (7, 8): PostToolUse runs `checks.Paths` (Vale on prose) and logs nothing. Guard (9, 10,
+  13): the settings are the root's se.toml and .se/sessions/ (paths placed through `Files.Rel`); curl, wget, tar,
+  unzip and find (-delete, -fprint; -exec stays unguarded) are read (checks/programs.go); a link in the repository
+  to outside it is refused (Q16); `( )` restores the folder and the variables. Foreign start (11, H3): "mode:
+  foreign project: SE refuses the agent's writes here until se new"; no repository says writes are allowed. Files
+  (14): the real module makes a folder only when it writes. Retro (15, H4; 17): names the harness versions of the
+  chats ("unknown" for none); with Copilot next to Claude Code a warning says why Copilot's chats are left out.
+  Registry (16, H5): manifests read by `state.TOML` (the se.toml reader; arrays over lines) and `state.Strings`.
+- Choices: `.vale.ini` names no StylesPath (Vale 3.9.1 stops with E100 when that folder is missing, and Git keeps
+  no empty folder); `se new` with no name is the form "se new in an SE project" and also turns a foreign
+  repository into an SE project (the start message names it); it commits nothing (C02: no commit on the default
+  branch but the first). Vale runs in the PostToolUse hook itself, not in the background. A link is refused only
+  when it lies in the repository (a link in the temp folder stays allowed). In a folder the guard cannot follow,
+  any se.toml or .se/sessions/ target is still refused. find -delete takes the settings when its folder holds them
+  and its -name tests match "se.toml" or "chat.toml".
+- Counts (pass/fail/skip): memory 174/2/3 -> 176/0/3 (0.08 s); real 177/2/0 -> 179/0/0. C25.u3, C28.u5 green.
+- Gaps (not changed): running a project component still answers not implemented (16: the manifest says nothing
+  about how a tool runs). The word rules in styles/ (F32) are not built; when they come, .vale.ini needs StylesPath
+  and `se new` does not change an existing file. tar and unzip extract into a folder: the files inside the archive
+  are not read (an archive holding se.toml is not refused). The retro reads versions with `Harness.Version(chat,
+  "")`, the project folder only (not the folder of a hook's transcript_path).

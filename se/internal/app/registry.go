@@ -2,17 +2,15 @@ package app
 
 import (
 	"embed"
-	"encoding/json"
 	"errors"
-	"fmt"
 	"io/fs"
 	"path"
 	"slices"
-	"strconv"
 	"strings"
 
 	"se/internal/api"
 	sio "se/internal/io"
+	"se/internal/state"
 )
 
 // installedRegistry holds the components of the installation (C41 registry/, component/1): one manifest each.
@@ -72,36 +70,21 @@ func registry(x sio.IO) (tools []component, skipped []string) {
 	return tools, skipped
 }
 
-// parseComponent reads one manifest (component/1): `key = "text"` or `key = ["text", ...]` lines, # comments.
+// parseComponent reads one manifest (component/1): TOML 1.0, read by the reader of se.toml (C28 use 5, CR-8 H5).
 func parseComponent(p string, b []byte) (component, error) {
 	var c component
-	format := ""
-	for i, l := range strings.Split(string(b), "\n") {
-		l = strings.TrimSpace(l)
-		if l == "" || strings.HasPrefix(l, "#") {
-			continue
-		}
-		k, v, ok := strings.Cut(l, "=")
-		k, v = strings.TrimSpace(k), strings.TrimSpace(v)
-		bad := api.Unreadable{Path: p, Format: componentFormat, Cause: fmt.Sprintf("line %d: %q", i+1, l)}
-		if !ok {
-			return c, bad
-		}
-		if list := map[string]*[]string{"inputs": &c.Inputs, "outputs": &c.Outputs, "needs": &c.Needs}[k]; list != nil {
-			if json.Unmarshal([]byte(v), list) != nil {
-				return c, bad
+	keys := state.TOML(b)
+	lists := []*[]string{&c.Inputs, &c.Outputs, &c.Needs}
+	for i, k := range []string{"inputs", "outputs", "needs"} {
+		if v, ok := keys[k]; ok {
+			var err error
+			if *lists[i], err = state.Strings(v); err != nil {
+				return c, api.Unreadable{Path: p, Format: componentFormat, Cause: k + ": " + err.Error()}
 			}
-			continue
-		}
-		text, err := strconv.Unquote(v)
-		if err != nil {
-			return c, bad
-		}
-		if field := map[string]*string{"format": &format, "name": &c.Name, "kind": &c.Kind, "group": &c.Group, "help": &c.Help}[k]; field != nil {
-			*field = text
 		}
 	}
-	if err := api.Format(p, format, componentFormat); err != nil {
+	c.Name, c.Kind, c.Group, c.Help = keys["name"], keys["kind"], keys["group"], keys["help"]
+	if err := api.Format(p, keys["format"], componentFormat); err != nil {
 		return c, err
 	}
 	if c.Name == "" || c.Kind != "tool" && c.Kind != "step" {
