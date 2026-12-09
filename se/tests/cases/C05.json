@@ -3,15 +3,19 @@
   "id": "C05.u1",
   "source": "C05 use 1",
   "text": "A checker reports: report_finding(rule=\"tst-002\", path=\"x/y.py\", line=12, severity=\"error\", remedy=\"add a test for f\")",
-  "level": "contract",
-  "reqs": [],
   "serves": [
    "C05.u1"
   ],
-  "needs": [
-   "E6"
+  "claims": [
+   "a checker reports a finding with its rule, path, line, severity and remedy; it is open with its severity"
   ],
-  "kind": "api",
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E6",
+   "E4"
+  ],
+  "kind": "cli",
   "wave": 2,
   "setup": [
    {
@@ -25,32 +29,49 @@
    }
   ],
   "run": {
-   "call": "E6.report_finding",
-   "args": {
-    "rule": "tst-002",
-    "path": "x/y.py",
-    "line": 12,
-    "severity": "error",
-    "remedy": "add a test for f"
-   }
+   "steps": [
+    {
+     "call": "E6.report_finding",
+     "args": {
+      "rule": "tst-002",
+      "path": "x/y.py",
+      "line": 12,
+      "severity": "error",
+      "remedy": "add a test for f"
+     }
+    },
+    {
+     "cmd": "se findings --open"
+    }
+   ]
   },
   "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "1 open (1 error)"
+   ],
    "files": {
-    ".se/findings.json": "tst-002"
-   }
+    ".se/findings.json": "add a test for f"
+   },
+   "unchanged": [
+    ".se"
+   ]
   },
   "status": "ready",
-  "note": "Argument names as in the contract example; the findings file format is not fixed."
+  "note": "Rule, path and line are seen in the refusal of a push to dev (C18.u2)."
  },
  {
   "id": "C05.u2",
   "source": "C05 use 2",
   "text": "se findings --open  ->  \"3 open (1 error, 2 warning)\"",
-  "level": "contract",
-  "reqs": [],
   "serves": [
    "C05.u2"
   ],
+  "claims": [
+   "se findings --open counts the open findings by severity"
+  ],
+  "level": "contract",
+  "reqs": [],
   "needs": [
    "E6",
    "E4"
@@ -115,6 +136,9 @@
    "exit": 0,
    "stdout_contains": [
     "3 open (1 error, 2 warning)"
+   ],
+   "unchanged": [
+    ".se"
    ]
   },
   "status": "ready",
@@ -124,16 +148,19 @@
   "id": "C05.u3",
   "source": "C05 use 3",
   "text": "resolve_finding(rule=\"tst-002\", path=\"x/y.py\")  ->  closed; a checker closes its own finding when the cause is gone (CR-6)",
-  "level": "contract",
-  "reqs": [],
   "serves": [
    "C05.u3"
   ],
+  "claims": [
+   "a checker closes its own finding; it is no longer open"
+  ],
+  "level": "contract",
+  "reqs": [],
   "needs": [
    "E6",
    "E4"
   ],
-  "kind": "api",
+  "kind": "cli",
   "wave": 3,
   "setup": [
    {
@@ -177,6 +204,9 @@
    ],
    "stdout_not_contains": [
     "tst-002"
+   ],
+   "unchanged": [
+    ".se"
    ]
   },
   "status": "ready",
@@ -186,12 +216,16 @@
   "id": "C05.e1",
   "source": "C05 error 1",
   "text": "A finding without a remedy -> rejected: \"finding needs a remedy\"",
+  "serves": [
+   "C05.e1"
+  ],
+  "claims": [
+   "a finding without a remedy is rejected with the text",
+   "it is not kept"
+  ],
   "level": "contract",
   "reqs": [
    "Q5"
-  ],
-  "serves": [
-   "C05.e1"
   ],
   "needs": [
    "E6"
@@ -219,7 +253,10 @@
    }
   },
   "want": {
-   "error": "finding needs a remedy"
+   "error": "finding needs a remedy",
+   "files": {
+    ".se/findings.json": null
+   }
   },
   "status": "ready"
  }
