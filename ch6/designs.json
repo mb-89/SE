@@ -406,6 +406,7 @@
    },
    "covers": {
     "F10": "monitors in the background (hooks, Vale) without agent turns; critical only for se-008 (C05)",
+    "F40": "C05: the result of the OS door's suite is the finding se-009, info when it passes, a warning naming each failed case; it never blocks a push to dev",
     "F14": "C13: no monitors without the marker",
     "F28": "C29: the shell door applies the modules' shell block lists; an entry for a step that a tool replaces follows `step.<id>.manual` (C04): allow with a warning, or refuse",
     "F31": "C30 trace through contextgit",
