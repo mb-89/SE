@@ -106,6 +106,7 @@ type reading struct {
 	paths     []entry     // the files list: the paths it refuses or warns of
 	commands  []entry     // the other lists and the project's tools: the commands
 	hits      []hit       // the entries the line matched that do not refuse by themselves
+	chats     []int       // where each se of the line ends (in runes): the door puts the chat ID after it
 	branch    string      // the branch the line switched to (moved), for the git commands after it
 	moved     bool
 	unguarded []string // "python, the guard cannot see what it writes"
@@ -202,7 +203,7 @@ func Guard(x sio.IO, ev sio.Event) cli.Answer {
 			a = a.Warn(h.Cause, h.Remedy).Report(found...)
 		}
 	}
-	rewrite, err := x.Harness.Door(ev) // the chat ID for se in the call (C29 use 1, C39 door)
+	rewrite, err := x.Harness.Door(ev, withChat(command, rd.chats, ev.Chat)) // C29 use 1, C39 door
 	if errors.Is(err, sio.ErrNoRewrite) {
 		// the door's own answer (C29 use 11): no list can say what a harness cannot do
 		return refuse(refusal{"harness", "no rewrite", "this harness cannot give the chat ID to a shell call",
@@ -440,6 +441,11 @@ func (rd *reading) line(line string, vars map[string]string, dir string, depth i
 				rd.unguarded = append(rd.unguarded, path.Base(args[0])+" into "+p+", the guard cannot see which files it writes")
 			}
 		}
+		if k := len(c.words) - len(args); depth == 0 && len(args) > 0 && path.Base(args[0]) == "se" && k >= 0 {
+			if v, ok := expand(c.words[k], lookup); ok && v == args[0] {
+				rd.chats = append(rd.chats, c.ends[k])
+			}
+		}
 		if len(args) == 0 {
 			if lost {
 				dir = unknownDir
@@ -483,6 +489,28 @@ func (rd *reading) line(line string, vars map[string]string, dir string, depth i
 		}
 	}
 	return true
+}
+
+// withChat gives the shell line with ` --chat <chat>` after each se that ends at one of the places (CR-13 #815): se
+// reads it as the agent's chat; every other command stays as it was typed, so the person's permission rules of the
+// harness still read it. Inside sh -c or eval the door cannot place it: such an se runs as the person's.
+func withChat(line string, at []int, chat string) string {
+	if chat == "" {
+		return line
+	}
+	rs := []rune(line)
+	for i := len(at) - 1; i >= 0; i-- {
+		rs = slices.Insert(rs, at[i], []rune(" --chat "+shellWord(chat))...)
+	}
+	return string(rs)
+}
+
+// shellWord gives s as one shell word: as it is when it has only safe characters, else in single quotes.
+func shellWord(s string) string {
+	if strings.Trim(s, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_.") == "" {
+		return s
+	}
+	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }
 
 // git reads a git command in the repository: the entries with {dev} or {release} it matches, with the branches it
