@@ -5,6 +5,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"slices"
 	"strings"
@@ -97,6 +98,18 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		}
 		if st, err := os.Stat(p); r.name == "linux" && (err != nil || st.Mode().Perm() != fs.FileMode(0o600)) {
 			t.Fatalf("mode after the call: %v %v", st, err)
+		}
+	})
+	t.Run("packages: each package on the machine with its version", func(t *testing.T) {
+		r := make(t)
+		got, err := r.door.Packages()
+		if err != nil {
+			t.Fatal(err)
+		}
+		for p, v := range got {
+			if !regexp.MustCompile(`^\d+(\.\d+)+$`).MatchString(v) {
+				t.Errorf("%s: version %q", p, v)
+			}
 		}
 	})
 	t.Run("lines: without the line ending of the system", func(t *testing.T) {

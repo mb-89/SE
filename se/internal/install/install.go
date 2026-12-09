@@ -132,14 +132,40 @@ func owned(name string) []string {
 		}
 		return nil
 	})
+	if name == "se" {
+		out = append(out, program)
+	}
 	return out
+}
+
+// program is the se program in the installation; the release source gives it (CR-13 #812).
+const program = "bin/se"
+
+// content gives the text of a release file: the se program from the release source, the others embedded.
+func content(x sio.IO, p string) ([]byte, error) {
+	if p == program {
+		return x.Releases.Program()
+	}
+	return release.ReadFile("release/" + p)
+}
+
+// write writes a release file into the installation; the se program and the hook scripts are executable.
+func write(x sio.IO, p string) ([]byte, error) {
+	b, err := content(x, p)
+	if err == nil {
+		err = x.Files.Write(x.Install+"/"+p, b, files.Installer)
+	}
+	if err == nil && (p == program || strings.HasPrefix(p, "hooks/")) {
+		err = x.OS.Mode(x.Install+"/"+p, 0o755)
+	}
+	return b, err
 }
 
 // put writes the release files of a component into the installation and records them in the lock.
 func put(x sio.IO, l *lock, name string) error {
 	for _, p := range owned(name) {
-		b, _ := release.ReadFile("release/" + p)
-		if err := x.Files.Write(x.Install+"/"+p, b, files.Installer); err != nil {
+		b, err := write(x, p)
+		if err != nil {
 			return err
 		}
 		l.Files[p] = sum(b)
@@ -276,9 +302,6 @@ func (s *setup) install(version, only string, start bool) cli.Answer {
 		return cli.Refuse("no harness found", "install Claude Code or Copilot first: "+links)
 	}
 	offered, err := s.x.Releases.SE()
-	if errors.Is(err, sio.ErrNotImplemented) {
-		return cli.Stub() // the real release source is not built yet
-	}
 	if err != nil || len(offered) == 0 {
 		return cli.Fail(fmt.Sprintf("cannot read SE's releases (%v)", err), again)
 	}
@@ -421,10 +444,7 @@ func (s *setup) repair() cli.Answer {
 	}
 	fixed := differs(s.x, s.l)
 	for _, p := range fixed {
-		b, err := release.ReadFile("release/" + p)
-		if err == nil {
-			err = s.x.Files.Write(s.x.Install+"/"+p, b, files.Installer)
-		}
+		b, err := write(s.x, p)
 		if err != nil {
 			return cli.Fail("cannot write "+p+" ("+err.Error()+")", repair)
 		}

@@ -36,9 +36,9 @@ var bin string // folder with se and the harness stand-in
 // PATH, not the host's PATH, so a case controls which harness and which tools exist (C21.e2: no harness).
 var tools = []string{"git", "go", "sh"} // sh: the RAID check lines (F22)
 
-// optional are host programs a case may use when the host has them (Vale, installed by RUNME setup: F32.v). A
+// optional are host programs a case may use when the host has them (Vale and Lefthook, installed by RUNME setup). A
 // case that needs one fails without it, for the right reason (se-001).
-var optional = []string{"vale"}
+var optional = []string{"vale", "lefthook"}
 
 var exe = map[bool]string{true: ".exe"}[runtime.GOOS == "windows"]
 
@@ -197,8 +197,10 @@ func (w *realWorld) setup(c *Case, step string, v any) error {
 			err = os.WriteFile(full, []byte(fmt.Sprint(m["text"])), 0o644)
 		}
 	case "os":
-		// the real operating system cannot be told to be another one, or to fail a package operation (C44 fake)
-		if name, fail := osStep(v); name != runtime.GOOS || len(fail) > 0 {
+		// the real operating system cannot be told to be another one, to fail a package operation, to have no package
+		// manager, other packages or a slow operation (C44 fake)
+		m, _ := v.(map[string]any)
+		if name, fail := osStep(v); name != runtime.GOOS || len(fail) > 0 || len(m) > 1 {
 			err = fmt.Errorf("%w: the os step %v needs the OS door's fake", errMemoryOnly, v)
 		}
 	case "missing":
@@ -229,6 +231,7 @@ var harnessVars = []string{"SE_CHAT=", "SE_CHAT_ID=", "CLAUDE_ENV_FILE=", "CLAUD
 
 // env is the environment of a run: the case's variables and those of the call (the door's rewrite).
 func (w *realWorld) env(c *Case, vars map[string]string) []string {
+	w.home(c) // every run has the case's scratch home: an install never reaches the host's
 	var e []string
 	for _, kv := range os.Environ() {
 		if !slices.ContainsFunc(harnessVars, func(p string) bool { return strings.HasPrefix(kv, p) }) {
@@ -312,7 +315,9 @@ func (w *realWorld) run(t *testing.T, c *Case, r Run) result {
 			if last = w.run(t, c, s); last.notImplemented() {
 				return last // the later steps need what this one did not build: red for the right reason
 			}
-			last.elapsed = time.Since(start) // want "within" times the last step: the steps before prepare it
+			if last.elapsed == 0 { // want "within" times the last step (an agent step: to its answer)
+				last.elapsed = time.Since(start)
+			}
 			if i < len(r.Steps)-1 {
 				if f := stepExit(i, s, last); f != "" {
 					stepFails = append(stepFails, f)
@@ -403,10 +408,23 @@ func (w *realWorld) cmd(t *testing.T, c *Case, line, stdin string, vars map[stri
 	return w.se(c, vars, stdin, args)
 }
 
-// withHarness readies the steps of a run with an agent step: they see the case's scratch home (HOME) and the real
-// harness on PATH, as the agent does, so that RUNME setup install registers SE where the agent's harness reads it.
+// agentArgs are the arguments of an agent run. With SE installed in the home, the run picks the SE agent, as a
+// person does (C21: claude --agent se).
+func agentArgs(home, prompt string, turns int, allow []string) []string {
+	var args []string
+	if _, err := os.Stat(filepath.Join(home, ".claude", "agents", "se.md")); err == nil {
+		args = []string{"--agent", "se"}
+	}
+	args = append(args, "-p", prompt, "--max-turns", strconv.Itoa(turns), "--output-format", "stream-json", "--verbose")
+	if len(allow) > 0 {
+		args = append(args, "--allowedTools", strings.Join(allow, ","))
+	}
+	return args
+}
+
+// withHarness readies the steps of a run with an agent step: they see the real harness on PATH, as the agent
+// does, so that RUNME setup install registers SE for it (in the case's scratch home, as every run).
 func (w *realWorld) withHarness(t *testing.T, c *Case) {
-	w.home(c)
 	p, err := claudePath()
 	if err != nil {
 		t.Fatal(err)
@@ -434,10 +452,7 @@ func (w *realWorld) agent(t *testing.T, c *Case, r Run) result {
 	if turns == 0 {
 		turns = 10
 	}
-	args := []string{"-p", r.Agent, "--max-turns", strconv.Itoa(turns), "--output-format", "stream-json", "--verbose"}
-	if len(r.Allow) > 0 {
-		args = append(args, "--allowedTools", strings.Join(r.Allow, ","))
-	}
+	args := agentArgs(home, r.Agent, turns, r.Allow)
 	path := strings.Join([]string{filepath.Join(w.dir, ".fakebin"), bin, filepath.Join(bin, "tools"), "/usr/bin", "/bin"},
 		string(os.PathListSeparator))
 	env := append([]string{"PATH=" + path}, identity...)
@@ -445,12 +460,12 @@ func (w *realWorld) agent(t *testing.T, c *Case, r Run) result {
 	for k, v := range c.extra {
 		env = append(env, k+"="+v)
 	}
-	out, stderr, code, err := claude(w.dir, env, args, "", agentTimeout)
+	out, stderr, code, answered, err := claude(w.dir, env, args, "", agentTimeout)
 	if err != nil {
 		t.Fatalf("agent: %v", err)
 	}
 	_ = os.WriteFile(filepath.Join(w.harness, "transcript.jsonl"), []byte(out), 0o644)
-	return result{exit: code, stdout: finalText(out), stderr: stderr, transcript: out}
+	return result{exit: code, stdout: finalText(out), stderr: stderr, transcript: out, elapsed: answered}
 }
 
 // treeOf reads the files of a commit, path to text: git ls-tree -r for the paths and their blobs, then one git

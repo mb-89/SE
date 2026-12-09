@@ -146,6 +146,53 @@ func TestWindowsRemoveByHand(t *testing.T) {
 	}
 }
 
+// The se component holds the se program of the release: bin/se, in the lockfile, repaired and removed as the
+// other files of the component (CR-13 #812).
+func TestProgram(t *testing.T) {
+	x, _ := machine(t)
+	run(x, "", "install")
+	want, _ := x.Releases.Program()
+	if b, err := x.Files.Read("/h/.se/bin/se"); err != nil || !bytes.Equal(b, want) {
+		t.Fatalf("bin/se %q %v", b, err)
+	}
+	if l, _ := readLock(x); l.Files["bin/se"] != sum(want) {
+		t.Fatalf("lock %v", l.Files)
+	}
+	_ = x.Files.Write("/h/.se/bin/se", []byte("broken"), files.Installer)
+	if a, _ := run(x, "", "repair"); a.Result != "repaired: bin/se" {
+		t.Fatalf("repair: %+v", a)
+	}
+	if b, _ := x.Files.Read("/h/.se/bin/se"); !bytes.Equal(b, want) {
+		t.Fatalf("after repair %q", b)
+	}
+	run(x, "", "remove", "--all")
+	if _, err := x.Files.Read("/h/.se/bin/se"); err == nil {
+		t.Fatal("bin/se after remove --all")
+	}
+}
+
+// The se program and the hook scripts are executable on disk, also after a repair (the harness runs them).
+func TestExecutable(t *testing.T) {
+	x, _ := machine(t)
+	home := t.TempDir()
+	x.Home, x.Install = home, home+"/.se"
+	x.Files = files.Real{Root: t.TempDir(), Rules: files.Rules{Owners: files.Default(), Install: x.Install, Home: home}}
+	check := func(when string) { // the fake se is a shell script: each file runs when it is executable
+		for _, p := range []string{"bin/se", "hooks/pre.sh"} {
+			if r, err := (osdoor.Real{}).Start(x.Install+"/"+p, nil, nil, ""); err != nil || r.Exit != 0 {
+				t.Errorf("%s: %s does not run (%v %+v)", when, p, err, r)
+			}
+		}
+	}
+	if a, _ := run(x, "", "install"); a.Kind != cli.Done {
+		t.Fatalf("install: %+v", a)
+	}
+	check("install")
+	_ = x.Files.Write(x.Install+"/bin/se", []byte("broken"), files.Installer)
+	run(x, "", "repair")
+	check("repair")
+}
+
 // CR-13 #814: Claude Code gets the hooks and no MCP entry; an entry of an older SE goes.
 func TestClaudeHasNoMCPEntry(t *testing.T) {
 	x, _ := machine(t)

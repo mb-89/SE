@@ -76,7 +76,7 @@ Each step is an object with one key. They run in order in a new empty folder.
 | `{"transcript": {"chat": "c1", "lines": ["{...}"]}}` | Writes the chat's Claude Code transcript where the product finds it (in real mode under the scratch home) |
 | `{"home_file": {"path": ".claude/settings.json", "text": "..."}}` | Writes a file in the scratch home (what an installer leaves there). Real mode only. |
 | `{"fake": "claude"}` | Puts the harness stand-in on `PATH`; it records each call in `.fake/<name>.log`. `{"fake": {"name": "claude", "version": "1.9.0 (Claude Code)"}}`: it also answers `--version` with that text |
-| `{"os": "windows"}`, `{"os": {"name": "linux", "fail": ["install vale"], "installed": {"vale": "3.9"}, "manager": "none", "takes": {"install vale": 130}}}` | The operating system the OS door's fake plays, the package operations it fails, the packages already on the machine with their versions, `"manager": "none"` for a machine with no package manager, the output a failing operation gives (`"fail": {"install vale": "E: Unable to locate package vale"}`), and the fake seconds a package operation takes on the fake clock (C44 fake, C40). Memory only: in real mode a case that names another operating system, or a failure, is skipped and listed |
+| `{"os": "windows"}`, `{"os": {"name": "linux", "fail": ["install vale"], "installed": {"vale": "3.9"}, "manager": "none", "takes": {"install vale": 130}}}` | The operating system the OS door's fake plays, the package operations it fails, the packages already on the machine with their versions, `"manager": "none"` for a machine with no package manager, the output a failing operation gives (`"fail": {"install vale": "E: Unable to locate package vale"}`), and the fake seconds a package operation takes on the fake clock (C44 fake, C40). Memory only: in real mode a case that names another operating system, or any of these options, is skipped and listed |
 | `{"releases": {"se": ["7.1.0", "7.2.0"], "vale": ["3.10"], "bad_hash": ["vale 3.10"], "builds": {"/tmp/se-dev": "7.3.0-dev"}}}` | The SE releases and package versions the fake source offers, each release tested on linux; the packages whose hash does not match the lock; the dev builds it offers in a folder (C22 fake). Memory only |
 | `{"sh": "command"}` | Any other setup command. In memory only these have a fake: `git checkout [-b] <branch>`, `mkdir -p <dir>`, `git init -b <branch>` (a repository with no commits), `git init --bare <path>`, `git remote add <name> <url>`, a `pre-receive` hook that refuses, joined by `&&`. Any other makes the case real-mode only. |
 
@@ -109,7 +109,10 @@ An agent run starts the real harness headless in the case folder: `claude -p <pr
 and the system's basic programs. Of the host's variables it gets only those that reach the model
 (`ANTHROPIC_API_KEY`, `CLAUDE_CODE_OAUTH_TOKEN`, `ANTHROPIC_BASE_URL`, the proxy and its certificates).
 
-stdout is the final answer; the whole transcript is kept for `transcript_contains` and for the grader. Agent runs
+The run ends at its answer: when the harness writes its result event, it gets a few seconds to exit, then it and its
+background jobs are stopped, so a worker the agent left running does not hold the case. stdout is the final answer;
+the transcript (what came until the answer) is kept for `transcript_contains` and for the grader. The want `within`
+of an agent step times its answer. Agent runs
 belong to the release suite: they need real mode and `SE_SUITE=1`; otherwise they are skipped and listed. `SE_CLAUDE` names the program, if `claude`
 on `PATH` is not the one.
 

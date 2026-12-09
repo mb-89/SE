@@ -9,10 +9,11 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/git"
+	"se/internal/io/releases"
 )
 
 // Version is the SE version that the `SE-Version:` trailer records (F18).
-const Version = "7.2.0"
+const Version = releases.This
 
 // Checkpoint is `se checkpoint --step <id>` (C02): it commits the changed files, which must all be in the step's
 // owned paths or be the element files outside every step (C02 use 3: AGENTS.md, .se/corrections.toml,
