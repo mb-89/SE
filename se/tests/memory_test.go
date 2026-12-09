@@ -14,7 +14,9 @@ import (
 	"se/internal/io/files"
 	"se/internal/io/git"
 	"se/internal/io/harness"
+	"se/internal/io/osdoor"
 	"se/internal/io/programs"
+	"se/internal/io/releases"
 	"se/internal/runme"
 )
 
@@ -32,22 +34,14 @@ type memory struct {
 	progs   *programs.Fake
 	harness *harness.Fake
 	clock   *clock.Fake
-	// os and releases are what the case names for the OS door's fake (C44) and the fake release source (C22):
-	// kept for those fakes; none is built yet.
-	os          string
-	osFail      []string
-	osInstalled map[string]any
-	osManager   string
-	osTakes     map[string]any    // the fake seconds each package operation takes on the fake clock ("install vale": 130)
-	osFailOut   map[string]string // the output of each failing package operation ("install vale": "E: ...")
-	releases    map[string]any
-	// home holds the files a case writes in the scratch home ({home}, such as the harness settings): kept for
-	// the harness fake, which reads none yet
-	home map[string]string
+	// os is the OS door's fake (C44): the system the case names, Linux unless it names one
+	os *osdoor.Fake
+	// releases is the fake release source (C22): what the case names, else its defaults
+	releases *releases.Fake
 }
 
 func newMemory(t *testing.T) *memory {
-	fs := files.NewFake(files.Rules{Owners: files.Default(), Install: memInstall, Temp: "/fake/tmp", Repo: memRoot})
+	fs := files.NewFake(files.Rules{Owners: files.Default(), Install: memInstall, Temp: "/fake/tmp", Repo: memRoot, Home: memHome})
 	m := &memory{
 		files:   fs,
 		git:     git.NewFake(fs),
@@ -56,7 +50,18 @@ func newMemory(t *testing.T) *memory {
 		clock:   clock.NewFake(time.Date(2026, 12, 8, 19, 27, 20, 0, time.UTC)),
 	}
 	m.git.Clock = m.clock
+	m.setOS(osdoor.NewFake("linux"))
+	m.releases = releases.NewFake(nil, nil)
+	// Vale is on the fake machine and finds nothing, unless the case teaches it a line or marks it missing: a
+	// case that needs Vale's alerts or its absence says so (lines and missing win over this program).
+	m.progs.TeachProgram("vale", func([]string, string) sio.Result { return sio.Result{Stdout: "{}"} })
 	return m
+}
+
+// setOS puts the OS door's fake in place: its package operations take fake time.
+func (m *memory) setOS(f *osdoor.Fake) {
+	f.Clock = m.clock
+	m.os = f
 }
 
 // io hands the fakes to SE, with the case's environment and the variables of a call (the door's rewrite).
@@ -68,7 +73,8 @@ func (m *memory) io(c *Case, vars map[string]string) sio.IO {
 	for k, v := range vars {
 		env[k] = v
 	}
-	return sio.IO{Files: m.files, Git: m.git, Programs: m.progs, Harness: m.harness, Clock: m.clock, Env: env}
+	return sio.IO{Files: m.files, Git: m.git, Programs: m.progs, Harness: m.harness, Clock: m.clock, OS: m.os,
+		Releases: m.releases, Home: memHome, Install: memInstall, Env: env}
 }
 
 func (m *memory) setup(c *Case, step string, v any) error {
@@ -126,10 +132,13 @@ func (m *memory) setup(c *Case, step string, v any) error {
 		m.harness.Chats[chat] = lines
 	case "fake":
 		// The harness program: it answers every call with exit 0 and records it in .fake/<name>.log, as
-		// tests/fake does on the disk.
+		// tests/fake does on the disk; a version question is answered, not recorded (no session).
 		name, version := fakeStep(v)
 		m.progs.TeachProgram(name, func(args []string, stdin string) sio.Result {
-			if version != "" && len(args) == 1 && args[0] == "--version" {
+			if len(args) == 1 && args[0] == "--version" {
+				if version == "" {
+					return sio.Result{}
+				}
 				return sio.Result{Stdout: version + "\n"}
 			}
 			_ = m.appendFile(".fake/"+name+".log", strings.Join(args, " ")+"\t"+strings.ReplaceAll(stdin, "\n", `\n`)+"\n")
@@ -140,11 +149,29 @@ func (m *memory) setup(c *Case, step string, v any) error {
 	case "home_file":
 		return fmt.Errorf("%w: no fake for a file in the scratch home", errRealOnly)
 	case "os":
-		m.os, m.osFail = osStep(v)
-		m.osInstalled, m.osManager = osMachine(v)
-		m.osTakes, m.osFailOut = osTakes(v), osFailOutput(v)
+		name, fail := osStep(v)
+		installed, manager := osMachine(v)
+		f := osdoor.NewFake(name)
+		f.Fail, f.FailOut, f.NoManager = fail, osFailOutput(v), manager == "none"
+		for k, x := range installed {
+			f.Installed[k] = fmt.Sprint(x)
+		}
+		for k, x := range osTakes(v) {
+			n, _ := x.(float64)
+			f.Takes[k] = int(n)
+		}
+		m.setOS(f)
+	case "missing":
+		m.progs.Missing(fmt.Sprint(v)) // the program is not on the fake machine
 	case "releases":
-		m.releases, _ = v.(map[string]any)
+		r, _ := v.(map[string]any)
+		pkgs := map[string][]string{}
+		for k, x := range r {
+			if k != "se" && k != "bad_hash" && k != "builds" {
+				pkgs[k] = strs(x)
+			}
+		}
+		m.releases = releases.NewFake(strs(r["se"]), pkgs)
 	default:
 		return fmt.Errorf("unknown setup step %q", step)
 	}
@@ -217,9 +244,11 @@ func (m *memory) run(t *testing.T, c *Case, r Run) result {
 		var last result
 		var stepFails []string
 		for i, s := range r.Steps {
+			start := time.Now()
 			if last = m.run(t, c, s); last.notImplemented() {
 				return last // the later steps need what this one did not build: red for the right reason
 			}
+			last.elapsed = time.Since(start) // want "within" times the last step: the steps before prepare it
 			if i < len(r.Steps)-1 {
 				if f := stepExit(i, s, last); f != "" {
 					stepFails = append(stepFails, f)
@@ -254,13 +283,6 @@ func (m *memory) run(t *testing.T, c *Case, r Run) result {
 		return result{value: v, err: err}
 	case r.Agent != "":
 		t.Skip("agent run: real mode only")
-	case r.File != nil && strings.HasPrefix(fmt.Sprint(r.File["path"]), "{home}/"):
-		if m.home == nil {
-			m.home = map[string]string{}
-		}
-		p, text := fileStep(r.File, "", "")
-		m.home[p] = text
-		return result{}
 	case r.Shell != "":
 		t.Fatalf("a shell run step needs real mode: mark the case real_only")
 	case r.File != nil && deletes(r.File):
@@ -307,9 +329,6 @@ func (m *memory) state() *state {
 		} else if !strings.HasPrefix(p, "/") && p != ".git" && !strings.HasPrefix(p, ".git/") {
 			st.files[p] = string(b)
 		}
-	}
-	for p, text := range m.home {
-		st.home[p] = text
 	}
 	read := func(id string) (ref, bool) {
 		l, err := m.git.Log(id)

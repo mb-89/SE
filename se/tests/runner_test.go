@@ -397,7 +397,9 @@ func TestCases(t *testing.T) {
 			before := w.state()
 			start := time.Now()
 			r := w.run(t, &c, run)
-			r.elapsed = time.Since(start)
+			if r.elapsed == 0 { // a run of steps times its last step
+				r.elapsed = time.Since(start)
+			}
 			after := w.state()
 			if c.Status == "judged" {
 				e := gradeCase(t, c, run, r, before, after)

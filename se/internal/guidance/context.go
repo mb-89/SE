@@ -42,30 +42,21 @@ func StepContext(x sio.IO, step string) (Context, error) {
 	if !slices.Contains(ids, step) {
 		return Context{}, fmt.Errorf("no step %s in the process model; steps: %s", step, strings.Join(cli.Closest(step, ids), ", "))
 	}
-	var notes []struct {
-		Kind, Name string
-		Steps      []string
-	}
-	if err := json.Unmarshal([]byte(installed), &notes); err != nil {
+	loaded, err := notes(step)
+	if err != nil {
 		return Context{}, err
 	}
 	c := Context{Skills: []string{}, Rules: []string{}, Tools: []string{}}
-	var loaded []entry
-	for _, n := range notes {
-		if !slices.Contains(n.Steps, step) {
-			continue
-		}
-		loaded = append(loaded, entry{step: step, kind: n.Kind, name: n.Name,
-			why: "tagged with step " + step, source: "the installed guidance"})
-		switch n.Kind {
+	for _, n := range loaded {
+		switch n.kind {
 		case "skill":
-			c.Skills = append(c.Skills, n.Name)
+			c.Skills = append(c.Skills, n.name)
 		case "rule":
-			c.Rules = append(c.Rules, n.Name)
+			c.Rules = append(c.Rules, n.name)
 		case "tool":
-			c.Tools = append(c.Tools, n.Name)
+			c.Tools = append(c.Tools, n.name)
 		case "template":
-			c.Template = n.Name
+			c.Template = n.name
 		}
 	}
 	if state.Mode(x) == "SE" {
@@ -74,6 +65,25 @@ func StepContext(x sio.IO, step string) (Context, error) {
 		}
 	}
 	return c, nil
+}
+
+// notes gives the installed notes that carry the step's tag, as ledger entries with why and source.
+func notes(step string) ([]entry, error) {
+	var all []struct {
+		Kind, Name string
+		Steps      []string
+	}
+	if err := json.Unmarshal([]byte(installed), &all); err != nil {
+		return nil, err
+	}
+	var out []entry
+	for _, n := range all {
+		if slices.Contains(n.Steps, step) {
+			out = append(out, entry{step: step, kind: n.Kind, name: n.Name,
+				why: "tagged with step " + step, source: "the installed guidance"})
+		}
+	}
+	return out, nil
 }
 
 // StepContextCall is the call E3.step_context {step} (C15).

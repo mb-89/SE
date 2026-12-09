@@ -35,14 +35,13 @@ func commands() map[string]command {
 		"bench": func(x sio.IO, args []string, _ cli.Term) cli.Answer {
 			return learn.Bench(x, args, foreign(x), benchUses())
 		},
-		"change": nil,
+		"change": func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.Change(x, args, checks.Items) },
 		"push":   func(x sio.IO, args []string, t cli.Term) cli.Answer { return land.Push(x, schema(), args, t) },
 		"mcp":    mcp,
 		"raid": func(x sio.IO, args []string, _ cli.Term) cli.Answer {
 			return learn.Raid(x, args, foreign(x))
 		},
 		"trace":       nil,
-		"upgrade":     nil,
 		"version":     nil,
 		"retro":       retro,
 		"step":        func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.StepCmd(x, args) },
@@ -56,7 +55,6 @@ func commands() map[string]command {
 		"correct":     func(x sio.IO, args []string, _ cli.Term) cli.Answer { return guidance.Correct(x, args) },
 		"explain":     func(x sio.IO, _ []string, _ cli.Term) cli.Answer { return guidance.Explain(x) },
 		"house-rules": func(x sio.IO, _ []string, t cli.Term) cli.Answer { return guidance.HouseRules(x, t) },
-		"install":     func(x sio.IO, args []string, _ cli.Term) cli.Answer { return install.Install(x, args) },
 		"mode":        func(x sio.IO, _ []string, _ cli.Term) cli.Answer { return cli.Result(state.Mode(x)) },
 		"test":        func(x sio.IO, args []string, _ cli.Term) cli.Answer { return testsel.Test(x, args) },
 	}
@@ -108,6 +106,7 @@ func calls() sio.Calls {
 		"E4.replaced":     replacedCall,
 		"E5.delegate":     delegate.DelegateCall,
 		"E7.results_for":  testsel.ResultsCall,
+		"E7.os_suite":     testsel.OSSuiteCall,
 		"E9.logged":       learn.LoggedCall,
 		"E9.log": func(x sio.IO, args json.RawMessage) (any, error) {
 			found, err := learn.LogCall(x, args)
@@ -188,7 +187,7 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int
 		x = land.NoChat(x)
 	}
 	if corrected != "" {
-		fmt.Fprintln(stdout, corrected) // the correction is reported, and the command goes on
+		fmt.Fprintln(stderr, corrected) // the correction is reported, and the command goes on (C43 use 9)
 	}
 	a := logged(x, run(x, args[1:], cli.Term{In: stdin, Out: stdout}), "cli", cmd)
 	return report(x, failed(a, "se "+args[0])).Write(cmd, stdout, stderr)
@@ -256,10 +255,9 @@ func help(word string, option bool) bool {
 	return word == "--help" || word == "-h" || !option && word == "help"
 }
 
-// notBuilt says whether the installed tool c answers "not implemented" (C43 use 6). se install is built only in
-// part: once it finds a harness, it answers so.
+// notBuilt says whether the installed tool c answers "not implemented" (C43 use 6).
 func notBuilt(c component) bool {
-	return !c.Project && (commands()[c.Name] == nil || c.Name == "install")
+	return !c.Project && commands()[c.Name] == nil
 }
 
 // purpose is what the tool is for: its help up to the usage ("check files: se check ..." gives "check files").

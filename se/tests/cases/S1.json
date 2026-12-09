@@ -143,7 +143,8 @@
   ],
   "claims": [
    "S1.r3: the same line again skips what is installed, with no line for an installed component (F3)",
-   "F3.v: a second run prints no install lines"
+   "F3.v: a second run prints no install lines",
+   "C21.u2: the install line again then starts the session (a second --agent se call)"
   ],
   "level": "system",
   "reqs": [
@@ -178,7 +179,12 @@
    "stdout_not_contains": [
     "vale",
     "lefthook"
-   ]
+   ],
+   "count": {
+    ".fake/claude.log": {
+     "--agent se": 2
+    }
+   }
   },
   "status": "ready",
   "note": "Row wording after CR-11 K5 is CR-13 #3: the same line lists the upgrades, SE among them, and applies them once the person confirms. Here nothing newer exists, so nothing is asked.",
