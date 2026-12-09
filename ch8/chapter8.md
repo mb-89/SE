@@ -1,4 +1,47 @@
-# Chapter 8 Implementation: outputs and gate preparation (9 Dec 2026)
+# Chapter 8 Implementation: round 2 outputs and gate preparation (9 Dec 2026)
+
+Round 2 rebuilt the code after the chapter 7 rework (CR-11 to CR-14). Gate 7 passed provisionally ([gate7-second-pass.md](../gate-reviews/gate7-second-pass.md)). Round 1 follows below as history. Method: [method8.md](method8.md), with one change: round 2 ran as nine items, not waves (`ch8/items.json`). Each item was built in a visible cloud session on its own branch and landed by `python3 ch8/build.py land`. Change requests: [CR-11](../changes/CR-11.md), [CR-12](../changes/CR-12.md), [CR-13](../changes/CR-13.md) (part 7: the integrator's rows 801 to 818), [CR-14](../changes/CR-14.md). [CR-15](../changes/CR-15.md) (the hub) is for the next iteration.
+
+## Bottom line (round 2)
+- Every ready test passes: in memory (157 pass, 0 fail) and through the real program with real files, git, Vale, Lefthook and harness events (145 pass, 0 fail). Four cases reinstall a package through apt and run only on the reference machine (CR-13 #818).
+- The release suite (agent runs and judged tests, `SE_SUITE=1`): see "Release suite" below.
+- Built in round 2, absent in round 1: the installer for real (`RUNME setup`, `bin/se`, hooks with mode 0755, the lockfile check), push to dev and to release, the shell door with block lists as data files, the OS door (C44), the retro and the operation log, the change flow, and the session start.
+- Named gaps for chapter 9 are in the open points below.
+
+## Outputs (round 2)
+- The code: `se/` (Go), 16 100 lines, plus 8 300 lines of package tests. The runner (`se/tests/`) has 2 700 lines.
+- The cases: 199 in 24 files (CR-14 cut the manual and eval cases): 191 ready and 8 judged. 20 are agent runs and 5 are timed; all 25 run only in the release suite.
+- Items: i1-push, i2-runme, i3-state, i4-learn, i5-checks, i6-start, i7-change, i8-os, i9-suite. Each item's hand-in note is in [progress/](progress/).
+- Review: [review-r2.md](review-r2.md) (16 findings: 0 critical, 6 errors, 7 warnings, 3 info). fix-r1 and fix-r2 fixed findings, the integrator fixed others, and a few went to chapter 9 (below).
+- 52 commits and 58 merges since the gate 7 state (`df30e860`, 21:13 UTC), in about 1 h 40 min.
+
+## 8.5 Gate preparation (round 2, the author's pass)
+- Every ready test passes on the default branch. Commands: `cd se && go test ./...`; `go test ./tests/` (157 pass); `SE_MODE=real go test ./tests/` (145 pass, 4 reference-machine only), with vale 3.30.0 and lefthook on `PATH`; `SE_WRONG=1 go test ./tests/` passes; `SE_REAL=1 go test ./internal/io/...` passes. Ok.
+- No block-list use outside its module: `sh ch8/blockscan.sh se` gives 0 findings. In round 1 the scan read the wrong list and checked nothing (review-r2 #7); it now reads the code block lists. A planted `os.ReadFile` and a planted `time.Now` each give a finding. Ok.
+- No code region that traces to nothing (F31): there is still no tool for it. Open: chapter 9.
+- No open error or critical finding: each of review-r2's 6 errors is fixed. #6 is fixed in part: the result is kept, but the background run for an untested OS is not built. That is a named gap. Ok, with that note.
+- One outside review of the build: review-r2. Ok.
+- No test, contract or design changed except through a change request: each change since `df30e860` is a row of CR-13 part 7 (801 to 818). Ok.
+- The prose review and the gate review: see below.
+
+## Decisions taken without the person (to confirm)
+- CR-13 #806: RAID checks run through `sh` on the programs module.
+- CR-13 #808: SE writes its own Vale style (`.vale/styles/SE`: sentences of at most 25 words, a word list).
+- CR-13 #814: Claude Code gets no MCP entry. `se` in the shell is the only path, and `se mcp` stays for a harness that cannot rewrite.
+- CR-13 #815 (found in a real agent run): the door rewrites only the `se` calls of a command, to `se --chat <id>`. Before, it put `export SE_CHAT=...;` in front of every command, and Claude Code then asked approval for each shell call under an allow list. The door gives no allow decision.
+- CR-13 #817: no door entry refuses an agent's `se push release`; the release's own checks refuse it. This reverses the provisional decision for review-r2 #13.
+- CR-13 #818: the `reference` case key.
+- Choices the workers made beyond the words (in their progress notes): these rule ids: mod-001 (a block list use), tst-001 (a failed, flaky or pending test) and tst-003 (a stale I/O suite). `go test -count=2` for flaky tests. `step.<tool>.manual` is known only to the guard. Change suspects read only Markdown front matter. The release source offers only the release this build carries (no network listing yet).
+
+## Open points for the reviewer (round 2)
+1. Named gaps for chapter 9: the background test run for an untested OS (review-r2 #6). A change suspect read only from Markdown front matter (#10). Copilot's fallback MCP shell tool (#11, Copilot paused). Who commits the retro report (#15). The corrections file has no reader (C08). F32.vb needs the `se-prose-review` agent (E5). F31 has no trace tool.
+2. Not built: one background run at a time (a new change does not stop the old run). The release source lists no releases on GitHub.
+3. To review: `install.File` (E1) and the `{args}` placeholder of the block lists (C29 notes, CR-13 #816). `agents/se.md`, which i9 wrote: it is E5's file. `osdoor.Fake.Mode` ignoring a path that is not on disk.
+4. Windows and macOS stay test debt through the OS door. Copilot is paused until January.
+
+---
+
+# Round 1 (history)
 
 Method: [method8.md](method8.md) (the board is the source). CR-5 to CR-10 ran through this chapter: [CR-5](../changes/CR-5.md), [CR-6](../changes/CR-6.md), [CR-7](../changes/CR-7.md), [CR-8](../changes/CR-8.md), [CR-9](../changes/CR-9.md), [CR-10](../changes/CR-10.md). The integrator decided CR-5 to CR-8 during the unattended run and CR-10 from the gate review; they are open to the person's review. CR-9 follows the person's answer at the gate preparation. Gate review: [gate8-first-pass.md](../gate-reviews/gate8-first-pass.md), answers in [gate8-answers.md](../gate-reviews/gate8-answers.md).
 
