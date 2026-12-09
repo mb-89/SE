@@ -99,36 +99,54 @@ func (r Rules) where(p string) (string, area, error) {
 		}
 		return q, repo, nil
 	}
-	realPath := func(p string) string {
-		if r.real == nil {
-			return p
-		}
-		return r.real(p)
-	}
-	q = realPath(q)
-	// under gives q relative to root, when q is in root.
-	under := func(root string) (string, bool) {
-		if root == "" {
-			return "", false
-		}
-		root = realPath(clean(root))
-		if q == root {
-			return ".", true
-		}
-		return strings.CutPrefix(q, strings.TrimSuffix(root, "/")+"/")
-	}
-	if rel, ok := under(r.Repo); ok {
+	q = r.realPath(q)
+	if rel, ok := r.under(q, r.Repo); ok {
 		return rel, repo, nil
 	}
 	for _, a := range []struct {
 		root string
 		area area
 	}{{r.Install, install}, {r.Temp, temp}} {
-		if _, ok := under(a.root); ok {
+		if _, ok := r.under(q, a.root); ok {
 			return q, a.area, nil
 		}
 	}
 	return "", 0, out
+}
+
+// realPath gives the real path of the absolute path p.
+func (r Rules) realPath(p string) string {
+	if r.real == nil {
+		return p
+	}
+	return r.real(p)
+}
+
+// under gives the real path q relative to the folder root, when q is in root ("" is no folder).
+func (r Rules) under(q, root string) (string, bool) {
+	if root == "" {
+		return "", false
+	}
+	root = r.realPath(clean(root))
+	if q == root {
+		return ".", true
+	}
+	return strings.CutPrefix(q, strings.TrimSuffix(root, "/")+"/")
+}
+
+// within says whether the absolute path p is in the temp folder or in one of dirs (sio.Files.Within).
+func (r Rules) within(p string, dirs []string) bool {
+	q := clean(p)
+	if !path.IsAbs(q) {
+		return false
+	}
+	q = r.realPath(q)
+	for _, d := range append([]string{r.Temp}, dirs...) {
+		if _, ok := r.under(q, d); ok {
+			return true
+		}
+	}
+	return false
 }
 
 // clean cleans a path with "/" for every separator.

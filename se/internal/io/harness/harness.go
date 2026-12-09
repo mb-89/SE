@@ -157,6 +157,18 @@ const versionVar = "CLAUDE_CODE_VERSION"
 // configVar names the folder of Claude Code's own files when it is not ~/.claude.
 const configVar = "CLAUDE_CONFIG_DIR"
 
+// folders gives Claude Code's own folders under env: CLAUDE_CONFIG_DIR when set, and ~/.claude.
+func folders(env map[string]string) []string {
+	var out []string
+	if c := env[configVar]; c != "" {
+		out = append(out, c)
+	}
+	if h := env["HOME"]; h != "" {
+		out = append(out, filepath.Join(h, ".claude"))
+	}
+	return out
+}
+
 // Real is the Claude Code adapter of the repository with the top folder Root (absolute). Config is Claude Code's
 // folder (~/.claude); the transcripts of a project are <Config>/projects/<folder>/<chat>.jsonl (C39).
 type Real struct{ Root, Config string }
@@ -206,7 +218,8 @@ func (Real) SpawnDepth(env map[string]string) (int, string) {
 	return spawnDepth(env)
 }
 
-func (Real) Version(env map[string]string) string { return env[versionVar] }
+func (Real) Version(env map[string]string) string   { return env[versionVar] }
+func (Real) Folders(env map[string]string) []string { return folders(env) }
 
 func (r Real) Transcript(chat string) ([]string, error) {
 	for _, d := range r.folders("") {
@@ -357,6 +370,7 @@ func (f *Fake) SetCaller(chat string, env map[string]string) error {
 }
 func (f *Fake) SpawnDepth(env map[string]string) (int, string) { return spawnDepth(env) }
 func (f *Fake) Version(env map[string]string) string           { return env[versionVar] }
+func (f *Fake) Folders(env map[string]string) []string         { return folders(env) }
 
 func (f *Fake) Transcript(chat string) ([]string, error) {
 	t, ok := f.Chats[chat]

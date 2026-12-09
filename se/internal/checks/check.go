@@ -134,18 +134,23 @@ func Paths(x sio.IO, chat string, paths []string) (found []Finding, read int, er
 // isProse: the person's Markdown files are prose (F32); a Markdown file an element owns is not.
 func isProse(p string) bool { return path.Ext(p) == ".md" && files.Default().Owner(p) == "" }
 
-// After answers a tool call after it ran (C29): the findings on the file it changed go to the agent. The file
-// path is the repository's: Claude Code sends an absolute path. No check runs in a foreign project (C13), or on a
-// file outside the repository. Built so far: the Write and Edit tools.
+// After answers a tool call after it ran (C29): the findings on the file that Write, Edit or MultiEdit changed go
+// to the agent; a relative path is the call's folder's. No check runs in a foreign project (C13), or on a file
+// outside the repository. Any other tool is unguarded: allowed and logged (CR-7 G2).
 func After(x sio.IO, ev sio.Event) cli.Answer {
 	var in struct {
 		Path string `json:"file_path"`
 	}
-	if ev.Name != "Write" && ev.Name != "Edit" || json.Unmarshal([]byte(ev.Args), &in) != nil || in.Path == "" {
-		return cli.Stub
+	se := state.Mode(x.Files) == "SE"
+	if ev.Name != "Write" && ev.Name != "Edit" && ev.Name != "MultiEdit" || json.Unmarshal([]byte(ev.Args), &in) != nil || in.Path == "" {
+		a := cli.Result("")
+		if se {
+			a = a.Report(unguardedLog(x, "after "+ev.Name, []string{ev.Name})...)
+		}
+		return a
 	}
-	p, err := x.Files.Rel(in.Path)
-	if err != nil || state.Mode(x.Files) != "SE" {
+	p, err := x.Files.Rel(x.Path(in.Path))
+	if err != nil || !se {
 		return cli.Result("")
 	}
 	found, _, err := checkFile(x, ev.Chat, p)

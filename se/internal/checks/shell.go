@@ -10,8 +10,9 @@ type simple struct {
 	words, redirects []string
 }
 
-// split parses a shell line into simple commands at `;`, `&`, `&&`, `|`, `||` and line breaks. Quotes, escapes and
-// `$( )` stay inside a word; expand reads them.
+// split parses a shell line into simple commands at `;`, `&`, `&&`, `|`, `||`, line breaks and the parentheses of
+// a subshell. Quotes, escapes, `$( )` and the process substitutions `<( )` and `>( )` stay inside a word; expand
+// reads them. A redirect that reads (`<`, `<&`, `<<<`) names no target; the body of a here-document is skipped.
 func split(line string) ([]simple, error) {
 	var (
 		out         []simple
@@ -22,7 +23,11 @@ func split(line string) ([]simple, error) {
 		escape      bool
 		depth       int
 		redirecting bool
-		dup         bool // `>&`, `<&`: the target is a file descriptor or a file
+		dup         bool // `>&`: the target is a file descriptor or a file
+		reading     bool // the word after `<`, `<&` or `<<<`: what the command reads
+		heredoc     bool // the word after `<<`: the delimiter of a here-document
+		tabs        bool // `<<-`: the body's lines may start with tabs
+		pending     []delimiter
 	)
 	end := func() {
 		if !inWord {
@@ -30,6 +35,11 @@ func split(line string) ([]simple, error) {
 		}
 		w := word.String()
 		switch {
+		case heredoc:
+			pending = append(pending, delimiter{strings.NewReplacer(`'`, "", `"`, "", `\`, "").Replace(w), tabs})
+			heredoc = false
+		case reading:
+			reading = false
 		case redirecting:
 			if !dup || strings.Trim(w, "0123456789-") != "" {
 				cur.redirects = append(cur.redirects, w)
@@ -61,11 +71,13 @@ func split(line string) ([]simple, error) {
 			}
 		case r == '\'' || r == '"' || r == '`':
 			quote = r
-		case r == '(' && i > 0 && rs[i-1] == '$':
+		case r == '(' && i > 0 && inWord && strings.ContainsRune("$<>", rs[i-1]):
 			depth++
 		case r == ' ' || r == '\t':
 			end()
 			continue
+		case (r == '<' || r == '>') && i+1 < len(rs) && rs[i+1] == '(':
+			end() // a process substitution: a word of its own
 		case r == '>' || r == '<' || r == '&' && i+1 < len(rs) && rs[i+1] == '>':
 			if inWord && strings.Trim(word.String(), "0123456789") == "" {
 				word.Reset() // the file descriptor of `2>`
@@ -73,19 +85,33 @@ func split(line string) ([]simple, error) {
 			}
 			end()
 			op := string(r)
-			for i+1 < len(rs) && strings.ContainsRune("<>&|", rs[i+1]) { // `>>`, `>|`, `&>`, `>&`
+			for i+1 < len(rs) && strings.ContainsRune("<>&|", rs[i+1]) { // `>>`, `>|`, `&>`, `>&`, `<<`, `<>`
 				i++
 				op += string(rs[i])
 			}
-			redirecting, dup = true, len(op) > 1 && strings.HasSuffix(op, "&")
+			switch {
+			case op == "<<":
+				heredoc, tabs = true, i+1 < len(rs) && rs[i+1] == '-'
+				if tabs {
+					i++
+				}
+			case op[0] == '<' && op != "<>":
+				reading = true
+			default:
+				redirecting, dup = true, len(op) > 1 && strings.HasSuffix(op, "&")
+			}
 			continue
-		case r == ';' || r == '&' || r == '|' || r == '\n':
+		case r == ';' || r == '&' || r == '|' || r == '\n' || r == ')' || r == '(' && !inWord:
 			end()
 			redirecting = false
 			if len(cur.words)+len(cur.redirects) > 0 {
 				out = append(out, cur)
 			}
 			cur = simple{}
+			if r == '\n' {
+				i = skipBodies(rs, i, pending)
+				pending = nil
+			}
 			continue
 		}
 		word.WriteRune(r)
@@ -99,6 +125,34 @@ func split(line string) ([]simple, error) {
 		out = append(out, cur)
 	}
 	return out, nil
+}
+
+// delimiter is the word that ends a here-document; tabs: its lines may start with tabs (`<<-`).
+type delimiter struct {
+	word string
+	tabs bool
+}
+
+// skipBodies skips the bodies of the here-documents ds that start after the line break at i, and gives the index
+// of the line break that ends the last one (or the end of the line).
+func skipBodies(rs []rune, i int, ds []delimiter) int {
+	for _, d := range ds {
+		for i < len(rs) {
+			j := i + 1
+			for j < len(rs) && rs[j] != '\n' {
+				j++
+			}
+			l := string(rs[min(i+1, len(rs)):j])
+			i = j
+			if d.tabs {
+				l = strings.TrimLeft(l, "\t")
+			}
+			if l == d.word {
+				break
+			}
+		}
+	}
+	return i
 }
 
 // expand gives the value of a raw word: quotes removed, escapes and `$NAME`, `${NAME}` resolved through vars.
@@ -124,8 +178,8 @@ func expand(w string, vars func(string) (string, bool)) (string, bool) {
 		case r == '\\' && i+1 < len(rs) && (quote == 0 || strings.ContainsRune("\"\\$`", rs[i+1])):
 			i++
 			r = rs[i]
-		case r == '`':
-			return "", false
+		case r == '`' || quote == 0 && (r == '<' || r == '>') && i+1 < len(rs) && rs[i+1] == '(':
+			return "", false // a command or process substitution
 		case r == '$' && i+1 < len(rs):
 			name, n := varName(rs[i+1:])
 			v, ok := vars(name)

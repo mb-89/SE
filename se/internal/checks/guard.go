@@ -1,15 +1,19 @@
 package checks
 
 import (
+	"cmp"
 	_ "embed"
 	"encoding/json"
+	"errors"
 	"maps"
 	"path"
 	"slices"
 	"strings"
 
+	"se/internal/api"
 	"se/internal/cli"
 	sio "se/internal/io"
+	"se/internal/io/git"
 	"se/internal/learn"
 	"se/internal/state"
 )
@@ -45,10 +49,9 @@ var readOnly = set("ls cat grep rg head tail wc echo printf pwd true false test 
 var gitKnown = set("status log diff show branch rev-parse ls-files blame grep remote config add commit checkout " +
 	"switch restore merge stash reset rm mv tag fetch pull init apply push")
 
-// notBuilt are the programs whose reading is not built yet: the writing programs (writes reads their targets for
-// the settings files only, C04), and SE's own CLI but `se config set`.
-var notBuilt = set("cp mv ln install rsync touch mkdir rm rmdir tee truncate chmod chown shred sed dd find tar unzip " +
-	"curl wget se")
+// reserved are the words of the shell's grammar before a command (if, then, a group's braces); the guard reads the
+// command after them.
+var reserved = set("! { } if then else elif fi do done while until")
 
 // quiet are the redirect targets that write no file.
 var quiet = set("/dev/null /dev/stdout /dev/stderr /dev/tty")
@@ -79,25 +82,26 @@ func set(words string) map[string]bool {
 // reading is what the guard reads in one shell line.
 type reading struct {
 	refuse    *refusal
-	notBuilt  bool // a write target or a program the guard cannot read yet
+	targets   []string // the files the line writes: absolute, or relative to the call's folder
 	steps     []step
 	unguarded []string // "python, the guard cannot see what it writes"
 }
 
-// Guard answers a tool call before it runs (C29): it refuses a call that breaks a rule and logs the refusal
-// (C06); it allows a command it cannot read and logs it as unguarded, but refuses it in a foreign project (C13).
-// Built so far: shell commands without write targets but the settings area (redirects, the target forms of the
-// writing programs, cd), `se config set` (C04), and the Write and Edit tools on the settings area. Not built yet
-// (answered as such): other write targets.
+// writeTools are the harness tools that write the file their input names, with the field that names it.
+var writeTools = map[string]string{"Write": "file_path", "Edit": "file_path", "MultiEdit": "file_path",
+	"NotebookEdit": "notebook_path"}
+
+// Guard answers a tool call before it runs (C29): it refuses a call that breaks a rule and logs the refusal with
+// its rule (C06). It reads shell lines (Bash) and the tools that write a file: a write must be in the repository,
+// the temp folder or the harness's own folders (Q16, CR-7 G3), and not in the settings area (C04). A command it
+// cannot read is unguarded: allowed and logged, but refused in a foreign project (C13); in a foreign project every
+// write in the repository is refused. Any other tool is unguarded: allowed and logged (CR-7 G2).
 func Guard(x sio.IO, ev sio.Event) cli.Answer {
-	var in struct {
-		Command string `json:"command"`
-		Path    string `json:"file_path"`
-	}
-	if json.Unmarshal([]byte(ev.Args), &in) != nil {
-		return cli.Stub
-	}
-	op := ev.Name + ": " + in.Command + in.Path
+	var in map[string]any
+	_ = json.Unmarshal([]byte(ev.Args), &in) // an input the guard cannot read: the tool is unguarded
+	text := func(k string) string { s, _ := in[k].(string); return s }
+	command, file := text("command"), text(writeTools[ev.Name])
+	op := strings.TrimSuffix(ev.Name+": "+command+cmp.Or(file, text("file_path")), ": ")
 	se := state.Mode(x.Files) == "SE"
 	var settings state.Layers
 	refuse := func(r refusal) cli.Answer {
@@ -109,27 +113,24 @@ func Guard(x sio.IO, ev sio.Event) cli.Answer {
 		}
 		return a
 	}
+	var rd reading
 	switch {
-	case (ev.Name == "Write" || ev.Name == "Edit" || ev.Name == "MultiEdit") && in.Path != "":
-		p, err := x.Files.Rel(in.Path)
-		if err != nil {
-			return refuse(refusal{"Q16", err.Error(), "write inside the repository"})
-		}
-		if r := settingsWrite([]string{p}); r != nil {
+	case writeTools[ev.Name] != "" && file != "":
+		rd.targets = []string{file}
+	case ev.Name == "Bash" && in != nil:
+		rd = read(command, x.Env)
+	default:
+		rd.unguarded = []string{ev.Name}
+	}
+	if rd.refuse != nil {
+		return refuse(*rd.refuse)
+	}
+	for _, t := range rd.targets {
+		if r := write(x, se, t); r != nil {
 			return refuse(*r)
 		}
-		return cli.Stub
-	case ev.Name != "Bash":
-		return cli.Stub
 	}
-	rd := read(in.Command, x.Env)
-	switch {
-	case rd.refuse != nil:
-		return refuse(*rd.refuse)
-	case rd.notBuilt:
-		return cli.Stub
-	}
-	if len(rd.unguarded) > 0 && !se {
+	if len(rd.unguarded) > 0 && !se && ev.Name == "Bash" {
 		return refuse(refusal{"C13", "foreign project: " + rd.unguarded[0], "run it yourself, outside the agent"})
 	}
 	a := cli.Result("")
@@ -144,11 +145,43 @@ func Guard(x sio.IO, ev sio.Event) cli.Answer {
 		}
 		a = a.Warn(what, s.Tool)
 	}
-	for _, u := range rd.unguarded {
-		found, _ := learn.Log(x, "hook", op, "allowed", "unguarded: "+u)
-		a = a.Report(found...)
+	if se {
+		a = a.Report(unguardedLog(x, op, rd.unguarded)...)
 	}
 	return settings.Tell(a)
+}
+
+// unguardedLog logs each part of the call op that the guard could not read (C29) and gives the findings of the log.
+func unguardedLog(x sio.IO, op string, unguarded []string) []api.Finding {
+	var out []api.Finding
+	for _, u := range unguarded {
+		found, _ := learn.Log(x, "hook", op, "allowed", "unguarded: "+u)
+		out = append(out, found...)
+	}
+	return out
+}
+
+// write checks a write of the file t, absolute or relative to the call's folder: in the repository, not in the
+// settings area (C04) and not in a foreign project (C13); outside it, only in the temp folder or the harness's own
+// folders (Q16, CR-7 G3), but anywhere in a foreign project or with no repository.
+func write(x sio.IO, se bool, t string) *refusal {
+	abs := x.Path(t)
+	p, err := x.Files.Rel(abs)
+	switch {
+	case err == nil && !se && !noRepo(x):
+		return &refusal{"C13", "foreign project: a write to " + p, "write it yourself, outside the agent"}
+	case err == nil:
+		return settingsWrite([]string{p})
+	case !se || x.Files.Within(abs, x.Harness.Folders(x.Env)):
+		return nil
+	}
+	return &refusal{"Q16", abs + " is outside the repository", "write inside the repository or the temp folder"}
+}
+
+// noRepo says whether the call runs in no Git repository.
+func noRepo(x sio.IO) bool {
+	_, err := x.Git.Branch()
+	return errors.Is(err, git.ErrNoRepo)
 }
 
 // read reads a shell line, each simple command with the variables set before it in the line and the known
@@ -205,24 +238,33 @@ func (rd *reading) line(line string, vars map[string]string, dir string, depth i
 			v, ok := expand(t, lookup)
 			switch {
 			case !ok:
-				rd.notBuilt = true
+				rd.unguarded = append(rd.unguarded, "a write to "+t+", the guard cannot read the target")
 			case !quiet[v]:
 				targets = append(targets, v)
 			}
 		}
+		for len(args) > 0 && reserved[args[0]] {
+			args = args[1:]
+		}
 		args = strip(args, vars)
 		targets = append(targets, writes(args)...)
-		for i, t := range targets {
-			if dir != "" && dir != unknownDir && !path.IsAbs(t) {
-				targets[i] = path.Join(dir, t)
+		var relative []string // targets relative to the call's folder, or to a folder the guard cannot follow
+		for _, t := range targets {
+			switch {
+			case path.IsAbs(t):
+				rd.targets = append(rd.targets, path.Clean(t))
+				continue
+			case dir == unknownDir:
+				rd.unguarded = append(rd.unguarded, "a write to "+t+" after a cd the guard cannot follow")
+			default:
+				t = path.Join(dir, t)
+				rd.targets = append(rd.targets, t)
 			}
+			relative = append(relative, t)
 		}
-		if r := settingsWrite(targets); r != nil {
+		if r := settingsWrite(relative); r != nil {
 			rd.refuse = r
 			return false
-		}
-		if len(targets) > 0 {
-			rd.notBuilt = true
 		}
 		if len(args) == 0 {
 			continue
@@ -250,9 +292,6 @@ func (rd *reading) line(line string, vars map[string]string, dir string, depth i
 		if r := rules(args, vars); r != nil {
 			rd.refuse = r
 			return false
-		}
-		if notBuilt[path.Base(args[0])] {
-			rd.notBuilt = true
 		}
 		for _, s := range replaced() {
 			n := len(s.Words)
@@ -384,7 +423,8 @@ func cd(dir string, args []string) string {
 // writers are the programs that write the files they name, each with the letters of its short options that take a
 // value (C04 error 3; E6: the last argument, -t, sed -i).
 var writers = map[string]string{"cp": "St", "mv": "St", "ln": "St", "install": "gmoSt", "rsync": "efBMT",
-	"tee": "", "sed": "efl", "dd": "", "truncate": "sr", "rm": "", "shred": "ns"}
+	"tee": "", "sed": "efl", "dd": "", "truncate": "sr", "rm": "", "shred": "ns", "touch": "drt", "mkdir": "m",
+	"rmdir": "", "chmod": "", "chown": "", "chgrp": ""}
 
 // writerLong are the long options of the writers that take a value in the next word.
 var writerLong = set("suffix target-directory group mode owner rsh filter exclude include temp-dir expression file " +
@@ -392,8 +432,8 @@ var writerLong = set("suffix target-directory group mode owner rsh filter exclud
 
 // writes gives the files a command writes or removes: the destination of cp, mv, ln, install and rsync (the last
 // argument, a file of the same name in a folder destination, or the files in the -t folder), the sources mv
-// removes, the files of tee, sed -i, truncate, rm and shred, the of= file of dd, `sort -o <file>` and the output
-// file of `uniq <in> <out>`.
+// removes, the files of tee, sed -i, truncate, rm, shred, touch, mkdir, rmdir, chmod, chown and chgrp, the of=
+// file of dd, `sort -o <file>` and the output file of `uniq <in> <out>`.
 func writes(args []string) []string {
 	if len(args) == 0 {
 		return nil
@@ -503,7 +543,12 @@ func written(prog, takes string, args []string) []string {
 		}
 	}
 	switch prog {
-	case "tee", "truncate", "rm", "shred":
+	case "tee", "truncate", "rm", "shred", "touch", "mkdir", "rmdir":
+		return plain
+	case "chmod", "chown", "chgrp":
+		if len(plain) > 0 {
+			plain = plain[1:] // the mode or the owner
+		}
 		return plain
 	case "sed":
 		if !inPlace {
@@ -638,8 +683,9 @@ func gitSub(args []string) (sub string, rest, configs []string) {
 // unguarded says why the guard cannot read a simple command, or "" when it can.
 func unguarded(args []string) string {
 	prog := path.Base(args[0])
+	_, writer := writers[prog]
 	switch {
-	case readOnly[prog]:
+	case readOnly[prog] || writer || prog == "se": // se checks its own writes
 		return ""
 	case prog == "git":
 		if sub, _, _ := gitSub(args[1:]); !gitKnown[sub] {

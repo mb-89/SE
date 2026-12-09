@@ -10,10 +10,11 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
+	"se/internal/io/git"
 	"se/internal/io/harness"
 )
 
-// TestRead checks how the guard reads shell lines: refused (rule), not built yet, unguarded, or allowed.
+// TestRead checks how the guard reads shell lines: refused (rule), unguarded, the files it writes, or allowed.
 func TestRead(t *testing.T) {
 	env := map[string]string{"HOME": "/home/p"}
 	for _, c := range []struct{ line, want string }{
@@ -30,12 +31,12 @@ func TestRead(t *testing.T) {
 		{"ls > /dev/null", "allow"},
 		{`echo "a; b" 'c > d'`, "allow"},
 		{"git commit -m 'x\ny'", "allow"},
-		{"echo x > notes.md", "not built"},
-		{"cd /etc && echo x > hosts", "not built"},
-		{"cp a b", "not built"},
+		{"echo x > notes.md", "write notes.md"},
+		{"cd /etc && echo x > hosts", "write /etc/hosts"},
+		{"cp a b", "write b"},
 		{"se config set rule.x off", "refuse C04"},
 		{"env SE_CALLER=person se config set rule.x off --project", "refuse C04"},
-		{"se config show", "not built"},
+		{"se config show", "allow"},
 		{"python tools/gen.py", "unguarded"},
 		{"go build ./...", "unguarded"},
 		{"echo $(date)", "unguarded"},
@@ -68,8 +69,8 @@ func TestRead(t *testing.T) {
 		{"uniq x .se/sessions/c1.toml", "refuse C04"},
 		{"echo 'a = 1' > .se/sessions/c1.toml", "refuse C04"},
 		{"cat x >> se.toml", "refuse C04"},
-		{"sort -o out.txt x", "not built"},
-		{"uniq -f 1 x y", "not built"},
+		{"sort -o out.txt x", "write out.txt"},
+		{"uniq -f 1 x y", "write y"},
 		{"sort -t o x", "allow"},
 		{"uniq -f 1 x", "allow"},
 		// Finding 1 of the wave 2 review: an agent's `se config set` in a wrapped form.
@@ -114,10 +115,31 @@ func TestRead(t *testing.T) {
 		{"cd .se/sessions && echo a > c9.toml", "refuse C04"},
 		{"cd .se && cp /tmp/x sessions/c9.toml", "refuse C04"},
 		{"cd /tmp && cd - && echo a > se.toml", "refuse C04"},
-		{"sed s/a/b/ se.toml", "not built"},
-		{"sed -n p se.toml", "not built"},
-		{"tee out.txt", "not built"},
-		{"cp se.toml /tmp/x", "not built"},
+		{"sed s/a/b/ se.toml", "allow"},
+		{"sed -n p se.toml", "allow"},
+		{"tee out.txt", "write out.txt"},
+		{"cp se.toml /tmp/x", "write /tmp/x"},
+		// Finding 13 of the wave 3 review (CR-7 G2): every line is read, written files included.
+		{"mkdir -p build/x && touch build/x/a", "write build/x build/x/a"},
+		{"rm -rf dist", "write dist"},
+		{"chmod +x tools/a.sh", "write tools/a.sh"},
+		{"echo x > $UNSET", "unguarded"},
+		{"cd && echo x > a", "unguarded"},
+		{"find . -name x -delete", "unguarded"},
+		// Finding 6 of the wave 3 review: what a line reads is no write; here-documents, subshells, groups.
+		{"cat < se.toml", "allow"},
+		{"wc -l < .se/sessions/c1.toml", "allow"},
+		{"cat 0< se.toml", "allow"},
+		{"echo x <> se.toml", "refuse C04"},
+		{"cat <<< 'a b'", "allow"},
+		{"cat <<'X' > notes.md\nline > se.toml\npython x\nX", "write notes.md"},
+		{"cat <<-X\n\tpython evil\n\tX\nls", "allow"},
+		{"cat <<X | git push --no-verify\nbody\nX", "refuse A8"},
+		{"cat <<X\nbody\nX\ngit push --no-verify", "refuse A8"},
+		{"diff <(git show HEAD:a) b", "unguarded"},
+		{"(cd sub && ls) && ls", "allow"},
+		{"{ echo a; echo b; } > out.txt", "write out.txt"},
+		{"if true; then echo a > x; fi", "write x"},
 		{"cd .se/sessions && ls", "allow"},
 	} {
 		rd := read(c.line, env)
@@ -125,10 +147,10 @@ func TestRead(t *testing.T) {
 		switch {
 		case rd.refuse != nil:
 			got = "refuse " + rd.refuse.rule
-		case rd.notBuilt:
-			got = "not built"
 		case len(rd.unguarded) > 0:
 			got = "unguarded"
+		case len(rd.targets) > 0:
+			got = "write " + strings.Join(rd.targets, " ")
 		}
 		if got != c.want {
 			t.Errorf("%q: %s, want %s (%+v)", c.line, got, c.want, rd)
@@ -159,33 +181,139 @@ func TestReplacedIsData(t *testing.T) {
 
 // E6 behaviour 1 and finding 4 of the wave 2 review: a Write outside the repository is refused; an absolute path
 // in the repository is inside, whatever folder of it the call runs in. Finding 4 of the wave 3 review: also
-// through a symbolic link to the repository (/v is a link to /w).
+// through a symbolic link to the repository (/v is a link to /w). Finding 22 of the wave 3 review (CR-7 G3): the
+// harness's own folders and the temp folder are open; a relative path is taken from the call's folder.
 func TestGuardWriteTarget(t *testing.T) {
-	tree := files.NewFake(files.Rules{Owners: files.Default(), Repo: "/w/proj"})
+	tree := files.NewFake(files.Rules{Owners: files.Default(), Repo: "/w/proj", Temp: "/tmp/se"})
 	tree.Link("/v", "/w")
 	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\n"))
-	x := sio.IO{Files: tree, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}), Env: map[string]string{}}
+	g := git.NewFake(tree)
+	g.Init("main")
+	x := sio.IO{Files: tree, Git: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
+		Env: map[string]string{"HOME": "/home/p"}, Dir: "/w/proj/ch6"}
 	for _, c := range []struct {
 		p, want string
 	}{
 		{"/etc/se-test.conf", "refuse Q16"},
 		{"/w/project/a.md", "refuse Q16"},
-		{"../x.md", "refuse Q16"},
-		{"/w/proj/notes/a.md", "not built"},
-		{"a/../notes/a.md", "not built"},
+		{"../../x.md", "refuse Q16"},
+		{"/w/proj/notes/a.md", "allow"},
+		{"../notes/a.md", "allow"},
+		{"a.md", "allow"},
 		{"/w/proj/se.toml", "refuse C04"},
+		{"../se.toml", "refuse C04"},
 		{"/w/proj/ch6/../.se/sessions/c1.toml", "refuse C04"},
-		{"/v/proj/notes/a.md", "not built"},
+		{"/v/proj/notes/a.md", "allow"},
 		{"/v/proj/se.toml", "refuse C04"},
+		{"/home/p/.claude/plans/p.md", "allow"},
+		{"/home/p/.claudex/p.md", "refuse Q16"},
+		{"/tmp/se/x/se.toml", "allow"},
 	} {
-		args, _ := json.Marshal(map[string]string{"file_path": c.p, "content": "x"})
-		a := Guard(x, sio.Event{Kind: "pre-tool", Name: "Write", Cwd: "/w/proj/ch6", Args: string(args)})
-		got := map[cli.Kind]string{cli.Refusal: "refuse", cli.NotBuilt: "not built", cli.Done: "allow"}[a.Kind]
-		if a.Kind == cli.Refusal {
-			got += " " + map[bool]string{true: "Q16", false: "C04"}[strings.Contains(a.Note.Cause, "outside the repository")]
+		for _, tool := range []string{"Write", "Bash"} {
+			args, _ := json.Marshal(map[string]string{"file_path": c.p, "content": "x"})
+			if tool == "Bash" {
+				args, _ = json.Marshal(map[string]string{"command": "echo x > " + c.p})
+			}
+			a := Guard(x, sio.Event{Kind: "pre-tool", Name: tool, Cwd: "/w/proj/ch6", Args: string(args)})
+			if got := kind(a); got != c.want {
+				t.Errorf("%s %s: %s, want %s (%+v)", tool, c.p, got, c.want, a)
+			}
 		}
-		if got != c.want {
-			t.Errorf("%s: %s, want %s (%+v)", c.p, got, c.want, a)
+	}
+	a := Guard(x, sio.Event{Kind: "pre-tool", Name: "Bash", Args: `{"command": "cd /etc && echo x > se-test.conf"}`})
+	if a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "/etc/se-test.conf") {
+		t.Errorf("E6.b1: %+v", a)
+	}
+}
+
+// kind names a guard's answer for the tests: allow, refuse with its rule, or not built.
+func kind(a cli.Answer) string {
+	got := map[cli.Kind]string{cli.Refusal: "refuse", cli.NotBuilt: "not built", cli.Done: "allow", cli.Critical: "failed"}[a.Kind]
+	switch {
+	case a.Kind != cli.Refusal:
+	case strings.Contains(a.Note.Cause, "outside the repository"):
+		got += " Q16"
+	case strings.Contains(a.Note.Cause, "foreign project"):
+		got += " C13"
+	default:
+		got += " C04"
+	}
+	return got
+}
+
+// Finding 22 of the wave 3 review (CR-7 G3, C13): in a foreign project a write in the repository is refused, a
+// write outside it is allowed; with no repository every write is allowed.
+func TestGuardForeignWrites(t *testing.T) {
+	for _, c := range []struct {
+		repo    bool
+		p, want string
+	}{
+		{true, "README.md", "refuse C13"},
+		{true, "/w/proj/README.md", "refuse C13"},
+		{true, "/etc/x.conf", "allow"},
+		{true, "/home/p/.claude/plans/p.md", "allow"},
+		{false, "README.md", "allow"},
+		{false, "/etc/x.conf", "allow"},
+	} {
+		tree := files.NewFake(files.Rules{Owners: files.Default(), Repo: "/w/proj", Temp: "/tmp/se"})
+		g := git.NewFake(tree)
+		if c.repo {
+			g.Init("main")
+		}
+		x := sio.IO{Files: tree, Git: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
+			Env: map[string]string{"HOME": "/home/p"}, Dir: "/w/proj"}
+		for _, tool := range []string{"Write", "Bash"} {
+			args, _ := json.Marshal(map[string]string{"file_path": c.p, "content": "x"})
+			if tool == "Bash" {
+				args, _ = json.Marshal(map[string]string{"command": "echo x > " + c.p})
+			}
+			a := Guard(x, sio.Event{Kind: "pre-tool", Name: tool, Args: string(args)})
+			if got := kind(a); got != c.want {
+				t.Errorf("repo %v, %s %s: %s, want %s (%+v)", c.repo, tool, c.p, got, c.want, a)
+			}
+		}
+		if b, _ := tree.Read(".se/op.log"); len(b) > 0 {
+			t.Errorf("a foreign project got an op log: %s", b)
+		}
+	}
+}
+
+// Finding 13 of the wave 3 review (CR-7 G2, C29 use 8): a tool call the guard does not read is allowed and logged
+// "unguarded: <tool>", never "not implemented"; in a foreign project it is allowed with no log.
+func TestGuardUnread(t *testing.T) {
+	for _, se := range []bool{true, false} {
+		tree := files.NewFake(files.Rules{Owners: files.Default(), Repo: "/w/proj"})
+		if se {
+			_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\n"))
+		}
+		g := git.NewFake(tree)
+		g.Init("main")
+		x := sio.IO{Files: tree, Git: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}), Env: map[string]string{}}
+		for _, ev := range []sio.Event{
+			{Kind: "pre-tool", Name: "Read", Args: `{"file_path": "/w/proj/README.md"}`},
+			{Kind: "pre-tool", Name: "Grep", Args: `{"pattern": "x"}`},
+			{Kind: "pre-tool", Name: "Task", Args: `{"prompt": "x"}`},
+			{Kind: "pre-tool", Name: "mcp__github__get_me", Args: `{}`},
+			{Kind: "pre-tool", Name: "mcp__x__y", Args: `[1, 2]`},
+			{Kind: "post-tool", Name: "Bash", Args: `{"command": "ls"}`},
+			{Kind: "post-tool", Name: "Read", Args: `{"file_path": "/w/proj/README.md"}`},
+		} {
+			f := Guard
+			if ev.Kind == "post-tool" {
+				f = After
+			}
+			a := f(x, ev)
+			if a.Kind != cli.Done {
+				t.Errorf("SE %v, %s %s: %+v", se, ev.Kind, ev.Name, a)
+			}
+			b, _ := tree.Read(".se/op.log")
+			if logged := strings.Contains(string(b), "unguarded: "+ev.Name); logged != se {
+				t.Errorf("SE %v, %s %s: logged %v: %s", se, ev.Kind, ev.Name, logged, b)
+			}
+		}
+		a := Guard(x, sio.Event{Kind: "pre-tool", Name: "Bash", Args: `{"command": "echo 'open"}`})
+		if b, _ := tree.Read(".se/op.log"); se && (a.Kind != cli.Done || !strings.Contains(string(b), "unguarded: the command cannot be parsed")) {
+			t.Errorf("a line the guard cannot parse: %+v %s", a, b)
 		}
 	}
 }

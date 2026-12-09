@@ -226,6 +226,21 @@ func suite(t *testing.T, make func(t *testing.T) (sio.Files, Rules), link func(t
 			t.Fatalf("a change that failed or gave nil wrote: %q", b)
 		}
 	})
+	t.Run("within: the temp folder and the named folders, as real paths (CR-7 G3)", func(t *testing.T) {
+		f, r := make(t)
+		home := path.Dir(r.Repo) + "/home"
+		for p, want := range map[string]bool{r.Temp + "/x/y": true, r.Temp: true, home + "/.claude/plans/p.md": true,
+			home + "/.claudex/a": false, r.Repo + "/a.md": false, "/etc/passwd": false, "a.md": false, r.Temp + "x": false} {
+			if got := f.Within(p, []string{home + "/.claude", ""}); got != want {
+				t.Errorf("Within(%q) = %v", p, got)
+			}
+		}
+		via := path.Dir(r.Repo) + "/tmplink"
+		link(t, f, via, r.Temp)
+		if !f.Within(via+"/x", nil) {
+			t.Errorf("Within through a link to the temp folder: false")
+		}
+	})
 	t.Run("temp folder is open to every element", func(t *testing.T) {
 		f, r := make(t)
 		if err := f.Write(r.Temp+"/x", []byte("t"), "E7 Test selection"); err != nil {

@@ -30,7 +30,7 @@ func main() {
 }
 
 // modules are the real modules of the repository that holds the folder dir, rooted at its top folder (C13: the
-// marker file is in the repository root, wherever in it se runs).
+// marker file is in the repository root, wherever in it se runs); a relative path of the call is dir's.
 func modules(dir string, env map[string]string) sio.IO {
 	top := git.Top(dir)
 	return sio.IO{
@@ -40,6 +40,7 @@ func modules(dir string, env map[string]string) sio.IO {
 		Harness:  harness.NewReal(top, env),
 		Clock:    clock.Real{},
 		Env:      env,
+		Dir:      dir,
 		At:       func(d string) sio.IO { return modules(d, env) },
 	}
 }
