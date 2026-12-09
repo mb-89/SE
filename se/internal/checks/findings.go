@@ -245,6 +245,12 @@ func Findings(x sio.IO, args []string) cli.Answer {
 	return cli.Result(strings.Join(append([]string{head}, lines(ff.Findings)...), "\n"))
 }
 
+// Open gives the open findings (C05): a release reads every warning, error and critical one (F16).
+func Open(x sio.IO) ([]Finding, error) {
+	ff, err := open(x.Files)
+	return ff.Findings, err
+}
+
 // Critical gives the open critical findings, SE's own failures (F10), as notes; none when they cannot be read.
 func Critical(x sio.IO) []cli.Note {
 	ff, _ := open(x.Files)

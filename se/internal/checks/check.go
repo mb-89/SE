@@ -13,32 +13,125 @@ import (
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/files"
+	"se/internal/io/git"
 	"se/internal/state"
 )
 
-// Check is `se check <path>` (C17). Built so far: the rules of fileRules, and the prose check of the person's
-// Markdown files up to running Vale. Other kinds of file and the options are not built yet.
+// Check is `se check` (C17): `se check <path>...`, `se check --changed` (every file changed since the last
+// checkpoint) or `se check --all` (every file of the tree: committed, and untracked but not ignored). With
+// `--release` it reads the project settings and the defaults only, never a chat's (Q9: E8 at release). A path
+// outside the repository is refused. One path that no check reads is not built yet.
 func Check(x sio.IO, args []string) cli.Answer {
-	if len(args) != 1 || strings.HasPrefix(args[0], "-") {
-		return cli.Stub
+	const usage = "se check <path>, se check --changed or se check --all [--release]"
+	var paths []string
+	var changed, all, release bool
+	for _, a := range args {
+		switch a {
+		case "--changed":
+			changed = true
+		case "--all":
+			all = true
+		case "--release":
+			release = true
+		default:
+			if strings.HasPrefix(a, "-") {
+				return cli.Refuse("unknown option "+a, usage)
+			}
+			p, err := x.Files.Rel(a)
+			if err != nil {
+				return cli.Refuse(err.Error(), "check a file of the repository: "+usage)
+			}
+			paths = append(paths, p)
+		}
 	}
-	p := args[0]
+	if n := len(slices.DeleteFunc([]bool{changed, all, len(paths) > 0}, func(b bool) bool { return !b })); n != 1 {
+		return cli.Refuse("name the files to check once", usage)
+	}
+	var err error
+	switch {
+	case changed:
+		paths, err = sinceCheckpoint(x.Git)
+	case all:
+		paths, err = Tree(x.Git)
+	}
+	if err != nil {
+		return cli.Fail("cannot list the files to check ("+git.Line(err)+")", "se check <path>")
+	}
 	chat := x.Harness.Caller(x.Env).Chat
-	if path.Ext(p) == ".md" && files.Default().Owner(p) == "" {
-		return prose(x, chat, p)
+	if release {
+		chat = ""
 	}
-	found, ok, err := checkFile(x, chat, p)
+	found, read, err := Paths(x, chat, paths)
 	var nw state.Newer
 	switch {
-	case !ok:
+	case errors.Is(err, sio.ErrNotImplemented) || err == nil && len(args) == 1 && len(paths) == 1 && read == 0:
 		return cli.Stub
 	case errors.As(err, &nw):
 		return cli.Refuse(nw.Refusal())
 	case err != nil:
-		return cli.Fail("cannot check "+p+" ("+err.Error()+")", "se check "+p)
+		return cli.Fail("cannot check ("+err.Error()+")", "se check "+strings.Join(args, " "))
+	}
+	if changed || all {
+		return cli.Result(fmt.Sprintf("checked %d files: ", read) + summary(found))
 	}
 	return cli.Result(summary(found))
 }
+
+// Tree gives the files of the working tree that Git tracks or would track: the files of HEAD and the files changed
+// since, the untracked ones that are not ignored included (a deleted file is in it: its check removes its findings).
+func Tree(g sio.Git) ([]string, error) {
+	committed, err := g.Files("HEAD")
+	if err != nil {
+		return nil, err
+	}
+	changed, err := g.Changed("HEAD")
+	if err != nil {
+		return nil, err
+	}
+	return slices.Compact(slices.Sorted(slices.Values(append(committed, changed...)))), nil
+}
+
+// sinceCheckpoint gives the files changed since the last checkpoint: the newest commit with an `SE-Step:` trailer
+// (C02), else the first commit.
+func sinceCheckpoint(g sio.Git) ([]string, error) {
+	log, err := g.Log("HEAD")
+	if err != nil {
+		return nil, err
+	}
+	base := log[len(log)-1].ID
+	if i := slices.IndexFunc(log, func(c sio.Commit) bool { return c.Trailers.Get("SE-Step") != "" }); i >= 0 {
+		base = log[i].ID
+	}
+	return g.Changed(base)
+}
+
+// Paths runs the checks of each path at the levels in force in the chat ("" for a release: the project settings
+// and the defaults only, Q9) and keeps their findings in an SE project (C05). read counts the paths a check read;
+// a deleted path has no findings. Vale's findings are not read yet: the error then is sio.ErrNotImplemented.
+func Paths(x sio.IO, chat string, paths []string) (found []Finding, read int, err error) {
+	for _, p := range paths {
+		var fs []Finding
+		ok := true
+		if isProse(p) {
+			fs, err = prose(x, chat, p)
+		} else {
+			fs, ok, err = checkFile(x, chat, p)
+		}
+		switch {
+		case errors.Is(err, sio.ErrNotFound):
+			continue
+		case err != nil:
+			return nil, read, err
+		case ok:
+			read++
+		}
+		found = append(found, fs...)
+	}
+	return found, read, nil
+}
+
+// isProse: the person's Markdown files are prose (F32); a Markdown file an element owns is not.
+func isProse(p string) bool { return path.Ext(p) == ".md" && files.Default().Owner(p) == "" }
 
 // After answers a tool call after it ran (C29): the findings on the file it changed go to the agent. The file
 // path is the repository's: Claude Code sends an absolute path. No check runs in a foreign project (C13), or on a
@@ -64,12 +157,16 @@ func After(x sio.IO, ev sio.Event) cli.Answer {
 	return cli.Result(summary(found))
 }
 
-// prose runs Vale on the person's Markdown file in the chat. Built so far: up to running Vale; when Vale does not
-// run, the finding se-001 at the level of toolLevel (CR-6 E3). Only an SE project keeps the finding (C13).
-func prose(x sio.IO, chat, p string) cli.Answer {
+// prose runs Vale on the person's Markdown file in the chat. Built so far: up to running Vale (reading its
+// findings answers sio.ErrNotImplemented); when Vale does not run, the finding se-001 at the level of toolLevel
+// (CR-6 E3). Only an SE project keeps the finding (C13).
+func prose(x sio.IO, chat, p string) ([]Finding, error) {
+	if _, err := x.Files.Read(p); err != nil {
+		return nil, err
+	}
 	_, err := x.Programs.Run("vale", []string{"--output=JSON", p}, "")
 	if err == nil {
-		return cli.Stub // reading Vale's findings
+		return nil, sio.ErrNotImplemented // reading Vale's findings
 	}
 	f := Finding{Rule: toolRule, Path: p, Cause: "vale did not run (" + err.Error() + ")", Remedy: "se install --repair"}
 	found := []Finding{}
@@ -79,11 +176,11 @@ func prose(x sio.IO, chat, p string) cli.Answer {
 		found = append(found, f)
 	}
 	if state.Mode(x.Files) == "SE" {
-		if err := keep(x.Files, p, []string{f.Rule}, found); err != nil {
-			return cli.Fail("cannot keep the findings of "+p+" ("+err.Error()+")", "se check "+p)
+		if err := errors.Join(keep(x.Files, p, []string{f.Rule}, found), Apply(x, in.Found())); err != nil {
+			return nil, fmt.Errorf("cannot keep the findings of %s (%w)", p, err)
 		}
 	}
-	return in.Tell(cli.Result(summary(found)))
+	return found, nil
 }
 
 // served gives the rules a check tool serves: Vale serves the prose rules (F32).

@@ -1,65 +1,258 @@
-// Package testsel is E7 Test selection (C19).
+// Package testsel is E7 Test selection (C19): one adapter per language behind the programs module (C38), and the
+// test results of a tree (C10).
 package testsel
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
 	"fmt"
 	"path"
 	"slices"
+	"strings"
+	"time"
 
 	"se/internal/cli"
 	sio "se/internal/io"
 )
 
 // languages maps a file extension to its language.
-var languages = map[string]string{
-	".go": "go", ".py": "python", ".js": "javascript", ".jsx": "javascript", ".ts": "javascript", ".tsx": "javascript",
-	".rs": "rust", ".java": "java", ".kt": "kotlin", ".c": "c", ".h": "c", ".cpp": "c++", ".cs": "c#", ".rb": "ruby",
-	".swift": "swift", ".php": "php",
+func languages() map[string]string {
+	return map[string]string{
+		".go": "go", ".py": "python", ".js": "javascript", ".jsx": "javascript", ".ts": "javascript", ".tsx": "javascript",
+		".rs": "rust", ".java": "java", ".kt": "kotlin", ".c": "c", ".h": "c", ".cpp": "c++", ".cs": "c#", ".rb": "ruby",
+		".swift": "swift", ".php": "php",
+	}
 }
 
-// selectors are the languages with a selector (C19 standard). Not built yet.
-var selectors = map[string]bool{"go": true, "python": true, "javascript": true}
+// language gives the language of the file p, or "". go.mod and go.sum are Go's.
+func language(p string) string {
+	if b := path.Base(p); b == "go.mod" || b == "go.sum" {
+		return "go"
+	}
+	return languages()[path.Ext(p)]
+}
 
-// Test is `se test`: it selects the tests the changed files affect, and warns for each language with no selector (R4).
+// selection is what a run asks a language's adapter: every test, or the tests the changed files affect, the
+// changes being against the commit base.
+type selection struct {
+	all     bool
+	base    string
+	changed []string
+}
+
+// ran is what one language's adapter gives: the number of tests it knows, and the result of each it ran.
+type ran struct {
+	total int
+	tests []Result
+}
+
+// adapter runs the tests of one language (C19 standard). An error is a tool that did not run; an error that wraps
+// sio.ErrNotImplemented is a part not built (no answer in the fake world).
+type adapter func(x sio.IO, s selection) (ran, error)
+
+// adapters are the languages with a selector and a runner (C19 standard: Go, pytest-testmon, Jest).
+func adapters() map[string]adapter {
+	return map[string]adapter{"go": goTests, "python": pyTests, "javascript": jestTests}
+}
+
+// Outcome is one run of tests: the results kept for the tree (C10), the tests known, what did not run, and the
+// time it took.
+type Outcome struct {
+	Results
+	Total int
+	Notes []cli.Note
+	Took  time.Duration
+}
+
+// Select runs the tests that the changed files affect (C19 tests_for, F29), the changes being against the commit
+// base, and keeps the results for the tree (C10). A language with no selector affects none of its tests: a note
+// says its tests run in the release suite (R4).
+func Select(x sio.IO, base string, changed []string, tree string) (Outcome, error) {
+	langs, none := split(changed)
+	o, err := run(x, langs, selection{base: base, changed: changed}, tree)
+	for _, l := range none {
+		o.Notes = append(o.Notes, cli.Note{Cause: "no selector for " + l + ": its tests run in the release suite",
+			Remedy: "se test --all"})
+	}
+	return o, err
+}
+
+// All runs every test of every language of the files (the release suite, F15) and keeps the results for the tree.
+// A language SE has no runner for is named in a note: its tests do not run.
+func All(x sio.IO, files []string, tree string) (Outcome, error) {
+	langs, none := split(files)
+	o, err := run(x, langs, selection{all: true}, tree)
+	for _, l := range none {
+		o.Notes = append(o.Notes, cli.Note{Cause: "no test runner for " + l + ": its tests did not run", Remedy: "run them by hand"})
+	}
+	return o, err
+}
+
+// split gives the languages of the files that have an adapter, and those that have none, each once.
+func split(files []string) (langs, none []string) {
+	for _, p := range files {
+		l := language(p)
+		_, ok := adapters()[l]
+		switch {
+		case l == "" || slices.Contains(langs, l) || slices.Contains(none, l):
+		case ok:
+			langs = append(langs, l)
+		default:
+			none = append(none, l)
+		}
+	}
+	return langs, none
+}
+
+// run runs the adapters of the languages and keeps the results. A tool that did not run is a note: in doubt, its
+// tests are not affected (F29).
+func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
+	o := Outcome{Results: Results{Tree: tree}}
+	if len(langs) == 0 {
+		return o, keepResults(x, o.Results)
+	}
+	start := x.Clock.Now()
+	for _, l := range langs {
+		r, err := adapters()[l](x, s)
+		switch {
+		case errors.Is(err, sio.ErrNotImplemented):
+			return o, err
+		case err != nil:
+			o.Notes = append(o.Notes, cli.Note{Cause: l + " tests did not run (" + err.Error() + ")",
+				Remedy: "se install --repair, then se test"})
+			continue
+		}
+		o.Total += r.total
+		o.Selected += len(r.tests)
+		for _, t := range r.tests {
+			switch t.Result {
+			case "pass":
+				o.Passed++
+			case "fail":
+				o.Failed++
+			}
+		}
+		o.Tests = append(o.Tests, r.tests...)
+	}
+	o.Took = x.Clock.Now().Sub(start)
+	o.SkippedUnaffected = max(o.Total-o.Selected, 0)
+	return o, keepResults(x, o.Results)
+}
+
+// Test is `se test` (C19): the tests the files changed since HEAD affect, or with --all every test of every
+// language. The results are kept for the tree they ran on (C10): HEAD's commit, with the hash of the changes when
+// there are any.
 func Test(x sio.IO, args []string) cli.Answer {
-	if len(args) > 0 {
-		return cli.Stub // --all and patterns
+	if len(args) > 1 || len(args) == 1 && args[0] != "--all" {
+		return cli.Refuse("unknown arguments "+strings.Join(args, " "), "se test, or se test --all")
 	}
 	changed, err := x.Git.Changed("HEAD")
 	if err != nil {
 		return cli.Refuse(err.Error(), "run se test in a Git repository with a commit")
 	}
-	if _, err := For(changed); err != nil {
+	tree, err := treeOf(x, changed)
+	if err != nil {
+		return cli.Fail("cannot read the changed files ("+err.Error()+")", "se test")
+	}
+	var o Outcome
+	head := ""
+	if len(args) == 0 {
+		o, err = Select(x, "HEAD", changed, tree)
+		head = fmt.Sprintf("%d selected", o.Selected)
+		if o.Total > 0 {
+			head += fmt.Sprintf(" of %d", o.Total)
+		}
+		head += fmt.Sprintf(" (changed: %d %s)", len(changed), plural(len(changed), "file"))
+	} else {
+		files, ferr := x.Git.Files("HEAD")
+		if ferr != nil {
+			return cli.Fail("cannot list the files of HEAD ("+ferr.Error()+")", "se test --all")
+		}
+		o, err = All(x, slices.Concat(files, changed), tree)
+		head = fmt.Sprintf("%d %s (all)", o.Total, plural(o.Total, "test"))
+	}
+	switch {
+	case errors.Is(err, sio.ErrNotImplemented):
 		return cli.Stub
+	case err != nil:
+		return cli.Fail("cannot keep the test results ("+err.Error()+")", "se test")
 	}
-	files := "files"
-	if len(changed) == 1 {
-		files = "file"
-	}
-	return Warn(cli.Result(fmt.Sprintf("0 selected (changed: %d %s)", len(changed), files)), changed)
+	return Tell(cli.Result(head+Line(o)), o)
 }
 
-// For gives the tests the changed files affect (C19 tests_for). A language with no selector affects none of its
-// tests (F29). Built so far: the languages with no selector; a change in a language with one is not built yet.
-func For(changed []string) ([]string, error) {
-	for _, p := range changed {
-		if selectors[languages[path.Ext(p)]] {
-			return nil, sio.ErrNotImplemented
-		}
+// Line gives the results of a run that ran tests: "; 34 passed in 9 s", with the failed ones; "" for none.
+func Line(o Outcome) string {
+	if o.Selected == 0 {
+		return ""
 	}
-	return nil, nil
+	s := fmt.Sprintf("; %d passed", o.Passed)
+	if o.Failed > 0 {
+		s += fmt.Sprintf(", %d failed", o.Failed)
+	}
+	return s + fmt.Sprintf(" in %.0f s", o.Took.Seconds())
 }
 
-// Warn adds a warning for each language of the changed files that has no selector: its tests run in the release
-// suite (R4).
-func Warn(a cli.Answer, changed []string) cli.Answer {
-	var none []string
-	for _, p := range changed {
-		lang, ok := languages[path.Ext(p)]
-		if ok && !selectors[lang] && !slices.Contains(none, lang) {
-			none = append(none, lang)
-			a = a.Warn("no selector for "+lang+": its tests run in the release suite", "se test --all")
-		}
+// Tell adds the notes of a run to the answer as warnings, and one warning that names the failed tests.
+func Tell(a cli.Answer, o Outcome) cli.Answer {
+	for _, n := range o.Notes {
+		a = a.Warn(n.Cause, n.Remedy)
+	}
+	if ids := o.FailedIDs(); len(ids) > 0 {
+		a = a.Warn(fmt.Sprintf("%d %s failed: %s", len(ids), plural(len(ids), "test"), brief(ids)), "fix them, then se test")
 	}
 	return a
+}
+
+// FailedIDs gives the ids of the tests that failed.
+func (o Outcome) FailedIDs() []string {
+	var ids []string
+	for _, t := range o.Tests {
+		if t.Result == "fail" {
+			ids = append(ids, t.ID)
+		}
+	}
+	return ids
+}
+
+// treeOf names the tree the tests run on: HEAD's commit, and with changes the hash of the changed paths and their
+// bytes.
+func treeOf(x sio.IO, changed []string) (string, error) {
+	log, err := x.Git.Log("HEAD")
+	if err != nil {
+		return "", err
+	}
+	if len(changed) == 0 {
+		return log[0].ID, nil
+	}
+	var b strings.Builder
+	for _, p := range changed {
+		data, err := x.Files.Read(p)
+		if err != nil && !errors.Is(err, sio.ErrNotFound) {
+			return "", err
+		}
+		fmt.Fprintf(&b, "%s\x00%s\x00", p, hash(data))
+	}
+	return log[0].ID + "-" + hash([]byte(b.String()))[:12], nil
+}
+
+// hash is the SHA-256 of the bytes, in hex.
+func hash(b []byte) string {
+	h := sha256.Sum256(b)
+	return hex.EncodeToString(h[:])
+}
+
+func plural(n int, word string) string {
+	if n == 1 {
+		return word
+	}
+	return word + "s"
+}
+
+// brief names the first three and counts the rest, for one line.
+func brief(ids []string) string {
+	if len(ids) <= 3 {
+		return strings.Join(ids, ", ")
+	}
+	return fmt.Sprintf("%s and %d more", strings.Join(ids[:3], ", "), len(ids)-3)
 }

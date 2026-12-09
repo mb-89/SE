@@ -106,6 +106,39 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 			t.Fatalf("a missing file: %v", err)
 		}
 	})
+	t.Run("the files of a commit", func(t *testing.T) {
+		r := make(t)
+		r.write("b/c.md", "c\n")
+		r.write("a.md", "a\n")
+		r.write(".se/op.log", "x\n")
+		if _, err := r.g.Commit("two", nil, []string{"."}); err != nil {
+			t.Fatal(err)
+		}
+		r.write("d.md", "d\n")
+		if fs, err := r.g.Files("HEAD"); err != nil || strings.Join(fs, " ") != "a.md b/c.md" {
+			t.Fatalf("%v %v", fs, err)
+		}
+	})
+	t.Run("tag HEAD, then list the tags", func(t *testing.T) {
+		r := make(t)
+		if tags, err := r.g.Tags(); err != nil || len(tags) != 0 {
+			t.Fatalf("%v %v", tags, err)
+		}
+		if err := r.g.Tag("v0.1.0", "release 0.1.0\n\nrule.des-004.on = false\n"); err != nil {
+			t.Fatal(err)
+		}
+		l, _ := r.g.Log("HEAD")
+		tags, err := r.g.Tags()
+		if err != nil || len(tags) != 1 || tags[0] != (sio.Tag{Name: "v0.1.0", ID: l[0].ID}) {
+			t.Fatalf("%v %v", tags, err)
+		}
+		if at, err := r.g.Log("v0.1.0"); err != nil || at[0].ID != l[0].ID {
+			t.Fatalf("log of the tag: %v %v", at, err)
+		}
+		if err := r.g.Tag("v0.1.0", "again"); err == nil {
+			t.Fatal("a second tag of the same name")
+		}
+	})
 	t.Run("default branch and its remote", func(t *testing.T) {
 		r := make(t)
 		want := func(branch, remote string) {
