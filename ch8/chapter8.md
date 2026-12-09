@@ -10,7 +10,7 @@ Method: [method8.md](method8.md) (the board is the source). CR-5 to CR-10 ran th
 
 ## Outputs
 - The code: `se/` (Go), about 17 600 lines, 5 800 of them package tests. One package per element; the I/O modules (E10) are in `se/internal/io/`.
-- The cases: 329 in `se/tests/cases/` (63 files): 191 ready, 111 manual, 27 eval. At gate 7 there were 141 ready; the change requests and the gate preparation added the rest.
+- The cases: 331 in `se/tests/cases/` (63 files): 193 ready, 111 manual, 27 eval. At gate 7 there were 141 ready; the change requests and the gate preparation added the rest.
 - Five waves, each closed with a checkpoint commit (`SE-Wave: N`):
 
 | Wave | Closed (UTC) | Time | Agent tokens | Review |
@@ -29,7 +29,7 @@ Method: [method8.md](method8.md) (the board is the source). CR-5 to CR-10 ran th
 ## 8.5 Gate preparation (the author's pass)
 Passes when, each with its evidence:
 - Every step has its inputs and its outputs: above. Ok.
-- Every ready test passes on the default branch: `cd se && go test ./tests/` (188 pass, 3 real-only skip, 0.15 s) and `SE_MODE=real go test ./tests/` (191 pass, 59 s), after fix-O. Ok.
+- Every ready test passes on the default branch: `cd se && go test ./tests/` (190 pass, 3 real-only skip, 0.13 s) and `SE_MODE=real go test ./tests/` (193 pass, 60 s), after fix-P. Ok.
 - Every wave's integration test passed through the real program and the real I/O modules: the five `SE-Wave` commits, each after a real-mode run. Ok.
 - No block-list use outside its module: `ch8/blockscan.sh se`, 0 findings. Ok. No code region that traces to nothing (F31): no tool yet (`tools/trace.py` stops at the options). Open.
 - No open error or critical finding: each error and critical finding of the five reviews was fixed by a fix item (fix-1 to fix-L) or became a change request. The last item, w5-B (8 cases), had no review of its own. Ok, with that note.
