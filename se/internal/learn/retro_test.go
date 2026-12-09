@@ -51,9 +51,10 @@ func TestRetroReadsEveryChatSinceTheLastRetro(t *testing.T) {
 		t.Fatal(err)
 	}
 	h := harness.NewFake(nil)
-	x := sio.IO{Files: tree, Git: g, Harness: h, Env: map[string]string{}}
+	x := sio.IO{Files: tree, Git: g, Harness: h, Env: map[string]string{}, Programs: programs.NewFake(), Clock: g.Clock}
 	h.Chats["old"] = []string{`{"type":"user","timestamp":"2026-11-30T10:00:00Z"}`}
-	if a := Retro(x, []string{"claude"}, 20, nil, cli.Term{}); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "no session log") {
+	if a := Retro(x, []string{"claude"}, 20, nil, cli.Term{}); a.Kind != cli.Done || !strings.Contains(a.Result, "\nread 0 chats") ||
+		!strings.Contains(a.Warnings[0].Cause, "no session log") { // UC9 f1: the retro names the missing log and works from the rest
 		t.Fatalf("only a chat before the last retro: %+v", a)
 	}
 	h.Chats["c1"] = []string{`{"type":"user","timestamp":"2026-12-08T10:00:00Z"}`}
@@ -62,8 +63,9 @@ func TestRetroReadsEveryChatSinceTheLastRetro(t *testing.T) {
 	if a.Kind != cli.Done || !strings.Contains(a.Result, "\nread 2 chats, 2 transcript entries since the last retro (2026-12-01") {
 		t.Fatalf("two chats since the last retro, no chat of the caller: %+v", a)
 	}
-	if len(a.Warnings) != 1 || !strings.Contains(a.Warnings[0].Cause, "the retro does not do these parts yet") ||
-		a.Warnings[0].Remedy != "do the parts you need by hand" {
+	if !slices.ContainsFunc(a.Warnings, func(n cli.Note) bool {
+		return strings.Contains(n.Cause, "the retro does not do these parts yet") && n.Remedy == "do the parts you need by hand"
+	}) {
 		t.Errorf("the rest of the retro: %+v", a.Warnings)
 	}
 }
@@ -142,5 +144,39 @@ func TestRetroOverhaulAfterSuiteOnlyFailure(t *testing.T) {
 	}
 	if a := Retro(x, []string{"claude"}, 20, nil, cli.Term{}); !strings.Contains(a.Result, "\noverhaul: switch off") {
 		t.Fatalf("after the failed suite-only test: %+v", a)
+	}
+}
+
+// F22, C31: the retro removes each branch whose work the default branch holds; never the default branch, the branch
+// checked out, or a branch with work the default branch does not hold.
+func TestRetroRemovesLeftoverBranches(t *testing.T) {
+	tree := files.NewFake(files.Rules{Owners: files.Default()})
+	g := git.NewFake(tree)
+	g.Init("main")
+	commit := func(p, text string) {
+		_ = tree.Seed(p, []byte(text))
+		if _, err := g.CommitAll(p, false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	commit("a.md", "a\n")
+	for _, b := range []string{"done", "live"} {
+		_ = g.CheckoutNew(b)
+		commit(b+".md", b+"\n")
+		_ = g.Checkout("main")
+	}
+	commit("done.md", "done\n") // the work of done reached main
+	_ = g.CheckoutNew("here")   // no work of its own, but checked out
+	h := harness.NewFake(nil)
+	h.Chats["c1"] = []string{`{"type":"user","timestamp":"2026-12-08T10:00:00Z"}`}
+	x := sio.IO{Files: tree, Git: g, Harness: h, Env: map[string]string{}, Clock: clock.NewFake(time.Date(2026, 12, 8, 9, 0, 0, 0, time.UTC)),
+		Programs: programs.NewFake()}
+	a := Retro(x, []string{"claude"}, 20, nil, cli.Term{})
+	if !strings.Contains(a.Result, "\nremoved: branch done\n") || strings.Contains(a.Result, "removed: branch live") ||
+		strings.Contains(a.Result, "removed: branch here") || strings.Contains(a.Result, "removed: branch main") {
+		t.Fatalf("%+v", a)
+	}
+	if bs, _ := g.Branches(); !slices.Equal(bs, []string{"here", "live", "main"}) {
+		t.Fatalf("branches %v", bs)
 	}
 }

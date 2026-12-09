@@ -67,15 +67,16 @@ func retros(f sio.Files) (int, error) {
 
 // Retro is `se retro` (C31) for the harnesses found on this machine; every is learn.retro_every and rules are the
 // ids of the rules the person may switch off. The retro's number is the pushes to dev over every, or one more than
-// the reports there are; every third is an overhaul (F25). It reads the transcripts of every chat of the project
-// since the last retro (C39 transcripts, CR-6 E9), else answers the harness module's refusal. A transcript line
-// that is not JSON is named in a warning, and the retro works from the rest (UC9 f1). The miner finds the repeated
+// the reports there are; every third is an overhaul (F25), and so is the first after a failed suite-only test
+// (F15). It reads the transcripts of every chat of the project since the last retro (C39 transcripts, CR-6 E9);
+// with none, the harness module's answer is a warning. A transcript line that is not JSON is named in a warning.
+// Either way the retro works from the rest (UC9 f1). The miner finds the repeated
 // sequences and the tool proposals (F23); the person answers each proposal on t (C31 use 1). The report names the
 // time per step (C11), the chats and their harness versions (C25 use 4), the sequences, the accepted proposals, the
-// rules switched off in the project, the tests a release missed, the refusals of the op log since the last retro
+// leftover branches it removes, the rules switched off in the project, the tests a release missed, the refusals of the op log since the last retro
 // with a sample of them (F22), at an overhaul the rules that never fired and the agent bench (C31 use 4), and ends
 // with "Anything else?". It is written to docs/retros/retro-<n>.md (retro/1), not committed. Not built, and said in
-// a warning: the cleanup of worktrees and branches, RAID conditions, debts, rules switched off in a chat. With
+// a warning: the cleanup of worktrees, RAID conditions, debts, rules switched off in a chat. With
 // Copilot as the harness, the transcripts are its OpenTelemetry file export: with none, the harness module's
 // refusal names the setting (C39 error 2); reading the export is not built. With Copilot next to another harness,
 // a warning says why Copilot's chats are left out.
@@ -88,10 +89,7 @@ func Retro(x sio.IO, harnesses []string, every int, rules []string, t cli.Term) 
 		return cli.Stub()
 	}
 	since := lastRetro(x)
-	chats, err := x.Harness.Transcripts(since, Transcript(x))
-	if err != nil {
-		return cli.Refuse(err.Error(), "turn on the harness's session log, then se retro")
-	}
+	chats, noLog := x.Harness.Transcripts(since, Transcript(x)) // none: named in a warning, the retro goes on (UC9 f1)
 	done, err := retros(x.Files)
 	if err != nil {
 		return cli.Fail("cannot list "+retrosDir+" ("+err.Error()+")", "check the folder, then se retro again")
@@ -109,6 +107,9 @@ func Retro(x sio.IO, harnesses []string, every int, rules []string, t cli.Term) 
 	var verbs [][]string
 	seen := map[string]string{} // verb -> the call first seen for it
 	var warn []cli.Note
+	if noLog != nil {
+		warn = append(warn, cli.Note{Cause: noLog.Error(), Remedy: "turn on the harness's session log, then se retro"})
+	}
 	for _, chat := range slices.Sorted(maps.Keys(chats)) {
 		entries += len(chats[chat])
 		versions = append(versions, cmp.Or(x.Harness.Version(chat, ""), "unknown"))
@@ -186,6 +187,11 @@ func Retro(x sio.IO, harnesses []string, every int, rules []string, t cli.Term) 
 			lines = append(lines, line)
 		}
 	}
+	removed, err := cleanup(x)
+	if err != nil {
+		a = a.Warn("cannot remove the leftover branches ("+err.Error()+")", "remove them with git branch -d")
+	}
+	lines = append(lines, removed...)
 	lines = append(lines, switchedOff(x, rules)...)
 	lines = append(lines, missed(x)...)
 	lines = append(lines, refusalLines(refused, from)...)
@@ -207,7 +213,7 @@ func Retro(x sio.IO, harnesses []string, every int, rules []string, t cli.Term) 
 		}
 		a = a.Warn("Copilot chats left out ("+why+")", remedy)
 	}
-	return a.Warn("the retro does not do these parts yet: cleanup of worktrees and branches, RAID conditions, debts, rules switched off in a chat",
+	return a.Warn("the retro does not do these parts yet: cleanup of worktrees, RAID conditions, debts, rules switched off in a chat",
 		"do the parts you need by hand")
 }
 
@@ -222,6 +228,32 @@ func suiteOnlyFailed(x sio.IO, since time.Time) bool {
 			return strings.HasPrefix(d, "suite-only=")
 		})
 	})
+}
+
+// cleanup removes each leftover branch: one whose every commit the default branch holds (its work was pushed to
+// dev), never the default branch or the branch checked out (F22, C31). It gives "removed: branch <name>" lines.
+func cleanup(x sio.IO) ([]string, error) {
+	def, _, err := x.Git.DefaultBranch()
+	if err != nil {
+		return nil, err
+	}
+	cur, _ := x.Git.Branch()
+	bs, err := x.Git.Branches()
+	var out []string
+	for _, b := range bs {
+		if b == def || b == cur {
+			continue
+		}
+		left, e := x.Git.Unpushed(def, b)
+		if e == nil && len(left) == 0 {
+			e = x.Git.BranchDelete(b)
+		}
+		if e == nil && len(left) == 0 {
+			out = append(out, "removed: branch "+b)
+		}
+		err = errors.Join(err, e)
+	}
+	return out, err
 }
 
 // setting gives the value and scope of a setting in the project (E2.setting, release read: no chat).

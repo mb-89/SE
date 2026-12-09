@@ -8,12 +8,16 @@
   "overhaul: switch off" (rules with no refusal in the op log and no open finding) and the agent bench. `se bench
   --agent` runs `claude -p <task> --agent se` and the plain agent, both timed. Session start: "retro due: run se
   retro". The step log (C11, `learn.StepLog`, `.se/step.log`, step-log/1) and its wiring for the event kind
-  `agent-end`. A project tool's `replaces` (registry, new call `E4.replaced`) is a hand-started step in the guard,
+  `agent-end`. The retro removes each branch whose work the default branch holds (`Unpushed` empty), never the
+default or the checked-out branch: "removed: branch <name>". A project tool's `replaces` (registry, new call `E4.replaced`) is a hand-started step in the guard,
   with `step.<tool>.manual`.
-- Stuck (I/O modules, outside this item's paths): F21.vb, S7.r1, S7.r1b need the harness module to map Claude Code's
-  `Stop` to the kind `agent-end` (C39; no recorded Stop event in tests/events/). F22.ve needs a branch list in
-  `sio.Git` and a built `BranchDelete` (a stub in fake and real). F22.vd (real only) needs a way to run a RAID
-  `check` command (C38 refuses `sh`); `--check` is not stored yet either.
+- Stuck: F22.vd (real only) needs `sh` on the programs list (C38) to run a RAID `check`; the integrator decided it,
+  but adding it here was stopped by the session's permission check (it widens the programs guard): the person must
+  approve or make that change. `--check` is not stored yet. Worktree cleanup: no worktree list in sio.Git.
+- Not done: committing the retro report. F22.ve wants `refs/heads/main` unchanged after `se retro`, so a commit
+  there breaks it; the report stays written, not committed.
+- No transcripts: the harness module's "no session log" is now a warning and the retro goes on (UC9 f1); F15.vh
+  runs `se retro` with no transcript.
 - F15.vh (overhaul part): the retro is an overhaul also when the op log since the last retro has a line with the
   detail `suite-only=<ids>`. E8 must add it to the refusal of `se push release` for a failed suite-only test
   (`.Log("suite-only=" + ids)`, land/ is not in this item's paths).
