@@ -73,7 +73,8 @@ func goTests(x sio.IO, s selection) (ran, error) {
 			return ran{}, err
 		}
 		out.total += r.total
-		out.suiteOnly += r.suiteOnly
+		out.reused += r.reused
+		out.suiteOnly = append(out.suiteOnly, r.suiteOnly...)
 		out.tests = append(out.tests, r.tests...)
 	}
 	return out, nil
@@ -139,10 +140,13 @@ func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
 		if err != nil {
 			return ran{}, err
 		}
+		for _, t := range tests {
+			if t.suiteOnly {
+				out.suiteOnly = append(out.suiteOnly, t.file+"::"+t.name)
+			}
+		}
 		if s.work {
-			n := len(tests)
 			tests = slices.DeleteFunc(tests, func(t goTest) bool { return t.suiteOnly })
-			out.suiteOnly += n - len(tests)
 		}
 		if len(tests) == 0 {
 			continue
@@ -175,7 +179,13 @@ func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
 				return ran{}, err
 			}
 			for _, t := range g.tests {
-				if !s.fresh || !s.passes[t.file+"::"+t.name+"\x00"+inputs[g.ip]] {
+				pass := Result{ID: t.file + "::" + t.name, Result: "pass", Inputs: inputs[g.ip]}
+				switch {
+				case !s.passed[pass]:
+					sel = append(sel, t)
+				case s.reuse:
+					out.tests, out.reused = append(out.tests, pass), out.reused+1
+				case !s.fresh:
 					sel = append(sel, t)
 				}
 			}

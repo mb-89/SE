@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"path"
+	"strings"
 
 	sio "se/internal/io"
 	"se/internal/state"
@@ -82,4 +84,22 @@ func ResultsCall(x sio.IO, args json.RawMessage) (any, error) {
 		return nil, fmt.Errorf("results_for needs a tree")
 	}
 	return ResultsFor(x.Files, a.Tree)
+}
+
+// passed gives the passed results with inputs of every tree kept in .se/results/ (F15: a release suite reuses them).
+func passed(f sio.Files) map[Result]bool {
+	out := map[Result]bool{}
+	names, _ := f.List(resultsDir)
+	for _, n := range names {
+		r, err := ResultsFor(f, strings.TrimSuffix(path.Base(n), ".json"))
+		if err != nil {
+			continue
+		}
+		for _, t := range r.Tests {
+			if t.Result == "pass" && t.Inputs != "" {
+				out[t] = true
+			}
+		}
+	}
+	return out
 }

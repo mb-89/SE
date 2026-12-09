@@ -322,8 +322,8 @@ func fileRules() []rule {
 	contracts := func(p string) bool { return path.Base(p) == "contracts.json" }
 	md := func(p string) bool { return path.Ext(p) == ".md" }
 	return []rule{
-		{id: "des-004", reads: contracts, find: func(_ sio.IO, p string, b []byte) []Finding { return noUsers(p, b) }},
-		{id: "se-002", reads: func(p string) bool { return formatOf(p) != "" }, find: func(_ sio.IO, p string, b []byte) []Finding { return noFormat(p, b) }},
+		{id: "des-004", reads: contracts, find: noUsers},
+		{id: "se-002", reads: func(p string) bool { return formatOf(p) != "" }, find: noFormat},
 		{id: "doc-001", reads: md, find: brokenLinks},
 		{id: "tpl-001", reads: md, find: templateGap},
 		{id: "mod-001", reads: isCode, find: blockUse},
@@ -374,8 +374,9 @@ func Settings() map[string]any {
 	for id, level := range levels() {
 		m["rule."+id+".on"], m["rule."+id+".level"] = true, level
 	}
+	m[releaseBranch] = "release" // E8 declares it too (land.Settings): the guard reads it
 	for _, s := range replaced() {
-		m["step."+s.ID+".manual"] = manualDefault
+		m["step."+s.ID+".manual"] = cmp.Or(s.Manual, manualDefault)
 	}
 	return m
 }
@@ -419,7 +420,7 @@ func checkFile(x sio.IO, chat, p string, tree bool) (found []Finding, ok bool, e
 }
 
 // noUsers is des-004: a contract that no element uses.
-func noUsers(_ string, b []byte) []Finding {
+func noUsers(_ sio.IO, _ string, b []byte) []Finding {
 	var doc struct {
 		Contracts map[string]struct {
 			Users []string `json:"users"`

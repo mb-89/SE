@@ -571,8 +571,8 @@ func (s Schema) unset(b []byte, key string) []byte {
 	return s.render(want)
 }
 
-// ChatSettings lists the chat settings in force that differ from their defaults, as `key=value`, by key. A landing
-// names them in its merge commit (C18, F11). It gives the findings of the read for the landing to report.
+// ChatSettings lists the chat settings in force that differ from their defaults, as `key=value`, by key. A push to dev
+// names them in its merge commit (C18, F11). It gives the findings of the read for the push to report.
 func ChatSettings(x sio.IO, schema Schema, chat string) ([]string, []api.Finding, error) {
 	p := chatPath(chat)
 	if p == "" {

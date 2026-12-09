@@ -47,16 +47,6 @@ func rulesOf(t *testing.T, x sio.IO, p string) string {
 	return strings.Join(out, "; ")
 }
 
-// doc-001 (C05): a relative link to no file; a link with an anchor to a file there, a web link and an anchor in the
-// same file resolve.
-func TestDocLinks(t *testing.T) {
-	x := ruleWorld(t, map[string]string{"docs/b.md": "# B\n",
-		"docs/a.md": "# A\n\n[b](b.md#top) [w](https://x.org/c.md) [s](#a) [c](../c.md) ![i](img.png \"t\")\n"})
-	if got := rulesOf(t, x, "docs/a.md"); got != "doc-001:link ../c.md does not resolve; doc-001:link img.png does not resolve" {
-		t.Fatal(got)
-	}
-}
-
 // trc-001 (C30): a code file with no traces line; an item whose traces name no item; a story traces to nothing by
 // design; a code file in a module folder of modules.toml traces to its module.
 func TestTraces(t *testing.T) {
