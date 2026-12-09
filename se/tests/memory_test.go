@@ -161,6 +161,8 @@ func (m *memory) setup(c *Case, step string, v any) error {
 			f.Takes[k] = int(n)
 		}
 		m.setOS(f)
+	case "missing":
+		m.progs.Missing(fmt.Sprint(v)) // the program is not on the fake machine
 	case "releases":
 		r, _ := v.(map[string]any)
 		pkgs := map[string][]string{}
