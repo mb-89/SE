@@ -267,7 +267,13 @@ func show(x sio.IO, schema Schema, chat string) cli.Answer {
 	return in.Tell(a)
 }
 
-// Start is the session start (C25): the mode, the state and the next step (C03), the last handover note (F6), the
+// Docs is where SE's documentation is (F2).
+const Docs = "https://github.com/mb-89/SE"
+
+// Identity is the line that names SE and its documentation, the first line of the session start (C25 use 1, F2).
+const Identity = "SE " + Version + ", a systematic engineering agent. Docs: " + Docs
+
+// Start is the session start (C25): the line that names SE, the mode, the state and the next step (C03), the last handover note (F6), the
 // project settings that differ from their defaults, each with the date and the reason of the commit that set it
 // (C33, F36), and a due retro (E9, F7). In an SE project it logs the SE version and the harness (C06). It names the chat to every later shell
 // call of the agent (C39 caller), so an agent's call is told from the person's. In a foreign project it says the
@@ -281,7 +287,7 @@ func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 		}
 		return cli.Result("mode: foreign project: SE follows the house rules and writes nothing of its own here; se new makes it an SE project")
 	}
-	lines := []string{"mode: SE"}
+	lines := []string{Identity, "mode: SE"}
 	st, err := ReadStatus(x)
 	if st.Model != nil {
 		lines = append(lines, st.Lines()...)
