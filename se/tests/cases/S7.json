@@ -411,11 +411,13 @@
    "S7.r4",
    "UC9.v1",
    "E9.b5",
-   "F25.v"
+   "F25.v",
+   "C18.u3"
   ],
   "claims": [
    "S7.r4: the third retro is an overhaul, which proposes what to switch off",
-   "F25.v: every third retro is an overhaul that proposes what to switch off"
+   "F25.v: every third retro is an overhaul that proposes what to switch off",
+   "C18.u3: an overhaul after every third retro"
   ],
   "level": "system",
   "reqs": [

@@ -2,14 +2,21 @@
  {
   "id": "C03.u1",
   "source": "C03 use 1",
-  "text": "se state  ->  \"done: 4.1-4.4, 5.1-5.6; open: 6.1; next: 6.1 Interfaces\"",
+  "text": "se state  ->  \"green: 4.1-4.4, 5.1-5.6; out of date: 6.1; unknown: 6.2; open: 6.1; next: 6.1 Interfaces\"",
+  "serves": [
+   "C03.u1"
+  ],
+  "claims": [
+   "se state names the green steps as a range",
+   "it names the out-of-date step (no checkpoint)",
+   "it names the unknown step (done, but it reads from a step that is not green)",
+   "it names the open step (owned files changed)",
+   "it names the next step with its name"
+  ],
   "level": "contract",
   "reqs": [
    "F7"
   ],
-  "serves": [
-   "C03.u1"
-  ],
   "needs": [
    "E2",
    "E4"
@@ -21,149 +28,328 @@
     "se_project": {}
    },
    {
-    "file": {
-     "path": "ch6/goals.md",
-     "text": "# Goals\n"
-    }
-   },
-   {
-    "commit": "kickoff\n\nSE-Step: kickoff\nSE-Version: 7.2.0"
+    "sh": "git checkout -q -b work"
    },
    {
     "file": {
-     "path": "ch6/contracts.json",
-     "text": "{}\n"
-    }
-   }
-  ],
-  "run": {
-   "cmd": "se state"
-  },
-  "want": {
-   "stdout_contains": [
-    "done: kickoff",
-    "open: 6.1",
-    "next: 6.1"
-   ]
-  },
-  "status": "ready",
-  "note": "Assumes the process model of the E2 evidence sketch (kickoff, then 6.1 that owns ch6/contracts.json); no contract fixes the real model. The step list 4.1-5.6 of the example needs the book's full model."
- },
- {
-  "id": "C03.u2",
-  "source": "C03 use 2",
-  "text": "se state --json  ->  {\"done\": [...], \"open\": \"6.1\", \"next\": \"6.1\", \"se_version\": \"7.2.0\"}",
-  "level": "contract",
-  "reqs": [],
-  "serves": [
-   "C03.u2"
-  ],
-  "needs": [
-   "E2",
-   "E1",
-   "E4"
-  ],
-  "kind": "cli",
-  "wave": 3,
-  "setup": [
-   {
-    "se_project": {}
-   },
-   {
-    "file": {
-     "path": "ch6/goals.md",
-     "text": "# Goals\n"
+     "path": "process/model.toml",
+     "text": "format = \"process/1\"\n\n[[step]]\nid = \"5.1\"\nname = \"Elements\"\ninputs = []\nowns = [\"ch5/elements.md\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"5.2\"\nname = \"Allocation\"\ninputs = [\"5.1\"]\nowns = [\"ch5/allocation.md\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"6.1\"\nname = \"Interfaces\"\ninputs = [\"5.2\"]\nowns = [\"ch6/contracts.json\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"6.2\"\nname = \"Designs\"\ninputs = [\"6.1\"]\nowns = [\"ch6/designs/\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n"
     }
    },
    {
-    "commit": "kickoff\n\nSE-Step: kickoff\nSE-Version: 7.2.0"
-   },
-   {
-    "file": {
-     "path": "ch6/contracts.json",
-     "text": "{}\n"
-    }
-   }
-  ],
-  "run": {
-   "cmd": "se state --json"
-  },
-  "want": {
-   "stdout_contains": [
-    "\"open\"",
-    "\"6.1\"",
-    "\"se_version\""
-   ]
-  },
-  "status": "ready",
-  "note": "Assumes the process model of the E2 evidence sketch (kickoff, then 6.1 that owns ch6/contracts.json); no contract fixes the real model. JSON spacing not fixed: keys and values are checked as fragments."
- },
- {
-  "id": "C03.u3",
-  "source": "C03 use 3",
-  "text": "se state --json with two open steps  ->  \"open\": [\"6.1\", \"6.2\"]: a list whenever more than one step is open (CR-6)",
-  "level": "contract",
-  "reqs": [],
-  "serves": [
-   "C03.u3"
-  ],
-  "needs": [
-   "E2",
-   "E4"
-  ],
-  "kind": "cli",
-  "wave": 3,
-  "setup": [
-   {
-    "se_project": {}
-   },
-   {
-    "file": {
-     "path": "ch6/goals.md",
-     "text": "# Goals\n"
-    }
-   },
-   {
-    "commit": "kickoff\n\nSE-Step: kickoff\nSE-Version: 7.2.0"
-   },
-   {
-    "file": {
-     "path": "ch6/contracts.json",
-     "text": "{}\n"
-    }
+    "commit": "process model"
    },
    {
     "file": {
      "path": "ch6/designs/E1.md",
      "text": "# E1\n"
     }
+   },
+   {
+    "commit": "a draft of E1"
    }
   ],
   "run": {
-   "cmd": "se state --json"
+   "steps": [
+    {
+     "file": {
+      "path": "ch5/elements.md",
+      "text": "# Elements\n"
+     }
+    },
+    {
+     "cmd": "se checkpoint --step 5.1"
+    },
+    {
+     "file": {
+      "path": "ch5/allocation.md",
+      "text": "# Allocation\n"
+     }
+    },
+    {
+     "cmd": "se checkpoint --step 5.2"
+    },
+    {
+     "cmd": "se step done 6.2 --reason \"drafted earlier\""
+    },
+    {
+     "file": {
+      "path": "ch6/contracts.json",
+      "text": "{}\n"
+     }
+    },
+    {
+     "cmd": "se state"
+    }
+   ]
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "green: 5.1-5.2; out of date: 6.1; unknown: 6.2; open: 6.1; next: 6.1 Interfaces"
+   ]
+  },
+  "status": "ready",
+  "note": "The project model: 5.1, 5.2, 6.1 Interfaces (reads 5.2), 6.2 (reads 6.1). ch6/contracts.json is changed and not committed, so 6.1 is open."
+ },
+ {
+  "id": "C03.u2",
+  "source": "C03 use 2",
+  "text": "se state --json  ->  {\"done\":[...],\"open\":\"6.1\",\"next\":\"6.1\",\"se_version\":\"7.2.0\"}: one line of compact JSON, no spaces (CR-13)",
+  "serves": [
+   "C03.u2"
+  ],
+  "claims": [
+   "se state --json gives done, open, next and se_version, as one line of compact JSON"
+  ],
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E2",
+   "E4"
+  ],
+  "kind": "cli",
+  "wave": 3,
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git checkout -q -b work"
+   },
+   {
+    "file": {
+     "path": "process/model.toml",
+     "text": "format = \"process/1\"\n\n[[step]]\nid = \"5.1\"\nname = \"Elements\"\ninputs = []\nowns = [\"ch5/elements.md\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"5.2\"\nname = \"Allocation\"\ninputs = [\"5.1\"]\nowns = [\"ch5/allocation.md\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"6.1\"\nname = \"Interfaces\"\ninputs = [\"5.2\"]\nowns = [\"ch6/contracts.json\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"6.2\"\nname = \"Designs\"\ninputs = [\"6.1\"]\nowns = [\"ch6/designs/\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n"
+    }
+   },
+   {
+    "commit": "process model"
+   },
+   {
+    "file": {
+     "path": "ch6/designs/E1.md",
+     "text": "# E1\n"
+    }
+   },
+   {
+    "commit": "a draft of E1"
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "file": {
+      "path": "ch5/elements.md",
+      "text": "# Elements\n"
+     }
+    },
+    {
+     "cmd": "se checkpoint --step 5.1"
+    },
+    {
+     "file": {
+      "path": "ch5/allocation.md",
+      "text": "# Allocation\n"
+     }
+    },
+    {
+     "cmd": "se checkpoint --step 5.2"
+    },
+    {
+     "file": {
+      "path": "ch6/contracts.json",
+      "text": "{}\n"
+     }
+    },
+    {
+     "cmd": "se state --json"
+    }
+   ]
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "\"done\":[\"5.1\",\"5.2\"]",
+    "\"open\":\"6.1\"",
+    "\"next\":\"6.1\"",
+    "\"se_version\":\""
+   ]
+  },
+  "status": "ready",
+  "note": "The version of the se program is not known to the table."
+ },
+ {
+  "id": "C03.u3",
+  "source": "C03 use 3",
+  "text": "se state --json with two open steps  ->  \"open\": [\"6.1\", \"6.2\"]: a list whenever more than one step is open (CR-6)",
+  "serves": [
+   "C03.u3"
+  ],
+  "claims": [
+   "with two open steps, open is a list"
+  ],
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E2",
+   "E4"
+  ],
+  "kind": "cli",
+  "wave": 3,
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git checkout -q -b work"
+   },
+   {
+    "file": {
+     "path": "process/model.toml",
+     "text": "format = \"process/1\"\n\n[[step]]\nid = \"5.1\"\nname = \"Elements\"\ninputs = []\nowns = [\"ch5/elements.md\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"5.2\"\nname = \"Allocation\"\ninputs = [\"5.1\"]\nowns = [\"ch5/allocation.md\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"6.1\"\nname = \"Interfaces\"\ninputs = [\"5.2\"]\nowns = [\"ch6/contracts.json\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"6.2\"\nname = \"Designs\"\ninputs = [\"6.1\"]\nowns = [\"ch6/designs/\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n"
+    }
+   },
+   {
+    "commit": "process model"
+   },
+   {
+    "file": {
+     "path": "ch6/designs/E1.md",
+     "text": "# E1\n"
+    }
+   },
+   {
+    "commit": "a draft of E1"
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "file": {
+      "path": "ch5/elements.md",
+      "text": "# Elements\n"
+     }
+    },
+    {
+     "cmd": "se checkpoint --step 5.1"
+    },
+    {
+     "file": {
+      "path": "ch5/allocation.md",
+      "text": "# Allocation\n"
+     }
+    },
+    {
+     "cmd": "se checkpoint --step 5.2"
+    },
+    {
+     "file": {
+      "path": "ch6/contracts.json",
+      "text": "{}\n"
+     }
+    },
+    {
+     "file": {
+      "path": "ch6/designs/E2.md",
+      "text": "# E2\n"
+     }
+    },
+    {
+     "cmd": "se state --json"
+    }
+   ]
   },
   "want": {
    "exit": 0,
    "stdout_contains": [
     "\"open\":[\"6.1\",\"6.2\"]"
-   ],
-   "stdout_not_contains": [
-    "6.1, 6.2"
    ]
   },
-  "status": "ready",
-  "note": "Two steps are open: 6.1 (ch6/contracts.json) and 6.2 (ch6/designs/) have changed owned files after the last checkpoint. Assumes the process model of the E2 evidence sketch (kickoff, 6.1 owns ch6/contracts.json, 6.2 owns ch6/designs/). Assumes compact JSON with no spaces, as Go's encoding/json writes it (C03.u2 checks fragments); the old form, one string \"6.1, 6.2\", must be gone."
+  "status": "ready"
+ },
+ {
+  "id": "C03.u4",
+  "source": "C03 use 4",
+  "text": "se state with every step green  ->  \"green: 4.1-6.3; next: none, the work is done\" (F7, UC3; CR-13)",
+  "serves": [
+   "C03.u4"
+  ],
+  "claims": [
+   "with every step green, se state names them and says the work is done"
+  ],
+  "level": "contract",
+  "reqs": [
+   "F7"
+  ],
+  "needs": [
+   "E2",
+   "E4"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git checkout -q -b work"
+   },
+   {
+    "file": {
+     "path": "process/model.toml",
+     "text": "format = \"process/1\"\n\n[[step]]\nid = \"5.1\"\nname = \"Elements\"\ninputs = []\nowns = [\"ch5/elements.md\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"5.2\"\nname = \"Allocation\"\ninputs = [\"5.1\"]\nowns = [\"ch5/allocation.md\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n"
+    }
+   },
+   {
+    "commit": "process model"
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "file": {
+      "path": "ch5/elements.md",
+      "text": "# Elements\n"
+     }
+    },
+    {
+     "cmd": "se checkpoint --step 5.1"
+    },
+    {
+     "file": {
+      "path": "ch5/allocation.md",
+      "text": "# Allocation\n"
+     }
+    },
+    {
+     "cmd": "se checkpoint --step 5.2"
+    },
+    {
+     "cmd": "se state"
+    }
+   ]
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "green: 5.1-5.2; next: none, the work is done"
+   ]
+  },
+  "status": "ready"
  },
  {
   "id": "C03.e1",
   "source": "C03 error 1",
   "text": "No SE commits yet -> \"no steps done; next: kickoff\"",
+  "serves": [
+   "C03.e1"
+  ],
+  "claims": [
+   "with no SE commits, se state says no step is done and the first step is next"
+  ],
   "level": "contract",
   "reqs": [
    "F7"
-  ],
-  "serves": [
-   "C03.e1"
   ],
   "needs": [
    "E2",
@@ -174,14 +360,30 @@
   "setup": [
    {
     "se_project": {}
+   },
+   {
+    "sh": "git checkout -q -b work"
+   },
+   {
+    "file": {
+     "path": "process/model.toml",
+     "text": "format = \"process/1\"\n\n[[step]]\nid = \"kickoff\"\nname = \"Kickoff\"\ninputs = []\nowns = [\"docs/goals.md\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"6.1\"\nname = \"Interfaces\"\ninputs = [\"kickoff\"]\nowns = [\"ch6/contracts.json\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n"
+    }
+   },
+   {
+    "commit": "process model"
    }
   ],
   "run": {
    "cmd": "se state"
   },
   "want": {
+   "exit": 0,
    "stdout_contains": [
     "no steps done; next: kickoff"
+   ],
+   "unchanged": [
+    ".se"
    ]
   },
   "status": "ready"

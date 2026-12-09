@@ -3,11 +3,14 @@
   "id": "C13.u1",
   "source": "C13 use 1",
   "text": "se mode  ->  \"SE\" or \"foreign\"",
-  "level": "contract",
-  "reqs": [],
   "serves": [
    "C13.u1"
   ],
+  "claims": [
+   "se mode says SE in an SE project"
+  ],
+  "level": "contract",
+  "reqs": [],
   "needs": [
    "E2",
    "E4"
@@ -23,12 +26,52 @@
    "cmd": "se mode"
   },
   "want": {
+   "exit": 0,
    "stdout_contains": [
     "SE"
    ],
    "stdout_not_contains": [
     "foreign"
+   ],
+   "unchanged": [
+    ".se"
    ]
+  },
+  "status": "ready"
+ },
+ {
+  "id": "C13.u1b",
+  "source": "C13 use 1",
+  "text": "se mode  ->  \"SE\" or \"foreign\"",
+  "serves": [
+   "C13.u1"
+  ],
+  "claims": [
+   "se mode says foreign in a repository with no se.toml"
+  ],
+  "level": "contract",
+  "reqs": [
+   "F13"
+  ],
+  "needs": [
+   "E2",
+   "E4"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "repo": "main"
+   }
+  ],
+  "run": {
+   "cmd": "se mode"
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "foreign"
+   ],
+   "unchanged": true
   },
   "status": "ready"
  },
@@ -36,12 +79,15 @@
   "id": "C13.u2",
   "source": "C13 use 2",
   "text": "mode() in a hook or a tool  ->  \"foreign\"  (before any write)",
+  "serves": [
+   "C13.u2"
+  ],
+  "claims": [
+   "a hook asks the mode before any write: in a foreign project it writes nothing and reports nothing"
+  ],
   "level": "contract",
   "reqs": [
    "F14"
-  ],
-  "serves": [
-   "C13.u2"
   ],
   "needs": [
    "E6",
@@ -82,7 +128,8 @@
    "exit": 0,
    "stdout_not_contains": [
     "des-004"
-   ]
+   ],
+   "unchanged": true
   },
   "status": "ready",
   "note": "The hook asks mode() first: in a foreign project no monitor runs, so the known breach gives no finding. Assumes des-004 flags a contract with an empty users list, as the C17 example shows (\"C12 has no users\")."
@@ -91,11 +138,14 @@
   "id": "C13.e1",
   "source": "C13 error 1",
   "text": "Not in a Git repository -> \"foreign\" (the safe value)",
-  "level": "contract",
-  "reqs": [],
   "serves": [
    "C13.e1"
   ],
+  "claims": [
+   "outside a Git repository the mode is foreign"
+  ],
+  "level": "contract",
+  "reqs": [],
   "needs": [
    "E2",
    "E4"
@@ -107,11 +157,13 @@
    "cmd": "se mode"
   },
   "want": {
+   "exit": 0,
    "stdout_contains": [
     "foreign"
-   ]
+   ],
+   "unchanged": true
   },
   "status": "ready",
-  "note": "Runs in a new empty directory, outside any Git repository."
+  "note": "Runs in a new empty folder, outside any Git repository."
  }
 ]

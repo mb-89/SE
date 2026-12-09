@@ -3,12 +3,15 @@
   "id": "C15.u1",
   "source": "C15 use 1",
   "text": "step_context(\"6.1\")  ->  {\"skills\": [\"interfaces\"], \"rules\": [\"des-004\"], \"tools\": [\"iface list\", \"iface check\"], \"template\": \"contract\"}",
+  "serves": [
+   "C15.u1"
+  ],
+  "claims": [
+   "step_context names the skills, rules, tools and template of a step"
+  ],
   "level": "contract",
   "reqs": [
    "F8"
-  ],
-  "serves": [
-   "C15.u1"
   ],
   "needs": [
    "E3",
@@ -49,11 +52,14 @@
   "id": "C15.e1",
   "source": "C15 error 1",
   "text": "Unknown step -> \"no step 6.9 in the process model; steps: 6.1, 6.2, 6.3\"",
-  "level": "contract",
-  "reqs": [],
   "serves": [
    "C15.e1"
   ],
+  "claims": [
+   "an unknown step is refused with the steps of the process model"
+  ],
+  "level": "contract",
+  "reqs": [],
   "needs": [
    "E3",
    "E2"
@@ -63,6 +69,15 @@
   "setup": [
    {
     "se_project": {}
+   },
+   {
+    "file": {
+     "path": "process/model.toml",
+     "text": "format = \"process/1\"\n\n[[step]]\nid = \"6.1\"\nname = \"Interfaces\"\ninputs = []\nowns = [\"ch6/contracts.json\", \"ch6/iface-list.json\", \"ch6/pages/\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"6.2\"\nname = \"Designs\"\ninputs = [\"6.1\"]\nowns = [\"ch6/designs/\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"6.3\"\nname = \"Chapter text\"\ninputs = [\"6.2\"]\nowns = [\"ch6/chapter6.md\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n"
+    }
+   },
+   {
+    "commit": "process model"
    }
   ],
   "run": {
@@ -72,9 +87,8 @@
    }
   },
   "want": {
-   "error": "no step 6.9 in the process model"
+   "error": "no step 6.9 in the process model; steps: 6.1, 6.2, 6.3"
   },
-  "status": "ready",
-  "note": "The list of steps after it depends on the process model and is not checked."
+  "status": "ready"
  }
 ]
