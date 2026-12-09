@@ -2,23 +2,23 @@
  {
   "id": "E7.b1",
   "source": "E7 behaviour 1",
-  "text": "a language with no selector -> none of its tests run at landing; a warning names it; the release suite runs them (C19, R4)",
+  "text": "a language with no selector -> none of its tests run at a push to dev; a warning names it; the release suite runs them, or, where the language has no runner either (C38), reports se-007 and gives no push and no tag (C19, C32, R4; CR-13 #504)",
+  "serves": [
+   "E7.b1"
+  ],
+  "claims": [
+   "E7.b1: a language with no selector: none of its tests run at a push to dev (a test that would fail does not stop it)",
+   "E7.b1: a warning names it"
+  ],
   "level": "element",
   "reqs": [
    "F29"
   ],
-  "serves": [
-   "E7.b1"
-  ],
   "needs": [
-   "E8",
-   "E2",
-   "E4",
-   "E6",
-   "E7"
+   "E7",
+   "E8"
   ],
   "kind": "cli",
-  "wave": 4,
   "setup": [
    {
     "se_project": {}
@@ -45,125 +45,209 @@
     "commit": "a Rust crate with one test"
    },
    {
+    "sh": "git init -q --bare .git/remote.git && git remote add origin .git/remote.git"
+   },
+   {
     "sh": "git checkout -q -b work"
    },
    {
     "file": {
      "path": "src/lib.rs",
-     "text": "/// Returns one.\npub fn a() -> i32 { 1 }\n"
+     "text": "pub fn a() -> i32 { 2 }\n"
     }
    },
    {
-    "commit": "work: comment"
+    "commit": "work: a returns 2"
    }
   ],
   "run": {
-   "cmd": "se land"
+   "cmd": "se push dev"
   },
   "want": {
    "exit": 0,
    "stdout_contains": [
-    "landed"
+    "pushed "
    ],
    "stderr_contains": [
-    "no selector for "
+    "se: warning: no selector for ",
+    "its tests run in the release suite"
+   ],
+   "refs": {
+    "refs/heads/main": "SE-Push-Dev: "
+   },
+   "unchanged": [
+    "refs/heads/main",
+    "origin/main",
+    "refs/remotes/origin/main",
+    "HEAD",
+    ".se"
+   ]
+  },
+  "status": "ready"
+ },
+ {
+  "id": "E7.b1b",
+  "source": "E7 behaviour 1",
+  "text": "a language with no selector -> none of its tests run at a push to dev; a warning names it; the release suite runs them, or, where the language has no runner either (C38), reports se-007 and gives no push and no tag (C19, C32, R4; CR-13 #504)",
+  "serves": [
+   "E7.b1"
+  ],
+  "claims": [
+   "E7.b1: the release reads the tests of a language with no selector: with no runner either, se-007 gives no push and no tag"
+  ],
+  "level": "element",
+  "reqs": [
+   "F15"
+  ],
+  "needs": [
+   "E7",
+   "E8"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "Cargo.toml",
+     "text": "[package]\nname = \"m\"\nversion = \"0.1.0\"\nedition = \"2021\"\n"
+    }
+   },
+   {
+    "file": {
+     "path": "src/lib.rs",
+     "text": "pub fn a() -> i32 { 1 }\n"
+    }
+   },
+   {
+    "file": {
+     "path": "tests/a.rs",
+     "text": "#[test]\nfn a() { assert_eq!(m::a(), 1); }\n"
+    }
+   },
+   {
+    "commit": "a Rust crate with one test"
+   },
+   {
+    "sh": "git init -q --bare .git/remote.git && git remote add origin .git/remote.git"
+   }
+  ],
+  "run": {
+   "cmd": "se push release",
+   "stdin": "y\n"
+  },
+  "want": {
+   "exit": 2,
+   "stderr_contains": [
+    "se-007"
+   ],
+   "remedy": "",
+   "remote": {
+    "origin/release": null
+   },
+   "tags": {
+    "v0.1.0": null
+   },
+   "unchanged": [
+    "refs/heads/release",
+    ".se"
    ]
   },
   "status": "ready",
-  "note": "Rust has no selector, so none of its tests run at landing and the landing goes on with a warning. That the release suite runs them is C32. Warning assumed on stderr: C43 gives no form for a warning."
+  "note": "E7.b1 changed by CR-13 #504."
  },
  {
-  "id": "E7.a1",
-  "source": "added for C6",
-  "text": "A suite-only test never runs during work.",
+  "id": "E7.b2",
+  "source": "E7 behaviour 2",
+  "text": "`se test --suite os --background` -> the OS door's suite against the real operating system, no agent turns; se-009 info on a pass, a warning naming each failed case (C19, F40)",
+  "serves": [
+   "E7.b2"
+  ],
+  "claims": [
+   "E7.b2: se test --suite os --background runs the OS door's suite: a pass gives se-009",
+   "E7.b2: no agent turns (the harness is not called)"
+  ],
   "level": "element",
   "reqs": [
-   "C6"
+   "F40"
   ],
-  "serves": [],
   "needs": [
-   "E7"
+   "E7",
+   "E10"
   ],
   "kind": "cli",
-  "wave": 5,
-  "setup": [],
-  "run": null,
-  "want": {},
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "os": "linux"
+   },
+   {
+    "fake": "claude"
+   }
+  ],
+  "run": {
+   "cmd": "se test --suite os --background"
+  },
+  "want": {
+   "exit": 0,
+   "files": {
+    ".se/findings.json": "se-009",
+    ".fake/claude.log": null
+   },
+   "unchanged": [
+    ".se"
+   ]
+  },
   "status": "ready",
-  "todo": "Underspecified: no contract or design says how a test is marked suite-only (a pytest marker, a Go build tag, a list). Once fixed, se test --all during work skips the marked test of a fixture.",
-  "added": true
+  "note": "In memory the OS door's fake plays Linux; in real mode the suite runs against the real operating system."
  },
  {
-  "id": "E7.a2",
-  "source": "added for Q11",
-  "text": "SE's full test suite finishes within 2 minutes on the reference machine (suite-only test, timed).",
+  "id": "E7.b2b",
+  "source": "E7 behaviour 2",
+  "text": "`se test --suite os --background` -> the OS door's suite against the real operating system, no agent turns; se-009 info on a pass, a warning naming each failed case (C19, F40)",
+  "serves": [
+   "E7.b2"
+  ],
+  "claims": [
+   "E7.b2: a failed case of the OS door's suite gives a warning"
+  ],
   "level": "element",
   "reqs": [
-   "Q11"
+   "F40"
   ],
-  "serves": [],
-  "needs": [
-   "E1",
-   "E2",
-   "E3",
-   "E4",
-   "E5",
-   "E6",
-   "E7",
-   "E8",
-   "E9"
-  ],
-  "kind": "cli",
-  "wave": 5,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "ready",
-  "todo": "Timing on the reference machine: a person runs go test ./tests/ there and checks it ends within 2 minutes (13 s per element, 3 s reserve).",
-  "added": true
- },
- {
-  "id": "E7.a3",
-  "source": "added for F27",
-  "text": "Change a file, check the finding, run the test, check it closes; a deliberately flaky test.",
-  "level": "contract",
-  "reqs": [
-   "F27"
-  ],
-  "serves": [],
   "needs": [
    "E7",
-   "E6"
+   "E10"
   ],
   "kind": "cli",
-  "wave": 5,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "ready",
-  "todo": "Underspecified: the E7 design (F27) does not say when E7 reports the finding for an affected test without a pass (checkpoint, se check or landing), nor how many runs show a test is flaky.",
-  "added": true
- },
- {
-  "id": "E7.a4",
-  "source": "added for F30",
-  "text": "Test both settings: open tests run in the background only where the project's configuration allows it.",
-  "level": "contract",
-  "reqs": [
-   "F30"
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "os": {
+     "name": "linux",
+     "fail": [
+      "install vale"
+     ]
+    }
+   }
   ],
-  "serves": [],
-  "needs": [
-   "E7",
-   "E2"
-  ],
-  "kind": "cli",
-  "wave": 5,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "ready",
-  "todo": "Underspecified: the E7 design fixes tests.background and the PostToolUse start, but results/1 has no file layout in .se/results/, so no case can see that a background run started. A person changes a file with the setting on and off and checks a run starts only when it is on.",
-  "added": true
+  "run": {
+   "cmd": "se test --suite os --background"
+  },
+  "want": {
+   "exit": 0,
+   "files": {
+    ".se/findings.json": "warning"
+   },
+   "unchanged": [
+    ".se"
+   ]
+  },
+  "status": "ready"
  }
 ]

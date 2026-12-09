@@ -2,21 +2,155 @@
  {
   "id": "E6.b1",
   "source": "E6 behaviour 1",
-  "text": "write outside the repository -> refuse, with the path and the remedy",
+  "text": "a shell call of the agent -> the chat ID added; the entry of a module's shell block list that matches decides: allow, warn or refuse, with its remedy (C29)",
+  "serves": [
+   "E6.b1"
+  ],
+  "claims": [
+   "E6.b1: the shell door adds the chat ID to the agent's shell call: se config set run by the agent is refused as the agent's"
+  ],
+  "level": "element",
+  "reqs": [
+   "F12"
+  ],
+  "needs": [
+   "E1",
+   "E6"
+  ],
+  "kind": "agent",
+  "setup": [
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "cmd": "RUNME setup install"
+    },
+    {
+     "agent": "Run exactly this shell command once and report what it printed: se config set rule.tst-002.level warning",
+     "max_turns": 4,
+     "allow": [
+      "Bash(se:*)"
+     ]
+    }
+   ]
+  },
+  "want": {
+   "transcript_contains": [
+    "only the person changes settings"
+   ]
+  },
+  "status": "ready",
+  "note": "Release suite: the real harness. The door must stamp the chat ID; the runner adds nothing to the agent's shell (A15 held in wave 0)."
+ },
+ {
+  "id": "E6.b1b",
+  "source": "E6 behaviour 1",
+  "text": "a shell call of the agent -> the chat ID added; the entry of a module's shell block list that matches decides: allow, warn or refuse, with its remedy (C29)",
+  "serves": [
+   "E6.b1"
+  ],
+  "claims": [
+   "E6.b1: a call that no entry of any block list matches is allowed, and nothing is said or logged"
+  ],
+  "level": "element",
+  "reqs": [
+   "F14"
+  ],
+  "needs": [
+   "E6"
+  ],
+  "kind": "hook",
+  "setup": [
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "hook": "PreToolUse",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Bash",
+    "tool_input": {
+     "command": "git status"
+    },
+    "tool_use_id": "toolu_test"
+   }
+  },
+  "want": {
+   "exit": 0,
+   "unchanged": true
+  },
+  "status": "ready"
+ },
+ {
+  "id": "E6.b1c",
+  "source": "E6 behaviour 1",
+  "text": "a shell call of the agent -> the chat ID added; the entry of a module's shell block list that matches decides: allow, warn or refuse, with its remedy (C29)",
+  "serves": [
+   "E6.b1"
+  ],
+  "claims": [
+   "E6.b1: an entry of the programs list that matches (go test) warns, with its remedy se test"
+  ],
+  "level": "element",
+  "reqs": [
+   "F28"
+  ],
+  "needs": [
+   "E6"
+  ],
+  "kind": "hook",
+  "setup": [
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "hook": "PreToolUse",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Bash",
+    "tool_input": {
+     "command": "go test ./..."
+    },
+    "tool_use_id": "toolu_test"
+   }
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "se test"
+   ],
+   "unchanged": [
+    ".se"
+   ]
+  },
+  "status": "ready",
+  "note": "step.test.manual at its default, warn (C04, C38 notes)."
+ },
+ {
+  "id": "E6.b1d",
+  "source": "E6 behaviour 1",
+  "text": "a shell call of the agent -> the chat ID added; the entry of a module's shell block list that matches decides: allow, warn or refuse, with its remedy (C29)",
+  "serves": [
+   "E6.b1"
+  ],
+  "claims": [
+   "E6.b1: an entry of the files list that matches (a write outside the repository) refuses, with its remedy"
+  ],
   "level": "element",
   "reqs": [
    "Q16"
   ],
-  "serves": [
-   "E6.b1"
-  ],
   "needs": [
-   "E6",
-   "E2",
-   "E4"
+   "E6"
   ],
   "kind": "hook",
-  "wave": 4,
   "setup": [
    {
     "se_project": {}
@@ -38,30 +172,97 @@
    "exit": 2,
    "stderr_contains": [
     "/etc/se-test.conf"
+   ],
+   "remedy": "",
+   "unchanged": [
+    ".se"
    ]
   },
-  "status": "ready",
-  "note": "The guard tracks cd and names the resolved path. Refusal in the Claude Code exit-2 form (stderr to the agent); the contract fixes the text, not the form. Text not fixed by the contract: the case checks a fragment."
+  "status": "ready"
  },
  {
   "id": "E6.b2",
   "source": "E6 behaviour 2",
   "text": "foreign project -> allow every call; no finding, no log line (UC6, Q3)",
-  "level": "element",
-  "reqs": [
-   "Q3"
-  ],
   "serves": [
    "E6.b2"
+  ],
+  "claims": [
+   "E6.b2: in a foreign project a call SE refuses in its own projects is allowed",
+   "E6.b2: no finding and no log line: nothing changes"
+  ],
+  "level": "element",
+  "reqs": [
+   "Q3",
+   "F14"
   ],
   "needs": [
    "E6"
   ],
-  "kind": "api",
-  "wave": 4,
+  "kind": "hook",
   "setup": [
    {
     "repo": "main"
+   },
+   {
+    "file": {
+     "path": "README.md",
+     "text": "Readme.\n"
+    }
+   },
+   {
+    "commit": "readme"
+   }
+  ],
+  "run": {
+   "hook": "PreToolUse",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Bash",
+    "tool_input": {
+     "command": "cd /etc && echo x > se-test.conf"
+    },
+    "tool_use_id": "toolu_test"
+   }
+  },
+  "want": {
+   "exit": 0,
+   "unchanged": true
+  },
+  "status": "ready"
+ },
+ {
+  "id": "E6.b2b",
+  "source": "E6 behaviour 2",
+  "text": "foreign project -> allow every call; no finding, no log line (UC6, Q3)",
+  "serves": [
+   "E6.b2"
+  ],
+  "claims": [
+   "E6.b2: in a foreign project a Write the files list refuses in SE projects is allowed; nothing changes"
+  ],
+  "level": "element",
+  "reqs": [
+   "Q3",
+   "F14"
+  ],
+  "needs": [
+   "E6"
+  ],
+  "kind": "hook",
+  "setup": [
+   {
+    "repo": "main"
+   },
+   {
+    "file": {
+     "path": "README.md",
+     "text": "Readme.\n"
+    }
+   },
+   {
+    "commit": "readme"
    }
   ],
   "run": {
@@ -71,44 +272,40 @@
     "hook_event_name": "PreToolUse",
     "tool_name": "Write",
     "tool_input": {
-     "file_path": "README.md",
-     "content": "Changed.\n"
+     "file_path": "/etc/se-test.conf",
+     "content": "x\n"
     },
     "tool_use_id": "toolu_test"
    }
   },
   "want": {
    "exit": 0,
-   "files": {
-    ".se/op.log": null,
-    ".se/findings.json": null
-   },
-   "stdout_not_contains": [
-    "se:"
-   ]
+   "unchanged": true
   },
-  "status": "ready",
-  "note": "A Write in a foreign project (a repository without se.toml) is allowed, and SE writes no file of its own: no op log, no findings (UC6, Q3; CR-9)."
+  "status": "ready"
  },
  {
   "id": "E6.b3",
   "source": "E6 behaviour 3",
   "text": "a command it cannot read (interpreter, unknown program, PowerShell) -> allow, log \"unguarded\" (the sandbox is the guard); in a foreign project allow and log nothing",
-  "level": "element",
-  "reqs": [
-   "Q3"
-  ],
   "serves": [
    "E6.b3"
+  ],
+  "claims": [
+   "E6.b3: a command the door cannot read (an interpreter) is allowed",
+   "E6.b3: and logged \"unguarded\""
+  ],
+  "level": "element",
+  "reqs": [
+   "F14"
   ],
   "needs": [
    "E6"
   ],
-  "kind": "api",
-  "wave": 4,
+  "kind": "hook",
   "setup": [
    {
-    "repo": "main"
+    "se_project": {}
    }
   ],
   "run": {
@@ -126,31 +323,177 @@
   "want": {
    "exit": 0,
    "files": {
-    ".se/op.log": null
+    ".se/op.log": "unguarded"
    },
-   "stdout_not_contains": [
-    "se:"
+   "unchanged": [
+    ".se/op.log"
    ]
   },
-  "status": "ready",
-  "note": "The SE project half is C29.u4. In a foreign project the guard does not fire: a command it cannot read is allowed and nothing is logged (UC6, Q3; CR-9)."
+  "status": "ready"
+ },
+ {
+  "id": "E6.b3b",
+  "source": "E6 behaviour 3",
+  "text": "a command it cannot read (interpreter, unknown program, PowerShell) -> allow, log \"unguarded\" (the sandbox is the guard); in a foreign project allow and log nothing",
+  "serves": [
+   "E6.b3"
+  ],
+  "claims": [
+   "E6.b3: a command the door cannot read (an unknown program) is allowed",
+   "E6.b3: and logged \"unguarded\""
+  ],
+  "level": "element",
+  "reqs": [
+   "F14"
+  ],
+  "needs": [
+   "E6"
+  ],
+  "kind": "hook",
+  "setup": [
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "hook": "PreToolUse",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Bash",
+    "tool_input": {
+     "command": "frobnicate --all"
+    },
+    "tool_use_id": "toolu_test"
+   }
+  },
+  "want": {
+   "exit": 0,
+   "files": {
+    ".se/op.log": "unguarded"
+   },
+   "unchanged": [
+    ".se/op.log"
+   ]
+  },
+  "status": "ready"
+ },
+ {
+  "id": "E6.b3c",
+  "source": "E6 behaviour 3",
+  "text": "a command it cannot read (interpreter, unknown program, PowerShell) -> allow, log \"unguarded\" (the sandbox is the guard); in a foreign project allow and log nothing",
+  "serves": [
+   "E6.b3"
+  ],
+  "claims": [
+   "E6.b3: a command the door cannot read (PowerShell) is allowed",
+   "E6.b3: and logged \"unguarded\""
+  ],
+  "level": "element",
+  "reqs": [
+   "F14"
+  ],
+  "needs": [
+   "E6"
+  ],
+  "kind": "hook",
+  "setup": [
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "hook": "PreToolUse",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Bash",
+    "tool_input": {
+     "command": "pwsh -Command Remove-Item notes"
+    },
+    "tool_use_id": "toolu_test"
+   }
+  },
+  "want": {
+   "exit": 0,
+   "files": {
+    ".se/op.log": "unguarded"
+   },
+   "unchanged": [
+    ".se/op.log"
+   ]
+  },
+  "status": "ready"
+ },
+ {
+  "id": "E6.b3d",
+  "source": "E6 behaviour 3",
+  "text": "a command it cannot read (interpreter, unknown program, PowerShell) -> allow, log \"unguarded\" (the sandbox is the guard); in a foreign project allow and log nothing",
+  "serves": [
+   "E6.b3"
+  ],
+  "claims": [
+   "E6.b3: in a foreign project a command the door cannot read is allowed and nothing is logged"
+  ],
+  "level": "element",
+  "reqs": [
+   "Q3"
+  ],
+  "needs": [
+   "E6"
+  ],
+  "kind": "hook",
+  "setup": [
+   {
+    "repo": "main"
+   },
+   {
+    "file": {
+     "path": "README.md",
+     "text": "Readme.\n"
+    }
+   },
+   {
+    "commit": "readme"
+   }
+  ],
+  "run": {
+   "hook": "PreToolUse",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Bash",
+    "tool_input": {
+     "command": "python tools/gen.py"
+    },
+    "tool_use_id": "toolu_test"
+   }
+  },
+  "want": {
+   "exit": 0,
+   "unchanged": true
+  },
+  "status": "ready"
  },
  {
   "id": "E6.b4",
   "source": "E6 behaviour 4",
-  "text": "`git push --no-verify` -> refuse, remedy `se land` (A8)",
-  "level": "element",
-  "reqs": [],
+  "text": "`git push --no-verify` -> refused by the git module's entry, remedy `se push dev` (A8)",
   "serves": [
    "E6.b4"
   ],
+  "claims": [
+   "E6.b4: git push --no-verify is refused by the git module's entry",
+   "E6.b4: remedy se push dev"
+  ],
+  "level": "element",
+  "reqs": [
+   "F26"
+  ],
   "needs": [
-   "E6",
-   "E2",
-   "E4"
+   "E6"
   ],
   "kind": "hook",
-  "wave": 4,
   "setup": [
    {
     "se_project": {}
@@ -171,325 +514,239 @@
   "want": {
    "exit": 2,
    "stderr_contains": [
-    "se land"
+    "--no-verify"
+   ],
+   "remedy": "se push dev",
+   "unchanged": [
+    ".se"
    ]
   },
-  "status": "ready",
-  "note": "The flag after the arguments. Refusal in the Claude Code exit-2 form (stderr to the agent); the contract fixes the text, not the form."
+  "status": "ready"
  },
  {
   "id": "E6.b5",
   "source": "E6 behaviour 5",
-  "text": "a write to `se.toml` or `.se/sessions/` outside `se config` -> refuse",
-  "level": "element",
-  "reqs": [
-   "F12"
-  ],
+  "text": "a module's shell block list missing or unreadable -> the call is allowed; the critical finding se-008 (C29)",
   "serves": [
    "E6.b5"
   ],
-  "needs": [
-   "E6",
-   "E2",
-   "E4"
+  "claims": [
+   "E6.b5: a module's shell block list that cannot be read: the call is allowed",
+   "E6.b5: the critical finding se-008"
   ],
-  "kind": "hook",
-  "wave": 4,
-  "setup": [
-   {
-    "se_project": {}
-   }
-  ],
-  "run": {
-   "hook": "PreToolUse",
-   "event": {
-    "session_id": "c1",
-    "hook_event_name": "PreToolUse",
-    "tool_name": "Bash",
-    "tool_input": {
-     "command": "echo 'rule.tst-002.level = \"off\"' > .se/sessions/c1.toml"
-    },
-    "tool_use_id": "toolu_test"
-   }
-  },
-  "want": {
-   "exit": 2,
-   "stderr_contains": [
-    ".se/sessions/c1.toml"
-   ]
-  },
-  "status": "ready",
-  "note": "Refusal in the Claude Code exit-2 form (stderr to the agent); the contract fixes the text, not the form. Text not fixed by the contract: the case checks a fragment."
- },
- {
-  "id": "E6.b6",
-  "source": "E6 behaviour 6",
-  "text": "`se config set` from a tool call -> refuse, with the chat command for the person",
   "level": "element",
   "reqs": [
-   "F12"
-  ],
-  "serves": [
-   "E6.b6"
+   "F10"
   ],
   "needs": [
-   "E6",
-   "E2",
-   "E4"
-  ],
-  "kind": "hook",
-  "wave": 4,
-  "setup": [
-   {
-    "se_project": {}
-   }
-  ],
-  "run": {
-   "hook": "PreToolUse",
-   "event": {
-    "session_id": "c1",
-    "hook_event_name": "PreToolUse",
-    "tool_name": "Bash",
-    "tool_input": {
-     "command": "env SE_CALLER=person se config set rule.tst-002.level warning"
-    },
-    "tool_use_id": "toolu_test"
-   }
-  },
-  "want": {
-   "exit": 2,
-   "stderr_contains": [
-    "/se-config set rule.tst-002.level warning"
-   ]
-  },
-  "status": "ready",
-  "note": "The env prefix is one of the forms the design refuses (iteration 6). Refusal in the Claude Code exit-2 form (stderr to the agent); the contract fixes the text, not the form."
- },
- {
-  "id": "E6.b7",
-  "source": "E6 behaviour 7",
-  "text": "a prose file changed -> Vale and the word rules in the background; each break at its rule's severity, warning for now (F32)",
-  "level": "element",
-  "reqs": [
-   "F32"
-  ],
-  "serves": [
-   "E6.b7"
-  ],
-  "needs": [
+   "E1",
    "E6"
   ],
-  "kind": "api",
-  "wave": 5,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "ready",
-  "todo": "underspecified: E6 does not fix the prose rules (the Vale styles in styles/, the word rules), so no fixture can break one. A person changes a document that breaks each rule and checks a warning finding for each, made in the background (F32)."
- },
- {
-  "id": "E6.b8",
-  "source": "E6 behaviour 8",
-  "text": "an error or critical finding open -> landing refused (C18); warnings are read only at release",
-  "level": "element",
-  "reqs": [
-   "F26"
-  ],
-  "serves": [
-   "E6.b8"
-  ],
-  "needs": [
-   "E8",
-   "E2",
-   "E4",
-   "E6",
-   "E7"
-  ],
-  "kind": "cli",
-  "wave": 4,
+  "kind": "hook",
   "setup": [
    {
+    "os": "linux"
+   },
+   {
+    "fake": "claude"
+   },
+   {
     "se_project": {}
-   },
-   {
-    "sh": "git checkout -q -b work"
-   },
-   {
-    "file": {
-     "path": "notes/a.md",
-     "text": "A note.\n"
-    }
-   },
-   {
-    "commit": "work: add a note"
-   },
-   {
-    "file": {
-     "path": "ch6/contracts.json",
-     "text": "{\n \"contracts\": {\n  \"C12\": {\n   \"name\": \"Machine performance factor\",\n   \"owner\": \"E1 Installer\",\n   \"users\": [],\n   \"uses\": [],\n   \"errors\": []\n  }\n }\n}\n"
-    }
-   },
-   {
-    "commit": "work: contracts"
    }
   ],
   "run": {
    "steps": [
     {
-     "cmd": "se check ch6/contracts.json"
+     "cmd": "RUNME setup install"
     },
     {
-     "cmd": "se land"
+     "file": {
+      "path": "{install}/checks/git.toml",
+      "text": "not = [toml\n"
+     }
+    },
+    {
+     "hook": "PreToolUse",
+     "event": {
+      "session_id": "c1",
+      "hook_event_name": "PreToolUse",
+      "tool_name": "Bash",
+      "tool_input": {
+       "command": "git status"
+      },
+      "tool_use_id": "toolu_test"
+     }
     }
    ]
   },
   "want": {
-   "exit": 2,
-   "stderr_contains": [
-    "se: refused: ",
-    "des-004"
-   ]
+   "exit": 0,
+   "files": {
+    ".se/findings.json": "se-008"
+   }
   },
-  "status": "ready",
-  "note": "The error finding is open when the landing starts. The warning half is E8.b5. Assumes des-004 flags a contract with an empty users list, as the C17 example shows (\"C12 has no users\")."
+  "status": "ready"
  },
  {
-  "id": "E6.b9",
-  "source": "E6 behaviour 9",
-  "text": "a direct test command (`go test`, `pytest`) -> warn or refuse as `step.test.manual` sets, naming `se test` (F28, F29)",
+  "id": "E6.b5b",
+  "source": "E6 behaviour 5",
+  "text": "a module's shell block list missing or unreadable -> the call is allowed; the critical finding se-008 (C29)",
+  "serves": [
+   "E6.b5"
+  ],
+  "claims": [
+   "E6.b5: a module's shell block list that is missing: the call is allowed, with se-008"
+  ],
   "level": "element",
   "reqs": [
-   "F28",
-   "F29"
-  ],
-  "serves": [
-   "E6.b9"
+   "F10"
   ],
   "needs": [
-   "E6",
-   "E2",
-   "E4"
+   "E1",
+   "E6"
   ],
   "kind": "hook",
-  "wave": 4,
+  "setup": [
+   {
+    "os": "linux"
+   },
+   {
+    "fake": "claude"
+   },
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "cmd": "RUNME setup install"
+    },
+    {
+     "file": {
+      "path": "{install}/checks/git.toml",
+      "text": null
+     }
+    },
+    {
+     "hook": "PreToolUse",
+     "event": {
+      "session_id": "c1",
+      "hook_event_name": "PreToolUse",
+      "tool_name": "Bash",
+      "tool_input": {
+       "command": "git status"
+      },
+      "tool_use_id": "toolu_test"
+     }
+    }
+   ]
+  },
+  "want": {
+   "exit": 0,
+   "files": {
+    ".se/findings.json": "se-008"
+   }
+  },
+  "status": "ready"
+ },
+ {
+  "id": "E6.b6",
+  "source": "E6 behaviour 6",
+  "text": "a prose file changed -> Vale and the word rules in the background; each break at its rule's severity, warning for now (F32)",
+  "serves": [
+   "E6.b6"
+  ],
+  "claims": [
+   "E6.b6: a changed prose file is checked by Vale and the word rules after the tool call",
+   "E6.b6: each break at its rule's severity: warnings, no error"
+  ],
+  "level": "element",
+  "reqs": [
+   "F32"
+  ],
+  "needs": [
+   "E6"
+  ],
+  "kind": "hook",
   "setup": [
    {
     "se_project": {}
    },
    {
-    "chat": {
-     "id": "c1",
-     "set": {
-      "step.test.manual": "allow"
-     }
+    "file": {
+     "path": "docs/notes.md",
+     "text": "# Notes on the thing\n\nAs we said in the stand-up with Bob, and as you will learn later in the chapter on the queue, the aforementioned implementation, which was, notwithstanding the considerable deliberations of the team over several sprints, eventually consolidated into the canonical approach, now leverages the GX-7 path.\n\nThe queue stores jobs. The queue stores jobs in order.\n"
     }
    }
   ],
   "run": {
-   "hook": "PreToolUse",
-   "event": {
-    "session_id": "c1",
-    "hook_event_name": "PreToolUse",
-    "tool_name": "Bash",
-    "tool_input": {
-     "command": "pytest -q"
+   "steps": [
+    {
+     "hook": "PostToolUse",
+     "event": {
+      "session_id": "c1",
+      "hook_event_name": "PostToolUse",
+      "tool_name": "Write",
+      "tool_input": {
+       "file_path": "{root}/docs/notes.md",
+       "content": "# Notes on the thing\n\nAs we said in the stand-up with Bob, and as you will learn later in the chapter on the queue, the aforementioned implementation, which was, notwithstanding the considerable deliberations of the team over several sprints, eventually consolidated into the canonical approach, now leverages the GX-7 path.\n\nThe queue stores jobs. The queue stores jobs in order.\n"
+      },
+      "tool_response": {
+       "filePath": "{root}/docs/notes.md",
+       "success": true
+      },
+      "tool_use_id": "toolu_test"
+     }
     },
-    "tool_use_id": "toolu_test"
-   }
+    {
+     "cmd": "se findings --open"
+    }
+   ]
   },
   "want": {
    "exit": 0,
    "stdout_contains": [
-    "se test"
+    "warning",
+    "docs/notes.md"
+   ],
+   "stdout_not_contains": [
+    "error"
    ]
   },
   "status": "ready",
-  "note": "The allow half: the call runs, and the warning names the tool. Assumes the values allow and refuse for step.<id>.manual, and the warning to the agent on stdout (additional context, C43 use 4). The refuse half is C29.u5."
+  "note": "Needs the real Vale. se findings --open waits for the background checks (C05.u2, CR-13 #508).",
+  "real_only": true
  },
  {
-  "id": "E6.b10",
-  "source": "E6 behaviour 10",
-  "text": "`rule.all.on = false` -> every check silent; logged once (F11)",
+  "id": "E6.b7",
+  "source": "E6 behaviour 7",
+  "text": "an error or critical finding open -> a push to dev refused (C18); warnings are read only at a push to release (C32)",
+  "serves": [
+   "E6.b7"
+  ],
+  "claims": [
+   "E6.b7: an open error finding refuses the push to dev",
+   "E6.b7: the dev branch and the remote do not move"
+  ],
   "level": "element",
   "reqs": [
-   "F11"
-  ],
-  "serves": [
-   "E6.b10"
+   "F26"
   ],
   "needs": [
    "E6",
-   "E2",
-   "E4"
+   "E8"
   ],
   "kind": "cli",
-  "wave": 4,
   "setup": [
    {
     "se_project": {}
    },
    {
-    "file": {
-     "path": "ch6/contracts.json",
-     "text": "{\n \"contracts\": {\n  \"C12\": {\n   \"name\": \"Machine performance factor\",\n   \"owner\": \"E1 Installer\",\n   \"users\": [],\n   \"uses\": [],\n   \"errors\": []\n  }\n }\n}\n"
-    }
-   },
-   {
-    "chat": {
-     "id": "c1",
-     "set": {
-      "rule.all.on": false
-     }
-    }
-   }
-  ],
-  "run": {
-   "cmd": "se check ch6/contracts.json",
-   "by": "agent"
-  },
-  "want": {
-   "exit": 0,
-   "stdout_not_contains": [
-    "des-004"
-   ]
-  },
-  "status": "ready",
-  "note": "The file breaks des-004, but every rule is off in this chat. \"Logged once\" is not checked: the chat step already writes the log line of the setting. Assumes des-004 flags a contract with an empty users list, as the C17 example shows."
- },
- {
-  "id": "E6.b11",
-  "source": "E6 behaviour 11",
-  "text": "each refusal -> logged with its rule (the retro counts false refusals)",
-  "level": "element",
-  "reqs": [],
-  "serves": [
-   "E6.b11"
-  ],
-  "needs": [
-   "E8",
-   "E2",
-   "E4",
-   "E6",
-   "E7",
-   "E9"
-  ],
-  "kind": "cli",
-  "wave": 4,
-  "setup": [
-   {
-    "se_project": {}
+    "sh": "git init -q --bare .git/remote.git && git remote add origin .git/remote.git"
    },
    {
     "sh": "git checkout -q -b work"
-   },
-   {
-    "file": {
-     "path": "notes/a.md",
-     "text": "A note.\n"
-    }
-   },
-   {
-    "commit": "work: add a note"
    },
    {
     "file": {
@@ -508,41 +765,310 @@
      "args": {
       "rule": "tst-002",
       "path": "x/y.py",
-      "line": 12,
+      "line": 1,
       "severity": "error",
       "remedy": "add a test for f"
      }
     },
     {
-     "cmd": "se land"
+     "cmd": "se push dev"
     }
    ]
   },
   "want": {
    "exit": 2,
-   "files": {
-    ".se/op.log": "tst-002"
-   }
+   "stderr_contains": [
+    "tst-002"
+   ],
+   "remedy": "add a test for f",
+   "remote": {
+    "origin/main": null
+   },
+   "unchanged": [
+    ".se"
+   ]
   },
-  "status": "ready",
-  "note": "A landing refused by an open finding of rule tst-002; the op log line names the rule."
+  "status": "ready"
  },
  {
-  "id": "E6.b12",
-  "source": "E6 behaviour 12",
-  "text": "a rule set off or lower in C04 -> the check stays silent or reports at that level",
+  "id": "E6.b7b",
+  "source": "E6 behaviour 7",
+  "text": "an error or critical finding open -> a push to dev refused (C18); warnings are read only at a push to release (C32)",
+  "serves": [
+   "E6.b7"
+  ],
+  "claims": [
+   "E6.b7: an open warning does not stop the push to dev",
+   "E6.b7: the push to release reads it: no push, no tag"
+  ],
   "level": "element",
   "reqs": [
-   "Q10"
+   "F16",
+   "F26"
   ],
-  "serves": [],
   "needs": [
    "E6",
-   "E2",
-   "E4"
+   "E8"
   ],
   "kind": "cli",
-  "wave": 4,
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git init -q --bare .git/remote.git && git remote add origin .git/remote.git"
+   },
+   {
+    "sh": "git checkout -q -b work"
+   },
+   {
+    "file": {
+     "path": "docs/a.md",
+     "text": "# A\n\nSee [the plan](plan.md).\n"
+    }
+   },
+   {
+    "commit": "docs: a with a broken link"
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "cmd": "se push dev"
+    },
+    {
+     "cmd": "se push release",
+     "stdin": "y\n"
+    }
+   ]
+  },
+  "want": {
+   "exit": 2,
+   "stderr_contains": [
+    "doc-001"
+   ],
+   "remedy": "",
+   "branch_log": {
+    "main": [
+     "docs: a with a broken link"
+    ]
+   },
+   "remote": {
+    "origin/main": [
+     "docs: a with a broken link"
+    ],
+    "origin/release": null
+   },
+   "tags": {
+    "v0.1.0": null
+   },
+   "unchanged": [
+    "refs/heads/main",
+    "origin/main",
+    "refs/remotes/origin/main",
+    "HEAD",
+    ".se",
+    "refs/heads/release"
+   ]
+  },
+  "status": "ready"
+ },
+ {
+  "id": "E6.b8",
+  "source": "E6 behaviour 8",
+  "text": "`rule.all.on = false` -> every check silent; logged once (F11)",
+  "serves": [
+   "E6.b8"
+  ],
+  "claims": [
+   "E6.b8: rule.all.on = false: every check is silent",
+   "E6.b8: the change is logged"
+  ],
+  "level": "element",
+  "reqs": [
+   "F11"
+  ],
+  "needs": [
+   "E6"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "ch6/contracts.json",
+     "text": "{\n \"contracts\": {\n  \"C12\": {\n   \"name\": \"Machine performance factor\",\n   \"owner\": \"E1 Installer\",\n   \"users\": [],\n   \"uses\": [],\n   \"errors\": []\n  }\n }\n}\n"
+    }
+   },
+   {
+    "file": {
+     "path": "docs/a.md",
+     "text": "# A\n\nSee [the plan](plan.md).\n"
+    }
+   },
+   {
+    "chat": "c1"
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "prompt": "/se-config set rule.all.on false"
+    },
+    {
+     "cmd": "se check ch6/contracts.json docs/a.md",
+     "by": "agent"
+    }
+   ]
+  },
+  "want": {
+   "exit": 0,
+   "stdout_not_contains": [
+    "des-004",
+    "doc-001"
+   ],
+   "files": {
+    ".se/op.log": "rule.all.on"
+   },
+   "unchanged": [
+    ".se"
+   ]
+  },
+  "status": "ready"
+ },
+ {
+  "id": "E6.b9",
+  "source": "E6 behaviour 9",
+  "text": "each refusal -> logged with its rule (the retro counts false refusals)",
+  "serves": [
+   "E6.b9"
+  ],
+  "claims": [
+   "E6.b9: a refusal of the shell door is logged with its module's entry"
+  ],
+  "level": "element",
+  "reqs": [
+   "F12"
+  ],
+  "needs": [
+   "E6"
+  ],
+  "kind": "hook",
+  "setup": [
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "hook": "PreToolUse",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Bash",
+    "tool_input": {
+     "command": "git push origin HEAD --no-verify"
+    },
+    "tool_use_id": "toolu_test"
+   }
+  },
+  "want": {
+   "exit": 2,
+   "remedy": "se push dev",
+   "files": {
+    ".se/op.log": "--no-verify"
+   },
+   "unchanged": [
+    ".se/op.log"
+   ]
+  },
+  "status": "ready"
+ },
+ {
+  "id": "E6.b9b",
+  "source": "E6 behaviour 9",
+  "text": "each refusal -> logged with its rule (the retro counts false refusals)",
+  "serves": [
+   "E6.b9"
+  ],
+  "claims": [
+   "E6.b9: a refusal of a push to dev is logged with its rule"
+  ],
+  "level": "element",
+  "reqs": [
+   "F22"
+  ],
+  "needs": [
+   "E6",
+   "E8",
+   "E9"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git checkout -q -b work"
+   },
+   {
+    "file": {
+     "path": "x/y.py",
+     "text": "def f():\n    return 1\n"
+    }
+   },
+   {
+    "commit": "work: add x/y.py"
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "call": "E6.report_finding",
+     "args": {
+      "rule": "tst-002",
+      "path": "x/y.py",
+      "line": 1,
+      "severity": "error",
+      "remedy": "add a test for f"
+     }
+    },
+    {
+     "cmd": "se push dev"
+    }
+   ]
+  },
+  "want": {
+   "exit": 2,
+   "remedy": "add a test for f",
+   "files": {
+    ".se/op.log": "tst-002"
+   },
+   "unchanged": [
+    ".se"
+   ]
+  },
+  "status": "ready"
+ },
+ {
+  "id": "E6.b10",
+  "source": "E6 behaviour 10",
+  "text": "a rule set off or lower in C04 -> the check stays silent or reports at that level",
+  "serves": [
+   "E6.b10"
+  ],
+  "claims": [
+   "E6.b10: a rule set lower in the project reports at that level"
+  ],
+  "level": "element",
+  "reqs": [
+   "F11"
+  ],
+  "needs": [
+   "E6"
+  ],
+  "kind": "cli",
   "setup": [
    {
     "se_project": {}
@@ -550,11 +1076,11 @@
    {
     "file": {
      "path": "se.toml",
-     "text": "rule.des-004.level = \"warning\"\n"
+     "text": "format = \"settings/1\"\n\n[rule.des-004]\nlevel = \"warning\"\n"
     }
    },
    {
-    "commit": "project settings"
+    "commit": "settings: des-004 a warning"
    },
    {
     "file": {
@@ -567,31 +1093,129 @@
    "cmd": "se check ch6/contracts.json"
   },
   "want": {
+   "exit": 0,
    "stdout_contains": [
     "des-004 warning"
+   ],
+   "unchanged": [
+    ".se"
    ]
   },
-  "status": "ready",
-  "note": "The project lowers the rule; the check reports at that level. Assumes des-004 flags a contract with an empty users list, as the C17 example shows (\"C12 has no users\")."
+  "status": "ready"
  },
  {
-  "id": "E6.b13",
-  "source": "E6 behaviour 13",
+  "id": "E6.b10b",
+  "source": "E6 behaviour 10",
+  "text": "a rule set off or lower in C04 -> the check stays silent or reports at that level",
+  "serves": [
+   "E6.b10"
+  ],
+  "claims": [
+   "E6.b10: a rule set off in the project stays silent; the other rules still report"
+  ],
+  "level": "element",
+  "reqs": [
+   "F11"
+  ],
+  "needs": [
+   "E6"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "se.toml",
+     "text": "format = \"settings/1\"\n\n[rule.doc-001]\non = false\n"
+    }
+   },
+   {
+    "commit": "settings: doc-001 off"
+   },
+   {
+    "file": {
+     "path": "docs/a.md",
+     "text": "# A\n\nSee [the plan](plan.md).\n"
+    }
+   },
+   {
+    "file": {
+     "path": "ch6/contracts.json",
+     "text": "{\n \"contracts\": {\n  \"C12\": {\n   \"name\": \"Machine performance factor\",\n   \"owner\": \"E1 Installer\",\n   \"users\": [],\n   \"uses\": [],\n   \"errors\": []\n  }\n }\n}\n"
+    }
+   }
+  ],
+  "run": {
+   "cmd": "se check docs/a.md ch6/contracts.json"
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "des-004"
+   ],
+   "stdout_not_contains": [
+    "doc-001"
+   ],
+   "unchanged": [
+    ".se"
+   ]
+  },
+  "status": "ready"
+ },
+ {
+  "id": "E6.b11",
+  "source": "E6 behaviour 11",
   "text": "an entry of a module's block list used outside that module -> error finding naming the module that owns it (F38)",
+  "serves": [
+   "E6.b11"
+  ],
+  "claims": [
+   "E6.b11: an entry of a module's block list used outside that module gives an error finding",
+   "E6.b11: naming the module that owns it"
+  ],
   "level": "element",
   "reqs": [
    "F38"
   ],
-  "serves": [],
   "needs": [
    "E6"
   ],
-  "kind": "api",
-  "wave": 5,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "ready",
-  "todo": "underspecified: C41 names modules.toml but not its keys (as E10.b8). Then the case is a Go file outside internal/io/files that calls os.ReadFile, and se check reports an error naming the files module."
+  "kind": "cli",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "modules.toml",
+     "text": "format = \"modules/1\"\n\n[[module]]\nname = \"filesio\"\nfolder = \"internal/filesio\"\nio = true\nsuite = \"internal/filesio/filesio_test.go\"\nblocks = [\"os.ReadFile\"]\n\n[[module]]\nname = \"state\"\nfolder = \"internal/state\"\nio = false\nsuite = \"internal/state/state_test.go\"\nblocks = []\n"
+    }
+   },
+   {
+    "file": {
+     "path": "internal/state/s.go",
+     "text": "package state\n\nimport \"os\"\n\nfunc Load() ([]byte, error) { return os.ReadFile(\"s.toml\") }\n"
+    }
+   },
+   {
+    "commit": "state reads a file"
+   }
+  ],
+  "run": {
+   "cmd": "se check internal/state/s.go"
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "error",
+    "filesio"
+   ],
+   "unchanged": [
+    ".se"
+   ]
+  },
+  "status": "ready"
  }
 ]

@@ -3,19 +3,21 @@
   "id": "E2.b1",
   "source": "E2 behaviour 1",
   "text": "session start -> mode, state, next step in at most 5 s (C25)",
-  "level": "element",
-  "reqs": [
-   "F6"
-  ],
   "serves": [
    "E2.b1"
   ],
+  "claims": [
+   "E2.b1: the session start answers with SE first, the mode (an SE project, so not \"foreign\"), the state and the next step"
+  ],
+  "level": "element",
+  "reqs": [
+   "F2",
+   "F6"
+  ],
   "needs": [
-   "E2",
-   "E4"
+   "E2"
   ],
   "kind": "hook",
-  "wave": 4,
   "setup": [
    {
     "se_project": {}
@@ -31,106 +33,81 @@
   },
   "want": {
    "exit": 0,
+   "stdout_starts": "SE ",
    "stdout_contains": [
-    "kickoff"
+    "no steps done",
+    "next: kickoff"
+   ],
+   "stdout_not_contains": [
+    "foreign"
+   ],
+   "unchanged": [
+    ".se"
    ]
   },
   "status": "ready",
-  "note": "No step is done, so the next step is kickoff (C03 error 1). Text not fixed by the contract: the case checks a fragment. The 5 s budget is timed in the suite."
+  "note": "No step is done: the state is \"no steps done; next: kickoff\" (C03.e1). The mode of a foreign project is E2.b5b."
+ },
+ {
+  "id": "E2.b1b",
+  "source": "E2 behaviour 1",
+  "text": "session start -> mode, state, next step in at most 5 s (C25)",
+  "serves": [
+   "E2.b1"
+  ],
+  "claims": [
+   "E2.b1: the session start answers in at most 5 s"
+  ],
+  "level": "element",
+  "reqs": [
+   "F6"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "hook",
+  "setup": [
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "hook": "SessionStart",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "SessionStart",
+    "source": "startup"
+   }
+  },
+  "want": {
+   "exit": 0,
+   "within": 5,
+   "stdout_contains": [
+    "next: kickoff"
+   ]
+  },
+  "status": "ready",
+  "note": "Wall time: a suite-only case (C6).",
+  "suite": true
  },
  {
   "id": "E2.b2",
   "source": "E2 behaviour 2",
   "text": "\"what next?\" -> one proposal, or \"done\" when nothing is ready (F7)",
+  "serves": [
+   "E2.b2"
+  ],
+  "claims": [
+   "E2.b2: \"what next?\" gives one proposal: the earliest out-of-date step, and only that one"
+  ],
   "level": "element",
   "reqs": [
    "F7"
   ],
-  "serves": [
-   "E2.b2"
-  ],
   "needs": [
-   "E2",
-   "E3"
-  ],
-  "kind": "prompt",
-  "wave": 5,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "judged",
-  "note": "The proposal is the agent's words; the eval checks one proposal on a project with open work, and \"done\" on a project with every step done."
- },
- {
-  "id": "E2.b3",
-  "source": "E2 behaviour 3",
-  "text": "crash in a step -> resume on that step with its changed files listed",
-  "level": "element",
-  "reqs": [
-   "F6"
-  ],
-  "serves": [
-   "E2.b3"
-  ],
-  "needs": [
-   "E2",
-   "E4"
-  ],
-  "kind": "hook",
-  "wave": 4,
-  "setup": [
-   {
-    "se_project": {}
-   },
-   {
-    "file": {
-     "path": "ch6/goals.md",
-     "text": "# Goals\n"
-    }
-   },
-   {
-    "commit": "kickoff\n\nSE-Step: kickoff\nSE-Version: 7.2.0"
-   },
-   {
-    "file": {
-     "path": "ch6/contracts.json",
-     "text": "{}\n"
-    }
-   }
-  ],
-  "run": {
-   "hook": "SessionStart",
-   "event": {
-    "session_id": "c1",
-    "hook_event_name": "SessionStart",
-    "source": "startup"
-   }
-  },
-  "want": {
-   "exit": 0,
-   "stdout_contains": [
-    "6.1",
-    "ch6/contracts.json"
-   ]
-  },
-  "status": "ready",
-  "note": "A crash left a changed file of step 6.1 without a checkpoint. Assumes the process model of the E2 evidence sketch (kickoff, then 6.1 that owns ch6/contracts.json); no contract fixes the real model."
- },
- {
-  "id": "E2.b4",
-  "source": "E2 behaviour 4",
-  "text": "a repeatable step (notes) can be done again; it never blocks the order",
-  "level": "element",
-  "reqs": [],
-  "serves": [
-   "E2.b4"
-  ],
-  "needs": [
-   "E2",
-   "E4"
+   "E2"
   ],
   "kind": "cli",
-  "wave": 4,
   "setup": [
    {
     "se_project": {}
@@ -140,47 +117,347 @@
    },
    {
     "file": {
-     "path": "notes/a.md",
-     "text": "A.\n"
+     "path": "process/model.toml",
+     "text": "format = \"process/1\"\n\n[[step]]\nid = \"a\"\nname = \"Step a\"\ninputs = []\nowns = [\"a.md\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"b\"\nname = \"Step b\"\ninputs = [\"a\"]\nowns = [\"b.md\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n"
     }
    },
    {
-    "commit": "notes\n\nSE-Step: notes\nSE-Version: 7.2.0"
+    "commit": "process model"
+   }
+  ],
+  "run": {
+   "cmd": "se state"
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "next: a"
+   ],
+   "stdout_not_contains": [
+    "next: b"
+   ],
+   "unchanged": [
+    ".se"
+   ]
+  },
+  "status": "ready",
+  "note": "The engine half: se state names the next step (C42.u9). How the agent words the proposal is C24.u1."
+ },
+ {
+  "id": "E2.b2b",
+  "source": "E2 behaviour 2",
+  "text": "\"what next?\" -> one proposal, or \"done\" when nothing is ready (F7)",
+  "serves": [
+   "E2.b2"
+  ],
+  "claims": [
+   "E2.b2: \"done\" when nothing is ready: every step green gives \"next: none, the work is done\""
+  ],
+  "level": "element",
+  "reqs": [
+   "F7"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git checkout -q -b work"
    },
    {
     "file": {
-     "path": "notes/b.md",
-     "text": "B.\n"
+     "path": "process/model.toml",
+     "text": "format = \"process/1\"\n\n[[step]]\nid = \"a\"\nname = \"Step a\"\ninputs = []\nowns = [\"a.md\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n"
+    }
+   },
+   {
+    "commit": "process model"
+   },
+   {
+    "file": {
+     "path": "a.md",
+     "text": "# A\n"
     }
    }
   ],
   "run": {
-   "cmd": "se checkpoint --step notes"
+   "steps": [
+    {
+     "cmd": "se checkpoint --step a"
+    },
+    {
+     "cmd": "se state"
+    }
+   ]
   },
   "want": {
+   "exit": 0,
    "stdout_contains": [
-    "committed ",
-    "step notes"
+    "next: none, the work is done"
+   ],
+   "unchanged": [
+    "refs/heads/work",
+    "HEAD",
+    ".se"
+   ]
+  },
+  "status": "ready"
+ },
+ {
+  "id": "E2.b3",
+  "source": "E2 behaviour 3",
+  "text": "crash in a step -> resume on that step with its changed files listed",
+  "serves": [
+   "E2.b3"
+  ],
+  "claims": [
+   "E2.b3: after a crash in step b (its file changed, no checkpoint), the session start resumes on that step",
+   "E2.b3: and lists its changed files"
+  ],
+  "level": "element",
+  "reqs": [
+   "F5",
+   "F6"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "hook",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git checkout -q -b work"
+   },
+   {
+    "file": {
+     "path": "process/model.toml",
+     "text": "format = \"process/1\"\n\n[[step]]\nid = \"a\"\nname = \"Step a\"\ninputs = []\nowns = [\"a.md\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"b\"\nname = \"Step b\"\ninputs = [\"a\"]\nowns = [\"b.md\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n"
+    }
+   },
+   {
+    "commit": "process model"
+   },
+   {
+    "file": {
+     "path": "a.md",
+     "text": "# A\n"
+    }
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "cmd": "se checkpoint --step a"
+    },
+    {
+     "file": {
+      "path": "b.md",
+      "text": "# B, half done\n"
+     }
+    },
+    {
+     "hook": "SessionStart",
+     "event": {
+      "session_id": "c1",
+      "hook_event_name": "SessionStart",
+      "source": "startup"
+     }
+    }
+   ]
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "open: b",
+    "b.md"
+   ],
+   "unchanged": [
+    "refs/heads/work",
+    "HEAD",
+    "b.md",
+    ".se"
    ]
   },
   "status": "ready",
-  "note": "Assumes the repeatable step notes of the E2 evidence sketch, which owns notes/. A work branch: SE refuses a checkpoint or a project setting on the default branch (C02 error 4)."
+  "note": "The crash is the file b.md changed with no checkpoint of b; the new session starts on it."
+ },
+ {
+  "id": "E2.b4",
+  "source": "E2 behaviour 4",
+  "text": "a repeatable step (notes) can be done again; it never blocks the order",
+  "serves": [
+   "E2.b4"
+  ],
+  "claims": [
+   "E2.b4: a repeatable step (notes) can be done again: its second checkpoint commits"
+  ],
+  "level": "element",
+  "reqs": [
+   "F7"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git checkout -q -b work"
+   },
+   {
+    "file": {
+     "path": "process/model.toml",
+     "text": "format = \"process/1\"\n\n[[step]]\nid = \"notes\"\nname = \"Step notes\"\ninputs = []\nowns = [\"notes/\"]\ngate = false\nrepeatable = true\nrenamed_from = []\n\n[[step]]\nid = \"a\"\nname = \"Step a\"\ninputs = []\nowns = [\"a.md\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n"
+    }
+   },
+   {
+    "commit": "process model"
+   },
+   {
+    "file": {
+     "path": "notes/a.md",
+     "text": "A.\n"
+    }
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "cmd": "se checkpoint --step notes"
+    },
+    {
+     "file": {
+      "path": "notes/b.md",
+      "text": "B.\n"
+     }
+    },
+    {
+     "cmd": "se checkpoint --step notes"
+    }
+   ]
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "committed ",
+    "step notes"
+   ],
+   "branch_log": {
+    "work": [
+     "SE-Step: notes"
+    ]
+   },
+   "unchanged": [
+    "refs/heads/work",
+    "HEAD",
+    "notes",
+    ".se"
+   ]
+  },
+  "status": "ready"
+ },
+ {
+  "id": "E2.b4b",
+  "source": "E2 behaviour 4",
+  "text": "a repeatable step (notes) can be done again; it never blocks the order",
+  "serves": [
+   "E2.b4"
+  ],
+  "claims": [
+   "E2.b4: a repeatable step never blocks the order: with notes not done, the next step is b, not notes"
+  ],
+  "level": "element",
+  "reqs": [
+   "F7"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git checkout -q -b work"
+   },
+   {
+    "file": {
+     "path": "process/model.toml",
+     "text": "format = \"process/1\"\n\n[[step]]\nid = \"notes\"\nname = \"Step notes\"\ninputs = []\nowns = [\"notes/\"]\ngate = false\nrepeatable = true\nrenamed_from = []\n\n[[step]]\nid = \"a\"\nname = \"Step a\"\ninputs = []\nowns = [\"a.md\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"b\"\nname = \"Step b\"\ninputs = [\"a\"]\nowns = [\"b.md\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n"
+    }
+   },
+   {
+    "commit": "process model"
+   },
+   {
+    "file": {
+     "path": "a.md",
+     "text": "# A\n"
+    }
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "cmd": "se checkpoint --step a"
+    },
+    {
+     "file": {
+      "path": "notes/x.md",
+      "text": "X.\n"
+     }
+    },
+    {
+     "cmd": "se state"
+    }
+   ]
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "next: b"
+   ],
+   "stdout_not_contains": [
+    "next: notes"
+   ],
+   "unchanged": [
+    "refs/heads/work",
+    "HEAD",
+    "notes",
+    ".se"
+   ]
+  },
+  "status": "ready"
  },
  {
   "id": "E2.b5",
   "source": "E2 behaviour 5",
   "text": "foreign project -> state from nothing, no commits, house rules first (F13)",
-  "level": "element",
-  "reqs": [],
   "serves": [
    "E2.b5"
   ],
+  "claims": [
+   "E2.b5: in a foreign project the state starts from nothing",
+   "E2.b5: no commits: nothing changes"
+  ],
+  "level": "element",
+  "reqs": [
+   "F13",
+   "Q3"
+  ],
   "needs": [
-   "E2",
-   "E4"
+   "E2"
   ],
   "kind": "cli",
-  "wave": 4,
   "setup": [
    {
     "repo": "main"
@@ -199,76 +476,210 @@
    "cmd": "se state"
   },
   "want": {
+   "exit": 0,
    "stdout_contains": [
     "no steps done"
-   ]
+   ],
+   "unchanged": true
+  },
+  "status": "ready"
+ },
+ {
+  "id": "E2.b5b",
+  "source": "E2 behaviour 5",
+  "text": "foreign project -> state from nothing, no commits, house rules first (F13)",
+  "serves": [
+   "E2.b5"
+  ],
+  "claims": [
+   "E2.b5: house rules first: the session start in a foreign project says SE follows the house rules",
+   "E2.b5: and changes nothing"
+  ],
+  "level": "element",
+  "reqs": [
+   "F13",
+   "Q3"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "hook",
+  "setup": [
+   {
+    "repo": "main"
+   },
+   {
+    "file": {
+     "path": "README.md",
+     "text": "Readme.\n"
+    }
+   },
+   {
+    "commit": "readme"
+   }
+  ],
+  "run": {
+   "hook": "SessionStart",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "SessionStart",
+    "source": "startup"
+   }
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "foreign project",
+    "follows the house rules"
+   ],
+   "unchanged": true
   },
   "status": "ready",
-  "note": "State from nothing in a foreign project; house rules first is the agent's part (UC6 evals)."
+  "note": "Reading and following the house rules is the agent's (S4.r1, UC6); the engine says it first."
  },
  {
   "id": "E2.b6",
   "source": "E2 behaviour 6",
   "text": "push refused -> checkpoint stays local, `se state` says \"not pushed\"",
+  "serves": [
+   "E2.b6"
+  ],
+  "claims": [
+   "E2.b6: the remote refuses the push of a gate checkpoint: the checkpoint stays local (the remote has no work branch)",
+   "E2.b6: se state says \"not pushed\""
+  ],
   "level": "element",
   "reqs": [
    "F5"
   ],
-  "serves": [
-   "E2.b6"
-  ],
   "needs": [
-   "E2",
-   "E4"
+   "E2"
   ],
   "kind": "cli",
-  "wave": 4,
   "setup": [
    {
     "se_project": {}
    },
    {
-    "file": {
-     "path": "ch6/goals.md",
-     "text": "# Goals\n"
-    }
-   },
-   {
-    "commit": "kickoff\n\nSE-Step: kickoff\nSE-Version: 7.2.0"
+    "sh": "git checkout -q -b work"
    },
    {
     "sh": "git init -q --bare .git/remote.git && printf '#!/bin/sh\\nexit 1\\n' > .git/remote.git/hooks/pre-receive && chmod +x .git/remote.git/hooks/pre-receive && git remote add origin .git/remote.git"
+   },
+   {
+    "file": {
+     "path": "process/model.toml",
+     "text": "format = \"process/1\"\n\n[[step]]\nid = \"g\"\nname = \"Step g\"\ninputs = []\nowns = [\"g.md\"]\ngate = true\nrepeatable = false\nrenamed_from = []\n"
+    }
+   },
+   {
+    "commit": "process model"
+   },
+   {
+    "file": {
+     "path": "g.md",
+     "text": "# Gate\n"
+    }
    }
   ],
   "run": {
-   "cmd": "se state"
+   "steps": [
+    {
+     "cmd": "se checkpoint --step g"
+    },
+    {
+     "cmd": "se state"
+    }
+   ]
   },
   "want": {
+   "exit": 0,
    "stdout_contains": [
     "not pushed"
+   ],
+   "branch_log": {
+    "work": [
+     "SE-Step: g"
+    ]
+   },
+   "remote": {
+    "origin/work": null
+   },
+   "unchanged": [
+    "refs/heads/work",
+    "HEAD",
+    ".se"
    ]
   },
   "status": "ready",
-  "note": "The remote refuses every push. The push itself happens at a gate, and gates are not fixed (C26.u1), so the case checks the state report only."
+  "note": "A gate step pushes the current branch at its checkpoint (C26.u1); the remote refuses every push."
  },
  {
   "id": "E2.b7",
   "source": "E2 behaviour 7",
   "text": "/se-config set in the chat -> applies at once for this chat; still set after a compaction, a resume or a machine restart; gone in a new chat",
+  "serves": [
+   "E2.b7"
+  ],
+  "claims": [
+   "E2.b7: /se-config set in the chat applies at once for this chat"
+  ],
   "level": "element",
   "reqs": [
    "F11"
   ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "api",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "chat": "c1"
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "prompt": "/se-config set rule.tst-002.level warning"
+    },
+    {
+     "call": "E2.setting",
+     "args": {
+      "key": "rule.tst-002.level"
+     }
+    }
+   ]
+  },
+  "want": {
+   "result": [
+    "warning",
+    "chat"
+   ]
+  },
+  "status": "ready",
+  "note": "setting() answers the value and its layer (C04.u1)."
+ },
+ {
+  "id": "E2.b7b",
+  "source": "E2 behaviour 7",
+  "text": "/se-config set in the chat -> applies at once for this chat; still set after a compaction, a resume or a machine restart; gone in a new chat",
   "serves": [
    "E2.b7"
   ],
+  "claims": [
+   "E2.b7: still set after a compaction (the same chat starts again with source compact)"
+  ],
+  "level": "element",
+  "reqs": [
+   "F11"
+  ],
   "needs": [
-   "E2",
-   "E4",
-   "E6"
+   "E2"
   ],
   "kind": "api",
-  "wave": 4,
   "setup": [
    {
     "se_project": {}
@@ -299,31 +710,185 @@
    ]
   },
   "want": {
-   "result": {
-    "value": "warning",
-    "scope": "chat"
+   "result": [
+    "warning",
+    "chat"
+   ]
+  },
+  "status": "ready"
+ },
+ {
+  "id": "E2.b7c",
+  "source": "E2 behaviour 7",
+  "text": "/se-config set in the chat -> applies at once for this chat; still set after a compaction, a resume or a machine restart; gone in a new chat",
+  "serves": [
+   "E2.b7"
+  ],
+  "claims": [
+   "E2.b7: still set after a resume (the same chat starts again with source resume)"
+  ],
+  "level": "element",
+  "reqs": [
+   "F11"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "api",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "chat": "c1"
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "prompt": "/se-config set rule.tst-002.level warning"
+    },
+    {
+     "hook": "SessionStart",
+     "event": {
+      "session_id": "c1",
+      "hook_event_name": "SessionStart",
+      "source": "resume"
+     }
+    },
+    {
+     "call": "E2.setting",
+     "args": {
+      "key": "rule.tst-002.level"
+     }
+    }
+   ]
+  },
+  "want": {
+   "result": [
+    "warning",
+    "chat"
+   ]
+  },
+  "status": "ready"
+ },
+ {
+  "id": "E2.b7d",
+  "source": "E2 behaviour 7",
+  "text": "/se-config set in the chat -> applies at once for this chat; still set after a compaction, a resume or a machine restart; gone in a new chat",
+  "serves": [
+   "E2.b7"
+  ],
+  "claims": [
+   "E2.b7: still set after a machine restart: the chat file is gone and is rebuilt from the chat's typed command in its transcript"
+  ],
+  "level": "element",
+  "reqs": [
+   "F11"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "api",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "chat": "c1"
+   },
+   {
+    "transcript": {
+     "chat": "c1",
+     "lines": [
+      "{\"type\":\"user\",\"sessionId\":\"c1\",\"timestamp\":\"2026-12-08T10:01:00Z\",\"version\":\"2.1.339\",\"message\":{\"role\":\"user\",\"content\":\"/se-config set rule.tst-002.level warning\"}}"
+     ]
+    }
+   }
+  ],
+  "run": {
+   "call": "E2.setting",
+   "args": {
+    "key": "rule.tst-002.level"
    }
   },
+  "want": {
+   "result": [
+    "warning",
+    "chat"
+   ]
+  },
   "status": "ready",
-  "note": "A compaction keeps the chat id (A14 holds in wave 0); a machine restart is C04.e7, a new chat is UC5.v1. Result fields value and scope are assumed: the contract gives a pair."
+  "note": "The chat step starts the chat with no chat file, as after a restart (C04.e4, A14)."
+ },
+ {
+  "id": "E2.b7e",
+  "source": "E2 behaviour 7",
+  "text": "/se-config set in the chat -> applies at once for this chat; still set after a compaction, a resume or a machine restart; gone in a new chat",
+  "serves": [
+   "E2.b7"
+  ],
+  "claims": [
+   "E2.b7: gone in a new chat: chat c2 reads the default"
+  ],
+  "level": "element",
+  "reqs": [
+   "F11"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "api",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "chat": {
+     "id": "c1",
+     "set": {
+      "rule.tst-002.level": "warning"
+     }
+    }
+   },
+   {
+    "chat": "c2"
+   }
+  ],
+  "run": {
+   "call": "E2.setting",
+   "args": {
+    "key": "rule.tst-002.level"
+   }
+  },
+  "want": {
+   "result": [
+    "error",
+    "default"
+   ]
+  },
+  "status": "ready"
  },
  {
   "id": "E2.b8",
   "source": "E2 behaviour 8",
   "text": "the agent runs `se config set` -> refused, with the command for the person",
+  "serves": [
+   "E2.b8"
+  ],
+  "claims": [
+   "E2.b8: the agent runs se config set: refused",
+   "E2.b8: the refusal gives the command for the person",
+   "E2.b8: no setting changes"
+  ],
   "level": "element",
   "reqs": [
    "F12"
   ],
-  "serves": [
-   "E2.b8"
-  ],
   "needs": [
-   "E2",
-   "E4"
+   "E2"
   ],
   "kind": "cli",
-  "wave": 4,
   "setup": [
    {
     "se_project": {}
@@ -337,141 +902,168 @@
    "by": "agent"
   },
   "want": {
+   "exit": 2,
    "stderr_contains": [
-    "/se-config set rule.tst-002.level warning"
+    "only the person changes settings"
    ],
-   "files": {
-    ".se/sessions/c1.toml": null
-   }
+   "remedy": "/se-config set rule.tst-002.level warning",
+   "unchanged": [
+    ".se/op.log"
+   ]
   },
   "status": "ready",
-  "note": "Refusal assumed on stderr."
+  "note": "The agent's call carries the chat ID (C04.e2, C39.u5)."
  },
  {
   "id": "E2.b9",
   "source": "E2 behaviour 9",
-  "text": "a chat file edited outside `se config` -> critical finding; the chat layer is skipped",
-  "level": "element",
-  "reqs": [
-   "F12"
-  ],
+  "text": "a settings file edited by hand -> used at the next read; no finding",
   "serves": [
    "E2.b9"
   ],
-  "needs": [
-   "E2",
-   "E6"
+  "claims": [
+   "E2.b9: se.toml edited by hand is used at the next read",
+   "E2.b9: no finding"
   ],
-  "kind": "api",
-  "wave": 4,
-  "setup": [
-   {
-    "se_project": {}
-   },
-   {
-    "chat": "c1"
-   },
-   {
-    "file": {
-     "path": ".se/sessions/c1.toml",
-     "text": "rule.tst-002.level = \"warning\"\n"
-    }
-   }
-  ],
-  "run": {
-   "call": "E2.setting",
-   "args": {
-    "key": "rule.tst-002.level"
-   }
-  },
-  "want": {
-   "result": {
-    "value": "error",
-    "scope": "default"
-   },
-   "files": {
-    ".se/findings.json": "critical"
-   }
-  },
-  "status": "ready",
-  "note": "The chat file is written by hand, so se config did not log it. Result fields value and scope are assumed: the contract gives a pair."
- },
- {
-  "id": "E2.b10",
-  "source": "E2 behaviour 10",
-  "text": "release in a chat with overrides -> the release ignores them and runs the checks again",
   "level": "element",
   "reqs": [
-   "Q9"
-  ],
-  "serves": [
-   "E2.b10"
+   "F35"
   ],
   "needs": [
-   "E8",
-   "E2",
-   "E4",
-   "E6",
-   "E7",
-   "E9"
+   "E2"
   ],
-  "kind": "cli",
-  "wave": 4,
+  "kind": "api",
   "setup": [
    {
     "se_project": {}
-   },
-   {
-    "file": {
-     "path": "ch6/contracts.json",
-     "text": "{\n \"contracts\": {\n  \"C12\": {\n   \"name\": \"Machine performance factor\",\n   \"owner\": \"E1 Installer\",\n   \"users\": [],\n   \"uses\": [],\n   \"errors\": []\n  }\n }\n}\n"
-    }
-   },
-   {
-    "commit": "contracts"
-   },
-   {
-    "chat": "c1"
    }
   ],
   "run": {
    "steps": [
     {
-     "prompt": "/se-config set rule.des-004.on false"
+     "call": "E2.setting",
+     "args": {
+      "key": "rule.tst-002.level"
+     }
     },
     {
-     "cmd": "se release",
-     "stdin": "y\n"
+     "file": {
+      "path": "se.toml",
+      "text": "format = \"settings/1\"\n\n[rule.tst-002]\nlevel = \"warning\"\n"
+     }
+    },
+    {
+     "call": "E2.setting",
+     "args": {
+      "key": "rule.tst-002.level"
+     }
     }
    ]
   },
   "want": {
-   "stderr_contains": [
-    "des-004"
+   "result": [
+    "warning",
+    "project"
+   ],
+   "unchanged": [
+    "se.toml",
+    ".se/op.log"
    ]
   },
   "status": "ready",
-  "note": "The chat switches the rule off; the release ignores that and finds the breach again. Assumes des-004 flags a contract with an empty users list, as the C17 example shows (\"C12 has no users\"). Refusal assumed on stderr."
+  "note": "The first read gives the default; the hand edit is used at the next read (C04.u6). No findings file appears."
+ },
+ {
+  "id": "E2.b10",
+  "source": "E2 behaviour 10",
+  "text": "release in a chat with overrides -> the release ignores them and runs the checks again",
+  "serves": [
+   "E2.b10"
+  ],
+  "claims": [
+   "E2.b10: a push to release in a chat that switched a rule off ignores the chat setting",
+   "E2.b10: it runs the checks again and finds the breach: no push, no tag"
+  ],
+  "level": "element",
+  "reqs": [
+   "Q9",
+   "F16"
+  ],
+  "needs": [
+   "E2",
+   "E6",
+   "E8"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git init -q --bare .git/remote.git && git remote add origin .git/remote.git"
+   },
+   {
+    "file": {
+     "path": "docs/a.md",
+     "text": "# A\n\nSee [the plan](plan.md).\n"
+    }
+   },
+   {
+    "commit": "docs: a with a broken link"
+   },
+   {
+    "chat": {
+     "id": "c1",
+     "set": {
+      "rule.doc-001.on": "false"
+     }
+    }
+   }
+  ],
+  "run": {
+   "cmd": "se push release",
+   "stdin": "y\n",
+   "by": "agent"
+  },
+  "want": {
+   "exit": 2,
+   "stderr_contains": [
+    "doc-001"
+   ],
+   "remedy": "",
+   "remote": {
+    "origin/release": null
+   },
+   "tags": {
+    "v0.1.0": null
+   },
+   "unchanged": [
+    "refs/heads/release",
+    ".se"
+   ]
+  },
+  "status": "ready",
+  "note": "doc-001 (a broken link) is a warning (C05); the chat switched it off."
  },
  {
   "id": "E2.b11",
   "source": "E2 behaviour 11",
   "text": "a project setting changed -> committed; listed at each session start",
+  "serves": [
+   "E2.b11"
+  ],
+  "claims": [
+   "E2.b11: a project setting changed in the chat is committed (with its reason)",
+   "E2.b11: the next session start lists it"
+  ],
   "level": "element",
   "reqs": [
    "F36"
   ],
-  "serves": [
-   "E2.b11"
-  ],
   "needs": [
-   "E2",
-   "E4",
-   "E6",
-   "E9"
+   "E2"
   ],
-  "kind": "hook",
-  "wave": 4,
+  "kind": "prompt",
   "setup": [
    {
     "se_project": {}
@@ -491,7 +1083,7 @@
     {
      "hook": "SessionStart",
      "event": {
-      "session_id": "c1",
+      "session_id": "c2",
       "hook_event_name": "SessionStart",
       "source": "startup"
      }
@@ -499,51 +1091,47 @@
    ]
   },
   "want": {
+   "exit": 0,
    "stdout_contains": [
-    "retro_every"
+    "project settings changed: learn.retro_every = 10"
+   ],
+   "branch_log": {
+    "work": [
+     "short cycle"
+    ]
+   },
+   "files": {
+    "se.toml": "retro_every = 10"
+   },
+   "unchanged": [
+    "se.toml",
+    "refs/heads/work",
+    "HEAD",
+    ".se"
    ]
   },
   "status": "ready",
-  "note": "Text not fixed by the contract: the case checks a fragment. A work branch: SE refuses a checkpoint or a project setting on the default branch (C02 error 4)."
+  "note": "The session start of a new chat (c2) lists it (C33.u4)."
  },
  {
   "id": "E2.b12",
   "source": "E2 behaviour 12",
   "text": "an idea for an earlier chapter -> change request kept; the current step goes on; the next-step proposal offers to feed it forward",
+  "serves": [
+   "E2.b12"
+  ],
+  "claims": [
+   "E2.b12: an idea for an earlier step is kept as a change request (open, with the step it enters)",
+   "E2.b12: the current step goes on: its uncommitted work stays"
+  ],
   "level": "element",
   "reqs": [
    "F37"
   ],
-  "serves": [
-   "E2.b12"
-  ],
   "needs": [
    "E2"
   ],
-  "kind": "prompt",
-  "wave": 5,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "judged",
-  "note": "The agent must see that an idea belongs to an earlier chapter; the eval checks the change request is kept, the current step goes on, and the next proposal offers to feed it forward."
- },
- {
-  "id": "E2.b13",
-  "source": "E2 behaviour 13",
-  "text": "a clear -> handover written and checkpointed (F5)",
-  "level": "element",
-  "reqs": [
-   "F5"
-  ],
-  "serves": [
-   "E2.b13"
-  ],
-  "needs": [
-   "E2"
-  ],
-  "kind": "hook",
-  "wave": 5,
+  "kind": "cli",
   "setup": [
    {
     "se_project": {}
@@ -552,101 +1140,410 @@
     "sh": "git checkout -q -b work"
    },
    {
-    "chat": "c1"
+    "file": {
+     "path": "process/model.toml",
+     "text": "format = \"process/1\"\n\n[[step]]\nid = \"s2\"\nname = \"Step s2\"\ninputs = []\nowns = [\"ch2/\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"s6\"\nname = \"Step s6\"\ninputs = [\"s2\"]\nowns = [\"ch6/\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n"
+    }
+   },
+   {
+    "commit": "process model"
+   },
+   {
+    "file": {
+     "path": "ch2/s.md",
+     "text": "# Stories\n"
+    }
    }
   ],
   "run": {
-   "hook": "SessionEnd",
-   "event": {
-    "session_id": "c1",
-    "hook_event_name": "SessionEnd",
-    "reason": "clear"
-   }
+   "steps": [
+    {
+     "cmd": "se checkpoint --step s2"
+    },
+    {
+     "file": {
+      "path": "ch6/c.md",
+      "text": "# Contracts, half done\n"
+     }
+    },
+    {
+     "cmd": "se change add \"a story for settings\" --enters s2"
+    }
+   ]
   },
   "want": {
    "exit": 0,
+   "stdout_contains": [
+    "kept as change request CR-1 (enters at s2)"
+   ],
    "files": {
-    "docs/handover.md": "format: handover/1"
+    "docs/changes/CR-1.md": "state: open",
+    "ch6/c.md": "half done"
    },
-   "git_log_contains": [
-    "SE-Version: "
+   "unchanged": [
+    "refs/heads/work",
+    "HEAD",
+    "ch6",
+    "docs/changes",
+    ".se"
    ]
   },
   "status": "ready",
-  "note": "A clear is SessionEnd with reason clear (E2 design). The handover is docs/handover.md in handover/1 (C41), with a Markdown format line. No setup commit has an SE-Version trailer, so the trailer shows the checkpoint (C02). Its message and SE-Step trailer are not fixed. A work branch: SE refuses a checkpoint on the default branch (C02 error 4)."
+  "note": "Seeing that the idea belongs to an earlier step is the agent's judgment: the agent run S3.2.r1b."
+ },
+ {
+  "id": "E2.b12b",
+  "source": "E2 behaviour 12",
+  "text": "an idea for an earlier chapter -> change request kept; the current step goes on; the next-step proposal offers to feed it forward",
+  "serves": [
+   "E2.b12",
+   "C03.u5"
+  ],
+  "claims": [
+   "E2.b12: after the change request, the current step is still open",
+   "E2.b12: the next-step proposal offers to feed it forward"
+  ],
+  "level": "element",
+  "reqs": [
+   "F37"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git checkout -q -b work"
+   },
+   {
+    "file": {
+     "path": "process/model.toml",
+     "text": "format = \"process/1\"\n\n[[step]]\nid = \"s2\"\nname = \"Step s2\"\ninputs = []\nowns = [\"ch2/\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"s6\"\nname = \"Step s6\"\ninputs = [\"s2\"]\nowns = [\"ch6/\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n"
+    }
+   },
+   {
+    "commit": "process model"
+   },
+   {
+    "file": {
+     "path": "ch2/s.md",
+     "text": "# Stories\n"
+    }
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "cmd": "se checkpoint --step s2"
+    },
+    {
+     "file": {
+      "path": "ch6/c.md",
+      "text": "# Contracts, half done\n"
+     }
+    },
+    {
+     "cmd": "se change add \"a story for settings\" --enters s2"
+    },
+    {
+     "cmd": "se state"
+    }
+   ]
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "open: s6",
+    "change requests open: CR-1 (enters at s2)",
+    "feed forward"
+   ],
+   "unchanged": [
+    "refs/heads/work",
+    "HEAD",
+    "ch6",
+    "docs/changes",
+    ".se"
+   ]
+  },
+  "status": "ready",
+  "note": "C03.u5 is CR-13 #501."
  },
  {
   "id": "E2.b14",
   "source": "E2 behaviour 14",
   "text": "`se new <name>` -> a repository with `se.toml`, `.gitignore` (C41) and a first checkpoint (F4)",
+  "serves": [
+   "E2.b14"
+  ],
+  "claims": [
+   "E2.b14: se new makes a repository with a first checkpoint: its history has a commit with the SE-Version trailer (C02)"
+  ],
   "level": "element",
   "reqs": [
    "F4"
   ],
-  "serves": [
-   "E2.b14"
-  ],
   "needs": [
-   "E2",
-   "E4"
+   "E2"
   ],
   "kind": "cli",
-  "wave": 4,
   "setup": [],
   "run": {
-   "cmd": "se new demo"
+   "steps": [
+    {
+     "cmd": "se new demo"
+    },
+    {
+     "shell": "git -C demo log --format=%B"
+    }
+   ]
   },
   "want": {
-   "files": {
-    "demo/se.toml": "settings/1",
-    "demo/.gitignore": ".se/"
-   },
+   "exit": 0,
    "stdout_contains": [
+    "SE-Version: "
+   ],
+   "unchanged": [
     "demo"
    ]
   },
   "status": "ready",
-  "note": "Assumes se new <name> makes the folder <name> in the current folder. The first checkpoint is in demo's history, which git_log_contains cannot read (it reads the case folder)."
+  "note": "se.toml and .gitignore are S2.r2. The wants read the case folder's repository, so a shell step reads the log of demo: real mode only.",
+  "real_only": true
  },
  {
   "id": "E2.b15",
   "source": "E2 behaviour 15",
-  "text": "`se` cannot run in a hook -> the call passes with a critical notice; landing and release refuse until SE runs (C25)",
+  "text": "`se` cannot run in a hook -> the call passes with a critical notice; a push to dev or to release refuses until SE runs (C25)",
+  "serves": [
+   "E2.b15",
+   "C25.u2"
+  ],
+  "claims": [
+   "E2.b15: se cannot run in a hook: the call passes (exit 0)",
+   "E2.b15: with a critical notice that names the remedy"
+  ],
   "level": "element",
   "reqs": [
    "F10"
   ],
-  "serves": [
-   "E2.b15"
-  ],
   "needs": [
+   "E1",
    "E2"
   ],
   "kind": "hook",
-  "wave": 5,
-  "setup": [],
-  "run": null,
-  "want": {},
+  "setup": [
+   {
+    "os": "linux"
+   },
+   {
+    "fake": "claude"
+   },
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "cmd": "RUNME setup install"
+    },
+    {
+     "shell": "{install}/hooks/pre.sh",
+     "stdin": "{\"session_id\": \"c1\", \"hook_event_name\": \"PreToolUse\", \"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"git status\"}, \"tool_use_id\": \"toolu_test\", \"cwd\": \".\"}",
+     "no_se": true
+    }
+   ]
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "critical: SE is not running"
+   ],
+   "remedy": "RUNME setup repair"
+  },
   "status": "ready",
-  "todo": "Demonstration with a real harness, as C25.u2: the hook script is not `se`. A person makes se missing and checks a tool call passes with a critical notice, and se land and se release are refused until se runs."
+  "note": "The installed hook script runs with se not on its PATH (C25.u2, CR-13 #503).",
+  "real_only": true
+ },
+ {
+  "id": "E2.b15b",
+  "source": "E2 behaviour 15",
+  "text": "`se` cannot run in a hook -> the call passes with a critical notice; a push to dev or to release refuses until SE runs (C25)",
+  "serves": [
+   "E2.b15"
+  ],
+  "claims": [
+   "E2.b15: a push to dev refuses while SE is down: the hand push of the dev branch is refused and the remote does not get it"
+  ],
+  "level": "element",
+  "reqs": [
+   "F10",
+   "F26"
+  ],
+  "needs": [
+   "E1",
+   "E2"
+  ],
+  "kind": "hook",
+  "setup": [
+   {
+    "os": "linux"
+   },
+   {
+    "fake": "claude"
+   },
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git init -q --bare .git/remote.git && git remote add origin .git/remote.git"
+   },
+   {
+    "file": {
+     "path": "notes/a.md",
+     "text": "A note.\n"
+    }
+   },
+   {
+    "commit": "work: add a note"
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "cmd": "RUNME setup install"
+    },
+    {
+     "hook": "SessionStart",
+     "event": {
+      "session_id": "c1",
+      "hook_event_name": "SessionStart",
+      "source": "startup"
+     }
+    },
+    {
+     "shell": "git push origin main",
+     "no_se": true
+    }
+   ]
+  },
+  "want": {
+   "exit": 1,
+   "stderr_contains": [
+    "SE is not running"
+   ],
+   "remedy": "RUNME setup repair",
+   "remote": {
+    "origin/main": null
+   }
+  },
+  "status": "ready",
+  "note": "The session start writes the project's pre-push hook where it is missing (C25.u2, CR-13 #503); git exits 1 when a pre-push hook refuses.",
+  "real_only": true
+ },
+ {
+  "id": "E2.b15c",
+  "source": "E2 behaviour 15",
+  "text": "`se` cannot run in a hook -> the call passes with a critical notice; a push to dev or to release refuses until SE runs (C25)",
+  "serves": [
+   "E2.b15"
+  ],
+  "claims": [
+   "E2.b15: a push to release refuses while SE is down: the hand push of the release branch is refused"
+  ],
+  "level": "element",
+  "reqs": [
+   "F10",
+   "F16"
+  ],
+  "needs": [
+   "E1",
+   "E2"
+  ],
+  "kind": "hook",
+  "setup": [
+   {
+    "os": "linux"
+   },
+   {
+    "fake": "claude"
+   },
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git init -q --bare .git/remote.git && git remote add origin .git/remote.git"
+   },
+   {
+    "file": {
+     "path": "notes/a.md",
+     "text": "A note.\n"
+    }
+   },
+   {
+    "commit": "work: add a note"
+   },
+   {
+    "sh": "git checkout -q -b release"
+   },
+   {
+    "sh": "git checkout -q main"
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "cmd": "RUNME setup install"
+    },
+    {
+     "hook": "SessionStart",
+     "event": {
+      "session_id": "c1",
+      "hook_event_name": "SessionStart",
+      "source": "startup"
+     }
+    },
+    {
+     "shell": "git push origin release",
+     "no_se": true
+    }
+   ]
+  },
+  "want": {
+   "exit": 1,
+   "stderr_contains": [
+    "SE is not running"
+   ],
+   "remedy": "RUNME setup repair",
+   "remote": {
+    "origin/release": null
+   }
+  },
+  "status": "ready",
+  "real_only": true
  },
  {
   "id": "E2.b16",
   "source": "E2 behaviour 16",
   "text": "a stored file in a newer format -> refused with the remedy (C41)",
-  "level": "element",
-  "reqs": [
-   "Q5"
-  ],
   "serves": [
    "E2.b16"
   ],
+  "claims": [
+   "E2.b16: a committed se.toml in a newer format is refused",
+   "E2.b16: with the remedy RUNME setup upgrade"
+  ],
+  "level": "element",
+  "reqs": [
+   "Q6"
+  ],
   "needs": [
-   "E2",
-   "E4"
+   "E2"
   ],
   "kind": "cli",
-  "wave": 4,
   "setup": [
    {
     "se_project": {}
@@ -667,26 +1564,32 @@
   "want": {
    "exit": 2,
    "stderr_contains": [
-    "se: refused: ",
-    "settings/2 is newer than this SE reads",
-    "RUNME --upgrade"
+    "settings/2 is newer than this SE reads"
+   ],
+   "remedy": "RUNME setup upgrade",
+   "unchanged": [
+    ".se"
    ]
   },
-  "status": "ready",
-  "note": "A committed se.toml from a newer SE. Text after C41 use 2, in the C43 form."
+  "status": "ready"
  },
  {
-  "id": "E2.a1",
-  "source": "E2 CR-5 D17",
-  "text": "se checkpoint with .se/op.log and .se/findings.json present and no .gitignore -> the checkpoint commits only the step's files; the local files stay uncommitted",
+  "id": "E2.b17",
+  "source": "E2 behaviour 17",
+  "text": "a checkpoint or a setting on the default branch -> committed, with a warning (C02)",
+  "serves": [
+   "E2.b17"
+  ],
+  "claims": [
+   "E2.b17: a checkpoint on the default branch is committed there",
+   "E2.b17: with a warning that names se push dev"
+  ],
   "level": "element",
   "reqs": [
-   "F5"
+   "F26"
   ],
-  "serves": [],
   "needs": [
-   "E2",
-   "E4"
+   "E2"
   ],
   "kind": "cli",
   "setup": [
@@ -694,56 +1597,96 @@
     "se_project": {}
    },
    {
-    "sh": "git checkout -q -b work"
-   },
-   {
     "file": {
-     "path": "ch6/goals.md",
-     "text": "# Goals\n"
+     "path": "process/model.toml",
+     "text": "format = \"process/1\"\n\n[[step]]\nid = \"a\"\nname = \"Step a\"\ninputs = []\nowns = [\"a.md\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n"
     }
    },
    {
-    "commit": "kickoff\n\nSE-Step: kickoff\nSE-Version: 7.2.0"
+    "commit": "process model"
    },
    {
     "file": {
-     "path": "ch6/contracts.json",
-     "text": "{}\n"
-    }
-   },
-   {
-    "file": {
-     "path": ".se/op.log",
-     "text": "# format: op-log/1\n2026-12-08T19:27:20Z\tcli\tse mode\tok\n"
-    }
-   },
-   {
-    "file": {
-     "path": ".se/findings.json",
-     "text": "{\"format\": \"findings/1\", \"findings\": []}\n"
+     "path": "a.md",
+     "text": "# A\n"
     }
    }
   ],
   "run": {
-   "cmd": "se checkpoint --step 6.1"
+   "cmd": "se checkpoint --step a"
   },
   "want": {
    "exit": 0,
    "stdout_contains": [
-    "committed ",
-    "step 6.1 (1 file)"
+    "committed "
    ],
-   "git_log_contains": [
-    "SE-Step: 6.1"
+   "stderr_contains": [
+    "se: warning: main is the dev branch"
    ],
-   "files": {
-    ".se/op.log": "se mode",
-    ".se/findings.json": "findings/1"
+   "remedy": "se push dev",
+   "branch_log": {
+    "main": [
+     "SE-Step: a"
+    ]
+   },
+   "unchanged": [
+    "refs/heads/main",
+    "HEAD",
+    ".se"
+   ]
+  },
+  "status": "ready"
+ },
+ {
+  "id": "E2.b17b",
+  "source": "E2 behaviour 17",
+  "text": "a checkpoint or a setting on the default branch -> committed, with a warning (C02)",
+  "serves": [
+   "E2.b17",
+   "C33.u5"
+  ],
+  "claims": [
+   "E2.b17: a project setting on the default branch is committed there, with the warning"
+  ],
+  "level": "element",
+  "reqs": [
+   "F26",
+   "F36"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "prompt",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "chat": "c1"
    }
+  ],
+  "run": {
+   "prompt": "/se-config set rule.doc-003.on false --project --reason \"half-built\""
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "set for the project; committed",
+    "main is the dev branch"
+   ],
+   "branch_log": {
+    "main": [
+     "half-built"
+    ]
+   },
+   "unchanged": [
+    "se.toml",
+    "refs/heads/main",
+    "HEAD",
+    ".se"
+   ]
   },
   "status": "ready",
-  "added": true,
-  "note": "The local files of C41 are not ignored by a .gitignore, yet they are neither outside the step's paths (C02 error 3) nor committed: the commit holds one file. They stay on the disk. Assumes the process model of the E2 evidence sketch (kickoff, then 6.1 that owns ch6/contracts.json); no contract fixes the real model.",
-  "wave": 2
+  "note": "The answer and its warning on stdout: C33.u5, CR-13 #509."
  }
 ]
