@@ -167,7 +167,8 @@
    ]
   },
   "status": "ready",
-  "note": "Needs Go. TestB passes on work and on main has no test; only the merged tree fails it. Text not fixed by the contract: the case checks a fragment."
+  "note": "Needs Go. TestB passes on work and on main has no test; only the merged tree fails it. Text not fixed by the contract: the case checks a fragment.",
+  "real_only": true
  },
  {
   "id": "E8.b4",
