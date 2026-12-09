@@ -12,6 +12,7 @@ import (
 	"se/internal/io/files"
 	"se/internal/io/git"
 	"se/internal/io/harness"
+	"se/internal/io/programs"
 )
 
 // E9 behaviour 6: a retro is due when the pushes to dev reach the next multiple of learn.retro_every after the
@@ -120,5 +121,26 @@ func TestRetroReadsTheHarnessVersions(t *testing.T) {
 	h.Chats["c3"] = []string{`{"type":"user","timestamp":"2026-12-08T12:00:00Z"}`}
 	if a := Retro(x, []string{"claude"}, 20, nil, cli.Term{}); a.Kind != cli.Done || !strings.Contains(a.Result, "; harness versions: 2.1.3, 2.1.4, unknown") {
 		t.Fatalf("%+v", a)
+	}
+}
+
+// C32 use 5, F15: a release stopped by a failed suite-only test (the op-log detail suite-only=<ids> of
+// se push release) makes the next retro an overhaul, whatever its number.
+func TestRetroOverhaulAfterSuiteOnlyFailure(t *testing.T) {
+	tree := files.NewFake(files.Rules{Owners: files.Default()})
+	g := git.NewFake(tree)
+	g.Init("main")
+	h := harness.NewFake(nil)
+	h.Chats["c1"] = []string{`{"type":"user","timestamp":"2026-12-08T10:00:00Z"}`}
+	x := sio.IO{Files: tree, Git: g, Harness: h, Env: map[string]string{}, Clock: clock.NewFake(time.Date(2026, 12, 8, 9, 0, 0, 0, time.UTC)),
+		Programs: programs.NewFake()}
+	if a := Retro(x, []string{"claude"}, 20, nil, cli.Term{}); strings.Contains(a.Result, "overhaul") {
+		t.Fatalf("retro 1: %+v", a)
+	}
+	if _, err := Log(x, "cli", "se push release", "refused", "suite-only=calc.TestEndToEnd"); err != nil {
+		t.Fatal(err)
+	}
+	if a := Retro(x, []string{"claude"}, 20, nil, cli.Term{}); !strings.Contains(a.Result, "\noverhaul: switch off") {
+		t.Fatalf("after the failed suite-only test: %+v", a)
 	}
 }

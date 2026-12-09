@@ -138,8 +138,9 @@ func Retro(x sio.IO, harnesses []string, every int, rules []string, t cli.Term) 
 			proposals = append(proposals, s)
 		}
 	}
+	overhaul := n%overhaulEach == 0 || suiteOnlyFailed(x, since)
 	var unused []string
-	if n%overhaulEach == 0 {
+	if overhaul {
 		unused = neverFired(x, rules)
 	}
 	head := fmt.Sprintf("retro %d: %s; %s, %s, %s", n, mostTime(x, since), count(len(seqs), "repeated sequence", "repeated sequences"),
@@ -172,7 +173,7 @@ func Retro(x sio.IO, harnesses []string, every int, rules []string, t cli.Term) 
 		lines = append(lines, "accepted: proposal: "+p+"; build it as a tool of the project (registry/<name>.toml with replaces)")
 	}
 	var a cli.Answer
-	if n%overhaulEach == 0 {
+	if overhaul {
 		what := "nothing: every rule fired"
 		if len(unused) > 0 {
 			what = strings.Join(unused, ", ") + " (no refusal and no open finding so far)"
@@ -208,6 +209,19 @@ func Retro(x sio.IO, harnesses []string, every int, rules []string, t cli.Term) 
 	}
 	return a.Warn("the retro does not do these parts yet: cleanup of worktrees and branches, RAID conditions, debts, rules switched off in a chat",
 		"do the parts you need by hand")
+}
+
+// suiteOnlyFailed says whether a release stopped on a failed suite-only test since the time: the op log of
+// se push release names it in the detail suite-only=<ids> (C32 use 5); the next retro is an overhaul (F15).
+func suiteOnlyFailed(x sio.IO, since time.Time) bool {
+	ls, _ := logLines(x)
+	return slices.ContainsFunc(ls, func(l string) bool {
+		f := strings.Split(l, "\t")
+		at, err := time.Parse(time.RFC3339, f[0])
+		return err == nil && !at.Before(since) && slices.ContainsFunc(f[min(4, len(f)):], func(d string) bool {
+			return strings.HasPrefix(d, "suite-only=")
+		})
+	})
 }
 
 // setting gives the value and scope of a setting in the project (E2.setting, release read: no chat).

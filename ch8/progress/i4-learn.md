@@ -14,6 +14,9 @@
   `Stop` to the kind `agent-end` (C39; no recorded Stop event in tests/events/). F22.ve needs a branch list in
   `sio.Git` and a built `BranchDelete` (a stub in fake and real). F22.vd (real only) needs a way to run a RAID
   `check` command (C38 refuses `sh`); `--check` is not stored yet either.
+- F15.vh (overhaul part): the retro is an overhaul also when the op log since the last retro has a line with the
+  detail `suite-only=<ids>`. E8 must add it to the refusal of `se push release` for a failed suite-only test
+  (`.Log("suite-only=" + ids)`, land/ is not in this item's paths).
 - Next worker: the retro does not commit its report, so a later checkpoint may refuse the changed docs/retros/ file
   (no step owns it). `step.<tool>.manual` of a project tool is known to the guard only, not to `/se-config set`
   (the key schema is static). Rules switched off in a chat are not listed (a person's retro has no chat). The retro
