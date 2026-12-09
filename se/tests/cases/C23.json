@@ -2,7 +2,7 @@
  {
   "id": "C23.u1",
   "source": "C23 use 1",
-  "text": "RUNME setup install  ->  apm install writes .claude/ and .github/ (agents, skills, hooks with the shell door, MCP)",
+  "text": "RUNME setup install  ->  apm install writes the harness files in the home folder, for each harness it finds: Claude Code `~/.claude/` (the agent `agents/se.md`, the skills `skills/<name>/SKILL.md`, `settings.json` with the hooks of the session start and of the shell door before and after a tool call) and its MCP entry in `~/.claude.json` (`mcpServers`: `se mcp`); Copilot its user folder (CR-13 #401)",
   "serves": [
    "C23.u1"
   ],
@@ -46,7 +46,7 @@
  {
   "id": "C23.u1b",
   "source": "C23 use 1",
-  "text": "RUNME setup install  ->  apm install writes .claude/ and .github/ (agents, skills, hooks with the shell door, MCP)",
+  "text": "RUNME setup install  ->  apm install writes the harness files in the home folder, for each harness it finds: Claude Code `~/.claude/` (the agent `agents/se.md`, the skills `skills/<name>/SKILL.md`, `settings.json` with the hooks of the session start and of the shell door before and after a tool call) and its MCP entry in `~/.claude.json` (`mcpServers`: `se mcp`); Copilot its user folder (CR-13 #401)",
   "serves": [
    "C23.u1"
   ],
@@ -83,7 +83,7 @@
  {
   "id": "C23.u1c",
   "source": "C23 use 1",
-  "text": "RUNME setup install  ->  apm install writes .claude/ and .github/ (agents, skills, hooks with the shell door, MCP)",
+  "text": "RUNME setup install  ->  apm install writes the harness files in the home folder, for each harness it finds: Claude Code `~/.claude/` (the agent `agents/se.md`, the skills `skills/<name>/SKILL.md`, `settings.json` with the hooks of the session start and of the shell door before and after a tool call) and its MCP entry in `~/.claude.json` (`mcpServers`: `se mcp`); Copilot its user folder (CR-13 #401)",
   "serves": [
    "C23.u1"
   ],
@@ -120,7 +120,7 @@
  {
   "id": "C23.e1",
   "source": "C23 error 1",
-  "text": "A harness version that does not read a file kind -> warn with the kind and the harness version",
+  "text": "A harness version that does not read a file kind -> warn with the kind and the harness version: \"se: warning: claude 1.9.0 does not read skills (needs 2.0.0); remedy: update Claude Code\"; the release names the first version of each harness that reads each file kind (the harness answers `--version`) (CR-13 #402)",
   "serves": [
    "C23.e1"
   ],

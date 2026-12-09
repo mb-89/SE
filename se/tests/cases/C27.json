@@ -1,5 +1,66 @@
 [
  {
+  "id": "C27.u1",
+  "source": "C27 use 1",
+  "text": "se explain  ->  \"loaded for this step: skill interfaces (why: ..., source: ...), rule des-004\": from the load ledger, or, where the harness sent no load event, from the open step's context (C15; CR-13). The load ledger (`.se/load-ledger`, ledger/1) is a first line `# format: ledger/1`, then one line per load: the chat (none for the person), the step, the kind, the name, why and the source, separated by tabs (CR-13 #405)",
+  "serves": [
+   "C27.u1"
+  ],
+  "claims": [
+   "C27.u1: se explain lists what the load ledger holds for this step",
+   "C27.u1: each with why",
+   "C27.u1: and source"
+  ],
+  "level": "contract",
+  "reqs": [
+   "F9"
+  ],
+  "needs": [
+   "E3",
+   "E2"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git checkout -q -b work"
+   },
+   {
+    "file": {
+     "path": "process/model.toml",
+     "text": "format = \"process/1\"\n\n[[step]]\nid = \"6.1\"\nname = \"Interfaces\"\ninputs = []\nowns = [\"ch6/contracts.json\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n"
+    }
+   },
+   {
+    "commit": "process model"
+   },
+   {
+    "file": {
+     "path": ".se/load-ledger",
+     "text": "# format: ledger/1\n\t6.1\tskill\tinterfaces\tthe skill of step 6.1\tskills/interfaces/SKILL.md\n\t6.1\trule\tdes-004\ta contract has users\tchecks/des-004.toml\n"
+    }
+   }
+  ],
+  "run": {
+   "cmd": "se explain"
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "loaded for ",
+    "skill interfaces (why: the skill of step 6.1, source: skills/interfaces/SKILL.md)",
+    "rule des-004"
+   ],
+   "unchanged": [
+    ".se"
+   ]
+  },
+  "status": "ready",
+  "note": "CR-13 #405: the ledger form. The ledger here is what the harness load events left (no such event is recorded yet)."
+ },
+ {
   "id": "C27.u2",
   "source": "C27 use 2",
   "text": "\"no, never do X\"  ->  kept as a correction (C08)",

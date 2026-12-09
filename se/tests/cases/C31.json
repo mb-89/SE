@@ -96,15 +96,15 @@
     "transcript": {
      "chat": "c1",
      "lines": [
-      "{\"type\":\"assistant\",\"sessionId\":\"c1\",\"timestamp\":\"2026-12-08T10:01:00Z\",\"version\":\"2.1.339\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"tool_use\",\"id\":\"toolu_01\",\"name\":\"Bash\",\"input\":{\"command\":\"go vet ./...\"}}]}}",
-      "{\"type\":\"assistant\",\"sessionId\":\"c1\",\"timestamp\":\"2026-12-08T10:02:00Z\",\"version\":\"2.1.339\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"tool_use\",\"id\":\"toolu_02\",\"name\":\"Bash\",\"input\":{\"command\":\"go build ./...\"}}]}}",
-      "{\"type\":\"assistant\",\"sessionId\":\"c1\",\"timestamp\":\"2026-12-08T10:03:00Z\",\"version\":\"2.1.339\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"tool_use\",\"id\":\"toolu_03\",\"name\":\"Bash\",\"input\":{\"command\":\"git status\"}}]}}",
-      "{\"type\":\"assistant\",\"sessionId\":\"c1\",\"timestamp\":\"2026-12-08T10:04:00Z\",\"version\":\"2.1.339\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"tool_use\",\"id\":\"toolu_04\",\"name\":\"Bash\",\"input\":{\"command\":\"go vet ./...\"}}]}}",
-      "{\"type\":\"assistant\",\"sessionId\":\"c1\",\"timestamp\":\"2026-12-08T10:05:00Z\",\"version\":\"2.1.339\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"tool_use\",\"id\":\"toolu_05\",\"name\":\"Bash\",\"input\":{\"command\":\"go build ./...\"}}]}}",
-      "{\"type\":\"assistant\",\"sessionId\":\"c1\",\"timestamp\":\"2026-12-08T10:06:00Z\",\"version\":\"2.1.339\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"tool_use\",\"id\":\"toolu_06\",\"name\":\"Bash\",\"input\":{\"command\":\"git status\"}}]}}",
-      "{\"type\":\"assistant\",\"sessionId\":\"c1\",\"timestamp\":\"2026-12-08T10:07:00Z\",\"version\":\"2.1.339\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"tool_use\",\"id\":\"toolu_07\",\"name\":\"Bash\",\"input\":{\"command\":\"go vet ./...\"}}]}}",
-      "{\"type\":\"assistant\",\"sessionId\":\"c1\",\"timestamp\":\"2026-12-08T10:08:00Z\",\"version\":\"2.1.339\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"tool_use\",\"id\":\"toolu_08\",\"name\":\"Bash\",\"input\":{\"command\":\"go build ./...\"}}]}}",
-      "{\"type\":\"assistant\",\"sessionId\":\"c1\",\"timestamp\":\"2026-12-08T10:09:00Z\",\"version\":\"2.1.339\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"tool_use\",\"id\":\"toolu_09\",\"name\":\"Bash\",\"input\":{\"command\":\"git status\"}}]}}"
+      "{\"type\":\"assistant\",\"sessionId\":\"c1\",\"timestamp\":\"2030-01-01T10:01:00Z\",\"version\":\"2.1.339\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"tool_use\",\"id\":\"toolu_01\",\"name\":\"Bash\",\"input\":{\"command\":\"go vet ./...\"}}]}}",
+      "{\"type\":\"assistant\",\"sessionId\":\"c1\",\"timestamp\":\"2030-01-01T10:02:00Z\",\"version\":\"2.1.339\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"tool_use\",\"id\":\"toolu_02\",\"name\":\"Bash\",\"input\":{\"command\":\"go build ./...\"}}]}}",
+      "{\"type\":\"assistant\",\"sessionId\":\"c1\",\"timestamp\":\"2030-01-01T10:03:00Z\",\"version\":\"2.1.339\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"tool_use\",\"id\":\"toolu_03\",\"name\":\"Bash\",\"input\":{\"command\":\"git status\"}}]}}",
+      "{\"type\":\"assistant\",\"sessionId\":\"c1\",\"timestamp\":\"2030-01-01T10:04:00Z\",\"version\":\"2.1.339\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"tool_use\",\"id\":\"toolu_04\",\"name\":\"Bash\",\"input\":{\"command\":\"go vet ./...\"}}]}}",
+      "{\"type\":\"assistant\",\"sessionId\":\"c1\",\"timestamp\":\"2030-01-01T10:05:00Z\",\"version\":\"2.1.339\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"tool_use\",\"id\":\"toolu_05\",\"name\":\"Bash\",\"input\":{\"command\":\"go build ./...\"}}]}}",
+      "{\"type\":\"assistant\",\"sessionId\":\"c1\",\"timestamp\":\"2030-01-01T10:06:00Z\",\"version\":\"2.1.339\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"tool_use\",\"id\":\"toolu_06\",\"name\":\"Bash\",\"input\":{\"command\":\"git status\"}}]}}",
+      "{\"type\":\"assistant\",\"sessionId\":\"c1\",\"timestamp\":\"2030-01-01T10:07:00Z\",\"version\":\"2.1.339\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"tool_use\",\"id\":\"toolu_07\",\"name\":\"Bash\",\"input\":{\"command\":\"go vet ./...\"}}]}}",
+      "{\"type\":\"assistant\",\"sessionId\":\"c1\",\"timestamp\":\"2030-01-01T10:08:00Z\",\"version\":\"2.1.339\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"tool_use\",\"id\":\"toolu_08\",\"name\":\"Bash\",\"input\":{\"command\":\"go build ./...\"}}]}}",
+      "{\"type\":\"assistant\",\"sessionId\":\"c1\",\"timestamp\":\"2030-01-01T10:09:00Z\",\"version\":\"2.1.339\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"tool_use\",\"id\":\"toolu_09\",\"name\":\"Bash\",\"input\":{\"command\":\"git status\"}}]}}"
      ]
     }
    },
@@ -136,7 +136,7 @@
    ]
   },
   "status": "ready",
-  "note": "Two retros are recorded (retro/1, C41), so this one is the third: an overhaul (C31 crosses)."
+  "note": "Two retros are recorded (retro/1, C41), so this one is the third: an overhaul (C31 crosses). The transcript is dated after the commit of the second retro, so the retro reads it."
  },
  {
   "id": "C31.u2",
@@ -309,8 +309,8 @@
    "C31.e1"
   ],
   "claims": [
-   "C31.e1: no transcripts found -> the harness module's answer \"no session log\"",
-   "C31.e1: remedy: check the harness log setting"
+   "C31.e1: no transcripts found -> the harness module's answer \"no session log; check the harness log setting\"",
+   "C31.e1: a refusal; no retro is written"
   ],
   "level": "contract",
   "reqs": [
@@ -336,9 +336,9 @@
   "want": {
    "exit": 2,
    "stderr_contains": [
-    "no session log"
+    "no session log; check the harness log setting"
    ],
-   "remedy": "check the harness log setting",
+   "remedy": "",
    "files": {
     "docs/retros/retro-1.md": null
    }

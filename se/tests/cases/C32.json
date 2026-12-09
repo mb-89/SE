@@ -365,7 +365,7 @@
  {
   "id": "C32.e4",
   "source": "C32 error 4",
-  "text": "The push of the release branch fails -> no tag; the remote's reason (C43)",
+  "text": "The push of the release branch fails -> no tag; refused (exit 2) with the remote's first line (C43); remedy: \"se push release, once the remote takes the push\" (CR-13 #408)",
   "serves": [
    "C32.e4"
   ],
@@ -414,6 +414,6 @@
    }
   },
   "status": "ready",
-  "note": "CR-13 #410: a failed push of the release branch is a refusal (exit 2) with the remote's first line; remedy \"se push release, once the remote takes the push\"."
+  "note": "CR-13 #408: a failed push of the release branch is a refusal (exit 2) with the remote's first line; remedy \"se push release, once the remote takes the push\"."
  }
 ]

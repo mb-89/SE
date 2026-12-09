@@ -234,8 +234,8 @@ c('C24', name='Talk to SE (person)', owner='E2 Session and state', users=['The p
   standard='Harness chat with the SE default agent')
 c('C25', name='Session start (harness)', owner='E2 Session and state', users=[],
   flows=['session-start'],
-  uses=['The harness calls the session-start hook; SE answers, in at most 5 s, first (after a critical finding, which is said before everything, u3; CR-13) with a line that names SE and its documentation ("SE 7.2.0, a systematic engineering agent. Docs: <link>", F2; CR-13), then with the mode and the state, and logs the SE version and the harness name and version (C06)',
-        '`se` cannot run in a hook (missing, crashed, timed out) -> the hook script lets the call pass and prints a critical notice; only a push to dev and a push to release refuse while SE is down (fail closed there only)',
+  uses=['The harness calls the session-start hook; SE answers, in at most 5 s, first (after a critical finding, which is said before everything, u3; CR-13) with a line that names SE and its documentation ("SE 7.2.0, a systematic engineering agent. Docs: <link>", F2; CR-13), then with the mode ("mode: SE"; CR-13 #403) and the state, and logs the SE version and the harness name and version (C06)',
+        '`se` cannot run in a hook (missing, crashed, timed out) -> the hook script lets the call pass and prints a critical notice; only a push to dev and a push to release refuse while SE is down (fail closed there only). The hook scripts are `hooks/` of the installation and run the installed `bin/se` (C01; CR-13 #404)',
         'At each session start SE checks its own machinery: the installed SE against its lockfile (C01), the shell door registered and answering (C39), and each module\'s block list present and readable. A failure is the critical finding se-008 (C05), said first: "critical: installed SE differs from its lockfile (hooks/pre.sh); remedy: RUNME setup repair"; the same check passing again closes it',
         'On an operating system that the installed release was not tested on (C01, C44), the session start starts the OS door\'s suite in the background (C19) and goes on; the result comes later as the finding se-009 (F40)',
         'In a foreign project the session start says what SE does there: "foreign project: SE follows the house rules and writes nothing of its own here; se new makes it an SE project" (UC6, Q3) (CR-9)',
@@ -250,7 +250,7 @@ c('C26', name='Push (remote)', owner='E2 Session and state', users=[],
   standard='Git')
 c('C27', name='Ask and explain guidance (person)', owner='E3 Guidance', users=['The person'],
   flows=['question', 'answer', 'correction', 'explain-q', 'explanation', 'go'],
-  uses=['se explain  ->  "loaded for this step: skill interfaces (why: ..., source: ...), rule des-004": from the load ledger, or, where the harness sent no load event, from the open step\'s context (C15; CR-13)',
+  uses=['se explain  ->  "loaded for this step: skill interfaces (why: ..., source: ...), rule des-004": from the load ledger, or, where the harness sent no load event, from the open step\'s context (C15; CR-13). The load ledger (`.se/load-ledger`, ledger/1) is a first line `# format: ledger/1`, then one line per load: the chat (none for the person), the step, the kind, the name, why and the source, separated by tabs (CR-13 #405)',
         '"no, never do X"  ->  kept as a correction (C08)',
         'SE asks when information is missing: lettered options, a proposed answer, and each prefilled field with its source; the person answers, picks a letter or says go',
         'The person picks the depth: bless the whole, review the proposals, or check every field'],
@@ -279,13 +279,13 @@ c('C29', name='Shell door (harness)', owner='E6 Checks', users=[],
         'Each refusal and warning is logged with its module and entry, so the retro can count the false ones (C31)',
         'A tool call the door does not read (Read, Grep, an MCP tool, a shell line it cannot parse)  ->  allowed and logged "unguarded: <tool>", exit 0; never "not implemented" (CR-7)',
         'In a foreign project, and with no repository, the door applies no list: every call is allowed and nothing is logged, because SE writes nothing of its own there (UC6, Q3) (CR-9)',
-        'A harness whose hook cannot rewrite a command  ->  the agent has no shell tool; an MCP tool of `se mcp` (C28) runs each command through the same door',
+        'A harness whose hook cannot rewrite a command  ->  the agent has no shell tool; the MCP tool `shell` of `se mcp` (C28; argument `command`) runs each command through the same door and answers its output, or the door\'s refusal (CR-13 #407)',
         'A list starts small; an entry is added when a missed form causes a problem'],
   crosses='The tool call the agent is about to make, with the chat ID added; allow, warn or refuse, and findings.',
   errors=['Payload in an unknown dialect -> allow and log "unknown hook payload" (a door that blocks all work is worse)',
           'A module\'s shell block list is missing or cannot be read -> the call is allowed; the critical finding se-008 (C05, C25)'],
   standard='Claude Code PreToolUse and PostToolUse hooks (to verify: the PreToolUse hook rewrites or blocks a command); Copilot preToolUse and postToolUse hooks; the harness OS sandbox settings (K5.21)',
-  notes='One adapter per harness dialect over the same door (Gate 5). The door holds no rules: each I/O module declares a shell block list next to its code block list (F38), and the shell block lists live in the installation, one file per I/O module: `checks/<module>.toml` (files, git, programs, harness, clock, os; C01; CR-13). Gate 6: a command the door cannot read is unguarded and logged; in a foreign project the door does not fire (CR-9).')
+  notes='One adapter per harness dialect over the same door (Gate 5). The door holds no rules: each I/O module declares a shell block list next to its code block list (F38), and the shell block lists live in the installation, one file per I/O module: `checks/<module>.toml` (files, git, programs, harness, clock, os; C01; CR-13). A list is TOML with the line `format = "blocklist/1"` and one `[[entry]]` table per entry: `match` (the command or the path), `do` (`warn`, `refuse`, or the setting `step.<id>.manual` that decides), `cause` and `remedy`; a list with no entry blocks nothing (CR-13 #406). Gate 6: a command the door cannot read is unguarded and logged; in a foreign project the door does not fire (CR-9).')
 c('C30', name='Trace (person)', owner='E6 Checks', users=['The person'],
   flows=['trace'],
   uses=['se trace F31  ->  "F31 -> 6.2 E9 design -> src/learn/miner.py -> tests/test_miner.py"',
@@ -316,7 +316,7 @@ c('C32', name='Push to release (person, remote)', owner='E8 Push and release', u
   errors=['An open warning, error or critical finding -> no push and no tag, with the finding (F16)',
           'Tests did not run (a language with no runner, a runner that failed to start) -> a warning finding se-007 "tests not run"; like every warning it stops the push and the tag until fixed or switched off (F16)',
           'A merge conflict between the dev and the release branch -> refused before any check runs, with the conflicting paths',
-          'The push of the release branch fails -> no tag; the remote\'s reason (C43)'],
+          'The push of the release branch fails -> no tag; refused (exit 2) with the remote\'s first line (C43); remedy: "se push release, once the remote takes the push" (CR-13 #408)'],
   standard='Semantic Versioning 2.0; Conventional Commits 1.0 through git-cliff')
 
 c('C33', name='Change a setting (person)', owner='E2 Session and state', users=['The person'],
@@ -369,7 +369,7 @@ c('C36', name='Files (I/O)', owner='E10 Outside', users=E, flows=[],
           'A path outside the repository, the installation and the temp folder -> refused (Q16)',
           'The installation is read-only for every element but E1 (C01) -> a write there is refused'],
   standard='Go `os` and `io/fs`',
-  notes='Code block list: `os.ReadFile`, `os.WriteFile`, `os.Create`, `os.Open`, `os.OpenFile`, `os.Remove`, `os.RemoveAll`, `os.Rename`, `os.Mkdir`, `os.MkdirAll`, `os.ReadDir`, `os.Stat`, `filepath.Walk`, `filepath.WalkDir`. Shell block list (C29): a write outside the repository, the harness\'s own folders (Claude Code: `~/.claude/`) and the temp folder, with links resolved -> refused (Q16); a write to `se.toml` or `.se/sessions/` -> refused, remedy: the person types `/se-config` (F12). Paths, separators, file locks and modes, and line endings come from the OS door (C44).')
+  notes='Code block list: `os.ReadFile`, `os.WriteFile`, `os.Create`, `os.Open`, `os.OpenFile`, `os.Remove`, `os.RemoveAll`, `os.Rename`, `os.Mkdir`, `os.MkdirAll`, `os.ReadDir`, `os.Stat`, `filepath.Walk`, `filepath.WalkDir`. Shell block list (C29): a write outside the repository, the harness\'s own folders (Claude Code: `~/.claude/`) and the temp folder, with links resolved -> refused (Q16); a write to `se.toml` or `.se/sessions/` -> refused, remedy: the person types `/se-config` (F12); a write to the harness settings (Claude Code `~/.claude/settings.json`) -> refused, remedy: `RUNME setup repair` (C39, Q16; CR-13 #409). Paths, separators, file locks and modes, and line endings come from the OS door (C44).')
 c('C37', name='Git (I/O)', owner='E10 Outside', users=['E2 Session and state', 'E5 Delegation', 'E6 Checks', 'E7 Test selection', 'E8 Push and release', 'E9 Learning'], flows=[],
   uses=['git.commit(message, trailers={"SE-Step": "6.1"})  ->  "4f2a1c"',
         'git.log(since="v7.1.0", trailer="SE-Step")  ->  commits with their trailers',
@@ -395,7 +395,7 @@ c('C37', name='Git (I/O)', owner='E10 Outside', users=['E2 Session and state', '
 c('C38', name='Programs (I/O)', owner='E10 Outside', users=['E1 Installer', 'E6 Checks', 'E7 Test selection', 'E8 Push and release'], flows=[],
   uses=['programs.run("vale", ["--output=JSON", "ch6/chapter6.md"])  ->  exit 0, stdout JSON',
         'programs.run("pytest", ["--testmon", "-q"])  ->  exit, stdout, stderr',
-        'One adapter per program: apm, vale, contextgit, pytest (testmon), go, jest, lefthook, git-cliff; the system package manager (winget, apt) is the OS door\'s (C44), and each program starts through the OS door',
+        'One adapter per program: apm, vale, contextgit, pytest (testmon), go, jest, lefthook, git-cliff; and the harness programs claude and copilot (E5, E9; CR-13 #410); the system package manager (winget, apt) is the OS door\'s (C44), and each program starts through the OS door',
         'Fake: a table of taught commands and their answers; a command nobody taught fails with "not taught: <command>"',
         'Each check adapter declares the rules it serves (Vale: the prose rules); a tool that did not run reports se-001 at the strictest level in force of those rules (C05) (CR-7)'],
   crosses='A program name, its arguments and input; its exit code and output. The adapter of a program turns its output into SE\'s types (A9: each test tool has its own selection key).',
@@ -407,7 +407,7 @@ c('C39', name='Harness (I/O)', owner='E10 Outside', users=['E1 Installer', 'E2 S
   uses=['harness.event(stdin)  ->  Event{kind: "typed-command", chat: "f933..", name: "se-config", args: "set rule.tst-002.level warning"}   (Claude Code UserPromptExpansion; Copilot userPromptSubmitted)',
         'harness.answer(Refuse{reason, remedy})  ->  exit 2 and the reason on stderr (Claude Code); the Copilot dialect\'s deny output',
         'harness.transcript(chat)  ->  the chat\'s entries (E2 rebuilds a chat file, E9 mines the log)',
-        'harness.write_settings(...)  ->  only after the person confirms (E1, Q16)',
+        'harness.write_settings(...)  ->  only after the person confirms (E1, Q16): the person confirms by running `RUNME setup`; `se` and the agent never write the harness settings (the files module\'s shell block list, C36; CR-13 #409)',
         'harness.caller()  ->  {chat: "f933..", by: "agent"} for a shell call that carries the chat ID the shell door added (C29), {chat: none, by: "person"} for a call without it',
         'harness.door(event)  ->  the agent\'s shell command, rewritten so that `se` in it sees the chat ID, or a block where the dialect cannot rewrite (C29)',
         'harness.transcripts(since)  ->  every chat of the project since that time. Claude Code: the folder of the event\'s `transcript_path`, or the harness project folder of the repository (CR-6)',
@@ -436,8 +436,8 @@ c('C41', name='Stored formats', owner='E2 Session and state', users=[e for e in 
         'A reader meets a newer major -> refused: "findings/2 is newer than this SE reads; remedy: RUNME setup upgrade"; an older major -> read as it is, or a named gap (Q6)',
         '`.gitignore` written by E2 at the project start lists the machine-local files'],
   crosses='The table of stored formats: path, owner, committed or local, format name. Committed: `se.toml` (E2, settings/1), `docs/changes/` (E2, change/1), `docs/decisions/` (E3, MADR 4.0, front matter `format: madr/4`), `.se/corrections.toml` (E3, corrections/1), `docs/raid.md` (E9, raid/1), `docs/retros/` (E9, retro/1), `.se/releases/` (E8, release/1), `docs/handover.md` (E2, handover/1: the open step, what was done, what is next, written before a compaction or a clear), `.vale.ini` (E6, Vale\'s own format, no format line: the prose styles of `styles/`; `se new` writes it, and `se new` in an SE project writes only what is missing) (CR-8), `modules.toml` (E6, modules/1: each module of the project with its folder and its block list, read by the F38 check), `.se/io-suites.toml` (E7, io-suites/1: per I/O module the hash of its code and contract when its suite last passed against the real module), `process/` (E2, process/1, C42), `registry/` (E4, component/1), `apm.yml` and `apm.lock` (E1, APM). Local (ignored by Git): `.se/sessions/` (E2, settings/1), `.se/op.log` (E9, op-log/1), `.se/step.log` (E9, step-log/1), `.se/findings.json` (E6, findings/1), `.se/results/` (E7, results/1), `.se/load-ledger` (E3, ledger/1), `.se/bench/` (E9, bench/1). The person\'s own files (AGENTS.md, source code) carry no format line.',
-  errors=['A file without a format line where one is required -> error finding naming the format', 'Two owners for one path -> error at the iface check (6.1)'],
-  notes='CR-4 (T-1). Migration of older majors is the named gap of Q6. When a value last changed is read from Git for committed files and from the op log for local ones.')
+  errors=['A file without a format line where one is required -> error finding naming the format'],
+  notes='CR-4 (T-1). Migration of older majors is the named gap of Q6. When a value last changed is read from Git for committed files and from the op log for local ones. Two owners for one path is an error of the design check of 6.1 (`ch6/iface.py check`), a book tool, not a behaviour of `se` (CR-13 #411).')
 c('C42', name='Process model', owner='E2 Session and state', users=['E3 Guidance', 'E4 Registry and CLI', 'E6 Checks'], flows=[],
   uses=['step("6.1")  ->  {"name": "Interfaces", "inputs": ["5.6"], "owns": ["ch6/contracts.json"], "gate": false, "repeatable": false, "renamed_from": []}',
         'gates()  ->  ["G1", "G2", ...]  (a gate is a step with `gate: true`; its review is the gate review method)',
@@ -461,11 +461,10 @@ c('C43', name='Answers and refusals', owner='E4 Registry and CLI', users=[e for 
         'SE failed  ->  stderr "se: failed: <cause>; remedy: <remedy>", exit 1, the warning finding se-006 (C05)',
         'A cause that comes from another program with several lines (git, a remote)  ->  its first meaningful line only, so the answer stays one line (CR-5)',
         'In a hook: a refusal is exit 2 with the same line on stderr (Claude Code), or the dialect\'s deny answer with the same text (Copilot); findings after a tool call go to the agent as additional context',
-        'The stand-in before the build: "se: not implemented: <command>", exit 3 (chapter 7)',
-        'An operation that takes longer than 1 s  ->  stderr "se: progress: <operation>, <n> s" at least once a minute until it ends (Q15; CR-13)'],
+                'An operation that takes longer than 1 s  ->  stderr "se: progress: <operation>, <n> s" at least once a minute until it ends (Q15; CR-13)'],
   crosses='The answer form of every element: one line of cause and remedy (Q5), one exit code per kind. A tool corrects input only when one reading is certain (letter case, a unique prefix, a path form), says what it corrected and goes on (F33); anything else is a refusal with the closest names.',
-  errors=['A refusal without a remedy -> a defect: a contract-suite case fails (C9)'],
-  notes='CR-4 (T-3; Gate 6 point 18). Each contract\'s errors give the cause; this contract gives the form.')
+  errors=[],
+  notes='CR-4 (T-3; Gate 6 point 18). Each contract\'s errors give the cause; this contract gives the form. Chapter 7 (CR-13 #412): before the build each stand-in answers "se: not implemented: <command>", exit 3 (the red runner, 7.4, checks it); a refusal without a remedy is a defect that the case lint (`ch7/lint.py`) and each refusal case (want `remedy`) find.')
 
 # --- CR-12: the OS door ----------------------------------------------------------------------
 c('C44', name='OS (I/O)', owner='E10 Outside', users=['E1 Installer', 'E2 Session and state'], flows=[],

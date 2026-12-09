@@ -188,7 +188,7 @@
  {
   "id": "C39.u4",
   "source": "C39 use 4",
-  "text": "harness.write_settings(...)  ->  only after the person confirms (E1, Q16)",
+  "text": "harness.write_settings(...)  ->  only after the person confirms (E1, Q16): the person confirms by running `RUNME setup`; `se` and the agent never write the harness settings (the files module's shell block list, C36; CR-13 #409)",
   "serves": [
    "C39.u4"
   ],
@@ -239,7 +239,7 @@
    ]
   },
   "status": "ready",
-  "note": "CR-13 #411: the person confirms by running RUNME setup; se and the agent never write the harness settings (the files shell block list)."
+  "note": "CR-13 #409: the person confirms by running RUNME setup; se and the agent never write the harness settings (the files shell block list)."
  },
  {
   "id": "C39.u5",
@@ -324,7 +324,7 @@
     "hook_event_name": "PreToolUse",
     "tool_name": "Bash",
     "tool_input": {
-     "command": "se config set rule.doc-003.on false"
+     "command": "se check --changed"
     },
     "tool_use_id": "toolu_test"
    }
@@ -334,7 +334,7 @@
    "stdout_contains": [
     "updatedInput",
     "chat-9b1e",
-    "se config set rule.doc-003.on false"
+    "se check --changed"
    ]
   },
   "status": "ready",
@@ -745,18 +745,18 @@
    "exit": 2,
    "stderr_contains": [
     "se: refused: ",
-    "no session log"
+    "no session log; check the harness log setting"
    ],
-   "remedy": "check the harness log setting",
+   "remedy": "",
    "unchanged": [
-    ".se/op.log"
+    ".se/op.log",
+    ".fake"
    ]
   },
   "status": "ready",
   "note": "Seen from se: Claude Code is the harness and the chat has no transcript. The fragment fits C39 (\"no session log\") and C31 (\"no session logs\"). The I/O half is the C39 suite case \"transcript\".",
   "claims": [
-   "C39.e2: seen from se: the retro refuses with \"no session log\"",
-   "C39.e2: remedy: check the harness log setting"
+   "C39.e2: seen from se: the retro refuses with \"no session log; check the harness log setting\""
   ]
  }
 ]

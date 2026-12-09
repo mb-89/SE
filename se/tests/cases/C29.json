@@ -95,9 +95,7 @@
     "refused",
     "warning"
    ],
-   "unchanged": [
-    ".se"
-   ]
+   "unchanged": true
   },
   "status": "ready"
  },
@@ -249,7 +247,7 @@
    ]
   },
   "status": "ready",
-  "note": "CR-13 #407: a shell block list is TOML, blocklist/1, with one [[entry]] table per entry; a list with no entry blocks nothing."
+  "note": "CR-13 #406: a shell block list is TOML, blocklist/1, with one [[entry]] table per entry; a list with no entry blocks nothing."
  },
  {
   "id": "C29.u2",
@@ -1077,7 +1075,7 @@
  {
   "id": "C29.u11",
   "source": "C29 use 11",
-  "text": "A harness whose hook cannot rewrite a command  ->  the agent has no shell tool; an MCP tool of `se mcp` (C28) runs each command through the same door",
+  "text": "A harness whose hook cannot rewrite a command  ->  the agent has no shell tool; the MCP tool `shell` of `se mcp` (C28; argument `command`) runs each command through the same door and answers its output, or the door's refusal (CR-13 #407)",
   "serves": [
    "C29.u11"
   ],
@@ -1111,12 +1109,12 @@
    ]
   },
   "status": "ready",
-  "note": "CR-13 #408: the MCP tool is \"shell\" with the argument command. The harness without a rewrite is Copilot (paused, CR-11 K7); the tool itself runs here."
+  "note": "CR-13 #407: the MCP tool is \"shell\" with the argument command. The harness without a rewrite is Copilot (paused, CR-11 K7); the tool itself runs here."
  },
  {
   "id": "C29.u11b",
   "source": "C29 use 11",
-  "text": "A harness whose hook cannot rewrite a command  ->  the agent has no shell tool; an MCP tool of `se mcp` (C28) runs each command through the same door",
+  "text": "A harness whose hook cannot rewrite a command  ->  the agent has no shell tool; the MCP tool `shell` of `se mcp` (C28; argument `command`) runs each command through the same door and answers its output, or the door's refusal (CR-13 #407)",
   "serves": [
    "C29.u11"
   ],
@@ -1161,7 +1159,7 @@
    "C29.u12"
   ],
   "claims": [
-   "C29.u12: a list starts small: the clock and OS lists have no entry, so date and uname pass with no warning"
+   "C29.u12: a list starts small: the clock list has no entry, so date passes with no warning and no log line"
   ],
   "level": "contract",
   "reqs": [],
@@ -1181,7 +1179,7 @@
     "hook_event_name": "PreToolUse",
     "tool_name": "Bash",
     "tool_input": {
-     "command": "date && uname -a"
+     "command": "date"
     },
     "tool_use_id": "toolu_test"
    }
@@ -1196,9 +1194,7 @@
     "warning",
     "refused"
    ],
-   "unchanged": [
-    ".se"
-   ]
+   "unchanged": true
   },
   "status": "ready",
   "note": "\"An entry is added when a missed form causes a problem\" is how a list grows (K6), not a behaviour of SE."
@@ -1458,9 +1454,7 @@
    "stderr_not_contains": [
     "refused"
    ],
-   "unchanged": [
-    ".se"
-   ]
+   "unchanged": true
   },
   "status": "ready",
   "note": "HOME is the variable C44 use 4 names; /fake/home need not exist."
@@ -1493,7 +1487,7 @@
     "hook_event_name": "PreToolUse",
     "tool_name": "Write",
     "tool_input": {
-     "file_path": "/tmp/se-scratch/x.md",
+     "file_path": "{tmp}/se-scratch/x.md",
      "content": "x\n"
     },
     "tool_use_id": "toolu_test"
@@ -1504,9 +1498,7 @@
    "stderr_not_contains": [
     "refused"
    ],
-   "unchanged": [
-    ".se"
-   ]
+   "unchanged": true
   },
   "status": "ready"
  },

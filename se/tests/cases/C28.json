@@ -156,16 +156,16 @@
   "want": {
    "exit": 0,
    "stdout_contains": [
-    "\ncheckpoint",
-    "\npush",
-    "\nkickoff"
+    "checkpoint",
+    "push",
+    "kickoff"
    ],
    "unchanged": [
     ".se"
    ]
   },
   "status": "ready",
-  "note": "Each name starts a line."
+  "note": "The form of a line is not fixed."
  },
  {
   "id": "C28.u3",

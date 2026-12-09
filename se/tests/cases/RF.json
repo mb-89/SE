@@ -4363,11 +4363,13 @@
    "IF2.v",
    "Q12.v",
    "C25.u4",
-   "E7.b2"
+   "E7.b2",
+   "C44.u9"
   ],
   "claims": [
    "F40.v: on a faked operating system the release does not list, a pass of the OS tests gives an info finding; work goes on",
-   "F1, F17, IF2, Q12: on Windows through F40 (the OS door's suite runs where the release was not tested)"
+   "F1, F17, IF2, Q12: on Windows through F40 (the OS door's suite runs where the release was not tested)",
+   "C44.u9: on an operating system the installed release was not tested on, the OS door's suite runs at session start in the background"
   ],
   "level": "system",
   "reqs": [
