@@ -122,7 +122,7 @@ const chatVar = "SE_CHAT_ID"
 const envVar = "CLAUDE_ENV_FILE"
 
 // ErrNoEnvFile: the session start has no env file, so no later shell call of the agent names its chat (C39).
-var ErrNoEnvFile = errors.New(envVar + " is not set, so the agent's shell calls count as the person's")
+var ErrNoEnvFile = errors.New(envVar + " is not set, so SE counts the agent's shell calls as the person's")
 
 // setCaller appends the line that sets the chat variable to the env file with write. With no chat, nothing; with
 // no env file, ErrNoEnvFile.

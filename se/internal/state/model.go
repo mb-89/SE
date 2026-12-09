@@ -34,6 +34,17 @@ type Step struct {
 	RenamedFrom []string `json:"renamed_from"`
 }
 
+// Title is the step's name, or "" when the name is the id in another letter case: the user reads that word once.
+func (s Step) Title() string {
+	if strings.EqualFold(s.Name, s.ID) {
+		return ""
+	}
+	return s.Name
+}
+
+// Label is the step as the user reads it: "6.1 Interfaces", or "kickoff" when the name is the same word.
+func (s Step) Label() string { return strings.TrimSpace(s.ID + " " + s.Title()) }
+
 // owned says whether p is in the step's owned paths. An owned path that ends in "/" is a folder.
 func (s Step) owned(p string) bool { return s.ownerOf(p) != "" }
 

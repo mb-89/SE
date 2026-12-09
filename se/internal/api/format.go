@@ -42,7 +42,7 @@ func (e Unreadable) Error() string { return e.Path + ": " + e.Cause }
 // Refusal gives the cause and the remedy of the refusal (C43).
 func (e Unreadable) Refusal() (cause, remedy string) {
 	return e.Path + " cannot be read (" + e.Cause + ")",
-		"make it " + e.Format + " (C41: its format line, then its content), or move it away; then run the command again"
+		"make it " + e.Format + " (its format line, then its content), or move it away; then run the command again"
 }
 
 // Format checks the format line of the stored file path (CheckFormat): a newer major is Newer; no format line, or

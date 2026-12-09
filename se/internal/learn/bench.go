@@ -32,8 +32,9 @@ type Use struct {
 
 // Bench is `se bench` (C31 use 3, Q1): the overhead per use, without an agent. It runs the reference task, then
 // each use once, all timed by the clock (C40), and gives each time on the reference task's scale: "overhead per use
-// (limit): hook 0.01 s (0.2), ...". A use over its limit, or not timed, is a warning. The run is kept in
-// .se/bench/ (bench/1), for the retro. `se bench --agent` (C31 use 4) is not built yet. Only in an SE project.
+// (limit): hook 0.01 s (0.2), ...". A use over its limit, or one that failed, is a warning; a use not built yet is
+// only named in the result. The run is kept in .se/bench/ (bench/1), for the retro. `se bench --agent` (C31 use 4)
+// is not built yet. Only in an SE project.
 func Bench(x sio.IO, args []string, project bool, uses []Use) cli.Answer {
 	switch {
 	case len(args) == 1 && args[0] == "--agent":
@@ -74,19 +75,19 @@ func Bench(x sio.IO, args []string, project bool, uses []Use) cli.Answer {
 		if u.Run != nil {
 			s = seconds(x, func() { err = u.Run(x) }) * scale
 		}
-		if u.Run == nil || err != nil {
-			remedy := "none until it is built"
+		switch {
+		case u.Run == nil: // no action for the user: the result says it, with no warning
 			t.Note = "not built yet"
-			if err != nil {
-				t.Note, remedy = err.Error(), "repair it, then se bench again"
-			}
+			parts = append(parts, fmt.Sprintf("%s not built yet (%s)", u.Name, limit))
+		case err != nil:
+			t.Note = err.Error()
 			parts = append(parts, fmt.Sprintf("%s not timed (%s)", u.Name, limit))
-			a = a.Warn(u.Name+" not timed ("+t.Note+")", remedy)
-		} else {
+			a = a.Warn(u.Name+" not timed ("+t.Note+")", "repair it, then se bench again")
+		default:
 			t.Seconds = &s
 			parts = append(parts, fmt.Sprintf("%s %.2f s (%s)", u.Name, s, limit))
 			if s > u.Limit {
-				a = a.Warn(fmt.Sprintf("%s takes %.2f s per use, over its limit of %s s (Q1)", u.Name, s, limit),
+				a = a.Warn(fmt.Sprintf("%s takes %.2f s per use, over its limit of %s s", u.Name, s, limit),
 					"make it faster before you land the change")
 			}
 		}

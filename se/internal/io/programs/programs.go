@@ -25,7 +25,7 @@ func onList(list []string, name string) error {
 			return nil
 		}
 	}
-	return &sio.Refused{Msg: name + " is not on the program list; a new program is a new adapter in E10"}
+	return &sio.Refused{Msg: name + " is not on the program list of SE; a new program needs a new adapter in SE"}
 }
 
 func missing(name string) error {

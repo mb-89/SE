@@ -80,26 +80,26 @@ func TestValeFindings(t *testing.T) {
 func TestValeDidNotRun(t *testing.T) {
 	stderr := `{"Code":"E100","Text":"E100 [.vale.ini not found] Runtime error\n\nno config file found\n\nExecution stopped with code 1."}` + "\n"
 	x, tree := valeWorld(t, "", sio.Result{Exit: 2, Stderr: stderr})
-	if a := Check(x, []string{"docs/a.md"}); a.Result != "1 finding\ndocs/a.md:0: se-001 warning (vale did not run "+
+	if a := Check(x, []string{"docs/a.md"}); a.Result != "1 finding\ndocs/a.md:0: se-001 warning (Vale did not run "+
 		"(E100 [.vale.ini not found] Runtime error: no config file found)); remedy: se new (it writes the missing .vale.ini)" {
 		t.Fatalf("runtime error: %+v", a)
 	}
 	_ = tree.Seed(".vale.ini", []byte("StylesPath = styles\n"))
 	stderr = `{"Code":"E100","Text":"E100 [NewE201] Runtime error\n\nThe path '/w/styles' does not exist.\n\nExecution stopped with code 1."}`
 	x.Programs.(*programs.Fake).Teach("vale --output=JSON docs/a.md", sio.Result{Exit: 2, Stderr: stderr})
-	if a := Check(x, []string{"docs/a.md"}); a.Result != "1 finding\ndocs/a.md:0: se-001 warning (vale did not run "+
+	if a := Check(x, []string{"docs/a.md"}); a.Result != "1 finding\ndocs/a.md:0: se-001 warning (Vale did not run "+
 		"(E100 [NewE201] Runtime error: The path '/w/styles' does not exist.)); remedy: fix .vale.ini as Vale says, then se check docs/a.md" {
 		t.Fatalf("runtime error with a .vale.ini: %+v", a)
 	}
 	x, _ = valeWorld(t, "rule.doc-003.level = \"error\"\n", sio.Result{Exit: 1, Stdout: "not json"})
-	if a := Check(x, []string{"docs/a.md"}); !strings.HasPrefix(a.Result, "1 finding\ndocs/a.md:0: se-001 error (vale did not run (cannot read its output") {
+	if a := Check(x, []string{"docs/a.md"}); !strings.HasPrefix(a.Result, "1 finding\ndocs/a.md:0: se-001 error (Vale did not run (cannot read its output") {
 		t.Fatalf("bad output: %+v", a)
 	}
 	x.Programs.(*programs.Fake).Missing("vale")
 	if err := Apply(x, []Finding{{Rule: "doc-003", Path: "docs/a.md", Line: 1, Severity: "warning", Remedy: "r"}}); err != nil {
 		t.Fatal(err)
 	}
-	if a := Check(x, []string{"docs/a.md"}); !strings.Contains(a.Result, "se-001 error (vale did not run (vale is not installed; run se install --repair))") {
+	if a := Check(x, []string{"docs/a.md"}); !strings.Contains(a.Result, "se-001 error (Vale is not installed); remedy: se install --repair") {
 		t.Fatalf("missing: %+v", a)
 	}
 	// A Vale that did not run leaves the open prose findings as they are (C32.e1).

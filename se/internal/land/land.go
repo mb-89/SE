@@ -92,7 +92,7 @@ func Land(x sio.IO, schema state.Schema, args []string) cli.Answer {
 		return cli.Fail("cannot check out "+main+" ("+git.Line(err)+")", "git checkout "+main)
 	}
 	if remote == "" {
-		a.Result += "; no remote: the landing stays local"
+		a.Result += "; not pushed: no remote"
 	} else if err := x.Git.Push(remote, main); err != nil {
 		a = a.Warn(fmt.Sprintf("landed %.6s on %s; not pushed: %s", id, main, git.Line(err)),
 			"fix what the remote names, then git push "+remote+" "+main)
@@ -157,18 +157,24 @@ func gate(x sio.IO, work, main, base string, trailers sio.Trailers, untracked []
 	return a, id
 }
 
-// line is the landing line (C18): what the checks found on the merged tree, the tests of the selection and the
-// open error findings.
+// line is the landing line (C18): what the checks found on the merged tree, with the warnings named, the tests of
+// the selection, and "no error finding" (an open error finding refuses the landing).
 func line(id, main string, r checks.Report, res testsel.Results) string {
 	s := fmt.Sprintf("landed %.6s on %s: checks %d error", id, main, checks.Count(r.Found, "error")+checks.Count(r.Found, "critical"))
-	if n := checks.Count(r.Found, "warning"); n > 0 {
-		s += fmt.Sprintf(", %d warning", n)
+	var warned []string
+	for _, f := range r.Found {
+		if f.Severity == "warning" {
+			warned = append(warned, f.Rule+" in "+at(f))
+		}
 	}
-	s += fmt.Sprintf(", tests %d/%d (selected), ", res.Passed, res.Selected)
-	if len(r.Blocking) == 0 {
-		return s + "no error finding"
+	switch len(warned) {
+	case 0:
+	case 1:
+		s += ", 1 warning (" + warned[0] + ")"
+	default:
+		s += fmt.Sprintf(", %d warnings (%s)", len(warned), brief(warned))
 	}
-	return s + fmt.Sprintf("%d open error findings", len(r.Blocking))
+	return s + fmt.Sprintf(", %d of %d selected tests pass, no error finding", res.Passed, res.Selected)
 }
 
 // local answers the untracked files and the tracked files with a change that is not committed.
@@ -178,6 +184,14 @@ func local(g sio.Git) (untracked, dirty []string, err error) {
 	}
 	changed, err := g.Changed("HEAD")
 	return untracked, slices.DeleteFunc(changed, func(p string) bool { return slices.Contains(untracked, p) }), err
+}
+
+// at is where a finding is: its path, and its line when it has one.
+func at(f checks.Finding) string {
+	if f.Line > 0 {
+		return f.Path + ":" + strconv.Itoa(f.Line)
+	}
+	return f.Path
 }
 
 // brief names the first three paths and counts the rest, for one line.
@@ -209,11 +223,7 @@ func refusal(found []checks.Finding) (cause, remedy string) {
 			if f.Severity != sev {
 				continue
 			}
-			at := f.Path
-			if f.Line > 0 {
-				at += ":" + strconv.Itoa(f.Line)
-			}
-			where = append(where, f.Rule+" in "+at)
+			where = append(where, f.Rule+" in "+at(f))
 			if !slices.Contains(remedies, f.Remedy) {
 				remedies = append(remedies, f.Remedy)
 			}

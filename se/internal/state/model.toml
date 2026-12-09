@@ -30,7 +30,7 @@ renamed_from = []
 
 [[step]]
 id = "6.3"
-name = "Chapter 6"
+name = "Design summary"
 inputs = ["6.2"]
 owns = ["ch6/chapter6.md"]
 gate = false

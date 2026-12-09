@@ -3,6 +3,7 @@ package app
 import (
 	"io/fs"
 	"path"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -355,7 +356,8 @@ func TestRegistry(t *testing.T) {
 		"group = \"project\"\nhelp = \"list the interfaces\"\ninputs = [\"ch6/contracts.json\"]\noutputs = []\nneeds = []\n"))
 	_ = tree.Seed("registry/bad.toml", []byte("name = \"bad\"\n"))
 	code, out, errs := run(x, "", "--list")
-	if code != 0 || !strings.Contains(out, "  iface  list the interfaces (project)\n") || !strings.Contains(out, "  checkpoint  commit a step's output") ||
+	if code != 0 || !regexp.MustCompile(`\n  iface +list the interfaces \(project\)\n`).MatchString(out) ||
+		!regexp.MustCompile(`\n  checkpoint +commit a step's output\n`).MatchString(out) ||
 		!strings.Contains(errs, "registry/bad.toml") {
 		t.Fatalf("%d %q %q", code, out, errs)
 	}

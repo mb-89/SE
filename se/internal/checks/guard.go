@@ -170,7 +170,7 @@ func Guard(x sio.IO, ev sio.Event) cli.Answer {
 		settings = state.Read(x, Settings(), ev.Chat)
 	}
 	for _, s := range rd.steps {
-		what := strings.Join(s.Words, " ") + " is a hand-started step that " + s.Tool + " replaces (F28)"
+		what := strings.Join(s.Words, " ") + " is a hand-started step that " + s.Tool + " replaces"
 		key := "step." + s.ID + ".manual"
 		if v, _ := settings.Get(key); v.Value == "refuse" {
 			return refuse(refusal{key, what, s.Tool})
@@ -770,7 +770,7 @@ func settingsPath(p string) bool {
 
 // settingsRefusal refuses a write to the settings file p (C04 error 3): only se config writes it.
 func settingsRefusal(p string) *refusal {
-	return &refusal{"C04", "a write to " + p + " changes the settings outside se config (C04)",
+	return &refusal{"C04", "a write to " + p + " changes the settings outside se config",
 		"tell the person to type /se-config set <key> <value>"}
 }
 

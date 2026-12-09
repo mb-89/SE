@@ -37,5 +37,5 @@ func noFormat(p string, b []byte) []Finding {
 	if regexp.MustCompile(strings.Replace(formatLine, "%s", regexp.QuoteMeta(name), 1)).Match(b) {
 		return nil
 	}
-	return []Finding{{Line: 1, Cause: "no format line; " + f + " required (C41)", Remedy: "add the format line of " + f + " at the top of " + p}}
+	return []Finding{{Line: 1, Cause: "no format line; " + f + " required", Remedy: "add the format line of " + f + " at the top of " + p}}
 }

@@ -12,6 +12,7 @@ import (
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/git"
+	"se/internal/io/harness"
 	"se/internal/learn"
 )
 
@@ -54,11 +55,15 @@ func config(x sio.IO, schema Schema, chat, source, op string, args []string) cli
 	case len(args) > 0 && args[0] == "reset":
 		return reset(x, schema, chat, source, op, args[1:])
 	}
-	cause := "no verb"
-	if len(args) > 0 {
-		cause = "unknown verb " + args[0]
+	switch {
+	case len(args) == 0:
+		return cli.Refuse("no verb", "show, set <key> <value> or reset <key>")
+	case args[0] == "show" && strings.HasPrefix(args[1], "-"):
+		return cli.Refuse("unknown option "+args[1]+" for show", "show, with nothing after it")
+	case args[0] == "show":
+		return cli.Refuse("unknown word "+args[1]+" after show", "show, with nothing after it")
 	}
-	return cli.Refuse(cause, "set <key> <value>, show or reset")
+	return cli.Refuse("unknown verb "+args[0], "show, set <key> <value> or reset <key>")
 }
 
 // set is `set <key> <value> [--project --reason <why>]` (C33): in an SE project only (C13), it writes the chat
@@ -300,7 +305,7 @@ func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 		if _, err := x.Git.Branch(); errors.Is(err, git.ErrNoRepo) { // the guard allows writes here (C29, CR-7 G3)
 			return cli.Result("mode: foreign: not a Git repository; SE allows the agent's writes and refuses the shell commands it cannot read")
 		}
-		return cli.Result("mode: foreign project: SE refuses the agent's writes here until se new; follow the project's own house rules (F13)")
+		return cli.Result("mode: foreign project: SE refuses the agent's writes here until se new; follow the project's own house rules")
 	}
 	lines := []string{"mode: SE"}
 	st, err := ReadStatus(x)
@@ -308,7 +313,7 @@ func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 		lines = append(lines, st.Lines()...)
 	}
 	handover, herr := LastHandover(x.Files)
-	if handover != "" {
+	if handover != "" && (st.Model == nil || handover != handoverBody(st)) { // a note that only repeats the state is left out
 		lines = append(lines, "last handover ("+handoverPath+"):", handover)
 	}
 	in := Read(x, schema, ev.Chat)
@@ -336,11 +341,14 @@ func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 		a = a.Warn("cannot read the state ("+err.Error()+")", "check "+modelPath+", then se state")
 	}
 	if herr != nil {
-		a = a.Warn("cannot read the last handover ("+herr.Error()+")", "make "+handoverPath+" "+handoverFormat+" (C41), or move it away")
+		a = a.Warn("cannot read the last handover ("+herr.Error()+")", "give "+handoverPath+" the format line of "+handoverFormat+", or move it away")
 	}
 	if named != nil {
-		a = a.Warn("the agent's shell calls do not name this chat ("+named.Error()+")",
-			"start the chat again; until then the guard still refuses se config set from the agent")
+		cause := named.Error()
+		if !errors.Is(named, harness.ErrNoEnvFile) {
+			cause = "cannot name this chat to the agent's shell calls (" + cause + "), so SE counts them as the person's"
+		}
+		a = a.Warn(cause, "start the chat again")
 	}
 	return a
 }

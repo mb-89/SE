@@ -81,10 +81,10 @@ func TestBench(t *testing.T) {
 	}
 	a := Bench(x, nil, true, uses)
 	if a.Kind != cli.Done || !strings.HasPrefix(a.Result,
-		"overhead per use (limit): hook 0.10 s (0.2), checkpoint 0.00 s (1), Vale 2.00 s (1), trace not timed (2)\n") {
+		"overhead per use (limit): hook 0.10 s (0.2), checkpoint 0.00 s (1), Vale 2.00 s (1), trace not built yet (2)\n") {
 		t.Fatalf("%+v", a)
 	}
-	if len(a.Warnings) != 2 || !strings.Contains(a.Warnings[0].Cause, "Vale takes 2.00 s") || !strings.Contains(a.Warnings[1].Cause, "trace not timed") {
+	if len(a.Warnings) != 1 || !strings.Contains(a.Warnings[0].Cause, "Vale takes 2.00 s") { // a use not built yet is no warning
 		t.Errorf("warnings: %+v", a.Warnings)
 	}
 	b, err := tree.Read(".se/bench/20261209T100000Z.json")
