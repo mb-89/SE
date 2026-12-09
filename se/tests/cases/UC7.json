@@ -59,11 +59,11 @@
    {
     "file": {
      "path": "se.toml",
-     "text": "rule.doc-003 = \"off\"\n"
+     "text": "format = \"settings/1\"\n\n[rule.doc-003]\non = false\n"
     }
    },
    {
-    "commit": "project settings"
+    "commit": "settings: rule.doc-003.on = false\n\nSE-Setting: rule.doc-003.on=false\nSE-Reason: half-built"
    }
   ],
   "run": {
@@ -76,7 +76,7 @@
    ]
   },
   "status": "ready",
-  "note": "The reason is not checked."
+  "note": "The commit is the one `/se-config set ... --project` makes (valid key, format line, the SE-Setting trailer), so no se-002 or se-004 finding stops the release. The reason is not checked."
  },
  {
   "id": "UC7.f1",
