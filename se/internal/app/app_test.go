@@ -443,9 +443,9 @@ func TestNewWritesValeSettings(t *testing.T) {
 		_ = tree.Seed(".gitignore", []byte(ignore))
 		head, _ := x.Git.Log("HEAD")
 		code, out, errs := run(x, "", "new")
-		want := "wrote .vale.ini; commit"
+		want := "wrote .vale.ini, .vale/styles/SE/Sentences.yml, .vale/styles/SE/Words.yml; commit"
 		if !se {
-			want = "wrote se.toml, .gitignore, .vale.ini; commit"
+			want = "wrote se.toml, .gitignore, .vale.ini, .vale/styles/SE/Sentences.yml, .vale/styles/SE/Words.yml; commit"
 		}
 		if code != 0 || !strings.Contains(out, want) || !strings.Contains(read(tree, ".vale.ini"), "[*.md]") {
 			t.Fatalf("SE %v: %d %q %q", se, code, out, errs)
