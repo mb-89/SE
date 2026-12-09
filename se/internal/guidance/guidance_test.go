@@ -108,11 +108,11 @@ func TestCorrectUnreadableIsRefusal(t *testing.T) {
 
 // Finding 24 of the wave 3 review (C27 error 1, E3 design): with no load event from the harness, the step's guidance
 // (C15) goes into the chat's load ledger, so se explain works from the next step on; another chat's ledger is not
-// this session's.
+// this session's. With no step open, explain refuses.
 func TestExplainFromTheLedger(t *testing.T) {
 	x, tree := seProject(t, nil)
 	x.Env["SE_CHAT_ID"] = "c1"
-	if a := Explain(x); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "explain works from the next step on") ||
+	if a := Explain(x); a.Kind != cli.Refusal || a.Note.Cause != "no step open; explain works once a step starts" ||
 		a.Note.Remedy != "start the next step (se <step>), then run se explain" {
 		t.Fatalf("no ledger: %+v", a)
 	}
@@ -120,7 +120,7 @@ func TestExplainFromTheLedger(t *testing.T) {
 		t.Fatal(err)
 	}
 	a := Explain(x)
-	if a.Kind != cli.Done || !strings.HasPrefix(a.Result, "loaded for step 6.1: skill interfaces (why: tagged with step 6.1, source: the installed guidance), rule des-004 (") {
+	if a.Kind != cli.Done || !strings.HasPrefix(a.Result, "loaded for this step: skill interfaces (why: tagged with step 6.1, source: the installed guidance), rule des-004 (") {
 		t.Fatalf("%+v", a)
 	}
 	if b, _ := tree.Read(ledgerPath); !strings.HasPrefix(string(b), "# format: ledger/1\nc1\t6.1\tskill\tinterfaces\t") {
@@ -132,7 +132,7 @@ func TestExplainFromTheLedger(t *testing.T) {
 	}
 	_, _ = StepContext(x, "6.2")
 	x.Env["SE_CHAT_ID"] = "c1"
-	if a := Explain(x); !strings.HasPrefix(a.Result, "loaded for step 6.1: ") {
+	if a := Explain(x); !strings.HasPrefix(a.Result, "loaded for this step: skill interfaces (why: tagged with step 6.1") {
 		t.Fatalf("c1 after c2 loaded: %+v", a)
 	}
 	tree.Delete("se.toml")
@@ -142,5 +142,22 @@ func TestExplainFromTheLedger(t *testing.T) {
 	}
 	if _, err := tree.Read(ledgerPath); err == nil {
 		t.Fatal("a ledger in a foreign project")
+	}
+}
+
+// C27 use 1 (CR-13): where the harness sent no load event and the chat has no ledger, explain lists the guidance
+// of the open step's context (C15), and writes no ledger.
+func TestExplainFromTheOpenStep(t *testing.T) {
+	x, tree := seProject(t, nil)
+	if _, err := x.Git.(*git.Fake).CommitAll("start", true); err != nil {
+		t.Fatal(err)
+	}
+	_ = tree.Seed("ch6/contracts.json", []byte("{}\n"))
+	a := Explain(x)
+	if a.Kind != cli.Done || !strings.HasPrefix(a.Result, "loaded for this step: skill interfaces (why: tagged with step 6.1, source: the installed guidance), rule des-004 (") {
+		t.Fatalf("%+v", a)
+	}
+	if _, err := tree.Read(ledgerPath); err == nil {
+		t.Fatal("explain wrote a ledger")
 	}
 }
