@@ -3,12 +3,16 @@
   "id": "C19.u1",
   "source": "C19 use 1",
   "text": "se test  ->  \"34 selected of 212 (changed: 3 files); 34 passed in 9 s\"",
+  "serves": [
+   "C19.u1"
+  ],
+  "claims": [
+   "se test selects the tests the changed files affect",
+   "it names the selected and the total, the changed files, and the passed tests with the time"
+  ],
   "level": "contract",
   "reqs": [
    "F29"
-  ],
-  "serves": [
-   "C19.u1"
   ],
   "needs": [
    "E7",
@@ -24,7 +28,7 @@
    {
     "file": {
      "path": "go.mod",
-     "text": "module m\n\ngo 1.24\n"
+     "text": "module m\n\ngo 1.22\n"
     }
    },
    {
@@ -65,23 +69,32 @@
    "cmd": "se test"
   },
   "want": {
+   "exit": 0,
    "stdout_contains": [
-    "1 selected of 2",
-    "1 passed"
+    "1 selected of 2 (changed: 1 file)",
+    "1 passed in "
+   ],
+   "unchanged": [
+    ".se"
    ]
   },
   "status": "ready",
-  "note": "Needs Go on the test machine; package b does not import a, so only TestA is affected. The time is not checked.",
+  "note": "Needs the real go program; package b does not import a. The seconds are not checked.",
   "real_only": true
  },
  {
   "id": "C19.u2",
   "source": "C19 use 2",
-  "text": "se test --all  ->  every test of every language",
-  "level": "contract",
-  "reqs": [],
+  "text": "se test --all  ->  asks for every test of every language; it runs the affected ones and those without a passing result for their inputs (F29: only the affected tests among those asked for; CR-13)",
   "serves": [
    "C19.u2"
+  ],
+  "claims": [
+   "se test --all with no passing results runs every test"
+  ],
+  "level": "contract",
+  "reqs": [
+   "F29"
   ],
   "needs": [
    "E7",
@@ -97,7 +110,7 @@
    {
     "file": {
      "path": "go.mod",
-     "text": "module m\n\ngo 1.24\n"
+     "text": "module m\n\ngo 1.22\n"
     }
    },
    {
@@ -132,46 +145,153 @@
    "cmd": "se test --all"
   },
   "want": {
+   "exit": 0,
    "stdout_contains": [
     "2 passed"
+   ],
+   "unchanged": [
+    ".se"
    ]
   },
   "status": "ready",
-  "note": "Needs Go on the test machine; one language only. Text not fixed by the contract: the case checks a fragment.",
+  "note": "Needs the real go program. The affected-only half is F29.vc.",
   "real_only": true
  },
  {
   "id": "C19.u3",
   "source": "C19 use 3",
-  "text": "tests_for(changed=[\"x/y.py\"])  ->  [\"tests/test_y.py::test_f\", ...]  (E8 calls this at landing)",
+  "text": "tests_for(changed=[\"x/y.py\"])  ->  [\"tests/test_y.py::test_f\", ...]  (E8 calls this at a push to dev); a test is named `<file>::<test>` in every language (Go: `a/a_test.go::TestA`) (CR-13)",
+  "serves": [
+   "C19.u3"
+  ],
+  "claims": [
+   "tests_for names the tests a changed file affects, as <file>::<test>"
+  ],
   "level": "contract",
   "reqs": [
    "F29"
-  ],
-  "serves": [
-   "C19.u3"
   ],
   "needs": [
    "E7"
   ],
   "kind": "api",
   "wave": 5,
-  "setup": [],
-  "run": null,
-  "want": {},
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "go.mod",
+     "text": "module m\n\ngo 1.22\n"
+    }
+   },
+   {
+    "file": {
+     "path": "a/a.go",
+     "text": "package a\n\nfunc A() int { return 1 }\n"
+    }
+   },
+   {
+    "file": {
+     "path": "a/a_test.go",
+     "text": "package a\n\nimport \"testing\"\n\nfunc TestA(t *testing.T) {\n\tif A() != 1 {\n\t\tt.Fatal(\"A\")\n\t}\n}\n"
+    }
+   },
+   {
+    "file": {
+     "path": "b/b.go",
+     "text": "package b\n\nfunc B() int { return 2 }\n"
+    }
+   },
+   {
+    "file": {
+     "path": "b/b_test.go",
+     "text": "package b\n\nimport \"testing\"\n\nfunc TestB(t *testing.T) {\n\tif B() != 2 {\n\t\tt.Fatal(\"B\")\n\t}\n}\n"
+    }
+   },
+   {
+    "commit": "two Go packages with one test each"
+   }
+  ],
+  "run": {
+   "call": "E7.tests_for",
+   "args": {
+    "changed": [
+     "a/a.go"
+    ]
+   }
+  },
+  "want": {
+   "result": [
+    "a/a_test.go::TestA"
+   ]
+  },
   "status": "ready",
-  "todo": "Needs pytest-testmon as a real program: the programs fake cannot answer what testmon selects. With testmon installed the case is x/y.py changed and the answer [\"tests/test_y.py::test_f\"]."
+  "note": "Needs the real go program (go list -deps). The name form is C19.u3 (CR-13 part 3).",
+  "real_only": true
+ },
+ {
+  "id": "C19.u4",
+  "source": "C19 use 4",
+  "text": "se test --suite os --background  ->  runs the OS door's suite against the real operating system, with no agent turns; the result is the finding se-009 (C05; E2 starts it at session start, F40)",
+  "serves": [
+   "C19.u4"
+  ],
+  "claims": [
+   "se test --suite os --background runs the OS door's suite with no agent turns (the harness is not called)",
+   "its result is the finding se-009"
+  ],
+  "level": "contract",
+  "reqs": [
+   "F40"
+  ],
+  "needs": [
+   "E7",
+   "E10"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "os": "linux"
+   },
+   {
+    "fake": "claude"
+   },
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "cmd": "se test --suite os --background"
+  },
+  "want": {
+   "exit": 0,
+   "files": {
+    ".se/findings.json": "se-009",
+    ".fake/claude.log": null
+   },
+   "unchanged": [
+    ".se"
+   ]
+  },
+  "status": "ready",
+  "note": "In memory the OS door's fake ends a background process before the call returns (C44.u8). In real mode it runs against the real Linux."
  },
  {
   "id": "C19.e1",
   "source": "C19 error 1",
   "text": "A language with no selector -> none of its tests is affected (F29: in doubt, not affected); warn \"no selector for <lang>: its tests run in the release suite\" (R4)",
+  "serves": [
+   "C19.e1"
+  ],
+  "claims": [
+   "a language with no selector: none of its tests is affected",
+   "a warning names it and says the release suite runs them"
+  ],
   "level": "contract",
   "reqs": [
    "F29"
-  ],
-  "serves": [
-   "C19.e1"
   ],
   "needs": [
    "E7",
@@ -223,6 +343,9 @@
    "stderr_contains": [
     "no selector for ",
     ": its tests run in the release suite"
+   ],
+   "unchanged": [
+    ".se"
    ]
   },
   "status": "ready",

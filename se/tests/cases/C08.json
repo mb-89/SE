@@ -2,17 +2,20 @@
  {
   "id": "C08.u1",
   "source": "C08 use 1",
-  "text": "se correct \"Never commit generated files\"  ->  \"kept as c-012; proposed check: gen-001 (refuse writes to gen/)\"",
+  "text": "se correct \"Never commit generated files\" --check \"gen-001: refuse writes to gen/\"  ->  \"kept as c-012; proposed check: gen-001 (refuse writes to gen/)\": the agent words the check it proposes; SE keeps the words, the check and its state (off until the person switches it on); ids count from c-001 (CR-13)",
+  "serves": [
+   "C08.u1"
+  ],
+  "claims": [
+   "se correct keeps the correction with an id",
+   "it answers the check proposed for it"
+  ],
   "level": "contract",
   "reqs": [
    "F8"
   ],
-  "serves": [
-   "C08.u1"
-  ],
   "needs": [
    "E3",
-   "E2",
    "E4"
   ],
   "kind": "cli",
@@ -23,31 +26,38 @@
    }
   ],
   "run": {
-   "cmd": "se correct \"Never commit generated files\""
+   "cmd": "se correct \"Never commit generated files\" --check \"gen-001: refuse writes to gen/\""
   },
   "want": {
+   "exit": 0,
    "stdout_contains": [
-    "kept as c-"
+    "kept as c-001; proposed check: gen-001 (refuse writes to gen/)"
    ],
    "files": {
     ".se/corrections.toml": "Never commit generated files"
-   }
+   },
+   "unchanged": [
+    ".se"
+   ]
   },
   "status": "ready",
-  "note": "The id number and the proposed check are not checked: the check is derived from the words (a model's work)."
+  "note": "The agent words the check (C08.u1, CR-13 part 3); ids count from c-001."
  },
  {
   "id": "C08.e1",
   "source": "C08 error 1",
   "text": "The same correction a second time -> \"c-012 already kept; its check gen-001 is off\" (the DEC4 tripwire)",
-  "level": "contract",
-  "reqs": [],
   "serves": [
    "C08.e1"
   ],
+  "claims": [
+   "the same correction a second time names the kept one and the state of its check",
+   "the kept correction holds the check it becomes (gen-001), off until the person switches it on"
+  ],
+  "level": "contract",
+  "reqs": [],
   "needs": [
    "E3",
-   "E2",
    "E4"
   ],
   "kind": "cli",
@@ -60,19 +70,22 @@
   "run": {
    "steps": [
     {
-     "cmd": "se correct \"Never commit generated files\""
+     "cmd": "se correct \"Never commit generated files\" --check \"gen-001: refuse writes to gen/\""
     },
     {
-     "cmd": "se correct \"Never commit generated files\""
+     "cmd": "se correct \"Never commit generated files\" --check \"gen-001: refuse writes to gen/\""
     }
    ]
   },
   "want": {
+   "exit": 0,
    "stdout_contains": [
-    "already kept"
+    "c-001 already kept; its check gen-001 is off"
+   ],
+   "unchanged": [
+    ".se"
    ]
   },
-  "status": "ready",
-  "note": "The check id and its state are not checked. Text not fixed by the contract: the case checks a fragment."
+  "status": "ready"
  }
 ]

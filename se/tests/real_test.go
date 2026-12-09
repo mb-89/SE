@@ -293,9 +293,8 @@ func (w *realWorld) run(t *testing.T, c *Case, r Run) result {
 	case len(r.Steps) > 0:
 		var last result
 		for _, s := range r.Steps {
-			last = w.run(t, c, s)
-			if last.notImplemented() { // a step that is a stand-in: the steps after it need what it does
-				return last
+			if last = w.run(t, c, s); last.notImplemented() {
+				return last // the later steps need what this one did not build: red for the right reason
 			}
 		}
 		return last
