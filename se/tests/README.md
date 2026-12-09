@@ -123,7 +123,7 @@ A `cli`, `prompt` or `hook` case with no `exit` must exit 0. A refusal states `"
 | Key | Must be true |
 |---|---|
 | `exit` | The exit code |
-| `within` | Seconds: the run (all its steps) ends within this wall time. Only in a suite-only case (`"suite": true`, or an agent run) |
+| `within` | Seconds: the run ends within this wall time; in a run of steps, its last step does (the steps before prepare it, such as an install). Only in a suite-only case (`"suite": true`, or an agent run) |
 | `stdout_starts` | The output starts with this text (after blank lines): what a run says first |
 | `stdout_ends` | The output ends with this text (before trailing blank lines): what a run says last |
 | `stdout_contains`, `stderr_contains` | Each text is in the output |
