@@ -52,6 +52,9 @@ func newMemory(t *testing.T) *memory {
 	m.git.Clock = m.clock
 	m.setOS(osdoor.NewFake("linux"))
 	m.releases = releases.NewFake(nil, nil)
+	// Vale is on the fake machine and finds nothing, unless the case teaches it a line or marks it missing: a
+	// case that needs Vale's alerts or its absence says so (lines and missing win over this program).
+	m.progs.TeachProgram("vale", func([]string, string) sio.Result { return sio.Result{Stdout: "{}"} })
 	return m
 }
 
