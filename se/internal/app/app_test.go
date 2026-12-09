@@ -368,34 +368,62 @@ func TestRegistry(t *testing.T) {
 	}
 }
 
-// E4 behaviour 2: a step target runs when the names or contents of its inputs changed since its last run, else it
-// answers "up to date". An input folder counts with every file below it.
+// E4 behaviour 2, C42 use 5 (CR-8 H1; finding 3 of the wave 4 review): a step target is up to date only when the
+// step's latest checkpoint carries SE-Inputs equal to the hash of its inputs now and its input steps are done. A
+// step with no checkpoint is never up to date, however often it is asked. An input folder counts with every file
+// below it. The hash is in no op-log line.
 func TestStepTarget(t *testing.T) {
 	x, tree := world(t, true)
-	want := func(change func(), word string) {
+	if err := x.Git.(*git.Fake).CheckoutNew("work"); err != nil {
+		t.Fatal(err)
+	}
+	want := func(step, word string) {
 		t.Helper()
-		change()
-		if code, out, errs := run(x, "", "6.2"); code != 0 || !strings.Contains(out, word) {
-			t.Fatalf("%d %q %q; want %q", code, out, errs, word)
+		if code, out, errs := run(x, "", step); code != 0 || !strings.Contains(out, word) {
+			t.Fatalf("se %s: %d %q %q; want %q", step, code, out, errs, word)
 		}
 	}
-	want(func() {}, ": run (inputs ch6/contracts.json)")
-	want(func() {}, "up to date")
-	want(func() { _ = tree.Seed("ch6/contracts.json", []byte("{}")) }, ": run")
-	want(func() {}, "up to date")
-	want(func() { _ = tree.Seed("ch6/contracts.json", []byte("{\"x\": 1}")) }, ": run")
-	want(func() {}, "up to date")
-	want(func() { _ = tree.Seed("ch6/designs/E4.json", []byte("{}")) }, "up to date") // 6.2's output, not its input
-	want(func() { _ = tree.Seed("ch6/chapter6.md", []byte("# 6")) }, "up to date")    // 6.3's output: no input of 6.2
+	checkpoint := func(step, p, text string) {
+		t.Helper()
+		_ = tree.Seed(p, []byte(text))
+		if code, out, errs := run(x, "", "checkpoint", "--step", step); code != 0 {
+			t.Fatalf("checkpoint %s: %d %q %q", step, code, out, errs)
+		}
+	}
+	want("6.2", ": run (inputs ch6/contracts.json; not done: 6.1)")
+	want("6.2", ": run") // no checkpoint: never up to date
+	want("kickoff", ": run (no inputs)")
+	want("kickoff", ": run")
+	checkpoint("kickoff", "ch6/goals.md", "# Goals\n")
+	want("kickoff", "up to date")
+	want("6.1", ": run (inputs ch6/goals.md)")
+	checkpoint("6.1", "ch6/contracts.json", "{}")
+	want("6.2", ": run (inputs ch6/contracts.json)") // 6.2 has no checkpoint yet
+	checkpoint("6.2", "ch6/designs/E4.json", "{}")
+	want("6.2", "up to date")
+	_ = tree.Seed("ch6/contracts.json", []byte("{\"x\": 1}"))
+	want("6.2", ": run")
+	_ = tree.Seed("ch6/contracts.json", []byte("{}"))
+	want("6.2", "up to date")
+	_ = tree.Seed("ch6/designs/E5.json", []byte("{}")) // 6.2's output, not its input
+	want("6.2", "up to date")
 	if code, _, errs := run(x, "", "6.3", "now"); code != 2 || !strings.Contains(errs, "takes no arguments") {
 		t.Fatalf("%d %q", code, errs)
 	}
-	want(func() {}, "up to date")
-	if code, out, _ := run(x, "", "6.3"); code != 0 || !strings.Contains(out, "inputs ch6/designs/") {
-		t.Fatalf("%d %q", code, out)
+	want("6.3", ": run (inputs ch6/designs/; not done: 6.2)")
+	checkpoint("6.2", "ch6/designs/E5.json", "{}")
+	checkpoint("6.3", "ch6/chapter6.md", "# 6")
+	want("6.3", "up to date")
+	_ = tree.Seed("ch6/chapter6.md", []byte("# 6 again")) // 6.3's output: no input of 6.2
+	want("6.2", "up to date")
+	model, _ := state.Model(x.Files)
+	paths, hash, err := state.Inputs(x.Files, model, model[3])
+	if l, _ := x.Git.Log("HEAD"); err != nil || l[0].Trailers.Get("SE-Inputs") != hash || !slices.Equal(paths, []string{"ch6/designs/"}) {
+		t.Fatalf("trailers %v; inputs %v %s %v", l[0].Trailers, paths, hash, err)
 	}
-	want(func() { _ = tree.Seed("ch6/designs/sub/E9.json", []byte("{}")) }, "up to date")
-	if code, out, _ := run(x, "", "6.3"); code != 0 || !strings.Contains(out, ": run") {
-		t.Fatalf("a new file in an input folder: %d %q", code, out)
+	_ = tree.Seed("ch6/designs/sub/E9.json", []byte("{}"))
+	want("6.3", ": run") // a new file in an input folder
+	if strings.Contains(read(tree, ".se/op.log"), "inputs=") {
+		t.Fatalf("the op log holds a hash: %s", read(tree, ".se/op.log"))
 	}
 }

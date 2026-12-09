@@ -21,6 +21,7 @@ type Status struct {
 	Done    []string            // steps done, in model order
 	Open    []string            // steps with changed owned files after their checkpoint, in model order
 	Changed map[string][]string // the changed owned files of each open step
+	Inputs  map[string]string   // the SE-Inputs trailer of each step's latest checkpoint (C42)
 	Early   []string            // "5.3 done before its input 5.2"
 	Next    *Step               // nil: nothing is ready
 	Local   string              // "not pushed: ..." when the branch is not on its remote (C26 error 1)
@@ -35,7 +36,7 @@ func ReadStatus(x sio.IO) (Status, error) {
 	if err != nil {
 		return Status{}, err
 	}
-	st := Status{Model: model, Changed: map[string][]string{}}
+	st := Status{Model: model, Changed: map[string][]string{}, Inputs: map[string]string{}}
 	if Mode(x.Files) != "SE" {
 		st.next(map[string]bool{})
 		return st, nil
@@ -66,7 +67,7 @@ func ReadStatus(x sio.IO) (Status, error) {
 			}
 			continue
 		case checkpoint[id] == "" && holds(x.Git, log[i:], steps[id]):
-			checkpoint[id] = c.ID
+			checkpoint[id], st.Inputs[id] = c.ID, c.Trailers.Get(inputsTrailer)
 		}
 		if last == "" {
 			last = c.ID
@@ -161,6 +162,27 @@ func unpushed(g sio.Git, log []sio.Commit) string {
 func ready(model []Step, done map[string]bool, in string) bool {
 	i := slices.IndexFunc(model, func(s Step) bool { return s.ID == in })
 	return done[in] || i >= 0 && model[i].Repeatable
+}
+
+// Waiting gives the input steps of s that are not done; a repeatable step never waits.
+func (st Status) Waiting(s Step) []string {
+	done := map[string]bool{}
+	for _, id := range st.Done {
+		done[id] = true
+	}
+	var out []string
+	for _, in := range s.Inputs {
+		if !ready(st.Model, done, in) {
+			out = append(out, in)
+		}
+	}
+	return out
+}
+
+// UpToDate says whether step s is up to date (C42 use 5, CR-8 H1): its latest checkpoint carries SE-Inputs equal
+// to hash, the hash of its inputs now, and its input steps are done. A step with no checkpoint never is.
+func (st Status) UpToDate(s Step, hash string) bool {
+	return hash != "" && st.Inputs[s.ID] == hash && len(st.Waiting(s)) == 0
 }
 
 // next sets the next step: the earliest step not done whose inputs are done. A repeatable step is never proposed.

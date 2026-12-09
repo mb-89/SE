@@ -137,7 +137,9 @@ func TestRead(t *testing.T) {
 		{"rm -rf dist", "write dist"},
 		{"chmod +x tools/a.sh", "write tools/a.sh"},
 		{"echo x > $UNSET", "unguarded"},
-		{"cd && echo x > a", "unguarded"},
+		{"cd && echo x > a", "write /home/p/a"},
+		{"cd ~ && echo x > a", "write /home/p/a"},
+		{"cd ~nobody && echo x > a", "unguarded"},
 		{"find . -name x -delete", "unguarded"},
 		// Finding 6 of the wave 3 review: what a line reads is no write; here-documents, subshells, groups.
 		{"cat < se.toml", "allow"},
@@ -236,6 +238,53 @@ func TestGuardWriteTarget(t *testing.T) {
 	a := Guard(x, sio.Event{Kind: "pre-tool", Name: "Bash", Args: `{"command": "cd /etc && echo x > se-test.conf"}`})
 	if a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "/etc/se-test.conf") {
 		t.Errorf("E6.b1: %+v", a)
+	}
+}
+
+// Finding 2 of the wave 4 review (C29, CR-7 G3): `~`, `~user`, `$HOME`, `env -C`/`--chdir`, `sudo -D` and `git -C`
+// lead a write to its real folder before the inside/outside decision; what the guard allows unread is logged.
+func TestGuardFollowsFolders(t *testing.T) {
+	tree := files.NewFake(files.Rules{Owners: files.Default(), Repo: "/w/proj", Temp: "/tmp/se"})
+	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\n"))
+	g := git.NewFake(tree)
+	g.Init("main")
+	x := sio.IO{Files: tree, Git: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
+		Env: map[string]string{"HOME": "/root", "USER": "root"}, Dir: "/w/proj/ch6"}
+	for _, c := range []struct{ line, want string }{
+		{"echo x > ~/.ssh/x", "refuse Q16"},
+		{"echo x > $HOME/.ssh/x", "refuse Q16"},
+		{"cp a ~root/x", "refuse Q16"},
+		{"cd ~ && echo x > a", "refuse Q16"},
+		{"cd && echo x > a", "refuse Q16"},
+		{"env -C /etc touch x", "refuse Q16"},
+		{"env --chdir=/etc touch x", "refuse Q16"},
+		{"env --chdir /etc touch x", "refuse Q16"},
+		{"sudo -D /etc touch x", "refuse Q16"},
+		{"sudo --chdir=/etc touch x", "refuse Q16"},
+		{"git -C /etc init", "refuse Q16"},
+		{"git -C /etc -C sub commit -m x", "refuse Q16"},
+		{"env -C /etc sh -c 'touch x'", "refuse Q16"},
+		{"touch ~/.claude/x", "allow"},
+		{"env -C /tmp/se touch x", "allow"},
+		{"env -C .. touch notes/a.md", "allow"},
+		{"env -C /tmp/se touch x > ../a.md", "allow"}, // the shell opens the redirect in its own folder
+		{"git -C /tmp/se init", "allow"},
+		{"git -C /etc status", "allow"},
+		{"git -C .. checkout -- se.toml", "refuse C04"},
+		{"cp a ~bob/x", "allow"},
+		{"env -C $UNSET touch x", "allow"},
+	} {
+		args, _ := json.Marshal(map[string]string{"command": c.line})
+		a := Guard(x, sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: "/w/proj/ch6", Args: string(args)})
+		if got := kind(a); got != c.want {
+			t.Errorf("%s: %s, want %s (%+v)", c.line, got, c.want, a)
+		}
+	}
+	log, _ := tree.Read(".se/op.log")
+	for _, want := range []string{"cp a ~bob/x\tallowed\tunguarded: ", "env -C $UNSET touch x\tallowed\tunguarded: "} {
+		if !strings.Contains(string(log), want) {
+			t.Errorf("op log: no %q in\n%s", want, log)
+		}
 	}
 }
 

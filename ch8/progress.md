@@ -488,3 +488,28 @@
 - Next worker: a step target counts a run that answered "run" as built, as the E4 evidence sketch does: a second
   `se 6.1` before the step's checkpoint says "up to date". Copilot's export can rotate into numbered archives
   (`COPILOT_OTEL_FILE_EXPORTER_MAX_BYTES`); only the named file is looked for.
+
+## fix-J (wave 4: review w4 findings 1, 2, 3, 4; CR-8 H1)
+- Built: release (1): `land.NoChat` gives the release a caller with no chat; `se release` runs whole with it (app.Run
+  too, so the answer's findings are kept at project levels); `checks.apply(x, chat, ...)` keeps a settings read's
+  findings at the levels of the chat the check ran with (`se check --release` reads none). Package test sets
+  se-007/se-004 off and to info through `/se-config` in a chat: the release still refuses. Guard (2): `expand`
+  resolves a leading `~` and `~<USER or LOGNAME>` to HOME; bare `cd` goes to HOME; `env -C`/`--chdir` and
+  `sudo -D`/`--chdir` move the command's folder (its redirects stay in the shell's); `git -C` moves git's folder: a
+  writing git subcommand there is a write when outside the repository (Q16); in the repository only the settings
+  check holds, as before. A cd whose folder cannot be read now makes later relative writes unguarded. Fixed on the
+  way: `strip` took any word of the letters s, h, m, d (`sh`) as a timeout duration. Step target (3, H1): new
+  `state.Inputs` (the hash moved from app); `se checkpoint` and `se step done` write `SE-Inputs: <hash>`;
+  `Status.Inputs` holds the trailer of each step's latest checkpoint, `Status.UpToDate` and `Status.Waiting` decide;
+  the "run" answer names input steps not done. No hash in the op log; `learn.Last` removed. Checkpoint (4): only
+  AGENTS.md, `.se/corrections.toml` and `docs/decisions/` go outside the step's paths; owner table unchanged.
+- Counts (pass/fail/skip): memory 171/5/3 -> 174/2/3 (0.07 s); real 174/5/0 -> 177/2/0. Green now: C02.u4, C42.u5,
+  E4.b2; none lost. Still red: C25.u3, C28.u5 (fix-K).
+- Readings to confirm (not changed): `~<other user>` is unguarded (allowed, logged): resolving it needs a home
+  lookup in an I/O module (C36 or C39), which no contract offers. A step whose own outputs changed after its
+  checkpoint is still "up to date" when its inputs match (C42 use 5 names only the checkpoint and the input steps).
+  `se step done` writes SE-Inputs too (it is a checkpoint). A person's file in `cli/` is refused naming its owner
+  "E4 Registry and CLI" (the owner table; CR-8 gate question). `.gitignore`, `process/`, `registry/` and the other
+  element paths are now refused by a checkpoint too (C02 error 3; G8 lists only the three).
+- Next worker: TestReleaseChecksWithProjectSettings seeds a chat file by hand, which C04 error 4 discards (no
+  logged write), so it never tested a chat layer; set chat settings with `state.Typed` (as TestReleaseIgnoresTheChat).

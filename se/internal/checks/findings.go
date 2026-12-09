@@ -173,15 +173,18 @@ func ReportFinding(x sio.IO, f Finding) error {
 // finding, and a level the person set replaces the reporter's severity. The same finding (rule, path, line and
 // severity) reported again while it is open stays as first reported; with another severity it replaces the open
 // one.
-func Apply(x sio.IO, fs []Finding) error {
+func Apply(x sio.IO, fs []Finding) error { return apply(x, x.Harness.Caller(x.Env).Chat, fs) }
+
+// apply is Apply at the levels in force in the chat ("" for a release: the project settings and the defaults).
+func apply(x sio.IO, chat string, fs []Finding) error {
 	if len(fs) == 0 || state.Mode(x.Files) != "SE" {
 		return nil
 	}
 	var in state.Layers // read when a finding needs its level; what this read finds is not reported: no loop
 	if slices.ContainsFunc(fs, func(f Finding) bool { return f.Severity != "" }) {
-		in = state.Read(x, Settings(), x.Harness.Caller(x.Env).Chat)
+		in = state.Read(x, Settings(), chat)
 	}
-	apply := func(ff *findingsFile) bool {
+	put := func(ff *findingsFile) bool {
 		changed := false
 		for _, f := range fs {
 			if f.Severity == "" {
@@ -208,10 +211,10 @@ func Apply(x sio.IO, fs []Finding) error {
 		}
 		return changed
 	}
-	if ff, err := open(x.Files); err == nil && !apply(&ff) {
+	if ff, err := open(x.Files); err == nil && !put(&ff) {
 		return nil // no change: no lock, no write (most commands and hooks)
 	}
-	return change(x.Files, apply)
+	return change(x.Files, put)
 }
 
 // Resolve closes the open findings of the rule on the path p: the reporter found the cause gone. It writes

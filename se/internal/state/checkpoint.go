@@ -15,8 +15,9 @@ import (
 const Version = "7.2.0"
 
 // Checkpoint is `se checkpoint --step <id>` (C02): it commits the changed files, which must all be in the step's
-// owned paths or in an element's owned paths outside every step (C02 use 3: AGENTS.md, docs/decisions/), and only
-// them, with the `SE-Step:` and `SE-Version:` trailers. Only E2 commits, on the work branch.
+// owned paths or be the element files outside every step (C02 use 3: AGENTS.md, .se/corrections.toml,
+// docs/decisions/), and only them, with the `SE-Step:`, `SE-Version:` and `SE-Inputs:` trailers (the hash of the
+// step's inputs, C42). Only E2 commits, on the work branch.
 func Checkpoint(x sio.IO, args []string) cli.Answer {
 	if len(args) != 2 || args[0] != "--step" {
 		return cli.Refuse("se checkpoint takes --step <id>", "se checkpoint --step <id>")
@@ -53,7 +54,11 @@ func Checkpoint(x sio.IO, args []string) cli.Answer {
 	if len(changed) == 0 {
 		return cli.Refuse("step "+step.ID+" has no output; nothing committed", "write the step's output in "+strings.Join(step.Owns, ", "))
 	}
-	id, err := x.Git.Commit("step "+step.ID, sio.Trailers{{Key: "SE-Step", Value: step.ID}, {Key: "SE-Version", Value: Version}}, changed)
+	_, hash, err := Inputs(x.Files, model, step)
+	if err != nil {
+		return cli.Fail("cannot read the inputs of step "+step.ID+" ("+err.Error()+")", "run se checkpoint --step "+step.ID+" again")
+	}
+	id, err := x.Git.Commit("step "+step.ID, trailers(step.ID, hash), changed)
 	if err != nil {
 		return cli.Fail("checkpoint commit failed ("+err.Error()+")", "run se checkpoint --step "+step.ID+" again")
 	}
@@ -62,6 +67,11 @@ func Checkpoint(x sio.IO, args []string) cli.Answer {
 		n = "1 file"
 	}
 	return cli.Result(fmt.Sprintf("committed %.6s: step %s (%s)", id, step.ID, n))
+}
+
+// trailers are the trailers of a checkpoint of the step id whose inputs have the hash (C02, C42).
+func trailers(id, hash string) sio.Trailers {
+	return sio.Trailers{{Key: "SE-Step", Value: id}, {Key: "SE-Version", Value: Version}, {Key: inputsTrailer, Value: hash}}
 }
 
 // onDefault gives the cause of the refusal of an E2 commit that is not on a work branch (C02 error 4): only E8
@@ -88,10 +98,12 @@ func onDefault(g sio.Git) (cause, fix string, ok bool) {
 	return "", "", false
 }
 
-// elementOnly says whether p is owned by an element and by no step, so the checkpoint of the step in which it
-// changed commits it (C02 use 3). The project settings file is not: only se config commits it (C04).
+// elementOnly says whether p is one of the element-owned files outside every step that the checkpoint of the step
+// in which it changed commits (C02 use 3, CR-7 G8): AGENTS.md, .se/corrections.toml and docs/decisions/. Any other
+// file outside the step's owned paths is refused, also one in a folder an element owns (cli/, checks/, ...): it
+// may be the person's own file. The project settings file is never one: only se config commits it (C04).
 func elementOnly(model []Step, p string) bool {
-	if p == projectFile || files.Default().Owner(p) == "" {
+	if p != "AGENTS.md" && p != ".se/corrections.toml" && !strings.HasPrefix(p, "docs/decisions/") {
 		return false
 	}
 	return !slices.ContainsFunc(model, func(s Step) bool { return s.owned(p) })
@@ -139,8 +151,11 @@ func StepCmd(x sio.IO, args []string) cli.Answer {
 		return cli.Refuse("step "+id+" has no committed output; nothing committed",
 			"write the step's output in "+strings.Join(model[i].Owns, ", ")+" and commit it with se checkpoint --step "+id)
 	}
-	c, err := x.Git.CommitEmpty("step "+id+" (marked done)", sio.Trailers{{Key: "SE-Step", Value: id},
-		{Key: "SE-Version", Value: Version}, {Key: "SE-Reason", Value: args[3]}})
+	_, hash, err := Inputs(x.Files, model, model[i])
+	if err != nil {
+		return cli.Fail("cannot read the inputs of step "+id+" ("+err.Error()+")", "run se step done "+id+" again")
+	}
+	c, err := x.Git.CommitEmpty("step "+id+" (marked done)", append(trailers(id, hash), sio.Trailer{Key: "SE-Reason", Value: args[3]}))
 	if err != nil {
 		return cli.Fail("checkpoint commit failed ("+err.Error()+")", "run se step done "+id+" again")
 	}

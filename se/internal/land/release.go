@@ -28,6 +28,7 @@ import (
 //
 // Not built: the release's own chat with the release agent (CR-1), the record in .se/releases/ and the changelog.
 func Release(x sio.IO, schema state.Schema, args []string, t cli.Term) cli.Answer {
+	x = NoChat(x)
 	switch {
 	case len(args) > 0:
 		return cli.Refuse("se release takes no arguments", "se release")
@@ -124,6 +125,21 @@ func Release(x sio.IO, schema state.Schema, args []string, t cli.Term) cli.Answe
 		a = a.Warn("tagged "+name+"; not pushed: "+git.Line(err), "fix what the remote names, then git push "+remote+" "+name)
 	}
 	return a
+}
+
+// NoChat gives x as a release sees it: the caller has no chat, so no level and no on/off of any rule, SE's own
+// included, comes from a chat layer (C32, C04, Q9). `se` main runs the whole release with it.
+func NoChat(x sio.IO) sio.IO {
+	x.Harness = noChat{x.Harness}
+	return x
+}
+
+type noChat struct{ sio.Harness }
+
+func (h noChat) Caller(env map[string]string) sio.Caller {
+	c := h.Harness.Caller(env)
+	c.Chat = ""
+	return c
 }
 
 // stopped answers a release that could not do the step what: a part not built, a newer stored format, or SE's

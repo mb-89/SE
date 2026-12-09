@@ -155,13 +155,28 @@ func skipBodies(rs []rune, i int, ds []delimiter) int {
 	return i
 }
 
-// expand gives the value of a raw word: quotes removed, escapes and `$NAME`, `${NAME}` resolved through vars.
-// ok is false for an unknown variable, a command substitution or a special parameter: the guard cannot read it.
+// expand gives the value of a raw word: quotes removed, escapes and `$NAME`, `${NAME}` resolved through vars, and
+// a leading `~` or `~<user>` (the user USER or LOGNAME names) resolved to HOME. ok is false for an unknown
+// variable, a command substitution, a special parameter or another user's home folder: the guard cannot read it.
 func expand(w string, vars func(string) (string, bool)) (string, bool) {
 	var b strings.Builder
 	rs := []rune(w)
+	start := 0
+	if len(rs) > 0 && rs[0] == '~' {
+		name, _, _ := strings.Cut(string(rs[1:]), "/")
+		home, ok := vars("HOME")
+		if user, _ := vars("USER"); name != "" && name != user {
+			user, _ = vars("LOGNAME")
+			ok = ok && name == user
+		}
+		if !ok || strings.ContainsAny(name, `'"\$`+"`") {
+			return "", false
+		}
+		b.WriteString(home)
+		start = 1 + len([]rune(name))
+	}
 	var quote rune
-	for i := 0; i < len(rs); i++ {
+	for i := start; i < len(rs); i++ {
 		r := rs[i]
 		switch {
 		case quote == '\'':
