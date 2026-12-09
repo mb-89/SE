@@ -35,7 +35,7 @@ func commands() map[string]command {
 		"bench": func(x sio.IO, args []string, _ cli.Term) cli.Answer {
 			return learn.Bench(x, args, foreign(x), benchUses())
 		},
-		"change": nil,
+		"change": func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.Change(x, args, checks.Items) },
 		"push":   func(x sio.IO, args []string, t cli.Term) cli.Answer { return land.Push(x, schema(), args, t) },
 		"mcp":    mcp,
 		"raid": func(x sio.IO, args []string, _ cli.Term) cli.Answer {
