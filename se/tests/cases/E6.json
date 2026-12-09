@@ -52,7 +52,7 @@
    "E6"
   ],
   "kind": "api",
-  "wave": null,
+  "wave": 4,
   "setup": [
    {
     "repo": "main"
@@ -90,23 +90,13 @@
   "text": "a command it cannot read (interpreter, unknown program, PowerShell) -> allow, log \"unguarded\" (the sandbox is the guard); in a foreign project allow and log nothing",
   "level": "element",
   "reqs": [
-   "F10",
-   "F14",
-   "F28",
-   "F31",
-   "F32",
-   "F38",
-   "F8",
-   "Q16",
-   "Q2",
-   "Q3",
-   "Q5"
+   "Q3"
   ],
   "needs": [
    "E6"
   ],
   "kind": "api",
-  "wave": null,
+  "wave": 4,
   "setup": [
    {
     "repo": "main"
