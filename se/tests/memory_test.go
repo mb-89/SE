@@ -56,6 +56,9 @@ func newMemory(t *testing.T) *memory {
 		clock:   clock.NewFake(time.Date(2026, 12, 8, 19, 27, 20, 0, time.UTC)),
 	}
 	m.git.Clock = m.clock
+	// Vale is on the fake machine and finds nothing, unless the case teaches it a line or marks it missing: a
+	// case that needs Vale's alerts or its absence says so (lines and missing win over this program).
+	m.progs.TeachProgram("vale", func([]string, string) sio.Result { return sio.Result{Stdout: "{}"} })
 	return m
 }
 
