@@ -2465,7 +2465,7 @@
    ]
   },
   "status": "ready",
-  "note": "The real harness, headless (release suite). The answer names the next step (kickoff) while the worker still sleeps; the whole run must end within 1 minute. That the long work goes to SE's own agents is S3.r3c. The SE agent is installed first, and a worker start shows in the transcript (lookback-1 #20, #21).",
+  "note": "The real harness, headless (release suite). The answer names the next step (kickoff) while the worker still sleeps; the answer (the agent step, after the install) must come within 1 minute. That the long work goes to SE's own agents is S3.r3c. The SE agent is installed first, and a worker start shows in the transcript (lookback-1 #20, #21).",
   "wave": 1
  },
  {
