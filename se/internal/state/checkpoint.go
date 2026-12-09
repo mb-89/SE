@@ -17,7 +17,7 @@ const Version = "7.2.0"
 // Checkpoint is `se checkpoint --step <id>` (C02): it commits the changed files, which must all be in the step's
 // owned paths or be the element files outside every step (C02 use 3: AGENTS.md, .se/corrections.toml,
 // docs/decisions/), and only them, with the `SE-Step:`, `SE-Version:` and `SE-Inputs:` trailers (the hash of the
-// step's inputs, C42). Only E2 commits, on the work branch.
+// step's inputs, C42). Only E2 commits, on the work branch. The checkpoint of a gate is pushed (C26).
 func Checkpoint(x sio.IO, args []string) cli.Answer {
 	if len(args) != 2 || args[0] != "--step" {
 		return cli.Refuse("se checkpoint takes --step <id>", "se checkpoint --step <id>")
@@ -66,7 +66,27 @@ func Checkpoint(x sio.IO, args []string) cli.Answer {
 	if len(changed) == 1 {
 		n = "1 file"
 	}
-	return cli.Result(fmt.Sprintf("committed %.6s: step %s (%s)", id, step.ID, n))
+	a := cli.Result(fmt.Sprintf("committed %.6s: step %s (%s)", id, step.ID, n))
+	if step.Gate {
+		a = push(x.Git, a)
+	}
+	return a
+}
+
+// push pushes the work branch to its remote, when a remote exists (C26 use 1: at every gate, F5). A refused push
+// leaves the checkpoint local, with a warning; se state then says "not pushed" (C26 error 1).
+func push(g sio.Git, a cli.Answer) cli.Answer {
+	branch, err := g.Branch()
+	_, remote, _ := g.DefaultBranch()
+	if err != nil || remote == "" {
+		return a
+	}
+	if err := g.Push(remote, branch); err != nil {
+		return a.Warn("not pushed: the checkpoint stays local ("+git.Line(err)+")",
+			"fix what the remote names, then git push "+remote+" "+branch)
+	}
+	a.Result += "; pushed to " + remote
+	return a
 }
 
 // trailers are the trailers of a checkpoint of the step id whose inputs have the hash (C02, C42).
@@ -159,5 +179,9 @@ func StepCmd(x sio.IO, args []string) cli.Answer {
 	if err != nil {
 		return cli.Fail("checkpoint commit failed ("+err.Error()+")", "run se step done "+id+" again")
 	}
-	return cli.Result(fmt.Sprintf("committed %.6s: step %s marked done (no files)", c, id))
+	a := cli.Result(fmt.Sprintf("committed %.6s: step %s marked done (no files)", c, id))
+	if model[i].Gate {
+		a = push(x.Git, a)
+	}
+	return a
 }

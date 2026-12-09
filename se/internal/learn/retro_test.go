@@ -51,13 +51,13 @@ func TestRetroReadsEveryChatSinceTheLastRetro(t *testing.T) {
 	h := harness.NewFake(nil)
 	x := sio.IO{Files: tree, Git: g, Harness: h, Env: map[string]string{}}
 	h.Chats["old"] = []string{`{"type":"user","timestamp":"2026-11-30T10:00:00Z"}`}
-	if a := Retro(x, []string{"claude"}); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "no session log") {
+	if a := Retro(x, []string{"claude"}, cli.Term{}); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "no session log") {
 		t.Fatalf("only a chat before the last retro: %+v", a)
 	}
 	h.Chats["c1"] = []string{`{"type":"user","timestamp":"2026-12-08T10:00:00Z"}`}
 	h.Chats["c2"] = []string{`{"type":"user","timestamp":"2026-12-08T11:00:00Z"}`}
-	a := Retro(x, []string{"claude"})
-	if a.Kind != cli.Done || !strings.HasPrefix(a.Result, "retro 2: 2 chats, 2 transcript entries since the last retro (2026-12-01") {
+	a := Retro(x, []string{"claude"}, cli.Term{})
+	if a.Kind != cli.Done || !strings.Contains(a.Result, "\nread 2 chats, 2 transcript entries since the last retro (2026-12-01") {
 		t.Fatalf("two chats since the last retro, no chat of the caller: %+v", a)
 	}
 	if len(a.Warnings) != 1 || !strings.Contains(a.Warnings[0].Cause, "not implemented") {
@@ -70,11 +70,11 @@ func TestRetroReadsEveryChatSinceTheLastRetro(t *testing.T) {
 func TestRetroCopilotExport(t *testing.T) {
 	h := harness.NewFake(nil)
 	x := sio.IO{Harness: h, Env: map[string]string{"COPILOT_OTEL_FILE_EXPORTER_PATH": "/tmp/otel.jsonl"}}
-	if a := Retro(x, []string{"copilot"}); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "OpenTelemetry") {
+	if a := Retro(x, []string{"copilot"}, cli.Term{}); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "OpenTelemetry") {
 		t.Fatalf("no export file: %+v", a)
 	}
 	h.Exports["/tmp/otel.jsonl"] = true
-	if a := Retro(x, []string{"copilot"}); a.Kind != cli.NotBuilt {
+	if a := Retro(x, []string{"copilot"}, cli.Term{}); a.Kind != cli.NotBuilt {
 		t.Fatalf("an export file: %+v", a)
 	}
 }
@@ -89,14 +89,14 @@ func TestRetroNamesCopilotLeftOut(t *testing.T) {
 	h := harness.NewFake(nil)
 	h.Chats["c1"] = []string{`{"type":"user","timestamp":"2026-12-08T10:00:00Z"}`}
 	x := sio.IO{Files: tree, Git: g, Harness: h, Env: map[string]string{"COPILOT_OTEL_FILE_EXPORTER_PATH": "/tmp/otel.jsonl"}}
-	a := Retro(x, []string{"claude", "copilot"})
+	a := Retro(x, []string{"claude", "copilot"}, cli.Term{})
 	if a.Kind != cli.Done || !slices.ContainsFunc(a.Warnings, func(n cli.Note) bool {
 		return strings.Contains(n.Cause, "Copilot chats left out") && strings.Contains(n.Cause, "OpenTelemetry")
 	}) {
 		t.Fatalf("no export: %+v", a)
 	}
 	h.Exports["/tmp/otel.jsonl"] = true
-	a = Retro(x, []string{"claude", "copilot"})
+	a = Retro(x, []string{"claude", "copilot"}, cli.Term{})
 	if a.Kind != cli.Done || !slices.ContainsFunc(a.Warnings, func(n cli.Note) bool {
 		return strings.Contains(n.Cause, "Copilot chats left out") && strings.Contains(n.Cause, "not implemented")
 	}) {
@@ -115,7 +115,7 @@ func TestRetroReadsTheHarnessVersions(t *testing.T) {
 	h.Chats["c1"] = []string{`{"type":"user","timestamp":"2026-12-08T10:00:00Z","version":"2.1.3"}`}
 	h.Chats["c2"] = []string{`{"type":"user","timestamp":"2026-12-08T11:00:00Z","version":"2.1.4"}`}
 	h.Chats["c3"] = []string{`{"type":"user","timestamp":"2026-12-08T12:00:00Z"}`}
-	if a := Retro(x, []string{"claude"}); a.Kind != cli.Done || !strings.Contains(a.Result, "; harness versions: 2.1.3, 2.1.4, unknown") {
+	if a := Retro(x, []string{"claude"}, cli.Term{}); a.Kind != cli.Done || !strings.Contains(a.Result, "; harness versions: 2.1.3, 2.1.4, unknown") {
 		t.Fatalf("%+v", a)
 	}
 }

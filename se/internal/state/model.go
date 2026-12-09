@@ -157,3 +157,23 @@ func StepCall(x sio.IO, args json.RawMessage) (any, error) {
 	}
 	return nil, fmt.Errorf("no step %s in the process model", a.ID)
 }
+
+// Gates gives the ids of the gates of the process model, in model order: the steps with `gate: true` (C42).
+func Gates(model []Step) []string {
+	ids := []string{}
+	for _, s := range model {
+		if s.Gate {
+			ids = append(ids, s.ID)
+		}
+	}
+	return ids
+}
+
+// GatesCall is the call E2.gates: {} -> the gate ids of the process model (C42).
+func GatesCall(x sio.IO, _ json.RawMessage) (any, error) {
+	model, err := Model(x.Files)
+	if err != nil {
+		return nil, err
+	}
+	return Gates(model), nil
+}

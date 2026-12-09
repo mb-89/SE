@@ -6,6 +6,7 @@ package app
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"maps"
 	"slices"
@@ -42,7 +43,7 @@ func commands() map[string]command {
 		"trace":       nil,
 		"upgrade":     nil,
 		"version":     nil,
-		"retro":       func(x sio.IO, _ []string, _ cli.Term) cli.Answer { return learn.Retro(x, install.Found(x.Programs)) },
+		"retro":       func(x sio.IO, _ []string, t cli.Term) cli.Answer { return learn.Retro(x, install.Found(x.Programs), t) },
 		"step":        func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.StepCmd(x, args) },
 		"findings":    func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Findings(x, args) },
 		"new":         func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.New(x, args, checks.Start) },
@@ -95,6 +96,7 @@ func calls() sio.Calls {
 			return v, errors.Join(err, checks.Apply(x, found))
 		},
 		"E2.step":         state.StepCall,
+		"E2.gates":        state.GatesCall,
 		"E3.step_context": guidance.StepContextCall,
 		"E5.delegate":     delegate.DelegateCall,
 		"E7.results_for":  testsel.ResultsCall,
@@ -136,21 +138,30 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int
 		}
 		return report(y, failed(a, "se "+strings.Join(args[:min(2, len(args))], " "))).Hook(y.Harness, kind, cmd, stdout, stderr)
 	}
+	all, corrected := tools(x), ""
 	run := commands()[args[0]]
 	if args[0] == "--list" {
 		run = func(x sio.IO, _ []string, _ cli.Term) cli.Answer { return list(x) }
-	} else if !slices.Contains(tools(x), args[0]) {
+	} else if !slices.Contains(all, args[0]) {
 		model, _ := state.Model(x.Files) // a model it cannot read has no steps to name
-		names := tools(x)
+		names := slices.Clone(all)
 		for _, s := range model {
-			if s.ID == args[0] { // a step target (C42)
-				run = func(x sio.IO, args []string, _ cli.Term) cli.Answer { return target(x, s, model, args) }
-			}
 			names = append(names, s.ID)
 		}
-		if run == nil {
-			near := cli.Closest(args[0], names)
-			return cli.Refuse("unknown command "+args[0], "use "+strings.Join(near, " or ")).Write(cmd, stdout, stderr)
+		if !slices.Contains(names, args[0]) {
+			fixed, ok := caseFix(args[0], names)
+			if !ok {
+				near := cli.Closest(args[0], names)
+				return cli.Refuse("unknown command "+args[0], "use "+strings.Join(near, " or ")).Write(cmd, stdout, stderr)
+			}
+			corrected = "se: corrected: " + args[0] + " -> " + fixed // C43, F33: letter case is a certain reading
+			args = append([]string{fixed}, args[1:]...)
+			cmd = strings.Join(args, " ")
+		}
+		run = commands()[args[0]]
+		if i := slices.IndexFunc(model, func(s state.Step) bool { return s.ID == args[0] }); i >= 0 && !slices.Contains(all, args[0]) {
+			s := model[i] // a step target (C42)
+			run = func(x sio.IO, args []string, _ cli.Term) cli.Answer { return target(x, s, model, args) }
 		}
 	}
 	if run == nil { // a tool not built yet, or a project component with no code in se
@@ -159,8 +170,26 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int
 	if args[0] == "release" { // its findings too are kept at the project's levels (Q9)
 		x = land.NoChat(x)
 	}
+	if corrected != "" {
+		fmt.Fprintln(stdout, corrected) // the correction is reported, and the command goes on
+	}
 	a := logged(x, run(x, args[1:], cli.Term{In: stdin, Out: stdout}), "cli", cmd)
 	return report(x, failed(a, "se "+args[0])).Write(cmd, stdout, stderr)
+}
+
+// caseFix gives the one name of names that is name in another letter case (C43: a tool corrects input only when
+// one reading is certain); none, or more than one, is no correction.
+func caseFix(name string, names []string) (string, bool) {
+	var found []string
+	for _, n := range names {
+		if strings.EqualFold(n, name) && !slices.Contains(found, n) {
+			found = append(found, n)
+		}
+	}
+	if len(found) != 1 {
+		return "", false
+	}
+	return found[0], true
 }
 
 // failed adds the critical finding of SE's own failure in the command what (C43 use 4, F10), which the landing
@@ -274,6 +303,8 @@ func answer(x sio.IO, ev sio.Event) cli.Answer {
 		return state.Typed(x, schema(), ev)
 	case ev.Kind == "session-start":
 		return state.Start(x, schema(), ev)
+	case ev.Kind == "session-end":
+		return state.End(x, ev)
 	case ev.Kind == "pre-tool":
 		return checks.Guard(x, ev)
 	case ev.Kind == "post-tool":

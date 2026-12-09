@@ -288,9 +288,9 @@ func show(x sio.IO, schema Schema, chat string) cli.Answer {
 	return in.Tell(a)
 }
 
-// Start is the session start (C25): the mode, the state and the next step (C03), the project settings that differ
-// from their defaults, each with the date and the reason of the commit that set it (C33, F36), and a due retro
-// (E9, F7). In an SE project it logs the SE version and the harness (C06). It names the chat to every later shell
+// Start is the session start (C25): the mode, the state and the next step (C03), the last handover note (F6), the
+// project settings that differ from their defaults, each with the date and the reason of the commit that set it
+// (C33, F36), and a due retro (E9, F7). In an SE project it logs the SE version and the harness (C06). It names the chat to every later shell
 // call of the agent (C39 caller), so an agent's call is told from the person's. In a foreign project it says the
 // mode and what the guard does there (C25 use 3, CR-8 H3; E6): no state and no next step steer the agent away
 // from the project's own rules (F13, F14).
@@ -306,6 +306,10 @@ func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 	st, err := ReadStatus(x)
 	if st.Model != nil {
 		lines = append(lines, st.Lines()...)
+	}
+	handover, herr := LastHandover(x.Files)
+	if handover != "" {
+		lines = append(lines, "last handover ("+handoverPath+"):", handover)
 	}
 	in := Read(x, schema, ev.Chat)
 	v := x.Harness.Version(ev.Chat, ev.Transcript)
@@ -330,6 +334,9 @@ func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 	a := cli.Result(strings.Join(lines, "\n")).Report(append(append(found, in.Found()...), st.Found...)...)
 	if err != nil {
 		a = a.Warn("cannot read the state ("+err.Error()+")", "check "+modelPath+", then se state")
+	}
+	if herr != nil {
+		a = a.Warn("cannot read the last handover ("+herr.Error()+")", "make "+handoverPath+" "+handoverFormat+" (C41), or move it away")
 	}
 	if named != nil {
 		a = a.Warn("the agent's shell calls do not name this chat ("+named.Error()+")",
