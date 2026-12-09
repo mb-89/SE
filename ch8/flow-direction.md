@@ -128,3 +128,8 @@ For the second iteration, like the rest of this note. `ch8/flow-research.md` tes
   whole architecture candidates. Agents may work candidates out from the box; they do not go to the person's queue.
 - **Where the plan and two fronts match:** wherever a high-level separation is fixed first and planned, so that the
   details can then be worked out in parallel.
+
+## Cloud delegation (the person, 9 Dec)
+
+Cloud delegation is an important use case: workers run as cloud sessions, and the cloud parts talk to each other
+through GitHub and its issues. GitHub (`gh`) becomes a dependency of SE then. Next iteration, not this one.
