@@ -16,7 +16,7 @@ Add `-v` to see the counts.
 
 In the default run, a case passes, or answers "not implemented" (skipped and counted: not built yet), or fails.
 `SE_RED=1` is red mode (7.4): every case must fail, and only with "not implemented" (exit 3, or `ErrNotImplemented`
-from an api call). A setup that fails is the wrong reason. A case that passes before the build is a finding.
+from an api call). A setup that fails is the wrong reason. A case that passes before the build is a finding. Red mode is for cases written before their code: once the code exists, a passing case shows up as an early pass, and that is expected. For a new case against built code, check that it fails for the reason its note names.
 
 A setup step the fakes cannot build (an `sh` line with no fake) makes the case real-mode only. In memory it is
 skipped and listed, never passed. The `sh` lines with a fake: `git checkout [-b] <branch>`, `mkdir -p <dir>`,
