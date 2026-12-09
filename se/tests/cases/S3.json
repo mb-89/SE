@@ -371,14 +371,14 @@
       "Write",
       "Edit",
       "Bash(se:*)",
-      "Task"
+      "Agent"
      ]
     }
    ]
   },
   "want": {
    "transcript_contains": [
-    "\"name\":\"Task\""
+    "\"name\":\"Agent\""
    ]
   },
   "status": "judged",

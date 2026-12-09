@@ -34,7 +34,7 @@ var bin string // folder with se and the harness stand-in
 
 // tools are the host programs a case may need besides se and the stand-ins. The spawned se sees only these on
 // PATH, not the host's PATH, so a case controls which harness and which tools exist (C21.e2: no harness).
-var tools = []string{"git", "go"}
+var tools = []string{"git", "go", "sh"} // sh: the RAID check lines (F22)
 
 // optional are host programs a case may use when the host has them (Vale, installed by RUNME setup: F32.v). A
 // case that needs one fails without it, for the right reason (se-001).
@@ -302,6 +302,9 @@ func (w *realWorld) io(c *Case, vars map[string]string) sio.IO {
 func (w *realWorld) run(t *testing.T, c *Case, r Run) result {
 	switch {
 	case len(r.Steps) > 0:
+		if r.hasAgent() {
+			w.withHarness(t, c)
+		}
 		var last result
 		var stepFails []string
 		for i, s := range r.Steps {
@@ -398,6 +401,23 @@ func (w *realWorld) cmd(t *testing.T, c *Case, line, stdin string, vars map[stri
 		return w.runme(c, vars, stdin, args)
 	}
 	return w.se(c, vars, stdin, args)
+}
+
+// withHarness readies the steps of a run with an agent step: they see the case's scratch home (HOME) and the real
+// harness on PATH, as the agent does, so that RUNME setup install registers SE where the agent's harness reads it.
+func (w *realWorld) withHarness(t *testing.T, c *Case) {
+	w.home(c)
+	p, err := claudePath()
+	if err != nil {
+		t.Fatal(err)
+	}
+	fd := filepath.Join(w.dir, ".fakebin")
+	if err := os.MkdirAll(fd, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(p, filepath.Join(fd, "claude"+exe)); err != nil && !os.IsExist(err) {
+		t.Fatal(err)
+	}
 }
 
 // agent runs the real harness headless in the case folder: `claude -p <prompt>` with the case's scratch home and
