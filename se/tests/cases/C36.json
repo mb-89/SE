@@ -93,7 +93,7 @@
   "run": null,
   "want": {},
   "status": "manual",
-  "note": "Checked by the C36 files contract suite (se/internal/io/files, the update, atomic write and rel cases), against the fake always and the real module with SE_REAL=1. Seen from se: 30 parallel hooks keep 30 findings (review-w2 finding 3); C29.a1 (an absolute file_path)."
+  "note": "Checked by the C36 files contract suite (se/internal/io/files/contract_test.go, case \"update: updates at the same time lose no change\"), against the fake always and the real module with SE_REAL=1. Seen from se: 30 parallel hooks keep 30 findings (review-w2 finding 3); C29.a1."
  },
  {
   "id": "C36.u6",
@@ -110,7 +110,7 @@
   "run": null,
   "want": {},
   "status": "manual",
-  "note": "Checked by the C36 files contract suite (se/internal/io/files/contract_test.go), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it. Finding: the Files interface has no append yet and the suite has no append case (CR-5 D4); the case to add: two appends to .se/op.log by E9 Learning give two lines, the first unchanged. Seen from se: the op log keeps its lines (C06.u1, C29.u7)."
+  "note": "Checked by the C36 files contract suite (se/internal/io/files/contract_test.go, case \"append: one line per append, never a rewrite (C36 use 4)\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself."
  },
  {
   "id": "C36.u7",
@@ -144,7 +144,7 @@
   "run": null,
   "want": {},
   "status": "manual",
-  "note": "Checked by the C36 files contract suite (se/internal/io/files/), against the fake always and the real module with SE_REAL=1. Seen from se: C29.u9."
+  "note": "Checked by the C36 files contract suite (se/internal/io/files/contract_test.go, case \"within: the temp folder and the named folders, as real paths (CR-7 G3)\"), against the fake always and the real module with SE_REAL=1. Seen from se: C29.u9."
  },
  {
   "id": "C36.e1",
