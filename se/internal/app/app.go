@@ -36,7 +36,7 @@ func commands() map[string]command {
 			return learn.Bench(x, args, foreign(x), benchUses())
 		},
 		"change": func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.Change(x, args, checks.Items) },
-		"push":   nil, // se push dev, se push release (C18, C32): not built yet
+		"push":   func(x sio.IO, args []string, t cli.Term) cli.Answer { return land.Push(x, schema(), args, t) },
 		"mcp":    mcp,
 		"raid": func(x sio.IO, args []string, _ cli.Term) cli.Answer {
 			return learn.Raid(x, args, foreign(x))
@@ -57,8 +57,6 @@ func commands() map[string]command {
 		"explain":     func(x sio.IO, _ []string, _ cli.Term) cli.Answer { return guidance.Explain(x) },
 		"house-rules": func(x sio.IO, _ []string, t cli.Term) cli.Answer { return guidance.HouseRules(x, t) },
 		"install":     func(x sio.IO, args []string, _ cli.Term) cli.Answer { return install.Install(x, args) },
-		"land":        func(x sio.IO, args []string, _ cli.Term) cli.Answer { return land.Land(x, schema(), args) },
-		"release":     func(x sio.IO, args []string, t cli.Term) cli.Answer { return land.Release(x, schema(), args, t) },
 		"mode":        func(x sio.IO, _ []string, _ cli.Term) cli.Answer { return cli.Result(state.Mode(x)) },
 		"test":        func(x sio.IO, args []string, _ cli.Term) cli.Answer { return testsel.Test(x, args) },
 	}
@@ -93,7 +91,7 @@ func foreign(x sio.IO) string {
 
 // schema is the key schema (C04): each element declares the settings it reads, with their defaults.
 func schema() state.Schema {
-	return state.NewSchema(checks.Settings(), delegate.Settings(), learn.Settings())
+	return state.NewSchema(checks.Settings(), delegate.Settings(), learn.Settings(), land.Settings())
 }
 
 // calls are the calls the elements offer each other (package api), built here once for a run. A call that reads
@@ -185,7 +183,7 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int
 	if run == nil { // a tool not built yet, or a project component with no code in se
 		return cli.Stub().Write(cmd, stdout, stderr)
 	}
-	if args[0] == "release" { // its findings too are kept at the project's levels (Q9)
+	if len(args) > 1 && args[0] == "push" && args[1] == "release" { // its findings too are kept at the project's levels (Q9)
 		x = land.NoChat(x)
 	}
 	if corrected != "" {
@@ -210,7 +208,7 @@ func caseFix(name string, names []string) (string, bool) {
 	return found[0], true
 }
 
-// failed adds the critical finding of SE's own failure in the command what (C43 use 4, F10), which the landing
+// failed adds the critical finding of SE's own failure in the command what (C43 use 4, F10), which a push to dev
 // reads (C18); the command that works again closes it.
 func failed(a cli.Answer, what string) cli.Answer {
 	switch a.Kind {
