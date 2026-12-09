@@ -20,7 +20,7 @@
    "E10"
   ],
   "kind": "cli",
-  "wave": 5,
+  "wave": 1,
   "setup": [
    {
     "os": "linux"
@@ -77,7 +77,7 @@
    "E2"
   ],
   "kind": "cli",
-  "wave": 5,
+  "wave": 2,
   "setup": [
    {
     "os": "linux"
@@ -199,7 +199,8 @@
     "se-008"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 2
  },
  {
   "id": "C01.u3",
@@ -255,7 +256,8 @@
    ]
   },
   "status": "ready",
-  "note": "Call name after the contract (installed.verify, owner E1). The answer is the list of paths relative to the installation, as C25.u3 names hooks/pre.sh."
+  "note": "Call name after the contract (installed.verify, owner E1). The answer is the list of paths relative to the installation, as C25.u3 names hooks/pre.sh.",
+  "wave": 2
  },
  {
   "id": "C01.u4",
@@ -307,7 +309,8 @@
    ]
   },
   "status": "ready",
-  "note": "The fake release is tested on linux (C22.u2)."
+  "note": "The fake release is tested on linux (C22.u2).",
+  "wave": 2
  },
  {
   "id": "C01.e1",
@@ -332,7 +335,7 @@
    "E6"
   ],
   "kind": "hook",
-  "wave": 5,
+  "wave": 2,
   "setup": [
    {
     "os": "linux"

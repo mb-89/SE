@@ -63,7 +63,8 @@
     ".se"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 4
  },
  {
   "id": "E8.b2",
@@ -120,7 +121,8 @@
     ".se"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 4
  },
  {
   "id": "E8.b3",
@@ -206,7 +208,8 @@
   },
   "status": "ready",
   "note": "Needs Go. TestB passes on work; main has no test; only the merged tree fails it. The merge may stay on work (C18.e1).",
-  "real_only": true
+  "real_only": true,
+  "wave": 4
  },
  {
   "id": "E8.b4",
@@ -286,7 +289,8 @@
    ]
   },
   "status": "ready",
-  "note": "The block-list check (C17.u5) looks at two files: main adds the entry, work adds the call."
+  "note": "The block-list check (C17.u5) looks at two files: main adds the entry, work adds the call.",
+  "wave": 4
  },
  {
   "id": "E8.b5",
@@ -365,7 +369,8 @@
     ".se"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 4
  },
  {
   "id": "E8.b6",
@@ -450,7 +455,8 @@
     ".se"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 4
  },
  {
   "id": "E8.b7",
@@ -535,7 +541,8 @@
     ".se"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 4
  },
  {
   "id": "E8.b8",
@@ -592,7 +599,8 @@
    "remedy": "",
    "unchanged": true
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 4
  },
  {
   "id": "E8.b9",
@@ -666,7 +674,8 @@
    ]
   },
   "status": "ready",
-  "note": "A warning is F16.vb and F15.vd."
+  "note": "A warning is F16.vb and F15.vd.",
+  "wave": 4
  },
  {
   "id": "E8.b9b",
@@ -750,7 +759,8 @@
     "v0.1.0": null
    }
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 4
  },
  {
   "id": "E8.b10",
@@ -836,6 +846,7 @@
    ]
   },
   "status": "ready",
-  "note": "The release branch has a fix main does not have, so its tip after the merge is not on main. The suite on the release branch is F15.vc."
+  "note": "The release branch has a fix main does not have, so its tip after the merge is not on main. The suite on the release branch is F15.vc.",
+  "wave": 4
  }
 ]

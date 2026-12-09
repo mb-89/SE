@@ -111,7 +111,7 @@
    "E4"
   ],
   "kind": "cli",
-  "wave": 3,
+  "wave": 2,
   "setup": [
    {
     "se_project": {}
@@ -196,6 +196,7 @@
     ".se/op.log": "se mode"
    }
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 2
  }
 ]
