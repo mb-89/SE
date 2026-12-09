@@ -9,11 +9,10 @@ You build one item of SE in your own git worktree. The item brief below names it
 4. Run the item's cases: `cd se && SE_RED=1 SE_CASES=<source> go test ./tests/ -run TestCases -count=1 -v`. They must be red for the right reason. If one is red for another reason, stop and report it (a test or fake defect).
 
 ## Build
-- The least Go code that turns the item's cases green, inside the paths you may write. SE is one binary: `se/cmd/se` builds the real I/O modules and calls `app.Run`; tests call `app.Run` with the fakes.
+- The least Go code that turns the item's cases green, inside the paths you may write. For how the tests call SE, see `se/tests/README.md`.
 - Reach the outside only through the I/O modules in `se/internal/io/` (C8). A new need of the outside world is an I/O module change: report it, do not work around it.
 - Each element is a Go package under its folder (E2 `se/internal/state/`, E4 `se/internal/cli/` and `se/internal/app/`, E6 `se/internal/checks/`, and so on, as the item brief says). An element talks to another only through the contract's Go interface or function, never through its files.
-- Every answer follows C43: result on stdout, exit 0; refusal `se: refused: <cause>; remedy: <remedy>` on stderr, exit 2; SE failure exit 1.
-- Every file SE writes carries its format line (C41).
+- Answers follow C43. Stored files follow C41.
 - Then improve the code with the cases green: simpler, shorter, no dead code. Run `go vet ./...`, `gofmt -l .`, `go test ./...` and the item's cases after each change.
 - Comments: simple technical English, short. No model names anywhere.
 
