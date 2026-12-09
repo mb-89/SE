@@ -103,8 +103,8 @@ func change(fs sio.Files, f func(ff *findingsFile) bool) error {
 	})
 }
 
-// Report is what the checks of a landing found (C05): the findings of the rules run now on the changed files, and
-// the open findings a landing reads (F26): the error and critical findings on the changed files, and every critical
+// Report is what the checks of a push to dev found (C05): the findings of the rules run now on the changed files, and
+// the open findings a push to dev reads (F26): the error and critical findings on the changed files, and every critical
 // finding wherever it sits, for SE is down (C25, CR-6 E1).
 type Report struct {
 	Found, Blocking []Finding
@@ -122,7 +122,7 @@ func Count(fs []Finding, severity string) int {
 }
 
 // Blocking runs the rules on the changed files at the levels in force (the prose rules too: a person may raise
-// them to error), and reports. Error findings on other files are not the landing's; critical ones are. A deleted
+// them to error), and reports. Error findings on other files are not the push's; critical ones are. A deleted
 // file has no findings: its open findings are removed.
 func Blocking(x sio.IO, changed []string) (Report, error) {
 	var r Report

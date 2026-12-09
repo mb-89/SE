@@ -107,31 +107,8 @@ func isCode(p string) bool {
 }
 
 var (
-	mdLink    = regexp.MustCompile(`!?\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)`)
 	commentAt = regexp.MustCompile(`(?m)^\s*(?://|#|--|/?\*)\s*(traces|serves):\s*(.+?)\s*(?:\*/)?$`)
 )
-
-// brokenLinks is doc-001: a relative Markdown link to a file that is not there (a web link, a mail link and an
-// anchor in the same file are not read).
-func brokenLinks(x sio.IO, p string, b []byte) []Finding {
-	var out []Finding
-	for _, m := range mdLink.FindAllSubmatch(b, -1) {
-		target := string(m[1])
-		file, _, _ := strings.Cut(target, "#")
-		if file == "" || strings.Contains(file, ":") {
-			continue
-		}
-		to := path.Join(path.Dir(p), file)
-		if strings.HasPrefix(file, "/") {
-			to = path.Clean(strings.TrimPrefix(file, "/"))
-		}
-		if _, err := x.Files.Read(to); errors.Is(err, sio.ErrNotFound) {
-			out = append(out, Finding{Line: lineOf(b, string(m[0])), Cause: "link " + target + " does not resolve",
-				Remedy: "link an existing document, or write " + to})
-		}
-	}
-	return out
-}
 
 // item is the front matter of a Markdown item (C30): id, kind, traces.
 type item struct {

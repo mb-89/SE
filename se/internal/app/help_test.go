@@ -23,8 +23,8 @@ func TestHelp(t *testing.T) {
 		args []string
 		want string
 	}{
-		{[]string{"land", "--help"}, "usage: se land\nland the work branch on the default branch\n"},
-		{[]string{"help", "land"}, "usage: se land\nland the work branch on the default branch\n"},
+		{[]string{"push", "--help"}, "usage: se push\npush the work to the dev branch (se push dev) or to the release branch (se push release)\n"},
+		{[]string{"help", "push"}, "usage: se push\npush the work to the dev branch (se push dev) or to the release branch (se push release)\n"},
 		{[]string{"check", "-h"}, "usage: se check <path> | --changed | --all\ncheck files\n"},
 		{[]string{"config", "show", "--help"}, "usage: se config show | set <key> <value> [--project --reason <why>] | reset <key>\n"},
 		{[]string{"trace", "--help"}, "usage: se trace <id>\ncheck the trace from requirements to tests\n"},
@@ -43,8 +43,8 @@ func TestHelp(t *testing.T) {
 			t.Errorf("%s is not marked: %q", l, list)
 		}
 	}
-	if strings.Contains(list, "land the work branch on the default branch (not built yet)") {
-		t.Errorf("land is marked: %q", list)
+	if strings.Contains(list, "push the work to the dev branch (se push dev) or to the release branch (se push release) (not built yet)") {
+		t.Errorf("push is marked: %q", list)
 	}
 	column := -1 // every row's text starts at one column
 	for _, l := range strings.Split(strings.TrimSpace(list), "\n")[1:] {

@@ -41,20 +41,22 @@ func language(p string) string {
 }
 
 // selection is what a run asks a language's adapter: every test (all), or the tests the changed files affect, the
-// changes being against the commit base. fresh leaves out each test with a pass kept for its inputs (passes:
-// "<id>\x00<inputs>"). A work run (C6) leaves out the suite-only tests. dry runs nothing: the tests are pending.
+// changes being against the commit base. passed holds the passes kept before, by id and inputs: fresh leaves out
+// each test with one; reuse keeps it as a pass without running it (a release suite, F15). A work run (C6) leaves
+// out the suite-only tests. dry runs nothing: the tests are pending.
 type selection struct {
-	all, fresh, work, dry bool
-	base                  string
-	changed               []string
-	passes                map[string]bool
+	all, fresh, reuse, work, dry bool
+	base                         string
+	changed                      []string
+	passed                       map[Result]bool
 }
 
-// ran is what one language's adapter gives: the number of tests it knows, the result of each it ran, and the
-// number of suite-only tests a work run left out.
+// ran is what one language's adapter gives: the number of tests it knows, the result of each it ran or reused, the
+// number reused, and the suite-only tests it found.
 type ran struct {
-	total, suiteOnly int
-	tests            []Result
+	total, reused int
+	tests         []Result
+	suiteOnly     []string
 }
 
 // adapter runs the tests of one language (C19 standard). An error is a tool that did not run; an error that wraps
@@ -71,12 +73,15 @@ func adapters() map[string]adapter {
 // se-007 for each.
 type Outcome struct {
 	Results
-	Total     int
-	SuiteOnly int // suite-only tests a work run left for the release suite (C6)
-	Notes     []cli.Note
-	Took      time.Duration
-	NotRun    []string
-	Found     []api.Finding
+	Total  int
+	Notes  []cli.Note
+	Took   time.Duration
+	NotRun []string
+	Found  []api.Finding
+	// Reused counts the tests of Tests that did not run: they passed before on the same inputs (F15).
+	Reused int
+	// SuiteOnly names the tests that run only in the release suite (C6, Q2).
+	SuiteOnly []string
 	failed    []skip // the languages whose tool did not run
 }
 
@@ -107,7 +112,7 @@ func noSelector(langs []string) []cli.Note {
 // se-007 on the language's first file (C32 error 2).
 func All(x sio.IO, files []string, tree string) (Outcome, error) {
 	langs, none := split(files)
-	o, err := run(x, langs, selection{all: true}, tree)
+	o, err := run(x, langs, selection{all: true, reuse: true}, tree)
 	var skipped []skip
 	for _, l := range none {
 		o.Notes = append(o.Notes, cli.Note{Cause: "no test runner for " + l + ": its tests did not run", Remedy: "run them by hand"})
@@ -146,8 +151,8 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 	if len(langs) == 0 {
 		return o, keepResults(x, o.Results)
 	}
-	if s.fresh {
-		s.passes = passes(x)
+	if s.fresh || s.reuse {
+		s.passed = passed(x.Files)
 	}
 	start := x.Clock.Now()
 	for _, l := range langs {
@@ -162,7 +167,8 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 			continue
 		}
 		o.Total += r.total
-		o.SuiteOnly += r.suiteOnly
+		o.Reused += r.reused
+		o.SuiteOnly = append(o.SuiteOnly, r.suiteOnly...)
 		o.Selected += len(r.tests)
 		for _, t := range r.tests {
 			switch t.Result {
@@ -226,8 +232,8 @@ func Test(x sio.IO, args []string) cli.Answer {
 	for _, t := range o.Tests {
 		lines = append(lines, t.ID+": "+t.Result)
 	}
-	if o.SuiteOnly > 0 {
-		lines = append(lines, fmt.Sprintf("%d suite-only %s left for the release suite", o.SuiteOnly, plural(o.SuiteOnly, "test")))
+	if n := len(o.SuiteOnly); n > 0 {
+		lines = append(lines, fmt.Sprintf("%d suite-only %s left for the release suite", n, plural(n, "test")))
 	}
 	return Tell(cli.Result(strings.Join(lines, "\n")), o)
 }
@@ -268,29 +274,11 @@ func Pending(x sio.IO, p string) []api.Finding {
 	if language(p) != "go" || state.Mode(x) != "SE" {
 		return nil
 	}
-	r, err := goTests(x, selection{changed: []string{p}, fresh: true, work: true, dry: true, passes: passes(x)})
+	r, err := goTests(x, selection{changed: []string{p}, fresh: true, work: true, dry: true, passed: passed(x.Files)})
 	if err != nil {
 		return nil
 	}
 	return slices.DeleteFunc(findings(r.tests), func(f api.Finding) bool { return f.Severity == "" })
-}
-
-// passes gives each test kept with a pass, by "<id>\x00<inputs>", from the results of every tree (C10).
-func passes(x sio.IO) map[string]bool {
-	out := map[string]bool{}
-	names, _ := x.Files.List(strings.TrimSuffix(resultsDir, "/"))
-	for _, n := range names {
-		r, err := ResultsFor(x.Files, strings.TrimSuffix(n, ".json"))
-		if err != nil {
-			continue
-		}
-		for _, t := range r.Tests {
-			if t.Result == "pass" && t.Inputs != "" {
-				out[t.ID+"\x00"+t.Inputs] = true
-			}
-		}
-	}
-	return out
 }
 
 // Line gives the results of a run that ran tests: "; 34 passed in 9 s", with the failed ones; "" for none.

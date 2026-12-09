@@ -19,7 +19,8 @@ import (
 	"se/internal/state"
 )
 
-// releaseWorld is an SE project on main with commits but no tag; the programs fake knows no program.
+// releaseWorld is an SE project on main with commits but no tag, and a release branch at its first commit; the
+// programs fake knows no program.
 func releaseWorld(t *testing.T) (sio.IO, *files.Fake, *git.Fake, *programs.Fake) {
 	t.Helper()
 	tree := files.NewFake(files.Rules{Owners: files.Default()})
@@ -29,11 +30,15 @@ func releaseWorld(t *testing.T) (sio.IO, *files.Fake, *git.Fake, *programs.Fake)
 	if _, err := g.CommitAll("start", false); err != nil {
 		t.Fatal(err)
 	}
+	if err := g.CheckoutNew("release"); err != nil {
+		t.Fatal(err)
+	}
+	_ = g.Checkout("main")
 	p := programs.NewFake()
 	return sio.IO{Files: tree, Git: g, Programs: p, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}), Env: map[string]string{}}, tree, g, p
 }
 
-// commit commits a file with the message, as a landing brings it.
+// commit commits a file with the message, as a push to dev brings it.
 func commit(t *testing.T, tree *files.Fake, g *git.Fake, p, msg string) {
 	t.Helper()
 	text, paths := msg+"\n", []string{p}
@@ -49,38 +54,46 @@ func commit(t *testing.T, tree *files.Fake, g *git.Fake, p, msg string) {
 
 func release(x sio.IO, answer string) (cli.Answer, string) {
 	var out bytes.Buffer
-	a := Release(x, schema(), nil, cli.Term{In: strings.NewReader(answer), Out: &out})
+	a := PushRelease(x, schema(), cli.Term{In: strings.NewReader(answer), Out: &out})
 	return a, out.String()
 }
 
-// C32 use 1: the report, the question, and on yes a tag whose record lists the project settings off default.
+// C32 uses 1 to 3: the report, the question, and on yes the release branch with the record (.se/releases/), and a
+// tag on its tip.
 func TestReleaseTags(t *testing.T) {
 	x, tree, g, _ := releaseWorld(t)
 	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\nrule.tst-002.level = \"warning\"\n"))
 	if _, err := g.Commit("setting", sio.Trailers{{Key: "SE-Setting", Value: "rule.tst-002.level=warning"}, {Key: "SE-Reason", Value: "slow suite"}}, []string{"se.toml"}); err != nil {
 		t.Fatal(err)
 	}
-	_, _ = g.CommitEmpty("land work", sio.Trailers{{Key: "SE-Landing", Value: "1"}, {Key: "SE-Chat-Setting", Value: "rule.des-004.on=false"}})
+	_, _ = g.CommitEmpty("push work to dev", sio.Trailers{{Key: "SE-Push-Dev", Value: "1"}, {Key: "SE-Chat-Setting", Value: "rule.des-004.on=false"}})
 	a, out := release(x, "n\n")
-	want := "0.1.0 (first release): 1 landings\npasses: all checks, release suite (no tests)\nproject settings off default: " +
+	want := "0.1.0 (first release) on release: 1 push to dev\npasses: all checks\nproject settings off default: " +
 		"rule.tst-002.level = warning (since 1 Jan, by the person: reason slow suite)\nchat settings: ignored, checks run " +
-		"again with project settings\nlandings under chat settings since the last tag: 1 (landing 1: rule.des-004.on=false)\n" +
-		"high risks: none\nTag? [y/N] "
-	if a.Kind != cli.Done || a.Result != "no tag" || out != want {
+		"again with project settings\npushes to dev under chat settings since the last tag: 1 (push 1: rule.des-004.on=false)\n" +
+		"high risks: none\nPush and tag? [y/N] "
+	if a.Kind != cli.Done || a.Result != "no push, no tag" || out != want {
 		t.Fatalf("got %+v\n%q", a, out)
 	}
 	if tags, _ := g.Tags(); len(tags) != 0 {
 		t.Fatalf("tags %v", tags)
 	}
-	if a, _ = release(x, "y\n"); a.Result != "tagged v0.1.0; not pushed: no remote" {
+	if a, _ = release(x, "y\n"); a.Result != "tagged v0.1.0 on release; not pushed: no remote" {
 		t.Fatalf("got %+v", a)
+	}
+	if b, err := g.Show("v0.1.0", ".se/releases/0.1.0.toml"); err != nil || !strings.HasPrefix(string(b), "format = \"release/1\"\n") ||
+		!strings.Contains(string(b), "rule.tst-002.level = warning") {
+		t.Fatalf("record %q %v", b, err)
+	}
+	if h, _ := g.Branch(); h != "main" {
+		t.Fatalf("head %s", h)
 	}
 	if a, _ = release(x, "y\n"); a.Kind != cli.Refusal || a.Note.Cause != "nothing to release: no commit since v0.1.0" {
 		t.Fatalf("got %+v", a)
 	}
 	commit(t, tree, g, "notes/a.txt", "feat: a")
 	a, out = release(x, "y\n")
-	if !strings.HasPrefix(out, "0.2.0 (minor): 0 landings\n") || a.Result != "tagged v0.2.0; not pushed: no remote" ||
+	if !strings.HasPrefix(out, "0.2.0 (minor) on release: 0 pushes to dev\n") || a.Result != "tagged v0.2.0 on release; not pushed: no remote" ||
 		len(a.Warnings) != 1 || !strings.HasPrefix(a.Warnings[0].Cause, "git-cliff did not run (not taught: git-cliff --bumped-version)") {
 		t.Fatalf("got %+v\n%q", a, out)
 	}
@@ -93,8 +106,8 @@ func TestReleaseOpenWarning(t *testing.T) {
 		t.Fatal(err)
 	}
 	a, out := release(x, "y\n")
-	if a.Kind != cli.Refusal || out != "" || a.Note.Cause != "no tag: 1 open finding: doc-003 warning in se.toml:1 (main point late)" ||
-		a.Note.Remedy != "put the main point first; then se release" {
+	if a.Kind != cli.Refusal || strings.Contains(out, "Push and tag?") || a.Note.Cause != "no tag: 1 open finding: doc-003 warning in se.toml:1 (main point late)" ||
+		a.Note.Remedy != "put the main point first; then se push release" {
 		t.Fatalf("got %+v %q", a, out)
 	}
 	if tags, _ := g.Tags(); len(tags) != 0 {
@@ -102,7 +115,8 @@ func TestReleaseOpenWarning(t *testing.T) {
 	}
 }
 
-// Q9: a rule a chat switched off still finds its breach at release, and a release off the default branch is refused.
+// Q9: a rule a chat switched off still finds its breach at release; a release from a work branch releases the dev
+// branch and comes back to the work branch.
 func TestReleaseChecksWithProjectSettings(t *testing.T) {
 	x, tree, g, _ := releaseWorld(t)
 	_ = tree.Seed(".se/sessions/c1.toml", []byte("rule.des-004.on = false\n"))
@@ -122,8 +136,11 @@ func TestReleaseChecksWithProjectSettings(t *testing.T) {
 	if err := g.CheckoutNew("work"); err != nil {
 		t.Fatal(err)
 	}
-	if a, _ := release(x, "y\n"); a.Kind != cli.Refusal || a.Note.Cause != "not on main: a release tags main" {
+	if a, _ := release(x, "y\n"); a.Kind != cli.Done || a.Result != "tagged v0.1.0 on release; not pushed: no remote" {
 		t.Fatalf("got %+v", a)
+	}
+	if h, _ := g.Branch(); h != "work" {
+		t.Fatalf("head %s", h)
 	}
 }
 
@@ -172,7 +189,7 @@ func TestReleaseTestsNotRun(t *testing.T) {
 	x, tree, g, p := releaseWorld(t)
 	commit(t, tree, g, "src/lib.rs", "feat: add")
 	a, out := release(x, "y\n")
-	if a.Kind != cli.Refusal || out != "" || !strings.HasPrefix(a.Note.Cause,
+	if a.Kind != cli.Refusal || strings.Contains(out, "Push and tag?") || !strings.HasPrefix(a.Note.Cause,
 		"no tag: 1 open finding: se-007 warning in src/lib.rs (tests not run: SE has no test runner for rust)") {
 		t.Fatalf("no runner: %+v %q", a, out)
 	}
@@ -187,7 +204,7 @@ func TestReleaseTestsNotRun(t *testing.T) {
 		t.Fatal(err)
 	}
 	a, out = release(x, "y\n")
-	if a.Result != "tagged v0.1.0; not pushed: no remote" || strings.Contains(out, "release suite") ||
+	if a.Result != "tagged v0.1.0 on release; not pushed: no remote" ||
 		!strings.Contains(out, "passes: all checks\ntests not run: rust, go\n") || len(a.Warnings) != 2 {
 		t.Fatalf("switched off: %+v\n%q", a, out)
 	}
@@ -208,23 +225,22 @@ func TestReleaseProse(t *testing.T) {
 		t.Fatalf("alert: %+v", a)
 	}
 	p.Teach("vale --output=JSON README.md", sio.Result{Stdout: "{}\n"})
-	if a, _ := release(x, "y\n"); a.Result != "tagged v0.1.0; not pushed: no remote" {
+	if a, _ := release(x, "y\n"); a.Result != "tagged v0.1.0 on release; not pushed: no remote" {
 		t.Fatalf("clean: %+v", a)
 	}
 }
 
-// Finding 12 of the wave 3 review (C43 use 2): a release refused before its checks changes nothing: no findings, no
-// results, no tag.
-func TestReleaseRefusalChangesNothing(t *testing.T) {
+// C32 error 3 (C43 use 2): a merge conflict between the dev and the release branch is refused before any check
+// runs: no findings, no results, no tag, the release branch as it was.
+func TestReleaseConflict(t *testing.T) {
 	x, tree, g, _ := releaseWorld(t)
-	commit(t, tree, g, "src/lib.rs", "feat: a")
-	commit(t, tree, g, "ch6/contracts.json", `{"contracts": {"C1": {"users": []}}}`)
-	before := tree.Snapshot()
-	if err := g.CheckoutNew("work"); err != nil {
-		t.Fatal(err)
-	}
+	_ = g.Checkout("release")
+	commit(t, tree, g, "notes/a.txt", "fix: a on release")
+	_ = g.Checkout("main")
+	commit(t, tree, g, "notes/a.txt", "feat: a on main")
+	before, rel := tree.Snapshot(), mustLog(t, g, "release")
 	a, _ := release(x, "y\n")
-	if a.Kind != cli.Refusal || !strings.HasPrefix(a.Note.Cause, "not on main") {
+	if a.Kind != cli.Refusal || a.Note.Cause != "merge conflict between main and release in notes/a.txt" {
 		t.Fatalf("got %+v", a)
 	}
 	for p := range tree.Snapshot() {
@@ -232,9 +248,18 @@ func TestReleaseRefusalChangesNothing(t *testing.T) {
 			t.Errorf("the refused release wrote %s", p)
 		}
 	}
-	if tags, _ := g.Tags(); len(tags) != 0 {
+	if tags, _ := g.Tags(); len(tags) != 0 || mustLog(t, g, "release") != rel {
 		t.Fatalf("tags %v", tags)
 	}
+}
+
+func mustLog(t *testing.T, g *git.Fake, ref string) string {
+	t.Helper()
+	l, err := g.Log(ref)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return l[0].ID
 }
 
 // Finding 8 of the wave 3 review: a finding on a file that is gone does not stop the release; it is closed.
@@ -242,7 +267,7 @@ func TestReleaseClosesGoneFindings(t *testing.T) {
 	x, tree, _, _ := releaseWorld(t)
 	_ = tree.Seed(".se/findings.json", []byte(`{"format": "findings/1", "findings": [`+
 		`{"rule": "des-004", "path": "ch6/contracts.json", "line": 1, "severity": "error", "cause": "c", "remedy": "r"}]}`))
-	if a, _ := release(x, "n\n"); a.Kind != cli.Done || a.Result != "no tag" {
+	if a, _ := release(x, "n\n"); a.Kind != cli.Done || a.Result != "no push, no tag" {
 		t.Fatalf("got %+v", a)
 	}
 	if open, _ := checks.Open(x); len(open) != 0 {
@@ -268,7 +293,7 @@ func TestReleaseIgnoresTheChat(t *testing.T) {
 			t.Fatal(err)
 		}
 		a, out := release(x, "y\n")
-		if a.Kind != cli.Refusal || out != "" || !strings.Contains(a.Note.Cause, "se-007 warning in x.rb") ||
+		if a.Kind != cli.Refusal || strings.Contains(out, "Push and tag?") || !strings.Contains(a.Note.Cause, "se-007 warning in x.rb") ||
 			!strings.Contains(a.Note.Cause, "se-004 warning") {
 			t.Fatalf("chat %q: %+v %q", chat, a, out)
 		}
