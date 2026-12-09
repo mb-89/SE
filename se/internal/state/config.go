@@ -273,7 +273,10 @@ func show(x sio.IO, schema Schema, chat string) cli.Answer {
 const Docs = "https://github.com/mb-89/SE"
 
 // Identity is the line that names SE and its documentation, the first line of the session start (C25 use 1, F2).
-const Identity = "SE " + Version + ", a systematic engineering agent. Docs: " + Docs
+const Identity = "SE " + Version + identityTail
+
+// identityTail is the identity line after the version: the session start names the installed release (C01).
+const identityTail = ", a systematic engineering agent. Docs: " + Docs
 
 // Start is the session start (C25): the line that names SE, the mode, the state and the next step (C03), the last handover note (F6), the
 // project settings that differ from their defaults, each with the date and the reason of the commit that set it
@@ -289,7 +292,8 @@ func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 		}
 		return cli.Result("mode: foreign project: SE follows the house rules and writes nothing of its own here; se new makes it an SE project")
 	}
-	lines := []string{Identity, "mode: SE"}
+	lines, own := machinery(x)
+	lines = append(lines, "SE "+installedVersion(x)+identityTail, "mode: SE")
 	st, err := ReadStatus(x)
 	if st.Model != nil {
 		lines = append(lines, st.Lines()...)
@@ -319,7 +323,7 @@ func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 		}
 	}
 	found = append(found, osSuite(x)...)
-	a := cli.Result(strings.Join(lines, "\n")).Report(append(append(found, in.Found()...), st.Found...)...)
+	a := cli.Result(strings.Join(lines, "\n")).Report(append(append(append(found, in.Found()...), st.Found...), own)...)
 	if err != nil {
 		a = a.Warn("cannot read the state ("+err.Error()+")", "check "+modelPath+", then se state")
 	}
@@ -335,6 +339,33 @@ func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 	}
 	return a
 }
+
+// installedVersion gives the installed SE release (C01), or the version of this build with no installation.
+func installedVersion(x sio.IO) string {
+	if v := install.Installed(x); v != "" {
+		return v
+	}
+	return Version
+}
+
+// machinery checks SE's own machinery (C25 use 3): the installation against its lockfile and the shell door in each
+// harness (C01 installed.verify). It gives the critical lines, said before everything, and the finding se-008 that
+// keeps them, or the closed finding when the check passes.
+func machinery(x sio.IO) ([]string, api.Finding) {
+	causes := install.Verify(x)
+	if len(causes) == 0 {
+		return nil, api.Closed(machineryRule, "installed SE")
+	}
+	var lines []string
+	for _, c := range causes {
+		lines = append(lines, "critical: "+c+"; remedy: RUNME setup repair")
+	}
+	return lines, api.Finding{Rule: machineryRule, Path: "installed SE", Severity: "critical",
+		Cause: strings.Join(causes, "; "), Remedy: "RUNME setup repair"}
+}
+
+// machineryRule is SE's rule of its own machinery not in force (C05 se-008).
+const machineryRule = "se-008"
 
 // osSuite runs the OS door's suite (E7) on an operating system the installed release was not tested on and gives
 // its finding se-009 (C25 use 4, F40); none on a tested one, or when it cannot run. The work goes on either way.

@@ -1,0 +1,120 @@
+package install
+
+import (
+	"encoding/json"
+	"errors"
+	"strings"
+
+	sio "se/internal/io"
+	"se/internal/io/files"
+)
+
+// The harness files SE writes in the home folder (C23): the agent of each harness; for Claude Code also the hooks
+// of the session start and of the shell door in settings.json, and the MCP entry in ~/.claude.json.
+const (
+	claudeSettings = "/.claude/settings.json"
+	claudeMCP      = "/.claude.json"
+)
+
+func agentFile(h string) string { return "/." + h + "/agents/se.md" }
+
+// hooks are the hook commands SE registers in Claude Code, by event.
+func hooks(x sio.IO) map[string]string {
+	se := x.Install + "/bin/se hook "
+	return map[string]string{"SessionStart": se + "SessionStart", "PreToolUse": x.Install + "/hooks/pre.sh",
+		"PostToolUse": se + "PostToolUse"}
+}
+
+// register writes the harness files of SE for the harness h.
+func register(x sio.IO, h string) error {
+	b, _ := release.ReadFile("release/agents/se.md")
+	if err := x.Files.Write(x.Home+agentFile(h), b, files.Installer); err != nil || h != "claude" {
+		return err
+	}
+	err := editJSON(x, x.Home+claudeSettings, func(m map[string]any) {
+		hs, _ := m["hooks"].(map[string]any)
+		if hs == nil {
+			hs = map[string]any{}
+		}
+		for ev, cmd := range hooks(x) {
+			list, _ := hs[ev].([]any)
+			hs[ev] = append(without(list, x.Install), map[string]any{"matcher": "*",
+				"hooks": []any{map[string]any{"type": "command", "command": cmd}}})
+		}
+		m["hooks"] = hs
+	})
+	if err != nil {
+		return err
+	}
+	return editJSON(x, x.Home+claudeMCP, func(m map[string]any) {
+		s, _ := m["mcpServers"].(map[string]any)
+		if s == nil {
+			s = map[string]any{}
+		}
+		s["se"] = map[string]any{"type": "stdio", "command": x.Install + "/bin/se", "args": []any{"mcp"}}
+		m["mcpServers"] = s
+	})
+}
+
+// unregister removes the harness files of SE for the harness h; the person's own entries stay.
+func unregister(x sio.IO, h string) error {
+	if err := x.Files.Remove(x.Home+agentFile(h), files.Installer); err != nil || h != "claude" {
+		return err
+	}
+	err := editJSON(x, x.Home+claudeSettings, func(m map[string]any) {
+		hs, _ := m["hooks"].(map[string]any)
+		for ev, v := range hs {
+			list, _ := v.([]any)
+			if list = without(list, x.Install); len(list) == 0 {
+				delete(hs, ev)
+			} else {
+				hs[ev] = list
+			}
+		}
+	})
+	if err != nil {
+		return err
+	}
+	return editJSON(x, x.Home+claudeMCP, func(m map[string]any) {
+		s, _ := m["mcpServers"].(map[string]any)
+		delete(s, "se")
+	})
+}
+
+// registered says whether the agent of SE is in the harness h and, for Claude Code, the shell door is a hook.
+func registered(x sio.IO, h string) bool {
+	if _, err := x.Files.Read(x.Home + agentFile(h)); err != nil {
+		return false
+	}
+	if h != "claude" {
+		return true
+	}
+	b, err := x.Files.Read(x.Home + claudeSettings)
+	return err == nil && strings.Contains(string(b), hooks(x)["PreToolUse"])
+}
+
+// without gives the hook entries that do not run a command of the installation.
+func without(list []any, install string) []any {
+	var out []any
+	for _, e := range list {
+		if b, _ := json.Marshal(e); !strings.Contains(string(b), install+"/") {
+			out = append(out, e)
+		}
+	}
+	return out
+}
+
+// editJSON changes a JSON file of the harness; a missing file starts empty.
+func editJSON(x sio.IO, p string, change func(map[string]any)) error {
+	m := map[string]any{}
+	b, err := x.Files.Read(p)
+	if err == nil {
+		err = json.Unmarshal(b, &m)
+	}
+	if err != nil && !errors.Is(err, sio.ErrNotFound) {
+		return err
+	}
+	change(m)
+	out, _ := json.MarshalIndent(m, "", "  ")
+	return x.Files.Write(p, append(out, '\n'), files.Installer)
+}

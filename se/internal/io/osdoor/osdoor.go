@@ -5,8 +5,10 @@ package osdoor
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
+	"time"
 
 	sio "se/internal/io"
 )
@@ -54,21 +56,33 @@ func (s sys) shell() (string, string) {
 	return "bash", "-c"
 }
 
-// manager gives the package manager of the system and its install line for the package.
+// manager gives the package manager of the system and its install line for the package ("vale" or "vale=3.10").
 func (s sys) manager(pkg string) (string, []string) {
 	if s == "windows" {
-		return "winget", []string{"install", "--id", pkg, "--exact", "--silent", "--accept-source-agreements", "--accept-package-agreements"}
+		name, version, _ := strings.Cut(pkg, "=")
+		args := []string{"install", "--id", name, "--exact", "--silent", "--accept-source-agreements", "--accept-package-agreements"}
+		if version != "" {
+			args = append(args, "--version", version)
+		}
+		return "winget", args
 	}
 	return "apt", []string{"install", "-y", pkg}
+}
+
+// remover gives the package manager of the system and its remove line for the package.
+func (s sys) remover(pkg string) (string, []string) {
+	if s == "windows" {
+		return "winget", []string{"uninstall", "--id", pkg, "--exact", "--silent"}
+	}
+	return "apt", []string{"remove", "-y", pkg}
 }
 
 func noManager() error {
 	return &sio.Refused{Msg: "no system package manager found (winget or apt); remedy: install apt (Linux) or winget (Windows) first"}
 }
 
-// install runs the install line of the package manager through start; a failure gives its first meaningful line.
-func (s sys) install(pkg string, start func(string, []string) (sio.Result, error)) error {
-	m, args := s.manager(pkg)
+// run runs a line of the package manager through start; a failure gives its first meaningful line (C44 error 2).
+func run(m string, args []string, start func(string, []string) (sio.Result, error)) error {
 	r, err := start(m, args)
 	if err != nil {
 		return err
@@ -76,7 +90,7 @@ func (s sys) install(pkg string, start func(string, []string) (sio.Result, error
 	if r.Exit == 0 {
 		return nil
 	}
-	return fmt.Errorf("%s install %s failed: %s", m, pkg, firstLine(r.Stderr+"\n"+r.Stdout, r.Exit))
+	return fmt.Errorf("%s", firstLine(r.Stderr+"\n"+r.Stdout, r.Exit))
 }
 
 // firstLine gives the first line of the output that says something: not empty, not apt's CLI warning.
@@ -103,9 +117,11 @@ type Fake struct {
 	NoManager bool              // the machine has no package manager
 	Takes     map[string]int    // the seconds a package operation takes on the fake clock: "install vale": 130 (C40, C43.u8)
 	FailOut   map[string]string // the output a failing package operation gives: "install vale": "E: ..." (C21.e3)
-	taught    map[string]sio.Result
-	env       map[string]string
-	locked    map[string]bool
+	// Clock takes the time of a package operation (Takes); nil: no time
+	Clock  interface{ Sleep(time.Duration) }
+	taught map[string]sio.Result
+	env    map[string]string
+	locked map[string]bool
 }
 
 // NewFake gives the fake of the operating system name.
@@ -180,31 +196,63 @@ func (f *Fake) Mode(path string, mode uint32) error { return chmod(path, mode) }
 
 func (f *Fake) Lines(b []byte) ([]string, error) { return sys(f.OS).lines(b), nil }
 
-// Install starts the package manager of the system as a taught program; untaught, it installs. A package told to
-// fail gives its output (FailOut, or the manager's "unable to locate" line).
+// Install starts the package manager of the system as a taught program; untaught, it installs; "vale=3.10" names
+// the version. A package told to fail gives its output (FailOut, or the manager's "unable to locate" line).
 func (f *Fake) Install(pkg string) error {
+	name, version, _ := strings.Cut(pkg, "=")
+	m, args := sys(f.OS).manager(pkg)
+	if err := f.op("install", name, m, args); err != nil {
+		return err
+	}
+	switch {
+	case version != "":
+		f.Installed[name] = version
+	case f.Installed[name] == "":
+		f.Installed[name] = "1.0"
+	}
+	return nil
+}
+
+// Remove starts the remove line of the package manager as a taught program.
+func (f *Fake) Remove(pkg string) error {
+	m, args := sys(f.OS).remover(pkg)
+	if err := f.op("remove", pkg, m, args); err != nil {
+		return err
+	}
+	delete(f.Installed, pkg)
+	return nil
+}
+
+// Packages gives the packages on the machine.
+func (f *Fake) Packages() (map[string]string, error) {
+	out := map[string]string{}
+	for k, v := range f.Installed {
+		out[k] = v
+	}
+	return out, nil
+}
+
+// op runs one package operation ("install vale"): refused with no package manager, failed as told, after the fake
+// time it takes.
+func (f *Fake) op(verb, name, m string, args []string) error {
 	if f.NoManager {
 		return noManager()
 	}
-	op := "install " + pkg
-	err := sys(f.OS).install(pkg, func(m string, args []string) (sio.Result, error) {
-		for _, x := range f.Fail {
-			if x == op {
-				out, ok := f.FailOut[op]
-				if !ok {
-					out = "E: Unable to locate package " + pkg
-				}
-				return sio.Result{Exit: 100, Stderr: out}, nil
+	op := verb + " " + name
+	if f.Clock != nil && f.Takes[op] > 0 {
+		f.Clock.Sleep(time.Duration(f.Takes[op]) * time.Second)
+	}
+	return run(m, args, func(m string, args []string) (sio.Result, error) {
+		if out, ok := f.FailOut[op]; ok || slices.Contains(f.Fail, op) {
+			if !ok && verb == "install" {
+				out = "E: Unable to locate package " + name
 			}
+			return sio.Result{Exit: 100, Stderr: out}, nil
 		}
 		r, err := f.Start(m, args, nil, "")
 		if err != nil && strings.HasPrefix(err.Error(), "not taught: ") {
-			return sio.Result{}, nil
+			return sio.Result{}, nil // untaught, the package manager does its work
 		}
 		return r, err
 	})
-	if err == nil && f.Installed[pkg] == "" {
-		f.Installed[pkg] = "1.0"
-	}
-	return err
 }

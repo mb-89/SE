@@ -3091,11 +3091,13 @@
    ],
    "remedy": "RUNME setup repair",
    "unchanged": [
-    ".se"
+    ".se",
+    ".fake"
    ]
   },
   "status": "ready",
-  "wave": 3
+  "wave": 3,
+  "note": "The harness fake records its start in .fake/ (the session the install line starts, S1.r2); that is not SE writing the project."
  },
  {
   "id": "F26.vd",
