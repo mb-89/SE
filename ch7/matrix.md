@@ -39,7 +39,7 @@ Tests: the ready and judged cases (only these count). Todo: the cases not writte
 | F25 | Demonstration | element | E9 | - | F15.vh, F25.vb, S7.r4, S7.r4b | - |
 | F26 | Test | contract | E8 | C18 | C18.e2, F26.vb, F26.vc, F26.vd, S2.r3c, S2.r3d | - |
 | F27 | Test | contract | E7 | C05 | F27.v, F27.vb, F27.vc | - |
-| F28 | Test | contract | E6 | C04, C29 | F28.vb, F28.vc, S3.r5, S7.r3b, S7.r3c | - |
+| F28 | Test | contract | E6 | C04, C29 | F28.vb, F28.vc, F28.vd, F28.ve, S3.r5, S7.r3b, S7.r3c | - |
 | F29 | Test | contract | E7 | C19 | F29.v, F29.vb, F29.vc, F29.vd | - |
 | F30 | Test | contract | E7 | C04 | F30.v, F30.vb | - |
 | F31 | Test | contract | E6 | C30 | F31.vb, F31.vc, F31.vd, S2.r3e | - |
@@ -88,5 +88,3 @@ Tests: the ready and judged cases (only these count). Todo: the cases not writte
 
 ## Check
 
-- C9: more than one method (Test, Inspection); 7.1 step 2 says which part each checks
-- F7: more than one method (Test, Demonstration); 7.1 step 2 says which part each checks
