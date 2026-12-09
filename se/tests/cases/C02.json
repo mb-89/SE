@@ -3,32 +3,100 @@
   "id": "C02.u1",
   "source": "C02 use 1",
   "text": "Each element writes files only in the paths it owns (6.2) and leaves them uncommitted.",
-  "level": "contract",
-  "reqs": [],
   "serves": [
    "C02.u1"
   ],
+  "claims": [
+   "an element (E3, se decide) writes only in the paths it owns (docs/decisions/)",
+   "it leaves the file uncommitted: no ref moves"
+  ],
+  "level": "contract",
+  "reqs": [],
   "needs": [
+   "E3",
    "E2"
   ],
-  "kind": "api",
+  "kind": "cli",
   "wave": 5,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "ready",
-  "todo": "A rule over every element: a person inspects that each element writes only its owned paths (6.2) and leaves them uncommitted, so only E2 commits."
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git checkout -q -b work"
+   }
+  ],
+  "run": {
+   "cmd": "se decide \"Use tabs\" --option \"tabs\" --option \"spaces\""
+  },
+  "want": {
+   "exit": 0,
+   "files": {
+    "docs/decisions/0001-use-tabs.md": "spaces"
+   },
+   "unchanged": [
+    "docs/decisions/0001-use-tabs.md",
+    ".se"
+   ]
+  },
+  "status": "ready"
+ },
+ {
+  "id": "C02.u1b",
+  "source": "C02 use 1",
+  "text": "Each element writes files only in the paths it owns (6.2) and leaves them uncommitted.",
+  "serves": [
+   "C02.u1"
+  ],
+  "claims": [
+   "another element (E9, se raid add) writes only in the path it owns (docs/raid.md)",
+   "it leaves the file uncommitted: no ref moves"
+  ],
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E9",
+   "E2"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git checkout -q -b work"
+   }
+  ],
+  "run": {
+   "cmd": "se raid add risk \"APM changes its manifest\" --p 3 --i 3 --tripwire \"apm.yml schema changes\""
+  },
+  "want": {
+   "exit": 0,
+   "files": {
+    "docs/raid.md": "APM changes its manifest"
+   },
+   "unchanged": [
+    "docs/raid.md",
+    ".se"
+   ]
+  },
+  "status": "ready"
  },
  {
   "id": "C02.u2",
   "source": "C02 use 2",
   "text": "se checkpoint --step 6.1  ->  \"committed 4f2a1c: step 6.1 (3 files)\"",
+  "serves": [
+   "C02.u2"
+  ],
+  "claims": [
+   "the checkpoint commits the step's changed owned files on the work branch",
+   "the answer names the commit, the step and the number of files",
+   "the commit carries SE-Step and SE-Version"
+  ],
   "level": "contract",
   "reqs": [
    "F5"
-  ],
-  "serves": [
-   "C02.u2"
   ],
   "needs": [
    "E2",
@@ -45,17 +113,29 @@
    },
    {
     "file": {
-     "path": "ch6/goals.md",
-     "text": "# Goals\n"
+     "path": "process/model.toml",
+     "text": "format = \"process/1\"\n\n[[step]]\nid = \"6.1\"\nname = \"Interfaces\"\ninputs = []\nowns = [\"ch6/contracts.json\", \"ch6/iface-list.json\", \"ch6/pages/\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"6.2\"\nname = \"Designs\"\ninputs = [\"6.1\"]\nowns = [\"ch6/designs/\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"6.3\"\nname = \"Chapter text\"\ninputs = [\"6.2\"]\nowns = [\"ch6/chapter6.md\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n"
     }
    },
    {
-    "commit": "kickoff\n\nSE-Step: kickoff\nSE-Version: 7.2.0"
+    "commit": "process model"
    },
    {
     "file": {
      "path": "ch6/contracts.json",
      "text": "{}\n"
+    }
+   },
+   {
+    "file": {
+     "path": "ch6/iface-list.json",
+     "text": "[]\n"
+    }
+   },
+   {
+    "file": {
+     "path": "ch6/pages/C01.html",
+     "text": "<p>C01</p>\n"
     }
    }
   ],
@@ -63,28 +143,41 @@
    "cmd": "se checkpoint --step 6.1"
   },
   "want": {
+   "exit": 0,
    "stdout_contains": [
     "committed ",
-    "step 6.1"
+    ": step 6.1 (3 files)"
    ],
-   "git_log_contains": [
-    "SE-Step: 6.1",
-    "SE-Version: "
+   "refs": {
+    "refs/heads/work": "SE-Step: 6.1"
+   },
+   "branch_log": {
+    "work": [
+     "SE-Version: "
+    ]
+   },
+   "unchanged": [
+    "refs/heads/work",
+    "HEAD",
+    ".se"
    ]
   },
   "status": "ready",
-  "note": "Assumes the process model of the E2 evidence sketch (kickoff, then 6.1 that owns ch6/contracts.json); no contract fixes the real model. Hash and file count not checked. A work branch: SE refuses a checkpoint or a project setting on the default branch (C02 error 4)."
+  "note": "The project names its process model (C42.u4): 6.1 owns ch6/contracts.json, ch6/iface-list.json and ch6/pages/. The commit id is not known to the table."
  },
  {
   "id": "C02.u3",
   "source": "C02 use 3",
   "text": "An element-owned file outside every step (AGENTS.md, `.se/corrections.toml`, `docs/decisions/`) is committed with the checkpoint of the step in which it changed (C07) (CR-7)",
+  "serves": [
+   "C02.u3"
+  ],
+  "claims": [
+   "AGENTS.md, .se/corrections.toml and a file in docs/decisions/, owned by elements and by no step, go with the checkpoint of the step in which they changed"
+  ],
   "level": "contract",
   "reqs": [
    "F5"
-  ],
-  "serves": [
-   "C02.u3"
   ],
   "needs": [
    "E2",
@@ -101,12 +194,12 @@
    },
    {
     "file": {
-     "path": "ch6/goals.md",
-     "text": "# Goals\n"
+     "path": "process/model.toml",
+     "text": "format = \"process/1\"\n\n[[step]]\nid = \"6.1\"\nname = \"Interfaces\"\ninputs = []\nowns = [\"ch6/contracts.json\", \"ch6/iface-list.json\", \"ch6/pages/\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"6.2\"\nname = \"Designs\"\ninputs = [\"6.1\"]\nowns = [\"ch6/designs/\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"6.3\"\nname = \"Chapter text\"\ninputs = [\"6.2\"]\nowns = [\"ch6/chapter6.md\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n"
     }
    },
    {
-    "commit": "kickoff\n\nSE-Step: kickoff\nSE-Version: 7.2.0"
+    "commit": "process model"
    },
    {
     "file": {
@@ -116,8 +209,20 @@
    },
    {
     "file": {
-     "path": "docs/decisions/0001-store-state-in-commit-trailers.md",
-     "text": "# Store state in commit trailers\n"
+     "path": "AGENTS.md",
+     "text": "# House rules\n\nRun `se state` first in each session.\n"
+    }
+   },
+   {
+    "file": {
+     "path": ".se/corrections.toml",
+     "text": "format = \"corrections/1\"\n"
+    }
+   },
+   {
+    "file": {
+     "path": "docs/decisions/0001-use-tabs.md",
+     "text": "---\nformat: madr/4\n---\n\n# Use tabs\n"
     }
    }
   ],
@@ -127,27 +232,33 @@
   "want": {
    "exit": 0,
    "stdout_contains": [
-    "committed ",
-    "step 6.1",
-    "(2 files)"
+    ": step 6.1 (4 files)"
    ],
-   "git_log_contains": [
-    "SE-Step: 6.1"
+   "refs": {
+    "refs/heads/work": "SE-Step: 6.1"
+   },
+   "unchanged": [
+    "refs/heads/work",
+    "HEAD",
+    ".se"
    ]
   },
   "status": "ready",
-  "note": "docs/decisions/ is owned by E3 and by no step; it changed in step 6.1 with ch6/contracts.json, so the checkpoint of 6.1 commits both. The file count shows that both are in the commit. Assumes the process model of the E2 evidence sketch (kickoff, then 6.1 that owns ch6/contracts.json); no contract fixes the real model. A work branch: SE refuses a checkpoint on the default branch (C02 error 4). F4 dropped: the case makes no repository; F5 (state recorded at the end of a step) is what it shows."
+  "note": "The file count shows that the three element-owned files are in the commit with ch6/contracts.json."
  },
  {
   "id": "C02.u4",
   "source": "C02 use 4",
   "text": "se checkpoint --step 6.1  ->  the commit carries `SE-Inputs: <hash>` of the step's inputs (C42) (CR-8)",
+  "serves": [
+   "C02.u4"
+  ],
+  "claims": [
+   "the checkpoint commit carries SE-Inputs with the hash of the step's inputs"
+  ],
   "level": "contract",
   "reqs": [
    "F5"
-  ],
-  "serves": [
-   "C02.u4"
   ],
   "needs": [
    "E2"
@@ -163,12 +274,12 @@
    },
    {
     "file": {
-     "path": "ch6/goals.md",
-     "text": "# Goals\n"
+     "path": "process/model.toml",
+     "text": "format = \"process/1\"\n\n[[step]]\nid = \"6.1\"\nname = \"Interfaces\"\ninputs = []\nowns = [\"ch6/contracts.json\", \"ch6/iface-list.json\", \"ch6/pages/\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"6.2\"\nname = \"Designs\"\ninputs = [\"6.1\"]\nowns = [\"ch6/designs/\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"6.3\"\nname = \"Chapter text\"\ninputs = [\"6.2\"]\nowns = [\"ch6/chapter6.md\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n"
     }
    },
    {
-    "commit": "kickoff\n\nSE-Step: kickoff\nSE-Version: 7.2.0"
+    "commit": "process model"
    },
    {
     "file": {
@@ -181,23 +292,34 @@
    "cmd": "se checkpoint --step 6.1"
   },
   "want": {
-   "git_log_contains": [
-    "SE-Step: 6.1",
-    "SE-Inputs: "
+   "exit": 0,
+   "refs": {
+    "refs/heads/work": "SE-Inputs: "
+   },
+   "unchanged": [
+    "refs/heads/work",
+    "HEAD",
+    ".se"
    ]
   },
   "status": "ready",
-  "note": "The hash value is not checked; C42.u5 checks that it is compared."
+  "note": "The hash value is not known to the table; C42.u5 checks that it is compared."
  },
  {
   "id": "C02.e1",
   "source": "C02 error 1",
-  "text": "Nothing changed -> \"step 6.1 has no output; nothing committed\"",
+  "text": "Nothing changed -> refused: \"step 6.1 has no output; nothing committed\"; remedy: \"write the output of step 6.1 (<its owned paths>) first\" (CR-13)",
+  "serves": [
+   "C02.e1",
+   "C16.e1"
+  ],
+  "claims": [
+   "C02.e1: with nothing changed in the step's owned paths, the checkpoint is refused with the text and its remedy",
+   "C02.e1: nothing is committed",
+   "C16.e1: the step done flow has the errors of C02"
+  ],
   "level": "contract",
   "reqs": [],
-  "serves": [
-   "C02.e1"
-  ],
   "needs": [
    "E2",
    "E4"
@@ -213,35 +335,44 @@
    },
    {
     "file": {
-     "path": "ch6/goals.md",
-     "text": "# Goals\n"
+     "path": "process/model.toml",
+     "text": "format = \"process/1\"\n\n[[step]]\nid = \"6.1\"\nname = \"Interfaces\"\ninputs = []\nowns = [\"ch6/contracts.json\", \"ch6/iface-list.json\", \"ch6/pages/\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"6.2\"\nname = \"Designs\"\ninputs = [\"6.1\"]\nowns = [\"ch6/designs/\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"6.3\"\nname = \"Chapter text\"\ninputs = [\"6.2\"]\nowns = [\"ch6/chapter6.md\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n"
     }
    },
    {
-    "commit": "kickoff\n\nSE-Step: kickoff\nSE-Version: 7.2.0"
+    "commit": "process model"
    }
   ],
   "run": {
    "cmd": "se checkpoint --step 6.1"
   },
   "want": {
+   "exit": 2,
    "stderr_contains": [
     "step 6.1 has no output; nothing committed"
+   ],
+   "remedy": "write the output of step 6.1",
+   "unchanged": [
+    ".se"
    ]
   },
-  "status": "ready",
-  "note": "Assumes the process model of the E2 evidence sketch (kickoff, then 6.1 that owns ch6/contracts.json); no contract fixes the real model. Refusal assumed on stderr. A work branch: SE refuses a checkpoint or a project setting on the default branch (C02 error 4)."
+  "status": "ready"
  },
  {
   "id": "C02.e2",
   "source": "C02 error 2",
-  "text": "Foreign project -> refused: \"foreign project: SE does not commit here\"",
+  "text": "Foreign project -> refused: \"foreign project: SE does not commit here\"; remedy: \"se new makes it an SE project\" (CR-13)",
+  "serves": [
+   "C02.e2",
+   "C16.e1"
+  ],
+  "claims": [
+   "C02.e2: in a foreign project the checkpoint is refused with the text and its remedy",
+   "C02.e2: nothing is committed"
+  ],
   "level": "contract",
   "reqs": [
    "Q3"
-  ],
-  "serves": [
-   "C02.e2"
   ],
   "needs": [
    "E2",
@@ -267,22 +398,32 @@
    "cmd": "se checkpoint --step 6.1"
   },
   "want": {
+   "exit": 2,
    "stderr_contains": [
     "foreign project: SE does not commit here"
-   ]
+   ],
+   "remedy": "se new makes it an SE project",
+   "unchanged": true
   },
-  "status": "ready",
-  "note": "Refusal assumed on stderr. A work branch: SE refuses a checkpoint or a project setting on the default branch (C02 error 4)."
+  "status": "ready"
  },
  {
   "id": "C02.e3",
   "source": "C02 error 3",
-  "text": "A file outside the step's owned paths -> refused, with the path and its owner",
+  "text": "A file outside the step's owned paths -> refused, with the path and its owner: \"ch6/chapter6.md is owned by step 6.3, not 6.1\"; remedy: \"se checkpoint --step 6.3 commits it\"; nothing is committed (CR-13)",
+  "serves": [
+   "C02.e3",
+   "C16.e1",
+   "C20.e3"
+  ],
+  "claims": [
+   "C02.e3: a file outside the step's owned paths is refused, with the path and its owner",
+   "C02.e3: the remedy names the owner's checkpoint",
+   "C02.e3: nothing is committed",
+   "C20.e3: a worker's write outside the owned paths of its order's step is refused at its checkpoint"
+  ],
   "level": "contract",
   "reqs": [],
-  "serves": [
-   "C02.e3"
-  ],
   "needs": [
    "E2",
    "E4"
@@ -298,12 +439,12 @@
    },
    {
     "file": {
-     "path": "ch6/goals.md",
-     "text": "# Goals\n"
+     "path": "process/model.toml",
+     "text": "format = \"process/1\"\n\n[[step]]\nid = \"6.1\"\nname = \"Interfaces\"\ninputs = []\nowns = [\"ch6/contracts.json\", \"ch6/iface-list.json\", \"ch6/pages/\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"6.2\"\nname = \"Designs\"\ninputs = [\"6.1\"]\nowns = [\"ch6/designs/\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"6.3\"\nname = \"Chapter text\"\ninputs = [\"6.2\"]\nowns = [\"ch6/chapter6.md\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n"
     }
    },
    {
-    "commit": "kickoff\n\nSE-Step: kickoff\nSE-Version: 7.2.0"
+    "commit": "process model"
    },
    {
     "file": {
@@ -322,23 +463,30 @@
    "cmd": "se checkpoint --step 6.1"
   },
   "want": {
+   "exit": 2,
    "stderr_contains": [
-    "ch6/chapter6.md",
-    "step 6.3"
+    "ch6/chapter6.md is owned by step 6.3, not 6.1"
+   ],
+   "remedy": "se checkpoint --step 6.3",
+   "unchanged": [
+    ".se"
    ]
   },
-  "status": "ready",
-  "note": "Assumes the process model of the E2 evidence sketch (kickoff, then 6.1 that owns ch6/contracts.json); no contract fixes the real model. ch6/chapter6.md is owned by step 6.3 there. A file owned by an element and by no step (docs/decisions/) is no longer refused: it goes with the checkpoint (CR-7 G8, C02.u3). Text not fixed by the contract: the case checks a fragment. A work branch: SE refuses a checkpoint or a project setting on the default branch (C02 error 4)."
+  "status": "ready"
  },
  {
   "id": "C02.e4",
   "source": "C02 error 4",
-  "text": "A checkpoint or a project setting on the default branch -> refused: \"main is the default branch; only se land writes it\"; remedy: switch to a work branch. The one exception is the first commit of a new project (`se new`, a repository with no commits) (CR-5)",
-  "level": "contract",
-  "reqs": [],
+  "text": "A checkpoint or a project setting on the default branch -> committed, with a warning: \"main is the dev branch; work on a work branch and push with se push dev\". The first commit of a new project (`se new`, a repository with no commits) gives no warning",
   "serves": [
    "C02.e4"
   ],
+  "claims": [
+   "a checkpoint on the default branch is committed there",
+   "it gives the warning text"
+  ],
+  "level": "contract",
+  "reqs": [],
   "needs": [
    "E2",
    "E4"
@@ -351,12 +499,12 @@
    },
    {
     "file": {
-     "path": "ch6/goals.md",
-     "text": "# Goals\n"
+     "path": "process/model.toml",
+     "text": "format = \"process/1\"\n\n[[step]]\nid = \"6.1\"\nname = \"Interfaces\"\ninputs = []\nowns = [\"ch6/contracts.json\", \"ch6/iface-list.json\", \"ch6/pages/\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"6.2\"\nname = \"Designs\"\ninputs = [\"6.1\"]\nowns = [\"ch6/designs/\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"6.3\"\nname = \"Chapter text\"\ninputs = [\"6.2\"]\nowns = [\"ch6/chapter6.md\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n"
     }
    },
    {
-    "commit": "kickoff\n\nSE-Step: kickoff\nSE-Version: 7.2.0"
+    "commit": "process model"
    },
    {
     "file": {
@@ -369,13 +517,111 @@
    "cmd": "se checkpoint --step 6.1"
   },
   "want": {
-   "exit": 2,
+   "exit": 0,
+   "stdout_contains": [
+    "committed "
+   ],
    "stderr_contains": [
-    "se: refused: main is the default branch; only se land writes it",
-    "; remedy: "
+    "se: warning: main is the dev branch; work on a work branch and push with se push dev"
+   ],
+   "refs": {
+    "refs/heads/main": "SE-Step: 6.1"
+   },
+   "unchanged": [
+    "refs/heads/main",
+    "HEAD",
+    ".se"
+   ]
+  },
+  "status": "ready"
+ },
+ {
+  "id": "C02.e4b",
+  "source": "C02 error 4",
+  "text": "A checkpoint or a project setting on the default branch -> committed, with a warning: \"main is the dev branch; work on a work branch and push with se push dev\". The first commit of a new project (`se new`, a repository with no commits) gives no warning",
+  "serves": [
+   "C02.e4"
+  ],
+  "claims": [
+   "a project setting on the default branch is committed there, with the same warning"
+  ],
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E2"
+  ],
+  "kind": "prompt",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "chat": "c1"
+   }
+  ],
+  "run": {
+   "prompt": "/se-config set rule.doc-003.on false --project --reason \"half-built\""
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "set for the project; committed"
+   ],
+   "stderr_contains": [
+    "main is the dev branch; work on a work branch and push with se push dev"
+   ],
+   "refs": {
+    "refs/heads/main": "half-built"
+   },
+   "unchanged": [
+    "se.toml",
+    "refs/heads/main",
+    "HEAD",
+    ".se"
    ]
   },
   "status": "ready",
-  "note": "The project has commits, so the exception for the first commit of a new project does not apply (that half is E2.b14). The project-setting half (/se-config set ... --project on main) is not checked here: no want key reads an unchanged se.toml. Assumes the process model of the E2 evidence sketch (kickoff, then 6.1 that owns ch6/contracts.json); no contract fixes the real model."
+  "note": "The warning is on stderr (C43.u3)."
+ },
+ {
+  "id": "C02.e4c",
+  "source": "C02 error 4",
+  "text": "A checkpoint or a project setting on the default branch -> committed, with a warning: \"main is the dev branch; work on a work branch and push with se push dev\". The first commit of a new project (`se new`, a repository with no commits) gives no warning",
+  "serves": [
+   "C02.e4"
+  ],
+  "claims": [
+   "the first commit of a new project (se new in a repository with no commits) gives no warning"
+  ],
+  "level": "contract",
+  "reqs": [
+   "F4"
+  ],
+  "needs": [
+   "E2",
+   "E4"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "sh": "git init -q -b main"
+   }
+  ],
+  "run": {
+   "cmd": "se new"
+  },
+  "want": {
+   "exit": 0,
+   "files": {
+    "se.toml": "format"
+   },
+   "refs": {
+    "refs/heads/main": true
+   },
+   "stderr_not_contains": [
+    "dev branch"
+   ]
+  },
+  "status": "ready"
  }
 ]

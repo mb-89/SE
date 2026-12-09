@@ -2,27 +2,35 @@
  {
   "id": "C18.u1",
   "source": "C18 use 1",
-  "text": "se land  ->  \"landed a1b2c3 on main: checks 0 error, tests 34/34 (selected), no error finding\"",
-  "level": "contract",
-  "reqs": [
-   "C7"
-  ],
+  "text": "se push dev  ->  \"pushed a1b2c3 to main: checks 0 error, tests 34/34 (selected), no error finding\"",
   "serves": [
    "C18.u1"
+  ],
+  "claims": [
+   "se push dev merges the work branch into the default branch (main) with SE-Push-Dev",
+   "it pushes main to its remote",
+   "the answer names the commit, the branch, the checks, the tests and the findings"
+  ],
+  "level": "contract",
+  "reqs": [
+   "C7",
+   "F26"
   ],
   "needs": [
    "E8",
    "E2",
    "E4",
    "E6",
-   "E7",
-   "E9"
+   "E7"
   ],
   "kind": "cli",
   "wave": 1,
   "setup": [
    {
     "se_project": {}
+   },
+   {
+    "sh": "git init -q --bare .git/remote.git && git remote add origin .git/remote.git"
    },
    {
     "sh": "git checkout -q -b work"
@@ -38,39 +46,56 @@
    }
   ],
   "run": {
-   "cmd": "se land"
+   "cmd": "se push dev"
   },
   "want": {
    "exit": 0,
    "stdout_contains": [
-    "landed ",
-    " on main: checks 0 error",
+    "pushed ",
+    " to main: checks 0 error, tests ",
     "no error finding"
    ],
-   "git_log_contains": [
-    "SE-Landing: "
+   "refs": {
+    "refs/heads/main": "SE-Push-Dev: 1"
+   },
+   "remote": {
+    "origin/main": [
+     "work: add a note",
+     "SE-Push-Dev: 1"
+    ]
+   },
+   "unchanged": [
+    "refs/heads/main",
+    "HEAD",
+    "origin/main",
+    "refs/remotes/origin/main",
+    ".se"
    ]
   },
   "status": "ready",
-  "note": "No remote and no CI exist in the fixture, so every gate check runs locally (C7). The commit id and the test counts are not checked: the fixture has no tests. git_log_contains reads HEAD; assumes HEAD shows the landing commit after se land."
+  "note": "The fixture has no tests: the counts are not checked. The first push to dev is number 1."
  },
  {
   "id": "C18.u2",
   "source": "C18 use 2",
-  "text": "se land  ->  \"refused: 1 error finding (tst-002 in x/y.py:12); remedy: add a test for f\"",
+  "text": "se push dev  ->  \"refused: 1 error finding (tst-002 in x/y.py:12); remedy: add a test for f\"",
+  "serves": [
+   "C18.u2",
+   "C05.u1"
+  ],
+  "claims": [
+   "C18.u2: an open error finding on a changed file refuses the push, with the finding (rule, path, line) and its remedy",
+   "C18.u2: main and its remote do not move",
+   "C05.u1: the reported finding keeps its rule, path, line and remedy"
+  ],
   "level": "contract",
   "reqs": [
    "F26"
   ],
-  "serves": [
-   "C18.u2"
-  ],
   "needs": [
    "E8",
-   "E2",
-   "E4",
    "E6",
-   "E7"
+   "E4"
   ],
   "kind": "cli",
   "wave": 3,
@@ -113,155 +138,48 @@
      }
     },
     {
-     "cmd": "se land"
+     "cmd": "se push dev"
     }
    ]
   },
   "want": {
+   "exit": 2,
    "stderr_contains": [
-    "refused: 1 error finding (tst-002 in x/y.py:12); remedy: add a test for f"
+    "refused: 1 error finding (tst-002 in x/y.py:12)"
+   ],
+   "remedy": "add a test for f",
+   "unchanged": [
+    ".se"
    ]
   },
-  "status": "ready",
-  "note": "The finding is reported through C05 before the landing. Refusal assumed on stderr."
+  "status": "ready"
  },
  {
   "id": "C18.u3",
   "source": "C18 use 3",
-  "text": "E9 reads the landing record from the merge commit trailers (`SE-Landing: 41`) and counts: a retro after every 20th landing (F22), an overhaul after every third retro (F25)",
-  "level": "contract",
-  "reqs": [],
+  "text": "E9 reads the push record from the merge commit trailers (`SE-Push-Dev: 41`) and counts: a retro after every 20th push to dev (F22), an overhaul after every third retro (F25)",
   "serves": [
    "C18.u3"
   ],
-  "needs": [
-   "E8",
-   "E2",
-   "E4",
-   "E6",
-   "E7"
+  "claims": [
+   "the push record is the SE-Push-Dev trailer of the merge commit, counted on from the last one"
   ],
-  "kind": "cli",
-  "wave": 3,
-  "setup": [
-   {
-    "se_project": {}
-   },
-   {
-    "commit": "land 40\n\nSE-Landing: 40"
-   },
-   {
-    "sh": "git checkout -q -b work"
-   },
-   {
-    "file": {
-     "path": "notes/a.md",
-     "text": "A note.\n"
-    }
-   },
-   {
-    "commit": "work: add a note"
-   }
-  ],
-  "run": {
-   "cmd": "se land"
-  },
-  "want": {
-   "git_log_contains": [
-    "SE-Landing: 41"
-   ]
-  },
-  "status": "ready",
-  "note": "E8 writes the count E9 reads; git_log_contains reads HEAD; assumes HEAD shows the landing commit after se land."
- },
- {
-  "id": "C18.e1",
-  "source": "C18 error 1",
-  "text": "Behind the default branch -> merge locally first, then check the merged tree (K7.4)",
-  "level": "contract",
-  "reqs": [],
-  "serves": [
-   "C18.e1"
-  ],
-  "needs": [
-   "E8",
-   "E2",
-   "E4",
-   "E6",
-   "E7"
-  ],
-  "kind": "cli",
-  "wave": 3,
-  "setup": [
-   {
-    "se_project": {}
-   },
-   {
-    "sh": "git checkout -q -b work"
-   },
-   {
-    "file": {
-     "path": "notes/a.md",
-     "text": "A note.\n"
-    }
-   },
-   {
-    "commit": "work change"
-   },
-   {
-    "sh": "git checkout -q main"
-   },
-   {
-    "file": {
-     "path": "docs/b.md",
-     "text": "B.\n"
-    }
-   },
-   {
-    "commit": "main change"
-   },
-   {
-    "sh": "git checkout -q work"
-   }
-  ],
-  "run": {
-   "cmd": "se land"
-  },
-  "want": {
-   "stdout_contains": [
-    "landed"
-   ],
-   "git_log_contains": [
-    "work change",
-    "main change"
-   ]
-  },
-  "status": "ready",
-  "note": "The work branch is behind main; the landing holds both changes. git_log_contains reads HEAD; assumes HEAD shows the landing commit after se land."
- },
- {
-  "id": "C18.e2",
-  "source": "C18 error 2",
-  "text": "An error or critical finding open -> refused (F26)",
   "level": "contract",
   "reqs": [
-   "F26"
-  ],
-  "serves": [
-   "C18.e2"
+   "F22"
   ],
   "needs": [
    "E8",
-   "E2",
-   "E4",
-   "E6",
-   "E7"
+   "E2"
   ],
   "kind": "cli",
   "wave": 3,
   "setup": [
    {
     "se_project": {}
+   },
+   {
+    "commit": "push 40\n\nSE-Push-Dev: 40"
    },
    {
     "sh": "git checkout -q -b work"
@@ -274,100 +192,109 @@
    },
    {
     "commit": "work: add a note"
+   }
+  ],
+  "run": {
+   "cmd": "se push dev"
+  },
+  "want": {
+   "exit": 0,
+   "refs": {
+    "refs/heads/main": "SE-Push-Dev: 41"
+   },
+   "unchanged": [
+    "refs/heads/main",
+    "HEAD",
+    ".se"
+   ]
+  },
+  "status": "ready"
+ },
+ {
+  "id": "C18.u3b",
+  "source": "C18 use 3",
+  "text": "E9 reads the push record from the merge commit trailers (`SE-Push-Dev: 41`) and counts: a retro after every 20th push to dev (F22), an overhaul after every third retro (F25)",
+  "serves": [
+   "C18.u3"
+  ],
+  "claims": [
+   "E9 counts the pushes from the trailers: after the 20th (the default of learn.retro_every) a retro is due"
+  ],
+  "level": "contract",
+  "reqs": [
+   "F22"
+  ],
+  "needs": [
+   "E8",
+   "E9",
+   "E2"
+  ],
+  "kind": "hook",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "commit": "push 19\n\nSE-Push-Dev: 19"
+   },
+   {
+    "sh": "git checkout -q -b work"
    },
    {
     "file": {
-     "path": "x/y.py",
-     "text": "def f():\n    return 1\n"
+     "path": "notes/a.md",
+     "text": "A note.\n"
     }
    },
    {
-    "commit": "work: add x/y.py"
+    "commit": "work: add a note"
    }
   ],
   "run": {
    "steps": [
     {
-     "call": "E6.report_finding",
-     "args": {
-      "rule": "tst-002",
-      "path": "x/y.py",
-      "line": 1,
-      "severity": "critical",
-      "remedy": "report the failure"
-     }
+     "cmd": "se push dev"
     },
     {
-     "cmd": "se land"
+     "hook": "SessionStart",
+     "event": {
+      "session_id": "c1",
+      "hook_event_name": "SessionStart",
+      "source": "startup"
+     }
     }
    ]
   },
   "want": {
-   "stderr_contains": [
-    "refused",
-    "critical"
+   "exit": 0,
+   "stdout_contains": [
+    "retro due: run se retro"
    ]
   },
   "status": "ready",
-  "note": "A critical finding blocks like an error. Text not fixed by the contract: the case checks a fragment."
+  "note": "The overhaul after every third retro is S7.r4."
  },
  {
-  "id": "C18.e3",
-  "source": "C18 error 3",
-  "text": "Push with --no-verify -> git skips the pre-push hook, so the hook guard refuses the command before it runs (C29, E6; A8)",
-  "level": "contract",
-  "reqs": [],
+  "id": "C18.u4",
+  "source": "C18 use 4",
+  "text": "se push dev with uncommitted changes  ->  the committed state is checked and pushed; the answer names the files that stay uncommitted on the branch: \"pushed a1b2c3 to main; 3 files stay uncommitted: x/y.py, ...\"",
   "serves": [
-   "C18.e3"
+   "C18.u4"
   ],
-  "needs": [
-   "E6",
-   "E2",
-   "E4"
+  "claims": [
+   "with uncommitted changes the committed state is pushed",
+   "the answer names the files that stay uncommitted",
+   "they stay on the branch, unchanged"
   ],
-  "kind": "hook",
-  "wave": 3,
-  "setup": [
-   {
-    "se_project": {}
-   }
-  ],
-  "run": {
-   "hook": "PreToolUse",
-   "event": {
-    "session_id": "c1",
-    "hook_event_name": "PreToolUse",
-    "tool_name": "Bash",
-    "tool_input": {
-     "command": "git push --no-verify origin work"
-    },
-    "tool_use_id": "toolu_test"
-   }
-  },
-  "want": {
-   "exit": 2,
-   "stderr_contains": [
-    "refused: --no-verify skips the landing checks (A8); remedy: se land"
-   ]
-  },
-  "status": "ready",
-  "note": "Refusal in the Claude Code exit-2 form (stderr to the agent); the contract fixes the text, not the form. Text from C29 use 2."
- },
- {
-  "id": "C18.e4",
-  "source": "C18 error 4",
-  "text": "Uncommitted changes to tracked files -> refused before anything moves: \"3 files have uncommitted changes\"; remedy: se checkpoint, or stash them (CR-5)",
   "level": "contract",
-  "reqs": [],
-  "serves": [
-   "C18.e4"
+  "reqs": [
+   "F26"
   ],
   "needs": [
    "E8",
-   "E4"
+   "E2"
   ],
   "kind": "cli",
-  "wave": 2,
   "setup": [
    {
     "se_project": {}
@@ -416,32 +343,198 @@
    }
   ],
   "run": {
-   "cmd": "se land"
+   "cmd": "se push dev"
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "pushed ",
+    "3 files stay uncommitted: notes/a.md, notes/b.md, notes/c.md"
+   ],
+   "refs": {
+    "refs/heads/main": "SE-Push-Dev: "
+   },
+   "branch_log": {
+    "main": [
+     "work: three notes"
+    ]
+   },
+   "unchanged": [
+    "refs/heads/main",
+    "HEAD",
+    ".se"
+   ]
+  },
+  "status": "ready"
+ },
+ {
+  "id": "C18.e1",
+  "source": "C18 error 1",
+  "text": "Behind the dev branch -> merge locally first, then check the merged tree (K7.4)",
+  "serves": [
+   "C18.e1"
+  ],
+  "claims": [
+   "behind the dev branch, the push merges locally first: main holds both changes"
+  ],
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E8",
+   "E2"
+  ],
+  "kind": "cli",
+  "wave": 3,
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git checkout -q -b work"
+   },
+   {
+    "file": {
+     "path": "notes/a.md",
+     "text": "A note.\n"
+    }
+   },
+   {
+    "commit": "work change"
+   },
+   {
+    "sh": "git checkout -q main"
+   },
+   {
+    "file": {
+     "path": "docs/b.md",
+     "text": "B.\n"
+    }
+   },
+   {
+    "commit": "main change"
+   },
+   {
+    "sh": "git checkout -q work"
+   }
+  ],
+  "run": {
+   "cmd": "se push dev"
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "pushed "
+   ],
+   "refs": {
+    "refs/heads/main": "SE-Push-Dev: "
+   },
+   "branch_log": {
+    "main": [
+     "work change",
+     "main change"
+    ]
+   },
+   "unchanged": [
+    "refs/heads/main",
+    "refs/heads/work",
+    "HEAD",
+    "docs/b.md",
+    ".se"
+   ]
+  },
+  "status": "ready",
+  "note": "That the merged tree is checked is not seen apart: the merged tree has no breach."
+ },
+ {
+  "id": "C18.e2",
+  "source": "C18 error 2",
+  "text": "An error or critical finding open -> refused (F26)",
+  "serves": [
+   "C18.e2",
+   "F26.v"
+  ],
+  "claims": [
+   "C18.e2: an open critical finding refuses the push, wherever it sits (here on a file the push does not change)",
+   "C18.e2: main does not move"
+  ],
+  "level": "contract",
+  "reqs": [
+   "F26"
+  ],
+  "needs": [
+   "E8",
+   "E6",
+   "E4"
+  ],
+  "kind": "cli",
+  "wave": 3,
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git checkout -q -b work"
+   },
+   {
+    "file": {
+     "path": "notes/a.md",
+     "text": "A note.\n"
+    }
+   },
+   {
+    "commit": "work: add a note"
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "call": "E6.report_finding",
+     "args": {
+      "rule": "se-008",
+      "path": "hooks/pre.sh",
+      "line": 1,
+      "severity": "critical",
+      "remedy": "RUNME setup repair"
+     }
+    },
+    {
+     "cmd": "se push dev"
+    }
+   ]
   },
   "want": {
    "exit": 2,
    "stderr_contains": [
-    "se: refused: 3 files have uncommitted changes",
-    "; remedy: se checkpoint"
+    "refused",
+    "se-008"
+   ],
+   "remedy": "RUNME setup repair",
+   "unchanged": [
+    ".se"
    ]
   },
-  "status": "ready",
-  "note": "Three tracked files are changed and not committed. That nothing moves (no landing commit, work still checked out) is not checked: no want key reads a missing commit."
+  "status": "ready"
  },
  {
-  "id": "C18.e5",
-  "source": "C18 error 5",
-  "text": "The push fails after the local landing -> the landing stands; a warning (C43): \"landed a1b2c3 on main; not pushed: <the remote's reason>\" (CR-5)",
+  "id": "C18.e3",
+  "source": "C18 error 3",
+  "text": "The push fails after the local merge -> the merge stands; a warning (C43): \"merged a1b2c3 into main; not pushed: <the remote's reason>\"",
+  "serves": [
+   "C18.e3"
+  ],
+  "claims": [
+   "a push that fails after the local merge leaves the merge",
+   "a warning names the merge and the remote's reason",
+   "the remote does not have it"
+  ],
   "level": "contract",
   "reqs": [],
-  "serves": [],
   "needs": [
    "E8",
-   "E4",
    "E10"
   ],
   "kind": "cli",
-  "wave": 2,
+  "wave": 3,
   "setup": [
    {
     "se_project": {}
@@ -463,35 +556,44 @@
    }
   ],
   "run": {
-   "cmd": "se land"
+   "cmd": "se push dev"
   },
   "want": {
    "exit": 0,
-   "stdout_contains": [
-    "landed "
-   ],
    "stderr_contains": [
-    "se: warning: landed ",
-    " on main; not pushed: ",
+    "se: warning: merged ",
+    " into main; not pushed: ",
     "pre-receive hook declined"
    ],
-   "git_log_contains": [
-    "SE-Landing: "
+   "refs": {
+    "refs/heads/main": "SE-Push-Dev: "
+   },
+   "remote": {
+    "origin/main": null
+   },
+   "unchanged": [
+    "refs/heads/main",
+    "HEAD",
+    ".se"
    ]
   },
   "status": "ready",
-  "note": "The remote's pre-receive hook refuses every push (as C37.e1). The landing stands: exit 0, the landing commit, and the C43 warning with the remote's reason. git_log_contains reads HEAD; assumes HEAD shows the landing commit after se land."
+  "note": "The remote's pre-receive hook refuses every push (C37.e1)."
  },
  {
-  "id": "C18.e6",
-  "source": "C18 error 6",
-  "text": "No remote -> the landing stays local and says so (CR-5)",
+  "id": "C18.e4",
+  "source": "C18 error 4",
+  "text": "No remote -> the merge stays local and says so: \"pushed a1b2c3 to main; no remote: the merge stays local\" (CR-13)",
+  "serves": [
+   "C18.e4"
+  ],
+  "claims": [
+   "with no remote the merge stays local and the answer says so"
+  ],
   "level": "contract",
   "reqs": [],
-  "serves": [],
   "needs": [
-   "E8",
-   "E4"
+   "E8"
   ],
   "kind": "cli",
   "wave": 2,
@@ -513,19 +615,22 @@
    }
   ],
   "run": {
-   "cmd": "se land"
+   "cmd": "se push dev"
   },
   "want": {
    "exit": 0,
    "stdout_contains": [
-    "landed ",
-    "no remote"
+    "no remote: the merge stays local"
    ],
-   "git_log_contains": [
-    "SE-Landing: "
+   "refs": {
+    "refs/heads/main": "SE-Push-Dev: "
+   },
+   "unchanged": [
+    "refs/heads/main",
+    "HEAD",
+    ".se"
    ]
   },
-  "status": "ready",
-  "note": "The repository has no remote. Assumes the landing says \"no remote\" in its result on stdout (C18 error 6 does not call it a warning, as error 5 does). git_log_contains reads HEAD; assumes HEAD shows the landing commit after se land."
+  "status": "ready"
  }
 ]

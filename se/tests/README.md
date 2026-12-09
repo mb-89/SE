@@ -44,6 +44,7 @@ of skip by name (todo, real-mode only, memory only, release suite), so a skip is
 | `status` | `ready` (the runner runs it) or `judged` (a judged test: a model grades it; release suite). Nothing else. |
 | `todo` | The case is not written yet; the text says what is missing. The runner skips it and lists it. It does not count in the matrix or the claim check. |
 | `real_only` | `true`: the case needs what only the real world has (such as the real `go` program). In memory it is skipped and listed. |
+| `memory_only` | `true`: the case checks a fake itself (the programs fake's untaught command, the clock fake). In real mode it is skipped and listed. |
 | `suite` | `true`: a suite-only case that is not an agent run, such as a timed test (C6: a work test reads no wall clock). It runs only with `SE_SUITE=1` (in memory or real mode, as `real_only` says); otherwise it is skipped and listed with the release suite. Requirement Q cases with a time budget use it with the want `within`. |
 | `rubric`, `pass` | Judged tests only (below) |
 | `note` | Optional. What the case assumes. |
@@ -75,8 +76,8 @@ Each step is an object with one key. They run in order in a new empty folder.
 | `{"home_file": {"path": ".claude/settings.json", "text": "..."}}` | Writes a file in the scratch home (what an installer leaves there). Real mode only. |
 | `{"fake": "claude"}` | Puts the harness stand-in on `PATH`; it records each call in `.fake/<name>.log`. `{"fake": {"name": "claude", "version": "1.9.0 (Claude Code)"}}`: it also answers `--version` with that text |
 | `{"os": "windows"}`, `{"os": {"name": "linux", "fail": ["install vale"], "installed": {"vale": "3.9"}, "manager": "none"}}` | The operating system the OS door's fake plays, the package operations it fails, the packages already on the machine with their versions, and `"manager": "none"` for a machine with no package manager (C44 fake). Memory only: in real mode a case that names another operating system, or a failure, is skipped and listed |
-| `{"releases": {"se": ["7.1.0", "7.2.0"]}}` | The SE releases and package versions the fake source offers (C22 fake). Memory only |
-| `{"sh": "command"}` | Any other setup command. In memory only these have a fake: `git checkout [-b] <branch>`, `mkdir -p <dir>`, `git init --bare <path>`, `git remote add <name> <url>`, a `pre-receive` hook that refuses, joined by `&&`. Any other makes the case real-mode only. |
+| `{"releases": {"se": ["7.1.0", "7.2.0"], "vale": ["3.10"], "bad_hash": ["vale 3.10"], "builds": {"/tmp/se-dev": "7.3.0-dev"}}}` | The SE releases and package versions the fake source offers, each release tested on linux; the packages whose hash does not match the lock; the dev builds it offers in a folder (C22 fake). Memory only |
+| `{"sh": "command"}` | Any other setup command. In memory only these have a fake: `git checkout [-b] <branch>`, `mkdir -p <dir>`, `git init -b <branch>` (a repository with no commits), `git init --bare <path>`, `git remote add <name> <url>`, a `pre-receive` hook that refuses, joined by `&&`. Any other makes the case real-mode only. |
 
 A setup step never calls `se`, except the session start of the `chat` step. A case that needs an earlier SE
 action builds what that action leaves.
@@ -92,10 +93,13 @@ setup put there.
 | `prompt` | `{"prompt": "/se-config set finding.level warn"}`: the typed-command event to `se hook prompt` |
 | `hook` | `{"hook": "PreToolUse", "event": {...}}`: the event as JSON to `se hook <hook>`. `{root}` stands for the case folder. |
 | `api` | `{"call": "E2.setting", "args": {...}}`, made as the agent unless `"by": "person"` |
-| `suite` | `{"suite": "files", "test": "write then read"}`: one case of an I/O module's contract suite (`internal/io/<module>/contract_test.go`; modules `files`, `git`, `programs`, `harness`, `clock`, `os`). In memory it runs against the fake (`TestFake/<test>`), in real mode against the real module (`TestReal/<test>`, `SE_REAL=1`). A `test` that starts with `Test` names a test function or one of its cases (`TestFakeTold/windows: ...`), the same in both modes. Exit 0: the suite case passed; 1: it failed or does not exist; 3 with "se: not implemented": the module is a stand-in (its suite case skips with "not implemented"). The want is `{"exit": 0}`; the suite case holds the checks. |
+| `suite` | `{"suite": "files", "test": "write then read"}`: one case of an I/O module's contract suite (`internal/io/<module>/contract_test.go`; modules `files`, `git`, `programs`, `harness`, `clock`, `os`). In memory it runs against the fake (`TestFake/<test>`), in real mode against the real module (`TestReal/<test>`, `SE_REAL=1`). A `test` that starts with `Test` names a test function or one of its cases (`TestFakeTold/windows: ...`), the same in both modes; `"test": "all"` is every case of the shared suite (`TestFake` in memory, `TestReal` in real mode). Exit 0: the suite case passed; 1: it failed or does not exist; 3 with "se: not implemented": the module is a stand-in (its suite case skips with "not implemented"). The want is `{"exit": 0}`; the suite case holds the checks. |
 | `agent` | `{"agent": "<prompt>", "max_turns": 10, "allow": ["Write", "Bash(se:*)"]}` (below) |
-| more than one | `{"steps": [run, run, ...]}`: the output wants apply to the last step, the place wants to the end state |
+| more than one | `{"steps": [run, run, ...]}`: the output wants apply to the last step, the place wants to the end state. A step that answers "not implemented" ends the run with that answer (the later steps need what it did not build) |
 | an edit between steps | `{"file": {"path": "a.md", "text": "..."}}` inside `steps`: the agent or the person changes a file between two commands. `{install}` is the installed SE (C01; in real mode `$HOME/.se`), `{home}` the scratch home (in memory kept for the harness fake) |
+| a file removed between steps | `{"file": {"path": "{install}/checks/git.toml", "text": null}}` inside `steps`: the file is gone |
+| in a folder | `{"cmd": "se state", "dir": "demo"}`: the command runs in that folder of the case folder (a project `se new` made), real mode only (mark the case `real_only`) |
+| outside `se` | `{"shell": "{install}/hooks/pre.sh", "stdin": "...", "no_se": true}` inside `steps`: a command line the person or the harness runs outside `se` (the installed hook script, a hand `git push`), real mode only (mark the case `real_only`). `no_se`: `se` is not on its `PATH` (SE is down, C25.u2) |
 
 ### Agent runs
 
@@ -121,6 +125,7 @@ A `cli`, `prompt` or `hook` case with no `exit` must exit 0. A refusal states `"
 | `exit` | The exit code |
 | `within` | Seconds: the run (all its steps) ends within this wall time. Only in a suite-only case (`"suite": true`, or an agent run) |
 | `stdout_starts` | The output starts with this text (after blank lines): what a run says first |
+| `stdout_ends` | The output ends with this text (before trailing blank lines): what a run says last |
 | `stdout_contains`, `stderr_contains` | Each text is in the output |
 | `stdout_not_contains`, `stderr_not_contains` | No text is in the output |
 | `remedy` | The text follows `remedy:` in the refusal (stderr, or stdout for a dialect's deny answer) |
@@ -128,7 +133,7 @@ A `cli`, `prompt` or `hook` case with no `exit` must exit 0. A refusal states `"
 | `git_log_contains` | Each text is in `git log --format=%B` of HEAD |
 | `refs` | `{"refs/heads/main": "text"}`: the ref exists and its commit's message holds the text; `true`: it exists; `null`: it does not |
 | `branch_log` | `{"<ref>": ["text", ...]}`: each text is in `git log --format=%B <ref>` |
-| `tags` | `{"<tag>": {"on": "<ref>"}}`: the tag exists and its commit is in the history of the ref; `true`: it exists; `null`: it does not |
+| `tags` | `{"<tag>": {"on": "<ref>", "not_on": "<ref>"}}`: the tag exists, its commit is in the history of `on` and not in the history of `not_on` (each optional); `true`: it exists; `null`: it does not |
 | `remote` | `{"<remote>/<branch>": ["text", ...]}`: the remote (a bare repository from setup) has the branch, and each text is in its log; `null`: it has no such branch |
 | `head` | The branch checked out after the run (`HEAD` when detached) |
 | `unchanged` | `true`: nothing changed in the work tree, the refs, HEAD or the remotes. A list: only these may change: paths (a folder takes what is in it; `*` patterns work), refs (`refs/heads/main`), `HEAD`, remote branches (`origin/main`) |

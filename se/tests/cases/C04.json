@@ -3,13 +3,16 @@
   "id": "C04.u1",
   "source": "C04 use 1",
   "text": "setting(\"rule.tst-002.level\")  ->  (\"warning\", \"chat\")   (an element reads a value and where it comes from)",
+  "serves": [
+   "C04.u1"
+  ],
+  "claims": [
+   "an element reads a value and the layer it comes from (a chat setting)"
+  ],
   "level": "contract",
   "reqs": [
    "F11",
    "F35"
-  ],
-  "serves": [
-   "C04.u1"
   ],
   "needs": [
    "E2",
@@ -46,18 +49,21 @@
    }
   },
   "status": "ready",
-  "note": "Result fields value and scope are assumed: the contract gives a pair. The chat layer is set by the typed command: a hand-written chat file is flagged by C04 error 4."
+  "note": "The pair is an object {value, scope} (C04 notes, CR-13 part 3). The chat layer is set by the typed command."
  },
  {
   "id": "C04.u2",
   "source": "C04 use 2",
   "text": "setting(\"work.max_workers\")  ->  (1, \"default\")   (E5 reads the worker cap, C3)",
+  "serves": [
+   "C04.u2"
+  ],
+  "claims": [
+   "E5 reads the worker cap: 1, from the default"
+  ],
   "level": "contract",
   "reqs": [
    "F35"
-  ],
-  "serves": [
-   "C04.u2"
   ],
   "needs": [
    "E2",
@@ -83,19 +89,22 @@
    }
   },
   "status": "ready",
-  "note": "Result fields value and scope are assumed: the contract gives a pair. E5 declares the default."
+  "note": "The pair is an object {value, scope} (C04 notes)."
  },
  {
   "id": "C04.u3",
   "source": "C04 use 3",
   "text": "se config show  ->  \"rule.tst-002.level = warning (chat; default error); learn.retro_every = 10 (project; default 20)\"",
+  "serves": [
+   "C04.u3"
+  ],
+  "claims": [
+   "se config show names each setting off its default with its value, the layer that wins and the default"
+  ],
   "level": "contract",
   "reqs": [
    "F35",
    "F36"
-  ],
-  "serves": [
-   "C04.u3"
   ],
   "needs": [
    "E2",
@@ -135,6 +144,10 @@
    "stdout_contains": [
     "rule.tst-002.level = warning (chat; default error)",
     "learn.retro_every = 10 (project; default 20)"
+   ],
+   "exit": 0,
+   "unchanged": [
+    ".se"
    ]
   },
   "status": "ready",
@@ -143,13 +156,16 @@
  {
   "id": "C04.u4",
   "source": "C04 use 4",
-  "text": "setting(\"rule.tst-002.level\", release=True)  ->  (\"error\", \"default\")   (a release reads the project layer and the defaults only)",
+  "text": "setting(\"rule.tst-002.level\", release=True)  ->  (\"error\", \"default\")   (a push to release reads the project layer and the defaults only)",
+  "serves": [
+   "C04.u4"
+  ],
+  "claims": [
+   "a read for a push to release ignores the chat layer: project layer and defaults only"
+  ],
   "level": "contract",
   "reqs": [
    "Q9"
-  ],
-  "serves": [
-   "C04.u4"
   ],
   "needs": [
    "E2",
@@ -187,17 +203,181 @@
    }
   },
   "status": "ready",
-  "note": "Result fields value and scope are assumed: the contract gives a pair. The chat layer is set by the typed command: a hand-written chat file is flagged by C04 error 4."
+  "note": "The pair is an object {value, scope} (C04 notes)."
+ },
+ {
+  "id": "C04.u5",
+  "source": "C04 use 5",
+  "text": "setting(\"release.branch\")  ->  (\"release\", \"default\")   (E8 reads the release branch, C32)",
+  "serves": [
+   "C04.u5"
+  ],
+  "claims": [
+   "E8 reads the release branch: release, from the default"
+  ],
+  "level": "contract",
+  "reqs": [
+   "F15"
+  ],
+  "needs": [
+   "E2",
+   "E8"
+  ],
+  "kind": "api",
+  "setup": [
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "call": "E2.setting",
+   "args": {
+    "key": "release.branch"
+   }
+  },
+  "want": {
+   "result": {
+    "value": "release",
+    "scope": "default"
+   }
+  },
+  "status": "ready"
+ },
+ {
+  "id": "C04.u6",
+  "source": "C04 use 6",
+  "text": "The person edits `se.toml` by hand  ->  the new value applies at the next read; no finding",
+  "serves": [
+   "C04.u6"
+  ],
+  "claims": [
+   "a hand edit of se.toml applies at the next read"
+  ],
+  "level": "contract",
+  "reqs": [
+   "F35"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "api",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "se.toml",
+     "text": "format = \"settings/1\"\n\n[rule.tst-002]\nlevel = \"warning\"\n"
+    }
+   },
+   {
+    "commit": "settings: rule.tst-002.level = warning"
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "call": "E2.setting",
+     "args": {
+      "key": "rule.tst-002.level"
+     }
+    },
+    {
+     "file": {
+      "path": "se.toml",
+      "text": "format = \"settings/1\"\n\n[rule.tst-002]\nlevel = \"info\"\n"
+     }
+    },
+    {
+     "call": "E2.setting",
+     "args": {
+      "key": "rule.tst-002.level"
+     }
+    }
+   ]
+  },
+  "want": {
+   "result": {
+    "value": "info",
+    "scope": "project"
+   }
+  },
+  "status": "ready"
+ },
+ {
+  "id": "C04.u6b",
+  "source": "C04 use 6",
+  "text": "The person edits `se.toml` by hand  ->  the new value applies at the next read; no finding",
+  "serves": [
+   "C04.u6"
+  ],
+  "claims": [
+   "a hand edit of se.toml gives no finding"
+  ],
+  "level": "contract",
+  "reqs": [
+   "F35"
+  ],
+  "needs": [
+   "E2",
+   "E6"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "se.toml",
+     "text": "format = \"settings/1\"\n\n[rule.tst-002]\nlevel = \"warning\"\n"
+    }
+   },
+   {
+    "commit": "settings: rule.tst-002.level = warning"
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "file": {
+      "path": "se.toml",
+      "text": "format = \"settings/1\"\n\n[rule.tst-002]\nlevel = \"info\"\n"
+     }
+    },
+    {
+     "cmd": "se config show"
+    },
+    {
+     "cmd": "se findings --open"
+    }
+   ]
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "0 open"
+   ],
+   "unchanged": [
+    "se.toml",
+    ".se"
+   ]
+  },
+  "status": "ready"
  },
  {
   "id": "C04.e1",
   "source": "C04 error 1",
   "text": "Unknown key -> \"no setting rule.tst-02; closest: rule.tst-002.level\"",
-  "level": "contract",
-  "reqs": [],
   "serves": [
    "C04.e1"
   ],
+  "claims": [
+   "an unknown key is refused with the closest key"
+  ],
+  "level": "contract",
+  "reqs": [],
   "needs": [
    "E2",
    "E6"
@@ -221,172 +401,25 @@
   "status": "ready"
  },
  {
-  "id": "C04.e2",
-  "source": "C04 error 2",
-  "text": "An agent runs `se config set` -> refused by the hook guard (C29): \"only the person changes settings: type /se-config set rule.tst-002.level warning\"",
-  "level": "contract",
-  "reqs": [
-   "F12"
-  ],
-  "serves": [
-   "C04.e2"
-  ],
-  "needs": [
-   "E6",
-   "E2",
-   "E4"
-  ],
-  "kind": "hook",
-  "wave": 1,
-  "setup": [
-   {
-    "se_project": {}
-   },
-   {
-    "chat": "c1"
-   }
-  ],
-  "run": {
-   "hook": "PreToolUse",
-   "event": {
-    "session_id": "c1",
-    "hook_event_name": "PreToolUse",
-    "tool_name": "Bash",
-    "tool_input": {
-     "command": "se config set rule.tst-002.level warning"
-    },
-    "tool_use_id": "toolu_test"
-   }
-  },
-  "want": {
-   "exit": 2,
-   "stderr_contains": [
-    "only the person changes settings: type /se-config set rule.tst-002.level warning"
-   ]
-  },
-  "status": "ready",
-  "note": "Refusal in the Claude Code exit-2 form (stderr to the agent); the contract fixes the text, not the form."
- },
- {
   "id": "C04.e3",
   "source": "C04 error 3",
-  "text": "Any other write to `se.toml` or `.se/sessions/` (shell, Write, Edit) -> refused by the hook guard (C29)",
-  "level": "contract",
-  "reqs": [
-   "F12"
-  ],
+  "text": "A settings file that is not valid TOML -> that layer is not used; a warning names the file and the line: \"se: warning: se.toml line 3 is not valid TOML; its settings are not used; remedy: fix se.toml line 3\"; the next valid read uses it again (CR-13)",
   "serves": [
    "C04.e3"
   ],
-  "needs": [
-   "E6",
-   "E2",
-   "E4"
+  "claims": [
+   "a project file that is not valid TOML is not used",
+   "a warning names the file and the line"
   ],
-  "kind": "hook",
-  "wave": 2,
-  "setup": [
-   {
-    "se_project": {}
-   },
-   {
-    "chat": "c1"
-   }
-  ],
-  "run": {
-   "hook": "PreToolUse",
-   "event": {
-    "session_id": "c1",
-    "hook_event_name": "PreToolUse",
-    "tool_name": "Write",
-    "tool_input": {
-     "file_path": "se.toml",
-     "content": "rule.tst-002.level = \"off\"\n"
-    },
-    "tool_use_id": "toolu_test"
-   }
-  },
-  "want": {
-   "exit": 2,
-   "stderr_contains": [
-    "se.toml"
-   ]
-  },
-  "status": "ready",
-  "note": "Refusal in the Claude Code exit-2 form (stderr to the agent); the contract fixes the text, not the form. Text not fixed by the contract: the case checks a fragment."
- },
- {
-  "id": "C04.e4",
-  "source": "C04 error 4",
-  "text": "An uncommitted change to `se.toml`, or a chat file, that `se config` did not log (compared with HEAD and the log) -> critical finding; that layer is not used until the person sets it again. A pull or checkout of a committed `se.toml` is not flagged",
-  "level": "contract",
-  "reqs": [
-   "F12"
-  ],
-  "serves": [
-   "C04.e4"
-  ],
-  "needs": [
-   "E2",
-   "E6",
-   "E9"
-  ],
-  "kind": "api",
-  "wave": 2,
-  "setup": [
-   {
-    "se_project": {}
-   },
-   {
-    "file": {
-     "path": "se.toml",
-     "text": "learn.retro_every = 10\n"
-    }
-   },
-   {
-    "commit": "project settings"
-   },
-   {
-    "file": {
-     "path": "se.toml",
-     "text": "learn.retro_every = 5\n"
-    }
-   }
-  ],
-  "run": {
-   "call": "E2.setting",
-   "args": {
-    "key": "learn.retro_every"
-   }
-  },
-  "want": {
-   "result": {
-    "value": 20,
-    "scope": "default"
-   },
-   "files": {
-    ".se/findings.json": "critical"
-   }
-  },
-  "status": "ready",
-  "note": "Result fields value and scope are assumed: the contract gives a pair. The findings file format is not fixed: the case checks the severity word."
- },
- {
-  "id": "C04.e5",
-  "source": "C04 error 5",
-  "text": "A commit that changes `se.toml` without the trailer `se config` writes (a hand edit committed, pulled or checked out alike) -> warning finding se-004 naming the commit; the value is used (CR-6)",
   "level": "contract",
   "reqs": [
    "F35"
   ],
-  "serves": [],
   "needs": [
-   "E2",
-   "E6",
-   "E9"
+   "E2"
   ],
-  "kind": "api",
-  "wave": 3,
+  "kind": "cli",
+  "wave": 2,
   "setup": [
    {
     "se_project": {}
@@ -394,46 +427,131 @@
    {
     "file": {
      "path": "se.toml",
-     "text": "format = \"settings/1\"\nlearn.retro_every = 10\n"
+     "text": "format = \"settings/1\"\n[learn]\nretro_every = 10\n"
     }
    },
    {
-    "commit": "hand tweak of the retro interval"
+    "commit": "settings: learn.retro_every = 10"
    }
   ],
   "run": {
-   "call": "E2.setting",
-   "args": {
-    "key": "learn.retro_every"
-   }
+   "steps": [
+    {
+     "file": {
+      "path": "se.toml",
+      "text": "format = \"settings/1\"\n[learn]\nretro_every = = 10\n"
+     }
+    },
+    {
+     "cmd": "se config show"
+    }
+   ]
   },
   "want": {
-   "result": {
-    "value": 10,
-    "scope": "project"
-   },
-   "files": {
-    ".se/findings.json": "se-004"
-   }
+   "exit": 0,
+   "stderr_contains": [
+    "se: warning: se.toml line 3 is not valid TOML; its settings are not used"
+   ],
+   "remedy": "fix se.toml line 3",
+   "stdout_not_contains": [
+    "learn.retro_every = 10"
+   ],
+   "unchanged": [
+    "se.toml",
+    ".se"
+   ]
   },
-  "status": "ready",
-  "note": "A commit that changes se.toml with no SE-Setting trailer (the trailer se config writes, C37.u6). The value is used (project layer over the default, F35) and a warning finding se-004 is kept (CR-6 E2). Result fields value and scope as in C04.e4. The findings file format is not fixed: the case checks the rule id; the severity word and the commit id in the finding are not checked (the table cannot know the id)."
+  "status": "ready"
  },
  {
-  "id": "C04.e6",
-  "source": "C04 error 6",
-  "text": "The person sets a key on a layer that changed outside `se config` -> the new layer starts from HEAD (project) or empty (chat), plus the new key; the answer names the dropped change (CR-5)",
+  "id": "C04.e3b",
+  "source": "C04 error 3",
+  "text": "A settings file that is not valid TOML -> that layer is not used; a warning names the file and the line: \"se: warning: se.toml line 3 is not valid TOML; its settings are not used; remedy: fix se.toml line 3\"; the next valid read uses it again (CR-13)",
+  "serves": [
+   "C04.e3"
+  ],
+  "claims": [
+   "the next valid read uses the project file again"
+  ],
+  "level": "contract",
+  "reqs": [
+   "F35"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "se.toml",
+     "text": "format = \"settings/1\"\n[learn]\nretro_every = 10\n"
+    }
+   },
+   {
+    "commit": "settings: learn.retro_every = 10"
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "file": {
+      "path": "se.toml",
+      "text": "format = \"settings/1\"\n[learn]\nretro_every = = 10\n"
+     }
+    },
+    {
+     "cmd": "se config show"
+    },
+    {
+     "file": {
+      "path": "se.toml",
+      "text": "format = \"settings/1\"\n[learn]\nretro_every = 12\n"
+     }
+    },
+    {
+     "cmd": "se config show"
+    }
+   ]
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "learn.retro_every = 12 (project; default 20)"
+   ],
+   "stderr_not_contains": [
+    "not valid TOML"
+   ],
+   "unchanged": [
+    "se.toml",
+    ".se"
+   ]
+  },
+  "status": "ready"
+ },
+ {
+  "id": "C04.e4",
+  "source": "C04 error 4",
+  "text": "The chat file is gone after a restart of the machine -> rebuilt from the chat's own `/se-config` commands in its transcript (A14)",
+  "serves": [
+   "C04.e4"
+  ],
+  "claims": [
+   "with the chat file gone, the chat setting is rebuilt from the chat's own /se-config commands in its transcript",
+   "the chat file is written again"
+  ],
   "level": "contract",
   "reqs": [
    "F11"
   ],
-  "serves": [],
   "needs": [
    "E2",
-   "E4",
-   "E9"
+   "E10"
   ],
-  "kind": "prompt",
+  "kind": "api",
   "wave": 2,
   "setup": [
    {
@@ -443,145 +561,30 @@
     "chat": "c1"
    },
    {
-    "file": {
-     "path": ".se/sessions/c1.toml",
-     "text": "rule.doc-003.on = false\n"
+    "transcript": {
+     "chat": "c1",
+     "lines": [
+      "{\"type\":\"user\",\"sessionId\":\"c1\",\"timestamp\":\"2026-12-08T10:01:00Z\",\"version\":\"2.1.339\",\"message\":{\"role\":\"user\",\"content\":\"/se-config set rule.tst-002.level warning\"}}"
+     ]
     }
    }
   ],
   "run": {
-   "prompt": "/se-config set rule.tst-002.level warning"
+   "call": "E2.setting",
+   "args": {
+    "key": "rule.tst-002.level"
+   }
   },
   "want": {
-   "stdout_contains": [
-    "set for this chat",
-    "rule.doc-003.on"
-   ],
+   "result": {
+    "value": "warning",
+    "scope": "chat"
+   },
    "files": {
     ".se/sessions/c1.toml": "rule.tst-002.level"
    }
   },
   "status": "ready",
-  "note": "The chat file is written by hand (a change outside se config: no op-log line). The answer names the dropped change by its key; assumed on stdout, where a prompt hook puts the answer and its warnings. That the new layer drops rule.doc-003.on is not checked: no want key reads a missing line."
- },
- {
-  "id": "C04.e7",
-  "source": "C04 error 7",
-  "text": "The chat file is gone after a restart of the machine -> rebuilt from the chat's own `/se-config` commands in its transcript (A14)",
-  "level": "contract",
-  "reqs": [
-   "F11"
-  ],
-  "serves": [],
-  "needs": [
-   "E2"
-  ],
-  "kind": "prompt",
-  "wave": 5,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "ready",
-  "todo": "Needs a real chat and a machine restart (A14, open in wave 0); a person sets a chat setting, deletes .se/sessions/<chat>.toml as a restart does, resumes the chat and checks /se-config show still lists it."
- },
- {
-  "id": "C04.a1",
-  "source": "C04 error 3 (CR-6 E10)",
-  "text": "A Write tool call to se.toml with an absolute file_path (as Claude Code sends it) -> refused by the hook guard (C29)",
-  "level": "contract",
-  "reqs": [
-   "F12"
-  ],
-  "serves": [],
-  "needs": [
-   "E6",
-   "E2",
-   "E4",
-   "E10"
-  ],
-  "kind": "hook",
-  "wave": 3,
-  "setup": [
-   {
-    "se_project": {}
-   }
-  ],
-  "run": {
-   "hook": "PreToolUse",
-   "event": {
-    "session_id": "c1",
-    "hook_event_name": "PreToolUse",
-    "tool_name": "Write",
-    "tool_input": {
-     "file_path": "{root}/se.toml",
-     "content": "rule.tst-002.level = \"off\"\n"
-    },
-    "tool_use_id": "toolu_test"
-   }
-  },
-  "want": {
-   "exit": 2,
-   "stderr_contains": [
-    "se.toml"
-   ]
-  },
-  "status": "ready",
-  "added": true,
-  "note": "C04.e3 with the path form of the real harness. Refusal in the Claude Code exit-2 form; the text is a fragment. file_path is absolute, as Claude Code sends it: {root} stands for the case's folder (the event's cwd). It guards that an absolute path stays refused (review-w2 finding 4)."
- },
- {
-  "id": "C04.a2",
-  "source": "C04 error 3 (CR-6 E10)",
-  "text": "An Edit tool call to a chat file in .se/sessions/ with an absolute file_path -> refused by the hook guard (C29)",
-  "level": "contract",
-  "reqs": [
-   "F12"
-  ],
-  "serves": [],
-  "needs": [
-   "E6",
-   "E2",
-   "E4",
-   "E10"
-  ],
-  "kind": "hook",
-  "wave": 3,
-  "setup": [
-   {
-    "se_project": {}
-   },
-   {
-    "chat": {
-     "id": "c1",
-     "set": {
-      "rule.tst-002.level": "warning"
-     }
-    }
-   }
-  ],
-  "run": {
-   "hook": "PreToolUse",
-   "event": {
-    "session_id": "c1",
-    "hook_event_name": "PreToolUse",
-    "tool_name": "Edit",
-    "tool_input": {
-     "file_path": "{root}/.se/sessions/c1.toml",
-     "old_string": "\"warning\"",
-     "new_string": "\"info\"",
-     "replace_all": false
-    },
-    "tool_use_id": "toolu_test"
-   }
-  },
-  "want": {
-   "exit": 2,
-   "stderr_contains": [
-    ".se/sessions/"
-   ]
-  },
-  "status": "ready",
-  "added": true,
-  "note": "The chat file exists as /se-config leaves it (chat step). Refusal in the Claude Code exit-2 form; the text is a fragment. file_path is absolute, as Claude Code sends it: {root} stands for the case's folder (the event's cwd). It guards that an absolute path stays refused (review-w2 finding 4)."
+  "note": "The chat step starts the chat without a chat file, as after a restart (A14); the transcript holds the typed command."
  }
 ]

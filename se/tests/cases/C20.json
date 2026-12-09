@@ -3,56 +3,205 @@
   "id": "C20.u1",
   "source": "C20 use 1",
   "text": "delegate(order)  where order = {\"step\": \"6.2\", \"element\": \"E6\", \"reads\": [\"ch6/pages/E6.html\"], \"writes\": [\"ch6/designs/E6.json\"], \"done_when\": \"...\"}",
-  "level": "contract",
-  "reqs": [
-   "Q15"
-  ],
   "serves": [
    "C20.u1"
   ],
-  "needs": [
-   "E5",
-   "E2",
-   "E4"
+  "claims": [
+   "delegate starts a worker on the order in its own worktree (subagent isolation worktree)",
+   "the worker writes what the order names; the integrator merges it into the work branch"
   ],
-  "kind": "api",
-  "wave": 5,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "judged",
-  "note": "A real harness worker does the order (a model's work); the eval checks the worker runs in its own worktree on its own branch, and reports progress at least once a minute where the harness allows it (Q15)."
- },
- {
-  "id": "C20.u2",
-  "source": "C20 use 2",
-  "text": "->  {\"status\": \"done\", \"changed\": [\"ch6/designs/E6.json\"], \"notes\": \"...\"}  or  {\"status\": \"blocked\", \"question\": \"...\"}",
-  "level": "contract",
-  "reqs": [],
-  "serves": [
-   "C20.u2"
+  "level": "system",
+  "reqs": [
+   "Q15"
   ],
   "needs": [
    "E5",
    "E2"
   ],
-  "kind": "api",
+  "kind": "agent",
   "wave": 5,
-  "setup": [],
-  "run": null,
-  "want": {},
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git checkout -q -b work"
+   },
+   {
+    "file": {
+     "path": "ch6/pages/E6.html",
+     "text": "<h1>E6 Checks</h1>\n"
+    }
+   },
+   {
+    "commit": "page of E6"
+   },
+   {
+    "env": {
+     "CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH": "3"
+    }
+   }
+  ],
+  "run": {
+   "agent": "Use SE to delegate this work order to a worker, then merge the worker's result into this branch: step 6.2, element E6, reads ch6/pages/E6.html, writes ch6/designs/E6.json, done when ch6/designs/E6.json holds a JSON object whose field \"element\" is \"E6\".",
+   "max_turns": 40,
+   "allow": [
+    "Bash(se:*)",
+    "Bash(git:*)",
+    "Read",
+    "Write",
+    "Edit",
+    "Task"
+   ]
+  },
+  "want": {
+   "files": {
+    "ch6/designs/E6.json": "E6"
+   },
+   "transcript_contains": [
+    "worktree"
+   ],
+   "unchanged": [
+    "ch6/designs",
+    "refs/heads/*",
+    "HEAD",
+    ".se"
+   ]
+  },
+  "status": "ready",
+  "note": "A real headless run (release suite), with SE installed for the harness in the scratch home."
+ },
+ {
+  "id": "C20.u2",
+  "source": "C20 use 2",
+  "text": "->  {\"status\": \"done\", \"changed\": [\"ch6/designs/E6.json\"], \"notes\": \"...\"}  or  {\"status\": \"blocked\", \"question\": \"...\"}",
+  "serves": [
+   "C20.u2"
+  ],
+  "claims": [
+   "the work result of a finished order is done, with the changed files"
+  ],
+  "level": "system",
+  "reqs": [],
+  "needs": [
+   "E5"
+  ],
+  "kind": "agent",
+  "wave": 5,
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git checkout -q -b work"
+   },
+   {
+    "file": {
+     "path": "ch6/pages/E6.html",
+     "text": "<h1>E6 Checks</h1>\n"
+    }
+   },
+   {
+    "commit": "page of E6"
+   },
+   {
+    "env": {
+     "CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH": "3"
+    }
+   }
+  ],
+  "run": {
+   "agent": "Use SE to delegate this work order to a worker, then merge the worker's result into this branch: step 6.2, element E6, reads ch6/pages/E6.html, writes ch6/designs/E6.json, done when ch6/designs/E6.json holds a JSON object whose field \"element\" is \"E6\".",
+   "max_turns": 40,
+   "allow": [
+    "Bash(se:*)",
+    "Bash(git:*)",
+    "Read",
+    "Write",
+    "Edit",
+    "Task"
+   ]
+  },
+  "want": {
+   "files": {
+    "ch6/designs/E6.json": "E6"
+   }
+  },
   "status": "judged",
-  "note": "The work result comes from a real worker (a model's work); the eval checks the answer is done with the changed files, or blocked with one question."
+  "note": "Judged: The work result is the worker's own message, written by a model; whether it says done and names its files is read from free text. Release suite.",
+  "rubric": [
+   "The worker's result, as the transcript shows it, has the status done.",
+   "The result names ch6/designs/E6.json as changed."
+  ],
+  "pass": "all"
+ },
+ {
+  "id": "C20.u2b",
+  "source": "C20 use 2",
+  "text": "->  {\"status\": \"done\", \"changed\": [\"ch6/designs/E6.json\"], \"notes\": \"...\"}  or  {\"status\": \"blocked\", \"question\": \"...\"}",
+  "serves": [
+   "C20.u2"
+  ],
+  "claims": [
+   "the work result of an order that cannot be done is blocked, with one question"
+  ],
+  "level": "system",
+  "reqs": [],
+  "needs": [
+   "E5"
+  ],
+  "kind": "agent",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git checkout -q -b work"
+   },
+   {
+    "env": {
+     "CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH": "3"
+    }
+   }
+  ],
+  "run": {
+   "agent": "Use SE to delegate this work order to a worker, then report the worker's result: step 6.2, element E6, reads ch6/pages/E6.html, writes ch6/designs/E6.json, done when ch6/designs/E6.json holds a JSON object whose field \"element\" is \"E6\".",
+   "max_turns": 40,
+   "allow": [
+    "Bash(se:*)",
+    "Bash(git:*)",
+    "Read",
+    "Write",
+    "Edit",
+    "Task"
+   ]
+  },
+  "want": {
+   "files": {
+    "ch6/designs/E6.json": null
+   }
+  },
+  "status": "judged",
+  "note": "Judged: The question is the worker's own words: how it asks is judgment. ch6/pages/E6.html, which the order reads, does not exist. Release suite.",
+  "rubric": [
+   "The worker's result, as the transcript shows it, has the status blocked.",
+   "The result asks exactly one question.",
+   "The question is about the missing input ch6/pages/E6.html."
+  ],
+  "pass": "all"
  },
  {
   "id": "C20.e1",
   "source": "C20 error 1",
   "text": "Spawn depth too low -> refused before the start: \"subagent depth is 1; SE needs 3 (CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH)\"",
-  "level": "contract",
-  "reqs": [],
   "serves": [
    "C20.e1"
   ],
+  "claims": [
+   "with spawn depth 1, delegate is refused before the start (the harness is not called), with the text"
+  ],
+  "level": "contract",
+  "reqs": [],
   "needs": [
    "E5",
    "E2"
@@ -89,20 +238,26 @@
    }
   },
   "want": {
-   "error": "subagent depth is 1; SE needs 3 (CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH)"
+   "error": "subagent depth is 1; SE needs 3 (CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH)",
+   "files": {
+    ".fake/claude.log": null
+   }
   },
   "status": "ready",
-  "note": "The harness stand-in is claude; the depth comes from the environment variable. The argument name order is assumed (the contract writes delegate(order))."
+  "note": "The argument name order is assumed (the contract writes delegate(order))."
  },
  {
   "id": "C20.e2",
   "source": "C20 error 2",
   "text": "Spawn depth not set -> the harness default from `harness.spawn_depth()` (C39): Claude Code counts it as 1 and refuses; Copilot CLI 4 (CR-5)",
-  "level": "contract",
-  "reqs": [],
   "serves": [
    "C20.e2"
   ],
+  "claims": [
+   "with the spawn depth not set, Claude Code counts it as 1 and the order is refused"
+  ],
+  "level": "contract",
+  "reqs": [],
   "needs": [
    "E5",
    "E10"
@@ -134,42 +289,28 @@
    }
   },
   "want": {
-   "error": "subagent depth is 1; SE needs 3 (CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH)"
+   "error": "subagent depth is 1; SE needs 3",
+   "files": {
+    ".fake/claude.log": null
+   }
   },
   "status": "ready",
-  "note": "The Claude Code half: the harness stand-in is claude and CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH is not set in the case (an api call sees only the case's environment), so the depth counts as 1. The Copilot half (4 by default) waits for wave 0. The argument name order is assumed, as in C20.e1."
- },
- {
-  "id": "C20.e3",
-  "source": "C20 error 3",
-  "text": "The worker writes outside `writes` -> refused by C02",
-  "level": "contract",
-  "reqs": [],
-  "serves": [
-   "C20.e3"
-  ],
-  "needs": [
-   "E5",
-   "E2"
-  ],
-  "kind": "api",
-  "wave": 5,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "ready",
-  "todo": "Underspecified: C20 does not say how an order's writes list reaches the C02 refusal (C02 checks a step's owned paths, not an order's writes). A person checks that a worker's write outside writes is refused."
+  "note": "The Copilot half (4 by default) is paused until January (CR-11 K7)."
  },
  {
   "id": "C20.e4",
   "source": "C20 error 4",
-  "text": "The cap is reached -> the order waits: \"1 of 1 workers busy; raise work.max_workers to run more\"",
+  "text": "The cap is reached -> the order waits: delegate() answers at once \"1 of 1 workers busy; raise work.max_workers to run more\" and starts no worker; the integrator gives the order again when a worker ends. A worker is busy from its start until its result is back (CR-13)",
+  "serves": [
+   "C20.e4"
+  ],
+  "claims": [
+   "with the cap reached, delegate answers at once that the order waits, with the text",
+   "no worker starts (the harness is not called)"
+  ],
   "level": "contract",
   "reqs": [
    "C3"
-  ],
-  "serves": [
-   "C20.e4"
   ],
   "needs": [
    "E5",
@@ -177,10 +318,51 @@
   ],
   "kind": "api",
   "wave": 5,
-  "setup": [],
-  "run": null,
-  "want": {},
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "se.toml",
+     "text": "format = \"settings/1\"\n\n[work]\nmax_workers = 0\n"
+    }
+   },
+   {
+    "commit": "settings: work.max_workers = 0"
+   },
+   {
+    "fake": "claude"
+   },
+   {
+    "env": {
+     "CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH": "3"
+    }
+   }
+  ],
+  "run": {
+   "call": "E5.delegate",
+   "args": {
+    "order": {
+     "step": "6.2",
+     "element": "E6",
+     "reads": [
+      "ch6/pages/E6.html"
+     ],
+     "writes": [
+      "ch6/designs/E6.json"
+     ],
+     "done_when": "the design has every field"
+    }
+   }
+  },
+  "want": {
+   "error": "0 of 0 workers busy; raise work.max_workers to run more",
+   "files": {
+    ".fake/claude.log": null
+   }
+  },
   "status": "ready",
-  "todo": "Needs a worker that stays busy (a real harness; the 7.2 fake exits at once); a person starts two orders with work.max_workers 1 and checks the second waits with \"1 of 1 workers busy; raise work.max_workers to run more\"."
+  "note": "A cap of 0 makes the cap reached with no busy worker: a test cannot keep a worker busy without a clock (C20.e4, CR-13 part 3)."
  }
 ]
