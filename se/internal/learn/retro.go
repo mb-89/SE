@@ -72,10 +72,10 @@ func retros(f sio.Files) (int, error) {
 // that is not JSON is named in a warning, and the retro works from the rest (UC9 f1). The miner finds the repeated
 // sequences and the tool proposals (F23); the person answers each proposal on t (C31 use 1). The report names the
 // time per step (C11), the chats and their harness versions (C25 use 4), the sequences, the accepted proposals, the
-// rules switched off in the project, the tests a release missed, the refusals of the op log since the last retro
+// leftover branches it removes, the rules switched off in the project, the tests a release missed, the refusals of the op log since the last retro
 // with a sample of them (F22), at an overhaul the rules that never fired and the agent bench (C31 use 4), and ends
 // with "Anything else?". It is written to docs/retros/retro-<n>.md (retro/1), not committed. Not built, and said in
-// a warning: the cleanup of worktrees and branches, RAID conditions, debts, rules switched off in a chat. With
+// a warning: the cleanup of worktrees, RAID conditions, debts, rules switched off in a chat. With
 // Copilot as the harness, the transcripts are its OpenTelemetry file export: with none, the harness module's
 // refusal names the setting (C39 error 2); reading the export is not built. With Copilot next to another harness,
 // a warning says why Copilot's chats are left out.
@@ -186,6 +186,11 @@ func Retro(x sio.IO, harnesses []string, every int, rules []string, t cli.Term) 
 			lines = append(lines, line)
 		}
 	}
+	removed, err := cleanup(x)
+	if err != nil {
+		a = a.Warn("cannot remove the leftover branches ("+err.Error()+")", "remove them with git branch -d")
+	}
+	lines = append(lines, removed...)
 	lines = append(lines, switchedOff(x, rules)...)
 	lines = append(lines, missed(x)...)
 	lines = append(lines, refusalLines(refused, from)...)
@@ -207,7 +212,7 @@ func Retro(x sio.IO, harnesses []string, every int, rules []string, t cli.Term) 
 		}
 		a = a.Warn("Copilot chats left out ("+why+")", remedy)
 	}
-	return a.Warn("the retro does not do these parts yet: cleanup of worktrees and branches, RAID conditions, debts, rules switched off in a chat",
+	return a.Warn("the retro does not do these parts yet: cleanup of worktrees, RAID conditions, debts, rules switched off in a chat",
 		"do the parts you need by hand")
 }
 
@@ -222,6 +227,32 @@ func suiteOnlyFailed(x sio.IO, since time.Time) bool {
 			return strings.HasPrefix(d, "suite-only=")
 		})
 	})
+}
+
+// cleanup removes each leftover branch: one whose every commit the default branch holds (its work was pushed to
+// dev), never the default branch or the branch checked out (F22, C31). It gives "removed: branch <name>" lines.
+func cleanup(x sio.IO) ([]string, error) {
+	def, _, err := x.Git.DefaultBranch()
+	if err != nil {
+		return nil, err
+	}
+	cur, _ := x.Git.Branch()
+	bs, err := x.Git.Branches()
+	var out []string
+	for _, b := range bs {
+		if b == def || b == cur {
+			continue
+		}
+		left, e := x.Git.Unpushed(def, b)
+		if e == nil && len(left) == 0 {
+			e = x.Git.BranchDelete(b)
+		}
+		if e == nil && len(left) == 0 {
+			out = append(out, "removed: branch "+b)
+		}
+		err = errors.Join(err, e)
+	}
+	return out, err
 }
 
 // setting gives the value and scope of a setting in the project (E2.setting, release read: no chat).
