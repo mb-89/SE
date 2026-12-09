@@ -73,18 +73,30 @@ func registry(x sio.IO) (tools []component, skipped []string) {
 // parseComponent reads one manifest (component/1): TOML 1.0, read by the reader of se.toml (C28 use 5, CR-8 H5).
 func parseComponent(p string, b []byte) (component, error) {
 	var c component
-	keys := state.TOML(b)
+	keys, err := state.TOML(b)
+	if err != nil {
+		return c, api.Unreadable{Path: p, Format: componentFormat, Cause: err.Error()}
+	}
+	str := func(k string) string { s, _ := keys[k].(string); return s }
 	lists := []*[]string{&c.Inputs, &c.Outputs, &c.Needs}
 	for i, k := range []string{"inputs", "outputs", "needs"} {
-		if v, ok := keys[k]; ok {
-			var err error
-			if *lists[i], err = state.Strings(v); err != nil {
-				return c, api.Unreadable{Path: p, Format: componentFormat, Cause: k + ": " + err.Error()}
-			}
+		v, ok := keys[k]
+		if !ok {
+			continue
+		}
+		items, ok := v.([]any)
+		*lists[i] = []string{}
+		for _, e := range items {
+			s, isText := e.(string)
+			ok = ok && isText
+			*lists[i] = append(*lists[i], s)
+		}
+		if !ok {
+			return c, api.Unreadable{Path: p, Format: componentFormat, Cause: k + ": no array of strings"}
 		}
 	}
-	c.Name, c.Kind, c.Group, c.Help = keys["name"], keys["kind"], keys["group"], keys["help"]
-	if err := api.Format(p, keys["format"], componentFormat); err != nil {
+	c.Name, c.Kind, c.Group, c.Help = str("name"), str("kind"), str("group"), str("help")
+	if err := api.Format(p, str("format"), componentFormat); err != nil {
 		return c, err
 	}
 	if c.Name == "" || c.Kind != "tool" && c.Kind != "step" {

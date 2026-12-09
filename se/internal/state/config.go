@@ -15,12 +15,12 @@ import (
 	"se/internal/learn"
 )
 
-// Config is `se config` (C04) for the caller the harness names (C39): `set` from the agent's shell call is refused
-// with the command for the person; the chat is the caller's.
+// Config is `se config` (C04) for the caller the harness names (C39): `set` and `reset` from the agent's shell call
+// are refused with the command for the person; the chat is the caller's.
 func Config(x sio.IO, schema Schema, args []string) cli.Answer {
 	c := x.Harness.Caller(x.Env)
-	if len(args) > 0 && args[0] == "set" && c.By == "agent" {
-		return cli.Refuse(PersonOnly(args[1:]))
+	if len(args) > 0 && Changes(args[0]) && c.By == "agent" {
+		return cli.Refuse(PersonOnly(args))
 	}
 	return config(x, schema, c.Chat, "cli", "se config "+cli.Join(args), args)
 }
@@ -35,12 +35,16 @@ func Typed(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 	return config(x, schema, ev.Chat, "prompt", "/se-config "+ev.Args, cli.Fields(ev.Args))
 }
 
-// PersonOnly is the refusal of `se config set` from a tool call (C04): the command for the person to type.
+// Changes says whether the verb of `se config` changes a setting: only the person does that (C04).
+func Changes(verb string) bool { return verb == "set" || verb == "reset" }
+
+// PersonOnly is the refusal of `se config set` or `reset` from a tool call (C04): the command for the person to
+// type. args start with the verb.
 func PersonOnly(args []string) (cause, remedy string) {
-	return "only the person changes settings: type /se-config set " + cli.Join(args), "tell the person the command"
+	return "only the person changes settings: type /se-config " + cli.Join(args), "tell the person the command"
 }
 
-// config runs `set` or `show` for the chat; source and op name it in the op log (C06). Not built yet: `reset`.
+// config runs `set`, `reset` or `show` for the chat; source and op name it in the op log (C06).
 func config(x sio.IO, schema Schema, chat, source, op string, args []string) cli.Answer {
 	switch {
 	case len(args) == 1 && args[0] == "show":
@@ -48,7 +52,7 @@ func config(x sio.IO, schema Schema, chat, source, op string, args []string) cli
 	case len(args) > 0 && args[0] == "set":
 		return set(x, schema, chat, source, op, args[1:])
 	case len(args) > 0 && args[0] == "reset":
-		return cli.Stub()
+		return reset(x, schema, chat, source, op, args[1:])
 	}
 	cause := "no verb"
 	if len(args) > 0 {
@@ -104,36 +108,84 @@ func set(x sio.IO, schema Schema, chat, source, op string, args []string) cli.An
 	if project {
 		scope, p, done = "project", projectFile, "set for the project; committed"
 	}
-	l, err := read(x, scope, p)
-	var warn []cli.Note
-	var nw Newer
-	base := l.data
-	switch {
-	case errors.As(err, &nw):
-		return cli.Refuse(nw.Refusal())
-	case errors.As(err, new(outside)):
-		var n cli.Note
-		base, n = restart(x, scope, p, l.data, key)
-		warn = append(warn, n)
-	case err != nil:
-		return cli.Fail("cannot read "+p+" ("+err.Error()+")", "type the command again")
+	l, base, warn, refused := layerFor(x, scope, p, key)
+	if refused != nil {
+		return *refused
 	}
-	data, kept := schema.set(base, key, text)
-	if err == nil && bytes.Equal(data, l.data) {
+	data, whole := schema.set(base, key, text)
+	if len(warn) == 0 && bytes.Equal(data, l.data) {
 		return cli.Result("already set; nothing changed")
 	}
-	if !kept {
-		warn = append(warn, cli.Note{Cause: p + " was written whole: " + key + " sits in an inline table, so its comments and layout are gone",
+	if whole != "" {
+		warn = append(warn, cli.Note{Cause: p + " was written whole: " + whole + ", so its comments and layout are gone",
 			Remedy: "write the keys of " + p + " as dotted keys, then set them again"})
 	}
+	var trailers sio.Trailers
+	if project {
+		trailers = sio.Trailers{{Key: "SE-Setting", Value: key + "=" + text}, {Key: "SE-Reason", Value: reason}}
+	}
+	return store(x, p, data, trailers, "settings: "+key+" = "+text, source, op, done, warn)
+}
+
+// reset is `reset <key>` (C33): in an SE project only (C13), it removes the key from the chat layer, so the
+// project value or the default holds again, and logs the write with the file's hash (C04, C06).
+func reset(x sio.IO, schema Schema, chat, source, op string, args []string) cli.Answer {
+	if Mode(x.Files) != "SE" {
+		return cli.Refuse("foreign project: SE keeps no settings here", "se new <name> starts an SE project")
+	}
+	if len(args) != 1 {
+		return cli.Refuse("reset takes a key", "/se-config reset <key>")
+	}
+	key, p := args[0], chatPath(chat)
+	switch {
+	case schema[key] == nil:
+		return cli.Refuse(schema.unknown(key).Error(), "use "+strings.Join(schema.closest(key), " or "))
+	case p == "":
+		return cli.Refuse("no chat to reset it for", "/se-config set "+key+" <value> --project --reason \"why\"")
+	}
+	_, base, warn, refused := layerFor(x, "chat", p, key)
+	if refused != nil {
+		return *refused
+	}
+	if _, ok := keysOf(base)[key]; !ok && len(warn) == 0 {
+		return cli.Result(key + " is not set for this chat; nothing changed")
+	}
+	return store(x, p, schema.unset(base, key), nil, "", source, op, "reset for this chat", warn)
+}
+
+// layerFor reads the layer at p for a change of key: the layer, and the bytes the change starts from. A layer
+// changed outside se config starts again (C04 error 6), and the note names the dropped change. A layer SE cannot
+// read gives the answer to return.
+func layerFor(x sio.IO, scope, p, key string) (layer, []byte, []cli.Note, *cli.Answer) {
+	l, err := read(x, scope, p)
+	var nw Newer
+	var nt notTOML
+	var a cli.Answer
+	switch {
+	case errors.As(err, &nw):
+		a = cli.Refuse(nw.Refusal())
+	case errors.As(err, &nt):
+		a = cli.Refuse(nt.Refusal())
+	case errors.As(err, new(outside)):
+		base, n := restart(x, scope, p, l.data, key)
+		return l, base, []cli.Note{n}, nil
+	case err != nil:
+		a = cli.Fail("cannot read "+p+" ("+err.Error()+")", "type the command again")
+	default:
+		return l, l.data, nil, nil
+	}
+	return l, nil, nil, &a
+}
+
+// store writes the layer p with data and logs the write with the file's hash (C04, C06): once logged, the layer
+// is used again. With trailers it commits p alone (a project setting); done names what changed.
+func store(x sio.IO, p string, data []byte, trailers sio.Trailers, message, source, op, done string, warn []cli.Note) cli.Answer {
 	if err := x.Files.Write(p, data, owner); err != nil {
 		return cli.Fail("cannot write "+p+" ("+err.Error()+")", "type the command again")
 	}
-	// set logs its one line itself, with the file's hash (C04, C06); set again, the layer is used again
 	details := []string{learn.Hash(p, data)}
-	if project {
-		trailers := sio.Trailers{{Key: "SE-Setting", Value: key + "=" + text}, {Key: "SE-Reason", Value: reason}}
-		id, err := x.Git.Commit("settings: "+key+" = "+text, trailers, []string{p})
+	if trailers != nil {
+		id, err := x.Git.Commit(message, trailers, []string{p})
 		if err != nil {
 			found, _ := learn.Log(x, source, op, "not committed", details...)
 			a := cli.Fail("cannot commit "+p+" ("+err.Error()+")", "commit "+p+" yourself").Report(found...)
@@ -227,7 +279,11 @@ func show(x sio.IO, schema Schema, chat string) cli.Answer {
 		a = cli.Result(strings.Join(lines, "\n"))
 	}
 	for _, e := range flat(err) {
-		a = a.Warn(e.Error(), "/se-config set <key> <value> sets the layer again")
+		remedy := "/se-config set <key> <value> sets the layer again"
+		if nt, ok := e.(notTOML); ok {
+			_, remedy = nt.Refusal()
+		}
+		a = a.Warn(e.Error(), remedy)
 	}
 	return in.Tell(a)
 }

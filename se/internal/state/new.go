@@ -17,10 +17,13 @@ type Starter func(f sio.Files) ([]string, error)
 
 // New is `se new <name>` (F4): a new SE project in the folder <name>: a repository with se.toml, a .gitignore
 // that lists the machine-local files of C41's table, the files of the starters, and a first commit with the
-// `SE-Version:` trailer. With no name, in a repository (an SE project or a foreign one), it writes only what is
+// `SE-Version:` trailer. The agent's se new in a foreign project is refused. With no name, in a repository (an SE project or a foreign one), it writes only what is
 // missing of an SE project there and commits nothing (CR-8 H2): the default branch takes no commit but the first
 // (C02), so the person commits it.
 func New(x sio.IO, args []string, starters ...Starter) cli.Answer {
+	if _, err := x.Git.Branch(); x.Harness.Caller(x.Env).By == "agent" && Mode(x.Files) != "SE" && !errors.Is(err, git.ErrNoRepo) {
+		return cli.Refuse(ForeignNew()) // a foreign project refuses every write of the agent (E6, C25 use 3)
+	}
 	if len(args) == 0 {
 		return here(x, starters)
 	}
@@ -53,6 +56,12 @@ func New(x sio.IO, args []string, starters ...Starter) cli.Answer {
 	}
 	return cli.Result("new SE project " + name + ": " + strings.Join(paths, ", ") + ", first commit " + id[:min(7, len(id))] +
 		"; next: cd " + name)
+}
+
+// ForeignNew is the refusal of the agent's se new in a foreign project: the person keeps the project foreign until
+// they run se new themselves (E6, C29, C25 use 3).
+func ForeignNew() (cause, remedy string) {
+	return "foreign project: only the person makes it an SE project", "tell the person to run se new"
 }
 
 // here is `se new` with no name: the missing files of an SE project in the repository of the call.

@@ -10,6 +10,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/BurntSushi/toml"
+
 	"se/internal/api"
 	"se/internal/cli"
 	sio "se/internal/io"
@@ -307,14 +309,14 @@ func read(x sio.IO, scope, p string) (layer, error) {
 		return l, err
 	}
 	l.data = b
-	keys := settings(b)
+	keys, perr := settings(b)
 	if f, ok := keys["format"]; ok {
 		delete(keys, "format")
 		if err := CheckFormat(f, settingsFormat); err != nil {
 			return l, fmt.Errorf("%s: %w", p, err)
 		}
 	}
-	if len(keys) == 0 {
+	if len(keys) == 0 && perr == nil {
 		return l, nil
 	}
 	logged, gap := learn.Confirms(x, p, b)
@@ -332,8 +334,24 @@ func read(x sio.IO, scope, p string) (layer, error) {
 			l.logs = learn.Hash(p, b)
 		}
 	}
+	if perr != nil {
+		return l, notTOML{p, perr}
+	}
 	l.keys = keys
 	return l, nil
+}
+
+// notTOML is a layer that is no TOML 1.0: it has no keys.
+type notTOML struct {
+	path string
+	err  error
+}
+
+func (e notTOML) Error() string { return e.path + " is no TOML 1.0 (" + e.err.Error() + ")" }
+
+// Refusal is the refusal of a change of the layer (C43).
+func (e notTOML) Refusal() (cause, remedy string) {
+	return e.Error(), "fix " + e.path + ", or undo the change"
 }
 
 // committed says whether p is as committed at HEAD.
@@ -342,14 +360,14 @@ func committed(x sio.IO, p string, b []byte) bool {
 	return err == nil && bytes.Equal(h, b)
 }
 
-// keysOf gives the keys of a settings file, the format line left out.
+// keysOf gives the keys of a settings file, the format line left out; none for a file that is no TOML.
 func keysOf(b []byte) map[string]string {
-	keys := settings(b)
+	keys, _ := settings(b)
 	delete(keys, "format")
 	return keys
 }
 
-// line is one line of a settings file as SE reads it (C04: TOML 1.0): a table header, a key line with its value
+// line is one line of a settings file as SE edits it (set, unset): a table header, a key line with its value
 // text (its comment included), or another line (blank, a comment, the rest of a value over several lines).
 type line struct {
 	table  string // the table the line is in, with a "." at its end; "" at the top
@@ -409,127 +427,59 @@ func depth(t string) int {
 	return d
 }
 
-// settings reads a settings file in the part of TOML 1.0 that settings use: dotted keys, tables, inline tables,
-// strings, booleans and integers. It gives each value as text; an array is kept as its text, its lines included
-// (no setting is one; Strings reads it).
-func settings(b []byte) map[string]string {
+// settings reads a settings file (C04: TOML 1.0, with the reader of TOML): each key, dotted with its tables, and
+// its value as text (text). A file that is no TOML gives no keys and the error.
+func settings(b []byte) (map[string]string, error) {
+	m, err := TOML(b)
 	out := map[string]string{}
-	ls, rows := scan(b), strings.Split(string(b), "\n")
-	for i, l := range ls {
-		if l.key == "" {
-			continue
-		}
-		v := l.value
-		for j, open := i+1, depth(v); open > 0 && j < len(ls) && ls[j].key == "" && !ls[j].header; j++ {
-			v += "\n" + rows[j]
-			open += depth(strings.TrimSpace(rows[j]))
-		}
-		pairs(out, l.table+l.key, v)
+	for k, v := range m {
+		out[k] = text(v)
 	}
-	return out
+	return out, err
 }
 
-// TOML reads a TOML file with the reader of se.toml (C04, C28 use 5: a component manifest is read by it too): each
-// key, dotted with its tables, and its value as text (a string unquoted, an array as written).
-func TOML(b []byte) map[string]string { return settings(b) }
-
-// Strings reads the text of a TOML array of strings, as TOML gives it: ["a", 'b'] over one or more lines, with
-// comments and a comma at the end.
-func Strings(text string) ([]string, error) {
-	var lines []string
-	for _, l := range strings.Split(text, "\n") {
-		lines = append(lines, uncomment(l))
+// TOML reads a TOML file (C04, C28 use 5: se.toml and the component manifests have one reader, a TOML 1.0
+// library): each key, dotted with its tables, and its value as the library gives it (string, int64, float64,
+// bool, a time, an array as []any; an array of tables is one value).
+func TOML(b []byte) (map[string]any, error) {
+	var m map[string]any
+	if _, err := toml.Decode(string(b), &m); err != nil {
+		return nil, err
 	}
-	t := strings.TrimSpace(strings.Join(lines, " "))
-	if !strings.HasPrefix(t, "[") || !strings.HasSuffix(t, "]") {
-		return nil, fmt.Errorf("%q is no array", text)
-	}
-	out := []string{}
-	for _, item := range split(t[1 : len(t)-1]) {
-		item = strings.TrimSpace(item)
-		v := map[string]string{}
-		switch {
-		case item == "":
-			continue
-		case strings.HasPrefix(item, `"`) || strings.HasPrefix(item, "'"):
-			pairs(v, "s", item)
-		}
-		s, ok := v["s"]
-		if !ok {
-			return nil, fmt.Errorf("%q is no string", item)
-		}
-		out = append(out, s)
-	}
+	out := map[string]any{}
+	flatten(out, "", m)
 	return out, nil
 }
 
-// uncomment gives the line without its comment: the text from a # that is in no string.
-func uncomment(l string) string {
-	quote := rune(0)
-	for i, r := range l {
-		switch {
-		case quote != 0:
-			if r == quote && (quote == '\'' || i == 0 || l[i-1] != '\\') {
-				quote = 0
-			}
-		case r == '"' || r == '\'':
-			quote = r
-		case r == '#':
-			return l[:i]
+// flatten puts each value of the table m in out, under its key dotted with prefix.
+func flatten(out map[string]any, prefix string, m map[string]any) {
+	for k, v := range m {
+		if t, ok := v.(map[string]any); ok {
+			flatten(out, prefix+k+".", t)
+		} else {
+			out[prefix+k] = v
 		}
-	}
-	return l
-}
-
-// pairs puts the value text of key in out; an inline table puts each of its keys, under key.
-func pairs(out map[string]string, key, v string) {
-	switch {
-	case strings.HasPrefix(v, "{"):
-		inner := strings.TrimSpace(v[1:])
-		if i := strings.LastIndex(inner, "}"); i >= 0 {
-			inner = inner[:i]
-		}
-		for _, part := range split(inner) {
-			if k, w, ok := strings.Cut(part, "="); ok {
-				pairs(out, key+"."+strings.TrimSpace(k), strings.TrimSpace(w))
-			}
-		}
-	case strings.HasPrefix(v, `"`):
-		if q, err := strconv.QuotedPrefix(v); err == nil {
-			out[key], _ = strconv.Unquote(q)
-		}
-	case strings.HasPrefix(v, "'"):
-		out[key], _, _ = strings.Cut(v[1:], "'")
-	case strings.HasPrefix(v, "["):
-		out[key] = v
-	default:
-		v, _, _ = strings.Cut(v, "#")
-		out[key] = strings.TrimSpace(v)
 	}
 }
 
-// split splits the inside of an inline table at its commas, those in strings and nested values left out.
-func split(t string) []string {
-	var out []string
-	start, d, quote := 0, 0, rune(0)
-	for i, r := range t {
-		switch {
-		case quote != 0:
-			if r == quote && (quote == '\'' || t[i-1] != '\\') {
-				quote = 0
+// text gives a TOML value as a settings layer keeps it: a string as it is, an array as TOML writes it, any other
+// value in Go's form.
+func text(v any) string {
+	switch v := v.(type) {
+	case string:
+		return v
+	case []any:
+		var items []string
+		for _, e := range v {
+			if s, ok := e.(string); ok {
+				items = append(items, strconv.Quote(s))
+			} else {
+				items = append(items, text(e))
 			}
-		case r == '"' || r == '\'':
-			quote = r
-		case r == '[' || r == '{':
-			d++
-		case r == ']' || r == '}':
-			d--
-		case r == ',' && d == 0:
-			out = append(out, t[start:i])
-			start = i + 1
 		}
+		return "[" + strings.Join(items, ", ") + "]"
 	}
-	return append(out, t[start:])
+	return fmt.Sprint(v)
 }
 
 // render writes the keys of a layer as a settings file (C41): the format line, then one dotted key per line.
@@ -551,15 +501,32 @@ func (s Schema) value(key, text string) string {
 	return strconv.Quote(text)
 }
 
-// set gives the settings file b with key set to text, the rest of the file as it is: the key's line changes, or a
-// new line goes at the end of the key's table (the longest table its key starts with), else after the last key
-// at the top. A file with no format line gets one first. ok is false when the key sits in an inline table: then
-// the file is written whole, without its comments and layout.
-func (s Schema) set(b []byte, key, text string) (out []byte, ok bool) {
+// set gives the settings file b with key set to text, the rest of the file as it is (edit); whole is "" then. When
+// SE cannot change one line (the key sits in an inline table, or the line does not give the file the value, as
+// with quoted keys), the file is written whole, without its comments and layout, and whole says why.
+func (s Schema) set(b []byte, key, text string) (out []byte, whole string) {
+	want := keysOf(b)
+	want[key] = text
+	out, inline := s.edit(b, key, text)
+	got, err := settings(out)
+	delete(got, "format")
 	switch {
+	case inline:
+		return s.render(want), key + " sits in an inline table"
+	case err != nil || !maps.Equal(got, want):
+		return s.render(want), "SE cannot change the line of " + key
+	}
+	return out, ""
+}
+
+// edit gives the settings file b with key set to text: the key's line changes, or a new line goes at the end of
+// the key's table (the longest table its key starts with), else after the last key at the top. A file with no
+// format line gets one first. inline is true when the key sits in an inline table.
+func (s Schema) edit(b []byte, key, text string) (out []byte, inline bool) {
+	switch keys, _ := settings(b); {
 	case len(bytes.TrimSpace(b)) == 0:
-		return s.render(map[string]string{key: text}), true
-	case settings(b)["format"] == "":
+		return s.render(map[string]string{key: text}), false
+	case keys["format"] == "":
 		b = append([]byte(fmt.Sprintf("format = %q\n", settingsFormat)), b...)
 	}
 	ls, rows := scan(b), strings.Split(string(b), "\n")
@@ -576,11 +543,9 @@ func (s Schema) set(b []byte, key, text string) (out []byte, ok bool) {
 				comment = " " + strings.TrimSpace(l.value[len(q):])
 			}
 			rows[i] = strings.TrimRight(k, " ") + " = " + s.value(key, text) + comment
-			return []byte(strings.Join(rows, "\n")), true
+			return []byte(strings.Join(rows, "\n")), false
 		case l.key != "" && strings.HasPrefix(key, full+"."):
-			keys := keysOf(b)
-			keys[key] = text
-			return s.render(keys), false
+			return nil, true
 		case l.key != "" && (l.table == "" || strings.HasPrefix(key, l.table)) && len(l.table) >= len(table):
 			at, table = i, l.table
 		case l.header && strings.HasPrefix(key, l.table) && len(l.table) > len(table):
@@ -593,7 +558,24 @@ func (s Schema) set(b []byte, key, text string) (out []byte, ok bool) {
 	}
 	row := strings.TrimPrefix(key, table) + " = " + s.value(key, text)
 	rows = slices.Insert(rows, at+1, row)
-	return []byte(strings.Join(rows, "\n")), true
+	return []byte(strings.Join(rows, "\n")), false
+}
+
+// unset gives the settings file b without key: the key's line goes, the rest of the file stays as it is. A key
+// SE cannot place on one line (an inline table) is dropped from the whole file, written again (render).
+func (s Schema) unset(b []byte, key string) []byte {
+	want := keysOf(b)
+	delete(want, key)
+	ls, rows := scan(b), strings.Split(string(b), "\n")
+	for i, l := range ls {
+		if l.key != "" && l.table+l.key == key {
+			out := []byte(strings.Join(slices.Delete(rows, i, i+1), "\n"))
+			if maps.Equal(keysOf(out), want) {
+				return out
+			}
+		}
+	}
+	return s.render(want)
 }
 
 // ChatSettings lists the chat settings in force that differ from their defaults, as `key=value`, by key. A landing

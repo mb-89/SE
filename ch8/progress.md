@@ -542,3 +542,35 @@
   and `se new` does not change an existing file. tar and unzip extract into a folder: the files inside the archive
   are not read (an archive holding se.toml is not refused). The retro reads versions with `Harness.Version(chat,
   "")`, the project folder only (not the folder of a hook's transcript_path).
+
+## fix-L (wave 5: review w5 findings 1, 2, 3, 4, 5, 7, 8)
+- Built: guard (1): git init's folder and --separate-git-dir, --work-tree, --git-dir, GIT_WORK_TREE, GIT_DIR,
+  config --global (GIT_CONFIG_GLOBAL, else ~/.gitconfig), --system, --file, and --output are targets (git.go);
+  sed's w and W commands and the w flag of s (sedScript); time -o; install -d; `~` after the first `=` and after
+  `:` in a word `NAME=...`, as bash expands it (`dd of=~/x`). Unguarded (allowed, logged): sed -f, sed e, xargs
+  before a program that is not read-only, git apply (not --check, --stat, --cached), git grep -O, tar -I and
+  --to-command, rg --pre, sort --compress-program, wget -e, curl -K. Foreign se new (2): the guard and
+  `state.New` refuse the agent's se new (shell and se mcp) in a foreign repository; the person's still works.
+  Whole folders (3): rm, mv sources, rsync --delete and --remove-source-files, git stash --all, git clean -d -x/-X
+  and shell patterns (`rm *.toml`, `.s*`) that reach se.toml or .se/sessions/ are refused (C04); tar and unzip
+  extraction, wget -r, rsync of a folder's contents and cp -r of `<dir>/.` or -T into the root or .se are
+  unguarded. Links (4): cp -s, -l (and long forms) and rsync --link-dest read as links. TOML (5): se.toml and
+  the manifests are read with github.com/BurntSushi/toml v1.6.0 (`state.TOML`); set still edits one line and
+  writes the file whole when the edit does not give the wanted keys. git -C reads (7): branch, tag, remote,
+  config and stash in their list forms, and the git subcommands that only read (now known). Reset (8):
+  `/se-config reset <key>` removes the key from the chat layer, logged with the hash; the agent's reset is
+  refused like its set.
+- Choices: the library reads TOML 1.1.0 (a superset of 1.0; neither maintained Go library has a 1.0-only mode;
+  it passes toml-test 1.1.0, 897 tests run in a scratch copy). A layer that is no TOML has no keys: show warns
+  "<p> is no TOML 1.0 (<library error>)", set refuses with remedy "fix <p>, or undo the change"; the se-004
+  findings are as before. Reset has no --project form (C33 names no scope for it; a project value changes with
+  set --project). A folder write whose files the guard cannot name is logged, not refused (C29: what the guard
+  cannot read is unguarded); a removal of a folder that holds the settings is refused. The agent's se new <name>
+  in a foreign repository is refused too (a write in the repository); with no repository it is allowed.
+- Counts (pass/fail/skip): memory 176/0/3 -> 176/0/3 (TestCases 0.06 s -> 0.12 s: the library decodes each
+  embedded manifest per run); real 179/0/0 -> 179/0/0. No case changed.
+- Gaps (not changed): process/model.toml keeps its own line reader (C42; not in this item). The files inside an
+  archive are not read. git -c with a command (core.pager, alias) is not read (malice). In a foreign project a git
+  command that writes in the repository (commit, checkout) is still allowed (E6: every write; not in the review).
+- Next worker: the git readers are in checks/git.go; `trees` (removals) and `fills` (unnamed files) in
+  checks/programs.go; `named` and `reaches` match shell patterns against the settings paths.
