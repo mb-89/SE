@@ -164,7 +164,7 @@ func TestRetroRemovesLeftoverBranches(t *testing.T) {
 		_ = g.Checkout("main")
 	}
 	commit("done.md", "done\n") // the work of done reached main
-	_ = g.CheckoutNew("here") // no work of its own, but checked out
+	_ = g.CheckoutNew("here")   // no work of its own, but checked out
 	h := harness.NewFake(nil)
 	h.Chats["c1"] = []string{`{"type":"user","timestamp":"2026-12-08T10:00:00Z"}`}
 	x := sio.IO{Files: tree, Git: g, Harness: h, Env: map[string]string{}, Clock: clock.NewFake(time.Date(2026, 12, 8, 9, 0, 0, 0, time.UTC)),
