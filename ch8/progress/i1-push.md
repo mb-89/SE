@@ -18,7 +18,7 @@
 - Still red: F15.v and F15.vb (their `unchanged` lists lack `.se`, which every run writes: op log, findings,
   results), F15.vb and F15.vg (se-004 for se.toml committed without SE-Setting; i6 removes it, C04 use 6), S5.r3
   and S5.r3b (their `unchanged` lists lack refs/remotes/origin/release, which the push moves; C7.v names both
-  forms), Q9.v (the shell door's chat rewrite, i5), F15.vh (E9 overhaul, i4). The release report ends with
+  forms), Q9.v (the shell door's chat rewrite, i5), F15.vh (se retro stops at "no session log", i4). A release stopped by a failed suite-only test logs suite-only=<ids> (E9 reads it for the overhaul). The release report ends with
   "tested on: <os>" from the OS door; the release branch is prepared before the question, also for a no.
 - Next worker: E9 `learn.RetroDue` still counts `SE-Landing` (i4). Pushes with uncommitted changes (C18 use 4: needs a
   temp worktree in the git port) are not built; uncommitted tracked changes are still refused.

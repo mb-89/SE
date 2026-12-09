@@ -154,9 +154,8 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 	if len(open) > 0 {
 		return cli.Refuse(findingsCause(open), remedies(open)).Log(fmt.Sprintf("findings=%d", len(open)))
 	}
-	if ids := suite.FailedIDs(); len(ids) > 0 {
-		return cli.Refuse(fmt.Sprintf("the release suite failed: %d of %d tests (%s)", len(ids), suite.Selected, brief(ids)),
-			"make them pass on a work branch, se push dev, then se push release")
+	if len(suite.FailedIDs()) > 0 {
+		return refuseFailed(suite)
 	}
 	a := testsel.Tell(cli.Result(""), suite)
 	if note != nil {
@@ -373,13 +372,7 @@ func report(version, kind, branch string, since []sio.Commit, suite testsel.Outc
 	if suite.Selected > 0 {
 		items = append(items, fmt.Sprintf("tests: %d run, %d reused (passed on the same inputs)", suite.Selected-suite.Reused, suite.Reused))
 	}
-	var only []string
-	for _, id := range suite.FailedIDs() {
-		if slices.Contains(suite.SuiteOnly, id) {
-			only = append(only, id)
-		}
-	}
-	if len(only) > 0 { // the next se retro is an overhaul (F25)
+	if only := suiteOnlyFailed(suite); len(only) > 0 { // the next se retro is an overhaul (F25)
 		items = append(items, "suite-only test failed: "+strings.Join(only, ", ")+"; overhaul due: run se retro")
 	}
 	if len(suite.NotRun) > 0 { // only when the person switched se-007 off
@@ -412,4 +405,27 @@ func orNone(items []string, sep string) string {
 		return "none"
 	}
 	return strings.Join(items, sep)
+}
+
+// refuseFailed refuses a release whose suite failed; failed suite-only tests are logged as suite-only=<ids>, so the
+// next se retro is an overhaul (C32 use 5, F25).
+func refuseFailed(suite testsel.Outcome) cli.Answer {
+	ids := suite.FailedIDs()
+	a := cli.Refuse(fmt.Sprintf("the release suite failed: %d of %d tests (%s)", len(ids), suite.Selected, brief(ids)),
+		"make them pass on a work branch, se push dev, then se push release")
+	if only := suiteOnlyFailed(suite); len(only) > 0 {
+		a = a.Log("suite-only=" + strings.Join(only, ","))
+	}
+	return a
+}
+
+// suiteOnlyFailed gives the failed tests that run only in the release suite.
+func suiteOnlyFailed(suite testsel.Outcome) []string {
+	var only []string
+	for _, id := range suite.FailedIDs() {
+		if slices.Contains(suite.SuiteOnly, id) {
+			only = append(only, id)
+		}
+	}
+	return only
 }
