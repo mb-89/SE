@@ -273,6 +273,11 @@ func (rd *reading) line(line string, vars map[string]string, dir string, depth i
 			}
 			relative = append(relative, t)
 		}
+		for _, t := range gitWrites(args) { // the settings check only: git's own changes elsewhere stay allowed
+			if dir != unknownDir && !path.IsAbs(t) {
+				relative = append(relative, path.Join(dir, t))
+			}
+		}
 		if r := settingsWrite(relative); r != nil {
 			rd.refuse = r
 			return false
@@ -693,6 +698,49 @@ func gitSub(args []string) (sub string, rest, configs []string) {
 		}
 	}
 	return "", nil, configs
+}
+
+// gitWrites gives the files a git command writes in the working tree from Git's store (C04 error 3): the paths of
+// git checkout (a lone name too: a branch name is no settings file), git restore (not --staged alone), git rm (not
+// --cached) and git mv. A ref's change of the whole tree (switch, merge, pull, reset) is not a write of SE's
+// settings outside se config (C04: a pull of a committed se.toml is not flagged).
+func gitWrites(args []string) []string {
+	if len(args) == 0 || path.Base(args[0]) != "git" {
+		return nil
+	}
+	sub, rest, _ := gitSub(args[1:])
+	values := map[string]string{"checkout": "bB", "restore": "s", "rm": "", "mv": ""}
+	takes, ok := values[sub]
+	if !ok {
+		return nil
+	}
+	var out []string
+	staged, worktree, cached := false, false, false
+	for i := 0; i < len(rest); i++ {
+		a := rest[i]
+		switch {
+		case a == "--":
+			out = append(out, rest[i+1:]...)
+			i = len(rest)
+		case a == "--staged" || a == "-S":
+			staged = true
+		case a == "--worktree" || a == "-W":
+			worktree = true
+		case a == "--cached":
+			cached = true
+		case a == "--source" || a == "--orphan":
+			i++
+		case len(a) == 2 && a[0] == '-' && strings.ContainsRune(takes, rune(a[1])):
+			i++
+		case strings.HasPrefix(a, "-"):
+		default:
+			out = append(out, a)
+		}
+	}
+	if sub == "restore" && staged && !worktree || sub == "rm" && cached {
+		return nil
+	}
+	return out
 }
 
 // unguarded says why the guard cannot read a simple command, or "" when it can.
