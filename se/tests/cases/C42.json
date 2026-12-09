@@ -136,6 +136,49 @@
   "note": "The project has no process/model.toml. Assumes the model of the installation has step 6.1 as C42 use 1 shows it. Call name E2.step and argument id are assumed, as in C42.u1."
  },
  {
+  "id": "C42.u5",
+  "source": "C42 use 5",
+  "text": "se 6.1  ->  \"up to date\" only when the step's latest checkpoint carries `SE-Inputs: <hash>` equal to the hash of its input names and contents now; a step with no checkpoint, or whose input steps are not done, is never up to date (CR-8)",
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E2"
+  ],
+  "kind": "cli",
+  "wave": 4,
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git checkout -q -b work"
+   },
+   {
+    "file": {
+     "path": "ch6/goals.md",
+     "text": "# Goals\n"
+    }
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "cmd": "se 6.1"
+    },
+    {
+     "cmd": "se 6.1"
+    }
+   ]
+  },
+  "want": {
+   "stdout_not_contains": [
+    "up to date"
+   ]
+  },
+  "status": "ready",
+  "note": "kickoff is not done (no checkpoint), so 6.1 is never up to date, however often it is asked (CR-8 H1; review-w4 finding 3). E4.b2 checks the up-to-date side."
+ },
+ {
   "id": "C42.e1",
   "source": "C42 error 1",
   "text": "A trailer names a step the model does not know -> mapped through `renamed_from`; else a warning finding, and the commit is not counted",

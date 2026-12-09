@@ -130,6 +130,54 @@
   "note": "docs/decisions/ is owned by E3 and by no step; it changed in step 6.1 with ch6/contracts.json, so the checkpoint of 6.1 commits both. The file count shows that both are in the commit. Assumes the process model of the E2 evidence sketch (kickoff, then 6.1 that owns ch6/contracts.json); no contract fixes the real model. A work branch: SE refuses a checkpoint on the default branch (C02 error 4). F4 dropped: the case makes no repository; F5 (state recorded at the end of a step) is what it shows."
  },
  {
+  "id": "C02.u4",
+  "source": "C02 use 4",
+  "text": "se checkpoint --step 6.1  ->  the commit carries `SE-Inputs: <hash>` of the step's inputs (C42) (CR-8)",
+  "level": "contract",
+  "reqs": [
+   "F5"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "cli",
+  "wave": 4,
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git checkout -q -b work"
+   },
+   {
+    "file": {
+     "path": "ch6/goals.md",
+     "text": "# Goals\n"
+    }
+   },
+   {
+    "commit": "kickoff\n\nSE-Step: kickoff\nSE-Version: 7.2.0"
+   },
+   {
+    "file": {
+     "path": "ch6/contracts.json",
+     "text": "{}\n"
+    }
+   }
+  ],
+  "run": {
+   "cmd": "se checkpoint --step 6.1"
+  },
+  "want": {
+   "git_log_contains": [
+    "SE-Step: 6.1",
+    "SE-Inputs: "
+   ]
+  },
+  "status": "ready",
+  "note": "The hash value is not checked; C42.u5 checks that it is compared."
+ },
+ {
   "id": "C02.e1",
   "source": "C02 error 1",
   "text": "Nothing changed -> \"step 6.1 has no output; nothing committed\"",

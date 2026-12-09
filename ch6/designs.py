@@ -90,7 +90,7 @@ D['E5 Delegation'] = dict(depth='thin', why_depth='Wraps the harness subagent fe
 
 D['E6 Checks'] = dict(depth='full', why_depth='The write guard decides what an agent may do; a weak guard found after the build is the biggest risk (R8, Gate 5 point 1).',
   offers=['C05', 'C17', 'C29', 'C30'], uses=['C01', 'C02', 'C04', 'C06', 'C08', 'C13'],
-  owns=['checks/', 'hooks/', 'styles/', '.se/findings.json', 'modules.toml'],
+  owns=['checks/', 'hooks/', 'styles/', '.vale.ini', '.se/findings.json', 'modules.toml'],
   constraints=['Medium: ' + GO + '; one hook adapter per harness dialect', 'Budget: hook per tool call 0.2 s, Vale on a changed file 1 s, trace check 2 s (Q1); checks on a change 1 min (Q2 land)',
                'Bought parts: Vale 3.x, contextgit (DEC6 tripwire: it cannot report what traces to nothing), the harness OS sandboxes', 'Severity per rule: info, warning, error; critical only for SE\'s own failures (F10). Each rule declares its default level; the level in force comes from C04 (story 3.1)'],
   not_done=['Does not land or refuse a landing itself (E8 asks it)', 'Does not keep corrections (E3); it turns them into checks'],
