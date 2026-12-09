@@ -83,6 +83,10 @@ type Run struct {
 	// case folder; {install} is the installed SE (C01), {home} the scratch home
 	File  map[string]any `json:"file"`
 	Steps []Run          `json:"steps"`
+	// Suite and Test: one case of an I/O module's contract suite (suite_test.go): the fake in memory, the real
+	// module in real mode
+	Suite string `json:"suite"`
+	Test  string `json:"test"`
 }
 
 // hasAgent says whether the run or one of its steps is an agent run.
@@ -432,7 +436,7 @@ func report(t *testing.T, mode string, n int, l *tally, red, wrongMode, suiteOn 
 }
 
 // exitKinds are the kinds of run whose exit code a case checks, 0 when its want names none.
-var exitKinds = []string{"cli", "prompt", "hook"}
+var exitKinds = []string{"cli", "prompt", "hook", "suite"}
 
 // defaultExit says whether the case relies on the default exit 0.
 func defaultExit(c Case) bool {
@@ -456,8 +460,10 @@ func cannotFail(c Case, before, after *state, r result, na *int) []string {
 	} else {
 		*na++
 	}
-	if silent(c) {
-		*na++ // the words ask that SE does nothing here: doing nothing is not a wrong answer
+	if silent(c) || c.Kind == "suite" {
+		// the words ask that SE does nothing here: doing nothing is not a wrong answer; a suite case's want is the
+		// suite case's own checks, so only its result (the exit) can be wrong
+		*na++
 	} else if len(check(c, before, before, result{exit: r.exit})) == 0 {
 		out = append(out, "holds when SE does nothing")
 	}
