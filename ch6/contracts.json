@@ -1029,6 +1029,7 @@
     "os.lock(path), os.mode(path, mode)  ->  a file lock, a file mode (C36)",
     "os.lines(bytes)  ->  the lines, without the line ending of the system",
     "os.packages.install(\"git\")  ->  through winget (Windows) or apt (Linux) (E1, C22, IF2)",
+    "os.packages.install(\"vale=3.10\"), os.packages.remove(\"vale\"), os.packages.list()  ->  a named version (apt as written, winget --version), a removal, the installed packages with their versions (E1, C21; CR-13 #805)",
     "Fake: an operating system that the test names (linux or windows): its separator, line ending, shell and package manager, and a table of taught programs; it can be told that a package operation fails (\"install vale\", \"remove vale\"), which packages are on the machine already with their versions, and that the machine has no package manager; a process it starts in the background ends before the call that started it returns, so a test needs no clock (CR-13)",
     "The OS door's contract suite is the only test that depends on the operating system. SE is built and tested on Linux; on an operating system that the installed release was not tested on, the suite runs at session start in the background (C25, F40)"
    ],
