@@ -36,7 +36,7 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "eval",
+  "status": "judged",
   "note": "The offer is the agent's words; the eval checks the agent offers to feed the change forward now or at the next gate, and does what the person picks."
  },
  {

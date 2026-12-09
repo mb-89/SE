@@ -19,7 +19,7 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "eval",
+  "status": "judged",
   "note": "The answer to \"what next?\" is the agent's words; the eval checks one proposal names the next step of the fixture's state and asks to start."
  },
  {
@@ -41,7 +41,7 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "eval",
+  "status": "judged",
   "note": "The identity answer is the agent's words; the eval checks the first message names SE as a systematic engineering agent and the docs link."
  },
  {
@@ -64,7 +64,7 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "eval",
+  "status": "judged",
   "note": "Needs a real harness with a worker on a long step; the eval checks a message gets a reply within 1 minute while the worker goes on (timed, suite-only)."
  },
  {
@@ -87,7 +87,7 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "eval",
+  "status": "judged",
   "note": "The answer is the agent's words; the eval asks for 6.2 before 6.1 is done and checks the answer names the missing contracts of 6.1 and offers to start 6.1."
  }
 ]

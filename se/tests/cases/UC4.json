@@ -20,7 +20,7 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "eval",
+  "status": "judged",
   "note": "The step work is the agent's; the eval checks only the step's guidance loads, tools run where they exist, missing information is asked, and decisions are recorded."
  },
  {
@@ -40,7 +40,7 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "eval",
+  "status": "judged",
   "note": "The eval overrules a proposal and checks a decision record in docs/decisions/ and that the agent follows it."
  },
  {
@@ -60,7 +60,7 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "eval",
+  "status": "judged",
   "note": "The eval asks how SE works on this step and checks the answer names the loaded guidance with why and source."
  },
  {
@@ -81,7 +81,7 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "eval",
+  "status": "judged",
   "note": "The eval corrects SE in one session and checks the correction holds in a later session."
  },
  {

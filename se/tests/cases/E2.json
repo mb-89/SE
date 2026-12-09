@@ -58,7 +58,7 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "eval",
+  "status": "judged",
   "note": "The proposal is the agent's words; the eval checks one proposal on a project with open work, and \"done\" on a project with every step done."
  },
  {
@@ -525,7 +525,7 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "eval",
+  "status": "judged",
   "note": "The agent must see that an idea belongs to an earlier chapter; the eval checks the change request is kept, the current step goes on, and the next proposal offers to feed it forward."
  },
  {

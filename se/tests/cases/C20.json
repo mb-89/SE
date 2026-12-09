@@ -20,7 +20,7 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "eval",
+  "status": "judged",
   "note": "A real harness worker does the order (a model's work); the eval checks the worker runs in its own worktree on its own branch, and reports progress at least once a minute where the harness allows it (Q15)."
  },
  {
@@ -41,7 +41,7 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "eval",
+  "status": "judged",
   "note": "The work result comes from a real worker (a model's work); the eval checks the answer is done with the changed files, or blocked with one question."
  },
  {

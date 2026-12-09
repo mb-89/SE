@@ -1,7 +1,7 @@
 {
  "cases": [
   {
-   "id": "_smoke.eval",
+   "id": "_smoke.judged",
    "passed": true,
    "pass": "all",
    "criteria_passed": 2,
@@ -14,10 +14,10 @@
     {
      "criterion": "The output says how to get the usage of one tool.",
      "verdict": "pass",
-     "reason": "The usage line says 'se \u003ctool\u003e --help gives the tool's usage'."
+     "reason": "The usage line states 'se \u003ctool\u003e --help gives the tool's usage'."
     }
    ]
   }
  ],
- "run": "2026-12-09T19:24:57Z"
+ "run": "2026-12-09T19:27:42Z"
 }

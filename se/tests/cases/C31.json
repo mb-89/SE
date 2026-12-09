@@ -75,7 +75,7 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "eval",
+  "status": "judged",
   "note": "Building the accepted tool is the agent's work through the normal steps; the eval checks a proposal file in docs/retros/, the new project component, and that nothing is sent to SE's repository."
  },
  {
