@@ -2,6 +2,7 @@ package land
 
 import (
 	"bytes"
+	"path"
 	"strings"
 	"testing"
 	"time"
@@ -43,8 +44,13 @@ func releaseWorld(t *testing.T) (sio.IO, *files.Fake, *git.Fake, *programs.Fake)
 // commit commits a file with the message, as a push to dev brings it.
 func commit(t *testing.T, tree *files.Fake, g *git.Fake, p, msg string) {
 	t.Helper()
-	_ = tree.Seed(p, []byte(msg+"\n"))
-	if _, err := g.Commit(msg, nil, []string{p}); err != nil {
+	text, paths := msg+"\n", []string{p}
+	if path.Ext(p) == ".rs" || path.Ext(p) == ".go" || path.Ext(p) == ".rb" { // traces to a module: no trc-001
+		text, paths = "// traces: app\n"+text, append(paths, "modules.toml")
+		_ = tree.Seed("modules.toml", []byte("format = \"modules/1\"\n\n[[module]]\nname = \"app\"\nfolder = \"app\"\n"))
+	}
+	_ = tree.Seed(p, []byte(text))
+	if _, err := g.Commit(msg, nil, paths); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -117,7 +123,7 @@ func TestReleaseOpenWarning(t *testing.T) {
 func TestReleaseChecksWithProjectSettings(t *testing.T) {
 	x, tree, g, _ := releaseWorld(t)
 	_ = tree.Seed(".se/sessions/c1.toml", []byte("rule.des-004.on = false\n"))
-	x.Env["SE_CHAT_ID"] = "c1"
+	x.Env["SE_CHAT"] = "c1"
 	commit(t, tree, g, "ch6/contracts.json", "x")
 	_ = tree.Seed("ch6/contracts.json", []byte(noUsers))
 	if _, err := g.Commit("contracts", nil, []string{"ch6/contracts.json"}); err != nil {
@@ -281,7 +287,7 @@ func TestReleaseIgnoresTheChat(t *testing.T) {
 		if a := state.Typed(x, schema(), sio.Event{Name: "se-config", Chat: "c1", Args: "set " + set}); a.Kind != cli.Done {
 			t.Fatalf("%s: %+v", set, a)
 		}
-		x.Env["SE_CHAT_ID"] = "c1"
+		x.Env["SE_CHAT"] = "c1"
 		commit(t, tree, g, "x.rb", "feat: x")
 		a, out := release(x, "y\n")
 		if a.Kind != cli.Refusal || strings.Contains(out, "Push and tag?") || !strings.Contains(a.Note.Cause, "se-007 warning in x.rb") {

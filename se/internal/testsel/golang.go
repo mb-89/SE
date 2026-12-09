@@ -10,16 +10,15 @@ import (
 	"io"
 	"maps"
 	"path"
+	"regexp"
 	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
 
+	"se/internal/checks"
 	sio "se/internal/io"
 )
-
-// suiteOnly is the first line of a test file whose tests run only in the release suite (Q2).
-const suiteOnly = "// se: suite-only"
 
 // goPackage is one package as `go list -json` gives it.
 type goPackage struct {
@@ -64,7 +63,7 @@ func goModules(x sio.IO, s selection) []string {
 
 // goTests is the Go adapter (C19 standard: `go test` with `go list -deps`): a package's tests are affected when a
 // changed Go file is in a package its test binary builds from (the module's go.mod or go.sum changed: every
-// package of the module). It runs the affected packages of each module of the repository with `go test -json`, in
+// package of the module). It runs the selected tests of each module of the repository with `go test -json`, in
 // the module's folder, and keeps per test the hash of the files it builds from.
 func goTests(x sio.IO, s selection) (ran, error) {
 	var out ran
@@ -74,14 +73,31 @@ func goTests(x sio.IO, s selection) (ran, error) {
 			return ran{}, err
 		}
 		out.total += r.total
-		out.tests = append(out.tests, r.tests...)
 		out.reused += r.reused
 		out.suiteOnly = append(out.suiteOnly, r.suiteOnly...)
+		out.tests = append(out.tests, r.tests...)
 	}
 	return out, nil
 }
 
-// goModuleTests is goTests for the module in the folder m.
+// goTest is one test function: its package, name, file and line, and whether its file is suite-only (C6).
+type goTest struct {
+	pkg, name, file string
+	line            int
+	suiteOnly       bool
+}
+
+// goPkg is a package with tests: its import path, the packages its test binary builds from (itself first) and its
+// tests.
+type goPkg struct {
+	ip    string
+	deps  []string
+	tests []goTest
+}
+
+// goModuleTests is goTests for the module in the folder m. The packages of a module's contract suite (modules.toml)
+// run first: a user of the module builds from its suite's result in place of its code (F29: a change that keeps
+// the suite's result leaves the users closed).
 func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
 	r, err := x.Programs.Run("go", inModule(m, goListArgs()), "")
 	if err != nil {
@@ -115,21 +131,28 @@ func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
 		b := path.Base(c)
 		return (b == "go.mod" || b == "go.sum") && path.Dir(c) == m
 	})
+	modules, _ := checks.Modules(x.Files)
+	var ioSuites []string
+	for _, md := range modules {
+		if md.IO {
+			ioSuites = append(ioSuites, md.Suite)
+		}
+	}
 	var out ran
-	var run, skip []string
-	names := map[string][]string{}
-	inputs := map[string]string{}
+	var todo []goPkg
 	for _, ip := range slices.Sorted(maps.Keys(plain)) {
 		p := plain[ip]
-		tests, suite, err := goTestNames(x, dirs[ip], slices.Concat(p.TestGoFiles, p.XTestGoFiles))
+		tests, err := goTestNames(x, ip, dirs[ip], slices.Concat(p.TestGoFiles, p.XTestGoFiles))
 		if err != nil {
 			return ran{}, err
 		}
-		for _, n := range suite {
-			out.suiteOnly = append(out.suiteOnly, ip+"."+n)
+		for _, t := range tests {
+			if t.suiteOnly {
+				out.suiteOnly = append(out.suiteOnly, t.file+"::"+t.name)
+			}
 		}
-		if !s.all { // a suite-only test runs only in the release suite
-			tests = slices.DeleteFunc(tests, func(n string) bool { return slices.Contains(suite, n) })
+		if s.work {
+			tests = slices.DeleteFunc(tests, func(t goTest) bool { return t.suiteOnly })
 		}
 		if len(tests) == 0 {
 			continue
@@ -147,78 +170,166 @@ func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
 		}) {
 			continue
 		}
-		if inputs[ip], err = goInputs(x, m, plain, dirs, deps); err != nil {
+		todo = append(todo, goPkg{ip, deps, tests})
+	}
+	suiteOK := map[string]bool{} // module name -> its suite passed with its inputs now (absent: not known)
+	for len(todo) > 0 {
+		group := slices.Clone(goReady(todo, modules, dirs)) // DeleteFunc below clears what it removes
+		todo = slices.DeleteFunc(todo, func(g goPkg) bool {
+			return slices.ContainsFunc(group, func(r goPkg) bool { return r.ip == g.ip })
+		})
+		var sel []goTest
+		inputs := map[string]string{}
+		for _, g := range group {
+			if inputs[g.ip], err = goInputs(x, m, plain, dirs, g.deps, modules, suiteOK); err != nil {
+				return ran{}, err
+			}
+			for _, t := range g.tests {
+				pass := Result{ID: t.file + "::" + t.name, Result: "pass", Inputs: inputs[g.ip]}
+				switch {
+				case !s.passed[pass]:
+					sel = append(sel, t)
+				case s.reuse:
+					out.tests, out.reused = append(out.tests, pass), out.reused+1
+				case !s.fresh:
+					sel = append(sel, t)
+				}
+			}
+		}
+		results, err := goRun(x, s, m, sel, ioSuites)
+		if err != nil {
 			return ran{}, err
 		}
-		if !slices.ContainsFunc(tests, func(n string) bool { return !s.passed[Result{ip + "." + n, "pass", inputs[ip]}] }) {
-			for _, n := range tests { // every test of the package passed before on the same inputs
-				out.tests = append(out.tests, Result{ID: ip + "." + n, Result: "pass", Inputs: inputs[ip]})
-			}
-			out.reused += len(tests)
-			continue
-		}
-		run, names[ip] = append(run, ip), tests
-		if !s.all {
-			skip = append(skip, suite...)
-		}
-	}
-	if len(run) == 0 {
-		return out, nil
-	}
-	args := []string{"test", "-json", "-count=1"}
-	if len(skip) > 0 {
-		slices.Sort(skip)
-		args = append(args, "-skip", "^("+strings.Join(slices.Compact(skip), "|")+")$")
-	}
-	r, err = x.Programs.Run("go", inModule(m, append(args, run...)), "")
-	if err != nil {
-		return ran{}, err
-	}
-	results := goResults(r.Stdout)
-	for _, ip := range run {
-		for _, n := range names[ip] {
-			res := results[ip+"."+n]
+		for _, t := range sel {
+			res := results[t.pkg+"."+t.name]
 			if res == "" {
-				res = results[ip] // the package did not build, or stopped: its result stands for each test
+				res = results[t.pkg] // the package did not build, or stopped: its result stands for each test
 			}
 			if res == "" {
 				res = "fail"
 			}
-			out.tests = append(out.tests, Result{ID: ip + "." + n, Result: res, Inputs: inputs[ip]})
+			out.tests = append(out.tests, Result{ID: t.file + "::" + t.name, Result: strings.TrimPrefix(res, "flaky-"),
+				Flaky: res == "flaky-fail", Inputs: inputs[t.pkg], line: t.line})
+		}
+		for _, md := range modules {
+			if slices.ContainsFunc(group, func(g goPkg) bool {
+				return slices.ContainsFunc(g.tests, func(t goTest) bool { return t.file == md.Suite })
+			}) {
+				suiteOK[md.Name] = !slices.ContainsFunc(out.tests, func(r Result) bool {
+					return strings.HasPrefix(r.ID, md.Suite+"::") && r.Result != "pass"
+				})
+			}
 		}
 	}
 	return out, nil
 }
 
-// goTestNames gives the test functions of a package's test files in the folder dir: `func TestXxx(t *testing.T)`;
-// suite names those of a file whose first line is "// se: suite-only" (they run only in the release suite, Q2).
-func goTestNames(x sio.IO, dir string, files []string) (names, suite []string, err error) {
+// goReady gives the packages of todo whose test binaries build from no package of another module whose suite is
+// still to run: a user runs after the suites it builds from (F29). With none ready (a loop), all of todo.
+func goReady(todo []goPkg, modules []checks.Module, dirs map[string]string) []goPkg {
+	pending := func(md checks.Module) bool {
+		return slices.ContainsFunc(todo, func(g goPkg) bool {
+			return slices.ContainsFunc(g.tests, func(t goTest) bool { return t.file == md.Suite })
+		})
+	}
+	var out []goPkg
+	for _, g := range todo {
+		own, _ := checks.ModuleOf(modules, dirs[g.ip]+"/")
+		if !slices.ContainsFunc(g.deps[1:], func(d string) bool {
+			md, ok := checks.ModuleOf(modules, dirs[d]+"/")
+			return ok && md.Name != own.Name && pending(md)
+		}) {
+			out = append(out, g)
+		}
+	}
+	if len(out) == 0 {
+		return todo
+	}
+	return out
+}
+
+// goRun runs the tests with `go test -json` in the module folder m and gives the result of each ("<import
+// path>.<test>") and of each package. The suites of the I/O modules (ioSuites) reach git and the network; every
+// other test runs sealed (C9). Work runs (C6) run each test twice, so a flaky test shows (F27). In s.dry nothing
+// runs: each test is "pending".
+func goRun(x sio.IO, s selection, m string, tests []goTest, ioSuites []string) (map[string]string, error) {
+	out := map[string]string{}
+	if s.dry {
+		for _, t := range tests {
+			out[t.pkg+"."+t.name] = "pending"
+		}
+		return out, nil
+	}
+	reach, sealed := []goTest{}, []goTest{}
+	for _, t := range tests {
+		if slices.Contains(ioSuites, t.file) {
+			reach = append(reach, t)
+		} else {
+			sealed = append(sealed, t)
+		}
+	}
+	both := len(reach) > 0 && len(sealed) > 0
+	for _, part := range []struct {
+		tests []goTest
+		run   func(name string, args []string, stdin string) (sio.Result, error)
+	}{{reach, x.Programs.Run}, {sealed, x.Programs.Sealed}} {
+		if len(part.tests) == 0 {
+			continue
+		}
+		var pkgs, names []string
+		for _, t := range part.tests {
+			if !slices.Contains(pkgs, t.pkg) {
+				pkgs = append(pkgs, t.pkg)
+			}
+			if !slices.Contains(names, t.name) {
+				names = append(names, t.name)
+			}
+		}
+		args := []string{"test", "-json", "-count=1"}
+		if s.work {
+			args[2] = "-count=2"
+		}
+		if s.work || both {
+			args = append(args, "-run", "^("+strings.Join(names, "|")+")$")
+		}
+		r, err := part.run("go", inModule(m, append(args, pkgs...)), "")
+		if err != nil {
+			return nil, err
+		}
+		maps.Copy(out, goResults(r.Stdout))
+	}
+	return out, nil
+}
+
+// goTestNames gives the test functions of a package's test files in the folder dir: `func TestXxx(t *testing.T)`.
+// A file with the line `se: suite-only` holds suite-only tests (C6).
+func goTestNames(x sio.IO, pkg, dir string, files []string) ([]goTest, error) {
+	var out []goTest
 	fset := token.NewFileSet()
 	for _, f := range files {
 		p := path.Join(dir, f)
 		b, err := x.Files.Read(p)
 		if err != nil {
-			return nil, nil, err
+			return nil, err
 		}
 		file, err := parser.ParseFile(fset, p, b, parser.SkipObjectResolution)
 		if err != nil {
-			return nil, nil, err
+			return nil, err
 		}
-		only := strings.HasPrefix(string(b), suiteOnly+"\n") || strings.HasPrefix(string(b), suiteOnly+"\r\n")
+		only := suiteOnly.Match(b)
 		for _, d := range file.Decls {
 			fn, ok := d.(*ast.FuncDecl)
 			if ok && fn.Recv == nil && isTestName(fn.Name.Name) && len(fn.Type.Params.List) == 1 {
-				names = append(names, fn.Name.Name)
-				if only {
-					suite = append(suite, fn.Name.Name)
-				}
+				out = append(out, goTest{pkg, fn.Name.Name, p, fset.Position(fn.Pos()).Line, only})
 			}
 		}
 	}
-	slices.Sort(names)
-	slices.Sort(suite)
-	return names, suite, nil
+	slices.SortFunc(out, func(a, b goTest) int { return strings.Compare(a.name, b.name) })
+	return out, nil
 }
+
+// suiteOnly is the line that marks a test file suite-only (C6).
+var suiteOnly = regexp.MustCompile(`(?m)^\s*(//|#)\s*se: suite-only\s*$`)
 
 // isTestName: Test, or Test and a name that does not start with a lower-case letter (the `go test` rule).
 func isTestName(n string) bool {
@@ -231,13 +342,19 @@ func isTestName(n string) bool {
 }
 
 // goInputs is the hash of the files a test binary builds from: the Go files of the module's packages deps, the
-// test files of the package under test (the first), and go.mod and go.sum of the module in the folder m.
-func goInputs(x sio.IO, m string, plain map[string]goPackage, dirs map[string]string, deps []string) (string, error) {
+// test files of the package under test (the first), and go.mod and go.sum of the module in the folder m. A
+// package of another module of modules.toml whose suite passed counts as that suite's file (F29).
+func goInputs(x sio.IO, m string, plain map[string]goPackage, dirs map[string]string, deps []string,
+	modules []checks.Module, suiteOK map[string]bool) (string, error) {
 	files := []string{path.Join(m, "go.mod"), path.Join(m, "go.sum")}
+	own, _ := checks.ModuleOf(modules, dirs[deps[0]]+"/")
 	for i, d := range deps {
 		names := plain[d].GoFiles
 		if i == 0 {
 			names = slices.Concat(names, plain[d].TestGoFiles, plain[d].XTestGoFiles)
+		} else if md, ok := checks.ModuleOf(modules, dirs[d]+"/"); ok && md.Name != own.Name && suiteOK[md.Name] {
+			files = append(files, md.Suite)
+			continue
 		}
 		for _, n := range names {
 			files = append(files, path.Join(dirs[d], n))
@@ -256,7 +373,8 @@ func goInputs(x sio.IO, m string, plain map[string]goPackage, dirs map[string]st
 }
 
 // goResults reads `go test -json`, one event a line: the result of each top-level test ("<import path>.<test>")
-// and of each package ("<import path>"): pass, fail or skip. A line that is not an event is left out.
+// and of each package ("<import path>"): pass, fail or skip; "flaky-fail" for a test that passed in one run and
+// failed in another. A line that is not an event is left out.
 func goResults(stdout string) map[string]string {
 	out := map[string]string{}
 	for _, l := range strings.Split(stdout, "\n") {
@@ -269,7 +387,12 @@ func goResults(stdout string) map[string]string {
 		if e.Test != "" {
 			id += "." + e.Test
 		}
-		out[id] = e.Action
+		switch was := out[id]; {
+		case was == "pass" && e.Action == "fail" || was == "fail" && e.Action == "pass" || was == "flaky-fail":
+			out[id] = "flaky-fail"
+		case was != "fail":
+			out[id] = e.Action
+		}
 	}
 	return out
 }

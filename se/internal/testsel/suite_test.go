@@ -47,12 +47,12 @@ func TestSuiteOnly(t *testing.T) {
 		return sio.Result{Exit: 1, Stdout: `{"Action":"fail","Package":"m/a","Test":"TestA"}` + "\n" + `{"Action":"pass","Package":"m/b"}` + "\n"}
 	})
 	o, err := Select(x, "HEAD", []string{"a/a.go", "c/c.go"}, "t1")
-	if err != nil || o.Selected != 1 || runs[0] != "test -json -count=1 m/b" {
+	if err != nil || o.Selected != 1 || runs[0] != "test -json -count=2 -run ^(TestB)$ m/b" {
 		t.Fatalf("select: %+v %v %q", o, err, runs)
 	}
 	files, _ := x.Git.Files("HEAD")
 	o, err = All(x, files, "t2")
-	if err != nil || len(o.SuiteOnly) != 1 || o.SuiteOnly[0] != "m/a.TestA" || o.FailedIDs()[0] != "m/a.TestA" {
+	if err != nil || len(o.SuiteOnly) != 1 || o.SuiteOnly[0] != "a/a_test.go::TestA" || o.FailedIDs()[0] != "a/a_test.go::TestA" {
 		t.Fatalf("all: %+v %v", o, err)
 	}
 }

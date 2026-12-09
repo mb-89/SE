@@ -41,7 +41,7 @@ func commands() map[string]command {
 		"raid": func(x sio.IO, args []string, _ cli.Term) cli.Answer {
 			return learn.Raid(x, args, foreign(x))
 		},
-		"trace":       nil,
+		"trace":       func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Trace(x, args) },
 		"version":     nil,
 		"retro":       retro,
 		"step":        func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.StepCmd(x, args) },
@@ -89,7 +89,7 @@ func foreign(x sio.IO) string {
 
 // schema is the key schema (C04): each element declares the settings it reads, with their defaults.
 func schema() state.Schema {
-	return state.NewSchema(checks.Settings(), delegate.Settings(), learn.Settings(), land.Settings())
+	return state.NewSchema(checks.Settings(), delegate.Settings(), learn.Settings(), land.Settings(), testsel.Settings())
 }
 
 // calls are the calls the elements offer each other (package api), built here once for a run. A call that reads
@@ -106,6 +106,7 @@ func calls() sio.Calls {
 		"E4.replaced":     replacedCall,
 		"E5.delegate":     delegate.DelegateCall,
 		"E7.results_for":  testsel.ResultsCall,
+		"E7.io_stale":     testsel.IOStaleCall,
 		"E7.os_suite":     testsel.OSSuiteCall,
 		"E9.logged":       learn.LoggedCall,
 		"E9.log": func(x sio.IO, args json.RawMessage) (any, error) {
@@ -402,7 +403,7 @@ func answer(x sio.IO, ev sio.Event) cli.Answer {
 	case ev.Kind == "pre-tool":
 		return checks.Guard(x, ev)
 	case ev.Kind == "post-tool":
-		return checks.After(x, ev)
+		return checks.After(x, ev, testsel.AfterChange)
 	case ev.Kind == "agent-end" && state.Mode(x) == "SE":
 		st, _ := state.ReadStatus(x)
 		return learn.StepLog(x, ev, strings.Join(st.Open, ","))

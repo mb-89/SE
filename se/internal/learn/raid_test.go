@@ -44,7 +44,7 @@ func TestRaid(t *testing.T) {
 	if a := add("issue", "an issue"); a.Result != "I1 added" {
 		t.Errorf("%+v", a)
 	}
-	x.Env["SE_CHAT_ID"] = "c1"
+	x.Env["SE_CHAT"] = "c1"
 	if a := add("risk", "Big", "--p", "2", "--i", "5", "--tripwire", "x"); a.Result != "R2 added" {
 		t.Errorf("%+v", a)
 	}
