@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Chapter 8 bootstrap build tool (8.2 step 5: until SE lands its own items). Throw-away: `se land` replaces it.
 
-An item is the ready cases of one source (contract or element) in one wave. Its state comes only from the tests:
+An item is a feature group of ready cases (ch8/items.json). Its state comes only from the tests:
 an item is done when its cases pass in memory on the default branch. Nothing else keeps a state.
 
 Usage:
   build.py status [--wave N]   per item: ready cases and how many pass on this tree; the next item to build
-  build.py brief ITEM          the worker's brief for ITEM (e.g. w1-C04): cases, design, contracts, paths it may write
+  build.py brief ITEM          the worker's brief for ITEM (e.g. i1-push): cases, design, contracts, paths it may write
   build.py land BRANCH         8.2: fetch the remote's default branch, merge it into BRANCH in a temporary tree, check it,
                                and move the default branch only when every check passes; then push (refused if
                                another worker landed first: run it again)
@@ -32,7 +32,7 @@ def cases(root=ROOT):
     out = []
     for f in sorted(glob.glob(os.path.join(root, 'se/tests/cases/*.json'))):
         for c in json.load(open(f)):
-            if c.get('status') == 'ready': out.append(c)
+            if c.get('status') == 'ready': out.append({**c, '_file': os.path.basename(f)[:-5]})
     return out
 
 def results(root=ROOT):
@@ -40,7 +40,7 @@ def results(root=ROOT):
     res = run(root, '')
     ro = [c for c in cases(root) if c.get('real_only')]
     if ro:
-        srcs = ','.join(sorted({c['id'].split('.')[0] for c in ro}))
+        srcs = ','.join(sorted({c['_file'] for c in ro}))
         real = run(root, f'SE_MODE=real SE_CASES={srcs} ')
         res.update({c['id']: real.get(c['id'], False) for c in ro})
     return res
@@ -58,9 +58,10 @@ def run(root, env):
     return res
 
 def items(cs):
-    it = defaultdict(list)
-    for c in cs: it[f"w{c.get('wave', 0)}-{c['id'].split('.')[0]}"].append(c)
-    return dict(sorted(it.items(), key=lambda kv: (int(kv[0][1:].split('-')[0]), kv[0])))
+    """The items of this round: ch8/items.json (feature groups of cases, CR-14)."""
+    by = {c['id']: c for c in cs}
+    spec = json.load(open(os.path.join(ROOT, 'ch8/items.json')))
+    return {k: [by[i] for i in v['cases'] if i in by] for k, v in spec.items()}
 
 def owner(src):
     C = json.load(open(os.path.join(ROOT, 'ch6/contracts.json')))['contracts']
@@ -78,18 +79,17 @@ def status(wave=None):
     print('next:', nxt or 'none')
 
 def brief(name):
+    spec = json.load(open(os.path.join(ROOT, 'ch8/items.json')))[name]
     cl = items(cases())[name]
-    src = name.split('-', 1)[1]; el = owner(src)
     D = json.load(open(os.path.join(ROOT, 'ch6/designs.json')))['designs']
-    dk = next((k for k in D if k.split()[0] == el), None)
-    print(f'# Item {name}\n\nCases (se/tests/cases/{src}.json): ' + ', '.join(c['id'] for c in cl))
-    if el: print(f'Element: {dk}; design page ch6/pages/{el}.html; data ch6/designs.json["{dk}"]')
-    else: print(f'Use case {src}: no single element; ch6/pages/ of the elements below')
-    if dk: print('Contracts it offers:', ', '.join(D[dk]['offers']), '; uses:', ', '.join(D[dk]['uses']))
-    need = sorted({e for c in cl for e in c.get('needs', [])} | ({el} if el else set()), key=lambda e: int(e[1:]))
-    print('Elements its cases cross:', ', '.join(need))
-    print('Paths it may write:', ', '.join(p for e in need for p in PKG.get(e, [])) + ' (the packages of those elements; se/internal/app/ wires the commands)')
-    print(f'Run its tests: cd se && SE_CASES={src} go test ./tests/ -run TestCases -count=1')
+    print(f"# Item {name}: {spec['title']}\n\nCases: " + ', '.join(c['id'] for c in cl))
+    need = sorted(set(spec['elements']) | {e for c in cl for e in c.get('needs', [])}, key=lambda e: int(e[1:]))
+    print('Elements its cases cross:', ', '.join(next((k for k in D if k.split()[0] == e), e) for e in need))
+    print('Main elements (where the work is):', ', '.join(spec['elements']))
+    print('Paths it may write:', ', '.join(p for e in need for p in PKG.get(e, [])))
+    files = ','.join(sorted({c['_file'] for c in cl}))
+    ids = '|'.join(re.escape(c['id']) for c in cl)
+    print(f"Run its cases: cd se && SE_CASES={files} go test ./tests/ -run 'TestCases/({ids})$' -count=1 -v")
     print('Never change: ' + ', '.join(FIXED))
 
 def land(branch):
