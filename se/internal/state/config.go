@@ -42,10 +42,10 @@ func Typed(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 // Changes says whether the verb of `se config` changes a setting: only the person does that (C04).
 func Changes(verb string) bool { return verb == "set" || verb == "reset" }
 
-// PersonOnly is the refusal of `se config set` or `reset` from a tool call (C04): the command for the person to
-// type. args start with the verb.
+// PersonOnly is the refusal of `se config set` or `reset` from a tool call (C04 error 2): the remedy is the command
+// for the person to type. args start with the verb.
 func PersonOnly(args []string) (cause, remedy string) {
-	return "only the person changes settings: type /se-config " + cli.Join(args), "tell the person the command"
+	return "only the person changes settings: type /se-config " + cli.Join(args), "/se-config " + cli.Join(args)
 }
 
 // config runs `set`, `reset` or `show` for the chat; source and op name it in the op log (C06).
@@ -116,14 +116,15 @@ func set(x sio.IO, schema Schema, chat, source, op string, args []string) cli.An
 	if project {
 		scope, p, done = "project", projectFile, "set for the project; committed"
 	}
-	l, base, warn, refused := layerFor(x, scope, p, key)
+	l, refused := layerFor(x, schema, scope, chat)
 	if refused != nil {
 		return *refused
 	}
-	data, whole := schema.set(base, key, text)
-	if len(warn) == 0 && bytes.Equal(data, l.data) {
+	data, whole := schema.set(l.data, key, text)
+	if bytes.Equal(data, l.data) {
 		return cli.Result("already set; nothing changed")
 	}
+	var warn []cli.Note
 	if whole != "" {
 		warn = append(warn, cli.Note{Cause: p + " was written whole: " + whole + ", so its comments and layout are gone",
 			Remedy: "write the keys of " + p + " as dotted keys, then set them again"})
@@ -151,21 +152,24 @@ func reset(x sio.IO, schema Schema, chat, source, op string, args []string) cli.
 	case p == "":
 		return cli.Refuse("no chat to reset it for", "/se-config set "+key+" <value> --project --reason \"why\"")
 	}
-	_, base, warn, refused := layerFor(x, "chat", p, key)
+	l, refused := layerFor(x, schema, "chat", chat)
 	if refused != nil {
 		return *refused
 	}
-	if _, ok := keysOf(base)[key]; !ok && len(warn) == 0 {
+	if _, ok := keysOf(l.data)[key]; !ok {
 		return cli.Result(key + " is not set for this chat; nothing changed")
 	}
-	return store(x, p, schema.unset(base, key), nil, "", source, op, "reset for this chat", warn)
+	return store(x, p, schema.unset(l.data, key), nil, "", source, op, "reset for this chat", nil)
 }
 
-// layerFor reads the layer at p for a change of key: the layer, and the bytes the change starts from. A layer
-// changed outside se config starts again (C04 error 6), and the note names the dropped change. A layer SE cannot
-// read gives the answer to return.
-func layerFor(x sio.IO, scope, p, key string) (layer, []byte, []cli.Note, *cli.Answer) {
-	l, err := read(x, scope, p)
+// layerFor reads the layer of the scope for a change (the chat layer: of the chat). A layer SE cannot read gives
+// the answer to return.
+func layerFor(x sio.IO, schema Schema, scope, chat string) (layer, *cli.Answer) {
+	l, err := read(x, scope, projectFile)
+	if scope == "chat" {
+		l, err = chatLayer(x, schema, chat)
+	}
+	p := l.path
 	var nw Newer
 	var nt notTOML
 	var a cli.Answer
@@ -174,19 +178,15 @@ func layerFor(x sio.IO, scope, p, key string) (layer, []byte, []cli.Note, *cli.A
 		a = cli.Refuse(nw.Refusal())
 	case errors.As(err, &nt):
 		a = cli.Refuse(nt.Refusal())
-	case errors.As(err, new(outside)):
-		base, n := restart(x, scope, p, l.data, key)
-		return l, base, []cli.Note{n}, nil
 	case err != nil:
 		a = cli.Fail("cannot read "+p+" ("+err.Error()+")", "type the command again")
 	default:
-		return l, l.data, nil, nil
+		return l, nil
 	}
-	return l, nil, nil, &a
+	return l, &a
 }
 
-// store writes the layer p with data and logs the write with the file's hash (C04, C06): once logged, the layer
-// is used again. With trailers it commits p alone (a project setting); done names what changed.
+// store writes the layer p with data and logs the write with the file's hash (C04, C06). With trailers it commits p alone (a project setting); done names what changed.
 func store(x sio.IO, p string, data []byte, trailers sio.Trailers, message, source, op, done string, warn []cli.Note) cli.Answer {
 	if err := x.Files.Write(p, data, owner); err != nil {
 		return cli.Fail("cannot write "+p+" ("+err.Error()+")", "type the command again")
@@ -212,34 +212,6 @@ func store(x sio.IO, p string, data []byte, trailers sio.Trailers, message, sour
 		a = a.Warn(n.Cause, n.Remedy)
 	}
 	return a.Report(found...).Report(api.Closed(outsideRule, p))
-}
-
-// restart gives the file a layer changed outside se config starts again from (C04 error 5): the project layer as
-// at HEAD, the chat layer empty. The note names the dropped change, the key being set left out.
-func restart(x sio.IO, scope, p string, data []byte, key string) ([]byte, cli.Note) {
-	var base []byte
-	if scope == "project" {
-		if b, err := x.Git.Show("HEAD", p); err == nil {
-			base = b
-		}
-	}
-	keys := keysOf(base)
-	hand, dropped := keysOf(data), []string{}
-	for _, k := range slices.Sorted(maps.Keys(hand)) {
-		if v, ok := keys[k]; k != key && (!ok || v != hand[k]) {
-			dropped = append(dropped, k+" = "+hand[k])
-		}
-	}
-	for _, k := range slices.Sorted(maps.Keys(keys)) {
-		if _, ok := hand[k]; k != key && !ok {
-			dropped = append(dropped, "the removal of "+k)
-		}
-	}
-	cause := "dropped a change to " + p + " made outside se config"
-	if len(dropped) > 0 {
-		cause += ": " + strings.Join(dropped, ", ")
-	}
-	return base, cli.Note{Cause: cause, Remedy: "set again with /se-config set what you want to keep"}
 }
 
 // entry is a setting of a layer that differs from its default, or a key the schema does not know.
@@ -329,7 +301,7 @@ func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 	if ev.Transcript != "" {
 		details = append(details, learn.TranscriptDetail(ev.Transcript))
 	}
-	found, _ := learn.Log(x, "hook", "session start", "ok", append(details, in.Logs()...)...)
+	found, _ := learn.Log(x, "hook", "session start", "ok", details...)
 	project := in.ls[len(in.ls)-1] // a layer that was skipped has no keys
 	if items := changedSettings(x, schema.entries([]layer{project})); len(items) > 0 {
 		lines = append(lines, "project settings changed: "+strings.Join(items, "; "))

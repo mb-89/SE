@@ -124,8 +124,8 @@ func TestSetWhileTheOpLogFails(t *testing.T) {
 	}
 }
 
-// Finding 5 of the wave 2 review, after the repair (CR-6 E7): the next written line closes the se-003 finding and
-// marks the gap, so a setting the log could not confirm stays used.
+// Finding 5 of the wave 2 review, after the repair (CR-6 E7): the next written line closes the se-003 finding; a
+// settings layer is read as it is on disk.
 func TestOpLogGapAfterRepair(t *testing.T) {
 	x, tree := world(t, true)
 	_ = tree.Seed(".se/sessions/c1.toml", []byte("format = \"settings/1\"\nrule.tst-002.level = \"warning\"\n"))
@@ -138,14 +138,15 @@ func TestOpLogGapAfterRepair(t *testing.T) {
 		strings.Contains(f, "se-00") {
 		t.Fatalf("show: %q %q; findings %s", out, errs, f)
 	}
-	// the read logged the layer: a later hand edit is found again
-	_ = tree.Seed(".se/sessions/c1.toml", []byte("format = \"settings/1\"\nrule.tst-002.level = \"error\"\n"))
-	if _, out, _ := run(x, "", "config", "show"); strings.Contains(out, "rule.tst-002") || !strings.Contains(read(tree, ".se/findings.json"), "se-004") {
+	// a hand edit applies at the next read, with no finding (C04 use 6)
+	_ = tree.Seed(".se/sessions/c1.toml", []byte("format = \"settings/1\"\nrule.tst-002.level = \"info\"\n"))
+	if _, out, _ := run(x, "", "config", "show"); !strings.Contains(out, "rule.tst-002.level = info (chat") ||
+		strings.Contains(read(tree, ".se/findings.json"), "se-00") {
 		t.Fatalf("hand edit: %q", out)
 	}
 }
 
-// Finding 9 of the wave 2 review (C04 error 5, CR-6 E2): a commit that changes se.toml without the trailer of se
+// Finding 9 of the wave 2 review (CR-6 E2): a commit that changes se.toml without the trailer of se
 // config: the value is used and a warning finding se-004 names the commit; a project set closes it.
 func TestHandCommittedSettings(t *testing.T) {
 	x, tree := world(t, true)
@@ -372,10 +373,11 @@ func TestRegistry(t *testing.T) {
 	}
 }
 
-// E4 behaviour 2, C42 use 5 (CR-8 H1; finding 3 of the wave 4 review): a step target is up to date only when the
-// step's latest checkpoint carries SE-Inputs equal to the hash of its inputs now and its input steps are done. A
-// step with no checkpoint is never up to date, however often it is asked. An input folder counts with every file
-// below it. The hash is in no op-log line.
+// E4 behaviour 2, C42 uses 5 and 9 (CR-8 H1; finding 3 of the wave 4 review): a step target is up to date only
+// when the step is green: its latest checkpoint carries SE-Inputs equal to the hash of its inputs now and its input
+// steps are green. A step with no checkpoint is never up to date, however often it is asked. An input folder counts
+// with every file below it. With its output written, the target ends the step with its checkpoint (F34). The hash
+// is in no op-log line.
 func TestStepTarget(t *testing.T) {
 	x, tree := world(t, true)
 	if err := x.Git.(*git.Fake).CheckoutNew("work"); err != nil {
@@ -394,7 +396,7 @@ func TestStepTarget(t *testing.T) {
 			t.Fatalf("checkpoint %s: %d %q %q", step, code, out, errs)
 		}
 	}
-	want("6.2", ": run (inputs ch6/contracts.json; not done: 6.1)")
+	want("6.2", ": run (inputs ch6/contracts.json; not green: 6.1)")
 	want("6.2", ": run") // no checkpoint: never up to date
 	want("kickoff", ": run (no inputs)")
 	want("kickoff", ": run")
@@ -409,13 +411,13 @@ func TestStepTarget(t *testing.T) {
 	want("6.2", ": run")
 	_ = tree.Seed("ch6/contracts.json", []byte("{}"))
 	want("6.2", "up to date")
-	_ = tree.Seed("ch6/designs/E5.json", []byte("{}")) // 6.2's output, not its input
+	_ = tree.Seed("ch6/designs/E5.json", []byte("{}")) // 6.2's output changed: the target checkpoints it
+	want("6.2", "committed")
 	want("6.2", "up to date")
 	if code, _, errs := run(x, "", "6.3", "now"); code != 2 || !strings.Contains(errs, "takes no arguments") {
 		t.Fatalf("%d %q", code, errs)
 	}
-	want("6.3", ": run (inputs ch6/designs/; not done: 6.2)")
-	checkpoint("6.2", "ch6/designs/E5.json", "{}")
+	want("6.3", ": run (inputs ch6/designs/)")
 	checkpoint("6.3", "ch6/chapter6.md", "# 6")
 	want("6.3", "up to date")
 	_ = tree.Seed("ch6/chapter6.md", []byte("# 6 again")) // 6.3's output: no input of 6.2
@@ -425,6 +427,7 @@ func TestStepTarget(t *testing.T) {
 	if l, _ := x.Git.Log("HEAD"); err != nil || l[0].Trailers.Get("SE-Inputs") != hash || !slices.Equal(paths, []string{"ch6/designs/"}) {
 		t.Fatalf("trailers %v; inputs %v %s %v", l[0].Trailers, paths, hash, err)
 	}
+	_ = tree.Seed("ch6/chapter6.md", []byte("# 6"))
 	_ = tree.Seed("ch6/designs/sub/E9.json", []byte("{}"))
 	want("6.3", ": run") // a new file in an input folder
 	if strings.Contains(read(tree, ".se/op.log"), "inputs=") {
