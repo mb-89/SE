@@ -37,7 +37,8 @@ Round 2 rebuilt the code after the chapter 7 rework (CR-11 to CR-14). Gate 7 pas
 1. Named gaps for chapter 9: the background test run for an untested OS (review-r2 #6). A change suspect read only from Markdown front matter (#10). Copilot's fallback MCP shell tool (#11, Copilot paused). Who commits the retro report (#15). The corrections file has no reader (C08). F32.vb needs the `se-prose-review` agent (E5). F31 has no trace tool.
 2. Not built: one background run at a time (a new change does not stop the old run). The release source lists no releases on GitHub.
 3. To review: `install.File` (E1) and the `{args}` placeholder of the block lists (C29 notes, CR-13 #816). `agents/se.md`, which i9 wrote: it is E5's file. `osdoor.Fake.Mode` ignoring a path that is not on disk.
-4. Windows and macOS stay test debt through the OS door. Copilot is paused until January.
+4. F30.v (background test runs) failed once in five full real runs and passed alone. It looks timing-bound. In that run the tally also counted 0 failures, so the runner's count misses a failure that comes late. Both go to chapter 9.
+5. Windows and macOS stay test debt through the OS door. Copilot is paused until January.
 
 ---
 
