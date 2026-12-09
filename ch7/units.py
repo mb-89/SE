@@ -59,7 +59,8 @@ def units():
     return out
 
 
-KINDS = ['story row', 'use case path', 'verification sentence', 'contract use', 'contract error', 'design behaviour']
+KINDS = ['story row', 'use case path', 'verification sentence']   # the units a case must serve (CR-14: lean cases)
+INNER = ['contract use', 'contract error', 'design behaviour']        # a case may name them; their tests are Go tests (CR-14)
 
 
 def cases():
