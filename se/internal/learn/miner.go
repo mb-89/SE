@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 )
 
 // The sequence miner (E9, F23): each tool call of a transcript is normalized to its verb, and sequences of 3 to 5
@@ -23,39 +24,84 @@ type Sequence struct {
 	Count int
 }
 
-func (s Sequence) String() string {
-	return fmt.Sprintf("%s (seen %d times)", strings.Join(s.Verbs, " -> "), s.Count)
+// Show gives the sequence as the person reads it: each verb as the call first seen for it (C31 use 1:
+// "go vet ./... -> go build ./... -> git status (3 times)").
+func (s Sequence) Show(seen map[string]string) string {
+	var out []string
+	for _, v := range s.Verbs {
+		out = append(out, cmp.Or(seen[v], v))
+	}
+	return fmt.Sprintf("%s (%d times)", strings.Join(out, " -> "), s.Count)
 }
 
-// calls gives the verbs of the tool calls of a Claude Code transcript (JSONL, C31), in order, and the numbers of
-// the lines that are not JSON.
-func calls(lines []string) (verbs []string, bad []int) {
-	for i, l := range lines {
-		var e struct {
-			Type    string `json:"type"`
-			Message struct {
-				Content json.RawMessage `json:"content"`
-			} `json:"message"`
+// shown gives the call as the person reads it: a shell call's command, else the verb.
+func shown(c call, verb string) string {
+	if c.tool == "Bash" && strings.TrimSpace(c.command) != "" {
+		return strings.Join(strings.Fields(c.command), " ")
+	}
+	return verb
+}
+
+// call is one tool call of a transcript entry: the tool and, for a shell call, its command.
+type call struct {
+	tool, command string
+	input         json.RawMessage
+}
+
+// logEntry is what SE reads of one entry of a Claude Code transcript (JSONL, C31): its time, its tokens (input
+// plus output) and its tool calls.
+type logEntry struct {
+	at     time.Time
+	tokens int
+	calls  []call
+}
+
+// readEntry reads one transcript line; false when it is not JSON.
+func readEntry(l string) (logEntry, bool) {
+	var e struct {
+		Type      string    `json:"type"`
+		Timestamp time.Time `json:"timestamp"`
+		Message   struct {
+			Usage struct {
+				In  int `json:"input_tokens"`
+				Out int `json:"output_tokens"`
+			} `json:"usage"`
+			Content json.RawMessage `json:"content"`
+		} `json:"message"`
+	}
+	if err := json.Unmarshal([]byte(l), &e); err != nil {
+		return logEntry{}, false
+	}
+	out := logEntry{at: e.Timestamp, tokens: e.Message.Usage.In + e.Message.Usage.Out}
+	var blocks []struct {
+		Type  string          `json:"type"`
+		Name  string          `json:"name"`
+		Input json.RawMessage `json:"input"`
+	}
+	if e.Type != "assistant" || json.Unmarshal(e.Message.Content, &blocks) != nil {
+		return out, true // a text message has a string as content
+	}
+	for _, b := range blocks {
+		if b.Type == "tool_use" {
+			var in struct{ Command string }
+			_ = json.Unmarshal(b.Input, &in)
+			out.calls = append(out.calls, call{b.Name, in.Command, b.Input})
 		}
-		if err := json.Unmarshal([]byte(l), &e); err != nil {
+	}
+	return out, true
+}
+
+// calls gives the tool calls of a transcript, in order, and the numbers of the lines that are not JSON.
+func calls(lines []string) (cs []call, bad []int) {
+	for i, l := range lines {
+		e, ok := readEntry(l)
+		if !ok {
 			bad = append(bad, i+1)
 			continue
 		}
-		var blocks []struct {
-			Type  string          `json:"type"`
-			Name  string          `json:"name"`
-			Input json.RawMessage `json:"input"`
-		}
-		if e.Type != "assistant" || json.Unmarshal(e.Message.Content, &blocks) != nil {
-			continue // a text message has a string as content
-		}
-		for _, b := range blocks {
-			if b.Type == "tool_use" {
-				verbs = append(verbs, verb(b.Name, b.Input))
-			}
-		}
+		cs = append(cs, e.calls...)
 	}
-	return verbs, bad
+	return cs, bad
 }
 
 // verb normalizes a tool call (E9): the tool, and for a shell call the command and its first argument, paths

@@ -34,13 +34,17 @@ type Use struct {
 // each use once, all timed by the clock (C40), and gives each time on the reference task's scale: "overhead per use
 // (limit): hook 0.01 s (0.2), ...". A use over its limit, or one that failed, is a warning; a use not built yet is
 // only named in the result. The run is kept in .se/bench/ (bench/1), for the retro. `se bench --agent` (C31 use 4)
-// is not built yet. Only in an SE project: outside one, foreign is the se new that makes the place one
+// is benchAgent. Only in an SE project: outside one, foreign is the se new that makes the place one
 // (state.NewRemedy); "" in an SE project.
 func Bench(x sio.IO, args []string, foreign string, uses []Use) cli.Answer {
 	switch {
-	case len(args) == 1 && args[0] == "--agent":
-		return cli.Stub()
-	case len(args) > 0:
+	case len(args) == 1 && args[0] == "--agent" && foreign == "":
+		line, err := benchAgent(x)
+		if err != nil {
+			return cli.Fail("the reference task was not timed ("+err.Error()+")", "repair the harness, then se bench --agent")
+		}
+		return cli.Result(line)
+	case len(args) > 0 && args[0] != "--agent":
 		return cli.Refuse("unknown argument "+args[0], "se bench, or se bench --agent")
 	case foreign != "":
 		return cli.Refuse("foreign project: SE keeps no bench here", foreign)
@@ -105,6 +109,34 @@ func Bench(x sio.IO, args []string, foreign string, uses []Use) cli.Answer {
 	a.Result = "overhead per use (limit): " + strings.Join(parts, ", ") +
 		fmt.Sprintf("\nreference task %.2f s, scaled to %g s; kept in %s", ref, referenceTime, p)
 	return a
+}
+
+// referenceTask is the prompt of the agent bench: fixed work that reads the project and changes nothing.
+const referenceTask = "List the files of this folder with one line each on what it holds. Change nothing."
+
+// agentLimit is the most time the reference task may take with SE, in percent of the plain agent's time (Q1).
+const agentLimit = 80
+
+// benchAgent runs the reference task headless with the SE agent and with a plain agent, both timed by the clock
+// (C31 use 4, F25): "reference task with SE: <n> % of the plain agent's time (limit 80 %)".
+func benchAgent(x sio.IO) (string, error) {
+	var times [2]float64
+	for i, args := range [][]string{{"-p", referenceTask, "--agent", "se"}, {"-p", referenceTask}} {
+		var r sio.Result
+		var err error
+		times[i] = seconds(x, func() { r, err = x.Programs.Run("claude", args, "") })
+		if err == nil && r.Exit != 0 {
+			err = fmt.Errorf("claude %s exit %d: %s", strings.Join(args[2:], " "), r.Exit, strings.TrimSpace(r.Stderr))
+		}
+		if err != nil {
+			return "", err
+		}
+	}
+	share := "-"
+	if times[1] > 0 {
+		share = strconv.Itoa(int(times[0] * 100 / times[1]))
+	}
+	return fmt.Sprintf("reference task with SE: %s %% of the plain agent's time (limit %d %%)", share, agentLimit), nil
 }
 
 // seconds gives the time f takes by the clock.

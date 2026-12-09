@@ -3,38 +3,51 @@ package learn
 import (
 	"bufio"
 	"cmp"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"maps"
+	"path"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/BurntSushi/toml"
+
+	"se/internal/api"
 	"se/internal/cli"
 	sio "se/internal/io"
 )
 
-const retrosDir = "docs/retros"
+const (
+	retrosDir    = "docs/retros"
+	retroFormat  = "retro/1"
+	overhaulEach = 3 // every third retro is an overhaul (F25)
+)
 
-// RetroDue says whether a retro is due (F22, E9): the last landing number, from the `SE-Landing:` trailers of
-// HEAD's history (C18), has reached one more retro every `every` landings than the retro reports in docs/retros/.
-func RetroDue(x sio.IO, every int) (landings int, due bool, err error) {
+// pushes gives the last push-to-dev number, from the `SE-Push-Dev:` trailers of HEAD's history (C18).
+func pushes(x sio.IO) (int, error) {
 	log, err := x.Git.Log("HEAD")
-	if err != nil {
-		return 0, false, err
-	}
+	n := 0
 	for _, c := range log {
-		if n, err := strconv.Atoi(c.Trailers.Get("SE-Landing")); err == nil && n > landings {
-			landings = n
+		if v, err := strconv.Atoi(c.Trailers.Get("SE-Push-Dev")); err == nil && v > n {
+			n = v
 		}
 	}
-	retros, err := retros(x.Files)
-	if err != nil {
-		return landings, false, err
+	return n, err
+}
+
+// RetroDue says whether a retro is due (F22, E9 b6): every `every` pushes to dev make one retro, and there are
+// fewer retro reports in docs/retros/ than that.
+func RetroDue(x sio.IO, every int) (bool, error) {
+	n, err := pushes(x)
+	if err != nil || every <= 0 {
+		return false, err
 	}
-	return landings, every > 0 && landings >= (retros+1)*every, nil
+	done, err := retros(x.Files)
+	return n/every > done, err
 }
 
 // retros counts the retro reports in docs/retros/.
@@ -52,17 +65,21 @@ func retros(f sio.Files) (int, error) {
 	return n, nil
 }
 
-// Retro is `se retro` (C31) for the harnesses found on this machine. It reads the transcripts of every chat of the
-// project since the last retro (C39 transcripts, CR-6 E9), else answers the harness module's refusal. A transcript
-// line that is not JSON is named in a warning, and the retro works from the rest (UC9 f1). The miner finds the
-// repeated sequences and the tool proposals (F23); the person answers each proposal on t (C31 use 1). The report
-// names the chats and the harness versions they give (C25 use 4), the sequences, the refusals of the op log since
-// the last retro with a sample of them (F22), and ends with "Anything else?". Not built yet, and said in a warning:
-// rules to switch off, the cleanup of worktrees and branches, RAID conditions, debts, the overhaul, the proposal
-// files and the report in docs/retros/ (so the retro stays due). With Copilot as the harness, the transcripts are
-// its OpenTelemetry file export: with none, the harness module's refusal names the setting (C39 error 2); reading
-// the export is not built. With Copilot next to another harness, a warning says why Copilot's chats are left out.
-func Retro(x sio.IO, harnesses []string, t cli.Term) cli.Answer {
+// Retro is `se retro` (C31) for the harnesses found on this machine; every is learn.retro_every and rules are the
+// ids of the rules the person may switch off. The retro's number is the pushes to dev over every, or one more than
+// the reports there are; every third is an overhaul (F25). It reads the transcripts of every chat of the project
+// since the last retro (C39 transcripts, CR-6 E9), else answers the harness module's refusal. A transcript line
+// that is not JSON is named in a warning, and the retro works from the rest (UC9 f1). The miner finds the repeated
+// sequences and the tool proposals (F23); the person answers each proposal on t (C31 use 1). The report names the
+// time per step (C11), the chats and their harness versions (C25 use 4), the sequences, the accepted proposals, the
+// rules switched off in the project, the tests a release missed, the refusals of the op log since the last retro
+// with a sample of them (F22), at an overhaul the rules that never fired and the agent bench (C31 use 4), and ends
+// with "Anything else?". It is written to docs/retros/retro-<n>.md (retro/1), not committed. Not built, and said in
+// a warning: the cleanup of worktrees and branches, RAID conditions, debts, rules switched off in a chat. With
+// Copilot as the harness, the transcripts are its OpenTelemetry file export: with none, the harness module's
+// refusal names the setting (C39 error 2); reading the export is not built. With Copilot next to another harness,
+// a warning says why Copilot's chats are left out.
+func Retro(x sio.IO, harnesses []string, every int, rules []string, t cli.Term) cli.Answer {
 	_, noExport := x.Harness.Export(x.Env)
 	if slices.Equal(harnesses, []string{"copilot"}) {
 		if noExport != nil {
@@ -75,9 +92,13 @@ func Retro(x sio.IO, harnesses []string, t cli.Term) cli.Answer {
 	if err != nil {
 		return cli.Refuse(err.Error(), "turn on the harness's session log, then se retro")
 	}
-	n, err := retros(x.Files)
+	done, err := retros(x.Files)
 	if err != nil {
 		return cli.Fail("cannot list "+retrosDir+" ("+err.Error()+")", "check the folder, then se retro again")
+	}
+	n := done + 1
+	if p, _ := pushes(x); every > 0 && p/every > n {
+		n = p / every
 	}
 	refused, err := refusals(x, since)
 	if err != nil {
@@ -86,12 +107,21 @@ func Retro(x sio.IO, harnesses []string, t cli.Term) cli.Answer {
 	entries := 0
 	var versions []string // the harness versions of the chats (C25 use 4, CR-8 H4: a session start may not know it)
 	var verbs [][]string
+	seen := map[string]string{} // verb -> the call first seen for it
 	var warn []cli.Note
 	for _, chat := range slices.Sorted(maps.Keys(chats)) {
 		entries += len(chats[chat])
 		versions = append(versions, cmp.Or(x.Harness.Version(chat, ""), "unknown"))
-		v, bad := calls(chats[chat])
-		verbs = append(verbs, v)
+		cs, bad := calls(chats[chat])
+		var vs []string
+		for _, c := range cs {
+			v := verb(c.tool, c.input)
+			if seen[v] == "" {
+				seen[v] = shown(c, v)
+			}
+			vs = append(vs, v)
+		}
+		verbs = append(verbs, vs)
 		if len(bad) > 0 {
 			warn = append(warn, cli.Note{Cause: fmt.Sprintf("the transcript of chat %s cannot be read: %d of %d lines are not JSON (line %d first); the retro works from the rest",
 				chat, len(bad), len(chats[chat]), bad[0]), Remedy: "check the harness's session log of chat " + chat})
@@ -108,8 +138,13 @@ func Retro(x sio.IO, harnesses []string, t cli.Term) cli.Answer {
 			proposals = append(proposals, s)
 		}
 	}
-	head := fmt.Sprintf("retro %d: %s, %s, %s", n+1, count(len(seqs), "repeated sequence", "repeated sequences"),
-		count(len(proposals), "tool proposal", "tool proposals"), count(0, "rule to switch off", "rules to switch off"))
+	overhaul := n%overhaulEach == 0 || suiteOnlyFailed(x, since)
+	var unused []string
+	if overhaul {
+		unused = neverFired(x, rules)
+	}
+	head := fmt.Sprintf("retro %d: %s; %s, %s, %s", n, mostTime(x, since), count(len(seqs), "repeated sequence", "repeated sequences"),
+		count(len(proposals), "tool proposal", "tool proposals"), count(len(unused), "rule to switch off", "rules to switch off"))
 	var lines []string
 	var accepted []string
 	if len(proposals) == 0 {
@@ -122,9 +157,9 @@ func Retro(x sio.IO, harnesses []string, t cli.Term) cli.Answer {
 			t.Out = io.Discard
 		}
 		fmt.Fprintln(t.Out, head+"; accept each?")
-		for i, p := range proposals {
-			if t.Confirm(fmt.Sprintf("tool proposal %d: %s. Accept?", i+1, p)) {
-				accepted = append(accepted, strconv.Itoa(i+1))
+		for _, p := range proposals {
+			if t.Confirm("proposal: " + p.Show(seen) + ". Accept?") {
+				accepted = append(accepted, p.Show(seen))
 			}
 		}
 		fmt.Fprintln(t.Out)
@@ -132,21 +167,36 @@ func Retro(x sio.IO, harnesses []string, t cli.Term) cli.Answer {
 	lines = append(lines, fmt.Sprintf("read %d chats, %d transcript entries since %s; harness versions: %s", len(chats),
 		entries, from, strings.Join(slices.Compact(slices.Sorted(slices.Values(versions))), ", ")))
 	for _, s := range seqs {
-		lines = append(lines, "  "+s.String())
+		lines = append(lines, "  "+s.Show(seen))
 	}
-	if len(proposals) > 0 {
-		switch len(accepted) {
-		case 0:
-			lines = append(lines, "accepted: no tool proposal")
-		case 1:
-			lines = append(lines, "accepted: tool proposal "+accepted[0])
-		default:
-			lines = append(lines, "accepted: tool proposals "+strings.Join(accepted, ", "))
+	for _, p := range accepted {
+		lines = append(lines, "accepted: proposal: "+p+"; build it as a tool of the project (registry/<name>.toml with replaces)")
+	}
+	var a cli.Answer
+	if overhaul {
+		what := "nothing: every rule fired"
+		if len(unused) > 0 {
+			what = strings.Join(unused, ", ") + " (no refusal and no open finding so far)"
+		}
+		lines = append(lines, "overhaul: switch off "+what)
+		line, err := benchAgent(x)
+		if err != nil {
+			a = a.Warn("the reference task was not timed ("+err.Error()+")", "repair the harness, then se bench --agent")
+		} else {
+			lines = append(lines, line)
 		}
 	}
+	lines = append(lines, switchedOff(x, rules)...)
+	lines = append(lines, missed(x)...)
 	lines = append(lines, refusalLines(refused, from)...)
 	lines = append(lines, "Anything else?")
-	a := cli.Result(strings.Join(lines, "\n"))
+	report := retrosDir + "/retro-" + strconv.Itoa(n) + ".md"
+	text := "---\nformat: " + retroFormat + "\n---\n\n# Retro " + strconv.Itoa(n) + "\n\n" + strings.Join(lines, "\n") + "\n"
+	if err := x.Files.Write(report, []byte(text), owner); err != nil {
+		return cli.Fail("cannot write "+report+" ("+err.Error()+")", "check "+retrosDir+", then se retro again")
+	}
+	lines = append(lines, "report: "+report)
+	a.Result = strings.Join(lines, "\n")
 	for _, w := range warn {
 		a = a.Warn(w.Cause, w.Remedy)
 	}
@@ -157,8 +207,88 @@ func Retro(x sio.IO, harnesses []string, t cli.Term) cli.Answer {
 		}
 		a = a.Warn("Copilot chats left out ("+why+")", remedy)
 	}
-	return a.Warn("the retro does not do these parts yet: rules to switch off, cleanup of worktrees and branches, RAID conditions, debts, overhaul, proposal files and the report in "+retrosDir+"; so the retro stays due",
+	return a.Warn("the retro does not do these parts yet: cleanup of worktrees and branches, RAID conditions, debts, rules switched off in a chat",
 		"do the parts you need by hand")
+}
+
+// suiteOnlyFailed says whether a release stopped on a failed suite-only test since the time: the op log of
+// se push release names it in the detail suite-only=<ids> (C32 use 5); the next retro is an overhaul (F15).
+func suiteOnlyFailed(x sio.IO, since time.Time) bool {
+	ls, _ := logLines(x)
+	return slices.ContainsFunc(ls, func(l string) bool {
+		f := strings.Split(l, "\t")
+		at, err := time.Parse(time.RFC3339, f[0])
+		return err == nil && !at.Before(since) && slices.ContainsFunc(f[min(4, len(f)):], func(d string) bool {
+			return strings.HasPrefix(d, "suite-only=")
+		})
+	})
+}
+
+// setting gives the value and scope of a setting in the project (E2.setting, release read: no chat).
+func setting(x sio.IO, key string) (value any, scope string) {
+	r, _ := api.Call(x, "E2.setting", json.RawMessage(`{"key": "`+key+`", "release": true}`)) // a value always comes
+	b, _ := json.Marshal(r)
+	var v struct {
+		Value any
+		Scope string
+	}
+	_ = json.Unmarshal(b, &v)
+	return v.Value, v.Scope
+}
+
+// switchedOff names each rule switched off in the project (F22): "rules switched off: rule.doc-003.on (project)".
+func switchedOff(x sio.IO, rules []string) []string {
+	var out []string
+	for _, id := range rules {
+		k := "rule." + id + ".on"
+		if v, scope := setting(x, k); v == false && scope != "default" {
+			out = append(out, "rules switched off: "+k+" ("+scope+")")
+		}
+	}
+	return out
+}
+
+// neverFired gives the rules on in the project that have no refusal in the op log and no open finding: what an
+// overhaul proposes to switch off (F25, Q10).
+func neverFired(x sio.IO, rules []string) []string {
+	ls, _ := logLines(x)
+	r, _ := api.Call(x, "E6.open_findings", json.RawMessage(`{"rule": ""}`))
+	b, _ := json.Marshal(r)
+	var open []struct{ Rule string }
+	_ = json.Unmarshal(b, &open)
+	var out []string
+	for _, id := range rules {
+		k := "rule." + id + ".on"
+		fired := slices.ContainsFunc(open, func(f struct{ Rule string }) bool { return f.Rule == id }) ||
+			slices.ContainsFunc(ls, func(l string) bool { return strings.Contains(l, "\trule="+id) })
+		if v, _ := setting(x, k); v != false && !fired {
+			out = append(out, k)
+		}
+	}
+	return out
+}
+
+// releasesDir holds the release records (C41 release/1, E8's): each names the tests the impact check missed.
+const releasesDir = ".se/releases"
+
+// missed names each test a release record lists as missed by the impact check (F22).
+func missed(x sio.IO) []string {
+	names, _ := x.Files.List(releasesDir)
+	var out []string
+	for _, name := range names {
+		b, err := x.Files.Read(releasesDir + "/" + name)
+		var r struct {
+			Version string
+			Missed  []string
+		}
+		if err != nil || path.Ext(name) != ".toml" || toml.Unmarshal(b, &r) != nil {
+			continue
+		}
+		for _, t := range r.Missed {
+			out = append(out, "missed by the impact check: "+t+" (release "+r.Version+")")
+		}
+	}
+	return out
 }
 
 // count gives "1 tool proposal" or "3 tool proposals".

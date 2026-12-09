@@ -50,6 +50,18 @@ func replaced() []step {
 	return m.Steps
 }
 
+// tools gives the hand commands the project's tools replace (C28 use 6, E4.replaced): each is the step of its tool.
+func tools(x sio.IO) []step {
+	r, err := api.Call(x, "E4.replaced", nil)
+	if err != nil {
+		return nil
+	}
+	b, _ := json.Marshal(r)
+	var out []step
+	_ = json.Unmarshal(b, &out)
+	return out
+}
+
 // manualDefault is the default of a `step.<id>.manual` setting whose step names none.
 const manualDefault = "allow"
 
@@ -104,6 +116,7 @@ type reading struct {
 	folders   []string    // the folders git works in (-C, --work-tree, --git-dir), as targets are given: a write when outside the repository
 	links     [][2]string // each link ln, cp or rsync makes and the file it leads to, as targets are given
 	steps     []step
+	tools     []step // the commands the project's tools replace
 	lands     []landing
 	branch    string // the branch the line switched to (moved), for the git commands after it
 	moved     bool
@@ -142,6 +155,7 @@ func Guard(x sio.IO, ev sio.Event) cli.Answer {
 		return a
 	}
 	var rd reading
+	steps := tools(x)
 	switch {
 	case writeTools()[ev.Name] != "" && file != "":
 		rd.targets = []string{file}
@@ -149,7 +163,7 @@ func Guard(x sio.IO, ev sio.Event) cli.Answer {
 		rd = readIn(command, x.Env, func(t string) (string, bool) {
 			p, err := x.Files.Rel(x.Path(t))
 			return p, err == nil
-		})
+		}, steps...)
 	default:
 		rd.unguarded = []string{ev.Name}
 	}
@@ -183,7 +197,11 @@ func Guard(x sio.IO, ev sio.Event) cli.Answer {
 	}
 	a := cli.Result("")
 	if len(rd.steps) > 0 {
-		settings = state.Read(x, Settings(), ev.Chat)
+		schema := Settings()
+		for _, s := range steps {
+			schema["step."+s.ID+".manual"] = manualDefault
+		}
+		settings = state.Read(x, schema, ev.Chat)
 	}
 	for _, s := range rd.steps {
 		what := cmp.Or(s.what, strings.Join(s.Words, " ")+" is a hand-started step that "+s.Tool+" replaces")
@@ -270,8 +288,8 @@ func read(line string, env map[string]string) reading {
 
 // readIn reads a shell line, each simple command with the variables set before it in the line and the known
 // environment; rel places a path in the repository. A command the guard cannot read is unguarded.
-func readIn(line string, env map[string]string, rel func(string) (string, bool)) reading {
-	rd := reading{rel: rel}
+func readIn(line string, env map[string]string, rel func(string) (string, bool), tools ...step) reading {
+	rd := reading{rel: rel, tools: tools}
 	vars := maps.Clone(env)
 	if vars == nil {
 		vars = map[string]string{}
@@ -448,7 +466,7 @@ func (rd *reading) line(line string, vars map[string]string, dir string, depth i
 			rd.refuse = r
 			return false
 		}
-		for _, s := range replaced() {
+		for _, s := range append(replaced(), rd.tools...) {
 			n := len(s.Words)
 			if !s.Default && !s.Release && len(args) >= n && path.Base(args[0]) == s.Words[0] && slices.Equal(args[1:n], s.Words[1:]) {
 				rd.steps = append(rd.steps, s)
