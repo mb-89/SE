@@ -146,6 +146,8 @@ func (m *memory) setup(c *Case, step string, v any) error {
 		m.os, m.osFail = osStep(v)
 		m.osInstalled, m.osManager = osMachine(v)
 		m.osTakes, m.osFailOut = osTakes(v), osFailOutput(v)
+	case "missing":
+		m.progs.Missing(fmt.Sprint(v)) // the program is not on the fake machine
 	case "releases":
 		m.releases, _ = v.(map[string]any)
 	default:
