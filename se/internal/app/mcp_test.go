@@ -22,6 +22,17 @@ func TestMCP(t *testing.T) {
 		`{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"hook"}}`,
 		`{"jsonrpc":"2.0","id":6,"method":"nothing"}`,
 		`not json`,
+		`[{"jsonrpc":"2.0","id":7,"method":"ping"}]`,
+		`{"jsonrpc":"2.0","id":8}`,
+		`{"jsonrpc":"2.0","id":null,"method":"ping"}`,
+		`{"jsonrpc":"1.0","id":9,"method":"ping"}`,
+		`{"jsonrpc":"2.0","id":10,"result":{}}`,
+		`{"jsonrpc":"2.0","method":"nothing"}`,
+		`{"jsonrpc":"2.0","id":11,"method":"tools/call","params":{"name":"raid","arguments":{"args":"add"}}}`,
+		`{"jsonrpc":"2.0","id":12,"method":"tools/call","params":{"arguments":{}}}`,
+		`{"jsonrpc":"2.0","id":13,"method":"tools/call","params":{"name":"raid","arguments":[]}}`,
+		`{"jsonrpc":"2.0","id":"s","method":"initialize","params":{"protocolVersion":"2099-01-01"}}`,
+		`{"jsonrpc":"2.0","id":14,"method":"initialize","params":{"protocolVersion":"2025-11-25"}}`,
 	}, "\n")
 	code, out, errs := run(x, in, "mcp")
 	if code != 0 || errs != "" {
@@ -44,8 +55,8 @@ func TestMCP(t *testing.T) {
 		}
 		got = append(got, m)
 	}
-	if len(got) != 7 {
-		t.Fatalf("want 7 answers (no answer to the notification): %s", out)
+	if len(got) != 16 {
+		t.Fatalf("want 16 answers (none to a notification or a response): %s", out)
 	}
 	if got[0].Result.Version != "2025-03-26" {
 		t.Errorf("initialize: %+v", got[0])
@@ -66,10 +77,19 @@ func TestMCP(t *testing.T) {
 	if c := got[3].Result; !c.IsError || !strings.Contains(c.Content[0].Text, "se: refused: ") {
 		t.Errorf("refused call: %+v", c)
 	}
-	for i, code := range map[int]int{4: -32602, 5: -32601, 6: -32700} {
+	for i, code := range map[int]int{4: -32602, 5: -32601, 6: -32700, 7: -32600, 8: -32600, 9: -32600, 10: -32600, 12: -32602, 13: -32602} {
 		if got[i].Error == nil || got[i].Error.Code != code {
 			t.Errorf("answer %d: %+v, want error %d", i, got[i], code)
 		}
+	}
+	if c := got[11].Result; !c.IsError || !strings.Contains(c.Content[0].Text, "args must be a list") {
+		t.Errorf("bad arguments are a tool error: %+v", got[11])
+	}
+	if got[14].Result.Version != "2025-11-25" || got[15].Result.Version != "2025-11-25" {
+		t.Errorf("negotiation: %+v %+v", got[14], got[15])
+	}
+	if !strings.Contains(out, `{"error":{"code":-32700,"message":"parse error"},"jsonrpc":"2.0"}`) {
+		t.Errorf("an error with no id readable has no id: %s", out)
 	}
 	if b, _ := tree.Read("docs/raid.md"); !strings.Contains(string(b), "| R1 | risk | A |") || strings.Contains(string(b), "| B |") {
 		t.Errorf("register: %s", b)
