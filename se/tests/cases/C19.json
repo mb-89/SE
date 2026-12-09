@@ -20,7 +20,7 @@
    "E4"
   ],
   "kind": "cli",
-  "wave": 3,
+  "wave": 2,
   "setup": [
    {
     "se_project": {}
@@ -102,7 +102,7 @@
    "E4"
   ],
   "kind": "cli",
-  "wave": 3,
+  "wave": 2,
   "setup": [
    {
     "se_project": {}
@@ -175,7 +175,7 @@
    "E7"
   ],
   "kind": "api",
-  "wave": 5,
+  "wave": 2,
   "setup": [
    {
     "se_project": {}
@@ -276,7 +276,8 @@
    ]
   },
   "status": "ready",
-  "note": "In memory the OS door's fake ends a background process before the call returns (C44.u8). In real mode it runs against the real Linux."
+  "note": "In memory the OS door's fake ends a background process before the call returns (C44.u8). In real mode it runs against the real Linux.",
+  "wave": 2
  },
  {
   "id": "C19.e1",
@@ -299,7 +300,7 @@
    "E4"
   ],
   "kind": "cli",
-  "wave": 3,
+  "wave": 2,
   "setup": [
    {
     "se_project": {}

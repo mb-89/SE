@@ -139,7 +139,8 @@
     "demo/.gitignore": ".se/sessions/"
    }
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 2
  },
  {
   "id": "C41.u3b",
@@ -168,7 +169,8 @@
     "demo/.gitignore": ".se/op.log"
    }
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 2
  },
  {
   "id": "C41.u3c",
@@ -197,7 +199,8 @@
     "demo/.gitignore": ".se/step.log"
    }
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 2
  },
  {
   "id": "C41.u3d",
@@ -226,7 +229,8 @@
     "demo/.gitignore": ".se/findings.json"
    }
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 2
  },
  {
   "id": "C41.u3e",
@@ -255,7 +259,8 @@
     "demo/.gitignore": ".se/results/"
    }
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 2
  },
  {
   "id": "C41.u3f",
@@ -284,7 +289,8 @@
     "demo/.gitignore": ".se/load-ledger"
    }
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 2
  },
  {
   "id": "C41.u3g",
@@ -313,7 +319,8 @@
     "demo/.gitignore": ".se/bench/"
    }
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 2
  },
  {
   "id": "C41.e1",

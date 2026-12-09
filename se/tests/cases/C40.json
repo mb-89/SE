@@ -24,7 +24,8 @@
    "exit": 0
   },
   "status": "ready",
-  "note": "The clock module's contract suite (se/internal/io/clock/contract_test.go): against the fake in memory and the real module in real mode."
+  "note": "The clock module's contract suite (se/internal/io/clock/contract_test.go): against the fake in memory and the real module in real mode.",
+  "wave": 2
  },
  {
   "id": "C40.u2",
@@ -51,6 +52,7 @@
    "exit": 0
   },
   "status": "ready",
-  "note": "The clock module's contract suite (se/internal/io/clock/contract_test.go): against the fake in memory and the real module in real mode."
+  "note": "The clock module's contract suite (se/internal/io/clock/contract_test.go): against the fake in memory and the real module in real mode.",
+  "wave": 2
  }
 ]

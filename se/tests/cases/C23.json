@@ -41,7 +41,8 @@
    }
   },
   "status": "ready",
-  "note": "CR-13 #401: the harness files go to the home folder (Claude Code: ~/.claude/ and ~/.claude.json). The skill interfaces is the one of step 6.1 (C15). The other hook events of the file are C23.u1b."
+  "note": "CR-13 #401: the harness files go to the home folder (Claude Code: ~/.claude/ and ~/.claude.json). The skill interfaces is the one of step 6.1 (C15). The other hook events of the file are C23.u1b.",
+  "wave": 5
  },
  {
   "id": "C23.u1b",
@@ -78,7 +79,8 @@
     "{home}/.claude/settings.json": "SessionStart"
    }
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 5
  },
  {
   "id": "C23.u1c",
@@ -115,7 +117,8 @@
     "{home}/.claude/settings.json": "PostToolUse"
    }
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 5
  },
  {
   "id": "C23.e1",
@@ -159,6 +162,7 @@
    ]
   },
   "status": "ready",
-  "note": "CR-13 #402: the release names the first harness version that reads each file kind; 0.1.0 is older than every one, so the warning names at least one kind. A warning keeps the install going (exit 0)."
+  "note": "CR-13 #402: the release names the first harness version that reads each file kind; 0.1.0 is older than every one, so the warning names at least one kind. A warning keeps the install going (exit 0).",
+  "wave": 5
  }
 ]

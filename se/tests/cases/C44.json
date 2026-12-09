@@ -24,7 +24,8 @@
    "exit": 0
   },
   "status": "ready",
-  "note": "The os module's contract suite (se/internal/io/osdoor/contract_test.go): against the fake in memory and the real module in real mode."
+  "note": "The os module's contract suite (se/internal/io/osdoor/contract_test.go): against the fake in memory and the real module in real mode.",
+  "wave": 3
  },
  {
   "id": "C44.u2",
@@ -51,7 +52,8 @@
    "exit": 0
   },
   "status": "ready",
-  "note": "The os module's contract suite (se/internal/io/osdoor/contract_test.go): against the fake in memory and the real module in real mode."
+  "note": "The os module's contract suite (se/internal/io/osdoor/contract_test.go): against the fake in memory and the real module in real mode.",
+  "wave": 3
  },
  {
   "id": "C44.u3",
@@ -78,7 +80,8 @@
    "exit": 0
   },
   "status": "ready",
-  "note": "The os module's contract suite (se/internal/io/osdoor/contract_test.go): against the fake in memory and the real module in real mode."
+  "note": "The os module's contract suite (se/internal/io/osdoor/contract_test.go): against the fake in memory and the real module in real mode.",
+  "wave": 3
  },
  {
   "id": "C44.u4",
@@ -105,7 +108,8 @@
    "exit": 0
   },
   "status": "ready",
-  "note": "The os module's contract suite (se/internal/io/osdoor/contract_test.go): against the fake in memory and the real module in real mode."
+  "note": "The os module's contract suite (se/internal/io/osdoor/contract_test.go): against the fake in memory and the real module in real mode.",
+  "wave": 3
  },
  {
   "id": "C44.u5",
@@ -132,7 +136,8 @@
    "exit": 0
   },
   "status": "ready",
-  "note": "The os module's contract suite (se/internal/io/osdoor/contract_test.go): against the fake in memory and the real module in real mode."
+  "note": "The os module's contract suite (se/internal/io/osdoor/contract_test.go): against the fake in memory and the real module in real mode.",
+  "wave": 3
  },
  {
   "id": "C44.u6",
@@ -159,7 +164,8 @@
    "exit": 0
   },
   "status": "ready",
-  "note": "The os module's contract suite (se/internal/io/osdoor/contract_test.go): against the fake in memory and the real module in real mode."
+  "note": "The os module's contract suite (se/internal/io/osdoor/contract_test.go): against the fake in memory and the real module in real mode.",
+  "wave": 3
  },
  {
   "id": "C44.u7",
@@ -186,7 +192,8 @@
    "exit": 0
   },
   "status": "ready",
-  "note": "The fake in both modes: a real install changes the machine."
+  "note": "The fake in both modes: a real install changes the machine.",
+  "wave": 3
  },
  {
   "id": "C44.u8",
@@ -213,7 +220,8 @@
    "exit": 0
   },
   "status": "ready",
-  "note": "The os module's contract suite (se/internal/io/osdoor/contract_test.go): against the fake in memory and the real module in real mode."
+  "note": "The os module's contract suite (se/internal/io/osdoor/contract_test.go): against the fake in memory and the real module in real mode.",
+  "wave": 3
  },
  {
   "id": "C44.u8b",
@@ -240,7 +248,8 @@
    "exit": 0
   },
   "status": "ready",
-  "note": "The os module's contract suite (se/internal/io/osdoor/contract_test.go): against the fake in memory and the real module in real mode."
+  "note": "The os module's contract suite (se/internal/io/osdoor/contract_test.go): against the fake in memory and the real module in real mode.",
+  "wave": 3
  },
  {
   "id": "C44.u8c",
@@ -267,7 +276,8 @@
    "exit": 0
   },
   "status": "ready",
-  "note": "The os module's contract suite (se/internal/io/osdoor/contract_test.go): against the fake in memory and the real module in real mode."
+  "note": "The os module's contract suite (se/internal/io/osdoor/contract_test.go): against the fake in memory and the real module in real mode.",
+  "wave": 3
  },
  {
   "id": "C44.u8d",
@@ -294,7 +304,8 @@
    "exit": 0
   },
   "status": "ready",
-  "note": "The os module's contract suite (se/internal/io/osdoor/contract_test.go): against the fake in memory and the real module in real mode."
+  "note": "The os module's contract suite (se/internal/io/osdoor/contract_test.go): against the fake in memory and the real module in real mode.",
+  "wave": 3
  },
  {
   "id": "C44.u9",
@@ -321,7 +332,8 @@
    "exit": 0
   },
   "status": "ready",
-  "note": "The other half (on an operating system the release was not tested on, the suite runs at session start) is F40.vb and F40.vc."
+  "note": "The other half (on an operating system the release was not tested on, the suite runs at session start) is F40.vb and F40.vc.",
+  "wave": 3
  },
  {
   "id": "C44.e1",
@@ -349,7 +361,8 @@
    "exit": 0
   },
   "status": "ready",
-  "note": "The os module's contract suite (se/internal/io/osdoor/contract_test.go): against the fake in memory and the real module in real mode."
+  "note": "The os module's contract suite (se/internal/io/osdoor/contract_test.go): against the fake in memory and the real module in real mode.",
+  "wave": 3
  },
  {
   "id": "C44.e2",
@@ -376,6 +389,7 @@
    "exit": 0
   },
   "status": "ready",
-  "note": "The os module's contract suite (se/internal/io/osdoor/contract_test.go): against the fake in memory and the real module in real mode."
+  "note": "The os module's contract suite (se/internal/io/osdoor/contract_test.go): against the fake in memory and the real module in real mode.",
+  "wave": 3
  }
 ]

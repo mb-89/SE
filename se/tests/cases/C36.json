@@ -24,7 +24,8 @@
    "exit": 0
   },
   "status": "ready",
-  "note": "The files module's contract suite (se/internal/io/files/contract_test.go): against the fake in memory and the real module in real mode."
+  "note": "The files module's contract suite (se/internal/io/files/contract_test.go): against the fake in memory and the real module in real mode.",
+  "wave": 2
  },
  {
   "id": "C36.u1b",
@@ -53,7 +54,8 @@
    "exit": 0
   },
   "status": "ready",
-  "note": "The files module's contract suite (se/internal/io/files/contract_test.go): against the fake in memory and the real module in real mode."
+  "note": "The files module's contract suite (se/internal/io/files/contract_test.go): against the fake in memory and the real module in real mode.",
+  "wave": 2
  },
  {
   "id": "C36.u2",
@@ -80,7 +82,8 @@
    "exit": 0
   },
   "status": "ready",
-  "note": "The files module's contract suite (se/internal/io/files/contract_test.go): against the fake in memory and the real module in real mode."
+  "note": "The files module's contract suite (se/internal/io/files/contract_test.go): against the fake in memory and the real module in real mode.",
+  "wave": 2
  },
  {
   "id": "C36.u3",
@@ -107,7 +110,8 @@
    "exit": 0
   },
   "status": "ready",
-  "note": "The files module's contract suite (se/internal/io/files/contract_test.go): against the fake in memory and the real module in real mode."
+  "note": "The files module's contract suite (se/internal/io/files/contract_test.go): against the fake in memory and the real module in real mode.",
+  "wave": 2
  },
  {
   "id": "C36.u4",
@@ -134,7 +138,8 @@
    "exit": 0
   },
   "status": "ready",
-  "note": "The files module's contract suite (se/internal/io/files/contract_test.go): against the fake in memory and the real module in real mode."
+  "note": "The files module's contract suite (se/internal/io/files/contract_test.go): against the fake in memory and the real module in real mode.",
+  "wave": 2
  },
  {
   "id": "C36.u4b",
@@ -151,7 +156,7 @@
    "E4"
   ],
   "kind": "cli",
-  "wave": 3,
+  "wave": 1,
   "setup": [],
   "run": {
    "cmd": "se new demo"
@@ -196,7 +201,8 @@
    "exit": 0
   },
   "status": "ready",
-  "note": "The files module's contract suite (se/internal/io/files/contract_test.go): against the fake in memory and the real module in real mode."
+  "note": "The files module's contract suite (se/internal/io/files/contract_test.go): against the fake in memory and the real module in real mode.",
+  "wave": 2
  },
  {
   "id": "C36.u5b",
@@ -224,7 +230,8 @@
   },
   "status": "ready",
   "note": "The real module only (TestRealWriteIsWhole runs with SE_REAL=1): the fake has no partial write.",
-  "real_only": true
+  "real_only": true,
+  "wave": 2
  },
  {
   "id": "C36.u5c",
@@ -251,7 +258,8 @@
    "exit": 0
   },
   "status": "ready",
-  "note": "The files module's contract suite (se/internal/io/files/contract_test.go): against the fake in memory and the real module in real mode."
+  "note": "The files module's contract suite (se/internal/io/files/contract_test.go): against the fake in memory and the real module in real mode.",
+  "wave": 2
  },
  {
   "id": "C36.u6",
@@ -279,7 +287,8 @@
    "exit": 0
   },
   "status": "ready",
-  "note": "The files module's contract suite (se/internal/io/files/contract_test.go): against the fake in memory and the real module in real mode."
+  "note": "The files module's contract suite (se/internal/io/files/contract_test.go): against the fake in memory and the real module in real mode.",
+  "wave": 2
  },
  {
   "id": "C36.u7",
@@ -306,7 +315,8 @@
    "exit": 0
   },
   "status": "ready",
-  "note": "The fake in both modes (TestFake)."
+  "note": "The fake in both modes (TestFake).",
+  "wave": 2
  },
  {
   "id": "C36.u8",
@@ -334,7 +344,8 @@
    "exit": 0
   },
   "status": "ready",
-  "note": "The files module's contract suite (se/internal/io/files/contract_test.go): against the fake in memory and the real module in real mode."
+  "note": "The files module's contract suite (se/internal/io/files/contract_test.go): against the fake in memory and the real module in real mode.",
+  "wave": 2
  },
  {
   "id": "C36.u8b",
@@ -361,7 +372,8 @@
    "exit": 0
   },
   "status": "ready",
-  "note": "The files module's contract suite (se/internal/io/files/contract_test.go): against the fake in memory and the real module in real mode."
+  "note": "The files module's contract suite (se/internal/io/files/contract_test.go): against the fake in memory and the real module in real mode.",
+  "wave": 2
  },
  {
   "id": "C36.e1",
@@ -388,7 +400,8 @@
    "exit": 0
   },
   "status": "ready",
-  "note": "The files module's contract suite (se/internal/io/files/contract_test.go): against the fake in memory and the real module in real mode."
+  "note": "The files module's contract suite (se/internal/io/files/contract_test.go): against the fake in memory and the real module in real mode.",
+  "wave": 2
  },
  {
   "id": "C36.e2",
@@ -415,7 +428,8 @@
    "exit": 0
   },
   "status": "ready",
-  "note": "The files module's contract suite (se/internal/io/files/contract_test.go): against the fake in memory and the real module in real mode."
+  "note": "The files module's contract suite (se/internal/io/files/contract_test.go): against the fake in memory and the real module in real mode.",
+  "wave": 2
  },
  {
   "id": "C36.e3",
@@ -442,6 +456,7 @@
    "exit": 0
   },
   "status": "ready",
-  "note": "The files module's contract suite (se/internal/io/files/contract_test.go): against the fake in memory and the real module in real mode."
+  "note": "The files module's contract suite (se/internal/io/files/contract_test.go): against the fake in memory and the real module in real mode.",
+  "wave": 2
  }
 ]

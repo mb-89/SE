@@ -43,7 +43,8 @@
    ]
   },
   "status": "ready",
-  "note": "Release suite: the real harness. The door must stamp the chat ID; the runner adds nothing to the agent's shell (A15 held in wave 0)."
+  "note": "Release suite: the real harness. The door must stamp the chat ID; the runner adds nothing to the agent's shell (A15 held in wave 0).",
+  "wave": 4
  },
  {
   "id": "E6.b1b",
@@ -84,7 +85,8 @@
    "exit": 0,
    "unchanged": true
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 4
  },
  {
   "id": "E6.b1c",
@@ -131,7 +133,8 @@
    ]
   },
   "status": "ready",
-  "note": "step.test.manual at its default, warn (C04, C38 notes)."
+  "note": "step.test.manual at its default, warn (C04, C38 notes).",
+  "wave": 4
  },
  {
   "id": "E6.b1d",
@@ -178,7 +181,8 @@
     ".se"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 4
  },
  {
   "id": "E6.b2",
@@ -230,7 +234,8 @@
    "exit": 0,
    "unchanged": true
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 4
  },
  {
   "id": "E6.b2b",
@@ -282,7 +287,8 @@
    "exit": 0,
    "unchanged": true
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 4
  },
  {
   "id": "E6.b3",
@@ -329,7 +335,8 @@
     ".se/op.log"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 4
  },
  {
   "id": "E6.b3b",
@@ -376,7 +383,8 @@
     ".se/op.log"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 4
  },
  {
   "id": "E6.b3c",
@@ -423,7 +431,8 @@
     ".se/op.log"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 4
  },
  {
   "id": "E6.b3d",
@@ -473,7 +482,8 @@
    "exit": 0,
    "unchanged": true
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 4
  },
  {
   "id": "E6.b4",
@@ -521,7 +531,8 @@
     ".se"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 4
  },
  {
   "id": "E6.b5",
@@ -585,7 +596,8 @@
     ".se/findings.json": "se-008"
    }
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 4
  },
  {
   "id": "E6.b5b",
@@ -648,7 +660,8 @@
     ".se/findings.json": "se-008"
    }
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 4
  },
  {
   "id": "E6.b6",
@@ -716,7 +729,8 @@
   },
   "status": "ready",
   "note": "Needs the real Vale. se findings --open waits for the background checks (C05.u2, CR-13 #508).",
-  "real_only": true
+  "real_only": true,
+  "wave": 4
  },
  {
   "id": "E6.b7",
@@ -788,7 +802,8 @@
     ".se"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 4
  },
  {
   "id": "E6.b7b",
@@ -871,7 +886,8 @@
     "refs/heads/release"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 4
  },
  {
   "id": "E6.b8",
@@ -936,7 +952,8 @@
     ".se"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 4
  },
  {
   "id": "E6.b9",
@@ -983,7 +1000,8 @@
     ".se/op.log"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 4
  },
  {
   "id": "E6.b9b",
@@ -1049,7 +1067,8 @@
     ".se"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 4
  },
  {
   "id": "E6.b10",
@@ -1101,7 +1120,8 @@
     ".se"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 4
  },
  {
   "id": "E6.b10b",
@@ -1162,7 +1182,8 @@
     ".se"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 4
  },
  {
   "id": "E6.b11",
@@ -1216,6 +1237,7 @@
     ".se"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 4
  }
 ]

@@ -76,7 +76,8 @@
     ".se"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 1
  },
  {
   "id": "C43.u3",
@@ -203,7 +204,8 @@
    }
   },
   "status": "ready",
-  "note": ".se/results is a file where SE keeps a folder (C41), so se test cannot keep its results: SE failed. A finding needs a remedy (C05), so the answer has one."
+  "note": ".se/results is a file where SE keeps a folder (C41), so se test cannot keep its results: SE failed. A finding needs a remedy (C05), so the answer has one.",
+  "wave": 1
  },
  {
   "id": "C43.u5",
@@ -258,7 +260,8 @@
    ]
   },
   "status": "ready",
-  "note": "git's refused push has several lines; the answer keeps the meaningful one. The push to dev keeps the merge and warns (C18.e3), so exit 0."
+  "note": "git's refused push has several lines; the answer keeps the meaningful one. The push to dev keeps the merge and warns (C18.e3), so exit 0.",
+  "wave": 1
  },
  {
   "id": "C43.u6",
@@ -302,7 +305,8 @@
    ],
    "remedy": "se push dev"
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 1
  },
  {
   "id": "C43.u6b",
@@ -365,7 +369,8 @@
    ]
   },
   "status": "ready",
-  "note": "A change file (change/1) with no format line gives se-002 with its remedy."
+  "note": "A change file (change/1) with no format line gives se-002 with its remedy.",
+  "wave": 1
  },
  {
   "id": "C43.u7",
@@ -394,6 +399,7 @@
    "exit": 0
   },
   "status": "ready",
-  "note": "The stand-in answer itself (internal/cli TestStub), so the case holds before and after the build; the red runner (7.4) checks that every case of an unbuilt part gets it."
+  "note": "The stand-in answer itself (internal/cli TestStub), so the case holds before and after the build; the red runner (7.4) checks that every case of an unbuilt part gets it.",
+  "wave": 1
  }
 ]
