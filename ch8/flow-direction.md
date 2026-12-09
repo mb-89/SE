@@ -109,3 +109,19 @@ The flow has two parts, and they apply in different places.
   They no longer reach the person as a list at the end; each reaches the queue when it is ready, while work goes on.
 
 For the second iteration, like the rest of this note. `ch8/flow-research.md` tests both parts against sources.
+
+## After the research (the person, 9 Dec)
+
+- **Acceptance stays light.** No hidden tests, no mutation-testing machinery, no build attestation. Editing a test
+  to get green is the agent taking a shortcut, not malice, and lenient by default covers it: at blessing SE stores
+  a hash of the package's test files; at acceptance SE compares it and runs the tests itself (the run a push to dev
+  does already), and the page shows that run, not the worker's claim. A changed test file goes back to review. The
+  in-memory runner with its fakes stays as it is; the existing "want can fail" check (SE_WRONG) stays.
+- **Per chapter, rules for what the agent may decide.** Each chapter gets its own rule for which decisions go to the
+  person and which the agent takes. Example: tests are the agent's; the person's part of testing is the stories'
+  acceptance tests (the outer loop).
+- **Coupled items go as one block.** Requirements come as clusters that belong together, not one by one; writing
+  a single requirement is too cheap to review alone.
+- **The pre-review is switchable.** The reviewer agent before the person, and each other element of the loop, can be
+  switched on and off (settings), and is tried out before it becomes the default.
+- **Architecture candidates in parallel:** possible, but the person may not want to review several; open.
