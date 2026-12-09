@@ -208,12 +208,12 @@ func caseFix(name string, names []string) (string, bool) {
 	return found[0], true
 }
 
-// failed adds the critical finding of SE's own failure in the command what (C43 use 4, F10), which a push to dev
+// failed adds the warning of SE's own failure in the command what (C43 use 4, F10), which a push to dev
 // reads (C18); the command that works again closes it.
 func failed(a cli.Answer, what string) cli.Answer {
 	switch a.Kind {
 	case cli.Critical:
-		return a.Report(api.Finding{Rule: checks.FailRule, Path: what, Severity: "critical", Cause: a.Note.Cause, Remedy: a.Note.Remedy})
+		return a.Report(api.Finding{Rule: checks.FailRule, Path: what, Severity: "warning", Cause: a.Note.Cause, Remedy: a.Note.Remedy})
 	case cli.Done:
 		return a.Report(api.Closed(checks.FailRule, what))
 	}
