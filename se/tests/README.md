@@ -44,7 +44,6 @@ of skip by name (todo, real-mode only, memory only, release suite), so a skip is
 | `status` | `ready` (the runner runs it) or `judged` (a judged test: a model grades it; release suite). Nothing else. |
 | `todo` | The case is not written yet; the text says what is missing. The runner skips it and lists it. It does not count in the matrix or the claim check. |
 | `real_only` | `true`: the case needs what only the real world has (such as the real `go` program). In memory it is skipped and listed. |
-| `memory_only` | `true`: the case checks a fake itself (the programs fake's untaught command, the clock fake). In real mode it is skipped and listed. |
 | `suite` | `true`: a suite-only case that is not an agent run, such as a timed test (C6: a work test reads no wall clock). It runs only with `SE_SUITE=1` (in memory or real mode, as `real_only` says); otherwise it is skipped and listed with the release suite. Requirement Q cases with a time budget use it with the want `within`. |
 | `rubric`, `pass` | Judged tests only (below) |
 | `note` | Optional. What the case assumes. |
@@ -98,7 +97,6 @@ setup put there.
 | more than one | `{"steps": [run, run, ...]}`: the output wants apply to the last step, the place wants to the end state. A step that answers "not implemented" ends the run with that answer (the later steps need what it did not build) |
 | an edit between steps | `{"file": {"path": "a.md", "text": "..."}}` inside `steps`: the agent or the person changes a file between two commands. `{install}` is the installed SE (C01; in real mode `$HOME/.se`), `{home}` the scratch home (in memory kept for the harness fake) |
 | a file removed between steps | `{"file": {"path": "{install}/checks/git.toml", "text": null}}` inside `steps`: the file is gone |
-| in a folder | `{"cmd": "se state", "dir": "demo"}`: the command runs in that folder of the case folder (a project `se new` made), real mode only (mark the case `real_only`) |
 | outside `se` | `{"shell": "{install}/hooks/pre.sh", "stdin": "...", "no_se": true}` inside `steps`: a command line the person or the harness runs outside `se` (the installed hook script, a hand `git push`), real mode only (mark the case `real_only`). `no_se`: `se` is not on its `PATH` (SE is down, C25.u2) |
 
 ### Agent runs

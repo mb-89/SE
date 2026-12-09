@@ -2,24 +2,28 @@
  {
   "id": "E8.b1",
   "source": "E8 behaviour 1",
-  "text": "clean -> landed",
-  "level": "element",
-  "reqs": [],
+  "text": "clean -> pushed to dev",
   "serves": [
    "E8.b1"
   ],
+  "claims": [
+   "E8.b1: a clean work branch is pushed to dev: the merge commit on main",
+   "E8.b1: and on the remote"
+  ],
+  "level": "element",
+  "reqs": [
+   "F26"
+  ],
   "needs": [
-   "E8",
-   "E2",
-   "E4",
-   "E6",
-   "E7"
+   "E8"
   ],
   "kind": "cli",
-  "wave": 4,
   "setup": [
    {
     "se_project": {}
+   },
+   {
+    "sh": "git init -q --bare .git/remote.git && git remote add origin .git/remote.git"
    },
    {
     "sh": "git checkout -q -b work"
@@ -35,11 +39,28 @@
    }
   ],
   "run": {
-   "cmd": "se land"
+   "cmd": "se push dev"
   },
   "want": {
+   "exit": 0,
    "stdout_contains": [
-    "landed"
+    "pushed ",
+    " to main"
+   ],
+   "refs": {
+    "refs/heads/main": "SE-Push-Dev: "
+   },
+   "remote": {
+    "origin/main": [
+     "work: add a note"
+    ]
+   },
+   "unchanged": [
+    "refs/heads/main",
+    "origin/main",
+    "refs/remotes/origin/main",
+    "HEAD",
+    ".se"
    ]
   },
   "status": "ready"
@@ -48,37 +69,30 @@
   "id": "E8.b2",
   "source": "E8 behaviour 2",
   "text": "own error finding -> refused (F26)",
+  "serves": [
+   "E8.b2"
+  ],
+  "claims": [
+   "E8.b2: an error finding of the work branch's own change refuses the push to dev",
+   "E8.b2: main and the remote do not move"
+  ],
   "level": "element",
   "reqs": [
    "F26"
   ],
-  "serves": [
-   "E8.b2"
-  ],
   "needs": [
-   "E8",
-   "E2",
-   "E4",
-   "E6",
-   "E7"
+   "E8"
   ],
   "kind": "cli",
-  "wave": 4,
   "setup": [
    {
     "se_project": {}
    },
    {
+    "sh": "git init -q --bare .git/remote.git && git remote add origin .git/remote.git"
+   },
+   {
     "sh": "git checkout -q -b work"
-   },
-   {
-    "file": {
-     "path": "notes/a.md",
-     "text": "A note.\n"
-    }
-   },
-   {
-    "commit": "work: add a note"
    },
    {
     "file": {
@@ -91,35 +105,43 @@
    }
   ],
   "run": {
-   "cmd": "se land"
+   "cmd": "se push dev"
   },
   "want": {
+   "exit": 2,
    "stderr_contains": [
-    "refused",
     "des-004"
+   ],
+   "remedy": "",
+   "remote": {
+    "origin/main": null
+   },
+   "unchanged": [
+    ".se"
    ]
   },
-  "status": "ready",
-  "note": "E8 asks E6 to check the merged tree. Assumes des-004 flags a contract with an empty users list, as the C17 example shows (\"C12 has no users\"). Refusal assumed on stderr."
+  "status": "ready"
  },
  {
   "id": "E8.b3",
   "source": "E8 behaviour 3",
   "text": "merge breaks a test -> refused (the merged tree is tested)",
-  "level": "element",
-  "reqs": [],
   "serves": [
    "E8.b3"
   ],
+  "claims": [
+   "E8.b3: a merge that breaks a test refuses the push to dev: the merged tree is tested",
+   "E8.b3: main does not move"
+  ],
+  "level": "element",
+  "reqs": [
+   "F26",
+   "F29"
+  ],
   "needs": [
-   "E8",
-   "E2",
-   "E4",
-   "E6",
-   "E7"
+   "E8"
   ],
   "kind": "cli",
-  "wave": 4,
   "setup": [
    {
     "se_project": {}
@@ -168,67 +190,129 @@
    }
   ],
   "run": {
-   "cmd": "se land"
+   "cmd": "se push dev"
   },
   "want": {
+   "exit": 2,
    "stderr_contains": [
-    "refused"
+    "TestB"
+   ],
+   "remedy": "",
+   "unchanged": [
+    "refs/heads/work",
+    "HEAD",
+    ".se"
    ]
   },
   "status": "ready",
-  "note": "Needs Go. TestB passes on work and on main has no test; only the merged tree fails it. Text not fixed by the contract: the case checks a fragment.",
+  "note": "Needs Go. TestB passes on work; main has no test; only the merged tree fails it. The merge may stay on work (C18.e1).",
   "real_only": true
  },
  {
   "id": "E8.b4",
   "source": "E8 behaviour 4",
   "text": "merge adds an error finding -> refused",
-  "level": "element",
-  "reqs": [
-   "C7",
-   "F15",
-   "F16",
-   "F26",
-   "Q2",
-   "Q9"
-  ],
   "serves": [
    "E8.b4"
   ],
+  "claims": [
+   "E8.b4: a merge that adds an error finding refuses the push to dev: neither branch alone has it",
+   "E8.b4: main does not move"
+  ],
+  "level": "element",
+  "reqs": [
+   "F26",
+   "F38"
+  ],
   "needs": [
+   "E6",
    "E8"
   ],
-  "kind": "api",
-  "wave": 5,
-  "setup": [],
-  "run": null,
-  "want": {},
+  "kind": "cli",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "modules.toml",
+     "text": "format = \"modules/1\"\n\n[[module]]\nname = \"gitio\"\nfolder = \"internal/gitio\"\nio = true\nsuite = \"internal/gitio/gitio_test.go\"\nblocks = []\n\n[[module]]\nname = \"state\"\nfolder = \"internal/state\"\nio = false\nsuite = \"internal/state/state_test.go\"\nblocks = []\n"
+    }
+   },
+   {
+    "commit": "modules"
+   },
+   {
+    "sh": "git checkout -q -b work"
+   },
+   {
+    "file": {
+     "path": "internal/state/s.go",
+     "text": "package state\n\nimport \"os/exec\"\n\nfunc Status() error { return exec.Command(\"git\", \"status\").Run() }\n"
+    }
+   },
+   {
+    "commit": "work: state runs git"
+   },
+   {
+    "sh": "git checkout -q main"
+   },
+   {
+    "file": {
+     "path": "modules.toml",
+     "text": "format = \"modules/1\"\n\n[[module]]\nname = \"gitio\"\nfolder = \"internal/gitio\"\nio = true\nsuite = \"internal/gitio/gitio_test.go\"\nblocks = [\"exec.Command(\\\"git\\\"\"]\n\n[[module]]\nname = \"state\"\nfolder = \"internal/state\"\nio = false\nsuite = \"internal/state/state_test.go\"\nblocks = []\n"
+    }
+   },
+   {
+    "commit": "main: gitio owns running git"
+   },
+   {
+    "sh": "git checkout -q work"
+   }
+  ],
+  "run": {
+   "cmd": "se push dev"
+  },
+  "want": {
+   "exit": 2,
+   "stderr_contains": [
+    "gitio"
+   ],
+   "remedy": "",
+   "unchanged": [
+    "refs/heads/work",
+    "HEAD",
+    ".se"
+   ]
+  },
   "status": "ready",
-  "todo": "underspecified: no contract fixes an error rule that looks at more than one file, so no fixture makes a finding that only the merged tree has (se-002 and the C41 format line look at one file). A merge that breaks a test is E8.b3."
+  "note": "The block-list check (C17.u5) looks at two files: main adds the entry, work adds the call."
  },
  {
   "id": "E8.b5",
   "source": "E8 behaviour 5",
-  "text": "open warnings only -> landed (warnings are read at release)",
+  "text": "open warnings only -> pushed to dev (warnings are read at a push to release)",
+  "serves": [
+   "E8.b5"
+  ],
+  "claims": [
+   "E8.b5: with open warnings only, the work is pushed to dev"
+  ],
   "level": "element",
   "reqs": [
    "F26"
   ],
-  "serves": [
-   "E8.b5"
-  ],
   "needs": [
-   "E8",
-   "E2",
-   "E4",
    "E6",
-   "E7"
+   "E8"
   ],
   "kind": "cli",
-  "wave": 4,
   "setup": [
    {
     "se_project": {}
+   },
+   {
+    "sh": "git init -q --bare .git/remote.git && git remote add origin .git/remote.git"
    },
    {
     "sh": "git checkout -q -b work"
@@ -241,15 +325,6 @@
    },
    {
     "commit": "work: add a note"
-   },
-   {
-    "file": {
-     "path": "README.md",
-     "text": "Readme.\n"
-    }
-   },
-   {
-    "commit": "work: readme"
    }
   ],
   "run": {
@@ -258,44 +333,60 @@
      "call": "E6.report_finding",
      "args": {
       "rule": "doc-003",
-      "path": "README.md",
+      "path": "notes/a.md",
       "line": 1,
       "severity": "warning",
       "remedy": "put the main point first"
      }
     },
     {
-     "cmd": "se land"
+     "cmd": "se push dev"
     }
    ]
   },
   "want": {
    "exit": 0,
    "stdout_contains": [
-    "landed"
+    "pushed "
+   ],
+   "refs": {
+    "refs/heads/main": "SE-Push-Dev: "
+   },
+   "remote": {
+    "origin/main": [
+     "work: add a note"
+    ]
+   },
+   "unchanged": [
+    "refs/heads/main",
+    "origin/main",
+    "refs/remotes/origin/main",
+    "HEAD",
+    ".se"
    ]
   },
-  "status": "ready",
-  "note": "An open warning does not block a landing (CR-4 I-1); a release reads it (C32.e1)."
+  "status": "ready"
  },
  {
   "id": "E8.b6",
   "source": "E8 behaviour 6",
   "text": "conflict -> refused before any check runs",
-  "level": "element",
-  "reqs": [],
   "serves": [
    "E8.b6"
   ],
+  "claims": [
+   "E8.b6: a conflict refuses the push to dev, with the conflicting path",
+   "E8.b6: before any check runs (a breach on work is not reported)",
+   "E8.b6: nothing changes"
+  ],
+  "level": "element",
+  "reqs": [
+   "F26"
+  ],
   "needs": [
-   "E8",
-   "E2",
-   "E4",
-   "E6",
-   "E7"
+   "E8"
   ],
   "kind": "cli",
-  "wave": 4,
   "setup": [
    {
     "se_project": {}
@@ -319,6 +410,12 @@
     }
    },
    {
+    "file": {
+     "path": "ch6/contracts.json",
+     "text": "{\n \"contracts\": {\n  \"C12\": {\n   \"name\": \"Machine performance factor\",\n   \"owner\": \"E1 Installer\",\n   \"users\": [],\n   \"uses\": [],\n   \"errors\": []\n  }\n }\n}\n"
+    }
+   },
+   {
     "commit": "work change"
    },
    {
@@ -338,39 +435,140 @@
    }
   ],
   "run": {
-   "cmd": "se land"
+   "cmd": "se push dev"
   },
   "want": {
+   "exit": 2,
    "stderr_contains": [
-    "conflict"
+    "notes/a.md"
+   ],
+   "stderr_not_contains": [
+    "des-004"
+   ],
+   "remedy": "",
+   "unchanged": [
+    ".se"
    ]
   },
-  "status": "ready",
-  "note": "Both branches change the same line. Text not fixed by the contract: the case checks a fragment. Refusal assumed on stderr."
+  "status": "ready"
  },
  {
   "id": "E8.b7",
   "source": "E8 behaviour 7",
+  "text": "uncommitted files -> the committed state is checked and pushed; the answer names the files that stay",
+  "serves": [
+   "E8.b7"
+  ],
+  "claims": [
+   "E8.b7: with uncommitted files, the committed state is pushed",
+   "E8.b7: only the committed state is checked (an uncommitted breach is not reported)",
+   "E8.b7: the answer names the files that stay; they stay on the branch"
+  ],
+  "level": "element",
+  "reqs": [
+   "F26"
+  ],
+  "needs": [
+   "E8"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git init -q --bare .git/remote.git && git remote add origin .git/remote.git"
+   },
+   {
+    "sh": "git checkout -q -b work"
+   },
+   {
+    "file": {
+     "path": "notes/a.md",
+     "text": "A note.\n"
+    }
+   },
+   {
+    "commit": "work: add a note"
+   },
+   {
+    "file": {
+     "path": "notes/b.md",
+     "text": "Draft.\n"
+    }
+   },
+   {
+    "file": {
+     "path": "ch6/contracts.json",
+     "text": "{\n \"contracts\": {\n  \"C12\": {\n   \"name\": \"Machine performance factor\",\n   \"owner\": \"E1 Installer\",\n   \"users\": [],\n   \"uses\": [],\n   \"errors\": []\n  }\n }\n}\n"
+    }
+   }
+  ],
+  "run": {
+   "cmd": "se push dev"
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "stay uncommitted",
+    "notes/b.md"
+   ],
+   "stderr_not_contains": [
+    "des-004"
+   ],
+   "files": {
+    "notes/b.md": "Draft."
+   },
+   "refs": {
+    "refs/heads/main": "SE-Push-Dev: "
+   },
+   "remote": {
+    "origin/main": [
+     "work: add a note"
+    ]
+   },
+   "unchanged": [
+    "refs/heads/main",
+    "origin/main",
+    "refs/remotes/origin/main",
+    "HEAD",
+    ".se"
+   ]
+  },
+  "status": "ready"
+ },
+ {
+  "id": "E8.b8",
+  "source": "E8 behaviour 8",
   "text": "foreign project -> refused",
+  "serves": [
+   "E8.b8"
+  ],
+  "claims": [
+   "E8.b8: a push to dev in a foreign project is refused; nothing changes"
+  ],
   "level": "element",
   "reqs": [
    "Q3"
   ],
-  "serves": [
-   "E8.b7"
-  ],
   "needs": [
-   "E8",
-   "E2",
-   "E4"
+   "E8"
   ],
   "kind": "cli",
-  "wave": 4,
   "setup": [
    {
     "repo": "main"
    },
    {
+    "file": {
+     "path": "README.md",
+     "text": "Readme.\n"
+    }
+   },
+   {
+    "commit": "readme"
+   },
+   {
     "sh": "git checkout -q -b work"
    },
    {
@@ -384,103 +582,43 @@
    }
   ],
   "run": {
-   "cmd": "se land"
+   "cmd": "se push dev"
   },
   "want": {
+   "exit": 2,
    "stderr_contains": [
     "foreign project"
-   ]
+   ],
+   "remedy": "",
+   "unchanged": true
   },
-  "status": "ready",
-  "note": "Fragment as in C02 and C14. Refusal assumed on stderr."
- },
- {
-  "id": "E8.b8",
-  "source": "E8 behaviour 8",
-  "text": "release with an open warning or worse -> no tag (F16)",
-  "level": "element",
-  "reqs": [
-   "F16"
-  ],
-  "serves": [
-   "E8.b8"
-  ],
-  "needs": [
-   "E8",
-   "E2",
-   "E4",
-   "E6",
-   "E7",
-   "E9"
-  ],
-  "kind": "cli",
-  "wave": 4,
-  "setup": [
-   {
-    "se_project": {}
-   },
-   {
-    "file": {
-     "path": "se.toml",
-     "text": "rule.des-004.level = \"warning\"\n"
-    }
-   },
-   {
-    "commit": "project settings"
-   },
-   {
-    "file": {
-     "path": "ch6/contracts.json",
-     "text": "{\n \"contracts\": {\n  \"C12\": {\n   \"name\": \"Machine performance factor\",\n   \"owner\": \"E1 Installer\",\n   \"users\": [],\n   \"uses\": [],\n   \"errors\": []\n  }\n }\n}\n"
-    }
-   },
-   {
-    "commit": "contracts"
-   }
-  ],
-  "run": {
-   "cmd": "se release",
-   "stdin": "y\n"
-  },
-  "want": {
-   "stderr_contains": [
-    "des-004"
-   ]
-  },
-  "status": "ready",
-  "note": "The project lowers des-004 to a warning; a warning still blocks the tag. The tag cannot be read by a want key. Assumes des-004 flags a contract with an empty users list, as the C17 example shows (\"C12 has no users\"). Refusal assumed on stderr."
+  "status": "ready"
  },
  {
   "id": "E8.b9",
   "source": "E8 behaviour 9",
-  "text": "a rule switched off in a chat and a violation landed -> the release runs the checks again with project settings, finds it, and gives no tag",
-  "level": "element",
-  "reqs": [
-   "F16",
-   "Q9"
-  ],
+  "text": "push to release with an open warning or worse -> no push and no tag (F16)",
   "serves": [
    "E8.b9"
   ],
+  "claims": [
+   "E8.b9: a push to release with an open error finding: no push and no tag"
+  ],
+  "level": "element",
+  "reqs": [
+   "F16"
+  ],
   "needs": [
-   "E8",
-   "E2",
-   "E4",
    "E6",
-   "E7",
-   "E9"
+   "E8"
   ],
   "kind": "cli",
-  "wave": 4,
   "setup": [
    {
     "se_project": {}
    },
    {
-    "chat": "c1"
-   },
-   {
-    "sh": "git checkout -q -b work"
+    "sh": "git init -q --bare .git/remote.git && git remote add origin .git/remote.git"
    },
    {
     "file": {
@@ -490,69 +628,79 @@
    },
    {
     "commit": "work: add a note"
-   },
-   {
-    "file": {
-     "path": "ch6/contracts.json",
-     "text": "{\n \"contracts\": {\n  \"C12\": {\n   \"name\": \"Machine performance factor\",\n   \"owner\": \"E1 Installer\",\n   \"users\": [],\n   \"uses\": [],\n   \"errors\": []\n  }\n }\n}\n"
-    }
-   },
-   {
-    "commit": "work: contracts"
    }
   ],
   "run": {
    "steps": [
     {
-     "prompt": "/se-config set rule.des-004.on false"
+     "call": "E6.report_finding",
+     "args": {
+      "rule": "tst-002",
+      "path": "notes/a.md",
+      "line": 1,
+      "severity": "error",
+      "remedy": "add a test for f"
+     }
     },
     {
-     "cmd": "se land",
-     "by": "agent"
-    },
-    {
-     "cmd": "se release",
+     "cmd": "se push release",
      "stdin": "y\n"
     }
    ]
   },
   "want": {
+   "exit": 2,
    "stderr_contains": [
-    "des-004"
+    "tst-002"
+   ],
+   "remedy": "add a test for f",
+   "remote": {
+    "origin/release": null
+   },
+   "tags": {
+    "v0.1.0": null
+   },
+   "unchanged": [
+    "refs/heads/release",
+    ".se"
    ]
   },
   "status": "ready",
-  "note": "The chat switches des-004 off and the breach lands; the release runs the checks again with project settings. Assumes des-004 flags a contract with an empty users list, as the C17 example shows (\"C12 has no users\"). Refusal assumed on stderr. The landing is the agent's call, so the chat setting is in force for it (CR-6 E11)."
+  "note": "A warning is F16.vb and F15.vd."
  },
  {
-  "id": "E8.b10",
-  "source": "E8 behaviour 10",
-  "text": "landing under a chat setting -> the merge commit names it; the release report lists it",
+  "id": "E8.b9b",
+  "source": "E8 behaviour 9",
+  "text": "push to release with an open warning or worse -> no push and no tag (F16)",
+  "serves": [
+   "E8.b9"
+  ],
+  "claims": [
+   "E8.b9: a push to release with an open critical finding: no push and no tag"
+  ],
   "level": "element",
   "reqs": [
-   "Q9"
-  ],
-  "serves": [
-   "E8.b10"
+   "F16",
+   "F10"
   ],
   "needs": [
-   "E8",
+   "E1",
    "E2",
-   "E4",
-   "E6",
-   "E7"
+   "E8"
   ],
   "kind": "cli",
-  "wave": 4,
   "setup": [
+   {
+    "os": "linux"
+   },
+   {
+    "fake": "claude"
+   },
    {
     "se_project": {}
    },
    {
-    "chat": "c1"
-   },
-   {
-    "sh": "git checkout -q -b work"
+    "sh": "git init -q --bare .git/remote.git && git remote add origin .git/remote.git"
    },
    {
     "file": {
@@ -567,20 +715,127 @@
   "run": {
    "steps": [
     {
-     "prompt": "/se-config set rule.tst-002.level warning"
+     "cmd": "RUNME setup install"
     },
     {
-     "cmd": "se land",
-     "by": "agent"
+     "file": {
+      "path": "{install}/hooks/pre.sh",
+      "text": "#!/bin/sh\nexit 0\n"
+     }
+    },
+    {
+     "hook": "SessionStart",
+     "event": {
+      "session_id": "c1",
+      "hook_event_name": "SessionStart",
+      "source": "startup"
+     }
+    },
+    {
+     "cmd": "se push release",
+     "stdin": "y\n"
     }
    ]
   },
   "want": {
-   "git_log_contains": [
-    "SE-Chat-Setting: rule.tst-002.level=warning"
+   "exit": 2,
+   "stderr_contains": [
+    "se-008"
+   ],
+   "remedy": "RUNME setup repair",
+   "remote": {
+    "origin/release": null
+   },
+   "tags": {
+    "v0.1.0": null
+   }
+  },
+  "status": "ready"
+ },
+ {
+  "id": "E8.b10",
+  "source": "E8 behaviour 10",
+  "text": "push to release -> the release suite runs on the release branch, and the tag is on the release branch, not on the dev branch (F15, F16)",
+  "serves": [
+   "E8.b10"
+  ],
+  "claims": [
+   "E8.b10: the tag is on the release branch",
+   "E8.b10: and not on the dev branch",
+   "E8.b10: the release branch with its own fix is pushed"
+  ],
+  "level": "element",
+  "reqs": [
+   "F15",
+   "F16"
+  ],
+  "needs": [
+   "E8"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git init -q --bare .git/remote.git && git remote add origin .git/remote.git"
+   },
+   {
+    "sh": "git checkout -q -b release"
+   },
+   {
+    "file": {
+     "path": "fixed.txt",
+     "text": "hotfix\n"
+    }
+   },
+   {
+    "commit": "fix: hotfix on release"
+   },
+   {
+    "sh": "git checkout -q main"
+   },
+   {
+    "file": {
+     "path": "notes/a.md",
+     "text": "A note.\n"
+    }
+   },
+   {
+    "commit": "feat: add notes"
+   }
+  ],
+  "run": {
+   "cmd": "se push release",
+   "stdin": "y\n"
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "tagged v0.1.0 on release"
+   ],
+   "tags": {
+    "v0.1.0": {
+     "on": "release",
+     "not_on": "main"
+    }
+   },
+   "remote": {
+    "origin/release": [
+     "fix: hotfix on release",
+     "feat: add notes"
+    ]
+   },
+   "unchanged": [
+    "refs/heads/release",
+    "refs/tags/v0.1.0",
+    "origin/release",
+    "refs/remotes/origin/release",
+    "HEAD",
+    ".se"
    ]
   },
   "status": "ready",
-  "note": "The release report part is C32.u1. git_log_contains reads HEAD; assumes HEAD shows the landing commit after se land."
+  "note": "The release branch has a fix main does not have, so its tip after the merge is not on main. The suite on the release branch is F15.vc."
  }
 ]
