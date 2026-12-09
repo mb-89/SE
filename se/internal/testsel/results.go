@@ -17,13 +17,16 @@ const (
 	owner         = "E7 Test selection"
 )
 
-// Result is the result of one test (C10): its id, "pass", "fail" or "skip", and the hash of its inputs where the
+// Result is the result of one test (C10): its id (`<file>::<test>`, C19), "pass", "fail", "skip" or "pending" (not
+// run), and the hash of its inputs where the
 // selector gives one (Go: the files of the packages the test builds from). A test tool that keeps its own selection
 // key (pytest-testmon, Jest) gives none (A9).
 type Result struct {
 	ID     string `json:"id"`
 	Result string `json:"result"`
+	Flaky  bool   `json:"flaky,omitempty"` // it passed and failed with the same inputs (F27)
 	Inputs string `json:"inputs,omitempty"`
+	line   int    // the line of the test in its file, for its finding
 }
 
 // Results are the test results of one tree (C10): a result is valid only for the tree it ran on.

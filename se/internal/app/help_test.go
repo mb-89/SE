@@ -27,7 +27,7 @@ func TestHelp(t *testing.T) {
 		{[]string{"help", "push"}, "usage: se push\npush the work to the dev branch (se push dev) or to the release branch (se push release)\n"},
 		{[]string{"check", "-h"}, "usage: se check <path> | --changed | --all\ncheck files\n"},
 		{[]string{"config", "show", "--help"}, "usage: se config show | set <key> <value> [--project --reason <why>] | reset <key>\n"},
-		{[]string{"trace", "--help"}, "usage: se trace\ncheck the trace from requirements to tests (not built yet)\n"},
+		{[]string{"trace", "--help"}, "usage: se trace <id>\ncheck the trace from requirements to tests\n"},
 		{[]string{"6.1", "--help"}, "usage: se 6.1\nstep 6.1 Interfaces: write ch6/contracts.json, then se checkpoint --step 6.1\n"},
 	} {
 		if code, out, errs := run(x, "", c.args...); code != 0 || !strings.HasPrefix(out, c.want) || errs != "" {
@@ -37,7 +37,7 @@ func TestHelp(t *testing.T) {
 	if code, _, errs := run(x, "", "help", "nosuch"); code != 2 || !strings.HasPrefix(errs, "se: refused: unknown command nosuch; remedy: ") {
 		t.Errorf("help nosuch: %d %q", code, errs)
 	}
-	for _, l := range []string{"trace", "version"} {
+	for _, l := range []string{"version"} {
 		if !regexp.MustCompile(`\n  ` + l + ` +[^\n]*\(not built yet\)\n`).MatchString(list) {
 			t.Errorf("%s is not marked: %q", l, list)
 		}

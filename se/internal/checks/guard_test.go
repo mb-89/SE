@@ -96,7 +96,7 @@ func TestRead(t *testing.T) {
 		{`bash -lc 'cd sub && se config set rule.x off'`, "refuse C04"},
 		{`bash -o pipefail -c "se config set rule.x off"`, "refuse C04"},
 		{`eval "se config set rule.x off"`, "refuse C04"},
-		{"env -u SE_CHAT_ID se config set rule.x off", "refuse C04"},
+		{"env -u SE_CHAT se config set rule.x off", "refuse C04"},
 		{"env -i PATH=/bin /usr/local/bin/se config set rule.x off", "refuse C04"},
 		{`env -S "se config set rule.x off"`, "refuse C04"},
 		{"echo off | xargs -n 1 se config set rule.x", "refuse C04"},
@@ -429,7 +429,7 @@ func TestGuardUnread(t *testing.T) {
 		} {
 			f := Guard
 			if ev.Kind == "post-tool" {
-				f = After
+				f = func(x sio.IO, ev sio.Event) cli.Answer { return After(x, ev, nil) }
 			}
 			before, _ := tree.Read(".se/op.log")
 			a := f(x, ev)
@@ -928,9 +928,9 @@ func TestGuardSeHook(t *testing.T) {
 		{"se hook prompt < /tmp/typed.json", "refuse C04"},
 		{"se hook PreToolUse", "refuse C04"},
 		{"echo '{}' | se hook prompt", "refuse C04"},
-		{"env SE_CHAT_ID= se hook prompt", "refuse C04"},
-		{"env -u SE_CHAT_ID se hook prompt", "refuse C04"},
-		{"SE_CHAT_ID= se hook prompt", "refuse C04"},
+		{"env SE_CHAT= se hook prompt", "refuse C04"},
+		{"env -u SE_CHAT se hook prompt", "refuse C04"},
+		{"SE_CHAT= se hook prompt", "refuse C04"},
 		{"sh -c 'se hook prompt'", "refuse C04"},
 		{"bash -lc \"se hook prompt < x.json\"", "refuse C04"},
 		{"/usr/local/bin/se hook prompt", "refuse C04"},

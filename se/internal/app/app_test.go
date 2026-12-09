@@ -114,7 +114,7 @@ func TestSetWhileTheOpLogFails(t *testing.T) {
 		t.Fatalf("set: %d %q %q", code, out, errs)
 	}
 	x.Clock = clock.NewFake(time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC))
-	x.Env = map[string]string{"SE_CHAT_ID": "c1"}
+	x.Env = map[string]string{"SE_CHAT": "c1"}
 	if _, out, errs := run(x, "", "config", "show"); !strings.Contains(out, "rule.tst-002.level = warning (chat") {
 		t.Fatalf("show: %q %q", out, errs)
 	}
@@ -132,7 +132,7 @@ func TestOpLogGapAfterRepair(t *testing.T) {
 	_ = tree.Seed(".se/findings.json", []byte(`{"format": "findings/1", "findings": [{"rule": "se-003", `+
 		`"path": ".se/op.log", "severity": "critical", "cause": "op-log not written since 2026-12-01T10:00:00Z", "remedy": "r"}]}`))
 	run(x, "", "mode")
-	x.Env = map[string]string{"SE_CHAT_ID": "c1"}
+	x.Env = map[string]string{"SE_CHAT": "c1"}
 	_, out, errs := run(x, "", "config", "show")
 	if f := read(tree, ".se/findings.json"); !strings.Contains(out, "rule.tst-002.level = warning (chat") ||
 		strings.Contains(f, "se-00") {
@@ -479,7 +479,7 @@ func TestRegistryReadsTOML(t *testing.T) {
 // se mcp: it is the person's ask, passed on by the agent. It adds only SE's missing files.
 func TestAgentNewInAForeignProject(t *testing.T) {
 	x, tree := world(t, false)
-	x.Env = map[string]string{"SE_CHAT_ID": "c1"}
+	x.Env = map[string]string{"SE_CHAT": "c1"}
 	if code, out, errs := run(x, "", "new", "demo"); code != 0 || !strings.Contains(out, "new SE project demo") {
 		t.Fatalf("new demo: %d %q %q", code, out, errs)
 	}

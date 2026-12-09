@@ -13,7 +13,6 @@ import (
 	"se/internal/cli"
 	"se/internal/install"
 	sio "se/internal/io"
-	"se/internal/io/harness"
 	"se/internal/learn"
 )
 
@@ -280,12 +279,10 @@ const identityTail = ", a systematic engineering agent. Docs: " + Docs
 
 // Start is the session start (C25): the line that names SE, the mode, the state and the next step (C03), the last handover note (F6), the
 // project settings that differ from their defaults, each with the date and the reason of the commit that set it
-// (C33, F36), and a due retro (E9, F7). In an SE project it logs the SE version and the harness (C06). It names the chat to every later shell
-// call of the agent (C39 caller), so an agent's call is told from the person's. In a foreign project it says the
+// (C33, F36), and a due retro (E9, F7). In an SE project it logs the SE version and the harness (C06). In a foreign project it says the
 // mode and what SE does there (C25 use 3; UC6, Q3): no state and no next step steer the agent away from the
 // project's own rules (F13, F14).
 func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
-	named := x.Harness.SetCaller(ev.Chat, x.Env)
 	if Mode(x) != "SE" {
 		if !InRepo(x.Git) { // se new needs a name here
 			return cli.Result("mode: foreign: not a Git repository; SE writes nothing of its own here; se new <name> starts an SE project")
@@ -329,13 +326,6 @@ func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 	}
 	if herr != nil {
 		a = a.Warn("cannot read the last handover ("+herr.Error()+")", "give "+handoverPath+" the format line of "+handoverFormat+", or move it away")
-	}
-	if named != nil {
-		cause := named.Error()
-		if !errors.Is(named, harness.ErrNoEnvFile) {
-			cause = "cannot name this chat to the agent's shell calls (" + cause + "), so SE counts them as the person's"
-		}
-		a = a.Warn(cause, "start the chat again")
 	}
 	return a
 }
