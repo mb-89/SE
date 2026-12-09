@@ -34,7 +34,7 @@ var bin string // folder with se and the harness stand-in
 
 // tools are the host programs a case may need besides se and the stand-ins. The spawned se sees only these on
 // PATH, not the host's PATH, so a case controls which harness and which tools exist (C21.e2: no harness).
-var tools = []string{"git", "go"}
+var tools = []string{"git", "go", "sh"} // sh: the RAID check lines (F22)
 
 // optional are host programs a case may use when the host has them (Vale, installed by RUNME setup: F32.v). A
 // case that needs one fails without it, for the right reason (se-001).
