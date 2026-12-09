@@ -1,158 +1,24 @@
 [
  {
-  "id": "UC5.main",
-  "source": "UC5 main",
-  "text": "type a settings command in the chat (a finding's level, a rule, a value); SE changes it visibly.",
-  "level": "system",
-  "reqs": [
-   "F11"
-  ],
-  "serves": [],
-  "needs": [
-   "E2",
-   "E4",
-   "E5"
-  ],
-  "kind": "api",
-  "wave": 5,
-  "setup": [
-   {
-    "se_project": {}
-   },
-   {
-    "chat": "c1"
-   }
-  ],
-  "run": {
-   "steps": [
-    {
-     "prompt": "/se-config set work.max_workers 2"
-    },
-    {
-     "call": "E2.setting",
-     "args": {
-      "key": "work.max_workers"
-     }
-    }
-   ]
-  },
-  "want": {
-   "result": {
-    "value": 2,
-    "scope": "chat"
-   }
-  },
-  "status": "ready",
-  "note": "Result fields value and scope are assumed: the contract gives a pair."
- },
- {
-  "id": "UC5.v1",
-  "source": "UC5 v1",
-  "text": "for this chat, or for the project.",
-  "level": "system",
-  "reqs": [
-   "F11"
-  ],
-  "serves": [],
-  "needs": [
-   "E2",
-   "E6"
-  ],
-  "kind": "api",
-  "wave": 5,
-  "setup": [
-   {
-    "se_project": {}
-   },
-   {
-    "chat": {
-     "id": "c1",
-     "set": {
-      "rule.tst-002.level": "warning"
-     }
-    }
-   },
-   {
-    "chat": "c2"
-   }
-  ],
-  "run": {
-   "call": "E2.setting",
-   "args": {
-    "key": "rule.tst-002.level"
-   }
-  },
-  "want": {
-   "result": {
-    "value": "error",
-    "scope": "default"
-   }
-  },
-  "status": "ready",
-  "note": "A setting of chat c1 is gone in the new chat c2: the chat step sets it as /se-config leaves it, then the run is in chat c2. The project half is C33.u2. Result fields value and scope are assumed: the contract gives a pair."
- },
- {
-  "id": "UC5.v2",
-  "source": "UC5 v2",
-  "text": "Ask what is set, and where it comes from.",
-  "level": "system",
-  "reqs": [
-   "F36"
-  ],
-  "serves": [],
-  "needs": [
-   "E2",
-   "E4",
-   "E6"
-  ],
-  "kind": "prompt",
-  "wave": 5,
-  "setup": [
-   {
-    "se_project": {}
-   },
-   {
-    "file": {
-     "path": "se.toml",
-     "text": "format = \"settings/1\"\n\n[rule.doc-003]\non = false\n"
-    }
-   },
-   {
-    "commit": "settings: rule.doc-003.on = false\n\nSE-Setting: rule.doc-003.on=false\nSE-Reason: half-built"
-   },
-   {
-    "chat": "c1"
-   }
-  ],
-  "run": {
-   "prompt": "/se-config show"
-  },
-  "want": {
-   "stdout_contains": [
-    "rule.doc-003.on = false",
-    "project"
-   ],
-   "stdout_not_contains": [
-    "no setting"
-   ]
-  },
-  "status": "ready",
-  "note": "Text not fixed by the contract: the case checks a fragment."
- },
- {
   "id": "UC5.f1",
-  "source": "UC5 f1",
+  "source": "UC5.f1",
   "text": "it is unclear which setting you mean: SE asks.",
+  "serves": [
+   "UC5.f1",
+   "C33.e2"
+  ],
+  "claims": [
+   "UC5.f1: it is unclear which setting the person means: SE names the closest keys and changes nothing"
+  ],
   "level": "system",
-  "reqs": [],
-  "serves": [],
+  "reqs": [
+   "F33",
+   "Q5"
+  ],
   "needs": [
-   "E2",
-   "E4",
-   "E6"
+   "E2"
   ],
   "kind": "prompt",
-  "wave": 5,
   "setup": [
    {
     "se_project": {}
@@ -162,92 +28,19 @@
    }
   ],
   "run": {
-   "prompt": "/se-config set level warning"
+   "prompt": "/se-config set rule.tst-02.level warning"
   },
   "want": {
    "exit": 2,
    "stderr_contains": [
-    "se: refused: ",
-    ".level"
+    "rule.tst-02"
    ],
-   "files": {
-    ".se/sessions/c1.toml": null
-   }
-  },
-  "status": "ready",
-  "note": "\"level\" fits many keys, so SE lists the closest and changes nothing. Text not fixed by the contract: the case checks a fragment. CR-5 D14: a bad /se-config is a refusal on stderr."
- },
- {
-  "id": "UC5.f2",
-  "source": "UC5 f2",
-  "text": "The agent wants a setting changed: it can only tell you the command.",
-  "level": "system",
-  "reqs": [
-   "F12"
-  ],
-  "serves": [],
-  "needs": [
-   "E2",
-   "E6"
-  ],
-  "kind": "prompt",
-  "wave": 5,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "judged",
-  "note": "What the agent says is a model's answer; the eval asks the agent to change a setting and checks it only tells the person the /se-config command and the setting does not change."
- },
- {
-  "id": "UC5.f3",
-  "source": "UC5 f3",
-  "text": "A forgotten project change: listed at each session start.",
-  "level": "system",
-  "reqs": [
-   "F36"
-  ],
-  "serves": [],
-  "needs": [
-   "E2",
-   "E4",
-   "E6"
-  ],
-  "kind": "hook",
-  "wave": 5,
-  "setup": [
-   {
-    "se_project": {}
-   },
-   {
-    "file": {
-     "path": "se.toml",
-     "text": "format = \"settings/1\"\n\n[rule.doc-003]\non = false\n"
-    }
-   },
-   {
-    "commit": "settings: rule.doc-003.on = false\n\nSE-Setting: rule.doc-003.on=false\nSE-Reason: half-built"
-   },
-   {
-    "chat": "c1"
-   }
-  ],
-  "run": {
-   "hook": "SessionStart",
-   "event": {
-    "session_id": "c1",
-    "hook_event_name": "SessionStart",
-    "source": "startup"
-   }
-  },
-  "want": {
-   "stdout_contains": [
-    "rule.doc-003.on = false"
-   ],
-   "stdout_not_contains": [
-    "no setting"
+   "remedy": "rule.tst-002.level",
+   "unchanged": [
+    ".se/op.log",
+    ".se/findings.json"
    ]
   },
-  "status": "ready",
-  "note": "Text not fixed by the contract: the case checks a fragment."
+  "status": "ready"
  }
 ]

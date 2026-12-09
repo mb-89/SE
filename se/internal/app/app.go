@@ -36,6 +36,7 @@ func commands() map[string]command {
 			return learn.Bench(x, args, foreign(x), benchUses())
 		},
 		"change": nil,
+		"push":   nil, // se push dev, se push release (C18, C32): not built yet
 		"mcp":    mcp,
 		"raid": func(x sio.IO, args []string, _ cli.Term) cli.Answer {
 			return learn.Raid(x, args, foreign(x))

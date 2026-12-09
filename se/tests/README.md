@@ -19,13 +19,13 @@ lines, design behaviours. Each test is a case in a table in `cases/`: one file p
 | `go test ./tests/` | In memory (default): SE's main function (`internal/app.Run`) with the fakes of the I/O modules (`internal/io/*`). No spawned binary, no disk, no git. |
 | `SE_MODE=real go test ./tests/` | Real: builds `se`, runs each case in a new temp folder with real git and the spawned binary. |
 | `SE_RED=1` | Red mode (7.4): every case must fail, and only with "not implemented" (exit 3, or `ErrNotImplemented`). |
-| `SE_WRONG=1` | Can fail (7.4 step 3): each passing case is checked twice more, (a) with the wrong exit code (0 becomes 2, any other becomes 0) and (b) as if SE did nothing (the state before the run, no output, the same exit code). Its want must fail both. A want that still holds is the finding "want cannot fail". |
+| `SE_WRONG=1` | Can fail (7.4 step 3): each passing case is checked twice more, (a) with the wrong exit code (0 becomes 2, any other becomes 0) and (b) as if SE did nothing (the state before the run, no output, the same exit code). Its want must fail both. A want that still holds is the finding "want cannot fail". A want whose words ask that SE says and changes nothing (`"unchanged": true` and only `exit` and `_not_contains` keys: a guardrail that does not fire in a foreign project) skips (b). |
 | `SE_SUITE=1` | Also runs the release suite: the judged tests, graded (below), and, in real mode, the agent runs (`claude -p`, headless). They cost model calls. |
 | `SE_CASES=C04,E2` | Only these case files. |
 | `SE_WAVE=1` | Only the cases of waves up to 1 (7.3). |
 
 Add `-v` to see the counts and the lists. At the end the runner reports: pass, fail, not built yet, and each kind
-of skip by name (todo, real-mode only, release suite), so a skip is never silent.
+of skip by name (todo, real-mode only, memory only, release suite), so a skip is never silent.
 
 ## A case
 
@@ -55,6 +55,7 @@ of skip by name (todo, real-mode only, release suite), so a skip is never silent
 | `<req>.v` | The verification sentence of a requirement verified by test or demonstration (`F16.v`) |
 | `<C..>.u<n>`, `<C..>.e<n>` | A use or an error of a contract (`C18.u1`) |
 | `<E..>.b<n>` | A behaviour of a design (`E8.b3`) |
+| `UC<n>.main`, `UC<n>.v<k>`, `UC<n>.f<k>` | A use case path: the main path, a variation, a failure (one sentence of the card's "Variations" or "Failures", from 1) |
 
 ## Setup steps
 
@@ -72,6 +73,8 @@ Each step is an object with one key. They run in order in a new empty folder.
 | `{"transcript": {"chat": "c1", "lines": ["{...}"]}}` | Writes the chat's Claude Code transcript where the product finds it (in real mode under the scratch home) |
 | `{"home_file": {"path": ".claude/settings.json", "text": "..."}}` | Writes a file in the scratch home (what an installer leaves there). Real mode only. |
 | `{"fake": "claude"}` | Puts the harness stand-in on `PATH`; it records each call in `.fake/<name>.log` |
+| `{"os": "windows"}`, `{"os": {"name": "linux", "fail": ["install vale"]}}` | The operating system the OS door's fake plays, and the package operations it fails (C44 fake). Memory only: in real mode a case that names another operating system, or a failure, is skipped and listed |
+| `{"releases": {"se": ["7.1.0", "7.2.0"]}}` | The SE releases and package versions the fake source offers (C22 fake). Memory only |
 | `{"sh": "command"}` | Any other setup command. In memory only these have a fake: `git checkout [-b] <branch>`, `mkdir -p <dir>`, `git init --bare <path>`, `git remote add <name> <url>`, a `pre-receive` hook that refuses, joined by `&&`. Any other makes the case real-mode only. |
 
 A setup step never calls `se`, except the session start of the `chat` step. A case that needs an earlier SE
@@ -84,7 +87,7 @@ setup put there.
 
 | Kind | Run |
 |---|---|
-| `cli` | `{"cmd": "se config get finding.level", "stdin": "...", "by": "agent"}`. `by`: `person` (default) or `agent` (has the variables of the chat's session start) |
+| `cli` | `{"cmd": "se config get finding.level", "stdin": "...", "by": "agent"}`, or `{"cmd": "RUNME setup install"}` (C21: E1's own program). `by`: `person` (default) or `agent` (has the variables of the chat's session start) |
 | `prompt` | `{"prompt": "/se-config set finding.level warn"}`: the typed-command event to `se hook prompt` |
 | `hook` | `{"hook": "PreToolUse", "event": {...}}`: the event as JSON to `se hook <hook>`. `{root}` stands for the case folder. |
 | `api` | `{"call": "E2.setting", "args": {...}}`, made as the agent unless `"by": "person"` |
@@ -162,6 +165,7 @@ Each exits 1 when it finds an error or a gap.
 ## Stand-ins and fakes
 
 - `internal/app`: SE's main function. Before the build each command answers `se: not implemented: <args>`, exit 3.
+- `internal/runme`, `cmd/runme`: the program behind `RUNME setup` (C21). Before the build it answers `se: not implemented: RUNME <args>`, exit 3.
 - `internal/api`: the call registry. Before the build each call answers `not implemented`.
 - `internal/io/*`: the I/O modules, each with its real module, its fake and one contract suite. The suite runs
   against the fake always, and against the real module with `SE_REAL=1`. What the runner reads from git in memory

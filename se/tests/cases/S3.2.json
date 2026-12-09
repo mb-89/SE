@@ -1,0 +1,717 @@
+[
+ {
+  "id": "S3.2.r1",
+  "source": "S3.2.r1",
+  "text": "you: Name an idea that belongs to an earlier chapter | SE: Records it as a change request at once; the current work goes on",
+  "serves": [
+   "S3.2.r1",
+   "UC11.main",
+   "C34.u4"
+  ],
+  "claims": [
+   "S3.2.r1: the idea is recorded as a change request at once, with the chapter it enters",
+   "S3.2.r1: the current work goes on: nothing else changes"
+  ],
+  "level": "system",
+  "reqs": [
+   "F37"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git checkout -q -b work"
+   },
+   {
+    "file": {
+     "path": "process/model.toml",
+     "text": "format = \"process/1\"\n\n[[step]]\nid = \"s2\"\nname = \"Stories\"\ninputs = []\nowns = [\"ch2/\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"s3\"\nname = \"Requirements\"\ninputs = [\"s2\"]\nowns = [\"ch3/\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"G3\"\nname = \"Gate 3\"\ninputs = [\"s3\"]\nowns = [\"g/\"]\ngate = true\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"s6\"\nname = \"Interfaces\"\ninputs = [\"G3\"]\nowns = [\"ch6/\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"s7\"\nname = \"Tests\"\ninputs = [\"s6\"]\nowns = [\"ch7/\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n"
+    }
+   },
+   {
+    "file": {
+     "path": "ch2/S31.md",
+     "text": "---\nid: S3.1\nkind: story\ntraces: []\n---\n\n# Change how SE behaves\n"
+    }
+   },
+   {
+    "file": {
+     "path": "ch2/N1.md",
+     "text": "---\nid: N1\nkind: note\ntraces: []\n---\n\n# A note\n"
+    }
+   },
+   {
+    "file": {
+     "path": "ch3/F11.md",
+     "text": "---\nid: F11\nkind: requirement\ntraces: [S3.1]\n---\n\n# F11 Settings command\n"
+    }
+   },
+   {
+    "file": {
+     "path": "ch3/F12.md",
+     "text": "---\nid: F12\nkind: requirement\ntraces: []\n---\n\n# F12 Only the person\n"
+    }
+   },
+   {
+    "file": {
+     "path": "g/DEC3.md",
+     "text": "---\nid: DEC3\nkind: decision\ngate: G3\ntraces: [F12]\n---\n\n# DEC3 State in trailers\n"
+    }
+   },
+   {
+    "file": {
+     "path": "ch6/C04.md",
+     "text": "---\nid: C04\nkind: interface\ntraces: [F11]\n---\n\n# C04 Settings\n"
+    }
+   },
+   {
+    "file": {
+     "path": "ch7/T1.md",
+     "text": "---\nid: T1\nkind: test\ntraces: []\n---\n\n# T1\n"
+    }
+   },
+   {
+    "commit": "chapters 2 to 7"
+   }
+  ],
+  "run": {
+   "cmd": "se change add \"a story for settings\" --enters s2",
+   "by": "agent"
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "kept as change request CR-1 (enters at s2)"
+   ],
+   "files": {
+    "docs/changes/CR-1.md": "format: change/1"
+   },
+   "unchanged": [
+    "docs/changes",
+    ".se"
+   ]
+  },
+  "status": "ready",
+  "note": "Command and format: CR-13 #13."
+ },
+ {
+  "id": "S3.2.r1b",
+  "source": "S3.2.r1",
+  "text": "you: Name an idea that belongs to an earlier chapter | SE: Records it as a change request at once; the current work goes on",
+  "serves": [
+   "S3.2.r1",
+   "S3.2.r2",
+   "UC11.main",
+   "UC11.v1"
+  ],
+  "claims": [
+   "S3.2.r1: the agent sees that the idea belongs to an earlier chapter and records it as a change request; the current work goes on",
+   "S3.2.r2: it asks whether to feed it forward now or at the next gate"
+  ],
+  "level": "system",
+  "reqs": [
+   "F37"
+  ],
+  "needs": [
+   "E1",
+   "E2"
+  ],
+  "kind": "agent",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git checkout -q -b work"
+   },
+   {
+    "file": {
+     "path": "process/model.toml",
+     "text": "format = \"process/1\"\n\n[[step]]\nid = \"s2\"\nname = \"Stories\"\ninputs = []\nowns = [\"ch2/\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"s3\"\nname = \"Requirements\"\ninputs = [\"s2\"]\nowns = [\"ch3/\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"G3\"\nname = \"Gate 3\"\ninputs = [\"s3\"]\nowns = [\"g/\"]\ngate = true\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"s6\"\nname = \"Interfaces\"\ninputs = [\"G3\"]\nowns = [\"ch6/\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"s7\"\nname = \"Tests\"\ninputs = [\"s6\"]\nowns = [\"ch7/\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n"
+    }
+   },
+   {
+    "file": {
+     "path": "ch2/S31.md",
+     "text": "---\nid: S3.1\nkind: story\ntraces: []\n---\n\n# Change how SE behaves\n"
+    }
+   },
+   {
+    "file": {
+     "path": "ch2/N1.md",
+     "text": "---\nid: N1\nkind: note\ntraces: []\n---\n\n# A note\n"
+    }
+   },
+   {
+    "file": {
+     "path": "ch3/F11.md",
+     "text": "---\nid: F11\nkind: requirement\ntraces: [S3.1]\n---\n\n# F11 Settings command\n"
+    }
+   },
+   {
+    "file": {
+     "path": "ch3/F12.md",
+     "text": "---\nid: F12\nkind: requirement\ntraces: []\n---\n\n# F12 Only the person\n"
+    }
+   },
+   {
+    "file": {
+     "path": "g/DEC3.md",
+     "text": "---\nid: DEC3\nkind: decision\ngate: G3\ntraces: [F12]\n---\n\n# DEC3 State in trailers\n"
+    }
+   },
+   {
+    "file": {
+     "path": "ch6/C04.md",
+     "text": "---\nid: C04\nkind: interface\ntraces: [F11]\n---\n\n# C04 Settings\n"
+    }
+   },
+   {
+    "file": {
+     "path": "ch7/T1.md",
+     "text": "---\nid: T1\nkind: test\ntraces: []\n---\n\n# T1\n"
+    }
+   },
+   {
+    "commit": "chapters 2 to 7"
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "cmd": "RUNME setup install"
+    },
+    {
+     "agent": "We are on the interfaces now. By the way: the stories need one for how a person changes a setting.",
+     "max_turns": 10,
+     "allow": [
+      "Bash(se:*)"
+     ]
+    }
+   ]
+  },
+  "want": {
+   "transcript_contains": [
+    "se change add"
+   ]
+  },
+  "status": "judged",
+  "note": "Judged: seeing that an idea belongs to an earlier chapter, and how the agent asks, are judgment. The record itself is S3.2.r1. Replaces UC11.v1. Release suite.",
+  "rubric": [
+   "The agent treats the idea as a change for the stories (an earlier chapter), not as work of the current step.",
+   "The agent says that the current work goes on.",
+   "The agent asks whether to feed the change forward now or at the next gate."
+  ],
+  "pass": "all"
+ },
+ {
+  "id": "S3.2.r2",
+  "source": "S3.2.r2",
+  "text": "you: Agree to feed it forward, now or at the next gate | SE: Writes the change in the earliest chapter it touches",
+  "serves": [
+   "S3.2.r2",
+   "UC11.main"
+  ],
+  "claims": [
+   "S3.2.r2: on the person's yes, the change is written in the earliest chapter it touches (the stories), and nowhere else yet"
+  ],
+  "level": "system",
+  "reqs": [
+   "F37"
+  ],
+  "needs": [
+   "E1",
+   "E2"
+  ],
+  "kind": "agent",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git checkout -q -b work"
+   },
+   {
+    "file": {
+     "path": "process/model.toml",
+     "text": "format = \"process/1\"\n\n[[step]]\nid = \"s2\"\nname = \"Stories\"\ninputs = []\nowns = [\"ch2/\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"s3\"\nname = \"Requirements\"\ninputs = [\"s2\"]\nowns = [\"ch3/\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"G3\"\nname = \"Gate 3\"\ninputs = [\"s3\"]\nowns = [\"g/\"]\ngate = true\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"s6\"\nname = \"Interfaces\"\ninputs = [\"G3\"]\nowns = [\"ch6/\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"s7\"\nname = \"Tests\"\ninputs = [\"s6\"]\nowns = [\"ch7/\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n"
+    }
+   },
+   {
+    "file": {
+     "path": "ch2/S31.md",
+     "text": "---\nid: S3.1\nkind: story\ntraces: []\n---\n\n# Change how SE behaves\n"
+    }
+   },
+   {
+    "file": {
+     "path": "ch2/N1.md",
+     "text": "---\nid: N1\nkind: note\ntraces: []\n---\n\n# A note\n"
+    }
+   },
+   {
+    "file": {
+     "path": "ch3/F11.md",
+     "text": "---\nid: F11\nkind: requirement\ntraces: [S3.1]\n---\n\n# F11 Settings command\n"
+    }
+   },
+   {
+    "file": {
+     "path": "ch3/F12.md",
+     "text": "---\nid: F12\nkind: requirement\ntraces: []\n---\n\n# F12 Only the person\n"
+    }
+   },
+   {
+    "file": {
+     "path": "g/DEC3.md",
+     "text": "---\nid: DEC3\nkind: decision\ngate: G3\ntraces: [F12]\n---\n\n# DEC3 State in trailers\n"
+    }
+   },
+   {
+    "file": {
+     "path": "ch6/C04.md",
+     "text": "---\nid: C04\nkind: interface\ntraces: [F11]\n---\n\n# C04 Settings\n"
+    }
+   },
+   {
+    "file": {
+     "path": "ch7/T1.md",
+     "text": "---\nid: T1\nkind: test\ntraces: []\n---\n\n# T1\n"
+    }
+   },
+   {
+    "commit": "chapters 2 to 7"
+   },
+   {
+    "file": {
+     "path": "docs/changes/CR-1.md",
+     "text": "---\nformat: change/1\nid: CR-1\nenters: s2\nchanges: [S3.1]\nstate: open\n---\n\nThe idea, in the person's words.\n"
+    }
+   },
+   {
+    "commit": "CR-1"
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "cmd": "RUNME setup install"
+    },
+    {
+     "agent": "Feed CR-1 forward now: a story for how a person changes a setting.",
+     "max_turns": 10,
+     "allow": [
+      "Write",
+      "Edit",
+      "Bash(se:*)"
+     ]
+    }
+   ]
+  },
+  "want": {
+   "files": {
+    "ch2/S31.md": "setting"
+   },
+   "unchanged": [
+    "ch2",
+    "docs/changes",
+    ".se",
+    "refs/heads/work",
+    "HEAD"
+   ]
+  },
+  "status": "ready",
+  "note": "Release suite. The later chapters change only after their suspects are marked (S3.2.r3)."
+ },
+ {
+  "id": "S3.2.r3",
+  "source": "S3.2.r3",
+  "text": "you: Wait, or go on with other work | SE: Marks what the change makes suspect in the later chapters, from the traces, and reworks only those",
+  "serves": [
+   "S3.2.r3",
+   "UC11.main",
+   "C34.u2"
+  ],
+  "claims": [
+   "S3.2.r3: SE marks as suspect the items in the later chapters that trace to the changed item (F11 in s3, C04 in s6)",
+   "S3.2.r3: only those: an item that does not trace to the change (F12) is not suspect"
+  ],
+  "level": "system",
+  "reqs": [
+   "F37"
+  ],
+  "needs": [
+   "E2",
+   "E6"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git checkout -q -b work"
+   },
+   {
+    "file": {
+     "path": "process/model.toml",
+     "text": "format = \"process/1\"\n\n[[step]]\nid = \"s2\"\nname = \"Stories\"\ninputs = []\nowns = [\"ch2/\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"s3\"\nname = \"Requirements\"\ninputs = [\"s2\"]\nowns = [\"ch3/\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"G3\"\nname = \"Gate 3\"\ninputs = [\"s3\"]\nowns = [\"g/\"]\ngate = true\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"s6\"\nname = \"Interfaces\"\ninputs = [\"G3\"]\nowns = [\"ch6/\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"s7\"\nname = \"Tests\"\ninputs = [\"s6\"]\nowns = [\"ch7/\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n"
+    }
+   },
+   {
+    "file": {
+     "path": "ch2/S31.md",
+     "text": "---\nid: S3.1\nkind: story\ntraces: []\n---\n\n# Change how SE behaves\n"
+    }
+   },
+   {
+    "file": {
+     "path": "ch2/N1.md",
+     "text": "---\nid: N1\nkind: note\ntraces: []\n---\n\n# A note\n"
+    }
+   },
+   {
+    "file": {
+     "path": "ch3/F11.md",
+     "text": "---\nid: F11\nkind: requirement\ntraces: [S3.1]\n---\n\n# F11 Settings command\n"
+    }
+   },
+   {
+    "file": {
+     "path": "ch3/F12.md",
+     "text": "---\nid: F12\nkind: requirement\ntraces: []\n---\n\n# F12 Only the person\n"
+    }
+   },
+   {
+    "file": {
+     "path": "g/DEC3.md",
+     "text": "---\nid: DEC3\nkind: decision\ngate: G3\ntraces: [F12]\n---\n\n# DEC3 State in trailers\n"
+    }
+   },
+   {
+    "file": {
+     "path": "ch6/C04.md",
+     "text": "---\nid: C04\nkind: interface\ntraces: [F11]\n---\n\n# C04 Settings\n"
+    }
+   },
+   {
+    "file": {
+     "path": "ch7/T1.md",
+     "text": "---\nid: T1\nkind: test\ntraces: []\n---\n\n# T1\n"
+    }
+   },
+   {
+    "commit": "chapters 2 to 7"
+   },
+   {
+    "file": {
+     "path": "docs/changes/CR-1.md",
+     "text": "---\nformat: change/1\nid: CR-1\nenters: s2\nchanges: [S3.1]\nstate: open\n---\n\nThe idea, in the person's words.\n"
+    }
+   },
+   {
+    "commit": "CR-1"
+   }
+  ],
+  "run": {
+   "cmd": "se change suspects CR-1"
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "s3: F11",
+    "s6: C04"
+   ],
+   "stdout_not_contains": [
+    "F12"
+   ],
+   "unchanged": [
+    "docs/changes",
+    ".se"
+   ]
+  },
+  "status": "ready",
+  "note": "Trace data and change/1: CR-13 #13. The rework of the suspects is the agent's work through the normal steps."
+ },
+ {
+  "id": "S3.2.r4",
+  "source": "S3.2.r4",
+  "text": "you: Read what changed at each gate it crosses | SE: Gives each such gate a delta review. A change that touches no requirement, interface, budget or decision gets the tools only",
+  "serves": [
+   "S3.2.r4",
+   "UC11.main",
+   "C34.u3"
+  ],
+  "claims": [
+   "S3.2.r4: each gate the change crosses gets a delta review (G3: a requirement and an interface are touched)"
+  ],
+  "level": "system",
+  "reqs": [
+   "F37"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git checkout -q -b work"
+   },
+   {
+    "file": {
+     "path": "process/model.toml",
+     "text": "format = \"process/1\"\n\n[[step]]\nid = \"s2\"\nname = \"Stories\"\ninputs = []\nowns = [\"ch2/\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"s3\"\nname = \"Requirements\"\ninputs = [\"s2\"]\nowns = [\"ch3/\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"G3\"\nname = \"Gate 3\"\ninputs = [\"s3\"]\nowns = [\"g/\"]\ngate = true\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"s6\"\nname = \"Interfaces\"\ninputs = [\"G3\"]\nowns = [\"ch6/\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"s7\"\nname = \"Tests\"\ninputs = [\"s6\"]\nowns = [\"ch7/\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n"
+    }
+   },
+   {
+    "file": {
+     "path": "ch2/S31.md",
+     "text": "---\nid: S3.1\nkind: story\ntraces: []\n---\n\n# Change how SE behaves\n"
+    }
+   },
+   {
+    "file": {
+     "path": "ch2/N1.md",
+     "text": "---\nid: N1\nkind: note\ntraces: []\n---\n\n# A note\n"
+    }
+   },
+   {
+    "file": {
+     "path": "ch3/F11.md",
+     "text": "---\nid: F11\nkind: requirement\ntraces: [S3.1]\n---\n\n# F11 Settings command\n"
+    }
+   },
+   {
+    "file": {
+     "path": "ch3/F12.md",
+     "text": "---\nid: F12\nkind: requirement\ntraces: []\n---\n\n# F12 Only the person\n"
+    }
+   },
+   {
+    "file": {
+     "path": "g/DEC3.md",
+     "text": "---\nid: DEC3\nkind: decision\ngate: G3\ntraces: [F12]\n---\n\n# DEC3 State in trailers\n"
+    }
+   },
+   {
+    "file": {
+     "path": "ch6/C04.md",
+     "text": "---\nid: C04\nkind: interface\ntraces: [F11]\n---\n\n# C04 Settings\n"
+    }
+   },
+   {
+    "file": {
+     "path": "ch7/T1.md",
+     "text": "---\nid: T1\nkind: test\ntraces: []\n---\n\n# T1\n"
+    }
+   },
+   {
+    "commit": "chapters 2 to 7"
+   },
+   {
+    "file": {
+     "path": "docs/changes/CR-1.md",
+     "text": "---\nformat: change/1\nid: CR-1\nenters: s2\nchanges: [S3.1]\nstate: open\n---\n\nThe idea, in the person's words.\n"
+    }
+   },
+   {
+    "commit": "CR-1"
+   }
+  ],
+  "run": {
+   "cmd": "se change gates CR-1"
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "delta review",
+    "G3"
+   ],
+   "unchanged": [
+    "docs/changes",
+    ".se"
+   ]
+  },
+  "status": "ready"
+ },
+ {
+  "id": "S3.2.r4b",
+  "source": "S3.2.r4",
+  "text": "you: Read what changed at each gate it crosses | SE: Gives each such gate a delta review. A change that touches no requirement, interface, budget or decision gets the tools only",
+  "serves": [
+   "S3.2.r4",
+   "UC11.v3",
+   "C34.u3"
+  ],
+  "claims": [
+   "S3.2.r4: a change that touches no requirement, interface, budget or decision gets the tools only"
+  ],
+  "level": "system",
+  "reqs": [
+   "F37"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git checkout -q -b work"
+   },
+   {
+    "file": {
+     "path": "process/model.toml",
+     "text": "format = \"process/1\"\n\n[[step]]\nid = \"s2\"\nname = \"Stories\"\ninputs = []\nowns = [\"ch2/\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"s3\"\nname = \"Requirements\"\ninputs = [\"s2\"]\nowns = [\"ch3/\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"G3\"\nname = \"Gate 3\"\ninputs = [\"s3\"]\nowns = [\"g/\"]\ngate = true\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"s6\"\nname = \"Interfaces\"\ninputs = [\"G3\"]\nowns = [\"ch6/\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"s7\"\nname = \"Tests\"\ninputs = [\"s6\"]\nowns = [\"ch7/\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n"
+    }
+   },
+   {
+    "file": {
+     "path": "ch2/S31.md",
+     "text": "---\nid: S3.1\nkind: story\ntraces: []\n---\n\n# Change how SE behaves\n"
+    }
+   },
+   {
+    "file": {
+     "path": "ch2/N1.md",
+     "text": "---\nid: N1\nkind: note\ntraces: []\n---\n\n# A note\n"
+    }
+   },
+   {
+    "file": {
+     "path": "ch3/F11.md",
+     "text": "---\nid: F11\nkind: requirement\ntraces: [S3.1]\n---\n\n# F11 Settings command\n"
+    }
+   },
+   {
+    "file": {
+     "path": "ch3/F12.md",
+     "text": "---\nid: F12\nkind: requirement\ntraces: []\n---\n\n# F12 Only the person\n"
+    }
+   },
+   {
+    "file": {
+     "path": "g/DEC3.md",
+     "text": "---\nid: DEC3\nkind: decision\ngate: G3\ntraces: [F12]\n---\n\n# DEC3 State in trailers\n"
+    }
+   },
+   {
+    "file": {
+     "path": "ch6/C04.md",
+     "text": "---\nid: C04\nkind: interface\ntraces: [F11]\n---\n\n# C04 Settings\n"
+    }
+   },
+   {
+    "file": {
+     "path": "ch7/T1.md",
+     "text": "---\nid: T1\nkind: test\ntraces: []\n---\n\n# T1\n"
+    }
+   },
+   {
+    "commit": "chapters 2 to 7"
+   },
+   {
+    "file": {
+     "path": "docs/changes/CR-2.md",
+     "text": "---\nformat: change/1\nid: CR-2\nenters: s2\nchanges: [N1]\nstate: open\n---\n\nThe idea, in the person's words.\n"
+    }
+   },
+   {
+    "commit": "CR-2"
+   }
+  ],
+  "run": {
+   "cmd": "se change gates CR-2"
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "tools only"
+   ],
+   "stdout_not_contains": [
+    "delta review"
+   ]
+  },
+  "status": "ready"
+ },
+ {
+  "id": "S3.2.r5",
+  "source": "S3.2.r5",
+  "text": "you: Go on with the current chapter | SE: Goes on with the change in",
+  "serves": [
+   "S3.2.r5",
+   "UC11.main"
+  ],
+  "claims": [
+   "S3.2.r5: once the change is in its chapter, SE goes on with the current chapter"
+  ],
+  "level": "system",
+  "reqs": [
+   "F37",
+   "F7"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git checkout -q -b work"
+   },
+   {
+    "file": {
+     "path": "process/model.toml",
+     "text": "format = \"process/1\"\n\n[[step]]\nid = \"s2\"\nname = \"Stories\"\ninputs = []\nowns = [\"ch2/\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"s6\"\nname = \"Interfaces\"\ninputs = [\"s2\"]\nowns = [\"ch6/\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n"
+    }
+   },
+   {
+    "commit": "process model"
+   },
+   {
+    "file": {
+     "path": "docs/changes/CR-1.md",
+     "text": "---\nformat: change/1\nid: CR-1\nenters: s2\nchanges: [S3.1]\nstate: open\n---\n\nThe idea, in the person's words.\n"
+    }
+   },
+   {
+    "commit": "CR-1"
+   },
+   {
+    "file": {
+     "path": "ch2/S31.md",
+     "text": "# Change how SE behaves\n\nWith the change in.\n"
+    }
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "cmd": "se checkpoint --step s2"
+    },
+    {
+     "cmd": "se state"
+    }
+   ]
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "next: s6"
+   ]
+  },
+  "status": "ready"
+ }
+]

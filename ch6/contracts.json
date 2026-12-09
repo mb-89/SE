@@ -71,7 +71,8 @@
    "uses": [
     "se state  ->  \"green: 4.1-4.4, 5.1-5.6; out of date: 6.1; unknown: 6.2; open: 6.1; next: 6.1 Interfaces\"",
     "se state --json  ->  {\"done\": [...], \"open\": \"6.1\", \"next\": \"6.1\", \"se_version\": \"7.2.0\"}",
-    "se state --json with two open steps  ->  \"open\": [\"6.1\", \"6.2\"]: a list whenever more than one step is open (CR-6)"
+    "se state --json with two open steps  ->  \"open\": [\"6.1\", \"6.2\"]: a list whenever more than one step is open (CR-6)",
+    "se state with every step green  ->  \"green: 4.1-6.3; next: none, the work is done\" (F7, UC3; CR-13)"
    ],
    "crosses": "The state of each step (green, unknown or out of date, C42), the open step, and the next step: the earliest out-of-date step (F7). Read from the commit trailers; there is no state file (DEC3).",
    "errors": [
@@ -130,7 +131,7 @@
     "se findings --open  ->  \"3 open (1 error, 2 warning)\"",
     "resolve_finding(rule=\"tst-002\", path=\"x/y.py\")  ->  closed; a checker closes its own finding when the cause is gone (CR-6)"
    ],
-   "crosses": "A finding: rule, path, line, severity (info, warning, error, critical: F10), cause, remedy. Open findings are one file, `.se/findings.json` (C41). A push to dev reads only the error and critical findings (F26): the open error findings on the files it changes and every open critical finding, wherever it sits. A push to release reads every warning too (F16). There is no baseline (CR-4). Critical means that SE's own machinery is not in force (F10); every other failure of SE is a warning. SE's own rules: se-001 a check tool did not run (the severity of the strictest rule it serves: a prose tool is a warning while prose rules are warnings); se-002 a stored file without its format line (error, C41); se-003 the op log not written (warning, C06); se-005 a trailer names an unknown step (warning, C42); se-006 SE failed (warning, on the path `se <command>`; the same command working again closes it, C43); se-007 tests did not run (warning, C32); se-008 SE's own machinery is not in force: the installed SE differs from its lockfile, the shell door is not registered or does not answer, or a module's block list is missing or cannot be read (critical, checked at each session start, C25; the same check passing again closes it); se-009 the OS door's suite on an operating system the installed release was not tested on (info when it passes, warning naming each failed case, C44, F40). Each has `rule.<id>.on` and `rule.<id>.level` like every rule (C04: no setting is locked).",
+   "crosses": "A finding: rule, path, line, severity (info, warning, error, critical: F10), cause, remedy. Open findings are one file, `.se/findings.json` (C41). A push to dev reads only the error and critical findings (F26): the open error findings on the files it changes and every open critical finding, wherever it sits. A push to release reads every warning too (F16). There is no baseline (CR-4). Critical means that SE's own machinery is not in force (F10); every other failure of SE is a warning. SE's own rules: se-001 a check tool did not run (the severity of the strictest rule it serves: a prose tool is a warning while prose rules are warnings); se-002 a stored file without its format line (error, C41); se-003 the op log not written (warning, C06); se-005 a trailer names an unknown step (warning, C42); se-006 SE failed (warning, on the path `se <command>`; the same command working again closes it, C43); se-007 tests did not run (warning, C32); se-008 SE's own machinery is not in force: the installed SE differs from its lockfile, the shell door is not registered or does not answer, or a module's block list is missing or cannot be read (critical, checked at each session start, C25; the same check passing again closes it); se-009 the OS door's suite on an operating system the installed release was not tested on (info when it passes, warning naming each failed case, C44, F40). Rules a contract names (CR-13): doc-001 a Markdown link that does not resolve to an existing document (warning, IF3); trc-001 an item, code file or test that traces to nothing (warning, F31, C30). Each has `rule.<id>.on` and `rule.<id>.level` like every rule (C04: no setting is locked).",
    "errors": [
     "A finding without a remedy -> rejected: \"finding needs a remedy\""
    ],
@@ -431,21 +432,24 @@
     "uninstall-cmd"
    ],
    "uses": [
-    "One line from the README per operating system (it runs `RUNME setup install`)  ->  \"SE 7.2.0 installed for claude, copilot. Start a session and ask: what next?\"",
-    "RUNME setup upgrade  ->  \"2 upgrades: SE 7.2.0 -> 7.3.0, Vale 3.9 -> 3.10. Go on? [y/N]\"; the files and the lockfile are written together (C01)",
-    "RUNME setup list  ->  each installed component with its version, and the pending upgrades",
+    "One line from the README per operating system: it clones SE's repository with git and runs `RUNME setup install` (Linux: `git clone <SE repository> ~/.se && ~/.se/RUNME setup install`)  ->  \"SE 7.2.0 installed for claude, copilot\"; then it starts a session of the first harness it registered (claude, else copilot) with the SE agent, in the current folder (CR-13)",
+    "RUNME setup upgrade, or the install line again where SE is installed  ->  installed components are skipped without output; \"2 upgrades: SE 7.2.0 -> 7.3.0, Vale 3.9 -> 3.10. Go on? [y/N]\"; the files and the lockfile are written together (C01); the install line then starts the session (CR-13)",
+    "RUNME setup list  ->  each installed component with its version, the harnesses SE is registered in, and the pending upgrades; with nothing installed: \"no SE component installed\" (CR-13)",
     "RUNME setup repair  ->  writes again each installed file that differs from the lockfile; the next session start finds no se-008 (C05)",
     "RUNME setup install --from <build>  ->  installs a dev build of SE in place of the installed release",
     "RUNME setup remove vale  ->  \"removed vale; used by: E6 Checks (prose rules now report se-001)\"",
     "RUNME setup remove --all  ->  \"removed every SE component; left: RUNME and folders in use; your project files are unchanged\"",
     "Every other RUNME command routes to `se`: `RUNME state` runs `se state`",
     "At session start the SE agent asks `RUNME setup list` for pending upgrades and shows them",
-    "Each long operation prints a progress line at least once a minute (Q15)"
+    "Each long operation prints a progress line at least once a minute (Q15)",
+    "RUNME setup install --version 7.1.0  ->  SE moves to that release; to an older one it asks first: \"7.1.0 is older than 7.2.0: a fallback from a broken newer release. Go on? [y/N]\" (F3, CR-13)"
    ],
    "crosses": "The setup verb (install, remove, list, repair, upgrade) and its arguments; a yes or no; a report (done, or cause and remedy). `RUNME setup` owns the life cycle of SE, outside `se`: it works through APM, uv, and winget or apt (C22, C44) where it can (Q17). `se` installs nothing; a remedy that needs an install names `RUNME setup`. A removal may break a component that used the removed one; SE then names both. The agent never removes a component.",
    "errors": [
     "A source outside the allowlist -> refused: \"not an allowed source: <url>\" (Q7)",
-    "No harness found -> \"install Claude Code or Copilot first: <link>\""
+    "No harness found -> refused: \"no harness found\"; remedy: \"install Claude Code or Copilot first: <link>\"",
+    "A component fails to install -> the install stops, exit 1: \"could not install vale: <the package manager's first line>\"; remedy: \"RUNME setup install, once the cause is fixed\" (UC1, CR-13)",
+    "A component cannot be removed -> the rest is removed; a warning: \"could not remove vale: <first line>\"; remedy: the command that removes it by hand, such as \"apt remove vale\" (UC8, CR-13)"
    ]
   },
   "C22": {
@@ -457,7 +461,8 @@
     "se-release"
    ],
    "uses": [
-    "E1 needs only winget (Windows) or apt (Linux), reached through the OS door (C44); every other source is reached through a tool installed from there (IF2): winget or apt -> Git, uv, Node.js; uv -> APM, contextgit, Vale, lefthook, git-cliff, pytest-testmon (PyPI); npm -> ccusage"
+    "E1 needs only winget (Windows) or apt (Linux), reached through the OS door (C44); every other source is reached through a tool installed from there (IF2): winget or apt -> Git, uv, Node.js; uv -> APM, contextgit, Vale, lefthook, git-cliff, pytest-testmon (PyPI); npm -> ccusage",
+    "Fake: a source that offers the SE releases and the package versions a test names (CR-13)"
    ],
    "crosses": "Packages and tagged SE releases, each pinned by version and SHA-256.",
    "errors": [
@@ -517,7 +522,7 @@
     "session-start"
    ],
    "uses": [
-    "The harness calls the session-start hook; SE answers with the mode and the state in at most 5 s, and logs the SE version and the harness name and version (C06)",
+    "The harness calls the session-start hook; SE answers, in at most 5 s, first with a line that names SE and its documentation (\"SE 7.2.0, a systematic engineering agent. Docs: <link>\", F2; CR-13), then with the mode and the state, and logs the SE version and the harness name and version (C06)",
     "`se` cannot run in a hook (missing, crashed, timed out) -> the hook script lets the call pass and prints a critical notice; only a push to dev and a push to release refuse while SE is down (fail closed there only)",
     "At each session start SE checks its own machinery: the installed SE against its lockfile (C01), the shell door registered and answering (C39), and each module's block list present and readable. A failure is the critical finding se-008 (C05), said first: \"critical: installed SE differs from its lockfile (hooks/pre.sh); remedy: RUNME setup repair\"; the same check passing again closes it",
     "On an operating system that the installed release was not tested on (C01, C44), the session start starts the OS door's suite in the background (C19) and goes on; the result comes later as the finding se-009 (F40)",
@@ -561,14 +566,14 @@
     "go"
    ],
    "uses": [
-    "se explain  ->  \"loaded for this step: skill interfaces (why: ..., source: ...), rule des-004\"",
+    "se explain  ->  \"loaded for this step: skill interfaces (why: ..., source: ...), rule des-004\": from the load ledger, or, where the harness sent no load event, from the open step's context (C15; CR-13)",
     "\"no, never do X\"  ->  kept as a correction (C08)",
     "SE asks when information is missing: lettered options, a proposed answer, and each prefilled field with its source; the person answers, picks a letter or says go",
     "The person picks the depth: bless the whole, review the proposals, or check every field"
    ],
    "crosses": "Questions, answers, corrections; the list of guidance in use with why and source.",
    "errors": [
-    "No load ledger for this session -> \"explain works from the next step on\""
+    "No step open -> \"no step open; explain works once a step starts\" (CR-13)"
    ]
   },
   "C28": {
@@ -587,7 +592,8 @@
     "se --list  ->  the steps and tools from the component registry, with one line each",
     "se mcp  ->  the same tools as an MCP server",
     "se mcp serves the agent: every tools/call is the agent's call, so the agent's limits hold there too (C04 error 2) (CR-7)",
-    "A component manifest (`registry/<name>.toml`, component/1) is TOML 1.0, read by the same TOML reader as `se.toml` (CR-8)"
+    "A component manifest (`registry/<name>.toml`, component/1) is TOML 1.0, read by the same TOML reader as `se.toml` (CR-8)",
+    "A tool states the hand commands it replaces (`replaces = [\"go vet ./...\"]`, C5); the shell door treats each as an entry for that tool: allowed with a warning naming `se <tool>`, or refused, as `step.<tool>.manual` says (C29, F24, F28; CR-13)"
    ],
    "crosses": "A command with arguments; a report with result, or cause and remedy (Q5).",
    "errors": [
@@ -637,7 +643,7 @@
    "uses": [
     "se trace F31  ->  \"F31 -> 6.2 E9 design -> src/learn/miner.py -> tests/test_miner.py\""
    ],
-   "crosses": "A trace from a requirement to design, code and tests.",
+   "crosses": "A trace from a requirement to design, code and tests. Trace data (CR-13): a Markdown item names itself and what it traces to in front matter: `id`, `kind` (story, requirement, function, element, interface, budget, decision, test or note), `traces` (the ids it serves); a decision also names its gate (`gate: G5`); a code file or test names what it implements in a comment line `traces: <id>, ...`. The step of an item is the step whose owned paths hold its file (C42). An item, code file or test that traces to nothing is the warning trc-001 (F31).",
    "errors": [
     "A requirement with no design -> listed as a gap"
    ],
@@ -658,8 +664,8 @@
     "tool-proposal"
    ],
    "uses": [
-    "se retro  ->  \"retro 12: 3 repeated sequences, 1 tool proposal, 2 rules to switch off; accept each? [y/N]\"",
-    "An accepted proposal  ->  a proposal file in docs/retros/, then built as a component in the project through the normal steps (F24); SE sends nothing to its own repository (Q8)",
+    "se retro  ->  \"retro 12: most time: 6.1 (40 %); 3 repeated sequences, 1 tool proposal, 2 rules to switch off; accept each? [y/N]\"; an overhaul (every third retro) adds \"overhaul: switch off ...\"; when a retro is due, the session start says \"retro due: run se retro\" (E9.b6) (CR-13)",
+    "An accepted proposal  ->  `docs/retros/retro-<n>.md` (retro/1) lists it as accepted, then built as a component in the project through the normal steps (F24); SE sends nothing to its own repository (Q8)",
     "se bench  ->  \"overhead per use (limit): hook <t> s (0.2), checkpoint <t> s (1), Vale <t> s (1), trace <t> s (2)\"; no agent, on each change",
     "se bench --agent  ->  \"reference task with SE: <n> % of the plain agent's time (limit 80 %, Q1)\"; at gates and releases only"
    ],
@@ -685,7 +691,7 @@
    "uses": [
     "se push release  ->  \"7.3.0 (minor) on release: 12 pushes to dev; passes: all checks; project settings off default: rule.doc-003.on = false (reason ...); chat settings: ignored, checks run again with project settings; pushes to dev under chat settings since the last tag: 2; high risks: R8; tested on: linux. Push and tag? [y/N]\"",
     "y  ->  \"pushed release a1b2c3; tagged v7.3.0 on release\"",
-    "The release branch is `release`, or the branch `release.branch` names (C04); at the first release it starts from the dev branch"
+    "The release branch is `release`, or the branch `release.branch` names (C04); at the first release it starts from the dev branch, and the first version is 0.1.0 (tag v0.1.0; CR-13)"
    ],
    "crosses": "The request, the report, the confirmation; the release branch pushed and a tag on its tip, whose record lists every project setting that differs from its default (K7.8, Q9) and the operating systems the suites ran on (F40). A push to release merges the committed dev branch into the release branch locally and runs the release suite there (F15). It runs in its own new chat, started with the release agent (`agents/se-release.md`, E5), so no chat setting exists there; it reads the project layer and the defaults only, and asks E6 to run the checks again on the release tree with those settings, so a rule switched off or lowered in a chat cannot hide a finding (Q9). It lists the pushes to dev whose trailers name chat settings. A hand write of the release branch is an entry of the git module's shell block list (C37).",
    "errors": [
@@ -734,9 +740,11 @@
    "uses": [
     "In the chat: \"this belongs in chapter 2: a story for settings\"  ->  \"kept as change request CR-3 (enters at chapter 2); go on with 6.2, or feed it forward now?\"",
     "se change suspects CR-3  ->  \"3: F11, F12 (rework), F8, Q9 (check); 4.1: f27; 5.5: E6; 6.1: C04, C30; 6.2: E6; not reached: chapters 7 to 10\"",
-    "se change gates CR-3  ->  \"delta review: gates 2 to 6 (requirements, functions, allocation and interfaces touched)\""
+    "se change gates CR-3  ->  \"delta review: gates 2 to 6 (requirements, functions, allocation and interfaces touched)\"; a change that touches no requirement, interface, budget or decision  ->  \"tools only: gates 2 to 6\"",
+    "se change add \"a story for settings\" --enters 2  ->  \"kept as change request CR-3 (enters at 2)\": writes `docs/changes/CR-3.md`, state open; the open step stays open (CR-13)",
+    "se change drop CR-3 --reason \"not needed\"  ->  \"closed CR-3\"; the file stays, state closed (UC11; CR-13)"
    ],
-   "crosses": "The idea and the chapter it enters; the suspects per chapter from the traces, the chapters the traces do not reach, and the gates it crosses with the review each needs. A function, an option choice and an allocation are decisions (chapters 4 and 5), so a gate whose decision the change touches gets a delta review; tools only is for a change that touches none (F37).",
+   "crosses": "The idea and the step it enters (a step id of the process model, C42); the suspects per step from the traces (C30), the chapters the traces do not reach, and the gates it crosses with the review each needs. A function, an option choice and an allocation are decisions (chapters 4 and 5), so a gate whose decision the change touches gets a delta review; tools only is for a change that touches none (F37).",
    "errors": [
     "The traces do not reach a chapter -> named; the person decides (F37)",
     "The change overturns a gate decision -> \"gate 5 decision DEC3 changes: full review of gate 5\""
@@ -753,7 +761,7 @@
    "uses": [
     "Internal to E2: one Markdown file per change request in `docs/changes/` (the idea, the chapter it enters, its suspects and their state); the next-step proposal reads the open ones (F7)."
    ],
-   "crosses": "Files: id, idea, the person's words, entry chapter, suspects (rework or check, open or done), gates and their review.",
+   "crosses": "Files: id, idea, the person's words, entry chapter, suspects (rework or check, open or done), gates and their review. change/1 (CR-13): Markdown with front matter `format: change/1`, `id` (CR-<n>), `enters` (a step id), `changes` (the ids of the items it changes), `state` (open or closed), `reason` (for a closed one); the body is the idea in the person's words.",
    "errors": [],
    "notes": "Not shared: only E2 writes and reads it. Committed, so the change is traceable (F37)."
   },
@@ -876,7 +884,8 @@
     "Every event carries the working folder of the call (`cwd`) (CR-5)",
     "Fake: the events recorded in wave 0 (`se/tests/events/`), one file per dialect and event",
     "harness.version()  ->  the harness version from the `version` field of the chat's transcript entries (Claude Code), else \"unknown\"; never an undocumented variable (CR-7)",
-    "harness.folders()  ->  the harness's own folders (Claude Code `CLAUDE_CONFIG_DIR`, else `~/.claude`) (CR-7)"
+    "harness.folders()  ->  the harness's own folders (Claude Code `CLAUDE_CONFIG_DIR`, else `~/.claude`) (CR-7)",
+    "harness.event(stdin)  ->  Event{kind: \"agent-end\", chat: \"f933..\", transcript: <path>}   (Claude Code Stop and SubagentStop): E9 extracts the step log (F21); the event is recorded in wave 0 (CR-13)"
    ],
    "crosses": "Hook events in and hook answers out, per dialect; transcripts and usage files; the harness settings files. One adapter per dialect (Claude Code, Copilot).",
    "errors": [
@@ -1007,7 +1016,7 @@
     "os.lock(path), os.mode(path, mode)  ->  a file lock, a file mode (C36)",
     "os.lines(bytes)  ->  the lines, without the line ending of the system",
     "os.packages.install(\"git\")  ->  through winget (Windows) or apt (Linux) (E1, C22, IF2)",
-    "Fake: an operating system that the test names (linux or windows): its separator, line ending, shell and package manager, and a table of taught programs",
+    "Fake: an operating system that the test names (linux or windows): its separator, line ending, shell and package manager, and a table of taught programs; it can be told that a package operation fails (\"install vale\", \"remove vale\"); a process it starts in the background ends before the call that started it returns, so a test needs no clock (CR-13)",
     "The OS door's contract suite is the only test that depends on the operating system. SE is built and tested on Linux; on an operating system that the installed release was not tested on, the suite runs at session start in the background (C25, F40)"
    ],
    "crosses": "Everything that depends on the operating system: paths and separators, starting a process and its shell, environment variables, file locks and modes, line endings, the system package manager (winget or apt). Every other I/O module and every element is OS-neutral and calls the OS door for these.",

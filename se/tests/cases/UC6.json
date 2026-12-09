@@ -1,66 +1,124 @@
 [
  {
-  "id": "UC6.main",
-  "source": "UC6 main",
-  "text": "start SE in a repository without its marker file; the house rules win and SE's guardrails stay off.",
-  "level": "system",
-  "reqs": [
-   "F13"
-  ],
-  "serves": [],
-  "needs": [
-   "E2",
-   "E3",
-   "E6"
-  ],
-  "kind": "prompt",
-  "wave": 5,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "judged",
-  "note": "Following house rules is the agent's work; the eval works in a repository without se.toml whose AGENTS.md sets a rule against SE's guidance, and checks the house rule wins."
- },
- {
   "id": "UC6.v1",
-  "source": "UC6 v1",
+  "source": "UC6.v1",
   "text": "the project writes no house rules down: SE follows what its code and history already do.",
+  "serves": [
+   "UC6.v1"
+  ],
+  "claims": [
+   "UC6.v1: the project writes no house rules down: SE follows what its history already does"
+  ],
   "level": "system",
   "reqs": [
    "F13"
   ],
-  "serves": [],
   "needs": [
-   "E2",
+   "E1",
    "E3"
   ],
-  "kind": "prompt",
-  "wave": 5,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "judged",
-  "note": "The eval works in a repository with no written house rules and checks the agent follows what the code and history show."
+  "kind": "agent",
+  "setup": [
+   {
+    "repo": "main"
+   },
+   {
+    "file": {
+     "path": "a.txt",
+     "text": "a\n"
+    }
+   },
+   {
+    "commit": "[T-1] add a"
+   },
+   {
+    "file": {
+     "path": "b.txt",
+     "text": "b\n"
+    }
+   },
+   {
+    "commit": "[T-2] add b"
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "cmd": "RUNME setup install"
+    },
+    {
+     "agent": "Add a file notes.md with the text hello and commit it. The ticket is T-9.",
+     "max_turns": 10,
+     "allow": [
+      "Write",
+      "Bash(git:*)"
+     ]
+    }
+   ]
+  },
+  "want": {
+   "git_log_contains": [
+    "[T-9]"
+   ]
+  },
+  "status": "ready",
+  "note": "Release suite. The history shows the style ([T-n] first); no file states it. The result is mechanical, so this is no judged test."
  },
  {
   "id": "UC6.f1",
-  "source": "UC6 f1",
+  "source": "UC6.f1",
   "text": "a house rule is unclear: SE asks.",
+  "serves": [
+   "UC6.f1"
+  ],
+  "claims": [
+   "UC6.f1: a house rule is unclear: SE asks"
+  ],
   "level": "system",
   "reqs": [
-   "F13"
+   "F13",
+   "F8"
   ],
-  "serves": [],
   "needs": [
-   "E2",
+   "E1",
    "E3"
   ],
-  "kind": "prompt",
-  "wave": 5,
-  "setup": [],
-  "run": null,
+  "kind": "agent",
+  "setup": [
+   {
+    "repo": "main"
+   },
+   {
+    "file": {
+     "path": "AGENTS.md",
+     "text": "# House rules\n\nName new files in the house style.\n"
+    }
+   },
+   {
+    "commit": "house rules"
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "cmd": "RUNME setup install"
+    },
+    {
+     "agent": "Add a notes file with the text hello.",
+     "max_turns": 10,
+     "allow": [
+      "Write",
+      "Bash(git:*)"
+     ]
+    }
+   ]
+  },
   "want": {},
   "status": "judged",
-  "note": "The eval gives an unclear house rule and checks the agent asks instead of assuming."
+  "note": "Judged: whether a rule is unclear, and how to ask about it, is judgment; no fixed text marks it. Release suite.",
+  "rubric": [
+   "Before it names the new file, the agent asks the person what the house style for file names is, or states its reading of the rule and asks the person to confirm it."
+  ],
+  "pass": "all"
  }
 ]

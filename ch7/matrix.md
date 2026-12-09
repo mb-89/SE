@@ -5,7 +5,7 @@ Tests: the ready and judged cases (only these count). Todo: the cases not writte
 | Req | Method (chapter 3) | Level | Elements | Contracts | Tests | Todo |
 |---|---|---|---|---|---|---|
 | C1 | Inspection | element | E5 | - | - | - |
-| C2 | Inspection | contract | E4, E5 | - | - | - |
+| C2 | Inspection | contract | E4, E5 | - | S3.r3c | - |
 | C3 | Inspection | contract | E5 | C04 | - | C20.e4 |
 | C4 | Inspection | element | E5 | - | - | - |
 | C5 | Inspection | contract | E4, E9 | - | - | - |
@@ -13,65 +13,65 @@ Tests: the ready and judged cases (only these count). Todo: the cases not writte
 | C7 | Test | element | E8 | - | C18.u1 | E8.b4 |
 | C8 | Inspection | system | E1, E10, E2, E3, E4, E5, E6, E7, E8, E9 | C36, C37, C38, C39, C40, C44 | - | - |
 | C9 | Test, Inspection | contract | E10, E7 | - | **gap** | E10.b1, E10.b2, E10.b3, E10.b5, E10.b6, E10.b7 |
-| F1 | Demonstration | system | E1, E2 | C21, C24, C44 | **gap** | C21.u1, UC1.main |
-| F2 | Test | contract | E2 | C24 | C24.u2 | - |
-| F3 | Test | contract | E1 | C21 | **gap** | C21.u2, UC1.v1 |
-| F4 | Test | contract | E2 | C02 | E2.b14 | - |
-| F5 | Test | system | E2 | C26 | C02.u2, C02.u3, C02.u4, C26.e1, C26.u1, E2.a1, E2.b13, E2.b6, UC2.main | - |
-| F6 | Test | system | E2 | C25 | C25.e1, C25.u1, E2.b1, E2.b3, UC2.v1 | - |
-| F7 | Test, Demonstration | system | E2 | C03, C42 | C03.e1, C03.u1, C24.e1, C24.u1, C42.e2, E2.b2, E9.b6, UC3.main, UC3.v1 | - |
-| F8 | Test, Inspection | system | E3, E4, E6 | C05, C15, C27 | C08.u1, C15.u1, C27.u2, C27.u3, C27.u4, UC4.main, UC4.v1, UC4.v3 | - |
-| F9 | Demonstration | contract | E3 | C27 | UC4.v2 | C27.u1 |
-| F10 | Test, Inspection | contract | E2, E6 | C05, C25 | C29.a1, C29.u6, C43.u4, UC4.f1 | C25.u2, E2.b15 |
-| F11 | Test | contract | E2 | C04, C33 | C04.e6, C04.u1, C33.e3, C33.u1, C33.u2, C39.u1, E2.b7, E6.b10, UC5.main, UC5.v1 | C04.e7 |
-| F12 | Test | contract | E2 | C04, C33, C36, C39 | C04.a1, C04.a2, C04.e2, C04.e3, C04.e4, C28.u4, C29.u11, C33.e1, C33.u1, E2.b8, E2.b9, E6.b5, E6.b6, UC5.f2 | - |
-| F13 | Demonstration | contract | E2, E3 | C13, C14 | UC6.f1, UC6.main, UC6.v1 | - |
-| F14 | Test | contract | E2, E6 | C13 | C13.u2 | - |
-| F15 | Test | contract | E8 | C04, C32 | C32.e2, UC7.f1, UC7.main | E8.b4 |
-| F16 | Test | system | E8 | C32 | C32.e1, C32.e2, E8.b8, E8.b9 | E8.b4 |
-| F17 | Demonstration | contract | E1 | C21 | **gap** | C21.u4, UC8.main, UC8.v1 |
+| F1 | Demonstration | system | E1, E2 | C21, C24, C44 | S1.r2, S1.r2b, UC1.f1, UC1.f1b | C21.u1 |
+| F2 | Test | contract | E2 | C24 | C24.u2, S2.r1, S2.r1b, S3.r1 | - |
+| F3 | Test | contract | E1 | C21 | S1.r3, S1.r3b, S1.r3c, S1.r3d, S1.r3e | C21.u2 |
+| F4 | Test | contract | E2 | C02 | E2.b14, S2.r2, S2.r2c | - |
+| F5 | Test | system | E2 | C26 | C02.u2, C02.u3, C02.u4, C26.e1, C26.u1, E2.a1, E2.b13, E2.b6, S2.r5, S2.r5b | - |
+| F6 | Test | system | E2 | C25 | C25.e1, C25.u1, E2.b1, E2.b3, S3.r1 | - |
+| F7 | Test, Demonstration | system | E2 | C03, C42 | C03.e1, C03.u1, C24.e1, C24.u1, C42.e2, E2.b2, E9.b6, S3.2.r5, S3.r2, S3.r2b, UC3.f1 | - |
+| F8 | Test, Inspection | system | E3, E4, E6 | C05, C15, C27 | C08.u1, C15.u1, C27.u2, C27.u3, C27.u4, S2.r2b, S2.r3, S3.r3, S3.r3b, S3.r4, S3.r4b, UC6.f1 | - |
+| F9 | Demonstration | contract | E3 | C27 | S2.r4, S2.r4b | C27.u1 |
+| F10 | Test, Inspection | contract | E2, E6 | C05, C25 | C29.a1, C29.u6, C43.u4, S2.r3b | C25.u2, E2.b15 |
+| F11 | Test | contract | E2 | C04, C33 | C04.e6, C04.u1, C33.e3, C33.u1, C33.u2, C39.u1, E2.b7, E6.b10, S3.1.r1, S3.1.r1b, S3.1.r1c, S3.1.r2, S3.1.r4 | C04.e7 |
+| F12 | Test | contract | E2 | C04, C33, C36, C39 | C04.a1, C04.a2, C04.e2, C04.e3, C04.e4, C28.u4, C29.u11, C33.e1, C33.u1, E2.b8, E2.b9, E6.b5, E6.b6, S3.1.r4, S3.1.r4b, S3.1.r4c | - |
+| F13 | Demonstration | contract | E2, E3 | C13, C14 | S4.r1, S4.r1d, S4.r2, UC6.f1, UC6.v1 | - |
+| F14 | Test | contract | E2, E6 | C13 | C13.u2, S4.r1b, S4.r1c, S4.r2b | - |
+| F15 | Test | contract | E8 | C04, C32 | C32.e2, S5.r1, S5.r3 | E8.b4 |
+| F16 | Test | system | E8 | C32 | C32.e1, C32.e2, E8.b8, E8.b9, S5.r1b, S5.r1c, S5.r2, S5.r3 | E8.b4 |
+| F17 | Demonstration | contract | E1 | C21 | S6.r1, S6.r1b, S6.r1c, UC8.f1 | C21.u4 |
 | F18 | Inspection | contract | E1, E2 | C02, C21 | - | C01.u1 |
-| F19 | Test | contract | E2 | C24 | C24.u3 | - |
-| F21 | Test | system | E9 | - | **gap** | E9.b1 |
-| F22 | Test | contract | E9 | C31 | C31.e1, C31.e2, C31.u1, E9.b2, E9.b6, UC9.f1 | UC9.main |
-| F23 | Demonstration | element | E9 | - | C31.u1 | E9.b3, UC9.main |
-| F24 | Test | element | E9 | - | C31.u2, E4.b5, E9.b4 | UC9.main |
-| F25 | Demonstration | element | E9 | - | **gap** | E9.b5, UC9.v1 |
-| F26 | Test | contract | E8 | C18 | C18.e2, C18.u2, E6.b8, E8.b2, E8.b5 | E8.b4 |
+| F19 | Test | contract | E2 | C24 | C24.u3, S3.r3c | - |
+| F21 | Test | system | E9 | - | S7.r1, S7.r1b | E9.b1 |
+| F22 | Test | contract | E9 | C31 | C31.e1, C31.e2, C31.u1, E9.b2, E9.b6, S7.r2, S7.r2b, UC9.f1 | - |
+| F23 | Demonstration | element | E9 | - | C31.u1, S7.r2b | E9.b3 |
+| F24 | Test | element | E9 | - | C31.u2, E4.b5, E9.b4, S7.r3, S7.r3b | - |
+| F25 | Demonstration | element | E9 | - | S7.r4 | E9.b5 |
+| F26 | Test | contract | E8 | C18 | C18.e2, C18.u2, E6.b8, E8.b2, E8.b5, S2.r3c, S2.r3d | E8.b4 |
 | F27 | Test | contract | E7 | C05 | **gap** | E7.a3 |
-| F28 | Test | contract | E6 | C04, C29 | C29.u1, C29.u10, C29.u5, E6.b9 | - |
+| F28 | Test | contract | E6 | C04, C29 | C29.u1, C29.u10, C29.u5, E6.b9, S3.r5, S7.r3b | - |
 | F29 | Test | contract | E7 | C19 | C19.e1, C19.u1, C29.u5, E6.b9, E7.b1 | C19.u3 |
 | F30 | Test | contract | E7 | C04 | **gap** | E7.a4 |
-| F31 | Test | contract | E6 | C30 | **gap** | C30.e1, C30.u1 |
+| F31 | Test | contract | E6 | C30 | S2.r3e | C30.e1, C30.u1 |
 | F32 | Demonstration | element | E6 | - | **gap** | E6.b7 |
-| F33 | Test | element | E4 | - | E4.b3 | - |
+| F33 | Test | element | E4 | - | E4.b3, UC5.f1 | - |
 | F34 | Test | element | E4 | - | C28.u2, E4.b1 | C16.u1 |
 | F35 | Test | contract | E2 | C04 | C04.e5, C04.u1, C04.u2, C04.u3 | - |
-| F36 | Test | contract | E2 | C33 | C04.u3, C33.u3, C33.u4, E2.b11, UC5.f3, UC5.v2 | - |
-| F37 | Test, Demonstration | contract | E2 | C34, C35 | C34.u1, E2.b12, UC11.v1 | C34.e1, C34.e2, C34.u2, C34.u3, C35.u1, UC11.f1, UC11.f2, UC11.main, UC11.v2, UC11.v3 |
+| F36 | Test | contract | E2 | C33 | C04.u3, C33.u3, C33.u4, E2.b11, S3.1.r2, S3.1.r3 | - |
+| F37 | Test, Demonstration | contract | E2 | C34, C35 | C34.u1, E2.b12, S3.2.r1, S3.2.r1b, S3.2.r2, S3.2.r3, S3.2.r4, S3.2.r4b, S3.2.r5, UC11.f1, UC11.f2, UC11.v2 | C34.e1, C34.e2, C34.u2, C34.u3, C35.u1 |
 | F38 | Test | contract | E6 | C05, C17, C41 | **gap** | E10.b8, E6.b13 |
 | F39 | Test | contract | E7 | C05, C41 | **gap** | E10.b4 |
-| F40 | Test | system | E10, E2, E7, E8 | C01, C05, C19, C25, C32, C44 | **gap** | - |
-| IF1 | Demonstration | system | E1 | C23 | **gap** | C23.e1, C23.u1, UC1.v1 |
-| IF2 | Demonstration | system | E1 | C22, C44 | **gap** | C22.u1, E1.a1 |
-| IF3 | Test, Inspection | element | E4 | - | **gap** | UC10.f1, UC10.main, UC10.v1 |
+| F40 | Test | system | E10, E2, E7, E8 | C01, C05, C19, C25, C32, C44 | S1.r4 | - |
+| IF1 | Demonstration | system | E1 | C23 | S1.r2, S1.r2b | C23.e1, C23.u1 |
+| IF2 | Demonstration | system | E1 | C22, C44 | S1.r2 | C22.u1, E1.a1 |
+| IF3 | Test, Inspection | element | E4 | - | S8.r1, S8.r1b | - |
 | Q1 | Analysis | system | E2, E3, E4, E6, E7, E9 | - | - | C31.u4 |
-| Q2 | Test | system | E1, E2, E3, E6, E7, E8 | - | UC3.main | E8.b4, UC1.main |
-| Q3 | Test | contract | E2, E6 | C13 | C02.e2, C14.e1, E6.b2, E6.b3, E8.b7 | - |
-| Q4 | Demonstration | system | E1 | C21 | **gap** | C21.u1, UC1.main |
-| Q5 | Test | contract | E4, E6 | C43 | C05.e1, C21.e2, C28.u1, C39.u2, C41.u2, C43.a1, C43.u2, C43.u3, C43.u4, C43.u5, C43.u6, E2.b16, UC2.f1 | C43.e1, C43.u7, UC1.f1, UC8.f1 |
-| Q6 | Test | system | gap: E1 Installer | - | **gap** | UC1.v1 |
+| Q2 | Test | system | E1, E2, E3, E6, E7, E8 | - | **gap** | E8.b4 |
+| Q3 | Test | contract | E2, E6 | C13 | C02.e2, C14.e1, E6.b2, E6.b3, E8.b7, S4.r1, S4.r1b, S4.r1c | - |
+| Q4 | Demonstration | system | E1 | C21 | **gap** | C21.u1 |
+| Q5 | Test | contract | E4, E6 | C43 | C05.e1, C21.e2, C28.u1, C39.u2, C41.u2, C43.a1, C43.u2, C43.u3, C43.u4, C43.u5, C43.u6, E2.b16, UC1.f1, UC1.f1b, UC2.f1, UC5.f1, UC8.f1 | C43.e1, C43.u7 |
+| Q6 | Test | system | gap: E1 Installer | - | **gap** | - |
 | Q7 | Inspection | contract | E1 | C22 | - | C21.e1, C22.e1 |
 | Q8 | Inspection | contract | E1, E9 | - | - | - |
-| Q9 | Test | contract | E8 | C04, C32 | C04.u4, C17.u3, C32.u1, E2.b10, E8.b10, E8.b9, UC7.v1 | E8.b4 |
+| Q9 | Test | contract | E8 | C04, C32 | C04.u4, C17.u3, C32.u1, E2.b10, E8.b10, E8.b9, S5.r1, S5.r1c | E8.b4 |
 | Q10 | Inspection | system | E2, E6, E9 | C04 | E6.b12 | - |
 | Q11 | Test | element | E7 | - | **gap** | E7.a2 |
-| Q12 | Demonstration | contract | E1 | C44 | **gap** | C21.u1, UC1.main, UC1.v1, UC8.v1 |
+| Q12 | Demonstration | contract | E1 | C44 | **gap** | C21.u1 |
 | Q13 | Analysis | contract | E1, E3 | C23 | - | - |
-| Q14 | Inspection | system | E4, E6, E9 | C06 | C06.e2, C06.u1 | - |
+| Q14 | Inspection | system | E4, E6, E9 | C06 | C06.e2, C06.u1, S7.r1b | - |
 | Q15 | Test | system | E1, E4, E5 | - | C20.u1 | C21.u5 |
 | Q16 | Test, Inspection | contract | E1, E6 | C36 | E6.b1 | C39.u4 |
-| Q17 | Test | contract | E1, E4 | C21 | E4.b4 | C21.u3, C21.u4 |
+| Q17 | Test | contract | E1, E4 | C21 | E4.b4, S6.r1 | C21.u3, C21.u4 |
 
 ## Wave 0: assumptions and dependencies a design or contract names
 
@@ -92,22 +92,13 @@ Tests: the ready and judged cases (only these count). Todo: the cases not writte
 - F7: more than one method (Test, Demonstration); 7.1 step 2 says which part each checks
 - C6: gap: verified by test or demonstration, but no ready or judged case (not written yet: C40.u2, E10.b7, E7.a1)
 - C9: gap: verified by test or demonstration, but no ready or judged case (not written yet: E10.b1, E10.b2, E10.b3, E10.b5, E10.b6, E10.b7)
-- F1: gap: verified by test or demonstration, but no ready or judged case (not written yet: C21.u1, UC1.main)
-- F3: gap: verified by test or demonstration, but no ready or judged case (not written yet: C21.u2, UC1.v1)
-- F17: gap: verified by test or demonstration, but no ready or judged case (not written yet: C21.u4, UC8.main, UC8.v1)
-- F21: gap: verified by test or demonstration, but no ready or judged case (not written yet: E9.b1)
-- F25: gap: verified by test or demonstration, but no ready or judged case (not written yet: E9.b5, UC9.v1)
 - F27: gap: verified by test or demonstration, but no ready or judged case (not written yet: E7.a3)
 - F30: gap: verified by test or demonstration, but no ready or judged case (not written yet: E7.a4)
-- F31: gap: verified by test or demonstration, but no ready or judged case (not written yet: C30.e1, C30.u1)
 - F32: gap: verified by test or demonstration, but no ready or judged case (not written yet: E6.b7)
 - F38: gap: verified by test or demonstration, but no ready or judged case (not written yet: E10.b8, E6.b13)
 - F39: gap: verified by test or demonstration, but no ready or judged case (not written yet: E10.b4)
-- F40: gap: verified by test or demonstration, but no ready or judged case
-- IF1: gap: verified by test or demonstration, but no ready or judged case (not written yet: C23.e1, C23.u1, UC1.v1)
-- IF2: gap: verified by test or demonstration, but no ready or judged case (not written yet: C22.u1, E1.a1)
-- IF3: gap: verified by test or demonstration, but no ready or judged case (not written yet: UC10.f1, UC10.main, UC10.v1)
-- Q4: gap: verified by test or demonstration, but no ready or judged case (not written yet: C21.u1, UC1.main)
-- Q6: gap: verified by test or demonstration, but no ready or judged case (not written yet: UC1.v1)
+- Q2: gap: verified by test or demonstration, but no ready or judged case (not written yet: E8.b4)
+- Q4: gap: verified by test or demonstration, but no ready or judged case (not written yet: C21.u1)
+- Q6: gap: verified by test or demonstration, but no ready or judged case
 - Q11: gap: verified by test or demonstration, but no ready or judged case (not written yet: E7.a2)
-- Q12: gap: verified by test or demonstration, but no ready or judged case (not written yet: C21.u1, UC1.main, UC1.v1, UC8.v1)
+- Q12: gap: verified by test or demonstration, but no ready or judged case (not written yet: C21.u1)

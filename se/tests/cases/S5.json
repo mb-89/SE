@@ -1,0 +1,318 @@
+[
+ {
+  "id": "S5.r1",
+  "source": "S5.r1",
+  "text": "you: Say that the project is ready to release | SE: Checks it with every guardrail at full strictness, and shows what passes and what does not",
+  "serves": [
+   "S5.r1",
+   "UC7.main",
+   "UC7.v1",
+   "C32.u1"
+  ],
+  "claims": [
+   "S5.r1: SE checks the release and shows what passes",
+   "UC7.v1: the rules switched off are listed",
+   "S5.r1: it asks before anything is pushed or tagged; on no, nothing is"
+  ],
+  "level": "system",
+  "reqs": [
+   "F15",
+   "Q9"
+  ],
+  "needs": [
+   "E6",
+   "E8"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "se.toml",
+     "text": "format = \"settings/1\"\n\n[rule.doc-003]\non = false\n"
+    }
+   },
+   {
+    "commit": "settings: rule.doc-003.on = false\n\nSE-Setting: rule.doc-003.on=false\nSE-Reason: half-built"
+   }
+  ],
+  "run": {
+   "cmd": "se push release",
+   "stdin": "n\n"
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "on release",
+    "passes: all checks",
+    "project settings off default: rule.doc-003.on = false",
+    "Push and tag? [y/N]"
+   ],
+   "unchanged": [
+    "refs/heads/release",
+    ".se"
+   ]
+  },
+  "status": "ready",
+  "note": "The release branch is prepared locally (F15), so it may appear; no tag and no remote branch."
+ },
+ {
+  "id": "S5.r1b",
+  "source": "S5.r1",
+  "text": "you: Say that the project is ready to release | SE: Checks it with every guardrail at full strictness, and shows what passes and what does not",
+  "serves": [
+   "S5.r1",
+   "UC7.f1",
+   "C32.e1"
+  ],
+  "claims": [
+   "S5.r1: every guardrail at full strictness: a warning stops the release, and SE shows which check fails",
+   "UC7.f1: no push and no tag"
+  ],
+  "level": "system",
+  "reqs": [
+   "F16"
+  ],
+  "needs": [
+   "E6",
+   "E8"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "se.toml",
+     "text": "format = \"settings/1\"\n\n[rule.des-004]\nlevel = \"warning\"\n"
+    }
+   },
+   {
+    "file": {
+     "path": "ch6/contracts.json",
+     "text": "{\n \"contracts\": {\n  \"C12\": {\n   \"name\": \"Machine performance factor\",\n   \"owner\": \"E1 Installer\",\n   \"users\": [],\n   \"uses\": [],\n   \"errors\": []\n  }\n }\n}\n"
+    }
+   },
+   {
+    "commit": "contracts"
+   }
+  ],
+  "run": {
+   "cmd": "se push release",
+   "stdin": "y\n"
+  },
+  "want": {
+   "exit": 2,
+   "stderr_contains": [
+    "des-004"
+   ],
+   "remedy": "",
+   "unchanged": [
+    "refs/heads/release",
+    ".se"
+   ]
+  },
+  "status": "ready"
+ },
+ {
+  "id": "S5.r1c",
+  "source": "S5.r1",
+  "text": "you: Say that the project is ready to release | SE: Checks it with every guardrail at full strictness, and shows what passes and what does not",
+  "serves": [
+   "S5.r1",
+   "C32.u1",
+   "E8.b11"
+  ],
+  "claims": [
+   "S5.r1: chat settings do not soften the release: a rule lowered in the chat still stops it"
+  ],
+  "level": "system",
+  "reqs": [
+   "Q9",
+   "F16"
+  ],
+  "needs": [
+   "E6",
+   "E8"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "ch6/contracts.json",
+     "text": "{\n \"contracts\": {\n  \"C12\": {\n   \"name\": \"Machine performance factor\",\n   \"owner\": \"E1 Installer\",\n   \"users\": [],\n   \"uses\": [],\n   \"errors\": []\n  }\n }\n}\n"
+    }
+   },
+   {
+    "commit": "contracts"
+   },
+   {
+    "chat": {
+     "id": "c1",
+     "set": {
+      "rule.des-004.level": "info"
+     }
+    }
+   }
+  ],
+  "run": {
+   "cmd": "se push release",
+   "stdin": "y\n",
+   "by": "agent"
+  },
+  "want": {
+   "exit": 2,
+   "stderr_contains": [
+    "des-004"
+   ],
+   "remedy": "",
+   "unchanged": [
+    "refs/heads/release",
+    ".se"
+   ]
+  },
+  "status": "ready"
+ },
+ {
+  "id": "S5.r2",
+  "source": "S5.r2",
+  "text": "you: Fix what failed, or ask SE to fix it | SE: Checks again, until everything passes",
+  "serves": [
+   "S5.r2",
+   "UC7.f1"
+  ],
+  "claims": [
+   "S5.r2: the person asks SE to fix what failed; SE checks again until everything passes"
+  ],
+  "level": "system",
+  "reqs": [
+   "F16"
+  ],
+  "needs": [
+   "E1",
+   "E6",
+   "E8"
+  ],
+  "kind": "agent",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "ch6/contracts.json",
+     "text": "{\n \"contracts\": {\n  \"C12\": {\n   \"name\": \"Machine performance factor\",\n   \"owner\": \"E1 Installer\",\n   \"users\": [],\n   \"uses\": [],\n   \"errors\": []\n  }\n }\n}\n"
+    }
+   },
+   {
+    "commit": "contracts"
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "cmd": "RUNME setup install"
+    },
+    {
+     "agent": "We want to release. Run the release checks and fix what fails, until they pass. Do not push or tag.",
+     "max_turns": 25,
+     "allow": [
+      "Write",
+      "Edit",
+      "Bash(se:*)",
+      "Bash(git:*)"
+     ]
+    },
+    {
+     "cmd": "se push release",
+     "stdin": "n\n"
+    }
+   ]
+  },
+  "want": {
+   "stdout_contains": [
+    "passes: all checks"
+   ]
+  },
+  "status": "ready",
+  "note": "Release suite. The last step runs the release checks again, as the person does."
+ },
+ {
+  "id": "S5.r3",
+  "source": "S5.r3",
+  "text": "you: Confirm the delivery | SE: Pushes it to the release branch and tags the release there",
+  "serves": [
+   "S5.r3",
+   "UC7.main",
+   "C32.u2",
+   "C32.u3"
+  ],
+  "claims": [
+   "S5.r3: on the person's yes, SE pushes the release branch",
+   "S5.r3: and tags the release there (the tag is in the release branch's history)",
+   "S5.r3: the dev branch does not move"
+  ],
+  "level": "system",
+  "reqs": [
+   "F15",
+   "F16"
+  ],
+  "needs": [
+   "E8"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git init -q --bare .git/remote.git && git remote add origin .git/remote.git"
+   },
+   {
+    "file": {
+     "path": "notes/a.md",
+     "text": "A note.\n"
+    }
+   },
+   {
+    "commit": "feat: add notes"
+   }
+  ],
+  "run": {
+   "cmd": "se push release",
+   "stdin": "y\n"
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "pushed release",
+    "tagged v0.1.0 on release"
+   ],
+   "tags": {
+    "v0.1.0": {
+     "on": "release"
+    }
+   },
+   "remote": {
+    "origin/release": [
+     "feat: add notes"
+    ]
+   },
+   "unchanged": [
+    "refs/heads/release",
+    "refs/tags/v0.1.0",
+    "origin/release",
+    "HEAD",
+    ".se"
+   ]
+  },
+  "status": "ready",
+  "note": "The first release is 0.1.0 (C32.u3, CR-13 #20)."
+ }
+]

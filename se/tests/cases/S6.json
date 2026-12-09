@@ -1,0 +1,159 @@
+[
+ {
+  "id": "S6.r1",
+  "source": "S6.r1",
+  "text": "you: Run SE's uninstall command, the counterpart of the line that installed it | SE: Removes everything it installed, and deregisters itself from your harnesses",
+  "serves": [
+   "S6.r1",
+   "UC8.main",
+   "C21.u7"
+  ],
+  "claims": [
+   "S6.r1: the uninstall command, the counterpart of the install line, removes every SE component",
+   "S6.r1: the project's files are unchanged"
+  ],
+  "level": "system",
+  "reqs": [
+   "F17",
+   "Q17"
+  ],
+  "needs": [
+   "E1",
+   "E10"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "repo": "main"
+   },
+   {
+    "os": "linux"
+   },
+   {
+    "fake": "claude"
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "cmd": "RUNME setup install"
+    },
+    {
+     "cmd": "RUNME setup remove --all"
+    }
+   ]
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "removed every SE component",
+    "your project files are unchanged"
+   ],
+   "unchanged": [
+    ".fake"
+   ]
+  },
+  "status": "ready"
+ },
+ {
+  "id": "S6.r1b",
+  "source": "S6.r1",
+  "text": "you: Run SE's uninstall command, the counterpart of the line that installed it | SE: Removes everything it installed, and deregisters itself from your harnesses",
+  "serves": [
+   "S6.r1",
+   "UC8.main",
+   "C21.u3"
+  ],
+  "claims": [
+   "S6.r1: afterwards nothing of SE is installed, and SE is registered in no harness"
+  ],
+  "level": "system",
+  "reqs": [
+   "F17"
+  ],
+  "needs": [
+   "E1",
+   "E10"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "os": "linux"
+   },
+   {
+    "fake": "claude"
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "cmd": "RUNME setup install"
+    },
+    {
+     "cmd": "RUNME setup remove --all"
+    },
+    {
+     "cmd": "RUNME setup list"
+    }
+   ]
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "no SE component installed"
+   ],
+   "stdout_not_contains": [
+    "claude",
+    "vale"
+   ]
+  },
+  "status": "ready",
+  "note": "The list names the harnesses SE is registered in (C01.u1); with nothing installed it says so (C21.u3, CR-13 #21)."
+ },
+ {
+  "id": "S6.r1c",
+  "source": "UC8.v1",
+  "text": "Linux or Windows.",
+  "serves": [
+   "UC8.v1",
+   "S6.r1"
+  ],
+  "claims": [
+   "UC8.v1: on Windows the same command removes every SE component (the OS door's fake plays Windows)"
+  ],
+  "level": "system",
+  "reqs": [
+   "F17"
+  ],
+  "needs": [
+   "E1",
+   "E10"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "os": "windows"
+   },
+   {
+    "fake": "claude"
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "cmd": "RUNME setup install"
+    },
+    {
+     "cmd": "RUNME setup remove --all"
+    }
+   ]
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "removed every SE component"
+   ]
+  },
+  "status": "ready"
+ }
+]
