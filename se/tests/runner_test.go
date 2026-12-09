@@ -431,6 +431,18 @@ func check(w world, c Case, r result) []string {
 			}
 		case "result":
 			got, _ := json.Marshal(r.value)
+			if wl, ok := v.([]any); ok {
+				// A list answer: the same items in the same order.
+				var gl []any
+				_ = json.Unmarshal(got, &gl)
+				if fmt.Sprint(gl) != fmt.Sprint(wl) {
+					fails = append(fails, fmt.Sprintf("result = %v, want %v", gl, wl))
+				}
+				if r.err != nil {
+					fails = append(fails, "error: "+r.err.Error())
+				}
+				break
+			}
 			var gm map[string]any
 			_ = json.Unmarshal(got, &gm)
 			m, _ := v.(map[string]any)
