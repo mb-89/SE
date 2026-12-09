@@ -130,6 +130,23 @@
   "note": "Checked by the C36 files contract suite (se/internal/io/files/contract_test.go, case \"write then read\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it. TestFake runs the suite against the map fake."
  },
  {
+  "id": "C36.u8",
+  "source": "C36 use 8",
+  "text": "files.within(path, dirs)  ->  true when the real path lies in one of the folders or the temp folder (the guard, C29) (CR-7)",
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E10"
+  ],
+  "kind": "api",
+  "wave": 5,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "manual",
+  "note": "Checked by the C36 files contract suite (se/internal/io/files/), against the fake always and the real module with SE_REAL=1. Seen from se: C29.u9."
+ },
+ {
   "id": "C36.e1",
   "source": "C36 error 1",
   "text": "A write to a path the caller does not own -> refused: \"findings/open.json is owned by E6 Checks\"",

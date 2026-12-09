@@ -289,6 +289,23 @@
   "note": "Seen from se: the session start logs the harness version (C25 use 1, C06), and harness.version() takes it from the version field of the chat's transcript entries. CLAUDE_CODE_VERSION is set to another value to show that the undocumented variable is not read (review w3 finding 21). The resumed chat has a transcript. The form of the log line is not fixed: the case checks the version text only. The \"unknown\" half (no transcript) is not checked."
  },
  {
+  "id": "C39.u12",
+  "source": "C39 use 12",
+  "text": "harness.folders()  ->  the harness's own folders (Claude Code `CLAUDE_CONFIG_DIR`, else `~/.claude`) (CR-7)",
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E10"
+  ],
+  "kind": "api",
+  "wave": 5,
+  "setup": [],
+  "run": null,
+  "want": {},
+  "status": "manual",
+  "note": "Checked by the C39 harness contract suite (se/internal/io/harness/), against the fake always and the real module with SE_REAL=1. Seen from se: C29.u9."
+ },
+ {
   "id": "C39.e1",
   "source": "C39 error 1",
   "text": "Payload in an unknown dialect -> allow, and log \"unknown hook payload\" (C29)",
