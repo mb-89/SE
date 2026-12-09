@@ -16,7 +16,7 @@ import (
 const (
 	raidPath   = "docs/raid.md" // the RAID register (C09)
 	raidFormat = "raid/1"       // C41
-	raidUsage  = `se raid add <risk|assumption|issue|dependency> "<entry>" [--p 1-5 --i 1-5] [--tripwire "<sign>"] [--fallback "<plan>"] [--source "<where>"]`
+	raidUsage  = `se raid add <risk|assumption|issue|dependency> "<entry>" [--p 1-5 --i 1-5] [--tripwire "<sign>"] [--fallback "<plan>"] [--source "<where>"] [--check "<command>"]`
 	closeUsage = `se raid close <id> --reason "<why>"`
 	// closedHead heads the list of closed entries below the table: "- R46 closed 2026-12-09 by person: <why>".
 	closedHead = "## Closed"
@@ -24,12 +24,13 @@ const (
 	highImpact = 4
 )
 
-// entry is one row of the register: id, type, entry, probability, impact, tripwire, fallback, source (C09).
-type entry [8]string
+// entry is one row of the register: id, type, entry, probability, impact, tripwire, fallback, source, check (C09).
+// A row of an older register has no check: it is read with an empty one.
+type entry [9]string
 
 // columns is the head row of the register.
 func columns() entry {
-	return entry{"id", "type", "entry", "probability", "impact", "tripwire", "fallback", "source"}
+	return entry{"id", "type", "entry", "probability", "impact", "tripwire", "fallback", "source", "check"}
 }
 
 func (e entry) impact() int { n, _ := strconv.Atoi(e[4]); return n }
@@ -109,7 +110,7 @@ func parseRaid(x sio.IO, args []string) (entry, cli.Answer) {
 	var words []string
 	for i := 1; i < len(args); i++ {
 		name, value, eq := strings.Cut(args[i], "=")
-		col := map[string]int{"--p": 3, "--i": 4, "--tripwire": 5, "--fallback": 6, "--source": 7}[name]
+		col := map[string]int{"--p": 3, "--i": 4, "--tripwire": 5, "--fallback": 6, "--source": 7, "--check": 8}[name]
 		switch {
 		case col > 0 && eq: // --p=3
 		case col > 0 && i+1 < len(args):
@@ -162,7 +163,7 @@ func insertRow(b []byte, row string) []byte {
 	lines := strings.SplitAfter(string(b), "\n")
 	at := len(lines)
 	for i := len(lines) - 1; i >= 0; i-- {
-		if len(cellsOf(lines[i])) == len(entry{}) {
+		if n := len(cellsOf(lines[i])); n == len(entry{}) || n == len(entry{})-1 {
 			at = i + 1
 			break
 		}
@@ -260,6 +261,9 @@ func readRaid(b []byte) ([]entry, map[string]bool, error) {
 			closed[f[1]] = true
 		}
 		cells := cellsOf(l)
+		if len(cells) == len(entry{})-1 {
+			cells = append(cells, "")
+		}
 		if len(cells) != len(entry{}) || cells[0] == "id" || strings.HasPrefix(cells[0], "-") {
 			continue
 		}
@@ -312,4 +316,29 @@ func HighRisks(f sio.Files) ([]string, error) {
 		}
 	}
 	return high, nil
+}
+
+// cameTrue runs the check of each open entry of the register through sh (C09 use 1): exit 0 means the condition
+// came true, "RAID came true: R1" (F22). A check that cannot run is an error that names the entry.
+func cameTrue(x sio.IO) ([]string, error) {
+	b, err := x.Files.Read(raidPath)
+	if errors.Is(err, sio.ErrNotFound) {
+		return nil, nil
+	} else if err != nil {
+		return nil, err
+	}
+	rows, closed, err := readRaid(b)
+	var out []string
+	for _, r := range rows {
+		if r[8] == "" || closed[r[0]] {
+			continue
+		}
+		res, e := x.Programs.Run("sh", []string{"-c", r[8]}, "")
+		if e != nil {
+			err = errors.Join(err, fmt.Errorf("%s: %w", r[0], e))
+		} else if res.Exit == 0 {
+			out = append(out, "RAID came true: "+r[0])
+		}
+	}
+	return out, err
 }
