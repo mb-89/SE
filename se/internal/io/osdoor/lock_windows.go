@@ -8,16 +8,12 @@ import (
 	"unsafe"
 )
 
-var (
-	kernel32     = syscall.NewLazyDLL("kernel32.dll")
-	lockFileEx   = kernel32.NewProc("LockFileEx")
-	unlockFileEx = kernel32.NewProc("UnlockFileEx")
-)
-
 const lockExclusive = 2 // LOCKFILE_EXCLUSIVE_LOCK
 
 // Lock takes an exclusive LockFileEx lock on the path and waits for it.
 func (Real) Lock(path string) (func(), error) {
+	kernel32 := syscall.NewLazyDLL("kernel32.dll")
+	lockFileEx, unlockFileEx := kernel32.NewProc("LockFileEx"), kernel32.NewProc("UnlockFileEx")
 	f, err := os.OpenFile(path, os.O_RDWR|os.O_CREATE, 0o644)
 	if err != nil {
 		return nil, err

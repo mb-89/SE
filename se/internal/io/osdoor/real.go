@@ -90,7 +90,7 @@ func (r Real) Install(pkg string) error {
 	s := sys(runtime.GOOS)
 	m, _ := s.manager(pkg)
 	if _, err := exec.LookPath(m); err != nil {
-		return errNoManager
+		return noManager()
 	}
 	return s.install(pkg, func(m string, args []string) (sio.Result, error) {
 		if m == "apt" && os.Geteuid() != 0 {
