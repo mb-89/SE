@@ -12,7 +12,7 @@ State: decided by the integrator during the unattended build (8.4); open to the 
 | H5 | f16 | C28 | A component manifest is TOML 1.0, read by the same TOML reader as `se.toml`. |
 
 ## For the gate (not decided here)
-- Folder names in the person's project: for details, see `ch8/chapter8.md`, question 2.
+- Folder names in the person's project: a wrong question. For details, see `changes/CR-9.md` K4. H3 is replaced by CR-9 K2.
 
 ## Ripple
 | Chapter | Change |
