@@ -5,10 +5,12 @@ import (
 	"strings"
 )
 
-// simple is one simple command of a shell line: its raw words (quotes kept) and the raw targets of its redirects.
-// A mark of a subshell has no words: sub is 1 where a subshell starts, -1 where it ends.
+// simple is one simple command of a shell line: its raw words (quotes kept) and the raw targets of its redirects;
+// ends gives where each word ends in the line (in runes). A mark of a subshell has no words: sub is 1 where a subshell
+// starts, -1 where it ends.
 type simple struct {
 	words, redirects []string
+	ends             []int
 	sub              int
 }
 
@@ -30,6 +32,7 @@ func split(line string) ([]simple, error) {
 		heredoc     bool // the word after `<<`: the delimiter of a here-document
 		tabs        bool // `<<-`: the body's lines may start with tabs
 		pending     []delimiter
+		at          int // the rune the parser is at
 	)
 	end := func() {
 		if !inWord {
@@ -49,6 +52,7 @@ func split(line string) ([]simple, error) {
 			redirecting = false
 		default:
 			cur.words = append(cur.words, w)
+			cur.ends = append(cur.ends, at)
 		}
 		word.Reset()
 		inWord = false
@@ -56,6 +60,7 @@ func split(line string) ([]simple, error) {
 	rs := []rune(line)
 	for i := 0; i < len(rs); i++ {
 		r := rs[i]
+		at = i
 		switch {
 		case escape:
 			escape = false
@@ -127,6 +132,7 @@ func split(line string) ([]simple, error) {
 	if quote != 0 || escape || depth > 0 {
 		return nil, errors.New("the command cannot be parsed")
 	}
+	at = len(rs)
 	end()
 	if len(cur.words)+len(cur.redirects) > 0 {
 		out = append(out, cur)

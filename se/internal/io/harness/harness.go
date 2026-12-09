@@ -120,39 +120,34 @@ func answer(a sio.Answer) (int, string, string) {
 	return 0, out.String(), ""
 }
 
-// chatVar names the chat of an agent's shell call: the door puts `export SE_CHAT=<chat>; ` in front of each shell
-// call of the agent (door), so `se` in it names its chat (C39 caller); a call without it is the person's.
+// chatVar names the chat of a call of se: se sets it from its option --chat, which the door puts after each se in
+// a shell call of the agent (C39 caller, CR-13 #815); a call without it is the person's.
 const chatVar = "SE_CHAT"
 
-// door rewrites the agent's shell call of a pre-tool Bash event: the command with the chat variable set in front,
-// the other fields of the input as they are. No chat, or not a shell call: "" (no rewrite). Copilot's preToolUse
-// hook cannot change a call: ErrNoRewrite.
-func door(ev sio.Event) (string, error) {
+// door gives the input of the agent's shell call of a pre-tool Bash event with the command cmd in place of its own,
+// the other fields as they are. No chat, not a shell call, or cmd the call's own command: "" (no rewrite). The
+// answer sets no permission decision: the person's rules of the harness stay in force. Copilot's preToolUse hook
+// cannot change a call: ErrNoRewrite.
+func door(ev sio.Event, cmd string) (string, error) {
 	var in map[string]any
 	if ev.Kind != "pre-tool" || ev.Name != "Bash" || ev.Chat == "" || json.Unmarshal([]byte(ev.Args), &in) != nil {
 		return "", nil
 	}
-	cmd, ok := in["command"].(string)
-	if !ok {
+	old, ok := in["command"].(string)
+	switch {
+	case !ok:
+		return "", nil
+	case ev.Dialect == "copilot":
+		return "", sio.ErrNoRewrite
+	case cmd == old:
 		return "", nil
 	}
-	if ev.Dialect == "copilot" {
-		return "", sio.ErrNoRewrite
-	}
-	in["command"] = "export " + chatVar + "=" + quote(ev.Chat) + "; " + cmd
+	in["command"] = cmd
 	var out strings.Builder
 	enc := json.NewEncoder(&out)
 	enc.SetEscapeHTML(false)
 	err := enc.Encode(in)
 	return strings.TrimSpace(out.String()), err
-}
-
-// quote gives s as one shell word: as it is when it has only safe characters, else in single quotes.
-func quote(s string) string {
-	if strings.Trim(s, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_.") == "" {
-		return s
-	}
-	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }
 
 // depthVar is the Claude Code setting of the subagent spawn depth; unset counts as 1 (C39).
@@ -234,10 +229,10 @@ func (r Real) folders(at string) []string {
 	return out
 }
 
-func (Real) Event(stdin []byte) (sio.Event, error)     { return parse(stdin) }
-func (Real) Answer(a sio.Answer) (int, string, string) { return answer(a) }
-func (Real) Caller(env map[string]string) sio.Caller   { return caller(env) }
-func (Real) Door(ev sio.Event) (string, error)         { return door(ev) }
+func (Real) Event(stdin []byte) (sio.Event, error)         { return parse(stdin) }
+func (Real) Answer(a sio.Answer) (int, string, string)     { return answer(a) }
+func (Real) Caller(env map[string]string) sio.Caller       { return caller(env) }
+func (Real) Door(ev sio.Event, cmd string) (string, error) { return door(ev, cmd) }
 func (Real) SpawnDepth(env map[string]string) (int, string) {
 	return spawnDepth(env)
 }
@@ -413,7 +408,7 @@ func (f *Fake) Answer(a sio.Answer) (int, string, string) {
 }
 
 func (f *Fake) Caller(env map[string]string) sio.Caller        { return caller(env) }
-func (f *Fake) Door(ev sio.Event) (string, error)              { return door(ev) }
+func (f *Fake) Door(ev sio.Event, cmd string) (string, error)  { return door(ev, cmd) }
 func (f *Fake) SpawnDepth(env map[string]string) (int, string) { return spawnDepth(env) }
 func (f *Fake) Version(chat, _ string) string                  { return version(f.Chats[chat]) }
 func (f *Fake) Folders(env map[string]string) []string         { return folders(env) }

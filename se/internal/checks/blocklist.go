@@ -93,6 +93,9 @@ func match(m string, args []string, vars map[string]string) (ok bool, branch str
 		return false, "", nil
 	}
 	rest, words = args[1:], words[1:]
+	if path.Base(args[0]) == "se" && len(rest) > 1 && rest[0] == "--chat" { // se's own option before the command
+		rest = rest[2:]
+	}
 	if path.Base(args[0]) == "git" {
 		sub, after, configs := gitSub(rest)
 		for len(words) > 1 && words[0] == "-c" {

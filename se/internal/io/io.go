@@ -208,9 +208,10 @@ type Harness interface {
 	Export(env map[string]string) (string, error)
 	// Caller gives the chat and who made the CLI call that has the environment env.
 	Caller(env map[string]string) Caller
-	// Door gives the tool input of an agent's shell call (a pre-tool Bash event of a chat), rewritten so that `se`
-	// in it sees the chat (Caller names it), for Answer.Input. ErrNoRewrite: the dialect cannot rewrite a call.
-	Door(ev Event) (input string, err error)
+	// Door gives the tool input of an agent's shell call (a pre-tool Bash event of a chat) with the command cmd in
+	// place of its own (the door puts `--chat <id>` after each se, CR-13 #815), for Answer.Input; "" when cmd is the
+	// call's own command. ErrNoRewrite: the dialect cannot rewrite a call.
+	Door(ev Event, cmd string) (input string, err error)
 	// SpawnDepth gives the subagent spawn depth in force under env, with the harness setting that sets it.
 	SpawnDepth(env map[string]string) (depth int, setting string)
 	// Folders gives the folders where the harness keeps its own files under env (Claude Code: its config folder
