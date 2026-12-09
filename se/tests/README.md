@@ -67,7 +67,7 @@ Each step is an object with one key. They run in order in a new empty folder.
 | Step | Does |
 |---|---|
 | `{"repo": "main"}` | `git init -b main`, one empty commit |
-| `{"se_project": {}}` | `repo`, then `se.toml` with no keys (a project SE knows) |
+| `{"se_project": {}}` | `repo`, then `se.toml` with no keys and the `.vale.ini` that `se new` writes (a project SE knows) |
 | `{"file": {"path": "p", "text": "..."}}` | Writes a file |
 | `{"commit": "message"}` | `git add -A` but the machine-local paths of C41, then `git commit` |
 | `{"env": {"K": "V"}}` | Sets variables for the run. Only variables a contract names. |

@@ -164,14 +164,41 @@ func valeError(r sio.Result) error {
 // ValeConfig is Vale's settings file of the project (C41, CR-8 H2: E6 owns it; se new writes it).
 const ValeConfig = ".vale.ini"
 
-// valeSettings is the .vale.ini se new writes (CR-8 H2): Vale's own style on the person's Markdown files. It names
-// no StylesPath: Vale 3.9.1 stops (E100) when that folder is not there, and Git keeps no empty folder.
-const valeSettings = "# Vale settings of this SE project\nMinAlertLevel = suggestion\n\n[*.md]\nBasedOnStyles = Vale\n"
+// valeSettings is the .vale.ini se new writes (CR-8 H2): Vale's own style and SE's style (valeStyle) on the person's
+// Markdown files. The person tunes both files; Vale stops (E100) when the styles folder is gone.
+const valeSettings = "# Vale settings of this SE project\nStylesPath = .vale/styles\nMinAlertLevel = suggestion\n\n" +
+	"[*.md]\nBasedOnStyles = Vale, SE\n"
 
-// Start writes the files of E6 that an SE project in f lacks (C41, CR-8 H2): .vale.ini. It gives the paths it wrote.
-func Start(f sio.Files) ([]string, error) {
-	if exists(f, ValeConfig) {
-		return nil, nil
+// valeStyle is SE's Vale style: the prose rules of F32 a tool can decide, simple technical English after ASD-STE100
+// (short sentences, common words).
+func valeStyle() map[string]string {
+	return map[string]string{
+		".vale/styles/SE/Sentences.yml": "extends: occurrence\nmessage: \"Write shorter sentences: at most 25 words (ASD-STE100).\"\n" +
+			"level: warning\nscope: sentence\nmax: 25\ntoken: '\\b\\w+\\b'\n",
+		".vale/styles/SE/Words.yml": "extends: substitution\nmessage: \"Use the common word '%s', not '%s' (ASD-STE100).\"\n" +
+			"level: warning\nignorecase: true\nswap:\n  aforementioned: this\n  notwithstanding: despite\n  leverages?: use\n" +
+			"  utili[sz]es?: use\n  consolidated: joined\n  canonical: standard\n  deliberations: discussions\n" +
+			"  subsequently: then\n  commence: start\n  facilitates?: helps\n  in order to: to\n",
 	}
-	return []string{ValeConfig}, f.Write(ValeConfig, []byte(valeSettings), owner)
+}
+
+// Start writes the files of E6 that an SE project in f lacks (C41, CR-8 H2): .vale.ini and SE's Vale style. It gives
+// the paths it wrote.
+func Start(f sio.Files) ([]string, error) {
+	var wrote []string
+	style := valeStyle()
+	for _, p := range append([]string{ValeConfig}, slices.Sorted(maps.Keys(style))...) {
+		if exists(f, p) {
+			continue
+		}
+		data := style[p]
+		if p == ValeConfig {
+			data = valeSettings
+		}
+		if err := f.Write(p, []byte(data), owner); err != nil {
+			return wrote, err
+		}
+		wrote = append(wrote, p)
+	}
+	return wrote, nil
 }

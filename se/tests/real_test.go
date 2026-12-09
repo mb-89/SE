@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"se/internal/app"
+	"se/internal/checks"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
@@ -34,6 +35,10 @@ var bin string // folder with se and the harness stand-in
 // tools are the host programs a case may need besides se and the stand-ins. The spawned se sees only these on
 // PATH, not the host's PATH, so a case controls which harness and which tools exist (C21.e2: no harness).
 var tools = []string{"git", "go"}
+
+// optional are host programs a case may use when the host has them (Vale, installed by RUNME setup: F32.v). A
+// case that needs one fails without it, for the right reason (se-001).
+var optional = []string{"vale"}
 
 var exe = map[bool]string{true: ".exe"}[runtime.GOOS == "windows"]
 
@@ -69,6 +74,14 @@ func realMain(m *testing.M) int {
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "tool %s: %v\n", t, err)
 			return 2
+		}
+	}
+	for _, t := range optional {
+		if p, err := exec.LookPath(t); err == nil {
+			if err := os.Symlink(p, filepath.Join(dir, "tools", filepath.Base(p))); err != nil {
+				fmt.Fprintf(os.Stderr, "tool %s: %v\n", t, err)
+				return 2
+			}
 		}
 	}
 	bin = dir
@@ -110,7 +123,10 @@ func (w *realWorld) setup(c *Case, step string, v any) error {
 		}
 		if err == nil && step == "se_project" {
 			if err = w.write("se.toml", "format = \"settings/1\"\n"); err == nil {
-				if err = w.git("add", "se.toml"); err == nil {
+				_, err = checks.Start(w.io(c, nil).Files) // the .vale.ini se new writes (CR-8 H2)
+			}
+			if err == nil {
+				if err = w.git("add", "se.toml", checks.ValeConfig, ".vale"); err == nil {
 					err = w.git("commit", "-q", "-m", "se project")
 				}
 			}

@@ -25,7 +25,7 @@ func Default() Owners {
 		"AGENTS.md": "E3 Guidance", "docs/decisions/": "E3 Guidance", ".se/corrections.toml": "E3 Guidance",
 		".se/load-ledger": "E3 Guidance",
 		"registry/":       "E4 Registry and CLI",
-		".vale.ini":       "E6 Checks", ".se/findings.json": "E6 Checks", "modules.toml": "E6 Checks",
+		".vale.ini":       "E6 Checks", ".vale/": "E6 Checks", ".se/findings.json": "E6 Checks", "modules.toml": "E6 Checks",
 		".se/results/": "E7 Test selection", ".se/io-suites.toml": "E7 Test selection",
 		"lefthook.yml": "E8 Land and release", "cliff.toml": "E8 Land and release", ".se/releases/": "E8 Land and release",
 		".se/op.log": "E9 Learning", ".se/step.log": "E9 Learning", ".se/bench/": "E9 Learning",

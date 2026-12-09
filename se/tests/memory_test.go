@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"se/internal/app"
+	"se/internal/checks"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
@@ -90,6 +91,9 @@ func (m *memory) setup(c *Case, step string, v any) error {
 		}
 		if step == "se_project" {
 			if err := m.files.Seed("se.toml", []byte("format = \"settings/1\"\n")); err != nil {
+				return err
+			}
+			if _, err := checks.Start(m.files); err != nil { // the .vale.ini se new writes (CR-8 H2)
 				return err
 			}
 			_, err := m.git.CommitAll("se project", false)
