@@ -9,15 +9,21 @@
   to work: identity and docs first, `se <command>` in the shell, ask for missing facts and unclear house rules,
   settings only by `/se-config`, corrections in `.se/corrections.toml`, long work to an own agent.
 - Runner: every real run has the case's scratch HOME, its install included. Before, a real-mode work run wrote SE
-  into the host's `~/.claude`. A run with an agent step gets the host's `claude` in `.fakebin`. An agent run picks
+  into the host's `~/.claude`. A run with an agent step gets the host's `claude` on PATH (a folder outside the work tree). An agent run picks
   `--agent se` when SE is installed in the scratch home (C21). The run ends at the result event (the harness and
   its background jobs are stopped), and `within` times it. `os` steps with options (manager, takes, installed) are
   memory only.
 - Fake change: `osdoor.Fake.Mode` ignores a path that is not on disk (a file of the files fake).
-- Green (real, SE_SUITE=1): Q2.vb, S2.r1b, S4.r1d, UC6.f1, UC6.v1, _smoke.agent, _smoke.judged, F10.v, Q2.vc.
-- Waiting for CR-13 #815 (fix-r1): the shell door rewrites every Bash line to `export SE_CHAT=..; ...`, which
-  Claude Code sends back for approval, so each shell call is denied under `--allowedTools`. This blocks S2.r2c,
-  S2.r4b, S3.*, S5.r2, F19.v, F8.vb.
+- Second landing (after fix-r1's #815): the harness link moved out of the work tree (`.fakebin/claude` made
+  `se checkpoint` refuse in S3.r4b); `SE_TRANSCRIPTS=<folder>` keeps each agent run's transcript; agents/se.md
+  sharpened (act on "now", take the reading a change record supports, workers through the Agent tool, the rule
+  keys `rule.<id>.on` and `.level`).
+- Release suite (real, SE_SUITE=1, last full run): 20 of 25 pass. Fail: S3.r3c (flaky: passed the run before;
+  with no project described it asked for the goals and started no worker), F32.vb (4 of 7: needs the
+  `se-prose-review` agent of E5, not built), Q11.v and Q4.vb (no `release` branch on the remote), Q15.v (135 s for
+  a 65 s test, want 120; no "se: progress:" line from `se test`).
+- Seen in transcripts: after `se kickoff`, `se explain` still answers "no step open"; `se s2` with no output
+  refuses "step s2 has no output; nothing committed" (a step tool that commits, not one that opens the step).
 - Real-mode work tests that only pass on the reference machine (a clean Ubuntu with apt): F3.ve, Q17.vc, Q17.vd,
   Q17.ve. They reinstall vale or lefthook through apt; here those come from a scratch GOBIN and apt is not on the
   case PATH.

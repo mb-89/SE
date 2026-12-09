@@ -113,7 +113,7 @@ and the system's basic programs. Of the host's variables it gets only those that
 The run ends at its answer: when the harness writes its result event, it gets a few seconds to exit, then it and its
 background jobs are stopped, so a worker the agent left running does not hold the case. stdout is the final answer;
 the transcript (what came until the answer) is kept for `transcript_contains` and for the grader. The want `within`
-of an agent step times its answer. Agent runs
+of an agent step times its answer. `SE_TRANSCRIPTS=<folder>` keeps each agent run's transcript there as `<case id>.jsonl`. Agent runs
 belong to the release suite: they need real mode and `SE_SUITE=1`; otherwise they are skipped and listed. `SE_CLAUDE` names the program, if `claude`
 on `PATH` is not the one.
 
