@@ -433,3 +433,32 @@
 - Next worker: a `cd` inside `( )` still counts after it; `$( )` and `<( )` are not read inside (unguarded).
   TestFailureKeepsACriticalFinding now fails SE with a folder where docs/raid.md must be. Every Read or Grep call in
   an SE project now adds an op-log line.
+
+## fix-I (wave 4: CR-7 G6, G8, G9; review w3 findings 10, 14 to 21, 23 to 25)
+- Built: checkpoint commits a changed file an element owns and no step owns (G8; not se.toml: only se config commits
+  it). `se raid close <id> --reason` (G9): a "## Closed" list below the table ("- R46 closed <date> by <who>: <why>");
+  `se raid add` inserts its row after the table; open high risks only in the release. `Harness.Version(chat, at)`
+  (G6): the `version` field of the newest transcript entry (the event's transcript_path, else the chat's), else
+  unknown; CLAUDE_CODE_VERSION is not read. C40 Clock gains `Sleep` and `Reference` (the bench's processor task; the
+  fake moves 2 s and does no work) (10). `se mcp`: 2025-11-25 first, -32600/-32602 and tool errors as the 2025-11-25
+  specification says, no answer to responses and notifications (14). Tools from the component registry: one
+  component/1 manifest each in `internal/app/registry/` (embedded), the project's `registry/*.toml` next to them;
+  `commands()` only maps names to functions (15). Foreign session start: "mode: foreign: ...", nothing else (16).
+  C36 `Files.Head(path, first, by)`: a new file made with its first line in one step; the op log reads only its first
+  line (17). No package-level variables but errors, regexps, replacers and embedded strings/FS; the test checks all
+  (18). `files.Real.Clock`; lock waits and ages by it, token in the lock file, stale lock broken under a ".break" lock
+  (19). se-006 already matched G5 (20). Go adapter: every go.mod folder, `go -C <module>` (23). E3.step_context
+  writes the chat's load ledger (ledger/1); `se explain` reads it (24, part). Guard: git checkout/restore/rm/mv of a
+  settings file refused (25).
+- I/O changes (change requests): C40 `clock.sleep`, `clock.reference`; C36 `files.head`; files.Real takes a clock;
+  C39 `harness.version(chat, at)`.
+- Left (finding 24): the check a correction becomes (C08 "proposed check: gen-001") is a model's work, and its on/off
+  state (C08 error 1) needs E6 to declare a correction's rule keys from `.se/corrections.toml`: no contract says how a
+  correction's check is stored or run. The ledger from Claude Code's InstructionsLoaded hook needs a wave-0 recording.
+- Gaps (not changed): C09 does not fix how a closed entry is stored (raid/1 keeps eight columns; the closed list is
+  SE's choice). G8 does not say whether se.toml counts (kept out). MCP: pagination is not used (one page); not checked
+  against the full 2025-11-25 schema.ts. The registry's inputs/outputs/needs are names only; MCP tools still take one
+  `args` list (E4 inputs are files, not arguments).
+- Counts (pass/fail/skip): memory 167/3/5 -> 170/0/5, run 2.55 s -> 0.05 s; real 170/3/2 -> 173/0/2. Green now:
+  C02.u3, C09.e2, C39.u11; none lost.
+- Next worker: a project component answers "not implemented" (exit 3): running project tools is not built.
