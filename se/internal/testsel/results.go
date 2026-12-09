@@ -61,7 +61,7 @@ func ResultsFor(f sio.Files, tree string) (Results, error) {
 // keepResults writes the results of their tree to `.se/results/<tree>.json` (C10, C41), only in an SE project
 // (C13).
 func keepResults(x sio.IO, r Results) error {
-	if state.Mode(x.Files) != "SE" {
+	if state.Mode(x) != "SE" {
 		return nil
 	}
 	r.Format = resultsFormat

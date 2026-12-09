@@ -33,12 +33,12 @@ type command func(x sio.IO, args []string, t cli.Term) cli.Answer
 func commands() map[string]command {
 	return map[string]command{
 		"bench": func(x sio.IO, args []string, _ cli.Term) cli.Answer {
-			return learn.Bench(x, args, state.Mode(x.Files) == "SE", benchUses())
+			return learn.Bench(x, args, foreign(x), benchUses())
 		},
 		"change": nil,
 		"mcp":    mcp,
 		"raid": func(x sio.IO, args []string, _ cli.Term) cli.Answer {
-			return learn.Raid(x, args, state.Mode(x.Files) == "SE")
+			return learn.Raid(x, args, foreign(x))
 		},
 		"trace":       nil,
 		"upgrade":     nil,
@@ -58,7 +58,7 @@ func commands() map[string]command {
 		"install":     func(x sio.IO, args []string, _ cli.Term) cli.Answer { return install.Install(x, args) },
 		"land":        func(x sio.IO, args []string, _ cli.Term) cli.Answer { return land.Land(x, schema(), args) },
 		"release":     func(x sio.IO, args []string, t cli.Term) cli.Answer { return land.Release(x, schema(), args, t) },
-		"mode":        func(x sio.IO, _ []string, _ cli.Term) cli.Answer { return cli.Result(state.Mode(x.Files)) },
+		"mode":        func(x sio.IO, _ []string, _ cli.Term) cli.Answer { return cli.Result(state.Mode(x)) },
 		"test":        func(x sio.IO, args []string, _ cli.Term) cli.Answer { return testsel.Test(x, args) },
 	}
 }
@@ -80,6 +80,14 @@ func benchUses() []learn.Use {
 		}},
 		{Name: "trace", Limit: 2}, // the trace check is not built yet
 	}
+}
+
+// foreign is "" in an SE project, else the se new that makes the place of the call one (C13, CR-9 K1).
+func foreign(x sio.IO) string {
+	if state.Mode(x) == "SE" {
+		return ""
+	}
+	return state.NewRemedy(x.Git)
 }
 
 // schema is the key schema (C04): each element declares the settings it reads, with their defaults.
@@ -216,7 +224,7 @@ func failed(a cli.Answer, what string) cli.Answer {
 // logged logs the line of the command cmd in an SE project, unless the command logged it itself, and adds the
 // finding of the log (C06 error 1).
 func logged(x sio.IO, a cli.Answer, source, cmd string) cli.Answer {
-	if a.Logged || state.Mode(x.Files) != "SE" {
+	if a.Logged || state.Mode(x) != "SE" {
 		return a
 	}
 	found, _ := learn.Log(x, source, "se "+cmd, results()[a.Kind], a.Details...)
@@ -344,7 +352,7 @@ func hook(x sio.IO, cmd string, stdin io.Reader) (cli.Answer, string, sio.IO) {
 	if err != nil {
 		// A payload in no dialect SE reads is allowed and logged: a guard that blocks all work is worse (C29).
 		a := cli.Result("")
-		if state.Mode(x.Files) == "SE" {
+		if state.Mode(x) == "SE" {
 			found, _ := learn.Log(x, "hook", "se "+cmd, err.Error())
 			a = a.Report(found...)
 		}
@@ -374,6 +382,8 @@ func answer(x sio.IO, ev sio.Event) cli.Answer {
 		return checks.Guard(x, ev)
 	case ev.Kind == "post-tool":
 		return checks.After(x, ev)
+	case state.Mode(x) != "SE":
+		return cli.Result("") // outside an SE project the agent works as usual (UC6, CR-9 K1)
 	}
 	return cli.Stub()
 }

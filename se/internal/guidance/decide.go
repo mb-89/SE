@@ -67,8 +67,8 @@ func Decide(x sio.IO, args []string) cli.Answer {
 	title := strings.TrimSpace(strings.Join(words, " "))
 	slug := Slug(title)
 	switch {
-	case state.Mode(x.Files) != "SE":
-		return cli.Refuse("foreign project: SE writes no decision here", "se new <name> starts an SE project")
+	case state.Mode(x) != "SE":
+		return state.Foreign(x, "SE writes no decision here", "")
 	case slug == "":
 		return cli.Refuse("a decision needs a title", usage)
 	case len(options) < 2:

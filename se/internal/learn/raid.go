@@ -51,10 +51,11 @@ func prefix(kind string) string {
 
 // Raid is `se raid add <type> "<entry>" --p 3 --i 3 --tripwire "..."` (C09): it adds one row to docs/raid.md,
 // with the next id of its type ("R46 added"). A risk names its probability and impact (1 to 5); a risk with
-// impact 4 or more needs a tripwire. The source is the caller's chat, else the person. Only in an SE project.
-func Raid(x sio.IO, args []string, project bool) cli.Answer {
-	if !project {
-		return cli.Refuse("foreign project: SE keeps no RAID register here", "se new <name> starts an SE project")
+// impact 4 or more needs a tripwire. The source is the caller's chat, else the person. Only in an SE project:
+// outside one, foreign is the se new that makes the place one (state.NewRemedy); "" in an SE project.
+func Raid(x sio.IO, args []string, foreign string) cli.Answer {
+	if foreign != "" {
+		return cli.Refuse("foreign project: SE keeps no RAID register here", foreign)
 	}
 	if len(args) > 0 && args[0] == "close" {
 		return closeRaid(x, args[1:])

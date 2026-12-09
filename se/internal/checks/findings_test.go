@@ -16,6 +16,13 @@ import (
 	"se/internal/io/programs"
 )
 
+// repo is a Git repository in memory over the tree: SE's mode needs one (C13).
+func repo(tree *files.Fake) *git.Fake {
+	g := git.NewFake(tree)
+	g.Init("main")
+	return g
+}
+
 // Finding 5 of the wave 1 review: the open findings of a deleted file are removed when a check meets it.
 func TestDeletedFileHasNoFindings(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Default()})
@@ -23,7 +30,7 @@ func TestDeletedFileHasNoFindings(t *testing.T) {
 	_ = tree.Seed(findingsPath, []byte(`{"format": "findings/1", "findings": [`+
 		`{"rule": "des-004", "path": "ch6/contracts.json", "severity": "error", "cause": "c", "remedy": "r"},`+
 		`{"rule": "des-004", "path": "other/contracts.json", "severity": "error", "cause": "c", "remedy": "r"}]}`))
-	x := sio.IO{Files: tree, Harness: harness.NewFake(nil), Env: map[string]string{}}
+	x := sio.IO{Files: tree, Git: repo(tree), Harness: harness.NewFake(nil), Env: map[string]string{}}
 	if _, ok, err := checkFile(x, "", "ch6/contracts.json"); !ok || !errors.Is(err, sio.ErrNotFound) {
 		t.Fatalf("%v %v", ok, err)
 	}
@@ -38,7 +45,7 @@ func TestDeletedFileHasNoFindings(t *testing.T) {
 func TestProseInForeignProject(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Default()})
 	_ = tree.Seed("notes/a.md", []byte("A.\n"))
-	x := sio.IO{Files: tree, Programs: programs.NewFake(), Harness: harness.NewFake(nil), Env: map[string]string{}}
+	x := sio.IO{Files: tree, Git: repo(tree), Programs: programs.NewFake(), Harness: harness.NewFake(nil), Env: map[string]string{}}
 	if a := Check(x, []string{"notes/a.md"}); a.Kind != cli.Done || !strings.Contains(a.Result, "se-001 warning") {
 		t.Fatalf("%+v", a)
 	}
@@ -65,7 +72,7 @@ func TestFindingsFormat(t *testing.T) {
 func TestMissingFormatLine(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Default()})
 	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\n"))
-	x := sio.IO{Files: tree, Harness: harness.NewFake(nil), Env: map[string]string{}}
+	x := sio.IO{Files: tree, Git: repo(tree), Harness: harness.NewFake(nil), Env: map[string]string{}}
 	for p, text := range map[string]string{
 		"docs/raid.md":             "# RAID\n",
 		"docs/decisions/0001-a.md": "---\nstatus: proposed\n---\n# A\n",
@@ -153,7 +160,7 @@ func TestSettingsReadOnce(t *testing.T) {
 func TestReportFinding(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Default()})
 	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\n"))
-	x := sio.IO{Files: tree, Harness: harness.NewFake(nil), Env: map[string]string{}}
+	x := sio.IO{Files: tree, Git: repo(tree), Harness: harness.NewFake(nil), Env: map[string]string{}}
 	w := Finding{Rule: "se-004", Path: "se.toml", Severity: "critical", Cause: "changed", Remedy: "r"}
 	_ = ReportFinding(x, w)
 	w.Severity, w.Cause = "warning", "committed"
@@ -190,7 +197,7 @@ func TestParallelFindings(t *testing.T) {
 	if err := tree.Write("se.toml", []byte("format = \"settings/1\"\n"), "E2 Session and state"); err != nil {
 		t.Fatal(err)
 	}
-	x := sio.IO{Files: tree, Harness: harness.NewFake(nil), Env: map[string]string{}}
+	x := sio.IO{Files: tree, Git: repo(files.NewFake(files.Rules{})), Harness: harness.NewFake(nil), Env: map[string]string{}}
 	const n = 30
 	errs := make(chan error, 2*n)
 	var wg sync.WaitGroup
@@ -225,7 +232,7 @@ func TestAfterAbsolutePath(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Default(), Repo: "/w/repo"})
 	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\n"))
 	_ = tree.Seed("docs/changes/c1.md", []byte("# Change 1\n"))
-	x := sio.IO{Files: tree, Harness: harness.NewFake(nil), Env: map[string]string{}}
+	x := sio.IO{Files: tree, Git: repo(tree), Harness: harness.NewFake(nil), Env: map[string]string{}}
 	ev := sio.Event{Kind: "post-tool", Name: "Edit", Chat: "c1", Cwd: "/w/repo/docs", Args: `{"file_path": "/w/repo/docs/changes/c1.md"}`}
 	if a := After(x, ev); a.Kind != cli.Done || !strings.Contains(a.Result, "docs/changes/c1.md:1: se-002 error") || len(a.Warnings) > 0 {
 		t.Fatalf("%+v", a)

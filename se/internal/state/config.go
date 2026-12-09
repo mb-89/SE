@@ -11,7 +11,6 @@ import (
 	"se/internal/api"
 	"se/internal/cli"
 	sio "se/internal/io"
-	"se/internal/io/git"
 	"se/internal/io/harness"
 	"se/internal/learn"
 )
@@ -30,7 +29,10 @@ func Config(x sio.IO, schema Schema, args []string) cli.Answer {
 // person's typed command sends. It splits the arguments into words; it never runs them as shell. A bad command
 // is a refusal in the C43 form, which the harness shows to the person (CR-5 D14).
 func Typed(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
-	if ev.Name != "se-config" {
+	switch {
+	case ev.Name != "se-config" && Mode(x) != "SE":
+		return cli.Result("") // the project's own command: outside an SE project SE has nothing to say (CR-9 K1)
+	case ev.Name != "se-config":
 		return cli.Stub()
 	}
 	return config(x, schema, ev.Chat, "prompt", "/se-config "+ev.Args, cli.Fields(ev.Args))
@@ -69,8 +71,8 @@ func config(x sio.IO, schema Schema, chat, source, op string, args []string) cli
 // set is `set <key> <value> [--project --reason <why>]` (C33): in an SE project only (C13), it writes the chat
 // file, or se.toml and commits it with the reason, and logs the write with the file's hash (C04, C06).
 func set(x sio.IO, schema Schema, chat, source, op string, args []string) cli.Answer {
-	if Mode(x.Files) != "SE" {
-		return cli.Refuse("foreign project: SE keeps no settings here", "se new <name> starts an SE project")
+	if Mode(x) != "SE" {
+		return Foreign(x, "SE keeps no settings here", "")
 	}
 	var words []string
 	project, reason := false, ""
@@ -135,8 +137,8 @@ func set(x sio.IO, schema Schema, chat, source, op string, args []string) cli.An
 // reset is `reset <key>` (C33): in an SE project only (C13), it removes the key from the chat layer, so the
 // project value or the default holds again, and logs the write with the file's hash (C04, C06).
 func reset(x sio.IO, schema Schema, chat, source, op string, args []string) cli.Answer {
-	if Mode(x.Files) != "SE" {
-		return cli.Refuse("foreign project: SE keeps no settings here", "se new <name> starts an SE project")
+	if Mode(x) != "SE" {
+		return Foreign(x, "SE keeps no settings here", "")
 	}
 	if len(args) != 1 {
 		return cli.Refuse("reset takes a key", "/se-config reset <key>")
@@ -301,8 +303,8 @@ func show(x sio.IO, schema Schema, chat string) cli.Answer {
 // project's own rules (F13, F14).
 func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 	named := x.Harness.SetCaller(ev.Chat, x.Env)
-	if Mode(x.Files) != "SE" {
-		if _, err := x.Git.Branch(); errors.Is(err, git.ErrNoRepo) { // se new needs a name here
+	if Mode(x) != "SE" {
+		if !InRepo(x.Git) { // se new needs a name here
 			return cli.Result("mode: foreign: not a Git repository; SE writes nothing of its own here; se new <name> starts an SE project")
 		}
 		return cli.Result("mode: foreign project: SE follows the house rules and writes nothing of its own here; se new makes it an SE project")

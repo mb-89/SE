@@ -161,7 +161,7 @@ func ReportFinding(x sio.IO, f Finding) error {
 		return errors.New("finding needs a rule and a path")
 	case !slices.Contains(severities(), f.Severity):
 		return fmt.Errorf("severity %q is not one of %s", f.Severity, strings.Join(severities(), ", "))
-	case state.Mode(x.Files) != "SE":
+	case state.Mode(x) != "SE":
 		return errors.New("foreign project: SE keeps no findings here")
 	}
 	return Apply(x, []Finding{f})
@@ -177,7 +177,7 @@ func Apply(x sio.IO, fs []Finding) error { return apply(x, x.Harness.Caller(x.En
 
 // apply is Apply at the levels in force in the chat ("" for a release: the project settings and the defaults).
 func apply(x sio.IO, chat string, fs []Finding) error {
-	if len(fs) == 0 || state.Mode(x.Files) != "SE" {
+	if len(fs) == 0 || state.Mode(x) != "SE" {
 		return nil
 	}
 	var in state.Layers // read when a finding needs its level; what this read finds is not reported: no loop

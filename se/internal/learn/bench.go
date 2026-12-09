@@ -34,15 +34,16 @@ type Use struct {
 // each use once, all timed by the clock (C40), and gives each time on the reference task's scale: "overhead per use
 // (limit): hook 0.01 s (0.2), ...". A use over its limit, or one that failed, is a warning; a use not built yet is
 // only named in the result. The run is kept in .se/bench/ (bench/1), for the retro. `se bench --agent` (C31 use 4)
-// is not built yet. Only in an SE project.
-func Bench(x sio.IO, args []string, project bool, uses []Use) cli.Answer {
+// is not built yet. Only in an SE project: outside one, foreign is the se new that makes the place one
+// (state.NewRemedy); "" in an SE project.
+func Bench(x sio.IO, args []string, foreign string, uses []Use) cli.Answer {
 	switch {
 	case len(args) == 1 && args[0] == "--agent":
 		return cli.Stub()
 	case len(args) > 0:
 		return cli.Refuse("unknown argument "+args[0], "se bench, or se bench --agent")
-	case !project:
-		return cli.Refuse("foreign project: SE keeps no bench here", "se new <name> starts an SE project")
+	case foreign != "":
+		return cli.Refuse("foreign project: SE keeps no bench here", foreign)
 	}
 	start := x.Clock.Now()
 	if err := x.Files.Write(BenchSample, []byte("# Sample\n\nThe bench checks this file as a changed file.\n"), owner); err != nil {

@@ -27,8 +27,8 @@ func Land(x sio.IO, schema state.Schema, args []string) cli.Answer {
 	if len(args) > 0 {
 		return cli.Stub()
 	}
-	if state.Mode(x.Files) != "SE" {
-		return cli.Refuse("foreign project: SE does not land here", "land with git; se new <name> starts an SE project")
+	if state.Mode(x) != "SE" {
+		return state.Foreign(x, "SE does not land here", "land with git")
 	}
 	work, err := x.Git.Branch()
 	if err != nil {

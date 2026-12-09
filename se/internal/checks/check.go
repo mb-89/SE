@@ -198,7 +198,7 @@ func After(x sio.IO, ev sio.Event) cli.Answer {
 		return cli.Result("")
 	}
 	p, err := x.Files.Rel(x.Path(in.Path))
-	if err != nil || state.Mode(x.Files) != "SE" {
+	if err != nil || state.Mode(x) != "SE" {
 		return cli.Result("")
 	}
 	found, _, err := Paths(x, ev.Chat, []string{p})
@@ -218,7 +218,7 @@ func After(x sio.IO, ev sio.Event) cli.Answer {
 // them (C13).
 func prose(x sio.IO, chat, p string) ([]Finding, error) {
 	if _, err := x.Files.Read(p); err != nil {
-		if errors.Is(err, sio.ErrNotFound) && state.Mode(x.Files) == "SE" {
+		if errors.Is(err, sio.ErrNotFound) && state.Mode(x) == "SE" {
 			err = cmp.Or(keep(x.Files, p, nil, nil), err) // a deleted file has no findings
 		}
 		return nil, err
@@ -241,7 +241,7 @@ func prose(x sio.IO, chat, p string) ([]Finding, error) {
 			}
 		}
 	}
-	if state.Mode(x.Files) == "SE" {
+	if state.Mode(x) == "SE" {
 		if err := errors.Join(keep(x.Files, p, ids, found), apply(x, chat, in.Found())); err != nil {
 			return nil, fmt.Errorf("cannot keep the findings of %s (%w)", p, err)
 		}
@@ -369,7 +369,7 @@ func checkFile(x sio.IO, chat, p string) (found []Finding, ok bool, err error) {
 		}
 		if ids == nil {
 			in = state.Read(x, Settings(), chat)
-			if b, err = x.Files.Read(p); errors.Is(err, sio.ErrNotFound) && state.Mode(x.Files) == "SE" {
+			if b, err = x.Files.Read(p); errors.Is(err, sio.ErrNotFound) && state.Mode(x) == "SE" {
 				if e := keep(x.Files, p, nil, nil); e != nil {
 					err = e
 				}
@@ -391,7 +391,7 @@ func checkFile(x sio.IO, chat, p string) (found []Finding, ok bool, err error) {
 	if len(ids) == 0 {
 		return nil, false, nil
 	}
-	if state.Mode(x.Files) == "SE" {
+	if state.Mode(x) == "SE" {
 		err = errors.Join(keep(x.Files, p, ids, found), apply(x, chat, in.Found()))
 	}
 	return found, true, err

@@ -8,7 +8,6 @@ import (
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/files"
-	"se/internal/io/git"
 )
 
 // Starter writes the files of another element that an SE project lacks, in the project's folder, and gives the
@@ -57,7 +56,7 @@ func New(x sio.IO, args []string, starters ...Starter) cli.Answer {
 
 // here is `se new` with no name: the missing files of an SE project in the repository of the call.
 func here(x sio.IO, starters []Starter) cli.Answer {
-	if _, err := x.Git.Branch(); errors.Is(err, git.ErrNoRepo) {
+	if !InRepo(x.Git) {
 		return cli.Refuse("not in a Git repository", "se new <name> makes a new project in a new folder")
 	}
 	paths, err := missing(x.Files, starters)

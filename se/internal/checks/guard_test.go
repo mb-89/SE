@@ -364,13 +364,17 @@ func kind(a cli.Answer) string {
 }
 
 // CR-9 K1 (C29 use 9, E6 b2 and b3; UC6, Q3): in a foreign project, and with no repository, the guard does not fire:
-// it allows every call, also one it refuses in an SE project, and writes no file (no op log, no findings).
+// it allows every call, also one it refuses in an SE project, and writes no file (no op log, no findings). A folder
+// with se.toml in no repository is foreign too (C13 error 1; finding 1 of the CR-9 review).
 func TestGuardForeign(t *testing.T) {
-	for _, repo := range []bool{true, false} {
+	for _, place := range []struct{ repo, marker bool }{{true, false}, {false, false}, {false, true}} {
 		tree := files.NewFake(files.Rules{Owners: files.Default(), Repo: "/w/proj", Temp: "/tmp/se"})
 		g := git.NewFake(tree)
-		if repo {
+		if place.repo {
 			g.Init("main")
+		}
+		if place.marker {
+			_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\n"))
 		}
 		x := sio.IO{Files: tree, Git: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
 			Env: map[string]string{"HOME": "/home/p"}, Dir: "/w/proj"}
@@ -394,11 +398,11 @@ func TestGuardForeign(t *testing.T) {
 			}
 			a := Guard(x, sio.Event{Kind: "pre-tool", Name: c.tool, Args: string(args)})
 			if a.Kind != cli.Done || a.Result != "" || len(a.Warnings) > 0 || len(a.Findings) > 0 || len(a.Details) > 0 {
-				t.Errorf("repo %v, %s %s: %+v", repo, c.tool, c.in, a)
+				t.Errorf("%+v, %s %s: %+v", place, c.tool, c.in, a)
 			}
 		}
 		if after := tree.Snapshot(); !maps.EqualFunc(before, after, bytes.Equal) {
-			t.Errorf("repo %v: the guard wrote files: %v", repo, slices.Sorted(maps.Keys(after)))
+			t.Errorf("%+v: the guard wrote files: %v", place, slices.Sorted(maps.Keys(after)))
 		}
 	}
 }
