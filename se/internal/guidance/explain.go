@@ -2,23 +2,100 @@ package guidance
 
 import (
 	"errors"
+	"fmt"
+	"strings"
 
+	"se/internal/api"
 	"se/internal/cli"
 	sio "se/internal/io"
 )
 
-// ledgerPath is the load ledger (C41, ledger/1): the guidance loaded in this session, with why and source.
-const ledgerPath = ".se/load-ledger"
+const (
+	// ledgerPath is the load ledger (C41, ledger/1): the guidance loaded in each chat, with why and source.
+	ledgerPath   = ".se/load-ledger"
+	ledgerFormat = "ledger/1"
+	ledgerHead   = "# format: " + ledgerFormat
+)
 
-// Explain is `se explain` (C27): the guidance loaded for this step, from the load ledger. With no ledger, explain
-// works from the next step on (C27 error 1). Reading the ledger is not built yet.
+// entry is one note in the load ledger: the chat ("" for the person's calls), the step, the kind and name of the
+// note, why it was loaded and where it came from. One line each, the fields split by tabs.
+type entry struct{ chat, step, kind, name, why, source string }
+
+func (e entry) line() string {
+	f := []string{e.chat, e.step, e.kind, e.name, e.why, e.source}
+	for i := range f {
+		f[i] = strings.Join(strings.Fields(f[i]), " ") // no tab or line break in a field
+	}
+	return strings.Join(f, "\t")
+}
+
+// ledger reads the load ledger: the entries of every chat. No ledger: none.
+func ledger(b []byte) ([]entry, error) {
+	if b == nil {
+		return nil, nil
+	}
+	ls := strings.Split(strings.TrimRight(string(b), "\n"), "\n")
+	format, _ := strings.CutPrefix(ls[0], "# format: ")
+	if err := api.Format(ledgerPath, strings.TrimSpace(format), ledgerFormat); err != nil {
+		return nil, err
+	}
+	var out []entry
+	for i, l := range ls[1:] {
+		f := strings.Split(l, "\t")
+		if len(f) != 6 {
+			return nil, api.Unreadable{Path: ledgerPath, Format: ledgerFormat, Cause: fmt.Sprintf("line %d: %q", i+2, l)}
+		}
+		out = append(out, entry{f[0], f[1], f[2], f[3], f[4], f[5]})
+	}
+	return out, nil
+}
+
+// load puts the notes of a step into the caller's chat's part of the ledger, in place of what was there: the
+// ledger says what is loaded for this step (C27).
+func load(x sio.IO, step string, notes []entry) error {
+	chat := x.Harness.Caller(x.Env).Chat
+	return x.Files.Update(ledgerPath, owner, func(old []byte) ([]byte, error) {
+		kept, err := ledger(old)
+		if err != nil {
+			return nil, err
+		}
+		lines := []string{ledgerHead}
+		for _, e := range kept {
+			if e.chat != chat {
+				lines = append(lines, e.line())
+			}
+		}
+		for _, e := range notes {
+			e.chat = chat
+			lines = append(lines, e.line())
+		}
+		return []byte(strings.Join(lines, "\n") + "\n"), nil
+	})
+}
+
+// Explain is `se explain` (C27): the guidance loaded for this step in the caller's chat, from the load ledger:
+// "loaded for this step: skill interfaces (why: ..., source: ...), rule des-004 (...)". With nothing loaded in the
+// chat, explain works from the next step on (C27 error 1).
 func Explain(x sio.IO) cli.Answer {
-	_, err := x.Files.Read(ledgerPath)
-	switch {
-	case errors.Is(err, sio.ErrNotFound):
-		return cli.Refuse("no load ledger for this session", "explain works from the next step on; run se explain again then")
-	case err != nil:
+	b, err := x.Files.Read(ledgerPath)
+	if err != nil && !errors.Is(err, sio.ErrNotFound) {
 		return cli.Fail("cannot read "+ledgerPath+" ("+err.Error()+")", "check the file and run se explain again")
 	}
-	return cli.Stub()
+	all, err := ledger(b)
+	if cause, remedy, ok := api.AsRefusal(err); ok {
+		return cli.Refuse(cause, remedy)
+	}
+	chat := x.Harness.Caller(x.Env).Chat
+	var parts []string
+	step := ""
+	for _, e := range all {
+		if e.chat == chat {
+			step = e.step
+			parts = append(parts, fmt.Sprintf("%s %s (why: %s, source: %s)", e.kind, e.name, e.why, e.source))
+		}
+	}
+	if len(parts) == 0 {
+		return cli.Refuse("no load ledger for this session", "explain works from the next step on; run se explain again then")
+	}
+	return cli.Result("loaded for step " + step + ": " + strings.Join(parts, ", "))
 }

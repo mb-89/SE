@@ -7,6 +7,7 @@ import (
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/files"
+	"se/internal/io/harness"
 )
 
 // seProject is an SE project in memory, with the files seeded.
@@ -17,7 +18,7 @@ func seProject(t *testing.T, seed map[string]string) (sio.IO, *files.Fake) {
 	for p, s := range seed {
 		_ = tree.Seed(p, []byte(s))
 	}
-	return sio.IO{Files: tree}, tree
+	return sio.IO{Files: tree, Harness: harness.NewFake(nil), Env: map[string]string{}}, tree
 }
 
 // C08: ids count up from the highest; the same words again (case, blanks, stop) are kept once; other keys stay.
@@ -94,5 +95,43 @@ func TestCorrectUnreadableIsRefusal(t *testing.T) {
 		if b, _ := tree.Read(correctionsPath); string(b) != text {
 			t.Errorf("changed: %s", b)
 		}
+	}
+}
+
+// Finding 24 of the wave 3 review (C27 error 1, E3 design): with no load event from the harness, the step's guidance
+// (C15) goes into the chat's load ledger, so se explain works from the next step on; another chat's ledger is not
+// this session's.
+func TestExplainFromTheLedger(t *testing.T) {
+	x, tree := seProject(t, nil)
+	x.Env["SE_CHAT_ID"] = "c1"
+	if a := Explain(x); a.Kind != cli.Refusal || !strings.Contains(a.Note.Remedy, "explain works from the next step on") {
+		t.Fatalf("no ledger: %+v", a)
+	}
+	if _, err := StepContext(x, "6.1"); err != nil {
+		t.Fatal(err)
+	}
+	a := Explain(x)
+	if a.Kind != cli.Done || !strings.HasPrefix(a.Result, "loaded for step 6.1: skill interfaces (why: tagged with step 6.1, source: the installed guidance), rule des-004 (") {
+		t.Fatalf("%+v", a)
+	}
+	if b, _ := tree.Read(ledgerPath); !strings.HasPrefix(string(b), "# format: ledger/1\nc1\t6.1\tskill\tinterfaces\t") {
+		t.Fatalf("ledger %q", b)
+	}
+	x.Env["SE_CHAT_ID"] = "c2"
+	if a := Explain(x); a.Kind != cli.Refusal {
+		t.Fatalf("another chat: %+v", a)
+	}
+	_, _ = StepContext(x, "6.2")
+	x.Env["SE_CHAT_ID"] = "c1"
+	if a := Explain(x); !strings.HasPrefix(a.Result, "loaded for step 6.1: ") {
+		t.Fatalf("c1 after c2 loaded: %+v", a)
+	}
+	tree.Delete("se.toml")
+	tree.Delete(ledgerPath)
+	if _, err := StepContext(x, "6.1"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tree.Read(ledgerPath); err == nil {
+		t.Fatal("a ledger in a foreign project")
 	}
 }
