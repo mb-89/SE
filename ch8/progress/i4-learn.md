@@ -11,9 +11,11 @@
   `agent-end`. The retro removes each branch whose work the default branch holds (`Unpushed` empty), never the
 default or the checked-out branch: "removed: branch <name>". A project tool's `replaces` (registry, new call `E4.replaced`) is a hand-started step in the guard,
   with `step.<tool>.manual`.
-- Stuck: F22.vd (real only) needs `sh` on the programs list (C38) to run a RAID `check`; the integrator decided it,
-  but adding it here was stopped by the session's permission check (it widens the programs guard): the person must
-  approve or make that change. `--check` is not stored yet. Worktree cleanup: no worktree list in sio.Git.
+- RAID checks: `se raid add ... --check "<command>"` keeps the command in a ninth column `check` (C09; a row of an
+  older register is read with an empty check); the retro runs each open entry's check as `sh -c` through the
+  programs module and names "RAID came true: <id>" for exit 0. F22.vd still fails in real mode: the runner's PATH
+  holds only git and go (`tools` in se/tests/real_test.go), so the spawned se finds no `sh`. Worktree cleanup: no
+  worktree list in sio.Git.
 - Not done: committing the retro report. F22.ve wants `refs/heads/main` unchanged after `se retro`, so a commit
   there breaks it; the report stays written, not committed.
 - No transcripts: the harness module's "no session log" is now a warning and the retro goes on (UC9 f1); F15.vh
