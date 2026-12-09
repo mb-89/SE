@@ -54,7 +54,9 @@ func (s sys) manager(pkg string) (string, []string) {
 	return "apt", []string{"install", "-y", pkg}
 }
 
-var errNoManager = &sio.Refused{Msg: "no system package manager found (winget or apt); remedy: install apt (Linux) or winget (Windows) first"}
+func noManager() error {
+	return &sio.Refused{Msg: "no system package manager found (winget or apt); remedy: install apt (Linux) or winget (Windows) first"}
+}
 
 // install runs the install line of the package manager through start; a failure gives its first meaningful line.
 func (s sys) install(pkg string, start func(string, []string) (sio.Result, error)) error {
@@ -166,7 +168,7 @@ func (f *Fake) Lines(b []byte) ([]string, error) { return sys(f.OS).lines(b), ni
 // (FailOut, or the manager's "unable to locate" line).
 func (f *Fake) Install(pkg string) error {
 	if f.NoManager {
-		return errNoManager
+		return noManager()
 	}
 	op := "install " + pkg
 	err := sys(f.OS).install(pkg, func(m string, args []string) (sio.Result, error) {
@@ -186,8 +188,3 @@ func (f *Fake) Install(pkg string) error {
 	}
 	return err
 }
-
-var (
-	_ sio.OS = Real{}
-	_ sio.OS = (*Fake)(nil)
-)
