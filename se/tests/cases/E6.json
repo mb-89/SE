@@ -76,7 +76,10 @@
    "files": {
     ".se/op.log": null,
     ".se/findings.json": null
-   }
+   },
+   "stdout_not_contains": [
+    "se:"
+   ]
   },
   "status": "ready",
   "note": "A Write in a foreign project (a repository without se.toml) is allowed, and SE writes no file of its own: no op log, no findings (UC6, Q3; CR-9)."
@@ -125,7 +128,10 @@
    "exit": 0,
    "files": {
     ".se/op.log": null
-   }
+   },
+   "stdout_not_contains": [
+    "se:"
+   ]
   },
   "status": "ready",
   "note": "The SE project half is C29.u4. In a foreign project the guard does not fire: a command it cannot read is allowed and nothing is logged (UC6, Q3; CR-9)."
