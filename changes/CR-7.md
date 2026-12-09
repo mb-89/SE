@@ -26,4 +26,4 @@ State: decided by the integrator during the unattended build (8.4); open to the 
 | 8 | wave 4 fix items |
 
 ## Question for the person
-- Foreign projects: for details, see `ch8/chapter8.md`, question 1.
+- Answered by the person on 9 Dec: SE works in foreign projects. For details, see `changes/CR-9.md`. G3 is replaced by CR-9 K1.
