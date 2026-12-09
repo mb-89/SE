@@ -87,6 +87,8 @@ type Run struct {
 	// Shell: a command line the person or the harness runs outside se (the installed hook script, a hand git push),
 	// real mode only (the case is real_only). NoSE: se is not on its PATH (SE is down, C25.u2)
 	Shell string `json:"shell"`
+	// Dir: a cmd runs in this folder of the case folder (a project se new made), real mode only (real_only)
+	Dir   string `json:"dir"`
 	NoSE  bool   `json:"no_se"`
 	Steps []Run  `json:"steps"`
 	// Suite and Test: one case of an I/O module's contract suite (suite_test.go): the fake in memory, the real
@@ -751,6 +753,10 @@ func check(c Case, before, after *state, r result) []string {
 		case "within":
 			if n, ok := v.(float64); !ok || r.elapsed > time.Duration(n*float64(time.Second)) {
 				fails = append(fails, fmt.Sprintf("took %s, want within %v s", r.elapsed.Round(time.Millisecond), v))
+			}
+		case "stdout_ends":
+			if !strings.HasSuffix(strings.TrimRight(r.stdout, "\n "), fmt.Sprint(v)) {
+				fails = append(fails, fmt.Sprintf("stdout does not end with %q", v))
 			}
 		case "stdout_starts":
 			if !strings.HasPrefix(strings.TrimLeft(r.stdout, "\n"), fmt.Sprint(v)) {
