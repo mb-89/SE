@@ -39,14 +39,15 @@ func TestCorrect(t *testing.T) {
 	}
 }
 
-// C41: a newer major of the corrections file is refused; a file with no format line is SE's failure.
+// C41: a newer major of the corrections file is refused; so is a file with no format line (finding 11 of the wave 3
+// review: the file is the cause, not SE).
 func TestCorrectFormats(t *testing.T) {
 	x, _ := seProject(t, map[string]string{correctionsPath: "format = \"corrections/2\"\n"})
 	if a := Correct(x, []string{"x"}); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "corrections/2 is newer") {
 		t.Fatalf("%+v", a)
 	}
 	x, _ = seProject(t, map[string]string{correctionsPath: "[[correction]]\nid = \"c-001\"\n"})
-	if a := Correct(x, []string{"x"}); a.Kind != cli.Critical {
+	if a := Correct(x, []string{"x"}); a.Kind != cli.Refusal {
 		t.Fatalf("%+v", a)
 	}
 }
@@ -80,5 +81,18 @@ func TestStepContext(t *testing.T) {
 	}
 	if _, err := StepContext(x, "7.9"); err == nil || err.Error() != "no step 7.9 in the process model; steps: 7.1, 7.2" {
 		t.Fatalf("%v", err)
+	}
+}
+
+// Finding 11 of the wave 3 review (C43 use 2): a corrections file SE cannot read is a refusal, not SE's failure.
+func TestCorrectUnreadableIsRefusal(t *testing.T) {
+	for _, text := range []string{"[[correction]]\nid = \"c-001\"\n", "format = \"corrections/1\"\n[[correction]]\nid = c-001\n"} {
+		x, tree := seProject(t, map[string]string{correctionsPath: text})
+		if a := Correct(x, []string{"x"}); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, correctionsPath) {
+			t.Errorf("%q: %+v", text, a)
+		}
+		if b, _ := tree.Read(correctionsPath); string(b) != text {
+			t.Errorf("changed: %s", b)
+		}
 	}
 }

@@ -76,11 +76,10 @@ func Raid(x sio.IO, args []string, project bool) cli.Answer {
 		}
 		return append(old, e.row()+"\n"...), nil
 	})
-	var nw api.Newer
-	switch {
-	case errors.As(err, &nw):
-		return cli.Refuse(nw.Refusal())
-	case err != nil:
+	if cause, remedy, ok := api.AsRefusal(err); ok {
+		return cli.Refuse(cause, remedy)
+	}
+	if err != nil {
 		return cli.Fail("cannot add to "+raidPath+" ("+err.Error()+")", "check "+raidPath+", then se raid add again")
 	}
 	return cli.Result(e[0] + " added")
@@ -171,7 +170,7 @@ func readRaid(b []byte) ([]entry, error) {
 			}
 		}
 	}
-	if err := api.CheckFormat(format, raidFormat); err != nil {
+	if err := api.Format(raidPath, format, raidFormat); err != nil {
 		return nil, err
 	}
 	var rows []entry
@@ -220,7 +219,7 @@ func HighRisks(f sio.Files) ([]string, error) {
 	}
 	rows, err := readRaid(b)
 	if err != nil {
-		return nil, fmt.Errorf("%s: %w", raidPath, err)
+		return nil, err
 	}
 	var high []string
 	for _, r := range rows {

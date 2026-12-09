@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"se/internal/api"
 	sio "se/internal/io"
 )
 
@@ -74,7 +75,7 @@ func parseModel(name string, b []byte) ([]Step, error) {
 		}
 		k, v, ok := strings.Cut(l, "=")
 		k, v = strings.TrimSpace(k), strings.TrimSpace(v)
-		bad := fmt.Errorf("%s line %d: cannot read %q", name, i+1, l)
+		bad := api.Unreadable{Path: name, Format: modelFormat, Cause: fmt.Sprintf("line %d: %q", i+1, l)}
 		if !ok {
 			return nil, bad
 		}
@@ -86,8 +87,8 @@ func parseModel(name string, b []byte) ([]Step, error) {
 			if err != nil {
 				return nil, bad
 			}
-			if err := CheckFormat(f, modelFormat); err != nil {
-				return nil, fmt.Errorf("%s: %w", name, err)
+			if err := api.Format(name, f, modelFormat); err != nil {
+				return nil, err
 			}
 			format = f
 			continue
@@ -117,7 +118,7 @@ func parseModel(name string, b []byte) ([]Step, error) {
 		}
 	}
 	if format == "" {
-		return nil, fmt.Errorf("%s has no format line; %s required", name, modelFormat)
+		return nil, api.Format(name, "", modelFormat)
 	}
 	return steps, nil
 }

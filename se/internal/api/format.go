@@ -1,6 +1,7 @@
 package api
 
 import (
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
@@ -30,4 +31,41 @@ func CheckFormat(got, want string) error {
 		return Newer{got}
 	}
 	return nil
+}
+
+// Unreadable is a stored file whose content SE cannot read: no format line, another format, a line it cannot
+// parse (C41). The file is the cause, not SE: the command refuses (C43 use 2) and changes nothing.
+type Unreadable struct{ Path, Format, Cause string }
+
+func (e Unreadable) Error() string { return e.Path + ": " + e.Cause }
+
+// Refusal gives the cause and the remedy of the refusal (C43).
+func (e Unreadable) Refusal() (cause, remedy string) {
+	return e.Path + " cannot be read (" + e.Cause + ")",
+		"make it " + e.Format + " (C41: its format line, then its content), or move it away; then run the command again"
+}
+
+// Format checks the format line of the stored file path (CheckFormat): a newer major is Newer; no format line, or
+// another format, is Unreadable.
+func Format(path, got, want string) error {
+	err := CheckFormat(got, want)
+	var nw Newer
+	switch {
+	case err == nil || errors.As(err, &nw):
+		return err
+	case got == "":
+		return Unreadable{path, want, "no format line"}
+	}
+	return Unreadable{path, want, err.Error()}
+}
+
+// AsRefusal gives the cause and the remedy of an error that is a refusal (C43 use 2): a stored file that is newer
+// than this SE reads (Newer) or that it cannot read (Unreadable).
+func AsRefusal(err error) (cause, remedy string, ok bool) {
+	var r interface{ Refusal() (string, string) }
+	if errors.As(err, &r) {
+		cause, remedy = r.Refusal()
+		return cause, remedy, true
+	}
+	return "", "", false
 }

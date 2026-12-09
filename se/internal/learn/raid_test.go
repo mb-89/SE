@@ -104,3 +104,22 @@ func TestBench(t *testing.T) {
 		t.Errorf("foreign project: %+v", a)
 	}
 }
+
+// Finding 11 of the wave 3 review (C43 use 2, C41 error 1): a register without its format line is the file's
+// fault: a refusal (exit 2) that names the file and changes nothing, never SE's failure; the release reads it so too.
+func TestRaidUnreadableIsRefusal(t *testing.T) {
+	x, tree := project()
+	hand := "# RAID\n\n| id | type | entry | probability | impact | tripwire | fallback | source |\n|---|---|---|---|---|---|---|---|\n"
+	_ = tree.Seed(raidPath, []byte(hand))
+	a := Raid(x, []string{"add", "issue", "x"}, true)
+	if a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, raidPath) || !strings.Contains(a.Note.Remedy, raidFormat) {
+		t.Fatalf("%+v", a)
+	}
+	if b, _ := tree.Read(raidPath); string(b) != hand {
+		t.Fatalf("changed: %s", b)
+	}
+	_, err := HighRisks(tree)
+	if _, _, ok := api.AsRefusal(err); !ok {
+		t.Fatalf("release read: %v", err)
+	}
+}
