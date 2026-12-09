@@ -183,6 +183,8 @@ func (w *realWorld) setup(c *Case, step string, v any) error {
 		if name, fail := osStep(v); name != runtime.GOOS || len(fail) > 0 {
 			err = fmt.Errorf("%w: the os step %v needs the OS door's fake", errMemoryOnly, v)
 		}
+	case "missing":
+		err = fmt.Errorf("%w: the missing step needs the fake machine (a real one may have %v)", errMemoryOnly, v)
 	case "releases":
 		err = fmt.Errorf("%w: the releases step needs the fake release source (C22)", errMemoryOnly)
 	case "sh":
