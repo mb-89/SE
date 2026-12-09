@@ -3,7 +3,6 @@ package checks
 import (
 	"errors"
 	"fmt"
-	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -134,8 +133,8 @@ func (c *counting) Show(ref, p string) ([]byte, error) {
 	return c.Git.Show(ref, p)
 }
 
-// Finding 25 of the wave 1 review: a check reads the settings layers once, and compares se.toml with HEAD only
-// when the op log does not name its hash (after a clone), reading that one file.
+// Finding 25 of the wave 1 review: a check reads the settings layers once, as they are on disk (C04 use 6): it
+// reads no file from Git.
 func TestSettingsReadOnce(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Default()})
 	g := git.NewFake(tree)
@@ -150,7 +149,7 @@ func TestSettingsReadOnce(t *testing.T) {
 	if _, _, err := checkFile(x, "", "ch6/contracts.json"); err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(c.calls, []string{"show se.toml"}) {
+	if len(c.calls) > 0 {
 		t.Fatalf("git calls %v", c.calls)
 	}
 }
