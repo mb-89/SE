@@ -18,6 +18,9 @@ import (
 	sio "se/internal/io"
 )
 
+// suiteOnly is the first line of a test file whose tests run only in the release suite (Q2).
+const suiteOnly = "// se: suite-only"
+
 // goPackage is one package as `go list -json` gives it.
 type goPackage struct {
 	ImportPath, Dir, ForTest                 string
@@ -72,6 +75,8 @@ func goTests(x sio.IO, s selection) (ran, error) {
 		}
 		out.total += r.total
 		out.tests = append(out.tests, r.tests...)
+		out.reused += r.reused
+		out.suiteOnly = append(out.suiteOnly, r.suiteOnly...)
 	}
 	return out, nil
 }
@@ -111,14 +116,20 @@ func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
 		return (b == "go.mod" || b == "go.sum") && path.Dir(c) == m
 	})
 	var out ran
-	var run []string
+	var run, skip []string
 	names := map[string][]string{}
 	inputs := map[string]string{}
 	for _, ip := range slices.Sorted(maps.Keys(plain)) {
 		p := plain[ip]
-		tests, err := goTestNames(x, dirs[ip], slices.Concat(p.TestGoFiles, p.XTestGoFiles))
+		tests, suite, err := goTestNames(x, dirs[ip], slices.Concat(p.TestGoFiles, p.XTestGoFiles))
 		if err != nil {
 			return ran{}, err
+		}
+		for _, n := range suite {
+			out.suiteOnly = append(out.suiteOnly, ip+"."+n)
+		}
+		if !s.all { // a suite-only test runs only in the release suite
+			tests = slices.DeleteFunc(tests, func(n string) bool { return slices.Contains(suite, n) })
 		}
 		if len(tests) == 0 {
 			continue
@@ -136,15 +147,30 @@ func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
 		}) {
 			continue
 		}
-		run, names[ip] = append(run, ip), tests
 		if inputs[ip], err = goInputs(x, m, plain, dirs, deps); err != nil {
 			return ran{}, err
+		}
+		if !slices.ContainsFunc(tests, func(n string) bool { return !s.passed[Result{ip + "." + n, "pass", inputs[ip]}] }) {
+			for _, n := range tests { // every test of the package passed before on the same inputs
+				out.tests = append(out.tests, Result{ID: ip + "." + n, Result: "pass", Inputs: inputs[ip]})
+			}
+			out.reused += len(tests)
+			continue
+		}
+		run, names[ip] = append(run, ip), tests
+		if !s.all {
+			skip = append(skip, suite...)
 		}
 	}
 	if len(run) == 0 {
 		return out, nil
 	}
-	r, err = x.Programs.Run("go", inModule(m, append([]string{"test", "-json", "-count=1"}, run...)), "")
+	args := []string{"test", "-json", "-count=1"}
+	if len(skip) > 0 {
+		slices.Sort(skip)
+		args = append(args, "-skip", "^("+strings.Join(slices.Compact(skip), "|")+")$")
+	}
+	r, err = x.Programs.Run("go", inModule(m, append(args, run...)), "")
 	if err != nil {
 		return ran{}, err
 	}
@@ -164,29 +190,34 @@ func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
 	return out, nil
 }
 
-// goTestNames gives the test functions of a package's test files in the folder dir: `func TestXxx(t *testing.T)`.
-func goTestNames(x sio.IO, dir string, files []string) ([]string, error) {
-	var names []string
+// goTestNames gives the test functions of a package's test files in the folder dir: `func TestXxx(t *testing.T)`;
+// suite names those of a file whose first line is "// se: suite-only" (they run only in the release suite, Q2).
+func goTestNames(x sio.IO, dir string, files []string) (names, suite []string, err error) {
 	fset := token.NewFileSet()
 	for _, f := range files {
 		p := path.Join(dir, f)
 		b, err := x.Files.Read(p)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		file, err := parser.ParseFile(fset, p, b, parser.SkipObjectResolution)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
+		only := strings.HasPrefix(string(b), suiteOnly+"\n") || strings.HasPrefix(string(b), suiteOnly+"\r\n")
 		for _, d := range file.Decls {
 			fn, ok := d.(*ast.FuncDecl)
 			if ok && fn.Recv == nil && isTestName(fn.Name.Name) && len(fn.Type.Params.List) == 1 {
 				names = append(names, fn.Name.Name)
+				if only {
+					suite = append(suite, fn.Name.Name)
+				}
 			}
 		}
 	}
 	slices.Sort(names)
-	return names, nil
+	slices.Sort(suite)
+	return names, suite, nil
 }
 
 // isTestName: Test, or Test and a name that does not start with a lower-case letter (the `go test` rule).

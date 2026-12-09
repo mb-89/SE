@@ -14,8 +14,8 @@ import (
 	"se/internal/state"
 )
 
-// schema is the key schema of the landing: E6's settings.
-func schema() state.Schema { return state.NewSchema(checks.Settings()) }
+// schema is the key schema of a push: E6.s settings and E8.s.
+func schema() state.Schema { return state.NewSchema(checks.Settings(), Settings()) }
 
 // noUsers is a contracts file with one contract that no element uses: a des-004 error finding.
 const noUsers = `{"contracts": {"C1": {"users": []}}}` + "\n"
@@ -49,15 +49,15 @@ func world(t *testing.T) (sio.IO, *files.Fake, *git.Fake) {
 	return sio.IO{Files: tree, Git: g, Programs: p, Harness: harness.NewFake(nil), Env: map[string]string{}}, tree, g
 }
 
-// Finding 2 of the wave 3 review (F26, F32): the landing reads Vale's findings on the changed prose files at their
+// Finding 2 of the wave 3 review (F26, F32): the push to dev reads Vale's findings on the changed prose files at their
 // level in force: a warning does not stop it; the prose rule raised to error does.
-func TestLandProse(t *testing.T) {
+func TestPushDevProse(t *testing.T) {
 	x, tree, g := world(t)
 	x.Programs.(*programs.Fake).TeachProgram("vale", func(args []string, _ string) sio.Result {
 		return sio.Result{Exit: 1, Stdout: `{"notes/a.md": [{"Check": "Vale.Terms", "Message": "Use 'note'", "Match": "Note", ` +
 			`"Action": {"Name": "replace", "Params": ["note"]}, "Line": 1}]}`}
 	})
-	if a := Land(x, schema(), nil); a.Kind != cli.Done || !strings.Contains(a.Result, "checks 0 error, 1 warning") {
+	if a := PushDev(x, schema()); a.Kind != cli.Done || !strings.Contains(a.Result, "checks 0 error, 1 warning") {
 		t.Fatalf("warning: %+v", a)
 	}
 	_ = g.Checkout("work")
@@ -70,7 +70,7 @@ func TestLandProse(t *testing.T) {
 	if _, err := g.Commit("work: note two", nil, []string{"notes/a.md"}); err != nil {
 		t.Fatal(err)
 	}
-	if a := Land(x, schema(), nil); a.Kind != cli.Refusal || a.Note.Cause != "1 error finding (doc-003 in notes/a.md:1)" ||
+	if a := PushDev(x, schema()); a.Kind != cli.Refusal || a.Note.Cause != "1 error finding (doc-003 in notes/a.md:1)" ||
 		a.Note.Remedy != `replace "Note" with "note"` {
 		t.Fatalf("error: %+v", a)
 	}
@@ -82,7 +82,7 @@ func TestDirtyTreeRefused(t *testing.T) {
 	x, tree, g := world(t)
 	_ = tree.Seed("a.md", []byte("changed\n"))
 	before, _ := g.Log("main")
-	a := Land(x, schema(), nil)
+	a := PushDev(x, schema())
 	if a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "a.md") || !strings.Contains(a.Note.Cause, "1 file has uncommitted changes") {
 		t.Fatalf("got %+v", a)
 	}
@@ -97,15 +97,15 @@ func TestDirtyTreeRefused(t *testing.T) {
 	}
 }
 
-// An untracked file takes no part in a landing: no dirty tree, and no check of its findings.
+// An untracked file takes no part in a push to dev; the work branch stays checked out (C18): no dirty tree, and no check of its findings.
 func TestUntrackedIgnored(t *testing.T) {
 	x, tree, g := world(t)
 	_ = tree.Seed("scratch/contracts.json", []byte(noUsers))
-	a := Land(x, schema(), nil)
-	if a.Kind != cli.Done || !strings.Contains(a.Result, "landed ") {
+	a := PushDev(x, schema())
+	if a.Kind != cli.Done || !strings.HasPrefix(a.Result, "pushed ") || !strings.HasSuffix(a.Result, "; no remote: the merge stays local") {
 		t.Fatalf("got %+v", a)
 	}
-	if b, _ := g.Branch(); b != "main" {
+	if b, _ := g.Branch(); b != "work" {
 		t.Fatalf("branch %q", b)
 	}
 	if got, _ := tree.Read("scratch/contracts.json"); string(got) != noUsers {
@@ -113,14 +113,14 @@ func TestUntrackedIgnored(t *testing.T) {
 	}
 }
 
-// Finding 5: an open finding on a file the landing does not change does not block it; the findings of a deleted
+// Finding 5: an open finding on a file the push to dev does not change does not block it; the findings of a deleted
 // file are gone; a committed file with an error finding blocks.
-func TestFindingsOfTheLanding(t *testing.T) {
+func TestFindingsOfThePush(t *testing.T) {
 	x, tree, g := world(t)
 	_ = tree.Seed(".se/findings.json", []byte(`{"format": "findings/1", "findings": [`+
 		`{"rule": "x-001", "path": "b.md", "severity": "error", "cause": "c", "remedy": "r"}]}`))
-	if a := Land(x, schema(), nil); a.Kind != cli.Done {
-		t.Fatalf("a finding on a file the landing does not change blocked: %+v", a)
+	if a := PushDev(x, schema()); a.Kind != cli.Done {
+		t.Fatalf("a finding on a file the push to dev does not change blocked: %+v", a)
 	}
 	next := func(branch string, change func()) cli.Answer {
 		if err := g.CheckoutNew(branch); err != nil {
@@ -130,7 +130,7 @@ func TestFindingsOfTheLanding(t *testing.T) {
 		if _, err := g.CommitAll(branch, false); err != nil {
 			t.Fatal(err)
 		}
-		return Land(x, schema(), nil)
+		return PushDev(x, schema())
 	}
 	if a := next("work2", func() { tree.Delete("b.md") }); a.Kind != cli.Done {
 		t.Fatalf("a finding on a deleted file blocked: %+v", a)
@@ -144,29 +144,29 @@ func TestFindingsOfTheLanding(t *testing.T) {
 	}
 }
 
-// Finding 11: the landing line counts what the checks found (a warning does not block, and is counted) and the
+// Finding 11: the push to dev line counts what the checks found (a warning does not block, and is counted) and the
 // tests of the selection; it is no fixed text.
-func TestLandingLineCounts(t *testing.T) {
+func TestPushLineCounts(t *testing.T) {
 	x, tree, g := world(t)
 	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\nrule.des-004.level = \"warning\"\n"))
 	_ = tree.Seed("ch6/contracts.json", []byte(noUsers))
 	if _, err := g.CommitAll("a contract with no users, at warning level", false); err != nil {
 		t.Fatal(err)
 	}
-	a := Land(x, schema(), nil)
+	a := PushDev(x, schema())
 	if a.Kind != cli.Done || !strings.Contains(a.Result, ": checks 0 error, 1 warning (des-004 in ch6/contracts.json:1), 0 of 0 selected tests pass, no error finding") {
 		t.Fatalf("got %+v", a)
 	}
 }
 
-// Finding 6 of the wave 2 review (C05, C18 error 2, CR-6 E1): an open critical finding blocks a landing wherever it
-// sits, also on a machine-local file the landing does not change; SE is down (C25).
+// Finding 6 of the wave 2 review (C05, C18 error 2, CR-6 E1): an open critical finding blocks a push to dev wherever it
+// sits, also on a machine-local file the push to dev does not change; SE is down (C25).
 func TestCriticalFindingAnywhereBlocks(t *testing.T) {
 	x, tree, g := world(t)
 	_ = tree.Seed(".se/findings.json", []byte(`{"format": "findings/1", "findings": [{"rule": "se-003", `+
 		`"path": ".se/op.log", "severity": "critical", "cause": "op-log not written since 2026-12-01T10:00:00Z", "remedy": "r"}]}`))
 	before, _ := g.Log("main")
-	if a := Land(x, schema(), nil); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "se-003") {
+	if a := PushDev(x, schema()); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "se-003") {
 		t.Fatalf("got %+v", a)
 	}
 	if after, _ := g.Log("main"); after[0].ID != before[0].ID {
