@@ -41,3 +41,6 @@
 - w3-C: the reference task of `se bench` runs about 2.5 s, and the memory suite spends that time too (C6: the memory suite is fast; the clock is a port). The hook is timed inside the process (no start of `se`); the checkpoint is timed as one commit in a scratch repository. C09 defines neither "high" (built as impact 4 or more) nor an open status. `se retro` reads the chats, warns that the rest is not built, writes no report. `se mcp` uses only the standard library; one help line per command feeds `se --list` and the MCP tool list.
 - C19.u1, C19.u2 and E8.b3 are real-only (the memory fake has no `go`).
 - Correction to the wave 3 checkpoint commit: the time was 22:39 to 00:35 UTC (about 2 h), and the subagent tokens were about 2.06 M (six workers, one case writer, one review). Next time take the time from `date -u` before writing the commit.
+
+## Wave 4
+- fix-G: Vale's JSON output and exit codes were read from Vale's source; the real Vale binary did not run (the worker's permission system blocked it). A wave 4 integration item: run the real Vale once against the adapter. Landings now run the prose check too (the worker's choice), so a prose rule raised to error blocks a landing; this costs Vale's time in every landing (C18 budget). Without Vale, a file's earlier doc-003 findings stay open.
