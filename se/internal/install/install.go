@@ -1,10 +1,32 @@
-// Package install is E1 Installer.
+// Package install is E1 Installer: `RUNME setup` (C21) installs, lists, upgrades, repairs and removes SE and its
+// components. It keeps the installed files and their lockfile (C01), registers SE in the harnesses (C23), gets the
+// packages through the OS door (C44) and SE's releases from the release source (C22).
 package install
 
 import (
+	"crypto/sha256"
+	"embed"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"maps"
+	"slices"
+	"strings"
+	"time"
+
 	"se/internal/cli"
 	sio "se/internal/io"
+	"se/internal/io/files"
+	"se/internal/io/releases"
 )
+
+// release holds the files of the SE release: what the se component and each package component install.
+//
+//go:embed release
+var release embed.FS
 
 // harnesses are the harness programs SE installs for (C23), in the order of the report.
 func harnesses() []string { return []string{"claude", "copilot"} }
@@ -12,6 +34,24 @@ func harnesses() []string { return []string{"claude", "copilot"} }
 // links are where a person gets a harness.
 const links = "https://code.claude.com/docs/en/setup or " +
 	"https://docs.github.com/en/copilot/how-tos/copilot-cli/set-up-copilot-cli/install-copilot-cli"
+
+// packages are the components SE installs through the system package manager, in the order of the report.
+func packages() []string { return []string{"git", "vale", "lefthook"} }
+
+// usedBy names the elements that use each package, and what a removal breaks (C21).
+func usedBy() map[string]string {
+	return map[string]string{
+		"git":      "every element (SE keeps its state in Git)",
+		"vale":     "E6 Checks (prose rules now report se-001)",
+		"lefthook": "E8 Push and release (the project's git hooks no longer run)",
+	}
+}
+
+const (
+	lockName = "apm.lock"
+	again    = "RUNME setup install, once the cause is fixed"
+	repair   = "RUNME setup repair"
+)
 
 // TestedOn gives the operating systems the suites of the installed release ran on (C01 use 4): SE is built and
 // tested on Linux (C44).
@@ -28,10 +68,502 @@ func Found(p sio.Programs) []string {
 	return out
 }
 
-// Install is `se install` (C21). Only the harness check is built.
-func Install(x sio.IO, _ []string) cli.Answer {
-	if len(Found(x.Programs)) == 0 {
+// component is one package SE installed, or found on the machine before (a removal keeps that one).
+type component struct {
+	Version string `json:"version"`
+	Source  string `json:"source"`
+	Before  bool   `json:"before,omitempty"`
+}
+
+// lock is the lockfile of the installation (C01): the SE release, the harnesses SE is registered in, the packages,
+// and one SHA-256 per installed file.
+type lock struct {
+	Format     string               `json:"format"`
+	SE         string               `json:"se,omitempty"`
+	Harnesses  []string             `json:"harnesses,omitempty"`
+	TestedOn   []string             `json:"tested_on,omitempty"`
+	Components map[string]component `json:"components"`
+	Files      map[string]string    `json:"files"`
+}
+
+func readLock(x sio.IO) (lock, error) {
+	l := lock{Format: "apm-lock/1", Components: map[string]component{}, Files: map[string]string{}}
+	if x.Install == "" { // no installation known: nothing installed
+		return l, nil
+	}
+	b, err := x.Files.Read(x.Install + "/" + lockName)
+	if errors.Is(err, sio.ErrNotFound) {
+		return l, nil
+	}
+	if err == nil {
+		err = json.Unmarshal(b, &l)
+	}
+	return l, err
+}
+
+// writeLock writes the lockfile; with nothing installed it removes it.
+func writeLock(x sio.IO, l lock) error {
+	p := x.Install + "/" + lockName
+	if l.SE == "" && len(l.Components) == 0 {
+		return x.Files.Remove(p, files.Installer)
+	}
+	b, _ := json.MarshalIndent(l, "", " ")
+	return x.Files.Write(p, append(b, '\n'), files.Installer)
+}
+
+func sum(b []byte) string {
+	h := sha256.Sum256(b)
+	return hex.EncodeToString(h[:])
+}
+
+// owned gives the release files of a component: the se component has every file but those of components/.
+func owned(name string) []string {
+	var out []string
+	_ = fs.WalkDir(release, "release", func(p string, d fs.DirEntry, err error) error {
+		if err == nil && !d.IsDir() {
+			rel := strings.TrimPrefix(p, "release/")
+			comp, _, _ := strings.Cut(strings.TrimPrefix(rel, "components/"), "/")
+			if !strings.HasPrefix(rel, "components/") {
+				comp = "se"
+			}
+			if comp == name {
+				out = append(out, rel)
+			}
+		}
+		return nil
+	})
+	return out
+}
+
+// put writes the release files of a component into the installation and records them in the lock.
+func put(x sio.IO, l *lock, name string) error {
+	for _, p := range owned(name) {
+		b, _ := release.ReadFile("release/" + p)
+		if err := x.Files.Write(x.Install+"/"+p, b, files.Installer); err != nil {
+			return err
+		}
+		l.Files[p] = sum(b)
+	}
+	return nil
+}
+
+// drop removes the files of a component from the installation and the lock.
+func drop(x sio.IO, l *lock, name string) error {
+	for _, p := range owned(name) {
+		if err := x.Files.Remove(x.Install+"/"+p, files.Installer); err != nil {
+			return err
+		}
+		delete(l.Files, p)
+	}
+	return nil
+}
+
+// setup is one run of `RUNME setup`: the modules, the terminal and the stream for progress lines.
+type setup struct {
+	x        sio.IO
+	t        cli.Term
+	progress io.Writer
+	l        lock
+	source   string // the package manager: apt or winget
+}
+
+// Setup is `RUNME setup <install|upgrade|list|repair|remove>` (C21).
+func Setup(x sio.IO, args []string, t cli.Term, progress io.Writer) cli.Answer {
+	l, err := readLock(x)
+	if err != nil {
+		return cli.Fail("cannot read "+x.Install+"/"+lockName+" ("+err.Error()+")", repair)
+	}
+	osName, _, _ := x.OS.Name()
+	s := &setup{x: x, t: t, progress: progress, l: l, source: map[string]string{"windows": "winget"}[osName]}
+	if s.source == "" {
+		s.source = "apt"
+	}
+	verb, rest := "", []string(nil)
+	if len(args) > 0 {
+		verb, rest = args[0], args[1:]
+	}
+	switch verb {
+	case "install", "upgrade":
+		version, only, err := installArgs(rest)
+		if err != nil {
+			return cli.Refuse(err.Error(), "RUNME setup install [--version <release>] [<component>]")
+		}
+		return s.install(version, only, verb == "install")
+	case "list":
+		return s.list()
+	case "repair":
+		return s.repair()
+	case "remove":
+		if len(rest) != 1 {
+			return cli.Refuse("RUNME setup remove takes one component or --all", "RUNME setup remove --all")
+		}
+		if rest[0] == "--all" {
+			return s.removeAll()
+		}
+		return s.remove(rest[0])
+	}
+	return cli.Refuse("unknown setup command: "+strings.Join(args, " "), "RUNME setup install, upgrade, list, repair or remove")
+}
+
+func installArgs(args []string) (version, only string, err error) {
+	for i := 0; i < len(args); i++ {
+		switch {
+		case args[i] == "--version" && i+1 < len(args):
+			version, i = args[i+1], i+1
+		case !strings.HasPrefix(args[i], "-") && only == "":
+			only = args[i]
+		default:
+			return "", "", fmt.Errorf("unknown argument: %s", args[i])
+		}
+	}
+	return version, only, nil
+}
+
+// slow runs a package operation and prints a progress line each minute until it ends (Q15, C43 use 8).
+func (s *setup) slow(what string, op func() error) error {
+	c := s.x.Clock
+	start, n := c.Now(), 1
+	done := make(chan error, 1)
+	go func() { done <- op() }()
+	report := func() {
+		for ; c.Now().Sub(start) >= time.Duration(n)*time.Minute; n++ {
+			fmt.Fprintf(s.progress, "se: progress: %s, %d s\n", what, n*60)
+		}
+	}
+	for {
+		select {
+		case err := <-done:
+			report()
+			return err
+		case <-c.After(start.Add(time.Duration(n) * time.Minute).Sub(c.Now())):
+			report()
+		}
+	}
+}
+
+// installPackage installs a package at a version and records it.
+func (s *setup) installPackage(name, version string) cli.Answer {
+	err := s.slow("install "+name, func() error { return s.x.OS.Install(name + "=" + version) })
+	if r := (*sio.Refused)(nil); errors.As(err, &r) {
+		cause, remedy, _ := strings.Cut(r.Msg, "; remedy: ")
+		return cli.Refuse(cause, remedy)
+	}
+	if err != nil {
+		return cli.Fail("could not install "+name+": "+err.Error(), again)
+	}
+	s.l.Components[name] = component{Version: version, Source: s.source, Before: s.l.Components[name].Before}
+	if err := s.save(); err != nil {
+		return cli.Fail(err.Error(), again)
+	}
+	return cli.Result("installed " + name + " " + version + " (" + s.source + ")")
+}
+
+func (s *setup) save() error {
+	if err := writeLock(s.x, s.l); err != nil {
+		return fmt.Errorf("cannot write the lockfile (%v)", err)
+	}
+	return nil
+}
+
+// install installs SE and the missing packages, offers the upgrades, registers SE in the harnesses and starts a
+// session of the first one (start); with only, it installs that one component (Q17).
+func (s *setup) install(version, only string, start bool) cli.Answer {
+	if only != "" {
+		return s.installOne(only)
+	}
+	found := Found(s.x.Programs)
+	if len(found) == 0 {
 		return cli.Refuse("no harness found", "install Claude Code or Copilot first: "+links)
 	}
-	return cli.Stub()
+	offered, err := s.x.Releases.SE()
+	if errors.Is(err, sio.ErrNotImplemented) {
+		return cli.Stub() // the real release source is not built yet
+	}
+	if err != nil || len(offered) == 0 {
+		return cli.Fail(fmt.Sprintf("cannot read SE's releases (%v)", err), again)
+	}
+	target := offered[len(offered)-1]
+	if version != "" {
+		if !slices.Contains(offered, version) {
+			return cli.Refuse(version+" is not a release of SE", "one of: "+strings.Join(offered, ", "))
+		}
+		target = version
+	}
+	var lines, ups []string
+	moveSE := s.l.SE == "" || version != "" && version != s.l.SE
+	if version != "" && s.l.SE != "" && releases.Compare(version, s.l.SE) < 0 {
+		moveSE = s.t.Confirm(version + " is older than " + s.l.SE + ": a fallback from a broken newer release. Go on?")
+	}
+	if version == "" && s.l.SE != "" {
+		target = s.l.SE
+		if releases.Compare(offered[len(offered)-1], s.l.SE) > 0 {
+			ups = append(ups, "se "+s.l.SE+" -> "+offered[len(offered)-1])
+		}
+	}
+	machine, err := s.x.OS.Packages()
+	if err != nil {
+		return cli.Fail("cannot list the packages of this machine ("+err.Error()+")", again)
+	}
+	var missing, older []string
+	for _, p := range packages() {
+		want, err := s.x.Releases.Package(p)
+		if err != nil {
+			return cli.Fail("cannot find "+p+" in the release source ("+err.Error()+")", again)
+		}
+		have, ok := machine[p]
+		switch {
+		case !ok:
+			missing = append(missing, p)
+		case releases.Compare(have, want) < 0:
+			older = append(older, p)
+			ups = append(ups, p+" "+have+" -> "+want)
+			fallthrough
+		default:
+			if _, mine := s.l.Components[p]; !mine {
+				s.l.Components[p] = component{Version: have, Source: s.source, Before: true}
+			}
+		}
+	}
+	if len(ups) > 0 {
+		word := map[bool]string{true: "upgrade", false: "upgrades"}[len(ups) == 1]
+		if s.t.Confirm(fmt.Sprintf("%d %s: %s. Go on?", len(ups), word, strings.Join(ups, ", "))) {
+			missing = append(missing, older...)
+			if version == "" && s.l.SE != "" {
+				target, moveSE = offered[len(offered)-1], true
+			}
+		}
+	}
+	for _, p := range missing {
+		want, _ := s.x.Releases.Package(p)
+		a := s.installPackage(p, want)
+		if a.Kind != cli.Done {
+			return a
+		}
+		lines = append(lines, a.Result)
+		if err := put(s.x, &s.l, p); err != nil {
+			return cli.Fail("cannot write the files of "+p+" ("+err.Error()+")", again)
+		}
+	}
+	if moveSE {
+		if err := put(s.x, &s.l, "se"); err != nil {
+			return cli.Fail("cannot write the installation ("+err.Error()+")", again)
+		}
+		s.l.SE, s.l.TestedOn = target, TestedOn()
+	}
+	for _, h := range found {
+		if err := register(s.x, h); err != nil {
+			return cli.Fail("cannot register SE in "+h+" ("+err.Error()+")", repair)
+		}
+	}
+	s.l.Harnesses = found
+	if err := s.save(); err != nil {
+		return cli.Fail(err.Error(), again)
+	}
+	a := cli.Result(strings.Join(append(lines, "SE "+s.l.SE+" installed for "+strings.Join(found, ", ")), "\n"))
+	if start {
+		if _, err := s.x.Programs.Run(found[0], []string{"--agent", "se"}, ""); err != nil {
+			a = a.Warn("cannot start "+found[0]+" ("+err.Error()+")", found[0]+" --agent se")
+		}
+	}
+	return a
+}
+
+// installOne installs one component and its files; the files of the others do not change (Q17).
+func (s *setup) installOne(name string) cli.Answer {
+	if !slices.Contains(packages(), name) {
+		return cli.Refuse("unknown component: "+name, "one of: "+strings.Join(packages(), ", "))
+	}
+	if _, ok := s.l.Components[name]; ok {
+		return cli.Result("")
+	}
+	want, err := s.x.Releases.Package(name)
+	if err != nil {
+		return cli.Fail("cannot find "+name+" in the release source ("+err.Error()+")", again)
+	}
+	a := s.installPackage(name, want)
+	if a.Kind == cli.Done {
+		if err := put(s.x, &s.l, name); err != nil {
+			return cli.Fail("cannot write the files of "+name+" ("+err.Error()+")", again)
+		}
+		if err := s.save(); err != nil {
+			return cli.Fail(err.Error(), again)
+		}
+	}
+	return a
+}
+
+// list is `RUNME setup list`: each installed component with its version and source, and the pending upgrades.
+func (s *setup) list() cli.Answer {
+	if s.l.SE == "" && len(s.l.Components) == 0 {
+		return cli.Result("no SE component installed")
+	}
+	var lines, ups []string
+	if s.l.SE != "" {
+		b, _ := s.x.Files.Read(s.x.Install + "/" + lockName)
+		lines = append(lines, fmt.Sprintf("se %s (%s %s..; %s); tested on: %s", s.l.SE, lockName, sum(b)[:4],
+			strings.Join(s.l.Harnesses, ", "), strings.Join(s.l.TestedOn, ", ")))
+		if offered, err := s.x.Releases.SE(); err == nil && len(offered) > 0 && releases.Compare(offered[len(offered)-1], s.l.SE) > 0 {
+			ups = append(ups, "se "+s.l.SE+" -> "+offered[len(offered)-1])
+		}
+	}
+	for _, p := range packages() {
+		if c, ok := s.l.Components[p]; ok {
+			lines = append(lines, p+" "+c.Version+" ("+c.Source+")")
+			if want, err := s.x.Releases.Package(p); err == nil && releases.Compare(c.Version, want) < 0 {
+				ups = append(ups, p+" "+c.Version+" -> "+want)
+			}
+		}
+	}
+	if len(ups) > 0 {
+		lines = append(lines, "upgrades: "+strings.Join(ups, ", "))
+	}
+	return cli.Result(strings.Join(lines, "\n"))
+}
+
+// repair writes again each installed file that differs from the lockfile, and the harness registration (C21).
+func (s *setup) repair() cli.Answer {
+	if s.l.SE == "" {
+		return cli.Refuse("SE is not installed", "RUNME setup install")
+	}
+	fixed := differs(s.x, s.l)
+	for _, p := range fixed {
+		b, err := release.ReadFile("release/" + p)
+		if err == nil {
+			err = s.x.Files.Write(s.x.Install+"/"+p, b, files.Installer)
+		}
+		if err != nil {
+			return cli.Fail("cannot write "+p+" ("+err.Error()+")", repair)
+		}
+		s.l.Files[p] = sum(b)
+	}
+	for _, h := range s.l.Harnesses {
+		if !registered(s.x, h) {
+			if err := register(s.x, h); err != nil {
+				return cli.Fail("cannot register SE in "+h+" ("+err.Error()+")", repair)
+			}
+			fixed = append(fixed, "the registration in "+h)
+		}
+	}
+	if err := s.save(); err != nil {
+		return cli.Fail(err.Error(), repair)
+	}
+	if len(fixed) == 0 {
+		return cli.Result("nothing to repair")
+	}
+	return cli.Result("repaired: " + strings.Join(fixed, ", "))
+}
+
+// removePackage removes a package SE installed; one that was there before stays.
+func (s *setup) removePackage(name string) error {
+	if !s.l.Components[name].Before {
+		if err := s.slow("remove "+name, func() error { return s.x.OS.Remove(name) }); err != nil {
+			return err
+		}
+	}
+	if err := drop(s.x, &s.l, name); err != nil {
+		return err
+	}
+	delete(s.l.Components, name)
+	return s.save()
+}
+
+// remove is `RUNME setup remove <component>`: it names what used the component (C21).
+func (s *setup) remove(name string) cli.Answer {
+	if !slices.Contains(packages(), name) {
+		return cli.Refuse("unknown component: "+name, "one of: "+strings.Join(packages(), ", ")+", or --all")
+	}
+	if _, ok := s.l.Components[name]; !ok {
+		return cli.Refuse(name+" is not installed", "RUNME setup list")
+	}
+	if err := s.removePackage(name); err != nil {
+		return cli.Fail("could not remove "+name+": "+err.Error(), s.byHand(name))
+	}
+	return cli.Result("removed " + name + "; used by: " + usedBy()[name])
+}
+
+// byHand is the command that removes a package by hand.
+func (s *setup) byHand(name string) string {
+	return map[string]string{"apt": "apt remove ", "winget": "winget uninstall "}[s.source] + name
+}
+
+// removeAll is `RUNME setup remove --all` (F17): every component, the installed files and the registration in each
+// harness; a package that was on the machine before stays, and one that cannot be removed is named.
+func (s *setup) removeAll() cli.Answer {
+	var kept, left []string
+	var a cli.Answer
+	for _, p := range packages() {
+		c, ok := s.l.Components[p]
+		if !ok {
+			continue
+		}
+		if c.Before {
+			kept = append(kept, p)
+		}
+		if err := s.removePackage(p); err != nil {
+			left = append(left, p)
+			a = a.Warn("could not remove "+p+": "+err.Error(), s.byHand(p))
+		}
+	}
+	for _, h := range s.l.Harnesses {
+		if err := unregister(s.x, h); err != nil {
+			return cli.Fail("cannot remove SE from "+h+" ("+err.Error()+")", "RUNME setup remove --all")
+		}
+	}
+	if err := drop(s.x, &s.l, "se"); err != nil {
+		return cli.Fail("cannot remove the installation ("+err.Error()+")", "RUNME setup remove --all")
+	}
+	s.l.SE, s.l.Harnesses, s.l.TestedOn = "", nil, nil
+	if err := s.save(); err != nil {
+		return cli.Fail(err.Error(), "RUNME setup remove --all")
+	}
+	what := "removed every SE component"
+	if len(left) > 0 {
+		what += " but " + strings.Join(left, ", ")
+	}
+	lines := []string{what + "; left: RUNME and folders in use; your project files are unchanged"}
+	if len(kept) > 0 {
+		lines = append(lines, "kept: "+strings.Join(kept, ", ")+" (installed before SE)")
+	}
+	a.Result = strings.Join(lines, "\n")
+	return a
+}
+
+// Installed gives the SE release that is installed, or "" for none (C01).
+func Installed(x sio.IO) string {
+	l, _ := readLock(x)
+	return l.SE
+}
+
+// Verify gives what of the installation is not in force (C01 installed.verify, C25 use 3): the installed files
+// that differ from the lockfile, and each harness where the shell door is not registered. None with no
+// installation.
+func Verify(x sio.IO) []string {
+	l, err := readLock(x)
+	if err != nil {
+		return []string{"cannot read the lockfile (" + err.Error() + ")"}
+	}
+	if l.SE == "" {
+		return nil
+	}
+	var out []string
+	if d := differs(x, l); len(d) > 0 {
+		out = append(out, "installed SE differs from its lockfile ("+strings.Join(d, ", ")+")")
+	}
+	for _, h := range l.Harnesses {
+		if !registered(x, h) {
+			out = append(out, "the shell door is not registered in "+h)
+		}
+	}
+	return out
+}
+
+// differs gives the installed files that are missing or differ from the lockfile, sorted.
+func differs(x sio.IO, l lock) []string {
+	var out []string
+	for _, p := range slices.Sorted(maps.Keys(l.Files)) {
+		if b, err := x.Files.Read(x.Install + "/" + p); err != nil || sum(b) != l.Files[p] {
+			out = append(out, p)
+		}
+	}
+	return out
 }

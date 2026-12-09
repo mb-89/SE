@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -87,12 +88,27 @@ func (Real) Lines(b []byte) ([]string, error) { return sys(runtime.GOOS).lines(b
 
 // Install installs the package through apt (Linux, with sudo when SE does not run as root) or winget (Windows).
 func (r Real) Install(pkg string) error {
-	s := sys(runtime.GOOS)
-	m, _ := s.manager(pkg)
+	m, args := sys(runtime.GOOS).manager(pkg)
+	return r.manage(m, args)
+}
+
+// Remove removes the package through apt or winget.
+func (r Real) Remove(pkg string) error {
+	m, args := sys(runtime.GOOS).remover(pkg)
+	return r.manage(m, args)
+}
+
+// Packages is not built for the real door yet.
+func (Real) Packages() (map[string]string, error) {
+	return nil, fmt.Errorf("os.packages.list: %w", sio.ErrNotImplemented)
+}
+
+// manage runs a line of the package manager (apt with sudo when SE does not run as root).
+func (r Real) manage(m string, args []string) error {
 	if _, err := exec.LookPath(m); err != nil {
 		return noManager()
 	}
-	return s.install(pkg, func(m string, args []string) (sio.Result, error) {
+	return run(m, args, func(m string, args []string) (sio.Result, error) {
 		if m == "apt" && os.Geteuid() != 0 {
 			m, args = "sudo", append([]string{"-n", "apt"}, args...)
 		}

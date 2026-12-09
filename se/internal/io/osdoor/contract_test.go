@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	sio "se/internal/io"
 )
@@ -168,6 +169,42 @@ func TestFakePackages(t *testing.T) {
 		}
 	})
 }
+
+// Remove, the list of packages, a named version and the fake time of an operation (E1 needs them, C21, C43.u8).
+func TestFakePackageLife(t *testing.T) {
+	f := NewFake("linux")
+	f.Teach("apt", sio.Result{})
+	clk := &sleeper{}
+	f.Clock = clk
+	f.Takes["install vale"] = 130
+	err := f.Install("vale=3.10")
+	built(t, err)
+	if p, err := f.Packages(); err != nil || p["vale"] != "3.10" {
+		t.Fatalf("after install: %v %v", p, err)
+	}
+	if clk.slept != 130*time.Second {
+		t.Fatalf("the install took %v of the fake clock, want 130 s", clk.slept)
+	}
+	if err := f.Remove("vale"); err != nil {
+		t.Fatal(err)
+	}
+	if p, _ := f.Packages(); p["vale"] != "" {
+		t.Fatalf("after remove: %v", p)
+	}
+	f.Fail = []string{"remove git"}
+	f.Installed["git"] = "2.43"
+	if err := f.Remove("git"); err == nil || f.Installed["git"] != "2.43" {
+		t.Fatalf("a failing remove: %v %v", err, f.Installed)
+	}
+	f.FailOut["install uv"] = "\nE: Unable to locate package uv\nE: more\n"
+	if err := f.Install("uv"); err == nil || err.Error() != "E: Unable to locate package uv" {
+		t.Fatalf("the failing output: %v", err)
+	}
+}
+
+type sleeper struct{ slept time.Duration }
+
+func (s *sleeper) Sleep(d time.Duration) { s.slept += d }
 
 // What a test can tell the fake (C44 use 8).
 func TestFakeTold(t *testing.T) {
