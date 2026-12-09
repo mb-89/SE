@@ -16,6 +16,8 @@ default or the checked-out branch: "removed: branch <name>". A project tool's `r
   approve or make that change. `--check` is not stored yet. Worktree cleanup: no worktree list in sio.Git.
 - Not done: committing the retro report. F22.ve wants `refs/heads/main` unchanged after `se retro`, so a commit
   there breaks it; the report stays written, not committed.
+- No transcripts: the harness module's "no session log" is now a warning and the retro goes on (UC9 f1); F15.vh
+  runs `se retro` with no transcript.
 - F15.vh (overhaul part): the retro is an overhaul also when the op log since the last retro has a line with the
   detail `suite-only=<ids>`. E8 must add it to the refusal of `se push release` for a failed suite-only test
   (`.Log("suite-only=" + ids)`, land/ is not in this item's paths).

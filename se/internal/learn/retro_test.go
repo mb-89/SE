@@ -51,9 +51,10 @@ func TestRetroReadsEveryChatSinceTheLastRetro(t *testing.T) {
 		t.Fatal(err)
 	}
 	h := harness.NewFake(nil)
-	x := sio.IO{Files: tree, Git: g, Harness: h, Env: map[string]string{}}
+	x := sio.IO{Files: tree, Git: g, Harness: h, Env: map[string]string{}, Programs: programs.NewFake(), Clock: g.Clock}
 	h.Chats["old"] = []string{`{"type":"user","timestamp":"2026-11-30T10:00:00Z"}`}
-	if a := Retro(x, []string{"claude"}, 20, nil, cli.Term{}); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "no session log") {
+	if a := Retro(x, []string{"claude"}, 20, nil, cli.Term{}); a.Kind != cli.Done || !strings.Contains(a.Result, "\nread 0 chats") ||
+		!strings.Contains(a.Warnings[0].Cause, "no session log") { // UC9 f1: the retro names the missing log and works from the rest
 		t.Fatalf("only a chat before the last retro: %+v", a)
 	}
 	h.Chats["c1"] = []string{`{"type":"user","timestamp":"2026-12-08T10:00:00Z"}`}
@@ -62,8 +63,9 @@ func TestRetroReadsEveryChatSinceTheLastRetro(t *testing.T) {
 	if a.Kind != cli.Done || !strings.Contains(a.Result, "\nread 2 chats, 2 transcript entries since the last retro (2026-12-01") {
 		t.Fatalf("two chats since the last retro, no chat of the caller: %+v", a)
 	}
-	if len(a.Warnings) != 1 || !strings.Contains(a.Warnings[0].Cause, "the retro does not do these parts yet") ||
-		a.Warnings[0].Remedy != "do the parts you need by hand" {
+	if !slices.ContainsFunc(a.Warnings, func(n cli.Note) bool {
+		return strings.Contains(n.Cause, "the retro does not do these parts yet") && n.Remedy == "do the parts you need by hand"
+	}) {
 		t.Errorf("the rest of the retro: %+v", a.Warnings)
 	}
 }
