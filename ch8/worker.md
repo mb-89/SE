@@ -18,6 +18,7 @@ You build one item of SE in your own git worktree. The item brief below names it
 - Comments: simple technical English, short. No model names anywhere.
 
 ## Never
+- Download anything into a repository folder or the main checkout. Downloads (wheels, archives) go to a new empty folder under your scratch directory.
 - Change a case file, an event recording, a contract or a design (`se/tests/cases/`, `se/tests/events/`, `ch6/`). The landing refuses it.
 - Skip, weaken or special-case a test. Detect the test runner. Write outside your paths.
 - Start the next item. When your cases pass, you are done.
