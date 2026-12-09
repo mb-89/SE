@@ -17,6 +17,7 @@ import (
 	"se/internal/io/osdoor"
 	"se/internal/io/programs"
 	"se/internal/state"
+	"se/internal/testsel"
 )
 
 // releaseWorld is an SE project on main with commits but no tag, and a release branch at its first commit; the
@@ -286,5 +287,21 @@ func TestReleaseIgnoresTheChat(t *testing.T) {
 		if a.Kind != cli.Refusal || strings.Contains(out, "Push and tag?") || !strings.Contains(a.Note.Cause, "se-007 warning in x.rb") {
 			t.Fatalf("chat %q: %+v %q", set, a, out)
 		}
+	}
+}
+
+// C32 use 5 (F15, F25): a release stopped by failed suite-only tests logs them as suite-only=<ids>, which E9 reads
+// for the overhaul; other failed tests are not named there.
+func TestSuiteOnlyFailed(t *testing.T) {
+	o := testsel.Outcome{SuiteOnly: []string{"m/a.TestE2E", "m/a.TestBig"}}
+	o.Tests = []testsel.Result{{ID: "m/a.TestE2E", Result: "fail"}, {ID: "m/a.TestBig", Result: "fail"},
+		{ID: "m/b.TestB", Result: "fail"}, {ID: "m/c.TestC", Result: "pass"}}
+	a := refuseFailed(o)
+	if a.Kind != cli.Refusal || strings.Join(a.Details, " ") != "suite-only=m/a.TestE2E,m/a.TestBig" {
+		t.Fatalf("%+v", a)
+	}
+	o.SuiteOnly = nil
+	if a := refuseFailed(o); len(a.Details) != 0 {
+		t.Fatalf("%+v", a)
 	}
 }
