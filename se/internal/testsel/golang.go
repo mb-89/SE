@@ -31,11 +31,54 @@ func goListArgs() []string {
 	return []string{"list", "-deps", "-test", "-json=ImportPath,Dir,Standard,ForTest,Deps,GoFiles,TestGoFiles,XTestGoFiles", "./..."}
 }
 
+// inModule gives the go command's arguments run in the module folder dir (`go -C <dir>`; "." runs in the root).
+func inModule(dir string, args []string) []string {
+	if dir == "." {
+		return args
+	}
+	return append([]string{"-C", dir}, args...)
+}
+
+// goModules gives the folders of the Go modules of the repository: each folder with a go.mod, committed or changed,
+// but under vendor/ or testdata/ (Go reads no module there). None: the root, where go names the missing go.mod.
+func goModules(x sio.IO, s selection) []string {
+	files, _ := x.Git.Files("HEAD")
+	var dirs []string
+	for _, p := range slices.Concat(files, s.changed) {
+		if path.Base(p) != "go.mod" || slices.ContainsFunc(strings.Split(p, "/"), func(e string) bool { return e == "vendor" || e == "testdata" }) {
+			continue
+		}
+		if _, err := x.Files.Read(p); err == nil {
+			dirs = append(dirs, path.Dir(p))
+		}
+	}
+	slices.Sort(dirs)
+	if dirs = slices.Compact(dirs); len(dirs) == 0 {
+		return []string{"."}
+	}
+	return dirs
+}
+
 // goTests is the Go adapter (C19 standard: `go test` with `go list -deps`): a package's tests are affected when a
-// changed Go file is in a package its test binary builds from (go.mod or go.sum changed: every package). It runs
-// the affected packages with `go test -json` and keeps per test the hash of the files it builds from.
+// changed Go file is in a package its test binary builds from (the module's go.mod or go.sum changed: every
+// package of the module). It runs the affected packages of each module of the repository with `go test -json`, in
+// the module's folder, and keeps per test the hash of the files it builds from.
 func goTests(x sio.IO, s selection) (ran, error) {
-	r, err := x.Programs.Run("go", goListArgs(), "")
+	var out ran
+	for _, m := range goModules(x, s) {
+		r, err := goModuleTests(x, s, m)
+		if err != nil {
+			return ran{}, err
+		}
+		out.total += r.total
+		out.tests = append(out.tests, r.tests...)
+	}
+	return out, nil
+}
+
+// goModuleTests is goTests for the module in the folder m.
+func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
+	r, err := x.Programs.Run("go", inModule(m, goListArgs()), "")
 	if err != nil {
 		return ran{}, err
 	}
@@ -63,7 +106,10 @@ func goTests(x sio.IO, s selection) (ran, error) {
 			mains[under] = p
 		}
 	}
-	every := s.all || slices.ContainsFunc(s.changed, func(c string) bool { b := path.Base(c); return b == "go.mod" || b == "go.sum" })
+	every := s.all || slices.ContainsFunc(s.changed, func(c string) bool {
+		b := path.Base(c)
+		return (b == "go.mod" || b == "go.sum") && path.Dir(c) == m
+	})
 	var out ran
 	var run []string
 	names := map[string][]string{}
@@ -91,14 +137,14 @@ func goTests(x sio.IO, s selection) (ran, error) {
 			continue
 		}
 		run, names[ip] = append(run, ip), tests
-		if inputs[ip], err = goInputs(x, plain, dirs, deps); err != nil {
+		if inputs[ip], err = goInputs(x, m, plain, dirs, deps); err != nil {
 			return ran{}, err
 		}
 	}
 	if len(run) == 0 {
 		return out, nil
 	}
-	r, err = x.Programs.Run("go", append([]string{"test", "-json", "-count=1"}, run...), "")
+	r, err = x.Programs.Run("go", inModule(m, append([]string{"test", "-json", "-count=1"}, run...)), "")
 	if err != nil {
 		return ran{}, err
 	}
@@ -154,9 +200,9 @@ func isTestName(n string) bool {
 }
 
 // goInputs is the hash of the files a test binary builds from: the Go files of the module's packages deps, the
-// test files of the package under test (the first), go.mod and go.sum.
-func goInputs(x sio.IO, plain map[string]goPackage, dirs map[string]string, deps []string) (string, error) {
-	files := []string{"go.mod", "go.sum"}
+// test files of the package under test (the first), and go.mod and go.sum of the module in the folder m.
+func goInputs(x sio.IO, m string, plain map[string]goPackage, dirs map[string]string, deps []string) (string, error) {
+	files := []string{path.Join(m, "go.mod"), path.Join(m, "go.sum")}
 	for i, d := range deps {
 		names := plain[d].GoFiles
 		if i == 0 {
