@@ -3,6 +3,9 @@
 The person, 9 Dec 2026, after showing the LUNA cockpit (snapshot of 9 Dec, 14:20). Not decided in detail yet; this
 records the direction so the chapter 7 and 8 rework can follow it. It comes from a flow that worked well on LUNA.
 
+What carries over is the flow, not LUNA's formats: the cards, the design input page and the output report are
+to be built better, in Markdown rendered with obs.
+
 ## The flow
 
 1. **The plan, at the start of chapter 8.** The architecture (chapter 6) is cut into work packages. Each package is
