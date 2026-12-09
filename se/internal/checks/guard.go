@@ -106,7 +106,7 @@ func writeTools() map[string]string {
 // foreign project, and with no repository, the guard does not fire: it allows every call and writes nothing (C13;
 // UC6, Q3).
 func Guard(x sio.IO, ev sio.Event) cli.Answer {
-	if state.Mode(x.Files) != "SE" {
+	if state.Mode(x) != "SE" {
 		return cli.Result("")
 	}
 	var in map[string]any

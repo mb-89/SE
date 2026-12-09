@@ -649,3 +649,22 @@
 - Next worker: `se new <name>` with no Git identity fails as "cannot commit in demo (Author identity unknown; remedy:
   ..." (the git message's first line is cut; the closing parenthesis is lost). The checkpoint's ownerOf now names
   "no step" for a person's file in a code folder; C02 has no case for that text.
+
+## fix-O (CR-9 review findings 1, 3 and 4: no repository is foreign, the se new remedy, silent unhandled hooks)
+- Built: `state.Mode(x sio.IO)` is "SE" only in a Git repository with se.toml at its root (C13 error 1): a folder
+  with se.toml and no repository is foreign, so the guard does not fire there and SE writes no file (no op log).
+  `state.InRepo` (git Branch is not ErrNoRepo) replaces the three copies of that test. `state.Foreign(x, cause,
+  instead)` is the refusal of every SE writer outside an SE project, and `state.NewRemedy` its se new: "se new makes
+  this repository an SE project" in a foreign repository, "se new <name> starts an SE project" with no repository
+  (checkpoint, step done, land, release, house-rules, decide, correct, raid, bench, config and /se-config set and
+  reset). Outside an SE project a hook event SE does not handle (PreCompact, UserPromptSubmit, a typed command
+  that is not /se-config) answers exit 0 with no output; in an SE project it still answers "not implemented".
+- Choices: learn.Bench and learn.Raid take the remedy as a string ("" in an SE project) in place of the bool: learn
+  cannot import state. Mode reads se.toml first and asks git only when it is there, so a foreign call spawns no git.
+  checks.ReportFinding (an api call) keeps its plain error "foreign project: SE keeps no findings here" (no remedy
+  in an api error). Package tests that build an SE project in memory now give it a Git repository.
+- Package tests (red before): app TestNoRepositoryIsForeign, TestForeignWritersNameSeNew, TestForeignUnhandledHooks;
+  checks TestGuardForeign also with se.toml and no repository; cmd/se TestSubfolder (SE_REAL=1) with that folder.
+- Counts (pass/fail/skip): memory 188/0/3 -> 188/0/3 (3 real-only); real 191/0/0 -> 191/0/0. Same ids.
+- Next worker: no case runs with no repository or sends a refused-in-SE line in a foreign project (review finding 5,
+  second half; waits for the gate). Finding 2 (which repository decides the mode of a target) is open.

@@ -32,10 +32,13 @@ func TestSubfolder(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(top, "se.toml"), []byte("format = \"settings/1\"\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	other := t.TempDir()
-	for dir, want := range map[string]string{top: "SE", sub: "SE", other: "foreign"} {
+	other, marked := t.TempDir(), t.TempDir() // marked: se.toml in no repository is foreign (C13 error 1)
+	if err := os.WriteFile(filepath.Join(marked, "se.toml"), []byte("format = \"settings/1\"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for dir, want := range map[string]string{top: "SE", sub: "SE", other: "foreign", marked: "foreign"} {
 		x := modules(other, nil).At(dir)
-		if m := state.Mode(x.Files); m != want {
+		if m := state.Mode(x); m != want {
 			t.Errorf("%s: %s", dir, m)
 		}
 		if want == "SE" {

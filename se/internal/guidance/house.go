@@ -19,8 +19,8 @@ const (
 // code and the history are the agent's work; SE adds its line, after the person confirms. Only in an SE project:
 // in a foreign project the house rules are the project's own (C13, F13).
 func HouseRules(x sio.IO, t cli.Term) cli.Answer {
-	if state.Mode(x.Files) != "SE" {
-		return cli.Refuse("foreign project: SE writes no house rules here", "keep the project's own AGENTS.md; se new <name> starts an SE project")
+	if state.Mode(x) != "SE" {
+		return state.Foreign(x, "SE writes no house rules here", "keep the project's own AGENTS.md")
 	}
 	old, err := x.Files.Read(agentsPath)
 	if err != nil && !errors.Is(err, sio.ErrNotFound) {

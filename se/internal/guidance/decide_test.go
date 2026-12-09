@@ -39,7 +39,7 @@ func decideIn(t *testing.T, se bool, args ...string) (cli.Answer, *files.Fake) {
 	if se {
 		_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\n"))
 	}
-	x := sio.IO{Files: tree, Clock: clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC))}
+	x := sio.IO{Files: tree, Git: repo(tree), Clock: clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC))}
 	return Decide(x, args), tree
 }
 

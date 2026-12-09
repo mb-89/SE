@@ -7,8 +7,16 @@ import (
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/files"
+	"se/internal/io/git"
 	"se/internal/io/harness"
 )
+
+// repo is a Git repository in memory over the tree: SE's mode needs one (C13).
+func repo(tree *files.Fake) *git.Fake {
+	g := git.NewFake(tree)
+	g.Init("main")
+	return g
+}
 
 // seProject is an SE project in memory, with the files seeded.
 func seProject(t *testing.T, seed map[string]string) (sio.IO, *files.Fake) {
@@ -18,7 +26,7 @@ func seProject(t *testing.T, seed map[string]string) (sio.IO, *files.Fake) {
 	for p, s := range seed {
 		_ = tree.Seed(p, []byte(s))
 	}
-	return sio.IO{Files: tree, Harness: harness.NewFake(nil), Env: map[string]string{}}, tree
+	return sio.IO{Files: tree, Git: repo(tree), Harness: harness.NewFake(nil), Env: map[string]string{}}, tree
 }
 
 // C08: ids count up from the highest; the same words again (case, blanks, stop) are kept once; other keys stay.

@@ -68,7 +68,7 @@ func StepContext(x sio.IO, step string) (Context, error) {
 			c.Template = n.Name
 		}
 	}
-	if state.Mode(x.Files) == "SE" {
+	if state.Mode(x) == "SE" {
 		if err := load(x, step, loaded); err != nil {
 			return c, err
 		}

@@ -37,7 +37,7 @@ func ReadStatus(x sio.IO) (Status, error) {
 		return Status{}, err
 	}
 	st := Status{Model: model, Changed: map[string][]string{}, Inputs: map[string]string{}}
-	if Mode(x.Files) != "SE" {
+	if Mode(x) != "SE" {
 		st.next(map[string]bool{})
 		return st, nil
 	}

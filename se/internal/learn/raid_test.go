@@ -27,7 +27,7 @@ func project() (sio.IO, *files.Fake) {
 // release reads the high risks back (E8).
 func TestRaid(t *testing.T) {
 	x, tree := project()
-	add := func(args ...string) cli.Answer { return Raid(x, append([]string{"add"}, args...), true) }
+	add := func(args ...string) cli.Answer { return Raid(x, append([]string{"add"}, args...), "") }
 	if a := add("risk", "APM changes", "its manifest", "--p", "3", "--i=3", "--tripwire", "apm.yml | schema"); a.Result != "R1 added" {
 		t.Fatalf("%+v", a)
 	}
@@ -55,7 +55,7 @@ func TestRaid(t *testing.T) {
 	if err != nil || len(high) != 1 || high[0] != "R2 Big (P2 I5; tripwire: x)" {
 		t.Errorf("high risks: %q %v", high, err)
 	}
-	if a := Raid(x, []string{"add", "issue", "y"}, false); a.Kind != cli.Refusal {
+	if a := Raid(x, []string{"add", "issue", "y"}, "se new <name> starts an SE project"); a.Kind != cli.Refusal {
 		t.Errorf("foreign project: %+v", a)
 	}
 	_ = tree.Seed(raidPath, []byte("---\nformat: raid/2\n---\n"))
@@ -79,7 +79,7 @@ func TestBench(t *testing.T) {
 		{Name: "Vale", Limit: 1, Run: func(sio.IO) error { c.Advance(time.Second); return nil }},
 		{Name: "trace", Limit: 2},
 	}
-	a := Bench(x, nil, true, uses)
+	a := Bench(x, nil, "", uses)
 	if a.Kind != cli.Done || !strings.HasPrefix(a.Result,
 		"overhead per use (limit): hook 0.10 s (0.2), checkpoint 0.00 s (1), Vale 2.00 s (1), trace not built yet (2)\n") {
 		t.Fatalf("%+v", a)
@@ -94,13 +94,13 @@ func TestBench(t *testing.T) {
 	if n, _ := tree.Read(benchRepo + "/docs/retros/bench.txt"); string(n) != "1\n" {
 		t.Errorf("scratch commit: %q", n)
 	}
-	if a := Bench(x, nil, true, uses[1:2]); a.Kind != cli.Done || len(a.Warnings) != 0 {
+	if a := Bench(x, nil, "", uses[1:2]); a.Kind != cli.Done || len(a.Warnings) != 0 {
 		t.Errorf("second run: %+v", a)
 	}
-	if a := Bench(x, []string{"--agent"}, true, uses); a.Kind != cli.NotBuilt {
+	if a := Bench(x, []string{"--agent"}, "", uses); a.Kind != cli.NotBuilt {
 		t.Errorf("--agent: %+v", a)
 	}
-	if a := Bench(x, nil, false, uses); a.Kind != cli.Refusal {
+	if a := Bench(x, nil, "se new <name> starts an SE project", uses); a.Kind != cli.Refusal {
 		t.Errorf("foreign project: %+v", a)
 	}
 }
@@ -111,7 +111,7 @@ func TestRaidUnreadableIsRefusal(t *testing.T) {
 	x, tree := project()
 	hand := "# RAID\n\n| id | type | entry | probability | impact | tripwire | fallback | source |\n|---|---|---|---|---|---|---|---|\n"
 	_ = tree.Seed(raidPath, []byte(hand))
-	a := Raid(x, []string{"add", "issue", "x"}, true)
+	a := Raid(x, []string{"add", "issue", "x"}, "")
 	if a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, raidPath) || !strings.Contains(a.Note.Remedy, raidFormat) {
 		t.Fatalf("%+v", a)
 	}
@@ -128,8 +128,8 @@ func TestRaidUnreadableIsRefusal(t *testing.T) {
 // list of closed entries.
 func TestRaidClose(t *testing.T) {
 	x, tree := project()
-	add := func(args ...string) cli.Answer { return Raid(x, append([]string{"add"}, args...), true) }
-	closeR := func(args ...string) cli.Answer { return Raid(x, append([]string{"close"}, args...), true) }
+	add := func(args ...string) cli.Answer { return Raid(x, append([]string{"add"}, args...), "") }
+	closeR := func(args ...string) cli.Answer { return Raid(x, append([]string{"close"}, args...), "") }
 	if a := closeR("R1", "--reason", "x"); a.Kind != cli.Refusal {
 		t.Errorf("no register: %+v", a)
 	}

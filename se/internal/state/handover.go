@@ -30,7 +30,7 @@ func End(x sio.IO, ev sio.Event) cli.Answer {
 // handover marks no step done, and the open step's files stay uncommitted. In a foreign project it does nothing
 // (C13); on the default branch the note is written and stays uncommitted, with a warning (C02 error 4).
 func Handover(x sio.IO) cli.Answer {
-	if Mode(x.Files) != "SE" {
+	if Mode(x) != "SE" {
 		return cli.Result("")
 	}
 	st, err := ReadStatus(x)

@@ -1,12 +1,44 @@
 // Package state is E2 Session and state.
 package state
 
-import sio "se/internal/io"
+import (
+	"errors"
 
-// Mode is the project mode (C13): "SE" when the marker file se.toml is in the repository root, else "foreign".
-func Mode(f sio.Files) string {
-	if _, err := f.Read("se.toml"); err != nil {
+	"se/internal/cli"
+	sio "se/internal/io"
+	"se/internal/io/git"
+)
+
+// Mode is the project mode (C13): "SE" in a Git repository with the marker file se.toml in its root, else
+// "foreign". A folder in no Git repository is foreign, se.toml or not (C13 error 1).
+func Mode(x sio.IO) string {
+	if _, err := x.Files.Read("se.toml"); err != nil || !InRepo(x.Git) {
 		return "foreign"
 	}
 	return "SE"
+}
+
+// InRepo says whether the call is in a Git repository.
+func InRepo(g sio.Git) bool {
+	_, err := g.Branch()
+	return !errors.Is(err, git.ErrNoRepo)
+}
+
+// NewRemedy is the se new that makes the place of a call outside an SE project one (CR-9 K1 to K3): in a
+// repository se new with no name adds SE's missing files to it; with no repository se new <name> makes a new one.
+func NewRemedy(g sio.Git) string {
+	if InRepo(g) {
+		return "se new makes this repository an SE project"
+	}
+	return "se new <name> starts an SE project"
+}
+
+// Foreign is the refusal of an SE writer outside an SE project: "foreign project: <cause>", and as the remedy what
+// to do instead ("" for nothing) and the se new that makes the place an SE project.
+func Foreign(x sio.IO, cause, instead string) cli.Answer {
+	remedy := NewRemedy(x.Git)
+	if instead != "" {
+		remedy = instead + "; " + remedy
+	}
+	return cli.Refuse("foreign project: "+cause, remedy)
 }

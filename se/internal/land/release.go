@@ -32,8 +32,8 @@ func Release(x sio.IO, schema state.Schema, args []string, t cli.Term) cli.Answe
 	switch {
 	case len(args) > 0:
 		return cli.Refuse("se release takes no arguments", "se release")
-	case state.Mode(x.Files) != "SE":
-		return cli.Refuse("foreign project: SE does not release here", "tag with git; se new <name> starts an SE project")
+	case state.Mode(x) != "SE":
+		return state.Foreign(x, "SE does not release here", "tag with git")
 	}
 	main, remote, err := x.Git.DefaultBranch()
 	if err != nil {

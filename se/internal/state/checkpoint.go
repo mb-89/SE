@@ -22,8 +22,8 @@ func Checkpoint(x sio.IO, args []string) cli.Answer {
 	if len(args) != 2 || args[0] != "--step" {
 		return cli.Refuse("se checkpoint takes --step <id>", "se checkpoint --step <id>")
 	}
-	if Mode(x.Files) != "SE" {
-		return cli.Refuse("foreign project: SE does not commit here", "commit with git; se new <name> starts an SE project")
+	if Mode(x) != "SE" {
+		return Foreign(x, "SE does not commit here", "commit with git")
 	}
 	if cause, fix, ok := onDefault(x.Git); ok {
 		return cli.Refuse(cause, fix+", then se checkpoint --step "+args[1])
@@ -149,8 +149,8 @@ func StepCmd(x sio.IO, args []string) cli.Answer {
 		return cli.Refuse("se step takes done <id> --reason <why>", `se step done <id> --reason "<why>"`)
 	}
 	id := args[1]
-	if Mode(x.Files) != "SE" {
-		return cli.Refuse("foreign project: SE does not commit here", "commit with git; se new <name> starts an SE project")
+	if Mode(x) != "SE" {
+		return Foreign(x, "SE does not commit here", "commit with git")
 	}
 	if cause, fix, ok := onDefault(x.Git); ok {
 		return cli.Refuse(cause, fix+", then se step done "+id+" --reason <why>")

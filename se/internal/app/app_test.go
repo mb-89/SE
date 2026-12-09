@@ -551,3 +551,118 @@ func TestRegistryReadsAnyTOML(t *testing.T) {
 		t.Errorf("skipped %q", skipped)
 	}
 }
+
+// places are the four places a call can be made in: an SE project, a foreign repository, and a folder with no
+// repository, with and without se.toml. Nothing is committed in the folders with no repository.
+func places(t *testing.T) map[string]func() (sio.IO, *files.Fake) {
+	t.Helper()
+	noRepo := func(marker bool) func() (sio.IO, *files.Fake) {
+		return func() (sio.IO, *files.Fake) {
+			tree := files.NewFake(files.Rules{Owners: files.Default()})
+			if marker {
+				_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\n"))
+			}
+			return sio.IO{Files: tree, Git: git.NewFake(tree), Harness: harness.NewFake(nil), Programs: programs.NewFake(),
+				Clock: clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)), Env: map[string]string{}}, tree
+		}
+	}
+	return map[string]func() (sio.IO, *files.Fake){
+		"SE project":                  func() (sio.IO, *files.Fake) { return world(t, true) },
+		"foreign repository":          func() (sio.IO, *files.Fake) { return world(t, false) },
+		"no repository":               noRepo(false),
+		"no repository, with se.toml": noRepo(true),
+	}
+}
+
+// Finding 1 of the CR-9 review (C13 error 1, C29 use 9, CR-9 K1): the mode is SE only in a Git repository with
+// se.toml at its root. With no repository, se.toml or not, and in a foreign repository, the guard does not fire: a
+// call an SE project refuses is allowed with no output, and SE writes no file.
+func TestNoRepositoryIsForeign(t *testing.T) {
+	for name, make := range places(t) {
+		x, tree := make()
+		if _, out, _ := run(x, "", "mode"); (out == "SE\n") != (name == "SE project") {
+			t.Errorf("%s: se mode %q", name, out)
+		}
+		before := tree.Snapshot()
+		for _, line := range []string{"echo x > /etc/x", "git push --no-verify"} {
+			ev := `{"session_id": "c1", "hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": {"command": "` + line + `"}}`
+			code, out, errs := run(x, ev, "hook", "PreToolUse")
+			switch {
+			case name == "SE project" && code != 2:
+				t.Errorf("%s, %s: not refused: %d %q %q", name, line, code, out, errs)
+			case name != "SE project" && (code != 0 || out != "" || errs != ""):
+				t.Errorf("%s, %s: %d %q %q", name, line, code, out, errs)
+			}
+		}
+		if after := tree.Snapshot(); name != "SE project" && !maps.EqualFunc(before, after, bytes.Equal) {
+			t.Errorf("%s: SE wrote files: %v", name, slices.Sorted(maps.Keys(after)))
+		}
+	}
+}
+
+// Finding 3 of the CR-9 review (CR-9 K1 to K3, C43): in a foreign repository SE's writers refuse and name se new
+// with no name, which makes this repository an SE project; with no repository they name se new <name>.
+func TestForeignWritersNameSeNew(t *testing.T) {
+	calls := [][]string{
+		{"checkpoint", "--step", "kickoff"},
+		{"step", "done", "kickoff", "--reason", "squashed"},
+		{"land"},
+		{"release"},
+		{"house-rules"},
+		{"decide", "Store", "--option", "a", "--option", "b"},
+		{"correct", "no tabs"},
+		{"raid", "add", "risk", "late", "--p", "1", "--i", "1"},
+		{"bench"},
+		{"config", "set", "rule.all.on", "false"},
+		{"config", "reset", "rule.all.on"},
+	}
+	typed := []string{"set rule.all.on false", "reset rule.all.on"}
+	for name, want := range map[string]string{
+		"foreign repository":          "se new makes this repository an SE project",
+		"no repository":               "se new <name> starts an SE project",
+		"no repository, with se.toml": "se new <name> starts an SE project",
+	} {
+		x, tree := places(t)[name]()
+		before := tree.Snapshot()
+		check := func(what string, code int, errs string) {
+			if code != 2 || !strings.HasPrefix(errs, "se: refused: foreign project: ") || !strings.Contains(errs, "; remedy: ") ||
+				!strings.HasSuffix(errs, want+"\n") {
+				t.Errorf("%s, %s: %d %q", name, what, code, errs)
+			}
+		}
+		for _, args := range calls {
+			code, _, errs := run(x, "", args...)
+			check("se "+strings.Join(args, " "), code, errs)
+		}
+		for _, args := range typed {
+			ev := `{"session_id": "c1", "hook_event_name": "UserPromptExpansion", "command_name": "se-config", "command_args": "` + args + `"}`
+			code, _, errs := run(x, ev, "hook", "UserPromptExpansion")
+			check("/se-config "+args, code, errs)
+		}
+		if after := tree.Snapshot(); !maps.EqualFunc(before, after, bytes.Equal) {
+			t.Errorf("%s: SE wrote files: %v", name, slices.Sorted(maps.Keys(after)))
+		}
+	}
+}
+
+// Finding 4 of the CR-9 review (UC6, Story 4, CR-9 K1): outside an SE project a hook event SE does not handle (a
+// compaction, a prompt, a typed command that is not /se-config) answers exit 0 with no output, and SE writes no file.
+func TestForeignUnhandledHooks(t *testing.T) {
+	events := map[string]string{
+		"PreCompact":          `{"session_id": "c1", "hook_event_name": "PreCompact", "trigger": "manual"}`,
+		"UserPromptSubmit":    `{"session_id": "c1", "hook_event_name": "UserPromptSubmit", "prompt": "hello"}`,
+		"UserPromptExpansion": `{"session_id": "c1", "hook_event_name": "UserPromptExpansion", "command_name": "review", "command_args": ""}`,
+	}
+	for _, name := range []string{"foreign repository", "no repository", "no repository, with se.toml"} {
+		x, tree := places(t)[name]()
+		before := tree.Snapshot()
+		for hook, ev := range events {
+			if code, out, errs := run(x, ev, "hook", hook); code != 0 || out != "" || errs != "" {
+				t.Errorf("%s, %s: %d %q %q", name, hook, code, out, errs)
+			}
+		}
+		if after := tree.Snapshot(); !maps.EqualFunc(before, after, bytes.Equal) {
+			t.Errorf("%s: SE wrote files: %v", name, slices.Sorted(maps.Keys(after)))
+		}
+	}
+}

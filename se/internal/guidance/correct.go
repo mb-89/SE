@@ -25,8 +25,8 @@ type correction struct{ id, words, check string }
 func Correct(x sio.IO, args []string) cli.Answer {
 	words := strings.Join(strings.Fields(strings.Join(args, " ")), " ")
 	switch {
-	case state.Mode(x.Files) != "SE":
-		return cli.Refuse("foreign project: SE keeps no corrections here", "se new <name> starts an SE project")
+	case state.Mode(x) != "SE":
+		return state.Foreign(x, "SE keeps no corrections here", "")
 	case words == "":
 		return cli.Refuse("a correction needs the person's words", `se correct "<words>"`)
 	}
