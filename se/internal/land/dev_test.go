@@ -76,18 +76,47 @@ func TestPushDevProse(t *testing.T) {
 	}
 }
 
-// Finding 1 of the wave 1 review: a tracked change that is not committed is refused before any checkout, and it
-// stays as it was.
-func TestDirtyTreeRefused(t *testing.T) {
+// C18 use 4 (CR-11 K4, finding 3 of the round 2 review): with uncommitted changes the committed state is checked and
+// pushed; the answer names the files that stay uncommitted, and they stay as they were. A change that would give an
+// error finding takes no part.
+func TestPushDevUncommitted(t *testing.T) {
 	x, tree, g := world(t)
+	_ = tree.Seed("ch6/contracts.json", []byte(`{"contracts": {}}`+"\n"))
+	if _, err := g.CommitAll("contracts", false); err != nil {
+		t.Fatal(err)
+	}
 	_ = tree.Seed("a.md", []byte("changed\n"))
-	before, _ := g.Log("main")
+	_ = tree.Seed("ch6/contracts.json", []byte(noUsers))
 	a := PushDev(x, schema())
-	if a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "a.md") || !strings.Contains(a.Note.Cause, "1 file has uncommitted changes") {
+	if a.Kind != cli.Done || !strings.HasPrefix(a.Result, "pushed ") ||
+		!strings.HasSuffix(a.Result, "; no remote: the merge stays local; 2 files stay uncommitted: a.md, ch6/contracts.json") {
 		t.Fatalf("got %+v", a)
 	}
 	if b, err := g.Branch(); err != nil || b != "work" {
 		t.Fatalf("branch %q %v", b, err)
+	}
+	if got, _ := g.Show("main", "a.md"); string(got) != "a\n" {
+		t.Fatalf("main holds a.md %q", got)
+	}
+	if got, _ := tree.Read("a.md"); string(got) != "changed\n" {
+		t.Fatalf("a.md is %q", got)
+	}
+	if got, _ := tree.Read("ch6/contracts.json"); string(got) != noUsers {
+		t.Fatalf("contracts.json is %q", got)
+	}
+}
+
+// A refused push with uncommitted changes gives them back as they were.
+func TestPushDevUncommittedRefused(t *testing.T) {
+	x, tree, g := world(t)
+	_ = tree.Seed("ch6/contracts.json", []byte(noUsers))
+	if _, err := g.CommitAll("contracts", false); err != nil {
+		t.Fatal(err)
+	}
+	_ = tree.Seed("a.md", []byte("changed\n"))
+	before, _ := g.Log("main")
+	if a := PushDev(x, schema()); a.Kind != cli.Refusal || strings.Contains(a.Note.Cause, "uncommitted") {
+		t.Fatalf("got %+v", a)
 	}
 	if after, _ := g.Log("main"); after[0].ID != before[0].ID {
 		t.Fatal("main moved")
@@ -171,5 +200,46 @@ func TestCriticalFindingAnywhereBlocks(t *testing.T) {
 	}
 	if after, _ := g.Log("main"); after[0].ID != before[0].ID {
 		t.Fatal("main moved")
+	}
+}
+
+// C18 error 1 (K7.4): the work branch is behind the dev branch: the push merges locally and checks the merged tree,
+// which holds both sides.
+func TestPushDevBehind(t *testing.T) {
+	x, tree, g := world(t)
+	_ = g.Checkout("main")
+	_ = tree.Seed("c.md", []byte("c\n"))
+	if _, err := g.Commit("c on main", nil, []string{"c.md"}); err != nil {
+		t.Fatal(err)
+	}
+	_ = g.Checkout("work")
+	if a := PushDev(x, schema()); a.Kind != cli.Done || !strings.HasPrefix(a.Result, "pushed ") {
+		t.Fatalf("got %+v", a)
+	}
+	for _, p := range []string{"c.md", "notes/a.md"} {
+		if _, err := g.Show("main", p); err != nil {
+			t.Fatalf("%s not on main: %v", p, err)
+		}
+	}
+}
+
+// C18 error 3 (C43): the remote refuses the push: the merge stands and the answer says it was not pushed, never
+// "pushed".
+func TestPushDevRemoteRefuses(t *testing.T) {
+	x, _, g := world(t)
+	g.InitBare("/far").Refuse("denied by policy")
+	if err := g.AddRemote("origin", "/far"); err != nil {
+		t.Fatal(err)
+	}
+	a := PushDev(x, schema())
+	head, _ := g.Log("main")
+	id := head[0].ID[:6]
+	if a.Kind != cli.Done || strings.Contains(a.Result, "pushed") || !strings.HasPrefix(a.Result, "merged "+id+" into main: checks 0 error") ||
+		len(a.Warnings) != 1 || !strings.HasPrefix(a.Warnings[0].Cause, "merged "+id+" into main; not pushed: ") ||
+		!strings.Contains(a.Warnings[0].Cause, "denied by policy") {
+		t.Fatalf("got %+v", a)
+	}
+	if !strings.Contains(head[0].Message, "push work to dev") {
+		t.Fatalf("the merge does not stand: %+v", head[0])
 	}
 }
