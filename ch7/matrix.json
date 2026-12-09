@@ -51,9 +51,7 @@
    "gaps": [],
    "needs_test": false,
    "tests": [],
-   "todo": [
-    "C20.e4"
-   ]
+   "todo": []
   },
   "C4": {
    "text": "When the next piece of work lies in another part of the project, the integrator shall start a fresh worker for it.",
@@ -109,11 +107,7 @@
    "tests": [
     "C6.v"
    ],
-   "todo": [
-    "C40.u2",
-    "E10.b7",
-    "E7.a1"
-   ]
+   "todo": []
   },
   "C7": {
    "text": "SE shall run every check that gates a push to the dev branch or the release branch on the local machine, before the push, and depend on no hosted CI.",
@@ -129,14 +123,11 @@
    "gaps": [],
    "needs_test": true,
    "tests": [
-    "C18.u1",
     "C7.v",
     "C7.vb",
     "C7.vc"
    ],
-   "todo": [
-    "E8.b4"
-   ]
+   "todo": []
   },
   "C8": {
    "text": "In an SE project, the code shall be split into modules, each behind a contract. Only I/O modules shall reach the outside world: files outside the module's own store, git, other programs, the network, the clock and models. Each module may declare a block list of the calls, imports, commands and hosts that only it may use; each I/O module shall declare one.",
@@ -188,14 +179,7 @@
    "tests": [
     "C9.v"
    ],
-   "todo": [
-    "E10.b1",
-    "E10.b2",
-    "E10.b3",
-    "E10.b5",
-    "E10.b6",
-    "E10.b7"
-   ]
+   "todo": []
   },
   "F1": {
    "text": "When a person runs the install line from the README with only Git present, SE shall:\n1. install every missing dependency\n2. start a session with the person's agent",
@@ -220,11 +204,10 @@
     "S1.r2",
     "S1.r2b",
     "UC1.f1",
-    "UC1.f1b"
+    "UC1.f1b",
+    "UC1.f1c"
    ],
-   "todo": [
-    "C21.u1"
-   ]
+   "todo": []
   },
   "F2": {
    "text": "When a session starts, SE shall identify itself as an SE agent and name where its documentation is.",
@@ -242,7 +225,6 @@
    "gaps": [],
    "needs_test": true,
    "tests": [
-    "C24.u2",
     "S2.r1",
     "S2.r1b",
     "S3.r1"
@@ -268,15 +250,16 @@
     "F3.vb",
     "F3.vc",
     "F3.vd",
+    "F3.ve",
     "S1.r3",
     "S1.r3b",
     "S1.r3c",
     "S1.r3d",
-    "S1.r3e"
+    "S1.r3e",
+    "S1.r3f",
+    "S1.r3g"
    ],
-   "todo": [
-    "C21.u2"
-   ]
+   "todo": []
   },
   "F4": {
    "text": "When a person describes a new problem, SE shall create a Git repository for the project.",
@@ -294,9 +277,9 @@
    "gaps": [],
    "needs_test": true,
    "tests": [
-    "E2.b14",
     "S2.r2",
-    "S2.r2c"
+    "S2.r2c",
+    "S2.r2d"
    ],
    "todo": []
   },
@@ -316,16 +299,9 @@
    "gaps": [],
    "needs_test": true,
    "tests": [
-    "C02.u2",
-    "C02.u3",
-    "C02.u4",
-    "C26.e1",
-    "C26.u1",
-    "E2.a1",
-    "E2.b13",
-    "E2.b6",
     "F5.vb",
     "F5.vc",
+    "F5.vd",
     "S2.r5",
     "S2.r5b"
    ],
@@ -347,10 +323,6 @@
    "gaps": [],
    "needs_test": true,
    "tests": [
-    "C25.e1",
-    "C25.u1",
-    "E2.b1",
-    "E2.b3",
     "F6.vb",
     "F6.vc",
     "S3.r1"
@@ -375,13 +347,6 @@
    "gaps": [],
    "needs_test": true,
    "tests": [
-    "C03.e1",
-    "C03.u1",
-    "C24.e1",
-    "C24.u1",
-    "C42.e2",
-    "E2.b2",
-    "E9.b6",
     "F7.vb",
     "F7.vc",
     "F7.vd",
@@ -417,11 +382,6 @@
     "Test": "one test per item of F8"
    },
    "tests": [
-    "C08.u1",
-    "C15.u1",
-    "C27.u2",
-    "C27.u3",
-    "C27.u4",
     "F8.vb",
     "F8.vc",
     "S2.r2b",
@@ -454,9 +414,7 @@
     "S2.r4",
     "S2.r4b"
    ],
-   "todo": [
-    "C27.u1"
-   ]
+   "todo": []
   },
   "F10": {
    "text": "While work goes on in an SE project, SE shall run its monitors in the background, without agent turns of their own, and report each finding to the agent within 1 minute*, with:\n- its severity: info, warning, error, or critical when SE's own machinery is not in force\n- the action it belongs to\n- a remedy\nSE's own machinery is not in force when the installed SE differs from its lockfile, its guard of the agent's shell calls is not registered or does not answer, or a module's block list is missing or cannot be read. SE checks this at each session start and reports a critical finding first. Any other failure of SE is a warning.",
@@ -481,21 +439,17 @@
     "Inspection": "the transcript shows no agent turns from the monitors"
    },
    "tests": [
-    "C29.a1",
-    "C29.u6",
-    "C43.u4",
     "F10.v",
     "F10.vb",
     "F10.vc",
     "F10.vd",
     "F10.ve",
     "F10.vf",
+    "F10.vg",
+    "F10.vh",
     "S2.r3b"
    ],
-   "todo": [
-    "C25.u2",
-    "E2.b15"
-   ]
+   "todo": []
   },
   "F11": {
    "text": "When a person types a settings command in the chat, SE shall:\n- change the setting at once, for this chat only, or for the project when the person names it\n- keep a chat setting for the rest of that chat, also after a compaction, a resume or a restart of its machine\n- record who changed it, when and why: in the operation log, and for a project change also in the project's repository",
@@ -514,14 +468,6 @@
    "gaps": [],
    "needs_test": true,
    "tests": [
-    "C04.e6",
-    "C04.u1",
-    "C33.e3",
-    "C33.u1",
-    "C33.u2",
-    "C39.u1",
-    "E2.b7",
-    "E6.b10",
     "F11.vb",
     "S3.1.r1",
     "S3.1.r1b",
@@ -529,9 +475,7 @@
     "S3.1.r2",
     "S3.1.r4"
    ],
-   "todo": [
-    "C04.e7"
-   ]
+   "todo": []
   },
   "F12": {
    "text": "SE shall change a setting only on a person's settings command in the chat, never on an agent's request.",
@@ -552,23 +496,11 @@
    "gaps": [],
    "needs_test": true,
    "tests": [
-    "C04.a1",
-    "C04.a2",
-    "C04.e2",
-    "C04.e3",
-    "C04.e4",
-    "C28.u4",
-    "C29.u11",
-    "C33.e1",
-    "C33.u1",
-    "E2.b8",
-    "E2.b9",
-    "E6.b5",
-    "E6.b6",
     "F12.vb",
     "S3.1.r4",
     "S3.1.r4b",
-    "S3.1.r4c"
+    "S3.1.r4c",
+    "S3.1.r4d"
    ],
    "todo": []
   },
@@ -615,7 +547,6 @@
    "gaps": [],
    "needs_test": true,
    "tests": [
-    "C13.u2",
     "S4.r1b",
     "S4.r1c",
     "S4.r2b"
@@ -639,19 +570,19 @@
    "gaps": [],
    "needs_test": true,
    "tests": [
-    "C32.e2",
     "F15.v",
     "F15.vb",
     "F15.vc",
     "F15.vd",
     "F15.ve",
     "F15.vf",
+    "F15.vg",
+    "F15.vh",
     "S5.r1",
-    "S5.r3"
+    "S5.r3",
+    "S5.r3b"
    ],
-   "todo": [
-    "E8.b4"
-   ]
+   "todo": []
   },
   "F16": {
    "text": "When a person confirms a release that has no open warning, error or critical finding, SE shall push the release branch and tag the release on it.",
@@ -669,19 +600,14 @@
    "gaps": [],
    "needs_test": true,
    "tests": [
-    "C32.e1",
-    "C32.e2",
-    "E8.b8",
-    "E8.b9",
     "F16.vb",
     "S5.r1b",
     "S5.r1c",
     "S5.r2",
-    "S5.r3"
+    "S5.r3",
+    "S5.r3b"
    ],
-   "todo": [
-    "E8.b4"
-   ]
+   "todo": []
   },
   "F17": {
    "text": "When a person removes every component of SE through the RUNME script, SE shall remove everything it installed that no other program uses, and deregister itself from every harness.",
@@ -704,11 +630,10 @@
     "S6.r1",
     "S6.r1b",
     "S6.r1c",
-    "UC8.f1"
+    "UC8.f1",
+    "UC8.f1b"
    ],
-   "todo": [
-    "C21.u4"
-   ]
+   "todo": []
   },
   "F18": {
    "text": "SE shall record in each project the SE version the project runs on.",
@@ -728,9 +653,7 @@
    "gaps": [],
    "needs_test": false,
    "tests": [],
-   "todo": [
-    "C01.u1"
-   ]
+   "todo": []
   },
   "F19": {
    "text": "While delegated agents work, SE shall answer the person within 1 minute*.",
@@ -748,7 +671,6 @@
    "gaps": [],
    "needs_test": true,
    "tests": [
-    "C24.u3",
     "F19.v",
     "S3.r3c"
    ],
@@ -772,9 +694,7 @@
     "S7.r1",
     "S7.r1b"
    ],
-   "todo": [
-    "E9.b1"
-   ]
+   "todo": []
   },
   "F22": {
    "text": "After every 20* pushes to the dev branch (F26) in a repository, SE shall run a retro that:\n- reports, from the agents' logs and the findings, where the time went, which steps repeated, which release failures the impact check missed, and which rules were switched off\n- lists the RAID entries whose condition came true, running each condition that has code\n- removes leftover branches and pull requests of work that was pushed or dropped",
@@ -792,17 +712,13 @@
    "gaps": [],
    "needs_test": true,
    "tests": [
-    "C31.e1",
-    "C31.e2",
-    "C31.u1",
-    "E9.b2",
-    "E9.b6",
     "F22.vb",
     "F22.vc",
     "F22.vd",
     "F22.ve",
     "S7.r2",
     "S7.r2b",
+    "S7.r2c",
     "UC9.f1"
    ],
    "todo": []
@@ -821,12 +737,9 @@
    "gaps": [],
    "needs_test": true,
    "tests": [
-    "C31.u1",
     "S7.r2b"
    ],
-   "todo": [
-    "E9.b3"
-   ]
+   "todo": []
   },
   "F24": {
    "text": "When a person accepts a proposed tool, SE shall build it and run that step through it from then on.",
@@ -842,11 +755,9 @@
    "gaps": [],
    "needs_test": true,
    "tests": [
-    "C31.u2",
-    "E4.b5",
-    "E9.b4",
     "S7.r3",
-    "S7.r3b"
+    "S7.r3b",
+    "S7.r3c"
    ],
    "todo": []
   },
@@ -864,12 +775,12 @@
    "gaps": [],
    "needs_test": true,
    "tests": [
+    "F15.vh",
     "F25.vb",
-    "S7.r4"
+    "S7.r4",
+    "S7.r4b"
    ],
-   "todo": [
-    "E9.b5"
-   ]
+   "todo": []
   },
   "F26": {
    "text": "While an error or critical finding is open, SE shall refuse to push work to the dev branch: the project's default branch.",
@@ -888,19 +799,13 @@
    "needs_test": true,
    "tests": [
     "C18.e2",
-    "C18.u2",
-    "E6.b8",
-    "E8.b2",
-    "E8.b5",
     "F26.vb",
     "F26.vc",
     "F26.vd",
     "S2.r3c",
     "S2.r3d"
    ],
-   "todo": [
-    "E8.b4"
-   ]
+   "todo": []
   },
   "F27": {
    "text": "SE shall report an error finding for:\n- each test that a change is proven to affect and that has not passed since the change\n- each test that gives different results on unchanged inputs",
@@ -922,9 +827,7 @@
     "F27.vb",
     "F27.vc"
    ],
-   "todo": [
-    "E7.a3"
-   ]
+   "todo": []
   },
   "F28": {
    "text": "When an agent starts by hand a step that a tool replaces, SE shall, as the project's configuration sets for that step, either:\n- let it run, and warn with the tool's name; or\n- refuse it before it runs, naming the tool",
@@ -943,13 +846,11 @@
    "gaps": [],
    "needs_test": true,
    "tests": [
-    "C29.u1",
-    "C29.u10",
-    "C29.u5",
-    "E6.b9",
     "F28.vb",
+    "F28.vc",
     "S3.r5",
-    "S7.r3b"
+    "S7.r3b",
+    "S7.r3c"
    ],
    "todo": []
   },
@@ -969,19 +870,12 @@
    "gaps": [],
    "needs_test": true,
    "tests": [
-    "C19.e1",
-    "C19.u1",
-    "C29.u5",
-    "E6.b9",
-    "E7.b1",
     "F29.v",
     "F29.vb",
     "F29.vc",
     "F29.vd"
    ],
-   "todo": [
-    "C19.u3"
-   ]
+   "todo": []
   },
   "F30": {
    "text": "SE shall run open tests in the background only where the project's configuration allows it.",
@@ -1002,9 +896,7 @@
     "F30.v",
     "F30.vb"
    ],
-   "todo": [
-    "E7.a4"
-   ]
+   "todo": []
   },
   "F31": {
    "text": "SE shall trace each requirement in two branches:\n- design: each design element to the requirements it serves, and each region of code, build scripts included, to the design element it implements\n- tests: each test to the requirement it verifies\nIt shall report as a warning each region, design element or test that traces to nothing, and list for each requirement what serves only it.",
@@ -1027,10 +919,7 @@
     "F31.vd",
     "S2.r3e"
    ],
-   "todo": [
-    "C30.e1",
-    "C30.u1"
-   ]
+   "todo": []
   },
   "F32": {
    "text": "SE shall check each prose output against these rules, by a tool where a tool can decide, and by one review agent that reads all prose outputs together at the end of the implementation step, and report each break at the severity set for that rule (default: warning):\n- bottom line up front: the most important first, details after\n- each fact is written once; what SE does not own is referenced, not restated\n- simple technical English after ASD-STE100: short sentences, short paragraphs, common words, for engineers whose first language is not English\n- lists, tables and diagrams wherever they fit\n- written for a named reader, with only what that reader can act on or use\n- no inside baseball\n- a reference says only \"For details, see X\", without foreshadowing",
@@ -1049,9 +938,7 @@
     "F32.v",
     "F32.vb"
    ],
-   "todo": [
-    "E6.b7"
-   ]
+   "todo": []
   },
   "F33": {
    "text": "When a tool of SE gets input that it can correct without doubt, SE shall correct it, go on, and report the correction with its next answer.",
@@ -1067,7 +954,6 @@
    "gaps": [],
    "needs_test": true,
    "tests": [
-    "E4.b3",
     "F33.v",
     "F33.vb",
     "UC5.f1"
@@ -1088,14 +974,10 @@
    "gaps": [],
    "needs_test": true,
    "tests": [
-    "C28.u2",
-    "E4.b1",
     "F34.v",
     "F34.vb"
    ],
-   "todo": [
-    "C16.u1"
-   ]
+   "todo": []
   },
   "F35": {
    "text": "SE shall give every setting a default, and use a chat setting over a project setting over the default, each as it is on disk at the time of the read. Settings are: guidance, tools and rules, each switched on or off; the level of each monitor's finding; values such as counts and budgets.",
@@ -1113,10 +995,6 @@
    "gaps": [],
    "needs_test": true,
    "tests": [
-    "C04.e5",
-    "C04.u1",
-    "C04.u2",
-    "C04.u3",
     "F35.v",
     "F35.vb",
     "F35.vc",
@@ -1140,10 +1018,6 @@
    "gaps": [],
    "needs_test": true,
    "tests": [
-    "C04.u3",
-    "C33.u3",
-    "C33.u4",
-    "E2.b11",
     "S3.1.r2",
     "S3.1.r3"
    ],
@@ -1171,8 +1045,6 @@
     "Test": "recall of the suspect mark on a seeded set with a known answer (CR-1 #8: not 'exactly')"
    },
    "tests": [
-    "C34.u1",
-    "E2.b12",
     "S3.2.r1",
     "S3.2.r1b",
     "S3.2.r2",
@@ -1184,13 +1056,7 @@
     "UC11.f2",
     "UC11.v2"
    ],
-   "todo": [
-    "C34.e1",
-    "C34.e2",
-    "C34.u2",
-    "C34.u3",
-    "C35.u1"
-   ]
+   "todo": []
   },
   "F38": {
    "text": "SE shall report as an error each use of an entry of a module's block list outside that module.",
@@ -1213,10 +1079,7 @@
     "F38.v",
     "F38.vb"
    ],
-   "todo": [
-    "E10.b8",
-    "E6.b13"
-   ]
+   "todo": []
   },
   "F39": {
    "text": "SE shall report as an error:\n- each contract use or error that has no case in the contract's suite\n- each fake whose suite has not passed against the real module since the module or its contract last changed",
@@ -1238,9 +1101,7 @@
     "F39.v",
     "F39.vb"
    ],
-   "todo": [
-    "E10.b4"
-   ]
+   "todo": []
   },
   "F40": {
    "text": "When SE starts on an operating system that its installed release was not tested on, SE shall, in the background and without agent turns:\n- run the tests of its parts that depend on the operating system\n- report the result as a finding: info when they pass, a warning naming each failed test when they do not\nIt shall stop no work. Each release shall list the operating systems its tests ran on.",
@@ -1270,7 +1131,11 @@
     "F40.vb",
     "F40.vc",
     "F40.vd",
-    "S1.r4"
+    "F40.ve",
+    "F40.vf",
+    "S1.r4",
+    "S1.r4b",
+    "S1.r4c"
    ],
    "todo": []
   },
@@ -1294,10 +1159,7 @@
     "S1.r2b",
     "S2.r2c"
    ],
-   "todo": [
-    "C23.e1",
-    "C23.u1"
-   ]
+   "todo": []
   },
   "IF2": {
    "text": "SE shall need on the machine only winget on Windows or the system package manager on Linux, and shall install every other dependency through a tool installed from there.",
@@ -1320,10 +1182,7 @@
     "IF2.vb",
     "S1.r2"
    ],
-   "todo": [
-    "C22.u1",
-    "E1.a1"
-   ]
+   "todo": []
   },
   "IF3": {
    "text": "SE shall write its documents as Obsidian-compatible Markdown with standard links, each resolving to an existing document.",
@@ -1368,9 +1227,7 @@
    "gaps": [],
    "needs_test": false,
    "tests": [],
-   "todo": [
-    "C31.u4"
-   ]
+   "todo": []
   },
   "Q2": {
    "text": "On the reference machine, SE shall:\n- finish the install line on a clean machine within 5 minutes*\n- answer \"what do we do next?\" within 30 seconds*\n- push a one-file change whose tests pass to the dev branch within 5 minutes* of the agent's request",
@@ -1395,9 +1252,7 @@
     "Q2.vb",
     "Q2.vc"
    ],
-   "todo": [
-    "E8.b4"
-   ]
+   "todo": []
   },
   "Q3": {
    "text": "SE shall change no file in a foreign project unless a person asks for the change.",
@@ -1416,11 +1271,6 @@
    "gaps": [],
    "needs_test": true,
    "tests": [
-    "C02.e2",
-    "C14.e1",
-    "E6.b2",
-    "E6.b3",
-    "E8.b7",
     "Q3.vb",
     "S4.r1",
     "S4.r1b",
@@ -1447,9 +1297,7 @@
     "Q4.vb",
     "S1.r2"
    ],
-   "todo": [
-    "C21.u1"
-   ]
+   "todo": []
   },
   "Q5": {
    "text": "When SE refuses or fails, SE shall name the cause and one action that resolves it.",
@@ -1468,30 +1316,17 @@
    "gaps": [],
    "needs_test": true,
    "tests": [
-    "C05.e1",
-    "C21.e2",
-    "C28.u1",
-    "C39.u2",
-    "C41.u2",
-    "C43.a1",
-    "C43.u2",
-    "C43.u3",
-    "C43.u4",
-    "C43.u5",
-    "C43.u6",
-    "E2.b16",
     "Q5.vb",
     "S3.1.r4b",
     "UC1.f1",
     "UC1.f1b",
+    "UC1.f1c",
     "UC2.f1",
     "UC5.f1",
-    "UC8.f1"
+    "UC8.f1",
+    "UC8.f1b"
    ],
-   "todo": [
-    "C43.e1",
-    "C43.u7"
-   ]
+   "todo": []
   },
   "Q6": {
    "text": "When SE moves to another version, SE shall bring every SE project to that version without manual migration.",
@@ -1528,10 +1363,7 @@
    "gaps": [],
    "needs_test": false,
    "tests": [],
-   "todo": [
-    "C21.e1",
-    "C22.e1"
-   ]
+   "todo": []
   },
   "Q8": {
    "text": "SE shall send project content only to the person's agent and to the project's own repository.",
@@ -1567,19 +1399,13 @@
    "gaps": [],
    "needs_test": true,
    "tests": [
-    "C04.u4",
-    "C17.u3",
     "C32.u1",
-    "E2.b10",
-    "E8.b10",
-    "E8.b9",
     "Q9.v",
     "S5.r1",
-    "S5.r1c"
+    "S5.r1c",
+    "S5.r3b"
    ],
-   "todo": [
-    "E8.b4"
-   ]
+   "todo": []
   },
   "Q10": {
    "text": "SE shall let a person remove a guardrail without changing any other guardrail or tool.",
@@ -1598,9 +1424,7 @@
    ],
    "gaps": [],
    "needs_test": false,
-   "tests": [
-    "E6.b12"
-   ],
+   "tests": [],
    "todo": []
   },
   "Q11": {
@@ -1619,9 +1443,7 @@
    "tests": [
     "Q11.v"
    ],
-   "todo": [
-    "E7.a2"
-   ]
+   "todo": []
   },
   "Q12": {
    "text": "SE shall install on Windows 11 and on the current Ubuntu LTS*.",
@@ -1643,9 +1465,7 @@
     "Q2.v",
     "S1.r2"
    ],
-   "todo": [
-    "C21.u1"
-   ]
+   "todo": []
   },
   "Q13": {
    "text": "SE shall be able to support another harness without a change to its guidance.",
@@ -1684,8 +1504,6 @@
    "gaps": [],
    "needs_test": false,
    "tests": [
-    "C06.e2",
-    "C06.u1",
     "S7.r1b"
    ],
    "todo": []
@@ -1706,12 +1524,10 @@
    "gaps": [],
    "needs_test": true,
    "tests": [
-    "C20.u1",
-    "Q15.v"
+    "Q15.v",
+    "Q15.vb"
    ],
-   "todo": [
-    "C21.u5"
-   ]
+   "todo": []
   },
   "Q16": {
    "text": "SE shall change nothing outside its own installation and the project's repository unless a person asks for it.",
@@ -1735,12 +1551,9 @@
     "Inspection": "a clean install changes no file outside both (file list before and after)"
    },
    "tests": [
-    "E6.b1",
     "Q16.v"
    ],
-   "todo": [
-    "C39.u4"
-   ]
+   "todo": []
   },
   "Q17": {
    "text": "SE shall consist of components that a person can add, remove or reorder without a change to any other component:\n- the setup command of the RUNME script installs, removes, lists, repairs and upgrades components; with every component removed, only the RUNME script and the folders in use remain\n- SE itself installs nothing; a remedy that needs an install names the setup command\n- when a removed component is missing for another, SE names both",
@@ -1759,17 +1572,15 @@
    "gaps": [],
    "needs_test": true,
    "tests": [
-    "E4.b4",
     "F10.vf",
     "Q17.vb",
     "Q17.vc",
+    "Q17.vd",
+    "Q17.ve",
     "S6.r1",
     "S6.r1b"
    ],
-   "todo": [
-    "C21.u3",
-    "C21.u4"
-   ]
+   "todo": []
   }
  },
  "wave0": {

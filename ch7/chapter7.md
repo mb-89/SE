@@ -1,29 +1,39 @@
-# Chapter 7 Tests: outputs and gate preparation (8 Dec 2026)
+# Chapter 7 Tests: outputs and gate preparation (second pass, 9 Dec 2026)
 
-Method: [method7.md](method7.md) (the board is the source). CR-3 and CR-4 ran through this chapter: [CR-3](../changes/CR-3.md), [CR-4](../changes/CR-4.md).
+Method: [method7.md](method7.md), reworked after the first gate 7 review ([gate7-first-pass.md](../gate-reviews/gate7-first-pass.md), the person's rules in [gate7-answers.md](../gate-reviews/gate7-answers.md)). Changes that ran through this chapter: [CR-11](../changes/CR-11.md), [CR-12](../changes/CR-12.md), [CR-13](../changes/CR-13.md) (the gaps the case writers and the look-back found), [CR-14](../changes/CR-14.md) (lean cases).
 
 ## Outputs
-- 7.1 Verification plan: [matrix.md](matrix.md) from `ch7/matrix.py --tests ch7/tests.json`. 67 requirements: 14 at element level, 36 at contract level, 17 at system level; 54 need a test.
-- 7.2 Tests and stand-ins: 277 cases in `se/tests/cases/` (63 files): 141 ready, 109 manual, 27 eval. Schema and modes: [se/tests/README.md](../se/tests/README.md). The stand-in `se` answers "not implemented" (exit 3). The fakes of E10 (files, git, programs, harness, clock), each with one contract suite that also runs against the real module (`SE_REAL=1`), all pass. Findings of the run: [7.2-findings.md](7.2-findings.md).
-- 7.3 Waves: [waves.md](waves.md) from `ch7/waves.py`. Ready cases per wave: 29, 28, 37, 38, 9; manual and eval cases are in wave 5 and run at the gate. Wave 0: [wave0.md](wave0.md).
-- 7.4 Red for the right reason: `cd se && SE_RED=1 go test ./tests/` and `SE_MODE=real SE_RED=1 go test ./tests/`: 141 of 141 red for the right reason in each mode, 0 wrong reason, 0 early pass. In memory: 0.01 s; real mode: 28 s.
+- 7.1 Verification plan: [matrix.md](matrix.md) from `python3 ch7/matrix.py --tests ch7/tests.json`. 68 requirements; 55 need a test, each has a ready or judged case; 2 findings (C9 and F7 name two methods; 7.1 step 2 says which part each checks).
+- 7.2 Tests and stand-ins: 197 cases in `se/tests/cases/` (27 files): 189 ready, 8 judged; no person, no `manual` status. Each case serves a story row, a use case path or a requirement's verification sentence (CR-14). Contract lines and design behaviours are checked by Go tests next to the code, written test-first in chapter 8; the I/O modules keep their fake-against-real suites (`SE_REAL=1 go test ./internal/io/...`). Claim check: `python3 ch7/claims.py`, 130 units, 0 gaps ([claims.md](claims.md)). Form check: `python3 ch7/lint.py`, 0 errors. "Want can fail": `SE_WRONG=1 go test ./tests/`, 0 cases whose wants cannot fail. Runner and want keys: [se/tests/README.md](../se/tests/README.md).
+- Look-back (7.2 step 7): three readers who did not write the cases, [lookback-1.md](lookback-1.md) (stories, use cases, verification), [lookback-2.md](lookback-2.md) (C01 to C22, E1 to E10), [lookback-3.md](lookback-3.md) (C23 to C44, I/O suites). 113 findings, 29 blocking. Findings on cases that CR-14 deleted are closed by it; the others were fixed (commits `450a6d7`, `0c94457`, `c65a5fc`) or are stated open below.
+- 7.3 Waves: [waves.md](waves.md) from `python3 ch7/waves.py`: wave 1 (walking skeleton) 30, wave 2 (stories and use cases) 64, wave 3 (requirements, judged) 103; wave 1 crosses every element; 0 findings. Wave 0: [wave0.md](wave0.md), the Claude halves held (A7 to A9, A12 to A15).
+- 7.4 Red run against the code that exists from the first round:
+
+| Mode | Right reason (not built) | Wrong reason | Early pass | Skipped |
+|---|---|---|---|---|
+| memory (`SE_RED=1 go test ./tests/`) | 72 | 46 | 37 | 42: real-only, agent runs, judged |
+| real (`SE_MODE=real SE_RED=1 ...`) | 62 | 49 | 40 | 46: faked OS or release source, release suite |
+
+  This is a rebuild, not a first build: "wrong reason" means the code of round 1 answers against words that changed since (`se land` instead of `se push dev`, the `CLAUDE_ENV_FILE` route instead of the shell door, a retro that warns "does not do these parts yet", the old start text). "Early pass" means round 1 already built the behaviour. Both are chapter 8's input, not test defects: each wrong-reason case was read against its words in the look-back.
 
 ## 7.5 Gate preparation (the author's pass)
-Passes when, each with its evidence:
 - Every step has its inputs and its outputs: above. Ok.
-- Each requirement has a method and a level; each one verified by test has a test: `matrix.py`, 1 finding (C9 names two methods: the suites are tested, the block lists inspected). Ok.
-- Each contract has a test per usage example and per error; each element has a stand-in: `scaffold.py` makes one case per line, 0 drafts left; the stand-in is `app.Run`. Ok, with the manual cases below.
-- Each behaviour in a design has a test: same tool, element level. Ok.
-- Every test is in one wave; no test needs a later wave; wave 1 crosses every element: `waves.py`, 0 findings. Ok.
-- Every test is red for the right reason: 7.4 above. Ok.
-- Wave 0 has run: the Claude halves and the IF2 source chain hold; the Copilot halves (A13, A8, A14, A12, A7, DEP4) wait for the person's machine. Open.
-- No gaps, requirement to test: `matrix.py` joins the requirements to the cases (no requirement without a test); `tools/trace.py` still stops at the options (chapter 4). Ok by the matrix.
+- Each requirement verified by test has a ready or judged case: `matrix.py`, 55 of 55. Ok.
+- Each story row has an acceptance case; each use case path and each clause of a verification sentence maps to a case: `claims.py`, 0 gaps. Ok.
+- Each case checks its exit code, its places and its remedy: `lint.py` 0 errors; every step before the last must exit 0 or the exit it states (runner). Ok.
+- No case needs a person; only the OS door's cases depend on the operating system (faked in memory, CR-12). Ok.
+- Each judged test has a fixture, a run, a rubric and a pass rule, says why no mechanical test can substitute, and runs in the release suite: 8 judged, `lint.py`. Ok.
+- No case is underspecified: the gaps are in CR-13 (parts 1 to 6A). Ok.
+- The look-back finds no case that checks less than its words: done, fixed, open points below. Ok with the open points.
+- Every case is in one wave; wave 1 crosses every element: `waves.py`, 0 findings. Ok.
+- Every case is red for the right reason: no, 46 and 49 wrong reason, 37 and 40 early pass, explained in 7.4. Accepted for a rebuild.
+- Wave 0 has run: the Claude halves hold; Copilot is paused until January (CR-11 K6). Ok.
+- An outside review proposes a pass: [gate7-second-pass.md](../gate-reviews/gate7-second-pass.md).
 
-Open points for the reviewer:
-1. 109 manual cases. Most check a real install, a real harness or a person's judgment; 28 are I/O contract lines that only the module's own suite can check (each note names its suite case). Underspecified, so manual for now: E8.b4 (no rule yields a finding that only the merged tree has); E6.b7 (the prose rules are not fixed yet; warnings for now, CR-4); C42.u2 (the runner cannot compare a list result). The others the case writer named (E10.b4, E10.b8, E6.b13, E2.b13, E9.b2) got their missing file in C41 during this pass (`.se/io-suites.toml`, `modules.toml`, `docs/handover.md`, the retro trigger); their cases are still manual.
-2. The Copilot dialect is not built or tested: no Copilot events are recorded (wave 0 open points).
-3. Code gaps that the build fills (they are E10 items, not test changes): the git module has no worktree removal, branch deletion or merge; the harness module has no settings write.
-4. C29.u7 checks only that a refusal is logged: a guard refusal has no rule id yet.
-5. In normal mode the runner skips a case that answers "not implemented"; `ch8/build.py` counts a skip as not passing. `SE_RED=1` is the strict check.
+## Open points
+1. Left from the look-back: lookback-1 #27 (the release source per OS is not fixed), #33 (which gates a change "crosses" is not defined), lookback-2 M7 (the two-upgrade fixture: versions not fixed), M15 (C03 does not say how the next-step proposal offers a due retro), F32.vb criterion 8 stays judged (where findings go is not fixed for the prose run). None lets a wrong build pass a story.
+2. CR-13 #602 (the retro removes a branch only when all its commits are on the dev branch) and the other rows marked "the person" were taken as proposed, provisionally, for the person to review.
+3. CR-14 deleted 423 contract and design cases (readable at `0b9bbe4`). Their error paths and remedy texts come back as Go tests when chapter 8 builds each package.
+4. The architecture is not a hub yet (CR-15): the next iteration.
 
-Gate 7 tag: the commit that holds this file is the gate 7 state; chapter 8 compares tests, contracts and designs against it.
+Gate 7 tag: the commit that holds this file is the gate 7 state; chapter 8 compares cases, contracts and designs against it.
