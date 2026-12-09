@@ -59,3 +59,4 @@
 
 ## 8.5 Gate preparation
 - Prose review: 70 warnings and 5 on the set (`ch8/prose-review.md`). Fixed by the integrator: 18 stale case notes, the handover and worker brief findings, the open questions now owned by `ch8/chapter8.md`. fix-M (03:50 UTC): help, "not built yet" in `se --list`, no book ids, shorter answers; held back where a ready case checks the old text (see `ch8/chapter8.md`, open point 3).
+- CR-9 (the person's answers, 9 Dec): fix-N landed at 12:51 UTC (C25.u3, E6.b2, E6.b3 green; all 191 ready cases pass in real mode). Choices: in a foreign project the guard allows every call, `git push --no-verify` and writes to `se.toml` included (C29 use 9: every call); with no repository the session start names `se new <name>`; the bench's scratch file moved to `docs/retros/bench.txt` inside its scratch repository (E9 no longer owns `learn/`). Review: `ch8/review-cr9.md`.
