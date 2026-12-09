@@ -2,32 +2,104 @@
  {
   "id": "C10.u1",
   "source": "C10 use 1",
-  "text": "results_for(tree=\"a1b2c3\")  ->  {\"passed\": 212, \"failed\": 0, \"selected\": 34, \"skipped_unaffected\": 178}",
-  "level": "contract",
-  "reqs": [],
+  "text": "results_for(tree=\"a1b2c3\")  ->  {\"passed\": 212, \"failed\": 0, \"selected\": 34, \"skipped_unaffected\": 178}; results_for() with no tree: the work tree as it is now (CR-13)",
   "serves": [
    "C10.u1"
+  ],
+  "claims": [
+   "the results of the work tree: passed (run or reused), failed, selected and skipped as unaffected"
+  ],
+  "level": "contract",
+  "reqs": [
+   "F29"
   ],
   "needs": [
    "E7"
   ],
   "kind": "api",
   "wave": 5,
-  "setup": [],
-  "run": null,
-  "want": {},
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "go.mod",
+     "text": "module m\n\ngo 1.22\n"
+    }
+   },
+   {
+    "file": {
+     "path": "a/a.go",
+     "text": "package a\n\nfunc A() int { return 1 }\n"
+    }
+   },
+   {
+    "file": {
+     "path": "a/a_test.go",
+     "text": "package a\n\nimport \"testing\"\n\nfunc TestA(t *testing.T) {\n\tif A() != 1 {\n\t\tt.Fatal(\"A\")\n\t}\n}\n"
+    }
+   },
+   {
+    "file": {
+     "path": "b/b.go",
+     "text": "package b\n\nfunc B() int { return 2 }\n"
+    }
+   },
+   {
+    "file": {
+     "path": "b/b_test.go",
+     "text": "package b\n\nimport \"testing\"\n\nfunc TestB(t *testing.T) {\n\tif B() != 2 {\n\t\tt.Fatal(\"B\")\n\t}\n}\n"
+    }
+   },
+   {
+    "commit": "two Go packages with one test each"
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "cmd": "se test --all"
+    },
+    {
+     "file": {
+      "path": "a/a.go",
+      "text": "package a\n\n// A returns one.\nfunc A() int { return 1 }\n"
+     }
+    },
+    {
+     "cmd": "se test"
+    },
+    {
+     "call": "E7.results_for",
+     "args": {}
+    }
+   ]
+  },
+  "want": {
+   "result": {
+    "passed": 2,
+    "failed": 0,
+    "selected": 1,
+    "skipped_unaffected": 1
+   }
+  },
   "status": "ready",
-  "todo": "Underspecified: C10 takes a tree hash and does not say whether a ref such as HEAD is accepted, so a case cannot name the tree its own se test ran on."
+  "note": "Needs the real go program. No tree: the work tree as it is now (C10.u1, CR-13 part 3). TestB is unaffected by the change of a/a.go; its passed result is reused.",
+  "real_only": true
  },
  {
   "id": "C10.e1",
   "source": "C10 error 1",
   "text": "No result for this tree -> \"no results for a1b2c3; run se test\"",
-  "level": "contract",
-  "reqs": [],
   "serves": [
    "C10.e1"
   ],
+  "claims": [
+   "no result for a tree: the text names the tree and the remedy se test"
+  ],
+  "level": "contract",
+  "reqs": [],
   "needs": [
    "E7"
   ],

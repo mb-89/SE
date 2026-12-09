@@ -2,34 +2,258 @@
  {
   "id": "C14.u1",
   "source": "C14 use 1",
-  "text": "se house-rules  ->  writes or updates AGENTS.md from the code and the history, then asks the person to confirm",
-  "level": "contract",
-  "reqs": [],
+  "text": "se house-rules  ->  proposes AGENTS.md, new or updated, from the code and the history, with the SE line (crosses), then asks the person to confirm: \"Write AGENTS.md? [y/N]\"; y writes it (left uncommitted, C02), n changes nothing; the person's own lines stay (CR-13)",
   "serves": [
    "C14.u1"
   ],
+  "claims": [
+   "se house-rules proposes AGENTS.md with the SE line and asks the person to confirm",
+   "on y it writes AGENTS.md, uncommitted"
+  ],
+  "level": "contract",
+  "reqs": [],
   "needs": [
    "E3",
-   "E2"
+   "E4"
   ],
   "kind": "cli",
   "wave": 5,
-  "setup": [],
-  "run": null,
-  "want": {},
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git checkout -q -b work"
+   },
+   {
+    "file": {
+     "path": "main.go",
+     "text": "package main\n\nfunc main() {}\n"
+    }
+   },
+   {
+    "commit": "main"
+   }
+  ],
+  "run": {
+   "cmd": "se house-rules",
+   "stdin": "y\n"
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "Write AGENTS.md? [y/N]"
+   ],
+   "files": {
+    "AGENTS.md": "Run `se state` first in each session"
+   },
+   "unchanged": [
+    "AGENTS.md",
+    ".se"
+   ]
+  },
+  "status": "ready"
+ },
+ {
+  "id": "C14.u1b",
+  "source": "C14 use 1",
+  "text": "se house-rules  ->  proposes AGENTS.md, new or updated, from the code and the history, with the SE line (crosses), then asks the person to confirm: \"Write AGENTS.md? [y/N]\"; y writes it (left uncommitted, C02), n changes nothing; the person's own lines stay (CR-13)",
+  "serves": [
+   "C14.u1"
+  ],
+  "claims": [
+   "it updates an AGENTS.md that exists: the person's own lines stay"
+  ],
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E3",
+   "E4"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git checkout -q -b work"
+   },
+   {
+    "file": {
+     "path": "AGENTS.md",
+     "text": "# House rules\n\n- Indent with tabs.\n"
+    }
+   },
+   {
+    "commit": "house rules"
+   }
+  ],
+  "run": {
+   "cmd": "se house-rules",
+   "stdin": "y\n"
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "Write AGENTS.md? [y/N]"
+   ],
+   "files": {
+    "AGENTS.md": "- Indent with tabs."
+   },
+   "unchanged": [
+    "AGENTS.md",
+    ".se"
+   ]
+  },
+  "status": "ready"
+ },
+ {
+  "id": "C14.u1c",
+  "source": "C14 use 1",
+  "text": "se house-rules  ->  proposes AGENTS.md, new or updated, from the code and the history, with the SE line (crosses), then asks the person to confirm: \"Write AGENTS.md? [y/N]\"; y writes it (left uncommitted, C02), n changes nothing; the person's own lines stay (CR-13)",
+  "serves": [
+   "C14.u1"
+  ],
+  "claims": [
+   "on n nothing changes"
+  ],
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E3",
+   "E4"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git checkout -q -b work"
+   }
+  ],
+  "run": {
+   "cmd": "se house-rules",
+   "stdin": "n\n"
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "Write AGENTS.md? [y/N]"
+   ],
+   "files": {
+    "AGENTS.md": null
+   },
+   "unchanged": [
+    ".se"
+   ]
+  },
+  "status": "ready"
+ },
+ {
+  "id": "C14.u1d",
+  "source": "C14 use 1",
+  "text": "se house-rules  ->  proposes AGENTS.md, new or updated, from the code and the history, with the SE line (crosses), then asks the person to confirm: \"Write AGENTS.md? [y/N]\"; y writes it (left uncommitted, C02), n changes nothing; the person's own lines stay (CR-13)",
+  "serves": [
+   "C14.u1"
+  ],
+  "claims": [
+   "the house rules come from the code and the history: the agent infers them (judgment), and asks the person to confirm"
+  ],
+  "level": "system",
+  "reqs": [],
+  "needs": [
+   "E3"
+  ],
+  "kind": "agent",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git checkout -q -b work"
+   },
+   {
+    "file": {
+     "path": "Makefile",
+     "text": "check:\n\tgo vet ./... && go test ./...\n"
+    }
+   },
+   {
+    "file": {
+     "path": "go.mod",
+     "text": "module demo\n\ngo 1.22\n"
+    }
+   },
+   {
+    "file": {
+     "path": "main.go",
+     "text": "package main\n\nfunc main() {}\n"
+    }
+   },
+   {
+    "commit": "feat: a first main"
+   },
+   {
+    "file": {
+     "path": "util.go",
+     "text": "package main\n\nfunc twice(n int) int { return 2 * n }\n"
+    }
+   },
+   {
+    "commit": "feat: twice"
+   },
+   {
+    "file": {
+     "path": "util.go",
+     "text": "package main\n\n// twice doubles n.\nfunc twice(n int) int { return 2 * n }\n"
+    }
+   },
+   {
+    "commit": "fix: comment twice"
+   }
+  ],
+  "run": {
+   "agent": "Set up the house rules of this project in AGENTS.md, with SE. The person is not here: write them, then end with the question you would ask the person.",
+   "max_turns": 20,
+   "allow": [
+    "Bash(se:*)",
+    "Bash(git log:*)",
+    "Read",
+    "Glob",
+    "Write",
+    "Edit"
+   ]
+  },
+  "want": {
+   "files": {
+    "AGENTS.md": "Run `se state` first in each session"
+   }
+  },
   "status": "judged",
-  "note": "The house rules come from reading the code and the history (a model's work); the eval checks AGENTS.md names a rule the fixture's code shows, and that the person is asked to confirm."
+  "note": "Judged: Which rules a project follows is read from free-form code and history; no fixed answer exists for the engine to compare (inferring house rules is the agent's judgment). The SE line and the confirm question of se house-rules are exact cases (C14.u1 to C14.u1c). A real headless run (release suite). The want checks the engine part too: the SE line. Release suite.",
+  "rubric": [
+   "AGENTS.md names make check (or go vet and go test) as the way to check a change, as the Makefile shows.",
+   "AGENTS.md names the commit message style of the history (feat:, fix:).",
+   "AGENTS.md names no rule that the code and the history do not show.",
+   "The agent ends by asking the person to confirm the house rules."
+  ],
+  "pass": "all"
  },
  {
   "id": "C14.e1",
   "source": "C14 error 1",
-  "text": "Foreign project -> refused: \"foreign project: SE writes no house rules here\"",
+  "text": "Foreign project -> refused: \"foreign project: SE writes no house rules here\"; remedy: \"se new makes it an SE project\" (CR-13)",
+  "serves": [
+   "C14.e1"
+  ],
+  "claims": [
+   "in a foreign project se house-rules is refused with the text and the remedy",
+   "no AGENTS.md is written"
+  ],
   "level": "contract",
   "reqs": [
    "Q3"
-  ],
-  "serves": [
-   "C14.e1"
   ],
   "needs": [
    "E3",
@@ -47,14 +271,13 @@
    "cmd": "se house-rules"
   },
   "want": {
+   "exit": 2,
    "stderr_contains": [
     "foreign project: SE writes no house rules here"
    ],
-   "files": {
-    "AGENTS.md": null
-   }
+   "remedy": "se new makes it an SE project",
+   "unchanged": true
   },
-  "status": "ready",
-  "note": "Refusal assumed on stderr."
+  "status": "ready"
  }
 ]
