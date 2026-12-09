@@ -124,6 +124,38 @@ func suite(t *testing.T, make func(t *testing.T) (sio.Files, Rules), link func(t
 			t.Fatalf("%q %v", b, err)
 		}
 	})
+	t.Run("the home folder: only the installer writes the harness files there (C23)", func(t *testing.T) {
+		f, r := make(t)
+		p := r.Home + "/.claude/settings.json"
+		if err := f.Write(p, []byte("{}"), "E2 Session and state"); err == nil {
+			t.Fatal("write by E2 into the home folder was not refused")
+		}
+		if err := f.Write(p, []byte("{}"), Installer); err != nil {
+			t.Fatal(err)
+		}
+		if b, err := f.Read(p); err != nil || string(b) != "{}" {
+			t.Fatalf("%q %v", b, err)
+		}
+	})
+	t.Run("remove: the file is gone; a missing file is no error; the same owners", func(t *testing.T) {
+		f, r := make(t)
+		p := r.Install + "/hooks/pre.sh"
+		if err := f.Write(p, []byte("x"), Installer); err != nil {
+			t.Fatal(err)
+		}
+		if err := f.Remove(p, "E2 Session and state"); err == nil {
+			t.Fatal("remove by E2 in the installation was not refused")
+		}
+		if err := f.Remove(p, Installer); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := f.Read(p); !errors.Is(err, sio.ErrNotFound) {
+			t.Fatalf("read after remove: %v", err)
+		}
+		if err := f.Remove(p, Installer); err != nil {
+			t.Fatalf("remove of a missing file: %v", err)
+		}
+	})
 	t.Run("a folder of the repository: its own paths, the same rules", func(t *testing.T) {
 		f, _ := make(t)
 		in, err := f.In("demo")
@@ -297,7 +329,7 @@ func suite(t *testing.T, make func(t *testing.T) (sio.Files, Rules), link func(t
 
 func TestFake(t *testing.T) {
 	suite(t, func(t *testing.T) (sio.Files, Rules) {
-		r := Rules{Owners: Default(), Install: "/opt/se", Temp: "/tmp/se", Repo: "/w/repo"}
+		r := Rules{Owners: Default(), Install: "/opt/se", Temp: "/tmp/se", Repo: "/w/repo", Home: "/home/p"}
 		return NewFake(r), r
 	}, func(t *testing.T, f sio.Files, link, target string) { f.(*Fake).Link(link, target) })
 }
@@ -310,7 +342,7 @@ func TestReal(t *testing.T) {
 		d := t.TempDir()
 		root := filepath.Join(d, "repo")
 		r := Rules{Owners: Default(), Install: filepath.ToSlash(filepath.Join(d, "install")), Temp: filepath.ToSlash(filepath.Join(d, "tmp")),
-			Repo: filepath.ToSlash(root)}
+			Repo: filepath.ToSlash(root), Home: filepath.ToSlash(filepath.Join(d, "home"))}
 		return Real{Root: root, Rules: r}, r
 	}, func(t *testing.T, _ sio.Files, link, target string) {
 		if err := os.Symlink(filepath.FromSlash(target), filepath.FromSlash(link)); err != nil {

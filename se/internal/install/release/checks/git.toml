@@ -1,0 +1,4 @@
+# The shell block list of the git module (C37, C29).
+format = "blocklist/1"
+module = "git"
+refused = ["git push --no-verify", "git commit --no-verify"]
