@@ -99,8 +99,9 @@ func suite(t *testing.T, make func(t *testing.T) (sio.Files, Rules), link func(t
 		}
 	})
 	t.Run("path outside the three areas is refused", func(t *testing.T) {
-		f, _ := make(t)
-		for _, p := range []string{"../x", "/etc/passwd"} {
+		f, r := make(t)
+		// an absolute path that leaves the repository through ".." is outside too (RQ.json Q16.v)
+		for _, p := range []string{"../x", "/etc/passwd", r.Repo + "/../outside.txt"} {
 			var r *sio.Refused
 			if _, err := f.Read(p); !errors.As(err, &r) {
 				t.Errorf("read %s: %v", p, err)
@@ -273,7 +274,9 @@ func suite(t *testing.T, make func(t *testing.T) (sio.Files, Rules), link func(t
 		f, r := make(t)
 		home := path.Dir(r.Repo) + "/home"
 		for p, want := range map[string]bool{r.Temp + "/x/y": true, r.Temp: true, home + "/.claude/plans/p.md": true,
-			home + "/.claudex/a": false, r.Repo + "/a.md": false, "/etc/passwd": false, "a.md": false, r.Temp + "x": false} {
+			home + "/.claudex/a": false, r.Repo + "/a.md": false, "/etc/passwd": false, "a.md": false, r.Temp + "x": false,
+			// a path that leaves a folder through ".." is not in it (C36 use 8: the real path; RQ.json Q16.v)
+			r.Temp + "/../outside.txt": false, home + "/.claude/../outside.txt": false} {
 			if got := f.Within(p, []string{home + "/.claude", ""}); got != want {
 				t.Errorf("Within(%q) = %v", p, got)
 			}

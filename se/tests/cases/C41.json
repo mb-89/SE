@@ -55,7 +55,12 @@
    }
   },
   "status": "ready",
-  "note": "Three of the stored formats, each written by SE in the run (the chat file and the op log by the typed command, the findings file by C05). JSON spacing is not fixed: the findings file is checked for the name and version only."
+  "note": "Three of the stored formats, each written by SE in the run (the chat file and the op log by the typed command, the findings file by C05). JSON spacing is not fixed: the findings file is checked for the name and version only.",
+  "claims": [
+   "C41.u1: every file SE writes names its format and version: a TOML key (settings/1)",
+   "C41.u1: a first line (op-log/1)",
+   "C41.u1: a JSON field (findings/1)"
+  ]
  },
  {
   "id": "C41.u2",
@@ -92,39 +97,223 @@
    "exit": 2,
    "stderr_contains": [
     "se: refused: ",
-    "findings/2 is newer than this SE reads",
-    "RUNME --upgrade"
+    "findings/2 is newer than this SE reads"
+   ],
+   "remedy": "RUNME setup upgrade",
+   "unchanged": [
+    ".se/op.log"
    ]
   },
   "status": "ready",
-  "note": "The text of C41 put in the C43 form; the case checks the cause and the remedy as fragments. The older-major half is the named gap of Q6: no older major exists yet."
+  "note": "The older-major half is the named gap of Q6: no older major exists yet.",
+  "claims": [
+   "C41.u2: a reader meets a newer major -> refused: \"findings/2 is newer than this SE reads\"",
+   "C41.u2: remedy: RUNME setup upgrade",
+   "C41.u2: nothing changes"
+  ]
  },
  {
   "id": "C41.u3",
   "source": "C41 use 3",
   "text": "`.gitignore` written by E2 at the project start lists the machine-local files",
-  "level": "contract",
-  "reqs": [],
   "serves": [
    "C41.u3"
   ],
+  "claims": [
+   "C41.u3: the .gitignore written at the project start lists the machine-local .se/sessions/"
+  ],
+  "level": "contract",
+  "reqs": [],
   "needs": [
    "E2",
    "E4"
   ],
   "kind": "cli",
-  "wave": 2,
   "setup": [],
   "run": {
    "cmd": "se new demo"
   },
   "want": {
+   "exit": 0,
    "files": {
-    "demo/.gitignore": ".se/sessions"
+    "demo/.gitignore": ".se/sessions/"
    }
   },
-  "status": "ready",
-  "note": "Assumes se new <name> makes the folder <name> in the current folder (E2.b14). Checks one machine-local path of the C41 table; the others are .se/op.log, .se/step.log, .se/findings.json, .se/results/, .se/load-ledger and .se/bench/."
+  "status": "ready"
+ },
+ {
+  "id": "C41.u3b",
+  "source": "C41 use 3",
+  "text": "`.gitignore` written by E2 at the project start lists the machine-local files",
+  "serves": [
+   "C41.u3"
+  ],
+  "claims": [
+   "C41.u3: the .gitignore written at the project start lists the machine-local .se/op.log"
+  ],
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E2",
+   "E4"
+  ],
+  "kind": "cli",
+  "setup": [],
+  "run": {
+   "cmd": "se new demo"
+  },
+  "want": {
+   "exit": 0,
+   "files": {
+    "demo/.gitignore": ".se/op.log"
+   }
+  },
+  "status": "ready"
+ },
+ {
+  "id": "C41.u3c",
+  "source": "C41 use 3",
+  "text": "`.gitignore` written by E2 at the project start lists the machine-local files",
+  "serves": [
+   "C41.u3"
+  ],
+  "claims": [
+   "C41.u3: the .gitignore written at the project start lists the machine-local .se/step.log"
+  ],
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E2",
+   "E4"
+  ],
+  "kind": "cli",
+  "setup": [],
+  "run": {
+   "cmd": "se new demo"
+  },
+  "want": {
+   "exit": 0,
+   "files": {
+    "demo/.gitignore": ".se/step.log"
+   }
+  },
+  "status": "ready"
+ },
+ {
+  "id": "C41.u3d",
+  "source": "C41 use 3",
+  "text": "`.gitignore` written by E2 at the project start lists the machine-local files",
+  "serves": [
+   "C41.u3"
+  ],
+  "claims": [
+   "C41.u3: the .gitignore written at the project start lists the machine-local .se/findings.json"
+  ],
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E2",
+   "E4"
+  ],
+  "kind": "cli",
+  "setup": [],
+  "run": {
+   "cmd": "se new demo"
+  },
+  "want": {
+   "exit": 0,
+   "files": {
+    "demo/.gitignore": ".se/findings.json"
+   }
+  },
+  "status": "ready"
+ },
+ {
+  "id": "C41.u3e",
+  "source": "C41 use 3",
+  "text": "`.gitignore` written by E2 at the project start lists the machine-local files",
+  "serves": [
+   "C41.u3"
+  ],
+  "claims": [
+   "C41.u3: the .gitignore written at the project start lists the machine-local .se/results/"
+  ],
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E2",
+   "E4"
+  ],
+  "kind": "cli",
+  "setup": [],
+  "run": {
+   "cmd": "se new demo"
+  },
+  "want": {
+   "exit": 0,
+   "files": {
+    "demo/.gitignore": ".se/results/"
+   }
+  },
+  "status": "ready"
+ },
+ {
+  "id": "C41.u3f",
+  "source": "C41 use 3",
+  "text": "`.gitignore` written by E2 at the project start lists the machine-local files",
+  "serves": [
+   "C41.u3"
+  ],
+  "claims": [
+   "C41.u3: the .gitignore written at the project start lists the machine-local .se/load-ledger"
+  ],
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E2",
+   "E4"
+  ],
+  "kind": "cli",
+  "setup": [],
+  "run": {
+   "cmd": "se new demo"
+  },
+  "want": {
+   "exit": 0,
+   "files": {
+    "demo/.gitignore": ".se/load-ledger"
+   }
+  },
+  "status": "ready"
+ },
+ {
+  "id": "C41.u3g",
+  "source": "C41 use 3",
+  "text": "`.gitignore` written by E2 at the project start lists the machine-local files",
+  "serves": [
+   "C41.u3"
+  ],
+  "claims": [
+   "C41.u3: the .gitignore written at the project start lists the machine-local .se/bench/"
+  ],
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E2",
+   "E4"
+  ],
+  "kind": "cli",
+  "setup": [],
+  "run": {
+   "cmd": "se new demo"
+  },
+  "want": {
+   "exit": 0,
+   "files": {
+    "demo/.gitignore": ".se/bench/"
+   }
+  },
+  "status": "ready"
  },
  {
   "id": "C41.e1",
@@ -163,29 +352,14 @@
    "stdout_contains": [
     "error",
     "raid/1"
-   ]
+   ],
+   "exit": 0
   },
   "status": "ready",
-  "note": "docs/raid.md is an E9 file in format raid/1 (C41 table) and has no format line. se-002 reports it (CR-6 E3); the case checks the severity and the format name."
- },
- {
-  "id": "C41.e2",
-  "source": "C41 error 2",
-  "text": "Two owners for one path -> error at the iface check (6.1)",
-  "level": "contract",
-  "reqs": [],
-  "serves": [
-   "C41.e2"
-  ],
-  "needs": [
-   "E2"
-  ],
-  "kind": "api",
-  "wave": 5,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "ready",
-  "todo": "Not an se behaviour: the iface check of 6.1 is a book tool (ch6/iface.py check), and P-4 makes it an se command only when a step needs it. For two owners of one path, see ch6/check62.py."
+  "note": "docs/raid.md is an E9 file in format raid/1 (C41 table) and has no format line. se-002 reports it (CR-6 E3); the case checks the severity and the format name.",
+  "claims": [
+   "C41.e1: a file without its format line -> an error finding",
+   "C41.e1: naming the format (raid/1)"
+  ]
  }
 ]

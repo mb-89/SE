@@ -452,6 +452,59 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 			t.Fatal("a repository outside the working folder was made")
 		}
 	})
+	t.Run("log since a ref, with a trailer: the later commits that carry it (C37 use 2)", func(t *testing.T) {
+		r := make(t)
+		if err := r.g.Tag("v7.1.0", "release 7.1.0"); err != nil {
+			t.Fatal(err)
+		}
+		for i, tr := range []sio.Trailers{{{Key: "SE-Step", Value: "6.1"}}, nil, {{Key: "SE-Step", Value: "6.2"}}} {
+			r.write("a.md", strings.Repeat("x", i+1)+"\n")
+			if _, err := r.g.Commit("change "+string(rune('a'+i)), tr, []string{"a.md"}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		l, err := r.g.LogSince("v7.1.0", "SE-Step")
+		builtGit(t, err)
+		if err != nil || len(l) != 2 || l[0].Trailers.Get("SE-Step") != "6.2" || l[1].Trailers.Get("SE-Step") != "6.1" {
+			t.Fatalf("%+v %v", l, err)
+		}
+	})
+	t.Run("worktree and branch removed: gone (C37 use 4)", func(t *testing.T) {
+		r := make(t)
+		if _, err := r.g.WorktreeAdd("w1"); err != nil {
+			t.Fatal(err)
+		}
+		err := r.g.WorktreeRemove("w1")
+		builtGit(t, err)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := r.g.BranchDelete("w1"); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := r.g.Log("w1"); err == nil {
+			t.Fatal("the branch w1 is still there")
+		}
+		if p, err := r.g.WorktreeAdd("w1"); err != nil || p != ".git/se-worktrees/w1" {
+			t.Fatalf("the worktree w1 is still there: %q %v", p, err)
+		}
+	})
+	t.Run("tag target: the branches that hold the tagged commit (C37 use 15)", func(t *testing.T) {
+		r := make(t)
+		r.branch("release")
+		r.write("a.md", "a\n")
+		if _, err := r.g.Commit("on release", nil, []string{"a.md"}); err != nil {
+			t.Fatal(err)
+		}
+		if err := r.g.Tag("v0.1.0", "release 0.1.0"); err != nil {
+			t.Fatal(err)
+		}
+		on, err := r.g.TagTarget("v0.1.0")
+		builtGit(t, err)
+		if err != nil || !slices.Equal(on, []string{"release"}) {
+			t.Fatalf("%v %v; want [release] (main does not hold the tagged commit)", on, err)
+		}
+	})
 	t.Run("not a repository", func(t *testing.T) {
 		g := make(t).norepo(t)
 		if _, err := g.Log("HEAD"); !errors.Is(err, ErrNoRepo) || err.Error() != "no git repository here" {
@@ -610,4 +663,13 @@ func gitOut(t *testing.T, dir string, args ...string) string {
 		t.Fatalf("git %v: %v", args, err)
 	}
 	return string(out)
+}
+
+// builtGit skips a case whose operation is still the stand-in (before the build, 7.4): the runner reads the skip
+// with "not implemented" as red for the right reason, and go test ./... stays green.
+func builtGit(t *testing.T, err error) {
+	t.Helper()
+	if errors.Is(err, sio.ErrNotImplemented) {
+		t.Skipf("not implemented: %v", err)
+	}
 }

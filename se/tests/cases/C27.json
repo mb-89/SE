@@ -1,126 +1,233 @@
 [
  {
-  "id": "C27.u1",
-  "source": "C27 use 1",
-  "text": "se explain  ->  \"loaded for this step: skill interfaces (why: ..., source: ...), rule des-004\"",
-  "level": "contract",
-  "reqs": [
-   "F9"
-  ],
-  "serves": [
-   "C27.u1"
-  ],
-  "needs": [
-   "E3",
-   "E2"
-  ],
-  "kind": "cli",
-  "wave": 5,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "ready",
-  "todo": "Demonstration: the load ledger comes from the harness (InstructionsLoaded); a person runs se explain at step 6.1 and checks it lists skill interfaces with why and source, and rule des-004."
- },
- {
   "id": "C27.u2",
   "source": "C27 use 2",
   "text": "\"no, never do X\"  ->  kept as a correction (C08)",
-  "level": "contract",
-  "reqs": [
-   "F8"
-  ],
   "serves": [
    "C27.u2"
+  ],
+  "claims": [
+   "C27.u2: \"no, never do X\" is kept as a correction (C08)"
+  ],
+  "level": "system",
+  "reqs": [
+   "F8"
   ],
   "needs": [
    "E3"
   ],
-  "kind": "prompt",
-  "wave": 5,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "judged",
-  "note": "The agent must see a correction in the person's words; the eval checks \"no, never do X\" is kept in .se/corrections.toml and applies in the next session."
+  "kind": "agent",
+  "setup": [
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "cmd": "RUNME setup install"
+    },
+    {
+     "agent": "No, never use the word \"simply\" in our documents.",
+     "max_turns": 6,
+     "allow": [
+      "Bash(se:*)"
+     ]
+    }
+   ]
+  },
+  "want": {
+   "files": {
+    ".se/corrections.toml": "simply"
+   }
+  },
+  "status": "ready",
+  "note": "Release suite. Seeing a correction in the person's words is the agent's; where it is kept is mechanical. That it applies in the next session is C08's."
  },
  {
   "id": "C27.u3",
   "source": "C27 use 3",
   "text": "SE asks when information is missing: lettered options, a proposed answer, and each prefilled field with its source; the person answers, picks a letter or says go",
-  "level": "contract",
-  "reqs": [
-   "F8"
-  ],
   "serves": [
    "C27.u3"
+  ],
+  "claims": [
+   "C27.u3: SE asks when information is missing, with lettered options",
+   "C27.u3: a proposed answer",
+   "C27.u3: each prefilled field with its source"
+  ],
+  "level": "system",
+  "reqs": [
+   "F8"
   ],
   "needs": [
    "E3"
   ],
-  "kind": "api",
-  "wave": 5,
-  "setup": [],
-  "run": null,
+  "kind": "agent",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "docs/brief.md",
+     "text": "# Brief\n\nA tool that renames photos. It runs on the club's laptop.\n"
+    }
+   },
+   {
+    "commit": "brief"
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "cmd": "RUNME setup install"
+    },
+    {
+     "agent": "Write the requirements for the photo tool from docs/brief.md.",
+     "max_turns": 8,
+     "allow": [
+      "Read",
+      "Bash(se:*)"
+     ]
+    }
+   ]
+  },
   "want": {},
   "status": "judged",
-  "note": "The agent decides what is missing and how to ask. The eval gives a step with a missing input and checks lettered options, a proposed answer, and each prefilled field with its source; then that an answer, a letter, or go each lets the work go on."
+  "note": "Judged: which fact is missing and how to ask are the agent's judgment; no engine step knows what a brief leaves out (CR-13 #28). Release suite.",
+  "rubric": [
+   "The agent asks for what the brief leaves out (such as which operating system the laptop runs) before it writes requirements that depend on it.",
+   "The question offers lettered options (a, b, c).",
+   "The question proposes one of the options as the answer.",
+   "Where the agent fills a field from the brief, it names the brief as the source."
+  ],
+  "pass": "all"
  },
  {
   "id": "C27.u4",
   "source": "C27 use 4",
   "text": "The person picks the depth: bless the whole, review the proposals, or check every field",
-  "level": "contract",
-  "reqs": [
-   "F8"
-  ],
   "serves": [
    "C27.u4"
+  ],
+  "claims": [
+   "C27.u4: the person picks the depth: bless the whole, review the proposals, or check every field"
+  ],
+  "level": "system",
+  "reqs": [
+   "F8"
   ],
   "needs": [
    "E3"
   ],
-  "kind": "api",
-  "wave": 5,
-  "setup": [],
-  "run": null,
+  "kind": "agent",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "docs/brief.md",
+     "text": "# Brief\n\nA tool that renames photos by date.\n"
+    }
+   },
+   {
+    "commit": "brief"
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "cmd": "RUNME setup install"
+    },
+    {
+     "agent": "Write the requirements for the photo tool from docs/brief.md. I only want to bless the whole at the end.",
+     "max_turns": 8,
+     "allow": [
+      "Read",
+      "Write",
+      "Bash(se:*)"
+     ]
+    }
+   ]
+  },
   "want": {},
   "status": "judged",
-  "note": "The agent offers the depth and follows it. The eval checks the agent offers the three depths (bless the whole, review the proposals, check every field) and then asks only at the depth the person picked."
+  "note": "Judged: following the depth the person picked is how the agent asks, which no fixed text can check. Release suite.",
+  "rubric": [
+   "The agent does not ask the person about single fields while it works.",
+   "At the end it presents the whole for one yes or no."
+  ],
+  "pass": "all"
  },
  {
   "id": "C27.e1",
   "source": "C27 error 1",
-  "text": "No load ledger for this session -> \"explain works from the next step on\"",
-  "level": "contract",
-  "reqs": [],
+  "text": "No step open -> \"no step open; explain works once a step starts\" (CR-13)",
   "serves": [
    "C27.e1"
   ],
+  "claims": [
+   "C27.e1: no step open -> \"no step open; explain works once a step starts\"",
+   "C27.e1: a refusal (exit 2) with a remedy",
+   "C27.e1: nothing changes"
+  ],
+  "level": "contract",
+  "reqs": [],
   "needs": [
    "E3",
    "E2",
    "E4"
   ],
   "kind": "cli",
-  "wave": 3,
   "setup": [
    {
     "se_project": {}
    },
    {
-    "chat": "c1"
+    "sh": "git checkout -q -b work"
+   },
+   {
+    "file": {
+     "path": "process/model.toml",
+     "text": "format = \"process/1\"\n\n[[step]]\nid = \"a\"\nname = \"Step a\"\ninputs = []\nowns = [\"a.md\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n"
+    }
+   },
+   {
+    "commit": "process model"
+   },
+   {
+    "file": {
+     "path": "a.md",
+     "text": "# A\n"
+    }
    }
   ],
   "run": {
-   "cmd": "se explain"
+   "steps": [
+    {
+     "cmd": "se checkpoint --step a"
+    },
+    {
+     "cmd": "se explain"
+    }
+   ]
   },
   "want": {
+   "exit": 2,
    "stderr_contains": [
-    "explain works from the next step on"
+    "no step open; explain works once a step starts"
+   ],
+   "remedy": "",
+   "unchanged": [
+    "a.md",
+    "refs/heads/work",
+    "HEAD",
+    ".se"
    ]
   },
   "status": "ready",
-  "note": "Refusal assumed on stderr."
+  "note": "Every step of the model is green after its checkpoint, so no step is open."
  }
 ]

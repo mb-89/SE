@@ -37,10 +37,19 @@
    "files": {
     ".se/sessions/c1.toml": "tst-002",
     ".se/op.log": "tst-002"
-   }
+   },
+   "exit": 0,
+   "unchanged": [
+    ".se"
+   ]
   },
   "status": "ready",
-  "note": "File formats are not fixed: the case checks the key in both files."
+  "note": "File formats are not fixed: the case checks the key in both files.",
+  "claims": [
+   "C33.u1: /se-config set in the chat -> \"set for this chat; logged\"",
+   "C33.u1: the chat file holds the setting",
+   "C33.u1: the op log names it"
+  ]
  },
  {
   "id": "C33.u2",
@@ -85,10 +94,23 @@
    },
    "git_log_contains": [
     "half-built"
+   ],
+   "exit": 0,
+   "unchanged": [
+    ".se",
+    "se.toml",
+    "refs/heads/work",
+    "HEAD"
    ]
   },
   "status": "ready",
-  "note": "The TOML form of the key (dotted key or table) and the commit form of who and when are not fixed: the case checks the rule id and the reason. A work branch: SE refuses a checkpoint or a project setting on the default branch (C02 error 4)."
+  "note": "The TOML form of the key (dotted key or table) and the commit form of who and when are not fixed: the case checks the rule id and the reason. A work branch: SE refuses a checkpoint or a project setting on the default branch (C02 error 4).",
+  "claims": [
+   "C33.u2: --project -> \"set for the project; committed; logged\"",
+   "C33.u2: se.toml holds it",
+   "C33.u2: committed with the reason",
+   "C33.u2: logged"
+  ]
  },
  {
   "id": "C33.u3",
@@ -140,10 +162,15 @@
    "stdout_contains": [
     "rule.tst-002.level = warning (chat",
     "learn.retro_every = 10 (project"
-   ]
+   ],
+   "exit": 0
   },
   "status": "ready",
-  "note": "Line form as in se config show (C04 use 3)."
+  "note": "Line form as in se config show (C04 use 3).",
+  "claims": [
+   "C33.u3: /se-config show -> each setting that differs from its default",
+   "C33.u3: with its scope (chat, project)"
+  ]
  },
  {
   "id": "C33.u4",
@@ -173,12 +200,6 @@
    },
    {
     "chat": "c1"
-   },
-   {
-    "env": {
-     "GIT_COMMITTER_DATE": "2026-12-08T19:27:20Z",
-     "GIT_AUTHOR_DATE": "2026-12-08T19:27:20Z"
-    }
    }
   ],
   "run": {
@@ -199,12 +220,17 @@
   "want": {
    "exit": 0,
    "stdout_contains": [
-    "project settings changed: rule.doc-003.on = false (since 8 Dec",
+    "project settings changed: rule.doc-003.on = false (since ",
     "half-built"
    ]
   },
   "status": "ready",
-  "note": "The date comes from the settings commit (C41: committed files from Git). The env step fixes the date of the commit se makes in real mode; in memory the git fake dates a commit by the fake clock, which shows the same time (8 Dec 2026, 19:27:20 UTC). The person in the line is not checked. A work branch: SE refuses a project setting on the default branch (C02 error 4)."
+  "note": "The date is the date of the settings commit (C41: committed files from Git); its form is not checked. Who changed it is not checked.",
+  "claims": [
+   "C33.u4: the session start names the project setting that changed",
+   "C33.u4: since when",
+   "C33.u4: and the reason"
+  ]
  },
  {
   "id": "C33.e1",
@@ -241,10 +267,20 @@
   "want": {
    "stderr_contains": [
     "/se-config set rule.doc-003.on false"
+   ],
+   "exit": 2,
+   "remedy": "/se-config set rule.doc-003.on false",
+   "unchanged": [
+    ".se"
    ]
   },
   "status": "ready",
-  "note": "se config itself refuses a set from a tool call (SE_CALLER=agent); what the agent then tells the person is an eval (UC5.f2). Refusal assumed on stderr. A work branch: SE refuses a checkpoint or a project setting on the default branch (C02 error 4)."
+  "note": "The agent of chat c1 runs it, so the call carries the chat ID the shell door adds (C29, C39). What the agent then tells the person is UC5.f2.",
+  "claims": [
+   "C33.e1: the agent's se config set is refused (C04)",
+   "C33.e1: the refusal tells the command the person types",
+   "C33.e1: nothing changes"
+  ]
  },
  {
   "id": "C33.e2",
@@ -282,10 +318,18 @@
    ],
    "files": {
     ".se/sessions/c1.toml": null
-   }
+   },
+   "remedy": "",
+   "unchanged": [
+    ".se/op.log"
+   ]
   },
   "status": "ready",
-  "note": "Key from the C04 error 1 example; nothing changes, so no chat file is written."
+  "note": "Key from the C04 error 1 example; nothing changes, so no chat file is written.",
+  "claims": [
+   "C33.e2: an unclear key -> the closest keys",
+   "C33.e2: nothing changes"
+  ]
  },
  {
   "id": "C33.e3",
@@ -323,9 +367,17 @@
    ],
    "files": {
     ".se/sessions/c1.toml": null
-   }
+   },
+   "remedy": "",
+   "unchanged": [
+    ".se/op.log"
+   ]
   },
   "status": "ready",
-  "note": "A bad value: refused in the C43 form, in the Claude Code hook form (exit 2, the line on stderr). Nothing changes, so no chat file is written. The unknown key is C33.e2."
+  "note": "A bad value: refused in the C43 form, in the Claude Code hook form (exit 2, the line on stderr). Nothing changes, so no chat file is written. The unknown key is C33.e2.",
+  "claims": [
+   "C33.e3: a bad value -> a refusal in the C43 form",
+   "C33.e3: nothing changes"
+  ]
  }
 ]

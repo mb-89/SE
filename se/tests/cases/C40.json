@@ -3,42 +3,54 @@
   "id": "C40.u1",
   "source": "C40 use 1",
   "text": "clock.now()  ->  2026-12-08T19:27:20Z (UTC, the transcript's clock, Q14)",
-  "level": "contract",
-  "reqs": [],
   "serves": [
    "C40.u1"
   ],
+  "claims": [
+   "C40.u1: clock.now() -> the time in UTC"
+  ],
+  "level": "contract",
+  "reqs": [],
   "needs": [
    "E10"
   ],
-  "kind": "api",
-  "wave": 5,
+  "kind": "suite",
   "setup": [],
-  "run": null,
-  "want": {},
+  "run": {
+   "suite": "clock",
+   "test": "now is in UTC"
+  },
+  "want": {
+   "exit": 0
+  },
   "status": "ready",
-  "todo": "Checked by the C40 clock contract suite (se/internal/io/clock/contract_test.go, case \"now is in UTC\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it. A case in the tables cannot check the time: real mode uses the real clock."
+  "note": "The clock module's contract suite (se/internal/io/clock/contract_test.go): against the fake in memory and the real module in real mode."
  },
  {
   "id": "C40.u2",
   "source": "C40 use 2",
   "text": "Fake: time moves only when the test moves it; no test sleeps (C6)",
-  "level": "contract",
-  "reqs": [
-   "C6"
-  ],
   "serves": [
    "C40.u2"
   ],
+  "claims": [
+   "C40.u2: the fake time moves only when the test moves it; no test sleeps"
+  ],
+  "level": "contract",
+  "reqs": [],
   "needs": [
    "E10"
   ],
-  "kind": "api",
-  "wave": 5,
+  "kind": "suite",
   "setup": [],
-  "run": null,
-  "want": {},
+  "run": {
+   "suite": "clock",
+   "test": "TestFakeMovesOnlyWhenTold"
+  },
+  "want": {
+   "exit": 0
+  },
   "status": "ready",
-  "todo": "Checked by the C40 clock contract suite (se/internal/io/clock/contract_test.go, test TestFakeMovesOnlyWhenTold), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it."
+  "note": "The clock module's contract suite (se/internal/io/clock/contract_test.go): against the fake in memory and the real module in real mode."
  }
 ]

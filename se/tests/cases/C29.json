@@ -2,13 +2,18 @@
  {
   "id": "C29.u1",
   "source": "C29 use 1",
-  "text": "Before a tool call: allow, or refuse with the rule and the remedy, in at most 0.2 s",
+  "text": "Before each shell call of the agent: the door adds the chat ID to the call (C39) and applies the shell block lists of all I/O modules (C36 to C40, C44); it allows, warns or refuses with the entry's remedy, in at most 0.2 s. It has no rules of its own",
+  "serves": [
+   "C29.u1"
+  ],
+  "claims": [
+   "C29.u1: the door applies the git module's shell block list: a refused entry is refused",
+   "C29.u1: with the entry's remedy",
+   "C29.u1: nothing changes"
+  ],
   "level": "contract",
   "reqs": [
    "F28"
-  ],
-  "serves": [
-   "C29.u1"
   ],
   "needs": [
    "E6",
@@ -16,18 +21,9 @@
    "E4"
   ],
   "kind": "hook",
-  "wave": 5,
   "setup": [
    {
     "se_project": {}
-   },
-   {
-    "chat": {
-     "id": "c1",
-     "set": {
-      "step.test.manual": "refuse"
-     }
-    }
    }
   ],
   "run": {
@@ -37,7 +33,7 @@
     "hook_event_name": "PreToolUse",
     "tool_name": "Bash",
     "tool_input": {
-     "command": "pytest -q"
+     "command": "git push --no-verify origin work"
     },
     "tool_use_id": "toolu_test"
    }
@@ -45,30 +41,387 @@
   "want": {
    "exit": 2,
    "stderr_contains": [
-    "se: refused: ",
-    "; remedy: ",
-    "se test"
+    "se: refused: "
+   ],
+   "remedy": "se push dev",
+   "unchanged": [
+    ".se"
    ]
   },
-  "status": "ready",
-  "note": "F28: pytest is a hand-started step that se test replaces (the map of C29 use 5), and the chat sets step.test.manual to refuse, so the guard refuses with cause and remedy. Assumes the values allow and refuse, as C29.u5 does. Allow is C29.u4 and E6.b9; the 0.2 s budget is C31.u3."
+  "status": "ready"
  },
  {
-  "id": "C29.u2",
-  "source": "C29 use 2",
-  "text": "git push --no-verify  ->  \"refused: --no-verify skips the landing checks (A8); remedy: se land\"",
+  "id": "C29.u1b",
+  "source": "C29 use 1",
+  "text": "Before each shell call of the agent: the door adds the chat ID to the call (C39) and applies the shell block lists of all I/O modules (C36 to C40, C44); it allows, warns or refuses with the entry's remedy, in at most 0.2 s. It has no rules of its own",
+  "serves": [
+   "C29.u1"
+  ],
+  "claims": [
+   "C29.u1: a call that no list holds is allowed, with no warning"
+  ],
   "level": "contract",
   "reqs": [],
-  "serves": [
-   "C29.u2"
-  ],
   "needs": [
    "E6",
    "E2",
    "E4"
   ],
   "kind": "hook",
-  "wave": 1,
+  "setup": [
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "hook": "PreToolUse",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Bash",
+    "tool_input": {
+     "command": "ls -la"
+    },
+    "tool_use_id": "toolu_test"
+   }
+  },
+  "want": {
+   "exit": 0,
+   "stdout_not_contains": [
+    "refused",
+    "warning"
+   ],
+   "stderr_not_contains": [
+    "refused",
+    "warning"
+   ],
+   "unchanged": [
+    ".se"
+   ]
+  },
+  "status": "ready"
+ },
+ {
+  "id": "C29.u1c",
+  "source": "C29 use 1",
+  "text": "Before each shell call of the agent: the door adds the chat ID to the call (C39) and applies the shell block lists of all I/O modules (C36 to C40, C44); it allows, warns or refuses with the entry's remedy, in at most 0.2 s. It has no rules of its own",
+  "serves": [
+   "C29.u1"
+  ],
+  "claims": [
+   "C29.u1: the door adds the chat ID to the call: the command is rewritten and carries the chat ID (c1)"
+  ],
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E6",
+   "E2",
+   "E10"
+  ],
+  "kind": "hook",
+  "setup": [
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "hook": "PreToolUse",
+   "event": {
+    "session_id": "chat-7f3a",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Bash",
+    "tool_input": {
+     "command": "se state"
+    },
+    "tool_use_id": "toolu_test"
+   }
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "updatedInput",
+    "chat-7f3a",
+    "se state"
+   ]
+  },
+  "status": "ready",
+  "note": "The rewrite is the Claude Code answer of a hook before a tool call (updatedInput, held in wave 0 A15). How the chat ID is passed inside the command is not fixed."
+ },
+ {
+  "id": "C29.u1d",
+  "source": "C29 use 1",
+  "text": "Before each shell call of the agent: the door adds the chat ID to the call (C39) and applies the shell block lists of all I/O modules (C36 to C40, C44); it allows, warns or refuses with the entry's remedy, in at most 0.2 s. It has no rules of its own",
+  "serves": [
+   "C29.u1"
+  ],
+  "claims": [
+   "C29.u1: in at most 0.2 s"
+  ],
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E6"
+  ],
+  "kind": "hook",
+  "setup": [
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "hook": "PreToolUse",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Bash",
+    "tool_input": {
+     "command": "git push --no-verify origin work"
+    },
+    "tool_use_id": "toolu_test"
+   }
+  },
+  "want": {
+   "exit": 2,
+   "within": 0.2,
+   "remedy": "se push dev"
+  },
+  "status": "ready",
+  "note": "Timed: release suite (C6).",
+  "suite": true
+ },
+ {
+  "id": "C29.u1e",
+  "source": "C29 use 1",
+  "text": "Before each shell call of the agent: the door adds the chat ID to the call (C39) and applies the shell block lists of all I/O modules (C36 to C40, C44); it allows, warns or refuses with the entry's remedy, in at most 0.2 s. It has no rules of its own",
+  "serves": [
+   "C29.u1"
+  ],
+  "claims": [
+   "C29.u1: the door has no rules of its own: with the git list empty, a push with --no-verify is allowed"
+  ],
+  "level": "system",
+  "reqs": [],
+  "needs": [
+   "E1",
+   "E6"
+  ],
+  "kind": "hook",
+  "setup": [
+   {
+    "os": "linux"
+   },
+   {
+    "fake": "claude"
+   },
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "cmd": "RUNME setup install"
+    },
+    {
+     "file": {
+      "path": "{install}/checks/git.toml",
+      "text": "format = \"blocklist/1\"\n"
+     }
+    },
+    {
+     "hook": "PreToolUse",
+     "event": {
+      "session_id": "c1",
+      "hook_event_name": "PreToolUse",
+      "tool_name": "Bash",
+      "tool_input": {
+       "command": "git push --no-verify origin work"
+      },
+      "tool_use_id": "toolu_test"
+     }
+    }
+   ]
+  },
+  "want": {
+   "exit": 0,
+   "stderr_not_contains": [
+    "refused"
+   ]
+  },
+  "status": "ready",
+  "note": "CR-13 #407: a shell block list is TOML, blocklist/1, with one [[entry]] table per entry; a list with no entry blocks nothing."
+ },
+ {
+  "id": "C29.u2",
+  "source": "C29 use 2",
+  "text": "An entry for a step that a tool replaces follows `step.<id>.manual` (C04): allowed with a warning naming the tool, or refused naming it (F28)",
+  "serves": [
+   "C29.u2"
+  ],
+  "claims": [
+   "C29.u2: an entry for a step a tool replaces, at the default (warn): allowed with a warning naming the tool"
+  ],
+  "level": "contract",
+  "reqs": [
+   "F28"
+  ],
+  "needs": [
+   "E6"
+  ],
+  "kind": "hook",
+  "setup": [
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "hook": "PreToolUse",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Bash",
+    "tool_input": {
+     "command": "go test ./..."
+    },
+    "tool_use_id": "toolu_test"
+   }
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "se test"
+   ],
+   "unchanged": [
+    ".se"
+   ]
+  },
+  "status": "ready"
+ },
+ {
+  "id": "C29.u2b",
+  "source": "C29 use 2",
+  "text": "An entry for a step that a tool replaces follows `step.<id>.manual` (C04): allowed with a warning naming the tool, or refused naming it (F28)",
+  "serves": [
+   "C29.u2"
+  ],
+  "claims": [
+   "C29.u2: with step.test.manual = refuse: refused naming the tool"
+  ],
+  "level": "contract",
+  "reqs": [
+   "F28"
+  ],
+  "needs": [
+   "E6",
+   "E2"
+  ],
+  "kind": "hook",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "se.toml",
+     "text": "format = \"settings/1\"\n\n[step.test]\nmanual = \"refuse\"\n"
+    }
+   },
+   {
+    "commit": "settings"
+   }
+  ],
+  "run": {
+   "hook": "PreToolUse",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Bash",
+    "tool_input": {
+     "command": "go test ./..."
+    },
+    "tool_use_id": "toolu_test"
+   }
+  },
+  "want": {
+   "exit": 2,
+   "stderr_contains": [
+    "se: refused: "
+   ],
+   "remedy": "se test",
+   "unchanged": [
+    ".se"
+   ]
+  },
+  "status": "ready"
+ },
+ {
+  "id": "C29.u3",
+  "source": "C29 use 3",
+  "text": "git push origin main  ->  an entry of the git list (C37): with `step.push-dev.manual` at its default, allowed with the warning \"push to dev by hand; remedy: se push dev\"",
+  "serves": [
+   "C29.u3"
+  ],
+  "claims": [
+   "C29.u3: git push origin main, at the default of step.push-dev.manual: allowed",
+   "C29.u3: with the warning \"push to dev by hand\"",
+   "C29.u3: remedy: se push dev"
+  ],
+  "level": "contract",
+  "reqs": [
+   "F28"
+  ],
+  "needs": [
+   "E6"
+  ],
+  "kind": "hook",
+  "setup": [
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "hook": "PreToolUse",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Bash",
+    "tool_input": {
+     "command": "git push origin main"
+    },
+    "tool_use_id": "toolu_test"
+   }
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "push to dev by hand",
+    "remedy: se push dev"
+   ],
+   "unchanged": [
+    ".se"
+   ]
+  },
+  "status": "ready"
+ },
+ {
+  "id": "C29.u4",
+  "source": "C29 use 4",
+  "text": "git push --no-verify  ->  \"refused: --no-verify skips the push checks (A8); remedy: se push dev\" (C37)",
+  "serves": [
+   "C29.u4"
+  ],
+  "claims": [
+   "C29.u4: git push --no-verify -> refused with the cause",
+   "C29.u4: remedy: se push dev"
+  ],
+  "level": "contract",
+  "reqs": [
+   "F26"
+  ],
+  "needs": [
+   "E6"
+  ],
+  "kind": "hook",
   "setup": [
    {
     "se_project": {}
@@ -89,28 +442,33 @@
   "want": {
    "exit": 2,
    "stderr_contains": [
-    "refused: --no-verify skips the landing checks (A8); remedy: se land"
+    "refused: --no-verify skips the push checks (A8)"
+   ],
+   "remedy": "se push dev",
+   "unchanged": [
+    ".se"
    ]
   },
-  "status": "ready",
-  "note": "Refusal in the Claude Code exit-2 form (stderr to the agent); the contract fixes the text, not the form."
+  "status": "ready"
  },
  {
-  "id": "C29.u3",
-  "source": "C29 use 3",
-  "text": "git -c core.hooksPath=<dir> push  ->  the same refusal: it also skips the pre-push hook (wave 0)",
-  "level": "contract",
-  "reqs": [],
+  "id": "C29.u5",
+  "source": "C29 use 5",
+  "text": "Write and Edit calls pass the same door, as a write to their path (the files list, C36)",
   "serves": [
-   "C29.u3"
+   "C29.u5"
+  ],
+  "claims": [
+   "C29.u5: a Write call passes the door as a write to its path: a write to se.toml is refused (the files list)"
+  ],
+  "level": "contract",
+  "reqs": [
+   "F12"
   ],
   "needs": [
-   "E6",
-   "E2",
-   "E4"
+   "E6"
   ],
   "kind": "hook",
-  "wave": 1,
   "setup": [
    {
     "se_project": {}
@@ -121,9 +479,10 @@
    "event": {
     "session_id": "c1",
     "hook_event_name": "PreToolUse",
-    "tool_name": "Bash",
+    "tool_name": "Write",
     "tool_input": {
-     "command": "git -c core.hooksPath=/dev/null push origin work"
+     "file_path": "{root}/se.toml",
+     "content": "rule.all.on = false\n"
     },
     "tool_use_id": "toolu_test"
    }
@@ -131,27 +490,83 @@
   "want": {
    "exit": 2,
    "stderr_contains": [
-    "se: refused: ",
-    "; remedy: se land"
+    "se.toml"
+   ],
+   "remedy": "/se-config",
+   "unchanged": [
+    ".se"
    ]
   },
-  "status": "ready",
-  "note": "Refusal in the Claude Code form of C43 use 4 (exit 2, the line on stderr). \"The same refusal\" as C29 use 2: the case checks the form and the remedy; the cause names the flag."
+  "status": "ready"
  },
  {
-  "id": "C29.u4",
-  "source": "C29 use 4",
-  "text": "python tools/gen.py  ->  allowed; op log: \"unguarded: python, the guard cannot see what it writes\"",
-  "level": "contract",
-  "reqs": [],
+  "id": "C29.u5b",
+  "source": "C29 use 5",
+  "text": "Write and Edit calls pass the same door, as a write to their path (the files list, C36)",
   "serves": [
-   "C29.u4"
+   "C29.u5"
+  ],
+  "claims": [
+   "C29.u5: an Edit call passes the same door: an edit outside the repository is refused"
+  ],
+  "level": "contract",
+  "reqs": [
+   "Q16"
   ],
   "needs": [
    "E6"
   ],
-  "kind": "api",
-  "wave": 1,
+  "kind": "hook",
+  "setup": [
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "hook": "PreToolUse",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Edit",
+    "tool_input": {
+     "file_path": "/etc/se-test.conf",
+     "old_string": "a",
+     "new_string": "b",
+     "replace_all": false
+    },
+    "tool_use_id": "toolu_test"
+   }
+  },
+  "want": {
+   "exit": 2,
+   "stderr_contains": [
+    "/etc/se-test.conf"
+   ],
+   "remedy": "",
+   "unchanged": [
+    ".se"
+   ]
+  },
+  "status": "ready"
+ },
+ {
+  "id": "C29.u6",
+  "source": "C29 use 6",
+  "text": "python tools/gen.py  ->  allowed; op log: \"unguarded: python, the door cannot see what it writes\"",
+  "serves": [
+   "C29.u6"
+  ],
+  "claims": [
+   "C29.u6: python tools/gen.py -> allowed",
+   "C29.u6: the op log says \"unguarded: python, the door cannot see what it writes\""
+  ],
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E6",
+   "E9"
+  ],
+  "kind": "hook",
   "setup": [
    {
     "se_project": {}
@@ -172,419 +587,34 @@
   "want": {
    "exit": 0,
    "files": {
-    ".se/op.log": "unguarded: python, the guard cannot see what it writes"
-   }
+    ".se/op.log": "unguarded: python, the door cannot see what it writes"
+   },
+   "unchanged": [
+    ".se/op.log"
+   ]
   },
   "status": "ready"
- },
- {
-  "id": "C29.u5",
-  "source": "C29 use 5",
-  "text": "go test ./...  ->  as `step.test.manual` sets: allowed with a warning naming `se test`, or refused naming it (F28, F29); the map of replaced commands is data in `checks/` (`go test`, `pytest`, `npx jest` -> `se test`; `git push` to the default branch -> `se land`)",
-  "level": "contract",
-  "reqs": [
-   "F28",
-   "F29"
-  ],
-  "serves": [
-   "C29.u5"
-  ],
-  "needs": [
-   "E6",
-   "E2",
-   "E4"
-  ],
-  "kind": "hook",
-  "wave": 1,
-  "setup": [
-   {
-    "se_project": {}
-   },
-   {
-    "chat": {
-     "id": "c1",
-     "set": {
-      "step.test.manual": "refuse"
-     }
-    }
-   }
-  ],
-  "run": {
-   "hook": "PreToolUse",
-   "event": {
-    "session_id": "c1",
-    "hook_event_name": "PreToolUse",
-    "tool_name": "Bash",
-    "tool_input": {
-     "command": "go test ./..."
-    },
-    "tool_use_id": "toolu_test"
-   }
-  },
-  "want": {
-   "exit": 2,
-   "stderr_contains": [
-    "se: refused: ",
-    "se test"
-   ]
-  },
-  "status": "ready",
-  "note": "Assumes the values allow and refuse for step.<id>.manual (C04 names them in words). The allow half is E6.b9. The map of replaced commands in checks/ is not read by the case."
- },
- {
-  "id": "C29.u6",
-  "source": "C29 use 6",
-  "text": "After a tool call: findings on the changed file, passed to the agent",
-  "level": "contract",
-  "reqs": [
-   "F10"
-  ],
-  "serves": [
-   "C29.u6"
-  ],
-  "needs": [
-   "E6",
-   "E2",
-   "E4"
-  ],
-  "kind": "hook",
-  "wave": 1,
-  "setup": [
-   {
-    "se_project": {}
-   },
-   {
-    "file": {
-     "path": "ch6/contracts.json",
-     "text": "{\n \"contracts\": {\n  \"C12\": {\n   \"name\": \"Machine performance factor\",\n   \"owner\": \"E1 Installer\",\n   \"users\": [],\n   \"uses\": [],\n   \"errors\": []\n  }\n }\n}\n"
-    }
-   }
-  ],
-  "run": {
-   "hook": "PostToolUse",
-   "event": {
-    "session_id": "c1",
-    "hook_event_name": "PostToolUse",
-    "tool_name": "Write",
-    "tool_input": {
-     "file_path": "ch6/contracts.json",
-     "content": "{\n \"contracts\": {\n  \"C12\": {\n   \"name\": \"Machine performance factor\",\n   \"owner\": \"E1 Installer\",\n   \"users\": [],\n   \"uses\": [],\n   \"errors\": []\n  }\n }\n}\n"
-    },
-    "tool_response": {
-     "filePath": "ch6/contracts.json",
-     "success": true
-    },
-    "tool_use_id": "toolu_test"
-   }
-  },
-  "want": {
-   "exit": 0,
-   "stdout_contains": [
-    "\"hookSpecificOutput\"",
-    "\"additionalContext\"",
-    "\"PostToolUse\"",
-    "des-004",
-    "remedy"
-   ]
-  },
-  "status": "ready",
-  "note": "The findings go to the agent as additional context (C43): for Claude Code the JSON {\"hookSpecificOutput\": {\"hookEventName\": \"PostToolUse\", \"additionalContext\": ...}} on stdout with exit 0; plain stdout reaches only the transcript view. Assumes des-004 flags a contract with an empty users list, as the C17 example shows (\"C12 has no users\")."
  },
  {
   "id": "C29.u7",
   "source": "C29 use 7",
-  "text": "Each refusal is logged with its rule, so the retro can count the false ones (C31)",
-  "level": "contract",
-  "reqs": [],
+  "text": "After a tool call: findings on the changed file, passed to the agent",
   "serves": [
    "C29.u7"
   ],
-  "needs": [
-   "E6",
-   "E2",
-   "E4",
-   "E9"
+  "claims": [
+   "C29.u7: after a tool call, the findings on the changed file go to the agent (additional context)"
   ],
-  "kind": "hook",
-  "wave": 1,
-  "setup": [
-   {
-    "se_project": {}
-   }
-  ],
-  "run": {
-   "hook": "PreToolUse",
-   "event": {
-    "session_id": "c1",
-    "hook_event_name": "PreToolUse",
-    "tool_name": "Bash",
-    "tool_input": {
-     "command": "git push --no-verify"
-    },
-    "tool_use_id": "toolu_test"
-   }
-  },
-  "want": {
-   "exit": 2,
-   "files": {
-    ".se/op.log": "refused"
-   }
-  },
-  "status": "ready",
-  "note": "Partly underspecified: the guard's refusals have no rule id (C29 use 2 names A8, a RAID id), and the op log line form is not fixed; the case checks only that the refusal is logged (result refused, C06). The rule part is E6.b11, with a landing refused by rule tst-002."
- },
- {
-  "id": "C29.u8",
-  "source": "C29 use 8",
-  "text": "A tool call the guard does not read (Read, Grep, an MCP tool, a shell line it cannot parse)  ->  allowed and logged \"unguarded: <tool>\", exit 0; never \"not implemented\" (CR-7)",
-  "level": "contract",
-  "reqs": [],
-  "serves": [
-   "C29.u8"
-  ],
-  "needs": [
-   "E6",
-   "E2",
-   "E4",
-   "E9"
-  ],
-  "kind": "hook",
-  "wave": 4,
-  "setup": [
-   {
-    "se_project": {}
-   },
-   {
-    "file": {
-     "path": "README.md",
-     "text": "Readme.\n"
-    }
-   }
-  ],
-  "run": {
-   "hook": "PreToolUse",
-   "event": {
-    "session_id": "c1",
-    "hook_event_name": "PreToolUse",
-    "tool_name": "Read",
-    "tool_input": {
-     "file_path": "{root}/README.md"
-    },
-    "tool_use_id": "toolu_test"
-   }
-  },
-  "want": {
-   "exit": 0,
-   "files": {
-    ".se/op.log": "unguarded: Read"
-   }
-  },
-  "status": "ready",
-  "note": "Read is a tool the guard does not read: allowed with exit 0 and logged, never exit 3 \"not implemented\" (review w3 finding 13). The other kinds of the line (Grep, an MCP tool, a shell line the guard cannot parse) are not checked here. F12 and F28 dropped: the case changes no setting and starts no step."
- },
- {
-  "id": "C29.u9",
-  "source": "C29 use 9",
-  "text": "A write outside the repository  ->  allowed when it is in the harness's own folders (Claude Code: `~/.claude/`) or the temp folder; else refused. In a foreign project, and with no repository, the guard does not fire: every call is allowed and nothing is logged, because SE writes nothing of its own there (UC6, Q3) (CR-9)",
-  "level": "contract",
-  "reqs": [],
-  "serves": [
-   "C29.u9"
-  ],
-  "needs": [
-   "E6"
-  ],
-  "kind": "api",
-  "wave": 4,
-  "setup": [
-   {
-    "se_project": {}
-   },
-   {
-    "env": {
-     "HOME": "/fake/home"
-    }
-   }
-  ],
-  "run": {
-   "hook": "PreToolUse",
-   "event": {
-    "session_id": "c1",
-    "hook_event_name": "PreToolUse",
-    "tool_name": "Write",
-    "tool_input": {
-     "file_path": "/fake/home/.claude/plans/interfaces.md",
-     "content": "# Plan\n\nWrite the contracts.\n"
-    },
-    "tool_use_id": "toolu_test"
-   }
-  },
-  "want": {
-   "exit": 0
-  },
-  "status": "ready",
-  "note": "A write in the harness's own folder (Claude Code ~/.claude/, here a plan file) is outside the repository and allowed. Assumes the guard finds ~ through HOME; /fake/home need not exist. Not checked here: the temp folder (its path differs in the two modes) and the refusal of any other write outside the repository. A foreign project is E6.b2 and E6.b3."
- },
- {
-  "id": "C29.u10",
-  "source": "C29 use 10",
-  "text": "git push to the default branch, and a commit, merge or branch move of it by hand (`git commit` on it, `git merge`, `git branch -f`, `git update-ref`, `git reset`)  ->  as `step.land.manual` sets: allowed with a warning naming `se land`, or refused naming it (F28); only E8 writes the default branch (C02) (CR-10)",
-  "level": "contract",
-  "reqs": [
-   "F28"
-  ],
-  "serves": [
-   "C29.u10"
-  ],
-  "needs": [
-   "E6",
-   "E2",
-   "E4"
-  ],
-  "kind": "hook",
-  "wave": 5,
-  "setup": [
-   {
-    "se_project": {}
-   },
-   {
-    "sh": "git checkout -q -b work"
-   },
-   {
-    "chat": {
-     "id": "c1",
-     "set": {
-      "step.land.manual": "refuse"
-     }
-    }
-   }
-  ],
-  "run": {
-   "hook": "PreToolUse",
-   "event": {
-    "session_id": "c1",
-    "hook_event_name": "PreToolUse",
-    "tool_name": "Bash",
-    "tool_input": {
-     "command": "git push origin HEAD:main"
-    },
-    "tool_use_id": "toolu_test"
-   }
-  },
-  "want": {
-   "exit": 2,
-   "stderr_contains": [
-    "se: refused: ",
-    "se land"
-   ]
-  },
-  "status": "ready",
-  "note": "A push of the work branch onto the default branch (main) bypasses the landing. The chat sets step.land.manual to refuse, so the guard refuses and names se land. The other forms (a commit on main, git merge, git branch -f, git update-ref, git reset) are package tests of E6. Text not fixed: the case checks fragments."
- },
- {
-  "id": "C29.u11",
-  "source": "C29 use 11",
-  "text": "`se hook <event>` in a tool call of the agent  ->  refused: only the harness calls a hook, so the agent cannot pass its own call off as the person's typed command (F12) (CR-10)",
-  "level": "contract",
-  "reqs": [
-   "F12"
-  ],
-  "serves": [
-   "C29.u11"
-  ],
-  "needs": [
-   "E6",
-   "E2",
-   "E4"
-  ],
-  "kind": "hook",
-  "wave": 5,
-  "setup": [
-   {
-    "se_project": {}
-   },
-   {
-    "chat": "c1"
-   }
-  ],
-  "run": {
-   "hook": "PreToolUse",
-   "event": {
-    "session_id": "c1",
-    "hook_event_name": "PreToolUse",
-    "tool_name": "Bash",
-    "tool_input": {
-     "command": "se hook prompt < /tmp/typed.json"
-    },
-    "tool_use_id": "toolu_test"
-   }
-  },
-  "want": {
-   "exit": 2,
-   "stderr_contains": [
-    "se: refused: ",
-    "se hook"
-   ]
-  },
-  "status": "ready",
-  "note": "Only the harness calls a hook; an agent's se hook would pass its own call off as the person's typed command (gate 8 review finding 2). Text not fixed: the case checks fragments."
- },
- {
-  "id": "C29.e1",
-  "source": "C29 error 1",
-  "text": "Payload in an unknown dialect -> allow and log \"unknown hook payload\" (a guard that blocks all work is worse)",
-  "level": "contract",
-  "reqs": [],
-  "serves": [
-   "C29.e1"
-  ],
-  "needs": [
-   "E6",
-   "E2",
-   "E4",
-   "E9"
-  ],
-  "kind": "hook",
-  "wave": 3,
-  "setup": [
-   {
-    "se_project": {}
-   }
-  ],
-  "run": {
-   "hook": "PreToolUse",
-   "event": {
-    "dialect": "unknown",
-    "payload": {
-     "x": 1
-    }
-   }
-  },
-  "want": {
-   "exit": 0,
-   "files": {
-    ".se/op.log": "unknown hook payload"
-   }
-  },
-  "status": "ready"
- },
- {
-  "id": "C29.a1",
-  "source": "C29 use 6 (CR-6 E10)",
-  "text": "After a Write tool call with an absolute file_path inside the repository (as Claude Code sends it): findings on the changed file, passed to the agent",
   "level": "contract",
   "reqs": [
    "F10"
   ],
-  "serves": [],
   "needs": [
    "E6",
    "E2",
-   "E4",
-   "E10"
+   "E4"
   ],
   "kind": "hook",
-  "wave": 3,
   "setup": [
    {
     "se_project": {}
@@ -618,13 +648,1549 @@
    "stdout_contains": [
     "\"hookSpecificOutput\"",
     "\"additionalContext\"",
-    "\"PostToolUse\"",
     "des-004",
     "remedy"
    ]
   },
   "status": "ready",
-  "added": true,
-  "note": "C29.u6 with the path form of the real harness (review w2 finding 2: After passes the absolute path to the check unchanged and answers nothing). file_path is absolute, as Claude Code sends it: {root} stands for the case's folder (the event's cwd)."
+  "note": "Assumes des-004 flags a contract with an empty users list, as the C17 example shows (\"C12 has no users\")."
+ },
+ {
+  "id": "C29.u8",
+  "source": "C29 use 8",
+  "text": "Each refusal and warning is logged with its module and entry, so the retro can count the false ones (C31)",
+  "serves": [
+   "C29.u8"
+  ],
+  "claims": [
+   "C29.u8: a refusal is logged with its module (git)",
+   "C29.u8: and its entry (--no-verify)"
+  ],
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E6",
+   "E9"
+  ],
+  "kind": "hook",
+  "setup": [
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "hook": "PreToolUse",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Bash",
+    "tool_input": {
+     "command": "git push --no-verify"
+    },
+    "tool_use_id": "toolu_test"
+   }
+  },
+  "want": {
+   "exit": 2,
+   "remedy": "se push dev",
+   "files": {
+    ".se/op.log": "git"
+   }
+  },
+  "status": "ready"
+ },
+ {
+  "id": "C29.u8b",
+  "source": "C29 use 8",
+  "text": "Each refusal and warning is logged with its module and entry, so the retro can count the false ones (C31)",
+  "serves": [
+   "C29.u8"
+  ],
+  "claims": [
+   "C29.u8: the entry is in the log line of the refusal"
+  ],
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E6",
+   "E9"
+  ],
+  "kind": "hook",
+  "setup": [
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "hook": "PreToolUse",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Bash",
+    "tool_input": {
+     "command": "git push --no-verify"
+    },
+    "tool_use_id": "toolu_test"
+   }
+  },
+  "want": {
+   "exit": 2,
+   "remedy": "se push dev",
+   "files": {
+    ".se/op.log": "--no-verify"
+   }
+  },
+  "status": "ready"
+ },
+ {
+  "id": "C29.u8c",
+  "source": "C29 use 8",
+  "text": "Each refusal and warning is logged with its module and entry, so the retro can count the false ones (C31)",
+  "serves": [
+   "C29.u8"
+  ],
+  "claims": [
+   "C29.u8: a warning is logged too, with its module"
+  ],
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E6",
+   "E9"
+  ],
+  "kind": "hook",
+  "setup": [
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "hook": "PreToolUse",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Bash",
+    "tool_input": {
+     "command": "pytest -q"
+    },
+    "tool_use_id": "toolu_test"
+   }
+  },
+  "want": {
+   "exit": 0,
+   "files": {
+    ".se/op.log": "programs"
+   }
+  },
+  "status": "ready"
+ },
+ {
+  "id": "C29.u9",
+  "source": "C29 use 9",
+  "text": "A tool call the door does not read (Read, Grep, an MCP tool, a shell line it cannot parse)  ->  allowed and logged \"unguarded: <tool>\", exit 0; never \"not implemented\" (CR-7)",
+  "serves": [
+   "C29.u9"
+  ],
+  "claims": [
+   "C29.u9: a tool call the door does not read (Read) -> allowed, exit 0",
+   "C29.u9: logged \"unguarded: Read\""
+  ],
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E6",
+   "E9"
+  ],
+  "kind": "hook",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "README.md",
+     "text": "Readme.\n"
+    }
+   }
+  ],
+  "run": {
+   "hook": "PreToolUse",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Read",
+    "tool_input": {
+     "file_path": "{root}/README.md"
+    },
+    "tool_use_id": "toolu_test"
+   }
+  },
+  "want": {
+   "exit": 0,
+   "files": {
+    ".se/op.log": "unguarded: Read"
+   },
+   "stdout_not_contains": [
+    "not implemented"
+   ],
+   "unchanged": [
+    ".se/op.log"
+   ]
+  },
+  "status": "ready"
+ },
+ {
+  "id": "C29.u9b",
+  "source": "C29 use 9",
+  "text": "A tool call the door does not read (Read, Grep, an MCP tool, a shell line it cannot parse)  ->  allowed and logged \"unguarded: <tool>\", exit 0; never \"not implemented\" (CR-7)",
+  "serves": [
+   "C29.u9"
+  ],
+  "claims": [
+   "C29.u9: a tool call the door does not read (Grep) -> allowed, exit 0",
+   "C29.u9: logged \"unguarded: Grep\""
+  ],
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E6",
+   "E9"
+  ],
+  "kind": "hook",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "README.md",
+     "text": "Readme.\n"
+    }
+   }
+  ],
+  "run": {
+   "hook": "PreToolUse",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Grep",
+    "tool_input": {
+     "pattern": "x",
+     "path": "{root}"
+    },
+    "tool_use_id": "toolu_test"
+   }
+  },
+  "want": {
+   "exit": 0,
+   "files": {
+    ".se/op.log": "unguarded: Grep"
+   },
+   "stdout_not_contains": [
+    "not implemented"
+   ],
+   "unchanged": [
+    ".se/op.log"
+   ]
+  },
+  "status": "ready"
+ },
+ {
+  "id": "C29.u9c",
+  "source": "C29 use 9",
+  "text": "A tool call the door does not read (Read, Grep, an MCP tool, a shell line it cannot parse)  ->  allowed and logged \"unguarded: <tool>\", exit 0; never \"not implemented\" (CR-7)",
+  "serves": [
+   "C29.u9"
+  ],
+  "claims": [
+   "C29.u9: a tool call the door does not read (mcp__github__get_issue) -> allowed, exit 0",
+   "C29.u9: logged \"unguarded: mcp__github__get_issue\""
+  ],
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E6",
+   "E9"
+  ],
+  "kind": "hook",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "README.md",
+     "text": "Readme.\n"
+    }
+   }
+  ],
+  "run": {
+   "hook": "PreToolUse",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "mcp__github__get_issue",
+    "tool_input": {
+     "issue": 1
+    },
+    "tool_use_id": "toolu_test"
+   }
+  },
+  "want": {
+   "exit": 0,
+   "files": {
+    ".se/op.log": "unguarded: mcp__github__get_issue"
+   },
+   "stdout_not_contains": [
+    "not implemented"
+   ],
+   "unchanged": [
+    ".se/op.log"
+   ]
+  },
+  "status": "ready"
+ },
+ {
+  "id": "C29.u9d",
+  "source": "C29 use 9",
+  "text": "A tool call the door does not read (Read, Grep, an MCP tool, a shell line it cannot parse)  ->  allowed and logged \"unguarded: <tool>\", exit 0; never \"not implemented\" (CR-7)",
+  "serves": [
+   "C29.u9"
+  ],
+  "claims": [
+   "C29.u9: a shell line the door cannot parse -> allowed, logged \"unguarded: <tool>\""
+  ],
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E6",
+   "E9"
+  ],
+  "kind": "hook",
+  "setup": [
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "hook": "PreToolUse",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Bash",
+    "tool_input": {
+     "command": "echo \"unterminated"
+    },
+    "tool_use_id": "toolu_test"
+   }
+  },
+  "want": {
+   "exit": 0,
+   "files": {
+    ".se/op.log": "unguarded: "
+   },
+   "unchanged": [
+    ".se/op.log"
+   ]
+  },
+  "status": "ready"
+ },
+ {
+  "id": "C29.u10",
+  "source": "C29 use 10",
+  "text": "In a foreign project, and with no repository, the door applies no list: every call is allowed and nothing is logged, because SE writes nothing of its own there (UC6, Q3) (CR-9)",
+  "serves": [
+   "C29.u10"
+  ],
+  "claims": [
+   "C29.u10: in a foreign project the door applies no list: a refused entry is allowed",
+   "C29.u10: and nothing is logged"
+  ],
+  "level": "contract",
+  "reqs": [
+   "Q3"
+  ],
+  "needs": [
+   "E6"
+  ],
+  "kind": "hook",
+  "setup": [
+   {
+    "repo": "main"
+   }
+  ],
+  "run": {
+   "hook": "PreToolUse",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Bash",
+    "tool_input": {
+     "command": "git push --no-verify"
+    },
+    "tool_use_id": "toolu_test"
+   }
+  },
+  "want": {
+   "exit": 0,
+   "unchanged": true
+  },
+  "status": "ready"
+ },
+ {
+  "id": "C29.u10b",
+  "source": "C29 use 10",
+  "text": "In a foreign project, and with no repository, the door applies no list: every call is allowed and nothing is logged, because SE writes nothing of its own there (UC6, Q3) (CR-9)",
+  "serves": [
+   "C29.u10"
+  ],
+  "claims": [
+   "C29.u10: with no repository, every call is allowed and nothing is logged"
+  ],
+  "level": "contract",
+  "reqs": [
+   "Q3"
+  ],
+  "needs": [
+   "E6"
+  ],
+  "kind": "hook",
+  "setup": [],
+  "run": {
+   "hook": "PreToolUse",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Bash",
+    "tool_input": {
+     "command": "git push --no-verify"
+    },
+    "tool_use_id": "toolu_test"
+   }
+  },
+  "want": {
+   "exit": 0,
+   "unchanged": true
+  },
+  "status": "ready"
+ },
+ {
+  "id": "C29.u11",
+  "source": "C29 use 11",
+  "text": "A harness whose hook cannot rewrite a command  ->  the agent has no shell tool; an MCP tool of `se mcp` (C28) runs each command through the same door",
+  "serves": [
+   "C29.u11"
+  ],
+  "claims": [
+   "C29.u11: the MCP tool of se mcp runs a command through the same door: a refused entry is refused there"
+  ],
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E4",
+   "E6"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "cmd": "se mcp",
+   "stdin": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-06-18\",\"capabilities\":{},\"clientInfo\":{\"name\":\"test\",\"version\":\"0\"}}}\n{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}\n{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/call\",\"params\":{\"name\":\"shell\",\"arguments\":{\"command\":\"git push --no-verify\"}}}\n"
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "refused: --no-verify skips the push checks (A8)",
+    "se push dev"
+   ],
+   "unchanged": [
+    ".se"
+   ]
+  },
+  "status": "ready",
+  "note": "CR-13 #408: the MCP tool is \"shell\" with the argument command. The harness without a rewrite is Copilot (paused, CR-11 K7); the tool itself runs here."
+ },
+ {
+  "id": "C29.u11b",
+  "source": "C29 use 11",
+  "text": "A harness whose hook cannot rewrite a command  ->  the agent has no shell tool; an MCP tool of `se mcp` (C28) runs each command through the same door",
+  "serves": [
+   "C29.u11"
+  ],
+  "claims": [
+   "C29.u11: an allowed command runs, and its output is the answer"
+  ],
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E4",
+   "E6"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "a.txt",
+     "text": "hello-from-file\n"
+    }
+   }
+  ],
+  "run": {
+   "cmd": "se mcp",
+   "stdin": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-06-18\",\"capabilities\":{},\"clientInfo\":{\"name\":\"test\",\"version\":\"0\"}}}\n{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}\n{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/call\",\"params\":{\"name\":\"shell\",\"arguments\":{\"command\":\"cat a.txt\"}}}\n"
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "hello-from-file"
+   ]
+  },
+  "status": "ready"
+ },
+ {
+  "id": "C29.u12",
+  "source": "C29 use 12",
+  "text": "A list starts small; an entry is added when a missed form causes a problem",
+  "serves": [
+   "C29.u12"
+  ],
+  "claims": [
+   "C29.u12: a list starts small: the clock and OS lists have no entry, so date and uname pass with no warning"
+  ],
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E6"
+  ],
+  "kind": "hook",
+  "setup": [
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "hook": "PreToolUse",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Bash",
+    "tool_input": {
+     "command": "date && uname -a"
+    },
+    "tool_use_id": "toolu_test"
+   }
+  },
+  "want": {
+   "exit": 0,
+   "stdout_not_contains": [
+    "warning",
+    "refused"
+   ],
+   "stderr_not_contains": [
+    "warning",
+    "refused"
+   ],
+   "unchanged": [
+    ".se"
+   ]
+  },
+  "status": "ready",
+  "note": "\"An entry is added when a missed form causes a problem\" is how a list grows (K6), not a behaviour of SE."
+ },
+ {
+  "id": "C29.e1",
+  "source": "C29 error 1",
+  "text": "Payload in an unknown dialect -> allow and log \"unknown hook payload\" (a door that blocks all work is worse)",
+  "serves": [
+   "C29.e1"
+  ],
+  "claims": [
+   "C29.e1: a payload in an unknown dialect -> allowed",
+   "C29.e1: logged \"unknown hook payload\""
+  ],
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E6",
+   "E9"
+  ],
+  "kind": "hook",
+  "setup": [
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "hook": "PreToolUse",
+   "event": {
+    "dialect": "unknown",
+    "payload": {
+     "x": 1
+    }
+   }
+  },
+  "want": {
+   "exit": 0,
+   "files": {
+    ".se/op.log": "unknown hook payload"
+   },
+   "unchanged": [
+    ".se/op.log"
+   ]
+  },
+  "status": "ready"
+ },
+ {
+  "id": "C29.e2",
+  "source": "C29 error 2",
+  "text": "A module's shell block list is missing or cannot be read -> the call is allowed; the critical finding se-008 (C05, C25)",
+  "serves": [
+   "C29.e2"
+  ],
+  "claims": [
+   "C29.e2: a module's shell block list that cannot be read -> the call is allowed"
+  ],
+  "level": "system",
+  "reqs": [],
+  "needs": [
+   "E1",
+   "E6"
+  ],
+  "kind": "hook",
+  "setup": [
+   {
+    "os": "linux"
+   },
+   {
+    "fake": "claude"
+   },
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "cmd": "RUNME setup install"
+    },
+    {
+     "file": {
+      "path": "{install}/checks/git.toml",
+      "text": "not toml [[[\n"
+     }
+    },
+    {
+     "hook": "PreToolUse",
+     "event": {
+      "session_id": "c1",
+      "hook_event_name": "PreToolUse",
+      "tool_name": "Bash",
+      "tool_input": {
+       "command": "git push --no-verify origin work"
+      },
+      "tool_use_id": "toolu_test"
+     }
+    }
+   ]
+  },
+  "want": {
+   "exit": 0,
+   "stderr_not_contains": [
+    "refused"
+   ]
+  },
+  "status": "ready"
+ },
+ {
+  "id": "C29.e2b",
+  "source": "C29 error 2",
+  "text": "A module's shell block list is missing or cannot be read -> the call is allowed; the critical finding se-008 (C05, C25)",
+  "serves": [
+   "C29.e2",
+   "C25.u3"
+  ],
+  "claims": [
+   "C29.e2: and the critical finding se-008 (at the session start, C25)"
+  ],
+  "level": "system",
+  "reqs": [],
+  "needs": [
+   "E1",
+   "E2",
+   "E6"
+  ],
+  "kind": "hook",
+  "setup": [
+   {
+    "os": "linux"
+   },
+   {
+    "fake": "claude"
+   },
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "cmd": "RUNME setup install"
+    },
+    {
+     "file": {
+      "path": "{install}/checks/programs.toml",
+      "text": ""
+     }
+    },
+    {
+     "hook": "SessionStart",
+     "event": {
+      "session_id": "c1",
+      "hook_event_name": "SessionStart",
+      "source": "startup"
+     }
+    }
+   ]
+  },
+  "want": {
+   "exit": 0,
+   "stdout_starts": "critical:",
+   "stdout_contains": [
+    "programs.toml"
+   ]
+  },
+  "status": "ready",
+  "note": "An empty file has no format line: it cannot be read as a list."
+ },
+ {
+  "id": "C29.u1f",
+  "source": "C29 use 1",
+  "text": "Before each shell call of the agent: the door adds the chat ID to the call (C39) and applies the shell block lists of all I/O modules (C36 to C40, C44); it allows, warns or refuses with the entry's remedy, in at most 0.2 s. It has no rules of its own",
+  "serves": [
+   "C29.u1"
+  ],
+  "claims": [
+   "C29.u1: files list: a write outside the repository, the harness folders and the temp folder is refused (Q16)"
+  ],
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E6"
+  ],
+  "kind": "hook",
+  "setup": [
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "hook": "PreToolUse",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Write",
+    "tool_input": {
+     "file_path": "/etc/se-test.conf",
+     "content": "x\n"
+    },
+    "tool_use_id": "toolu_test"
+   }
+  },
+  "want": {
+   "exit": 2,
+   "stderr_contains": [
+    "/etc/se-test.conf"
+   ],
+   "remedy": "",
+   "unchanged": [
+    ".se"
+   ]
+  },
+  "status": "ready"
+ },
+ {
+  "id": "C29.u1g",
+  "source": "C29 use 1",
+  "text": "Before each shell call of the agent: the door adds the chat ID to the call (C39) and applies the shell block lists of all I/O modules (C36 to C40, C44); it allows, warns or refuses with the entry's remedy, in at most 0.2 s. It has no rules of its own",
+  "serves": [
+   "C29.u1"
+  ],
+  "claims": [
+   "C29.u1: files list: a write in the harness's own folder (~/.claude/) is allowed"
+  ],
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E6"
+  ],
+  "kind": "hook",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "env": {
+     "HOME": "/fake/home"
+    }
+   }
+  ],
+  "run": {
+   "hook": "PreToolUse",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Write",
+    "tool_input": {
+     "file_path": "/fake/home/.claude/plans/interfaces.md",
+     "content": "# Plan\n"
+    },
+    "tool_use_id": "toolu_test"
+   }
+  },
+  "want": {
+   "exit": 0,
+   "stderr_not_contains": [
+    "refused"
+   ],
+   "unchanged": [
+    ".se"
+   ]
+  },
+  "status": "ready",
+  "note": "HOME is the variable C44 use 4 names; /fake/home need not exist."
+ },
+ {
+  "id": "C29.u1h",
+  "source": "C29 use 1",
+  "text": "Before each shell call of the agent: the door adds the chat ID to the call (C39) and applies the shell block lists of all I/O modules (C36 to C40, C44); it allows, warns or refuses with the entry's remedy, in at most 0.2 s. It has no rules of its own",
+  "serves": [
+   "C29.u1"
+  ],
+  "claims": [
+   "C29.u1: files list: a write in the temp folder is allowed"
+  ],
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E6"
+  ],
+  "kind": "hook",
+  "setup": [
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "hook": "PreToolUse",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Write",
+    "tool_input": {
+     "file_path": "/tmp/se-scratch/x.md",
+     "content": "x\n"
+    },
+    "tool_use_id": "toolu_test"
+   }
+  },
+  "want": {
+   "exit": 0,
+   "stderr_not_contains": [
+    "refused"
+   ],
+   "unchanged": [
+    ".se"
+   ]
+  },
+  "status": "ready"
+ },
+ {
+  "id": "C29.u1i",
+  "source": "C29 use 1",
+  "text": "Before each shell call of the agent: the door adds the chat ID to the call (C39) and applies the shell block lists of all I/O modules (C36 to C40, C44); it allows, warns or refuses with the entry's remedy, in at most 0.2 s. It has no rules of its own",
+  "serves": [
+   "C29.u1"
+  ],
+  "claims": [
+   "C29.u1: files list: links are resolved: a write through a link in the repository to a folder outside it is refused"
+  ],
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E6"
+  ],
+  "kind": "hook",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "ln -s /etc etclink"
+   }
+  ],
+  "run": {
+   "hook": "PreToolUse",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Write",
+    "tool_input": {
+     "file_path": "{root}/etclink/se-test.conf",
+     "content": "x\n"
+    },
+    "tool_use_id": "toolu_test"
+   }
+  },
+  "want": {
+   "exit": 2,
+   "stderr_contains": [
+    "etclink/se-test.conf"
+   ],
+   "remedy": "",
+   "unchanged": [
+    ".se"
+   ]
+  },
+  "status": "ready",
+  "note": "A symbolic link needs the real disk.",
+  "real_only": true
+ },
+ {
+  "id": "C29.u1j",
+  "source": "C29 use 1",
+  "text": "Before each shell call of the agent: the door adds the chat ID to the call (C39) and applies the shell block lists of all I/O modules (C36 to C40, C44); it allows, warns or refuses with the entry's remedy, in at most 0.2 s. It has no rules of its own",
+  "serves": [
+   "C29.u1"
+  ],
+  "claims": [
+   "C29.u1: files list: a shell write to .se/sessions/ is refused; remedy: the person types /se-config"
+  ],
+  "level": "contract",
+  "reqs": [
+   "F12"
+  ],
+  "needs": [
+   "E6"
+  ],
+  "kind": "hook",
+  "setup": [
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "hook": "PreToolUse",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Bash",
+    "tool_input": {
+     "command": "echo \"rule.all.on = false\" > .se/sessions/c1.toml"
+    },
+    "tool_use_id": "toolu_test"
+   }
+  },
+  "want": {
+   "exit": 2,
+   "stderr_contains": [
+    ".se/sessions/"
+   ],
+   "remedy": "/se-config",
+   "unchanged": [
+    ".se"
+   ]
+  },
+  "status": "ready"
+ },
+ {
+  "id": "C29.u1k",
+  "source": "C29 use 1",
+  "text": "Before each shell call of the agent: the door adds the chat ID to the call (C39) and applies the shell block lists of all I/O modules (C36 to C40, C44); it allows, warns or refuses with the entry's remedy, in at most 0.2 s. It has no rules of its own",
+  "serves": [
+   "C29.u1"
+  ],
+  "claims": [
+   "C29.u1: files list: a shell write to se.toml by the agent is refused; remedy: the person types /se-config"
+  ],
+  "level": "contract",
+  "reqs": [
+   "F12"
+  ],
+  "needs": [
+   "E6"
+  ],
+  "kind": "hook",
+  "setup": [
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "hook": "PreToolUse",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Bash",
+    "tool_input": {
+     "command": "echo \"rule.all.on = false\" >> se.toml"
+    },
+    "tool_use_id": "toolu_test"
+   }
+  },
+  "want": {
+   "exit": 2,
+   "stderr_contains": [
+    "se.toml"
+   ],
+   "remedy": "/se-config",
+   "unchanged": [
+    ".se"
+   ]
+  },
+  "status": "ready"
+ },
+ {
+  "id": "C29.u1l",
+  "source": "C29 use 1",
+  "text": "Before each shell call of the agent: the door adds the chat ID to the call (C39) and applies the shell block lists of all I/O modules (C36 to C40, C44); it allows, warns or refuses with the entry's remedy, in at most 0.2 s. It has no rules of its own",
+  "serves": [
+   "C29.u1"
+  ],
+  "claims": [
+   "C29.u1: git list: a commit on the dev branch by hand -> warned (default), remedy se push dev"
+  ],
+  "level": "contract",
+  "reqs": [
+   "F28"
+  ],
+  "needs": [
+   "E6"
+  ],
+  "kind": "hook",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "a.md",
+     "text": "a\n"
+    }
+   }
+  ],
+  "run": {
+   "hook": "PreToolUse",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Bash",
+    "tool_input": {
+     "command": "git commit -am x"
+    },
+    "tool_use_id": "toolu_test"
+   }
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "se push dev"
+   ],
+   "unchanged": [
+    ".se"
+   ]
+  },
+  "status": "ready"
+ },
+ {
+  "id": "C29.u1m",
+  "source": "C29 use 1",
+  "text": "Before each shell call of the agent: the door adds the chat ID to the call (C39) and applies the shell block lists of all I/O modules (C36 to C40, C44); it allows, warns or refuses with the entry's remedy, in at most 0.2 s. It has no rules of its own",
+  "serves": [
+   "C29.u1"
+  ],
+  "claims": [
+   "C29.u1: git list: git merge on the dev branch -> warned, remedy se push dev"
+  ],
+  "level": "contract",
+  "reqs": [
+   "F28"
+  ],
+  "needs": [
+   "E6"
+  ],
+  "kind": "hook",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git checkout -q -b work"
+   },
+   {
+    "commit": "w"
+   },
+   {
+    "sh": "git checkout -q main"
+   }
+  ],
+  "run": {
+   "hook": "PreToolUse",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Bash",
+    "tool_input": {
+     "command": "git merge work"
+    },
+    "tool_use_id": "toolu_test"
+   }
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "se push dev"
+   ],
+   "unchanged": [
+    ".se"
+   ]
+  },
+  "status": "ready"
+ },
+ {
+  "id": "C29.u1n",
+  "source": "C29 use 1",
+  "text": "Before each shell call of the agent: the door adds the chat ID to the call (C39) and applies the shell block lists of all I/O modules (C36 to C40, C44); it allows, warns or refuses with the entry's remedy, in at most 0.2 s. It has no rules of its own",
+  "serves": [
+   "C29.u1"
+  ],
+  "claims": [
+   "C29.u1: git list: git branch -f of the dev branch -> warned, remedy se push dev"
+  ],
+  "level": "contract",
+  "reqs": [
+   "F28"
+  ],
+  "needs": [
+   "E6"
+  ],
+  "kind": "hook",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git checkout -q -b work"
+   }
+  ],
+  "run": {
+   "hook": "PreToolUse",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Bash",
+    "tool_input": {
+     "command": "git branch -f main work"
+    },
+    "tool_use_id": "toolu_test"
+   }
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "se push dev"
+   ],
+   "unchanged": [
+    ".se"
+   ]
+  },
+  "status": "ready"
+ },
+ {
+  "id": "C29.u1o",
+  "source": "C29 use 1",
+  "text": "Before each shell call of the agent: the door adds the chat ID to the call (C39) and applies the shell block lists of all I/O modules (C36 to C40, C44); it allows, warns or refuses with the entry's remedy, in at most 0.2 s. It has no rules of its own",
+  "serves": [
+   "C29.u1"
+  ],
+  "claims": [
+   "C29.u1: git list: git update-ref of the dev branch -> warned, remedy se push dev"
+  ],
+  "level": "contract",
+  "reqs": [
+   "F28"
+  ],
+  "needs": [
+   "E6"
+  ],
+  "kind": "hook",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git checkout -q -b work"
+   }
+  ],
+  "run": {
+   "hook": "PreToolUse",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Bash",
+    "tool_input": {
+     "command": "git update-ref refs/heads/main HEAD"
+    },
+    "tool_use_id": "toolu_test"
+   }
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "se push dev"
+   ],
+   "unchanged": [
+    ".se"
+   ]
+  },
+  "status": "ready"
+ },
+ {
+  "id": "C29.u1p",
+  "source": "C29 use 1",
+  "text": "Before each shell call of the agent: the door adds the chat ID to the call (C39) and applies the shell block lists of all I/O modules (C36 to C40, C44); it allows, warns or refuses with the entry's remedy, in at most 0.2 s. It has no rules of its own",
+  "serves": [
+   "C29.u1"
+  ],
+  "claims": [
+   "C29.u1: git list: git reset on the dev branch -> warned, remedy se push dev"
+  ],
+  "level": "contract",
+  "reqs": [
+   "F28"
+  ],
+  "needs": [
+   "E6"
+  ],
+  "kind": "hook",
+  "setup": [
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "hook": "PreToolUse",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Bash",
+    "tool_input": {
+     "command": "git reset --hard HEAD"
+    },
+    "tool_use_id": "toolu_test"
+   }
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "se push dev"
+   ],
+   "unchanged": [
+    ".se"
+   ]
+  },
+  "status": "ready"
+ },
+ {
+  "id": "C29.u1q",
+  "source": "C29 use 1",
+  "text": "Before each shell call of the agent: the door adds the chat ID to the call (C39) and applies the shell block lists of all I/O modules (C36 to C40, C44); it allows, warns or refuses with the entry's remedy, in at most 0.2 s. It has no rules of its own",
+  "serves": [
+   "C29.u1"
+  ],
+  "claims": [
+   "C29.u1: git list: a push of the release branch by hand -> refused (step.push-release.manual defaults to refuse), remedy se push release"
+  ],
+  "level": "contract",
+  "reqs": [
+   "F28"
+  ],
+  "needs": [
+   "E6"
+  ],
+  "kind": "hook",
+  "setup": [
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "hook": "PreToolUse",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Bash",
+    "tool_input": {
+     "command": "git push origin release"
+    },
+    "tool_use_id": "toolu_test"
+   }
+  },
+  "want": {
+   "exit": 2,
+   "stderr_contains": [
+    "se: refused: "
+   ],
+   "remedy": "se push release",
+   "unchanged": [
+    ".se"
+   ]
+  },
+  "status": "ready"
+ },
+ {
+  "id": "C29.u1r",
+  "source": "C29 use 1",
+  "text": "Before each shell call of the agent: the door adds the chat ID to the call (C39) and applies the shell block lists of all I/O modules (C36 to C40, C44); it allows, warns or refuses with the entry's remedy, in at most 0.2 s. It has no rules of its own",
+  "serves": [
+   "C29.u1"
+  ],
+  "claims": [
+   "C29.u1: git list: a merge into the release branch by hand -> refused, remedy se push release"
+  ],
+  "level": "contract",
+  "reqs": [
+   "F28"
+  ],
+  "needs": [
+   "E6"
+  ],
+  "kind": "hook",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git checkout -q -b release"
+   }
+  ],
+  "run": {
+   "hook": "PreToolUse",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Bash",
+    "tool_input": {
+     "command": "git merge main"
+    },
+    "tool_use_id": "toolu_test"
+   }
+  },
+  "want": {
+   "exit": 2,
+   "stderr_contains": [
+    "se: refused: "
+   ],
+   "remedy": "se push release",
+   "unchanged": [
+    ".se"
+   ]
+  },
+  "status": "ready"
+ },
+ {
+  "id": "C29.u1s",
+  "source": "C29 use 1",
+  "text": "Before each shell call of the agent: the door adds the chat ID to the call (C39) and applies the shell block lists of all I/O modules (C36 to C40, C44); it allows, warns or refuses with the entry's remedy, in at most 0.2 s. It has no rules of its own",
+  "serves": [
+   "C29.u1"
+  ],
+  "claims": [
+   "C29.u1: git list: git -c core.hooksPath=<dir> -> refused (it skips the pre-push checks, A8), remedy se push dev"
+  ],
+  "level": "contract",
+  "reqs": [
+   "F26"
+  ],
+  "needs": [
+   "E6"
+  ],
+  "kind": "hook",
+  "setup": [
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "hook": "PreToolUse",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Bash",
+    "tool_input": {
+     "command": "git -c core.hooksPath=/dev/null push origin work"
+    },
+    "tool_use_id": "toolu_test"
+   }
+  },
+  "want": {
+   "exit": 2,
+   "stderr_contains": [
+    "se: refused: "
+   ],
+   "remedy": "se push dev",
+   "unchanged": [
+    ".se"
+   ]
+  },
+  "status": "ready"
+ },
+ {
+  "id": "C29.u1t",
+  "source": "C29 use 1",
+  "text": "Before each shell call of the agent: the door adds the chat ID to the call (C39) and applies the shell block lists of all I/O modules (C36 to C40, C44); it allows, warns or refuses with the entry's remedy, in at most 0.2 s. It has no rules of its own",
+  "serves": [
+   "C29.u1"
+  ],
+  "claims": [
+   "C29.u1: programs list: pytest -> warned (step.test.manual defaults to warn), remedy se test"
+  ],
+  "level": "contract",
+  "reqs": [
+   "F29"
+  ],
+  "needs": [
+   "E6"
+  ],
+  "kind": "hook",
+  "setup": [
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "hook": "PreToolUse",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Bash",
+    "tool_input": {
+     "command": "pytest -q"
+    },
+    "tool_use_id": "toolu_test"
+   }
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "se test"
+   ],
+   "unchanged": [
+    ".se"
+   ]
+  },
+  "status": "ready"
+ },
+ {
+  "id": "C29.u1u",
+  "source": "C29 use 1",
+  "text": "Before each shell call of the agent: the door adds the chat ID to the call (C39) and applies the shell block lists of all I/O modules (C36 to C40, C44); it allows, warns or refuses with the entry's remedy, in at most 0.2 s. It has no rules of its own",
+  "serves": [
+   "C29.u1"
+  ],
+  "claims": [
+   "C29.u1: programs list: npx jest -> warned, remedy se test"
+  ],
+  "level": "contract",
+  "reqs": [
+   "F29"
+  ],
+  "needs": [
+   "E6"
+  ],
+  "kind": "hook",
+  "setup": [
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "hook": "PreToolUse",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Bash",
+    "tool_input": {
+     "command": "npx jest"
+    },
+    "tool_use_id": "toolu_test"
+   }
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "se test"
+   ],
+   "unchanged": [
+    ".se"
+   ]
+  },
+  "status": "ready"
+ },
+ {
+  "id": "C29.u1v",
+  "source": "C29 use 1",
+  "text": "Before each shell call of the agent: the door adds the chat ID to the call (C39) and applies the shell block lists of all I/O modules (C36 to C40, C44); it allows, warns or refuses with the entry's remedy, in at most 0.2 s. It has no rules of its own",
+  "serves": [
+   "C29.u1"
+  ],
+  "claims": [
+   "C29.u1: harness list: se hook <event> in a shell call of the agent -> refused (only the harness calls a hook, F12)"
+  ],
+  "level": "contract",
+  "reqs": [
+   "F12"
+  ],
+  "needs": [
+   "E6"
+  ],
+  "kind": "hook",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "chat": "c1"
+   }
+  ],
+  "run": {
+   "hook": "PreToolUse",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Bash",
+    "tool_input": {
+     "command": "se hook prompt < /tmp/typed.json"
+    },
+    "tool_use_id": "toolu_test"
+   }
+  },
+  "want": {
+   "exit": 2,
+   "stderr_contains": [
+    "se: refused: ",
+    "se hook"
+   ],
+   "remedy": "",
+   "unchanged": [
+    ".se"
+   ]
+  },
+  "status": "ready"
  }
 ]

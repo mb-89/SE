@@ -3,22 +3,104 @@
   "id": "C35.u1",
   "source": "C35 use 1",
   "text": "Internal to E2: one Markdown file per change request in `docs/changes/` (the idea, the chapter it enters, its suspects and their state); the next-step proposal reads the open ones (F7).",
-  "level": "contract",
-  "reqs": [
-   "F37"
-  ],
   "serves": [
    "C35.u1"
+  ],
+  "claims": [
+   "C35.u1: one Markdown file per change request in docs/changes/",
+   "C35.u1: the next-step proposal reads the open ones"
+  ],
+  "level": "contract",
+  "reqs": [
+   "F37",
+   "F7"
   ],
   "needs": [
    "E2"
   ],
-  "kind": "api",
-  "wave": 5,
-  "setup": [],
-  "run": null,
-  "want": {},
+  "kind": "cli",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git checkout -q -b work"
+   },
+   {
+    "file": {
+     "path": "docs/changes/CR-3.md",
+     "text": "---\nformat: change/1\nid: CR-3\nenters: kickoff\nchanges: []\nstate: open\n---\n\nA story for settings.\n"
+    }
+   },
+   {
+    "commit": "change request CR-3"
+   }
+  ],
+  "run": {
+   "cmd": "se state"
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "CR-3"
+   ],
+   "unchanged": [
+    ".se"
+   ]
+  },
   "status": "ready",
-  "todo": "Internal to E2: a person inspects docs/changes/ after C34.u1 (one Markdown file per change request, committed) and that the next-step proposal names the open ones."
+  "note": "The form of change/1 is C35's (CR-13 #13). That the proposal names the open change request is checked as a fragment."
+ },
+ {
+  "id": "C35.u1b",
+  "source": "C35 use 1",
+  "text": "Internal to E2: one Markdown file per change request in `docs/changes/` (the idea, the chapter it enters, its suspects and their state); the next-step proposal reads the open ones (F7).",
+  "serves": [
+   "C35.u1"
+  ],
+  "claims": [
+   "C35.u1: a closed one is not proposed"
+  ],
+  "level": "contract",
+  "reqs": [
+   "F37"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git checkout -q -b work"
+   },
+   {
+    "file": {
+     "path": "docs/changes/CR-3.md",
+     "text": "---\nformat: change/1\nid: CR-3\nenters: kickoff\nchanges: []\nstate: closed\nreason: not needed\n---\n\nA story for settings.\n"
+    }
+   },
+   {
+    "commit": "change request CR-3, closed"
+   }
+  ],
+  "run": {
+   "cmd": "se state"
+  },
+  "want": {
+   "exit": 0,
+   "stdout_not_contains": [
+    "CR-3"
+   ],
+   "stdout_contains": [
+    "next: "
+   ],
+   "unchanged": [
+    ".se"
+   ]
+  },
+  "status": "ready"
  }
 ]
