@@ -99,7 +99,7 @@ func TestValeDidNotRun(t *testing.T) {
 	if err := Apply(x, []Finding{{Rule: "doc-003", Path: "docs/a.md", Line: 1, Severity: "warning", Remedy: "r"}}); err != nil {
 		t.Fatal(err)
 	}
-	if a := Check(x, []string{"docs/a.md"}); !strings.Contains(a.Result, "se-001 error (Vale is not installed); remedy: se install --repair") {
+	if a := Check(x, []string{"docs/a.md"}); !strings.Contains(a.Result, "se-001 error (Vale is not installed); remedy: RUNME setup install vale") {
 		t.Fatalf("missing: %+v", a)
 	}
 	// A Vale that did not run leaves the open prose findings as they are (C32.e1).

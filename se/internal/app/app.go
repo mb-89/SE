@@ -41,7 +41,7 @@ func commands() map[string]command {
 		"raid": func(x sio.IO, args []string, _ cli.Term) cli.Answer {
 			return learn.Raid(x, args, foreign(x))
 		},
-		"trace":       nil,
+		"trace":       func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Trace(x, args) },
 		"upgrade":     nil,
 		"version":     nil,
 		"retro":       func(x sio.IO, _ []string, t cli.Term) cli.Answer { return learn.Retro(x, install.Found(x.Programs), t) },
@@ -109,6 +109,7 @@ func calls() sio.Calls {
 		"E3.step_context": guidance.StepContextCall,
 		"E5.delegate":     delegate.DelegateCall,
 		"E7.results_for":  testsel.ResultsCall,
+		"E7.io_stale":     testsel.IOStaleCall,
 		"E9.logged":       learn.LoggedCall,
 		"E9.log": func(x sio.IO, args json.RawMessage) (any, error) {
 			found, err := learn.LogCall(x, args)

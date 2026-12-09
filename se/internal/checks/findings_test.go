@@ -3,7 +3,6 @@ package checks
 import (
 	"errors"
 	"fmt"
-	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -31,7 +30,7 @@ func TestDeletedFileHasNoFindings(t *testing.T) {
 		`{"rule": "des-004", "path": "ch6/contracts.json", "severity": "error", "cause": "c", "remedy": "r"},`+
 		`{"rule": "des-004", "path": "other/contracts.json", "severity": "error", "cause": "c", "remedy": "r"}]}`))
 	x := sio.IO{Files: tree, Git: repo(tree), Harness: harness.NewFake(nil), Env: map[string]string{}}
-	if _, ok, err := checkFile(x, "", "ch6/contracts.json"); !ok || !errors.Is(err, sio.ErrNotFound) {
+	if _, ok, err := checkFile(x, "", "ch6/contracts.json", true); !ok || !errors.Is(err, sio.ErrNotFound) {
 		t.Fatalf("%v %v", ok, err)
 	}
 	b, _ := tree.Read(findingsPath)
@@ -80,7 +79,7 @@ func TestMissingFormatLine(t *testing.T) {
 		"process/model.toml":       "[[step]]\nid = \"a\"\n",
 	} {
 		_ = tree.Seed(p, []byte(text))
-		found, ok, _ := checkFile(x, "", p)
+		found, ok, _ := checkFile(x, "", p, true)
 		if !ok || len(found) != 1 || found[0].Rule != "se-002" || found[0].Severity != "error" ||
 			!strings.Contains(found[0].Cause, formatOf(p)) {
 			t.Errorf("%s: %+v", p, found)
@@ -94,7 +93,7 @@ func TestMissingFormatLine(t *testing.T) {
 		"se.toml":                  "format = \"settings/1\"\n",
 	} {
 		_ = tree.Seed(p, []byte(text))
-		if found, ok, _ := checkFile(x, "", p); !ok || len(found) != 0 {
+		if found, ok, _ := checkFile(x, "", p, true); !ok || len(found) != 0 {
 			t.Errorf("%s: %+v", p, found)
 		}
 	}
@@ -112,7 +111,7 @@ func TestCheckReadsItsSchema(t *testing.T) {
 		t.Fatal(err)
 	}
 	x := sio.IO{Files: tree, Git: g, Harness: harness.NewFake(nil), Env: map[string]string{}}
-	found, _, err := checkFile(x, "", "ch6/contracts.json")
+	found, _, err := checkFile(x, "", "ch6/contracts.json", true)
 	if err != nil || len(found) != 1 || found[0].Severity != "warning" {
 		t.Fatalf("%+v %v", found, err)
 	}
@@ -147,10 +146,10 @@ func TestSettingsReadOnce(t *testing.T) {
 	}
 	c := &counting{Git: g}
 	x := sio.IO{Files: tree, Git: c, Harness: harness.NewFake(nil), Env: map[string]string{}}
-	if _, _, err := checkFile(x, "", "ch6/contracts.json"); err != nil {
+	if _, _, err := checkFile(x, "", "ch6/contracts.json", true); err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(c.calls, []string{"show se.toml"}) {
+	if strings.Count(strings.Join(c.calls, ","), "show se.toml") != 1 { // tst-002 lists the tree too
 		t.Fatalf("git calls %v", c.calls)
 	}
 }
