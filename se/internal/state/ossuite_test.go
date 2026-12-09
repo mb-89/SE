@@ -1,0 +1,36 @@
+package state
+
+import (
+	"encoding/json"
+	"slices"
+	"testing"
+
+	"se/internal/api"
+	"se/internal/cli"
+	sio "se/internal/io"
+	"se/internal/io/osdoor"
+)
+
+// C25 use 4, F40: on an operating system the installed release was not tested on, the session start runs the OS
+// door's suite (E7.os_suite) and reports its finding; on Linux it does not; without a door it goes on.
+func TestStartRunsTheOSSuite(t *testing.T) {
+	for _, c := range []struct {
+		door sio.OS
+		runs bool
+	}{{osdoor.NewFake("windows"), true}, {osdoor.NewFake("linux"), false}, {nil, false}} {
+		x, _, _ := project(t, "work")
+		x.OS = c.door
+		var asked []string
+		x.Calls = sio.Calls{"E7.os_suite": func(_ sio.IO, args json.RawMessage) (any, error) {
+			var a struct{ Tested_on []string }
+			_ = json.Unmarshal(args, &a)
+			asked = a.Tested_on
+			return api.Finding{Rule: "se-009", Path: "os/windows", Severity: "info", Remedy: "none"}, nil
+		}}
+		a := Start(x, schema, sio.Event{Chat: "c1", Dialect: "claude", Kind: "session-start"})
+		got := slices.ContainsFunc(a.Findings, func(f api.Finding) bool { return f.Rule == "se-009" })
+		if got != c.runs || (c.runs && (len(asked) != 1 || asked[0] != "linux")) || a.Kind != cli.Done {
+			t.Errorf("%v: findings %+v, asked %v, kind %v", c.door, a.Findings, asked, a.Kind)
+		}
+	}
+}
