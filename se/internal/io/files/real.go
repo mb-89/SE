@@ -1,13 +1,16 @@
 package files
 
 import (
+	"bufio"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 	"time"
 
 	sio "se/internal/io"
@@ -208,6 +211,53 @@ func (r Real) Append(p, line, by string) error {
 	}
 	_, err = f.Write([]byte(line + "\n"))
 	return errors.Join(err, f.Close())
+}
+
+// Head makes a missing file as a temp file with the first line, then links it to its name: the link fails when the
+// file is there, so only one caller makes it. Then it reads up to the first line break.
+func (r Real) Head(p, first, by string) (string, error) {
+	full, err := r.target(p, by)
+	if err == nil {
+		err = oneLine(p, first)
+	}
+	if err != nil {
+		return "", err
+	}
+	if _, err := os.Stat(full); errors.Is(err, os.ErrNotExist) {
+		if err := create(full, first+"\n"); err != nil {
+			return "", err
+		}
+	}
+	f, err := os.Open(full)
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+	l, err := bufio.NewReader(f).ReadString('\n')
+	if errors.Is(err, io.EOF) {
+		err = nil
+	}
+	return strings.TrimSuffix(l, "\n"), err
+}
+
+// create makes the file full with data, unless it is there already.
+func create(full, data string) error {
+	t, err := os.CreateTemp(filepath.Dir(full), "."+filepath.Base(full)+".tmp-*")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(t.Name())
+	_, err = t.WriteString(data)
+	if err = errors.Join(err, t.Close()); err != nil {
+		return err
+	}
+	if err := os.Chmod(t.Name(), 0o644); err != nil {
+		return err
+	}
+	if err := os.Link(t.Name(), full); err != nil && !errors.Is(err, os.ErrExist) {
+		return err
+	}
+	return nil
 }
 
 func (r Real) List(dir string) ([]string, error) {

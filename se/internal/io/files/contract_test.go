@@ -190,6 +190,37 @@ func suite(t *testing.T, make func(t *testing.T) (sio.Files, Rules), link func(t
 			t.Errorf("Rel through a link to outside: %v", err)
 		}
 	})
+	t.Run("head: a new file gets its first line once, before every appended line (finding 17)", func(t *testing.T) {
+		f, _ := make(t)
+		const n = 30
+		var wg sync.WaitGroup
+		var errs [n]error
+		for i := range n {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				first, err := f.Head(".se/op.log", "# format: op-log/1", "E9 Learning")
+				if err == nil && first != "# format: op-log/1" {
+					err = fmt.Errorf("first line %q", first)
+				}
+				errs[i] = errors.Join(err, f.Append(".se/op.log", fmt.Sprint(i), "E9 Learning"))
+			}()
+		}
+		wg.Wait()
+		if err := errors.Join(errs[:]...); err != nil {
+			t.Fatal(err)
+		}
+		b, _ := f.Read(".se/op.log")
+		if ls := strings.Split(string(b), "\n"); len(ls) != n+2 || ls[0] != "# format: op-log/1" || strings.Count(string(b), "# format") != 1 {
+			t.Fatalf("%q", b)
+		}
+		if first, err := f.Head(".se/op.log", "other", "E9 Learning"); err != nil || first != "# format: op-log/1" {
+			t.Fatalf("an existing file: %q %v", first, err)
+		}
+		if _, err := f.Head(".se/op.log", "x", "E2 Session and state"); err == nil {
+			t.Fatal("head by another element passed")
+		}
+	})
 	t.Run("update: updates at the same time lose no change", func(t *testing.T) {
 		f, _ := make(t)
 		const n = 30

@@ -33,6 +33,10 @@ type Files interface {
 	// Append adds one line (no line break in it) and its line break to the end of the file, in one append; it
 	// never rewrites the file. It makes a missing file.
 	Append(path, line, by string) error
+	// Head gives the first line of the file (no line break). A missing file is made with first as its first line
+	// in one step, so callers at the same time make it once and no line comes before it. It reads no more of the
+	// file than its first line.
+	Head(path, first, by string) (string, error)
 	List(dir string) ([]string, error)
 	// In gives the module of the folder dir of the repository (a new project's folder), with the same rules; its
 	// paths are relative to dir.
