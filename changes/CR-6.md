@@ -24,3 +24,9 @@ State: decided by the integrator during the unattended build (8.4); open to the 
 | 6.2 | E2 owns `.gitignore` |
 | 7 | 8 new cases (scaffold, then written); E10 |
 | 8 | wave 3 fix items |
+
+## The person's verdict (9 Dec, gate 8 review)
+Accepted, except:
+- E2: dropped, and se-004 with it. Settings are read as on disk (CR-11 K2), so a hand commit of `se.toml` is not a finding.
+- E3: se-003 (the op log not written) is a warning, not critical (lenient by default, CR-11 K6).
+- E10, E11: the `CLAUDE_ENV_FILE` route stays until the shell door of CR-11 K3 replaces it.
