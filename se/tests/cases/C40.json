@@ -5,6 +5,9 @@
   "text": "clock.now()  ->  2026-12-08T19:27:20Z (UTC, the transcript's clock, Q14)",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C40.u1"
+  ],
   "needs": [
    "E10"
   ],
@@ -13,8 +16,8 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "note": "Checked by the C40 clock contract suite (se/internal/io/clock/contract_test.go, case \"now is in UTC\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it. A case in the tables cannot check the time: real mode uses the real clock."
+  "status": "ready",
+  "todo": "Checked by the C40 clock contract suite (se/internal/io/clock/contract_test.go, case \"now is in UTC\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it. A case in the tables cannot check the time: real mode uses the real clock."
  },
  {
   "id": "C40.u2",
@@ -24,6 +27,9 @@
   "reqs": [
    "C6"
   ],
+  "serves": [
+   "C40.u2"
+  ],
   "needs": [
    "E10"
   ],
@@ -32,7 +38,7 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "note": "Checked by the C40 clock contract suite (se/internal/io/clock/contract_test.go, test TestFakeMovesOnlyWhenTold), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it."
+  "status": "ready",
+  "todo": "Checked by the C40 clock contract suite (se/internal/io/clock/contract_test.go, test TestFakeMovesOnlyWhenTold), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it."
  }
 ]

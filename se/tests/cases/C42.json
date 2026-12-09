@@ -5,6 +5,9 @@
   "text": "step(\"6.1\")  ->  {\"name\": \"Interfaces\", \"inputs\": [\"5.6\"], \"owns\": [\"ch6/contracts.json\"], \"gate\": false, \"repeatable\": false, \"renamed_from\": []}",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C42.u1"
+  ],
   "needs": [
    "E2"
   ],
@@ -53,6 +56,9 @@
   "text": "gates()  ->  [\"G1\", \"G2\", ...]  (a gate is a step with `gate: true`; its review is the gate review method)",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C42.u2"
+  ],
   "needs": [
    "E2"
   ],
@@ -91,6 +97,9 @@
   "text": "E4 generates the step targets from this model; it holds no copy of the step graph",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C42.u3"
+  ],
   "needs": [
    "E4",
    "E2"
@@ -129,6 +138,9 @@
   "text": "A project with no `process/model.toml` uses the model of the installation (C01) (CR-5)",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C42.u4"
+  ],
   "needs": [
    "E2"
   ],
@@ -162,6 +174,9 @@
   "text": "se 6.1  ->  \"up to date\" only when the step's latest checkpoint carries `SE-Inputs: <hash>` equal to the hash of its input names and contents now; a step with no checkpoint, or whose input steps are not done, is never up to date (CR-8)",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C42.u5"
+  ],
   "needs": [
    "E2"
   ],
@@ -205,6 +220,9 @@
   "text": "A trailer names a step the model does not know -> mapped through `renamed_from`; else a warning finding, and the commit is not counted",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C42.e1"
+  ],
   "needs": [
    "E2",
    "E4",
@@ -267,6 +285,9 @@
   "reqs": [
    "F7"
   ],
+  "serves": [
+   "C42.e2"
+  ],
   "needs": [
    "E2",
    "E4"
@@ -314,6 +335,9 @@
   "text": "A done step whose owned paths changed after its checkpoint -> open again (rework)",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C42.e3"
+  ],
   "needs": [
    "E2",
    "E4"
@@ -370,6 +394,9 @@
   "text": "A squash or rebase removed trailers -> state from the trailers that remain; the person can mark a step with `se step done <id> --reason`, which writes an empty checkpoint",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C42.e4"
+  ],
   "needs": [
    "E2",
    "E4"

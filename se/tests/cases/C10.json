@@ -5,6 +5,9 @@
   "text": "results_for(tree=\"a1b2c3\")  ->  {\"passed\": 212, \"failed\": 0, \"selected\": 34, \"skipped_unaffected\": 178}",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C10.u1"
+  ],
   "needs": [
    "E7"
   ],
@@ -13,8 +16,8 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "note": "Underspecified: C10 takes a tree hash and does not say whether a ref such as HEAD is accepted, so a case cannot name the tree its own se test ran on."
+  "status": "ready",
+  "todo": "Underspecified: C10 takes a tree hash and does not say whether a ref such as HEAD is accepted, so a case cannot name the tree its own se test ran on."
  },
  {
   "id": "C10.e1",
@@ -22,6 +25,9 @@
   "text": "No result for this tree -> \"no results for a1b2c3; run se test\"",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C10.e1"
+  ],
   "needs": [
    "E7"
   ],

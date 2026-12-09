@@ -9,6 +9,9 @@
    "Q4",
    "Q12"
   ],
+  "serves": [
+   "C21.u1"
+  ],
   "needs": [
    "E1",
    "E2"
@@ -18,8 +21,8 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "note": "Demonstration on clean Windows 11 and Ubuntu LTS: a person runs the README line and checks the report \"SE <version> installed for claude, copilot. Start a session and ask: what next?\"."
+  "status": "ready",
+  "todo": "Demonstration on clean Windows 11 and Ubuntu LTS: a person runs the README line and checks the report \"SE <version> installed for claude, copilot. Start a session and ask: what next?\"."
  },
  {
   "id": "C21.u2",
@@ -28,6 +31,9 @@
   "level": "contract",
   "reqs": [
    "F3"
+  ],
+  "serves": [
+   "C21.u2"
   ],
   "needs": [
    "E1",
@@ -38,8 +44,8 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "note": "Needs an older installation and the real package sources; a person checks the upgrade list, that N changes nothing, and that a second install run prints no install lines."
+  "status": "ready",
+  "todo": "Needs an older installation and the real package sources; a person checks the upgrade list, that N changes nothing, and that a second install run prints no install lines."
  },
  {
   "id": "C21.u3",
@@ -49,6 +55,9 @@
   "reqs": [
    "Q17"
   ],
+  "serves": [
+   "C21.u3"
+  ],
   "needs": [
    "E1"
   ],
@@ -57,8 +66,8 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "note": "Demonstration on Linux and Windows: RUNME is the installer script, not `se`, and a removal changes the machine. A person runs RUNME --remove vale, checks the report names E6 Checks, and that se check on a prose file then reports se-001 at the level of the prose rules (a warning while prose rules are warnings, CR-6 E3)."
+  "status": "ready",
+  "todo": "Demonstration on Linux and Windows: RUNME is the installer script, not `se`, and a removal changes the machine. A person runs RUNME --remove vale, checks the report names E6 Checks, and that se check on a prose file then reports se-001 at the level of the prose rules (a warning while prose rules are warnings, CR-6 E3)."
  },
  {
   "id": "C21.u4",
@@ -69,6 +78,9 @@
    "F17",
    "Q17"
   ],
+  "serves": [
+   "C21.u4"
+  ],
   "needs": [
    "E1"
   ],
@@ -77,8 +89,8 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "note": "Demonstration on Linux and Windows: RUNME is the installer script, not `se`. A person runs RUNME --uninstall in a machine with an SE project and checks the report, that only RUNME and folders in use remain, that SE is gone from both harnesses, and that the project files are unchanged (git status is clean)."
+  "status": "ready",
+  "todo": "Demonstration on Linux and Windows: RUNME is the installer script, not `se`. A person runs RUNME --uninstall in a machine with an SE project and checks the report, that only RUNME and folders in use remain, that SE is gone from both harnesses, and that the project files are unchanged (git status is clean)."
  },
  {
   "id": "C21.u5",
@@ -88,6 +100,9 @@
   "reqs": [
    "Q15"
   ],
+  "serves": [
+   "C21.u5"
+  ],
   "needs": [
    "E1"
   ],
@@ -96,8 +111,8 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "note": "Timing on a real machine: a person runs RUNME for an install, an upgrade, a removal and the uninstall, and checks a progress line at least once a minute during each. A test reads no clock (C6)."
+  "status": "ready",
+  "todo": "Timing on a real machine: a person runs RUNME for an install, an upgrade, a removal and the uninstall, and checks a progress line at least once a minute during each. A test reads no clock (C6)."
  },
  {
   "id": "C21.e1",
@@ -107,6 +122,9 @@
   "reqs": [
    "Q7"
   ],
+  "serves": [
+   "C21.e1"
+  ],
   "needs": [
    "E1"
   ],
@@ -115,8 +133,8 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "note": "Underspecified: C21 does not say how a source reaches E1 (a flag of the install line, an entry in apm.yml). A person adds a source outside the allowlist and checks \"not an allowed source: <url>\"."
+  "status": "ready",
+  "todo": "Underspecified: C21 does not say how a source reaches E1 (a flag of the install line, an entry in apm.yml). A person adds a source outside the allowlist and checks \"not an allowed source: <url>\"."
  },
  {
   "id": "C21.e2",
@@ -125,6 +143,9 @@
   "level": "contract",
   "reqs": [
    "Q5"
+  ],
+  "serves": [
+   "C21.e2"
   ],
   "needs": [
    "E1",

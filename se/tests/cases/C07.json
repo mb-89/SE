@@ -5,6 +5,9 @@
   "text": "se decide \"Store state in commit trailers\" --option \"commit trailers\" --option \"a state file\"  ->  writes docs/decisions/0007-store-state-in-commit-trailers.md from the template, with the two options",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C07.u1"
+  ],
   "needs": [
    "E3",
    "E4"
@@ -76,6 +79,9 @@
   "text": "A decision with fewer than two options -> refused: \"a decision names at least two options\"; remedy: add --option twice",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C07.e1"
+  ],
   "needs": [
    "E3",
    "E4"

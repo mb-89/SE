@@ -7,6 +7,9 @@
   "reqs": [
    "F8"
   ],
+  "serves": [
+   "C08.u1"
+  ],
   "needs": [
    "E3",
    "E2",
@@ -39,6 +42,9 @@
   "text": "The same correction a second time -> \"c-012 already kept; its check gen-001 is off\" (the DEC4 tripwire)",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C08.e1"
+  ],
   "needs": [
    "E3",
    "E2",

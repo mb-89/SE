@@ -7,6 +7,9 @@
   "reqs": [
    "F6"
   ],
+  "serves": [
+   "E2.b1"
+  ],
   "needs": [
    "E2",
    "E4"
@@ -43,6 +46,9 @@
   "reqs": [
    "F7"
   ],
+  "serves": [
+   "E2.b2"
+  ],
   "needs": [
    "E2",
    "E3"
@@ -62,6 +68,9 @@
   "level": "element",
   "reqs": [
    "F6"
+  ],
+  "serves": [
+   "E2.b3"
   ],
   "needs": [
    "E2",
@@ -113,6 +122,9 @@
   "text": "a repeatable step (notes) can be done again; it never blocks the order",
   "level": "element",
   "reqs": [],
+  "serves": [
+   "E2.b4"
+  ],
   "needs": [
    "E2",
    "E4"
@@ -160,6 +172,9 @@
   "text": "foreign project -> state from nothing, no commits, house rules first (F13)",
   "level": "element",
   "reqs": [],
+  "serves": [
+   "E2.b5"
+  ],
   "needs": [
    "E2",
    "E4"
@@ -198,6 +213,9 @@
   "level": "element",
   "reqs": [
    "F5"
+  ],
+  "serves": [
+   "E2.b6"
   ],
   "needs": [
    "E2",
@@ -240,6 +258,9 @@
   "level": "element",
   "reqs": [
    "F11"
+  ],
+  "serves": [
+   "E2.b7"
   ],
   "needs": [
    "E2",
@@ -294,6 +315,9 @@
   "reqs": [
    "F12"
   ],
+  "serves": [
+   "E2.b8"
+  ],
   "needs": [
    "E2",
    "E4"
@@ -330,6 +354,9 @@
   "level": "element",
   "reqs": [
    "F12"
+  ],
+  "serves": [
+   "E2.b9"
   ],
   "needs": [
    "E2",
@@ -376,6 +403,9 @@
   "level": "element",
   "reqs": [
    "Q9"
+  ],
+  "serves": [
+   "E2.b10"
   ],
   "needs": [
    "E8",
@@ -431,6 +461,9 @@
   "reqs": [
    "F36"
   ],
+  "serves": [
+   "E2.b11"
+  ],
   "needs": [
    "E2",
    "E4",
@@ -481,6 +514,9 @@
   "reqs": [
    "F37"
   ],
+  "serves": [
+   "E2.b12"
+  ],
   "needs": [
    "E2"
   ],
@@ -499,6 +535,9 @@
   "level": "element",
   "reqs": [
    "F5"
+  ],
+  "serves": [
+   "E2.b13"
   ],
   "needs": [
    "E2"
@@ -544,6 +583,9 @@
   "reqs": [
    "F4"
   ],
+  "serves": [
+   "E2.b14"
+  ],
   "needs": [
    "E2",
    "E4"
@@ -574,6 +616,9 @@
   "reqs": [
    "F10"
   ],
+  "serves": [
+   "E2.b15"
+  ],
   "needs": [
    "E2"
   ],
@@ -582,8 +627,8 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "note": "Demonstration with a real harness, as C25.u2: the hook script is not `se`. A person makes se missing and checks a tool call passes with a critical notice, and se land and se release are refused until se runs."
+  "status": "ready",
+  "todo": "Demonstration with a real harness, as C25.u2: the hook script is not `se`. A person makes se missing and checks a tool call passes with a critical notice, and se land and se release are refused until se runs."
  },
  {
   "id": "E2.b16",
@@ -592,6 +637,9 @@
   "level": "element",
   "reqs": [
    "Q5"
+  ],
+  "serves": [
+   "E2.b16"
   ],
   "needs": [
    "E2",
@@ -635,6 +683,7 @@
   "reqs": [
    "F5"
   ],
+  "serves": [],
   "needs": [
    "E2",
    "E4"

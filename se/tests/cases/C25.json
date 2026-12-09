@@ -7,6 +7,9 @@
   "reqs": [
    "F6"
   ],
+  "serves": [
+   "C25.u1"
+  ],
   "needs": [
    "E2",
    "E4",
@@ -54,6 +57,9 @@
   "reqs": [
    "F10"
   ],
+  "serves": [
+   "C25.u2"
+  ],
   "needs": [
    "E2"
   ],
@@ -62,8 +68,8 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "note": "Demonstration with a real harness: the hook script is the harness's command, not `se`, and the runner only runs `se`. A person makes se missing, crashing and slow in turn, and checks each tool call passes with a critical notice, and that a landing and a release are refused until se runs again."
+  "status": "ready",
+  "todo": "Demonstration with a real harness: the hook script is the harness's command, not `se`, and the runner only runs `se`. A person makes se missing, crashing and slow in turn, and checks each tool call passes with a critical notice, and that a landing and a release are refused until se runs again."
  },
  {
   "id": "C25.u3",
@@ -71,6 +77,9 @@
   "text": "In a foreign project the session start says what SE does there: \"foreign project: SE follows the house rules and writes nothing of its own here; se new makes it an SE project\" (UC6, Q3) (CR-9)",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C25.u3"
+  ],
   "needs": [
    "E2"
   ],
@@ -108,6 +117,9 @@
   "text": "At the first start of a chat the harness version may be \"unknown\" (no transcript entry yet); the retro reads the versions from the transcripts (CR-8)",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C25.u4"
+  ],
   "needs": [
    "E2"
   ],
@@ -116,8 +128,8 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "note": "Checked by the C39 harness contract suite (se/internal/io/harness/contract_test.go, case \"version: the version field of the chat's transcript entries, else none (CR-7 G6)\"), against the fake always and the real module with SE_REAL=1. The retro side is C31.u1."
+  "status": "ready",
+  "todo": "Checked by the C39 harness contract suite (se/internal/io/harness/contract_test.go, case \"version: the version field of the chat's transcript entries, else none (CR-7 G6)\"), against the fake always and the real module with SE_REAL=1. The retro side is C31.u1."
  },
  {
   "id": "C25.e1",
@@ -126,6 +138,9 @@
   "level": "contract",
   "reqs": [
    "F6"
+  ],
+  "serves": [
+   "C25.e1"
   ],
   "needs": [
    "E3",

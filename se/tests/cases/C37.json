@@ -5,6 +5,9 @@
   "text": "git.commit(message, trailers={\"SE-Step\": \"6.1\"})  ->  \"4f2a1c\"",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C37.u1"
+  ],
   "needs": [
    "E10"
   ],
@@ -13,8 +16,8 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "note": "Checked by the C37 git contract suite (se/internal/io/git/contract_test.go, case \"commit with trailers, then log\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it. Seen from se: the checkpoint trailers in E2.b4 and C18.u3."
+  "status": "ready",
+  "todo": "Checked by the C37 git contract suite (se/internal/io/git/contract_test.go, case \"commit with trailers, then log\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it. Seen from se: the checkpoint trailers in E2.b4 and C18.u3."
  },
  {
   "id": "C37.u2",
@@ -22,6 +25,9 @@
   "text": "git.log(since=\"v7.1.0\", trailer=\"SE-Step\")  ->  commits with their trailers",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C37.u2"
+  ],
   "needs": [
    "E10"
   ],
@@ -30,8 +36,8 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "note": "Checked by the C37 git contract suite (se/internal/io/git/contract_test.go, case \"commit with trailers, then log\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it. The suite reads the log of a ref; a log since a tag is not in the interface yet."
+  "status": "ready",
+  "todo": "Checked by the C37 git contract suite (se/internal/io/git/contract_test.go, case \"commit with trailers, then log\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it. The suite reads the log of a ref; a log since a tag is not in the interface yet."
  },
  {
   "id": "C37.u3",
@@ -39,6 +45,9 @@
   "text": "git.changed(base=\"main\")  ->  [\"ch6/contracts.py\"]",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C37.u3"
+  ],
   "needs": [
    "E10"
   ],
@@ -47,8 +56,8 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "note": "Checked by the C37 git contract suite (se/internal/io/git/contract_test.go, case \"changed since a base\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it."
+  "status": "ready",
+  "todo": "Checked by the C37 git contract suite (se/internal/io/git/contract_test.go, case \"changed since a base\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it."
  },
  {
   "id": "C37.u4",
@@ -56,6 +65,9 @@
   "text": "git.worktree_add(\"work/w1\")  ->  path of the worktree (C20); git.worktree_remove(\"work/w1\"), git.branch_delete(\"w1\")  ->  removed (the retro's cleanup, C31)",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C37.u4"
+  ],
   "needs": [
    "E10"
   ],
@@ -64,8 +76,8 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "note": "Checked by the C37 git contract suite (se/internal/io/git/contract_test.go, case \"worktree on a new branch\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it. Finding: the Git interface has no worktree_remove or branch_delete, and the suite has no removal case yet (see E10.b6)."
+  "status": "ready",
+  "todo": "Checked by the C37 git contract suite (se/internal/io/git/contract_test.go, case \"worktree on a new branch\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it. Finding: the Git interface has no worktree_remove or branch_delete, and the suite has no removal case yet (see E10.b6)."
  },
  {
   "id": "C37.u5",
@@ -73,6 +85,9 @@
   "text": "git.push(\"origin\", \"main\")  ->  pushed, or the remote's reason",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C37.u5"
+  ],
   "needs": [
    "E10"
   ],
@@ -81,8 +96,8 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "note": "Checked by the C37 git contract suite (se/internal/io/git/contract_test.go, case \"push to a bare remote\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it."
+  "status": "ready",
+  "todo": "Checked by the C37 git contract suite (se/internal/io/git/contract_test.go, case \"push to a bare remote\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it."
  },
  {
   "id": "C37.u6",
@@ -90,6 +105,9 @@
   "text": "git.commit(message, trailers=[(\"SE-Chat-Setting\", \"a=b\"), (\"SE-Chat-Setting\", \"c=d\")], paths=[\"se.toml\"])  ->  commits only the named paths; trailers are an ordered list, a key may repeat (CR-5)",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C37.u6"
+  ],
   "needs": [
    "E10",
    "E8",
@@ -145,6 +163,9 @@
   "text": "git.log(...)  ->  each commit with its id, date, author and trailers (CR-5)",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C37.u7"
+  ],
   "needs": [
    "E10"
   ],
@@ -153,8 +174,8 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "note": "Checked by the C37 git contract suite (se/internal/io/git/contract_test.go, case \"commit with trailers, then log\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it. Seen from se: the \"since <date>\" of C33.u4."
+  "status": "ready",
+  "todo": "Checked by the C37 git contract suite (se/internal/io/git/contract_test.go, case \"commit with trailers, then log\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it. Seen from se: the \"since <date>\" of C33.u4."
  },
  {
   "id": "C37.u8",
@@ -162,6 +183,9 @@
   "text": "git.default_branch()  ->  (\"main\", \"origin\"): `origin/HEAD` when set, else `init.defaultBranch`, else the one of main or master that exists (`init.defaultBranch` counts only when that branch exists); the remote is its upstream remote, else the only remote, else none (CR-5)",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C37.u8"
+  ],
   "needs": [
    "E10",
    "E8",
@@ -216,6 +240,9 @@
   "text": "git.merge(ref, message, trailers), git.checkout(branch or id), git.fast_forward(branch, id), git.remotes()  ->  what a landing needs (C18; CR-5)",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C37.u9"
+  ],
   "needs": [
    "E10"
   ],
@@ -224,8 +251,8 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "note": "Checked by the C37 git contract suite (se/internal/io/git/contract_test.go, cases \"land: merge on a detached main, then fast-forward\", \"a merge conflict gives the conflicting paths and changes nothing\" and \"remotes\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it. Seen from se: the landings C18.u1, C18.e1 and C37.e2."
+  "status": "ready",
+  "todo": "Checked by the C37 git contract suite (se/internal/io/git/contract_test.go, cases \"land: merge on a detached main, then fast-forward\", \"a merge conflict gives the conflicting paths and changes nothing\" and \"remotes\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it. Seen from se: the landings C18.u1, C18.e1 and C37.e2."
  },
  {
   "id": "C37.u10",
@@ -233,6 +260,9 @@
   "text": "git.new(dir)  ->  a new repository (`se new`); git.commit_empty(message, trailers)  ->  a commit with no change (`se step done`, C42) (CR-6)",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C37.u10"
+  ],
   "needs": [
    "E10",
    "E2",
@@ -289,6 +319,9 @@
   "text": "git.show(ref, path)  ->  the bytes of a file at a commit (C04: a set starts from HEAD's `se.toml`) (CR-5)",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C37.u11"
+  ],
   "needs": [
    "E10"
   ],
@@ -297,8 +330,8 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "note": "Checked by the C37 git contract suite (se/internal/io/git/contract_test.go, case \"show a file as committed\"), against the fake always and the real module with SE_REAL=1. Seen from se: C04.e6."
+  "status": "ready",
+  "todo": "Checked by the C37 git contract suite (se/internal/io/git/contract_test.go, case \"show a file as committed\"), against the fake always and the real module with SE_REAL=1. Seen from se: C04.e6."
  },
  {
   "id": "C37.u12",
@@ -306,6 +339,9 @@
   "text": "git.untracked()  ->  the untracked paths; the local paths of C41 count as ignored, with or without a `.gitignore`, in `changed`, `untracked` and `commit` (CR-5)",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C37.u12"
+  ],
   "needs": [
    "E10"
   ],
@@ -314,8 +350,8 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "note": "Checked by the C37 git contract suite (se/internal/io/git/contract_test.go, case \"untracked files; the local paths of C41 count as ignored with no .gitignore\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it. Seen from se: a checkpoint with .se/ files and no .gitignore (E2.a1)."
+  "status": "ready",
+  "todo": "Checked by the C37 git contract suite (se/internal/io/git/contract_test.go, case \"untracked files; the local paths of C41 count as ignored with no .gitignore\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it. Seen from se: a checkpoint with .se/ files and no .gitignore (E2.a1)."
  },
  {
   "id": "C37.u13",
@@ -323,6 +359,9 @@
   "text": "Fake: commits, refs, trailers and a bare remote in memory; a push to the fake remote can be told to fail",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C37.u13"
+  ],
   "needs": [
    "E10"
   ],
@@ -331,8 +370,8 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "note": "Checked by the C37 git contract suite (se/internal/io/git/contract_test.go, case \"push to a bare remote\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it. TestFake runs the suite against the in-memory fake, which a test can tell to refuse a push."
+  "status": "ready",
+  "todo": "Checked by the C37 git contract suite (se/internal/io/git/contract_test.go, case \"push to a bare remote\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it. TestFake runs the suite against the in-memory fake, which a test can tell to refuse a push."
  },
  {
   "id": "C37.u14",
@@ -340,6 +379,9 @@
   "text": "git.files(ref), git.tags(), git.tag(name, message)  ->  what a release needs (C32) (CR-7)",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C37.u14"
+  ],
   "needs": [
    "E10"
   ],
@@ -348,8 +390,8 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "note": "Checked by the C37 git contract suite (se/internal/io/git/contract_test.go, cases \"the files of a commit\" and \"tag HEAD, then list the tags\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it. Seen from se: the release tags in UC7.main and C32.e1."
+  "status": "ready",
+  "todo": "Checked by the C37 git contract suite (se/internal/io/git/contract_test.go, cases \"the files of a commit\" and \"tag HEAD, then list the tags\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it. Seen from se: the release tags in UC7.main and C32.e1."
  },
  {
   "id": "C37.e1",
@@ -357,6 +399,9 @@
   "text": "Push refused -> the remote's reason, unchanged (C26)",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C37.e1"
+  ],
   "needs": [
    "E10",
    "E8",
@@ -404,6 +449,9 @@
   "text": "Merge conflict -> the conflicting paths",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C37.e2"
+  ],
   "needs": [
    "E10",
    "E8",
@@ -474,6 +522,9 @@
   "text": "Not a repository -> \"no git repository here\" (C13 decides what that means)",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C37.e3"
+  ],
   "needs": [
    "E10"
   ],
@@ -482,7 +533,7 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "note": "Checked by the C37 git contract suite (se/internal/io/git/contract_test.go, case \"not a repository\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it. Seen from se, C13 makes it the mode foreign (C13.e1)."
+  "status": "ready",
+  "todo": "Checked by the C37 git contract suite (se/internal/io/git/contract_test.go, case \"not a repository\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it. Seen from se, C13 makes it the mode foreign (C13.e1)."
  }
 ]

@@ -8,6 +8,9 @@
    "F22",
    "F23"
   ],
+  "serves": [
+   "C31.u1"
+  ],
   "needs": [
    "E9",
    "E4"
@@ -60,6 +63,9 @@
   "reqs": [
    "F24"
   ],
+  "serves": [
+   "C31.u2"
+  ],
   "needs": [
    "E9",
    "E4"
@@ -78,6 +84,9 @@
   "text": "se bench  ->  \"overhead per use (limit): hook <t> s (0.2), checkpoint <t> s (1), Vale <t> s (1), trace <t> s (2)\"; no agent, on each change",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C31.u3"
+  ],
   "needs": [
    "E9",
    "E2",
@@ -112,6 +121,9 @@
   "reqs": [
    "Q1"
   ],
+  "serves": [
+   "C31.u4"
+  ],
   "needs": [
    "E9",
    "E4"
@@ -121,8 +133,8 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "note": "Needs the real harness and a model, timed on the reference machine (gates and releases only); a person checks the ratio against the 80 % limit."
+  "status": "ready",
+  "todo": "Needs the real harness and a model, timed on the reference machine (gates and releases only); a person checks the ratio against the 80 % limit."
  },
  {
   "id": "C31.e1",
@@ -131,6 +143,9 @@
   "level": "contract",
   "reqs": [
    "F22"
+  ],
+  "serves": [
+   "C31.e1"
   ],
   "needs": [
    "E9",
@@ -161,6 +176,9 @@
   "level": "contract",
   "reqs": [
    "F22"
+  ],
+  "serves": [
+   "C31.e2"
   ],
   "needs": [
    "E9",

@@ -1,13 +1,17 @@
-// Package tests runs the case tables in cases/ (7.2). See README.md for the case format and the two modes.
+// Package tests runs the case tables in cases/ (7.2). See README.md for the case format and the modes.
 //
 //	go test ./tests/                    every ready case, in memory against the fakes; each must pass, or answer
 //	                                    "not implemented" (skipped: not built yet); any other failure fails
-//	SE_RED=1 go test ./tests/           every ready case must fail, and only with "not implemented" (7.4)
 //	SE_MODE=real go test ./tests/       the same tables against the spawned binary, a temp folder and real git
+//	SE_RED=1 go test ./tests/           every ready case must fail, and only with "not implemented" (7.4)
+//	SE_WRONG=1 go test ./tests/         each passing case is checked once more against a wrong answer: its want
+//	                                    must fail (7.4 step 3); a want that still holds is "want cannot fail"
+//	SE_AGENT=1 SE_MODE=real ...         also runs the agent cases (claude -p, headless; costs model calls)
+//	SE_EVAL=1 go test ./tests/          also runs the eval cases; a grader (claude -p) judges each against its rubric
 //	SE_CASES=C04,E2 go test ./tests/    only these case files
 //	SE_WAVE=1 go test ./tests/          only the cases of waves up to 1 (7.3)
 //
-// Add -v to see the counts.
+// Add -v to see the counts and the lists of skipped cases.
 package tests
 
 import (
@@ -17,6 +21,8 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -31,6 +37,7 @@ import (
 type Case struct {
 	ID     string           `json:"id"`
 	Source string           `json:"source"`
+	Text   string           `json:"text"`
 	Reqs   []string         `json:"reqs"`
 	Needs  []string         `json:"needs"`
 	Kind   string           `json:"kind"`
@@ -38,8 +45,16 @@ type Case struct {
 	Setup  []map[string]any `json:"setup"`
 	Run    json.RawMessage  `json:"run"`
 	Want   map[string]any   `json:"want"`
-	Status string           `json:"status"`
+	Status string           `json:"status"` // ready or eval
 	Note   string           `json:"note"`
+	// Todo: the case is not written yet (what the old note said); the runner skips it and lists it
+	Todo string `json:"todo"`
+	// Serves: the units the case serves (story row, verification sentence, contract line, design behaviour)
+	Serves []string `json:"serves"`
+	Claims []string `json:"claims"`
+	// Rubric and Pass: an eval case's criteria (one sentence each) and its pass rule ("all" or a number)
+	Rubric []string `json:"rubric"`
+	Pass   any      `json:"pass"`
 	// RealOnly: the case needs what only the real world has (the real go program); in memory it is skipped
 	RealOnly bool              `json:"real_only"`
 	extra    map[string]string // env from setup
@@ -56,12 +71,22 @@ type Run struct {
 	Event  json.RawMessage `json:"event"`
 	Call   string          `json:"call"`
 	Args   json.RawMessage `json:"args"`
-	Steps  []Run           `json:"steps"`
+	// Agent: a prompt for the real harness, run headless (claude -p) in the case folder; real mode and SE_AGENT=1
+	Agent    string   `json:"agent"`
+	MaxTurns int      `json:"max_turns"`
+	Allow    []string `json:"allow"` // the tools the agent may use without asking (--allowedTools); none by default
+	Steps    []Run    `json:"steps"`
+}
+
+// hasAgent says whether the run or one of its steps is an agent run.
+func (r Run) hasAgent() bool {
+	return r.Agent != "" || slices.ContainsFunc(r.Steps, Run.hasAgent)
 }
 
 type result struct {
 	exit           int
 	stdout, stderr string
+	transcript     string // an agent run's transcript (stream-json lines)
 	value          any
 	err            error
 }
@@ -83,8 +108,86 @@ func errText(err error) string {
 type world interface {
 	setup(c *Case, step string, v any) error // errRealOnly: the step has no fake
 	run(t *testing.T, c *Case, r Run) result
-	file(path string) (string, bool)
-	gitLog() string // the messages of HEAD's log, as git log --format=%B
+	state() *state // the work tree, the refs, HEAD and the remotes, now
+}
+
+// ref is a ref of the world: the commit it names, that commit's message, and its history.
+type ref struct {
+	id, msg string
+	log     string          // every message of its history, as git log --format=%B
+	ids     map[string]bool // every commit of its history
+}
+
+// state is what a case can see of the world: taken before the run and after it.
+type state struct {
+	files  map[string]string // the work tree (no .git), path to text
+	refs   map[string]ref    // full ref names (refs/heads/main, refs/tags/v1, refs/remotes/origin/main) and HEAD
+	head   string            // the checked-out branch; "HEAD" when detached; "" with no repository
+	remote map[string]ref    // "<remote>/<branch>": the branches on the far side of each remote
+}
+
+func newState() *state {
+	return &state{files: map[string]string{}, refs: map[string]ref{}, remote: map[string]ref{}}
+}
+
+// find gives a ref by the name a case uses: a full name, HEAD, a branch, a remote branch or a tag.
+func (s *state) find(name string) (ref, bool) {
+	for _, n := range []string{name, "refs/heads/" + name, "refs/remotes/" + name, "refs/tags/" + name} {
+		if r, ok := s.refs[n]; ok {
+			return r, true
+		}
+	}
+	return ref{}, false
+}
+
+// changed lists what differs between two states: paths of the work tree, refs by full name, HEAD (the branch
+// checked out or the commit it names) and remote branches as "<remote>/<branch>".
+func changed(a, b *state) []string {
+	var out []string
+	for p, x := range b.files {
+		if y, ok := a.files[p]; !ok || x != y {
+			out = append(out, p)
+		}
+	}
+	for p := range a.files {
+		if _, ok := b.files[p]; !ok {
+			out = append(out, p)
+		}
+	}
+	refs := func(x, y map[string]ref) {
+		for n, r := range y {
+			if o, ok := x[n]; !ok || o.id != r.id {
+				out = append(out, n)
+			}
+		}
+		for n := range x {
+			if _, ok := y[n]; !ok {
+				out = append(out, n)
+			}
+		}
+	}
+	refs(a.refs, b.refs)
+	refs(a.remote, b.remote)
+	if a.head != b.head && !slices.Contains(out, "HEAD") {
+		out = append(out, "HEAD")
+	}
+	sort.Strings(out)
+	return slices.Compact(out)
+}
+
+// allowed says whether a change is in the list of an "unchanged" want: the same name, a path in a named folder
+// ("notes/" or "notes"), or a match of a pattern ("notes/*.md").
+func allowed(change string, list []string) bool {
+	for _, a := range list {
+		d := strings.TrimSuffix(a, "/")
+		if change == d || strings.HasPrefix(change, d+"/") {
+			return true
+		}
+		if ok, _ := path.Match(a, change); ok {
+			return true
+		}
+	}
+	return false
 }
 
 // errRealOnly marks a setup step the fakes cannot build. The case runs in real mode only; in memory it is skipped
@@ -110,6 +213,7 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
+// load reads the cases to run: status ready or eval. Any other status is an error (R2: no case needs a person).
 func load(t *testing.T) []Case {
 	names, err := disk.List("cases")
 	if err != nil {
@@ -139,7 +243,11 @@ func load(t *testing.T) []Case {
 			t.Fatalf("%s: %v", n, err)
 		}
 		for _, c := range cs {
-			if c.Status != "ready" || (maxWave >= 0 && (c.Wave == nil || *c.Wave > maxWave)) {
+			if c.Status != "ready" && c.Status != "eval" {
+				t.Errorf("%s: status %q: a case is ready or eval", c.ID, c.Status)
+				continue
+			}
+			if maxWave >= 0 && (c.Wave == nil || *c.Wave > maxWave) {
 				continue
 			}
 			all = append(all, c)
@@ -149,83 +257,186 @@ func load(t *testing.T) []Case {
 	return all
 }
 
+// tally keeps the lists the run reports.
+type tally struct {
+	passed, notYet, realOnly, todo, agentSkip, evalSkip, right, early, defaultExit []string
+	failed, cannotFail                                                             []string
+	wrongNA                                                                        int
+	wrong                                                                          map[string]string
+	evals                                                                          []evalResult
+}
+
+func (l *tally) add(list *[]string, id string) { *list = append(*list, id) }
+
 func TestCases(t *testing.T) {
 	red := os.Getenv("SE_RED") != ""
+	wrongMode := os.Getenv("SE_WRONG") != ""
+	agentOn := os.Getenv("SE_AGENT") == "1"
+	evalOn := os.Getenv("SE_EVAL") == "1"
 	mode := "memory"
 	if realMode {
 		mode = "real"
 	}
-	var right, passed, notYet, realOnly []string
-	wrong := map[string]string{}
-	early := []string{}
+	l := &tally{wrong: map[string]string{}}
 	cases := load(t)
 	for _, c := range cases {
 		c := c
 		t.Run(c.ID, func(t *testing.T) {
+			var run Run
+			if err := json.Unmarshal(c.Run, &run); err != nil && c.Todo == "" {
+				l.wrong[c.ID] = "run: " + err.Error()
+				t.Fatalf("run: %v", err)
+			}
+			switch {
+			case c.Todo != "":
+				l.add(&l.todo, c.ID)
+				t.Skip("todo: " + c.Todo)
+			case c.Status == "eval" && (!evalOn || red):
+				l.add(&l.evalSkip, c.ID)
+				t.Skip("eval case: set SE_EVAL=1")
+			case c.RealOnly && !realMode:
+				l.add(&l.realOnly, c.ID)
+				t.Skip("real-only")
+			case run.hasAgent() && !realMode:
+				l.add(&l.realOnly, c.ID)
+				t.Skip("agent run: real mode only")
+			case run.hasAgent() && !agentOn:
+				l.add(&l.agentSkip, c.ID)
+				t.Skip("agent run: set SE_AGENT=1 (it costs model calls)")
+			}
+			if c.Status == "eval" {
+				if err := rubricOK(c); err != nil {
+					l.add(&l.failed, c.ID)
+					t.Fatalf("eval case: %v", err)
+				}
+			}
 			var w world
 			if realMode {
 				w = newReal(t)
 			} else {
 				w = newMemory(t)
 			}
-			if c.RealOnly && !realMode {
-				realOnly = append(realOnly, c.ID)
-				t.Skip("real-only")
-			}
 			c.extra = map[string]string{}
 			for _, st := range c.Setup {
 				for k, v := range st {
 					err := w.setup(&c, k, v)
 					if errors.Is(err, errRealOnly) {
-						realOnly = append(realOnly, c.ID)
+						l.add(&l.realOnly, c.ID)
 						t.Skipf("%v", err)
 					}
 					if err != nil {
-						wrong[c.ID] = "setup: " + err.Error()
+						l.wrong[c.ID] = "setup: " + err.Error()
 						t.Fatalf("setup (wrong reason): %v", err) // a setup that fails is never the right red
 					}
 				}
 			}
-			var run Run
-			if err := json.Unmarshal(c.Run, &run); err != nil {
-				wrong[c.ID] = "run: " + err.Error()
-				t.Fatalf("run: %v", err)
-			}
+			before := w.state()
 			r := w.run(t, &c, run)
-			fails := check(w, c, r)
+			after := w.state()
+			if c.Status == "eval" {
+				e := gradeCase(t, c, run, r, before, after)
+				l.evals = append(l.evals, e)
+				if !e.Passed {
+					l.add(&l.failed, c.ID)
+					t.Errorf("eval %s: %d of %d criteria pass, rule %v; %s", c.ID, e.Count, len(c.Rubric), c.Pass, e.Error)
+				} else {
+					l.add(&l.passed, c.ID)
+				}
+				return
+			}
+			if defaultExit(c) {
+				l.add(&l.defaultExit, c.ID)
+			}
+			fails := check(c, before, after, r)
 			switch {
 			case red && len(fails) == 0:
-				early = append(early, c.ID)
+				l.add(&l.early, c.ID)
 				t.Errorf("passes before the build: the case checks nothing the stand-in lacks")
 			case red && !r.notImplemented():
-				wrong[c.ID] = fmt.Sprintf("exit %d, stderr %q, err %v", r.exit, r.stderr, r.err)
+				l.wrong[c.ID] = fmt.Sprintf("exit %d, stderr %q, err %v", r.exit, r.stderr, r.err)
 				t.Errorf("red for the wrong reason: exit %d, stderr %q, err %v; fails: %v", r.exit, r.stderr, r.err, fails)
 			case red:
-				right = append(right, c.ID)
+				l.add(&l.right, c.ID)
 			case len(fails) > 0 && r.notImplemented():
-				notYet = append(notYet, c.ID)
+				l.add(&l.notYet, c.ID)
 				t.Skipf("not built yet: %s", strings.TrimSpace(r.stderr+errText(r.err)))
 			case len(fails) > 0:
+				l.add(&l.failed, c.ID)
 				t.Errorf("%s (%s)\n  %s", c.ID, c.Source, strings.Join(fails, "\n  "))
 			default:
-				passed = append(passed, c.ID)
+				l.add(&l.passed, c.ID)
+				if wrongMode {
+					for _, why := range cannotFail(c, before, after, r, &l.wrongNA) {
+						l.add(&l.cannotFail, c.ID+" ("+why+")")
+						t.Errorf("want cannot fail: %s", why)
+					}
+				}
 			}
 		})
 	}
-	ids := make([]string, 0, len(wrong))
-	for id, why := range wrong {
+	report(t, mode, len(cases), l, red, wrongMode, evalOn)
+}
+
+func report(t *testing.T, mode string, n int, l *tally, red, wrongMode, evalOn bool) {
+	ids := make([]string, 0, len(l.wrong))
+	for id, why := range l.wrong {
 		ids = append(ids, id+" ("+why+")")
 	}
 	sort.Strings(ids)
-	t.Logf("%s mode: %d ready cases", mode, len(cases))
+	t.Logf("%s mode: %d cases (ready and eval)", mode, n)
 	if red {
-		t.Logf("red for the right reason: %d", len(right))
-		t.Logf("red for the wrong reason: %d %v", len(wrong), ids)
-		t.Logf("early pass: %d %v", len(early), early)
+		t.Logf("red for the right reason: %d", len(l.right))
+		t.Logf("red for the wrong reason: %d %v", len(l.wrong), ids)
+		t.Logf("early pass: %d %v", len(l.early), l.early)
 	} else {
-		t.Logf("pass: %d; not built yet (skipped): %d; fail: %d", len(passed), len(notYet), len(cases)-len(passed)-len(notYet)-len(realOnly))
+		t.Logf("pass: %d; fail: %d; not built yet (skipped): %d", len(l.passed), len(l.failed)+len(l.wrong), len(l.notYet))
+		if len(l.failed) > 0 || len(l.wrong) > 0 {
+			t.Logf("failed: %v %v", l.failed, ids)
+		}
 	}
-	t.Logf("real-mode only (skipped in memory): %d %v", len(realOnly), realOnly)
+	t.Logf("skipped, todo (not written yet): %d %v", len(l.todo), l.todo)
+	t.Logf("skipped, real-mode only: %d %v", len(l.realOnly), l.realOnly)
+	t.Logf("skipped, agent runs (SE_AGENT=1): %d %v", len(l.agentSkip), l.agentSkip)
+	t.Logf("skipped, eval cases (SE_EVAL=1): %d %v", len(l.evalSkip), l.evalSkip)
+	t.Logf("ran with the default exit 0 (no exit in want): %d", len(l.defaultExit))
+	if wrongMode {
+		t.Logf("want cannot fail: %d %v", len(l.cannotFail), l.cannotFail)
+		t.Logf("wrong exit not checked (an api case with no exit in want): %d", l.wrongNA)
+	}
+	if evalOn {
+		writeEvals(t, l.evals)
+	}
+}
+
+// exitKinds are the kinds of run whose exit code a case checks, 0 when its want names none.
+var exitKinds = []string{"cli", "prompt", "hook"}
+
+// defaultExit says whether the case relies on the default exit 0.
+func defaultExit(c Case) bool {
+	_, ok := c.Want["exit"]
+	return !ok && slices.Contains(exitKinds, c.Kind)
+}
+
+// cannotFail checks a passing case's want once more against two wrong answers (7.4 step 3). (a) The same run with
+// the wrong exit code (0 -> 2, any other -> 0). (b) Nothing done: the state before the run, no output, the same
+// exit code. The want must fail both; each that it does not fail is a finding. A case whose want checks no exit
+// code (an api case) skips (a) and counts it in na.
+func cannotFail(c Case, before, after *state, r result, na *int) []string {
+	var out []string
+	_, hasExit := c.Want["exit"]
+	if hasExit || defaultExit(c) {
+		wr := r
+		wr.exit = map[bool]int{true: 2, false: 0}[r.exit == 0]
+		if len(check(c, before, after, wr)) == 0 {
+			out = append(out, fmt.Sprintf("holds with exit %d", wr.exit))
+		}
+	} else {
+		*na++
+	}
+	if len(check(c, before, before, result{exit: r.exit})) == 0 {
+		out = append(out, "holds when SE does nothing")
+	}
+	return out
 }
 
 // chatFiles builds what `/se-config set` leaves for each setting of a chat step: the chat file and one op-log
@@ -391,28 +602,64 @@ func strs(v any) []string {
 	return nil
 }
 
-func check(w world, c Case, r result) []string {
+// textsIn checks that each text is in s.
+func textsIn(fails *[]string, what, s string, texts []string) {
+	for _, x := range texts {
+		if !strings.Contains(s, x) {
+			*fails = append(*fails, fmt.Sprintf("%s lacks %q", what, x))
+		}
+	}
+}
+
+// remedies gives the texts that follow "remedy:" in the output, one per line that has it.
+func remedies(out string) []string {
+	var rs []string
+	for _, l := range strings.Split(out, "\n") {
+		if _, rest, ok := strings.Cut(l, "remedy:"); ok {
+			rs = append(rs, strings.TrimSpace(rest))
+		}
+	}
+	return rs
+}
+
+// check gives what of the case's want does not hold, against the run's answer and the states before and after.
+func check(c Case, before, after *state, r result) []string {
 	var fails []string
-	for k, v := range c.Want {
+	want := c.Want
+	if defaultExit(c) {
+		want = map[string]any{"exit": float64(0)}
+		for k, v := range c.Want {
+			want[k] = v
+		}
+	}
+	for k, v := range want {
 		switch k {
 		case "exit":
 			if n, ok := v.(float64); !ok || int(n) != r.exit {
-				fails = append(fails, fmt.Sprintf("exit %d, want %v", r.exit, v))
+				fails = append(fails, fmt.Sprintf("exit %d, want %v (stderr %q)", r.exit, v, strings.TrimSpace(r.stderr)))
 			}
-		case "stdout_contains", "stderr_contains", "stdout_not_contains":
+		case "stdout_contains", "stderr_contains", "stdout_not_contains", "stderr_not_contains", "transcript_contains":
 			out := r.stdout
-			if k == "stderr_contains" {
+			switch k {
+			case "stderr_contains", "stderr_not_contains":
 				out = r.stderr
+			case "transcript_contains":
+				out = r.transcript
 			}
 			for _, s := range strs(v) {
-				if strings.Contains(out, s) == (k == "stdout_not_contains") {
+				if strings.Contains(out, s) == strings.HasSuffix(k, "_not_contains") {
 					fails = append(fails, fmt.Sprintf("%s %q", k, s))
 				}
+			}
+		case "remedy":
+			rs := remedies(r.stderr + "\n" + r.stdout)
+			if !slices.ContainsFunc(rs, func(x string) bool { return strings.Contains(x, fmt.Sprint(v)) }) {
+				fails = append(fails, fmt.Sprintf("no remedy %q after \"remedy:\" (remedies: %q)", v, rs))
 			}
 		case "files":
 			m, _ := v.(map[string]any)
 			for p, want := range m {
-				text, ok := w.file(p)
+				text, ok := after.files[p]
 				switch {
 				case want == nil && ok:
 					fails = append(fails, "file exists: "+p)
@@ -423,10 +670,72 @@ func check(w world, c Case, r result) []string {
 				}
 			}
 		case "git_log_contains":
-			log := w.gitLog()
-			for _, s := range strs(v) {
-				if !strings.Contains(log, s) {
-					fails = append(fails, fmt.Sprintf("git log lacks %q", s))
+			textsIn(&fails, "git log of HEAD", after.refs["HEAD"].log, strs(v))
+		case "refs":
+			m, _ := v.(map[string]any)
+			for n, want := range m {
+				got, ok := after.find(n)
+				switch {
+				case want == nil && ok:
+					fails = append(fails, "ref exists: "+n)
+				case want != nil && !ok:
+					fails = append(fails, "no ref: "+n)
+				case want != nil && want != true && !strings.Contains(got.msg, fmt.Sprint(want)):
+					fails = append(fails, fmt.Sprintf("the commit of %s lacks %q in its message (%q)", n, want, got.msg))
+				}
+			}
+		case "branch_log":
+			m, _ := v.(map[string]any)
+			for n, want := range m {
+				got, ok := after.find(n)
+				if !ok {
+					fails = append(fails, "no ref: "+n)
+					continue
+				}
+				textsIn(&fails, "git log of "+n, got.log, strs(want))
+			}
+		case "tags":
+			m, _ := v.(map[string]any)
+			for n, want := range m {
+				got, ok := after.refs["refs/tags/"+n]
+				switch {
+				case want == nil && ok:
+					fails = append(fails, "tag exists: "+n)
+				case want != nil && !ok:
+					fails = append(fails, "no tag: "+n)
+				case want != nil && want != true:
+					on, _ := want.(map[string]any)
+					r, found := after.find(fmt.Sprint(on["on"]))
+					if !found || !r.ids[got.id] {
+						fails = append(fails, fmt.Sprintf("tag %s is not in the history of %v", n, on["on"]))
+					}
+				}
+			}
+		case "remote":
+			m, _ := v.(map[string]any)
+			for n, want := range m {
+				got, ok := after.remote[n]
+				switch {
+				case want == nil && ok:
+					fails = append(fails, "the remote has the branch: "+n)
+				case want != nil && !ok:
+					fails = append(fails, "the remote has no branch: "+n)
+				case want != nil:
+					textsIn(&fails, "the remote's log of "+n, got.log, strs(want))
+				}
+			}
+		case "head":
+			if after.head != fmt.Sprint(v) {
+				fails = append(fails, fmt.Sprintf("head %q, want %q", after.head, v))
+			}
+		case "unchanged":
+			var ok []string
+			if v != true {
+				ok = strs(v)
+			}
+			for _, ch := range changed(before, after) {
+				if !allowed(ch, ok) {
+					fails = append(fails, "changed: "+ch)
 				}
 			}
 		case "result":
@@ -462,8 +771,9 @@ func check(w world, c Case, r result) []string {
 			fails = append(fails, "unknown want key "+k)
 		}
 	}
-	if len(c.Want) == 0 {
+	if len(c.Want) == 0 && c.Status != "eval" {
 		fails = append(fails, "no want")
 	}
+	sort.Strings(fails)
 	return fails
 }

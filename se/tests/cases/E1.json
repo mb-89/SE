@@ -7,6 +7,7 @@
   "reqs": [
    "IF2"
   ],
+  "serves": [],
   "needs": [
    "E1"
   ],
@@ -15,8 +16,8 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "added": true,
-  "note": "Demonstration on clean Windows 11 and Ubuntu LTS: a person runs the README line and checks each dependency comes from winget or apt, and nothing from another source."
+  "status": "ready",
+  "todo": "Demonstration on clean Windows 11 and Ubuntu LTS: a person runs the README line and checks each dependency comes from winget or apt, and nothing from another source.",
+  "added": true
  }
 ]

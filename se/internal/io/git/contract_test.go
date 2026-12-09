@@ -28,6 +28,11 @@ type rig struct {
 	norepo func(t *testing.T) sio.Git  // the module on a folder that is not a repository
 	config func(key, value string)     // git config in the repository
 	head   func(remote, branch string) // the branch the remote's HEAD names (origin/HEAD)
+	// refs gives every ref by its full name with the commit it names, tags peeled (git for-each-ref)
+	refs func() map[string]string
+	// far gives the commit messages of a branch on the remote's side (the bare repository), newest first; false
+	// when the remote has no such branch
+	far func(remote, branch string) ([]string, bool)
 }
 
 // date is the date of the rig's commits.
@@ -285,6 +290,51 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 			t.Fatalf("%+v %v", far, err)
 		}
 	})
+	t.Run("refs by their full names, and a pushed branch on the remote's side", func(t *testing.T) {
+		r := make(t)
+		r.branch("work")
+		r.write("a.md", "a\n")
+		if _, err := r.g.Commit("on work", nil, []string{"a.md"}); err != nil {
+			t.Fatal(err)
+		}
+		if err := r.g.Checkout("main"); err != nil {
+			t.Fatal(err)
+		}
+		if err := r.g.Tag("v1", "release 1"); err != nil {
+			t.Fatal(err)
+		}
+		r.remote("origin")
+		if err := r.g.Push("origin", "work"); err != nil {
+			t.Fatal(err)
+		}
+		work, _ := r.g.Log("work")
+		main, _ := r.g.Log("main")
+		refs := r.refs()
+		want := map[string]string{"refs/heads/main": main[0].ID, "refs/heads/work": work[0].ID, "refs/tags/v1": main[0].ID,
+			"refs/remotes/origin/work": work[0].ID}
+		for k, id := range want {
+			if refs[k] != id {
+				t.Errorf("ref %s = %q, want %q (all: %v)", k, refs[k], id, refs)
+			}
+		}
+		if len(refs) != len(want) {
+			t.Errorf("refs %v", refs)
+		}
+		for _, ref := range []string{"refs/heads/work", "refs/remotes/origin/work"} {
+			if l, err := r.g.Log(ref); err != nil || l[0].Message != "on work" {
+				t.Errorf("log %s: %+v %v", ref, l, err)
+			}
+		}
+		if l, err := r.g.Log("refs/tags/v1"); err != nil || l[0].ID != main[0].ID {
+			t.Errorf("log of the tag by its full name: %+v %v", l, err)
+		}
+		if far, ok := r.far("origin", "work"); !ok || len(far) != 2 || far[0] != "on work" || far[1] != "start" {
+			t.Errorf("far side of work: %q %v", far, ok)
+		}
+		if far, ok := r.far("origin", "main"); ok {
+			t.Errorf("main is on the far side, not pushed: %q", far)
+		}
+	})
 	t.Run("a refused push gives the remote's reason", func(t *testing.T) {
 		r := make(t)
 		r.refuse("origin", "pushes are closed today")
@@ -442,6 +492,23 @@ func TestFake(t *testing.T) {
 			norepo: func(*testing.T) sio.Git { return NewFake(files.NewFake(files.Rules{})) },
 			config: f.SetConfig,
 			head:   f.SetRemoteHEAD,
+			refs:   f.Refs,
+			far: func(remote, branch string) ([]string, bool) {
+				url, _ := f.RemoteURL(remote)
+				b := f.Bare(url)
+				if b == nil || b.Refs[branch] == "" {
+					return nil, false
+				}
+				l, err := f.Log(b.Refs[branch])
+				if err != nil {
+					t.Fatal(err)
+				}
+				var msgs []string
+				for _, c := range l {
+					msgs = append(msgs, c.Message)
+				}
+				return msgs, true
+			},
 		}
 	})
 }
@@ -505,6 +572,42 @@ func TestReal(t *testing.T) {
 			head: func(remote, branch string) {
 				sh(dir, "symbolic-ref", "refs/remotes/"+remote+"/HEAD", "refs/remotes/"+remote+"/"+branch)
 			},
+			refs: func() map[string]string {
+				out := map[string]string{}
+				for _, l := range strings.Split(strings.TrimSpace(gitOut(t, dir, "for-each-ref", "--format=%(refname) %(objectname) %(*objectname)")), "\n") {
+					f := strings.Fields(l)
+					if len(f) >= 2 {
+						out[f[0]] = f[len(f)-1] // an annotated tag: the commit it points to
+					}
+				}
+				return out
+			},
+			far: func(remote, branch string) ([]string, bool) {
+				p := filepath.Join(d, remote+".git")
+				c := exec.Command("git", "--git-dir="+p, "log", "--format=%B%x00", "refs/heads/"+branch, "--")
+				out, err := c.Output()
+				if err != nil {
+					return nil, false
+				}
+				var msgs []string
+				for _, m := range strings.Split(string(out), "\x00") {
+					if m = strings.TrimSpace(m); m != "" {
+						msgs = append(msgs, m)
+					}
+				}
+				return msgs, true
+			},
 		}
 	})
+}
+
+// gitOut runs git in dir and gives its output.
+func gitOut(t *testing.T, dir string, args ...string) string {
+	c := exec.Command("git", args...)
+	c.Dir, c.Env = dir, append(os.Environ(), author...)
+	out, err := c.Output()
+	if err != nil {
+		t.Fatalf("git %v: %v", args, err)
+	}
+	return string(out)
 }

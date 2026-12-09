@@ -7,6 +7,7 @@
   "reqs": [
    "IF3"
   ],
+  "serves": [],
   "needs": [
    "E4"
   ],
@@ -15,8 +16,8 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "note": "Inspection: a person opens the project's documents in Obsidian and checks they are Markdown with standard links that resolve."
+  "status": "ready",
+  "todo": "Inspection: a person opens the project's documents in Obsidian and checks they are Markdown with standard links that resolve."
  },
  {
   "id": "UC10.v1",
@@ -26,6 +27,7 @@
   "reqs": [
    "IF3"
   ],
+  "serves": [],
   "needs": [
    "E4"
   ],
@@ -34,8 +36,8 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "note": "A person reads the documents with Obsidian, with another agent and with another framework for design output, and checks each reads them without SE."
+  "status": "ready",
+  "todo": "A person reads the documents with Obsidian, with another agent and with another framework for design output, and checks each reads them without SE."
  },
  {
   "id": "UC10.f1",
@@ -45,6 +47,7 @@
   "reqs": [
    "IF3"
   ],
+  "serves": [],
   "needs": [
    "E4",
    "E6"
@@ -54,7 +57,7 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "note": "Underspecified: no design names the check that reports a broken link, or its rule (E4 covers IF3 only by its scaffolds). Once named, a document that links to a missing one gives a finding."
+  "status": "ready",
+  "todo": "Underspecified: no design names the check that reports a broken link, or its rule (E4 covers IF3 only by its scaffolds). Once named, a document that links to a missing one gives a finding."
  }
 ]

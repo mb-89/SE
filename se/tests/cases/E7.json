@@ -7,6 +7,9 @@
   "reqs": [
    "F29"
   ],
+  "serves": [
+   "E7.b1"
+  ],
   "needs": [
    "E8",
    "E2",
@@ -77,6 +80,7 @@
   "reqs": [
    "C6"
   ],
+  "serves": [],
   "needs": [
    "E7"
   ],
@@ -85,9 +89,9 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "added": true,
-  "note": "Underspecified: no contract or design says how a test is marked suite-only (a pytest marker, a Go build tag, a list). Once fixed, se test --all during work skips the marked test of a fixture."
+  "status": "ready",
+  "todo": "Underspecified: no contract or design says how a test is marked suite-only (a pytest marker, a Go build tag, a list). Once fixed, se test --all during work skips the marked test of a fixture.",
+  "added": true
  },
  {
   "id": "E7.a2",
@@ -97,6 +101,7 @@
   "reqs": [
    "Q11"
   ],
+  "serves": [],
   "needs": [
    "E1",
    "E2",
@@ -113,9 +118,9 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "added": true,
-  "note": "Timing on the reference machine: a person runs go test ./tests/ there and checks it ends within 2 minutes (13 s per element, 3 s reserve)."
+  "status": "ready",
+  "todo": "Timing on the reference machine: a person runs go test ./tests/ there and checks it ends within 2 minutes (13 s per element, 3 s reserve).",
+  "added": true
  },
  {
   "id": "E7.a3",
@@ -125,6 +130,7 @@
   "reqs": [
    "F27"
   ],
+  "serves": [],
   "needs": [
    "E7",
    "E6"
@@ -134,9 +140,9 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "added": true,
-  "note": "Underspecified: the E7 design (F27) does not say when E7 reports the finding for an affected test without a pass (checkpoint, se check or landing), nor how many runs show a test is flaky."
+  "status": "ready",
+  "todo": "Underspecified: the E7 design (F27) does not say when E7 reports the finding for an affected test without a pass (checkpoint, se check or landing), nor how many runs show a test is flaky.",
+  "added": true
  },
  {
   "id": "E7.a4",
@@ -146,6 +152,7 @@
   "reqs": [
    "F30"
   ],
+  "serves": [],
   "needs": [
    "E7",
    "E2"
@@ -155,8 +162,8 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "added": true,
-  "note": "Underspecified: the E7 design fixes tests.background and the PostToolUse start, but results/1 has no file layout in .se/results/, so no case can see that a background run started. A person changes a file with the setting on and off and checks a run starts only when it is on."
+  "status": "ready",
+  "todo": "Underspecified: the E7 design fixes tests.background and the PostToolUse start, but results/1 has no file layout in .se/results/, so no case can see that a background run started. A person changes a file with the setting on and off and checks a run starts only when it is on.",
+  "added": true
  }
 ]

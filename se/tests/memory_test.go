@@ -131,6 +131,8 @@ func (m *memory) setup(c *Case, step string, v any) error {
 		})
 	case "sh":
 		return m.sh(fmt.Sprint(v))
+	case "home_file":
+		return fmt.Errorf("%w: no fake for a file in the scratch home", errRealOnly)
 	default:
 		return fmt.Errorf("unknown setup step %q", step)
 	}
@@ -214,8 +216,10 @@ func (m *memory) run(t *testing.T, c *Case, r Run) result {
 	case r.Call != "":
 		v, err := app.Call(m.io(c, r.by()), r.Call, r.Args)
 		return result{value: v, err: err}
+	case r.Agent != "":
+		t.Skip("agent run: real mode only")
 	}
-	t.Fatalf("run has no cmd, prompt, hook, call or steps")
+	t.Fatalf("run has no cmd, prompt, hook, call, agent or steps")
 	return result{}
 }
 
@@ -225,21 +229,54 @@ func (m *memory) se(c *Case, by, stdin string, args []string) result {
 	return result{exit: code, stdout: o.String(), stderr: e.String()}
 }
 
-func (m *memory) file(p string) (string, bool) {
-	b, err := m.files.Read(p)
-	return string(b), err == nil
-}
-
-func (m *memory) gitLog() string {
-	l, err := m.git.Log("HEAD")
-	if err != nil {
-		return ""
+// state reads the fakes: the work tree of the files fake (paths in the repository only, no .git), the refs of
+// the git fake, HEAD, and the branches of each remote's bare repository.
+func (m *memory) state() *state {
+	st := newState()
+	for p, b := range m.files.Snapshot() {
+		if !strings.HasPrefix(p, "/") && p != ".git" && !strings.HasPrefix(p, ".git/") {
+			st.files[p] = string(b)
+		}
 	}
-	var b strings.Builder
-	for _, c := range l {
-		b.WriteString(c.Message + "\n\n")
+	read := func(id string) (ref, bool) {
+		l, err := m.git.Log(id)
+		if err != nil || len(l) == 0 {
+			return ref{}, false
+		}
+		r := ref{id: l[0].ID, msg: l[0].Message, ids: map[string]bool{}}
+		var b strings.Builder
+		for _, c := range l {
+			b.WriteString(c.Message + "\n\n")
+			r.ids[c.ID] = true
+		}
+		r.log = b.String()
+		return r, true
 	}
-	return b.String()
+	for n, id := range m.git.Refs() {
+		if r, ok := read(id); ok {
+			st.refs[n] = r
+		}
+	}
+	if r, ok := read("HEAD"); ok {
+		st.refs["HEAD"] = r
+	}
+	if b, err := m.git.Branch(); err == nil {
+		st.head = b
+	} else if _, ok := st.refs["HEAD"]; ok {
+		st.head = "HEAD"
+	}
+	names, _ := m.git.Remotes()
+	for _, n := range names {
+		url, _ := m.git.RemoteURL(n)
+		if bare := m.git.Bare(url); bare != nil {
+			for branch, id := range bare.Refs {
+				if r, ok := read(id); ok {
+					st.remote[n+"/"+branch] = r
+				}
+			}
+		}
+	}
+	return st
 }
 
 // TestMemoryWorld checks the in-memory world itself: the setup steps build what the disk would hold.
@@ -264,7 +301,8 @@ func TestMemoryWorld(t *testing.T) {
 			t.Fatalf("%s: %v", s.k, err)
 		}
 	}
-	if _, ok := m.file("notes/a.md"); ok {
+	st := m.state()
+	if _, ok := st.files["notes/a.md"]; ok {
 		t.Error("checkout of main kept a file of work")
 	}
 	if b, _ := m.git.Branch(); b != "main" {
@@ -273,10 +311,10 @@ func TestMemoryWorld(t *testing.T) {
 	if err := m.git.Push("origin", "main"); err == nil || !strings.Contains(err.Error(), "pre-receive hook declined") {
 		t.Errorf("push: %v", err)
 	}
-	if s, ok := m.file(".se/sessions/c1.toml"); !ok || s != "rule.tst-002.level = \"warning\"\n" {
+	if s, ok := st.files[".se/sessions/c1.toml"]; !ok || s != "rule.tst-002.level = \"warning\"\n" {
 		t.Errorf("chat file %q", s)
 	}
-	if s, _ := m.file(".se/op.log"); !strings.Contains(s, "/se-config set rule.tst-002.level warning") || !strings.Contains(s, "sha256=") {
+	if s := st.files[".se/op.log"]; !strings.Contains(s, "/se-config set rule.tst-002.level warning") || !strings.Contains(s, "sha256=") {
 		t.Errorf("op log %q", s)
 	}
 	if c.chat != "c1" || c.agent["SE_CHAT_ID"] != "c1" || c.extra["SE_CHAT_ID"] != "" {
@@ -291,10 +329,14 @@ func TestMemoryWorld(t *testing.T) {
 	if _, err := m.progs.Run("claude", []string{"-p", "hi"}, "in"); err != nil {
 		t.Fatal(err)
 	}
-	if s, _ := m.file(".fake/claude.log"); s != "-p hi\tin\n" {
+	st = m.state()
+	if s := st.files[".fake/claude.log"]; s != "-p hi\tin\n" {
 		t.Errorf("fake log %q", s)
 	}
-	if !strings.Contains(m.gitLog(), "se project") {
-		t.Errorf("git log %q", m.gitLog())
+	if !strings.Contains(st.refs["HEAD"].log, "se project") || st.head != "main" {
+		t.Errorf("git log %q, head %q", st.refs["HEAD"].log, st.head)
+	}
+	if !strings.Contains(st.refs["refs/heads/work"].msg, "work change") {
+		t.Errorf("refs %v", st.refs)
 	}
 }

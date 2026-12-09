@@ -5,6 +5,9 @@
   "text": "Each element writes files only in the paths it owns (6.2) and leaves them uncommitted.",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C02.u1"
+  ],
   "needs": [
    "E2"
   ],
@@ -13,8 +16,8 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "note": "A rule over every element: a person inspects that each element writes only its owned paths (6.2) and leaves them uncommitted, so only E2 commits."
+  "status": "ready",
+  "todo": "A rule over every element: a person inspects that each element writes only its owned paths (6.2) and leaves them uncommitted, so only E2 commits."
  },
  {
   "id": "C02.u2",
@@ -23,6 +26,9 @@
   "level": "contract",
   "reqs": [
    "F5"
+  ],
+  "serves": [
+   "C02.u2"
   ],
   "needs": [
    "E2",
@@ -76,6 +82,9 @@
   "level": "contract",
   "reqs": [
    "F5"
+  ],
+  "serves": [
+   "C02.u3"
   ],
   "needs": [
    "E2",
@@ -137,6 +146,9 @@
   "reqs": [
    "F5"
   ],
+  "serves": [
+   "C02.u4"
+  ],
   "needs": [
    "E2"
   ],
@@ -183,6 +195,9 @@
   "text": "Nothing changed -> \"step 6.1 has no output; nothing committed\"",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C02.e1"
+  ],
   "needs": [
    "E2",
    "E4"
@@ -225,6 +240,9 @@
   "reqs": [
    "Q3"
   ],
+  "serves": [
+   "C02.e2"
+  ],
   "needs": [
    "E2",
    "E4"
@@ -262,6 +280,9 @@
   "text": "A file outside the step's owned paths -> refused, with the path and its owner",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C02.e3"
+  ],
   "needs": [
    "E2",
    "E4"
@@ -315,6 +336,9 @@
   "text": "A checkpoint or a project setting on the default branch -> refused: \"main is the default branch; only se land writes it\"; remedy: switch to a work branch. The one exception is the first commit of a new project (`se new`, a repository with no commits) (CR-5)",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C02.e4"
+  ],
   "needs": [
    "E2",
    "E4"

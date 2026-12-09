@@ -8,6 +8,9 @@
    "F11",
    "F35"
   ],
+  "serves": [
+   "C04.u1"
+  ],
   "needs": [
    "E2",
    "E4",
@@ -53,6 +56,9 @@
   "reqs": [
    "F35"
   ],
+  "serves": [
+   "C04.u2"
+  ],
   "needs": [
    "E2",
    "E5"
@@ -87,6 +93,9 @@
   "reqs": [
    "F35",
    "F36"
+  ],
+  "serves": [
+   "C04.u3"
   ],
   "needs": [
    "E2",
@@ -139,6 +148,9 @@
   "reqs": [
    "Q9"
   ],
+  "serves": [
+   "C04.u4"
+  ],
   "needs": [
    "E2",
    "E4",
@@ -183,6 +195,9 @@
   "text": "Unknown key -> \"no setting rule.tst-02; closest: rule.tst-002.level\"",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C04.e1"
+  ],
   "needs": [
    "E2",
    "E6"
@@ -212,6 +227,9 @@
   "level": "contract",
   "reqs": [
    "F12"
+  ],
+  "serves": [
+   "C04.e2"
   ],
   "needs": [
    "E6",
@@ -257,6 +275,9 @@
   "reqs": [
    "F12"
   ],
+  "serves": [
+   "C04.e3"
+  ],
   "needs": [
    "E6",
    "E2",
@@ -301,6 +322,9 @@
   "level": "contract",
   "reqs": [
    "F12"
+  ],
+  "serves": [
+   "C04.e4"
   ],
   "needs": [
    "E2",
@@ -355,6 +379,7 @@
   "reqs": [
    "F35"
   ],
+  "serves": [],
   "needs": [
    "E2",
    "E6",
@@ -402,6 +427,7 @@
   "reqs": [
    "F11"
   ],
+  "serves": [],
   "needs": [
    "E2",
    "E4",
@@ -446,6 +472,7 @@
   "reqs": [
    "F11"
   ],
+  "serves": [],
   "needs": [
    "E2"
   ],
@@ -454,8 +481,8 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "note": "Needs a real chat and a machine restart (A14, open in wave 0); a person sets a chat setting, deletes .se/sessions/<chat>.toml as a restart does, resumes the chat and checks /se-config show still lists it."
+  "status": "ready",
+  "todo": "Needs a real chat and a machine restart (A14, open in wave 0); a person sets a chat setting, deletes .se/sessions/<chat>.toml as a restart does, resumes the chat and checks /se-config show still lists it."
  },
  {
   "id": "C04.a1",
@@ -465,6 +492,7 @@
   "reqs": [
    "F12"
   ],
+  "serves": [],
   "needs": [
    "E6",
    "E2",
@@ -509,6 +537,7 @@
   "reqs": [
    "F12"
   ],
+  "serves": [],
   "needs": [
    "E6",
    "E2",

@@ -7,6 +7,9 @@
   "reqs": [
    "C9"
   ],
+  "serves": [
+   "E10.b1"
+  ],
   "needs": [
    "E10"
   ],
@@ -15,8 +18,8 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "note": "Checked by the two runner modes: the same tables in memory (go test ./tests/) and against the spawned binary with real I/O (SE_MODE=real), and each I/O suite with SE_REAL=1. No single case can show it; a case that passes in one mode and fails in the other is the finding."
+  "status": "ready",
+  "todo": "Checked by the two runner modes: the same tables in memory (go test ./tests/) and against the spawned binary with real I/O (SE_MODE=real), and each I/O suite with SE_REAL=1. No single case can show it; a case that passes in one mode and fails in the other is the finding."
  },
  {
   "id": "E10.b2",
@@ -26,6 +29,9 @@
   "reqs": [
    "C9"
   ],
+  "serves": [
+   "E10.b2"
+  ],
   "needs": [
    "E10"
   ],
@@ -34,8 +40,8 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "note": "Checked by the C36 files contract suite (se/internal/io/files/contract_test.go, case \"write to a path another element owns is refused with the owner\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it."
+  "status": "ready",
+  "todo": "Checked by the C36 files contract suite (se/internal/io/files/contract_test.go, case \"write to a path another element owns is refused with the owner\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it."
  },
  {
   "id": "E10.b3",
@@ -45,6 +51,9 @@
   "reqs": [
    "C9"
   ],
+  "serves": [
+   "E10.b3"
+  ],
   "needs": [
    "E10"
   ],
@@ -53,8 +62,8 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "note": "Checked by the C38 programs contract suite (se/internal/io/programs/contract_test.go, test TestFakeNotTaught), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it."
+  "status": "ready",
+  "todo": "Checked by the C38 programs contract suite (se/internal/io/programs/contract_test.go, test TestFakeNotTaught), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it."
  },
  {
   "id": "E10.b4",
@@ -64,6 +73,9 @@
   "reqs": [
    "F39"
   ],
+  "serves": [
+   "E10.b4"
+  ],
   "needs": [
    "E10"
   ],
@@ -72,8 +84,8 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "note": "underspecified: C41 names .se/io-suites.toml and modules.toml but not their keys (a module's folder, which modules are I/O modules, the hash of code and contract). Then the case is a change in internal/io/files and se land refused with an error finding that names the files fake."
+  "status": "ready",
+  "todo": "underspecified: C41 names .se/io-suites.toml and modules.toml but not their keys (a module's folder, which modules are I/O modules, the hash of code and contract). Then the case is a change in internal/io/files and se land refused with an error finding that names the files fake."
  },
  {
   "id": "E10.b5",
@@ -83,6 +95,9 @@
   "reqs": [
    "C9"
   ],
+  "serves": [
+   "E10.b5"
+  ],
   "needs": [
    "E10"
   ],
@@ -91,8 +106,8 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "note": "Checked by the C37 git contract suite (se/internal/io/git/contract_test.go, case \"a refused push gives the remote's reason\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it. The case \"push to a bare remote\" pushes to a local bare repository. Seen from se: C37.e1."
+  "status": "ready",
+  "todo": "Checked by the C37 git contract suite (se/internal/io/git/contract_test.go, case \"a refused push gives the remote's reason\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it. The case \"push to a bare remote\" pushes to a local bare repository. Seen from se: C37.e1."
  },
  {
   "id": "E10.b6",
@@ -102,6 +117,9 @@
   "reqs": [
    "C9"
   ],
+  "serves": [
+   "E10.b6"
+  ],
   "needs": [
    "E10"
   ],
@@ -110,8 +128,8 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "note": "Finding: the Git interface (se/internal/io/io.go) has no worktree_remove or branch_delete, and the C37 suite has no removal case. Once added, the suite case removes a worktree and its branch and checks both are gone, against the fake and the real module. Seen from se it is the retro's cleanup (E9.b2)."
+  "status": "ready",
+  "todo": "Finding: the Git interface (se/internal/io/io.go) has no worktree_remove or branch_delete, and the C37 suite has no removal case. Once added, the suite case removes a worktree and its branch and checks both are gone, against the fake and the real module. Seen from se it is the retro's cleanup (E9.b2)."
  },
  {
   "id": "E10.b7",
@@ -122,6 +140,9 @@
    "C6",
    "C9"
   ],
+  "serves": [
+   "E10.b7"
+  ],
   "needs": [
    "E10"
   ],
@@ -130,8 +151,8 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "note": "Checked by the C40 clock contract suite (se/internal/io/clock/contract_test.go, test TestFakeMovesOnlyWhenTold), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it."
+  "status": "ready",
+  "todo": "Checked by the C40 clock contract suite (se/internal/io/clock/contract_test.go, test TestFakeMovesOnlyWhenTold), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it."
  },
  {
   "id": "E10.b8",
@@ -141,6 +162,9 @@
   "reqs": [
    "F38"
   ],
+  "serves": [
+   "E10.b8"
+  ],
   "needs": [
    "E10"
   ],
@@ -149,7 +173,7 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "note": "underspecified: C41 names modules.toml (each module with its folder and block list) but not its keys. Then the case is a Go file outside internal/io/programs that imports os/exec, and se check reports an error naming the programs module."
+  "status": "ready",
+  "todo": "underspecified: C41 names modules.toml (each module with its folder and block list) but not its keys. Then the case is a Go file outside internal/io/programs that imports os/exec, and se check reports an error naming the programs module."
  }
 ]

@@ -7,6 +7,9 @@
   "reqs": [
    "Q5"
   ],
+  "serves": [
+   "C28.u1"
+  ],
   "needs": [
    "E4",
    "E2"
@@ -44,6 +47,9 @@
   "reqs": [
    "F34"
   ],
+  "serves": [
+   "C28.u2"
+  ],
   "needs": [
    "E4"
   ],
@@ -73,6 +79,9 @@
   "text": "se mcp  ->  the same tools as an MCP server",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C28.u3"
+  ],
   "needs": [
    "E4"
   ],
@@ -103,6 +112,9 @@
   "level": "contract",
   "reqs": [
    "F12"
+  ],
+  "serves": [
+   "C28.u4"
   ],
   "needs": [
    "E4",
@@ -140,6 +152,9 @@
   "text": "A component manifest (`registry/<name>.toml`, component/1) is TOML 1.0, read by the same TOML reader as `se.toml` (CR-8)",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C28.u5"
+  ],
   "needs": [
    "E4"
   ],
@@ -174,6 +189,9 @@
   "text": "Unknown command -> the closest names from the registry",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C28.e1"
+  ],
   "needs": [
    "E4"
   ],

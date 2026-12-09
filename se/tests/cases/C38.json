@@ -5,6 +5,9 @@
   "text": "programs.run(\"vale\", [\"--output=JSON\", \"ch6/chapter6.md\"])  ->  exit 0, stdout JSON",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C38.u1"
+  ],
   "needs": [
    "E10"
   ],
@@ -13,8 +16,8 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "note": "Checked by the C38 programs contract suite (se/internal/io/programs/contract_test.go, case \"run gives exit and output\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it."
+  "status": "ready",
+  "todo": "Checked by the C38 programs contract suite (se/internal/io/programs/contract_test.go, case \"run gives exit and output\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it."
  },
  {
   "id": "C38.u2",
@@ -22,6 +25,9 @@
   "text": "programs.run(\"pytest\", [\"--testmon\", \"-q\"])  ->  exit, stdout, stderr",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C38.u2"
+  ],
   "needs": [
    "E10"
   ],
@@ -30,8 +36,8 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "note": "Checked by the C38 programs contract suite (se/internal/io/programs/contract_test.go, case \"a failing program is an exit code, not an error\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it."
+  "status": "ready",
+  "todo": "Checked by the C38 programs contract suite (se/internal/io/programs/contract_test.go, case \"a failing program is an exit code, not an error\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it."
  },
  {
   "id": "C38.u3",
@@ -39,6 +45,9 @@
   "text": "One adapter per program: apm, winget, apt, vale, contextgit, pytest (testmon), go, jest, lefthook, git-cliff",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C38.u3"
+  ],
   "needs": [
    "E10"
   ],
@@ -47,8 +56,8 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "note": "Inspection: a person checks programs.List and one adapter per program in se/internal/io/programs."
+  "status": "ready",
+  "todo": "Inspection: a person checks programs.List and one adapter per program in se/internal/io/programs."
  },
  {
   "id": "C38.u4",
@@ -56,6 +65,9 @@
   "text": "Fake: a table of taught commands and their answers; a command nobody taught fails with \"not taught: <command>\"",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C38.u4"
+  ],
   "needs": [
    "E10"
   ],
@@ -64,8 +76,8 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "note": "Checked by the C38 programs contract suite (se/internal/io/programs/contract_test.go, test TestFakeNotTaught), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it."
+  "status": "ready",
+  "todo": "Checked by the C38 programs contract suite (se/internal/io/programs/contract_test.go, test TestFakeNotTaught), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it."
  },
  {
   "id": "C38.u5",
@@ -73,6 +85,9 @@
   "text": "Each check adapter declares the rules it serves (Vale: the prose rules); a tool that did not run reports se-001 at the strictest level in force of those rules (C05) (CR-7)",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C38.u5"
+  ],
   "needs": [
    "E10"
   ],
@@ -81,8 +96,8 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "note": "The declaration is part of each check adapter: to be checked by the C38 programs contract suite (se/internal/io/programs/contract_test.go), against the fake always and the real module with SE_REAL=1. Seen from se, the se-001 half is built (CR-6 E3: checks.served and toolLevel): a chat that sets rule.doc-003.level error gives \"se-001 error\" on a Markdown file when Vale does not run."
+  "status": "ready",
+  "todo": "The declaration is part of each check adapter: to be checked by the C38 programs contract suite (se/internal/io/programs/contract_test.go), against the fake always and the real module with SE_REAL=1. Seen from se, the se-001 half is built (CR-6 E3: checks.served and toolLevel): a chat that sets rule.doc-003.level error gives \"se-001 error\" on a Markdown file when Vale does not run."
  },
  {
   "id": "C38.e1",
@@ -90,6 +105,9 @@
   "text": "Program missing -> \"vale is not installed; run se install --repair\"",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C38.e1"
+  ],
   "needs": [
    "E10"
   ],
@@ -98,8 +116,8 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "note": "Checked by the C38 programs contract suite (se/internal/io/programs/contract_test.go, case \"a missing program says how to repair\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it. Seen from se, a missing tool is an SE failure (C43.u3); in memory an untaught program answers \"not taught\", not \"not installed\"."
+  "status": "ready",
+  "todo": "Checked by the C38 programs contract suite (se/internal/io/programs/contract_test.go, case \"a missing program says how to repair\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it. Seen from se, a missing tool is an SE failure (C43.u3); in memory an untaught program answers \"not taught\", not \"not installed\"."
  },
  {
   "id": "C38.e2",
@@ -107,6 +125,9 @@
   "text": "A program not on the list -> refused: a new program is a new adapter in E10",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C38.e2"
+  ],
   "needs": [
    "E10"
   ],
@@ -115,7 +136,7 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "note": "Checked by the C38 programs contract suite (se/internal/io/programs/contract_test.go, case \"a program not on the list is refused\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it."
+  "status": "ready",
+  "todo": "Checked by the C38 programs contract suite (se/internal/io/programs/contract_test.go, case \"a program not on the list is refused\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it."
  }
 ]

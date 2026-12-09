@@ -7,6 +7,9 @@
   "reqs": [
    "IF1"
   ],
+  "serves": [
+   "C23.u1"
+  ],
   "needs": [
    "E1"
   ],
@@ -15,8 +18,8 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "note": "Demonstration in both harnesses: a person runs apm install and checks .claude/ and .github/ hold the agents, skills, hooks and MCP entries, and SE runs in Claude Code and Copilot."
+  "status": "ready",
+  "todo": "Demonstration in both harnesses: a person runs apm install and checks .claude/ and .github/ hold the agents, skills, hooks and MCP entries, and SE runs in Claude Code and Copilot."
  },
  {
   "id": "C23.e1",
@@ -26,6 +29,9 @@
   "reqs": [
    "IF1"
   ],
+  "serves": [
+   "C23.e1"
+  ],
   "needs": [
    "E1"
   ],
@@ -34,7 +40,7 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "note": "Underspecified: C23 does not say which harness versions read which file kinds, so no fixture can name a version that does not read one. A person checks the warning names the kind and the harness version."
+  "status": "ready",
+  "todo": "Underspecified: C23 does not say which harness versions read which file kinds, so no fixture can name a version that does not read one. A person checks the warning names the kind and the harness version."
  }
 ]

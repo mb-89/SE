@@ -7,6 +7,9 @@
   "reqs": [
    "F7"
   ],
+  "serves": [
+   "C24.u1"
+  ],
   "needs": [
    "E2",
    "E3"
@@ -27,6 +30,9 @@
   "reqs": [
    "F2"
   ],
+  "serves": [
+   "C24.u2"
+  ],
   "needs": [
    "E2"
   ],
@@ -45,6 +51,9 @@
   "level": "contract",
   "reqs": [
    "F19"
+  ],
+  "serves": [
+   "C24.u3"
   ],
   "needs": [
    "E2",
@@ -65,6 +74,9 @@
   "level": "contract",
   "reqs": [
    "F7"
+  ],
+  "serves": [
+   "C24.e1"
   ],
   "needs": [
    "E2",

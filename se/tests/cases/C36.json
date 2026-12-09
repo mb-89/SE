@@ -5,6 +5,9 @@
   "text": "files.read(\"se.toml\")  ->  bytes, or \"not found\"",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C36.u1"
+  ],
   "needs": [
    "E10"
   ],
@@ -13,8 +16,8 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "note": "Checked by the C36 files contract suite (se/internal/io/files/contract_test.go, case \"read of a missing file is not found\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it. The read of se.toml is seen from se in C13.u1 and C13.e1 (mode)."
+  "status": "ready",
+  "todo": "Checked by the C36 files contract suite (se/internal/io/files/contract_test.go, case \"read of a missing file is not found\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it. The read of se.toml is seen from se in C13.u1 and C13.e1 (mode)."
  },
  {
   "id": "C36.u2",
@@ -22,6 +25,9 @@
   "text": "files.write(\"findings/open.json\", data, by=\"E6 Checks\")  ->  written (E6 owns `findings/`, C02)",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C36.u2"
+  ],
   "needs": [
    "E10"
   ],
@@ -30,8 +36,8 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "note": "Checked by the C36 files contract suite (se/internal/io/files/contract_test.go, case \"write then read\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it."
+  "status": "ready",
+  "todo": "Checked by the C36 files contract suite (se/internal/io/files/contract_test.go, case \"write then read\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it."
  },
  {
   "id": "C36.u3",
@@ -39,6 +45,9 @@
   "text": "files.list(\".se/sessions/\")  ->  [\"4f2a.toml\"]",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C36.u3"
+  ],
   "needs": [
    "E10"
   ],
@@ -47,8 +56,8 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "note": "Checked by the C36 files contract suite (se/internal/io/files/contract_test.go, case \"list\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it."
+  "status": "ready",
+  "todo": "Checked by the C36 files contract suite (se/internal/io/files/contract_test.go, case \"list\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it."
  },
  {
   "id": "C36.u4",
@@ -56,6 +65,9 @@
   "text": "files.in(dir)  ->  the same module rooted at another folder (`se new` makes a project in a new folder) (CR-6)",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C36.u4"
+  ],
   "needs": [
    "E10",
    "E2",
@@ -84,6 +96,9 @@
   "text": "files.update(\".se/findings.json\", fn, by=\"E6 Checks\")  ->  read, change and write under a lock; every write is atomic (temp file, then rename), so a reader never sees half a file and parallel hooks lose nothing; files.rel(\"/abs/path\")  ->  the path relative to the repository, or \"outside\" (CR-6)",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C36.u5"
+  ],
   "needs": [
    "E10"
   ],
@@ -92,8 +107,8 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "note": "Checked by the C36 files contract suite (se/internal/io/files/contract_test.go, case \"update: updates at the same time lose no change\"), against the fake always and the real module with SE_REAL=1. Seen from se: 30 parallel hooks keep 30 findings (review-w2 finding 3); C29.a1."
+  "status": "ready",
+  "todo": "Checked by the C36 files contract suite (se/internal/io/files/contract_test.go, case \"update: updates at the same time lose no change\"), against the fake always and the real module with SE_REAL=1. Seen from se: 30 parallel hooks keep 30 findings (review-w2 finding 3); C29.a1."
  },
  {
   "id": "C36.u6",
@@ -101,6 +116,9 @@
   "text": "files.append(\".se/op.log\", line, by=\"E9 Learning\")  ->  one append of one line; never a rewrite (C06; CR-5)",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C36.u6"
+  ],
   "needs": [
    "E10"
   ],
@@ -109,8 +127,8 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "note": "Checked by the C36 files contract suite (se/internal/io/files/contract_test.go, case \"append: one line per append, never a rewrite (C36 use 4)\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself."
+  "status": "ready",
+  "todo": "Checked by the C36 files contract suite (se/internal/io/files/contract_test.go, case \"append: one line per append, never a rewrite (C36 use 4)\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself."
  },
  {
   "id": "C36.u7",
@@ -118,6 +136,9 @@
   "text": "Fake: a map of path to bytes; what a test writes, it reads back",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C36.u7"
+  ],
   "needs": [
    "E10"
   ],
@@ -126,8 +147,8 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "note": "Checked by the C36 files contract suite (se/internal/io/files/contract_test.go, case \"write then read\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it. TestFake runs the suite against the map fake."
+  "status": "ready",
+  "todo": "Checked by the C36 files contract suite (se/internal/io/files/contract_test.go, case \"write then read\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it. TestFake runs the suite against the map fake."
  },
  {
   "id": "C36.u8",
@@ -135,6 +156,9 @@
   "text": "files.within(path, dirs)  ->  true when the real path lies in one of the folders or the temp folder (the guard, C29) (CR-7)",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C36.u8"
+  ],
   "needs": [
    "E10"
   ],
@@ -143,8 +167,8 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "note": "Checked by the C36 files contract suite (se/internal/io/files/contract_test.go, case \"within: the temp folder and the named folders, as real paths (CR-7 G3)\"), against the fake always and the real module with SE_REAL=1. Seen from se: C29.u9."
+  "status": "ready",
+  "todo": "Checked by the C36 files contract suite (se/internal/io/files/contract_test.go, case \"within: the temp folder and the named folders, as real paths (CR-7 G3)\"), against the fake always and the real module with SE_REAL=1. Seen from se: C29.u9."
  },
  {
   "id": "C36.e1",
@@ -152,6 +176,9 @@
   "text": "A write to a path the caller does not own -> refused: \"findings/open.json is owned by E6 Checks\"",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C36.e1"
+  ],
   "needs": [
    "E10"
   ],
@@ -160,8 +187,8 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "note": "Checked by the C36 files contract suite (se/internal/io/files/contract_test.go, case \"write to a path another element owns is refused with the owner\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it. An element writes only its own paths, so no `se` command can make the refusal."
+  "status": "ready",
+  "todo": "Checked by the C36 files contract suite (se/internal/io/files/contract_test.go, case \"write to a path another element owns is refused with the owner\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it. An element writes only its own paths, so no `se` command can make the refusal."
  },
  {
   "id": "C36.e2",
@@ -169,6 +196,9 @@
   "text": "A path outside the repository, the installation and the temp folder -> refused (Q16)",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C36.e2"
+  ],
   "needs": [
    "E10"
   ],
@@ -177,8 +207,8 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "note": "Checked by the C36 files contract suite (se/internal/io/files/contract_test.go, case \"path outside the three areas is refused\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it. Seen from se, the E6 refusal of an outside path is C17.e1 and E6.b1."
+  "status": "ready",
+  "todo": "Checked by the C36 files contract suite (se/internal/io/files/contract_test.go, case \"path outside the three areas is refused\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it. Seen from se, the E6 refusal of an outside path is C17.e1 and E6.b1."
  },
  {
   "id": "C36.e3",
@@ -186,6 +216,9 @@
   "text": "The installation is read-only for every element but E1 (C01) -> a write there is refused",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C36.e3"
+  ],
   "needs": [
    "E10"
   ],
@@ -194,7 +227,7 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "note": "Checked by the C36 files contract suite (se/internal/io/files/contract_test.go, case \"installation is read-only but for the installer\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it."
+  "status": "ready",
+  "todo": "Checked by the C36 files contract suite (se/internal/io/files/contract_test.go, case \"installation is read-only but for the installer\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it."
  }
 ]

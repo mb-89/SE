@@ -7,6 +7,9 @@
   "reqs": [
    "F9"
   ],
+  "serves": [
+   "C27.u1"
+  ],
   "needs": [
    "E3",
    "E2"
@@ -16,8 +19,8 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "note": "Demonstration: the load ledger comes from the harness (InstructionsLoaded); a person runs se explain at step 6.1 and checks it lists skill interfaces with why and source, and rule des-004."
+  "status": "ready",
+  "todo": "Demonstration: the load ledger comes from the harness (InstructionsLoaded); a person runs se explain at step 6.1 and checks it lists skill interfaces with why and source, and rule des-004."
  },
  {
   "id": "C27.u2",
@@ -26,6 +29,9 @@
   "level": "contract",
   "reqs": [
    "F8"
+  ],
+  "serves": [
+   "C27.u2"
   ],
   "needs": [
    "E3"
@@ -46,6 +52,9 @@
   "reqs": [
    "F8"
   ],
+  "serves": [
+   "C27.u3"
+  ],
   "needs": [
    "E3"
   ],
@@ -65,6 +74,9 @@
   "reqs": [
    "F8"
   ],
+  "serves": [
+   "C27.u4"
+  ],
   "needs": [
    "E3"
   ],
@@ -82,6 +94,9 @@
   "text": "No load ledger for this session -> \"explain works from the next step on\"",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C27.e1"
+  ],
   "needs": [
    "E3",
    "E2",

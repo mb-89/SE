@@ -7,6 +7,7 @@
   "reqs": [
    "F17"
   ],
+  "serves": [],
   "needs": [
    "E1"
   ],
@@ -15,8 +16,8 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "note": "Demonstration: a person runs the uninstall and checks nothing of SE remains and no harness lists SE."
+  "status": "ready",
+  "todo": "Demonstration: a person runs the uninstall and checks nothing of SE remains and no harness lists SE."
  },
  {
   "id": "UC8.v1",
@@ -27,6 +28,7 @@
    "F17",
    "Q12"
   ],
+  "serves": [],
   "needs": [
    "E1"
   ],
@@ -35,8 +37,8 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "note": "Demonstration on Linux and on Windows: a person checks the uninstall on both."
+  "status": "ready",
+  "todo": "Demonstration on Linux and on Windows: a person checks the uninstall on both."
  },
  {
   "id": "UC8.f1",
@@ -46,6 +48,7 @@
   "reqs": [
    "Q5"
   ],
+  "serves": [],
   "needs": [
    "E1"
   ],
@@ -54,7 +57,7 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "note": "Needs a real installation with a locked file; a person checks the message names what was not removed and how to remove it by hand."
+  "status": "ready",
+  "todo": "Needs a real installation with a locked file; a person checks the message names what was not removed and how to remove it by hand."
  }
 ]

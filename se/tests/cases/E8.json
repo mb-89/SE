@@ -5,6 +5,9 @@
   "text": "clean -> landed",
   "level": "element",
   "reqs": [],
+  "serves": [
+   "E8.b1"
+  ],
   "needs": [
    "E8",
    "E2",
@@ -48,6 +51,9 @@
   "level": "element",
   "reqs": [
    "F26"
+  ],
+  "serves": [
+   "E8.b2"
   ],
   "needs": [
    "E8",
@@ -102,6 +108,9 @@
   "text": "merge breaks a test -> refused (the merged tree is tested)",
   "level": "element",
   "reqs": [],
+  "serves": [
+   "E8.b3"
+  ],
   "needs": [
    "E8",
    "E2",
@@ -183,6 +192,9 @@
    "Q2",
    "Q9"
   ],
+  "serves": [
+   "E8.b4"
+  ],
   "needs": [
    "E8"
   ],
@@ -191,8 +203,8 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "note": "underspecified: no contract fixes an error rule that looks at more than one file, so no fixture makes a finding that only the merged tree has (se-002 and the C41 format line look at one file). A merge that breaks a test is E8.b3."
+  "status": "ready",
+  "todo": "underspecified: no contract fixes an error rule that looks at more than one file, so no fixture makes a finding that only the merged tree has (se-002 and the C41 format line look at one file). A merge that breaks a test is E8.b3."
  },
  {
   "id": "E8.b5",
@@ -201,6 +213,9 @@
   "level": "element",
   "reqs": [
    "F26"
+  ],
+  "serves": [
+   "E8.b5"
   ],
   "needs": [
    "E8",
@@ -269,6 +284,9 @@
   "text": "conflict -> refused before any check runs",
   "level": "element",
   "reqs": [],
+  "serves": [
+   "E8.b6"
+  ],
   "needs": [
    "E8",
    "E2",
@@ -338,6 +356,9 @@
   "reqs": [
    "Q3"
   ],
+  "serves": [
+   "E8.b7"
+  ],
   "needs": [
    "E8",
    "E2",
@@ -380,6 +401,9 @@
   "level": "element",
   "reqs": [
    "F16"
+  ],
+  "serves": [
+   "E8.b8"
   ],
   "needs": [
    "E8",
@@ -434,6 +458,9 @@
   "reqs": [
    "F16",
    "Q9"
+  ],
+  "serves": [
+   "E8.b9"
   ],
   "needs": [
    "E8",
@@ -504,6 +531,9 @@
   "level": "element",
   "reqs": [
    "Q9"
+  ],
+  "serves": [
+   "E8.b10"
   ],
   "needs": [
    "E8",

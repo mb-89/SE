@@ -5,6 +5,9 @@
   "text": "se check ch6/contracts.json  ->  \"2 findings: doc-003 warning (line 4), des-004 error (C12 has no users); remedy: ...\"",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C17.u1"
+  ],
   "needs": [
    "E6",
    "E2",
@@ -42,6 +45,9 @@
   "text": "se check --changed  ->  checks every file changed since the last checkpoint",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C17.u2"
+  ],
   "needs": [
    "E6",
    "E2",
@@ -87,6 +93,9 @@
   "level": "contract",
   "reqs": [
    "Q9"
+  ],
+  "serves": [
+   "C17.u3"
   ],
   "needs": [
    "E6",
@@ -136,6 +145,9 @@
   "text": "A path outside the repository -> refused",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C17.e1"
+  ],
   "needs": [
    "E6",
    "E4"

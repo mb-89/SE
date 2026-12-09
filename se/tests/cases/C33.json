@@ -8,6 +8,9 @@
    "F11",
    "F12"
   ],
+  "serves": [
+   "C33.u1"
+  ],
   "needs": [
    "E2",
    "E4",
@@ -46,6 +49,9 @@
   "level": "contract",
   "reqs": [
    "F11"
+  ],
+  "serves": [
+   "C33.u2"
   ],
   "needs": [
    "E2",
@@ -91,6 +97,9 @@
   "level": "contract",
   "reqs": [
    "F36"
+  ],
+  "serves": [
+   "C33.u3"
   ],
   "needs": [
    "E2",
@@ -143,6 +152,9 @@
   "level": "contract",
   "reqs": [
    "F36"
+  ],
+  "serves": [
+   "C33.u4"
   ],
   "needs": [
    "E2",
@@ -202,6 +214,9 @@
   "reqs": [
    "F12"
   ],
+  "serves": [
+   "C33.e1"
+  ],
   "needs": [
    "E2",
    "E4"
@@ -237,6 +252,9 @@
   "text": "Unclear key -> the closest keys; nothing changes",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C33.e2"
+  ],
   "needs": [
    "E2",
    "E4",
@@ -276,6 +294,9 @@
   "level": "contract",
   "reqs": [
    "F11"
+  ],
+  "serves": [
+   "C33.e3"
   ],
   "needs": [
    "E2",

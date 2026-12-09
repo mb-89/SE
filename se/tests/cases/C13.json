@@ -5,6 +5,9 @@
   "text": "se mode  ->  \"SE\" or \"foreign\"",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C13.u1"
+  ],
   "needs": [
    "E2",
    "E4"
@@ -36,6 +39,9 @@
   "level": "contract",
   "reqs": [
    "F14"
+  ],
+  "serves": [
+   "C13.u2"
   ],
   "needs": [
    "E6",
@@ -87,6 +93,9 @@
   "text": "Not in a Git repository -> \"foreign\" (the safe value)",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C13.e1"
+  ],
   "needs": [
    "E2",
    "E4"

@@ -7,6 +7,7 @@
   "reqs": [
    "F37"
   ],
+  "serves": [],
   "needs": [
    "E2"
   ],
@@ -15,8 +16,8 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "note": "Demonstration (F37): a person names a seeded idea for an earlier chapter and checks it is recorded, entered there, only suspect items are reworked, and each gate crossed gets a delta review."
+  "status": "ready",
+  "todo": "Demonstration (F37): a person names a seeded idea for an earlier chapter and checks it is recorded, entered there, only suspect items are reworked, and each gate crossed gets a delta review."
  },
  {
   "id": "UC11.v1",
@@ -26,6 +27,7 @@
   "reqs": [
    "F37"
   ],
+  "serves": [],
   "needs": [
    "E2"
   ],
@@ -45,6 +47,7 @@
   "reqs": [
    "F37"
   ],
+  "serves": [],
   "needs": [
    "E2"
   ],
@@ -53,8 +56,8 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "note": "Underspecified: C35 gives a change request no open or closed state, and no command drops or keeps one. A person checks the file stays in docs/changes/ with the right state."
+  "status": "ready",
+  "todo": "Underspecified: C35 gives a change request no open or closed state, and no command drops or keeps one. A person checks the file stays in docs/changes/ with the right state."
  },
  {
   "id": "UC11.v3",
@@ -64,6 +67,7 @@
   "reqs": [
    "F37"
   ],
+  "serves": [],
   "needs": [
    "E2",
    "E6"
@@ -73,8 +77,8 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "note": "Underspecified: C35 names the fields of a change request but not their syntax in change/1, and no contract fixes the trace data that suspects follow. A person checks a change that touches no requirement, interface, budget or decision gets tools only."
+  "status": "ready",
+  "todo": "Underspecified: C35 names the fields of a change request but not their syntax in change/1, and no contract fixes the trace data that suspects follow. A person checks a change that touches no requirement, interface, budget or decision gets tools only."
  },
  {
   "id": "UC11.f1",
@@ -84,6 +88,7 @@
   "reqs": [
    "F37"
   ],
+  "serves": [],
   "needs": [
    "E2",
    "E6"
@@ -93,8 +98,8 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "note": "Underspecified: the change/1 syntax and the trace data are not fixed, as in C34.e1."
+  "status": "ready",
+  "todo": "Underspecified: the change/1 syntax and the trace data are not fixed, as in C34.e1."
  },
  {
   "id": "UC11.f2",
@@ -104,6 +109,7 @@
   "reqs": [
    "F37"
   ],
+  "serves": [],
   "needs": [
    "E2",
    "E6"
@@ -113,7 +119,7 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "note": "Underspecified: the change/1 syntax, the trace data and the gate of a decision are not fixed, as in C34.e2."
+  "status": "ready",
+  "todo": "Underspecified: the change/1 syntax, the trace data and the gate of a decision are not fixed, as in C34.e2."
  }
 ]
