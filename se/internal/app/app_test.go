@@ -667,3 +667,20 @@ func TestCorrection(t *testing.T) {
 		t.Error("two readings corrected")
 	}
 }
+
+// CR-13 #815: a leading `--chat <id>` names the agent's chat as SE_CHAT does; after the command it is refused.
+func TestChatOption(t *testing.T) {
+	x, tree := world(t, true)
+	_ = tree.Seed(".se/sessions/c9.toml", []byte("format = \"settings/1\"\nrule.tst-002.level = \"warning\"\n"))
+	if code, out, errs := run(x, "", "--chat", "c9", "config", "show"); code != 0 ||
+		!strings.Contains(out, "rule.tst-002.level = warning (chat") {
+		t.Fatalf("leading: %d %q %q", code, out, errs)
+	}
+	if code, _, errs := run(x, "", "--chat", "c9", "config", "set", "rule.x.on", "false"); code != 2 ||
+		!strings.Contains(errs, "only the person") {
+		t.Fatalf("the agent's set: %d %q", code, errs)
+	}
+	if code, _, errs := run(x, "", "config", "show", "--chat", "c9"); code != 2 || !strings.Contains(errs, "se --chat c9 config") {
+		t.Fatalf("after the command: %d %q", code, errs)
+	}
+}

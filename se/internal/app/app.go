@@ -131,11 +131,25 @@ func withCalls(x sio.IO) sio.IO {
 	return x
 }
 
+// chatVar is the variable that names the agent's chat to the harness module's Caller (C39); --chat sets it.
+const chatVar = "SE_CHAT"
+
 // Run runs one `se` command and answers its exit code. It reports the findings the command met (C05) and, in an SE
 // project, logs one line for the command (E4, C06), unless the command logged its line itself.
 func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int {
 	x = withCalls(x)
+	if len(args) > 1 && args[0] == "--chat" { // the agent's chat, as the door gives it (CR-13 #815)
+		x.Env = maps.Clone(x.Env)
+		if x.Env == nil {
+			x.Env = map[string]string{}
+		}
+		x.Env[chatVar], args = args[1], args[2:]
+	}
 	cmd := strings.Join(args, " ")
+	if i := slices.Index(args, "--chat"); i > 0 && i+1 < len(args) {
+		rest := slices.Delete(slices.Clone(args), i, i+2)
+		return cli.Refuse("--chat after the command", "se --chat "+args[i+1]+" "+strings.Join(rest, " ")).Write(cmd, stdout, stderr)
+	}
 	if len(args) == 0 {
 		return cli.Refuse("no command", "se --list").Write(cmd, stdout, stderr)
 	}
