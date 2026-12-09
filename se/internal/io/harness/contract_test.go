@@ -28,6 +28,7 @@ type rig struct {
 	transcript func(chat string, lines []string)
 	dir        string
 	envFile    func(path string) string
+	export     func(path string) // makes the file of Copilot's OpenTelemetry export
 }
 
 // The contract suite of C39, run against the fake always and against the real adapter when SE_REAL=1. The
@@ -163,6 +164,21 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 			t.Fatalf("no home: %q", got)
 		}
 	})
+	t.Run("export: Copilot's OpenTelemetry file export, else an error that names the setting (C31, C39 error 2)", func(t *testing.T) {
+		r := make(t)
+		p := r.dir + "/otel.jsonl"
+		env := map[string]string{"COPILOT_OTEL_FILE_EXPORTER_PATH": p}
+		for _, e := range []map[string]string{nil, env} {
+			if _, err := r.h.Export(e); !errors.Is(err, ErrNoExport) || !strings.Contains(err.Error(), "OpenTelemetry") ||
+				!strings.Contains(err.Error(), "COPILOT_OTEL_FILE_EXPORTER_PATH") {
+				t.Fatalf("no file: %v", err)
+			}
+		}
+		r.export(p)
+		if got, err := r.h.Export(env); err != nil || got != p {
+			t.Fatalf("%q %v", got, err)
+		}
+	})
 	t.Run("transcript", func(t *testing.T) {
 		r := make(t)
 		r.transcript("c1", []string{`{"type":"user"}`, `{"type":"assistant"}`})
@@ -206,7 +222,8 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 func TestFake(t *testing.T) {
 	suite(t, func(t *testing.T) rig {
 		f := NewFake(recorded(t))
-		return rig{f, func(chat string, l []string) { f.Chats[chat] = l }, "/harness", func(p string) string { return f.EnvFiles[p] }}
+		return rig{f, func(chat string, l []string) { f.Chats[chat] = l }, "/harness", func(p string) string { return f.EnvFiles[p] },
+			func(p string) { f.Exports[p] = true }}
 	})
 }
 
@@ -222,6 +239,10 @@ func TestReal(t *testing.T) {
 		}, t.TempDir(), func(p string) string {
 			b, _ := os.ReadFile(p)
 			return string(b)
+		}, func(p string) {
+			if err := os.WriteFile(p, []byte("{}\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
 		}}
 	})
 }

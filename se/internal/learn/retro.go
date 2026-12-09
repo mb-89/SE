@@ -51,10 +51,15 @@ func retros(f sio.Files) (int, error) {
 // Retro is `se retro` (C31) for the harnesses found on this machine. Built so far: it reads the transcripts of
 // every chat of the project since the last retro (C39 transcripts, CR-6 E9), else answers the harness module's
 // refusal, and says what it read. The rest of the retro (repeated sequences, tool proposals, rules to switch off,
-// the cleanup, the overhaul, the report in docs/retros/) and the Copilot transcripts (OpenTelemetry file export)
-// are not built yet: a warning says so, and no report is written, so the retro stays due.
+// the cleanup, the overhaul, the report in docs/retros/) and the reading of Copilot's OpenTelemetry file export
+// are not built yet: a warning says so, and no report is written, so the retro stays due. With Copilot as the
+// harness, the transcripts are its OpenTelemetry file export: with none, the harness module's refusal names the
+// setting (C39 error 2); reading the export is not built.
 func Retro(x sio.IO, harnesses []string) cli.Answer {
 	if slices.Equal(harnesses, []string{"copilot"}) {
+		if _, err := x.Harness.Export(x.Env); err != nil {
+			return cli.Refuse(err.Error(), "turn on the harness's session log, then se retro")
+		}
 		return cli.Stub()
 	}
 	since := lastRetro(x)

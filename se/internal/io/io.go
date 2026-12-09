@@ -170,6 +170,9 @@ type Harness interface {
 	// before it are left out, and a chat with none after it. at is the transcript a hook event named, or "": the
 	// chats next to it are the project's too. None: the error of Transcript.
 	Transcripts(since time.Time, at string) (map[string][]string, error)
+	// Export gives the file of Copilot CLI's OpenTelemetry file export under env, or ErrNoExport, which names the
+	// setting, when the setting is unset or names no file (C31, C39).
+	Export(env map[string]string) (string, error)
 	// Caller gives the chat and who made the CLI call that has the environment env.
 	Caller(env map[string]string) Caller
 	// SetCaller makes every later shell call of the agent of the chat carry the chat, so Caller names it. The

@@ -23,7 +23,14 @@ var (
 	ErrUnknown = errors.New("unknown hook payload")
 	// ErrNoTranscript: the chat has no transcript (C31).
 	ErrNoTranscript = errors.New("no session log; check the harness log setting")
+	// ErrNoExport: Copilot writes no OpenTelemetry file export (C31, C39 error 2).
+	ErrNoExport = errors.New("no session log: no Copilot OpenTelemetry file export (" + exportVar + " names no file); check the harness log setting")
 )
+
+// exportVar names the JSON-lines file of Copilot CLI's OpenTelemetry file export. Setting it turns the export on
+// and selects the file exporter (GitHub Docs, "OpenTelemetry reference" for Copilot, read 9 Dec 2026). There is
+// no default file.
+const exportVar = "COPILOT_OTEL_FILE_EXPORTER_PATH"
 
 // kinds maps a Claude Code hook event name to SE's kind.
 func kinds() map[string]string {
@@ -232,6 +239,14 @@ func (Real) SpawnDepth(env map[string]string) (int, string) {
 
 func (Real) Folders(env map[string]string) []string { return folders(env) }
 
+func (Real) Export(env map[string]string) (string, error) {
+	p := env[exportVar]
+	if fi, err := os.Stat(p); p == "" || err != nil || !fi.Mode().IsRegular() {
+		return "", ErrNoExport
+	}
+	return p, nil
+}
+
 // Version reads the transcript the event named, else the chat's transcript in the project folder.
 func (r Real) Version(chat, at string) string {
 	if b, err := os.ReadFile(at); at != "" && err == nil {
@@ -307,16 +322,25 @@ func lines(s string) []string {
 
 // Fake is the harness of a test. Recorded holds the recorded events by file name without ".json"
 // ("UserPromptExpansion", "PreToolUse.Bash"). Chats holds the transcript of each chat of the project; Answers every
-// answer SE gave; EnvFiles the env files SE wrote (path to text).
+// answer SE gave; EnvFiles the env files SE wrote (path to text); Exports the files of Copilot's OpenTelemetry
+// export that exist.
 type Fake struct {
 	Recorded map[string][]byte
 	Chats    map[string][]string
 	Answers  []sio.Answer
 	EnvFiles map[string]string
+	Exports  map[string]bool
 }
 
 func NewFake(recorded map[string][]byte) *Fake {
-	return &Fake{Recorded: recorded, Chats: map[string][]string{}, EnvFiles: map[string]string{}}
+	return &Fake{Recorded: recorded, Chats: map[string][]string{}, EnvFiles: map[string]string{}, Exports: map[string]bool{}}
+}
+
+func (f *Fake) Export(env map[string]string) (string, error) {
+	if p := env[exportVar]; f.Exports[p] {
+		return p, nil
+	}
+	return "", ErrNoExport
 }
 
 // Load reads the recorded events of one dialect folder through a files module.
