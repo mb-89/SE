@@ -3508,6 +3508,106 @@
   "wave": 3
  },
  {
+  "id": "F28.vd",
+  "source": "F28.v",
+  "text": "Test both settings with a recorded manual step",
+  "serves": [
+   "F28.v",
+   "C29.u1"
+  ],
+  "claims": [
+   "F28.v: a push of the release branch by hand is refused (step.push-release.manual defaults to refuse), remedy se push release"
+  ],
+  "level": "system",
+  "reqs": [
+   "F28"
+  ],
+  "needs": [
+   "E6"
+  ],
+  "kind": "hook",
+  "setup": [
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "hook": "PreToolUse",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Bash",
+    "tool_input": {
+     "command": "git push origin release"
+    },
+    "tool_use_id": "toolu_test"
+   }
+  },
+  "want": {
+   "exit": 2,
+   "stderr_contains": [
+    "se: refused: "
+   ],
+   "remedy": "se push release",
+   "unchanged": [
+    ".se"
+   ]
+  },
+  "status": "ready",
+  "note": "Restores C29.u1q, deleted by CR-14 (gate 7 second pass, condition 1).",
+  "wave": 3
+ },
+ {
+  "id": "F28.ve",
+  "source": "F28.v",
+  "text": "Test both settings with a recorded manual step",
+  "serves": [
+   "F28.v",
+   "C29.u1"
+  ],
+  "claims": [
+   "F28.v: the refspec form of a hand push of the release branch is refused the same way"
+  ],
+  "level": "system",
+  "reqs": [
+   "F28"
+  ],
+  "needs": [
+   "E6"
+  ],
+  "kind": "hook",
+  "setup": [
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "hook": "PreToolUse",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Bash",
+    "tool_input": {
+     "command": "git push origin HEAD:release"
+    },
+    "tool_use_id": "toolu_test"
+   }
+  },
+  "want": {
+   "exit": 2,
+   "stderr_contains": [
+    "se: refused: "
+   ],
+   "remedy": "se push release",
+   "unchanged": [
+    ".se"
+   ]
+  },
+  "status": "ready",
+  "note": "Restores C29.u1q, deleted by CR-14 (gate 7 second pass, condition 1).",
+  "wave": 3
+ },
+ {
   "id": "F29.v",
   "source": "F29.v",
   "text": "Test: a direct test command is refused; after a one-file change, asking for all tests runs a small subset; a helper change with unchanged contract results leaves its users closed",
