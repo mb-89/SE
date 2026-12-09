@@ -1,12 +1,38 @@
 {
  "note": "7.1 steps 2 and 3 (agent), 8 Dec 2026. Method parts where chapter 3 names more than one; assumptions a design rests on that the designs do not name by id.",
  "method_parts": {
-  "C6": {"Inspection": "the suite marks its suite-only tests", "Test": "a suite-only test never runs during work"},
-  "F8": {"Inspection": "a session's loaded guidance per step", "Test": "one test per item of F8"},
-  "F10": {"Test": "a known breach is reported within 1 minute", "Inspection": "the transcript shows no agent turns from the monitors"},
-  "F37": {"Demonstration": "a seeded change runs through the chapters", "Test": "recall of the suspect mark on a seeded set with a known answer (CR-1 #8: not 'exactly')"},
-  "IF3": {"Inspection": "the files are Markdown with standard links", "Test": "a broken link is reported"},
-  "Q16": {"Test": "a write outside the repository and the installation is refused", "Inspection": "a clean install changes no file outside both (file list before and after)"}
+  "C6": {
+   "Inspection": "the suite marks its suite-only tests",
+   "Test": "a suite-only test never runs during work"
+  },
+  "F8": {
+   "Inspection": "a session's loaded guidance per step",
+   "Test": "one test per item of F8"
+  },
+  "F10": {
+   "Test": "a known breach is reported within 1 minute",
+   "Inspection": "the transcript shows no agent turns from the monitors"
+  },
+  "F37": {
+   "Demonstration": "a seeded change runs through the chapters",
+   "Test": "recall of the suspect mark on a seeded set with a known answer (CR-1 #8: not 'exactly')"
+  },
+  "IF3": {
+   "Inspection": "the files are Markdown with standard links",
+   "Test": "a broken link is reported"
+  },
+  "Q16": {
+   "Test": "a write outside the repository and the installation is refused",
+   "Inspection": "a clean install changes no file outside both (file list before and after)"
+  },
+  "C9": {
+   "Inspection": "the I/O modules' suites are read: they are the only tests that need the network or git",
+   "Test": "with the network and git cut off, every test outside the I/O modules' suites passes (C9.v)"
+  },
+  "F7": {
+   "Demonstration": "on the benchmark project, in the release suite (chapter 9)",
+   "Test": "a changed step output makes the next step out of date and the one after unknown; the same output redone makes it green (F7.vb to F7.vd)"
+  }
  },
  "wave0_add": {
   "DEP4": "E6 hook adapter (Copilot dialect), E9 logs: Copilot hooks refuse a command and pass findings",
@@ -17,5 +43,21 @@
  "wave0_where": {
   "here": "Claude Code 2.1.339, Python, Go, uv and contextgit 1.2.0 (pip) exist in this cloud session",
   "blocked": "Copilot CLI is not installed and needs the person's login: the Copilot halves of A8, A12, A13, A14, DEP4 and A7 wait for the person's machine"
+ },
+ "inspections": {
+  "_note": "7.1 step 2: the check and its time for each requirement verified by inspection or analysis only (gate 7 second pass, finding 6). 'Chapter 9' means the verification of chapter 9, by its reviewer, against the built SE.",
+  "C1": "chapter 9: the reviewer reads the agent files of the installation (SE agent, integrator, worker roles)",
+  "C2": "chapter 9: the reviewer reads the integrator's guidance (a step is done by itself or by workers)",
+  "C3": "chapter 9: the reviewer reads the setting and its default (1) and where delegation reads it; the case C20 Go tests check the cap (CR-14)",
+  "C4": "chapter 9: the reviewer reads the integrator's guidance for work in another part of the project",
+  "C5": "chapter 9: a tool check lists SE's tools and fails one without a purpose and replaced manual steps (the registry, C11)",
+  "C8": "chapter 8 and 9: the checks of F38 and F39 (cases F38.v, F38.vb, F39.v, F39.vb) and the module list read at the gate",
+  "F18": "chapter 9: the reviewer reads se.toml of a project made by se new (the cases S2.r2 show it is written)",
+  "Q1": "at each overhaul (F25): timed benchmark runs; not before the first overhaul (chapter 9 names it a gap)",
+  "Q7": "chapter 9: the reviewer reads the install sources of apm.yml and RUNME",
+  "Q8": "chapter 9: the reviewer reads the I/O modules' network uses (the shell block lists and C9's cut-off test show nothing else reaches out)",
+  "Q10": "chapter 9: inspection, then a trial removal with RUNME setup remove on one component (case Q17.vb is the same removal)",
+  "Q13": "chapter 9: the reviewer reads the guidance for harness names (CR-11 K6: Copilot paused until January)",
+  "Q14": "chapter 9: the reviewer reads .se/op.log after a release-suite run (C06 Go tests check the time form)"
  }
 }
