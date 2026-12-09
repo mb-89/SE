@@ -107,7 +107,7 @@
    "C29.u1"
   ],
   "claims": [
-   "C29.u1: the door adds the chat ID to the call: the command is rewritten and carries the chat ID (c1)"
+   "C29.u1: the door adds the chat ID to the call: the command is rewritten and carries the chat ID (chat-7f3a)"
   ],
   "level": "contract",
   "reqs": [],
