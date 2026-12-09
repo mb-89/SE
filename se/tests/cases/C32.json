@@ -7,6 +7,9 @@
   "reqs": [
    "Q9"
   ],
+  "serves": [
+   "C32.u1"
+  ],
   "needs": [
    "E8",
    "E2",
@@ -64,6 +67,9 @@
   "level": "contract",
   "reqs": [
    "F16"
+  ],
+  "serves": [
+   "C32.e1"
   ],
   "needs": [
    "E8",
@@ -123,6 +129,9 @@
   "reqs": [
    "F15",
    "F16"
+  ],
+  "serves": [
+   "C32.e2"
   ],
   "needs": [
    "E8",

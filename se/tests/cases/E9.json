@@ -7,6 +7,9 @@
   "reqs": [
    "F21"
   ],
+  "serves": [
+   "E9.b1"
+  ],
   "needs": [
    "E9"
   ],
@@ -15,8 +18,8 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "note": "Underspecified: no contract or design names the harness event that starts the extraction of step costs (Stop, SubagentStop). Then the case is that event with a transcript, and .se/step.log has step, start, end, commands and tokens."
+  "status": "ready",
+  "todo": "Underspecified: no contract or design names the harness event that starts the extraction of step costs (Stop, SubagentStop). Then the case is that event with a transcript, and .se/step.log has step, start, end, commands and tokens."
  },
  {
   "id": "E9.b2",
@@ -25,6 +28,9 @@
   "level": "element",
   "reqs": [
    "F22"
+  ],
+  "serves": [
+   "E9.b2"
   ],
   "needs": [
    "E9",
@@ -103,6 +109,9 @@
   "reqs": [
    "F23"
   ],
+  "serves": [
+   "E9.b3"
+  ],
   "needs": [
    "E9"
   ],
@@ -111,8 +120,8 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "note": "Demonstration (F23): a person runs a retro on the kept input ch6/evidence/e9_calls.json and checks the proposal db_list -> db_list -> Bash:cp with its count 5."
+  "status": "ready",
+  "todo": "Demonstration (F23): a person runs a retro on the kept input ch6/evidence/e9_calls.json and checks the proposal db_list -> db_list -> Bash:cp with its count 5."
  },
  {
   "id": "E9.b4",
@@ -121,6 +130,9 @@
   "level": "element",
   "reqs": [
    "F24"
+  ],
+  "serves": [
+   "E9.b4"
   ],
   "needs": [
    "E9",
@@ -142,6 +154,9 @@
   "reqs": [
    "F25"
   ],
+  "serves": [
+   "E9.b5"
+  ],
   "needs": [
    "E9"
   ],
@@ -150,8 +165,8 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "note": "Demonstration (F25): after a third retro a person checks the overhaul list proposes guidance, tools or rules to switch off."
+  "status": "ready",
+  "todo": "Demonstration (F25): after a third retro a person checks the overhaul list proposes guidance, tools or rules to switch off."
  },
  {
   "id": "E9.b6",
@@ -161,6 +176,9 @@
   "reqs": [
    "F7",
    "F22"
+  ],
+  "serves": [
+   "E9.b6"
   ],
   "needs": [
    "E9",
@@ -224,6 +242,9 @@
   "text": "no transcripts -> a message that names the missing setting",
   "level": "element",
   "reqs": [],
+  "serves": [
+   "E9.b7"
+  ],
   "needs": [
    "E9",
    "E4"

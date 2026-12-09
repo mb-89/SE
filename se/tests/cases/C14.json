@@ -5,6 +5,9 @@
   "text": "se house-rules  ->  writes or updates AGENTS.md from the code and the history, then asks the person to confirm",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C14.u1"
+  ],
   "needs": [
    "E3",
    "E2"
@@ -24,6 +27,9 @@
   "level": "contract",
   "reqs": [
    "Q3"
+  ],
+  "serves": [
+   "C14.e1"
   ],
   "needs": [
    "E3",

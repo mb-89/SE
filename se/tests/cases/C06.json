@@ -7,6 +7,9 @@
   "reqs": [
    "Q14"
   ],
+  "serves": [
+   "C06.u1"
+  ],
   "needs": [
    "E9"
   ],
@@ -40,6 +43,7 @@
   "text": "logged(\"se.toml\")  ->  the sha256 of the last write of that path that `se config` logged, or none (E2 reads it for C04; CR-5)",
   "level": "contract",
   "reqs": [],
+  "serves": [],
   "needs": [
    "E9"
   ],
@@ -78,6 +82,9 @@
   "text": "The log cannot be written -> the operation goes on, and the next `se state` warns \"op-log not written since <time>\"",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C06.e1"
+  ],
   "needs": [
    "E9",
    "E2",
@@ -118,6 +125,9 @@
   "level": "contract",
   "reqs": [
    "Q14"
+  ],
+  "serves": [
+   "C06.e2"
   ],
   "needs": [
    "E9",
@@ -165,6 +175,7 @@
   "text": "The next line written to the op log closes the open se-003 critical finding",
   "level": "contract",
   "reqs": [],
+  "serves": [],
   "needs": [
    "E9",
    "E6",

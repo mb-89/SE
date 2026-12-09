@@ -7,6 +7,9 @@
   "reqs": [
    "F8"
   ],
+  "serves": [
+   "C15.u1"
+  ],
   "needs": [
    "E3",
    "E2"
@@ -48,6 +51,9 @@
   "text": "Unknown step -> \"no step 6.9 in the process model; steps: 6.1, 6.2, 6.3\"",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C15.e1"
+  ],
   "needs": [
    "E3",
    "E2"

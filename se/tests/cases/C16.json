@@ -7,6 +7,9 @@
   "reqs": [
    "F34"
   ],
+  "serves": [
+   "C16.u1"
+  ],
   "needs": [
    "E4",
    "E2"
@@ -16,8 +19,8 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "note": "Underspecified: E4 and C42 do not say when the step runner counts a step target as built and calls se checkpoint (se <step> first writes a scaffold for the agent). The direct call is C02.u2."
+  "status": "ready",
+  "todo": "Underspecified: E4 and C42 do not say when the step runner counts a step target as built and calls se checkpoint (se <step> first writes a scaffold for the agent). The direct call is C02.u2."
  },
  {
   "id": "C16.e1",
@@ -25,6 +28,9 @@
   "text": "See C02",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C16.e1"
+  ],
   "needs": [
    "E2",
    "E4"

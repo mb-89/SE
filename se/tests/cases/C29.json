@@ -7,6 +7,9 @@
   "reqs": [
    "F28"
   ],
+  "serves": [
+   "C29.u1"
+  ],
   "needs": [
    "E6",
    "E2",
@@ -56,6 +59,9 @@
   "text": "git push --no-verify  ->  \"refused: --no-verify skips the landing checks (A8); remedy: se land\"",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C29.u2"
+  ],
   "needs": [
    "E6",
    "E2",
@@ -95,6 +101,9 @@
   "text": "git -c core.hooksPath=<dir> push  ->  the same refusal: it also skips the pre-push hook (wave 0)",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C29.u3"
+  ],
   "needs": [
    "E6",
    "E2",
@@ -135,6 +144,9 @@
   "text": "python tools/gen.py  ->  allowed; op log: \"unguarded: python, the guard cannot see what it writes\"",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C29.u4"
+  ],
   "needs": [
    "E6"
   ],
@@ -173,6 +185,9 @@
   "reqs": [
    "F28",
    "F29"
+  ],
+  "serves": [
+   "C29.u5"
   ],
   "needs": [
    "E6",
@@ -223,6 +238,9 @@
   "level": "contract",
   "reqs": [
    "F10"
+  ],
+  "serves": [
+   "C29.u6"
   ],
   "needs": [
    "E6",
@@ -278,6 +296,9 @@
   "text": "Each refusal is logged with its rule, so the retro can count the false ones (C31)",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C29.u7"
+  ],
   "needs": [
    "E6",
    "E2",
@@ -318,6 +339,9 @@
   "text": "A tool call the guard does not read (Read, Grep, an MCP tool, a shell line it cannot parse)  ->  allowed and logged \"unguarded: <tool>\", exit 0; never \"not implemented\" (CR-7)",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C29.u8"
+  ],
   "needs": [
    "E6",
    "E2",
@@ -364,6 +388,9 @@
   "text": "A write outside the repository  ->  allowed when it is in the harness's own folders (Claude Code: `~/.claude/`) or the temp folder; else refused. In a foreign project, and with no repository, the guard does not fire: every call is allowed and nothing is logged, because SE writes nothing of its own there (UC6, Q3) (CR-9)",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C29.u9"
+  ],
   "needs": [
    "E6"
   ],
@@ -405,6 +432,9 @@
   "level": "contract",
   "reqs": [
    "F28"
+  ],
+  "serves": [
+   "C29.u10"
   ],
   "needs": [
    "E6",
@@ -459,6 +489,9 @@
   "reqs": [
    "F12"
   ],
+  "serves": [
+   "C29.u11"
+  ],
   "needs": [
    "E6",
    "E2",
@@ -502,6 +535,9 @@
   "text": "Payload in an unknown dialect -> allow and log \"unknown hook payload\" (a guard that blocks all work is worse)",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C29.e1"
+  ],
   "needs": [
    "E6",
    "E2",
@@ -540,6 +576,7 @@
   "reqs": [
    "F10"
   ],
+  "serves": [],
   "needs": [
    "E6",
    "E2",

@@ -5,6 +5,9 @@
   "text": "se raid add risk \"APM changes its manifest\" --p 3 --i 3 --tripwire \"...\"  ->  \"R46 added\"",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C09.u1"
+  ],
   "needs": [
    "E9",
    "E4"
@@ -36,6 +39,9 @@
   "text": "A risk with impact 4 or more and no tripwire -> rejected",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C09.e1"
+  ],
   "needs": [
    "E9",
    "E4"
@@ -67,6 +73,9 @@
   "text": "A risk is high when its impact is 4 or more; each risk is open or closed (`se raid close R46 --reason`); the release lists the open high risks (CR-7)",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C09.e2"
+  ],
   "needs": [
    "E9",
    "E8",

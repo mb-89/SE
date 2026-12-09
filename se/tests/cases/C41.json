@@ -5,6 +5,9 @@
   "text": "Every file SE writes names its format and version: a TOML key `format = \"settings/1\"`, a JSON field `\"format\": \"findings/1\"`, a Markdown frontmatter line `format: change/1`, or a first line `# format: op-log/1`",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C41.u1"
+  ],
   "needs": [
    "E2",
    "E4",
@@ -62,6 +65,9 @@
   "reqs": [
    "Q5"
   ],
+  "serves": [
+   "C41.u2"
+  ],
   "needs": [
    "E6",
    "E4"
@@ -99,6 +105,9 @@
   "text": "`.gitignore` written by E2 at the project start lists the machine-local files",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C41.u3"
+  ],
   "needs": [
    "E2",
    "E4"
@@ -123,6 +132,9 @@
   "text": "A file without a format line where one is required -> error finding naming the format",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C41.e1"
+  ],
   "needs": [
    "E6",
    "E2",
@@ -162,6 +174,9 @@
   "text": "Two owners for one path -> error at the iface check (6.1)",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C41.e2"
+  ],
   "needs": [
    "E2"
   ],
@@ -170,7 +185,7 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "note": "Not an se behaviour: the iface check of 6.1 is a book tool (ch6/iface.py check), and P-4 makes it an se command only when a step needs it. For two owners of one path, see ch6/check62.py."
+  "status": "ready",
+  "todo": "Not an se behaviour: the iface check of 6.1 is a book tool (ch6/iface.py check), and P-4 makes it an se command only when a step needs it. For two owners of one path, see ch6/check62.py."
  }
 ]

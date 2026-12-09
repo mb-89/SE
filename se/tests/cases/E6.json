@@ -7,6 +7,9 @@
   "reqs": [
    "Q16"
   ],
+  "serves": [
+   "E6.b1"
+  ],
   "needs": [
    "E6",
    "E2",
@@ -47,6 +50,9 @@
   "level": "element",
   "reqs": [
    "Q3"
+  ],
+  "serves": [
+   "E6.b2"
   ],
   "needs": [
    "E6"
@@ -92,6 +98,9 @@
   "reqs": [
    "Q3"
   ],
+  "serves": [
+   "E6.b3"
+  ],
   "needs": [
    "E6"
   ],
@@ -132,6 +141,9 @@
   "text": "`git push --no-verify` -> refuse, remedy `se land` (A8)",
   "level": "element",
   "reqs": [],
+  "serves": [
+   "E6.b4"
+  ],
   "needs": [
    "E6",
    "E2",
@@ -172,6 +184,9 @@
   "level": "element",
   "reqs": [
    "F12"
+  ],
+  "serves": [
+   "E6.b5"
   ],
   "needs": [
    "E6",
@@ -214,6 +229,9 @@
   "reqs": [
    "F12"
   ],
+  "serves": [
+   "E6.b6"
+  ],
   "needs": [
    "E6",
    "E2",
@@ -255,6 +273,9 @@
   "reqs": [
    "F32"
   ],
+  "serves": [
+   "E6.b7"
+  ],
   "needs": [
    "E6"
   ],
@@ -263,8 +284,8 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "note": "underspecified: E6 does not fix the prose rules (the Vale styles in styles/, the word rules), so no fixture can break one. A person changes a document that breaks each rule and checks a warning finding for each, made in the background (F32)."
+  "status": "ready",
+  "todo": "underspecified: E6 does not fix the prose rules (the Vale styles in styles/, the word rules), so no fixture can break one. A person changes a document that breaks each rule and checks a warning finding for each, made in the background (F32)."
  },
  {
   "id": "E6.b8",
@@ -273,6 +294,9 @@
   "level": "element",
   "reqs": [
    "F26"
+  ],
+  "serves": [
+   "E6.b8"
   ],
   "needs": [
    "E8",
@@ -338,6 +362,9 @@
    "F28",
    "F29"
   ],
+  "serves": [
+   "E6.b9"
+  ],
   "needs": [
    "E6",
    "E2",
@@ -387,6 +414,9 @@
   "reqs": [
    "F11"
   ],
+  "serves": [
+   "E6.b10"
+  ],
   "needs": [
    "E6",
    "E2",
@@ -432,6 +462,9 @@
   "text": "each refusal -> logged with its rule (the retro counts false refusals)",
   "level": "element",
   "reqs": [],
+  "serves": [
+   "E6.b11"
+  ],
   "needs": [
    "E8",
    "E2",
@@ -502,6 +535,7 @@
   "reqs": [
    "Q10"
   ],
+  "serves": [],
   "needs": [
    "E6",
    "E2",
@@ -548,6 +582,7 @@
   "reqs": [
    "F38"
   ],
+  "serves": [],
   "needs": [
    "E6"
   ],
@@ -556,7 +591,7 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "note": "underspecified: C41 names modules.toml but not its keys (as E10.b8). Then the case is a Go file outside internal/io/files that calls os.ReadFile, and se check reports an error naming the files module."
+  "status": "ready",
+  "todo": "underspecified: C41 names modules.toml but not its keys (as E10.b8). Then the case is a Go file outside internal/io/files that calls os.ReadFile, and se check reports an error naming the files module."
  }
 ]

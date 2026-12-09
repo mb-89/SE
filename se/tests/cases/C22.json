@@ -7,6 +7,9 @@
   "reqs": [
    "IF2"
   ],
+  "serves": [
+   "C22.u1"
+  ],
   "needs": [
    "E1"
   ],
@@ -15,8 +18,8 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "note": "Demonstration on clean machines: Windows with only winget and Linux with only apt. A person runs the install and checks that Git, uv and Node.js come from winget or apt, the PyPI tools through uv, and ccusage through npm, with no other source (IF2)."
+  "status": "ready",
+  "todo": "Demonstration on clean machines: Windows with only winget and Linux with only apt. A person runs the install and checks that Git, uv and Node.js come from winget or apt, the PyPI tools through uv, and ccusage through npm, with no other source (IF2)."
  },
  {
   "id": "C22.e1",
@@ -25,6 +28,9 @@
   "level": "contract",
   "reqs": [
    "Q7"
+  ],
+  "serves": [
+   "C22.e1"
   ],
   "needs": [
    "E1",
@@ -35,7 +41,7 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "note": "Needs the real package sources; a person changes one SHA-256 in apm.lock and checks se install --frozen refuses and installs nothing."
+  "status": "ready",
+  "todo": "Needs the real package sources; a person changes one SHA-256 in apm.lock and checks se install --frozen refuses and installs nothing."
  }
 ]

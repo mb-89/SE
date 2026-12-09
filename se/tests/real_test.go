@@ -1,18 +1,20 @@
 package tests
 
 // Real mode (SE_MODE=real): the same tables against the spawned `se` binary, a temp folder and real git. Each
-// wave runs it once as its integration test. This is the only test file that touches the disk, spawns programs or
-// runs git outside the I/O modules.
+// wave runs it once as its integration test. This file and eval_test.go (the grader and the agent's harness) are
+// the only test files that touch the disk, spawn programs or run git outside the I/O modules.
 
 import (
 	"bytes"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -157,8 +159,7 @@ func (w *realWorld) setup(c *Case, step string, v any) error {
 		}
 	case "transcript":
 		chat, lines := transcriptStep(v)
-		home := filepath.Join(w.harness, "home")
-		c.extra["HOME"] = home
+		home := w.home(c)
 		root, e := filepath.EvalSymlinks(w.dir) // git names the repository by its real path
 		if e != nil {
 			return e
@@ -175,6 +176,14 @@ func (w *realWorld) setup(c *Case, step string, v any) error {
 			e = os.WriteFile(filepath.Join(fd, fmt.Sprint(v)+exe), b, 0o755)
 		}
 		err = e
+	case "home_file":
+		// a file in the scratch home of the agent's harness (what an installer leaves there)
+		m, _ := v.(map[string]any)
+		home := w.home(c)
+		full := filepath.Join(home, filepath.FromSlash(fmt.Sprint(m["path"])))
+		if err = os.MkdirAll(filepath.Dir(full), 0o755); err == nil {
+			err = os.WriteFile(full, []byte(fmt.Sprint(m["text"])), 0o644)
+		}
 	case "sh":
 		cmd := exec.Command("sh", "-c", fmt.Sprint(v))
 		cmd.Dir, cmd.Env = w.dir, append(os.Environ(), identity...)
@@ -185,6 +194,13 @@ func (w *realWorld) setup(c *Case, step string, v any) error {
 		err = fmt.Errorf("unknown setup step %q", step)
 	}
 	return err
+}
+
+// home is the scratch home of the case, a folder outside the repository; every run of the case has it as HOME.
+func (w *realWorld) home(c *Case) string {
+	h := filepath.Join(w.harness, "home")
+	c.extra["HOME"] = h
+	return h
 }
 
 // harnessVars are the harness variables of the host, which no run inherits: a case sets them itself.
@@ -267,19 +283,134 @@ func (w *realWorld) run(t *testing.T, c *Case, r Run) result {
 	case r.Call != "":
 		v, err := app.Call(w.io(c, r.by()), r.Call, r.Args)
 		return result{value: v, err: err}
+	case r.Agent != "":
+		return w.agent(t, c, r)
 	}
-	t.Fatalf("run has no cmd, prompt, hook, call or steps")
+	t.Fatalf("run has no cmd, prompt, hook, call, agent or steps")
 	return result{}
 }
 
-func (w *realWorld) file(p string) (string, bool) {
-	b, err := os.ReadFile(filepath.Join(w.dir, filepath.FromSlash(p)))
-	return string(b), err == nil
+// agent runs the real harness headless in the case folder: `claude -p <prompt>` with the case's scratch home and
+// only the tools the case allows. Its environment is the case's PATH (se, the stand-ins, the tools) and the
+// system's basic programs, the case's variables, and the variables that reach the model (agentVars); nothing else
+// of the host. The transcript (stream-json) is kept in the harness folder and in the result; stdout is the final
+// answer.
+func (w *realWorld) agent(t *testing.T, c *Case, r Run) result {
+	home := w.home(c)
+	if err := os.MkdirAll(home, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	turns := r.MaxTurns
+	if turns == 0 {
+		turns = 10
+	}
+	args := []string{"-p", r.Agent, "--max-turns", strconv.Itoa(turns), "--output-format", "stream-json", "--verbose"}
+	if len(r.Allow) > 0 {
+		args = append(args, "--allowedTools", strings.Join(r.Allow, ","))
+	}
+	path := strings.Join([]string{filepath.Join(w.dir, ".fakebin"), bin, filepath.Join(bin, "tools"), "/usr/bin", "/bin"},
+		string(os.PathListSeparator))
+	env := append([]string{"PATH=" + path}, identity...)
+	env = append(env, agentVars()...)
+	for k, v := range c.extra {
+		env = append(env, k+"="+v)
+	}
+	out, stderr, code, err := claude(w.dir, env, args, "", agentTimeout)
+	if err != nil {
+		t.Fatalf("agent: %v", err)
+	}
+	_ = os.WriteFile(filepath.Join(w.harness, "transcript.jsonl"), []byte(out), 0o644)
+	return result{exit: code, stdout: finalText(out), stderr: stderr, transcript: out}
 }
 
-func (w *realWorld) gitLog() string {
-	cmd := exec.Command("git", "log", "--format=%B")
-	cmd.Dir = w.dir
-	out, _ := cmd.Output()
-	return string(out)
+// state reads the case folder: the work tree (no .git, no .fakebin), the refs with real git, HEAD, and the
+// branches of each remote that is a folder (the bare repositories of setup).
+func (w *realWorld) state() *state {
+	st := newState()
+	_ = filepath.WalkDir(w.dir, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return nil
+		}
+		rel, _ := filepath.Rel(w.dir, p)
+		rel = filepath.ToSlash(rel)
+		if d.IsDir() {
+			if rel == ".git" || rel == ".fakebin" {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if b, err := os.ReadFile(p); err == nil {
+			st.files[rel] = string(b)
+		}
+		return nil
+	})
+	git := func(args ...string) (string, bool) {
+		cmd := exec.Command("git", args...)
+		cmd.Dir = w.dir
+		out, err := cmd.Output()
+		return string(out), err == nil
+	}
+	read := func(gitDir, id string) ref {
+		args := []string{"log", "--format=%H%x00%B%x1e", id, "--"}
+		if gitDir != "" {
+			args = append([]string{"--git-dir=" + gitDir}, args...)
+		}
+		out, _ := git(args...)
+		r := ref{id: id, ids: map[string]bool{}}
+		var b strings.Builder
+		for i, part := range strings.Split(out, "\x1e") {
+			h, msg, ok := strings.Cut(strings.TrimLeft(part, "\n"), "\x00")
+			if !ok {
+				continue
+			}
+			msg = strings.TrimSpace(msg)
+			if i == 0 {
+				r.msg = msg
+			}
+			r.ids[h] = true
+			b.WriteString(msg + "\n\n")
+		}
+		r.log = b.String()
+		return r
+	}
+	refs := func(gitDir string, pattern ...string) map[string]string {
+		args := append([]string{"for-each-ref", "--format=%(refname) %(objectname) %(*objectname)"}, pattern...)
+		if gitDir != "" {
+			args = append([]string{"--git-dir=" + gitDir}, args...)
+		}
+		out, _ := git(args...)
+		m := map[string]string{}
+		for _, l := range strings.Split(strings.TrimSpace(out), "\n") {
+			if f := strings.Fields(l); len(f) >= 2 {
+				m[f[0]] = f[len(f)-1] // an annotated tag: the commit it points to
+			}
+		}
+		return m
+	}
+	for n, id := range refs("") {
+		st.refs[n] = read("", id)
+	}
+	if id, ok := git("rev-parse", "-q", "--verify", "HEAD^{commit}"); ok {
+		st.refs["HEAD"] = read("", strings.TrimSpace(id))
+	}
+	if b, ok := git("symbolic-ref", "-q", "--short", "HEAD"); ok {
+		st.head = strings.TrimSpace(b)
+	} else if _, ok := st.refs["HEAD"]; ok {
+		st.head = "HEAD"
+	}
+	names, _ := git("remote")
+	for _, n := range strings.Fields(names) {
+		url, _ := git("remote", "get-url", n)
+		url = strings.TrimSpace(url)
+		if !filepath.IsAbs(url) {
+			url = filepath.Join(w.dir, url)
+		}
+		if fi, err := os.Stat(url); err != nil || !fi.IsDir() {
+			continue
+		}
+		for name, id := range refs(url, "refs/heads") {
+			st.remote[n+"/"+strings.TrimPrefix(name, "refs/heads/")] = read(url, id)
+		}
+	}
+	return st
 }

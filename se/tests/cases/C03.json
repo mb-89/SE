@@ -7,6 +7,9 @@
   "reqs": [
    "F7"
   ],
+  "serves": [
+   "C03.u1"
+  ],
   "needs": [
    "E2",
    "E4"
@@ -52,6 +55,9 @@
   "text": "se state --json  ->  {\"done\": [...], \"open\": \"6.1\", \"next\": \"6.1\", \"se_version\": \"7.2.0\"}",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C03.u2"
+  ],
   "needs": [
    "E2",
    "E1",
@@ -98,6 +104,9 @@
   "text": "se state --json with two open steps  ->  \"open\": [\"6.1\", \"6.2\"]: a list whenever more than one step is open (CR-6)",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C03.u3"
+  ],
   "needs": [
    "E2",
    "E4"
@@ -152,6 +161,9 @@
   "level": "contract",
   "reqs": [
    "F7"
+  ],
+  "serves": [
+   "C03.e1"
   ],
   "needs": [
    "E2",

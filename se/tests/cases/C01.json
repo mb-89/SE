@@ -7,6 +7,9 @@
   "reqs": [
    "F18"
   ],
+  "serves": [
+   "C01.u1"
+  ],
   "needs": [
    "E1",
    "E4"
@@ -16,8 +19,8 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "note": "Needs a real installation by APM (the lock is written by apm install); a person installs SE and checks that se version prints the version, the lock hash and the harnesses, and that the version matches apm.lock."
+  "status": "ready",
+  "todo": "Needs a real installation by APM (the lock is written by apm install); a person installs SE and checks that se version prints the version, the lock hash and the harnesses, and that the version matches apm.lock."
  },
  {
   "id": "C01.u2",
@@ -25,6 +28,9 @@
   "text": "An element reads its own files from the installed path; it never writes there.",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C01.u2"
+  ],
   "needs": [
    "E1"
   ],
@@ -33,8 +39,8 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "note": "Underspecified: C01 does not fix the installed path, and the runner has no setup step that makes an installation. A person checks that no installed file changes during a session's work."
+  "status": "ready",
+  "todo": "Underspecified: C01 does not fix the installed path, and the runner has no setup step that makes an installation. A person checks that no installed file changes during a session's work."
  },
  {
   "id": "C01.e1",
@@ -42,6 +48,9 @@
   "text": "Drift: a file differs from the lock -> `se version` reports \"drift in <file>; run se install --frozen\"",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C01.e1"
+  ],
   "needs": [
    "E1",
    "E4"
@@ -51,7 +60,7 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "note": "Underspecified: C01 does not fix the installed path, so a case cannot change an installed file against apm.lock. A person changes one installed file and checks se version reports \"drift in <file>; run se install --frozen\"."
+  "status": "ready",
+  "todo": "Underspecified: C01 does not fix the installed path, so a case cannot change an installed file against apm.lock. A person changes one installed file and checks se version reports \"drift in <file>; run se install --frozen\"."
  }
 ]

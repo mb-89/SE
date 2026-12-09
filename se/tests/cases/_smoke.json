@@ -1,0 +1,77 @@
+[
+ {
+  "id": "_smoke.agent",
+  "source": "runner smoke test",
+  "text": "The agent run kind works: claude -p runs headless in the case folder with a scratch home, uses only the allowed tool, and its transcript is kept",
+  "level": "system",
+  "reqs": [],
+  "serves": [],
+  "needs": [],
+  "kind": "agent",
+  "wave": 5,
+  "setup": [
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "agent": "Create the file hello.txt in the current folder with the single line: hello. Do nothing else. Then reply with the single word DONE.",
+   "max_turns": 4,
+   "allow": [
+    "Write"
+   ]
+  },
+  "want": {
+   "exit": 0,
+   "files": {
+    "hello.txt": "hello"
+   },
+   "stdout_contains": [
+    "DONE"
+   ],
+   "transcript_contains": [
+    "hello.txt"
+   ],
+   "unchanged": [
+    "hello.txt"
+   ],
+   "head": "main"
+  },
+  "status": "ready",
+  "note": "Checks the runner, not SE. Runs only with SE_MODE=real SE_AGENT=1 (it costs model calls)."
+ },
+ {
+  "id": "_smoke.eval",
+  "source": "runner smoke test",
+  "text": "The eval runner works: a grader judges the output of se help against a rubric",
+  "level": "system",
+  "reqs": [],
+  "serves": [],
+  "needs": [
+   "E4"
+  ],
+  "kind": "cli",
+  "wave": 5,
+  "setup": [
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "cmd": "se help"
+  },
+  "want": {
+   "exit": 0,
+   "unchanged": [
+   ".se/op.log"
+  ]
+  },
+  "rubric": [
+   "The output lists the steps and the tools of SE, each with a short description.",
+   "The output says how to get the usage of one tool."
+  ],
+  "pass": "all",
+  "status": "eval",
+  "note": "Checks the runner, not SE. Runs only with SE_EVAL=1 (it costs model calls)."
+ }
+]

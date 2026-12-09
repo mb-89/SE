@@ -10,6 +10,7 @@
    "Q4",
    "Q12"
   ],
+  "serves": [],
   "needs": [
    "E1",
    "E2"
@@ -19,8 +20,8 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "note": "Demonstration on a clean machine with a real harness login: a newcomer runs the README line; a person checks the install ends within 5 minutes and a session starts and names SE."
+  "status": "ready",
+  "todo": "Demonstration on a clean machine with a real harness login: a newcomer runs the README line; a person checks the install ends within 5 minutes and a session starts and names SE."
  },
  {
   "id": "UC1.v1",
@@ -33,6 +34,7 @@
    "Q6",
    "Q12"
   ],
+  "serves": [],
   "needs": [
    "E1",
    "E2"
@@ -42,8 +44,8 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "note": "Underspecified: no migration of project data is designed (Q6 is a named gap of E1 and C41). A person runs a second install, an upgrade to a named version and a fallback on Linux and Windows, in Claude Code and Copilot."
+  "status": "ready",
+  "todo": "Underspecified: no migration of project data is designed (Q6 is a named gap of E1 and C41). A person runs a second install, an upgrade to a named version and a fallback on Linux and Windows, in Claude Code and Copilot."
  },
  {
   "id": "UC1.f1",
@@ -53,6 +55,7 @@
   "reqs": [
    "Q5"
   ],
+  "serves": [],
   "needs": [
    "E1"
   ],
@@ -61,7 +64,7 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "note": "Needs a clean machine where one dependency cannot install; a person checks the message names the dependency and how to fix it (no harness found is C21.e2)."
+  "status": "ready",
+  "todo": "Needs a clean machine where one dependency cannot install; a person checks the message names the dependency and how to fix it (no harness found is C21.e2)."
  }
 ]

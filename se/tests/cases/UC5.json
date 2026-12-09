@@ -7,6 +7,7 @@
   "reqs": [
    "F11"
   ],
+  "serves": [],
   "needs": [
    "E2",
    "E4",
@@ -52,6 +53,7 @@
   "reqs": [
    "F11"
   ],
+  "serves": [],
   "needs": [
    "E2",
    "E6"
@@ -97,6 +99,7 @@
   "reqs": [
    "F36"
   ],
+  "serves": [],
   "needs": [
    "E2",
    "E4",
@@ -142,6 +145,7 @@
   "text": "it is unclear which setting you mean: SE asks.",
   "level": "system",
   "reqs": [],
+  "serves": [],
   "needs": [
    "E2",
    "E4",
@@ -181,6 +185,7 @@
   "reqs": [
    "F12"
   ],
+  "serves": [],
   "needs": [
    "E2",
    "E6"
@@ -201,6 +206,7 @@
   "reqs": [
    "F36"
   ],
+  "serves": [],
   "needs": [
    "E2",
    "E4",

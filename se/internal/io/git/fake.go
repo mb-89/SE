@@ -82,6 +82,35 @@ func (f *Fake) InitBare(url string) *Bare {
 	return b
 }
 
+// RemoteURL gives the url of a remote, as `git remote get-url` does.
+func (f *Fake) RemoteURL(name string) (string, bool) {
+	u, ok := f.remotes[name]
+	return u, ok
+}
+
+// Refs gives every ref by its full name with the commit it names, as `git for-each-ref` does with tags peeled:
+// refs/heads/<branch>, refs/remotes/<remote>/<branch> (what a push leaves), refs/tags/<tag>. A detached HEAD is
+// no ref. For the test that reads the world.
+func (f *Fake) Refs() map[string]string {
+	out := map[string]string{}
+	for k, id := range f.refs {
+		if k == "HEAD" {
+			continue
+		}
+		if r, _, ok := strings.Cut(k, "/"); ok {
+			if _, remote := f.remotes[r]; remote {
+				out["refs/remotes/"+k] = id
+				continue
+			}
+		}
+		out["refs/heads/"+k] = id
+	}
+	for k, id := range f.tags {
+		out["refs/tags/"+k] = id
+	}
+	return out
+}
+
 // Bare answers the bare repository at url, or nil.
 func (f *Fake) Bare(url string) *Bare { return f.bares[path.Clean(url)] }
 
@@ -103,6 +132,17 @@ func (f *Fake) resolve(ref string) (string, error) {
 	}
 	if ref == "" || ref == "HEAD" {
 		ref = f.head
+	}
+	// A full ref name, as git takes it: refs/heads/<branch>, refs/remotes/<remote>/<branch>, refs/tags/<tag>.
+	if t, ok := strings.CutPrefix(ref, "refs/tags/"); ok {
+		ref = t
+		if id, ok := f.tags[t]; ok {
+			return id, nil
+		}
+	} else if b, ok := strings.CutPrefix(ref, "refs/heads/"); ok {
+		ref = b
+	} else if b, ok := strings.CutPrefix(ref, "refs/remotes/"); ok {
+		ref = b
 	}
 	if id, ok := f.refs[ref]; ok {
 		return id, nil

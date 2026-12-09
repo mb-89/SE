@@ -7,6 +7,9 @@
   "reqs": [
    "F34"
   ],
+  "serves": [
+   "E4.b1"
+  ],
   "needs": [
    "E4",
    "E2"
@@ -37,6 +40,9 @@
   "text": "`se 6.1` with unchanged inputs -> \"up to date\"",
   "level": "element",
   "reqs": [],
+  "serves": [
+   "E4.b2"
+  ],
   "needs": [
    "E4",
    "E2",
@@ -93,6 +99,9 @@
   "reqs": [
    "F33"
   ],
+  "serves": [
+   "E4.b3"
+  ],
   "needs": [
    "E4"
   ],
@@ -123,6 +132,9 @@
   "level": "element",
   "reqs": [
    "Q17"
+  ],
+  "serves": [
+   "E4.b4"
   ],
   "needs": [
    "E4"
@@ -183,6 +195,9 @@
   "reqs": [
    "F24"
   ],
+  "serves": [
+   "E4.b5"
+  ],
   "needs": [
    "E4",
    "E9"
@@ -223,6 +238,9 @@
   "text": "unknown command -> the closest names",
   "level": "element",
   "reqs": [],
+  "serves": [
+   "E4.b6"
+  ],
   "needs": [
    "E4"
   ],

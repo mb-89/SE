@@ -5,6 +5,9 @@
   "text": "A checker reports: report_finding(rule=\"tst-002\", path=\"x/y.py\", line=12, severity=\"error\", remedy=\"add a test for f\")",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C05.u1"
+  ],
   "needs": [
    "E6"
   ],
@@ -45,6 +48,9 @@
   "text": "se findings --open  ->  \"3 open (1 error, 2 warning)\"",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C05.u2"
+  ],
   "needs": [
    "E6",
    "E4"
@@ -120,6 +126,9 @@
   "text": "resolve_finding(rule=\"tst-002\", path=\"x/y.py\")  ->  closed; a checker closes its own finding when the cause is gone (CR-6)",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C05.u3"
+  ],
   "needs": [
    "E6",
    "E4"
@@ -180,6 +189,9 @@
   "level": "contract",
   "reqs": [
    "Q5"
+  ],
+  "serves": [
+   "C05.e1"
   ],
   "needs": [
    "E6"

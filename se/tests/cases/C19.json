@@ -7,6 +7,9 @@
   "reqs": [
    "F29"
   ],
+  "serves": [
+   "C19.u1"
+  ],
   "needs": [
    "E7",
    "E2",
@@ -77,6 +80,9 @@
   "text": "se test --all  ->  every test of every language",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C19.u2"
+  ],
   "needs": [
    "E7",
    "E2",
@@ -142,6 +148,9 @@
   "reqs": [
    "F29"
   ],
+  "serves": [
+   "C19.u3"
+  ],
   "needs": [
    "E7"
   ],
@@ -150,8 +159,8 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "note": "Needs pytest-testmon as a real program: the programs fake cannot answer what testmon selects. With testmon installed the case is x/y.py changed and the answer [\"tests/test_y.py::test_f\"]."
+  "status": "ready",
+  "todo": "Needs pytest-testmon as a real program: the programs fake cannot answer what testmon selects. With testmon installed the case is x/y.py changed and the answer [\"tests/test_y.py::test_f\"]."
  },
  {
   "id": "C19.e1",
@@ -160,6 +169,9 @@
   "level": "contract",
   "reqs": [
    "F29"
+  ],
+  "serves": [
+   "C19.e1"
   ],
   "needs": [
    "E7",

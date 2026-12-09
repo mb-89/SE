@@ -7,6 +7,9 @@
   "reqs": [
    "F5"
   ],
+  "serves": [
+   "C26.u1"
+  ],
   "needs": [
    "E2",
    "E4"
@@ -70,6 +73,9 @@
   "level": "contract",
   "reqs": [
    "F5"
+  ],
+  "serves": [
+   "C26.e1"
   ],
   "needs": [
    "E2",

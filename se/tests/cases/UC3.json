@@ -8,6 +8,7 @@
    "F7",
    "Q2"
   ],
+  "serves": [],
   "needs": [
    "E2",
    "E3"
@@ -28,6 +29,7 @@
   "reqs": [
    "F7"
   ],
+  "serves": [],
   "needs": [
    "E2"
   ],
@@ -45,6 +47,7 @@
   "text": "SE cannot tell where the work stands: it says so, and asks.",
   "level": "system",
   "reqs": [],
+  "serves": [],
   "needs": [
    "E2"
   ],
@@ -53,7 +56,7 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "note": "Underspecified: no contract or design names a state E2 cannot tell: C03 always answers, and C42 names each odd state (unknown trailer, step done before its input, rework, lost trailers). The failure path has no trigger."
+  "status": "ready",
+  "todo": "Underspecified: no contract or design names a state E2 cannot tell: C03 always answers, and C42 names each odd state (unknown trailer, step done before its input, rework, lost trailers). The failure path has no trigger."
  }
 ]

@@ -7,6 +7,9 @@
   "reqs": [
    "C7"
   ],
+  "serves": [
+   "C18.u1"
+  ],
   "needs": [
    "E8",
    "E2",
@@ -58,6 +61,9 @@
   "level": "contract",
   "reqs": [
    "F26"
+  ],
+  "serves": [
+   "C18.u2"
   ],
   "needs": [
    "E8",
@@ -125,6 +131,9 @@
   "text": "E9 reads the landing record from the merge commit trailers (`SE-Landing: 41`) and counts: a retro after every 20th landing (F22), an overhaul after every third retro (F25)",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C18.u3"
+  ],
   "needs": [
    "E8",
    "E2",
@@ -171,6 +180,9 @@
   "text": "Behind the default branch -> merge locally first, then check the merged tree (K7.4)",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C18.e1"
+  ],
   "needs": [
    "E8",
    "E2",
@@ -234,6 +246,9 @@
   "level": "contract",
   "reqs": [
    "F26"
+  ],
+  "serves": [
+   "C18.e2"
   ],
   "needs": [
    "E8",
@@ -302,6 +317,9 @@
   "text": "Push with --no-verify -> git skips the pre-push hook, so the hook guard refuses the command before it runs (C29, E6; A8)",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C18.e3"
+  ],
   "needs": [
    "E6",
    "E2",
@@ -341,6 +359,9 @@
   "text": "Uncommitted changes to tracked files -> refused before anything moves: \"3 files have uncommitted changes\"; remedy: se checkpoint, or stash them (CR-5)",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C18.e4"
+  ],
   "needs": [
    "E8",
    "E4"
@@ -413,6 +434,7 @@
   "text": "The push fails after the local landing -> the landing stands; a warning (C43): \"landed a1b2c3 on main; not pushed: <the remote's reason>\" (CR-5)",
   "level": "contract",
   "reqs": [],
+  "serves": [],
   "needs": [
    "E8",
    "E4",
@@ -466,6 +488,7 @@
   "text": "No remote -> the landing stays local and says so (CR-5)",
   "level": "contract",
   "reqs": [],
+  "serves": [],
   "needs": [
    "E8",
    "E4"

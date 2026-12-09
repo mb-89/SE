@@ -7,6 +7,9 @@
   "reqs": [
    "Q15"
   ],
+  "serves": [
+   "C20.u1"
+  ],
   "needs": [
    "E5",
    "E2",
@@ -26,6 +29,9 @@
   "text": "->  {\"status\": \"done\", \"changed\": [\"ch6/designs/E6.json\"], \"notes\": \"...\"}  or  {\"status\": \"blocked\", \"question\": \"...\"}",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C20.u2"
+  ],
   "needs": [
    "E5",
    "E2"
@@ -44,6 +50,9 @@
   "text": "Spawn depth too low -> refused before the start: \"subagent depth is 1; SE needs 3 (CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH)\"",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C20.e1"
+  ],
   "needs": [
    "E5",
    "E2"
@@ -91,6 +100,9 @@
   "text": "Spawn depth not set -> the harness default from `harness.spawn_depth()` (C39): Claude Code counts it as 1 and refuses; Copilot CLI 4 (CR-5)",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C20.e2"
+  ],
   "needs": [
    "E5",
    "E10"
@@ -133,6 +145,9 @@
   "text": "The worker writes outside `writes` -> refused by C02",
   "level": "contract",
   "reqs": [],
+  "serves": [
+   "C20.e3"
+  ],
   "needs": [
    "E5",
    "E2"
@@ -142,8 +157,8 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "note": "Underspecified: C20 does not say how an order's writes list reaches the C02 refusal (C02 checks a step's owned paths, not an order's writes). A person checks that a worker's write outside writes is refused."
+  "status": "ready",
+  "todo": "Underspecified: C20 does not say how an order's writes list reaches the C02 refusal (C02 checks a step's owned paths, not an order's writes). A person checks that a worker's write outside writes is refused."
  },
  {
   "id": "C20.e4",
@@ -153,6 +168,9 @@
   "reqs": [
    "C3"
   ],
+  "serves": [
+   "C20.e4"
+  ],
   "needs": [
    "E5",
    "E2"
@@ -162,7 +180,7 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "manual",
-  "note": "Needs a worker that stays busy (a real harness; the 7.2 fake exits at once); a person starts two orders with work.max_workers 1 and checks the second waits with \"1 of 1 workers busy; raise work.max_workers to run more\"."
+  "status": "ready",
+  "todo": "Needs a worker that stays busy (a real harness; the 7.2 fake exits at once); a person starts two orders with work.max_workers 1 and checks the second waits with \"1 of 1 workers busy; raise work.max_workers to run more\"."
  }
 ]
