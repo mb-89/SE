@@ -27,3 +27,6 @@ State: decided by the integrator during the unattended build (8.4); open to the 
 
 ## Question for the person
 - Answered by the person on 9 Dec: SE works in foreign projects. For details, see `changes/CR-9.md`. G3 is replaced by CR-9 K1.
+
+## The person's verdict (9 Dec, gate 8 review)
+Accepted, except: G5, se-006 ("SE failed") is a warning, not critical (lenient by default, CR-11 K6). A crash of the checks or the tests stops a push to dev by itself; as a warning, se-006 still stops a push to release and shows in the retro.
