@@ -10,6 +10,7 @@ import (
 
 	"se/internal/api"
 	"se/internal/cli"
+	"se/internal/install"
 	sio "se/internal/io"
 	"se/internal/io/harness"
 	"se/internal/learn"
@@ -309,7 +310,8 @@ func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 		}
 		return cli.Result("mode: foreign project: SE follows the house rules and writes nothing of its own here; se new makes it an SE project")
 	}
-	lines := []string{"mode: SE"}
+	lines, own := machinery(x)
+	lines = append(lines, "SE "+installedVersion(x)+", a systematic engineering agent. Docs: "+docs, "mode: SE")
 	st, err := ReadStatus(x)
 	if st.Model != nil {
 		lines = append(lines, st.Lines()...)
@@ -338,7 +340,7 @@ func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 			lines = append(lines, fmt.Sprintf("a retro is due: %d landings, one retro every %d; run se retro", landings, n))
 		}
 	}
-	a := cli.Result(strings.Join(lines, "\n")).Report(append(append(found, in.Found()...), st.Found...)...)
+	a := cli.Result(strings.Join(lines, "\n")).Report(append(append(append(found, in.Found()...), st.Found...), own)...)
 	if err != nil {
 		a = a.Warn("cannot read the state ("+err.Error()+")", "check "+modelPath+", then se state")
 	}
@@ -354,6 +356,36 @@ func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 	}
 	return a
 }
+
+// docs is where SE's documentation is (F2).
+const docs = "https://github.com/mb-89/SE#readme"
+
+// installedVersion gives the installed SE release (C01), or the version of this build with no installation.
+func installedVersion(x sio.IO) string {
+	if v := install.Installed(x); v != "" {
+		return v
+	}
+	return Version
+}
+
+// machinery checks SE's own machinery (C25 use 3): the installation against its lockfile and the shell door in each
+// harness (C01 installed.verify). It gives the critical lines, said before everything, and the finding se-008 that
+// keeps them, or the closed finding when the check passes.
+func machinery(x sio.IO) ([]string, api.Finding) {
+	causes := install.Verify(x)
+	if len(causes) == 0 {
+		return nil, api.Closed(machineryRule, "installed SE")
+	}
+	var lines []string
+	for _, c := range causes {
+		lines = append(lines, "critical: "+c+"; remedy: RUNME setup repair")
+	}
+	return lines, api.Finding{Rule: machineryRule, Path: "installed SE", Severity: "critical",
+		Cause: strings.Join(causes, "; "), Remedy: "RUNME setup repair"}
+}
+
+// machineryRule is SE's rule of its own machinery not in force (C05 se-008).
+const machineryRule = "se-008"
 
 // OffDefault lists the project settings that differ from their defaults, each with the date and the reason of the
 // commit that set it (C32, Q9: a release reads the project layer and the defaults only), with the findings of the

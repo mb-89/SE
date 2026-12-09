@@ -110,7 +110,7 @@ func TestStartSaysModeAndState(t *testing.T) {
 	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\n"))
 	x.Env = map[string]string{"CLAUDE_ENV_FILE": "/harness/env/c1.sh"}
 	a := Start(x, schema, sio.Event{Chat: "c1", Dialect: "claude"})
-	if a.Kind != cli.Done || a.Result != "mode: SE\nno steps done; next: kickoff" || len(a.Warnings) > 0 {
+	if a.Kind != cli.Done || a.Result != "SE "+Version+", a systematic engineering agent. Docs: "+docs+"\nmode: SE\nno steps done; next: kickoff" || len(a.Warnings) > 0 {
 		t.Fatalf("got %+v", a)
 	}
 }
