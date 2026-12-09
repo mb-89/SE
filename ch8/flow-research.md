@@ -23,6 +23,12 @@ schedule, a buffer, and a gauge for how many agents to run.
   the sprint end.
 - Accept output only on a test run SE did itself, on a fresh checkout, with test files equal to the blessed ones.
 
+**Where else it applies (question 9).** The schedule and the two fronts need decomposable, parallel, heavy work. SE has
+that only after gate 6, so the person's hypothesis holds for them. The review queue needs none of this. It needs items
+that are cheaper to judge than to make, a reference to judge them against, and items that can be judged one at a time.
+So it fits every chapter, change requests most of all, except coupled decisions (send as one item) and fast
+exploration (use a session).
+
 **What is missing.** A "re-plan" review outcome; rework as a measured number; a view of schedule buffer used; a way
 to keep the person's review skill sharp as more goes to agents; a check that the tests can fail (mutation testing);
 a service level for the person's queue; a size cap on review pages.
@@ -296,6 +302,86 @@ surviving mutants in review; developers rated about three in four useful
    ([Sadowski et al., ICSE-SEIP 2018](https://research.google/pubs/modern-code-review-a-case-study-at-google/)). The
    package size sets the review size, so the plan should cap it.
 
+## 9. Where else the flow applies
+
+The person's hypothesis: the flow works only because the work was planned and run in parallel in advance, and every
+step is heavy. The sources show that this is true for the schedule. It is mostly not true for the review queue. The
+two parts need different conditions.
+
+**Conditions for the plan and the pull schedule.**
+- **Decomposable work.** A design structure matrix sorts tasks into serial, parallel and coupled ones; coupled tasks
+  need many iterations and stay as blocks on the diagonal that no ordering removes
+  ([Eppinger et al., MIT](https://dspace.mit.edu/bitstream/handle/1721.1/2468/swp-3569-29894176.pdf?sequence=1);
+  [MIT lecture](https://dspace.mit.edu/bitstream/handle/1721.1/79632/15-761-summer-2002/contents/lecture-notes/lec19dsm.pdf)).
+  Simon: complex systems are often nearly decomposable, with strong interactions inside parts and weak ones between
+  them ([Simon 1962](https://pdodds.w3.uvm.edu/research/papers/others/1962/simon1962a.pdf)). A list schedule needs that
+  shape, with known dependencies.
+- **Parallel capacity and work that splits.** Brooks: work that splits without communication scales with workers;
+  work that needs communication between parts soon loses the gain; work that does not split gains nothing
+  ([The Mythical Man-Month](https://en.wikipedia.org/wiki/The_Mythical_Man-Month)).
+- **Heavy units.** The schedule pays when a unit takes long compared with the cost to plan, order and hand it over.
+  This is my reasoning; the sources do not give a threshold.
+- **Where it fails.** Discovery, where the dependencies are not known yet, so the plan changes faster than it is
+  used. One integrated decision, which is a single coupled block. Reinertsen adds that discovery needs fast, cheap
+  tries and a failure rate above zero ([GOTO 2012 keynote](https://secure.trifork.com/dl/goto-cph-2012/slides/2012GOTO%20Reinertsen%20Keynote.pdf)).
+  A schedule built for flow does not give that.
+
+So the hypothesis holds for the schedule. After gate 6, the work has the right shape: many elements, dependencies
+known from the architecture, each element heavy. Before gate 6 it does not.
+
+**Conditions for the review queue.**
+- **Judging is cheaper than doing.** For LLMs this is the "generation-verification gap": the gain from checking
+  depends on how much better the verifier is than the generator ([Song et al., ICLR 2025](https://arxiv.org/abs/2412.02674)).
+  For the person, the question is simpler: reading and judging an item must cost less than writing it. This is true
+  for a requirement, an option list or a suspect of a change request, as it is for code. The item does not need to be
+  heavy.
+- **A reference to judge against.** Inspections of requirements documents work because there is a reading guide and
+  a source to compare with. Scenario-based reading found about 35% more defects than ad hoc or checklist reading
+  ([Basili et al., perspective-based reading](https://www.cs.umd.edu/~mvz/handouts/emp_pbr.pdf)). In SE the reference
+  is the item above in the trace (the need for a use case, the story for a requirement, the change for a suspect).
+- **Items that can be judged one at a time.** If the judgment of one item depends on the others (a coupled block), a
+  queue of small items hides the interaction that matters. Then the whole block is one item.
+- **Parallel capacity is not needed.** A queue separates the person from the agent in time, even with one worker. Lean
+  methods were moved to software services and other knowledge work with good results
+  ([Staats, Brunner and Upton 2011](https://repository.upenn.edu/handle/20.500.14332/34579)); the evidence is from one
+  company.
+- **Where it fails.** Close, fast iteration. At 4 reviews an hour and a queue of 5, each round waits about 75 minutes
+  (section 6). A conversation with five quick rounds becomes a day. Exploration needs a synchronous session, not a
+  queue.
+
+**Outside software.** DBR is used for hospital patient flow and operating rooms, though the literature says it is
+still poorly used in healthcare ([Bisogno et al. 2017](https://ideas.repec.org/a/ids/ijsoma/v26y2017i3p365-385.html)).
+The closest match to the review loop is legal e-discovery: in continuous active learning, a model ranks documents,
+humans review them in that order, and each judgment trains the ranking. This needs much less human effort than
+review without that learning ([Cormack and Grossman, SIGIR 2014](https://plg2.cs.uwaterloo.ca/~gvcormac/calstudy/study/sigir2014-cormackgrossman.pdf)).
+That is the delegation loop of section 2 in another field. The work is light and not planned in advance. The queue
+pays because each judgment is cheap, has a reference (the request), and teaches the ranking. Toyota's set-based
+engineering (section 5) shows the opposite case: hardware design with coupled parts, where options are narrowed
+together, not reviewed one by one.
+
+**Inside SE, per chapter (my application of the conditions).**
+- **Needs, use cases.** These are discovery. No schedule. Agent proposals go to the queue only after a synchronous
+  session has fixed the frame; before that, a session is better.
+- **Requirements, functions.** Once the stories are fixed, each requirement or function is judged against its story.
+  The queue fits. A light schedule (order by trace) is enough.
+- **Architecture.** One integrated decision, a coupled block. No parallel fronts. The queue still fits the parts that
+  split: the option list per decision, the prior-art search, a check per quality attribute. The final choice goes to
+  the person as one item with the whole picture. Set-based work fits here: agents can work out two or three
+  candidates in parallel at low cost.
+- **Detailed design, tests, implementation.** Both parts fit (sections 1 to 8).
+- **Change requests.** This is a strong case for the queue. The suspects are many, each is judged against the change,
+  and the trace graph gives the order. It is the e-discovery pattern: rank the suspects by likely impact, review in
+  that order, and learn which kinds of suspects are never affected.
+- **Retros.** Each proposal is an item with a reference (the finding behind it). The queue fits. The discussion of
+  how the process works is a session.
+
+**Result.** The person's hypothesis is right for the schedule and the two fronts. They need decomposable,
+parallel, heavy work, which SE has only after gate 6. For the review queue it is wrong: the queue needs items that are
+cheaper to judge than to make, have a reference, and do not depend on each other. Many items before gate 6 meet these
+conditions, and they need no parallel work. The queue fails for coupled decisions (send the whole block as one item)
+and for fast exploration (use a session). This supports the decision to make the review loop the one way SE asks the
+person. Coupled items go as one block, and exploration takes place in a session before the queue.
+
 ## Proposals for SE
 
 Each names the point in `ch8/flow-direction.md` it belongs to.
@@ -321,3 +407,8 @@ Each names the point in `ch8/flow-direction.md` it belongs to.
 - **P10 (flow 2, new).** "Re-plan" as a review outcome after two rejections or a risk that came true.
 - **P11 (red team 10, new).** The cockpit shows stories green, buffer used against chain done, and rework per sprint.
 - **P12 (flow 4, new).** The plan caps each package's review page and diff size.
+- **P13 (where the flow applies).** The schedule and two fronts only after gate 6. The review queue in every chapter,
+  with two rules: a coupled block (one architecture decision, a set of needs that change together) goes as one item;
+  exploration takes place in a session before items enter the queue.
+- **P14 (where the flow applies).** Change requests: rank the suspects by likely impact, review them in that order,
+  and let the delegation loop learn which kinds of suspects are never affected (the e-discovery pattern).
