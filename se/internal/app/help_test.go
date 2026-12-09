@@ -37,7 +37,7 @@ func TestHelp(t *testing.T) {
 	if code, _, errs := run(x, "", "help", "nosuch"); code != 2 || !strings.HasPrefix(errs, "se: refused: unknown command nosuch; remedy: ") {
 		t.Errorf("help nosuch: %d %q", code, errs)
 	}
-	for _, l := range []string{"trace", "upgrade", "version", "change", "install"} {
+	for _, l := range []string{"trace", "version", "change"} {
 		if !regexp.MustCompile(`\n  ` + l + ` +[^\n]*\(not built yet\)\n`).MatchString(list) {
 			t.Errorf("%s is not marked: %q", l, list)
 		}

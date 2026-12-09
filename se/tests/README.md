@@ -95,7 +95,7 @@ setup put there.
 | `suite` | `{"suite": "files", "test": "write then read"}`: one case of an I/O module's contract suite (`internal/io/<module>/contract_test.go`; modules `files`, `git`, `programs`, `harness`, `clock`, `os`). In memory it runs against the fake (`TestFake/<test>`), in real mode against the real module (`TestReal/<test>`, `SE_REAL=1`). A `test` that starts with `Test` names a test function or one of its cases (`TestFakeTold/windows: ...`), the same in both modes; `"test": "all"` is every case of the shared suite (`TestFake` in memory, `TestReal` in real mode). Exit 0: the suite case passed; 1: it failed or does not exist; 3 with "se: not implemented": the module is a stand-in (its suite case skips with "not implemented"). The want is `{"exit": 0}`; the suite case holds the checks. |
 | `agent` | `{"agent": "<prompt>", "max_turns": 10, "allow": ["Write", "Bash(se:*)"]}` (below) |
 | more than one | `{"steps": [run, run, ...]}`: the output wants apply to the last step, the place wants to the end state. Each step before the last must exit 0, or the exit it states (`{"cmd": "...", "exit": 2}`). A step that answers "not implemented" ends the run with that answer (the later steps need what it did not build) |
-| an edit between steps | `{"file": {"path": "a.md", "text": "..."}}` inside `steps`: the agent or the person changes a file between two commands. `{install}` is the installed SE (C01; in real mode `$HOME/.se`), `{home}` the scratch home (in memory kept for the harness fake) |
+| an edit between steps | `{"file": {"path": "a.md", "text": "..."}}` inside `steps`: the agent or the person changes a file between two commands. `{install}` is the installed SE (C01; in real mode `$HOME/.se`), `{home}` the scratch home (in memory `/fake/home` of the files fake) |
 | a file removed between steps | `{"file": {"path": "{install}/checks/git.toml", "text": null}}` inside `steps`: the file is gone |
 | outside `se` | `{"shell": "{install}/hooks/pre.sh", "stdin": "...", "no_se": true}` inside `steps`: a command line the person or the harness runs outside `se` (the installed hook script, a hand `git push`), real mode only (mark the case `real_only`). `no_se`: `se` is not on its `PATH` (SE is down, C25.u2) |
 
@@ -177,15 +177,16 @@ Each exits 1 when it finds an error or a gap.
 ## Stand-ins and fakes
 
 - `internal/app`: SE's main function. Before the build each command answers `se: not implemented: <args>`, exit 3.
-- `internal/runme`, `cmd/runme`: the program behind `RUNME setup` (C21). Before the build it answers `se: not implemented: RUNME <args>`, exit 3.
+- `internal/runme`, `cmd/runme`: the program behind `RUNME` (C21): `RUNME setup` is E1 (`internal/install`), every other RUNME command goes to `se`.
 - `internal/api`: the call registry. Before the build each call answers `not implemented`.
 - `internal/io/*`: the I/O modules, each with its real module, its fake and one contract suite. The suite runs
   against the fake always, and against the real module with `SE_REAL=1`. A table case of kind `suite` names the
   suite case that checks its contract line. The OS door (`internal/io/osdoor`, C44) is a stand-in: each of its
-  suite cases skips with "not implemented". What the runner reads from git in memory
+  suite cases skips with "not implemented" but the package operations of its fake. The release source
+  (`internal/io/releases`, C22) has a fake only; its real source answers "not implemented". What the runner reads from git in memory
   (refs by their full names, the remotes' far side) is in the git fake and its suite.
 - `tests/fake`: the harness stand-in for real mode (`claude`, `copilot`). In memory the `fake` step teaches the
-  programs fake the same: every call answers exit 0 and is recorded in `.fake/<name>.log`.
+  programs fake the same: every call answers exit 0 and is recorded in `.fake/<name>.log`, but `--version`, which is answered and not recorded.
 - `tests/events/`: hook events recorded from the real harnesses in wave 0. A hook's input is the recorded event of
   that kind with the case's fields over it.
 - `cases/_smoke.json`: two cases that check the runner itself (an agent run, a judged test). They serve no unit.
