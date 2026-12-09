@@ -234,6 +234,8 @@ func (m *memory) run(t *testing.T, c *Case, r Run) result {
 	case r.Hook != "":
 		args, stdin := hookStdin(t, c, r, memRoot)
 		return m.se(c, "harness", stdin, args)
+	case r.Suite != "":
+		return runSuite(r.Suite, r.Test, false)
 	case r.Call != "":
 		v, err := app.Call(m.io(c, r.by()), r.Call, r.Args)
 		return result{value: v, err: err}
@@ -246,6 +248,12 @@ func (m *memory) run(t *testing.T, c *Case, r Run) result {
 		p, text := fileStep(r.File, "", "")
 		m.home[p] = text
 		return result{}
+	case r.Shell != "" || r.Dir != "":
+		t.Fatalf("a shell run step or a cmd in a folder needs real mode: mark the case real_only")
+	case r.File != nil && deletes(r.File):
+		p, _ := fileStep(r.File, "/fake/se", "/fake/home")
+		m.files.Delete(p)
+		return result{}
 	case r.File != nil:
 		p, text := fileStep(r.File, "/fake/se", "/fake/home")
 		if err := m.files.Seed(p, []byte(text)); err != nil {
@@ -253,7 +261,7 @@ func (m *memory) run(t *testing.T, c *Case, r Run) result {
 		}
 		return result{}
 	}
-	t.Fatalf("run has no cmd, prompt, hook, call, agent, file or steps")
+	t.Fatalf("run has no cmd, prompt, hook, call, suite, agent, file, shell or steps")
 	return result{}
 }
 
