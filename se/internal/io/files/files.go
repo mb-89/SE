@@ -27,7 +27,7 @@ func Default() Owners {
 		"registry/": "E4 Registry and CLI", "cli/": "E4 Registry and CLI", "justfile": "E4 Registry and CLI",
 		"templates/": "E4 Registry and CLI",
 		"agents/":    "E5 Delegation",
-		"checks/":    "E6 Checks", "hooks/": "E6 Checks", "styles/": "E6 Checks", ".se/findings.json": "E6 Checks", "modules.toml": "E6 Checks",
+		"checks/":    "E6 Checks", "hooks/": "E6 Checks", "styles/": "E6 Checks", ".vale.ini": "E6 Checks", ".se/findings.json": "E6 Checks", "modules.toml": "E6 Checks",
 		"testsel/": "E7 Test selection", ".se/results/": "E7 Test selection", ".se/io-suites.toml": "E7 Test selection",
 		"land/": "E8 Land and release", "lefthook.yml": "E8 Land and release", "cliff.toml": "E8 Land and release",
 		".se/releases/": "E8 Land and release",

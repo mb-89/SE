@@ -260,6 +260,14 @@ func suite(t *testing.T, make func(t *testing.T) (sio.Files, Rules), link func(t
 		if b, _ := f.Read(".se/findings.json"); strings.Count(string(b), "\n") != n {
 			t.Fatalf("a change that failed or gave nil wrote: %q", b)
 		}
+		// Finding 14 of the wave 4 review (C43: a refusal changes nothing): an update that writes nothing makes no
+		// folder.
+		if err := f.Update("docs/raid.md", "E9 Learning", func([]byte) ([]byte, error) { return nil, stop }); err != stop {
+			t.Fatalf("a refused change: %v", err)
+		}
+		if l, err := f.List("docs"); !errors.Is(err, sio.ErrNotFound) {
+			t.Fatalf("a refused change made the folder docs: %v %v", l, err)
+		}
 	})
 	t.Run("within: the temp folder and the named folders, as real paths (CR-7 G3)", func(t *testing.T) {
 		f, r := make(t)

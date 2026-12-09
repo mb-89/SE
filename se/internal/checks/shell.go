@@ -6,12 +6,14 @@ import (
 )
 
 // simple is one simple command of a shell line: its raw words (quotes kept) and the raw targets of its redirects.
+// A mark of a subshell has no words: sub is 1 where a subshell starts, -1 where it ends.
 type simple struct {
 	words, redirects []string
+	sub              int
 }
 
 // split parses a shell line into simple commands at `;`, `&`, `&&`, `|`, `||`, line breaks and the parentheses of
-// a subshell. Quotes, escapes, `$( )` and the process substitutions `<( )` and `>( )` stay inside a word; expand
+// a subshell, which it marks. Quotes, escapes, `$( )` and the process substitutions `<( )` and `>( )` stay inside a word; expand
 // reads them. A redirect that reads (`<`, `<&`, `<<<`) names no target; the body of a here-document is skipped.
 func split(line string) ([]simple, error) {
 	var (
@@ -108,9 +110,14 @@ func split(line string) ([]simple, error) {
 				out = append(out, cur)
 			}
 			cur = simple{}
-			if r == '\n' {
+			switch r {
+			case '\n':
 				i = skipBodies(rs, i, pending)
 				pending = nil
+			case '(':
+				out = append(out, simple{sub: 1})
+			case ')':
+				out = append(out, simple{sub: -1})
 			}
 			continue
 		}

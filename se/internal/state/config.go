@@ -11,6 +11,7 @@ import (
 	"se/internal/api"
 	"se/internal/cli"
 	sio "se/internal/io"
+	"se/internal/io/git"
 	"se/internal/learn"
 )
 
@@ -234,12 +235,16 @@ func show(x sio.IO, schema Schema, chat string) cli.Answer {
 // Start is the session start (C25): the mode, the state and the next step (C03), the project settings that differ
 // from their defaults, each with the date and the reason of the commit that set it (C33, F36), and a due retro
 // (E9, F7). In an SE project it logs the SE version and the harness (C06). It names the chat to every later shell
-// call of the agent (C39 caller), so an agent's call is told from the person's. In a foreign project it says only
-// the mode: no state and no next step steer the agent away from the project's own rules (F13, F14).
+// call of the agent (C39 caller), so an agent's call is told from the person's. In a foreign project it says the
+// mode and what the guard does there (C25 use 3, CR-8 H3; E6): no state and no next step steer the agent away
+// from the project's own rules (F13, F14).
 func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 	named := x.Harness.SetCaller(ev.Chat, x.Env)
 	if Mode(x.Files) != "SE" {
-		return cli.Result("mode: foreign: SE stays out of this project; follow its own house rules (F13)")
+		if _, err := x.Git.Branch(); errors.Is(err, git.ErrNoRepo) { // the guard allows writes here (C29, CR-7 G3)
+			return cli.Result("mode: foreign: not a Git repository; SE allows the agent's writes and refuses the shell commands it cannot read")
+		}
+		return cli.Result("mode: foreign project: SE refuses the agent's writes here until se new; follow the project's own house rules (F13)")
 	}
 	lines := []string{"mode: SE"}
 	st, err := ReadStatus(x)

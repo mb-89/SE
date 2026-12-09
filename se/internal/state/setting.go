@@ -410,15 +410,75 @@ func depth(t string) int {
 }
 
 // settings reads a settings file in the part of TOML 1.0 that settings use: dotted keys, tables, inline tables,
-// strings, booleans and integers. It gives each value as text; an array is kept as its text (no setting is one).
+// strings, booleans and integers. It gives each value as text; an array is kept as its text, its lines included
+// (no setting is one; Strings reads it).
 func settings(b []byte) map[string]string {
 	out := map[string]string{}
-	for _, l := range scan(b) {
-		if l.key != "" {
-			pairs(out, l.table+l.key, l.value)
+	ls, rows := scan(b), strings.Split(string(b), "\n")
+	for i, l := range ls {
+		if l.key == "" {
+			continue
 		}
+		v := l.value
+		for j, open := i+1, depth(v); open > 0 && j < len(ls) && ls[j].key == "" && !ls[j].header; j++ {
+			v += "\n" + rows[j]
+			open += depth(strings.TrimSpace(rows[j]))
+		}
+		pairs(out, l.table+l.key, v)
 	}
 	return out
+}
+
+// TOML reads a TOML file with the reader of se.toml (C04, C28 use 5: a component manifest is read by it too): each
+// key, dotted with its tables, and its value as text (a string unquoted, an array as written).
+func TOML(b []byte) map[string]string { return settings(b) }
+
+// Strings reads the text of a TOML array of strings, as TOML gives it: ["a", 'b'] over one or more lines, with
+// comments and a comma at the end.
+func Strings(text string) ([]string, error) {
+	var lines []string
+	for _, l := range strings.Split(text, "\n") {
+		lines = append(lines, uncomment(l))
+	}
+	t := strings.TrimSpace(strings.Join(lines, " "))
+	if !strings.HasPrefix(t, "[") || !strings.HasSuffix(t, "]") {
+		return nil, fmt.Errorf("%q is no array", text)
+	}
+	out := []string{}
+	for _, item := range split(t[1 : len(t)-1]) {
+		item = strings.TrimSpace(item)
+		v := map[string]string{}
+		switch {
+		case item == "":
+			continue
+		case strings.HasPrefix(item, `"`) || strings.HasPrefix(item, "'"):
+			pairs(v, "s", item)
+		}
+		s, ok := v["s"]
+		if !ok {
+			return nil, fmt.Errorf("%q is no string", item)
+		}
+		out = append(out, s)
+	}
+	return out, nil
+}
+
+// uncomment gives the line without its comment: the text from a # that is in no string.
+func uncomment(l string) string {
+	quote := rune(0)
+	for i, r := range l {
+		switch {
+		case quote != 0:
+			if r == quote && (quote == '\'' || i == 0 || l[i-1] != '\\') {
+				quote = 0
+			}
+		case r == '"' || r == '\'':
+			quote = r
+		case r == '#':
+			return l[:i]
+		}
+	}
+	return l
 }
 
 // pairs puts the value text of key in out; an inline table puts each of its keys, under key.

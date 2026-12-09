@@ -98,7 +98,8 @@ func (r Real) Read(p string) ([]byte, error) {
 	return b, err
 }
 
-// target checks a write of p by the element by and gives the file on the disk.
+// target checks a write of p by the element by and gives the file on the disk. It makes no folder: a write that
+// does not happen changes nothing (C43).
 func (r Real) target(p, by string) (string, error) {
 	rl := r.rules()
 	q, err := rl.canWrite(p, by)
@@ -106,8 +107,7 @@ func (r Real) target(p, by string) (string, error) {
 		return "", err
 	}
 	_, a, _ := rl.where(q)
-	full := r.full(q, a)
-	return full, os.MkdirAll(filepath.Dir(full), 0o755)
+	return r.full(q, a), nil
 }
 
 // Write writes a temp file next to the file, then renames it over the file: a reader sees the old or the new
@@ -121,6 +121,9 @@ func (r Real) Write(p string, data []byte, by string) error {
 }
 
 func replace(full string, data []byte) error {
+	if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+		return err
+	}
 	f, err := os.CreateTemp(filepath.Dir(full), "."+filepath.Base(full)+".tmp-*")
 	if err != nil {
 		return err
@@ -265,6 +268,9 @@ func (r Real) Append(p, line, by string) error {
 	if err == nil {
 		err = oneLine(p, line)
 	}
+	if err == nil {
+		err = os.MkdirAll(filepath.Dir(full), 0o755)
+	}
 	if err != nil {
 		return err
 	}
@@ -305,6 +311,9 @@ func (r Real) Head(p, first, by string) (string, error) {
 
 // create makes the file full with data, unless it is there already.
 func create(full, data string) error {
+	if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+		return err
+	}
 	t, err := os.CreateTemp(filepath.Dir(full), "."+filepath.Base(full)+".tmp-*")
 	if err != nil {
 		return err

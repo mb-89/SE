@@ -1,6 +1,7 @@
 package learn
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"slices"
@@ -52,13 +53,15 @@ func retros(f sio.Files) (int, error) {
 // every chat of the project since the last retro (C39 transcripts, CR-6 E9), else answers the harness module's
 // refusal, and says what it read. The rest of the retro (repeated sequences, tool proposals, rules to switch off,
 // the cleanup, the overhaul, the report in docs/retros/) and the reading of Copilot's OpenTelemetry file export
-// are not built yet: a warning says so, and no report is written, so the retro stays due. With Copilot as the
-// harness, the transcripts are its OpenTelemetry file export: with none, the harness module's refusal names the
-// setting (C39 error 2); reading the export is not built.
+// are not built yet: a warning says so, and no report is written, so the retro stays due. It names the harness
+// versions the transcripts give (C25 use 4). With Copilot as the harness, the transcripts are its OpenTelemetry
+// file export: with none, the harness module's refusal names the setting (C39 error 2); reading the export is not
+// built. With Copilot next to another harness, a warning says why Copilot's chats are left out.
 func Retro(x sio.IO, harnesses []string) cli.Answer {
+	_, noExport := x.Harness.Export(x.Env)
 	if slices.Equal(harnesses, []string{"copilot"}) {
-		if _, err := x.Harness.Export(x.Env); err != nil {
-			return cli.Refuse(err.Error(), "turn on the harness's session log, then se retro")
+		if noExport != nil {
+			return cli.Refuse(noExport.Error(), "turn on the harness's session log, then se retro")
 		}
 		return cli.Stub()
 	}
@@ -79,9 +82,21 @@ func Retro(x sio.IO, harnesses []string) cli.Answer {
 	if !since.IsZero() {
 		from = "the last retro (" + since.UTC().Format(time.RFC3339) + ")"
 	}
-	return cli.Result(fmt.Sprintf("retro %d: %d chats, %d transcript entries since %s", n+1, len(chats), entries, from)).
-		Warn("not implemented: repeated sequences, tool proposals, rules to switch off, cleanup and overhaul",
-			"none yet; the retro stays due until it writes its report")
+	var versions []string // the harness versions of the chats (C25 use 4, CR-8 H4: a session start may not know it)
+	for chat := range chats {
+		versions = append(versions, cmp.Or(x.Harness.Version(chat, ""), "unknown"))
+	}
+	a := cli.Result(fmt.Sprintf("retro %d: %d chats, %d transcript entries since %s; harness versions: %s", n+1,
+		len(chats), entries, from, strings.Join(slices.Compact(slices.Sorted(slices.Values(versions))), ", ")))
+	if slices.Contains(harnesses, "copilot") { // C31: every chat of the project; say which are left out
+		why, remedy := "not implemented: reading Copilot's OpenTelemetry export", "none yet"
+		if noExport != nil {
+			why, remedy = noExport.Error(), "turn on Copilot's session log, then se retro"
+		}
+		a = a.Warn("Copilot chats left out ("+why+")", remedy)
+	}
+	return a.Warn("not implemented: repeated sequences, tool proposals, rules to switch off, cleanup and overhaul",
+		"none yet; the retro stays due until it writes its report")
 }
 
 // lastRetro is the time of the last retro: the date of the newest commit that changed a report in docs/retros/;

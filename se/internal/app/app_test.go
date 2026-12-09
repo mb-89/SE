@@ -427,3 +427,58 @@ func TestStepTarget(t *testing.T) {
 		t.Fatalf("the op log holds a hash: %s", read(tree, ".se/op.log"))
 	}
 }
+
+// Finding 6 of the wave 4 review (C41, CR-8 H2): se new writes Vale's settings .vale.ini (E6 owns it) into the new
+// project's first commit. In a repository, se new with no name writes only what is missing of an SE project and
+// commits nothing: in an SE project the .vale.ini alone, in a foreign one se.toml, .gitignore and .vale.ini.
+func TestNewWritesValeSettings(t *testing.T) {
+	tree := files.NewFake(files.Rules{Owners: files.Default()})
+	x := sio.IO{Files: tree, Git: git.NewFake(tree), Harness: harness.NewFake(nil), Programs: programs.NewFake(),
+		Clock: clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)), Env: map[string]string{}}
+	if code, out, errs := run(x, "", "new", "demo"); code != 0 || !strings.Contains(out, ".vale.ini") ||
+		!strings.Contains(read(tree, "demo/.vale.ini"), "BasedOnStyles = Vale") {
+		t.Fatalf("se new demo: %d %q %q", code, out, errs)
+	}
+	if code, _, errs := run(x, "", "new"); code != 2 || !strings.Contains(errs, "not in a Git repository") {
+		t.Fatalf("se new with no name and no repository: %d %q", code, errs)
+	}
+	for _, se := range []bool{true, false} {
+		x, tree := world(t, se)
+		ignore := "build/\n"
+		if se {
+			ignore += strings.Join(files.Local(), "\n") + "\n"
+		}
+		_ = tree.Seed(".gitignore", []byte(ignore))
+		head, _ := x.Git.Log("HEAD")
+		code, out, errs := run(x, "", "new")
+		want := "wrote .vale.ini; commit"
+		if !se {
+			want = "wrote se.toml, .gitignore, .vale.ini; commit"
+		}
+		if code != 0 || !strings.Contains(out, want) || !strings.Contains(read(tree, ".vale.ini"), "[*.md]") {
+			t.Fatalf("SE %v: %d %q %q", se, code, out, errs)
+		}
+		if g := read(tree, ".gitignore"); !strings.HasPrefix(g, ignore) || !strings.Contains(g, "\n.se/op.log\n") {
+			t.Fatalf("SE %v: .gitignore %q", se, g)
+		}
+		if l, _ := x.Git.Log("HEAD"); len(l) != len(head) {
+			t.Fatalf("SE %v: se new committed", se)
+		}
+		if code, out, _ := run(x, "", "new"); code != 0 || !strings.Contains(out, "nothing is missing") {
+			t.Fatalf("SE %v, again: %d %q", se, code, out)
+		}
+	}
+}
+
+// Finding 16 of the wave 4 review (C28 use 5, CR-8 H5): a component manifest is TOML 1.0, read by the reader of
+// se.toml: comments after a value, literal strings and arrays over several lines.
+func TestRegistryReadsTOML(t *testing.T) {
+	x, tree := world(t, true)
+	_ = tree.Seed("registry/fmt.toml", []byte("format = \"component/1\"  # a comment\nname = 'fmt' # literal\n"+
+		"kind = \"tool\"\nhelp = \"format the files\"\ninputs = [\n  \"src/\", # the code\n  'docs/',\n]\n"))
+	all, skipped := registry(x)
+	i := slices.IndexFunc(all, func(c component) bool { return c.Name == "fmt" })
+	if len(skipped) != 0 || i < 0 || all[i].Help != "format the files" || !slices.Equal(all[i].Inputs, []string{"src/", "docs/"}) {
+		t.Fatalf("%+v %v", all, skipped)
+	}
+}

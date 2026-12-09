@@ -1,6 +1,7 @@
 package learn
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -75,5 +76,46 @@ func TestRetroCopilotExport(t *testing.T) {
 	h.Exports["/tmp/otel.jsonl"] = true
 	if a := Retro(x, []string{"copilot"}); a.Kind != cli.NotBuilt {
 		t.Fatalf("an export file: %+v", a)
+	}
+}
+
+// Finding 17 of the wave 4 review (C31): with Claude Code and Copilot both found, the retro reads Claude Code's
+// chats and says why Copilot's are left out: no export (the harness module's answer names the setting), or an
+// export SE does not read yet.
+func TestRetroNamesCopilotLeftOut(t *testing.T) {
+	tree := files.NewFake(files.Rules{Owners: files.Default()})
+	g := git.NewFake(tree)
+	g.Init("main")
+	h := harness.NewFake(nil)
+	h.Chats["c1"] = []string{`{"type":"user","timestamp":"2026-12-08T10:00:00Z"}`}
+	x := sio.IO{Files: tree, Git: g, Harness: h, Env: map[string]string{"COPILOT_OTEL_FILE_EXPORTER_PATH": "/tmp/otel.jsonl"}}
+	a := Retro(x, []string{"claude", "copilot"})
+	if a.Kind != cli.Done || !slices.ContainsFunc(a.Warnings, func(n cli.Note) bool {
+		return strings.Contains(n.Cause, "Copilot chats left out") && strings.Contains(n.Cause, "OpenTelemetry")
+	}) {
+		t.Fatalf("no export: %+v", a)
+	}
+	h.Exports["/tmp/otel.jsonl"] = true
+	a = Retro(x, []string{"claude", "copilot"})
+	if a.Kind != cli.Done || !slices.ContainsFunc(a.Warnings, func(n cli.Note) bool {
+		return strings.Contains(n.Cause, "Copilot chats left out") && strings.Contains(n.Cause, "not implemented")
+	}) {
+		t.Fatalf("an export: %+v", a)
+	}
+}
+
+// Finding 15 of the wave 4 review (C25 use 4, CR-8 H4): a new chat's session start logs the harness version
+// "unknown"; the retro reads the versions from the transcripts.
+func TestRetroReadsTheHarnessVersions(t *testing.T) {
+	tree := files.NewFake(files.Rules{Owners: files.Default()})
+	g := git.NewFake(tree)
+	g.Init("main")
+	h := harness.NewFake(nil)
+	x := sio.IO{Files: tree, Git: g, Harness: h, Env: map[string]string{}}
+	h.Chats["c1"] = []string{`{"type":"user","timestamp":"2026-12-08T10:00:00Z","version":"2.1.3"}`}
+	h.Chats["c2"] = []string{`{"type":"user","timestamp":"2026-12-08T11:00:00Z","version":"2.1.4"}`}
+	h.Chats["c3"] = []string{`{"type":"user","timestamp":"2026-12-08T12:00:00Z"}`}
+	if a := Retro(x, []string{"claude"}); a.Kind != cli.Done || !strings.Contains(a.Result, "; harness versions: 2.1.3, 2.1.4, unknown") {
+		t.Fatalf("%+v", a)
 	}
 }
