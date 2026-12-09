@@ -107,7 +107,7 @@
   },
   "status": "ready",
   "note": "Kept for later is the open state, as se change add leaves it (S3.2.r1).",
-  "wave": 5
+  "wave": 2
  },
  {
   "id": "UC11.f1",
@@ -210,7 +210,7 @@
   },
   "status": "ready",
   "note": "ch7/T1.md traces to nothing. The person decides on the answer.",
-  "wave": 5
+  "wave": 2
  },
  {
   "id": "UC11.f2",
@@ -311,6 +311,6 @@
    ]
   },
   "status": "ready",
-  "wave": 5
+  "wave": 2
  }
 ]

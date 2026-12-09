@@ -78,6 +78,6 @@
   },
   "status": "ready",
   "note": "c is marked done (C42.e4), but b, which it reads from, has no checkpoint: SE cannot tell whether c holds (CR-11 K9). Asking the person is the agent's, on that answer.",
-  "wave": 5
+  "wave": 2
  }
 ]

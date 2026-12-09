@@ -72,7 +72,7 @@
   },
   "status": "ready",
   "note": "The clone of the README line is git's work; the case starts at RUNME setup install (CR-13 #2). The OS door's fake plays Linux with only git; the harness found is the fake claude. The output wants read the list after the install; the call of claude is the session start (CR-13 #1). What the agent says first is S2.r1 and S2.r1b.",
-  "wave": 5
+  "wave": 1
  },
  {
   "id": "S1.r2b",
@@ -129,7 +129,7 @@
    }
   },
   "status": "ready",
-  "wave": 5
+  "wave": 1
  },
  {
   "id": "S1.r3",
@@ -182,7 +182,7 @@
   },
   "status": "ready",
   "note": "Row wording after CR-11 K5 is CR-13 #3: the same line lists the upgrades, SE among them, and applies them once the person confirms. Here nothing newer exists, so nothing is asked.",
-  "wave": 5
+  "wave": 1
  },
  {
   "id": "S1.r3b",
@@ -244,7 +244,7 @@
   },
   "status": "ready",
   "note": "The fake source offers SE 7.1.0 and 7.2.0 (C22 fake, CR-13 #5). The person answers no.",
-  "wave": 5
+  "wave": 1
  },
  {
   "id": "S1.r3f",
@@ -310,7 +310,8 @@
    ]
   },
   "status": "ready",
-  "note": "The question and its text are S1.r3b; here the list after the no (lookback-1 #6, lookback-2 B11). A pending upgrade shows as \"upgrades: se 7.1.0 -> 7.2.0\" (C21.u3), which holds \"7.2.0\" but not \"se 7.2.0\"."
+  "note": "The question and its text are S1.r3b; here the list after the no (lookback-1 #6, lookback-2 B11). A pending upgrade shows as \"upgrades: se 7.1.0 -> 7.2.0\" (C21.u3), which holds \"7.2.0\" but not \"se 7.2.0\".",
+  "wave": 1
  },
  {
   "id": "S1.r3g",
@@ -375,7 +376,8 @@
    ]
   },
   "status": "ready",
-  "note": "The warning and the question are S1.r3e; here the list after the no (lookback-1 #6, lookback-2 B11)."
+  "note": "The warning and the question are S1.r3e; here the list after the no (lookback-1 #6, lookback-2 B11).",
+  "wave": 1
  },
  {
   "id": "S1.r3c",
@@ -438,7 +440,7 @@
    ]
   },
   "status": "ready",
-  "wave": 5
+  "wave": 1
  },
  {
   "id": "S1.r3d",
@@ -501,7 +503,7 @@
    ]
   },
   "status": "ready",
-  "wave": 5
+  "wave": 1
  },
  {
   "id": "S1.r3e",
@@ -562,7 +564,7 @@
    ]
   },
   "status": "ready",
-  "wave": 5
+  "wave": 1
  },
  {
   "id": "S1.r4",
@@ -617,7 +619,7 @@
   },
   "status": "ready",
   "note": "The OS door's fake plays Windows; the installed release of the fakes lists linux only (C01.u4). With the fake, the background suite ends before the session start returns (C44 fake, CR-13 #6). Info or warning is not checked: the row asks only that the result is reported.",
-  "wave": 5
+  "wave": 1
  },
  {
   "id": "S1.r4b",
@@ -674,7 +676,8 @@
    ]
   },
   "status": "ready",
-  "note": "se findings --open waits for the background checks and names the rule and the severity of each open finding (C05.u2). The order of the fields on the line is not fixed (lookback-2 B10), so the level is read as a word of the answer; the fixture has no other finding. lookback-1 #10."
+  "note": "se findings --open waits for the background checks and names the rule and the severity of each open finding (C05.u2). The order of the fields on the line is not fixed (lookback-2 B10), so the level is read as a word of the answer; the fixture has no other finding. lookback-1 #10.",
+  "wave": 1
  },
  {
   "id": "S1.r4c",
@@ -726,6 +729,7 @@
    }
   },
   "status": "ready",
-  "note": "The installed release of the fakes lists linux (C01.u4). lookback-1 #10."
+  "note": "The installed release of the fakes lists linux (C01.u4). lookback-1 #10.",
+  "wave": 1
  }
 ]

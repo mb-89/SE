@@ -39,7 +39,7 @@
   },
   "status": "ready",
   "note": "No harness program is taught: the case has no fake step.",
-  "wave": 5
+  "wave": 2
  },
  {
   "id": "UC1.f1b",
@@ -94,7 +94,7 @@
   },
   "status": "ready",
   "note": "The OS door's fake fails the install of vale with the output given (CR-13 #6, #7); its first meaningful line is the second line (C43, C44.e2). No session starts (lookback-1 #15, lookback-2 M5).",
-  "wave": 5
+  "wave": 2
  },
  {
   "id": "UC1.f1c",
@@ -141,6 +141,7 @@
    ]
   },
   "status": "ready",
-  "note": "The refusal itself is UC1.f1; the list after it is empty (C21.u3; lookback-1 #14)."
+  "note": "The refusal itself is UC1.f1; the list after it is empty (C21.u3; lookback-1 #14).",
+  "wave": 2
  }
 ]

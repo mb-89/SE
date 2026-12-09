@@ -19,7 +19,7 @@
     "installed.verify()  ->  the installed files that differ from the lockfile, or none (E2 calls it at each session start, C25)",
     "installed.tested_on()  ->  [\"linux\"]: the operating systems the suites of the installed release ran on (F40)"
    ],
-   "crosses": "The installed files (skills, rules, agents, hooks, the shell block lists of the I/O modules in `checks/`, tools, process model) and the lockfile with one version and one SHA-256 per file, and the operating systems the release was tested on. Read-only for every element but E1. SE changes only through `RUNME setup` (C21), never by hand; an upgrade writes the files and the lockfile together. Changes to SE's source do not touch the installed SE.",
+   "crosses": "The installed files (skills, rules, agents, hooks, the shell block lists of the I/O modules in `checks/`, tools, process model) and the lockfile with one version and one SHA-256 per file, and the operating systems the release was tested on. The files of each component are in `components/<name>/` of the installation (lefthook: `components/lefthook/lefthook.yml`) (CR-13 #603). Read-only for every element but E1. SE changes only through `RUNME setup` (C21), never by hand; an upgrade writes the files and the lockfile together. Changes to SE's source do not touch the installed SE.",
    "errors": [
     "A file differs from the lockfile -> the critical finding se-008 at the next session start (C25): \"critical: installed SE differs from its lockfile (<file>); remedy: RUNME setup repair\", as C25.u3 says it (CR-13)"
    ],

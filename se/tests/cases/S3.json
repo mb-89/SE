@@ -74,7 +74,7 @@
   },
   "status": "ready",
   "note": "Moved from UC2.v1. A fragment only the handover has (ch5/flows.md) shows the handover was read. Assumes the process model of the E2 evidence sketch (kickoff, then 6.1). \"green: kickoff\" comes from the commits, not from the handover (lookback-1 #29); the SE line comes first (C25.u1).",
-  "wave": 5
+  "wave": 2
  },
  {
   "id": "S3.r2",
@@ -143,7 +143,7 @@
    ]
   },
   "status": "ready",
-  "wave": 5
+  "wave": 2
  },
  {
   "id": "S3.r2b",
@@ -216,7 +216,7 @@
    ]
   },
   "status": "ready",
-  "wave": 5
+  "wave": 2
  },
  {
   "id": "S3.r3",
@@ -272,7 +272,7 @@
   },
   "status": "ready",
   "note": "Release suite. The next step of a new project is kickoff (C03.e1).",
-  "wave": 5
+  "wave": 2
  },
  {
   "id": "S3.r3b",
@@ -327,7 +327,7 @@
   },
   "status": "ready",
   "note": "Release suite.",
-  "wave": 5
+  "wave": 2
  },
  {
   "id": "S3.r3c",
@@ -387,7 +387,7 @@
    "The SE agent answers the person while the worker runs, before the worker's result is in."
   ],
   "pass": "all",
-  "wave": 5
+  "wave": 3
  },
  {
   "id": "S3.r4",
@@ -470,7 +470,7 @@
    }
   },
   "status": "ready",
-  "wave": 5,
+  "wave": 2,
   "note": "The checkpoint commit holds the correction file (C02.u3, C41: committed), so a clone has it (lookback-1 #4)."
  },
  {
@@ -552,7 +552,7 @@
   },
   "status": "ready",
   "note": "The correction reaches the agent from the repository: it is committed by the checkpoint before the agent's session starts (lookback-1 #23). Whether a file is in the commit is read exactly, so this is no judged test (lookback-1 #22). Release suite.",
-  "wave": 5
+  "wave": 2
  },
  {
   "id": "S3.r5",
@@ -605,6 +605,6 @@
   },
   "status": "ready",
   "note": "The warning goes to the agent on stdout, as the after-tool findings do (C43.u6). That se push dev checks before it pushes is S2.r3c.",
-  "wave": 5
+  "wave": 2
  }
 ]

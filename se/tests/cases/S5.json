@@ -70,7 +70,7 @@
   },
   "status": "ready",
   "note": "The release branch is prepared locally (F15), so it may appear; no tag and no remote branch. The bare remote shows that nothing is pushed; no tag (lookback-1 #26).",
-  "wave": 5
+  "wave": 2
  },
  {
   "id": "S5.r1b",
@@ -141,7 +141,7 @@
    }
   },
   "status": "ready",
-  "wave": 5,
+  "wave": 2,
   "note": "The bare remote shows that nothing is pushed; no tag (lookback-1 #26)."
  },
  {
@@ -218,7 +218,7 @@
    }
   },
   "status": "ready",
-  "wave": 5,
+  "wave": 2,
   "note": "The bare remote shows that nothing is pushed; no tag (lookback-1 #26)."
  },
  {
@@ -284,7 +284,7 @@
   },
   "status": "ready",
   "note": "Release suite. The last step runs the release checks again, as the person does.",
-  "wave": 5
+  "wave": 2
  },
  {
   "id": "S5.r3",
@@ -372,7 +372,7 @@
   },
   "status": "ready",
   "note": "The first release is 0.1.0 (C32.u3, CR-13 #20). The tag is at the tip of release (C32 crosses, lookback-3 #1) and is pushed (K1, the integrator's decision). The record is .se/releases/<version>.toml, committed (C41); the case reads it in the tagged commit (CR-13 #601).",
-  "wave": 5
+  "wave": 2
  },
  {
   "id": "S5.r3b",
@@ -448,6 +448,7 @@
    ]
   },
   "status": "ready",
-  "note": "The record of the tag lists the setting off its default (C32 crosses, Q9; lookback-3 #2). The line form is the one the report uses (C32.u1)."
+  "note": "The record of the tag lists the setting off its default (C32 crosses, Q9; lookback-3 #2). The line form is the one the report uses (C32.u1).",
+  "wave": 2
  }
 ]

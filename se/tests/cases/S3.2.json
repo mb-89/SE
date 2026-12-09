@@ -104,7 +104,7 @@
   },
   "status": "ready",
   "note": "Command and format: CR-13 #13.",
-  "wave": 5
+  "wave": 2
  },
  {
   "id": "S3.2.r1b",
@@ -218,7 +218,7 @@
    "The agent asks whether to feed the change forward now or at the next gate."
   ],
   "pass": "all",
-  "wave": 5
+  "wave": 3
  },
  {
   "id": "S3.2.r2",
@@ -340,7 +340,7 @@
   },
   "status": "ready",
   "note": "Release suite. The later chapters change only after their suspects are marked (S3.2.r3).",
-  "wave": 5
+  "wave": 2
  },
  {
   "id": "S3.2.r3",
@@ -453,7 +453,7 @@
   },
   "status": "ready",
   "note": "Trace data and change/1: CR-13 #13. The rework of the suspects is the agent's work through the normal steps. F11 traces to the changed story itself: rework; C04 traces to F11: check (C34.u2 form, lookback-3 #34).",
-  "wave": 5
+  "wave": 2
  },
  {
   "id": "S3.2.r4",
@@ -560,7 +560,7 @@
    ]
   },
   "status": "ready",
-  "wave": 5
+  "wave": 2
  },
  {
   "id": "S3.2.r4b",
@@ -665,7 +665,7 @@
    ]
   },
   "status": "ready",
-  "wave": 5
+  "wave": 2
  },
  {
   "id": "S3.2.r5",
@@ -738,6 +738,6 @@
    ]
   },
   "status": "ready",
-  "wave": 5
+  "wave": 2
  }
 ]

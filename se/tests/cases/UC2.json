@@ -42,6 +42,6 @@
   },
   "status": "ready",
   "note": "A name that is a file is wrong input: a refusal (C43.u2). The incomplete and conflicting states are C42.e2 and C42.e4.",
-  "wave": 5
+  "wave": 2
  }
 ]
