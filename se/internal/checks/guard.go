@@ -4,7 +4,6 @@ import (
 	"cmp"
 	_ "embed"
 	"encoding/json"
-	"errors"
 	"maps"
 	"path"
 	"slices"
@@ -13,7 +12,6 @@ import (
 	"se/internal/api"
 	"se/internal/cli"
 	sio "se/internal/io"
-	"se/internal/io/git"
 	"se/internal/learn"
 	"se/internal/state"
 )
@@ -89,7 +87,6 @@ type reading struct {
 	folders   []string    // the folders git works in (-C, --work-tree, --git-dir), as targets are given: a write when outside the repository
 	links     [][2]string // each link ln, cp or rsync makes and the file it leads to, as targets are given
 	steps     []step
-	news      bool     // se new: in a foreign project only the person runs it
 	unguarded []string // "python, the guard cannot see what it writes"
 	// rel gives the path in the repository of a path as targets are given; false outside the repository
 	rel func(t string) (string, bool)
@@ -105,23 +102,23 @@ func writeTools() map[string]string {
 // its rule (C06). It reads shell lines (Bash) and the tools that write a file: a write must be in the repository,
 // the temp folder or the harness's own folders (Q16, CR-7 G3), and not in the settings area (C04). A shell target
 // is taken in its real folder: `~`, `$HOME`, cd, `env -C`, `sudo -D` and `git -C` lead it there. A command it
-// cannot read is unguarded: allowed and logged, but refused in a foreign project (C13); in a foreign project every
-// write in the repository is refused, se new too. Any other tool is unguarded: allowed and logged (CR-7 G2).
+// cannot read is unguarded: allowed and logged. Any other tool is unguarded: allowed and logged (CR-7 G2). In a
+// foreign project, and with no repository, the guard does not fire: it allows every call and writes nothing (C13;
+// UC6, Q3).
 func Guard(x sio.IO, ev sio.Event) cli.Answer {
+	if state.Mode(x.Files) != "SE" {
+		return cli.Result("")
+	}
 	var in map[string]any
 	_ = json.Unmarshal([]byte(ev.Args), &in) // an input the guard cannot read: the tool is unguarded
 	text := func(k string) string { s, _ := in[k].(string); return s }
 	command, file := text("command"), text(writeTools()[ev.Name])
 	op := strings.TrimSuffix(ev.Name+": "+command+cmp.Or(file, text("file_path")), ": ")
-	se := state.Mode(x.Files) == "SE"
 	var settings state.Layers
 	refuse := func(r refusal) cli.Answer {
-		a := cli.Refuse(r.cause, r.remedy)
-		if se {
-			found, _ := learn.Log(x, "hook", op, "refused", append([]string{"rule=" + r.rule}, settings.Logs()...)...)
-			a = a.Report(found...).Report(settings.Found()...)
-			a.Logged = true
-		}
+		found, _ := learn.Log(x, "hook", op, "refused", append([]string{"rule=" + r.rule}, settings.Logs()...)...)
+		a := cli.Refuse(r.cause, r.remedy).Report(found...).Report(settings.Found()...)
+		a.Logged = true
 		return a
 	}
 	var rd reading
@@ -139,31 +136,24 @@ func Guard(x sio.IO, ev sio.Event) cli.Answer {
 	if rd.refuse != nil {
 		return refuse(*rd.refuse)
 	}
-	if rd.news && !se && !noRepo(x) {
-		cause, remedy := state.ForeignNew()
-		return refuse(refusal{"C13", cause, remedy})
-	}
 	for _, t := range rd.targets {
-		if r := write(x, se, t); r != nil {
+		if r := write(x, t); r != nil {
 			return refuse(*r)
 		}
 	}
 	for _, d := range rd.folders { // git's own changes in the repository stay allowed, as without -C
 		if _, err := x.Files.Rel(x.Path(d)); err != nil {
-			if r := write(x, se, d); r != nil {
+			if r := write(x, d); r != nil {
 				return refuse(*r)
 			}
 		}
 	}
 	for _, l := range rd.links { // E6: a link in the repository to outside it
 		_, in := rd.rel(l[0])
-		if _, to := rd.rel(l[1]); se && in && !to {
+		if _, to := rd.rel(l[1]); in && !to {
 			return refuse(refusal{"Q16", l[0] + " would be a link to " + x.Path(l[1]) + ", outside the repository",
 				"copy the file into the repository, or leave it where it is"})
 		}
-	}
-	if len(rd.unguarded) > 0 && !se && ev.Name == "Bash" {
-		return refuse(refusal{"C13", "foreign project: " + rd.unguarded[0], "run it yourself, outside the agent"})
 	}
 	a := cli.Result("")
 	if len(rd.steps) > 0 {
@@ -177,10 +167,7 @@ func Guard(x sio.IO, ev sio.Event) cli.Answer {
 		}
 		a = a.Warn(what, s.Tool)
 	}
-	if se {
-		a = a.Report(unguardedLog(x, op, rd.unguarded)...)
-	}
-	return settings.Tell(a)
+	return settings.Tell(a.Report(unguardedLog(x, op, rd.unguarded)...))
 }
 
 // unguardedLog logs each part of the call op that the guard could not read (C29) and gives the findings of the log.
@@ -194,28 +181,19 @@ func unguardedLog(x sio.IO, op string, unguarded []string) []api.Finding {
 }
 
 // write checks a write of the file t, absolute or relative to the call's folder: in the repository, not in the
-// settings area (C04) and not in a foreign project (C13); outside it, only in the temp folder or the harness's own
-// folders (Q16, CR-7 G3), but anywhere in a foreign project or with no repository.
-func write(x sio.IO, se bool, t string) *refusal {
+// settings area (C04); outside it, only in the temp folder or the harness's own folders (Q16, CR-7 G3).
+func write(x sio.IO, t string) *refusal {
 	abs := x.Path(t)
 	p, err := x.Files.Rel(abs)
 	switch {
-	case err == nil && !se && !noRepo(x):
-		return &refusal{"C13", "foreign project: a write to " + p, "write it yourself, outside the agent"}
 	case err == nil && settingsPath(p):
 		return settingsRefusal(p)
 	case err == nil:
 		return nil
-	case !se || x.Files.Within(abs, x.Harness.Folders(x.Env)):
+	case x.Files.Within(abs, x.Harness.Folders(x.Env)):
 		return nil
 	}
 	return &refusal{"Q16", abs + " is outside the repository", "write inside the repository or the temp folder"}
-}
-
-// noRepo says whether the call runs in no Git repository.
-func noRepo(x sio.IO) bool {
-	_, err := x.Git.Branch()
-	return errors.Is(err, git.ErrNoRepo)
 }
 
 // read reads a shell line that runs in the repository root (an absolute path is outside it), as readIn does.
@@ -403,7 +381,6 @@ func (rd *reading) line(line string, vars map[string]string, dir string, depth i
 			rd.refuse = r
 			return false
 		}
-		rd.news = rd.news || path.Base(args[0]) == "se" && len(args) > 1 && args[1] == "new"
 		for _, s := range replaced() {
 			n := len(s.Words)
 			if len(args) >= n && path.Base(args[0]) == s.Words[0] && slices.Equal(args[1:n], s.Words[1:]) {

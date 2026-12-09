@@ -14,24 +14,21 @@ import (
 // Owners maps an owned path to the element that owns it. A key that ends in "/" is a folder.
 type Owners map[string]string
 
-// Default gives the owned paths of the designs (6.2, designs.json "owns"), and `.gitignore`, which E2 writes at the
-// project start (C41 use 3). `se` main hands them to the module; a new table each call, so no caller changes another's.
+// Default gives the owned paths of the designs (6.2, designs.json "owns"), `.gitignore` included, which E2 writes at
+// the project start (C41 use 3). The folders of SE's own code (designs.json "code": cli/, checks/, ...) are no paths
+// of the person's project, so they are not here: a file there is the person's (CR-9 K4). `se` main hands the table to
+// the module; a new table each call, so no caller changes another's.
 func Default() Owners {
 	return Owners{
-		".gitignore": "E2 Session and state",
-		"apm.yml":    "E1 Installer", "apm.lock": "E1 Installer", "install/": "E1 Installer",
 		"process/": "E2 Session and state", "se.toml": "E2 Session and state", ".se/sessions/": "E2 Session and state",
-		"docs/changes/": "E2 Session and state", "docs/handover.md": "E2 Session and state",
-		"skills/": "E3 Guidance", "rules/": "E3 Guidance", "AGENTS.md": "E3 Guidance", "docs/decisions/": "E3 Guidance",
-		".se/corrections.toml": "E3 Guidance", ".se/load-ledger": "E3 Guidance",
-		"registry/": "E4 Registry and CLI", "cli/": "E4 Registry and CLI", "justfile": "E4 Registry and CLI",
-		"templates/": "E4 Registry and CLI",
-		"agents/":    "E5 Delegation",
-		"checks/":    "E6 Checks", "hooks/": "E6 Checks", "styles/": "E6 Checks", ".vale.ini": "E6 Checks", ".se/findings.json": "E6 Checks", "modules.toml": "E6 Checks",
-		"testsel/": "E7 Test selection", ".se/results/": "E7 Test selection", ".se/io-suites.toml": "E7 Test selection",
-		"land/": "E8 Land and release", "lefthook.yml": "E8 Land and release", "cliff.toml": "E8 Land and release",
-		".se/releases/": "E8 Land and release",
-		"learn/":        "E9 Learning", ".se/op.log": "E9 Learning", ".se/step.log": "E9 Learning", ".se/bench/": "E9 Learning",
+		"docs/changes/": "E2 Session and state", "docs/handover.md": "E2 Session and state", ".gitignore": "E2 Session and state",
+		"AGENTS.md": "E3 Guidance", "docs/decisions/": "E3 Guidance", ".se/corrections.toml": "E3 Guidance",
+		".se/load-ledger": "E3 Guidance",
+		"registry/":       "E4 Registry and CLI",
+		".vale.ini":       "E6 Checks", ".se/findings.json": "E6 Checks", "modules.toml": "E6 Checks",
+		".se/results/": "E7 Test selection", ".se/io-suites.toml": "E7 Test selection",
+		"lefthook.yml": "E8 Land and release", "cliff.toml": "E8 Land and release", ".se/releases/": "E8 Land and release",
+		".se/op.log": "E9 Learning", ".se/step.log": "E9 Learning", ".se/bench/": "E9 Learning",
 		"docs/raid.md": "E9 Learning", "docs/retros/": "E9 Learning",
 	}
 }

@@ -127,14 +127,13 @@ func TestStartInAForeignProject(t *testing.T) {
 	if _, err := tree.Read(".se/op.log"); err == nil {
 		t.Fatal("an op log in a foreign project")
 	}
-	// Finding 11 of the wave 4 review (C25 use 3, CR-8 H3): it says what SE does there, as the guard does it.
-	if want := "mode: foreign project: SE refuses the agent's writes here until se new"; !strings.HasPrefix(a.Result, want) {
+	// CR-9 K2 (C25 use 3; UC6, Q3): it says what SE does there; the guard does not fire there.
+	if want := "mode: foreign project: SE follows the house rules and writes nothing of its own here; se new makes it an SE project"; a.Result != want {
 		t.Fatalf("got %q, want %q", a.Result, want)
 	}
-	// With no repository the guard allows the writes (C29, CR-7 G3): the start does not say it refuses them.
+	// With no repository the guard does not fire either; se new <name> makes a project in a new folder.
 	x.Git = git.NewFake(tree)
-	if a := Start(x, schema, sio.Event{Chat: "c1", Dialect: "claude"}); !strings.HasPrefix(a.Result, "mode: foreign") ||
-		strings.Contains(a.Result, "refuses the agent's writes") {
+	if a := Start(x, schema, sio.Event{Chat: "c1", Dialect: "claude"}); a.Result != "mode: foreign: not a Git repository; SE writes nothing of its own here; se new <name> starts an SE project" {
 		t.Fatalf("no repository: %+v", a)
 	}
 }
