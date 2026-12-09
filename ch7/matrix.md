@@ -6,72 +6,72 @@ Tests: the ready and judged cases (only these count). Todo: the cases not writte
 |---|---|---|---|---|---|---|
 | C1 | Inspection | element | E5 | - | - | - |
 | C2 | Inspection | contract | E4, E5 | - | S3.r3c | - |
-| C3 | Inspection | contract | E5 | C04 | - | C20.e4 |
+| C3 | Inspection | contract | E5 | C04 | - | - |
 | C4 | Inspection | element | E5 | - | - | - |
 | C5 | Inspection | contract | E4, E9 | - | - | - |
-| C6 | Test, Inspection | element | E7 | - | C6.v | C40.u2, E10.b7, E7.a1 |
-| C7 | Test | element | E8 | - | C18.u1, C7.v, C7.vb, C7.vc | E8.b4 |
+| C6 | Test, Inspection | element | E7 | - | C6.v | - |
+| C7 | Test | element | E8 | - | C7.v, C7.vb, C7.vc | - |
 | C8 | Inspection | system | E1, E10, E2, E3, E4, E5, E6, E7, E8, E9 | C36, C37, C38, C39, C40, C44 | - | - |
-| C9 | Test, Inspection | contract | E10, E7 | - | C9.v | E10.b1, E10.b2, E10.b3, E10.b5, E10.b6, E10.b7 |
-| F1 | Demonstration | system | E1, E2 | C21, C24, C44 | F40.vb, S1.r2, S1.r2b, UC1.f1, UC1.f1b | C21.u1 |
-| F2 | Test | contract | E2 | C24 | C24.u2, S2.r1, S2.r1b, S3.r1 | - |
-| F3 | Test | contract | E1 | C21 | F3.vb, F3.vc, F3.vd, S1.r3, S1.r3b, S1.r3c, S1.r3d, S1.r3e | C21.u2 |
-| F4 | Test | contract | E2 | C02 | E2.b14, S2.r2, S2.r2c | - |
-| F5 | Test | system | E2 | C26 | C02.u2, C02.u3, C02.u4, C26.e1, C26.u1, E2.a1, E2.b13, E2.b6, F5.vb, F5.vc, S2.r5, S2.r5b | - |
-| F6 | Test | system | E2 | C25 | C25.e1, C25.u1, E2.b1, E2.b3, F6.vb, F6.vc, S3.r1 | - |
-| F7 | Test, Demonstration | system | E2 | C03, C42 | C03.e1, C03.u1, C24.e1, C24.u1, C42.e2, E2.b2, E9.b6, F7.vb, F7.vc, F7.vd, S3.2.r5, S3.r2, S3.r2b, UC3.f1 | - |
-| F8 | Test, Inspection | system | E3, E4, E6 | C05, C15, C27 | C08.u1, C15.u1, C27.u2, C27.u3, C27.u4, F8.vb, F8.vc, S2.r2b, S2.r3, S3.r3, S3.r3b, S3.r4, S3.r4b, S7.r3b, UC6.f1 | - |
-| F9 | Demonstration | contract | E3 | C27 | S2.r4, S2.r4b | C27.u1 |
-| F10 | Test, Inspection | contract | E2, E6 | C05, C25 | C29.a1, C29.u6, C43.u4, F10.v, F10.vb, F10.vc, F10.vd, F10.ve, F10.vf, S2.r3b | C25.u2, E2.b15 |
-| F11 | Test | contract | E2 | C04, C33 | C04.e6, C04.u1, C33.e3, C33.u1, C33.u2, C39.u1, E2.b7, E6.b10, F11.vb, S3.1.r1, S3.1.r1b, S3.1.r1c, S3.1.r2, S3.1.r4 | C04.e7 |
-| F12 | Test | contract | E2 | C04, C33, C36, C39 | C04.a1, C04.a2, C04.e2, C04.e3, C04.e4, C28.u4, C29.u11, C33.e1, C33.u1, E2.b8, E2.b9, E6.b5, E6.b6, F12.vb, S3.1.r4, S3.1.r4b, S3.1.r4c | - |
+| C9 | Test, Inspection | contract | E10, E7 | - | C9.v | - |
+| F1 | Demonstration | system | E1, E2 | C21, C24, C44 | F40.vb, S1.r2, S1.r2b, UC1.f1, UC1.f1b, UC1.f1c | - |
+| F2 | Test | contract | E2 | C24 | S2.r1, S2.r1b, S3.r1 | - |
+| F3 | Test | contract | E1 | C21 | F3.vb, F3.vc, F3.vd, F3.ve, S1.r3, S1.r3b, S1.r3c, S1.r3d, S1.r3e, S1.r3f, S1.r3g | - |
+| F4 | Test | contract | E2 | C02 | S2.r2, S2.r2c, S2.r2d | - |
+| F5 | Test | system | E2 | C26 | F5.vb, F5.vc, F5.vd, S2.r5, S2.r5b | - |
+| F6 | Test | system | E2 | C25 | F6.vb, F6.vc, S3.r1 | - |
+| F7 | Test, Demonstration | system | E2 | C03, C42 | F7.vb, F7.vc, F7.vd, S3.2.r5, S3.r2, S3.r2b, UC3.f1 | - |
+| F8 | Test, Inspection | system | E3, E4, E6 | C05, C15, C27 | F8.vb, F8.vc, S2.r2b, S2.r3, S3.r3, S3.r3b, S3.r4, S3.r4b, S7.r3b, UC6.f1 | - |
+| F9 | Demonstration | contract | E3 | C27 | S2.r4, S2.r4b | - |
+| F10 | Test, Inspection | contract | E2, E6 | C05, C25 | F10.v, F10.vb, F10.vc, F10.vd, F10.ve, F10.vf, F10.vg, F10.vh, S2.r3b | - |
+| F11 | Test | contract | E2 | C04, C33 | F11.vb, S3.1.r1, S3.1.r1b, S3.1.r1c, S3.1.r2, S3.1.r4 | - |
+| F12 | Test | contract | E2 | C04, C33, C36, C39 | F12.vb, S3.1.r4, S3.1.r4b, S3.1.r4c, S3.1.r4d | - |
 | F13 | Demonstration | contract | E2, E3 | C13, C14 | S4.r1, S4.r1d, S4.r2, UC6.f1, UC6.v1 | - |
-| F14 | Test | contract | E2, E6 | C13 | C13.u2, S4.r1b, S4.r1c, S4.r2b | - |
-| F15 | Test | contract | E8 | C04, C32 | C32.e2, F15.v, F15.vb, F15.vc, F15.vd, F15.ve, F15.vf, S5.r1, S5.r3 | E8.b4 |
-| F16 | Test | system | E8 | C32 | C32.e1, C32.e2, E8.b8, E8.b9, F16.vb, S5.r1b, S5.r1c, S5.r2, S5.r3 | E8.b4 |
-| F17 | Demonstration | contract | E1 | C21 | F17.vb, F40.vb, S6.r1, S6.r1b, S6.r1c, UC8.f1 | C21.u4 |
-| F18 | Inspection | contract | E1, E2 | C02, C21 | - | C01.u1 |
-| F19 | Test | contract | E2 | C24 | C24.u3, F19.v, S3.r3c | - |
-| F21 | Test | system | E9 | - | F21.vb, S7.r1, S7.r1b | E9.b1 |
-| F22 | Test | contract | E9 | C31 | C31.e1, C31.e2, C31.u1, E9.b2, E9.b6, F22.vb, F22.vc, F22.vd, F22.ve, S7.r2, S7.r2b, UC9.f1 | - |
-| F23 | Demonstration | element | E9 | - | C31.u1, S7.r2b | E9.b3 |
-| F24 | Test | element | E9 | - | C31.u2, E4.b5, E9.b4, S7.r3, S7.r3b | - |
-| F25 | Demonstration | element | E9 | - | F25.vb, S7.r4 | E9.b5 |
-| F26 | Test | contract | E8 | C18 | C18.e2, C18.u2, E6.b8, E8.b2, E8.b5, F26.vb, F26.vc, F26.vd, S2.r3c, S2.r3d | E8.b4 |
-| F27 | Test | contract | E7 | C05 | F27.v, F27.vb, F27.vc | E7.a3 |
-| F28 | Test | contract | E6 | C04, C29 | C29.u1, C29.u10, C29.u5, E6.b9, F28.vb, S3.r5, S7.r3b | - |
-| F29 | Test | contract | E7 | C19 | C19.e1, C19.u1, C29.u5, E6.b9, E7.b1, F29.v, F29.vb, F29.vc, F29.vd | C19.u3 |
-| F30 | Test | contract | E7 | C04 | F30.v, F30.vb | E7.a4 |
-| F31 | Test | contract | E6 | C30 | F31.vb, F31.vc, F31.vd, S2.r3e | C30.e1, C30.u1 |
-| F32 | Demonstration | element | E6 | - | F32.v, F32.vb | E6.b7 |
-| F33 | Test | element | E4 | - | E4.b3, F33.v, F33.vb, UC5.f1 | - |
-| F34 | Test | element | E4 | - | C28.u2, E4.b1, F34.v, F34.vb | C16.u1 |
-| F35 | Test | contract | E2 | C04 | C04.e5, C04.u1, C04.u2, C04.u3, F35.v, F35.vb, F35.vc, F35.vd | - |
-| F36 | Test | contract | E2 | C33 | C04.u3, C33.u3, C33.u4, E2.b11, S3.1.r2, S3.1.r3 | - |
-| F37 | Test, Demonstration | contract | E2 | C34, C35 | C34.u1, E2.b12, S3.2.r1, S3.2.r1b, S3.2.r2, S3.2.r3, S3.2.r4, S3.2.r4b, S3.2.r5, UC11.f1, UC11.f2, UC11.v2 | C34.e1, C34.e2, C34.u2, C34.u3, C35.u1 |
-| F38 | Test | contract | E6 | C05, C17, C41 | F38.v, F38.vb | E10.b8, E6.b13 |
-| F39 | Test | contract | E7 | C05, C41 | F39.v, F39.vb | E10.b4 |
-| F40 | Test | system | E10, E2, E6, E7, E8 | C01, C05, C19, C25, C32, C44 | F40.vb, F40.vc, F40.vd, S1.r4 | - |
-| IF1 | Demonstration | system | E1 | C23 | S1.r2, S1.r2b, S2.r2c | C23.e1, C23.u1 |
-| IF2 | Demonstration | system | E1 | C22, C44 | F40.vb, IF2.vb, S1.r2 | C22.u1, E1.a1 |
+| F14 | Test | contract | E2, E6 | C13 | S4.r1b, S4.r1c, S4.r2b | - |
+| F15 | Test | contract | E8 | C04, C32 | F15.v, F15.vb, F15.vc, F15.vd, F15.ve, F15.vf, F15.vg, F15.vh, S5.r1, S5.r3, S5.r3b | - |
+| F16 | Test | system | E8 | C32 | F16.vb, S5.r1b, S5.r1c, S5.r2, S5.r3, S5.r3b | - |
+| F17 | Demonstration | contract | E1 | C21 | F17.vb, F40.vb, S6.r1, S6.r1b, S6.r1c, UC8.f1, UC8.f1b | - |
+| F18 | Inspection | contract | E1, E2 | C02, C21 | - | - |
+| F19 | Test | contract | E2 | C24 | F19.v, S3.r3c | - |
+| F21 | Test | system | E9 | - | F21.vb, S7.r1, S7.r1b | - |
+| F22 | Test | contract | E9 | C31 | F22.vb, F22.vc, F22.vd, F22.ve, S7.r2, S7.r2b, S7.r2c, UC9.f1 | - |
+| F23 | Demonstration | element | E9 | - | S7.r2b | - |
+| F24 | Test | element | E9 | - | S7.r3, S7.r3b, S7.r3c | - |
+| F25 | Demonstration | element | E9 | - | F15.vh, F25.vb, S7.r4, S7.r4b | - |
+| F26 | Test | contract | E8 | C18 | C18.e2, F26.vb, F26.vc, F26.vd, S2.r3c, S2.r3d | - |
+| F27 | Test | contract | E7 | C05 | F27.v, F27.vb, F27.vc | - |
+| F28 | Test | contract | E6 | C04, C29 | F28.vb, F28.vc, S3.r5, S7.r3b, S7.r3c | - |
+| F29 | Test | contract | E7 | C19 | F29.v, F29.vb, F29.vc, F29.vd | - |
+| F30 | Test | contract | E7 | C04 | F30.v, F30.vb | - |
+| F31 | Test | contract | E6 | C30 | F31.vb, F31.vc, F31.vd, S2.r3e | - |
+| F32 | Demonstration | element | E6 | - | F32.v, F32.vb | - |
+| F33 | Test | element | E4 | - | F33.v, F33.vb, UC5.f1 | - |
+| F34 | Test | element | E4 | - | F34.v, F34.vb | - |
+| F35 | Test | contract | E2 | C04 | F35.v, F35.vb, F35.vc, F35.vd | - |
+| F36 | Test | contract | E2 | C33 | S3.1.r2, S3.1.r3 | - |
+| F37 | Test, Demonstration | contract | E2 | C34, C35 | S3.2.r1, S3.2.r1b, S3.2.r2, S3.2.r3, S3.2.r4, S3.2.r4b, S3.2.r5, UC11.f1, UC11.f2, UC11.v2 | - |
+| F38 | Test | contract | E6 | C05, C17, C41 | F38.v, F38.vb | - |
+| F39 | Test | contract | E7 | C05, C41 | F39.v, F39.vb | - |
+| F40 | Test | system | E10, E2, E6, E7, E8 | C01, C05, C19, C25, C32, C44 | F40.vb, F40.vc, F40.vd, F40.ve, F40.vf, S1.r4, S1.r4b, S1.r4c | - |
+| IF1 | Demonstration | system | E1 | C23 | S1.r2, S1.r2b, S2.r2c | - |
+| IF2 | Demonstration | system | E1 | C22, C44 | F40.vb, IF2.vb, S1.r2 | - |
 | IF3 | Test, Inspection | element | E4 | - | S8.r1, S8.r1b | - |
-| Q1 | Analysis | system | E2, E3, E4, E6, E7, E9 | - | - | C31.u4 |
-| Q2 | Test | system | E1, E2, E3, E6, E7, E8 | - | Q2.v, Q2.vb, Q2.vc | E8.b4 |
-| Q3 | Test | contract | E2, E6 | C13 | C02.e2, C14.e1, E6.b2, E6.b3, E8.b7, Q3.vb, S4.r1, S4.r1b, S4.r1c | - |
-| Q4 | Demonstration | system | E1 | C21 | Q4.vb, S1.r2 | C21.u1 |
-| Q5 | Test | contract | E4, E6 | C43 | C05.e1, C21.e2, C28.u1, C39.u2, C41.u2, C43.a1, C43.u2, C43.u3, C43.u4, C43.u5, C43.u6, E2.b16, Q5.vb, S3.1.r4b, UC1.f1, UC1.f1b, UC2.f1, UC5.f1, UC8.f1 | C43.e1, C43.u7 |
+| Q1 | Analysis | system | E2, E3, E4, E6, E7, E9 | - | - | - |
+| Q2 | Test | system | E1, E2, E3, E6, E7, E8 | - | Q2.v, Q2.vb, Q2.vc | - |
+| Q3 | Test | contract | E2, E6 | C13 | Q3.vb, S4.r1, S4.r1b, S4.r1c | - |
+| Q4 | Demonstration | system | E1 | C21 | Q4.vb, S1.r2 | - |
+| Q5 | Test | contract | E4, E6 | C43 | Q5.vb, S3.1.r4b, UC1.f1, UC1.f1b, UC1.f1c, UC2.f1, UC5.f1, UC8.f1, UC8.f1b | - |
 | Q6 | Test | system | gap: E1 Installer | - | Q6.v, Q6.vb | - |
-| Q7 | Inspection | contract | E1 | C22 | - | C21.e1, C22.e1 |
+| Q7 | Inspection | contract | E1 | C22 | - | - |
 | Q8 | Inspection | contract | E1, E9 | - | - | - |
-| Q9 | Test | contract | E8 | C04, C32 | C04.u4, C17.u3, C32.u1, E2.b10, E8.b10, E8.b9, Q9.v, S5.r1, S5.r1c | E8.b4 |
-| Q10 | Inspection | system | E2, E6, E9 | C04 | E6.b12 | - |
-| Q11 | Test | element | E7 | - | Q11.v | E7.a2 |
-| Q12 | Demonstration | contract | E1 | C44 | F40.vb, Q2.v, S1.r2 | C21.u1 |
+| Q9 | Test | contract | E8 | C04, C32 | C32.u1, Q9.v, S5.r1, S5.r1c, S5.r3b | - |
+| Q10 | Inspection | system | E2, E6, E9 | C04 | - | - |
+| Q11 | Test | element | E7 | - | Q11.v | - |
+| Q12 | Demonstration | contract | E1 | C44 | F40.vb, Q2.v, S1.r2 | - |
 | Q13 | Analysis | contract | E1, E3 | C23 | - | - |
-| Q14 | Inspection | system | E4, E6, E9 | C06 | C06.e2, C06.u1, S7.r1b | - |
-| Q15 | Test | system | E1, E4, E5 | - | C20.u1, Q15.v | C21.u5 |
-| Q16 | Test, Inspection | contract | E1, E6 | C36 | E6.b1, Q16.v | C39.u4 |
-| Q17 | Test | contract | E1, E4 | C21 | E4.b4, F10.vf, Q17.vb, Q17.vc, S6.r1, S6.r1b | C21.u3, C21.u4 |
+| Q14 | Inspection | system | E4, E6, E9 | C06 | S7.r1b | - |
+| Q15 | Test | system | E1, E4, E5 | - | Q15.v, Q15.vb | - |
+| Q16 | Test, Inspection | contract | E1, E6 | C36 | Q16.v | - |
+| Q17 | Test | contract | E1, E4 | C21 | F10.vf, Q17.vb, Q17.vc, Q17.vd, Q17.ve, S6.r1, S6.r1b | - |
 
 ## Wave 0: assumptions and dependencies a design or contract names
 
