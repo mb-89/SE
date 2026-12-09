@@ -63,5 +63,68 @@
   "status": "ready",
   "note": "The OS door's fake fails the removal of vale (CR-13 #6, #8).",
   "wave": 5
+ },
+ {
+  "id": "UC8.f1b",
+  "source": "UC8.f1",
+  "text": "something cannot be removed: SE says what, and how to remove it by hand.",
+  "serves": [
+   "UC8.f1",
+   "C21.e4",
+   "C44.u8",
+   "F17.v",
+   "Q5.v"
+  ],
+  "claims": [
+   "UC8.f1: the rest is removed: only vale stays"
+  ],
+  "level": "system",
+  "reqs": [
+   "Q5",
+   "F17"
+  ],
+  "needs": [
+   "E1",
+   "E10"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "os": {
+     "name": "linux",
+     "fail": [
+      "remove vale"
+     ]
+    }
+   },
+   {
+    "fake": "claude"
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "cmd": "RUNME setup install"
+    },
+    {
+     "cmd": "RUNME setup remove --all"
+    },
+    {
+     "cmd": "RUNME setup list"
+    }
+   ]
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "vale"
+   ],
+   "stdout_not_contains": [
+    "lefthook",
+    "se 7"
+   ]
+  },
+  "status": "ready",
+  "note": "After the failed removal the list names vale and nothing else of SE (lookback-1 #16, lookback-2 B6)."
  }
 ]

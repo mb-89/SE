@@ -38,7 +38,8 @@ type memory struct {
 	osFail      []string
 	osInstalled map[string]any
 	osManager   string
-	osTakes     map[string]any // the fake seconds each package operation takes on the fake clock ("install vale": 130)
+	osTakes     map[string]any    // the fake seconds each package operation takes on the fake clock ("install vale": 130)
+	osFailOut   map[string]string // the output of each failing package operation ("install vale": "E: ...")
 	releases    map[string]any
 	// home holds the files a case writes in the scratch home ({home}, such as the harness settings): kept for
 	// the harness fake, which reads none yet
@@ -141,7 +142,7 @@ func (m *memory) setup(c *Case, step string, v any) error {
 	case "os":
 		m.os, m.osFail = osStep(v)
 		m.osInstalled, m.osManager = osMachine(v)
-		m.osTakes = osTakes(v)
+		m.osTakes, m.osFailOut = osTakes(v), osFailOutput(v)
 	case "releases":
 		m.releases, _ = v.(map[string]any)
 	default:
@@ -315,10 +316,11 @@ func (m *memory) state() *state {
 		if err != nil || len(l) == 0 {
 			return ref{}, false
 		}
-		r := ref{id: l[0].ID, msg: l[0].Message, ids: map[string]bool{}, tree: map[string]bool{}}
+		r := ref{id: l[0].ID, msg: l[0].Message, ids: map[string]bool{}, tree: map[string]string{}}
 		fs, _ := m.git.Files(l[0].ID)
 		for _, p := range fs {
-			r.tree[p] = true
+			b, _ := m.git.Show(l[0].ID, p)
+			r.tree[p] = string(b)
 		}
 		var b strings.Builder
 		for _, c := range l {

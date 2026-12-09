@@ -12,17 +12,22 @@ import (
 type Real struct{}
 
 // Fake is the OS door a test names (C44 use 8): an operating system (linux or windows) with its separator, line
-// ending, shell and package manager, and a table of taught programs. It can be told that a package operation fails,
-// which packages are on the machine with their versions, and that the machine has no package manager.
+// ending, shell and package manager, and a table of taught programs. It can be told that a package operation fails
+// (and what it then prints), which packages are on the machine with their versions, that the machine has no package
+// manager, and how long a package operation takes on the fake clock.
 type Fake struct {
 	OS        string            // "linux" or "windows"
 	Fail      []string          // package operations that fail: "install vale", "remove vale"
 	Installed map[string]string // packages on the machine already, with their versions
 	NoManager bool              // the machine has no package manager
+	Takes     map[string]int    // the seconds a package operation takes on the fake clock: "install vale": 130 (C40, C43.u8)
+	FailOut   map[string]string // the output a failing package operation gives: "install vale": "E: ..." (C21.e3)
 }
 
 // NewFake gives the fake of the operating system name.
-func NewFake(name string) *Fake { return &Fake{OS: name, Installed: map[string]string{}} }
+func NewFake(name string) *Fake {
+	return &Fake{OS: name, Installed: map[string]string{}, Takes: map[string]int{}, FailOut: map[string]string{}}
+}
 
 func stub(op string) error { return fmt.Errorf("os.%s: %w", op, sio.ErrNotImplemented) }
 

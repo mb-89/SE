@@ -55,7 +55,8 @@
   "want": {
    "exit": 0,
    "stdout_contains": [
-    "retro "
+    "retro ",
+    "proposal: go vet ./... -> go build ./... -> git status"
    ],
    "stderr_contains": [
     "se: warning: ",
@@ -63,7 +64,7 @@
    ]
   },
   "status": "ready",
-  "note": "The transcript of chat c2 cannot be read; the retro names it and works from c1. Assumes the unreadable log is a warning in the C43 form (the command works). The text is not fixed: the case checks that the warning names c2.",
+  "note": "The transcript of chat c2 cannot be read; the retro names it and works from c1. Assumes the unreadable log is a warning in the C43 form (the command works). The text is not fixed: the case checks that the warning names c2. The proposal comes only from c1, so c1 was read (lookback-1 #19).",
   "claims": [
    "UC9.f1: a log is missing or unreadable: the retro says which, and works from the rest",
    "F22.v: the retro works from the agents' logs it can read"

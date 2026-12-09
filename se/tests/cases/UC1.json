@@ -53,7 +53,8 @@
   ],
   "claims": [
    "UC1.f1: a dependency fails to install: SE says which, and how to fix it",
-   "Q5.v: the failure names its cause and a remedy"
+   "Q5.v: the failure names its cause and a remedy",
+   "UC1.f1: the install stops: no session starts (the harness is not called), and the failure names the package manager's first meaningful line (C21.e3)"
   ],
   "level": "system",
   "reqs": [
@@ -69,9 +70,9 @@
    {
     "os": {
      "name": "linux",
-     "fail": [
-      "install vale"
-     ]
+     "fail": {
+      "install vale": "\nE: Unable to locate package vale\nE: something else\n"
+     }
     }
    },
    {
@@ -84,12 +85,62 @@
   "want": {
    "exit": 1,
    "stderr_contains": [
-    "could not install vale"
+    "could not install vale: E: Unable to locate package vale"
    ],
-   "remedy": "RUNME setup install"
+   "remedy": "RUNME setup install",
+   "files": {
+    ".fake/claude.log": null
+   }
   },
   "status": "ready",
-  "note": "The OS door's fake fails the install of vale (CR-13 #6, #7).",
+  "note": "The OS door's fake fails the install of vale with the output given (CR-13 #6, #7); its first meaningful line is the second line (C43, C44.e2). No session starts (lookback-1 #15, lookback-2 M5).",
   "wave": 5
+ },
+ {
+  "id": "UC1.f1c",
+  "source": "UC1.f1",
+  "text": "a dependency fails to install, or no supported agent is found: SE says which, and how to fix it.",
+  "serves": [
+   "UC1.f1",
+   "C21.e2",
+   "Q5.v"
+  ],
+  "claims": [
+   "UC1.f1: with no supported agent found, nothing is installed"
+  ],
+  "level": "system",
+  "reqs": [
+   "Q5",
+   "F1"
+  ],
+  "needs": [
+   "E1",
+   "E10"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "os": "linux"
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "cmd": "RUNME setup install",
+     "exit": 2
+    },
+    {
+     "cmd": "RUNME setup list"
+    }
+   ]
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "no SE component installed"
+   ]
+  },
+  "status": "ready",
+  "note": "The refusal itself is UC1.f1; the list after it is empty (C21.u3; lookback-1 #14)."
  }
 ]

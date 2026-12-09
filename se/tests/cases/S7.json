@@ -264,12 +264,73 @@
     "most time:",
     "repeated sequence",
     "1 tool proposal",
+    "proposal: go vet ./... -> go build ./... -> git status (3 times)",
     "[y/N]"
    ]
   },
   "status": "ready",
-  "note": "The transcript repeats one sequence of 3 calls 3 times (C31.u1 fixture).",
+  "note": "The transcript repeats one sequence of 3 calls 3 times (C31.u1 fixture). The proposal names its sequence and its count (C31.u1, CR-13 #505; lookback-1 #18).",
   "wave": 5
+ },
+ {
+  "id": "S7.r2c",
+  "source": "S7.r2",
+  "text": "you: Read the retro, which comes after a set number of pushes to the dev branch | SE: Shows where the time went and what repeated, and proposes tools for the costliest steps",
+  "serves": [
+   "S7.r2",
+   "UC9.main",
+   "E9.b6",
+   "C31.u1",
+   "F22.v"
+  ],
+  "claims": [
+   "S7.r2: before the set number of pushes, no retro is due: 1 push of 2"
+  ],
+  "level": "system",
+  "reqs": [
+   "F22"
+  ],
+  "needs": [
+   "E2",
+   "E9"
+  ],
+  "kind": "hook",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "se.toml",
+     "text": "format = \"settings/1\"\n\n[learn]\nretro_every = 2\n"
+    }
+   },
+   {
+    "commit": "settings: learn.retro_every = 2"
+   },
+   {
+    "commit": "Push to dev 1\n\nSE-Push-Dev: 1"
+   }
+  ],
+  "run": {
+   "hook": "SessionStart",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "SessionStart",
+    "source": "startup"
+   }
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "kickoff"
+   ],
+   "stdout_not_contains": [
+    "retro due"
+   ]
+  },
+  "status": "ready",
+  "note": "learn.retro_every = 2 and one push to dev (lookback-1 #11). \"kickoff\" shows that the session start answered."
  },
  {
   "id": "S7.r3",
@@ -355,7 +416,8 @@
    "C28.u6",
    "F8.v",
    "F24.v",
-   "F28.v"
+   "F28.v",
+   "UC2.main"
   ],
   "claims": [
    "S7.r3: once built, the step runs through the tool from then on: the hand command gets a warning that names the tool",
@@ -408,6 +470,73 @@
   "status": "ready",
   "note": "The tool is a project component (E4.b5) that states the command it replaces (C28.u6, CR-13 #17); step.vet-build.manual is at its default, warn.",
   "wave": 5
+ },
+ {
+  "id": "S7.r3c",
+  "source": "S7.r3",
+  "text": "you: Accept a proposal | SE: Builds the tool and runs that step through it from then on",
+  "serves": [
+   "S7.r3",
+   "C28.u6",
+   "F28.v"
+  ],
+  "claims": [
+   "S7.r3: with step.vet-build.manual = refuse, the hand command is refused, naming the tool (C28.u6)"
+  ],
+  "level": "system",
+  "reqs": [
+   "F24",
+   "F28"
+  ],
+  "needs": [
+   "E4",
+   "E6"
+  ],
+  "kind": "hook",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "se.toml",
+     "text": "format = \"settings/1\"\n\n[step.vet-build]\nmanual = \"refuse\"\n"
+    }
+   },
+   {
+    "file": {
+     "path": "registry/vet-build.toml",
+     "text": "format = \"component/1\"\nname = \"vet-build\"\nkind = \"tool\"\ngroup = \"project\"\nhelp = \"vet and build the code\"\ninputs = []\noutputs = []\nneeds = [\"go\"]\nreplaces = [\"go vet ./...\"]\n"
+    }
+   },
+   {
+    "commit": "tool: vet-build"
+   }
+  ],
+  "run": {
+   "hook": "PreToolUse",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Bash",
+    "tool_input": {
+     "command": "go vet ./..."
+    },
+    "tool_use_id": "toolu_test"
+   }
+  },
+  "want": {
+   "exit": 2,
+   "stderr_contains": [
+    "se vet-build"
+   ],
+   "remedy": "se vet-build",
+   "unchanged": [
+    ".se"
+   ]
+  },
+  "status": "ready",
+  "note": "The refuse setting of the tool's manual step (C28.u6; lookback-3 #10)."
  },
  {
   "id": "S7.r4",
@@ -488,5 +617,82 @@
   "status": "ready",
   "note": "One retro per push to dev; the third push makes the third retro (F25).",
   "wave": 5
+ },
+ {
+  "id": "S7.r4b",
+  "source": "S7.r4",
+  "text": "you: Read the overhaul, which comes after a set number of retros | SE: Proposes guidance, tools or guardrails to switch off",
+  "serves": [
+   "S7.r4",
+   "UC9.v1",
+   "E9.b5",
+   "F25.v",
+   "C18.u3"
+  ],
+  "claims": [
+   "S7.r4: only every third retro is an overhaul: the second retro has no overhaul"
+  ],
+  "level": "system",
+  "reqs": [
+   "F25"
+  ],
+  "needs": [
+   "E9"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "se.toml",
+     "text": "format = \"settings/1\"\n\n[learn]\nretro_every = 1\n"
+    }
+   },
+   {
+    "commit": "settings: learn.retro_every = 1"
+   },
+   {
+    "commit": "Push to dev 1\n\nSE-Push-Dev: 1"
+   },
+   {
+    "commit": "Push to dev 2\n\nSE-Push-Dev: 2"
+   },
+   {
+    "fake": "claude"
+   },
+   {
+    "transcript": {
+     "chat": "c1",
+     "lines": [
+      "{\"type\":\"assistant\",\"sessionId\":\"c1\",\"timestamp\":\"2026-12-08T10:01:00Z\",\"version\":\"2.1.339\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"tool_use\",\"id\":\"toolu_01\",\"name\":\"Bash\",\"input\":{\"command\":\"go vet ./...\"}}]}}",
+      "{\"type\":\"assistant\",\"sessionId\":\"c1\",\"timestamp\":\"2026-12-08T10:02:00Z\",\"version\":\"2.1.339\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"tool_use\",\"id\":\"toolu_02\",\"name\":\"Bash\",\"input\":{\"command\":\"go build ./...\"}}]}}",
+      "{\"type\":\"assistant\",\"sessionId\":\"c1\",\"timestamp\":\"2026-12-08T10:03:00Z\",\"version\":\"2.1.339\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"tool_use\",\"id\":\"toolu_03\",\"name\":\"Bash\",\"input\":{\"command\":\"git status\"}}]}}",
+      "{\"type\":\"assistant\",\"sessionId\":\"c1\",\"timestamp\":\"2026-12-08T10:04:00Z\",\"version\":\"2.1.339\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"tool_use\",\"id\":\"toolu_04\",\"name\":\"Bash\",\"input\":{\"command\":\"go vet ./...\"}}]}}",
+      "{\"type\":\"assistant\",\"sessionId\":\"c1\",\"timestamp\":\"2026-12-08T10:05:00Z\",\"version\":\"2.1.339\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"tool_use\",\"id\":\"toolu_05\",\"name\":\"Bash\",\"input\":{\"command\":\"go build ./...\"}}]}}",
+      "{\"type\":\"assistant\",\"sessionId\":\"c1\",\"timestamp\":\"2026-12-08T10:06:00Z\",\"version\":\"2.1.339\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"tool_use\",\"id\":\"toolu_06\",\"name\":\"Bash\",\"input\":{\"command\":\"git status\"}}]}}",
+      "{\"type\":\"assistant\",\"sessionId\":\"c1\",\"timestamp\":\"2026-12-08T10:07:00Z\",\"version\":\"2.1.339\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"tool_use\",\"id\":\"toolu_07\",\"name\":\"Bash\",\"input\":{\"command\":\"go vet ./...\"}}]}}",
+      "{\"type\":\"assistant\",\"sessionId\":\"c1\",\"timestamp\":\"2026-12-08T10:08:00Z\",\"version\":\"2.1.339\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"tool_use\",\"id\":\"toolu_08\",\"name\":\"Bash\",\"input\":{\"command\":\"go build ./...\"}}]}}",
+      "{\"type\":\"assistant\",\"sessionId\":\"c1\",\"timestamp\":\"2026-12-08T10:09:00Z\",\"version\":\"2.1.339\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"tool_use\",\"id\":\"toolu_09\",\"name\":\"Bash\",\"input\":{\"command\":\"git status\"}}]}}"
+     ]
+    }
+   }
+  ],
+  "run": {
+   "cmd": "se retro",
+   "stdin": "n\n"
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "retro "
+   ],
+   "stdout_not_contains": [
+    "overhaul"
+   ]
+  },
+  "status": "ready",
+  "note": "One retro per push to dev; two pushes make the second retro (lookback-1 #11)."
  }
 ]
