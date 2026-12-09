@@ -4,7 +4,6 @@ import (
 	"bufio"
 	"bytes"
 	"errors"
-	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -98,10 +97,26 @@ func (r Real) Remove(pkg string) error {
 	return r.manage(m, args)
 }
 
-// Packages is not built for the real door yet.
-func (Real) Packages() (map[string]string, error) {
-	return nil, fmt.Errorf("os.packages.list: %w", sio.ErrNotImplemented)
+// probes are the packages SE uses and the line that makes each program say its version.
+func probes() map[string][]string {
+	return map[string][]string{"git": {"--version"}, "vale": {"--version"}, "lefthook": {"version"}}
 }
+
+// Packages gives the packages SE uses that are on the machine: a package is there when its program answers with a
+// version. A program that is missing, fails or names no version is not in the list.
+func (r Real) Packages() (map[string]string, error) {
+	out := map[string]string{}
+	for p, args := range probes() {
+		res, err := r.Start(p, args, nil, "")
+		if v := versionOf(res.Stdout); err == nil && res.Exit == 0 && v != "" {
+			out[p] = v
+		}
+	}
+	return out, nil
+}
+
+// versionOf gives the first version (x.y or x.y.z) in a program's output, or "".
+func versionOf(out string) string { return regexp.MustCompile(`\d+\.\d+(\.\d+)?`).FindString(out) }
 
 // manage runs a line of the package manager (apt with sudo when SE does not run as root).
 func (r Real) manage(m string, args []string) error {
