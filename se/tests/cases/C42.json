@@ -71,7 +71,7 @@
    "E2"
   ],
   "kind": "api",
-  "wave": 5,
+  "wave": 2,
   "setup": [
    {
     "se_project": {}
@@ -255,7 +255,8 @@
     "up to date"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 2
  },
  {
   "id": "C42.u5b",
@@ -336,7 +337,8 @@
     "up to date"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 2
  },
  {
   "id": "C42.e1",

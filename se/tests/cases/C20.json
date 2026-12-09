@@ -188,7 +188,8 @@
    "The result asks exactly one question.",
    "The question is about the missing input ch6/pages/E6.html."
   ],
-  "pass": "all"
+  "pass": "all",
+  "wave": 5
  },
  {
   "id": "C20.e1",
@@ -263,7 +264,7 @@
    "E10"
   ],
   "kind": "api",
-  "wave": 2,
+  "wave": 3,
   "setup": [
    {
     "se_project": {}
@@ -317,7 +318,7 @@
    "E2"
   ],
   "kind": "api",
-  "wave": 5,
+  "wave": 3,
   "setup": [
    {
     "se_project": {}

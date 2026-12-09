@@ -241,7 +241,8 @@
     "scope": "default"
    }
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 1
  },
  {
   "id": "C04.u6",
@@ -303,7 +304,8 @@
     "scope": "project"
    }
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 1
  },
  {
   "id": "C04.u6b",
@@ -364,7 +366,8 @@
     ".se"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 1
  },
  {
   "id": "C04.e1",
@@ -530,7 +533,8 @@
     ".se"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 2
  },
  {
   "id": "C04.e4",

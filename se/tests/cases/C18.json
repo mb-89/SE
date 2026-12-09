@@ -272,7 +272,8 @@
    ]
   },
   "status": "ready",
-  "note": "The overhaul after every third retro is S7.r4."
+  "note": "The overhaul after every third retro is S7.r4.",
+  "wave": 3
  },
  {
   "id": "C18.u4",
@@ -365,7 +366,8 @@
     ".se"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 3
  },
  {
   "id": "C18.e1",
@@ -596,7 +598,7 @@
    "E8"
   ],
   "kind": "cli",
-  "wave": 2,
+  "wave": 3,
   "setup": [
    {
     "se_project": {}

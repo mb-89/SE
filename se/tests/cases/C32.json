@@ -69,7 +69,8 @@
    }
   },
   "status": "ready",
-  "note": "The agent of c1 asks; des-004 is an error at its project level. The other parts of the report: S5.r1 (on release, passes, project settings off default, the question), F40.vd (tested on), C32.u1b."
+  "note": "The agent of c1 asks; des-004 is an error at its project level. The other parts of the report: S5.r1 (on release, passes, project settings off default, the question), F40.vd (tested on), C32.u1b.",
+  "wave": 3
  },
  {
   "id": "C32.u1b",
@@ -143,7 +144,8 @@
    }
   },
   "status": "ready",
-  "note": "A risk of impact 4 is high (C09.e2). The release number of the first release is C32.u3."
+  "note": "A risk of impact 4 is high (C09.e2). The release number of the first release is C32.u3.",
+  "wave": 3
  },
  {
   "id": "C32.e1",
@@ -215,7 +217,8 @@
     "origin/release": null
    }
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 3
  },
  {
   "id": "C32.e2",
@@ -281,7 +284,8 @@
    }
   },
   "status": "ready",
-  "note": "Rust has no test runner in SE. The runner that failed to start is not checked."
+  "note": "Rust has no test runner in SE. The runner that failed to start is not checked.",
+  "wave": 3
  },
  {
   "id": "C32.e3",
@@ -360,7 +364,8 @@
     ".se"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 3
  },
  {
   "id": "C32.e4",
@@ -414,6 +419,7 @@
    }
   },
   "status": "ready",
-  "note": "CR-13 #408: a failed push of the release branch is a refusal (exit 2) with the remote's first line; remedy \"se push release, once the remote takes the push\"."
+  "note": "CR-13 #408: a failed push of the release branch is a refusal (exit 2) with the remote's first line; remedy \"se push release, once the remote takes the push\".",
+  "wave": 3
  }
 ]

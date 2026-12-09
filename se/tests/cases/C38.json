@@ -24,7 +24,8 @@
    "exit": 0
   },
   "status": "ready",
-  "note": "The programs module's contract suite (se/internal/io/programs/contract_test.go): against the fake in memory and the real module in real mode."
+  "note": "The programs module's contract suite (se/internal/io/programs/contract_test.go): against the fake in memory and the real module in real mode.",
+  "wave": 2
  },
  {
   "id": "C38.u2",
@@ -51,7 +52,8 @@
    "exit": 0
   },
   "status": "ready",
-  "note": "The programs module's contract suite (se/internal/io/programs/contract_test.go): against the fake in memory and the real module in real mode."
+  "note": "The programs module's contract suite (se/internal/io/programs/contract_test.go): against the fake in memory and the real module in real mode.",
+  "wave": 2
  },
  {
   "id": "C38.u3",
@@ -79,7 +81,8 @@
    "exit": 0
   },
   "status": "ready",
-  "note": "The programs module's contract suite (se/internal/io/programs/contract_test.go): against the fake in memory and the real module in real mode."
+  "note": "The programs module's contract suite (se/internal/io/programs/contract_test.go): against the fake in memory and the real module in real mode.",
+  "wave": 2
  },
  {
   "id": "C38.u3b",
@@ -106,7 +109,8 @@
    "exit": 0
   },
   "status": "ready",
-  "note": "The programs module's contract suite (se/internal/io/programs/contract_test.go): against the fake in memory and the real module in real mode."
+  "note": "The programs module's contract suite (se/internal/io/programs/contract_test.go): against the fake in memory and the real module in real mode.",
+  "wave": 2
  },
  {
   "id": "C38.u4",
@@ -134,7 +138,8 @@
    "exit": 0
   },
   "status": "ready",
-  "note": "The programs module's contract suite (se/internal/io/programs/contract_test.go): against the fake in memory and the real module in real mode."
+  "note": "The programs module's contract suite (se/internal/io/programs/contract_test.go): against the fake in memory and the real module in real mode.",
+  "wave": 2
  },
  {
   "id": "C38.u5",
@@ -189,7 +194,8 @@
    ]
   },
   "status": "ready",
-  "note": "No setup installs Vale. doc-003 is a prose rule (C05); the project raises it to error. F10.vf checks the default (warning)."
+  "note": "No setup installs Vale. doc-003 is a prose rule (C05); the project raises it to error. F10.vf checks the default (warning).",
+  "wave": 2
  },
  {
   "id": "C38.e1",
@@ -216,7 +222,8 @@
    "exit": 0
   },
   "status": "ready",
-  "note": "In real mode the suite case skips when Vale is installed on the machine; then the case fails, and the machine is the wrong one for it."
+  "note": "In real mode the suite case skips when Vale is installed on the machine; then the case fails, and the machine is the wrong one for it.",
+  "wave": 2
  },
  {
   "id": "C38.e2",
@@ -243,6 +250,7 @@
    "exit": 0
   },
   "status": "ready",
-  "note": "The programs module's contract suite (se/internal/io/programs/contract_test.go): against the fake in memory and the real module in real mode."
+  "note": "The programs module's contract suite (se/internal/io/programs/contract_test.go): against the fake in memory and the real module in real mode.",
+  "wave": 2
  }
 ]

@@ -92,7 +92,8 @@
    ]
   },
   "status": "ready",
-  "note": "Trace data as C30 fixes it (CR-13 #13): front matter of the items, a comment line \"traces:\" in code and tests."
+  "note": "Trace data as C30 fixes it (CR-13 #13): front matter of the items, a comment line \"traces:\" in code and tests.",
+  "wave": 3
  },
  {
   "id": "C30.u2",
@@ -188,7 +189,8 @@
    ]
   },
   "status": "ready",
-  "note": "src/shared.py traces to F31 and F32: it is not in the trace of F31 either, as the chain lists only what traces through E9. F31.vd checks the same list."
+  "note": "src/shared.py traces to F31 and F32: it is not in the trace of F31 either, as the chain lists only what traces through E9. F31.vd checks the same list.",
+  "wave": 3
  },
  {
   "id": "C30.e1",
@@ -279,6 +281,7 @@
    ]
   },
   "status": "ready",
-  "note": "F32 has code (src/shared.py) but no item of a design step traces to it. The words around \"gap\" are not fixed."
+  "note": "F32 has code (src/shared.py) but no item of a design step traces to it. The words around \"gap\" are not fixed.",
+  "wave": 3
  }
 ]

@@ -45,6 +45,7 @@
     ".se/findings.json"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 5
  }
 ]

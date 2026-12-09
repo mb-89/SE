@@ -18,7 +18,7 @@
    "E4"
   ],
   "kind": "cli",
-  "wave": 2,
+  "wave": 1,
   "setup": [
    {
     "se_project": {}
@@ -155,7 +155,8 @@
     ".se"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 3
  },
  {
   "id": "C07.e1",
@@ -177,7 +178,7 @@
    "E4"
   ],
   "kind": "cli",
-  "wave": 2,
+  "wave": 3,
   "setup": [
    {
     "se_project": {}
