@@ -166,7 +166,11 @@ func Paths(x sio.IO, chat string, paths []string) (found []Finding, read int, er
 		var fs []Finding
 		ok := true
 		if isProse(p) {
-			fs, err = prose(x, chat, p)
+			if fs, err = prose(x, chat, p); err == nil {
+				var more []Finding
+				more, _, err = checkFile(x, chat, p)
+				fs = append(fs, more...)
+			}
 		} else {
 			fs, ok, err = checkFile(x, chat, p)
 		}
@@ -299,7 +303,7 @@ func toolLevel(in state.Layers, tool string) (string, bool) {
 type rule struct {
 	id    string
 	reads func(p string) bool
-	find  func(p string, b []byte) []Finding // checkFile sets Rule, Path and Severity
+	find  func(x sio.IO, p string, b []byte) []Finding // checkFile sets Rule, Path and Severity
 }
 
 // fileRules are the rules that read one file: the checks built so far.
@@ -307,6 +311,7 @@ func fileRules() []rule {
 	return []rule{
 		{id: "des-004", reads: func(p string) bool { return path.Base(p) == "contracts.json" }, find: noUsers},
 		{id: "se-002", reads: func(p string) bool { return formatOf(p) != "" }, find: noFormat},
+		{id: "doc-001", reads: func(p string) bool { return path.Ext(p) == ".md" }, find: brokenLinks},
 	}
 }
 
@@ -324,7 +329,7 @@ const FailRule = "se-006"
 // trailer names an unknown step (C42); se-006 SE failed (C43 use 4); se-007 tests did not run (C32 error 2, E7
 // reports it). A person's level replaces the reporter's severity.
 func levels() map[string]string {
-	return map[string]string{"des-004": "error", "doc-003": "warning", "tst-002": "error",
+	return map[string]string{"des-004": "error", "doc-001": "warning", "doc-003": "warning", "tst-002": "error",
 		"se-001": "warning", "se-002": "error", "se-003": "critical", "se-004": "warning", "se-005": "warning",
 		"se-006": "critical", "se-007": "warning"}
 }
@@ -350,8 +355,9 @@ func Settings() map[string]any {
 	for id, level := range levels() {
 		m["rule."+id+".on"], m["rule."+id+".level"] = true, level
 	}
+	m[releaseBranch] = "release" // E8 declares it too (land.Settings): the guard reads it
 	for _, s := range replaced() {
-		m["step."+s.ID+".manual"] = manualDefault
+		m["step."+s.ID+".manual"] = cmp.Or(s.Manual, manualDefault)
 	}
 	return m
 }
@@ -383,7 +389,7 @@ func checkFile(x sio.IO, chat, p string) (found []Finding, ok bool, err error) {
 		if !on {
 			continue
 		}
-		for _, f := range r.find(p, b) {
+		for _, f := range r.find(x, p, b) {
 			f.Rule, f.Path, f.Severity = r.id, p, severity
 			found = append(found, f)
 		}
@@ -398,7 +404,7 @@ func checkFile(x sio.IO, chat, p string) (found []Finding, ok bool, err error) {
 }
 
 // noUsers is des-004: a contract that no element uses.
-func noUsers(_ string, b []byte) []Finding {
+func noUsers(_ sio.IO, _ string, b []byte) []Finding {
 	var doc struct {
 		Contracts map[string]struct {
 			Users []string `json:"users"`
