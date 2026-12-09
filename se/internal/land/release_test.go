@@ -56,17 +56,17 @@ func TestReleaseTags(t *testing.T) {
 	}
 	_, _ = g.CommitEmpty("land work", sio.Trailers{{Key: "SE-Landing", Value: "1"}, {Key: "SE-Chat-Setting", Value: "rule.des-004.on=false"}})
 	a, out := release(x, "n\n")
-	want := "0.1.0 (first release): 1 landings; passes: all checks, release suite (no tests); project settings off default: " +
-		"rule.tst-002.level = warning (since 1 Jan, by the person: reason slow suite); chat settings: ignored, checks run " +
-		"again with project settings; landings under chat settings since the last tag: 1 (landing 1: rule.des-004.on=false); " +
-		"high risks: none. Tag? [y/N] "
+	want := "0.1.0 (first release): 1 landings\npasses: all checks, release suite (no tests)\nproject settings off default: " +
+		"rule.tst-002.level = warning (since 1 Jan, by the person: reason slow suite)\nchat settings: ignored, checks run " +
+		"again with project settings\nlandings under chat settings since the last tag: 1 (landing 1: rule.des-004.on=false)\n" +
+		"high risks: none\nTag? [y/N] "
 	if a.Kind != cli.Done || a.Result != "no tag" || out != want {
 		t.Fatalf("got %+v\n%q", a, out)
 	}
 	if tags, _ := g.Tags(); len(tags) != 0 {
 		t.Fatalf("tags %v", tags)
 	}
-	if a, _ = release(x, "y\n"); a.Result != "tagged v0.1.0; no remote: the tag stays local" {
+	if a, _ = release(x, "y\n"); a.Result != "tagged v0.1.0; not pushed: no remote" {
 		t.Fatalf("got %+v", a)
 	}
 	if a, _ = release(x, "y\n"); a.Kind != cli.Refusal || a.Note.Cause != "nothing to release: no commit since v0.1.0" {
@@ -74,7 +74,7 @@ func TestReleaseTags(t *testing.T) {
 	}
 	commit(t, tree, g, "notes/a.txt", "feat: a")
 	a, out = release(x, "y\n")
-	if !strings.HasPrefix(out, "0.2.0 (minor): 0 landings;") || a.Result != "tagged v0.2.0; no remote: the tag stays local" ||
+	if !strings.HasPrefix(out, "0.2.0 (minor): 0 landings\n") || a.Result != "tagged v0.2.0; not pushed: no remote" ||
 		len(a.Warnings) != 1 || !strings.HasPrefix(a.Warnings[0].Cause, "git-cliff did not run (not taught: git-cliff --bumped-version)") {
 		t.Fatalf("got %+v\n%q", a, out)
 	}
@@ -181,8 +181,8 @@ func TestReleaseTestsNotRun(t *testing.T) {
 		t.Fatal(err)
 	}
 	a, out = release(x, "y\n")
-	if a.Result != "tagged v0.1.0; no remote: the tag stays local" || strings.Contains(out, "release suite") ||
-		!strings.Contains(out, "passes: all checks; tests not run: rust, go;") || len(a.Warnings) != 2 {
+	if a.Result != "tagged v0.1.0; not pushed: no remote" || strings.Contains(out, "release suite") ||
+		!strings.Contains(out, "passes: all checks\ntests not run: rust, go\n") || len(a.Warnings) != 2 {
 		t.Fatalf("switched off: %+v\n%q", a, out)
 	}
 	if open, _ := checks.Open(x); len(open) != 0 {
@@ -202,7 +202,7 @@ func TestReleaseProse(t *testing.T) {
 		t.Fatalf("alert: %+v", a)
 	}
 	p.Teach("vale --output=JSON README.md", sio.Result{Stdout: "{}\n"})
-	if a, _ := release(x, "y\n"); a.Result != "tagged v0.1.0; no remote: the tag stays local" {
+	if a, _ := release(x, "y\n"); a.Result != "tagged v0.1.0; not pushed: no remote" {
 		t.Fatalf("clean: %+v", a)
 	}
 }

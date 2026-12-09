@@ -154,7 +154,7 @@ func TestLandingLineCounts(t *testing.T) {
 		t.Fatal(err)
 	}
 	a := Land(x, schema(), nil)
-	if a.Kind != cli.Done || !strings.Contains(a.Result, ": checks 0 error, 1 warning, tests 0/0 (selected), no error finding") {
+	if a.Kind != cli.Done || !strings.Contains(a.Result, ": checks 0 error, 1 warning (des-004 in ch6/contracts.json:1), 0 of 0 selected tests pass, no error finding") {
 		t.Fatalf("got %+v", a)
 	}
 }

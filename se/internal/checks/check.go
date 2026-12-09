@@ -86,8 +86,8 @@ func Check(x sio.IO, args []string) cli.Answer {
 	return cli.Result(summary(found))
 }
 
-// nearest names the files nearest to the missing path p in its folder, as the working folder reaches them, or else
-// the usage.
+// nearest names the files of its folder that are close to the missing path p, as the working folder reaches them,
+// or else the usage.
 func nearest(x sio.IO, p, usage string) string {
 	dir := path.Dir(p)
 	names, err := x.Files.List(dir)
@@ -98,7 +98,10 @@ func nearest(x sio.IO, p, usage string) string {
 	if err != nil {
 		cwd = "."
 	}
-	near := cli.Closest(path.Base(p), names)
+	near := cli.Near(path.Base(p), names)
+	if len(near) == 0 {
+		return usage
+	}
 	for i, n := range near {
 		if r, err := filepath.Rel(cwd, path.Join(dir, n)); err == nil {
 			near[i] = filepath.ToSlash(r)
@@ -226,7 +229,7 @@ func prose(x sio.IO, chat, p string) ([]Finding, error) {
 	if err != nil {
 		if severity, on := toolLevel(in, "vale"); on {
 			found = append(found, Finding{Rule: toolRule, Path: p, Severity: severity,
-				Cause: "vale did not run (" + err.Error() + ")", Remedy: valeRemedy(x, p, err)})
+				Cause: valeCause(err), Remedy: valeRemedy(x, p, err)})
 		}
 	} else {
 		ids = append(ids, served("vale")...)
@@ -244,6 +247,19 @@ func prose(x sio.IO, chat, p string) ([]Finding, error) {
 		}
 	}
 	return found, nil
+}
+
+// valeCause is the cause of a Vale that did not run: Vale's runtime error, or why it could not start, without the
+// remedy the programs module adds ("vale is not installed; run se install --repair": the finding has its remedy).
+func valeCause(err error) string {
+	if errors.As(err, new(runError)) {
+		return "Vale did not run (" + err.Error() + ")"
+	}
+	why, _, _ := strings.Cut(err.Error(), ";")
+	if rest, ok := strings.CutPrefix(why, "vale "); ok {
+		return "Vale " + rest
+	}
+	return "Vale did not run (" + why + ")"
 }
 
 // valeRemedy is the remedy of a Vale that did not run on p: Vale's runtime error is fixed in the project's Vale

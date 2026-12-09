@@ -222,7 +222,7 @@ func (st Status) Lines() []string {
 	}
 	next := "next: done (no step is ready)"
 	if st.Next != nil {
-		next = "next: " + st.Next.ID + " " + st.Next.Name
+		next = "next: " + st.Next.Label()
 	}
 	lines := append([]string{strings.Join(append(parts, next), "; ")}, st.Early...)
 	if st.Local != "" {

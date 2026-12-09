@@ -60,7 +60,8 @@ func TestRetroReadsEveryChatSinceTheLastRetro(t *testing.T) {
 	if a.Kind != cli.Done || !strings.Contains(a.Result, "\nread 2 chats, 2 transcript entries since the last retro (2026-12-01") {
 		t.Fatalf("two chats since the last retro, no chat of the caller: %+v", a)
 	}
-	if len(a.Warnings) != 1 || !strings.Contains(a.Warnings[0].Cause, "not implemented") {
+	if len(a.Warnings) != 1 || !strings.Contains(a.Warnings[0].Cause, "the retro does not do these parts yet") ||
+		a.Warnings[0].Remedy != "do the parts you need by hand" {
 		t.Errorf("the rest of the retro: %+v", a.Warnings)
 	}
 }
@@ -98,7 +99,8 @@ func TestRetroNamesCopilotLeftOut(t *testing.T) {
 	h.Exports["/tmp/otel.jsonl"] = true
 	a = Retro(x, []string{"claude", "copilot"}, cli.Term{})
 	if a.Kind != cli.Done || !slices.ContainsFunc(a.Warnings, func(n cli.Note) bool {
-		return strings.Contains(n.Cause, "Copilot chats left out") && strings.Contains(n.Cause, "not implemented")
+		return strings.Contains(n.Cause, "Copilot chats left out") && strings.Contains(n.Cause, "OpenTelemetry") &&
+			n.Remedy == "review Copilot's chats by hand"
 	}) {
 		t.Fatalf("an export: %+v", a)
 	}

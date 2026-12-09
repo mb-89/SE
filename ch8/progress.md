@@ -607,3 +607,26 @@
   183/1/7 -> 191/0/0. None lost.
 - Next worker: `python3 ch8/build.py brief w5-UC2` (and w5-UC9) crashes: a use-case item has no element (None).
   A transcript file the real module cannot open is still skipped without a word (C39 Transcripts).
+
+## fix-M (prose review 8.5, findings 46 to 59: the text that `se` shows its users)
+- Built: `se help`, `se --help` and `se -h` answer the `se --list` text (exit 0); `--help` or `-h` after a known tool
+  or step gives "usage: <line>" and what it is for (app.usage). The usage line is the part of the component's help
+  after ": se " (the list shows the part before it); no new manifest key. `se --list` starts with a usage line, pads
+  the names to one width, shows what each step writes, and marks change, install, trace, upgrade and version "(not
+  built yet)". Step labels (`state.Step.Label`): the id alone when the name is the same word ("next: kickoff");
+  6.3 is now "Design summary". The session start leaves out a handover note that only repeats the state.
+- Rewritten answers: no concept-book ids in answers or in the files se new writes (guard F28 and C04, se.toml settings,
+  bench Q1, format remedies C41, F13, E10, "(E6 Checks; Vale 3)"); config names the wrong word ("unknown option
+  --help for show"); the CLAUDE_ENV_FILE warning (harness.ErrNoEnvFile) in one clause, one remedy; the landing names
+  its warnings ("1 warning (se-001 in ch6/goals.md), 0 of 0 selected tests pass") and "not pushed: no remote", as the
+  tag does; se-001 says "Vale is not installed"; the release report is one line per part, then "Tag? [y/N]"; se check
+  names a nearest file only when it is close (`cli.Near`), else the usage; remedies with no action are gone (bench
+  names a use not built yet in its result, without a warning; retro and explain name an action).
+- Held back by ready cases (fragment kept): "(A8)" in the --no-verify refusal (C18.e3, C29.u2, C43.u6); 6.1 stays
+  "Interfaces" (C42.u4); the landing keeps " on main: checks 0 error" and "no error finding" (C18.u1); explain keeps
+  "explain works from the next step on", now in the cause (C27.e1); the Copilot warning keeps "OpenTelemetry" on
+  stderr (E9.b7). Finding 52: C43 fixes "; remedy: " in a warning, so a warning keeps a remedy that names an action.
+- Counts (pass/not built/fail): memory 188/0/0 (3 real-only skipped) -> 188/0/0; real 191/0/0 -> 191/0/0. Same ids.
+- Next worker: a hook answer with a warning prints it twice on stderr, and the harness's copy has no line end
+  ("...; remedy: start the chat againse: warning: ...", cli.Answer.Hook). An unknown option of a known command still
+  answers "not implemented" in land, findings, bench --agent (only --help gives the usage).

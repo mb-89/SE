@@ -109,7 +109,7 @@ func missing(f sio.Files, starters []Starter) ([]string, error) {
 		if text != "" && !strings.HasSuffix(text, "\n") {
 			text += "\n"
 		}
-		text += "# machine-local files of SE (C41)\n" + strings.Join(lack, "\n") + "\n"
+		text += "# files SE keeps on this machine only; do not commit them\n" + strings.Join(lack, "\n") + "\n"
 		if err := f.Write(".gitignore", []byte(text), owner); err != nil {
 			return nil, err
 		}

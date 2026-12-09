@@ -55,8 +55,13 @@ func Handover(x sio.IO) cli.Answer {
 	return a
 }
 
-// handoverText gives the note: its format line, the open step, what was done and what is next.
+// handoverText gives the note: its format line, then its body.
 func handoverText(st Status) string {
+	return "---\nformat: " + handoverFormat + "\n---\n\n" + handoverBody(st) + "\n"
+}
+
+// handoverBody gives the open step, what was done and what is next.
+func handoverBody(st Status) string {
 	open := "none"
 	if len(st.Open) > 0 {
 		var parts []string
@@ -71,9 +76,9 @@ func handoverText(st Status) string {
 	}
 	next := "done (no step is ready)"
 	if st.Next != nil {
-		next = st.Next.ID + " " + st.Next.Name
+		next = st.Next.Label()
 	}
-	return "---\nformat: " + handoverFormat + "\n---\n\nOpen step: " + open + ".\nDone: " + done + ".\nNext: " + next + ".\n"
+	return "Open step: " + open + ".\nDone: " + done + ".\nNext: " + next + "."
 }
 
 // LastHandover gives the text of the last handover note without its front matter (F6: a session start reads it),

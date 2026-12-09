@@ -16,6 +16,16 @@ func Closest(name string, names []string) []string {
 	return out
 }
 
+// Near gives the closest names (Closest) only when they are close: at most a quarter of the letters of name
+// differ, and at least one may. Else none: a far name is no help to the user.
+func Near(name string, names []string) []string {
+	near := Closest(name, names)
+	if len(near) == 0 || distance(name, near[0]) > max(1, len([]rune(name))/4) {
+		return nil
+	}
+	return near
+}
+
 // distance is the optimal string alignment distance of a and b.
 func distance(a, b string) int {
 	x, y := []rune(a), []rune(b)

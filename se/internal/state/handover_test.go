@@ -26,7 +26,7 @@ func TestClearWritesAndCommitsTheHandover(t *testing.T) {
 		t.Fatalf("clear: %+v", a)
 	}
 	b, _ := tree.Read(handoverPath)
-	want := "---\nformat: handover/1\n---\n\nOpen step: kickoff (changed: ch6/goals.md).\nDone: none.\nNext: kickoff Kickoff.\n"
+	want := "---\nformat: handover/1\n---\n\nOpen step: kickoff (changed: ch6/goals.md).\nDone: none.\nNext: kickoff.\n"
 	if string(b) != want {
 		t.Fatalf("note %q", b)
 	}
@@ -72,6 +72,20 @@ func TestStartPassesTheHandoverOn(t *testing.T) {
 		return strings.Contains(n.Cause, "cannot read the last handover") && strings.Contains(n.Cause, "no format line")
 	}) {
 		t.Fatalf("no format line: %+v", a)
+	}
+}
+
+// Finding 54 of the prose review: a note that says only what the state line says is left out of the session start.
+func TestStartLeavesOutAHandoverThatRepeatsTheState(t *testing.T) {
+	x, tree, _ := project(t, "work")
+	st, err := ReadStatus(x)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = tree.Seed(handoverPath, []byte(handoverText(st)))
+	a := Start(x, schema, sio.Event{Chat: "c1", Dialect: "claude"})
+	if a.Kind != cli.Done || strings.Contains(a.Result, "last handover") || !strings.Contains(a.Result, "next: kickoff") {
+		t.Fatalf("%+v", a)
 	}
 }
 

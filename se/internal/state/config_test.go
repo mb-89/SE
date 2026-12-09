@@ -110,7 +110,7 @@ func TestStartSaysModeAndState(t *testing.T) {
 	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\n"))
 	x.Env = map[string]string{"CLAUDE_ENV_FILE": "/harness/env/c1.sh"}
 	a := Start(x, schema, sio.Event{Chat: "c1", Dialect: "claude"})
-	if a.Kind != cli.Done || a.Result != "mode: SE\nno steps done; next: kickoff Kickoff" || len(a.Warnings) > 0 {
+	if a.Kind != cli.Done || a.Result != "mode: SE\nno steps done; next: kickoff" || len(a.Warnings) > 0 {
 		t.Fatalf("got %+v", a)
 	}
 }
@@ -311,5 +311,29 @@ func TestSettingsAreTOML(t *testing.T) {
 	if a := Config(x, schema, []string{"set", "learn.retro_every", "12", "--project", "--reason", "r"}); a.Kind != cli.Refusal ||
 		!strings.Contains(a.Note.Cause, "se.toml is no TOML 1.0") || a.Note.Remedy != "fix se.toml, or undo the change" {
 		t.Fatalf("set: %+v", a)
+	}
+}
+
+// Findings 48 and 53 of the prose review: a refusal names the word that is wrong; the warning of a session start
+// with no env file says it once, with one remedy.
+func TestConfigNamesTheWrongWord(t *testing.T) {
+	x, _, _ := project(t, "work")
+	for _, c := range []struct {
+		args          []string
+		cause, remedy string
+	}{
+		{[]string{"show", "--help"}, "unknown option --help for show", "show, with nothing after it"},
+		{[]string{"show", "all"}, "unknown word all after show", "show, with nothing after it"},
+		{[]string{"list"}, "unknown verb list", "show, set <key> <value> or reset <key>"},
+		{nil, "no verb", "show, set <key> <value> or reset <key>"},
+	} {
+		if a := Config(x, schema, c.args); a.Kind != cli.Refusal || a.Note != (cli.Note{Cause: c.cause, Remedy: c.remedy}) {
+			t.Errorf("%v: %+v", c.args, a)
+		}
+	}
+	x.Env = map[string]string{}
+	a := Start(x, schema, sio.Event{Chat: "c1", Dialect: "claude"})
+	if len(a.Warnings) != 1 || a.Warnings[0] != (cli.Note{Cause: "CLAUDE_ENV_FILE is not set, so SE counts the agent's shell calls as the person's", Remedy: "start the chat again"}) {
+		t.Errorf("no env file: %+v", a.Warnings)
 	}
 }

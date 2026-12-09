@@ -110,7 +110,7 @@ func Release(x sio.IO, schema state.Schema, args []string, t cli.Term) cli.Answe
 	if note != nil {
 		a = a.Warn(note.Cause, note.Remedy)
 	}
-	if !t.Confirm(strings.Join(items, "; ") + ". Tag?") {
+	if !t.Confirm(strings.Join(items, "\n") + "\nTag?") {
 		a.Result = "no tag"
 		return a
 	}
@@ -120,7 +120,7 @@ func Release(x sio.IO, schema state.Schema, args []string, t cli.Term) cli.Answe
 	}
 	a.Result = "tagged " + name
 	if remote == "" {
-		a.Result += "; no remote: the tag stays local"
+		a.Result += "; not pushed: no remote"
 	} else if err := x.Git.Push(remote, name); err != nil {
 		a = a.Warn("tagged "+name+"; not pushed: "+git.Line(err), "fix what the remote names, then git push "+remote+" "+name)
 	}
@@ -158,11 +158,7 @@ func stopped(err error, what string) cli.Answer {
 func findingsCause(fs []checks.Finding) string {
 	var each []string
 	for _, f := range fs {
-		at := f.Path
-		if f.Line > 0 {
-			at += ":" + strconv.Itoa(f.Line)
-		}
-		s := f.Rule + " " + f.Severity + " in " + at
+		s := f.Rule + " " + f.Severity + " in " + at(f)
 		if f.Cause != "" {
 			s += " (" + f.Cause + ")"
 		}

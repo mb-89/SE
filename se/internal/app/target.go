@@ -25,7 +25,7 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string) cli.Answe
 		return cli.Fail("cannot read the state ("+err.Error()+")", "se state, then se "+s.ID)
 	}
 	if st.UpToDate(s, hash) {
-		return cli.Result(s.ID + " " + s.Name + ": up to date (inputs unchanged since its checkpoint)")
+		return cli.Result(s.Label() + ": up to date (inputs unchanged since its checkpoint)")
 	}
 	from := "no inputs"
 	if len(paths) > 0 {
@@ -34,6 +34,6 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string) cli.Answe
 	if waiting := st.Waiting(s); len(waiting) > 0 {
 		from += "; not done: " + strings.Join(waiting, ", ")
 	}
-	return cli.Result(s.ID + " " + s.Name + ": run (" + from + "): write " + strings.Join(s.Owns, ", ") +
+	return cli.Result(s.Label() + ": run (" + from + "): write " + strings.Join(s.Owns, ", ") +
 		", then se checkpoint --step " + s.ID)
 }

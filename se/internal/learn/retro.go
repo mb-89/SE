@@ -151,14 +151,14 @@ func Retro(x sio.IO, harnesses []string, t cli.Term) cli.Answer {
 		a = a.Warn(w.Cause, w.Remedy)
 	}
 	if slices.Contains(harnesses, "copilot") { // C31: every chat of the project; say which are left out
-		why, remedy := "not implemented: reading Copilot's OpenTelemetry export", "none yet"
+		why, remedy := "SE does not read Copilot's OpenTelemetry export yet", "review Copilot's chats by hand"
 		if noExport != nil {
 			why, remedy = noExport.Error(), "turn on Copilot's session log, then se retro"
 		}
 		a = a.Warn("Copilot chats left out ("+why+")", remedy)
 	}
-	return a.Warn("not implemented: rules to switch off, cleanup of worktrees and branches, RAID conditions, debts, overhaul, proposal files and the report in "+retrosDir,
-		"none yet; the retro stays due until it writes its report")
+	return a.Warn("the retro does not do these parts yet: rules to switch off, cleanup of worktrees and branches, RAID conditions, debts, overhaul, proposal files and the report in "+retrosDir+"; so the retro stays due",
+		"do the parts you need by hand")
 }
 
 // count gives "1 tool proposal" or "3 tool proposals".

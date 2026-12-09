@@ -138,6 +138,12 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int
 		}
 		return report(y, failed(a, "se "+strings.Join(args[:min(2, len(args))], " "))).Hook(y.Harness, kind, cmd, stdout, stderr)
 	}
+	if help(args[0], false) { // help: the list, or with a command its usage
+		args = append(args[1:min(2, len(args))], "--help")
+		if len(args) == 1 {
+			args = []string{"--list"}
+		}
+	}
 	all, corrected := tools(x), ""
 	run := commands()[args[0]]
 	if args[0] == "--list" {
@@ -163,6 +169,9 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int
 			s := model[i] // a step target (C42)
 			run = func(x sio.IO, args []string, _ cli.Term) cli.Answer { return target(x, s, model, args) }
 		}
+	}
+	if args[0] != "--list" && slices.ContainsFunc(args[1:], func(a string) bool { return help(a, true) }) {
+		run = func(x sio.IO, _ []string, _ cli.Term) cli.Answer { return usage(x, args[0]) }
 	}
 	if run == nil { // a tool not built yet, or a project component with no code in se
 		return cli.Stub().Write(cmd, stdout, stderr)
@@ -233,9 +242,28 @@ func tools(x sio.IO) []string {
 	return names
 }
 
-// list is `se --list` (C28): the steps, generated from the process model (C42; E4 keeps no copy of the step
-// graph), and the tools of the component registry, one line each; a project component is marked. A project
-// manifest SE cannot read is a warning.
+// help says whether the word asks for help: "--help" or "-h", and "help" as the command. Alone it gives the list;
+// after a command, its usage.
+func help(word string, option bool) bool {
+	return word == "--help" || word == "-h" || !option && word == "help"
+}
+
+// notBuilt says whether the installed tool c answers "not implemented" (C43 use 6). se install is built only in
+// part: once it finds a harness, it answers so.
+func notBuilt(c component) bool {
+	return !c.Project && (commands()[c.Name] == nil || c.Name == "install")
+}
+
+// purpose is what the tool is for: its help up to the usage ("check files: se check ..." gives "check files").
+func purpose(c component) string {
+	p, _, _ := strings.Cut(c.Help, ": se ")
+	return p
+}
+
+// list is `se --list` (C28): how to call se, then the steps, generated from the process model (C42; E4 keeps no
+// copy of the step graph), and the tools of the component registry, one line each, as a table; a project component
+// and a tool not built yet are marked. A project manifest SE cannot read is a warning. `se help`, `se --help` and
+// `se -h` answer it too.
 func list(x sio.IO) cli.Answer {
 	model, err := state.Model(x.Files)
 	if cause, remedy, ok := api.AsRefusal(err); ok {
@@ -243,24 +271,61 @@ func list(x sio.IO) cli.Answer {
 	} else if err != nil {
 		return cli.Fail(err.Error(), "check process/model.toml")
 	}
-	lines := []string{"steps:"}
+	all, skipped := registry(x)
+	width := 0
 	for _, s := range model {
-		lines = append(lines, "  "+s.ID+"  "+s.Name)
+		width = max(width, len(s.ID))
+	}
+	for _, c := range all {
+		width = max(width, len(c.Name))
+	}
+	row := func(name, text string) string {
+		return strings.TrimRight(fmt.Sprintf("  %-*s  %s", width, name, text), " ")
+	}
+	lines := []string{"usage: se <step>, or se <tool> [arguments]; se <tool> --help gives the tool's usage", "steps:"}
+	for _, s := range model {
+		text := s.Title()
+		if len(s.Owns) > 0 {
+			text = strings.TrimLeft(text+": writes "+strings.Join(s.Owns, ", "), ": ")
+		}
+		lines = append(lines, row(s.ID, text))
 	}
 	lines = append(lines, "tools:")
-	all, skipped := registry(x)
 	for _, c := range all {
-		mark := ""
+		text := purpose(c)
 		if c.Project {
-			mark = " (project)"
+			text += " (project)"
+		} else if notBuilt(c) {
+			text += " (not built yet)"
 		}
-		lines = append(lines, "  "+c.Name+"  "+c.Help+mark)
+		lines = append(lines, row(c.Name, text))
 	}
 	a := cli.Result(strings.Join(lines, "\n"))
 	for _, s := range skipped {
-		a = a.Warn("component left out: "+s, "make it "+componentFormat+" (C41), or move it away")
+		a = a.Warn("component left out: "+s, "make it "+componentFormat+", or move it away")
 	}
 	return a
+}
+
+// usage is `se <name> --help`: the usage line of the tool or step name, then what it is for.
+func usage(x sio.IO, name string) cli.Answer {
+	all, _ := registry(x)
+	if i := slices.IndexFunc(all, func(c component) bool { return c.Name == name }); i >= 0 {
+		c := all[i]
+		use := "se " + name
+		if _, u, ok := strings.Cut(c.Help, ": se "); ok {
+			use = "se " + u
+		}
+		what := purpose(c)
+		if notBuilt(c) {
+			what += " (not built yet)"
+		}
+		return cli.Result("usage: " + use + "\n" + what)
+	}
+	model, _ := state.Model(x.Files) // Run found name in the model
+	i := slices.IndexFunc(model, func(s state.Step) bool { return s.ID == name })
+	s := model[i]
+	return cli.Result("usage: se " + name + "\nstep " + s.Label() + ": write " + strings.Join(s.Owns, ", ") + ", then se checkpoint --step " + name)
 }
 
 // results name the kind of an answer in the op log.

@@ -99,6 +99,10 @@ func TestCheckRelativePaths(t *testing.T) {
 		a.Note.Remedy != "se check contracts.json" {
 		t.Errorf("a misspelled path: %+v", a)
 	}
+	// Finding 58 of the prose review: a far name is no help; the usage is.
+	if a := Check(x, []string{"nofile.md"}); a.Kind != cli.Refusal || !strings.HasPrefix(a.Note.Remedy, "se check <path>") {
+		t.Errorf("a far path: %+v", a)
+	}
 	tree.Delete("ch6/contracts.json")
 	if a := Check(x, []string{"contracts.json"}); a.Kind != cli.Done || a.Result != "0 findings" {
 		t.Errorf("a gone file with findings: %+v", a)

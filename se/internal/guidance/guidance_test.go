@@ -104,7 +104,8 @@ func TestCorrectUnreadableIsRefusal(t *testing.T) {
 func TestExplainFromTheLedger(t *testing.T) {
 	x, tree := seProject(t, nil)
 	x.Env["SE_CHAT_ID"] = "c1"
-	if a := Explain(x); a.Kind != cli.Refusal || !strings.Contains(a.Note.Remedy, "explain works from the next step on") {
+	if a := Explain(x); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "explain works from the next step on") ||
+		a.Note.Remedy != "start the next step (se <step>), then run se explain" {
 		t.Fatalf("no ledger: %+v", a)
 	}
 	if _, err := StepContext(x, "6.1"); err != nil {

@@ -95,7 +95,7 @@ func Explain(x sio.IO) cli.Answer {
 		}
 	}
 	if len(parts) == 0 {
-		return cli.Refuse("no load ledger for this session", "explain works from the next step on; run se explain again then")
+		return cli.Refuse("no load ledger for this session: explain works from the next step on", "start the next step (se <step>), then run se explain")
 	}
 	return cli.Result("loaded for step " + step + ": " + strings.Join(parts, ", "))
 }

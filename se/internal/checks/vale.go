@@ -166,7 +166,7 @@ const ValeConfig = ".vale.ini"
 
 // valeSettings is the .vale.ini se new writes (CR-8 H2): Vale's own style on the person's Markdown files. It names
 // no StylesPath: Vale 3.9.1 stops (E100) when that folder is not there, and Git keeps no empty folder.
-const valeSettings = "# Vale settings of this SE project (E6 Checks; Vale 3)\nMinAlertLevel = suggestion\n\n[*.md]\nBasedOnStyles = Vale\n"
+const valeSettings = "# Vale settings of this SE project\nMinAlertLevel = suggestion\n\n[*.md]\nBasedOnStyles = Vale\n"
 
 // Start writes the files of E6 that an SE project in f lacks (C41, CR-8 H2): .vale.ini. It gives the paths it wrote.
 func Start(f sio.Files) ([]string, error) {
