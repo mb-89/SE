@@ -19,7 +19,7 @@ for el, v in m['elements'].items():
         if D[el].get('evidence') and not os.path.exists(D[el]['evidence']['file']): errs.append(f'{el}: evidence file missing')
 owners = {}
 for el, d in D.items():
-    for p in d['owns']:
+    for p in d['owns'] + d.get('code', []):
         for q, o in owners.items():
             if o != el and (p == q or p.startswith(q.rstrip('/') + '/') or q.startswith(p.rstrip('/') + '/')): errs.append(f'{p}: owned by {el} and {o}')
         owners[p] = el

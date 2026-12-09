@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """6.2 element designs for SE itself, as data. Run to write ch6/designs.json.
 depth: full (a decision that is expensive to change after the build) or thin.
-Every design: offers, uses (contract ids from ch6/contracts.json), owns (paths; no two owners),
+Every design: offers, uses (contract ids from ch6/contracts.json), owns (paths in the person's project; no two owners),
+code (folders of SE's own source and installation, never in the person's project; CR-9),
 constraints, not_done, covers (each allocated requirement: how, or 'gap: ...').
 Full designs add: principle, behaviour, alternatives, evidence (a cheap iteration in ch6/evidence/)."""
 import json
@@ -10,7 +11,7 @@ GO = 'Go, inside the one `se` binary (the system language: one file per OS to in
 
 D['E1 Installer'] = dict(depth='thin', why_depth='Wraps a bought part (APM) and the system package managers; no own algorithm.',
   offers=['C01', 'C21', 'C22', 'C23'], uses=['C02', 'C13'],
-  owns=['apm.yml', 'apm.lock', 'install/'],
+  owns=[], code=['install/', 'apm.yml', 'apm.lock'],
   constraints=['Medium: the APM manifest plus the RUNME script per OS (winget on Windows, apt on Linux), which also removes one component or, with `--uninstall`, all of them (Q17); `se install` and `se upgrade` in ' + GO,
                'Sources (IF2): only winget or apt, and tools installed from there (C22); no Scoop, no crates.io',
                'Sandbox (K5.21): writes the harness sandbox settings: Claude Code `sandbox` in `.claude/settings.json` (writes allowed in the working folder and the tool caches under the home folder: Go, uv, npm); on native Windows, where Claude Code has none, the hook guard alone (E6)',
@@ -52,7 +53,7 @@ D['E2 Session and state'] = dict(depth='full', why_depth='Where state lives and 
 
 D['E3 Guidance'] = dict(depth='thin', why_depth='The guidance format is fixed by DEC4 and by standards (Agent Skills, AGENTS.md, MADR); E3 holds files and a small load ledger.',
   offers=['C07', 'C08', 'C14', 'C15', 'C27'], uses=['C01', 'C03', 'C04', 'C13'],
-  owns=['skills/', 'rules/', 'AGENTS.md', 'docs/decisions/', '.se/corrections.toml', '.se/load-ledger'],
+  owns=['AGENTS.md', 'docs/decisions/', '.se/corrections.toml', '.se/load-ledger'], code=['skills/', 'rules/'],
   constraints=['Medium: Markdown with frontmatter (why, source); `se explain`, `se decide`, `se correct` in ' + GO,
                'Budget: load the step guidance 5 s (Q1, Q2)', 'Format: Agent Skills, AGENTS.md, MADR 4.0; no harness-specific text in a note (Q13 fitness test)',
                'Load ledger from the Claude Code InstructionsLoaded hook and the VS Code Diagnostics view; where neither exists, from C15 (what the step asked for)',
@@ -64,7 +65,7 @@ D['E3 Guidance'] = dict(depth='thin', why_depth='The guidance format is fixed by
 
 D['E4 Registry and CLI'] = dict(depth='full', why_depth='The registry schema is what every component declares; changing it later touches every component.',
   offers=['C28', 'C43'], uses=['C01', 'C02', 'C03', 'C06', 'C07', 'C15', 'C16', 'C17', 'C18', 'C19', 'C20', 'C42'],
-  owns=['registry/', 'cli/', 'justfile', 'templates/'],
+  owns=['registry/'], code=['cli/', 'justfile', 'templates/'],
   constraints=['Medium: ' + GO + '; the registry is one manifest per component', 'Generated, never hand-written: the CLI, the task targets, one skill per tool group, the `se mcp` tool list',
                'Progress at least once a minute from each long operation (Q15)', 'Each command logs one line through C06 (Q14)', 'Each tool states its purpose and the manual steps it replaces (C5)'],
   not_done=['Does not do a step\'s work itself (the agent or a worker does; E5)', 'Does not check or test (E6, E7)'],
@@ -79,7 +80,7 @@ D['E4 Registry and CLI'] = dict(depth='full', why_depth='The registry schema is 
 
 D['E5 Delegation'] = dict(depth='thin', why_depth='Wraps the harness subagent feature; the work order is a short template.',
   offers=['C20'], uses=['C02', 'C04'],
-  owns=['agents/'],
+  owns=[], code=['agents/'],
   constraints=['Medium: agent definition files (Markdown) written to both harnesses by APM', 'Spawn depth 3 needed; refused before the start when lower (A12)',
                'At most one integrator and under it at most `work.max_workers` workers at a time (C3; default 1, read through C04)', 'The worker reports progress at least once a minute where the harness allows it (Q15, R14)',
                'Agent files: SE agent, integrator, worker, reviewer, the release agent `se-release` (C32) and the prose reviewer `se-prose-review` (F32)',
@@ -90,12 +91,12 @@ D['E5 Delegation'] = dict(depth='thin', why_depth='Wraps the harness subagent fe
 
 D['E6 Checks'] = dict(depth='full', why_depth='The write guard decides what an agent may do; a weak guard found after the build is the biggest risk (R8, Gate 5 point 1).',
   offers=['C05', 'C17', 'C29', 'C30'], uses=['C01', 'C02', 'C04', 'C06', 'C08', 'C13'],
-  owns=['checks/', 'hooks/', 'styles/', '.vale.ini', '.se/findings.json', 'modules.toml'],
+  owns=['.vale.ini', '.se/findings.json', 'modules.toml'], code=['checks/', 'hooks/', 'styles/'],
   constraints=['Medium: ' + GO + '; one hook adapter per harness dialect', 'Budget: hook per tool call 0.2 s, Vale on a changed file 1 s, trace check 2 s (Q1); checks on a change 1 min (Q2 land)',
                'Bought parts: Vale 3.x, contextgit (DEC6 tripwire: it cannot report what traces to nothing), the harness OS sandboxes', 'Severity per rule: info, warning, error; critical only for SE\'s own failures (F10). Each rule declares its default level; the level in force comes from C04 (story 3.1)'],
   not_done=['Does not land or refuse a landing itself (E8 asks it)', 'Does not keep corrections (E3); it turns them into checks'],
-  principle='Two lines of defence. First, the harness OS sandbox (K5.21) refuses writes outside the working folder wherever it exists; E1 writes its settings. Second, the hook path guard: it parses each shell command into simple commands, tracks `cd`, resolves variables set in the same line and known environment variables, and reads a command only when it knows the program: read-only programs, writing programs with their target forms (redirects of every kind, last argument or -t, -C, -d, -o, of=, sed -i, find -delete, git -C), and git subcommands. Targets are resolved through symbolic links; the repository root and /dev/null, stdout, stderr count as inside. A target outside the repository is refused, and so is a write to the settings area (`se.toml`, `.se/sessions/`) by anything but `se config`, through the shell or the Write and Edit tools. A `se config set` from an agent\'s tool call is refused: only the prompt hook runs it, on the person\'s typed command. A link to outside, `git push --no-verify` and `git -c core.hooksPath` are refused (A8). Any other program, an unknown variable or a shell it does not parse (PowerShell) is unguarded: allowed and logged in an SE project, refused in a foreign one. In a foreign project every write is refused. Findings go to one file with a baseline that may only shrink.',
-  behaviour=['write outside the repository -> refuse, with the path and the remedy', 'foreign project -> refuse every write', 'a command it cannot read (interpreter, unknown program, PowerShell) -> allow, log "unguarded" (the sandbox is the guard); refuse in a foreign project', '`git push --no-verify` -> refuse, remedy `se land` (A8)', 'a write to `se.toml` or `.se/sessions/` outside `se config` -> refuse', '`se config set` from a tool call -> refuse, with the chat command for the person',
+  principle='Two lines of defence. First, the harness OS sandbox (K5.21) refuses writes outside the working folder wherever it exists; E1 writes its settings. Second, the hook path guard: it parses each shell command into simple commands, tracks `cd`, resolves variables set in the same line and known environment variables, and reads a command only when it knows the program: read-only programs, writing programs with their target forms (redirects of every kind, last argument or -t, -C, -d, -o, of=, sed -i, find -delete, git -C), and git subcommands. Targets are resolved through symbolic links; the repository root and /dev/null, stdout, stderr count as inside. A target outside the repository is refused, and so is a write to the settings area (`se.toml`, `.se/sessions/`) by anything but `se config`, through the shell or the Write and Edit tools. A `se config set` from an agent\'s tool call is refused: only the prompt hook runs it, on the person\'s typed command. A link to outside, `git push --no-verify` and `git -c core.hooksPath` are refused (A8). Any other program, an unknown variable or a shell it does not parse (PowerShell) is unguarded: allowed and logged. In a foreign project the guard does not fire: it allows every call and writes nothing, because the project\'s house rules win and SE changes no file there unless the person asks (UC6, F13, Q3). Findings go to one file with a baseline that may only shrink.',
+  behaviour=['write outside the repository -> refuse, with the path and the remedy', 'foreign project -> allow every call; no finding, no log line (UC6, Q3)', 'a command it cannot read (interpreter, unknown program, PowerShell) -> allow, log "unguarded" (the sandbox is the guard); in a foreign project allow and log nothing', '`git push --no-verify` -> refuse, remedy `se land` (A8)', 'a write to `se.toml` or `.se/sessions/` outside `se config` -> refuse', '`se config set` from a tool call -> refuse, with the chat command for the person',
              'a prose file changed -> Vale and the word rules in the background; each break at its rule\'s severity, warning for now (F32)', 'an error or critical finding open -> landing refused (C18); warnings are read only at release',
              'a direct test command (`go test`, `pytest`) -> warn or refuse as `step.test.manual` sets, naming `se test` (F28, F29)', '`rule.all.on = false` -> every check silent; logged once (F11)', 'each refusal -> logged with its rule (the retro counts false refusals)', 'a rule set off or lower in C04 -> the check stays silent or reports at that level'],
   alternatives=['Hook only (no sandbox): rejected at Gate 5; it cannot see inside interpreters, as the evidence shows.', 'Sandbox only: native Windows has none for Claude Code; the hook stays there.',
@@ -103,11 +104,11 @@ D['E6 Checks'] = dict(depth='full', why_depth='The write guard decides what an a
   evidence={'file': 'ch6/evidence/e6_guard.py', 'result': 'Iteration 1: 13 of 15 commands as expected (missed `ls;` and `$X/f`). Iteration 2: 17 of 17 on the designer\'s set, but it failed open on 11 of the Gate 6 reviewer\'s probes (`cd /etc && ...`, `-C`, `-t`, `of=`, `>|`, symlinks, `--no-verify`) and refused the repository root. Iteration 3: an unknown program is unguarded, `cd` tracked, links resolved; 17 of 17 on each set (the reviewer\'s set was seen before iteration 3, so it is a regression set, not a blind test). 0.04 s per call with Python process start, printed by the sketch (budget 0.2 s). Learned: the hook cannot guard interpreters or PowerShell; the sandbox must, and a blind command set belongs in chapter 7. Iteration 4 (CR-1): the settings area guarded; 12 of 12 on the designer\'s settings cases and 4 of 4 tool calls; an interpreter write to `se.toml` stays unguarded, so E2 checks the hash. Iteration 5 (CR-2): every `se config set` from a tool call is refused (12 of 12 settings cases again); the person\'s typed `/se-config` reaches `se config` through the prompt hook (4 of 4 prompt cases). Whether both harnesses give the hook the typed slash command is A13, a chapter 7 test. Iteration 6 (package review): flags before `config`, `reset`, and the prefixes env, timeout, nohup are refused (7 of 7 on the reviewer\'s probes, seen); `bash -c`, interpreters and a nested harness stay unguarded, and are logged (SE guards against mistakes, not malice); the prompt hook parses its arguments and never runs them as shell (5 of 5).'},
   covers={'F10': 'monitors in the background (hooks, Vale) without agent turns', 'F14': 'C13: no monitors without the marker',
           'F28': 'C29: the map of replaced commands; `step.<id>.manual` sets allow with a warning or refuse (C04)', 'F31': 'C30 trace through contextgit', 'F32': 'tool part: Vale and the word rules in the background; judgment part: one prose review agent (E5 `se-prose-review`) reads all prose together at the end of the implementation step; each rule has a severity, warning for now', 'F8': 'a gap between a step\'s output and its template is a finding (C05)',
-          'Q14': 'each finding logged through C06', 'Q1': 'hook 0.2 s per call, Vale 1 s per changed file, trace check 2 s (constraints)', 'Q2': 'checks 1 min at landing', 'Q10': 'one rule removed through its setting (C04) changes no other rule or tool', 'Q3': 'foreign mode refuses every write', 'Q5': 'each finding names its remedy', 'Q16': 'sandbox first, hook guard second'})
+          'Q14': 'each finding logged through C06', 'Q1': 'hook 0.2 s per call, Vale 1 s per changed file, trace check 2 s (constraints)', 'Q2': 'checks 1 min at landing', 'Q10': 'one rule removed through its setting (C04) changes no other rule or tool', 'Q3': 'foreign mode: the guard does not fire and E6 writes nothing (C13)', 'Q5': 'each finding names its remedy', 'Q16': 'sandbox first, hook guard second'})
 
 D['E7 Test selection'] = dict(depth='thin', why_depth='Selection is bought per language (testmon, Go, Jest); E7 is an adapter per language behind C19.',
   offers=['C10', 'C19'], uses=['C04', 'C05', 'C02'],
-  owns=['testsel/', '.se/results/', '.se/io-suites.toml'],
+  owns=['.se/results/', '.se/io-suites.toml'], code=['testsel/'],
   constraints=['Medium: ' + GO + '; one adapter per language', 'Budget: selected tests 2 min at landing (Q2); SE\'s own suite: 11 s per element, 10 s reserve (Q11)',
                'Tests need no person, no model, no wall clock (C6): every test but an I/O module\'s own suite uses the fakes of E10 (C9)', 'Background runs (F30): when `tests.background` is on, a PostToolUse hook on a changed file starts `se test --changed` in the background; one run at a time; a new change stops the old run; results go to `.se/results/` (C10)'],
   not_done=['Does not decide whether a change lands (E8)', 'Does not write findings directly (reports through C05)'],
@@ -119,7 +120,7 @@ D['E7 Test selection'] = dict(depth='thin', why_depth='Selection is bought per l
 
 D['E8 Land and release'] = dict(depth='full', why_depth='What may land on the default branch is the gate of all work; a wrong order of checks lands a broken main.',
   offers=['C18', 'C32'], uses=['C02', 'C04', 'C05', 'C09', 'C10', 'C17', 'C19'],
-  owns=['land/', 'lefthook.yml', 'cliff.toml', '.se/releases/'],
+  owns=['lefthook.yml', 'cliff.toml', '.se/releases/'], code=['land/'],
   constraints=['Medium: ' + GO + '; lefthook pre-push, git-cliff for the version bump and the changelog (K7.5; cocogitto needs crates.io, IF2)', 'Budget: merge, gate and push 1 min of the 5 min landing (Q2)', 'Every gate check runs locally, no hosted CI (C7)'],
   not_done=['Does not run checks or tests itself (asks E6 and E7)', 'Does not start retros (E9 counts landings)'],
   principle='Not rocket science, run locally: merge the default branch into a temporary tree first, then check that merged tree (E6, changed files against main), run its affected tests (E7), refuse on any open error or critical finding (warnings are not read), and only then fast-forward main to exactly that tree and push. A refusal leaves main untouched. The release runs in its own new chat with the release agent (E5 `se-release`), so it reads the project settings and the defaults only (never a chat setting), asks E6 to run the checks again on the release tree with those settings, checks the release suite, lists the landings made under chat settings, lists every project setting off its default and the open high risks, asks the person, and tags. A landing names the chat settings in force in its merge commit.',
@@ -132,7 +133,7 @@ D['E8 Land and release'] = dict(depth='full', why_depth='What may land on the de
 
 D['E9 Learning'] = dict(depth='full', why_depth='The sequence miner is an algorithm whose normalization decides whether proposals are useful or noise.',
   offers=['C06', 'C09', 'C11', 'C31'], uses=['C01', 'C02', 'C04', 'C05', 'C18'],
-  owns=['learn/', '.se/op.log', '.se/step.log', '.se/bench/', 'docs/raid.md', 'docs/retros/'],
+  owns=['.se/op.log', '.se/step.log', '.se/bench/', 'docs/raid.md', 'docs/retros/'], code=['learn/'],
   constraints=['Medium: ' + GO + ' for the log and the miner; retro and overhaul reports in Markdown', 'Usage data stays in local files (Q8): ccusage, the Copilot OpenTelemetry file export',
                'Timestamps ISO 8601 UTC from the system clock (Q14)', 'An accepted proposal is built as a component in the project (E4 reads project components); SE sends nothing to its own repository (Q8)',
                'Benchmarks (Gate 5 answers): `se bench` measures the overhead per use without an agent on each change; `se bench --agent` runs the reference task with and without SE at gates and releases (Q1 ratio)'],

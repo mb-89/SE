@@ -91,7 +91,7 @@ Trace: 39 of 39 functional requirements reach an element through their functions
 | Q13 | E3 Guidance, E1 Installer | guidance in Agent Skills and AGENTS.md, read by both harnesses; APM writes each harness's format |  |
 | Q15 | E4 Registry and CLI, E5 Delegation | the task runner and the worker report progress; the dispatcher session answers meanwhile | not split: progress at least once a minute from each long operation |
 | Q17 | E4 Registry and CLI | a component registers itself; the CLI and task targets are generated from the registry (K4.12) |  |
-| Q3 | E2 Session and state, E6 Checks | E2 knows the project mode; in a foreign project the sandbox (K5.21) leaves only the working folder writable, and E6's tool hooks refuse writes the mode does not allow |  |
+| Q3 | E2 Session and state, E6 Checks | E2 knows the project mode; in a foreign project SE's own writers (checkpoints, house rules, findings, logs) ask it and write nothing, and E6's guard does not fire, so the agent works as the project's house rules say (UC6) (CR-9) |  |
 | Q4 | E1 Installer | the README holds the one install line |  |
 | Q5 | E4 Registry and CLI, E6 Checks | cli-report carries the cause and the remedy; each finding names its fix |  |
 | Q8 | E9 Learning, E1 Installer | usage data stays in local files (ccusage, Copilot OpenTelemetry file export); the installer sends nothing |  |

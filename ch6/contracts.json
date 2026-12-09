@@ -511,7 +511,7 @@
    "uses": [
     "The harness calls the session-start hook; SE answers with the mode and the state in at most 5 s, and logs the SE version and the harness name and version (C06)",
     "`se` cannot run in a hook (missing, crashed, timed out) -> the hook script lets the call pass and prints a critical notice; only the landing and the release refuse while SE is down (fail closed there only)",
-    "In a foreign project the session start says what SE does there: \"foreign project: SE refuses the agent's writes here until se new\" (E6) (CR-8)",
+    "In a foreign project the session start says what SE does there: \"foreign project: SE follows the house rules and writes nothing of its own here; se new makes it an SE project\" (UC6, Q3) (CR-9)",
     "At the first start of a chat the harness version may be \"unknown\" (no transcript entry yet); the retro reads the versions from the transcripts (CR-8)"
    ],
    "crosses": "A session event in; a short context text out.",
@@ -597,19 +597,19 @@
     "Before a tool call: allow, or refuse with the rule and the remedy, in at most 0.2 s",
     "git push --no-verify  ->  \"refused: --no-verify skips the landing checks (A8); remedy: se land\"",
     "git -c core.hooksPath=<dir> push  ->  the same refusal: it also skips the pre-push hook (wave 0)",
-    "python tools/gen.py  ->  allowed; op log: \"unguarded: python, the guard cannot see what it writes\" (refused in a foreign project)",
+    "python tools/gen.py  ->  allowed; op log: \"unguarded: python, the guard cannot see what it writes\"",
     "go test ./...  ->  as `step.test.manual` sets: allowed with a warning naming `se test`, or refused naming it (F28, F29); the map of replaced commands is data in `checks/` (`go test`, `pytest`, `npx jest` -> `se test`; `git push` to the default branch -> `se land`)",
     "After a tool call: findings on the changed file, passed to the agent",
     "Each refusal is logged with its rule, so the retro can count the false ones (C31)",
     "A tool call the guard does not read (Read, Grep, an MCP tool, a shell line it cannot parse)  ->  allowed and logged \"unguarded: <tool>\", exit 0; never \"not implemented\" (CR-7)",
-    "A write outside the repository  ->  allowed when it is in the harness's own folders (Claude Code: `~/.claude/`) or the temp folder; else refused. In a foreign project every write in the repository is refused (E6); with no repository a write is allowed, and nothing is logged because there is no op log (CR-7)"
+    "A write outside the repository  ->  allowed when it is in the harness's own folders (Claude Code: `~/.claude/`) or the temp folder; else refused. In a foreign project, and with no repository, the guard does not fire: every call is allowed and nothing is logged, because SE writes nothing of its own there (UC6, Q3) (CR-9)"
    ],
    "crosses": "The tool call the agent is about to make; allow or refuse, and findings.",
    "errors": [
     "Payload in an unknown dialect -> allow and log \"unknown hook payload\" (a guard that blocks all work is worse)"
    ],
    "standard": "Claude Code PreToolUse and PostToolUse hooks; Copilot preToolUse and postToolUse hooks; the harness OS sandbox settings (K5.21)",
-   "notes": "One adapter per harness dialect over the same checks (Gate 5). Gate 6: a command the guard cannot read is unguarded (logged in an SE project, refused in a foreign one); `--no-verify` moved here from C18."
+   "notes": "One adapter per harness dialect over the same checks (Gate 5). Gate 6: a command the guard cannot read is unguarded and logged; in a foreign project the guard does not fire (CR-9); `--no-verify` moved here from C18."
   },
   "C30": {
    "name": "Trace (person)",
