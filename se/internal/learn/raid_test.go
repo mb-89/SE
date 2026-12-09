@@ -2,6 +2,7 @@ package learn
 
 import (
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -13,6 +14,7 @@ import (
 	"se/internal/io/files"
 	"se/internal/io/git"
 	"se/internal/io/harness"
+	"se/internal/io/programs"
 )
 
 func project() (sio.IO, *files.Fake) {
@@ -97,7 +99,16 @@ func TestBench(t *testing.T) {
 	if a := Bench(x, nil, "", uses[1:2]); a.Kind != cli.Done || len(a.Warnings) != 0 {
 		t.Errorf("second run: %+v", a)
 	}
-	if a := Bench(x, []string{"--agent"}, "", uses); a.Kind != cli.NotBuilt {
+	progs := programs.NewFake()
+	x.Programs = progs
+	if a := Bench(x, []string{"--agent"}, "", uses); a.Kind != cli.Critical || !strings.Contains(a.Note.Cause, "not timed") {
+		t.Errorf("--agent, no harness: %+v", a)
+	}
+	progs.TeachProgram("claude", func(args []string, _ string) sio.Result {
+		c.Sleep(map[bool]time.Duration{true: 3 * time.Second, false: 5 * time.Second}[slices.Contains(args, "--agent")])
+		return sio.Result{}
+	})
+	if a := Bench(x, []string{"--agent"}, "", uses); a.Result != "reference task with SE: 60 % of the plain agent's time (limit 80 %)" {
 		t.Errorf("--agent: %+v", a)
 	}
 	if a := Bench(x, nil, "se new <name> starts an SE project", uses); a.Kind != cli.Refusal {

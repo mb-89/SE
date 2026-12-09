@@ -315,8 +315,8 @@ func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 	}
 	every, _ := in.Get("learn.retro_every")
 	if n, ok := every.Value.(int); ok {
-		if landings, due, err := learn.RetroDue(x, n); err == nil && due {
-			lines = append(lines, fmt.Sprintf("a retro is due: %d landings, one retro every %d; run se retro", landings, n))
+		if due, err := learn.RetroDue(x, n); err == nil && due {
+			lines = append(lines, "retro due: run se retro")
 		}
 	}
 	found = append(found, osSuite(x)...)

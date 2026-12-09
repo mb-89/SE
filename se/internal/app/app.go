@@ -43,7 +43,7 @@ func commands() map[string]command {
 		},
 		"trace":       func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Trace(x, args) },
 		"version":     nil,
-		"retro":       func(x sio.IO, _ []string, t cli.Term) cli.Answer { return learn.Retro(x, install.Found(x.Programs), t) },
+		"retro":       retro,
 		"step":        func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.StepCmd(x, args) },
 		"findings":    func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Findings(x, args) },
 		"new":         func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.New(x, args, checks.Start) },
@@ -103,6 +103,7 @@ func calls() sio.Calls {
 		"E2.step":         state.StepCall,
 		"E2.gates":        state.GatesCall,
 		"E3.step_context": guidance.StepContextCall,
+		"E4.replaced":     replacedCall,
 		"E5.delegate":     delegate.DelegateCall,
 		"E7.results_for":  testsel.ResultsCall,
 		"E7.io_stale":     testsel.IOStaleCall,
@@ -367,6 +368,27 @@ func hook(x sio.IO, cmd string, stdin io.Reader) (cli.Answer, string, sio.IO) {
 	return answer(x, ev), ev.Kind, x
 }
 
+// retro is `se retro` (C31) with learn.retro_every in force and the rules a person may switch off: the project's
+// rules, not SE's own failures (se-...).
+func retro(x sio.IO, _ []string, t cli.Term) cli.Answer {
+	every, _ := state.Read(x, schema(), x.Harness.Caller(x.Env).Chat).Get("learn.retro_every")
+	n, _ := every.Value.(int)
+	var rules []string
+	for k := range checks.Settings() {
+		if id, ok := strings.CutPrefix(k, "rule."); ok && strings.HasSuffix(id, ".on") {
+			if id = strings.TrimSuffix(id, ".on"); id != "all" && !strings.HasPrefix(id, "se-") {
+				rules = append(rules, id)
+			}
+		}
+	}
+	slices.Sort(rules)
+	harnesses := []string{"claude"} // the transcripts say whether Claude Code ran; only Copilot needs a probe
+	if r, err := x.Programs.Run("copilot", []string{"--version"}, ""); err == nil && r.Exit == 0 {
+		harnesses = install.Found(x.Programs)
+	}
+	return learn.Retro(x, harnesses, n, rules, t)
+}
+
 // answer sends a hook event to the element that answers it.
 func answer(x sio.IO, ev sio.Event) cli.Answer {
 	switch {
@@ -382,6 +404,9 @@ func answer(x sio.IO, ev sio.Event) cli.Answer {
 		return checks.Guard(x, ev)
 	case ev.Kind == "post-tool":
 		return checks.After(x, ev, testsel.AfterChange)
+	case ev.Kind == "agent-end" && state.Mode(x) == "SE":
+		st, _ := state.ReadStatus(x)
+		return learn.StepLog(x, ev, strings.Join(st.Open, ","))
 	case state.Mode(x) != "SE":
 		return cli.Result("") // outside an SE project the agent works as usual (UC6, CR-9 K1)
 	}
