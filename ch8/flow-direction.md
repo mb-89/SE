@@ -3,6 +3,9 @@
 The person, 9 Dec 2026, after showing the LUNA cockpit (snapshot of 9 Dec, 14:20). Not decided in detail yet; this
 records the direction so the chapter 7 and 8 rework can follow it. It comes from a flow that worked well on LUNA.
 
+This iteration finishes under the old model, with the board, the waves and the gates as they are. The second
+iteration moves away from the board, uses more tools, and switches to this work model.
+
 What carries over is the flow, not LUNA's formats: the cards, the design input page and the output report are
 to be built better, in Markdown rendered with obs.
 
@@ -46,15 +49,14 @@ to be built better, in Markdown rendered with obs.
 ## The person, later on 9 Dec
 
 - **When:** the second iteration of SE. The current rework of chapters 7 and 8 goes on as planned.
-- **Where the plan goes:** the plan is part of the implementation, not of the tests, so it may belong in chapter 8.
-  Chapter 7 then gets thin (the stories' acceptance tests, and the plan's calculation in place of the waves) and
-  needs a new name.
+- **Where the plan goes:** chapter 7. The plan replaces the waves, which were in chapter 7 already. Chapter 7 is then
+  tests and planning, and gets a new name to say so.
 - **The person is the bottleneck, on purpose.** SE shall not build faster than the person can review. The length
   of the person's queue is the gauge for the number of agents: target about 5, with hysteresis (spawn below 5,
   spawn no more above 10). If the queue is short of design reviews, add workers to the design front; if it is
   short of output reviews, add workers to the build front.
 
-## Critical points to work out (red team, 9 Dec)
+## Critical points to work out (red team, 9 Dec), with the person's answers
 
 1. Review fatigue: hundreds of small reviews invite rubber-stamping. Mechanical checks run before the person sees
    a page; the share of rejected reviews is watched (none at all is a warning sign).
@@ -69,3 +71,57 @@ to be built better, in Markdown rendered with obs.
 8. The queue counts items, not their age. Watch the oldest item too.
 9. Sorting by buffer gain ignores risk. Risky packages (spikes) go first.
 10. Progress counts packages, not value. Show the stories' acceptance tests turning green (burn-up).
+
+The person's answers, 9 Dec:
+
+- **1 Review fatigue:** an accepted danger. Mechanical checks before the person sees a page: yes. A second agent
+  (a reviewer agent) reads the page first: yes. Only what is critical goes to the person. A loop learns from each
+  judgment: where the person agrees with the agent on trivial things, more of those go to the agent in future. The
+  rejection rate is one input to that loop; the details are to work out.
+- **2 Coherence:** sprints. At points that make sense everything converges into a visible new feature, shippable
+  in principle; that is where a coherence check runs. Retros stay too, after a number of packages; they may get a
+  new name (coherence check or similar).
+- **3 Handed-over checks:** they pile up only if the agent abuses them. Discourage the agent from handing over.
+- **4 Using output before acceptance:** a mode switch. With time and a token budget to protect: no provisional use.
+  Short of time and willing to accept rework: provisional use.
+- **5 Self-reported evidence:** agreed, it is not independent verification.
+- **6 What the dispatcher blesses:** agreed; a system with a reviewer agent, and a judgment about what it may
+  review, is to work out.
+- **9 Risk:** agreed; risky packages come earlier. This goes into the scheduling algorithm.
+- **Tooling size:** LUNA's scripts are large because SE on main is broken; in SE they belong to the engine.
+- **The person as single point of failure:** accepted. Keeping the person in the loop is the point; when the
+  person is away, the loop waits.
+- **7 Scaling:** running workers finish, never stopped; the total is capped; a rough size check by Little's law.
+  The control loop itself is worked out later.
+
+## Where the flow applies (the person, 9 Dec)
+
+The flow has two parts, and they apply in different places.
+
+- **The plan with its schedule and two fronts** fits heavy, parallel, well-framed work: many units with known
+  dependencies, each heavy enough that reviewing it is cheaper than doing it, and each judged on its own against
+  something fixed. That is implementation, test writing and detailed design per element, after gate 6. It does not
+  fit discovery (needs, use cases, requirements) or one integrated decision (the architecture).
+- **The review loop applies in every chapter. Decided: it becomes the one way SE asks the person for a decision.**
+  An agent proposes; mechanical checks and a reviewer agent go first; the person gets small items in one queue,
+  sorted by what each one unblocks (and by risk), and blesses or rejects each. Examples today: choices made in a
+  feed-through (CR-11, CR-12), gaps (CR-13), gate findings, the suspects of a change request, retro proposals.
+  They no longer reach the person as a list at the end; each reaches the queue when it is ready, while work goes on.
+
+For the second iteration, like the rest of this note. `ch8/flow-research.md` tests both parts against sources.
+
+## After the research (the person, 9 Dec)
+
+- **Acceptance stays light.** No hidden tests, no mutation-testing machinery, no build attestation. Editing a test
+  to get green is the agent taking a shortcut, not malice, and lenient by default covers it: at blessing SE stores
+  a hash of the package's test files; at acceptance SE compares it and runs the tests itself (the run a push to dev
+  does already), and the page shows that run, not the worker's claim. A changed test file goes back to review. The
+  in-memory runner with its fakes stays as it is; the existing "want can fail" check (SE_WRONG) stays.
+- **Per chapter, rules for what the agent may decide.** Each chapter gets its own rule for which decisions go to the
+  person and which the agent takes. Example: tests are the agent's; the person's part of testing is the stories'
+  acceptance tests (the outer loop).
+- **Coupled items go as one block.** Requirements come as clusters that belong together, not one by one; writing
+  a single requirement is too cheap to review alone.
+- **The pre-review is switchable.** The reviewer agent before the person, and each other element of the loop, can be
+  switched on and off (settings), and is tried out before it becomes the default.
+- **Architecture candidates in parallel:** possible, but the person may not want to review several; open.
