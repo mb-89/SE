@@ -239,7 +239,8 @@ func (w *realWorld) env(c *Case, vars map[string]string) []string {
 		}
 	}
 	e = append(e, identity...)
-	e = append(e, "PATH="+strings.Join([]string{filepath.Join(w.dir, ".fakebin"), bin, filepath.Join(bin, "tools")}, string(os.PathListSeparator)))
+	e = append(e, "PATH="+strings.Join([]string{filepath.Join(w.dir, ".fakebin"), bin, filepath.Join(bin, "tools"), w.harnessBin()},
+		string(os.PathListSeparator)))
 	for k, v := range c.extra {
 		e = append(e, k+"="+v)
 	}
@@ -422,6 +423,9 @@ func agentArgs(home, prompt string, turns int, allow []string) []string {
 	return args
 }
 
+// harnessBin holds the real harness of an agent run, outside the work tree (the steps must not see it as a file).
+func (w *realWorld) harnessBin() string { return filepath.Join(w.harness, "bin") }
+
 // withHarness readies the steps of a run with an agent step: they see the real harness on PATH, as the agent
 // does, so that RUNME setup install registers SE for it (in the case's scratch home, as every run).
 func (w *realWorld) withHarness(t *testing.T, c *Case) {
@@ -429,11 +433,10 @@ func (w *realWorld) withHarness(t *testing.T, c *Case) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	fd := filepath.Join(w.dir, ".fakebin")
-	if err := os.MkdirAll(fd, 0o755); err != nil {
+	if err := os.MkdirAll(w.harnessBin(), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Symlink(p, filepath.Join(fd, "claude"+exe)); err != nil && !os.IsExist(err) {
+	if err := os.Symlink(p, filepath.Join(w.harnessBin(), "claude"+exe)); err != nil && !os.IsExist(err) {
 		t.Fatal(err)
 	}
 }
@@ -465,6 +468,9 @@ func (w *realWorld) agent(t *testing.T, c *Case, r Run) result {
 		t.Fatalf("agent: %v", err)
 	}
 	_ = os.WriteFile(filepath.Join(w.harness, "transcript.jsonl"), []byte(out), 0o644)
+	if d := os.Getenv("SE_TRANSCRIPTS"); d != "" { // keep the transcript to read it after the run
+		_ = os.WriteFile(filepath.Join(d, c.ID+".jsonl"), []byte(out), 0o644)
+	}
 	return result{exit: code, stdout: finalText(out), stderr: stderr, transcript: out, elapsed: answered}
 }
 
