@@ -231,6 +231,16 @@ func (f *Fake) Mkdir(p string) error {
 }
 
 // Delete removes a file.
+// Remove removes the file, as Write checks the owner.
+func (f *Fake) Remove(p, by string) error {
+	q, err := f.canWrite(p, by)
+	if err != nil {
+		return err
+	}
+	f.Delete(q)
+	return nil
+}
+
 func (f *Fake) Delete(p string) {
 	if q, err := f.at(p); err == nil {
 		delete(f.m, q)
