@@ -290,38 +290,89 @@
   "source": "C29 use 8",
   "text": "A tool call the guard does not read (Read, Grep, an MCP tool, a shell line it cannot parse)  ->  allowed and logged \"unguarded: <tool>\", exit 0; never \"not implemented\" (CR-7)",
   "level": "contract",
-  "reqs": [
-   "F12",
-   "F28"
-  ],
+  "reqs": [],
   "needs": [
-   "E6"
+   "E6",
+   "E2",
+   "E4",
+   "E9"
   ],
-  "kind": "api",
-  "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "kind": "hook",
+  "wave": 4,
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "README.md",
+     "text": "Readme.\n"
+    }
+   }
+  ],
+  "run": {
+   "hook": "PreToolUse",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Read",
+    "tool_input": {
+     "file_path": "{root}/README.md"
+    },
+    "tool_use_id": "toolu_test"
+   }
+  },
+  "want": {
+   "exit": 0,
+   "files": {
+    ".se/op.log": "unguarded: Read"
+   }
+  },
+  "status": "ready",
+  "note": "Read is a tool the guard does not read: allowed with exit 0 and logged, never exit 3 \"not implemented\" (review w3 finding 13). The other kinds of the line (Grep, an MCP tool, a shell line the guard cannot parse) are not checked here. F12 and F28 dropped: the case changes no setting and starts no step."
  },
  {
   "id": "C29.u9",
   "source": "C29 use 9",
   "text": "A write outside the repository  ->  allowed when it is in the harness's own folders (Claude Code: `~/.claude/`) or the temp folder; else refused. With no repository, or in a foreign project, the guard allows and logs (C13) (CR-7)",
   "level": "contract",
-  "reqs": [
-   "F12",
-   "F28"
-  ],
+  "reqs": [],
   "needs": [
-   "E6"
+   "E6",
+   "E2",
+   "E4",
+   "E10"
   ],
-  "kind": "api",
-  "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "kind": "hook",
+  "wave": 4,
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "env": {
+     "HOME": "/fake/home"
+    }
+   }
+  ],
+  "run": {
+   "hook": "PreToolUse",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Write",
+    "tool_input": {
+     "file_path": "/fake/home/.claude/plans/interfaces.md",
+     "content": "# Plan\n\nWrite the contracts.\n"
+    },
+    "tool_use_id": "toolu_test"
+   }
+  },
+  "want": {
+   "exit": 0
+  },
+  "status": "ready",
+  "note": "A write in the harness's own folder (Claude Code ~/.claude/, here a plan file) is outside the repository and allowed. Assumes the guard finds ~ through HOME; /fake/home need not exist. Not checked here: the temp folder (its path differs in the two modes), the refusal of any other write outside the repository, and the allow and log with no repository or in a foreign project. F12 and F28 dropped: the case changes no setting and starts no step."
  },
  {
   "id": "C29.e1",

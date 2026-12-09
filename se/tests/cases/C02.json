@@ -75,17 +75,59 @@
   "text": "An element-owned file outside every step (AGENTS.md, `.se/corrections.toml`, `docs/decisions/`) is committed with the checkpoint of the step in which it changed (C07) (CR-7)",
   "level": "contract",
   "reqs": [
-   "F4"
+   "F5"
   ],
   "needs": [
-   "E2"
+   "E2",
+   "E4"
   ],
-  "kind": "api",
-  "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "kind": "cli",
+  "wave": 4,
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git checkout -q -b work"
+   },
+   {
+    "file": {
+     "path": "ch6/goals.md",
+     "text": "# Goals\n"
+    }
+   },
+   {
+    "commit": "kickoff\n\nSE-Step: kickoff\nSE-Version: 7.2.0"
+   },
+   {
+    "file": {
+     "path": "ch6/contracts.json",
+     "text": "{}\n"
+    }
+   },
+   {
+    "file": {
+     "path": "docs/decisions/0001-store-state-in-commit-trailers.md",
+     "text": "# Store state in commit trailers\n"
+    }
+   }
+  ],
+  "run": {
+   "cmd": "se checkpoint --step 6.1"
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "committed ",
+    "step 6.1",
+    "(2 files)"
+   ],
+   "git_log_contains": [
+    "SE-Step: 6.1"
+   ]
+  },
+  "status": "ready",
+  "note": "docs/decisions/ is owned by E3 and by no step; it changed in step 6.1 with ch6/contracts.json, so the checkpoint of 6.1 commits both. The file count shows that both are in the commit. Assumes the process model of the E2 evidence sketch (kickoff, then 6.1 that owns ch6/contracts.json); no contract fixes the real model. A work branch: SE refuses a checkpoint on the default branch (C02 error 4). F4 dropped: the case makes no repository; F5 (state recorded at the end of a step) is what it shows."
  },
  {
   "id": "C02.e1",
@@ -202,8 +244,8 @@
    },
    {
     "file": {
-     "path": "docs/decisions/0001-x.md",
-     "text": "# X\n"
+     "path": "ch6/chapter6.md",
+     "text": "# Chapter 6\n"
     }
    }
   ],
@@ -212,12 +254,12 @@
   },
   "want": {
    "stderr_contains": [
-    "docs/decisions/0001-x.md",
-    "E3"
+    "ch6/chapter6.md",
+    "step 6.3"
    ]
   },
   "status": "ready",
-  "note": "Assumes the process model of the E2 evidence sketch (kickoff, then 6.1 that owns ch6/contracts.json); no contract fixes the real model. Owner named as E3 (the design owns docs/decisions/ there); Text not fixed by the contract: the case checks a fragment. A work branch: SE refuses a checkpoint or a project setting on the default branch (C02 error 4)."
+  "note": "Assumes the process model of the E2 evidence sketch (kickoff, then 6.1 that owns ch6/contracts.json); no contract fixes the real model. ch6/chapter6.md is owned by step 6.3 there. A file owned by an element and by no step (docs/decisions/) is no longer refused: it goes with the checkpoint (CR-7 G8, C02.u3). Text not fixed by the contract: the case checks a fragment. A work branch: SE refuses a checkpoint or a project setting on the default branch (C02 error 4)."
  },
  {
   "id": "C02.e4",

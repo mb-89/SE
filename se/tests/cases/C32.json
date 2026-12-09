@@ -22,29 +22,40 @@
     "se_project": {}
    },
    {
-    "chat": "c1"
+    "file": {
+     "path": "ch6/contracts.json",
+     "text": "{\n \"contracts\": {\n  \"C12\": {\n   \"name\": \"Machine performance factor\",\n   \"owner\": \"E1 Installer\",\n   \"users\": [],\n   \"uses\": [],\n   \"errors\": []\n  }\n }\n}\n"
+    }
+   },
+   {
+    "commit": "contracts"
+   },
+   {
+    "chat": {
+     "id": "c1",
+     "set": {
+      "rule.des-004.level": "info"
+     }
+    }
    }
   ],
   "run": {
-   "steps": [
-    {
-     "prompt": "/se-config set rule.tst-002.level warning"
-    },
-    {
-     "cmd": "se release",
-     "stdin": "n\n"
-    }
-   ]
+   "cmd": "se release",
+   "stdin": "y\n",
+   "by": "agent"
   },
   "want": {
-   "stdout_contains": [
-    "chat settings: ignored, checks run again with project settings",
-    "high risks:",
-    "Tag? [y/N]"
+   "exit": 2,
+   "stderr_contains": [
+    "des-004 error"
+   ],
+   "stdout_not_contains": [
+    "Tag? [y/N]",
+    "tagged"
    ]
   },
   "status": "ready",
-  "note": "Version, landing counts and reasons are not checked. The answer n leaves the project without a tag."
+  "note": "The part of the report checked is \"chat settings: ignored, checks run again with project settings\" (review w3 finding 9, CR-7 G11): the chat c1 lowers des-004 to info, and the release runs as the agent of c1, so the call has the chat's settings. The release must check again with the project settings and stop at des-004 at its project level (the default, error), before the report and the question. Assumes des-004 flags a contract with an empty users list, as the C17 example shows. The other parts of the report: UC7.main (passes), UC7.v1 (project settings off default), C09.e2 (high risks)."
  },
  {
   "id": "C32.e1",
@@ -111,17 +122,53 @@
   "level": "contract",
   "reqs": [
    "F15",
-   "F16",
-   "Q9"
+   "F16"
   ],
   "needs": [
-   "E8"
+   "E8",
+   "E2",
+   "E4",
+   "E6",
+   "E7",
+   "E9"
   ],
-  "kind": "api",
-  "wave": null,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "draft"
+  "kind": "cli",
+  "wave": 4,
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "Cargo.toml",
+     "text": "[package]\nname = \"demo\"\nversion = \"0.1.0\"\nedition = \"2021\"\n"
+    }
+   },
+   {
+    "file": {
+     "path": "src/lib.rs",
+     "text": "pub fn add(a: i32, b: i32) -> i32 {\n    a + b\n}\n\n#[cfg(test)]\nmod tests {\n    #[test]\n    fn adds() {\n        assert_eq!(super::add(1, 1), 2);\n    }\n}\n"
+    }
+   },
+   {
+    "commit": "demo crate"
+   }
+  ],
+  "run": {
+   "cmd": "se release",
+   "stdin": "y\n"
+  },
+  "want": {
+   "exit": 2,
+   "stderr_contains": [
+    "se-007",
+    "tests not run"
+   ],
+   "stdout_not_contains": [
+    "tagged"
+   ]
+  },
+  "status": "ready",
+  "note": "Rust has no test runner in SE, so the release suite cannot run the crate's test (review w3 finding 3: the release tagged with a plain warning). se-007 is a warning by default, so the person's y must not tag. The runner that failed to start (no go program) is not checked here. Q9 dropped: no setting is involved."
  }
 ]
