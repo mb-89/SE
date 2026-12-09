@@ -47,12 +47,6 @@ func readOnly(w string) bool {
 		"which date jq sleep basename dirname cd", w)
 }
 
-// gitKnown are the git subcommands the guard reads.
-func gitKnown(w string) bool {
-	return oneOf("status log diff show branch rev-parse ls-files blame grep remote config add commit checkout "+
-		"switch restore merge stash reset rm mv tag fetch pull init apply push", w)
-}
-
 // reserved are the words of the shell's grammar before a command (if, then, a group's braces); the guard reads the
 // command after them.
 func reserved(w string) bool {
@@ -74,7 +68,7 @@ func prefixes() map[string]string {
 // longValue are the long options of the prefixes that take a value in the next word.
 func longValue(w string) bool {
 	return oneOf("unset chdir split-string signal kill-after adjustment user group max-args max-lines max-procs "+
-		"delimiter arg-file eof replace", w)
+		"delimiter arg-file eof replace output", w)
 }
 
 // shells run the line after their option -c.
@@ -92,9 +86,10 @@ func oneOf(words, w string) bool { return slices.Contains(strings.Fields(words),
 type reading struct {
 	refuse    *refusal
 	targets   []string    // the files the line writes: absolute, or relative to the call's folder
-	folders   []string    // the folders git -C changes, as targets are given: a write when outside the repository
-	links     [][2]string // each link ln makes and the file it leads to, as targets are given
+	folders   []string    // the folders git works in (-C, --work-tree, --git-dir), as targets are given: a write when outside the repository
+	links     [][2]string // each link ln, cp or rsync makes and the file it leads to, as targets are given
 	steps     []step
+	news      bool     // se new: in a foreign project only the person runs it
 	unguarded []string // "python, the guard cannot see what it writes"
 	// rel gives the path in the repository of a path as targets are given; false outside the repository
 	rel func(t string) (string, bool)
@@ -111,7 +106,7 @@ func writeTools() map[string]string {
 // the temp folder or the harness's own folders (Q16, CR-7 G3), and not in the settings area (C04). A shell target
 // is taken in its real folder: `~`, `$HOME`, cd, `env -C`, `sudo -D` and `git -C` lead it there. A command it
 // cannot read is unguarded: allowed and logged, but refused in a foreign project (C13); in a foreign project every
-// write in the repository is refused. Any other tool is unguarded: allowed and logged (CR-7 G2).
+// write in the repository is refused, se new too. Any other tool is unguarded: allowed and logged (CR-7 G2).
 func Guard(x sio.IO, ev sio.Event) cli.Answer {
 	var in map[string]any
 	_ = json.Unmarshal([]byte(ev.Args), &in) // an input the guard cannot read: the tool is unguarded
@@ -143,6 +138,10 @@ func Guard(x sio.IO, ev sio.Event) cli.Answer {
 	}
 	if rd.refuse != nil {
 		return refuse(*rd.refuse)
+	}
+	if rd.news && !se && !noRepo(x) {
+		cause, remedy := state.ForeignNew()
+		return refuse(refusal{"C13", cause, remedy})
 	}
 	for _, t := range rd.targets {
 		if r := write(x, se, t); r != nil {
@@ -269,12 +268,12 @@ func (rd *reading) line(line string, vars map[string]string, dir string, depth i
 		}
 		words := c.words
 		for len(words) > 0 {
-			n, raw, ok := assignment(words[0])
+			n, _, ok := assignment(words[0])
 			if !ok {
 				break
 			}
-			if v, ok := expand(raw, lookup); ok {
-				vars[n] = v
+			if v, ok := expand(words[0], lookup); ok {
+				vars[n] = v[len(n)+1:]
 			} else {
 				delete(vars, n)
 			}
@@ -304,10 +303,13 @@ func (rd *reading) line(line string, vars map[string]string, dir string, depth i
 		for len(args) > 0 && reserved(args[0]) {
 			args = args[1:]
 		}
-		args, chdirs := strip(args, vars)
+		args, chdirs, outs, xargs := strip(args, vars)
 		at := dir // the folder the command runs in: env -C and sudo -D move it for the command alone
 		for _, d := range chdirs {
 			at = cd(at, []string{d}, "")
+		}
+		if xargs && len(args) > 0 && !readOnly(path.Base(args[0])) {
+			rd.unguarded = append(rd.unguarded, "xargs "+path.Base(args[0])+", the guard cannot see the arguments xargs adds")
 		}
 		var written, astray []string // the files the command writes; those after a cd the guard cannot follow
 		add := func(base string, ts []string) {
@@ -327,6 +329,7 @@ func (rd *reading) line(line string, vars map[string]string, dir string, depth i
 			}
 		}
 		add(dir, targets) // the shell opens a redirect in its own folder
+		add(at, outs)     // time -o
 		add(at, writes(args))
 		for _, l := range linked(args) {
 			if at != unknownDir {
@@ -334,20 +337,41 @@ func (rd *reading) line(line string, vars map[string]string, dir string, depth i
 			}
 		}
 		gitAt, moved := gitFolder(at, args)
-		switch {
-		case moved && gitAt == unknownDir:
-			rd.unguarded = append(rd.unguarded, "git -C, the guard cannot follow the folder")
-		case moved && gitWritesIn(args):
-			rd.folders = append(rd.folders, gitAt)
+		if len(args) > 0 && path.Base(args[0]) == "git" {
+			writesIn := gitWritesIn(args)
+			switch {
+			case moved && gitAt == unknownDir:
+				rd.unguarded = append(rd.unguarded, "git -C, the guard cannot follow the folder")
+			case moved && writesIn:
+				rd.folders = append(rd.folders, gitAt)
+			}
+			for _, p := range gitPlaces(args, vars) {
+				if writesIn && (path.IsAbs(p) || gitAt != unknownDir) {
+					rd.folders = append(rd.folders, join(gitAt, p))
+				}
+			}
+			ts, why := gitTargets(args, vars)
+			add(gitAt, ts)
+			if why != "" {
+				rd.unguarded = append(rd.unguarded, why)
+			}
 		}
 		for _, t := range gitWrites(args) { // the settings check only: git's own changes elsewhere stay allowed
 			if gitAt != unknownDir {
 				written = append(written, join(gitAt, t))
 			}
 		}
-		if r := rd.settings(written, astray, deleted(at, args)); r != nil {
+		if r := rd.settings(written, astray, trees(at, args)); r != nil {
 			rd.refuse = r
 			return false
+		}
+		for _, f := range fills(args) {
+			if at == unknownDir && !path.IsAbs(f) {
+				continue // a write the guard cannot place: unguarded already
+			}
+			if p, ok := rd.rel(join(at, f)); ok && (reaches(p, "se.toml") || reaches(p, chatFile)) && !named(p) {
+				rd.unguarded = append(rd.unguarded, path.Base(args[0])+" into "+p+", the guard cannot see which files it writes")
+			}
 		}
 		if len(args) == 0 {
 			if lost {
@@ -379,6 +403,7 @@ func (rd *reading) line(line string, vars map[string]string, dir string, depth i
 			rd.refuse = r
 			return false
 		}
+		rd.news = rd.news || path.Base(args[0]) == "se" && len(args) > 1 && args[1] == "new"
 		for _, s := range replaced() {
 			n := len(s.Words)
 			if len(args) >= n && path.Base(args[0]) == s.Words[0] && slices.Equal(args[1:n], s.Words[1:]) {
@@ -420,14 +445,16 @@ func wrapped(args []string) (string, bool) {
 // strip removes the prefixes (env, timeout, xargs, exec, sudo and the like) with their options,
 // assignments and the duration of timeout. The assignments go into vars; `env -u` removes one; `env -S` splits
 // its string into the words of the command. chdirs are the folders `env -C` and `sudo -D` (--chdir) move the
-// command to, in their order.
-func strip(args []string, vars map[string]string) (rest, chdirs []string) {
+// command to, in their order; outs are the files `time -o` (--output) writes; xargs says xargs runs the command,
+// with more arguments.
+func strip(args []string, vars map[string]string) (rest, chdirs, outs []string, xargs bool) {
 	for len(args) > 0 {
 		prog := path.Base(args[0])
 		takes, ok := prefixes()[prog]
 		if !ok {
 			break
 		}
+		xargs = xargs || prog == "xargs"
 		args = args[1:]
 		duration := prog == "timeout"
 	options:
@@ -442,6 +469,8 @@ func strip(args []string, vars map[string]string) (rest, chdirs []string) {
 					args = append(strings.Fields(value), args...)
 				case name == "chdir" || prog == "env" && name == "C" || prog == "sudo" && name == "D":
 					chdirs = append(chdirs, value)
+				case prog == "time" && (name == "o" || name == "output"):
+					outs = append(outs, value)
 				}
 				continue
 			}
@@ -457,7 +486,7 @@ func strip(args []string, vars map[string]string) (rest, chdirs []string) {
 			args = args[1:]
 		}
 	}
-	return args, chdirs
+	return args, chdirs, outs, xargs
 }
 
 // option reads the option at the start of args: its name, its value when it takes one (a short option letter in
@@ -542,17 +571,24 @@ func writes(args []string) []string {
 	}
 	prog := path.Base(args[0])
 	if takes, ok := writers()[prog]; ok {
-		return written(prog, takes, args[1:])
+		out := written(prog, takes, args[1:])
+		if prog == "sed" {
+			files, _ := sed(args[1:])
+			out = append(out, files...)
+		}
+		return out
 	}
 	switch prog {
 	case "curl":
 		return curl(args[1:])
 	case "wget":
-		return wget(args[1:])
+		files, into := wget(args[1:])
+		return appendSome(files, into)
 	case "tar":
-		return tar(args[1:])
+		files, into := tar(args[1:])
+		return appendSome(files, into)
 	case "unzip":
-		return unzip(args[1:])
+		return appendSome(nil, unzip(args[1:]))
 	case "find":
 		f := found(args)
 		if f.del {
@@ -616,10 +652,20 @@ func writes(args []string) []string {
 	return out
 }
 
+// appendSome appends to list each word that is not "".
+func appendSome(list []string, words ...string) []string {
+	for _, w := range words {
+		if w != "" {
+			list = append(list, w)
+		}
+	}
+	return list
+}
+
 // written gives the files the writer prog writes with the arguments args; takes are its short options with a value.
 func written(prog, takes string, args []string) []string {
 	var plain []string
-	folder, inPlace, script := "", false, false
+	folder, inPlace, script, dirs := "", false, false, false
 	for i := 0; i < len(args); i++ {
 		a := args[i]
 		switch {
@@ -655,20 +701,22 @@ func written(prog, takes string, args []string) []string {
 				folder = value
 			case "expression", "file":
 				script = true
+			case "d", "directory":
+				dirs = prog == "install"
 			}
 		default:
 			plain = append(plain, a)
 		}
 	}
-	switch prog {
-	case "tee", "truncate", "rm", "shred", "touch", "mkdir", "rmdir":
+	switch {
+	case dirs || oneOf("tee truncate rm shred touch mkdir rmdir", prog):
 		return plain
-	case "chmod", "chown", "chgrp":
+	case oneOf("chmod chown chgrp", prog):
 		if len(plain) > 0 {
 			plain = plain[1:] // the mode or the owner
 		}
 		return plain
-	case "sed":
+	case prog == "sed":
 		if !inPlace {
 			return nil
 		}
@@ -676,7 +724,7 @@ func written(prog, takes string, args []string) []string {
 			plain = plain[1:] // the script
 		}
 		return plain
-	case "dd":
+	case prog == "dd":
 		return nil
 	}
 	sources, dest := plain, folder
@@ -726,12 +774,42 @@ func settingsRefusal(p string) *refusal {
 		"tell the person to type /se-config set <key> <value>"}
 }
 
-// settings refuses a write to the settings area (C04 error 3): of the files written (as targets are given); of
-// the files written after a cd the guard cannot follow, whose folder may be the root (any se.toml or .se/sessions/
-// there); of the files a removal of whole folders may take (find -delete: the folders and their name tests).
+// chatFile stands for a chat layer when the guard asks whether a folder or a pattern takes one.
+const chatFile = ".se/sessions/chat.toml"
+
+// matches says whether the path p, which may hold the patterns of the shell (* ? [ ]), names the path q.
+func matches(p, q string) bool {
+	if p == q {
+		return true
+	}
+	ok, _ := path.Match(p, q)
+	return ok && strings.ContainsAny(p, "*?[")
+}
+
+// named says whether the path p of the repository, with its patterns, names a path of the settings area (C04).
+func named(p string) bool {
+	parts := strings.Split(p, "/")
+	return matches(p, "se.toml") || len(parts) > 1 && matches(path.Join(parts[:2]...), ".se/sessions")
+}
+
+// reaches says whether the path p, with its patterns, names the path q of the repository or a folder above it.
+func reaches(p, q string) bool {
+	parts := strings.Split(q, "/")
+	for k := 0; k <= len(parts); k++ {
+		if matches(p, cmp.Or(path.Join(parts[:k]...), ".")) {
+			return true
+		}
+	}
+	return false
+}
+
+// settings refuses a write to the settings area (C04 error 3): of the files written (as targets are given, with
+// the shell's patterns); of the files written after a cd the guard cannot follow, whose folder may be the root (any
+// se.toml or .se/sessions/ there); of the files a removal of whole folders may take (rm, mv, find -delete and the
+// like: the folders that hold the settings, and their name tests).
 func (rd *reading) settings(written, astray []string, trees []tree) *refusal {
 	for _, t := range written {
-		if p, ok := rd.rel(t); ok && settingsPath(p) {
+		if p, ok := rd.rel(t); ok && named(p) {
 			return settingsRefusal(p)
 		}
 	}
@@ -746,9 +824,9 @@ func (rd *reading) settings(written, astray []string, trees []tree) *refusal {
 			continue
 		}
 		switch {
-		case p == "." && tr.takes("se.toml"):
+		case reaches(p, "se.toml") && tr.takes("se.toml") && !tr.untracked:
 			return settingsRefusal("se.toml")
-		case (p == "." || p == ".se" || settingsPath(p)) && tr.takes("chat.toml"):
+		case reaches(p, chatFile) && tr.takes(path.Base(chatFile)):
 			return settingsRefusal(".se/sessions/")
 		}
 	}
@@ -766,8 +844,8 @@ func hooksPath(key string) bool { return strings.EqualFold(key, "core.hooksPath"
 // rules gives the refusal of a simple command with the variables in force, or nil.
 func rules(args []string, vars map[string]string) *refusal {
 	prog := path.Base(args[0])
-	if prog == "se" && len(args) > 2 && args[1] == "config" && args[2] == "set" {
-		cause, remedy := state.PersonOnly(args[3:])
+	if prog == "se" && len(args) > 2 && args[1] == "config" && state.Changes(args[2]) {
+		cause, remedy := state.PersonOnly(args[2:])
 		return &refusal{"C04", cause, remedy}
 	}
 	if prog != "git" {
@@ -805,95 +883,6 @@ func rules(args []string, vars map[string]string) *refusal {
 	return nil
 }
 
-// gitSub finds the subcommand of git after its global options, the arguments after it, and the settings that
-// -c and --config-env give.
-func gitSub(args []string) (sub string, rest, configs []string) {
-	for i := 0; i < len(args); i++ {
-		a := args[i]
-		switch {
-		case (a == "-c" || a == "-C") && i+1 < len(args):
-			if a == "-c" {
-				configs = append(configs, args[i+1])
-			}
-			i++
-		case strings.HasPrefix(a, "-c"):
-			configs = append(configs, a[2:])
-		case strings.HasPrefix(a, "--config-env="):
-			configs = append(configs, strings.TrimPrefix(a, "--config-env="))
-		case !strings.HasPrefix(a, "-"):
-			return a, args[i+1:], configs
-		}
-	}
-	return "", nil, configs
-}
-
-// gitFolder gives the folder a git command works in: at, moved by each `git -C <dir>`; moved says it was.
-func gitFolder(at string, args []string) (dir string, moved bool) {
-	if len(args) == 0 || path.Base(args[0]) != "git" {
-		return at, false
-	}
-	for i := 1; i+1 < len(args) && strings.HasPrefix(args[i], "-"); i++ {
-		switch args[i] {
-		case "-C":
-			at, moved = cd(at, args[i+1:i+2], ""), true
-			i++
-		case "-c":
-			i++
-		}
-	}
-	return at, moved
-}
-
-// gitWritesIn says whether a git command may write in the folder it works in: any subcommand but those that only
-// read.
-func gitWritesIn(args []string) bool {
-	sub, _, _ := gitSub(args[1:])
-	return !oneOf("status log diff show rev-parse ls-files blame grep", sub)
-}
-
-// gitWrites gives the files a git command writes in the working tree from Git's store (C04 error 3): the paths of
-// git checkout (a lone name too: a branch name is no settings file), git restore (not --staged alone), git rm (not
-// --cached) and git mv. A ref's change of the whole tree (switch, merge, pull, reset) is not a write of SE's
-// settings outside se config (C04: a pull of a committed se.toml is not flagged).
-func gitWrites(args []string) []string {
-	if len(args) == 0 || path.Base(args[0]) != "git" {
-		return nil
-	}
-	sub, rest, _ := gitSub(args[1:])
-	values := map[string]string{"checkout": "bB", "restore": "s", "rm": "", "mv": ""}
-	takes, ok := values[sub]
-	if !ok {
-		return nil
-	}
-	var out []string
-	staged, worktree, cached := false, false, false
-	for i := 0; i < len(rest); i++ {
-		a := rest[i]
-		switch {
-		case a == "--":
-			out = append(out, rest[i+1:]...)
-			i = len(rest)
-		case a == "--staged" || a == "-S":
-			staged = true
-		case a == "--worktree" || a == "-W":
-			worktree = true
-		case a == "--cached":
-			cached = true
-		case a == "--source" || a == "--orphan":
-			i++
-		case len(a) == 2 && a[0] == '-' && strings.ContainsRune(takes, rune(a[1])):
-			i++
-		case strings.HasPrefix(a, "-"):
-		default:
-			out = append(out, a)
-		}
-	}
-	if sub == "restore" && staged && !worktree || sub == "rm" && cached {
-		return nil
-	}
-	return out
-}
-
 // unguarded says why the guard cannot read a simple command, or "" when it can.
 func unguarded(args []string) string {
 	prog := path.Base(args[0])
@@ -901,6 +890,11 @@ func unguarded(args []string) string {
 	switch {
 	case prog == "find":
 		return found(args).unread
+	case prog == "sed":
+		_, why := sed(args[1:])
+		return why
+	case runs(args) != "":
+		return runs(args)
 	case readOnly(prog) || writer || fetchers(prog) || prog == "se": // se checks its own writes
 		return ""
 	case prog == "git":

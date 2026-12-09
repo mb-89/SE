@@ -2,6 +2,7 @@ package checks
 
 import (
 	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -37,6 +38,8 @@ func TestRead(t *testing.T) {
 		{"se config set rule.x off", "refuse C04"},
 		{"env SE_CALLER=person se config set rule.x off --project", "refuse C04"},
 		{"se config show", "allow"},
+		// Finding 8 of the wave 5 review (C04): a reset changes a setting too.
+		{"se config reset rule.x.on", "refuse C04"},
 		{"python tools/gen.py", "unguarded"},
 		{"go build ./...", "unguarded"},
 		{"echo $(date)", "unguarded"},
@@ -177,7 +180,7 @@ func TestRead(t *testing.T) {
 		{"wget -O se.toml http://x", "refuse C04"},
 		{"wget -qO- http://x", "allow"},
 		{"wget -P /etc http://x/a", "write /etc/a"},
-		{"wget -r http://x/", "write ."},
+		{"wget -r http://x/", "unguarded"}, // finding 3 of the wave 5 review: files it cannot name in the root
 		{"wget -q -o log.txt -O - http://x", "write log.txt"},
 		{"find . -name se.toml -delete", "refuse C04"},
 		{"find . -delete", "refuse C04"},
@@ -187,7 +190,7 @@ func TestRead(t *testing.T) {
 		{"find . -name x", "allow"},
 		{"find . -name x -fprint out.txt", "write out.txt"},
 		{"find . -exec rm {} ;", "unguarded"},
-		{"tar xf a.tar", "write ."},
+		{"tar xf a.tar", "unguarded"},
 		{"tar -xzf a.tgz -C /etc", "write /etc"},
 		{"tar --extract --file=a.tar --directory=out", "write out"},
 		{"tar -C out -x -f a.tar", "write out"},
@@ -196,7 +199,8 @@ func TestRead(t *testing.T) {
 		{"tar tf a.tar", "allow"},
 		{"tar -tvf a.tar", "allow"},
 		{"tar czf - src | cat > out.tgz", "write out.tgz"},
-		{"unzip -o a.zip", "write ."},
+		{"unzip -o a.zip", "unguarded"},
+		{"tar xf a.tar -C build", "write build"},
 		{"unzip a.zip -d /etc", "write /etc"},
 		{"unzip -qd out a.zip", "write out"},
 		{"unzip -l a.zip", "allow"},
@@ -478,7 +482,7 @@ func TestGuardWritingPrograms(t *testing.T) {
 		{"curl -o out.json http://x", "allow"},
 		{"find . -name se.toml -delete", "refuse C04"},
 		{"find . -name '*.tmp' -delete", "allow"},
-		{"tar xf a.tar", "allow"},
+		{"tar xf a.tar -C build", "allow"},
 		{"unzip -o a.zip -d /etc", "refuse Q16"},
 		{"ln -s /etc/passwd p2", "refuse Q16"},
 		{"ln -s ../../x l", "refuse Q16"},
@@ -495,4 +499,235 @@ func TestGuardWritingPrograms(t *testing.T) {
 	if log, _ := tree.Read(".se/op.log"); strings.Contains(string(log), "unguarded") {
 		t.Errorf("op log: %s", log)
 	}
+}
+
+// guardIn runs the guard on each shell line of the cases in an SE project at /w/proj (temp folder /tmp/se, HOME
+// /home/p) and checks its answer; it gives the op log.
+func guardIn(t *testing.T, se bool, cases []struct{ line, want string }) string {
+	t.Helper()
+	tree := files.NewFake(files.Rules{Owners: files.Default(), Repo: "/w/proj", Temp: "/tmp/se"})
+	if se {
+		_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\n"))
+	}
+	g := git.NewFake(tree)
+	g.Init("main")
+	x := sio.IO{Files: tree, Git: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
+		Env: map[string]string{"HOME": "/home/p", "USER": "p"}, Dir: "/w/proj"}
+	for _, c := range cases {
+		args, _ := json.Marshal(map[string]string{"command": c.line})
+		a := Guard(x, sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: "/w/proj", Args: string(args)})
+		if got := kind(a); got != c.want {
+			t.Errorf("%s: %s, want %s (%+v)", c.line, got, c.want, a)
+		}
+	}
+	log, _ := tree.Read(".se/op.log")
+	return string(log)
+}
+
+// Finding 7 of the wave 5 review (C29, C31): `git -C <dir>` outside the repository with a subcommand that only
+// reads is allowed, and logs nothing; the forms of the same subcommands that write are refused.
+func TestGuardGitReadsElsewhere(t *testing.T) {
+	log := guardIn(t, true, []struct{ line, want string }{
+		{"git -C /opt/other branch", "allow"},
+		{"git -C /opt/other branch -a --contains HEAD", "allow"},
+		{"git -C /opt/other branch --list 'f*'", "allow"},
+		{"git -C /opt/other remote -v", "allow"},
+		{"git -C /opt/other remote get-url origin", "allow"},
+		{"git -C /opt/other config --get user.name", "allow"},
+		{"git -C /opt/other config user.name", "allow"},
+		{"git -C /opt/other config --list --show-origin", "allow"},
+		{"git -C /opt/other config get user.name", "allow"},
+		{"git -C /opt/other tag -l", "allow"},
+		{"git -C /opt/other tag", "allow"},
+		{"git -C /opt/other tag --contains HEAD", "allow"},
+		{"git -C /opt/other stash list", "allow"},
+		{"git -C /opt/other stash show -p", "allow"},
+		{"git -C /opt/other cat-file -p HEAD", "allow"},
+		{"git -C /opt/other rev-list --count HEAD", "allow"},
+		{"git -C /opt/other for-each-ref", "allow"},
+		{"git -C /opt/other describe --tags", "allow"},
+		{"git -C /opt/other ls-tree HEAD", "allow"},
+		{"git -C /opt/other branch work", "refuse Q16"},
+		{"git -C /opt/other branch -D work", "refuse Q16"},
+		{"git -C /opt/other remote add o /x", "refuse Q16"},
+		{"git -C /opt/other config user.name x", "refuse Q16"},
+		{"git -C /opt/other config --unset user.name", "refuse Q16"},
+		{"git -C /opt/other config set user.name x", "refuse Q16"},
+		{"git -C /opt/other tag v1", "refuse Q16"},
+		{"git -C /opt/other tag -d v1", "refuse Q16"},
+		{"git -C /opt/other stash", "refuse Q16"},
+		{"git -C /opt/other stash pop", "refuse Q16"},
+	})
+	if strings.Contains(log, "unguarded") || strings.Count(log, "\trefused\t") != 10 {
+		t.Errorf("op log:\n%s", log)
+	}
+}
+
+// Finding 4 of the wave 5 review (E6: a link to outside is refused, A8): cp makes links too (-s, -l), and rsync
+// --link-dest makes hard links to the files of its folder; a copy is no link.
+func TestGuardCopyLinks(t *testing.T) {
+	log := guardIn(t, true, []struct{ line, want string }{
+		{"cp -s /etc/passwd p4", "refuse Q16"},
+		{"cp --symbolic-link /etc/hosts p6", "refuse Q16"},
+		{"cp -l /etc/passwd p5", "refuse Q16"},
+		{"cp --link /etc/passwd p7", "refuse Q16"},
+		{"cp -sf /etc/passwd p4", "refuse Q16"},
+		{"cp -rs /etc/ssh keys", "refuse Q16"},
+		{"cp -al /etc/x docs/", "refuse Q16"},
+		{"cp -t docs -l /etc/passwd", "refuse Q16"},
+		{"cp -s ../../etc/passwd p", "refuse Q16"},
+		{"rsync -a --link-dest=/etc /tmp/se/x/ backup/", "refuse Q16"},
+		{"cp -s /w/proj/a.md p8", "allow"},
+		{"cp -l a.md p9", "allow"},
+		{"cp /etc/passwd p", "allow"},
+		{"cp -s /etc/passwd /tmp/se/p", "allow"},
+		{"rsync -a --link-dest=../old /tmp/se/x/ backup/", "allow"},
+	})
+	if strings.Contains(log, "unguarded") {
+		t.Errorf("op log:\n%s", log)
+	}
+}
+
+// Finding 3 of the wave 5 review (C04 error 3, E6): a command that removes or replaces a whole folder that holds
+// the settings is refused (rm, mv, rsync --delete, globs, git stash --all, git clean -dx); one that writes files
+// the guard cannot name into such a folder (an archive, a recursive download or copy) is allowed and logged.
+func TestGuardWholeFolders(t *testing.T) {
+	cases := []struct{ line, want string }{
+		{"rm -rf .se", "refuse C04"},
+		{"rm -r .se/", "refuse C04"},
+		{"rm -rf /w/proj", "refuse C04"},
+		{"rm -rf *", "refuse C04"},
+		{"rm -f *.toml", "refuse C04"},
+		{"rm -rf .s*", "refuse C04"},
+		{"rm -f .se/*/c1.toml", "refuse C04"},
+		{"cd docs && rm -rf ..", "refuse C04"},
+		{"mv .se /tmp/se/old", "refuse C04"},
+		{"rsync -a --delete /tmp/se/empty/ .se/", "refuse C04"},
+		{"rsync -a --delete-after /tmp/se/x/ ./", "refuse C04"},
+		{"git stash -a", "refuse C04"},
+		{"git stash push --all", "refuse C04"},
+		{"git clean -fdx", "refuse C04"},
+		{"git clean -f -d -X", "refuse C04"},
+		{"rm -rf build docs/*.md", "allow"},
+		{"mv build out", "allow"},
+		{"rsync -a --delete /tmp/se/x/ build/", "allow"},
+		{"git stash -u", "allow"},
+		{"git clean -fd", "allow"},
+		{"git clean -ndx", "allow"},
+		{"tar xf a.tar -C build", "allow"},
+		{"cp -r /tmp/se/x .", "allow"},
+	}
+	n := len(cases)
+	cases = append(cases, []struct{ line, want string }{
+		{"tar xf a.tar", "allow"},
+		{"unzip -o a.zip", "allow"},
+		{"wget -r http://x/", "allow"},
+		{"tar xf a.tar -C .se", "allow"},
+		{"rsync -a /tmp/se/x/ .", "allow"},
+		{"cp -r /tmp/se/x/. .", "allow"},
+		{"cp -rT /tmp/se/x .se", "allow"},
+	}...)
+	log := guardIn(t, true, cases)
+	for i, c := range cases {
+		logged := strings.Contains(log, "Bash: "+c.line+"\tallowed\tunguarded: ")
+		if c.want == "allow" && logged != (i >= n) {
+			t.Errorf("%s: logged %v", c.line, logged)
+		}
+	}
+}
+
+// Finding 1 of the wave 5 review (C29, E6: a target outside the repository is refused): the folders and files git
+// writes through its options and arguments (init, --work-tree, --git-dir, GIT_DIR, config --global, --system,
+// --file, --output), sed's w commands, time -o, and `~` after `=` and `:` as the shell expands it. What the guard
+// cannot see (a sed script file, a sed command that runs a program, xargs that adds the arguments, a patch) is
+// allowed and logged.
+func TestGuardWritesThroughArguments(t *testing.T) {
+	cases := []struct{ line, want string }{
+		{"git init /etc/newrepo", "refuse Q16"},
+		{"git init ~/newrepo", "refuse Q16"},
+		{"git init -b main --separate-git-dir /etc/g sub", "refuse Q16"},
+		{"git --work-tree=/etc checkout -- .", "refuse Q16"},
+		{"git --work-tree /etc checkout -- .", "refuse Q16"},
+		{"git --git-dir=/etc/g init", "refuse Q16"},
+		{"GIT_DIR=/etc/g git init", "refuse Q16"},
+		{"GIT_WORK_TREE=/etc git checkout -- .", "refuse Q16"},
+		{"git config --global user.name x", "refuse Q16"},
+		{"git config --system user.name x", "refuse Q16"},
+		{"git config --file /etc/x a.b c", "refuse Q16"},
+		{"git config -f ~/x a.b c", "refuse Q16"},
+		{"git config --file se.toml a.b c", "refuse C04"},
+		{"git diff --output=/etc/d", "refuse Q16"},
+		{"git log -p --output /etc/d", "refuse Q16"},
+		{"sed -n 'w /etc/x' a.txt", "refuse Q16"},
+		{"sed 's/a/b/w /etc/y' a.txt", "refuse Q16"},
+		{"sed -e 's/a/b/gw /etc/y' a.txt", "refuse Q16"},
+		{"sed -n -e p -e '/x/W /etc/z' a.txt", "refuse Q16"},
+		{"sed -n '1{w /etc/x\n}' a.txt", "refuse Q16"},
+		{"sed -n '1w se.toml' a.txt", "refuse C04"},
+		{"sed -i 's/a/b/w /etc/y' a.txt", "refuse Q16"},
+		{"dd if=a of=~/x", "refuse Q16"},
+		{"time -o /etc/t ls", "refuse Q16"},
+		{"install -d /etc/x build", "refuse Q16"},
+		{"/usr/bin/time --output=/etc/t ls", "refuse Q16"},
+		{"git init sub", "allow"},
+		{"git init /tmp/se/r", "allow"},
+		{"git --git-dir=.git --work-tree=. status", "allow"},
+		{"git config --global --get user.name", "allow"},
+		{"git config --local user.name x", "allow"},
+		{"git diff --output=d.patch", "allow"},
+		{"sed 's/w/x/' a.txt", "allow"},
+		{"sed 's|a|b|w out.txt' a.txt", "allow"},
+		{"sed -n '/a/,/b/p;$=' a.txt", "allow"},
+		{"sed 'y/abc/xyz/;a\\\ntext w /etc/x' a.txt", "allow"},
+		{"find . -name '*.md' | xargs grep x", "allow"},
+		{"git apply --check x.patch", "allow"},
+	}
+	n := len(cases)
+	cases = append(cases, []struct{ line, want string }{
+		{"sed -f script.sed a.txt", "allow"},
+		{"sed 's/x/y/e' a.txt", "allow"},
+		{"sed '1e touch /etc/x' a.txt", "allow"},
+		{"echo se.toml | xargs rm", "allow"},
+		{"git apply x.patch", "allow"},
+		{"tar --to-command='sh -c x' -xf a.tar -C build", "allow"},
+		{"tar -I zstd -xf a.tar -C build", "allow"},
+		{"rg --pre ./conv x", "allow"},
+		{"sort --compress-program=gzip -o out.txt x", "allow"},
+		{"wget -e robots=off http://x/a", "allow"},
+		{"curl -K cfg http://x", "allow"},
+	}...)
+	log := guardIn(t, true, cases)
+	for i, c := range cases {
+		logged := strings.Contains(log, "Bash: "+c.line+"\tallowed\tunguarded: ")
+		if c.want == "allow" && logged != (i >= n) {
+			t.Errorf("%s: logged %v", c.line, logged)
+		}
+	}
+	for line, want := range map[string]string{
+		"dd if=a of=~/x":         "/home/p/x",
+		"X=a:~/b; echo y > $X":   "a:/home/p/b",
+		"cp a b=c:~p/d":          "b=c:/home/p/d",
+		"touch -- --b=~/d":       "--b=~/d",
+		"cp a 'of=~/d'":          "of=~/d",
+		"export Y=~/e; touch $Y": "/home/p/e",
+	} {
+		if rd := read(line, map[string]string{"HOME": "/home/p", "USER": "p"}); !slices.Contains(rd.targets, want) {
+			t.Errorf("%s: %+v, want %s", line, rd, want)
+		}
+	}
+}
+
+// Finding 2 of the wave 5 review (C29, E6: a foreign project refuses every write of the agent; C25 use 3): the
+// agent's se new in a foreign project is refused, in every form the guard reads; in an SE project it is allowed.
+func TestGuardForeignNew(t *testing.T) {
+	guardIn(t, false, []struct{ line, want string }{
+		{"se new", "refuse C13"},
+		{"se new demo", "refuse C13"},
+		{"/usr/local/bin/se new", "refuse C13"},
+		{"sh -c 'cd docs && se new'", "refuse C13"},
+	})
+	guardIn(t, true, []struct{ line, want string }{
+		{"se new", "allow"},
+		{"se new demo", "allow"},
+	})
 }

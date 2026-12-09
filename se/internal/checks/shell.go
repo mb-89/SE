@@ -163,28 +163,40 @@ func skipBodies(rs []rune, i int, ds []delimiter) int {
 }
 
 // expand gives the value of a raw word: quotes removed, escapes and `$NAME`, `${NAME}` resolved through vars, and
-// a leading `~` or `~<user>` (the user USER or LOGNAME names) resolved to HOME. ok is false for an unknown
-// variable, a command substitution, a special parameter or another user's home folder: the guard cannot read it.
+// a `~` or `~<user>` (the user USER or LOGNAME names) resolved to HOME where the shell expands it: at the start of
+// the word and, in a word `NAME=value`, after the first `=` and after each `:` (bash does so in the arguments of a
+// command too: `dd of=~/x`). ok is false for an unknown variable, a command substitution, a special parameter or
+// another user's home folder: the guard cannot read it.
 func expand(w string, vars func(string) (string, bool)) (string, bool) {
 	var b strings.Builder
 	rs := []rune(w)
-	start := 0
-	if len(rs) > 0 && rs[0] == '~' {
-		name, _, _ := strings.Cut(string(rs[1:]), "/")
-		home, ok := vars("HOME")
-		if user, _ := vars("USER"); name != "" && name != user {
-			user, _ = vars("LOGNAME")
-			ok = ok && name == user
-		}
-		if !ok || strings.ContainsAny(name, `'"\$`+"`") {
-			return "", false
-		}
-		b.WriteString(home)
-		start = 1 + len([]rune(name))
-	}
+	_, _, assign := assignment(w)
+	tilde := true // a `~` here starts a tilde prefix
 	var quote rune
-	for i := start; i < len(rs); i++ {
+	for i := 0; i < len(rs); i++ {
 		r := rs[i]
+		if tilde && r == '~' {
+			name := ""
+			for _, c := range rs[i+1:] {
+				if c == '/' || assign && c == ':' {
+					break
+				}
+				name += string(c)
+			}
+			home, ok := vars("HOME")
+			if user, _ := vars("USER"); name != "" && name != user {
+				user, _ = vars("LOGNAME")
+				ok = ok && name == user
+			}
+			if !ok || strings.ContainsAny(name, `'"\$`+"`") {
+				return "", false
+			}
+			b.WriteString(home)
+			i += len([]rune(name))
+			tilde = false
+			continue
+		}
+		tilde = false
 		switch {
 		case quote == '\'':
 			if r == '\'' {
@@ -211,6 +223,8 @@ func expand(w string, vars func(string) (string, bool)) (string, bool) {
 			b.WriteString(v)
 			i += n
 			continue
+		case quote == 0 && assign && (r == ':' || r == '=' && !strings.Contains(b.String(), "=")):
+			tilde = true
 		}
 		b.WriteRune(r)
 	}

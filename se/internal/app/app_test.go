@@ -482,3 +482,52 @@ func TestRegistryReadsTOML(t *testing.T) {
 		t.Fatalf("%+v %v", all, skipped)
 	}
 }
+
+// Finding 2 of the wave 5 review (C29, E6, C25 use 3): the agent's se new in a foreign project is refused and
+// writes nothing, from its shell (the chat's caller) and over se mcp; the person's se new still works there.
+func TestAgentNewInAForeignProject(t *testing.T) {
+	x, tree := world(t, false)
+	x.Env = map[string]string{"SE_CHAT_ID": "c1"}
+	for _, args := range [][]string{{"new"}, {"new", "demo"}} {
+		if code, _, errs := run(x, "", args...); code != 2 || !strings.Contains(errs, "only the person") {
+			t.Fatalf("%v: %d %q", args, code, errs)
+		}
+	}
+	x.Env = map[string]string{}
+	in := `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"new","arguments":{"args":[]}}}`
+	if _, out, _ := run(x, in, "mcp"); !strings.Contains(out, "only the person") || !strings.Contains(out, `"isError":true`) {
+		t.Fatalf("mcp: %s", out)
+	}
+	for _, p := range []string{"se.toml", ".vale.ini", "demo/se.toml"} {
+		if _, err := tree.Read(p); err == nil {
+			t.Fatalf("wrote %s", p)
+		}
+	}
+	if code, out, errs := run(x, "", "new"); code != 0 || !strings.Contains(out, "wrote se.toml") {
+		t.Fatalf("the person: %d %q %q", code, out, errs)
+	}
+}
+
+// Finding 5 of the wave 5 review (C28 use 5, CR-8 H5): a manifest is read by a TOML 1.0 library, as se.toml is:
+// quoted keys and multi-line strings count; a manifest that is no TOML is left out and named with the reason.
+func TestRegistryReadsAnyTOML(t *testing.T) {
+	x, tree := world(t, true)
+	_ = tree.Seed("registry/q.toml", []byte("\"format\" = \"component/1\"\n\"name\" = \"q\"\n'kind' = \"tool\"\n"))
+	_ = tree.Seed("registry/lint.toml", []byte("format = \"component/1\"\nname = \"lint\"\nkind = \"tool\"\nhelp = \"\"\"\ncheck the text\"\"\"\n"+
+		"inputs = [ # the prose\n  'docs/',\n  \"\"\"ch8/\"\"\" ]\n"))
+	_ = tree.Seed("registry/bad.toml", []byte("format = \"component/1\"\nname = \"bad\nkind = \"tool\"\n"))
+	all, skipped := registry(x)
+	byName := map[string]component{}
+	for _, c := range all {
+		byName[c.Name] = c
+	}
+	if _, ok := byName["q"]; !ok {
+		t.Errorf("quoted keys: %+v", all)
+	}
+	if c := byName["lint"]; c.Help != "check the text" || !slices.Equal(c.Inputs, []string{"docs/", "ch8/"}) {
+		t.Errorf("lint: %+v", c)
+	}
+	if len(skipped) != 1 || !strings.HasPrefix(skipped[0], "registry/bad.toml (") {
+		t.Errorf("skipped %q", skipped)
+	}
+}

@@ -222,8 +222,94 @@ func TestSetKeepsTheLayout(t *testing.T) {
 	if b, _ := tree.Read("se.toml"); string(b) != want {
 		t.Fatalf("se.toml:\n%s", b)
 	}
-	keys := settings([]byte("rule = { tst-002 = { level = \"info\" }, doc-003.on = false }\nlist = [\n  \"a\",\n  \"b = c\",\n]\n"))
-	if keys["rule.tst-002.level"] != "info" || keys["rule.doc-003.on"] != "false" || len(keys) != 3 {
-		t.Fatalf("keys: %v", keys)
+	keys, err := settings([]byte("rule = { tst-002 = { level = \"info\" }, doc-003.on = false }\nlist = [\n  \"a\",\n  \"b = c\",\n]\n"))
+	if err != nil || keys["rule.tst-002.level"] != "info" || keys["rule.doc-003.on"] != "false" || keys["list"] != `["a", "b = c"]` || len(keys) != 3 {
+		t.Fatalf("keys: %v %v", keys, err)
+	}
+}
+
+// Finding 8 of the wave 5 review (C33, C04): `/se-config reset <key>` removes the key from the chat layer, logged
+// with the file's hash, so the project value or the default holds again. A key the chat does not set changes
+// nothing; an unknown key is refused with the closest keys; the agent's reset is refused like its set.
+func TestResetRemovesTheChatSetting(t *testing.T) {
+	x, tree, _ := project(t, "work")
+	typed := func(args string) cli.Answer {
+		t.Helper()
+		return Typed(x, schema, sio.Event{Kind: "prompt", Name: "se-config", Chat: "c1", Args: args})
+	}
+	for _, args := range []string{"set rule.tst-002.level warning", "set rule.doc-003.on true"} {
+		if a := typed(args); a.Kind != cli.Done {
+			t.Fatalf("%s: %+v", args, a)
+		}
+	}
+	if a := typed("reset rule.doc-003.on"); a.Kind != cli.Done || a.Result != "reset for this chat; logged" {
+		t.Fatalf("reset: %+v", a)
+	}
+	if b, _ := tree.Read(".se/sessions/c1.toml"); string(b) != "format = \"settings/1\"\nrule.tst-002.level = \"warning\"\n" {
+		t.Fatalf("chat layer %q", b)
+	}
+	in := Read(x, schema, "c1")
+	if v, err := in.Get("rule.doc-003.on"); err != nil || v != (Value{false, "project"}) {
+		t.Fatalf("after reset: %+v %v", v, err)
+	}
+	if v, _ := in.Get("rule.tst-002.level"); v != (Value{"warning", "chat"}) {
+		t.Fatalf("the other key: %+v", v)
+	}
+	for _, f := range in.Found() {
+		if f.Path == ".se/sessions/c1.toml" && f.Severity != "" {
+			t.Fatalf("a finding after reset: %+v", f)
+		}
+	}
+	if b, _ := tree.Read(".se/op.log"); !strings.Contains(string(b), "\tprompt\t/se-config reset rule.doc-003.on\tok\t.se/sessions/c1.toml sha256=") {
+		t.Fatalf("op log %q", b)
+	}
+	if a := typed("reset rule.doc-003.on"); a.Kind != cli.Done || a.Result != "rule.doc-003.on is not set for this chat; nothing changed" {
+		t.Fatalf("again: %+v", a)
+	}
+	if a := typed("reset rule.doc-03.on"); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "no setting rule.doc-03.on") {
+		t.Fatalf("unknown key: %+v", a)
+	}
+	if a := typed("reset"); a.Kind != cli.Refusal || a.Note.Remedy != "/se-config reset <key>" {
+		t.Fatalf("no key: %+v", a)
+	}
+	x.Env = map[string]string{"SE_CHAT_ID": "c1"}
+	if a := Config(x, schema, []string{"reset", "rule.tst-002.level"}); a.Kind != cli.Refusal ||
+		a.Note.Cause != "only the person changes settings: type /se-config reset rule.tst-002.level" {
+		t.Fatalf("the agent's reset: %+v", a)
+	}
+}
+
+// Finding 5 of the wave 5 review (C04: TOML 1.0): se.toml is read by a TOML 1.0 library: quoted keys, literal
+// strings and tables count. A set on such a file keeps it TOML with the value set. A file that is no TOML has no
+// keys: show names the cause, and set refuses with it.
+func TestSettingsAreTOML(t *testing.T) {
+	x, tree, g := project(t, "work")
+	_ = tree.Seed("se.toml", []byte("\"format\" = 'settings/1'\n[\"learn\"]\n\"retro_every\" = 10\n[rule.'tst-002']\nlevel = '''warning'''\n"))
+	if _, err := g.CommitAll("hand\n\nSE-Setting: learn.retro_every=10", false); err != nil {
+		t.Fatal(err)
+	}
+	get := func(key string, want Value) {
+		t.Helper()
+		if v, err := Read(x, schema, "").Get(key); err != nil || v != want {
+			t.Fatalf("%s: %+v %v, want %+v", key, v, err, want)
+		}
+	}
+	get("learn.retro_every", Value{10, "project"})
+	get("rule.tst-002.level", Value{"warning", "project"})
+	if a := Config(x, schema, []string{"set", "learn.retro_every", "12", "--project", "--reason", "r"}); a.Kind != cli.Done {
+		t.Fatalf("set: %+v", a)
+	}
+	get("learn.retro_every", Value{12, "project"})
+	get("rule.tst-002.level", Value{"warning", "project"})
+	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\nlearn.retro_every = \n"))
+	if _, err := g.CommitAll("broken", false); err != nil {
+		t.Fatal(err)
+	}
+	if a := Config(x, schema, []string{"show"}); len(a.Warnings) != 1 || !strings.Contains(a.Warnings[0].Cause, "se.toml is no TOML 1.0") {
+		t.Fatalf("show: %+v", a)
+	}
+	if a := Config(x, schema, []string{"set", "learn.retro_every", "12", "--project", "--reason", "r"}); a.Kind != cli.Refusal ||
+		!strings.Contains(a.Note.Cause, "se.toml is no TOML 1.0") || a.Note.Remedy != "fix se.toml, or undo the change" {
+		t.Fatalf("set: %+v", a)
 	}
 }
