@@ -21,6 +21,7 @@ type rig struct {
 	g      sio.Git
 	author string
 	write  func(path, text string)
+	read   func(path string) string // "" when the file is not there
 	remove func(path string)
 	branch func(name string)           // a new branch at HEAD, checked out
 	remote func(name string)           // a bare remote that takes pushes
@@ -573,6 +574,34 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 			t.Fatalf("%v %v; want [release] (main does not hold the tagged commit)", on, err)
 		}
 	})
+	t.Run("stash puts the tracked changes aside and unstash gives them back; untracked files stay (C18 use 4)", func(t *testing.T) {
+		r := make(t)
+		r.write("a.md", "a\n")
+		r.write("b.md", "b\n")
+		if _, err := r.g.Commit("two", nil, []string{"a.md", "b.md"}); err != nil {
+			t.Fatal(err)
+		}
+		if put, err := r.g.Stash(); put || err != nil {
+			t.Fatalf("nothing to put aside: %v %v", put, err)
+		}
+		r.write("a.md", "changed\n")
+		r.remove("b.md")
+		r.write("new.md", "new\n")
+		r.write(".se/op.log", "x\n")
+		if put, err := r.g.Stash(); !put || err != nil {
+			t.Fatalf("put aside: %v %v", put, err)
+		}
+		if ch, err := r.g.Changed("HEAD"); err != nil || strings.Join(ch, " ") != "new.md" || r.read("a.md") != "a\n" ||
+			r.read("b.md") != "b\n" || r.read(".se/op.log") != "x\n" {
+			t.Fatalf("after stash: %v %v", ch, err)
+		}
+		if err := r.g.Unstash(); err != nil {
+			t.Fatal(err)
+		}
+		if ch, err := r.g.Changed("HEAD"); err != nil || strings.Join(ch, " ") != "a.md b.md new.md" || r.read("a.md") != "changed\n" || r.read("b.md") != "" {
+			t.Fatalf("after unstash: %v %v", ch, err)
+		}
+	})
 	t.Run("not a repository", func(t *testing.T) {
 		g := make(t).norepo(t)
 		if _, err := g.Log("HEAD"); !errors.Is(err, ErrNoRepo) || err.Error() != "no git repository here" {
@@ -602,6 +631,7 @@ func TestFake(t *testing.T) {
 			g:      f,
 			author: FakeAuthor,
 			write:  func(p, s string) { _ = tree.Seed(p, []byte(s)) },
+			read:   func(p string) string { b, _ := tree.Read(p); return string(b) },
 			remove: tree.Delete,
 			branch: func(n string) {
 				if err := f.CheckoutNew(n); err != nil {
@@ -672,6 +702,10 @@ func TestReal(t *testing.T) {
 				if err := os.Remove(filepath.Join(dir, filepath.FromSlash(p))); err != nil {
 					t.Fatal(err)
 				}
+			},
+			read: func(p string) string {
+				b, _ := os.ReadFile(filepath.Join(dir, filepath.FromSlash(p)))
+				return string(b)
 			},
 			write: func(p, s string) {
 				full := filepath.Join(dir, filepath.FromSlash(p))

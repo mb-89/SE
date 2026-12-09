@@ -34,3 +34,30 @@ func TestStartRunsTheOSSuite(t *testing.T) {
 		}
 	}
 }
+
+// Finding 6 of the round 2 review (C25 use 4): the suite's result is kept; a start on an OS that has its se-009
+// does not run the suite again.
+func TestStartKeepsTheOSSuiteResult(t *testing.T) {
+	x, _, _ := project(t, "work")
+	x.OS = osdoor.NewFake("windows")
+	runs := 0
+	kept := []api.Finding{}
+	x.Calls = sio.Calls{
+		"E7.os_suite": func(sio.IO, json.RawMessage) (any, error) {
+			runs++
+			return api.Finding{Rule: "se-009", Path: "os/windows", Severity: "info", Remedy: "none"}, nil
+		},
+		"E6.open_findings": func(sio.IO, json.RawMessage) (any, error) { return kept, nil },
+	}
+	ev := sio.Event{Chat: "c1", Dialect: "claude", Kind: "session-start"}
+	Start(x, schema, ev)
+	kept = append(kept, api.Finding{Rule: "se-009", Path: "os/linux", Severity: "info"})
+	Start(x, schema, ev)
+	if runs != 2 {
+		t.Fatalf("runs %d: a result of another OS counts", runs)
+	}
+	kept = append(kept, api.Finding{Rule: "se-009", Path: "os/windows", Severity: "warning"})
+	if a := Start(x, schema, ev); runs != 2 || a.Kind != cli.Done {
+		t.Fatalf("runs %d, %+v", runs, a)
+	}
+}

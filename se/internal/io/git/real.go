@@ -346,6 +346,23 @@ func folder(dir string) error {
 	return nil
 }
 
+// Stash: see sio.Git. It compares refs/stash before and after: git stash push makes no entry when there is no
+// change.
+func (r Real) Stash() (bool, error) {
+	before, _ := r.git("", "rev-parse", "-q", "--verify", "refs/stash")
+	if _, err := r.git("", append([]string{"stash", "push", "-q", "-m", "se: put aside"}, all()...)...); err != nil {
+		return false, err
+	}
+	after, _ := r.git("", "rev-parse", "-q", "--verify", "refs/stash")
+	return after != before, nil
+}
+
+// Unstash: see sio.Git. --index gives back what was staged as staged.
+func (r Real) Unstash() error {
+	_, err := r.git("", "stash", "pop", "-q", "--index")
+	return err
+}
+
 // WorktreeAdd makes a worktree on a new branch of that name, and answers its path relative to the repository.
 func (r Real) WorktreeAdd(name string) (string, error) {
 	rel := path.Join(WorktreeDir, name)

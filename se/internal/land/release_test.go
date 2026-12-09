@@ -302,12 +302,32 @@ func TestSuiteOnlyFailed(t *testing.T) {
 	o := testsel.Outcome{SuiteOnly: []string{"m/a.TestE2E", "m/a.TestBig"}}
 	o.Tests = []testsel.Result{{ID: "m/a.TestE2E", Result: "fail"}, {ID: "m/a.TestBig", Result: "fail"},
 		{ID: "m/b.TestB", Result: "fail"}, {ID: "m/c.TestC", Result: "pass"}}
-	a := refuseFailed(o)
+	a := refuseRelease(nil, o)
 	if a.Kind != cli.Refusal || strings.Join(a.Details, " ") != "suite-only=m/a.TestE2E,m/a.TestBig" {
 		t.Fatalf("%+v", a)
 	}
 	o.SuiteOnly = nil
-	if a := refuseFailed(o); len(a.Details) != 0 {
+	if a := refuseRelease(nil, o); len(a.Details) != 0 {
+		t.Fatalf("%+v", a)
+	}
+}
+
+// Finding 5 of the round 2 review (C32 use 5): after the suite ran, every refusal logs the failed suite-only tests,
+// also when open findings stop the release first.
+func TestSuiteOnlyFailedWithFindings(t *testing.T) {
+	o := testsel.Outcome{SuiteOnly: []string{"m/a.TestE2E"}}
+	o.Tests = []testsel.Result{{ID: "m/a.TestE2E", Result: "fail"}}
+	open := []checks.Finding{{Rule: "trc-001", Path: "a.go", Severity: "warning", Remedy: "r"}}
+	a := refuseRelease(open, o)
+	if a.Kind != cli.Refusal || !strings.HasPrefix(a.Note.Cause, "no tag: 1 open finding") ||
+		strings.Join(a.Details, " ") != "findings=1 suite-only=m/a.TestE2E" {
+		t.Fatalf("%+v", a)
+	}
+	if a := refuseRelease(nil, o); a.Kind != cli.Refusal || strings.Join(a.Details, " ") != "suite-only=m/a.TestE2E" {
+		t.Fatalf("%+v", a)
+	}
+	o.Tests[0].Result = "pass"
+	if a := refuseRelease(nil, o); a.Kind != cli.Done {
 		t.Fatalf("%+v", a)
 	}
 }

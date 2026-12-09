@@ -151,11 +151,8 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 		}
 	}
 	fmt.Fprintln(t.Out, strings.Join(items, "\n")) // what passes and what does not, also when it stops (S5)
-	if len(open) > 0 {
-		return cli.Refuse(findingsCause(open), remedies(open)).Log(fmt.Sprintf("findings=%d", len(open)))
-	}
-	if len(suite.FailedIDs()) > 0 {
-		return refuseFailed(suite)
+	if a := refuseRelease(open, suite); a.Kind != cli.Done {
+		return a
 	}
 	a := testsel.Tell(cli.Result(""), suite)
 	if note != nil {
@@ -407,12 +404,20 @@ func orNone(items []string, sep string) string {
 	return strings.Join(items, sep)
 }
 
-// refuseFailed refuses a release whose suite failed; failed suite-only tests are logged as suite-only=<ids>, so the
-// next se retro is an overhaul (C32 use 5, F25).
-func refuseFailed(suite testsel.Outcome) cli.Answer {
+// refuseRelease refuses a release with open findings or a failed suite, else answers Done. Failed suite-only tests
+// are logged as suite-only=<ids> on either refusal, so the next se retro is an overhaul (C32 use 5, F25).
+func refuseRelease(open []checks.Finding, suite testsel.Outcome) cli.Answer {
+	var a cli.Answer
 	ids := suite.FailedIDs()
-	a := cli.Refuse(fmt.Sprintf("the release suite failed: %d of %d tests (%s)", len(ids), suite.Selected, brief(ids)),
-		"make them pass on a work branch, se push dev, then se push release")
+	switch {
+	case len(open) > 0:
+		a = cli.Refuse(findingsCause(open), remedies(open)).Log(fmt.Sprintf("findings=%d", len(open)))
+	case len(ids) > 0:
+		a = cli.Refuse(fmt.Sprintf("the release suite failed: %d of %d tests (%s)", len(ids), suite.Selected, brief(ids)),
+			"make them pass on a work branch, se push dev, then se push release")
+	default:
+		return cli.Result("")
+	}
 	if only := suiteOnlyFailed(suite); len(only) > 0 {
 		a = a.Log("suite-only=" + strings.Join(only, ","))
 	}

@@ -53,11 +53,12 @@ type Fake struct {
 	head    string // the current branch, or "HEAD" when detached: the ref "HEAD" then holds the commit
 	refs    map[string]string
 	commits map[string]*commit
-	remotes map[string]string // name -> url
-	bares   map[string]*Bare  // url -> bare repository
-	config  map[string]string // git config: init.defaultBranch, branch.<name>.remote
-	heads   map[string]string // remote -> the branch its HEAD names (origin/HEAD)
-	tags    map[string]string // tag name -> the commit it names
+	remotes map[string]string   // name -> url
+	bares   map[string]*Bare    // url -> bare repository
+	config  map[string]string   // git config: init.defaultBranch, branch.<name>.remote
+	heads   map[string]string   // remote -> the branch its HEAD names (origin/HEAD)
+	tags    map[string]string   // tag name -> the commit it names
+	stashes []map[string][]byte // what each Stash put aside, by path; nil bytes: the file was deleted
 	n       int
 }
 
@@ -492,6 +493,45 @@ func (f *Fake) DefaultBranch() (string, string, error) {
 		}
 	}
 	return branch, remote, nil
+}
+
+// Stash: see sio.Git. The fake has no index: staged and unstaged are one.
+func (f *Fake) Stash() (bool, error) {
+	if !f.repo {
+		return false, ErrNoRepo
+	}
+	head := f.treeOf(f.refs[f.head])
+	now := f.Tree.Snapshot()
+	aside := map[string][]byte{}
+	for _, p := range diff(head, now) {
+		if _, tracked := head[p]; !tracked || files.IsLocal(p) {
+			continue
+		}
+		aside[p] = now[p]
+		_ = f.Tree.Seed(p, head[p])
+	}
+	if len(aside) == 0 {
+		return false, nil
+	}
+	f.stashes = append(f.stashes, aside)
+	return true, nil
+}
+
+// Unstash: see sio.Git.
+func (f *Fake) Unstash() error {
+	if len(f.stashes) == 0 {
+		return errors.New("No stash entries found.")
+	}
+	aside := f.stashes[len(f.stashes)-1]
+	f.stashes = f.stashes[:len(f.stashes)-1]
+	for p, b := range aside {
+		if b == nil {
+			f.Tree.Delete(p)
+		} else {
+			_ = f.Tree.Seed(p, b)
+		}
+	}
+	return nil
 }
 
 func (f *Fake) WorktreeAdd(name string) (string, error) {
