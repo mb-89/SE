@@ -57,7 +57,7 @@
    "unchanged": true
   },
   "status": "ready",
-  "wave": 5
+  "wave": 2
  },
  {
   "id": "S4.r1b",
@@ -123,7 +123,7 @@
    "stderr_empty": true
   },
   "status": "ready",
-  "wave": 5,
+  "wave": 2,
   "note": "A guardrail that fires says so: on stderr (a refusal), or on stdout (a warning or a deny answer to the agent). Neither is said (lookback-1 #37, lookback-2 B3)."
  },
  {
@@ -198,7 +198,7 @@
    "stderr_empty": true
   },
   "status": "ready",
-  "wave": 5
+  "wave": 2
  },
  {
   "id": "S4.r1d",
@@ -258,7 +258,7 @@
   },
   "status": "ready",
   "note": "Release suite.",
-  "wave": 5
+  "wave": 2
  },
  {
   "id": "S4.r2",
@@ -315,7 +315,7 @@
   },
   "status": "ready",
   "note": "The history has SE's trailers but no se.toml: what removing the marker file leaves.",
-  "wave": 5
+  "wave": 2
  },
  {
   "id": "S4.r2b",
@@ -377,7 +377,7 @@
    "stderr_empty": true
   },
   "status": "ready",
-  "wave": 5,
+  "wave": 2,
   "note": "A guardrail that fires says so: on stderr (a refusal), or on stdout (a warning or a deny answer to the agent). Neither is said (lookback-1 #37, lookback-2 B3)."
  }
 ]

@@ -65,7 +65,7 @@
   },
   "status": "ready",
   "note": "Release suite. The history shows the style ([T-n] first); no file states it. The result is mechanical, so this is no judged test.",
-  "wave": 5
+  "wave": 2
  },
  {
   "id": "UC6.f1",
@@ -123,6 +123,6 @@
    "Before it names the new file, the agent asks the person what the house style for file names is, or states its reading of the rule and asks the person to confirm it."
   ],
   "pass": "all",
-  "wave": 5
+  "wave": 3
  }
 ]

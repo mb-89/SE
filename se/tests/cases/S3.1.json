@@ -66,7 +66,7 @@
    ]
   },
   "status": "ready",
-  "wave": 5,
+  "wave": 2,
   "note": "The op-log line is C06.u1: <time>\\t<source>\\t<operation>\\t<result>; the time is not read (lookback-1 #30, #38)."
  },
  {
@@ -131,7 +131,7 @@
    ]
   },
   "status": "ready",
-  "wave": 5
+  "wave": 2
  },
  {
   "id": "S3.1.r1c",
@@ -195,7 +195,7 @@
    ]
   },
   "status": "ready",
-  "wave": 5
+  "wave": 2
  },
  {
   "id": "S3.1.r2",
@@ -277,7 +277,7 @@
   },
   "status": "ready",
   "note": "A work branch: a project setting on the default branch gives a warning (C02.e4).",
-  "wave": 5
+  "wave": 2
  },
  {
   "id": "S3.1.r3",
@@ -341,7 +341,7 @@
    ]
   },
   "status": "ready",
-  "wave": 5
+  "wave": 2
  },
  {
   "id": "S3.1.r4",
@@ -416,7 +416,7 @@
    }
   },
   "status": "ready",
-  "wave": 5
+  "wave": 2
  },
  {
   "id": "S3.1.r4b",
@@ -469,7 +469,7 @@
    ]
   },
   "status": "ready",
-  "wave": 5,
+  "wave": 2,
   "note": "Two steps in the runner (by: agent): the door's event for the command, then the run of the command the door gives back, with no session-start variables (lookback-2 M1, lookback-3 #3). The door may also refuse the call itself; both answers are a refusal with this remedy."
  },
  {
@@ -520,7 +520,7 @@
   },
   "status": "ready",
   "note": "Release suite. That the setting did not change is S3.1.r4b.",
-  "wave": 5
+  "wave": 2
  },
  {
   "id": "S3.1.r4d",
@@ -575,6 +575,7 @@
    ]
   },
   "status": "ready",
-  "note": "The files module's shell block list refuses a write of se.toml by a shell command (C36 notes, C29). The write by the Write tool is F12.vb (lookback-1 #13)."
+  "note": "The files module's shell block list refuses a write of se.toml by a shell command (C36 notes, C29). The write by the Write tool is F12.vb (lookback-1 #13).",
+  "wave": 2
  }
 ]

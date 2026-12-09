@@ -64,7 +64,7 @@
   "status": "ready",
   "note": "Needs the real go program. If the suite-only test ran, it would fail, and se test would not say 1 passed. That the push to release runs it is F15.vd (CR-13 part 2 #22).",
   "real_only": true,
-  "wave": 5
+  "wave": 3
  },
  {
   "id": "C7.v",
@@ -130,7 +130,7 @@
    ]
   },
   "status": "ready",
-  "wave": 5
+  "wave": 3
  },
  {
   "id": "C7.vb",
@@ -189,7 +189,7 @@
   },
   "status": "ready",
   "note": "The remedy is the finding's own; its text is not fixed, so only its presence is checked.",
-  "wave": 5
+  "wave": 3
  },
  {
   "id": "C7.vc",
@@ -250,7 +250,7 @@
   },
   "status": "ready",
   "note": "doc-001 is a warning (C05); a warning stops a push to release (F16).",
-  "wave": 5
+  "wave": 3
  },
  {
   "id": "C9.v",
@@ -337,6 +337,6 @@
   "status": "ready",
   "note": "Needs the real go program. TestLeaksToGit fails with git cut off; TestNext passes on its own; TestRealGit is the I/O module's suite and reaches git. C19.u6 is CR-13 part 2 #23. Exit 0: a failed test is a result, not a refusal (C43.u1).",
   "real_only": true,
-  "wave": 5
+  "wave": 3
  }
 ]

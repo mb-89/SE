@@ -61,7 +61,7 @@
   },
   "status": "ready",
   "note": "The agent-end event (Claude Code Stop) is CR-13 #15; its recording is a wave 0 task.",
-  "wave": 5
+  "wave": 2
  },
  {
   "id": "S7.r1b",
@@ -124,7 +124,7 @@
    }
   },
   "status": "ready",
-  "wave": 5
+  "wave": 2
  },
  {
   "id": "S7.r2",
@@ -186,7 +186,7 @@
   },
   "status": "ready",
   "note": "learn.retro_every = 2 and two pushes to dev (SE-Push-Dev trailers, C18.u3).",
-  "wave": 5
+  "wave": 2
  },
  {
   "id": "S7.r2b",
@@ -270,7 +270,7 @@
   },
   "status": "ready",
   "note": "The transcript repeats one sequence of 3 calls 3 times (C31.u1 fixture). The proposal names its sequence and its count (C31.u1, CR-13 #505; lookback-1 #18).",
-  "wave": 5
+  "wave": 2
  },
  {
   "id": "S7.r2c",
@@ -330,7 +330,8 @@
    ]
   },
   "status": "ready",
-  "note": "learn.retro_every = 2 and one push to dev (lookback-1 #11). \"kickoff\" shows that the session start answered."
+  "note": "learn.retro_every = 2 and one push to dev (lookback-1 #11). \"kickoff\" shows that the session start answered.",
+  "wave": 2
  },
  {
   "id": "S7.r3",
@@ -404,7 +405,7 @@
    }
   },
   "status": "ready",
-  "wave": 5
+  "wave": 2
  },
  {
   "id": "S7.r3b",
@@ -469,7 +470,7 @@
   },
   "status": "ready",
   "note": "The tool is a project component (E4.b5) that states the command it replaces (C28.u6, CR-13 #17); step.vet-build.manual is at its default, warn.",
-  "wave": 5
+  "wave": 2
  },
  {
   "id": "S7.r3c",
@@ -536,7 +537,8 @@
    ]
   },
   "status": "ready",
-  "note": "The refuse setting of the tool's manual step (C28.u6; lookback-3 #10)."
+  "note": "The refuse setting of the tool's manual step (C28.u6; lookback-3 #10).",
+  "wave": 2
  },
  {
   "id": "S7.r4",
@@ -616,7 +618,7 @@
   },
   "status": "ready",
   "note": "One retro per push to dev; the third push makes the third retro (F25).",
-  "wave": 5
+  "wave": 2
  },
  {
   "id": "S7.r4b",
@@ -693,6 +695,7 @@
    ]
   },
   "status": "ready",
-  "note": "One retro per push to dev; two pushes make the second retro (lookback-1 #11)."
+  "note": "One retro per push to dev; two pushes make the second retro (lookback-1 #11).",
+  "wave": 2
  }
 ]

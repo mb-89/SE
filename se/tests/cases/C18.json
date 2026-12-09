@@ -21,7 +21,7 @@
    "E4"
   ],
   "kind": "cli",
-  "wave": 3,
+  "wave": 1,
   "setup": [
    {
     "se_project": {}

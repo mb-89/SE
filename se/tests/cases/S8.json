@@ -40,7 +40,7 @@
    }
   },
   "status": "ready",
-  "wave": 5
+  "wave": 2
  },
  {
   "id": "S8.r1b",
@@ -86,6 +86,6 @@
   },
   "status": "ready",
   "note": "Rule doc-001: CR-13 #18.",
-  "wave": 5
+  "wave": 2
  }
 ]

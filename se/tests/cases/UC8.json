@@ -62,7 +62,7 @@
   },
   "status": "ready",
   "note": "The OS door's fake fails the removal of vale (CR-13 #6, #8).",
-  "wave": 5
+  "wave": 2
  },
  {
   "id": "UC8.f1b",
@@ -125,6 +125,7 @@
    ]
   },
   "status": "ready",
-  "note": "After the failed removal the list names vale and nothing else of SE (lookback-1 #16, lookback-2 B6)."
+  "note": "After the failed removal the list names vale and nothing else of SE (lookback-1 #16, lookback-2 B6).",
+  "wave": 2
  }
 ]
