@@ -6,11 +6,15 @@
   "serves": [
    "S3.r1",
    "UC2.v1",
-   "C25.u1"
+   "C25.u1",
+   "F2.v",
+   "F6.v"
   ],
   "claims": [
    "S3.r1: on a clone (commits and the committed handover only, no .se/), the session start identifies SE",
-   "S3.r1: it reads the project's state and its last handover from the repository"
+   "S3.r1: it reads the project's state and its last handover from the repository",
+   "F2.v: the first message names SE on a clone",
+   "F6.v: on a clone (another machine), the session start reads the state and the last handover"
   ],
   "level": "system",
   "reqs": [
@@ -76,11 +80,13 @@
   "serves": [
    "S3.r2",
    "UC3.main",
-   "C03.u1"
+   "C03.u1",
+   "F7.v"
   ],
   "claims": [
    "S3.r2: SE knows where the work stands (a green) and proposes the earliest out-of-date step",
-   "S3.r2: asked again, it gives the same answer"
+   "S3.r2: asked again, it gives the same answer",
+   "F7.v: SE proposes the earliest out-of-date step"
   ],
   "level": "system",
   "reqs": [
@@ -142,10 +148,12 @@
   "serves": [
    "S3.r2",
    "UC3.v1",
-   "C03.u4"
+   "C03.u4",
+   "F7.v"
   ],
   "claims": [
-   "UC3.v1: with every step green, SE says the work is done"
+   "UC3.v1: with every step green, SE says the work is done",
+   "F7.v: SE says the work is done when every step is green"
   ],
   "level": "system",
   "reqs": [
@@ -266,10 +274,12 @@
   "text": "you: Agree, or say what to do instead | SE: Does it, through agents of its own if the work is long, and stays free to talk to you while they work",
   "serves": [
    "S3.r3",
-   "UC4.v1"
+   "UC4.v1",
+   "F8.v"
   ],
   "claims": [
-   "S3.r3: the person says what to do instead; SE records the decision (se decide) and does that"
+   "S3.r3: the person says what to do instead; SE records the decision (se decide) and does that",
+   "F8.v: item 4: the person's decision is recorded (se decide)"
   ],
   "level": "system",
   "reqs": [
@@ -376,11 +386,13 @@
    "S3.r4",
    "UC4.v3",
    "C08.u1",
-   "C02.u3"
+   "C02.u3",
+   "F8.v"
   ],
   "claims": [
    "S3.r4: SE takes the correction in the person's words",
-   "S3.r4: it keeps it in the repository: the next checkpoint commits it, so later sessions have it"
+   "S3.r4: it keeps it in the repository: the next checkpoint commits it, so later sessions have it",
+   "F8.v: item 5: a correction is kept in the repository for later sessions"
   ],
   "level": "system",
   "reqs": [
@@ -448,10 +460,12 @@
   "text": "you: Correct SE when it gets something wrong | SE: Takes the correction, and keeps it in later sessions",
   "serves": [
    "S3.r4",
-   "UC4.v3"
+   "UC4.v3",
+   "F8.v"
   ],
   "claims": [
-   "S3.r4: in a later session, the agent follows the kept correction"
+   "S3.r4: in a later session, the agent follows the kept correction",
+   "F8.v: item 5: a later session applies the correction"
   ],
   "level": "system",
   "reqs": [
@@ -503,11 +517,13 @@
   "text": "you: Your agent pushes straight to the default branch with git | SE: Warns, and names `se push dev`, which checks the work before it pushes",
   "serves": [
    "S3.r5",
-   "C29.u3"
+   "C29.u3",
+   "F28.v"
   ],
   "claims": [
    "S3.r5: the agent pushes to the default branch with git: SE warns and names se push dev",
-   "S3.r5: the push is not stopped (exit 0)"
+   "S3.r5: the push is not stopped (exit 0)",
+   "F28.v: the warn setting (default): the hand push is allowed with a warning naming se push dev"
   ],
   "level": "system",
   "reqs": [

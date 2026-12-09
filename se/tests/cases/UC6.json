@@ -4,10 +4,12 @@
   "source": "UC6.v1",
   "text": "the project writes no house rules down: SE follows what its code and history already do.",
   "serves": [
-   "UC6.v1"
+   "UC6.v1",
+   "F13.v"
   ],
   "claims": [
-   "UC6.v1: the project writes no house rules down: SE follows what its history already does"
+   "UC6.v1: the project writes no house rules down: SE follows what its history already does",
+   "F13.v: a house rule shown by the history is followed"
   ],
   "level": "system",
   "reqs": [

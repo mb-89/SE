@@ -8,13 +8,23 @@
    "S1.r2",
    "UC1.main",
    "UC1.v1",
-   "C21.u1"
+   "C21.u1",
+   "F1.v",
+   "IF1.v",
+   "IF2.v",
+   "Q4.v",
+   "Q12.v"
   ],
   "claims": [
    "S1.r1: the line for Linux runs RUNME setup install after its git clone (C21.u1); the case runs what the line runs",
    "S1.r2: with only Git, every missing component is installed (setup list names se, vale, lefthook)",
    "S1.r2: SE registers for the harness it finds (claude) and not for one that is missing (copilot)",
-   "S1.r2: a session with the agent starts (the harness program is called)"
+   "S1.r2: a session with the agent starts (the harness program is called)",
+   "F1.v: with only Git, every missing dependency is installed and a session with the agent starts (Linux, fake OS door)",
+   "IF1.v: SE registers in Claude Code and starts its session",
+   "IF2.v: a Linux machine with only its package manager and Git: every other dependency is installed from there",
+   "Q4.v: the README line (C21.u1) reaches a running session",
+   "Q12.v: SE installs on Linux (the OS door plays Ubuntu)"
   ],
   "level": "system",
   "reqs": [
@@ -69,10 +79,12 @@
   "text": "you: Run it, with only Git installed | SE: Clones itself, installs what is missing, and starts a session with your agent, Claude or Copilot. The agent identifies itself as an SE agent, shows where the documentation is, and asks what to do next",
   "serves": [
    "S1.r2",
-   "UC1.v1"
+   "UC1.v1",
+   "IF1.v"
   ],
   "claims": [
-   "S1.r2: Copilot as the person's agent: SE registers for copilot only and starts its session"
+   "S1.r2: Copilot as the person's agent: SE registers for copilot only and starts its session",
+   "IF1.v: SE registers in Copilot and starts its session (Copilot itself is paused, CR-11 K7)"
   ],
   "level": "system",
   "reqs": [
@@ -124,10 +136,12 @@
   "serves": [
    "S1.r3",
    "UC1.v1",
-   "C21.u2"
+   "C21.u2",
+   "F3.v"
   ],
   "claims": [
-   "S1.r3: the same line again skips what is installed, with no line for an installed component (F3)"
+   "S1.r3: the same line again skips what is installed, with no line for an installed component (F3)",
+   "F3.v: a second run prints no install lines"
   ],
   "level": "system",
   "reqs": [
@@ -175,10 +189,12 @@
    "S1.r3",
    "UC1.v1",
    "C21.u2",
-   "C22.u2"
+   "C22.u2",
+   "F3.v"
   ],
   "claims": [
-   "S1.r3: the same line again lists the upgrade of SE and asks before it applies it"
+   "S1.r3: the same line again lists the upgrade of SE and asks before it applies it",
+   "F3.v: an upgrade waits for confirmation"
   ],
   "level": "system",
   "reqs": [
@@ -234,10 +250,12 @@
    "S1.r3",
    "UC1.v1",
    "C21.u2",
-   "C22.u2"
+   "C22.u2",
+   "F3.v"
   ],
   "claims": [
-   "S1.r3: on yes, SE is updated to the latest release"
+   "S1.r3: on yes, SE is updated to the latest release",
+   "F3.v: SE updates itself to the latest version once confirmed"
   ],
   "level": "system",
   "reqs": [
@@ -294,10 +312,12 @@
    "S1.r3",
    "UC1.v1",
    "C21.u11",
-   "C22.u2"
+   "C22.u2",
+   "F3.v"
   ],
   "claims": [
-   "S1.r3: name a version: SE moves to the version named"
+   "S1.r3: name a version: SE moves to the version named",
+   "F3.v: SE moves to the version the person names"
   ],
   "level": "system",
   "reqs": [
@@ -353,10 +373,12 @@
   "serves": [
    "S1.r3",
    "C21.u11",
-   "C22.u2"
+   "C22.u2",
+   "F3.v"
   ],
   "claims": [
-   "S1.r3: before it moves to an older version, SE warns that this is a fallback and asks (F3)"
+   "S1.r3: before it moves to an older version, SE warns that this is a fallback and asks (F3)",
+   "F3.v: a downgrade warns first that it is a fallback"
   ],
   "level": "system",
   "reqs": [
@@ -412,11 +434,13 @@
    "S1.r4",
    "UC1.v1",
    "E2.b19",
-   "C25.u4"
+   "C25.u4",
+   "F40.v"
   ],
   "claims": [
    "S1.r4: on an operating system the installed release was not tested on, SE runs its OS tests in the background and reports the result as a finding (se-009)",
-   "S1.r4: without stopping you: the session start answers with the state, exit 0"
+   "S1.r4: without stopping you: the session start answers with the state, exit 0",
+   "F40.v: on an operating system the release was not tested on, the OS tests run in the background and the result is a finding; work goes on"
   ],
   "level": "system",
   "reqs": [

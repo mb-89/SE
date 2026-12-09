@@ -312,8 +312,21 @@ func (w *realWorld) run(t *testing.T, c *Case, r Run) result {
 		return result{value: v, err: err}
 	case r.Agent != "":
 		return w.agent(t, c, r)
+	case r.File != nil:
+		home := w.home(c)
+		p, text := fileStep(r.File, filepath.Join(home, ".se"), home)
+		if !filepath.IsAbs(p) {
+			p = filepath.Join(w.dir, filepath.FromSlash(p))
+		}
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatalf("file %s: %v", p, err)
+		}
+		if err := os.WriteFile(p, []byte(text), 0o644); err != nil {
+			t.Fatalf("file %s: %v", p, err)
+		}
+		return result{}
 	}
-	t.Fatalf("run has no cmd, prompt, hook, call, agent or steps")
+	t.Fatalf("run has no cmd, prompt, hook, call, agent, file or steps")
 	return result{}
 }
 

@@ -1,0 +1,337 @@
+[
+ {
+  "id": "C6.v",
+  "source": "C6.v",
+  "text": "Inspection of the suite; test: a suite-only test never runs during work",
+  "serves": [
+   "C6.v",
+   "C19.u5"
+  ],
+  "claims": [
+   "C6.v: a suite-only test never runs during work: se test leaves it for the release suite and says so",
+   "C6: a test that cannot meet the work rules is marked suite-only (the line se: suite-only)"
+  ],
+  "level": "system",
+  "reqs": [
+   "C6"
+  ],
+  "needs": [
+   "E7"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "go.mod",
+     "text": "module demo\n\ngo 1.22\n"
+    }
+   },
+   {
+    "file": {
+     "path": "calc/calc.go",
+     "text": "package calc\n\nfunc Add(a, b int) int { return a + b }\n"
+    }
+   },
+   {
+    "file": {
+     "path": "calc/calc_test.go",
+     "text": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(1, 2) != 3 {\n\t\tt.Fatal(\"1+2\")\n\t}\n}\n"
+    }
+   },
+   {
+    "file": {
+     "path": "calc/e2e_test.go",
+     "text": "// se: suite-only\npackage calc\n\nimport \"testing\"\n\nfunc TestEndToEnd(t *testing.T) {\n\tt.Fatal(\"a suite-only test ran during work\")\n}\n"
+    }
+   },
+   {
+    "commit": "calc with a suite-only test"
+   }
+  ],
+  "run": {
+   "cmd": "se test --all"
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "1 passed",
+    "1 suite-only test left for the release suite"
+   ]
+  },
+  "status": "ready",
+  "note": "Needs the real go program. If the suite-only test ran, it would fail, and se test would not say 1 passed. That the push to release runs it is F15.vd (CR-13 part 2 #22).",
+  "real_only": true
+ },
+ {
+  "id": "C7.v",
+  "source": "C7.v",
+  "text": "Test: a push to the dev branch without network access to CI",
+  "serves": [
+   "C7.v"
+  ],
+  "claims": [
+   "C7.v: a push to the dev branch works with no hosted CI: the remote is a local bare repository, no network",
+   "C7: the checks that gate the push run on the local machine, before the push (the answer names them), and the remote then has the work"
+  ],
+  "level": "system",
+  "reqs": [
+   "C7"
+  ],
+  "needs": [
+   "E8"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git init -q --bare .git/remote.git && git remote add origin .git/remote.git"
+   },
+   {
+    "sh": "git checkout -q -b work"
+   },
+   {
+    "file": {
+     "path": "notes/a.md",
+     "text": "A note.\n"
+    }
+   },
+   {
+    "commit": "work: add a note"
+   }
+  ],
+  "run": {
+   "cmd": "se push dev"
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "pushed ",
+    " to main",
+    "checks 0 error"
+   ],
+   "remote": {
+    "origin/main": [
+     "work: add a note",
+     "SE-Push-Dev: "
+    ]
+   },
+   "unchanged": [
+    "refs/heads/main",
+    "refs/remotes/origin/main",
+    "origin/main",
+    "HEAD",
+    ".se"
+   ]
+  },
+  "status": "ready"
+ },
+ {
+  "id": "C7.vb",
+  "source": "C7.v",
+  "text": "Test: a push to the dev branch without network access to CI",
+  "serves": [
+   "C7.v"
+  ],
+  "claims": [
+   "C7: the checks run before the push: an error stops it before anything reaches the remote"
+  ],
+  "level": "system",
+  "reqs": [
+   "C7"
+  ],
+  "needs": [
+   "E6",
+   "E8"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git init -q --bare .git/remote.git && git remote add origin .git/remote.git"
+   },
+   {
+    "sh": "git checkout -q -b work"
+   },
+   {
+    "file": {
+     "path": "ch6/contracts.json",
+     "text": "{\n \"contracts\": {\n  \"C12\": {\n   \"name\": \"Machine performance factor\",\n   \"owner\": \"E1 Installer\",\n   \"users\": [],\n   \"uses\": [],\n   \"errors\": []\n  }\n }\n}\n"
+    }
+   },
+   {
+    "commit": "contracts"
+   }
+  ],
+  "run": {
+   "cmd": "se push dev"
+  },
+  "want": {
+   "exit": 2,
+   "stderr_contains": [
+    "des-004"
+   ],
+   "remedy": "",
+   "remote": {
+    "origin/main": null
+   },
+   "unchanged": [
+    ".se"
+   ]
+  },
+  "status": "ready",
+  "note": "The remedy is the finding's own; its text is not fixed, so only its presence is checked."
+ },
+ {
+  "id": "C7.vc",
+  "source": "C7.v",
+  "text": "Test: a push to the dev branch without network access to CI",
+  "serves": [
+   "C7.v"
+  ],
+  "claims": [
+   "C7: the same for the release branch: the checks run locally before the push; a warning stops it, and the remote gets no release branch"
+  ],
+  "level": "system",
+  "reqs": [
+   "C7"
+  ],
+  "needs": [
+   "E6",
+   "E8"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git init -q --bare .git/remote.git && git remote add origin .git/remote.git"
+   },
+   {
+    "file": {
+     "path": "docs/a.md",
+     "text": "# A\n\nSee [the plan](plan.md).\n"
+    }
+   },
+   {
+    "commit": "docs: a with a broken link"
+   }
+  ],
+  "run": {
+   "cmd": "se push release",
+   "stdin": "y\n"
+  },
+  "want": {
+   "exit": 2,
+   "stderr_contains": [
+    "doc-001"
+   ],
+   "remedy": "",
+   "remote": {
+    "origin/release": null
+   },
+   "tags": {
+    "v0.1.0": null
+   },
+   "unchanged": [
+    "refs/heads/release",
+    ".se"
+   ]
+  },
+  "status": "ready",
+  "note": "doc-001 is a warning (C05); a warning stops a push to release (F16)."
+ },
+ {
+  "id": "C9.v",
+  "source": "C9.v",
+  "text": "Inspection of the suites; test: with the network and git cut off, every test outside the I/O modules' suites passes",
+  "serves": [
+   "C9.v",
+   "C19.u6"
+  ],
+  "claims": [
+   "C9.v: with git and the network cut off, every test outside the I/O modules' suites runs (passes when it uses the fakes)",
+   "C9: a test reaches a real outside thing only in the suite of its I/O module: a test outside that reaches git fails, the I/O module's suite may reach it"
+  ],
+  "level": "system",
+  "reqs": [
+   "C9"
+  ],
+  "needs": [
+   "E7"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "go.mod",
+     "text": "module demo\n\ngo 1.22\n"
+    }
+   },
+   {
+    "file": {
+     "path": "modules.toml",
+     "text": "format = \"modules/1\"\n\n[[module]]\nname = \"gitio\"\nfolder = \"gitio\"\nio = true\nsuite = \"gitio/gitio_test.go\"\nblocks = [\"exec.Command(\\\"git\\\"\"]\n\n[[module]]\nname = \"state\"\nfolder = \"state\"\nio = false\nsuite = \"state/state_test.go\"\nblocks = []\n"
+    }
+   },
+   {
+    "file": {
+     "path": "gitio/gitio.go",
+     "text": "package gitio\n\nimport \"os/exec\"\n\nfunc Version() error { return exec.Command(\"git\", \"--version\").Run() }\n"
+    }
+   },
+   {
+    "file": {
+     "path": "gitio/gitio_test.go",
+     "text": "package gitio\n\nimport \"testing\"\n\nfunc TestRealGit(t *testing.T) {\n\tif err := Version(); err != nil {\n\t\tt.Fatal(err)\n\t}\n}\n"
+    }
+   },
+   {
+    "file": {
+     "path": "state/state.go",
+     "text": "package state\n\nfunc Next(done []string) string {\n\tif len(done) == 0 {\n\t\treturn \"kickoff\"\n\t}\n\treturn \"next\"\n}\n"
+    }
+   },
+   {
+    "file": {
+     "path": "state/state_test.go",
+     "text": "package state\n\nimport \"testing\"\n\nfunc TestNext(t *testing.T) {\n\tif Next(nil) != \"kickoff\" {\n\t\tt.Fatal(\"next\")\n\t}\n}\n"
+    }
+   },
+   {
+    "file": {
+     "path": "state/leak_test.go",
+     "text": "package state\n\nimport (\n\t\"os/exec\"\n\t\"testing\"\n)\n\nfunc TestLeaksToGit(t *testing.T) {\n\tif err := exec.Command(\"git\", \"--version\").Run(); err != nil {\n\t\tt.Fatal(err)\n\t}\n}\n"
+    }
+   },
+   {
+    "commit": "two modules"
+   }
+  ],
+  "run": {
+   "cmd": "se test --all"
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "2 passed"
+   ],
+   "files": {
+    ".se/findings.json": "TestLeaksToGit"
+   }
+  },
+  "status": "ready",
+  "note": "Needs the real go program. TestLeaksToGit fails with git cut off; TestNext passes on its own; TestRealGit is the I/O module's suite and reaches git. C19.u6 is CR-13 part 2 #23. Exit 0: a failed test is a result, not a refusal (C43.u1).",
+  "real_only": true
+ }
+]

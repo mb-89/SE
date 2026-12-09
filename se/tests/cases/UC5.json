@@ -5,10 +5,14 @@
   "text": "it is unclear which setting you mean: SE asks.",
   "serves": [
    "UC5.f1",
-   "C33.e2"
+   "C33.e2",
+   "F33.v",
+   "Q5.v"
   ],
   "claims": [
-   "UC5.f1: it is unclear which setting the person means: SE names the closest keys and changes nothing"
+   "UC5.f1: it is unclear which setting the person means: SE names the closest keys and changes nothing",
+   "F33.v: an input with more than one possible correction is refused with the closest names",
+   "Q5.v: the refusal names its cause and a remedy"
   ],
   "level": "system",
   "reqs": [

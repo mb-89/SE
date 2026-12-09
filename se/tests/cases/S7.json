@@ -6,10 +6,12 @@
   "serves": [
    "S7.r1",
    "UC9.main",
-   "E9.b1"
+   "E9.b1",
+   "F21.v"
   ],
   "claims": [
-   "S7.r1: when the agent finishes, SE logs the commands it ran"
+   "S7.r1: when the agent finishes, SE logs the commands it ran",
+   "F21.v: the commands the agent ran are extracted from a recorded session"
   ],
   "level": "system",
   "reqs": [
@@ -66,10 +68,12 @@
   "text": "you: Work as usual | SE: Logs every step with its time and the commands it ran",
   "serves": [
    "S7.r1",
-   "E9.b1"
+   "E9.b1",
+   "F21.v"
   ],
   "claims": [
-   "S7.r1: each step in the log carries its time, on the transcript's clock"
+   "S7.r1: each step in the log carries its time, on the transcript's clock",
+   "F21.v: the time of each step is extracted"
   ],
   "level": "system",
   "reqs": [
@@ -128,10 +132,12 @@
    "S7.r2",
    "UC9.main",
    "E9.b6",
-   "C31.u1"
+   "C31.u1",
+   "F22.v"
   ],
   "claims": [
-   "S7.r2: after the set number of pushes to the dev branch, the session start says a retro is due"
+   "S7.r2: after the set number of pushes to the dev branch, the session start says a retro is due",
+   "F22.v: after the set number of pushes to the dev branch, a retro is due"
   ],
   "level": "system",
   "reqs": [
@@ -186,12 +192,16 @@
   "serves": [
    "S7.r2",
    "UC9.main",
-   "C31.u1"
+   "C31.u1",
+   "F22.v",
+   "F23.v"
   ],
   "claims": [
    "S7.r2: the retro shows where the time went",
    "S7.r2: and what repeated",
-   "S7.r2: and proposes a tool for the repeated steps"
+   "S7.r2: and proposes a tool for the repeated steps",
+   "F22.v: the retro reports where the time went and which steps repeated",
+   "F23.v: a repeated step gets a tool proposal"
   ],
   "level": "system",
   "reqs": [
@@ -264,10 +274,12 @@
   "serves": [
    "S7.r3",
    "UC9.main",
-   "C31.u2"
+   "C31.u2",
+   "F24.v"
   ],
   "claims": [
-   "S7.r3: an accepted proposal is recorded in the retro file, to be built through the normal steps"
+   "S7.r3: an accepted proposal is recorded in the retro file, to be built through the normal steps",
+   "F24.v: an accepted proposal is recorded, to be built"
   ],
   "level": "system",
   "reqs": [
@@ -335,10 +347,16 @@
   "serves": [
    "S7.r3",
    "UC9.main",
-   "C28.u6"
+   "C28.u6",
+   "F8.v",
+   "F24.v",
+   "F28.v"
   ],
   "claims": [
-   "S7.r3: once built, the step runs through the tool from then on: the hand command gets a warning that names the tool"
+   "S7.r3: once built, the step runs through the tool from then on: the hand command gets a warning that names the tool",
+   "F8.v: item 2: the tool runs a part of a step that a tool exists for: the hand command is warned, naming the tool",
+   "F24.v: the step runs through the tool",
+   "F28.v: the warn setting (default) with a recorded manual step"
   ],
   "level": "system",
   "reqs": [
@@ -392,10 +410,12 @@
   "serves": [
    "S7.r4",
    "UC9.v1",
-   "E9.b5"
+   "E9.b5",
+   "F25.v"
   ],
   "claims": [
-   "S7.r4: the third retro is an overhaul, which proposes what to switch off"
+   "S7.r4: the third retro is an overhaul, which proposes what to switch off",
+   "F25.v: every third retro is an overhaul that proposes what to switch off"
   ],
   "level": "system",
   "reqs": [

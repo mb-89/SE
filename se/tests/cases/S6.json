@@ -6,11 +6,15 @@
   "serves": [
    "S6.r1",
    "UC8.main",
-   "C21.u7"
+   "C21.u7",
+   "F17.v",
+   "Q17.v"
   ],
   "claims": [
    "S6.r1: the uninstall command, the counterpart of the install line, removes every SE component",
-   "S6.r1: the project's files are unchanged"
+   "S6.r1: the project's files are unchanged",
+   "F17.v: every component SE installed is removed",
+   "Q17.v: with every component removed, only the RUNME script and the folders in use remain"
   ],
   "level": "system",
   "reqs": [
@@ -62,10 +66,14 @@
   "serves": [
    "S6.r1",
    "UC8.main",
-   "C21.u3"
+   "C21.u3",
+   "F17.v",
+   "Q17.v"
   ],
   "claims": [
-   "S6.r1: afterwards nothing of SE is installed, and SE is registered in no harness"
+   "S6.r1: afterwards nothing of SE is installed, and SE is registered in no harness",
+   "F17.v: nothing of SE remains, and SE is deregistered from every harness",
+   "Q17.v: with every component removed, the list is empty"
   ],
   "level": "system",
   "reqs": [
@@ -116,10 +124,12 @@
   "text": "Linux or Windows.",
   "serves": [
    "UC8.v1",
-   "S6.r1"
+   "S6.r1",
+   "F17.v"
   ],
   "claims": [
-   "UC8.v1: on Windows the same command removes every SE component (the OS door's fake plays Windows)"
+   "UC8.v1: on Windows the same command removes every SE component (the OS door's fake plays Windows)",
+   "F17.v: on Windows through the OS door (fake)"
   ],
   "level": "system",
   "reqs": [

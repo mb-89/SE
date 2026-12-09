@@ -33,9 +33,14 @@ type memory struct {
 	clock   *clock.Fake
 	// os and releases are what the case names for the OS door's fake (C44) and the fake release source (C22):
 	// kept for those fakes; none is built yet.
-	os       string
-	osFail   []string
-	releases map[string]any
+	os          string
+	osFail      []string
+	osInstalled map[string]any
+	osManager   string
+	releases    map[string]any
+	// home holds the files a case writes in the scratch home ({home}, such as the harness settings): kept for
+	// the harness fake, which reads none yet
+	home map[string]string
 }
 
 func newMemory(t *testing.T) *memory {
@@ -141,6 +146,7 @@ func (m *memory) setup(c *Case, step string, v any) error {
 		return fmt.Errorf("%w: no fake for a file in the scratch home", errRealOnly)
 	case "os":
 		m.os, m.osFail = osStep(v)
+		m.osInstalled, m.osManager = osMachine(v)
 	case "releases":
 		m.releases, _ = v.(map[string]any)
 	default:
@@ -233,8 +239,21 @@ func (m *memory) run(t *testing.T, c *Case, r Run) result {
 		return result{value: v, err: err}
 	case r.Agent != "":
 		t.Skip("agent run: real mode only")
+	case r.File != nil && strings.HasPrefix(fmt.Sprint(r.File["path"]), "{home}/"):
+		if m.home == nil {
+			m.home = map[string]string{}
+		}
+		p, text := fileStep(r.File, "", "")
+		m.home[p] = text
+		return result{}
+	case r.File != nil:
+		p, text := fileStep(r.File, "/fake/se", "/fake/home")
+		if err := m.files.Seed(p, []byte(text)); err != nil {
+			t.Fatalf("file %s: %v", p, err)
+		}
+		return result{}
 	}
-	t.Fatalf("run has no cmd, prompt, hook, call, agent or steps")
+	t.Fatalf("run has no cmd, prompt, hook, call, agent, file or steps")
 	return result{}
 }
 
