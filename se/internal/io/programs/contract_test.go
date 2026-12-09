@@ -40,7 +40,7 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 	t.Run("a program not on the list is refused", func(t *testing.T) {
 		r := make(t)
 		var ref *sio.Refused
-		if _, err := r.p.Run("sh", []string{"-c", "true"}, ""); !errors.As(err, &ref) {
+		if _, err := r.p.Run("bash", []string{"-c", "true"}, ""); !errors.As(err, &ref) {
 			t.Fatalf("got %v", err)
 		}
 	})
