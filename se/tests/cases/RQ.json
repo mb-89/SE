@@ -838,7 +838,7 @@
   "wave": 3
  },
  {
-  "id": "Q17.vc",
+  "id": "Q17.vc", "reference": true,
   "source": "Q17.v",
   "text": "Test: add, remove and reorder a sample component through `RUNME setup`; no file of another component changes; with every component removed, only the RUNME script remains",
   "serves": [
@@ -901,7 +901,7 @@
   "wave": 3
  },
  {
-  "id": "Q17.vd",
+  "id": "Q17.vd", "reference": true,
   "source": "Q17.v",
   "text": "Test: add, remove and reorder a sample component through `RUNME setup`; no file of another component changes; with every component removed, only the RUNME script remains",
   "serves": [
@@ -968,7 +968,7 @@
   "wave": 3
  },
  {
-  "id": "Q17.ve",
+  "id": "Q17.ve", "reference": true,
   "source": "Q17.v",
   "text": "Test: add, remove and reorder a sample component through `RUNME setup`; no file of another component changes; with every component removed, only the RUNME script remains",
   "serves": [
