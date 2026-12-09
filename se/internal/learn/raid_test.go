@@ -1,0 +1,106 @@
+package learn
+
+import (
+	"errors"
+	"strings"
+	"testing"
+	"time"
+
+	"se/internal/api"
+	"se/internal/cli"
+	sio "se/internal/io"
+	"se/internal/io/clock"
+	"se/internal/io/files"
+	"se/internal/io/git"
+	"se/internal/io/harness"
+)
+
+func project() (sio.IO, *files.Fake) {
+	tree := files.NewFake(files.Rules{Owners: files.Default()})
+	g := git.NewFake(tree)
+	g.Init("main")
+	return sio.IO{Files: tree, Git: g, Harness: harness.NewFake(nil), Env: map[string]string{},
+		Clock: clock.NewFake(time.Date(2026, 12, 9, 10, 0, 0, 0, time.UTC))}, tree
+}
+
+// C09 use 1 and error 1: an entry gets the next id of its type; a risk with impact 4 or more needs a tripwire; the
+// release reads the high risks back (E8).
+func TestRaid(t *testing.T) {
+	x, tree := project()
+	add := func(args ...string) cli.Answer { return Raid(x, append([]string{"add"}, args...), true) }
+	if a := add("risk", "APM changes", "its manifest", "--p", "3", "--i=3", "--tripwire", "apm.yml | schema"); a.Result != "R1 added" {
+		t.Fatalf("%+v", a)
+	}
+	if a := add("risk", "Big", "--p", "2", "--i", "4"); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "tripwire") {
+		t.Errorf("no tripwire: %+v", a)
+	}
+	for _, bad := range [][]string{{"risk", "x"}, {"risk", "x", "--p", "6", "--i", "1"}, {"rsk", "x"}, {"issue"}, {"issue", "x", "--q", "1"}} {
+		if a := add(bad...); a.Kind != cli.Refusal {
+			t.Errorf("%v: %+v", bad, a)
+		}
+	}
+	if a := add("issue", "an issue"); a.Result != "I1 added" {
+		t.Errorf("%+v", a)
+	}
+	x.Env["SE_CHAT_ID"] = "c1"
+	if a := add("risk", "Big", "--p", "2", "--i", "5", "--tripwire", "x"); a.Result != "R2 added" {
+		t.Errorf("%+v", a)
+	}
+	b, _ := tree.Read(raidPath)
+	if !strings.HasPrefix(string(b), "---\nformat: raid/1\n---\n") || !strings.Contains(string(b), `| apm.yml \| schema |`) ||
+		!strings.Contains(string(b), "| R2 | risk | Big | 2 | 5 | x |  | chat c1 |") {
+		t.Errorf("register:\n%s", b)
+	}
+	high, err := HighRisks(tree)
+	if err != nil || len(high) != 1 || high[0] != "R2 Big (P2 I5; tripwire: x)" {
+		t.Errorf("high risks: %q %v", high, err)
+	}
+	if a := Raid(x, []string{"add", "issue", "y"}, false); a.Kind != cli.Refusal {
+		t.Errorf("foreign project: %+v", a)
+	}
+	_ = tree.Seed(raidPath, []byte("---\nformat: raid/2\n---\n"))
+	if a := add("issue", "y"); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "raid/2 is newer") {
+		t.Errorf("newer register: %+v", a)
+	}
+	if _, err := HighRisks(tree); !errors.As(err, new(api.Newer)) {
+		t.Errorf("newer register read: %v", err)
+	}
+}
+
+// C31 use 3: the bench times each use on the reference task's scale, warns over a limit or when a use is not
+// timed, and keeps the run in .se/bench/ (bench/1). The clock moves only when a use moves it.
+func TestBench(t *testing.T) {
+	x, tree := project()
+	c := x.Clock.(*clock.Fake)
+	reference := func() uint64 { c.Advance(time.Second); return 0 } // the reference task takes 1 s: times double
+	uses := []Use{
+		{Name: "hook", Limit: 0.2, Run: func(sio.IO) error { c.Advance(50 * time.Millisecond); return nil }},
+		{Name: "checkpoint", Limit: 1, Run: BenchCommit},
+		{Name: "Vale", Limit: 1, Run: func(sio.IO) error { c.Advance(time.Second); return nil }},
+		{Name: "trace", Limit: 2},
+	}
+	a := Bench(x, nil, true, reference, uses)
+	if a.Kind != cli.Done || !strings.HasPrefix(a.Result,
+		"overhead per use (limit): hook 0.10 s (0.2), checkpoint 0.00 s (1), Vale 2.00 s (1), trace not timed (2)\n") {
+		t.Fatalf("%+v", a)
+	}
+	if len(a.Warnings) != 2 || !strings.Contains(a.Warnings[0].Cause, "Vale takes 2.00 s") || !strings.Contains(a.Warnings[1].Cause, "trace not timed") {
+		t.Errorf("warnings: %+v", a.Warnings)
+	}
+	b, err := tree.Read(".se/bench/20261209T100000Z.json")
+	if err != nil || !strings.Contains(string(b), `"format": "bench/1"`) || !strings.Contains(string(b), `"seconds": null`) {
+		t.Errorf("record %s %v", b, err)
+	}
+	if n, _ := tree.Read(benchRepo + "/learn/bench.txt"); string(n) != "1\n" {
+		t.Errorf("scratch commit: %q", n)
+	}
+	if a := Bench(x, nil, true, reference, uses[1:2]); a.Kind != cli.Done || len(a.Warnings) != 0 {
+		t.Errorf("second run: %+v", a)
+	}
+	if a := Bench(x, []string{"--agent"}, true, reference, uses); a.Kind != cli.NotBuilt {
+		t.Errorf("--agent: %+v", a)
+	}
+	if a := Bench(x, nil, false, reference, uses); a.Kind != cli.Refusal {
+		t.Errorf("foreign project: %+v", a)
+	}
+}

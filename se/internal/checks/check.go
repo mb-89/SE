@@ -164,7 +164,7 @@ func prose(x sio.IO, chat, p string) ([]Finding, error) {
 	if _, err := x.Files.Read(p); err != nil {
 		return nil, err
 	}
-	_, err := x.Programs.Run("vale", []string{"--output=JSON", p}, "")
+	err := Vale(x, p)
 	if err == nil {
 		return nil, sio.ErrNotImplemented // reading Vale's findings
 	}
@@ -181,6 +181,13 @@ func prose(x sio.IO, chat, p string) ([]Finding, error) {
 		}
 	}
 	return found, nil
+}
+
+// Vale runs Vale on the file p, the prose check of a changed file (F32); an error when Vale does not run. The
+// bench times it (C31 use 3).
+func Vale(x sio.IO, p string) error {
+	_, err := x.Programs.Run("vale", []string{"--output=JSON", p}, "")
+	return err
 }
 
 // served gives the rules a check tool serves: Vale serves the prose rules (F32).

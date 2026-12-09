@@ -2,22 +2,231 @@ package learn
 
 import (
 	"errors"
+	"fmt"
+	"strconv"
+	"strings"
 
+	"se/internal/api"
+	"se/internal/cli"
 	sio "se/internal/io"
 )
 
-// raidPath is the RAID register (C09, C41 raid/1).
-const raidPath = "docs/raid.md"
+const (
+	raidPath   = "docs/raid.md" // the RAID register (C09)
+	raidFormat = "raid/1"       // C41
+	raidUsage  = `se raid add <risk|assumption|issue|dependency> "<entry>" [--p 1-5 --i 1-5] [--tripwire "<sign>"] [--fallback "<plan>"] [--source "<where>"]`
+	// highImpact: a risk of this impact or more needs a tripwire (C09 error 1) and is a high risk for a release.
+	highImpact = 4
+)
 
-// HighRisks gives the open high risks of the RAID register (C09) for the release report (E8). Built so far: a
-// project with no register has none; reading a register answers sio.ErrNotImplemented.
+// entry is one row of the register: id, type, entry, probability, impact, tripwire, fallback, source (C09).
+type entry [8]string
+
+// columns is the head row of the register.
+func columns() entry {
+	return entry{"id", "type", "entry", "probability", "impact", "tripwire", "fallback", "source"}
+}
+
+func (e entry) impact() int { n, _ := strconv.Atoi(e[4]); return n }
+
+// prefix gives the id prefix of a type of entry; "" for no such type.
+func prefix(kind string) string {
+	switch kind {
+	case "risk":
+		return "R"
+	case "assumption":
+		return "A"
+	case "issue":
+		return "I"
+	case "dependency":
+		return "D"
+	}
+	return ""
+}
+
+// Raid is `se raid add <type> "<entry>" --p 3 --i 3 --tripwire "..."` (C09): it adds one row to docs/raid.md,
+// with the next id of its type ("R46 added"). A risk names its probability and impact (1 to 5); a risk with
+// impact 4 or more needs a tripwire. The source is the caller's chat, else the person. Only in an SE project.
+func Raid(x sio.IO, args []string, project bool) cli.Answer {
+	if !project {
+		return cli.Refuse("foreign project: SE keeps no RAID register here", "se new <name> starts an SE project")
+	}
+	if len(args) == 0 || args[0] != "add" {
+		return cli.Refuse("se raid knows add only", raidUsage)
+	}
+	e, a := parseRaid(x, args[1:])
+	if a.Kind != cli.Done {
+		return a
+	}
+	err := x.Files.Update(raidPath, owner, func(old []byte) ([]byte, error) {
+		rows, err := readRaid(old)
+		if err != nil {
+			return nil, err
+		}
+		top := 0
+		for _, r := range rows {
+			if n, err := strconv.Atoi(strings.TrimPrefix(r[0], prefix(e[1]))); err == nil && r[1] == e[1] {
+				top = max(top, n)
+			}
+		}
+		e[0] = fmt.Sprintf("%s%d", prefix(e[1]), top+1)
+		if old == nil {
+			old = []byte("---\nformat: " + raidFormat + "\n---\n\n# RAID register\n\n" + columns().row() + "\n" +
+				strings.Repeat("|---", len(e)) + "|\n")
+		}
+		return append(old, e.row()+"\n"...), nil
+	})
+	var nw api.Newer
+	switch {
+	case errors.As(err, &nw):
+		return cli.Refuse(nw.Refusal())
+	case err != nil:
+		return cli.Fail("cannot add to "+raidPath+" ("+err.Error()+")", "check "+raidPath+", then se raid add again")
+	}
+	return cli.Result(e[0] + " added")
+}
+
+// parseRaid reads the type, the entry and the options of `se raid add`, or answers the refusal.
+func parseRaid(x sio.IO, args []string) (entry, cli.Answer) {
+	var e entry
+	refuse := func(cause string) (entry, cli.Answer) { return e, cli.Refuse(cause, raidUsage) }
+	if len(args) == 0 {
+		return refuse("se raid add needs a type and an entry")
+	}
+	if prefix(args[0]) == "" {
+		near := cli.Closest(args[0], []string{"assumption", "dependency", "issue", "risk"})
+		return e, cli.Refuse("no RAID type "+args[0], "use "+strings.Join(near, " or "))
+	}
+	e[1] = args[0]
+	var words []string
+	for i := 1; i < len(args); i++ {
+		name, value, eq := strings.Cut(args[i], "=")
+		col := map[string]int{"--p": 3, "--i": 4, "--tripwire": 5, "--fallback": 6, "--source": 7}[name]
+		switch {
+		case col > 0 && eq: // --p=3
+		case col > 0 && i+1 < len(args):
+			i++
+			value = args[i]
+		case col > 0:
+			return refuse(name + " needs a value")
+		case strings.HasPrefix(args[i], "-"):
+			return refuse("unknown option " + name)
+		default:
+			words = append(words, args[i])
+			continue
+		}
+		e[col] = strings.Join(strings.Fields(value), " ")
+	}
+	e[2] = strings.Join(strings.Fields(strings.Join(words, " ")), " ")
+	if e[2] == "" {
+		return refuse("the entry has no text")
+	}
+	for _, c := range []int{3, 4} {
+		if n, err := strconv.Atoi(e[c]); e[c] != "" && (err != nil || n < 1 || n > 5) {
+			return refuse(columns()[c] + " " + e[c] + " is not 1 to 5")
+		}
+	}
+	if e[1] == "risk" {
+		switch {
+		case e[3] == "" || e[4] == "":
+			return refuse("a risk needs its probability and impact (--p, --i)")
+		case e.impact() >= highImpact && e[5] == "":
+			return e, cli.Refuse(fmt.Sprintf("a risk with impact %d or more needs a tripwire", highImpact),
+				`add --tripwire "<the sign that it comes true>"`)
+		}
+	}
+	if e[7] == "" {
+		e[7] = "person"
+		if c := x.Harness.Caller(x.Env); c.Chat != "" {
+			e[7] = "chat " + c.Chat
+		}
+	}
+	return e, cli.Result("")
+}
+
+// row is the entry as one Markdown table row; a "|" in a cell is escaped.
+func (e entry) row() string {
+	out := make([]string, len(e))
+	for i, c := range e {
+		out[i] = strings.ReplaceAll(c, "|", `\|`)
+	}
+	return "| " + strings.Join(out, " | ") + " |"
+}
+
+// readRaid reads the register (raid/1): the format line of its front matter, then the rows of its table. No
+// register: no rows.
+func readRaid(b []byte) ([]entry, error) {
+	if b == nil {
+		return nil, nil
+	}
+	lines := strings.Split(string(b), "\n")
+	format := ""
+	if strings.TrimSpace(lines[0]) == "---" {
+		for _, l := range lines[1:] {
+			if strings.TrimSpace(l) == "---" {
+				break
+			}
+			if v, ok := strings.CutPrefix(l, "format:"); ok {
+				format = strings.TrimSpace(v)
+			}
+		}
+	}
+	if err := api.CheckFormat(format, raidFormat); err != nil {
+		return nil, err
+	}
+	var rows []entry
+	for _, l := range lines {
+		cells := cellsOf(l)
+		if len(cells) != len(entry{}) || cells[0] == "id" || strings.HasPrefix(cells[0], "-") {
+			continue
+		}
+		rows = append(rows, entry(cells))
+	}
+	return rows, nil
+}
+
+// cellsOf gives the cells of a Markdown table row, or none for another line. "\|" is a "|" in a cell.
+func cellsOf(l string) []string {
+	l = strings.TrimSpace(l)
+	if len(l) < 2 || l[0] != '|' || l[len(l)-1] != '|' {
+		return nil
+	}
+	var cells []string
+	var cell strings.Builder
+	for i := 1; i < len(l); i++ {
+		switch {
+		case l[i] == '\\' && i+1 < len(l) && l[i+1] == '|':
+			cell.WriteByte('|')
+			i++
+		case l[i] == '|':
+			cells = append(cells, strings.TrimSpace(cell.String()))
+			cell.Reset()
+		default:
+			cell.WriteByte(l[i])
+		}
+	}
+	return cells
+}
+
+// HighRisks gives the open high risks of the RAID register (C09) for the release report (E8): each risk with
+// impact 4 or more, as "R3 <entry> (P2 I4; tripwire: <sign>)". No register: none.
 func HighRisks(f sio.Files) ([]string, error) {
-	_, err := f.Read(raidPath)
+	b, err := f.Read(raidPath)
 	switch {
 	case errors.Is(err, sio.ErrNotFound):
 		return nil, nil
 	case err != nil:
 		return nil, err
 	}
-	return nil, sio.ErrNotImplemented
+	rows, err := readRaid(b)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", raidPath, err)
+	}
+	var high []string
+	for _, r := range rows {
+		if r[1] == "risk" && r.impact() >= highImpact {
+			high = append(high, fmt.Sprintf("%s %s (P%s I%s; tripwire: %s)", r[0], r[2], r[3], r[4], r[5]))
+		}
+	}
+	return high, nil
 }
