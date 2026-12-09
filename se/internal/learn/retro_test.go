@@ -63,3 +63,17 @@ func TestRetroReadsEveryChatSinceTheLastRetro(t *testing.T) {
 		t.Errorf("the rest of the retro: %+v", a.Warnings)
 	}
 }
+
+// E9 behaviour 7 (C31, C39 error 2): with Copilot as the harness, a retro with no OpenTelemetry file export is
+// refused with the harness's answer, which names the setting; reading an export is not built.
+func TestRetroCopilotExport(t *testing.T) {
+	h := harness.NewFake(nil)
+	x := sio.IO{Harness: h, Env: map[string]string{"COPILOT_OTEL_FILE_EXPORTER_PATH": "/tmp/otel.jsonl"}}
+	if a := Retro(x, []string{"copilot"}); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "OpenTelemetry") {
+		t.Fatalf("no export file: %+v", a)
+	}
+	h.Exports["/tmp/otel.jsonl"] = true
+	if a := Retro(x, []string{"copilot"}); a.Kind != cli.NotBuilt {
+		t.Fatalf("an export file: %+v", a)
+	}
+}
