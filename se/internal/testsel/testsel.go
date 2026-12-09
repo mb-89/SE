@@ -268,6 +268,26 @@ func findings(tests []Result) []api.Finding {
 	return out
 }
 
+// Settings are the settings E7 reads, with their defaults (C04): tests.background starts the selected tests after
+// a tool call changed a file (F30).
+func Settings() map[string]any { return map[string]any{"tests.background": false} }
+
+// AfterChange is what E7 says after a tool call changed the file p: the tests it affects with no pass kept, as
+// findings (F27), and with tests.background on, a background `se test` for them and the line that says so (F30).
+func AfterChange(x sio.IO, chat, p string) ([]api.Finding, string) {
+	found := Pending(x, p)
+	if len(found) == 0 {
+		return nil, ""
+	}
+	if v, _ := state.Read(x, Settings(), chat).Get("tests.background"); v.Value != true {
+		return found, ""
+	}
+	if err := x.Programs.Detach([]string{"test"}); err != nil {
+		return found, "tests: did not start in the background (" + err.Error() + "); remedy: se test"
+	}
+	return found, fmt.Sprintf("tests: %d selected, running in the background", len(found))
+}
+
 // Pending gives the findings of the Go tests that the changed file p affects and that have no pass kept for their
 // inputs (F27): the PostToolUse hook reports them. None outside an SE project or when go does not run.
 func Pending(x sio.IO, p string) []api.Finding {

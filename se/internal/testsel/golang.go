@@ -132,6 +132,12 @@ func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
 		return (b == "go.mod" || b == "go.sum") && path.Dir(c) == m
 	})
 	modules, _ := checks.Modules(x.Files)
+	var ioSuites []string
+	for _, md := range modules {
+		if md.IO {
+			ioSuites = append(ioSuites, md.Suite)
+		}
+	}
 	var out ran
 	var todo []goPkg
 	for _, ip := range slices.Sorted(maps.Keys(plain)) {
@@ -190,7 +196,7 @@ func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
 				}
 			}
 		}
-		results, err := goRun(x, s, m, sel)
+		results, err := goRun(x, s, m, sel, ioSuites)
 		if err != nil {
 			return ran{}, err
 		}
@@ -243,35 +249,56 @@ func goReady(todo []goPkg, modules []checks.Module, dirs map[string]string) []go
 }
 
 // goRun runs the tests with `go test -json` in the module folder m and gives the result of each ("<import
-// path>.<test>") and of each package. Work runs (C6) run each test twice, so a flaky test shows (F27). In s.dry
-// nothing runs: each test is "pending".
-func goRun(x sio.IO, s selection, m string, tests []goTest) (map[string]string, error) {
-	if len(tests) == 0 {
-		return nil, nil
-	}
+// path>.<test>") and of each package. The suites of the I/O modules (ioSuites) reach git and the network; every
+// other test runs sealed (C9). Work runs (C6) run each test twice, so a flaky test shows (F27). In s.dry nothing
+// runs: each test is "pending".
+func goRun(x sio.IO, s selection, m string, tests []goTest, ioSuites []string) (map[string]string, error) {
 	out := map[string]string{}
-	var pkgs, names []string
-	for _, t := range tests {
-		out[t.pkg+"."+t.name] = "pending"
-		if !slices.Contains(pkgs, t.pkg) {
-			pkgs = append(pkgs, t.pkg)
-		}
-		if !slices.Contains(names, t.name) {
-			names = append(names, t.name)
-		}
-	}
 	if s.dry {
+		for _, t := range tests {
+			out[t.pkg+"."+t.name] = "pending"
+		}
 		return out, nil
 	}
-	args := []string{"test", "-json", "-count=1"}
-	if s.work {
-		args = []string{"test", "-json", "-count=2", "-run", "^(" + strings.Join(names, "|") + ")$"}
+	reach, sealed := []goTest{}, []goTest{}
+	for _, t := range tests {
+		if slices.Contains(ioSuites, t.file) {
+			reach = append(reach, t)
+		} else {
+			sealed = append(sealed, t)
+		}
 	}
-	r, err := x.Programs.Run("go", inModule(m, append(args, pkgs...)), "")
-	if err != nil {
-		return nil, err
+	both := len(reach) > 0 && len(sealed) > 0
+	for _, part := range []struct {
+		tests []goTest
+		run   func(name string, args []string, stdin string) (sio.Result, error)
+	}{{reach, x.Programs.Run}, {sealed, x.Programs.Sealed}} {
+		if len(part.tests) == 0 {
+			continue
+		}
+		var pkgs, names []string
+		for _, t := range part.tests {
+			if !slices.Contains(pkgs, t.pkg) {
+				pkgs = append(pkgs, t.pkg)
+			}
+			if !slices.Contains(names, t.name) {
+				names = append(names, t.name)
+			}
+		}
+		args := []string{"test", "-json", "-count=1"}
+		if s.work {
+			args[2] = "-count=2"
+		}
+		if s.work || both {
+			args = append(args, "-run", "^("+strings.Join(names, "|")+")$")
+		}
+		r, err := part.run("go", inModule(m, append(args, pkgs...)), "")
+		if err != nil {
+			return nil, err
+		}
+		maps.Copy(out, goResults(r.Stdout))
 	}
-	return goResults(r.Stdout), nil
+	return out, nil
 }
 
 // goTestNames gives the test functions of a package's test files in the folder dir: `func TestXxx(t *testing.T)`.

@@ -6,7 +6,10 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"os"
 	"os/exec"
+	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -40,11 +43,69 @@ type Real struct {
 }
 
 func (r Real) Run(name string, args []string, stdin string) (sio.Result, error) {
-	list := r.List
-	if list == nil {
-		list = List()
+	return r.run(name, args, stdin, nil)
+}
+
+// noRoute is a proxy address where nothing listens: a sealed program reaches no host through it.
+const noRoute = "http://127.0.0.1:9"
+
+// Sealed runs the program with a PATH that holds only the program itself (no git), every proxy variable set to
+// noRoute and cgo off (C9). Programs that open sockets without a proxy are not cut off: the sandbox is the guard.
+func (r Real) Sealed(name string, args []string, stdin string) (sio.Result, error) {
+	p, err := exec.LookPath(name)
+	if err != nil || onList(r.list(), name) != nil {
+		return r.Run(name, args, stdin) // the same refusal or missing program as Run
 	}
-	if err := onList(list, name); err != nil {
+	dir, err := os.MkdirTemp("", "se-sealed-")
+	if err != nil {
+		return sio.Result{}, err
+	}
+	defer os.RemoveAll(dir)
+	if err := os.Symlink(p, filepath.Join(dir, filepath.Base(p))); err != nil {
+		return sio.Result{}, err
+	}
+	env := r.Env
+	if env == nil {
+		env = os.Environ()
+	}
+	env = slices.DeleteFunc(slices.Clone(env), func(kv string) bool {
+		k, _, _ := strings.Cut(kv, "=")
+		return k == "PATH" || k == "CGO_ENABLED" || strings.HasSuffix(strings.ToLower(k), "_proxy")
+	})
+	env = append(env, "PATH="+dir, "CGO_ENABLED=0", "NO_PROXY=", "no_proxy=")
+	for _, k := range []string{"HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy"} {
+		env = append(env, k+"="+noRoute)
+	}
+	return r.run(name, args, stdin, env)
+}
+
+// Detach starts this program with the arguments in its own process group, its output discarded, and does not wait.
+func (r Real) Detach(args []string) error {
+	self, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	c := exec.Command(self, args...)
+	c.Dir = r.Dir
+	if r.Env != nil {
+		c.Env = r.Env
+	}
+	if err := c.Start(); err != nil {
+		return err
+	}
+	return c.Process.Release()
+}
+
+func (r Real) list() []string {
+	if r.List == nil {
+		return List()
+	}
+	return r.List
+}
+
+// run runs the program; env, if set, is its whole environment.
+func (r Real) run(name string, args []string, stdin string, env []string) (sio.Result, error) {
+	if err := onList(r.list(), name); err != nil {
 		return sio.Result{}, err
 	}
 	p, err := exec.LookPath(name)
@@ -55,6 +116,9 @@ func (r Real) Run(name string, args []string, stdin string) (sio.Result, error) 
 	c.Dir, c.Stdin = r.Dir, strings.NewReader(stdin)
 	if r.Env != nil {
 		c.Env = r.Env
+	}
+	if env != nil {
+		c.Env = env
 	}
 	var o, e bytes.Buffer
 	c.Stdout, c.Stderr = &o, &e
@@ -71,12 +135,15 @@ func (r Real) Run(name string, args []string, stdin string) (sio.Result, error) 
 // Program is a taught program that answers any arguments.
 type Program func(args []string, stdin string) sio.Result
 
-// Fake answers from what the test taught it. It behaves like Real for the list and for a missing program.
+// Fake answers from what the test taught it. It behaves like Real for the list and for a missing program. Sealed
+// answers as Run does and keeps its command line in SealedLines; Detach keeps its arguments in Detached.
 type Fake struct {
-	List     []string // nil: the default List
-	lines    map[string]sio.Result
-	programs map[string]Program
-	missing  map[string]bool
+	List        []string // nil: the default List
+	SealedLines []string // the command lines run sealed
+	Detached    [][]string
+	lines       map[string]sio.Result
+	programs    map[string]Program
+	missing     map[string]bool
 }
 
 func NewFake() *Fake {
@@ -108,6 +175,16 @@ func (f *Fake) Taught() []string {
 	}
 	sort.Strings(out)
 	return out
+}
+
+func (f *Fake) Sealed(name string, args []string, stdin string) (sio.Result, error) {
+	f.SealedLines = append(f.SealedLines, Line(name, args))
+	return f.Run(name, args, stdin)
+}
+
+func (f *Fake) Detach(args []string) error {
+	f.Detached = append(f.Detached, args)
+	return nil
 }
 
 func (f *Fake) Run(name string, args []string, stdin string) (sio.Result, error) {

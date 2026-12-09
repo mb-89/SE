@@ -111,3 +111,21 @@ func TestStartsThroughTheOSDoor(t *testing.T) {
 		}
 	}
 }
+
+// C9: a sealed run reaches no git; the program itself still runs.
+func TestRealSealed(t *testing.T) {
+	if os.Getenv("SE_REAL") != "1" {
+		t.Skip("real module: set SE_REAL=1")
+	}
+	res, err := Real{}.Sealed("go", []string{"env", "GOOS"}, "")
+	if err != nil || res.Exit != 0 || strings.TrimSpace(res.Stdout) == "" {
+		t.Fatalf("go: %+v %v", res, err)
+	}
+	dir := t.TempDir()
+	_ = os.WriteFile(dir+"/go.mod", []byte("module m\n\ngo 1.22\n"), 0o644)
+	_ = os.WriteFile(dir+"/m_test.go", []byte("package m\n\nimport (\n\t\"os/exec\"\n\t\"testing\"\n)\n\n"+
+		"func TestGit(t *testing.T) {\n\tif _, err := exec.LookPath(\"git\"); err == nil {\n\t\tt.Fatal(\"git found\")\n\t}\n}\n"), 0o644)
+	if res, err := (Real{Dir: dir}).Sealed("go", []string{"test", "./..."}, ""); err != nil || res.Exit != 0 {
+		t.Fatalf("git on the sealed PATH: %+v %v", res, err)
+	}
+}
