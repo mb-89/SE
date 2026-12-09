@@ -7,8 +7,9 @@ an item is done when its cases pass in memory on the default branch. Nothing els
 Usage:
   build.py status [--wave N]   per item: ready cases and how many pass on this tree; the next item to build
   build.py brief ITEM          the worker's brief for ITEM (e.g. w1-C04): cases, design, contracts, paths it may write
-  build.py land BRANCH         8.2: merge the default branch into BRANCH in a temporary tree, check it, and move the
-                               default branch only when every check passes; then push
+  build.py land BRANCH         8.2: fetch the remote's default branch, merge it into BRANCH in a temporary tree, check it,
+                               and move the default branch only when every check passes; then push (refused if
+                               another worker landed first: run it again)
 Default branch: concept-research (the only branch this run may push)."""
 import json, glob, os, re, subprocess, sys, tempfile, shutil
 from collections import defaultdict
@@ -92,6 +93,11 @@ def brief(name):
     print('Never change: ' + ', '.join(FIXED))
 
 def land(branch):
+    # Several workers land from their own clones: start from the remote's default branch.
+    sh(f'git fetch -q origin {MAIN}')
+    if sh('git rev-parse --abbrev-ref HEAD').stdout.strip() != MAIN or sh('git status --porcelain -- se').stdout.strip():
+        sys.exit(f'refused: the main tree is not a clean {MAIN}; remedy: commit, then git checkout {MAIN}')
+    sh(f'git merge -q --ff-only origin/{MAIN}')
     base = sh(f'git rev-parse {MAIN}').stdout.strip()
     tmp = tempfile.mkdtemp(prefix='land-')
     try:
@@ -118,8 +124,9 @@ def land(branch):
         gained = sorted(i for i, ok in after.items() if ok and not before.get(i))
         head = sh('git rev-parse HEAD', cwd=tmp).stdout.strip()
         sh(f'git merge --ff-only {head}')
-        for k in range(4):
-            if sh(f'git push -q origin {MAIN}', check=False).returncode == 0: break
+        if sh(f'git push -q origin {MAIN}', check=False).returncode:
+            sh(f'git reset -q --keep {base}')
+            sys.exit(f'refused: another worker landed first; remedy: run build.py land {branch} again')
         print(f'landed {head[:8]} on {MAIN}; new passing cases: {len(gained)} ({", ".join(gained[:20])})')
     finally:
         sh(f'git worktree remove --force {tmp}', check=False); shutil.rmtree(tmp, ignore_errors=True)

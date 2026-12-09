@@ -2,13 +2,16 @@
  {
   "id": "C06.u1",
   "source": "C06 use 1",
-  "text": "log(\"cli\", \"se land\", result=\"refused\", findings=1)  ->  one line, ISO 8601 UTC timestamp",
+  "text": "log(\"cli\", \"se push dev\", result=\"refused\", findings=1)  ->  one line, ISO 8601 UTC timestamp: `<time>\\t<source>\\t<operation>\\t<result>[\\t<details>]` (`2026-12-08T19:27:20Z\\tcli\\tse push dev\\trefused\\tfindings=1`) (CR-13)",
+  "serves": [
+   "C06.u1"
+  ],
+  "claims": [
+   "log writes one line: an ISO 8601 UTC time, the source, the operation and the result"
+  ],
   "level": "contract",
   "reqs": [
    "Q14"
-  ],
-  "serves": [
-   "C06.u1"
   ],
   "needs": [
    "E9"
@@ -24,67 +27,32 @@
    "call": "E9.log",
    "args": {
     "source": "cli",
-    "operation": "se land",
+    "operation": "se push dev",
     "result": "refused",
     "findings": 1
    }
   },
   "want": {
    "files": {
-    ".se/op.log": "se land"
+    ".se/op.log": "Z\tcli\tse push dev\trefused"
    }
   },
   "status": "ready",
-  "note": "Argument names after the contract example; the ISO 8601 UTC timestamp form is not checked by a fragment."
- },
- {
-  "id": "C06.u2",
-  "source": "C06 use 2",
-  "text": "logged(\"se.toml\")  ->  the sha256 of the last write of that path that `se config` logged, or none (E2 reads it for C04; CR-5)",
-  "level": "contract",
-  "reqs": [],
-  "serves": [],
-  "needs": [
-   "E9"
-  ],
-  "kind": "api",
-  "wave": 2,
-  "setup": [
-   {
-    "se_project": {}
-   },
-   {
-    "chat": {
-     "id": "c1",
-     "set": {
-      "rule.tst-002.level": "warning"
-     }
-    }
-   }
-  ],
-  "run": {
-   "call": "E9.logged",
-   "args": {
-    "path": ".se/sessions/c1.toml"
-   }
-  },
-  "want": {
-   "result": {
-    "sha256": "3fcfe98d05b30964846f1f43951be60609ff4545e69d692df141ffb5cfecc304"
-   }
-  },
-  "status": "ready",
-  "note": "The chat step logs the chat file as /se-config does, with the sha256 of its text (rule.tst-002.level = \"warning\"). The chat file stands in for se.toml: the hash of a se.toml that se config writes is not known to the table. Call name E9.logged, argument path and result field sha256 are assumed. The \"none\" half is not checked."
+  "note": "The line form is C06.u1 (CR-13 part 3)."
  },
  {
   "id": "C06.e1",
   "source": "C06 error 1",
   "text": "The log cannot be written -> the operation goes on, and the next `se state` warns \"op-log not written since <time>\"",
-  "level": "contract",
-  "reqs": [],
   "serves": [
    "C06.e1"
   ],
+  "claims": [
+   "the operation goes on when the log cannot be written",
+   "the next se state warns with the text"
+  ],
+  "level": "contract",
+  "reqs": [],
   "needs": [
    "E9",
    "E2",
@@ -111,23 +79,30 @@
    ]
   },
   "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "next: "
+   ],
    "stderr_contains": [
-    "op-log not written since"
+    "se: warning: op-log not written since "
    ]
   },
   "status": "ready",
-  "note": "A directory in place of .se/op.log makes the log unwritable; the warning is assumed on stderr."
+  "note": "A folder in place of .se/op.log makes the log unwritable."
  },
  {
   "id": "C06.e2",
   "source": "C06 error 2",
-  "text": "The time of the first unwritten line is kept in the se-003 critical finding; the next written line closes it (CR-6)",
+  "text": "The time of the first unwritten line is kept in the se-003 warning finding; the next written line closes it",
+  "serves": [
+   "C06.e2"
+  ],
+  "claims": [
+   "the time of the first unwritten line is kept in the se-003 warning finding"
+  ],
   "level": "contract",
   "reqs": [
    "Q14"
-  ],
-  "serves": [
-   "C06.e2"
   ],
   "needs": [
    "E9",
@@ -147,7 +122,7 @@
    {
     "file": {
      "path": ".se/findings.json",
-     "text": "{\"format\": \"findings/1\", \"findings\": [{\"rule\": \"se-003\", \"path\": \".se/op.log\", \"severity\": \"critical\", \"cause\": \"op-log not written since 2026-12-01T10:00:00Z (.se/op.log is a folder)\", \"remedy\": \"make .se/op.log a file SE can append to\"}]}\n"
+     "text": "{\"format\": \"findings/1\", \"findings\": [{\"rule\": \"se-003\", \"path\": \".se/op.log\", \"severity\": \"warning\", \"cause\": \"op-log not written since 2026-12-01T10:00:00Z\", \"remedy\": \"make .se/op.log a file SE can append to\"}]}\n"
     }
    }
   ],
@@ -162,27 +137,35 @@
    ]
   },
   "want": {
+   "exit": 0,
    "stderr_contains": [
     "op-log not written since 2026-12-01T10:00:00Z"
-   ]
+   ],
+   "files": {
+    ".se/findings.json": "se-003"
+   }
   },
   "status": "ready",
-  "note": "First half: the time of the first unwritten line is kept. The setup builds what an earlier failure left: the log is still a folder, and the open se-003 finding names 2026-12-01T10:00:00Z. se mode fails to log again later; se state must still name the first time. The findings file follows findings/1 as E6 writes it (assumed: the contract does not fix the fields). The second half (the next written line closes it) is C06.a1."
+  "note": "The setup builds what an earlier failure left: the log is still a folder, and the open se-003 finding names the first time. The findings file follows findings/1 with the fields of C05."
  },
  {
-  "id": "C06.a1",
-  "source": "C06 error 2 (CR-6), second half",
-  "text": "The next line written to the op log closes the open se-003 critical finding",
+  "id": "C06.e2b",
+  "source": "C06 error 2",
+  "text": "The time of the first unwritten line is kept in the se-003 warning finding; the next written line closes it",
+  "serves": [
+   "C06.e2"
+  ],
+  "claims": [
+   "the next written line closes the se-003 finding"
+  ],
   "level": "contract",
   "reqs": [],
-  "serves": [],
   "needs": [
    "E9",
    "E6",
    "E4"
   ],
   "kind": "cli",
-  "wave": 3,
   "setup": [
    {
     "se_project": {}
@@ -190,7 +173,7 @@
    {
     "file": {
      "path": ".se/findings.json",
-     "text": "{\"format\": \"findings/1\", \"findings\": [{\"rule\": \"se-003\", \"path\": \".se/op.log\", \"severity\": \"critical\", \"cause\": \"op-log not written since 2026-12-01T10:00:00Z (.se/op.log is a folder)\", \"remedy\": \"make .se/op.log a file SE can append to\"}]}\n"
+     "text": "{\"format\": \"findings/1\", \"findings\": [{\"rule\": \"se-003\", \"path\": \".se/op.log\", \"severity\": \"warning\", \"cause\": \"op-log not written since 2026-12-01T10:00:00Z\", \"remedy\": \"make .se/op.log a file SE can append to\"}]}\n"
     }
    }
   ],
@@ -205,6 +188,7 @@
    ]
   },
   "want": {
+   "exit": 0,
    "stdout_contains": [
     "0 open"
    ],
@@ -212,8 +196,6 @@
     ".se/op.log": "se mode"
    }
   },
-  "status": "ready",
-  "added": true,
-  "note": "The setup builds what an earlier failure left (an open se-003 finding) with a log SE can write again. se mode writes a line, which closes the finding. A case of its own: one run cannot make the log unwritable and then writable again."
+  "status": "ready"
  }
 ]

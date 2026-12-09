@@ -197,6 +197,8 @@ func (m *memory) sh(line string) error {
 			err = m.git.Checkout(last)
 		case is("mkdir", "-p"):
 			err = m.files.Mkdir(last)
+		case is("git", "init", "-b"):
+			m.git.Init(last) // a repository with no commits yet
 		case is("git", "init", "--bare"):
 			m.git.InitBare(last)
 		case len(a) == 5 && a[0] == "git" && a[1] == "remote" && a[2] == "add":
@@ -221,7 +223,9 @@ func (m *memory) run(t *testing.T, c *Case, r Run) result {
 	case len(r.Steps) > 0:
 		var last result
 		for _, s := range r.Steps {
-			last = m.run(t, c, s)
+			if last = m.run(t, c, s); last.notImplemented() {
+				return last // the later steps need what this one did not build: red for the right reason
+			}
 		}
 		return last
 	case r.Cmd != "":
@@ -251,6 +255,12 @@ func (m *memory) run(t *testing.T, c *Case, r Run) result {
 		p, text := fileStep(r.File, "", "")
 		m.home[p] = text
 		return result{}
+	case r.Shell != "" || r.Dir != "":
+		t.Fatalf("a shell run step or a cmd in a folder needs real mode: mark the case real_only")
+	case r.File != nil && deletes(r.File):
+		p, _ := fileStep(r.File, "/fake/se", "/fake/home")
+		m.files.Delete(p)
+		return result{}
 	case r.File != nil:
 		p, text := fileStep(r.File, "/fake/se", "/fake/home")
 		if err := m.files.Seed(p, []byte(text)); err != nil {
@@ -258,7 +268,7 @@ func (m *memory) run(t *testing.T, c *Case, r Run) result {
 		}
 		return result{}
 	}
-	t.Fatalf("run has no cmd, prompt, hook, call, suite, agent, file or steps")
+	t.Fatalf("run has no cmd, prompt, hook, call, suite, agent, file, shell or steps")
 	return result{}
 }
 

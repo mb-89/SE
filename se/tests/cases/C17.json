@@ -3,11 +3,14 @@
   "id": "C17.u1",
   "source": "C17 use 1",
   "text": "se check ch6/contracts.json  ->  \"2 findings: doc-003 warning (line 4), des-004 error (C12 has no users); remedy: ...\"",
-  "level": "contract",
-  "reqs": [],
   "serves": [
    "C17.u1"
   ],
+  "claims": [
+   "se check of a file names each finding with its rule, severity and cause, and the remedy"
+  ],
+  "level": "contract",
+  "reqs": [],
   "needs": [
    "E6",
    "E2",
@@ -30,24 +33,29 @@
    "cmd": "se check ch6/contracts.json"
   },
   "want": {
+   "exit": 0,
    "stdout_contains": [
-    "des-004 error",
-    "C12 has no users",
-    "remedy:"
+    "des-004 error (C12 has no users); remedy: "
+   ],
+   "unchanged": [
+    ".se"
    ]
   },
   "status": "ready",
-  "note": "Assumes des-004 flags a contract with an empty users list, as the C17 example shows (\"C12 has no users\"). doc-003 is not reproduced: its rule is not given."
+  "note": "des-004 flags a contract with no users, as the example shows. doc-003 is not reproduced: no contract gives its rule."
  },
  {
   "id": "C17.u2",
   "source": "C17 use 2",
   "text": "se check --changed  ->  checks every file changed since the last checkpoint",
-  "level": "contract",
-  "reqs": [],
   "serves": [
    "C17.u2"
   ],
+  "claims": [
+   "se check --changed checks the files changed since the last checkpoint"
+  ],
+  "level": "contract",
+  "reqs": [],
   "needs": [
    "E6",
    "E2",
@@ -81,6 +89,10 @@
   "want": {
    "stdout_contains": [
     "des-004"
+   ],
+   "exit": 0,
+   "unchanged": [
+    ".se"
    ]
   },
   "status": "ready",
@@ -89,13 +101,16 @@
  {
   "id": "C17.u3",
   "source": "C17 use 3",
-  "text": "se check --all --release  ->  checks the whole release tree with the project settings and defaults only (E8 at release, Q9)",
+  "text": "se check --all --release  ->  checks the whole release tree with the project settings and defaults only (E8 at a push to release, Q9)",
+  "serves": [
+   "C17.u3"
+  ],
+  "claims": [
+   "se check --all --release checks the whole tree with the project settings and the defaults only (a chat setting that switches the rule off is ignored)"
+  ],
   "level": "contract",
   "reqs": [
    "Q9"
-  ],
-  "serves": [
-   "C17.u3"
   ],
   "needs": [
    "E6",
@@ -134,19 +149,85 @@
    "stdout_contains": [
     "des-004 error",
     "C12 has no users"
+   ],
+   "exit": 0,
+   "unchanged": [
+    ".se"
    ]
   },
   "status": "ready",
   "note": "The chat c1 switches des-004 off, and the agent of c1 runs the check, so the call has the chat's settings (review w3 finding 9, CR-7 G11): without --release it would give no finding. --release must ignore the chat and report des-004 at its project level (the default, error). Assumes des-004 flags a contract with an empty users list, as the C17 example shows (\"C12 has no users\")."
  },
  {
+  "id": "C17.u4",
+  "source": "C17 use 4",
+  "text": "se check ch6/contracts.json  ->  an error finding for each contract use or error of the project (`ch6/contracts.json`, uses and errors per contract) that no test names in a comment line `serves: <C..>.u<n>` (F39); se check of a file of an I/O module  ->  an error finding naming the module when its code and contract differ from the hash of its last pass against the real module (`.se/io-suites.toml`: `[<module>] hash = \"<sha256>\"`) (F39; CR-13)",
+  "serves": [
+   "C17.u4"
+  ],
+  "claims": [
+   "a contract error that no test names gets an error finding too (F39.v checks a use)"
+  ],
+  "level": "contract",
+  "reqs": [
+   "F39"
+  ],
+  "needs": [
+   "E6",
+   "E7"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "ch6/contracts.json",
+     "text": "{\n \"contracts\": {\n  \"C01\": {\n   \"name\": \"Store\",\n   \"owner\": \"E1 Store\",\n   \"users\": [\"E2 Logic\"],\n   \"uses\": [\"store.get(k) -> the value\"],\n   \"errors\": [\"No key -> refused\"]\n  }\n }\n}\n"
+    }
+   },
+   {
+    "file": {
+     "path": "store/store_test.go",
+     "text": "package store\n\n// serves: C01.u1\nfunc TestGet() {}\n"
+    }
+   },
+   {
+    "commit": "contracts and a suite"
+   }
+  ],
+  "run": {
+   "cmd": "se check ch6/contracts.json"
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "error",
+    "C01.e1"
+   ],
+   "stdout_not_contains": [
+    "C01.u1 "
+   ],
+   "unchanged": [
+    ".se"
+   ]
+  },
+  "status": "ready"
+ },
+ {
   "id": "C17.e1",
   "source": "C17 error 1",
-  "text": "A path outside the repository -> refused",
-  "level": "contract",
-  "reqs": [],
+  "text": "A path outside the repository -> refused: \"/etc/hostname is outside the repository\"; remedy: \"name a path in the repository\" (CR-13)",
   "serves": [
    "C17.e1"
+  ],
+  "claims": [
+   "a path outside the repository is refused with the text and the remedy"
+  ],
+  "level": "contract",
+  "reqs": [
+   "Q16"
   ],
   "needs": [
    "E6",
@@ -163,12 +244,15 @@
    "cmd": "se check /etc/hostname"
   },
   "want": {
+   "exit": 2,
    "stderr_contains": [
-    "refused",
-    "/etc/hostname"
+    "/etc/hostname is outside the repository"
+   ],
+   "remedy": "name a path in the repository",
+   "unchanged": [
+    ".se"
    ]
   },
-  "status": "ready",
-  "note": "The word refused is from the contract; the rest of the text is not fixed. Refusal assumed on stderr."
+  "status": "ready"
  }
 ]
