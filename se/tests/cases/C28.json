@@ -135,6 +135,40 @@
   "note": "The harness starts se mcp, not a shell call of the agent, so the process has no SE_CHAT_ID: the run has no \"by\": \"agent\" on purpose (review w3 finding 1). A tools/call is the agent's call all the same, so se config set is refused with the C04 error 2 text, and nothing is committed. A work branch, so the refusal is not the one of the default branch (C02 error 4). Assumes the MCP tool \"config\" with the argument \"args\" of the tools/list of C28.u3; the MCP form of the refusal (isError or a JSON-RPC error) is not checked, only its text."
  },
  {
+  "id": "C28.u5",
+  "source": "C28 use 5",
+  "text": "A component manifest (`registry/<name>.toml`, component/1) is TOML 1.0, read by the same TOML reader as `se.toml` (CR-8)",
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E4"
+  ],
+  "kind": "api",
+  "wave": 4,
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "registry/fmt.toml",
+     "text": "format = \"component/1\"  # a comment\nname = \"fmt\"\nkind = \"tool\"\nhelp = \"format the files\"\n"
+    }
+   }
+  ],
+  "run": {
+   "cmd": "se --list"
+  },
+  "want": {
+   "stdout_contains": [
+    "fmt",
+    "format the files"
+   ]
+  },
+  "status": "ready",
+  "note": "A trailing comment is valid TOML 1.0; the manifest must not be left out (review-w4 finding 16; CR-8 H5). Running the component is not checked here."
+ },
+ {
   "id": "C28.e1",
   "source": "C28 error 1",
   "text": "Unknown command -> the closest names from the registry",

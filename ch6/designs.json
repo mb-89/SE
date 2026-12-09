@@ -346,6 +346,7 @@
     "checks/",
     "hooks/",
     "styles/",
+    ".vale.ini",
     ".se/findings.json",
     "modules.toml"
    ],

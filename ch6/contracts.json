@@ -42,7 +42,8 @@
    "uses": [
     "Each element writes files only in the paths it owns (6.2) and leaves them uncommitted.",
     "se checkpoint --step 6.1  ->  \"committed 4f2a1c: step 6.1 (3 files)\"",
-    "An element-owned file outside every step (AGENTS.md, `.se/corrections.toml`, `docs/decisions/`) is committed with the checkpoint of the step in which it changed (C07) (CR-7)"
+    "An element-owned file outside every step (AGENTS.md, `.se/corrections.toml`, `docs/decisions/`) is committed with the checkpoint of the step in which it changed (C07) (CR-7)",
+    "se checkpoint --step 6.1  ->  the commit carries `SE-Inputs: <hash>` of the step's inputs (C42) (CR-8)"
    ],
    "crosses": "Files on the work branch, and commits. A commit names its paths: the changed files in the step's owned paths; the local files of C41 are never committed (CR-5). Only E2 commits on the work branch; only E8 writes the default branch and tags (C18).",
    "errors": [
@@ -509,7 +510,9 @@
    ],
    "uses": [
     "The harness calls the session-start hook; SE answers with the mode and the state in at most 5 s, and logs the SE version and the harness name and version (C06)",
-    "`se` cannot run in a hook (missing, crashed, timed out) -> the hook script lets the call pass and prints a critical notice; only the landing and the release refuse while SE is down (fail closed there only)"
+    "`se` cannot run in a hook (missing, crashed, timed out) -> the hook script lets the call pass and prints a critical notice; only the landing and the release refuse while SE is down (fail closed there only)",
+    "In a foreign project the session start says what SE does there: \"foreign project: SE refuses the agent's writes here until se new\" (E6) (CR-8)",
+    "At the first start of a chat the harness version may be \"unknown\" (no transcript entry yet); the retro reads the versions from the transcripts (CR-8)"
    ],
    "crosses": "A session event in; a short context text out.",
    "errors": [
@@ -573,7 +576,8 @@
     "se <step> or se <tool> [args]  ->  the result, or \"se: refused: <cause>; remedy: <remedy>\" (C43)",
     "se --list  ->  the steps and tools from the component registry, with one line each",
     "se mcp  ->  the same tools as an MCP server",
-    "se mcp serves the agent: every tools/call is the agent's call, so the agent's limits hold there too (C04 error 2) (CR-7)"
+    "se mcp serves the agent: every tools/call is the agent's call, so the agent's limits hold there too (C04 error 2) (CR-7)",
+    "A component manifest (`registry/<name>.toml`, component/1) is TOML 1.0, read by the same TOML reader as `se.toml` (CR-8)"
    ],
    "crosses": "A command with arguments; a report with result, or cause and remedy (Q5).",
    "errors": [
@@ -901,7 +905,7 @@
     "A reader meets a newer major -> refused: \"findings/2 is newer than this SE reads; run RUNME --upgrade\"; an older major -> read as it is, or a named gap (Q6)",
     "`.gitignore` written by E2 at the project start lists the machine-local files"
    ],
-   "crosses": "The table of stored formats: path, owner, committed or local, format name. Committed: `se.toml` (E2, settings/1), `docs/changes/` (E2, change/1), `docs/decisions/` (E3, MADR 4.0, front matter `format: madr/4`), `.se/corrections.toml` (E3, corrections/1), `docs/raid.md` (E9, raid/1), `docs/retros/` (E9, retro/1), `.se/releases/` (E8, release/1), `docs/handover.md` (E2, handover/1: the open step, what was done, what is next, written before a compaction or a clear), `modules.toml` (E6, modules/1: each module of the project with its folder and its block list, read by the F38 check), `.se/io-suites.toml` (E7, io-suites/1: per I/O module the hash of its code and contract when its suite last passed against the real module), `process/` (E2, process/1, C42), `registry/` (E4, component/1), `apm.yml` and `apm.lock` (E1, APM). Local (ignored by Git): `.se/sessions/` (E2, settings/1), `.se/op.log` (E9, op-log/1), `.se/step.log` (E9, step-log/1), `.se/findings.json` (E6, findings/1), `.se/results/` (E7, results/1), `.se/load-ledger` (E3, ledger/1), `.se/bench/` (E9, bench/1). The person's own files (AGENTS.md, source code) carry no format line.",
+   "crosses": "The table of stored formats: path, owner, committed or local, format name. Committed: `se.toml` (E2, settings/1), `docs/changes/` (E2, change/1), `docs/decisions/` (E3, MADR 4.0, front matter `format: madr/4`), `.se/corrections.toml` (E3, corrections/1), `docs/raid.md` (E9, raid/1), `docs/retros/` (E9, retro/1), `.se/releases/` (E8, release/1), `docs/handover.md` (E2, handover/1: the open step, what was done, what is next, written before a compaction or a clear), `.vale.ini` (E6, Vale's own format, no format line: the prose styles of `styles/`; `se new` writes it, and `se new` in an SE project writes only what is missing) (CR-8), `modules.toml` (E6, modules/1: each module of the project with its folder and its block list, read by the F38 check), `.se/io-suites.toml` (E7, io-suites/1: per I/O module the hash of its code and contract when its suite last passed against the real module), `process/` (E2, process/1, C42), `registry/` (E4, component/1), `apm.yml` and `apm.lock` (E1, APM). Local (ignored by Git): `.se/sessions/` (E2, settings/1), `.se/op.log` (E9, op-log/1), `.se/step.log` (E9, step-log/1), `.se/findings.json` (E6, findings/1), `.se/results/` (E7, results/1), `.se/load-ledger` (E3, ledger/1), `.se/bench/` (E9, bench/1). The person's own files (AGENTS.md, source code) carry no format line.",
    "errors": [
     "A file without a format line where one is required -> error finding naming the format",
     "Two owners for one path -> error at the iface check (6.1)"
@@ -921,7 +925,8 @@
     "step(\"6.1\")  ->  {\"name\": \"Interfaces\", \"inputs\": [\"5.6\"], \"owns\": [\"ch6/contracts.json\"], \"gate\": false, \"repeatable\": false, \"renamed_from\": []}",
     "gates()  ->  [\"G1\", \"G2\", ...]  (a gate is a step with `gate: true`; its review is the gate review method)",
     "E4 generates the step targets from this model; it holds no copy of the step graph",
-    "A project with no `process/model.toml` uses the model of the installation (C01) (CR-5)"
+    "A project with no `process/model.toml` uses the model of the installation (C01) (CR-5)",
+    "se 6.1  ->  \"up to date\" only when the step's latest checkpoint carries `SE-Inputs: <hash>` equal to the hash of its input names and contents now; a step with no checkpoint, or whose input steps are not done, is never up to date (CR-8)"
    ],
    "crosses": "One file, `process/model.toml` (process/1): each step with its id, name, inputs (step ids), owned paths, gate flag, repeatable flag, and earlier ids it was renamed from. A step is done when a checkpoint commit with its `SE-Step:` trailer exists and its owned paths existed in that commit (C16).",
    "errors": [
