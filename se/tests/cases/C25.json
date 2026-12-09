@@ -114,7 +114,7 @@
   "run": null,
   "want": {},
   "status": "manual",
-  "note": "Checked by the C39 harness contract suite (se/internal/io/harness): version() with no transcript entry answers \"unknown\". The retro side waits for the retro report (C31)."
+  "note": "Checked by the C39 harness contract suite (se/internal/io/harness/contract_test.go, case \"version: the version field of the chat's transcript entries, else none (CR-7 G6)\"), against the fake always and the real module with SE_REAL=1. The retro side is C31.u1."
  },
  {
   "id": "C25.e1",

@@ -298,7 +298,7 @@
   "run": null,
   "want": {},
   "status": "manual",
-  "note": "Checked by the C37 git contract suite (se/internal/io/git/contract_test.go, the show case), against the fake always and the real module with SE_REAL=1. Seen from se: C04.e6."
+  "note": "Checked by the C37 git contract suite (se/internal/io/git/contract_test.go, case \"show a file as committed\"), against the fake always and the real module with SE_REAL=1. Seen from se: C04.e6."
  },
  {
   "id": "C37.u12",
