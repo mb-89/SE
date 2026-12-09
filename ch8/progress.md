@@ -668,3 +668,27 @@
 - Counts (pass/fail/skip): memory 188/0/3 -> 188/0/3 (3 real-only); real 191/0/0 -> 191/0/0. Same ids.
 - Next worker: no case runs with no repository or sends a refused-in-SE line in a foreign project (review finding 5,
   second half; waits for the gate). Finding 2 (which repository decides the mode of a target) is open.
+
+## fix-P (CR-10 L1, L2: the landing and the typed command cannot be bypassed; C29.u10, C29.u11)
+- Built: a git command that writes the default branch is the hand-started step `land` (`se land` replaces it), so
+  `step.land.manual` allows it with a warning (default) or refuses it, as `step.test.manual` does. The map is data in
+  `checks/replaced.json` (`default_branch`: a git subcommand, after git's own options, counts only when it writes the
+  default branch). The guard reads which branches each git command writes (`checks.landed`): a push's destinations
+  (every refspec form, `+`, `:main`, `--delete`, globs; `--all`, `--branches`, `--mirror`; no refspec = the branch
+  checked out), commit, merge, pull, rebase, cherry-pick, revert, am and a reset to a commit on the branch checked out,
+  `git branch -f/-m/-c`, `update-ref`, `checkout -B`, `switch -C`, `fetch <r> x:main`. It follows `git checkout` and
+  `git switch` through the line. The default branch is `sio.Git.DefaultBranch` (as `se land`). `se hook` in a Bash
+  call (also through env, sh -c, eval, exec, a path) is refused, rule C29.
+- Choices: revert, am, checkout -B, switch -C and fetch into the branch count too (a commit or a move of it, C29 use
+  10). `git reset <one word>` that is not HEAD counts as a move (the guard cannot tell a path from a commit; `--` or
+  two words is a path reset). `git checkout <one word>` is read as a branch switch; `git checkout -` leaves the branch
+  unknown (not the default). git in a folder outside the repository (`-C`) is not read. No default branch known: no
+  landing check (`se land` refuses then). Not read: push.default=matching, `update-ref --stdin`.
+- Package tests (red before): checks TestGuardLanding (75 lines, allow-warn and refuse), TestGuardLandingDefault,
+  TestGuardLandingForeign, TestGuardSeHook. By hand with the built binary (scratch SE project, bare remote, PreToolUse
+  events, chat c1 with /se-config set step.land.manual refuse): every form exit 2 naming se land, op log
+  rule=step.land.manual; default: exit 0 with the warning; `se land` still lands and pushes; foreign repository silent.
+- Counts (pass/fail/skip): memory 188/2/3 -> 190/0/3 (3 real-only); real 191/2/0 -> 193/0/0. Only C29.u10, C29.u11 changed.
+- Next worker: the rejected-push remedy of `se land` ("fix what the remote names, then git push origin main",
+  land.go) now leads to a warned or refused command (review findings 5, 10). C29.u10 and C29.u11 have kind "cli" but
+  run a hook event.
