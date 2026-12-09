@@ -246,6 +246,12 @@ func (m *memory) run(t *testing.T, c *Case, r Run) result {
 		p, text := fileStep(r.File, "", "")
 		m.home[p] = text
 		return result{}
+	case r.Shell != "":
+		t.Fatalf("a shell run step needs real mode: mark the case real_only")
+	case r.File != nil && deletes(r.File):
+		p, _ := fileStep(r.File, "/fake/se", "/fake/home")
+		m.files.Delete(p)
+		return result{}
 	case r.File != nil:
 		p, text := fileStep(r.File, "/fake/se", "/fake/home")
 		if err := m.files.Seed(p, []byte(text)); err != nil {
@@ -253,7 +259,7 @@ func (m *memory) run(t *testing.T, c *Case, r Run) result {
 		}
 		return result{}
 	}
-	t.Fatalf("run has no cmd, prompt, hook, call, agent, file or steps")
+	t.Fatalf("run has no cmd, prompt, hook, call, agent, file, shell or steps")
 	return result{}
 }
 
