@@ -63,7 +63,6 @@ type Case struct {
 	Suite bool              `json:"suite"`
 	extra map[string]string // env from setup
 	chat  string            // the chat of the last chat step
-	agent map[string]string // the variables the chat's session start left for the agent's shell calls
 }
 
 type Run struct {
@@ -91,6 +90,8 @@ type Run struct {
 	// module in real mode
 	Suite string `json:"suite"`
 	Test  string `json:"test"`
+	// Exit: the exit code a step of the steps must give. A step before the last that states none must exit 0
+	Exit *int `json:"exit"`
 }
 
 // hasAgent says whether the run or one of its steps is an agent run.
@@ -105,6 +106,7 @@ type result struct {
 	value          any
 	err            error
 	elapsed        time.Duration // the run's wall time (the want "within" of a timed suite-only case)
+	stepFails      []string      // the steps before the last whose exit is not the one they state (0 by default)
 }
 
 // notImplemented: the stand-in answer (app.Run exit 3, internal/api ErrNotImplemented).
@@ -132,6 +134,7 @@ type ref struct {
 	id, msg string
 	log     string          // every message of its history, as git log --format=%B
 	ids     map[string]bool // every commit of its history
+	tree    map[string]bool // the paths of the files its commit holds (git ls-tree -r)
 }
 
 // state is what a case can see of the world: taken before the run and after it.
@@ -140,11 +143,14 @@ type state struct {
 	refs   map[string]ref    // full ref names (refs/heads/main, refs/tags/v1, refs/remotes/origin/main) and HEAD
 	head   string            // the checked-out branch; "HEAD" when detached; "" with no repository
 	remote map[string]ref    // "<remote>/<branch>": the branches on the far side of each remote
+	rtags  map[string]ref    // "<remote>/<tag>": the tags on the far side of each remote
 	home   map[string]string // the scratch home, path to text: read by a files want "{home}/<path>" only
+	inst   map[string]string // the installed SE (C01), path to text: read by a files want "{install}/<path>" only
 }
 
 func newState() *state {
-	return &state{files: map[string]string{}, refs: map[string]ref{}, remote: map[string]ref{}, home: map[string]string{}}
+	return &state{files: map[string]string{}, refs: map[string]ref{}, remote: map[string]ref{}, rtags: map[string]ref{},
+		home: map[string]string{}, inst: map[string]string{}}
 }
 
 // find gives a ref by the name a case uses: a full name, HEAD, a branch, a remote branch or a tag.
@@ -155,6 +161,36 @@ func (s *state) find(name string) (ref, bool) {
 		}
 	}
 	return ref{}, false
+}
+
+// file gives a file of the work tree, or of the scratch home for a path "{home}/<path>".
+func (s *state) file(p string) (string, bool) {
+	m, rel := s.place(p)
+	t, ok := m[rel]
+	return t, ok
+}
+
+// place gives the map that holds a path of a want, and the path in it: "{home}/<path>" is in the scratch home (what
+// an installer writes there), "{install}/<path>" in the installed SE (C01), any other path in the work tree.
+func (s *state) place(p string) (map[string]string, string) {
+	if h, ok := strings.CutPrefix(p, "{home}/"); ok {
+		return s.home, h
+	}
+	if h, ok := strings.CutPrefix(p, "{install}/"); ok {
+		return s.inst, h
+	}
+	return s.files, p
+}
+
+// under says whether a file lies in the folder p of a want (a "files" want of null on a folder: no file in it).
+func (s *state) under(p string) bool {
+	m, rel := s.place(strings.TrimSuffix(p, "/"))
+	for k := range m {
+		if strings.HasPrefix(k, rel+"/") {
+			return true
+		}
+	}
+	return false
 }
 
 // changed lists what differs between two states: paths of the work tree, refs by full name, HEAD (the branch
@@ -185,6 +221,7 @@ func changed(a, b *state) []string {
 	}
 	refs(a.refs, b.refs)
 	refs(a.remote, b.remote)
+	refs(a.rtags, b.rtags)
 	if a.head != b.head && !slices.Contains(out, "HEAD") {
 		out = append(out, "HEAD")
 	}
@@ -482,7 +519,7 @@ func silent(c Case) bool {
 		return false
 	}
 	for k := range c.Want {
-		if k != "unchanged" && k != "exit" && !strings.HasSuffix(k, "_not_contains") {
+		if k != "unchanged" && k != "exit" && !strings.HasSuffix(k, "_not_contains") && !strings.HasSuffix(k, "_empty") {
 			return false
 		}
 	}
@@ -515,8 +552,9 @@ func chatFiles(chat string, set map[string]any, now time.Time) (chatFile, chatTe
 }
 
 // The chat step starts the chat as the harness does: it sends the session start event (session_id = the chat id) to
-// `se hook SessionStart` with CLAUDE_ENV_FILE naming a file outside the repository. The variables SE leaves in that
-// file go only to the agent's runs (C39 caller: a shell call of the agent carries its chat).
+// `se hook SessionStart`. A shell call of the agent carries its chat only through the shell door (CR-11 K3, C29,
+// C39): a run "by": "agent" first sends the command to the door (`se hook PreToolUse`), then runs the command the
+// door gives back (agentCmd). A call without the chat ID is the person's.
 
 // sessionStart gives the args and stdin of the session start of the chat; cwd is the folder the world runs in.
 func sessionStart(chat, cwd string) ([]string, string, error) {
@@ -535,21 +573,91 @@ func transcriptStep(v any) (chat string, lines []string) {
 	return fmt.Sprint(m["chat"]), lines
 }
 
-// envVars reads the `export K=V` lines of an env file. None is an error: the session start did not name the chat.
-func envVars(text string) (map[string]string, error) {
+// doorEvent is the door's event for a shell call of the agent: the command, in the chat of the case.
+func doorEvent(c *Case, cmd string) Run {
+	e := map[string]any{"hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": map[string]any{"command": cmd},
+		"tool_use_id": "toolu_runner"}
+	if c.chat != "" {
+		e["session_id"] = c.chat
+	}
+	b, _ := json.Marshal(e)
+	return Run{Hook: "PreToolUse", Event: b}
+}
+
+// rewritten reads the door's answer: the command it gives back (Claude Code: hookSpecificOutput.updatedInput.command),
+// or the command as it was when the door does not rewrite it. deny: the door refused the call (a deny decision).
+func rewritten(stdout, cmd string) (out string, deny bool) {
+	var a struct {
+		Decision string `json:"decision"`
+		Hook     struct {
+			Decision string `json:"permissionDecision"`
+			Updated  struct {
+				Command string `json:"command"`
+			} `json:"updatedInput"`
+		} `json:"hookSpecificOutput"`
+	}
+	if json.Unmarshal([]byte(strings.TrimSpace(stdout)), &a) != nil {
+		return cmd, false
+	}
+	if a.Hook.Decision == "deny" || a.Decision == "block" {
+		return cmd, true
+	}
+	if a.Hook.Updated.Command != "" {
+		return a.Hook.Updated.Command, false
+	}
+	return cmd, false
+}
+
+// shellVars splits a command line the door rewrote into the variables it sets before the program (`export K=V; `
+// or `K=V `) and the rest.
+func shellVars(line string) (map[string]string, string) {
 	vars := map[string]string{}
-	for _, l := range strings.Split(text, "\n") {
-		w := splitArgs(strings.TrimSpace(l))
-		if len(w) == 2 && w[0] == "export" {
-			if k, v, ok := strings.Cut(w[1], "="); ok {
-				vars[k] = v
-			}
+	for {
+		line = strings.TrimSpace(line)
+		head, rest, _ := strings.Cut(line, ";")
+		w := splitArgs(head)
+		if len(w) == 2 && w[0] == "export" && strings.Contains(w[1], "=") {
+			k, v, _ := strings.Cut(w[1], "=")
+			vars[k] = v
+			line = rest
+			continue
 		}
+		w = splitArgs(line)
+		if len(w) > 0 && strings.Contains(w[0], "=") && !strings.HasPrefix(w[0], "=") {
+			k, v, _ := strings.Cut(w[0], "=")
+			vars[k] = v
+			line = strings.TrimSpace(strings.TrimPrefix(line, strings.SplitN(line, " ", 2)[0]))
+			continue
+		}
+		return vars, line
 	}
-	if len(vars) == 0 {
-		return nil, fmt.Errorf("the session start left no variable in CLAUDE_ENV_FILE (%q)", text)
+}
+
+// agentCmd runs a command of the agent as the harness does: the door's event first (send), then, unless the door
+// refused or is not built, the command it gives back, with the variables the rewrite sets (exec).
+func agentCmd(c *Case, cmd string, send func(Run) result, exec func(cmd string, vars map[string]string) result) result {
+	d := send(doorEvent(c, cmd))
+	if d.notImplemented() || d.exit != 0 {
+		return d
 	}
-	return vars, nil
+	line, deny := rewritten(d.stdout, cmd)
+	if deny {
+		return d
+	}
+	vars, rest := shellVars(line)
+	return exec(rest, vars)
+}
+
+// stepExit checks the exit of a step before the last: the step's own exit, else 0 (lookback-1 #24).
+func stepExit(i int, s Run, r result) string {
+	want := 0
+	if s.Exit != nil {
+		want = *s.Exit
+	}
+	if r.exit != want && !r.notImplemented() {
+		return fmt.Sprintf("step %d exit %d, want %d (stderr %q)", i+1, r.exit, want, strings.TrimSpace(r.stderr))
+	}
+	return ""
 }
 
 // by gives who makes a run: a cmd run is the person's unless "by" says "agent"; an api call is made as the agent (an
@@ -673,6 +781,14 @@ func osStep(v any) (name string, fail []string) {
 	return fmt.Sprint(m["name"]), strs(m["fail"])
 }
 
+// osTakes reads the fake seconds each package operation of an os step takes on the fake clock (C44 fake, C43.u8):
+// {"os": {"name": "linux", "takes": {"install vale": 130}}}.
+func osTakes(v any) map[string]any {
+	m, _ := v.(map[string]any)
+	t, _ := m["takes"].(map[string]any)
+	return t
+}
+
 // osMachine reads the rest of an os step (C44 fake): the packages already installed, with their versions, and
 // "manager": "none" for a machine with no system package manager.
 func osMachine(v any) (installed map[string]any, manager string) {
@@ -779,17 +895,74 @@ func check(c Case, before, after *state, r result) []string {
 		case "files":
 			m, _ := v.(map[string]any)
 			for p, want := range m {
-				text, ok := after.files[p]
-				if h, isHome := strings.CutPrefix(p, "{home}/"); isHome { // the scratch home (what an installer writes)
-					text, ok = after.home[h]
-				}
+				text, ok := after.file(p)
 				switch {
 				case want == nil && ok:
 					fails = append(fails, "file exists: "+p)
+				case want == nil && after.under(p):
+					fails = append(fails, "the folder holds files: "+p)
 				case want != nil && !ok:
 					fails = append(fails, "no file: "+p)
-				case want != nil && !strings.Contains(text, fmt.Sprint(want)):
-					fails = append(fails, fmt.Sprintf("file %s lacks %q", p, want))
+				case want != nil:
+					textsIn(&fails, "file "+p, text, strs(want)) // a text, or a list: each text
+				}
+			}
+		case "files_not_contains":
+			// {"path": "text" or ["text", ...]}: the file holds none of the texts, or does not exist
+			m, _ := v.(map[string]any)
+			for p, not := range m {
+				text, _ := after.file(p)
+				for _, x := range strs(not) {
+					if strings.Contains(text, x) {
+						fails = append(fails, fmt.Sprintf("file %s holds %q", p, x))
+					}
+				}
+			}
+		case "commit_files":
+			// {"<ref>": ["path", ...]} or {"<ref>": {"path": true, "other": null}}: the commit the ref names holds
+			// (true, or listed) or does not hold (null) each file
+			m, _ := v.(map[string]any)
+			for n, want := range m {
+				got, ok := after.find(n)
+				if !ok {
+					fails = append(fails, "no ref: "+n)
+					continue
+				}
+				paths := map[string]any{}
+				if pm, isMap := want.(map[string]any); isMap {
+					paths = pm
+				} else {
+					for _, p := range strs(want) {
+						paths[p] = true
+					}
+				}
+				for p, w := range paths {
+					switch {
+					case w == nil && got.tree[p]:
+						fails = append(fails, fmt.Sprintf("the commit of %s holds %s", n, p))
+					case w != nil && !got.tree[p]:
+						fails = append(fails, fmt.Sprintf("the commit of %s does not hold %s", n, p))
+					}
+				}
+			}
+		case "stdout_empty", "stderr_empty":
+			out := map[bool]string{true: r.stdout, false: r.stderr}[k == "stdout_empty"]
+			if (strings.TrimSpace(out) == "") != (v == true) {
+				fails = append(fails, fmt.Sprintf("%s %v: the stream is %q", k, v, out))
+			}
+		case "count":
+			// {"stdout": {"text": n}, "stderr": {...}, "<path>": {...}}: the text is in the stream or file n times
+			m, _ := v.(map[string]any)
+			for where, texts := range m {
+				in, ok := map[string]string{"stdout": r.stdout, "stderr": r.stderr}[where]
+				if !ok {
+					in, _ = after.file(where)
+				}
+				tm, _ := texts.(map[string]any)
+				for x, n := range tm {
+					if got := strings.Count(in, x); float64(got) != n {
+						fails = append(fails, fmt.Sprintf("%s holds %q %d times, want %v", where, x, got, n))
+					}
 				}
 			}
 		case "git_log_contains":
@@ -828,6 +1001,16 @@ func check(c Case, before, after *state, r result) []string {
 					fails = append(fails, "no tag: "+n)
 				case want != nil && want != true:
 					on, _ := want.(map[string]any)
+					if b, set := on["at"]; set {
+						if r, found := after.find(fmt.Sprint(b)); !found || r.id != got.id {
+							fails = append(fails, fmt.Sprintf("tag %s is not at the tip of %v", n, b))
+						}
+					}
+					if rm, set := on["remote"]; set {
+						if rt, found := after.rtags[fmt.Sprint(rm)+"/"+n]; !found || rt.id != got.id {
+							fails = append(fails, fmt.Sprintf("the remote %v has no tag %s on the same commit", rm, n))
+						}
+					}
 					if b, set := on["on"]; set {
 						r, found := after.find(fmt.Sprint(b))
 						if !found || !r.ids[got.id] {
@@ -901,6 +1084,7 @@ func check(c Case, before, after *state, r result) []string {
 			fails = append(fails, "unknown want key "+k)
 		}
 	}
+	fails = append(fails, r.stepFails...)
 	if len(c.Want) == 0 && c.Status != "judged" {
 		fails = append(fails, "no want")
 	}

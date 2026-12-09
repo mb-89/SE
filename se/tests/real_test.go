@@ -132,22 +132,12 @@ func (w *realWorld) setup(c *Case, step string, v any) error {
 		}
 	case "chat":
 		id, set := chatStep(v)
-		envFile := filepath.Join(w.harness, id+".sh")
 		args, stdin, e := sessionStart(id, w.dir)
 		if e != nil {
 			return e
 		}
-		start := *c
-		start.extra = map[string]string{"CLAUDE_ENV_FILE": envFile}
-		for k, x := range c.extra {
-			start.extra[k] = x
-		}
-		if r := w.se(&start, "harness", stdin, args); r.exit != 0 {
+		if r := w.se(c, nil, stdin, args); r.exit != 0 && !r.notImplemented() {
 			return fmt.Errorf("session start: exit %d %s", r.exit, r.stderr)
-		}
-		b, _ := os.ReadFile(envFile)
-		if c.agent, err = envVars(string(b)); err != nil {
-			return err
 		}
 		c.chat = id
 		if len(set) > 0 {
@@ -215,10 +205,10 @@ func (w *realWorld) home(c *Case) string {
 }
 
 // harnessVars are the harness variables of the host, which no run inherits: a case sets them itself.
-var harnessVars = []string{"SE_CHAT_ID=", "CLAUDE_ENV_FILE=", "CLAUDE_CONFIG_DIR="}
+var harnessVars = []string{"SE_CHAT=", "SE_CHAT_ID=", "CLAUDE_ENV_FILE=", "CLAUDE_CONFIG_DIR="}
 
-// env is the environment of a run: an agent's run also has the variables of its chat.
-func (w *realWorld) env(c *Case, by string) []string {
+// env is the environment of a run: the case's variables and those of the call (the door's rewrite).
+func (w *realWorld) env(c *Case, vars map[string]string) []string {
 	var e []string
 	for _, kv := range os.Environ() {
 		if !slices.ContainsFunc(harnessVars, func(p string) bool { return strings.HasPrefix(kv, p) }) {
@@ -227,20 +217,18 @@ func (w *realWorld) env(c *Case, by string) []string {
 	}
 	e = append(e, identity...)
 	e = append(e, "PATH="+strings.Join([]string{filepath.Join(w.dir, ".fakebin"), bin, filepath.Join(bin, "tools")}, string(os.PathListSeparator)))
-	if by == "agent" {
-		for k, v := range c.agent {
-			e = append(e, k+"="+v)
-		}
-	}
 	for k, v := range c.extra {
+		e = append(e, k+"="+v)
+	}
+	for k, v := range vars {
 		e = append(e, k+"="+v)
 	}
 	return e
 }
 
-func (w *realWorld) se(c *Case, by, stdin string, args []string) result {
+func (w *realWorld) se(c *Case, vars map[string]string, stdin string, args []string) result {
 	cmd := exec.Command(filepath.Join(bin, "se"+exe), args...)
-	cmd.Dir, cmd.Env = w.dir, w.env(c, by)
+	cmd.Dir, cmd.Env = w.dir, w.env(c, vars)
 	var o, e bytes.Buffer
 	cmd.Stdout, cmd.Stderr, cmd.Stdin = &o, &e, bytes.NewBufferString(stdin)
 	err := cmd.Run()
@@ -255,9 +243,9 @@ func (w *realWorld) se(c *Case, by, stdin string, args []string) result {
 }
 
 // runme runs the RUNME program (C21) as se is run.
-func (w *realWorld) runme(c *Case, by, stdin string, args []string) result {
+func (w *realWorld) runme(c *Case, vars map[string]string, stdin string, args []string) result {
 	cmd := exec.Command(filepath.Join(bin, "runme"+exe), args...)
-	cmd.Dir, cmd.Env = w.dir, w.env(c, by)
+	cmd.Dir, cmd.Env = w.dir, w.env(c, vars)
 	var o, e bytes.Buffer
 	cmd.Stdout, cmd.Stderr, cmd.Stdin = &o, &e, bytes.NewBufferString(stdin)
 	err := cmd.Run()
@@ -272,20 +260,18 @@ func (w *realWorld) runme(c *Case, by, stdin string, args []string) result {
 }
 
 // io is the real modules over the case's folder, for api calls (an in-process call has no binary to spawn).
-func (w *realWorld) io(c *Case, by string) sio.IO {
+func (w *realWorld) io(c *Case, vars map[string]string) sio.IO {
 	env := map[string]string{}
 	for k, v := range c.extra {
 		env[k] = v
 	}
-	if by == "agent" {
-		for k, v := range c.agent {
-			env[k] = v
-		}
+	for k, v := range vars {
+		env[k] = v
 	}
 	return sio.IO{
 		Files:    files.Real{Root: w.dir, Rules: files.Rules{Owners: files.Default(), Temp: os.TempDir()}},
 		Git:      git.Real{Dir: w.dir, Env: identity},
-		Programs: programs.Real{Dir: w.dir, Env: w.env(c, "person")},
+		Programs: programs.Real{Dir: w.dir, Env: w.env(c, nil)},
 		Harness:  harness.Real{},
 		Clock:    clock.Real{},
 		Env:      env,
@@ -296,27 +282,42 @@ func (w *realWorld) run(t *testing.T, c *Case, r Run) result {
 	switch {
 	case len(r.Steps) > 0:
 		var last result
-		for _, s := range r.Steps {
+		var stepFails []string
+		for i, s := range r.Steps {
 			if last = w.run(t, c, s); last.notImplemented() {
 				return last // the later steps need what this one did not build: red for the right reason
 			}
+			if i < len(r.Steps)-1 {
+				if f := stepExit(i, s, last); f != "" {
+					stepFails = append(stepFails, f)
+				}
+			}
 		}
+		last.stepFails = stepFails
 		return last
+	case r.Cmd != "" && r.by() == "agent":
+		return agentCmd(c, r.Cmd, func(d Run) result { return w.run(t, c, d) }, func(cmd string, vars map[string]string) result {
+			return w.cmd(t, c, cmd, r.Stdin, vars)
+		})
 	case r.Cmd != "":
-		if prog, args := program(t, r.Cmd); prog == "RUNME" {
-			return w.runme(c, r.by(), r.Stdin, args)
-		}
-		return w.se(c, r.by(), r.Stdin, seArgs(t, r.Cmd))
+		return w.cmd(t, c, r.Cmd, r.Stdin, nil)
 	case r.Prompt != "":
 		args, stdin := hookStdin(t, c, r, w.dir)
-		return w.se(c, "person", stdin, args)
+		return w.se(c, nil, stdin, args)
 	case r.Hook != "":
 		args, stdin := hookStdin(t, c, r, w.dir)
-		return w.se(c, "harness", stdin, args)
+		return w.se(c, nil, stdin, args)
 	case r.Suite != "":
 		return runSuite(r.Suite, r.Test, true)
 	case r.Call != "":
-		v, err := app.Call(w.io(c, r.by()), r.Call, r.Args)
+		var vars map[string]string
+		if r.by() == "agent" { // an element's call inside an agent's se call: the variables the door gives that call
+			agentCmd(c, "se state", func(d Run) result { return w.run(t, c, d) }, func(_ string, v map[string]string) result {
+				vars = v
+				return result{}
+			})
+		}
+		v, err := app.Call(w.io(c, vars), r.Call, r.Args)
 		return result{value: v, err: err}
 	case r.Agent != "":
 		return w.agent(t, c, r)
@@ -324,7 +325,7 @@ func (w *realWorld) run(t *testing.T, c *Case, r Run) result {
 		home := w.home(c)
 		line := strings.NewReplacer("{install}", filepath.Join(home, ".se"), "{home}", home).Replace(r.Shell)
 		cmd := exec.Command("sh", "-c", line)
-		cmd.Dir, cmd.Env = w.dir, w.env(c, r.by())
+		cmd.Dir, cmd.Env = w.dir, w.env(c, nil)
 		if r.NoSE {
 			for i, kv := range cmd.Env {
 				if strings.HasPrefix(kv, "PATH=") {
@@ -365,6 +366,15 @@ func (w *realWorld) run(t *testing.T, c *Case, r Run) result {
 	}
 	t.Fatalf("run has no cmd, prompt, hook, call, suite, agent, file, shell or steps")
 	return result{}
+}
+
+// cmd runs a command line that starts with se or RUNME, with the variables of the call.
+func (w *realWorld) cmd(t *testing.T, c *Case, line, stdin string, vars map[string]string) result {
+	prog, args := program(t, line)
+	if prog == "RUNME" {
+		return w.runme(c, vars, stdin, args)
+	}
+	return w.se(c, vars, stdin, args)
 }
 
 // agent runs the real harness headless in the case folder: `claude -p <prompt>` with the case's scratch home and
@@ -422,15 +432,19 @@ func (w *realWorld) state() *state {
 		return nil
 	})
 	home := filepath.Join(w.harness, "home")
-	_ = filepath.WalkDir(home, func(p string, d fs.DirEntry, err error) error {
-		if err == nil && !d.IsDir() {
-			if b, err := os.ReadFile(p); err == nil {
-				rel, _ := filepath.Rel(home, p)
-				st.home[filepath.ToSlash(rel)] = string(b)
+	walk := func(root string, into map[string]string) {
+		_ = filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+			if err == nil && !d.IsDir() {
+				if b, err := os.ReadFile(p); err == nil {
+					rel, _ := filepath.Rel(root, p)
+					into[filepath.ToSlash(rel)] = string(b)
+				}
 			}
-		}
-		return nil
-	})
+			return nil
+		})
+	}
+	walk(home, st.home)
+	walk(filepath.Join(home, ".se"), st.inst)
 	git := func(args ...string) (string, bool) {
 		cmd := exec.Command("git", args...)
 		cmd.Dir = w.dir
@@ -443,7 +457,16 @@ func (w *realWorld) state() *state {
 			args = append([]string{"--git-dir=" + gitDir}, args...)
 		}
 		out, _ := git(args...)
-		r := ref{id: id, ids: map[string]bool{}}
+		r := ref{id: id, ids: map[string]bool{}, tree: map[string]bool{}}
+		ls := []string{"ls-tree", "-r", "--name-only", id}
+		if gitDir != "" {
+			ls = append([]string{"--git-dir=" + gitDir}, ls...)
+		}
+		if out, ok := git(ls...); ok {
+			for _, p := range strings.Fields(out) {
+				r.tree[p] = true
+			}
+		}
 		var b strings.Builder
 		for i, part := range strings.Split(out, "\x1e") {
 			h, msg, ok := strings.Cut(strings.TrimLeft(part, "\n"), "\x00")
@@ -497,6 +520,9 @@ func (w *realWorld) state() *state {
 		}
 		for name, id := range refs(url, "refs/heads") {
 			st.remote[n+"/"+strings.TrimPrefix(name, "refs/heads/")] = read(url, id)
+		}
+		for name, id := range refs(url, "refs/tags") {
+			st.rtags[n+"/"+strings.TrimPrefix(name, "refs/tags/")] = read(url, id)
 		}
 	}
 	return st
