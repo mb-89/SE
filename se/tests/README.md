@@ -140,7 +140,7 @@ A `cli`, `prompt` or `hook` case with no `exit` must exit 0. A refusal states `"
 | `tags` | `{"<tag>": {"at": "<ref>", "on": "<ref>", "not_on": "<ref>", "remote": "origin"}}`: the tag exists; its commit is the tip of `at`, is in the history of `on` and not in the history of `not_on`; the remote has the tag on the same commit (each optional); `true`: it exists; `null`: it does not |
 | `remote` | `{"<remote>/<branch>": ["text", ...]}`: the remote (a bare repository from setup) has the branch, and each text is in its log; `null`: it has no such branch |
 | `head` | The branch checked out after the run (`HEAD` when detached) |
-| `unchanged` | `true`: nothing changed in the work tree, the refs, HEAD or the remotes. A list: only these may change: paths (a folder takes what is in it; `*` patterns work), refs (`refs/heads/main`), `HEAD`, remote branches (`origin/main`) |
+| `unchanged` | `true`: nothing changed in the work tree, the refs, HEAD or the remotes. A list: only these may change: paths (a folder takes what is in it; `*` patterns work), refs (`refs/heads/main`), `HEAD`, remote branches (`origin/main`, with its tracking ref `refs/remotes/origin/main`) |
 | `transcript_contains` | Each text is in an agent run's transcript |
 | `result` | For `api`: an object: these fields are in the answer; a list: the answer is this list, in this order |
 | `error` | For `api`: the error holds this text |

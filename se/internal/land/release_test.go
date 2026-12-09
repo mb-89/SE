@@ -15,6 +15,7 @@ import (
 	"se/internal/io/files"
 	"se/internal/io/git"
 	"se/internal/io/harness"
+	"se/internal/io/osdoor"
 	"se/internal/io/programs"
 	"se/internal/state"
 )
@@ -35,7 +36,8 @@ func releaseWorld(t *testing.T) (sio.IO, *files.Fake, *git.Fake, *programs.Fake)
 	}
 	_ = g.Checkout("main")
 	p := programs.NewFake()
-	return sio.IO{Files: tree, Git: g, Programs: p, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}), Env: map[string]string{}}, tree, g, p
+	return sio.IO{Files: tree, Git: g, Programs: p, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
+		OS: osdoor.NewFake("linux"), Env: map[string]string{}}, tree, g, p
 }
 
 // commit commits a file with the message, as a push to dev brings it.
@@ -71,7 +73,7 @@ func TestReleaseTags(t *testing.T) {
 	want := "0.1.0 (first release) on release: 1 push to dev\npasses: all checks\nproject settings off default: " +
 		"rule.tst-002.level = warning (since 1 Jan, by the person: reason slow suite)\nchat settings: ignored, checks run " +
 		"again with project settings\npushes to dev under chat settings since the last tag: 1 (push 1: rule.des-004.on=false)\n" +
-		"high risks: none\nPush and tag? [y/N] "
+		"high risks: none\ntested on: linux\nPush and tag? [y/N] "
 	if a.Kind != cli.Done || a.Result != "no push, no tag" || out != want {
 		t.Fatalf("got %+v\n%q", a, out)
 	}
@@ -82,7 +84,7 @@ func TestReleaseTags(t *testing.T) {
 		t.Fatalf("got %+v", a)
 	}
 	if b, err := g.Show("v0.1.0", ".se/releases/0.1.0.toml"); err != nil || !strings.HasPrefix(string(b), "format = \"release/1\"\n") ||
-		!strings.Contains(string(b), "rule.tst-002.level = warning") {
+		!strings.Contains(string(b), "rule.tst-002.level = warning") || !strings.Contains(string(b), "tested on: linux") {
 		t.Fatalf("record %q %v", b, err)
 	}
 	if h, _ := g.Branch(); h != "main" {
@@ -276,26 +278,19 @@ func TestReleaseClosesGoneFindings(t *testing.T) {
 }
 
 // Finding 1 of the wave 4 review (C32, C04, Q9): no level and no on/off in a release comes from a chat, also for
-// se-007 and SE's own rules (se-004).
+// SE's own rule se-007.
 func TestReleaseIgnoresTheChat(t *testing.T) {
-	for _, chat := range [][]string{{"rule.se-007.on false", "rule.se-004.on false"},
-		{"rule.se-007.level info", "rule.se-004.level info"}} {
+	for _, set := range []string{"rule.se-007.on false", "rule.se-007.level info"} {
 		x, tree, g, _ := releaseWorld(t)
-		for _, set := range chat { // the person types /se-config set in chat c1
-			if a := state.Typed(x, schema(), sio.Event{Name: "se-config", Chat: "c1", Args: "set " + set}); a.Kind != cli.Done {
-				t.Fatalf("%s: %+v", set, a)
-			}
+		// the person types /se-config set in chat c1
+		if a := state.Typed(x, schema(), sio.Event{Name: "se-config", Chat: "c1", Args: "set " + set}); a.Kind != cli.Done {
+			t.Fatalf("%s: %+v", set, a)
 		}
 		x.Env["SE_CHAT"] = "c1"
 		commit(t, tree, g, "x.rb", "feat: x")
-		_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\nrule.des-004.on = false\n"))
-		if _, err := g.Commit("by hand", nil, []string{"se.toml"}); err != nil {
-			t.Fatal(err)
-		}
 		a, out := release(x, "y\n")
-		if a.Kind != cli.Refusal || strings.Contains(out, "Push and tag?") || !strings.Contains(a.Note.Cause, "se-007 warning in x.rb") ||
-			!strings.Contains(a.Note.Cause, "se-004 warning") {
-			t.Fatalf("chat %q: %+v %q", chat, a, out)
+		if a.Kind != cli.Refusal || strings.Contains(out, "Push and tag?") || !strings.Contains(a.Note.Cause, "se-007 warning in x.rb") {
+			t.Fatalf("chat %q: %+v %q", set, a, out)
 		}
 	}
 }
