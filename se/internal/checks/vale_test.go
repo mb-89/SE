@@ -141,7 +141,7 @@ func TestValeRemedy(t *testing.T) {
 func TestAfterRunsVale(t *testing.T) {
 	x, _ := valeWorld(t, "", sio.Result{Exit: 1, Stdout: valeOut})
 	for _, tool := range []string{"Write", "Edit", "MultiEdit"} {
-		a := After(x, sio.Event{Kind: "post-tool", Name: tool, Args: `{"file_path": "docs/a.md"}`})
+		a := After(x, sio.Event{Kind: "post-tool", Name: tool, Args: `{"file_path": "docs/a.md"}`}, nil)
 		if a.Kind != cli.Done || !strings.HasPrefix(a.Result, "2 findings\ndocs/a.md:3: doc-003 warning") {
 			t.Fatalf("%s: %+v", tool, a)
 		}

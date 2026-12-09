@@ -383,7 +383,7 @@ func answer(x sio.IO, ev sio.Event) cli.Answer {
 	case ev.Kind == "pre-tool":
 		return checks.Guard(x, ev)
 	case ev.Kind == "post-tool":
-		return checks.After(x, ev)
+		return checks.After(x, ev, testsel.Pending)
 	case state.Mode(x) != "SE":
 		return cli.Result("") // outside an SE project the agent works as usual (UC6, CR-9 K1)
 	}

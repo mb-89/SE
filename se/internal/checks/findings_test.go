@@ -233,21 +233,21 @@ func TestAfterAbsolutePath(t *testing.T) {
 	_ = tree.Seed("docs/changes/c1.md", []byte("# Change 1\n"))
 	x := sio.IO{Files: tree, Git: repo(tree), Harness: harness.NewFake(nil), Env: map[string]string{}}
 	ev := sio.Event{Kind: "post-tool", Name: "Edit", Chat: "c1", Cwd: "/w/repo/docs", Args: `{"file_path": "/w/repo/docs/changes/c1.md"}`}
-	if a := After(x, ev); a.Kind != cli.Done || !strings.Contains(a.Result, "docs/changes/c1.md:1: se-002 error") || len(a.Warnings) > 0 {
+	if a := After(x, ev, nil); a.Kind != cli.Done || !strings.Contains(a.Result, "docs/changes/c1.md:1: se-002 error") || len(a.Warnings) > 0 {
 		t.Fatalf("%+v", a)
 	}
 	if b, _ := tree.Read(findingsPath); !strings.Contains(string(b), `"path": "docs/changes/c1.md"`) {
 		t.Fatalf("%s", b)
 	}
 	ev.Args = `{"file_path": "/etc/c1.md"}`
-	if a := After(x, ev); a.Kind != cli.Done || a.Result != "" || len(a.Warnings) > 0 {
+	if a := After(x, ev, nil); a.Kind != cli.Done || a.Result != "" || len(a.Warnings) > 0 {
 		t.Fatalf("outside: %+v", a)
 	}
 	// Finding 4 of the wave 3 review: the event names the repository through a symbolic link (macOS /var).
 	tree.Link("/var", "/private/var")
 	tree.Repo = "/private/var/repo"
 	ev.Cwd, ev.Args = "/var/repo", `{"file_path": "/var/repo/docs/changes/c1.md"}`
-	if a := After(x, ev); a.Kind != cli.Done || !strings.Contains(a.Result, "docs/changes/c1.md:1: se-002 error") {
+	if a := After(x, ev, nil); a.Kind != cli.Done || !strings.Contains(a.Result, "docs/changes/c1.md:1: se-002 error") {
 		t.Fatalf("through a link: %+v", a)
 	}
 }

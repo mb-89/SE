@@ -197,7 +197,9 @@ func isProse(p string) bool { return path.Ext(p) == ".md" && files.Default().Own
 // to the agent, Vale's on a prose file included (E6, F32); a relative path is the call's folder's. No check runs
 // in a foreign project (C13), or on a file outside the repository. Nothing is logged: the guard logged the call
 // before it ran (C31 counts each unguarded call once).
-func After(x sio.IO, ev sio.Event) cli.Answer {
+//
+// more gives the findings other elements report on the changed file (E7: the tests it affects with no pass, F27).
+func After(x sio.IO, ev sio.Event, more func(x sio.IO, p string) []Finding) cli.Answer {
 	var in struct {
 		Path string `json:"file_path"`
 	}
@@ -209,6 +211,10 @@ func After(x sio.IO, ev sio.Event) cli.Answer {
 		return cli.Result("")
 	}
 	found, _, err := paths(x, ev.Chat, []string{p}, false)
+	if more != nil && err == nil {
+		fs := more(x, p)
+		found, err = append(found, fs...), apply(x, ev.Chat, fs)
+	}
 	if err != nil {
 		return cli.Result("").Warn("cannot check "+p+" ("+err.Error()+")", "se check "+p)
 	}

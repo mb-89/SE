@@ -13,8 +13,10 @@ import (
 	"time"
 
 	"se/internal/api"
+	"se/internal/checks"
 	"se/internal/cli"
 	sio "se/internal/io"
+	"se/internal/state"
 )
 
 // NotRunRule is SE's rule of tests that did not run in the release suite (C05, C32 error 2): a warning, so it stops
@@ -38,18 +40,21 @@ func language(p string) string {
 	return languages()[path.Ext(p)]
 }
 
-// selection is what a run asks a language's adapter: every test, or the tests the changed files affect, the
-// changes being against the commit base.
+// selection is what a run asks a language's adapter: every test (all), or the tests the changed files affect, the
+// changes being against the commit base. fresh leaves out each test with a pass kept for its inputs (passes:
+// "<id>\x00<inputs>"). A work run (C6) leaves out the suite-only tests. dry runs nothing: the tests are pending.
 type selection struct {
-	all     bool
-	base    string
-	changed []string
+	all, fresh, work, dry bool
+	base                  string
+	changed               []string
+	passes                map[string]bool
 }
 
-// ran is what one language's adapter gives: the number of tests it knows, and the result of each it ran.
+// ran is what one language's adapter gives: the number of tests it knows, the result of each it ran, and the
+// number of suite-only tests a work run left out.
 type ran struct {
-	total int
-	tests []Result
+	total, suiteOnly int
+	tests            []Result
 }
 
 // adapter runs the tests of one language (C19 standard). An error is a tool that did not run; an error that wraps
@@ -66,7 +71,8 @@ func adapters() map[string]adapter {
 // se-007 for each.
 type Outcome struct {
 	Results
-	Total  int
+	Total     int
+	SuiteOnly int // suite-only tests a work run left for the release suite (C6)
 	Notes  []cli.Note
 	Took   time.Duration
 	NotRun []string
@@ -82,12 +88,18 @@ type skip struct{ lang, cause, remedy string }
 // says its tests run in the release suite (R4).
 func Select(x sio.IO, base string, changed []string, tree string) (Outcome, error) {
 	langs, none := split(changed)
-	o, err := run(x, langs, selection{base: base, changed: changed}, tree)
-	for _, l := range none {
-		o.Notes = append(o.Notes, cli.Note{Cause: "no selector for " + l + ": its tests run in the release suite",
-			Remedy: "se test --all"})
-	}
+	o, err := run(x, langs, selection{base: base, changed: changed, work: true}, tree)
+	o.Notes = append(o.Notes, noSelector(none)...)
 	return o, err
+}
+
+// noSelector gives the note of each language with no selector (C19 error 1, R4).
+func noSelector(langs []string) []cli.Note {
+	var out []cli.Note
+	for _, l := range langs {
+		out = append(out, cli.Note{Cause: "no selector for " + l + ": its tests run in the release suite", Remedy: "se test --all"})
+	}
+	return out
 }
 
 // All runs every test of every language of the files (the release suite, F15) and keeps the results for the tree.
@@ -134,6 +146,9 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 	if len(langs) == 0 {
 		return o, keepResults(x, o.Results)
 	}
+	if s.fresh {
+		s.passes = passes(x)
+	}
 	start := x.Clock.Now()
 	for _, l := range langs {
 		r, err := adapters()[l](x, s)
@@ -147,6 +162,7 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 			continue
 		}
 		o.Total += r.total
+		o.SuiteOnly += r.suiteOnly
 		o.Selected += len(r.tests)
 		for _, t := range r.tests {
 			switch t.Result {
@@ -164,8 +180,9 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 }
 
 // Test is `se test` (C19): the tests the files changed since HEAD affect, or with --all every test of every
-// language. The results are kept for the tree they ran on (C10): HEAD's commit, with the hash of the changes when
-// there are any.
+// language that has no pass kept for its inputs. Suite-only tests do not run (C6). The results are kept for the tree
+// they ran on (C10): HEAD's commit, with the hash of the changes when there are any. Each test that ran reports
+// to E6 (C05, F27): a failed or flaky test is the error finding tst-001; a pass closes it.
 func Test(x sio.IO, args []string) cli.Answer {
 	if len(args) > 1 || len(args) == 1 && args[0] != "--all" {
 		return cli.Refuse("unknown arguments "+strings.Join(args, " "), "se test, or se test --all")
@@ -179,21 +196,21 @@ func Test(x sio.IO, args []string) cli.Answer {
 		return cli.Fail("cannot read the changed files ("+err.Error()+")", "se test")
 	}
 	var o Outcome
-	head := ""
+	scope := fmt.Sprintf("changed: %d %s", len(changed), plural(len(changed), "file"))
 	if len(args) == 0 {
 		o, err = Select(x, "HEAD", changed, tree)
-		head = fmt.Sprintf("%d selected", o.Selected)
-		if o.Total > 0 {
-			head += fmt.Sprintf(" of %d", o.Total)
-		}
-		head += fmt.Sprintf(" (changed: %d %s)", len(changed), plural(len(changed), "file"))
 	} else {
 		files, ferr := x.Git.Files("HEAD")
 		if ferr != nil {
 			return cli.Fail("cannot list the files of HEAD ("+ferr.Error()+")", "se test --all")
 		}
-		o, err = All(x, slices.Concat(files, changed), tree)
-		head = fmt.Sprintf("%d %s (all)", o.Total, plural(o.Total, "test"))
+		langs, none := split(slices.Concat(files, changed))
+		o, err = run(x, langs, selection{all: true, fresh: true, work: true}, tree)
+		o.Notes = append(o.Notes, noSelector(none)...)
+		scope = "all"
+	}
+	if err == nil {
+		err = checks.Apply(x, findings(o.Tests))
 	}
 	switch {
 	case errors.Is(err, sio.ErrNotImplemented):
@@ -201,7 +218,79 @@ func Test(x sio.IO, args []string) cli.Answer {
 	case err != nil:
 		return cli.Fail("cannot keep the test results ("+err.Error()+")", "se test")
 	}
-	return Tell(cli.Result(head+Line(o)), o)
+	head := fmt.Sprintf("%d selected", o.Selected)
+	if o.Total > 0 {
+		head += fmt.Sprintf(" of %d", o.Total)
+	}
+	lines := []string{head + " (" + scope + ")" + Line(o)}
+	for _, t := range o.Tests {
+		lines = append(lines, t.ID+": "+t.Result)
+	}
+	if o.SuiteOnly > 0 {
+		lines = append(lines, fmt.Sprintf("%d suite-only %s left for the release suite", o.SuiteOnly, plural(o.SuiteOnly, "test")))
+	}
+	return Tell(cli.Result(strings.Join(lines, "\n")), o)
+}
+
+// TestRule is E7's rule of a test with no pass for its inputs (C05, F27): it failed, it is flaky, or a change
+// affects it and it has not run since.
+const TestRule = "tst-001"
+
+// findings gives the findings of the tests that ran: tst-001 closed on each test file, then one error per failed
+// or flaky test.
+func findings(tests []Result) []api.Finding {
+	var out []api.Finding
+	for _, t := range tests {
+		if file, _, _ := strings.Cut(t.ID, "::"); !slices.ContainsFunc(out, func(f api.Finding) bool { return f.Path == file }) {
+			out = append(out, api.Closed(TestRule, file))
+		}
+	}
+	for _, t := range tests {
+		file, name, _ := strings.Cut(t.ID, "::")
+		cause := name + " failed"
+		switch {
+		case t.Flaky:
+			cause = name + " is flaky: it passed and failed with the same inputs"
+		case t.Result == "pending":
+			cause = name + " has no pass since a change it builds from"
+		case t.Result != "fail":
+			continue
+		}
+		out = append(out, api.Finding{Rule: TestRule, Path: file, Line: t.line, Severity: "error", Cause: cause,
+			Remedy: "fix it, then se test"})
+	}
+	return out
+}
+
+// Pending gives the findings of the Go tests that the changed file p affects and that have no pass kept for their
+// inputs (F27): the PostToolUse hook reports them. None outside an SE project or when go does not run.
+func Pending(x sio.IO, p string) []api.Finding {
+	if language(p) != "go" || state.Mode(x) != "SE" {
+		return nil
+	}
+	r, err := goTests(x, selection{changed: []string{p}, fresh: true, work: true, dry: true, passes: passes(x)})
+	if err != nil {
+		return nil
+	}
+	return slices.DeleteFunc(findings(r.tests), func(f api.Finding) bool { return f.Severity == "" })
+}
+
+// passes gives each test kept with a pass, by "<id>\x00<inputs>", from the results of every tree (C10).
+func passes(x sio.IO) map[string]bool {
+	out := map[string]bool{}
+	names, _ := x.Files.List(strings.TrimSuffix(resultsDir, "/"))
+	for _, n := range names {
+		r, err := ResultsFor(x.Files, strings.TrimSuffix(n, ".json"))
+		if err != nil {
+			continue
+		}
+		for _, t := range r.Tests {
+			if t.Result == "pass" && t.Inputs != "" {
+				out[t.ID+"\x00"+t.Inputs] = true
+			}
+		}
+	}
+	return out
 }
 
 // Line gives the results of a run that ran tests: "; 34 passed in 9 s", with the failed ones; "" for none.
