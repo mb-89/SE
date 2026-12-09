@@ -105,6 +105,11 @@ type Git interface {
 	// init.defaultBranch names, else main or master, whichever exists (a named branch must exist). The remote
 	// is the branch's upstream remote, else the only remote, else "".
 	DefaultBranch() (branch, remote string, err error)
+	// Stash puts the tracked changes of the working tree aside, staged or not; untracked files and the local paths
+	// stay. It answers false, and puts nothing aside, when there is none. Unstash gives back what the last Stash put
+	// aside (C18 use 4: a push to dev checks the committed state).
+	Stash() (bool, error)
+	Unstash() error
 	WorktreeAdd(name string) (string, error)
 	// WorktreeRemove removes the worktree of that name; BranchDelete removes the branch (the retro's cleanup, C31).
 	WorktreeRemove(name string) error
