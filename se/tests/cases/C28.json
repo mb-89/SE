@@ -3,19 +3,104 @@
   "id": "C28.u1",
   "source": "C28 use 1",
   "text": "se <step> or se <tool> [args]  ->  the result, or \"se: refused: <cause>; remedy: <remedy>\" (C43)",
+  "serves": [
+   "C28.u1"
+  ],
+  "claims": [
+   "C28.u1: se <tool> -> the result (stdout, exit 0)"
+  ],
   "level": "contract",
   "reqs": [
    "Q5"
-  ],
-  "serves": [
-   "C28.u1"
   ],
   "needs": [
    "E4",
    "E2"
   ],
   "kind": "cli",
-  "wave": 1,
+  "setup": [
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "cmd": "se mode"
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "SE"
+   ],
+   "unchanged": [
+    ".se"
+   ]
+  },
+  "status": "ready"
+ },
+ {
+  "id": "C28.u1b",
+  "source": "C28 use 1",
+  "text": "se <step> or se <tool> [args]  ->  the result, or \"se: refused: <cause>; remedy: <remedy>\" (C43)",
+  "serves": [
+   "C28.u1"
+  ],
+  "claims": [
+   "C28.u1: se <step> -> the result"
+  ],
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E4",
+   "E2"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git checkout -q -b work"
+   },
+   {
+    "file": {
+     "path": "process/model.toml",
+     "text": "format = \"process/1\"\n\n[[step]]\nid = \"a\"\nname = \"Step a\"\ninputs = []\nowns = [\"a.md\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n"
+    }
+   },
+   {
+    "commit": "process model"
+   }
+  ],
+  "run": {
+   "cmd": "se a"
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "a"
+   ]
+  },
+  "status": "ready"
+ },
+ {
+  "id": "C28.u1c",
+  "source": "C28 use 1",
+  "text": "se <step> or se <tool> [args]  ->  the result, or \"se: refused: <cause>; remedy: <remedy>\" (C43)",
+  "serves": [
+   "C28.u1"
+  ],
+  "claims": [
+   "C28.u1: or \"se: refused: <cause>; remedy: <remedy>\" (C43), exit 2"
+  ],
+  "level": "contract",
+  "reqs": [
+   "Q5"
+  ],
+  "needs": [
+   "E4",
+   "E2"
+  ],
+  "kind": "cli",
   "setup": [
    {
     "repo": "main"
@@ -31,30 +116,35 @@
    "cmd": "se checkpoint --step 6.1"
   },
   "want": {
+   "exit": 2,
    "stderr_contains": [
-    "se: refused: ",
-    "remedy: "
-   ]
+    "se: refused: "
+   ],
+   "remedy": "",
+   "unchanged": true
   },
   "status": "ready",
-  "note": "A refused checkpoint in a foreign project must carry both fields. Refusal assumed on stderr."
+  "note": "A checkpoint in a foreign project is refused (C02.e2); SE writes nothing there."
  },
  {
   "id": "C28.u2",
   "source": "C28 use 2",
   "text": "se --list  ->  the steps and tools from the component registry, with one line each",
+  "serves": [
+   "C28.u2"
+  ],
+  "claims": [
+   "C28.u2: se --list names the steps and tools of the registry",
+   "C28.u2: one line each"
+  ],
   "level": "contract",
   "reqs": [
    "F34"
-  ],
-  "serves": [
-   "C28.u2"
   ],
   "needs": [
    "E4"
   ],
   "kind": "cli",
-  "wave": 3,
   "setup": [
    {
     "se_project": {}
@@ -64,29 +154,35 @@
    "cmd": "se --list"
   },
   "want": {
+   "exit": 0,
    "stdout_contains": [
-    "checkpoint",
-    "land",
-    "6.1"
+    "\ncheckpoint",
+    "\npush",
+    "\nkickoff"
+   ],
+   "unchanged": [
+    ".se"
    ]
   },
   "status": "ready",
-  "note": "Fragments: tools and a step that the contracts name."
+  "note": "Each name starts a line."
  },
  {
   "id": "C28.u3",
   "source": "C28 use 3",
   "text": "se mcp  ->  the same tools as an MCP server",
-  "level": "contract",
-  "reqs": [],
   "serves": [
    "C28.u3"
   ],
+  "claims": [
+   "C28.u3: se mcp offers the same tools as an MCP server"
+  ],
+  "level": "contract",
+  "reqs": [],
   "needs": [
    "E4"
   ],
   "kind": "cli",
-  "wave": 3,
   "setup": [
    {
     "se_project": {}
@@ -97,24 +193,29 @@
    "stdin": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-06-18\",\"capabilities\":{},\"clientInfo\":{\"name\":\"test\",\"version\":\"0\"}}}\n{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}\n{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\"}\n"
   },
   "want": {
+   "exit": 0,
    "stdout_contains": [
     "\"tools\"",
-    "checkpoint"
+    "checkpoint",
+    "push"
    ]
   },
-  "status": "ready",
-  "note": "MCP over stdio; the MCP name of a tool is not fixed, so the case checks a fragment."
+  "status": "ready"
  },
  {
   "id": "C28.u4",
   "source": "C28 use 4",
   "text": "se mcp serves the agent: every tools/call is the agent's call, so the agent's limits hold there too (C04 error 2) (CR-7)",
+  "serves": [
+   "C28.u4"
+  ],
+  "claims": [
+   "C28.u4: a tools/call of se mcp is the agent's call, so the agent's limit holds: se config set is refused (C04 error 2)",
+   "C28.u4: nothing changes"
+  ],
   "level": "contract",
   "reqs": [
    "F12"
-  ],
-  "serves": [
-   "C28.u4"
   ],
   "needs": [
    "E4",
@@ -122,7 +223,6 @@
    "E6"
   ],
   "kind": "cli",
-  "wave": 4,
   "setup": [
    {
     "se_project": {}
@@ -136,15 +236,16 @@
    "stdin": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-06-18\",\"capabilities\":{},\"clientInfo\":{\"name\":\"test\",\"version\":\"0\"}}}\n{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}\n{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/call\",\"params\":{\"name\":\"config\",\"arguments\":{\"args\":[\"set\",\"rule.doc-003.on\",\"false\",\"--project\",\"--reason\",\"the agent wants it off\"]}}}\n"
   },
   "want": {
+   "exit": 0,
    "stdout_contains": [
     "only the person changes settings"
    ],
-   "stdout_not_contains": [
-    "committed"
+   "unchanged": [
+    ".se"
    ]
   },
   "status": "ready",
-  "note": "The harness starts se mcp, not a shell call of the agent, so the process has no SE_CHAT_ID: the run has no \"by\": \"agent\" on purpose (review w3 finding 1). A tools/call is the agent's call all the same, so se config set is refused with the C04 error 2 text, and nothing is committed. A work branch, so the refusal is not the one of the default branch (C02 error 4). Assumes the MCP tool \"config\" with the argument \"args\" of the tools/list of C28.u3; the MCP form of the refusal (isError or a JSON-RPC error) is not checked, only its text."
+  "note": "The harness starts se mcp, not a shell call of the agent: no chat ID. Assumes the MCP tool \"config\" with the argument list args."
  },
  {
   "id": "C28.u5",
@@ -178,40 +279,51 @@
    "stdout_contains": [
     "fmt",
     "format the files"
-   ]
+   ],
+   "exit": 0
   },
   "status": "ready",
-  "note": "A trailing comment is valid TOML 1.0; the manifest must not be left out (review-w4 finding 16; CR-8 H5). Running the component is not checked here."
+  "note": "A trailing comment is valid TOML 1.0; the manifest must not be left out (review-w4 finding 16; CR-8 H5). Running the component is not checked here.",
+  "claims": [
+   "C28.u5: a manifest is TOML 1.0 (a trailing comment is valid), read by the same reader as se.toml"
+  ]
  },
  {
   "id": "C28.e1",
   "source": "C28 error 1",
   "text": "Unknown command -> the closest names from the registry",
-  "level": "contract",
-  "reqs": [],
   "serves": [
    "C28.e1"
   ],
+  "claims": [
+   "C28.e1: an unknown command -> the closest names from the registry",
+   "C28.e1: a refusal; nothing changes"
+  ],
+  "level": "contract",
+  "reqs": [],
   "needs": [
    "E4"
   ],
   "kind": "cli",
-  "wave": 3,
   "setup": [
    {
     "se_project": {}
    }
   ],
   "run": {
-   "cmd": "se laid"
+   "cmd": "se pussh dev"
   },
   "want": {
+   "exit": 2,
    "stderr_contains": [
-    "land",
-    "raid"
+    "se: refused: ",
+    "push"
+   ],
+   "remedy": "",
+   "unchanged": [
+    ".se"
    ]
   },
-  "status": "ready",
-  "note": "\"laid\" is one letter from land and from raid, so no correction without doubt is possible (F33). Refusal assumed on stderr."
+  "status": "ready"
  }
 ]

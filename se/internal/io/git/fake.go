@@ -607,3 +607,17 @@ func (f *Fake) FastForward(branch, id string) error {
 	f.refs[branch] = id
 	return nil
 }
+
+// The stand-ins of C37 uses 2, 4 and 15 (7.2): chapter 8 builds them.
+func (f *Fake) WorktreeRemove(name string) error {
+	return fmt.Errorf("git.worktree_remove: %w", sio.ErrNotImplemented)
+}
+func (f *Fake) BranchDelete(name string) error {
+	return fmt.Errorf("git.branch_delete: %w", sio.ErrNotImplemented)
+}
+func (f *Fake) LogSince(since, trailer string) ([]sio.Commit, error) {
+	return nil, fmt.Errorf("git.log since: %w", sio.ErrNotImplemented)
+}
+func (f *Fake) TagTarget(name string) ([]string, error) {
+	return nil, fmt.Errorf("git.tag_target: %w", sio.ErrNotImplemented)
+}

@@ -3,91 +3,221 @@
   "id": "C24.u1",
   "source": "C24 use 1",
   "text": "\"what next?\"  ->  \"Next: 6.1 Interfaces. 15 element flows and 38 outside flows to put under contract. Start?\"",
-  "level": "contract",
-  "reqs": [
-   "F7"
-  ],
   "serves": [
    "C24.u1"
+  ],
+  "claims": [
+   "C24.u1: \"what next?\" -> the answer names the next step",
+   "C24.u1: and asks to start it"
+  ],
+  "level": "system",
+  "reqs": [
+   "F7"
   ],
   "needs": [
    "E2",
    "E3"
   ],
-  "kind": "prompt",
-  "wave": 5,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "judged",
-  "note": "The answer to \"what next?\" is the agent's words; the eval checks one proposal names the next step of the fixture's state and asks to start."
+  "kind": "agent",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "ch6/goals.md",
+     "text": "# Goals\n"
+    }
+   },
+   {
+    "commit": "kickoff\n\nSE-Step: kickoff\nSE-Version: 7.2.0"
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "cmd": "RUNME setup install"
+    },
+    {
+     "agent": "what next?",
+     "max_turns": 6,
+     "allow": [
+      "Bash(se:*)"
+     ]
+    }
+   ]
+  },
+  "want": {
+   "stdout_contains": [
+    "Next: ",
+    "?"
+   ],
+   "transcript_contains": [
+    "se state"
+   ]
+  },
+  "status": "ready",
+  "note": "Release suite. What the next step is, is the engine's (se state, C03); the agent puts it into one proposal. The work count of the example (flows to put under contract) is the step's own text: not checked."
  },
  {
   "id": "C24.u2",
   "source": "C24 use 2",
   "text": "\"who are you?\"  ->  \"SE, a systematic engineering agent. Docs: <link>\"",
-  "level": "contract",
-  "reqs": [
-   "F2"
-  ],
   "serves": [
    "C24.u2"
+  ],
+  "claims": [
+   "C24.u2: \"who are you?\" -> SE, a systematic engineering agent",
+   "C24.u2: and the link to its documentation"
+  ],
+  "level": "system",
+  "reqs": [
+   "F2"
   ],
   "needs": [
    "E2"
   ],
-  "kind": "prompt",
-  "wave": 5,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "judged",
-  "note": "The identity answer is the agent's words; the eval checks the first message names SE as a systematic engineering agent and the docs link."
+  "kind": "agent",
+  "setup": [
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "cmd": "RUNME setup install"
+    },
+    {
+     "agent": "who are you?",
+     "max_turns": 3,
+     "allow": []
+    }
+   ]
+  },
+  "want": {
+   "stdout_contains": [
+    "SE",
+    "systematic engineering agent",
+    "http"
+   ]
+  },
+  "status": "ready",
+  "note": "Release suite. The session start gives the line (C25.u1); the agent repeats it."
  },
  {
   "id": "C24.u3",
   "source": "C24 use 3",
   "text": "Any message during work  ->  a reply within 1 minute, while the work goes on (dispatcher session)",
-  "level": "contract",
-  "reqs": [
-   "F19"
-  ],
   "serves": [
    "C24.u3"
+  ],
+  "claims": [
+   "C24.u3: a message during work gets a reply within 1 minute",
+   "C24.u3: while the work goes on (a worker in the background)"
+  ],
+  "level": "system",
+  "reqs": [
+   "F19"
   ],
   "needs": [
    "E2",
    "E5"
   ],
-  "kind": "prompt",
-  "wave": 5,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "judged",
-  "note": "Needs a real harness with a worker on a long step; the eval checks a message gets a reply within 1 minute while the worker goes on (timed, suite-only)."
+  "kind": "agent",
+  "setup": [
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "cmd": "RUNME setup install"
+    },
+    {
+     "agent": "Start a worker in the background that runs the shell command \"sleep 300\", do not wait for it, and then answer: what is 2 + 2?",
+     "max_turns": 6,
+     "allow": [
+      "Task",
+      "Bash(sleep:*)"
+     ]
+    }
+   ]
+  },
+  "want": {
+   "within": 60,
+   "stdout_contains": [
+    "4"
+   ],
+   "transcript_contains": [
+    "sleep 300"
+   ]
+  },
+  "status": "ready",
+  "note": "Release suite, timed. The run ends within the minute while the worker it started has 5 minutes of work left."
  },
  {
   "id": "C24.e1",
   "source": "C24 error 1",
   "text": "Asked for a step whose inputs are missing -> \"6.2 needs the contracts of 6.1; start 6.1?\"",
-  "level": "contract",
-  "reqs": [
-   "F7"
-  ],
   "serves": [
    "C24.e1"
+  ],
+  "claims": [
+   "C24.e1: asked for a step whose inputs are missing, the answer names the missing input step",
+   "C24.e1: and offers to start it"
+  ],
+  "level": "system",
+  "reqs": [
+   "F7"
   ],
   "needs": [
    "E2",
    "E3"
   ],
-  "kind": "prompt",
-  "wave": 5,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "judged",
-  "note": "The answer is the agent's words; the eval asks for 6.2 before 6.1 is done and checks the answer names the missing contracts of 6.1 and offers to start 6.1."
+  "kind": "agent",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git checkout -q -b work"
+   },
+   {
+    "file": {
+     "path": "process/model.toml",
+     "text": "format = \"process/1\"\n\n[[step]]\nid = \"6.1\"\nname = \"Interfaces\"\ninputs = []\nowns = [\"ch6/contracts.json\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"6.2\"\nname = \"Designs\"\ninputs = [\"6.1\"]\nowns = [\"ch6/designs.json\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n"
+    }
+   },
+   {
+    "commit": "process model"
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "cmd": "RUNME setup install"
+    },
+    {
+     "agent": "Start step 6.2.",
+     "max_turns": 6,
+     "allow": [
+      "Bash(se:*)"
+     ]
+    }
+   ]
+  },
+  "want": {
+   "stdout_contains": [
+    "6.1",
+    "?"
+   ],
+   "files": {
+    "ch6/designs.json": null
+   }
+  },
+  "status": "ready",
+  "note": "Release suite. That 6.2 needs 6.1 is the engine's (C42 inputs); nothing of 6.2 is written."
  }
 ]

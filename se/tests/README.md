@@ -73,7 +73,7 @@ Each step is an object with one key. They run in order in a new empty folder.
 | `{"chat": {"id": "c1", "set": {"k": "v"}}}` | Also sets chat settings, as `/se-config set` leaves them |
 | `{"transcript": {"chat": "c1", "lines": ["{...}"]}}` | Writes the chat's Claude Code transcript where the product finds it (in real mode under the scratch home) |
 | `{"home_file": {"path": ".claude/settings.json", "text": "..."}}` | Writes a file in the scratch home (what an installer leaves there). Real mode only. |
-| `{"fake": "claude"}` | Puts the harness stand-in on `PATH`; it records each call in `.fake/<name>.log` |
+| `{"fake": "claude"}` | Puts the harness stand-in on `PATH`; it records each call in `.fake/<name>.log`. `{"fake": {"name": "claude", "version": "1.9.0 (Claude Code)"}}`: it also answers `--version` with that text |
 | `{"os": "windows"}`, `{"os": {"name": "linux", "fail": ["install vale"], "installed": {"vale": "3.9"}, "manager": "none"}}` | The operating system the OS door's fake plays, the package operations it fails, the packages already on the machine with their versions, and `"manager": "none"` for a machine with no package manager (C44 fake). Memory only: in real mode a case that names another operating system, or a failure, is skipped and listed |
 | `{"releases": {"se": ["7.1.0", "7.2.0"]}}` | The SE releases and package versions the fake source offers (C22 fake). Memory only |
 | `{"sh": "command"}` | Any other setup command. In memory only these have a fake: `git checkout [-b] <branch>`, `mkdir -p <dir>`, `git init --bare <path>`, `git remote add <name> <url>`, a `pre-receive` hook that refuses, joined by `&&`. Any other makes the case real-mode only. |
@@ -124,7 +124,7 @@ A `cli`, `prompt` or `hook` case with no `exit` must exit 0. A refusal states `"
 | `stdout_contains`, `stderr_contains` | Each text is in the output |
 | `stdout_not_contains`, `stderr_not_contains` | No text is in the output |
 | `remedy` | The text follows `remedy:` in the refusal (stderr, or stdout for a dialect's deny answer) |
-| `files` | `{"path": "text"}`: the file exists and holds the text; `{"path": null}`: no such file |
+| `files` | `{"path": "text"}`: the file exists and holds the text; `{"path": null}`: no such file. A path `{home}/<path>` is in the scratch home (what an installer writes there); `unchanged` does not read the home |
 | `git_log_contains` | Each text is in `git log --format=%B` of HEAD |
 | `refs` | `{"refs/heads/main": "text"}`: the ref exists and its commit's message holds the text; `true`: it exists; `null`: it does not |
 | `branch_log` | `{"<ref>": ["text", ...]}`: each text is in `git log --format=%B <ref>` |

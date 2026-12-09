@@ -2,26 +2,99 @@
  {
   "id": "C26.u1",
   "source": "C26 use 1",
-  "text": "git push at every gate (F5), when a remote exists",
+  "text": "git push at every gate (F5), when a remote exists: the checkpoint of a gate step pushes the current branch to the branch of the same name on the remote (CR-13)",
+  "serves": [
+   "C26.u1"
+  ],
+  "claims": [
+   "C26.u1: the checkpoint of a gate step pushes",
+   "C26.u1: the current branch (work)",
+   "C26.u1: to the branch of the same name on the remote",
+   "C26.u1: nothing else moves (main stays)"
+  ],
   "level": "contract",
   "reqs": [
    "F5"
-  ],
-  "serves": [
-   "C26.u1"
   ],
   "needs": [
    "E2",
    "E4"
   ],
   "kind": "cli",
-  "wave": 5,
   "setup": [
    {
     "se_project": {}
    },
    {
     "sh": "git init -q --bare .git/remote.git && git remote add origin .git/remote.git"
+   },
+   {
+    "sh": "git checkout -q -b work"
+   },
+   {
+    "file": {
+     "path": "process/model.toml",
+     "text": "format = \"process/1\"\n\n[[step]]\nid = \"G1\"\nname = \"Gate one\"\ninputs = []\nowns = [\"g/one.md\"]\ngate = true\nrepeatable = false\nrenamed_from = []\n"
+    }
+   },
+   {
+    "commit": "process model"
+   },
+   {
+    "file": {
+     "path": "g/one.md",
+     "text": "# Gate one\n"
+    }
+   }
+  ],
+  "run": {
+   "cmd": "se checkpoint --step G1"
+  },
+  "want": {
+   "exit": 0,
+   "remote": {
+    "origin/work": [
+     "SE-Step: G1"
+    ],
+    "origin/main": null
+   },
+   "unchanged": [
+    "g/one.md",
+    "refs/heads/work",
+    "HEAD",
+    "origin/work",
+    "refs/remotes/origin/work",
+    ".se"
+   ]
+  },
+  "status": "ready"
+ },
+ {
+  "id": "C26.e1",
+  "source": "C26 error 1",
+  "text": "Push refused -> the checkpoint stays local; `se state` shows \"not pushed\"",
+  "serves": [
+   "C26.e1"
+  ],
+  "claims": [
+   "C26.e1: a refused push: the checkpoint stays local",
+   "C26.e1: se state shows \"not pushed\""
+  ],
+  "level": "contract",
+  "reqs": [
+   "F5"
+  ],
+  "needs": [
+   "E2",
+   "E4"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git init -q --bare .git/remote.git && printf '#!/bin/sh\\nexit 1\\n' > .git/remote.git/hooks/pre-receive && chmod +x .git/remote.git/hooks/pre-receive && git remote add origin .git/remote.git"
    },
    {
     "sh": "git checkout -q -b work"
@@ -53,62 +126,19 @@
    ]
   },
   "want": {
+   "exit": 0,
    "stdout_contains": [
-    "done: G1"
-   ],
-   "stdout_not_contains": [
     "not pushed"
    ],
-   "git_log_contains": [
-    "SE-Step: G1"
-   ]
-  },
-  "status": "ready",
-  "note": "G1 is a gate (gate = true, C42) and the remote takes every push, so the gate's checkpoint is pushed and se state does not say \"not pushed\". Assumes se state compares the work branch with the remote, as C26.e1 does. Assumes one [[step]] table per step with the fields of C42 use 1, as C42.u1 does."
- },
- {
-  "id": "C26.e1",
-  "source": "C26 error 1",
-  "text": "Push refused -> the checkpoint stays local; `se state` shows \"not pushed\"",
-  "level": "contract",
-  "reqs": [
-   "F5"
-  ],
-  "serves": [
-   "C26.e1"
-  ],
-  "needs": [
-   "E2",
-   "E4"
-  ],
-  "kind": "cli",
-  "wave": 3,
-  "setup": [
-   {
-    "se_project": {}
+   "branch_log": {
+    "work": [
+     "SE-Step: G1"
+    ]
    },
-   {
-    "file": {
-     "path": "ch6/goals.md",
-     "text": "# Goals\n"
-    }
-   },
-   {
-    "commit": "kickoff\n\nSE-Step: kickoff\nSE-Version: 7.2.0"
-   },
-   {
-    "sh": "git remote add origin /nonexistent/se-remote.git"
+   "remote": {
+    "origin/work": null
    }
-  ],
-  "run": {
-   "cmd": "se state"
   },
-  "want": {
-   "stdout_contains": [
-    "not pushed"
-   ]
-  },
-  "status": "ready",
-  "note": "The remote cannot be reached, so the checkpoint stays local; assumes se state compares the work branch with the remote."
+  "status": "ready"
  }
 ]

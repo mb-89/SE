@@ -2,45 +2,163 @@
  {
   "id": "C23.u1",
   "source": "C23 use 1",
-  "text": "apm install  ->  writes .claude/ and .github/ (agents, skills, hooks, MCP)",
-  "level": "contract",
-  "reqs": [
-   "IF1"
-  ],
+  "text": "RUNME setup install  ->  apm install writes .claude/ and .github/ (agents, skills, hooks with the shell door, MCP)",
   "serves": [
    "C23.u1"
+  ],
+  "claims": [
+   "C23.u1: RUNME setup install registers SE in the harness it finds (Claude Code): the hooks in the harness settings, with the session start and the shell door before and after a tool call",
+   "C23.u1: the SE agent",
+   "C23.u1: the skills",
+   "C23.u1: SE's MCP server"
+  ],
+  "level": "system",
+  "reqs": [
+   "IF1"
   ],
   "needs": [
    "E1"
   ],
   "kind": "cli",
-  "wave": 5,
-  "setup": [],
-  "run": null,
-  "want": {},
+  "setup": [
+   {
+    "os": "linux"
+   },
+   {
+    "fake": "claude"
+   }
+  ],
+  "run": {
+   "cmd": "RUNME setup install"
+  },
+  "want": {
+   "exit": 0,
+   "files": {
+    "{home}/.claude/settings.json": "PreToolUse",
+    "{home}/.claude/agents/se.md": "",
+    "{home}/.claude/skills/interfaces/SKILL.md": "",
+    "{home}/.claude.json": "mcpServers"
+   }
+  },
   "status": "ready",
-  "todo": "Demonstration in both harnesses: a person runs apm install and checks .claude/ and .github/ hold the agents, skills, hooks and MCP entries, and SE runs in Claude Code and Copilot."
+  "note": "CR-13 #401: the harness files go to the home folder (Claude Code: ~/.claude/ and ~/.claude.json). The skill interfaces is the one of step 6.1 (C15). The other hook events of the file are C23.u1b."
+ },
+ {
+  "id": "C23.u1b",
+  "source": "C23 use 1",
+  "text": "RUNME setup install  ->  apm install writes .claude/ and .github/ (agents, skills, hooks with the shell door, MCP)",
+  "serves": [
+   "C23.u1"
+  ],
+  "claims": [
+   "C23.u1: the hooks of the session start and of the shell door after a tool call"
+  ],
+  "level": "system",
+  "reqs": [
+   "IF1"
+  ],
+  "needs": [
+   "E1"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "os": "linux"
+   },
+   {
+    "fake": "claude"
+   }
+  ],
+  "run": {
+   "cmd": "RUNME setup install"
+  },
+  "want": {
+   "exit": 0,
+   "files": {
+    "{home}/.claude/settings.json": "SessionStart"
+   }
+  },
+  "status": "ready"
+ },
+ {
+  "id": "C23.u1c",
+  "source": "C23 use 1",
+  "text": "RUNME setup install  ->  apm install writes .claude/ and .github/ (agents, skills, hooks with the shell door, MCP)",
+  "serves": [
+   "C23.u1"
+  ],
+  "claims": [
+   "C23.u1: the hook after a tool call (findings to the agent, C29.u7)"
+  ],
+  "level": "system",
+  "reqs": [
+   "IF1"
+  ],
+  "needs": [
+   "E1"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "os": "linux"
+   },
+   {
+    "fake": "claude"
+   }
+  ],
+  "run": {
+   "cmd": "RUNME setup install"
+  },
+  "want": {
+   "exit": 0,
+   "files": {
+    "{home}/.claude/settings.json": "PostToolUse"
+   }
+  },
+  "status": "ready"
  },
  {
   "id": "C23.e1",
   "source": "C23 error 1",
   "text": "A harness version that does not read a file kind -> warn with the kind and the harness version",
-  "level": "contract",
-  "reqs": [
-   "IF1"
-  ],
   "serves": [
    "C23.e1"
+  ],
+  "claims": [
+   "C23.e1: a harness version that does not read a file kind: the install warns",
+   "C23.e1: the warning names the harness version",
+   "C23.e1: and the file kind it does not read"
+  ],
+  "level": "system",
+  "reqs": [
+   "IF1"
   ],
   "needs": [
    "E1"
   ],
   "kind": "cli",
-  "wave": 5,
-  "setup": [],
-  "run": null,
-  "want": {},
+  "setup": [
+   {
+    "os": "linux"
+   },
+   {
+    "fake": {
+     "name": "claude",
+     "version": "0.1.0 (Claude Code)"
+    }
+   }
+  ],
+  "run": {
+   "cmd": "RUNME setup install"
+  },
+  "want": {
+   "exit": 0,
+   "stderr_contains": [
+    "se: warning: ",
+    "claude 0.1.0 does not read "
+   ]
+  },
   "status": "ready",
-  "todo": "Underspecified: C23 does not say which harness versions read which file kinds, so no fixture can name a version that does not read one. A person checks the warning names the kind and the harness version."
+  "note": "CR-13 #402: the release names the first harness version that reads each file kind; 0.1.0 is older than every one, so the warning names at least one kind. A warning keeps the install going (exit 0)."
  }
 ]

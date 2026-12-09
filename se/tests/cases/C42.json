@@ -48,7 +48,15 @@
    }
   },
   "status": "ready",
-  "note": "Call name E2.step and argument id are assumed. Assumes SE reads the project's process/model.toml (C41: committed, process/1) and one [[step]] table per step with the fields of C42 use 1; the contract names the fields, not the TOML layout."
+  "note": "Call name E2.step and argument id are assumed. Assumes SE reads the project's process/model.toml (C41: committed, process/1) and one [[step]] table per step with the fields of C42 use 1; the contract names the fields, not the TOML layout.",
+  "claims": [
+   "C42.u1: step(\"6.1\") -> its name",
+   "C42.u1: inputs",
+   "C42.u1: owned paths",
+   "C42.u1: gate flag",
+   "C42.u1: repeatable flag",
+   "C42.u1: earlier ids"
+  ]
  },
  {
   "id": "C42.u2",
@@ -89,7 +97,10 @@
    ]
   },
   "status": "ready",
-  "note": "A process model with two gate steps and one other step; gates() answers the gates in model order."
+  "note": "A process model with two gate steps and one other step; gates() answers the gates in model order.",
+  "claims": [
+   "C42.u2: gates() -> the steps with gate = true, in model order"
+  ]
  },
  {
   "id": "C42.u3",
@@ -127,10 +138,14 @@
    "stdout_contains": [
     "7.7",
     "Demo step"
-   ]
+   ],
+   "exit": 0
   },
   "status": "ready",
-  "note": "A step that only this project's model has: E4 lists it only if it reads the model and holds no copy of the step graph. Assumes SE reads the project's process/model.toml (C41: committed, process/1) and one [[step]] table per step with the fields of C42 use 1; the contract names the fields, not the TOML layout."
+  "note": "A step that only this project's model has: E4 lists it only if it reads the model and holds no copy of the step graph. Assumes SE reads the project's process/model.toml (C41: committed, process/1) and one [[step]] table per step with the fields of C42 use 1; the contract names the fields, not the TOML layout.",
+  "claims": [
+   "C42.u3: E4 lists a step only the project's model has: it generates the targets from the model, with no copy"
+  ]
  },
  {
   "id": "C42.u4",
@@ -166,22 +181,32 @@
    }
   },
   "status": "ready",
-  "note": "The project has no process/model.toml. Assumes the model of the installation has step 6.1 as C42 use 1 shows it. Call name E2.step and argument id are assumed, as in C42.u1."
+  "note": "The project has no process/model.toml. Assumes the model of the installation has step 6.1 as C42 use 1 shows it. Call name E2.step and argument id are assumed, as in C42.u1.",
+  "claims": [
+   "C42.u4: a project with no process/model.toml uses the model of the installation"
+  ]
  },
  {
   "id": "C42.u5",
   "source": "C42 use 5",
-  "text": "se 6.1  ->  \"up to date\" only when the step's latest checkpoint carries `SE-Inputs: <hash>` equal to the hash of its input names and contents now; a step with no checkpoint, or whose input steps are not done, is never up to date (CR-8)",
-  "level": "contract",
-  "reqs": [],
+  "text": "state(\"6.1\")  ->  \"green\": the fingerprint of the step's inputs (the hash of their names and contents) equals the `SE-Inputs:` hash of its last checkpoint, and every step it reads from is green",
   "serves": [
-   "C42.u5"
+   "C42.u5",
+   "C42.u9"
+  ],
+  "claims": [
+   "C42.u5: a step whose inputs' fingerprint equals the SE-Inputs hash of its last checkpoint, and whose inputs are green, is green",
+   "C42.u9: se <step> says \"up to date\" only when the step is green"
+  ],
+  "level": "contract",
+  "reqs": [
+   "F7"
   ],
   "needs": [
-   "E2"
+   "E2",
+   "E4"
   ],
   "kind": "cli",
-  "wave": 4,
   "setup": [
    {
     "se_project": {}
@@ -191,15 +216,33 @@
    },
    {
     "file": {
-     "path": "ch6/goals.md",
-     "text": "# Goals\n"
+     "path": "process/model.toml",
+     "text": "format = \"process/1\"\n\n[[step]]\nid = \"5.6\"\nname = \"Plan\"\ninputs = []\nowns = [\"a.md\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"6.1\"\nname = \"Interfaces\"\ninputs = [\"5.6\"]\nowns = [\"b.md\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n"
+    }
+   },
+   {
+    "commit": "process model"
+   },
+   {
+    "file": {
+     "path": "a.md",
+     "text": "# A\n"
+    }
+   },
+   {
+    "file": {
+     "path": "b.md",
+     "text": "# B\n"
     }
    }
   ],
   "run": {
    "steps": [
     {
-     "cmd": "se 6.1"
+     "cmd": "se checkpoint --step 5.6"
+    },
+    {
+     "cmd": "se checkpoint --step 6.1"
     },
     {
      "cmd": "se 6.1"
@@ -207,12 +250,90 @@
    ]
   },
   "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "up to date"
+   ]
+  },
+  "status": "ready"
+ },
+ {
+  "id": "C42.u5b",
+  "source": "C42 use 5",
+  "text": "state(\"6.1\")  ->  \"green\": the fingerprint of the step's inputs (the hash of their names and contents) equals the `SE-Inputs:` hash of its last checkpoint, and every step it reads from is green",
+  "serves": [
+   "C42.u5"
+  ],
+  "claims": [
+   "C42.u5: the fingerprint is the hash of the inputs' names and contents: a changed input makes the step not green"
+  ],
+  "level": "contract",
+  "reqs": [
+   "F7"
+  ],
+  "needs": [
+   "E2",
+   "E4"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git checkout -q -b work"
+   },
+   {
+    "file": {
+     "path": "process/model.toml",
+     "text": "format = \"process/1\"\n\n[[step]]\nid = \"5.6\"\nname = \"Plan\"\ninputs = []\nowns = [\"a.md\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"6.1\"\nname = \"Interfaces\"\ninputs = [\"5.6\"]\nowns = [\"b.md\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n"
+    }
+   },
+   {
+    "commit": "process model"
+   },
+   {
+    "file": {
+     "path": "a.md",
+     "text": "# A\n"
+    }
+   },
+   {
+    "file": {
+     "path": "b.md",
+     "text": "# B\n"
+    }
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "cmd": "se checkpoint --step 5.6"
+    },
+    {
+     "cmd": "se checkpoint --step 6.1"
+    },
+    {
+     "file": {
+      "path": "a.md",
+      "text": "# A\n\nChanged.\n"
+     }
+    },
+    {
+     "cmd": "se checkpoint --step 5.6"
+    },
+    {
+     "cmd": "se 6.1"
+    }
+   ]
+  },
+  "want": {
+   "exit": 0,
    "stdout_not_contains": [
     "up to date"
    ]
   },
-  "status": "ready",
-  "note": "kickoff is not done (no checkpoint), so 6.1 is never up to date, however often it is asked (CR-8 H1; review-w4 finding 3). E4.b2 checks the up-to-date side."
+  "status": "ready"
  },
  {
   "id": "C42.e1",
@@ -272,10 +393,15 @@
    ],
    "files": {
     ".se/findings.json": "9.9"
-   }
+   },
+   "exit": 0
   },
   "status": "ready",
-  "note": "SE-Step: 6.0 maps to 6.1 through renamed_from; 9.9 is unknown, so it gives a warning finding and is not counted. Assumes the finding names the step id. Assumes SE reads the project's process/model.toml (C41: committed, process/1) and one [[step]] table per step with the fields of C42 use 1; the contract names the fields, not the TOML layout."
+  "note": "SE-Step: 6.0 maps to 6.1 through renamed_from; 9.9 is unknown, so it gives a warning finding and is not counted. Assumes the finding names the step id. Assumes SE reads the project's process/model.toml (C41: committed, process/1) and one [[step]] table per step with the fields of C42 use 1; the contract names the fields, not the TOML layout.",
+  "claims": [
+   "C42.e1: a trailer of a renamed step maps through renamed_from",
+   "C42.e1: an unknown one is a warning finding and is not counted"
+  ]
  },
  {
   "id": "C42.e2",
@@ -324,10 +450,15 @@
    "stdout_contains": [
     "5.3 done before its input 5.2",
     "next: 5.2"
-   ]
+   ],
+   "exit": 0
   },
   "status": "ready",
-  "note": "Assumes SE reads the project's process/model.toml (C41: committed, process/1) and one [[step]] table per step with the fields of C42 use 1; the contract names the fields, not the TOML layout."
+  "note": "Assumes SE reads the project's process/model.toml (C41: committed, process/1) and one [[step]] table per step with the fields of C42 use 1; the contract names the fields, not the TOML layout.",
+  "claims": [
+   "C42.e2: a later step done while its input is not: se state says so",
+   "C42.e2: next is the earliest out-of-date step"
+  ]
  },
  {
   "id": "C42.e3",
@@ -383,10 +514,14 @@
    "stdout_contains": [
     "open: 6.1",
     "next: 6.1"
-   ]
+   ],
+   "exit": 0
   },
   "status": "ready",
-  "note": "An owned path of 6.1 changed in a commit after its checkpoint (rework); the uncommitted case is E2.b3. Assumes SE reads the project's process/model.toml (C41: committed, process/1) and one [[step]] table per step with the fields of C42 use 1; the contract names the fields, not the TOML layout."
+  "note": "An owned path of 6.1 changed in a commit after its checkpoint (rework); the uncommitted case is E2.b3. Assumes SE reads the project's process/model.toml (C41: committed, process/1) and one [[step]] table per step with the fields of C42 use 1; the contract names the fields, not the TOML layout.",
+  "claims": [
+   "C42.e3: a done step whose owned paths changed after its checkpoint is open again"
+  ]
  },
  {
   "id": "C42.e4",
@@ -446,9 +581,14 @@
    ],
    "git_log_contains": [
     "SE-Step: 6.1"
-   ]
+   ],
+   "exit": 0
   },
   "status": "ready",
-  "note": "The squash left 6.1's output without its trailer; the person marks the step, and the empty checkpoint carries the trailer. git_log_contains reads HEAD. Assumes SE reads the project's process/model.toml (C41: committed, process/1) and one [[step]] table per step with the fields of C42 use 1; the contract names the fields, not the TOML layout. A work branch: SE refuses a checkpoint or a project setting on the default branch (C02 error 4)."
+  "note": "The squash left 6.1's output without its trailer; the person marks the step, and the empty checkpoint carries the trailer. git_log_contains reads HEAD. Assumes SE reads the project's process/model.toml (C41: committed, process/1) and one [[step]] table per step with the fields of C42 use 1; the contract names the fields, not the TOML layout. A work branch: SE refuses a checkpoint or a project setting on the default branch (C02 error 4).",
+  "claims": [
+   "C42.e4: se step done <id> --reason writes an empty checkpoint",
+   "C42.e4: the state counts it"
+  ]
  }
 ]

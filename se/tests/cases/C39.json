@@ -3,6 +3,35 @@
   "id": "C39.u1",
   "source": "C39 use 1",
   "text": "harness.event(stdin)  ->  Event{kind: \"typed-command\", chat: \"f933..\", name: \"se-config\", args: \"set rule.tst-002.level warning\"}   (Claude Code UserPromptExpansion; Copilot userPromptSubmitted)",
+  "serves": [
+   "C39.u1",
+   "C39.u10"
+  ],
+  "claims": [
+   "C39.u1: harness.event -> Event{kind: typed-command, chat, name, args} from the recorded UserPromptExpansion",
+   "C39.u10: the fake gives the events recorded in wave 0"
+  ],
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E10"
+  ],
+  "kind": "suite",
+  "setup": [],
+  "run": {
+   "suite": "harness",
+   "test": "a typed command"
+  },
+  "want": {
+   "exit": 0
+  },
+  "status": "ready",
+  "note": "The harness module's contract suite (se/internal/io/harness/contract_test.go): against the fake in memory and the real module in real mode."
+ },
+ {
+  "id": "C39.u1b",
+  "source": "C39 use 1",
+  "text": "harness.event(stdin)  ->  Event{kind: \"typed-command\", chat: \"f933..\", name: \"se-config\", args: \"set rule.tst-002.level warning\"}   (Claude Code UserPromptExpansion; Copilot userPromptSubmitted)",
   "level": "contract",
   "reqs": [
    "F11"
@@ -36,13 +65,44 @@
    ],
    "files": {
     ".se/sessions/f933a41e-384d-426c-a5bc-87fbf7a7e607.toml": "tst-002"
-   }
+   },
+   "exit": 0
   },
   "status": "ready",
-  "note": "Seen from se: the recorded UserPromptExpansion event, read as a typed command with its chat, name and args, sets the setting for that chat. The I/O half is the C39 suite case \"a typed command\". The Copilot dialect waits for wave 0 on the person's machine."
+  "note": "Seen from se: the recorded UserPromptExpansion event, read as a typed command with its chat, name and args, sets the setting for that chat. The I/O half is the C39 suite case \"a typed command\". The Copilot dialect waits for wave 0 on the person's machine.",
+  "claims": [
+   "C39.u1: seen from se: the typed command sets the setting for its chat"
+  ]
  },
  {
   "id": "C39.u2",
+  "source": "C39 use 2",
+  "text": "harness.answer(Refuse{reason, remedy})  ->  exit 2 and the reason on stderr (Claude Code); the Copilot dialect's deny output",
+  "serves": [
+   "C39.u2"
+  ],
+  "claims": [
+   "C39.u2: harness.answer(Refuse) -> exit 2 and the reason on stderr (Claude Code)"
+  ],
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E10"
+  ],
+  "kind": "suite",
+  "setup": [],
+  "run": {
+   "suite": "harness",
+   "test": "a refusal is exit 2 with the reason on stderr"
+  },
+  "want": {
+   "exit": 0
+  },
+  "status": "ready",
+  "note": "The harness module's contract suite (se/internal/io/harness/contract_test.go): against the fake in memory and the real module in real mode."
+ },
+ {
+  "id": "C39.u2b",
   "source": "C39 use 2",
   "text": "harness.answer(Refuse{reason, remedy})  ->  exit 2 and the reason on stderr (Claude Code); the Copilot dialect's deny output",
   "level": "contract",
@@ -84,265 +144,531 @@
     "se: refused: ",
     "/etc/se-test.conf",
     "; remedy: "
+   ],
+   "remedy": "",
+   "unchanged": [
+    ".se"
    ]
   },
   "status": "ready",
-  "note": "Seen from se: a refusal in a hook is exit 2 with the reason and remedy on stderr (Claude Code). The I/O half is the C39 suite case \"a refusal is exit 2 with the reason on stderr\". The Copilot deny output waits for wave 0 on the person's machine."
+  "note": "Seen from se: a refusal in a hook is exit 2 with the reason and remedy on stderr (Claude Code). The I/O half is the C39 suite case \"a refusal is exit 2 with the reason on stderr\". The Copilot deny output waits for wave 0 on the person's machine.",
+  "claims": [
+   "C39.u2: seen from se: a refused Write in a hook is exit 2 with the reason and remedy on stderr"
+  ]
  },
  {
   "id": "C39.u3",
   "source": "C39 use 3",
   "text": "harness.transcript(chat)  ->  the chat's entries (E2 rebuilds a chat file, E9 mines the log)",
+  "serves": [
+   "C39.u3",
+   "C39.e2"
+  ],
+  "claims": [
+   "C39.u3: harness.transcript(chat) -> the chat's entries",
+   "C39.e2: no transcript -> \"no session log; check the harness log setting\""
+  ],
   "level": "contract",
   "reqs": [],
-  "serves": [
-   "C39.u3"
-  ],
   "needs": [
    "E10"
   ],
-  "kind": "api",
-  "wave": 5,
+  "kind": "suite",
   "setup": [],
-  "run": null,
-  "want": {},
+  "run": {
+   "suite": "harness",
+   "test": "transcript"
+  },
+  "want": {
+   "exit": 0
+  },
   "status": "ready",
-  "todo": "Checked by the C39 harness contract suite (se/internal/io/harness/contract_test.go, case \"transcript\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it. Seen from se: C31.u1, UC9.f1."
+  "note": "The harness module's contract suite (se/internal/io/harness/contract_test.go): against the fake in memory and the real module in real mode."
  },
  {
   "id": "C39.u4",
   "source": "C39 use 4",
   "text": "harness.write_settings(...)  ->  only after the person confirms (E1, Q16)",
+  "serves": [
+   "C39.u4"
+  ],
+  "claims": [
+   "C39.u4: only RUNME setup writes the harness settings: the agent's write to ~/.claude/settings.json is refused",
+   "C39.u4: remedy: RUNME setup"
+  ],
   "level": "contract",
   "reqs": [
    "Q16"
   ],
-  "serves": [
-   "C39.u4"
-  ],
   "needs": [
-   "E10"
-  ],
-  "kind": "api",
-  "wave": 5,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "ready",
-  "todo": "Demonstration: E1 writes the harness settings during a real install, after the person confirms. Finding: the Harness interface has no write_settings and its suite has no case for it yet."
- },
- {
-  "id": "C39.u5",
-  "source": "C39 use 5",
-  "text": "harness.caller()  ->  {chat: \"f933..\", by: \"agent\"} for a shell call of the agent, {chat: none, by: \"person\"} otherwise. Claude Code: the SessionStart hook writes `SE_CHAT_ID` to `CLAUDE_ENV_FILE`; Copilot: wave 0 (CR-5)",
-  "level": "contract",
-  "reqs": [],
-  "serves": [
-   "C39.u5"
-  ],
-  "needs": [
+   "E6",
    "E10"
   ],
   "kind": "hook",
-  "wave": 5,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "ready",
-  "todo": "Checked by the C39 harness contract suite (se/internal/io/harness/contract_test.go, cases \"caller: a shell call of the agent carries its chat; any other call is the person's\" and \"caller: the session start makes every later shell call of the agent carry the chat\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself."
- },
- {
-  "id": "C39.u6",
-  "source": "C39 use 6",
-  "text": "harness.set_caller(chat)  ->  at session start, `export SE_CHAT_ID=<chat>` into the file `CLAUDE_ENV_FILE` names; with no such file the session start warns that the agent's calls count as the person's (CR-6)",
-  "level": "contract",
-  "reqs": [],
-  "serves": [
-   "C39.u6"
-  ],
-  "needs": [
-   "E10"
-  ],
-  "kind": "api",
-  "wave": 3,
-  "setup": [
-   {
-    "se_project": {}
-   }
-  ],
-  "run": {
-   "hook": "SessionStart",
-   "event": {
-    "session_id": "c1",
-    "hook_event_name": "SessionStart",
-    "source": "startup"
-   }
-  },
-  "want": {
-   "exit": 0,
-   "stderr_contains": [
-    "se: warning: ",
-    "CLAUDE_ENV_FILE"
-   ]
-  },
-  "status": "ready",
-  "note": "No chat step, so the runner gives no CLAUDE_ENV_FILE. The writing of SE_CHAT_ID itself is checked by every case with a chat step (runner_test.go reads the file) and by the C39 harness suite."
- },
- {
-  "id": "C39.u7",
-  "source": "C39 use 7",
-  "text": "harness.transcripts(since)  ->  every chat of the project since that time. Claude Code: the folder of the event's `transcript_path`, or the harness project folder of the repository (CR-6)",
-  "level": "contract",
-  "reqs": [],
-  "serves": [
-   "C39.u7"
-  ],
-  "needs": [
-   "E10"
-  ],
-  "kind": "api",
-  "wave": 5,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "ready",
-  "todo": "Checked by the C39 harness contract suite (se/internal/io/harness/contract_test.go, cases \"transcripts: every chat of the project since a time\" and \"transcripts: a chat with no entry that has a time is kept whole (UC9 f1)\"), against the fake always and the real module with SE_REAL=1. Seen from se: C31.u1, UC9.f1."
- },
- {
-  "id": "C39.u8",
-  "source": "C39 use 8",
-  "text": "harness.spawn_depth()  ->  3 (Claude Code `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH`, unset counts as 1; Copilot CLI 4 by default) (CR-5)",
-  "level": "contract",
-  "reqs": [],
-  "serves": [
-   "C39.u8"
-  ],
-  "needs": [
-   "E10"
-  ],
-  "kind": "api",
-  "wave": 5,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "ready",
-  "todo": "Checked by the C39 harness contract suite (se/internal/io/harness/contract_test.go, case \"spawn depth: the Claude Code setting, unset counts as 1\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself."
- },
- {
-  "id": "C39.u9",
-  "source": "C39 use 9",
-  "text": "Every event carries the working folder of the call (`cwd`) (CR-5)",
-  "level": "contract",
-  "reqs": [],
-  "serves": [
-   "C39.u9"
-  ],
-  "needs": [
-   "E10"
-  ],
-  "kind": "api",
-  "wave": 5,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "ready",
-  "todo": "Checked by the C39 harness contract suite (se/internal/io/harness/contract_test.go, case \"every event carries the working folder of the call\", on the recorded events in se/tests/events/claude), against the fake always and the real module with SE_REAL=1."
- },
- {
-  "id": "C39.u10",
-  "source": "C39 use 10",
-  "text": "Fake: the events recorded in wave 0 (`se/tests/events/`), one file per dialect and event",
-  "level": "contract",
-  "reqs": [],
-  "serves": [
-   "C39.u10"
-  ],
-  "needs": [
-   "E10"
-  ],
-  "kind": "api",
-  "wave": 5,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "ready",
-  "todo": "Checked by the C39 harness contract suite (se/internal/io/harness/contract_test.go, case \"a typed command\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it. TestFake and TestFakeMakeAndRecord run on the events in se/tests/events/claude; the Copilot events wait for wave 0."
- },
- {
-  "id": "C39.u11",
-  "source": "C39 use 11",
-  "text": "harness.version()  ->  the harness version from the `version` field of the chat's transcript entries (Claude Code), else \"unknown\"; never an undocumented variable (CR-7)",
-  "level": "contract",
-  "reqs": [],
-  "serves": [
-   "C39.u11"
-  ],
-  "needs": [
-   "E10",
-   "E2",
-   "E4",
-   "E9"
-  ],
-  "kind": "hook",
-  "wave": 4,
   "setup": [
    {
     "se_project": {}
    },
    {
     "env": {
-     "CLAUDE_CODE_VERSION": "9.9.9"
-    }
-   },
-   {
-    "transcript": {
-     "chat": "c1",
-     "lines": [
-      "{\"type\":\"user\",\"sessionId\":\"c1\",\"version\":\"2.1.34\",\"cwd\":\"/work/proj\",\"timestamp\":\"2026-12-08T10:00:00Z\",\"message\":{\"role\":\"user\",\"content\":\"Start the interfaces step.\"}}",
-      "{\"type\":\"assistant\",\"sessionId\":\"c1\",\"version\":\"2.1.34\",\"cwd\":\"/work/proj\",\"timestamp\":\"2026-12-08T10:00:05Z\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Reading the goals first.\"}]}}"
-     ]
+     "HOME": "/fake/home"
     }
    }
   ],
   "run": {
-   "hook": "SessionStart",
+   "hook": "PreToolUse",
    "event": {
     "session_id": "c1",
-    "hook_event_name": "SessionStart",
-    "source": "resume"
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Write",
+    "tool_input": {
+     "file_path": "/fake/home/.claude/settings.json",
+     "content": "{}\n"
+    },
+    "tool_use_id": "toolu_test"
+   }
+  },
+  "want": {
+   "exit": 2,
+   "stderr_contains": [
+    "settings.json"
+   ],
+   "remedy": "RUNME setup",
+   "unchanged": [
+    ".se"
+   ]
+  },
+  "status": "ready",
+  "note": "CR-13 #411: the person confirms by running RUNME setup; se and the agent never write the harness settings (the files shell block list)."
+ },
+ {
+  "id": "C39.u5",
+  "source": "C39 use 5",
+  "text": "harness.caller()  ->  {chat: \"f933..\", by: \"agent\"} for a shell call that carries the chat ID the shell door added (C29), {chat: none, by: \"person\"} for a call without it",
+  "serves": [
+   "C39.u5"
+  ],
+  "claims": [
+   "C39.u5: harness.caller -> the agent's chat for a call that carries the chat ID; the person for a call without it"
+  ],
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E10"
+  ],
+  "kind": "suite",
+  "setup": [],
+  "run": {
+   "suite": "harness",
+   "test": "caller: a shell call of the agent carries its chat; any other call is the person's"
+  },
+  "want": {
+   "exit": 0
+  },
+  "status": "ready",
+  "note": "The harness module's contract suite (se/internal/io/harness/contract_test.go): against the fake in memory and the real module in real mode."
+ },
+ {
+  "id": "C39.u5b",
+  "source": "C39 use 5",
+  "text": "harness.caller()  ->  {chat: \"f933..\", by: \"agent\"} for a shell call that carries the chat ID the shell door added (C29), {chat: none, by: \"person\"} for a call without it",
+  "serves": [
+   "C39.u5"
+  ],
+  "claims": [
+   "C39.u5: the session start makes every later shell call of the agent carry the chat"
+  ],
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E10"
+  ],
+  "kind": "suite",
+  "setup": [],
+  "run": {
+   "suite": "harness",
+   "test": "caller: the session start makes every later shell call of the agent carry the chat"
+  },
+  "want": {
+   "exit": 0
+  },
+  "status": "ready",
+  "note": "The harness module's contract suite (se/internal/io/harness/contract_test.go): against the fake in memory and the real module in real mode."
+ },
+ {
+  "id": "C39.u6",
+  "source": "C39 use 6",
+  "text": "harness.door(event)  ->  the agent's shell command, rewritten so that `se` in it sees the chat ID, or a block where the dialect cannot rewrite (C29)",
+  "serves": [
+   "C39.u6"
+  ],
+  "claims": [
+   "C39.u6: harness.door(event) -> the agent's shell command, rewritten so that se in it sees the chat ID"
+  ],
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E6",
+   "E10"
+  ],
+  "kind": "hook",
+  "setup": [
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "hook": "PreToolUse",
+   "event": {
+    "session_id": "chat-9b1e",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Bash",
+    "tool_input": {
+     "command": "se config set rule.doc-003.on false"
+    },
+    "tool_use_id": "toolu_test"
    }
   },
   "want": {
    "exit": 0,
-   "files": {
-    ".se/op.log": "2.1.34"
-   }
+   "stdout_contains": [
+    "updatedInput",
+    "chat-9b1e",
+    "se config set rule.doc-003.on false"
+   ]
   },
   "status": "ready",
-  "note": "Seen from se: the session start logs the harness version (C25 use 1, C06), and harness.version() takes it from the version field of the chat's transcript entries. CLAUDE_CODE_VERSION is set to another value to show that the undocumented variable is not read (review w3 finding 21). The resumed chat has a transcript. The form of the log line is not fixed: the case checks the version text only. The \"unknown\" half (no transcript) is not checked."
+  "note": "Claude Code can rewrite (wave 0 A15); the block of a dialect that cannot is C29.u11."
+ },
+ {
+  "id": "C39.u7",
+  "source": "C39 use 7",
+  "text": "harness.transcripts(since)  ->  every chat of the project since that time. Claude Code: the folder of the event's `transcript_path`, or the harness project folder of the repository (CR-6)",
+  "serves": [
+   "C39.u7"
+  ],
+  "claims": [
+   "C39.u7: harness.transcripts(since) -> every chat of the project since that time"
+  ],
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E10"
+  ],
+  "kind": "suite",
+  "setup": [],
+  "run": {
+   "suite": "harness",
+   "test": "transcripts: every chat of the project since a time"
+  },
+  "want": {
+   "exit": 0
+  },
+  "status": "ready",
+  "note": "The harness module's contract suite (se/internal/io/harness/contract_test.go): against the fake in memory and the real module in real mode."
+ },
+ {
+  "id": "C39.u7b",
+  "source": "C39 use 7",
+  "text": "harness.transcripts(since)  ->  every chat of the project since that time. Claude Code: the folder of the event's `transcript_path`, or the harness project folder of the repository (CR-6)",
+  "serves": [
+   "C39.u7"
+  ],
+  "claims": [
+   "C39.u7: a chat with no entry that has a time is kept whole"
+  ],
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E10"
+  ],
+  "kind": "suite",
+  "setup": [],
+  "run": {
+   "suite": "harness",
+   "test": "transcripts: a chat with no entry that has a time is kept whole (UC9 f1)"
+  },
+  "want": {
+   "exit": 0
+  },
+  "status": "ready",
+  "note": "The harness module's contract suite (se/internal/io/harness/contract_test.go): against the fake in memory and the real module in real mode."
+ },
+ {
+  "id": "C39.u8",
+  "source": "C39 use 8",
+  "text": "harness.spawn_depth()  ->  3 (Claude Code `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH`, unset counts as 1; Copilot CLI 4 by default) (CR-5)",
+  "serves": [
+   "C39.u8"
+  ],
+  "claims": [
+   "C39.u8: harness.spawn_depth -> the Claude Code setting, unset counts as 1"
+  ],
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E10"
+  ],
+  "kind": "suite",
+  "setup": [],
+  "run": {
+   "suite": "harness",
+   "test": "spawn depth: the Claude Code setting, unset counts as 1"
+  },
+  "want": {
+   "exit": 0
+  },
+  "status": "ready",
+  "note": "The harness module's contract suite (se/internal/io/harness/contract_test.go): against the fake in memory and the real module in real mode."
+ },
+ {
+  "id": "C39.u9",
+  "source": "C39 use 9",
+  "text": "Every event carries the working folder of the call (`cwd`) (CR-5)",
+  "serves": [
+   "C39.u9"
+  ],
+  "claims": [
+   "C39.u9: every event carries the working folder of the call"
+  ],
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E10"
+  ],
+  "kind": "suite",
+  "setup": [],
+  "run": {
+   "suite": "harness",
+   "test": "every event carries the working folder of the call"
+  },
+  "want": {
+   "exit": 0
+  },
+  "status": "ready",
+  "note": "The harness module's contract suite (se/internal/io/harness/contract_test.go): against the fake in memory and the real module in real mode."
+ },
+ {
+  "id": "C39.u10",
+  "source": "C39 use 10",
+  "text": "Fake: the events recorded in wave 0 (`se/tests/events/`), one file per dialect and event",
+  "serves": [
+   "C39.u10"
+  ],
+  "claims": [
+   "C39.u10: the fake makes an event of each recorded kind, and records answers"
+  ],
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E10"
+  ],
+  "kind": "suite",
+  "setup": [],
+  "run": {
+   "suite": "harness",
+   "test": "TestFakeMakeAndRecord"
+  },
+  "want": {
+   "exit": 0
+  },
+  "status": "ready",
+  "note": "The harness module's contract suite (se/internal/io/harness/contract_test.go): against the fake in memory and the real module in real mode."
+ },
+ {
+  "id": "C39.u11",
+  "source": "C39 use 11",
+  "text": "harness.version()  ->  the harness version from the `version` field of the chat's transcript entries (Claude Code), else \"unknown\"; never an undocumented variable (CR-7)",
+  "serves": [
+   "C39.u11"
+  ],
+  "claims": [
+   "C39.u11: harness.version -> the version field of the chat's transcript entries, else unknown"
+  ],
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E10"
+  ],
+  "kind": "suite",
+  "setup": [],
+  "run": {
+   "suite": "harness",
+   "test": "version: the version field of the chat's transcript entries, else none (CR-7 G6)"
+  },
+  "want": {
+   "exit": 0
+  },
+  "status": "ready",
+  "note": "The harness module's contract suite (se/internal/io/harness/contract_test.go): against the fake in memory and the real module in real mode."
  },
  {
   "id": "C39.u12",
   "source": "C39 use 12",
   "text": "harness.folders()  ->  the harness's own folders (Claude Code `CLAUDE_CONFIG_DIR`, else `~/.claude`) (CR-7)",
-  "level": "contract",
-  "reqs": [],
   "serves": [
    "C39.u12"
   ],
+  "claims": [
+   "C39.u12: harness.folders -> the harness's own folders (CLAUDE_CONFIG_DIR, else ~/.claude)"
+  ],
+  "level": "contract",
+  "reqs": [],
   "needs": [
    "E10"
   ],
-  "kind": "api",
-  "wave": 5,
+  "kind": "suite",
   "setup": [],
-  "run": null,
-  "want": {},
+  "run": {
+   "suite": "harness",
+   "test": "folders: the harness's own folders, Claude Code's config folder and ~/.claude (CR-7 G3)"
+  },
+  "want": {
+   "exit": 0
+  },
   "status": "ready",
-  "todo": "Checked by the C39 harness contract suite (se/internal/io/harness/contract_test.go, case \"folders: the harness's own folders, Claude Code's config folder and ~/.claude (CR-7 G3)\"), against the fake always and the real module with SE_REAL=1. Seen from se: C29.u9."
+  "note": "The harness module's contract suite (se/internal/io/harness/contract_test.go): against the fake in memory and the real module in real mode."
+ },
+ {
+  "id": "C39.u13",
+  "source": "C39 use 13",
+  "text": "harness.event(stdin)  ->  Event{kind: \"agent-end\", chat: \"f933..\", transcript: <path>}   (Claude Code Stop and SubagentStop): E9 extracts the step log (F21); the event is recorded in wave 0 (CR-13)",
+  "serves": [
+   "C39.u13"
+  ],
+  "claims": [
+   "C39.u13: harness.event -> Event{kind: agent-end, chat, transcript} from Stop and SubagentStop"
+  ],
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E10"
+  ],
+  "kind": "suite",
+  "setup": [],
+  "run": {
+   "suite": "harness",
+   "test": "an agent end (Stop, SubagentStop) names its chat and transcript (C39 use 13)"
+  },
+  "want": {
+   "exit": 0
+  },
+  "status": "ready",
+  "note": "The harness module's contract suite (se/internal/io/harness/contract_test.go): against the fake in memory and the real module in real mode."
+ },
+ {
+  "id": "C39.u13b",
+  "source": "C39 use 13",
+  "text": "harness.event(stdin)  ->  Event{kind: \"agent-end\", chat: \"f933..\", transcript: <path>}   (Claude Code Stop and SubagentStop): E9 extracts the step log (F21); the event is recorded in wave 0 (CR-13)",
+  "serves": [
+   "C39.u13"
+  ],
+  "claims": [
+   "C39.u13: on an agent end E9 extracts the step log from the transcript (F21)"
+  ],
+  "level": "contract",
+  "reqs": [
+   "F21"
+  ],
+  "needs": [
+   "E9",
+   "E10"
+  ],
+  "kind": "hook",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "transcript": {
+     "chat": "c1",
+     "lines": [
+      "{\"type\":\"assistant\",\"sessionId\":\"c1\",\"timestamp\":\"2026-12-08T10:01:00Z\",\"version\":\"2.1.339\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"tool_use\",\"id\":\"toolu_01\",\"name\":\"Bash\",\"input\":{\"command\":\"go vet ./...\"}}]}}",
+      "{\"type\":\"assistant\",\"sessionId\":\"c1\",\"timestamp\":\"2026-12-08T10:02:00Z\",\"version\":\"2.1.339\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"tool_use\",\"id\":\"toolu_02\",\"name\":\"Bash\",\"input\":{\"command\":\"go build ./...\"}}]}}",
+      "{\"type\":\"assistant\",\"sessionId\":\"c1\",\"timestamp\":\"2026-12-08T10:03:00Z\",\"version\":\"2.1.339\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"tool_use\",\"id\":\"toolu_03\",\"name\":\"Bash\",\"input\":{\"command\":\"git status\"}}]}}",
+      "{\"type\":\"assistant\",\"sessionId\":\"c1\",\"timestamp\":\"2026-12-08T10:04:00Z\",\"version\":\"2.1.339\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"tool_use\",\"id\":\"toolu_04\",\"name\":\"Bash\",\"input\":{\"command\":\"go vet ./...\"}}]}}",
+      "{\"type\":\"assistant\",\"sessionId\":\"c1\",\"timestamp\":\"2026-12-08T10:05:00Z\",\"version\":\"2.1.339\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"tool_use\",\"id\":\"toolu_05\",\"name\":\"Bash\",\"input\":{\"command\":\"go build ./...\"}}]}}",
+      "{\"type\":\"assistant\",\"sessionId\":\"c1\",\"timestamp\":\"2026-12-08T10:06:00Z\",\"version\":\"2.1.339\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"tool_use\",\"id\":\"toolu_06\",\"name\":\"Bash\",\"input\":{\"command\":\"git status\"}}]}}",
+      "{\"type\":\"assistant\",\"sessionId\":\"c1\",\"timestamp\":\"2026-12-08T10:07:00Z\",\"version\":\"2.1.339\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"tool_use\",\"id\":\"toolu_07\",\"name\":\"Bash\",\"input\":{\"command\":\"go vet ./...\"}}]}}",
+      "{\"type\":\"assistant\",\"sessionId\":\"c1\",\"timestamp\":\"2026-12-08T10:08:00Z\",\"version\":\"2.1.339\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"tool_use\",\"id\":\"toolu_08\",\"name\":\"Bash\",\"input\":{\"command\":\"go build ./...\"}}]}}",
+      "{\"type\":\"assistant\",\"sessionId\":\"c1\",\"timestamp\":\"2026-12-08T10:09:00Z\",\"version\":\"2.1.339\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"tool_use\",\"id\":\"toolu_09\",\"name\":\"Bash\",\"input\":{\"command\":\"git status\"}}]}}"
+     ]
+    }
+   }
+  ],
+  "run": {
+   "hook": "Stop",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false
+   }
+  },
+  "want": {
+   "exit": 0,
+   "files": {
+    ".se/step.log": "tokens "
+   }
+  },
+  "status": "ready",
+  "note": "The step log form is C11.u1 (CR-13 #35). The Stop event is to be recorded in wave 0."
+ },
+ {
+  "id": "C39.u14",
+  "source": "C39 use 14",
+  "text": "harness.event(stdin)  ->  Event{kind: \"pre-compact\", chat: \"f933..\"}   (Claude Code PreCompact): E2 writes and checkpoints the handover before the compaction (F5); the event is recorded in wave 0 (CR-13)",
+  "serves": [
+   "C39.u14"
+  ],
+  "claims": [
+   "C39.u14: harness.event -> Event{kind: pre-compact, chat} from PreCompact"
+  ],
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E10"
+  ],
+  "kind": "suite",
+  "setup": [],
+  "run": {
+   "suite": "harness",
+   "test": "a pre-compact names its chat (C39 use 14)"
+  },
+  "want": {
+   "exit": 0
+  },
+  "status": "ready",
+  "note": "The harness module's contract suite (se/internal/io/harness/contract_test.go): against the fake in memory and the real module in real mode."
  },
  {
   "id": "C39.e1",
+  "source": "C39 error 1",
+  "text": "Payload in an unknown dialect -> allow, and log \"unknown hook payload\" (C29)",
+  "serves": [
+   "C39.e1"
+  ],
+  "claims": [
+   "C39.e1: a payload in an unknown dialect -> named \"unknown hook payload\""
+  ],
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E10"
+  ],
+  "kind": "suite",
+  "setup": [],
+  "run": {
+   "suite": "harness",
+   "test": "an unknown payload is allowed and named"
+  },
+  "want": {
+   "exit": 0
+  },
+  "status": "ready",
+  "note": "The harness module's contract suite (se/internal/io/harness/contract_test.go): against the fake in memory and the real module in real mode."
+ },
+ {
+  "id": "C39.e1b",
   "source": "C39 error 1",
   "text": "Payload in an unknown dialect -> allow, and log \"unknown hook payload\" (C29)",
   "level": "contract",
@@ -377,13 +703,19 @@
    "exit": 0,
    "files": {
     ".se/op.log": "unknown hook payload"
-   }
+   },
+   "unchanged": [
+    ".se/op.log"
+   ]
   },
   "status": "ready",
-  "note": "Seen from se, after a tool call (C29.e1 is the same before one). The I/O half is the C39 suite case \"an unknown payload is allowed and named\"."
+  "note": "Seen from se, after a tool call (C29.e1 is the same before one). The I/O half is the C39 suite case \"an unknown payload is allowed and named\".",
+  "claims": [
+   "C39.e1: seen from se after a tool call: allowed, logged \"unknown hook payload\""
+  ]
  },
  {
-  "id": "C39.e2",
+  "id": "C39.e2b",
   "source": "C39 error 2",
   "text": "No transcript for the chat -> \"no session log; check the harness log setting\" (C31)",
   "level": "contract",
@@ -414,9 +746,17 @@
    "stderr_contains": [
     "se: refused: ",
     "no session log"
+   ],
+   "remedy": "check the harness log setting",
+   "unchanged": [
+    ".se/op.log"
    ]
   },
   "status": "ready",
-  "note": "Seen from se: Claude Code is the harness and the chat has no transcript. The fragment fits C39 (\"no session log\") and C31 (\"no session logs\"). The I/O half is the C39 suite case \"transcript\"."
+  "note": "Seen from se: Claude Code is the harness and the chat has no transcript. The fragment fits C39 (\"no session log\") and C31 (\"no session logs\"). The I/O half is the C39 suite case \"transcript\".",
+  "claims": [
+   "C39.e2: seen from se: the retro refuses with \"no session log\"",
+   "C39.e2: remedy: check the harness log setting"
+  ]
  }
 ]

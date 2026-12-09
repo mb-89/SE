@@ -219,9 +219,9 @@ c('C22', name='Packages and SE releases', owner='E1 Installer', users=[],
   notes='CR-4: Scoop and crates.io removed (IF2: a machine with only winget or apt). Cocogitto (crates.io) gives way to git-cliff (PyPI), the other half of K7.5. Wave 0 (8 Dec, Linux): each package is on PyPI and installs with `uv tool install`; the vale wheel downloads the Vale binary from its GitHub release at first run, so that host is on the allowlist (Q7).')
 c('C23', name='Register in the harness', owner='E1 Installer', users=[],
   flows=['harness-entry'],
-  uses=['RUNME setup install  ->  apm install writes .claude/ and .github/ (agents, skills, hooks with the shell door, MCP)'],
+  uses=['RUNME setup install  ->  apm install writes the harness files in the home folder, for each harness it finds: Claude Code `~/.claude/` (the agent `agents/se.md`, the skills `skills/<name>/SKILL.md`, `settings.json` with the hooks of the session start and of the shell door before and after a tool call) and its MCP entry in `~/.claude.json` (`mcpServers`: `se mcp`); Copilot its user folder (CR-13 #401)'],
   crosses='The harness files for each target. The hook before a tool call is the shell door (C29).',
-  errors=['A harness version that does not read a file kind -> warn with the kind and the harness version',
+  errors=['A harness version that does not read a file kind -> warn with the kind and the harness version: "se: warning: claude 1.9.0 does not read skills (needs 2.0.0); remedy: update Claude Code"; the release names the first version of each harness that reads each file kind (the harness answers `--version`) (CR-13 #402)',
           'The shell door is not registered -> the critical finding se-008 at the next session start (C25); remedy: RUNME setup repair'],
   standard='APM targets `claude` and `copilot` (APM 0.39.4)')
 c('C24', name='Talk to SE (person)', owner='E2 Session and state', users=['The person'],

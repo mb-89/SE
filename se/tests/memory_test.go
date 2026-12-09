@@ -135,8 +135,11 @@ func (m *memory) setup(c *Case, step string, v any) error {
 	case "fake":
 		// The harness program: it answers every call with exit 0 and records it in .fake/<name>.log, as
 		// tests/fake does on the disk.
-		name := fmt.Sprint(v)
+		name, version := fakeStep(v)
 		m.progs.TeachProgram(name, func(args []string, stdin string) sio.Result {
+			if version != "" && len(args) == 1 && args[0] == "--version" {
+				return sio.Result{Stdout: version + "\n"}
+			}
 			_ = m.appendFile(".fake/"+name+".log", strings.Join(args, " ")+"\t"+strings.ReplaceAll(stdin, "\n", `\n`)+"\n")
 			return sio.Result{}
 		})
@@ -273,6 +276,9 @@ func (m *memory) state() *state {
 		if !strings.HasPrefix(p, "/") && p != ".git" && !strings.HasPrefix(p, ".git/") {
 			st.files[p] = string(b)
 		}
+	}
+	for p, text := range m.home {
+		st.home[p] = text
 	}
 	read := func(id string) (ref, bool) {
 		l, err := m.git.Log(id)

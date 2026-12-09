@@ -48,6 +48,23 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 			t.Fatalf("%+v %v", e, err)
 		}
 	})
+	t.Run("an agent end (Stop, SubagentStop) names its chat and transcript (C39 use 13)", func(t *testing.T) {
+		for _, name := range []string{"Stop", "SubagentStop"} {
+			e, err := make(t).h.Event([]byte(`{"session_id":"c1","cwd":"/p","hook_event_name":"` + name + `","transcript_path":"/t/c1.jsonl","stop_hook_active":false}`))
+			if errors.Is(err, ErrUnknown) {
+				t.Skipf("not implemented: the adapter does not read %s yet (CR-13 #15)", name)
+			}
+			if err != nil || e.Kind != "agent-end" || e.Chat != "c1" || e.Transcript != "/t/c1.jsonl" {
+				t.Fatalf("%s: %+v %v", name, e, err)
+			}
+		}
+	})
+	t.Run("a pre-compact names its chat (C39 use 14)", func(t *testing.T) {
+		e, err := make(t).h.Event([]byte(`{"session_id":"c1","cwd":"/p","hook_event_name":"PreCompact","trigger":"auto","transcript_path":"/t/c1.jsonl"}`))
+		if err != nil || e.Kind != "pre-compact" || e.Chat != "c1" {
+			t.Fatalf("%+v %v", e, err)
+		}
+	})
 	t.Run("an unknown payload is allowed and named", func(t *testing.T) {
 		for _, p := range []string{`{"toolName":"bash"}`, `{"hook_event_name":"PreToolUse","dialect":"unknown"}`} {
 			e, err := make(t).h.Event([]byte(p))

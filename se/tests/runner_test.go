@@ -136,10 +136,11 @@ type state struct {
 	refs   map[string]ref    // full ref names (refs/heads/main, refs/tags/v1, refs/remotes/origin/main) and HEAD
 	head   string            // the checked-out branch; "HEAD" when detached; "" with no repository
 	remote map[string]ref    // "<remote>/<branch>": the branches on the far side of each remote
+	home   map[string]string // the scratch home, path to text: read by a files want "{home}/<path>" only
 }
 
 func newState() *state {
-	return &state{files: map[string]string{}, refs: map[string]ref{}, remote: map[string]ref{}}
+	return &state{files: map[string]string{}, refs: map[string]ref{}, remote: map[string]ref{}, home: map[string]string{}}
 }
 
 // find gives a ref by the name a case uses: a full name, HEAD, a branch, a remote branch or a tag.
@@ -643,6 +644,18 @@ func program(t *testing.T, cmd string) (string, []string) {
 	return a[0], a[1:]
 }
 
+// fakeStep reads a fake setup step: {"fake": "claude"}, or {"fake": {"name": "claude", "version": "1.9.0 (Claude
+// Code)"}}: the harness program answers --version with that text.
+func fakeStep(v any) (name, version string) {
+	if m, ok := v.(map[string]any); ok {
+		if s, ok := m["version"].(string); ok {
+			version = s
+		}
+		return fmt.Sprint(m["name"]), version
+	}
+	return fmt.Sprint(v), ""
+}
+
 // osStep reads an os setup step: the name of the operating system the OS door's fake plays (linux or windows), and
 // the package operations it is told to fail ("install vale", "remove vale") (C44 fake).
 func osStep(v any) (name string, fail []string) {
@@ -750,6 +763,9 @@ func check(c Case, before, after *state, r result) []string {
 			m, _ := v.(map[string]any)
 			for p, want := range m {
 				text, ok := after.files[p]
+				if h, isHome := strings.CutPrefix(p, "{home}/"); isHome { // the scratch home (what an installer writes)
+					text, ok = after.home[h]
+				}
 				switch {
 				case want == nil && ok:
 					fails = append(fails, "file exists: "+p)

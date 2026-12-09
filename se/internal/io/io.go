@@ -101,6 +101,13 @@ type Git interface {
 	// is the branch's upstream remote, else the only remote, else "".
 	DefaultBranch() (branch, remote string, err error)
 	WorktreeAdd(name string) (string, error)
+	// WorktreeRemove removes the worktree of that name; BranchDelete removes the branch (the retro's cleanup, C31).
+	WorktreeRemove(name string) error
+	BranchDelete(name string) error
+	// LogSince gives the commits after since (a ref) up to HEAD that carry the trailer key, newest first (C37 use 2).
+	LogSince(since, trailer string) ([]Commit, error)
+	// TagTarget gives the branches that hold the commit of the tag (C37 use 15).
+	TagTarget(name string) ([]string, error)
 	Remotes() ([]string, error)
 	Push(remote, ref string) error
 	// Checkout moves to a branch, or to a commit id with no branch (detached HEAD). Untracked files stay.

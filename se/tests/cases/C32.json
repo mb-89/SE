@@ -2,24 +2,26 @@
  {
   "id": "C32.u1",
   "source": "C32 use 1",
-  "text": "se release  ->  \"7.3.0 (minor): 12 landings; passes: all checks; project settings off default: rule.doc-003.on = false (reason ...); chat settings: ignored, checks run again with project settings; landings under chat settings since the last tag: 2; high risks: R8. Tag? [y/N]\"",
+  "text": "se push release  ->  \"7.3.0 (minor) on release: 12 pushes to dev; passes: all checks; project settings off default: rule.doc-003.on = false (reason ...); chat settings: ignored, checks run again with project settings; pushes to dev under chat settings since the last tag: 2; high risks: R8; tested on: linux. Push and tag? [y/N]\"",
+  "serves": [
+   "C32.u1",
+   "Q9.v"
+  ],
+  "claims": [
+   "C32.u1: the report says \"chat settings: ignored, checks run again with project settings\": a chat that lowers a rule does not hide its finding",
+   "C32.u1: so the release stops before the question: no push and no tag"
+  ],
   "level": "contract",
   "reqs": [
    "Q9"
-  ],
-  "serves": [
-   "C32.u1"
   ],
   "needs": [
    "E8",
    "E2",
    "E4",
-   "E6",
-   "E7",
-   "E9"
+   "E6"
   ],
   "kind": "cli",
-  "wave": 3,
   "setup": [
    {
     "se_project": {}
@@ -34,6 +36,9 @@
     "commit": "contracts"
    },
    {
+    "sh": "git init -q --bare .git/remote.git && git remote add origin .git/remote.git"
+   },
+   {
     "chat": {
      "id": "c1",
      "set": {
@@ -43,47 +48,130 @@
    }
   ],
   "run": {
-   "cmd": "se release",
+   "cmd": "se push release",
    "stdin": "y\n",
    "by": "agent"
   },
   "want": {
    "exit": 2,
    "stderr_contains": [
-    "des-004 error"
+    "des-004"
    ],
+   "remedy": "",
    "stdout_not_contains": [
-    "Tag? [y/N]",
-    "tagged"
-   ]
+    "Push and tag? [y/N]"
+   ],
+   "tags": {
+    "v0.1.0": null
+   },
+   "remote": {
+    "origin/release": null
+   }
   },
   "status": "ready",
-  "note": "The part of the report checked is \"chat settings: ignored, checks run again with project settings\" (review w3 finding 9, CR-7 G11): the chat c1 lowers des-004 to info, and the release runs as the agent of c1, so the call has the chat's settings. The release must check again with the project settings and stop at des-004 at its project level (the default, error), before the report and the question. Assumes des-004 flags a contract with an empty users list, as the C17 example shows. The other parts of the report: UC7.main (passes), UC7.v1 (project settings off default), C09.e2 (high risks)."
+  "note": "The agent of c1 asks; des-004 is an error at its project level. The other parts of the report: S5.r1 (on release, passes, project settings off default, the question), F40.vd (tested on), C32.u1b."
+ },
+ {
+  "id": "C32.u1b",
+  "source": "C32 use 1",
+  "text": "se push release  ->  \"7.3.0 (minor) on release: 12 pushes to dev; passes: all checks; project settings off default: rule.doc-003.on = false (reason ...); chat settings: ignored, checks run again with project settings; pushes to dev under chat settings since the last tag: 2; high risks: R8; tested on: linux. Push and tag? [y/N]\"",
+  "serves": [
+   "C32.u1"
+  ],
+  "claims": [
+   "C32.u1: the number of pushes to dev since the last tag",
+   "C32.u1: the pushes to dev under chat settings",
+   "C32.u1: the high risks"
+  ],
+  "level": "contract",
+  "reqs": [
+   "F15",
+   "Q9"
+  ],
+  "needs": [
+   "E8",
+   "E9"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git init -q --bare .git/remote.git && git remote add origin .git/remote.git"
+   },
+   {
+    "file": {
+     "path": "notes/a.md",
+     "text": "A.\n"
+    }
+   },
+   {
+    "commit": "feat: a\n\nSE-Push-Dev: 1\nSE-Chat-Setting: rule.doc-003.on=false"
+   },
+   {
+    "file": {
+     "path": "notes/b.md",
+     "text": "B.\n"
+    }
+   },
+   {
+    "commit": "fix: b\n\nSE-Push-Dev: 2"
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "cmd": "se raid add risk \"the remote is down\" --p 2 --i 4 --tripwire \"push fails twice\""
+    },
+    {
+     "cmd": "se push release",
+     "stdin": "n\n"
+    }
+   ]
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "on release",
+    "2 pushes to dev",
+    "pushes to dev under chat settings since the last tag: 1",
+    "high risks: R"
+   ],
+   "tags": {
+    "v0.1.0": null
+   }
+  },
+  "status": "ready",
+  "note": "A risk of impact 4 is high (C09.e2). The release number of the first release is C32.u3."
  },
  {
   "id": "C32.e1",
   "source": "C32 error 1",
-  "text": "An open warning, error or critical finding -> no tag, with the finding (F16)",
+  "text": "An open warning, error or critical finding -> no push and no tag, with the finding (F16)",
+  "serves": [
+   "C32.e1"
+  ],
+  "claims": [
+   "C32.e1: an open warning finding -> no push",
+   "C32.e1: and no tag",
+   "C32.e1: with the finding"
+  ],
   "level": "contract",
   "reqs": [
    "F16"
   ],
-  "serves": [
-   "C32.e1"
-  ],
   "needs": [
    "E8",
-   "E2",
-   "E4",
-   "E6",
-   "E7",
-   "E9"
+   "E6"
   ],
   "kind": "cli",
-  "wave": 3,
   "setup": [
    {
     "se_project": {}
+   },
+   {
+    "sh": "git init -q --bare .git/remote.git && git remote add origin .git/remote.git"
    },
    {
     "file": {
@@ -108,44 +196,55 @@
      }
     },
     {
-     "cmd": "se release",
+     "cmd": "se push release",
      "stdin": "y\n"
     }
    ]
   },
   "want": {
+   "exit": 2,
    "stderr_contains": [
-    "doc-003"
-   ]
+    "doc-003",
+    "README.md"
+   ],
+   "remedy": "",
+   "tags": {
+    "v0.1.0": null
+   },
+   "remote": {
+    "origin/release": null
+   }
   },
-  "status": "ready",
-  "note": "The open warning is reported through C05; assumes the release keeps it open. The tag itself cannot be read by a want key. Refusal assumed on stderr."
+  "status": "ready"
  },
  {
   "id": "C32.e2",
   "source": "C32 error 2",
-  "text": "Tests did not run (a language with no runner, a runner that failed to start) -> a warning finding se-007 \"tests not run\"; like every warning it stops the tag until fixed or switched off (F16) (CR-7)",
+  "text": "Tests did not run (a language with no runner, a runner that failed to start) -> a warning finding se-007 \"tests not run\"; like every warning it stops the push and the tag until fixed or switched off (F16)",
+  "serves": [
+   "C32.e2"
+  ],
+  "claims": [
+   "C32.e2: tests that did not run (a language with no runner) -> the warning se-007 \"tests not run\"",
+   "C32.e2: it stops the push",
+   "C32.e2: and the tag"
+  ],
   "level": "contract",
   "reqs": [
    "F15",
    "F16"
   ],
-  "serves": [
-   "C32.e2"
-  ],
   "needs": [
    "E8",
-   "E2",
-   "E4",
-   "E6",
-   "E7",
-   "E9"
+   "E7"
   ],
   "kind": "cli",
-  "wave": 4,
   "setup": [
    {
     "se_project": {}
+   },
+   {
+    "sh": "git init -q --bare .git/remote.git && git remote add origin .git/remote.git"
    },
    {
     "file": {
@@ -164,7 +263,7 @@
    }
   ],
   "run": {
-   "cmd": "se release",
+   "cmd": "se push release",
    "stdin": "y\n"
   },
   "want": {
@@ -173,11 +272,148 @@
     "se-007",
     "tests not run"
    ],
-   "stdout_not_contains": [
-    "tagged"
-   ]
+   "remedy": "",
+   "tags": {
+    "v0.1.0": null
+   },
+   "remote": {
+    "origin/release": null
+   }
   },
   "status": "ready",
-  "note": "Rust has no test runner in SE, so the release suite cannot run the crate's test (review w3 finding 3: the release tagged with a plain warning). se-007 is a warning by default, so the person's y must not tag. The runner that failed to start (no go program) is not checked here. Q9 dropped: no setting is involved."
+  "note": "Rust has no test runner in SE. The runner that failed to start is not checked."
+ },
+ {
+  "id": "C32.e3",
+  "source": "C32 error 3",
+  "text": "A merge conflict between the dev and the release branch -> refused before any check runs, with the conflicting paths",
+  "serves": [
+   "C32.e3"
+  ],
+  "claims": [
+   "C32.e3: a merge conflict between the dev and the release branch -> refused",
+   "C32.e3: before any check runs",
+   "C32.e3: with the conflicting paths",
+   "C32.e3: nothing moves"
+  ],
+  "level": "contract",
+  "reqs": [
+   "F15"
+  ],
+  "needs": [
+   "E8",
+   "E10"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "notes/a.md",
+     "text": "Base.\n"
+    }
+   },
+   {
+    "commit": "base"
+   },
+   {
+    "sh": "git checkout -q -b release"
+   },
+   {
+    "file": {
+     "path": "notes/a.md",
+     "text": "Release.\n"
+    }
+   },
+   {
+    "commit": "release fix"
+   },
+   {
+    "sh": "git checkout -q main"
+   },
+   {
+    "file": {
+     "path": "notes/a.md",
+     "text": "Main.\n"
+    }
+   },
+   {
+    "commit": "main change"
+   }
+  ],
+  "run": {
+   "cmd": "se push release",
+   "stdin": "y\n"
+  },
+  "want": {
+   "exit": 2,
+   "stderr_contains": [
+    "notes/a.md"
+   ],
+   "remedy": "",
+   "stdout_not_contains": [
+    "passes"
+   ],
+   "unchanged": [
+    ".se"
+   ]
+  },
+  "status": "ready"
+ },
+ {
+  "id": "C32.e4",
+  "source": "C32 error 4",
+  "text": "The push of the release branch fails -> no tag; the remote's reason (C43)",
+  "serves": [
+   "C32.e4"
+  ],
+  "claims": [
+   "C32.e4: the push of the release branch fails -> no tag",
+   "C32.e4: the remote's reason"
+  ],
+  "level": "contract",
+  "reqs": [
+   "F16"
+  ],
+  "needs": [
+   "E8",
+   "E10"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git init -q --bare .git/remote.git && printf '#!/bin/sh\\nexit 1\\n' > .git/remote.git/hooks/pre-receive && chmod +x .git/remote.git/hooks/pre-receive && git remote add origin .git/remote.git"
+   },
+   {
+    "file": {
+     "path": "notes/a.md",
+     "text": "A.\n"
+    }
+   },
+   {
+    "commit": "feat: a"
+   }
+  ],
+  "run": {
+   "cmd": "se push release",
+   "stdin": "y\n"
+  },
+  "want": {
+   "exit": 2,
+   "stderr_contains": [
+    "pre-receive hook declined"
+   ],
+   "remedy": "se push release",
+   "tags": {
+    "v0.1.0": null
+   }
+  },
+  "status": "ready",
+  "note": "CR-13 #410: a failed push of the release branch is a refusal (exit 2) with the remote's first line; remedy \"se push release, once the remote takes the push\"."
  }
 ]

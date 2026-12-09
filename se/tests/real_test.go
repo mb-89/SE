@@ -169,11 +169,15 @@ func (w *realWorld) setup(c *Case, step string, v any) error {
 			err = os.WriteFile(filepath.Join(dir, chat+".jsonl"), []byte(strings.Join(lines, "\n")+"\n"), 0o600)
 		}
 	case "fake":
+		name, version := fakeStep(v)
 		b, e := os.ReadFile(filepath.Join(bin, "fake"+exe))
 		if e == nil {
 			fd := filepath.Join(w.dir, ".fakebin")
 			_ = os.MkdirAll(fd, 0o755)
-			e = os.WriteFile(filepath.Join(fd, fmt.Sprint(v)+exe), b, 0o755)
+			e = os.WriteFile(filepath.Join(fd, name+exe), b, 0o755)
+			if e == nil && version != "" {
+				e = os.WriteFile(filepath.Join(fd, name+".version"), []byte(version+"\n"), 0o644)
+			}
 		}
 		err = e
 	case "home_file":
@@ -383,6 +387,16 @@ func (w *realWorld) state() *state {
 		}
 		if b, err := os.ReadFile(p); err == nil {
 			st.files[rel] = string(b)
+		}
+		return nil
+	})
+	home := filepath.Join(w.harness, "home")
+	_ = filepath.WalkDir(home, func(p string, d fs.DirEntry, err error) error {
+		if err == nil && !d.IsDir() {
+			if b, err := os.ReadFile(p); err == nil {
+				rel, _ := filepath.Rel(home, p)
+				st.home[filepath.ToSlash(rel)] = string(b)
+			}
 		}
 		return nil
 	})

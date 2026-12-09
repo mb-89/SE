@@ -3,46 +3,282 @@
   "id": "C30.u1",
   "source": "C30 use 1",
   "text": "se trace F31  ->  \"F31 -> 6.2 E9 design -> src/learn/miner.py -> tests/test_miner.py\"",
+  "serves": [
+   "C30.u1"
+  ],
+  "claims": [
+   "C30.u1: se trace F31 -> the chain from the requirement",
+   "C30.u1: to the design of step 6.2 (E9)",
+   "C30.u1: to the code that implements it",
+   "C30.u1: to its test"
+  ],
   "level": "contract",
   "reqs": [
    "F31"
-  ],
-  "serves": [
-   "C30.u1"
   ],
   "needs": [
    "E6",
    "E4"
   ],
   "kind": "cli",
-  "wave": 5,
-  "setup": [],
-  "run": null,
-  "want": {},
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git checkout -q -b work"
+   },
+   {
+    "file": {
+     "path": "process/model.toml",
+     "text": "format = \"process/1\"\n\n[[step]]\nid = \"3\"\nname = \"Requirements\"\ninputs = []\nowns = [\"ch3/\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"6.2\"\nname = \"Designs\"\ninputs = [\"3\"]\nowns = [\"ch6/\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"8\"\nname = \"Build\"\ninputs = [\"6.2\"]\nowns = [\"src/\", \"tests/\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n"
+    }
+   },
+   {
+    "commit": "process model"
+   },
+   {
+    "file": {
+     "path": "ch3/F31.md",
+     "text": "---\nid: F31\nkind: requirement\ntraces: []\n---\n\n# F31\n"
+    }
+   },
+   {
+    "file": {
+     "path": "ch3/F32.md",
+     "text": "---\nid: F32\nkind: requirement\ntraces: []\n---\n\n# F32\n"
+    }
+   },
+   {
+    "file": {
+     "path": "ch6/E9.md",
+     "text": "---\nid: E9\nkind: element\ntraces: [F31]\n---\n\n# E9\n"
+    }
+   },
+   {
+    "file": {
+     "path": "src/learn/miner.py",
+     "text": "# traces: E9\ndef mine():\n    return []\n"
+    }
+   },
+   {
+    "file": {
+     "path": "tests/test_miner.py",
+     "text": "# traces: E9\ndef test_mine():\n    assert True\n"
+    }
+   },
+   {
+    "file": {
+     "path": "src/shared.py",
+     "text": "# traces: F31, F32\nX = 1\n"
+    }
+   },
+   {
+    "commit": "items"
+   }
+  ],
+  "run": {
+   "cmd": "se trace F31"
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "F31 -> 6.2 E9",
+    "src/learn/miner.py",
+    "tests/test_miner.py"
+   ],
+   "unchanged": [
+    ".se"
+   ]
+  },
   "status": "ready",
-  "todo": "Underspecified: C30 names contextgit frontmatter, but no contract or design fixes the fields that a requirement, a design, code and a test carry. Once fixed, se trace F31 prints the chain to the test."
+  "note": "Trace data as C30 fixes it (CR-13 #13): front matter of the items, a comment line \"traces:\" in code and tests."
+ },
+ {
+  "id": "C30.u2",
+  "source": "C30 use 2",
+  "text": "se trace F31  ->  also \"serves only F31: <ids and paths>\": each item, code file and test that traces to F31 and to no other requirement (F31; CR-13)",
+  "serves": [
+   "C30.u2"
+  ],
+  "claims": [
+   "C30.u2: se trace F31 also says \"serves only F31:\"",
+   "C30.u2: with the items, code files and tests that trace to F31 and no other requirement",
+   "C30.u2: a file that also traces to another requirement is not in that list"
+  ],
+  "level": "contract",
+  "reqs": [
+   "F31"
+  ],
+  "needs": [
+   "E6",
+   "E4"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git checkout -q -b work"
+   },
+   {
+    "file": {
+     "path": "process/model.toml",
+     "text": "format = \"process/1\"\n\n[[step]]\nid = \"3\"\nname = \"Requirements\"\ninputs = []\nowns = [\"ch3/\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"6.2\"\nname = \"Designs\"\ninputs = [\"3\"]\nowns = [\"ch6/\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"8\"\nname = \"Build\"\ninputs = [\"6.2\"]\nowns = [\"src/\", \"tests/\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n"
+    }
+   },
+   {
+    "commit": "process model"
+   },
+   {
+    "file": {
+     "path": "ch3/F31.md",
+     "text": "---\nid: F31\nkind: requirement\ntraces: []\n---\n\n# F31\n"
+    }
+   },
+   {
+    "file": {
+     "path": "ch3/F32.md",
+     "text": "---\nid: F32\nkind: requirement\ntraces: []\n---\n\n# F32\n"
+    }
+   },
+   {
+    "file": {
+     "path": "ch6/E9.md",
+     "text": "---\nid: E9\nkind: element\ntraces: [F31]\n---\n\n# E9\n"
+    }
+   },
+   {
+    "file": {
+     "path": "src/learn/miner.py",
+     "text": "# traces: E9\ndef mine():\n    return []\n"
+    }
+   },
+   {
+    "file": {
+     "path": "tests/test_miner.py",
+     "text": "# traces: E9\ndef test_mine():\n    assert True\n"
+    }
+   },
+   {
+    "file": {
+     "path": "src/shared.py",
+     "text": "# traces: F31, F32\nX = 1\n"
+    }
+   },
+   {
+    "commit": "items"
+   }
+  ],
+  "run": {
+   "cmd": "se trace F31"
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "serves only F31: ",
+    "ch6/E9.md"
+   ],
+   "stdout_not_contains": [
+    "src/shared.py"
+   ],
+   "unchanged": [
+    ".se"
+   ]
+  },
+  "status": "ready",
+  "note": "src/shared.py traces to F31 and F32: it is not in the trace of F31 either, as the chain lists only what traces through E9. F31.vd checks the same list."
  },
  {
   "id": "C30.e1",
   "source": "C30 error 1",
   "text": "A requirement with no design -> listed as a gap",
+  "serves": [
+   "C30.e1"
+  ],
+  "claims": [
+   "C30.e1: a requirement with no design is listed as a gap"
+  ],
   "level": "contract",
   "reqs": [
    "F31"
-  ],
-  "serves": [
-   "C30.e1"
   ],
   "needs": [
    "E6",
    "E4"
   ],
   "kind": "cli",
-  "wave": 5,
-  "setup": [],
-  "run": null,
-  "want": {},
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git checkout -q -b work"
+   },
+   {
+    "file": {
+     "path": "process/model.toml",
+     "text": "format = \"process/1\"\n\n[[step]]\nid = \"3\"\nname = \"Requirements\"\ninputs = []\nowns = [\"ch3/\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"6.2\"\nname = \"Designs\"\ninputs = [\"3\"]\nowns = [\"ch6/\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"8\"\nname = \"Build\"\ninputs = [\"6.2\"]\nowns = [\"src/\", \"tests/\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n"
+    }
+   },
+   {
+    "commit": "process model"
+   },
+   {
+    "file": {
+     "path": "ch3/F31.md",
+     "text": "---\nid: F31\nkind: requirement\ntraces: []\n---\n\n# F31\n"
+    }
+   },
+   {
+    "file": {
+     "path": "ch3/F32.md",
+     "text": "---\nid: F32\nkind: requirement\ntraces: []\n---\n\n# F32\n"
+    }
+   },
+   {
+    "file": {
+     "path": "ch6/E9.md",
+     "text": "---\nid: E9\nkind: element\ntraces: [F31]\n---\n\n# E9\n"
+    }
+   },
+   {
+    "file": {
+     "path": "src/learn/miner.py",
+     "text": "# traces: E9\ndef mine():\n    return []\n"
+    }
+   },
+   {
+    "file": {
+     "path": "tests/test_miner.py",
+     "text": "# traces: E9\ndef test_mine():\n    assert True\n"
+    }
+   },
+   {
+    "file": {
+     "path": "src/shared.py",
+     "text": "# traces: F31, F32\nX = 1\n"
+    }
+   },
+   {
+    "commit": "items"
+   }
+  ],
+  "run": {
+   "cmd": "se trace F32"
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "F32",
+    "gap"
+   ],
+   "unchanged": [
+    ".se"
+   ]
+  },
   "status": "ready",
-  "todo": "Underspecified: the contextgit fields are not fixed (as C30.u1), and C30 does not fix the text of a gap. A person checks a requirement with no design is listed as a gap."
+  "note": "F32 has code (src/shared.py) but no item of a design step traces to it. The words around \"gap\" are not fixed."
  }
 ]

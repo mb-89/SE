@@ -403,3 +403,17 @@ func (r Real) FastForward(branch, id string) error {
 	_, err = r.git("", "update-ref", "refs/heads/"+branch, id, strings.TrimSpace(old))
 	return err
 }
+
+// The stand-ins of C37 uses 2, 4 and 15 (7.2): chapter 8 builds them.
+func (r Real) WorktreeRemove(name string) error {
+	return fmt.Errorf("git.worktree_remove: %w", sio.ErrNotImplemented)
+}
+func (r Real) BranchDelete(name string) error {
+	return fmt.Errorf("git.branch_delete: %w", sio.ErrNotImplemented)
+}
+func (r Real) LogSince(since, trailer string) ([]sio.Commit, error) {
+	return nil, fmt.Errorf("git.log since: %w", sio.ErrNotImplemented)
+}
+func (r Real) TagTarget(name string) ([]string, error) {
+	return nil, fmt.Errorf("git.tag_target: %w", sio.ErrNotImplemented)
+}

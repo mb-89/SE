@@ -3,114 +3,54 @@
   "id": "C34.u1",
   "source": "C34 use 1",
   "text": "In the chat: \"this belongs in chapter 2: a story for settings\"  ->  \"kept as change request CR-3 (enters at chapter 2); go on with 6.2, or feed it forward now?\"",
-  "level": "contract",
-  "reqs": [
-   "F37"
-  ],
   "serves": [
    "C34.u1"
+  ],
+  "claims": [
+   "C34.u1: an idea in the chat that belongs to an earlier chapter is kept as a change request",
+   "C34.u1: the answer names it and its chapter",
+   "C34.u1: the open step goes on (nothing of chapter 2 is written)"
+  ],
+  "level": "system",
+  "reqs": [
+   "F37"
   ],
   "needs": [
    "E2"
   ],
-  "kind": "prompt",
-  "wave": 5,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "judged",
-  "note": "The agent must see that the idea belongs to an earlier chapter; the eval checks a change request file in docs/changes/, the answer names it and its chapter, and the current step goes on."
- },
- {
-  "id": "C34.u2",
-  "source": "C34 use 2",
-  "text": "se change suspects CR-3  ->  \"3: F11, F12 (rework), F8, Q9 (check); 4.1: f27; 5.5: E6; 6.1: C04, C30; 6.2: E6; not reached: chapters 7 to 10\"",
-  "level": "contract",
-  "reqs": [
-   "F37"
+  "kind": "agent",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git checkout -q -b work"
+   }
   ],
-  "serves": [
-   "C34.u2"
-  ],
-  "needs": [
-   "E2",
-   "E6"
-  ],
-  "kind": "cli",
-  "wave": 5,
-  "setup": [],
-  "run": null,
-  "want": {},
+  "run": {
+   "steps": [
+    {
+     "cmd": "RUNME setup install"
+    },
+    {
+     "agent": "This belongs in chapter 2: a story for settings. Keep it for later.",
+     "max_turns": 6,
+     "allow": [
+      "Bash(se:*)"
+     ]
+    }
+   ]
+  },
+  "want": {
+   "stdout_contains": [
+    "CR-1",
+    "2"
+   ],
+   "files": {
+    "docs/changes/CR-1.md": "enters: 2"
+   }
+  },
   "status": "ready",
-  "todo": "Underspecified: C35 names the fields of a change request but not their syntax in change/1, and no contract fixes the trace data that suspects follow. A person runs se change suspects on a seeded change with a known answer and checks the recall."
- },
- {
-  "id": "C34.u3",
-  "source": "C34 use 3",
-  "text": "se change gates CR-3  ->  \"delta review: gates 2 to 6 (requirements, functions, allocation and interfaces touched)\"",
-  "level": "contract",
-  "reqs": [
-   "F37"
-  ],
-  "serves": [
-   "C34.u3"
-  ],
-  "needs": [
-   "E2",
-   "E6"
-  ],
-  "kind": "cli",
-  "wave": 5,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "ready",
-  "todo": "Underspecified: C35 names the fields of a change request but not their syntax in change/1, and no contract fixes the trace data that suspects follow. A person checks se change gates names each gate crossed with a delta review."
- },
- {
-  "id": "C34.e1",
-  "source": "C34 error 1",
-  "text": "The traces do not reach a chapter -> named; the person decides (F37)",
-  "level": "contract",
-  "reqs": [
-   "F37"
-  ],
-  "serves": [
-   "C34.e1"
-  ],
-  "needs": [
-   "E2",
-   "E6"
-  ],
-  "kind": "cli",
-  "wave": 5,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "ready",
-  "todo": "Underspecified: C35 names the fields of a change request but not their syntax in change/1, and no contract fixes the trace data that suspects follow. A person checks a chapter the traces do not reach is named and the person is asked."
- },
- {
-  "id": "C34.e2",
-  "source": "C34 error 2",
-  "text": "The change overturns a gate decision -> \"gate 5 decision DEC3 changes: full review of gate 5\"",
-  "level": "contract",
-  "reqs": [
-   "F37"
-  ],
-  "serves": [
-   "C34.e2"
-  ],
-  "needs": [
-   "E2",
-   "E6"
-  ],
-  "kind": "cli",
-  "wave": 5,
-  "setup": [],
-  "run": null,
-  "want": {},
-  "status": "ready",
-  "todo": "Underspecified: the change/1 syntax and the trace data are not fixed (as C34.u2), nor where a gate decision such as DEC3 records its gate. A person checks a change that overturns DEC3 gives \"gate 5 decision DEC3 changes: full review of gate 5\"."
+  "note": "Release suite. Seeing that the idea belongs to an earlier chapter is the agent's; keeping it is se change add (C34.u4). The first change request of a project is CR-1."
  }
 ]

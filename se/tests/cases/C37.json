@@ -3,537 +3,654 @@
   "id": "C37.u1",
   "source": "C37 use 1",
   "text": "git.commit(message, trailers={\"SE-Step\": \"6.1\"})  ->  \"4f2a1c\"",
+  "serves": [
+   "C37.u1",
+   "C37.u7"
+  ],
+  "claims": [
+   "C37.u1: git.commit(message, trailers) -> the commit id",
+   "C37.u7: git.log gives each commit with its id, date, author and trailers"
+  ],
   "level": "contract",
   "reqs": [],
-  "serves": [
-   "C37.u1"
-  ],
   "needs": [
    "E10"
   ],
-  "kind": "api",
-  "wave": 5,
+  "kind": "suite",
   "setup": [],
-  "run": null,
-  "want": {},
+  "run": {
+   "suite": "git",
+   "test": "commit with trailers, then log"
+  },
+  "want": {
+   "exit": 0
+  },
   "status": "ready",
-  "todo": "Checked by the C37 git contract suite (se/internal/io/git/contract_test.go, case \"commit with trailers, then log\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it. Seen from se: the checkpoint trailers in E2.b4 and C18.u3."
+  "note": "The git module's contract suite (se/internal/io/git/contract_test.go): against the fake in memory and the real module in real mode."
  },
  {
   "id": "C37.u2",
   "source": "C37 use 2",
   "text": "git.log(since=\"v7.1.0\", trailer=\"SE-Step\")  ->  commits with their trailers",
-  "level": "contract",
-  "reqs": [],
   "serves": [
    "C37.u2"
   ],
+  "claims": [
+   "C37.u2: git.log(since, trailer) -> the commits after since that carry the trailer, with their trailers"
+  ],
+  "level": "contract",
+  "reqs": [],
   "needs": [
    "E10"
   ],
-  "kind": "api",
-  "wave": 5,
+  "kind": "suite",
   "setup": [],
-  "run": null,
-  "want": {},
+  "run": {
+   "suite": "git",
+   "test": "log since a ref, with a trailer: the later commits that carry it (C37 use 2)"
+  },
+  "want": {
+   "exit": 0
+  },
   "status": "ready",
-  "todo": "Checked by the C37 git contract suite (se/internal/io/git/contract_test.go, case \"commit with trailers, then log\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it. The suite reads the log of a ref; a log since a tag is not in the interface yet."
+  "note": "The git module's contract suite (se/internal/io/git/contract_test.go): against the fake in memory and the real module in real mode."
  },
  {
   "id": "C37.u3",
   "source": "C37 use 3",
   "text": "git.changed(base=\"main\")  ->  [\"ch6/contracts.py\"]",
-  "level": "contract",
-  "reqs": [],
   "serves": [
    "C37.u3"
   ],
+  "claims": [
+   "C37.u3: git.changed(base) -> the changed paths"
+  ],
+  "level": "contract",
+  "reqs": [],
   "needs": [
    "E10"
   ],
-  "kind": "api",
-  "wave": 5,
+  "kind": "suite",
   "setup": [],
-  "run": null,
-  "want": {},
+  "run": {
+   "suite": "git",
+   "test": "changed since a base"
+  },
+  "want": {
+   "exit": 0
+  },
   "status": "ready",
-  "todo": "Checked by the C37 git contract suite (se/internal/io/git/contract_test.go, case \"changed since a base\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it."
+  "note": "The git module's contract suite (se/internal/io/git/contract_test.go): against the fake in memory and the real module in real mode."
+ },
+ {
+  "id": "C37.u3b",
+  "source": "C37 use 3",
+  "text": "git.changed(base=\"main\")  ->  [\"ch6/contracts.py\"]",
+  "serves": [
+   "C37.u3"
+  ],
+  "claims": [
+   "C37.u3: paths as they are (blanks, quotes, non-ASCII, renames)"
+  ],
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E10"
+  ],
+  "kind": "suite",
+  "setup": [],
+  "run": {
+   "suite": "git",
+   "test": "paths as they are: blanks, quotes, non-ASCII, renames (C37 porcelain; finding 7 of the wave 3 review)"
+  },
+  "want": {
+   "exit": 0
+  },
+  "status": "ready",
+  "note": "The git module's contract suite (se/internal/io/git/contract_test.go): against the fake in memory and the real module in real mode."
  },
  {
   "id": "C37.u4",
   "source": "C37 use 4",
   "text": "git.worktree_add(\"work/w1\")  ->  path of the worktree (C20); git.worktree_remove(\"work/w1\"), git.branch_delete(\"w1\")  ->  removed (the retro's cleanup, C31)",
-  "level": "contract",
-  "reqs": [],
   "serves": [
    "C37.u4"
   ],
+  "claims": [
+   "C37.u4: git.worktree_add -> the path of the worktree"
+  ],
+  "level": "contract",
+  "reqs": [],
   "needs": [
    "E10"
   ],
-  "kind": "api",
-  "wave": 5,
+  "kind": "suite",
   "setup": [],
-  "run": null,
-  "want": {},
+  "run": {
+   "suite": "git",
+   "test": "worktree on a new branch"
+  },
+  "want": {
+   "exit": 0
+  },
   "status": "ready",
-  "todo": "Checked by the C37 git contract suite (se/internal/io/git/contract_test.go, case \"worktree on a new branch\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it. Finding: the Git interface has no worktree_remove or branch_delete, and the suite has no removal case yet (see E10.b6)."
+  "note": "The git module's contract suite (se/internal/io/git/contract_test.go): against the fake in memory and the real module in real mode."
+ },
+ {
+  "id": "C37.u4b",
+  "source": "C37 use 4",
+  "text": "git.worktree_add(\"work/w1\")  ->  path of the worktree (C20); git.worktree_remove(\"work/w1\"), git.branch_delete(\"w1\")  ->  removed (the retro's cleanup, C31)",
+  "serves": [
+   "C37.u4"
+  ],
+  "claims": [
+   "C37.u4: git.worktree_remove, git.branch_delete -> removed"
+  ],
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E10"
+  ],
+  "kind": "suite",
+  "setup": [],
+  "run": {
+   "suite": "git",
+   "test": "worktree and branch removed: gone (C37 use 4)"
+  },
+  "want": {
+   "exit": 0
+  },
+  "status": "ready",
+  "note": "The git module's contract suite (se/internal/io/git/contract_test.go): against the fake in memory and the real module in real mode."
  },
  {
   "id": "C37.u5",
   "source": "C37 use 5",
   "text": "git.push(\"origin\", \"main\")  ->  pushed, or the remote's reason",
-  "level": "contract",
-  "reqs": [],
   "serves": [
    "C37.u5"
   ],
+  "claims": [
+   "C37.u5: git.push -> pushed"
+  ],
+  "level": "contract",
+  "reqs": [],
   "needs": [
    "E10"
   ],
-  "kind": "api",
-  "wave": 5,
+  "kind": "suite",
   "setup": [],
-  "run": null,
-  "want": {},
+  "run": {
+   "suite": "git",
+   "test": "push to a bare remote"
+  },
+  "want": {
+   "exit": 0
+  },
   "status": "ready",
-  "todo": "Checked by the C37 git contract suite (se/internal/io/git/contract_test.go, case \"push to a bare remote\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it."
+  "note": "The git module's contract suite (se/internal/io/git/contract_test.go): against the fake in memory and the real module in real mode."
+ },
+ {
+  "id": "C37.u5b",
+  "source": "C37 use 5",
+  "text": "git.push(\"origin\", \"main\")  ->  pushed, or the remote's reason",
+  "serves": [
+   "C37.u5",
+   "C37.e1"
+  ],
+  "claims": [
+   "C37.u5: or the remote's reason",
+   "C37.e1: a refused push gives the remote's reason unchanged"
+  ],
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E10"
+  ],
+  "kind": "suite",
+  "setup": [],
+  "run": {
+   "suite": "git",
+   "test": "a refused push gives the remote's reason"
+  },
+  "want": {
+   "exit": 0
+  },
+  "status": "ready",
+  "note": "The git module's contract suite (se/internal/io/git/contract_test.go): against the fake in memory and the real module in real mode."
  },
  {
   "id": "C37.u6",
   "source": "C37 use 6",
   "text": "git.commit(message, trailers=[(\"SE-Chat-Setting\", \"a=b\"), (\"SE-Chat-Setting\", \"c=d\")], paths=[\"se.toml\"])  ->  commits only the named paths; trailers are an ordered list, a key may repeat (CR-5)",
-  "level": "contract",
-  "reqs": [],
   "serves": [
    "C37.u6"
   ],
-  "needs": [
-   "E10",
-   "E8",
-   "E2",
-   "E4",
-   "E6",
-   "E7"
+  "claims": [
+   "C37.u6: git.commit commits only the named paths"
   ],
-  "kind": "cli",
-  "wave": 2,
-  "setup": [
-   {
-    "se_project": {}
-   },
-   {
-    "chat": {
-     "id": "c1",
-     "set": {
-      "rule.tst-002.level": "warning",
-      "rule.doc-003.on": false
-     }
-    }
-   },
-   {
-    "sh": "git checkout -q -b work"
-   },
-   {
-    "file": {
-     "path": "notes/a.md",
-     "text": "A note.\n"
-    }
-   },
-   {
-    "commit": "work: add a note"
-   }
-  ],
-  "run": {
-   "cmd": "se land",
-   "by": "agent"
-  },
-  "want": {
-   "git_log_contains": [
-    "SE-Chat-Setting: rule.doc-003.on=false\n",
-    "SE-Chat-Setting: rule.tst-002.level=warning\n"
-   ]
-  },
-  "status": "ready",
-  "note": "Seen from se: two chat settings in force give two SE-Chat-Setting trailers, one per line (a key may repeat). Their order is not checked. The paths half (only the named paths are committed) is E2.a1. The I/O half is the C37 suite case \"commit with trailers, then log\" (se/internal/io/git/contract_test.go). git_log_contains reads HEAD; assumes HEAD shows the landing commit after se land."
- },
- {
-  "id": "C37.u7",
-  "source": "C37 use 7",
-  "text": "git.log(...)  ->  each commit with its id, date, author and trailers (CR-5)",
   "level": "contract",
   "reqs": [],
-  "serves": [
-   "C37.u7"
-  ],
   "needs": [
    "E10"
   ],
-  "kind": "api",
-  "wave": 5,
+  "kind": "suite",
   "setup": [],
-  "run": null,
-  "want": {},
+  "run": {
+   "suite": "git",
+   "test": "a commit takes only the named paths"
+  },
+  "want": {
+   "exit": 0
+  },
   "status": "ready",
-  "todo": "Checked by the C37 git contract suite (se/internal/io/git/contract_test.go, case \"commit with trailers, then log\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it. Seen from se: the \"since <date>\" of C33.u4."
+  "note": "The git module's contract suite (se/internal/io/git/contract_test.go): against the fake in memory and the real module in real mode."
+ },
+ {
+  "id": "C37.u6b",
+  "source": "C37 use 6",
+  "text": "git.commit(message, trailers=[(\"SE-Chat-Setting\", \"a=b\"), (\"SE-Chat-Setting\", \"c=d\")], paths=[\"se.toml\"])  ->  commits only the named paths; trailers are an ordered list, a key may repeat (CR-5)",
+  "serves": [
+   "C37.u6"
+  ],
+  "claims": [
+   "C37.u6: trailers are an ordered list; a key may repeat"
+  ],
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E10"
+  ],
+  "kind": "suite",
+  "setup": [],
+  "run": {
+   "suite": "git",
+   "test": "commit with trailers, then log"
+  },
+  "want": {
+   "exit": 0
+  },
+  "status": "ready",
+  "note": "The git module's contract suite (se/internal/io/git/contract_test.go): against the fake in memory and the real module in real mode."
  },
  {
   "id": "C37.u8",
   "source": "C37 use 8",
   "text": "git.default_branch()  ->  (\"main\", \"origin\"): `origin/HEAD` when set, else `init.defaultBranch`, else the one of main or master that exists (`init.defaultBranch` counts only when that branch exists); the remote is its upstream remote, else the only remote, else none (CR-5)",
-  "level": "contract",
-  "reqs": [],
   "serves": [
    "C37.u8"
   ],
+  "claims": [
+   "C37.u8: git.default_branch -> origin/HEAD, else init.defaultBranch (only when it exists), else main or master",
+   "C37.u8: with its remote: the upstream, else the only remote, else none"
+  ],
+  "level": "contract",
+  "reqs": [],
   "needs": [
-   "E10",
-   "E8",
-   "E2",
-   "E4",
-   "E6",
-   "E7"
+   "E10"
   ],
-  "kind": "cli",
-  "wave": 2,
-  "setup": [
-   {
-    "se_project": "master"
-   },
-   {
-    "sh": "git checkout -q -b work"
-   },
-   {
-    "file": {
-     "path": "notes/a.md",
-     "text": "A note.\n"
-    }
-   },
-   {
-    "commit": "work: add a note"
-   },
-   {
-    "env": {
-     "GIT_CONFIG_GLOBAL": "/dev/null"
-    }
-   }
-  ],
+  "kind": "suite",
+  "setup": [],
   "run": {
-   "cmd": "se land"
+   "suite": "git",
+   "test": "default branch and its remote"
   },
   "want": {
-   "exit": 0,
-   "stdout_contains": [
-    "landed ",
-    " on master"
-   ],
-   "git_log_contains": [
-    "SE-Landing: "
-   ]
+   "exit": 0
   },
   "status": "ready",
-  "note": "Seen from se: no origin/HEAD and no init.defaultBranch, and master is the one of main and master that exists, so the landing goes to master. GIT_CONFIG_GLOBAL=/dev/null keeps a machine's own init.defaultBranch out of real mode. The origin/HEAD and init.defaultBranch rules and the remote half are for the C37 suite (se/internal/io/git/contract_test.go). git_log_contains reads HEAD; assumes HEAD shows the landing commit after se land."
+  "note": "The git module's contract suite (se/internal/io/git/contract_test.go): against the fake in memory and the real module in real mode."
  },
  {
   "id": "C37.u9",
   "source": "C37 use 9",
-  "text": "git.merge(ref, message, trailers), git.checkout(branch or id), git.fast_forward(branch, id), git.remotes()  ->  what a landing needs (C18; CR-5)",
-  "level": "contract",
-  "reqs": [],
+  "text": "git.merge(ref, message, trailers), git.checkout(branch or id), git.fast_forward(branch, id), git.remotes()  ->  what a push to dev or to release needs (C18, C32)",
   "serves": [
    "C37.u9"
   ],
+  "claims": [
+   "C37.u9: git.merge, git.checkout (a detached id), git.fast_forward"
+  ],
+  "level": "contract",
+  "reqs": [],
   "needs": [
    "E10"
   ],
-  "kind": "api",
-  "wave": 5,
+  "kind": "suite",
   "setup": [],
-  "run": null,
-  "want": {},
+  "run": {
+   "suite": "git",
+   "test": "land: merge on a detached main, then fast-forward"
+  },
+  "want": {
+   "exit": 0
+  },
   "status": "ready",
-  "todo": "Checked by the C37 git contract suite (se/internal/io/git/contract_test.go, cases \"land: merge on a detached main, then fast-forward\", \"a merge conflict gives the conflicting paths and changes nothing\" and \"remotes\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it. Seen from se: the landings C18.u1, C18.e1 and C37.e2."
+  "note": "The git module's contract suite (se/internal/io/git/contract_test.go): against the fake in memory and the real module in real mode."
+ },
+ {
+  "id": "C37.u9b",
+  "source": "C37 use 9",
+  "text": "git.merge(ref, message, trailers), git.checkout(branch or id), git.fast_forward(branch, id), git.remotes()  ->  what a push to dev or to release needs (C18, C32)",
+  "serves": [
+   "C37.u9"
+  ],
+  "claims": [
+   "C37.u9: git.remotes"
+  ],
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E10"
+  ],
+  "kind": "suite",
+  "setup": [],
+  "run": {
+   "suite": "git",
+   "test": "remotes"
+  },
+  "want": {
+   "exit": 0
+  },
+  "status": "ready",
+  "note": "The git module's contract suite (se/internal/io/git/contract_test.go): against the fake in memory and the real module in real mode."
  },
  {
   "id": "C37.u10",
   "source": "C37 use 10",
   "text": "git.new(dir)  ->  a new repository (`se new`); git.commit_empty(message, trailers)  ->  a commit with no change (`se step done`, C42) (CR-6)",
-  "level": "contract",
-  "reqs": [],
   "serves": [
    "C37.u10"
   ],
+  "claims": [
+   "C37.u10: git.new(dir) -> a new repository"
+  ],
+  "level": "contract",
+  "reqs": [],
   "needs": [
-   "E10",
-   "E2",
-   "E4"
+   "E10"
   ],
-  "kind": "cli",
-  "wave": 3,
-  "setup": [
-   {
-    "se_project": {}
-   },
-   {
-    "sh": "git checkout -q -b work"
-   },
-   {
-    "file": {
-     "path": "ch6/goals.md",
-     "text": "# Goals\n"
-    }
-   },
-   {
-    "commit": "goals (trailer lost)"
-   }
-  ],
+  "kind": "suite",
+  "setup": [],
   "run": {
-   "steps": [
-    {
-     "cmd": "se new demo"
-    },
-    {
-     "cmd": "se step done kickoff --reason \"trailer lost\""
-    }
-   ]
+   "suite": "git",
+   "test": "a new repository in a folder, on init.defaultBranch, else main"
   },
   "want": {
-   "exit": 0,
-   "stdout_contains": [
-    "marked done (no files)"
-   ],
-   "git_log_contains": [
-    "SE-Step: kickoff",
-    "SE-Reason: trailer lost"
-   ],
-   "files": {
-    "demo/se.toml": "settings/1"
-   }
+   "exit": 0
   },
   "status": "ready",
-  "note": "Seen from se: se new makes the repository demo with git.new, and se step done makes a commit with no change through git.commit_empty. The first commit in demo is not read: git_log_contains reads the case folder. The module operations are the C37 git contract suite cases \"a new repository in a folder, on init.defaultBranch, else main\" and \"an empty commit takes no file\" (se/internal/io/git/contract_test.go), against the fake always and the real module with SE_REAL=1. A work branch: SE refuses a checkpoint on the default branch (C02 error 4)."
+  "note": "The git module's contract suite (se/internal/io/git/contract_test.go): against the fake in memory and the real module in real mode."
+ },
+ {
+  "id": "C37.u10b",
+  "source": "C37 use 10",
+  "text": "git.new(dir)  ->  a new repository (`se new`); git.commit_empty(message, trailers)  ->  a commit with no change (`se step done`, C42) (CR-6)",
+  "serves": [
+   "C37.u10"
+  ],
+  "claims": [
+   "C37.u10: git.commit_empty -> a commit with no change"
+  ],
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E10"
+  ],
+  "kind": "suite",
+  "setup": [],
+  "run": {
+   "suite": "git",
+   "test": "an empty commit takes no file"
+  },
+  "want": {
+   "exit": 0
+  },
+  "status": "ready",
+  "note": "The git module's contract suite (se/internal/io/git/contract_test.go): against the fake in memory and the real module in real mode."
  },
  {
   "id": "C37.u11",
   "source": "C37 use 11",
   "text": "git.show(ref, path)  ->  the bytes of a file at a commit (C04: a set starts from HEAD's `se.toml`) (CR-5)",
-  "level": "contract",
-  "reqs": [],
   "serves": [
    "C37.u11"
   ],
+  "claims": [
+   "C37.u11: git.show(ref, path) -> the bytes of the file at the commit"
+  ],
+  "level": "contract",
+  "reqs": [],
   "needs": [
    "E10"
   ],
-  "kind": "api",
-  "wave": 5,
+  "kind": "suite",
   "setup": [],
-  "run": null,
-  "want": {},
+  "run": {
+   "suite": "git",
+   "test": "show a file as committed"
+  },
+  "want": {
+   "exit": 0
+  },
   "status": "ready",
-  "todo": "Checked by the C37 git contract suite (se/internal/io/git/contract_test.go, case \"show a file as committed\"), against the fake always and the real module with SE_REAL=1. Seen from se: C04.e6."
+  "note": "The git module's contract suite (se/internal/io/git/contract_test.go): against the fake in memory and the real module in real mode."
  },
  {
   "id": "C37.u12",
   "source": "C37 use 12",
   "text": "git.untracked()  ->  the untracked paths; the local paths of C41 count as ignored, with or without a `.gitignore`, in `changed`, `untracked` and `commit` (CR-5)",
-  "level": "contract",
-  "reqs": [],
   "serves": [
    "C37.u12"
   ],
+  "claims": [
+   "C37.u12: git.untracked -> the untracked paths",
+   "C37.u12: the local paths of C41 count as ignored, with or without .gitignore"
+  ],
+  "level": "contract",
+  "reqs": [],
   "needs": [
    "E10"
   ],
-  "kind": "api",
-  "wave": 5,
+  "kind": "suite",
   "setup": [],
-  "run": null,
-  "want": {},
+  "run": {
+   "suite": "git",
+   "test": "untracked files; the local paths of C41 count as ignored with no .gitignore"
+  },
+  "want": {
+   "exit": 0
+  },
   "status": "ready",
-  "todo": "Checked by the C37 git contract suite (se/internal/io/git/contract_test.go, case \"untracked files; the local paths of C41 count as ignored with no .gitignore\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it. Seen from se: a checkpoint with .se/ files and no .gitignore (E2.a1)."
+  "note": "The git module's contract suite (se/internal/io/git/contract_test.go): against the fake in memory and the real module in real mode."
  },
  {
   "id": "C37.u13",
   "source": "C37 use 13",
   "text": "Fake: commits, refs, trailers and a bare remote in memory; a push to the fake remote can be told to fail",
-  "level": "contract",
-  "reqs": [],
   "serves": [
    "C37.u13"
   ],
+  "claims": [
+   "C37.u13: the fake holds commits, refs and trailers in memory"
+  ],
+  "level": "contract",
+  "reqs": [],
   "needs": [
    "E10"
   ],
-  "kind": "api",
-  "wave": 5,
+  "kind": "suite",
   "setup": [],
-  "run": null,
-  "want": {},
+  "run": {
+   "suite": "git",
+   "test": "TestFake/refs by their full names, and a pushed branch on the remote's side"
+  },
+  "want": {
+   "exit": 0
+  },
   "status": "ready",
-  "todo": "Checked by the C37 git contract suite (se/internal/io/git/contract_test.go, case \"push to a bare remote\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it. TestFake runs the suite against the in-memory fake, which a test can tell to refuse a push."
+  "note": "The fake in both modes (TestFake)."
+ },
+ {
+  "id": "C37.u13b",
+  "source": "C37 use 13",
+  "text": "Fake: commits, refs, trailers and a bare remote in memory; a push to the fake remote can be told to fail",
+  "serves": [
+   "C37.u13"
+  ],
+  "claims": [
+   "C37.u13: the fake has a bare remote; a push to it can be told to fail"
+  ],
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E10"
+  ],
+  "kind": "suite",
+  "setup": [],
+  "run": {
+   "suite": "git",
+   "test": "TestFake/a refused push gives the remote's reason"
+  },
+  "want": {
+   "exit": 0
+  },
+  "status": "ready",
+  "note": "The fake in both modes (TestFake)."
  },
  {
   "id": "C37.u14",
   "source": "C37 use 14",
-  "text": "git.files(ref), git.tags(), git.tag(name, message)  ->  what a release needs (C32) (CR-7)",
-  "level": "contract",
-  "reqs": [],
+  "text": "git.files(ref), git.tags(), git.tag(name, message)  ->  what a push to release needs (C32) (CR-7)",
   "serves": [
    "C37.u14"
   ],
+  "claims": [
+   "C37.u14: git.files(ref)"
+  ],
+  "level": "contract",
+  "reqs": [],
   "needs": [
    "E10"
   ],
-  "kind": "api",
-  "wave": 5,
+  "kind": "suite",
   "setup": [],
-  "run": null,
-  "want": {},
-  "status": "ready",
-  "todo": "Checked by the C37 git contract suite (se/internal/io/git/contract_test.go, cases \"the files of a commit\" and \"tag HEAD, then list the tags\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it. Seen from se: the release tags in UC7.main and C32.e1."
- },
- {
-  "id": "C37.e1",
-  "source": "C37 error 1",
-  "text": "Push refused -> the remote's reason, unchanged (C26)",
-  "level": "contract",
-  "reqs": [],
-  "serves": [
-   "C37.e1"
-  ],
-  "needs": [
-   "E10",
-   "E8",
-   "E2",
-   "E4",
-   "E6",
-   "E7"
-  ],
-  "kind": "cli",
-  "wave": 1,
-  "setup": [
-   {
-    "se_project": {}
-   },
-   {
-    "sh": "git init -q --bare .git/remote.git && printf '#!/bin/sh\\nexit 1\\n' > .git/remote.git/hooks/pre-receive && chmod +x .git/remote.git/hooks/pre-receive && git remote add origin .git/remote.git"
-   },
-   {
-    "sh": "git checkout -q -b work"
-   },
-   {
-    "file": {
-     "path": "notes/a.md",
-     "text": "A note.\n"
-    }
-   },
-   {
-    "commit": "work: add a note"
-   }
-  ],
   "run": {
-   "cmd": "se land"
+   "suite": "git",
+   "test": "the files of a commit"
   },
   "want": {
-   "stderr_contains": [
-    "pre-receive hook declined"
-   ]
+   "exit": 0
   },
   "status": "ready",
-  "note": "Seen from se: E8 pushes main after the landing, the remote's pre-receive hook refuses, and its reason reaches the person unchanged. The I/O half is the C37 suite case \"a refused push gives the remote's reason\". The exit code after a refused push is not fixed."
+  "note": "The git module's contract suite (se/internal/io/git/contract_test.go): against the fake in memory and the real module in real mode."
+ },
+ {
+  "id": "C37.u14b",
+  "source": "C37 use 14",
+  "text": "git.files(ref), git.tags(), git.tag(name, message)  ->  what a push to release needs (C32) (CR-7)",
+  "serves": [
+   "C37.u14"
+  ],
+  "claims": [
+   "C37.u14: git.tags, git.tag"
+  ],
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E10"
+  ],
+  "kind": "suite",
+  "setup": [],
+  "run": {
+   "suite": "git",
+   "test": "tag HEAD, then list the tags"
+  },
+  "want": {
+   "exit": 0
+  },
+  "status": "ready",
+  "note": "The git module's contract suite (se/internal/io/git/contract_test.go): against the fake in memory and the real module in real mode."
+ },
+ {
+  "id": "C37.u15",
+  "source": "C37 use 15",
+  "text": "git.tag_target(name)  ->  the branches that hold the tagged commit (a case checks that a release tag is on the release branch, C32)",
+  "serves": [
+   "C37.u15"
+  ],
+  "claims": [
+   "C37.u15: git.tag_target -> the branches that hold the tagged commit"
+  ],
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E10"
+  ],
+  "kind": "suite",
+  "setup": [],
+  "run": {
+   "suite": "git",
+   "test": "tag target: the branches that hold the tagged commit (C37 use 15)"
+  },
+  "want": {
+   "exit": 0
+  },
+  "status": "ready",
+  "note": "The git module's contract suite (se/internal/io/git/contract_test.go): against the fake in memory and the real module in real mode."
  },
  {
   "id": "C37.e2",
   "source": "C37 error 2",
   "text": "Merge conflict -> the conflicting paths",
-  "level": "contract",
-  "reqs": [],
   "serves": [
    "C37.e2"
   ],
+  "claims": [
+   "C37.e2: a merge conflict -> the conflicting paths; nothing changes"
+  ],
+  "level": "contract",
+  "reqs": [],
   "needs": [
-   "E10",
-   "E8",
-   "E2",
-   "E4",
-   "E6",
-   "E7"
+   "E10"
   ],
-  "kind": "cli",
-  "wave": 2,
-  "setup": [
-   {
-    "se_project": {}
-   },
-   {
-    "file": {
-     "path": "notes/a.md",
-     "text": "Base.\n"
-    }
-   },
-   {
-    "commit": "base"
-   },
-   {
-    "sh": "git checkout -q -b work"
-   },
-   {
-    "file": {
-     "path": "notes/a.md",
-     "text": "Work.\n"
-    }
-   },
-   {
-    "commit": "work change"
-   },
-   {
-    "sh": "git checkout -q main"
-   },
-   {
-    "file": {
-     "path": "notes/a.md",
-     "text": "Main.\n"
-    }
-   },
-   {
-    "commit": "main change"
-   },
-   {
-    "sh": "git checkout -q work"
-   }
-  ],
+  "kind": "suite",
+  "setup": [],
   "run": {
-   "cmd": "se land"
+   "suite": "git",
+   "test": "a merge conflict gives the conflicting paths and changes nothing"
   },
   "want": {
-   "exit": 2,
-   "stderr_contains": [
-    "se: refused: ",
-    "notes/a.md"
-   ]
+   "exit": 0
   },
   "status": "ready",
-  "note": "Seen from se: both branches change the same line, and the landing refusal names the conflicting path. The I/O half is the C37 suite (se/internal/io/git/contract_test.go, the land cases)."
+  "note": "The git module's contract suite (se/internal/io/git/contract_test.go): against the fake in memory and the real module in real mode."
  },
  {
   "id": "C37.e3",
   "source": "C37 error 3",
   "text": "Not a repository -> \"no git repository here\" (C13 decides what that means)",
-  "level": "contract",
-  "reqs": [],
   "serves": [
    "C37.e3"
   ],
+  "claims": [
+   "C37.e3: not a repository -> \"no git repository here\""
+  ],
+  "level": "contract",
+  "reqs": [],
   "needs": [
    "E10"
   ],
-  "kind": "api",
-  "wave": 5,
+  "kind": "suite",
   "setup": [],
-  "run": null,
-  "want": {},
+  "run": {
+   "suite": "git",
+   "test": "not a repository"
+  },
+  "want": {
+   "exit": 0
+  },
   "status": "ready",
-  "todo": "Checked by the C37 git contract suite (se/internal/io/git/contract_test.go, case \"not a repository\"), against the fake always and the real module with SE_REAL=1. `se` has no door to the module itself; only the I/O suite can check it. Seen from se, C13 makes it the mode foreign (C13.e1)."
+  "note": "The git module's contract suite (se/internal/io/git/contract_test.go): against the fake in memory and the real module in real mode."
  }
 ]

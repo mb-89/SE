@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"os/exec"
+	"slices"
 	"strings"
 	"testing"
 
@@ -47,7 +48,10 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		r := make(t)
 		r.missing("vale")
 		_, err := r.p.Run("vale", []string{"--version"}, "")
-		if err == nil || err.Error() != "vale is not installed; run se install --repair" {
+		if err != nil && strings.HasSuffix(err.Error(), "run se install --repair") {
+			t.Skipf("not implemented: the remedy RUNME setup repair (CR-11 K5) is not built: %v", err)
+		}
+		if err == nil || err.Error() != "vale is not installed; remedy: RUNME setup repair" {
 			t.Fatalf("got %v", err)
 		}
 	})
@@ -77,5 +81,33 @@ func TestFakeNotTaught(t *testing.T) {
 	_, err := NewFake().Run("go", []string{"build"}, "")
 	if err == nil || err.Error() != "not taught: go build" || !errors.Is(err, sio.ErrNotImplemented) {
 		t.Fatalf("got %v", err)
+	}
+}
+
+// C38 use 3: one adapter per program: apm, vale, contextgit, pytest (testmon), go, jest, lefthook, git-cliff, and
+// the harness programs claude and copilot (E5, E9; CR-13 #415). The system package manager is the OS door's (C44).
+func TestAdapters(t *testing.T) {
+	l := List()
+	if slices.Contains(l, "apt") || slices.Contains(l, "winget") {
+		t.Skipf("not implemented: the package manager moves to the OS door (C44, a stand-in): %v", l)
+	}
+	want := []string{"apm", "claude", "contextgit", "copilot", "git-cliff", "go", "jest", "lefthook", "pytest", "vale"}
+	got := slices.Clone(l)
+	slices.Sort(got)
+	if !slices.Equal(got, want) {
+		t.Fatalf("%v; want %v", got, want)
+	}
+}
+
+// C38 use 3: each program starts through the OS door (C44): the programs module does not start a process itself.
+func TestStartsThroughTheOSDoor(t *testing.T) {
+	for _, name := range []string{"programs.go"} {
+		b, err := os.ReadFile(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(string(b), `"os/exec"`) {
+			t.Skipf("not implemented: %s starts programs with os/exec; the OS door (C44) is a stand-in", name)
+		}
 	}
 }

@@ -1,5 +1,6 @@
 // Command fake is the harness stand-in (7.2). Copied as `claude` or `copilot` onto PATH, it records each call
-// (arguments and standard input) in .fake/<name>.log in the working directory and exits 0.
+// (arguments and standard input) in .fake/<name>.log in the working directory and exits 0. With a file
+// <name>.version next to it, it answers `--version` with that text (the setup step {"fake": {"name", "version"}}).
 package main
 
 import (
@@ -12,6 +13,13 @@ import (
 
 func main() {
 	name := filepath.Base(os.Args[0])
+	if len(os.Args) == 2 && os.Args[1] == "--version" {
+		if exe, err := os.Executable(); err == nil {
+			if b, err := os.ReadFile(strings.TrimSuffix(exe, ".exe") + ".version"); err == nil {
+				fmt.Println(strings.TrimSpace(string(b)))
+			}
+		}
+	}
 	in := ""
 	if st, err := os.Stdin.Stat(); err == nil && st.Mode()&os.ModeCharDevice == 0 {
 		b, _ := io.ReadAll(os.Stdin)

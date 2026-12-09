@@ -1,0 +1,381 @@
+[
+ {
+  "id": "C44.u1",
+  "source": "C44 use 1",
+  "text": "os.name()  ->  (\"linux\", \"Ubuntu 24.04\") or (\"windows\", \"11 24H2\")",
+  "serves": [
+   "C44.u1"
+  ],
+  "claims": [
+   "C44.u1: os.name -> the system and its version"
+  ],
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E10"
+  ],
+  "kind": "suite",
+  "setup": [],
+  "run": {
+   "suite": "os",
+   "test": "name: the operating system and its version"
+  },
+  "want": {
+   "exit": 0
+  },
+  "status": "ready",
+  "note": "The os module's contract suite (se/internal/io/osdoor/contract_test.go): against the fake in memory and the real module in real mode."
+ },
+ {
+  "id": "C44.u2",
+  "source": "C44 use 2",
+  "text": "os.join(\"docs\", \"a.md\"), os.abs(path)  ->  paths with the separator of the system (the files module uses them, C36)",
+  "serves": [
+   "C44.u2"
+  ],
+  "claims": [
+   "C44.u2: os.join, os.abs -> paths with the separator of the system"
+  ],
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E10"
+  ],
+  "kind": "suite",
+  "setup": [],
+  "run": {
+   "suite": "os",
+   "test": "join and abs: paths with the separator of the system"
+  },
+  "want": {
+   "exit": 0
+  },
+  "status": "ready",
+  "note": "The os module's contract suite (se/internal/io/osdoor/contract_test.go): against the fake in memory and the real module in real mode."
+ },
+ {
+  "id": "C44.u3",
+  "source": "C44 use 3",
+  "text": "os.start(program, args, env, dir)  ->  exit, stdout, stderr: a process and its shell (bash on Linux, PowerShell on Windows); the programs module starts each program through it (C38)",
+  "serves": [
+   "C44.u3"
+  ],
+  "claims": [
+   "C44.u3: os.start(program, args, env, dir) -> exit, stdout, stderr"
+  ],
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E10"
+  ],
+  "kind": "suite",
+  "setup": [],
+  "run": {
+   "suite": "os",
+   "test": "start: a program with its arguments, variables and folder gives exit, stdout and stderr"
+  },
+  "want": {
+   "exit": 0
+  },
+  "status": "ready",
+  "note": "The os module's contract suite (se/internal/io/osdoor/contract_test.go): against the fake in memory and the real module in real mode."
+ },
+ {
+  "id": "C44.u4",
+  "source": "C44 use 4",
+  "text": "os.env(\"HOME\")  ->  the value, or none",
+  "serves": [
+   "C44.u4"
+  ],
+  "claims": [
+   "C44.u4: os.env -> the value, or none"
+  ],
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E10"
+  ],
+  "kind": "suite",
+  "setup": [],
+  "run": {
+   "suite": "os",
+   "test": "env: the value, or none"
+  },
+  "want": {
+   "exit": 0
+  },
+  "status": "ready",
+  "note": "The os module's contract suite (se/internal/io/osdoor/contract_test.go): against the fake in memory and the real module in real mode."
+ },
+ {
+  "id": "C44.u5",
+  "source": "C44 use 5",
+  "text": "os.lock(path), os.mode(path, mode)  ->  a file lock, a file mode (C36)",
+  "serves": [
+   "C44.u5"
+  ],
+  "claims": [
+   "C44.u5: os.lock -> a file lock; os.mode -> a file mode"
+  ],
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E10"
+  ],
+  "kind": "suite",
+  "setup": [],
+  "run": {
+   "suite": "os",
+   "test": "lock and mode: a file lock, a file mode"
+  },
+  "want": {
+   "exit": 0
+  },
+  "status": "ready",
+  "note": "The os module's contract suite (se/internal/io/osdoor/contract_test.go): against the fake in memory and the real module in real mode."
+ },
+ {
+  "id": "C44.u6",
+  "source": "C44 use 6",
+  "text": "os.lines(bytes)  ->  the lines, without the line ending of the system",
+  "serves": [
+   "C44.u6"
+  ],
+  "claims": [
+   "C44.u6: os.lines -> the lines, without the line ending of the system"
+  ],
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E10"
+  ],
+  "kind": "suite",
+  "setup": [],
+  "run": {
+   "suite": "os",
+   "test": "lines: without the line ending of the system"
+  },
+  "want": {
+   "exit": 0
+  },
+  "status": "ready",
+  "note": "The os module's contract suite (se/internal/io/osdoor/contract_test.go): against the fake in memory and the real module in real mode."
+ },
+ {
+  "id": "C44.u7",
+  "source": "C44 use 7",
+  "text": "os.packages.install(\"git\")  ->  through winget (Windows) or apt (Linux) (E1, C22, IF2)",
+  "serves": [
+   "C44.u7"
+  ],
+  "claims": [
+   "C44.u7: os.packages.install -> through apt (Linux) or winget (Windows)"
+  ],
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E10"
+  ],
+  "kind": "suite",
+  "setup": [],
+  "run": {
+   "suite": "os",
+   "test": "TestFakePackages/install: through apt on Linux, winget on Windows"
+  },
+  "want": {
+   "exit": 0
+  },
+  "status": "ready",
+  "note": "The fake in both modes: a real install changes the machine."
+ },
+ {
+  "id": "C44.u8",
+  "source": "C44 use 8",
+  "text": "Fake: an operating system that the test names (linux or windows): its separator, line ending, shell and package manager, and a table of taught programs; it can be told that a package operation fails (\"install vale\", \"remove vale\"), which packages are on the machine already with their versions, and that the machine has no package manager; a process it starts in the background ends before the call that started it returns, so a test needs no clock (CR-13)",
+  "serves": [
+   "C44.u8"
+  ],
+  "claims": [
+   "C44.u8: the fake told windows: its separator, line ending, shell and package manager"
+  ],
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E10"
+  ],
+  "kind": "suite",
+  "setup": [],
+  "run": {
+   "suite": "os",
+   "test": "TestFakeTold/windows: its separator, line ending, shell and package manager"
+  },
+  "want": {
+   "exit": 0
+  },
+  "status": "ready",
+  "note": "The os module's contract suite (se/internal/io/osdoor/contract_test.go): against the fake in memory and the real module in real mode."
+ },
+ {
+  "id": "C44.u8b",
+  "source": "C44 use 8",
+  "text": "Fake: an operating system that the test names (linux or windows): its separator, line ending, shell and package manager, and a table of taught programs; it can be told that a package operation fails (\"install vale\", \"remove vale\"), which packages are on the machine already with their versions, and that the machine has no package manager; a process it starts in the background ends before the call that started it returns, so a test needs no clock (CR-13)",
+  "serves": [
+   "C44.u8"
+  ],
+  "claims": [
+   "C44.u8: the fake told which packages are on the machine, with their versions"
+  ],
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E10"
+  ],
+  "kind": "suite",
+  "setup": [],
+  "run": {
+   "suite": "os",
+   "test": "TestFakeTold/a package already on the machine keeps its version"
+  },
+  "want": {
+   "exit": 0
+  },
+  "status": "ready",
+  "note": "The os module's contract suite (se/internal/io/osdoor/contract_test.go): against the fake in memory and the real module in real mode."
+ },
+ {
+  "id": "C44.u8c",
+  "source": "C44 use 8",
+  "text": "Fake: an operating system that the test names (linux or windows): its separator, line ending, shell and package manager, and a table of taught programs; it can be told that a package operation fails (\"install vale\", \"remove vale\"), which packages are on the machine already with their versions, and that the machine has no package manager; a process it starts in the background ends before the call that started it returns, so a test needs no clock (CR-13)",
+  "serves": [
+   "C44.u8"
+  ],
+  "claims": [
+   "C44.u8: a table of taught programs; an untaught one fails"
+  ],
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E10"
+  ],
+  "kind": "suite",
+  "setup": [],
+  "run": {
+   "suite": "os",
+   "test": "TestFakeTold/a program nobody taught fails with not taught"
+  },
+  "want": {
+   "exit": 0
+  },
+  "status": "ready",
+  "note": "The os module's contract suite (se/internal/io/osdoor/contract_test.go): against the fake in memory and the real module in real mode."
+ },
+ {
+  "id": "C44.u8d",
+  "source": "C44 use 8",
+  "text": "Fake: an operating system that the test names (linux or windows): its separator, line ending, shell and package manager, and a table of taught programs; it can be told that a package operation fails (\"install vale\", \"remove vale\"), which packages are on the machine already with their versions, and that the machine has no package manager; a process it starts in the background ends before the call that started it returns, so a test needs no clock (CR-13)",
+  "serves": [
+   "C44.u8"
+  ],
+  "claims": [
+   "C44.u8: a process started in the background ends before the call that started it returns"
+  ],
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E10"
+  ],
+  "kind": "suite",
+  "setup": [],
+  "run": {
+   "suite": "os",
+   "test": "TestFakeTold/a process started in the background ends before the call that started it returns"
+  },
+  "want": {
+   "exit": 0
+  },
+  "status": "ready",
+  "note": "The os module's contract suite (se/internal/io/osdoor/contract_test.go): against the fake in memory and the real module in real mode."
+ },
+ {
+  "id": "C44.u9",
+  "source": "C44 use 9",
+  "text": "The OS door's contract suite is the only test that depends on the operating system. SE is built and tested on Linux; on an operating system that the installed release was not tested on, the suite runs at session start in the background (C25, F40)",
+  "serves": [
+   "C44.u9"
+  ],
+  "claims": [
+   "C44.u9: the OS door's contract suite is the only test that depends on the operating system"
+  ],
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E10"
+  ],
+  "kind": "suite",
+  "setup": [],
+  "run": {
+   "suite": "os",
+   "test": "TestOnlyTheOSDoorDependsOnTheOS"
+  },
+  "want": {
+   "exit": 0
+  },
+  "status": "ready",
+  "note": "The other half (on an operating system the release was not tested on, the suite runs at session start) is F40.vb and F40.vc."
+ },
+ {
+  "id": "C44.e1",
+  "source": "C44 error 1",
+  "text": "No winget or apt on the machine -> refused: \"no system package manager found (winget or apt)\"; remedy: \"install apt (Linux) or winget (Windows) first\" (IF2, Q5; CR-13)",
+  "serves": [
+   "C44.e1"
+  ],
+  "claims": [
+   "C44.e1: no winget or apt -> refused: \"no system package manager found (winget or apt)\"",
+   "C44.e1: remedy: \"install apt (Linux) or winget (Windows) first\""
+  ],
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E10"
+  ],
+  "kind": "suite",
+  "setup": [],
+  "run": {
+   "suite": "os",
+   "test": "TestFakePackages/no package manager: refused with the remedy (error 1)"
+  },
+  "want": {
+   "exit": 0
+  },
+  "status": "ready",
+  "note": "The os module's contract suite (se/internal/io/osdoor/contract_test.go): against the fake in memory and the real module in real mode."
+ },
+ {
+  "id": "C44.e2",
+  "source": "C44 error 2",
+  "text": "The package manager fails -> its first meaningful line (C43)",
+  "serves": [
+   "C44.e2"
+  ],
+  "claims": [
+   "C44.e2: the package manager fails -> its first meaningful line"
+  ],
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E10"
+  ],
+  "kind": "suite",
+  "setup": [],
+  "run": {
+   "suite": "os",
+   "test": "TestFakePackages/the package manager fails: its first meaningful line (error 2)"
+  },
+  "want": {
+   "exit": 0
+  },
+  "status": "ready",
+  "note": "The os module's contract suite (se/internal/io/osdoor/contract_test.go): against the fake in memory and the real module in real mode."
+ }
+]
