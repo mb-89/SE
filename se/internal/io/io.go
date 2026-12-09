@@ -269,6 +269,8 @@ type Releases interface {
 	SE() ([]string, error)
 	// Package gives the newest version of the package on offer: the version an SE release requires.
 	Package(name string) (string, error)
+	// Program gives the se program of the release on offer (CR-13 #812).
+	Program() ([]byte, error)
 }
 
 // IO is what `se` main hands each element: the real modules in use, the fakes in a test.

@@ -4,6 +4,9 @@ package releases
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -11,12 +14,29 @@ import (
 	sio "se/internal/io"
 )
 
-// Real is the source on the network.
+// This is the SE release this build carries.
+const This = "7.2.0"
+
+// Real is the release this build carries, and the minimum version of each package it requires. Other releases
+// (GitHub) are not offered yet.
 type Real struct{}
 
-func (Real) SE() ([]string, error) { return nil, fmt.Errorf("releases.se: %w", sio.ErrNotImplemented) }
-func (Real) Package(string) (string, error) {
-	return "", fmt.Errorf("releases.package: %w", sio.ErrNotImplemented)
+func (Real) SE() ([]string, error) { return []string{This}, nil }
+
+func (Real) Package(name string) (string, error) {
+	if v, ok := map[string]string{"git": "2.43", "vale": "3.9", "lefthook": "1.11"}[name]; ok {
+		return v, nil
+	}
+	return "", fmt.Errorf("%s: %w", name, sio.ErrNotFound)
+}
+
+// Program reads the se file next to the running program: RUNME and se are built side by side.
+func (Real) Program() ([]byte, error) {
+	self, err := os.Executable()
+	if err != nil {
+		return nil, err
+	}
+	return os.ReadFile(filepath.Join(filepath.Dir(self), "se"+map[bool]string{true: ".exe"}[runtime.GOOS == "windows"]))
 }
 
 // Fake offers the SE releases and the package versions a test names (C22 fake). With none named it offers SE
@@ -28,7 +48,7 @@ type Fake struct {
 
 // NewFake gives the fake with what a test names; nil keeps the defaults.
 func NewFake(se []string, packages map[string][]string) *Fake {
-	f := &Fake{Releases: []string{"7.2.0"}, Packages: map[string][]string{"git": {"2.43"}, "vale": {"3.10"}, "lefthook": {"1.11"}}}
+	f := &Fake{Releases: []string{This}, Packages: map[string][]string{"git": {"2.43"}, "vale": {"3.10"}, "lefthook": {"1.11"}}}
 	if len(se) > 0 {
 		f.Releases = se
 	}
@@ -40,6 +60,9 @@ func NewFake(se []string, packages map[string][]string) *Fake {
 }
 
 func (f *Fake) SE() ([]string, error) { return f.Releases, nil }
+
+// Program gives a stub of the se program.
+func (f *Fake) Program() ([]byte, error) { return []byte("#!/bin/sh\n# the se program (fake)\n"), nil }
 
 // Package gives the newest version on offer: the one each SE release requires.
 func (f *Fake) Package(name string) (string, error) {

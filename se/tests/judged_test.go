@@ -5,11 +5,13 @@ package tests
 // calls, so they belong to the release suite and run only with SE_SUITE=1.
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -51,28 +53,73 @@ func claudePath() (string, error) {
 	return p, nil
 }
 
-// claude runs the harness in dir with exactly env (which names HOME) and gives stdout, stderr and the exit code.
-// err is for a harness that could not start or ran out of time.
-func claude(dir string, env, args []string, stdin string, limit time.Duration) (string, string, int, error) {
+// claude runs the harness in dir with exactly env (which names HOME) and gives stdout, stderr, the exit code and
+// the time to its answer. The run ends at its answer: when stdout gives the result event ({"type":"result"}), the
+// harness has a moment to exit, then it and its background jobs are stopped (the exit code then comes from the
+// event's is_error). stdout is what came until the answer. err is for a harness that could not start or ran out of
+// time.
+func claude(dir string, env, args []string, stdin string, limit time.Duration) (string, string, int, time.Duration, error) {
 	p, err := claudePath()
 	if err != nil {
-		return "", "", -1, err
+		return "", "", -1, 0, err
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), limit)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, p, args...)
 	cmd.Dir, cmd.Env = dir, env
+	ownGroup(cmd)
+	cmd.Cancel, cmd.WaitDelay = func() error { return killGroup(cmd) }, 5*time.Second
 	var o, e bytes.Buffer
-	cmd.Stdout, cmd.Stderr, cmd.Stdin = &o, &e, strings.NewReader(stdin)
-	err = cmd.Run()
+	cmd.Stderr, cmd.Stdin = &e, strings.NewReader(stdin)
+	pipe, err := cmd.StdoutPipe()
+	if err != nil {
+		return "", "", -1, 0, err
+	}
+	start := time.Now()
+	if err := cmd.Start(); err != nil {
+		return "", "", -1, 0, err
+	}
+	var answered time.Duration
+	isError := false
+	sc := bufio.NewScanner(pipe)
+	sc.Buffer(make([]byte, 1<<20), 64<<20)
+	for sc.Scan() {
+		o.Write(sc.Bytes())
+		o.WriteByte('\n')
+		var m struct {
+			Type    string `json:"type"`
+			IsError bool   `json:"is_error"`
+		}
+		if json.Unmarshal(sc.Bytes(), &m) == nil && m.Type == "result" {
+			answered, isError = time.Since(start), m.IsError
+			break
+		}
+	}
+	go func() { _, _ = io.Copy(io.Discard, pipe) }()
+	done := make(chan error, 1)
+	go func() { done <- cmd.Wait() }()
+	var stopped bool
+	if answered > 0 {
+		select {
+		case err = <-done:
+		case <-time.After(3 * time.Second):
+			_ = killGroup(cmd)
+			err, stopped = <-done, true
+		}
+	} else {
+		err = <-done
+	}
 	if ctx.Err() != nil {
-		return o.String(), e.String(), -1, fmt.Errorf("claude ran out of time (%v)", limit)
+		return o.String(), e.String(), -1, 0, fmt.Errorf("claude ran out of time (%v)", limit)
+	}
+	if stopped {
+		return o.String(), e.String(), map[bool]int{true: 1}[isError], answered, nil
 	}
 	var x *exec.ExitError
 	if errors.As(err, &x) {
-		return o.String(), e.String(), x.ExitCode(), nil
+		return o.String(), e.String(), x.ExitCode(), answered, nil
 	}
-	return o.String(), e.String(), 0, err
+	return o.String(), e.String(), 0, answered, err
 }
 
 // finalText gives the final answer of a stream-json transcript: the result of its last result line.
@@ -147,7 +194,7 @@ func gradeCase(t *testing.T, c Case, run Run, r result, before, after *state) ju
 	}
 	home, dir := t.TempDir(), t.TempDir()
 	env := append([]string{"HOME=" + home, "PATH=/usr/bin:/bin"}, agentVars()...)
-	out, stderr, code, err := claude(dir, env, []string{"-p", "--max-turns", "2", "--output-format", "json"}, prompt, gradeTimeout)
+	out, stderr, code, _, err := claude(dir, env, []string{"-p", "--max-turns", "2", "--output-format", "json"}, prompt, gradeTimeout)
 	if err != nil || code != 0 {
 		e.Error = fmt.Sprintf("grader: exit %d, %v: %s", code, err, strings.TrimSpace(stderr))
 		return e

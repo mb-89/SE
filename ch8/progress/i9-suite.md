@@ -1,17 +1,29 @@
 # i9-suite (the release suite: agent runs and judged tests)
 
-- Built: a runner fix only (se/tests/real_test.go `withHarness`). A run with an agent step now gives all its steps
-  the case's scratch HOME and the real harness (`claude`, linked into .fakebin), so `RUNME setup install` registers
-  SE in the home the agent's harness reads. Before, the install ran with the host's HOME and found no harness.
-- Stuck: in real mode `RUNME setup install` answers "not implemented": `releases.Real` (SE, Package) and
-  `osdoor.Real.Packages` are stand-ins (I/O modules, not in my paths). So every case that installs SE first is
-  "not built yet": F19.v, Q2.vb, Q2.v, S2.r1b, S2.r2c, S2.r4b, S3.1.r4c, S3.r3, S3.r3b, S3.r3c, S3.r4b, S4.r1d,
-  S5.r2, UC6.v1, UC6.f1, F8.vb, F32.vb.
-- Green (real, SE_SUITE=1): _smoke.agent, _smoke.judged, F10.v, Q2.vc. Red: Q11.v, Q4.vb (no `release` branch on
-  the remote yet); Q15.v (took 130 s for a 65 s test, want within 120, and no "se: progress:" line).
-- Harness facts (Claude Code 2.1.341, probed): the worker tool is recorded as `"name":"Agent"`; "Task" is only an
-  alias in the init tool list, so the want `"name":"Task"` (F19.v, S3.r3c) cannot match. `claude -p` does not
-  exit until its background Bash jobs end, and the runner times the whole process: F19.v fails `within 60` when
-  the agent backgrounds `sleep 600` with Bash (seen in the first run).
-- Next worker: once the real install runs, run the install cases one by one first; Vale on PATH comes from
-  `GOBIN=<scratch>/gobin go install github.com/vale-cli/vale/v3/cmd/vale@latest`.
+- Built: SE installs for real. `releases.Real` offers the release this build carries (`releases.This`, also
+  `state.Version`) and a pinned table of minimum package versions (git 2.43, vale 3.9, lefthook 1.11);
+  `Program()` reads the `se` next to the running program (CR-13 #812, #813). `osdoor.Real.Packages` runs each
+  program's version line (`git --version`, `vale --version`, `lefthook version`). The installer writes
+  `{install}/bin/se` as part of the se component (in the lockfile, repaired, removed), and sets mode 0755 on
+  `bin/se` and `hooks/*`. Without that mode the shell door never ran. The SE agent file `agents/se.md` now says how
+  to work: identity and docs first, `se <command>` in the shell, ask for missing facts and unclear house rules,
+  settings only by `/se-config`, corrections in `.se/corrections.toml`, long work to an own agent.
+- Runner: every real run has the case's scratch HOME, its install included. Before, a real-mode work run wrote SE
+  into the host's `~/.claude`. A run with an agent step gets the host's `claude` in `.fakebin`. An agent run picks
+  `--agent se` when SE is installed in the scratch home (C21). The run ends at the result event (the harness and
+  its background jobs are stopped), and `within` times it. `os` steps with options (manager, takes, installed) are
+  memory only.
+- Fake change: `osdoor.Fake.Mode` ignores a path that is not on disk (a file of the files fake).
+- Green (real, SE_SUITE=1): Q2.vb, S2.r1b, S4.r1d, UC6.f1, UC6.v1, _smoke.agent, _smoke.judged, F10.v, Q2.vc.
+- Waiting for CR-13 #815 (fix-r1): the shell door rewrites every Bash line to `export SE_CHAT=..; ...`, which
+  Claude Code sends back for approval, so each shell call is denied under `--allowedTools`. This blocks S2.r2c,
+  S2.r4b, S3.*, S5.r2, F19.v, F8.vb.
+- Real-mode work tests that only pass on the reference machine (a clean Ubuntu with apt): F3.ve, Q17.vc, Q17.vd,
+  Q17.ve. They reinstall vale or lefthook through apt; here those come from a scratch GOBIN and apt is not on the
+  case PATH.
+- Gaps: corrections have no reader (C08 "no reader"): the agent file points at the file. F32.vb needs the
+  `se-prose-review` agent (E5), not built. Q11.v and Q4.vb need a `release` branch on the remote. Q15.v: 130 s,
+  and no "se: progress:" line from `se test`.
+- To run: `GOBIN=<scratch>/gobin go install -ldflags "-X main.version=3.30.0" github.com/vale-cli/vale/v3/cmd/vale@v3.30.0`
+  (without the version flag vale says "master" and counts as missing), `go install
+  github.com/evilmartians/lefthook@latest`, put that folder on PATH.
