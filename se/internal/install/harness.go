@@ -47,13 +47,11 @@ func register(x sio.IO, h string) error {
 	if err != nil {
 		return err
 	}
+	// No MCP entry for Claude Code: its shell door rewrites each command, so `se <command>` in the shell is the one
+	// path, and the agent's calls carry the chat ID (CR-13 #814). An entry of an older SE is removed.
 	return editJSON(x, x.Home+claudeMCP, func(m map[string]any) {
 		s, _ := m["mcpServers"].(map[string]any)
-		if s == nil {
-			s = map[string]any{}
-		}
-		s["se"] = map[string]any{"type": "stdio", "command": x.Install + "/bin/se", "args": []any{"mcp"}}
-		m["mcpServers"] = s
+		delete(s, "se")
 	})
 }
 

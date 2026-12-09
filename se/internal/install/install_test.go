@@ -145,3 +145,14 @@ func TestWindowsRemoveByHand(t *testing.T) {
 		t.Fatalf("%+v", a)
 	}
 }
+
+// CR-13 #814: Claude Code gets the hooks and no MCP entry; an entry of an older SE goes.
+func TestClaudeHasNoMCPEntry(t *testing.T) {
+	x, _ := machine(t)
+	_ = x.Files.Write("/h/.claude.json", []byte(`{"mcpServers": {"se": {"command": "old"}, "mine": {"command": "x"}}}`), files.Installer)
+	run(x, "", "install")
+	b, _ := x.Files.Read("/h/.claude.json")
+	if strings.Contains(string(b), `"se"`) || !strings.Contains(string(b), `"mine"`) {
+		t.Fatalf("~/.claude.json: %s", b)
+	}
+}
