@@ -22,6 +22,7 @@ Method: [method8.md](method8.md) (the board is the source). CR-5 to CR-9 ran thr
 
 - Gaps found per wave and the choices the workers made: [wave-notes.md](wave-notes.md). Workers' hand-in notes: [progress.md](progress.md).
 - Prose review (8.5): [prose-review.md](prose-review.md); after it, fix-M (the text `se` shows).
+- CR-9 (the person's answers): fix-N, its review [review-cr9.md](review-cr9.md), and fix-O.
 - Lists for the gate: `python3 ch8/gate8.py` (the cases that are not ready, by how they are checked).
 
 ## 8.5 Gate preparation (the author's pass)
@@ -53,7 +54,8 @@ Open points for the reviewer (this list owns the open points of chapter 8; the c
 2. Gaps found by the build, without a case: which step commits a change of `process/`, `registry/` or `.gitignore`; how a project component runs (the manifest does not say); who commits the retro report (so the retro stays due); PreCompact is not wired; `process/model.toml` has its own reader, not the TOML library.
 3. Ready cases that check book ids or long answers in what the user sees held fix-M back: "(A8)" in the `--no-verify` refusal (C18.e3, C29.u2, C43.u6), "checks 0 error" and "no error finding" in the landing answer (C18.u1). A hook warning prints twice on stderr. A change request should let these cases check the cause, not the id.
 4. The harness module changed for w5-B (SessionEnd events, transcripts with no timed entry): a change request against C39 is still to be written.
-5. Wave 0's Copilot halves (A13, A8, A14, A12, A7, DEP4) still wait for the person's machine; the Copilot dialect has no recorded events.
+5. Which repository decides the mode of a call: the event's folder or the target's own repository ([review-cr9.md](review-cr9.md) finding 2)? Today a call from a nested foreign repository (a submodule, a vendored clone) may write the SE project's `se.toml`. Recommendation: the target's repository. A change request for the next session.
+6. Wave 0's Copilot halves (A13, A8, A14, A12, A7, DEP4) still wait for the person's machine; the Copilot dialect has no recorded events.
 
 ## The person's answers (9 Dec)
 1. Foreign projects: SE must work in them (UC6, F13, Q3): the agent writes as usual, the guard does not fire, and SE writes nothing of its own unless the person asks. The E6 design had drifted from the requirements. [CR-9](../changes/CR-9.md) K1 to K3.
