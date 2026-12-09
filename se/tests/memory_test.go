@@ -20,8 +20,9 @@ import (
 
 // The in-memory world: SE's main function called directly with the fakes. No spawned binary, no disk, no git.
 const (
-	memRoot = "/fake/repo"    // the repository: the cwd a hook event names
-	memEnv  = "/fake/harness" // the folder of the harness's env files, outside the repository
+	memRoot    = "/fake/repo" // the repository: the cwd a hook event names
+	memInstall = "/fake/se"   // the installed SE (C01): {install}
+	memHome    = "/fake/home" // the scratch home: {home}
 )
 
 // memory is one case's world of fakes.
@@ -37,6 +38,7 @@ type memory struct {
 	osFail      []string
 	osInstalled map[string]any
 	osManager   string
+	osTakes     map[string]any // the fake seconds each package operation takes on the fake clock ("install vale": 130)
 	releases    map[string]any
 	// home holds the files a case writes in the scratch home ({home}, such as the harness settings): kept for
 	// the harness fake, which reads none yet
@@ -44,7 +46,7 @@ type memory struct {
 }
 
 func newMemory(t *testing.T) *memory {
-	fs := files.NewFake(files.Rules{Owners: files.Default(), Install: "/fake/se", Temp: "/fake/tmp", Repo: memRoot})
+	fs := files.NewFake(files.Rules{Owners: files.Default(), Install: memInstall, Temp: "/fake/tmp", Repo: memRoot})
 	m := &memory{
 		files:   fs,
 		git:     git.NewFake(fs),
@@ -56,16 +58,14 @@ func newMemory(t *testing.T) *memory {
 	return m
 }
 
-// io hands the fakes to SE, with the case's environment; an agent's run also has the variables of its chat.
-func (m *memory) io(c *Case, by string) sio.IO {
+// io hands the fakes to SE, with the case's environment and the variables of a call (the door's rewrite).
+func (m *memory) io(c *Case, vars map[string]string) sio.IO {
 	env := map[string]string{}
 	for k, v := range c.extra {
 		env[k] = v
 	}
-	if by == "agent" {
-		for k, v := range c.agent {
-			env[k] = v
-		}
+	for k, v := range vars {
+		env[k] = v
 	}
 	return sio.IO{Files: m.files, Git: m.git, Programs: m.progs, Harness: m.harness, Clock: m.clock, Env: env}
 }
@@ -105,21 +105,12 @@ func (m *memory) setup(c *Case, step string, v any) error {
 		}
 	case "chat":
 		id, set := chatStep(v)
-		envFile := memEnv + "/" + id + ".sh"
 		args, stdin, err := sessionStart(id, memRoot)
 		if err != nil {
 			return err
 		}
-		start := *c
-		start.extra = map[string]string{"CLAUDE_ENV_FILE": envFile}
-		for k, v := range c.extra {
-			start.extra[k] = v
-		}
-		if r := m.se(&start, "harness", stdin, args); r.exit != 0 {
+		if r := m.se(c, nil, stdin, args); r.exit != 0 && !r.notImplemented() {
 			return fmt.Errorf("session start: exit %d %s", r.exit, r.stderr)
-		}
-		if c.agent, err = envVars(m.harness.EnvFiles[envFile]); err != nil {
-			return err
 		}
 		c.chat = id
 		if len(set) > 0 {
@@ -150,6 +141,7 @@ func (m *memory) setup(c *Case, step string, v any) error {
 	case "os":
 		m.os, m.osFail = osStep(v)
 		m.osInstalled, m.osManager = osMachine(v)
+		m.osTakes = osTakes(v)
 	case "releases":
 		m.releases, _ = v.(map[string]any)
 	default:
@@ -222,29 +214,42 @@ func (m *memory) run(t *testing.T, c *Case, r Run) result {
 	switch {
 	case len(r.Steps) > 0:
 		var last result
-		for _, s := range r.Steps {
+		var stepFails []string
+		for i, s := range r.Steps {
 			if last = m.run(t, c, s); last.notImplemented() {
 				return last // the later steps need what this one did not build: red for the right reason
 			}
+			if i < len(r.Steps)-1 {
+				if f := stepExit(i, s, last); f != "" {
+					stepFails = append(stepFails, f)
+				}
+			}
 		}
+		last.stepFails = stepFails
 		return last
+	case r.Cmd != "" && r.by() == "agent":
+		return agentCmd(c, r.Cmd, func(d Run) result { return m.run(t, c, d) }, func(cmd string, vars map[string]string) result {
+			return m.cmd(t, c, cmd, r.Stdin, vars)
+		})
 	case r.Cmd != "":
-		if prog, args := program(t, r.Cmd); prog == "RUNME" {
-			var o, e bytes.Buffer
-			code := runme.Run(args, strings.NewReader(r.Stdin), &o, &e, m.io(c, r.by()))
-			return result{exit: code, stdout: o.String(), stderr: e.String()}
-		}
-		return m.se(c, r.by(), r.Stdin, seArgs(t, r.Cmd))
+		return m.cmd(t, c, r.Cmd, r.Stdin, nil)
 	case r.Prompt != "":
 		args, stdin := hookStdin(t, c, r, memRoot)
-		return m.se(c, "person", stdin, args)
+		return m.se(c, nil, stdin, args)
 	case r.Hook != "":
 		args, stdin := hookStdin(t, c, r, memRoot)
-		return m.se(c, "harness", stdin, args)
+		return m.se(c, nil, stdin, args)
 	case r.Suite != "":
 		return runSuite(r.Suite, r.Test, false)
 	case r.Call != "":
-		v, err := app.Call(m.io(c, r.by()), r.Call, r.Args)
+		var vars map[string]string
+		if r.by() == "agent" { // an element's call inside an agent's se call: the variables the door gives that call
+			agentCmd(c, "se state", func(d Run) result { return m.run(t, c, d) }, func(_ string, v map[string]string) result {
+				vars = v
+				return result{}
+			})
+		}
+		v, err := app.Call(m.io(c, vars), r.Call, r.Args)
 		return result{value: v, err: err}
 	case r.Agent != "":
 		t.Skip("agent run: real mode only")
@@ -258,11 +263,11 @@ func (m *memory) run(t *testing.T, c *Case, r Run) result {
 	case r.Shell != "":
 		t.Fatalf("a shell run step needs real mode: mark the case real_only")
 	case r.File != nil && deletes(r.File):
-		p, _ := fileStep(r.File, "/fake/se", "/fake/home")
+		p, _ := fileStep(r.File, memInstall, memHome)
 		m.files.Delete(p)
 		return result{}
 	case r.File != nil:
-		p, text := fileStep(r.File, "/fake/se", "/fake/home")
+		p, text := fileStep(r.File, memInstall, memHome)
 		if err := m.files.Seed(p, []byte(text)); err != nil {
 			t.Fatalf("file %s: %v", p, err)
 		}
@@ -272,9 +277,20 @@ func (m *memory) run(t *testing.T, c *Case, r Run) result {
 	return result{}
 }
 
-func (m *memory) se(c *Case, by, stdin string, args []string) result {
+// cmd runs a command line that starts with se or RUNME, with the variables of the call.
+func (m *memory) cmd(t *testing.T, c *Case, line, stdin string, vars map[string]string) result {
+	prog, args := program(t, line)
+	if prog == "RUNME" {
+		var o, e bytes.Buffer
+		code := runme.Run(args, strings.NewReader(stdin), &o, &e, m.io(c, vars))
+		return result{exit: code, stdout: o.String(), stderr: e.String()}
+	}
+	return m.se(c, vars, stdin, args)
+}
+
+func (m *memory) se(c *Case, vars map[string]string, stdin string, args []string) result {
 	var o, e bytes.Buffer
-	code := app.Run(args, strings.NewReader(stdin), &o, &e, m.io(c, by))
+	code := app.Run(args, strings.NewReader(stdin), &o, &e, m.io(c, vars))
 	return result{exit: code, stdout: o.String(), stderr: e.String()}
 }
 
@@ -283,7 +299,11 @@ func (m *memory) se(c *Case, by, stdin string, args []string) result {
 func (m *memory) state() *state {
 	st := newState()
 	for p, b := range m.files.Snapshot() {
-		if !strings.HasPrefix(p, "/") && p != ".git" && !strings.HasPrefix(p, ".git/") {
+		if h, ok := strings.CutPrefix(p, memHome+"/"); ok {
+			st.home[h] = string(b)
+		} else if h, ok := strings.CutPrefix(p, memInstall+"/"); ok {
+			st.inst[h] = string(b)
+		} else if !strings.HasPrefix(p, "/") && p != ".git" && !strings.HasPrefix(p, ".git/") {
 			st.files[p] = string(b)
 		}
 	}
@@ -295,7 +315,11 @@ func (m *memory) state() *state {
 		if err != nil || len(l) == 0 {
 			return ref{}, false
 		}
-		r := ref{id: l[0].ID, msg: l[0].Message, ids: map[string]bool{}}
+		r := ref{id: l[0].ID, msg: l[0].Message, ids: map[string]bool{}, tree: map[string]bool{}}
+		fs, _ := m.git.Files(l[0].ID)
+		for _, p := range fs {
+			r.tree[p] = true
+		}
 		var b strings.Builder
 		for _, c := range l {
 			b.WriteString(c.Message + "\n\n")
@@ -324,6 +348,11 @@ func (m *memory) state() *state {
 			for branch, id := range bare.Refs {
 				if r, ok := read(id); ok {
 					st.remote[n+"/"+branch] = r
+				}
+			}
+			for tag, id := range bare.Tags {
+				if r, ok := read(id); ok {
+					st.rtags[n+"/"+tag] = r
 				}
 			}
 		}
@@ -369,8 +398,8 @@ func TestMemoryWorld(t *testing.T) {
 	if s := st.files[".se/op.log"]; !strings.Contains(s, "/se-config set rule.tst-002.level warning") || !strings.Contains(s, "sha256=") {
 		t.Errorf("op log %q", s)
 	}
-	if c.chat != "c1" || c.agent["SE_CHAT_ID"] != "c1" || c.extra["SE_CHAT_ID"] != "" {
-		t.Errorf("chat %q, agent %v, env %v", c.chat, c.agent, c.extra)
+	if c.chat != "c1" || len(c.extra) != 0 {
+		t.Errorf("chat %q, env %v", c.chat, c.extra)
 	}
 	if err := m.setup(c, "sh", "for i in 1 2; do echo x; done"); !errors.Is(err, errRealOnly) {
 		t.Errorf("unmapped sh: %v", err)

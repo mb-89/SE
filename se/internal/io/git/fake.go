@@ -32,7 +32,8 @@ const FakeAuthor = "SE Fake <fake@example.invalid>"
 
 // Bare is a bare repository in memory: the far side of a remote.
 type Bare struct {
-	Refs    map[string]string
+	Refs    map[string]string // branch -> commit
+	Tags    map[string]string // tag -> commit: a pushed tag (git push <remote> <tag>)
 	refused bool
 	reason  string
 }
@@ -77,7 +78,7 @@ func (f *Fake) Init(branch string) { f.repo, f.head = true, branch }
 
 // InitBare makes a bare repository at url, for AddRemote.
 func (f *Fake) InitBare(url string) *Bare {
-	b := &Bare{Refs: map[string]string{}}
+	b := &Bare{Refs: map[string]string{}, Tags: map[string]string{}}
 	f.bares[path.Clean(url)] = b
 	return b
 }
@@ -524,6 +525,13 @@ func (f *Fake) Push(remote, ref string) error {
 			msg = "remote: " + b.reason + "\n"
 		}
 		return fmt.Errorf("%sTo %s\n ! [remote rejected] %s -> %s (pre-receive hook declined)\nerror: failed to push some refs to '%s'", msg, url, ref, ref, url)
+	}
+	if t, isTag := strings.CutPrefix(ref, "refs/tags/"); isTag || (f.tags[ref] != "" && f.refs[ref] == "") {
+		if !isTag {
+			t = ref
+		}
+		b.Tags[t] = id // a tag goes to the remote's tags, not its branches
+		return nil
 	}
 	b.Refs[ref] = id
 	if ok {
