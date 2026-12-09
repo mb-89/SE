@@ -38,6 +38,9 @@ func Release(x sio.IO, schema state.Schema, args []string, t cli.Term) cli.Answe
 	if err != nil {
 		return cli.Refuse(git.Line(err), "name it with git config init.defaultBranch <branch>, then se release")
 	}
+	if b, err := x.Git.Branch(); err != nil || b != main { // every refusal that needs no check comes first: it changes nothing
+		return cli.Refuse("not on "+main+": a release tags "+main, "git checkout "+main+", then se release")
+	}
 	switch _, dirty, err := local(x.Git); {
 	case err != nil:
 		return cli.Fail("cannot list the local changes ("+git.Line(err)+")", "se release again")
@@ -94,9 +97,6 @@ func Release(x sio.IO, schema state.Schema, args []string, t cli.Term) cli.Answe
 	if ids := suite.FailedIDs(); len(ids) > 0 {
 		return cli.Refuse(fmt.Sprintf("the release suite failed: %d of %d tests (%s)", len(ids), suite.Selected, brief(ids)),
 			"make them pass on a work branch, se land, then se release")
-	}
-	if b, err := x.Git.Branch(); err != nil || b != main {
-		return cli.Refuse("not on "+main+": a release tags "+main, "git checkout "+main+", then se release")
 	}
 	risks, err := learn.HighRisks(x.Files)
 	if err != nil {

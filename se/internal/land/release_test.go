@@ -205,3 +205,27 @@ func TestReleaseProse(t *testing.T) {
 		t.Fatalf("clean: %+v", a)
 	}
 }
+
+// Finding 12 of the wave 3 review (C43 use 2): a release refused before its checks changes nothing: no findings, no
+// results, no tag.
+func TestReleaseRefusalChangesNothing(t *testing.T) {
+	x, tree, g, _ := releaseWorld(t)
+	commit(t, tree, g, "src/lib.rs", "feat: a")
+	commit(t, tree, g, "ch6/contracts.json", `{"contracts": {"C1": {"users": []}}}`)
+	before := tree.Snapshot()
+	if err := g.CheckoutNew("work"); err != nil {
+		t.Fatal(err)
+	}
+	a, _ := release(x, "y\n")
+	if a.Kind != cli.Refusal || !strings.HasPrefix(a.Note.Cause, "not on main") {
+		t.Fatalf("got %+v", a)
+	}
+	for p := range tree.Snapshot() {
+		if _, ok := before[p]; !ok {
+			t.Errorf("the refused release wrote %s", p)
+		}
+	}
+	if tags, _ := g.Tags(); len(tags) != 0 {
+		t.Fatalf("tags %v", tags)
+	}
+}
