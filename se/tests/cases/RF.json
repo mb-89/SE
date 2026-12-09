@@ -2256,6 +2256,12 @@
     }
    },
    {
+    "file": {
+     "path": "modules.toml",
+     "text": "format = \"modules/1\"\n\n[[module]]\nname = \"calc\"\nfolder = \"calc\"\n"
+    }
+   },
+   {
     "commit": "feat: calc"
    }
   ],
