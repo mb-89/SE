@@ -141,6 +141,11 @@ type Result struct {
 // Programs (C38): one adapter per program behind it.
 type Programs interface {
 	Run(name string, args []string, stdin string) (Result, error)
+	// Sealed runs a program as Run does, cut off from git and the network: no git on its PATH, every proxy
+	// variable leads nowhere, no cgo (C9: the tests outside the I/O modules' suites run so).
+	Sealed(name string, args []string, stdin string) (Result, error)
+	// Detach starts SE itself (this program) with the arguments in the background and does not wait for it (F30).
+	Detach(args []string) error
 }
 
 // Event is a hook event in SE's own terms (C39).

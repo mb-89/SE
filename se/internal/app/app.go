@@ -91,7 +91,7 @@ func foreign(x sio.IO) string {
 
 // schema is the key schema (C04): each element declares the settings it reads, with their defaults.
 func schema() state.Schema {
-	return state.NewSchema(checks.Settings(), delegate.Settings(), learn.Settings(), land.Settings())
+	return state.NewSchema(checks.Settings(), delegate.Settings(), learn.Settings(), land.Settings(), testsel.Settings())
 }
 
 // calls are the calls the elements offer each other (package api), built here once for a run. A call that reads
@@ -383,7 +383,7 @@ func answer(x sio.IO, ev sio.Event) cli.Answer {
 	case ev.Kind == "pre-tool":
 		return checks.Guard(x, ev)
 	case ev.Kind == "post-tool":
-		return checks.After(x, ev, testsel.Pending)
+		return checks.After(x, ev, testsel.AfterChange)
 	case state.Mode(x) != "SE":
 		return cli.Result("") // outside an SE project the agent works as usual (UC6, CR-9 K1)
 	}

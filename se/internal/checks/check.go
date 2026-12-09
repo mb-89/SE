@@ -198,8 +198,9 @@ func isProse(p string) bool { return path.Ext(p) == ".md" && files.Default().Own
 // in a foreign project (C13), or on a file outside the repository. Nothing is logged: the guard logged the call
 // before it ran (C31 counts each unguarded call once).
 //
-// more gives the findings other elements report on the changed file (E7: the tests it affects with no pass, F27).
-func After(x sio.IO, ev sio.Event, more func(x sio.IO, p string) []Finding) cli.Answer {
+// more gives the findings other elements report on the changed file and a line to add (E7: the tests it affects
+// with no pass, F27, and their background run, F30).
+func After(x sio.IO, ev sio.Event, more func(x sio.IO, chat, p string) ([]Finding, string)) cli.Answer {
 	var in struct {
 		Path string `json:"file_path"`
 	}
@@ -211,17 +212,19 @@ func After(x sio.IO, ev sio.Event, more func(x sio.IO, p string) []Finding) cli.
 		return cli.Result("")
 	}
 	found, _, err := paths(x, ev.Chat, []string{p}, false)
+	line := ""
 	if more != nil && err == nil {
-		fs := more(x, p)
+		var fs []Finding
+		fs, line = more(x, ev.Chat, p)
 		found, err = append(found, fs...), apply(x, ev.Chat, fs)
 	}
 	if err != nil {
 		return cli.Result("").Warn("cannot check "+p+" ("+err.Error()+")", "se check "+p)
 	}
 	if len(found) == 0 {
-		return cli.Result("")
+		return cli.Result(line)
 	}
-	return cli.Result(summary(found))
+	return cli.Result(strings.TrimSuffix(summary(found)+"\n"+line, "\n"))
 }
 
 // prose runs Vale on the person's Markdown file in the chat: its alerts are findings of the prose rule at its
