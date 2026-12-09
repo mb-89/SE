@@ -98,24 +98,29 @@ func TestRetroReport(t *testing.T) {
 		t.Fatal(err)
 	}
 	var out bytes.Buffer
-	a := Retro(x, []string{"claude"}, cli.Term{In: strings.NewReader("n\ny\n"), Out: &out})
+	a := Retro(x, []string{"claude"}, 20, nil, cli.Term{In: strings.NewReader("n\ny\n"), Out: &out})
 	if a.Kind != cli.Done {
 		t.Fatalf("%+v", a)
 	}
 	asked := out.String()
-	if !strings.HasPrefix(asked, "retro 1: ") || !strings.Contains(asked, ", 2 tool proposals, 0 rules to switch off; accept each?\n") ||
+	if !strings.HasPrefix(asked, "retro 1: most time: no step logged; ") || !strings.Contains(asked, ", 2 tool proposals, 0 rules to switch off; accept each?\n") ||
+		!strings.Contains(asked, "proposal: go vet ./... -> git status -> Read (3 times). Accept? [y/N]") ||
 		strings.Count(asked, "[y/N]") != 2 {
 		t.Fatalf("asked %q", asked)
 	}
 	lines := strings.Split(a.Result, "\n")
-	if !slices.Contains(lines, "accepted: tool proposal 2") ||
+	if !slices.ContainsFunc(lines, func(l string) bool { return strings.HasPrefix(l, "accepted: proposal: ls -> make x -> Edit (3 times)") }) ||
 		!slices.Contains(lines, "  2026-12-08T09:00:00Z hook PreToolUse Bash rm -rf c rule=se-009") ||
-		!strings.HasPrefix(lines[len(lines)-5], "refusals since the start: 5; a sample") || lines[len(lines)-1] != "Anything else?" {
+		!strings.HasPrefix(lines[len(lines)-6], "refusals since the start: 5; a sample") || lines[len(lines)-2] != "Anything else?" {
 		t.Fatalf("report %q", a.Result)
 	}
 	if !slices.ContainsFunc(a.Warnings, func(n cli.Note) bool {
 		return strings.HasPrefix(n.Cause, "the transcript of chat c2 cannot be read: 1 of 2 lines are not JSON")
 	}) {
 		t.Fatalf("warnings %+v", a.Warnings)
+	}
+	if b, _ := tree.Read(retrosDir + "/retro-1.md"); !strings.HasPrefix(string(b), "---\nformat: retro/1\n---\n\n# Retro 1\n") ||
+		!strings.Contains(string(b), "\naccepted: proposal: ls -> make x -> Edit (3 times)") {
+		t.Fatalf("report %q", b)
 	}
 }

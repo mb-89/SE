@@ -2,6 +2,7 @@ package app
 
 import (
 	"embed"
+	"encoding/json"
 	"errors"
 	"io/fs"
 	"path"
@@ -23,12 +24,12 @@ const (
 	componentFormat = "component/1"
 )
 
-// component is one manifest of the registry (E4): name, kind (step or tool), group, help, inputs, outputs and
-// needs. Project is true for a component of the project's registry/.
+// component is one manifest of the registry (E4): name, kind (step or tool), group, help, inputs, outputs, needs
+// and the hand commands a tool replaces (C28 use 6). Project is true for a component of the project's registry/.
 type component struct {
-	Name, Kind, Group, Help string
-	Inputs, Outputs, Needs  []string
-	Project                 bool
+	Name, Kind, Group, Help          string
+	Inputs, Outputs, Needs, Replaces []string
+	Project                          bool
 }
 
 // registry gives the tools of the registry, sorted by name: the installed components, then the project's own
@@ -78,8 +79,8 @@ func parseComponent(p string, b []byte) (component, error) {
 		return c, api.Unreadable{Path: p, Format: componentFormat, Cause: err.Error()}
 	}
 	str := func(k string) string { s, _ := keys[k].(string); return s }
-	lists := []*[]string{&c.Inputs, &c.Outputs, &c.Needs}
-	for i, k := range []string{"inputs", "outputs", "needs"} {
+	lists := []*[]string{&c.Inputs, &c.Outputs, &c.Needs, &c.Replaces}
+	for i, k := range []string{"inputs", "outputs", "needs", "replaces"} {
 		v, ok := keys[k]
 		if !ok {
 			continue
@@ -103,4 +104,24 @@ func parseComponent(p string, b []byte) (component, error) {
 		return c, api.Unreadable{Path: p, Format: componentFormat, Cause: "no name, or a kind that is not tool or step"}
 	}
 	return c, nil
+}
+
+// replacedCall is the call E4.replaced: each hand command a tool of the registry replaces, as its words, with the
+// tool's step id (its name) and the command to use instead (C28 use 6). The guard reads it (C29).
+func replacedCall(x sio.IO, _ json.RawMessage) (any, error) {
+	type entry struct {
+		Words []string `json:"words"`
+		ID    string   `json:"id"`
+		Tool  string   `json:"tool"`
+	}
+	var out []entry
+	tools, _ := registry(x)
+	for _, c := range tools {
+		for _, r := range c.Replaces {
+			if w := strings.Fields(r); len(w) > 0 {
+				out = append(out, entry{w, c.Name, "se " + c.Name})
+			}
+		}
+	}
+	return out, nil
 }
