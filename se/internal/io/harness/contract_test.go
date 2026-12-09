@@ -243,6 +243,12 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 			t.Fatalf("%+v %v", e, err)
 		}
 	})
+	t.Run("the agent's end of an answer is agent-end (Claude Code Stop, CR-13 #15)", func(t *testing.T) {
+		e, err := make(t).h.Event([]byte(`{"session_id":"c1","cwd":"/p","hook_event_name":"Stop","stop_hook_active":false}`))
+		if err != nil || e.Kind != "agent-end" || e.Chat != "c1" {
+			t.Fatalf("%+v %v", e, err)
+		}
+	})
 	t.Run("an event names its transcript", func(t *testing.T) {
 		e, err := make(t).h.Event(ev["PreToolUse.Bash"])
 		if err != nil || !strings.HasSuffix(e.Transcript, "/242bddcf-f35b-4d33-8dfe-02409a812759.jsonl") {
