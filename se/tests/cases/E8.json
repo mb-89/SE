@@ -479,7 +479,8 @@
      "prompt": "/se-config set rule.des-004.on false"
     },
     {
-     "cmd": "se land"
+     "cmd": "se land",
+     "by": "agent"
     },
     {
      "cmd": "se release",
@@ -493,7 +494,7 @@
    ]
   },
   "status": "ready",
-  "note": "The chat switches des-004 off and the breach lands; the release runs the checks again with project settings. Assumes des-004 flags a contract with an empty users list, as the C17 example shows (\"C12 has no users\"). Refusal assumed on stderr."
+  "note": "The chat switches des-004 off and the breach lands; the release runs the checks again with project settings. Assumes des-004 flags a contract with an empty users list, as the C17 example shows (\"C12 has no users\"). Refusal assumed on stderr. The landing is the agent's call, so the chat setting is in force for it (CR-6 E11)."
  },
  {
   "id": "E8.b10",
