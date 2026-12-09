@@ -29,7 +29,7 @@ func Config(x sio.IO, schema Schema, args []string) cli.Answer {
 // is a refusal in the C43 form, which the harness shows to the person (CR-5 D14).
 func Typed(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 	if ev.Name != "se-config" {
-		return cli.Stub
+		return cli.Stub()
 	}
 	return config(x, schema, ev.Chat, "prompt", "/se-config "+ev.Args, cli.Fields(ev.Args))
 }
@@ -47,7 +47,7 @@ func config(x sio.IO, schema Schema, chat, source, op string, args []string) cli
 	case len(args) > 0 && args[0] == "set":
 		return set(x, schema, chat, source, op, args[1:])
 	case len(args) > 0 && args[0] == "reset":
-		return cli.Stub
+		return cli.Stub()
 	}
 	cause := "no verb"
 	if len(args) > 0 {

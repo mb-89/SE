@@ -49,7 +49,7 @@ func Calls() map[string]func(x sio.IO, args json.RawMessage) (any, error) {
 }
 
 // severities are the severities of a finding (F10), the most severe first.
-var severities = []string{"critical", "error", "warning", "info"}
+func severities() []string { return []string{"critical", "error", "warning", "info"} }
 
 // Finding is one finding (C05). Severity is info, warning, error or critical (F10).
 type Finding = api.Finding
@@ -159,8 +159,8 @@ func ReportFinding(x sio.IO, f Finding) error {
 		return errors.New("finding needs a remedy")
 	case f.Rule == "" || f.Path == "":
 		return errors.New("finding needs a rule and a path")
-	case !slices.Contains(severities, f.Severity):
-		return fmt.Errorf("severity %q is not one of %s", f.Severity, strings.Join(severities, ", "))
+	case !slices.Contains(severities(), f.Severity):
+		return fmt.Errorf("severity %q is not one of %s", f.Severity, strings.Join(severities(), ", "))
 	case state.Mode(x.Files) != "SE":
 		return errors.New("foreign project: SE keeps no findings here")
 	}
@@ -221,7 +221,7 @@ func Resolve(x sio.IO, rule, p string) error { return Apply(x, []Finding{api.Clo
 // Findings is `se findings --open` (C05): the count of the open findings by severity, then one line each.
 func Findings(x sio.IO, args []string) cli.Answer {
 	if len(args) != 1 || args[0] != "--open" {
-		return cli.Stub
+		return cli.Stub()
 	}
 	ff, err := open(x.Files)
 	var nw state.Newer
@@ -233,7 +233,7 @@ func Findings(x sio.IO, args []string) cli.Answer {
 	}
 	head := fmt.Sprintf("%d open", len(ff.Findings))
 	var counts []string
-	for _, s := range severities {
+	for _, s := range severities() {
 		if n := Count(ff.Findings, s); n > 0 {
 			counts = append(counts, fmt.Sprintf("%d %s", n, s))
 		}

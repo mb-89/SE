@@ -25,7 +25,7 @@ import (
 // the landing stands; with no remote the landing stays local and says so.
 func Land(x sio.IO, schema state.Schema, args []string) cli.Answer {
 	if len(args) > 0 {
-		return cli.Stub
+		return cli.Stub()
 	}
 	if state.Mode(x.Files) != "SE" {
 		return cli.Refuse("foreign project: SE does not land here", "land with git; se new <name> starts an SE project")
@@ -136,7 +136,7 @@ func gate(x sio.IO, work, main, base string, trailers sio.Trailers, untracked []
 	run, err := testsel.Select(x, base, changed, id) // E7 runs the affected tests of the merged tree (C19)
 	switch {
 	case errors.Is(err, sio.ErrNotImplemented):
-		return cli.Stub, ""
+		return cli.Stub(), ""
 	case err != nil:
 		return cli.Fail("cannot run the tests of the merged tree ("+err.Error()+")", "se land again"), ""
 	}

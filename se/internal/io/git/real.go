@@ -101,7 +101,7 @@ func Message(message string, trailers sio.Trailers) string {
 }
 
 // all is the pathspec of the whole working tree but the local paths (C41).
-var all = pathspec([]string{"."})
+func all() []string { return pathspec([]string{"."}) }
 
 // pathspec is the pathspec of the paths but the local paths (C41), after "--".
 func pathspec(paths []string) []string {
@@ -205,7 +205,7 @@ func (r Real) Show(ref, p string) ([]byte, error) {
 }
 
 func (r Real) Changed(base string) ([]string, error) {
-	d, err := r.git("", append([]string{"diff", "--name-only", "--no-renames", "-z", base}, all...)...)
+	d, err := r.git("", append([]string{"diff", "--name-only", "--no-renames", "-z", base}, all()...)...)
 	if err != nil {
 		return nil, err
 	}
@@ -253,7 +253,7 @@ func (r Real) Tag(name, message string) error {
 }
 
 func (r Real) Untracked() ([]string, error) {
-	u, err := r.git("", append([]string{"ls-files", "-z", "--others", "--exclude-standard"}, all...)...)
+	u, err := r.git("", append([]string{"ls-files", "-z", "--others", "--exclude-standard"}, all()...)...)
 	return names(u), err
 }
 

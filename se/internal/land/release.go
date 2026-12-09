@@ -130,7 +130,7 @@ func Release(x sio.IO, schema state.Schema, args []string, t cli.Term) cli.Answe
 // own failure.
 func stopped(err error, what string) cli.Answer {
 	if errors.Is(err, sio.ErrNotImplemented) {
-		return cli.Stub
+		return cli.Stub()
 	}
 	if cause, remedy, ok := api.AsRefusal(err); ok {
 		return cli.Refuse(cause, remedy)

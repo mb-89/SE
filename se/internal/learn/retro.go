@@ -55,7 +55,7 @@ func retros(f sio.Files) (int, error) {
 // are not built yet: a warning says so, and no report is written, so the retro stays due.
 func Retro(x sio.IO, harnesses []string) cli.Answer {
 	if slices.Equal(harnesses, []string{"copilot"}) {
-		return cli.Stub
+		return cli.Stub()
 	}
 	since := lastRetro(x)
 	chats, err := x.Harness.Transcripts(since, Transcript(x))

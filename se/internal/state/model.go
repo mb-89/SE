@@ -21,7 +21,7 @@ const (
 // installed is the process model of the installation (C42, C01): it ships with the se program.
 //
 //go:embed model.toml
-var installed []byte
+var installed string
 
 // Step is one step of the process model (C42).
 type Step struct {
@@ -52,7 +52,7 @@ func Model(f sio.Files) ([]Step, error) {
 	b, err := f.Read(modelPath)
 	switch {
 	case errors.Is(err, sio.ErrNotFound):
-		return parseModel("the installed model", installed)
+		return parseModel("the installed model", []byte(installed))
 	case err != nil:
 		return nil, err
 	}

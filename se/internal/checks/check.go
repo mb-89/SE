@@ -74,7 +74,7 @@ func Check(x sio.IO, args []string) cli.Answer {
 	var nw state.Newer
 	switch {
 	case errors.Is(err, sio.ErrNotImplemented) || err == nil && len(args) == 1 && len(paths) == 1 && read == 0 && exists(x.Files, paths[0]):
-		return cli.Stub
+		return cli.Stub()
 	case errors.As(err, &nw):
 		return cli.Refuse(nw.Refusal())
 	case err != nil:
@@ -258,16 +258,16 @@ func toolLevel(in state.Layers, tool string) (string, bool) {
 	if v, _ := in.Get("rule." + toolRule + ".level"); !on || v.Scope != "default" {
 		return severity, on
 	}
-	strictest := len(severities)
+	strictest := len(severities())
 	for _, id := range served(tool) {
-		if s, on := level(in, id, ""); on && slices.Contains(severities, s) {
-			strictest = min(strictest, slices.Index(severities, s))
+		if s, on := level(in, id, ""); on && slices.Contains(severities(), s) {
+			strictest = min(strictest, slices.Index(severities(), s))
 		}
 	}
-	if strictest == len(severities) {
+	if strictest == len(severities()) {
 		return "", false
 	}
-	return severities[strictest], true
+	return severities()[strictest], true
 }
 
 // rule is a check of one kind of file. Its level in force comes from C04.
@@ -277,9 +277,12 @@ type rule struct {
 	find  func(p string, b []byte) []Finding // checkFile sets Rule, Path and Severity
 }
 
-var fileRules = []rule{
-	{id: "des-004", reads: func(p string) bool { return path.Base(p) == "contracts.json" }, find: noUsers},
-	{id: "se-002", reads: func(p string) bool { return formatOf(p) != "" }, find: noFormat},
+// fileRules are the rules that read one file: the checks built so far.
+func fileRules() []rule {
+	return []rule{
+		{id: "des-004", reads: func(p string) bool { return path.Base(p) == "contracts.json" }, find: noUsers},
+		{id: "se-002", reads: func(p string) bool { return formatOf(p) != "" }, find: noFormat},
+	}
 }
 
 // toolRule is SE's rule of a check tool that did not run (C05).
@@ -289,15 +292,17 @@ const toolRule = "se-001"
 // command ("se state").
 const FailRule = "se-006"
 
-// levels are the default levels of the rules (C04); fileRules holds the checks built so far. E6 declares SE's own
+// levels gives the default levels of the rules (C04); fileRules holds the checks built so far. E6 declares SE's own
 // rules too (C05, CR-6 E3): se-001 a check tool did not run (the strictest rule it serves: Vale serves the prose
 // rules, warnings for now, F32: toolLevel); se-002 a stored file without its format line (C41); se-003 the op log not written
 // (C06); se-004 a settings layer changed outside se config (critical; warning when committed, C04); se-005 a
 // trailer names an unknown step (C42); se-006 SE failed (C43 use 4); se-007 tests did not run (C32 error 2, E7
 // reports it). A person's level replaces the reporter's severity.
-var levels = map[string]string{"des-004": "error", "doc-003": "warning", "tst-002": "error",
-	"se-001": "warning", "se-002": "error", "se-003": "critical", "se-004": "critical", "se-005": "warning",
-	"se-006": "critical", "se-007": "warning"}
+func levels() map[string]string {
+	return map[string]string{"des-004": "error", "doc-003": "warning", "tst-002": "error",
+		"se-001": "warning", "se-002": "error", "se-003": "critical", "se-004": "critical", "se-005": "warning",
+		"se-006": "critical", "se-007": "warning"}
+}
 
 // level gives the severity of the rule id in force (C04), and false when the rule is off. reported is the
 // severity its reporter gave, which stands unless the person set the rule's level; "" takes the level in force.
@@ -317,7 +322,7 @@ func level(in state.Layers, id, reported string) (string, bool) {
 // Settings are the settings E6 reads, with their defaults (C04).
 func Settings() map[string]any {
 	m := map[string]any{"rule.all.on": true}
-	for id, level := range levels {
+	for id, level := range levels() {
 		m["rule."+id+".on"], m["rule."+id+".level"] = true, level
 	}
 	for _, s := range replaced() {
@@ -333,7 +338,7 @@ func checkFile(x sio.IO, chat, p string) (found []Finding, ok bool, err error) {
 	var in state.Layers // the settings, read once when a rule reads p
 	var ids []string
 	var b []byte
-	for _, r := range fileRules {
+	for _, r := range fileRules() {
 		if !r.reads(p) {
 			continue
 		}
