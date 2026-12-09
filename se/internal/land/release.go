@@ -145,6 +145,11 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 	}
 	version, kind, note := nextVersion(x.Programs, last, since)
 	items := report(version, kind, branch, since, suite, settings, risks)
+	if x.OS != nil { // the operating system the suites ran on (F40)
+		if name, _, err := x.OS.Name(); err == nil {
+			items = append(items, "tested on: "+name)
+		}
+	}
 	fmt.Fprintln(t.Out, strings.Join(items, "\n")) // what passes and what does not, also when it stops (S5)
 	if len(open) > 0 {
 		return cli.Refuse(findingsCause(open), remedies(open)).Log(fmt.Sprintf("findings=%d", len(open)))
@@ -156,6 +161,9 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 	a := testsel.Tell(cli.Result(""), suite)
 	if note != nil {
 		a = a.Warn(note.Cause, note.Remedy)
+	}
+	if err := x.Git.FastForward(branch, tip); err != nil { // the release branch is prepared, also for a no (F15)
+		return cli.Fail("cannot move "+branch+" ("+git.Line(err)+")", "se push release again")
 	}
 	if !t.Confirm("Push and tag?") {
 		a.Result = "no push, no tag"

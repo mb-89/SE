@@ -237,6 +237,9 @@ func allowed(change string, list []string) bool {
 		if change == d || strings.HasPrefix(change, d+"/") {
 			return true
 		}
+		if change == "refs/remotes/"+d { // a remote branch (origin/main) moves its tracking ref with it
+			return true
+		}
 		if ok, _ := path.Match(a, change); ok {
 			return true
 		}

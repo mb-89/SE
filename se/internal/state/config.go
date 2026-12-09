@@ -212,7 +212,7 @@ func store(x sio.IO, p string, data []byte, trailers sio.Trailers, message, sour
 	for _, n := range warn {
 		a = a.Warn(n.Cause, n.Remedy)
 	}
-	return a.Report(found...).Report(api.Closed(outsideRule, p))
+	return a.Report(found...)
 }
 
 // entry is a setting of a layer that differs from its default, or a key the schema does not know.
