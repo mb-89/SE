@@ -18,58 +18,104 @@ import (
 	"se/internal/testsel"
 )
 
-// Release is `se release` (C32): it releases the default branch, with no uncommitted change. It reads the project
-// settings and the defaults only, never a chat's (Q9): E6 checks the whole release tree again with them, and E7 runs
-// every test of every language (the release suite, F15). Any open warning, error or critical finding (tests that
-// did not run are the warning se-007), or a failed test, gives no tag (F16). Else it reports the version, the
-// landings since the last tag, the project settings off their defaults, the landings made under chat settings and
-// the open high risks, asks the person, and on yes tags HEAD with the report as the tag's record and pushes the tag
-// to the default branch's remote.
-//
-// Not built: the release's own chat with the release agent (CR-1), the record in .se/releases/ and the changelog.
-func Release(x sio.IO, schema state.Schema, args []string, t cli.Term) cli.Answer {
+// Settings are the settings E8 reads, with their defaults (C04).
+func Settings() map[string]any { return map[string]any{"release.branch": "release"} }
+
+// owner is E8 as the files module names the owner of .se/releases/ (C02).
+const owner = "E8 Land and release"
+
+// PushRelease is `se push release` (C32). It reads the project settings and the defaults only, never a chat's (Q9).
+// It merges the committed dev branch into the release branch (`release.branch`) in a temporary tree (its commit,
+// no branch checked out); at the first release the release branch starts from the dev branch. E6 checks that tree
+// again with the project settings, and E7 runs every test of every language there (the release suite, F15). It
+// shows the report. Any open warning, error or critical finding (tests that did not run are the warning se-007), or
+// a failed test, gives no push and no tag (F16). Else it moves the release branch to the tree and asks the person;
+// on yes it commits the record (.se/releases/<version>.toml), pushes the release branch and tags its tip, and
+// pushes the tag. At the end the branch of the call is checked out again.
+func PushRelease(x sio.IO, schema state.Schema, t cli.Term) cli.Answer {
 	x = NoChat(x)
-	switch {
-	case len(args) > 0:
-		return cli.Refuse("se release takes no arguments", "se release")
-	case state.Mode(x) != "SE":
+	if state.Mode(x) != "SE" {
 		return state.Foreign(x, "SE does not release here", "tag with git")
 	}
 	main, remote, err := x.Git.DefaultBranch()
 	if err != nil {
-		return cli.Refuse(git.Line(err), "name it with git config init.defaultBranch <branch>, then se release")
+		return cli.Refuse(git.Line(err), "name it with git config init.defaultBranch <branch>, then se push release")
 	}
-	if b, err := x.Git.Branch(); err != nil || b != main { // every refusal that needs no check comes first: it changes nothing
-		return cli.Refuse("not on "+main+": a release tags "+main, "git checkout "+main+", then se release")
-	}
-	switch _, dirty, err := local(x.Git); {
+	v, _ := state.Read(x, schema, "").Get("release.branch")
+	branch, _ := v.Value.(string)
+	switch _, dirty, err := local(x.Git); { // every refusal that needs no check comes first: it changes nothing
 	case err != nil:
-		return cli.Fail("cannot list the local changes ("+git.Line(err)+")", "se release again")
+		return cli.Fail("cannot list the local changes ("+git.Line(err)+")", "se push release again")
 	case len(dirty) > 0:
 		return cli.Refuse(fmt.Sprintf("uncommitted changes in %d files (%s)", len(dirty), brief(dirty)),
-			"commit them on a work branch and se land, or stash them, then se release")
+			"commit them and se push dev, or stash them, then se push release")
+	}
+	start, err := x.Git.Branch()
+	if err != nil {
+		return cli.Refuse(git.Line(err), "check out a branch, then se push release")
+	}
+	if start == "HEAD" { // no branch checked out: come back to the commit
+		log, err := x.Git.Log("HEAD")
+		if err != nil {
+			return cli.Fail("cannot read HEAD ("+git.Line(err)+")", "se push release again")
+		}
+		start = log[0].ID
+	}
+	a := toRelease(x, schema, t, main, branch, remote)
+	if err := x.Git.Checkout(start); err != nil {
+		return cli.Fail("cannot check out "+start+" again ("+git.Line(err)+")", "git checkout "+start)
+	}
+	return a
+}
+
+// toRelease does the push to release from the branch of the call; PushRelease checks that branch out again after it.
+func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote string) cli.Answer {
+	dev, err := x.Git.Log(main)
+	if err != nil {
+		return cli.Fail("cannot read "+main+" ("+git.Line(err)+")", "se push release again")
+	}
+	rel, err := x.Git.Log(branch)
+	first := err != nil // no release branch yet: it starts from the dev branch
+	tip := dev[0].ID
+	if !first {
+		tip = rel[0].ID
+	}
+	if err := x.Git.Checkout(tip); err != nil {
+		return cli.Refuse("cannot check out "+branch+" ("+git.Line(err)+")",
+			"move the untracked files that "+branch+" also holds out of the way, then se push release")
+	}
+	if !first && !slices.ContainsFunc(rel, func(c sio.Commit) bool { return c.ID == dev[0].ID }) {
+		id, conflicts, err := x.Git.Merge(main, "push "+main+" to "+branch, nil)
+		switch {
+		case err != nil:
+			return cli.Fail("cannot merge "+main+" into "+branch+" ("+git.Line(err)+")", "se push release again")
+		case len(conflicts) > 0:
+			return cli.Refuse("merge conflict between "+main+" and "+branch+" in "+strings.Join(conflicts, ", "),
+				"merge "+main+" into "+branch+" by hand, solve the conflicts, then se push release")
+		}
+		tip = id
 	}
 	log, err := x.Git.Log("HEAD")
 	if err != nil {
-		return cli.Fail("cannot read "+main+" ("+git.Line(err)+")", "se release again")
+		return cli.Fail("cannot read "+branch+" ("+git.Line(err)+")", "se push release again")
 	}
 	tags, err := x.Git.Tags()
 	if err != nil {
-		return cli.Fail("cannot read the tags ("+git.Line(err)+")", "se release again")
+		return cli.Fail("cannot read the tags ("+git.Line(err)+")", "se push release again")
 	}
 	last, since := lastTag(tags, log)
 	if last != "" && len(since) == 0 {
-		return cli.Refuse("nothing to release: no commit since "+last, "land work, then se release")
+		return cli.Refuse("nothing to release: no commit since "+last, "se push dev, then se push release")
 	}
-	files, err := checks.Tree(x.Git)
+	files, err := x.Git.Files(tip)
 	if err != nil {
-		return cli.Fail("cannot list the release tree ("+git.Line(err)+")", "se release again")
+		return cli.Fail("cannot list the release tree ("+git.Line(err)+")", "se push release again")
 	}
 	// the project settings and the defaults only (Q9); the findings of files that are gone close
 	if _, _, err := checks.Paths(x, "", append(slices.Clip(files), checks.Gone(x, files)...)); err != nil {
 		return stopped(err, "check the release tree")
 	}
-	suite, err := testsel.All(x, files, log[0].ID)
+	suite, err := testsel.All(x, files, tip)
 	if err != nil {
 		return stopped(err, "run the release suite")
 	}
@@ -84,45 +130,62 @@ func Release(x sio.IO, schema state.Schema, args []string, t cli.Term) cli.Answe
 		}
 	}
 	if err := checks.Apply(x, append(found, suite.Found...)); err != nil {
-		return cli.Fail("cannot keep the findings of the settings ("+err.Error()+")", "se release again")
+		return cli.Fail("cannot keep the findings of the settings ("+err.Error()+")", "se push release again")
 	}
 	if open, err = checks.Open(x); err != nil {
 		return stopped(err, "read the open findings")
 	}
 	open = slices.DeleteFunc(open, func(f checks.Finding) bool {
-		own := f.Rule == checks.FailRule && f.Path == "se release" // closes when this release answers
+		own := f.Rule == checks.FailRule && f.Path == "se push" // closes when this push answers
 		return f.Severity == "info" || own
 	})
-	if len(open) > 0 {
-		return cli.Refuse(findingsCause(open), remedies(open)).Log(fmt.Sprintf("findings=%d", len(open)))
-	}
-	if ids := suite.FailedIDs(); len(ids) > 0 {
-		return cli.Refuse(fmt.Sprintf("the release suite failed: %d of %d tests (%s)", len(ids), suite.Selected, brief(ids)),
-			"make them pass on a work branch, se land, then se release")
-	}
 	risks, err := learn.HighRisks(x.Files)
 	if err != nil {
 		return stopped(err, "read the RAID register")
 	}
 	version, kind, note := nextVersion(x.Programs, last, since)
-	items := releaseReport(version, kind, since, suite, settings, risks)
+	items := report(version, kind, branch, since, suite, settings, risks)
+	fmt.Fprintln(t.Out, strings.Join(items, "\n")) // what passes and what does not, also when it stops (S5)
+	if len(open) > 0 {
+		return cli.Refuse(findingsCause(open), remedies(open)).Log(fmt.Sprintf("findings=%d", len(open)))
+	}
+	if ids := suite.FailedIDs(); len(ids) > 0 {
+		return cli.Refuse(fmt.Sprintf("the release suite failed: %d of %d tests (%s)", len(ids), suite.Selected, brief(ids)),
+			"make them pass on a work branch, se push dev, then se push release")
+	}
 	a := testsel.Tell(cli.Result(""), suite)
 	if note != nil {
 		a = a.Warn(note.Cause, note.Remedy)
 	}
-	if !t.Confirm(strings.Join(items, "\n") + "\nTag?") {
-		a.Result = "no tag"
+	if !t.Confirm("Push and tag?") {
+		a.Result = "no push, no tag"
 		return a
 	}
 	name := "v" + version
-	if err := x.Git.Tag(name, "release "+version+"\n\n"+strings.Join(items, "\n")+"\n"); err != nil {
-		return cli.Fail("cannot tag "+name+" ("+git.Line(err)+")", "se release again")
+	p := ".se/releases/" + version + ".toml"
+	if err := x.Files.Write(p, record(version, branch, items), owner); err != nil {
+		return cli.Fail("cannot write "+p+" ("+err.Error()+")", "se push release again")
 	}
-	a.Result = "tagged " + name
+	id, err := x.Git.Commit("release "+version, nil, []string{p})
+	if err != nil {
+		return cli.Fail("cannot commit "+p+" ("+git.Line(err)+")", "se push release again")
+	}
+	if err := x.Git.FastForward(branch, id); err != nil {
+		return cli.Fail("cannot move "+branch+" ("+git.Line(err)+")", "se push release again")
+	}
+	if remote != "" {
+		if err := x.Git.Push(remote, branch); err != nil {
+			return cli.Refuse("no tag: "+branch+" not pushed: "+git.Line(err), "se push release, once the remote takes the push")
+		}
+	}
+	if err := x.Git.Tag(name, "release "+version+"\n\n"+strings.Join(items, "\n")+"\n"); err != nil {
+		return cli.Fail("cannot tag "+name+" ("+git.Line(err)+")", "se push release again")
+	}
+	a.Result = fmt.Sprintf("pushed %s %.6s; tagged %s on %s", branch, id, name, branch)
 	if remote == "" {
-		a.Result += "; not pushed: no remote"
+		a.Result = fmt.Sprintf("tagged %s on %s; not pushed: no remote", name, branch)
 	} else if err := x.Git.Push(remote, name); err != nil {
-		a = a.Warn("tagged "+name+"; not pushed: "+git.Line(err), "fix what the remote names, then git push "+remote+" "+name)
+		a = a.Warn("tagged "+name+"; tag not pushed: "+git.Line(err), "git push "+remote+" "+name)
 	}
 	return a
 }
@@ -151,7 +214,7 @@ func stopped(err error, what string) cli.Answer {
 	if cause, remedy, ok := api.AsRefusal(err); ok {
 		return cli.Refuse(cause, remedy)
 	}
-	return cli.Fail("cannot "+what+" ("+err.Error()+")", "se release again")
+	return cli.Fail("cannot "+what+" ("+err.Error()+")", "se push release again")
 }
 
 // findingsCause names the open findings that stop a release (F16): their count, then each with its cause.
@@ -179,7 +242,7 @@ func remedies(fs []checks.Finding) string {
 			out = append(out, f.Remedy)
 		}
 	}
-	return strings.Join(out, "; ") + "; then se release"
+	return strings.Join(out, "; ") + "; then se push release"
 }
 
 // lastTag gives the newest version tag ("v1.2.3" or "1.2.3") on HEAD's history and the commits since it, newest
@@ -271,18 +334,19 @@ func lastLine(s string) string {
 	return ls[len(ls)-1]
 }
 
-// releaseReport gives the items of the report the person confirms, which the tag keeps as its record (C32): the
-// version, the landings since the last tag, what passed, the languages whose tests did not run (se-007 switched
-// off), the project settings off their defaults, the landings under chat settings and the open high risks.
-func releaseReport(version, kind string, since []sio.Commit, suite testsel.Outcome, settings, risks []string) []string {
-	landings := 0
+// report gives the lines of the report the person confirms, which the record keeps (C32): the version on the
+// release branch with the pushes to dev since the last tag, what passed, the tests run and reused, the languages
+// whose tests did not run (se-007 switched off), the project settings off their defaults, the pushes to dev under
+// chat settings and the open high risks.
+func report(version, kind, branch string, since []sio.Commit, suite testsel.Outcome, settings, risks []string) []string {
+	pushes := 0
 	var chat []string
 	for _, c := range since {
-		n := c.Trailers.Get("SE-Landing")
+		n := c.Trailers.Get("SE-Push-Dev")
 		if n == "" {
 			continue
 		}
-		landings++
+		pushes++
 		var set []string
 		for _, t := range c.Trailers {
 			if t.Key == "SE-Chat-Setting" {
@@ -290,29 +354,49 @@ func releaseReport(version, kind string, since []sio.Commit, suite testsel.Outco
 			}
 		}
 		if len(set) > 0 {
-			chat = append(chat, "landing "+n+": "+strings.Join(set, ", "))
+			chat = append(chat, "push "+n+": "+strings.Join(set, ", "))
 		}
 	}
-	passes := "passes: all checks"
-	switch {
-	case suite.Selected > 0:
-		passes += fmt.Sprintf(", release suite (%d of %d tests)", suite.Passed, suite.Selected)
-	case len(suite.NotRun) == 0:
-		passes += ", release suite (no tests)"
+	plural := "es"
+	if pushes == 1 {
+		plural = ""
 	}
-	items := []string{fmt.Sprintf("%s (%s): %d landings", version, kind, landings), passes}
+	items := []string{fmt.Sprintf("%s (%s) on %s: %d push%s to dev", version, kind, branch, pushes, plural), "passes: all checks"}
+	if suite.Selected > 0 {
+		items = append(items, fmt.Sprintf("tests: %d run, %d reused (passed on the same inputs)", suite.Selected-suite.Reused, suite.Reused))
+	}
+	var only []string
+	for _, id := range suite.FailedIDs() {
+		if slices.Contains(suite.SuiteOnly, id) {
+			only = append(only, id)
+		}
+	}
+	if len(only) > 0 { // the next se retro is an overhaul (F25)
+		items = append(items, "suite-only test failed: "+strings.Join(only, ", ")+"; overhaul due: run se retro")
+	}
 	if len(suite.NotRun) > 0 { // only when the person switched se-007 off
 		items = append(items, "tests not run: "+strings.Join(suite.NotRun, ", "))
 	}
 	items = append(items,
 		"project settings off default: "+orNone(settings, "; "),
 		"chat settings: ignored, checks run again with project settings",
-		fmt.Sprintf("landings under chat settings since the last tag: %d", len(chat)),
+		fmt.Sprintf("pushes to dev under chat settings since the last tag: %d", len(chat)),
 	)
 	if len(chat) > 0 {
 		items[len(items)-1] += " (" + strings.Join(chat, "; ") + ")"
 	}
 	return append(items, "high risks: "+orNone(risks, ", "))
+}
+
+// record is the release record (C41 release/1): the version, the release branch and the lines of the report.
+func record(version, branch string, items []string) []byte {
+	var b strings.Builder
+	fmt.Fprintf(&b, "format = \"release/1\"\nversion = %q\nbranch = %q\nreport = [\n", version, branch)
+	for _, it := range items {
+		fmt.Fprintf(&b, "  %q,\n", it)
+	}
+	b.WriteString("]\n")
+	return []byte(b.String())
 }
 
 func orNone(items []string, sep string) string {

@@ -1,22 +1,22 @@
 {
- "_": "The map of replaced commands (C29, F28): a command that starts with words is the hand-started step id, which the tool replaces; a git subcommand counts after git's own options. With default_branch, the git command is the step only when it writes the default branch (C02: only se land writes it): a push to it, or a commit, merge or move of it. step.<id>.manual sets allow (with a warning) or refuse.",
+ "_": "The map of replaced commands (C29, F28): a command that starts with words is the hand-started step id, which the tool replaces; a git subcommand counts after git's own options. With default_branch, the git command is the step only when it writes the default branch (C02: only se push dev writes it): a push to it, or a commit, merge or move of it. step.<id>.manual sets allow (with a warning) or refuse.",
  "steps": [
   {"words": ["go", "test"], "id": "test", "tool": "se test"},
   {"words": ["pytest"], "id": "test", "tool": "se test"},
   {"words": ["npx", "jest"], "id": "test", "tool": "se test"},
-  {"words": ["git", "push"], "id": "land", "tool": "se land", "default_branch": true},
-  {"words": ["git", "commit"], "id": "land", "tool": "se land", "default_branch": true},
-  {"words": ["git", "merge"], "id": "land", "tool": "se land", "default_branch": true},
-  {"words": ["git", "pull"], "id": "land", "tool": "se land", "default_branch": true},
-  {"words": ["git", "rebase"], "id": "land", "tool": "se land", "default_branch": true},
-  {"words": ["git", "cherry-pick"], "id": "land", "tool": "se land", "default_branch": true},
-  {"words": ["git", "revert"], "id": "land", "tool": "se land", "default_branch": true},
-  {"words": ["git", "am"], "id": "land", "tool": "se land", "default_branch": true},
-  {"words": ["git", "reset"], "id": "land", "tool": "se land", "default_branch": true},
-  {"words": ["git", "branch"], "id": "land", "tool": "se land", "default_branch": true},
-  {"words": ["git", "update-ref"], "id": "land", "tool": "se land", "default_branch": true},
-  {"words": ["git", "checkout"], "id": "land", "tool": "se land", "default_branch": true},
-  {"words": ["git", "switch"], "id": "land", "tool": "se land", "default_branch": true},
-  {"words": ["git", "fetch"], "id": "land", "tool": "se land", "default_branch": true}
+  {"words": ["git", "push"], "id": "push-dev", "tool": "se push dev", "default_branch": true},
+  {"words": ["git", "commit"], "id": "push-dev", "tool": "se push dev", "default_branch": true},
+  {"words": ["git", "merge"], "id": "push-dev", "tool": "se push dev", "default_branch": true},
+  {"words": ["git", "pull"], "id": "push-dev", "tool": "se push dev", "default_branch": true},
+  {"words": ["git", "rebase"], "id": "push-dev", "tool": "se push dev", "default_branch": true},
+  {"words": ["git", "cherry-pick"], "id": "push-dev", "tool": "se push dev", "default_branch": true},
+  {"words": ["git", "revert"], "id": "push-dev", "tool": "se push dev", "default_branch": true},
+  {"words": ["git", "am"], "id": "push-dev", "tool": "se push dev", "default_branch": true},
+  {"words": ["git", "reset"], "id": "push-dev", "tool": "se push dev", "default_branch": true},
+  {"words": ["git", "branch"], "id": "push-dev", "tool": "se push dev", "default_branch": true},
+  {"words": ["git", "update-ref"], "id": "push-dev", "tool": "se push dev", "default_branch": true},
+  {"words": ["git", "checkout"], "id": "push-dev", "tool": "se push dev", "default_branch": true},
+  {"words": ["git", "switch"], "id": "push-dev", "tool": "se push dev", "default_branch": true},
+  {"words": ["git", "fetch"], "id": "push-dev", "tool": "se push dev", "default_branch": true}
  ]
 }

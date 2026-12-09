@@ -76,7 +76,7 @@ func TestNoGlobalState(t *testing.T) {
 					for _, s := range d.Specs {
 						v := s.(*ast.ValueSpec)
 						for i, n := range v.Names {
-							if !fixed(d, v, i) {
+							if n.Name != "_" && !fixed(d, v, i) { // "_" holds nothing: an interface check
 								t.Errorf("%s: package-level variable %s", p, n.Name)
 							}
 						}

@@ -186,8 +186,8 @@ func Guard(x sio.IO, ev sio.Event) cli.Answer {
 	return settings.Tell(a.Report(unguardedLog(x, op, rd.unguarded)...))
 }
 
-// landings gives the steps of the git commands that write the default branch, found as se land finds it (C29 use
-// 10). With no default branch known, none: se land refuses then.
+// landings gives the steps of the git commands that write the default branch (the dev branch), found as se push dev
+// finds it (C29 use 10). With no default branch known, none: se push dev refuses then.
 func landings(g sio.Git, lands []landing) []step {
 	if len(lands) == 0 {
 		return nil
@@ -204,8 +204,7 @@ func landings(g sio.Git, lands []landing) []step {
 			on = l.on
 		}
 		if slices.ContainsFunc(l.names, func(n string) bool { return writesBranch(n, def, on) }) {
-			l.what = strings.Join(l.Words, " ") + " writes " + def + ", the default branch: a hand-started landing that " +
-				l.Tool + " replaces"
+			l.what = "push to dev by hand: " + strings.Join(l.Words, " ") + " writes " + def + ", the default branch"
 			out = append(out, l.step)
 		}
 	}
@@ -871,7 +870,7 @@ func (rd *reading) settings(written, astray []string, trees []tree) *refusal {
 
 // skipsHooks is the refusal of a way to skip the pre-push hook (A8).
 func skipsHooks(how string) *refusal {
-	return &refusal{"A8", how + " skips the landing checks (A8)", "se land"}
+	return &refusal{"A8", how + " skips the push checks (A8)", "se push dev"}
 }
 
 // hooksPath says whether a config key is core.hooksPath (git keys ignore letter case).
