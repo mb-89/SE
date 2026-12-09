@@ -2,6 +2,7 @@ package state
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
@@ -10,6 +11,7 @@ import (
 
 	"se/internal/api"
 	"se/internal/cli"
+	"se/internal/install"
 	sio "se/internal/io"
 	"se/internal/io/harness"
 	"se/internal/learn"
@@ -267,7 +269,16 @@ func show(x sio.IO, schema Schema, chat string) cli.Answer {
 	return in.Tell(a)
 }
 
-// Start is the session start (C25): the mode, the state and the next step (C03), the last handover note (F6), the
+// Docs is where SE's documentation is (F2).
+const Docs = "https://github.com/mb-89/SE"
+
+// Identity is the line that names SE and its documentation, the first line of the session start (C25 use 1, F2).
+const Identity = "SE " + Version + identityTail
+
+// identityTail is the identity line after the version: the session start names the installed release (C01).
+const identityTail = ", a systematic engineering agent. Docs: " + Docs
+
+// Start is the session start (C25): the line that names SE, the mode, the state and the next step (C03), the last handover note (F6), the
 // project settings that differ from their defaults, each with the date and the reason of the commit that set it
 // (C33, F36), and a due retro (E9, F7). In an SE project it logs the SE version and the harness (C06). It names the chat to every later shell
 // call of the agent (C39 caller), so an agent's call is told from the person's. In a foreign project it says the
@@ -281,7 +292,8 @@ func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 		}
 		return cli.Result("mode: foreign project: SE follows the house rules and writes nothing of its own here; se new makes it an SE project")
 	}
-	lines := []string{"mode: SE"}
+	lines, own := machinery(x)
+	lines = append(lines, "SE "+installedVersion(x)+identityTail, "mode: SE")
 	st, err := ReadStatus(x)
 	if st.Model != nil {
 		lines = append(lines, st.Lines()...)
@@ -310,7 +322,8 @@ func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 			lines = append(lines, "retro due: run se retro")
 		}
 	}
-	a := cli.Result(strings.Join(lines, "\n")).Report(append(append(found, in.Found()...), st.Found...)...)
+	found = append(found, osSuite(x)...)
+	a := cli.Result(strings.Join(lines, "\n")).Report(append(append(append(found, in.Found()...), st.Found...), own)...)
 	if err != nil {
 		a = a.Warn("cannot read the state ("+err.Error()+")", "check "+modelPath+", then se state")
 	}
@@ -325,6 +338,52 @@ func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 		a = a.Warn(cause, "start the chat again")
 	}
 	return a
+}
+
+// installedVersion gives the installed SE release (C01), or the version of this build with no installation.
+func installedVersion(x sio.IO) string {
+	if v := install.Installed(x); v != "" {
+		return v
+	}
+	return Version
+}
+
+// machinery checks SE's own machinery (C25 use 3): the installation against its lockfile and the shell door in each
+// harness (C01 installed.verify). It gives the critical lines, said before everything, and the finding se-008 that
+// keeps them, or the closed finding when the check passes.
+func machinery(x sio.IO) ([]string, api.Finding) {
+	causes := install.Verify(x)
+	if len(causes) == 0 {
+		return nil, api.Closed(machineryRule, "installed SE")
+	}
+	var lines []string
+	for _, c := range causes {
+		lines = append(lines, "critical: "+c+"; remedy: RUNME setup repair")
+	}
+	return lines, api.Finding{Rule: machineryRule, Path: "installed SE", Severity: "critical",
+		Cause: strings.Join(causes, "; "), Remedy: "RUNME setup repair"}
+}
+
+// machineryRule is SE's rule of its own machinery not in force (C05 se-008).
+const machineryRule = "se-008"
+
+// osSuite runs the OS door's suite (E7) on an operating system the installed release was not tested on and gives
+// its finding se-009 (C25 use 4, F40); none on a tested one, or when it cannot run. The work goes on either way.
+func osSuite(x sio.IO) []api.Finding {
+	if x.OS == nil {
+		return nil
+	}
+	tested := install.TestedOn()
+	if name, _, err := x.OS.Name(); err != nil || slices.Contains(tested, name) {
+		return nil
+	}
+	args, _ := json.Marshal(map[string][]string{"tested_on": tested})
+	if f, err := api.Call(x, "E7.os_suite", args); err == nil {
+		if f, ok := f.(api.Finding); ok {
+			return []api.Finding{f}
+		}
+	}
+	return nil
 }
 
 // OffDefault lists the project settings that differ from their defaults, each with the date and the reason of the
