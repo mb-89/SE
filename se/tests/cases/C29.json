@@ -334,7 +334,7 @@
  {
   "id": "C29.u9",
   "source": "C29 use 9",
-  "text": "A write outside the repository  ->  allowed when it is in the harness's own folders (Claude Code: `~/.claude/`) or the temp folder; else refused. With no repository, or in a foreign project, the guard allows and logs (C13) (CR-7)",
+  "text": "A write outside the repository  ->  allowed when it is in the harness's own folders (Claude Code: `~/.claude/`) or the temp folder; else refused. In a foreign project every write in the repository is refused (E6); with no repository a write is allowed, and nothing is logged because there is no op log (CR-7)",
   "level": "contract",
   "reqs": [],
   "needs": [
