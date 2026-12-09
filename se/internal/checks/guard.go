@@ -4,6 +4,7 @@ import (
 	"cmp"
 	_ "embed"
 	"encoding/json"
+	"errors"
 	"maps"
 	"path"
 	"slices"
@@ -193,7 +194,13 @@ func Guard(x sio.IO, ev sio.Event) cli.Answer {
 		}
 		a = a.Warn(what, s.Tool)
 	}
-	return settings.Tell(a.Report(unguardedLog(x, op, rd.unguarded)...))
+	rewrite, err := x.Harness.Door(ev) // the chat ID for se in the call (C29 use 1, C39 door)
+	if errors.Is(err, sio.ErrNoRewrite) {
+		return refuse(refusal{"C29", "this harness cannot give the chat ID to a shell call", "run SE's commands through the tools of se mcp"})
+	}
+	a = settings.Tell(a.Report(unguardedLog(x, op, rd.unguarded)...))
+	a.Input = rewrite
+	return a
 }
 
 // landings gives the steps of the git commands that write the default branch (the dev branch), found as se push dev

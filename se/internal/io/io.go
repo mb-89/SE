@@ -15,6 +15,9 @@ import (
 var (
 	ErrNotFound       = errors.New("not found")
 	ErrNotImplemented = errors.New("not implemented")
+	// ErrNoRewrite: the harness dialect cannot rewrite the agent's shell call (C39 door); the agent gets no shell
+	// and runs SE's commands through the tools of `se mcp` (C29).
+	ErrNoRewrite = errors.New("this harness cannot rewrite a shell call")
 )
 
 // Refused is the error of a module that will not do what was asked (an owned path, a program not on the list).
@@ -161,6 +164,9 @@ type Answer struct {
 	Refuse         bool
 	Reason, Remedy string
 	Context        string // findings and warnings passed to the agent
+	// Input is the tool input the harness runs in place of the call's (JSON): the door's rewrite of an agent's shell
+	// call (C29, C39 door). "" keeps the call as it is.
+	Input string
 }
 
 // Caller is who made a CLI call (C39): an agent's shell call names its chat; the person's call has no chat.
@@ -185,9 +191,9 @@ type Harness interface {
 	Export(env map[string]string) (string, error)
 	// Caller gives the chat and who made the CLI call that has the environment env.
 	Caller(env map[string]string) Caller
-	// SetCaller makes every later shell call of the agent of the chat carry the chat, so Caller names it. The
-	// session start calls it with the environment of the hook. A harness that gives no way to do it: nothing.
-	SetCaller(chat string, env map[string]string) error
+	// Door gives the tool input of an agent's shell call (a pre-tool Bash event of a chat), rewritten so that `se`
+	// in it sees the chat (Caller names it), for Answer.Input. ErrNoRewrite: the dialect cannot rewrite a call.
+	Door(ev Event) (input string, err error)
 	// SpawnDepth gives the subagent spawn depth in force under env, with the harness setting that sets it.
 	SpawnDepth(env map[string]string) (depth int, setting string)
 	// Folders gives the folders where the harness keeps its own files under env (Claude Code: its config folder

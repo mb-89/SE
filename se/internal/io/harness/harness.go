@@ -102,39 +102,48 @@ func answer(a sio.Answer) (int, string, string) {
 		}
 		return 2, "", msg + "\n"
 	}
-	if a.Context == "" || a.Event != "pre-tool" && a.Event != "post-tool" {
+	if a.Context == "" && a.Input == "" || a.Event != "pre-tool" && a.Event != "post-tool" {
 		return 0, a.Context, ""
+	}
+	spec := map[string]any{"hookEventName": name(a.Event)}
+	if a.Context != "" {
+		spec["additionalContext"] = a.Context
+	}
+	if a.Input != "" && a.Event == "pre-tool" {
+		spec["updatedInput"] = json.RawMessage(a.Input)
 	}
 	var out strings.Builder
 	enc := json.NewEncoder(&out)
 	enc.SetEscapeHTML(false)
-	_ = enc.Encode(map[string]any{"hookSpecificOutput": map[string]string{
-		"hookEventName": name(a.Event), "additionalContext": a.Context}})
+	_ = enc.Encode(map[string]any{"hookSpecificOutput": spec})
 	return 0, out.String(), ""
 }
 
-// chatVar names the chat of an agent's shell call: SE's SessionStart hook writes it to the file that
-// CLAUDE_ENV_FILE names (SetCaller), and Claude Code sets it in every shell call of the agent (C39).
-const chatVar = "SE_CHAT_ID"
+// chatVar names the chat of an agent's shell call: the door puts `export SE_CHAT=<chat>; ` in front of each shell
+// call of the agent (door), so `se` in it names its chat (C39 caller); a call without it is the person's.
+const chatVar = "SE_CHAT"
 
-// envVar names the file of the variables that Claude Code sets in every shell call of the agent of the session
-// (shell lines; SessionStart hooks have it).
-const envVar = "CLAUDE_ENV_FILE"
-
-// ErrNoEnvFile: the session start has no env file, so no later shell call of the agent names its chat (C39).
-var ErrNoEnvFile = errors.New(envVar + " is not set, so SE counts the agent's shell calls as the person's")
-
-// setCaller appends the line that sets the chat variable to the env file with write. With no chat, nothing; with
-// no env file, ErrNoEnvFile.
-func setCaller(chat string, env map[string]string, write func(path, line string) error) error {
-	switch p := env[envVar]; {
-	case chat == "":
-		return nil
-	case p == "":
-		return ErrNoEnvFile
-	default:
-		return write(p, "export "+chatVar+"="+quote(chat)+"\n")
+// door rewrites the agent's shell call of a pre-tool Bash event: the command with the chat variable set in front,
+// the other fields of the input as they are. No chat, or not a shell call: "" (no rewrite). Copilot's preToolUse
+// hook cannot change a call: ErrNoRewrite.
+func door(ev sio.Event) (string, error) {
+	var in map[string]any
+	if ev.Kind != "pre-tool" || ev.Name != "Bash" || ev.Chat == "" || json.Unmarshal([]byte(ev.Args), &in) != nil {
+		return "", nil
 	}
+	cmd, ok := in["command"].(string)
+	if !ok {
+		return "", nil
+	}
+	if ev.Dialect == "copilot" {
+		return "", sio.ErrNoRewrite
+	}
+	in["command"] = "export " + chatVar + "=" + quote(ev.Chat) + "; " + cmd
+	var out strings.Builder
+	enc := json.NewEncoder(&out)
+	enc.SetEscapeHTML(false)
+	err := enc.Encode(in)
+	return strings.TrimSpace(out.String()), err
 }
 
 // quote gives s as one shell word: as it is when it has only safe characters, else in single quotes.
@@ -227,16 +236,7 @@ func (r Real) folders(at string) []string {
 func (Real) Event(stdin []byte) (sio.Event, error)     { return parse(stdin) }
 func (Real) Answer(a sio.Answer) (int, string, string) { return answer(a) }
 func (Real) Caller(env map[string]string) sio.Caller   { return caller(env) }
-func (Real) SetCaller(chat string, env map[string]string) error {
-	return setCaller(chat, env, func(p, line string) error {
-		f, err := os.OpenFile(p, os.O_WRONLY|os.O_APPEND|os.O_CREATE, 0o600)
-		if err != nil {
-			return err
-		}
-		_, err = f.WriteString(line)
-		return errors.Join(err, f.Close())
-	})
-}
+func (Real) Door(ev sio.Event) (string, error)         { return door(ev) }
 func (Real) SpawnDepth(env map[string]string) (int, string) {
 	return spawnDepth(env)
 }
@@ -329,18 +329,17 @@ func lines(s string) []string {
 
 // Fake is the harness of a test. Recorded holds the recorded events by file name without ".json"
 // ("UserPromptExpansion", "PreToolUse.Bash"). Chats holds the transcript of each chat of the project; Answers every
-// answer SE gave; EnvFiles the env files SE wrote (path to text); Exports the files of Copilot's OpenTelemetry
+// answer SE gave; Exports the files of Copilot's OpenTelemetry
 // export that exist.
 type Fake struct {
 	Recorded map[string][]byte
 	Chats    map[string][]string
 	Answers  []sio.Answer
-	EnvFiles map[string]string
 	Exports  map[string]bool
 }
 
 func NewFake(recorded map[string][]byte) *Fake {
-	return &Fake{Recorded: recorded, Chats: map[string][]string{}, EnvFiles: map[string]string{}, Exports: map[string]bool{}}
+	return &Fake{Recorded: recorded, Chats: map[string][]string{}, Exports: map[string]bool{}}
 }
 
 func (f *Fake) Export(env map[string]string) (string, error) {
@@ -412,13 +411,8 @@ func (f *Fake) Answer(a sio.Answer) (int, string, string) {
 	return answer(a)
 }
 
-func (f *Fake) Caller(env map[string]string) sio.Caller { return caller(env) }
-func (f *Fake) SetCaller(chat string, env map[string]string) error {
-	return setCaller(chat, env, func(p, line string) error {
-		f.EnvFiles[p] += line
-		return nil
-	})
-}
+func (f *Fake) Caller(env map[string]string) sio.Caller        { return caller(env) }
+func (f *Fake) Door(ev sio.Event) (string, error)              { return door(ev) }
 func (f *Fake) SpawnDepth(env map[string]string) (int, string) { return spawnDepth(env) }
 func (f *Fake) Version(chat, _ string) string                  { return version(f.Chats[chat]) }
 func (f *Fake) Folders(env map[string]string) []string         { return folders(env) }

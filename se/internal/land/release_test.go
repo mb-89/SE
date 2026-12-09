@@ -120,7 +120,7 @@ func TestReleaseOpenWarning(t *testing.T) {
 func TestReleaseChecksWithProjectSettings(t *testing.T) {
 	x, tree, g, _ := releaseWorld(t)
 	_ = tree.Seed(".se/sessions/c1.toml", []byte("rule.des-004.on = false\n"))
-	x.Env["SE_CHAT_ID"] = "c1"
+	x.Env["SE_CHAT"] = "c1"
 	commit(t, tree, g, "ch6/contracts.json", "x")
 	_ = tree.Seed("ch6/contracts.json", []byte(noUsers))
 	if _, err := g.Commit("contracts", nil, []string{"ch6/contracts.json"}); err != nil {
@@ -286,7 +286,7 @@ func TestReleaseIgnoresTheChat(t *testing.T) {
 				t.Fatalf("%s: %+v", set, a)
 			}
 		}
-		x.Env["SE_CHAT_ID"] = "c1"
+		x.Env["SE_CHAT"] = "c1"
 		commit(t, tree, g, "x.rb", "feat: x")
 		_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\nrule.des-004.on = false\n"))
 		if _, err := g.Commit("by hand", nil, []string{"se.toml"}); err != nil {
