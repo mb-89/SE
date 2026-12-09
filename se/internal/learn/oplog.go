@@ -183,6 +183,24 @@ func Logged(x sio.IO, p string) (string, error) {
 	return h, err
 }
 
+// Last gives the value of the detail that starts with key ("inputs=") in the newest line of the operation op
+// that worked, or "".
+func Last(x sio.IO, op, key string) (string, error) {
+	lines, err := logLines(x)
+	for i := len(lines) - 1; i >= 0; i-- {
+		fields := strings.Split(lines[i], "\t")
+		if len(fields) < 4 || fields[2] != flat.Replace(op) || fields[3] != "ok" {
+			continue
+		}
+		for _, f := range fields[4:] {
+			if v, ok := strings.CutPrefix(f, key); ok {
+				return v, nil
+			}
+		}
+	}
+	return "", err
+}
+
 // transcriptDetail names the transcript of a chat in the line of its session start (C39: the chats of the project
 // lie next to it).
 const transcriptDetail = "transcript="

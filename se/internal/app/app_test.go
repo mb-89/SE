@@ -367,3 +367,35 @@ func TestRegistry(t *testing.T) {
 		t.Errorf("mcp tools: %s", out)
 	}
 }
+
+// E4 behaviour 2: a step target runs when the names or contents of its inputs changed since its last run, else it
+// answers "up to date". An input folder counts with every file below it.
+func TestStepTarget(t *testing.T) {
+	x, tree := world(t, true)
+	want := func(change func(), word string) {
+		t.Helper()
+		change()
+		if code, out, errs := run(x, "", "6.2"); code != 0 || !strings.Contains(out, word) {
+			t.Fatalf("%d %q %q; want %q", code, out, errs, word)
+		}
+	}
+	want(func() {}, ": run (inputs ch6/contracts.json)")
+	want(func() {}, "up to date")
+	want(func() { _ = tree.Seed("ch6/contracts.json", []byte("{}")) }, ": run")
+	want(func() {}, "up to date")
+	want(func() { _ = tree.Seed("ch6/contracts.json", []byte("{\"x\": 1}")) }, ": run")
+	want(func() {}, "up to date")
+	want(func() { _ = tree.Seed("ch6/designs/E4.json", []byte("{}")) }, "up to date") // 6.2's output, not its input
+	want(func() { _ = tree.Seed("ch6/chapter6.md", []byte("# 6")) }, "up to date")    // 6.3's output: no input of 6.2
+	if code, _, errs := run(x, "", "6.3", "now"); code != 2 || !strings.Contains(errs, "takes no arguments") {
+		t.Fatalf("%d %q", code, errs)
+	}
+	want(func() {}, "up to date")
+	if code, out, _ := run(x, "", "6.3"); code != 0 || !strings.Contains(out, "inputs ch6/designs/") {
+		t.Fatalf("%d %q", code, out)
+	}
+	want(func() { _ = tree.Seed("ch6/designs/sub/E9.json", []byte("{}")) }, "up to date")
+	if code, out, _ := run(x, "", "6.3"); code != 0 || !strings.Contains(out, ": run") {
+		t.Fatalf("a new file in an input folder: %d %q", code, out)
+	}
+}
