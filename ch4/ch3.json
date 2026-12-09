@@ -169,7 +169,7 @@
    ]
   },
   "F25": {
-   "text": "After every third* retro, SE shall run an overhaul that proposes guidance, tools or guardrails to switch off.",
+   "text": "After every third* retro, SE shall run an overhaul that:\n1. runs the benchmark (Q1) against a plain agent\n2. proposes guidance, tools or guardrails to switch off.",
    "kind": "Functional, 6",
    "from": [
     "UC9",
@@ -298,7 +298,7 @@
    ]
   },
   "C6": {
-   "text": "Every test that SE runs during work shall be code that needs neither a person nor a model and reads no wall clock, also for documents, CAD and other outputs. A test that cannot meet this, such as an end-to-end test, a timed test or one with a model, shall be marked suite-only.",
+   "text": "Every test that SE runs during work shall be code that needs neither a person nor a model and reads no wall clock, also for documents, CAD and other outputs. A test that cannot meet this, such as an end-to-end test, a timed test or a judged test (a model judges the result), shall be marked suite-only; it runs in the release suite (F15). A judged test shall be used only where no mechanical test can substitute, and shall say why.",
    "kind": "Constraint, 1",
    "from": [
     "R1"
