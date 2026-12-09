@@ -84,7 +84,7 @@ step. A `file` step that writes a chat file is right only in a case that checks 
 | `stdout_not_contains` | No text is in the output |
 | `files` | `{"path": "text"}`: the file exists and contains the text; `{"path": null}`: the file does not exist |
 | `git_log_contains` | Each text is in `git log --format=%B` |
-| `result` | For `api`: these fields are in the answer |
+| `result` | For `api`: an object -> these fields are in the answer; a list -> the answer is this list, in this order |
 | `error` | For `api`: the error contains this text |
 
 ## Stand-ins (7.2)
