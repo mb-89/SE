@@ -22,13 +22,13 @@ Method: [method8.md](method8.md) (the board is the source). CR-5 to CR-9 ran thr
 
 - Gaps found per wave and the choices the workers made: [wave-notes.md](wave-notes.md). Workers' hand-in notes: [progress.md](progress.md).
 - Prose review (8.5): [prose-review.md](prose-review.md); after it, fix-M (the text `se` shows).
-- CR-9 (the person's answers): fix-N, its review [review-cr9.md](review-cr9.md), and fix-O.
+- CR-9 (the person's answers): fix-N, its review [review-cr9.md](review-cr9.md) (0 critical, 1 error), and fix-O (13:09 UTC). About 0.53 M agent tokens.
 - Lists for the gate: `python3 ch8/gate8.py` (the cases that are not ready, by how they are checked).
 
 ## 8.5 Gate preparation (the author's pass)
 Passes when, each with its evidence:
 - Every step has its inputs and its outputs: above. Ok.
-- Every ready test passes on the default branch: `cd se && go test ./tests/` (188 pass, 3 real-only skip, 0.11 s) and `SE_MODE=real go test ./tests/` (191 pass, 49 s), after fix-M. Ok.
+- Every ready test passes on the default branch: `cd se && go test ./tests/` (188 pass, 3 real-only skip, 0.15 s) and `SE_MODE=real go test ./tests/` (191 pass, 59 s), after fix-O. Ok.
 - Every wave's integration test passed through the real program and the real I/O modules: the five `SE-Wave` commits, each after a real-mode run. Ok.
 - No block-list use outside its module: `ch8/blockscan.sh se`, 0 findings. Ok. No code region that traces to nothing (F31): no tool yet (`tools/trace.py` stops at the options). Open.
 - No open error or critical finding: each error and critical finding of the five reviews was fixed by a fix item (fix-1 to fix-L) or became a change request. The last item, w5-B (8 cases), had no review of its own. Ok, with that note.

@@ -25,7 +25,7 @@ Read this first. The transcripts hold more detail, but you should not need them.
   - Wave state: `git log --grep SE-Wave`. For details, see `ch8/wave-notes.md`. Reviews: `ch8/review-w1.md` to `ch8/review-w5.md`. Prose review: `ch8/prose-review.md`.
   - Change requests CR-5 to CR-8 (`changes/`): decided by the integrator, open to the person's review. CR-9: from the person's answers.
   - After each review: contract gaps into a CR (`ch6/contracts.py`, then `ch7/scaffold.py`; never change an existing contract line's text without restoring its written case), a case writer for the drafts, then fix items, then the wave's own items.
-  - Next: CR-9 (foreign projects, owned paths; the person's answers of 9 Dec) through fix-N and one review, then the gate 8 review of `ch8/chapter8.md`. Backlog for the next session: group SE's code folders (rule of 5).
+  - Next: the gate 8 review of `ch8/chapter8.md` (CR-9 is built and reviewed). Backlog for the next session: group SE's code folders (rule of 5).
 
 ## The chapter 5 result
 The declared winner W is L1 Harness-native with three grafts: steps as build targets with scaffolds (K4.10, K4.11), Microsoft APM as the installer (K1.14), and the harness sandboxes as the first write guard (K5.21, added at Gate 5). Pugh: W 35, L1 26, L2 21, L4 3, L0 0, L3 vetoed. Nine elements then (E1 Installer to E9 Learning); CR-3 added E10 Outside. 17 qualities walked by a fresh agent: 4 addressed, 13 at risk, 0 unaddressed.
