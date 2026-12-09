@@ -128,8 +128,30 @@ func (f *Fake) Append(p, line, by string) error {
 	if err != nil {
 		return err
 	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	q, _ = f.at(q)
 	return f.put(q, append(f.m[q], line+"\n"...))
+}
+
+func (f *Fake) Head(p, first, by string) (string, error) {
+	q, err := f.canWrite(p, by)
+	if err == nil {
+		err = oneLine(p, first)
+	}
+	if err != nil {
+		return "", err
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	q, _ = f.at(q)
+	if _, ok := f.m[q]; !ok {
+		if err := f.put(q, []byte(first+"\n")); err != nil {
+			return "", err
+		}
+	}
+	l, _, _ := strings.Cut(string(f.m[q]), "\n")
+	return l, nil
 }
 
 func (f *Fake) put(q string, data []byte) error {

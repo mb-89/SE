@@ -124,15 +124,16 @@ func last(x sio.IO, p string) (hash string, gap bool, err error) {
 	return "", gap, err
 }
 
-// write appends lines of fields to the log, after the format line when the log is new. A log in a newer major
-// format is not written (C41 use 2).
+// write appends lines of fields to the log; a new log gets the format line first, made in one step with the file
+// (C41). It reads only the log's first line. A log in a newer major format is not written (C41 use 2).
 func write(x sio.IO, add ...[]string) error {
-	switch old, err := logLines(x); {
-	case err != nil:
+	first, err := x.Files.Head(opLogPath, formatLine+opLogFormat, owner)
+	if err != nil {
 		return err
-	case old == nil:
-		if err := x.Files.Append(opLogPath, formatLine+opLogFormat, owner); err != nil {
-			return err
+	}
+	if f, ok := strings.CutPrefix(first, formatLine); ok {
+		if err := api.CheckFormat(strings.TrimSpace(f), opLogFormat); err != nil {
+			return fmt.Errorf("%s: %w", opLogPath, err)
 		}
 	}
 	for _, fields := range add {

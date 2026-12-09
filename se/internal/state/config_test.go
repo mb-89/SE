@@ -115,6 +115,20 @@ func TestStartSaysModeAndState(t *testing.T) {
 	}
 }
 
+// Finding 16 of the wave 3 review (F13, F14): in a foreign project the session start says only the mode: no state,
+// no next step and no warning steer the agent to SE's process, and nothing is written in the repository.
+func TestStartInAForeignProject(t *testing.T) {
+	x, tree, _ := project(t, "work")
+	tree.Delete("se.toml")
+	a := Start(x, schema, sio.Event{Chat: "c1", Dialect: "claude"})
+	if a.Kind != cli.Done || strings.Contains(a.Result, "next") || !strings.HasPrefix(a.Result, "mode: foreign") || len(a.Warnings) > 0 {
+		t.Fatalf("got %+v", a)
+	}
+	if _, err := tree.Read(".se/op.log"); err == nil {
+		t.Fatal("an op log in a foreign project")
+	}
+}
+
 // Finding 1 of the wave 2 review (C39 use 5, CR-5 D5): the session start names the chat to every later shell call
 // of the agent, through the harness's env file, so the agent's `se config set` is refused.
 func TestStartNamesTheChat(t *testing.T) {

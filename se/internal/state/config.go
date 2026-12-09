@@ -234,28 +234,28 @@ func show(x sio.IO, schema Schema, chat string) cli.Answer {
 // Start is the session start (C25): the mode, the state and the next step (C03), the project settings that differ
 // from their defaults, each with the date and the reason of the commit that set it (C33, F36), and a due retro
 // (E9, F7). In an SE project it logs the SE version and the harness (C06). It names the chat to every later shell
-// call of the agent (C39 caller), so an agent's call is told from the person's.
+// call of the agent (C39 caller), so an agent's call is told from the person's. In a foreign project it says only
+// the mode: no state and no next step steer the agent away from the project's own rules (F13, F14).
 func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 	named := x.Harness.SetCaller(ev.Chat, x.Env)
-	mode := Mode(x.Files)
-	lines := []string{"mode: " + mode}
+	if Mode(x.Files) != "SE" {
+		return cli.Result("mode: foreign: SE stays out of this project; follow its own house rules (F13)")
+	}
+	lines := []string{"mode: SE"}
 	st, err := ReadStatus(x)
 	if st.Model != nil {
 		lines = append(lines, st.Lines()...)
 	}
 	in := Read(x, schema, ev.Chat)
-	var found []api.Finding
-	if mode == "SE" {
-		v := x.Harness.Version(ev.Chat, ev.Transcript)
-		if v == "" {
-			v = "unknown"
-		}
-		details := []string{"se_version=" + Version, "harness=" + ev.Dialect, "harness_version=" + v}
-		if ev.Transcript != "" {
-			details = append(details, learn.TranscriptDetail(ev.Transcript))
-		}
-		found, _ = learn.Log(x, "hook", "session start", "ok", append(details, in.Logs()...)...)
+	v := x.Harness.Version(ev.Chat, ev.Transcript)
+	if v == "" {
+		v = "unknown"
 	}
+	details := []string{"se_version=" + Version, "harness=" + ev.Dialect, "harness_version=" + v}
+	if ev.Transcript != "" {
+		details = append(details, learn.TranscriptDetail(ev.Transcript))
+	}
+	found, _ := learn.Log(x, "hook", "session start", "ok", append(details, in.Logs()...)...)
 	project := in.ls[len(in.ls)-1] // a layer that was skipped has no keys
 	if items := changedSettings(x, schema.entries([]layer{project})); len(items) > 0 {
 		lines = append(lines, "project settings changed: "+strings.Join(items, "; "))
