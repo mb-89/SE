@@ -28,7 +28,8 @@ type Context struct {
 }
 
 // StepContext gives the guidance of the step (C15): the notes that carry its tag. The step must be in the process
-// model (C42), which E2 reads; E3 keeps no copy of the step graph.
+// model (C42), which E2 reads; E3 keeps no copy of the step graph. In an SE project the notes go into the load
+// ledger of the caller's chat (the E3 design: where the harness gives no load event, the ledger comes from C15).
 func StepContext(x sio.IO, step string) (Context, error) {
 	model, err := state.Model(x.Files)
 	if err != nil {
@@ -49,10 +50,13 @@ func StepContext(x sio.IO, step string) (Context, error) {
 		return Context{}, err
 	}
 	c := Context{Skills: []string{}, Rules: []string{}, Tools: []string{}}
+	var loaded []entry
 	for _, n := range notes {
 		if !slices.Contains(n.Steps, step) {
 			continue
 		}
+		loaded = append(loaded, entry{step: step, kind: n.Kind, name: n.Name,
+			why: "tagged with step " + step, source: "the installed guidance"})
 		switch n.Kind {
 		case "skill":
 			c.Skills = append(c.Skills, n.Name)
@@ -62,6 +66,11 @@ func StepContext(x sio.IO, step string) (Context, error) {
 			c.Tools = append(c.Tools, n.Name)
 		case "template":
 			c.Template = n.Name
+		}
+	}
+	if state.Mode(x.Files) == "SE" {
+		if err := load(x, step, loaded); err != nil {
+			return c, err
 		}
 	}
 	return c, nil
