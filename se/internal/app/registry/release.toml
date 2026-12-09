@@ -1,0 +1,9 @@
+# A component of SE (E4): the CLI, se --list and the se mcp tools come from these files.
+format = "component/1"
+name = "release"
+kind = "tool"
+group = "E8 Land and release"
+help = "check the whole tree and tag a release"
+inputs = [".se/findings.json", ".se/results/", "docs/raid.md"]
+outputs = [".se/releases/"]
+needs = ["git", "git-cliff"]

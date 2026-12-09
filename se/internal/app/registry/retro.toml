@@ -1,0 +1,9 @@
+# A component of SE (E4): the CLI, se --list and the se mcp tools come from these files.
+format = "component/1"
+name = "retro"
+kind = "tool"
+group = "E9 Learning"
+help = "run a retro over the chats since the last retro"
+inputs = [".se/op.log", "docs/retros/"]
+outputs = ["docs/retros/"]
+needs = []

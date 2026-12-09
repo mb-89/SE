@@ -48,7 +48,7 @@ func TestSubfolder(t *testing.T) {
 
 // Finding 17 of the wave 2 review and finding 18 of the wave 3 review: no global mutable state. No package fills a
 // table in init, and no package has a variable at package level, exported or not, but a sentinel error, a compiled
-// regular expression or replacer, and an embedded file held as a string: main and app build the rest and pass it in.
+// regular expression or replacer, and an embedded file held as a string or an embed.FS: main and app build the rest and pass it in.
 func TestNoGlobalState(t *testing.T) {
 	fset := token.NewFileSet()
 	for _, dir := range []string{"../../internal", "."} {
@@ -89,7 +89,7 @@ func TestNoGlobalState(t *testing.T) {
 }
 
 // fixed says whether the i-th variable of the spec is one that cannot change: a call of errors.New,
-// regexp.MustCompile or strings.NewReplacer, or a string with a //go:embed line.
+// regexp.MustCompile or strings.NewReplacer, or a string or embed.FS with a //go:embed line.
 func fixed(d *ast.GenDecl, v *ast.ValueSpec, i int) bool {
 	if i < len(v.Values) {
 		c, ok := v.Values[i].(*ast.CallExpr)
@@ -103,8 +103,9 @@ func fixed(d *ast.GenDecl, v *ast.ValueSpec, i int) bool {
 		pkg, _ := sel.X.(*ast.Ident)
 		return pkg != nil && map[string]bool{"errors.New": true, "regexp.MustCompile": true, "strings.NewReplacer": true}[pkg.Name+"."+sel.Sel.Name]
 	}
-	id, ok := v.Type.(*ast.Ident)
-	if !ok || id.Name != "string" {
+	id, str := v.Type.(*ast.Ident)
+	sel, _ := v.Type.(*ast.SelectorExpr)
+	if !(str && id.Name == "string") && !(sel != nil && sel.Sel.Name == "FS") {
 		return false
 	}
 	for _, doc := range []*ast.CommentGroup{v.Doc, d.Doc} {

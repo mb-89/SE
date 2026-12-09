@@ -1,0 +1,9 @@
+# A component of SE (E4): the CLI, se --list and the se mcp tools come from these files.
+format = "component/1"
+name = "house-rules"
+kind = "tool"
+group = "E3 Guidance"
+help = "add SE's line to AGENTS.md"
+inputs = ["AGENTS.md"]
+outputs = ["AGENTS.md"]
+needs = []

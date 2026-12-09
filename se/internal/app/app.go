@@ -26,46 +26,39 @@ import (
 
 type command func(x sio.IO, args []string, t cli.Term) cli.Answer
 
-// tool is one command of the registry (C28): what it is for, and the element's function that answers it (nil:
-// not built yet). The CLI, `se --list` and the `se mcp` tools all come from this one table.
-type tool struct {
-	help string
-	run  command
-}
-
-// commands are the commands of the contracts (C28) and the element that answers each.
-func commands() map[string]tool {
-	return map[string]tool{
-		"bench": {"time SE's overhead per use against its limits (Q1)", func(x sio.IO, args []string, _ cli.Term) cli.Answer {
+// commands give the element's function that answers each tool of the installed registry (C28; nil: not built
+// yet). The registry (registry.go) says which tools there are and what each is for: the CLI, `se --list` and the
+// `se mcp` tools come from it.
+func commands() map[string]command {
+	return map[string]command{
+		"bench": func(x sio.IO, args []string, _ cli.Term) cli.Answer {
 			return learn.Bench(x, args, state.Mode(x.Files) == "SE", benchUses())
-		}},
-		"change": {"record a change of the requirements", nil},
-		"mcp":    {"serve these tools over MCP on stdin and stdout", mcp},
-		"raid": {"add or close an entry of the RAID register docs/raid.md", func(x sio.IO, args []string, _ cli.Term) cli.Answer {
+		},
+		"change": nil,
+		"mcp":    mcp,
+		"raid": func(x sio.IO, args []string, _ cli.Term) cli.Answer {
 			return learn.Raid(x, args, state.Mode(x.Files) == "SE")
-		}},
-		"trace":       {"check the trace from requirements to tests", nil},
-		"upgrade":     {"upgrade the installed SE", nil},
-		"version":     {"show the version of SE and of its installed files", nil},
-		"retro":       {"run a retro over the chats since the last retro", func(x sio.IO, _ []string, _ cli.Term) cli.Answer { return learn.Retro(x, install.Found(x.Programs)) }},
-		"step":        {"mark a step done without its tool: se step done <id> --reason <why>", func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.StepCmd(x, args) }},
-		"findings":    {"list the open findings: se findings --open", func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Findings(x, args) }},
-		"new":         {"start a new SE project: se new <name>", func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.New(x, args) }},
-		"state":       {"show the steps done, open and next", func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.State(x, args, checks.Critical(x)) }},
-		"check":       {"check files: se check <path>, --changed or --all", func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Check(x, args) }},
-		"checkpoint":  {"commit a step's output: se checkpoint --step <id>", func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.Checkpoint(x, args) }},
-		"config":      {"show or set settings: se config show|set", func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.Config(x, schema(), args) }},
-		"decide":      {"write a decision record: se decide <title> --option A --option B", func(x sio.IO, args []string, _ cli.Term) cli.Answer { return guidance.Decide(x, args) }},
-		"correct":     {"keep the person's correction: se correct <words>", func(x sio.IO, args []string, _ cli.Term) cli.Answer { return guidance.Correct(x, args) }},
-		"explain":     {"explain what guidance was loaded and why", func(x sio.IO, _ []string, _ cli.Term) cli.Answer { return guidance.Explain(x) }},
-		"house-rules": {"add SE's line to AGENTS.md", func(x sio.IO, _ []string, t cli.Term) cli.Answer { return guidance.HouseRules(x, t) }},
-		"hook":        {"answer a harness hook event on stdin", nil}, // Run answers it in the harness form
-		"install":     {"install SE for the harnesses on this machine", func(x sio.IO, args []string, _ cli.Term) cli.Answer { return install.Install(x, args) }},
-		"land":        {"land the work branch on the default branch", func(x sio.IO, args []string, _ cli.Term) cli.Answer { return land.Land(x, schema(), args) }},
-		"release":     {"check the whole tree and tag a release", func(x sio.IO, args []string, t cli.Term) cli.Answer { return land.Release(x, schema(), args, t) }},
-		"mode":        {"say whether this is an SE project", func(x sio.IO, _ []string, _ cli.Term) cli.Answer { return cli.Result(state.Mode(x.Files)) }},
-		"test":        {"run the tests the changes affect", func(x sio.IO, args []string, _ cli.Term) cli.Answer { return testsel.Test(x, args) }},
-		"--list":      {"list the steps and tools", func(x sio.IO, _ []string, _ cli.Term) cli.Answer { return list(x) }},
+		},
+		"trace":       nil,
+		"upgrade":     nil,
+		"version":     nil,
+		"retro":       func(x sio.IO, _ []string, _ cli.Term) cli.Answer { return learn.Retro(x, install.Found(x.Programs)) },
+		"step":        func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.StepCmd(x, args) },
+		"findings":    func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Findings(x, args) },
+		"new":         func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.New(x, args) },
+		"state":       func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.State(x, args, checks.Critical(x)) },
+		"check":       func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Check(x, args) },
+		"checkpoint":  func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.Checkpoint(x, args) },
+		"config":      func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.Config(x, schema(), args) },
+		"decide":      func(x sio.IO, args []string, _ cli.Term) cli.Answer { return guidance.Decide(x, args) },
+		"correct":     func(x sio.IO, args []string, _ cli.Term) cli.Answer { return guidance.Correct(x, args) },
+		"explain":     func(x sio.IO, _ []string, _ cli.Term) cli.Answer { return guidance.Explain(x) },
+		"house-rules": func(x sio.IO, _ []string, t cli.Term) cli.Answer { return guidance.HouseRules(x, t) },
+		"install":     func(x sio.IO, args []string, _ cli.Term) cli.Answer { return install.Install(x, args) },
+		"land":        func(x sio.IO, args []string, _ cli.Term) cli.Answer { return land.Land(x, schema(), args) },
+		"release":     func(x sio.IO, args []string, t cli.Term) cli.Answer { return land.Release(x, schema(), args, t) },
+		"mode":        func(x sio.IO, _ []string, _ cli.Term) cli.Answer { return cli.Result(state.Mode(x.Files)) },
+		"test":        func(x sio.IO, args []string, _ cli.Term) cli.Answer { return testsel.Test(x, args) },
 	}
 }
 
@@ -143,10 +136,12 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int
 		}
 		return report(y, failed(a, "se "+strings.Join(args[:min(2, len(args))], " "))).Hook(y.Harness, kind, cmd, stdout, stderr)
 	}
-	c, known := commands()[args[0]]
-	if !known {
+	run := commands()[args[0]]
+	if args[0] == "--list" {
+		run = func(x sio.IO, _ []string, _ cli.Term) cli.Answer { return list(x) }
+	} else if !slices.Contains(tools(x), args[0]) {
 		model, _ := state.Model(x.Files) // a model it cannot read has no steps to name
-		names := tools()
+		names := tools(x)
 		for _, s := range model {
 			if s.ID == args[0] {
 				return cli.Stub().Write(cmd, stdout, stderr) // a step target (C42): running a step is not built yet
@@ -156,10 +151,10 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int
 		near := cli.Closest(args[0], names)
 		return cli.Refuse("unknown command "+args[0], "use "+strings.Join(near, " or ")).Write(cmd, stdout, stderr)
 	}
-	if c.run == nil {
+	if run == nil { // a tool not built yet, or a project component with no code in se
 		return cli.Stub().Write(cmd, stdout, stderr)
 	}
-	a := logged(x, c.run(x, args[1:], cli.Term{In: stdin, Out: stdout}), "cli", cmd)
+	a := logged(x, run(x, args[1:], cli.Term{In: stdin, Out: stdout}), "cli", cmd)
 	return report(x, failed(a, "se "+args[0])).Write(cmd, stdout, stderr)
 }
 
@@ -194,20 +189,19 @@ func report(x sio.IO, a cli.Answer) cli.Answer {
 	return a
 }
 
-// tools are the names of the commands, sorted.
-func tools() []string {
-	names := []string{}
-	for n := range commands() {
-		if n != "hook" && n != "--list" {
-			names = append(names, n)
-		}
+// tools are the names of the tools of the registry, sorted.
+func tools(x sio.IO) []string {
+	all, _ := registry(x)
+	names := make([]string, len(all))
+	for i, c := range all {
+		names[i] = c.Name
 	}
-	slices.Sort(names)
 	return names
 }
 
 // list is `se --list` (C28): the steps, generated from the process model (C42; E4 keeps no copy of the step
-// graph), and the tools, one line each.
+// graph), and the tools of the component registry, one line each; a project component is marked. A project
+// manifest SE cannot read is a warning.
 func list(x sio.IO) cli.Answer {
 	model, err := state.Model(x.Files)
 	if cause, remedy, ok := api.AsRefusal(err); ok {
@@ -220,11 +214,19 @@ func list(x sio.IO) cli.Answer {
 		lines = append(lines, "  "+s.ID+"  "+s.Name)
 	}
 	lines = append(lines, "tools:")
-	all := commands()
-	for _, n := range tools() {
-		lines = append(lines, "  "+n+"  "+all[n].help)
+	all, skipped := registry(x)
+	for _, c := range all {
+		mark := ""
+		if c.Project {
+			mark = " (project)"
+		}
+		lines = append(lines, "  "+c.Name+"  "+c.Help+mark)
 	}
-	return cli.Result(strings.Join(lines, "\n"))
+	a := cli.Result(strings.Join(lines, "\n"))
+	for _, s := range skipped {
+		a = a.Warn("component left out: "+s, "make it "+componentFormat+" (C41), or move it away")
+	}
+	return a
 }
 
 // results name the kind of an answer in the op log.

@@ -1,0 +1,9 @@
+# A component of SE (E4): the CLI, se --list and the se mcp tools come from these files.
+format = "component/1"
+name = "land"
+kind = "tool"
+group = "E8 Land and release"
+help = "land the work branch on the default branch"
+inputs = [".se/findings.json", ".se/results/"]
+outputs = []
+needs = ["git"]

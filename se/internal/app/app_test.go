@@ -1,6 +1,9 @@
 package app
 
 import (
+	"io/fs"
+	"path"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -321,5 +324,46 @@ func TestBenchByTheClock(t *testing.T) {
 	code, out, errs := run(x, "", "bench")
 	if code != 0 || !strings.Contains(out, "reference task 2.00 s") {
 		t.Fatalf("%d %q %q", code, out, errs)
+	}
+}
+
+// Finding 15 of the wave 3 review (C28 use 2, E4, C41 component/1): the tools come from the component registry, one
+// manifest each; app only gives each its function. A project's own component is listed next to the installed ones
+// (and is not built in se); a manifest SE cannot read is left out with a warning.
+func TestRegistry(t *testing.T) {
+	x, tree := world(t, true)
+	names, _ := fs.Glob(installedRegistry, "registry/*.toml")
+	cmds := commands()
+	var built []string
+	for _, n := range names {
+		b, _ := installedRegistry.ReadFile(n)
+		c, err := parseComponent(n, b)
+		if err != nil || c.Name+".toml" != path.Base(n) || c.Help == "" || c.Group == "" {
+			t.Errorf("%s: %+v %v", n, c, err)
+		}
+		if _, ok := cmds[c.Name]; !ok {
+			t.Errorf("%s: no entry in commands", c.Name)
+		}
+		built = append(built, c.Name)
+	}
+	for n := range cmds {
+		if !slices.Contains(built, n) {
+			t.Errorf("%s: a command with no manifest", n)
+		}
+	}
+	_ = tree.Seed("registry/iface.toml", []byte("format = \"component/1\"\nname = \"iface\"\nkind = \"tool\"\n"+
+		"group = \"project\"\nhelp = \"list the interfaces\"\ninputs = [\"ch6/contracts.json\"]\noutputs = []\nneeds = []\n"))
+	_ = tree.Seed("registry/bad.toml", []byte("name = \"bad\"\n"))
+	code, out, errs := run(x, "", "--list")
+	if code != 0 || !strings.Contains(out, "  iface  list the interfaces (project)\n") || !strings.Contains(out, "  checkpoint  commit a step's output") ||
+		!strings.Contains(errs, "registry/bad.toml") {
+		t.Fatalf("%d %q %q", code, out, errs)
+	}
+	if code, _, _ := run(x, "", "iface"); code != 3 {
+		t.Errorf("a project component: exit %d", code)
+	}
+	_, out, _ = run(x, `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`, "mcp")
+	if strings.Contains(out, `"iface"`) || !strings.Contains(out, `"checkpoint"`) {
+		t.Errorf("mcp tools: %s", out)
 	}
 }
