@@ -79,6 +79,8 @@ type Git interface {
 	Log(ref string) ([]Commit, error)
 	// Show gives the bytes of a file as committed at ref, or ErrNotFound.
 	Show(ref, path string) ([]byte, error)
+	// Files gives the paths of the files committed at ref (the release tree), sorted.
+	Files(ref string) ([]string, error)
 	// Changed gives the paths where the working tree differs from base, untracked files included.
 	Changed(base string) ([]string, error)
 	// Untracked gives the files of the working tree that Git does not track.
@@ -98,10 +100,17 @@ type Git interface {
 	Merge(ref, message string, trailers Trailers) (id string, conflicts []string, err error)
 	// FastForward moves a branch that is not checked out to id, when id descends from it.
 	FastForward(branch, id string) error
+	// Tags gives the tags of the repository, each with the commit it names.
+	Tags() ([]Tag, error)
+	// Tag makes an annotated tag with the message on HEAD's commit. A tag of that name already there: an error.
+	Tag(name, message string) error
 	// New makes the folder dir of the working folder a new repository with no commit, on the branch that
 	// init.defaultBranch names, else main, and gives its module.
 	New(dir string) (Git, error)
 }
+
+// Tag is a tag and the commit it names (C37).
+type Tag struct{ Name, ID string }
 
 // Result of a program run (C38).
 type Result struct {

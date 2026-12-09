@@ -133,17 +133,28 @@ func gate(x sio.IO, work, main, base string, trailers sio.Trailers, untracked []
 		}
 		return cli.Refuse(refusal(r.Blocking)).Log(details...), ""
 	}
-	tests, err := testsel.For(changed)
-	if err != nil {
-		return cli.Stub, "" // running the selected tests
+	run, err := testsel.Select(x, base, changed, id) // E7 runs the affected tests of the merged tree (C19)
+	switch {
+	case errors.Is(err, sio.ErrNotImplemented):
+		return cli.Stub, ""
+	case err != nil:
+		return cli.Fail("cannot run the tests of the merged tree ("+err.Error()+")", "se land again"), ""
 	}
-	res := testsel.Results{Selected: len(tests)}
-	if len(tests) > 0 {
-		if res, err = testsel.ResultsFor(x.Files, id); err != nil {
+	res := run.Results
+	if res.Selected > 0 {
+		if res, err = testsel.ResultsFor(x.Files, id); err != nil { // C10: the results of the merged tree
 			return cli.Refuse(err.Error(), "se test, then se land"), ""
 		}
 	}
-	return testsel.Warn(cli.Result(line(id, main, r, res)), changed), id
+	if ids := run.FailedIDs(); len(ids) > 0 {
+		return cli.Refuse(fmt.Sprintf("%d of %d selected tests fail on the merged tree (%s)", res.Failed, res.Selected, brief(ids)),
+			"merge "+main+" into "+work+", make the tests pass, commit, then se land").Log(fmt.Sprintf("tests_failed=%d", res.Failed)), ""
+	}
+	a := cli.Result(line(id, main, r, res))
+	for _, n := range run.Notes {
+		a = a.Warn(n.Cause, n.Remedy)
+	}
+	return a, id
 }
 
 // line is the landing line (C18): what the checks found on the merged tree, the tests of the selection and the

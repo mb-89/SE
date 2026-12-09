@@ -30,7 +30,7 @@ type command func(x sio.IO, args []string, t cli.Term) cli.Answer
 func commands() map[string]command {
 	return map[string]command{
 		"bench": nil, "change": nil, "mcp": nil,
-		"raid": nil, "release": nil, "trace": nil, "upgrade": nil,
+		"raid": nil, "trace": nil, "upgrade": nil,
 		"version":     nil,
 		"retro":       func(x sio.IO, _ []string, _ cli.Term) cli.Answer { return learn.Retro(x, install.Found(x.Programs)) },
 		"step":        func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.StepCmd(x, args) },
@@ -47,6 +47,7 @@ func commands() map[string]command {
 		"hook":        nil, // Run answers it in the harness form
 		"install":     func(x sio.IO, args []string, _ cli.Term) cli.Answer { return install.Install(x, args) },
 		"land":        func(x sio.IO, args []string, _ cli.Term) cli.Answer { return land.Land(x, schema(), args) },
+		"release":     func(x sio.IO, args []string, t cli.Term) cli.Answer { return land.Release(x, schema(), args, t) },
 		"mode":        func(x sio.IO, _ []string, _ cli.Term) cli.Answer { return cli.Result(state.Mode(x.Files)) },
 		"test":        func(x sio.IO, args []string, _ cli.Term) cli.Answer { return testsel.Test(x, args) },
 		"--list":      func(x sio.IO, _ []string, _ cli.Term) cli.Answer { return list(x) },

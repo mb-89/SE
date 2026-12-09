@@ -1,0 +1,173 @@
+package testsel
+
+import (
+	"errors"
+	"strings"
+	"testing"
+	"time"
+
+	"se/internal/cli"
+	sio "se/internal/io"
+	"se/internal/io/clock"
+	"se/internal/io/files"
+	"se/internal/io/git"
+	"se/internal/io/programs"
+)
+
+// goList is what `go list -deps -test -json` gives for a module m in /r with the packages a (an internal test),
+// b (an external test that imports c) and c (no test).
+const goList = `{"ImportPath": "testing", "Dir": "/usr/lib/go/src/testing", "Standard": true}
+{"ImportPath": "m/c", "Dir": "/r/c", "GoFiles": ["c.go"]}
+{"ImportPath": "m/a", "Dir": "/r/a", "GoFiles": ["a.go"], "TestGoFiles": ["a_test.go"]}
+{"ImportPath": "m/b", "Dir": "/r/b", "GoFiles": ["b.go"], "XTestGoFiles": ["b_test.go"]}
+{"ImportPath": "m/a [m/a.test]", "Dir": "/r/a", "ForTest": "m/a", "GoFiles": ["a.go", "a_test.go"]}
+{"ImportPath": "m/a.test", "Dir": "/tmp/go-build", "Deps": ["m/a [m/a.test]", "testing"]}
+{"ImportPath": "m/b_test [m/b.test]", "Dir": "/r/b", "ForTest": "m/b", "Deps": ["m/c"]}
+{"ImportPath": "m/b.test", "Dir": "/tmp/go-build", "Deps": ["m/b", "m/b_test [m/b.test]", "m/c", "testing"]}
+`
+
+// goWorld is an SE project with that module committed and the programs fake taught `go list`.
+func goWorld(t *testing.T) (sio.IO, *files.Fake, *programs.Fake, *clock.Fake) {
+	t.Helper()
+	tree := files.NewFake(files.Rules{Owners: files.Default(), Repo: "/r"})
+	for p, s := range map[string]string{
+		"se.toml": "format = \"settings/1\"\n", "go.mod": "module m\n\ngo 1.24\n",
+		"a/a.go": "package a\n", "a/a_test.go": "package a\n\nimport \"testing\"\n\nfunc TestA(t *testing.T) {}\n\nfunc TestA2(t *testing.T) {}\n\nfunc Testhelper(t *testing.T) {}\n",
+		"b/b.go": "package b\n", "b/b_test.go": "package b_test\n\nimport \"testing\"\n\nfunc TestB(t *testing.T) {}\n",
+		"c/c.go": "package c\n",
+	} {
+		if err := tree.Seed(p, []byte(s)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	g := git.NewFake(tree)
+	g.Init("main")
+	if _, err := g.CommitAll("start", false); err != nil {
+		t.Fatal(err)
+	}
+	p := programs.NewFake()
+	p.Teach(programs.Line("go", goListArgs()), sio.Result{Stdout: goList})
+	c := clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC))
+	return sio.IO{Files: tree, Git: g, Programs: p, Clock: c}, tree, p, c
+}
+
+// C19 use 1: a change in c affects b's test (b's test binary builds from c), not a's; the run keeps one result per
+// test with the hash of its inputs (C10).
+func TestGoSelect(t *testing.T) {
+	x, tree, p, c := goWorld(t)
+	p.TeachProgram("go", func(args []string, _ string) sio.Result {
+		if strings.Join(args, " ") != "test -json -count=1 m/b" {
+			return sio.Result{Exit: 2, Stderr: "unexpected: go " + strings.Join(args, " ")}
+		}
+		c.Advance(9 * time.Second)
+		return sio.Result{Exit: 1, Stdout: `{"Action":"run","Package":"m/b","Test":"TestB"}
+{"Action":"fail","Package":"m/b","Test":"TestB/sub"}
+{"Action":"pass","Package":"m/b","Test":"TestB"}
+not an event
+{"Action":"fail","Package":"m/b"}
+`}
+	})
+	_ = tree.Seed("c/c.go", []byte("package c\n\n// C changed.\n"))
+	a := Test(x, nil)
+	if a.Kind != cli.Done || a.Result != "1 selected of 3 (changed: 1 file); 1 passed in 9 s" {
+		t.Fatalf("got %+v", a)
+	}
+	l, _ := x.Git.Log("HEAD")
+	tree2, _ := treeOf(x, []string{"c/c.go"})
+	if !strings.HasPrefix(tree2, l[0].ID+"-") {
+		t.Fatalf("tree %q", tree2)
+	}
+	r, err := ResultsFor(x.Files, tree2)
+	if err != nil || r.Selected != 1 || r.SkippedUnaffected != 2 || len(r.Tests) != 1 || r.Tests[0].ID != "m/b.TestB" ||
+		r.Tests[0].Result != "pass" || len(r.Tests[0].Inputs) != 64 {
+		t.Fatalf("%+v %v", r, err)
+	}
+	// The inputs of a test are the files it builds from: a change to them changes the hash.
+	before := r.Tests[0].Inputs
+	_ = tree.Seed("c/c.go", []byte("package c\n\n// C changed again.\n"))
+	if a := Test(x, nil); a.Kind != cli.Done {
+		t.Fatalf("got %+v", a)
+	}
+	tree3, _ := treeOf(x, []string{"c/c.go"})
+	if r, _ := ResultsFor(x.Files, tree3); tree3 == tree2 || r.Tests[0].Inputs == before {
+		t.Fatalf("same tree or inputs: %s %+v", tree3, r)
+	}
+}
+
+// C19 use 2: --all runs every test; a test that fails is named; a package that does not build fails its tests.
+func TestGoAll(t *testing.T) {
+	x, _, p, _ := goWorld(t)
+	p.Teach("go test -json -count=1 m/a m/b", sio.Result{Exit: 1, Stdout: `{"Action":"pass","Package":"m/a","Test":"TestA"}
+{"Action":"fail","Package":"m/a","Test":"TestA2"}
+{"Action":"fail","Package":"m/a"}
+{"Action":"fail","Package":"m/b"}
+`})
+	a := Test(x, []string{"--all"})
+	if a.Kind != cli.Done || a.Result != "3 tests (all); 1 passed, 2 failed in 0 s" {
+		t.Fatalf("got %+v", a)
+	}
+	if len(a.Warnings) != 1 || a.Warnings[0].Cause != "2 tests failed: m/a.TestA2, m/b.TestB" {
+		t.Fatalf("warnings %+v", a.Warnings)
+	}
+}
+
+// A change to go.mod affects every Go test; no Go change affects none and runs nothing.
+func TestGoModAffectsAll(t *testing.T) {
+	x, _, _, _ := goWorld(t)
+	r, err := goTests(x, selection{changed: []string{"go.mod"}})
+	if !errors.Is(err, sio.ErrNotImplemented) || r.total != 0 { // go test is not taught: it was asked to run
+		t.Fatalf("%+v %v", r, err)
+	}
+	r, err = goTests(x, selection{changed: []string{"README.md"}})
+	if err != nil || r.total != 3 || len(r.tests) != 0 {
+		t.Fatalf("%+v %v", r, err)
+	}
+}
+
+// C19 error 1, and a tool that does not run: the language is named in a warning, none of its tests is affected.
+func TestNotes(t *testing.T) {
+	x, tree, p, _ := goWorld(t)
+	p.Missing("go")
+	_ = tree.Seed("a/a.go", []byte("package a\n\n// A.\n"))
+	_ = tree.Seed("src/lib.rs", []byte("pub fn a() {}\n"))
+	a := Test(x, nil)
+	if a.Kind != cli.Done || a.Result != "0 selected (changed: 2 files)" || len(a.Warnings) != 2 ||
+		a.Warnings[0].Cause != "go tests did not run (go is not installed; run se install --repair)" ||
+		a.Warnings[1].Cause != "no selector for rust: its tests run in the release suite" {
+		t.Fatalf("got %+v", a)
+	}
+	a = Test(x, []string{"--all"})
+	if len(a.Warnings) != 2 || a.Warnings[1].Cause != "no test runner for rust: its tests did not run" {
+		t.Fatalf("got %+v", a)
+	}
+}
+
+// pytest-testmon: the short summary of -rA gives each test; the last line the deselected ones.
+func TestPytest(t *testing.T) {
+	r := pytestRan(`F.
+=================================== FAILURES ===================================
+=========================== short test summary info ============================
+PASSED tests/test_y.py::test_f
+FAILED tests/test_z.py::test_z - assert 0
+SKIPPED [1] tests/test_s.py:3: no db
+1 failed, 1 passed, 1 skipped, 2 deselected in 0.03s
+`)
+	if r.total != 5 || len(r.tests) != 2 || r.tests[0] != (Result{ID: "tests/test_y.py::test_f", Result: "pass"}) ||
+		r.tests[1] != (Result{ID: "tests/test_z.py::test_z", Result: "fail"}) {
+		t.Fatalf("%+v", r)
+	}
+}
+
+// Jest --changedSince: the JSON report gives each test of each file.
+func TestJest(t *testing.T) {
+	x, _, p, _ := goWorld(t)
+	p.Teach("jest --ci --json --passWithNoTests --changedSince=HEAD", sio.Result{Exit: 1, Stdout: `{"numTotalTests": 3,
+ "testResults": [{"name": "/r/src/a.test.js", "assertionResults": [
+  {"fullName": "a adds", "status": "passed"}, {"fullName": "a subtracts", "status": "failed"},
+  {"fullName": "a later", "status": "todo"}]}]}`})
+	r, err := jestTests(x, selection{base: "HEAD"})
+	if err != nil || r.total != 3 || len(r.tests) != 3 || r.tests[1] != (Result{ID: "src/a.test.js::a subtracts", Result: "fail"}) ||
+		r.tests[2].Result != "skip" {
+		t.Fatalf("%+v %v", r, err)
+	}
+}

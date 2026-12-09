@@ -56,13 +56,14 @@ type Fake struct {
 	bares   map[string]*Bare  // url -> bare repository
 	config  map[string]string // git config: init.defaultBranch, branch.<name>.remote
 	heads   map[string]string // remote -> the branch its HEAD names (origin/HEAD)
+	tags    map[string]string // tag name -> the commit it names
 	n       int
 }
 
 // NewFake is a folder that is not yet a repository.
 func NewFake(tree *files.Fake) *Fake {
 	return &Fake{Tree: tree, refs: map[string]string{}, commits: map[string]*commit{}, remotes: map[string]string{},
-		bares: map[string]*Bare{}, config: map[string]string{}, heads: map[string]string{}}
+		bares: map[string]*Bare{}, config: map[string]string{}, heads: map[string]string{}, tags: map[string]string{}}
 }
 
 // SetConfig sets a git config key of the repository.
@@ -104,6 +105,9 @@ func (f *Fake) resolve(ref string) (string, error) {
 		ref = f.head
 	}
 	if id, ok := f.refs[ref]; ok {
+		return id, nil
+	}
+	if id, ok := f.tags[ref]; ok {
 		return id, nil
 	}
 	if _, ok := f.commits[ref]; ok {
@@ -271,6 +275,38 @@ func (f *Fake) Show(ref, p string) ([]byte, error) {
 		return nil, sio.ErrNotFound
 	}
 	return append([]byte(nil), b...), nil
+}
+
+func (f *Fake) Files(ref string) ([]string, error) {
+	id, err := f.resolve(ref)
+	if err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(slices.Sorted(maps.Keys(f.treeOf(id))), files.IsLocal), nil
+}
+
+func (f *Fake) Tags() ([]sio.Tag, error) {
+	if !f.repo {
+		return nil, ErrNoRepo
+	}
+	var out []sio.Tag
+	for _, n := range slices.Sorted(maps.Keys(f.tags)) {
+		out = append(out, sio.Tag{Name: n, ID: f.tags[n]})
+	}
+	return out, nil
+}
+
+// Tag keeps the tag's commit; the fake keeps no message.
+func (f *Fake) Tag(name, _ string) error {
+	id, err := f.resolve("HEAD")
+	if err != nil {
+		return err
+	}
+	if _, ok := f.tags[name]; ok {
+		return fmt.Errorf("fatal: tag '%s' already exists", name)
+	}
+	f.tags[name] = id
+	return nil
 }
 
 func (f *Fake) Changed(base string) ([]string, error) {

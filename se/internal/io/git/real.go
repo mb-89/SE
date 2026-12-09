@@ -219,6 +219,40 @@ func (r Real) Changed(base string) ([]string, error) {
 	return slices.Compact(out), nil
 }
 
+func (r Real) Files(ref string) ([]string, error) {
+	out, err := r.git("", "ls-tree", "-r", "--name-only", "--full-tree", ref)
+	if err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(lines(out), files.IsLocal), nil
+}
+
+// Tags: an annotated tag names the commit it points to (%(*objectname)), a lightweight one its own object.
+func (r Real) Tags() ([]sio.Tag, error) {
+	out, err := r.git("", "for-each-ref", "refs/tags", "--format=%(refname:short)%09%(*objectname)%09%(objectname)")
+	if err != nil {
+		return nil, err
+	}
+	var tags []sio.Tag
+	for _, l := range lines(out) {
+		f := strings.Split(l, "\t")
+		if len(f) != 3 {
+			continue
+		}
+		id := f[1]
+		if id == "" {
+			id = f[2]
+		}
+		tags = append(tags, sio.Tag{Name: f[0], ID: id})
+	}
+	return tags, nil
+}
+
+func (r Real) Tag(name, message string) error {
+	_, err := r.git(message, "tag", "-a", "-F", "-", name)
+	return err
+}
+
 func (r Real) Untracked() ([]string, error) {
 	u, err := r.git("", append([]string{"ls-files", "--others", "--exclude-standard"}, all...)...)
 	return lines(u), err

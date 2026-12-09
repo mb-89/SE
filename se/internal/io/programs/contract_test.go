@@ -75,7 +75,7 @@ func TestReal(t *testing.T) {
 
 func TestFakeNotTaught(t *testing.T) {
 	_, err := NewFake().Run("go", []string{"build"}, "")
-	if err == nil || err.Error() != "not taught: go build" {
+	if err == nil || err.Error() != "not taught: go build" || !errors.Is(err, sio.ErrNotImplemented) {
 		t.Fatalf("got %v", err)
 	}
 }

@@ -128,5 +128,12 @@ func (f *Fake) Run(name string, args []string, stdin string) (sio.Result, error)
 	if p, ok := f.programs[name]; ok {
 		return p(args, stdin), nil
 	}
-	return sio.Result{}, fmt.Errorf("not taught: %s", line)
+	return sio.Result{}, notTaught(line)
 }
+
+// notTaught is the answer to a command nobody taught: the fake world does not have it, so it is "not implemented"
+// there (sio.ErrNotImplemented); a case that needs the real program runs in real mode.
+type notTaught string
+
+func (n notTaught) Error() string { return "not taught: " + string(n) }
+func (n notTaught) Unwrap() error { return sio.ErrNotImplemented }

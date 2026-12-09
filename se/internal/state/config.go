@@ -277,6 +277,14 @@ func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 	return a
 }
 
+// OffDefault lists the project settings that differ from their defaults, each with the date and the reason of the
+// commit that set it (C32, Q9: a release reads the project layer and the defaults only), with the findings of the
+// read for the caller to report.
+func OffDefault(x sio.IO, schema Schema) ([]string, []api.Finding) {
+	in := Read(x, schema, "")
+	return changedSettings(x, schema.entries(in.ls)), in.Found()
+}
+
 // changedSettings gives each entry with the date and the reason of the commit that set it (C37 log), or with its
 // default when no commit of se config set it.
 func changedSettings(x sio.IO, es []entry) []string {

@@ -321,3 +321,36 @@
 - Next worker: E3's committed files (`.se/corrections.toml`, AGENTS.md, docs/decisions/) are in no step's owned
   paths, so `se checkpoint` refuses them ("owner is E3 Guidance"), though C07 says the step's checkpoint commits a
   decision. No contract says who commits them: change request for C02 or C07.
+
+## w3-C17, w3-C19, w3-C32 (E6 check forms; E7 test selection; E8 release)
+- Built: `se check --changed` (files changed since the newest `SE-Step` commit, else the first commit), `se check --all`
+  (`checks.Tree`: HEAD's files and the changes since), `--release` (chat "": project settings and defaults, Q9); a path
+  is made relative with `Files.Rel`, outside -> refused. `checks.Paths` checks many files (prose answers
+  `ErrNotImplemented` when Vale runs: reading Vale is still not built). E7 (`testsel`): one adapter per language behind
+  the programs module: Go (`go list -deps -test -json=...`, test binary deps, `go/parser` counts `TestXxx`, `go test
+  -json -count=1`, per test a hash of the files it builds from), pytest-testmon (`--testmon -q -rA`, node ids) and Jest
+  (`--ci --json --passWithNoTests --changedSince=<base>`). `Select` / `All` keep `.se/results/<tree>.json` (results/1
+  with `tests: [{id, result, inputs}]`); `se test`'s tree is HEAD's id, plus `-<hash>` of the changes. `se land` asks
+  E7 to run the affected tests of the merged tree, reads them back with `ResultsFor` (wave 1 finding 11) and refuses a
+  failed test (E8.b3 green in real mode). `se release` (`land.Release`): mode, no uncommitted change, last version tag
+  on HEAD's history, E6 checks the whole tree with project settings, E7 runs the release suite, any open warning or
+  worse -> "no tag: N open findings: ..." (F16), then the default branch, then the report and `Tag? [y/N]`; yes makes
+  an annotated tag `v<version>` with the report as record and pushes it to the remote. Version: `git-cliff
+  --bumped-version` when it runs, else Conventional Commits types since the last tag (warning); first release 0.1.0.
+- I/O change (change request C37): `Git.Files(ref)`, `Git.Tags()`, `Git.Tag(name, message)` with fake, real and suite
+  cases. C38 fake: a command nobody taught still says "not taught: <cmd>" and now wraps `sio.ErrNotImplemented`, so an
+  element meeting it answers "not implemented" (memory world has no `go`).
+- Counts: memory 145/0/23 -> 155/1/12; real 145/0/23 -> 158/1/9. Memory skips C19.u1, C19.u2 and E8.b3 (the memory
+  runner teaches no `go`; change request: teach it or mark them real-only). No case that passed before fails.
+- Case defects: UC7.v1 (wave 5, now fails) writes `rule.doc-003 = "off"` (no such key; C04 has `rule.doc-003.on =
+  false`), no format line, committed by hand: se-002 error and se-004 warning stop the release before the report.
+  Change: `format = "settings/1"`, `rule.doc-003.on = false`, commit with `SE-Setting`/`SE-Reason` trailers. E8.b9
+  runs `se land` as the person, so the chat setting is not in force and the landing is refused; it passes because the
+  release (on the work branch) still names des-004. It needs `"by": "agent"` on the land step (checked by hand: then
+  the landing goes through and the release on main refuses with des-004).
+- Gaps (not changed): the release's own chat with the release agent (CR-1), the record in `.se/releases/` and the
+  changelog are not built; high risks: no `docs/raid.md` -> none, a register -> not implemented (C09 reader). R4 says
+  the release suite runs a language with no selector; SE has no runner for it (Rust: no cargo adapter), so the release
+  warns. F15's reuse of a passing result for the same inputs and F27's error finding for a failed test are not built
+  (no rule id; `se test` warns). testmon and Jest keep their own selection key: no input hash. `.testmondata` and
+  `.pytest_cache` are not C41 local paths. Go: one module at the root; embed and cgo files are not in the hash.

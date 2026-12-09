@@ -12,15 +12,27 @@ import (
 const (
 	resultsDir    = ".se/results/"
 	resultsFormat = "results/1"
+	owner         = "E7 Test selection"
 )
+
+// Result is the result of one test (C10): its id, "pass", "fail" or "skip", and the hash of its inputs where the
+// selector gives one (Go: the files of the packages the test builds from). A test tool that keeps its own selection
+// key (pytest-testmon, Jest) gives none (A9).
+type Result struct {
+	ID     string `json:"id"`
+	Result string `json:"result"`
+	Inputs string `json:"inputs,omitempty"`
+}
 
 // Results are the test results of one tree (C10): a result is valid only for the tree it ran on.
 type Results struct {
-	Format            string `json:"format"`
-	Passed            int    `json:"passed"`
-	Failed            int    `json:"failed"`
-	Selected          int    `json:"selected"`
-	SkippedUnaffected int    `json:"skipped_unaffected"`
+	Format            string   `json:"format"`
+	Tree              string   `json:"tree,omitempty"`
+	Passed            int      `json:"passed"`
+	Failed            int      `json:"failed"`
+	Selected          int      `json:"selected"`
+	SkippedUnaffected int      `json:"skipped_unaffected"`
+	Tests             []Result `json:"tests,omitempty"`
 }
 
 // ResultsFor gives the results of the tree, kept in `.se/results/<tree>.json` (C41 results/1). A newer major is
@@ -44,6 +56,20 @@ func ResultsFor(f sio.Files, tree string) (Results, error) {
 		}
 	}
 	return r, nil
+}
+
+// keepResults writes the results of their tree to `.se/results/<tree>.json` (C10, C41), only in an SE project
+// (C13).
+func keepResults(x sio.IO, r Results) error {
+	if state.Mode(x.Files) != "SE" {
+		return nil
+	}
+	r.Format = resultsFormat
+	b, err := json.MarshalIndent(r, "", " ")
+	if err != nil {
+		return err
+	}
+	return x.Files.Write(resultsDir+r.Tree+".json", append(b, '\n'), owner)
 }
 
 // ResultsCall is the call E7.results_for {tree} (C10).
