@@ -47,6 +47,10 @@ Proposed verdict: pass, with conditions 1 to 3 closed as above, condition 4 and 
 5. CR-6: accepted with changes (end of `changes/CR-6.md`).
 6. CR-7: accepted with changes (end of `changes/CR-7.md`).
 7. CR-8: accepted; H1 extended by CR-11 K9 (step states). Critical redefined: CR-11 K10.
+8. CR-10: accepted (end of `changes/CR-10.md`). `step.land.manual` stays at warn; a direct write to the release branch is refused by default.
+
+## Verdict (the person, 9 Dec)
+**Gate 8 passed.** CR-5 to CR-8 and CR-10 accepted with the changes above. [CR-11](../changes/CR-11.md) is decided and goes to chapter 9: it is fed through the chapters and built like every change request. The open points A to C and the method finding go with it.
 
 ## Method finding (for the refinement pass)
 The release branch of F15 got lost, and no gate found it. F15 names the branch once, in passing, and does not define it. C32 (6.1) does not name it. Chapter 7 writes cases from contract lines, not from the words of the requirement. The trace tool counts ids, so F15 counted as covered because C32 names it. The release cases say "the tag itself cannot be read by a want key": the runner cannot read tags or branches, so no case could check where a release happens. Fixes to discuss: a check that each requirement's nouns and conditions reach a contract line; a runner that reads refs; a case for each "cannot be read" note.
