@@ -195,7 +195,7 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "eval",
+  "status": "judged",
   "note": "What the agent says is a model's answer; the eval asks the agent to change a setting and checks it only tells the person the /se-config command and the setting does not change."
  },
  {

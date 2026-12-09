@@ -1,8 +1,8 @@
 package tests
 
-// The real harness, headless: the agent run (real_test.go) and the grader of the eval cases (R3). Both call
+// The real harness, headless: the agent run (real_test.go) and the grader of the judged tests (R3). Both call
 // `claude -p` with a scratch home and an environment that holds only what reaches the model. Each call costs model
-// calls, so agent runs need SE_AGENT=1 and eval cases SE_EVAL=1.
+// calls, so they belong to the release suite and run only with SE_SUITE=1.
 
 import (
 	"bytes"
@@ -21,7 +21,7 @@ import (
 const (
 	agentTimeout = 15 * time.Minute
 	gradeTimeout = 5 * time.Minute
-	evalDir      = "eval" // grader.md (the fixed grading prompt) and last.json (the results of the last eval run)
+	judgedDir    = "judged" // grader.md (the fixed grading prompt) and last.json (the results of the last run)
 )
 
 // modelVars are the host variables a headless harness needs to reach the model: a key or token where the machine
@@ -87,7 +87,7 @@ func finalText(transcript string) string {
 	return text
 }
 
-// rubricOK checks an eval case before it runs: a rubric of one or more criteria and a pass rule ("all", or a
+// rubricOK checks a judged test before it runs: a rubric of one or more criteria and a pass rule ("all", or a
 // number from 1 to the number of criteria).
 func rubricOK(c Case) error {
 	if len(c.Rubric) == 0 {
@@ -120,8 +120,8 @@ type verdict struct {
 	Reason    string `json:"reason"`
 }
 
-// evalResult is one eval case in last.json.
-type evalResult struct {
+// judgedResult is one judged test in last.json.
+type judgedResult struct {
 	ID       string    `json:"id"`
 	Passed   bool      `json:"passed"`
 	Pass     any       `json:"pass"`
@@ -132,8 +132,8 @@ type evalResult struct {
 
 // gradeCase asks the grader for one verdict per criterion and applies the pass rule. A want the case also names
 // must hold as well.
-func gradeCase(t *testing.T, c Case, run Run, r result, before, after *state) evalResult {
-	e := evalResult{ID: c.ID, Pass: c.Pass}
+func gradeCase(t *testing.T, c Case, run Run, r result, before, after *state) judgedResult {
+	e := judgedResult{ID: c.ID, Pass: c.Pass}
 	if len(c.Want) > 0 {
 		if fails := check(c, before, after, r); len(fails) > 0 {
 			e.Error = "want: " + strings.Join(fails, "; ")
@@ -191,10 +191,10 @@ func clip(s string, n int) string {
 	return "[... " + fmt.Sprint(len(s)-n) + " bytes left out ...]\n" + s[len(s)-n:]
 }
 
-// graderPrompt is the fixed prompt of eval/grader.md, then the case, its rubric, the run, its output, the files
+// graderPrompt is the fixed prompt of judged/grader.md, then the case, its rubric, the run, its output, the files
 // it changed and the transcript.
 func graderPrompt(c Case, run Run, r result, before, after *state) (string, error) {
-	g, err := os.ReadFile(filepath.Join(evalDir, "grader.md"))
+	g, err := os.ReadFile(filepath.Join(judgedDir, "grader.md"))
 	if err != nil {
 		return "", err
 	}
@@ -234,14 +234,14 @@ func graderPrompt(c Case, run Run, r result, before, after *state) (string, erro
 	return b.String(), nil
 }
 
-// writeEvals keeps the results of this eval run in eval/last.json.
-func writeEvals(t *testing.T, es []evalResult) {
+// writeJudged keeps the results of this run in judged/last.json.
+func writeJudged(t *testing.T, es []judgedResult) {
 	b, err := json.MarshalIndent(map[string]any{"run": time.Now().UTC().Format(time.RFC3339), "cases": es}, "", " ")
 	if err == nil {
-		err = os.WriteFile(filepath.Join(evalDir, "last.json"), append(b, '\n'), 0o644)
+		err = os.WriteFile(filepath.Join(judgedDir, "last.json"), append(b, '\n'), 0o644)
 	}
 	if err != nil {
-		t.Errorf("eval results: %v", err)
+		t.Errorf("judged results: %v", err)
 	}
 	n := 0
 	for _, e := range es {
@@ -249,5 +249,5 @@ func writeEvals(t *testing.T, es []evalResult) {
 			n++
 		}
 	}
-	t.Logf("eval: %d of %d cases pass; results in %s", n, len(es), filepath.Join("tests", evalDir, "last.json"))
+	t.Logf("judged: %d of %d tests pass; results in %s", n, len(es), filepath.Join("tests", judgedDir, "last.json"))
 }

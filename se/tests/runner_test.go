@@ -6,8 +6,9 @@
 //	SE_RED=1 go test ./tests/           every ready case must fail, and only with "not implemented" (7.4)
 //	SE_WRONG=1 go test ./tests/         each passing case is checked once more against a wrong answer: its want
 //	                                    must fail (7.4 step 3); a want that still holds is "want cannot fail"
-//	SE_AGENT=1 SE_MODE=real ...         also runs the agent cases (claude -p, headless; costs model calls)
-//	SE_EVAL=1 go test ./tests/          also runs the eval cases; a grader (claude -p) judges each against its rubric
+//	SE_SUITE=1 go test ./tests/         the release suite too: the judged tests (a grader, claude -p, judges each
+//	                                    against its rubric) and, with SE_MODE=real, the agent runs (claude -p,
+//	                                    headless); they cost model calls. Without it they are skipped and counted
 //	SE_CASES=C04,E2 go test ./tests/    only these case files
 //	SE_WAVE=1 go test ./tests/          only the cases of waves up to 1 (7.3)
 //
@@ -45,14 +46,14 @@ type Case struct {
 	Setup  []map[string]any `json:"setup"`
 	Run    json.RawMessage  `json:"run"`
 	Want   map[string]any   `json:"want"`
-	Status string           `json:"status"` // ready or eval
+	Status string           `json:"status"` // ready or judged
 	Note   string           `json:"note"`
 	// Todo: the case is not written yet (what the old note said); the runner skips it and lists it
 	Todo string `json:"todo"`
 	// Serves: the units the case serves (story row, verification sentence, contract line, design behaviour)
 	Serves []string `json:"serves"`
 	Claims []string `json:"claims"`
-	// Rubric and Pass: an eval case's criteria (one sentence each) and its pass rule ("all" or a number)
+	// Rubric and Pass: a judged test's criteria (one sentence each) and its pass rule ("all" or a number)
 	Rubric []string `json:"rubric"`
 	Pass   any      `json:"pass"`
 	// RealOnly: the case needs what only the real world has (the real go program); in memory it is skipped
@@ -71,7 +72,7 @@ type Run struct {
 	Event  json.RawMessage `json:"event"`
 	Call   string          `json:"call"`
 	Args   json.RawMessage `json:"args"`
-	// Agent: a prompt for the real harness, run headless (claude -p) in the case folder; real mode and SE_AGENT=1
+	// Agent: a prompt for the real harness, run headless (claude -p) in the case folder; real mode and SE_SUITE=1
 	Agent    string   `json:"agent"`
 	MaxTurns int      `json:"max_turns"`
 	Allow    []string `json:"allow"` // the tools the agent may use without asking (--allowedTools); none by default
@@ -213,7 +214,7 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
-// load reads the cases to run: status ready or eval. Any other status is an error (R2: no case needs a person).
+// load reads the cases to run: status ready or judged. Any other status is an error (R2: no case needs a person).
 func load(t *testing.T) []Case {
 	names, err := disk.List("cases")
 	if err != nil {
@@ -243,8 +244,8 @@ func load(t *testing.T) []Case {
 			t.Fatalf("%s: %v", n, err)
 		}
 		for _, c := range cs {
-			if c.Status != "ready" && c.Status != "eval" {
-				t.Errorf("%s: status %q: a case is ready or eval", c.ID, c.Status)
+			if c.Status != "ready" && c.Status != "judged" {
+				t.Errorf("%s: status %q: a case is ready or judged", c.ID, c.Status)
 				continue
 			}
 			if maxWave >= 0 && (c.Wave == nil || *c.Wave > maxWave) {
@@ -259,11 +260,11 @@ func load(t *testing.T) []Case {
 
 // tally keeps the lists the run reports.
 type tally struct {
-	passed, notYet, realOnly, todo, agentSkip, evalSkip, right, early, defaultExit []string
-	failed, cannotFail                                                             []string
-	wrongNA                                                                        int
-	wrong                                                                          map[string]string
-	evals                                                                          []evalResult
+	passed, notYet, realOnly, todo, suite, right, early, defaultExit []string
+	failed, cannotFail                                               []string
+	wrongNA                                                          int
+	wrong                                                            map[string]string
+	judged                                                           []judgedResult
 }
 
 func (l *tally) add(list *[]string, id string) { *list = append(*list, id) }
@@ -271,8 +272,7 @@ func (l *tally) add(list *[]string, id string) { *list = append(*list, id) }
 func TestCases(t *testing.T) {
 	red := os.Getenv("SE_RED") != ""
 	wrongMode := os.Getenv("SE_WRONG") != ""
-	agentOn := os.Getenv("SE_AGENT") == "1"
-	evalOn := os.Getenv("SE_EVAL") == "1"
+	suiteOn := os.Getenv("SE_SUITE") == "1" // the release suite: judged tests and agent runs
 	mode := "memory"
 	if realMode {
 		mode = "real"
@@ -291,23 +291,23 @@ func TestCases(t *testing.T) {
 			case c.Todo != "":
 				l.add(&l.todo, c.ID)
 				t.Skip("todo: " + c.Todo)
-			case c.Status == "eval" && (!evalOn || red):
-				l.add(&l.evalSkip, c.ID)
-				t.Skip("eval case: set SE_EVAL=1")
+			case c.Status == "judged" && (!suiteOn || red):
+				l.add(&l.suite, c.ID)
+				t.Skip("judged test, release suite: set SE_SUITE=1")
 			case c.RealOnly && !realMode:
 				l.add(&l.realOnly, c.ID)
 				t.Skip("real-only")
 			case run.hasAgent() && !realMode:
 				l.add(&l.realOnly, c.ID)
 				t.Skip("agent run: real mode only")
-			case run.hasAgent() && !agentOn:
-				l.add(&l.agentSkip, c.ID)
-				t.Skip("agent run: set SE_AGENT=1 (it costs model calls)")
+			case run.hasAgent() && !suiteOn:
+				l.add(&l.suite, c.ID)
+				t.Skip("agent run, release suite: set SE_SUITE=1 (it costs model calls)")
 			}
-			if c.Status == "eval" {
+			if c.Status == "judged" {
 				if err := rubricOK(c); err != nil {
 					l.add(&l.failed, c.ID)
-					t.Fatalf("eval case: %v", err)
+					t.Fatalf("judged test: %v", err)
 				}
 			}
 			var w world
@@ -333,12 +333,12 @@ func TestCases(t *testing.T) {
 			before := w.state()
 			r := w.run(t, &c, run)
 			after := w.state()
-			if c.Status == "eval" {
+			if c.Status == "judged" {
 				e := gradeCase(t, c, run, r, before, after)
-				l.evals = append(l.evals, e)
+				l.judged = append(l.judged, e)
 				if !e.Passed {
 					l.add(&l.failed, c.ID)
-					t.Errorf("eval %s: %d of %d criteria pass, rule %v; %s", c.ID, e.Count, len(c.Rubric), c.Pass, e.Error)
+					t.Errorf("judged %s: %d of %d criteria pass, rule %v; %s", c.ID, e.Count, len(c.Rubric), c.Pass, e.Error)
 				} else {
 					l.add(&l.passed, c.ID)
 				}
@@ -374,16 +374,16 @@ func TestCases(t *testing.T) {
 			}
 		})
 	}
-	report(t, mode, len(cases), l, red, wrongMode, evalOn)
+	report(t, mode, len(cases), l, red, wrongMode, suiteOn)
 }
 
-func report(t *testing.T, mode string, n int, l *tally, red, wrongMode, evalOn bool) {
+func report(t *testing.T, mode string, n int, l *tally, red, wrongMode, suiteOn bool) {
 	ids := make([]string, 0, len(l.wrong))
 	for id, why := range l.wrong {
 		ids = append(ids, id+" ("+why+")")
 	}
 	sort.Strings(ids)
-	t.Logf("%s mode: %d cases (ready and eval)", mode, n)
+	t.Logf("%s mode: %d cases (ready and judged)", mode, n)
 	if red {
 		t.Logf("red for the right reason: %d", len(l.right))
 		t.Logf("red for the wrong reason: %d %v", len(l.wrong), ids)
@@ -396,15 +396,14 @@ func report(t *testing.T, mode string, n int, l *tally, red, wrongMode, evalOn b
 	}
 	t.Logf("skipped, todo (not written yet): %d %v", len(l.todo), l.todo)
 	t.Logf("skipped, real-mode only: %d %v", len(l.realOnly), l.realOnly)
-	t.Logf("skipped, agent runs (SE_AGENT=1): %d %v", len(l.agentSkip), l.agentSkip)
-	t.Logf("skipped, eval cases (SE_EVAL=1): %d %v", len(l.evalSkip), l.evalSkip)
+	t.Logf("skipped, release suite (SE_SUITE=1: judged tests, agent runs): %d %v", len(l.suite), l.suite)
 	t.Logf("ran with the default exit 0 (no exit in want): %d", len(l.defaultExit))
 	if wrongMode {
 		t.Logf("want cannot fail: %d %v", len(l.cannotFail), l.cannotFail)
 		t.Logf("wrong exit not checked (an api case with no exit in want): %d", l.wrongNA)
 	}
-	if evalOn {
-		writeEvals(t, l.evals)
+	if suiteOn {
+		writeJudged(t, l.judged)
 	}
 }
 
@@ -771,7 +770,7 @@ func check(c Case, before, after *state, r result) []string {
 			fails = append(fails, "unknown want key "+k)
 		}
 	}
-	if len(c.Want) == 0 && c.Status != "eval" {
+	if len(c.Want) == 0 && c.Status != "judged" {
 		fails = append(fails, "no want")
 	}
 	sort.Strings(fails)

@@ -17,7 +17,7 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "eval",
+  "status": "judged",
   "note": "The house rules come from reading the code and the history (a model's work); the eval checks AGENTS.md names a rule the fixture's code shows, and that the person is asked to confirm."
  },
  {

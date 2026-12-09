@@ -4,6 +4,14 @@ Chapter 7 writes these tests before the build, from the outside: story rows, ver
 lines, design behaviours. Each test is a case in a table in `cases/`: one file per contract (`C04.json`), element
 (`E2.json`) and use case (`UC5.json`). The Go runner (`go test ./tests/`) runs them. No case needs a person.
 
+## Two tiers
+
+- **Work tests**: every ready case that needs no model, no clock and no real harness. `go test ./tests/` runs them;
+  they run at every change.
+- **Release suite**: every suite-only case: the judged tests (a model judges the result against a rubric) and the
+  agent runs (the real harness, headless). `SE_SUITE=1` runs them with the work tests. Without it they are skipped
+  and counted, never passed.
+
 ## Runs
 
 | Command | Runs |
@@ -12,13 +20,12 @@ lines, design behaviours. Each test is a case in a table in `cases/`: one file p
 | `SE_MODE=real go test ./tests/` | Real: builds `se`, runs each case in a new temp folder with real git and the spawned binary. |
 | `SE_RED=1` | Red mode (7.4): every case must fail, and only with "not implemented" (exit 3, or `ErrNotImplemented`). |
 | `SE_WRONG=1` | Can fail (7.4 step 3): each passing case is checked twice more, (a) with the wrong exit code (0 becomes 2, any other becomes 0) and (b) as if SE did nothing (the state before the run, no output, the same exit code). Its want must fail both. A want that still holds is the finding "want cannot fail". |
-| `SE_AGENT=1 SE_MODE=real` | Also runs the agent cases (`claude -p`, headless). They cost model calls. |
-| `SE_EVAL=1` | Also runs the eval cases and grades them (below). They cost model calls. |
+| `SE_SUITE=1` | Also runs the release suite: the judged tests, graded (below), and, in real mode, the agent runs (`claude -p`, headless). They cost model calls. |
 | `SE_CASES=C04,E2` | Only these case files. |
 | `SE_WAVE=1` | Only the cases of waves up to 1 (7.3). |
 
 Add `-v` to see the counts and the lists. At the end the runner reports: pass, fail, not built yet, and each kind
-of skip by name (todo, real-mode only, agent runs, eval cases), so a skip is never silent.
+of skip by name (todo, real-mode only, release suite), so a skip is never silent.
 
 ## A case
 
@@ -34,10 +41,10 @@ of skip by name (todo, real-mode only, agent runs, eval cases), so a skip is nev
 | `kind` | `cli` (`se ...`), `prompt` (a typed slash command), `hook` (a harness event), `api` (a call between elements), `agent` (the real harness, headless) |
 | `wave` | Set in 7.3 |
 | `setup`, `run`, `want` | Below |
-| `status` | `ready` (the runner runs it) or `eval` (a model grades it). Nothing else. |
+| `status` | `ready` (the runner runs it) or `judged` (a judged test: a model grades it; release suite). Nothing else. |
 | `todo` | The case is not written yet; the text says what is missing. The runner skips it and lists it. It does not count in the matrix or the claim check. |
 | `real_only` | `true`: the case needs what only the real world has (such as the real `go` program). In memory it is skipped and listed. |
-| `rubric`, `pass` | Eval cases only (below) |
+| `rubric`, `pass` | Judged tests only (below) |
 | `note` | Optional. What the case assumes. |
 
 ### Units (`serves`)
@@ -93,7 +100,7 @@ and the system's basic programs. Of the host's variables it gets only those that
 (`ANTHROPIC_API_KEY`, `CLAUDE_CODE_OAUTH_TOKEN`, `ANTHROPIC_BASE_URL`, the proxy and its certificates).
 
 stdout is the final answer; the whole transcript is kept for `transcript_contains` and for the grader. Agent runs
-need real mode and `SE_AGENT=1`; otherwise they are skipped and listed. `SE_CLAUDE` names the program, if `claude`
+belong to the release suite: they need real mode and `SE_SUITE=1`; otherwise they are skipped and listed. `SE_CLAUDE` names the program, if `claude`
 on `PATH` is not the one.
 
 A scratch home has no login. The harness reaches the model through `ANTHROPIC_API_KEY` or
@@ -128,26 +135,26 @@ The work tree leaves out `.git` (and, in real mode, `.fakebin`, the runner's own
 Where the words of a case name a place (a branch, a tag, a remote, a file), the want checks that place, and
 `unchanged` checks that nothing else changed.
 
-## Eval cases
+## Judged tests
 
-An eval case is for a result only judgment can read. It has `setup` and `run` as any case, and:
+A judged test (status `judged`) is for a result only judgment can read. It has `setup` and `run` as any case, and:
 
 - `rubric`: a list of criteria, one sentence each
 - `pass`: `"all"`, or the number of criteria that must pass
 - `want`: optional; if present it must hold too
 
-With `SE_EVAL=1` the runner runs the case, then the grader (`claude -p`, the fixed prompt in `eval/grader.md`) reads
+With `SE_SUITE=1` the runner runs the case, then the grader (`claude -p`, the fixed prompt in `judged/grader.md`) reads
 the run, its output, the changed files and the transcript, and answers one verdict (pass or fail) and one reason per
-criterion. The case passes by its `pass` rule. The results go to `eval/last.json`. Without `SE_EVAL=1` eval cases are
-skipped and counted.
+criterion. The case passes by its `pass` rule. The results go to `judged/last.json`. Without `SE_SUITE=1` judged tests
+are skipped and counted.
 
 ## Tools (in `ch7/`)
 
 | Tool | Checks |
 |---|---|
-| `python3 ch7/lint.py` | The form of every case: `serves`, status, remedy on every refusal, rubric and pass on every eval case, known want keys, no variable that no contract names. Counts the cases that rely on the exit default. |
-| `python3 ch7/claims.py` | Every unit and the cases that serve it (`ch7/claims.md`). A unit with no ready or eval case is a gap. |
-| `python3 ch7/matrix.py` | The verification matrix. Counts only ready and eval cases; lists the rest as gaps. |
+| `python3 ch7/lint.py` | The form of every case: `serves`, status, remedy on every refusal, rubric and pass on every judged test, known want keys, no variable that no contract names. Counts the cases that rely on the exit default. |
+| `python3 ch7/claims.py` | Every unit and the cases that serve it (`ch7/claims.md`). A unit with no ready or judged case is a gap. |
+| `python3 ch7/matrix.py` | The verification matrix. Counts only ready and judged cases; lists the rest as gaps. |
 | `python3 ch7/waves.py` | The waves (`--check` checks them without writing). |
 
 Each exits 1 when it finds an error or a gap.
@@ -163,4 +170,4 @@ Each exits 1 when it finds an error or a gap.
   programs fake the same: every call answers exit 0 and is recorded in `.fake/<name>.log`.
 - `tests/events/`: hook events recorded from the real harnesses in wave 0. A hook's input is the recorded event of
   that kind with the case's fields over it.
-- `cases/_smoke.json`: two cases that check the runner itself (an agent run, an eval run). They serve no unit.
+- `cases/_smoke.json`: two cases that check the runner itself (an agent run, a judged test). They serve no unit.

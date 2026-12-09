@@ -1,9 +1,9 @@
 """7.2 Case lint (tool): checks the form of every case in se/tests/cases.
 Errors:
   - a case has no "serves", or an empty one (but in a file whose name starts with "_": runner smoke tests)
-  - a status other than ready and eval (no case needs a person, R2)
+  - a status other than ready and judged (no case needs a person, R2)
   - a case that wants exit 2 (a refusal) and no "remedy" (Q5, C43)
-  - an eval case with no "rubric" or no "pass" ("all", or a number from 1 to the number of criteria)
+  - a judged test with no "rubric" or no "pass" ("all", or a number from 1 to the number of criteria)
   - a want key the runner does not know
   - a case sets SE_CALLER, or a variable that no contract names (ch6/contracts.json), in an env step
 Counted, not errors: the ready cli, prompt and hook cases with no "exit" in want (they rely on the runner's
@@ -33,20 +33,20 @@ for f, x in cases():
         err(cid, 'no serves')
     elif not x['serves'] and not f.startswith('_'):
         err(cid, 'serves nothing')
-    if st not in ('ready', 'eval'):
-        err(cid, 'a status other than ready and eval', st)
+    if st not in ('ready', 'judged'):
+        err(cid, 'a status other than ready and judged', st)
     if x.get('todo'):
         todo.append(cid)
     elif st == 'ready' and x.get('kind') in ('cli', 'prompt', 'hook') and 'exit' not in want:
         default_exit.append(cid)
     if want.get('exit') == 2 and 'remedy' not in want:
         err(cid, 'exit 2 (a refusal) with no remedy')
-    if st == 'eval':
+    if st == 'judged':
         rubric, rule = x.get('rubric') or [], x.get('pass')
         if not rubric:
-            err(cid, 'eval case with no rubric')
+            err(cid, 'judged test with no rubric')
         if not (rule == 'all' or (isinstance(rule, int) and 1 <= rule <= max(len(rubric), 1))):
-            err(cid, 'eval case with no pass rule ("all" or a number of criteria)', repr(rule))
+            err(cid, 'judged test with no pass rule ("all" or a number of criteria)', repr(rule))
     for k in want:
         if k not in WANT_KEYS:
             err(cid, 'a want key the runner does not know', k)

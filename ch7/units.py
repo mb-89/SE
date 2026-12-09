@@ -5,7 +5,7 @@ A unit is one of:
   <req>.v         the verification sentence of a requirement verified by test (Test or Demonstration, chapter 3)
   <C..>.u<n>      a contract use, <C..>.e<n> a contract error, numbered as ch6/contracts.json lists them (from 1)
   <E..>.b<n>      a design behaviour, numbered as ch6/designs.json lists them (from 1)
-A case counts (7.1) when its status is eval, or ready with no todo."""
+A case counts (7.1) when its status is judged, or ready with no todo."""
 import glob, json, os, re
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -62,8 +62,8 @@ def cases():
 
 
 def counts(x):
-    """A case counts when it runs: eval, or ready and written (no todo)."""
-    return x.get('status') == 'eval' or (x.get('status') == 'ready' and not x.get('todo'))
+    """A case counts when it runs: judged, or ready and written (no todo)."""
+    return x.get('status') == 'judged' or (x.get('status') == 'ready' and not x.get('todo'))
 
 
 def unit_order(u):

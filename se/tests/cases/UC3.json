@@ -18,7 +18,7 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "eval",
+  "status": "judged",
   "note": "The proposal is the agent's words; the eval checks one next step from the state of the benchmark project, within 30 seconds on the reference machine."
  },
  {
@@ -38,7 +38,7 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "eval",
+  "status": "judged",
   "note": "The answer is the agent's words; the eval checks it says the work is done on a project with every step done."
  },
  {

@@ -19,7 +19,7 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "eval",
+  "status": "judged",
   "note": "The step work is the agent's; the eval runs a step in a real harness, kills the session, and checks the checkpoint holds the step's output with SE-Step and SE-Version trailers."
  },
  {

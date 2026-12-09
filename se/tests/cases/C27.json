@@ -41,7 +41,7 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "eval",
+  "status": "judged",
   "note": "The agent must see a correction in the person's words; the eval checks \"no, never do X\" is kept in .se/corrections.toml and applies in the next session."
  },
  {
@@ -63,7 +63,7 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "eval",
+  "status": "judged",
   "note": "The agent decides what is missing and how to ask. The eval gives a step with a missing input and checks lettered options, a proposed answer, and each prefilled field with its source; then that an answer, a letter, or go each lets the work go on."
  },
  {
@@ -85,7 +85,7 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "eval",
+  "status": "judged",
   "note": "The agent offers the depth and follows it. The eval checks the agent offers the three depths (bless the whole, review the proposals, check every field) and then asks only at the depth the person picked."
  },
  {

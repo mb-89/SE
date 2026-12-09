@@ -18,7 +18,7 @@
   "setup": [],
   "run": null,
   "want": {},
-  "status": "eval",
+  "status": "judged",
   "note": "The agent must see that the idea belongs to an earlier chapter; the eval checks a change request file in docs/changes/, the answer names it and its chapter, and the current step goes on."
  },
  {

@@ -1,7 +1,7 @@
 package tests
 
 // Real mode (SE_MODE=real): the same tables against the spawned `se` binary, a temp folder and real git. Each
-// wave runs it once as its integration test. This file and eval_test.go (the grader and the agent's harness) are
+// wave runs it once as its integration test. This file and judged_test.go (the grader and the agent's harness) are
 // the only test files that touch the disk, spawn programs or run git outside the I/O modules.
 
 import (
