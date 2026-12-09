@@ -429,7 +429,7 @@ func TestGuardUnread(t *testing.T) {
 		} {
 			f := Guard
 			if ev.Kind == "post-tool" {
-				f = After
+				f = func(x sio.IO, ev sio.Event) cli.Answer { return After(x, ev, nil) }
 			}
 			before, _ := tree.Read(".se/op.log")
 			a := f(x, ev)
