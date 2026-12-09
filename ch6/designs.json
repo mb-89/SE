@@ -127,7 +127,7 @@
     "release in a chat with overrides -> the release ignores them and runs the checks again",
     "a project setting changed -> committed; listed at each session start",
     "an idea for an earlier chapter -> change request kept; the current step goes on; the next-step proposal offers to feed it forward",
-    "a clear -> handover written and checkpointed (F5)",
+    "a compaction or a clear -> handover written and checkpointed (F5; CR-13)",
     "`se new <name>` -> a repository with `se.toml`, `.gitignore` (C41) and a first checkpoint (F4)",
     "`se` cannot run in a hook -> the call passes with a critical notice; a push to dev or to release refuses until SE runs (C25)",
     "a stored file in a newer format -> refused with the remedy (C41)",

@@ -8,9 +8,9 @@ lines, design behaviours. Each test is a case in a table in `cases/`: one file p
 
 - **Work tests**: every ready case that needs no model, no clock and no real harness. `go test ./tests/` runs them;
   they run at every change.
-- **Release suite**: every suite-only case: the judged tests (a model judges the result against a rubric) and the
-  agent runs (the real harness, headless). `SE_SUITE=1` runs them with the work tests. Without it they are skipped
-  and counted, never passed.
+- **Release suite**: every suite-only case: the judged tests (a model judges the result against a rubric), the
+  agent runs (the real harness, headless) and the timed tests (`"suite": true`, below). `SE_SUITE=1` runs them with
+  the work tests. Without it they are skipped and counted, never passed.
 
 ## Runs
 
@@ -20,7 +20,7 @@ lines, design behaviours. Each test is a case in a table in `cases/`: one file p
 | `SE_MODE=real go test ./tests/` | Real: builds `se`, runs each case in a new temp folder with real git and the spawned binary. |
 | `SE_RED=1` | Red mode (7.4): every case must fail, and only with "not implemented" (exit 3, or `ErrNotImplemented`). |
 | `SE_WRONG=1` | Can fail (7.4 step 3): each passing case is checked twice more, (a) with the wrong exit code (0 becomes 2, any other becomes 0) and (b) as if SE did nothing (the state before the run, no output, the same exit code). Its want must fail both. A want that still holds is the finding "want cannot fail". A want whose words ask that SE says and changes nothing (`"unchanged": true` and only `exit` and `_not_contains` keys: a guardrail that does not fire in a foreign project) skips (b). |
-| `SE_SUITE=1` | Also runs the release suite: the judged tests, graded (below), and, in real mode, the agent runs (`claude -p`, headless). They cost model calls. |
+| `SE_SUITE=1` | Also runs the release suite: the judged tests, graded (below), the timed tests (`"suite": true`), and, in real mode, the agent runs (`claude -p`, headless). They cost model calls and wall time. |
 | `SE_CASES=C04,E2` | Only these case files. |
 | `SE_WAVE=1` | Only the cases of waves up to 1 (7.3). |
 
@@ -44,6 +44,7 @@ of skip by name (todo, real-mode only, memory only, release suite), so a skip is
 | `status` | `ready` (the runner runs it) or `judged` (a judged test: a model grades it; release suite). Nothing else. |
 | `todo` | The case is not written yet; the text says what is missing. The runner skips it and lists it. It does not count in the matrix or the claim check. |
 | `real_only` | `true`: the case needs what only the real world has (such as the real `go` program). In memory it is skipped and listed. |
+| `suite` | `true`: a suite-only case that is not an agent run, such as a timed test (C6: a work test reads no wall clock). It runs only with `SE_SUITE=1` (in memory or real mode, as `real_only` says); otherwise it is skipped and listed with the release suite. Requirement Q cases with a time budget use it with the want `within`. |
 | `rubric`, `pass` | Judged tests only (below) |
 | `note` | Optional. What the case assumes. |
 
@@ -73,7 +74,7 @@ Each step is an object with one key. They run in order in a new empty folder.
 | `{"transcript": {"chat": "c1", "lines": ["{...}"]}}` | Writes the chat's Claude Code transcript where the product finds it (in real mode under the scratch home) |
 | `{"home_file": {"path": ".claude/settings.json", "text": "..."}}` | Writes a file in the scratch home (what an installer leaves there). Real mode only. |
 | `{"fake": "claude"}` | Puts the harness stand-in on `PATH`; it records each call in `.fake/<name>.log` |
-| `{"os": "windows"}`, `{"os": {"name": "linux", "fail": ["install vale"]}}` | The operating system the OS door's fake plays, and the package operations it fails (C44 fake). Memory only: in real mode a case that names another operating system, or a failure, is skipped and listed |
+| `{"os": "windows"}`, `{"os": {"name": "linux", "fail": ["install vale"], "installed": {"vale": "3.9"}, "manager": "none"}}` | The operating system the OS door's fake plays, the package operations it fails, the packages already on the machine with their versions, and `"manager": "none"` for a machine with no package manager (C44 fake). Memory only: in real mode a case that names another operating system, or a failure, is skipped and listed |
 | `{"releases": {"se": ["7.1.0", "7.2.0"]}}` | The SE releases and package versions the fake source offers (C22 fake). Memory only |
 | `{"sh": "command"}` | Any other setup command. In memory only these have a fake: `git checkout [-b] <branch>`, `mkdir -p <dir>`, `git init --bare <path>`, `git remote add <name> <url>`, a `pre-receive` hook that refuses, joined by `&&`. Any other makes the case real-mode only. |
 
@@ -93,6 +94,7 @@ setup put there.
 | `api` | `{"call": "E2.setting", "args": {...}}`, made as the agent unless `"by": "person"` |
 | `agent` | `{"agent": "<prompt>", "max_turns": 10, "allow": ["Write", "Bash(se:*)"]}` (below) |
 | more than one | `{"steps": [run, run, ...]}`: the output wants apply to the last step, the place wants to the end state |
+| an edit between steps | `{"file": {"path": "a.md", "text": "..."}}` inside `steps`: the agent or the person changes a file between two commands. `{install}` is the installed SE (C01; in real mode `$HOME/.se`), `{home}` the scratch home (in memory kept for the harness fake) |
 
 ### Agent runs
 
@@ -116,6 +118,8 @@ A `cli`, `prompt` or `hook` case with no `exit` must exit 0. A refusal states `"
 | Key | Must be true |
 |---|---|
 | `exit` | The exit code |
+| `within` | Seconds: the run (all its steps) ends within this wall time. Only in a suite-only case (`"suite": true`, or an agent run) |
+| `stdout_starts` | The output starts with this text (after blank lines): what a run says first |
 | `stdout_contains`, `stderr_contains` | Each text is in the output |
 | `stdout_not_contains`, `stderr_not_contains` | No text is in the output |
 | `remedy` | The text follows `remedy:` in the refusal (stderr, or stdout for a dialect's deny answer) |

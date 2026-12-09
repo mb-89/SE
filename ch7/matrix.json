@@ -106,7 +106,9 @@
     "Inspection": "the suite marks its suite-only tests",
     "Test": "a suite-only test never runs during work"
    },
-   "tests": [],
+   "tests": [
+    "C6.v"
+   ],
    "todo": [
     "C40.u2",
     "E10.b7",
@@ -127,7 +129,10 @@
    "gaps": [],
    "needs_test": true,
    "tests": [
-    "C18.u1"
+    "C18.u1",
+    "C7.v",
+    "C7.vb",
+    "C7.vc"
    ],
    "todo": [
     "E8.b4"
@@ -180,7 +185,9 @@
    "contracts": [],
    "gaps": [],
    "needs_test": true,
-   "tests": [],
+   "tests": [
+    "C9.v"
+   ],
    "todo": [
     "E10.b1",
     "E10.b2",
@@ -209,6 +216,7 @@
    "gaps": [],
    "needs_test": true,
    "tests": [
+    "F40.vb",
     "S1.r2",
     "S1.r2b",
     "UC1.f1",
@@ -257,6 +265,9 @@
    "gaps": [],
    "needs_test": true,
    "tests": [
+    "F3.vb",
+    "F3.vc",
+    "F3.vd",
     "S1.r3",
     "S1.r3b",
     "S1.r3c",
@@ -313,6 +324,8 @@
     "E2.a1",
     "E2.b13",
     "E2.b6",
+    "F5.vb",
+    "F5.vc",
     "S2.r5",
     "S2.r5b"
    ],
@@ -338,6 +351,8 @@
     "C25.u1",
     "E2.b1",
     "E2.b3",
+    "F6.vb",
+    "F6.vc",
     "S3.r1"
    ],
    "todo": []
@@ -367,6 +382,9 @@
     "C42.e2",
     "E2.b2",
     "E9.b6",
+    "F7.vb",
+    "F7.vc",
+    "F7.vd",
     "S3.2.r5",
     "S3.r2",
     "S3.r2b",
@@ -404,12 +422,15 @@
     "C27.u2",
     "C27.u3",
     "C27.u4",
+    "F8.vb",
+    "F8.vc",
     "S2.r2b",
     "S2.r3",
     "S3.r3",
     "S3.r3b",
     "S3.r4",
     "S3.r4b",
+    "S7.r3b",
     "UC6.f1"
    ],
    "todo": []
@@ -463,6 +484,12 @@
     "C29.a1",
     "C29.u6",
     "C43.u4",
+    "F10.v",
+    "F10.vb",
+    "F10.vc",
+    "F10.vd",
+    "F10.ve",
+    "F10.vf",
     "S2.r3b"
    ],
    "todo": [
@@ -495,6 +522,7 @@
     "C39.u1",
     "E2.b7",
     "E6.b10",
+    "F11.vb",
     "S3.1.r1",
     "S3.1.r1b",
     "S3.1.r1c",
@@ -537,6 +565,7 @@
     "E2.b9",
     "E6.b5",
     "E6.b6",
+    "F12.vb",
     "S3.1.r4",
     "S3.1.r4b",
     "S3.1.r4c"
@@ -611,6 +640,12 @@
    "needs_test": true,
    "tests": [
     "C32.e2",
+    "F15.v",
+    "F15.vb",
+    "F15.vc",
+    "F15.vd",
+    "F15.ve",
+    "F15.vf",
     "S5.r1",
     "S5.r3"
    ],
@@ -638,6 +673,7 @@
     "C32.e2",
     "E8.b8",
     "E8.b9",
+    "F16.vb",
     "S5.r1b",
     "S5.r1c",
     "S5.r2",
@@ -663,6 +699,8 @@
    "gaps": [],
    "needs_test": true,
    "tests": [
+    "F17.vb",
+    "F40.vb",
     "S6.r1",
     "S6.r1b",
     "S6.r1c",
@@ -711,6 +749,7 @@
    "needs_test": true,
    "tests": [
     "C24.u3",
+    "F19.v",
     "S3.r3c"
    ],
    "todo": []
@@ -729,6 +768,7 @@
    "gaps": [],
    "needs_test": true,
    "tests": [
+    "F21.vb",
     "S7.r1",
     "S7.r1b"
    ],
@@ -757,6 +797,10 @@
     "C31.u1",
     "E9.b2",
     "E9.b6",
+    "F22.vb",
+    "F22.vc",
+    "F22.vd",
+    "F22.ve",
     "S7.r2",
     "S7.r2b",
     "UC9.f1"
@@ -820,6 +864,7 @@
    "gaps": [],
    "needs_test": true,
    "tests": [
+    "F25.vb",
     "S7.r4"
    ],
    "todo": [
@@ -847,6 +892,9 @@
     "E6.b8",
     "E8.b2",
     "E8.b5",
+    "F26.vb",
+    "F26.vc",
+    "F26.vd",
     "S2.r3c",
     "S2.r3d"
    ],
@@ -869,7 +917,11 @@
    ],
    "gaps": [],
    "needs_test": true,
-   "tests": [],
+   "tests": [
+    "F27.v",
+    "F27.vb",
+    "F27.vc"
+   ],
    "todo": [
     "E7.a3"
    ]
@@ -895,6 +947,7 @@
     "C29.u10",
     "C29.u5",
     "E6.b9",
+    "F28.vb",
     "S3.r5",
     "S7.r3b"
    ],
@@ -920,7 +973,11 @@
     "C19.u1",
     "C29.u5",
     "E6.b9",
-    "E7.b1"
+    "E7.b1",
+    "F29.v",
+    "F29.vb",
+    "F29.vc",
+    "F29.vd"
    ],
    "todo": [
     "C19.u3"
@@ -941,7 +998,10 @@
    ],
    "gaps": [],
    "needs_test": true,
-   "tests": [],
+   "tests": [
+    "F30.v",
+    "F30.vb"
+   ],
    "todo": [
     "E7.a4"
    ]
@@ -962,6 +1022,9 @@
    "gaps": [],
    "needs_test": true,
    "tests": [
+    "F31.vb",
+    "F31.vc",
+    "F31.vd",
     "S2.r3e"
    ],
    "todo": [
@@ -982,7 +1045,10 @@
    "contracts": [],
    "gaps": [],
    "needs_test": true,
-   "tests": [],
+   "tests": [
+    "F32.v",
+    "F32.vb"
+   ],
    "todo": [
     "E6.b7"
    ]
@@ -1002,6 +1068,8 @@
    "needs_test": true,
    "tests": [
     "E4.b3",
+    "F33.v",
+    "F33.vb",
     "UC5.f1"
    ],
    "todo": []
@@ -1021,7 +1089,9 @@
    "needs_test": true,
    "tests": [
     "C28.u2",
-    "E4.b1"
+    "E4.b1",
+    "F34.v",
+    "F34.vb"
    ],
    "todo": [
     "C16.u1"
@@ -1046,7 +1116,11 @@
     "C04.e5",
     "C04.u1",
     "C04.u2",
-    "C04.u3"
+    "C04.u3",
+    "F35.v",
+    "F35.vb",
+    "F35.vc",
+    "F35.vd"
    ],
    "todo": []
   },
@@ -1135,7 +1209,10 @@
    ],
    "gaps": [],
    "needs_test": true,
-   "tests": [],
+   "tests": [
+    "F38.v",
+    "F38.vb"
+   ],
    "todo": [
     "E10.b8",
     "E6.b13"
@@ -1157,7 +1234,10 @@
    ],
    "gaps": [],
    "needs_test": true,
-   "tests": [],
+   "tests": [
+    "F39.v",
+    "F39.vb"
+   ],
    "todo": [
     "E10.b4"
    ]
@@ -1172,6 +1252,7 @@
    "elements": [
     "E10 Outside",
     "E2 Session and state",
+    "E6 Checks",
     "E7 Test selection",
     "E8 Push and release"
    ],
@@ -1186,6 +1267,9 @@
    "gaps": [],
    "needs_test": true,
    "tests": [
+    "F40.vb",
+    "F40.vc",
+    "F40.vd",
     "S1.r4"
    ],
    "todo": []
@@ -1207,7 +1291,8 @@
    "needs_test": true,
    "tests": [
     "S1.r2",
-    "S1.r2b"
+    "S1.r2b",
+    "S2.r2c"
    ],
    "todo": [
     "C23.e1",
@@ -1231,6 +1316,8 @@
    "gaps": [],
    "needs_test": true,
    "tests": [
+    "F40.vb",
+    "IF2.vb",
     "S1.r2"
    ],
    "todo": [
@@ -1303,7 +1390,11 @@
    "contracts": [],
    "gaps": [],
    "needs_test": true,
-   "tests": [],
+   "tests": [
+    "Q2.v",
+    "Q2.vb",
+    "Q2.vc"
+   ],
    "todo": [
     "E8.b4"
    ]
@@ -1330,6 +1421,7 @@
     "E6.b2",
     "E6.b3",
     "E8.b7",
+    "Q3.vb",
     "S4.r1",
     "S4.r1b",
     "S4.r1c"
@@ -1351,7 +1443,10 @@
    ],
    "gaps": [],
    "needs_test": true,
-   "tests": [],
+   "tests": [
+    "Q4.vb",
+    "S1.r2"
+   ],
    "todo": [
     "C21.u1"
    ]
@@ -1385,6 +1480,8 @@
     "C43.u5",
     "C43.u6",
     "E2.b16",
+    "Q5.vb",
+    "S3.1.r4b",
     "UC1.f1",
     "UC1.f1b",
     "UC2.f1",
@@ -1409,7 +1506,10 @@
     "E1 Installer"
    ],
    "needs_test": true,
-   "tests": [],
+   "tests": [
+    "Q6.v",
+    "Q6.vb"
+   ],
    "todo": []
   },
   "Q7": {
@@ -1473,6 +1573,7 @@
     "E2.b10",
     "E8.b10",
     "E8.b9",
+    "Q9.v",
     "S5.r1",
     "S5.r1c"
    ],
@@ -1515,7 +1616,9 @@
    "contracts": [],
    "gaps": [],
    "needs_test": true,
-   "tests": [],
+   "tests": [
+    "Q11.v"
+   ],
    "todo": [
     "E7.a2"
    ]
@@ -1535,7 +1638,11 @@
    ],
    "gaps": [],
    "needs_test": true,
-   "tests": [],
+   "tests": [
+    "F40.vb",
+    "Q2.v",
+    "S1.r2"
+   ],
    "todo": [
     "C21.u1"
    ]
@@ -1599,7 +1706,8 @@
    "gaps": [],
    "needs_test": true,
    "tests": [
-    "C20.u1"
+    "C20.u1",
+    "Q15.v"
    ],
    "todo": [
     "C21.u5"
@@ -1627,7 +1735,8 @@
     "Inspection": "a clean install changes no file outside both (file list before and after)"
    },
    "tests": [
-    "E6.b1"
+    "E6.b1",
+    "Q16.v"
    ],
    "todo": [
     "C39.u4"
@@ -1651,7 +1760,11 @@
    "needs_test": true,
    "tests": [
     "E4.b4",
-    "S6.r1"
+    "F10.vf",
+    "Q17.vb",
+    "Q17.vc",
+    "S6.r1",
+    "S6.r1b"
    ],
    "todo": [
     "C21.u3",

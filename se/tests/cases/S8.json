@@ -7,10 +7,12 @@
    "S8.r1",
    "UC10.main",
    "UC10.v1",
-   "C07.u1"
+   "C07.u1",
+   "IF3.v"
   ],
   "claims": [
-   "S8.r1: a document SE writes is plain Markdown with front matter, readable without SE (Obsidian reads the front matter as properties)"
+   "S8.r1: a document SE writes is plain Markdown with front matter, readable without SE (Obsidian reads the front matter as properties)",
+   "IF3.v: documents are Obsidian-compatible Markdown"
   ],
   "level": "system",
   "reqs": [
@@ -45,10 +47,12 @@
   "text": "you: Open the project in Obsidian, or hand it to another agent or framework | SE: Has written every document as Obsidian-compatible Markdown, linked, so nothing of SE is needed to read it",
   "serves": [
    "S8.r1",
-   "UC10.f1"
+   "UC10.f1",
+   "IF3.v"
   ],
   "claims": [
-   "S8.r1: linked: a link that does not resolve to an existing document is reported (doc-001), so every link resolves"
+   "S8.r1: linked: a link that does not resolve to an existing document is reported (doc-001), so every link resolves",
+   "IF3.v: a broken link is reported"
   ],
   "level": "system",
   "reqs": [

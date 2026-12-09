@@ -5,11 +5,13 @@
   "text": "the repository cannot be created, or its state is incomplete or conflicting: SE says what is wrong, and how to recover.",
   "serves": [
    "UC2.f1",
-   "C37.u10"
+   "C37.u10",
+   "Q5.v"
   ],
   "claims": [
    "UC2.f1: the repository cannot be created (the name is a file): SE says what is wrong, and how to recover",
-   "UC2.f1: nothing is created"
+   "UC2.f1: nothing is created",
+   "Q5.v: the failure names its cause and a remedy"
   ],
   "level": "system",
   "reqs": [

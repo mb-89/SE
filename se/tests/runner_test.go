@@ -57,10 +57,13 @@ type Case struct {
 	Rubric []string `json:"rubric"`
 	Pass   any      `json:"pass"`
 	// RealOnly: the case needs what only the real world has (the real go program); in memory it is skipped
-	RealOnly bool              `json:"real_only"`
-	extra    map[string]string // env from setup
-	chat     string            // the chat of the last chat step
-	agent    map[string]string // the variables the chat's session start left for the agent's shell calls
+	RealOnly bool `json:"real_only"`
+	// Suite: a suite-only case that is not an agent run, such as a timed test (C6): it runs only in the release
+	// suite (SE_SUITE=1); otherwise it is skipped and listed with the release suite
+	Suite bool              `json:"suite"`
+	extra map[string]string // env from setup
+	chat  string            // the chat of the last chat step
+	agent map[string]string // the variables the chat's session start left for the agent's shell calls
 }
 
 type Run struct {
@@ -76,7 +79,10 @@ type Run struct {
 	Agent    string   `json:"agent"`
 	MaxTurns int      `json:"max_turns"`
 	Allow    []string `json:"allow"` // the tools the agent may use without asking (--allowedTools); none by default
-	Steps    []Run    `json:"steps"`
+	// File: an edit between two commands of the steps (the agent or the person changes a file). The path is in the
+	// case folder; {install} is the installed SE (C01), {home} the scratch home
+	File  map[string]any `json:"file"`
+	Steps []Run          `json:"steps"`
 }
 
 // hasAgent says whether the run or one of its steps is an agent run.
@@ -90,6 +96,7 @@ type result struct {
 	transcript     string // an agent run's transcript (stream-json lines)
 	value          any
 	err            error
+	elapsed        time.Duration // the run's wall time (the want "within" of a timed suite-only case)
 }
 
 // notImplemented: the stand-in answer (app.Run exit 3, internal/api ErrNotImplemented).
@@ -307,6 +314,9 @@ func TestCases(t *testing.T) {
 			case run.hasAgent() && !suiteOn:
 				l.add(&l.suite, c.ID)
 				t.Skip("agent run, release suite: set SE_SUITE=1 (it costs model calls)")
+			case c.Suite && (!suiteOn || red):
+				l.add(&l.suite, c.ID)
+				t.Skip("suite-only (a timed test), release suite: set SE_SUITE=1")
 			}
 			if c.Status == "judged" {
 				if err := rubricOK(c); err != nil {
@@ -339,7 +349,9 @@ func TestCases(t *testing.T) {
 				}
 			}
 			before := w.state()
+			start := time.Now()
 			r := w.run(t, &c, run)
+			r.elapsed = time.Since(start)
 			after := w.state()
 			if c.Status == "judged" {
 				e := gradeCase(t, c, run, r, before, after)
@@ -635,6 +647,23 @@ func osStep(v any) (name string, fail []string) {
 	return fmt.Sprint(m["name"]), strs(m["fail"])
 }
 
+// osMachine reads the rest of an os step (C44 fake): the packages already installed, with their versions, and
+// "manager": "none" for a machine with no system package manager.
+func osMachine(v any) (installed map[string]any, manager string) {
+	m, _ := v.(map[string]any)
+	installed, _ = m["installed"].(map[string]any)
+	if s, ok := m["manager"].(string); ok {
+		manager = s
+	}
+	return installed, manager
+}
+
+// fileStep reads a file edit of the steps: its path (with {install} and {home} replaced) and its text.
+func fileStep(f map[string]any, install, home string) (p, text string) {
+	p = strings.NewReplacer("{install}", install, "{home}", home).Replace(fmt.Sprint(f["path"]))
+	return p, fmt.Sprint(f["text"])
+}
+
 func strs(v any) []string {
 	switch x := v.(type) {
 	case string:
@@ -697,6 +726,14 @@ func check(c Case, before, after *state, r result) []string {
 				if strings.Contains(out, s) == strings.HasSuffix(k, "_not_contains") {
 					fails = append(fails, fmt.Sprintf("%s %q", k, s))
 				}
+			}
+		case "within":
+			if n, ok := v.(float64); !ok || r.elapsed > time.Duration(n*float64(time.Second)) {
+				fails = append(fails, fmt.Sprintf("took %s, want within %v s", r.elapsed.Round(time.Millisecond), v))
+			}
+		case "stdout_starts":
+			if !strings.HasPrefix(strings.TrimLeft(r.stdout, "\n"), fmt.Sprint(v)) {
+				fails = append(fails, fmt.Sprintf("stdout does not start with %q (first line %q)", v, strings.SplitN(strings.TrimLeft(r.stdout, "\n"), "\n", 2)[0]))
 			}
 		case "remedy":
 			rs := remedies(r.stderr + "\n" + r.stdout)

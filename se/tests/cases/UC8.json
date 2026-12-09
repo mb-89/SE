@@ -6,12 +6,16 @@
   "serves": [
    "UC8.f1",
    "C21.e4",
-   "C44.u8"
+   "C44.u8",
+   "F17.v",
+   "Q5.v"
   ],
   "claims": [
    "UC8.f1: something cannot be removed: SE says what",
    "UC8.f1: and how to remove it by hand",
-   "UC8.f1: the rest is removed"
+   "UC8.f1: the rest is removed",
+   "F17.v: what cannot be removed is named, the rest is removed",
+   "Q5.v: the failure names its cause and a remedy"
   ],
   "level": "system",
   "reqs": [

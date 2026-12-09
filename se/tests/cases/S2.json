@@ -8,12 +8,14 @@
    "S1.r2",
    "S3.r1",
    "UC1.main",
-   "C25.u1"
+   "C25.u1",
+   "F2.v"
   ],
   "claims": [
    "S2.r1: the session start names SE, so the person sees it is running (CR-13 #9)",
    "S1.r2: it shows where the documentation is",
-   "S2.r1: it boots: the state follows (next: kickoff)"
+   "S2.r1: it boots: the state follows (next: kickoff)",
+   "F2.v: the first message names SE and where its documentation is"
   ],
   "level": "system",
   "reqs": [
@@ -56,10 +58,12 @@
   "serves": [
    "S2.r1",
    "S1.r2",
-   "UC1.main"
+   "UC1.main",
+   "F2.v"
   ],
   "claims": [
-   "S1.r2: the agent identifies itself as an SE agent, shows where the documentation is, and asks what to do next"
+   "S1.r2: the agent identifies itself as an SE agent, shows where the documentation is, and asks what to do next",
+   "F2.v: the agent's first message has both, in its words"
   ],
   "level": "system",
   "reqs": [
@@ -104,10 +108,12 @@
   "serves": [
    "S2.r2",
    "UC2.v1",
-   "E2.b14"
+   "E2.b14",
+   "F4.v"
   ],
   "claims": [
-   "S2.r2: for something new, SE creates a Git repository for the project, with its marker file"
+   "S2.r2: for something new, SE creates a Git repository for the project, with its marker file",
+   "F4.v: the repository exists after the step (se new, with its marker file)"
   ],
   "level": "system",
   "reqs": [
@@ -144,10 +150,12 @@
   "serves": [
    "S2.r2",
    "UC4.main",
-   "C15.u1"
+   "C15.u1",
+   "F8.v"
   ],
   "claims": [
-   "S2.r2: SE gives a step only the guidance and tools that step needs"
+   "S2.r2: SE gives a step only the guidance and tools that step needs",
+   "F8.v: item 1: only the guidance and tools the step needs"
   ],
   "level": "system",
   "reqs": [
@@ -192,10 +200,14 @@
   "text": "you: Describe your problem freely | SE: Loads only the guidance and tools the work needs, so the session is not filled with the rest. For something new, it creates a Git repository for the project",
   "serves": [
    "S2.r2",
-   "UC2.v1"
+   "UC2.v1",
+   "F4.v",
+   "IF1.v"
   ],
   "claims": [
-   "S2.r2: the person describes a problem freely; for something new, SE creates the repository (se new)"
+   "S2.r2: the person describes a problem freely; for something new, SE creates the repository (se new)",
+   "F4.v: the person describes a new problem; the repository exists after the step",
+   "IF1.v: SE runs as an agent in Claude Code (headless)"
   ],
   "level": "system",
   "reqs": [
@@ -237,10 +249,12 @@
    "S2.r3",
    "UC4.main",
    "UC4.v1",
-   "C07.u1"
+   "C07.u1",
+   "F8.v"
   ],
   "claims": [
-   "S2.r3: a decision the person makes is recorded in the project's repository, with its options"
+   "S2.r3: a decision the person makes is recorded in the project's repository, with its options",
+   "F8.v: item 4: a decision the person makes is recorded in the repository"
   ],
   "level": "system",
   "reqs": [
@@ -280,11 +294,13 @@
   "serves": [
    "S2.r3",
    "UC4.f1",
-   "C29.u7"
+   "C29.u7",
+   "F10.v"
   ],
   "claims": [
    "S2.r3: an output that breaks a guardrail gets a warning to the agent, with its remedy",
-   "S2.r3: the work does not stop (exit 0)"
+   "S2.r3: the work does not stop (exit 0)",
+   "F10.v: a known breach reaches the agent with severity and remedy, without a turn of its own (the answer to the tool call)"
   ],
   "level": "system",
   "reqs": [
@@ -342,11 +358,13 @@
   "serves": [
    "S2.r3",
    "S3.r5",
-   "C18.u2"
+   "C18.u2",
+   "F26.v"
   ],
   "claims": [
    "S2.r3: work reaches the default branch only while no error is open: with an error, se push dev refuses",
-   "S2.r3: the default branch and the remote do not move"
+   "S2.r3: the default branch and the remote do not move",
+   "F26.v: an error blocks the push to the dev branch"
   ],
   "level": "system",
   "reqs": [
@@ -396,10 +414,12 @@
   "text": "you: Answer its questions and make the decisions it asks for | SE: Guides you with its guidance and produces outputs, kept lean: no code or prose that no requirement needs. While you work, it warns where an output breaks a guardrail, but does not stop; work reaches the default branch only while no error is open",
   "serves": [
    "S2.r3",
-   "C18.u1"
+   "C18.u1",
+   "F26.v"
   ],
   "claims": [
-   "S2.r3: with no error open, the work reaches the default branch (a merge commit with SE-Push-Dev)"
+   "S2.r3: with no error open, the work reaches the default branch (a merge commit with SE-Push-Dev)",
+   "F26.v: with no error open, the push reaches the default branch"
   ],
   "level": "system",
   "reqs": [
@@ -458,10 +478,12 @@
   "text": "you: Answer its questions and make the decisions it asks for | SE: Guides you with its guidance and produces outputs, kept lean: no code or prose that no requirement needs. While you work, it warns where an output breaks a guardrail, but does not stop; work reaches the default branch only while no error is open",
   "serves": [
    "S2.r3",
-   "C30.u1"
+   "C30.u1",
+   "F31.v"
   ],
   "claims": [
-   "S2.r3: kept lean: code that no requirement needs gets a warning (trc-001, F31)"
+   "S2.r3: kept lean: code that no requirement needs gets a warning (trc-001, F31)",
+   "F31.v: an untraced region of code is a warning"
   ],
   "level": "system",
   "reqs": [
@@ -501,10 +523,12 @@
   "serves": [
    "S2.r4",
    "UC4.v2",
-   "C27.u1"
+   "C27.u1",
+   "F9.v"
   ],
   "claims": [
-   "S2.r4: SE explains the guidance it follows for the open step, with why and source"
+   "S2.r4: SE explains the guidance it follows for the open step, with why and source",
+   "F9.v: the person can ask which guidance SE follows for the current step"
   ],
   "level": "system",
   "reqs": [
@@ -558,10 +582,12 @@
   "text": "you: Ask how SE works, at any point | SE: Explains the guidance it is following",
   "serves": [
    "S2.r4",
-   "UC4.v2"
+   "UC4.v2",
+   "F9.v"
   ],
   "claims": [
-   "S2.r4: asked how it works, the agent explains the guidance it follows through se explain"
+   "S2.r4: asked how it works, the agent explains the guidance it follows through se explain",
+   "F9.v: asked in the chat, the agent answers through se explain"
   ],
   "level": "system",
   "reqs": [
@@ -607,10 +633,12 @@
    "S2.r5",
    "UC2.main",
    "UC2.v1",
-   "C02.u2"
+   "C02.u2",
+   "F5.v"
   ],
   "claims": [
-   "S2.r5: at the end of a step its output is committed in the project's repository, so the person can stop"
+   "S2.r5: at the end of a step its output is committed in the project's repository, so the person can stop",
+   "F5.v: the state is recorded at the end of every step: a session killed after the step loses nothing on this machine"
   ],
   "level": "system",
   "reqs": [
@@ -668,10 +696,12 @@
   "serves": [
    "S2.r5",
    "UC2.main",
-   "E2.b13"
+   "E2.b13",
+   "F5.v"
   ],
   "claims": [
-   "S2.r5: before a clear, a handover is written and committed in the repository"
+   "S2.r5: before a clear, a handover is written and committed in the repository",
+   "F5.v: a handover is written before a clear"
   ],
   "level": "system",
   "reqs": [

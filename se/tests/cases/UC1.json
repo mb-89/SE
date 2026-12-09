@@ -5,10 +5,12 @@
   "text": "a dependency fails to install, or no supported agent is found: SE says which, and how to fix it.",
   "serves": [
    "UC1.f1",
-   "C21.e2"
+   "C21.e2",
+   "Q5.v"
   ],
   "claims": [
-   "UC1.f1: no supported agent is found: SE says which, and how to fix it"
+   "UC1.f1: no supported agent is found: SE says which, and how to fix it",
+   "Q5.v: the refusal names its cause and a remedy"
   ],
   "level": "system",
   "reqs": [
@@ -45,10 +47,12 @@
   "serves": [
    "UC1.f1",
    "C21.e3",
-   "C44.u8"
+   "C44.u8",
+   "Q5.v"
   ],
   "claims": [
-   "UC1.f1: a dependency fails to install: SE says which, and how to fix it"
+   "UC1.f1: a dependency fails to install: SE says which, and how to fix it",
+   "Q5.v: the failure names its cause and a remedy"
   ],
   "level": "system",
   "reqs": [

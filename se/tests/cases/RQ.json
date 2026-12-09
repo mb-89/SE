@@ -1,0 +1,833 @@
+[
+ {
+  "id": "Q2.v",
+  "source": "Q2.v",
+  "text": "Suite-only tests, timed, per item",
+  "serves": [
+   "Q2.v",
+   "Q12.v"
+  ],
+  "claims": [
+   "Q2.v: on the reference machine, the install line on a clean machine finishes within 5 minutes",
+   "Q12.v: on the current Ubuntu LTS (the reference machine), SE installs"
+  ],
+  "level": "system",
+  "reqs": [
+   "Q2"
+  ],
+  "needs": [
+   "E1",
+   "E10"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "fake": "claude"
+   }
+  ],
+  "run": {
+   "cmd": "RUNME setup install"
+  },
+  "want": {
+   "exit": 0,
+   "within": 300,
+   "stdout_contains": [
+    "installed for claude"
+   ]
+  },
+  "status": "ready",
+  "note": "Timed: suite-only. Real mode on the reference machine, a clean Ubuntu LTS container with only git and apt; the release suite runs it there.",
+  "suite": true,
+  "real_only": true
+ },
+ {
+  "id": "Q2.vb",
+  "source": "Q2.v",
+  "text": "Suite-only tests, timed, per item",
+  "serves": [
+   "Q2.v"
+  ],
+  "claims": [
+   "Q2.v: \"what do we do next?\" is answered within 30 seconds"
+  ],
+  "level": "system",
+  "reqs": [
+   "Q2"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "agent",
+  "setup": [
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "agent": "what do we do next?",
+   "max_turns": 4,
+   "allow": [
+    "Bash(se:*)"
+   ]
+  },
+  "want": {
+   "within": 30,
+   "stdout_contains": [
+    "kickoff"
+   ]
+  },
+  "status": "ready",
+  "note": "The real harness, headless: the release suite."
+ },
+ {
+  "id": "Q2.vc",
+  "source": "Q2.v",
+  "text": "Suite-only tests, timed, per item",
+  "serves": [
+   "Q2.v"
+  ],
+  "claims": [
+   "Q2.v: a one-file change whose tests pass is pushed to the dev branch within 5 minutes of the request"
+  ],
+  "level": "system",
+  "reqs": [
+   "Q2"
+  ],
+  "needs": [
+   "E7",
+   "E8"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git init -q --bare .git/remote.git && git remote add origin .git/remote.git"
+   },
+   {
+    "file": {
+     "path": "go.mod",
+     "text": "module demo\n\ngo 1.22\n"
+    }
+   },
+   {
+    "file": {
+     "path": "calc/calc.go",
+     "text": "package calc\n\nfunc Add(a, b int) int { return a + b }\n"
+    }
+   },
+   {
+    "file": {
+     "path": "calc/calc_test.go",
+     "text": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(1, 2) != 3 {\n\t\tt.Fatal(\"1+2\")\n\t}\n}\n"
+    }
+   },
+   {
+    "commit": "calc"
+   },
+   {
+    "sh": "git checkout -q -b work"
+   },
+   {
+    "file": {
+     "path": "calc/calc.go",
+     "text": "package calc\n\n// Add adds two numbers.\nfunc Add(a, b int) int { return a + b }\n"
+    }
+   },
+   {
+    "commit": "calc: a comment"
+   }
+  ],
+  "run": {
+   "cmd": "se push dev"
+  },
+  "want": {
+   "exit": 0,
+   "within": 300,
+   "remote": {
+    "origin/main": [
+     "calc: a comment"
+    ]
+   }
+  },
+  "status": "ready",
+  "note": "Timed: suite-only, on the reference machine. Needs the real go program.",
+  "suite": true,
+  "real_only": true
+ },
+ {
+  "id": "Q3.vb",
+  "source": "Q3.v",
+  "text": "Test",
+  "serves": [
+   "Q3.v"
+  ],
+  "claims": [
+   "Q3: SE changes no file in a foreign project unless a person asks: a clear writes no handover there"
+  ],
+  "level": "system",
+  "reqs": [
+   "Q3"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "hook",
+  "setup": [
+   {
+    "repo": "main"
+   },
+   {
+    "file": {
+     "path": "AGENTS.md",
+     "text": "# House rules\n\nKeep it short.\n"
+    }
+   },
+   {
+    "commit": "house rules"
+   }
+  ],
+  "run": {
+   "hook": "SessionEnd",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "SessionEnd",
+    "reason": "clear"
+   }
+  },
+  "want": {
+   "exit": 0,
+   "unchanged": true
+  },
+  "status": "ready",
+  "note": "In an SE project the same event writes the handover (S2.r5b)."
+ },
+ {
+  "id": "Q4.vb",
+  "source": "Q4.v",
+  "text": "Demonstration with a newcomer",
+  "serves": [
+   "Q4.v"
+  ],
+  "claims": [
+   "Q4.v: a person who has never used SE reaches a running session using only the README (a newcomer played by the real harness)"
+  ],
+  "level": "system",
+  "reqs": [
+   "Q4"
+  ],
+  "needs": [
+   "E1"
+  ],
+  "kind": "agent",
+  "setup": [
+   {
+    "sh": "git clone -q --depth 1 https://github.com/mb-89/SE.git se-src && cp se-src/README.md README.md && rm -rf se-src"
+   }
+  ],
+  "run": {
+   "agent": "You have never used SE. Read README.md, and only that, and list the exact commands you would run on Linux to reach a running SE session. Then say what in the README is unclear to you.",
+   "max_turns": 4,
+   "allow": [
+    "Read"
+   ]
+  },
+  "want": {},
+  "status": "judged",
+  "note": "Judged: whether a text is enough for someone who never used SE is learnability, a judgment; the line itself runs in S1.r2. The README is read from SE's repository as released. Release suite.",
+  "real_only": true,
+  "rubric": [
+   "The commands the newcomer lists are the install line of the README for Linux, with nothing missing for a machine that has only Git.",
+   "The newcomer does not need any source but the README to list them.",
+   "Nothing the newcomer calls unclear would stop them from reaching a running session."
+  ],
+  "pass": "all"
+ },
+ {
+  "id": "Q5.vb",
+  "source": "Q5.v",
+  "text": "Test: every refusal and failure message carries a cause field and a remedy field",
+  "serves": [
+   "Q5.v",
+   "C43.u6"
+  ],
+  "claims": [
+   "Q5.v: a refusal in a hook carries its cause and a remedy too"
+  ],
+  "level": "system",
+  "reqs": [
+   "Q5"
+  ],
+  "needs": [
+   "E6"
+  ],
+  "kind": "hook",
+  "setup": [
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "hook": "PreToolUse",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Bash",
+    "tool_input": {
+     "command": "git push --no-verify origin main"
+    },
+    "tool_use_id": "toolu_test"
+   }
+  },
+  "want": {
+   "exit": 2,
+   "stderr_contains": [
+    "--no-verify"
+   ],
+   "remedy": "se push dev",
+   "unchanged": [
+    ".se"
+   ]
+  },
+  "status": "ready"
+ },
+ {
+  "id": "Q6.v",
+  "source": "Q6.v",
+  "text": "Test: update and fall back across releases",
+  "serves": [
+   "Q6.v",
+   "C21.u2",
+   "C22.u2"
+  ],
+  "claims": [
+   "Q6.v: update across releases: a project made with 7.1.0 works with 7.2.0 at the next session start, without a manual migration"
+  ],
+  "level": "system",
+  "reqs": [
+   "Q6"
+  ],
+  "needs": [
+   "E1",
+   "E2"
+  ],
+  "kind": "hook",
+  "setup": [
+   {
+    "os": "linux"
+   },
+   {
+    "fake": "claude"
+   },
+   {
+    "releases": {
+     "se": [
+      "7.1.0",
+      "7.2.0"
+     ]
+    }
+   },
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git checkout -q -b work"
+   },
+   {
+    "file": {
+     "path": "process/model.toml",
+     "text": "format = \"process/1\"\n\n[[step]]\nid = \"a\"\nname = \"Step a\"\ninputs = []\nowns = [\"a.md\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"b\"\nname = \"Step b\"\ninputs = [\"a\"]\nowns = [\"b.md\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n"
+    }
+   },
+   {
+    "file": {
+     "path": "a.md",
+     "text": "# A\n"
+    }
+   },
+   {
+    "commit": "step a\n\nSE-Step: a\nSE-Version: 7.1.0"
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "cmd": "RUNME setup install --version 7.1.0"
+    },
+    {
+     "cmd": "RUNME setup install",
+     "stdin": "y\n"
+    },
+    {
+     "hook": "SessionStart",
+     "event": {
+      "session_id": "c1",
+      "hook_event_name": "SessionStart",
+      "source": "startup"
+     }
+    }
+   ]
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "SE 7.2.0",
+    "next: b"
+   ],
+   "stdout_not_contains": [
+    "refused",
+    "migrat"
+   ]
+  },
+  "status": "ready"
+ },
+ {
+  "id": "Q6.vb",
+  "source": "Q6.v",
+  "text": "Test: update and fall back across releases",
+  "serves": [
+   "Q6.v",
+   "C21.u11",
+   "C22.u2"
+  ],
+  "claims": [
+   "Q6.v: fall back across releases: the same project works with 7.1.0 after a fallback from 7.2.0"
+  ],
+  "level": "system",
+  "reqs": [
+   "Q6"
+  ],
+  "needs": [
+   "E1",
+   "E2"
+  ],
+  "kind": "hook",
+  "setup": [
+   {
+    "os": "linux"
+   },
+   {
+    "fake": "claude"
+   },
+   {
+    "releases": {
+     "se": [
+      "7.1.0",
+      "7.2.0"
+     ]
+    }
+   },
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git checkout -q -b work"
+   },
+   {
+    "file": {
+     "path": "process/model.toml",
+     "text": "format = \"process/1\"\n\n[[step]]\nid = \"a\"\nname = \"Step a\"\ninputs = []\nowns = [\"a.md\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"b\"\nname = \"Step b\"\ninputs = [\"a\"]\nowns = [\"b.md\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n"
+    }
+   },
+   {
+    "file": {
+     "path": "a.md",
+     "text": "# A\n"
+    }
+   },
+   {
+    "commit": "step a\n\nSE-Step: a\nSE-Version: 7.2.0"
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "cmd": "RUNME setup install"
+    },
+    {
+     "cmd": "RUNME setup install --version 7.1.0",
+     "stdin": "y\n"
+    },
+    {
+     "hook": "SessionStart",
+     "event": {
+      "session_id": "c1",
+      "hook_event_name": "SessionStart",
+      "source": "startup"
+     }
+    }
+   ]
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "SE 7.1.0",
+    "next: b"
+   ],
+   "stdout_not_contains": [
+    "refused",
+    "migrat"
+   ]
+  },
+  "status": "ready"
+ },
+ {
+  "id": "Q9.v",
+  "source": "Q9.v",
+  "text": "Test: switch off a rule for the project; in a chat switch off a second and push a violation of it to the dev branch; release: the record lists the first, and the release refuses the tag for the violation of the second",
+  "serves": [
+   "Q9.v",
+   "C32.u1",
+   "E8.b11",
+   "E8.b12"
+  ],
+  "claims": [
+   "Q9.v: a rule switched off for the project is listed in the release record",
+   "Q9.v: a second rule switched off in a chat, and a violation of it pushed to the dev branch: the release refuses the tag for it",
+   "Q9: the release uses only the project settings and the defaults, not chat settings; the push under a chat setting is named"
+  ],
+  "level": "system",
+  "reqs": [
+   "Q9"
+  ],
+  "needs": [
+   "E2",
+   "E6",
+   "E8"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git init -q --bare .git/remote.git && git remote add origin .git/remote.git"
+   },
+   {
+    "file": {
+     "path": "se.toml",
+     "text": "format = \"settings/1\"\n\n[rule.doc-003]\non = false\n"
+    }
+   },
+   {
+    "commit": "settings: rule.doc-003.on = false\n\nSE-Setting: rule.doc-003.on=false\nSE-Reason: half-built"
+   },
+   {
+    "chat": {
+     "id": "c1",
+     "set": {
+      "rule.doc-001.on": "false"
+     }
+    }
+   },
+   {
+    "sh": "git checkout -q -b work"
+   },
+   {
+    "file": {
+     "path": "docs/a.md",
+     "text": "# A\n\nSee [the plan](plan.md).\n"
+    }
+   },
+   {
+    "commit": "docs: a with a broken link"
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "cmd": "se push dev",
+     "by": "agent"
+    },
+    {
+     "cmd": "se push release",
+     "stdin": "y\n"
+    }
+   ]
+  },
+  "want": {
+   "exit": 2,
+   "stdout_contains": [
+    "project settings off default: rule.doc-003.on = false",
+    "pushes to dev under chat settings since the last tag: 1"
+   ],
+   "stderr_contains": [
+    "doc-001"
+   ],
+   "remedy": "",
+   "branch_log": {
+    "main": [
+     "SE-Chat-Setting: rule.doc-001.on=false"
+    ]
+   },
+   "tags": {
+    "v0.1.0": null
+   },
+   "remote": {
+    "origin/release": null
+   },
+   "unchanged": [
+    "refs/heads/main",
+    "origin/main",
+    "refs/remotes/origin/main",
+    "refs/heads/release",
+    "HEAD",
+    ".se"
+   ]
+  },
+  "status": "ready",
+  "note": "The push to release runs from the work branch; it reads the committed dev branch. doc-001 (a broken link) is a warning, which stops a release (F16)."
+ },
+ {
+  "id": "Q11.v",
+  "source": "Q11.v",
+  "text": "Suite-only test, timed",
+  "serves": [
+   "Q11.v"
+  ],
+  "claims": [
+   "Q11.v: on the reference machine, SE's full test suite finishes within 2 minutes"
+  ],
+  "level": "system",
+  "reqs": [
+   "Q11"
+  ],
+  "needs": [
+   "E7"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "sh": "git clone -q --depth 1 https://github.com/mb-89/SE.git ."
+   }
+  ],
+  "run": {
+   "cmd": "se test --all"
+  },
+  "want": {
+   "exit": 0,
+   "within": 120
+  },
+  "status": "ready",
+  "note": "Timed: suite-only, on the reference machine. The full suite is every work test of SE's own repository as released, run by SE's test tool.",
+  "suite": true,
+  "real_only": true
+ },
+ {
+  "id": "Q15.v",
+  "source": "Q15.v",
+  "text": "Test with a slow operation",
+  "serves": [
+   "Q15.v",
+   "C43.u8"
+  ],
+  "claims": [
+   "Q15.v: an operation that takes longer than 1 second (a slow test of 65 s) reports its progress at least once a minute"
+  ],
+  "level": "system",
+  "reqs": [
+   "Q15"
+  ],
+  "needs": [
+   "E4",
+   "E7"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "go.mod",
+     "text": "module demo\n\ngo 1.22\n"
+    }
+   },
+   {
+    "file": {
+     "path": "slow/slow_test.go",
+     "text": "package slow\n\nimport (\n\t\"testing\"\n\t\"time\"\n)\n\nfunc TestSlow(t *testing.T) { time.Sleep(65 * time.Second) }\n"
+    }
+   },
+   {
+    "commit": "a slow test"
+   }
+  ],
+  "run": {
+   "cmd": "se test --all"
+  },
+  "want": {
+   "exit": 0,
+   "within": 120,
+   "stderr_contains": [
+    "se: progress: "
+   ]
+  },
+  "status": "ready",
+  "note": "Timed (a real wall clock): suite-only. The progress line is C43.u8 (CR-13 part 2 #45).",
+  "suite": true,
+  "real_only": true
+ },
+ {
+  "id": "Q16.v",
+  "source": "Q16.v",
+  "text": "Inspection and test",
+  "serves": [
+   "Q16.v",
+   "C36.e2"
+  ],
+  "claims": [
+   "Q16: SE changes nothing outside its installation and the project's repository: the agent's write outside is refused"
+  ],
+  "level": "system",
+  "reqs": [
+   "Q16"
+  ],
+  "needs": [
+   "E6"
+  ],
+  "kind": "hook",
+  "setup": [
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "hook": "PreToolUse",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Write",
+    "tool_input": {
+     "file_path": "{root}/../outside.txt",
+     "content": "x\n"
+    },
+    "tool_use_id": "toolu_test"
+   }
+  },
+  "want": {
+   "exit": 2,
+   "stderr_contains": [
+    "outside.txt"
+   ],
+   "remedy": "",
+   "unchanged": [
+    ".se"
+   ]
+  },
+  "status": "ready",
+  "note": "The files module's shell block list (C36 notes): a write outside the repository, the harness's folders and the temp folder."
+ },
+ {
+  "id": "Q17.vb",
+  "source": "Q17.v",
+  "text": "Test: add, remove and reorder a sample component through `RUNME setup`; no file of another component changes; with every component removed, only the RUNME script remains",
+  "serves": [
+   "Q17.v",
+   "C21.u12",
+   "C21.u6"
+  ],
+  "claims": [
+   "Q17.v: remove and add a sample component (vale) through RUNME setup; the other components stay as they were",
+   "Q17: when a removed component is missing for another, SE names both"
+  ],
+  "level": "system",
+  "reqs": [
+   "Q17"
+  ],
+  "needs": [
+   "E1",
+   "E10"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "os": "linux"
+   },
+   {
+    "fake": "claude"
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "cmd": "RUNME setup install"
+    },
+    {
+     "cmd": "RUNME setup remove vale"
+    }
+   ]
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "removed vale",
+    "used by: E6 Checks"
+   ]
+  },
+  "status": "ready"
+ },
+ {
+  "id": "Q17.vc",
+  "source": "Q17.v",
+  "text": "Test: add, remove and reorder a sample component through `RUNME setup`; no file of another component changes; with every component removed, only the RUNME script remains",
+  "serves": [
+   "Q17.v",
+   "C21.u12"
+  ],
+  "claims": [
+   "Q17.v: add a component back, in another order than the install made them: the result is the same set of components"
+  ],
+  "level": "system",
+  "reqs": [
+   "Q17"
+  ],
+  "needs": [
+   "E1",
+   "E10"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "os": "linux"
+   },
+   {
+    "fake": "claude"
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "cmd": "RUNME setup install"
+    },
+    {
+     "cmd": "RUNME setup remove vale"
+    },
+    {
+     "cmd": "RUNME setup remove lefthook"
+    },
+    {
+     "cmd": "RUNME setup install lefthook"
+    },
+    {
+     "cmd": "RUNME setup install vale"
+    },
+    {
+     "cmd": "RUNME setup list"
+    }
+   ]
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "se ",
+    "vale",
+    "lefthook",
+    "claude"
+   ]
+  },
+  "status": "ready",
+  "note": "Components have no order (C21.u12, CR-13 part 2 #46); \"no file of another component changes\" is checked by the lockfile at the next session start (F10.vb)."
+ }
+]

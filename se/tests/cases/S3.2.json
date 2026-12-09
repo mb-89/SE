@@ -6,11 +6,13 @@
   "serves": [
    "S3.2.r1",
    "UC11.main",
-   "C34.u4"
+   "C34.u4",
+   "F37.v"
   ],
   "claims": [
    "S3.2.r1: the idea is recorded as a change request at once, with the chapter it enters",
-   "S3.2.r1: the current work goes on: nothing else changes"
+   "S3.2.r1: the current work goes on: nothing else changes",
+   "F37.v: an idea for an earlier chapter is recorded as a change request at once, the work goes on"
   ],
   "level": "system",
   "reqs": [
@@ -107,11 +109,13 @@
    "S3.2.r1",
    "S3.2.r2",
    "UC11.main",
-   "UC11.v1"
+   "UC11.v1",
+   "F37.v"
   ],
   "claims": [
    "S3.2.r1: the agent sees that the idea belongs to an earlier chapter and records it as a change request; the current work goes on",
-   "S3.2.r2: it asks whether to feed it forward now or at the next gate"
+   "S3.2.r2: it asks whether to feed it forward now or at the next gate",
+   "F37.v: the agent sees that the idea belongs to an earlier chapter"
   ],
   "level": "system",
   "reqs": [
@@ -215,10 +219,12 @@
   "text": "you: Agree to feed it forward, now or at the next gate | SE: Writes the change in the earliest chapter it touches",
   "serves": [
    "S3.2.r2",
-   "UC11.main"
+   "UC11.main",
+   "F37.v"
   ],
   "claims": [
-   "S3.2.r2: on the person's yes, the change is written in the earliest chapter it touches (the stories), and nowhere else yet"
+   "S3.2.r2: on the person's yes, the change is written in the earliest chapter it touches (the stories), and nowhere else yet",
+   "F37.v: it enters the earliest chapter it touches"
   ],
   "level": "system",
   "reqs": [
@@ -335,11 +341,13 @@
   "serves": [
    "S3.2.r3",
    "UC11.main",
-   "C34.u2"
+   "C34.u2",
+   "F37.v"
   ],
   "claims": [
    "S3.2.r3: SE marks as suspect the items in the later chapters that trace to the changed item (F11 in s3, C04 in s6)",
-   "S3.2.r3: only those: an item that does not trace to the change (F12) is not suspect"
+   "S3.2.r3: only those: an item that does not trace to the change (F12) is not suspect",
+   "F37.v: the suspects are exactly the items that trace to the change; only those are reworked"
   ],
   "level": "system",
   "reqs": [
@@ -445,10 +453,12 @@
   "serves": [
    "S3.2.r4",
    "UC11.main",
-   "C34.u3"
+   "C34.u3",
+   "F37.v"
   ],
   "claims": [
-   "S3.2.r4: each gate the change crosses gets a delta review (G3: a requirement and an interface are touched)"
+   "S3.2.r4: each gate the change crosses gets a delta review (G3: a requirement and an interface are touched)",
+   "F37.v: each gate it crosses gets a delta review"
   ],
   "level": "system",
   "reqs": [
@@ -549,10 +559,12 @@
   "serves": [
    "S3.2.r4",
    "UC11.v3",
-   "C34.u3"
+   "C34.u3",
+   "F37.v"
   ],
   "claims": [
-   "S3.2.r4: a change that touches no requirement, interface, budget or decision gets the tools only"
+   "S3.2.r4: a change that touches no requirement, interface, budget or decision gets the tools only",
+   "F37.v: a change that touches no requirement, interface, budget or decision gets the tools only"
   ],
   "level": "system",
   "reqs": [
@@ -650,10 +662,12 @@
   "text": "you: Go on with the current chapter | SE: Goes on with the change in",
   "serves": [
    "S3.2.r5",
-   "UC11.main"
+   "UC11.main",
+   "F37.v"
   ],
   "claims": [
-   "S3.2.r5: once the change is in its chapter, SE goes on with the current chapter"
+   "S3.2.r5: once the change is in its chapter, SE goes on with the current chapter",
+   "F37.v: the current work goes on"
   ],
   "level": "system",
   "reqs": [

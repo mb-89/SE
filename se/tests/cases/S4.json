@@ -6,11 +6,15 @@
   "serves": [
    "S4.r1",
    "UC6.main",
-   "C25.u5"
+   "C25.u5",
+   "F13.v",
+   "Q3.v"
   ],
   "claims": [
    "S4.r1: in a repository without se.toml, SE treats the project as foreign and says so",
-   "S4.r1: the house rules win; SE writes nothing of its own here"
+   "S4.r1: the house rules win; SE writes nothing of its own here",
+   "F13.v: in a foreign project SE follows its house rules over its own guidance",
+   "Q3.v: the session start changes no file in a foreign project"
   ],
   "level": "system",
   "reqs": [
@@ -61,10 +65,14 @@
   "serves": [
    "S4.r1",
    "UC6.main",
-   "C29.u10"
+   "C29.u10",
+   "F14.v",
+   "Q3.v"
   ],
   "claims": [
-   "S4.r1: its guardrails do not fire: a call that SE refuses in its own projects passes, and nothing is logged"
+   "S4.r1: its guardrails do not fire: a call that SE refuses in its own projects passes, and nothing is logged",
+   "F14.v: no guardrail fires without the marker file",
+   "Q3.v: a tool call changes no file in a foreign project"
   ],
   "level": "system",
   "reqs": [
@@ -113,10 +121,14 @@
   "text": "you: Start SE in a repository without SE's marker file | SE: Treats it as foreign: works as usual, but the project's house rules win over its own, and its guardrails do not fire",
   "serves": [
    "S4.r1",
-   "UC6.main"
+   "UC6.main",
+   "F14.v",
+   "Q3.v"
   ],
   "claims": [
-   "S4.r1: no monitor fires after a tool call: no finding reaches the agent, nothing is written"
+   "S4.r1: no monitor fires after a tool call: no finding reaches the agent, nothing is written",
+   "F14.v: no monitor fires after a tool call without the marker file",
+   "Q3.v: a write by the agent leaves no file of SE"
   ],
   "level": "system",
   "reqs": [
@@ -179,10 +191,12 @@
   "text": "you: Start SE in a repository without SE's marker file | SE: Treats it as foreign: works as usual, but the project's house rules win over its own, and its guardrails do not fire",
   "serves": [
    "S4.r1",
-   "UC6.main"
+   "UC6.main",
+   "F13.v"
   ],
   "claims": [
-   "S4.r1: works as usual, and the project's written house rule wins over SE's own guidance"
+   "S4.r1: works as usual, and the project's written house rule wins over SE's own guidance",
+   "F13.v: the written house rule wins over SE's guidance (the real harness)"
   ],
   "level": "system",
   "reqs": [
@@ -237,11 +251,13 @@
   "serves": [
    "S4.r2",
    "C25.u5",
-   "C13.u1"
+   "C13.u1",
+   "F13.v"
   ],
   "claims": [
    "S4.r2: an SE project whose marker file is gone is foreign too",
-   "S4.r2: SE still recommends (se new makes it an SE project again)"
+   "S4.r2: SE still recommends (se new makes it an SE project again)",
+   "F13.v: a repository whose marker file is gone is foreign too"
   ],
   "level": "system",
   "reqs": [
@@ -290,10 +306,12 @@
   "text": "you: Remove the marker file from one of your SE projects | SE: Treats that project as foreign too: it still recommends, but its guardrails stop firing",
   "serves": [
    "S4.r2",
-   "C29.u10"
+   "C29.u10",
+   "F14.v"
   ],
   "claims": [
-   "S4.r2: its guardrails stop firing: the call passes, nothing is logged"
+   "S4.r2: its guardrails stop firing: the call passes, nothing is logged",
+   "F14.v: the monitors stop when the marker file is gone"
   ],
   "level": "system",
   "reqs": [

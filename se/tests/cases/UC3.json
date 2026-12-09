@@ -5,11 +5,13 @@
   "text": "SE cannot tell where the work stands: it says so, and asks.",
   "serves": [
    "UC3.f1",
-   "C42.u6"
+   "C42.u6",
+   "F7.v"
   ],
   "claims": [
    "UC3.f1: where SE cannot tell the state of a step (it reads from a step that is not green), it says so: unknown",
-   "UC3.f1: it proposes the earliest out-of-date step"
+   "UC3.f1: it proposes the earliest out-of-date step",
+   "F7.v: a step whose input is not green is unknown"
   ],
   "level": "system",
   "reqs": [

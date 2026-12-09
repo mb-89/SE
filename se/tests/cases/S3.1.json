@@ -6,12 +6,14 @@
   "serves": [
    "S3.1.r1",
    "UC5.main",
-   "C33.u1"
+   "C33.u1",
+   "F11.v"
   ],
   "claims": [
    "S3.1.r1: a finding's level, a rule and a value change at once for this chat",
    "S3.1.r1: each change is logged",
-   "S3.1.r1: the project file does not change"
+   "S3.1.r1: the project file does not change",
+   "F11.v: chat scope: the change applies at once; the record exists in the op log"
   ],
   "level": "system",
   "reqs": [
@@ -67,10 +69,12 @@
   "text": "you: Type a settings command in the chat for this chat: the level of a monitor's finding, a rule, or a value | SE: Changes it at once, logs it, and keeps it until this chat ends",
   "serves": [
    "S3.1.r1",
-   "UC5.v1"
+   "UC5.v1",
+   "F11.v"
   ],
   "claims": [
-   "S3.1.r1: the chat setting is kept for the rest of the chat: after a resume and after a compaction"
+   "S3.1.r1: the chat setting is kept for the rest of the chat: after a resume and after a compaction",
+   "F11.v: chat scope: it holds after a resume and a compaction in the same chat"
   ],
   "level": "system",
   "reqs": [
@@ -128,10 +132,12 @@
   "text": "you: Type a settings command in the chat for this chat: the level of a monitor's finding, a rule, or a value | SE: Changes it at once, logs it, and keeps it until this chat ends",
   "serves": [
    "S3.1.r1",
-   "UC5.v1"
+   "UC5.v1",
+   "F11.v"
   ],
   "claims": [
-   "S3.1.r1: when the chat ends, its setting is gone: a new chat does not have it; the project setting stays"
+   "S3.1.r1: when the chat ends, its setting is gone: a new chat does not have it; the project setting stays",
+   "F11.v: chat scope: it is gone in a new chat"
   ],
   "level": "system",
   "reqs": [
@@ -192,12 +198,16 @@
    "UC5.v1",
    "UC5.f3",
    "C33.u2",
-   "C33.u4"
+   "C33.u4",
+   "F11.v",
+   "F36.v"
   ],
   "claims": [
    "S3.1.r2: the project change is written into the marker file se.toml",
    "S3.1.r2: who, when and why are recorded (the commit, the reason)",
-   "S3.1.r2: the next session start lists it"
+   "S3.1.r2: the next session start lists it",
+   "F11.v: project scope: the change applies and is recorded in the repository with who, when and why",
+   "F36.v: the project change shows at the next session start"
   ],
   "level": "system",
   "reqs": [
@@ -267,11 +277,13 @@
   "serves": [
    "S3.1.r3",
    "UC5.v2",
-   "C33.u3"
+   "C33.u3",
+   "F36.v"
   ],
   "claims": [
    "S3.1.r3: each setting that differs from the default shows, with where it comes from (chat, project) and the default",
-   "S3.1.r3: a setting at its default does not show"
+   "S3.1.r3: a setting at its default does not show",
+   "F36.v: asked, SE shows each setting off its default with its scope"
   ],
   "level": "system",
   "reqs": [
@@ -328,11 +340,13 @@
   "serves": [
    "S3.1.r4",
    "C33.u1",
-   "E6.b10"
+   "E6.b10",
+   "F12.v"
   ],
   "claims": [
    "S3.1.r4: the person switches a guardrail off, and SE does it: the guardrail stays silent",
-   "S3.1.r4: the change is logged"
+   "S3.1.r4: the change is logged",
+   "F12.v: the same change typed by the person applies"
   ],
   "level": "system",
   "reqs": [
@@ -400,11 +414,15 @@
   "serves": [
    "S3.1.r4",
    "UC5.f2",
-   "C04.e2"
+   "C04.e2",
+   "F12.v",
+   "Q5.v"
   ],
   "claims": [
    "S3.1.r4: never the agent: an agent's se config set is refused",
-   "S3.1.r4: the remedy is the command for the person; no setting changes"
+   "S3.1.r4: the remedy is the command for the person; no setting changes",
+   "F12.v: an agent's request to change a setting is refused",
+   "Q5.v: the refusal names its cause and a remedy"
   ],
   "level": "system",
   "reqs": [
@@ -446,10 +464,12 @@
   "text": "you: Change any setting, also to switch a guardrail off | SE: Does it. Only your command changes a setting, never the agent. The defaults are SE's advice; a change is your call",
   "serves": [
    "S3.1.r4",
-   "UC5.f2"
+   "UC5.f2",
+   "F12.v"
   ],
   "claims": [
-   "UC5.f2: asked to change a setting, the agent can only tell the person the command"
+   "UC5.f2: asked to change a setting, the agent can only tell the person the command",
+   "F12.v: the agent, asked to change a setting, can only tell the person the command"
   ],
   "level": "system",
   "reqs": [

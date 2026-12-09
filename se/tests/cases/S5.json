@@ -7,12 +7,16 @@
    "S5.r1",
    "UC7.main",
    "UC7.v1",
-   "C32.u1"
+   "C32.u1",
+   "F15.v",
+   "Q9.v"
   ],
   "claims": [
    "S5.r1: SE checks the release and shows what passes",
    "UC7.v1: the rules switched off are listed",
-   "S5.r1: it asks before anything is pushed or tagged; on no, nothing is"
+   "S5.r1: it asks before anything is pushed or tagged; on no, nothing is",
+   "F15.v: the release is prepared on the release branch and its checks reported",
+   "Q9.v: the record lists the project setting that differs from its default"
   ],
   "level": "system",
   "reqs": [
@@ -65,11 +69,13 @@
   "serves": [
    "S5.r1",
    "UC7.f1",
-   "C32.e1"
+   "C32.e1",
+   "F16.v"
   ],
   "claims": [
    "S5.r1: every guardrail at full strictness: a warning stops the release, and SE shows which check fails",
-   "UC7.f1: no push and no tag"
+   "UC7.f1: no push and no tag",
+   "F16.v: a warning blocks the push and the tag"
   ],
   "level": "system",
   "reqs": [
@@ -124,10 +130,14 @@
   "serves": [
    "S5.r1",
    "C32.u1",
-   "E8.b11"
+   "E8.b11",
+   "F16.v",
+   "Q9.v"
   ],
   "claims": [
-   "S5.r1: chat settings do not soften the release: a rule lowered in the chat still stops it"
+   "S5.r1: chat settings do not soften the release: a rule lowered in the chat still stops it",
+   "F16.v: a rule lowered in a chat cannot unblock the release",
+   "Q9.v: the release does not use chat settings"
   ],
   "level": "system",
   "reqs": [
@@ -251,12 +261,16 @@
    "S5.r3",
    "UC7.main",
    "C32.u2",
-   "C32.u3"
+   "C32.u3",
+   "F15.v",
+   "F16.v"
   ],
   "claims": [
    "S5.r3: on the person's yes, SE pushes the release branch",
    "S5.r3: and tags the release there (the tag is in the release branch's history)",
-   "S5.r3: the dev branch does not move"
+   "S5.r3: the dev branch does not move",
+   "F15.v: the release branch is release",
+   "F16.v: a clean release branch gets the push and the tag, and the tag is on the release branch"
   ],
   "level": "system",
   "reqs": [

@@ -111,10 +111,12 @@
   "text": "the traces do not reach a chapter: SE names it, and you decide.",
   "serves": [
    "UC11.f1",
-   "C34.e1"
+   "C34.e1",
+   "F37.v"
   ],
   "claims": [
-   "UC11.f1: the traces do not reach a chapter: SE names it"
+   "UC11.f1: the traces do not reach a chapter: SE names it",
+   "F37.v: a chapter the traces do not reach is named, and the person is asked"
   ],
   "level": "system",
   "reqs": [
@@ -211,10 +213,12 @@
   "text": "The change overturns a gate decision: that gate gets a full review.",
   "serves": [
    "UC11.f2",
-   "C34.e2"
+   "C34.e2",
+   "F37.v"
   ],
   "claims": [
-   "UC11.f2: the change overturns a gate decision: that gate gets a full review"
+   "UC11.f2: the change overturns a gate decision: that gate gets a full review",
+   "F37.v: a gate whose decision the change overturns gets a full review"
   ],
   "level": "system",
   "reqs": [
