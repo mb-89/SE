@@ -32,6 +32,7 @@ type Step struct {
 	Gate        bool     `json:"gate"`
 	Repeatable  bool     `json:"repeatable"`
 	RenamedFrom []string `json:"renamed_from"`
+	Template    string   `json:"template,omitempty"` // the template of its outputs: templates/<template>.md (C15)
 }
 
 // Title is the step's name, or "" when the name is the id in another letter case: the user reads that word once.
@@ -44,6 +45,16 @@ func (s Step) Title() string {
 
 // Label is the step as the user reads it: "6.1 Interfaces", or "kickoff" when the name is the same word.
 func (s Step) Label() string { return strings.TrimSpace(s.ID + " " + s.Title()) }
+
+// Owner gives the step of the model whose owned paths hold p, or false.
+func Owner(model []Step, p string) (Step, bool) {
+	for _, s := range model {
+		if s.owned(p) {
+			return s, true
+		}
+	}
+	return Step{}, false
+}
 
 // owned says whether p is in the step's owned paths. An owned path that ends in "/" is a folder.
 func (s Step) owned(p string) bool { return s.ownerOf(p) != "" }
@@ -112,11 +123,13 @@ func parseModel(name string, b []byte) ([]Step, error) {
 		case "name":
 			s.Name, err = strconv.Unquote(v)
 		case "inputs":
-			s.Inputs, err = stringArray(v)
+			s.Inputs, err = StringArray(v)
 		case "owns":
-			s.Owns, err = stringArray(v)
+			s.Owns, err = StringArray(v)
+		case "template":
+			s.Template, err = strconv.Unquote(v)
 		case "renamed_from":
-			s.RenamedFrom, err = stringArray(v)
+			s.RenamedFrom, err = StringArray(v)
 		case "gate":
 			s.Gate, err = strconv.ParseBool(v)
 		case "repeatable":
@@ -134,8 +147,8 @@ func parseModel(name string, b []byte) ([]Step, error) {
 	return steps, nil
 }
 
-// stringArray reads a one-line TOML array of strings.
-func stringArray(v string) ([]string, error) {
+// StringArray reads a one-line TOML array of strings (the process model, modules.toml).
+func StringArray(v string) ([]string, error) {
 	inner, ok := strings.CutPrefix(v, "[")
 	if inner, ok = strings.CutSuffix(inner, "]"); !ok {
 		return nil, errors.New("not an array")

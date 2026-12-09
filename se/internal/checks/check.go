@@ -161,24 +161,31 @@ func sinceCheckpoint(g sio.Git) ([]string, error) {
 // Paths runs the checks of each path at the levels in force in the chat ("" for a release: the project settings
 // and the defaults only, Q9) and keeps their findings in an SE project (C05). read counts the paths a check read;
 // a deleted path has no findings.
-func Paths(x sio.IO, chat string, paths []string) (found []Finding, read int, err error) {
-	for _, p := range paths {
-		var fs []Finding
-		ok := true
-		if isProse(p) {
+func Paths(x sio.IO, chat string, ps []string) (found []Finding, read int, err error) {
+	return paths(x, chat, ps, true)
+}
+
+// paths is Paths; without tree, the rules that read the whole tree do not run (after a tool call, Q1).
+func paths(x sio.IO, chat string, ps []string, tree bool) (found []Finding, read int, err error) {
+	for _, p := range ps {
+		var fs, more []Finding
+		ok, prosed := false, isProse(p)
+		if prosed {
 			fs, err = prose(x, chat, p)
-		} else {
-			fs, ok, err = checkFile(x, chat, p)
+		}
+		if err == nil {
+			more, ok, err = checkFile(x, chat, p, tree)
 		}
 		switch {
 		case errors.Is(err, sio.ErrNotFound):
+			err = nil
 			continue
 		case err != nil:
 			return nil, read, err
-		case ok:
+		case ok || prosed:
 			read++
 		}
-		found = append(found, fs...)
+		found = append(found, append(fs, more...)...)
 	}
 	return found, read, nil
 }
@@ -201,7 +208,7 @@ func After(x sio.IO, ev sio.Event) cli.Answer {
 	if err != nil || state.Mode(x) != "SE" {
 		return cli.Result("")
 	}
-	found, _, err := Paths(x, ev.Chat, []string{p})
+	found, _, err := paths(x, ev.Chat, []string{p}, false)
 	if err != nil {
 		return cli.Result("").Warn("cannot check "+p+" ("+err.Error()+")", "se check "+p)
 	}
@@ -250,7 +257,7 @@ func prose(x sio.IO, chat, p string) ([]Finding, error) {
 }
 
 // valeCause is the cause of a Vale that did not run: Vale's runtime error, or why it could not start, without the
-// remedy the programs module adds ("vale is not installed; run se install --repair": the finding has its remedy).
+// remedy the programs module adds (the finding has its own remedy).
 func valeCause(err error) string {
 	if errors.As(err, new(runError)) {
 		return "Vale did not run (" + err.Error() + ")"
@@ -267,7 +274,7 @@ func valeCause(err error) string {
 // repaired by the installer (C38).
 func valeRemedy(x sio.IO, p string, err error) string {
 	if !errors.As(err, new(runError)) {
-		return "se install --repair"
+		return "RUNME setup install vale"
 	}
 	if !exists(x.Files, ValeConfig) {
 		return "se new (it writes the missing " + ValeConfig + ")"
@@ -295,18 +302,28 @@ func toolLevel(in state.Layers, tool string) (string, bool) {
 	return severities()[strictest], true
 }
 
-// rule is a check of one kind of file. Its level in force comes from C04.
+// rule is a check of one kind of file. Its level in force comes from C04. A tree rule reads the whole tree too:
+// it does not run after a tool call (Q1: hook 0.2 s, trace check 2 s).
 type rule struct {
 	id    string
 	reads func(p string) bool
-	find  func(p string, b []byte) []Finding // checkFile sets Rule, Path and Severity
+	find  func(x sio.IO, p string, b []byte) []Finding // checkFile sets Rule, Path and Severity
+	tree  bool
 }
 
 // fileRules are the rules that read one file: the checks built so far.
 func fileRules() []rule {
+	contracts := func(p string) bool { return path.Base(p) == "contracts.json" }
+	md := func(p string) bool { return path.Ext(p) == ".md" }
 	return []rule{
-		{id: "des-004", reads: func(p string) bool { return path.Base(p) == "contracts.json" }, find: noUsers},
-		{id: "se-002", reads: func(p string) bool { return formatOf(p) != "" }, find: noFormat},
+		{id: "des-004", reads: contracts, find: func(_ sio.IO, p string, b []byte) []Finding { return noUsers(p, b) }},
+		{id: "se-002", reads: func(p string) bool { return formatOf(p) != "" }, find: func(_ sio.IO, p string, b []byte) []Finding { return noFormat(p, b) }},
+		{id: "doc-001", reads: md, find: brokenLinks},
+		{id: "tpl-001", reads: md, find: templateGap},
+		{id: "mod-001", reads: isCode, find: blockUse},
+		{id: "tst-003", reads: isCode, find: staleSuite},
+		{id: "trc-001", reads: func(p string) bool { return md(p) || isCode(p) }, find: untraced, tree: true},
+		{id: "tst-002", reads: contracts, find: untested, tree: true},
 	}
 }
 
@@ -324,7 +341,8 @@ const FailRule = "se-006"
 // trailer names an unknown step (C42); se-006 SE failed (C43 use 4); se-007 tests did not run (C32 error 2, E7
 // reports it). A person's level replaces the reporter's severity.
 func levels() map[string]string {
-	return map[string]string{"des-004": "error", "doc-003": "warning", "tst-002": "error",
+	return map[string]string{"des-004": "error", "doc-001": "warning", "doc-003": "warning", "tpl-001": "warning",
+		"trc-001": "warning", "mod-001": "error", "tst-002": "error", "tst-003": "error",
 		"se-001": "warning", "se-002": "error", "se-003": "critical", "se-004": "critical", "se-005": "warning",
 		"se-006": "critical", "se-007": "warning"}
 }
@@ -358,38 +376,35 @@ func Settings() map[string]any {
 
 // checkFile runs the rules that read p, at the levels in force in the chat, and keeps their findings in an SE
 // project, with the findings of its settings read. ok is false when no rule reads p. A deleted file has no
-// findings: its open findings are removed, and the error is sio.ErrNotFound.
-func checkFile(x sio.IO, chat, p string) (found []Finding, ok bool, err error) {
-	var in state.Layers // the settings, read once when a rule reads p
+// findings of these rules: they are removed, and the error is sio.ErrNotFound.
+func checkFile(x sio.IO, chat, p string, tree bool) (found []Finding, ok bool, err error) {
+	var rules []rule
 	var ids []string
-	var b []byte
 	for _, r := range fileRules() {
-		if !r.reads(p) {
-			continue
+		if r.reads(p) && (tree || !r.tree) {
+			rules, ids = append(rules, r), append(ids, r.id)
 		}
-		if ids == nil {
-			in = state.Read(x, Settings(), chat)
-			if b, err = x.Files.Read(p); errors.Is(err, sio.ErrNotFound) && state.Mode(x) == "SE" {
-				if e := keep(x.Files, p, nil, nil); e != nil {
-					err = e
-				}
-			}
-			if err != nil {
-				return nil, true, err
-			}
-		}
-		ids = append(ids, r.id)
+	}
+	if len(rules) == 0 {
+		return nil, false, nil
+	}
+	in := state.Read(x, Settings(), chat) // the settings, read once
+	b, err := x.Files.Read(p)
+	if errors.Is(err, sio.ErrNotFound) && state.Mode(x) == "SE" {
+		err = cmp.Or(keep(x.Files, p, ids, nil), err)
+	}
+	if err != nil {
+		return nil, true, err
+	}
+	for _, r := range rules {
 		severity, on := level(in, r.id, "")
 		if !on {
 			continue
 		}
-		for _, f := range r.find(p, b) {
+		for _, f := range r.find(x, p, b) {
 			f.Rule, f.Path, f.Severity = r.id, p, severity
 			found = append(found, f)
 		}
-	}
-	if len(ids) == 0 {
-		return nil, false, nil
 	}
 	if state.Mode(x) == "SE" {
 		err = errors.Join(keep(x.Files, p, ids, found), apply(x, chat, in.Found()))

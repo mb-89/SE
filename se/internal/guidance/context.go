@@ -68,6 +68,9 @@ func StepContext(x sio.IO, step string) (Context, error) {
 			c.Template = n.Name
 		}
 	}
+	if i := slices.IndexFunc(model, func(s state.Step) bool { return s.ID == step }); model[i].Template != "" {
+		c.Template = model[i].Template // the project's model names the step's template (C15)
+	}
 	if state.Mode(x) == "SE" {
 		if err := load(x, step, loaded); err != nil {
 			return c, err
