@@ -3,8 +3,8 @@
 Round 2 rebuilt the code after the chapter 7 rework (CR-11 to CR-14). Gate 7 passed provisionally ([gate7-second-pass.md](../gate-reviews/gate7-second-pass.md)). Round 1 follows below as history. Method: [method8.md](method8.md), with one change: round 2 ran as nine items, not waves (`ch8/items.json`). Each item was built in a visible cloud session on its own branch and landed by `python3 ch8/build.py land`. Change requests: [CR-11](../changes/CR-11.md), [CR-12](../changes/CR-12.md), [CR-13](../changes/CR-13.md) (part 7: the integrator's rows 801 to 818), [CR-14](../changes/CR-14.md). [CR-15](../changes/CR-15.md) (the hub) is for the next iteration.
 
 ## Bottom line (round 2)
-- Every ready test passes: in memory (157 pass, 0 fail) and through the real program with real files, git, Vale, Lefthook and harness events (145 pass, 0 fail). Four cases reinstall a package through apt and run only on the reference machine (CR-13 #818).
-- The release suite (agent runs and judged tests, `SE_SUITE=1`): see "Release suite" below.
+- Every ready work test passes: in memory (157 pass, 0 fail) and through the real program with real files, git, Vale, Lefthook and harness events (145 pass, 0 fail). Four cases reinstall a package through apt and run only on the reference machine (CR-13 #818).
+- The release suite (agent runs, judged and timed tests, `SE_SUITE=1`, real mode): 20 of 25 pass. The 5 that fail are named below.
 - Built in round 2, absent in round 1: the installer for real (`RUNME setup`, `bin/se`, hooks with mode 0755, the lockfile check), push to dev and to release, the shell door with block lists as data files, the OS door (C44), the retro and the operation log, the change flow, and the session start.
 - Named gaps for chapter 9 are in the open points below.
 
@@ -14,6 +14,15 @@ Round 2 rebuilt the code after the chapter 7 rework (CR-11 to CR-14). Gate 7 pas
 - Items: i1-push, i2-runme, i3-state, i4-learn, i5-checks, i6-start, i7-change, i8-os, i9-suite. Each item's hand-in note is in [progress/](progress/).
 - Review: [review-r2.md](review-r2.md) (16 findings: 0 critical, 6 errors, 7 warnings, 3 info). Two fix items ([fix-r1](progress/fix-r1.md): findings 1, 2, 13 and 14; [fix-r2](progress/fix-r2.md): 3 to 6 and 8) and the integrator (7, 9, 14 and 16) fixed them. Four went to chapter 9 (below), and #12 was closed under the person's rule: SE guards against mistakes, not malice.
 - 52 commits and 58 merges since the gate 7 state (`df30e860`, 21:13 UTC), in about 1 h 40 min.
+
+## Release suite (round 2)
+The method runs the whole suite at a release, not at this gate (8, "Not here"). It ran once here, after CR-13 #815. The runs are claude -p with the person's allow list, headless. 20 of 25 pass ([progress/i9-suite.md](progress/i9-suite.md)). The 5 that fail:
+- Q11.v and Q4.vb: they read SE's own `release` branch on GitHub. SE has no release yet. They pass after the first release.
+- F32.vb (4 of 7 criteria): it needs the `se-prose-review` agent of E5, which is not built. Named gap.
+- Q15.v (a timed test): 135 s for a 65 s run, against a limit of 120 s, and `se test` gives no "se: progress:" line. Named gap: the progress line and the overhead.
+- S3.r3c is flaky. It passed the run before. In this run the agent asked for the goals and started no worker, because no project was described.
+
+Seen in the transcripts, without a failing case: after `se kickoff`, `se explain` still answers "no step open". A step tool with no output (`se s2`) refuses ("nothing committed") instead of opening the step. Both go to chapter 9.
 
 ## 8.5 Gate preparation (round 2, the author's pass)
 - Every ready test passes on the default branch. Commands: `cd se && go test ./...`; `go test ./tests/` (157 pass); `SE_MODE=real go test ./tests/` (145 pass, 4 reference-machine only), with vale 3.30.0 and lefthook on `PATH`; `SE_WRONG=1 go test ./tests/` passes; `SE_REAL=1 go test ./internal/io/...` passes. Ok.
