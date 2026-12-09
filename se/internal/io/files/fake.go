@@ -13,14 +13,38 @@ import (
 // as Real. Seed, Mkdir and Delete are for the test that builds the world; they check no owner.
 type Fake struct {
 	Rules
-	m    map[string][]byte
-	dirs map[string]bool
-	base string      // the folder of the repository in the map ("" for the root): At
-	mu   *sync.Mutex // Update's lock
+	m     map[string][]byte
+	dirs  map[string]bool
+	links map[string]string // absolute link path to its absolute target: Link
+	base  string            // the folder of the repository in the map ("" for the root): At
+	mu    *sync.Mutex       // Update's lock
 }
 
 func NewFake(r Rules) *Fake {
-	return &Fake{Rules: r, m: map[string][]byte{}, dirs: map[string]bool{}, mu: &sync.Mutex{}}
+	f := &Fake{Rules: r, m: map[string][]byte{}, dirs: map[string]bool{}, links: map[string]string{}, mu: &sync.Mutex{}}
+	f.real = f.resolve
+	return f
+}
+
+// Link makes the absolute path link a symbolic link to the absolute path target, as the world does.
+func (f *Fake) Link(link, target string) { f.links[clean(link)] = clean(target) }
+
+// resolve gives the absolute path p with the links resolved (a link to a link too, up to 40, as the disk does).
+func (f *Fake) resolve(p string) string {
+	for range 40 {
+		next := p
+		for l, target := range f.links {
+			if rest, ok := strings.CutPrefix(p, l); ok && (rest == "" || rest[0] == '/') {
+				next = target + rest
+				break
+			}
+		}
+		if next == p {
+			return p
+		}
+		p = next
+	}
+	return p
 }
 
 // key gives the key in the map of a cleaned path q in the area a.
@@ -50,7 +74,7 @@ func (f *Fake) At(dir string) (*Fake, error) {
 	if r.Repo != "" {
 		r.Repo = path.Join(r.Repo, q)
 	}
-	return &Fake{Rules: r, m: f.m, dirs: f.dirs, base: f.key(q, a), mu: f.mu}, nil
+	return &Fake{Rules: r, m: f.m, dirs: f.dirs, links: f.links, base: f.key(q, a), mu: f.mu}, nil
 }
 
 func (f *Fake) In(dir string) (sio.Files, error) { return f.At(dir) }

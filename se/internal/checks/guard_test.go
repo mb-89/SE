@@ -158,9 +158,11 @@ func TestReplacedIsData(t *testing.T) {
 }
 
 // E6 behaviour 1 and finding 4 of the wave 2 review: a Write outside the repository is refused; an absolute path
-// in the repository is inside, whatever folder of it the call runs in.
+// in the repository is inside, whatever folder of it the call runs in. Finding 4 of the wave 3 review: also
+// through a symbolic link to the repository (/v is a link to /w).
 func TestGuardWriteTarget(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Default(), Repo: "/w/proj"})
+	tree.Link("/v", "/w")
 	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\n"))
 	x := sio.IO{Files: tree, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}), Env: map[string]string{}}
 	for _, c := range []struct {
@@ -173,6 +175,8 @@ func TestGuardWriteTarget(t *testing.T) {
 		{"a/../notes/a.md", "not built"},
 		{"/w/proj/se.toml", "refuse C04"},
 		{"/w/proj/ch6/../.se/sessions/c1.toml", "refuse C04"},
+		{"/v/proj/notes/a.md", "not built"},
+		{"/v/proj/se.toml", "refuse C04"},
 	} {
 		args, _ := json.Marshal(map[string]string{"file_path": c.p, "content": "x"})
 		a := Guard(x, sio.Event{Kind: "pre-tool", Name: "Write", Cwd: "/w/proj/ch6", Args: string(args)})

@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"se/internal/api"
 	"se/internal/checks"
 	"se/internal/cli"
 	sio "se/internal/io"
@@ -19,10 +20,11 @@ import (
 
 // Release is `se release` (C32): it releases the default branch, with no uncommitted change. It reads the project
 // settings and the defaults only, never a chat's (Q9): E6 checks the whole release tree again with them, and E7 runs
-// every test of every language (the release suite, F15). Any open warning, error or critical finding, or a failed test, gives
-// no tag (F16). Else it reports the version, the landings since the last tag, the project settings off their
-// defaults, the landings made under chat settings and the open high risks, asks the person, and on yes tags HEAD
-// with the report as the tag's record and pushes the tag to the default branch's remote.
+// every test of every language (the release suite, F15). Any open warning, error or critical finding (tests that
+// did not run are the warning se-007), or a failed test, gives no tag (F16). Else it reports the version, the
+// landings since the last tag, the project settings off their defaults, the landings made under chat settings and
+// the open high risks, asks the person, and on yes tags HEAD with the report as the tag's record and pushes the tag
+// to the default branch's remote.
 //
 // Not built: the release's own chat with the release agent (CR-1), the record in .se/releases/ and the changelog.
 func Release(x sio.IO, schema state.Schema, args []string, t cli.Term) cli.Answer {
@@ -67,11 +69,19 @@ func Release(x sio.IO, schema state.Schema, args []string, t cli.Term) cli.Answe
 		return stopped(err, "run the release suite")
 	}
 	settings, found := state.OffDefault(x, schema)
-	if err := checks.Apply(x, found); err != nil {
-		return cli.Fail("cannot keep the findings of the settings ("+err.Error()+")", "se release again")
-	}
 	open, err := checks.Open(x)
 	if err != nil {
+		return stopped(err, "read the open findings")
+	}
+	for _, f := range open { // the tests that did not run now: their findings replace the open ones (C32 error 2)
+		if f.Rule == testsel.NotRunRule {
+			found = append(found, api.Closed(f.Rule, f.Path))
+		}
+	}
+	if err := checks.Apply(x, append(found, suite.Found...)); err != nil {
+		return cli.Fail("cannot keep the findings of the settings ("+err.Error()+")", "se release again")
+	}
+	if open, err = checks.Open(x); err != nil {
 		return stopped(err, "read the open findings")
 	}
 	open = slices.DeleteFunc(open, func(f checks.Finding) bool {
@@ -250,8 +260,8 @@ func lastLine(s string) string {
 }
 
 // releaseReport gives the items of the report the person confirms, which the tag keeps as its record (C32): the
-// version, the landings since the last tag, what passed, the project settings off their defaults, the landings
-// under chat settings and the open high risks.
+// version, the landings since the last tag, what passed, the languages whose tests did not run (se-007 switched
+// off), the project settings off their defaults, the landings under chat settings and the open high risks.
 func releaseReport(version, kind string, since []sio.Commit, suite testsel.Outcome, settings, risks []string) []string {
 	landings := 0
 	var chat []string
@@ -271,17 +281,22 @@ func releaseReport(version, kind string, since []sio.Commit, suite testsel.Outco
 			chat = append(chat, "landing "+n+": "+strings.Join(set, ", "))
 		}
 	}
-	tests := "(no tests)"
-	if suite.Selected > 0 {
-		tests = fmt.Sprintf("(%d of %d tests)", suite.Passed, suite.Selected)
+	passes := "passes: all checks"
+	switch {
+	case suite.Selected > 0:
+		passes += fmt.Sprintf(", release suite (%d of %d tests)", suite.Passed, suite.Selected)
+	case len(suite.NotRun) == 0:
+		passes += ", release suite (no tests)"
 	}
-	items := []string{
-		fmt.Sprintf("%s (%s): %d landings", version, kind, landings),
-		"passes: all checks, release suite " + tests,
-		"project settings off default: " + orNone(settings, "; "),
+	items := []string{fmt.Sprintf("%s (%s): %d landings", version, kind, landings), passes}
+	if len(suite.NotRun) > 0 { // only when the person switched se-007 off
+		items = append(items, "tests not run: "+strings.Join(suite.NotRun, ", "))
+	}
+	items = append(items,
+		"project settings off default: "+orNone(settings, "; "),
 		"chat settings: ignored, checks run again with project settings",
 		fmt.Sprintf("landings under chat settings since the last tag: %d", len(chat)),
-	}
+	)
 	if len(chat) > 0 {
 		items[len(items)-1] += " (" + strings.Join(chat, "; ") + ")"
 	}

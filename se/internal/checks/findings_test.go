@@ -237,6 +237,13 @@ func TestAfterAbsolutePath(t *testing.T) {
 	if a := After(x, ev); a.Kind != cli.Done || a.Result != "" || len(a.Warnings) > 0 {
 		t.Fatalf("outside: %+v", a)
 	}
+	// Finding 4 of the wave 3 review: the event names the repository through a symbolic link (macOS /var).
+	tree.Link("/var", "/private/var")
+	tree.Repo = "/private/var/repo"
+	ev.Cwd, ev.Args = "/var/repo", `{"file_path": "/var/repo/docs/changes/c1.md"}`
+	if a := After(x, ev); a.Kind != cli.Done || !strings.Contains(a.Result, "docs/changes/c1.md:1: se-002 error") {
+		t.Fatalf("through a link: %+v", a)
+	}
 }
 
 // CR-6 E3 (C05): se-001, a check tool that did not run, has the severity of the strictest rule in force that the

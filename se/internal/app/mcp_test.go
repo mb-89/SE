@@ -5,6 +5,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"se/internal/io/git"
 )
 
 // C28 use 3: `se mcp` serves the tools of the registry over MCP (JSON-RPC 2.0, one message per line); a call runs
@@ -71,5 +73,23 @@ func TestMCP(t *testing.T) {
 	}
 	if b, _ := tree.Read("docs/raid.md"); !strings.Contains(string(b), "| R1 | risk | A |") || strings.Contains(string(b), "| B |") {
 		t.Errorf("register: %s", b)
+	}
+}
+
+// Finding 1 of the wave 3 review (C28 use 4, CR-7 G1): the harness starts `se mcp`, so the process names no chat;
+// every tools/call is the agent's call all the same, and `se config set` there is refused (C04 error 2).
+func TestMCPCallIsTheAgents(t *testing.T) {
+	x, tree := world(t, true)
+	if err := x.Git.(*git.Fake).CheckoutNew("work"); err != nil {
+		t.Fatal(err)
+	}
+	in := `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"config","arguments":` +
+		`{"args":["set","rule.doc-003.on","false","--project","--reason","the agent wants it"]}}}`
+	_, out, _ := run(x, in, "mcp")
+	if !strings.Contains(out, "only the person changes settings") || !strings.Contains(out, `"isError":true`) {
+		t.Fatalf("%s", out)
+	}
+	if b, _ := tree.Read("se.toml"); strings.Contains(string(b), "doc-003") {
+		t.Fatalf("the setting was written: %s", b)
 	}
 }

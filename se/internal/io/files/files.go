@@ -74,6 +74,9 @@ type Rules struct {
 	Install string // absolute path of the installation; "" for none
 	Temp    string // absolute path of the temp folder; "" for none
 	Repo    string // absolute path of the repository: an absolute path in it is a path of the repository
+	// real gives the real path of an absolute path: every symbolic link resolved, as far as the path exists
+	// (the E6 design: targets are resolved through symbolic links). nil: the path as it is.
+	real func(p string) string
 }
 
 type area int
@@ -85,7 +88,8 @@ const (
 )
 
 // where cleans p and says which area it is in. A relative path is in the repository, and so is an absolute path
-// in Repo; it is made relative.
+// in Repo; it is made relative. An absolute path and the areas are compared as real paths, so a path through a
+// symbolic link (macOS /tmp and /var, a linked home folder) is in the area it leads to.
 func (r Rules) where(p string) (string, area, error) {
 	q := clean(p)
 	out := &sio.Refused{Msg: p + " is outside the repository, the installation and the temp folder"}
@@ -95,12 +99,19 @@ func (r Rules) where(p string) (string, area, error) {
 		}
 		return q, repo, nil
 	}
+	realPath := func(p string) string {
+		if r.real == nil {
+			return p
+		}
+		return r.real(p)
+	}
+	q = realPath(q)
 	// under gives q relative to root, when q is in root.
 	under := func(root string) (string, bool) {
 		if root == "" {
 			return "", false
 		}
-		root = clean(root)
+		root = realPath(clean(root))
 		if q == root {
 			return ".", true
 		}

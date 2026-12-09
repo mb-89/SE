@@ -121,17 +121,16 @@ func Count(fs []Finding, severity string) int {
 	return n
 }
 
-// Blocking runs the rules on the changed files at the levels in force, and reports. Error findings on other files
-// are not the landing's; critical ones are. A deleted file has no findings: its open findings are removed.
+// Blocking runs the rules on the changed files at the levels in force (the prose rules too: a person may raise
+// them to error), and reports. Error findings on other files are not the landing's; critical ones are. A deleted
+// file has no findings: its open findings are removed.
 func Blocking(x sio.IO, changed []string) (Report, error) {
 	var r Report
-	for _, p := range changed {
-		found, _, err := checkFile(x, x.Harness.Caller(x.Env).Chat, p)
-		if err != nil && !errors.Is(err, sio.ErrNotFound) {
-			return r, err
-		}
-		r.Found = append(r.Found, found...)
+	found, _, err := Paths(x, x.Harness.Caller(x.Env).Chat, changed)
+	if err != nil {
+		return r, err
 	}
+	r.Found = found
 	ff, err := open(x.Files)
 	if err != nil {
 		return r, err

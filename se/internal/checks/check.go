@@ -2,6 +2,7 @@
 package checks
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -157,45 +158,42 @@ func After(x sio.IO, ev sio.Event) cli.Answer {
 	return cli.Result(summary(found))
 }
 
-// prose runs Vale on the person's Markdown file in the chat. Built so far: up to running Vale (reading its
-// findings answers sio.ErrNotImplemented); when Vale does not run, the finding se-001 at the level of toolLevel
-// (CR-6 E3). Only an SE project keeps the finding (C13).
+// prose runs Vale on the person's Markdown file in the chat: its alerts are findings of the prose rule at its
+// level in force (warnings now, F32); when Vale does not run, the finding se-001 at the level of toolLevel (CR-6
+// E3, CR-7 G7). They replace the file's earlier findings of these rules (when Vale did not run, its earlier
+// findings stay); a deleted file's findings are removed, and the error is sio.ErrNotFound. Only an SE project keeps
+// them (C13).
 func prose(x sio.IO, chat, p string) ([]Finding, error) {
 	if _, err := x.Files.Read(p); err != nil {
+		if errors.Is(err, sio.ErrNotFound) && state.Mode(x.Files) == "SE" {
+			err = cmp.Or(keep(x.Files, p, nil, nil), err) // a deleted file has no findings
+		}
 		return nil, err
 	}
-	err := Vale(x, p)
-	if err == nil {
-		return nil, sio.ErrNotImplemented // reading Vale's findings
-	}
-	f := Finding{Rule: toolRule, Path: p, Cause: "vale did not run (" + err.Error() + ")", Remedy: "se install --repair"}
-	found := []Finding{}
 	in := state.Read(x, Settings(), chat)
-	if severity, on := toolLevel(in, "vale"); on {
-		f.Severity = severity
-		found = append(found, f)
+	alerts, err := Vale(x, p)
+	found, ids := []Finding{}, []string{toolRule}
+	if err != nil {
+		if severity, on := toolLevel(in, "vale"); on {
+			found = append(found, Finding{Rule: toolRule, Path: p, Severity: severity,
+				Cause: "vale did not run (" + err.Error() + ")", Remedy: "se install --repair"})
+		}
+	} else {
+		ids = append(ids, served("vale")...)
+		severity, on := level(in, proseRule, "")
+		for _, f := range alerts {
+			if on {
+				f.Severity = severity
+				found = append(found, f)
+			}
+		}
 	}
 	if state.Mode(x.Files) == "SE" {
-		if err := errors.Join(keep(x.Files, p, []string{f.Rule}, found), Apply(x, in.Found())); err != nil {
+		if err := errors.Join(keep(x.Files, p, ids, found), Apply(x, in.Found())); err != nil {
 			return nil, fmt.Errorf("cannot keep the findings of %s (%w)", p, err)
 		}
 	}
 	return found, nil
-}
-
-// Vale runs Vale on the file p, the prose check of a changed file (F32); an error when Vale does not run. The
-// bench times it (C31 use 3).
-func Vale(x sio.IO, p string) error {
-	_, err := x.Programs.Run("vale", []string{"--output=JSON", p}, "")
-	return err
-}
-
-// served gives the rules a check tool serves: Vale serves the prose rules (F32).
-func served(tool string) []string {
-	if tool == "vale" {
-		return []string{"doc-003"}
-	}
-	return nil
 }
 
 // toolLevel gives the severity of se-001 for a check tool that did not run (C05, CR-6 E3): the level the person set
@@ -241,11 +239,11 @@ const FailRule = "se-006"
 // rules too (C05, CR-6 E3): se-001 a check tool did not run (the strictest rule it serves: Vale serves the prose
 // rules, warnings for now, F32: toolLevel); se-002 a stored file without its format line (C41); se-003 the op log not written
 // (C06); se-004 a settings layer changed outside se config (critical; warning when committed, C04); se-005 a
-// trailer names an unknown step (C42); se-006 SE failed (C43 use 4). A person's level replaces the reporter's
-// severity.
+// trailer names an unknown step (C42); se-006 SE failed (C43 use 4); se-007 tests did not run (C32 error 2, E7
+// reports it). A person's level replaces the reporter's severity.
 var levels = map[string]string{"des-004": "error", "doc-003": "warning", "tst-002": "error",
 	"se-001": "warning", "se-002": "error", "se-003": "critical", "se-004": "critical", "se-005": "warning",
-	"se-006": "critical"}
+	"se-006": "critical", "se-007": "warning"}
 
 // level gives the severity of the rule id in force (C04), and false when the rule is off. reported is the
 // severity its reporter gave, which stands unless the person set the rule's level; "" takes the level in force.
