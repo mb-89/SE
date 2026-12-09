@@ -171,3 +171,31 @@ func TestJest(t *testing.T) {
 		t.Fatalf("%+v %v", r, err)
 	}
 }
+
+// Finding 23 of the wave 3 review (C19): a Go module in a subfolder (se/ in SE's own repository) is listed and
+// tested in its folder; its go.mod affects its own packages.
+func TestGoModuleInASubfolder(t *testing.T) {
+	tree := files.NewFake(files.Rules{Owners: files.Default(), Repo: "/r"})
+	for p, s := range map[string]string{"se.toml": "format = \"settings/1\"\n", "se/go.mod": "module m\n\ngo 1.24\n",
+		"se/a/a.go": "package a\n", "se/a/a_test.go": "package a\n\nimport \"testing\"\n\nfunc TestA(t *testing.T) {}\n"} {
+		_ = tree.Seed(p, []byte(s))
+	}
+	g := git.NewFake(tree)
+	g.Init("main")
+	if _, err := g.CommitAll("start", false); err != nil {
+		t.Fatal(err)
+	}
+	p := programs.NewFake()
+	p.Teach(programs.Line("go", append([]string{"-C", "se"}, goListArgs()...)), sio.Result{Stdout: `{"ImportPath": "m/a", "Dir": "/r/se/a", "GoFiles": ["a.go"], "TestGoFiles": ["a_test.go"]}
+{"ImportPath": "m/a.test", "Dir": "/tmp/go-build", "Deps": ["m/a [m/a.test]", "testing"]}
+`})
+	p.Teach("go -C se test -json -count=1 m/a", sio.Result{Stdout: `{"Action":"pass","Package":"m/a","Test":"TestA"}` + "\n"})
+	x := sio.IO{Files: tree, Git: g, Programs: p, Clock: clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC))}
+	r, err := goTests(x, selection{changed: []string{"se/go.mod"}})
+	if err != nil || r.total != 1 || len(r.tests) != 1 || r.tests[0].ID != "m/a.TestA" || r.tests[0].Result != "pass" {
+		t.Fatalf("%+v %v", r, err)
+	}
+	if r, err := goTests(x, selection{changed: []string{"go.mod"}}); err != nil || len(r.tests) != 0 {
+		t.Fatalf("a go.mod of no module: %+v %v", r, err)
+	}
+}
