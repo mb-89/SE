@@ -85,3 +85,34 @@ func TestCheckpointNeedsAWorkBranch(t *testing.T) {
 		}
 	}
 }
+
+// C02 use 3 (CR-7 G8): a file an element owns and no step owns goes with the checkpoint of the step in which it
+// changed; the project settings file does not, and a file no one owns is still refused.
+func TestCheckpointTakesElementFiles(t *testing.T) {
+	tree := files.NewFake(files.Rules{Owners: files.Default()})
+	g := git.NewFake(tree)
+	g.Init("main")
+	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\n"))
+	if _, err := g.CommitAll("start", false); err != nil {
+		t.Fatal(err)
+	}
+	if err := g.CheckoutNew("work"); err != nil {
+		t.Fatal(err)
+	}
+	x := sio.IO{Files: tree, Git: g, Harness: harness.NewFake(nil), Env: map[string]string{}}
+	_ = tree.Seed("ch6/goals.md", []byte("# Goals\n"))
+	_ = tree.Seed("AGENTS.md", []byte("# Agents\n"))
+	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\nrule.des-004.on = false\n"))
+	if a := Checkpoint(x, []string{"--step", "kickoff"}); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "se.toml") {
+		t.Fatalf("se.toml: %+v", a)
+	}
+	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\n"))
+	a := Checkpoint(x, []string{"--step", "kickoff"})
+	if a.Kind != cli.Done || !strings.Contains(a.Result, "(2 files)") {
+		t.Fatalf("got %+v", a)
+	}
+	l, _ := g.Log("HEAD")
+	if !slices.Equal(l[0].Files, []string{"AGENTS.md", "ch6/goals.md"}) {
+		t.Fatalf("committed %v", l[0].Files)
+	}
+}

@@ -15,7 +15,8 @@ import (
 const Version = "7.2.0"
 
 // Checkpoint is `se checkpoint --step <id>` (C02): it commits the changed files, which must all be in the step's
-// owned paths, and only them, with the `SE-Step:` and `SE-Version:` trailers. Only E2 commits, on the work branch.
+// owned paths or in an element's owned paths outside every step (C02 use 3: AGENTS.md, docs/decisions/), and only
+// them, with the `SE-Step:` and `SE-Version:` trailers. Only E2 commits, on the work branch.
 func Checkpoint(x sio.IO, args []string) cli.Answer {
 	if len(args) != 2 || args[0] != "--step" {
 		return cli.Refuse("se checkpoint takes --step <id>", "se checkpoint --step <id>")
@@ -44,7 +45,7 @@ func Checkpoint(x sio.IO, args []string) cli.Answer {
 		return cli.Refuse(err.Error(), "run se checkpoint in a Git repository with a commit")
 	}
 	for _, p := range changed {
-		if !step.owned(p) {
+		if !step.owned(p) && !elementOnly(model, p) {
 			return cli.Refuse(fmt.Sprintf("%s is outside the owned paths of step %s; its owner is %s", p, step.ID, ownerOf(model, p)),
 				"checkpoint it with its own step, or move it into "+strings.Join(step.Owns, ", "))
 		}
@@ -85,6 +86,15 @@ func onDefault(g sio.Git) (cause, fix string, ok bool) {
 		return def + " is the default branch; only se land writes it", work, true
 	}
 	return "", "", false
+}
+
+// elementOnly says whether p is owned by an element and by no step, so the checkpoint of the step in which it
+// changed commits it (C02 use 3). The project settings file is not: only se config commits it (C04).
+func elementOnly(model []Step, p string) bool {
+	if p == projectFile || files.Default().Owner(p) == "" {
+		return false
+	}
+	return !slices.ContainsFunc(model, func(s Step) bool { return s.owned(p) })
 }
 
 // ownerOf names the step or the element that owns p.

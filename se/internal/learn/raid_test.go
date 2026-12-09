@@ -123,3 +123,35 @@ func TestRaidUnreadableIsRefusal(t *testing.T) {
 		t.Fatalf("release read: %v", err)
 	}
 }
+
+// C09 error 2 (CR-7 G9): a closed risk is no longer a high risk; an entry added later stays in the table, above the
+// list of closed entries.
+func TestRaidClose(t *testing.T) {
+	x, tree := project()
+	add := func(args ...string) cli.Answer { return Raid(x, append([]string{"add"}, args...), true) }
+	closeR := func(args ...string) cli.Answer { return Raid(x, append([]string{"close"}, args...), true) }
+	if a := closeR("R1", "--reason", "x"); a.Kind != cli.Refusal {
+		t.Errorf("no register: %+v", a)
+	}
+	add("risk", "One", "--p", "2", "--i", "5", "--tripwire", "a")
+	add("risk", "Two", "--p", "2", "--i", "4", "--tripwire", "b")
+	if a := closeR("R2", "--reason", "pinned"); a.Result != "R2 closed" {
+		t.Fatalf("%+v", a)
+	}
+	for _, bad := range [][]string{{"R2", "--reason", "again"}, {"R9", "--reason", "x"}, {"R1"}, {"R1", "--reason", " "}} {
+		if a := closeR(bad...); a.Kind != cli.Refusal {
+			t.Errorf("%v: %+v", bad, a)
+		}
+	}
+	if a := add("risk", "Three", "--p", "1", "--i", "4", "--tripwire", "c"); a.Result != "R3 added" {
+		t.Fatalf("%+v", a)
+	}
+	b, _ := tree.Read(raidPath)
+	if !strings.HasSuffix(string(b), "| R3 | risk | Three | 1 | 4 | c |  | person |\n\n## Closed\n\n- R2 closed 2026-12-09 by person: pinned\n") {
+		t.Errorf("register:\n%s", b)
+	}
+	high, err := HighRisks(tree)
+	if err != nil || len(high) != 2 || !strings.HasPrefix(high[0], "R1 ") || !strings.HasPrefix(high[1], "R3 ") {
+		t.Errorf("high risks: %q %v", high, err)
+	}
+}

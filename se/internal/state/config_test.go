@@ -158,10 +158,15 @@ func TestUnknownKeyClosest(t *testing.T) {
 }
 
 // Finding 20 of the wave 2 review (C25 use 1): the session start logs the SE version and the harness name and
-// version.
+// version; the version comes from the chat's transcript (CR-7 G6), never from a variable.
 func TestStartLogsTheHarnessVersion(t *testing.T) {
 	x, tree, _ := project(t, "work")
-	x.Env = map[string]string{"CLAUDE_CODE_VERSION": "2.1.3"}
+	x.Env = map[string]string{"CLAUDE_CODE_VERSION": "9.9.9"}
+	Start(x, schema, sio.Event{Chat: "c1", Dialect: "claude", Kind: "session-start"})
+	if b, _ := tree.Read(".se/op.log"); !strings.Contains(string(b), "harness=claude\tharness_version=unknown") {
+		t.Fatalf("no transcript: op log %q", b)
+	}
+	x.Harness.(*harness.Fake).Chats["c1"] = []string{`{"type":"user","version":"2.1.3"}`}
 	Start(x, schema, sio.Event{Chat: "c1", Dialect: "claude", Kind: "session-start"})
 	if b, _ := tree.Read(".se/op.log"); !strings.Contains(string(b), "harness=claude\tharness_version=2.1.3") {
 		t.Fatalf("op log %q", b)

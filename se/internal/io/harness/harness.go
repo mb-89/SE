@@ -151,8 +151,18 @@ func spawnDepth(env map[string]string) (int, string) {
 	return 1, depthVar
 }
 
-// versionVar names the Claude Code version in the environment Claude Code gives its hooks and shell calls.
-const versionVar = "CLAUDE_CODE_VERSION"
+// version gives the `version` field of the newest transcript entry that has one (Claude Code), or "".
+func version(entries []string) string {
+	for i := len(entries) - 1; i >= 0; i-- {
+		var e struct {
+			Version string `json:"version"`
+		}
+		if json.Unmarshal([]byte(entries[i]), &e) == nil && e.Version != "" {
+			return e.Version
+		}
+	}
+	return ""
+}
 
 // configVar names the folder of Claude Code's own files when it is not ~/.claude.
 const configVar = "CLAUDE_CONFIG_DIR"
@@ -218,8 +228,16 @@ func (Real) SpawnDepth(env map[string]string) (int, string) {
 	return spawnDepth(env)
 }
 
-func (Real) Version(env map[string]string) string   { return env[versionVar] }
 func (Real) Folders(env map[string]string) []string { return folders(env) }
+
+// Version reads the transcript the event named, else the chat's transcript in the project folder.
+func (r Real) Version(chat, at string) string {
+	if b, err := os.ReadFile(at); at != "" && err == nil {
+		return version(lines(string(b)))
+	}
+	l, _ := r.Transcript(chat)
+	return version(l)
+}
 
 func (r Real) Transcript(chat string) ([]string, error) {
 	for _, d := range r.folders("") {
@@ -369,7 +387,7 @@ func (f *Fake) SetCaller(chat string, env map[string]string) error {
 	})
 }
 func (f *Fake) SpawnDepth(env map[string]string) (int, string) { return spawnDepth(env) }
-func (f *Fake) Version(env map[string]string) string           { return env[versionVar] }
+func (f *Fake) Version(chat, _ string) string                  { return version(f.Chats[chat]) }
 func (f *Fake) Folders(env map[string]string) []string         { return folders(env) }
 
 func (f *Fake) Transcript(chat string) ([]string, error) {

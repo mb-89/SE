@@ -41,7 +41,7 @@ func commands() map[string]tool {
 		}},
 		"change": {"record a change of the requirements", nil},
 		"mcp":    {"serve these tools over MCP on stdin and stdout", mcp},
-		"raid": {"add an entry to the RAID register docs/raid.md", func(x sio.IO, args []string, _ cli.Term) cli.Answer {
+		"raid": {"add or close an entry of the RAID register docs/raid.md", func(x sio.IO, args []string, _ cli.Term) cli.Answer {
 			return learn.Raid(x, args, state.Mode(x.Files) == "SE")
 		}},
 		"trace":       {"check the trace from requirements to tests", nil},
