@@ -487,7 +487,7 @@
     "harness-entry"
    ],
    "uses": [
-    "RUNME setup install  ->  apm install writes the harness files in the home folder, for each harness it finds: Claude Code `~/.claude/` (the agent `agents/se.md`, the skills `skills/<name>/SKILL.md`, `settings.json` with the hooks of the session start and of the shell door before and after a tool call) and its MCP entry in `~/.claude.json` (`mcpServers`: `se mcp`); Copilot its user folder (CR-13 #401)"
+    "RUNME setup install  ->  apm install writes the harness files in the home folder, for each harness it finds: Claude Code `~/.claude/` (the agent `agents/se.md`, the skills `skills/<name>/SKILL.md`, `settings.json` with the hooks of the session start and of the shell door before and after a tool call) and no MCP entry (its shell door rewrites each command, so the agent runs `se <command>` in the shell; CR-13 #814); Copilot its user folder (CR-13 #401)"
    ],
    "crosses": "The harness files for each target. The hook before a tool call is the shell door (C29).",
    "errors": [
