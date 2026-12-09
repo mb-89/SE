@@ -194,6 +194,8 @@ func (m *memory) sh(line string) error {
 			err = m.git.Checkout(last)
 		case is("mkdir", "-p"):
 			err = m.files.Mkdir(last)
+		case is("git", "init", "-b"):
+			m.git.Init(last) // a repository with no commits yet
 		case is("git", "init", "--bare"):
 			m.git.InitBare(last)
 		case len(a) == 5 && a[0] == "git" && a[1] == "remote" && a[2] == "add":
@@ -218,9 +220,8 @@ func (m *memory) run(t *testing.T, c *Case, r Run) result {
 	case len(r.Steps) > 0:
 		var last result
 		for _, s := range r.Steps {
-			last = m.run(t, c, s)
-			if last.notImplemented() { // a step that is a stand-in: the steps after it need what it does
-				return last
+			if last = m.run(t, c, s); last.notImplemented() {
+				return last // the later steps need what this one did not build: red for the right reason
 			}
 		}
 		return last
