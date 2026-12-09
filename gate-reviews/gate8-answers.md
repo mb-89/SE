@@ -46,6 +46,7 @@ Proposed verdict: pass, with conditions 1 to 3 closed as above, condition 4 and 
 4. CR-5: accepted with changes (end of `changes/CR-5.md`). The changes and the decisions above are [CR-11](../changes/CR-11.md).
 5. CR-6: accepted with changes (end of `changes/CR-6.md`).
 6. CR-7: accepted with changes (end of `changes/CR-7.md`).
+7. CR-8: accepted; H1 extended by CR-11 K9 (step states). Critical redefined: CR-11 K10.
 
 ## Method finding (for the refinement pass)
 The release branch of F15 got lost, and no gate found it. F15 names the branch once, in passing, and does not define it. C32 (6.1) does not name it. Chapter 7 writes cases from contract lines, not from the words of the requirement. The trace tool counts ids, so F15 counted as covered because C32 names it. The release cases say "the tag itself cannot be read by a want key": the runner cannot read tags or branches, so no case could check where a release happens. Fixes to discuss: a check that each requirement's nouns and conditions reach a contract line; a runner that reads refs; a case for each "cannot be read" note.
