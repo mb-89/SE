@@ -130,7 +130,7 @@ func TestProgress(t *testing.T) {
 	}
 }
 
-// Windows: winget is the source and the hand removal (C21 error 4).
+// Windows: winget is the source and the hand removal (C21 error 3).
 func TestWindowsRemoveByHand(t *testing.T) {
 	x, _ := machine(t)
 	w := osdoor.NewFake("windows")
@@ -139,7 +139,7 @@ func TestWindowsRemoveByHand(t *testing.T) {
 	x.OS = w
 	run(x, "", "install")
 	a, _ := run(x, "", "remove", "git")
-	if a.Kind != cli.Critical || a.Note.Remedy != "winget uninstall git" {
+	if a.Kind != cli.Critical || a.Note.Remedy != "winget uninstall --id Git.Git" { // winget's id of Git
 		t.Fatalf("%+v", a)
 	}
 }
@@ -176,7 +176,7 @@ func TestExecutable(t *testing.T) {
 	x.Home, x.Install = home, home+"/.se"
 	x.Files = files.Real{Root: t.TempDir(), Rules: files.Rules{Owners: files.Default(), Install: x.Install, Home: home}}
 	check := func(when string) { // the fake se is a shell script: each file runs when it is executable
-		for _, p := range []string{"bin/se", "hooks/pre.sh", "hooks/pre-push"} {
+		for _, p := range []string{"bin/se", "hooks/pre.sh"} {
 			if r, err := (osdoor.Real{}).Start(x.Install+"/"+p, nil, nil, ""); err != nil || r.Exit != 0 {
 				t.Errorf("%s: %s does not run (%v %+v)", when, p, err, r)
 			}
@@ -202,33 +202,48 @@ func TestClaudeHasNoMCPEntry(t *testing.T) {
 	}
 }
 
-// CR-13 #828: SE writes its Git pre-push hook itself, in the place of lefthook: hooks/pre-push of the se component
-// runs `se hook pre-push`. It is in the lockfile and goes with SE; the packages are Git only.
-func TestPrePushHook(t *testing.T) {
+// CR-13 #828: SE has no Git hook; lefthook's was never wired either. The install writes no hooks/pre-push and no
+// file of a package component; the packages are Git only.
+func TestNoGitHook(t *testing.T) {
 	x, o := machine(t)
 	if a, _ := run(x, "", "install"); a.Kind != cli.Done {
 		t.Fatalf("install: %+v", a)
 	}
-	b, err := x.Files.Read("/h/.se/hooks/pre-push")
-	if err != nil || !strings.HasPrefix(string(b), "#!/bin/sh\n") || !strings.Contains(string(b), `/../bin/se" hook pre-push "$@"`) {
-		t.Fatalf("hooks/pre-push %q %v", b, err)
-	}
-	if l, _ := readLock(x); l.Files["hooks/pre-push"] != sum(b) || len(l.Components) != 1 || l.Components["git"].Version == "" {
-		t.Fatalf("lock %+v", l)
+	if _, err := x.Files.Read("/h/.se/hooks/pre-push"); err == nil {
+		t.Fatal("hooks/pre-push is installed")
 	}
 	for _, p := range owned("se") {
-		if strings.HasPrefix(p, "components/") {
-			t.Errorf("a component file: %s", p)
+		if strings.HasPrefix(p, "components/") || p == "hooks/pre-push" {
+			t.Errorf("a file of the se component: %s", p)
 		}
+	}
+	if l, _ := readLock(x); len(l.Components) != 1 || l.Components["git"].Version == "" {
+		t.Fatalf("lock %+v", l)
 	}
 	if len(o.Installed) != 1 || o.Installed["git"] == "" {
 		t.Fatalf("installed %v", o.Installed)
 	}
-	if a, _ := run(x, "", "remove", "--all"); a.Kind != cli.Done {
-		t.Fatalf("remove: %+v", a)
+}
+
+// CR-13 #831 (C21): with no harness found, RUNME setup install installs SE all the same, exit 0, registers it in no
+// agent and starts no session; the answer says so.
+func TestNoHarness(t *testing.T) {
+	x, _ := machine(t)
+	x.Programs = programs.NewFake() // claude is not taught: no harness answers --version
+	a, _ := run(x, "", "install")
+	want := "SE 7.2.0 installed; no harness found: SE is not registered in an agent (install Claude Code or Copilot, " +
+		"then run RUNME setup install again)"
+	if a.Kind != cli.Done || !strings.HasSuffix(a.Result, want) || len(a.Warnings) != 0 {
+		t.Fatalf("%+v", a)
 	}
-	if _, err := x.Files.Read("/h/.se/hooks/pre-push"); err == nil {
-		t.Fatal("hooks/pre-push after remove --all")
+	if l, _ := readLock(x); l.SE != "7.2.0" || len(l.Harnesses) != 0 {
+		t.Fatalf("lock %+v", l)
+	}
+	if _, err := x.Files.Read("/h/.claude/settings.json"); err == nil {
+		t.Fatal("registered in claude")
+	}
+	if a, _ := run(x, "", "list"); !strings.Contains(a.Result, "..; no harness); tested on: linux") {
+		t.Fatalf("list: %+v", a)
 	}
 }
 

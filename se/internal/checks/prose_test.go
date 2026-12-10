@@ -98,8 +98,8 @@ func TestProseWords(t *testing.T) {
 }
 
 // CR-13 #829: a sentence of more than 25 words is a finding on the line where it starts; 25 words are allowed. A
-// sentence ends at ".", "!" or "?" before a space or the end, and at a blank line, a heading, a list item or a
-// table row. Code is not prose.
+// sentence ends at ".", "!" or "?" before a space or the end, and at a blank line, a heading, a list item, a
+// table row or a table cell. Code is not prose.
 func TestProseSentences(t *testing.T) {
 	short := strings.TrimPrefix(longSentence, "One ")
 	for _, c := range []struct {
@@ -121,6 +121,8 @@ func TestProseSentences(t *testing.T) {
 		{"# " + longSentence, []int{1}},
 		{"| a | b |\n|---|---|\n| " + strings.Repeat("word ", 20) + "| x |\n| " + strings.Repeat("word ", 20) + "| y |", nil},
 		{"Text before\n| a | b |\n" + strings.TrimSuffix(strings.TrimPrefix(longSentence, "One "), "."), nil},
+		{"| " + strings.Repeat("word ", 20) + "| " + strings.Repeat("word ", 20) + "|", nil}, // a cell ends a sentence
+		{"| x | " + strings.TrimSuffix(longSentence, ".") + " |", []int{1}},
 	} {
 		var got []int
 		for _, f := range Prose([]byte(c.text)) {

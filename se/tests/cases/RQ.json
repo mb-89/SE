@@ -838,7 +838,7 @@
   "wave": 3
  },
  {
-  "id": "Q17.vc", "reference": true,
+  "id": "Q17.vc",
   "source": "Q17.v",
   "text": "Test: add, remove and reorder a sample component through `RUNME setup`; no file of another component changes; with every component removed, only the RUNME script remains",
   "serves": [
@@ -890,11 +890,11 @@
    ]
   },
   "status": "ready",
-  "note": "Components have no order (C21.u12, CR-13 part 2 #46); with Git the one package (CR-13 #828, #829) the order is that of a removal and an install. On a real machine Git was there before SE: the install takes it as it is. \"no file of another component changes\" is checked by the lockfile at the next session start (F10.vb).",
+  "note": "Components have no order (C21.u12, CR-13 part 2 #46); with Git the one package (CR-13 #828, #829) the order is that of a removal and an install. On a real machine Git was there before SE: the install takes it as it is, so no package manager runs. \"no file of another component changes\" is checked by the lockfile at the next session start (F10.vb).",
   "wave": 3
  },
  {
-  "id": "Q17.vd", "reference": true,
+  "id": "Q17.vd",
   "source": "Q17.v",
   "text": "Test: add, remove and reorder a sample component through `RUNME setup`; no file of another component changes; with every component removed, only the RUNME script remains",
   "serves": [
@@ -961,7 +961,7 @@
   "wave": 3
  },
  {
-  "id": "Q17.ve", "reference": true,
+  "id": "Q17.ve",
   "source": "Q17.v",
   "text": "Test: add, remove and reorder a sample component through `RUNME setup`; no file of another component changes; with every component removed, only the RUNME script remains",
   "serves": [
@@ -999,7 +999,7 @@
     },
     {
      "file": {
-      "path": "{install}/hooks/pre-push",
+      "path": "{install}/hooks/pre.sh",
       "text": "changed by hand\n"
      }
     },
@@ -1020,11 +1020,11 @@
    "exit": 0,
    "stdout_starts": "critical: installed SE differs from its lockfile",
    "stdout_contains": [
-    "hooks/pre-push"
+    "hooks/pre.sh"
    ]
   },
   "status": "ready",
-  "note": "A file of the se component changed by hand stays changed after the install of git: the session start names it (lookback-2 B5; CR-13 #828: SE's pre-push hook is a file of the se component).",
+  "note": "A file of the se component changed by hand stays changed after the install of git: the session start names it (lookback-2 B5).",
   "wave": 3
  }
 ]

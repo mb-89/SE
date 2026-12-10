@@ -306,3 +306,11 @@ func (x IO) Path(p string) string {
 
 // Calls maps a call name ("E2.setting") to its function.
 type Calls map[string]func(x IO, args json.RawMessage) (any, error)
+
+// WingetID gives winget's id of a package SE names (C44 use 8): Git is Git.Git. apt takes SE's name as it is.
+func WingetID(pkg string) string {
+	if id, ok := map[string]string{"git": "Git.Git"}[pkg]; ok {
+		return id
+	}
+	return pkg
+}

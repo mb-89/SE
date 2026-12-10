@@ -504,7 +504,7 @@
     "land/"
    ],
    "constraints": [
-    "Medium: Go, inside the one `se` binary (the system language: one file per OS to install, starts in milliseconds at each hook call); a Git pre-push hook SE writes itself (CR-13 #828: lefthook went), git-cliff for the version bump and the changelog (K7.5; cocogitto needs crates.io, IF2)",
+    "Medium: Go, inside the one `se` binary (the system language: one file per OS to install, starts in milliseconds at each hook call); no Git hook (CR-13 #828: lefthook went; its hook was never wired), git-cliff for the version bump and the changelog (K7.5; cocogitto needs crates.io, IF2)",
     "Budget: merge, gate and push 1 min of the 5 min push to dev (Q2)",
     "Every gate check runs locally, no hosted CI (C7)"
    ],

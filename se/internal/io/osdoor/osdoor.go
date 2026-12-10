@@ -62,7 +62,7 @@ func (s sys) shell() (string, string) {
 func (s sys) manager(pkg string) (string, []string) {
 	if s == "windows" {
 		name, version, _ := strings.Cut(pkg, "=")
-		args := []string{"install", "--id", name, "--exact", "--silent", "--accept-source-agreements", "--accept-package-agreements"}
+		args := []string{"install", "--id", sio.WingetID(name), "--exact", "--silent", "--accept-source-agreements", "--accept-package-agreements"}
 		if version != "" {
 			args = append(args, "--version", version)
 		}
@@ -74,7 +74,7 @@ func (s sys) manager(pkg string) (string, []string) {
 // remover gives the package manager of the system and its remove line for the package.
 func (s sys) remover(pkg string) (string, []string) {
 	if s == "windows" {
-		return "winget", []string{"uninstall", "--id", pkg, "--exact", "--silent"}
+		return "winget", []string{"uninstall", "--id", sio.WingetID(pkg), "--exact", "--silent"}
 	}
 	return "apt", []string{"remove", "-y", pkg}
 }
@@ -118,7 +118,7 @@ type Fake struct {
 	Installed map[string]string // packages on the machine, with their versions
 	NoManager bool              // the machine has no package manager
 	Takes     map[string]int    // the seconds a package operation takes on the fake clock: "install git": 130 (C40, C43.u8)
-	FailOut   map[string]string // the output a failing package operation gives: "install git": "E: ..." (C21.e3)
+	FailOut   map[string]string // the output a failing package operation gives: "install git": "E: ..." (C21.e2)
 	// Clock takes the time of a package operation (Takes); nil: no time
 	Clock  interface{ Sleep(time.Duration) }
 	taught map[string]sio.Result

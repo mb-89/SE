@@ -3,6 +3,7 @@ package osdoor
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 )
 
@@ -31,5 +32,19 @@ func TestRealPackages(t *testing.T) {
 	got, err := Real{}.Packages()
 	if err != nil || len(got) != 1 || got["git"] != "2.43.0" {
 		t.Fatalf("%v %v", got, err)
+	}
+}
+
+// winget names a package by its id: Git is Git.Git (C44 use 8). apt names it git.
+func TestPackageIDs(t *testing.T) {
+	if m, args := sys("windows").manager("git=2.43"); m != "winget" || !slices.Contains(args, "Git.Git") ||
+		!slices.Contains(args, "2.43") || slices.Contains(args, "git") {
+		t.Errorf("winget install: %s %v", m, args)
+	}
+	if _, args := sys("windows").remover("git"); !slices.Contains(args, "Git.Git") {
+		t.Errorf("winget uninstall: %v", args)
+	}
+	if _, args := sys("linux").manager("git=2.43"); !slices.Equal(args, []string{"install", "-y", "git=2.43"}) {
+		t.Errorf("apt install: %v", args)
 	}
 }

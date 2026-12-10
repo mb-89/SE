@@ -32,7 +32,7 @@ import (
 var bin string // folder with se and the harness stand-in
 
 // tools are the host programs a case may need besides se and the stand-ins. The spawned se sees only these on
-// PATH, not the host's PATH, so a case controls which harness and which tools exist (C21.e2: no harness).
+// PATH, not the host's PATH, so a case controls which harness and which tools exist (C21.u13: no harness).
 var tools = []string{"git", "go", "sh"} // sh: the RAID check lines (F22)
 
 var exe = map[bool]string{true: ".exe"}[runtime.GOOS == "windows"]
