@@ -38,6 +38,9 @@ Notes: [ch8/git-research.md](ch8/git-research.md), section "Proposal".
 ## Method: gate conditions (10 Dec, the person)
 - A condition of a gate blocks: it is fixed before any further work. A non-blocking condition needs a stated, good reason. Write this into the gate step of every chapter's method.
 
+## SE's agent: end each turn with the one thing (10 Dec, the person)
+- In an interactive session, the SE agent always ends by saying whether it needs something from the person. If it does, it names exactly one thing: the decision with the most impact. A requirement for the agent file and a judged case.
+
 ## Open work
 - SE's code folders (12 plus 3 files) break the rule of 5 ([ch8/chapter8.md](ch8/chapter8.md)).
 - Which repository decides the mode of a call ([ch8/review-cr9.md](ch8/review-cr9.md) finding 2; open point 5 of chapter 8).
