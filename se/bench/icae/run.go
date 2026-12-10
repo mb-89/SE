@@ -29,7 +29,7 @@ type opts struct {
 	icae, task, arm, appendID, out, seSrc, homeRoot, model, critic, userModel, difficulty, shimLog string
 	budget                                                                                         float64
 	timeout                                                                                        time.Duration
-	resumes, queryCount                                                                            int
+	resumes, queryCount, repeat                                                                    int
 }
 
 // usage sums the cost and tokens of the agent's turns.
@@ -57,16 +57,25 @@ func run(args []string) error {
 	fs.Float64Var(&o.budget, "budget", 25, "USD per step (both arms the same)")
 	fs.DurationVar(&o.timeout, "timeout", 100*time.Minute, "wall time per step")
 	fs.IntVar(&o.resumes, "resumes", 3, "person turns when the agent ends its turn with a question")
+	fs.IntVar(&o.repeat, "repeat", 1, "run number of this task and arm")
 	_ = fs.Parse(args)
-	if o.task == "" || o.appendID == "" || o.out == "" || (o.arm != "bare" && o.arm != "se" && o.arm != "se-foreign") {
-		return fmt.Errorf("need -task, -append-id, -out and -arm bare|se|se-foreign")
+	if o.task == "" || o.out == "" || (o.arm != "bare" && o.arm != "se" && o.arm != "se-foreign") {
+		return fmt.Errorf("need -task, -out and -arm bare|se|se-foreign")
 	}
 	for _, d := range []string{"transcripts", "logs"} {
 		if err := os.MkdirAll(filepath.Join(o.out, d), 0o755); err != nil {
 			return err
 		}
 	}
-	name := strings.ReplaceAll(o.task, "@", "_") + "-" + o.arm
+	name := fmt.Sprintf("%s-%s-r%d", strings.ReplaceAll(o.task, "@", "_"), o.arm, o.repeat)
+	if o.appendID == "" {
+		// One Oracle append_id per task, arm and run: ICAE's eval removes every container of its append_id.
+		id, err := mintAppendID(o.userModel, o.queryCount, o.difficulty)
+		if err != nil {
+			return err
+		}
+		o.appendID = id
+	}
 	logf, err := os.Create(filepath.Join(o.out, "logs", name+".log"))
 	if err != nil {
 		return err
@@ -78,7 +87,7 @@ func run(args []string) error {
 		fmt.Println(name + " " + s)
 	}
 	t0 := time.Now()
-	line := map[string]any{"benchmark": "ICAE-Bench", "task": o.task, "step": 1, "arm": o.arm, "repeat": 1,
+	line := map[string]any{"benchmark": "ICAE-Bench", "task": o.task, "step": 1, "arm": o.arm, "repeat": o.repeat,
 		"regress_fail": nil, "regress_total": nil, "erosion": nil, "verbosity": nil}
 	var notes []string
 
@@ -154,6 +163,14 @@ func run(args []string) error {
 	// 3. The agent loop. Each run has its own /tmp: agents keep helper files there, and runs go in parallel.
 	tmp := filepath.Join(o.homeRoot, name+"-tmp")
 	_ = os.RemoveAll(tmp)
+	// The agent's Docker socket is a filter that reaches only this run's container.
+	cname, _ := exec.Command("docker", "inspect", "-f", "{{.Name}}", p.ContainerID).Output()
+	sock := filepath.Join(o.homeRoot, name+"-docker.sock")
+	stopFilter, err := dockerFilter(sock, p.ContainerID, strings.TrimPrefix(strings.TrimSpace(string(cname)), "/"))
+	if err != nil {
+		return err
+	}
+	defer stopFilter()
 	if err := os.MkdirAll(tmp, 0o1777); err != nil {
 		return err
 	}
@@ -171,7 +188,9 @@ func run(args []string) error {
 			endedBy = "budget"
 			break
 		}
-		a := []string{"-p", prompt, "--model", o.model, "--output-format", "stream-json", "--verbose",
+		// --include-partial-messages: the final usage of each API message (message_delta); the adapter keeps only
+		// the message_start and message_delta events of the stream, not the text deltas.
+		a := []string{"-p", prompt, "--model", o.model, "--output-format", "stream-json", "--verbose", "--include-partial-messages",
 			"--permission-mode", "bypassPermissions", "--max-budget-usd", fmt.Sprintf("%.2f", o.budget)}
 		if withSE {
 			a = append(a, "--agent", "se")
@@ -179,7 +198,7 @@ func run(args []string) error {
 		if session != "" {
 			a = append(a, "--resume", session)
 		}
-		res, err := agent(p.CodePath, home, tmp, a, transcript, left)
+		res, err := agent(p.CodePath, home, tmp, sock, a, transcript, left)
 		// total_cost_usd of a resumed session is the session's sum so far; usage is per invocation.
 		if res.USD > u.USD {
 			u.USD = res.USD
@@ -278,6 +297,16 @@ func run(args []string) error {
 	line["critic_usd"], line["critic_tokens"] = round3(critic.USD), critic.tokens()
 	line["total_usd"] = round3(u.USD + person.USD + critic.USD)
 	line["minutes"] = round3(minutes)
+	line["append_id"] = o.appendID
+	line["se_steps"] = nil
+	if o.arm == "se" {
+		line["se_steps"] = seSteps(filepath.Join(o.out, "se-files", name, ".se/step.log"), transcript)
+	}
+	if b, err := os.ReadFile(sock + ".log"); err == nil {
+		_ = os.WriteFile(filepath.Join(o.out, "logs", name+"-docker.log"), b, 0o644)
+		denied := strings.Count(string(b), " false\n")
+		line["docker_denied"] = denied
+	}
 	line["se_refusals"] = nil
 	if withSE {
 		line["se_refusals"] = countRefusals(transcript)
@@ -299,10 +328,14 @@ func run(args []string) error {
 
 func (o opts) glue(cmd string, a any, out any) error {
 	b, _ := json.Marshal(a)
-	tmp := filepath.Join(os.TempDir(), "icae-glue.py")
-	if err := os.WriteFile(tmp, []byte(glue), 0o644); err != nil {
+	gf, err := os.CreateTemp("", "icae-glue-*.py")
+	if err != nil {
 		return err
 	}
+	defer os.Remove(gf.Name())
+	_, _ = gf.WriteString(glue)
+	gf.Close()
+	tmp := gf.Name()
 	c := exec.Command(filepath.Join(o.icae, ".venv/bin/python"), tmp, o.icae, cmd, string(b))
 	c.Dir = o.icae
 	var so, se bytes.Buffer
@@ -321,15 +354,21 @@ type agentResult struct {
 
 // agent runs one claude -p turn in dir and appends its stream-json to transcript. As in se/tests/judged_test.go,
 // the run ends at its result event: then the process group gets a moment and is stopped.
-func agent(dir, home, tmp string, args []string, transcript string, limit time.Duration) (agentResult, error) {
+func agent(dir, home, tmp, sock string, args []string, transcript string, limit time.Duration) (agentResult, error) {
 	var res agentResult
 	tf, err := os.OpenFile(transcript, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
 	if err != nil {
 		return res, err
 	}
 	defer tf.Close()
-	cmd := exec.Command("unshare", append([]string{"--mount", "--propagation", "private", "sh", "-c",
-		`mount --bind "$0" /tmp && exec claude "$@"`, tmp}, args...)...)
+	// Each line of the transcript gets its arrival time (Unix milliseconds) on the same line of <transcript>.times.
+	tt, err := os.OpenFile(transcript+".times", os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
+	if err != nil {
+		return res, err
+	}
+	defer tt.Close()
+	c := sandboxed(dir, home, tmp, sock, "claude", args...)
+	cmd := exec.Command(c[0], c[1:]...)
 	cmd.Dir, cmd.Env = dir, claudeEnv(home)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	var stderr bytes.Buffer
@@ -348,7 +387,12 @@ func agent(dir, home, tmp string, args []string, transcript string, limit time.D
 	sc := bufio.NewScanner(stdout)
 	sc.Buffer(make([]byte, 1<<20), 64<<20)
 	for sc.Scan() {
+		if bytes.HasPrefix(sc.Bytes(), []byte(`{"type":"stream_event"`)) && !bytes.Contains(sc.Bytes(), []byte(`"type":"message_start"`)) &&
+			!bytes.Contains(sc.Bytes(), []byte(`"type":"message_delta"`)) {
+			continue
+		}
 		tf.Write(append(sc.Bytes(), '\n'))
+		fmt.Fprintln(tt, time.Now().UnixMilli())
 		var ev struct {
 			Type         string  `json:"type"`
 			Subtype      string  `json:"subtype"`
@@ -598,4 +642,22 @@ func writeJSON(p string, v any) error {
 		return err
 	}
 	return os.WriteFile(p, b, 0o644)
+}
+
+// mintAppendID asks ICAE's Oracle for a new append_id (its init port).
+func mintAppendID(model string, queries int, difficulty string) (string, error) {
+	b, _ := json.Marshal(map[string]any{"key": "zVtwLTkCKwoCWq4Jq9D2", "model": model, "max_interactions": queries,
+		"difficulty": difficulty})
+	resp, err := http.Post("http://127.0.0.1:50001/", "application/json", bytes.NewReader(b))
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+	var r struct {
+		AppendID string `json:"append_id"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&r); err != nil || r.AppendID == "" {
+		return "", fmt.Errorf("Oracle init gave no append_id (%v)", err)
+	}
+	return r.AppendID, nil
 }

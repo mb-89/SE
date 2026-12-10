@@ -16,13 +16,14 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 )
 
 func main() {
 	if len(os.Args) < 2 {
-		fmt.Fprintln(os.Stderr, "usage: icae shim|run [flags]")
+		fmt.Fprintln(os.Stderr, "usage: icae shim|run|check-sandbox [flags]")
 		os.Exit(2)
 	}
 	var err error
@@ -31,6 +32,17 @@ func main() {
 		err = shim(os.Args[2:])
 	case "run":
 		err = run(os.Args[2:])
+	case "check-sandbox":
+		err = checkSandbox(os.Args[2:])
+	case "steps": // debug: icae steps <.se/step.log> <transcript.jsonl>
+		b, _ := json.MarshalIndent(seSteps(os.Args[2], os.Args[3]), "", "  ")
+		fmt.Println(string(b))
+	case "docker-filter": // debug: icae docker-filter <socket> <container id> <container name>
+		var stop func()
+		if stop, err = dockerFilter(os.Args[2], os.Args[3], os.Args[4]); err == nil {
+			defer stop()
+			select {}
+		}
 	default:
 		err = fmt.Errorf("unknown subcommand %q", os.Args[1])
 	}
