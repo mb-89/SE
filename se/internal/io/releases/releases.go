@@ -24,7 +24,7 @@ type Real struct{}
 func (Real) SE() ([]string, error) { return []string{This}, nil }
 
 func (Real) Package(name string) (string, error) {
-	if v, ok := map[string]string{"git": "2.43", "vale": "3.9", "lefthook": "1.11"}[name]; ok {
+	if v, ok := map[string]string{"git": "2.43"}[name]; ok {
 		return v, nil
 	}
 	return "", fmt.Errorf("%s: %w", name, sio.ErrNotFound)
@@ -48,7 +48,7 @@ type Fake struct {
 
 // NewFake gives the fake with what a test names; nil keeps the defaults.
 func NewFake(se []string, packages map[string][]string) *Fake {
-	f := &Fake{Releases: []string{This}, Packages: map[string][]string{"git": {"2.43"}, "vale": {"3.10"}, "lefthook": {"1.11"}}}
+	f := &Fake{Releases: []string{This}, Packages: map[string][]string{"git": {"2.43"}}}
 	if len(se) > 0 {
 		f.Releases = se
 	}

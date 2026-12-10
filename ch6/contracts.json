@@ -19,7 +19,7 @@
     "installed.verify()  ->  the installed files that differ from the lockfile, or none (E2 calls it at each session start, C25)",
     "installed.tested_on()  ->  [\"linux\"]: the operating systems the suites of the installed release ran on (F40)"
    ],
-   "crosses": "The installed files (skills, rules, agents, hooks, the shell block lists of the I/O modules in `checks/`, tools, process model) and the lockfile with one version and one SHA-256 per file, and the operating systems the release was tested on. The files of each component are in `components/<name>/` of the installation (lefthook: `components/lefthook/lefthook.yml`) (CR-13 #603). Read-only for every element but E1. SE changes only through `RUNME setup` (C21), never by hand; an upgrade writes the files and the lockfile together. Changes to SE's source do not touch the installed SE.",
+   "crosses": "The installed files (skills, rules, agents, hooks, the shell block lists of the I/O modules in `checks/`, tools, process model) and the lockfile with one version and one SHA-256 per file, and the operating systems the release was tested on. The files of each component are in `components/<name>/` of the installation (CR-13 #603; Git has none). SE has no Git hook (CR-13 #828). Read-only for every element but E1. SE changes only through `RUNME setup` (C21), never by hand; an upgrade writes the files and the lockfile together. Changes to SE's source do not touch the installed SE.",
    "errors": [
     "A file differs from the lockfile -> the critical finding se-008 at the next session start (C25): \"critical: installed SE differs from its lockfile (<file>); remedy: RUNME setup repair\", as C25.u3 says it (CR-13)"
    ],
@@ -373,7 +373,7 @@
     "The push fails after the local merge -> the merge stands; a warning (C43): \"merged a1b2c3 into main; not pushed: <the remote's reason>\"",
     "No remote -> the merge stays local and says so: \"merged a1b2c3 into main: ...; no remote, so nothing is pushed\" (CR-13 #820)"
    ],
-   "standard": "Git pre-push hook through lefthook 1.x"
+   "standard": "No Git hook: the checks run through `se push dev`, and the shell door warns on a bare `git push` (CR-13 #828: lefthook went; its hook was never wired)"
   },
   "C19": {
    "name": "Select and run tests",
@@ -440,24 +440,24 @@
    ],
    "uses": [
     "One line from the README per operating system: it clones SE's repository with git and runs `RUNME setup install` (any branch; Linux: `<SE clone>/RUNME setup install`, run in the project's folder; RUNME runs the clone's build, or builds it with Go first) (CR-13 #830)  ->  \"SE 7.2.0 installed for claude, copilot\"; then it starts a session of the first harness it registered (claude, else copilot) with the SE agent (`claude --agent se`, `copilot --agent se`; the agent file `agents/se.md`), in the current folder (CR-13)",
-    "RUNME setup upgrade, or the install line again where SE is installed  ->  installed components are skipped without output; \"2 upgrades: SE 7.2.0 -> 7.3.0, Vale 3.9 -> 3.10. Go on? [y/N]\"; the files and the lockfile are written together (C01); the install line then starts the session (CR-13)",
-    "RUNME setup list  ->  each installed component with its version and the source it came from (`vale 3.10 (uv)`; apt, winget, uv or npm), the harnesses SE is registered in, and the pending upgrades (`upgrades: se 7.2.0 -> 7.3.0`); with nothing installed: \"no SE component installed\" (CR-13)",
+    "RUNME setup upgrade, or the install line again where SE is installed  ->  installed components are skipped without output; \"2 upgrades: SE 7.2.0 -> 7.3.0, Git 2.43 -> 2.50. Go on? [y/N]\"; the files and the lockfile are written together (C01); the install line then starts the session (CR-13)",
+    "RUNME setup list  ->  each installed component with its version and the source it came from (`git 2.43 (apt)`; apt or winget, CR-13 #829), the harnesses SE is registered in, and the pending upgrades (`upgrades: se 7.2.0 -> 7.3.0`); with nothing installed: \"no SE component installed\" (CR-13)",
     "RUNME setup repair  ->  writes again each installed file that differs from the lockfile; the next session start finds no se-008 (C05)",
     "RUNME setup install --from <build>  ->  installs a dev build of SE in place of the installed release: <build> is a folder with SE built from its source; its version is the next release with `-dev` (\"SE 7.3.0-dev installed from <build>\"); the session start names it (CR-13)",
-    "RUNME setup remove vale  ->  \"removed vale; used by: E6 Checks (prose rules now report se-001)\"",
+    "RUNME setup remove git  ->  \"removed git; used by: every element (SE keeps its state in Git)\"; Git that was on the machine before SE stays on it",
     "RUNME setup remove --all  ->  \"removed every SE component; left: RUNME and folders in use; your project files are unchanged\"; a package that was on the machine before SE installed it stays, and is named: \"kept: git (installed before SE)\" (F17; CR-13)",
     "Every other RUNME command routes to `se`: `RUNME state` runs `se state`",
     "At session start the SE agent asks `RUNME setup list` for pending upgrades and shows them: the session start asks E1 itself and its text names them, \"upgrades: se 7.2.0 -> 7.3.0; run RUNME setup upgrade\"; the agent shows that text (CR-13)",
     "Each long operation prints a progress line at least once a minute (Q15)",
     "RUNME setup install --version 7.1.0  ->  SE moves to that release; to an older one it asks first: \"7.1.0 is older than 7.2.0: a fallback from a broken newer release. Go on? [y/N]\" (F3, CR-13)",
-    "RUNME setup install vale  ->  installs that one component; the files of the other components do not change. Components have no order: any order of installs gives the same result (Q17; CR-13)"
+    "RUNME setup install git  ->  installs that one component; a package on the machine at the version SE requires is taken as it is, with no line, as the install line does; the files of the other components do not change. Components have no order: any order of installs gives the same result (Q17; CR-13)",
+    "RUNME setup install with no harness found  ->  installs SE all the same, exit 0, and starts no session: \"SE 7.2.0 installed; no harness found: SE is not registered in an agent (install Claude Code or Copilot, then run RUNME setup install again)\"; with harnesses, SE is registered in each one it finds (CR-13 #831)"
    ],
    "crosses": "The setup verb (install, remove, list, repair, upgrade) and its arguments; a yes or no; a report (done, or cause and remedy). `RUNME setup` owns the life cycle of SE, outside `se`: it works through APM, uv, and winget or apt (C22, C44) where it can (Q17). `se` installs nothing; a remedy that needs an install names `RUNME setup`. A removal may break a component that used the removed one; SE then names both. The agent never removes a component.",
    "errors": [
     "A source outside the allowlist -> refused: \"not an allowed source: <url>\"; remedy: \"install from winget, apt, PyPI, npm or SE's releases\" (Q7). A source reaches E1 as the argument of `RUNME setup install <url>`, or as a URL in `apm.yml` (CR-13)",
-    "No harness found -> refused: \"no harness found\"; remedy: \"install Claude Code or Copilot first: <link>\"",
-    "A component fails to install -> the install stops, exit 1: \"could not install vale: <the package manager's first line>\"; remedy: \"RUNME setup install, once the cause is fixed\" (UC1, CR-13)",
-    "A component cannot be removed -> the rest is removed; a warning: \"could not remove vale: <first line>\"; remedy: the command that removes it by hand, such as \"apt remove vale\" (UC8, CR-13)"
+    "A component fails to install -> the install stops, exit 1: \"could not install git: <the package manager's first line>\"; remedy: \"RUNME setup install, once the cause is fixed\" (UC1, CR-13)",
+    "A component cannot be removed -> the rest is removed; a warning: \"could not remove git: <first line>\"; remedy: the command that removes it by hand, such as \"apt remove git\" (UC8, CR-13)"
    ]
   },
   "C22": {
@@ -469,15 +469,15 @@
     "se-release"
    ],
    "uses": [
-    "E1 needs only winget (Windows) or apt (Linux), reached through the OS door (C44); every other source is reached through a tool installed from there (IF2): winget or apt -> Git, uv, Node.js; uv -> APM, contextgit, Vale, lefthook, git-cliff, pytest-testmon (PyPI); npm -> ccusage",
-    "Fake: a source that offers the SE releases and the package versions a test names; the SE release requires the newest version of each package the source offers; each release names the operating systems its suites ran on (linux unless the test names others); the source can be told that a package's hash does not match the lock (`\"bad_hash\": [\"vale 3.10\"]`) and can offer a dev build in a folder (`\"builds\": {\"<folder>\": \"7.3.0-dev\"}`) (CR-13)"
+    "E1 needs only winget (Windows) or apt (Linux), reached through the OS door (C44); every other source is reached through a tool installed from there (IF2): winget or apt -> Git, uv, Node.js; uv -> APM, contextgit, git-cliff, pytest-testmon (PyPI); npm -> ccusage",
+    "Fake: a source that offers the SE releases and the package versions a test names; the SE release requires the newest version of each package the source offers; each release names the operating systems its suites ran on (linux unless the test names others); the source can be told that a package's hash does not match the lock (`\"bad_hash\": [\"git 2.50\"]`) and can offer a dev build in a folder (`\"builds\": {\"<folder>\": \"7.3.0-dev\"}`) (CR-13)"
    ],
    "crosses": "Packages and tagged SE releases, each pinned by version and SHA-256.",
    "errors": [
-    "A hash that does not match the lock -> refused: \"vale 3.10 does not match its hash in the lock\"; remedy: \"RUNME setup install again later; if it repeats, report the source\"; nothing is installed (CR-13)"
+    "A hash that does not match the lock -> refused: \"git 2.50 does not match its hash in the lock\"; remedy: \"RUNME setup install again later; if it repeats, report the source\"; nothing is installed (CR-13)"
    ],
    "standard": "winget, apt; PyPI through uv; npm through Node.js; APM lock",
-   "notes": "CR-4: Scoop and crates.io removed (IF2: a machine with only winget or apt). Cocogitto (crates.io) gives way to git-cliff (PyPI), the other half of K7.5. Wave 0 (8 Dec, Linux): each package is on PyPI and installs with `uv tool install`; the vale wheel downloads the Vale binary from its GitHub release at first run, so that host is on the allowlist (Q7)."
+   "notes": "CR-4: Scoop and crates.io removed (IF2: a machine with only winget or apt). Cocogitto (crates.io) gives way to git-cliff (PyPI), the other half of K7.5. Wave 0 (8 Dec, Linux): each package is on PyPI and installs with `uv tool install`; the vale wheel downloads the Vale binary from its GitHub release at first run, so that host is on the allowlist (Q7). CR-13 #828, #829 (10 Dec): Vale and lefthook went; neither is in Ubuntu's apt. SE checks its prose rules and writes its pre-push hook itself; the install chain is apt (Linux) or winget (Windows) for Git only."
   },
   "C23": {
    "name": "Register in the harness",
@@ -675,7 +675,7 @@
    "uses": [
     "se retro  ->  \"retro 12: most time: 6.1 (40 %); 3 repeated sequences, 1 tool proposal, 2 rules to switch off; accept each? [y/N]\"; an overhaul (every third retro) adds \"overhaul: switch off ...\"; when a retro is due, the session start says \"retro due: run se retro\" (E9.b6) (CR-13); each proposal names its sequence and how often it repeated: \"proposal: go vet ./... -> go build ./... -> git status (3 times)\" (F23; CR-13 #505)",
     "An accepted proposal  ->  `docs/retros/retro-<n>.md` (retro/1) lists it as accepted, then built as a component in the project through the normal steps (F24); SE sends nothing to its own repository (Q8)",
-    "se bench  ->  \"overhead per use (limit): hook <t> s (0.2), checkpoint <t> s (1), Vale <t> s (1), trace <t> s (2)\"; no agent, on each change",
+    "se bench  ->  \"overhead per use (limit): hook <t> s (0.2), checkpoint <t> s (1), prose <t> s (1), trace <t> s (2)\"; no agent, on each change",
     "se bench --agent  ->  \"reference task with SE: <n> % of the plain agent's time (limit 80 %, Q1)\": the reference task run headless with SE and with a plain agent, both timed; at each overhaul (F25, CR-11 K11), whose report adds this line (CR-13)",
     "The retro report also names: \"missed by the impact check: <test> (release <version>)\" for each failed test that a release record (`.se/releases/<version>.toml`, release/1, `missed = [...]`) lists; \"rules switched off: <key> (<scope>)\" for each rule off in the project or in a chat since the last retro; \"RAID came true: <id>\" for each entry whose `check` command exits 0 (C09); \"removed: branch <name>\" for each leftover branch of work pushed to dev or dropped (F22; CR-13); \"refusals: <n>; sampled: <module> <entry>, ...\" for the refusals and warnings of the shell door in the op log since the last retro (C29.u8; CR-13 #506); \"debt <id>: <entry> (repayment: <how>)\" for each open debt of the RAID register (C09; CR-13 #507)"
    ],
@@ -861,15 +861,15 @@
    ],
    "flows": [],
    "uses": [
-    "programs.run(\"vale\", [\"--output=JSON\", \"ch6/chapter6.md\"])  ->  exit 0, stdout JSON",
+    "programs.run(\"go\", [\"env\", \"GOOS\"])  ->  exit 0, stdout \"linux\"",
     "programs.run(\"pytest\", [\"--testmon\", \"-q\"])  ->  exit, stdout, stderr",
-    "One adapter per program: apm, vale, contextgit, pytest (testmon), go, jest, lefthook, git-cliff; and the harness programs claude and copilot (E5, E9; CR-13 #410); the system package manager (winget, apt) is the OS door's (C44), and each program starts through the OS door",
+    "One adapter per program: apm, contextgit, pytest (testmon), go, jest, git-cliff (CR-13 #828, #829: Vale and lefthook went); and the harness programs claude and copilot (E5, E9; CR-13 #410); the system package manager (winget, apt) is the OS door's (C44), and each program starts through the OS door",
     "Fake: a table of taught commands and their answers; a command nobody taught fails with \"not taught: <command>\"",
-    "Each check adapter declares the rules it serves (Vale: the prose rules); a tool that did not run reports se-001 at the strictest level in force of those rules (C05) (CR-7)"
+    "Each check adapter declares the rules it serves; a tool that did not run reports se-001 at the strictest level in force of those rules (C05) (CR-7). No check tool runs now: SE checks the prose rules itself (CR-13 #829)"
    ],
    "crosses": "A program name, its arguments and input; its exit code and output. The adapter of a program turns its output into SE's types (A9: each test tool has its own selection key).",
    "errors": [
-    "Program missing -> \"vale is not installed; remedy: RUNME setup repair\"",
+    "Program missing -> \"contextgit is not installed; remedy: RUNME setup repair\"",
     "A program not on the list -> refused: a new program is a new adapter in E10"
    ],
    "standard": "Each program's own command line, at the version in the lock (C01)",
@@ -947,7 +947,7 @@
     "A reader meets a newer major -> refused: \"findings/2 is newer than this SE reads; remedy: RUNME setup upgrade\"; an older major -> read as it is, or a named gap (Q6)",
     "`.gitignore` written by E2 at the project start lists the machine-local files"
    ],
-   "crosses": "The table of stored formats: path, owner, committed or local, format name. Committed: `se.toml` (E2, settings/1), `docs/changes/` (E2, change/1), `docs/decisions/` (E3, MADR 4.0, front matter `format: madr/4`), `.se/corrections.toml` (E3, corrections/1), `docs/raid.md` (E9, raid/1), `docs/retros/` (E9, retro/1), `.se/releases/` (E8, release/1), `docs/handover.md` (E2, handover/1: the open step, what was done, what is next, written before a compaction or a clear), `.vale.ini` (E6, Vale's own format, no format line: Vale's own style and SE's style; `se new` writes it, and `se new` in an SE project writes only what is missing) (CR-8), `.vale/styles/SE/` (E6, Vale's style format: SE's prose rules a tool can decide, F32; `se new` writes it; the person tunes it) (CR-13 #808), `modules.toml` (E6, modules/1: each module of the project with its folder and its block list, read by the F38 check), `.se/io-suites.toml` (E7, io-suites/1: per I/O module the hash of its code and contract when its suite last passed against the real module), `process/` (E2, process/1, C42), `registry/` (E4, component/1), `apm.yml` and `apm.lock` (E1, APM). Local (ignored by Git): `.se/sessions/` (E2, settings/1), `.se/op.log` (E9, op-log/1), `.se/step.log` (E9, step-log/1), `.se/findings.json` (E6, findings/1), `.se/results/` (E7, results/1), `.se/load-ledger` (E3, ledger/1), `.se/bench/` (E9, bench/1). The person's own files (AGENTS.md, source code) carry no format line.",
+   "crosses": "The table of stored formats: path, owner, committed or local, format name. Committed: `se.toml` (E2, settings/1), `docs/changes/` (E2, change/1), `docs/decisions/` (E3, MADR 4.0, front matter `format: madr/4`), `.se/corrections.toml` (E3, corrections/1), `docs/raid.md` (E9, raid/1), `docs/retros/` (E9, retro/1), `.se/releases/` (E8, release/1), `docs/handover.md` (E2, handover/1: the open step, what was done, what is next, written before a compaction or a clear), `modules.toml` (E6, modules/1: each module of the project with its folder and its block list, read by the F38 check), `.se/io-suites.toml` (E7, io-suites/1: per I/O module the hash of its code and contract when its suite last passed against the real module), `process/` (E2, process/1, C42), `registry/` (E4, component/1), `apm.yml` and `apm.lock` (E1, APM). Local (ignored by Git): `.se/sessions/` (E2, settings/1), `.se/op.log` (E9, op-log/1), `.se/step.log` (E9, step-log/1), `.se/findings.json` (E6, findings/1), `.se/results/` (E7, results/1), `.se/load-ledger` (E3, ledger/1), `.se/bench/` (E9, bench/1). The person's own files (AGENTS.md, source code) carry no format line.",
    "errors": [
     "A file without a format line where one is required -> error finding naming the format"
    ],
@@ -1029,8 +1029,8 @@
     "os.lock(path), os.mode(path, mode)  ->  a file lock, a file mode (C36)",
     "os.lines(bytes)  ->  the lines, without the line ending of the system",
     "os.packages.install(\"git\")  ->  through winget (Windows) or apt (Linux) (E1, C22, IF2)",
-    "os.packages.install(\"vale=3.10\"), os.packages.remove(\"vale\"), os.packages.list()  ->  a named version (apt as written, winget --version), a removal, the installed packages with their versions (E1, C21; CR-13 #805)",
-    "Fake: an operating system that the test names (linux or windows): its separator, line ending, shell and package manager, and a table of taught programs; it can be told that a package operation fails (\"install vale\", \"remove vale\"), which packages are on the machine already with their versions, and that the machine has no package manager; a process it starts in the background ends before the call that started it returns, so a test needs no clock (CR-13)",
+    "os.packages.install(\"git=2.43\"), os.packages.remove(\"git\"), os.packages.list()  ->  a named version (apt as written, winget --version), and winget names a package by its id (Git: `Git.Git`), a removal, the installed packages with their versions (E1, C21; CR-13 #805)",
+    "Fake: an operating system that the test names (linux or windows): its separator, line ending, shell and package manager, and a table of taught programs; it can be told that a package operation fails (\"install git\", \"remove git\"), which packages are on the machine already with their versions, and that the machine has no package manager; a process it starts in the background ends before the call that started it returns, so a test needs no clock (CR-13)",
     "The OS door's contract suite is the only test that depends on the operating system. SE is built and tested on Linux; on an operating system that the installed release was not tested on, the suite runs at session start in the background (C25, F40)"
    ],
    "crosses": "Everything that depends on the operating system: paths and separators, starting a process and its shell, environment variables, file locks and modes, line endings, the system package manager (winget or apt). Every other I/O module and every element is OS-neutral and calls the OS door for these.",

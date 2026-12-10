@@ -11,7 +11,7 @@ import (
 )
 
 // Starter writes the files of another element that an SE project lacks, in the project's folder, and gives the
-// paths it wrote (E6: .vale.ini, CR-8 H2).
+// paths it wrote (CR-8 H2; none since Vale went, CR-13 #829).
 type Starter func(f sio.Files) ([]string, error)
 
 // New is `se new <name>` (F4): a new SE project in the folder <name>: a repository with se.toml, a .gitignore

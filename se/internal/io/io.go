@@ -252,7 +252,7 @@ type OS interface {
 	Mode(path string, mode uint32) error
 	// Lines splits text into lines, without the line ending of the system.
 	Lines(b []byte) ([]string, error)
-	// Install installs a package through the system package manager (winget on Windows, apt on Linux); "vale=3.10"
+	// Install installs a package through the system package manager (winget on Windows, apt on Linux); "git=2.43"
 	// names the version. No package manager: the Refused error of NoManager.
 	Install(pkg string) error
 	// Remove removes a package through the system package manager.
@@ -306,3 +306,11 @@ func (x IO) Path(p string) string {
 
 // Calls maps a call name ("E2.setting") to its function.
 type Calls map[string]func(x IO, args json.RawMessage) (any, error)
+
+// WingetID gives winget's id of a package SE names (C44 use 8): Git is Git.Git. apt takes SE's name as it is.
+func WingetID(pkg string) string {
+	if id, ok := map[string]string{"git": "Git.Git"}[pkg]; ok {
+		return id
+	}
+	return pkg
+}

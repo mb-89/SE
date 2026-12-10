@@ -17,7 +17,7 @@
   ],
   "claims": [
    "S1.r1: the line for Linux runs RUNME setup install after its git clone (C21.u1); the case runs what the line runs",
-   "S1.r2: with only Git, every missing component is installed (setup list names se, vale, lefthook)",
+   "S1.r2: with only Git, every missing component is installed (setup list names se and git; CR-13 #828, #829: Git is the one package)",
    "S1.r2: SE registers for the harness it finds (claude) and not for one that is missing (copilot)",
    "S1.r2: a session with the SE agent starts (the harness program is called with --agent se, C21.u1)",
    "F1.v: with only Git, every missing dependency is installed and a session with the agent starts (Linux, fake OS door)",
@@ -59,8 +59,7 @@
    "exit": 0,
    "stdout_contains": [
     "se ",
-    "vale",
-    "lefthook",
+    "git",
     "claude"
    ],
    "stdout_not_contains": [
@@ -177,8 +176,7 @@
   "want": {
    "exit": 0,
    "stdout_not_contains": [
-    "vale",
-    "lefthook"
+    "git"
    ],
    "count": {
     ".fake/claude.log": {
