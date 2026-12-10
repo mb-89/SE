@@ -28,12 +28,18 @@ func main() {
 			env[k] = v
 		}
 	}
+	os.Exit(runme.Run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr, modules(dir, env)))
+}
+
+// modules are the real modules of the repository that holds the folder dir, rooted at its top folder, as se main
+// builds them. The installed SE is ~/.se (C01).
+func modules(dir string, env map[string]string) sio.IO {
 	home := env["HOME"]
 	if home == "" {
 		home = env["USERPROFILE"]
 	}
 	install, top := home+"/.se", git.Top(dir)
-	x := sio.IO{
+	return sio.IO{
 		Files: files.Real{Root: top, Rules: files.Rules{Owners: files.Default(), Temp: os.TempDir(), Install: install, Home: home},
 			Clock: clock.Real{}},
 		Git:      git.Real{Dir: top},
@@ -46,6 +52,7 @@ func main() {
 		Install:  install,
 		Env:      env,
 		Dir:      dir,
+		Temp:     os.TempDir(),
+		At:       func(d string) sio.IO { return modules(d, env) },
 	}
-	os.Exit(runme.Run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr, x))
 }
