@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -45,6 +46,29 @@ type Real struct {
 
 func (r Real) Run(name string, args []string, stdin string) (sio.Result, error) {
 	return r.run(name, args, stdin, nil)
+}
+
+// Interactive: see sio.Programs. The streams are the caller's: a terminal the caller hands over (os.Stdin and
+// os.Stdout) reaches the program as it is.
+func (r Real) Interactive(name string, args []string, stdin io.Reader, stdout, stderr io.Writer) (int, error) {
+	if err := onList(r.list(), name); err != nil {
+		return 0, err
+	}
+	p, err := exec.LookPath(name)
+	if err != nil {
+		return 0, missing(name)
+	}
+	c := exec.Command(p, args...)
+	c.Dir, c.Stdin, c.Stdout, c.Stderr = r.Dir, stdin, stdout, stderr
+	if r.Env != nil {
+		c.Env = r.Env
+	}
+	err = c.Run()
+	var x *exec.ExitError
+	if errors.As(err, &x) {
+		return x.ExitCode(), nil
+	}
+	return 0, err
 }
 
 // noRoute is a proxy address where nothing listens: a sealed program reaches no host through it.
@@ -139,13 +163,14 @@ type Program func(args []string, stdin string) sio.Result
 // Fake answers from what the test taught it. It behaves like Real for the list and for a missing program. Sealed
 // answers as Run does and keeps its command line in SealedLines; Detach keeps its arguments in Detached.
 type Fake struct {
-	List        []string // nil: the default List
-	SealedLines []string // the command lines run sealed
-	sealing     bool     // a Sealed call is running: a taught program reads it with InSealed
-	Detached    [][]string
-	lines       map[string]sio.Result
-	programs    map[string]Program
-	missing     map[string]bool
+	List         []string // nil: the default List
+	SealedLines  []string // the command lines run sealed
+	Interactives []string // the command lines run with the terminal handed over
+	sealing      bool     // a Sealed call is running: a taught program reads it with InSealed
+	Detached     [][]string
+	lines        map[string]sio.Result
+	programs     map[string]Program
+	missing      map[string]bool
 }
 
 func NewFake() *Fake {
@@ -189,6 +214,26 @@ func (f *Fake) Sealed(name string, args []string, stdin string) (sio.Result, err
 // InSealed says whether the running call came through Sealed: a taught program that reaches git or the network
 // fails there, as the real one would (C9).
 func (f *Fake) InSealed() bool { return f.sealing }
+
+// Terminal is the stdin a taught program sees in an interactive run: the terminal was handed over (CR-13 #845).
+const Terminal = "<terminal>"
+
+// Interactive answers as Run does, with the stdin Terminal, writes the answer's output to the streams and keeps the
+// command line in Interactives.
+func (f *Fake) Interactive(name string, args []string, _ io.Reader, stdout, stderr io.Writer) (int, error) {
+	r, err := f.Run(name, args, Terminal)
+	if err != nil {
+		return 0, err
+	}
+	f.Interactives = append(f.Interactives, Line(name, args))
+	if stdout != nil { // a nil stream takes nothing, as os/exec does
+		_, _ = io.WriteString(stdout, r.Stdout)
+	}
+	if stderr != nil {
+		_, _ = io.WriteString(stderr, r.Stderr)
+	}
+	return r.Exit, nil
+}
 
 func (f *Fake) Detach(args []string) error {
 	f.Detached = append(f.Detached, args)

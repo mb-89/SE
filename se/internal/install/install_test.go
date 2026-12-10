@@ -283,3 +283,27 @@ func TestInstallOneTakesWhatIsThere(t *testing.T) {
 		t.Fatalf("install an older git: %+v", a)
 	}
 }
+
+// C21 use 1, C38 use 6 (CR-13 #845): the install report comes first, then the session gets the terminal; the exit
+// code of RUNME setup install is the session's.
+func TestSessionGetsTheTerminal(t *testing.T) {
+	x, _ := machine(t)
+	p := x.Programs.(*programs.Fake)
+	p.TeachProgram("claude", func(args []string, stdin string) sio.Result {
+		if len(args) == 1 && args[0] == "--version" {
+			return sio.Result{}
+		}
+		return sio.Result{Exit: 4, Stdout: "session: " + stdin + "\n"}
+	})
+	var out, progress strings.Builder
+	a := Setup(x, []string{"install"}, cli.Term{In: strings.NewReader(""), Out: &out}, &progress)
+	var stdout, stderr strings.Builder
+	code := a.Write("RUNME setup install", &stdout, &stderr)
+	all := out.String() + stdout.String()
+	if code != 4 || !strings.HasSuffix(all, "installed for claude\nsession: <terminal>\n") {
+		t.Fatalf("exit %d, stdout %q, stderr %q", code, all, stderr.String())
+	}
+	if len(p.Interactives) != 1 || p.Interactives[0] != "claude --agent se" {
+		t.Fatalf("interactive runs: %q", p.Interactives)
+	}
+}
