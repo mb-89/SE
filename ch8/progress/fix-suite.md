@@ -33,8 +33,8 @@
 - #836: each case runs in one mode (Go test `TestOneMode`, red first). A case runs in real mode when it is
   `real_only` or has an agent step; every other case runs in memory only, and real mode skips and counts it. A
   setup step with no fake in a case that is not `real_only` is now an error ("mark the case real_only"); no case
-  has one today. `se/tests/README.md` says so. Real mode now runs 16 work cases (159 skipped, 25 release suite), in
-  71 s instead of about 110 s. Side effect: the `reference` cases (F3.ve, Q17.vc, Q17.vd, Q17.ve) are not
+  has one today. `se/tests/README.md` says so. Real mode now runs 15 work cases (after the merge of #828 and #829;
+  F32.v left real_only with Vale), in about 70 s instead of about 110 s. Side effect: the `reference` cases (F3.ve, Q17.vc, Q17.vd, Q17.ve) are not
   `real_only`, so they now run in memory only, through the OS door's fake. The I/O module cases (`"suite"`) run
   against the fakes; `SE_REAL=1` runs the same suites against the real modules.
 
@@ -46,7 +46,6 @@ Marked `real_only` (each needs something the fakes do not have):
 - Q2.vc: timed, and the real `go` program.
 - Q2.v, Q11.v, Q15.v: timed tests, a real wall clock.
 - F22.vd: the RAID checks are real programs (`test -f`).
-- F32.v: the real Vale and its styles. After #829 (Vale goes) it may run in memory.
 - S2.r2d: real git, a repository holds `.git/HEAD`; the git fake keeps no `.git` folder.
 - Q4.vb: an agent run (the key is set as well).
 
@@ -75,7 +74,7 @@ S3.1.r4c, S3.2.r1b, S3.2.r2, S3.r3, S3.r3b, S3.r3c, S3.r4b, S4.r1d, S5.r2, UC6.f
   `git clone` into an existing folder. The new README says "pull, then run the same line again", which fixes it.
 - An earlier S3.r3c run passed while its worker had Bash refused ("asyncAgent"), so kickoff did not run. Worker
   shell calls under the case's allow list are unreliable.
-- Work tests: `go test ./...` passes; `go test ./tests/` passes; `SE_MODE=real go test ./tests/`: 146 pass, 0 fail before #836; after it, 16 pass, 0 fail (the real-mode cases only). `go test ./tests/` after #836: 158 pass.
+- Work tests: `go test ./...` passes; `go test ./tests/` passes; `SE_MODE=real go test ./tests/`: 146 pass, 0 fail before #836; after it and the merge of #828 and #829, 15 pass, 0 fail (the real-mode cases only). `go test ./tests/`: 157 pass, 0 fail.
 
 ## Cost
 - Agent runs: 2.62 USD for 13 runs. First round: F32.vb 0.30, Q4.vb 0.04, S3.r3c 0.32, 0.19 and 0.51. Second round:
