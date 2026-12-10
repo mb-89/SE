@@ -77,6 +77,7 @@ From [ch8/progress](https://github.com/mb-89/SE/tree/concept-research/ch8/progre
 
 ### Written outputs
 
+- [ch8/benchmark-research.md](https://github.com/mb-89/SE/blob/concept-research/ch8/benchmark-research.md)
 - [ch8/bridges.md](https://github.com/mb-89/SE/blob/concept-research/ch8/bridges.md)
 - [ch8/chapter8.md](https://github.com/mb-89/SE/blob/concept-research/ch8/chapter8.md)
 - [ch8/docs-direction.md](https://github.com/mb-89/SE/blob/concept-research/ch8/docs-direction.md)
