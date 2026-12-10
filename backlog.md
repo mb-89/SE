@@ -3,7 +3,7 @@ Ideas and open work for the next iteration. One line each, with a link to the no
 
 ## Bridges as remotes (10 Dec)
 Notes: [ch8/bridges.md](ch8/bridges.md). Diagrams: [ch8/bridges.html](ch8/bridges.html). Prior art: [ch8/git-research.md](ch8/git-research.md).
-- **First:** `html::`: push renders a document into a folder; pull brings the reviewers' comments back as files. Comments become findings.
+- **First (parked 10 Dec):** `html::` for review by email. We send one HTML file to five colleagues. Each sends back a copy with comments. We put the copies into the same folder, and a merge brings every comment to its place. Notes: [ch8/bridges.md](ch8/bridges.md), "The person's model".
 - **Next:** `session::`: push a task branch to start a cloud worker; fetch its branch and report. GitHub carries the commits.
 - obs's adapters (obs-html and others) as remotes, so SE and obs share one HTML bridge.
 - `person::`: questions and decisions for the person go out as a branch; the answers come back as commits.
@@ -14,6 +14,12 @@ Notes: [ch8/bridges.md](ch8/bridges.md). Diagrams: [ch8/bridges.html](ch8/bridge
 - `se::`: a project pulls SE's newest process and templates and merges them with its own changes.
 - `judge::`: a judged test's output goes out; the verdict comes back as a note.
 - `harness::`: Claude Code and Copilot session records come in through one bridge per harness (E9).
+
+## Overhaul: patterns to check (10 Dec)
+The overhaul (F25) gets a list of patterns and ideas. For each one, it asks: does it make sense to apply it somewhere in SE or in the project? The list grows with each overhaul.
+- Do in memory what can be done in memory, not on disk.
+- Use each hard dependency to the full. List every tool it gives us, look at what the rest of the world does with those tools, and do the same where it fits. Git first: [ch8/git-research.md](ch8/git-research.md).
+- An outside system with versions that people comment on or approve can be a Git remote ([ch8/bridges.md](ch8/bridges.md)).
 
 ## Git as a tool (10 Dec)
 Notes: [ch8/git-research.md](ch8/git-research.md), section "Proposal".
