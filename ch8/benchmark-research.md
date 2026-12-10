@@ -22,7 +22,7 @@ The question: SE in its current state against a bare agent. At which point does 
 | Rule ablation trial | [ch4/chapter4.md](../ch4/chapter4.md) K8.10 | Switch a rule off in a trial branch; the benchmark compares. Fallback of DEC9. |
 | Relative times, no machine factor | [ch4/chapter4.md](../ch4/chapter4.md) K1.12; [ch4/options-prior-art.md](../ch4/options-prior-art.md) | Compare against a reference task in the same run, on the same machine. |
 | Method papers use own benchmarks | [prior-art-ch1.md](../prior-art-ch1.md) | Spec and clarification papers report gains on self-chosen benchmarks: weak evidence. |
-| Token counts | [HANDOVER.md](../HANDOVER.md) "Token counts" | Count by summing `message.usage` per unique `message.id` over the transcript and its sub-agents. Cache reads grow with context size, not with work. One SE chapter session: 540 main calls, 634k output tokens, context 220k to 290k per call. |
+| Token counts | [token-counts.md](token-counts.md) | Count by summing `message.usage` per unique `message.id` over the transcript and its sub-agents. Cache reads grow with context size, not with work. One SE chapter session: 540 main calls, 634k output tokens, context 220k to 290k per call. |
 
 What the product has today:
 
@@ -154,7 +154,7 @@ Per step, per arm, per repeat:
 |---|---|---|
 | New tests pass | Hidden tests of this step, run by the runner after the step, outside the agent's sight | test output |
 | Regressions | Hidden tests of all earlier steps that passed after their own step and fail now | test output |
-| Tokens | Input, cache write, cache read, output, summed per unique `message.id`, sub-agents included (HANDOVER method) | transcript |
+| Tokens | Input, cache write, cache read, output, summed per unique `message.id`, sub-agents included (the method in token-counts.md) | transcript |
 | USD | Tokens times the list price of the day, kept with the price table used | transcript, price table |
 | Wall time | Step start to step end, person turns included and their own time also given | runner clock |
 | Turns and tool calls | Count | transcript |
@@ -230,7 +230,7 @@ Cost is driven by cache reads: calls times context size. Assumptions, to be repl
 | A, B bare | 80 | 60k | 40k | about $3 | about $1.50 |
 | C SE | 200 | 120k | 100k | about $10 | about $5 |
 
-The SE guess is about three times bare, from SE's own heavier sessions (HANDOVER: 220k to 290k context per call in long sessions). v5 was 11 to 16 times; if SE is near that, C costs more than this table says.
+The SE guess is about three times bare, from SE's own heavier sessions (token-counts.md: 220k to 290k context per call in long sessions). v5 was 11 to 16 times; if SE is near that, C costs more than this table says.
 
 ### 5.3 A full run
 

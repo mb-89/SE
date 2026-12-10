@@ -14,7 +14,7 @@ Data: [se/tests/cases](https://github.com/mb-89/SE/tree/concept-research/se/test
 | File | Cases | Status |
 |---|---|---|
 | [C18.json](https://github.com/mb-89/SE/blob/concept-research/se/tests/cases/C18.json) | 1 | ready 1 |
-| [C21.json](https://github.com/mb-89/SE/blob/concept-research/se/tests/cases/C21.json) | 2 | ready 2 |
+| [C21.json](https://github.com/mb-89/SE/blob/concept-research/se/tests/cases/C21.json) | 3 | ready 3 |
 | [C32.json](https://github.com/mb-89/SE/blob/concept-research/se/tests/cases/C32.json) | 1 | ready 1 |
 | [RC.json](https://github.com/mb-89/SE/blob/concept-research/se/tests/cases/RC.json) | 5 | ready 5 |
 | [RF.json](https://github.com/mb-89/SE/blob/concept-research/se/tests/cases/RF.json) | 79 | judged 2, ready 77 |
@@ -49,6 +49,7 @@ Data: [se/tests/cases](https://github.com/mb-89/SE/tree/concept-research/se/test
 
 | Case | What it checks | Status | Wave | Requirements |
 |---|---|---|---|---|
+| C21.u1b | RUNME setup install -> "SE 7.2.0 installed for claude, copilot"; then it starts a session of the first harness it registered with the SE agent | ready |  | F1 |
 | C21.u14 | RUNME showcase  ->  a scratch project under the system temp folder, made as se new makes one; its folder printed first; then the first harness found starts with the SE agent in that folder and the fixed first prompt | ready |  |  |
 | C21.e4 | RUNME showcase with no harness found -> refused: "the showcase needs an agent"; remedy: "install Claude Code or Copilot, then RUNME setup install" | ready |  |  |
 
