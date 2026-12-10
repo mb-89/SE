@@ -4,8 +4,17 @@ Status: ideas, in the [backlog](../backlog.md). Nothing is built. Diagrams: [bri
 ## The idea
 A document is a branch in a Git repository (a vault): a manifest and its files. Each place it goes is a remote. The remote is a program (`git-remote-<name>`). A push publishes the document there. A pull brings back what happened there. This is the model of the person's other machine and of obs's adapters.
 
-## First: the HTML remote
-The person's choice for the first try (10 Dec): it is the cleanest case.
+## The person's model of the HTML remote (10 Dec, parked)
+1. We make one HTML document and send it to five colleagues by email.
+2. Each colleague comments in their copy and sends the copy back.
+3. We put the five copies into the same folder (the remote).
+4. A pull and a merge bring all comments back, each in its right place in the source.
+
+So the comments travel inside the HTML copies, not through a server. The pull reads each copy, finds each comment's anchor in the source, and writes one comment file per comment. Five reviewers do not conflict, because each comment is its own file. The page must keep comments inside itself when a colleague saves it.
+
+The first sketch below (a local server that takes the comments) is replaced by this model. It stays as a note.
+
+## First sketch: the HTML remote with a local server
 
 How it works:
 1. `git remote add html html::~/se-html/ch8` names one folder per document.
