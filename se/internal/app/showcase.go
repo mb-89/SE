@@ -14,9 +14,10 @@ import (
 const showcasePrompt = "The project: a tool that renames photos by the date they were taken. What do we do next?"
 
 // showcase is `se showcase` (`RUNME showcase`, C21 use 14): it makes a scratch project in a new folder under the
-// system temp folder, as `se new` makes one, prints the folder, and starts the first harness found with the SE
-// agent there, on the fixed first prompt. With no harness found it refuses (C21 error 4). Where the caller hands no
-// temp folder or no modules of another folder (x.Temp, x.At), the project is made in the working folder.
+// system temp folder, as `se new` makes one, and prints the folder. Then it starts the first harness found with the
+// SE agent there, on the fixed first prompt, and hands it the terminal (C38 use 6). With no harness found it refuses
+// (C21 error 4). Where the caller hands no temp folder or no modules of another folder (x.Temp, x.At), the project
+// is made in the working folder.
 func showcase(x sio.IO, _ []string, t cli.Term) cli.Answer {
 	found := install.Found(x.Programs)
 	if len(found) == 0 {
@@ -42,10 +43,11 @@ func showcase(x sio.IO, _ []string, t cli.Term) cli.Answer {
 	if found[0] == "copilot" {
 		args = []string{"--agent", "se", "-i", showcasePrompt} // copilot takes a first prompt of a session with -i
 	}
-	if _, err := here.Programs.Run(found[0], args, ""); err != nil {
+	exit, err := here.Programs.Interactive(found[0], args, t.In, t.Out, t.Err)
+	if err != nil {
 		return cli.Result("").Warn("cannot start "+found[0]+" ("+err.Error()+")", "cd "+folder+", then "+found[0]+" --agent se")
 	}
-	return cli.Result("")
+	return cli.Answer{Exit: exit} // the agent had the terminal: its exit code is the command's (C38 use 6)
 }
 
 // at gives the modules of the folder dir, with the calls of x.

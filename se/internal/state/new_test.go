@@ -1,0 +1,46 @@
+package state
+
+import (
+	"errors"
+	"strings"
+	"testing"
+
+	"se/internal/cli"
+	sio "se/internal/io"
+	"se/internal/io/files"
+	"se/internal/io/git"
+)
+
+// identityUnknown is git as it is on a host whose Git has no identity: a commit fails with git's own text.
+type identityUnknown struct{ *git.Fake }
+
+const identityText = "Author identity unknown\n\n*** Please tell me who you are.\n\nRun\n\n" +
+	"  git config --global user.email \"you@example.com\"\n  git config --global user.name \"Your Name\"\n\n" +
+	"to set your account's default identity.\nOmit --global to set the identity only in this repository.\n\n" +
+	"fatal: unable to auto-detect email address (root@host.(none))"
+
+func (g identityUnknown) New(dir string) (sio.Git, error) {
+	n, err := g.Fake.New(dir)
+	if err != nil {
+		return nil, err
+	}
+	return identityUnknown{n.(*git.Fake)}, nil
+}
+
+func (identityUnknown) Commit(string, sio.Trailers, []string) (string, error) {
+	return "", errors.New(identityText)
+}
+
+// CR-13 #844: on a host whose Git has no identity, se new fails at its first commit with a whole line: the cause
+// closes its parenthesis and the remedy is complete (no fallback identity yet: the person decides how SE gets one).
+func TestNewWithNoGitIdentity(t *testing.T) {
+	fs := files.NewFake(files.Rules{Owners: files.Default()})
+	x := sio.IO{Files: fs, Git: identityUnknown{git.NewFake(fs)}}
+	a := New(x, []string{"p"})
+	var out, errs strings.Builder
+	a.Write("se new p", &out, &errs)
+	want := "se: critical: cannot commit in p (Author identity unknown); remedy: commit se.toml, .gitignore in p\n"
+	if a.Kind != cli.Critical || errs.String() != want {
+		t.Fatalf("%q\nwant %q", errs.String(), want)
+	}
+}
