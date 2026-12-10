@@ -1,4 +1,4 @@
-# Benchmark pilot: brief for the two pilot sessions (10 Dec 2026)
+# Benchmark pilot: brief for the two pilot sessions
 
 Read first: [benchmark-proposal.md](benchmark-proposal.md). The person approved stages 0 (spike) and 1 (pilot). Two cloud sessions run in parallel, one per benchmark. The bench manager (session `session_01HPuFoJB2tNQt7gLYJTWPLy`) checks and lands their results on the branch `bench-results`. Where this brief says "the integrator", read "the bench manager".
 

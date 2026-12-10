@@ -1,4 +1,4 @@
-# Benchmark proposal: a bare agent, then SE as it is (10 Dec 2026)
+# Benchmark proposal: a bare agent, then SE as it is
 
 This proposal builds on [benchmark-research.md](benchmark-research.md) and replaces its section 3 (own tracks only). The person's brief: two arms first, a bare agent and SE in its current state, even half broken. Prefer an open benchmark. Test what SE bets on: design input and architecture, over a life cycle. Find the crossover. Judge the quality.
 
@@ -11,7 +11,7 @@ The bet: agents implement well enough. They fail before the code, at design inpu
 - **A life cycle, not one shot.** The product is built, then changed several times, on the arm's own code. Early design costs show later.
 - **Size and length are the two axes.** The claim is a crossover: SE loses on small, one-shot work and wins on big, long-lived work. So we measure across sizes and along the chain of changes.
 
-## 2. Open benchmarks: what exists (searched 10 Dec 2026)
+## 2. Open benchmarks: what exists
 
 No single open benchmark has all four points. Two of them together cover most.
 

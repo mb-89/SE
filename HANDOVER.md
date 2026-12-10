@@ -41,6 +41,7 @@ From `se/`:
 - **Lenient by default.** Copilot is paused until January. Windows and macOS are test debt.
 - **No human tests**, TDD always.
 - Simple technical English (ASD-STE100), sentences of at most 25 words. Each fact once. No ASCII diagrams.
+- **No dates of discussions or decisions** in documents and on the board. Git knows when a line came in. Dates of sources (prior art) stay.
 - The person's private data (name, email) and the LUNA cockpit data never go into the repository.
 - Prior art means a real online search, with a link and a date per option.
 - Trivial fixes: make them. Real choices: ask the person. When the person says "let's discuss", do not write it down yet.

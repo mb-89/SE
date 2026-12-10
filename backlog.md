@@ -1,9 +1,9 @@
 # Backlog
 Ideas and open work for the next iteration. One line each, with a link to the notes. The board card e951 holds the older talk items.
 
-## Bridges as remotes (10 Dec)
+## Bridges as remotes
 Notes: [ch8/bridges.md](ch8/bridges.md). Diagrams: [ch8/bridges.html](ch8/bridges.html). Prior art: [ch8/git-research.md](ch8/git-research.md).
-- **First (parked 10 Dec):** `html::` for review by email. We send one HTML file to five colleagues. Each sends back a copy with comments. We put the copies into the same folder, and a merge brings every comment to its place. Notes: [ch8/bridges.md](ch8/bridges.md), "The person's model".
+- **First:** `html::` for review by email. We send one HTML file to five colleagues. Each sends back a copy with comments. We put the copies into the same folder, and a merge brings every comment to its place. Notes: [ch8/bridges.md](ch8/bridges.md), "The person's model".
 - **Next:** `session::`: push a task branch to start a cloud worker; fetch its branch and report. GitHub carries the commits.
 - obs's adapters (obs-html and others) as remotes, so SE and obs share one HTML bridge.
 - `person::`: questions and decisions for the person go out as a branch; the answers come back as commits.
@@ -15,13 +15,13 @@ Notes: [ch8/bridges.md](ch8/bridges.md). Diagrams: [ch8/bridges.html](ch8/bridge
 - `judge::`: a judged test's output goes out; the verdict comes back as a note.
 - `harness::`: Claude Code and Copilot session records come in through one bridge per harness (E9).
 
-## Overhaul: patterns to check (10 Dec)
+## Overhaul: patterns to check
 The overhaul (F25) gets a list of patterns and ideas. For each one, it asks: does it make sense to apply it somewhere in SE or in the project? The list grows with each overhaul.
 - Do in memory what can be done in memory, not on disk.
 - Use each hard dependency to the full. List every tool it gives us, look at what the rest of the world does with those tools, and do the same where it fits. Git first: [ch8/git-research.md](ch8/git-research.md).
 - An outside system with versions that people comment on or approve can be a Git remote ([ch8/bridges.md](ch8/bridges.md)).
 
-## Git as a tool (10 Dec)
+## Git as a tool
 Notes: [ch8/git-research.md](ch8/git-research.md), section "Proposal".
 - A Git remote in memory (the faithful spike) as the fake for tests and outside services.
 - Release source, installer lockfile and repair, worker claims, release records as tags and notes: one change request.
@@ -29,28 +29,28 @@ Notes: [ch8/git-research.md](ch8/git-research.md), section "Proposal".
 - Measure a test-result cache keyed by tree before deciding.
 - Spike: SE as a Claude Code plugin from a marketplace.
 
-## Agents call SE through MCP (10 Dec, the person)
+## Agents call SE through MCP (the person)
 - Reverses CR-13 #814 in the next iteration. Agents use `se mcp` by default; people and scripts use `se`. Both are generated from the one registry, never written by hand.
 - Tool names short and speaking; the descriptions load when the agent needs them.
 - A flag per command (CLI, MCP) only once a command needs it.
 - First a spike: an MCP server is not told which chat it serves. Find how `se mcp` learns it (for example from the session-start hook, which has the session id).
 
-## Method: gate conditions (10 Dec, the person)
+## Method: gate conditions (the person)
 - A condition of a gate blocks: it is fixed before any further work. A non-blocking condition needs a stated, good reason. Write this into the gate step of every chapter's method.
 
-## SE's agent: end each turn with the one thing (10 Dec, the person)
+## SE's agent: end each turn with the one thing (the person)
 - In an interactive session, the SE agent always ends by saying whether it needs something from the person. If it does, it names exactly one thing: the decision with the most impact. A requirement for the agent file and a judged case.
 
-## The landing page's two missing pieces (10 Dec, the person)
+## The landing page's two missing pieces (the person)
 - The full documentation hosted as pages: the latest release and the latest development version.
 
-## Benchmark (10 Dec, the person)
+## Benchmark (the person)
 - SE against a bare agent, a product built and then changed: research in [ch8/benchmark-research.md](ch8/benchmark-research.md); proposal in [ch8/benchmark-proposal.md](ch8/benchmark-proposal.md) (SlopCodeBench and ICAE-Bench first, Loop Tuner later; decisions E1 to E4).
 
-- Bench manager (10 Dec, the person): one session owns the benchmark runs, checks them and lands them on the branch `bench-results`. Make it an SE agent if the pilot shows it is productive.
+- Bench manager (the person): one session owns the benchmark runs, checks them and lands them on the branch `bench-results`. Make it an SE agent if the pilot shows it is productive.
 - Tags for benchmark runs: a cloud session cannot push tags (only its own branches). Without tags, each run names its SE commit.
 
-- SE developer as a stakeholder (10 Dec, the person): story 9 on the board (e1054), the arc of a release with the benchmark. One benchmark mechanism: an agent in its own session, started by hand, asked for at releases and overhauls, with a skip check first. Its use cases and requirements come at the next walk.
+- SE developer as a stakeholder (the person): story 9 on the board (e1054), the arc of a release with the benchmark. One benchmark mechanism: an agent in its own session, started by hand, asked for at releases and overhauls, with a skip check first. Its use cases and requirements come at the next walk.
 
 ## Open work
 - SE's code folders (12 plus 3 files) break the rule of 5 ([ch8/chapter8.md](ch8/chapter8.md)).
