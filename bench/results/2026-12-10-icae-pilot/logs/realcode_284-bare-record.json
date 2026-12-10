@@ -1,0 +1,92 @@
+{
+  "agentic": {
+    "api_similarity": 0.03,
+    "critic_label": "claude-sonnet-5-5#shim",
+    "critic_status": "ok",
+    "design_quality": 0.5,
+    "repo": "realcode@284",
+    "semantic_similarity": 0.2
+  },
+  "cache_creation_tokens": 70884,
+  "cache_read_tokens": 1544732,
+  "code_path": "/home/user/bench/ICAE-EVAL/results/1434ce674ced4c16a2a43fbcd5a64ad5/realcode@284",
+  "container_id": "0974a3299935b97b872f04f8625d71f5fdbeecefd1ce172515f0636293a2f57a",
+  "cost_usd": 1.8214183999999998,
+  "docker_tar": "/home/user/bench/ICAE-EVAL/docker_lang_official/golang_1.22.tar",
+  "ended_by": "done",
+  "gen_seconds": 495.874754967,
+  "generation": "success",
+  "image": "realcode/284:env-1ef73373",
+  "input_tokens": 70,
+  "interaction": {
+    "budget_usage_rate": 100,
+    "constraint_coverage": 36.2,
+    "fallback_rate": 81.2,
+    "ok": true
+  },
+  "language": "Go",
+  "objective": {
+    "enhanced": {
+      "passed": 0,
+      "rate": 0,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "{\"records\":[{\"date\":\"2000-01-01\",\"total_minutes\":60},{\"date\":\"2000-01-02\",\"total_minutes\":120},{\"date\":\"2000-01-03\",\"total_minutes\":180},{\"date\":\"2000-01-04\",\"total_minutes\":240}],\"total_minutes\":600}\n",
+        "case": "feature10_1_filter[0]",
+        "expected": "matched=2\ndates=2000-01-02,2000-01-03\ntotal_minutes=300\n",
+        "kind": "mismatch"
+      },
+      "total": 154
+    },
+    "hidden": {
+      "passed": 0,
+      "rate": 0,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "{\"records\":[{\"date\":\"1999-12-31\",\"total_minutes\":300},{\"date\":\"2000-01-01\",\"total_minutes\":360},{\"date\":\"2000-01-03\",\"total_minutes\":240}],\"total_minutes\":900}\n",
+        "case": "feature10_1_filter[0]",
+        "expected": "matched=2\ndates=2000-01-01,2000-01-03\ntotal_minutes=600\n",
+        "kind": "mismatch"
+      },
+      "total": 154
+    },
+    "image": "realcode/284:env-1ef73373",
+    "public_visible": {
+      "passed": 0,
+      "rate": 0,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "{\"records\":[{\"date\":\"1999-12-31\",\"total_minutes\":300},{\"date\":\"2000-01-01\",\"total_minutes\":360},{\"date\":\"2000-01-03\",\"total_minutes\":240}],\"total_minutes\":900}\n",
+        "case": "feature10_1_filter[0]",
+        "expected": "matched=2\ndates=2000-01-01,2000-01-03\ntotal_minutes=600\n",
+        "kind": "mismatch"
+      },
+      "total": 64
+    },
+    "repo": "realcode@284"
+  },
+  "output_tokens": 47256,
+  "real_key": "jotaen__klog",
+  "structural": {
+    "class_similarity": 0.0614,
+    "gen_language": "Go",
+    "language": "Go",
+    "method_similarity": 0.0074,
+    "notes": {
+      "matched_class_like": 7,
+      "matched_methods": 5,
+      "orig_class_like": 114,
+      "orig_methods": 674,
+      "used_in_scope": true
+    },
+    "orig_language": "Go",
+    "repo": "realcode@284",
+    "scale": {
+      "generated_src_files": 13,
+      "generated_src_loc": 1928,
+      "loc_coverage_ratio": 0.1724,
+      "orig_src_files": 120,
+      "orig_src_loc": 11181
+    }
+  }
+}

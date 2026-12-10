@@ -1,0 +1,9 @@
+# Findings: SE breakage in the ICAE-Bench pilot (10 Dec 2026)
+
+SE 7.2.0, commit 7784d2c (tag iteration-1), as it is. One line each: what happened, where, which SE part.
+
+1. `RUNME setup install` exits with code 1 in all 6 SE runs. It installs and registers SE, then starts `claude --agent se`. With no terminal, Claude Code stops with "Input must be provided either through stdin or as a prompt argument when using --print". Where: `logs/*-se-install.log`. Part: install, start of a session after install (C38 use 6).
+2. SE stays in "foreign project" mode in all 6 SE runs. SessionStart says "SE follows the house rules and writes nothing of its own here; se new makes it an SE project". The agent ran no `se` command, wrote no SE file and made no commit. So the SE arm ran with SE's persona and hooks, but without its process (no design input record, no decisions, no checkpoints). Where: the first `hook_response` event in each `transcripts/*-se.jsonl`. Part: SessionStart hook (project detection) and the agent `se` (it does not offer `se new` when the task is to build a new product).
+3. SessionStart gives only the mode: no SE version, no documentation path, no next step. The agent `se` expects these and says so: "The session start gave no documentation path" (realcode_064-se, realcode_281-se, first assistant text). Part: SessionStart hook output against `release/agents/se.md`.
+4. The agent `se` ends turns with questions to the person after the work is done (realcode_093-se: 1 extra turn, which asked whether to spend the remaining Oracle questions). Each such turn costs one of the 16 Oracle questions here. The bare arm ended no turn with a question. Where: `logs/realcode_093-se.log`, "person turn". Part: agent `se`, "name the next step and ask the person what to do".
+5. No SE refusals, no hook errors and no permission denials in the 6 SE runs (`se_refusals` = 0; result events have empty `permission_denials`).
