@@ -197,6 +197,12 @@ func (w *realWorld) setup(c *Case, step string, v any) error {
 		if name, fail := osStep(v); name != runtime.GOOS || len(fail) > 0 || len(m) > 1 {
 			err = fmt.Errorf("%w: the os step %v needs the OS door's fake", errMemoryOnly, v)
 		}
+	case "terminal":
+		if v != false { // a spawned program in a test never has a terminal
+			err = fmt.Errorf("%w: a terminal needs the fake machine", errMemoryOnly)
+		}
+	case "git_identity":
+		err = fmt.Errorf("%w: a Git with no identity needs the git fake", errMemoryOnly)
 	case "missing":
 		err = fmt.Errorf("%w: the missing step needs the fake machine (a real one may have %v)", errMemoryOnly, v)
 	case "releases":

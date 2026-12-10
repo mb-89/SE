@@ -71,6 +71,28 @@ func (r Real) Interactive(name string, args []string, stdin io.Reader, stdout, s
 	return 0, err
 }
 
+// Terminal: see sio.Programs. stdin is a terminal when it is a character device, such as os.Stdin in a terminal.
+func (Real) Terminal(stdin io.Reader) bool {
+	f, ok := stdin.(*os.File)
+	if !ok {
+		return false
+	}
+	st, err := f.Stat()
+	return err == nil && st.Mode()&os.ModeCharDevice != 0
+}
+
+// OnPath: see sio.Programs. A folder of the PATH holds the program as an executable file.
+func (Real) OnPath(name string, env map[string]string) bool {
+	for _, d := range filepath.SplitList(env["PATH"]) {
+		for _, n := range []string{name, name + ".exe"} {
+			if st, err := os.Stat(filepath.Join(d, n)); err == nil && !st.IsDir() && st.Mode()&0o111 != 0 {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // noRoute is a proxy address where nothing listens: a sealed program reaches no host through it.
 const noRoute = "http://127.0.0.1:9"
 
@@ -164,6 +186,7 @@ type Program func(args []string, stdin string) sio.Result
 // answers as Run does and keeps its command line in SealedLines; Detach keeps its arguments in Detached.
 type Fake struct {
 	List         []string // nil: the default List
+	Headless     bool     // Terminal answers false: no terminal (a benchmark)
 	SealedLines  []string // the command lines run sealed
 	Interactives []string // the command lines run with the terminal handed over
 	sealing      bool     // a Sealed call is running: a taught program reads it with InSealed
@@ -234,6 +257,12 @@ func (f *Fake) Interactive(name string, args []string, _ io.Reader, stdout, stde
 	}
 	return r.Exit, nil
 }
+
+// Terminal answers true but for a headless fake.
+func (f *Fake) Terminal(io.Reader) bool { return !f.Headless }
+
+// OnPath answers true for every program not marked missing: the fake machine has the programs a test needs.
+func (f *Fake) OnPath(name string, _ map[string]string) bool { return !f.missing[name] }
 
 func (f *Fake) Detach(args []string) error {
 	f.Detached = append(f.Detached, args)

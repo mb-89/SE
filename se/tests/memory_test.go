@@ -188,6 +188,10 @@ func (m *memory) setup(c *Case, step string, v any) error {
 		m.setOS(f)
 	case "missing":
 		m.progs.Missing(fmt.Sprint(v)) // the program is not on the fake machine
+	case "terminal":
+		m.progs.Headless = v == false // false: RUNME runs with no terminal (headless, a benchmark)
+	case "git_identity":
+		m.git.NoIdentity() // null: Git has no user.name and user.email
 	case "releases":
 		r, _ := v.(map[string]any)
 		pkgs := map[string][]string{}
