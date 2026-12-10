@@ -100,6 +100,10 @@ type Run struct {
 }
 
 // hasAgent says whether the run or one of its steps is an agent run.
+// realCase says whether the case runs in real mode: it needs the outside (real_only, or an agent run). Every other
+// case runs in memory. A case runs in one mode only (CR-13 #836).
+func realCase(c *Case, r Run) bool { return c.RealOnly || r.hasAgent() }
+
 func (r Run) hasAgent() bool {
 	return r.Agent != "" || slices.ContainsFunc(r.Steps, Run.hasAgent)
 }
@@ -325,11 +329,11 @@ func load(t *testing.T) []Case {
 
 // tally keeps the lists the run reports.
 type tally struct {
-	passed, notYet, realOnly, memOnly, refOnly, todo, suite, right, early, defaultExit []string
-	failed, cannotFail                                                                 []string
-	wrongNA                                                                            int
-	wrong                                                                              map[string]string
-	judged                                                                             []judgedResult
+	passed, notYet, realOnly, memMode, memOnly, refOnly, todo, suite, right, early, defaultExit []string
+	failed, cannotFail                                                                          []string
+	wrongNA                                                                                     int
+	wrong                                                                                       map[string]string
+	judged                                                                                      []judgedResult
 }
 
 func (l *tally) add(list *[]string, id string) { *list = append(*list, id) }
@@ -359,12 +363,12 @@ func TestCases(t *testing.T) {
 			case c.Status == "judged" && (!suiteOn || red):
 				l.add(&l.suite, c.ID)
 				t.Skip("judged test, release suite: set SE_SUITE=1")
-			case c.RealOnly && !realMode:
+			case realCase(&c, run) && !realMode:
 				l.add(&l.realOnly, c.ID)
-				t.Skip("real-only")
-			case run.hasAgent() && !realMode:
-				l.add(&l.realOnly, c.ID)
-				t.Skip("agent run: real mode only")
+				t.Skip("real mode only: real_only or an agent run (SE_MODE=real)")
+			case !realCase(&c, run) && realMode:
+				l.add(&l.memMode, c.ID)
+				t.Skip("runs in memory, not in real mode (CR-13 #836)")
 			case run.hasAgent() && !suiteOn:
 				l.add(&l.suite, c.ID)
 				t.Skip("agent run, release suite: set SE_SUITE=1 (it costs model calls)")
@@ -391,9 +395,9 @@ func TestCases(t *testing.T) {
 			for _, st := range c.Setup {
 				for k, v := range st {
 					err := w.setup(&c, k, v)
-					if errors.Is(err, errRealOnly) {
-						l.add(&l.realOnly, c.ID)
-						t.Skipf("%v", err)
+					if errors.Is(err, errRealOnly) { // a case that runs in one mode only must say so (CR-13 #836)
+						l.wrong[c.ID] = "setup: " + err.Error() + "; mark the case real_only"
+						t.Fatalf("setup needs the real world: %v; mark the case real_only", err)
 					}
 					if errors.Is(err, errMemoryOnly) {
 						l.add(&l.memOnly, c.ID)
@@ -477,7 +481,11 @@ func report(t *testing.T, mode string, n int, l *tally, red, wrongMode, suiteOn 
 		}
 	}
 	t.Logf("skipped, todo (not written yet): %d %v", len(l.todo), l.todo)
-	t.Logf("skipped, real-mode only: %d %v", len(l.realOnly), l.realOnly)
+	if mode == "real" {
+		t.Logf("skipped, memory mode (go test ./tests/ runs them): %d", len(l.memMode))
+	} else {
+		t.Logf("skipped, real mode only (SE_MODE=real runs them): %d %v", len(l.realOnly), l.realOnly)
+	}
 	t.Logf("skipped, reference machine only (reinstalls a package through the package manager, SE_REFERENCE=1): %d %v", len(l.refOnly), l.refOnly)
 	t.Logf("skipped, memory only (a faked operating system or release source): %d %v", len(l.memOnly), l.memOnly)
 	t.Logf("skipped, release suite (SE_SUITE=1: judged tests, agent runs): %d %v", len(l.suite), l.suite)

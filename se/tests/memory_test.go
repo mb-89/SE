@@ -446,3 +446,23 @@ func TestMemoryWorld(t *testing.T) {
 		t.Errorf("refs %v", st.refs)
 	}
 }
+
+// CR-13 #836: each case runs in one mode. A case that needs the outside (real_only, or an agent run) runs only in
+// real mode; every other case runs only in memory.
+func TestOneMode(t *testing.T) {
+	agent := Run{Steps: []Run{{Cmd: "se state"}, {Agent: "hi"}}}
+	for _, c := range []struct {
+		realOnly bool
+		run      Run
+		real     bool
+	}{
+		{false, Run{Cmd: "se state"}, false},
+		{true, Run{Cmd: "se test"}, true},
+		{false, Run{Agent: "hi"}, true},
+		{false, agent, true},
+	} {
+		if got := realCase(&Case{RealOnly: c.realOnly}, c.run); got != c.real {
+			t.Errorf("%+v: real %v, want %v", c, got, c.real)
+		}
+	}
+}
