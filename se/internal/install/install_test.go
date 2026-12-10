@@ -10,6 +10,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
+	"se/internal/io/git"
 	"se/internal/io/osdoor"
 	"se/internal/io/programs"
 	"se/internal/io/releases"
@@ -25,7 +26,8 @@ func machine(t *testing.T) (sio.IO, *osdoor.Fake) {
 	o.Teach("apt", sio.Result{})
 	c := clock.NewFake(time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC))
 	o.Clock = c
-	return sio.IO{Files: fs, Programs: p, OS: o, Clock: c, Releases: releases.NewFake(nil, nil), Home: "/h", Install: "/h/.se"}, o
+	return sio.IO{Files: fs, Git: git.NewFake(fs), Programs: p, OS: o, Clock: c, Releases: releases.NewFake(nil, nil),
+		Home: "/h", Install: "/h/.se"}, o
 }
 
 func run(x sio.IO, stdin string, args ...string) (cli.Answer, string) {
@@ -305,5 +307,50 @@ func TestSessionGetsTheTerminal(t *testing.T) {
 	}
 	if len(p.Interactives) != 1 || p.Interactives[0] != "claude --agent se" {
 		t.Fatalf("interactive runs: %q", p.Interactives)
+	}
+}
+
+// CR-13 #846 (F1, C21): on a host whose Git has no identity, RUNME setup install asks for name and email once and
+// saves them in Git's global settings; then the session starts.
+func TestIdentityAsked(t *testing.T) {
+	x, _ := machine(t)
+	g := x.Git.(*git.Fake)
+	g.NoIdentity()
+	a, out := run(x, "Ada Lovelace\nada@example.com\n", "install")
+	if a.Kind != cli.Done || !strings.Contains(out, "Git has no identity yet: SE commits with it. Your name: Your email: ") ||
+		!strings.Contains(out, "Git identity saved: Ada Lovelace <ada@example.com> (git config --global)") {
+		t.Fatalf("%+v\n%s", a, out)
+	}
+	if g.Global["user.name"] != "Ada Lovelace" || g.Global["user.email"] != "ada@example.com" {
+		t.Fatalf("global settings: %v", g.Global)
+	}
+	if p := x.Programs.(*programs.Fake); len(p.Interactives) != 1 {
+		t.Fatalf("no session: %q", p.Interactives)
+	}
+	if _, out := run(x, "", "install"); strings.Contains(out, "identity") { // once: the second install asks nothing
+		t.Fatalf("asked again: %s", out)
+	}
+}
+
+// With an identity, nothing is asked and nothing is written.
+func TestIdentityKnown(t *testing.T) {
+	x, _ := machine(t)
+	g := x.Git.(*git.Fake)
+	if _, out := run(x, "", "install"); strings.Contains(out, "identity") || len(g.Global) != 0 {
+		t.Fatalf("%s %v", out, g.Global)
+	}
+}
+
+// No answer (an empty line, or no terminal): nothing is saved; a warning names the remedy, and SE installs all the
+// same.
+func TestIdentityNotGiven(t *testing.T) {
+	x, _ := machine(t)
+	g := x.Git.(*git.Fake)
+	g.NoIdentity()
+	a, _ := run(x, "\n", "install")
+	want := cli.Note{Cause: "Git has no identity: SE cannot commit",
+		Remedy: `git config --global user.name "<your name>"; git config --global user.email "<your email>"`}
+	if a.Kind != cli.Done || len(a.Warnings) != 1 || a.Warnings[0] != want || len(g.Global) != 0 {
+		t.Fatalf("%+v %v", a, g.Global)
 	}
 }

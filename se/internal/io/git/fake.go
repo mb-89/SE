@@ -47,19 +47,22 @@ func (b *Bare) Refuse(reason string) { b.refused, b.reason = true, reason }
 // works on whole files: a file both sides changed is a conflict, where git may merge the lines. A commit is dated
 // by Clock, or with no Clock at 1 Jan 2026, 00:00 UTC.
 type Fake struct {
-	Tree    *files.Fake
-	Clock   sio.Clock
-	repo    bool
-	head    string // the current branch, or "HEAD" when detached: the ref "HEAD" then holds the commit
-	refs    map[string]string
-	commits map[string]*commit
-	remotes map[string]string   // name -> url
-	bares   map[string]*Bare    // url -> bare repository
-	config  map[string]string   // git config: init.defaultBranch, branch.<name>.remote
-	heads   map[string]string   // remote -> the branch its HEAD names (origin/HEAD)
-	tags    map[string]string   // tag name -> the commit it names
-	stashes []map[string][]byte // what each Stash put aside, by path; nil bytes: the file was deleted
-	n       int
+	Tree  *files.Fake
+	Clock sio.Clock
+	// Global holds the writes to Git's global settings (SetIdentity); identity is the identity Git commits with.
+	Global   map[string]string
+	identity *[2]string
+	repo     bool
+	head     string // the current branch, or "HEAD" when detached: the ref "HEAD" then holds the commit
+	refs     map[string]string
+	commits  map[string]*commit
+	remotes  map[string]string   // name -> url
+	bares    map[string]*Bare    // url -> bare repository
+	config   map[string]string   // git config: init.defaultBranch, branch.<name>.remote
+	heads    map[string]string   // remote -> the branch its HEAD names (origin/HEAD)
+	tags     map[string]string   // tag name -> the commit it names
+	stashes  []map[string][]byte // what each Stash put aside, by path; nil bytes: the file was deleted
+	n        int
 	// Made holds the repositories New made, by folder, with the branch each starts on (a test reads it: the fake
 	// keeps no .git folder).
 	Made map[string]string
@@ -68,7 +71,22 @@ type Fake struct {
 // NewFake is a folder that is not yet a repository.
 func NewFake(tree *files.Fake) *Fake {
 	return &Fake{Tree: tree, refs: map[string]string{}, commits: map[string]*commit{}, remotes: map[string]string{},
-		bares: map[string]*Bare{}, config: map[string]string{}, heads: map[string]string{}, tags: map[string]string{}}
+		bares: map[string]*Bare{}, config: map[string]string{}, heads: map[string]string{}, tags: map[string]string{},
+		Global: map[string]string{}, identity: &[2]string{"SE Test", "test@example.invalid"}}
+}
+
+// NoIdentity makes the fake a Git with no identity, as on a host where Git was just installed (CR-13 #846). The
+// fake starts with the identity of the real suite (SE Test): a test machine has one.
+func (f *Fake) NoIdentity() { *f.identity = [2]string{} }
+
+// Identity: see sio.Git.
+func (f *Fake) Identity() (string, string, error) { return f.identity[0], f.identity[1], nil }
+
+// SetIdentity: see sio.Git. The writes are in Global.
+func (f *Fake) SetIdentity(name, email string) error {
+	f.Global["user.name"], f.Global["user.email"] = name, email
+	*f.identity = [2]string{name, email}
+	return nil
 }
 
 // SetConfig sets a git config key of the repository.
@@ -389,6 +407,7 @@ func (f *Fake) New(dir string) (sio.Git, error) {
 	}
 	g := NewFake(t)
 	g.Clock = f.Clock
+	g.Global, g.identity = f.Global, f.identity // one machine: the global settings are shared
 	branch := f.config["init.defaultBranch"]
 	if branch == "" {
 		branch = "main"

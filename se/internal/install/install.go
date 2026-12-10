@@ -349,6 +349,10 @@ func (s *setup) install(version, only string, start bool) cli.Answer {
 		}
 		s.l.SE, s.l.TestedOn = target, TestedOn()
 	}
+	saved, warn := s.identity()
+	if saved != "" {
+		lines = append(lines, saved)
+	}
 	for _, h := range found {
 		if err := register(s.x, h); err != nil {
 			return cli.Fail("cannot register SE in "+h+" ("+err.Error()+")", repair)
@@ -358,21 +362,57 @@ func (s *setup) install(version, only string, start bool) cli.Answer {
 	if err := s.save(); err != nil {
 		return cli.Fail(err.Error(), again)
 	}
+	withWarn := func(a cli.Answer) cli.Answer {
+		if warn != nil {
+			a = a.Warn(warn.Cause, warn.Remedy)
+		}
+		return a
+	}
 	if len(found) == 0 {
-		return cli.Result(strings.Join(append(lines, "SE "+s.l.SE+" installed; no harness found: SE is not registered in an "+
-			"agent (install Claude Code or Copilot, then run RUNME setup install again)"), "\n"))
+		return withWarn(cli.Result(strings.Join(append(lines, "SE "+s.l.SE+" installed; no harness found: SE is not "+
+			"registered in an agent (install Claude Code or Copilot, then run RUNME setup install again)"), "\n")))
 	}
 	report := strings.Join(append(lines, "SE "+s.l.SE+" installed for "+strings.Join(found, ", ")), "\n")
 	if !start {
-		return cli.Result(report)
+		return withWarn(cli.Result(report))
 	}
 	// The report comes first; then the session gets the terminal, and its exit code is the command's (C38 use 6).
 	fmt.Fprintln(s.t.Out, report)
 	exit, err := s.x.Programs.Interactive(found[0], []string{"--agent", "se"}, s.t.In, s.t.Out, s.progress)
 	if err != nil {
-		return cli.Result("").Warn("cannot start "+found[0]+" ("+err.Error()+")", found[0]+" --agent se")
+		return withWarn(cli.Result("").Warn("cannot start "+found[0]+" ("+err.Error()+")", found[0]+" --agent se"))
 	}
-	return cli.Answer{Exit: exit}
+	return withWarn(cli.Answer{Exit: exit})
+}
+
+// identityRemedy is how the person gives Git an identity by hand.
+const identityRemedy = `git config --global user.name "<your name>"; git config --global user.email "<your email>"`
+
+// identity asks for the person's name and email once when Git has no identity, and saves them in Git's global
+// settings (CR-13 #846, the person's decision of 10 Dec): SE commits from its first step on (se new). It gives the
+// line of the report, or the warning when Git keeps no identity.
+func (s *setup) identity() (string, *cli.Note) {
+	if s.x.Git == nil {
+		return "", nil
+	}
+	name, email, err := s.x.Git.Identity()
+	switch {
+	case err != nil:
+		return "", &cli.Note{Cause: "cannot read Git's identity (" + err.Error() + ")", Remedy: identityRemedy}
+	case name != "" && email != "":
+		return "", nil
+	}
+	fmt.Fprint(s.t.Out, "Git has no identity yet: SE commits with it.")
+	name = s.t.Ask(" Your name:")
+	email = s.t.Ask("Your email:")
+	fmt.Fprintln(s.t.Out)
+	if name == "" || email == "" {
+		return "", &cli.Note{Cause: "Git has no identity: SE cannot commit", Remedy: identityRemedy}
+	}
+	if err := s.x.Git.SetIdentity(name, email); err != nil {
+		return "", &cli.Note{Cause: "cannot save Git's identity (" + err.Error() + ")", Remedy: identityRemedy}
+	}
+	return "Git identity saved: " + name + " <" + email + "> (git config --global)", nil
 }
 
 // installOne installs one component and its files; the files of the others do not change (Q17). A package on the
