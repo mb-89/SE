@@ -23,13 +23,22 @@ for rep in (1, 2, 3):
 PY
 echo "$(wc -l < "$jobs") jobs, $lanes lanes" >&2
 mkdir -p "$out/lanes"
+# services: Docker, ICAE's Oracle and the adapter's shim; started again when the machine restarted
+services() {
+  docker info >/dev/null 2>&1 || { (nohup dockerd >> /home/user/bench/run/dockerd.log 2>&1 &); sleep 10; }
+  curl -s -o /dev/null -X POST http://127.0.0.1:50002/ -d '{}' || { (cd /home/user/bench/ICAE-EVAL && nohup .venv/bin/python user_agent/main.py >> /home/user/bench/run/oracle.log 2>&1 &); sleep 6; }
+  curl -s -o /dev/null http://127.0.0.1:50100/v1/messages -d '{}' || { (nohup /home/user/bench/icae-bin shim -addr 127.0.0.1:50100 -log /home/user/bench/run/shim-calls.jsonl -home /home/user/bench/homes/shim >> /home/user/bench/run/shim.log 2>&1 &); sleep 2; }
+}
 run1() {
   t=$1; a=$2; r=$3
-  until docker info >/dev/null 2>&1; do echo "docker down, waiting" >&2; sleep 30; done
+  # done already (a ledger row): skip, so the driver can start again after a restart
+  if grep -q "\"arm\":\"$a\".*\"repeat\":$r,.*\"task\":\"$t\"" "$out/ledger.jsonl" 2>/dev/null; then echo "$t $a $r skip"; return; fi
+  services
+  until docker info >/dev/null 2>&1; do echo "docker down, waiting" >&2; sleep 30; services; done
   /home/user/bench/icae-bin run -task "$t" -arm "$a" -repeat "$r" -out "$out" -se-src "$se_src" -budget 60 -timeout 100m \
     > "$out/lanes/${t/@/_}-$a-r$r.out" 2>&1
   echo "$t $a $r exit=$?"
 }
-export -f run1; export out se_src
+export -f run1 services; export out se_src
 xargs -P "$lanes" -L 1 bash -c 'run1 "$@"' _ < "$jobs"
 echo STAGE2_DONE
