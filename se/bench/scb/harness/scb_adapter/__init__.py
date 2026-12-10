@@ -47,6 +47,9 @@ class ScbAdapterConfig(ClaudeCodeConfig, agent_type="scb_adapter"):
     se_on_path: bool = False  # diagnostic se-process: ~/.se/bin first on the agent's PATH
     clean_path: bool = False  # diagnostic se-process: the harness's own virtual environment off the agent's PATH
     own_tmp: bool = False  # diagnostic se-process: TMPDIR is a folder of this lane
+    home_root: str | None = None  # stage 2: the job's HOME lives here and is kept (session logs, SE files)
+    lane_tmp: str | None = None  # stage 2: claude runs in a private mount namespace with this folder as /tmp
+    lane_claude: str = "/home/user/SE/se/bench/scb/lane-claude.sh"
     docker_template: Path = Path(__file__).parent / "docker.j2"
     binary: str = "/opt/scb/scb"
 
@@ -71,7 +74,12 @@ class ScbAdapterAgent(ClaudeCodeAgent):
         self._session = session
         self._environment = session.spec
         self._workspace = session.working_dir
-        self._tmp_dir = tempfile.TemporaryDirectory(prefix="scb-home-", ignore_cleanup_errors=True)
+        if self.scb.home_root:  # kept after the run; a plain object stands in for the temporary directory
+            Path(self.scb.home_root).mkdir(parents=True, exist_ok=True)
+            self._tmp_dir = type("Kept", (), {"name": tempfile.mkdtemp(prefix=f"{self.problem_name}-", dir=self.scb.home_root),
+                                              "cleanup": lambda _self: None})()
+        else:
+            self._tmp_dir = tempfile.TemporaryDirectory(prefix="scb-home-", ignore_cleanup_errors=True)
         self._saved_trace_paths = set()
         home = Path(self._tmp_dir.name) / "home"
         (home / ".claude").mkdir(parents=True)
@@ -116,7 +124,10 @@ class ScbAdapterAgent(ClaudeCodeAgent):
             "SCB_SE_NEW": "1" if c.se_new else "",
             "SCB_PATH_CHECK": "1",
         })
-        if c.own_tmp:
+        if c.lane_tmp:
+            env.update({"SCB_CLAUDE": c.lane_claude, "SCB_LANE_TMP": c.lane_tmp,
+                        "TMPDIR": "/tmp", "TMP": "/tmp", "TEMP": "/tmp"})
+        elif c.own_tmp:
             tmp = self.home.parent / "tmp"
             tmp.mkdir(exist_ok=True)
             env.update({"TMPDIR": str(tmp), "TMP": str(tmp), "TEMP": str(tmp)})
