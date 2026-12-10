@@ -1,0 +1,9 @@
+# A component of SE (E4): the CLI, se --list and the se mcp tools come from these files.
+format = "component/1"
+name = "showcase"
+kind = "tool"
+group = "E1 Installer"
+help = "show SE at work: a scratch project in the temp folder, and your agent with the SE agent on a small goal"
+inputs = []
+outputs = []
+needs = ["git"]

@@ -11,7 +11,17 @@ git clone --branch release https://github.com/mb-89/SE.git se
 se/RUNME setup install
 ```
 
+Without Git: download the [ZIP of the released version](https://github.com/mb-89/SE/archive/refs/heads/release.zip), unpack it, and run `sh <folder>/RUNME setup install`. On Windows: `powershell -ExecutionPolicy Bypass -File <folder>\RUNME.ps1 setup install`.
+
 For the development version, clone with `--branch dev`. RUNME installs everything that is missing.
+
+## Run the showcase
+
+```sh
+se/RUNME showcase
+```
+
+It makes a scratch project and starts your agent with SE on a small goal: a tool that renames photos by the date they were taken.
 
 ## Documentation
 
