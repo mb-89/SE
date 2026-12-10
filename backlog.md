@@ -42,7 +42,6 @@ Notes: [ch8/git-research.md](ch8/git-research.md), section "Proposal".
 - In an interactive session, the SE agent always ends by saying whether it needs something from the person. If it does, it names exactly one thing: the decision with the most impact. A requirement for the agent file and a judged case.
 
 ## The landing page's two missing pieces (10 Dec, the person)
-- A showcase: one command that shows SE at work on a small example; the README names it.
 - The full documentation hosted as pages: the latest release and the latest development version.
 
 ## Open work

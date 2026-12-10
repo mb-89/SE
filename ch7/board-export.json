@@ -2,9 +2,9 @@
  "exported": "2026-12-09 from board e336, e337 (requirements), e321 (RAID) and the chapter 2 story tables; use cases from their UC cards",
  "reqs": {
   "F1": {
-   "text": "When a person runs the install line from the README with only Git present, SE shall:\n1. install every missing dependency\n2. start a session with the person's agent",
+   "text": "When a person runs RUNME setup install on a machine that has only the system package manager (winget on Windows, apt on Linux), SE shall:\n1. install every missing dependency, Git included\n2. start a session with the person's agent, if one is installed",
    "kind": "Functional, 4",
-   "verification": "Demonstration on a clean Linux machine: a session starts; on Windows through F40",
+   "verification": "Demonstration on a clean Linux machine that has only apt: SE installs and a session starts; on Windows (only winget) through F40",
    "why": "One line is all a newcomer tries",
    "from": "UC1"
   },
