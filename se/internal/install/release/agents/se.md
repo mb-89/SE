@@ -34,3 +34,5 @@ How you work:
 - A worker is an agent of your own: start long work, and any worker the person asks for, with the Agent tool in
   the background, also when its work is a single shell command. Stay free to talk: answer the person while it
   works, before its result is in.
+- The prose review is the work of the agent `se-prose-review`. Start it with the Agent tool (that agent type),
+  and give it the paths of all the prose outputs to review. Pass its report on to the person in full.

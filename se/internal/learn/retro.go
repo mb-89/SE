@@ -148,15 +148,15 @@ func Retro(x sio.IO, harnesses []string, every int, rules []string, t cli.Term) 
 		count(len(proposals), "tool proposal", "tool proposals"), count(len(unused), "rule to switch off", "rules to switch off"))
 	var lines []string
 	var accepted []string
+	if t.In != nil {
+		t.In = bufio.NewReader(t.In) // one reader for all answers
+	}
+	if t.Out == nil {
+		t.Out = io.Discard
+	}
 	if len(proposals) == 0 {
 		lines = append(lines, head)
 	} else {
-		if t.In != nil {
-			t.In = bufio.NewReader(t.In) // one reader for all answers
-		}
-		if t.Out == nil {
-			t.Out = io.Discard
-		}
 		fmt.Fprintln(t.Out, head+"; accept each?")
 		for _, p := range proposals {
 			if t.Confirm("proposal: " + p.Show(seen) + ". Accept?") {
@@ -187,7 +187,7 @@ func Retro(x sio.IO, harnesses []string, every int, rules []string, t cli.Term) 
 			lines = append(lines, line)
 		}
 	}
-	removed, err := cleanup(x)
+	removed, err := cleanup(x, t)
 	if err != nil {
 		a = a.Warn("cannot remove the leftover branches ("+err.Error()+")", "remove them with git branch -d")
 	}
@@ -236,8 +236,10 @@ func suiteOnlyFailed(x sio.IO, since time.Time) bool {
 }
 
 // cleanup removes each leftover branch: one whose every commit the default branch holds (its work was pushed to
-// dev), never the default branch or the branch checked out (F22, C31). It gives "removed: branch <name>" lines.
-func cleanup(x sio.IO) ([]string, error) {
+// dev), never the default branch or the branch checked out (F22, C31). For each other branch it says the commits
+// not on the default branch and the date of the last one, and asks (CR-13 #833): yes deletes it, no or no answer
+// (an agent's call) keeps it. It gives "removed: branch <name>" and "kept: branch <name> (...)" lines.
+func cleanup(x sio.IO, t cli.Term) ([]string, error) {
 	def, _, err := x.Git.DefaultBranch()
 	if err != nil {
 		return nil, err
@@ -250,18 +252,35 @@ func cleanup(x sio.IO) ([]string, error) {
 			continue
 		}
 		left, e := x.Git.Unpushed(def, b)
-		if e == nil && len(left) == 0 {
-			e = x.Git.BranchDelete(b)
+		if e != nil {
+			err = errors.Join(err, e)
+			continue
 		}
-		if e == nil && len(left) == 0 {
-			out = append(out, "removed: branch "+b)
+		if len(left) == 0 {
+			if e = x.Git.BranchDelete(b); e == nil {
+				out = append(out, "removed: branch "+b)
+			}
+			err = errors.Join(err, e)
+			continue
+		}
+		ahead := count(len(left), "commit", "commits") + " not on " + def
+		last := "unknown"
+		if l, e := x.Git.Log(b); e == nil && len(l) > 0 {
+			last = l[0].Date.UTC().Format(time.DateOnly)
+		}
+		fmt.Fprintf(t.Out, "branch %s: %s, last commit %s\n", b, ahead, last)
+		if !t.Confirm("Delete branch " + b + "?") {
+			out = append(out, "kept: branch "+b+" ("+ahead+")")
+			continue
+		}
+		if e = x.Git.BranchDelete(b); e == nil {
+			out = append(out, "removed: branch "+b+" ("+ahead+")")
 		}
 		err = errors.Join(err, e)
 	}
 	return out, err
 }
 
-// setting gives the value and scope of a setting in the project (E2.setting, release read: no chat).
 func setting(x sio.IO, key string) (value any, scope string) {
 	r, _ := api.Call(x, "E2.setting", json.RawMessage(`{"key": "`+key+`", "release": true}`)) // a value always comes
 	b, _ := json.Marshal(r)

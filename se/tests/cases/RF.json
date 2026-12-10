@@ -2658,7 +2658,7 @@
    "E9.b2"
   ],
   "claims": [
-   "F22: the retro removes leftover branches of work that was pushed to dev, and only those: a branch with work not pushed stays"
+   "F22: the retro removes leftover branches of work that was pushed to dev; it asks for each other branch, and the answer no keeps it (CR-13 #833)"
   ],
   "level": "system",
   "reqs": [
@@ -2742,7 +2742,9 @@
   "want": {
    "exit": 0,
    "stdout_contains": [
-    "removed: branch w1"
+    "removed: branch w1",
+    "Delete branch w2? [y/N]",
+    "kept: branch w2 (1 commit not on main)"
    ],
    "refs": {
     "refs/heads/w1": null,
@@ -2756,7 +2758,122 @@
    ]
   },
   "status": "ready",
-  "note": "w1's work is on main (pushed to dev). Pull requests have no contract: a hosted service is not part of SE (CR-13 part 2 #36). w2 holds a commit that is on no other branch: live work, kept (lookback-1 #8). A dropped change has no link to a branch in the contracts (CR-13 #602).",
+  "note": "w1's work is on main (pushed to dev). Pull requests have no contract: a hosted service is not part of SE (CR-13 part 2 #36). w2 holds a commit that is on no other branch: the retro asks, and the answer no keeps it (lookback-1 #8, CR-13 #833). A dropped change has no link to a branch in the contracts (CR-13 #602).",
+  "wave": 3
+ },
+ {
+  "id": "F22.vf",
+  "source": "F22.v",
+  "text": "Test",
+  "serves": [
+   "F22.v",
+   "C31.u5",
+   "C37.u4",
+   "E9.b2"
+  ],
+  "claims": [
+   "F22: the retro removes leftover branches of work that was pushed to dev; it asks for each other branch, and the answer yes deletes it (CR-13 #833)"
+  ],
+  "level": "system",
+  "reqs": [
+   "F22"
+  ],
+  "needs": [
+   "E9"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "se.toml",
+     "text": "format = \"settings/1\"\n\n[learn]\nretro_every = 2\n"
+    }
+   },
+   {
+    "commit": "settings: learn.retro_every = 2"
+   },
+   {
+    "sh": "git checkout -q -b w1"
+   },
+   {
+    "file": {
+     "path": "notes/w1.md",
+     "text": "Work 1.\n"
+    }
+   },
+   {
+    "commit": "work 1"
+   },
+   {
+    "sh": "git checkout -q main"
+   },
+   {
+    "file": {
+     "path": "notes/w1.md",
+     "text": "Work 1.\n"
+    }
+   },
+   {
+    "commit": "Push to dev 1\n\nSE-Push-Dev: 1"
+   },
+   {
+    "commit": "Push to dev 2\n\nSE-Push-Dev: 2"
+   },
+   {
+    "sh": "git checkout -q -b w2"
+   },
+   {
+    "file": {
+     "path": "notes/w2.md",
+     "text": "Work 2, not pushed.\n"
+    }
+   },
+   {
+    "commit": "work 2"
+   },
+   {
+    "sh": "git checkout -q main"
+   },
+   {
+    "fake": "claude"
+   },
+   {
+    "transcript": {
+     "chat": "c1",
+     "lines": [
+      "{\"type\":\"assistant\",\"sessionId\":\"c1\",\"timestamp\":\"2026-12-08T10:01:00Z\",\"version\":\"2.1.339\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"tool_use\",\"id\":\"toolu_01\",\"name\":\"Bash\",\"input\":{\"command\":\"go vet ./...\"}}]}}"
+     ]
+    }
+   }
+  ],
+  "run": {
+   "cmd": "se retro",
+   "stdin": "y\n"
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "removed: branch w1",
+    "Delete branch w2? [y/N]",
+    "removed: branch w2 (1 commit not on main)"
+   ],
+   "refs": {
+    "refs/heads/w1": null,
+    "refs/heads/w2": null
+   },
+   "unchanged": [
+    "refs/heads/w1",
+    "refs/heads/w2",
+    "docs/retros",
+    ".se",
+    ".fake"
+   ]
+  },
+  "status": "ready",
+  "note": "w1's work is on main (pushed to dev). Pull requests have no contract: a hosted service is not part of SE (CR-13 part 2 #36). w2 holds a commit that is on no other branch: the retro asks, and the answer yes deletes it (git branch -D) (lookback-1 #8, CR-13 #833). A dropped change has no link to a branch in the contracts (CR-13 #602).",
   "wave": 3
  },
  {
@@ -3238,12 +3355,12 @@
  {
   "id": "F27.vc",
   "source": "F27.v",
-  "text": "Test: change a file, check the finding, run the test, check it closes; a deliberately flaky test",
+  "text": "Test: change a file, check the finding, run the test, check it closes; a test that fails in one run is an error finding (CR-13 #827)",
   "serves": [
    "F27.v"
   ],
   "claims": [
-   "F27.v: a deliberately flaky test (different results on unchanged inputs) is an open error finding"
+   "F27.v: a test that fails in one run is an open error finding (tst-001); SE runs each test once and does not look for flaky tests (CR-13 #827)"
   ],
   "level": "system",
   "reqs": [
@@ -3266,25 +3383,16 @@
    },
    {
     "file": {
-     "path": "flaky/flaky_test.go",
-     "text": "package flaky\n\nimport (\n\t\"os\"\n\t\"testing\"\n)\n\n// TestFlaky fails every other run: it keeps a counter next to itself.\nfunc TestFlaky(t *testing.T) {\n\tb, _ := os.ReadFile(\"count\")\n\tos.WriteFile(\"count\", append(b, 'x'), 0o644)\n\tif len(b)%2 == 1 {\n\t\tt.Fatal(\"odd run\")\n\t}\n}\n"
+     "path": "fails/fails_test.go",
+     "text": "package fails\n\nimport \"testing\"\n\nfunc TestFails(t *testing.T) { t.Fatal(\"always\") }\n"
     }
    },
    {
-    "file": {
-     "path": ".gitignore",
-     "text": "flaky/count\n"
-    }
-   },
-   {
-    "commit": "a flaky test"
+    "commit": "a failing test"
    }
   ],
   "run": {
    "steps": [
-    {
-     "cmd": "se test --all"
-    },
     {
      "cmd": "se test --all"
     },
@@ -3299,11 +3407,11 @@
     "1 error"
    ],
    "files": {
-    ".se/findings.json": "TestFlaky"
+    ".se/findings.json": "TestFails failed"
    }
   },
   "status": "ready",
-  "note": "Needs the real go program. The counter is ignored by git, so the inputs do not change between the runs.",
+  "note": "Needs the real go program. A failed test is a failed test: one run, no flaky check (CR-13 #827).",
   "real_only": true,
   "wave": 3
  },

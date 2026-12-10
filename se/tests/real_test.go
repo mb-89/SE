@@ -35,6 +35,10 @@ var bin string // folder with se and the harness stand-in
 // PATH, not the host's PATH, so a case controls which harness and which tools exist (C21.u13: no harness).
 var tools = []string{"git", "go", "sh"} // sh: the RAID check lines (F22)
 
+// source is the root of the source checkout under test (SE as released before a release, CR-13 #823); a setup
+// step reads it as $SE_SOURCE.
+var source string
+
 var exe = map[bool]string{true: ".exe"}[runtime.GOOS == "windows"]
 
 // identity lets the real git of setup and of SE commit on any machine.
@@ -49,6 +53,12 @@ func realMain(m *testing.M) int {
 		return 2
 	}
 	defer os.RemoveAll(dir)
+	top, err := exec.Command("git", "-C", "..", "rev-parse", "--show-toplevel").Output()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "the source checkout:", err)
+		return 2
+	}
+	source = strings.TrimSpace(string(top))
 	for _, b := range [][2]string{{"se" + exe, "./cmd/se"}, {"runme" + exe, "./cmd/runme"}, {"fake" + exe, "./tests/fake"}} {
 		c := exec.Command("go", "build", "-o", filepath.Join(dir, b[0]), b[1])
 		c.Dir = ".."
@@ -193,7 +203,7 @@ func (w *realWorld) setup(c *Case, step string, v any) error {
 		err = fmt.Errorf("%w: the releases step needs the fake release source (C22)", errMemoryOnly)
 	case "sh":
 		cmd := exec.Command("sh", "-c", fmt.Sprint(v))
-		cmd.Dir, cmd.Env = w.dir, append(os.Environ(), identity...)
+		cmd.Dir, cmd.Env = w.dir, append(os.Environ(), append(identity, "SE_SOURCE="+source)...)
 		if out, e := cmd.CombinedOutput(); e != nil {
 			err = fmt.Errorf("sh %v: %v: %s", v, e, out)
 		}
@@ -410,12 +420,16 @@ func (w *realWorld) cmd(t *testing.T, c *Case, line, stdin string, vars map[stri
 
 // agentArgs are the arguments of an agent run. With SE installed in the home, the run picks the SE agent, as a
 // person does (C21: claude --agent se).
-func agentArgs(home, prompt string, turns int, allow []string) []string {
+func agentArgs(home, prompt, model string, turns int, allow []string) []string {
 	var args []string
 	if _, err := os.Stat(filepath.Join(home, ".claude", "agents", "se.md")); err == nil {
 		args = []string{"--agent", "se"}
 	}
-	args = append(args, "-p", prompt, "--max-turns", strconv.Itoa(turns), "--output-format", "stream-json", "--verbose")
+	args = append(args, "-p", prompt)
+	if model != "" {
+		args = append(args, "--model", model) // the case names the model (CR-13 #835); else the harness default
+	}
+	args = append(args, "--max-turns", strconv.Itoa(turns), "--output-format", "stream-json", "--verbose")
 	if len(allow) > 0 {
 		args = append(args, "--allowedTools", strings.Join(allow, ","))
 	}
@@ -454,7 +468,7 @@ func (w *realWorld) agent(t *testing.T, c *Case, r Run) result {
 	if turns == 0 {
 		turns = 10
 	}
-	args := agentArgs(home, r.Agent, turns, r.Allow)
+	args := agentArgs(home, r.Agent, r.Model, turns, r.Allow)
 	path := strings.Join([]string{filepath.Join(w.dir, ".fakebin"), bin, filepath.Join(bin, "tools"), "/usr/bin", "/bin"},
 		string(os.PathListSeparator))
 	env := append([]string{"PATH=" + path}, identity...)

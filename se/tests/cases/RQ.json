@@ -234,11 +234,12 @@
   "kind": "agent",
   "setup": [
    {
-    "sh": "git clone -q --depth 1 --branch release https://github.com/mb-89/SE.git se-src && cp se-src/README.md README.md && rm -rf se-src"
+    "sh": "cp \"$SE_SOURCE/README.md\" README.md"
    }
   ],
   "run": {
-   "agent": "You have never used SE. Read README.md, and only that, and list the exact commands you would run on Linux to reach a running SE session. Then say what in the README is unclear to you.",
+   "agent": "You have never used SE. You have a clone of SE, and its README.md is in this folder. Read README.md, and only that, and list the exact commands you would run on Linux to reach a running SE session. Then say what in the README is unclear to you.",
+   "model": "sonnet",
    "max_turns": 4,
    "allow": [
     "Read"
@@ -246,10 +247,10 @@
   },
   "want": {},
   "status": "judged",
-  "note": "Judged: whether a text is enough for someone who never used SE is learnability, a judgment; the line itself runs in S1.r2. The README is read from SE's repository as released. Release suite. SE as released: the release branch (K1; lookback-1 #25).",
+  "note": "Judged: whether a text is enough for someone who never used SE is learnability, a judgment; the line itself runs in S1.r2. The README is SE's root README of SE as released (CR-13 #830). The newcomer starts with a clone of SE (CR-13 #834). One run, with a Sonnet-class model (CR-13 #835). Release suite. SE as released (K1; lookback-1 #25): the commit a release would carry; before a release, the build under test (CR-13 #823).",
   "real_only": true,
   "rubric": [
-   "The commands the newcomer lists are the install line of the README for Linux, with nothing missing for a machine that has only Git.",
+   "The commands the newcomer lists are the README's steps for Linux, with each prerequisite the README names (Git; Go for a branch without a build).",
    "The newcomer does not need any source but the README to list them.",
    "Nothing the newcomer calls unclear would stop them from reaching a running session."
   ],
@@ -615,7 +616,7 @@
   "kind": "cli",
   "setup": [
    {
-    "sh": "git clone -q --depth 1 --branch release https://github.com/mb-89/SE.git ."
+    "sh": "git clone -q \"$SE_SOURCE\" ."
    }
   ],
   "run": {
@@ -626,7 +627,7 @@
    "within": 120
   },
   "status": "ready",
-  "note": "Timed: suite-only, on the reference machine. The full suite is every work test of SE's own repository as released, run by SE's test tool. SE as released: the release branch (K1; lookback-1 #25).",
+  "note": "Timed: suite-only, on the reference machine. The full suite is every work test of SE's own repository as released, run by SE's test tool. SE as released (K1; lookback-1 #25): the commit a release would carry; before a release, the build under test (CR-13 #823).",
   "suite": true,
   "real_only": true,
   "wave": 3

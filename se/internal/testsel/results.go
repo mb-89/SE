@@ -24,7 +24,6 @@ const (
 type Result struct {
 	ID     string `json:"id"`
 	Result string `json:"result"`
-	Flaky  bool   `json:"flaky,omitempty"` // it passed and failed with the same inputs (F27)
 	Inputs string `json:"inputs,omitempty"`
 	line   int    // the line of the test in its file, for its finding
 }

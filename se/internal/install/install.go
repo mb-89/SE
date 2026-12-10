@@ -16,7 +16,6 @@ import (
 	"maps"
 	"slices"
 	"strings"
-	"time"
 
 	"se/internal/cli"
 	sio "se/internal/io"
@@ -244,24 +243,7 @@ func installArgs(args []string) (version, only string, err error) {
 
 // slow runs a package operation and prints a progress line each minute until it ends (Q15, C43 use 8).
 func (s *setup) slow(what string, op func() error) error {
-	c := s.x.Clock
-	start, n := c.Now(), 1
-	done := make(chan error, 1)
-	go func() { done <- op() }()
-	report := func() {
-		for ; c.Now().Sub(start) >= time.Duration(n)*time.Minute; n++ {
-			fmt.Fprintf(s.progress, "se: progress: %s, %d s\n", what, n*60)
-		}
-	}
-	for {
-		select {
-		case err := <-done:
-			report()
-			return err
-		case <-c.After(start.Add(time.Duration(n) * time.Minute).Sub(c.Now())):
-			report()
-		}
-	}
+	return cli.Slow(s.x.Clock, s.progress, s.x.Clock.Now(), what, op)
 }
 
 // installPackage installs a package at a version and records it.
