@@ -132,3 +132,42 @@ func TestRealSealed(t *testing.T) {
 		t.Fatalf("git on the sealed PATH: %+v %v", res, err)
 	}
 }
+
+// The real go answers `go list -deps -test -json` and `go test -json` in the form the case runner's go fake gives
+// (CR-13 #836, tests/gofake_test.go): the fields SE's Go adapter reads, a test binary "<path>.test" whose Deps name
+// the packages it builds from, and one event per test with Action, Package, Test and Elapsed.
+func TestRealGoJSON(t *testing.T) {
+	if os.Getenv("SE_REAL") != "1" {
+		t.Skip("real module: set SE_REAL=1")
+	}
+	dir := t.TempDir()
+	for p, s := range map[string]string{
+		"go.mod":      "module m\n\ngo 1.22\n",
+		"b/b.go":      "package b\n\nfunc B() int { return 2 }\n",
+		"a/a.go":      "package a\n\nimport \"m/b\"\n\nfunc A() int { return b.B() }\n",
+		"a/a_test.go": "package a\n\nimport \"testing\"\n\nfunc TestPass(t *testing.T) {}\n\nfunc TestFail(t *testing.T) { t.Fatal(\"no\") }\n",
+	} {
+		_ = os.MkdirAll(dir+"/"+p[:max(strings.LastIndex(p, "/"), 0)], 0o755)
+		_ = os.WriteFile(dir+"/"+p, []byte(s), 0o644)
+	}
+	r := Real{Dir: dir}
+	res, err := r.Run("go", []string{"list", "-deps", "-test", "-json=ImportPath,Dir,Standard,ForTest,Deps,GoFiles,TestGoFiles,XTestGoFiles", "./..."}, "")
+	if err != nil || res.Exit != 0 {
+		t.Fatalf("go list: %+v %v", res, err)
+	}
+	for _, want := range []string{`"ImportPath": "m/a"`, `"GoFiles": [`, `"TestGoFiles": [`, `"ImportPath": "m/a.test"`, `"m/b"`, `"Dir": "` + dir} {
+		if !strings.Contains(res.Stdout, want) {
+			t.Errorf("go list: no %s in %s", want, res.Stdout)
+		}
+	}
+	res, err = r.Run("go", []string{"test", "-json", "-count=1", "-run", "^(TestPass|TestFail)$", "m/a"}, "")
+	if err != nil || res.Exit != 1 {
+		t.Fatalf("go test: %+v %v", res, err)
+	}
+	for _, want := range []string{`"Action":"pass","Package":"m/a","Test":"TestPass","Elapsed":`,
+		`"Action":"fail","Package":"m/a","Test":"TestFail","Elapsed":`, `"Action":"fail","Package":"m/a","Elapsed":`} {
+		if !strings.Contains(res.Stdout, want) {
+			t.Errorf("go test: no %s in %s", want, res.Stdout)
+		}
+	}
+}

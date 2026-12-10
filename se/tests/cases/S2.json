@@ -283,8 +283,7 @@
    ]
   },
   "status": "ready",
-  "note": "Real git: a repository holds .git/HEAD. The in-memory fake keeps no .git folder, so the case is real-mode only (lookback-1 #7).",
-  "real_only": true,
+  "note": "The git fake keeps no .git folder; the memory world shows .git/HEAD of each repository the fake made (CR-13 #836). That real git writes it is the git suite: TestReal/a new repository in a folder, on init.defaultBranch, else main (lookback-1 #7).",
   "wave": 1
  },
  {
