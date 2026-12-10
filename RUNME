@@ -1,0 +1,16 @@
+#!/bin/sh
+# RUNME: SE's entry point (C21). It runs the runme program of this checkout, from any branch.
+# A checkout that carries a build (bin/runme and bin/se) uses it. Any other checkout builds SE from se/
+# with Go first. This script is the bootstrap: it runs before SE exists, so it is not in Go.
+set -eu
+here="$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)"
+bin="$here/bin"
+if [ ! -x "$bin/runme" ]; then
+  command -v go >/dev/null 2>&1 || {
+    echo "RUNME: refused: this checkout has no SE build, and Go is not installed to make one; remedy: install Go (Linux: apt install golang-go), then run RUNME again" >&2
+    exit 2
+  }
+  bin="$here/.build"
+  (cd "$here/se" && go build -o "$bin/" ./cmd/runme ./cmd/se)
+fi
+exec "$bin/runme" "$@"
