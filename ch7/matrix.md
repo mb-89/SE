@@ -33,7 +33,7 @@ Tests: the ready and judged cases (only these count). Todo: the cases not writte
 | F18 | Inspection | contract | E1, E2 | C02, C21 | - | - |
 | F19 | Test | contract | E2 | C24 | F19.v, S3.r3c | - |
 | F21 | Test | system | E9 | - | F21.vb, S7.r1, S7.r1b | - |
-| F22 | Test | contract | E9 | C31 | F22.vb, F22.vc, F22.vd, F22.ve, S7.r2, S7.r2b, S7.r2c, UC9.f1 | - |
+| F22 | Test | contract | E9 | C31 | F22.vb, F22.vc, F22.vd, F22.ve, F22.vf, S7.r2, S7.r2b, S7.r2c, UC9.f1 | - |
 | F23 | Demonstration | element | E9 | - | S7.r2b | - |
 | F24 | Test | element | E9 | - | S7.r3, S7.r3b, S7.r3c | - |
 | F25 | Demonstration | element | E9 | - | F15.vh, F25.vb, S7.r4, S7.r4b | - |
