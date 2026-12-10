@@ -382,7 +382,7 @@
   "Q4": {
    "text": "SE shall provide a person who has never used SE with the ability to reach a running session using only the README.",
    "kind": "Interaction: learnability, 4",
-   "verification": "Demonstration with a newcomer",
+   "verification": "Inspection by the person: the person reads the README and judges it",
    "why": "No manual to read first",
    "from": "UC1"
   },

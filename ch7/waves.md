@@ -6,7 +6,7 @@ Wave 0 is in [wave0.md](wave0.md). Lean cases: CR-14.
 |---|---|---|---|---|---|
 | 1 | walking skeleton: smoke, install, first session; one case per element | 30 | 0 | 0 | E1, E10, E2, E3, E4, E5, E6, E7, E8, E9 |
 | 2 | the other story rows and use case paths | 64 | 0 | 0 | E1, E10, E2, E3, E4, E6, E8, E9 |
-| 3 | requirements' verification; judged tests; todo cases | 97 | 0 | 8 | E1, E10, E2, E3, E4, E6, E7, E8, E9 |
+| 3 | requirements' verification; judged tests; todo cases | 100 | 0 | 7 | E1, E10, E2, E3, E4, E6, E7, E8, E9 |
 
 ## Wave 1 cases
 
