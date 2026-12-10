@@ -36,8 +36,13 @@ the learning path, then "Off the path" (stories 4, 6, 7, 8), then the Gate 2 rev
 the orphan branch `bench-results`. After each run it writes learnings.md: findings, causes from the transcripts, and
 ranked change-request candidates. The pilots: SlopCodeBench (session_01HPuFoKuoemiTcRqiNdP2m4, branch
 `bench/scb-pilot`) and ICAE-Bench (session_01HPuFoFsnkZYHm5bxuCSpEQ, branch `bench/icae-pilot`). Forward any pilot
-message that reaches the integrator to the bench manager. Running at handover: the learnings of both pilots, and the
-diagnostic `se-process` (SlopCodeBench file_backup, the SE agent told to follow SE's process).
+message that reaches the integrator to the bench manager.
+
+**Overnight.** A worker session (session_01HPuFoGJiSxGPZLTsQUSETD, branch `fix/pilot-breakages`) fixes the breakages
+below, with no change to the method. The integrator lands the fix on `concept-research` and sends the commit to the
+bench manager, which then runs stage 2 on it (proposal, section 6), after a gate check that SE's process runs. The
+diagnostic `se-process` (the SE agent told to follow SE's process) also finishes. The person's rule for the fix: when
+SE is given a task, it walks its own process from top to bottom; only an explicit "skip the process" skips it.
 
 What the pilots show, at n = 1:
 - On SlopCodeBench the two arms cannot be told apart. Hidden tests 91.4% bare, 87.8% SE; cost and verbosity inside
