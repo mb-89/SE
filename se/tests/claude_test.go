@@ -45,13 +45,17 @@ func TestClaudeStopsAtAnswer(t *testing.T) {
 // An agent run picks the SE agent when SE is installed in the scratch home, and only then.
 func TestAgentArgs(t *testing.T) {
 	home := t.TempDir()
-	if a := agentArgs(home, "hi", 3, nil); strings.Contains(strings.Join(a, " "), "--agent") {
+	if a := agentArgs(home, "hi", "", 3, nil); strings.Contains(strings.Join(a, " "), "--agent") {
 		t.Fatalf("no SE: %q", a)
 	}
 	_ = os.MkdirAll(filepath.Join(home, ".claude", "agents"), 0o755)
 	_ = os.WriteFile(filepath.Join(home, ".claude", "agents", "se.md"), []byte("x"), 0o644)
-	a := strings.Join(agentArgs(home, "hi", 3, []string{"Write", "Bash(se:*)"}), " ")
+	a := strings.Join(agentArgs(home, "hi", "", 3, []string{"Write", "Bash(se:*)"}), " ")
 	if a != "--agent se -p hi --max-turns 3 --output-format stream-json --verbose --allowedTools Write,Bash(se:*)" {
 		t.Fatalf("%q", a)
+	}
+	// CR-13 #835: an agent step that names a model passes it to the harness.
+	if a := strings.Join(agentArgs(home, "hi", "sonnet", 3, nil), " "); a != "--agent se -p hi --model sonnet --max-turns 3 --output-format stream-json --verbose" {
+		t.Fatalf("model: %q", a)
 	}
 }

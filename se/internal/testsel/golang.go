@@ -208,8 +208,8 @@ func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
 			if res == "" {
 				res = "fail"
 			}
-			out.tests = append(out.tests, Result{ID: t.file + "::" + t.name, Result: strings.TrimPrefix(res, "flaky-"),
-				Flaky: res == "flaky-fail", Inputs: inputs[t.pkg], line: t.line})
+			out.tests = append(out.tests, Result{ID: t.file + "::" + t.name, Result: res, Inputs: inputs[t.pkg],
+				line: t.line})
 		}
 		for _, md := range modules {
 			if slices.ContainsFunc(group, func(g goPkg) bool {
@@ -250,8 +250,8 @@ func goReady(todo []goPkg, modules []checks.Module, dirs map[string]string) []go
 
 // goRun runs the tests with `go test -json` in the module folder m and gives the result of each ("<import
 // path>.<test>") and of each package. The suites of the I/O modules (ioSuites) reach git and the network; every
-// other test runs sealed (C9). Work runs (C6) run each test twice, so a flaky test shows (F27). In s.dry nothing
-// runs: each test is "pending".
+// other test runs sealed (C9). Each test runs once: SE does not look for flaky tests, a failed test is a failed
+// test (CR-13 #827). In s.dry nothing runs: each test is "pending".
 func goRun(x sio.IO, s selection, m string, tests []goTest, ioSuites []string) (map[string]string, error) {
 	out := map[string]string{}
 	if s.dry {
@@ -286,11 +286,8 @@ func goRun(x sio.IO, s selection, m string, tests []goTest, ioSuites []string) (
 			}
 		}
 		args := []string{"test", "-json", "-count=1"}
-		if s.work {
-			args[2] = "-count=2"
-		}
 		if s.work || both {
-			args = append(args, "-run", "^("+strings.Join(names, "|")+")$")
+			args = append(args, "-run", runOnly(names))
 		}
 		r, err := part.run("go", inModule(m, append(args, pkgs...)), "")
 		if err != nil {
@@ -300,6 +297,9 @@ func goRun(x sio.IO, s selection, m string, tests []goTest, ioSuites []string) (
 	}
 	return out, nil
 }
+
+// runOnly is the -run pattern of go test for the tests named.
+func runOnly(names []string) string { return "^(" + strings.Join(names, "|") + ")$" }
 
 // goTestNames gives the test functions of a package's test files in the folder dir: `func TestXxx(t *testing.T)`.
 // A file with the line `se: suite-only` holds suite-only tests (C6).
@@ -373,8 +373,7 @@ func goInputs(x sio.IO, m string, plain map[string]goPackage, dirs map[string]st
 }
 
 // goResults reads `go test -json`, one event a line: the result of each top-level test ("<import path>.<test>")
-// and of each package ("<import path>"): pass, fail or skip; "flaky-fail" for a test that passed in one run and
-// failed in another. A line that is not an event is left out.
+// and of each package ("<import path>"): pass, fail or skip; a fail stays a fail. A line that is not an event is left out.
 func goResults(stdout string) map[string]string {
 	out := map[string]string{}
 	for _, l := range strings.Split(stdout, "\n") {
@@ -387,10 +386,7 @@ func goResults(stdout string) map[string]string {
 		if e.Test != "" {
 			id += "." + e.Test
 		}
-		switch was := out[id]; {
-		case was == "pass" && e.Action == "fail" || was == "fail" && e.Action == "pass" || was == "flaky-fail":
-			out[id] = "flaky-fail"
-		case was != "fail":
+		if out[id] != "fail" {
 			out[id] = e.Action
 		}
 	}

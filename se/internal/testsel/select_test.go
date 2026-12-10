@@ -57,7 +57,7 @@ func goWorld(t *testing.T) (sio.IO, *files.Fake, *programs.Fake, *clock.Fake) {
 func TestGoSelect(t *testing.T) {
 	x, tree, p, c := goWorld(t)
 	p.TeachProgram("go", func(args []string, _ string) sio.Result {
-		if strings.Join(args, " ") != "test -json -count=2 -run ^(TestB)$ m/b" {
+		if strings.Join(args, " ") != "test -json -count=1 -run ^(TestB)$ m/b" {
 			return sio.Result{Exit: 2, Stderr: "unexpected: go " + strings.Join(args, " ")}
 		}
 		c.Advance(9 * time.Second)
@@ -69,7 +69,7 @@ not an event
 `}
 	})
 	_ = tree.Seed("c/c.go", []byte("package c\n\n// C changed.\n"))
-	a := Test(x, nil)
+	a := Test(x, nil, nil)
 	if a.Kind != cli.Done || a.Result != "1 selected of 3 (changed: 1 file); 1 passed in 9 s\nb/b_test.go::TestB: pass" {
 		t.Fatalf("got %+v", a)
 	}
@@ -86,7 +86,7 @@ not an event
 	// The inputs of a test are the files it builds from: a change to them changes the hash.
 	before := r.Tests[0].Inputs
 	_ = tree.Seed("c/c.go", []byte("package c\n\n// C changed again.\n"))
-	if a := Test(x, nil); a.Kind != cli.Done {
+	if a := Test(x, nil, nil); a.Kind != cli.Done {
 		t.Fatalf("got %+v", a)
 	}
 	tree3, _ := treeOf(x, []string{"c/c.go"})
@@ -96,17 +96,15 @@ not an event
 }
 
 // C19 use 2: --all runs every test with no pass kept for its inputs; a test that fails is named and is the error
-// finding tst-001 (F27); a package that does not build fails its tests; a test with a pass and a fail in the two
-// runs is flaky.
+// finding tst-001 (F27); a package that does not build fails its tests; each test runs once (CR-13 #827).
 func TestGoAll(t *testing.T) {
 	x, _, p, _ := goWorld(t)
-	p.Teach("go test -json -count=2 -run ^(TestA|TestA2|TestB)$ m/a m/b", sio.Result{Exit: 1, Stdout: `{"Action":"pass","Package":"m/a","Test":"TestA"}
+	p.Teach("go test -json -count=1 -run ^(TestA|TestA2|TestB)$ m/a m/b", sio.Result{Exit: 1, Stdout: `{"Action":"pass","Package":"m/a","Test":"TestA"}
 {"Action":"fail","Package":"m/a","Test":"TestA2"}
-{"Action":"pass","Package":"m/a","Test":"TestA2"}
 {"Action":"fail","Package":"m/a"}
 {"Action":"fail","Package":"m/b"}
 `})
-	a := Test(x, []string{"--all"})
+	a := Test(x, []string{"--all"}, nil)
 	if a.Kind != cli.Done || !strings.HasPrefix(a.Result, "3 selected of 3 (all); 1 passed, 2 failed in 0 s\na/a_test.go::TestA: pass\n") {
 		t.Fatalf("got %+v", a)
 	}
@@ -114,13 +112,13 @@ func TestGoAll(t *testing.T) {
 		t.Fatalf("warnings %+v", a.Warnings)
 	}
 	b, _ := x.Files.Read(".se/findings.json")
-	if !strings.Contains(string(b), "TestA2 is flaky") || !strings.Contains(string(b), `"line": 7`) || !strings.Contains(string(b), "TestB failed") {
+	if !strings.Contains(string(b), "TestA2 failed") || !strings.Contains(string(b), `"line": 7`) || !strings.Contains(string(b), "TestB failed") {
 		t.Fatalf("findings %s", b)
 	}
-	p.Teach("go test -json -count=2 -run ^(TestA2|TestB)$ m/a m/b", sio.Result{Stdout: `{"Action":"pass","Package":"m/a","Test":"TestA2"}
+	p.Teach("go test -json -count=1 -run ^(TestA2|TestB)$ m/a m/b", sio.Result{Stdout: `{"Action":"pass","Package":"m/a","Test":"TestA2"}
 {"Action":"pass","Package":"m/b","Test":"TestB"}
 `})
-	if a := Test(x, []string{"--all"}); !strings.HasPrefix(a.Result, "2 selected of 3 (all); 2 passed") {
+	if a := Test(x, []string{"--all"}, nil); !strings.HasPrefix(a.Result, "2 selected of 3 (all); 2 passed") {
 		t.Fatalf("again: %+v", a)
 	}
 	if b, _ := x.Files.Read(".se/findings.json"); strings.Contains(string(b), "tst-001") {
@@ -147,13 +145,13 @@ func TestNotes(t *testing.T) {
 	p.Missing("go")
 	_ = tree.Seed("a/a.go", []byte("package a\n\n// A.\n"))
 	_ = tree.Seed("src/lib.rs", []byte("pub fn a() {}\n"))
-	a := Test(x, nil)
+	a := Test(x, nil, nil)
 	if a.Kind != cli.Done || a.Result != "0 selected (changed: 2 files)" || len(a.Warnings) != 2 ||
 		a.Warnings[0].Cause != "go tests did not run (go is not installed; remedy: RUNME setup repair)" ||
 		a.Warnings[1].Cause != "no selector for rust: its tests run in the release suite" {
 		t.Fatalf("got %+v", a)
 	}
-	a = Test(x, []string{"--all"})
+	a = Test(x, []string{"--all"}, nil)
 	if len(a.Warnings) != 2 || a.Warnings[1].Cause != "no selector for rust: its tests run in the release suite" {
 		t.Fatalf("got %+v", a)
 	}
@@ -214,5 +212,23 @@ func TestGoModuleInASubfolder(t *testing.T) {
 	}
 	if r, err := goTests(x, selection{changed: []string{"go.mod"}}); err != nil || len(r.tests) != 0 {
 		t.Fatalf("a go.mod of no module: %+v %v", r, err)
+	}
+}
+
+// C43 use 8, Q15 (CR-13 #825): a run longer than 1 s prints a progress line on stderr at least once a minute.
+func TestProgress(t *testing.T) {
+	x, _, p, c := goWorld(t)
+	calls := 0
+	p.TeachProgram("go", func(args []string, _ string) sio.Result {
+		calls++
+		c.Advance(65 * time.Second)
+		return sio.Result{Stdout: `{"Action":"pass","Package":"m/a","Test":"TestA"}` + "\n"}
+	})
+	var progress strings.Builder
+	if a := Test(x, []string{"--all"}, &progress); a.Kind != cli.Done {
+		t.Fatalf("got %+v", a)
+	}
+	if got := progress.String(); got != "se: progress: go tests, 60 s\n" || calls != 1 {
+		t.Fatalf("progress %q, %d runs of go test (each test runs once)", got, calls)
 	}
 }

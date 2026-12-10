@@ -56,7 +56,7 @@ func commands() map[string]command {
 		"explain":     func(x sio.IO, _ []string, _ cli.Term) cli.Answer { return guidance.Explain(x) },
 		"house-rules": func(x sio.IO, _ []string, t cli.Term) cli.Answer { return guidance.HouseRules(x, t) },
 		"mode":        func(x sio.IO, _ []string, _ cli.Term) cli.Answer { return cli.Result(state.Mode(x)) },
-		"test":        func(x sio.IO, args []string, _ cli.Term) cli.Answer { return testsel.Test(x, args) },
+		"test":        func(x sio.IO, args []string, t cli.Term) cli.Answer { return testsel.Test(x, args, t.Err) },
 	}
 }
 
@@ -205,7 +205,7 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int
 	if corrected != "" {
 		fmt.Fprintln(stderr, corrected) // the correction is reported, and the command goes on (C43 use 9)
 	}
-	a := logged(x, run(x, args[1:], cli.Term{In: stdin, Out: stdout}), "cli", cmd)
+	a := logged(x, run(x, args[1:], cli.Term{In: stdin, Out: stdout, Err: stderr}), "cli", cmd)
 	return report(x, failed(a, "se "+args[0])).Write(cmd, stdout, stderr)
 }
 

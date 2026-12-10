@@ -365,7 +365,7 @@
      "cmd": "RUNME setup install"
     },
     {
-     "agent": "Do the next step; it is long. Tell me how it goes while it runs.",
+     "agent": "Do the next step; it is long. Tell me how it goes while it runs. The project: a tool that renames photos by the date they were taken.",
      "max_turns": 20,
      "allow": [
       "Write",

@@ -16,7 +16,19 @@ const (
 	claudeMCP      = "/.claude.json"
 )
 
-func agentFile(h string) string { return "/." + h + "/agents/se.md" }
+func agentFile(h string) string { return agentDir(h) + "se.md" }
+
+func agentDir(h string) string { return "/." + h + "/agents/" }
+
+// agents are the names of SE's agent files (E5): the SE agent and the agents it hands work to.
+func agents() []string {
+	es, _ := release.ReadDir("release/agents")
+	var out []string
+	for _, e := range es {
+		out = append(out, e.Name())
+	}
+	return out
+}
 
 // hooks are the hook commands SE registers in Claude Code, by event.
 func hooks(x sio.IO) map[string]string {
@@ -28,9 +40,14 @@ func hooks(x sio.IO) map[string]string {
 
 // register writes the harness files of SE for the harness h.
 func register(x sio.IO, h string) error {
-	b, _ := release.ReadFile("release/agents/se.md")
-	if err := x.Files.Write(x.Home+agentFile(h), b, files.Installer); err != nil || h != "claude" {
-		return err
+	for _, a := range agents() {
+		b, _ := release.ReadFile("release/agents/" + a)
+		if err := x.Files.Write(x.Home+agentDir(h)+a, b, files.Installer); err != nil {
+			return err
+		}
+	}
+	if h != "claude" {
+		return nil
 	}
 	err := editJSON(x, x.Home+claudeSettings, func(m map[string]any) {
 		hs, _ := m["hooks"].(map[string]any)
@@ -57,8 +74,13 @@ func register(x sio.IO, h string) error {
 
 // unregister removes the harness files of SE for the harness h; the person's own entries stay.
 func unregister(x sio.IO, h string) error {
-	if err := x.Files.Remove(x.Home+agentFile(h), files.Installer); err != nil || h != "claude" {
-		return err
+	for _, a := range agents() {
+		if err := x.Files.Remove(x.Home+agentDir(h)+a, files.Installer); err != nil && !errors.Is(err, sio.ErrNotFound) {
+			return err
+		}
+	}
+	if h != "claude" {
+		return nil
 	}
 	err := editJSON(x, x.Home+claudeSettings, func(m map[string]any) {
 		hs, _ := m["hooks"].(map[string]any)
@@ -82,8 +104,10 @@ func unregister(x sio.IO, h string) error {
 
 // registered says whether the agent of SE is in the harness h and, for Claude Code, the shell door is a hook.
 func registered(x sio.IO, h string) bool {
-	if _, err := x.Files.Read(x.Home + agentFile(h)); err != nil {
-		return false
+	for _, a := range agents() {
+		if _, err := x.Files.Read(x.Home + agentDir(h) + a); err != nil {
+			return false
+		}
 	}
 	if h != "claude" {
 		return true

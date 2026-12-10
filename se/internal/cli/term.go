@@ -11,6 +11,7 @@ import (
 type Term struct {
 	In  io.Reader
 	Out io.Writer
+	Err io.Writer // the progress lines (C43 use 8); nil: none
 }
 
 // Confirm asks the question and reads one line: true only for y or yes, in any letter case. No answer (an agent's

@@ -147,8 +147,8 @@ func TestRetroOverhaulAfterSuiteOnlyFailure(t *testing.T) {
 	}
 }
 
-// F22, C31: the retro removes each branch whose work the default branch holds; never the default branch, the branch
-// checked out, or a branch with work the default branch does not hold.
+// F22, C31: the retro removes each branch whose work the default branch holds; never the default branch or the
+// branch checked out. It asks for each other branch (CR-13 #833): yes deletes it, no or no answer keeps it.
 func TestRetroRemovesLeftoverBranches(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Default()})
 	g := git.NewFake(tree)
@@ -171,12 +171,25 @@ func TestRetroRemovesLeftoverBranches(t *testing.T) {
 	h.Chats["c1"] = []string{`{"type":"user","timestamp":"2026-12-08T10:00:00Z"}`}
 	x := sio.IO{Files: tree, Git: g, Harness: h, Env: map[string]string{}, Clock: clock.NewFake(time.Date(2026, 12, 8, 9, 0, 0, 0, time.UTC)),
 		Programs: programs.NewFake()}
-	a := Retro(x, []string{"claude"}, 20, nil, cli.Term{})
-	if !strings.Contains(a.Result, "\nremoved: branch done\n") || strings.Contains(a.Result, "removed: branch live") ||
-		strings.Contains(a.Result, "removed: branch here") || strings.Contains(a.Result, "removed: branch main") {
+	var out strings.Builder
+	a := Retro(x, []string{"claude"}, 20, nil, cli.Term{Out: &out}) // no answer (an agent's call): kept
+	if !strings.Contains(a.Result, "\nremoved: branch done\n") || !strings.Contains(a.Result, "\nkept: branch live (1 commit not on main)\n") ||
+		strings.Contains(a.Result, "branch here") || strings.Contains(a.Result, "branch main") {
 		t.Fatalf("%+v", a)
 	}
+	if !strings.Contains(out.String(), "branch live: 1 commit not on main, last commit 2026-") ||
+		!strings.Contains(out.String(), "Delete branch live? [y/N]") {
+		t.Fatalf("asked %q", out.String())
+	}
 	if bs, _ := g.Branches(); !slices.Equal(bs, []string{"here", "live", "main"}) {
+		t.Fatalf("branches %v", bs)
+	}
+	// CR-13 #833: yes deletes a branch with work the default branch does not hold.
+	a = Retro(x, []string{"claude"}, 20, nil, cli.Term{In: strings.NewReader("y\n"), Out: &out})
+	if !strings.Contains(a.Result, "\nremoved: branch live (1 commit not on main)\n") {
+		t.Fatalf("%+v", a)
+	}
+	if bs, _ := g.Branches(); !slices.Equal(bs, []string{"here", "main"}) {
 		t.Fatalf("branches %v", bs)
 	}
 }

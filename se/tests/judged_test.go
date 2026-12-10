@@ -238,6 +238,15 @@ func clip(s string, n int) string {
 	return "[... " + fmt.Sprint(len(s)-n) + " bytes left out ...]\n" + s[len(s)-n:]
 }
 
+// headAndTail keeps the first head and the last tail bytes of a long text, with a line that says what was cut: the
+// start of a transcript holds the agent's first answer, its end the result (CR-13 #832).
+func headAndTail(s string, head, tail int) string {
+	if len(s) <= head+tail {
+		return s
+	}
+	return s[:head] + "\n[... " + fmt.Sprint(len(s)-head-tail) + " bytes left out ...]\n" + s[len(s)-tail:]
+}
+
 // graderPrompt is the fixed prompt of judged/grader.md, then the case, its rubric, the run, its output, the files
 // it changed and the transcript.
 func graderPrompt(c Case, run Run, r result, before, after *state) (string, error) {
@@ -276,7 +285,7 @@ func graderPrompt(c Case, run Run, r result, before, after *state) (string, erro
 		}
 	}
 	if r.transcript != "" {
-		fmt.Fprintf(&b, "\n# The transcript (stream-json)\n\n```\n%s\n```\n", clip(r.transcript, 60000))
+		fmt.Fprintf(&b, "\n# The transcript (stream-json)\n\n```\n%s\n```\n", headAndTail(r.transcript, 20000, 40000))
 	}
 	return b.String(), nil
 }
@@ -297,4 +306,16 @@ func writeJudged(t *testing.T, es []judgedResult) {
 		}
 	}
 	t.Logf("judged: %d of %d tests pass; results in %s", n, len(es), filepath.Join("tests", judgedDir, "last.json"))
+}
+
+// CR-13 #832: the judge sees the head and the tail of a long transcript, with a line that says what was cut.
+func TestHeadAndTail(t *testing.T) {
+	s := strings.Repeat("h", 20000) + strings.Repeat("m", 5) + strings.Repeat("t", 40000)
+	got := headAndTail(s, 20000, 40000)
+	if !strings.HasPrefix(got, strings.Repeat("h", 20000)+"\n[... 5 bytes left out ...]\n") || !strings.HasSuffix(got, strings.Repeat("t", 40000)) {
+		t.Fatalf("%q", got[19990:20040])
+	}
+	if headAndTail("short", 2, 3) != "short" {
+		t.Fatal("a short text is kept whole")
+	}
 }
