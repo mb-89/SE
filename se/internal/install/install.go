@@ -362,13 +362,17 @@ func (s *setup) install(version, only string, start bool) cli.Answer {
 		return cli.Result(strings.Join(append(lines, "SE "+s.l.SE+" installed; no harness found: SE is not registered in an "+
 			"agent (install Claude Code or Copilot, then run RUNME setup install again)"), "\n"))
 	}
-	a := cli.Result(strings.Join(append(lines, "SE "+s.l.SE+" installed for "+strings.Join(found, ", ")), "\n"))
-	if start {
-		if _, err := s.x.Programs.Run(found[0], []string{"--agent", "se"}, ""); err != nil {
-			a = a.Warn("cannot start "+found[0]+" ("+err.Error()+")", found[0]+" --agent se")
-		}
+	report := strings.Join(append(lines, "SE "+s.l.SE+" installed for "+strings.Join(found, ", ")), "\n")
+	if !start {
+		return cli.Result(report)
 	}
-	return a
+	// The report comes first; then the session gets the terminal, and its exit code is the command's (C38 use 6).
+	fmt.Fprintln(s.t.Out, report)
+	exit, err := s.x.Programs.Interactive(found[0], []string{"--agent", "se"}, s.t.In, s.t.Out, s.progress)
+	if err != nil {
+		return cli.Result("").Warn("cannot start "+found[0]+" ("+err.Error()+")", found[0]+" --agent se")
+	}
+	return cli.Answer{Exit: exit}
 }
 
 // installOne installs one component and its files; the files of the others do not change (Q17). A package on the
