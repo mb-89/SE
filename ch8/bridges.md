@@ -22,7 +22,7 @@ Why these choices:
 
 A comment file (W3C Web Annotation, cut down):
 ```json
-{"id": "c1", "author": "markus", "created": "2026-12-10T19:02:00Z",
+{"id": "c1", "author": "reviewer-1", "created": "2026-12-10T19:02:00Z",
  "commit": "4cabe46", "body": "This step needs an example.",
  "target": {"prefix": "the worker pushes ", "exact": "its branch", "suffix": " and reports"},
  "replies": []}
