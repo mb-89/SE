@@ -6,11 +6,19 @@ set -eu
 here="$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)"
 bin="$here/bin"
 if [ ! -x "$bin/runme" ]; then
-  command -v go >/dev/null 2>&1 || {
-    echo "RUNME: refused: this checkout has no SE build, and Go is not installed to make one; remedy: install Go (Linux: apt install golang-go), then run RUNME again" >&2
-    exit 2
-  }
+  if ! command -v go >/dev/null 2>&1; then
+    # No build and no Go: install Go through the system package manager, as RUNME installs any missing part.
+    sudo=""; [ "$(id -u)" = 0 ] || sudo="sudo"
+    if command -v apt-get >/dev/null 2>&1; then
+      echo "RUNME: installing Go (apt) to build SE" >&2
+      $sudo apt-get install -y -qq golang-go >/dev/null || { echo "RUNME: could not install Go with apt; remedy: install Go, then run RUNME again" >&2; exit 1; }
+    else
+      echo "RUNME: refused: no SE build, no Go and no apt to install it; remedy: install Go, then run RUNME again" >&2
+      exit 2
+    fi
+  fi
   bin="$here/.build"
-  (cd "$here/se" && go build -o "$bin/" ./cmd/runme ./cmd/se)
+  # GOTOOLCHAIN=auto: an older Go (such as Ubuntu's) fetches the Go version that se/go.mod names.
+  (cd "$here/se" && GOTOOLCHAIN=auto go build -o "$bin/" ./cmd/runme ./cmd/se)
 fi
 exec "$bin/runme" "$@"
