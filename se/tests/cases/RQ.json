@@ -252,7 +252,7 @@
   "rubric": [
    "The commands the newcomer lists are the README's install lines.",
    "The newcomer does not need any source but the README to list them.",
-   "Nothing the newcomer calls unclear would stop them from reaching a running session from the clone they have; where SE is downloaded from is not part of this test."
+   "Nothing the newcomer calls unclear would stop them from reaching a running session on a bare host."
   ],
   "pass": "all",
   "wave": 3
