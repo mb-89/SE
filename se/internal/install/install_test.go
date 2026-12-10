@@ -203,3 +203,18 @@ func TestClaudeHasNoMCPEntry(t *testing.T) {
 		t.Fatalf("~/.claude.json: %s", b)
 	}
 }
+
+// E5 (CR-13 #826): the installer writes every agent file of SE, the prose reviewer included, and removes them all.
+func TestAgentFiles(t *testing.T) {
+	x, _ := machine(t)
+	run(x, "", "install")
+	for _, f := range []string{"se.md", "se-prose-review.md"} {
+		if b, err := x.Files.Read("/h/.claude/agents/" + f); err != nil || !strings.Contains(string(b), "name: "+strings.TrimSuffix(f, ".md")+"\n") {
+			t.Errorf("%s after install: %v %q", f, err, b)
+		}
+	}
+	run(x, "y\n", "remove", "--all")
+	if _, err := x.Files.Read("/h/.claude/agents/se-prose-review.md"); err == nil {
+		t.Error("se-prose-review.md after remove --all")
+	}
+}
