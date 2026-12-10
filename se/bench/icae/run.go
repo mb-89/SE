@@ -100,7 +100,7 @@ func run(args []string) error {
 	_ = os.WriteFile(filepath.Join(home, ".gitconfig"), []byte("[user]\n\tname = bench\n\temail = bench@example.invalid\n"), 0o644)
 	withSE := o.arm != "bare"
 	if withSE {
-		cmd := exec.Command(filepath.Join(o.seSrc, "RUNME"), "setup", "install")
+		cmd := exec.Command(filepath.Join(o.seSrc, "RUNME"), "setup", "install", "--git-name", "bench", "--git-email", "bench@example.invalid")
 		cmd.Dir, cmd.Env = o.seSrc, claudeEnv(home)
 		outb, err := cmd.CombinedOutput()
 		_ = os.WriteFile(filepath.Join(o.out, "logs", name+"-install.log"), outb, 0o644)
@@ -109,7 +109,7 @@ func run(args []string) error {
 			return fmt.Errorf("SE is not installed (%v): %s", err, outb)
 		}
 		if err != nil {
-			notes = append(notes, "RUNME setup install exits non-zero: it starts an interactive session at the end")
+			notes = append(notes, "RUNME setup install exits non-zero: "+err.Error())
 		}
 	}
 
@@ -298,9 +298,12 @@ func run(args []string) error {
 	line["total_usd"] = round3(u.USD + person.USD + critic.USD)
 	line["minutes"] = round3(minutes)
 	line["append_id"] = o.appendID
+	line["permission_denials"] = permissionDenials(transcript)
 	line["se_steps"] = nil
 	if o.arm == "se" {
-		line["se_steps"] = seSteps(filepath.Join(o.out, "se-files", name, ".se/step.log"), transcript)
+		line["se_steps"] = map[string]any{
+			"from_step_log":   seSteps(filepath.Join(o.out, "se-files", name, ".se/step.log"), transcript),
+			"from_transcript": transcriptSteps(transcript)}
 	}
 	if b, err := os.ReadFile(sock + ".log"); err == nil {
 		_ = os.WriteFile(filepath.Join(o.out, "logs", name+"-docker.log"), b, 0o644)
@@ -468,13 +471,50 @@ func (o opts) askOracle(q string) string {
 	return r.Data
 }
 
-var refusal = regexp.MustCompile(`(?m)(^|\\n|")(refused|critical): `)
+var refusal = regexp.MustCompile(`(^|\n|se: )(refused|critical): `)
 
-// countRefusals counts SE's refusals in the transcript: answers of se and its hooks that start with "refused:" or
-// "critical:".
+// countRefusals counts SE's refusals in the transcript: lines of tool results and of hook output that say "refused:"
+// or "critical:" (also as "se: refused:"). The agent's own text, which may quote them, does not count.
 func countRefusals(transcript string) int {
-	b, _ := os.ReadFile(transcript)
-	return len(refusal.FindAll(b, -1))
+	f, err := os.Open(transcript)
+	if err != nil {
+		return 0
+	}
+	defer f.Close()
+	n := 0
+	sc := bufio.NewScanner(f)
+	sc.Buffer(make([]byte, 1<<20), 64<<20)
+	for sc.Scan() {
+		var ev struct {
+			Type    string `json:"type"`
+			Subtype string `json:"subtype"`
+			Output  string `json:"output"`
+			Message struct {
+				Content json.RawMessage `json:"content"`
+			} `json:"message"`
+		}
+		if json.Unmarshal(sc.Bytes(), &ev) != nil {
+			continue
+		}
+		switch {
+		case ev.Type == "system" && ev.Subtype == "hook_response":
+			n += len(refusal.FindAllString(ev.Output, -1))
+		case ev.Type == "user":
+			var blocks []struct {
+				Type    string          `json:"type"`
+				Content json.RawMessage `json:"content"`
+			}
+			if json.Unmarshal(ev.Message.Content, &blocks) != nil {
+				continue
+			}
+			for _, b := range blocks {
+				if b.Type == "tool_result" {
+					n += len(refusal.FindAllString(text(b.Content), -1))
+				}
+			}
+		}
+	}
+	return n
 }
 
 var dataPaths = regexp.MustCompile(`(prd_json|realcode_repos|rcb_tests_repos|fuzzy_prds[^/"]*/|repo_alias\.json|/user_agent/)`)
@@ -597,14 +637,25 @@ func foreignStart(transcript string) bool {
 	return false
 }
 
-// moveSEFiles moves SE's own files out of the generated tree: se.toml, .se/, .git/, .gitignore, and docs/ when the
-// task's start files had none. Git's and SE's files are not part of the product that ICAE evaluates.
+var chapterDir = regexp.MustCompile(`^ch[0-9]+$`)
+
+// moveSEFiles moves SE's own files out of the generated tree: se.toml, .se/, .git/, .gitignore, docs/ and the chapter
+// folders of SE's step outputs (ch3/, ch6/, ...), each when the task's start files had none. Git's and SE's files are not part of the product that ICAE evaluates.
 func moveSEFiles(code string, start map[string]bool, dst string) ([]string, error) {
 	if err := os.MkdirAll(dst, 0o755); err != nil {
 		return nil, err
 	}
 	var moved []string
-	for _, n := range []string{"se.toml", ".se", ".git", ".gitignore", "docs"} {
+	names := []string{"se.toml", ".se", ".git", ".gitignore", "docs"}
+	// SE's step outputs live in chapter folders (ch3/, ch6/, ...).
+	if es, err := os.ReadDir(code); err == nil {
+		for _, e := range es {
+			if e.IsDir() && chapterDir.MatchString(e.Name()) {
+				names = append(names, e.Name())
+			}
+		}
+	}
+	for _, n := range names {
 		if start[n] {
 			continue
 		}
@@ -660,4 +711,21 @@ func mintAppendID(model string, queries int, difficulty string) (string, error) 
 		return "", fmt.Errorf("Oracle init gave no append_id (%v)", err)
 	}
 	return r.AppendID, nil
+}
+
+// permissionDenials counts the tool calls that Claude Code itself refused in the run (the result events'
+// permission_denials), for example a shell script with rm that it cannot check.
+func permissionDenials(transcript string) int {
+	b, _ := os.ReadFile(transcript)
+	n := 0
+	for _, l := range bytes.Split(b, []byte("\n")) {
+		var ev struct {
+			Type    string            `json:"type"`
+			Denials []json.RawMessage `json:"permission_denials"`
+		}
+		if json.Unmarshal(l, &ev) == nil && ev.Type == "result" {
+			n += len(ev.Denials)
+		}
+	}
+	return n
 }

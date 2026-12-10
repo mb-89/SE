@@ -35,7 +35,8 @@ func main() {
 	case "check-sandbox":
 		err = checkSandbox(os.Args[2:])
 	case "steps": // debug: icae steps <.se/step.log> <transcript.jsonl>
-		b, _ := json.MarshalIndent(seSteps(os.Args[2], os.Args[3]), "", "  ")
+		b, _ := json.MarshalIndent(map[string]any{"from_step_log": seSteps(os.Args[2], os.Args[3]),
+			"from_transcript": transcriptSteps(os.Args[3]), "se_refusals": countRefusals(os.Args[3])}, "", "  ")
 		fmt.Println(string(b))
 	case "docker-filter": // debug: icae docker-filter <socket> <container id> <container name>
 		var stop func()
