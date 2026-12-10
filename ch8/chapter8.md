@@ -15,6 +15,7 @@ The person closed iteration 1 on 10 Dec. What changed after gate 8 round 2, each
 - **The showcase** (#842): `RUNME showcase` starts the agent with SE on a small sample goal in a scratch project.
 - **The landing page.** The person wrote [README.md](../README.md). Documentation v1 is [book/](../book/) and its render [book-out/se-book.html](../book-out/se-book.html).
 - **The provisional decisions**, the person's answers: #806 confirmed (a RAID check line is a command or a script; exit 0 means the risk did not happen). #808 replaced by #829. #814 confirmed for this iteration and reversed for the next (agents use MCP). #817 confirmed (no special treatment for `se push release`). #602 with #833 (the retro asks before it deletes a branch that did not land). Gate 7 confirmed under an obligation, now met (#840, [gate7-answers.md](../gate-reviews/gate7-answers.md)).
+- **At the close:** `go test ./...` passes; `go test ./tests/` gives 177 pass, 0 fail, in memory; `SE_WRONG=1` passes; the I/O suites (`SE_REAL=1`) pass. The newcomer test Q4.vb is removed (#847).
 - **Not done:** the outside review of these changes; a run of `RUNME.ps1`; Q2.v on a clean machine. They are in [HANDOVER.md](../HANDOVER.md), "Open at the close".
 
 

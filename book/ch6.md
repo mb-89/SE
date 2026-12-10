@@ -48,7 +48,7 @@ Data: [ch6/contracts.json](https://github.com/mb-89/SE/blob/concept-research/ch6
 | C34 | Feed a change forward (person) | E2 Session and state | The person | 5 |
 | C35 | Change requests | E2 Session and state |  | 1 |
 | C36 | Files (I/O) | E10 Outside | E1 Installer, E2 Session and state, E3 Guidance, E4 Registry and CLI, E5 Delegation, E6 Checks, E7 Test selection, E8 Push and release, E9 Learning | 8 |
-| C37 | Git (I/O) | E10 Outside | E2 Session and state, E5 Delegation, E6 Checks, E7 Test selection, E8 Push and release, E9 Learning | 15 |
+| C37 | Git (I/O) | E10 Outside | E2 Session and state, E5 Delegation, E6 Checks, E7 Test selection, E8 Push and release, E9 Learning | 16 |
 | C38 | Programs (I/O) | E10 Outside | E1 Installer, E6 Checks, E7 Test selection, E8 Push and release | 6 |
 | C39 | Harness (I/O) | E10 Outside | E1 Installer, E2 Session and state, E6 Checks, E9 Learning | 14 |
 | C40 | Clock (I/O) | E10 Outside | E2 Session and state, E7 Test selection, E9 Learning | 2 |

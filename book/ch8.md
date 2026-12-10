@@ -21,7 +21,7 @@ Round 2 ran as items. Data: [ch8/items.json](https://github.com/mb-89/SE/blob/co
 | i6-start | Session start, guidance, explain, answers | E2, E3, E4 | 16 |
 | i7-change | Change requests: add, suspects, gates, drop | E2, E4 | 8 |
 | i8-os | The OS door and the finding se-009 | E10, E1, E6 | 8 |
-| i9-suite | The release suite: agent runs and judged tests |  | 21 |
+| i9-suite | The release suite: agent runs and judged tests |  | 20 |
 
 ### Code
 
@@ -34,14 +34,14 @@ The Go module [se](https://github.com/mb-89/SE/tree/concept-research/se). One ro
 | [se/internal/api](https://github.com/mb-89/SE/tree/concept-research/se/internal/api) | 2 | 0 | 110 |
 | [se/internal/app](https://github.com/mb-89/SE/tree/concept-research/se/internal/app) | 5 | 3 | 1774 |
 | [se/internal/checks](https://github.com/mb-89/SE/tree/concept-research/se/internal/checks) | 13 | 9 | 6051 |
-| [se/internal/cli](https://github.com/mb-89/SE/tree/concept-research/se/internal/cli) | 5 | 1 | 372 |
+| [se/internal/cli](https://github.com/mb-89/SE/tree/concept-research/se/internal/cli) | 5 | 1 | 412 |
 | [se/internal/delegate](https://github.com/mb-89/SE/tree/concept-research/se/internal/delegate) | 1 | 1 | 80 |
 | [se/internal/guidance](https://github.com/mb-89/SE/tree/concept-research/se/internal/guidance) | 5 | 2 | 723 |
-| [se/internal/install](https://github.com/mb-89/SE/tree/concept-research/se/internal/install) | 2 | 1 | 1081 |
-| [se/internal/io](https://github.com/mb-89/SE/tree/concept-research/se/internal/io) | 1 | 0 | 324 |
+| [se/internal/install](https://github.com/mb-89/SE/tree/concept-research/se/internal/install) | 2 | 1 | 1168 |
+| [se/internal/io](https://github.com/mb-89/SE/tree/concept-research/se/internal/io) | 1 | 0 | 329 |
 | [se/internal/io/clock](https://github.com/mb-89/SE/tree/concept-research/se/internal/io/clock) | 1 | 1 | 184 |
 | [se/internal/io/files](https://github.com/mb-89/SE/tree/concept-research/se/internal/io/files) | 3 | 2 | 1338 |
-| [se/internal/io/git](https://github.com/mb-89/SE/tree/concept-research/se/internal/io/git) | 2 | 2 | 2027 |
+| [se/internal/io/git](https://github.com/mb-89/SE/tree/concept-research/se/internal/io/git) | 2 | 2 | 2121 |
 | [se/internal/io/harness](https://github.com/mb-89/SE/tree/concept-research/se/internal/io/harness) | 1 | 1 | 771 |
 | [se/internal/io/osdoor](https://github.com/mb-89/SE/tree/concept-research/se/internal/io/osdoor) | 5 | 3 | 935 |
 | [se/internal/io/programs](https://github.com/mb-89/SE/tree/concept-research/se/internal/io/programs) | 1 | 1 | 534 |
