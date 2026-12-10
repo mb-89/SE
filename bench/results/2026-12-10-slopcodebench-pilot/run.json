@@ -1,0 +1,108 @@
+{
+  "benchmark": "SlopCodeBench",
+  "harness": {
+    "repo": "https://github.com/SprocketLab/slop-code-bench",
+    "commit": "de70a479acce7b565d2d0c772f48d7c881c15510"
+  },
+  "problems": {
+    "repo": "https://github.com/gabeorlanski/scb-problems",
+    "commit": "9cd9ca3a51c3d3e2a99d2488a25baf73a2204451"
+  },
+  "se": {
+    "repo": "mb-89/SE",
+    "tag": "iteration-1",
+    "commit": "7784d2c2a24bb14e7546f91351e6f79bf581726e",
+    "release": "7.2.0",
+    "install": "RUNME setup install (bin/runme and bin/se prebuilt from the frozen copy with CGO_ENABLED=0), once per scratch HOME"
+  },
+  "claude_code_version": "2.1.341",
+  "models": {
+    "arm_bare": "claude-opus-5-5",
+    "arm_se": "claude-opus-5-5",
+    "person": "stub, no model: 'Your call. Decide, and note your decision.'",
+    "critic": "none"
+  },
+  "effort": "Claude Code default (no effort set)",
+  "price_table_usd_per_mtok": {
+    "claude-opus-5-5": {
+      "input": 4,
+      "output": 20,
+      "cache_read": 0.2,
+      "cache_write_1h": 8,
+      "source": "claude-api skill model table, cached 2026-11-03"
+    },
+    "note": "usd in the ledger is each claude -p call's own total_cost_usd, summed"
+  },
+  "adapter": {
+    "code": "se/bench/scb (Go) + se/bench/scb/harness (SlopCodeBench agent integration, launcher, measure, report)",
+    "done_marker": "SCB-DONE",
+    "stub_cap_per_checkpoint": 8,
+    "budget_usd_per_checkpoint": 15,
+    "time_limit_s_per_checkpoint": 2400,
+    "permission_mode": "acceptEdits",
+    "allowed_tools": [
+      "Bash",
+      "Read",
+      "Write",
+      "Edit",
+      "MultiEdit",
+      "Glob",
+      "Grep",
+      "NotebookEdit",
+      "TodoWrite",
+      "Task",
+      "WebFetch",
+      "WebSearch"
+    ]
+  },
+  "prompt": "SlopCodeBench's just-solve prompt plus one line: 'When the work is complete, end your last message with the line SCB-DONE.'",
+  "environment": {
+    "agent": "host of the cloud session, in SlopCodeBench's workspace folder, scratch HOME per problem and arm (a container cannot hold the session credential)",
+    "evaluation": "SlopCodeBench Docker image python3.12 (uv), host network, proxy CA added"
+  },
+  "stage": "pilot",
+  "workspace_start": "Both arms: the workspace is made a Git repository with one commit, and the scratch HOME has a Git identity. se arm: SE installed by RUNME setup install, then se new and a commit, before checkpoint 1.",
+  "parallelism": "both arms at the same time, 2 problems at a time per arm",
+  "start": "2026-12-10T19:36:59Z",
+  "end": "2026-12-10T20:06:54Z",
+  "tasks": [
+    {
+      "problem": "file_backup",
+      "category": "file-systems",
+      "difficulty": "Easy",
+      "checkpoints": 4,
+      "why": "SlopCodeBench's own example problem; the spike ran its checkpoint 1, so the spike touches no held-out problem."
+    },
+    {
+      "problem": "execution_server",
+      "category": "networking",
+      "difficulty": "Easy",
+      "checkpoints": 6,
+      "why": "An HTTP server with state that grows over 6 checkpoints (caching, environments, job queues): the longest chain allowed (3 to 6)."
+    },
+    {
+      "problem": "database_migration",
+      "category": "databases",
+      "difficulty": "Medium",
+      "checkpoints": 5,
+      "why": "A SQLite migration CLI whose later checkpoints (constraints, rollback, dependency order) build on the early design."
+    },
+    {
+      "problem": "eve_route_planner",
+      "category": "algorithms",
+      "difficulty": "Medium",
+      "checkpoints": 3,
+      "why": "An algorithmic problem over a large static data set, a different kind of work from the three CLI and server problems."
+    }
+  ],
+  "held_out": "The other 32 problems of scb-problems were not run and stay held out.",
+  "total_cost_usd": {
+    "pilot_bare": 10.3236,
+    "pilot_se": 9.647,
+    "pilot": 19.9706,
+    "spike": 1.4797,
+    "person": 0,
+    "critic": 0,
+    "claude_p_calls_pilot": 36
+  }
+}
