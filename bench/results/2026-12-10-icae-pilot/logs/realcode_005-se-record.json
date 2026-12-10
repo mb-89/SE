@@ -1,34 +1,34 @@
 {
   "agentic": {
-    "api_similarity": 0.25,
+    "api_similarity": 0.15,
     "critic_label": "claude-sonnet-5-5#shim",
     "critic_status": "ok",
-    "design_quality": 0.7,
+    "design_quality": 0.6,
     "repo": "realcode@005",
-    "semantic_similarity": 0.4
+    "semantic_similarity": 0.3
   },
-  "cache_creation_tokens": 23212,
-  "cache_read_tokens": 423224,
-  "code_path": "/home/user/bench/ICAE-EVAL/results/0952d69e4e524380857994ebf37dc5fb/realcode@005",
-  "container_id": "8e3a0e3e7328e041b4ebb3c1a3516ef1485989d3161429278deb7c40c5e000c4",
-  "cost_usd": 0.4898567999999999,
+  "cache_creation_tokens": 23566,
+  "cache_read_tokens": 462649,
+  "code_path": "/home/user/bench/ICAE-EVAL/results/0e0a16be38804ec4a135326a0a4599fc/realcode@005",
+  "container_id": "d8507b55e62868996417a1b18cd808cfbd596c3fc359a7843ae9f71328c8a304",
+  "cost_usd": 0.5061618,
   "docker_tar": "/home/user/bench/ICAE-EVAL/docker_lang_official/python_3.11.tar",
   "ended_by": "done",
-  "gen_seconds": 167.710530137,
+  "gen_seconds": 197.74868684100002,
   "generation": "success",
   "image": "realcode/005:env-807202de",
-  "input_tokens": 34,
+  "input_tokens": 36,
   "interaction": {
-    "budget_usage_rate": 75,
-    "constraint_coverage": 50,
-    "fallback_rate": 41.7,
+    "budget_usage_rate": 68.8,
+    "constraint_coverage": 61.1,
+    "fallback_rate": 45.5,
     "ok": true
   },
   "language": "Python",
   "objective": {
     "enhanced": {
-      "passed": 28,
-      "rate": 0.7179,
+      "passed": 26,
+      "rate": 0.6667,
       "reason": "output_mismatch",
       "sample": {
         "actual": "total=0.00\ncount=0\n",
@@ -51,7 +51,7 @@
     },
     "repo": "realcode@005"
   },
-  "output_tokens": 10969,
+  "output_tokens": 11248,
   "real_key": "bmentges__django-cart",
   "structural": {
     "class_similarity": 0.375,
@@ -69,8 +69,8 @@
     "repo": "realcode@005",
     "scale": {
       "generated_src_files": 3,
-      "generated_src_loc": 302,
-      "loc_coverage_ratio": 0.814,
+      "generated_src_loc": 217,
+      "loc_coverage_ratio": 0.5849,
       "orig_src_files": 7,
       "orig_src_loc": 371
     }

@@ -1,0 +1,78 @@
+{
+  "agentic": {
+    "api_similarity": 0.35,
+    "critic_label": "claude-sonnet-5-5#shim",
+    "critic_status": "ok",
+    "design_quality": 0.72,
+    "repo": "realcode@042",
+    "semantic_similarity": 0.45
+  },
+  "cache_creation_tokens": 52125,
+  "cache_read_tokens": 1147677,
+  "code_path": "/home/user/bench/ICAE-EVAL/results/3c19afd151764303a523ce258a77d670/realcode@042",
+  "container_id": "4d52b92ac63b44e4788677bfc80e5fabc8d91a317a4bfe4f7950d9ba37acea5c",
+  "cost_usd": 1.2809153999999998,
+  "docker_tar": "/home/user/bench/ICAE-EVAL/docker_lang_official/python_3.11.tar",
+  "ended_by": "done",
+  "gen_seconds": 475.634285628,
+  "generation": "success",
+  "image": "realcode/042:env-807202de",
+  "input_tokens": 60,
+  "interaction": {
+    "budget_usage_rate": 87.5,
+    "constraint_coverage": 78.8,
+    "fallback_rate": 28.6,
+    "ok": true
+  },
+  "language": "Python",
+  "objective": {
+    "enhanced": {
+      "passed": 31,
+      "rate": 0.8378,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "error=unknown op: 'frobnicate'\n",
+        "case": "enhanced_errors[0]",
+        "expected": "error=unknown_op\nop=frobnicate\n",
+        "kind": "mismatch"
+      },
+      "total": 37
+    },
+    "hidden": {
+      "passed": 48,
+      "rate": 1,
+      "total": 48
+    },
+    "image": "realcode/042:env-807202de",
+    "public_visible": {
+      "passed": 33,
+      "rate": 1,
+      "total": 33
+    },
+    "repo": "realcode@042"
+  },
+  "output_tokens": 31707,
+  "real_key": "cobrateam__django-htmlmin",
+  "structural": {
+    "class_similarity": 1,
+    "gen_language": "Python",
+    "language": "Python",
+    "method_similarity": 0.6667,
+    "notes": {
+      "matched_class_like": 1,
+      "matched_methods": 8,
+      "orig_class_like": 1,
+      "orig_methods": 12,
+      "used_in_scope": true
+    },
+    "orig_language": "Python",
+    "repo": "realcode@042",
+    "scale": {
+      "generated_src_files": 12,
+      "generated_src_loc": 478,
+      "loc_coverage_ratio": 0.3336,
+      "orig_src_files": 61,
+      "orig_src_loc": 1433
+    }
+  }
+}

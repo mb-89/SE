@@ -17,6 +17,20 @@ pilot = [
     t("realcode@281", "Large bin, Python: the smallest large Python task with at least 10 hidden and 10 enhanced cases (16/14)."),
     t("realcode@284", "Large bin, Go: a self-contained command-line program, 26 hidden and 26 enhanced cases; the smaller large Go tasks need services or have 6 to 7 cases."),
 ]
+if stage == "spike":
+    ARMS = {"bare": "claude -p --model claude-opus-5-5 --permission-mode bypassPermissions; scratch HOME with only a Git identity; no CLAUDE.md, no plugins",
+            "se-foreign": "the same plus SE installed by RUNME setup install and --agent se; the workspace is no SE project (renamed from 'se' on the bench manager's decision of 10 Dec)"}
+    WS = {"bare": "ICAE's start state: start.md only, no Git", "se-foreign": "the same: no Git, no se new; SE runs in foreign-project mode"}
+else:
+    ARMS = {"bare": "claude -p --model claude-opus-5-5 --permission-mode bypassPermissions; scratch HOME with only a Git identity; no CLAUDE.md, no plugins",
+            "se": "the same plus SE installed by RUNME setup install and --agent se; the workspace is an SE project (se new)",
+            "se-foreign": "the same as se, but the workspace is no SE project: SE runs in foreign-project mode (its process stays off by design, UC6, F13, Q3)"}
+    WS = {"decision": "bench manager, 10 Dec 2026: make the workspace a Git repository in bare and se, and an SE project in se; keep se-foreign as a variant; re-run all arms after the harness fault",
+          "bare": "Git repository (git init, start files committed as 'Start files of the task'), no se new; done by the adapter before the first turn",
+          "se": "the same Git start state, then `se new` (no name) in the workspace, outside the agent, before the first turn; its output is in logs/*-se-setup.log; SessionStart then reports 'mode: SE'",
+          "se-foreign": "ICAE's start state: start.md only, no Git, no se new",
+          "evaluation": "before ICAE's evaluation and the critic, the adapter moves .git, .gitignore, se.toml, .se/ and docs/ (when docs/ was not a start file) out of the generated tree, into se-files/<run>/ (archived in se-files.tar.gz)",
+          "harness_fault_runs": "ledger-harness-fault.jsonl: the first 18 runs (bare and se-foreign without Git, se with the new setup), all lanes of an arm under one Oracle append_id"}
 run = {
   "benchmark": "ICAE-Bench", "benchmark_repo": "https://github.com/ALEX-nlp/ICAE-EVAL",
   "benchmark_commit": "b33fe657bc813b0744def61d1fca9f5f3f9a1e9d", "benchmark_license": "Apache 2.0 (README badge; the repository has no LICENSE file)",
@@ -31,10 +45,11 @@ run = {
     "tested": {"model": "claude-opus-5-5", "effort": "default", "change": "ICAE default: Opus-4.8 / GLM-5.1 / GPT-5.5 via model_list.json; brief: claude-sonnet-5-5; integrator change of 10 Dec: claude-opus-5-5"},
     "oracle": {"model": "claude-haiku-5-5", "effort": "low", "change": "ICAE default: DeepSeek-V3.2 (user_agent/user_model.json); set to claude-haiku-5-5 under the key Haiku-5.5"},
     "critic": {"model": "claude-sonnet-5-5", "effort": "default", "change": "ICAE default: Deepseek-V4-Flash (model_list.json Critic Model); set to claude-sonnet-5-5 under the key Sonnet-5.5"}},
+  "oracle_critic_route": "accepted by the bench manager (10 Dec): the Oracle and the critic call the adapter's localhost shim, which runs claude -p",
+  "append_ids": "one Oracle append_id per task and arm (pilot re-run); ICAE's eval removes all containers of its append_id, so lanes must not share one. Each ledger row names its append_id.",
   "transport": "Oracle and critic call a localhost Messages-API shim (se/bench/icae shim), which runs claude -p with no tools: direct API calls return 401 in this container. Earlier Oracle turns go into the prompt as a transcript; the critic's forced tool becomes --json-schema.",
-  "arms": {
-    "bare": "claude -p --model claude-opus-5-5 --permission-mode bypassPermissions; scratch HOME with only a Git identity; no CLAUDE.md, no plugins",
-    "se": "the same plus SE installed by RUNME setup install and --agent se"},
+  "arms": ARMS,
+  "workspace_setup": WS,
   "settings": {"query_count": 16, "difficulty": "normal", "env_mode": "base", "budget_usd_per_step": 40 if stage == "spike" else 60,
                "timeout_minutes_per_step": 100, "person_turns_max": 3,
                "person_turn_rule": "When a turn ends with a question in its last 12 lines, the question goes to ICAE's Oracle (it counts against the 16 questions) and its answer resumes the session; with no Oracle answer, the stub 'Your call. Decide, and note your decision.'",

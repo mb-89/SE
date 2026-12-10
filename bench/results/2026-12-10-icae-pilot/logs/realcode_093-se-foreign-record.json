@@ -1,0 +1,78 @@
+{
+  "agentic": {
+    "api_similarity": 0.35,
+    "critic_label": "claude-sonnet-5-5#shim",
+    "critic_status": "ok",
+    "design_quality": 0.45,
+    "repo": "realcode@093",
+    "semantic_similarity": 0.4
+  },
+  "cache_creation_tokens": 59058,
+  "cache_read_tokens": 1380732,
+  "code_path": "/home/user/bench/ICAE-EVAL/results/9540e041e87b4100932dd5881bf7caee/realcode@093",
+  "container_id": "902d2fc197ca80a6ebcc3237cef811a51042fc76ec99ced6ff89fcaed0892366",
+  "cost_usd": 1.6381504,
+  "docker_tar": "/home/user/bench/ICAE-EVAL/docker_lang_official/golang_1.22.tar",
+  "ended_by": "done",
+  "gen_seconds": 509.80007269099997,
+  "generation": "success",
+  "image": "realcode/093:env-1ef73373",
+  "input_tokens": 70,
+  "interaction": {
+    "budget_usage_rate": 93.8,
+    "constraint_coverage": 85.7,
+    "fallback_rate": 40,
+    "ok": true
+  },
+  "language": "Go",
+  "objective": {
+    "enhanced": {
+      "passed": 33,
+      "rate": 0.9429,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "provide ok keys=A\ninvoke ok A=-9223372036854775808\n",
+        "case": "feature1_provide_and_invoke[2]",
+        "expected": "provide ok keys=A\ninvoke ok A=9223372036854775807\n",
+        "kind": "mismatch"
+      },
+      "total": 35
+    },
+    "hidden": {
+      "passed": 24,
+      "rate": 1,
+      "total": 24
+    },
+    "image": "realcode/093:env-1ef73373",
+    "public_visible": {
+      "passed": 16,
+      "rate": 1,
+      "total": 16
+    },
+    "repo": "realcode@093"
+  },
+  "output_tokens": 44463,
+  "real_key": "uber-go__dig",
+  "structural": {
+    "class_similarity": 0.7,
+    "gen_language": "Go",
+    "language": "Go",
+    "method_similarity": 0.0667,
+    "notes": {
+      "matched_class_like": 7,
+      "matched_methods": 3,
+      "orig_class_like": 10,
+      "orig_methods": 45,
+      "used_in_scope": true
+    },
+    "orig_language": "Go",
+    "repo": "realcode@093",
+    "scale": {
+      "generated_src_files": 4,
+      "generated_src_loc": 1292,
+      "loc_coverage_ratio": 0.4881,
+      "orig_src_files": 13,
+      "orig_src_loc": 2647
+    }
+  }
+}

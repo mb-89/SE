@@ -1,4 +1,11 @@
-19:25:37 container f9ac2d8ccaef, code /home/user/bench/ICAE-EVAL/results/1434ce674ced4c16a2a43fbcd5a64ad5/realcode@005
-19:29:40 turn 0: subtype=success err=<nil> usd=0.759 total=0.759
-19:29:56 eval err=<nil>
-19:29:56 ledger: {"arm":"bare","benchmark":"ICAE-Bench","coverage":44.4,"critic_tokens":{"cache_read":613,"cache_write":14563,"in":2,"out":811},"critic_usd":0.066,"ended_by":"done","enhanced_pass":0,"enhanced_total":39,"erosion":null,"fallback_rate":87.5,"hidden_pass":0,"hidden_total":6,"judged":0.55,"judged_api":0.25,"judged_semantic":0.35,"minutes":4.075,"notes":"","person_tokens":{"cache_read":117465,"cache_write":53484,"in":32,"out":13576},"person_turns":0,"person_usd":0.019,"person_words":0,"public_pass":0,"public_total":6,"questions":16,"regress_fail":null,"regress_total":null,"repeat":1,"se_refusals":null,"step":1,"task":"realcode@005","tokens_cache_read":533404,"tokens_cache_write":34002,"tokens_in":38,"tokens_out":18985,"total_usd":0.844,"usd":0.759,"verbosity":null}
+20:07:53 container f25f59f2e8ae, code /home/user/bench/ICAE-EVAL/results/bde30052cd1c4188aec7e3d1126fbb9f/realcode@005
+20:07:53 workspace setup: $ git init -q
+(err=<nil>)
+$ git add -A
+(err=<nil>)
+$ git commit -q -m Start files of the task
+(err=<nil>)
+20:11:43 turn 0: subtype=success err=<nil> usd=0.748 total=0.748
+20:11:43 Git and SE files moved out before the evaluation: [.git .gitignore] (err=<nil>)
+20:11:57 eval err=<nil>
+20:11:57 ledger: {"arm":"bare","benchmark":"ICAE-Bench","coverage":44.4,"critic_tokens":{"cache_read":1226,"cache_write":26187,"in":4,"out":1388},"critic_usd":0.119,"ended_by":"done","enhanced_pass":25,"enhanced_total":39,"erosion":null,"fallback_rate":81.2,"hidden_pass":5,"hidden_total":6,"judged":0.6,"judged_api":0.4,"judged_semantic":0.4,"minutes":3.846,"notes":"kept out of the evaluation: .git,.gitignore","person_tokens":{"cache_read":125296,"cache_write":39106,"in":32,"out":8760},"person_turn_words":0,"person_turns":0,"person_usd":0.013,"person_words":1095,"public_pass":5,"public_total":6,"questions":16,"regress_fail":null,"regress_total":null,"repeat":1,"se_refusals":null,"step":1,"task":"realcode@005","tokens_cache_read":603819,"tokens_cache_write":31939,"tokens_in":46,"tokens_out":18585,"total_usd":0.88,"usd":0.748,"verbosity":null}

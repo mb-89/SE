@@ -1,27 +1,27 @@
 {
   "agentic": {
-    "api_similarity": 0.05,
+    "api_similarity": 0.04,
     "critic_label": "claude-sonnet-5-5#shim",
     "critic_status": "ok",
     "design_quality": 0.3,
     "repo": "realcode@093",
-    "semantic_similarity": 0.15
+    "semantic_similarity": 0.12
   },
-  "cache_creation_tokens": 35905,
-  "cache_read_tokens": 1001202,
-  "code_path": "/home/user/bench/ICAE-EVAL/results/0952d69e4e524380857994ebf37dc5fb/realcode@093",
-  "container_id": "982d348736844cf84ee309855a99a0862ac9b219e0f5932f83b3a1818c10cf8f",
-  "cost_usd": 0.9272763999999998,
+  "cache_creation_tokens": 41743,
+  "cache_read_tokens": 1228675,
+  "code_path": "/home/user/bench/ICAE-EVAL/results/f6f4e41464b6479b8a995388d0128496/realcode@093",
+  "container_id": "a6fa9a0034512f2e749e67a58cc1af7e4a880b95d4fe60a1af0ca57abbc5325a",
+  "cost_usd": 1.1692386000000001,
   "docker_tar": "/home/user/bench/ICAE-EVAL/docker_lang_official/golang_1.22.tar",
   "ended_by": "done",
-  "gen_seconds": 349.300944907,
+  "gen_seconds": 374.46072313400003,
   "generation": "success",
   "image": "realcode/093:env-1ef73373",
-  "input_tokens": 64,
+  "input_tokens": 70,
   "interaction": {
-    "budget_usage_rate": 87.5,
-    "constraint_coverage": 92.9,
-    "fallback_rate": 57.1,
+    "budget_usage_rate": 100,
+    "constraint_coverage": 78.6,
+    "fallback_rate": 68.8,
     "ok": true
   },
   "language": "Go",
@@ -65,15 +65,15 @@
     },
     "repo": "realcode@093"
   },
-  "output_tokens": 21977,
+  "output_tokens": 24175,
   "real_key": "uber-go__dig",
   "structural": {
-    "class_similarity": 0.1,
+    "class_similarity": 0.3,
     "gen_language": "Go",
     "language": "Go",
     "method_similarity": 0.0667,
     "notes": {
-      "matched_class_like": 1,
+      "matched_class_like": 3,
       "matched_methods": 3,
       "orig_class_like": 10,
       "orig_methods": 45,
@@ -83,8 +83,8 @@
     "repo": "realcode@093",
     "scale": {
       "generated_src_files": 2,
-      "generated_src_loc": 565,
-      "loc_coverage_ratio": 0.2134,
+      "generated_src_loc": 494,
+      "loc_coverage_ratio": 0.1866,
       "orig_src_files": 13,
       "orig_src_loc": 2647
     }

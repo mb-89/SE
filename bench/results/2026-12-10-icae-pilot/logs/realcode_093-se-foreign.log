@@ -1,0 +1,7 @@
+20:08:39 RUNME setup install: err=exit status 1; go: downloading github.com/BurntSushi/toml v1.6.0
+SE 7.2.0 installed for claude
+Error: Input must be provided either through stdin or as a prompt argument when using --print
+20:08:40 container 902d2fc197ca, code /home/user/bench/ICAE-EVAL/results/9540e041e87b4100932dd5881bf7caee/realcode@093
+20:16:23 turn 0: subtype=success err=<nil> usd=1.638 total=1.638
+20:16:37 eval err=<nil>
+20:16:37 ledger: {"arm":"se-foreign","benchmark":"ICAE-Bench","coverage":85.7,"critic_tokens":{"cache_read":613,"cache_write":40074,"in":2,"out":862},"critic_usd":0.169,"ended_by":"done","enhanced_pass":33,"enhanced_total":35,"erosion":null,"fallback_rate":40,"hidden_pass":24,"hidden_total":24,"judged":0.45,"judged_api":0.35,"judged_semantic":0.4,"minutes":8.497,"notes":"RUNME setup install exits non-zero: it starts an interactive session at the end","person_tokens":{"cache_read":81495,"cache_write":42238,"in":30,"out":9993},"person_turn_words":0,"person_turns":0,"person_usd":0.014,"person_words":1055,"public_pass":16,"public_total":16,"questions":15,"regress_fail":null,"regress_total":null,"repeat":1,"se_refusals":0,"step":1,"task":"realcode@093","tokens_cache_read":1380732,"tokens_cache_write":59058,"tokens_in":70,"tokens_out":44463,"total_usd":1.821,"usd":1.638,"verbosity":null}
