@@ -1,4 +1,4 @@
-# fix-suite: the release suite's five failures (CR-13 #823 to #827, #830, #832 to #836)
+# fix-suite: the release suite's five failures (CR-13 #823 to #827, #830, #832 to #837, #839)
 
 ## Done
 - #823, #830: the real runner gives each `sh` setup step `SE_SOURCE`, the root of the source checkout under test
@@ -30,27 +30,42 @@
   criterion 1 is "the README's steps for Linux, with each prerequisite the README names". F27.vc's `text` names the
   one-run test (#827).
 
-- #836: each case runs in one mode (Go test `TestOneMode`, red first). A case runs in real mode when it is
-  `real_only` or has an agent step; every other case runs in memory only, and real mode skips and counts it. A
-  setup step with no fake in a case that is not `real_only` is now an error ("mark the case real_only"); no case
-  has one today. `se/tests/README.md` says so. Real mode now runs 15 work cases (after the merge of #828 and #829;
-  F32.v left real_only with Vale), in about 70 s instead of about 110 s. Side effect: the `reference` cases (F3.ve, Q17.vc, Q17.vd, Q17.ve) are not
-  `real_only`, so they now run in memory only, through the OS door's fake. The I/O module cases (`"suite"`) run
-  against the fakes; `SE_REAL=1` runs the same suites against the real modules.
+- #836 (final form, the person's words: the in-memory tests are enough, only the outside is tested against the
+  real world): every case runs in memory, with the fakes, also in the release suite. Real mode runs only the agent
+  runs and two measurements of the real system. Go test `TestOneMode` (red first) fixes the choice. A setup step
+  with no fake in a memory case is an error. `SE_REFERENCE` and the `reference` key are gone (no case used them).
+- New fakes for the cases (tests/gofake_test.go, tests/memory_test.go):
+  - the `go` setup step: the programs fake answers `go list` and `go test -json` from the fake tree. Tests pass,
+    or fail (`fail`), need a file (`needs`), fail when run sealed (`reach_git`, C9), or take fake time
+    (`seconds`). The programs suite test `TestRealGoJSON` (SE_REAL=1) checks the real `go` answers in that form.
+    Each fake key was checked: without it, the case that uses it fails.
+  - the `sh_test` step: the programs fake answers `sh -c "test -f <path>"` from the fake files (F22.vd).
+  - the programs fake says when a call came through `Sealed` (`InSealed`); the git fake notes each repository
+    `New` makes (`Made`), and the memory world shows its `.git/HEAD` (S2.r2d).
+- Moved to memory, each with its claim: C6.v (with #840's two wants), C9.v, F15.vc, F15.vd, F15.ve, F15.vh, F22.vd,
+  F27.v, F27.vb, F27.vc, F29.vc, F29.vd, F30.v, F30.vb, Q15.v, S2.r2d. Q15.v: the 65 s test takes 65 s on the fake
+  clock; it lost `within` and `suite` and is now a work test. No case was deleted. The integrator's later message
+  said to delete S2.r2d and most Go cases; the earlier one (the person's words) said to move them. They run in
+  memory now, so nothing is lost; the integrator may still delete them.
+- The one check of the real `go`: the programs suite tests `TestRealGoJSON` (the real output has the form the fake
+  gives) and `TestRealGoAdapter` (`se test --all` on a tiny package reads a pass, a fail and a suite-only test from
+  the real `go`). Both pass with `SE_REAL=1`.
+- Q2.vc stays real: a measurement of the real system, like Q2.v and Q11.v. Their notes say so.
+- #837: three tiers. Work tests at every change and at gates; the release tier (`SE_SUITE=1`: the judged tests and
+  the agent runs); the overhaul tier (`SE_OVERHAUL=1`: the timed tests F10.v, Q2.v, Q2.vc, Q11.v). Each tier runs
+  alone: a tier run skips and counts the work tests. Go tests `TestTiers` and `TestTierRuns` (red first). The tally
+  names the tiers; the runner README says so. F10.v ("within 1 minute") is now a real measurement too
+  (`real_only`): a time in memory measures nothing. It passes in real mode (0.2 s).
+- #839: Q4.vb's criterion 1 is "the README's install lines".
+- F30.vb: its want held when SE does nothing (SE_WRONG never ran it before, it was real only). It now also wants
+  the hook's report of the open test ("TestAdd has no pass since a change"). That is a change to a case want.
 
 ## Real-mode cases after #836
-
-Marked `real_only` (each needs something the fakes do not have):
-- C6.v, C9.v, F15.vc, F15.vd, F15.ve, F15.vh, F27.v, F27.vb, F27.vc, F29.vc, F29.vd, F30.v, F30.vb: the real `go`
-  program builds and runs a Go test of the case.
-- Q2.vc: timed, and the real `go` program.
-- Q2.v, Q11.v, Q15.v: timed tests, a real wall clock.
-- F22.vd: the RAID checks are real programs (`test -f`).
-- S2.r2d: real git, a repository holds `.git/HEAD`; the git fake keeps no `.git` folder.
-- Q4.vb: an agent run (the key is set as well).
-
-Agent runs (real mode without the key, the real harness): F8.vb, F19.v, F32.vb, Q2.vb, S2.r1b, S2.r2c, S2.r4b,
-S3.1.r4c, S3.2.r1b, S3.2.r2, S3.r3, S3.r3b, S3.r3c, S3.r4b, S4.r1d, S5.r2, UC6.f1, UC6.v1, _smoke.agent.
+- Agent runs (a real model): F8.vb, F19.v, F32.vb, Q2.vb, Q4.vb, S2.r1b, S2.r2c, S2.r4b, S3.1.r4c, S3.2.r1b,
+  S3.2.r2, S3.r3, S3.r3b, S3.r3c, S3.r4b, S4.r1d, S5.r2, UC6.f1, UC6.v1, _smoke.agent.
+- `real_only`, a measurement of the real system (overhaul tier): F10.v (a real hook run within 1 minute), Q11.v (the wall time of SE's own suite, 98 s of
+  120 in the last run), Q2.vc (a real push to dev with the real go, 6 s of 300) and Q2.v (the wall time of a real
+  install on a clean machine, not run here). Q4.vb also keeps the key (an agent run).
 
 ## Runs (real mode, SE_SUITE=1, last runs on commits 41b72793 to 173a213f)
 
@@ -63,7 +78,11 @@ S3.1.r4c, S3.2.r1b, S3.2.r2, S3.r3, S3.r3b, S3.r3c, S3.r4b, S4.r1d, S5.r2, UC6.f
 | S3.r3c | pass (6 runs: 5 pass) | The one fail was the cut transcript, before #832; 3 of 3 pass after it |
 | Q4.vb | fail, 2 of 3 (one Sonnet run, after #834) | See below |
 
-- Q4.vb, last run (sonnet, after #834): criteria 1 and 2 pass. Criterion 3 fails: the newcomer still says the
+- Q4.vb, last run (sonnet, README with "RUNME starts your agent with SE"): criteria 1 and 2 pass. Criterion 3
+  fails: the newcomer cannot tell whether RUNME runs from the clone it already has; the README shows only
+  `se/RUNME` after its own clone line. One run, 0.04 USD.
+- Q4.vb, the run before (landing page without the start line): criterion 3 failed on "how to start a session".
+- Q4.vb, an earlier run (sonnet, after #834): criteria 1 and 2 pass. Criterion 3 fails: the newcomer still says the
   README gives no repository URL and no branch, so it "could not obtain the clone". The prompt now says the newcomer
   has a clone, but the model ignored that. The rubric's criterion 3 or the prompt needs one more change (a CR row).
 - Q4.vb ran twice more with the default model and the #830 README before the "run once" message came: 1 of 3 both
@@ -74,12 +93,12 @@ S3.1.r4c, S3.2.r1b, S3.2.r2, S3.r3, S3.r3b, S3.r3c, S3.r4b, S4.r1d, S5.r2, UC6.f
   `git clone` into an existing folder. The new README says "pull, then run the same line again", which fixes it.
 - An earlier S3.r3c run passed while its worker had Bash refused ("asyncAgent"), so kickoff did not run. Worker
   shell calls under the case's allow list are unreliable.
-- Work tests: `go test ./...` passes; `go test ./tests/` passes; `SE_MODE=real go test ./tests/`: 146 pass, 0 fail before #836; after it and the merge of #828 and #829, 15 pass, 0 fail (the real-mode cases only). `go test ./tests/`: 157 pass, 0 fail.
+- Work tests: `go test ./...` passes; `go test ./tests/` passes; `SE_MODE=real go test ./tests/`: 146 pass, 0 fail before #836; after the final #836 and #837, `go test ./tests/`: 173 pass, 0 fail; `SE_WRONG=1` passes; `SE_MODE=real go test ./tests/` runs no work case (every real case is in the release suite); `SE_REAL=1 go test ./internal/io/...` passes.
 
 ## Cost
-- Agent runs: 2.62 USD for 13 runs. First round: F32.vb 0.30, Q4.vb 0.04, S3.r3c 0.32, 0.19 and 0.51. Second round:
+- Agent runs: 2.74 USD for 16 runs. First round: F32.vb 0.30, Q4.vb 0.04, S3.r3c 0.32, 0.19 and 0.51. Second round:
   F32.vb 0.18, Q4.vb 0.04, S3.r3c 0.39. Repeat runs: S3.r3c 0.25 and 0.28, Q4.vb 0.04 and 0.04. Q4.vb on sonnet:
-  0.04. The grader calls are not counted.
+  0.04, 0.04, 0.04 and 0.04. The grader calls are not counted.
 
 ## For the next worker
 - The SE agent may now start a prose review after any step that writes prose (F32 asks for it). That makes runs

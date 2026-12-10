@@ -13,7 +13,7 @@ Data: [ch7/board-export.json](https://github.com/mb-89/SE/blob/concept-research/
 
 | ID | Requirement | Kind | Verification | From |
 |---|---|---|---|---|
-| F1 | When a person runs the install line from the README with only Git present, SE shall:; 1. install every missing dependency; 2. start a session with the person's agent | Functional, 4 | Demonstration on a clean Linux machine: a session starts; on Windows through F40 | UC1 |
+| F1 | When a person runs RUNME setup install on a machine that has only the system package manager (winget on Windows, apt on Linux), SE shall:; 1. install every missing dependency, Git included; 2. start a session with the person's agent, if one is installed | Functional, 4 | Demonstration on a clean Linux machine that has only apt: SE installs and a session starts; on Windows (only winget) through F40 | UC1 |
 | F2 | When a session starts, SE shall identify itself as an SE agent and name where its documentation is. | Functional, 5a | Test: the first message has both | UC1 |
 | F3 | When the install line runs where SE is installed, SE shall:; skip installed dependencies, without output; install missing dependencies; upgrade dependencies older than the version SE requires, after the person confirms the list of upgrades; update itself to the latest version, or move to the version the person names; before it moves to an older version, warn that this is a fallback from a broken newer one | Functional, 6 | Test: a second run prints no install lines; an upgrade waits for confirmation; a downgrade warns first | UC1 |
 | F4 | When a person describes a new problem, SE shall create a Git repository for the project. | Functional, 5a | Test: the repository exists after the step | UC2 |

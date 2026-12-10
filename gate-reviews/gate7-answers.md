@@ -31,3 +31,5 @@ Second review: yes (closing needs new cases and a new runner).
 
 ## The person's verdict (10 Dec)
 Gate 7 is confirmed as passed, because gate 8 is already done, under an obligation: the 46 cases that were red for the wrong reason are fixed now (session "SE ch7: fix the wrong-reason cases"). The person: the provisional pass with non-blocking conditions should not have happened. From now on, gate conditions block by default (HANDOVER, standing rules).
+
+The obligation is met (10 Dec): `ch7/red-fix.md`. Of 57 wrong-reason cases, 1 was a case defect and is fixed (C6.v, CR-13 #840), 55 are proven sound on the built code, 1 is gone (F10.vf). The early passes (37 in memory, 40 real) stay as they are: the person called them fair, because round 1 had already built that behaviour.

@@ -141,6 +141,7 @@ type Program func(args []string, stdin string) sio.Result
 type Fake struct {
 	List        []string // nil: the default List
 	SealedLines []string // the command lines run sealed
+	sealing     bool     // a Sealed call is running: a taught program reads it with InSealed
 	Detached    [][]string
 	lines       map[string]sio.Result
 	programs    map[string]Program
@@ -180,8 +181,14 @@ func (f *Fake) Taught() []string {
 
 func (f *Fake) Sealed(name string, args []string, stdin string) (sio.Result, error) {
 	f.SealedLines = append(f.SealedLines, Line(name, args))
+	f.sealing = true
+	defer func() { f.sealing = false }()
 	return f.Run(name, args, stdin)
 }
+
+// InSealed says whether the running call came through Sealed: a taught program that reaches git or the network
+// fails there, as the real one would (C9).
+func (f *Fake) InSealed() bool { return f.sealing }
 
 func (f *Fake) Detach(args []string) error {
 	f.Detached = append(f.Detached, args)

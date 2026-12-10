@@ -15,14 +15,14 @@ Tests: the ready and judged cases (only these count). Todo: the cases not writte
 | C9 | Test, Inspection | contract | E10, E7 | - | C9.v | - |
 | F1 | Demonstration | system | E1, E2 | C21, C24, C44 | F40.vb, S1.r2, S1.r2b, UC1.f1, UC1.f1b, UC1.f1c | - |
 | F2 | Test | contract | E2 | C24 | S2.r1, S2.r1b, S3.r1 | - |
-| F3 | Test | contract | E1 | C21 | F3.vb, F3.vc, F3.vd, F3.ve, S1.r3, S1.r3b, S1.r3c, S1.r3d, S1.r3e, S1.r3f, S1.r3g | - |
+| F3 | Test | contract | E1 | C21 | F3.vb, F3.vc, F3.vd, S1.r3, S1.r3b, S1.r3c, S1.r3d, S1.r3e, S1.r3f, S1.r3g | - |
 | F4 | Test | contract | E2 | C02 | S2.r2, S2.r2c, S2.r2d | - |
 | F5 | Test | system | E2 | C26 | F5.vb, F5.vc, F5.vd, S2.r5, S2.r5b | - |
 | F6 | Test | system | E2 | C25 | F6.vb, F6.vc, S3.r1 | - |
 | F7 | Test, Demonstration | system | E2 | C03, C42 | F7.vb, F7.vc, F7.vd, S3.2.r5, S3.r2, S3.r2b, UC3.f1 | - |
 | F8 | Test, Inspection | system | E3, E4, E6 | C05, C15, C27 | F8.vb, F8.vc, S2.r2b, S2.r3, S3.r3, S3.r3b, S3.r4, S3.r4b, S7.r3b, UC6.f1 | - |
 | F9 | Demonstration | contract | E3 | C27 | S2.r4, S2.r4b | - |
-| F10 | Test, Inspection | contract | E2, E6 | C05, C25 | F10.v, F10.vb, F10.vc, F10.vd, F10.ve, F10.vf, F10.vg, F10.vh, S2.r3b | - |
+| F10 | Test, Inspection | contract | E2, E6 | C05, C25 | F10.v, F10.vb, F10.vc, F10.vd, F10.ve, F10.vg, F10.vh, S2.r3b | - |
 | F11 | Test | contract | E2 | C04, C33 | F11.vb, S3.1.r1, S3.1.r1b, S3.1.r1c, S3.1.r2, S3.1.r4 | - |
 | F12 | Test | contract | E2 | C04, C33, C36, C39 | F12.vb, S3.1.r4, S3.1.r4b, S3.1.r4c, S3.1.r4d | - |
 | F13 | Demonstration | contract | E2, E3 | C13, C14 | S4.r1, S4.r1d, S4.r2, UC6.f1, UC6.v1 | - |
@@ -71,7 +71,7 @@ Tests: the ready and judged cases (only these count). Todo: the cases not writte
 | Q14 | Inspection | system | E4, E6, E9 | C06 | S7.r1b | - |
 | Q15 | Test | system | E1, E4, E5 | - | Q15.v, Q15.vb | - |
 | Q16 | Test, Inspection | contract | E1, E6 | C36 | Q16.v | - |
-| Q17 | Test | contract | E1, E4 | C21 | F10.vf, Q17.vb, Q17.vc, Q17.vd, Q17.ve, S6.r1, S6.r1b | - |
+| Q17 | Test | contract | E1, E4 | C21 | Q17.vb, Q17.vc, Q17.vd, Q17.ve, S6.r1, S6.r1b | - |
 
 ## Wave 0: assumptions and dependencies a design or contract names
 

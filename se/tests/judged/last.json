@@ -1,23 +1,4 @@
 {
- "cases": [
-  {
-   "id": "_smoke.judged",
-   "passed": true,
-   "pass": "all",
-   "criteria_passed": 2,
-   "verdicts": [
-    {
-     "criterion": "The output lists the steps and the tools of SE, each with a short description.",
-     "verdict": "pass",
-     "reason": "The output lists steps (kickoff, 6.1, 6.2, 6.3, notes) and many tools, each with a short description."
-    },
-    {
-     "criterion": "The output says how to get the usage of one tool.",
-     "verdict": "pass",
-     "reason": "The usage line states 'se \u003ctool\u003e --help gives the tool's usage'."
-    }
-   ]
-  }
- ],
- "run": "2026-12-09T19:27:42Z"
+ "cases": null,
+ "run": "2026-12-10T17:58:26Z"
 }

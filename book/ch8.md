@@ -41,17 +41,17 @@ The Go module [se](https://github.com/mb-89/SE/tree/concept-research/se). One ro
 | [se/internal/io](https://github.com/mb-89/SE/tree/concept-research/se/internal/io) | 1 | 0 | 316 |
 | [se/internal/io/clock](https://github.com/mb-89/SE/tree/concept-research/se/internal/io/clock) | 1 | 1 | 184 |
 | [se/internal/io/files](https://github.com/mb-89/SE/tree/concept-research/se/internal/io/files) | 3 | 2 | 1338 |
-| [se/internal/io/git](https://github.com/mb-89/SE/tree/concept-research/se/internal/io/git) | 2 | 2 | 2020 |
+| [se/internal/io/git](https://github.com/mb-89/SE/tree/concept-research/se/internal/io/git) | 2 | 2 | 2027 |
 | [se/internal/io/harness](https://github.com/mb-89/SE/tree/concept-research/se/internal/io/harness) | 1 | 1 | 771 |
 | [se/internal/io/osdoor](https://github.com/mb-89/SE/tree/concept-research/se/internal/io/osdoor) | 5 | 3 | 935 |
-| [se/internal/io/programs](https://github.com/mb-89/SE/tree/concept-research/se/internal/io/programs) | 1 | 1 | 351 |
+| [se/internal/io/programs](https://github.com/mb-89/SE/tree/concept-research/se/internal/io/programs) | 1 | 1 | 439 |
 | [se/internal/io/releases](https://github.com/mb-89/SE/tree/concept-research/se/internal/io/releases) | 1 | 1 | 161 |
 | [se/internal/land](https://github.com/mb-89/SE/tree/concept-research/se/internal/land) | 2 | 2 | 1290 |
 | [se/internal/learn](https://github.com/mb-89/SE/tree/concept-research/se/internal/learn) | 6 | 5 | 2067 |
 | [se/internal/runme](https://github.com/mb-89/SE/tree/concept-research/se/internal/runme) | 1 | 0 | 22 |
 | [se/internal/state](https://github.com/mb-89/SE/tree/concept-research/se/internal/state) | 11 | 7 | 3319 |
 | [se/internal/testsel](https://github.com/mb-89/SE/tree/concept-research/se/internal/testsel) | 6 | 5 | 1516 |
-| [se/tests](https://github.com/mb-89/SE/tree/concept-research/se/tests) | 0 | 8 | 2772 |
+| [se/tests](https://github.com/mb-89/SE/tree/concept-research/se/tests) | 0 | 9 | 3039 |
 | [se/tests/fake](https://github.com/mb-89/SE/tree/concept-research/se/tests/fake) | 1 | 0 | 37 |
 
 ### Progress
