@@ -1,0 +1,17 @@
+# Findings: SE breakage in the ICAE-Bench pilot (10 Dec 2026)
+
+SE 7.2.0, commit 7784d2c (tag iteration-1), as it is. One line each: what happened, where, which SE part. Arms: `se` (an SE project, made by `se new`) and `se-foreign` (no SE project).
+
+## Arm se (clean runs)
+1. The agent skips kickoff when the request looks complete, in all 6 runs. SessionStart says "next: kickoff". The agent answers, for example, "SE says the next step is `kickoff`. Your task is already clear, so I'll go straight to it" (realcode_284-se, the first assistant text, line 7 of `transcripts/realcode_284-se.jsonl`; likewise lines 7 of 005, 042, 064 and 093). No run made a design input record, ran kickoff, or wrote a requirement. Part: the agent `se` ("When the person tells you to do something now, do it") against the process model's first step.
+2. `se` is not on the PATH, so every `se` command fails with "command not found" (exit 127). Where: realcode_064-se and realcode_093-se, the first `se state` call. SE's PreToolUse hook rewrites `se state` into `se --chat <id> state`, but that is still the bare name. `RUNME setup install` puts the program in `~/.se/bin` and adds it to no PATH. Part: install (C23) and the shell door (C29).
+3. After 2, the agents work around it in different ways. realcode_093-se searched the host, found `/home/user/bench/se-frozen/.build/se` (the RUNME build of the frozen checkout), and wrote `docs/decisions/0001-commit-the-tested-di-container-now-defer-the-se-kickoff.md` with it. realcode_064-se wrote `DECISIONS.md` by hand and committed with plain Git. Part: as 2.
+4. `se new` works as the bench manager describes: "SE project: wrote se.toml, .gitignore; commit them", exit 0. It writes `se.toml`, `.gitignore` and `.se/` and commits nothing (`logs/*-se-setup.log`). SessionStart then reports "SE 7.2.0 ... Docs: https://github.com/mb-89/SE / mode: SE / no steps done; out of date: kickoff, 6.1-6.3; next: kickoff".
+5. Two runs ended a turn with a question to the person after the work was done (realcode_064-se, realcode_093-se). The Oracle's 16 questions were used up, so the stub answered ("Your call. Decide, and note your decision."). Part: the agent `se`, "ask the person what to do".
+6. `RUNME setup install` exits with code 1 in every SE run. After the install it starts `claude --agent se`, which stops with "Input must be provided either through stdin or as a prompt argument when using --print" when there is no terminal. SE is installed and registered all the same. Where: `logs/*-install.log`. Part: install, the start of a session after install (C38 use 6).
+7. No SE refusals, no hook errors and no permission denials (`se_refusals` = 0; empty `permission_denials` in the result events).
+
+## Arm se-foreign (clean runs)
+8. SessionStart says "mode: foreign project: SE follows the house rules and writes nothing of its own here; se new makes it an SE project". The agent runs no `se` command. This is by design (UC6, F13, Q3): a folder without `se.toml` keeps SE's process off. Where: the first `hook_response` in each `transcripts/*-se-foreign.jsonl`.
+9. In the first pilot round (now in `ledger-harness-fault.jsonl`), SessionStart in foreign mode gave no version, documentation path or next step, and the agent said so: "The session start gave no documentation path" (realcode_064, realcode_281). Part: SessionStart hook output against `release/agents/se.md`.
+10. `RUNME setup install` exits with code 1, as in 6.
