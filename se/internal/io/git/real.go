@@ -337,6 +337,35 @@ func (r Real) New(dir string) (sio.Git, error) {
 	return Real{Dir: filepath.Join(r.Dir, filepath.FromSlash(dir)), Env: r.Env}, nil
 }
 
+// Identity: see sio.Git. `git var GIT_AUTHOR_IDENT` gives the identity a commit takes, from the settings or the
+// variables: "Name <email> <time> <zone>". A Git with none fails with "Author identity unknown" or cannot
+// auto-detect an email.
+func (r Real) Identity() (string, string, error) {
+	out, err := r.git("", "var", "GIT_AUTHOR_IDENT")
+	if err != nil {
+		if m := err.Error(); strings.Contains(m, "identity unknown") || strings.Contains(m, "auto-detect") ||
+			strings.Contains(m, "empty ident") {
+			return "", "", nil
+		}
+		return "", "", err
+	}
+	name, rest, ok := strings.Cut(strings.TrimSpace(out), " <")
+	email, _, ok2 := strings.Cut(rest, ">")
+	if !ok || !ok2 {
+		return "", "", fmt.Errorf("git var GIT_AUTHOR_IDENT: cannot read %q", out)
+	}
+	return name, email, nil
+}
+
+// SetIdentity: see sio.Git.
+func (r Real) SetIdentity(name, email string) error {
+	if _, err := r.git("", "config", "--global", "user.name", name); err != nil {
+		return err
+	}
+	_, err := r.git("", "config", "--global", "user.email", email)
+	return err
+}
+
 // folder checks that dir names a folder below the working folder.
 func folder(dir string) error {
 	q := path.Clean(strings.ReplaceAll(dir, "\\", "/"))

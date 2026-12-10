@@ -48,6 +48,49 @@
   "note": "The programs fake gives a taught program the stdin <terminal> for an interactive run (CR-13 #845). The exit code of the session is checked in the Go tests: the runner's fake harness always exits 0."
  },
  {
+  "id": "C21.u1c",
+  "source": "C21 use 1",
+  "text": "RUNME setup install, where Git has an identity -> nothing about the identity is asked or written",
+  "serves": [
+   "C21.u1"
+  ],
+  "claims": [
+   "C21.u1 (CR-13 #846): with a Git identity on the machine, the install asks no name and no email"
+  ],
+  "level": "contract",
+  "reqs": [
+   "F1"
+  ],
+  "needs": [
+   "E1"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "os": "linux"
+   },
+   {
+    "fake": "claude"
+   }
+  ],
+  "run": {
+   "cmd": "RUNME setup install"
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "installed for claude"
+   ],
+   "stdout_not_contains": [
+    "identity",
+    "Your name:",
+    "Your email:"
+   ]
+  },
+  "status": "ready",
+  "note": "The git fake has an identity (SE Test), as a test machine has. A Git with none is played by the Go tests of internal/install (TestIdentityAsked, TestIdentityNotGiven): the runner has no setup step for it."
+ },
+ {
   "id": "C21.u14",
   "source": "C21 use 14",
   "text": "RUNME showcase  ->  a scratch project under the system temp folder, made as se new makes one; its folder printed first; then the first harness found starts with the SE agent in that folder and the fixed first prompt",

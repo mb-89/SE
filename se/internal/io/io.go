@@ -137,6 +137,11 @@ type Git interface {
 	Tags() ([]Tag, error)
 	// Tag makes an annotated tag with the message on HEAD's commit. A tag of that name already there: an error.
 	Tag(name, message string) error
+	// Identity gives the name and email Git commits with (its settings, or its variables); "" for both when Git has
+	// none and a commit would fail (CR-13 #846).
+	Identity() (name, email string, err error)
+	// SetIdentity saves name and email in Git's global settings (git config --global user.name, user.email).
+	SetIdentity(name, email string) error
 	// New makes the folder dir of the working folder a new repository with no commit, on the branch that
 	// init.defaultBranch names, else main, and gives its module.
 	New(dir string) (Git, error)

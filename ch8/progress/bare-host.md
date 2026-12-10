@@ -128,3 +128,39 @@ After merging concept-research at 84e0352 and adding C21.u1b, the tools change t
 - `ch7/matrix.md`: the F1 row lists C21.u1b.
 
 The earlier drift (F3.ve dropped) is gone since the merge.
+
+## The Git identity (CR-13 #846, from the person's decision #844)
+
+- C37: `Git.Identity()` gives the identity a commit takes. The real module reads `git var GIT_AUTHOR_IDENT`, so
+  both Git's settings and its variables count (the real test runner sets the variables). `Git.SetIdentity()`
+  writes the global `user.name` and `user.email`.
+- The git fake starts with the identity "SE Test", as a test machine has one. `NoIdentity()` takes it away. Its
+  global writes are in `Global`. So no existing memory case sees a prompt.
+- `RUNME setup install` asks once, after the packages and before the harness registration. It asks for the name
+  and then the email, saves them, and adds "Git identity saved: ..." to the report. With an empty answer, or no
+  terminal, it saves nothing. It then warns "Git has no identity: SE cannot commit", names the two git config
+  commands as the remedy, and installs all the same.
+- `Term.Ask` is new. `Term` now reads one byte at a time, so two questions in a row each get their own line. The
+  old `Confirm` read through a buffer that could swallow the next line.
+- Tests:
+  - git module: the shared suite case (fake, and real with `SE_REAL=1`), `TestFakeIdentity` and
+    `TestRealIdentity`. The real test writes only a `GIT_CONFIG_GLOBAL` file in a temp folder.
+  - cli: `TestAskTwice`.
+  - install: `TestIdentityAsked` (the prompt, the answers, both writes, the session, and no second prompt),
+    `TestIdentityKnown` and `TestIdentityNotGiven`.
+  - Table case C21.u1c: with an identity, nothing is asked.
+- A table case for a Git with no identity cannot be written: the runner has no setup step for it, and the runner
+  is not mine. The Go tests above use the same fakes.
+- C21 use 1 no longer names a ZIP route. The RUNME and RUNME.ps1 comments still say a copy may have no Git (a
+  download); the no-Git path stays.
+- By hand, real modules, a scratch home and `GIT_CONFIG_GLOBAL` pointing to a scratch file, no Git identity, the
+  answers from a file, and the stand-in claude:
+
+```
+Git has no identity yet: SE commits with it. Your name: Your email:
+Git identity saved: Test Person <person@example.invalid> (git config --global)
+SE 7.2.0 installed for claude
+```
+
+  The scratch gitconfig then held `name = Test Person` and `email = person@example.invalid`. A second install
+  asked nothing.

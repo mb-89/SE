@@ -42,6 +42,13 @@ var date = time.Date(2026, 12, 8, 19, 27, 20, 0, time.UTC)
 // The contract suite of C37, run against the fake always and against the real module when SE_REAL=1 (the real
 // suite pushes to a local bare repository, never to a service).
 func suite(t *testing.T, make func(t *testing.T) rig) {
+	t.Run("identity: the one git commits with", func(t *testing.T) { // C37 (CR-13 #846)
+		r := make(t)
+		name, email, err := r.g.Identity()
+		if err != nil || name != "SE Test" || email != "test@example.invalid" {
+			t.Fatalf("%q %q %v", name, email, err)
+		}
+	})
 	t.Run("commit with trailers, then log", func(t *testing.T) {
 		r := make(t)
 		r.write("ch6/contracts.py", "x = 1\n")
@@ -773,5 +780,44 @@ func builtGit(t *testing.T, err error) {
 	t.Helper()
 	if errors.Is(err, sio.ErrNotImplemented) {
 		t.Skipf("not implemented: %v", err)
+	}
+}
+
+// C37 (CR-13 #846): a Git with no identity answers none; SetIdentity saves name and email in Git's global settings,
+// and Identity reads them back. The fake starts with the identity of the real suite (SE Test).
+func TestFakeIdentity(t *testing.T) {
+	f := NewFake(files.NewFake(files.Rules{Owners: files.Default()}))
+	f.NoIdentity()
+	if n, e, err := f.Identity(); n != "" || e != "" || err != nil {
+		t.Fatalf("no identity: %q %q %v", n, e, err)
+	}
+	if err := f.SetIdentity("Ada Lovelace", "ada@example.com"); err != nil {
+		t.Fatal(err)
+	}
+	if n, e, _ := f.Identity(); n != "Ada Lovelace" || e != "ada@example.com" {
+		t.Fatalf("%q %q", n, e)
+	}
+	if f.Global["user.name"] != "Ada Lovelace" || f.Global["user.email"] != "ada@example.com" {
+		t.Fatalf("global settings: %v", f.Global)
+	}
+}
+
+// The real module writes the global settings of the GIT_CONFIG_GLOBAL file the test names: never this machine's.
+func TestRealIdentity(t *testing.T) {
+	if os.Getenv("SE_REAL") != "1" {
+		t.Skip("real module: set SE_REAL=1")
+	}
+	d := t.TempDir()
+	global := filepath.Join(d, "gitconfig")
+	r := Real{Dir: d, Env: []string{"HOME=" + d, "GIT_CONFIG_GLOBAL=" + global, "GIT_CONFIG_NOSYSTEM=1"}}
+	if err := r.SetIdentity("Ada Lovelace", "ada@example.com"); err != nil {
+		t.Fatal(err)
+	}
+	if n, e, err := r.Identity(); n != "Ada Lovelace" || e != "ada@example.com" || err != nil {
+		t.Fatalf("%q %q %v", n, e, err)
+	}
+	b, _ := os.ReadFile(global)
+	if !strings.Contains(string(b), "name = Ada Lovelace") || !strings.Contains(string(b), "email = ada@example.com") {
+		t.Fatalf("global settings: %s", b)
 	}
 }

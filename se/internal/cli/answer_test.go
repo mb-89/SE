@@ -45,3 +45,19 @@ func TestStub(t *testing.T) {
 		t.Fatalf("exit %d, stdout %q, stderr %q", code, out.String(), errb.String())
 	}
 }
+
+// CR-13 #846: two questions in a row each read their own line.
+func TestAskTwice(t *testing.T) {
+	var out strings.Builder
+	term := Term{In: strings.NewReader("Ada Lovelace\n ada@example.com \ny\n"), Out: &out}
+	if a, b, c := term.Ask("Name?"), term.Ask("Email?"), term.Confirm("Go on?"); a != "Ada Lovelace" ||
+		b != "ada@example.com" || !c {
+		t.Fatalf("%q %q %v", a, b, c)
+	}
+	if out.String() != "Name? Email? Go on? [y/N] " {
+		t.Fatalf("%q", out.String())
+	}
+	if (Term{Out: &out}).Ask("x") != "" {
+		t.Fatal("no answer is empty")
+	}
+}
