@@ -45,7 +45,8 @@
    }
   },
   "status": "ready",
-  "note": "The programs fake gives a taught program the stdin <terminal> for an interactive run (CR-13 #845). The exit code of the session is checked in the Go tests: the runner's fake harness always exits 0."
+  "note": "The programs fake gives a taught program the stdin <terminal> for an interactive run (CR-13 #845). The exit code of the session is checked in the Go tests: the runner's fake harness always exits 0.",
+  "wave": 3
  },
  {
   "id": "C21.u1c",
@@ -88,7 +89,8 @@
    ]
   },
   "status": "ready",
-  "note": "The git fake has an identity (SE Test), as a test machine has. A Git with none is played by the Go tests of internal/install (TestIdentityAsked, TestIdentityNotGiven): the runner has no setup step for it."
+  "note": "The git fake has an identity (SE Test), as a test machine has. A Git with none is played by the Go tests of internal/install (TestIdentityAsked, TestIdentityNotGiven): the runner has no setup step for it.",
+  "wave": 3
  },
  {
   "id": "C21.u14",
@@ -134,7 +136,8 @@
    }
   },
   "status": "ready",
-  "note": "In memory the case gives no system temp folder, so the scratch project is made in the case folder; its name has the fake clock's time. The real temp folder was checked by hand (ch8/progress/bare-host.md)."
+  "note": "In memory the case gives no system temp folder, so the scratch project is made in the case folder; its name has the fake clock's time. The real temp folder was checked by hand (ch8/progress/bare-host.md).",
+  "wave": 3
  },
  {
   "id": "C21.e4",
@@ -165,6 +168,7 @@
    "remedy": "install Claude Code or Copilot, then RUNME setup install",
    "unchanged": true
   },
-  "status": "ready"
+  "status": "ready",
+  "wave": 3
  }
 ]

@@ -12,7 +12,6 @@
    "F1.v",
    "IF1.v",
    "IF2.v",
-   "Q4.v",
    "Q12.v"
   ],
   "claims": [
@@ -23,7 +22,6 @@
    "F1.v: with only Git, every missing dependency is installed and a session with the agent starts (Linux, fake OS door)",
    "IF1.v: SE registers in Claude Code and starts its session",
    "IF2.v: a Linux machine with only its package manager and Git: every other dependency is installed from there",
-   "Q4.v: the README line (C21.u1) reaches a running session",
    "Q12.v: SE installs on Linux (the OS door plays Ubuntu)"
   ],
   "level": "system",

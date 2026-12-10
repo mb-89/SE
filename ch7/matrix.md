@@ -13,7 +13,7 @@ Tests: the ready and judged cases (only these count). Todo: the cases not writte
 | C7 | Test | element | E8 | - | C7.v, C7.vb, C7.vc | - |
 | C8 | Inspection | system | E1, E10, E2, E3, E4, E5, E6, E7, E8, E9 | C36, C37, C38, C39, C40, C44 | - | - |
 | C9 | Test, Inspection | contract | E10, E7 | - | C9.v | - |
-| F1 | Demonstration | system | E1, E2 | C21, C24, C44 | F40.vb, S1.r2, S1.r2b, UC1.f1, UC1.f1b, UC1.f1c | - |
+| F1 | Demonstration | system | E1, E2 | C21, C24, C44 | C21.u1b, C21.u1c, F40.vb, S1.r2, S1.r2b, UC1.f1, UC1.f1b, UC1.f1c | - |
 | F2 | Test | contract | E2 | C24 | S2.r1, S2.r1b, S3.r1 | - |
 | F3 | Test | contract | E1 | C21 | F3.vb, F3.vc, F3.vd, S1.r3, S1.r3b, S1.r3c, S1.r3d, S1.r3e, S1.r3f, S1.r3g | - |
 | F4 | Test | contract | E2 | C02 | S2.r2, S2.r2c, S2.r2d | - |
@@ -58,7 +58,7 @@ Tests: the ready and judged cases (only these count). Todo: the cases not writte
 | Q1 | Analysis | system | E2, E3, E4, E6, E7, E9 | - | - | - |
 | Q2 | Test | system | E1, E2, E3, E6, E7, E8 | - | Q2.v, Q2.vb, Q2.vc | - |
 | Q3 | Test | contract | E2, E6 | C13 | Q3.vb, S4.r1, S4.r1b, S4.r1c | - |
-| Q4 | Demonstration | system | E1 | C21 | Q4.vb, S1.r2 | - |
+| Q4 | Inspection | contract | E1 | C21 | - | - |
 | Q5 | Test | contract | E4, E6 | C43 | Q5.vb, S3.1.r4b, UC1.f1, UC1.f1b, UC1.f1c, UC2.f1, UC5.f1, UC8.f1, UC8.f1b | - |
 | Q6 | Test | system | gap: E1 Installer | - | Q6.v, Q6.vb | - |
 | Q7 | Inspection | contract | E1 | C22 | - | - |

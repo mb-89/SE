@@ -151,8 +151,8 @@ The earlier drift (F3.ve dropped) is gone since the merge.
   - Table case C21.u1c: with an identity, nothing is asked.
 - A table case for a Git with no identity cannot be written: the runner has no setup step for it, and the runner
   is not mine. The Go tests above use the same fakes.
-- C21 use 1 no longer names a ZIP route. The RUNME and RUNME.ps1 comments still say a copy may have no Git (a
-  download); the no-Git path stays.
+- C21 use 1 keeps the unpack wording: the no-Git path stays in the product; only the README drops it (the
+  integrator, 10 Dec).
 - By hand, real modules, a scratch home and `GIT_CONFIG_GLOBAL` pointing to a scratch file, no Git identity, the
   answers from a file, and the stand-in claude:
 
@@ -164,3 +164,13 @@ SE 7.2.0 installed for claude
 
   The scratch gitconfig then held `name = Test Person` and `email = person@example.invalid`. A second install
   asked nothing.
+
+## Q4.vb removed (CR-13 #847)
+
+- The person (10 Dec): the README is final, the person judges it, and the newcomer test goes.
+- Q4.vb is gone from `se/tests/cases/RQ.json` and from `ch8/items.json` (i9-suite). Q4's verification in
+  `ch7/board-export.json` is "Inspection by the person: the person reads the README and judges it".
+- S1.r2 keeps its run of the install line. It no longer serves Q4.v: the claims tool named Q4.v as no unit.
+- `ch7/claims.md`, `matrix.json`, `matrix.md` and `waves.md` are regenerated and committed. lint, claims, matrix
+  and `waves.py --check` report 0 errors, 0 gaps and 0 findings.
+- `book/ch3.md` and `book/ch7.md` still show the old method; `book/gen.py` makes them, and I did not run it.

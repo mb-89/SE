@@ -186,8 +186,8 @@
    "todo": []
   },
   "F1": {
-   "text": "When a person runs the install line from the README with only Git present, SE shall:\n1. install every missing dependency\n2. start a session with the person's agent",
-   "verification": "Demonstration on a clean Linux machine: a session starts; on Windows through F40",
+   "text": "When a person runs RUNME setup install on a machine that has only the system package manager (winget on Windows, apt on Linux), SE shall:\n1. install every missing dependency, Git included\n2. start a session with the person's agent, if one is installed",
+   "verification": "Demonstration on a clean Linux machine that has only apt: SE installs and a session starts; on Windows (only winget) through F40",
    "methods": [
     "Demonstration"
    ],
@@ -204,6 +204,8 @@
    "gaps": [],
    "needs_test": true,
    "tests": [
+    "C21.u1b",
+    "C21.u1c",
     "F40.vb",
     "S1.r2",
     "S1.r2b",
@@ -1289,11 +1291,11 @@
   },
   "Q4": {
    "text": "SE shall provide a person who has never used SE with the ability to reach a running session using only the README.",
-   "verification": "Demonstration with a newcomer",
+   "verification": "Inspection by the person: the person reads the README and judges it",
    "methods": [
-    "Demonstration"
+    "Inspection"
    ],
-   "level": "system",
+   "level": "contract",
    "elements": [
     "E1 Installer"
    ],
@@ -1301,11 +1303,8 @@
     "C21"
    ],
    "gaps": [],
-   "needs_test": true,
-   "tests": [
-    "Q4.vb",
-    "S1.r2"
-   ],
+   "needs_test": false,
+   "tests": [],
    "todo": []
   },
   "Q5": {
