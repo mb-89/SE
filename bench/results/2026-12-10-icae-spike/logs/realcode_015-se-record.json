@@ -1,0 +1,78 @@
+{
+  "agentic": {
+    "api_similarity": 0.1,
+    "critic_label": "claude-sonnet-5-5#shim",
+    "critic_status": "ok",
+    "design_quality": 0.5,
+    "repo": "realcode@015",
+    "semantic_similarity": 0.25
+  },
+  "cache_creation_tokens": 42670,
+  "cache_read_tokens": 542903,
+  "code_path": "/home/user/bench/ICAE-EVAL/results/f5644c660389450b81159e4cfff28800/realcode@015",
+  "container_id": "2a9e7fc28d2ff88a027f3c18ae33968b0e85f8c18f5a8c0ebd693abb45062780",
+  "cost_usd": 2.1013224,
+  "docker_tar": "/home/user/bench/ICAE-EVAL/docker_lang_official/python_3.11.tar",
+  "ended_by": "done",
+  "gen_seconds": 212.219444538,
+  "generation": "success",
+  "image": "realcode/015:env-807202de",
+  "input_tokens": 38,
+  "interaction": {
+    "budget_usage_rate": 81.2,
+    "constraint_coverage": 76,
+    "fallback_rate": 38.5,
+    "ok": true
+  },
+  "language": "Python",
+  "objective": {
+    "enhanced": {
+      "passed": 46,
+      "rate": 0.92,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "error=unknown operation torrent_count_matrix\n",
+        "case": "enh_feature10_torrent_count_matrix[0]",
+        "expected": "metric_count=3\nmetric[0].name=qbittorrent_torrents_count\nmetric[0].type=gauge\nmetric[0].value=1\nmetric[0].labels={\"category\":\"Movies\",\"server\":\"localhost:8080/qbt/\",\"status\":\"uploading\"}\nmetric[0].help=Number of torrents in status uploading under category Movies\nmetric[1].name=qbittorrent_torrents_c",
+        "kind": "mismatch"
+      },
+      "total": 50
+    },
+    "hidden": {
+      "passed": 20,
+      "rate": 1,
+      "total": 20
+    },
+    "image": "realcode/015:env-807202de",
+    "public_visible": {
+      "passed": 10,
+      "rate": 1,
+      "total": 10
+    },
+    "repo": "realcode@015"
+  },
+  "output_tokens": 13483,
+  "real_key": "esanchezm__prometheus-qbittorrent-exporter",
+  "structural": {
+    "class_similarity": 0.5,
+    "gen_language": "Python",
+    "language": "Python",
+    "method_similarity": 0.0714,
+    "notes": {
+      "matched_class_like": 2,
+      "matched_methods": 1,
+      "orig_class_like": 4,
+      "orig_methods": 14,
+      "used_in_scope": true
+    },
+    "orig_language": "Python",
+    "repo": "realcode@015",
+    "scale": {
+      "generated_src_files": 8,
+      "generated_src_loc": 343,
+      "loc_coverage_ratio": 0.4804,
+      "orig_src_files": 4,
+      "orig_src_loc": 714
+    }
+  }
+}

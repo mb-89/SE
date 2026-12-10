@@ -1,0 +1,1 @@
+{"Haiku-5.5": [{"api_type": "anthropic", "model_name": "claude-haiku-5-5", "base_url": "http://127.0.0.1:50100", "auth_token": "shim"}]}

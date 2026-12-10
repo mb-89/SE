@@ -1,0 +1,5 @@
+{
+  "_comment": "Pilot (se/bench/icae): the tested model runs through the adapter's claude -p, not this file. Oracle and critic reach the model through the adapter's shim on 127.0.0.1:50100.",
+  "Tested Model": {"Opus-5.5": {"ANTHROPIC_MODEL": "claude-opus-5-5", "ANTHROPIC_BASE_URL": "http://127.0.0.1:50100", "ANTHROPIC_AUTH_TOKEN": "shim"}},
+  "Critic Model": {"Sonnet-5.5": [{"ANTHROPIC_MODEL": "claude-sonnet-5-5", "ANTHROPIC_BASE_URL": "http://127.0.0.1:50100", "ANTHROPIC_AUTH_TOKEN": "shim"}]}
+}

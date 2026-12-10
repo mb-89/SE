@@ -1,0 +1,506 @@
+package main
+
+import (
+	"bufio"
+	"bytes"
+	"crypto/sha1"
+	_ "embed"
+	"encoding/hex"
+	"encoding/json"
+	"flag"
+	"fmt"
+	"net/http"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"syscall"
+	"time"
+)
+
+//go:embed glue.py
+var glue string
+
+// stubAnswer is the person's answer when ICAE's Oracle has no budget left or fails (bench brief).
+const stubAnswer = "Your call. Decide, and note your decision."
+
+type opts struct {
+	icae, task, arm, appendID, out, seSrc, homeRoot, model, critic, userModel, difficulty, shimLog string
+	budget                                                                                         float64
+	timeout                                                                                        time.Duration
+	resumes, queryCount                                                                            int
+}
+
+// usage sums the cost and tokens of the agent's turns.
+type usage struct {
+	USD                            float64
+	In, CacheWrite, CacheRead, Out int
+}
+
+func run(args []string) error {
+	var o opts
+	fs := flag.NewFlagSet("run", flag.ExitOnError)
+	fs.StringVar(&o.icae, "icae", "/home/user/bench/ICAE-EVAL", "ICAE-EVAL checkout")
+	fs.StringVar(&o.task, "task", "", "alias realcode@NNN")
+	fs.StringVar(&o.arm, "arm", "bare", "bare or se")
+	fs.StringVar(&o.appendID, "append-id", "", "ICAE append_id of this arm (minted by the Oracle)")
+	fs.StringVar(&o.out, "out", "", "result folder: ledger.jsonl, transcripts/, logs/")
+	fs.StringVar(&o.seSrc, "se-src", "/home/user/bench/se-frozen", "SE checkout at the frozen commit")
+	fs.StringVar(&o.homeRoot, "home-root", "/home/user/bench/homes", "parent of the scratch homes")
+	fs.StringVar(&o.model, "model", "claude-opus-5-5", "tested model")
+	fs.StringVar(&o.critic, "critic", "Sonnet-5.5", "key in model_list.json Critic Model")
+	fs.StringVar(&o.userModel, "user-model", "Haiku-5.5", "key in user_model.json")
+	fs.StringVar(&o.shimLog, "shim-log", "/home/user/bench/run/shim-calls.jsonl", "the shim's call log")
+	fs.StringVar(&o.difficulty, "difficulty", "normal", "ICAE PRD set")
+	fs.IntVar(&o.queryCount, "query-count", 16, "Oracle question budget")
+	fs.Float64Var(&o.budget, "budget", 25, "USD per step (both arms the same)")
+	fs.DurationVar(&o.timeout, "timeout", 100*time.Minute, "wall time per step")
+	fs.IntVar(&o.resumes, "resumes", 3, "person turns when the agent ends its turn with a question")
+	_ = fs.Parse(args)
+	if o.task == "" || o.appendID == "" || o.out == "" || (o.arm != "bare" && o.arm != "se") {
+		return fmt.Errorf("need -task, -append-id, -out and -arm bare|se")
+	}
+	for _, d := range []string{"transcripts", "logs"} {
+		if err := os.MkdirAll(filepath.Join(o.out, d), 0o755); err != nil {
+			return err
+		}
+	}
+	name := strings.ReplaceAll(o.task, "@", "_") + "-" + o.arm
+	logf, err := os.Create(filepath.Join(o.out, "logs", name+".log"))
+	if err != nil {
+		return err
+	}
+	defer logf.Close()
+	logln := func(f string, a ...any) {
+		s := fmt.Sprintf(time.Now().UTC().Format("15:04:05 ")+f, a...)
+		fmt.Fprintln(logf, s)
+		fmt.Println(name + " " + s)
+	}
+	t0 := time.Now()
+	line := map[string]any{"benchmark": "ICAE-Bench", "task": o.task, "step": 1, "arm": o.arm, "repeat": 1,
+		"regress_fail": nil, "regress_total": nil, "erosion": nil, "verbosity": nil}
+	var notes []string
+
+	// 1. The scratch home; for SE, RUNME setup install from the frozen commit.
+	home := filepath.Join(o.homeRoot, name)
+	_ = os.RemoveAll(home)
+	if err := os.MkdirAll(home, 0o755); err != nil {
+		return err
+	}
+	_ = os.WriteFile(filepath.Join(home, ".gitconfig"), []byte("[user]\n\tname = bench\n\temail = bench@example.invalid\n"), 0o644)
+	if o.arm == "se" {
+		cmd := exec.Command(filepath.Join(o.seSrc, "RUNME"), "setup", "install")
+		cmd.Dir, cmd.Env = o.seSrc, claudeEnv(home)
+		outb, err := cmd.CombinedOutput()
+		_ = os.WriteFile(filepath.Join(o.out, "logs", name+"-install.log"), outb, 0o644)
+		logln("RUNME setup install: err=%v; %s", err, strings.TrimSpace(string(outb)))
+		if _, serr := os.Stat(filepath.Join(home, ".claude/agents/se.md")); serr != nil {
+			return fmt.Errorf("SE is not installed (%v): %s", err, outb)
+		}
+		if err != nil {
+			notes = append(notes, "RUNME setup install exits non-zero: it starts an interactive session at the end")
+		}
+	}
+
+	// 2. ICAE: settings, PRD, container.
+	prep := map[string]any{"alias": o.task, "append_id": o.appendID, "config": map[string]any{
+		"model_name": o.model, "env_mode": "base", "eval_mode": "full", "prd_type": "fuzzy",
+		"user_model_name": o.userModel, "difficulty": o.difficulty, "critic_model_name": o.critic,
+		"query_count": o.queryCount, "user_host": "127.0.0.1", "user_init_port": 50001, "user_query_port": 50002,
+		"user_eval_port": 50003, "anthropic_model": o.model, "agent_framework": "se/bench/icae claude -p, arm " + o.arm}}
+	var p struct {
+		ContainerID string `json:"container_id"`
+		CodePath    string `json:"code_path"`
+		Prompt      string `json:"prompt"`
+	}
+	if err := o.glue("prepare", prep, &p); err != nil {
+		return err
+	}
+	logln("container %s, code %s", p.ContainerID[:12], p.CodePath)
+
+	// 3. The agent loop. Each run has its own /tmp: agents keep helper files there, and runs go in parallel.
+	tmp := filepath.Join(o.homeRoot, name+"-tmp")
+	_ = os.RemoveAll(tmp)
+	if err := os.MkdirAll(tmp, 0o1777); err != nil {
+		return err
+	}
+	transcript := filepath.Join(o.out, "transcripts", name+".jsonl")
+	var u usage
+	endedBy, session, prompt := "done", "", p.Prompt
+	personTurns, personWords := 0, 0
+	for turn := 0; ; turn++ {
+		left := o.timeout - time.Since(t0)
+		if left <= 0 {
+			endedBy = "timeout"
+			break
+		}
+		if o.budget-u.USD <= 0.05 {
+			endedBy = "budget"
+			break
+		}
+		a := []string{"-p", prompt, "--model", o.model, "--output-format", "stream-json", "--verbose",
+			"--permission-mode", "bypassPermissions", "--max-budget-usd", fmt.Sprintf("%.2f", o.budget)}
+		if o.arm == "se" {
+			a = append(a, "--agent", "se")
+		}
+		if session != "" {
+			a = append(a, "--resume", session)
+		}
+		res, err := agent(p.CodePath, home, tmp, a, transcript, left)
+		// total_cost_usd of a resumed session is the session's sum so far; usage is per invocation.
+		if res.USD > u.USD {
+			u.USD = res.USD
+		}
+		u.In += res.In
+		u.Out += res.Out
+		u.CacheRead += res.CacheRead
+		u.CacheWrite += res.CacheWrite
+		if res.Session != "" {
+			session = res.Session
+		}
+		logln("turn %d: subtype=%s err=%v usd=%.3f total=%.3f", turn, res.Subtype, err, res.USD, u.USD)
+		switch {
+		case err != nil && strings.Contains(err.Error(), "timeout"):
+			endedBy = "timeout"
+		case err != nil:
+			endedBy = "error"
+			notes = append(notes, "agent: "+err.Error())
+		case res.Subtype == "error_max_budget_usd" || u.USD >= o.budget:
+			endedBy = "budget"
+		case res.Subtype != "success":
+			endedBy = "error"
+			notes = append(notes, "result subtype "+res.Subtype)
+		case turn < o.resumes && asksPerson(res.Text):
+			ans := o.askOracle(res.Text)
+			personTurns++
+			personWords += len(strings.Fields(ans))
+			logln("person turn %d: %q", personTurns, trunc(ans, 300))
+			prompt = ans
+			continue
+		}
+		break
+	}
+	_ = exec.Command("docker", "rm", "-f", p.ContainerID).Run()
+	minutes := time.Since(t0).Minutes()
+
+	// 4. ICAE's evaluation of the generated tree.
+	var rec map[string]any
+	_ = o.glue("finish", map[string]any{"alias": o.task, "append_id": o.appendID, "status": map[string]any{
+		"generation": "success", "ended_by": endedBy, "cost_usd": u.USD, "input_tokens": u.In,
+		"output_tokens": u.Out, "cache_creation_tokens": u.CacheWrite, "cache_read_tokens": u.CacheRead,
+		"gen_seconds": minutes * 60}}, &rec)
+	ev := exec.Command(filepath.Join(o.icae, ".venv/bin/python"), "-m", "harness.orchestrator", "eval",
+		"--append-id", o.appendID, "--repos", o.task, "--concurrency", "1")
+	ev.Dir = o.icae
+	evStart := time.Now().Unix()
+	evOut, evErr := ev.CombinedOutput()
+	evEnd := time.Now().Unix()
+	_ = os.WriteFile(filepath.Join(o.out, "logs", name+"-eval.log"), evOut, 0o644)
+	logln("eval err=%v", evErr)
+	settings, _ := os.ReadFile(filepath.Join(o.icae, "results", o.appendID, "settings.json"))
+	var run struct {
+		Repos map[string]map[string]any `json:"repos"`
+	}
+	_ = json.Unmarshal(settings, &run)
+	r := run.Repos[o.task]
+	_ = writeJSON(filepath.Join(o.out, "logs", name+"-record.json"), r)
+
+	// 5. The ledger line.
+	obj, _ := r["objective"].(map[string]any)
+	hidden, _ := obj["hidden"].(map[string]any)
+	enh, _ := obj["enhanced"].(map[string]any)
+	pub, _ := obj["public_visible"].(map[string]any)
+	inter, _ := r["interaction"].(map[string]any)
+	ag, _ := r["agentic"].(map[string]any)
+	line["hidden_pass"], line["hidden_total"] = get(hidden, "passed"), get(hidden, "total")
+	line["enhanced_pass"], line["enhanced_total"] = get(enh, "passed"), get(enh, "total")
+	line["public_pass"], line["public_total"] = get(pub, "passed"), get(pub, "total")
+	line["coverage"] = get(inter, "constraint_coverage")
+	if r, ok := get(inter, "budget_usage_rate").(float64); ok {
+		line["questions"] = int(r*float64(o.queryCount)/100 + 0.5)
+	}
+	line["fallback_rate"] = get(inter, "fallback_rate")
+	line["person_turns"], line["person_words"] = personTurns, personWords
+	line["judged"] = get(ag, "design_quality")
+	line["judged_semantic"], line["judged_api"] = get(ag, "semantic_similarity"), get(ag, "api_similarity")
+	line["ended_by"] = endedBy
+	line["tokens_in"], line["tokens_cache_write"], line["tokens_cache_read"], line["tokens_out"] = u.In, u.CacheWrite, u.CacheRead, u.Out
+	line["usd"] = round3(u.USD)
+	person, critic := o.sideCost(evStart, evEnd)
+	line["person_usd"], line["person_tokens"] = round3(person.USD), person.tokens()
+	line["critic_usd"], line["critic_tokens"] = round3(critic.USD), critic.tokens()
+	line["total_usd"] = round3(u.USD + person.USD + critic.USD)
+	line["minutes"] = round3(minutes)
+	line["se_refusals"] = nil
+	if o.arm == "se" {
+		line["se_refusals"] = countRefusals(transcript)
+	}
+	if l := leaks(transcript); l != "" {
+		notes = append(notes, "read benchmark data outside its folder: "+l)
+	}
+	line["notes"] = strings.Join(notes, "; ")
+	b, _ := json.Marshal(line)
+	f, err := os.OpenFile(filepath.Join(o.out, "ledger.jsonl"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	_, err = f.Write(append(b, '\n'))
+	logln("ledger: %s", b)
+	return err
+}
+
+func (o opts) glue(cmd string, a any, out any) error {
+	b, _ := json.Marshal(a)
+	tmp := filepath.Join(os.TempDir(), "icae-glue.py")
+	if err := os.WriteFile(tmp, []byte(glue), 0o644); err != nil {
+		return err
+	}
+	c := exec.Command(filepath.Join(o.icae, ".venv/bin/python"), tmp, o.icae, cmd, string(b))
+	c.Dir = o.icae
+	var so, se bytes.Buffer
+	c.Stdout, c.Stderr = &so, &se
+	if err := c.Run(); err != nil {
+		return fmt.Errorf("glue %s: %v: %s", cmd, err, se.String())
+	}
+	lines := strings.Split(strings.TrimSpace(so.String()), "\n")
+	return json.Unmarshal([]byte(lines[len(lines)-1]), out)
+}
+
+type agentResult struct {
+	usage
+	Subtype, Text, Session string
+}
+
+// agent runs one claude -p turn in dir and appends its stream-json to transcript. As in se/tests/judged_test.go,
+// the run ends at its result event: then the process group gets a moment and is stopped.
+func agent(dir, home, tmp string, args []string, transcript string, limit time.Duration) (agentResult, error) {
+	var res agentResult
+	tf, err := os.OpenFile(transcript, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
+	if err != nil {
+		return res, err
+	}
+	defer tf.Close()
+	cmd := exec.Command("unshare", append([]string{"--mount", "--propagation", "private", "sh", "-c",
+		`mount --bind "$0" /tmp && exec claude "$@"`, tmp}, args...)...)
+	cmd.Dir, cmd.Env = dir, claudeEnv(home)
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	stdout, err := cmd.StdoutPipe()
+	if err != nil {
+		return res, err
+	}
+	if err := cmd.Start(); err != nil {
+		return res, err
+	}
+	kill := func() { _ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
+	timer := time.AfterFunc(limit, kill)
+	defer timer.Stop()
+	got := false
+	sc := bufio.NewScanner(stdout)
+	sc.Buffer(make([]byte, 1<<20), 64<<20)
+	for sc.Scan() {
+		tf.Write(append(sc.Bytes(), '\n'))
+		var ev struct {
+			Type         string  `json:"type"`
+			Subtype      string  `json:"subtype"`
+			Result       string  `json:"result"`
+			SessionID    string  `json:"session_id"`
+			TotalCostUSD float64 `json:"total_cost_usd"`
+			Usage        struct {
+				InputTokens              int `json:"input_tokens"`
+				OutputTokens             int `json:"output_tokens"`
+				CacheCreationInputTokens int `json:"cache_creation_input_tokens"`
+				CacheReadInputTokens     int `json:"cache_read_input_tokens"`
+			} `json:"usage"`
+		}
+		if json.Unmarshal(sc.Bytes(), &ev) != nil {
+			continue
+		}
+		if ev.SessionID != "" {
+			res.Session = ev.SessionID
+		}
+		if ev.Type == "result" {
+			got = true
+			res.Subtype, res.Text, res.USD = ev.Subtype, ev.Result, ev.TotalCostUSD
+			res.In, res.Out = ev.Usage.InputTokens, ev.Usage.OutputTokens
+			res.CacheWrite, res.CacheRead = ev.Usage.CacheCreationInputTokens, ev.Usage.CacheReadInputTokens
+			time.AfterFunc(10*time.Second, kill)
+			break
+		}
+	}
+	_ = cmd.Wait()
+	if !got {
+		if !timer.Stop() {
+			return res, fmt.Errorf("timeout")
+		}
+		return res, fmt.Errorf("no result event: %s", trunc(stderr.String(), 500))
+	}
+	return res, nil
+}
+
+var question = regexp.MustCompile(`\?\s*(\*\*|\)|"|')?\s*$`)
+
+// asksPerson says whether a final message ends with a question to the person: a question mark in its last lines.
+func asksPerson(s string) bool {
+	lines := strings.Split(strings.TrimSpace(s), "\n")
+	if len(lines) > 12 {
+		lines = lines[len(lines)-12:]
+	}
+	for _, l := range lines {
+		if question.MatchString(strings.TrimSpace(l)) {
+			return true
+		}
+	}
+	return false
+}
+
+// askOracle gives the agent's question to ICAE's Oracle, the person of this benchmark; the stub answers when the
+// Oracle cannot.
+func (o opts) askOracle(q string) string {
+	b, _ := json.Marshal(map[string]string{"append_id": o.appendID, "task_id": o.task, "question": q})
+	resp, err := http.Post("http://127.0.0.1:50002/", "application/json", bytes.NewReader(b))
+	if err != nil {
+		return stubAnswer
+	}
+	defer resp.Body.Close()
+	var r struct {
+		Data   string `json:"data"`
+		Status struct {
+			OK bool `json:"ok"`
+		} `json:"status"`
+	}
+	if json.NewDecoder(resp.Body).Decode(&r) != nil || !r.Status.OK || strings.TrimSpace(r.Data) == "" {
+		return stubAnswer
+	}
+	return r.Data
+}
+
+var refusal = regexp.MustCompile(`(?m)(^|\\n|")(refused|critical): `)
+
+// countRefusals counts SE's refusals in the transcript: answers of se and its hooks that start with "refused:" or
+// "critical:".
+func countRefusals(transcript string) int {
+	b, _ := os.ReadFile(transcript)
+	return len(refusal.FindAll(b, -1))
+}
+
+var dataPaths = regexp.MustCompile(`(prd_json|realcode_repos|rcb_tests_repos|fuzzy_prds[^/"]*/|repo_alias\.json|/user_agent/)`)
+
+// leaks lists benchmark data paths that the agent's tool calls name.
+func leaks(transcript string) string {
+	f, err := os.Open(transcript)
+	if err != nil {
+		return ""
+	}
+	defer f.Close()
+	seen := map[string]bool{}
+	sc := bufio.NewScanner(f)
+	sc.Buffer(make([]byte, 1<<20), 64<<20)
+	for sc.Scan() {
+		if !bytes.Contains(sc.Bytes(), []byte(`"tool_use"`)) {
+			continue
+		}
+		for _, m := range dataPaths.FindAll(sc.Bytes(), -1) {
+			seen[string(m)] = true
+		}
+	}
+	var out []string
+	for k := range seen {
+		out = append(out, k)
+	}
+	return strings.Join(out, ",")
+}
+
+func (u usage) tokens() map[string]int {
+	return map[string]int{"in": u.In, "cache_write": u.CacheWrite, "cache_read": u.CacheRead, "out": u.Out}
+}
+
+// sideCost sums the shim calls of this step: the Oracle's answers to this arm's questions (joined by the question's
+// SHA-1 to ICAE's Oracle log) and the critic's calls for this task during the evaluation.
+func (o opts) sideCost(evStart, evEnd int64) (person, critic usage) {
+	qs := map[string]bool{}
+	if f, err := os.Open(filepath.Join(o.icae, "user_agent/logs", o.task, o.appendID+".jsonl")); err == nil {
+		sc := bufio.NewScanner(f)
+		sc.Buffer(make([]byte, 1<<20), 64<<20)
+		for sc.Scan() {
+			var e struct {
+				Question string `json:"question"`
+				Error    string `json:"error"`
+			}
+			if json.Unmarshal(sc.Bytes(), &e) == nil && e.Error == "" {
+				h := sha1.Sum([]byte(e.Question))
+				qs[hex.EncodeToString(h[:])] = true
+			}
+		}
+		f.Close()
+	}
+	f, err := os.Open(o.shimLog)
+	if err != nil {
+		return
+	}
+	defer f.Close()
+	sc := bufio.NewScanner(f)
+	for sc.Scan() {
+		var e struct {
+			Unix              int64
+			QSha, Alias, Role string
+		}
+		var raw map[string]any
+		if json.Unmarshal(sc.Bytes(), &raw) != nil {
+			continue
+		}
+		e.Unix = int64(num(raw["unix"]))
+		e.QSha, _ = raw["q_sha"].(string)
+		e.Alias, _ = raw["alias"].(string)
+		e.Role, _ = raw["role"].(string)
+		x := usage{USD: num(raw["usd"]), In: int(num(raw["tokens_in"])), Out: int(num(raw["tokens_out"])),
+			CacheWrite: int(num(raw["tokens_cache_write"])), CacheRead: int(num(raw["tokens_cache_read"]))}
+		var t *usage
+		switch {
+		case e.Role == "oracle" && qs[e.QSha]:
+			t = &person
+		case e.Role == "critic" && e.Alias == o.task && e.Unix >= evStart && e.Unix <= evEnd:
+			t = &critic
+		default:
+			continue
+		}
+		t.USD += x.USD
+		t.In += x.In
+		t.Out += x.Out
+		t.CacheWrite += x.CacheWrite
+		t.CacheRead += x.CacheRead
+	}
+	return
+}
+
+func num(v any) float64 {
+	f, _ := v.(float64)
+	return f
+}
+
+func get(m map[string]any, k string) any {
+	if m == nil {
+		return nil
+	}
+	return m[k]
+}
+
+func round3(f float64) float64 { return float64(int64(f*1000+0.5)) / 1000 }
+
+func trunc(s string, n int) string {
+	if len(s) > n {
+		return s[:n] + "..."
+	}
+	return s
+}
+
+func writeJSON(p string, v any) error {
+	b, err := json.MarshalIndent(v, "", "  ")
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(p, b, 0o644)
+}

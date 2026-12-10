@@ -1,0 +1,92 @@
+{
+  "benchmark": "ICAE-Bench",
+  "benchmark_repo": "https://github.com/ALEX-nlp/ICAE-EVAL",
+  "benchmark_commit": "b33fe657bc813b0744def61d1fca9f5f3f9a1e9d",
+  "benchmark_license": "Apache 2.0 (README badge; the repository has no LICENSE file)",
+  "benchmark_data": {
+    "realcode_repos": "zenodo 21071802",
+    "rcb_tests_repos": "zenodo 21076652",
+    "icae_prd_bundle": "zenodo 21639512",
+    "images": [
+      "python:3.11",
+      "golang:1.22"
+    ]
+  },
+  "stage": "spike",
+  "se_commit": "7784d2c2a24bb14e7546f91351e6f79bf581726e",
+  "se_tag": "iteration-1 (named by the integrator; the tag was not visible on origin at run time)",
+  "se_version": "7.2.0 (RUNME setup install output)",
+  "se_install": "RUNME setup install, from a worktree at the frozen commit, into a fresh scratch HOME per task",
+  "claude_code_version": "2.1.341",
+  "adapter": "se/bench/icae (Go): claude -p headless for both arms, ICAE's harness for PRD, container, Oracle and evaluation",
+  "fuzzy_level": "L1 = ICAE's 'normal' fuzzy PRDs (fuzzy_prds/, about 230 words; the most fuzzy of ICAE's three sets). The repository does not name levels L1 to L3; this mapping is ours.",
+  "models": {
+    "tested": {
+      "model": "claude-opus-5-5",
+      "effort": "default",
+      "change": "ICAE default: Opus-4.8 / GLM-5.1 / GPT-5.5 via model_list.json; brief: claude-sonnet-5-5; integrator change of 10 Dec: claude-opus-5-5"
+    },
+    "oracle": {
+      "model": "claude-haiku-5-5",
+      "effort": "low",
+      "change": "ICAE default: DeepSeek-V3.2 (user_agent/user_model.json); set to claude-haiku-5-5 under the key Haiku-5.5"
+    },
+    "critic": {
+      "model": "claude-sonnet-5-5",
+      "effort": "default",
+      "change": "ICAE default: Deepseek-V4-Flash (model_list.json Critic Model); set to claude-sonnet-5-5 under the key Sonnet-5.5"
+    }
+  },
+  "transport": "Oracle and critic call a localhost Messages-API shim (se/bench/icae shim), which runs claude -p with no tools: direct API calls return 401 in this container. Earlier Oracle turns go into the prompt as a transcript; the critic's forced tool becomes --json-schema.",
+  "arms": {
+    "bare": "claude -p --model claude-opus-5-5 --permission-mode bypassPermissions; scratch HOME with only a Git identity; no CLAUDE.md, no plugins",
+    "se": "the same plus SE installed by RUNME setup install and --agent se"
+  },
+  "settings": {
+    "query_count": 16,
+    "difficulty": "normal",
+    "env_mode": "base",
+    "budget_usd_per_step": 40,
+    "timeout_minutes_per_step": 100,
+    "person_turns_max": 3,
+    "person_turn_rule": "When a turn ends with a question in its last 12 lines, the question goes to ICAE's Oracle (it counts against the 16 questions) and its answer resumes the session; with no Oracle answer, the stub 'Your call. Decide, and note your decision.'",
+    "private_tmp": "pilot only: each run has its own /tmp (mount namespace); in the spike both arms shared the host /tmp"
+  },
+  "price_table_usd_per_million": {
+    "source": "Anthropic list prices (claude-api skill table, cached 2026-11-03); cache write 5m = 1.25x input, 1h = 2x input. All USD in the ledger is Claude Code's total_cost_usd (costBasis 'list'). Check: spike SE turn 0 = 34 in, 12,920 out, 459,704 cache read, 40,981 cache write (1h) -> $0.678, as reported.",
+    "claude-opus-5-5": {
+      "input": 4.0,
+      "output": 20.0,
+      "cache_write_5m": 5.0,
+      "cache_write_1h": 8.0,
+      "cache_read": 0.2
+    },
+    "claude-sonnet-5-5": {
+      "input": 2.0,
+      "output": 10.0,
+      "cache_write_5m": 2.5,
+      "cache_write_1h": 4.0,
+      "cache_read": 0.1
+    },
+    "claude-haiku-5-5": {
+      "input": 0.1,
+      "output": 0.5,
+      "cache_write_5m": 0.125,
+      "cache_write_1h": 0.2,
+      "cache_read": "not in the table; prompts over 100K tokens cost $0.50 / $2.50"
+    }
+  },
+  "start": "2026-12-10T19:19:05Z",
+  "end": "2026-12-10T19:23:05Z",
+  "tasks": [
+    {
+      "task": "realcode@015",
+      "language": "Python",
+      "golden_loc": 714,
+      "golden_files": 4,
+      "bin": "small",
+      "lite_set": true,
+      "why": "Lite set, small Python task, 9 hidden and 10 enhanced cases; not reused in the pilot."
+    }
+  ]
+}
