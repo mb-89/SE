@@ -3356,7 +3356,7 @@
    "F27.v"
   ],
   "claims": [
-   "F27.v: a deliberately flaky test (different results on unchanged inputs) is an open error finding"
+   "F27.v: a test that fails in one run is an open error finding (tst-001); SE runs each test once and does not look for flaky tests (CR-13 #827)"
   ],
   "level": "system",
   "reqs": [
@@ -3379,25 +3379,16 @@
    },
    {
     "file": {
-     "path": "flaky/flaky_test.go",
-     "text": "package flaky\n\nimport (\n\t\"os\"\n\t\"testing\"\n)\n\n// TestFlaky fails every other run: it keeps a counter next to itself.\nfunc TestFlaky(t *testing.T) {\n\tb, _ := os.ReadFile(\"count\")\n\tos.WriteFile(\"count\", append(b, 'x'), 0o644)\n\tif len(b)%2 == 1 {\n\t\tt.Fatal(\"odd run\")\n\t}\n}\n"
+     "path": "fails/fails_test.go",
+     "text": "package fails\n\nimport \"testing\"\n\nfunc TestFails(t *testing.T) { t.Fatal(\"always\") }\n"
     }
    },
    {
-    "file": {
-     "path": ".gitignore",
-     "text": "flaky/count\n"
-    }
-   },
-   {
-    "commit": "a flaky test"
+    "commit": "a failing test"
    }
   ],
   "run": {
    "steps": [
-    {
-     "cmd": "se test --all"
-    },
     {
      "cmd": "se test --all"
     },
@@ -3412,11 +3403,11 @@
     "1 error"
    ],
    "files": {
-    ".se/findings.json": "TestFlaky"
+    ".se/findings.json": "TestFails failed"
    }
   },
   "status": "ready",
-  "note": "Needs the real go program. The counter is ignored by git, so the inputs do not change between the runs.",
+  "note": "Needs the real go program. A failed test is a failed test: one run, no flaky check (CR-13 #827).",
   "real_only": true,
   "wave": 3
  },

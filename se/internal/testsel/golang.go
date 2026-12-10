@@ -13,7 +13,6 @@ import (
 	"regexp"
 	"slices"
 	"strings"
-	"time"
 	"unicode"
 	"unicode/utf8"
 
@@ -209,8 +208,8 @@ func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
 			if res == "" {
 				res = "fail"
 			}
-			out.tests = append(out.tests, Result{ID: t.file + "::" + t.name, Result: strings.TrimPrefix(res, "flaky-"),
-				Flaky: res == "flaky-fail", Inputs: inputs[t.pkg], line: t.line})
+			out.tests = append(out.tests, Result{ID: t.file + "::" + t.name, Result: res, Inputs: inputs[t.pkg],
+				line: t.line})
 		}
 		for _, md := range modules {
 			if slices.ContainsFunc(group, func(g goPkg) bool {
@@ -251,9 +250,8 @@ func goReady(todo []goPkg, modules []checks.Module, dirs map[string]string) []go
 
 // goRun runs the tests with `go test -json` in the module folder m and gives the result of each ("<import
 // path>.<test>") and of each package. The suites of the I/O modules (ioSuites) reach git and the network; every
-// other test runs sealed (C9). Each test runs once. A work run (C6) runs once more each test that took under
-// quickTest, so a flaky test shows (F27: a pass and a fail). A test of quickTest or more runs once and is not
-// checked for flakiness in that run (CR-13 #825). In s.dry nothing runs: each test is "pending".
+// other test runs sealed (C9). Each test runs once: SE does not look for flaky tests, a failed test is a failed
+// test (CR-13 #827). In s.dry nothing runs: each test is "pending".
 func goRun(x sio.IO, s selection, m string, tests []goTest, ioSuites []string) (map[string]string, error) {
 	out := map[string]string{}
 	if s.dry {
@@ -295,52 +293,13 @@ func goRun(x sio.IO, s selection, m string, tests []goTest, ioSuites []string) (
 		if err != nil {
 			return nil, err
 		}
-		stdout := r.Stdout
-		if quick, qpkgs := goQuick(r.Stdout, part.tests); s.work && len(quick) > 0 {
-			args := []string{"test", "-json", "-count=1", "-run", runOnly(quick)}
-			again, err := part.run("go", inModule(m, append(args, qpkgs...)), "")
-			if err != nil {
-				return nil, err
-			}
-			stdout += again.Stdout
-		}
-		maps.Copy(out, goResults(stdout))
+		maps.Copy(out, goResults(r.Stdout))
 	}
 	return out, nil
 }
 
-// quickTest is the time under which a work run runs a test a second time (CR-13 #825).
-const quickTest = 10 * time.Second
-
 // runOnly is the -run pattern of go test for the tests named.
 func runOnly(names []string) string { return "^(" + strings.Join(names, "|") + ")$" }
-
-// goQuick gives the names of the tests of the `go test -json` output that passed or failed in under quickTest,
-// and their packages, each once, in the order of tests.
-func goQuick(stdout string, tests []goTest) (names, pkgs []string) {
-	quick := map[string]bool{}
-	for _, l := range strings.Split(stdout, "\n") {
-		var e struct {
-			Action, Package, Test string
-			Elapsed               float64
-		}
-		if json.Unmarshal([]byte(l), &e) == nil && (e.Action == "pass" || e.Action == "fail") && e.Test != "" &&
-			!strings.Contains(e.Test, "/") && time.Duration(e.Elapsed*float64(time.Second)) < quickTest {
-			quick[e.Package+"."+e.Test] = true
-		}
-	}
-	for _, t := range tests {
-		if quick[t.pkg+"."+t.name] {
-			if !slices.Contains(names, t.name) {
-				names = append(names, t.name)
-			}
-			if !slices.Contains(pkgs, t.pkg) {
-				pkgs = append(pkgs, t.pkg)
-			}
-		}
-	}
-	return names, pkgs
-}
 
 // goTestNames gives the test functions of a package's test files in the folder dir: `func TestXxx(t *testing.T)`.
 // A file with the line `se: suite-only` holds suite-only tests (C6).
@@ -414,8 +373,7 @@ func goInputs(x sio.IO, m string, plain map[string]goPackage, dirs map[string]st
 }
 
 // goResults reads `go test -json`, one event a line: the result of each top-level test ("<import path>.<test>")
-// and of each package ("<import path>"): pass, fail or skip; "flaky-fail" for a test that passed in one run and
-// failed in another. A line that is not an event is left out.
+// and of each package ("<import path>"): pass, fail or skip; a fail stays a fail. A line that is not an event is left out.
 func goResults(stdout string) map[string]string {
 	out := map[string]string{}
 	for _, l := range strings.Split(stdout, "\n") {
@@ -428,10 +386,7 @@ func goResults(stdout string) map[string]string {
 		if e.Test != "" {
 			id += "." + e.Test
 		}
-		switch was := out[id]; {
-		case was == "pass" && e.Action == "fail" || was == "fail" && e.Action == "pass" || was == "flaky-fail":
-			out[id] = "flaky-fail"
-		case was != "fail":
+		if out[id] != "fail" {
 			out[id] = e.Action
 		}
 	}

@@ -63,7 +63,7 @@ func TestGoSelect(t *testing.T) {
 		c.Advance(9 * time.Second)
 		return sio.Result{Exit: 1, Stdout: `{"Action":"run","Package":"m/b","Test":"TestB"}
 {"Action":"fail","Package":"m/b","Test":"TestB/sub"}
-{"Action":"pass","Package":"m/b","Test":"TestB","Elapsed":12}
+{"Action":"pass","Package":"m/b","Test":"TestB"}
 not an event
 {"Action":"fail","Package":"m/b"}
 `}
@@ -96,18 +96,13 @@ not an event
 }
 
 // C19 use 2: --all runs every test with no pass kept for its inputs; a test that fails is named and is the error
-// finding tst-001 (F27); a package that does not build fails its tests; a test under 10 s runs a second time, and
-// a pass and a fail in the two runs is flaky (CR-13 #825).
+// finding tst-001 (F27); a package that does not build fails its tests; each test runs once (CR-13 #827).
 func TestGoAll(t *testing.T) {
 	x, _, p, _ := goWorld(t)
-	p.Teach("go test -json -count=1 -run ^(TestA|TestA2|TestB)$ m/a m/b", sio.Result{Exit: 1, Stdout: `{"Action":"pass","Package":"m/a","Test":"TestA","Elapsed":0.01}
-{"Action":"fail","Package":"m/a","Test":"TestA2","Elapsed":0.01}
+	p.Teach("go test -json -count=1 -run ^(TestA|TestA2|TestB)$ m/a m/b", sio.Result{Exit: 1, Stdout: `{"Action":"pass","Package":"m/a","Test":"TestA"}
+{"Action":"fail","Package":"m/a","Test":"TestA2"}
 {"Action":"fail","Package":"m/a"}
 {"Action":"fail","Package":"m/b"}
-`})
-	p.Teach("go test -json -count=1 -run ^(TestA|TestA2)$ m/a", sio.Result{Stdout: `{"Action":"pass","Package":"m/a","Test":"TestA"}
-{"Action":"pass","Package":"m/a","Test":"TestA2"}
-{"Action":"pass","Package":"m/a"}
 `})
 	a := Test(x, []string{"--all"}, nil)
 	if a.Kind != cli.Done || !strings.HasPrefix(a.Result, "3 selected of 3 (all); 1 passed, 2 failed in 0 s\na/a_test.go::TestA: pass\n") {
@@ -117,11 +112,11 @@ func TestGoAll(t *testing.T) {
 		t.Fatalf("warnings %+v", a.Warnings)
 	}
 	b, _ := x.Files.Read(".se/findings.json")
-	if !strings.Contains(string(b), "TestA2 is flaky") || !strings.Contains(string(b), `"line": 7`) || !strings.Contains(string(b), "TestB failed") {
+	if !strings.Contains(string(b), "TestA2 failed") || !strings.Contains(string(b), `"line": 7`) || !strings.Contains(string(b), "TestB failed") {
 		t.Fatalf("findings %s", b)
 	}
-	p.Teach("go test -json -count=1 -run ^(TestA2|TestB)$ m/a m/b", sio.Result{Stdout: `{"Action":"pass","Package":"m/a","Test":"TestA2","Elapsed":10}
-{"Action":"pass","Package":"m/b","Test":"TestB","Elapsed":10}
+	p.Teach("go test -json -count=1 -run ^(TestA2|TestB)$ m/a m/b", sio.Result{Stdout: `{"Action":"pass","Package":"m/a","Test":"TestA2"}
+{"Action":"pass","Package":"m/b","Test":"TestB"}
 `})
 	if a := Test(x, []string{"--all"}, nil); !strings.HasPrefix(a.Result, "2 selected of 3 (all); 2 passed") {
 		t.Fatalf("again: %+v", a)
@@ -227,13 +222,13 @@ func TestProgress(t *testing.T) {
 	p.TeachProgram("go", func(args []string, _ string) sio.Result {
 		calls++
 		c.Advance(65 * time.Second)
-		return sio.Result{Stdout: `{"Action":"pass","Package":"m/a","Test":"TestA","Elapsed":65}` + "\n"}
+		return sio.Result{Stdout: `{"Action":"pass","Package":"m/a","Test":"TestA"}` + "\n"}
 	})
 	var progress strings.Builder
 	if a := Test(x, []string{"--all"}, &progress); a.Kind != cli.Done {
 		t.Fatalf("got %+v", a)
 	}
 	if got := progress.String(); got != "se: progress: go tests, 60 s\n" || calls != 1 {
-		t.Fatalf("progress %q, %d runs of go test (a test of 10 s or more runs once)", got, calls)
+		t.Fatalf("progress %q, %d runs of go test (each test runs once)", got, calls)
 	}
 }
