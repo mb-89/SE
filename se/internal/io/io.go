@@ -236,7 +236,14 @@ type Harness interface {
 	// Version gives the version of the harness that runs the chat, from the chat's transcript (at: the transcript a
 	// hook event named, or ""), or "" when the harness does not say (C25, CR-7 G6).
 	Version(chat, at string) string
+	// Path puts the folder dir first on the PATH of the agent's shell for the rest of the chat (Claude Code: an
+	// export line in the file its variable CLAUDE_ENV_FILE names, which a session-start hook gets). ErrNoEnvFile:
+	// the harness gives no such file under env.
+	Path(env map[string]string, dir string) error
 }
+
+// ErrNoEnvFile: the harness gives no file for the variables of the agent's shell (Harness.Path).
+var ErrNoEnvFile = errors.New("the harness gives no file for the variables of the agent's shell")
 
 // Clock (C40). Every wait and every timing of SE goes through it, so a test with the fake never waits.
 type Clock interface {
