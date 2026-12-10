@@ -106,7 +106,8 @@ setup put there.
 
 An agent run starts the real harness headless in the case folder: `claude -p <prompt> --max-turns N
 --output-format stream-json --verbose`. Its home is the case's scratch home. It may use only the tools in `allow`
-(`--allowedTools`); other tools need a permission it does not get. Its `PATH` is `se`, the stand-ins, `git`, `go`
+(`--allowedTools`); other tools need a permission it does not get. A step with `"model": "sonnet"` runs that model
+(`--model sonnet`, CR-13 #835); without it, the harness default. Its `PATH` is `se`, the stand-ins, `git`, `go`
 and the system's basic programs. Of the host's variables it gets only those that reach the model
 (`ANTHROPIC_API_KEY`, `CLAUDE_CODE_OAUTH_TOKEN`, `ANTHROPIC_BASE_URL`, the proxy and its certificates).
 

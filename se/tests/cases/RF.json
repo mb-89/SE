@@ -3468,7 +3468,7 @@
  {
   "id": "F27.vc",
   "source": "F27.v",
-  "text": "Test: change a file, check the finding, run the test, check it closes; a deliberately flaky test",
+  "text": "Test: change a file, check the finding, run the test, check it closes; a test that fails in one run is an error finding (CR-13 #827)",
   "serves": [
    "F27.v"
   ],
