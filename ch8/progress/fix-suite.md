@@ -1,4 +1,4 @@
-# fix-suite: the release suite's five failures (CR-13 #823 to #827, #830, #832 to #836)
+# fix-suite: the release suite's five failures (CR-13 #823 to #827, #830, #832 to #837, #839)
 
 ## Done
 - #823, #830: the real runner gives each `sh` setup step `SE_SOURCE`, the root of the source checkout under test
@@ -42,18 +42,29 @@
   - the `sh_test` step: the programs fake answers `sh -c "test -f <path>"` from the fake files (F22.vd).
   - the programs fake says when a call came through `Sealed` (`InSealed`); the git fake notes each repository
     `New` makes (`Made`), and the memory world shows its `.git/HEAD` (S2.r2d).
-- Moved to memory, each with its claim: C6.v, C9.v, F15.vc, F15.vd, F15.ve, F15.vh, F22.vd, F27.v, F27.vb, F27.vc,
-  F29.vc, F29.vd, F30.v, F30.vb, Q2.vc, Q15.v, S2.r2d. Q15.v: the 65 s test takes 65 s on the fake clock; it lost
-  `within` and `suite` and is now a work test. Q2.vc keeps `within 300`: in memory the runner times the wall clock
-  of the in-memory run, so it no longer measures a real push. No case was deleted.
+- Moved to memory, each with its claim: C6.v (with #840's two wants), C9.v, F15.vc, F15.vd, F15.ve, F15.vh, F22.vd,
+  F27.v, F27.vb, F27.vc, F29.vc, F29.vd, F30.v, F30.vb, Q15.v, S2.r2d. Q15.v: the 65 s test takes 65 s on the fake
+  clock; it lost `within` and `suite` and is now a work test. No case was deleted. The integrator's later message
+  said to delete S2.r2d and most Go cases; the earlier one (the person's words) said to move them. They run in
+  memory now, so nothing is lost; the integrator may still delete them.
+- The one check of the real `go`: the programs suite tests `TestRealGoJSON` (the real output has the form the fake
+  gives) and `TestRealGoAdapter` (`se test --all` on a tiny package reads a pass, a fail and a suite-only test from
+  the real `go`). Both pass with `SE_REAL=1`.
+- Q2.vc stays real: a measurement of the real system, like Q2.v and Q11.v. Their notes say so.
+- #837: three tiers. Work tests at every change and at gates; the release tier (`SE_SUITE=1`: the judged tests and
+  the agent runs); the overhaul tier (`SE_OVERHAUL=1`: the timed tests F10.v, Q2.v, Q2.vc, Q11.v). Go test
+  `TestTiers` (red first). The tally names both tiers; the runner README says so. Each tier runs with the work
+  tests.
+- #839: Q4.vb's criterion 1 is "the README's install lines".
 - F30.vb: its want held when SE does nothing (SE_WRONG never ran it before, it was real only). It now also wants
   the hook's report of the open test ("TestAdd has no pass since a change"). That is a change to a case want.
 
 ## Real-mode cases after #836
 - Agent runs (a real model): F8.vb, F19.v, F32.vb, Q2.vb, Q4.vb, S2.r1b, S2.r2c, S2.r4b, S3.1.r4c, S3.2.r1b,
   S3.2.r2, S3.r3, S3.r3b, S3.r3c, S3.r4b, S4.r1d, S5.r2, UC6.f1, UC6.v1, _smoke.agent.
-- `real_only`, a measurement of the real system: Q11.v (the wall time of SE's own suite, 96 s of 120 in the last
-  run) and Q2.v (the wall time of a real install on a clean machine). Q4.vb also keeps the key (an agent run).
+- `real_only`, a measurement of the real system (overhaul tier): Q11.v (the wall time of SE's own suite, 98 s of
+  120 in the last run), Q2.vc (a real push to dev with the real go, 6 s of 300) and Q2.v (the wall time of a real
+  install on a clean machine, not run here). Q4.vb also keeps the key (an agent run).
 
 ## Runs (real mode, SE_SUITE=1, last runs on commits 41b72793 to 173a213f)
 
@@ -66,6 +77,9 @@
 | S3.r3c | pass (6 runs: 5 pass) | The one fail was the cut transcript, before #832; 3 of 3 pass after it |
 | Q4.vb | fail, 2 of 3 (one Sonnet run, after #834) | See below |
 
+- Q4.vb, last run (sonnet, after #839's landing-page README): criteria 1 and 2 pass (the newcomer lists the two
+  install lines). Criterion 3 fails: the README never says how a session starts after the install, so the newcomer
+  cannot name a command for it. The README or criterion 3 needs one more change. One run, 0.04 USD.
 - Q4.vb, last run (sonnet, after #834): criteria 1 and 2 pass. Criterion 3 fails: the newcomer still says the
   README gives no repository URL and no branch, so it "could not obtain the clone". The prompt now says the newcomer
   has a clone, but the model ignored that. The rubric's criterion 3 or the prompt needs one more change (a CR row).
@@ -77,12 +91,12 @@
   `git clone` into an existing folder. The new README says "pull, then run the same line again", which fixes it.
 - An earlier S3.r3c run passed while its worker had Bash refused ("asyncAgent"), so kickoff did not run. Worker
   shell calls under the case's allow list are unreliable.
-- Work tests: `go test ./...` passes; `go test ./tests/` passes; `SE_MODE=real go test ./tests/`: 146 pass, 0 fail before #836; after the final #836, `go test ./tests/`: 173 pass, 0 fail; `SE_WRONG=1` passes; `SE_MODE=real go test ./tests/` runs no work case (every real case is in the release suite); `SE_REAL=1 go test ./internal/io/...` passes.
+- Work tests: `go test ./...` passes; `go test ./tests/` passes; `SE_MODE=real go test ./tests/`: 146 pass, 0 fail before #836; after the final #836 and #837, `go test ./tests/`: 173 pass, 0 fail; `SE_WRONG=1` passes; `SE_MODE=real go test ./tests/` runs no work case (every real case is in the release suite); `SE_REAL=1 go test ./internal/io/...` passes.
 
 ## Cost
-- Agent runs: 2.62 USD for 13 runs. First round: F32.vb 0.30, Q4.vb 0.04, S3.r3c 0.32, 0.19 and 0.51. Second round:
+- Agent runs: 2.70 USD for 15 runs. First round: F32.vb 0.30, Q4.vb 0.04, S3.r3c 0.32, 0.19 and 0.51. Second round:
   F32.vb 0.18, Q4.vb 0.04, S3.r3c 0.39. Repeat runs: S3.r3c 0.25 and 0.28, Q4.vb 0.04 and 0.04. Q4.vb on sonnet:
-  0.04. The grader calls are not counted.
+  0.04, 0.04 and 0.04. The grader calls are not counted.
 
 ## For the next worker
 - The SE agent may now start a prose review after any step that writes prose (F32 asks for it). That makes runs
