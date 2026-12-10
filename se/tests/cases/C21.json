@@ -1,0 +1,77 @@
+[
+ {
+  "id": "C21.u14",
+  "source": "C21 use 14",
+  "text": "RUNME showcase  ->  a scratch project under the system temp folder, made as se new makes one; its folder printed first; then the first harness found starts with the SE agent in that folder and the fixed first prompt",
+  "serves": [
+   "C21.u14"
+  ],
+  "claims": [
+   "C21.u14: the folder is printed first",
+   "C21.u14: the scratch project is an SE project, as se new makes it",
+   "C21.u14: the first harness found starts once, with the SE agent and the fixed first prompt"
+  ],
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E1",
+   "E2",
+   "E4"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "fake": "claude"
+   }
+  ],
+  "run": {
+   "cmd": "RUNME showcase"
+  },
+  "want": {
+   "exit": 0,
+   "stdout_starts": "showcase project: se-showcase-20261208-192720",
+   "files": {
+    "se-showcase-20261208-192720/se.toml": "format = \"settings/1\"",
+    ".fake/claude.log": "--agent se The project: a tool that renames photos by the date they were taken. What do we do next?"
+   },
+   "count": {
+    ".fake/claude.log": {
+     "--agent se": 1
+    }
+   }
+  },
+  "status": "ready",
+  "note": "In memory the case gives no system temp folder, so the scratch project is made in the case folder; its name has the fake clock's time. The real temp folder was checked by hand (ch8/progress/bare-host.md)."
+ },
+ {
+  "id": "C21.e4",
+  "source": "C21 error 4",
+  "text": "RUNME showcase with no harness found -> refused: \"the showcase needs an agent\"; remedy: \"install Claude Code or Copilot, then RUNME setup install\"",
+  "serves": [
+   "C21.e4"
+  ],
+  "claims": [
+   "C21.e4: with no agent installed the showcase refuses with the remedy, and makes no project"
+  ],
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E1",
+   "E4"
+  ],
+  "kind": "cli",
+  "setup": [],
+  "run": {
+   "cmd": "RUNME showcase"
+  },
+  "want": {
+   "exit": 2,
+   "stderr_contains": [
+    "refused: the showcase needs an agent"
+   ],
+   "remedy": "install Claude Code or Copilot, then RUNME setup install",
+   "unchanged": true
+  },
+  "status": "ready"
+ }
+]

@@ -289,6 +289,9 @@ type IO struct {
 	// Dir is the working folder of the call (absolute): the process's for a CLI call, the event's cwd for a hook.
 	// "" takes a relative path from the repository root.
 	Dir string
+	// Temp is the system temp folder (absolute); "" where the caller hands none (the showcase then makes its
+	// project in the working folder, C21 use 14).
+	Temp string
 	// At gives the modules of the repository that holds the folder dir (the working folder of a hook event, C39),
 	// rooted at its top folder; nil keeps these.
 	At func(dir string) IO
