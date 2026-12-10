@@ -82,7 +82,7 @@
   fails: the newcomer cannot tell whether RUNME runs from the clone it already has; the README shows only
   `se/RUNME` after its own clone line. One run, 0.04 USD.
 - Q4.vb, the run before (landing page without the start line): criterion 3 failed on "how to start a session".
-- Q4.vb, last run (sonnet, after #834): criteria 1 and 2 pass. Criterion 3 fails: the newcomer still says the
+- Q4.vb, an earlier run (sonnet, after #834): criteria 1 and 2 pass. Criterion 3 fails: the newcomer still says the
   README gives no repository URL and no branch, so it "could not obtain the clone". The prompt now says the newcomer
   has a clone, but the model ignored that. The rubric's criterion 3 or the prompt needs one more change (a CR row).
 - Q4.vb ran twice more with the default model and the #830 README before the "run once" message came: 1 of 3 both
