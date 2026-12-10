@@ -18,7 +18,9 @@ The question (the person, 10 Dec): a Git remote already stood in for an outside 
   6. The agent-session record.
   7. One fake instead of several in the tests.
 - The remote need not be files. Git starts a program named `git-remote-<scheme>` for a URL `<scheme>::<address>`, so SE itself can be the remote. I built two such remotes that keep everything in memory (section "A remote that is code"). The faithful one keeps real Git objects in memory and cost 18 ms a push.
-- Git is the wrong tool for the in-process hub of CR-15. A claim round trip costs about 26 ms against a local remote; a Go call costs nanoseconds. Git fits the traffic between processes, sessions and machines: low write rates, where history and offline work matter.
+- The hub of CR-15 is NATS, as in kern: an embedded NATS bus, one subject per name, one writer per subject. Git does not apply there (correction by the person, 10 Dec).
+- NATS also covers live coordination between sessions. Its key-value store keeps a revision per key, so a claim is a create with a revision check.
+- The split: NATS for what is live (messages, claims, heartbeats). Git for what belongs with the repository (versions, records, results, history).
 - The other hard dependencies offer the same kind of gift.
   - Claude Code plugins and marketplaces could replace most of the installer's harness part.
   - Lefthook remotes could distribute SE's hook configuration.
@@ -77,13 +79,14 @@ The limits the sources agree on:
 | 1 | Release source (C22): which SE versions exist, and fetch one | `releases.Real` knows only the release in the binary. A GitHub listing is not built. Q11.v and Q4.vb fail for want of a release branch. | SE's repository is the release source. `git ls-remote --tags` lists the versions; `git clone --branch vX` or `git fetch` plus `git checkout vX` installs or upgrades. Signed tags give trust. | No GitHub API and no new code path. It works with any Git host, a mirror, or a local bare repository. In tests, a bare repository with tags is the release source, so Q11.v and Q4.vb become testable. | The install line already clones, so almost none | Do |
 | 2 | Installer lockfile and repair (C21, `apm.lock`, "installed SE differs from its lockfile", `RUNME setup repair`) | SE hashes each installed file and compares the hashes with the lockfile | `~/.se` is a clone of a tag. `git status --porcelain` names a changed file; `git restore` and `git clean` repair it; `git describe` names the version. | Less code. The repair is exact. | The harness files in `~/.claude` are outside the clone. They keep their hashes, or move to a plugin (see "Other hard dependencies"). | Do, for the SE part |
 | 3 | Worker claims, status and landing (the board, `ch8/board8.py`, `ch8/build.py land`, `work.max_workers`, "one background run at a time", which is not built) | Throwaway Python in the book, files on disk, the integrator's hand | Claims are create-only pushes of `refs/se/claims/<item>` to a shared remote; a release is a delete with the lease. Status is `refs/se/status/<item>`. Landing is a push to the shared remote, whose `pre-receive` hook runs SE's checks, the "not rocket science" rule. | Races are decided by Git and not by SE. A worker in another cloud session or on another machine sees the same state. The history of claims is free. It is in Go plus Git, not Python. | Claims need a shared remote; for one machine, a local bare repository is enough. The hook runs where the remote lives. | Do in the next iteration; it is the first thing CR-15's flow needs |
+| 3b | (the same, live) | | Claims as NATS key-value entries, created with a revision check | No Git round trip; watchers see a claim at once | A claim leaves no trace in the repository | Choose NATS for live claims, Git when the claim should be in the history |
 | 4 | Test-result cache (E7: `.se/results/`, sha256 of the input files, "passed on the same inputs", the release suite reuses results, F15) | SE hashes the files itself, and the cache is local | The key is the tree ID of the inputs plus the tool versions (Jeff King's caveat). Results are notes under `refs/notes/se-results`, keyed by that tree. | Git computes the hashes. Results survive a rebase. A push shares them, so the release suite reuses a worker's runs from another machine. | Notes need their refspec. The key must name the tool versions, or a stale pass is reused. | Try: measure against today's hash code first |
 | 5 | Release and push records (`.se/releases/<v>.toml`; the push records under `.se` that made F15.v, F15.vb, F40.vd and F26.vc list `.se` as changed, CR-13 #804 and #821) | Files written into the work tree, then committed | The release report is the annotated tag's message. A push record is a note on the merge commit, or a trailer (as `SE-Push-Dev` already is). | No dirty tree and no `unchanged` exceptions in the cases. The record sits on the object it describes. | `se retro` and the release read notes and tags, not files: C41's table of stored formats changes. | Do, with a change request against C41 and C32 |
 | 6 | The agent-session record: step costs and the chat per commit (E9), the retro reading transcripts, which chat made which change | Transcripts are read from the harness folder; the op log is local | A note per commit with the chat ID, model, tokens and cost, linked by a trailer, as Git AI and Entire do. Transcripts stay out unless the person asks for them. | The retro works from the repository alone, on any machine. It is a known pattern. | Privacy: notes are pushed with the repository. Keep transcripts out by default; that is the person's choice. | Try |
 | 7 | Test fakes for outside parts (CR-3: a write to a remote is tested against a local bare repository) | A releases fake, a harness fake, and others | Everything shared (releases, claims, results, records) goes through the git module. A local bare repository is its far side in every test, as in C7. | Fewer fakes. The real Git runs in the work tests, cheaply. | None beyond the above | Follows from 1 to 6 |
 | 8 | Machine-local logs (`.se/op.log`, `step.log`, `findings.json`, `bench/`, `load-ledger`) | Local, ignored by Git, read by the retro on the same machine | If the retro must cover several machines: a `se-log` branch of append-only files, merged by union (git-annex). | A shared retro | A write per event is too many commits; batch them at the checkpoint. | Not now; only when a retro needs more than one machine |
 | 9 | Settings layers (default, `se.toml`, chat) | SE's own reader of three layers | `git config` layers with `--show-origin` | Little: `se.toml` is TOML and a contract, and the chat layer is not a Git scope | A second settings format | No |
-| 10 | The hub of CR-15: messages between modules in one process | Designed in CR-15 | Refs or notes as a bus | None: about 26 ms a message, and Git has no push notification | Latency, and polling | No. Only messages between sessions (the cloud workers' reports, the integrator's orders) could use a mailbox ref, if `send_message` is not there. |
+| 10 | The hub of CR-15: messages between modules in one process | Designed in CR-15 | Refs or notes as a bus | None: about 26 ms a message, and Git has no push notification | Latency, and polling | No: the hub is NATS (kern). Messages between sessions go over NATS too. |
 | 11 | Change suspects and trace (CR-13 #10: only Markdown front matter is read; F31 is not set up) | A front-matter reader | `git log --follow`, `git diff --name-only <base>`, and trailers that name the requirement a commit serves | A trace from the history, not only from the files | Trailers depend on discipline at every commit. SE writes the commits itself, so it can add them. | Try, small |
 
 ## Tested here (scratch folder, Git 2.43, a local bare repository as the shared remote)
@@ -136,7 +139,7 @@ What I found on the way:
 - The faithful hub serves one session at a time; a lock is enough for this load.
 
 What it opens for SE:
-1. The hub of CR-15 gets a door to the outside. Inside the process, modules call each other through the hub as designed. Outside, workers in other sessions or worktrees, the person and the agent reach SE through `se::` with `git push` and `git fetch`. Every agent already knows those commands.
+1. Not the hub: that is NATS. But some clients have only plain `git`: the person, an agent in a harness, a CI job. For them `se::` could be a door to SE that needs no NATS client. Maybe; it competes with `se <command>`.
    - A fetch reads a view: findings, the step state, the next step, computed when it is read.
    - A push is a request. SE answers each ref with ok or with its cause and remedy, the form C43 already uses.
 2. Tests get a real far side with no files. A Go test runs the in-memory store in its own process and points the real `git` at it. The contract suite of the git module (C37) runs against it unchanged.
@@ -148,6 +151,124 @@ Limits:
 - Across machines, the helper needs a network transport (SSH or HTTP) instead of a local socket. go-git has the pieces; this is not tested here.
 - The shell door's git block list must let the agent push to `se::`, and Claude Code's permission rules must allow it.
 - Two of the tests needed a workaround (push negotiation off, HEAD set to main in the hub). Both are small, but they show that Git's client has corners a home-made remote must meet.
+
+## Every Git tool, and a use for SE (10 Dec)
+Git 2.43 lists 167 entries (`git help -a`): commands, guides, GUIs, and bridges to other systems. Below are all commands that could serve SE, each with one use. Verdicts: **already** (SE uses it), **use**, **maybe**, **no**. Elements: E1 installer, E2 session and state, E3 guidance, E4 registry and CLI, E5 workers, E6 checks. Also E7 test selection, E8 push and release, E9 learning.
+
+The ten best, beyond what SE does today:
+1. `merge-tree --write-tree`: test a merge in memory, with no worktree. The landing and a claim's "will this merge?" check.
+2. `merge-file`: a three-way merge of one file. An upgrade keeps the person's edits to files SE wrote, such as the Vale style.
+3. The `reference-transaction` hook: Git reports every ref change, also from hand commands. The op log sees them without wrapping Git.
+4. `.git/info/exclude`: SE's local files are ignored without touching the person's `.gitignore`. That fits foreign projects (CR-9).
+5. `.gitattributes` with `check-attr`: SE's per-path marks (owner, generated, which checks) live in Git's own format.
+6. `notes` and `write-tree` with a temporary index: test results keyed by content (tested, section "Tested here").
+7. `range-diff`: the delta between two rounds of a worker's series. That is the "delta review" i7 needed.
+8. `bisect run`: finds the push that broke a test, for the retro's "missed by the impact check".
+9. `sparse-checkout` in a worker's worktree: the agent sees only its item's paths, which means less context and fewer stray edits.
+10. Signed tags with `verify-tag`: the installer trusts a release by its signature.
+
+### Everyday commands
+| Command | What it does | Use for SE | Verdict |
+|---|---|---|---|
+| `init`, `clone` | Make or copy a repository | `se new`; the install line clones SE | already |
+| `add`, `commit` | Stage and record | E2's checkpoint commits exactly the step's owned paths | already |
+| `status` | Changed and untracked files | E2's "files stay uncommitted" answer; use `--porcelain=v2 -z`, the stable machine form | already |
+| `restore` | Put a file back from a ref | E1 repairs the installation; a check's remedy restores a generated file | use |
+| `reset` | Move a branch | Drop a landing that a check refused | maybe |
+| `rm`, `mv` | Remove, rename with Git's knowledge | `se` renames a decision or doc with `git mv`, so `log --follow` and the trace keep the history | use |
+| `switch`, `checkout`, `branch` | Branches | Work branches, cleanup of leftover branches (F22) | already |
+| `merge` | Join histories | `se push dev` | already |
+| `rebase` | Replay commits | `--autosquash` tidies a worker's branch before landing. `--exec "se test"` tests each commit of a series. | use |
+| `cherry-pick` | Copy one commit | Carry a fix from dev to the release branch | maybe |
+| `revert` | Undo with a new commit | The remedy for a bad push to dev: undo without rewriting history | use |
+| `stash` | Park changes | `se push dev` with uncommitted changes | already |
+| `worktree` | More checkouts, one object store | One per worker and per background test run | already |
+| `tag` | Name a commit | Releases. Also gate states in the book (`gate8-r2`) instead of "the commit that holds this file". | already, extend |
+| `describe` | Name a commit by the nearest tag | `se version` answers "7.2.0-3-gabc123" for a build between releases | use |
+| `log`, `show`, `diff` | History, content, changes | Retro, impact check, release report | already |
+| `shortlog` | Commits per author | The retro counts per agent and per chat, together with `.mailmap` | maybe |
+| `range-diff` | Compare two versions of a series | The delta review of a reworked item: only what changed since the last review | use |
+| `grep` | Search, also at a ref with no checkout | A check reads the merged tree of a landing without a worktree | use |
+| `bisect run` | Find the commit where a test starts failing | The retro names the push that broke a test that the impact check missed | use |
+| `blame`, `annotate` | Which commit wrote each line | With the chat in a trailer or note, `se explain` answers "which step and chat wrote this line" | use |
+| `notes` | Data on an object | Test results by tree; session records per commit | use |
+| `archive` | A zip or tar of a tree | The Vale package and the release zip; `export-ignore` leaves tests out | use |
+| `bundle` | Refs and objects as one file | Move work between machines with no shared remote; persist the in-memory remote | use |
+| `fetch`, `pull`, `push`, `remote` | Exchange with remotes | Push to dev and release; refspecs for notes and claims | already |
+| `clean` | Remove untracked files | Installer repair; clearing a test worktree | use |
+| `sparse-checkout` | Check out part of a tree | A worker's worktree holds only its item's paths | use |
+| `submodule` | A repository inside one | Vendoring SE parts into a project. Submodules confuse people and agents alike. | no |
+| `config` | Settings in layers | SE writes its refspecs, merge drivers and `push.negotiate` through an include file it owns | use |
+| `maintenance`, `gc`, `repack`, `prune`, `pack-refs`, `commit-graph`, `multi-pack-index` | Housekeeping | `git maintenance register` for projects with many claims and notes | use |
+| `reflog` | Where each ref was before | Undo after an agent's hard reset; the retro spots forced moves | use |
+| `fsck` | Integrity check | A health check, such as a future `se doctor` | maybe |
+| `rerere` | Replay conflict resolutions | Workers who rebase the same conflict twice resolve it once | use |
+| `merge-tree --write-tree` | Merge in memory, report conflicts | Landing and claims: will the item merge cleanly, without a worktree? | use |
+| `verify-commit`, `verify-tag` | Check signatures | The installer trusts a release tag only with a valid signature | use |
+| `scalar` | Set up a big repository | For a person's very large repositories; SE's own are small | maybe |
+| `help`, `version`, `bugreport`, `diagnose` | Information | The OS door reads `git --version` today. `bugreport` output goes into an SE problem report. | already, maybe |
+| `replace`, `filter-branch` | Rewrite or graft history | History rewriting has no place in SE's flow; for a leaked secret, the person uses git-filter-repo | no |
+| `show-branch`, `whatchanged`, `mergetool`, `difftool`, `gitk`, `gui`, `citool` | Views and tools for people | Person-facing; SE does not drive them | no |
+| `instaweb`, `gitweb` | A web view of a repository | A local browser view of the book for the person | maybe |
+
+### Plumbing: building blocks for code
+| Command | What it does | Use for SE | Verdict |
+|---|---|---|---|
+| `hash-object` | The ID of content | Content keys instead of SE's own sha256 code | use |
+| `read-tree`, `write-tree` (with `GIT_INDEX_FILE`) | A tree from a temporary index | The tree ID of the work tree with uncommitted changes, as a test-result key (tested) | use |
+| `checkout-index --prefix` | Copy the index into a folder | A background test run tests a frozen copy, while the agent keeps editing | use |
+| `commit-tree`, `mktree`, `mktag` | Make objects with no checkout | Claims and records as commits; release tags built directly | use |
+| `update-ref` (`--stdin`) | Change refs, compare-and-swap, in transactions | A local lock: one background run at a time | use |
+| `symbolic-ref` | Where a symbolic ref points | Which branch is the default branch | already |
+| `for-each-ref`, `show-ref` | List refs with a format | The board's view: all claims and states in one call | use |
+| `ls-remote` | Refs of a remote, no clone | Which SE releases exist (tested) | use |
+| `rev-parse` | Resolve names and paths | `--show-toplevel` decides which repository a call belongs to (review-cr9 finding 2) | use |
+| `rev-list` | List and count commits | "12 pushes to dev since the last tag" in the release report | already |
+| `merge-base` | The common ancestor | The base of the impact check | already |
+| `name-rev` | A readable name for a commit | Answers say "main~3" instead of a hash | maybe |
+| `cherry`, `patch-id` | Is the same change already upstream? | Cleanup finds work that landed under another ID (F22) | already |
+| `cat-file --batch` | Read many objects through one process | Checks over a whole tree, fast: one process instead of hundreds of `git show` | use |
+| `ls-tree`, `ls-files` | Files of a tree or of the index | The owner check and the trace check over a tree | already |
+| `diff-tree`, `diff-index`, `diff-files` | Machine-readable diffs | The impact check's changed files, in a stable format | already |
+| `merge-file` | A three-way merge of one file | Upgrade: the old default, the new default and the person's version of a file SE wrote | use |
+| `check-ignore` | Is a path ignored? | The door uses Git's rules for "machine-local" instead of SE's own list | use |
+| `check-attr` | A path's attributes | Per-path marks in `.gitattributes`: owner, generated, which checks run | use |
+| `check-ref-format` | Is a name a valid ref? | Branch names SE makes from item titles | use |
+| `check-mailmap` | Map identities | One name per agent in the retro, whatever the commit's author line says | maybe |
+| `interpret-trailers` | Read and write trailers | `SE-Push-Dev`, `SE-Chat-Setting` today. `SE-Chat`, `SE-Step` and `Traces` would come next. | already, extend |
+| `stripspace` | Clean a message | Normalize commit messages an agent wrote | maybe |
+| `credential` (`-cache`, `-store`) | Git's secret helpers | SE asks Git for a host's token and keeps no secret of its own | use |
+| `fast-export`, `fast-import` | History as a text stream | The snapshot remote (tested); bulk import of a foreign project's history | use |
+| `daemon`, `http-backend`, `update-server-info` | Serve a repository | A read-only release mirror for an offline team | maybe |
+| `for-each-repo` | Run a command in each listed repository | `git maintenance` over all of the person's SE projects | maybe |
+| `hook run` | Run a configured hook | Lefthook does it today | no |
+| `update-index`, `index-pack`, `unpack-objects`, `pack-objects`, `prune-packed`, `verify-pack`, `show-index`, `unpack-file`, `merge-index`, `merge-one-file`, `fmt-merge-msg`, `fetch-pack`, `send-pack`, `column`, `var`, `get-tar-commit-id`, `pack-redundant`, `sh-setup`, `sh-i18n` | Git's internal parts | Other commands use them; SE has no use of its own. `update-index --skip-worktree` would hide changes from the person. | no |
+
+### Configuration features (no command of their own)
+| Feature | What it does | Use for SE | Verdict |
+|---|---|---|---|
+| `.gitattributes`: merge drivers | Merge a file type a custom way | `merge=union` for append-only logs. A driver `se merge-json` for findings and results, so two workers' records merge. | use |
+| `.gitattributes`: diff drivers (`textconv`) | Show a file type readably | Reviews see JSON and TOML diffs as text lines | maybe |
+| `.gitattributes`: filters (clean and smudge) | Change content on its way in and out | Strip machine-local values (paths, times) from generated files | maybe |
+| `.gitattributes`: `export-ignore`, `linguist-generated` | Leave out of archives; mark generated files | Release zips; generated files folded away in reviews | use |
+| `.git/info/exclude` | A local ignore list, not committed | SE's local files in a foreign project, where SE must not touch `.gitignore` (CR-9) | use |
+| Client hooks | `pre-commit`, `commit-msg`, `pre-push`, `post-checkout`, `post-merge` | The checks through Lefthook. `post-checkout` and `post-merge` refresh SE's caches. | already, extend |
+| The `reference-transaction` hook | Sees every ref change, atomically, also from hand commands | The op log records branch moves and hand pushes without a wrapper around Git | use |
+| Server hooks | `pre-receive`, `update`, `post-receive` on a remote | The landing gate on a shared remote (tested) | use |
+| `include.path`, `includeIf` | Config files that pull in others | One SE-owned config file in `.git/config`; the person's own config stays untouched | use |
+| `core.hooksPath` | Where hooks live | Point to SE's installed hooks, if Lefthook is ever dropped | maybe |
+| `trailer.<token>.*` | Trailer rules | A fixed form for SE's trailers | use |
+| Signing (SSH or GPG, `gpg.ssh.allowedSignersFile`) | Sign commits and tags | The person signs release tags with an SSH key; the installer verifies them | use |
+| `GIT_NAMESPACE` | Several logical repositories in one | One shared coordination remote for many projects | maybe |
+| Partial and shallow clone (`--filter=blob:none`, `--depth`) | Clone less | A fast install and upgrade; cheap worker clones of big repositories | use |
+| Alternates (`clone --reference`) | Share an object store | Worker clones that share objects, where a worktree does not fit | maybe |
+| `core.fsmonitor`, untracked cache | A fast `status` in big trees | Keeps the door's 0.2 s budget in large repositories | use, for big repositories |
+| `.mailmap` | Map author identities | One identity per agent in the retro and in `shortlog` | maybe |
+
+### Not for SE
+- Email workflow: `am`, `format-patch`, `send-email`, `imap-send`, `request-pull`, `mailinfo`, `mailsplit`. One exception, maybe: `format-patch` and `am` move a worker's commits as plain text. That works through any text channel, such as a message between cloud sessions with no shared remote.
+- Bridges to other systems: `svn`, `p4`, `cvsimport`, `cvsexportcommit`, `cvsserver`, `archimport`, `quiltimport`. SE works on Git repositories only.
+- `git lfs` is installed on this machine but is not part of Git: large files are not SE's concern.
 
 ## Other hard dependencies
 SE installs `git`, `vale` and `lefthook` (`se/internal/install/install.go:39`). It needs a harness (Claude Code; Copilot is paused), `sh` (for the RAID register's checks) and the OS package manager (apt or winget). It calls `git-cliff`, but never installs it.
@@ -171,7 +292,7 @@ SE installs `git`, `vale` and `lefthook` (`se/internal/install/install.go:39`). 
 - Design: CR-15's rule holds. Only the git I/O module touches Git, and everything above stays testable with the fake.
 
 ## Proposal
-0. A spike early in the next iteration: `se` as its own remote (`git-remote-se`, the faithful form). It carries the claims of item 3 and one computed view, the findings. CR-15's outside door is decided after it.
+0. A spike early in the next iteration: `se` as its own remote (`git-remote-se`, the faithful form). Its use: the far side of the git module in tests, and the mock of an outside service. The hub stays NATS.
 1. A change request for the next iteration, with items 1, 2, 3 and 5 of the table, plus dropping git-cliff and adopting the Vale package.
 2. A spike on the Claude Code plugin form of SE's harness part before chapter 6 of the next iteration designs E1 again.
 3. Measure item 4 (results by tree) against today's hash code before deciding.
