@@ -4,15 +4,17 @@ SE teaches a coding agent systematic engineering. It gives the agent a method, t
 
 ## Install and start
 
-You need Linux, Git, and Claude Code or the Copilot CLI with a signed-in account. Get SE with Git: clone its repository, from the branch you want. A release branch holds the releases.
+You need Linux and Git. To work with an agent, you also need Claude Code or the Copilot CLI with a signed-in account; without one, SE installs for use by hand.
 
-Then open a terminal in the folder of your project and run `RUNME setup install` from your SE clone:
+1. Get SE with Git: clone its repository, from the branch you want. A release branch holds the releases.
+2. A branch without a build (every branch but a release) also needs Go 1.24 or newer: see https://go.dev/doc/install. RUNME builds SE with it.
+3. Open a terminal in the folder of your project and run RUNME from your SE clone:
 
 ```sh
 <your SE clone>/RUNME setup install
 ```
 
-RUNME installs each component that is missing. Then it starts a session with the SE agent in the current folder. The agent says that it is an SE agent, shows where this documentation is, and asks what to do next. A branch without a build needs Go: RUNME builds SE first.
+RUNME installs each component that is missing and registers SE in each agent it finds. Then it starts a session with the SE agent in the current folder. The agent says that it is an SE agent, shows where this documentation is, and asks what to do next.
 
 To update SE later, pull the new state of your clone and run the same line again.
 
