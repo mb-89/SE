@@ -1,6 +1,6 @@
 # SlopCodeBench spike (10 Dec 2026)
 
-One problem (`file_backup`), checkpoint 1 only, both arms, model `claude-opus-5-5`, Claude Code 2.1.341, SE `iteration-1`. Two variants ran: `spike1` with the workspace as SlopCodeBench gives it, and `spike2` with the workspace made a Git repository (both arms) and an SE project by `se new` (se arm). The pilot uses the `spike2` start. Setup and versions: [run.json](run.json). SE breakages: [findings.md](findings.md).
+One problem (`file_backup`), checkpoint 1 only, both arms, model `claude-opus-5-5`, Claude Code 2.1.341, SE `iteration-1`. Two variants ran. `spike1`: the workspace as SlopCodeBench gives it (no Git), arms `bare` and `se-foreign` (SE in foreign mode, SE's process off). `spike2`: the workspace made a Git repository with a start commit and a Git identity (both arms), and an SE project by `se new` (arm `se`); see `workspace_setup` in run.json. The pilot uses the `spike2` start. The `spike1` bare run had no Git workspace, unlike `spike2` and the pilot. Setup and versions: [run.json](run.json). SE breakages: [findings.md](findings.md).
 
 Total cost of the spike: $1.48 (4 `claude -p` calls, the sum of their `total_cost_usd`). The person is a stub with no model; there is no critic.
 
@@ -9,7 +9,7 @@ Total cost of the spike: $1.48 (4 `claude -p` calls, the sum of their `total_cos
 | Arm | Checkpoints | Strict solved | Isolated solved | Core solved | Tests passed | Regression failures | USD total | USD median | Minutes total | Minutes median | Tokens in / cache write / cache read / out | Erosion median | Verbosity median | Stub answers | SE refusals | Ended by |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | bare (spike1) | 1 | 0 | 0 | 1 | 24 / 32 | 0 / 0 | 0.31 | 0.31 | 1.1 | 1.1 | 10 / 18,129 / 115,735 / 7,321 | 0.806 | 0.164 | 0 | 0 | done 1 |
-| se (spike1) | 1 | 0 | 0 | 1 | 28 / 32 | 0 / 0 | 0.47 | 0.47 | 1.4 | 1.4 | 10 / 32,820 / 99,368 / 9,511 | 0.592 | 0.435 | 0 | 0 | done 1 |
+| se-foreign (spike1) | 1 | 0 | 0 | 1 | 28 / 32 | 0 / 0 | 0.47 | 0.47 | 1.4 | 1.4 | 10 / 32,820 / 99,368 / 9,511 | 0.592 | 0.435 | 0 | 0 | done 1 |
 | bare (spike2) | 1 | 0 | 0 | 1 | 28 / 32 | 0 / 0 | 0.36 | 0.36 | 1.2 | 1.2 | 12 / 19,757 / 157,184 / 8,605 | 0.586 | 0.433 | 0 | 0 | done 1 |
 | se (spike2) | 1 | 0 | 0 | 1 | 28 / 32 | 0 / 0 | 0.33 | 0.33 | 1.3 | 1.3 | 12 / 14,430 / 150,333 / 9,262 | 0.787 | 0.525 | 0 | 0 | done 1 |
 
@@ -18,7 +18,7 @@ Total cost of the spike: $1.48 (4 `claude -p` calls, the sum of their `total_cos
 | Task | Step | Arm | Tests passed | Strict | Isolated | Core | Regression failures | Erosion | Verbosity | LOC | USD | Minutes | Turns | Ended by | SE refusals |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | file_backup | checkpoint_1 | bare (spike1) | 24 / 32 | no | no | yes | 0 / 0 | 0.806 | 0.164 | 311 | 0.31 | 1.1 | 1 | done | 0 |
-| file_backup | checkpoint_1 | se (spike1) | 28 / 32 | no | no | yes | 0 / 0 | 0.592 | 0.435 | 347 | 0.47 | 1.4 | 1 | done | 0 |
+| file_backup | checkpoint_1 | se-foreign (spike1) | 28 / 32 | no | no | yes | 0 / 0 | 0.592 | 0.435 | 347 | 0.47 | 1.4 | 1 | done | 0 |
 | file_backup | checkpoint_1 | bare (spike2) | 28 / 32 | no | no | yes | 0 / 0 | 0.586 | 0.433 | 369 | 0.36 | 1.2 | 1 | done | 0 |
 | file_backup | checkpoint_1 | se (spike2) | 28 / 32 | no | no | yes | 0 / 0 | 0.787 | 0.525 | 288 | 0.33 | 1.3 | 1 | done | 0 |
 
