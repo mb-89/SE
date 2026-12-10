@@ -16,7 +16,7 @@ Data: [se/tests/cases](https://github.com/mb-89/SE/tree/concept-research/se/test
 | [C18.json](https://github.com/mb-89/SE/blob/concept-research/se/tests/cases/C18.json) | 1 | ready 1 |
 | [C32.json](https://github.com/mb-89/SE/blob/concept-research/se/tests/cases/C32.json) | 1 | ready 1 |
 | [RC.json](https://github.com/mb-89/SE/blob/concept-research/se/tests/cases/RC.json) | 5 | ready 5 |
-| [RF.json](https://github.com/mb-89/SE/blob/concept-research/se/tests/cases/RF.json) | 80 | judged 2, ready 78 |
+| [RF.json](https://github.com/mb-89/SE/blob/concept-research/se/tests/cases/RF.json) | 79 | judged 2, ready 77 |
 | [RQ.json](https://github.com/mb-89/SE/blob/concept-research/se/tests/cases/RQ.json) | 17 | judged 1, ready 16 |
 | [S1.json](https://github.com/mb-89/SE/blob/concept-research/se/tests/cases/S1.json) | 12 | ready 12 |
 | [S2.json](https://github.com/mb-89/SE/blob/concept-research/se/tests/cases/S2.json) | 15 | judged 1, ready 14 |
@@ -67,7 +67,6 @@ Data: [se/tests/cases](https://github.com/mb-89/SE/tree/concept-research/se/test
 | F3.vb | Test: a second run prints no install lines; an upgrade waits for confirmation; a downgrade warns first | ready | 3 | F3 |
 | F3.vc | Test: a second run prints no install lines; an upgrade waits for confirmation; a downgrade warns first | ready | 3 | F3 |
 | F3.vd | Test: a second run prints no install lines; an upgrade waits for confirmation; a downgrade warns first | ready | 3 | F3 |
-| F3.ve | Test: a second run prints no install lines; an upgrade waits for confirmation; a downgrade warns first | ready | 3 | F3 |
 | F5.vb | Test: a session killed after a step loses nothing on this machine; a new machine gets the state of the last gate | ready | 3 | F5 |
 | F5.vc | Test: a session killed after a step loses nothing on this machine; a new machine gets the state of the last gate | ready | 3 | F5 |
 | F5.vd | Test: a session killed after a step loses nothing on this machine; a new machine gets the state of the last gate | ready | 3 | F5 |
@@ -83,7 +82,6 @@ Data: [se/tests/cases](https://github.com/mb-89/SE/tree/concept-research/se/test
 | F10.vc | Test with a known breach, timed; inspection: the monitors add no turns; test: a changed installed file gives a critical finding, reported first at the next session start, and the repair closes it | ready | 3 | F10 |
 | F10.vd | Test with a known breach, timed; inspection: the monitors add no turns; test: a changed installed file gives a critical finding, reported first at the next session start, and the repair closes it | ready | 3 | F10 |
 | F10.ve | Test with a known breach, timed; inspection: the monitors add no turns; test: a changed installed file gives a critical finding, reported first at the next session start, and the repair closes it | ready | 3 | F10 |
-| F10.vf | Test with a known breach, timed; inspection: the monitors add no turns; test: a changed installed file gives a critical finding, reported first at the next session start, and the repair closes it | ready | 3 | F10 |
 | F10.vg | Test with a known breach, timed; inspection: the monitors add no turns; test: a changed installed file gives a critical finding, reported first at the next session start, and the repair closes it | ready | 3 | F10 |
 | F10.vh | Test with a known breach, timed; inspection: the monitors add no turns; test: a changed installed file gives a critical finding, reported first at the next session start, and the repair closes it | ready | 3 | F10 |
 | F11.vb | Test per scope: the change applies; it holds after a resume in the same chat and is gone in a new chat; the record exists | ready | 3 | F11 |
@@ -104,13 +102,14 @@ Data: [se/tests/cases](https://github.com/mb-89/SE/tree/concept-research/se/test
 | F22.vc | Test | ready | 3 | F22 |
 | F22.vd | Test | ready | 3 | F22 |
 | F22.ve | Test | ready | 3 | F22 |
+| F22.vf | Test | ready | 3 | F22 |
 | F25.vb | Demonstration | ready | 3 | F25 |
 | F26.vb | Test: an error blocks the push; a warning does not | ready | 3 | F26 |
 | F26.vc | Test: an error blocks the push; a warning does not | ready | 3 | F26 |
 | F26.vd | Test: an error blocks the push; a warning does not | ready | 3 | F26 |
 | F27.v | Test: change a file, check the finding, run the test, check it closes; a deliberately flaky test | ready | 3 | F27 |
 | F27.vb | Test: change a file, check the finding, run the test, check it closes; a deliberately flaky test | ready | 3 | F27 |
-| F27.vc | Test: change a file, check the finding, run the test, check it closes; a deliberately flaky test | ready | 3 | F27 |
+| F27.vc | Test: change a file, check the finding, run the test, check it closes; a test that fails in one run is an error finding (CR-13 #827) | ready | 3 | F27 |
 | F28.vb | Test both settings with a recorded manual step | ready | 3 | F28 |
 | F28.vc | Test both settings with a recorded manual step | ready | 3 | F28 |
 | F28.vd | Test both settings with a recorded manual step | ready | 3 | F28 |
