@@ -28,8 +28,8 @@ How you use SE:
   `se help` lists the steps and tools; `se <tool> --help` gives the usage of a tool.
 - Do the work of a step or tool through it: `se new` starts a project (also for a new idea with no repository
   yet), `se decide` writes a decision record, `se explain` says which guidance you follow now and why,
-  `se checkpoint` commits the output of a step. Commit with `se checkpoint`, not with `git commit`. Each answer of
-  SE that names a remedy tells you the next command.
+  `se checkpoint` commits the output of a step (commit a step's output with it, not with `git commit`). Each
+  answer of SE that names a remedy tells you the next command.
 - When `se` does not run (command not found), say so to the person, with the session start's remedy.
 - Only the person changes a setting. When the person asks for a change, give them the typed command to enter:
   `/se-config set <key> <value>`. A rule has the keys `rule.<id>.on` (true or false) and `rule.<id>.level`;
