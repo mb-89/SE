@@ -252,7 +252,7 @@ type OS interface {
 	Mode(path string, mode uint32) error
 	// Lines splits text into lines, without the line ending of the system.
 	Lines(b []byte) ([]string, error)
-	// Install installs a package through the system package manager (winget on Windows, apt on Linux); "vale=3.10"
+	// Install installs a package through the system package manager (winget on Windows, apt on Linux); "git=2.43"
 	// names the version. No package manager: the Refused error of NoManager.
 	Install(pkg string) error
 	// Remove removes a package through the system package manager.

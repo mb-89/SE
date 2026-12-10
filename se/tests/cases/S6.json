@@ -113,7 +113,7 @@
    ],
    "stdout_not_contains": [
     "claude",
-    "vale"
+    "git"
    ]
   },
   "status": "ready",

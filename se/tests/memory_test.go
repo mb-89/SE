@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"se/internal/app"
-	"se/internal/checks"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
@@ -53,9 +52,6 @@ func newMemory(t *testing.T) *memory {
 	m.git.Clock = m.clock
 	m.setOS(osdoor.NewFake("linux"))
 	m.releases = releases.NewFake(nil, nil)
-	// Vale is on the fake machine and finds nothing, unless the case teaches it a line or marks it missing: a
-	// case that needs Vale's alerts or its absence says so (lines and missing win over this program).
-	m.progs.TeachProgram("vale", func([]string, string) sio.Result { return sio.Result{Stdout: "{}"} })
 	return m
 }
 
@@ -91,9 +87,6 @@ func (m *memory) setup(c *Case, step string, v any) error {
 		}
 		if step == "se_project" {
 			if err := m.files.Seed("se.toml", []byte("format = \"settings/1\"\n")); err != nil {
-				return err
-			}
-			if _, err := checks.Start(m.files); err != nil { // the .vale.ini se new writes (CR-8 H2)
 				return err
 			}
 			_, err := m.git.CommitAll("se project", false)

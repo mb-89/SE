@@ -46,7 +46,7 @@ func commands() map[string]command {
 		"retro":       retro,
 		"step":        func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.StepCmd(x, args) },
 		"findings":    func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Findings(x, args) },
-		"new":         func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.New(x, args, checks.Start) },
+		"new":         func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.New(x, args) },
 		"state":       func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.State(x, args, checks.Critical(x)) },
 		"check":       func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Check(x, args) },
 		"checkpoint":  func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.Checkpoint(x, args) },
@@ -71,8 +71,9 @@ func benchUses() []learn.Use {
 			return err
 		}},
 		{Name: "checkpoint", Limit: 1, Run: learn.BenchCommit},
-		{Name: "Vale", Limit: 1, Run: func(x sio.IO) error {
-			_, err := checks.Vale(x, learn.BenchSample)
+		{Name: "prose", Limit: 1, Run: func(x sio.IO) error { // the prose rules on a changed file (CR-13 #829)
+			b, err := x.Files.Read(learn.BenchSample)
+			checks.Prose(b)
 			return err
 		}},
 		{Name: "trace", Limit: 2}, // the bench has no run of the trace check yet
