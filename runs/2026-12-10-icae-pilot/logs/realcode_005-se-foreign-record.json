@@ -1,0 +1,78 @@
+{
+  "agentic": {
+    "api_similarity": 0.2,
+    "critic_label": "claude-sonnet-5-5#shim",
+    "critic_status": "ok",
+    "design_quality": 0.55,
+    "repo": "realcode@005",
+    "semantic_similarity": 0.35
+  },
+  "cache_creation_tokens": 25017,
+  "cache_read_tokens": 353625,
+  "code_path": "/home/user/bench/ICAE-EVAL/results/f03d45a845354285b5d6011e01aee9bd/realcode@005",
+  "container_id": "9cdc540e19d651ede1717e925c0d7b09fb1c8ecbc7378a7595e0eb03c48f2dd0",
+  "cost_usd": 0.49787299999999995,
+  "docker_tar": "/home/user/bench/ICAE-EVAL/docker_lang_official/python_3.11.tar",
+  "ended_by": "done",
+  "gen_seconds": 224.89911296,
+  "generation": "success",
+  "image": "realcode/005:env-807202de",
+  "input_tokens": 28,
+  "interaction": {
+    "budget_usage_rate": 100,
+    "constraint_coverage": 55.6,
+    "fallback_rate": 56.2,
+    "ok": true
+  },
+  "language": "Python",
+  "objective": {
+    "enhanced": {
+      "passed": 28,
+      "rate": 0.7179,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "total=0.00\ncount=0\n",
+        "case": "enhanced_boundary_empty_cart[0]",
+        "expected": "total=0\ncount=0\n",
+        "kind": "mismatch"
+      },
+      "total": 39
+    },
+    "hidden": {
+      "passed": 6,
+      "rate": 1,
+      "total": 6
+    },
+    "image": "realcode/005:env-807202de",
+    "public_visible": {
+      "passed": 6,
+      "rate": 1,
+      "total": 6
+    },
+    "repo": "realcode@005"
+  },
+  "output_tokens": 11345,
+  "real_key": "bmentges__django-cart",
+  "structural": {
+    "class_similarity": 0.25,
+    "gen_language": "Python",
+    "language": "Python",
+    "method_similarity": 0.24,
+    "notes": {
+      "matched_class_like": 2,
+      "matched_methods": 6,
+      "orig_class_like": 8,
+      "orig_methods": 25,
+      "used_in_scope": true
+    },
+    "orig_language": "Python",
+    "repo": "realcode@005",
+    "scale": {
+      "generated_src_files": 3,
+      "generated_src_loc": 290,
+      "loc_coverage_ratio": 0.7817,
+      "orig_src_files": 7,
+      "orig_src_loc": 371
+    }
+  }
+}
