@@ -17,6 +17,7 @@ The question (the person, 10 Dec): a Git remote already stood in for an outside 
   5. The release and push records.
   6. The agent-session record.
   7. One fake instead of several in the tests.
+- The remote need not be files. Git starts a program named `git-remote-<scheme>` for a URL `<scheme>::<address>`, so SE itself can be the remote. I built two such remotes that keep everything in memory (section "A remote that is code"). The faithful one keeps real Git objects in memory and cost 18 ms a push.
 - Git is the wrong tool for the in-process hub of CR-15. A claim round trip costs about 26 ms against a local remote; a Go call costs nanoseconds. Git fits the traffic between processes, sessions and machines: low write rates, where history and offline work matter.
 - The other hard dependencies offer the same kind of gift.
   - Claude Code plugins and marketplaces could replace most of the installer's harness part.
@@ -103,6 +104,51 @@ The limits the sources agree on:
 
 These are shell checks for research. The product would make each one an operation of the git module in Go, with a contract-suite case against the fake and the real module.
 
+## A remote that is code (the person's follow-up, 10 Dec)
+The idea: the remote may be a piece of code that only talks like a remote, with its state in memory and no files. Git supports this by design.
+- For a URL `<scheme>::<address>`, Git starts the program `git-remote-<scheme>` from `PATH` (gitremote-helpers(7)). The program answers on stdin and stdout.
+- Known helpers of this kind: git-remote-hg (Mercurial), git-remote-gcrypt (encrypted remotes), and helpers for S3, IPFS and AWS CodeCommit.
+- The helper declares what it can do:
+  - `import` and `export` move text streams in fast-import format, so the helper needs no pack code.
+  - `connect` pipes Git's own protocol to a server.
+  - `list` names the refs, which the helper may compute.
+  - A push is answered per ref with `ok` or `error <ref> <cause>`. Git shows the cause as "remote rejected (cause)".
+
+I built two such remotes in Go ([spikes/git-remote/](spikes/git-remote/README.md)). Each is one binary: a hub process that holds the state, and the helper, which is the same binary under the name `git-remote-...`. They talk over a Unix socket. On disk there is only the socket; when the hub stops, the remote is gone.
+
+| | Snapshot remote | Faithful remote |
+|---|---|---|
+| State in the hub | Files per ref | Real Git objects and refs (go-git, `storage/memory`) |
+| Helper speaks | `import` and `export` (fast-import streams) | `connect` (Git's pack protocol, served by go-git's `transport/server`) |
+| Code | About 350 lines, no library | About 200 lines, with go-git |
+| Clone, push, pull between two clones | Works | Works |
+| Same commit IDs in every clone | No: each clone builds its own commits | Yes |
+| A gate refuses a push with SE's cause and remedy | Works | Works: after go-git stores the push, the hub resets the ref and answers with the cause |
+| Two workers claim the same item | Refused by a rule in the hub | Refused by Git's own rule ("fetch first"), with no claim code in the hub |
+| A ref computed when it is read | Works: `refs/heads/findings` lists the refused pushes | Possible, not built |
+| Notes travel | Not tried | Works |
+| One push of a claim | Not measured | 18 ms (a bare repository on disk: 26 ms); reading all refs: 10 ms |
+
+What I found on the way:
+- Git's push negotiation (`push.negotiate`, set to true on this machine) runs a fetch before each push, which hung against the helper. With it off, every push worked. A product helper must handle it, or SE sets it off for its remote.
+- go-git speaks only protocol version 0 and 1, and its fetch negotiation said "no common commits", so a fetch sends everything again. That is fine for small namespaces of refs, and slow for big histories.
+- go-git's server has no hooks. The gate checks after the push is stored and puts the ref back. The refused objects stay in memory; real Git would quarantine them.
+- The faithful hub serves one session at a time; a lock is enough for this load.
+
+What it opens for SE:
+1. The hub of CR-15 gets a door to the outside. Inside the process, modules call each other through the hub as designed. Outside, workers in other sessions or worktrees, the person and the agent reach SE through `se::` with `git push` and `git fetch`. Every agent already knows those commands.
+   - A fetch reads a view: findings, the step state, the next step, computed when it is read.
+   - A push is a request. SE answers each ref with ok or with its cause and remedy, the form C43 already uses.
+2. Tests get a real far side with no files. A Go test runs the in-memory store in its own process and points the real `git` at it. The contract suite of the git module (C37) runs against it unchanged.
+3. Any outside service can be mocked this way, as the person did for a database. The real adapter maps refs to the service, and the test adapter keeps them in memory. One contract suite runs against both, as C10 has I/O modules do.
+4. Persistence becomes a choice: in memory, written out as a bundle at the end, or forwarded to a real remote.
+
+Limits:
+- A helper must be on `PATH`. The installer would link `git-remote-se` to the `se` binary, the way the spike picks its role by its name.
+- Across machines, the helper needs a network transport (SSH or HTTP) instead of a local socket. go-git has the pieces; this is not tested here.
+- The shell door's git block list must let the agent push to `se::`, and Claude Code's permission rules must allow it.
+- Two of the tests needed a workaround (push negotiation off, HEAD set to main in the hub). Both are small, but they show that Git's client has corners a home-made remote must meet.
+
 ## Other hard dependencies
 SE installs `git`, `vale` and `lefthook` (`se/internal/install/install.go:39`). It needs a harness (Claude Code; Copilot is paused), `sh` (for the RAID register's checks) and the OS package manager (apt or winget). It calls `git-cliff`, but never installs it.
 
@@ -125,6 +171,7 @@ SE installs `git`, `vale` and `lefthook` (`se/internal/install/install.go:39`). 
 - Design: CR-15's rule holds. Only the git I/O module touches Git, and everything above stays testable with the fake.
 
 ## Proposal
+0. A spike early in the next iteration: `se` as its own remote (`git-remote-se`, the faithful form). It carries the claims of item 3 and one computed view, the findings. CR-15's outside door is decided after it.
 1. A change request for the next iteration, with items 1, 2, 3 and 5 of the table, plus dropping git-cliff and adopting the Vale package.
 2. A spike on the Claude Code plugin form of SE's harness part before chapter 6 of the next iteration designs E1 again.
 3. Measure item 4 (results by tree) against today's hash code before deciding.
@@ -143,5 +190,6 @@ SE installs `git`, `vale` and `lefthook` (`se/internal/install/install.go:39`). 
 - Cursor, Git at any scale: https://cursor.com/blog/git-at-any-scale
 - git update-ref: https://git-scm.com/docs/git-update-ref ; githooks: https://git-scm.com/docs/githooks
 - Claude Code plugin marketplaces: https://code.claude.com/docs/en/plugin-marketplaces
+- Remote helpers: https://git-scm.com/docs/gitremote-helpers ; go-git: https://github.com/go-git/go-git
 - Lefthook remotes: https://lefthook.dev/configuration/remotes/
 - Vale packages: https://vale.sh/docs/topics/packages
