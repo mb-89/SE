@@ -17,6 +17,18 @@ import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+# lane-claude.sh got its second isolation fix (also /root/.cache, /root/.config, /var/lib/docker and the Docker
+# socket hidden) at this time; a checkpoint that started before ran under the first fix only (/home/user and
+# /root/.claude hidden).
+SECOND_FIX = "2026-12-10T21:57:02"
+
+
+def isolation(cp: Path) -> str | None:
+    f = cp / "inference_result.json"
+    if not f.exists():
+        return None
+    started = str(json.loads(f.read_text()).get("started") or "")[:19]
+    return "second fix" if started >= SECOND_FIX else "first fix"
 
 
 def run(script: str, *args: str) -> list[dict]:
@@ -47,6 +59,7 @@ def main() -> None:
             for r in led:
                 g = reg.get(r["step"], {})
                 r.update({"repeat": j["run"], "half": half.get(r["task"]), "person_usd": 0.0, "person_tokens": 0,
+                          "isolation": isolation(rd / r["task"] / r["step"]),
                           "lane": j["lane"], "regress_new": g.get("new"), "regress_carried": g.get("carried"),
                           "regress_carried_never_passed": g.get("carried_never_passed"),
                           "regress_new_ids": g.get("new_ids")})
