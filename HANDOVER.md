@@ -63,7 +63,8 @@ step done). Stage 2 runs on this version.
 - `se checkpoint` refuses while other changes are in the tree; agents loop on `git stash` and commit steps again.
 - Kickoff does not ask about open points; it writes them as assumptions.
 - `se trace` reads only items with front matter, not ids written inline (G1 in goals.md).
-- The checkpoint at 6.3 refuses `.gitignore`, which `se new` writes.
+- `se new` never commits its own files, so a later checkpoint refuses them (`.gitignore`); agents commit them with plain git.
+- A new task in a done project leaves SE green ("the work is done"): new input does not make the steps out of date.
 - `RUNME setup install` does not replace an installed SE of the same version.
 - The process costs 3.4 times a bare run on one problem (diagnostic, n = 1); SE's own steps took 56% of the output.
 
