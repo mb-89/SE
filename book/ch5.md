@@ -9,11 +9,11 @@
 
 ### Selected candidate
 
-W Harness-native with grafts (declared winner): 46 options. Data: [ch5/winner.json](sources/ch5/winner.json.md).
+W Harness-native with grafts (declared winner): 46 options. Data: [ch5/winner.json](https://github.com/mb-89/SE/blob/concept-research/ch5/winner.json).
 
 ### Decision records
 
-Data: [ch5/records.json](sources/ch5/records.json.md).
+Data: [ch5/records.json](https://github.com/mb-89/SE/blob/concept-research/ch5/records.json).
 
 | Row | Chosen options | Rejected lines |
 |---|---|---|
@@ -28,7 +28,7 @@ Data: [ch5/records.json](sources/ch5/records.json.md).
 
 ### Elements
 
-Data: [ch5/elements.json](sources/ch5/elements.json.md).
+Data: [ch5/elements.json](https://github.com/mb-89/SE/blob/concept-research/ch5/elements.json).
 
 | Element | Driver | Functions | Options |
 |---|---|---|---|
@@ -44,17 +44,17 @@ Data: [ch5/elements.json](sources/ch5/elements.json.md).
 
 ### Written outputs
 
-- [ch5/5.1-pugh.md](sources/ch5/5.1-pugh.md.md)
-- [ch5/5.4-records.md](sources/ch5/5.4-records.md.md)
-- [ch5/chapter5.md](sources/ch5/chapter5.md.md)
-- [ch5/method5.md](sources/ch5/method5.md.md)
-- [ch5/score-input.md](sources/ch5/score-input.md.md)
-- [ch5/spikes.md](sources/ch5/spikes.md.md)
-- [ch5/walk-input.md](sources/ch5/walk-input.md.md)
+- [ch5/5.1-pugh.md](https://github.com/mb-89/SE/blob/concept-research/ch5/5.1-pugh.md)
+- [ch5/5.4-records.md](https://github.com/mb-89/SE/blob/concept-research/ch5/5.4-records.md)
+- [ch5/chapter5.md](https://github.com/mb-89/SE/blob/concept-research/ch5/chapter5.md)
+- [ch5/method5.md](https://github.com/mb-89/SE/blob/concept-research/ch5/method5.md)
+- [ch5/score-input.md](https://github.com/mb-89/SE/blob/concept-research/ch5/score-input.md)
+- [ch5/spikes.md](https://github.com/mb-89/SE/blob/concept-research/ch5/spikes.md)
+- [ch5/walk-input.md](https://github.com/mb-89/SE/blob/concept-research/ch5/walk-input.md)
 
 ### Gate reviews
 
 | Review | Title |
 |---|---|
-| [gate5-answers](sources/gate-reviews/gate5-answers.md.md) | Gate 5 (Architecture): answers to the first-pass review** (7 Dec 2026) |
-| [gate5-first-pass](sources/gate-reviews/gate5-first-pass.md.md) | Gate 5 (Architecture): first-pass review by an outside reviewer** (7 Dec 2026) |
+| [gate5-answers](https://github.com/mb-89/SE/blob/concept-research/gate-reviews/gate5-answers.md) | Gate 5 (Architecture): answers to the first-pass review** (7 Dec 2026) |
+| [gate5-first-pass](https://github.com/mb-89/SE/blob/concept-research/gate-reviews/gate5-first-pass.md) | Gate 5 (Architecture): first-pass review by an outside reviewer** (7 Dec 2026) |

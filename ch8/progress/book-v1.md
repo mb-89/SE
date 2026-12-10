@@ -16,7 +16,7 @@ The form runs; the text is weak. Direction: `ch8/docs-direction.md`. Build: `OBS
 - `book/build.sh`: the generator, then obs to `book-out/se-book.html` (obs refuses a destination inside the vault).
 
 ### Limits and gaps
-- Vault root: obs takes the manifest's folder as the vault, and links must stay inside it. So `book/` cannot link to or embed `ch4/` to `ch8/`, `changes/` or `gate-reviews/` directly. The generator writes one reference note per linked source file in `book/sources/` (`url` to the file on GitHub, branch concept-research). Markdown outputs are linked, never embedded. To embed them, the manifest must sit at the repository root, or obs needs a vault-root option.
+- Vault root: obs takes the manifest's folder as the vault, and links must stay inside it. So `book/` cannot link to or embed `ch4/` to `ch8/`, `changes/` or `gate-reviews/` as notes. Each source file is linked to its GitHub URL (branch concept-research); reference notes in `book/sources/` rendered as broken links and are gone. Markdown outputs are linked, never embedded. To embed them, the manifest must sit at the repository root, or obs needs a vault-root option. External links may raise obs's external-link lint.
 - Install line: `git clone --branch release https://github.com/mb-89/SE.git ~/.se && ~/.se/RUNME setup install` (C21, Q4.vb). It does not run yet: there is no release this iteration, and RUNME is not at the repository root. Q4.vb reads the root `README.md`, so at release the root README must become `book/README.md`.
 - The README says the person needs Claude Code or the Copilot CLI, signed in; SE registers the harness it finds and does not install one. To confirm.
 - The change-request-to-chapter mapping is a hand table in `gen.py`.

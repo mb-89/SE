@@ -9,7 +9,7 @@
 
 ### Decision criteria
 
-Data: [ch4/criteria.json](sources/ch4/criteria.json.md).
+Data: [ch4/criteria.json](https://github.com/mb-89/SE/blob/concept-research/ch4/criteria.json).
 
 | Criterion | Weight | Definition | Requirements |
 |---|---|---|---|
@@ -27,7 +27,7 @@ Data: [ch4/criteria.json](sources/ch4/criteria.json.md).
 
 ### Function clusters
 
-Data: [ch4/functions.json](sources/ch4/functions.json.md). Each cluster is a row of the morphological box.
+Data: [ch4/functions.json](https://github.com/mb-89/SE/blob/concept-research/ch4/functions.json). Each cluster is a row of the morphological box.
 
 | Cluster | Name | Functions |
 |---|---|---|
@@ -85,7 +85,7 @@ Data: [ch4/functions.json](sources/ch4/functions.json.md). Each cluster is a row
 
 ### Own options
 
-Data: [ch4/options_own.json](sources/ch4/options_own.json.md); options from prior art are in [ch4/options-prior-art.md](sources/ch4/options-prior-art.md.md).
+Data: [ch4/options_own.json](https://github.com/mb-89/SE/blob/concept-research/ch4/options_own.json); options from prior art are in [ch4/options-prior-art.md](https://github.com/mb-89/SE/blob/concept-research/ch4/options-prior-art.md).
 
 | Cluster | Finder | Option | Status |
 |---|---|---|---|
@@ -117,14 +117,14 @@ Data: [ch4/options_own.json](sources/ch4/options_own.json.md); options from prio
 
 ### Written outputs
 
-- [ch4/chapter4.md](sources/ch4/chapter4.md.md)
-- [ch4/context-ch1-3.md](sources/ch4/context-ch1-3.md.md)
-- [ch4/options-gap-search.md](sources/ch4/options-gap-search.md.md)
-- [ch4/options-prior-art.md](sources/ch4/options-prior-art.md.md)
+- [ch4/chapter4.md](https://github.com/mb-89/SE/blob/concept-research/ch4/chapter4.md)
+- [ch4/context-ch1-3.md](https://github.com/mb-89/SE/blob/concept-research/ch4/context-ch1-3.md)
+- [ch4/options-gap-search.md](https://github.com/mb-89/SE/blob/concept-research/ch4/options-gap-search.md)
+- [ch4/options-prior-art.md](https://github.com/mb-89/SE/blob/concept-research/ch4/options-prior-art.md)
 
 ### Gate reviews
 
 | Review | Title |
 |---|---|
-| [gate4-answers](sources/gate-reviews/gate4-answers.md.md) | Gate 4: answers to the review** (the review is in `gate-reviews/gate4-first-pass.md`) |
-| [gate4-first-pass](sources/gate-reviews/gate4-first-pass.md.md) | Gate 4 review: Chapter 4 Candidates (first pass, rounds 1 to 6) |
+| [gate4-answers](https://github.com/mb-89/SE/blob/concept-research/gate-reviews/gate4-answers.md) | Gate 4: answers to the review** (the review is in `gate-reviews/gate4-first-pass.md`) |
+| [gate4-first-pass](https://github.com/mb-89/SE/blob/concept-research/gate-reviews/gate4-first-pass.md) | Gate 4 review: Chapter 4 Candidates (first pass, rounds 1 to 6) |

@@ -7,7 +7,7 @@
 
 ## What came out of this chapter
 
-Data: [ch7/board-export.json](sources/ch7/board-export.json.md) (keys reqs and raid); the chapter 4 copy is [ch4/ch3.json](sources/ch4/ch3.json.md).
+Data: [ch7/board-export.json](https://github.com/mb-89/SE/blob/concept-research/ch7/board-export.json) (keys reqs and raid); the chapter 4 copy is [ch4/ch3.json](https://github.com/mb-89/SE/blob/concept-research/ch4/ch3.json).
 
 ### Functional requirements
 
@@ -152,5 +152,5 @@ Data: [ch7/board-export.json](sources/ch7/board-export.json.md) (keys reqs and r
 
 | Review | Title |
 |---|---|
-| [gate3-delta](sources/gate-reviews/gate3-delta.md.md) | Delta review, rounds 1 to 6 (goldfish) |
-| [gate3-first-pass](sources/gate-reviews/gate3-first-pass.md.md) | Gate 3 review: Chapter 3 Requirements (first pass, rounds 1 to 6) |
+| [gate3-delta](https://github.com/mb-89/SE/blob/concept-research/gate-reviews/gate3-delta.md) | Delta review, rounds 1 to 6 (goldfish) |
+| [gate3-first-pass](https://github.com/mb-89/SE/blob/concept-research/gate-reviews/gate3-first-pass.md) | Gate 3 review: Chapter 3 Requirements (first pass, rounds 1 to 6) |

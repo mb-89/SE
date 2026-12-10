@@ -9,7 +9,7 @@
 
 ### Items
 
-Round 2 ran as items. Data: [ch8/items.json](sources/ch8/items.json.md).
+Round 2 ran as items. Data: [ch8/items.json](https://github.com/mb-89/SE/blob/concept-research/ch8/items.json).
 
 | Item | Title | Elements | Cases |
 |---|---|---|---|
@@ -25,93 +25,93 @@ Round 2 ran as items. Data: [ch8/items.json](sources/ch8/items.json.md).
 
 ### Code
 
-The Go module [se](sources/se.md). One row per package.
+The Go module [se](https://github.com/mb-89/SE/tree/concept-research/se). One row per package.
 
 | Package | Files | Test files | Lines |
 |---|---|---|---|
-| [se/cmd/runme](sources/se/cmd/runme.md) | 1 | 0 | 51 |
-| [se/cmd/se](sources/se/cmd/se.md) | 1 | 1 | 179 |
-| [se/internal/api](sources/se/internal/api.md) | 2 | 0 | 110 |
-| [se/internal/app](sources/se/internal/app.md) | 4 | 3 | 1692 |
-| [se/internal/checks](sources/se/internal/checks.md) | 13 | 9 | 6192 |
-| [se/internal/cli](sources/se/internal/cli.md) | 4 | 1 | 317 |
-| [se/internal/delegate](sources/se/internal/delegate.md) | 1 | 1 | 80 |
-| [se/internal/guidance](sources/se/internal/guidance.md) | 5 | 2 | 723 |
-| [se/internal/install](sources/se/internal/install.md) | 2 | 1 | 946 |
-| [se/internal/io](sources/se/internal/io.md) | 1 | 0 | 308 |
-| [se/internal/io/clock](sources/se/internal/io/clock.md) | 1 | 1 | 184 |
-| [se/internal/io/files](sources/se/internal/io/files.md) | 3 | 2 | 1338 |
-| [se/internal/io/git](sources/se/internal/io/git.md) | 2 | 2 | 2020 |
-| [se/internal/io/harness](sources/se/internal/io/harness.md) | 1 | 1 | 771 |
-| [se/internal/io/osdoor](sources/se/internal/io/osdoor.md) | 5 | 3 | 916 |
-| [se/internal/io/programs](sources/se/internal/io/programs.md) | 1 | 1 | 345 |
-| [se/internal/io/releases](sources/se/internal/io/releases.md) | 1 | 1 | 156 |
-| [se/internal/land](sources/se/internal/land.md) | 2 | 2 | 1294 |
-| [se/internal/learn](sources/se/internal/learn.md) | 6 | 5 | 2035 |
-| [se/internal/runme](sources/se/internal/runme.md) | 1 | 0 | 22 |
-| [se/internal/state](sources/se/internal/state.md) | 11 | 7 | 3319 |
-| [se/internal/testsel](sources/se/internal/testsel.md) | 6 | 5 | 1495 |
-| [se/tests](sources/se/tests.md) | 0 | 8 | 2712 |
-| [se/tests/fake](sources/se/tests/fake.md) | 1 | 0 | 37 |
+| [se/cmd/runme](https://github.com/mb-89/SE/tree/concept-research/se/cmd/runme) | 1 | 0 | 51 |
+| [se/cmd/se](https://github.com/mb-89/SE/tree/concept-research/se/cmd/se) | 1 | 1 | 179 |
+| [se/internal/api](https://github.com/mb-89/SE/tree/concept-research/se/internal/api) | 2 | 0 | 110 |
+| [se/internal/app](https://github.com/mb-89/SE/tree/concept-research/se/internal/app) | 4 | 3 | 1692 |
+| [se/internal/checks](https://github.com/mb-89/SE/tree/concept-research/se/internal/checks) | 13 | 9 | 6192 |
+| [se/internal/cli](https://github.com/mb-89/SE/tree/concept-research/se/internal/cli) | 4 | 1 | 317 |
+| [se/internal/delegate](https://github.com/mb-89/SE/tree/concept-research/se/internal/delegate) | 1 | 1 | 80 |
+| [se/internal/guidance](https://github.com/mb-89/SE/tree/concept-research/se/internal/guidance) | 5 | 2 | 723 |
+| [se/internal/install](https://github.com/mb-89/SE/tree/concept-research/se/internal/install) | 2 | 1 | 946 |
+| [se/internal/io](https://github.com/mb-89/SE/tree/concept-research/se/internal/io) | 1 | 0 | 308 |
+| [se/internal/io/clock](https://github.com/mb-89/SE/tree/concept-research/se/internal/io/clock) | 1 | 1 | 184 |
+| [se/internal/io/files](https://github.com/mb-89/SE/tree/concept-research/se/internal/io/files) | 3 | 2 | 1338 |
+| [se/internal/io/git](https://github.com/mb-89/SE/tree/concept-research/se/internal/io/git) | 2 | 2 | 2020 |
+| [se/internal/io/harness](https://github.com/mb-89/SE/tree/concept-research/se/internal/io/harness) | 1 | 1 | 771 |
+| [se/internal/io/osdoor](https://github.com/mb-89/SE/tree/concept-research/se/internal/io/osdoor) | 5 | 3 | 916 |
+| [se/internal/io/programs](https://github.com/mb-89/SE/tree/concept-research/se/internal/io/programs) | 1 | 1 | 345 |
+| [se/internal/io/releases](https://github.com/mb-89/SE/tree/concept-research/se/internal/io/releases) | 1 | 1 | 156 |
+| [se/internal/land](https://github.com/mb-89/SE/tree/concept-research/se/internal/land) | 2 | 2 | 1294 |
+| [se/internal/learn](https://github.com/mb-89/SE/tree/concept-research/se/internal/learn) | 6 | 5 | 2035 |
+| [se/internal/runme](https://github.com/mb-89/SE/tree/concept-research/se/internal/runme) | 1 | 0 | 22 |
+| [se/internal/state](https://github.com/mb-89/SE/tree/concept-research/se/internal/state) | 11 | 7 | 3319 |
+| [se/internal/testsel](https://github.com/mb-89/SE/tree/concept-research/se/internal/testsel) | 6 | 5 | 1495 |
+| [se/tests](https://github.com/mb-89/SE/tree/concept-research/se/tests) | 0 | 8 | 2712 |
+| [se/tests/fake](https://github.com/mb-89/SE/tree/concept-research/se/tests/fake) | 1 | 0 | 37 |
 
 ### Progress
 
-From [ch8/progress](sources/ch8/progress.md).
+From [ch8/progress](https://github.com/mb-89/SE/tree/concept-research/ch8/progress).
 
-- [ch8/progress/README.md](sources/ch8/progress/README.md.md)
-- [ch8/progress/book-v1.md](sources/ch8/progress/book-v1.md.md)
-- [ch8/progress/fix-r1.md](sources/ch8/progress/fix-r1.md.md)
-- [ch8/progress/fix-r2.md](sources/ch8/progress/fix-r2.md.md)
-- [ch8/progress/i1-push.md](sources/ch8/progress/i1-push.md.md)
-- [ch8/progress/i2-runme.md](sources/ch8/progress/i2-runme.md.md)
-- [ch8/progress/i3-state.md](sources/ch8/progress/i3-state.md.md)
-- [ch8/progress/i4-learn.md](sources/ch8/progress/i4-learn.md.md)
-- [ch8/progress/i5-checks.md](sources/ch8/progress/i5-checks.md.md)
-- [ch8/progress/i6-start.md](sources/ch8/progress/i6-start.md.md)
-- [ch8/progress/i7-change.md](sources/ch8/progress/i7-change.md.md)
-- [ch8/progress/i8-os.md](sources/ch8/progress/i8-os.md.md)
-- [ch8/progress/i9-suite.md](sources/ch8/progress/i9-suite.md.md)
+- [ch8/progress/README.md](https://github.com/mb-89/SE/blob/concept-research/ch8/progress/README.md)
+- [ch8/progress/book-v1.md](https://github.com/mb-89/SE/blob/concept-research/ch8/progress/book-v1.md)
+- [ch8/progress/fix-r1.md](https://github.com/mb-89/SE/blob/concept-research/ch8/progress/fix-r1.md)
+- [ch8/progress/fix-r2.md](https://github.com/mb-89/SE/blob/concept-research/ch8/progress/fix-r2.md)
+- [ch8/progress/i1-push.md](https://github.com/mb-89/SE/blob/concept-research/ch8/progress/i1-push.md)
+- [ch8/progress/i2-runme.md](https://github.com/mb-89/SE/blob/concept-research/ch8/progress/i2-runme.md)
+- [ch8/progress/i3-state.md](https://github.com/mb-89/SE/blob/concept-research/ch8/progress/i3-state.md)
+- [ch8/progress/i4-learn.md](https://github.com/mb-89/SE/blob/concept-research/ch8/progress/i4-learn.md)
+- [ch8/progress/i5-checks.md](https://github.com/mb-89/SE/blob/concept-research/ch8/progress/i5-checks.md)
+- [ch8/progress/i6-start.md](https://github.com/mb-89/SE/blob/concept-research/ch8/progress/i6-start.md)
+- [ch8/progress/i7-change.md](https://github.com/mb-89/SE/blob/concept-research/ch8/progress/i7-change.md)
+- [ch8/progress/i8-os.md](https://github.com/mb-89/SE/blob/concept-research/ch8/progress/i8-os.md)
+- [ch8/progress/i9-suite.md](https://github.com/mb-89/SE/blob/concept-research/ch8/progress/i9-suite.md)
 
 ### Written outputs
 
-- [ch8/bridges.md](sources/ch8/bridges.md.md)
-- [ch8/chapter8.md](sources/ch8/chapter8.md.md)
-- [ch8/docs-direction.md](sources/ch8/docs-direction.md.md)
-- [ch8/flow-direction.md](sources/ch8/flow-direction.md.md)
-- [ch8/flow-research.md](sources/ch8/flow-research.md.md)
-- [ch8/git-research.md](sources/ch8/git-research.md.md)
-- [ch8/method8.md](sources/ch8/method8.md.md)
-- [ch8/progress.md](sources/ch8/progress.md.md)
-- [ch8/prose-review-r2.md](sources/ch8/prose-review-r2.md.md)
-- [ch8/prose-review.md](sources/ch8/prose-review.md.md)
-- [ch8/review-cr9.md](sources/ch8/review-cr9.md.md)
-- [ch8/review-r2.md](sources/ch8/review-r2.md.md)
-- [ch8/review-w1.md](sources/ch8/review-w1.md.md)
-- [ch8/review-w2.md](sources/ch8/review-w2.md.md)
-- [ch8/review-w3.md](sources/ch8/review-w3.md.md)
-- [ch8/review-w4.md](sources/ch8/review-w4.md.md)
-- [ch8/review-w5.md](sources/ch8/review-w5.md.md)
-- [ch8/sources.md](sources/ch8/sources.md.md)
-- [ch8/wave-notes.md](sources/ch8/wave-notes.md.md)
-- [ch8/worker.md](sources/ch8/worker.md.md)
+- [ch8/bridges.md](https://github.com/mb-89/SE/blob/concept-research/ch8/bridges.md)
+- [ch8/chapter8.md](https://github.com/mb-89/SE/blob/concept-research/ch8/chapter8.md)
+- [ch8/docs-direction.md](https://github.com/mb-89/SE/blob/concept-research/ch8/docs-direction.md)
+- [ch8/flow-direction.md](https://github.com/mb-89/SE/blob/concept-research/ch8/flow-direction.md)
+- [ch8/flow-research.md](https://github.com/mb-89/SE/blob/concept-research/ch8/flow-research.md)
+- [ch8/git-research.md](https://github.com/mb-89/SE/blob/concept-research/ch8/git-research.md)
+- [ch8/method8.md](https://github.com/mb-89/SE/blob/concept-research/ch8/method8.md)
+- [ch8/progress.md](https://github.com/mb-89/SE/blob/concept-research/ch8/progress.md)
+- [ch8/prose-review-r2.md](https://github.com/mb-89/SE/blob/concept-research/ch8/prose-review-r2.md)
+- [ch8/prose-review.md](https://github.com/mb-89/SE/blob/concept-research/ch8/prose-review.md)
+- [ch8/review-cr9.md](https://github.com/mb-89/SE/blob/concept-research/ch8/review-cr9.md)
+- [ch8/review-r2.md](https://github.com/mb-89/SE/blob/concept-research/ch8/review-r2.md)
+- [ch8/review-w1.md](https://github.com/mb-89/SE/blob/concept-research/ch8/review-w1.md)
+- [ch8/review-w2.md](https://github.com/mb-89/SE/blob/concept-research/ch8/review-w2.md)
+- [ch8/review-w3.md](https://github.com/mb-89/SE/blob/concept-research/ch8/review-w3.md)
+- [ch8/review-w4.md](https://github.com/mb-89/SE/blob/concept-research/ch8/review-w4.md)
+- [ch8/review-w5.md](https://github.com/mb-89/SE/blob/concept-research/ch8/review-w5.md)
+- [ch8/sources.md](https://github.com/mb-89/SE/blob/concept-research/ch8/sources.md)
+- [ch8/wave-notes.md](https://github.com/mb-89/SE/blob/concept-research/ch8/wave-notes.md)
+- [ch8/worker.md](https://github.com/mb-89/SE/blob/concept-research/ch8/worker.md)
 
 ### Change requests
 
 | Change request | Title and date |
 |---|---|
-| [CR-5](sources/changes/CR-5.md.md) | contract gaps found in wave 1 (8 Dec 2026) |
-| [CR-6](sources/changes/CR-6.md.md) | contract gaps found in wave 2 (9 Dec 2026) |
-| [CR-7](sources/changes/CR-7.md.md) | contract gaps found in wave 3 (9 Dec 2026) |
-| [CR-8](sources/changes/CR-8.md.md) | contract gaps found in wave 4 (9 Dec 2026) |
-| [CR-9](sources/changes/CR-9.md.md) | foreign projects and owned paths follow the requirements (9 Dec 2026) |
-| [CR-10](sources/changes/CR-10.md.md) | the landing and the typed command cannot be bypassed (9 Dec 2026) |
-| [CR-11](sources/changes/CR-11.md.md) | the person's answers at the gate 8 review (9 Dec 2026) |
-| [CR-15](sources/changes/CR-15.md.md) | modularity: one hub, one interface per module (9 Dec 2026) |
+| [CR-5](https://github.com/mb-89/SE/blob/concept-research/changes/CR-5.md) | contract gaps found in wave 1 (8 Dec 2026) |
+| [CR-6](https://github.com/mb-89/SE/blob/concept-research/changes/CR-6.md) | contract gaps found in wave 2 (9 Dec 2026) |
+| [CR-7](https://github.com/mb-89/SE/blob/concept-research/changes/CR-7.md) | contract gaps found in wave 3 (9 Dec 2026) |
+| [CR-8](https://github.com/mb-89/SE/blob/concept-research/changes/CR-8.md) | contract gaps found in wave 4 (9 Dec 2026) |
+| [CR-9](https://github.com/mb-89/SE/blob/concept-research/changes/CR-9.md) | foreign projects and owned paths follow the requirements (9 Dec 2026) |
+| [CR-10](https://github.com/mb-89/SE/blob/concept-research/changes/CR-10.md) | the landing and the typed command cannot be bypassed (9 Dec 2026) |
+| [CR-11](https://github.com/mb-89/SE/blob/concept-research/changes/CR-11.md) | the person's answers at the gate 8 review (9 Dec 2026) |
+| [CR-15](https://github.com/mb-89/SE/blob/concept-research/changes/CR-15.md) | modularity: one hub, one interface per module (9 Dec 2026) |
 
 ### Gate reviews
 
 | Review | Title |
 |---|---|
-| [gate8-answers](sources/gate-reviews/gate8-answers.md.md) | Gate 8 (Implementation): answers to the first-pass review** (9 Dec 2026) |
-| [gate8-first-pass](sources/gate-reviews/gate8-first-pass.md.md) | Gate 8 (Implementation): first-pass review by an outside reviewer** (9 Dec 2026) |
-| [gate8-r2](sources/gate-reviews/gate8-r2.md.md) | Gate 8 (Implementation), round 2: review by an outside reviewer** (9 Dec 2026) |
+| [gate8-answers](https://github.com/mb-89/SE/blob/concept-research/gate-reviews/gate8-answers.md) | Gate 8 (Implementation): answers to the first-pass review** (9 Dec 2026) |
+| [gate8-first-pass](https://github.com/mb-89/SE/blob/concept-research/gate-reviews/gate8-first-pass.md) | Gate 8 (Implementation): first-pass review by an outside reviewer** (9 Dec 2026) |
+| [gate8-r2](https://github.com/mb-89/SE/blob/concept-research/gate-reviews/gate8-r2.md) | Gate 8 (Implementation), round 2: review by an outside reviewer** (9 Dec 2026) |
