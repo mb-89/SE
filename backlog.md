@@ -50,6 +50,8 @@ Notes: [ch8/git-research.md](ch8/git-research.md), section "Proposal".
 - Bench manager (10 Dec, the person): one session owns the benchmark runs, checks them and lands them on the branch `bench-results`. Make it an SE agent if the pilot shows it is productive.
 - Tags for benchmark runs: a cloud session cannot push tags (only its own branches). Without tags, each run names its SE commit.
 
+- SE developer as a stakeholder (10 Dec, the person): story 9 on the board (e1054), the arc of a release with the benchmark. One benchmark mechanism: an agent in its own session, started by hand, asked for at releases and overhauls, with a skip check first. Its use cases and requirements come at the next walk.
+
 ## Open work
 - SE's code folders (12 plus 3 files) break the rule of 5 ([ch8/chapter8.md](ch8/chapter8.md)).
 - Which repository decides the mode of a call ([ch8/review-cr9.md](ch8/review-cr9.md) finding 2; open point 5 of chapter 8).
