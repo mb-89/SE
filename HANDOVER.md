@@ -44,6 +44,9 @@ What the pilots show, at n = 1:
   noise. The regression gap is two early misses counted again at each later checkpoint.
 - On ICAE-Bench SE passed 52% strict against 25%, mostly through one task where the bare agent used a wrong format.
 - **SE's process never ran.** The agent read "next: kickoff" and skipped it every time.
+- The bench manager's summary and ranked change-request candidates: `runs/PILOT-SUMMARY.md` on `bench-results`.
+  Benchmark cost so far about $77, of which $26 was an ICAE harness fault. Its advice: run stage 2 only after the
+  first three breakages below are fixed (kickoff, `se` on PATH, headless install).
 
 **SE breakages found by the pilots** (cards for iteration 2's plan):
 - The agent file says "When the person tells you to do something now, do it": a task prompt switches the process off.
