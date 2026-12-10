@@ -1,0 +1,492 @@
+{
+  "benchmark": "ICAE-Bench",
+  "benchmark_commit": "b33fe657bc813b0744def61d1fca9f5f3f9a1e9d",
+  "made": "2026-12-10, before any stage 2 result",
+  "rule": "Learnings and change requests may use dev results only. Held-out results go into numbers only.",
+  "universe": "ICAE tasks in Python or Go, bins by golden lines of code: small < 1,500, medium 1,500 to 10,000, large > 10,000, without tasks that need an external service",
+  "exclusion_rule": "Excluded when the product talks to a live external service (cluster, cloud API, database or broker server, daemon) by its purpose. Judged from the task's repository name and fuzzy PRD; every excluded task is listed with its reason.",
+  "seed": 20261210,
+  "method": "Python random.Random(seed): per bin in order small, medium, large, the candidates sorted by alias, the forced dev tasks taken out, the rest shuffled; dev takes the first ones up to its quota, held-out the next ones.",
+  "forced_dev": {
+    "tasks": [
+      "realcode@005",
+      "realcode@015",
+      "realcode@042",
+      "realcode@064",
+      "realcode@093",
+      "realcode@281",
+      "realcode@284"
+    ],
+    "why": "the 6 pilot tasks and the spike task (realcode@015): their results are already known"
+  },
+  "small_bin_problem": "Only 4 Python or Go tasks are under 1,500 lines (all Python): 005, 015, 041, 042. Three of them are forced into dev, so 4 dev and 4 held-out small tasks are not possible. This split takes all 4 small tasks (3 dev, 1 held-out) and moves the missing places to medium and large: dev 3/5/4, held-out 1/6/5 (small/medium/large).",
+  "quota": {
+    "small": {
+      "dev": 3,
+      "held_out": 1
+    },
+    "medium": {
+      "dev": 5,
+      "held_out": 6
+    },
+    "large": {
+      "dev": 4,
+      "held_out": 5
+    }
+  },
+  "candidates": {
+    "small": [
+      "realcode@005",
+      "realcode@015",
+      "realcode@041",
+      "realcode@042"
+    ],
+    "medium": [
+      "realcode@050",
+      "realcode@064",
+      "realcode@078",
+      "realcode@093",
+      "realcode@098",
+      "realcode@099",
+      "realcode@127",
+      "realcode@129",
+      "realcode@133",
+      "realcode@142",
+      "realcode@149",
+      "realcode@152",
+      "realcode@154",
+      "realcode@196",
+      "realcode@198",
+      "realcode@203",
+      "realcode@227"
+    ],
+    "large": [
+      "realcode@266",
+      "realcode@278",
+      "realcode@281",
+      "realcode@284",
+      "realcode@315",
+      "realcode@317",
+      "realcode@319",
+      "realcode@357",
+      "realcode@373",
+      "realcode@377",
+      "realcode@379",
+      "realcode@397",
+      "realcode@405",
+      "realcode@409",
+      "realcode@415",
+      "realcode@446",
+      "realcode@451",
+      "realcode@478"
+    ]
+  },
+  "excluded": [
+    {
+      "task": "realcode@068",
+      "key": "hashicorp__vault-csi-provider",
+      "bin": "medium",
+      "reason": "needs a HashiCorp Vault server"
+    },
+    {
+      "task": "realcode@069",
+      "key": "ezeoleaf__larry",
+      "bin": "medium",
+      "reason": "posts to the Twitter and GitHub APIs"
+    },
+    {
+      "task": "realcode@070",
+      "key": "sibson__redbeat",
+      "bin": "medium",
+      "reason": "Celery beat scheduler backed by Redis"
+    },
+    {
+      "task": "realcode@073",
+      "key": "estahn__k8s-image-swapper",
+      "bin": "medium",
+      "reason": "Kubernetes admission webhook (cluster)"
+    },
+    {
+      "task": "realcode@080",
+      "key": "cdklabs__cdk-ecr-deployment",
+      "bin": "medium",
+      "reason": "AWS ECR and CDK deployment"
+    },
+    {
+      "task": "realcode@089",
+      "key": "jetstack__version-checker",
+      "bin": "medium",
+      "reason": "Kubernetes and container registries"
+    },
+    {
+      "task": "realcode@092",
+      "key": "hairyhenderson__go-fsimpl",
+      "bin": "medium",
+      "reason": "file systems over cloud services (S3, GCS, Vault, Consul)"
+    },
+    {
+      "task": "realcode@108",
+      "key": "commitdev__zero",
+      "bin": "medium",
+      "reason": "cloud project scaffolding (AWS, GitHub)"
+    },
+    {
+      "task": "realcode@111",
+      "key": "ezhov-evgeny__webdav-client-python-3",
+      "bin": "medium",
+      "reason": "needs a WebDAV server"
+    },
+    {
+      "task": "realcode@124",
+      "key": "2gis__k8s-handle",
+      "bin": "medium",
+      "reason": "Kubernetes deployment tool (cluster)"
+    },
+    {
+      "task": "realcode@164",
+      "key": "gruntwork-io__helm-kubernetes-services",
+      "bin": "medium",
+      "reason": "Helm charts for Kubernetes and GCP"
+    },
+    {
+      "task": "realcode@167",
+      "key": "containrrr__watchtower",
+      "bin": "medium",
+      "reason": "drives a Docker daemon"
+    },
+    {
+      "task": "realcode@171",
+      "key": "bitly__oauth2_proxy",
+      "bin": "medium",
+      "reason": "OAuth providers over HTTP"
+    },
+    {
+      "task": "realcode@185",
+      "key": "hashicorp__terraform-plugin-docs",
+      "bin": "medium",
+      "reason": "runs the terraform binary and provider schemas"
+    },
+    {
+      "task": "realcode@195",
+      "key": "googlemaps__google-maps-services-python",
+      "bin": "medium",
+      "reason": "Google Maps web APIs"
+    },
+    {
+      "task": "realcode@197",
+      "key": "argoproj__applicationset",
+      "bin": "medium",
+      "reason": "Kubernetes controller"
+    },
+    {
+      "task": "realcode@199",
+      "key": "boostsecurityio__poutine",
+      "bin": "medium",
+      "reason": "scans CI pipelines through the GitHub and GitLab APIs"
+    },
+    {
+      "task": "realcode@225",
+      "key": "knative-extensions__net-kourier",
+      "bin": "medium",
+      "reason": "Kubernetes ingress (cluster)"
+    },
+    {
+      "task": "realcode@230",
+      "key": "hashicorp__nomad-autoscaler",
+      "bin": "medium",
+      "reason": "Nomad cluster"
+    },
+    {
+      "task": "realcode@239",
+      "key": "python-amazon-mws__python-amazon-mws",
+      "bin": "medium",
+      "reason": "Amazon MWS web API"
+    },
+    {
+      "task": "realcode@243",
+      "key": "spotahome__redis-operator",
+      "bin": "medium",
+      "reason": "Redis operator for Kubernetes"
+    },
+    {
+      "task": "realcode@244",
+      "key": "hashicorp__vault-k8s",
+      "bin": "medium",
+      "reason": "Vault and Kubernetes"
+    },
+    {
+      "task": "realcode@246",
+      "key": "jackc__pgconn",
+      "bin": "medium",
+      "reason": "PostgreSQL wire-protocol client (needs a server)"
+    },
+    {
+      "task": "realcode@248",
+      "key": "kayac__ecspresso",
+      "bin": "medium",
+      "reason": "AWS ECS deployment"
+    },
+    {
+      "task": "realcode@249",
+      "key": "argoproj__notifications-engine",
+      "bin": "medium",
+      "reason": "Kubernetes controller"
+    },
+    {
+      "task": "realcode@258",
+      "key": "flathub-infra__flatpak-external-data-checker",
+      "bin": "medium",
+      "reason": "checks external download sources over the network"
+    },
+    {
+      "task": "realcode@267",
+      "key": "virtual-kubelet__virtual-kubelet",
+      "bin": "large",
+      "reason": "Kubernetes kubelet"
+    },
+    {
+      "task": "realcode@272",
+      "key": "envoyproxy__ratelimit",
+      "bin": "large",
+      "reason": "rate-limit service backed by Redis"
+    },
+    {
+      "task": "realcode@300",
+      "key": "lima-vm__lima",
+      "bin": "large",
+      "reason": "Linux virtual machines"
+    },
+    {
+      "task": "realcode@320",
+      "key": "mozilla-ai__lumigator",
+      "bin": "large",
+      "reason": "ML platform of several services"
+    },
+    {
+      "task": "realcode@321",
+      "key": "canonical__pylxd",
+      "bin": "large",
+      "reason": "LXD client (needs an LXD server)"
+    },
+    {
+      "task": "realcode@342",
+      "key": "dapr__cli",
+      "bin": "large",
+      "reason": "Dapr CLI (Kubernetes, Docker)"
+    },
+    {
+      "task": "realcode@371",
+      "key": "secrethub__secrethub-cli",
+      "bin": "large",
+      "reason": "SecretHub web API"
+    },
+    {
+      "task": "realcode@385",
+      "key": "kubernetes-sigs__node-feature-discovery",
+      "bin": "large",
+      "reason": "Kubernetes node feature discovery"
+    },
+    {
+      "task": "realcode@389",
+      "key": "mopidy__mopidy",
+      "bin": "large",
+      "reason": "music server with audio back-ends"
+    },
+    {
+      "task": "realcode@427",
+      "key": "go-chassis__go-chassis",
+      "bin": "large",
+      "reason": "microservice framework with a service registry"
+    },
+    {
+      "task": "realcode@432",
+      "key": "kubernetes__cloud-provider-openstack",
+      "bin": "large",
+      "reason": "OpenStack cloud provider for Kubernetes"
+    },
+    {
+      "task": "realcode@438",
+      "key": "nolar__kopf",
+      "bin": "large",
+      "reason": "Kubernetes operator framework"
+    },
+    {
+      "task": "realcode@443",
+      "key": "pact-foundation__pact-python",
+      "bin": "large",
+      "reason": "Pact mock-service runtime"
+    },
+    {
+      "task": "realcode@450",
+      "key": "gotenberg__gotenberg",
+      "bin": "large",
+      "reason": "drives Chromium and LibreOffice"
+    },
+    {
+      "task": "realcode@455",
+      "key": "opencve__opencve",
+      "bin": "large",
+      "reason": "CVE service of several components (database, workers)"
+    }
+  ],
+  "dev": [
+    {
+      "task": "realcode@005",
+      "bin": "small",
+      "language": "Python",
+      "golden_loc": 371,
+      "forced": true
+    },
+    {
+      "task": "realcode@015",
+      "bin": "small",
+      "language": "Python",
+      "golden_loc": 714,
+      "forced": true
+    },
+    {
+      "task": "realcode@042",
+      "bin": "small",
+      "language": "Python",
+      "golden_loc": 1433,
+      "forced": true
+    },
+    {
+      "task": "realcode@064",
+      "bin": "medium",
+      "language": "Python",
+      "golden_loc": 1861,
+      "forced": true
+    },
+    {
+      "task": "realcode@093",
+      "bin": "medium",
+      "language": "Go",
+      "golden_loc": 2647,
+      "forced": true
+    },
+    {
+      "task": "realcode@078",
+      "bin": "medium",
+      "language": "Go",
+      "golden_loc": 2329,
+      "forced": false
+    },
+    {
+      "task": "realcode@198",
+      "bin": "medium",
+      "language": "Python",
+      "golden_loc": 5767,
+      "forced": false
+    },
+    {
+      "task": "realcode@152",
+      "bin": "medium",
+      "language": "Python",
+      "golden_loc": 4180,
+      "forced": false
+    },
+    {
+      "task": "realcode@281",
+      "bin": "large",
+      "language": "Python",
+      "golden_loc": 11151,
+      "forced": true
+    },
+    {
+      "task": "realcode@284",
+      "bin": "large",
+      "language": "Go",
+      "golden_loc": 11181,
+      "forced": true
+    },
+    {
+      "task": "realcode@319",
+      "bin": "large",
+      "language": "Python",
+      "golden_loc": 13698,
+      "forced": false
+    },
+    {
+      "task": "realcode@478",
+      "bin": "large",
+      "language": "Go",
+      "golden_loc": 1038680,
+      "forced": false
+    }
+  ],
+  "held_out": [
+    {
+      "task": "realcode@041",
+      "bin": "small",
+      "language": "Python",
+      "golden_loc": 1429
+    },
+    {
+      "task": "realcode@129",
+      "bin": "medium",
+      "language": "Python",
+      "golden_loc": 3454
+    },
+    {
+      "task": "realcode@050",
+      "bin": "medium",
+      "language": "Python",
+      "golden_loc": 1509
+    },
+    {
+      "task": "realcode@154",
+      "bin": "medium",
+      "language": "Go",
+      "golden_loc": 4305
+    },
+    {
+      "task": "realcode@227",
+      "bin": "medium",
+      "language": "Python",
+      "golden_loc": 7176
+    },
+    {
+      "task": "realcode@133",
+      "bin": "medium",
+      "language": "Python",
+      "golden_loc": 3470
+    },
+    {
+      "task": "realcode@098",
+      "bin": "medium",
+      "language": "Python",
+      "golden_loc": 2791
+    },
+    {
+      "task": "realcode@373",
+      "bin": "large",
+      "language": "Python",
+      "golden_loc": 20426
+    },
+    {
+      "task": "realcode@315",
+      "bin": "large",
+      "language": "Go",
+      "golden_loc": 13256
+    },
+    {
+      "task": "realcode@405",
+      "bin": "large",
+      "language": "Python",
+      "golden_loc": 27343
+    },
+    {
+      "task": "realcode@317",
+      "bin": "large",
+      "language": "Python",
+      "golden_loc": 13362
+    },
+    {
+      "task": "realcode@451",
+      "bin": "large",
+      "language": "Python",
+      "golden_loc": 59867
+    }
+  ]
+}
