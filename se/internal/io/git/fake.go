@@ -60,6 +60,9 @@ type Fake struct {
 	tags    map[string]string   // tag name -> the commit it names
 	stashes []map[string][]byte // what each Stash put aside, by path; nil bytes: the file was deleted
 	n       int
+	// Made holds the repositories New made, by folder, with the branch each starts on (a test reads it: the fake
+	// keeps no .git folder).
+	Made map[string]string
 }
 
 // NewFake is a folder that is not yet a repository.
@@ -391,6 +394,10 @@ func (f *Fake) New(dir string) (sio.Git, error) {
 		branch = "main"
 	}
 	g.Init(branch)
+	if f.Made == nil {
+		f.Made = map[string]string{}
+	}
+	f.Made[dir] = branch
 	return g, nil
 }
 
