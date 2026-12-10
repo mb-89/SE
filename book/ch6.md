@@ -32,7 +32,7 @@ Data: [ch6/contracts.json](https://github.com/mb-89/SE/blob/concept-research/ch6
 | C18 | Push to dev | E8 Push and release | E4 Registry and CLI, E9 Learning, The person | 4 |
 | C19 | Select and run tests | E7 Test selection | E2 Session and state, E4 Registry and CLI, E8 Push and release | 7 |
 | C20 | Delegate work | E5 Delegation | E4 Registry and CLI | 2 |
-| C21 | Set up SE: install, upgrade, repair and remove (person) | E1 Installer | The person | 12 |
+| C21 | Set up SE: install, upgrade, repair and remove (person) | E1 Installer | The person | 13 |
 | C22 | Packages and SE releases | E1 Installer |  | 2 |
 | C23 | Register in the harness | E1 Installer |  | 1 |
 | C24 | Talk to SE (person) | E2 Session and state | The person | 3 |
