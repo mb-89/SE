@@ -3,7 +3,7 @@
   "benchmark_repo": "https://github.com/ALEX-nlp/ICAE-EVAL",
   "benchmark_commit": "b33fe657bc813b0744def61d1fca9f5f3f9a1e9d",
   "stage": "stage2",
-  "status": "prepared; no run yet (waits for the SE commit and the gate)",
+  "status": "running",
   "plan": "ch8/benchmark-proposal.md sections 4, 6, 7; bench manager's plan of 10 Dec, approved by the person",
   "split": "bench/results/stage2-split-icae.json (seed 20261210; 12 dev, 12 held-out; learnings and change requests use dev results only)",
   "arms": {
@@ -191,7 +191,11 @@
   "timeout_minutes_per_run": 100,
   "person_turns_max": 3,
   "claude_code_version": "2.1.341",
-  "gate": "first realcode@005, arm se, run 1 only; then the bench manager's go",
+  "gate": {
+    "folder": "gate/",
+    "run": "realcode@005, arm se, run 1, before the stage; not one of the 3 runs",
+    "passed": "bench manager, 10 Dec"
+  },
   "deviations_from_icae": [
     "Docker: the agent reaches Docker only through a filter for its own container (ICAE's standard set-up gives it the full Docker socket). Same in both arms.",
     "Sandbox: the agent runs in its own mount and PID namespace; ICAE runs it on the host unconfined.",
@@ -204,5 +208,15 @@
     "headline: macro pass rate (mean over tasks) per bin and arm, micro beside it",
     "held-out small has 1 task: say that it says little",
     "realcode@478 gets its own line"
-  ]
+  ],
+  "se_commit": "e82b02f3218adc5c8d0112ab53aa8c440def0198 (concept-research, \"Land fix/pilot-breakages\")",
+  "se_install": "RUNME setup install --git-name bench --git-email bench@example.invalid </dev/null, in a fresh HOME per run, from a worktree at the SE commit; exit code in logs/*-install.log",
+  "adapter_fixes_after_gate": [
+    "SE's chapter folders (ch<N>/) move out of the tree before the evaluation, as docs/ does",
+    "se_refusals counts 'refused:' and 'critical:' in tool results and hook output only (the gate's first count was 0, the right one 1)",
+    "se_steps has two views: from_step_log (SE's .se/step.log: one line per agent turn, the step open at its end) and from_transcript (windows between se checkpoint commits, tokens from message_start/message_delta)",
+    "permission_denials: tool calls that Claude Code itself refused (result events), for example a script with rm it cannot check"
+  ],
+  "restart_safety": "the driver skips jobs with a ledger row and starts Docker, the Oracle and the shim again when they are down (the machine restarted once on 10 Dec)",
+  "start": "2026-12-10T20:58:04Z"
 }

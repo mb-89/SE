@@ -175,6 +175,9 @@ func run(args []string) error {
 		return err
 	}
 	transcript := filepath.Join(o.out, "transcripts", name+".jsonl")
+	// A run that starts again (after a restart of the machine) starts a fresh transcript.
+	_ = os.Remove(transcript)
+	_ = os.Remove(transcript + ".times")
 	var u usage
 	endedBy, session, prompt := "done", "", p.Prompt
 	personTurns, personWords, stubWords := 0, 0, 0
