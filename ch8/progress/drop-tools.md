@@ -78,5 +78,5 @@
 - The generated book (`book/ch3.md`, `book/ch5.md`) still names Vale and lefthook in the decision history. It
   may keep them.
 - The prose rules treat a table cell as the end of a sentence.
-- Rebased onto concept-research at 875ec30; suite-fix had not landed. One conflict in `ch6/contracts.py`: C21 use 1
+- Rebased onto concept-research at de39abb (a merge keeps the commits pushed earlier); suite-fix had not landed. One conflict in `ch6/contracts.py`: C21 use 1
   of CR-13 #830 sat next to my uses 2 and 3. I kept both.
