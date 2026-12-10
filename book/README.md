@@ -4,15 +4,17 @@ SE teaches a coding agent systematic engineering. It gives the agent a method, t
 
 ## Install and start
 
-You need Linux, Git, and Claude Code or the Copilot CLI with a signed-in account. Open a terminal in the folder of your project, then run this line:
+You need Linux, Git, and Claude Code or the Copilot CLI with a signed-in account. Get SE with Git: clone its repository, from the branch you want. A release branch holds the releases.
+
+Then open a terminal in the folder of your project and run `RUNME setup install` from your SE clone:
 
 ```sh
-git clone --branch release https://github.com/mb-89/SE.git ~/.se && ~/.se/RUNME setup install
+<your SE clone>/RUNME setup install
 ```
 
-The line puts SE in `~/.se` and installs each component that is missing. Then it starts a session with the SE agent in the current folder. The agent says that it is an SE agent, shows where this documentation is, and asks what to do next.
+RUNME installs each component that is missing. Then it starts a session with the SE agent in the current folder. The agent says that it is an SE agent, shows where this documentation is, and asks what to do next. A branch without a build needs Go: RUNME builds SE first.
 
-To update SE later, run the same line again.
+To update SE later, pull the new state of your clone and run the same line again.
 
 ## Start here
 
@@ -34,3 +36,7 @@ Each link below is a user story: what you do, and what SE does in reply. Each st
 ## How this book is built
 
 The chapters follow the steps that made SE, from the vision to the code. Each chapter starts with a short introduction. The rest of the chapter is generated from the data that the steps produced. To build the book, run `sh book/build.sh`.
+
+## Concept research
+
+The research behind SE (earlier systems, prior art) is not part of SE. Start at [content-map/README.md](https://github.com/mb-89/SE/blob/concept-research/content-map/README.md).
