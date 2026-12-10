@@ -1,6 +1,6 @@
 # Direction: chapter 8 as a plan and two fronts
 
-The person, 9 Dec 2026, after showing the LUNA cockpit (snapshot of 9 Dec, 14:20). Not decided in detail yet; this
+The person, after showing the LUNA cockpit. Not decided in detail yet; this
 records the direction so the chapter 7 and 8 rework can follow it. It comes from a flow that worked well on LUNA.
 
 This iteration finishes under the old model, with the board, the waves and the gates as they are. The second
@@ -46,7 +46,7 @@ to be built better, in Markdown rendered with obs.
   is green, and the documentation (`docs-direction.md`).
 - Open: whether SE offers this flow to its users (requirements), or it is only how SE is built for now.
 
-## The person, later on 9 Dec
+## The person, later
 
 - **When:** the second iteration of SE. The current rework of chapters 7 and 8 goes on as planned.
 - **Where the plan goes:** chapter 7. The plan replaces the waves, which were in chapter 7 already. Chapter 7 is then
@@ -56,7 +56,7 @@ to be built better, in Markdown rendered with obs.
   spawn no more above 10). If the queue is short of design reviews, add workers to the design front; if it is
   short of output reviews, add workers to the build front.
 
-## Critical points to work out (red team, 9 Dec), with the person's answers
+## Critical points to work out (red team), with the person's answers
 
 1. Review fatigue: hundreds of small reviews invite rubber-stamping. Mechanical checks run before the person sees
    a page; the share of rejected reviews is watched (none at all is a warning sign).
@@ -72,7 +72,7 @@ to be built better, in Markdown rendered with obs.
 9. Sorting by buffer gain ignores risk. Risky packages (spikes) go first.
 10. Progress counts packages, not value. Show the stories' acceptance tests turning green (burn-up).
 
-The person's answers, 9 Dec:
+The person's answers:
 
 - **1 Review fatigue:** an accepted danger. Mechanical checks before the person sees a page: yes. A second agent
   (a reviewer agent) reads the page first: yes. Only what is critical goes to the person. A loop learns from each
@@ -94,7 +94,7 @@ The person's answers, 9 Dec:
 - **7 Scaling:** running workers finish, never stopped; the total is capped; a rough size check by Little's law.
   The control loop itself is worked out later.
 
-## Where the flow applies (the person, 9 Dec)
+## Where the flow applies (the person)
 
 The flow has two parts, and they apply in different places.
 
@@ -110,7 +110,7 @@ The flow has two parts, and they apply in different places.
 
 For the second iteration, like the rest of this note. `ch8/flow-research.md` tests both parts against sources.
 
-## After the research (the person, 9 Dec)
+## After the research (the person)
 
 - **Acceptance stays light.** No hidden tests, no mutation-testing machinery, no build attestation. Editing a test
   to get green is the agent taking a shortcut, not malice, and lenient by default covers it: at blessing SE stores
@@ -129,18 +129,53 @@ For the second iteration, like the rest of this note. `ch8/flow-research.md` tes
 - **Where the plan and two fronts match:** wherever a high-level separation is fixed first and planned, so that the
   details can then be worked out in parallel.
 
-## Cloud delegation (the person, 9 Dec)
+## The work item: one page in all its states (the person)
+
+The review queue holds work items. A work item is one page for one unit of work: a block of requirements, a
+change request, a package. The person and the agent see the same page in each state. "Work item" is a working name.
+
+- **A one-pager at first glance.** Bottom line up front: the most important part first. Each section expands. Each
+  state is a tab.
+- **A progress bar at the top** shows the state and the number of review rounds so far.
+- **Two blessings, no more.**
+  1. **Design input.** The agent writes it as a proposal, with the tests and the plan. Open points and decisions are
+     marked. Each decision has a switch set to the agent's proposed answer, and a field where the person writes what
+     they want instead. The person blesses the tab.
+  2. **Output.** The agent fills in its checklist (each step done, each test green), its evidence and its
+     deviations. The person blesses the tab.
+- **Mechanical checks first.** Everything that a tool can check is checked before the person sees a tab. Test runs
+  are SE's own runs, not the agent's claims.
+- It replaces the design input page and the output report above: they become the work item's two tabs.
+
+To design before SE uses it everywhere. Prior art to learn from:
+
+- The A3 report (Toyota): one sheet for one problem, plan on the left, do, check and act on the right; the same
+  sheet grows as the work goes on. [lean.org](https://www.lean.org/lexicon-terms/a3-report/),
+  [MIT Sloan Management Review](https://sloanreview.mit.edu/article/toyotas-secret-the-a3-report).
+- Kiro specs: requirements, design and tasks as three files, with an approval between each.
+  [kiro.dev](https://kiro.dev/docs/specs/index).
+- GitHub Copilot Workspace (preview 2024): a spec as "current" and "proposed" bullet lists, then a plan, then the
+  diff; an edit upstream regenerates what follows.
+  [user manual](https://github.com/githubnext/copilot-workspace-user-manual/blob/main/overview.md).
+- Engineering change records in PLM systems: a request (ECR) is assessed and approved, then becomes an order (ECO);
+  the record has a cover page and a workflow tab. [Oracle Agile PLM](https://docs.oracle.com/cd/E50306_29/otn/pdf/user/html_agaad/output/chapter_7.htm),
+  [PTC](https://www.ptc.com/en/blogs/plm/what-is-an-engineering-change-request).
+
+Open: the name; the form for iteration 2 (by hand) and for iteration 3 (Markdown, rendered as HTML; comments come
+back through the `html::` bridge).
+
+## Cloud delegation (the person)
 
 Cloud delegation is an important use case: workers run as cloud sessions, and the cloud parts talk to each other
 through GitHub and its issues. GitHub (`gh`) becomes a dependency of SE then. Next iteration, not this one.
 
-## Architecture: a star around an index (the person, 9 Dec)
+## Architecture: a star around an index (the person)
 
 The person's intent: modules talk only to one central part, the index, and everything goes through it. Each module
 has one interface to the index; the number of interfaces stays close to the number of modules. Contracts that go
 crosswise between modules are not wanted.
 
-What this iteration has instead (counted 9 Dec): 10 elements and 43 contracts. 6 are the I/O modules (files, git,
+What iteration 1 has: 10 elements and 43 contracts. 6 are the I/O modules (files, git,
 programs, harness, clock, OS), 16 face only the outside (person, harness, CLI), and 21 run between elements.
 33 of the 45 possible element pairs are connected; E2, E4 and E10 each touch 9 others. E2 (session and state) is
 the nearest thing to a hub (13 contracts), but it is not the only path. For about 12,300 lines of Go product code

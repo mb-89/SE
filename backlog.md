@@ -52,6 +52,13 @@ Notes: [ch8/git-research.md](ch8/git-research.md), section "Proposal".
 
 - SE developer as a stakeholder (the person): story 9 on the board (e1054), the arc of a release with the benchmark. One benchmark mechanism: an agent in its own session, started by hand, asked for at releases and overhauls, with a skip check first. Its use cases and requirements come at the next walk.
 
+## Verbosity (the person)
+- Agents write too much, in prose and in code. SE must stop it from the start.
+- SE has rules for prose: simple technical English (ASD-STE100) and each fact once. Its agent file has none for code.
+- The SlopCodeBench pilot: SE's code was less verbose on one problem and more on three. The bench manager breaks it
+  down per rule. Candidates: a code rule in the agent file, a verbosity check in the push checks, the trend in the
+  benchmark history.
+
 ## Open work
 - SE's code folders (12 plus 3 files) break the rule of 5 ([ch8/chapter8.md](ch8/chapter8.md)).
 - Which repository decides the mode of a call ([ch8/review-cr9.md](ch8/review-cr9.md) finding 2; open point 5 of chapter 8).
