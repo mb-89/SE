@@ -44,6 +44,9 @@ Notes: [ch8/git-research.md](ch8/git-research.md), section "Proposal".
 ## The landing page's two missing pieces (10 Dec, the person)
 - The full documentation hosted as pages: the latest release and the latest development version.
 
+## Benchmark (10 Dec, the person)
+- SE against a bare agent, a product built and then changed: design in [ch8/benchmark-research.md](ch8/benchmark-research.md), open decisions D1 to D9. A new session takes it.
+
 ## Open work
 - SE's code folders (12 plus 3 files) break the rule of 5 ([ch8/chapter8.md](ch8/chapter8.md)).
 - Which repository decides the mode of a call ([ch8/review-cr9.md](ch8/review-cr9.md) finding 2; open point 5 of chapter 8).
