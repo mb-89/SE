@@ -4,13 +4,9 @@ SE teaches a coding agent systematic engineering. You say what you want; the age
 
 ## Install
 
-You need Claude Code or the GitHub Copilot CLI, installed and signed in. The released version:
-
 ```sh
-git clone --branch release https://github.com/mb-89/SE.git se && se/RUNME setup install
+git clone --branch <release|dev> https://github.com/mb-89/SE.git se && se/RUNME setup install
 ```
-
-For the development version, clone with `--branch dev`. RUNME installs everything that is missing, then starts your agent with SE.
 
 ## Run the showcase
 
@@ -18,11 +14,9 @@ For the development version, clone with `--branch dev`. RUNME installs everythin
 se/RUNME showcase
 ```
 
-It makes a scratch project and starts your agent with SE on a small goal: a tool that renames photos by the date they were taken.
-
 ## Documentation
 
-The full documentation: [released version](https://mb-89.github.io/SE/) or [development version](https://mb-89.github.io/SE/dev/).
+[released version](https://mb-89.github.io/SE/) or [development version](https://mb-89.github.io/SE/dev/).
 
 ## Who it is for
 
