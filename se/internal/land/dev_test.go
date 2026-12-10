@@ -44,19 +44,17 @@ func world(t *testing.T) (sio.IO, *files.Fake, *git.Fake) {
 	if _, err := g.CommitAll("work: add a note", false); err != nil {
 		t.Fatal(err)
 	}
-	p := programs.NewFake() // Vale finds nothing
-	p.TeachProgram("vale", func([]string, string) sio.Result { return sio.Result{Stdout: "{}\n"} })
-	return sio.IO{Files: tree, Git: g, Programs: p, Harness: harness.NewFake(nil), Env: map[string]string{}}, tree, g
+	return sio.IO{Files: tree, Git: g, Programs: programs.NewFake(), Harness: harness.NewFake(nil), Env: map[string]string{}}, tree, g
 }
 
-// Finding 2 of the wave 3 review (F26, F32): the push to dev reads Vale's findings on the changed prose files at their
-// level in force: a warning does not stop it; the prose rule raised to error does.
+// Finding 2 of the wave 3 review (F26, F32): the push to dev reads the prose findings on the changed prose files at
+// their level in force: a warning does not stop it; the prose rule raised to error does (CR-13 #829: SE's own rules).
 func TestPushDevProse(t *testing.T) {
 	x, tree, g := world(t)
-	x.Programs.(*programs.Fake).TeachProgram("vale", func(args []string, _ string) sio.Result {
-		return sio.Result{Exit: 1, Stdout: `{"notes/a.md": [{"Check": "Vale.Terms", "Message": "Use 'note'", "Match": "Note", ` +
-			`"Action": {"Name": "replace", "Params": ["note"]}, "Line": 1}]}`}
-	})
+	_ = tree.Seed("notes/a.md", []byte("We leverage a note.\n"))
+	if _, err := g.Commit("work: leverage", nil, []string{"notes/a.md"}); err != nil {
+		t.Fatal(err)
+	}
 	if a := PushDev(x, schema()); a.Kind != cli.Done || !strings.Contains(a.Result, "checks 0 error, 1 warning") {
 		t.Fatalf("warning: %+v", a)
 	}
@@ -66,12 +64,12 @@ func TestPushDevProse(t *testing.T) {
 	if _, err := g.Commit("setting", sio.Trailers{{Key: "SE-Setting", Value: "rule.doc-003.level=error"}}, []string{"se.toml"}); err != nil {
 		t.Fatal(err)
 	}
-	seed("notes/a.md", "Note two.\n")
+	seed("notes/a.md", "We leverage note two.\n")
 	if _, err := g.Commit("work: note two", nil, []string{"notes/a.md"}); err != nil {
 		t.Fatal(err)
 	}
 	if a := PushDev(x, schema()); a.Kind != cli.Refusal || a.Note.Cause != "1 error finding (doc-003 in notes/a.md:1)" ||
-		a.Note.Remedy != `replace "Note" with "note"` {
+		a.Note.Remedy != `replace "leverage" with "use"` {
 		t.Fatalf("error: %+v", a)
 	}
 }

@@ -360,7 +360,6 @@
     "C42"
    ],
    "owns": [
-    ".vale.ini",
     ".se/findings.json",
     "modules.toml"
    ],
@@ -371,8 +370,8 @@
    ],
    "constraints": [
     "Medium: Go, inside the one `se` binary (the system language: one file per OS to install, starts in milliseconds at each hook call); one hook adapter per harness dialect",
-    "Budget: hook per tool call 0.2 s, Vale on a changed file 1 s, trace check 2 s (Q1); checks on a change 1 min (Q2 push to dev)",
-    "Bought parts: Vale 3.x, contextgit (DEC6 tripwire: it cannot report what traces to nothing), the harness OS sandboxes",
+    "Budget: hook per tool call 0.2 s, the prose rules on a changed file 1 s, trace check 2 s (Q1); checks on a change 1 min (Q2 push to dev)",
+    "Bought parts: contextgit (DEC6 tripwire: it cannot report what traces to nothing), the harness OS sandboxes; SE checks its prose rules itself (CR-13 #829: Vale went)",
     "Severity per rule: info, warning, error; critical only when SE's own machinery is not in force (F10: se-008). Each rule declares its default level; the level in force comes from C04 (story 3.1)"
    ],
    "not_done": [
@@ -387,7 +386,7 @@
     "a command it cannot read (interpreter, unknown program, PowerShell) -> allow, log \"unguarded\" (the sandbox is the guard); in a foreign project allow and log nothing",
     "`git push --no-verify` -> refused by the git module's entry, remedy `se push dev` (A8)",
     "a module's shell block list missing or unreadable -> the call is allowed; the critical finding se-008 (C29)",
-    "a prose file changed -> Vale and the word rules in the background; each break at its rule's severity, warning for now (F32)",
+    "a prose file changed -> SE's prose rules (sentences of at most 25 words, its word list; CR-13 #829) in the background; each break at its rule's severity, warning for now (F32)",
     "an error or critical finding open -> a push to dev refused (C18); warnings are read only at a push to release (C32)",
     "`rule.all.on = false` -> every check silent; logged once (F11)",
     "each refusal -> logged with its rule (the retro counts false refusals)",
@@ -405,15 +404,15 @@
     "result": "Iteration 1: 13 of 15 commands as expected (missed `ls;` and `$X/f`). Iteration 2: 17 of 17 on the designer's set, but it failed open on 11 of the Gate 6 reviewer's probes (`cd /etc && ...`, `-C`, `-t`, `of=`, `>|`, symlinks, `--no-verify`) and refused the repository root. Iteration 3: an unknown program is unguarded, `cd` tracked, links resolved; 17 of 17 on each set (the reviewer's set was seen before iteration 3, so it is a regression set, not a blind test). 0.04 s per call with Python process start, printed by the sketch (budget 0.2 s). Learned: the hook cannot guard interpreters or PowerShell; the sandbox must, and a blind command set belongs in chapter 7. Iteration 4 (CR-1): the settings area guarded; 12 of 12 on the designer's settings cases and 4 of 4 tool calls; an interpreter write to `se.toml` stays unguarded, so E2 checks the hash. Iteration 5 (CR-2): every `se config set` from a tool call is refused (12 of 12 settings cases again); the person's typed `/se-config` reaches `se config` through the prompt hook (4 of 4 prompt cases). Whether both harnesses give the hook the typed slash command is A13, a chapter 7 test. Iteration 6 (package review): flags before `config`, `reset`, and the prefixes env, timeout, nohup are refused (7 of 7 on the reviewer's probes, seen); `bash -c`, interpreters and a nested harness stay unguarded, and are logged (SE guards against mistakes, not malice); the prompt hook parses its arguments and never runs them as shell (5 of 5)."
    },
    "covers": {
-    "F10": "monitors in the background (hooks, Vale) without agent turns; critical only for se-008 (C05)",
+    "F10": "monitors in the background (hooks, the prose rules) without agent turns; critical only for se-008 (C05)",
     "F40": "C05: the result of the OS door's suite is the finding se-009, info when it passes, a warning naming each failed case; it never blocks a push to dev",
     "F14": "C13: no monitors without the marker",
     "F28": "C29: the shell door applies the modules' shell block lists; an entry for a step that a tool replaces follows `step.<id>.manual` (C04): allow with a warning, or refuse",
     "F31": "C30 trace through contextgit",
-    "F32": "tool part: Vale and the word rules in the background; judgment part: one prose review agent (E5 `se-prose-review`) reads all prose together at the end of the implementation step; each rule has a severity, warning for now",
+    "F32": "tool part: SE's prose rules in the background (sentence length, word list; CR-13 #829); judgment part: one prose review agent (E5 `se-prose-review`) reads all prose together at the end of the implementation step; each rule has a severity, warning for now",
     "F8": "a gap between a step's output and its template is a finding (C05)",
     "Q14": "each finding logged through C06",
-    "Q1": "hook 0.2 s per call, Vale 1 s per changed file, trace check 2 s (constraints)",
+    "Q1": "hook 0.2 s per call, the prose rules 1 s per changed file, trace check 2 s (constraints)",
     "Q2": "checks 1 min at a push to dev",
     "Q10": "one rule removed through its setting (C04) changes no other rule or tool",
     "Q3": "foreign mode: the shell door does not fire and E6 writes nothing (C13)",
@@ -498,7 +497,6 @@
     "C43"
    ],
    "owns": [
-    "lefthook.yml",
     "cliff.toml",
     ".se/releases/"
    ],
@@ -506,7 +504,7 @@
     "land/"
    ],
    "constraints": [
-    "Medium: Go, inside the one `se` binary (the system language: one file per OS to install, starts in milliseconds at each hook call); lefthook pre-push, git-cliff for the version bump and the changelog (K7.5; cocogitto needs crates.io, IF2)",
+    "Medium: Go, inside the one `se` binary (the system language: one file per OS to install, starts in milliseconds at each hook call); no Git hook (CR-13 #828: lefthook went; its hook was never wired), git-cliff for the version bump and the changelog (K7.5; cocogitto needs crates.io, IF2)",
     "Budget: merge, gate and push 1 min of the 5 min push to dev (Q2)",
     "Every gate check runs locally, no hosted CI (C7)"
    ],

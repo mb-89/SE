@@ -799,7 +799,7 @@ func fakeStep(v any) (name, version string) {
 }
 
 // osStep reads an os setup step: the name of the operating system the OS door's fake plays (linux or windows), and
-// the package operations it is told to fail ("install vale", "remove vale") (C44 fake). "fail" is a list, or a map
+// the package operations it is told to fail ("install git", "remove git") (C44 fake). "fail" is a list, or a map
 // from the operation to the output the package manager gives when it fails (osFailOutput).
 func osStep(v any) (name string, fail []string) {
 	if s, ok := v.(string); ok {
@@ -816,8 +816,8 @@ func osStep(v any) (name string, fail []string) {
 	return fmt.Sprint(m["name"]), strs(m["fail"])
 }
 
-// osFailOutput reads the output each failing package operation of an os step gives: {"fail": {"install vale":
-// "E: Unable to locate package vale\n..."}} (C44 fake, C21.e3: SE reports its first meaningful line).
+// osFailOutput reads the output each failing package operation of an os step gives: {"fail": {"install git":
+// "E: Unable to locate package git\n..."}} (C44 fake, C21.e2: SE reports its first meaningful line).
 func osFailOutput(v any) map[string]string {
 	m, _ := v.(map[string]any)
 	fm, _ := m["fail"].(map[string]any)
@@ -829,7 +829,7 @@ func osFailOutput(v any) map[string]string {
 }
 
 // osTakes reads the fake seconds each package operation of an os step takes on the fake clock (C44 fake, C43.u8):
-// {"os": {"name": "linux", "takes": {"install vale": 130}}}.
+// {"os": {"name": "linux", "takes": {"install git": 130}}}.
 func osTakes(v any) map[string]any {
 	m, _ := v.(map[string]any)
 	t, _ := m["takes"].(map[string]any)

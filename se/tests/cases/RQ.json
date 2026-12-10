@@ -698,7 +698,7 @@
    "C21.u10"
   ],
   "claims": [
-   "Q15.v: a long operation (the install of vale, 130 s on the fake clock) prints a progress line at least once a minute until it ends"
+   "Q15.v: a long operation (the install of git, 130 s on the fake clock) prints a progress line at least once a minute until it ends"
   ],
   "level": "system",
   "reqs": [
@@ -714,7 +714,7 @@
     "os": {
      "name": "linux",
      "takes": {
-      "install vale": 130
+      "install git": 130
      }
     }
    },
@@ -734,7 +734,7 @@
    ]
   },
   "status": "ready",
-  "note": "A work test: the OS door's fake takes 130 s of the fake clock for the install of vale (C40, C44 fake); the progress form is C43.u8 (lookback-2 B4, lookback-3 #20).",
+  "note": "A work test: the OS door's fake takes 130 s of the fake clock for the install of git (C40, C44 fake); the progress form is C43.u8 (lookback-2 B4, lookback-3 #20).",
   "wave": 3
  },
  {
@@ -798,7 +798,7 @@
    "C21.u6"
   ],
   "claims": [
-   "Q17.v: remove and add a sample component (vale) through RUNME setup; the other components stay as they were",
+   "Q17.v: remove and add a sample component (git) through RUNME setup; the other components stay as they were",
    "Q17: when a removed component is missing for another, SE names both"
   ],
   "level": "system",
@@ -824,22 +824,22 @@
      "cmd": "RUNME setup install"
     },
     {
-     "cmd": "RUNME setup remove vale"
+     "cmd": "RUNME setup remove git"
     }
    ]
   },
   "want": {
    "exit": 0,
    "stdout_contains": [
-    "removed vale",
-    "used by: E6 Checks"
+    "removed git",
+    "used by: every element"
    ]
   },
   "status": "ready",
   "wave": 3
  },
  {
-  "id": "Q17.vc", "reference": true,
+  "id": "Q17.vc",
   "source": "Q17.v",
   "text": "Test: add, remove and reorder a sample component through `RUNME setup`; no file of another component changes; with every component removed, only the RUNME script remains",
   "serves": [
@@ -847,7 +847,7 @@
    "C21.u12"
   ],
   "claims": [
-   "Q17.v: add a component back, in another order than the install made them: the result is the same set of components"
+   "Q17.v: add a component back after its removal: the result is the same set of components"
   ],
   "level": "system",
   "reqs": [
@@ -872,16 +872,10 @@
      "cmd": "RUNME setup install"
     },
     {
-     "cmd": "RUNME setup remove vale"
+     "cmd": "RUNME setup remove git"
     },
     {
-     "cmd": "RUNME setup remove lefthook"
-    },
-    {
-     "cmd": "RUNME setup install lefthook"
-    },
-    {
-     "cmd": "RUNME setup install vale"
+     "cmd": "RUNME setup install git"
     },
     {
      "cmd": "RUNME setup list"
@@ -892,17 +886,16 @@
    "exit": 0,
    "stdout_contains": [
     "se ",
-    "vale",
-    "lefthook",
+    "git",
     "claude"
    ]
   },
   "status": "ready",
-  "note": "Components have no order (C21.u12, CR-13 part 2 #46); \"no file of another component changes\" is checked by the lockfile at the next session start (F10.vb).",
+  "note": "Components have no order (C21.u12, CR-13 part 2 #46); with Git the one package (CR-13 #828, #829) the order is that of a removal and an install. On a real machine Git was there before SE: the install takes it as it is, so no package manager runs. \"no file of another component changes\" is checked by the lockfile at the next session start (F10.vb).",
   "wave": 3
  },
  {
-  "id": "Q17.vd", "reference": true,
+  "id": "Q17.vd",
   "source": "Q17.v",
   "text": "Test: add, remove and reorder a sample component through `RUNME setup`; no file of another component changes; with every component removed, only the RUNME script remains",
   "serves": [
@@ -911,7 +904,7 @@
    "C21.u6"
   ],
   "claims": [
-   "Q17.v: no file of another component changes: after vale is removed and added again, the next session start finds no installed file that differs from the lockfile"
+   "Q17.v: no file of another component changes: after git is removed and added again, the next session start finds no installed file that differs from the lockfile"
   ],
   "level": "system",
   "reqs": [
@@ -939,10 +932,10 @@
      "cmd": "RUNME setup install"
     },
     {
-     "cmd": "RUNME setup remove vale"
+     "cmd": "RUNME setup remove git"
     },
     {
-     "cmd": "RUNME setup install vale"
+     "cmd": "RUNME setup install git"
     },
     {
      "hook": "SessionStart",
@@ -969,7 +962,7 @@
   "wave": 3
  },
  {
-  "id": "Q17.ve", "reference": true,
+  "id": "Q17.ve",
   "source": "Q17.v",
   "text": "Test: add, remove and reorder a sample component through `RUNME setup`; no file of another component changes; with every component removed, only the RUNME script remains",
   "serves": [
@@ -978,7 +971,7 @@
    "C21.u6"
   ],
   "claims": [
-   "C21.u12: RUNME setup install vale installs that one component; the files of the other components are not written again"
+   "C21.u12: RUNME setup install git installs that one component; the files of the other components are not written again"
   ],
   "level": "system",
   "reqs": [
@@ -1007,12 +1000,12 @@
     },
     {
      "file": {
-      "path": "{install}/components/lefthook/lefthook.yml",
+      "path": "{install}/hooks/pre.sh",
       "text": "changed by hand\n"
      }
     },
     {
-     "cmd": "RUNME setup install vale"
+     "cmd": "RUNME setup install git"
     },
     {
      "hook": "SessionStart",
@@ -1028,11 +1021,11 @@
    "exit": 0,
    "stdout_starts": "critical: installed SE differs from its lockfile",
    "stdout_contains": [
-    "components/lefthook/lefthook.yml"
+    "hooks/pre.sh"
    ]
   },
   "status": "ready",
-  "note": "A file of lefthook changed by hand stays changed after the install of vale: the session start names it (lookback-2 B5).",
+  "note": "A file of the se component changed by hand stays changed after the install of git: the session start names it (lookback-2 B5).",
   "wave": 3
  }
 ]

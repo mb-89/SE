@@ -20,7 +20,7 @@ import (
 // claude and copilot are the harness programs (E5 delegation, E9 retro). sh runs the check lines of the RAID
 // register, which the person writes (F22; the list guards against mistakes, not against the person).
 func List() []string {
-	return []string{"apm", "winget", "apt", "vale", "contextgit", "pytest", "go", "jest", "lefthook", "git-cliff", "claude", "copilot", "sh"}
+	return []string{"apm", "winget", "apt", "contextgit", "pytest", "go", "jest", "git-cliff", "claude", "copilot", "sh"}
 }
 
 func onList(list []string, name string) error {

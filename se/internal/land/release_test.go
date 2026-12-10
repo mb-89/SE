@@ -216,18 +216,16 @@ func TestReleaseTestsNotRun(t *testing.T) {
 	}
 }
 
-// Finding 2 of the wave 3 review (C32, F16): a project with prose releases: Vale's alerts are open warnings that
-// give no tag; with none, it tags.
+// Finding 2 of the wave 3 review (C32, F16): a project with prose releases: the breaks of the prose rules are open
+// warnings that give no tag; with none, it tags (CR-13 #829: SE's own rules).
 func TestReleaseProse(t *testing.T) {
-	x, tree, g, p := releaseWorld(t)
-	commit(t, tree, g, "README.md", "docs: readme")
-	p.Teach("vale --output=JSON README.md", sio.Result{Exit: 1, Stdout: `{"README.md": [{"Check": "Vale.Spelling", ` +
-		`"Message": "Did you really mean 'readme'?", "Match": "readme", "Line": 1}]}`})
-	if a, _ := release(x, "y\n"); a.Kind != cli.Refusal ||
-		a.Note.Cause != "no tag: 1 open finding: doc-003 warning in README.md:1 (Vale.Spelling: Did you really mean 'readme'?)" {
-		t.Fatalf("alert: %+v", a)
+	x, tree, g, _ := releaseWorld(t)
+	commit(t, tree, g, "README.md", "We leverage it.")
+	if a, _ := release(x, "y\n"); a.Kind != cli.Refusal || a.Note.Cause != "no tag: 1 open finding: doc-003 warning in "+
+		"README.md:1 (SE.Words: Use the common word 'use', not 'leverage' (ASD-STE100).)" {
+		t.Fatalf("break: %+v", a)
 	}
-	p.Teach("vale --output=JSON README.md", sio.Result{Stdout: "{}\n"})
+	commit(t, tree, g, "README.md", "We use it.")
 	if a, _ := release(x, "y\n"); a.Result != "tagged v0.1.0 on release; not pushed: no remote" {
 		t.Fatalf("clean: %+v", a)
 	}

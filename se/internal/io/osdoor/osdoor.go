@@ -58,11 +58,11 @@ func (s sys) shell() (string, string) {
 	return "bash", "-c"
 }
 
-// manager gives the package manager of the system and its install line for the package ("vale" or "vale=3.10").
+// manager gives the package manager of the system and its install line for the package ("git" or "git=2.43").
 func (s sys) manager(pkg string) (string, []string) {
 	if s == "windows" {
 		name, version, _ := strings.Cut(pkg, "=")
-		args := []string{"install", "--id", name, "--exact", "--silent", "--accept-source-agreements", "--accept-package-agreements"}
+		args := []string{"install", "--id", sio.WingetID(name), "--exact", "--silent", "--accept-source-agreements", "--accept-package-agreements"}
 		if version != "" {
 			args = append(args, "--version", version)
 		}
@@ -74,7 +74,7 @@ func (s sys) manager(pkg string) (string, []string) {
 // remover gives the package manager of the system and its remove line for the package.
 func (s sys) remover(pkg string) (string, []string) {
 	if s == "windows" {
-		return "winget", []string{"uninstall", "--id", pkg, "--exact", "--silent"}
+		return "winget", []string{"uninstall", "--id", sio.WingetID(pkg), "--exact", "--silent"}
 	}
 	return "apt", []string{"remove", "-y", pkg}
 }
@@ -114,11 +114,11 @@ func firstLine(out string, exit int) string {
 type Fake struct {
 	OS        string            // "linux" or "windows"
 	Version   string            // the version Name gives
-	Fail      []string          // package operations that fail: "install vale", "remove vale"
+	Fail      []string          // package operations that fail: "install git", "remove git"
 	Installed map[string]string // packages on the machine, with their versions
 	NoManager bool              // the machine has no package manager
-	Takes     map[string]int    // the seconds a package operation takes on the fake clock: "install vale": 130 (C40, C43.u8)
-	FailOut   map[string]string // the output a failing package operation gives: "install vale": "E: ..." (C21.e3)
+	Takes     map[string]int    // the seconds a package operation takes on the fake clock: "install git": 130 (C40, C43.u8)
+	FailOut   map[string]string // the output a failing package operation gives: "install git": "E: ..." (C21.e2)
 	// Clock takes the time of a package operation (Takes); nil: no time
 	Clock  interface{ Sleep(time.Duration) }
 	taught map[string]sio.Result
@@ -204,7 +204,7 @@ func (f *Fake) Mode(path string, mode uint32) error {
 
 func (f *Fake) Lines(b []byte) ([]string, error) { return sys(f.OS).lines(b), nil }
 
-// Install starts the package manager of the system as a taught program; untaught, it installs; "vale=3.10" names
+// Install starts the package manager of the system as a taught program; untaught, it installs; "git=2.43" names
 // the version. A package told to fail gives its output (FailOut, or the manager's "unable to locate" line).
 func (f *Fake) Install(pkg string) error {
 	name, version, _ := strings.Cut(pkg, "=")
@@ -240,7 +240,7 @@ func (f *Fake) Packages() (map[string]string, error) {
 	return out, nil
 }
 
-// op runs one package operation ("install vale"): refused with no package manager, failed as told, after the fake
+// op runs one package operation ("install git"): refused with no package manager, failed as told, after the fake
 // time it takes.
 func (f *Fake) op(verb, name, m string, args []string) error {
 	if f.NoManager {

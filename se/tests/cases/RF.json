@@ -34,7 +34,7 @@
      "cmd": "RUNME setup install"
     },
     {
-     "cmd": "RUNME setup remove vale"
+     "cmd": "RUNME setup remove git"
     },
     {
      "cmd": "RUNME setup install",
@@ -48,12 +48,11 @@
   "want": {
    "exit": 0,
    "stdout_contains": [
-    "vale",
-    "lefthook"
+    "git"
    ]
   },
   "status": "ready",
-  "note": "The last step lists what is installed: vale is back. That the install line skips the rest without a line is S1.r3.",
+  "note": "The last step lists what is installed: git is back. That the install line skips the rest without a line is S1.r3.",
   "wave": 3
  },
  {
@@ -67,7 +66,7 @@
    "C44.u8"
   ],
   "claims": [
-   "F3.v: an upgrade waits for confirmation: an older dependency (Vale 3.9 on the machine, SE requires 3.10) is listed and, on no, not upgraded"
+   "F3.v: an upgrade waits for confirmation: an older dependency (Git 2.43 on the machine, SE requires 2.50) is listed and, on no, not upgraded"
   ],
   "level": "system",
   "reqs": [
@@ -83,7 +82,7 @@
     "os": {
      "name": "linux",
      "installed": {
-      "vale": "3.9"
+      "git": "2.43"
      }
     }
    },
@@ -95,9 +94,9 @@
      "se": [
       "7.2.0"
      ],
-     "vale": [
-      "3.9",
-      "3.10"
+     "git": [
+      "2.43",
+      "2.50"
      ]
     }
    }
@@ -116,14 +115,14 @@
   "want": {
    "exit": 0,
    "stdout_contains": [
-    "vale 3.9"
+    "git 2.43"
    ],
    "stdout_not_contains": [
-    "vale 3.10"
+    "git 2.50"
    ]
   },
   "status": "ready",
-  "note": "The OS door's fake names the packages already on the machine; the release source offers Vale 3.10, which SE 7.2.0 requires (CR-13 part 2 #26, #27). That the list of upgrades is shown and asked is S1.r3b.",
+  "note": "The OS door's fake names the packages already on the machine; the release source offers Git 2.50, which SE 7.2.0 requires (CR-13 part 2 #26, #27). That the list of upgrades is shown and asked is S1.r3b.",
   "wave": 3
  },
  {
@@ -153,7 +152,7 @@
     "os": {
      "name": "linux",
      "installed": {
-      "vale": "3.9"
+      "git": "2.43"
      }
     }
    },
@@ -165,9 +164,9 @@
      "se": [
       "7.2.0"
      ],
-     "vale": [
-      "3.9",
-      "3.10"
+     "git": [
+      "2.43",
+      "2.50"
      ]
     }
    }
@@ -186,66 +185,10 @@
   "want": {
    "exit": 0,
    "stdout_contains": [
-    "vale 3.10"
+    "git 2.50"
    ]
   },
   "status": "ready",
-  "wave": 3
- },
- {
-  "id": "F3.ve", "reference": true,
-  "source": "F3.v",
-  "text": "Test: a second run prints no install lines; an upgrade waits for confirmation; a downgrade warns first",
-  "serves": [
-   "F3.v",
-   "C21.u2",
-   "C44.u8"
-  ],
-  "claims": [
-   "F3: the install line where SE is installed installs a missing dependency, and only that one has a line"
-  ],
-  "level": "system",
-  "reqs": [
-   "F3"
-  ],
-  "needs": [
-   "E1",
-   "E10"
-  ],
-  "kind": "cli",
-  "setup": [
-   {
-    "os": "linux"
-   },
-   {
-    "fake": "claude"
-   }
-  ],
-  "run": {
-   "steps": [
-    {
-     "cmd": "RUNME setup install"
-    },
-    {
-     "cmd": "RUNME setup remove vale"
-    },
-    {
-     "cmd": "RUNME setup install",
-     "stdin": "n\n"
-    }
-   ]
-  },
-  "want": {
-   "exit": 0,
-   "stdout_contains": [
-    "vale"
-   ],
-   "stdout_not_contains": [
-    "lefthook"
-   ]
-  },
-  "status": "ready",
-  "note": "The answer of the second install line: vale has a line, the installed lefthook has none (C21.u2; lookback-1 #28).",
   "wave": 3
  },
  {
@@ -1366,62 +1309,6 @@
   },
   "status": "ready",
   "note": "{home} is the scratch home; the harness settings there lose SE's hooks (C23.e2).",
-  "wave": 3
- },
- {
-  "id": "F10.vf",
-  "source": "F10.v",
-  "text": "Test with a known breach, timed; inspection: the monitors add no turns; test: a changed installed file gives a critical finding, reported first at the next session start, and the repair closes it",
-  "serves": [
-   "F10.v",
-   "Q17.v",
-   "C38.e1"
-  ],
-  "claims": [
-   "F10: any other failure of SE is a warning: a check tool that is not installed gives se-001 as a warning, not critical",
-   "Q17: SE installs nothing itself: the remedy names the setup command"
-  ],
-  "level": "system",
-  "reqs": [
-   "F10"
-  ],
-  "needs": [
-   "E6"
-  ],
-  "kind": "cli",
-  "setup": [
-   {
-    "se_project": {}
-   },
-   {
-    "missing": "vale"
-   },
-   {
-    "file": {
-     "path": "docs/a.md",
-     "text": "# A\n\nA short note.\n"
-    }
-   },
-   {
-    "commit": "docs"
-   }
-  ],
-  "run": {
-   "cmd": "se check docs/a.md"
-  },
-  "want": {
-   "exit": 0,
-   "stdout_contains": [
-    "se-001",
-    "warning",
-    "RUNME setup"
-   ],
-   "stdout_not_contains": [
-    "critical"
-   ]
-  },
-  "status": "ready",
-  "note": "Vale is missing on the machine (the setup step missing), so the prose tool cannot run (C38.e1, C05 se-001: the severity of the prose rules, warning). Memory only: a real machine may have Vale.",
   "wave": 3
  },
  {
@@ -2738,7 +2625,7 @@
      "cmd": "se raid add risk \"APM changes its manifest\" --p 3 --i 3 --tripwire \"trip.txt exists\" --check \"test -f trip.txt\""
     },
     {
-     "cmd": "se raid add risk \"Vale drops a rule\" --p 2 --i 2 --tripwire \"never\" --check \"test -f none.txt\""
+     "cmd": "se raid add risk \"Git drops a flag\" --p 2 --i 2 --tripwire \"never\" --check \"test -f none.txt\""
     },
     {
      "cmd": "se retro",
@@ -4471,8 +4358,7 @@
    ]
   },
   "status": "ready",
-  "note": "Needs the real Vale and its styles (installed by RUNME setup). Which of the rules a tool decides is the tool's; the judged part is F32.vb.",
-  "real_only": true,
+  "note": "SE checks the rules a tool can decide itself (CR-13 #829: sentences of at most 25 words, its word list). Which of the rules a tool decides is the tool's; the judged part is F32.vb.",
   "wave": 3
  },
  {
@@ -5322,7 +5208,7 @@
     "os": {
      "name": "windows",
      "fail": [
-      "install vale"
+      "install git"
      ]
     }
    }
@@ -5487,7 +5373,7 @@
     "os": {
      "name": "windows",
      "fail": [
-      "install vale"
+      "install git"
      ]
     }
    }
