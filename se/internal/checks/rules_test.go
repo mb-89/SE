@@ -15,7 +15,7 @@ import (
 	"se/internal/io/programs"
 )
 
-// ruleWorld is an SE project with the files, committed, and Vale missing.
+// ruleWorld is an SE project with the files, committed.
 func ruleWorld(t *testing.T, fs map[string]string) sio.IO {
 	t.Helper()
 	tree := files.NewFake(files.Rules{Owners: files.Default()})
@@ -28,9 +28,7 @@ func ruleWorld(t *testing.T, fs map[string]string) sio.IO {
 	if _, err := g.CommitAll("start", false); err != nil {
 		t.Fatal(err)
 	}
-	p := programs.NewFake()
-	p.Missing("vale")
-	return sio.IO{Files: tree, Git: g, Programs: p, Harness: harness.NewFake(nil), Env: map[string]string{},
+	return sio.IO{Files: tree, Git: g, Programs: programs.NewFake(), Harness: harness.NewFake(nil), Env: map[string]string{},
 		Clock: clock.NewFake(time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC)),
 		Calls: sio.Calls{"E7.io_stale": func(sio.IO, json.RawMessage) (any, error) { return false, nil }}}
 }

@@ -4,6 +4,7 @@
 package install
 
 import (
+	"cmp"
 	"crypto/sha256"
 	"embed"
 	"encoding/hex"
@@ -23,7 +24,8 @@ import (
 	"se/internal/io/releases"
 )
 
-// release holds the files of the SE release: what the se component and each package component install.
+// release holds the files of the SE release: what the se component and each package component install (a package
+// component's files are in components/<name>/; Git has none). SE has no Git hook (CR-13 #828).
 //
 //go:embed release
 var release embed.FS
@@ -31,19 +33,14 @@ var release embed.FS
 // harnesses are the harness programs SE installs for (C23), in the order of the report.
 func harnesses() []string { return []string{"claude", "copilot"} }
 
-// links are where a person gets a harness.
-const links = "https://code.claude.com/docs/en/setup or " +
-	"https://docs.github.com/en/copilot/how-tos/copilot-cli/set-up-copilot-cli/install-copilot-cli"
-
-// packages are the components SE installs through the system package manager, in the order of the report.
-func packages() []string { return []string{"git", "vale", "lefthook"} }
+// packages are the components SE installs through the system package manager, in the order of the report: Git only
+// (CR-13 #828, #829: SE checks its prose rules itself and has no Git hook).
+func packages() []string { return []string{"git"} }
 
 // usedBy names the elements that use each package, and what a removal breaks (C21).
 func usedBy() map[string]string {
 	return map[string]string{
-		"git":      "every element (SE keeps its state in Git)",
-		"vale":     "E6 Checks (prose rules now report se-001)",
-		"lefthook": "E8 Push and release (the project's git hooks no longer run)",
+		"git": "every element (SE keeps its state in Git)",
 	}
 }
 
@@ -297,10 +294,7 @@ func (s *setup) install(version, only string, start bool) cli.Answer {
 	if only != "" {
 		return s.installOne(only)
 	}
-	found := Found(s.x.Programs)
-	if len(found) == 0 {
-		return cli.Refuse("no harness found", "install Claude Code or Copilot first: "+links)
-	}
+	found := Found(s.x.Programs) // none: SE is installed all the same, in no agent (CR-13 #831)
 	offered, err := s.x.Releases.SE()
 	if err != nil || len(offered) == 0 {
 		return cli.Fail(fmt.Sprintf("cannot read SE's releases (%v)", err), again)
@@ -382,6 +376,10 @@ func (s *setup) install(version, only string, start bool) cli.Answer {
 	if err := s.save(); err != nil {
 		return cli.Fail(err.Error(), again)
 	}
+	if len(found) == 0 {
+		return cli.Result(strings.Join(append(lines, "SE "+s.l.SE+" installed; no harness found: SE is not registered in an "+
+			"agent (install Claude Code or Copilot, then run RUNME setup install again)"), "\n"))
+	}
 	a := cli.Result(strings.Join(append(lines, "SE "+s.l.SE+" installed for "+strings.Join(found, ", ")), "\n"))
 	if start {
 		if _, err := s.x.Programs.Run(found[0], []string{"--agent", "se"}, ""); err != nil {
@@ -391,7 +389,8 @@ func (s *setup) install(version, only string, start bool) cli.Answer {
 	return a
 }
 
-// installOne installs one component and its files; the files of the others do not change (Q17).
+// installOne installs one component and its files; the files of the others do not change (Q17). A package on the
+// machine at the version SE requires is taken as it is, with no line, as the install line does.
 func (s *setup) installOne(name string) cli.Answer {
 	if !slices.Contains(packages(), name) {
 		return cli.Refuse("unknown component: "+name, "one of: "+strings.Join(packages(), ", "))
@@ -403,16 +402,34 @@ func (s *setup) installOne(name string) cli.Answer {
 	if err != nil {
 		return cli.Fail("cannot find "+name+" in the release source ("+err.Error()+")", again)
 	}
+	machine, err := s.x.OS.Packages()
+	if err != nil {
+		return cli.Fail("cannot list the packages of this machine ("+err.Error()+")", again)
+	}
+	if have, ok := machine[name]; ok { // on the machine: taken as it is, as the install line does
+		s.l.Components[name] = component{Version: have, Source: s.source, Before: true}
+		if releases.Compare(have, want) >= 0 {
+			return s.done(name)
+		}
+	}
 	a := s.installPackage(name, want)
 	if a.Kind == cli.Done {
-		if err := put(s.x, &s.l, name); err != nil {
-			return cli.Fail("cannot write the files of "+name+" ("+err.Error()+")", again)
-		}
-		if err := s.save(); err != nil {
-			return cli.Fail(err.Error(), again)
+		if d := s.done(name); d.Kind != cli.Done {
+			return d
 		}
 	}
 	return a
+}
+
+// done writes the files of the component name and the lockfile.
+func (s *setup) done(name string) cli.Answer {
+	if err := put(s.x, &s.l, name); err != nil {
+		return cli.Fail("cannot write the files of "+name+" ("+err.Error()+")", again)
+	}
+	if err := s.save(); err != nil {
+		return cli.Fail(err.Error(), again)
+	}
+	return cli.Result("")
 }
 
 // list is `RUNME setup list`: each installed component with its version and source, and the pending upgrades.
@@ -423,8 +440,9 @@ func (s *setup) list() cli.Answer {
 	var lines []string
 	if s.l.SE != "" {
 		b, _ := s.x.Files.Read(s.x.Install + "/" + lockName)
+		in := cmp.Or(strings.Join(s.l.Harnesses, ", "), "no harness") // CR-13 #831: SE installed in no agent
 		lines = append(lines, fmt.Sprintf("se %s (%s %s..; %s); tested on: %s", s.l.SE, lockName, sum(b)[:4],
-			strings.Join(s.l.Harnesses, ", "), strings.Join(s.l.TestedOn, ", ")))
+			in, strings.Join(s.l.TestedOn, ", ")))
 	}
 	for _, p := range packages() {
 		if c, ok := s.l.Components[p]; ok {
@@ -497,7 +515,10 @@ func (s *setup) remove(name string) cli.Answer {
 
 // byHand is the command that removes a package by hand.
 func (s *setup) byHand(name string) string {
-	return map[string]string{"apt": "apt remove ", "winget": "winget uninstall "}[s.source] + name
+	if s.source == "winget" {
+		return "winget uninstall --id " + sio.WingetID(name)
+	}
+	return "apt remove " + name
 }
 
 // removeAll is `RUNME setup remove --all` (F17): every component, the installed files and the registration in each

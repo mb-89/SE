@@ -194,7 +194,7 @@ func paths(x sio.IO, chat string, ps []string, tree bool) (found []Finding, read
 func isProse(p string) bool { return path.Ext(p) == ".md" && files.Default().Owner(p) == "" }
 
 // After answers a tool call after it ran (C29): the findings on the file that Write, Edit or MultiEdit changed go
-// to the agent, Vale's on a prose file included (E6, F32); a relative path is the call's folder's. No check runs
+// to the agent, the prose rules' on a prose file included (E6, F32); a relative path is the call's folder's. No check runs
 // in a foreign project (C13), or on a file outside the repository. Nothing is logged: the guard logged the call
 // before it ran (C31 counts each unguarded call once).
 //
@@ -227,95 +227,32 @@ func After(x sio.IO, ev sio.Event, more func(x sio.IO, chat, p string) ([]Findin
 	return cli.Result(strings.TrimSuffix(summary(found)+"\n"+line, "\n"))
 }
 
-// prose runs Vale on the person's Markdown file in the chat: its alerts are findings of the prose rule at its
-// level in force (warnings now, F32); when Vale does not run, the finding se-001 at the level of toolLevel (CR-6
-// E3, CR-7 G7). They replace the file's earlier findings of these rules (when Vale did not run, its earlier
-// findings stay); a deleted file's findings are removed, and the error is sio.ErrNotFound. Only an SE project keeps
-// them (C13).
+// prose runs the prose rules on the person's Markdown file in the chat (E6, F32, CR-13 #829): each break is a
+// finding of doc-003 at its level in force (warnings now). They replace the file's earlier findings of doc-003, and
+// of se-001 (Vale's, CR-13 #829: no tool runs); a deleted file's findings are removed, and the error is
+// sio.ErrNotFound. Only an SE project keeps them (C13).
 func prose(x sio.IO, chat, p string) ([]Finding, error) {
-	if _, err := x.Files.Read(p); err != nil {
+	b, err := x.Files.Read(p)
+	if err != nil {
 		if errors.Is(err, sio.ErrNotFound) && state.Mode(x) == "SE" {
 			err = cmp.Or(keep(x.Files, p, nil, nil), err) // a deleted file has no findings
 		}
 		return nil, err
 	}
 	in := state.Read(x, Settings(), chat)
-	alerts, err := Vale(x, p)
-	found, ids := []Finding{}, []string{toolRule}
-	if err != nil {
-		if severity, on := toolLevel(in, "vale"); on {
-			found = append(found, Finding{Rule: toolRule, Path: p, Severity: severity,
-				Cause: valeCause(err), Remedy: valeRemedy(x, p, err)})
-		}
-	} else {
-		ids = append(ids, served("vale")...)
-		severity, on := level(in, proseRule, "")
-		for _, f := range alerts {
-			if on {
-				f.Severity = severity
-				found = append(found, f)
-			}
+	found := []Finding{}
+	if severity, on := level(in, proseRule, ""); on {
+		for _, f := range Prose(b) {
+			f.Rule, f.Path, f.Severity = proseRule, p, severity
+			found = append(found, f)
 		}
 	}
 	if state.Mode(x) == "SE" {
-		if err := errors.Join(keep(x.Files, p, ids, found), apply(x, chat, in.Found())); err != nil {
+		if err := errors.Join(keep(x.Files, p, []string{toolRule, proseRule}, found), apply(x, chat, in.Found())); err != nil {
 			return nil, fmt.Errorf("cannot keep the findings of %s (%w)", p, err)
 		}
 	}
 	return found, nil
-}
-
-// valeCause is the cause of a Vale that did not run: Vale's runtime error, or why it could not start, without the
-// remedy the programs module adds (the finding has its own remedy).
-func valeCause(err error) string {
-	if errors.As(err, new(runError)) {
-		return "Vale did not run (" + err.Error() + ")"
-	}
-	why, _, _ := strings.Cut(err.Error(), ";")
-	if rest, ok := strings.CutPrefix(why, "vale "); ok {
-		return "Vale " + rest
-	}
-	return "Vale did not run (" + why + ")"
-}
-
-// valeRemedy is the remedy of a Vale that did not run on p: Vale's runtime error is fixed in the project's Vale
-// settings (se new writes a missing .vale.ini, CR-8 H2); a Vale that is missing or answers what SE cannot read is
-// repaired by the installer (C38).
-func valeRemedy(x sio.IO, p string, err error) string {
-	if !errors.As(err, new(runError)) {
-		return "RUNME setup install vale"
-	}
-	if !exists(x.Files, ValeConfig) {
-		return "se new (it writes the missing " + ValeConfig + ")"
-	}
-	if b, _ := x.Files.Read(ValeConfig); strings.Contains(string(b), ".vale/styles") { // SE's settings name SE's style
-		for p := range valeStyle() {
-			if !exists(x.Files, p) {
-				return "se new (it writes SE's missing Vale style)"
-			}
-		}
-	}
-	return "fix " + ValeConfig + " as Vale says, then se check " + p
-}
-
-// toolLevel gives the severity of se-001 for a check tool that did not run (C05, CR-6 E3): the level the person set
-// for se-001, else the strictest level in force of the rules the tool serves; false when se-001 is off or the tool
-// serves no rule that is on.
-func toolLevel(in state.Layers, tool string) (string, bool) {
-	severity, on := level(in, toolRule, "")
-	if v, _ := in.Get("rule." + toolRule + ".level"); !on || v.Scope != "default" {
-		return severity, on
-	}
-	strictest := len(severities())
-	for _, id := range served(tool) {
-		if s, on := level(in, id, ""); on && slices.Contains(severities(), s) {
-			strictest = min(strictest, slices.Index(severities(), s))
-		}
-	}
-	if strictest == len(severities()) {
-		return "", false
-	}
-	return severities()[strictest], true
 }
 
 // rule is a check of one kind of file. Its level in force comes from C04. A tree rule reads the whole tree too:
@@ -351,8 +288,8 @@ const toolRule = "se-001"
 const FailRule = "se-006"
 
 // levels gives the default levels of the rules (C04); fileRules holds the checks built so far. E6 declares SE's own
-// rules too (C05, CR-6 E3): se-001 a check tool did not run (the strictest rule it serves: Vale serves the prose
-// rules, warnings for now, F32: toolLevel); se-002 a stored file without its format line (C41); se-003 the op log not written
+// rules too (C05, CR-6 E3): se-001 a check tool did not run (no check tool runs since Vale went, CR-13 #829: a
+// finding of se-001 left on a prose file closes at its next check); se-002 a stored file without its format line (C41); se-003 the op log not written
 // (C06); se-005 a trailer names an unknown step (C42); se-006 SE failed (C43 use 4); se-007 tests did not run (C32
 // error 2, E7 reports it); se-008 SE's own machinery not in force (C25); se-009 the OS door's suite (C44). No rule is
 // locked (C04): each has rule.<id>.on and .level. A person's level replaces the reporter's severity.

@@ -15,7 +15,7 @@ func TestSuite(t *testing.T) {
 	f := NewFake("windows")
 	f.Fail = []string{"install " + SuitePackage}
 	failed := Suite(f)
-	if len(failed) != 1 || !strings.HasPrefix(failed[0], "C44.u7: ") || !strings.Contains(failed[0], "Unable to locate package vale") {
+	if len(failed) != 1 || !strings.HasPrefix(failed[0], "C44.u7: ") || !strings.Contains(failed[0], "Unable to locate package git") {
 		t.Fatalf("%v", failed)
 	}
 	f = NewFake("linux")

@@ -5,5 +5,5 @@ kind = "tool"
 group = "E2 Session and state"
 help = "start an SE project, or write what an SE project lacks in this repository: se new [<name>]"
 inputs = []
-outputs = ["se.toml", ".gitignore", ".vale.ini"]
+outputs = ["se.toml", ".gitignore"]
 needs = ["git"]
