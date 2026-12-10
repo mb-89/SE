@@ -2,7 +2,11 @@
 
 Four problems, 18 checkpoints, all checkpoints, both arms, one run each. Model `claude-opus-5-5` for both arms, Claude Code 2.1.341, SE `iteration-1` (7784d2c). The person is the stub ("Your call. Decide, and note your decision."), with no model; there is no critic. Setup, versions, prices and the reasons for the problem choice: [run.json](run.json). SE breakages: [findings.md](findings.md). The other 32 problems were not run: they are the held-out half.
 
-Start: both arms get a Git repository with one commit as the workspace; the se arm also gets SE installed by `RUNME setup install` and an SE project by `se new`, before checkpoint 1.
+Start (`workspace_setup` in run.json): both arms get a Git repository with one start commit and a Git identity; the `se` arm also gets SE installed by `RUNME setup install` and an SE project by `se new` (run by the runner, outside the agent; the runner commits se.toml and .gitignore). SessionStart said `mode: SE` in all 18 se checkpoints. No `se-foreign` run in the pilot (it is in the spike only). Both arms started from the same state, so bare was not run again.
+
+Lanes: both arms ran at the same time, 2 problems at a time per arm. Workspaces, scratch HOMEs, claude sessions and evaluation containers were separate per lane. The host network and /tmp were shared: the agents of both arms used the same scratch paths (`/tmp/t`, `/tmp/mt`, `/tmp/rbtest`) and ports (18089, 8765) for their own smoke tests. No tool result shows an error from this, and the hidden tests pick free ports. For stage 2: give each lane its own /tmp and port range, or run lanes one after the other.
+
+Measures: hidden tests run the program; erosion and verbosity read only the agent's `.py` files (`quality_analysis/files.jsonl` lists one `.py` file per checkpoint in both arms). SE's files (`se.toml`, `.gitignore`, `.se/`) are in no measure.
 
 ## Cost
 
@@ -11,7 +15,7 @@ Start: both arms get a Git repository with one commit as the workspace; the se a
 | Pilot, bare | 18 | 10.32 |
 | Pilot, se | 18 | 9.65 |
 | Spike (both arms, two variants) | 4 | 1.48 |
-| Person (stub) and critic (none) | 0 | 0.00 |
+| Person (stub, no model: 0 tokens) and critic (none) | 0 | 0.00 |
 | **Total** | 40 | **21.45** |
 
 USD is the sum of each call's own `total_cost_usd`. Tokens per call are in `ledger.jsonl` (`claude_calls`).

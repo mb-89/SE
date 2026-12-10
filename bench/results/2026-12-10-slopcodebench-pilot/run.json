@@ -19,7 +19,7 @@
   "models": {
     "arm_bare": "claude-opus-5-5",
     "arm_se": "claude-opus-5-5",
-    "person": "stub, no model: 'Your call. Decide, and note your decision.'",
+    "person": "stub, no model ('Your call. Decide, and note your decision.'): 0 tokens, $0",
     "critic": "none"
   },
   "effort": "Claude Code default (no effort set)",
@@ -104,5 +104,24 @@
     "person": 0,
     "critic": 0,
     "claude_p_calls_pilot": 36
+  },
+  "workspace_setup": {
+    "decision": "Bench manager's rule for both pilots (10 Dec 2026), from the ICAE pilot's finding: at 7784d2c a folder without se.toml is a foreign project by design (UC6, F13, Q3), so a se arm there measures SE switched off.",
+    "step_1_both_arms": "Before the first turn the runner (adapter) runs git init, git add -A and git commit in the workspace (SlopCodeBench's workspace is not a Git repository). The scratch HOME has a Git identity (SCB Agent <agent@scb.invalid>). Identical in both arms.",
+    "step_2_se_arm": "After RUNME setup install, the runner runs `se new` (no name) in the workspace, outside the agent; it writes se.toml and .gitignore. The runner then commits them (setup by the runner, not by SE: se new commits nothing). Its output is in the event adapter_workspace of each problem's checkpoint_1 transcript. SessionStart then says 'mode: SE' (checked in all 18 pilot se checkpoints; no 'foreign')."
+  },
+  "deviations_from_scb_standard": [
+    "(a) The agent (adapter and claude) runs on the host of the cloud session, in SlopCodeBench's workspace folder, with a scratch HOME per problem and arm; evaluation runs in SlopCodeBench's Docker image (python3.12, uv, host network, proxy CA). Reason: no credential reaches a container in this session.",
+    "(b) Both arms: --permission-mode acceptEdits with pre-approved tools Bash, Read, Write, Edit, MultiEdit, Glob, Grep, NotebookEdit, TodoWrite, Task, WebFetch, WebSearch (claude refuses bypassPermissions as root). The tool list in the session (31 tools) is the same in both arms.",
+    "(c) Both arms: the Git identity and the Git workspace with one start commit (workspace_setup step 1).",
+    "(d) se arm: se new plus the runner's commit of se.toml and .gitignore (workspace_setup step 2).",
+    "(e) The prompt is SlopCodeBench's just-solve with one added line: end the last message with SCB-DONE.",
+    "(f) The agent's PATH began with the harness's own virtual environment (a leak from uv run), the same in both arms."
+  ],
+  "lanes": "Both arms ran at the same time, 2 problems at a time per arm (4 agents at most). Separate per lane: workspace folder, scratch HOME, claude session, evaluation container (created per evaluation by SlopCodeBench, no fixed names). Shared: the host network and /tmp. Agents of both arms used the same scratch paths (/tmp/t, /tmp/mt, /tmp/rbtest) and ports (18089, 8765) for their own smoke tests; no tool result shows an error from it (no 'address in use', 'connection refused', 'file exists'). Hidden tests pick free ports. No container or run-id clean-up error in the logs.",
+  "arms": {
+    "bare": "Git workspace (step 1)",
+    "se": "SE project (steps 1 and 2)",
+    "se-foreign": "not run in the pilot (only in the spike)"
   }
 }
