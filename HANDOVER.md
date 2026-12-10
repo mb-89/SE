@@ -53,14 +53,19 @@ What the pilots show, at n = 1:
   Benchmark cost so far about $77, of which $26 was an ICAE harness fault. Its advice: run stage 2 only after the
   first three breakages below are fixed (kickoff, `se` on PATH, headless install).
 
-**SE breakages found by the pilots** (cards for iteration 2's plan):
-- The agent file says "When the person tells you to do something now, do it": a task prompt switches the process off.
-- The agent file says to ask the person at the start; headless, nobody answers. The agent ends turns with questions.
-- `se` is not on the agent's PATH after install.
-- `RUNME setup install` exits 1 headless: it starts an interactive agent at the end.
-- Without a Git identity, the headless setup cannot get one. In a folder without Git, SE runs in foreign mode and
-  does nothing.
-- The session start gives no version, documentation path or next step (ICAE pilot).
+**SE breakages found by the pilots: fixed** (branch `fix/pilot-breakages`, landed at e82b02f3). A task now means
+walking SE's process; `se` is on the agent's PATH; the install runs headless; the session start names version, docs
+and next step; the friction from the `se-process` diagnostic is gone (checkpoint, explain, trace, change, config,
+step done). Stage 2 runs on this version.
+
+**Open, for the walk** (method or tool changes, not made in the fix):
+- No SE step owns the code: the default model ends at step 6.3, so the build has no step and no commit path.
+- `se checkpoint` refuses while other changes are in the tree; agents loop on `git stash` and commit steps again.
+- Kickoff does not ask about open points; it writes them as assumptions.
+- `se trace` reads only items with front matter, not ids written inline (G1 in goals.md).
+- The checkpoint at 6.3 refuses `.gitignore`, which `se new` writes.
+- `RUNME setup install` does not replace an installed SE of the same version.
+- The process costs 3.4 times a bare run on one problem (diagnostic, n = 1); SE's own steps took 56% of the output.
 
 ## What iteration 1 delivered
 - **The concept book**, chapters 1 to 8: requirements, options, architecture, design, tests and the implementation. The closing note is at the top of [ch8/chapter8.md](ch8/chapter8.md).
