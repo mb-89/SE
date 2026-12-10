@@ -52,9 +52,10 @@
   the real `go`). Both pass with `SE_REAL=1`.
 - Q2.vc stays real: a measurement of the real system, like Q2.v and Q11.v. Their notes say so.
 - #837: three tiers. Work tests at every change and at gates; the release tier (`SE_SUITE=1`: the judged tests and
-  the agent runs); the overhaul tier (`SE_OVERHAUL=1`: the timed tests F10.v, Q2.v, Q2.vc, Q11.v). Go test
-  `TestTiers` (red first). The tally names both tiers; the runner README says so. Each tier runs with the work
-  tests.
+  the agent runs); the overhaul tier (`SE_OVERHAUL=1`: the timed tests F10.v, Q2.v, Q2.vc, Q11.v). Each tier runs
+  alone: a tier run skips and counts the work tests. Go tests `TestTiers` and `TestTierRuns` (red first). The tally
+  names the tiers; the runner README says so. F10.v ("within 1 minute") is now a real measurement too
+  (`real_only`): a time in memory measures nothing. It passes in real mode (0.2 s).
 - #839: Q4.vb's criterion 1 is "the README's install lines".
 - F30.vb: its want held when SE does nothing (SE_WRONG never ran it before, it was real only). It now also wants
   the hook's report of the open test ("TestAdd has no pass since a change"). That is a change to a case want.
@@ -62,7 +63,7 @@
 ## Real-mode cases after #836
 - Agent runs (a real model): F8.vb, F19.v, F32.vb, Q2.vb, Q4.vb, S2.r1b, S2.r2c, S2.r4b, S3.1.r4c, S3.2.r1b,
   S3.2.r2, S3.r3, S3.r3b, S3.r3c, S3.r4b, S4.r1d, S5.r2, UC6.f1, UC6.v1, _smoke.agent.
-- `real_only`, a measurement of the real system (overhaul tier): Q11.v (the wall time of SE's own suite, 98 s of
+- `real_only`, a measurement of the real system (overhaul tier): F10.v (a real hook run within 1 minute), Q11.v (the wall time of SE's own suite, 98 s of
   120 in the last run), Q2.vc (a real push to dev with the real go, 6 s of 300) and Q2.v (the wall time of a real
   install on a clean machine, not run here). Q4.vb also keeps the key (an agent run).
 
@@ -77,9 +78,10 @@
 | S3.r3c | pass (6 runs: 5 pass) | The one fail was the cut transcript, before #832; 3 of 3 pass after it |
 | Q4.vb | fail, 2 of 3 (one Sonnet run, after #834) | See below |
 
-- Q4.vb, last run (sonnet, after #839's landing-page README): criteria 1 and 2 pass (the newcomer lists the two
-  install lines). Criterion 3 fails: the README never says how a session starts after the install, so the newcomer
-  cannot name a command for it. The README or criterion 3 needs one more change. One run, 0.04 USD.
+- Q4.vb, last run (sonnet, README with "RUNME starts your agent with SE"): criteria 1 and 2 pass. Criterion 3
+  fails: the newcomer cannot tell whether RUNME runs from the clone it already has; the README shows only
+  `se/RUNME` after its own clone line. One run, 0.04 USD.
+- Q4.vb, the run before (landing page without the start line): criterion 3 failed on "how to start a session".
 - Q4.vb, last run (sonnet, after #834): criteria 1 and 2 pass. Criterion 3 fails: the newcomer still says the
   README gives no repository URL and no branch, so it "could not obtain the clone". The prompt now says the newcomer
   has a clone, but the model ignored that. The rubric's criterion 3 or the prompt needs one more change (a CR row).
@@ -94,9 +96,9 @@
 - Work tests: `go test ./...` passes; `go test ./tests/` passes; `SE_MODE=real go test ./tests/`: 146 pass, 0 fail before #836; after the final #836 and #837, `go test ./tests/`: 173 pass, 0 fail; `SE_WRONG=1` passes; `SE_MODE=real go test ./tests/` runs no work case (every real case is in the release suite); `SE_REAL=1 go test ./internal/io/...` passes.
 
 ## Cost
-- Agent runs: 2.70 USD for 15 runs. First round: F32.vb 0.30, Q4.vb 0.04, S3.r3c 0.32, 0.19 and 0.51. Second round:
+- Agent runs: 2.74 USD for 16 runs. First round: F32.vb 0.30, Q4.vb 0.04, S3.r3c 0.32, 0.19 and 0.51. Second round:
   F32.vb 0.18, Q4.vb 0.04, S3.r3c 0.39. Repeat runs: S3.r3c 0.25 and 0.28, Q4.vb 0.04 and 0.04. Q4.vb on sonnet:
-  0.04, 0.04 and 0.04. The grader calls are not counted.
+  0.04, 0.04, 0.04 and 0.04. The grader calls are not counted.
 
 ## For the next worker
 - The SE agent may now start a prose review after any step that writes prose (F32 asks for it). That makes runs
