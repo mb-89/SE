@@ -59,10 +59,14 @@
    "stdout_contains": [
     "1 passed",
     "1 suite-only test left for the release suite"
+   ],
+   "stdout_not_contains": [
+    "TestEndToEnd",
+    "failed"
    ]
   },
   "status": "ready",
-  "note": "Needs the real go program. If the suite-only test ran, it would fail, and se test would not say 1 passed. That the push to release runs it is F15.vd (CR-13 part 2 #22).",
+  "note": "Needs the real go program. If the suite-only test ran, se test would list it (e2e_test.go::TestEndToEnd: fail) and say 1 failed; \"1 passed\" alone does not show that (CR-13 #840). That the push to release runs it is F15.vd (CR-13 part 2 #22).",
   "real_only": true,
   "wave": 3
  },
