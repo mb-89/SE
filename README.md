@@ -11,7 +11,7 @@ git clone --branch release https://github.com/mb-89/SE.git se
 se/RUNME setup install
 ```
 
-For the development version, clone with `--branch dev`. RUNME installs everything that is missing.
+For the development version, clone with `--branch dev`. RUNME installs everything that is missing, then starts your agent with SE.
 
 ## Documentation
 
