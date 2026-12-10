@@ -36,7 +36,16 @@ def now() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+DOCKER_LOCK = threading.Lock()
+
+
 def docker_up(log) -> None:
+    """Start dockerd when it is down; one lane at a time (four daemons at once corrupt each other's start)."""
+    with DOCKER_LOCK:
+        _docker_up(log)
+
+
+def _docker_up(log) -> None:
     if subprocess.run(["docker", "info"], capture_output=True).returncode == 0:
         return
     log(f"{now()} docker down: starting dockerd")
@@ -125,10 +134,14 @@ def main() -> None:
             if a.dry_run:
                 code = 0
             else:
-                docker_up(log)
-                save.mkdir(parents=True, exist_ok=True)
-                with open(save / "harness.log", "w") as hl:
-                    code = subprocess.run(cmd, cwd=SCB, env=env, stdout=hl, stderr=subprocess.STDOUT).returncode
+                try:
+                    docker_up(log)
+                    save.mkdir(parents=True, exist_ok=True)
+                    with open(save / "harness.log", "a") as hl:
+                        code = subprocess.run(cmd, cwd=SCB, env=env, stdout=hl, stderr=subprocess.STDOUT).returncode
+                except Exception as exc:  # a lane survives a failed job; the job is logged and stays undone
+                    log(f"{now()} lane{n} error {name}: {exc}")
+                    code = -1
                 if code == 0:
                     (save / "DONE").write_text(now() + "\n")
             end = now()
