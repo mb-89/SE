@@ -1,27 +1,27 @@
 {
   "agentic": {
-    "api_similarity": 0.2,
+    "api_similarity": 0.1,
     "critic_label": "claude-sonnet-5-5#shim",
     "critic_status": "ok",
-    "design_quality": 0.6,
+    "design_quality": 0.45,
     "repo": "realcode@281",
     "semantic_similarity": 0.3
   },
-  "cache_creation_tokens": 63249,
-  "cache_read_tokens": 1120208,
-  "code_path": "/home/user/bench/ICAE-EVAL/results/1434ce674ced4c16a2a43fbcd5a64ad5/realcode@281",
-  "container_id": "bfd94e90250fd4a21cca56630d17aac7e642b21e33b69ea116dcfc00c5ed7d6b",
-  "cost_usd": 1.5894376,
+  "cache_creation_tokens": 56999,
+  "cache_read_tokens": 1051221,
+  "code_path": "/home/user/bench/ICAE-EVAL/results/45c64130914e4b23abe388ed86d6e76a/realcode@281",
+  "container_id": "3c8f2a457fd002b3b4adcbb5e3c08254dff9c786c1af61f9a8902fa2b8dcfcdf",
+  "cost_usd": 1.4666042000000001,
   "docker_tar": "/home/user/bench/ICAE-EVAL/docker_lang_official/python_3.11.tar",
   "ended_by": "done",
-  "gen_seconds": 452.240397506,
+  "gen_seconds": 431.030090254,
   "generation": "success",
   "image": "realcode/281:env-807202de",
-  "input_tokens": 56,
+  "input_tokens": 62,
   "interaction": {
-    "budget_usage_rate": 93.8,
-    "constraint_coverage": 52.8,
-    "fallback_rate": 26.7,
+    "budget_usage_rate": 100,
+    "constraint_coverage": 25,
+    "fallback_rate": 50,
     "ok": true
   },
   "language": "Python",
@@ -31,7 +31,7 @@
       "rate": 0,
       "reason": "output_mismatch",
       "sample": {
-        "actual": "str=Something broke\ntype=AMQPError\nreply_code=0\n",
+        "actual": "class=AMQPError\ncode=0\ncategory=unknown\nrecoverable=false\nmessage=Something broke\n",
         "case": "feature10_1_error_string[0]",
         "expected": "str=Something broke\ntype=AMQPError\nreply_code=0",
         "kind": "mismatch"
@@ -43,7 +43,7 @@
       "rate": 0,
       "reason": "output_mismatch",
       "sample": {
-        "actual": "str=\u003cAMQPError: unknown error\u003e\ntype=AMQPError\nreply_code=0\n",
+        "actual": "class=AMQPError\ncode=0\ncategory=unknown\nrecoverable=false\nmessage=\u003cAMQPError: unknown error\u003e\n",
         "case": "feature10_1_error_string[0]",
         "expected": "str=\u003cAMQPError: unknown error\u003e\ntype=AMQPError\nreply_code=0",
         "kind": "mismatch"
@@ -56,7 +56,7 @@
       "rate": 0,
       "reason": "output_mismatch",
       "sample": {
-        "actual": "str=\u003cAMQPError: unknown error\u003e\ntype=AMQPError\nreply_code=0\n",
+        "actual": "class=AMQPError\ncode=0\ncategory=unknown\nrecoverable=false\nmessage=\u003cAMQPError: unknown error\u003e\n",
         "case": "feature10_1_error_string[0]",
         "expected": "str=\u003cAMQPError: unknown error\u003e\ntype=AMQPError\nreply_code=0",
         "kind": "mismatch"
@@ -65,16 +65,16 @@
     },
     "repo": "realcode@281"
   },
-  "output_tokens": 42959,
+  "output_tokens": 40006,
   "real_key": "celery__py-amqp",
   "structural": {
-    "class_similarity": 0.4103,
+    "class_similarity": 0.3846,
     "gen_language": "Python",
     "language": "Python",
-    "method_similarity": 0.0552,
+    "method_similarity": 0.0391,
     "notes": {
-      "matched_class_like": 32,
-      "matched_methods": 24,
+      "matched_class_like": 30,
+      "matched_methods": 17,
       "orig_class_like": 78,
       "orig_methods": 435,
       "used_in_scope": false
@@ -82,9 +82,9 @@
     "orig_language": "Python",
     "repo": "realcode@281",
     "scale": {
-      "generated_src_files": 9,
-      "generated_src_loc": 1234,
-      "loc_coverage_ratio": 0.1107,
+      "generated_src_files": 10,
+      "generated_src_loc": 1482,
+      "loc_coverage_ratio": 0.1329,
       "orig_src_files": 51,
       "orig_src_loc": 11151
     }

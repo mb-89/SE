@@ -43,7 +43,7 @@ func run(args []string) error {
 	fs := flag.NewFlagSet("run", flag.ExitOnError)
 	fs.StringVar(&o.icae, "icae", "/home/user/bench/ICAE-EVAL", "ICAE-EVAL checkout")
 	fs.StringVar(&o.task, "task", "", "alias realcode@NNN")
-	fs.StringVar(&o.arm, "arm", "bare", "bare or se")
+	fs.StringVar(&o.arm, "arm", "bare", "bare, se (Git and se new before the first turn) or se-foreign (no Git, no SE project)")
 	fs.StringVar(&o.appendID, "append-id", "", "ICAE append_id of this arm (minted by the Oracle)")
 	fs.StringVar(&o.out, "out", "", "result folder: ledger.jsonl, transcripts/, logs/")
 	fs.StringVar(&o.seSrc, "se-src", "/home/user/bench/se-frozen", "SE checkout at the frozen commit")
@@ -58,8 +58,8 @@ func run(args []string) error {
 	fs.DurationVar(&o.timeout, "timeout", 100*time.Minute, "wall time per step")
 	fs.IntVar(&o.resumes, "resumes", 3, "person turns when the agent ends its turn with a question")
 	_ = fs.Parse(args)
-	if o.task == "" || o.appendID == "" || o.out == "" || (o.arm != "bare" && o.arm != "se") {
-		return fmt.Errorf("need -task, -append-id, -out and -arm bare|se")
+	if o.task == "" || o.appendID == "" || o.out == "" || (o.arm != "bare" && o.arm != "se" && o.arm != "se-foreign") {
+		return fmt.Errorf("need -task, -append-id, -out and -arm bare|se|se-foreign")
 	}
 	for _, d := range []string{"transcripts", "logs"} {
 		if err := os.MkdirAll(filepath.Join(o.out, d), 0o755); err != nil {
@@ -89,7 +89,8 @@ func run(args []string) error {
 		return err
 	}
 	_ = os.WriteFile(filepath.Join(home, ".gitconfig"), []byte("[user]\n\tname = bench\n\temail = bench@example.invalid\n"), 0o644)
-	if o.arm == "se" {
+	withSE := o.arm != "bare"
+	if withSE {
 		cmd := exec.Command(filepath.Join(o.seSrc, "RUNME"), "setup", "install")
 		cmd.Dir, cmd.Env = o.seSrc, claudeEnv(home)
 		outb, err := cmd.CombinedOutput()
@@ -119,6 +120,37 @@ func run(args []string) error {
 	}
 	logln("container %s, code %s", p.ContainerID[:12], p.CodePath)
 
+	// Arm se (bench manager's decision of 10 Dec): the workspace is a Git repository with the start files committed,
+	// and `se new` makes it an SE project, outside the agent, before the first turn.
+	var startFiles map[string]bool
+	if o.arm == "se" || o.arm == "bare" {
+		startFiles = map[string]bool{}
+		es, _ := os.ReadDir(p.CodePath)
+		for _, e := range es {
+			startFiles[e.Name()] = true
+		}
+		steps := [][]string{{"git", "init", "-q"}, {"git", "add", "-A"}, {"git", "commit", "-q", "-m", "Start files of the task"}}
+		if o.arm == "se" {
+			steps = append(steps, []string{filepath.Join(home, ".se/bin/se"), "new"})
+		}
+		var setupLog bytes.Buffer
+		for _, st := range steps {
+			c := exec.Command(st[0], st[1:]...)
+			c.Dir = p.CodePath
+			c.Env = claudeEnv(home)
+			c.Env[1] = "PATH=" + filepath.Join(home, ".se/bin") + ":" + os.Getenv("PATH")
+			out, err := c.CombinedOutput()
+			fmt.Fprintf(&setupLog, "$ %s\n%s(err=%v)\n", strings.Join(st, " "), out, err)
+			if err != nil {
+				_ = os.WriteFile(filepath.Join(o.out, "logs", name+"-setup.log"), setupLog.Bytes(), 0o644)
+				_ = exec.Command("docker", "rm", "-f", p.ContainerID).Run()
+				return fmt.Errorf("workspace setup failed at %q: %v: %s", strings.Join(st, " "), err, out)
+			}
+		}
+		_ = os.WriteFile(filepath.Join(o.out, "logs", name+"-setup.log"), setupLog.Bytes(), 0o644)
+		logln("workspace setup: %s", strings.TrimSpace(setupLog.String()))
+	}
+
 	// 3. The agent loop. Each run has its own /tmp: agents keep helper files there, and runs go in parallel.
 	tmp := filepath.Join(o.homeRoot, name+"-tmp")
 	_ = os.RemoveAll(tmp)
@@ -128,7 +160,7 @@ func run(args []string) error {
 	transcript := filepath.Join(o.out, "transcripts", name+".jsonl")
 	var u usage
 	endedBy, session, prompt := "done", "", p.Prompt
-	personTurns, personWords := 0, 0
+	personTurns, personWords, stubWords := 0, 0, 0
 	for turn := 0; ; turn++ {
 		left := o.timeout - time.Since(t0)
 		if left <= 0 {
@@ -141,7 +173,7 @@ func run(args []string) error {
 		}
 		a := []string{"-p", prompt, "--model", o.model, "--output-format", "stream-json", "--verbose",
 			"--permission-mode", "bypassPermissions", "--max-budget-usd", fmt.Sprintf("%.2f", o.budget)}
-		if o.arm == "se" {
+		if withSE {
 			a = append(a, "--agent", "se")
 		}
 		if session != "" {
@@ -173,6 +205,9 @@ func run(args []string) error {
 			notes = append(notes, "result subtype "+res.Subtype)
 		case turn < o.resumes && asksPerson(res.Text):
 			ans := o.askOracle(res.Text)
+			if ans == stubAnswer {
+				stubWords += len(strings.Fields(ans))
+			}
 			personTurns++
 			personWords += len(strings.Fields(ans))
 			logln("person turn %d: %q", personTurns, trunc(ans, 300))
@@ -183,6 +218,16 @@ func run(args []string) error {
 	}
 	_ = exec.Command("docker", "rm", "-f", p.ContainerID).Run()
 	minutes := time.Since(t0).Minutes()
+
+	if startFiles != nil {
+		if o.arm == "se" && foreignStart(transcript) {
+			notes = append(notes, "SessionStart still says foreign project after se new")
+		}
+		// The evaluation and the critic ignore SE's own files: they move out of the tree, into the result folder.
+		moved, err := moveSEFiles(p.CodePath, startFiles, filepath.Join(o.out, "se-files", name))
+		logln("Git and SE files moved out before the evaluation: %v (err=%v)", moved, err)
+		notes = append(notes, "kept out of the evaluation: "+strings.Join(moved, ","))
+	}
 
 	// 4. ICAE's evaluation of the generated tree.
 	var rec map[string]any
@@ -221,7 +266,8 @@ func run(args []string) error {
 		line["questions"] = int(r*float64(o.queryCount)/100 + 0.5)
 	}
 	line["fallback_rate"] = get(inter, "fallback_rate")
-	line["person_turns"], line["person_words"] = personTurns, personWords
+	line["person_turns"], line["person_turn_words"] = personTurns, personWords
+	line["person_words"] = o.oracleWords() + stubWords
 	line["judged"] = get(ag, "design_quality")
 	line["judged_semantic"], line["judged_api"] = get(ag, "semantic_similarity"), get(ag, "api_similarity")
 	line["ended_by"] = endedBy
@@ -233,7 +279,7 @@ func run(args []string) error {
 	line["total_usd"] = round3(u.USD + person.USD + critic.USD)
 	line["minutes"] = round3(minutes)
 	line["se_refusals"] = nil
-	if o.arm == "se" {
+	if withSE {
 		line["se_refusals"] = countRefusals(transcript)
 	}
 	if l := leaks(transcript); l != "" {
@@ -476,9 +522,58 @@ func (o opts) sideCost(evStart, evEnd int64) (person, critic usage) {
 	return
 }
 
+// oracleWords counts the words of all answers the Oracle gave this task in this arm (its log).
+func (o opts) oracleWords() int {
+	b, _ := os.ReadFile(filepath.Join(o.icae, "user_agent/logs", o.task, o.appendID+".jsonl"))
+	n := 0
+	for _, l := range bytes.Split(b, []byte("\n")) {
+		var e struct {
+			Answer string `json:"answer"`
+		}
+		if json.Unmarshal(l, &e) == nil {
+			n += len(strings.Fields(e.Answer))
+		}
+	}
+	return n
+}
+
 func num(v any) float64 {
 	f, _ := v.(float64)
 	return f
+}
+
+// foreignStart says whether a SessionStart hook of the transcript reports a foreign project.
+func foreignStart(transcript string) bool {
+	b, _ := os.ReadFile(transcript)
+	for _, l := range bytes.Split(b, []byte("\n")) {
+		if bytes.Contains(l, []byte(`"hook_event":"SessionStart"`)) && bytes.Contains(l, []byte("foreign project")) {
+			return true
+		}
+	}
+	return false
+}
+
+// moveSEFiles moves SE's own files out of the generated tree: se.toml, .se/, .git/, .gitignore, and docs/ when the
+// task's start files had none. Git's and SE's files are not part of the product that ICAE evaluates.
+func moveSEFiles(code string, start map[string]bool, dst string) ([]string, error) {
+	if err := os.MkdirAll(dst, 0o755); err != nil {
+		return nil, err
+	}
+	var moved []string
+	for _, n := range []string{"se.toml", ".se", ".git", ".gitignore", "docs"} {
+		if start[n] {
+			continue
+		}
+		src := filepath.Join(code, n)
+		if _, err := os.Stat(src); err != nil {
+			continue
+		}
+		if err := exec.Command("mv", src, filepath.Join(dst, n)).Run(); err != nil {
+			return moved, err
+		}
+		moved = append(moved, n)
+	}
+	return moved, nil
 }
 
 func get(m map[string]any, k string) any {

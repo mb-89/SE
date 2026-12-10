@@ -29,7 +29,7 @@ def count(aid, task, sub):
     return p, t
 lines = [json.loads(l) for l in open(ledger)]
 for e in lines:
-    aid = ids[e['arm']]
+    aid = e.get('append_id') or ids[e['arm']]
     e['hidden_pass_lenient'], _ = count(aid, e['task'], 'test_cases')
     e['enhanced_pass_lenient'], _ = count(aid, e['task'], 'enhanced_test_cases')
 open(ledger, 'w').write(''.join(json.dumps(e, sort_keys=True) + '\n' for e in lines))

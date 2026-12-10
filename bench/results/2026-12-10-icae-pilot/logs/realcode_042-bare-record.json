@@ -1,73 +1,80 @@
 {
   "agentic": {
-    "api_similarity": 0.3,
+    "api_similarity": 0.4,
     "critic_label": "claude-sonnet-5-5#shim",
     "critic_status": "ok",
-    "design_quality": 0.68,
+    "design_quality": 0.62,
     "repo": "realcode@042",
     "semantic_similarity": 0.4
   },
-  "cache_creation_tokens": 51276,
-  "cache_read_tokens": 1084857,
-  "code_path": "/home/user/bench/ICAE-EVAL/results/1434ce674ced4c16a2a43fbcd5a64ad5/realcode@042",
-  "container_id": "f74de1080fc739755130a7da2fe8891f9686ac0194b4228dced62f15f312998d",
-  "cost_usd": 1.2591554,
+  "cache_creation_tokens": 65835,
+  "cache_read_tokens": 1608448,
+  "code_path": "/home/user/bench/ICAE-EVAL/results/393d76163ece41ac8e3f9217ac5f265a/realcode@042",
+  "container_id": "a8e85481bfc70d650f8812dc63b32328dd5d7391536a3c8df12a52b38597c0ec",
+  "cost_usd": 1.7513416,
   "docker_tar": "/home/user/bench/ICAE-EVAL/docker_lang_official/python_3.11.tar",
   "ended_by": "done",
-  "gen_seconds": 417.408787669,
+  "gen_seconds": 543.212435327,
   "generation": "success",
   "image": "realcode/042:env-807202de",
-  "input_tokens": 54,
+  "input_tokens": 68,
   "interaction": {
     "budget_usage_rate": 93.8,
-    "constraint_coverage": 60.6,
-    "fallback_rate": 20,
+    "constraint_coverage": 54.5,
+    "fallback_rate": 26.7,
     "ok": true
   },
   "language": "Python",
   "objective": {
     "enhanced": {
-      "passed": 31,
-      "rate": 0.8378,
+      "passed": 25,
+      "rate": 0.6757,
       "reason": "output_mismatch",
       "sample": {
-        "actual": "error=unknown op\n",
-        "case": "enhanced_errors[0]",
-        "expected": "error=unknown_op\nop=frobnicate\n",
+        "actual": "decoded=\\n",
+        "case": "enhanced_decode_bytes[0]",
+        "expected": "decoded=\n",
         "kind": "mismatch"
       },
       "total": 37
     },
     "hidden": {
-      "passed": 47,
-      "rate": 0.9792,
+      "passed": 45,
+      "rate": 0.9375,
       "reason": "output_mismatch",
       "sample": {
-        "actual": "\u003c!DOCTYPE html\u003e\u003chtml lang=\"pt-BR\"\u003e\u003chead\u003e\u003cmeta charset=\"utf-8\"/\u003e\u003ctitle\u003ePage Title\u003c/title\u003e\u003c/head\u003e\u003cbody\u003e\u003c!--[if IE]\u003ethis conditional comment should be included, because I like it!\u003c![endif]--\u003e\u003ch1\u003eHeader\u003c/h1\u003e\u003c/body\u003e\u003c/html\u003e\n",
-        "case": "feature1_5_comments[4]",
-        "expected": "\u003c!DOCTYPE html\u003e\u003chtml lang=\"pt-BR\"\u003e\u003chead\u003e\u003cmeta charset=\"utf-8\"/\u003e\u003ctitle\u003ePage Title\u003c/title\u003e\u003c/head\u003e\u003cbody\u003e\u003c!--[if IE]\u003e this conditional comment should be included, because I like it! \u003c![endif]--\u003e\u003ch1\u003eHeader\u003c/h1\u003e\u003c/body\u003e\u003c/html\u003e\n",
+        "actual": "decoded=Blá blá\\n",
+        "case": "feature2_decode_bytes[0]",
+        "expected": "decoded=Blá blá\n",
         "kind": "mismatch"
       },
       "total": 48
     },
     "image": "realcode/042:env-807202de",
     "public_visible": {
-      "passed": 33,
-      "rate": 1,
+      "passed": 30,
+      "rate": 0.9091,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "decoded=Blá blá\\n",
+        "case": "feature2_decode_bytes[0]",
+        "expected": "decoded=Blá blá\n",
+        "kind": "mismatch"
+      },
       "total": 33
     },
     "repo": "realcode@042"
   },
-  "output_tokens": 31588,
+  "output_tokens": 45135,
   "real_key": "cobrateam__django-htmlmin",
   "structural": {
     "class_similarity": 1,
     "gen_language": "Python",
     "language": "Python",
-    "method_similarity": 0.75,
+    "method_similarity": 0.6667,
     "notes": {
       "matched_class_like": 1,
-      "matched_methods": 9,
+      "matched_methods": 8,
       "orig_class_like": 1,
       "orig_methods": 12,
       "used_in_scope": true
@@ -75,9 +82,9 @@
     "orig_language": "Python",
     "repo": "realcode@042",
     "scale": {
-      "generated_src_files": 13,
-      "generated_src_loc": 430,
-      "loc_coverage_ratio": 0.3001,
+      "generated_src_files": 9,
+      "generated_src_loc": 564,
+      "loc_coverage_ratio": 0.3936,
       "orig_src_files": 61,
       "orig_src_loc": 1433
     }

@@ -1,49 +1,49 @@
 {
   "agentic": {
-    "api_similarity": 0.25,
+    "api_similarity": 0.4,
     "critic_label": "claude-sonnet-5-5#shim",
     "critic_status": "ok",
-    "design_quality": 0.55,
+    "design_quality": 0.6,
     "repo": "realcode@005",
-    "semantic_similarity": 0.35
+    "semantic_similarity": 0.4
   },
-  "cache_creation_tokens": 34002,
-  "cache_read_tokens": 533404,
-  "code_path": "/home/user/bench/ICAE-EVAL/results/1434ce674ced4c16a2a43fbcd5a64ad5/realcode@005",
-  "container_id": "f9ac2d8ccaefc19015ae97ebfa25e5e20812ab22c9a22c92fda87ee7d0aaebd9",
-  "cost_usd": 0.7585487999999999,
+  "cache_creation_tokens": 31939,
+  "cache_read_tokens": 603819,
+  "code_path": "/home/user/bench/ICAE-EVAL/results/bde30052cd1c4188aec7e3d1126fbb9f/realcode@005",
+  "container_id": "f25f59f2e8aecea96e7c00d1591bdc028c8e4fbe832e1e410e23f1f646c54887",
+  "cost_usd": 0.7481598,
   "docker_tar": "/home/user/bench/ICAE-EVAL/docker_lang_official/python_3.11.tar",
   "ended_by": "done",
-  "gen_seconds": 244.527647716,
+  "gen_seconds": 230.752728012,
   "generation": "success",
   "image": "realcode/005:env-807202de",
-  "input_tokens": 38,
+  "input_tokens": 46,
   "interaction": {
     "budget_usage_rate": 100,
     "constraint_coverage": 44.4,
-    "fallback_rate": 87.5,
+    "fallback_rate": 81.2,
     "ok": true
   },
   "language": "Python",
   "objective": {
     "enhanced": {
-      "passed": 0,
-      "rate": 0,
+      "passed": 25,
+      "rate": 0.641,
       "reason": "output_mismatch",
       "sample": {
-        "actual": "item product=1 quantity=5 unit_price=20.00 subtotal=100.00\ntotal=100.00\ncount=5\nitem product=1 quantity=5 unit_price=20.00 subtotal=100.00\ntotal=100.00\ncount=5\n",
-        "case": "enhanced_add_accumulate[0]",
-        "expected": "item product=1 quantity=5 unit_price=20.00 subtotal=100.00\ntotal=100.00\ncount=5\n",
+        "actual": "total=0.00\ncount=0\n",
+        "case": "enhanced_boundary_empty_cart[0]",
+        "expected": "total=0\ncount=0\n",
         "kind": "mismatch"
       },
       "total": 39
     },
     "hidden": {
-      "passed": 0,
-      "rate": 0,
+      "passed": 5,
+      "rate": 0.8333,
       "reason": "output_mismatch",
       "sample": {
-        "actual": "error=CartError\nitem product=1 quantity=1 unit_price=100.00 subtotal=100.00\ntotal=100.00\ncount=1\nitem product=1 quantity=1 unit_price=100.00 subtotal=100.00\ntotal=100.00\ncount=1\n",
+        "actual": "same_cart=yes\nitem product=1 quantity=1 unit_price=100.00 subtotal=100.00\ntotal=100.00\ncount=1\nitem product=1 quantity=1 unit_price=100.00 subtotal=100.00\ntotal=100.00\ncount=1\n",
         "case": "feature1_session_persistence[0]",
         "expected": "same_cart=yes\nitem product=1 quantity=1 unit_price=100.00 subtotal=100.00\ntotal=100.00\ncount=1\n",
         "kind": "mismatch"
@@ -52,11 +52,11 @@
     },
     "image": "realcode/005:env-807202de",
     "public_visible": {
-      "passed": 0,
-      "rate": 0,
+      "passed": 5,
+      "rate": 0.8333,
       "reason": "output_mismatch",
       "sample": {
-        "actual": "error=CartError\nitem product=1 quantity=1 unit_price=100.00 subtotal=100.00\ntotal=100.00\ncount=1\nitem product=1 quantity=1 unit_price=100.00 subtotal=100.00\ntotal=100.00\ncount=1\n",
+        "actual": "same_cart=yes\nitem product=1 quantity=1 unit_price=100.00 subtotal=100.00\ntotal=100.00\ncount=1\nitem product=1 quantity=1 unit_price=100.00 subtotal=100.00\ntotal=100.00\ncount=1\n",
         "case": "feature1_session_persistence[0]",
         "expected": "same_cart=yes\nitem product=1 quantity=1 unit_price=100.00 subtotal=100.00\ntotal=100.00\ncount=1\n",
         "kind": "mismatch"
@@ -65,16 +65,16 @@
     },
     "repo": "realcode@005"
   },
-  "output_tokens": 18985,
+  "output_tokens": 18585,
   "real_key": "bmentges__django-cart",
   "structural": {
-    "class_similarity": 0.25,
+    "class_similarity": 0.375,
     "gen_language": "Python",
     "language": "Python",
-    "method_similarity": 0.2,
+    "method_similarity": 0.32,
     "notes": {
-      "matched_class_like": 2,
-      "matched_methods": 5,
+      "matched_class_like": 3,
+      "matched_methods": 8,
       "orig_class_like": 8,
       "orig_methods": 25,
       "used_in_scope": true
@@ -82,9 +82,9 @@
     "orig_language": "Python",
     "repo": "realcode@005",
     "scale": {
-      "generated_src_files": 4,
-      "generated_src_loc": 522,
-      "loc_coverage_ratio": 1.407,
+      "generated_src_files": 13,
+      "generated_src_loc": 659,
+      "loc_coverage_ratio": 1.7763,
       "orig_src_files": 7,
       "orig_src_loc": 371
     }

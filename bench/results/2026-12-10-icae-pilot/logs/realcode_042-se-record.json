@@ -3,25 +3,25 @@
     "api_similarity": 0.4,
     "critic_label": "claude-sonnet-5-5#shim",
     "critic_status": "ok",
-    "design_quality": 0.8,
+    "design_quality": 0.75,
     "repo": "realcode@042",
     "semantic_similarity": 0.5
   },
-  "cache_creation_tokens": 56178,
-  "cache_read_tokens": 1383400,
-  "code_path": "/home/user/bench/ICAE-EVAL/results/0952d69e4e524380857994ebf37dc5fb/realcode@042",
-  "container_id": "4b4b6277fb3a5dc03d2b9074c4bc010cdcc0269c2c5949cecda0d8364a32e28d",
-  "cost_usd": 1.4257320000000002,
+  "cache_creation_tokens": 58733,
+  "cache_read_tokens": 1276814,
+  "code_path": "/home/user/bench/ICAE-EVAL/results/1b3ae63ff4ed4be49f273cfa6098436c/realcode@042",
+  "container_id": "282b078cd1f82865528519dc94b8fe7590c666b199a392ac3278a5700a72c46f",
+  "cost_usd": 1.5051468000000001,
   "docker_tar": "/home/user/bench/ICAE-EVAL/docker_lang_official/python_3.11.tar",
   "ended_by": "done",
-  "gen_seconds": 471.760707035,
+  "gen_seconds": 497.839477284,
   "generation": "success",
   "image": "realcode/042:env-807202de",
-  "input_tokens": 62,
+  "input_tokens": 60,
   "interaction": {
-    "budget_usage_rate": 93.8,
-    "constraint_coverage": 63.6,
-    "fallback_rate": 20,
+    "budget_usage_rate": 81.2,
+    "constraint_coverage": 57.6,
+    "fallback_rate": 38.5,
     "ok": true
   },
   "language": "Python",
@@ -31,7 +31,7 @@
       "rate": 0.8378,
       "reason": "output_mismatch",
       "sample": {
-        "actual": "error=unknown op\n",
+        "actual": "error=unknown op: 'frobnicate'\n",
         "case": "enhanced_errors[0]",
         "expected": "error=unknown_op\nop=frobnicate\n",
         "kind": "mismatch"
@@ -52,29 +52,22 @@
     },
     "image": "realcode/042:env-807202de",
     "public_visible": {
-      "passed": 0,
-      "rate": 0,
-      "reason": "no_output",
-      "sample": {
-        "actual": null,
-        "case": "feature1_1_whitespace[0]",
-        "expected": "\u003chtml\u003e\u003chead\u003e\u003c/head\u003e\u003cbody\u003esome text here \u003c/body\u003e\u003c/html\u003e\n",
-        "kind": "missing_output"
-      },
+      "passed": 33,
+      "rate": 1,
       "total": 33
     },
     "repo": "realcode@042"
   },
-  "output_tokens": 34969,
+  "output_tokens": 38984,
   "real_key": "cobrateam__django-htmlmin",
   "structural": {
     "class_similarity": 1,
     "gen_language": "Python",
     "language": "Python",
-    "method_similarity": 0.6667,
+    "method_similarity": 0.75,
     "notes": {
       "matched_class_like": 1,
-      "matched_methods": 8,
+      "matched_methods": 9,
       "orig_class_like": 1,
       "orig_methods": 12,
       "used_in_scope": true
@@ -82,9 +75,9 @@
     "orig_language": "Python",
     "repo": "realcode@042",
     "scale": {
-      "generated_src_files": 13,
-      "generated_src_loc": 493,
-      "loc_coverage_ratio": 0.344,
+      "generated_src_files": 18,
+      "generated_src_loc": 618,
+      "loc_coverage_ratio": 0.4313,
       "orig_src_files": 61,
       "orig_src_loc": 1433
     }

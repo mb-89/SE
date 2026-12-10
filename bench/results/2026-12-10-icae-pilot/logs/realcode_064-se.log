@@ -1,7 +1,19 @@
-19:29:44 RUNME setup install: err=exit status 1; go: downloading github.com/BurntSushi/toml v1.6.0
+19:57:46 RUNME setup install: err=exit status 1; go: downloading github.com/BurntSushi/toml v1.6.0
 SE 7.2.0 installed for claude
 Error: Input must be provided either through stdin or as a prompt argument when using --print
-19:29:45 container a0f278901268, code /home/user/bench/ICAE-EVAL/results/0952d69e4e524380857994ebf37dc5fb/realcode@064
-19:33:53 turn 0: subtype=success err=<nil> usd=0.792 total=0.792
-19:34:10 eval err=<nil>
-19:34:10 ledger: {"arm":"se","benchmark":"ICAE-Bench","coverage":66.7,"critic_tokens":{"cache_read":613,"cache_write":24903,"in":2,"out":604},"critic_usd":0.106,"ended_by":"done","enhanced_pass":25,"enhanced_total":96,"erosion":null,"fallback_rate":78.6,"hidden_pass":18,"hidden_total":74,"judged":0.2,"judged_api":0.03,"judged_semantic":0.12,"minutes":4.295,"notes":"RUNME setup install exits non-zero: it starts an interactive session at the end","person_tokens":{"cache_read":70868,"cache_write":32298,"in":28,"out":10411},"person_turns":0,"person_usd":0.012,"person_words":0,"public_pass":10,"public_total":39,"questions":14,"regress_fail":null,"regress_total":null,"repeat":1,"se_refusals":0,"step":1,"task":"realcode@064","tokens_cache_read":504384,"tokens_cache_write":32041,"tokens_in":38,"tokens_out":21734,"total_usd":0.91,"usd":0.792,"verbosity":null}
+19:57:48 container d6a285b6aaaf, code /home/user/bench/ICAE-EVAL/results/163315fdf44945d7994c0d23b19acdc3/realcode@064
+19:57:48 workspace setup: git init, start files committed, se new: $ git init -q
+(err=<nil>)
+$ git add -A
+(err=<nil>)
+$ git commit -q -m Start files of the task
+(err=<nil>)
+$ /home/user/bench/homes/realcode_064-se/.se/bin/se new
+SE project: wrote se.toml, .gitignore; commit them
+(err=<nil>)
+20:03:06 turn 0: subtype=success err=<nil> usd=1.050 total=1.050
+20:03:06 person turn 1: "Your call. Decide, and note your decision."
+20:03:42 turn 1: subtype=success err=<nil> usd=1.235 total=1.235
+20:03:43 SE files moved out before the evaluation: [se.toml .se .git .gitignore] (err=<nil>)
+20:04:03 eval err=<nil>
+20:04:03 ledger: {"arm":"se","benchmark":"ICAE-Bench","coverage":60,"critic_tokens":{"cache_read":613,"cache_write":25817,"in":2,"out":797},"critic_usd":0.111,"ended_by":"done","enhanced_pass":34,"enhanced_total":96,"erosion":null,"fallback_rate":56.2,"hidden_pass":25,"hidden_total":74,"judged":0.55,"judged_api":0.15,"judged_semantic":0.4,"minutes":6.583,"notes":"RUNME setup install exits non-zero: it starts an interactive session at the end; SE files kept out of the evaluation: se.toml,.se,.git,.gitignore","person_tokens":{"cache_read":80992,"cache_write":48410,"in":32,"out":10646},"person_turns":1,"person_usd":0.016,"person_words":7,"public_pass":11,"public_total":39,"questions":16,"regress_fail":null,"regress_total":null,"repeat":1,"se_refusals":0,"step":1,"task":"realcode@064","tokens_cache_read":1053859,"tokens_cache_write":49968,"tokens_in":62,"tokens_out":31232,"total_usd":1.363,"usd":1.235,"verbosity":null}

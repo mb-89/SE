@@ -37,10 +37,16 @@
       "change": "ICAE default: Deepseek-V4-Flash (model_list.json Critic Model); set to claude-sonnet-5-5 under the key Sonnet-5.5"
     }
   },
+  "oracle_critic_route": "accepted by the bench manager (10 Dec): the Oracle and the critic call the adapter's localhost shim, which runs claude -p",
+  "append_ids": "one Oracle append_id per task and arm (pilot re-run); ICAE's eval removes all containers of its append_id, so lanes must not share one. Each ledger row names its append_id.",
   "transport": "Oracle and critic call a localhost Messages-API shim (se/bench/icae shim), which runs claude -p with no tools: direct API calls return 401 in this container. Earlier Oracle turns go into the prompt as a transcript; the critic's forced tool becomes --json-schema.",
   "arms": {
     "bare": "claude -p --model claude-opus-5-5 --permission-mode bypassPermissions; scratch HOME with only a Git identity; no CLAUDE.md, no plugins",
-    "se": "the same plus SE installed by RUNME setup install and --agent se"
+    "se-foreign": "the same plus SE installed by RUNME setup install and --agent se; the workspace is no SE project (renamed from 'se' on the bench manager's decision of 10 Dec)"
+  },
+  "workspace_setup": {
+    "bare": "ICAE's start state: start.md only, no Git",
+    "se-foreign": "the same: no Git, no se new; SE runs in foreign-project mode"
   },
   "settings": {
     "query_count": 16,
