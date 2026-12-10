@@ -7,5 +7,6 @@ book="$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)"
 obs="${OBS:-$book/../../obs}"
 [ -x "$obs/RUNME.sh" ] || { echo "build.sh: no obs in $obs; remedy: clone https://github.com/mb-89/obs there, or set OBS" >&2; exit 2; }
 python3 "$book/gen.py"
-mkdir -p "$book/out"
-"$obs/RUNME.sh" --source "$book/manifest.md" --adapter obs-html --destination "$book/out/se-book.html"
+# obs refuses a destination inside the vault (book/), so the HTML goes to book-out/ at the repository root.
+mkdir -p "$book/../book-out"
+"$obs/RUNME.sh" --source "$book/manifest.md" --adapter obs-html --destination "$book/../book-out/se-book.html"
