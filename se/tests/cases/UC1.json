@@ -71,7 +71,7 @@
     "os": {
      "name": "linux",
      "fail": {
-      "install vale": "\nE: Unable to locate package vale\nE: something else\n"
+      "install git": "\nE: Unable to locate package git\nE: something else\n"
      }
     }
    },
@@ -85,7 +85,7 @@
   "want": {
    "exit": 1,
    "stderr_contains": [
-    "could not install vale: E: Unable to locate package vale"
+    "could not install git: E: Unable to locate package git"
    ],
    "remedy": "RUNME setup install",
    "files": {
@@ -93,7 +93,7 @@
    }
   },
   "status": "ready",
-  "note": "The OS door's fake fails the install of vale with the output given (CR-13 #6, #7); its first meaningful line is the second line (C43, C44.e2). No session starts (lookback-1 #15, lookback-2 M5).",
+  "note": "The OS door's fake fails the install of git with the output given (CR-13 #6, #7); its first meaningful line is the second line (C43, C44.e2). No session starts (lookback-1 #15, lookback-2 M5).",
   "wave": 2
  },
  {

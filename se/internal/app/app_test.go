@@ -163,7 +163,7 @@ func TestHandCommittedSettings(t *testing.T) {
 }
 
 // Finding 18 of the wave 2 review (C05, CR-6 E3): SE's own rules se-001 to se-005 have rule.<id>.on and
-// rule.<id>.level settings; se-001 for a missing Vale is a warning, as the prose rules are.
+// rule.<id>.level settings. A break of the prose rules is a warning (CR-13 #829: SE checks them itself).
 func TestOwnRules(t *testing.T) {
 	s := schema()
 	for _, id := range []string{"se-001", "se-002", "se-003", "se-005", "se-006"} {
@@ -177,9 +177,9 @@ func TestOwnRules(t *testing.T) {
 		}
 	}
 	x, tree := world(t, true)
-	_ = tree.Seed("docs/a.md", []byte("# A\n"))
-	if code, out, errs := run(x, "", "check", "docs/a.md"); code != 0 || !strings.Contains(out, "se-001 warning") {
-		t.Fatalf("no vale: %d %q %q", code, out, errs)
+	_ = tree.Seed("docs/a.md", []byte("# A\n\nWe leverage it.\n"))
+	if code, out, errs := run(x, "", "check", "docs/a.md"); code != 0 || !strings.Contains(out, "doc-003 warning") {
+		t.Fatalf("prose: %d %q %q", code, out, errs)
 	}
 	if f := read(tree, ".se/findings.json"); !strings.Contains(f, `"warning"`) || strings.Contains(f, "critical") {
 		t.Fatalf("findings: %s", f)
@@ -420,16 +420,18 @@ func TestStepTarget(t *testing.T) {
 	}
 }
 
-// Finding 6 of the wave 4 review (C41, CR-8 H2): se new writes Vale's settings .vale.ini (E6 owns it) into the new
-// project's first commit. In a repository, se new with no name writes only what is missing of an SE project and
-// commits nothing: in an SE project the .vale.ini alone, in a foreign one se.toml, .gitignore and .vale.ini.
-func TestNewWritesValeSettings(t *testing.T) {
+// Finding 6 of the wave 4 review (C41, CR-8 H2): se new writes the files of an SE project into the new project's
+// first commit. In a repository, se new with no name writes only what is missing of an SE project and commits
+// nothing: in a foreign one se.toml and .gitignore. CR-13 #829: Vale went, so se new writes no Vale settings.
+func TestNewWritesProjectFiles(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Default()})
 	x := sio.IO{Files: tree, Git: git.NewFake(tree), Harness: harness.NewFake(nil), Programs: programs.NewFake(),
 		Clock: clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)), Env: map[string]string{}}
-	if code, out, errs := run(x, "", "new", "demo"); code != 0 || !strings.Contains(out, ".vale.ini") ||
-		!strings.Contains(read(tree, "demo/.vale.ini"), "BasedOnStyles = Vale") {
+	if code, out, errs := run(x, "", "new", "demo"); code != 0 || !strings.Contains(out, "demo: se.toml, .gitignore, first commit") {
 		t.Fatalf("se new demo: %d %q %q", code, out, errs)
+	}
+	if _, err := tree.Read("demo/.vale.ini"); err == nil {
+		t.Fatal("se new wrote demo/.vale.ini")
 	}
 	if code, _, errs := run(x, "", "new"); code != 2 || !strings.Contains(errs, "not in a Git repository") {
 		t.Fatalf("se new with no name and no repository: %d %q", code, errs)
@@ -443,11 +445,11 @@ func TestNewWritesValeSettings(t *testing.T) {
 		_ = tree.Seed(".gitignore", []byte(ignore))
 		head, _ := x.Git.Log("HEAD")
 		code, out, errs := run(x, "", "new")
-		want := "wrote .vale.ini, .vale/styles/SE/Sentences.yml, .vale/styles/SE/Words.yml; commit"
+		want := "nothing is missing"
 		if !se {
-			want = "wrote se.toml, .gitignore, .vale.ini, .vale/styles/SE/Sentences.yml, .vale/styles/SE/Words.yml; commit"
+			want = "wrote se.toml, .gitignore; commit them"
 		}
-		if code != 0 || !strings.Contains(out, want) || !strings.Contains(read(tree, ".vale.ini"), "[*.md]") {
+		if code != 0 || !strings.Contains(out, want) || strings.Contains(out, ".vale") {
 			t.Fatalf("SE %v: %d %q %q", se, code, out, errs)
 		}
 		if g := read(tree, ".gitignore"); !strings.HasPrefix(g, ignore) || !strings.Contains(g, "\n.se/op.log\n") {
@@ -487,7 +489,7 @@ func TestAgentNewInAForeignProject(t *testing.T) {
 	if _, out, _ := run(x, in, "mcp"); !strings.Contains(out, "wrote se.toml") || strings.Contains(out, `"isError":true`) {
 		t.Fatalf("mcp: %s", out)
 	}
-	for _, p := range []string{"se.toml", ".vale.ini", "demo/se.toml"} {
+	for _, p := range []string{"se.toml", ".gitignore", "demo/se.toml"} {
 		if _, err := tree.Read(p); err != nil {
 			t.Fatalf("no %s", p)
 		}

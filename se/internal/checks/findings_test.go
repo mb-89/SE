@@ -39,13 +39,13 @@ func TestDeletedFileHasNoFindings(t *testing.T) {
 	}
 }
 
-// Finding 10 of the wave 1 review (C13): in a foreign project the prose check keeps no finding. A missing Vale is
-// the warning se-001 (CR-6 E3).
+// Finding 10 of the wave 1 review (C13): in a foreign project the prose check keeps no finding; it still answers
+// the breaks of the prose rules (CR-13 #829).
 func TestProseInForeignProject(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Default()})
-	_ = tree.Seed("notes/a.md", []byte("A.\n"))
+	_ = tree.Seed("notes/a.md", []byte("We leverage it.\n"))
 	x := sio.IO{Files: tree, Git: repo(tree), Programs: programs.NewFake(), Harness: harness.NewFake(nil), Env: map[string]string{}}
-	if a := Check(x, []string{"notes/a.md"}); a.Kind != cli.Done || !strings.Contains(a.Result, "se-001 warning") {
+	if a := Check(x, []string{"notes/a.md"}); a.Kind != cli.Done || !strings.Contains(a.Result, "doc-003 warning") {
 		t.Fatalf("%+v", a)
 	}
 	if _, err := tree.Read(findingsPath); err == nil {
@@ -249,29 +249,5 @@ func TestAfterAbsolutePath(t *testing.T) {
 	ev.Cwd, ev.Args = "/var/repo", `{"file_path": "/var/repo/docs/changes/c1.md"}`
 	if a := After(x, ev, nil); a.Kind != cli.Done || !strings.Contains(a.Result, "docs/changes/c1.md:1: se-002 error") {
 		t.Fatalf("through a link: %+v", a)
-	}
-}
-
-// CR-6 E3 (C05): se-001, a check tool that did not run, has the severity of the strictest rule in force that the
-// tool serves (Vale: the prose rules), unless the person set rule.se-001.level.
-func TestToolRuleSeverity(t *testing.T) {
-	for settings, want := range map[string]string{
-		"":                               "se-001 warning",
-		"rule.doc-003.level = \"error\"": "se-001 error",
-		"rule.doc-003.level = \"error\"\nrule.se-001.level = \"info\"": "se-001 info",
-		"rule.doc-003.on = false":                                      "0 findings",
-	} {
-		tree := files.NewFake(files.Rules{Owners: files.Default()})
-		g := git.NewFake(tree)
-		g.Init("main")
-		_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\n"+settings+"\n"))
-		_ = tree.Seed("docs/a.md", []byte("# A\n"))
-		if _, err := g.CommitAll("settings\n\nSE-Setting: x=y", false); err != nil {
-			t.Fatal(err)
-		}
-		x := sio.IO{Files: tree, Git: g, Programs: programs.NewFake(), Harness: harness.NewFake(nil), Env: map[string]string{}}
-		if a := Check(x, []string{"docs/a.md"}); !strings.Contains(a.Result, want) {
-			t.Errorf("%q: %+v", settings, a)
-		}
 	}
 }
