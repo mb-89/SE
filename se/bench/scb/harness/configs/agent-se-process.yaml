@@ -1,0 +1,32 @@
+type: scb_adapter
+arm: se
+version: 2.1.341
+binary: /opt/scb/scb
+permission_mode: acceptEdits
+adapter_dir: /home/user/bench/bin
+se_dir: /home/user/bench/se-frozen
+se_on_path: true
+clean_path: true
+own_tmp: true
+done_marker: SCB-DONE
+max_stub: 8
+budget_usd: 15
+time_limit_s: 2400
+timeout: 2700
+cost_limits:
+  cost_limit: 0
+  step_limit: 0
+  net_cost_limit: 0
+allowed_tools:
+  - Bash
+  - Read
+  - Write
+  - Edit
+  - MultiEdit
+  - Glob
+  - Grep
+  - NotebookEdit
+  - TodoWrite
+  - Task
+  - WebFetch
+  - WebSearch

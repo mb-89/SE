@@ -44,6 +44,9 @@ class ScbAdapterConfig(ClaudeCodeConfig, agent_type="scb_adapter"):
     time_limit_s: int = 2400
     git_init: bool = True  # both arms: the workspace is a Git repository
     se_new: bool = True  # se arm: the workspace is an SE project (se new), as a person starts one
+    se_on_path: bool = False  # diagnostic se-process: ~/.se/bin first on the agent's PATH
+    clean_path: bool = False  # diagnostic se-process: the harness's own virtual environment off the agent's PATH
+    own_tmp: bool = False  # diagnostic se-process: TMPDIR is a folder of this lane
     docker_template: Path = Path(__file__).parent / "docker.j2"
     binary: str = "/opt/scb/scb"
 
@@ -95,7 +98,7 @@ class ScbAdapterAgent(ClaudeCodeAgent):
         env = {k: os.environ[k] for k in MODEL_VARS if k in os.environ}
         ca = c.ca_bundle
         env.update({
-            "PATH": os.environ["PATH"],
+            "PATH": self._agent_path(),
             "HOME": str(self.home),
             "NODE_EXTRA_CA_CERTS": ca,
             "SSL_CERT_FILE": ca,
@@ -111,8 +114,22 @@ class ScbAdapterAgent(ClaudeCodeAgent):
             "SCB_TIME_LIMIT_S": str(c.time_limit_s),
             "SCB_GIT_INIT": "1" if c.git_init else "",
             "SCB_SE_NEW": "1" if c.se_new else "",
+            "SCB_PATH_CHECK": "1",
         })
+        if c.own_tmp:
+            tmp = self.home.parent / "tmp"
+            tmp.mkdir(exist_ok=True)
+            env.update({"TMPDIR": str(tmp), "TMP": str(tmp), "TEMP": str(tmp)})
         return env
+
+    def _agent_path(self) -> str:
+        parts = os.environ["PATH"].split(os.pathsep)
+        if self.scb.clean_path:
+            venv = os.environ.get("VIRTUAL_ENV")
+            parts = [p for p in parts if not (venv and p.startswith(venv)) and "/slop-code-bench/.venv" not in p]
+        if self.scb.se_on_path:
+            parts = [str(self.home / ".se" / "bin")] + parts
+        return os.pathsep.join(parts)
 
 
 register_agent("scb_adapter", ScbAdapterAgent)

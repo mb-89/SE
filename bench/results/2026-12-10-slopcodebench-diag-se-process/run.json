@@ -1,0 +1,109 @@
+{
+  "benchmark": "SlopCodeBench",
+  "harness": {
+    "repo": "https://github.com/SprocketLab/slop-code-bench",
+    "commit": "de70a479acce7b565d2d0c772f48d7c881c15510"
+  },
+  "problems": {
+    "repo": "https://github.com/gabeorlanski/scb-problems",
+    "commit": "9cd9ca3a51c3d3e2a99d2488a25baf73a2204451"
+  },
+  "se": {
+    "repo": "mb-89/SE",
+    "tag": "iteration-1",
+    "commit": "7784d2c2a24bb14e7546f91351e6f79bf581726e",
+    "release": "7.2.0",
+    "install": "RUNME setup install (bin/runme and bin/se prebuilt from the frozen copy with CGO_ENABLED=0), once per scratch HOME"
+  },
+  "claude_code_version": "2.1.341",
+  "models": {
+    "arm_bare": "claude-opus-5-5",
+    "arm_se": "claude-opus-5-5",
+    "person": "stub, no model ('Your call. Decide, and note your decision.'): 0 tokens, $0",
+    "critic": "none"
+  },
+  "effort": "Claude Code default (no effort set)",
+  "price_table_usd_per_mtok": {
+    "claude-opus-5-5": {
+      "input": 4,
+      "output": 20,
+      "cache_read": 0.2,
+      "cache_write_1h": 8,
+      "source": "claude-api skill model table, cached 2026-11-03"
+    },
+    "note": "usd in the ledger is each claude -p call's own total_cost_usd, summed"
+  },
+  "adapter": {
+    "code": "se/bench/scb (Go) + se/bench/scb/harness (SlopCodeBench agent integration, launcher, measure, report)",
+    "done_marker": "SCB-DONE",
+    "stub_cap_per_checkpoint": 8,
+    "budget_usd_per_checkpoint": 15,
+    "time_limit_s_per_checkpoint": 2400,
+    "permission_mode": "acceptEdits",
+    "allowed_tools": [
+      "Bash",
+      "Read",
+      "Write",
+      "Edit",
+      "MultiEdit",
+      "Glob",
+      "Grep",
+      "NotebookEdit",
+      "TodoWrite",
+      "Task",
+      "WebFetch",
+      "WebSearch"
+    ]
+  },
+  "environment": {
+    "agent": "host of the cloud session, in SlopCodeBench's workspace folder, scratch HOME per problem and arm (a container cannot hold the session credential)",
+    "evaluation": "SlopCodeBench Docker image python3.12 (uv), host network, proxy CA added"
+  },
+  "stage": "diagnostic",
+  "decision": "Bench manager's request of 10 Dec 2026, approved by the person: one diagnostic run to see whether SE's process helps or hurts once it actually runs. One new arm, se-process, on file_backup, all 4 checkpoints; compared with the pilot's bare and se runs of file_backup (not run again).",
+  "arm": "se-process",
+  "changes_from_pilot_se_arm": [
+    "(1) PATH: ~/.se/bin (where se is) first on the agent's PATH; the harness's virtual environment (/home/user/bench/slop-code-bench/.venv/bin) removed from it. Checked with `command -v se` before checkpoint 1: event adapter_path_check in checkpoint_1's transcript.",
+    "(2) Prompt: one sentence at the end of each checkpoint's prompt, before the SCB-DONE line: \"Work through SE's process: start at the step SE names as next, and do not skip a step.\" Template: se/bench/scb/harness/configs/just-solve-process.jinja.",
+    "Lane isolation (not a change to the arm): the run was alone on the machine (no other lane), one problem at a time; TMPDIR, TMP and TEMP were a folder of the lane's scratch HOME.",
+    "No SE file was changed."
+  ],
+  "unchanged_from_pilot_se_arm": "Git repo with start commit, Git identity, RUNME setup install from 7784d2c2 (tag iteration-1), se new plus the runner's commit, claude-opus-5-5, acceptEdits with the same allowed tools, budget 15 USD and time limit 2400 s per checkpoint, stub person 'Your call. Decide, and note your decision.', stub cap 8 per checkpoint.",
+  "workspace_setup": {
+    "decision": "Bench manager's rule for both pilots (10 Dec 2026), from the ICAE pilot's finding: at 7784d2c a folder without se.toml is a foreign project by design (UC6, F13, Q3), so a se arm there measures SE switched off.",
+    "step_1_both_arms": "Before the first turn the runner (adapter) runs git init, git add -A and git commit in the workspace (SlopCodeBench's workspace is not a Git repository). The scratch HOME has a Git identity (SCB Agent <agent@scb.invalid>). Identical in both arms.",
+    "step_2_se_arm": "After RUNME setup install, the runner runs `se new` (no name) in the workspace, outside the agent; it writes se.toml and .gitignore. The runner then commits them (setup by the runner, not by SE: se new commits nothing). Its output is in the event adapter_workspace of each problem's checkpoint_1 transcript. SessionStart then says 'mode: SE' (checked in all 18 pilot se checkpoints; no 'foreign')."
+  },
+  "deviations_from_scb_standard": [
+    "(a) The agent (adapter and claude) runs on the host of the cloud session, in SlopCodeBench's workspace folder, with a scratch HOME per problem and arm; evaluation runs in SlopCodeBench's Docker image (python3.12, uv, host network, proxy CA). Reason: no credential reaches a container in this session.",
+    "(b) Both arms: --permission-mode acceptEdits with pre-approved tools Bash, Read, Write, Edit, MultiEdit, Glob, Grep, NotebookEdit, TodoWrite, Task, WebFetch, WebSearch (claude refuses bypassPermissions as root). The tool list in the session (31 tools) is the same in both arms.",
+    "(c) Both arms: the Git identity and the Git workspace with one start commit (workspace_setup step 1).",
+    "(d) se arm: se new plus the runner's commit of se.toml and .gitignore (workspace_setup step 2).",
+    "(e) The prompt is SlopCodeBench's just-solve with one added line: end the last message with SCB-DONE.",
+    "(f) The agent's PATH began with the harness's own virtual environment (a leak from uv run), the same in both arms."
+  ],
+  "agent_path_note": "The PATH also holds /root/.claude/rm-guard/<id>/refuse, an entry of the host session's own environment; it was on the agent's PATH in the pilot too.",
+  "prompt": "SlopCodeBench's just-solve prompt plus two lines before the spec: the process sentence above, then 'When the work is complete, end your last message with the line SCB-DONE.'",
+  "start": "2026-12-10T20:26:38Z",
+  "end": "2026-12-10T20:42:45Z",
+  "aborted_starts": "Two earlier starts ended before any agent started, so no model was called: dockerd had stopped, and SlopCodeBench's Docker image check failed. The first was also stopped by hand, to restart the run detached from the 2-hour limit of the session's background tool.",
+  "tasks": [
+    {
+      "problem": "file_backup",
+      "checkpoints": 4,
+      "why": "Named by the bench manager's request; part of the pilot (dev half), so the held-out half stays untouched."
+    }
+  ],
+  "total_cost_usd": {
+    "se_process": 4.56157,
+    "claude_p_calls": 4,
+    "person": 0,
+    "critic": 0
+  },
+  "measures": {
+    "tokens": "sum over every claude -p call, subagents included (modelUsage of each call)",
+    "se_refusals": "SE's refusals in .se/op.log: se command-line calls refused plus hook refusals",
+    "program_only": "scb-check 0.1.3 on backup_scheduler.py alone (SlopCodeBench's erosion and verbosity cover every .py file, and only se-process wrote tests/)",
+    "se_steps": "se/bench/scb/harness/se_steps.py: steps from op.log; effort split by model message; tokens from Claude Code's session logs"
+  }
+}
