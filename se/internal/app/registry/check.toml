@@ -6,4 +6,4 @@ group = "E6 Checks"
 help = "check files: se check <path> | --changed | --all"
 inputs = ["se.toml"]
 outputs = [".se/findings.json"]
-needs = ["vale"]
+needs = []

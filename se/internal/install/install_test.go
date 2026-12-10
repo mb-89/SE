@@ -43,9 +43,9 @@ func TestRefusals(t *testing.T) {
 		args          []string
 		cause, remedy string
 	}{
-		{[]string{"install", "nothing"}, "unknown component: nothing", "one of: git, vale, lefthook"},
+		{[]string{"install", "nothing"}, "unknown component: nothing", "one of: git"},
 		{[]string{"install", "--version", "6.0.0"}, "6.0.0 is not a release of SE", "one of: 7.2.0"},
-		{[]string{"remove", "nothing"}, "unknown component: nothing", "one of: git, vale, lefthook, or --all"},
+		{[]string{"remove", "nothing"}, "unknown component: nothing", "one of: git, or --all"},
 		{[]string{"remove"}, "RUNME setup remove takes one component or --all", "RUNME setup remove --all"},
 		{[]string{"frobnicate"}, "unknown setup command: frobnicate", "RUNME setup install, upgrade, list, repair or remove"},
 	} {
@@ -53,10 +53,10 @@ func TestRefusals(t *testing.T) {
 			t.Errorf("%v: %+v", c.args, a)
 		}
 	}
-	if a, _ := run(x, "", "remove", "vale"); a.Kind != cli.Done {
+	if a, _ := run(x, "", "remove", "git"); a.Kind != cli.Done {
 		t.Fatal(a)
 	}
-	if a, _ := run(x, "", "remove", "vale"); a.Kind != cli.Refusal || a.Note.Cause != "vale is not installed" {
+	if a, _ := run(x, "", "remove", "git"); a.Kind != cli.Refusal || a.Note.Cause != "git is not installed" {
 		t.Errorf("remove twice: %+v", a)
 	}
 }
@@ -82,17 +82,15 @@ func TestRepair(t *testing.T) {
 // A package that was on the machine before SE stays on it at a removal of the component (F17).
 func TestRemoveKeepsWhatWasThere(t *testing.T) {
 	x, o := machine(t)
-	o.Installed["vale"] = "3.10"
+	o.Installed["git"] = "2.43"
 	run(x, "", "install")
-	if a, _ := run(x, "", "remove", "vale"); a.Kind != cli.Done || o.Installed["vale"] != "3.10" {
+	if a, _ := run(x, "", "remove", "git"); a.Kind != cli.Done || o.Installed["git"] != "2.43" {
 		t.Fatalf("%+v %v", a, o.Installed)
-	}
-	if o.Installed["lefthook"] == "" {
-		t.Fatal("lefthook is not installed")
 	}
 }
 
-// Components have no order: any order of installs gives the same lockfile (C21 use 12).
+// Components have no order: any order of installs gives the same lockfile (C21 use 12). Git is the one package
+// component (CR-13 #828, #829): removed and installed again, it gives the lockfile of the first install.
 func TestNoOrder(t *testing.T) {
 	lockOf := func(order ...string) string {
 		x, _ := machine(t)
@@ -106,7 +104,7 @@ func TestNoOrder(t *testing.T) {
 		b, _ := x.Files.Read("/h/.se/apm.lock")
 		return string(b)
 	}
-	if a, b := lockOf("vale", "lefthook"), lockOf("lefthook", "vale"); a != b {
+	if a, b := lockOf(), lockOf("git"); a != b {
 		t.Fatalf("%s\n!=\n%s", a, b)
 	}
 }
@@ -137,11 +135,11 @@ func TestWindowsRemoveByHand(t *testing.T) {
 	x, _ := machine(t)
 	w := osdoor.NewFake("windows")
 	w.Teach("winget", sio.Result{})
-	w.Fail = []string{"remove vale"}
+	w.Fail = []string{"remove git"}
 	x.OS = w
 	run(x, "", "install")
-	a, _ := run(x, "", "remove", "vale")
-	if a.Kind != cli.Critical || a.Note.Remedy != "winget uninstall vale" {
+	a, _ := run(x, "", "remove", "git")
+	if a.Kind != cli.Critical || a.Note.Remedy != "winget uninstall git" {
 		t.Fatalf("%+v", a)
 	}
 }
@@ -178,7 +176,7 @@ func TestExecutable(t *testing.T) {
 	x.Home, x.Install = home, home+"/.se"
 	x.Files = files.Real{Root: t.TempDir(), Rules: files.Rules{Owners: files.Default(), Install: x.Install, Home: home}}
 	check := func(when string) { // the fake se is a shell script: each file runs when it is executable
-		for _, p := range []string{"bin/se", "hooks/pre.sh"} {
+		for _, p := range []string{"bin/se", "hooks/pre.sh", "hooks/pre-push"} {
 			if r, err := (osdoor.Real{}).Start(x.Install+"/"+p, nil, nil, ""); err != nil || r.Exit != 0 {
 				t.Errorf("%s: %s does not run (%v %+v)", when, p, err, r)
 			}
@@ -201,5 +199,57 @@ func TestClaudeHasNoMCPEntry(t *testing.T) {
 	b, _ := x.Files.Read("/h/.claude.json")
 	if strings.Contains(string(b), `"se"`) || !strings.Contains(string(b), `"mine"`) {
 		t.Fatalf("~/.claude.json: %s", b)
+	}
+}
+
+// CR-13 #828: SE writes its Git pre-push hook itself, in the place of lefthook: hooks/pre-push of the se component
+// runs `se hook pre-push`. It is in the lockfile and goes with SE; the packages are Git only.
+func TestPrePushHook(t *testing.T) {
+	x, o := machine(t)
+	if a, _ := run(x, "", "install"); a.Kind != cli.Done {
+		t.Fatalf("install: %+v", a)
+	}
+	b, err := x.Files.Read("/h/.se/hooks/pre-push")
+	if err != nil || !strings.HasPrefix(string(b), "#!/bin/sh\n") || !strings.Contains(string(b), `/../bin/se" hook pre-push "$@"`) {
+		t.Fatalf("hooks/pre-push %q %v", b, err)
+	}
+	if l, _ := readLock(x); l.Files["hooks/pre-push"] != sum(b) || len(l.Components) != 1 || l.Components["git"].Version == "" {
+		t.Fatalf("lock %+v", l)
+	}
+	for _, p := range owned("se") {
+		if strings.HasPrefix(p, "components/") {
+			t.Errorf("a component file: %s", p)
+		}
+	}
+	if len(o.Installed) != 1 || o.Installed["git"] == "" {
+		t.Fatalf("installed %v", o.Installed)
+	}
+	if a, _ := run(x, "", "remove", "--all"); a.Kind != cli.Done {
+		t.Fatalf("remove: %+v", a)
+	}
+	if _, err := x.Files.Read("/h/.se/hooks/pre-push"); err == nil {
+		t.Fatal("hooks/pre-push after remove --all")
+	}
+}
+
+// C21 use 12 (Q17): `RUNME setup install <component>` takes a package that is on the machine at the version SE
+// requires as it is, as the install line does: no package manager call (a real apt cannot pin "git=2.43").
+func TestInstallOneTakesWhatIsThere(t *testing.T) {
+	x, o := machine(t)
+	o.Installed["git"] = "2.43"
+	run(x, "", "install")
+	run(x, "", "remove", "git")
+	o.Fail = []string{"install git"}
+	if a, _ := run(x, "", "install", "git"); a.Kind != cli.Done || a.Result != "" {
+		t.Fatalf("install git: %+v", a)
+	}
+	if l, _ := readLock(x); l.Components["git"] != (component{Version: "2.43", Source: "apt", Before: true}) {
+		t.Fatalf("lock %+v", l.Components)
+	}
+	o.Installed["git"] = "2.40" // older than SE requires: installed
+	run(x, "", "remove", "git")
+	o.Fail = nil
+	if a, _ := run(x, "", "install", "git"); a.Kind != cli.Done || a.Result != "installed git 2.43 (apt)" {
+		t.Fatalf("install an older git: %+v", a)
 	}
 }

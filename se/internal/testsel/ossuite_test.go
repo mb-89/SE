@@ -19,7 +19,7 @@ func TestOSSuite(t *testing.T) {
 		!strings.Contains(f.Cause, "windows 11 24H2") || !strings.Contains(f.Cause, "tested on linux") {
 		t.Fatalf("pass: %+v %v", f, err)
 	}
-	win.Fail = []string{"install vale"}
+	win.Fail = []string{"install git"}
 	if f, err := OSSuite(sio.IO{OS: win}, []string{"linux"}); err != nil || f.Severity != "warning" || !strings.Contains(f.Cause, "C44.u7") {
 		t.Fatalf("fail: %+v %v", f, err)
 	}

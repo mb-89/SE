@@ -78,15 +78,15 @@ func TestBench(t *testing.T) {
 	uses := []Use{
 		{Name: "hook", Limit: 0.2, Run: func(sio.IO) error { c.Advance(50 * time.Millisecond); return nil }},
 		{Name: "checkpoint", Limit: 1, Run: BenchCommit},
-		{Name: "Vale", Limit: 1, Run: func(sio.IO) error { c.Advance(time.Second); return nil }},
+		{Name: "prose", Limit: 1, Run: func(sio.IO) error { c.Advance(time.Second); return nil }},
 		{Name: "trace", Limit: 2},
 	}
 	a := Bench(x, nil, "", uses)
 	if a.Kind != cli.Done || !strings.HasPrefix(a.Result,
-		"overhead per use (limit): hook 0.10 s (0.2), checkpoint 0.00 s (1), Vale 2.00 s (1), trace not timed yet (2)\n") {
+		"overhead per use (limit): hook 0.10 s (0.2), checkpoint 0.00 s (1), prose 2.00 s (1), trace not timed yet (2)\n") {
 		t.Fatalf("%+v", a)
 	}
-	if len(a.Warnings) != 1 || !strings.Contains(a.Warnings[0].Cause, "Vale takes 2.00 s") { // a use not built yet is no warning
+	if len(a.Warnings) != 1 || !strings.Contains(a.Warnings[0].Cause, "prose takes 2.00 s") { // a use not built yet is no warning
 		t.Errorf("warnings: %+v", a.Warnings)
 	}
 	b, err := tree.Read(".se/bench/20261209T100000Z.json")

@@ -46,7 +46,7 @@ of skip by name (todo, real-mode only, memory only, release suite), so a skip is
 | `status` | `ready` (the runner runs it) or `judged` (a judged test: a model grades it; release suite). Nothing else. |
 | `todo` | The case is not written yet; the text says what is missing. The runner skips it and lists it. It does not count in the matrix or the claim check. |
 | `real_only` | `true`: the case needs what only the real world has (such as the real `go` program). In memory it is skipped and listed. |
-| `reference` | `true`: in real mode the case reinstalls a package through the system package manager (apt, winget), which changes the host. It runs only on the reference machine, a clean machine kept for it (`SE_REFERENCE=1`); elsewhere it is skipped and listed. In memory the OS door's fake runs it. |
+| `reference` | `true`: in real mode the case reinstalls a package through the system package manager (apt, winget), which changes the host. It runs only on the reference machine, a clean machine kept for it (`SE_REFERENCE=1`); elsewhere it is skipped and listed. There its PATH also holds the folders of the package manager and the programs it runs (apt, dpkg, ldconfig; winget). In memory the OS door's fake runs it. |
 | `suite` | `true`: a suite-only case that is not an agent run, such as a timed test (C6: a work test reads no wall clock). It runs only with `SE_SUITE=1` (in memory or real mode, as `real_only` says); otherwise it is skipped and listed with the release suite. Requirement Q cases with a time budget use it with the want `within`. |
 | `rubric`, `pass` | Judged tests only (below) |
 | `note` | Optional. What the case assumes. |
@@ -68,7 +68,7 @@ Each step is an object with one key. They run in order in a new empty folder.
 | Step | Does |
 |---|---|
 | `{"repo": "main"}` | `git init -b main`, one empty commit |
-| `{"se_project": {}}` | `repo`, then `se.toml` with no keys and the `.vale.ini` that `se new` writes (a project SE knows) |
+| `{"se_project": {}}` | `repo`, then `se.toml` with no keys, as `se new` writes it (a project SE knows) |
 | `{"file": {"path": "p", "text": "..."}}` | Writes a file |
 | `{"commit": "message"}` | `git add -A` but the machine-local paths of C41, then `git commit` |
 | `{"env": {"K": "V"}}` | Sets variables for the run. Only variables a contract names. |
@@ -77,8 +77,8 @@ Each step is an object with one key. They run in order in a new empty folder.
 | `{"transcript": {"chat": "c1", "lines": ["{...}"]}}` | Writes the chat's Claude Code transcript where the product finds it (in real mode under the scratch home) |
 | `{"home_file": {"path": ".claude/settings.json", "text": "..."}}` | Writes a file in the scratch home (what an installer leaves there). Real mode only. |
 | `{"fake": "claude"}` | Puts the harness stand-in on `PATH`; it records each call in `.fake/<name>.log`. `{"fake": {"name": "claude", "version": "1.9.0 (Claude Code)"}}`: it also answers `--version` with that text |
-| `{"os": "windows"}`, `{"os": {"name": "linux", "fail": ["install vale"], "installed": {"vale": "3.9"}, "manager": "none", "takes": {"install vale": 130}}}` | The operating system the OS door's fake plays, the package operations it fails, the packages already on the machine with their versions, `"manager": "none"` for a machine with no package manager, the output a failing operation gives (`"fail": {"install vale": "E: Unable to locate package vale"}`), and the fake seconds a package operation takes on the fake clock (C44 fake, C40). Memory only: in real mode a case that names another operating system, or any of these options, is skipped and listed |
-| `{"releases": {"se": ["7.1.0", "7.2.0"], "vale": ["3.10"], "bad_hash": ["vale 3.10"], "builds": {"/tmp/se-dev": "7.3.0-dev"}}}` | The SE releases and package versions the fake source offers, each release tested on linux; the packages whose hash does not match the lock; the dev builds it offers in a folder (C22 fake). Memory only |
+| `{"os": "windows"}`, `{"os": {"name": "linux", "fail": ["install git"], "installed": {"git": "2.43"}, "manager": "none", "takes": {"install git": 130}}}` | The operating system the OS door's fake plays, the package operations it fails, the packages already on the machine with their versions, `"manager": "none"` for a machine with no package manager, the output a failing operation gives (`"fail": {"install git": "E: Unable to locate package git"}`), and the fake seconds a package operation takes on the fake clock (C44 fake, C40). Memory only: in real mode a case that names another operating system, or any of these options, is skipped and listed |
+| `{"releases": {"se": ["7.1.0", "7.2.0"], "git": ["2.50"], "bad_hash": ["git 2.50"], "builds": {"/tmp/se-dev": "7.3.0-dev"}}}` | The SE releases and package versions the fake source offers, each release tested on linux; the packages whose hash does not match the lock; the dev builds it offers in a folder (C22 fake). Memory only |
 | `{"sh": "command"}` | Any other setup command. In memory only these have a fake: `git checkout [-b] <branch>`, `mkdir -p <dir>`, `git init -b <branch>` (a repository with no commits), `git init --bare <path>`, `git remote add <name> <url>`, a `pre-receive` hook that refuses, joined by `&&`. Any other makes the case real-mode only. |
 
 A setup step never calls `se`, except the session start of the `chat` step. A case that needs an earlier SE
@@ -190,7 +190,7 @@ Each exits 1 when it finds an error or a gap.
   suite case that checks its contract line. The real release source (`internal/io/releases`, C22)
   offers only the release this build carries: it does not list the releases on GitHub yet. What the runner reads from git in memory
   (refs by their full names, the remotes' far side) is in the git fake and its suite.
-- Vale in memory: the fake machine has a Vale that finds nothing. A case that needs Vale's alerts teaches it a line; a case that needs Vale missing says so with the setup step `{"missing": "vale"}` (any program; memory only).
+- A missing program in memory: a case that needs a program missing says so with the setup step `{"missing": "contextgit"}` (any program; memory only). SE checks its prose rules itself, with no program (CR-13 #829).
 - `tests/fake`: the harness stand-in for real mode (`claude`, `copilot`). In memory the `fake` step teaches the
   programs fake the same: every call answers exit 0 and is recorded in `.fake/<name>.log`, but `--version`, which is answered and not recorded.
 - `tests/events/`: hook events recorded from the real harnesses. `Stop` and `PreCompact` of Claude Code are not recorded yet (open, chapter 9). A hook's input is the recorded event of

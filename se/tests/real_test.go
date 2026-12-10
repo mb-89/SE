@@ -20,7 +20,6 @@ import (
 	"time"
 
 	"se/internal/app"
-	"se/internal/checks"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
@@ -35,10 +34,6 @@ var bin string // folder with se and the harness stand-in
 // tools are the host programs a case may need besides se and the stand-ins. The spawned se sees only these on
 // PATH, not the host's PATH, so a case controls which harness and which tools exist (C21.e2: no harness).
 var tools = []string{"git", "go", "sh"} // sh: the RAID check lines (F22)
-
-// optional are host programs a case may use when the host has them (Vale and Lefthook, installed by RUNME setup). A
-// case that needs one fails without it, for the right reason (se-001).
-var optional = []string{"vale", "lefthook"}
 
 var exe = map[bool]string{true: ".exe"}[runtime.GOOS == "windows"]
 
@@ -74,14 +69,6 @@ func realMain(m *testing.M) int {
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "tool %s: %v\n", t, err)
 			return 2
-		}
-	}
-	for _, t := range optional {
-		if p, err := exec.LookPath(t); err == nil {
-			if err := os.Symlink(p, filepath.Join(dir, "tools", filepath.Base(p))); err != nil {
-				fmt.Fprintf(os.Stderr, "tool %s: %v\n", t, err)
-				return 2
-			}
 		}
 	}
 	bin = dir
@@ -123,10 +110,7 @@ func (w *realWorld) setup(c *Case, step string, v any) error {
 		}
 		if err == nil && step == "se_project" {
 			if err = w.write("se.toml", "format = \"settings/1\"\n"); err == nil {
-				_, err = checks.Start(w.io(c, nil).Files) // the .vale.ini se new writes (CR-8 H2)
-			}
-			if err == nil {
-				if err = w.git("add", "se.toml", checks.ValeConfig, ".vale"); err == nil {
+				if err = w.git("add", "se.toml"); err == nil {
 					err = w.git("commit", "-q", "-m", "se project")
 				}
 			}
@@ -239,8 +223,11 @@ func (w *realWorld) env(c *Case, vars map[string]string) []string {
 		}
 	}
 	e = append(e, identity...)
-	e = append(e, "PATH="+strings.Join([]string{filepath.Join(w.dir, ".fakebin"), bin, filepath.Join(bin, "tools"), w.harnessBin()},
-		string(os.PathListSeparator)))
+	path := []string{filepath.Join(w.dir, ".fakebin"), bin, filepath.Join(bin, "tools"), w.harnessBin()}
+	if c.Reference && os.Getenv("SE_REFERENCE") == "1" {
+		path = append(path, managerPath()...)
+	}
+	e = append(e, "PATH="+strings.Join(path, string(os.PathListSeparator)))
 	for k, v := range c.extra {
 		e = append(e, k+"="+v)
 	}
@@ -281,6 +268,18 @@ func (w *realWorld) runme(c *Case, vars map[string]string, stdin string, args []
 		r.exit, r.err = -1, err
 	}
 	return r
+}
+
+// managerPath gives the folders of the system package manager and the programs it runs (apt runs dpkg, dpkg runs
+// ldconfig): a reference case reinstalls a package through it (SE_REFERENCE=1), so its PATH holds them.
+func managerPath() []string {
+	var out []string
+	for _, p := range []string{"apt", "dpkg", "ldconfig", "winget"} {
+		if full, err := exec.LookPath(p); err == nil && !slices.Contains(out, filepath.Dir(full)) {
+			out = append(out, filepath.Dir(full))
+		}
+	}
+	return out
 }
 
 // io is the real modules over the case's folder, for api calls (an in-process call has no binary to spawn).
