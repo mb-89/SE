@@ -20,7 +20,7 @@ Read first: [benchmark-proposal.md](benchmark-proposal.md). The person approved 
 - Benchmark checkouts live outside the repository (for example `/home/user/bench/`). Read their code before you run it.
 - Docker: start the daemon with `dockerd &` if `/var/run/docker.sock` is missing. Containers that run Claude Code need the model variables (`modelVars` in `se/tests/judged_test.go`), the host network, and the proxy's CA bundle (`/root/.ccr/ca-bundle.crt`, see `/root/.ccr/README.md`).
 - Adapter code is Go, under `se/bench/<benchmark>/`. It is pilot code; the integrator merges common parts later.
-- Budget: stop and message the integrator when the run's `total_cost_usd` (sum over all runs, both arms, the person and the critic) passes $300.
+- No spending cap. Do not waste tokens, but run to the end.
 - Commit with `git -c core.hooksPath=/dev/null commit`. Push only to your own branch.
 - Simple technical English (ASD-STE100), sentences of at most 25 words.
 
