@@ -52,7 +52,8 @@ def docker_up(log) -> None:
 def agent_yaml(arm: str, se_dir: str, home_root: Path, lane_tmp: Path, dest: Path) -> Path:
     base = (HERE / "configs" / f"agent-{arm}.yaml").read_text()
     lines = [l for l in base.splitlines() if not l.startswith("se_dir:")]
-    lines += [f"se_dir: {se_dir}", "clean_path: true", f"home_root: {home_root}", f"lane_tmp: {lane_tmp}"]
+    lines += [f"se_dir: {se_dir}", "clean_path: true", "git_identity: installer", f"home_root: {home_root}",
+              f"lane_tmp: {lane_tmp}"]
     dest.write_text("\n".join(lines) + "\n")
     return dest
 

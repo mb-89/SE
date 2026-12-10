@@ -21,6 +21,7 @@
 //	SCB_TIME_LIMIT_S the time limit per checkpoint in seconds (default 2400)
 //	SCB_GIT_INIT     1: make the workspace a Git repository with one commit, once (both arms)
 //	SCB_SE_NEW       1: make the workspace an SE project with `se new`, once (se arm), as a person starts one
+//	SCB_GIT_NAME, SCB_GIT_EMAIL  when set, the se arm passes them to the installer (--git-name, --git-email)
 //	SCB_PATH_CHECK   1: log `command -v se` and `command -v python` in the agent's environment before the first turn
 package main
 
@@ -200,7 +201,11 @@ func setupSE(ctx context.Context, c config) map[string]any {
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Minute)
 	defer cancel()
 	start := time.Now()
-	cmd := exec.Command(c.seDir+"/RUNME", "setup", "install")
+	args := []string{"setup", "install"}
+	if n, e := os.Getenv("SCB_GIT_NAME"), os.Getenv("SCB_GIT_EMAIL"); n != "" && e != "" {
+		args = append(args, "--git-name", n, "--git-email", e)
+	}
+	cmd := exec.Command(c.seDir+"/RUNME", args...)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	cmd.Stdin = strings.NewReader("")
 	var buf strings.Builder
@@ -214,7 +219,7 @@ func setupSE(ctx context.Context, c config) map[string]any {
 	if cmd.ProcessState != nil {
 		exit = cmd.ProcessState.ExitCode()
 	}
-	r := map[string]any{"type": "adapter_se_setup", "exit": exit, "output": buf.String(),
+	r := map[string]any{"type": "adapter_se_setup", "args": args, "exit": exit, "output": buf.String(),
 		"seconds": time.Since(start).Seconds(), "timed_out": ctx.Err() != nil}
 	if err != nil {
 		r["error"] = err.Error()

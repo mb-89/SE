@@ -47,6 +47,7 @@ class ScbAdapterConfig(ClaudeCodeConfig, agent_type="scb_adapter"):
     se_on_path: bool = False  # diagnostic se-process: ~/.se/bin first on the agent's PATH
     clean_path: bool = False  # diagnostic se-process: the harness's own virtual environment off the agent's PATH
     own_tmp: bool = False  # diagnostic se-process: TMPDIR is a folder of this lane
+    git_identity: tp.Literal["file", "installer"] = "file"  # installer: the se arm's RUNME gets --git-name/--git-email
     home_root: str | None = None  # stage 2: the job's HOME lives here and is kept (session logs, SE files)
     lane_tmp: str | None = None  # stage 2: claude runs in a private mount namespace with this folder as /tmp
     lane_claude: str = "/home/user/SE/se/bench/scb/lane-claude.sh"
@@ -86,7 +87,8 @@ class ScbAdapterAgent(ClaudeCodeAgent):
         self.home = home
         self._trace_dir = home / ".claude"
         # A person's machine has a Git identity; SE commits from its first step. The same for both arms.
-        (home / ".gitconfig").write_text("[user]\n\tname = SCB Agent\n\temail = agent@scb.invalid\n")
+        if self.scb.git_identity == "file" or self.scb.arm != "se":
+            (home / ".gitconfig").write_text("[user]\n\tname = SCB Agent\n\temail = agent@scb.invalid\n")
         spec = LocalEnvironmentSpec(name="host", environment={"include_os_env": False, "env": {}})
         self._runtime = LocalStreamingRuntime(spec, Path(session.working_dir))
 
@@ -123,6 +125,8 @@ class ScbAdapterAgent(ClaudeCodeAgent):
             "SCB_GIT_INIT": "1" if c.git_init else "",
             "SCB_SE_NEW": "1" if c.se_new else "",
             "SCB_PATH_CHECK": "1",
+            **({"SCB_GIT_NAME": "SCB Agent", "SCB_GIT_EMAIL": "agent@scb.invalid"}
+               if c.git_identity == "installer" and c.arm == "se" else {}),
         })
         if c.lane_tmp:
             env.update({"SCB_CLAUDE": c.lane_claude, "SCB_LANE_TMP": c.lane_tmp,
