@@ -71,14 +71,11 @@ func (r Real) Interactive(name string, args []string, stdin io.Reader, stdout, s
 	return 0, err
 }
 
-// Terminal: see sio.Programs. stdin is a terminal when it is a character device, such as os.Stdin in a terminal.
+// Terminal: see sio.Programs. stdin is a terminal when it is a file with terminal settings, such as os.Stdin in a
+// terminal; /dev/null, a pipe and a reader are none.
 func (Real) Terminal(stdin io.Reader) bool {
 	f, ok := stdin.(*os.File)
-	if !ok {
-		return false
-	}
-	st, err := f.Stat()
-	return err == nil && st.Mode()&os.ModeCharDevice != 0
+	return ok && isTerminal(f.Fd())
 }
 
 // OnPath: see sio.Programs. A folder of the PATH holds the program as an executable file.

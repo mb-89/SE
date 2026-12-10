@@ -290,6 +290,14 @@ func TestRealTerminal(t *testing.T) {
 	if (Real{}).Terminal(r) || (Real{}).Terminal(strings.NewReader("")) {
 		t.Fatal("a pipe or a reader is no terminal")
 	}
+	null, err := os.Open(os.DevNull) // a character device, but no terminal (a benchmark runs RUNME < /dev/null)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer null.Close()
+	if (Real{}).Terminal(null) {
+		t.Fatal("/dev/null is no terminal")
+	}
 }
 
 // OnPath finds a program as a shell finds it, on the PATH the variables give; the fake finds every program but a
