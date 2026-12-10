@@ -284,7 +284,7 @@ func TestInstallOneTakesWhatIsThere(t *testing.T) {
 	}
 }
 
-// C21 use 1, C38 use 6 (CR-13 #844): the install report comes first, then the session gets the terminal; the exit
+// C21 use 1, C38 use 6 (CR-13 #845): the install report comes first, then the session gets the terminal; the exit
 // code of RUNME setup install is the session's.
 func TestSessionGetsTheTerminal(t *testing.T) {
 	x, _ := machine(t)

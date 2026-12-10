@@ -3,7 +3,7 @@ title: SE
 document type: Concept book
 product:
   name: SE
-  version: "230824cc"
+  version: "64a37bee"
 obsHtml:
   layout: paged
   pages:

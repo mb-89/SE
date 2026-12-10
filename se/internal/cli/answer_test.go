@@ -10,7 +10,7 @@ func TestOneLine(t *testing.T) {
 	for _, c := range []struct{ cause, want string }{
 		{"cannot check out main (error: Your local changes to the following files would be overwritten by checkout:\n\tch6/contracts.json\nPlease commit your changes or stash them before you switch branches.\nAborting)",
 			"cannot check out main (error: Your local changes to the following files would be overwritten by checkout:)"},
-		// CR-13 #844: a parenthesis that the cut leaves open is closed, so the line is whole
+		// CR-13 #845: a parenthesis that the cut leaves open is closed, so the line is whole
 		{"cannot commit in p (Author identity unknown\n\n*** Please tell me who you are.\n)", "cannot commit in p (Author identity unknown)"},
 		{"a (b (c\nd))", "a (b (c))"},
 		{"\n \nfatal: no branch\nmore\n", "fatal: no branch"},

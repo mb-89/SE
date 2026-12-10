@@ -79,7 +79,9 @@ claude in /tmp/.../showcase/tmp/se-showcase-20261210-180602: --agent se The proj
 `waves.py --check` report no error and no gap. Their generated files changed for reasons outside this item, so I
 did not commit them.
 
-## Follow-up (CR-13 #844)
+## Follow-up (CR-13 #845)
+
+Row #845: concept-research took #844 for the person's identity decision while this ran.
 
 ### The agent gets the terminal
 
@@ -113,8 +115,8 @@ exit 3
 - Fix in `cli.first`: when it cuts a text, it closes the parentheses the cut left open. This mends every
   `Fail("... (" + err.Error() + ")")` call, not only `se new`. `TestOneLine` now wants the closed form.
 - The line now: "se: critical: cannot commit in p (Author identity unknown); remedy: commit se.toml, .gitignore in
-  p". The remedy is whole, but it does not help: a commit by hand fails the same way. That waits for the person's
-  decision on the identity.
+  p". The remedy is whole, but it does not help: a commit by hand fails the same way. The person decided on 10 Dec
+  that `RUNME setup install` asks for the identity (CR-13 #844); that is not built here.
 - The memory case is a Go test, `internal/state/new_test.go`: a git fake whose commit fails with real git's text.
   The table runner has no setup step for a Git with no identity, and the runner is not mine to change.
 

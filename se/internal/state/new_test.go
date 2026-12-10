@@ -31,8 +31,8 @@ func (identityUnknown) Commit(string, sio.Trailers, []string) (string, error) {
 	return "", errors.New(identityText)
 }
 
-// CR-13 #844: on a host whose Git has no identity, se new fails at its first commit with a whole line: the cause
-// closes its parenthesis and the remedy is complete (no fallback identity yet: the person decides how SE gets one).
+// CR-13 #845: on a host whose Git has no identity, se new fails at its first commit with a whole line: the cause
+// closes its parenthesis and the remedy is complete. Asking for the identity is CR-13 #844, not built here.
 func TestNewWithNoGitIdentity(t *testing.T) {
 	fs := files.NewFake(files.Rules{Owners: files.Default()})
 	x := sio.IO{Files: fs, Git: identityUnknown{git.NewFake(fs)}}

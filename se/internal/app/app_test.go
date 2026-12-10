@@ -687,7 +687,7 @@ func TestChatOption(t *testing.T) {
 	}
 }
 
-// C21 use 14, C38 use 6 (CR-13 #844): the showcase prints its folder, then hands the terminal to the agent; the
+// C21 use 14, C38 use 6 (CR-13 #845): the showcase prints its folder, then hands the terminal to the agent; the
 // exit code of `se showcase` is the agent's.
 func TestShowcaseHandsOverTheTerminal(t *testing.T) {
 	x, _ := world(t, false)
