@@ -1,0 +1,18 @@
+# List prices (claude-api skill table, cached 2026-11-03). cache_write is the 1-hour rate (2x input), which
+# Claude Code uses. The ledger takes each call's own total_cost_usd; this table serves the harness's estimates.
+internal_name: claude-opus-5-5
+provider: anthropic
+pricing:
+  input: 4
+  output: 20
+  cache_read: 0.20
+  cache_write: 8
+thinking_style: effort
+aliases:
+  - claude-opus-5-5
+  - opus-5.5
+agent_specific:
+  claude_code:
+    endpoint: anthropic
+  scb_adapter:
+    endpoint: anthropic
