@@ -1,4 +1,4 @@
-# fix-suite: the release suite's five failures (CR-13 #823 to #827, #830, #832 to #835)
+# fix-suite: the release suite's five failures (CR-13 #823 to #827, #830, #832 to #836)
 
 ## Done
 - #823, #830: the real runner gives each `sh` setup step `SE_SOURCE`, the root of the source checkout under test
@@ -30,6 +30,29 @@
   criterion 1 is "the README's steps for Linux, with each prerequisite the README names". F27.vc's `text` names the
   one-run test (#827).
 
+- #836: each case runs in one mode (Go test `TestOneMode`, red first). A case runs in real mode when it is
+  `real_only` or has an agent step; every other case runs in memory only, and real mode skips and counts it. A
+  setup step with no fake in a case that is not `real_only` is now an error ("mark the case real_only"); no case
+  has one today. `se/tests/README.md` says so. Real mode now runs 16 work cases (159 skipped, 25 release suite), in
+  71 s instead of about 110 s. Side effect: the `reference` cases (F3.ve, Q17.vc, Q17.vd, Q17.ve) are not
+  `real_only`, so they now run in memory only, through the OS door's fake. The I/O module cases (`"suite"`) run
+  against the fakes; `SE_REAL=1` runs the same suites against the real modules.
+
+## Real-mode cases after #836
+
+Marked `real_only` (each needs something the fakes do not have):
+- C6.v, C9.v, F15.vc, F15.vd, F15.ve, F15.vh, F27.v, F27.vb, F27.vc, F29.vc, F29.vd, F30.v, F30.vb: the real `go`
+  program builds and runs a Go test of the case.
+- Q2.vc: timed, and the real `go` program.
+- Q2.v, Q11.v, Q15.v: timed tests, a real wall clock.
+- F22.vd: the RAID checks are real programs (`test -f`).
+- F32.v: the real Vale and its styles. After #829 (Vale goes) it may run in memory.
+- S2.r2d: real git, a repository holds `.git/HEAD`; the git fake keeps no `.git` folder.
+- Q4.vb: an agent run (the key is set as well).
+
+Agent runs (real mode without the key, the real harness): F8.vb, F19.v, F32.vb, Q2.vb, S2.r1b, S2.r2c, S2.r4b,
+S3.1.r4c, S3.2.r1b, S3.2.r2, S3.r3, S3.r3b, S3.r3c, S3.r4b, S4.r1d, S5.r2, UC6.f1, UC6.v1, _smoke.agent.
+
 ## Runs (real mode, SE_SUITE=1, last runs on commits 41b72793 to 173a213f)
 
 | Case | Result | Cause |
@@ -52,7 +75,7 @@
   `git clone` into an existing folder. The new README says "pull, then run the same line again", which fixes it.
 - An earlier S3.r3c run passed while its worker had Bash refused ("asyncAgent"), so kickoff did not run. Worker
   shell calls under the case's allow list are unreliable.
-- Work tests: `go test ./...` passes; `go test ./tests/` passes; `SE_MODE=real go test ./tests/`: 146 pass, 0 fail.
+- Work tests: `go test ./...` passes; `go test ./tests/` passes; `SE_MODE=real go test ./tests/`: 146 pass, 0 fail before #836; after it, 16 pass, 0 fail (the real-mode cases only). `go test ./tests/` after #836: 158 pass.
 
 ## Cost
 - Agent runs: 2.62 USD for 13 runs. First round: F32.vb 0.30, Q4.vb 0.04, S3.r3c 0.32, 0.19 and 0.51. Second round:
