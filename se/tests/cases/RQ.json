@@ -234,7 +234,7 @@
   "kind": "agent",
   "setup": [
    {
-    "sh": "git clone -q --depth 1 --branch release https://github.com/mb-89/SE.git se-src && cp se-src/README.md README.md && rm -rf se-src"
+    "sh": "cp \"$SE_SOURCE/book/README.md\" README.md"
    }
   ],
   "run": {
@@ -246,7 +246,7 @@
   },
   "want": {},
   "status": "judged",
-  "note": "Judged: whether a text is enough for someone who never used SE is learnability, a judgment; the line itself runs in S1.r2. The README is read from SE's repository as released. Release suite. SE as released: the release branch (K1; lookback-1 #25).",
+  "note": "Judged: whether a text is enough for someone who never used SE is learnability, a judgment; the line itself runs in S1.r2. The README is the deliverable's, `book/README.md`, of SE as released. Release suite. SE as released (K1; lookback-1 #25): the commit a release would carry; before a release, the build under test (CR-13 #823).",
   "real_only": true,
   "rubric": [
    "The commands the newcomer lists are the install line of the README for Linux, with nothing missing for a machine that has only Git.",
@@ -615,7 +615,7 @@
   "kind": "cli",
   "setup": [
    {
-    "sh": "git clone -q --depth 1 --branch release https://github.com/mb-89/SE.git ."
+    "sh": "git clone -q \"$SE_SOURCE\" ."
    }
   ],
   "run": {
@@ -626,7 +626,7 @@
    "within": 120
   },
   "status": "ready",
-  "note": "Timed: suite-only, on the reference machine. The full suite is every work test of SE's own repository as released, run by SE's test tool. SE as released: the release branch (K1; lookback-1 #25).",
+  "note": "Timed: suite-only, on the reference machine. The full suite is every work test of SE's own repository as released, run by SE's test tool. SE as released (K1; lookback-1 #25): the commit a release would carry; before a release, the build under test (CR-13 #823).",
   "suite": true,
   "real_only": true,
   "wave": 3

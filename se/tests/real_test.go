@@ -40,6 +40,10 @@ var tools = []string{"git", "go", "sh"} // sh: the RAID check lines (F22)
 // case that needs one fails without it, for the right reason (se-001).
 var optional = []string{"vale", "lefthook"}
 
+// source is the root of the source checkout under test (SE as released before a release, CR-13 #823); a setup
+// step reads it as $SE_SOURCE.
+var source string
+
 var exe = map[bool]string{true: ".exe"}[runtime.GOOS == "windows"]
 
 // identity lets the real git of setup and of SE commit on any machine.
@@ -54,6 +58,12 @@ func realMain(m *testing.M) int {
 		return 2
 	}
 	defer os.RemoveAll(dir)
+	top, err := exec.Command("git", "-C", "..", "rev-parse", "--show-toplevel").Output()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "the source checkout:", err)
+		return 2
+	}
+	source = strings.TrimSpace(string(top))
 	for _, b := range [][2]string{{"se" + exe, "./cmd/se"}, {"runme" + exe, "./cmd/runme"}, {"fake" + exe, "./tests/fake"}} {
 		c := exec.Command("go", "build", "-o", filepath.Join(dir, b[0]), b[1])
 		c.Dir = ".."
@@ -209,7 +219,7 @@ func (w *realWorld) setup(c *Case, step string, v any) error {
 		err = fmt.Errorf("%w: the releases step needs the fake release source (C22)", errMemoryOnly)
 	case "sh":
 		cmd := exec.Command("sh", "-c", fmt.Sprint(v))
-		cmd.Dir, cmd.Env = w.dir, append(os.Environ(), identity...)
+		cmd.Dir, cmd.Env = w.dir, append(os.Environ(), append(identity, "SE_SOURCE="+source)...)
 		if out, e := cmd.CombinedOutput(); e != nil {
 			err = fmt.Errorf("sh %v: %v: %s", v, e, out)
 		}
