@@ -53,8 +53,9 @@
 ## Tests
 
 - `cd se && go test ./...`: all packages pass (no vale, no lefthook on PATH).
-- `go test ./tests/` (memory): pass.
-- `SE_MODE=real go test ./tests/`: RESULT_REAL
+- `go test ./tests/` (memory): 197 cases; 156 pass, 0 fail; 32 real-mode only, 9 release suite.
+- `SE_MODE=real go test ./tests/`: 145 pass, 0 fail; 3 reference only, 23 memory only, 26 release suite. Before this
+  item, 20 cases failed in real mode, for Vale missing or apt hidden from the case.
 - Reference: `SE_MODE=real SE_REFERENCE=1 go test ./tests/ -run 'TestCases/(F3.ve|Q17.vc|Q17.vd|Q17.ve)$'` on this
   machine (Ubuntu, root): Q17.vc, Q17.vd and Q17.ve pass; F3.ve no longer exists. They call no apt: Git is on the
   machine, so each install takes it as it is.
@@ -72,3 +73,7 @@
 - The word list is in Go now. The person can no longer tune it in `.vale/styles/SE/Words.yml`.
 - The real door's winget line uses the id `git`; winget's id is `Git.Git`. Not checked on Windows.
 - `designs.py` E6 still names the code folder `styles/` (Vale's styles). Not changed.
+- The generated book (`book/ch3.md`, `book/ch5.md`) still names Vale and lefthook in the decision history. Not
+  changed.
+- Rebased onto concept-research at 875ec30. suite-fix had not landed; one conflict in `ch6/contracts.py` (C21 use 1
+  of CR-13 #830 next to my uses 2 and 3), resolved by keeping both.
