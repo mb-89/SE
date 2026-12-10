@@ -7,6 +7,7 @@ package io
 import (
 	"encoding/json"
 	"errors"
+	stdio "io"
 	"path"
 	"path/filepath"
 	"time"
@@ -156,6 +157,10 @@ type Programs interface {
 	// Sealed runs a program as Run does, cut off from git and the network: no git on its PATH, every proxy
 	// variable leads nowhere, no cgo (C9: the tests outside the I/O modules' suites run so).
 	Sealed(name string, args []string, stdin string) (Result, error)
+	// Interactive runs a program with the terminal handed over: stdin, stdout and stderr go straight through, and
+	// it answers the program's exit code (an agent session, C21; CR-13 #845). A failing program is an exit code, not
+	// an error; a missing program and a program not on the list are errors, as for Run.
+	Interactive(name string, args []string, stdin stdio.Reader, stdout, stderr stdio.Writer) (exit int, err error)
 	// Detach starts SE itself (this program) with the arguments in the background and does not wait for it (F30).
 	Detach(args []string) error
 }

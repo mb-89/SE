@@ -78,3 +78,53 @@ claude in /tmp/.../showcase/tmp/se-showcase-20261210-180602: --agent se The proj
 `cd se && go test ./...` and `go test ./tests/` pass. `python3 ch7/lint.py`, `claims.py`, `matrix.py` and
 `waves.py --check` report no error and no gap. Their generated files changed for reasons outside this item, so I
 did not commit them.
+
+## Follow-up (CR-13 #845)
+
+Row #845: concept-research took #844 for the person's identity decision while this ran.
+
+### The agent gets the terminal
+
+- C38 use 6: `Programs` has `Interactive(name, args, stdin, stdout, stderr)`. stdin, stdout and stderr go straight
+  through, and it answers the program's exit code. A failing program is an exit code, not an error.
+- The fake records the run in `Interactives`. A taught program gets the stdin `<terminal>`, so a case can see the
+  hand-over in `.fake/<name>.log` without a runner change.
+- `cli.Answer` has `Exit`: the exit code of a Done answer whose program had the terminal.
+- `RUNME setup install` prints its report first, then starts the session interactively and exits with its code. So
+  does `RUNME showcase`, after "showcase project: <folder>". `se mcp` hands buffers and no stdin, so an agent
+  started there cannot take over the MCP stream.
+- Tests: the contract suite case "an interactive run hands over the terminal" (fake, and real with `SE_REAL=1`),
+  `TestFakeInteractive`, `TestRealInteractiveStdin`, `TestSessionGetsTheTerminal` (install), and
+  `TestShowcaseHandsOverTheTerminal` (app). Memory cases: the new C21.u1b (install) and C21.u14 (now wants
+  `<terminal>`).
+- By hand, real modules, a stand-in claude that reads a line and exits 3, run under `script` (a terminal):
+
+```
+hello
+SE 7.2.0 installed for claude
+claude: stdin is a terminal
+claude read: hello
+claude: to stderr
+exit 3
+```
+
+### The cut message of se new
+
+- The cut was in the cause, not the remedy. `cli.note` keeps the first line of a cause with many lines. Git's
+  identity error has many lines, so the line ended "(Author identity unknown" with no closing parenthesis.
+- Fix in `cli.first`: when it cuts a text, it closes the parentheses the cut left open. This mends every
+  `Fail("... (" + err.Error() + ")")` call, not only `se new`. `TestOneLine` now wants the closed form.
+- The line now: "se: critical: cannot commit in p (Author identity unknown); remedy: commit se.toml, .gitignore in
+  p". The remedy is whole, but it does not help: a commit by hand fails the same way. The person decided on 10 Dec
+  that `RUNME setup install` asks for the identity (CR-13 #844); that is not built here.
+- The memory case is a Go test, `internal/state/new_test.go`: a git fake whose commit fails with real git's text.
+  The table runner has no setup step for a Git with no identity, and the runner is not mine to change.
+
+### ch7 generated outputs (not committed)
+
+After merging concept-research at 84e0352 and adding C21.u1b, the tools change three files:
+- `ch7/claims.md`: the F1.v row has the #841 verification text ("a clean Linux machine that has only apt").
+- `ch7/matrix.json`: F1's text and verification are the #841 ones; C21.u1b joins F1's cases.
+- `ch7/matrix.md`: the F1 row lists C21.u1b.
+
+The earlier drift (F3.ve dropped) is gone since the merge.

@@ -1,15 +1,65 @@
 [
  {
+  "id": "C21.u1b",
+  "source": "C21 use 1",
+  "text": "RUNME setup install -> \"SE 7.2.0 installed for claude, copilot\"; then it starts a session of the first harness it registered with the SE agent",
+  "serves": [
+   "C21.u1",
+   "C38.u6"
+  ],
+  "claims": [
+   "C21.u1: the install report comes before the session",
+   "C21.u1, C38.u6: the session gets the terminal (an interactive run of the harness)"
+  ],
+  "level": "contract",
+  "reqs": [
+   "F1"
+  ],
+  "needs": [
+   "E1"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "os": "linux"
+   },
+   {
+    "fake": "claude"
+   }
+  ],
+  "run": {
+   "cmd": "RUNME setup install"
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "installed for claude"
+   ],
+   "files": {
+    ".fake/claude.log": "--agent se\t<terminal>"
+   },
+   "count": {
+    ".fake/claude.log": {
+     "--agent se": 1
+    }
+   }
+  },
+  "status": "ready",
+  "note": "The programs fake gives a taught program the stdin <terminal> for an interactive run (CR-13 #845). The exit code of the session is checked in the Go tests: the runner's fake harness always exits 0."
+ },
+ {
   "id": "C21.u14",
   "source": "C21 use 14",
   "text": "RUNME showcase  ->  a scratch project under the system temp folder, made as se new makes one; its folder printed first; then the first harness found starts with the SE agent in that folder and the fixed first prompt",
   "serves": [
-   "C21.u14"
+   "C21.u14",
+   "C38.u6"
   ],
   "claims": [
    "C21.u14: the folder is printed first",
    "C21.u14: the scratch project is an SE project, as se new makes it",
-   "C21.u14: the first harness found starts once, with the SE agent and the fixed first prompt"
+   "C21.u14: the first harness found starts once, with the SE agent and the fixed first prompt",
+   "C21.u14, C38.u6: the agent gets the terminal (an interactive run)"
   ],
   "level": "contract",
   "reqs": [],
@@ -32,7 +82,7 @@
    "stdout_starts": "showcase project: se-showcase-20261208-192720",
    "files": {
     "se-showcase-20261208-192720/se.toml": "format = \"settings/1\"",
-    ".fake/claude.log": "--agent se The project: a tool that renames photos by the date they were taken. What do we do next?"
+    ".fake/claude.log": "--agent se The project: a tool that renames photos by the date they were taken. What do we do next?\t<terminal>"
    },
    "count": {
     ".fake/claude.log": {

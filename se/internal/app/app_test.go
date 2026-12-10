@@ -686,3 +686,23 @@ func TestChatOption(t *testing.T) {
 		t.Fatalf("after the command: %d %q", code, errs)
 	}
 }
+
+// C21 use 14, C38 use 6 (CR-13 #845): the showcase prints its folder, then hands the terminal to the agent; the
+// exit code of `se showcase` is the agent's.
+func TestShowcaseHandsOverTheTerminal(t *testing.T) {
+	x, _ := world(t, false)
+	p := x.Programs.(*programs.Fake)
+	p.TeachProgram("claude", func(args []string, stdin string) sio.Result {
+		if len(args) == 1 && args[0] == "--version" {
+			return sio.Result{}
+		}
+		return sio.Result{Exit: 5, Stdout: "agent: " + stdin + "\n"}
+	})
+	code, out, errs := run(x, "", "showcase")
+	if code != 5 || out != "showcase project: se-showcase-20261208-000000\nagent: <terminal>\n" || errs != "" {
+		t.Fatalf("exit %d, stdout %q, stderr %q", code, out, errs)
+	}
+	if len(p.Interactives) != 1 || !strings.HasPrefix(p.Interactives[0], "claude --agent se The project: ") {
+		t.Fatalf("interactive runs: %q", p.Interactives)
+	}
+}

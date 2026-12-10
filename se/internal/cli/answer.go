@@ -18,11 +18,18 @@ type Note struct{ Cause, Remedy string }
 // that is not blank.
 func note(cause, remedy string) Note { return Note{first(cause), first(remedy)} }
 
+// first gives the first line of s that is not blank. A parenthesis that the cut leaves open is closed, so the line
+// reads whole: "cannot commit in p (Author identity unknown)" (CR-13 #845).
 func first(s string) string {
 	for _, l := range strings.Split(s, "\n") {
-		if strings.TrimSpace(l) != "" {
-			return strings.TrimRight(l, " \t\r")
+		if strings.TrimSpace(l) == "" {
+			continue
 		}
+		l = strings.TrimRight(l, " \t\r")
+		if l != strings.TrimSpace(s) {
+			l += strings.Repeat(")", max(0, strings.Count(l, "(")-strings.Count(l, ")")))
+		}
+		return l
 	}
 	return ""
 }
@@ -55,6 +62,9 @@ type Answer struct {
 	Logged bool
 	// Findings are the findings the command met, to keep or to close (C05): E4 reports them after the command
 	Findings []api.Finding
+	// Exit is, for Done, the exit code of a program that had the terminal (an agent session, C21, C38 use 6); the
+	// command's exit code is that program's. 0 for every other answer.
+	Exit int
 	// Input is the tool input a hook answer gives the harness to run in place of the call's (the door's rewrite, C29)
 	Input string
 }
@@ -98,6 +108,9 @@ func (a Answer) Write(cmd string, stdout, stderr io.Writer) int {
 		}
 		for _, w := range a.Warnings {
 			fmt.Fprintln(stderr, w.line("warning"))
+		}
+		if a.Exit != 0 {
+			return a.Exit
 		}
 	case Refusal:
 		fmt.Fprintln(stderr, a.Note.line("refused"))

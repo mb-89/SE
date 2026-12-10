@@ -42,6 +42,25 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 			t.Fatalf("%+v %v", res, err)
 		}
 	})
+	t.Run("an interactive run hands over the terminal", func(t *testing.T) { // C38 use 6 (CR-13 #845)
+		r := make(t)
+		r.teach("go env GOOS", sio.Result{Exit: 0, Stdout: "linux\n"})
+		r.teach("go nosuchcommand", sio.Result{Exit: 2, Stderr: "go nosuchcommand: unknown command\n"})
+		var out, errs strings.Builder
+		exit, err := r.p.Interactive("go", []string{"env", "GOOS"}, strings.NewReader(""), &out, &errs)
+		if err != nil || exit != 0 || strings.TrimSpace(out.String()) == "" {
+			t.Fatalf("exit %d, %v, stdout %q", exit, err, out.String())
+		}
+		out.Reset()
+		exit, err = r.p.Interactive("go", []string{"nosuchcommand"}, strings.NewReader(""), &out, &errs)
+		if err != nil || exit == 0 || !strings.Contains(errs.String(), "unknown command") {
+			t.Fatalf("the program's exit code, not an error: exit %d, %v, stderr %q", exit, err, errs.String())
+		}
+		var ref *sio.Refused
+		if _, err := r.p.Interactive("bash", nil, strings.NewReader(""), &out, &errs); !errors.As(err, &ref) {
+			t.Fatalf("a program not on the list: %v", err)
+		}
+	})
 	t.Run("a program not on the list is refused", func(t *testing.T) {
 		r := make(t)
 		var ref *sio.Refused
@@ -77,6 +96,37 @@ func TestReal(t *testing.T) {
 			}
 		}}
 	})
+}
+
+// The fake records an interactive run, and a taught program sees the stdin "<terminal>": a case can tell that the
+// terminal was handed over (CR-13 #845).
+func TestFakeInteractive(t *testing.T) {
+	f := NewFake()
+	var seen string
+	f.TeachProgram("claude", func(_ []string, stdin string) sio.Result {
+		seen = stdin
+		return sio.Result{Exit: 7, Stdout: "hello\n"}
+	})
+	var out strings.Builder
+	exit, err := f.Interactive("claude", []string{"--agent", "se"}, strings.NewReader("typed"), &out, &out)
+	if err != nil || exit != 7 || out.String() != "hello\n" || seen != Terminal {
+		t.Fatalf("exit %d, %v, out %q, stdin %q", exit, err, out.String(), seen)
+	}
+	if len(f.Interactives) != 1 || f.Interactives[0] != "claude --agent se" {
+		t.Fatalf("recorded: %q", f.Interactives)
+	}
+}
+
+// The real module hands over stdin too: the program reads what the person types.
+func TestRealInteractiveStdin(t *testing.T) {
+	if os.Getenv("SE_REAL") != "1" {
+		t.Skip("real module: set SE_REAL=1")
+	}
+	var out strings.Builder
+	exit, err := Real{}.Interactive("sh", []string{"-c", "read x; echo got $x; exit 3"}, strings.NewReader("hi\n"), &out, &out)
+	if err != nil || exit != 3 || out.String() != "got hi\n" {
+		t.Fatalf("exit %d, %v, out %q", exit, err, out.String())
+	}
 }
 
 func TestFakeNotTaught(t *testing.T) {
