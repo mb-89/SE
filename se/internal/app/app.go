@@ -44,6 +44,7 @@ func commands() map[string]command {
 		"trace":       func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Trace(x, args) },
 		"version":     nil,
 		"retro":       retro,
+		"showcase":    showcase,
 		"step":        func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.StepCmd(x, args) },
 		"findings":    func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Findings(x, args) },
 		"new":         func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.New(x, args) },

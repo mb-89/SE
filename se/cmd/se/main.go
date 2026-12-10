@@ -54,6 +54,7 @@ func modules(dir string, env map[string]string) sio.IO {
 		Install:  install,
 		Env:      env,
 		Dir:      dir,
+		Temp:     os.TempDir(),
 		At:       func(d string) sio.IO { return modules(d, env) },
 	}
 }
