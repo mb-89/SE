@@ -17,12 +17,17 @@ The SE process findings are the same as in the ICAE-Bench pilot. Their full text
 - After the failure, the agent committed with plain `git commit`. SE's guard logged 9 "warned" events for that (a commit on the default branch) and let it through. SE's own commit path was not used.
 - In the other 14 checkpoints the agent called no `se` command at all. So even with `se` on the PATH, the process would not have run: cause 1 comes first.
 
-## 3. The regression gap is two early misses, counted again
+## 3. The regression gap is old misses carried forward, not broken code
 
-- Regression failures, bare / se: 68 / 96 of 888. Of the +28, 21 come from 7 tests that se failed at `file_backup` checkpoint 1 (21 against 28 of 32) and that count again at checkpoints 2, 3 and 4. Another 12 come from 4 tests that se failed at `database_migration` checkpoint 2 (52 against 56) and that count again at checkpoints 3, 4 and 5. On `execution_server` se has 4 fewer, on `eve_route_planner` 1 fewer.
-- `file_backup` checkpoint 4 is different: se passes 51 of 89, bare 71. Only 7 of the 20 missing tests are carried misses. The other 13 are new failures in that checkpoint.
-- Which tests these are (format, feature or other) needs SlopCodeBench's per-test results. The SCB pilot is preparing them; this section gets them when they are landed.
-- How sure: n = 1 per checkpoint. Two early misses decide the total, so the total says little. Report new regressions per checkpoint from now on, not carried ones.
+- Regression failures, bare / se: 68 / 96 of 888. Per test id (`analysis/regressions-new.jsonl`, `analysis/misses.md`): each arm has exactly 1 new regression, the same test in both (`database_migration` `test_foreign_keys_disabled_during_drop_column`, from checkpoint 3 on). Every other failure is a test that already failed at its own checkpoint and stayed failing. No code broke later in either arm.
+- So the +28 is misses counted again: 7 tests se missed at `file_backup` checkpoint 1 count at checkpoints 2, 3 and 4 (+21), and 4 tests missed at `database_migration` checkpoint 2 count at 3, 4 and 5 (+12).
+- Where se failed and bare passed (never the reverse), 3 causes:
+  - `file_backup` checkpoint 1, 7 tests, **feature**: se runs each due job once per window and reports `--now` as the run time. The spec wants one run per trigger time inside the window. The se agent saw that the point was open and decided it alone. Its final answer, under "Where I had to choose (the spec doesn't settle these)", says: "One run per job: each due job runs once, even if it would trigger twice". SE's guidance tells it to do this: take a reading, write it as an assumption, say so. It did not ask the person; the stub would have answered "Your call" in any case.
+  - `database_migration` checkpoint 2, 4 tests, **format**: the `operation_applied` event of a backfill lacks the field `column`.
+  - `file_backup` checkpoint 4, 13 new tests, **format**: `JOB_COMPLETED` in pack mode lacks `files_skipped_unchanged` and `dest_state_files`, which the checkpoint's spec examples show.
+- How sure: n = 1. Three misses decide the whole gap. With one more run each, the order could flip.
+- Learning for the bench: report new regressions per checkpoint. The ledger's `regress_fail` counts carried misses again at every later checkpoint.
+- Learning for SE: a recorded assumption did not prevent a wrong reading. No SE step compared the assumption with the spec's examples. This is a candidate, not a proven cause: bare made the right reading without any process.
 
 ## 4. Verbosity: defensive boilerplate per problem, not comments
 
@@ -52,10 +57,11 @@ The SE process findings are the same as in the ICAE-Bench pilot. Their full text
 
 ## Change-request candidates for SE, ranked by impact
 
-The same list as in the ICAE-Bench learnings; this pilot adds evidence to items 1 to 3 and nothing new above them.
+The same list as in the ICAE-Bench learnings; this pilot adds evidence to items 1 to 3, and item 4 below.
 
 1. Kickoff on a build request (18 of 18 checkpoints skipped it).
 2. `se` on the PATH, checked by SessionStart (4 of 4 calls failed).
 3. Headless install: no interactive session at the end, exit 0, Git identity from a flag or the environment.
-4. SE's commit path: when the agent commits with plain Git on the default branch, the guard's answer names `se checkpoint` as the remedy (9 warnings, no change in behaviour).
-5. SessionStart reports the harness version.
+4. **Check assumptions against the given examples.** Before the build, compare each assumption with the spec's examples and expected outputs (the `file_backup` miss). Weak evidence, n = 1.
+5. SE's commit path: when the agent commits with plain Git on the default branch, the guard's answer names `se checkpoint` as the remedy (9 warnings, no change in behaviour).
+6. SessionStart reports the harness version.
