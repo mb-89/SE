@@ -187,6 +187,8 @@ type setup struct {
 	progress io.Writer
 	l        lock
 	source   string // the package manager: apt or winget
+	name     string // the Git identity given on the command line (--git-name, --git-email)
+	email    string
 }
 
 // Setup is `RUNME setup <install|upgrade|list|repair|remove>` (C21).
@@ -206,9 +208,9 @@ func Setup(x sio.IO, args []string, t cli.Term, progress io.Writer) cli.Answer {
 	}
 	switch verb {
 	case "install", "upgrade":
-		version, only, err := installArgs(rest)
+		version, only, err := s.installArgs(rest)
 		if err != nil {
-			return cli.Refuse(err.Error(), "RUNME setup install [--version <release>] [<component>]")
+			return cli.Refuse(err.Error(), "RUNME setup install [--version <release>] [--git-name <name> --git-email <email>] [<component>]")
 		}
 		return s.install(version, only, verb == "install")
 	case "list":
@@ -227,11 +229,15 @@ func Setup(x sio.IO, args []string, t cli.Term, progress io.Writer) cli.Answer {
 	return cli.Refuse("unknown setup command: "+strings.Join(args, " "), "RUNME setup install, upgrade, list, repair or remove")
 }
 
-func installArgs(args []string) (version, only string, err error) {
+func (s *setup) installArgs(args []string) (version, only string, err error) {
 	for i := 0; i < len(args); i++ {
 		switch {
 		case args[i] == "--version" && i+1 < len(args):
 			version, i = args[i+1], i+1
+		case args[i] == "--git-name" && i+1 < len(args):
+			s.name, i = args[i+1], i+1
+		case args[i] == "--git-email" && i+1 < len(args):
+			s.email, i = args[i+1], i+1
 		case !strings.HasPrefix(args[i], "-") && only == "":
 			only = args[i]
 		default:
@@ -376,6 +382,9 @@ func (s *setup) install(version, only string, start bool) cli.Answer {
 	if !start {
 		return withWarn(cli.Result(report))
 	}
+	if !s.x.Programs.Terminal(s.t.In) { // headless: no session can take the terminal; the install is done
+		return withWarn(cli.Result(report + "\nno terminal: no session started; start one with: " + found[0] + " --agent se"))
+	}
 	// The report comes first; then the session gets the terminal, and its exit code is the command's (C38 use 6).
 	fmt.Fprintln(s.t.Out, report)
 	exit, err := s.x.Programs.Interactive(found[0], []string{"--agent", "se"}, s.t.In, s.t.Out, s.progress)
@@ -402,12 +411,17 @@ func (s *setup) identity() (string, *cli.Note) {
 	case name != "" && email != "":
 		return "", nil
 	}
-	fmt.Fprint(s.t.Out, "Git has no identity yet: SE commits with it.")
-	name = s.t.Ask(" Your name:")
-	email = s.t.Ask("Your email:")
-	fmt.Fprintln(s.t.Out)
+	// Given on the command line, else in Git's own variables: no question (headless, a benchmark).
+	name, email = cmp.Or(s.name, s.x.Env["GIT_AUTHOR_NAME"]), cmp.Or(s.email, s.x.Env["GIT_AUTHOR_EMAIL"])
+	if (name == "" || email == "") && s.x.Programs.Terminal(s.t.In) {
+		fmt.Fprint(s.t.Out, "Git has no identity yet: SE commits with it.")
+		name = s.t.Ask(" Your name:")
+		email = s.t.Ask("Your email:")
+		fmt.Fprintln(s.t.Out)
+	}
 	if name == "" || email == "" {
-		return "", &cli.Note{Cause: "Git has no identity: SE cannot commit", Remedy: identityRemedy}
+		return "", &cli.Note{Cause: "Git has no identity: SE cannot commit", Remedy: identityRemedy +
+			"; or RUNME setup install --git-name <name> --git-email <email>"}
 	}
 	if err := s.x.Git.SetIdentity(name, email); err != nil {
 		return "", &cli.Note{Cause: "cannot save Git's identity (" + err.Error() + ")", Remedy: identityRemedy}

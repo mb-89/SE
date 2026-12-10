@@ -119,25 +119,23 @@ func TestStartSaysModeAndState(t *testing.T) {
 	}
 }
 
-// Finding 16 of the wave 3 review (F13, F14): in a foreign project the session start says only the mode: no state,
-// no next step and no warning steer the agent to SE's process, and nothing is written in the repository.
+// Finding 16 of the wave 3 review (F13, F14): in a foreign project the session start gives no state and no warning,
+// and nothing is written in the repository. The pilots: it names SE, its documentation and the next step, se new.
 func TestStartInAForeignProject(t *testing.T) {
 	x, tree, _ := project(t, "work")
 	tree.Delete("se.toml")
 	a := Start(x, schema, sio.Event{Chat: "c1", Dialect: "claude"})
-	if a.Kind != cli.Done || strings.Contains(a.Result, "next") || !strings.HasPrefix(a.Result, "mode: foreign") || len(a.Warnings) > 0 {
-		t.Fatalf("got %+v", a)
+	want := Identity + "\nmode: foreign project: SE follows the house rules and writes nothing of its own here\nnext: se new (makes it an SE project)"
+	if a.Kind != cli.Done || a.Result != want || len(a.Warnings) > 0 {
+		t.Fatalf("got %+v, want %q", a, want)
 	}
 	if _, err := tree.Read(".se/op.log"); err == nil {
 		t.Fatal("an op log in a foreign project")
 	}
-	// CR-9 K2 (C25 use 3; UC6, Q3): it says what SE does there; the guard does not fire there.
-	if want := "mode: foreign project: SE follows the house rules and writes nothing of its own here; se new makes it an SE project"; a.Result != want {
-		t.Fatalf("got %q, want %q", a.Result, want)
-	}
 	// With no repository the guard does not fire either; se new <name> makes a project in a new folder.
 	x.Git = git.NewFake(tree)
-	if a := Start(x, schema, sio.Event{Chat: "c1", Dialect: "claude"}); a.Result != "mode: foreign: not a Git repository; SE writes nothing of its own here; se new <name> starts an SE project" {
+	want = Identity + "\nmode: foreign: not a Git repository; SE writes nothing of its own here\nnext: se new <name> (starts an SE project in a new folder)"
+	if a := Start(x, schema, sio.Event{Chat: "c1", Dialect: "claude"}); a.Result != want {
 		t.Fatalf("no repository: %+v", a)
 	}
 }
@@ -311,7 +309,7 @@ func TestConfigNamesTheWrongWord(t *testing.T) {
 		cause, remedy string
 	}{
 		{[]string{"show", "--help"}, "unknown option --help for show", "show, with nothing after it"},
-		{[]string{"show", "all"}, "unknown word all after show", "show, with nothing after it"},
+		{[]string{"show", "all"}, "no setting all; closest: rule.doc-003.on or rule.tst-002.level", "se config show rule.doc-003.on or se config show rule.tst-002.level"},
 		{[]string{"list"}, "unknown verb list", "show, set <key> <value> or reset <key>"},
 		{nil, "no verb", "show, set <key> <value> or reset <key>"},
 	} {

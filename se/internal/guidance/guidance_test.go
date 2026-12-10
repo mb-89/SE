@@ -108,12 +108,12 @@ func TestCorrectUnreadableIsRefusal(t *testing.T) {
 
 // Finding 24 of the wave 3 review (C27 error 1, E3 design): with no load event from the harness, the step's guidance
 // (C15) goes into the chat's load ledger, so se explain works from the next step on; another chat's ledger is not
-// this session's. With no step open, explain refuses.
+// this session's. With no step open, explain gives the guidance of the next step (se <step> opens nothing; the
+// se-process diagnostic: refused 5 times right after se kickoff).
 func TestExplainFromTheLedger(t *testing.T) {
 	x, tree := seProject(t, nil)
 	x.Env["SE_CHAT"] = "c1"
-	if a := Explain(x); a.Kind != cli.Refusal || a.Note.Cause != "no step open; explain works once a step starts" ||
-		a.Note.Remedy != "start the next step (se <step>), then run se explain" {
+	if a := Explain(x); a.Kind != cli.Done || a.Result != "loaded for this step: nothing for kickoff; follow the answer of se kickoff" {
 		t.Fatalf("no ledger: %+v", a)
 	}
 	if _, err := StepContext(x, "6.1"); err != nil {
@@ -127,7 +127,7 @@ func TestExplainFromTheLedger(t *testing.T) {
 		t.Fatalf("ledger %q", b)
 	}
 	x.Env["SE_CHAT"] = "c2"
-	if a := Explain(x); a.Kind != cli.Refusal {
+	if a := Explain(x); strings.Contains(a.Result, "interfaces") { // c1's ledger is not this chat's
 		t.Fatalf("another chat: %+v", a)
 	}
 	_, _ = StepContext(x, "6.2")

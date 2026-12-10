@@ -342,3 +342,39 @@ func TestFakeMakeAndRecord(t *testing.T) {
 		t.Fatalf("%+v", f.Answers)
 	}
 }
+
+// Path puts a folder on the PATH of the agent's shell through the file CLAUDE_ENV_FILE names; with no such file it
+// answers ErrNoEnvFile (pilot finding: se was not on the agent's PATH).
+func TestFakePath(t *testing.T) {
+	f := NewFake(nil)
+	if err := f.Path(map[string]string{}, "/h/.se/bin"); !errors.Is(err, sio.ErrNoEnvFile) {
+		t.Fatalf("no file: %v", err)
+	}
+	if err := f.Path(map[string]string{"CLAUDE_ENV_FILE": "/t/env.sh"}, "/h/.se/bin"); err != nil {
+		t.Fatal(err)
+	}
+	if l := f.EnvFiles["/t/env.sh"]; len(l) != 1 || l[0] != `export PATH="/h/.se/bin:$PATH"` {
+		t.Fatalf("%q", l)
+	}
+}
+
+func TestRealPath(t *testing.T) {
+	if os.Getenv("SE_REAL") != "1" {
+		t.Skip("real module: set SE_REAL=1")
+	}
+	h := NewReal("/work", map[string]string{})
+	if err := h.Path(map[string]string{}, "/h/.se/bin"); !errors.Is(err, sio.ErrNoEnvFile) {
+		t.Fatalf("no file: %v", err)
+	}
+	p := filepath.Join(t.TempDir(), "env.sh")
+	if err := os.WriteFile(p, []byte("export A=1\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.Path(map[string]string{"CLAUDE_ENV_FILE": p}, "/h/.se/bin"); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := os.ReadFile(p)
+	if string(b) != "export A=1\nexport PATH=\"/h/.se/bin:$PATH\"\n" {
+		t.Fatalf("%q", b)
+	}
+}

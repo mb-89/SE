@@ -349,7 +349,8 @@ func TestIdentityNotGiven(t *testing.T) {
 	g.NoIdentity()
 	a, _ := run(x, "\n", "install")
 	want := cli.Note{Cause: "Git has no identity: SE cannot commit",
-		Remedy: `git config --global user.name "<your name>"; git config --global user.email "<your email>"`}
+		Remedy: `git config --global user.name "<your name>"; git config --global user.email "<your email>"` +
+			"; or RUNME setup install --git-name <name> --git-email <email>"}
 	if a.Kind != cli.Done || len(a.Warnings) != 1 || a.Warnings[0] != want || len(g.Global) != 0 {
 		t.Fatalf("%+v %v", a, g.Global)
 	}

@@ -1,0 +1,224 @@
+[
+ {
+  "id": "C25.u3f",
+  "source": "C25 use 3",
+  "text": "Session start in a Git repository that is not an SE project -> SE's version, its documentation, the mode, and next: se new",
+  "serves": [
+   "C25.u3"
+  ],
+  "claims": [
+   "C25.u3: in foreign mode the session start names SE's version, its documentation and the next step se new"
+  ],
+  "level": "contract",
+  "reqs": [
+   "F2"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "hook",
+  "setup": [
+   {
+    "repo": "main"
+   }
+  ],
+  "run": {
+   "hook": "SessionStart",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "SessionStart",
+    "source": "startup"
+   }
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "SE 7.2.0, a systematic engineering agent. Docs: https://github.com/mb-89/SE",
+    "mode: foreign project",
+    "next: se new"
+   ],
+   "unchanged": true
+  },
+  "status": "ready",
+  "wave": 3
+ },
+ {
+  "id": "C25.u3g",
+  "source": "C25 use 3",
+  "text": "Session start in a folder with no Git -> SE's version, its documentation, the mode, and next: se new <name>",
+  "serves": [
+   "C25.u3"
+  ],
+  "claims": [
+   "C25.u3: with no repository the session start names SE's version, its documentation and the next step se new <name>"
+  ],
+  "level": "contract",
+  "reqs": [
+   "F2"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "hook",
+  "setup": [],
+  "run": {
+   "hook": "SessionStart",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "SessionStart",
+    "source": "startup"
+   }
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "SE 7.2.0, a systematic engineering agent. Docs: https://github.com/mb-89/SE",
+    "next: se new <name>"
+   ],
+   "unchanged": true
+  },
+  "status": "ready",
+  "wave": 3
+ },
+ {
+  "id": "C25.u1p",
+  "source": "C25 use 1",
+  "text": "Session start where se is not on the agent's PATH and the harness gives no file for the shell's variables -> critical: se does not run in the agent's shell",
+  "serves": [
+   "C25.u1"
+  ],
+  "claims": [
+   "C25.u1: the session start checks that se runs in the agent's shell and says so when it does not"
+  ],
+  "level": "contract",
+  "reqs": [
+   "F2"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "hook",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "missing": "se"
+   }
+  ],
+  "run": {
+   "hook": "SessionStart",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "SessionStart",
+    "source": "startup"
+   }
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "critical: se does not run in the agent's shell"
+   ]
+  },
+  "status": "ready",
+  "wave": 3
+ },
+ {
+  "id": "C25.u1q",
+  "source": "C25 use 1",
+  "text": "Session start in Claude Code (CLAUDE_ENV_FILE set) -> the installed se goes on the PATH of the agent's shell; nothing critical",
+  "serves": [
+   "C25.u1"
+  ],
+  "claims": [
+   "C25.u1: the session start puts the installed se on the PATH of the agent's shell through CLAUDE_ENV_FILE"
+  ],
+  "level": "contract",
+  "reqs": [
+   "F2"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "hook",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "missing": "se"
+   },
+   {
+    "env": {
+     "CLAUDE_ENV_FILE": "{tmp}/env.sh"
+    }
+   }
+  ],
+  "run": {
+   "hook": "SessionStart",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "SessionStart",
+    "source": "startup"
+   }
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "mode: SE"
+   ],
+   "stdout_not_contains": [
+    "critical"
+   ]
+  },
+  "status": "ready",
+  "note": "That the line reaches the file is the harness suite (TestFakePath, TestRealPath).",
+  "wave": 3
+ },
+ {
+  "id": "C25.u1v",
+  "source": "C25 use 1",
+  "text": "Session start where the transcript gives no harness version -> the op log has the version the harness program gives (claude --version)",
+  "serves": [
+   "C25.u1"
+  ],
+  "claims": [
+   "C25.u1: the session start logs the harness version from the harness program when the transcript has none"
+  ],
+  "level": "contract",
+  "reqs": [
+   "F2"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "hook",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "fake": {
+     "name": "claude",
+     "version": "2.1.341 (Claude Code)"
+    }
+   }
+  ],
+  "run": {
+   "hook": "SessionStart",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "SessionStart",
+    "source": "startup"
+   }
+  },
+  "want": {
+   "exit": 0,
+   "files": {
+    ".se/op.log": "harness_version=2.1.341"
+   }
+  },
+  "status": "ready",
+  "wave": 3
+ }
+]

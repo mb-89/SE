@@ -263,3 +263,65 @@ func TestRealGoAdapter(t *testing.T) {
 		t.Errorf("the suite-only test ran: %+v", a)
 	}
 }
+
+// Headless, stdin is no terminal: a pipe or a reader (a benchmark runs RUNME so). The fake answers a terminal unless
+// it is told it is headless.
+func TestFakeTerminal(t *testing.T) {
+	f := NewFake()
+	if !f.Terminal(strings.NewReader("")) {
+		t.Fatal("the fake has a terminal by default")
+	}
+	f.Headless = true
+	if f.Terminal(os.Stdin) {
+		t.Fatal("a headless fake has no terminal")
+	}
+}
+
+func TestRealTerminal(t *testing.T) {
+	if os.Getenv("SE_REAL") != "1" {
+		t.Skip("real module: set SE_REAL=1")
+	}
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+	defer w.Close()
+	if (Real{}).Terminal(r) || (Real{}).Terminal(strings.NewReader("")) {
+		t.Fatal("a pipe or a reader is no terminal")
+	}
+	null, err := os.Open(os.DevNull) // a character device, but no terminal (a benchmark runs RUNME < /dev/null)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer null.Close()
+	if (Real{}).Terminal(null) {
+		t.Fatal("/dev/null is no terminal")
+	}
+}
+
+// OnPath finds a program as a shell finds it, on the PATH the variables give; the fake finds every program but a
+// missing one.
+func TestFakeOnPath(t *testing.T) {
+	f := NewFake()
+	f.Missing("se")
+	if !f.OnPath("go", nil) || f.OnPath("se", nil) {
+		t.Fatal("the fake finds every program but a missing one")
+	}
+}
+
+func TestRealOnPath(t *testing.T) {
+	if os.Getenv("SE_REAL") != "1" {
+		t.Skip("real module: set SE_REAL=1")
+	}
+	dir := t.TempDir()
+	if err := os.WriteFile(dir+"/se", []byte("#!/bin/sh\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if !(Real{}).OnPath("se", map[string]string{"PATH": "/nonexistent:" + dir}) {
+		t.Fatal("se is in a folder of the PATH")
+	}
+	if (Real{}).OnPath("se", map[string]string{"PATH": "/nonexistent"}) {
+		t.Fatal("se is in no folder of the PATH")
+	}
+}

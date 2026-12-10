@@ -1,0 +1,95 @@
+[
+ {
+  "id": "C02.u3c",
+  "source": "C02 use 3",
+  "text": "se checkpoint --step kickoff, with the change request that se change add wrote -> committed with the step's output",
+  "serves": [
+   "C02.u3"
+  ],
+  "claims": [
+   "C02.u3: a change record of se change add (docs/changes/) is an element file outside every step: any step's checkpoint takes it"
+  ],
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E2"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git checkout -b work"
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "cmd": "se change add \"count lines too\" --enters kickoff",
+     "by": "agent"
+    },
+    {
+     "file": {
+      "path": "ch6/goals.md",
+      "text": "# Goals\n\n- G1: count the words of a file.\n"
+     }
+    },
+    {
+     "cmd": "se checkpoint --step kickoff",
+     "by": "agent"
+    }
+   ]
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "committed"
+   ],
+   "commit_files": {
+    "HEAD": [
+     "ch6/goals.md",
+     "docs/changes/CR-1.md"
+    ]
+   }
+  },
+  "status": "ready",
+  "note": "se-process diagnostic: the agent stashed files to get around this refusal in all 4 checkpoints.",
+  "wave": 3
+ },
+ {
+  "id": "C02.e4b",
+  "source": "C02 error 4",
+  "text": "se kickoff on the default branch -> it names the work branch first: git checkout -b <name>",
+  "serves": [
+   "C02.e4"
+  ],
+  "claims": [
+   "C02.e4: the step's answer on the default branch names the command that makes a work branch, before the checkpoint is refused"
+  ],
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E2"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "cmd": "se kickoff",
+   "by": "agent"
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "git checkout -b <name>",
+    "se checkpoint --step kickoff"
+   ]
+  },
+  "status": "ready",
+  "wave": 3
+ }
+]

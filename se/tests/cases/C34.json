@@ -1,0 +1,74 @@
+[
+ {
+  "id": "C34.e1b",
+  "source": "C34 error 1",
+  "text": "se change \"<idea>\" (no verb) -> refused; the remedy is the add command with the idea and the next step",
+  "serves": [
+   "C34.e1"
+  ],
+  "claims": [
+   "C34.e1: a plain idea is answered with the exact add command"
+  ],
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E2"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git checkout -b work"
+   }
+  ],
+  "run": {
+   "cmd": "se change \"count lines too\"",
+   "by": "agent"
+  },
+  "want": {
+   "exit": 2,
+   "remedy": "se change add \"count lines too\" --enters kickoff"
+  },
+  "status": "ready",
+  "wave": 3
+ },
+ {
+  "id": "C34.u4h",
+  "source": "C34 use 4",
+  "text": "se change --help -> the usage with add, suspects, gates and drop",
+  "serves": [
+   "C34.u4"
+  ],
+  "claims": [
+   "C34.u4: the help names the forms the tool takes"
+  ],
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E2"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git checkout -b work"
+   }
+  ],
+  "run": {
+   "cmd": "se change --help",
+   "by": "agent"
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "se change add \"<idea>\" --enters <step>"
+   ]
+  },
+  "status": "ready",
+  "wave": 3
+ }
+]

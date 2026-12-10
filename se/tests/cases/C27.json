@@ -1,0 +1,48 @@
+[
+ {
+  "id": "C27.u1n",
+  "source": "C27 use 1",
+  "text": "se explain right after se kickoff -> the guidance of the step SE names as next; no refusal",
+  "serves": [
+   "C27.u1"
+  ],
+  "claims": [
+   "C27.u1: right after se <step>, explain gives the guidance of that step (the next step)"
+  ],
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E3"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git checkout -b work"
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "cmd": "se kickoff",
+     "by": "agent"
+    },
+    {
+     "cmd": "se explain",
+     "by": "agent"
+    }
+   ]
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "loaded for this step"
+   ]
+  },
+  "status": "ready",
+  "note": "se-process diagnostic: refused 5 times in checkpoint 1.",
+  "wave": 3
+ }
+]

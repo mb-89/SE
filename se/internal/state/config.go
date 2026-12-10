@@ -2,6 +2,7 @@ package state
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -53,6 +54,8 @@ func config(x sio.IO, schema Schema, chat, source, op string, args []string) cli
 	switch {
 	case len(args) == 1 && args[0] == "show":
 		return show(x, schema, chat)
+	case len(args) == 2 && args[0] == "show" && !strings.HasPrefix(args[1], "-"):
+		return showKey(x, schema, chat, args[1])
 	case len(args) > 0 && args[0] == "set":
 		return set(x, schema, chat, source, op, args[1:])
 	case len(args) > 0 && args[0] == "reset":
@@ -282,6 +285,20 @@ func show(x sio.IO, schema Schema, chat string) cli.Answer {
 	return in.Tell(a)
 }
 
+// showKey is `show <key>`: the value of the key in force and its scope.
+func showKey(x sio.IO, schema Schema, chat, key string) cli.Answer {
+	if _, ok := schema[key]; !ok {
+		near := schema.closest(key)
+		if len(near) > 3 { // nothing close: show lists the keys
+			return cli.Refuse("no setting "+key, "se config show, which lists the keys")
+		}
+		return cli.Refuse(schema.unknown(key).Error(), "se config show "+strings.Join(near, " or se config show "))
+	}
+	in := Read(x, schema, chat)
+	v, _ := in.Get(key)
+	return in.Tell(cli.Result(fmt.Sprintf("%s = %v (%s)", key, v.Value, v.Scope)))
+}
+
 // Docs is where SE's documentation is (F2).
 const Docs = "https://github.com/mb-89/SE"
 
@@ -297,14 +314,20 @@ const identityTail = ", a systematic engineering agent. Docs: " + Docs
 // mode and what SE does there (C25 use 3; UC6, Q3): no state and no next step steer the agent away from the
 // project's own rules (F13, F14).
 func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
+	shell := agentShell(x)
 	if Mode(x) != "SE" {
+		lines := append(shell, "SE "+installedVersion(x)+identityTail)
 		if !InRepo(x.Git) { // se new needs a name here
-			return cli.Result("mode: foreign: not a Git repository; SE writes nothing of its own here; se new <name> starts an SE project")
+			lines = append(lines, "mode: foreign: not a Git repository; SE writes nothing of its own here",
+				"next: se new <name> (starts an SE project in a new folder)")
+		} else {
+			lines = append(lines, "mode: foreign project: SE follows the house rules and writes nothing of its own here",
+				"next: se new (makes it an SE project)")
 		}
-		return cli.Result("mode: foreign project: SE follows the house rules and writes nothing of its own here; se new makes it an SE project")
+		return cli.Result(strings.Join(lines, "\n"))
 	}
 	lines, own := machinery(x)
-	lines = append(lines, "SE "+installedVersion(x)+identityTail, "mode: SE")
+	lines = append(append(lines, shell...), "SE "+installedVersion(x)+identityTail, "mode: SE")
 	st, err := ReadStatus(x)
 	if st.Model != nil {
 		lines = append(lines, st.Lines()...)
@@ -314,10 +337,7 @@ func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 		lines = append(lines, "last handover ("+handoverPath+"):", handover)
 	}
 	in := Read(x, schema, ev.Chat)
-	v := x.Harness.Version(ev.Chat, ev.Transcript)
-	if v == "" {
-		v = "unknown"
-	}
+	v := cmp.Or(x.Harness.Version(ev.Chat, ev.Transcript), harnessVersion(x, ev.Dialect), "unknown")
 	details := []string{"se_version=" + Version, "harness=" + ev.Dialect, "harness_version=" + v}
 	if ev.Transcript != "" {
 		details = append(details, learn.TranscriptDetail(ev.Transcript))
@@ -345,6 +365,35 @@ func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 		a = a.Warn("cannot read the last handover ("+herr.Error()+")", "give "+handoverPath+" the format line of "+handoverFormat+", or move it away")
 	}
 	return a
+}
+
+// agentShell puts the installed se on the PATH of the agent's shell (C25; the pilots' se calls failed with exit
+// 127). Where the harness gives no file for that and se is not on the PATH, it gives the critical line.
+func agentShell(x sio.IO) []string {
+	if x.Harness == nil || x.Programs == nil || x.Install == "" {
+		return nil
+	}
+	bin := x.Install + "/bin"
+	if x.Harness.Path(x.Env, bin) == nil || x.Programs.OnPath("se", x.Env) {
+		return nil
+	}
+	return []string{"critical: se does not run in the agent's shell (not on its PATH); remedy: add " + bin + " to the PATH"}
+}
+
+// harnessVersion gives the version the harness program answers (`claude --version`: "2.1.341 (Claude Code)"), or
+// "": the first start of a chat has no transcript entry yet.
+func harnessVersion(x sio.IO, dialect string) string {
+	if x.Programs == nil || dialect == "" {
+		return ""
+	}
+	r, err := x.Programs.Run(dialect, []string{"--version"}, "")
+	if err != nil || r.Exit != 0 {
+		return ""
+	}
+	if f := strings.Fields(r.Stdout); len(f) > 0 {
+		return f[0]
+	}
+	return ""
 }
 
 // installedVersion gives the installed SE release (C01), or the version of this build with no installation.

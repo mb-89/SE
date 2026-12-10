@@ -606,5 +606,53 @@
   "status": "ready",
   "note": "The warning goes to the agent on stdout, as the after-tool findings do (C43.u6). That se push dev checks before it pushes is S2.r3c.",
   "wave": 2
+ },
+ {
+  "id": "S3.r5c",
+  "source": "S3.r5",
+  "text": "you: Your agent commits straight to the default branch with git | SE: Warns, and names se checkpoint",
+  "serves": [
+   "S3.r5",
+   "C29.u3"
+  ],
+  "claims": [
+   "S3.r5: a plain git commit on the default branch is warned, and the warning names se checkpoint"
+  ],
+  "level": "system",
+  "reqs": [
+   "F28"
+  ],
+  "needs": [
+   "E6"
+  ],
+  "kind": "hook",
+  "setup": [
+   {
+    "se_project": {}
+   }
+  ],
+  "run": {
+   "hook": "PreToolUse",
+   "event": {
+    "session_id": "c1",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Bash",
+    "tool_input": {
+     "command": "git commit -m 'add the tool'"
+    },
+    "tool_use_id": "toolu_test"
+   }
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "se checkpoint"
+   ],
+   "unchanged": [
+    ".se"
+   ]
+  },
+  "status": "ready",
+  "wave": 3
  }
 ]

@@ -247,6 +247,30 @@ func (Real) Export(env map[string]string) (string, error) {
 	return p, nil
 }
 
+// envFileVar names the file where a Claude Code session-start hook puts the variables of the agent's shell
+// (Claude Code docs, "Hooks reference", SessionStart: CLAUDE_ENV_FILE).
+const envFileVar = "CLAUDE_ENV_FILE"
+
+// pathLine is the line that puts dir first on the PATH of a shell.
+func pathLine(dir string) string { return `export PATH="` + dir + `:$PATH"` }
+
+// Path appends the export line to the file CLAUDE_ENV_FILE names.
+func (Real) Path(env map[string]string, dir string) error {
+	p := env[envFileVar]
+	if p == "" {
+		return sio.ErrNoEnvFile
+	}
+	f, err := os.OpenFile(p, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+	if err != nil {
+		return err
+	}
+	_, err = f.WriteString(pathLine(dir) + "\n")
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	return err
+}
+
 // Version reads the transcript the event named, else the chat's transcript in the project folder.
 func (r Real) Version(chat, at string) string {
 	if b, err := os.ReadFile(at); at != "" && err == nil {
@@ -332,10 +356,21 @@ type Fake struct {
 	Chats    map[string][]string
 	Answers  []sio.Answer
 	Exports  map[string]bool
+	EnvFiles map[string][]string // the lines Path wrote, by file
 }
 
 func NewFake(recorded map[string][]byte) *Fake {
-	return &Fake{Recorded: recorded, Chats: map[string][]string{}, Exports: map[string]bool{}}
+	return &Fake{Recorded: recorded, Chats: map[string][]string{}, Exports: map[string]bool{}, EnvFiles: map[string][]string{}}
+}
+
+// Path keeps the export line under the file CLAUDE_ENV_FILE names.
+func (f *Fake) Path(env map[string]string, dir string) error {
+	p := env[envFileVar]
+	if p == "" {
+		return sio.ErrNoEnvFile
+	}
+	f.EnvFiles[p] = append(f.EnvFiles[p], pathLine(dir))
+	return nil
 }
 
 func (f *Fake) Export(env map[string]string) (string, error) {

@@ -89,6 +89,7 @@ func Explain(x sio.IO) cli.Answer {
 	}
 	chat := x.Harness.Caller(x.Env).Chat
 	var loaded []entry
+	next := "" // the one step whose guidance is asked for, when the chat loaded none
 	for _, e := range all {
 		if e.chat == chat {
 			loaded = append(loaded, e)
@@ -96,13 +97,24 @@ func Explain(x sio.IO) cli.Answer {
 	}
 	if len(loaded) == 0 {
 		st, _ := state.ReadStatus(x) // a state it cannot read has no open step
-		for _, step := range st.Open {
+		steps := st.Open
+		next = ""
+		if len(steps) == 0 && st.Next != nil { // se <step> opens nothing: the step SE names as next is the one at work
+			steps = []string{st.Next.ID}
+		}
+		if len(steps) == 1 {
+			next = steps[0]
+		}
+		for _, step := range steps {
 			ns, err := notes(step)
 			if err != nil {
 				return cli.Fail("cannot read the installed guidance ("+err.Error()+")", "RUNME setup repair")
 			}
 			loaded = append(loaded, ns...)
 		}
+	}
+	if len(loaded) == 0 && next != "" {
+		return cli.Result("loaded for this step: nothing for " + next + "; follow the answer of se " + next)
 	}
 	if len(loaded) == 0 {
 		return cli.Refuse("no step open; explain works once a step starts", "start the next step (se <step>), then run se explain")

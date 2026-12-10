@@ -42,8 +42,8 @@ remedy = "se push dev"
 [[entry]]
 match = "git commit {dev}"
 do = "step.push-dev.manual"
-cause = "push to dev by hand"
-remedy = "se push dev"
+cause = "commit on dev by hand"
+remedy = "se checkpoint, which commits the output of a step; then se push dev"
 
 [[entry]]
 match = "git merge {dev}"

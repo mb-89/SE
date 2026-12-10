@@ -168,6 +168,12 @@ type Programs interface {
 	Interactive(name string, args []string, stdin stdio.Reader, stdout, stderr stdio.Writer) (exit int, err error)
 	// Detach starts SE itself (this program) with the arguments in the background and does not wait for it (F30).
 	Detach(args []string) error
+	// Terminal says whether stdin is a terminal: false headless (a pipe, a file, a benchmark), where no person can
+	// answer and no interactive program can run.
+	Terminal(stdin stdio.Reader) bool
+	// OnPath says whether the program name is found on the PATH that env gives (its PATH variable), as a shell
+	// finds it. Any program: this runs nothing.
+	OnPath(name string, env map[string]string) bool
 }
 
 // Event is a hook event in SE's own terms (C39).
@@ -230,7 +236,14 @@ type Harness interface {
 	// Version gives the version of the harness that runs the chat, from the chat's transcript (at: the transcript a
 	// hook event named, or ""), or "" when the harness does not say (C25, CR-7 G6).
 	Version(chat, at string) string
+	// Path puts the folder dir first on the PATH of the agent's shell for the rest of the chat (Claude Code: an
+	// export line in the file its variable CLAUDE_ENV_FILE names, which a session-start hook gets). ErrNoEnvFile:
+	// the harness gives no such file under env.
+	Path(env map[string]string, dir string) error
 }
+
+// ErrNoEnvFile: the harness gives no file for the variables of the agent's shell (Harness.Path).
+var ErrNoEnvFile = errors.New("the harness gives no file for the variables of the agent's shell")
 
 // Clock (C40). Every wait and every timing of SE goes through it, so a test with the fake never waits.
 type Clock interface {

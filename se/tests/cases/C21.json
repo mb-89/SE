@@ -170,5 +170,255 @@
   },
   "status": "ready",
   "wave": 3
+ },
+ {
+  "id": "C21.u1h",
+  "source": "C21 use 1",
+  "text": "RUNME setup install without a terminal -> SE installed for claude; no session starts; exit 0; it names the command that starts one",
+  "serves": [
+   "C21.u1",
+   "C38.u6"
+  ],
+  "claims": [
+   "C21.u1: headless (no terminal) the install starts no agent and exits 0"
+  ],
+  "level": "contract",
+  "reqs": [
+   "F1"
+  ],
+  "needs": [
+   "E1"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "os": "linux"
+   },
+   {
+    "fake": "claude"
+   },
+   {
+    "terminal": false
+   }
+  ],
+  "run": {
+   "cmd": "RUNME setup install"
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "installed for claude",
+    "claude --agent se"
+   ],
+   "files": {
+    ".fake/claude.log": null
+   }
+  },
+  "status": "ready",
+  "note": "A benchmark runs the install headless: an agent started there fails and the install exited 1 (pilot finding).",
+  "wave": 3
+ },
+ {
+  "id": "C21.u1i",
+  "source": "C21 use 1",
+  "text": "RUNME setup install --git-name <name> --git-email <email>, where Git has no identity and there is no terminal -> the identity is saved; nothing is asked",
+  "serves": [
+   "C21.u1"
+  ],
+  "claims": [
+   "C21.u1: headless, the Git identity comes from the flags"
+  ],
+  "level": "contract",
+  "reqs": [
+   "F1"
+  ],
+  "needs": [
+   "E1"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "os": "linux"
+   },
+   {
+    "fake": "claude"
+   },
+   {
+    "terminal": false
+   },
+   {
+    "git_identity": null
+   }
+  ],
+  "run": {
+   "cmd": "RUNME setup install --git-name Ada --git-email ada@example.com"
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "Git identity saved: Ada <ada@example.com>"
+   ],
+   "stdout_not_contains": [
+    "Your name:"
+   ]
+  },
+  "status": "ready",
+  "wave": 3
+ },
+ {
+  "id": "C21.u1j",
+  "source": "C21 use 1",
+  "text": "RUNME setup install, where Git has no identity, there is no terminal and GIT_AUTHOR_NAME and GIT_AUTHOR_EMAIL are set -> the identity is saved from them; nothing is asked",
+  "serves": [
+   "C21.u1"
+  ],
+  "claims": [
+   "C21.u1: headless, the Git identity comes from Git's own variables"
+  ],
+  "level": "contract",
+  "reqs": [
+   "F1"
+  ],
+  "needs": [
+   "E1"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "os": "linux"
+   },
+   {
+    "fake": "claude"
+   },
+   {
+    "terminal": false
+   },
+   {
+    "git_identity": null
+   },
+   {
+    "env": {
+     "GIT_AUTHOR_NAME": "Ada",
+     "GIT_AUTHOR_EMAIL": "ada@example.com"
+    }
+   }
+  ],
+  "run": {
+   "cmd": "RUNME setup install"
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "Git identity saved: Ada <ada@example.com>"
+   ],
+   "stdout_not_contains": [
+    "Your name:"
+   ]
+  },
+  "status": "ready",
+  "wave": 3
+ },
+ {
+  "id": "C21.u1k",
+  "source": "C21 use 1",
+  "text": "RUNME setup install, where Git has no identity, there is no terminal and none is given -> SE is installed, nothing is asked, exit 0; a warning names the flags",
+  "serves": [
+   "C21.u1"
+  ],
+  "claims": [
+   "C21.u1: headless with no identity given the install asks nothing and warns"
+  ],
+  "level": "contract",
+  "reqs": [
+   "F1"
+  ],
+  "needs": [
+   "E1"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "os": "linux"
+   },
+   {
+    "fake": "claude"
+   },
+   {
+    "terminal": false
+   },
+   {
+    "git_identity": null
+   }
+  ],
+  "run": {
+   "cmd": "RUNME setup install"
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "installed for claude"
+   ],
+   "stdout_not_contains": [
+    "Your name:"
+   ],
+   "stderr_contains": [
+    "Git has no identity",
+    "--git-name"
+   ]
+  },
+  "status": "ready",
+  "wave": 3
+ },
+ {
+  "id": "C21.u1l",
+  "source": "C21 use 1",
+  "text": "RUNME setup install -> the SE agent walks SE's process when it is told to do something, and ends a turn with at most one thing it needs",
+  "serves": [
+   "C21.u1"
+  ],
+  "claims": [
+   "C21.u1: the installed agent file says that a task means walking the process from the next step, unless the person says to skip it",
+   "C21.u1: the installed agent file says how a turn ends: one thing needed, or nothing"
+  ],
+  "level": "contract",
+  "reqs": [
+   "F1"
+  ],
+  "needs": [
+   "E1"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "os": "linux"
+   },
+   {
+    "fake": "claude"
+   },
+   {
+    "terminal": false
+   }
+  ],
+  "run": {
+   "cmd": "RUNME setup install"
+  },
+  "want": {
+   "exit": 0,
+   "files": {
+    "{home}/.claude/agents/se.md": [
+     "walk SE's process",
+     "skip the process",
+     "Nothing is needed from you"
+    ]
+   },
+   "files_not_contains": {
+    "{home}/.claude/agents/se.md": [
+     "When the person tells you to do something now (\"go ahead\", \"now\"), do it."
+    ]
+   }
+  },
+  "status": "ready",
+  "note": "The agent's behaviour itself is checked by an agent run (release tier) and the benchmark smoke.",
+  "wave": 3
  }
 ]

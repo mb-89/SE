@@ -110,7 +110,7 @@ func ReadStatus(x sio.IO) (Status, error) {
 	for _, s := range model {
 		for _, in := range s.Inputs {
 			if done[s.ID] && !ready(model, done, in) {
-				st.Early = append(st.Early, s.ID+" done before its input "+in)
+				st.Early = append(st.Early, s.ID+" done before its input "+in+`; if its output still holds: se step done `+s.ID+` --reason "<why>"`)
 			}
 		}
 	}
