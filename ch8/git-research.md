@@ -139,9 +139,7 @@ What I found on the way:
 - The faithful hub serves one session at a time; a lock is enough for this load.
 
 What it opens for SE:
-1. Not the hub: that is NATS. But some clients have only plain `git`: the person, an agent in a harness, a CI job. For them `se::` could be a door to SE that needs no NATS client. Maybe; it competes with `se <command>`.
-   - A fetch reads a view: findings, the step state, the next step, computed when it is read.
-   - A push is a request. SE answers each ref with ok or with its cause and remedy, the form C43 already uses.
+1. Not the hub, and not an outside door. The hub is NATS. SE's outside interfaces are `se <command>` in the shell and `se mcp` for a harness whose hook cannot rewrite (C29 use 11, CR-13 #814). A door through `git push` would add a third (the person, 10 Dec).
 2. Tests get a real far side with no files. A Go test runs the in-memory store in its own process and points the real `git` at it. The contract suite of the git module (C37) runs against it unchanged.
 3. Any outside service can be mocked this way, as the person did for a database. The real adapter maps refs to the service, and the test adapter keeps them in memory. One contract suite runs against both, as C10 has I/O modules do.
 4. Persistence becomes a choice: in memory, written out as a bundle at the end, or forwarded to a real remote.
