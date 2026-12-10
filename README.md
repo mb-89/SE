@@ -7,11 +7,8 @@ SE teaches a coding agent systematic engineering. You say what you want; the age
 You need Claude Code or the GitHub Copilot CLI, installed and signed in. The released version:
 
 ```sh
-git clone --branch release https://github.com/mb-89/SE.git se
-se/RUNME setup install
+git clone --branch release https://github.com/mb-89/SE.git se && se/RUNME setup install
 ```
-
-Without Git: download the [ZIP of the released version](https://github.com/mb-89/SE/archive/refs/heads/release.zip), unpack it to `SE-release`, and run `sh SE-release/RUNME setup install`. On Windows: `powershell -ExecutionPolicy Bypass -File SE-release\RUNME.ps1 setup install`.
 
 For the development version, clone with `--branch dev`. RUNME installs everything that is missing, then starts your agent with SE.
 
