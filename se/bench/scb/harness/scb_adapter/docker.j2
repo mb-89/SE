@@ -1,0 +1,16 @@
+FROM {{ base_image }}
+
+# The same image for both arms: Claude Code at the pinned version, and a Git identity (SE commits from its first
+# step; a person's machine has one).
+USER root
+RUN git config --system user.name "SCB Agent" && git config --system user.email "agent@scb.invalid"
+
+USER agent
+WORKDIR /workspace
+ENV NPM_CONFIG_PREFIX="$HOME/.npm-global"
+ENV PATH="$HOME/.npm-global/bin:$PATH"
+ENV XDG_CONFIG_HOME="$HOME/.config"
+ENV XDG_DATA_HOME="$HOME/.local/share"
+RUN npm install -g @anthropic-ai/claude-code@{{version}} && mkdir -p "$HOME/.claude/projects"
+RUN chmod -R a+rwX "$HOME"
+CMD ["claude"]
