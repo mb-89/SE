@@ -16,7 +16,9 @@ lines after the previous checkpoint's last line.
   its final usage. A subagent's messages count as SE work when its agentType is one of SE's agents (se-*); their
   time is inside the parent's tool call, so they add tokens, not minutes. Without the logs, tokens come from the
   stream, whose per-message output counts are early snapshots (too low).
-- step_windows: per step, the time from its first `se <step>` to its first successful checkpoint (op.log clock).
+- step_windows: per step, the time from its first `se <step>` to its first successful checkpoint (op.log clock);
+  step_effort: per step, that time and the tokens of the model messages inside it (a message of later rework counts
+  for no step).
 """
 
 from __future__ import annotations
@@ -75,7 +77,7 @@ def _messages(lines) -> tuple[dict, list]:
     return msgs, order
 
 
-def effort(stdout: Path, projects: Path | None) -> dict:
+def effort(stdout: Path, projects: Path | None, windows: dict | None = None) -> dict:
     stream = [json.loads(l) for l in stdout.read_text().splitlines()]
     sessions = list(dict.fromkeys(e["session_id"] for e in stream if e.get("type") == "system" and e.get("session_id")))
     state_ids, state_last = set(), None
@@ -110,6 +112,16 @@ def effort(stdout: Path, projects: Path | None) -> dict:
         _usage_add(o, m["usage"])
         if n + 1 < len(order) and m["t"] and msgs[order[n + 1]]["t"]:
             o["minutes"] += (ts(msgs[order[n + 1]]["t"]) - ts(m["t"])).total_seconds() / 60
+    per_step = {}
+    for step, (a, b) in (windows or {}).items():
+        o = {"messages": 0, "tokens_in": 0, "tokens_cache_write": 0, "tokens_cache_read": 0, "tokens_out": 0}
+        for mid in order:
+            t = msgs[mid]["t"]
+            if t and ts(a) <= ts(t) <= ts(b):
+                o["messages"] += 1
+                _usage_add(o, msgs[mid]["usage"])
+        o["minutes"] = round((ts(b) - ts(a)).total_seconds() / 60, 2)
+        per_step[step] = o
     subagents = []
     if projects:
         for sid in sessions:
@@ -126,7 +138,8 @@ def effort(stdout: Path, projects: Path | None) -> dict:
                 subagents.append({"agent": kind, "messages": len(so), **u})
     for o in out.values():
         o["minutes"] = round(o["minutes"], 2)
-    return {"effort": out, "subagents": subagents, "token_source": source, "state_last": state_last}
+    return {"effort": out, "step_effort": per_step, "subagents": subagents, "token_source": source,
+            "state_last": state_last}
 
 
 def main() -> None:
@@ -171,14 +184,14 @@ def main() -> None:
                 if d:
                     s = steps.setdefault(d.group(1), {"started": 0, "checkpoint_ok": 0, "checkpoint_refused": 0, "marked_done": 0})
                     s["marked_done"] += verdict == "ok"
-            windows = {k: round((ts(first_ok[k]) - ts(first_start[k])).total_seconds() / 60, 2)
-                       for k in first_start if k in first_ok}
+            spans = {k: (first_start[k], first_ok[k]) for k in first_start if k in first_ok}
+            windows = {k: round((ts(b) - ts(a)).total_seconds() / 60, 2) for k, (a, b) in spans.items()}
             step_log = (cp / "snapshot" / ".se" / "step.log")
             rows.append({"task": task, "step": cp.name, "arm": "se-process", "steps": steps,
                          "se_calls": calls, "se_refusals_cli": refused, "hook_verdicts": hooks,
                          "step_windows_minutes": windows,
                          "step_log_rows": max(0, len(step_log.read_text().splitlines()) - 1) if step_log.exists() else 0,
-                         **effort(cp / "agent" / "stdout.jsonl", projects)})
+                         **effort(cp / "agent" / "stdout.jsonl", projects, spans)})
     out.write_text("".join(json.dumps(r) + "\n" for r in rows))
     print(f"{len(rows)} lines -> {out}")
 
