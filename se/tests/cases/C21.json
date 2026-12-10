@@ -45,7 +45,7 @@
    }
   },
   "status": "ready",
-  "note": "The programs fake gives a taught program the stdin <terminal> for an interactive run (CR-13 #844). The exit code of the session is checked in the Go tests: the runner's fake harness always exits 0."
+  "note": "The programs fake gives a taught program the stdin <terminal> for an interactive run (CR-13 #845). The exit code of the session is checked in the Go tests: the runner's fake harness always exits 0."
  },
  {
   "id": "C21.u14",

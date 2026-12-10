@@ -215,7 +215,7 @@ func (f *Fake) Sealed(name string, args []string, stdin string) (sio.Result, err
 // fails there, as the real one would (C9).
 func (f *Fake) InSealed() bool { return f.sealing }
 
-// Terminal is the stdin a taught program sees in an interactive run: the terminal was handed over (CR-13 #844).
+// Terminal is the stdin a taught program sees in an interactive run: the terminal was handed over (CR-13 #845).
 const Terminal = "<terminal>"
 
 // Interactive answers as Run does, with the stdin Terminal, writes the answer's output to the streams and keeps the

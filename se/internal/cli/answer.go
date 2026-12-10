@@ -19,7 +19,7 @@ type Note struct{ Cause, Remedy string }
 func note(cause, remedy string) Note { return Note{first(cause), first(remedy)} }
 
 // first gives the first line of s that is not blank. A parenthesis that the cut leaves open is closed, so the line
-// reads whole: "cannot commit in p (Author identity unknown)" (CR-13 #844).
+// reads whole: "cannot commit in p (Author identity unknown)" (CR-13 #845).
 func first(s string) string {
 	for _, l := range strings.Split(s, "\n") {
 		if strings.TrimSpace(l) == "" {

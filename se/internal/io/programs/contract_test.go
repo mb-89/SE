@@ -42,7 +42,7 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 			t.Fatalf("%+v %v", res, err)
 		}
 	})
-	t.Run("an interactive run hands over the terminal", func(t *testing.T) { // C38 use 6 (CR-13 #844)
+	t.Run("an interactive run hands over the terminal", func(t *testing.T) { // C38 use 6 (CR-13 #845)
 		r := make(t)
 		r.teach("go env GOOS", sio.Result{Exit: 0, Stdout: "linux\n"})
 		r.teach("go nosuchcommand", sio.Result{Exit: 2, Stderr: "go nosuchcommand: unknown command\n"})
@@ -99,7 +99,7 @@ func TestReal(t *testing.T) {
 }
 
 // The fake records an interactive run, and a taught program sees the stdin "<terminal>": a case can tell that the
-// terminal was handed over (CR-13 #844).
+// terminal was handed over (CR-13 #845).
 func TestFakeInteractive(t *testing.T) {
 	f := NewFake()
 	var seen string

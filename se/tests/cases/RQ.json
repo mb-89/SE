@@ -238,7 +238,7 @@
    }
   ],
   "run": {
-   "agent": "You have never used SE. Its README.md is in this folder. Read README.md, and only that, and list the exact commands you would run on Linux to reach a running SE session. Then say what in the README is unclear to you.",
+   "agent": "You know GitHub and how to read a README. You found SE on GitHub. Read README.md, and only that, and list the exact commands you would run on Linux to reach a running SE session. Then say what in the README would stop you.",
    "model": "sonnet",
    "max_turns": 4,
    "allow": [
@@ -247,12 +247,12 @@
   },
   "want": {},
   "status": "judged",
-  "note": "Judged: whether a text is enough for someone who never used SE is learnability, a judgment; the line itself runs in S1.r2. The README is SE's root README of SE as released (CR-13 #830). The newcomer starts from the README alone, on a bare host (CR-13 #841; no clone); criterion 1 is the README's install lines (CR-13 #839). One run, with a Sonnet-class model (CR-13 #835). Release suite. SE as released (K1; lookback-1 #25): the commit a release would carry; before a release, the build under test (CR-13 #823).",
+  "note": "Judged: whether a text is enough for someone who never used SE is learnability, a judgment; the line itself runs in S1.r2. The README is SE's root README of SE as released (CR-13 #830). The newcomer is a competent person who knows GitHub and reads the README there (the person, 10 Dec); criterion 1 is the README's install lines (CR-13 #839). One run, with a Sonnet-class model (CR-13 #835). Release suite. SE as released (K1; lookback-1 #25): the commit a release would carry; before a release, the build under test (CR-13 #823).",
   "real_only": true,
   "rubric": [
    "The commands the newcomer lists are the README's install lines.",
-   "The newcomer does not need any source but the README to list them.",
-   "Nothing the newcomer calls unclear would stop them from reaching a running session on a bare host."
+   "Every SE-specific command the newcomer lists comes from the README. General commands a GitHub user knows (download, unzip, cd) do not count against it.",
+   "Nothing the newcomer names would stop a person who knows GitHub from reaching a running session. Unclear points that the newcomer says are not blockers pass."
   ],
   "pass": "all",
   "wave": 3
