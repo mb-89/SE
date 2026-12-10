@@ -9,11 +9,11 @@
 
 ### User stories
 
-Each row is an acceptance case. Data: [ch7/board-export.json](sources/ch7/board-export.json.md), cases: [se/tests/cases](sources/se/tests/cases.md).
+Each row is an acceptance case. Data: [ch7/board-export.json](https://github.com/mb-89/SE/blob/concept-research/ch7/board-export.json), cases: [se/tests/cases](https://github.com/mb-89/SE/tree/concept-research/se/tests/cases).
 
 #### Install SE and start a session
 
-Story 1, "first run", board card e240, cases in [se/tests/cases/S1.json](sources/se/tests/cases/S1.json.md).
+Story 1, "first run", board card e240, cases in [se/tests/cases/S1.json](https://github.com/mb-89/SE/blob/concept-research/se/tests/cases/S1.json).
 
 | You do | SE does | Cases |
 |---|---|---|
@@ -24,7 +24,7 @@ Story 1, "first run", board card e240, cases in [se/tests/cases/S1.json](sources
 
 #### Start a project
 
-Story 2, "start a project", board card e246, cases in [se/tests/cases/S2.json](sources/se/tests/cases/S2.json.md).
+Story 2, "start a project", board card e246, cases in [se/tests/cases/S2.json](https://github.com/mb-89/SE/blob/concept-research/se/tests/cases/S2.json).
 
 | You do | SE does | Cases |
 |---|---|---|
@@ -36,7 +36,7 @@ Story 2, "start a project", board card e246, cases in [se/tests/cases/S2.json](s
 
 #### Continue a project
 
-Story 3, "continue a project", board card e251, cases in [se/tests/cases/S3.json](sources/se/tests/cases/S3.json.md).
+Story 3, "continue a project", board card e251, cases in [se/tests/cases/S3.json](https://github.com/mb-89/SE/blob/concept-research/se/tests/cases/S3.json).
 
 | You do | SE does | Cases |
 |---|---|---|
@@ -48,7 +48,7 @@ Story 3, "continue a project", board card e251, cases in [se/tests/cases/S3.json
 
 #### Change how SE behaves
 
-Story 3.1, "change how SE behaves", board card e985, cases in [se/tests/cases/S3.1.json](sources/se/tests/cases/S3.1.json.md).
+Story 3.1, "change how SE behaves", board card e985, cases in [se/tests/cases/S3.1.json](https://github.com/mb-89/SE/blob/concept-research/se/tests/cases/S3.1.json).
 
 | You do | SE does | Cases |
 |---|---|---|
@@ -59,7 +59,7 @@ Story 3.1, "change how SE behaves", board card e985, cases in [se/tests/cases/S3
 
 #### Feed forward a late idea
 
-Story 3.2, "feed forward a late idea", board card e988, cases in [se/tests/cases/S3.2.json](sources/se/tests/cases/S3.2.json.md).
+Story 3.2, "feed forward a late idea", board card e988, cases in [se/tests/cases/S3.2.json](https://github.com/mb-89/SE/blob/concept-research/se/tests/cases/S3.2.json).
 
 | You do | SE does | Cases |
 |---|---|---|
@@ -71,7 +71,7 @@ Story 3.2, "feed forward a late idea", board card e988, cases in [se/tests/cases
 
 #### Work on a foreign project
 
-Story 4, "work on a foreign project", board card e259, cases in [se/tests/cases/S4.json](sources/se/tests/cases/S4.json.md).
+Story 4, "work on a foreign project", board card e259, cases in [se/tests/cases/S4.json](https://github.com/mb-89/SE/blob/concept-research/se/tests/cases/S4.json).
 
 | You do | SE does | Cases |
 |---|---|---|
@@ -80,7 +80,7 @@ Story 4, "work on a foreign project", board card e259, cases in [se/tests/cases/
 
 #### Deliver your work
 
-Story 5, "deliver", board card e297, cases in [se/tests/cases/S5.json](sources/se/tests/cases/S5.json.md).
+Story 5, "deliver", board card e297, cases in [se/tests/cases/S5.json](https://github.com/mb-89/SE/blob/concept-research/se/tests/cases/S5.json).
 
 | You do | SE does | Cases |
 |---|---|---|
@@ -90,7 +90,7 @@ Story 5, "deliver", board card e297, cases in [se/tests/cases/S5.json](sources/s
 
 #### Remove SE
 
-Story 6, "remove SE", board card e329, cases in [se/tests/cases/S6.json](sources/se/tests/cases/S6.json.md).
+Story 6, "remove SE", board card e329, cases in [se/tests/cases/S6.json](https://github.com/mb-89/SE/blob/concept-research/se/tests/cases/S6.json).
 
 | You do | SE does | Cases |
 |---|---|---|
@@ -98,7 +98,7 @@ Story 6, "remove SE", board card e329, cases in [se/tests/cases/S6.json](sources
 
 #### Let SE learn from its own work
 
-Story 7, "SE learns from its own work", board card e364, cases in [se/tests/cases/S7.json](sources/se/tests/cases/S7.json.md).
+Story 7, "SE learns from its own work", board card e364, cases in [se/tests/cases/S7.json](https://github.com/mb-89/SE/blob/concept-research/se/tests/cases/S7.json).
 
 | You do | SE does | Cases |
 |---|---|---|
@@ -109,7 +109,7 @@ Story 7, "SE learns from its own work", board card e364, cases in [se/tests/case
 
 #### Read the work without SE
 
-Story 8, "read the work without SE", board card e378, cases in [se/tests/cases/S8.json](sources/se/tests/cases/S8.json.md).
+Story 8, "read the work without SE", board card e378, cases in [se/tests/cases/S8.json](https://github.com/mb-89/SE/blob/concept-research/se/tests/cases/S8.json).
 
 | You do | SE does | Cases |
 |---|---|---|

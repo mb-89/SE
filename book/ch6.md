@@ -9,7 +9,7 @@
 
 ### Contracts
 
-Data: [ch6/contracts.json](sources/ch6/contracts.json.md). Each contract has one owner.
+Data: [ch6/contracts.json](https://github.com/mb-89/SE/blob/concept-research/ch6/contracts.json). Each contract has one owner.
 
 | ID | Contract | Owner | Users | Uses |
 |---|---|---|---|---|
@@ -59,7 +59,7 @@ Data: [ch6/contracts.json](sources/ch6/contracts.json.md). Each contract has one
 
 ### Element designs
 
-Data: [ch6/designs.json](sources/ch6/designs.json.md). Design pages: [ch6/pages](sources/ch6/pages.md).
+Data: [ch6/designs.json](https://github.com/mb-89/SE/blob/concept-research/ch6/designs.json). Design pages: [ch6/pages](https://github.com/mb-89/SE/tree/concept-research/ch6/pages).
 
 | Element | Depth | Offers | Uses |
 |---|---|---|---|
@@ -76,26 +76,26 @@ Data: [ch6/designs.json](sources/ch6/designs.json.md). Design pages: [ch6/pages]
 
 ### Written outputs
 
-- [ch6/chapter6.md](sources/ch6/chapter6.md.md)
-- [ch6/method6.md](sources/ch6/method6.md.md)
-- [ch6/sources.md](sources/ch6/sources.md.md)
+- [ch6/chapter6.md](https://github.com/mb-89/SE/blob/concept-research/ch6/chapter6.md)
+- [ch6/method6.md](https://github.com/mb-89/SE/blob/concept-research/ch6/method6.md)
+- [ch6/sources.md](https://github.com/mb-89/SE/blob/concept-research/ch6/sources.md)
 
 ### Change requests
 
 | Change request | Title and date |
 |---|---|
-| [CR-1](sources/changes/CR-1.md.md) | change how SE behaves (story 3.1) and feed forward a late idea (story 3.2) (8 Dec 2026) |
-| [CR-2](sources/changes/CR-2.md.md) | settings only by the person's chat command; a session is one chat; the worker cap is a setting (8 Dec 2026) |
-| [CR-3](sources/changes/CR-3.md.md) | testability: modules behind contracts, I/O modules with block lists, fakes held by contract suites (8 Dec 2026) |
-| [CR-4](sources/changes/CR-4.md.md) | catch-up before the build (8 Dec 2026) |
+| [CR-1](https://github.com/mb-89/SE/blob/concept-research/changes/CR-1.md) | change how SE behaves (story 3.1) and feed forward a late idea (story 3.2) (8 Dec 2026) |
+| [CR-2](https://github.com/mb-89/SE/blob/concept-research/changes/CR-2.md) | settings only by the person's chat command; a session is one chat; the worker cap is a setting (8 Dec 2026) |
+| [CR-3](https://github.com/mb-89/SE/blob/concept-research/changes/CR-3.md) | testability: modules behind contracts, I/O modules with block lists, fakes held by contract suites (8 Dec 2026) |
+| [CR-4](https://github.com/mb-89/SE/blob/concept-research/changes/CR-4.md) | catch-up before the build (8 Dec 2026) |
 
 ### Gate reviews
 
 | Review | Title |
 |---|---|
-| [cr1-answers](sources/gate-reviews/cr1-answers.md.md) | CR-1 delta review, gates 2 to 6: answers** (8 Dec 2026) |
-| [cr1-delta](sources/gate-reviews/cr1-delta.md.md) | CR-1 delta review, gates 2 to 6: first pass by an outside reviewer** (8 Dec 2026) |
-| [gate6-answers](sources/gate-reviews/gate6-answers.md.md) | Gate 6 (Design): answers to the first-pass review** (8 Dec 2026) |
-| [gate6-first-pass](sources/gate-reviews/gate6-first-pass.md.md) | Gate 6 (Design): first-pass review by an outside reviewer** (8 Dec 2026) |
-| [package-answers](sources/gate-reviews/package-answers.md.md) | Change package CR-1 round 7 + CR-2: answers** (8 Dec 2026) |
-| [package-cr1-cr2-delta](sources/gate-reviews/package-cr1-cr2-delta.md.md) | Change package CR-1 round 7 + CR-2, gates 2 to 6: delta review by an outside reviewer** (8 Dec 2026) |
+| [cr1-answers](https://github.com/mb-89/SE/blob/concept-research/gate-reviews/cr1-answers.md) | CR-1 delta review, gates 2 to 6: answers** (8 Dec 2026) |
+| [cr1-delta](https://github.com/mb-89/SE/blob/concept-research/gate-reviews/cr1-delta.md) | CR-1 delta review, gates 2 to 6: first pass by an outside reviewer** (8 Dec 2026) |
+| [gate6-answers](https://github.com/mb-89/SE/blob/concept-research/gate-reviews/gate6-answers.md) | Gate 6 (Design): answers to the first-pass review** (8 Dec 2026) |
+| [gate6-first-pass](https://github.com/mb-89/SE/blob/concept-research/gate-reviews/gate6-first-pass.md) | Gate 6 (Design): first-pass review by an outside reviewer** (8 Dec 2026) |
+| [package-answers](https://github.com/mb-89/SE/blob/concept-research/gate-reviews/package-answers.md) | Change package CR-1 round 7 + CR-2: answers** (8 Dec 2026) |
+| [package-cr1-cr2-delta](https://github.com/mb-89/SE/blob/concept-research/gate-reviews/package-cr1-cr2-delta.md) | Change package CR-1 round 7 + CR-2, gates 2 to 6: delta review by an outside reviewer** (8 Dec 2026) |

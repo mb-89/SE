@@ -9,34 +9,34 @@
 
 ### Test cases
 
-Data: [se/tests/cases](sources/se/tests/cases.md); verification plan: [ch7/matrix.md](sources/ch7/matrix.md.md).
+Data: [se/tests/cases](https://github.com/mb-89/SE/tree/concept-research/se/tests/cases); verification plan: [ch7/matrix.md](https://github.com/mb-89/SE/blob/concept-research/ch7/matrix.md).
 
 | File | Cases | Status |
 |---|---|---|
-| [C18.json](sources/se/tests/cases/C18.json.md) | 1 | ready 1 |
-| [C32.json](sources/se/tests/cases/C32.json.md) | 1 | ready 1 |
-| [RC.json](sources/se/tests/cases/RC.json.md) | 5 | ready 5 |
-| [RF.json](sources/se/tests/cases/RF.json.md) | 80 | judged 2, ready 78 |
-| [RQ.json](sources/se/tests/cases/RQ.json.md) | 17 | judged 1, ready 16 |
-| [S1.json](sources/se/tests/cases/S1.json.md) | 12 | ready 12 |
-| [S2.json](sources/se/tests/cases/S2.json.md) | 15 | judged 1, ready 14 |
-| [S3.1.json](sources/se/tests/cases/S3.1.json.md) | 9 | ready 9 |
-| [S3.2.json](sources/se/tests/cases/S3.2.json.md) | 7 | judged 1, ready 6 |
-| [S3.json](sources/se/tests/cases/S3.json.md) | 9 | judged 1, ready 8 |
-| [S4.json](sources/se/tests/cases/S4.json.md) | 6 | ready 6 |
-| [S5.json](sources/se/tests/cases/S5.json.md) | 6 | ready 6 |
-| [S6.json](sources/se/tests/cases/S6.json.md) | 3 | ready 3 |
-| [S7.json](sources/se/tests/cases/S7.json.md) | 10 | ready 10 |
-| [S8.json](sources/se/tests/cases/S8.json.md) | 2 | ready 2 |
-| [UC1.json](sources/se/tests/cases/UC1.json.md) | 3 | ready 3 |
-| [UC2.json](sources/se/tests/cases/UC2.json.md) | 1 | ready 1 |
-| [UC3.json](sources/se/tests/cases/UC3.json.md) | 1 | ready 1 |
-| [UC5.json](sources/se/tests/cases/UC5.json.md) | 1 | ready 1 |
-| [UC6.json](sources/se/tests/cases/UC6.json.md) | 2 | judged 1, ready 1 |
-| [UC8.json](sources/se/tests/cases/UC8.json.md) | 2 | ready 2 |
-| [UC9.json](sources/se/tests/cases/UC9.json.md) | 1 | ready 1 |
-| [UC11.json](sources/se/tests/cases/UC11.json.md) | 3 | ready 3 |
-| [_smoke.json](sources/se/tests/cases/_smoke.json.md) | 2 | judged 1, ready 1 |
+| [C18.json](https://github.com/mb-89/SE/blob/concept-research/se/tests/cases/C18.json) | 1 | ready 1 |
+| [C32.json](https://github.com/mb-89/SE/blob/concept-research/se/tests/cases/C32.json) | 1 | ready 1 |
+| [RC.json](https://github.com/mb-89/SE/blob/concept-research/se/tests/cases/RC.json) | 5 | ready 5 |
+| [RF.json](https://github.com/mb-89/SE/blob/concept-research/se/tests/cases/RF.json) | 80 | judged 2, ready 78 |
+| [RQ.json](https://github.com/mb-89/SE/blob/concept-research/se/tests/cases/RQ.json) | 17 | judged 1, ready 16 |
+| [S1.json](https://github.com/mb-89/SE/blob/concept-research/se/tests/cases/S1.json) | 12 | ready 12 |
+| [S2.json](https://github.com/mb-89/SE/blob/concept-research/se/tests/cases/S2.json) | 15 | judged 1, ready 14 |
+| [S3.1.json](https://github.com/mb-89/SE/blob/concept-research/se/tests/cases/S3.1.json) | 9 | ready 9 |
+| [S3.2.json](https://github.com/mb-89/SE/blob/concept-research/se/tests/cases/S3.2.json) | 7 | judged 1, ready 6 |
+| [S3.json](https://github.com/mb-89/SE/blob/concept-research/se/tests/cases/S3.json) | 9 | judged 1, ready 8 |
+| [S4.json](https://github.com/mb-89/SE/blob/concept-research/se/tests/cases/S4.json) | 6 | ready 6 |
+| [S5.json](https://github.com/mb-89/SE/blob/concept-research/se/tests/cases/S5.json) | 6 | ready 6 |
+| [S6.json](https://github.com/mb-89/SE/blob/concept-research/se/tests/cases/S6.json) | 3 | ready 3 |
+| [S7.json](https://github.com/mb-89/SE/blob/concept-research/se/tests/cases/S7.json) | 10 | ready 10 |
+| [S8.json](https://github.com/mb-89/SE/blob/concept-research/se/tests/cases/S8.json) | 2 | ready 2 |
+| [UC1.json](https://github.com/mb-89/SE/blob/concept-research/se/tests/cases/UC1.json) | 3 | ready 3 |
+| [UC2.json](https://github.com/mb-89/SE/blob/concept-research/se/tests/cases/UC2.json) | 1 | ready 1 |
+| [UC3.json](https://github.com/mb-89/SE/blob/concept-research/se/tests/cases/UC3.json) | 1 | ready 1 |
+| [UC5.json](https://github.com/mb-89/SE/blob/concept-research/se/tests/cases/UC5.json) | 1 | ready 1 |
+| [UC6.json](https://github.com/mb-89/SE/blob/concept-research/se/tests/cases/UC6.json) | 2 | judged 1, ready 1 |
+| [UC8.json](https://github.com/mb-89/SE/blob/concept-research/se/tests/cases/UC8.json) | 2 | ready 2 |
+| [UC9.json](https://github.com/mb-89/SE/blob/concept-research/se/tests/cases/UC9.json) | 1 | ready 1 |
+| [UC11.json](https://github.com/mb-89/SE/blob/concept-research/se/tests/cases/UC11.json) | 3 | ready 3 |
+| [_smoke.json](https://github.com/mb-89/SE/blob/concept-research/se/tests/cases/_smoke.json) | 2 | judged 1, ready 1 |
 
 #### C18
 
@@ -359,30 +359,30 @@ Data: [se/tests/cases](sources/se/tests/cases.md); verification plan: [ch7/matri
 
 ### Written outputs
 
-- [ch7/7.2-findings.md](sources/ch7/7.2-findings.md.md)
-- [ch7/chapter7.md](sources/ch7/chapter7.md.md)
-- [ch7/claims.md](sources/ch7/claims.md.md)
-- [ch7/lookback-1.md](sources/ch7/lookback-1.md.md)
-- [ch7/lookback-2.md](sources/ch7/lookback-2.md.md)
-- [ch7/lookback-3.md](sources/ch7/lookback-3.md.md)
-- [ch7/matrix.md](sources/ch7/matrix.md.md)
-- [ch7/method7.md](sources/ch7/method7.md.md)
-- [ch7/sources.md](sources/ch7/sources.md.md)
-- [ch7/wave0.md](sources/ch7/wave0.md.md)
-- [ch7/waves.md](sources/ch7/waves.md.md)
+- [ch7/7.2-findings.md](https://github.com/mb-89/SE/blob/concept-research/ch7/7.2-findings.md)
+- [ch7/chapter7.md](https://github.com/mb-89/SE/blob/concept-research/ch7/chapter7.md)
+- [ch7/claims.md](https://github.com/mb-89/SE/blob/concept-research/ch7/claims.md)
+- [ch7/lookback-1.md](https://github.com/mb-89/SE/blob/concept-research/ch7/lookback-1.md)
+- [ch7/lookback-2.md](https://github.com/mb-89/SE/blob/concept-research/ch7/lookback-2.md)
+- [ch7/lookback-3.md](https://github.com/mb-89/SE/blob/concept-research/ch7/lookback-3.md)
+- [ch7/matrix.md](https://github.com/mb-89/SE/blob/concept-research/ch7/matrix.md)
+- [ch7/method7.md](https://github.com/mb-89/SE/blob/concept-research/ch7/method7.md)
+- [ch7/sources.md](https://github.com/mb-89/SE/blob/concept-research/ch7/sources.md)
+- [ch7/wave0.md](https://github.com/mb-89/SE/blob/concept-research/ch7/wave0.md)
+- [ch7/waves.md](https://github.com/mb-89/SE/blob/concept-research/ch7/waves.md)
 
 ### Change requests
 
 | Change request | Title and date |
 |---|---|
-| [CR-12](sources/changes/CR-12.md.md) | the OS door, and Windows as accepted test debt (9 Dec 2026) |
-| [CR-13](sources/changes/CR-13.md.md) | gaps found by the chapter 7 rework (9 Dec 2026) |
-| [CR-14](sources/changes/CR-14.md.md) | lean cases (9 Dec 2026) |
+| [CR-12](https://github.com/mb-89/SE/blob/concept-research/changes/CR-12.md) | the OS door, and Windows as accepted test debt (9 Dec 2026) |
+| [CR-13](https://github.com/mb-89/SE/blob/concept-research/changes/CR-13.md) | gaps found by the chapter 7 rework (9 Dec 2026) |
+| [CR-14](https://github.com/mb-89/SE/blob/concept-research/changes/CR-14.md) | lean cases (9 Dec 2026) |
 
 ### Gate reviews
 
 | Review | Title |
 |---|---|
-| [gate7-answers](sources/gate-reviews/gate7-answers.md.md) | Gate 7 (Tests): answers to the first-pass review** (9 Dec 2026) |
-| [gate7-first-pass](sources/gate-reviews/gate7-first-pass.md.md) | Gate 7 (Tests): first-pass review by an outside reviewer** (9 Dec 2026) |
-| [gate7-second-pass](sources/gate-reviews/gate7-second-pass.md.md) | Gate 7 (Tests): second-pass review by an outside reviewer** (9 Dec 2026) |
+| [gate7-answers](https://github.com/mb-89/SE/blob/concept-research/gate-reviews/gate7-answers.md) | Gate 7 (Tests): answers to the first-pass review** (9 Dec 2026) |
+| [gate7-first-pass](https://github.com/mb-89/SE/blob/concept-research/gate-reviews/gate7-first-pass.md) | Gate 7 (Tests): first-pass review by an outside reviewer** (9 Dec 2026) |
+| [gate7-second-pass](https://github.com/mb-89/SE/blob/concept-research/gate-reviews/gate7-second-pass.md) | Gate 7 (Tests): second-pass review by an outside reviewer** (9 Dec 2026) |

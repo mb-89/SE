@@ -9,7 +9,7 @@
 
 ### Value propositions
 
-From the board's text export, [ch4/context-ch1-3.md](sources/ch4/context-ch1-3.md.md), chapter 1.
+From the board's text export, [ch4/context-ch1-3.md](https://github.com/mb-89/SE/blob/concept-research/ch4/context-ch1-3.md), chapter 1.
 
 | Value proposition | Need | What SE does | Success measure | Card |
 |---|---|---|---|---|
@@ -45,7 +45,7 @@ From the board's text export, [ch4/context-ch1-3.md](sources/ch4/context-ch1-3.m
 
 ### Top risks
 
-From the RAID register in [ch7/board-export.json](sources/ch7/board-export.json.md).
+From the RAID register in [ch7/board-export.json](https://github.com/mb-89/SE/blob/concept-research/ch7/board-export.json).
 
 | ID | Type | Entry | P | I |
 |---|---|---|---|---|
