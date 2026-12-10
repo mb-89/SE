@@ -174,10 +174,10 @@ func TestFakePackages(t *testing.T) {
 	})
 	t.Run("the package manager fails: its first meaningful line (error 2)", func(t *testing.T) {
 		f := NewFake("linux")
-		f.Fail = []string{"install vale"}
-		err := f.Install("vale")
+		f.Fail = []string{"install git"}
+		err := f.Install("git")
 		built(t, err)
-		if err == nil || strings.Contains(err.Error(), "\n") || !strings.Contains(err.Error(), "vale") {
+		if err == nil || strings.Contains(err.Error(), "\n") || !strings.Contains(err.Error(), "git") {
 			t.Fatalf("got %v", err)
 		}
 	})
@@ -189,19 +189,19 @@ func TestFakePackageLife(t *testing.T) {
 	f.Teach("apt", sio.Result{})
 	clk := &sleeper{}
 	f.Clock = clk
-	f.Takes["install vale"] = 130
-	err := f.Install("vale=3.10")
+	f.Takes["install git"] = 130
+	err := f.Install("git=2.43")
 	built(t, err)
-	if p, err := f.Packages(); err != nil || p["vale"] != "3.10" {
+	if p, err := f.Packages(); err != nil || p["git"] != "2.43" {
 		t.Fatalf("after install: %v %v", p, err)
 	}
 	if clk.slept != 130*time.Second {
 		t.Fatalf("the install took %v of the fake clock, want 130 s", clk.slept)
 	}
-	if err := f.Remove("vale"); err != nil {
+	if err := f.Remove("git"); err != nil {
 		t.Fatal(err)
 	}
-	if p, _ := f.Packages(); p["vale"] != "" {
+	if p, _ := f.Packages(); p["git"] != "" {
 		t.Fatalf("after remove: %v", p)
 	}
 	f.Fail = []string{"remove git"}
@@ -242,19 +242,19 @@ func TestFakeTold(t *testing.T) {
 	})
 	t.Run("a package already on the machine keeps its version", func(t *testing.T) {
 		f := NewFake("linux")
-		f.Installed["vale"] = "3.9"
+		f.Installed["git"] = "2.43"
 		f.Teach("apt install", sio.Result{})
 		err := f.Install("git")
 		built(t, err)
-		if err != nil || f.Installed["vale"] != "3.9" {
+		if err != nil || f.Installed["git"] != "2.43" {
 			t.Fatalf("%v %v", f.Installed, err)
 		}
 	})
 	t.Run("a program nobody taught fails with not taught", func(t *testing.T) {
 		f := NewFake("linux")
-		_, err := f.Start("vale", []string{"--version"}, nil, "")
+		_, err := f.Start("git", []string{"--version"}, nil, "")
 		built(t, err)
-		if err == nil || !strings.Contains(err.Error(), "not taught: vale --version") {
+		if err == nil || !strings.Contains(err.Error(), "not taught: git --version") {
 			t.Fatalf("got %v", err)
 		}
 	})

@@ -10,8 +10,9 @@ import (
 	sio "se/internal/io"
 )
 
-// SuitePackage is the package the suite installs: a tool SE installs anyway, so the install changes nothing.
-const SuitePackage = "vale"
+// SuitePackage is the package the suite installs: a tool SE installs anyway, so the install changes nothing. Git is
+// the one package SE installs (CR-13 #828, #829).
+const SuitePackage = "git"
 
 // Suite runs each operation of the OS door once against door (C44 use 9): the check SE makes at session start on
 // an operating system the installed release was not tested on (F40). It gives each failed use of C44 as

@@ -97,9 +97,9 @@ func (r Real) Remove(pkg string) error {
 	return r.manage(m, args)
 }
 
-// probes are the packages SE uses and the line that makes each program say its version.
+// probes are the packages SE uses and the line that makes each program say its version: Git only (CR-13 #828, #829).
 func probes() map[string][]string {
-	return map[string][]string{"git": {"--version"}, "vale": {"--version"}, "lefthook": {"version"}}
+	return map[string][]string{"git": {"--version"}}
 }
 
 // Packages gives the packages SE uses that are on the machine: a package is there when its program answers with a

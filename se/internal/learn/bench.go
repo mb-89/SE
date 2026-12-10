@@ -14,7 +14,7 @@ import (
 const (
 	benchDir    = ".se/bench" // E9's local folder (C41 bench/1)
 	benchFormat = "bench/1"
-	// BenchSample is a Markdown file the bench checks (Vale on a changed file).
+	// BenchSample is a Markdown file the bench checks (the prose rules on a changed file, CR-13 #829).
 	BenchSample = benchDir + "/sample.md"
 	// benchRepo is the scratch repository the bench commits in, so the project's own history stays as it is.
 	benchRepo = benchDir + "/repo"

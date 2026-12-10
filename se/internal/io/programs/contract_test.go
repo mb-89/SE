@@ -46,9 +46,9 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 	})
 	t.Run("a missing program says how to repair", func(t *testing.T) {
 		r := make(t)
-		r.missing("vale")
-		_, err := r.p.Run("vale", []string{"--version"}, "")
-		if err == nil || err.Error() != "vale is not installed; remedy: RUNME setup repair" {
+		r.missing("contextgit")
+		_, err := r.p.Run("contextgit", []string{"--version"}, "")
+		if err == nil || err.Error() != "contextgit is not installed; remedy: RUNME setup repair" {
 			t.Fatalf("got %v", err)
 		}
 	})
@@ -81,14 +81,20 @@ func TestFakeNotTaught(t *testing.T) {
 	}
 }
 
-// C38 use 3: one adapter per program: apm, vale, contextgit, pytest (testmon), go, jest, lefthook, git-cliff, and
-// the harness programs claude and copilot (E5, E9; CR-13 #415). The system package manager is the OS door's (C44).
+// C38 use 3: one adapter per program: apm, contextgit, pytest (testmon), go, jest, git-cliff, and the harness
+// programs claude and copilot (E5, E9; CR-13 #415). The system package manager is the OS door's (C44). Vale and
+// lefthook are gone (CR-13 #828, #829).
 func TestAdapters(t *testing.T) {
 	l := List()
+	for _, p := range []string{"vale", "lefthook"} {
+		if slices.Contains(l, p) {
+			t.Fatalf("%s is on the list: %v", p, l)
+		}
+	}
 	if slices.Contains(l, "apt") || slices.Contains(l, "winget") {
 		t.Skipf("not implemented: the package manager moves to the OS door (C44, a stand-in): %v", l)
 	}
-	want := []string{"apm", "claude", "contextgit", "copilot", "git-cliff", "go", "jest", "lefthook", "pytest", "vale"}
+	want := []string{"apm", "claude", "contextgit", "copilot", "git-cliff", "go", "jest", "pytest"}
 	got := slices.Clone(l)
 	slices.Sort(got)
 	if !slices.Equal(got, want) {
