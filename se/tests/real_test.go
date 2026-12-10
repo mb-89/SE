@@ -421,12 +421,16 @@ func (w *realWorld) cmd(t *testing.T, c *Case, line, stdin string, vars map[stri
 
 // agentArgs are the arguments of an agent run. With SE installed in the home, the run picks the SE agent, as a
 // person does (C21: claude --agent se).
-func agentArgs(home, prompt string, turns int, allow []string) []string {
+func agentArgs(home, prompt, model string, turns int, allow []string) []string {
 	var args []string
 	if _, err := os.Stat(filepath.Join(home, ".claude", "agents", "se.md")); err == nil {
 		args = []string{"--agent", "se"}
 	}
-	args = append(args, "-p", prompt, "--max-turns", strconv.Itoa(turns), "--output-format", "stream-json", "--verbose")
+	args = append(args, "-p", prompt)
+	if model != "" {
+		args = append(args, "--model", model) // the case names the model (CR-13 #835); else the harness default
+	}
+	args = append(args, "--max-turns", strconv.Itoa(turns), "--output-format", "stream-json", "--verbose")
 	if len(allow) > 0 {
 		args = append(args, "--allowedTools", strings.Join(allow, ","))
 	}
@@ -465,7 +469,7 @@ func (w *realWorld) agent(t *testing.T, c *Case, r Run) result {
 	if turns == 0 {
 		turns = 10
 	}
-	args := agentArgs(home, r.Agent, turns, r.Allow)
+	args := agentArgs(home, r.Agent, r.Model, turns, r.Allow)
 	path := strings.Join([]string{filepath.Join(w.dir, ".fakebin"), bin, filepath.Join(bin, "tools"), "/usr/bin", "/bin"},
 		string(os.PathListSeparator))
 	env := append([]string{"PATH=" + path}, identity...)

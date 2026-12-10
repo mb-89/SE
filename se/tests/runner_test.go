@@ -81,6 +81,7 @@ type Run struct {
 	// Agent: a prompt for the real harness, run headless (claude -p) in the case folder; real mode and SE_SUITE=1
 	Agent    string   `json:"agent"`
 	MaxTurns int      `json:"max_turns"`
+	Model    string   `json:"model"` // the model of the agent run (claude --model), CR-13 #835; "": the harness default
 	Allow    []string `json:"allow"` // the tools the agent may use without asking (--allowedTools); none by default
 	// File: an edit between two commands of the steps (the agent or the person changes a file). The path is in the
 	// case folder; {install} is the installed SE (C01), {home} the scratch home
