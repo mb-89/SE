@@ -29,16 +29,16 @@ The Go module [se](https://github.com/mb-89/SE/tree/concept-research/se). One ro
 
 | Package | Files | Test files | Lines |
 |---|---|---|---|
-| [se/cmd/runme](https://github.com/mb-89/SE/tree/concept-research/se/cmd/runme) | 1 | 0 | 51 |
-| [se/cmd/se](https://github.com/mb-89/SE/tree/concept-research/se/cmd/se) | 1 | 1 | 179 |
+| [se/cmd/runme](https://github.com/mb-89/SE/tree/concept-research/se/cmd/runme) | 1 | 0 | 58 |
+| [se/cmd/se](https://github.com/mb-89/SE/tree/concept-research/se/cmd/se) | 1 | 1 | 180 |
 | [se/internal/api](https://github.com/mb-89/SE/tree/concept-research/se/internal/api) | 2 | 0 | 110 |
-| [se/internal/app](https://github.com/mb-89/SE/tree/concept-research/se/internal/app) | 4 | 3 | 1695 |
+| [se/internal/app](https://github.com/mb-89/SE/tree/concept-research/se/internal/app) | 5 | 3 | 1752 |
 | [se/internal/checks](https://github.com/mb-89/SE/tree/concept-research/se/internal/checks) | 13 | 9 | 6051 |
 | [se/internal/cli](https://github.com/mb-89/SE/tree/concept-research/se/internal/cli) | 5 | 1 | 356 |
 | [se/internal/delegate](https://github.com/mb-89/SE/tree/concept-research/se/internal/delegate) | 1 | 1 | 80 |
 | [se/internal/guidance](https://github.com/mb-89/SE/tree/concept-research/se/internal/guidance) | 5 | 2 | 723 |
 | [se/internal/install](https://github.com/mb-89/SE/tree/concept-research/se/internal/install) | 2 | 1 | 1053 |
-| [se/internal/io](https://github.com/mb-89/SE/tree/concept-research/se/internal/io) | 1 | 0 | 316 |
+| [se/internal/io](https://github.com/mb-89/SE/tree/concept-research/se/internal/io) | 1 | 0 | 319 |
 | [se/internal/io/clock](https://github.com/mb-89/SE/tree/concept-research/se/internal/io/clock) | 1 | 1 | 184 |
 | [se/internal/io/files](https://github.com/mb-89/SE/tree/concept-research/se/internal/io/files) | 3 | 2 | 1338 |
 | [se/internal/io/git](https://github.com/mb-89/SE/tree/concept-research/se/internal/io/git) | 2 | 2 | 2027 |
@@ -48,10 +48,10 @@ The Go module [se](https://github.com/mb-89/SE/tree/concept-research/se). One ro
 | [se/internal/io/releases](https://github.com/mb-89/SE/tree/concept-research/se/internal/io/releases) | 1 | 1 | 161 |
 | [se/internal/land](https://github.com/mb-89/SE/tree/concept-research/se/internal/land) | 2 | 2 | 1290 |
 | [se/internal/learn](https://github.com/mb-89/SE/tree/concept-research/se/internal/learn) | 6 | 5 | 2067 |
-| [se/internal/runme](https://github.com/mb-89/SE/tree/concept-research/se/internal/runme) | 1 | 0 | 22 |
+| [se/internal/runme](https://github.com/mb-89/SE/tree/concept-research/se/internal/runme) | 1 | 1 | 229 |
 | [se/internal/state](https://github.com/mb-89/SE/tree/concept-research/se/internal/state) | 11 | 7 | 3319 |
 | [se/internal/testsel](https://github.com/mb-89/SE/tree/concept-research/se/internal/testsel) | 6 | 5 | 1516 |
-| [se/tests](https://github.com/mb-89/SE/tree/concept-research/se/tests) | 0 | 9 | 3039 |
+| [se/tests](https://github.com/mb-89/SE/tree/concept-research/se/tests) | 0 | 9 | 3075 |
 | [se/tests/fake](https://github.com/mb-89/SE/tree/concept-research/se/tests/fake) | 1 | 0 | 37 |
 
 ### Progress
@@ -59,6 +59,7 @@ The Go module [se](https://github.com/mb-89/SE/tree/concept-research/se). One ro
 From [ch8/progress](https://github.com/mb-89/SE/tree/concept-research/ch8/progress).
 
 - [ch8/progress/README.md](https://github.com/mb-89/SE/blob/concept-research/ch8/progress/README.md)
+- [ch8/progress/bare-host.md](https://github.com/mb-89/SE/blob/concept-research/ch8/progress/bare-host.md)
 - [ch8/progress/book-v1.md](https://github.com/mb-89/SE/blob/concept-research/ch8/progress/book-v1.md)
 - [ch8/progress/drop-tools.md](https://github.com/mb-89/SE/blob/concept-research/ch8/progress/drop-tools.md)
 - [ch8/progress/fix-r1.md](https://github.com/mb-89/SE/blob/concept-research/ch8/progress/fix-r1.md)

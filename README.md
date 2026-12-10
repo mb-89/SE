@@ -4,7 +4,7 @@ SE teaches a coding agent systematic engineering. You say what you want; the age
 
 ## Install
 
-The released version:
+You need Claude Code or the GitHub Copilot CLI, installed and signed in. The released version:
 
 ```sh
 git clone --branch release https://github.com/mb-89/SE.git se
