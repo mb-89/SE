@@ -5,7 +5,7 @@
   "text": "something cannot be removed: SE says what, and how to remove it by hand.",
   "serves": [
    "UC8.f1",
-   "C21.e4",
+   "C21.e3",
    "C44.u8",
    "F17.v",
    "Q5.v"
@@ -32,7 +32,7 @@
     "os": {
      "name": "linux",
      "fail": [
-      "remove vale"
+      "remove git"
      ]
     }
    },
@@ -53,15 +53,15 @@
   "want": {
    "exit": 0,
    "stderr_contains": [
-    "could not remove vale"
+    "could not remove git"
    ],
-   "remedy": "apt remove vale",
+   "remedy": "apt remove git",
    "stdout_contains": [
     "removed"
    ]
   },
   "status": "ready",
-  "note": "The OS door's fake fails the removal of vale (CR-13 #6, #8).",
+  "note": "The OS door's fake fails the removal of git (CR-13 #6, #8).",
   "wave": 2
  },
  {
@@ -70,13 +70,13 @@
   "text": "something cannot be removed: SE says what, and how to remove it by hand.",
   "serves": [
    "UC8.f1",
-   "C21.e4",
+   "C21.e3",
    "C44.u8",
    "F17.v",
    "Q5.v"
   ],
   "claims": [
-   "UC8.f1: the rest is removed: only vale stays"
+   "UC8.f1: the rest is removed: only git stays"
   ],
   "level": "system",
   "reqs": [
@@ -93,7 +93,7 @@
     "os": {
      "name": "linux",
      "fail": [
-      "remove vale"
+      "remove git"
      ]
     }
    },
@@ -117,15 +117,14 @@
   "want": {
    "exit": 0,
    "stdout_contains": [
-    "vale"
+    "git"
    ],
    "stdout_not_contains": [
-    "lefthook",
     "se 7"
    ]
   },
   "status": "ready",
-  "note": "After the failed removal the list names vale and nothing else of SE (lookback-1 #16, lookback-2 B6).",
+  "note": "After the failed removal the list names git and nothing else of SE (lookback-1 #16, lookback-2 B6).",
   "wave": 2
  }
 ]

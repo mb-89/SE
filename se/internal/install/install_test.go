@@ -43,9 +43,9 @@ func TestRefusals(t *testing.T) {
 		args          []string
 		cause, remedy string
 	}{
-		{[]string{"install", "nothing"}, "unknown component: nothing", "one of: git, vale, lefthook"},
+		{[]string{"install", "nothing"}, "unknown component: nothing", "one of: git"},
 		{[]string{"install", "--version", "6.0.0"}, "6.0.0 is not a release of SE", "one of: 7.2.0"},
-		{[]string{"remove", "nothing"}, "unknown component: nothing", "one of: git, vale, lefthook, or --all"},
+		{[]string{"remove", "nothing"}, "unknown component: nothing", "one of: git, or --all"},
 		{[]string{"remove"}, "RUNME setup remove takes one component or --all", "RUNME setup remove --all"},
 		{[]string{"frobnicate"}, "unknown setup command: frobnicate", "RUNME setup install, upgrade, list, repair or remove"},
 	} {
@@ -53,10 +53,10 @@ func TestRefusals(t *testing.T) {
 			t.Errorf("%v: %+v", c.args, a)
 		}
 	}
-	if a, _ := run(x, "", "remove", "vale"); a.Kind != cli.Done {
+	if a, _ := run(x, "", "remove", "git"); a.Kind != cli.Done {
 		t.Fatal(a)
 	}
-	if a, _ := run(x, "", "remove", "vale"); a.Kind != cli.Refusal || a.Note.Cause != "vale is not installed" {
+	if a, _ := run(x, "", "remove", "git"); a.Kind != cli.Refusal || a.Note.Cause != "git is not installed" {
 		t.Errorf("remove twice: %+v", a)
 	}
 }
@@ -82,17 +82,15 @@ func TestRepair(t *testing.T) {
 // A package that was on the machine before SE stays on it at a removal of the component (F17).
 func TestRemoveKeepsWhatWasThere(t *testing.T) {
 	x, o := machine(t)
-	o.Installed["vale"] = "3.10"
+	o.Installed["git"] = "2.43"
 	run(x, "", "install")
-	if a, _ := run(x, "", "remove", "vale"); a.Kind != cli.Done || o.Installed["vale"] != "3.10" {
+	if a, _ := run(x, "", "remove", "git"); a.Kind != cli.Done || o.Installed["git"] != "2.43" {
 		t.Fatalf("%+v %v", a, o.Installed)
-	}
-	if o.Installed["lefthook"] == "" {
-		t.Fatal("lefthook is not installed")
 	}
 }
 
-// Components have no order: any order of installs gives the same lockfile (C21 use 12).
+// Components have no order: any order of installs gives the same lockfile (C21 use 12). Git is the one package
+// component (CR-13 #828, #829): removed and installed again, it gives the lockfile of the first install.
 func TestNoOrder(t *testing.T) {
 	lockOf := func(order ...string) string {
 		x, _ := machine(t)
@@ -106,7 +104,7 @@ func TestNoOrder(t *testing.T) {
 		b, _ := x.Files.Read("/h/.se/apm.lock")
 		return string(b)
 	}
-	if a, b := lockOf("vale", "lefthook"), lockOf("lefthook", "vale"); a != b {
+	if a, b := lockOf(), lockOf("git"); a != b {
 		t.Fatalf("%s\n!=\n%s", a, b)
 	}
 }
@@ -132,16 +130,16 @@ func TestProgress(t *testing.T) {
 	}
 }
 
-// Windows: winget is the source and the hand removal (C21 error 4).
+// Windows: winget is the source and the hand removal (C21 error 3).
 func TestWindowsRemoveByHand(t *testing.T) {
 	x, _ := machine(t)
 	w := osdoor.NewFake("windows")
 	w.Teach("winget", sio.Result{})
-	w.Fail = []string{"remove vale"}
+	w.Fail = []string{"remove git"}
 	x.OS = w
 	run(x, "", "install")
-	a, _ := run(x, "", "remove", "vale")
-	if a.Kind != cli.Critical || a.Note.Remedy != "winget uninstall vale" {
+	a, _ := run(x, "", "remove", "git")
+	if a.Kind != cli.Critical || a.Note.Remedy != "winget uninstall --id Git.Git" { // winget's id of Git
 		t.Fatalf("%+v", a)
 	}
 }
@@ -216,5 +214,72 @@ func TestAgentFiles(t *testing.T) {
 	run(x, "y\n", "remove", "--all")
 	if _, err := x.Files.Read("/h/.claude/agents/se-prose-review.md"); err == nil {
 		t.Error("se-prose-review.md after remove --all")
+	}
+}
+
+// CR-13 #828: SE has no Git hook; lefthook's was never wired either. The install writes no hooks/pre-push and no
+// file of a package component; the packages are Git only.
+func TestNoGitHook(t *testing.T) {
+	x, o := machine(t)
+	if a, _ := run(x, "", "install"); a.Kind != cli.Done {
+		t.Fatalf("install: %+v", a)
+	}
+	if _, err := x.Files.Read("/h/.se/hooks/pre-push"); err == nil {
+		t.Fatal("hooks/pre-push is installed")
+	}
+	for _, p := range owned("se") {
+		if strings.HasPrefix(p, "components/") || p == "hooks/pre-push" {
+			t.Errorf("a file of the se component: %s", p)
+		}
+	}
+	if l, _ := readLock(x); len(l.Components) != 1 || l.Components["git"].Version == "" {
+		t.Fatalf("lock %+v", l)
+	}
+	if len(o.Installed) != 1 || o.Installed["git"] == "" {
+		t.Fatalf("installed %v", o.Installed)
+	}
+}
+
+// CR-13 #831 (C21): with no harness found, RUNME setup install installs SE all the same, exit 0, registers it in no
+// agent and starts no session; the answer says so.
+func TestNoHarness(t *testing.T) {
+	x, _ := machine(t)
+	x.Programs = programs.NewFake() // claude is not taught: no harness answers --version
+	a, _ := run(x, "", "install")
+	want := "SE 7.2.0 installed; no harness found: SE is not registered in an agent (install Claude Code or Copilot, " +
+		"then run RUNME setup install again)"
+	if a.Kind != cli.Done || !strings.HasSuffix(a.Result, want) || len(a.Warnings) != 0 {
+		t.Fatalf("%+v", a)
+	}
+	if l, _ := readLock(x); l.SE != "7.2.0" || len(l.Harnesses) != 0 {
+		t.Fatalf("lock %+v", l)
+	}
+	if _, err := x.Files.Read("/h/.claude/settings.json"); err == nil {
+		t.Fatal("registered in claude")
+	}
+	if a, _ := run(x, "", "list"); !strings.Contains(a.Result, "..; no harness); tested on: linux") {
+		t.Fatalf("list: %+v", a)
+	}
+}
+
+// C21 use 12 (Q17): `RUNME setup install <component>` takes a package that is on the machine at the version SE
+// requires as it is, as the install line does: no package manager call (a real apt cannot pin "git=2.43").
+func TestInstallOneTakesWhatIsThere(t *testing.T) {
+	x, o := machine(t)
+	o.Installed["git"] = "2.43"
+	run(x, "", "install")
+	run(x, "", "remove", "git")
+	o.Fail = []string{"install git"}
+	if a, _ := run(x, "", "install", "git"); a.Kind != cli.Done || a.Result != "" {
+		t.Fatalf("install git: %+v", a)
+	}
+	if l, _ := readLock(x); l.Components["git"] != (component{Version: "2.43", Source: "apt", Before: true}) {
+		t.Fatalf("lock %+v", l.Components)
+	}
+	o.Installed["git"] = "2.40" // older than SE requires: installed
+	run(x, "", "remove", "git")
+	o.Fail = nil
+	if a, _ := run(x, "", "install", "git"); a.Kind != cli.Done || a.Result != "installed git 2.43 (apt)" {
+		t.Fatalf("install an older git: %+v", a)
 	}
 }
