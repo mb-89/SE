@@ -59,6 +59,7 @@ The Go module [se](sources/se.md). One row per package.
 From [ch8/progress](sources/ch8/progress.md).
 
 - [ch8/progress/README.md](sources/ch8/progress/README.md.md)
+- [ch8/progress/book-v1.md](sources/ch8/progress/book-v1.md.md)
 - [ch8/progress/fix-r1.md](sources/ch8/progress/fix-r1.md.md)
 - [ch8/progress/fix-r2.md](sources/ch8/progress/fix-r2.md.md)
 - [ch8/progress/i1-push.md](sources/ch8/progress/i1-push.md.md)
