@@ -439,7 +439,7 @@
     "uninstall-cmd"
    ],
    "uses": [
-    "One line from the README per operating system: it clones SE's repository with git and runs `RUNME setup install` (Linux: `git clone <SE repository> ~/.se && ~/.se/RUNME setup install`)  ->  \"SE 7.2.0 installed for claude, copilot\"; then it starts a session of the first harness it registered (claude, else copilot) with the SE agent (`claude --agent se`, `copilot --agent se`; the agent file `agents/se.md`), in the current folder (CR-13)",
+    "One line from the README per operating system: it clones SE's repository with git and runs `RUNME setup install` (any branch; Linux: `<SE clone>/RUNME setup install`, run in the project's folder; RUNME runs the clone's build, or builds it with Go first) (CR-13 #830)  ->  \"SE 7.2.0 installed for claude, copilot\"; then it starts a session of the first harness it registered (claude, else copilot) with the SE agent (`claude --agent se`, `copilot --agent se`; the agent file `agents/se.md`), in the current folder (CR-13)",
     "RUNME setup upgrade, or the install line again where SE is installed  ->  installed components are skipped without output; \"2 upgrades: SE 7.2.0 -> 7.3.0, Vale 3.9 -> 3.10. Go on? [y/N]\"; the files and the lockfile are written together (C01); the install line then starts the session (CR-13)",
     "RUNME setup list  ->  each installed component with its version and the source it came from (`vale 3.10 (uv)`; apt, winget, uv or npm), the harnesses SE is registered in, and the pending upgrades (`upgrades: se 7.2.0 -> 7.3.0`); with nothing installed: \"no SE component installed\" (CR-13)",
     "RUNME setup repair  ->  writes again each installed file that differs from the lockfile; the next session start finds no se-008 (C05)",
