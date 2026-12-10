@@ -366,6 +366,7 @@ Data: [se/tests/cases](https://github.com/mb-89/SE/tree/concept-research/se/test
 - [ch7/lookback-3.md](https://github.com/mb-89/SE/blob/concept-research/ch7/lookback-3.md)
 - [ch7/matrix.md](https://github.com/mb-89/SE/blob/concept-research/ch7/matrix.md)
 - [ch7/method7.md](https://github.com/mb-89/SE/blob/concept-research/ch7/method7.md)
+- [ch7/red-fix.md](https://github.com/mb-89/SE/blob/concept-research/ch7/red-fix.md)
 - [ch7/sources.md](https://github.com/mb-89/SE/blob/concept-research/ch7/sources.md)
 - [ch7/wave0.md](https://github.com/mb-89/SE/blob/concept-research/ch7/wave0.md)
 - [ch7/waves.md](https://github.com/mb-89/SE/blob/concept-research/ch7/waves.md)

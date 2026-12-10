@@ -234,9 +234,6 @@ func (w *realWorld) env(c *Case, vars map[string]string) []string {
 	}
 	e = append(e, identity...)
 	path := []string{filepath.Join(w.dir, ".fakebin"), bin, filepath.Join(bin, "tools"), w.harnessBin()}
-	if c.Reference && os.Getenv("SE_REFERENCE") == "1" {
-		path = append(path, managerPath()...)
-	}
 	e = append(e, "PATH="+strings.Join(path, string(os.PathListSeparator)))
 	for k, v := range c.extra {
 		e = append(e, k+"="+v)
@@ -278,18 +275,6 @@ func (w *realWorld) runme(c *Case, vars map[string]string, stdin string, args []
 		r.exit, r.err = -1, err
 	}
 	return r
-}
-
-// managerPath gives the folders of the system package manager and the programs it runs (apt runs dpkg, dpkg runs
-// ldconfig): a reference case reinstalls a package through it (SE_REFERENCE=1), so its PATH holds them.
-func managerPath() []string {
-	var out []string
-	for _, p := range []string{"apt", "dpkg", "ldconfig", "winget"} {
-		if full, err := exec.LookPath(p); err == nil && !slices.Contains(out, filepath.Dir(full)) {
-			out = append(out, filepath.Dir(full))
-		}
-	}
-	return out
 }
 
 // io is the real modules over the case's folder, for api calls (an in-process call has no binary to spawn).

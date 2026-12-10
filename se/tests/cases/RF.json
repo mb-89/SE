@@ -1026,9 +1026,10 @@
    ]
   },
   "status": "ready",
-  "note": "Timed: suite-only (C6), so it runs in the release suite. The same breach without the clock is S2.r3b.",
+  "note": "A measurement of the real system (CR-13 #836, #837): the wall time of a real hook run of the real se. Timed: overhaul only (SE_OVERHAUL=1). The same breach without the clock is S2.r3b.",
   "suite": true,
-  "wave": 3
+  "wave": 3,
+  "real_only": true
  },
  {
   "id": "F10.vb",
@@ -1713,6 +1714,13 @@
     "se_project": {}
    },
    {
+    "go": {
+     "needs": {
+      "TestEndToEnd": "fixed.txt"
+     }
+    }
+   },
+   {
     "sh": "git checkout -q -b release"
    },
    {
@@ -1780,8 +1788,7 @@
    ]
   },
   "status": "ready",
-  "note": "Needs the real go program. On the default branch TestEndToEnd fails (no fixed.txt); on the merged release branch it passes. The calc code is a module of the project (modules.toml), so it traces to its module (C30 trc-001, C8).",
-  "real_only": true,
+  "note": "The programs fake answers as go does (the go step, CR-13 #836). On the default branch TestEndToEnd fails (no fixed.txt); on the merged release branch it passes. The calc code is a module of the project (modules.toml), so it traces to its module (C30 trc-001, C8).",
   "wave": 3
  },
  {
@@ -1809,6 +1816,13 @@
   "setup": [
    {
     "se_project": {}
+   },
+   {
+    "go": {
+     "needs": {
+      "TestEndToEnd": "fixed.txt"
+     }
+    }
    },
    {
     "sh": "git init -q --bare .git/remote.git && git remote add origin .git/remote.git"
@@ -1873,8 +1887,7 @@
    ]
   },
   "status": "ready",
-  "note": "Needs the real go program. C32.u5 is CR-13 part 2 #32. The calc code is a module of the project (modules.toml), so it traces to its module (C30 trc-001, C8).",
-  "real_only": true,
+  "note": "The programs fake answers as go does (the go step, CR-13 #836). C32.u5 is CR-13 part 2 #32. The calc code is a module of the project (modules.toml), so it traces to its module (C30 trc-001, C8).",
   "wave": 3
  },
  {
@@ -1900,6 +1913,9 @@
   "setup": [
    {
     "se_project": {}
+   },
+   {
+    "go": {}
    },
    {
     "file": {
@@ -1948,8 +1964,7 @@
    ]
   },
   "status": "ready",
-  "note": "Needs the real go program. C32.u4 is CR-13 part 2 #33. The calc code is a module of the project (modules.toml), so it traces to its module (C30 trc-001, C8).",
-  "real_only": true,
+  "note": "The programs fake answers as go does (the go step, CR-13 #836). C32.u4 is CR-13 part 2 #33. The calc code is a module of the project (modules.toml), so it traces to its module (C30 trc-001, C8).",
   "wave": 3
  },
  {
@@ -2116,6 +2131,13 @@
     "se_project": {}
    },
    {
+    "go": {
+     "needs": {
+      "TestEndToEnd": "fixed.txt"
+     }
+    }
+   },
+   {
     "sh": "git init -q --bare .git/remote.git && git remote add origin .git/remote.git"
    },
    {
@@ -2172,8 +2194,7 @@
    ]
   },
   "status": "ready",
-  "note": "Needs the real go program. C32.u5: the next se retro is an overhaul (lookback-3 #32).",
-  "real_only": true,
+  "note": "The programs fake answers as go does (the go step, CR-13 #836). C32.u5: the next se retro is an overhaul (lookback-3 #32).",
   "wave": 3
  },
  {
@@ -2587,6 +2608,9 @@
     "se_project": {}
    },
    {
+    "sh_test": {}
+   },
+   {
     "file": {
      "path": "se.toml",
      "text": "format = \"settings/1\"\n\n[learn]\nretro_every = 2\n"
@@ -2643,8 +2667,7 @@
    ]
   },
   "status": "ready",
-  "note": "The check commands are real programs (test -f). The ids R1 and R2 assume a new register numbers from 1.",
-  "real_only": true,
+  "note": "The programs fake runs the check lines (test -f) against the fake files (the sh_test step, CR-13 #836). The ids R1 and R2 assume a new register numbers from 1.",
   "wave": 3
  },
  {
@@ -3192,6 +3215,9 @@
     "se_project": {}
    },
    {
+    "go": {}
+   },
+   {
     "file": {
      "path": "go.mod",
      "text": "module demo\n\ngo 1.22\n"
@@ -3256,8 +3282,7 @@
    }
   },
   "status": "ready",
-  "note": "Needs the real go program.",
-  "real_only": true,
+  "note": "The programs fake answers as go does (the go step, CR-13 #836).",
   "wave": 3
  },
  {
@@ -3282,6 +3307,9 @@
   "setup": [
    {
     "se_project": {}
+   },
+   {
+    "go": {}
    },
    {
     "file": {
@@ -3348,8 +3376,7 @@
    ]
   },
   "status": "ready",
-  "note": "Needs the real go program.",
-  "real_only": true,
+  "note": "The programs fake answers as go does (the go step, CR-13 #836).",
   "wave": 3
  },
  {
@@ -3374,6 +3401,13 @@
   "setup": [
    {
     "se_project": {}
+   },
+   {
+    "go": {
+     "fail": [
+      "TestFails"
+     ]
+    }
    },
    {
     "file": {
@@ -3411,8 +3445,7 @@
    }
   },
   "status": "ready",
-  "note": "Needs the real go program. A failed test is a failed test: one run, no flaky check (CR-13 #827).",
-  "real_only": true,
+  "note": "The programs fake answers as go does (the go step, CR-13 #836). A failed test is a failed test: one run, no flaky check (CR-13 #827).",
   "wave": 3
  },
  {
@@ -3761,6 +3794,9 @@
     "se_project": {}
    },
    {
+    "go": {}
+   },
+   {
     "file": {
      "path": "go.mod",
      "text": "module demo\n\ngo 1.22\n"
@@ -3822,8 +3858,7 @@
    ]
   },
   "status": "ready",
-  "note": "Needs the real go program. C19.u2 is CR-13 part 2 #39. The selected test is named in the C19.u3 form (lookback-1 #9).",
-  "real_only": true,
+  "note": "The programs fake answers as go does (the go step, CR-13 #836). C19.u2 is CR-13 part 2 #39. The selected test is named in the C19.u3 form (lookback-1 #9).",
   "wave": 3
  },
  {
@@ -3848,6 +3883,9 @@
   "setup": [
    {
     "se_project": {}
+   },
+   {
+    "go": {}
    },
    {
     "file": {
@@ -3917,8 +3955,7 @@
    ]
   },
   "status": "ready",
-  "note": "Needs the real go program. The helper's contract suite keeps its result, so user's test stays closed (modules.toml, CR-13 part 2 #40). The selected test is named in the C19.u3 form (lookback-1 #9).",
-  "real_only": true,
+  "note": "The programs fake answers as go does (the go step, CR-13 #836). The helper's contract suite keeps its result, so user's test stays closed (modules.toml, CR-13 part 2 #40). The selected test is named in the C19.u3 form (lookback-1 #9).",
   "wave": 3
  },
  {
@@ -3943,6 +3980,9 @@
   "setup": [
    {
     "se_project": {}
+   },
+   {
+    "go": {}
    },
    {
     "file": {
@@ -4005,8 +4045,7 @@
    ]
   },
   "status": "ready",
-  "note": "Needs the real go program. C19.u7 is CR-13 part 2 #41.",
-  "real_only": true,
+  "note": "The programs fake answers as go does (the go step, CR-13 #836). C19.u7 is CR-13 part 2 #41.",
   "wave": 3
  },
  {
@@ -4031,6 +4070,9 @@
   "setup": [
    {
     "se_project": {}
+   },
+   {
+    "go": {}
    },
    {
     "file": {
@@ -4088,6 +4130,9 @@
   },
   "want": {
    "exit": 0,
+   "stdout_contains": [
+    "TestAdd has no pass since a change"
+   ],
    "stdout_not_contains": [
     "tests: "
    ],
@@ -4097,8 +4142,7 @@
    ]
   },
   "status": "ready",
-  "note": "Needs the real go program. C19.u7 is CR-13 part 2 #41.",
-  "real_only": true,
+  "note": "The programs fake answers as go does (the go step, CR-13 #836). C19.u7 is CR-13 part 2 #41. The hook still reports the open test (F27), so the want can fail when SE does nothing (CR-13 #836: SE_WRONG had not run it in memory before).",
   "wave": 3
  },
  {

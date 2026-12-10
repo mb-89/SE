@@ -2,8 +2,10 @@ package tests
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -143,6 +145,32 @@ func (m *memory) setup(c *Case, step string, v any) error {
 		})
 	case "sh":
 		return m.sh(fmt.Sprint(v))
+	case "sh_test":
+		// the programs fake answers `sh -c "test -f <path>"` (also -e, -d) from the fake files: the RAID check
+		// lines (F22, CR-13 #836); any other line is not taught
+		m.progs.TeachProgram("sh", func(args []string, _ string) sio.Result {
+			f := []string{}
+			if len(args) == 2 && args[0] == "-c" {
+				f = strings.Fields(args[1])
+			}
+			if len(f) != 3 || f[0] != "test" || !slices.Contains([]string{"-f", "-e", "-d"}, f[1]) {
+				return sio.Result{Exit: 127, Stderr: "fake sh: not taught: " + strings.Join(args, " ")}
+			}
+			if _, err := m.files.Read(f[2]); err == nil && f[1] != "-d" {
+				return sio.Result{}
+			}
+			if l, err := m.files.List(f[2] + "/"); err == nil && len(l) > 0 && f[1] != "-f" {
+				return sio.Result{}
+			}
+			return sio.Result{Exit: 1}
+		})
+	case "go":
+		var spec goSpec
+		b, _ := json.Marshal(v)
+		if err := json.Unmarshal(b, &spec); err != nil {
+			return fmt.Errorf("go step: %v", err)
+		}
+		m.teachGo(spec)
 	case "home_file":
 		return fmt.Errorf("%w: no fake for a file in the scratch home", errRealOnly)
 	case "os":
@@ -327,6 +355,9 @@ func (m *memory) state() *state {
 			st.files[p] = string(b)
 		}
 	}
+	for dir, branch := range m.git.Made { // a repository New made holds .git/HEAD, which the fake does not keep
+		st.files[dir+"/.git/HEAD"] = "ref: refs/heads/" + branch + "\n"
+	}
 	read := func(id string) (ref, bool) {
 		l, err := m.git.Log(id)
 		if err != nil || len(l) == 0 {
@@ -456,6 +487,43 @@ func TestOneMode(t *testing.T) {
 	} {
 		if got := realCase(&Case{RealOnly: c.realOnly}, c.run); got != c.real {
 			t.Errorf("%+v: real %v, want %v", c, got, c.real)
+		}
+	}
+}
+
+// CR-13 #837: a case's tier. Timed tests run at overhauls (SE_OVERHAUL=1); agent runs and judged tests at releases
+// (SE_SUITE=1); every other case is a work test.
+func TestTiers(t *testing.T) {
+	for _, c := range []struct {
+		c    Case
+		run  Run
+		want string
+	}{
+		{Case{}, Run{Cmd: "se state"}, "work"},
+		{Case{Suite: true}, Run{Cmd: "se test --all"}, "overhaul"},
+		{Case{Status: "judged"}, Run{Cmd: "se state"}, "release"},
+		{Case{}, Run{Agent: "hi"}, "release"},
+	} {
+		if got := tier(&c.c, c.run); got != c.want {
+			t.Errorf("%+v: %s, want %s", c, got, c.want)
+		}
+	}
+}
+
+// CR-13 #837: each tier runs alone. SE_SUITE=1 runs only the release tier, SE_OVERHAUL=1 only the overhaul tier,
+// and neither variable only the work tests.
+func TestTierRuns(t *testing.T) {
+	for _, c := range []struct {
+		tier            string
+		suite, overhaul bool
+		want            bool
+	}{
+		{"work", false, false, true}, {"work", true, false, false}, {"work", false, true, false},
+		{"release", true, false, true}, {"release", false, false, false}, {"release", false, true, false},
+		{"overhaul", false, true, true}, {"overhaul", true, false, false},
+	} {
+		if got := tierRuns(c.tier, c.suite, c.overhaul); got != c.want {
+			t.Errorf("%+v: %v", c, got)
 		}
 	}
 }

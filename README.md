@@ -13,7 +13,7 @@ se/RUNME setup install
 
 Without Git: download the [ZIP of the released version](https://github.com/mb-89/SE/archive/refs/heads/release.zip), unpack it, and run `sh <folder>/RUNME setup install`. On Windows: `powershell -ExecutionPolicy Bypass -File <folder>\RUNME.ps1 setup install`.
 
-For the development version, clone with `--branch dev`. RUNME installs everything that is missing.
+For the development version, clone with `--branch dev`. RUNME installs everything that is missing, then starts your agent with SE.
 
 ## Run the showcase
 
