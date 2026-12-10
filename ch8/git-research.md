@@ -268,6 +268,66 @@ The ten best, beyond what SE does today:
 - Bridges to other systems: `svn`, `p4`, `cvsimport`, `cvsexportcommit`, `cvsserver`, `archimport`, `quiltimport`. SE works on Git repositories only.
 - `git lfs` is installed on this machine but is not part of Git: large files are not SE's concern.
 
+## Bridges as remotes (the other machine's model, 10 Dec)
+The model on the person's other machine:
+- Every document is a Git vault: a repository, with one branch per document, a manifest and its files.
+- Every place the document goes is a remote: HTML, Polarion, Word.
+- The remote is code. It speaks Git and hides the bridge.
+- A push publishes the document there. A pull brings back what happened there: comments, status, edits.
+
+### What the outside world does
+| Project | Remote | Push does | Pull brings back | Lesson |
+|---|---|---|---|---|
+| git-remote-mediawiki (in Git's `contrib/`) | `mediawiki::<url>` | Each commit becomes a wiki edit | Wiki edits become commits | It keeps a map of commit to wiki revision in `refs/notes/mediawiki`. Partial clones by page or category. |
+| Overleaf git bridge | A project URL | Commits appear in the online editor | A pull makes a commit of the online state | A push is refused until online edits are pulled; the person merges. Only one branch is accepted. Polling hits rate limits. |
+| Heroku, Dokku, piku | `git push heroku main` | Builds and deploys; the build log streams into the push | Nothing | A push can be an action, not a store; its output is the report. |
+| Gerrit | `refs/for/main` | Opens a review | Review comments and votes, stored as Git data (NoteDb) | A magic ref turns a push into a request, and the answers come back as refs. |
+| git-appraise (Google) | Any remote | Review requests as notes | Comments under `refs/notes/devtools/discuss`; CI results under `refs/notes/devtools/ci`; robot findings under `.../analyses` | Comments, CI and analysis results as three streams of notes. |
+| b4 and lore.kernel.org | A mailing list, archived in Git (public-inbox) | `b4 send` mails a series | `b4 trailers` collects "Reviewed-by" replies and writes them into the commits | Feedback from a non-Git channel comes back as trailers, matched by patch ID. |
+| git-bug bridges | GitHub, GitLab, Jira | Local issues go out | Issues and comments come in as Git objects | One local model, many outside systems. |
+| git-remote-hg, git-cinnabar, git-p4, git-svn | Other version control systems | Commits become their changes | Their history becomes commits | The oldest use of remote helpers. |
+| git-annex special remotes | S3, rsync, the web, any program `git-annex-remote-<name>` | File contents go there | Contents come back on demand | A small line protocol makes any storage a remote. |
+| Hypothesis, W3C Web Annotation | (no Git) | | Comments on web pages, anchored by the quoted text with its prefix and suffix | Comments that survive edits: anchor by quote, find it again by fuzzy match. |
+| Polarion (no bridge found) | Its own Subversion repository | | | Polarion stores projects and work items in Subversion and links commits by work item IDs in their messages. A Git bridge would map fields, not files. |
+
+The common lessons:
+- Map identities. The bridge keeps a map from commit to the other side's revision, as notes.
+- Each field has one owner. Git owns the text; the other side owns status, votes and comments. A pull may change only the fields the other side owns.
+- Refuse a push while the other side has news, as Overleaf does. The person pulls and merges.
+- Accept that round trips lose what one side cannot hold. The manifest says which parts travel.
+- Use Git's credential helpers for the other side's login. Poll gently, or let the other side call back.
+
+### Where comments live (the person's open question)
+Proposal: comments are files in the vault, on the remote's tracking branch.
+- A pull from `html` updates `refs/remotes/html/<doc>`. Its tree is the document as published, plus `comments/<id>.json`.
+- Each comment is a W3C Web Annotation: author, time, body and the commit it was made on. Its anchor is the quoted text with its prefix and suffix.
+- A merge of the tracking branch brings new comments into the work. SE's checks see them as files, and an open comment can be a finding.
+- A reply or a resolve is a commit that changes the comment file. A push sends it back.
+- The other choice is notes on the commit the comment was made on, as git-appraise does. It keeps the tree clean, but notes need their own refspecs and merge rules. Files are simpler for agents and people alike.
+
+### Where SE could use bridges
+Ordered by value for SE. Each is a remote with code behind it and an in-memory fake for tests.
+
+| # | Remote | Push | Pull | Why it helps SE |
+|---|---|---|---|---|
+| 1 | `html::` for the book and any SE document | Publish the chapter or document as HTML (`ch6/pages` exists) | Reviewers' comments, as annotation files | Gate reviews become comments on the real page, not separate Markdown files. Open comments become findings. |
+| 2 | `person::`, the person as a remote | A branch of questions or decisions to confirm (CR-13's provisional rows today) | The answers, as commits | The build parks a question and goes on (8.4). The answer arrives by pull, whenever the person answers, and it stays in the history. |
+| 3 | `polarion::`, `jira::` for a person's project | Requirements, designs, tests and trace links as work items | Approvals, status and comments | The organization's tool of record stays Polarion. SE stays Git-native, and the trace (F31) gets a viewer for free. |
+| 4 | `word::` for outside reviewers | A `.docx` (pandoc) | Its comments and tracked changes, as annotation files and a branch of proposed edits | Customers and auditors review in Word. Their edits come back as a diff to accept or not. |
+| 5 | `session::`, a cloud worker as a remote | A task branch: the item, its base, its brief | The worker's commits; its report as a note | Tonight's orchestration (create, message, archive) hides behind `git push` and `git fetch`. The board is `git branch -r`. |
+| 6 | `os-windows::`, `os-macos::`, a test machine as a remote | A commit to test | Results as notes by tree | Pays down the test debt for Windows and macOS (a hosted runner or a VM) without the person's machine. The push answer carries the result. |
+| 7 | `release::`, push to publish | A release tag | Installs and problems reported against it | One push publishes the release, the Vale package and the plugin marketplace entry. The output reports each step, as Heroku does. |
+| 8 | `se::` as the process upstream of a project | (nothing) | SE's newest process model and templates | A project pulls SE's updates and merges them with its own edits (`merge-file`), as cruft and copier update projects from a template. |
+| 9 | `judge::` for judged tests | A case's output | The verdict as a note | The grader can change without changing the runner: a model, or a person through `person::`. |
+| 10 | `harness::`, the harness's records as a remote | (nothing) | Session records as notes | E9 reads Claude Code's JSONL and Copilot's OpenTelemetry through the same Git shape: one bridge per harness. |
+
+Where it does not fit: outside parts with no state and no history. Running a program, reading the clock and the shell door are calls, not documents. They stay I/O modules with calls. A rule of thumb: if the outside thing has versions that people comment on or approve, it is a remote. If it answers a call, it is an I/O module.
+
+### How it fits the design
+- Each bridge is an I/O module (H2) with two faces: the real helper and the in-memory fake. One contract suite runs against both (C10's pattern).
+- The bridge's state and the map of identities live in Git. The hub (NATS) only learns that a pull brought news.
+- The faithful spike shows the transport. The snapshot spike shows how a bridge builds commits from the other side's state; it needs the identity map that git-remote-mediawiki keeps.
+
 ## Other hard dependencies
 SE installs `git`, `vale` and `lefthook` (`se/internal/install/install.go:39`). It needs a harness (Claude Code; Copilot is paused), `sh` (for the RAID register's checks) and the OS package manager (apt or winget). It calls `git-cliff`, but never installs it.
 
@@ -290,6 +350,7 @@ SE installs `git`, `vale` and `lefthook` (`se/internal/install/install.go:39`). 
 - Design: CR-15's rule holds. Only the git I/O module touches Git, and everything above stays testable with the fake.
 
 ## Proposal
+- First, if the person agrees: a spike of `person::` or `html::` as a bridge, with the identity map and comment files. Both are small, and SE has a use for each right now.
 0. A spike early in the next iteration: `se` as its own remote (`git-remote-se`, the faithful form). Its use: the far side of the git module in tests, and the mock of an outside service. The hub stays NATS.
 1. A change request for the next iteration, with items 1, 2, 3 and 5 of the table, plus dropping git-cliff and adopting the Vale package.
 2. A spike on the Claude Code plugin form of SE's harness part before chapter 6 of the next iteration designs E1 again.
@@ -310,5 +371,13 @@ SE installs `git`, `vale` and `lefthook` (`se/internal/install/install.go:39`). 
 - git update-ref: https://git-scm.com/docs/git-update-ref ; githooks: https://git-scm.com/docs/githooks
 - Claude Code plugin marketplaces: https://code.claude.com/docs/en/plugin-marketplaces
 - Remote helpers: https://git-scm.com/docs/gitremote-helpers ; go-git: https://github.com/go-git/go-git
+- git-remote-mediawiki: https://github.com/moy/Git-Mediawiki/wiki/User-manual
+- Overleaf Git integration: https://www.overleaf.com/learn/how-to/Git_integration
+- Heroku deploy with Git: https://devcenter.heroku.com/articles/git ; piku: https://github.com/piku/piku
+- b4 trailers: https://b4.docs.kernel.org/en/latest/contributor/trailers.html
+- git-appraise: https://github.com/google/git-appraise
+- git-annex external special remotes: https://git-annex.branchable.com/design/external_special_remote_protocol
+- Polarion and Git: https://blogs.sw.siemens.com/polarion/get-going-with-git/
+- Hypothesis fuzzy anchoring: https://web.hypothes.is/blog/fuzzy-anchoring/
 - Lefthook remotes: https://lefthook.dev/configuration/remotes/
 - Vale packages: https://vale.sh/docs/topics/packages
