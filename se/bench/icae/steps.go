@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"encoding/json"
 	"os"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -154,5 +155,106 @@ func messageUsage(transcript string) []msgUse {
 		out = append(out, *byID[id])
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].at.Before(out[j].at) })
+	return out
+}
+
+var (
+	checkpointed = regexp.MustCompile(`committed [0-9a-f]+: step (\S+)`)
+	stepCall     = regexp.MustCompile(`(^|[;&|(]\s*|\n\s*)se (kickoff|[0-9]+\.[0-9]+[a-z]?|checkpoint)\b`)
+)
+
+// transcriptSteps splits a run by SE's checkpoints, as the transcript shows them: a step ends when a tool result says
+// "committed <hash>: step <id>"; it starts at the end of the step before, or for the first step at the first call of
+// `se <step>`. Before the first step's start is "before steps", after the last checkpoint "after steps". Per part:
+// minutes and the tokens of the API messages that arrived in it.
+func transcriptSteps(transcript string) []map[string]any {
+	tb, _ := os.ReadFile(transcript + ".times")
+	times := strings.Split(strings.TrimSpace(string(tb)), "\n")
+	f, err := os.Open(transcript)
+	if err != nil {
+		return nil
+	}
+	defer f.Close()
+	type mark struct {
+		at   time.Time
+		step string
+	}
+	var first, startT, endT time.Time
+	var ends []mark
+	sc := bufio.NewScanner(f)
+	sc.Buffer(make([]byte, 1<<20), 64<<20)
+	for i := 0; sc.Scan(); i++ {
+		if i >= len(times) {
+			break
+		}
+		ms, _ := strconv.ParseInt(times[i], 10, 64)
+		at := time.UnixMilli(ms)
+		if startT.IsZero() {
+			startT = at
+		}
+		endT = at
+		var ev struct {
+			Type    string `json:"type"`
+			Message struct {
+				Content json.RawMessage `json:"content"`
+			} `json:"message"`
+		}
+		if json.Unmarshal(sc.Bytes(), &ev) != nil {
+			continue
+		}
+		var blocks []struct {
+			Type    string          `json:"type"`
+			Input   json.RawMessage `json:"input"`
+			Content json.RawMessage `json:"content"`
+		}
+		if json.Unmarshal(ev.Message.Content, &blocks) != nil {
+			continue
+		}
+		for _, b := range blocks {
+			switch {
+			case ev.Type == "assistant" && b.Type == "tool_use" && first.IsZero():
+				var in struct {
+					Command string `json:"command"`
+				}
+				if json.Unmarshal(b.Input, &in) == nil && stepCall.MatchString(in.Command) {
+					first = at
+				}
+			case ev.Type == "user" && b.Type == "tool_result":
+				for _, m := range checkpointed.FindAllStringSubmatch(text(b.Content), -1) {
+					ends = append(ends, mark{at, m[1]})
+				}
+			}
+		}
+	}
+	if startT.IsZero() {
+		return nil
+	}
+	msgs := messageUsage(transcript)
+	type part struct {
+		name     string
+		from, to time.Time
+	}
+	var parts []part
+	from := startT
+	if !first.IsZero() && len(ends) > 0 {
+		parts = append(parts, part{"before steps", startT, first})
+		from = first
+	}
+	for _, e := range ends {
+		parts = append(parts, part{e.step, from, e.at})
+		from = e.at
+	}
+	parts = append(parts, part{"after steps", from, endT.Add(time.Millisecond)})
+	var out []map[string]any
+	for _, p := range parts {
+		var in, cw, cr, o, n int
+		for _, m := range msgs {
+			if !m.at.Before(p.from) && m.at.Before(p.to) {
+				in, cw, cr, o, n = in+m.in, cw+m.cw, cr+m.cr, o+m.out, n+1
+			}
+		}
+		out = append(out, map[string]any{"part": p.name, "minutes": round3(p.to.Sub(p.from).Minutes()), "messages": n,
+			"tokens_in": in, "tokens_cache_write": cw, "tokens_cache_read": cr, "tokens_out": o})
+	}
 	return out
 }
