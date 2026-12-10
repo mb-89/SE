@@ -234,7 +234,7 @@
   "kind": "agent",
   "setup": [
    {
-    "sh": "cp \"$SE_SOURCE/book/README.md\" README.md"
+    "sh": "cp \"$SE_SOURCE/README.md\" README.md"
    }
   ],
   "run": {
@@ -246,7 +246,7 @@
   },
   "want": {},
   "status": "judged",
-  "note": "Judged: whether a text is enough for someone who never used SE is learnability, a judgment; the line itself runs in S1.r2. The README is the deliverable's, `book/README.md`, of SE as released. Release suite. SE as released (K1; lookback-1 #25): the commit a release would carry; before a release, the build under test (CR-13 #823).",
+  "note": "Judged: whether a text is enough for someone who never used SE is learnability, a judgment; the line itself runs in S1.r2. The README is SE's root README of SE as released (CR-13 #830). Release suite. SE as released (K1; lookback-1 #25): the commit a release would carry; before a release, the build under test (CR-13 #823).",
   "real_only": true,
   "rubric": [
    "The commands the newcomer lists are the install line of the README for Linux, with nothing missing for a machine that has only Git.",

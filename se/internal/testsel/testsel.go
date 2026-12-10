@@ -199,7 +199,7 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 // Test is `se test` (C19): the tests the files changed since HEAD affect, or with --all every test of every
 // language that has no pass kept for its inputs. Suite-only tests do not run (C6). The results are kept for the tree
 // they ran on (C10): HEAD's commit, with the hash of the changes when there are any. Each test that ran reports
-// to E6 (C05, F27): a failed or flaky test is the error finding tst-001; a pass closes it. A long run prints a
+// to E6 (C05, F27): a failed test is the error finding tst-001; a pass closes it. A long run prints a
 // progress line on progress at least once a minute (C43 use 8, Q15).
 func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 	if len(args) > 1 || len(args) == 1 && args[0] != "--all" {
@@ -250,12 +250,12 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 	return Tell(cli.Result(strings.Join(lines, "\n")), o)
 }
 
-// TestRule is E7's rule of a test with no pass for its inputs (C05, F27): it failed, it is flaky, or a change
-// affects it and it has not run since.
+// TestRule is E7's rule of a test with no pass for its inputs (C05, F27): it failed, or a change affects it and
+// it has not run since.
 const TestRule = "tst-001"
 
 // findings gives the findings of the tests that ran: tst-001 closed on each test file, then one error per failed
-// or flaky test.
+// test.
 func findings(tests []Result) []api.Finding {
 	var out []api.Finding
 	for _, t := range tests {
@@ -267,8 +267,6 @@ func findings(tests []Result) []api.Finding {
 		file, name, _ := strings.Cut(t.ID, "::")
 		cause := name + " failed"
 		switch {
-		case t.Flaky:
-			cause = name + " is flaky: it passed and failed with the same inputs"
 		case t.Result == "pending":
 			cause = name + " has no pass since a change it builds from"
 		case t.Result != "fail":
