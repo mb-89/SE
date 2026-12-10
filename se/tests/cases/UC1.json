@@ -5,12 +5,12 @@
   "text": "a dependency fails to install, or no supported agent is found: SE says which, and how to fix it.",
   "serves": [
    "UC1.f1",
-   "C21.e2",
+   "C21.u13",
    "Q5.v"
   ],
   "claims": [
-   "UC1.f1: no supported agent is found: SE says which, and how to fix it",
-   "Q5.v: the refusal names its cause and a remedy"
+   "UC1.f1: no supported agent is found: SE says so, and how to fix it; it installs SE all the same (CR-13 #831)",
+   "Q5.v: the answer names the cause and what to do"
   ],
   "level": "system",
   "reqs": [
@@ -31,14 +31,13 @@
    "cmd": "RUNME setup install"
   },
   "want": {
-   "exit": 2,
-   "stderr_contains": [
-    "no harness found"
-   ],
-   "remedy": "install Claude Code or Copilot first"
+   "exit": 0,
+   "stdout_contains": [
+    "SE 7.2.0 installed; no harness found: SE is not registered in an agent (install Claude Code or Copilot, then run RUNME setup install again)"
+   ]
   },
   "status": "ready",
-  "note": "No harness program is taught: the case has no fake step.",
+  "note": "No harness program is taught: the case has no fake step. A person can use SE without an agent (CR-13 #831): no session starts.",
   "wave": 2
  },
  {
@@ -47,7 +46,7 @@
   "text": "a dependency fails to install, or no supported agent is found: SE says which, and how to fix it.",
   "serves": [
    "UC1.f1",
-   "C21.e3",
+   "C21.e2",
    "C44.u8",
    "Q5.v"
   ],
@@ -102,11 +101,11 @@
   "text": "a dependency fails to install, or no supported agent is found: SE says which, and how to fix it.",
   "serves": [
    "UC1.f1",
-   "C21.e2",
+   "C21.u13",
    "Q5.v"
   ],
   "claims": [
-   "UC1.f1: with no supported agent found, nothing is installed"
+   "UC1.f1: with no supported agent found, SE is installed all the same and registered in no agent (CR-13 #831)"
   ],
   "level": "system",
   "reqs": [
@@ -127,7 +126,7 @@
    "steps": [
     {
      "cmd": "RUNME setup install",
-     "exit": 2
+     "exit": 0
     },
     {
      "cmd": "RUNME setup list"
@@ -137,11 +136,16 @@
   "want": {
    "exit": 0,
    "stdout_contains": [
-    "no SE component installed"
+    "se 7.2.0",
+    "no harness"
+   ],
+   "stdout_not_contains": [
+    "claude",
+    "copilot"
    ]
   },
   "status": "ready",
-  "note": "The refusal itself is UC1.f1; the list after it is empty (C21.u3; lookback-1 #14).",
+  "note": "The answer itself is UC1.f1; the list after it names SE and no harness (C21.u3; lookback-1 #14; CR-13 #831).",
   "wave": 2
  }
 ]

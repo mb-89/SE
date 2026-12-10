@@ -115,7 +115,7 @@ func Prose(b []byte) []Finding {
 
 // sentences gives a finding for each sentence of more than maxWords words. A sentence ends at ".", "!" or "?"
 // before a space or the end of a line, and at the end of its block: a blank line, a line that is no prose, a
-// heading, the start of a list item, or a table row.
+// heading, the start of a list item, a table row, or a table cell.
 func sentences(lines []string, ok []bool) []at {
 	var out []at
 	n, line, col := 0, 0, 0
@@ -136,6 +136,9 @@ func sentences(lines []string, ok []bool) []at {
 		}
 		for _, re := range []*regexp.Regexp{headingLine, quoteMark, listItem} {
 			l = blank(re, l)
+		}
+		if tableRow.MatchString(l) {
+			l = strings.ReplaceAll(l, "|", ".") // each cell ends a sentence
 		}
 		for _, m := range proseToken.FindAllStringIndex(l, -1) {
 			if t := l[m[0]:m[1]]; strings.ContainsAny(t[:1], ".!?") {

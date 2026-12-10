@@ -1,3 +1,0 @@
-#!/bin/sh
-# SE's Git pre-push hook (C18, CR-13 #828): Git runs it before a push; se decides.
-exec "$(dirname "$0")/../bin/se" hook pre-push "$@"

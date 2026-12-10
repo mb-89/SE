@@ -808,7 +808,7 @@ func osStep(v any) (name string, fail []string) {
 }
 
 // osFailOutput reads the output each failing package operation of an os step gives: {"fail": {"install git":
-// "E: Unable to locate package git\n..."}} (C44 fake, C21.e3: SE reports its first meaningful line).
+// "E: Unable to locate package git\n..."}} (C44 fake, C21.e2: SE reports its first meaningful line).
 func osFailOutput(v any) map[string]string {
 	m, _ := v.(map[string]any)
 	fm, _ := m["fail"].(map[string]any)

@@ -4,6 +4,7 @@
 package install
 
 import (
+	"cmp"
 	"crypto/sha256"
 	"embed"
 	"encoding/hex"
@@ -24,7 +25,7 @@ import (
 )
 
 // release holds the files of the SE release: what the se component and each package component install (a package
-// component's files are in components/<name>/; Git has none). hooks/pre-push is SE's Git pre-push hook (CR-13 #828).
+// component's files are in components/<name>/; Git has none). SE has no Git hook (CR-13 #828).
 //
 //go:embed release
 var release embed.FS
@@ -32,12 +33,8 @@ var release embed.FS
 // harnesses are the harness programs SE installs for (C23), in the order of the report.
 func harnesses() []string { return []string{"claude", "copilot"} }
 
-// links are where a person gets a harness.
-const links = "https://code.claude.com/docs/en/setup or " +
-	"https://docs.github.com/en/copilot/how-tos/copilot-cli/set-up-copilot-cli/install-copilot-cli"
-
 // packages are the components SE installs through the system package manager, in the order of the report: Git only
-// (CR-13 #828, #829: SE checks its prose rules and writes its pre-push hook itself).
+// (CR-13 #828, #829: SE checks its prose rules itself and has no Git hook).
 func packages() []string { return []string{"git"} }
 
 // usedBy names the elements that use each package, and what a removal breaks (C21).
@@ -297,10 +294,7 @@ func (s *setup) install(version, only string, start bool) cli.Answer {
 	if only != "" {
 		return s.installOne(only)
 	}
-	found := Found(s.x.Programs)
-	if len(found) == 0 {
-		return cli.Refuse("no harness found", "install Claude Code or Copilot first: "+links)
-	}
+	found := Found(s.x.Programs) // none: SE is installed all the same, in no agent (CR-13 #831)
 	offered, err := s.x.Releases.SE()
 	if err != nil || len(offered) == 0 {
 		return cli.Fail(fmt.Sprintf("cannot read SE's releases (%v)", err), again)
@@ -382,6 +376,10 @@ func (s *setup) install(version, only string, start bool) cli.Answer {
 	if err := s.save(); err != nil {
 		return cli.Fail(err.Error(), again)
 	}
+	if len(found) == 0 {
+		return cli.Result(strings.Join(append(lines, "SE "+s.l.SE+" installed; no harness found: SE is not registered in an "+
+			"agent (install Claude Code or Copilot, then run RUNME setup install again)"), "\n"))
+	}
 	a := cli.Result(strings.Join(append(lines, "SE "+s.l.SE+" installed for "+strings.Join(found, ", ")), "\n"))
 	if start {
 		if _, err := s.x.Programs.Run(found[0], []string{"--agent", "se"}, ""); err != nil {
@@ -442,8 +440,9 @@ func (s *setup) list() cli.Answer {
 	var lines []string
 	if s.l.SE != "" {
 		b, _ := s.x.Files.Read(s.x.Install + "/" + lockName)
+		in := cmp.Or(strings.Join(s.l.Harnesses, ", "), "no harness") // CR-13 #831: SE installed in no agent
 		lines = append(lines, fmt.Sprintf("se %s (%s %s..; %s); tested on: %s", s.l.SE, lockName, sum(b)[:4],
-			strings.Join(s.l.Harnesses, ", "), strings.Join(s.l.TestedOn, ", ")))
+			in, strings.Join(s.l.TestedOn, ", ")))
 	}
 	for _, p := range packages() {
 		if c, ok := s.l.Components[p]; ok {
@@ -516,7 +515,10 @@ func (s *setup) remove(name string) cli.Answer {
 
 // byHand is the command that removes a package by hand.
 func (s *setup) byHand(name string) string {
-	return map[string]string{"apt": "apt remove ", "winget": "winget uninstall "}[s.source] + name
+	if s.source == "winget" {
+		return "winget uninstall --id " + sio.WingetID(name)
+	}
+	return "apt remove " + name
 }
 
 // removeAll is `RUNME setup remove --all` (F17): every component, the installed files and the registration in each
