@@ -29,6 +29,12 @@ Notes: [ch8/git-research.md](ch8/git-research.md), section "Proposal".
 - Measure a test-result cache keyed by tree before deciding.
 - Spike: SE as a Claude Code plugin from a marketplace.
 
+## Agents call SE through MCP (10 Dec, the person)
+- Reverses CR-13 #814 in the next iteration. Agents use `se mcp` by default; people and scripts use `se`. Both are generated from the one registry, never written by hand.
+- Tool names short and speaking; the descriptions load when the agent needs them.
+- A flag per command (CLI, MCP) only once a command needs it.
+- First a spike: an MCP server is not told which chat it serves. Find how `se mcp` learns it (for example from the session-start hook, which has the session id).
+
 ## Open work
 - SE's code folders (12 plus 3 files) break the rule of 5 ([ch8/chapter8.md](ch8/chapter8.md)).
 - Which repository decides the mode of a call ([ch8/review-cr9.md](ch8/review-cr9.md) finding 2; open point 5 of chapter 8).
