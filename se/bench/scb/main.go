@@ -21,6 +21,7 @@
 //	SCB_TIME_LIMIT_S the time limit per checkpoint in seconds (default 2400)
 //	SCB_GIT_INIT     1: make the workspace a Git repository with one commit, once (both arms)
 //	SCB_SE_NEW       1: make the workspace an SE project with `se new`, once (se arm), as a person starts one
+//	SCB_PATH_CHECK   1: log `command -v se` and `command -v python` in the agent's environment before the first turn
 package main
 
 import (
@@ -270,6 +271,10 @@ func main() {
 	}
 	if w := prepare(c); len(w) > 1 {
 		emit(w)
+	}
+	if os.Getenv("SCB_PATH_CHECK") == "1" {
+		code, o := sh("sh", "-c", "echo se=$(command -v se); echo python=$(command -v python); echo python3=$(command -v python3); echo TMPDIR=$TMPDIR; echo PATH=$PATH")
+		emit(map[string]any{"type": "adapter_path_check", "exit": code, "output": o})
 	}
 
 	var total usage

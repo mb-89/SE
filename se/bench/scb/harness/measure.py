@@ -20,7 +20,7 @@ REFUSAL = re.compile(r"\brefused\b|PreToolUse.*(block|denied)|hook.*(blocked|den
 def adapter_stats(stdout: Path) -> dict:
     s = {"usd": 0.0, "tokens_in": 0, "tokens_cache_write": 0, "tokens_cache_read": 0, "tokens_out": 0,
          "minutes": 0.0, "ended_by": None, "turns": 0, "stub_answers": 0, "runs": 0, "se_refusals": 0,
-         "se_setup": None, "tool_calls": 0, "claude_calls": []}
+         "se_setup": None, "tool_calls": 0, "claude_calls": [], "subagents": 0}
     if not stdout.exists():
         return s
     for line in stdout.read_text().splitlines():
@@ -30,18 +30,25 @@ def adapter_stats(stdout: Path) -> dict:
             continue
         t = e.get("type")
         if t == "adapter_turn_result":
-            u = e.get("usage") or {}
+            # modelUsage covers the session and its subagents (the cost too); usage covers the session only.
+            mu = e.get("modelUsage") or {}
+            if mu:
+                u = {"input_tokens": sum(v.get("inputTokens") or 0 for v in mu.values()),
+                     "cache_creation_input_tokens": sum(v.get("cacheCreationInputTokens") or 0 for v in mu.values()),
+                     "cache_read_input_tokens": sum(v.get("cacheReadInputTokens") or 0 for v in mu.values()),
+                     "output_tokens": sum(v.get("outputTokens") or 0 for v in mu.values())}
+            else:
+                u = e.get("usage") or {}
+            sub = (e.get("subagent_stats") or {}).get("spawned") or 0
+            s["subagents"] += sub
             s["claude_calls"].append({"usd": e.get("total_cost_usd"), "in": u.get("input_tokens"),
                                       "cache_write": u.get("cache_creation_input_tokens"),
                                       "cache_read": u.get("cache_read_input_tokens"), "out": u.get("output_tokens"),
-                                      "subtype": e.get("subtype"), "is_error": e.get("is_error")})
+                                      "subtype": e.get("subtype"), "is_error": e.get("is_error"), "subagents": sub,
+                                      "models": sorted(mu)})
         elif t == "result" and "adapter" in e:
             a, u = e["adapter"], e.get("usage") or {}
             s["usd"] += e.get("total_cost_usd") or 0
-            s["tokens_in"] += u.get("input_tokens") or 0
-            s["tokens_cache_write"] += u.get("cache_creation_input_tokens") or 0
-            s["tokens_cache_read"] += u.get("cache_read_input_tokens") or 0
-            s["tokens_out"] += u.get("output_tokens") or 0
             s["minutes"] += a.get("minutes") or 0
             s["ended_by"] = a.get("ended_by")
             s["turns"] += a.get("turns") or 0
@@ -62,6 +69,11 @@ def adapter_stats(stdout: Path) -> dict:
                     text = " ".join(x.get("text", "") for x in text if isinstance(x, dict))
                 if c.get("is_error") and REFUSAL.search(str(text or "")):
                     s["se_refusals"] += 1
+    for c in s["claude_calls"]:  # tokens: the sum over every claude -p call, subagents included
+        s["tokens_in"] += c["in"] or 0
+        s["tokens_cache_write"] += c["cache_write"] or 0
+        s["tokens_cache_read"] += c["cache_read"] or 0
+        s["tokens_out"] += c["out"] or 0
     return s
 
 
@@ -96,6 +108,7 @@ def main() -> None:
                 "core_pass": row.get("core_passed"), "core_total": row.get("core_total"),
                 "loc": row.get("loc"), "state": row.get("state"), "turns": a["turns"], "adapter_runs": a["runs"],
                 "tool_calls": a["tool_calls"], "se_setup": a["se_setup"], "claude_calls": a["claude_calls"],
+                "subagents": a["subagents"],
             })
     out.write_text("".join(json.dumps(x) + "\n" for x in lines))
     print(f"{len(lines)} ledger lines -> {out}")
