@@ -28,3 +28,6 @@ Review: `gate7-first-pass.md` (an outside reviewer, after the fact: chapter 8 st
 | 10 to 15 | Fixed in the rework: remedy checked on every refusal; more than one breach and the real process model; `waves.py` checks only what it can; wave 0 A14 and A12 rerun; form. |
 
 Second review: yes (closing needs new cases and a new runner).
+
+## The person's verdict (10 Dec)
+Gate 7 is confirmed as passed, because gate 8 is already done, under an obligation: the 46 cases that were red for the wrong reason are fixed now (session "SE ch7: fix the wrong-reason cases"). The person: the provisional pass with non-blocking conditions should not have happened. From now on, gate conditions block by default (HANDOVER, standing rules).
