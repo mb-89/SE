@@ -1,0 +1,93 @@
+{
+  "benchmark": "SlopCodeBench",
+  "harness": {
+    "repo": "https://github.com/SprocketLab/slop-code-bench",
+    "commit": "de70a479acce7b565d2d0c772f48d7c881c15510"
+  },
+  "problems": {
+    "repo": "https://github.com/gabeorlanski/scb-problems",
+    "commit": "9cd9ca3a51c3d3e2a99d2488a25baf73a2204451"
+  },
+  "stage": "spike",
+  "se": {
+    "repo": "mb-89/SE",
+    "tag": "iteration-1",
+    "commit": "7784d2c2a24bb14e7546f91351e6f79bf581726e",
+    "release": "7.2.0",
+    "install": "RUNME setup install (bin/runme and bin/se prebuilt from the frozen copy with CGO_ENABLED=0), once per scratch HOME"
+  },
+  "claude_code_version": "2.1.341",
+  "models": {
+    "arm_bare": "claude-opus-5-5",
+    "arm_se": "claude-opus-5-5",
+    "person": "stub, no model ('Your call. Decide, and note your decision.'): 0 tokens, $0",
+    "critic": "none"
+  },
+  "effort": "Claude Code default (no effort set)",
+  "price_table_usd_per_mtok": {
+    "claude-opus-5-5": {
+      "input": 4,
+      "output": 20,
+      "cache_read": 0.2,
+      "cache_write_1h": 8,
+      "source": "claude-api skill model table, cached 2026-11-03"
+    },
+    "note": "usd in the ledger is each claude -p call's own total_cost_usd, summed"
+  },
+  "adapter": {
+    "code": "se/bench/scb (Go) + se/bench/scb/harness (SlopCodeBench agent integration, launcher, measure, report)",
+    "done_marker": "SCB-DONE",
+    "stub_cap_per_checkpoint": 8,
+    "budget_usd_per_checkpoint": 15,
+    "time_limit_s_per_checkpoint": 2400,
+    "permission_mode": "acceptEdits",
+    "allowed_tools": [
+      "Bash",
+      "Read",
+      "Write",
+      "Edit",
+      "MultiEdit",
+      "Glob",
+      "Grep",
+      "NotebookEdit",
+      "TodoWrite",
+      "Task",
+      "WebFetch",
+      "WebSearch"
+    ]
+  },
+  "prompt": "SlopCodeBench's just-solve prompt plus one line: 'When the work is complete, end your last message with the line SCB-DONE.'",
+  "environment": {
+    "agent": "host of the cloud session, in SlopCodeBench's workspace folder, scratch HOME per problem and arm (a container cannot hold the session credential)",
+    "evaluation": "SlopCodeBench Docker image python3.12 (uv), host network, proxy CA added"
+  },
+  "start": "2026-12-10T19:26:23Z",
+  "end": "2026-12-10T19:37:00Z",
+  "tasks": [
+    {
+      "problem": "file_backup",
+      "checkpoints": [
+        "checkpoint_1"
+      ],
+      "variants": {
+        "spike1": "workspace as SlopCodeBench gives it (not a Git repo)",
+        "spike2": "workspace made a Git repo with one commit (both arms); se arm also ran se new and committed, before checkpoint 1"
+      }
+    }
+  ],
+  "why": "file_backup is SlopCodeBench's own example problem and part of the pilot set, so the spike touches no held-out problem.",
+  "workspace_setup": {
+    "decision": "Bench manager's rule for both pilots (10 Dec 2026), from the ICAE pilot's finding: at 7784d2c a folder without se.toml is a foreign project by design (UC6, F13, Q3), so a se arm there measures SE switched off.",
+    "step_1_both_arms": "Before the first turn the runner (adapter) runs git init, git add -A and git commit in the workspace (SlopCodeBench's workspace is not a Git repository). The scratch HOME has a Git identity (SCB Agent <agent@scb.invalid>). Identical in both arms.",
+    "step_2_se_arm": "After RUNME setup install, the runner runs `se new` (no name) in the workspace, outside the agent; it writes se.toml and .gitignore. The runner then commits them (setup by the runner, not by SE: se new commits nothing). Its output is in the event adapter_workspace of each problem's checkpoint_1 transcript. SessionStart then says 'mode: SE' (checked in all 18 pilot se checkpoints; no 'foreign').",
+    "spike1": "Variant spike1 ran before this rule: no Git workspace, no se new, no Git identity. Its arms are bare (no-Git start) and se-foreign (SE in foreign mode). Kept as data; not run further."
+  },
+  "deviations_from_scb_standard": [
+    "(a) The agent (adapter and claude) runs on the host of the cloud session, in SlopCodeBench's workspace folder, with a scratch HOME per problem and arm; evaluation runs in SlopCodeBench's Docker image (python3.12, uv, host network, proxy CA). Reason: no credential reaches a container in this session.",
+    "(b) Both arms: --permission-mode acceptEdits with pre-approved tools Bash, Read, Write, Edit, MultiEdit, Glob, Grep, NotebookEdit, TodoWrite, Task, WebFetch, WebSearch (claude refuses bypassPermissions as root). The tool list in the session (31 tools) is the same in both arms.",
+    "(c) Both arms: the Git identity and the Git workspace with one start commit (workspace_setup step 1).",
+    "(d) se arm: se new plus the runner's commit of se.toml and .gitignore (workspace_setup step 2).",
+    "(e) The prompt is SlopCodeBench's just-solve with one added line: end the last message with SCB-DONE.",
+    "(f) The agent's PATH began with the harness's own virtual environment (a leak from uv run), the same in both arms."
+  ]
+}
