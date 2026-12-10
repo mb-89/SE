@@ -252,7 +252,7 @@
   "rubric": [
    "The commands the newcomer lists are the README's steps for Linux, with each prerequisite the README names (Git; Go for a branch without a build).",
    "The newcomer does not need any source but the README to list them.",
-   "Nothing the newcomer calls unclear would stop them from reaching a running session."
+   "Nothing the newcomer calls unclear would stop them from reaching a running session from the clone they have; where SE is downloaded from is not part of this test."
   ],
   "pass": "all",
   "wave": 3
