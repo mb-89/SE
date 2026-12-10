@@ -6,13 +6,17 @@ in `cases/`: one file per story (`S2.json`), use case (`UC5.json`) and kind of r
 `RC.json`); a few cases that also serve a contract line keep their contract's file (`C18.json`). The Go runner
 (`go test ./tests/`) runs them. No case needs a person.
 
-## Two tiers
+## Three tiers
 
-- **Work tests**: every ready case that needs no model, no clock and no real harness. `go test ./tests/` runs them;
-  they run at every change.
-- **Release suite**: every suite-only case: the judged tests (a model judges the result against a rubric), the
-  agent runs (the real harness, headless) and the timed tests (`"suite": true`, below). `SE_SUITE=1` runs them with
-  the work tests. Without it they are skipped and counted, never passed.
+- **Work tests**: every ready case that needs no model and no wall clock. `go test ./tests/` runs them; they run
+  at every change and at gates.
+- **Release tier**: the judged tests (a model judges the result against a rubric) and the agent runs (the real
+  harness, headless). `SE_SUITE=1` runs them with the work tests, at releases.
+- **Overhaul tier**: the timed tests (`"suite": true`, below), the measurements of the real system. `SE_OVERHAUL=1`
+  runs them with the work tests, at overhauls (CR-13 #837).
+
+Neither of the last two runs during work or at gates. Without its variable a case of those tiers is skipped and
+counted, never passed.
 
 ## Runs
 
@@ -22,12 +26,13 @@ in `cases/`: one file per story (`S2.json`), use case (`UC5.json`) and kind of r
 | `SE_MODE=real go test ./tests/` | Real: builds `se` and runs the real-mode cases only, each in a new temp folder with real git and the spawned binary: the agent runs (a real model) and the measurements of the real system (`real_only`). Every other case runs in memory only, with the fakes, also in the release suite; real mode skips and counts them (CR-13 #836). The I/O suites (`SE_REAL=1 go test ./internal/io/...`) check each fake against its real module once (C9). |
 | `SE_RED=1` | Red mode (7.4): every case must fail, and only with "not implemented" (exit 3, or `ErrNotImplemented`). |
 | `SE_WRONG=1` | Can fail (7.4 step 3): each passing case is checked twice more, (a) with the wrong exit code (0 becomes 2, any other becomes 0) and (b) as if SE did nothing (the state before the run, no output, the same exit code). Its want must fail both. A want that still holds is the finding "want cannot fail". A want whose words ask that SE says and changes nothing (`"unchanged": true` and only `exit`, `_not_contains` and `_empty` keys: a guardrail that does not fire in a foreign project) skips (b), and so does a `suite` case (its checks are in the suite case; only its result can be wrong). |
-| `SE_SUITE=1` | Also runs the release suite: the judged tests, graded (below), the timed tests (`"suite": true`), and, in real mode, the agent runs (`claude -p`, headless). They cost model calls and wall time. |
+| `SE_SUITE=1` | Also runs the release tier: the judged tests, graded (below), and, in real mode, the agent runs (`claude -p`, headless). They cost model calls. |
+| `SE_OVERHAUL=1` | Also runs the overhaul tier: the timed tests (`"suite": true`). The measurements of the real system among them (`real_only`) need real mode. They cost wall time (CR-13 #837). |
 | `SE_CASES=S1,UC1` | Only these case files. |
 | `SE_WAVE=1` | Only the cases of waves up to 1 (7.3). |
 
 Add `-v` to see the counts and the lists. At the end the runner reports: pass, fail, not built yet, and each kind
-of skip by name (todo, real-mode only, memory only, release suite), so a skip is never silent.
+of skip by name (todo, real-mode only, memory only, release tier, overhaul tier), so a skip is never silent.
 
 ## A case
 
@@ -46,7 +51,7 @@ of skip by name (todo, real-mode only, memory only, release suite), so a skip is
 | `status` | `ready` (the runner runs it) or `judged` (a judged test: a model grades it; release suite). Nothing else. |
 | `todo` | The case is not written yet; the text says what is missing. The runner skips it and lists it. It does not count in the matrix or the claim check. |
 | `real_only` | `true`: the case measures the real system, which no fake can give (the wall time of SE's own suite, of a real install). It runs in real mode only; in memory it is skipped and listed. An agent run is real mode only without the key. Every other case runs in memory (CR-13 #836); a setup step with no fake in such a case is an error. |
-| `suite` | `true`: a suite-only case that is not an agent run, such as a timed test (C6: a work test reads no wall clock). It runs only with `SE_SUITE=1` (in memory or real mode, as `real_only` says); otherwise it is skipped and listed with the release suite. Requirement Q cases with a time budget use it with the want `within`. |
+| `suite` | `true`: a timed test (C6: a work test reads no wall clock), with the want `within`. It runs only with `SE_OVERHAUL=1` (in memory or real mode, as `real_only` says); otherwise it is skipped and listed with the overhaul tier (CR-13 #837). |
 | `rubric`, `pass` | Judged tests only (below) |
 | `note` | Optional. What the case assumes. |
 
@@ -78,7 +83,7 @@ Each step is an object with one key. They run in order in a new empty folder.
 | `{"fake": "claude"}` | Puts the harness stand-in on `PATH`; it records each call in `.fake/<name>.log`. `{"fake": {"name": "claude", "version": "1.9.0 (Claude Code)"}}`: it also answers `--version` with that text |
 | `{"os": "windows"}`, `{"os": {"name": "linux", "fail": ["install git"], "installed": {"git": "2.43"}, "manager": "none", "takes": {"install git": 130}}}` | The operating system the OS door's fake plays, the package operations it fails, the packages already on the machine with their versions, `"manager": "none"` for a machine with no package manager, the output a failing operation gives (`"fail": {"install git": "E: Unable to locate package git"}`), and the fake seconds a package operation takes on the fake clock (C44 fake, C40). Memory only: in real mode a case that names another operating system, or any of these options, is skipped and listed |
 | `{"releases": {"se": ["7.1.0", "7.2.0"], "git": ["2.50"], "bad_hash": ["git 2.50"], "builds": {"/tmp/se-dev": "7.3.0-dev"}}}` | The SE releases and package versions the fake source offers, each release tested on linux; the packages whose hash does not match the lock; the dev builds it offers in a folder (C22 fake). Memory only |
-| `{"go": {"fail": ["TestX"], "needs": {"TestY": "fixed.txt"}, "reach_git": ["TestZ"], "seconds": {"TestW": 65}}}` | The programs fake answers `go list` and `go test -json` from the Go files of the fake tree, as the real `go` does (CR-13 #836). Each test passes, but those in `fail`; a test in `needs` passes only while that file of the repository exists; a test in `reach_git` fails when it runs sealed (C9); `seconds` is the time a test takes on the fake clock. That the real `go` answers in this form is the programs suite (`TestRealGoJSON`, `SE_REAL=1`). |
+| `{"go": {"fail": ["TestX"], "needs": {"TestY": "fixed.txt"}, "reach_git": ["TestZ"], "seconds": {"TestW": 65}}}` | The programs fake answers `go list` and `go test -json` from the Go files of the fake tree, as the real `go` does (CR-13 #836). Each test passes, but those in `fail`; a test in `needs` passes only while that file of the repository exists; a test in `reach_git` fails when it runs sealed (C9); `seconds` is the time a test takes on the fake clock. That the real `go` answers in this form, and that SE's Go adapter reads it, is the programs suite (`TestRealGoJSON`, `TestRealGoAdapter`, `SE_REAL=1`). |
 | `{"sh_test": {}}` | The programs fake answers `sh -c "test -f <path>"` (also `-e`, `-d`) from the fake files: the RAID check lines (F22, CR-13 #836). Any other `sh` line is not taught. |
 | `{"sh": "command"}` | Any other setup command. In memory only these have a fake: `git checkout [-b] <branch>`, `mkdir -p <dir>`, `git init -b <branch>` (a repository with no commits), `git init --bare <path>`, `git remote add <name> <url>`, a `pre-receive` hook that refuses, joined by `&&`. Any other needs the case marked `real_only` (CR-13 #836). In real mode the command has `SE_SOURCE`: the root of the source checkout under test (CR-13 #823). |
 

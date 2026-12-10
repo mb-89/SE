@@ -9,6 +9,11 @@ import (
 	"testing"
 
 	sio "se/internal/io"
+	"se/internal/io/clock"
+	"se/internal/io/files"
+	"se/internal/io/git"
+	"se/internal/io/harness"
+	"se/internal/testsel"
 )
 
 // rig is one programs module and the ways a test prepares it. For the real module, teach checks that the
@@ -169,5 +174,42 @@ func TestRealGoJSON(t *testing.T) {
 		if !strings.Contains(res.Stdout, want) {
 			t.Errorf("go test: no %s in %s", want, res.Stdout)
 		}
+	}
+}
+
+// The one check of SE's Go adapter against the real go (CR-13 #836): on a tiny package, `se test --all` reads a
+// pass, a fail and a suite-only test from the real `go list` and `go test -json`. Every other case runs on the go
+// fake of the case runner (tests/gofake_test.go).
+func TestRealGoAdapter(t *testing.T) {
+	if os.Getenv("SE_REAL") != "1" {
+		t.Skip("real module: set SE_REAL=1")
+	}
+	dir := t.TempDir()
+	for p, s := range map[string]string{
+		"se.toml":       "format = \"settings/1\"\n",
+		"go.mod":        "module m\n\ngo 1.22\n",
+		"a/a.go":        "package a\n\nfunc A() int { return 1 }\n",
+		"a/a_test.go":   "package a\n\nimport \"testing\"\n\nfunc TestPass(t *testing.T) {}\n\nfunc TestFail(t *testing.T) { t.Fatal(\"no\") }\n",
+		"a/e2e_test.go": "// se: suite-only\npackage a\n\nimport \"testing\"\n\nfunc TestE2E(t *testing.T) { t.Fatal(\"ran during work\") }\n",
+	} {
+		_ = os.MkdirAll(dir+"/"+p[:max(strings.LastIndex(p, "/"), 0)], 0o755)
+		_ = os.WriteFile(dir+"/"+p, []byte(s), 0o644)
+	}
+	for _, args := range [][]string{{"init", "-q", "-b", "main"}, {"add", "-A"},
+		{"-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "a"}} {
+		if out, err := exec.Command("git", append([]string{"-C", dir}, args...)...).CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v %s", args, err, out)
+		}
+	}
+	x := sio.IO{Files: files.Real{Root: dir, Rules: files.Rules{Owners: files.Default(), Temp: t.TempDir()}, Clock: clock.Real{}},
+		Git: git.Real{Dir: dir}, Programs: Real{Dir: dir}, Clock: clock.Real{}, Harness: harness.NewFake(nil)}
+	a := testsel.Test(x, []string{"--all"}, nil)
+	for _, want := range []string{"a/a_test.go::TestPass: pass", "a/a_test.go::TestFail: fail", "1 suite-only test left"} {
+		if !strings.Contains(a.Result, want) {
+			t.Errorf("no %q in %+v", want, a)
+		}
+	}
+	if strings.Contains(a.Result, "TestE2E") {
+		t.Errorf("the suite-only test ran: %+v", a)
 	}
 }
