@@ -36,7 +36,7 @@
    ]
   },
   "status": "ready",
-  "note": "Timed: suite-only. Real mode on the reference machine, a clean Ubuntu LTS container with only git and apt; the release suite runs it there.",
+  "note": "A measurement of the real system (CR-13 #836, #837): the wall time of a real install. Timed: overhaul only (SE_OVERHAUL=1), on the reference machine, a clean Ubuntu LTS container with only git and apt.",
   "suite": true,
   "real_only": true,
   "wave": 3
@@ -112,9 +112,6 @@
     "se_project": {}
    },
    {
-    "go": {}
-   },
-   {
     "sh": "git init -q --bare .git/remote.git && git remote add origin .git/remote.git"
    },
    {
@@ -164,9 +161,10 @@
    }
   },
   "status": "ready",
-  "note": "Timed: suite-only, on the reference machine. The programs fake answers as go does (the go step, CR-13 #836).",
+  "note": "A measurement of the real system (CR-13 #836, #837): the wall time of a real push to dev with the real go program. Timed: overhaul only (SE_OVERHAUL=1), on the reference machine.",
   "suite": true,
-  "wave": 3
+  "wave": 3,
+  "real_only": true
  },
  {
   "id": "Q3.vb",
@@ -249,10 +247,10 @@
   },
   "want": {},
   "status": "judged",
-  "note": "Judged: whether a text is enough for someone who never used SE is learnability, a judgment; the line itself runs in S1.r2. The README is SE's root README of SE as released (CR-13 #830). The newcomer starts with a clone of SE (CR-13 #834). One run, with a Sonnet-class model (CR-13 #835). Release suite. SE as released (K1; lookback-1 #25): the commit a release would carry; before a release, the build under test (CR-13 #823).",
+  "note": "Judged: whether a text is enough for someone who never used SE is learnability, a judgment; the line itself runs in S1.r2. The README is SE's root README of SE as released (CR-13 #830). The newcomer starts with a clone of SE (CR-13 #834); criterion 1 is the README's install lines (CR-13 #839). One run, with a Sonnet-class model (CR-13 #835). Release suite. SE as released (K1; lookback-1 #25): the commit a release would carry; before a release, the build under test (CR-13 #823).",
   "real_only": true,
   "rubric": [
-   "The commands the newcomer lists are the README's steps for Linux, with each prerequisite the README names (Git; Go for a branch without a build).",
+   "The commands the newcomer lists are the README's install lines.",
    "The newcomer does not need any source but the README to list them.",
    "Nothing the newcomer calls unclear would stop them from reaching a running session from the clone they have; where SE is downloaded from is not part of this test."
   ],
@@ -629,7 +627,7 @@
    "within": 120
   },
   "status": "ready",
-  "note": "Timed: suite-only, on the reference machine. The full suite is every work test of SE's own repository as released, run by SE's test tool. SE as released (K1; lookback-1 #25): the commit a release would carry; before a release, the build under test (CR-13 #823).",
+  "note": "A measurement of the real system (CR-13 #836, #837): the wall time of SE's own suite. Timed: overhaul only (SE_OVERHAUL=1), on the reference machine. The full suite is every work test of SE's own repository as released, run by SE's test tool. SE as released (K1; lookback-1 #25): the commit a release would carry; before a release, the build under test (CR-13 #823).",
   "suite": true,
   "real_only": true,
   "wave": 3

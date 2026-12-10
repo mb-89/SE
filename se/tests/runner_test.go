@@ -102,6 +102,19 @@ type Run struct {
 // once (C9, SE_REAL=1). A case runs in one mode only (CR-13 #836).
 func realCase(c *Case, r Run) bool { return c.RealOnly || r.hasAgent() }
 
+// tier gives the tier of a case (CR-13 #837): "overhaul" for a timed test (SE_OVERHAUL=1: measurements, at
+// overhauls), "release" for an agent run or a judged test (SE_SUITE=1, at releases), else "work". Neither of the
+// two runs during work or at gates.
+func tier(c *Case, r Run) string {
+	switch {
+	case c.Status == "judged" || r.hasAgent():
+		return "release"
+	case c.Suite:
+		return "overhaul"
+	}
+	return "work"
+}
+
 func (r Run) hasAgent() bool {
 	return r.Agent != "" || slices.ContainsFunc(r.Steps, Run.hasAgent)
 }
@@ -327,11 +340,11 @@ func load(t *testing.T) []Case {
 
 // tally keeps the lists the run reports.
 type tally struct {
-	passed, notYet, realOnly, memMode, memOnly, todo, suite, right, early, defaultExit []string
-	failed, cannotFail                                                                 []string
-	wrongNA                                                                            int
-	wrong                                                                              map[string]string
-	judged                                                                             []judgedResult
+	passed, notYet, realOnly, memMode, memOnly, todo, overhaul, suite, right, early, defaultExit []string
+	failed, cannotFail                                                                           []string
+	wrongNA                                                                                      int
+	wrong                                                                                        map[string]string
+	judged                                                                                       []judgedResult
 }
 
 func (l *tally) add(list *[]string, id string) { *list = append(*list, id) }
@@ -339,7 +352,8 @@ func (l *tally) add(list *[]string, id string) { *list = append(*list, id) }
 func TestCases(t *testing.T) {
 	red := os.Getenv("SE_RED") != ""
 	wrongMode := os.Getenv("SE_WRONG") != ""
-	suiteOn := os.Getenv("SE_SUITE") == "1" // the release suite: judged tests and agent runs
+	suiteOn := os.Getenv("SE_SUITE") == "1"       // the release tier: judged tests and agent runs
+	overhaulOn := os.Getenv("SE_OVERHAUL") == "1" // the overhaul tier: the timed tests (CR-13 #837)
 	mode := "memory"
 	if realMode {
 		mode = "real"
@@ -358,21 +372,18 @@ func TestCases(t *testing.T) {
 			case c.Todo != "":
 				l.add(&l.todo, c.ID)
 				t.Skip("todo: " + c.Todo)
-			case c.Status == "judged" && (!suiteOn || red):
+			case tier(&c, run) == "release" && (!suiteOn || red):
 				l.add(&l.suite, c.ID)
-				t.Skip("judged test, release suite: set SE_SUITE=1")
+				t.Skip("judged test or agent run, release tier: set SE_SUITE=1 (it costs model calls)")
+			case tier(&c, run) == "overhaul" && (!overhaulOn || red):
+				l.add(&l.overhaul, c.ID)
+				t.Skip("timed test, overhaul tier: set SE_OVERHAUL=1")
 			case realCase(&c, run) && !realMode:
 				l.add(&l.realOnly, c.ID)
 				t.Skip("real mode only: real_only or an agent run (SE_MODE=real)")
 			case !realCase(&c, run) && realMode:
 				l.add(&l.memMode, c.ID)
 				t.Skip("runs in memory, not in real mode (CR-13 #836)")
-			case run.hasAgent() && !suiteOn:
-				l.add(&l.suite, c.ID)
-				t.Skip("agent run, release suite: set SE_SUITE=1 (it costs model calls)")
-			case c.Suite && (!suiteOn || red):
-				l.add(&l.suite, c.ID)
-				t.Skip("suite-only (a timed test), release suite: set SE_SUITE=1")
 			}
 			if c.Status == "judged" {
 				if err := rubricOK(c); err != nil {
@@ -482,7 +493,8 @@ func report(t *testing.T, mode string, n int, l *tally, red, wrongMode, suiteOn 
 		t.Logf("skipped, real mode only (SE_MODE=real runs them): %d %v", len(l.realOnly), l.realOnly)
 	}
 	t.Logf("skipped, memory only (a faked operating system or release source): %d %v", len(l.memOnly), l.memOnly)
-	t.Logf("skipped, release suite (SE_SUITE=1: judged tests, agent runs): %d %v", len(l.suite), l.suite)
+	t.Logf("skipped, release tier (SE_SUITE=1: judged tests, agent runs): %d %v", len(l.suite), l.suite)
+	t.Logf("skipped, overhaul tier (SE_OVERHAUL=1: timed tests): %d %v", len(l.overhaul), l.overhaul)
 	t.Logf("ran with the default exit 0 (no exit in want): %d", len(l.defaultExit))
 	if wrongMode {
 		t.Logf("want cannot fail: %d %v", len(l.cannotFail), l.cannotFail)

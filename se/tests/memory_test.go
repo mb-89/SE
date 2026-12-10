@@ -490,3 +490,22 @@ func TestOneMode(t *testing.T) {
 		}
 	}
 }
+
+// CR-13 #837: a case's tier. Timed tests run at overhauls (SE_OVERHAUL=1); agent runs and judged tests at releases
+// (SE_SUITE=1); every other case is a work test.
+func TestTiers(t *testing.T) {
+	for _, c := range []struct {
+		c    Case
+		run  Run
+		want string
+	}{
+		{Case{}, Run{Cmd: "se state"}, "work"},
+		{Case{Suite: true}, Run{Cmd: "se test --all"}, "overhaul"},
+		{Case{Status: "judged"}, Run{Cmd: "se state"}, "release"},
+		{Case{}, Run{Agent: "hi"}, "release"},
+	} {
+		if got := tier(&c.c, c.run); got != c.want {
+			t.Errorf("%+v: %s, want %s", c, got, c.want)
+		}
+	}
+}
