@@ -1,4 +1,4 @@
-# fix-suite: the release suite's five failures (CR-13 #823 to #827, #830, #832)
+# fix-suite: the release suite's five failures (CR-13 #823 to #827, #830, #832 to #835)
 
 ## Done
 - #823, #830: the real runner gives each `sh` setup step `SE_SOURCE`, the root of the source checkout under test
@@ -20,7 +20,17 @@
 - #832: the judge sees the first 20 000 and the last 40 000 characters of a long transcript, with a line that
   says how much was cut (`headAndTail`, Go test `TestHeadAndTail`, red first).
 
-## Runs (real mode, SE_SUITE=1, last run on commit 41b72793)
+- #833: the retro still removes each branch whose work is on the default branch. For each other branch it prints
+  the commits not on the default branch and the date of the last one, then asks "Delete branch <name>? [y/N]".
+  Yes deletes it ("removed: branch <name> (<n> commits not on main)"); no or no answer keeps it ("kept: ...").
+  Go test first (red, then green). C31's line in `ch6/contracts.py` says so; `contracts.json`, `ch7/claims.md` and
+  `ch7/matrix.md` are regenerated. F22.ve covers the answer no, the new F22.vf the answer yes. F22.vd unchanged.
+- #834, #835: an agent step may name a model (`"model": "sonnet"` gives `claude -p --model sonnet`; Go test
+  `TestAgentArgs`, red first; `se/tests/README.md` says so). Q4.vb names sonnet, starts from a clone of SE, and its
+  criterion 1 is "the README's steps for Linux, with each prerequisite the README names". F27.vc's `text` names the
+  one-run test (#827).
+
+## Runs (real mode, SE_SUITE=1, last runs on commits 41b72793 to 173a213f)
 
 | Case | Result | Cause |
 |---|---|---|
@@ -28,23 +38,26 @@
 | Q11.v | pass, 98 s of 120 | `se test --all` on a clone of the commit under test |
 | Q15.v | pass, 71 s | One run of the 65 s test, with the progress line |
 | F27.vc | pass | One run, tst-001 "TestFails failed" |
-| S3.r3c | pass (4 runs: 3 pass) | Run 3 of the first round failed on the cut transcript (#832, now fixed) |
-| Q4.vb | fail, 1 of 3 | See below |
+| S3.r3c | pass (6 runs: 5 pass) | The one fail was the cut transcript, before #832; 3 of 3 pass after it |
+| Q4.vb | fail, 2 of 3 (one Sonnet run, after #834) | See below |
 
-- Q4.vb reads the root README of #830. It names no repository URL and no branch ("clone SE from the branch you
-  want"), and a branch without a build needs Go. The newcomer listed placeholder commands and guessed a Go install.
-  Criterion 1 wants "the install line of the README for Linux, with nothing missing for a machine that has only
-  Git"; criterion 3 failed on the unclear URL, branch and Go. The rubric and the README now disagree. This needs a
-  decision (a CR row): change the rubric, or let the README name the repository and the Go need.
+- Q4.vb, last run (sonnet, after #834): criteria 1 and 2 pass. Criterion 3 fails: the newcomer still says the
+  README gives no repository URL and no branch, so it "could not obtain the clone". The prompt now says the newcomer
+  has a clone, but the model ignored that. The rubric's criterion 3 or the prompt needs one more change (a CR row).
+- Q4.vb ran twice more with the default model and the #830 README before the "run once" message came: 1 of 3 both
+  times (the same cause as below).
+- Q4.vb after #830, before #834 (default model): 1 of 3. The README names no repository URL and no branch, and a
+  branch without a build needs Go; the old criterion 1 wanted "nothing missing for a machine that has only Git".
 - Before #830, against the `book-v1` draft, Q4.vb failed 2 of 3: "run the same line again" to update did a
   `git clone` into an existing folder. The new README says "pull, then run the same line again", which fixes it.
 - An earlier S3.r3c run passed while its worker had Bash refused ("asyncAgent"), so kickoff did not run. Worker
   shell calls under the case's allow list are unreliable.
-- Work tests: `go test ./...` passes; `go test ./tests/` passes; `SE_MODE=real go test ./tests/`: 145 pass, 0 fail.
+- Work tests: `go test ./...` passes; `go test ./tests/` passes; `SE_MODE=real go test ./tests/`: 146 pass, 0 fail.
 
 ## Cost
-- Agent runs: 1.97 USD for 8 runs. First round: F32.vb 0.30, Q4.vb 0.04, S3.r3c 0.32, 0.19 and 0.51. Last round:
-  F32.vb 0.18, Q4.vb 0.04, S3.r3c 0.39. The grader calls are not counted.
+- Agent runs: 2.62 USD for 13 runs. First round: F32.vb 0.30, Q4.vb 0.04, S3.r3c 0.32, 0.19 and 0.51. Second round:
+  F32.vb 0.18, Q4.vb 0.04, S3.r3c 0.39. Repeat runs: S3.r3c 0.25 and 0.28, Q4.vb 0.04 and 0.04. Q4.vb on sonnet:
+  0.04. The grader calls are not counted.
 
 ## For the next worker
 - The SE agent may now start a prose review after any step that writes prose (F32 asks for it). That makes runs
