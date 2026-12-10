@@ -1026,9 +1026,10 @@
    ]
   },
   "status": "ready",
-  "note": "Timed: suite-only (C6), so it runs in the release suite. The same breach without the clock is S2.r3b.",
+  "note": "A measurement of the real system (CR-13 #836, #837): the wall time of a real hook run of the real se. Timed: overhaul only (SE_OVERHAUL=1). The same breach without the clock is S2.r3b.",
   "suite": true,
-  "wave": 3
+  "wave": 3,
+  "real_only": true
  },
  {
   "id": "F10.vb",

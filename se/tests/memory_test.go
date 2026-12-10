@@ -509,3 +509,21 @@ func TestTiers(t *testing.T) {
 		}
 	}
 }
+
+// CR-13 #837: each tier runs alone. SE_SUITE=1 runs only the release tier, SE_OVERHAUL=1 only the overhaul tier,
+// and neither variable only the work tests.
+func TestTierRuns(t *testing.T) {
+	for _, c := range []struct {
+		tier            string
+		suite, overhaul bool
+		want            bool
+	}{
+		{"work", false, false, true}, {"work", true, false, false}, {"work", false, true, false},
+		{"release", true, false, true}, {"release", false, false, false}, {"release", false, true, false},
+		{"overhaul", false, true, true}, {"overhaul", true, false, false},
+	} {
+		if got := tierRuns(c.tier, c.suite, c.overhaul); got != c.want {
+			t.Errorf("%+v: %v", c, got)
+		}
+	}
+}

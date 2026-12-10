@@ -115,6 +115,18 @@ func tier(c *Case, r Run) string {
 	return "work"
 }
 
+// tierRuns says whether a case of the tier runs: each tier runs alone (CR-13 #837). SE_SUITE=1 runs the release
+// tier, SE_OVERHAUL=1 the overhaul tier, neither the work tests.
+func tierRuns(tier string, suite, overhaul bool) bool {
+	switch tier {
+	case "release":
+		return suite
+	case "overhaul":
+		return overhaul
+	}
+	return !suite && !overhaul
+}
+
 func (r Run) hasAgent() bool {
 	return r.Agent != "" || slices.ContainsFunc(r.Steps, Run.hasAgent)
 }
@@ -340,11 +352,11 @@ func load(t *testing.T) []Case {
 
 // tally keeps the lists the run reports.
 type tally struct {
-	passed, notYet, realOnly, memMode, memOnly, todo, overhaul, suite, right, early, defaultExit []string
-	failed, cannotFail                                                                           []string
-	wrongNA                                                                                      int
-	wrong                                                                                        map[string]string
-	judged                                                                                       []judgedResult
+	passed, notYet, realOnly, memMode, memOnly, todo, overhaul, workTier, suite, right, early, defaultExit []string
+	failed, cannotFail                                                                                     []string
+	wrongNA                                                                                                int
+	wrong                                                                                                  map[string]string
+	judged                                                                                                 []judgedResult
 }
 
 func (l *tally) add(list *[]string, id string) { *list = append(*list, id) }
@@ -372,12 +384,15 @@ func TestCases(t *testing.T) {
 			case c.Todo != "":
 				l.add(&l.todo, c.ID)
 				t.Skip("todo: " + c.Todo)
-			case tier(&c, run) == "release" && (!suiteOn || red):
+			case tier(&c, run) == "release" && (!tierRuns("release", suiteOn, overhaulOn) || red):
 				l.add(&l.suite, c.ID)
 				t.Skip("judged test or agent run, release tier: set SE_SUITE=1 (it costs model calls)")
-			case tier(&c, run) == "overhaul" && (!overhaulOn || red):
+			case tier(&c, run) == "overhaul" && (!tierRuns("overhaul", suiteOn, overhaulOn) || red):
 				l.add(&l.overhaul, c.ID)
 				t.Skip("timed test, overhaul tier: set SE_OVERHAUL=1")
+			case tier(&c, run) == "work" && !tierRuns("work", suiteOn, overhaulOn):
+				l.add(&l.workTier, c.ID)
+				t.Skip("work test: a tier run (SE_SUITE=1 or SE_OVERHAUL=1) runs its tier only")
 			case realCase(&c, run) && !realMode:
 				l.add(&l.realOnly, c.ID)
 				t.Skip("real mode only: real_only or an agent run (SE_MODE=real)")
@@ -495,6 +510,9 @@ func report(t *testing.T, mode string, n int, l *tally, red, wrongMode, suiteOn 
 	t.Logf("skipped, memory only (a faked operating system or release source): %d %v", len(l.memOnly), l.memOnly)
 	t.Logf("skipped, release tier (SE_SUITE=1: judged tests, agent runs): %d %v", len(l.suite), l.suite)
 	t.Logf("skipped, overhaul tier (SE_OVERHAUL=1: timed tests): %d %v", len(l.overhaul), l.overhaul)
+	if len(l.workTier) > 0 {
+		t.Logf("skipped, work tests (a tier run runs its tier only): %d", len(l.workTier))
+	}
 	t.Logf("ran with the default exit 0 (no exit in want): %d", len(l.defaultExit))
 	if wrongMode {
 		t.Logf("want cannot fail: %d %v", len(l.cannotFail), l.cannotFail)
