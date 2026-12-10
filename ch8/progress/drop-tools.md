@@ -73,7 +73,8 @@
   components. They stay; only Vale and lefthook left that line.
 - The word list is in Go now. The person can no longer tune it in `.vale/styles/SE/Words.yml`.
 - The winget id `Git.Git` is not checked on a Windows machine.
-- `ch7/tests.json` (the chapter 7 scaffold list) still names C21.e4 and no C21.u13.
+- `ch7/tests.json` is a chapter 7 snapshot of `ch7/scaffold.py`, numbered before CR-13. For C21 it lists u1 to u5,
+  e1 and e2; its e2 is the old "no harness" error (now C21.u13). It stays as it is.
 - `designs.py` E6 still names the code folder `styles/` (Vale's styles). Not changed.
 - The generated book (`book/ch3.md`, `book/ch5.md`) still names Vale and lefthook in the decision history. It
   may keep them.
