@@ -251,8 +251,8 @@
   "real_only": true,
   "rubric": [
    "The commands the newcomer lists are the README's install lines.",
-   "The newcomer does not need any source but the README to list them.",
-   "Nothing the newcomer names would stop a person who knows GitHub from reaching a running session."
+   "Every SE-specific command the newcomer lists comes from the README. General commands a GitHub user knows (download, unzip, cd) do not count against it.",
+   "Nothing the newcomer names would stop a person who knows GitHub from reaching a running session. Unclear points that the newcomer says are not blockers pass."
   ],
   "pass": "all",
   "wave": 3
