@@ -45,7 +45,7 @@ Notes: [ch8/git-research.md](ch8/git-research.md), section "Proposal".
 - The full documentation hosted as pages: the latest release and the latest development version.
 
 ## Benchmark (10 Dec, the person)
-- SE against a bare agent, a product built and then changed: design in [ch8/benchmark-research.md](ch8/benchmark-research.md), open decisions D1 to D9. A new session takes it.
+- SE against a bare agent, a product built and then changed: research in [ch8/benchmark-research.md](ch8/benchmark-research.md); proposal in [ch8/benchmark-proposal.md](ch8/benchmark-proposal.md) (SlopCodeBench and ICAE-Bench first, Loop Tuner later; decisions E1 to E4).
 
 ## Open work
 - SE's code folders (12 plus 3 files) break the rule of 5 ([ch8/chapter8.md](ch8/chapter8.md)).
