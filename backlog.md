@@ -47,6 +47,9 @@ Notes: [ch8/git-research.md](ch8/git-research.md), section "Proposal".
 ## Benchmark (10 Dec, the person)
 - SE against a bare agent, a product built and then changed: research in [ch8/benchmark-research.md](ch8/benchmark-research.md); proposal in [ch8/benchmark-proposal.md](ch8/benchmark-proposal.md) (SlopCodeBench and ICAE-Bench first, Loop Tuner later; decisions E1 to E4).
 
+- Bench manager (10 Dec, the person): one session owns the benchmark runs, checks them and lands them on the branch `bench-results`. Make it an SE agent if the pilot shows it is productive.
+- Tags for benchmark runs: a cloud session cannot push tags (only its own branches). Without tags, each run names its SE commit.
+
 ## Open work
 - SE's code folders (12 plus 3 files) break the rule of 5 ([ch8/chapter8.md](ch8/chapter8.md)).
 - Which repository decides the mode of a call ([ch8/review-cr9.md](ch8/review-cr9.md) finding 2; open point 5 of chapter 8).
