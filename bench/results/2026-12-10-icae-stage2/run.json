@@ -191,5 +191,18 @@
   "timeout_minutes_per_run": 100,
   "person_turns_max": 3,
   "claude_code_version": "2.1.341",
-  "gate": "first realcode@005, arm se, run 1 only; then the bench manager's go"
+  "gate": "first realcode@005, arm se, run 1 only; then the bench manager's go",
+  "deviations_from_icae": [
+    "Docker: the agent reaches Docker only through a filter for its own container (ICAE's standard set-up gives it the full Docker socket). Same in both arms.",
+    "Sandbox: the agent runs in its own mount and PID namespace; ICAE runs it on the host unconfined.",
+    "Runner: claude -p through se/bench/icae, not ICAE's Claude Agent SDK runner (it cannot start --agent se).",
+    "Oracle and critic: through the adapter's localhost shim (claude -p), with claude-haiku-5-5 and claude-sonnet-5-5 instead of ICAE's default models.",
+    "Workspace: a Git repository with the start files committed (both arms), and se new in the se arm; ICAE starts with start.md alone."
+  ],
+  "split_decision": "bench manager, 10 Dec: the file's version stands (dev 3/5/4, held-out 1/6/5, small/medium/large); Python and Go only, bounds unchanged",
+  "report_rules": [
+    "headline: macro pass rate (mean over tasks) per bin and arm, micro beside it",
+    "held-out small has 1 task: say that it says little",
+    "realcode@478 gets its own line"
+  ]
 }
