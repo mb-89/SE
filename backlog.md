@@ -35,6 +35,9 @@ Notes: [ch8/git-research.md](ch8/git-research.md), section "Proposal".
 - A flag per command (CLI, MCP) only once a command needs it.
 - First a spike: an MCP server is not told which chat it serves. Find how `se mcp` learns it (for example from the session-start hook, which has the session id).
 
+## Method: gate conditions (10 Dec, the person)
+- A condition of a gate blocks: it is fixed before any further work. A non-blocking condition needs a stated, good reason. Write this into the gate step of every chapter's method.
+
 ## Open work
 - SE's code folders (12 plus 3 files) break the rule of 5 ([ch8/chapter8.md](ch8/chapter8.md)).
 - Which repository decides the mode of a call ([ch8/review-cr9.md](ch8/review-cr9.md) finding 2; open point 5 of chapter 8).
