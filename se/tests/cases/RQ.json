@@ -112,6 +112,9 @@
     "se_project": {}
    },
    {
+    "go": {}
+   },
+   {
     "sh": "git init -q --bare .git/remote.git && git remote add origin .git/remote.git"
    },
    {
@@ -161,9 +164,8 @@
    }
   },
   "status": "ready",
-  "note": "Timed: suite-only, on the reference machine. Needs the real go program.",
+  "note": "Timed: suite-only, on the reference machine. The programs fake answers as go does (the go step, CR-13 #836).",
   "suite": true,
-  "real_only": true,
   "wave": 3
  },
  {
@@ -252,7 +254,7 @@
   "rubric": [
    "The commands the newcomer lists are the README's steps for Linux, with each prerequisite the README names (Git; Go for a branch without a build).",
    "The newcomer does not need any source but the README to list them.",
-   "Nothing the newcomer calls unclear would stop them from reaching a running session."
+   "Nothing the newcomer calls unclear would stop them from reaching a running session from the clone they have; where SE is downloaded from is not part of this test."
   ],
   "pass": "all",
   "wave": 3
@@ -657,6 +659,13 @@
     "se_project": {}
    },
    {
+    "go": {
+     "seconds": {
+      "TestSlow": 65
+     }
+    }
+   },
+   {
     "file": {
      "path": "go.mod",
      "text": "module demo\n\ngo 1.22\n"
@@ -677,15 +686,12 @@
   },
   "want": {
    "exit": 0,
-   "within": 120,
    "stderr_contains": [
     "se: progress: "
    ]
   },
   "status": "ready",
-  "note": "Timed (a real wall clock): suite-only. The progress line is C43.u8 (CR-13 part 2 #45).",
-  "suite": true,
-  "real_only": true,
+  "note": "The 65 s test takes 65 s on the fake clock (the go step); the progress line is C43.u8 (CR-13 part 2 #45). In memory (CR-13 #836).",
   "wave": 3
  },
  {

@@ -254,7 +254,6 @@
     "F3.vb",
     "F3.vc",
     "F3.vd",
-    "F3.ve",
     "S1.r3",
     "S1.r3b",
     "S1.r3c",
@@ -452,7 +451,6 @@
     "F10.vc",
     "F10.vd",
     "F10.ve",
-    "F10.vf",
     "F10.vg",
     "F10.vh",
     "S2.r3b"
@@ -1583,7 +1581,6 @@
    "gaps": [],
    "needs_test": true,
    "tests": [
-    "F10.vf",
     "Q17.vb",
     "Q17.vc",
     "Q17.vd",

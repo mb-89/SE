@@ -56,12 +56,9 @@ type Case struct {
 	// Rubric and Pass: a judged test's criteria (one sentence each) and its pass rule ("all" or a number)
 	Rubric []string `json:"rubric"`
 	Pass   any      `json:"pass"`
-	// RealOnly: the case needs what only the real world has (the real go program); in memory it is skipped
+	// RealOnly: the case measures the real system, which no fake can give (the wall time of the real suite or of a
+	// real install): it runs in real mode only (CR-13 #836). An agent run is real mode only without it
 	RealOnly bool `json:"real_only"`
-	// Reference: in real mode the case reinstalls a package through the system package manager (apt, winget), so it
-	// runs only on the reference machine, a clean machine kept for it (SE_REFERENCE=1); elsewhere it is skipped and
-	// listed. In memory the OS door's fake runs it
-	Reference bool `json:"reference"`
 	// Suite: a suite-only case that is not an agent run, such as a timed test (C6): it runs only in the release
 	// suite (SE_SUITE=1); otherwise it is skipped and listed with the release suite
 	Suite bool              `json:"suite"`
@@ -100,8 +97,9 @@ type Run struct {
 }
 
 // hasAgent says whether the run or one of its steps is an agent run.
-// realCase says whether the case runs in real mode: it needs the outside (real_only, or an agent run). Every other
-// case runs in memory. A case runs in one mode only (CR-13 #836).
+// realCase says whether the case runs in real mode: an agent run (a real model), or a measurement of the real system
+// (real_only). Every other case runs in memory, with the fakes; the I/O suites check the fakes against the outside
+// once (C9, SE_REAL=1). A case runs in one mode only (CR-13 #836).
 func realCase(c *Case, r Run) bool { return c.RealOnly || r.hasAgent() }
 
 func (r Run) hasAgent() bool {
@@ -329,11 +327,11 @@ func load(t *testing.T) []Case {
 
 // tally keeps the lists the run reports.
 type tally struct {
-	passed, notYet, realOnly, memMode, memOnly, refOnly, todo, suite, right, early, defaultExit []string
-	failed, cannotFail                                                                          []string
-	wrongNA                                                                                     int
-	wrong                                                                                       map[string]string
-	judged                                                                                      []judgedResult
+	passed, notYet, realOnly, memMode, memOnly, todo, suite, right, early, defaultExit []string
+	failed, cannotFail                                                                 []string
+	wrongNA                                                                            int
+	wrong                                                                              map[string]string
+	judged                                                                             []judgedResult
 }
 
 func (l *tally) add(list *[]string, id string) { *list = append(*list, id) }
@@ -372,9 +370,6 @@ func TestCases(t *testing.T) {
 			case run.hasAgent() && !suiteOn:
 				l.add(&l.suite, c.ID)
 				t.Skip("agent run, release suite: set SE_SUITE=1 (it costs model calls)")
-			case realMode && c.Reference && os.Getenv("SE_REFERENCE") != "1":
-				l.add(&l.refOnly, c.ID)
-				t.Skip("reinstalls a package through the system package manager: the reference machine only (SE_REFERENCE=1)")
 			case c.Suite && (!suiteOn || red):
 				l.add(&l.suite, c.ID)
 				t.Skip("suite-only (a timed test), release suite: set SE_SUITE=1")
@@ -486,7 +481,6 @@ func report(t *testing.T, mode string, n int, l *tally, red, wrongMode, suiteOn 
 	} else {
 		t.Logf("skipped, real mode only (SE_MODE=real runs them): %d %v", len(l.realOnly), l.realOnly)
 	}
-	t.Logf("skipped, reference machine only (reinstalls a package through the package manager, SE_REFERENCE=1): %d %v", len(l.refOnly), l.refOnly)
 	t.Logf("skipped, memory only (a faked operating system or release source): %d %v", len(l.memOnly), l.memOnly)
 	t.Logf("skipped, release suite (SE_SUITE=1: judged tests, agent runs): %d %v", len(l.suite), l.suite)
 	t.Logf("ran with the default exit 0 (no exit in want): %d", len(l.defaultExit))
