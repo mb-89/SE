@@ -54,6 +54,8 @@ func config(x sio.IO, schema Schema, chat, source, op string, args []string) cli
 	switch {
 	case len(args) == 1 && args[0] == "show":
 		return show(x, schema, chat)
+	case len(args) == 2 && args[0] == "show" && !strings.HasPrefix(args[1], "-"):
+		return showKey(x, schema, chat, args[1])
 	case len(args) > 0 && args[0] == "set":
 		return set(x, schema, chat, source, op, args[1:])
 	case len(args) > 0 && args[0] == "reset":
@@ -281,6 +283,20 @@ func show(x sio.IO, schema Schema, chat string) cli.Answer {
 		a = a.Warn(e.Error(), remedy)
 	}
 	return in.Tell(a)
+}
+
+// showKey is `show <key>`: the value of the key in force and its scope.
+func showKey(x sio.IO, schema Schema, chat, key string) cli.Answer {
+	if _, ok := schema[key]; !ok {
+		near := schema.closest(key)
+		if len(near) > 3 { // nothing close: show lists the keys
+			return cli.Refuse("no setting "+key, "se config show, which lists the keys")
+		}
+		return cli.Refuse(schema.unknown(key).Error(), "se config show "+strings.Join(near, " or se config show "))
+	}
+	in := Read(x, schema, chat)
+	v, _ := in.Get(key)
+	return in.Tell(cli.Result(fmt.Sprintf("%s = %v (%s)", key, v.Value, v.Scope)))
 }
 
 // Docs is where SE's documentation is (F2).

@@ -69,7 +69,11 @@ func Trace(x sio.IO, args []string) cli.Answer {
 			}
 		}
 		slices.Sort(items)
-		return cli.Refuse("no item "+id, "se trace "+strings.Join(cli.Closest(id, items), " or se trace "))
+		if near := cli.Closest(id, items); len(near) > 0 {
+			return cli.Refuse("no item "+id, "se trace "+strings.Join(near, " or se trace "))
+		}
+		return cli.Refuse("no item "+id+": an item is a Markdown file whose front matter names its id",
+			"start the file with ---, id: "+id+", kind: <kind>, traces: [<ids>], --- (one per line), then se trace "+id)
 	}
 	var lines []string
 	var walk func(chain string, on []string)

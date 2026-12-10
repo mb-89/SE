@@ -53,7 +53,11 @@ func Checkpoint(x sio.IO, args []string) cli.Answer {
 		}
 	}
 	if len(changed) == 0 {
-		return cli.Refuse("step "+step.ID+" has no output; nothing committed", "write the step's output in "+strings.Join(step.Owns, ", "))
+		fix := "write the step's output in " + strings.Join(step.Owns, ", ")
+		if st, err := ReadStatus(x); err == nil && slices.Contains(st.Done, step.ID) { // done before: its output may still hold
+			fix += `; if the output still holds after its input changed: se step done ` + step.ID + ` --reason "<why>"`
+		}
+		return cli.Refuse("step "+step.ID+" has no output; nothing committed", fix)
 	}
 	_, hash, err := Inputs(x.Files, model, step)
 	if err != nil {
@@ -124,7 +128,8 @@ func onDefault(g sio.Git) (cause, fix string, ok bool) {
 // file outside the step's owned paths is refused, also one in a path an element owns (process/, .gitignore): it
 // may be the person's own file. The project settings file is never one: only se config commits it (C04).
 func elementOnly(model []Step, p string) bool {
-	if p != "AGENTS.md" && p != ".se/corrections.toml" && !strings.HasPrefix(p, "docs/decisions/") {
+	if p != "AGENTS.md" && p != ".se/corrections.toml" && !strings.HasPrefix(p, "docs/decisions/") &&
+		!strings.HasPrefix(p, changesDir+"/") { // the change records of se change add (C34)
 		return false
 	}
 	return !slices.ContainsFunc(model, func(s Step) bool { return s.owned(p) })
@@ -186,3 +191,6 @@ func StepCmd(x sio.IO, args []string) cli.Answer {
 	}
 	return a
 }
+
+// OnDefault is onDefault for the step targets: they name the work branch before the checkpoint is refused.
+func OnDefault(g sio.Git) (cause, fix string, ok bool) { return onDefault(g) }

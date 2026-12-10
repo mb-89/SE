@@ -84,6 +84,13 @@ func Change(x sio.IO, args []string, items Items) cli.Answer {
 		}
 		return cli.Result(gateLines(later, c, rework, check, all))
 	}
+	if len(args) == 1 && !strings.HasPrefix(args[0], "-") { // a plain idea: the add command with it, at the next step
+		enters := "<step>"
+		if st, err := ReadStatus(x); err == nil && st.Next != nil {
+			enters = st.Next.ID
+		}
+		return cli.Refuse("se change takes add, suspects, gates or drop", "se change add "+strconv.Quote(args[0])+" --enters "+enters)
+	}
 	return cli.Refuse("se change takes add, suspects, gates or drop", use)
 }
 

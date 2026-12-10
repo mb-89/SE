@@ -26,7 +26,7 @@ func TestHelp(t *testing.T) {
 		{[]string{"push", "--help"}, "usage: se push\npush the work to the dev branch (se push dev) or to the release branch (se push release)\n"},
 		{[]string{"help", "push"}, "usage: se push\npush the work to the dev branch (se push dev) or to the release branch (se push release)\n"},
 		{[]string{"check", "-h"}, "usage: se check <path> | --changed | --all\ncheck files\n"},
-		{[]string{"config", "show", "--help"}, "usage: se config show | set <key> <value> [--project --reason <why>] | reset <key>\n"},
+		{[]string{"config", "show", "--help"}, "usage: se config show [<key>] | set <key> <value> [--project --reason <why>] | reset <key>\n"},
 		{[]string{"trace", "--help"}, "usage: se trace <id>\ncheck the trace from requirements to tests\n"},
 		{[]string{"6.1", "--help"}, "usage: se 6.1\nstep 6.1 Interfaces: write ch6/contracts.json, then se checkpoint --step 6.1\n"},
 	} {

@@ -1,0 +1,49 @@
+[
+ {
+  "id": "C30.e1b",
+  "source": "C30 error 1",
+  "text": "se trace G1, where G1 is a line in ch6/goals.md and no item has that id -> refused; the remedy names the item's form (front matter id)",
+  "serves": [
+   "C30.e1"
+  ],
+  "claims": [
+   "C30.e1: an unknown id names how an item gets an id: the front matter of a Markdown file"
+  ],
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E6"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git checkout -b work"
+   },
+   {
+    "file": {
+     "path": "ch6/goals.md",
+     "text": "# Goals\n\n- G1: count the words of a file.\n"
+    }
+   },
+   {
+    "commit": "goals"
+   }
+  ],
+  "run": {
+   "cmd": "se trace G1",
+   "by": "agent"
+  },
+  "want": {
+   "exit": 2,
+   "remedy": "id: G1",
+   "stderr_contains": [
+    "front matter"
+   ]
+  },
+  "status": "ready",
+  "wave": 3
+ }
+]

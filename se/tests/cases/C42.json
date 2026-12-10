@@ -1,0 +1,71 @@
+[
+ {
+  "id": "C42.e4b",
+  "source": "C42 error 4",
+  "text": "se checkpoint --step 6.1, where 6.1 is out of date because its input changed but its output still holds -> refused; the remedy names se step done 6.1 --reason",
+  "serves": [
+   "C42.e4"
+  ],
+  "claims": [
+   "C42.e4: a step done before, with nothing to commit, names se step done <id> --reason as the way to mark it done"
+  ],
+  "level": "contract",
+  "reqs": [],
+  "needs": [
+   "E2"
+  ],
+  "kind": "cli",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git checkout -b work"
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "file": {
+      "path": "ch6/goals.md",
+      "text": "# Goals\n\n- G1: count the words of a file.\n"
+     }
+    },
+    {
+     "cmd": "se checkpoint --step kickoff",
+     "by": "agent"
+    },
+    {
+     "file": {
+      "path": "ch6/contracts.json",
+      "text": "{}\n"
+     }
+    },
+    {
+     "cmd": "se checkpoint --step 6.1",
+     "by": "agent"
+    },
+    {
+     "file": {
+      "path": "ch6/goals.md",
+      "text": "# Goals\n\n- G1: count the words of a file, as wc -w.\n"
+     }
+    },
+    {
+     "cmd": "se checkpoint --step kickoff",
+     "by": "agent"
+    },
+    {
+     "cmd": "se checkpoint --step 6.1",
+     "by": "agent"
+    }
+   ]
+  },
+  "want": {
+   "exit": 2,
+   "remedy": "se step done 6.1 --reason"
+  },
+  "status": "ready",
+  "wave": 3
+ }
+]

@@ -46,6 +46,10 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string) cli.Answe
 	if len(waiting) > 0 {
 		from += "; not green: " + strings.Join(waiting, ", ")
 	}
-	return cli.Result(s.Label() + ": run (" + from + "): write " + strings.Join(s.Owns, ", ") +
+	first := ""
+	if cause, fix, ok := state.OnDefault(x.Git); ok { // the checkpoint would be refused there (C02 error 4)
+		first = "first " + fix + " (" + cause + "); "
+	}
+	return cli.Result(s.Label() + ": run (" + from + "): " + first + "write " + strings.Join(s.Owns, ", ") +
 		", then se checkpoint --step " + s.ID)
 }

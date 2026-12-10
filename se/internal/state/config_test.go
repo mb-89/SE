@@ -309,7 +309,7 @@ func TestConfigNamesTheWrongWord(t *testing.T) {
 		cause, remedy string
 	}{
 		{[]string{"show", "--help"}, "unknown option --help for show", "show, with nothing after it"},
-		{[]string{"show", "all"}, "unknown word all after show", "show, with nothing after it"},
+		{[]string{"show", "all"}, "no setting all; closest: rule.doc-003.on or rule.tst-002.level", "se config show rule.doc-003.on or se config show rule.tst-002.level"},
 		{[]string{"list"}, "unknown verb list", "show, set <key> <value> or reset <key>"},
 		{nil, "no verb", "show, set <key> <value> or reset <key>"},
 	} {

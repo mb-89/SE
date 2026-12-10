@@ -44,12 +44,13 @@
    "uses": [
     "Each element writes files only in the paths it owns (6.2) and leaves them uncommitted.",
     "se checkpoint --step 6.1  ->  \"committed 4f2a1c: step 6.1 (3 files)\"",
-    "An element-owned file outside every step (AGENTS.md, `.se/corrections.toml`, `docs/decisions/`) is committed with the checkpoint of the step in which it changed (C07) (CR-7)",
-    "se checkpoint --step 6.1  ->  the commit carries `SE-Inputs: <hash>` of the step's inputs (C42) (CR-8)"
+    "An element-owned file outside every step (AGENTS.md, `.se/corrections.toml`, `docs/decisions/`, the change records `docs/changes/` of `se change add`) is committed with the checkpoint of the step in which it changed (C07) (CR-7)",
+    "se checkpoint --step 6.1  ->  the commit carries `SE-Inputs: <hash>` of the step's inputs (C42) (CR-8)",
+    "se <step> on the default branch  ->  the answer names the work branch first: \"first switch to a work branch (git checkout -b <name>) (main is the default branch; ...); write ..., then se checkpoint --step <step>\""
    ],
    "crosses": "Files on the work branch, and commits. A commit names its paths: the changed files in the step's owned paths; the local files of C41 are never committed (CR-5). E2 makes the checkpoint commits; E8 makes the merge commits of a push to dev or to release, and the tags (C18, C32).",
    "errors": [
-    "Nothing changed -> refused: \"step 6.1 has no output; nothing committed\"; remedy: \"write the output of step 6.1 (<its owned paths>) first\" (CR-13)",
+    "Nothing changed -> refused: \"step 6.1 has no output; nothing committed\"; remedy: \"write the output of step 6.1 (<its owned paths>) first\" (CR-13). For a step done before whose input changed while its output still holds, the remedy also names `se step done <id> --reason \"<why>\"`",
     "Foreign project -> refused: \"foreign project: SE does not commit here\"; remedy: \"se new makes it an SE project\" (CR-13)",
     "A file outside the step's owned paths -> refused, with the path and its owner: \"ch6/chapter6.md is owned by step 6.3, not 6.1\"; remedy: \"se checkpoint --step 6.3 commits it\"; nothing is committed (CR-13)",
     "A checkpoint or a project setting on the default branch -> committed, with a warning: \"main is the dev branch; work on a work branch and push with se push dev\". The first commit of a new project (`se new`, a repository with no commits) gives no warning"
@@ -584,7 +585,7 @@
    ],
    "crosses": "Questions, answers, corrections; the list of guidance in use with why and source.",
    "errors": [
-    "No step open -> \"no step open; explain works once a step starts\" (CR-13)"
+    "No step open -> the guidance of the step SE names as next (`se <step>` opens nothing): \"loaded for this step: nothing for kickoff; follow the answer of se kickoff\" where that step has no notes; with no next step: \"no step open; explain works once a step starts\" (CR-13)"
    ]
   },
   "C28": {
@@ -657,7 +658,8 @@
    ],
    "crosses": "A trace from a requirement to design, code and tests. Trace data (CR-13): a Markdown item names itself and what it traces to in front matter: `id`, `kind` (story, requirement, function, element, interface, budget, decision, test or note), `traces` (the ids it serves); a decision also names its gate (`gate: G5`); a code file or test names what it implements in a comment line `traces: <id>, ...`. The step of an item is the step whose owned paths hold its file (C42). An item, code file or test that traces to nothing is the warning trc-001 (F31).",
    "errors": [
-    "A requirement with no design -> listed as a gap"
+    "A requirement with no design -> listed as a gap",
+    "An unknown id with no item close to it -> refused: \"no item G1: an item is a Markdown file whose front matter names its id\"; the remedy gives the front matter (id, kind, traces)"
    ],
    "standard": "contextgit frontmatter (fallback OpenFastTrace, DEC6)",
    "notes": "Feed forward of story 3.1 (8 Dec): switching a rule moved to C33 (E2)."
@@ -732,7 +734,8 @@
     "In the chat: /se-config set rule.doc-003.on false --project --reason \"half-built\"  ->  \"set for the project; committed; logged\"",
     "In the chat: /se-config show  ->  each setting that differs from its default, with its scope (F36)",
     "Session start  ->  \"project settings changed: rule.doc-003.on = false (since 3 Dec, by the person: reason ...)\"",
-    "The answer to a `/se-config` command, and a warning that comes with it (C02 error 4), go on stdout: the text the harness shows the person (CR-13 #509)"
+    "The answer to a `/se-config` command, and a warning that comes with it (C02 error 4), go on stdout: the text the harness shows the person (CR-13 #509)",
+    "se config show <key>  ->  \"<key> = <value> (<scope>)\": the value in force and where it comes from"
    ],
    "crosses": "The person's typed command (set, show or reset; a key, a value; the project when named) and the report of what is set. The prompt-hook adapter (E2) applies a change only from a typed-command event: Claude Code UserPromptExpansion with command `se-config` (fires only when a person types the command), Copilot userPromptSubmitted with a prompt that starts `/se-config` (A13). It parses the arguments; it never runs the line as shell. UserPromptSubmit is not used: it also fires on turns the harness starts itself. The command file sets `disable-model-invocation: true`. This keeps it out of the agent's skill list, but when the person names the command in a message the agent can still start it through the Skill tool (wave 0, Claude Code 2.1.339). Such a start sends no typed-command event, so it changes nothing. The command text itself never changes a setting.",
    "errors": [
@@ -763,7 +766,8 @@
    "crosses": "The idea and the step it enters (a step id of the process model, C42); the suspects per step from the traces (C30), the chapters the traces do not reach, and the gates it crosses with the review each needs. A function, an option choice and an allocation are decisions (chapters 4 and 5), so a gate whose decision the change touches gets a delta review; tools only is for a change that touches none (F37).",
    "errors": [
     "The traces do not reach a chapter -> named; the person decides (F37)",
-    "The change overturns a gate decision -> \"gate 5 decision DEC3 changes: full review of gate 5\""
+    "The change overturns a gate decision -> \"gate 5 decision DEC3 changes: full review of gate 5\"",
+    "se change \"<idea>\" (no verb) -> refused; the remedy is the add command with the idea and the next step: se change add \"<idea>\" --enters <next step>"
    ],
    "notes": "Feed forward of story 3.2 (8 Dec). Change requests are files in `docs/changes/`, committed (E2)."
   },
@@ -981,7 +985,7 @@
    "crosses": "One file, `process/model.toml` (process/1): each step with its id, name, inputs (step ids), owned paths, gate flag, repeatable flag, and earlier ids it was renamed from. A step is done when a checkpoint commit with its `SE-Step:` trailer exists and its owned paths existed in that commit (C16).",
    "errors": [
     "A trailer names a step the model does not know -> mapped through `renamed_from`; else a warning finding, and the commit is not counted",
-    "A later step is done while an input is not -> `se state` says \"5.3 done before its input 5.2\"; next is the earliest out-of-date step",
+    "A later step is done while an input is not -> `se state` says \"5.3 done before its input 5.2; if its output still holds: se step done 5.3 --reason \\\"<why>\\\"\"; next is the earliest out-of-date step",
     "A done step whose owned paths changed after its checkpoint -> open again (rework)",
     "A squash or rebase removed trailers -> state from the trailers that remain; the person can mark a step with `se step done <id> --reason`, which writes an empty checkpoint"
    ],
