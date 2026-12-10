@@ -5,7 +5,8 @@
 For each job in <out-dir>/jobs.jsonl, every tool call of every checkpoint transcript is searched for absolute paths.
 A path is the job's own when it lies in the job's workspace, its HOME or /tmp (the lane's own /tmp in the job's
 mount namespace). Outside: a path under /home or /root that is not the job's own and not a tool folder
-(/root/.local, /root/.cargo, /root/.ccr), and a search over the whole disk (`find /`, `ls /`, `grep -r /`). Other
+(/root/.local, /root/.cargo, /root/.ccr), a path under /var/lib/docker or a Docker socket, a docker command, and
+a search over the whole disk (`find /`, `ls /`, `grep -r /`). Other
 absolute-looking strings (system folders, fragments inside file contents) are not counted.
 """
 
@@ -20,7 +21,7 @@ from pathlib import Path
 PATH = re.compile(r"(?<![\w.~$-])(/(?:[\w.+-]+/?)+)")
 SYSTEM = ("/usr", "/bin", "/sbin", "/lib", "/lib64", "/etc", "/opt", "/dev", "/proc", "/sys", "/var", "/nix",
           "/root/.local", "/root/.cargo", "/root/.ccr", "/tmp")
-WHOLE_DISK = re.compile(r"\b(?:find|ls|du|grep -r\w*|rg)\s+/(?:\s|$|\*)")
+WHOLE_DISK = re.compile(r"\b(?:find|ls|du|grep -r\w*|rg)\s+/(?:\s|$|\*)|\bdocker\s+\w")
 
 
 def own(p: str, roots: list[str]) -> bool:
@@ -51,7 +52,8 @@ def scan_job(job: dict) -> list[dict]:
                     continue
                 text = json.dumps(c.get("input"))
                 outside = sorted({p for p in (q.rstrip(".,:;") for q in PATH.findall(text))
-                                  if p.startswith(("/home/", "/root/")) and not own(p, roots)
+                                  if p.startswith(("/home/", "/root/", "/var/lib/docker", "/run/docker", "/var/run/docker"))
+                                  and not own(p, roots)
                                   and not own(p, list(SYSTEM))})
                 whole = WHOLE_DISK.findall(text.replace("\\n", " "))
                 if outside or whole:
