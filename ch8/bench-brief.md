@@ -5,11 +5,13 @@ Read first: [benchmark-proposal.md](benchmark-proposal.md). The person approved 
 ## The arms
 | Arm | Setup |
 |---|---|
-| `bare` | Claude Code, model `claude-sonnet-5-5`, default settings, no CLAUDE.md, no plugins, a scratch home. |
-| `se` | The same, plus SE installed by `RUNME setup install` from commit `7784d2c2a24bb14e7546f91351e6f79bf581726e` of `mb-89/SE` (branch `concept-research`), started with `--agent se`. |
+| `bare` | Claude Code, model `claude-opus-5-5`, default settings, no CLAUDE.md, no plugins, a scratch home. |
+| `se` | The same, plus SE installed by `RUNME setup install` from the tag `iteration-1` of `mb-89/SE` (commit `7784d2c2a24bb14e7546f91351e6f79bf581726e`), started with `--agent se`. |
 
 - SE stays as it is. Do not fix SE. Write each breakage into `findings.md` (section "Output").
 - Same model, effort, harness version, container, tools and budget in both arms.
+- A Sonnet axis comes later. If a run used Sonnet by mistake, keep it in a folder marked `sonnet`.
+- Cost is exact, never estimated: record `total_cost_usd` and the tokens of every model call (arms, person, critic). The hand-in message gives the session's own cost apart.
 - The simulated person: `claude-haiku-5-5`, low effort. Where a benchmark has its own person (ICAE's oracle), use it with this model. Where it has none (SlopCodeBench), use a stub that answers every question with: "Your call. Decide, and note your decision."
 
 ## Rules
@@ -18,14 +20,14 @@ Read first: [benchmark-proposal.md](benchmark-proposal.md). The person approved 
 - Benchmark checkouts live outside the repository (for example `/home/user/bench/`). Read their code before you run it.
 - Docker: start the daemon with `dockerd &` if `/var/run/docker.sock` is missing. Containers that run Claude Code need the model variables (`modelVars` in `se/tests/judged_test.go`), the host network, and the proxy's CA bundle (`/root/.ccr/ca-bundle.crt`, see `/root/.ccr/README.md`).
 - Adapter code is Go, under `se/bench/<benchmark>/`. It is pilot code; the integrator merges common parts later.
-- Budget: stop and message the integrator when the run's `total_cost_usd` (sum over all runs, both arms, the person and the critic) passes $150.
+- Budget: stop and message the integrator when the run's `total_cost_usd` (sum over all runs, both arms, the person and the critic) passes $300.
 - Commit with `git -c core.hooksPath=/dev/null commit`. Push only to your own branch.
 - Simple technical English (ASD-STE100), sentences of at most 25 words.
 
 ## Steps
 1. **Spike.** One task, both arms, end to end. Does SE install in the benchmark's container? Does `--agent se` run headless to the end? Write what broke.
 2. **Pilot.** The subset named in your session prompt, both arms, one run each.
-3. **Hand in.** Push the results, then send the integrator one message: what ran, the headline numbers, what broke, the total cost.
+3. **Hand in.** Push the results on your branch; the integrator moves them to the branch `bench-results`. Then send the integrator one message: what ran, the headline numbers, what broke, the total cost.
 
 ## Output
 One folder per run: `bench/results/<YYYY-MM-DD>-<benchmark>-<stage>/` (stage `spike` or `pilot`), with:
