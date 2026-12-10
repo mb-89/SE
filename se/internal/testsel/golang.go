@@ -13,6 +13,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 	"unicode"
 	"unicode/utf8"
 
@@ -250,8 +251,9 @@ func goReady(todo []goPkg, modules []checks.Module, dirs map[string]string) []go
 
 // goRun runs the tests with `go test -json` in the module folder m and gives the result of each ("<import
 // path>.<test>") and of each package. The suites of the I/O modules (ioSuites) reach git and the network; every
-// other test runs sealed (C9). Work runs (C6) run each test twice, so a flaky test shows (F27). In s.dry nothing
-// runs: each test is "pending".
+// other test runs sealed (C9). Each test runs once. A work run (C6) runs once more each test that took under
+// quickTest, so a flaky test shows (F27: a pass and a fail). A test of quickTest or more runs once and is not
+// checked for flakiness in that run (CR-13 #825). In s.dry nothing runs: each test is "pending".
 func goRun(x sio.IO, s selection, m string, tests []goTest, ioSuites []string) (map[string]string, error) {
 	out := map[string]string{}
 	if s.dry {
@@ -286,19 +288,58 @@ func goRun(x sio.IO, s selection, m string, tests []goTest, ioSuites []string) (
 			}
 		}
 		args := []string{"test", "-json", "-count=1"}
-		if s.work {
-			args[2] = "-count=2"
-		}
 		if s.work || both {
-			args = append(args, "-run", "^("+strings.Join(names, "|")+")$")
+			args = append(args, "-run", runOnly(names))
 		}
 		r, err := part.run("go", inModule(m, append(args, pkgs...)), "")
 		if err != nil {
 			return nil, err
 		}
-		maps.Copy(out, goResults(r.Stdout))
+		stdout := r.Stdout
+		if quick, qpkgs := goQuick(r.Stdout, part.tests); s.work && len(quick) > 0 {
+			args := []string{"test", "-json", "-count=1", "-run", runOnly(quick)}
+			again, err := part.run("go", inModule(m, append(args, qpkgs...)), "")
+			if err != nil {
+				return nil, err
+			}
+			stdout += again.Stdout
+		}
+		maps.Copy(out, goResults(stdout))
 	}
 	return out, nil
+}
+
+// quickTest is the time under which a work run runs a test a second time (CR-13 #825).
+const quickTest = 10 * time.Second
+
+// runOnly is the -run pattern of go test for the tests named.
+func runOnly(names []string) string { return "^(" + strings.Join(names, "|") + ")$" }
+
+// goQuick gives the names of the tests of the `go test -json` output that passed or failed in under quickTest,
+// and their packages, each once, in the order of tests.
+func goQuick(stdout string, tests []goTest) (names, pkgs []string) {
+	quick := map[string]bool{}
+	for _, l := range strings.Split(stdout, "\n") {
+		var e struct {
+			Action, Package, Test string
+			Elapsed               float64
+		}
+		if json.Unmarshal([]byte(l), &e) == nil && (e.Action == "pass" || e.Action == "fail") && e.Test != "" &&
+			!strings.Contains(e.Test, "/") && time.Duration(e.Elapsed*float64(time.Second)) < quickTest {
+			quick[e.Package+"."+e.Test] = true
+		}
+	}
+	for _, t := range tests {
+		if quick[t.pkg+"."+t.name] {
+			if !slices.Contains(names, t.name) {
+				names = append(names, t.name)
+			}
+			if !slices.Contains(pkgs, t.pkg) {
+				pkgs = append(pkgs, t.pkg)
+			}
+		}
+	}
+	return names, pkgs
 }
 
 // goTestNames gives the test functions of a package's test files in the folder dir: `func TestXxx(t *testing.T)`.
