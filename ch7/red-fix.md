@@ -11,7 +11,7 @@ Gate 7 is confirmed under one obligation (the person, 10 Dec): fix the cases tha
 - **Class (b)**, a sound case that met round 1's old behaviour. The proof uses a scratch worktree of today's code (`e4013398`). It removes the behaviour the case claims, with one small edit (the "stub" column). Then the case runs alone: `cd se && go test -count=1 -v -run 'TestCases/<id>$' ./tests/`, with `SE_MODE=real` where the table says so. The case must fail at its want, not at setup. The failure line is the runner's list of failed wants, quoted as it printed them. Without the edit, every case passes.
 
 ## Summary
-57 cases: **1 class (a)** (C6.v, fixed, CR-13 #837), **55 class (b)** (each proven), **1 gone** (F10.vf).
+57 cases: **1 class (a)** (C6.v, fixed, CR-13 #840), **55 class (b)** (each proven), **1 gone** (F10.vf).
 
 ## Suite on the merged state (`e4013398` with this change)
 - `cd se && go test ./...`: ok.
@@ -23,7 +23,7 @@ Gate 7 is confirmed under one obligation (the person, 10 Dec): fix the cases tha
 
 | Case | Cause at gate 7 (mode) | Class | Change, or the stub and the failure line on today's code |
 |---|---|---|---|
-| C6.v | exit 0, stderr "se: warning: 1 test failed: demo/calc.TestEndToEnd; remedy: fix them, then se test"; [stdout_contains "1 suite-only test left for the release suite"] (real) | a | The want "1 passed" also holds for "1 passed, 1 failed". With the stub *suite-only tests are not filtered out during work* (`internal/testsel/golang.go`), today's code passed the case. Fix (CR-13 #837): `stdout_not_contains` "TestEndToEnd", "failed". Now with the stub (`SE_MODE=real`): `stdout_not_contains "TestEndToEnd" stdout_not_contains "failed"` |
+| C6.v | exit 0, stderr "se: warning: 1 test failed: demo/calc.TestEndToEnd; remedy: fix them, then se test"; [stdout_contains "1 suite-only test left for the release suite"] (real) | a | The want "1 passed" also holds for "1 passed, 1 failed". With the stub *suite-only tests are not filtered out during work* (`internal/testsel/golang.go`), today's code passed the case. Fix (CR-13 #840): `stdout_not_contains` "TestEndToEnd", "failed". Now with the stub (`SE_MODE=real`): `stdout_not_contains "TestEndToEnd" stdout_not_contains "failed"` |
 | C9.v | exit 0; [no file: .se/findings.json stdout_contains "2 passed"] (real) | b | *tests outside the I/O suites run unsealed* (`internal/testsel/golang.go`) , `SE_MODE=real`: `no file: .se/findings.json stdout_contains "2 passed"` |
 | F6.vb | [stdout_contains "green: a"] (memory) | b | *the session start leaves out the state lines* (`internal/state/config.go`): `stdout_contains "green: a" stdout_contains "next: b"` |
 | F6.vc | [stdout_contains "green: a"] (memory) | b | *the session start leaves out the state lines* (`internal/state/config.go`): `stdout_contains "green: a" stdout_contains "next: b"` |
