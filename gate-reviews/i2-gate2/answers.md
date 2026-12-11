@@ -2,6 +2,8 @@
 
 The review is in `report.md`. This file records the person's answers and where each fix went.
 
+**Verdict (the person): passed.** The listed fixes are in.
+
 ## Blocking finding
 
 - **G2-2, the push guard is a wall and a warning.** A wall. While an error is open, nothing reaches the default
@@ -20,7 +22,17 @@ The review is in `report.md`. This file records the person's answers and where e
 | G2-8 No step asks for concrete examples | Asking for concrete examples is one way to clarify, most useful in requirement elicitation. A step in the story that walks the steps, no new story | Story 3; UC4 |
 | G2-15 An agent can backlog to turn the gate green | Agents may not backlog. A person signs off each gate and sees what was backlogged. Only at the top of the autonomy dial may an agent sign off a gate, and backlog | Story 12; UC16; chapter 1 "Later, and must slot in" |
 
-Not answered yet: G2-6, G2-7, G2-9 to G2-14, G2-16, G2-18.
+| G2-6 Story 9 holds benchmark design | The details belong in the requirements or design chapter; not reinvented, kept in the backlog | Story 9; `backlog.md` "Benchmark design" |
+| G2-7 Story 10 describes the page's look | The look is a chapter 3 interface requirement. The story keeps what you do and see | Story 10; `backlog.md` |
+| G2-10 Lean output has no step | You notice two things: SE's answers are short, and a rework lists what no requirement needs any more | Story 3 step 7; Story 3.2; UC11 |
+| G2-11 Unexplained terms | A glossary, and a day 1 step: you meet a term you do not know, and SE explains it and links the glossary. One name: default branch. "Review notes" for a gate's notes | Methods "Glossary"; Story 3; Stories 7, 9; UC4, UC12 |
+| G2-12 Leftovers | Removed: the chapter pointers in Stories 10 and 12, "Dropped" on the path notes. Kept: day 5 is filled later. Open: Story 3's guess marker | Stories 10, 12; path notes |
+| G2-13 Context export flat | The export lists the context as groups and connections | `tools/export_board.py` |
+| G2-14 DEC10 holds class design | No class design in chapter 2. DEC10 keeps the scope; the class design waits in the backlog | RAID DEC10; `backlog.md` |
+| G2-16 No step shows what the private check removed | Accepted. Items on the private list never appear in public data; showing them would make them public | None |
+| G2-18 Silent updates change defaults | Accepted. An update may change defaults | None |
+
+Not decided yet: G2-9 (use cases that name a path idea or a gate, not a story).
 
 ## Notes for later reviews
 

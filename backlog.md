@@ -62,3 +62,20 @@ Notes: [ch8/git-research.md](ch8/git-research.md), section "Proposal".
 ## Open work
 - SE's code folders (12 plus 3 files) break the rule of 5 ([ch8/chapter8.md](ch8/chapter8.md)).
 - Which repository decides the mode of a call ([ch8/review-cr9.md](ch8/review-cr9.md) finding 2; open point 5 of chapter 8).
+
+## Benchmark design (for the requirements and design chapters)
+From Story 9; chapter 2 keeps only the use (UC13). Details: [ch8/benchmark-proposal.md](ch8/benchmark-proposal.md), history on branch `bench-results`.
+- One mechanism: a benchmark agent in its own session. Started by hand; a release and an overhaul ask for it.
+- A skip check first: what changed since the last run, and at most two runs a week. A change too small to measure is a reason to skip.
+- The same setup every time. A new model starts a new baseline.
+- Trace: F15 and F25 ask instead of run; Q1 and Q2 read from the history; a new requirement for the agent; the trend watches R1.
+- Arms: a plain agent, and SE as it is, started in an SE project. Opus now; a Sonnet axis later.
+- Open benchmarks: SlopCodeBench (changes on the agent's own code; erosion, verbosity) and ICAE-Bench (a vague request, a simulated person, three sizes).
+- SE's reference track: a fixed product, a complete brief, a fixed answer sheet. A build of about 20 minutes, a small change, an architectural change. Measures: time to landed, process share, refusals (false ones marked), hidden tests, regressions, tokens.
+- The bench manager session is the agent's prototype. Loop Tuner: later.
+
+## Templates: class design (for chapter 4 or 5)
+Scope is DEC10. A template is a typed class: a generic base template, and templates that inherit from it. The base has a generic HTML representation. Agents later get a typed representation of their own (for example a tool with a schema), so filling one needs no reasoning and cannot break its types.
+
+## Work item page look (for chapter 3, an interface requirement)
+From Story 10: a progress bar with the state and the review rounds; tabs for design input and output; sections collapsed; a switch per decision, set to its proposal.

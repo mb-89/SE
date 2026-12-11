@@ -41,6 +41,24 @@ def text(d):
 
 
 reviews = [k for k, d in els.items() if d.get('type') == 'container' and 'review' in (d.get('text') or '').lower()]
+contexts = [k for k, d in els.items() if d.get('type') == 'container' and (d.get('text') or '') == 'Context diagram']
+
+
+def context(k):
+    # the context as lines: who connects to whom, through what (the board draws these as arrows)
+    def name(i):
+        return (els[i].get('text') or i).replace('**', '').replace('\n', ' ')
+    groups = [g for g, d in els.items() if d.get('type') == 'container' and g != k and inside(d, k)]
+    lines = ['Context diagram']
+    for g in groups:
+        kids = [name(i) for i, d in els.items() if d.get('type') == 'shape' and inside(d, g)]
+        lines.append(f"- {name(g)}: {'; '.join(kids)}")
+    for i, d in els.items():
+        if d.get('type') == 'arrow' and d.get('from') in els and d.get('to') in els \
+                and inside(els[d['from']], k) and inside(els[d['to']], k):
+            sign = '⇄' if d.get('head') == 'both' else '→'
+            lines.append(f"- {name(d['from'])} {sign} {name(d['to'])}: {d.get('label', '')}")
+    return '\n'.join(lines)
 
 
 def section(title, cont=None, page=None):
@@ -53,9 +71,14 @@ def section(title, cont=None, page=None):
                 continue
         elif d.get('page') is not None or not inside(d, cont) or any(inside(d, r) for r in reviews):
             continue
+        elif any(inside(d, c) for c in contexts):
+            continue
         t = text(d)
         if t:
             items.append((d.get('y', 0), d.get('x', 0), t))
+    for c in contexts:
+        if cont is not None and c != cont and inside(els[c], cont):
+            items.append((els[c]['y'], els[c]['x'], context(c)))
     items.sort()
     return f'# {title}\n\n' + '\n\n'.join(t for *_, t in items) + '\n'
 
