@@ -16,10 +16,7 @@ Notes: [ch8/bridges.md](ch8/bridges.md). Diagrams: [ch8/bridges.html](ch8/bridge
 - `harness::`: Claude Code and Copilot session records come in through one bridge per harness (E9).
 
 ## Overhaul: patterns to check
-The overhaul (F25) gets a list of patterns and ideas. For each one, it asks: does it make sense to apply it somewhere in SE or in the project? The list grows with each overhaul.
-- Do in memory what can be done in memory, not on disk.
-- Use each hard dependency to the full. List every tool it gives us, look at what the rest of the world does with those tools, and do the same where it fits. Git first: [ch8/git-research.md](ch8/git-research.md).
-- An outside system with versions that people comment on or approve can be a Git remote ([ch8/bridges.md](ch8/bridges.md)).
+The overhaul (F25) checks the [pattern catalog](patterns.md).
 
 ## Git as a tool
 Notes: [ch8/git-research.md](ch8/git-research.md), section "Proposal".
