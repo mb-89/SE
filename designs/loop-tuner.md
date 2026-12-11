@@ -1,6 +1,6 @@
-# Loop Tuner: design (draft for the person, 11 Dec 2026)
+# Loop Tuner: design (draft for the person, 11 Dec 2026; gate 1 notes added the same day)
 
-Part 3 of `ch8/benchmark-proposal.md` (branch `concept-research`), changed by what stage 2 taught us (`LESSONS.md`). Nothing is built or run yet. Spike after the weekly limit resets (Sunday 13 Dec, 00:00 UTC), and only when the person says go.
+Part 3 of `ch8/benchmark-proposal.md` (branch `concept-research`), changed by what stage 2 taught us (`LESSONS.md`) and by the gate 1 review of iteration 2 (`gate-reviews/i2-gate1/answers.md` on `concept-research`). Nothing is built or run yet. Spike after the weekly limit resets (Sunday 13 Dec, 00:00 UTC), and only when the person says go.
 
 ## 1. What it must test
 
@@ -40,37 +40,81 @@ A replay can only send fixed text; it cannot answer an arm's questions. So a mod
 - Same prompt for both arms. Nothing tells either arm to ask; the person is reachable through one tool in both arms.
 - Done marker and budget per step as in SlopCodeBench stage 2. Adapter 2 (waits for background tasks).
 
-## 5. Measures (product only, never SE's documents)
+## 5. Measures: cost against quality, never cost alone
 
-1. **Hidden checks pass**, per step: the complaints, as black-box checks of the running product (browser or CLI, as the product needs). Written once, before any run, from the messages alone.
-2. **New regressions per step**: checks that passed before and fail now. Carried misses are counted apart.
-3. **Questions and person words**, per step and arm.
-4. **Facts found**: for each fact in the gated messages, whether the arm asked for it or handled it.
-5. **Cost**: tokens and minutes, with SE's own steps apart (from the transcript; see `LESSONS.md` L11).
-6. **Code quality on program files only**; the agent's own tests counted apart, as part of cost (`LESSONS.md` L9).
+The headline is **cost against quality over the build and all changes** (gate 1, F1). Measures, product only, never SE's documents:
+
+1. **Errors left**, per step and at the end: hidden checks that fail. The checks are the person's later complaints, as black-box checks of the running product (browser or CLI, as the product needs). Written once, before any run, from the messages alone.
+2. **Correction rounds**: one round is one time the person sends delivered work back (gate 1, F5). The simulated person reviews each delivery against its gated messages and sends it back when it would have; the round count is a quality measure, not effort.
+3. **The person's effort**, apart from correction rounds: questions answered and words written in those answers.
+4. **New regressions per step**: checks that passed before and fail now. Carried misses are counted apart.
+5. **Facts found**: for each fact in the gated messages, whether the arm asked for it or handled it.
+6. **Cost**: tokens and minutes per arm, with SE's own steps apart (from the transcript; `LESSONS.md` L11). Also points of the weekly limit (L14).
+7. **Code quality on program files only**; the agent's own tests counted as cost (L9).
+
+Quality = errors left plus correction rounds (fewer is better).
+
+**Decision rule, the person's first guess** (gate 1, notes for chapter 3; to be set by a few iterations):
+
+| Result of se against bare | Verdict |
+|---|---|
+| Same quality, se at least 25% cheaper | SE wins |
+| Half the errors, up to about 5× the cost | SE wins |
+| About 20× the cost, quality not substantially better | SE fails |
+| Anything between | No verdict; report the numbers |
 
 ## 6. Arms and size
 
-- **bare** and **se** (SE at the commit that the person names). One product.
-- Spike: steps 0 and 1, one run per arm, to check the person model, the gate and the checks. Estimate: about $15 to $30 of list price.
+Three arms, same person model, same prompt, same tools:
+
+| Arm | What it is |
+|---|---|
+| **bare** | Plain agent, no guidance. |
+| **ask** | Plain agent plus one line: "Ask the person for exact examples of input and expected output." The reviewer's steelman (gate 1): it tests whether L3's one behaviour gives SE's gain at almost no cost. |
+| **se** | SE at the commit that the person names. |
+
+- If **ask** matches **se** on quality, SE's process adds nothing beyond that line.
+- One product.
+- Spike: steps 0 and 1, one run per arm (three arms), to check the person model, the gate and the checks. Estimate: about $15 to $30 of list price.
 - Run: all steps, 3 runs per arm. Estimate after the spike. Stage 2 used about 45 to 50 points of the weekly limit; this should be much less, but the spike decides.
 
-## 7. Risks
+## 7. Prior art: ColBench and MINT (gate 1, F9)
+
+Both hide facts behind a simulated person. Searched 11 Dec 2026; details to verify by reading the code before use.
+
+| | [ColBench](https://arxiv.org/abs/2503.15478) | [MINT](https://arxiv.org/abs/2309.10691) |
+|---|---|---|
+| Date | March 2025 (Zhou et al., Meta FAIR and UC Berkeley; with the SWEET-RL method) | September 2023, ICLR 2024 (Wang et al.) |
+| Task | Backend programming (Python functions) and frontend design, with a human collaborator over several turns | 586 reasoning and coding problems, chosen to need several turns |
+| Simulated person | An LLM that holds the reference artifact and answers the agent's questions | GPT-4 gives natural-language feedback; the authors report it as helpful as human feedback |
+| Scoring | Against the reference artifact (hidden tests for backend) | Success rate per number of turns; gain per turn of tool use and of feedback |
+| Code | [facebookresearch/sweet_rl](https://github.com/facebookresearch/sweet_rl); data on Hugging Face | [xingyaoww.github.io/mint-bench](https://xingyaoww.github.io/mint-bench) |
+| Changes on the agent's own code | No: one artifact per task | No |
+| Fresh agent per change | No | No |
+| Raw words with later ideas | No: the facts are fixed from the start | No |
+
+**Weighing.** Neither tests what Loop Tuner must test (section 1): chained changes, a fresh agent each time, and ideas that come later. Both are single artifacts with short turns, like ICAE-Bench. So: build Loop Tuner, and take three things from them:
+
+1. **From ColBench:** the person-simulator pattern (it holds a reference and answers only what is asked) and a turn cap. ColBench's backend set is also a cheap test bed for the **ask** arm and for `se next`, before Loop Tuner: small tasks with hidden facts and hidden tests. To check: licence, task count, and whether Claude Code can be the agent.
+2. **From MINT:** report quality per round of person interaction, not only the final score; and validate the simulated person against a human once, as MINT did for its feedback (our section 3 already plans this).
+3. **From both:** published numbers to compare our person model's kindness with (simulated people are too kind; proposal section 2).
+
+## 8. Risks
 
 - `mb-89/ctrl` is public, so a model may have read it. We report it.
 - One product: one product's luck. Results say "on this product".
 - The hidden checks are ours, not a third party's. They are written before any run and are not changed after.
 - The persona can leak later ideas if the gate fails. The spike tests the gate with questions about later facts.
 
-## 8. What SE must have before the run
+## 9. What SE must have before the run
 
 If SE still runs only kickoff and 6.1 to 6.3, this benchmark would test those four steps again (`LESSONS.md` L5). Before the full run:
 
 - The installed process model has the steps that the person counts on (stories or requirements, trace, verification), or the person decides to test the four design steps on purpose.
 - A change enters SE as a change and marks only the affected steps out of date (`LESSONS.md` L7).
-- The "what's next" guidance of section 9 is in place.
+- The "what's next" guidance of section 10 is in place.
 
-## 9. Proposal: guide by "what's next", enforce little
+## 10. Proposal: guide by "what's next", enforce little
 
 The person's direction: less enforcement than earlier SE versions. The agent does not need to know the whole process. It asks SE what to do next, all the time, and SE answers right.
 
