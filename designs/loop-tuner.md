@@ -54,14 +54,17 @@ The headline is **cost against quality over the build and all changes** (gate 1,
 
 Quality = errors left plus correction rounds (fewer is better).
 
-**Decision rule, the person's first guess** (gate 1, notes for chapter 3; to be set by a few iterations):
+**Reading the result: three zones, not pass marks** (gate 1; the person's correction). Quality, style and vision are hard to measure, so the result is read as a zone, not scored against exact limits.
 
-| Result of se against bare | Verdict |
+| Zone | What it looks like |
 |---|---|
-| Same quality, se at least 25% cheaper | SE wins |
-| Half the errors, up to about 5× the cost | SE wins |
-| About 20× the cost, quality not substantially better | SE fails |
-| Anything between | No verdict; report the numbers |
+| **Clear failure** | Far more cost, and no clear gain in quality. |
+| **Clear win** | The same quality at clearly lower cost, or much better quality at a cost in proportion to the gain. |
+| **The middle** | Neither is clear. |
+
+- SE is expected to start in the middle. A result there is the expected first outcome, not a failure. Iterations should move SE toward the win.
+- Rough markers of scale only, not limits: "clearly lower cost" is of the order of 25% cheaper; "much better quality at a cost in proportion" is of the order of half the errors for about 5× the cost; "far more cost" is of the order of 20×. They show what size of difference the zones mean.
+- The report states the zone and the numbers behind it, with the run noise.
 
 ## 6. Arms and size
 
