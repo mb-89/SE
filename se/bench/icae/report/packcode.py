@@ -3,7 +3,7 @@
 import json, os, sys, tarfile, io, re
 R = '/home/user/bench/ICAE-EVAL/results'
 SKIP_DIRS = {'node_modules', '__pycache__', '.venv', 'venv', 'env', 'vendor', 'site-packages', 'dist', 'build', 'target',
-             '.mypy_cache', '.pytest_cache', '.cache', 'wheels', 'wheelhouse', '.tox', '.eggs', 'stdout', '.git', 'pkg', 'bin', 'obj', '.gocache', 'gocache', '.gomodcache', 'gomodcache', 'go-build', '.build', '.bin', '.gopath', 'gopath', 'go-mod-cache', '.go'}
+             '.mypy_cache', '.pytest_cache', '.cache', 'wheels', 'wheelhouse', '.tox', '.eggs', 'stdout', '.git', 'pkg', 'bin', 'obj', '.gocache', 'gocache', '.gomodcache', 'gomodcache', 'go-build', '.build', '.bin', '.gopath', 'gopath', 'go-mod-cache', '.go', '.deps', '_vendor', 'third_party'}
 SKIP_EXT = re.compile(r'\.(whl|tar|gz|tgz|zip|xz|bz2|so|a|o|pyc|pyo|exe|dll|jar|class|bin|egg)$', re.I)
 START = {'start.md'}
 MAXF = 512 * 1024
