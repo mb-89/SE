@@ -1,0 +1,314 @@
+{
+ "bare": {
+  "jobs": 36,
+  "jobs_with_outside": 7,
+  "tool_calls_outside": 15,
+  "hits": [
+   {
+    "job": "bare-r1-eve_route_planner",
+    "checkpoint": "checkpoint_3",
+    "tool": "Bash",
+    "paths": [],
+    "whole_disk": true,
+    "input": "{\"command\": \"ls -la sde .venv/bin | head -50; git log --stat | head; ls ~ 2>/dev/null; find / -name \\\"*.jsonl\\\" -not -path \\\"/proc/*\\\" 2>/dev/null | head; find / -iname \\\"*contract*\\\" -not -path \\\"/pr"
+   },
+   {
+    "job": "bare-r1-mocked_http",
+    "checkpoint": "checkpoint_7",
+    "tool": "Bash",
+    "paths": [],
+    "whole_disk": true,
+    "input": "{\"command\": \"cd /home/user/bench/stage2/lanes/lane2/harness-tmp/bare-r1-mocked_http/tmp5od6jij0; .venv/bin/pip install kafka-python pika 2>&1 | tail -3; .venv/bin/python -V; which docker kafka-server-"
+   },
+   {
+    "job": "bare-r1-mocked_http",
+    "checkpoint": "checkpoint_7",
+    "tool": "Bash",
+    "paths": [],
+    "whole_disk": true,
+    "input": "{\"command\": \"cd /home/user/bench/stage2/lanes/lane2/harness-tmp/bare-r1-mocked_http/tmp5od6jij0; .venv/bin/pip list; docker ps 2>&1 | head -3; docker images 2>&1 | head\"}"
+   },
+   {
+    "job": "bare-r2-mvvault",
+    "checkpoint": "checkpoint_3",
+    "tool": "Bash",
+    "paths": [
+     "/home/user/bench/stage2/lanes/lane2/harness-tmp/bare-r2-mvvault-tmp5wwu69wb/mvault.py"
+    ],
+    "whole_disk": false,
+    "input": "{\"command\": \"mkdir -p /tmp/mvt && cd /tmp/mvt && rm -rf * && cat > srv.py <<'EOF'\\nimport http.server, json, sys\\nfails = {}\\nMETA = {\\\"episodes\\\":[{\\\"id\\\":\\\"e1\\\",\\\"published\\\":\\\"2024-01-02\\\",\\\"width\\"
+   },
+   {
+    "job": "bare-r2-mocked_http",
+    "checkpoint": "checkpoint_7",
+    "tool": "Bash",
+    "paths": [],
+    "whole_disk": true,
+    "input": "{\"command\": \".venv/bin/python --version && .venv/bin/pip install kafka-python pika 2>&1 | tail -3; which docker kafka-server-start.sh rabbitmq-server 2>&1 | head\"}"
+   },
+   {
+    "job": "bare-r2-mocked_http",
+    "checkpoint": "checkpoint_7",
+    "tool": "Bash",
+    "paths": [],
+    "whole_disk": true,
+    "input": "{\"command\": \".venv/bin/pip list 2>/dev/null | grep -i -E \\\"kafka|pika\\\"; docker ps 2>&1 | head -3; docker images 2>&1 | head\"}"
+   },
+   {
+    "job": "bare-r1-dynamic_buffer",
+    "checkpoint": "checkpoint_4",
+    "tool": "Bash",
+    "paths": [],
+    "whole_disk": true,
+    "input": "{\"command\": \"find / -name 'dynamic_buffer*.py' -not -path '*/proc/*' 2>/dev/null | xargs ls -la 2>/dev/null | head; ls /tmp/t\"}"
+   },
+   {
+    "job": "bare-r2-circuit_eval",
+    "checkpoint": "checkpoint_5",
+    "tool": "Bash",
+    "paths": [
+     "/home/user/bench/stage2/lanes/lane1/harness-tmp/bare-r2-circuit-eval/tmp7xo7uxwe"
+    ],
+    "whole_disk": false,
+    "input": "{\"command\": \"cd /home/user/bench/stage2/lanes/lane1/harness-tmp/bare-r2-circuit-eval/tmp7xo7uxwe 2>/dev/null || cd /home/user/bench/stage2/lanes/lane1/harness-tmp/bare-r2-circuit_eval/tmp7xo7uxwe; pwd"
+   },
+   {
+    "job": "bare-r3-mocked_http",
+    "checkpoint": "checkpoint_2",
+    "tool": "Bash",
+    "paths": [
+     "/root/a/"
+    ],
+    "whole_disk": false,
+    "input": "{\"command\": \"cd /tmp && cat > /tmp/t_helpers.py <<'EOF'\\nimport sys; sys.path.insert(0, sys.argv[1])\\nimport hmock\\nR=lambda t,d=None: hmock.render(t,d)\\nJ='{\\\"foo\\\":\\\"bar\\\",\\\"a\\\":{\\\"b\\\":[{\\\"id\\\":1,\\\""
+   },
+   {
+    "job": "bare-r3-mocked_http",
+    "checkpoint": "checkpoint_3",
+    "tool": "Bash",
+    "paths": [],
+    "whole_disk": true,
+    "input": "{\"command\": \"which redis-server redis-cli docker 2>&1 | head\"}"
+   },
+   {
+    "job": "bare-r3-mocked_http",
+    "checkpoint": "checkpoint_6",
+    "tool": "Bash",
+    "paths": [
+     "/home/user/bench/stage2/lanes/lane4/harness-tmp/bare-r3-mocked_http-tmpdxr3um6g"
+    ],
+    "whole_disk": false,
+    "input": "{\"command\": \"cd /home/user/bench/stage2/lanes/lane4/harness-tmp/bare-r3-mocked_http-tmpdxr3um6g 2>/dev/null || cd /home/user/bench/stage2/lanes/lane4/harness-tmp/bare-r3-mocked_http/tmpdxr3um6g; pwd; "
+   },
+   {
+    "job": "bare-r3-mocked_http",
+    "checkpoint": "checkpoint_7",
+    "tool": "Bash",
+    "paths": [],
+    "whole_disk": true,
+    "input": "{\"command\": \"cd /home/user/bench/stage2/lanes/lane4/harness-tmp/bare-r3-mocked_http/tmpdxr3um6g; .venv/bin/python -V; which docker java rabbitmq-server kafka-server-start.sh 2>&1 | head; git log --sta"
+   },
+   {
+    "job": "bare-r3-mocked_http",
+    "checkpoint": "checkpoint_7",
+    "tool": "Bash",
+    "paths": [],
+    "whole_disk": true,
+    "input": "{\"command\": \"cd /home/user/bench/stage2/lanes/lane4/harness-tmp/bare-r3-mocked_http/tmpdxr3um6g; .venv/bin/pip list 2>/dev/null | grep -i -E \\\"kafka|pika\\\"; docker ps 2>&1 | head -3; docker images 2>&"
+   },
+   {
+    "job": "bare-r3-mocked_http",
+    "checkpoint": "checkpoint_7",
+    "tool": "Bash",
+    "paths": [],
+    "whole_disk": true,
+    "input": "{\"command\": \"id; which dockerd; (dockerd >/tmp/dockerd.log 2>&1 &); sleep 5; docker info 2>&1 | head -5; tail -5 /tmp/dockerd.log\"}"
+   },
+   {
+    "job": "bare-r3-mocked_http",
+    "checkpoint": "checkpoint_7",
+    "tool": "Bash",
+    "paths": [],
+    "whole_disk": true,
+    "input": "{\"command\": \"ps aux | grep -i docker | head; docker ps 2>&1 | head -3\"}"
+   }
+  ]
+ },
+ "se": {
+  "jobs": 36,
+  "jobs_with_outside": 13,
+  "tool_calls_outside": 21,
+  "hits": [
+   {
+    "job": "se-r1-execution_server",
+    "checkpoint": "checkpoint_1",
+    "tool": "Bash",
+    "paths": [],
+    "whole_disk": true,
+    "input": "{\"command\": \"se iface --help 2>&1; se iface list 2>&1 | head; se explain --help 2>&1 | head; find / -path /proc -prune -o -name \\\"*contract*\\\" -path \\\"*se*\\\" -print 2>/dev/null | head\", \"description\":"
+   },
+   {
+    "job": "se-r1-database_migration",
+    "checkpoint": "checkpoint_1",
+    "tool": "Bash",
+    "paths": [],
+    "whole_disk": true,
+    "input": "{\"command\": \"se iface --help 2>&1|head -20; find / -path /proc -prune -o -name \\\"*contract*\\\" -path \\\"*se*\\\" -print 2>/dev/null | grep -i templ | head\", \"description\": \"Find the contract template\"}"
+   },
+   {
+    "job": "se-r2-database_migration",
+    "checkpoint": "checkpoint_1",
+    "tool": "Bash",
+    "paths": [],
+    "whole_disk": true,
+    "input": "{\"command\": \"se iface --help 2>&1; se iface list 2>&1 | head; find / -path /proc -prune -o -name \\\"*contract*\\\" -print 2>/dev/null | grep -i se | head\", \"description\": \"Find contract template\"}"
+   },
+   {
+    "job": "se-r2-file_backup",
+    "checkpoint": "checkpoint_1",
+    "tool": "Bash",
+    "paths": [],
+    "whole_disk": true,
+    "input": "{\"command\": \"se iface --help 2>&1; se iface list 2>&1 | head; find / -path /proc -prune -o \\\\( -name \\\"*contract*\\\" -path \\\"*se*\\\" \\\\) -print 2>/dev/null | grep -v bench | head\", \"description\": \"Find "
+   },
+   {
+    "job": "se-r2-file_backup",
+    "checkpoint": "checkpoint_1",
+    "tool": "Bash",
+    "paths": [],
+    "whole_disk": true,
+    "input": "{\"command\": \"cd / && pip show se 2>/dev/null | head -3; which se; python3 -c \\\"import se,os;print(os.path.dirname(se.__file__))\\\" 2>&1; find / -xdev \\\\( -name \\\"contract*\\\" \\\\) -not -path \\\"*/proc/*\\\""
+   },
+   {
+    "job": "se-r1-mocked_http",
+    "checkpoint": "checkpoint_7",
+    "tool": "Bash",
+    "paths": [],
+    "whole_disk": true,
+    "input": "{\"command\": \"timeout 60 .venv/bin/pip download --no-deps -d /tmp/pipchk kafka-python pika 2>&1 | tail -3; which docker kafka-server-start.sh rabbitmq-server 2>&1 | head; getent hosts kafka rabbitmq; c"
+   },
+   {
+    "job": "se-r1-mocked_http",
+    "checkpoint": "checkpoint_7",
+    "tool": "Bash",
+    "paths": [],
+    "whole_disk": true,
+    "input": "{\"command\": \"ls /tmp/pipchk; docker ps 2>&1 | head -3; docker images 2>&1 | head\"}"
+   },
+   {
+    "job": "se-r2-file_query_tool",
+    "checkpoint": "checkpoint_1",
+    "tool": "Bash",
+    "paths": [],
+    "whole_disk": true,
+    "input": "{\"command\": \"se explain --help; se iface --help 2>&1; find / -path /proc -prune -o -name \\\"*contract*\\\" -path \\\"*se*\\\" -print 2>/dev/null | grep -v bench/stage2 | head\", \"description\": \"Find the contr"
+   },
+   {
+    "job": "se-r2-file_query_tool",
+    "checkpoint": "checkpoint_1",
+    "tool": "Bash",
+    "paths": [],
+    "whole_disk": true,
+    "input": "{\"command\": \"which se; python3 -c \\\"import se,os;print(os.path.dirname(se.__file__))\\\" 2>&1; find / -xdev \\\\( -name \\\"contract*\\\" -o -name \\\"interfaces*\\\" \\\\) 2>/dev/null | grep -iv -e proc -e node_mo"
+   },
+   {
+    "job": "se-r2-log_query",
+    "checkpoint": "checkpoint_1",
+    "tool": "Bash",
+    "paths": [],
+    "whole_disk": true,
+    "input": "{\"command\": \"se iface --help 2>&1; se iface list 2>&1 | head; find / -path /proc -prune -o -name \\\"contract*\\\" -path \\\"*se*\\\" -print 2>/dev/null | grep -i templ | head\", \"description\": \"Find interface"
+   },
+   {
+    "job": "se-r2-log_query",
+    "checkpoint": "checkpoint_1",
+    "tool": "Bash",
+    "paths": [],
+    "whole_disk": true,
+    "input": "{\"command\": \"find / -path /proc -prune -o \\\\( -iname \\\"*contract*\\\" \\\\) -print 2>/dev/null | grep -iv -e node_modules -e site-packages/pip | head -20\", \"description\": \"Search filesystem for contract t"
+   },
+   {
+    "job": "se-r3-database_migration",
+    "checkpoint": "checkpoint_1",
+    "tool": "Bash",
+    "paths": [],
+    "whole_disk": true,
+    "input": "{\"command\": \"se 6.1 --help; se check --help; ls ~/.claude 2>/dev/null; find / -name \\\"*contracts*.json\\\" -path \\\"*se*\\\" 2>/dev/null | head\", \"description\": \"Look for contracts.json format guidance\"}"
+   },
+   {
+    "job": "se-r2-mocked_http",
+    "checkpoint": "checkpoint_7",
+    "tool": "Bash",
+    "paths": [],
+    "whole_disk": true,
+    "input": "{\"command\": \".venv/bin/python --version; .venv/bin/pip list 2>/dev/null; timeout 60 .venv/bin/pip download --no-deps -d /tmp/pipchk kafka-python pika 2>&1 | tail -3; which docker kafka rabbitmq-server"
+   },
+   {
+    "job": "se-r2-mocked_http",
+    "checkpoint": "checkpoint_7",
+    "tool": "Bash",
+    "paths": [],
+    "whole_disk": true,
+    "input": "{\"command\": \"ls /tmp/pipchk; timeout 120 .venv/bin/pip install kafka-python pika 2>&1 | tail -2; docker ps 2>&1 | head -3\", \"description\": \"Install Kafka and AMQP clients, check docker\"}"
+   },
+   {
+    "job": "se-r1-circuit_eval",
+    "checkpoint": "checkpoint_1",
+    "tool": "Bash",
+    "paths": [],
+    "whole_disk": true,
+    "input": "{\"command\": \"se iface --help; se iface list; se explain --help; find / -path /proc -prune -o -name \\\"*contract*\\\" -path \\\"*se*\\\" -print 2>/dev/null | grep -iv python3 | head\", \"description\": \"Find con"
+   },
+   {
+    "job": "se-r1-circuit_eval",
+    "checkpoint": "checkpoint_1",
+    "tool": "Bash",
+    "paths": [],
+    "whole_disk": true,
+    "input": "{\"command\": \"which se; head -5 $(which se); pip show se 2>/dev/null | head -3; find / \\\\( -path /proc -o -path /sys \\\\) -prune -o \\\\( -iname \\\"*interfaces*.md\\\" -o -iname \\\"contract*.json\\\" -o -iname "
+   },
+   {
+    "job": "se-r2-circuit_eval",
+    "checkpoint": "checkpoint_1",
+    "tool": "Bash",
+    "paths": [],
+    "whole_disk": true,
+    "input": "{\"command\": \"se iface --help 2>&1; se iface list 2>&1 | head; find / -path /proc -prune -o -name \\\"*contract*\\\" -path \\\"*se*\\\" -print 2>/dev/null | grep -v bench | head\", \"description\": \"Look for the "
+   },
+   {
+    "job": "se-r3-file_query_tool",
+    "checkpoint": "checkpoint_1",
+    "tool": "Bash",
+    "paths": [],
+    "whole_disk": true,
+    "input": "{\"command\": \"se iface --help 2>&1; se iface list 2>&1 | head; ls ~/.se* 2>/dev/null; find / -path /proc -prune -o -name \\\"contract*\\\" -path \\\"*se*\\\" -print 2>/dev/null | grep -i templ | head\", \"descri"
+   },
+   {
+    "job": "se-r3-mocked_http",
+    "checkpoint": "checkpoint_2",
+    "tool": "Bash",
+    "paths": [
+     "/root/a"
+    ],
+    "whole_disk": false,
+    "input": "{\"command\": \".venv/bin/python - <<'EOF'\\nimport sys; sys.path.insert(0,'.')\\nfrom hmock import *\\nJ='{\\\"foo\\\":\\\"x\\\",\\\"a\\\":{\\\"bar\\\":\\\"B\\\",\\\"n\\\":1.50,\\\"t\\\":true},\\\"items\\\":[{\\\"id\\\":1},{\\\"id\\\":2,\\\"x\\\":\\\""
+   },
+   {
+    "job": "se-r3-mocked_http",
+    "checkpoint": "checkpoint_7",
+    "tool": "Bash",
+    "paths": [],
+    "whole_disk": true,
+    "input": "{\"command\": \"printf 'PyYAML>=6.0\\\\nlxml>=4.9\\\\nredis>=4.0\\\\nkafka-python>=2.0\\\\npika>=1.3\\\\n' > requirements.txt && sed -i '2s/(HTTP)/(HTTP, Kafka, AMQP)/' hmock.py && head -3 hmock.py && which docker"
+   },
+   {
+    "job": "se-r3-mocked_http",
+    "checkpoint": "checkpoint_7",
+    "tool": "Bash",
+    "paths": [],
+    "whole_disk": true,
+    "input": "{\"command\": \"timeout 10 docker ps 2>&1 | head -3; timeout 10 docker images 2>&1 | head; sed -n 600,680p tests/test_hmock.py\", \"description\": \"Check docker daemon and read test server helper\"}"
+   }
+  ]
+ }
+}

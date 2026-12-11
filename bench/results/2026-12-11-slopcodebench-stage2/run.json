@@ -1,0 +1,333 @@
+{
+ "benchmark": "SlopCodeBench",
+ "stage": "stage 2",
+ "harness": {
+  "repo": "https://github.com/SprocketLab/slop-code-bench",
+  "commit": "de70a479acce7b565d2d0c772f48d7c881c15510"
+ },
+ "problems": {
+  "repo": "https://github.com/gabeorlanski/scb-problems",
+  "commit": "9cd9ca3a51c3d3e2a99d2488a25baf73a2204451",
+  "split": "bench/results/stage2-split-scb.json (seed 20261210)",
+  "dev": [
+   "database_migration",
+   "etl_pipeline",
+   "eve_route_planner",
+   "execution_server",
+   "file_backup",
+   "pwd_manager"
+  ],
+  "held_out": [
+   "circuit_eval",
+   "dynamic_buffer",
+   "file_query_tool",
+   "log_query",
+   "mocked_http",
+   "mvvault"
+  ]
+ },
+ "se": {
+  "repo": "mb-89/SE",
+  "branch": "concept-research",
+  "commit": "e82b02f3218adc5c8d0112ab53aa8c440def0198",
+  "install": "RUNME setup install --git-name --git-email </dev/null, once per job HOME; SessionStart puts ~/.se/bin on the agent's PATH"
+ },
+ "claude_code_version": "2.1.341",
+ "models": {
+  "arm_bare": "claude-opus-5-5",
+  "arm_se": "claude-opus-5-5",
+  "person": "stub, no model ('Your call. Decide, and note your decision.')",
+  "critic": "none"
+ },
+ "effort": "Claude Code default (no effort set)",
+ "arms": [
+  "bare",
+  "se"
+ ],
+ "repeats": 3,
+ "jobs": 72,
+ "checkpoints_per_arm": 192,
+ "price_table_usd_per_mtok": {
+  "claude-opus-5-5": {
+   "input": 4,
+   "output": 20,
+   "cache_read": 0.2,
+   "cache_write_1h": 8,
+   "cache_write_5m": 5
+  }
+ },
+ "cost_rule": "usd is claude's own total_cost_usd. Where a checkpoint has more than one claude process, usd comes from Claude Code's session logs at list prices, because a resumed process can report the earlier processes' cost again. On single-process checkpoints the session logs give total_cost_usd exactly (382 of 384 rows to the cent). A turn cut by the time limit reports no cost; usd_unreported_estimate gives it from the session logs.",
+ "adapter": {
+  "code": "se/bench/scb (Go) + se/bench/scb/harness",
+  "done_marker": "SCB-DONE",
+  "stub_cap_per_checkpoint": 8,
+  "budget_usd_per_checkpoint": 15,
+  "time_limit_s_per_checkpoint": 2400,
+  "scb_timeout_s_per_call": 2700,
+  "permission_mode": "acceptEdits",
+  "versions": {
+   "1": "stops claude's process group 10 s after each result",
+   "2": "waits for the agent's open background tasks before it stops claude; re-arms the stop 120 s after the last task ends"
+  },
+  "version_per_problem": {
+   "circuit_eval": "2",
+   "dynamic_buffer": "2",
+   "other 10 problems": "1"
+  },
+  "tests": {
+   "adapter 1": "spike, pilot and gate",
+   "adapter 2": "one test call: claude -p continued by itself after the task notification, 1 turn, $0.06"
+  }
+ },
+ "prompt": "SlopCodeBench's just-solve prompt plus one line: 'When the work is complete, end your last message with the line SCB-DONE.'",
+ "environment": {
+  "agent": "host of the cloud session; per job its own mount namespace (lane-claude.sh), own /tmp, own HOME and workspace; no harness venv on PATH",
+  "evaluation": "SlopCodeBench Docker image python3.12 (uv), host network, proxy CA added"
+ },
+ "workspace_setup": "Both arms: git init and one commit before checkpoint 1; Git identity in the job HOME. se arm: RUNME setup install, then se new and a commit, by the runner.",
+ "parallelism": "4 lanes; never the same problem in two lanes at the same time, except the last 3 dynamic_buffer jobs (no network ports), see deviations",
+ "start": "2026-12-10T21:29:21Z",
+ "end": "2026-12-11T14:26:42Z",
+ "isolation": {
+  "first_fix": "from the start: /home/user and /root/.claude covered; job workspace and HOME bound back",
+  "second_fix": "from 2026-12-10T21:57:02Z: also /root/.cache, /root/.config, /var/lib/docker covered and the docker sockets bound to /dev/null",
+  "checkpoints_first_fix_only": 37,
+  "lane_check": {
+   "jobs": 72,
+   "overlapping_pairs": 148,
+   "pairs_same_problem": 6,
+   "pairs_same_folder": 0,
+   "pairs_with_shared_ports": [],
+   "jobs_with_harness_venv_on_path": [],
+   "se_on_path_by_job": {
+    "bare/run1/etl_pipeline": "",
+    "bare/run1/execution_server": "",
+    "bare/run1/database_migration": "",
+    "bare/run1/eve_route_planner": "",
+    "se/run1/etl_pipeline": "",
+    "se/run1/execution_server": "",
+    "bare/run1/file_backup": "",
+    "se/run1/eve_route_planner": "",
+    "se/run1/database_migration": "",
+    "se/run1/file_backup": "",
+    "bare/run1/pwd_manager": "",
+    "bare/run1/file_query_tool": "",
+    "se/run1/pwd_manager": "",
+    "bare/run1/log_query": "",
+    "se/run1/file_query_tool": "",
+    "se/run1/log_query": "",
+    "bare/run1/mvvault": "",
+    "bare/run2/database_migration": "",
+    "se/run1/mvvault": "",
+    "se/run2/database_migration": "",
+    "bare/run2/etl_pipeline": "",
+    "bare/run2/eve_route_planner": "",
+    "bare/run1/mocked_http": "",
+    "se/run2/etl_pipeline": "",
+    "bare/run2/execution_server": "",
+    "se/run2/eve_route_planner": "",
+    "bare/run2/file_backup": "",
+    "se/run2/execution_server": "",
+    "se/run2/file_backup": "",
+    "bare/run2/pwd_manager": "",
+    "se/run1/mocked_http": "",
+    "bare/run2/file_query_tool": "",
+    "se/run2/pwd_manager": "",
+    "bare/run2/log_query": "",
+    "se/run2/file_query_tool": "",
+    "bare/run2/mvvault": "",
+    "se/run2/log_query": "",
+    "bare/run3/database_migration": "",
+    "bare/run2/mocked_http": "",
+    "se/run2/mvvault": "",
+    "bare/run3/etl_pipeline": "",
+    "se/run3/database_migration": "",
+    "se/run3/etl_pipeline": "",
+    "bare/run3/execution_server": "",
+    "bare/run3/eve_route_planner": "",
+    "bare/run1/circuit_eval": "",
+    "se/run3/eve_route_planner": "",
+    "se/run2/mocked_http": "",
+    "se/run3/execution_server": "",
+    "bare/run3/file_backup": "",
+    "se/run1/circuit_eval": "",
+    "se/run3/file_backup": "",
+    "bare/run3/pwd_manager": "",
+    "bare/run1/dynamic_buffer": "",
+    "bare/run2/circuit_eval": "",
+    "se/run3/pwd_manager": "",
+    "bare/run3/file_query_tool": "",
+    "bare/run3/log_query": "",
+    "se/run2/circuit_eval": "",
+    "se/run3/log_query": "",
+    "se/run3/file_query_tool": "",
+    "bare/run3/mvvault": "",
+    "bare/run3/circuit_eval": "",
+    "se/run3/circuit_eval": "",
+    "se/run3/mvvault": "",
+    "se/run1/dynamic_buffer": "",
+    "bare/run3/mocked_http": "",
+    "se/run3/mocked_http": "",
+    "bare/run2/dynamic_buffer": "",
+    "se/run2/dynamic_buffer": "",
+    "se/run3/dynamic_buffer": "",
+    "bare/run3/dynamic_buffer": ""
+   },
+   "python_by_job": {
+    "bare/run1/etl_pipeline": "/usr/local/bin/python",
+    "bare/run1/execution_server": "/usr/local/bin/python",
+    "bare/run1/database_migration": "/usr/local/bin/python",
+    "bare/run1/eve_route_planner": "/usr/local/bin/python",
+    "se/run1/etl_pipeline": "/usr/local/bin/python",
+    "se/run1/execution_server": "/usr/local/bin/python",
+    "bare/run1/file_backup": "/usr/local/bin/python",
+    "se/run1/eve_route_planner": "/usr/local/bin/python",
+    "se/run1/database_migration": "/usr/local/bin/python",
+    "se/run1/file_backup": "/usr/local/bin/python",
+    "bare/run1/pwd_manager": "/usr/local/bin/python",
+    "bare/run1/file_query_tool": "/usr/local/bin/python",
+    "se/run1/pwd_manager": "/usr/local/bin/python",
+    "bare/run1/log_query": "/usr/local/bin/python",
+    "se/run1/file_query_tool": "/usr/local/bin/python",
+    "se/run1/log_query": "/usr/local/bin/python",
+    "bare/run1/mvvault": "/usr/local/bin/python",
+    "bare/run2/database_migration": "/usr/local/bin/python",
+    "se/run1/mvvault": "/usr/local/bin/python",
+    "se/run2/database_migration": "/usr/local/bin/python",
+    "bare/run2/etl_pipeline": "/usr/local/bin/python",
+    "bare/run2/eve_route_planner": "/usr/local/bin/python",
+    "bare/run1/mocked_http": "/usr/local/bin/python",
+    "se/run2/etl_pipeline": "/usr/local/bin/python",
+    "bare/run2/execution_server": "/usr/local/bin/python",
+    "se/run2/eve_route_planner": "/usr/local/bin/python",
+    "bare/run2/file_backup": "/usr/local/bin/python",
+    "se/run2/execution_server": "/usr/local/bin/python",
+    "se/run2/file_backup": "/usr/local/bin/python",
+    "bare/run2/pwd_manager": "/usr/local/bin/python",
+    "se/run1/mocked_http": "/usr/local/bin/python",
+    "bare/run2/file_query_tool": "/usr/local/bin/python",
+    "se/run2/pwd_manager": "/usr/local/bin/python",
+    "bare/run2/log_query": "/usr/local/bin/python",
+    "se/run2/file_query_tool": "/usr/local/bin/python",
+    "bare/run2/mvvault": "/usr/local/bin/python",
+    "se/run2/log_query": "/usr/local/bin/python",
+    "bare/run3/database_migration": "/usr/local/bin/python",
+    "bare/run2/mocked_http": "/usr/local/bin/python",
+    "se/run2/mvvault": "/usr/local/bin/python",
+    "bare/run3/etl_pipeline": "/usr/local/bin/python",
+    "se/run3/database_migration": "/usr/local/bin/python",
+    "se/run3/etl_pipeline": "/usr/local/bin/python",
+    "bare/run3/execution_server": "/usr/local/bin/python",
+    "bare/run3/eve_route_planner": "/usr/local/bin/python",
+    "bare/run1/circuit_eval": "/usr/local/bin/python",
+    "se/run3/eve_route_planner": "/usr/local/bin/python",
+    "se/run2/mocked_http": "/usr/local/bin/python",
+    "se/run3/execution_server": "/usr/local/bin/python",
+    "bare/run3/file_backup": "/usr/local/bin/python",
+    "se/run1/circuit_eval": "/usr/local/bin/python",
+    "se/run3/file_backup": "/usr/local/bin/python",
+    "bare/run3/pwd_manager": "/usr/local/bin/python",
+    "bare/run1/dynamic_buffer": "/usr/local/bin/python",
+    "bare/run2/circuit_eval": "/usr/local/bin/python",
+    "se/run3/pwd_manager": "/usr/local/bin/python",
+    "bare/run3/file_query_tool": "/usr/local/bin/python",
+    "bare/run3/log_query": "/usr/local/bin/python",
+    "se/run2/circuit_eval": "/usr/local/bin/python",
+    "se/run3/log_query": "/usr/local/bin/python",
+    "se/run3/file_query_tool": "/usr/local/bin/python",
+    "bare/run3/mvvault": "/usr/local/bin/python",
+    "bare/run3/circuit_eval": "/usr/local/bin/python",
+    "se/run3/circuit_eval": "/usr/local/bin/python",
+    "se/run3/mvvault": "/usr/local/bin/python",
+    "se/run1/dynamic_buffer": "/usr/local/bin/python",
+    "bare/run3/mocked_http": "/usr/local/bin/python",
+    "se/run3/mocked_http": "/usr/local/bin/python",
+    "bare/run2/dynamic_buffer": "/usr/local/bin/python",
+    "se/run2/dynamic_buffer": "/usr/local/bin/python",
+    "se/run3/dynamic_buffer": "/usr/local/bin/python",
+    "bare/run3/dynamic_buffer": "/usr/local/bin/python"
+   },
+   "tmp": "each job's claude ran in a private mount namespace with its own folder as /tmp (lane-claude.sh)"
+  }
+ },
+ "gate": {
+  "unhidden_gate_usd": 4.98,
+  "gate_rerun_usd": 3.71,
+  "harness_test_calls_usd": 0.25,
+  "result": "passed all 4 conditions (bench/results/stage2-scb-gate.md)"
+ },
+ "total_cost_usd": {
+  "counted": 503.42,
+  "counted_unreported_estimate": 35.03,
+  "faulted": 80.48,
+  "faulted_unreported_estimate": 8.49,
+  "lost_at_least": 32.52,
+  "gate_and_tests": 8.94,
+  "all": 668.88,
+  "person": 0,
+  "critic": 0
+ },
+ "deviations": [
+  "(a) Agent on the host, evaluation in Docker (as in the pilot): no credential reaches a container.",
+  "(b) --permission-mode acceptEdits with allowed tools: claude refuses bypassPermissions as root.",
+  "(c) Adapter 2 for circuit_eval and dynamic_buffer (all 12 jobs, from scratch); adapter 1 for the other 10 problems (manager's option 1).",
+  "(d) The last 3 dynamic_buffer jobs (bare-r3, se-r2, se-r3) ran at the same time on lanes 5-7. dynamic_buffer uses no network ports. bare-r2-dynamic_buffer was recorded by a waiter script because its driver was stopped.",
+  "(e) 4 jobs cut by the container restart ran again from scratch; 2 jobs cut by my process-group kill ran again on adapter 1."
+ ],
+ "timeline": [
+  {
+   "at": "2026-12-10T21:29:21Z",
+   "what": "stage 2 start"
+  },
+  {
+   "at": "2026-12-10T21:57:02Z",
+   "what": "second isolation fix (cache, docker data and sockets hidden)"
+  },
+  {
+   "at": "2026-12-10T23:49:40Z",
+   "what": "container restart; 4 jobs interrupted and re-run from scratch; dockerd start race (lock added, 23:51:30Z)"
+  },
+  {
+   "at": "2026-12-11T04:23:14Z",
+   "what": "stage 2 stopped: background-task fault in 3 jobs (adapter 1); manager chose option A, then option 1"
+  },
+  {
+   "at": "2026-12-11T04:32:21Z",
+   "what": "my kill of a shared process group cut se-r2-mocked_http and bare-r3-eve_route_planner; an orphan shell of bare-r1-dynamic_buffer (3 h) killed"
+  },
+  {
+   "at": "2026-12-11T04:33:43Z",
+   "what": "driver restarted: adapter 2 for circuit_eval and dynamic_buffer, each job in its own process group"
+  },
+  {
+   "at": "2026-12-11T08:37:41Z",
+   "what": "SCB 2700 s timeout killed adapter 2 in se-r1-dynamic_buffer cp4; SCB retried with --continue"
+  },
+  {
+   "at": "2026-12-11T11:36:22Z",
+   "what": "driver stopped; last 3 dynamic_buffer jobs started in parallel"
+  },
+  {
+   "at": "2026-12-11T12:49:24Z",
+   "what": "OAuth token expired: 401 in 3 running jobs within 2 minutes; SCB retried each call"
+  },
+  {
+   "at": "2026-12-11T14:26:42Z",
+   "what": "last job ended"
+  },
+  {
+   "at": "2026-12-11T14:27Z",
+   "what": "2 orphan hmock.py servers of se-r3-mocked_http stopped"
+  }
+ ],
+ "files": {
+  "ledger.jsonl": "counted checkpoints (384)",
+  "ledger-harness-fault.jsonl": "adapter-1 runs of circuit_eval and dynamic_buffer, with reason",
+  "costs.json": "cost split and lost runs",
+  "lane_check.json": "concurrency and ports",
+  "scan_paths.json": "paths outside the job",
+  "open_items.jsonl": "SE open items per checkpoint",
+  "transcripts.tar.gz": "counted runs, 46.4 MB",
+  "transcripts-fault-lost.tar.gz": "faulted and lost runs, 8.6 MB"
+ }
+}
