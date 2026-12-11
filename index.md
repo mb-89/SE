@@ -30,6 +30,13 @@ One row per run. The folders are under `runs/`. Short version: [EXECUTIVE-SUMMAR
 - **D3 (10 Dec 2026): stage 2 approved by the person.** As the proposal defines it: SlopCodeBench 12 problems, ICAE-Bench 24 tasks over 3 bins, arms bare and se, 3 runs, `claude-opus-5-5`. SE is installed from the commit that fixes the pilot breakages. The person's rule for that fix: on any task, SE walks its whole process unless the person says to skip it. Both arms get the same prompt; the harness gives `se` no help. A gate runs first: one dev task on the se arm, and the rest runs only if `se` and SE's process steps run.
 - **D4 (10 Dec 2026): dev and held-out halves.** Each benchmark is split by a seeded random draw before any stage 2 result, with the pilot tasks in dev. Stage 2 runs half dev, half held-out. Learnings and change requests use dev results only; held-out results are reported as numbers only. The splits are in each run folder.
 
+## Not kept
+
+What lived only in the pilot containers and is lost when the sessions are archived (11 Dec 2026). None of it is needed for the measures reported here.
+
+- **SlopCodeBench** (bench/scb-pilot de817b1): raw run folders (about 31 GB, mostly .venv and HOMEs), including Claude Code's own session logs per job (80 MB compressed). They are needed only to recompute per-SE-step tokens (`se_steps.py`), the cut-turn estimate or `cost_check.py`; the ledger holds those results. Kept instead: transcripts, `run-data.tar.gz` (every counted checkpoint's agent code, SCB evaluation and quality results, configs, harness and driver logs), ledgers and analyses. Also lost: the snapshots of the faulted, lost, spike, pilot and gate runs (their transcripts and results are kept; the diagnostic keeps `se-files.tar.gz`), the raw folders of both stage 2 gates (described in `stage2-scb-gate.md`), checkouts and adapter binaries (rebuildable from `se/bench/scb/README.md`).
+- **ICAE-Bench** (bench/icae-pilot 385b7b3): the ICAE-EVAL checkout, the Zenodo data and image tars (downloadable again, see `se/bench/icae/README.md`), ICAE's captured stdout per case (pass and lenient counts are in the ledgers), vendored packages, binaries and files over 512 KB (`agent-code-skipped.json` lists them), the workspaces of the 10 cut-off stage 2 runs, and the scratch HOMEs (about 7 GB). Kept instead: `agent-code-and-eval.tar.xz` in each folder, with the agents' code and ICAE's objective, structural and subjective JSON (the critic's rationales), plus transcripts with the Oracle logs.
+
 ## Overhead
 
 The cost of the sessions that ran the pilots, apart from the runs.

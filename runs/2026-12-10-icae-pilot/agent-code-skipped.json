@@ -1,0 +1,37 @@
+[
+ [
+  "realcode_284-se",
+  "rcb_tests/prebuilt/timelog-linux-amd64",
+  2035712
+ ],
+ [
+  "realcode_093-bare",
+  "rcb_tests/prebuilt/dic",
+  2052248
+ ],
+ [
+  "realcode_093-se-foreign-harness-fault",
+  "rcb_tests/prebuilt/dispatcher",
+  1605632
+ ],
+ [
+  "realcode_284-se-foreign-harness-fault",
+  "rcb_tests/prebuilt/runner",
+  1990808
+ ],
+ [
+  "realcode_284-se-foreign-harness-fault",
+  "rcb_tests/prebuilt/dispatcher",
+  2113688
+ ],
+ [
+  "realcode_093-se-1st",
+  "rcb_tests/prebuilt/runner",
+  2166968
+ ],
+ [
+  "realcode_093-se-1st",
+  "rcb_tests/prebuilt/dispatcher",
+  1851576
+ ]
+]

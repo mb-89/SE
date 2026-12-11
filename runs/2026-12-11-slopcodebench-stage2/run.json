@@ -328,6 +328,8 @@
   "scan_paths.json": "paths outside the job",
   "open_items.jsonl": "SE open items per checkpoint",
   "transcripts.tar.gz": "counted runs, 46.4 MB",
-  "transcripts-fault-lost.tar.gz": "faulted and lost runs, 8.6 MB"
+  "transcripts-fault-lost.tar.gz": "faulted and lost runs, 8.6 MB",
+  "run-data.tar.gz": "counted runs without transcripts, 30 MB: each checkpoint's snapshot (agent code, no .venv, files under 2 MB), SCB's evaluation and quality results, checkpoint_results.jsonl, result.json, configs, harness logs, and the driver's jobs.jsonl, driver.log and incidents.md. With it, stage2_ledger.py and the analyses can run again (not se_steps tokens or cost_check, which need the session logs).",
+  "analysis/quality-program-only.jsonl": "erosion and verbosity without test files"
  }
 }
