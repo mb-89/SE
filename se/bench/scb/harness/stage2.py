@@ -58,9 +58,10 @@ def _docker_up(log) -> None:
     raise RuntimeError("dockerd did not start")
 
 
-def agent_yaml(arm: str, se_dir: str, home_root: Path, lane_tmp: Path, dest: Path) -> Path:
+def agent_yaml(arm: str, se_dir: str, home_root: Path, lane_tmp: Path, dest: Path, adapter_dir: str) -> Path:
     base = (HERE / "configs" / f"agent-{arm}.yaml").read_text()
-    lines = [l for l in base.splitlines() if not l.startswith("se_dir:")]
+    lines = [l for l in base.splitlines() if not l.startswith(("se_dir:", "adapter_dir:"))]
+    lines += [f"adapter_dir: {adapter_dir}"]
     lines += [f"se_dir: {se_dir}", "clean_path: true", "git_identity: installer", f"home_root: {home_root}",
               f"lane_tmp: {lane_tmp}"]
     dest.write_text("\n".join(lines) + "\n")
@@ -76,6 +77,8 @@ def main() -> None:
     ap.add_argument("--arms", default="bare,se")
     ap.add_argument("--runs", default="1,2,3")
     ap.add_argument("--lanes", type=int, default=4)
+    ap.add_argument("--adapter-dir", default="/home/user/bench/bin",
+                    help="folder of the adapter program scb (adapter 2: /home/user/bench/bin-v2)")
     ap.add_argument("--dry-run", action="store_true")
     a = ap.parse_args()
     out = Path(a.out).resolve()
@@ -121,7 +124,7 @@ def main() -> None:
             for d in (tmp, harness_tmp, homes):
                 d.mkdir(parents=True, exist_ok=True)
             save = out / arm / f"run{k}" / p
-            cfg = agent_yaml(arm, a.se_dir, homes, tmp, ldir / f"agent-{name}.yaml")
+            cfg = agent_yaml(arm, a.se_dir, homes, tmp, ldir / f"agent-{name}.yaml", a.adapter_dir)
             cmd = ["uv", "run", "python", str(HERE / "run_scb.py"), "run", "--agent", str(cfg),
                    "--environment", str(HERE / "configs" / "env-host.yaml"),
                    "--prompt", str(HERE / "configs" / "just-solve-done.jinja"),
@@ -150,6 +153,7 @@ def main() -> None:
                 with open(jobs_log, "a") as f:
                     f.write(json.dumps({"arm": arm, "run": k, "problem": p, "lane": n, "start": start, "end": end,
                                         "exit": code, "save": str(save), "home_root": str(homes),
+                                        "adapter_dir": a.adapter_dir,
                                         "lane_tmp": str(tmp), "workspace_root": str(harness_tmp)}) + "\n")
             log(f"{end} lane{n} end {name} exit={code}")
 
