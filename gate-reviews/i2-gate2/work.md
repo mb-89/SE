@@ -278,8 +278,9 @@ Gate 2
 - every step above has its outputs
 - the stories, context and use cases describe use, not design
 - each value proposition has a story step
+- each story step is in a use case, in general form
 - each use case names its stories, and has a main path, variations and failures
-- each assumption is in the RAID register
+- each assumption is in the RAID register, with what relies on it
 
 
 # Chapter 2 · 2.1 User stories (learning path board)
@@ -963,63 +964,65 @@ RAID register
 | 2 minor |  |  |  | R4 | I2, I3 |
 | 1 negligible |  |  |  |  |  |
 
-| ID | Type | Entry | P | I | From |
-|---|---|---|---|---|---|
-| R1 | Risk | The process degenerates and costs too much effort (tokens, the person's corrections), as it did twice before | 4 | 5 | 1.6 Top risks; benchmark lesson L2 (branch bench-results) |
-| R2 | Risk | Guardrails grow back into scar tissue | 3 | 4 | 1.6 Top risks |
-| A1 | Assumption | Models are good enough for this work since mid-2026 | 2 | 5 | 1.3 Why now |
-| I1 | Issue | ICAE-Bench and SlopCodeBench do not test the bet: they give a full spec or a one-shot task, and their simulated person holds no facts the agent would not ask for. A benchmark with hidden requirements and correction rounds is designed (designs/loop-tuner.md, branch bench-results), not built | 5 | 4 | Benchmark results, branch bench-results |
-| DEP1 | Dependency | Claude Code and Copilot can load SE as an agent | 2 | 4 | Story 2 |
-| DEP2 | Dependency | winget and the Linux package managers install SE's dependencies | 2 | 3 | Story 1 |
-| DEC1 | Decision | Design input matters more than design output (the bet) | 2 | 4 | 1.1 Vision |
-| A2 | Assumption | A plain agent on the benchmark problem is a fair baseline for efficiency | 3 | 3 | 1.5 Efficiency |
-| DEP3 | Dependency | GitHub hosts SE's repository and releases, and is where packages are found; the install line installs `gh` | 1 | 4 | F1, Q7 |
-| I2 | Issue | The numbers marked * in the requirements are guesses | 5 | 2 | 3.3 |
-| I3 | Issue | C1 to C4, and the test tool with its contracts (F29), fix design inside the requirements; decide whether they stay | 5 | 2 | Gate 3 |
-| A4 | Assumption | One worker at a time costs no speed today, while we cannot yet run big fleets well. The goal is to make this false; then the project raises the worker cap (C3). | 3 | 4 | Gate 3 |
-| DEP4 | Dependency | Copilot offers what SE's monitors and logs need: hooks that refuse a command or pass findings to the agent, agent logs, and sub-agents. Without hooks, blocks fall back to warnings. | 3 | 3 | F10, F21, F28, C1 |
-| R3 | Risk | Agents get around the test block, for example by running a test from an inline script | 3 | 3 | F29 |
-| R4 | Risk | What the impact check misses shows up only in the release run; the retro learns from it | 4 | 2 | F29 |
-| A5 | Assumption | Code can be traced to requirements cheaply enough to pay for itself; if not, the tracing requirement goes | 3 | 3 | F31, Lean output |
-| A6 | Assumption | Go can be installed through uv where corporate firewalls block the Go download | 3 | 3 | Modularity proposal |
-| A7 | Assumption | One package with two manifests (Agent Plugins 1.0 for Copilot and VS Code, Claude's own plugin.json) registers SE in both harnesses; only skills and MCP servers are shared | 2 | 3 | 4.4 L1 to L3 |
-| A8 | Assumption | A hook can refuse `git push --no-verify` in both harnesses, so a pre-push gate cannot be skipped | 3 | 3 | 4.4 L1, L3, L4 |
-| A9 | Assumption | Language-native test selection gives one deterministic interface for Python, Go and TypeScript | 3 | 2 | 4.4 L1, L4 |
-| A10 | Assumption | MCP tools, with the native tools still allowed, cost fewer tokens than shell for frequent work | 3 | 3 | 4.4 L2 |
-| A11 | Assumption | The outside frameworks (Spec Kit, OpenSpec, Superpowers) keep stable interfaces for a year | 4 | 3 | 4.4 L4 |
-| DEC2 | Decision | K1 Install and remove: Old SE: RUNME and session bootstrap (baseline); Claude Code plugin marketplace; Copilot agent plugins and repo files; No machine factor: budgets relative to a reference task in the same run; Microsoft APM (Agent Package Manager). Rejected: K1.13, K1.4, K1.8, K1.9. Tripwire: APM changes its manifest format, or stops writing hooks for one harness; fallback: write the two harness formats from SE's own registry (K1.2, K1.3) | 3 | 3 | 5.4 |
-| DEC3 | Decision | K2 Session and project state: AGENTS.md as the one house-rules file; Harness session hooks plus default agent; No state file: the state is read from the repository; Checkpoint commit per step (HPC checkpoint and restart); Dispatcher session; House rules from code: Claude Code `/init`, Spec Kit constitution; Copier (`copier copy` / `copier update`); Next step from the process model, not from the agent. Rejected: K2.1, K2.4, K2.6, K2.8. Tripwire: resume needs more than the git log to find the open step; fallback: add a derived state view (K2.4 pattern), still from the repository | 2 | 3 | 5.4 |
-| DEC4 | Decision | K3 Step guidance: Path-scoped guidance files; Claude Code InstructionsLoaded hook; VS Code chat customization Diagnostics and References; Provenance frontmatter plus load ledger (own); Agent Skills (`SKILL.md`, loaded on demand); MADR / adr-tools; A correction becomes a check. Rejected: K3.1, K3.10, K3.17, K3.20, K3.3, K3.4, K3.6, K3.9. Tripwire: a correction made twice (the Guidance measure); fallback: move the step's guidance into the step tool (K3.9) | 3 | 4 | 5.4 |
-| DEC5 | Decision | K4 Step work: Harness subagents and custom agents; Task runner (`just`, go-task); CLI generated from the component registry; Scaffold first: a tool writes the frame, the agent fills it; Steps as build targets. Rejected: K4.1, K4.3, K4.4, K4.9. Tripwire: a harness lowers or removes subagent nesting; fallback: workers as separate sessions started by the task runner (old SE pattern, K4.1) | 3 | 4 | 5.4 |
-| DEC6 | Decision | K5 Checks: contextgit; Harness PreToolUse/PostToolUse hooks; Vale, plus the Vale agent-tools plugin; Config-level severity, changed only by the person; Ratchet baseline: findings may only shrink; Harness OS sandbox (K5.21, first write guard; the hook guards where no sandbox exists). Rejected: K5.1, K5.10, K5.12, K5.4, K5.5, K5.8. Tripwire: contextgit cannot report what traces to nothing (F31); fallback: OpenFastTrace (K5.5), with Java | 3 | 3 | 5.4 |
-| DEC7 | Decision | K6 Tests: pytest-testmon; Go test cache plus `go list -deps`; Jest `--onlyChanged` / `--changedSince`; Background runner on change; kern and quack test rules. Rejected: K6.1, K6.7. Tripwire: a selector misses an affected test (F29); fallback: run the whole suite of that language at landing | 3 | 3 | 5.4 |
-| DEC8 | Decision | K7 Land and release: Pre-push hook managers: lefthook, prek, pre-commit; "Not rocket science" rule, run locally; cocogitto (`cog bump`) / git-cliff; Accepted deviations in the release record; One release command: check, confirm, tag. Rejected: K7.1, K7.2. Tripwire: a push lands with --no-verify (A8); fallback: a server-side branch protection that requires the gate's signed status | 3 | 4 | 5.4 |
-| DEC9 | Decision | K8 Learning: Copilot OpenTelemetry (CLI, VS Code, SDK, Copilot app); ccusage; Repeated-sequence miner; Overhaul inside every retro; Anthropic skill-creator. Rejected: K8.1, K8.10, K8.12, K8.2, K8.8. Tripwire: a retro proposes nothing for three rounds; fallback: rule ablation trials (K8.10) | 2 | 3 | 5.4 |
-| A12 | Assumption | Nested subagents run at spawn depth 3 in both harnesses; SE install sets CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH and checks Copilot's depth (spike 1: Claude Code 2.1.337 ran four levels at depth 3) | 2 | 4 | 5.2 spike 1 |
-| R5 | Risk | Q3 at risk: The new path guard does not help here: a foreign project is inside 'the repository', so only the mode check protects it. The hooks must find the target of every shell command, and SE's own writers outside the hooks (E2 K2.10 checkpoint commits, E3 K2.7 /init, K2.13 AGENTS.md) must also read the mode | 3 | 4 | 5.6 walk |
-| R6 | Risk | Q6 at risk: copier update merges the template into every project without conflicts; a project that edited a template file gets a merge conflict, which is manual migration | 3 | 4 | 5.6 walk |
-| R7 | Risk | Q8 at risk: The Copilot OpenTelemetry exporter stays set to a local file, not an OTLP endpoint, and no tool (Vale plugin, contextgit, APM) sends project content to a third party | 3 | 4 | 5.6 walk |
-| R8 | Risk | Q16 at risk: The guard can find the target path of every shell command (redirects, scripts, `python -c`, variables make this hard), and SE's own tools stay inside the two areas: the E7 K6.3 Go build cache, npm/pip caches and Vale styles write under the user's home by default | 3 | 4 | 5.6 walk |
-| R9 | Risk | Q1 at risk: SE's own overhead (hooks on every tool call, checks, checkpoint commits, guidance loading) is smaller than what on-demand guidance, tools and test selection save | 3 | 3 | 5.6 walk |
-| R10 | Risk | Q2 at risk: The parts SE does not control fit their share: winget/apt download time (3 min) and the agent's answer (20 s, 1 min) | 3 | 3 | 5.6 walk |
-| R11 | Risk | Q5 at risk: Every refusal and failure goes through one of these two formats; refusals and failures in E1 (install), E2 (session start, restore), E8 (release refused) and harness hook refusals (agent-notice) are not allocated | 3 | 3 | 5.6 walk |
-| R12 | Risk | Q12 at risk: Every tool and every hook script runs on Windows 11 as well as Ubuntu (Vale, lefthook/prek, cocogitto, contextgit, ccusage, pytest-testmon, hook shell scripts) | 3 | 3 | 5.6 walk |
-| R13 | Risk | Q13 at risk: A new harness reads Agent Skills and AGENTS.md; E3 also uses harness-only options (K3.16 Claude Code InstructionsLoaded hook, K3.18 VS Code diagnostics) and E5/E6 depend on harness subagents and hooks | 3 | 3 | 5.6 walk |
-| R14 | Risk | Q15 at risk: Task runners (just, go-task) and harness subagents emit progress during work; subagents usually return only at the end. Long operations in E1 (install 5 min), E7 (tests) and E8 (land) are not allocated | 3 | 3 | 5.6 walk |
-| R15 | Risk | Q17 at risk: With the cycles gone, components are coupled by shared file formats (K5.9 config, K5.11 findings, the E9 log) and by direct calls: E8 calls E6 and E7, so E8 must still work when E6 or E7 is removed; reordering still means editing the K2.12 process model | 3 | 3 | 5.6 walk |
-| R16 | Risk | Q4 at risk: One line works on both Windows (winget) and Ubuntu (apt) and in both harnesses, and the harness is already installed and signed in | 3 | 2 | 5.6 walk |
-| R17 | Risk | Q11 at risk: Each element's tests finish in 11 s (10 elements, 10 s reserve), which needs fakes for slow parts (E1 real install takes minutes, E8 git push and tag, E5 real subagents); the fakes of E10 carry it (CR-3) | 3 | 2 | 5.6 walk |
-| A13 | Assumption | A hook that fires only when a person types a command (Claude Code UserPromptExpansion; Copilot userPromptSubmitted in an interactive chat) sees `/se-config` with its arguments; turns the harness starts itself do not fire it | 3 | 4 | CR-2, F12; package review |
-| A14 | Assumption | A chat keeps its session id and its transcript across a compaction, a resume and a restart of its cloud machine, so a chat setting can be kept or rebuilt | 3 | 3 | CR-2, F11 |
-| A15 | Assumption | A plain agent needs many correction rounds on work with requirements that only the person holds. No benchmark has counted them yet | 3 | 4 | 1.5 Efficiency |
-| A16 | Assumption | A Claude session can keep its notes in a private artifact attached to it; a Copilot session keeps them as local files | 3 | 3 | Story 7, UC9 |
-| R18 | Risk | A session ends without its field report (crash, timeout, archive) and its notes are lost; accepted | 3 | 2 | Story 7, UC9 |
-| DEP5 | Dependency | Both harnesses run cloud agents on queued work overnight | 3 | 3 | Story 11, UC15 |
-| A17 | Assumption | A colleague can comment in an exported HTML file without installing anything | 3 | 3 | UC17 |
-| A18 | Assumption | Comments from the exported HTML file merge back into the work without loss | 3 | 3 | UC17 |
-| A19 | Assumption | The private check finds private content well enough that field reports and findings can be public | 3 | 4 | Story 7, UC9 |
+| ID | Type | Entry | P | I | From | Relied on by |
+|---|---|---|---|---|---|---|
+| R1 | Risk | The process degenerates and costs too much effort (tokens, the person's corrections), as it did twice before | 4 | 5 | 1.6 Top risks; benchmark lesson L2 (branch bench-results) |  |
+| R2 | Risk | Guardrails grow back into scar tissue | 3 | 4 | 1.6 Top risks |  |
+| A1 | Assumption | Models are good enough for this work since mid-2026 | 2 | 5 | 1.3 Why now | DEC1; all stories; UC4 |
+| I1 | Issue | ICAE-Bench and SlopCodeBench do not test the bet: they give a full spec or a one-shot task, and their simulated person holds no facts the agent would not ask for. A benchmark with hidden requirements and correction rounds is designed (designs/loop-tuner.md, branch bench-results), not built | 5 | 4 | Benchmark results, branch bench-results |  |
+| DEP1 | Dependency | Claude Code and Copilot can load SE as an agent | 2 | 4 | Story 2 | IF1; stories 1–3; UC1, UC2 |
+| DEP2 | Dependency | winget and the Linux package managers install SE's dependencies | 2 | 3 | Story 1 | IF2, F1; story 1; UC1 |
+| DEC1 | Decision | Design input matters more than design output (the bet) | 2 | 4 | 1.1 Vision |  |
+| A2 | Assumption | A plain agent on the benchmark problem is a fair baseline for efficiency | 3 | 3 | 1.5 Efficiency | Q1, I1; story 9; UC13 |
+| DEP3 | Dependency | GitHub hosts SE's repository and releases, and is where packages are found; the install line installs `gh` | 1 | 4 | F1, Q7 | F1, Q7; stories 1, 5, 9; UC1, UC7, UC12 |
+| I2 | Issue | The numbers marked * in the requirements are guesses | 5 | 2 | 3.3 |  |
+| I3 | Issue | C1 to C4, and the test tool with its contracts (F29), fix design inside the requirements; decide whether they stay | 5 | 2 | Gate 3 |  |
+| A4 | Assumption | One worker at a time costs no speed today, while we cannot yet run big fleets well. The goal is to make this false; then the project raises the worker cap (C3). | 3 | 4 | Gate 3 | C3; stories 11, 12; UC15, UC16 |
+| DEP4 | Dependency | Copilot offers what SE's monitors and logs need: hooks that refuse a command or pass findings to the agent, agent logs, and sub-agents. Without hooks, blocks fall back to warnings. | 3 | 3 | F10, F21, F28, C1 | F10, F21, F28, C1; UC4, UC9 |
+| R3 | Risk | Agents get around the test block, for example by running a test from an inline script | 3 | 3 | F29 |  |
+| R4 | Risk | What the impact check misses shows up only in the release run; the retro learns from it | 4 | 2 | F29 |  |
+| A5 | Assumption | Code can be traced to requirements cheaply enough to pay for itself; if not, the tracing requirement goes | 3 | 3 | F31, Lean output | F31, Lean output; UC4, UC11, UC16 |
+| A6 | Assumption | Go can be installed through uv where corporate firewalls block the Go download | 3 | 3 | Modularity proposal | IF2; UC1 |
+| A7 | Assumption | One package with two manifests (Agent Plugins 1.0 for Copilot and VS Code, Claude's own plugin.json) registers SE in both harnesses; only skills and MCP servers are shared | 2 | 3 | 4.4 L1 to L3 | DEC2, IF1; UC1, UC8 |
+| A8 | Assumption | A hook can refuse `git push --no-verify` in both harnesses, so a pre-push gate cannot be skipped | 3 | 3 | 4.4 L1, L3, L4 | F26, DEC8; UC4 |
+| A9 | Assumption | Language-native test selection gives one deterministic interface for Python, Go and TypeScript | 3 | 2 | 4.4 L1, L4 | F29, DEC7; UC4 |
+| A10 | Assumption | MCP tools, with the native tools still allowed, cost fewer tokens than shell for frequent work | 3 | 3 | 4.4 L2 | DEC5, Efficiency; UC4 |
+| A11 | Assumption | The outside frameworks (Spec Kit, OpenSpec, Superpowers) keep stable interfaces for a year | 4 | 3 | 4.4 L4 | DEC3, DEC4; UC10 |
+| DEC2 | Decision | K1 Install and remove: Old SE: RUNME and session bootstrap (baseline); Claude Code plugin marketplace; Copilot agent plugins and repo files; No machine factor: budgets relative to a reference task in the same run; Microsoft APM (Agent Package Manager). Rejected: K1.13, K1.4, K1.8, K1.9. Tripwire: APM changes its manifest format, or stops writing hooks for one harness; fallback: write the two harness formats from SE's own registry (K1.2, K1.3) | 3 | 3 | 5.4 |  |
+| DEC3 | Decision | K2 Session and project state: AGENTS.md as the one house-rules file; Harness session hooks plus default agent; No state file: the state is read from the repository; Checkpoint commit per step (HPC checkpoint and restart); Dispatcher session; House rules from code: Claude Code `/init`, Spec Kit constitution; Copier (`copier copy` / `copier update`); Next step from the process model, not from the agent. Rejected: K2.1, K2.4, K2.6, K2.8. Tripwire: resume needs more than the git log to find the open step; fallback: add a derived state view (K2.4 pattern), still from the repository | 2 | 3 | 5.4 |  |
+| DEC4 | Decision | K3 Step guidance: Path-scoped guidance files; Claude Code InstructionsLoaded hook; VS Code chat customization Diagnostics and References; Provenance frontmatter plus load ledger (own); Agent Skills (`SKILL.md`, loaded on demand); MADR / adr-tools; A correction becomes a check. Rejected: K3.1, K3.10, K3.17, K3.20, K3.3, K3.4, K3.6, K3.9. Tripwire: a correction made twice (the Guidance measure); fallback: move the step's guidance into the step tool (K3.9) | 3 | 4 | 5.4 |  |
+| DEC5 | Decision | K4 Step work: Harness subagents and custom agents; Task runner (`just`, go-task); CLI generated from the component registry; Scaffold first: a tool writes the frame, the agent fills it; Steps as build targets. Rejected: K4.1, K4.3, K4.4, K4.9. Tripwire: a harness lowers or removes subagent nesting; fallback: workers as separate sessions started by the task runner (old SE pattern, K4.1) | 3 | 4 | 5.4 |  |
+| DEC6 | Decision | K5 Checks: contextgit; Harness PreToolUse/PostToolUse hooks; Vale, plus the Vale agent-tools plugin; Config-level severity, changed only by the person; Ratchet baseline: findings may only shrink; Harness OS sandbox (K5.21, first write guard; the hook guards where no sandbox exists). Rejected: K5.1, K5.10, K5.12, K5.4, K5.5, K5.8. Tripwire: contextgit cannot report what traces to nothing (F31); fallback: OpenFastTrace (K5.5), with Java | 3 | 3 | 5.4 |  |
+| DEC7 | Decision | K6 Tests: pytest-testmon; Go test cache plus `go list -deps`; Jest `--onlyChanged` / `--changedSince`; Background runner on change; kern and quack test rules. Rejected: K6.1, K6.7. Tripwire: a selector misses an affected test (F29); fallback: run the whole suite of that language at landing | 3 | 3 | 5.4 |  |
+| DEC8 | Decision | K7 Land and release: Pre-push hook managers: lefthook, prek, pre-commit; "Not rocket science" rule, run locally; cocogitto (`cog bump`) / git-cliff; Accepted deviations in the release record; One release command: check, confirm, tag. Rejected: K7.1, K7.2. Tripwire: a push lands with --no-verify (A8); fallback: a server-side branch protection that requires the gate's signed status | 3 | 4 | 5.4 |  |
+| DEC9 | Decision | K8 Learning: Copilot OpenTelemetry (CLI, VS Code, SDK, Copilot app); ccusage; Repeated-sequence miner; Overhaul inside every retro; Anthropic skill-creator. Rejected: K8.1, K8.10, K8.12, K8.2, K8.8. Tripwire: a retro proposes nothing for three rounds; fallback: rule ablation trials (K8.10) | 2 | 3 | 5.4 |  |
+| A12 | Assumption | Nested subagents run at spawn depth 3 in both harnesses; SE install sets CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH and checks Copilot's depth (spike 1: Claude Code 2.1.337 ran four levels at depth 3) | 2 | 4 | 5.2 spike 1 | DEC5, F19; UC4, UC15 |
+| R5 | Risk | Q3 at risk: The new path guard does not help here: a foreign project is inside 'the repository', so only the mode check protects it. The hooks must find the target of every shell command, and SE's own writers outside the hooks (E2 K2.10 checkpoint commits, E3 K2.7 /init, K2.13 AGENTS.md) must also read the mode | 3 | 4 | 5.6 walk |  |
+| R6 | Risk | Q6 at risk: copier update merges the template into every project without conflicts; a project that edited a template file gets a merge conflict, which is manual migration | 3 | 4 | 5.6 walk |  |
+| R7 | Risk | Q8 at risk: The Copilot OpenTelemetry exporter stays set to a local file, not an OTLP endpoint, and no tool (Vale plugin, contextgit, APM) sends project content to a third party | 3 | 4 | 5.6 walk |  |
+| R8 | Risk | Q16 at risk: The guard can find the target path of every shell command (redirects, scripts, `python -c`, variables make this hard), and SE's own tools stay inside the two areas: the E7 K6.3 Go build cache, npm/pip caches and Vale styles write under the user's home by default | 3 | 4 | 5.6 walk |  |
+| R9 | Risk | Q1 at risk: SE's own overhead (hooks on every tool call, checks, checkpoint commits, guidance loading) is smaller than what on-demand guidance, tools and test selection save | 3 | 3 | 5.6 walk |  |
+| R10 | Risk | Q2 at risk: The parts SE does not control fit their share: winget/apt download time (3 min) and the agent's answer (20 s, 1 min) | 3 | 3 | 5.6 walk |  |
+| R11 | Risk | Q5 at risk: Every refusal and failure goes through one of these two formats; refusals and failures in E1 (install), E2 (session start, restore), E8 (release refused) and harness hook refusals (agent-notice) are not allocated | 3 | 3 | 5.6 walk |  |
+| R12 | Risk | Q12 at risk: Every tool and every hook script runs on Windows 11 as well as Ubuntu (Vale, lefthook/prek, cocogitto, contextgit, ccusage, pytest-testmon, hook shell scripts) | 3 | 3 | 5.6 walk |  |
+| R13 | Risk | Q13 at risk: A new harness reads Agent Skills and AGENTS.md; E3 also uses harness-only options (K3.16 Claude Code InstructionsLoaded hook, K3.18 VS Code diagnostics) and E5/E6 depend on harness subagents and hooks | 3 | 3 | 5.6 walk |  |
+| R14 | Risk | Q15 at risk: Task runners (just, go-task) and harness subagents emit progress during work; subagents usually return only at the end. Long operations in E1 (install 5 min), E7 (tests) and E8 (land) are not allocated | 3 | 3 | 5.6 walk |  |
+| R15 | Risk | Q17 at risk: With the cycles gone, components are coupled by shared file formats (K5.9 config, K5.11 findings, the E9 log) and by direct calls: E8 calls E6 and E7, so E8 must still work when E6 or E7 is removed; reordering still means editing the K2.12 process model | 3 | 3 | 5.6 walk |  |
+| R16 | Risk | Q4 at risk: One line works on both Windows (winget) and Ubuntu (apt) and in both harnesses, and the harness is already installed and signed in | 3 | 2 | 5.6 walk |  |
+| R17 | Risk | Q11 at risk: Each element's tests finish in 11 s (10 elements, 10 s reserve), which needs fakes for slow parts (E1 real install takes minutes, E8 git push and tag, E5 real subagents); the fakes of E10 carry it (CR-3) | 3 | 2 | 5.6 walk |  |
+| A13 | Assumption | A hook that fires only when a person types a command (Claude Code UserPromptExpansion; Copilot userPromptSubmitted in an interactive chat) sees `/se-config` with its arguments; turns the harness starts itself do not fire it | 3 | 4 | CR-2, F12; package review | F11, F12; UC5 |
+| A14 | Assumption | A chat keeps its session id and its transcript across a compaction, a resume and a restart of its cloud machine, so a chat setting can be kept or rebuilt | 3 | 3 | CR-2, F11 | F11; UC5 |
+| A15 | Assumption | A plain agent needs many correction rounds on work with requirements that only the person holds. No benchmark has counted them yet | 3 | 4 | 1.5 Efficiency | DEC1, Efficiency, Q1; UC13 |
+| A16 | Assumption | A Claude session can keep its notes in a private artifact attached to it; a Copilot session keeps them as local files | 3 | 3 | Story 7, UC9 | story 7; UC9 |
+| R18 | Risk | A session ends without its field report (crash, timeout, archive) and its notes are lost; accepted | 3 | 2 | Story 7, UC9 |  |
+| DEP5 | Dependency | Both harnesses run cloud agents on queued work overnight | 3 | 3 | Story 11, UC15 | story 11; UC15 |
+| A17 | Assumption | A colleague can comment in an exported HTML file without installing anything | 3 | 3 | UC17 | Without an agent; UC17 |
+| A18 | Assumption | Comments from the exported HTML file merge back into the work without loss | 3 | 3 | UC17 | UC17 |
+| A19 | Assumption | The private check finds private content well enough that field reports and findings can be public | 3 | 4 | Story 7, UC9 | Guardrails; story 7; UC9 |
+| DEC10 | Decision | Iteration 2 builds the templates. A template is a typed class: a generic base template, and templates that inherit from it. The base has a generic HTML representation, in which people read and fill in every template; a filled template comes back from it. Agents later get a typed representation of their own (for example a tool with a schema), so filling one needs no reasoning and cannot break its types | 2 | 3 | 2.4, the person | Without an agent; stories 10, 11; UC14, UC17 |
 
 **Scales**
 Probability, per type: a risk, how likely it happens; an assumption, how likely it is wrong; an issue, it is happening (5); a dependency, how likely it fails us; a decision, how likely it was wrong; a debt, how likely it is not repaid. 1 below 10%, 2 below 30%, 3 below 50%, 4 below 80%, 5 above.
 Impact, how bad that would be: 1 negligible, 2 hours of rework, 3 days, 4 weeks or a missed goal, 5 the project fails.
+Relied on by: each assumption and dependency names what relies on it, so a failed one shows what it hits.
 Guess: every probability and impact is mine; correct them.

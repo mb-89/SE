@@ -23,17 +23,23 @@ Passes when (board, chapter 2), with evidence:
   | Without an agent | Story 3, step 7 (commands work from the command line). Added in preparation. Day 8, share for review (UC17) |
 
   Ok.
+- **Each story step is in a use case, in general form.** Stories inform use cases. Fixed in preparation: six story
+  steps were missing from the use cases (see below). Ok.
 - **Each use case names its stories, and has a main path, variations and failures.** UC1 to UC17 each have all four
   parts. UC17 comes from two day 8 ideas that have no story yet. Ok.
-- **Each assumption is in the RAID register.** Added: A16 (session notes per harness), A17 and A18 (comments in an
+- **Each assumption is in the RAID register, with what relies on it.** New column "Relied on by", filled for every
+  assumption and dependency. Added: A16 (session notes per harness), A17 and A18 (comments in an
   exported HTML file), A19 (private check), R18 (a session ends without its field report), DEP5 (cloud agents
   overnight). The "Assumes" lines of Stories 1 and 2 are DEP1 and DEP2. Ok.
 
 Fixed in preparation:
-- Use cases checked against every story step. Added: UC1 untested operating system; UC2 no agent or no tokens; UC4
+- Use cases checked against every story step; the missing steps went into the use cases. Added: UC1 untested operating system; UC2 no agent or no tokens; UC4
   free to talk while agents work, no default branch with an open error, an agent pushes past the checks; UC6 marker
   file removed; UC14 a blessing freezes the design input; UC16 stream estimates against the sprint.
-- Goals and Passes when: history removed from their headings. Gate 2 no longer reads "passed".
+- Goals and Passes when: history removed from their headings. Gate 2 no longer reads "passed". Passes when gains
+  two checks from the person: story steps in use cases, and what relies on each assumption.
+- Templates (DEC10): iteration 2 builds them as typed classes that inherit from a generic base template, with a
+  generic HTML representation in which people fill them in. A typed agent representation comes later.
 
 Open points and notes of the last review (Gate 1):
 
@@ -47,6 +53,5 @@ Open points and notes of the last review (Gate 1):
 
 Carried to later chapters, or open:
 - Chapter 3: the look of the work item page (Story 10) is an interface requirement.
-- Open: does iteration 2 build the templates and their HTML rendering, or only draft them?
 - Open: Story 3, step 2 is still marked as the author's guess.
 - For the reviewer: give review findings their own prefix from this gate on; F is taken by the requirements.
