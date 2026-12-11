@@ -2,6 +2,8 @@
 
 The review is in `report.md`. This file records the person's answers and where each fix went.
 
+**Verdict (the person): passed.** The listed fixes are in.
+
 ## Blocking findings
 
 - **F1, the bet has no refutation.** Agreed. The measure is cost against quality over a build and a few changes.
@@ -38,9 +40,9 @@ A finding about a later chapter is a note for that chapter's review. It does not
 
 - **Chapter 2:** the notes system: a review writes notes, and the next review reads them.
 - **Chapter 3:** restate Q1 without the time target; retrace Q1 and F33 to Efficiency or Tools.
-- **Chapter 3, the person's example numbers for Q1:**
-  - at the same quality, at least 25% cheaper over a build and a few changes;
-  - twice the quality (half the errors) may cost about five times as much;
-  - about 20 times the cost without substantially better quality is a failure.
-  These are a first guess. Quality, style and vision are hard to measure, so a few iterations set them.
+- **Chapter 3, how Q1 is judged:** three zones, not exact thresholds.
+  - Clear failure: far more cost and no clear gain in quality.
+  - Clear win: same quality at clearly lower cost, or much better quality at a cost in proportion.
+  - The middle: not clear. SE starts here, and iterations move it toward the win.
+  The person's rough markers show the scale only: at least 25% cheaper at the same quality; half the errors at about 5 times the cost; about 20 times the cost without better quality fails. Quality is hard to measure, so no number is a pass mark.
 - **Benchmark (Loop Tuner):** ColBench and MINT as prior art; the third arm; count correction rounds and the person's answers; report cost against quality, not cost alone.
