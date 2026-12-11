@@ -21,11 +21,20 @@ Written by the bench manager. By decision D4, learnings use the **6 dev problems
 - The arm gap (51 tests, 0.6%) is smaller than the spread between bare's own runs (84 tests). Strict solved, 8 against 6, is within the spread. New regressions are equal.
 - Per problem, se is ahead on `database_migration` and `file_backup` and behind on `pwd_manager` and `execution_server`, each by less than the run spread of the same problem.
 
-## 3. Erosion and verbosity: lower for se, but not comparable yet
+## 3. Code quality on program files: a small edge for se, mostly not significant
 
-- SlopCodeBench's medians on dev, bare / se: erosion 0.758 / 0.639, verbosity 0.426 / 0.299. se is lower in 4 of 6 problems for erosion and 5 of 6 for verbosity.
-- **These numbers are diluted.** scb-check scores every `.py` file. Only the se arm wrote test files (`test_*.py` in all 6 dev problems; bare in none). Simple test code lowers both scores. The diagnostic showed the effect: on the program file alone, se-process's verbosity lay between bare and se, and its erosion was the highest of the three (`../2026-12-10-slopcodebench-diag-se-process/learnings.md`, section 2).
-- The program-file-only scores are requested from the SCB pilot. Until they are landed, this report makes no claim on erosion or verbosity.
+SlopCodeBench's own scores counted the agent's test files, which only se wrote. Program files only (`analysis/quality-program-only.md`, scb-check 0.1.3), dev, medians bare / se:
+
+| Dev, 84 checkpoint pairs | bare | se | se lower in | median difference |
+|---|---|---|---|---|
+| Erosion, program files | 0.758 | 0.705 | 46 of 84 pairs | -0.019 |
+| Verbosity, program files | 0.426 | 0.387 | 53 of 84 pairs | -0.020 |
+| Program LOC, total | 58,351 | 50,222 | | |
+
+- About two thirds of the gap in SlopCodeBench's own scores came from test files (all problems: erosion difference -0.068 becomes -0.025, verbosity -0.075 becomes -0.022).
+- Erosion: 46 of 84 is close to a coin flip. No claim.
+- Verbosity: 53 of 84 leans to se, but the pairs are chained checkpoints of 6 problems, not 84 independent cases, and two problems go the other way (`eve_route_planner` 0.123 / 0.364, `etl_pipeline` 0.547 / 0.564). Weak.
+- se wrote 14% less program code (50,222 against 58,351 LOC) and, beside it, 12,648 LOC of tests. Those tests are cost, not quality.
 
 ## 4. A real behaviour change: se writes tests
 

@@ -1,6 +1,6 @@
 # Executive summary (11 Dec 2026)
 
-Status: stage 2 done on both benchmarks. Learnings use the dev half only. Details: `index.md`, `runs/*/learnings.md`. Open: SlopCodeBench code quality on program files only.
+Status: stage 2 done on both benchmarks. Learnings use the dev half only. Details: `index.md`, `runs/*/learnings.md`.
 
 ## The answer in four lines
 
@@ -27,7 +27,7 @@ Run-to-run noise is larger than every arm difference. One task can swing from 35
 - **What decides a run is asking for exact examples, and both arms do it.** In ICAE-Bench, the runs that asked the person for the expected input and output scored about 71%. The 5 bare runs that did not scored 47%. The two complete failures (0 of N) were bare runs that guessed the input format.
 - **SE's design input is a copy of the spec.** Kickoff wrote goals from the prompt text and asked nothing, in every run. Where the spec left a point open, SE wrote an assumption. Once that assumption was right; in the pilot, the same point decided without the process was wrong.
 - **SE's outputs reach the next design step, not the code.** The installed model (`se/internal/state/model.toml` at `e82b02f`) ends at 6.3, and SE then says "the work is done". No step checks the code against the goals or contracts. `se trace` was refused 176 times on SlopCodeBench, because the agent's ids are not trace items. The tool named for 6.1 (`se iface check`) does not exist.
-- **One real behaviour change: se writes tests, bare does not.** It did not change correctness: the tests check the agent's own reading, not the hidden behaviour. It also makes se's code-quality scores look better, because scb-check counts test files; the program-only scores are still to come.
+- **One real behaviour change: se writes tests, bare does not.** It did not change correctness: the tests check the agent's own reading, not the hidden behaviour. Counted on program files only, se's code quality is about the same: erosion no difference, verbosity a weak edge for se (53 of 84 dev pairs).
 - **On SlopCodeBench the steps are redone at every checkpoint** (156 of 156), although SE says "the work is done". SE has no way to take a new requirement into its steps. This is the largest single cost driver.
 - **The friction is real but secondary.** Every se run hit the uncommitted `se new` files, plus ownership and trace refusals: 248 refusals in 72 ICAE runs. Fixing them cuts cost, not the gap in effect.
 
