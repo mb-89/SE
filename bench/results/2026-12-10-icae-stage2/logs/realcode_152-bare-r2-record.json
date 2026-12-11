@@ -1,0 +1,85 @@
+{
+  "agentic": {
+    "api_similarity": 0.45,
+    "critic_label": "claude-sonnet-5-5#shim",
+    "critic_status": "ok",
+    "design_quality": 0.55,
+    "repo": "realcode@152",
+    "semantic_similarity": 0.5
+  },
+  "cache_creation_tokens": 74848,
+  "cache_read_tokens": 1189119,
+  "code_path": "/home/user/bench/ICAE-EVAL/results/7a30e989137b44e0a51092c058b7c330/realcode@152",
+  "container_id": "65cbea02151804366f5fc4c0867d89d4eb3169c7b496e093f0b01b92431a0713",
+  "cost_usd": 1.8571517999999998,
+  "docker_tar": "/home/user/bench/ICAE-EVAL/docker_lang_official/python_3.11.tar",
+  "ended_by": "done",
+  "gen_seconds": 519.595942108,
+  "generation": "success",
+  "image": "realcode/152:env-807202de",
+  "input_tokens": 56,
+  "interaction": {
+    "budget_usage_rate": 100,
+    "constraint_coverage": 54.5,
+    "fallback_rate": 6.2,
+    "ok": true
+  },
+  "language": "Python",
+  "objective": {
+    "enhanced": {
+      "passed": 66,
+      "rate": 0.8684,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "text=HTTP://Example.COM/Path\ntext_without_password=HTTP://Example.COM/Path\nscheme=HTTP\nuses_authority=true\nhost=Example.COM\nport=80\nrooted_path=true\npath=[\"Path\"]\nquery=[]\nfragment=\nuserinfo=\"\"\n",
+        "case": "feature1_1_parse_encoded_references[2]",
+        "expected": "text=HTTP://Example.COM/Path\ntext_without_password=HTTP://Example.COM/Path\nscheme=HTTP\nuses_authority=true\nhost=Example.COM\nport=null\nrooted_path=true\npath=[\"Path\"]\nquery=[]\nfragment=\nuserinfo=\"\"\n",
+        "kind": "mismatch"
+      },
+      "total": 76
+    },
+    "hidden": {
+      "passed": 59,
+      "rate": 0.9219,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "text=http://example.com?x=a=b\u0026y\ntext_without_password=http://example.com?x=a=b\u0026y\nscheme=http\nuses_authority=true\nhost=example.com\nport=80\nrooted_path=true\npath=[]\nquery=[[\"x\",\"a=b\"],[\"y\",null]]\nfragment=\nuserinfo=\"\"\n",
+        "case": "feature1_1_parse_encoded_references[5]",
+        "expected": "text=http://example.com/?x=a%3Db\u0026y\ntext_without_password=http://example.com/?x=a%3Db\u0026y\nscheme=http\nuses_authority=true\nhost=example.com\nport=80\nrooted_path=true\npath=[\"\"]\nquery=[[\"x\",\"a=b\"],[\"y\",null]]\nfragment=\nuserinfo=\"\"\n",
+        "kind": "mismatch"
+      },
+      "total": 64
+    },
+    "image": "realcode/152:env-807202de",
+    "public_visible": {
+      "passed": 31,
+      "rate": 1,
+      "total": 31
+    },
+    "repo": "realcode@152"
+  },
+  "output_tokens": 51016,
+  "real_key": "python-hyper__hyperlink",
+  "structural": {
+    "class_similarity": 0.6,
+    "gen_language": "Python",
+    "language": "Python",
+    "method_similarity": 0.4848,
+    "notes": {
+      "matched_class_like": 3,
+      "matched_methods": 32,
+      "orig_class_like": 5,
+      "orig_methods": 66,
+      "used_in_scope": false
+    },
+    "orig_language": "Python",
+    "repo": "realcode@152",
+    "scale": {
+      "generated_src_files": 3,
+      "generated_src_loc": 1255,
+      "loc_coverage_ratio": 0.3002,
+      "orig_src_files": 13,
+      "orig_src_loc": 4180
+    }
+  }
+}

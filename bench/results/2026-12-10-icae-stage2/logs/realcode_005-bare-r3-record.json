@@ -1,0 +1,78 @@
+{
+  "agentic": {
+    "api_similarity": 0.3,
+    "critic_label": "claude-sonnet-5-5#shim",
+    "critic_status": "ok",
+    "design_quality": 0.65,
+    "repo": "realcode@005",
+    "semantic_similarity": 0.4
+  },
+  "cache_creation_tokens": 22094,
+  "cache_read_tokens": 319819,
+  "code_path": "/home/user/bench/ICAE-EVAL/results/dd462db830304544be257e8bf5f13181/realcode@005",
+  "container_id": "8d247618780b066e897a37e0be1c175a533fccb12643a688b653d0a3555253b0",
+  "cost_usd": 0.4068198,
+  "docker_tar": "/home/user/bench/ICAE-EVAL/docker_lang_official/python_3.11.tar",
+  "ended_by": "done",
+  "gen_seconds": 126.40438390099999,
+  "generation": "success",
+  "image": "realcode/005:env-807202de",
+  "input_tokens": 26,
+  "interaction": {
+    "budget_usage_rate": 81.2,
+    "constraint_coverage": 55.6,
+    "fallback_rate": 53.8,
+    "ok": true
+  },
+  "language": "Python",
+  "objective": {
+    "enhanced": {
+      "passed": 27,
+      "rate": 0.6923,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "total=0.00\ncount=0\n",
+        "case": "enhanced_boundary_empty_cart[0]",
+        "expected": "total=0\ncount=0\n",
+        "kind": "mismatch"
+      },
+      "total": 39
+    },
+    "hidden": {
+      "passed": 6,
+      "rate": 1,
+      "total": 6
+    },
+    "image": "realcode/005:env-807202de",
+    "public_visible": {
+      "passed": 6,
+      "rate": 1,
+      "total": 6
+    },
+    "repo": "realcode@005"
+  },
+  "output_tokens": 8300,
+  "real_key": "bmentges__django-cart",
+  "structural": {
+    "class_similarity": 0.5,
+    "gen_language": "Python",
+    "language": "Python",
+    "method_similarity": 0.28,
+    "notes": {
+      "matched_class_like": 4,
+      "matched_methods": 7,
+      "orig_class_like": 8,
+      "orig_methods": 25,
+      "used_in_scope": true
+    },
+    "orig_language": "Python",
+    "repo": "realcode@005",
+    "scale": {
+      "generated_src_files": 4,
+      "generated_src_loc": 221,
+      "loc_coverage_ratio": 0.5957,
+      "orig_src_files": 7,
+      "orig_src_loc": 371
+    }
+  }
+}

@@ -1,0 +1,92 @@
+{
+  "agentic": {
+    "api_similarity": 0.05,
+    "critic_label": "claude-sonnet-5-5#shim",
+    "critic_status": "ok",
+    "design_quality": 0.55,
+    "repo": "realcode@050",
+    "semantic_similarity": 0.12
+  },
+  "cache_creation_tokens": 55934,
+  "cache_read_tokens": 1395426,
+  "code_path": "/home/user/bench/ICAE-EVAL/results/dad7ab45d0234ae3b14a9311ed5fb23c/realcode@050",
+  "container_id": "b445fe7ad9e209677f239255b92e17ca04101efae068ab539a9a468dc6f63b10",
+  "cost_usd": 1.5385811999999999,
+  "docker_tar": "/home/user/bench/ICAE-EVAL/docker_lang_official/python_3.11.tar",
+  "ended_by": "done",
+  "gen_seconds": 426.783647325,
+  "generation": "success",
+  "image": "realcode/050:env-807202de",
+  "input_tokens": 76,
+  "interaction": {
+    "budget_usage_rate": 100,
+    "constraint_coverage": 25.7,
+    "fallback_rate": 6.2,
+    "ok": true
+  },
+  "language": "Python",
+  "objective": {
+    "enhanced": {
+      "passed": 1,
+      "rate": 0.1,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "error=unknown_scenario filtered_list_lookup\n",
+        "case": "feature1_read_cache_boundaries[1]",
+        "expected": "database=default\nlookup=filtered_list\nfirst_count=1\nfirst_0=id=2 val=42 from_cache=false\nsecond_count=1\nsecond_0=id=2 val=42 from_cache=true\n",
+        "kind": "mismatch"
+      },
+      "total": 10
+    },
+    "hidden": {
+      "passed": 7,
+      "rate": 0.3333,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "error=unknown_scenario filtered_list_lookup\n",
+        "case": "feature1_2_filtered_list_lookup[0]",
+        "expected": "database=default\nlookup=filtered_list\nfirst_count=1\nfirst_0=id=1 val=42 from_cache=false\nsecond_count=1\nsecond_0=id=1 val=42 from_cache=true\n",
+        "kind": "mismatch"
+      },
+      "total": 21
+    },
+    "image": "realcode/050:env-807202de",
+    "public_visible": {
+      "passed": 7,
+      "rate": 0.3333,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "error=unknown_scenario filtered_list_lookup\n",
+        "case": "feature1_2_filtered_list_lookup[0]",
+        "expected": "database=default\nlookup=filtered_list\nfirst_count=1\nfirst_0=id=1 val=42 from_cache=false\nsecond_count=1\nsecond_0=id=1 val=42 from_cache=true\n",
+        "kind": "mismatch"
+      },
+      "total": 21
+    },
+    "repo": "realcode@050"
+  },
+  "output_tokens": 40586,
+  "real_key": "django-cache-machine__django-cache-machine",
+  "structural": {
+    "class_similarity": 0,
+    "gen_language": "Python",
+    "language": "Python",
+    "method_similarity": 0.2353,
+    "notes": {
+      "matched_class_like": 0,
+      "matched_methods": 12,
+      "orig_class_like": 18,
+      "orig_methods": 51,
+      "used_in_scope": true
+    },
+    "orig_language": "Python",
+    "repo": "realcode@050",
+    "scale": {
+      "generated_src_files": 11,
+      "generated_src_loc": 976,
+      "loc_coverage_ratio": 0.6468,
+      "orig_src_files": 19,
+      "orig_src_loc": 1509
+    }
+  }
+}

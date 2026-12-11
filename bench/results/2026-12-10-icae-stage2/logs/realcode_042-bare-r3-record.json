@@ -1,0 +1,85 @@
+{
+  "agentic": {
+    "api_similarity": 0.3,
+    "critic_label": "claude-sonnet-5-5#shim",
+    "critic_status": "ok",
+    "design_quality": 0.65,
+    "repo": "realcode@042",
+    "semantic_similarity": 0.4
+  },
+  "cache_creation_tokens": 66578,
+  "cache_read_tokens": 1594795,
+  "code_path": "/home/user/bench/ICAE-EVAL/results/a5800324fd2042c1badaeafa046c646e/realcode@042",
+  "container_id": "7a89fa3991b7aea0ec53ba46d1eb64aa8a1ce9ba545f03e6102ab09495e79c5b",
+  "cost_usd": 1.715339,
+  "docker_tar": "/home/user/bench/ICAE-EVAL/docker_lang_official/python_3.11.tar",
+  "ended_by": "done",
+  "gen_seconds": 523.702293864,
+  "generation": "success",
+  "image": "realcode/042:env-807202de",
+  "input_tokens": 74,
+  "interaction": {
+    "budget_usage_rate": 100,
+    "constraint_coverage": 45.5,
+    "fallback_rate": 12.5,
+    "ok": true
+  },
+  "language": "Python",
+  "objective": {
+    "enhanced": {
+      "passed": 31,
+      "rate": 0.8378,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "error=unknown op frobnicate\n",
+        "case": "enhanced_errors[0]",
+        "expected": "error=unknown_op\nop=frobnicate\n",
+        "kind": "mismatch"
+      },
+      "total": 37
+    },
+    "hidden": {
+      "passed": 47,
+      "rate": 0.9792,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "\u003c!DOCTYPE html\u003e\u003chtml lang=\"pt-BR\"\u003e\u003chead\u003e\u003cmeta charset=\"utf-8\"/\u003e\u003ctitle\u003ePage Title\u003c/title\u003e\u003c/head\u003e\u003cbody\u003e\u003c!--[if IE]\u003ethis conditional comment should be included, because I like it!\u003c![endif]--\u003e\u003ch1\u003eHeader\u003c/h1\u003e\u003c/body\u003e\u003c/html\u003e\n",
+        "case": "feature1_5_comments[4]",
+        "expected": "\u003c!DOCTYPE html\u003e\u003chtml lang=\"pt-BR\"\u003e\u003chead\u003e\u003cmeta charset=\"utf-8\"/\u003e\u003ctitle\u003ePage Title\u003c/title\u003e\u003c/head\u003e\u003cbody\u003e\u003c!--[if IE]\u003e this conditional comment should be included, because I like it! \u003c![endif]--\u003e\u003ch1\u003eHeader\u003c/h1\u003e\u003c/body\u003e\u003c/html\u003e\n",
+        "kind": "mismatch"
+      },
+      "total": 48
+    },
+    "image": "realcode/042:env-807202de",
+    "public_visible": {
+      "passed": 33,
+      "rate": 1,
+      "total": 33
+    },
+    "repo": "realcode@042"
+  },
+  "output_tokens": 43173,
+  "real_key": "cobrateam__django-htmlmin",
+  "structural": {
+    "class_similarity": 1,
+    "gen_language": "Python",
+    "language": "Python",
+    "method_similarity": 0.6667,
+    "notes": {
+      "matched_class_like": 1,
+      "matched_methods": 8,
+      "orig_class_like": 1,
+      "orig_methods": 12,
+      "used_in_scope": true
+    },
+    "orig_language": "Python",
+    "repo": "realcode@042",
+    "scale": {
+      "generated_src_files": 9,
+      "generated_src_loc": 389,
+      "loc_coverage_ratio": 0.2715,
+      "orig_src_files": 61,
+      "orig_src_loc": 1433
+    }
+  }
+}

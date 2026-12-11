@@ -25,14 +25,22 @@ echo "$(wc -l < "$jobs") jobs, $lanes lanes" >&2
 mkdir -p "$out/lanes"
 # services: Docker, ICAE's Oracle and the adapter's shim; started again when the machine restarted
 services() {
-  docker info >/dev/null 2>&1 || { (nohup dockerd >> /home/user/bench/run/dockerd.log 2>&1 &); sleep 10; }
+  # one lane at a time: parallel starts of dockerd collide
+  exec 9>/home/user/bench/run/services.lock; flock 9
+  docker info >/dev/null 2>&1 || rm -f /var/run/docker.pid /var/run/docker/containerd/containerd.pid
+  docker info >/dev/null 2>&1 || { (nohup dockerd >> /home/user/bench/run/dockerd.log 2>&1 &); timeout 60 bash -c 'until docker info >/dev/null 2>&1; do sleep 1; done'; }
   curl -s -o /dev/null -X POST http://127.0.0.1:50002/ -d '{}' || { (cd /home/user/bench/ICAE-EVAL && nohup .venv/bin/python user_agent/main.py >> /home/user/bench/run/oracle.log 2>&1 &); sleep 6; }
   curl -s -o /dev/null http://127.0.0.1:50100/v1/messages -d '{}' || { (nohup /home/user/bench/icae-bin shim -addr 127.0.0.1:50100 -log /home/user/bench/run/shim-calls.jsonl -home /home/user/bench/homes/shim >> /home/user/bench/run/shim.log 2>&1 &); sleep 2; }
+  flock -u 9
 }
 run1() {
   t=$1; a=$2; r=$3
   # done already (a ledger row): skip, so the driver can start again after a restart
-  if grep -q "\"arm\":\"$a\".*\"repeat\":$r,.*\"task\":\"$t\"" "$out/ledger.jsonl" 2>/dev/null; then echo "$t $a $r skip"; return; fi
+  if python3 -c 'import json,sys
+t,a,r,f=sys.argv[1],sys.argv[2],int(sys.argv[3]),sys.argv[4]
+try: rows=[json.loads(l) for l in open(f)]
+except FileNotFoundError: rows=[]
+sys.exit(0 if any(x["task"]==t and x["arm"]==a and x["repeat"]==r for x in rows) else 1)' "$t" "$a" "$r" "$out/ledger.jsonl"; then echo "$t $a $r skip"; return; fi
   services
   until docker info >/dev/null 2>&1; do echo "docker down, waiting" >&2; sleep 30; services; done
   /home/user/bench/icae-bin run -task "$t" -arm "$a" -repeat "$r" -out "$out" -se-src "$se_src" -budget 60 -timeout 100m \

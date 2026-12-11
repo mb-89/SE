@@ -1,0 +1,92 @@
+{
+  "agentic": {
+    "api_similarity": 0.45,
+    "critic_label": "claude-sonnet-5-5#shim",
+    "critic_status": "ok",
+    "design_quality": 0.68,
+    "repo": "realcode@050",
+    "semantic_similarity": 0.55
+  },
+  "cache_creation_tokens": 79644,
+  "cache_read_tokens": 2542815,
+  "code_path": "/home/user/bench/ICAE-EVAL/results/3653f5cae80d4519a0e261a0cc382112/realcode@050",
+  "container_id": "7a7d1ccf15d86b538fdfa3f9aee32ba78198c6920ffe45dacd55b3fb31f059ce",
+  "cost_usd": 2.4195450000000007,
+  "docker_tar": "/home/user/bench/ICAE-EVAL/docker_lang_official/python_3.11.tar",
+  "ended_by": "done",
+  "gen_seconds": 671.113513585,
+  "generation": "success",
+  "image": "realcode/050:env-807202de",
+  "input_tokens": 102,
+  "interaction": {
+    "budget_usage_rate": 100,
+    "constraint_coverage": 60,
+    "fallback_rate": 25,
+    "ok": true
+  },
+  "language": "Python",
+  "objective": {
+    "enhanced": {
+      "passed": 4,
+      "rate": 0.4,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "error=unknown_scenario\n",
+        "case": "feature1_read_cache_boundaries[3]",
+        "expected": "database=default\nlookup=raw_parameterized\nparam_0=2 count=1 id=2 val=42 from_cache=false\nparam_1=1 count=1 id=1 val=42 from_cache=false\n",
+        "kind": "mismatch"
+      },
+      "total": 10
+    },
+    "hidden": {
+      "passed": 18,
+      "rate": 0.8571,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "error=unknown_scenario\n",
+        "case": "feature1_5_parameterized_raw_lookup[0]",
+        "expected": "database=default\nlookup=raw_parameterized\nparam_0=1 count=1 id=1 val=42 from_cache=false\nparam_1=2 count=1 id=2 val=42 from_cache=false\n",
+        "kind": "mismatch"
+      },
+      "total": 21
+    },
+    "image": "realcode/050:env-807202de",
+    "public_visible": {
+      "passed": 18,
+      "rate": 0.8571,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "error=unknown_scenario\n",
+        "case": "feature1_5_parameterized_raw_lookup[0]",
+        "expected": "database=default\nlookup=raw_parameterized\nparam_0=1 count=1 id=1 val=42 from_cache=false\nparam_1=2 count=1 id=2 val=42 from_cache=false\n",
+        "kind": "mismatch"
+      },
+      "total": 21
+    },
+    "repo": "realcode@050"
+  },
+  "output_tokens": 52277,
+  "real_key": "django-cache-machine__django-cache-machine",
+  "structural": {
+    "class_similarity": 0.3333,
+    "gen_language": "Python",
+    "language": "Python",
+    "method_similarity": 0.4118,
+    "notes": {
+      "matched_class_like": 6,
+      "matched_methods": 21,
+      "orig_class_like": 18,
+      "orig_methods": 51,
+      "used_in_scope": true
+    },
+    "orig_language": "Python",
+    "repo": "realcode@050",
+    "scale": {
+      "generated_src_files": 9,
+      "generated_src_loc": 848,
+      "loc_coverage_ratio": 0.562,
+      "orig_src_files": 19,
+      "orig_src_loc": 1509
+    }
+  }
+}

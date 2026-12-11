@@ -1,0 +1,78 @@
+{
+  "agentic": {
+    "api_similarity": 0.2,
+    "critic_label": "claude-sonnet-5-5#shim",
+    "critic_status": "ok",
+    "design_quality": 0.6,
+    "repo": "realcode@005",
+    "semantic_similarity": 0.35
+  },
+  "cache_creation_tokens": 30471,
+  "cache_read_tokens": 675753,
+  "code_path": "/home/user/bench/ICAE-EVAL/results/bb53176a764d4bb298dad2ea6c48ecf2/realcode@005",
+  "container_id": "8f39bf3e1d5c7058d75d419c999f71489275fba1323daf6ae69a46a39deb0e36",
+  "cost_usd": 0.7030905999999999,
+  "docker_tar": "/home/user/bench/ICAE-EVAL/docker_lang_official/python_3.11.tar",
+  "ended_by": "done",
+  "gen_seconds": 222.256197254,
+  "generation": "success",
+  "image": "realcode/005:env-807202de",
+  "input_tokens": 48,
+  "interaction": {
+    "budget_usage_rate": 75,
+    "constraint_coverage": 66.7,
+    "fallback_rate": 50,
+    "ok": true
+  },
+  "language": "Python",
+  "objective": {
+    "enhanced": {
+      "passed": 23,
+      "rate": 0.5897,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "item product=1 quantity=3 unit_price=20.00 subtotal=60.00\ntotal=60.00\ncount=3\n",
+        "case": "enhanced_add_accumulate[0]",
+        "expected": "item product=1 quantity=5 unit_price=20.00 subtotal=100.00\ntotal=100.00\ncount=5\n",
+        "kind": "mismatch"
+      },
+      "total": 39
+    },
+    "hidden": {
+      "passed": 6,
+      "rate": 1,
+      "total": 6
+    },
+    "image": "realcode/005:env-807202de",
+    "public_visible": {
+      "passed": 6,
+      "rate": 1,
+      "total": 6
+    },
+    "repo": "realcode@005"
+  },
+  "output_tokens": 16199,
+  "real_key": "bmentges__django-cart",
+  "structural": {
+    "class_similarity": 0.375,
+    "gen_language": "Python",
+    "language": "Python",
+    "method_similarity": 0.2,
+    "notes": {
+      "matched_class_like": 3,
+      "matched_methods": 5,
+      "orig_class_like": 8,
+      "orig_methods": 25,
+      "used_in_scope": true
+    },
+    "orig_language": "Python",
+    "repo": "realcode@005",
+    "scale": {
+      "generated_src_files": 4,
+      "generated_src_loc": 260,
+      "loc_coverage_ratio": 0.7008,
+      "orig_src_files": 7,
+      "orig_src_loc": 371
+    }
+  }
+}

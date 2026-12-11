@@ -1,0 +1,85 @@
+{
+  "agentic": {
+    "api_similarity": 0.15,
+    "critic_label": "claude-sonnet-5-5#shim",
+    "critic_status": "ok",
+    "design_quality": 0.6,
+    "repo": "realcode@098",
+    "semantic_similarity": 0.4
+  },
+  "cache_creation_tokens": 52545,
+  "cache_read_tokens": 1528312,
+  "code_path": "/home/user/bench/ICAE-EVAL/results/80a866c290b249ea9cdfe751cb35ff1b/realcode@098",
+  "container_id": "16842be5481513a9b1e2ac66bda91b9f53ea2b28425ad9a79fce0febaea5516a",
+  "cost_usd": 1.5785332,
+  "docker_tar": "/home/user/bench/ICAE-EVAL/docker_lang_official/python_3.11.tar",
+  "ended_by": "done",
+  "gen_seconds": 417.179701574,
+  "generation": "success",
+  "image": "realcode/098:env-807202de",
+  "input_tokens": 78,
+  "interaction": {
+    "budget_usage_rate": 93.8,
+    "constraint_coverage": 52,
+    "fallback_rate": 13.3,
+    "ok": true
+  },
+  "language": "Python",
+  "objective": {
+    "enhanced": {
+      "passed": 81,
+      "rate": 0.9529,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "fqdn=www.google.com\nsubdomain=www\ndomain=google\nsuffix=com\nipv4=\nipv6=\n",
+        "case": "feature11_data_source_configuration[0]",
+        "expected": "error=execution_failed\n",
+        "kind": "mismatch"
+      },
+      "total": 85
+    },
+    "hidden": {
+      "passed": 101,
+      "rate": 0.9902,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "fqdn=\nsubdomain=1.1.1\ndomain=1\ncom\nsuffix=\nipv4=\nipv6=\n",
+        "case": "feature4_unrecognized_and_local_names[6]",
+        "expected": "fqdn=\nsubdomain=1.1.1\ndomain=1\rcom\nsuffix=\nipv4=\nipv6=\n",
+        "kind": "mismatch"
+      },
+      "total": 102
+    },
+    "image": "realcode/098:env-807202de",
+    "public_visible": {
+      "passed": 38,
+      "rate": 1,
+      "total": 38
+    },
+    "repo": "realcode@098"
+  },
+  "output_tokens": 28349,
+  "real_key": "john-kurkowski__tldextract",
+  "structural": {
+    "class_similarity": 0.3333,
+    "gen_language": "Python",
+    "language": "Python",
+    "method_similarity": 0.1923,
+    "notes": {
+      "matched_class_like": 2,
+      "matched_methods": 10,
+      "orig_class_like": 6,
+      "orig_methods": 52,
+      "used_in_scope": true
+    },
+    "orig_language": "Python",
+    "repo": "realcode@098",
+    "scale": {
+      "generated_src_files": 9,
+      "generated_src_loc": 369,
+      "loc_coverage_ratio": 0.1322,
+      "orig_src_files": 18,
+      "orig_src_loc": 2791
+    }
+  }
+}

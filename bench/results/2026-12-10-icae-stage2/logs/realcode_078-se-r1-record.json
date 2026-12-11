@@ -1,0 +1,92 @@
+{
+  "agentic": {
+    "api_similarity": 0.1,
+    "critic_label": "claude-sonnet-5-5#shim",
+    "critic_status": "ok",
+    "design_quality": 0.45,
+    "repo": "realcode@078",
+    "semantic_similarity": 0.3
+  },
+  "cache_creation_tokens": 64046,
+  "cache_read_tokens": 1668472,
+  "code_path": "/home/user/bench/ICAE-EVAL/results/6424757224e14bc8803eb7f3e1ec38a2/realcode@078",
+  "container_id": "cc9523bb02f78724f826bd227dfd4d9ecf0aac7f25ce0890422c2a21ff419ff5",
+  "cost_usd": 1.7373824000000004,
+  "docker_tar": "/home/user/bench/ICAE-EVAL/docker_lang_official/golang_1.22.tar",
+  "ended_by": "done",
+  "gen_seconds": 523.8289133449999,
+  "generation": "success",
+  "image": "realcode/078:env-1ef73373",
+  "input_tokens": 80,
+  "interaction": {
+    "budget_usage_rate": 100,
+    "constraint_coverage": 66.7,
+    "fallback_rate": 43.8,
+    "ok": true
+  },
+  "language": "Go",
+  "objective": {
+    "enhanced": {
+      "passed": 31,
+      "rate": 0.5962,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "status=200\\ncontent_type=text/html; charset=utf-8\\nupstream_method=GET\\nupstream_path=/\\nupstream_query=\\nbody=\\n",
+        "case": "feature1_proxy_routing[0]",
+        "expected": "status=200\ncontent_type=text/html; charset=utf-8\nupstream_method=GET\nupstream_path=/\nupstream_query=\nbody=\n",
+        "kind": "mismatch"
+      },
+      "total": 52
+    },
+    "hidden": {
+      "passed": 26,
+      "rate": 0.8125,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "status=200\\ncontent_type=text/plain; charset=utf-8\\nupstream_method=GET\\nupstream_path=/articles\\nupstream_query=page=2\\nbody=Article listing body\\n",
+        "case": "feature1_proxy_routing[0]",
+        "expected": "status=200\ncontent_type=text/plain; charset=utf-8\nupstream_method=GET\nupstream_path=/articles\nupstream_query=page=2\nbody=Article listing body\n",
+        "kind": "mismatch"
+      },
+      "total": 32
+    },
+    "image": "realcode/078:env-1ef73373",
+    "public_visible": {
+      "passed": 12,
+      "rate": 0.8571,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "status=200\\ncontent_type=text/plain; charset=utf-8\\nupstream_method=GET\\nupstream_path=/articles\\nupstream_query=page=2\\nbody=Article listing body\\n",
+        "case": "feature1_proxy_routing[0]",
+        "expected": "status=200\ncontent_type=text/plain; charset=utf-8\nupstream_method=GET\nupstream_path=/articles\nupstream_query=page=2\nbody=Article listing body\n",
+        "kind": "mismatch"
+      },
+      "total": 14
+    },
+    "repo": "realcode@078"
+  },
+  "output_tokens": 44550,
+  "real_key": "basecamp__thruster",
+  "structural": {
+    "class_similarity": 0.0588,
+    "gen_language": "Go",
+    "language": "Go",
+    "method_similarity": 0.0079,
+    "notes": {
+      "matched_class_like": 1,
+      "matched_methods": 1,
+      "orig_class_like": 17,
+      "orig_methods": 126,
+      "used_in_scope": true
+    },
+    "orig_language": "Go",
+    "repo": "realcode@078",
+    "scale": {
+      "generated_src_files": 17,
+      "generated_src_loc": 1228,
+      "loc_coverage_ratio": 0.5273,
+      "orig_src_files": 30,
+      "orig_src_loc": 2329
+    }
+  }
+}

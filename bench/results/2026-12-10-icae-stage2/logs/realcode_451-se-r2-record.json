@@ -1,0 +1,92 @@
+{
+  "agentic": {
+    "api_similarity": 0.2,
+    "critic_label": "claude-sonnet-5-5#shim",
+    "critic_status": "ok",
+    "design_quality": 0.4,
+    "repo": "realcode@451",
+    "semantic_similarity": 0.25
+  },
+  "cache_creation_tokens": 98936,
+  "cache_read_tokens": 2365912,
+  "code_path": "/home/user/bench/ICAE-EVAL/results/72694917c3a5421f81af57587435b722/realcode@451",
+  "container_id": "558f83e5ea78e8961993d2c62d9b82ec7839bbe7bd4350a91cac23ab8470785f",
+  "cost_usd": 2.7401744000000003,
+  "docker_tar": "/home/user/bench/ICAE-EVAL/docker_lang_official/python_3.11.tar",
+  "ended_by": "done",
+  "gen_seconds": 789.365274476,
+  "generation": "success",
+  "image": "realcode/451:env-807202de",
+  "input_tokens": 96,
+  "interaction": {
+    "budget_usage_rate": 100,
+    "constraint_coverage": 16.2,
+    "fallback_rate": 18.8,
+    "ok": true
+  },
+  "language": "Python",
+  "objective": {
+    "enhanced": {
+      "passed": 0,
+      "rate": 0,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "signed=entity-1.d9bb509d85649966e887ed33d2756d353c8fdc60\nsignature=d9bb509d85649966e887ed33d2756d353c8fdc60\n",
+        "case": "feature10_1_sign[0]",
+        "expected": "signed=entity-1.d9bb509d85649966e887ed33d2756d353c8fdc60\nsignature=d9bb509d85649966e887ed33d2756d353c8fdc60",
+        "kind": "mismatch"
+      },
+      "total": 183
+    },
+    "hidden": {
+      "passed": 0,
+      "rate": 0,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "signed=split.18375e11927c10b772d57d7535888545782bd7cf\nsignature=18375e11927c10b772d57d7535888545782bd7cf\n",
+        "case": "feature10_1_sign[0]",
+        "expected": "signed=split.18375e11927c10b772d57d7535888545782bd7cf\nsignature=18375e11927c10b772d57d7535888545782bd7cf",
+        "kind": "mismatch"
+      },
+      "total": 197
+    },
+    "image": "realcode/451:env-807202de",
+    "public_visible": {
+      "passed": 0,
+      "rate": 0,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "signed=split.18375e11927c10b772d57d7535888545782bd7cf\nsignature=18375e11927c10b772d57d7535888545782bd7cf\n",
+        "case": "feature10_1_sign[0]",
+        "expected": "signed=split.18375e11927c10b772d57d7535888545782bd7cf\nsignature=18375e11927c10b772d57d7535888545782bd7cf",
+        "kind": "mismatch"
+      },
+      "total": 164
+    },
+    "repo": "realcode@451"
+  },
+  "output_tokens": 73756,
+  "real_key": "alephdata__followthemoney",
+  "structural": {
+    "class_similarity": 0.5156,
+    "gen_language": "Python",
+    "language": "Python",
+    "method_similarity": 0.3024,
+    "notes": {
+      "matched_class_like": 33,
+      "matched_methods": 62,
+      "orig_class_like": 64,
+      "orig_methods": 205,
+      "used_in_scope": true
+    },
+    "orig_language": "Python",
+    "repo": "realcode@451",
+    "scale": {
+      "generated_src_files": 11,
+      "generated_src_loc": 2531,
+      "loc_coverage_ratio": 0.0423,
+      "orig_src_files": 130,
+      "orig_src_loc": 59867
+    }
+  }
+}

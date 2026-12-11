@@ -1,0 +1,92 @@
+{
+  "agentic": {
+    "api_similarity": 0.35,
+    "critic_label": "claude-sonnet-5-5#shim",
+    "critic_status": "ok",
+    "design_quality": 0.72,
+    "repo": "realcode@042",
+    "semantic_similarity": 0.5
+  },
+  "cache_creation_tokens": 44493,
+  "cache_read_tokens": 858101,
+  "code_path": "/home/user/bench/ICAE-EVAL/results/8d05bb655a1c4c1d998414973cfc6034/realcode@042",
+  "container_id": "1cd926cf51f30b20e96c29a068aa059577e3bba3a401dbe9c928bf9c587e8b11",
+  "cost_usd": 1.1081922,
+  "docker_tar": "/home/user/bench/ICAE-EVAL/docker_lang_official/python_3.11.tar",
+  "ended_by": "done",
+  "gen_seconds": 333.097889776,
+  "generation": "success",
+  "image": "realcode/042:env-807202de",
+  "input_tokens": 52,
+  "interaction": {
+    "budget_usage_rate": 75,
+    "constraint_coverage": 24.2,
+    "fallback_rate": 75,
+    "ok": true
+  },
+  "language": "Python",
+  "objective": {
+    "enhanced": {
+      "passed": 0,
+      "rate": 0,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "",
+        "case": "enhanced_decode_bytes[0]",
+        "expected": "decoded=\n",
+        "kind": "mismatch"
+      },
+      "total": 37
+    },
+    "hidden": {
+      "passed": 0,
+      "rate": 0,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "\u003chtml\u003e\u003chead\u003e\u003c/head\u003e\u003cbody\u003esome text here\u003c/body\u003e\u003c/html\u003e",
+        "case": "feature1_1_whitespace[0]",
+        "expected": "\u003chtml\u003e\u003chead\u003e\u003c/head\u003e\u003cbody\u003esome text here \u003c/body\u003e\u003c/html\u003e\n",
+        "kind": "mismatch"
+      },
+      "total": 48
+    },
+    "image": "realcode/042:env-807202de",
+    "public_visible": {
+      "passed": 0,
+      "rate": 0,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "\u003chtml\u003e\u003chead\u003e\u003c/head\u003e\u003cbody\u003esome text here\u003c/body\u003e\u003c/html\u003e",
+        "case": "feature1_1_whitespace[0]",
+        "expected": "\u003chtml\u003e\u003chead\u003e\u003c/head\u003e\u003cbody\u003esome text here \u003c/body\u003e\u003c/html\u003e\n",
+        "kind": "mismatch"
+      },
+      "total": 33
+    },
+    "repo": "realcode@042"
+  },
+  "output_tokens": 29021,
+  "real_key": "cobrateam__django-htmlmin",
+  "structural": {
+    "class_similarity": 1,
+    "gen_language": "Python",
+    "language": "Python",
+    "method_similarity": 0.75,
+    "notes": {
+      "matched_class_like": 1,
+      "matched_methods": 9,
+      "orig_class_like": 1,
+      "orig_methods": 12,
+      "used_in_scope": true
+    },
+    "orig_language": "Python",
+    "repo": "realcode@042",
+    "scale": {
+      "generated_src_files": 10,
+      "generated_src_loc": 633,
+      "loc_coverage_ratio": 0.4417,
+      "orig_src_files": 61,
+      "orig_src_loc": 1433
+    }
+  }
+}

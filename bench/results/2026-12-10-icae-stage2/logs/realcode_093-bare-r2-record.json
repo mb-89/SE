@@ -1,0 +1,92 @@
+{
+  "agentic": {
+    "api_similarity": 0.05,
+    "critic_label": "claude-sonnet-5-5#shim",
+    "critic_status": "ok",
+    "design_quality": 0.3,
+    "repo": "realcode@093",
+    "semantic_similarity": 0.12
+  },
+  "cache_creation_tokens": 41724,
+  "cache_read_tokens": 781353,
+  "code_path": "/home/user/bench/ICAE-EVAL/results/86efd82d634c4eb0ae604095b1ff88d0/realcode@093",
+  "container_id": "74c118237367086420f184bc104fc6cf42bae97974c1fb8cb87bf7c84548bf52",
+  "cost_usd": 0.9996826,
+  "docker_tar": "/home/user/bench/ICAE-EVAL/docker_lang_official/golang_1.22.tar",
+  "ended_by": "done",
+  "gen_seconds": 321.48251906999997,
+  "generation": "success",
+  "image": "realcode/093:env-1ef73373",
+  "input_tokens": 50,
+  "interaction": {
+    "budget_usage_rate": 87.5,
+    "constraint_coverage": 85.7,
+    "fallback_rate": 92.9,
+    "ok": true
+  },
+  "language": "Go",
+  "objective": {
+    "enhanced": {
+      "passed": 33,
+      "rate": 0.9429,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "provide ok keys=A\ninvoke ok A=-9223372036854775808\n",
+        "case": "feature1_provide_and_invoke[2]",
+        "expected": "provide ok keys=A\ninvoke ok A=9223372036854775807\n",
+        "kind": "mismatch"
+      },
+      "total": 35
+    },
+    "hidden": {
+      "passed": 23,
+      "rate": 0.9583,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "provide ok keys=\n",
+        "case": "feature7_4_invalid_provide_target[1]",
+        "expected": "provide error=not_a_constructor\n",
+        "kind": "mismatch"
+      },
+      "total": 24
+    },
+    "image": "realcode/093:env-1ef73373",
+    "public_visible": {
+      "passed": 15,
+      "rate": 0.9375,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "provide ok keys=\n",
+        "case": "feature7_4_invalid_provide_target[1]",
+        "expected": "provide error=not_a_constructor\n",
+        "kind": "mismatch"
+      },
+      "total": 16
+    },
+    "repo": "realcode@093"
+  },
+  "output_tokens": 25471,
+  "real_key": "uber-go__dig",
+  "structural": {
+    "class_similarity": 0.1,
+    "gen_language": "Go",
+    "language": "Go",
+    "method_similarity": 0.0667,
+    "notes": {
+      "matched_class_like": 1,
+      "matched_methods": 3,
+      "orig_class_like": 10,
+      "orig_methods": 45,
+      "used_in_scope": true
+    },
+    "orig_language": "Go",
+    "repo": "realcode@093",
+    "scale": {
+      "generated_src_files": 3,
+      "generated_src_loc": 810,
+      "loc_coverage_ratio": 0.306,
+      "orig_src_files": 13,
+      "orig_src_loc": 2647
+    }
+  }
+}

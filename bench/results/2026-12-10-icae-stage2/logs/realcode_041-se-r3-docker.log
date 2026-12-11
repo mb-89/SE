@@ -1,0 +1,15 @@
+HEAD /_ping true
+GET /v1.56/containers/6c21aa63bb181bb059d50cd63e59a67e17720977903cdc2e0daf5aa4bc240e20/json true
+POST /v1.56/containers/6c21aa63bb181bb059d50cd63e59a67e17720977903cdc2e0daf5aa4bc240e20/exec true
+POST /v1.56/exec/e2d31cfb3871125b9eb30b56a054bbc71414cbe88fd7d527c8a7eb1cb4031a17/start true
+GET /v1.56/exec/e2d31cfb3871125b9eb30b56a054bbc71414cbe88fd7d527c8a7eb1cb4031a17/json true
+HEAD /_ping true
+GET /v1.56/containers/6c21aa63bb181bb059d50cd63e59a67e17720977903cdc2e0daf5aa4bc240e20/json true
+POST /v1.56/containers/6c21aa63bb181bb059d50cd63e59a67e17720977903cdc2e0daf5aa4bc240e20/exec true
+POST /v1.56/exec/0627ae3fb8527991756e0ebe096e5f98a6b5864ffabda2025a04c54e6c93b90a/start true
+GET /v1.56/exec/0627ae3fb8527991756e0ebe096e5f98a6b5864ffabda2025a04c54e6c93b90a/json true
+HEAD /_ping true
+GET /v1.56/containers/6c21aa63bb181bb059d50cd63e59a67e17720977903cdc2e0daf5aa4bc240e20/json true
+POST /v1.56/containers/6c21aa63bb181bb059d50cd63e59a67e17720977903cdc2e0daf5aa4bc240e20/exec true
+POST /v1.56/exec/bed70a124364facf19c7d2d5c1065738f013b095df9582459e2b18e74bb9077a/start true
+GET /v1.56/exec/bed70a124364facf19c7d2d5c1065738f013b095df9582459e2b18e74bb9077a/json true

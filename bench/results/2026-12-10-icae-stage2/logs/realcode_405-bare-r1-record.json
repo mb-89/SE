@@ -1,0 +1,78 @@
+{
+  "agentic": {
+    "api_similarity": 0.1,
+    "critic_label": "claude-sonnet-5-5#shim",
+    "critic_status": "ok",
+    "design_quality": 0.55,
+    "repo": "realcode@405",
+    "semantic_similarity": 0.12
+  },
+  "cache_creation_tokens": 27056,
+  "cache_read_tokens": 357363,
+  "code_path": "/home/user/bench/ICAE-EVAL/results/e717c422f82a4f2b9f737dd9ec7a4eae/realcode@405",
+  "container_id": "1a35c7f92bfe4431cbe0a05dc8184e71850b0f3688f53b2af8084dc3a3f5caba",
+  "cost_usd": 0.5278846,
+  "docker_tar": "/home/user/bench/ICAE-EVAL/docker_lang_official/python_3.11.tar",
+  "ended_by": "done",
+  "gen_seconds": 140.34864327900002,
+  "generation": "success",
+  "image": "realcode/405:env-807202de",
+  "input_tokens": 26,
+  "interaction": {
+    "budget_usage_rate": 75,
+    "constraint_coverage": 66.7,
+    "fallback_rate": 8.3,
+    "ok": true
+  },
+  "language": "Python",
+  "objective": {
+    "enhanced": {
+      "passed": 15,
+      "rate": 0.7895,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "input=pkg==\nidentifier=pkg\n",
+        "case": "enhanced_catalog_edges[6]",
+        "expected": "input=pkg==\nidentifier=pkg==\n",
+        "kind": "mismatch"
+      },
+      "total": 19
+    },
+    "hidden": {
+      "passed": 23,
+      "rate": 1,
+      "total": 23
+    },
+    "image": "realcode/405:env-807202de",
+    "public_visible": {
+      "passed": 12,
+      "rate": 1,
+      "total": 12
+    },
+    "repo": "realcode@405"
+  },
+  "output_tokens": 11993,
+  "real_key": "netromdk__vermin",
+  "structural": {
+    "class_similarity": 0,
+    "gen_language": "Python",
+    "language": "Python",
+    "method_similarity": 0.0063,
+    "notes": {
+      "matched_class_like": 0,
+      "matched_methods": 2,
+      "orig_class_like": 12,
+      "orig_methods": 315,
+      "used_in_scope": false
+    },
+    "orig_language": "Python",
+    "repo": "realcode@405",
+    "scale": {
+      "generated_src_files": 2,
+      "generated_src_loc": 151,
+      "loc_coverage_ratio": 0.0055,
+      "orig_src_files": 53,
+      "orig_src_loc": 27343
+    }
+  }
+}

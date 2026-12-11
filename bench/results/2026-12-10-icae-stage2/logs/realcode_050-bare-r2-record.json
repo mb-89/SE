@@ -1,0 +1,92 @@
+{
+  "agentic": {
+    "api_similarity": 0.3,
+    "critic_label": "claude-sonnet-5-5#shim",
+    "critic_status": "ok",
+    "design_quality": 0.5,
+    "repo": "realcode@050",
+    "semantic_similarity": 0.4
+  },
+  "cache_creation_tokens": 80135,
+  "cache_read_tokens": 1378083,
+  "code_path": "/home/user/bench/ICAE-EVAL/results/0e2dbd31152d47cf9d935c45fa223586/realcode@050",
+  "container_id": "fcac44235a73d64cd2092e3fdf8e5da5f7dd9332632a213260f4428c79763412",
+  "cost_usd": 2.1381326,
+  "docker_tar": "/home/user/bench/ICAE-EVAL/docker_lang_official/python_3.11.tar",
+  "ended_by": "done",
+  "gen_seconds": 559.043594481,
+  "generation": "success",
+  "image": "realcode/050:env-807202de",
+  "input_tokens": 64,
+  "interaction": {
+    "budget_usage_rate": 100,
+    "constraint_coverage": 37.1,
+    "fallback_rate": 0,
+    "ok": true
+  },
+  "language": "Python",
+  "objective": {
+    "enhanced": {
+      "passed": 5,
+      "rate": 0.5,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "error=KeyError: \"unknown scenario: 'query_cache_controls'\"\n",
+        "case": "feature5_policy_boundary_modes[0]",
+        "expected": "database=default\ncache_control=no_cache_from_manager\nrecord=id=1 val=42 from_cache=absent\n",
+        "kind": "mismatch"
+      },
+      "total": 10
+    },
+    "hidden": {
+      "passed": 12,
+      "rate": 0.5714,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "error=KeyError: \"unknown scenario: 'reverse_relation_invalidation'\"\n",
+        "case": "feature2_5_reverse_relation_membership_invalidation[0]",
+        "expected": "database=default\ninvalidation=reverse_relation_membership\ninitial_values=[]\nafter_first_create_values=[42]\nafter_second_create_values=[42, 17]\n",
+        "kind": "mismatch"
+      },
+      "total": 21
+    },
+    "image": "realcode/050:env-807202de",
+    "public_visible": {
+      "passed": 12,
+      "rate": 0.5714,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "error=KeyError: \"unknown scenario: 'reverse_relation_invalidation'\"\n",
+        "case": "feature2_5_reverse_relation_membership_invalidation[0]",
+        "expected": "database=default\ninvalidation=reverse_relation_membership\ninitial_values=[]\nafter_first_create_values=[42]\nafter_second_create_values=[42, 17]\n",
+        "kind": "mismatch"
+      },
+      "total": 21
+    },
+    "repo": "realcode@050"
+  },
+  "output_tokens": 61059,
+  "real_key": "django-cache-machine__django-cache-machine",
+  "structural": {
+    "class_similarity": 0.4444,
+    "gen_language": "Python",
+    "language": "Python",
+    "method_similarity": 0.5686,
+    "notes": {
+      "matched_class_like": 8,
+      "matched_methods": 29,
+      "orig_class_like": 18,
+      "orig_methods": 51,
+      "used_in_scope": true
+    },
+    "orig_language": "Python",
+    "repo": "realcode@050",
+    "scale": {
+      "generated_src_files": 10,
+      "generated_src_loc": 2226,
+      "loc_coverage_ratio": 1.4751,
+      "orig_src_files": 19,
+      "orig_src_loc": 1509
+    }
+  }
+}

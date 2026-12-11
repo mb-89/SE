@@ -1,0 +1,92 @@
+{
+  "agentic": {
+    "api_similarity": 0.35,
+    "critic_label": "claude-sonnet-5-5#shim",
+    "critic_status": "ok",
+    "design_quality": 0.45,
+    "repo": "realcode@129",
+    "semantic_similarity": 0.5
+  },
+  "cache_creation_tokens": 53677,
+  "cache_read_tokens": 1003868,
+  "code_path": "/home/user/bench/ICAE-EVAL/results/62104f59319c4067afd9ae9b71c753f3/realcode@129",
+  "container_id": "6f2034f3a03865ae924ba4d44b6f224144f59c3133be8692663e0f8bda4dffa7",
+  "cost_usd": 1.3822495999999997,
+  "docker_tar": "/home/user/bench/ICAE-EVAL/docker_lang_official/python_3.11.tar",
+  "ended_by": "done",
+  "gen_seconds": 409.540200766,
+  "generation": "success",
+  "image": "realcode/129:env-807202de",
+  "input_tokens": 60,
+  "interaction": {
+    "budget_usage_rate": 100,
+    "constraint_coverage": 22.2,
+    "fallback_rate": 18.8,
+    "ok": true
+  },
+  "language": "Python",
+  "objective": {
+    "enhanced": {
+      "passed": 2,
+      "rate": 0.1333,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "state new=true changed=false empty=true len=0 identity=null created=1000000000 contents={}\nresult=false\nstate new=true changed=false empty=true len=0 identity=null created=1000000000 contents={}\nstate new=true changed=true empty=false len=1 identity=null created=1000000000 contents={\"numbers\": [1, 2",
+        "case": "enhanced_feature1_session_edges[0]",
+        "expected": "state new=true changed=false empty=true len=0 identity=null created=1000000000 contents={}\ncontains \"missing\"=false\nstate new=true changed=true empty=false len=1 identity=null created=1000000000 contents={\"numbers\": [1, 2, 3]}\ncontains \"numbers\"=true\n",
+        "kind": "mismatch"
+      },
+      "total": 15
+    },
+    "hidden": {
+      "passed": 20,
+      "rate": 0.4348,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "state new=false changed=false empty=true len=0 identity=\"test_identity\" created=1000000000 contents={}\nresult=false\nstate new=false changed=false empty=true len=0 identity=\"test_identity\" created=1000000000 contents={}\nresult=false\nstate new=false changed=false empty=true len=0 identity=\"test_identi",
+        "case": "feature1_2_mapping_ops[0]",
+        "expected": "state new=false changed=false empty=true len=0 identity=\"test_identity\" created=1000000000 contents={}\ncontains \"foo\"=false\ncontains \"key\"=false\n",
+        "kind": "mismatch"
+      },
+      "total": 46
+    },
+    "image": "realcode/129:env-807202de",
+    "public_visible": {
+      "passed": 18,
+      "rate": 0.4286,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "state new=false changed=false empty=false len=1 identity=\"test_identity\" created=1000000000 contents={\"foo\": \"bar\"}\nstate new=false changed=true empty=false len=2 identity=\"test_identity\" created=1000000000 contents={\"foo\": \"bar\", \"key\": \"value\"}\nstate new=false changed=true empty=false len=1 identi",
+        "case": "feature1_2_mapping_ops[0]",
+        "expected": "state new=false changed=false empty=false len=1 identity=\"test_identity\" created=1000000000 contents={\"foo\": \"bar\"}\nstate new=false changed=true empty=false len=2 identity=\"test_identity\" created=1000000000 contents={\"foo\": \"bar\", \"key\": \"value\"}\nstate new=false changed=true empty=false len=1 identi",
+        "kind": "mismatch"
+      },
+      "total": 42
+    },
+    "repo": "realcode@129"
+  },
+  "output_tokens": 37591,
+  "real_key": "aio-libs__aiohttp-session",
+  "structural": {
+    "class_similarity": 0.7143,
+    "gen_language": "Python",
+    "language": "Python",
+    "method_similarity": 0.6977,
+    "notes": {
+      "matched_class_like": 5,
+      "matched_methods": 30,
+      "orig_class_like": 7,
+      "orig_methods": 43,
+      "used_in_scope": false
+    },
+    "orig_language": "Python",
+    "repo": "realcode@129",
+    "scale": {
+      "generated_src_files": 8,
+      "generated_src_loc": 1298,
+      "loc_coverage_ratio": 0.3758,
+      "orig_src_files": 29,
+      "orig_src_loc": 3454
+    }
+  }
+}

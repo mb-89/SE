@@ -260,9 +260,18 @@ func run(args []string) error {
 	ev := exec.Command(filepath.Join(o.icae, ".venv/bin/python"), "-m", "harness.orchestrator", "eval",
 		"--append-id", o.appendID, "--repos", o.task, "--concurrency", "1")
 	ev.Dir = o.icae
+	// One evaluation at a time on this machine: the critic's calls are charged to a run by their time window.
+	lock, lerr := os.OpenFile(filepath.Join(o.homeRoot, "eval.lock"), os.O_CREATE|os.O_RDWR, 0o644)
+	if lerr == nil {
+		_ = syscall.Flock(int(lock.Fd()), syscall.LOCK_EX)
+	}
 	evStart := time.Now().Unix()
 	evOut, evErr := ev.CombinedOutput()
 	evEnd := time.Now().Unix()
+	if lerr == nil {
+		_ = syscall.Flock(int(lock.Fd()), syscall.LOCK_UN)
+		lock.Close()
+	}
 	_ = os.WriteFile(filepath.Join(o.out, "logs", name+"-eval.log"), evOut, 0o644)
 	logln("eval err=%v", evErr)
 	settings, _ := os.ReadFile(filepath.Join(o.icae, "results", o.appendID, "settings.json"))

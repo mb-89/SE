@@ -1,0 +1,78 @@
+{
+  "agentic": {
+    "api_similarity": 0.3,
+    "critic_label": "claude-sonnet-5-5#shim",
+    "critic_status": "ok",
+    "design_quality": 0.55,
+    "repo": "realcode@154",
+    "semantic_similarity": 0.3
+  },
+  "cache_creation_tokens": 48403,
+  "cache_read_tokens": 796708,
+  "code_path": "/home/user/bench/ICAE-EVAL/results/71a11491658e4ff38c004ebab56ccaca/realcode@154",
+  "container_id": "4f8c12270e84073a7e7e44bc370cad700c85ac77908a5863ebb56bdec1763011",
+  "cost_usd": 1.2209856,
+  "docker_tar": "/home/user/bench/ICAE-EVAL/docker_lang_official/golang_1.22.tar",
+  "ended_by": "done",
+  "gen_seconds": 365.16576511100004,
+  "generation": "success",
+  "image": "realcode/154:env-1ef73373",
+  "input_tokens": 50,
+  "interaction": {
+    "budget_usage_rate": 100,
+    "constraint_coverage": 47.8,
+    "fallback_rate": 25,
+    "ok": true
+  },
+  "language": "Go",
+  "objective": {
+    "enhanced": {
+      "passed": 23,
+      "rate": 0.7931,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "lonely=(MISSING)\n",
+        "case": "feature1_1_prefix_encoder_enhanced[3]",
+        "expected": "error=invalid_keyvals\n",
+        "kind": "mismatch"
+      },
+      "total": 29
+    },
+    "hidden": {
+      "passed": 23,
+      "rate": 1,
+      "total": 23
+    },
+    "image": "realcode/154:env-1ef73373",
+    "public_visible": {
+      "passed": 23,
+      "rate": 1,
+      "total": 23
+    },
+    "repo": "realcode@154"
+  },
+  "output_tokens": 33711,
+  "real_key": "go-kit__kit",
+  "structural": {
+    "class_similarity": 0.0392,
+    "gen_language": "Go",
+    "language": "Go",
+    "method_similarity": 0.02,
+    "notes": {
+      "matched_class_like": 6,
+      "matched_methods": 23,
+      "orig_class_like": 153,
+      "orig_methods": 1149,
+      "used_in_scope": true
+    },
+    "orig_language": "Go",
+    "repo": "realcode@154",
+    "scale": {
+      "generated_src_files": 11,
+      "generated_src_loc": 1091,
+      "loc_coverage_ratio": 0.2534,
+      "orig_src_files": 62,
+      "orig_src_loc": 4305
+    }
+  }
+}
