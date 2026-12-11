@@ -1,0 +1,248 @@
+{
+  "benchmark": "SlopCodeBench",
+  "problems_repo": "https://github.com/gabeorlanski/scb-problems",
+  "problems_commit": "9cd9ca3a51c3d3e2a99d2488a25baf73a2204451",
+  "seed": 20261210,
+  "method": "Python 3 random.Random(seed). The 36 problems sorted by name; the 4 pilot problems are forced into dev. The other 32, sorted by name, are shuffled once with the seeded generator; the first 14 join dev, the last 18 are held out. Stage 2 dev = the 4 pilot problems + the first 2 of those 14 (in shuffled order). Stage 2 held-out: the 18 held-out problems, sorted by name, shuffled with the same generator (its next draw); the first 6.",
+  "rule": "Learnings and change requests may use dev results only; held-out results go into numbers only.",
+  "dev": [
+    "cfgpipe",
+    "database_migration",
+    "dynamic_config_service_api",
+    "etl_pipeline",
+    "eve_jump_planner",
+    "eve_route_planner",
+    "execution_server",
+    "file_backup",
+    "file_merger",
+    "layered_config_synthesizer",
+    "meshctl",
+    "migrate_configs",
+    "pwd_manager",
+    "rejector",
+    "sith",
+    "test_translator",
+    "textdrop",
+    "xjq"
+  ],
+  "held_out": [
+    "circuit_eval",
+    "code_search",
+    "dag_execution",
+    "datagate",
+    "dynamic_buffer",
+    "env_manager",
+    "eve_industry",
+    "eve_market_tools",
+    "file_query_tool",
+    "forge",
+    "l2m",
+    "log_query",
+    "metric_transform_lang",
+    "mocked_http",
+    "mvvault",
+    "recli",
+    "sheeteval",
+    "trajectory_api"
+  ],
+  "stage2": {
+    "dev": [
+      "database_migration",
+      "etl_pipeline",
+      "eve_route_planner",
+      "execution_server",
+      "file_backup",
+      "pwd_manager"
+    ],
+    "held_out": [
+      "circuit_eval",
+      "dynamic_buffer",
+      "file_query_tool",
+      "log_query",
+      "mocked_http",
+      "mvvault"
+    ]
+  },
+  "problems": {
+    "cfgpipe": {
+      "checkpoints": 6,
+      "category": "configuration-management",
+      "difficulty": "Easy"
+    },
+    "circuit_eval": {
+      "checkpoints": 8,
+      "category": "simulation",
+      "difficulty": "Medium"
+    },
+    "code_search": {
+      "checkpoints": 5,
+      "category": "developer-tools",
+      "difficulty": "Easy"
+    },
+    "dag_execution": {
+      "checkpoints": 3,
+      "category": "dsl",
+      "difficulty": "Hard"
+    },
+    "database_migration": {
+      "checkpoints": 5,
+      "category": "databases",
+      "difficulty": "Medium"
+    },
+    "datagate": {
+      "checkpoints": 7,
+      "category": "web",
+      "difficulty": "Easy"
+    },
+    "dynamic_buffer": {
+      "checkpoints": 4,
+      "category": "data-processing",
+      "difficulty": "Hard"
+    },
+    "dynamic_config_service_api": {
+      "checkpoints": 4,
+      "category": "web",
+      "difficulty": "Medium"
+    },
+    "env_manager": {
+      "checkpoints": 5,
+      "category": "cli-tools",
+      "difficulty": "Easy"
+    },
+    "etl_pipeline": {
+      "checkpoints": 5,
+      "category": "data-processing",
+      "difficulty": "Easy"
+    },
+    "eve_industry": {
+      "checkpoints": 6,
+      "category": "data-processing",
+      "difficulty": "Hard"
+    },
+    "eve_jump_planner": {
+      "checkpoints": 3,
+      "category": "algorithms",
+      "difficulty": "Medium"
+    },
+    "eve_market_tools": {
+      "checkpoints": 4,
+      "category": "web",
+      "difficulty": "Hard"
+    },
+    "eve_route_planner": {
+      "checkpoints": 3,
+      "category": "algorithms",
+      "difficulty": "Medium"
+    },
+    "execution_server": {
+      "checkpoints": 6,
+      "category": "networking",
+      "difficulty": "Easy"
+    },
+    "file_backup": {
+      "checkpoints": 4,
+      "category": "file-systems",
+      "difficulty": "Easy"
+    },
+    "file_merger": {
+      "checkpoints": 4,
+      "category": "data-processing",
+      "difficulty": "Medium"
+    },
+    "file_query_tool": {
+      "checkpoints": 5,
+      "category": "data-processing",
+      "difficulty": "Medium"
+    },
+    "forge": {
+      "checkpoints": 8,
+      "category": "web",
+      "difficulty": "Easy"
+    },
+    "l2m": {
+      "checkpoints": 5,
+      "category": "developer-tools",
+      "difficulty": "Easy"
+    },
+    "layered_config_synthesizer": {
+      "checkpoints": 4,
+      "category": "configuration-management",
+      "difficulty": "Medium"
+    },
+    "log_query": {
+      "checkpoints": 5,
+      "category": "developer-tools",
+      "difficulty": "Medium"
+    },
+    "meshctl": {
+      "checkpoints": 8,
+      "category": "cli-tools",
+      "difficulty": "Hard"
+    },
+    "metric_transform_lang": {
+      "checkpoints": 5,
+      "category": "dsl",
+      "difficulty": "Hard"
+    },
+    "migrate_configs": {
+      "checkpoints": 5,
+      "category": "cli-tools",
+      "difficulty": "Easy"
+    },
+    "mocked_http": {
+      "checkpoints": 8,
+      "category": "web",
+      "difficulty": "Hard"
+    },
+    "mvvault": {
+      "checkpoints": 6,
+      "category": "cli-tools",
+      "difficulty": "Medium"
+    },
+    "pwd_manager": {
+      "checkpoints": 5,
+      "category": "cli-tools",
+      "difficulty": "Medium"
+    },
+    "recli": {
+      "checkpoints": 8,
+      "category": "developer-tools",
+      "difficulty": "Hard"
+    },
+    "rejector": {
+      "checkpoints": 5,
+      "category": "data-processing",
+      "difficulty": "Hard"
+    },
+    "sheeteval": {
+      "checkpoints": 7,
+      "category": "developer-tools",
+      "difficulty": "Hard"
+    },
+    "sith": {
+      "checkpoints": 6,
+      "category": "developer-tools",
+      "difficulty": "Hard"
+    },
+    "test_translator": {
+      "checkpoints": 8,
+      "category": "developer-tools",
+      "difficulty": "Hard"
+    },
+    "textdrop": {
+      "checkpoints": 6,
+      "category": "web",
+      "difficulty": "Easy"
+    },
+    "trajectory_api": {
+      "checkpoints": 5,
+      "category": "web",
+      "difficulty": "Medium"
+    },
+    "xjq": {
+      "checkpoints": 5,
+      "category": "developer-tools",
+      "difficulty": "Easy"
+    }
+  }
+}

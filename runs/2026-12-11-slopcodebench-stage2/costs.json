@@ -1,0 +1,65 @@
+{
+ "counted_usd": 503.42,
+ "counted_unreported_estimate_usd": 35.03,
+ "faulted_usd": 80.48,
+ "faulted_unreported_estimate_usd": 8.49,
+ "lost_runs": [
+  {
+   "job": "bare-run1-mocked_http",
+   "folder": "/home/user/bench/stage2/bare/run1/mocked_http/opus-5.5/scb_adapter-2.1.341_just-solve-done_none_20261210T2332",
+   "checkpoints_with_transcript": 1,
+   "usd_reported": 3.4234,
+   "reason": "cut by the container restart; the job ran again from its first checkpoint",
+   "note": "a turn cut mid-way reports no cost: the lost cost is at least this"
+  },
+  {
+   "job": "bare-run1-mvvault",
+   "folder": "/home/user/bench/stage2/bare/run1/mvvault/opus-5.5/scb_adapter-2.1.341_just-solve-done_none_20261210T2335",
+   "checkpoints_with_transcript": 5,
+   "usd_reported": 2.8234,
+   "reason": "cut by the container restart; the job ran again from its first checkpoint",
+   "note": "a turn cut mid-way reports no cost: the lost cost is at least this"
+  },
+  {
+   "job": "bare-run2-database_migration",
+   "folder": "/home/user/bench/stage2/bare/run2/database_migration/opus-5.5/scb_adapter-2.1.341_just-solve-done_none_20261210T2346",
+   "checkpoints_with_transcript": 1,
+   "usd_reported": 0.5331,
+   "reason": "cut by the container restart; the job ran again from its first checkpoint",
+   "note": "a turn cut mid-way reports no cost: the lost cost is at least this"
+  },
+  {
+   "job": "bare-run1-dynamic_buffer",
+   "folder": "/home/user/bench/stage2-fault/bare/run1/dynamic_buffer/opus-5.5/scb_adapter-2.1.341_just-solve-done_none_20261210T2211",
+   "checkpoints_with_transcript": 3,
+   "usd_reported": 12.6184,
+   "reason": "cut by the container restart; the job ran again from its first checkpoint",
+   "note": "a turn cut mid-way reports no cost: the lost cost is at least this"
+  },
+  {
+   "job": "bare-run2-dynamic_buffer",
+   "folder": "/home/user/bench/stage2-fault/bare/run2/dynamic_buffer/opus-5.5/scb_adapter-2.1.341_just-solve-done_none_20261211T0416",
+   "checkpoints_with_transcript": 1,
+   "usd_reported": 2.9744,
+   "reason": "adapter-1 run of a faulted problem, stopped by the operator; replaced by an adapter-2 run",
+   "note": "a turn cut mid-way reports no cost: the lost cost is at least this"
+  },
+  {
+   "job": "bare-run3-eve_route_planner",
+   "folder": "/home/user/bench/stage2-lost/bare/run3/eve_route_planner/opus-5.5/scb_adapter-2.1.341_just-solve-done_none_20261211T0417",
+   "checkpoints_with_transcript": 1,
+   "usd_reported": 0.474,
+   "reason": "cut by the operator (shared process group)",
+   "note": "a turn cut mid-way reports no cost: the lost cost is at least this"
+  },
+  {
+   "job": "se-run2-mocked_http",
+   "folder": "/home/user/bench/stage2-lost/se/run2/mocked_http/opus-5.5/scb_adapter-2.1.341_just-solve-done_none_20261211T0350",
+   "checkpoints_with_transcript": 5,
+   "usd_reported": 9.6779,
+   "reason": "cut by the operator (shared process group)",
+   "note": "a turn cut mid-way reports no cost: the lost cost is at least this"
+  }
+ ],
+ "lost_usd_at_least": 32.52
+}
