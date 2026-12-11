@@ -37,7 +37,7 @@ Every se run in stage 2 wrote its goals from the prompt alone. SlopCodeBench se:
 ## Measurement
 
 **L9. Count the agent's own tests as cost, not as code quality.**
-Only the se arm wrote test files (all 6 SlopCodeBench dev problems; bare none). scb-check scores every `.py` file, so se's erosion and verbosity look better. In the diagnostic, on the program file alone, se-process's verbosity lay between bare and se, and its erosion was the highest of the three.
+Only the se arm wrote test files (all 6 SlopCodeBench dev problems; bare none). scb-check scores every `.py` file, so se's erosion and verbosity look better. On program files only (stage 2 dev), the gap shrinks to a weak edge: erosion 0.758 / 0.705 with se lower in 46 of 84 pairs (no claim), verbosity 0.426 / 0.387 with se lower in 53 of 84 (weak). About two thirds of SlopCodeBench's own quality gap came from test files. Runs: `2026-12-11-slopcodebench-stage2/analysis/quality-program-only.md`.
 
 **L10. Run noise is large; 3 runs per cell is the minimum.**
 One ICAE task swung from 35 to 784 of 813 cases between two runs of the same arm. Single runs collapsed to 0 in both arms. Report macro rates beside micro, and outliers apart.
@@ -55,3 +55,6 @@ SlopCodeBench stage 2, adapter 1: killing claude after each turn also killed its
 
 **L14. Budget long runs against the weekly limit, not only in dollars.**
 Stage 2 took about $976 at list price, which is about 45 to 50 points of the person's weekly limit. Plan stages so that one fits next to normal work: dev half only, fewer runs where noise allows, small spikes first.
+
+**L15. scb-check 0.1.3 fails on U+2028 and U+2029 in string literals.**
+It splits files with `str.splitlines()` before tokenizing. SlopCodeBench stage 2 has no stored erosion or verbosity for 18 bare checkpoints for that reason; the headline medians leave them out. The program-only analysis escapes these characters and flags each row.
