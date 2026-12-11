@@ -16,7 +16,7 @@ The review is in `report.md`. This file records the person's answers and where e
 | Finding | Answer | Place |
 |---|---|---|
 | F3 "no trade-off" states a hope as a fact | Replaced by the cost-against-quality ruling | Goal system |
-| F4 factor is dollars, up to 2.7 | Fixed | Hostile FAQ |
+| F4 factor is dollars, up to 2.7 | No numbers in the FAQ: it refers to the benchmark history, which owns them. Each number has one owner (working rules) | Hostile FAQ |
 | F5 correction round undefined | Defined: one time the person sends delivered work back. The person's answers count as effort too | Efficiency |
 | F6 the efficiency need has no evidence | Logged | RAID A15 |
 | F7 the engineer has no measure | Steps the engineer does alone after the agent showed them once | Guidance |
