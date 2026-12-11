@@ -43,7 +43,13 @@ def isolation(cp: Path) -> str | None:
 PRICE = {"input": 4.0, "output": 20.0, "cache_read": 0.20, "cache_write_1h": 8.0, "cache_write_5m": 5.0}
 
 
-def unreported_estimate(stdout: Path, home: Path | None) -> dict | None:
+def claude_processes(stdout: Path) -> int:
+    """How many claude processes wrote this transcript (one init event each)."""
+    return sum(1 for e in jl(stdout.read_text()) if e.get("type") == "system" and e.get("subtype") == "init") \
+        if stdout.exists() else 0
+
+
+def unreported_estimate(stdout: Path, home: Path | None, everything: bool = False) -> dict | None:
     """A turn cut by the time limit writes no result, so claude reports no cost for it. Estimate that cost from Claude
     Code's session logs in the kept HOME: the messages (subagents included) that the stream had not reported before
     its last result, at list prices. None when nothing is unreported or there are no logs."""
@@ -55,7 +61,7 @@ def unreported_estimate(stdout: Path, home: Path | None) -> dict | None:
             sessions.append(e["session_id"])
         if e.get("type") == "assistant":
             seen.add((e.get("message") or {}).get("id"))
-        if e.get("type") == "adapter_turn_result":
+        if e.get("type") == "adapter_turn_result" and not everything:
             reported |= seen
     files = []
     for sid in dict.fromkeys(sessions):
@@ -133,7 +139,21 @@ def main() -> None:
                           "lane": j.get("lane"), "regress_new": g.get("new"), "regress_carried": g.get("carried"),
                           "regress_carried_never_passed": g.get("carried_never_passed"),
                           "regress_new_ids": g.get("new_ids")})
-                if r.get("ended_by") == "timeout":
+                sp = rd / r["task"] / r["step"] / "agent" / "stdout.jsonl"
+                r["claude_processes"] = claude_processes(sp)
+                logs = unreported_estimate(sp, home, everything=True) if r["claude_processes"] > 1 else None
+                if logs:
+                    # A resumed claude process can report the cost of the earlier processes again in total_cost_usd,
+                    # so the sum over processes counts it twice. Take cost and tokens from the session logs instead:
+                    # on single-process checkpoints the logs give total_cost_usd exactly (378 of 384 stage-2 rows).
+                    t = logs["tokens"]
+                    r.update({"usd_reported": r.get("usd"), "usd": logs["usd_estimate"],
+                              "usd_source": "session logs (more than one claude process)",
+                              "tokens_reported": [r.get(k) for k in ("tokens_in", "tokens_cache_write",
+                                                                    "tokens_cache_read", "tokens_out")],
+                              "tokens_in": t["input"], "tokens_cache_write": t["cache_write_1h"] + t["cache_write_5m"],
+                              "tokens_cache_read": t["cache_read"], "tokens_out": t["output"]})
+                elif r.get("ended_by") == "timeout":
                     est = unreported_estimate(rd / r["task"] / r["step"] / "agent" / "stdout.jsonl", home)
                     r["usd_unreported_estimate"] = est["usd_estimate"] if est else None
                     r["unreported_estimate"] = est
