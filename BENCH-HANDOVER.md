@@ -1,6 +1,6 @@
 # Bench manager handover
 
-For the next bench manager session. Start here; you need no other context. Written 11 Dec 2026 by the first bench manager (`session_01HPuFoJB2tNQt7gLYJTWPLy`).
+For the next bench manager session. Start here; you need no other context. Written by the first bench manager.
 
 ## 1. Your role
 
