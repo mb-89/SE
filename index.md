@@ -36,5 +36,6 @@ The cost of the sessions that ran the pilots, apart from the runs.
 
 | Session | Role | Cost (USD) |
 |---|---|---|
-| session_01HPuFoKuoemiTcRqiNdP2m4 | SlopCodeBench pilot | not available (get_session gives no cost) |
-| session_01HPuFoFsnkZYHm5bxuCSpEQ | ICAE-Bench pilot | not available (get_session gives no cost) |
+| session_01HPuFoKuoemiTcRqiNdP2m4 | SlopCodeBench pilot | 68.82 (get_session, 11 Dec 14:35Z) |
+| session_01HPuFoFsnkZYHm5bxuCSpEQ | ICAE-Bench pilot | 25.11 (get_session, 11 Dec 00:26Z) |
+| session_01HPuFoJB2tNQt7gLYJTWPLy | bench manager | 20.42 (get_session, 11 Dec 14:37Z) |
