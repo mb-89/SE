@@ -82,6 +82,10 @@ def main() -> None:
     ap.add_argument("--adapter2-dir", default="/home/user/bench/bin-v2", help="folder of adapter 2")
     ap.add_argument("--adapter2-problems", default="",
                     help="problems that run on adapter 2 (one adapter version per problem), comma separated")
+    ap.add_argument("--skip", default="", help="job names (arm-rK-problem) to leave out, e.g. a job still running")
+    ap.add_argument("--allow-same-problem", action="store_true",
+                    help="let two lanes run the same problem; only for problems that use no network ports")
+    ap.add_argument("--lane-offset", type=int, default=0, help="number lanes from offset+1, so lane folders stay new")
     ap.add_argument("--dry-run", action="store_true")
     a = ap.parse_args()
     out = Path(a.out).resolve()
@@ -95,7 +99,9 @@ def main() -> None:
     jobs_log = out / "jobs.jsonl"
     lock = threading.Lock()
     running: set[str] = set()
-    pending = [j for j in jobs if not (out / j[0] / f"run{j[1]}" / j[2] / "DONE").exists()]
+    skip = set(filter(None, a.skip.split(",")))
+    pending = [j for j in jobs if not (out / j[0] / f"run{j[1]}" / j[2] / "DONE").exists()
+               and f"{j[0]}-r{j[1]}-{j[2]}" not in skip]
     log_f = open(out / "driver.log", "a")
 
     def log(msg: str) -> None:
@@ -106,7 +112,7 @@ def main() -> None:
     def take():
         with lock:
             for j in pending:
-                if j[2] not in running:
+                if a.allow_same_problem or j[2] not in running:
                     pending.remove(j)
                     running.add(j[2])
                     return j
@@ -163,7 +169,7 @@ def main() -> None:
                                         "lane_tmp": str(tmp), "workspace_root": str(harness_tmp)}) + "\n")
             log(f"{end} lane{n} end {name} exit={code}")
 
-    threads = [threading.Thread(target=lane, args=(n,)) for n in range(1, a.lanes + 1)]
+    threads = [threading.Thread(target=lane, args=(n,)) for n in range(a.lane_offset + 1, a.lane_offset + a.lanes + 1)]
     for t in threads:
         t.start()
     for t in threads:
