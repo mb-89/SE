@@ -4,6 +4,13 @@ This branch holds the benchmark results of SE. It holds no code. It shares no hi
 
 Background: `ch8/benchmark-proposal.md` and `ch8/bench-brief.md` on the branch `concept-research`.
 
+## Where to start
+
+- `EXECUTIVE-SUMMARY.md`: the answer in one page.
+- `LESSONS.md`: every lesson with its evidence, by id (L1, L2, ...). Cite these in later arguments.
+- `index.md`: one row per run, defects and decisions.
+- `designs/`: benchmark designs not yet run.
+
 ## Layout
 
 ```
