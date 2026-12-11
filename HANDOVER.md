@@ -1,64 +1,78 @@
-# Handover: SE, iteration 2 starts
+# Handover: SE, iteration 2, chapter 2
 
-Iteration 1 is closed. Iteration 2 has started with stories and benchmarks. Start the next session from this file alone.
+Iteration 1 is closed. In iteration 2, chapter 1 is walked and Gate 1 passed. The next session walks chapter 2.
+Start the next session from this file alone. Each chapter gets a fresh integrator session, so that no session runs long.
 
-## Iteration 2: read this first
+## Start here
 
 **How we work.** Iteration 2 runs SE's own process by hand, against the board. Iteration 3 moves to SE's own tooling
 (Markdown, templates) and leaves the board. Every project that uses SE uses SE's process, SE included. The integrator
 session is not an SE agent, so SE's hooks do not fire on it.
 
-**Next session: walk the walk.** The person and the integrator walk chapter 2 and then chapter 3 with the new stories,
-and do the details. In this order:
-1. **Chapter 2, the learning path** (board container e1064: table e1066, notes e1067). "You" are a developer who joins
-   a team that uses SE. The path runs over two weeks; the stories branch from it. The notes card lists the decisions
-   and the open points.
+**The walk.** For each chapter: walk it with the person, put each change where it belongs, prepare the gate, then let
+a fresh cloud session do the gate. Order: chapter 1 (done), chapter 2 (next), chapter 3, then the rest.
+
+**Chapter 1: done.** Gate 1 passed. The review, the person's answers and the notes for later chapters are in
+[gate-reviews/i2-gate1/](gate-reviews/i2-gate1/) (`report.md`, `answers.md`). Read `answers.md` first: its section
+"Notes for later reviews" is the input to chapters 2 and 3.
+
+## Next: chapter 2
+
+Read the board's chapter 2 first (Concept book page). Then walk these, with the person:
+1. **The learning path** (container e1064: table e1066, notes e1067). "You" are a developer who joins a team that uses
+   SE. The path runs over two weeks, with days; the stories branch from it. Side stories exist per human stakeholder
+   (the SE developer in Story 9; a product manager later). The notes card lists decisions and open points.
 2. **The new stories.** Story 9, develop and release SE (e1054), a side story. Story 10, bless a work item (e1070).
-   Story 11, build your product on two fronts (e1074). Then their use cases, the context diagram and the
-   requirements in chapter 3, with traces and reviews. The notes in e1057 and e1058 are Story 9's trace draft.
-3. **The work item's form** (Story 10; [ch8/flow-direction.md](ch8/flow-direction.md), "The work item"). Draft its
-   look as an HTML mock-up. Drafting the look is design input, like an interface: implementation comes later. The
-   person wants energy put into this form, because it is used everywhere: it is how SE asks the person to decide.
-4. **The method for the rest:** the review queue holds work items. The plan and the two fronts are defined when we
-   reach chapter 7 (assumed: chapter 7 becomes "tests and planning").
-5. **Iteration 2's plan:** the SE breakages below, the MCP spike, the star architecture (CR-15).
+   Story 11, build your product on two fronts (e1074). Notes e1057 and e1058 are Story 9's trace draft.
+3. **The notes system** (a chapter 2 function, from Gate 1). A review writes notes about later chapters; they do not
+   count in its verdict; the next chapter's review reads them. Gate preparation lists the last review's open points
+   and notes, each with its state (method page, e357 and e178).
+4. **Feature planning: to discuss with the person; not decided.** Ideas and stories can be written early, in full, but
+   one iteration cannot take all of them. Something must decide what goes into which iteration. The person's leaning:
+   this sits after chapter 2, at chapter 2's granularity. A story or idea is enabled "later" and waits in the backlog.
+   Detailed decisions made too early get reverted, because things change. Discuss before writing anything down.
+5. **The work item's form** (Story 10; [ch8/flow-direction.md](ch8/flow-direction.md), "The work item"). Draft its
+   look as an HTML mock-up. The look is design input, like an interface. It is used everywhere: it is how SE asks the
+   person to decide. The person wants energy put into it.
+6. **Gate 2**: prepare it, then a fresh cloud session reviews (board e387 "How to run a gate"). The Gate 2 review card
+   is e284.
 
 **Board layout, chapter 2.** Middle column, the stories in path order: 1, 3, 10, 3.1, 9, 2, 3.2, 11, 5. Right column:
-the learning path, then "Off the path" (stories 4, 6, 7, 8), then the Gate 2 review. Next free id: see e385.
+the learning path, then "Off the path" (stories 4, 6, 7, 8), then the Gate 2 review.
 
-**The person's expectations, new in this session.**
-- Guidance and tools serve the engineer as much as the agent: SE teaches the method while the engineer works.
-- When told to do something, SE does it through its own method, not freestyle.
-- Agents write too much. Verbosity is stopped from the start, in prose and in code (backlog, "Verbosity").
-- The Teams audio bridge is the first side tool, for a small `tools` folder. The person sends it later.
+**After chapter 2: chapter 3.** Use cases, the context diagram and the requirements for the new stories, with traces.
+The Gate 1 notes for chapter 3: restate Q1 without its time target; retrace Q1 and F33 from the old "Speed" to
+Efficiency or Tools; judge Q1 by three zones (clear failure, clear win, the middle), not by exact thresholds.
 
-**Benchmarks.** The bench manager session (session_01HPuFoJB2tNQt7gLYJTWPLy) owns all benchmark work. Results go to
-the orphan branch `bench-results`. After each run it writes learnings.md: findings, causes from the transcripts, and
-ranked change-request candidates. The pilots: SlopCodeBench (session_01HPuFoKuoemiTcRqiNdP2m4, branch
-`bench/scb-pilot`) and ICAE-Bench (session_01HPuFoFsnkZYHm5bxuCSpEQ, branch `bench/icae-pilot`). Forward any pilot
-message that reaches the integrator to the bench manager.
+**Naming.** Review findings are numbered F1, F2 and so on in each report. Requirements in chapter 3 also use F
+(functional). The person found this confusing: give review findings their own prefix from Gate 2 on.
 
-**Overnight.** A worker session (session_01HPuFoGJiSxGPZLTsQUSETD, branch `fix/pilot-breakages`) fixes the breakages
-below, with no change to the method. The integrator lands the fix on `concept-research` and sends the commit to the
-bench manager, which then runs stage 2 on it (proposal, section 6), after a gate check that SE's process runs. The
-diagnostic `se-process` (the SE agent told to follow SE's process) also finishes. The person's rule for the fix: when
-SE is given a task, it walks its own process from top to bottom; only an explicit "skip the process" skips it.
+**Still unsettled.** Does iteration 2 build the templates and their HTML rendering, or only draft them? The
+integrator recommended building them in iteration 2. The person has not answered.
 
-What the pilots show, at n = 1:
-- On SlopCodeBench the two arms cannot be told apart. Hidden tests 91.4% bare, 87.8% SE; cost and verbosity inside
-  noise. The regression gap is two early misses counted again at each later checkpoint.
-- On ICAE-Bench SE passed 52% strict against 25%, mostly through one task where the bare agent used a wrong format.
-- **SE's process never ran.** The agent read "next: kickoff" and skipped it every time.
-- The bench manager's summary and ranked change-request candidates: `runs/PILOT-SUMMARY.md` on `bench-results`.
-  Benchmark cost so far about $77, of which $26 was an ICAE harness fault. Its advice: run stage 2 only after the
-  first three breakages below are fixed (kickoff, `se` on PATH, headless install).
+## Gates
 
-**SE breakages found by the pilots: fixed** (branch `fix/pilot-breakages`, landed at e82b02f3). A task now means
-walking SE's process; `se` is on the agent's PATH; the install runs headless; the session start names version, docs
-and next step; the friction from the `se-process` diagnostic is gone (checkpoint, explain, trace, change, config,
-step done). Stage 2 runs on this version.
+- The method is on the board's Methods page: gate preparation (e357), then rounds 1 to 8 (understandable and in form,
+  verify, validate, goals and traces, red team, steelman, rate every finding, verdict).
+- Gate preparation is always done. It is the last step that changes the work.
+- The gate does not change anything; it only writes its report. A fresh cloud session reviews (the "goldfish"):
+  give it the exported chapter (`tools/export_board.py`) and the method. It reports to the integrator.
+- Verdicts: passed; passed once the listed fixes are made; failed. Failed means it is clear or very likely that we do
+  not meet our goals, or the work is too incomplete to judge. Complete work with small flaws does not fail.
+- The person gives the verdict. Record the person's answers in `answers.md` next to the report.
 
-**Open, for the walk** (method or tool changes, not made in the fix):
+## Benchmarks
+
+All benchmark work is owned by a bench manager session. The old bench manager and pilot sessions are closed. To run a
+benchmark, start a new bench manager session from `BENCH-HANDOVER.md` on the orphan branch `bench-results`. That
+branch owns every benchmark number: `LESSONS.md` and `runs/`. Do not copy its numbers into the book or the board;
+refer to it. No run starts without the person.
+
+Next for benchmarks: the Loop Tuner design (`designs/loop-tuner.md` on `bench-results`), a small `se next` test, and
+the cheap third arm (a plain agent plus "ask for exact examples"). The open benchmarks so far do not test the bet
+(RAID I1).
+
+**Open, for the walk** (SE method or tool changes, found by the pilots, not yet made):
 - No SE step owns the code: the default model ends at step 6.3, so the build has no step and no commit path.
 - `se checkpoint` refuses while other changes are in the tree; agents loop on `git stash` and commit steps again.
 - Kickoff does not ask about open points; it writes them as assumptions.
@@ -66,7 +80,32 @@ step done). Stage 2 runs on this version.
 - `se new` never commits its own files, so a later checkpoint refuses them (`.gitignore`); agents commit them with plain git.
 - A new task in a done project leaves SE green ("the work is done"): new input does not make the steps out of date.
 - `RUNME setup install` does not replace an installed SE of the same version.
-- The process costs 3.4 times a bare run on one problem (diagnostic, n = 1); SE's own steps took 56% of the output.
+- SE's own process is costly on a small problem (benchmark lesson L2 and the `se-process` diagnostic).
+
+**Iteration 2's first packages** (after the walk): the full installed model, `se next`, change intake, asking at
+gaps; the MCP spike; the star architecture (CR-15).
+
+## The person's expectations, from this iteration
+
+- Guidance and tools serve the engineer as much as the agent: SE teaches the method while the engineer works.
+- When told to do something, SE walks its own process. Only an explicit "skip the process" skips it.
+- Agents write too much. Verbosity is stopped from the start, in prose and in code (backlog, "Verbosity").
+- Each number has one owner that produces it; everyone else refers to it. Numbers that go out of date fast are not copied.
+- Hard-to-measure things get no fake precision: rough markers of scale, not pass marks.
+- Time has a low weight; tokens and quality count. Higher quality may cost more, in proportion.
+- The Teams audio bridge is the first side tool, for a small `tools` folder. The person will send the existing code;
+  judge whether to use it.
+
+## The board
+
+The board is a whiteboard artifact, slug `20692f79-3c29-47cc-ba39-941e40f6b13d`. Write protocol (also in note e385):
+- Claim `board/claim-integrator` in its own call first. Read it with db_get; if it is missing, set it without ifVersion.
+- Every update carries ifVersion. At most 50 ops a call.
+- When ids are added, send the whole `board/meta` order and raise the "Next free id" in e385.
+- Clear the claim with `{ids: {__delete__: true}}`.
+- `tools/board.py plan ELEMENTS BOARD CHANGES --claim integrator --out DIR` makes the calls from a db_list snapshot.
+  `tools/export_board.py` exports a page to Markdown for a reviewer.
+- Partial updates merge deeply: `{"rows": {"r4": {"c5": "4"}}}` changes one cell of a table.
 
 ## What iteration 1 delivered
 - **The concept book**, chapters 1 to 8: requirements, options, architecture, design, tests and the implementation. The closing note is at the top of [ch8/chapter8.md](ch8/chapter8.md).
@@ -130,3 +169,4 @@ From `se/`:
 - Large board tables are the most expensive output. Keep outputs in Markdown.
 - A session reports to whoever started it. Tell each worker session at the start whom it reports to.
 - A benchmark pilot measures what actually ran. Check the transcripts for which SE steps ran before reading the scores.
+- Hand over at the end of each chapter, not only each iteration: a fresh session per chapter avoids compaction.
