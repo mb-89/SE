@@ -31,6 +31,57 @@ def isolation(cp: Path) -> str | None:
     return "second fix" if started >= SECOND_FIX else "first fix"
 
 
+# Opus 5.5 list prices per million tokens (run.json): input, output, cache read, cache write 1 h, cache write 5 min.
+PRICE = {"input": 4.0, "output": 20.0, "cache_read": 0.20, "cache_write_1h": 8.0, "cache_write_5m": 5.0}
+
+
+def unreported_estimate(stdout: Path, home: Path | None) -> dict | None:
+    """A turn cut by the time limit writes no result, so claude reports no cost for it. Estimate that cost from Claude
+    Code's session logs in the kept HOME: the messages (subagents included) that the stream had not reported before
+    its last result, at list prices. None when nothing is unreported or there are no logs."""
+    if home is None or not stdout.exists():
+        return None
+    reported, seen, sessions = set(), set(), []
+    for line in stdout.read_text().splitlines():
+        e = json.loads(line)
+        if e.get("type") == "system" and e.get("subtype") == "init" and e.get("session_id"):
+            sessions.append(e["session_id"])
+        if e.get("type") == "assistant":
+            seen.add((e.get("message") or {}).get("id"))
+        if e.get("type") == "adapter_turn_result":
+            reported |= seen
+    files = []
+    for sid in dict.fromkeys(sessions):
+        files += list(home.glob(f".claude/projects/*/{sid}.jsonl"))
+        files += list(home.glob(f".claude/projects/*/{sid}/subagents/*.jsonl"))
+    if not files:
+        return None
+    usage = {}
+    for f in files:
+        for line in f.read_text().splitlines():
+            e = json.loads(line)
+            if e.get("type") == "assistant":
+                m = e.get("message") or {}
+                if m.get("id") and m["id"] not in reported:
+                    usage[m["id"]] = m.get("usage") or {}
+    if not usage:
+        return None
+    t = {"input": 0, "output": 0, "cache_read": 0, "cache_write_1h": 0, "cache_write_5m": 0}
+    for u in usage.values():
+        cw = u.get("cache_creation") or {}
+        t["input"] += u.get("input_tokens") or 0
+        t["output"] += u.get("output_tokens") or 0
+        t["cache_read"] += u.get("cache_read_input_tokens") or 0
+        w1, w5 = cw.get("ephemeral_1h_input_tokens"), cw.get("ephemeral_5m_input_tokens")
+        if w1 is None and w5 is None:
+            w1 = u.get("cache_creation_input_tokens") or 0
+        t["cache_write_1h"] += w1 or 0
+        t["cache_write_5m"] += w5 or 0
+    usd = sum(t[k] * PRICE[k] for k in t) / 1e6
+    return {"messages": len(usage), "tokens": t, "usd_estimate": round(usd, 4),
+            "source": "Claude Code session logs at list prices (not total_cost_usd)"}
+
+
 def run(script: str, *args: str) -> list[dict]:
     with tempfile.NamedTemporaryFile(suffix=".jsonl", delete=False) as t:
         out = Path(t.name)
@@ -63,6 +114,12 @@ def main() -> None:
                           "lane": j["lane"], "regress_new": g.get("new"), "regress_carried": g.get("carried"),
                           "regress_carried_never_passed": g.get("carried_never_passed"),
                           "regress_new_ids": g.get("new_ids")})
+                if r.get("ended_by") == "timeout":
+                    homes_all = sorted(Path(j["home_root"]).glob(f"{j['problem']}-*/home"))
+                    est = unreported_estimate(rd / r["task"] / r["step"] / "agent" / "stdout.jsonl",
+                                              homes_all[-1] if homes_all else None)
+                    r["usd_unreported_estimate"] = est["usd_estimate"] if est else None
+                    r["unreported_estimate"] = est
                 t = steps.get(r["step"])
                 if t:
                     r["se_refusals"] = t["se_refusals_cli"] + t["hook_verdicts"].get("refused", 0)
