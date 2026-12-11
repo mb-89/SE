@@ -78,7 +78,10 @@ def main() -> None:
     ap.add_argument("--runs", default="1,2,3")
     ap.add_argument("--lanes", type=int, default=4)
     ap.add_argument("--adapter-dir", default="/home/user/bench/bin",
-                    help="folder of the adapter program scb (adapter 2: /home/user/bench/bin-v2)")
+                    help="folder of the adapter program scb (adapter 1: /home/user/bench/bin)")
+    ap.add_argument("--adapter2-dir", default="/home/user/bench/bin-v2", help="folder of adapter 2")
+    ap.add_argument("--adapter2-problems", default="",
+                    help="problems that run on adapter 2 (one adapter version per problem), comma separated")
     ap.add_argument("--dry-run", action="store_true")
     a = ap.parse_args()
     out = Path(a.out).resolve()
@@ -124,7 +127,8 @@ def main() -> None:
             for d in (tmp, harness_tmp, homes):
                 d.mkdir(parents=True, exist_ok=True)
             save = out / arm / f"run{k}" / p
-            cfg = agent_yaml(arm, a.se_dir, homes, tmp, ldir / f"agent-{name}.yaml", a.adapter_dir)
+            adapter_dir = a.adapter2_dir if p in a.adapter2_problems.split(",") else a.adapter_dir
+            cfg = agent_yaml(arm, a.se_dir, homes, tmp, ldir / f"agent-{name}.yaml", adapter_dir)
             cmd = ["uv", "run", "python", str(HERE / "run_scb.py"), "run", "--agent", str(cfg),
                    "--environment", str(HERE / "configs" / "env-host.yaml"),
                    "--prompt", str(HERE / "configs" / "just-solve-done.jinja"),
@@ -141,7 +145,9 @@ def main() -> None:
                     docker_up(log)
                     save.mkdir(parents=True, exist_ok=True)
                     with open(save / "harness.log", "a") as hl:
-                        code = subprocess.run(cmd, cwd=SCB, env=env, stdout=hl, stderr=subprocess.STDOUT).returncode
+                        # its own session and process group: stopping one job never touches another
+                        code = subprocess.run(cmd, cwd=SCB, env=env, stdout=hl, stderr=subprocess.STDOUT,
+                                              start_new_session=True).returncode
                 except Exception as exc:  # a lane survives a failed job; the job is logged and stays undone
                     log(f"{now()} lane{n} error {name}: {exc}")
                     code = -1
@@ -153,7 +159,7 @@ def main() -> None:
                 with open(jobs_log, "a") as f:
                     f.write(json.dumps({"arm": arm, "run": k, "problem": p, "lane": n, "start": start, "end": end,
                                         "exit": code, "save": str(save), "home_root": str(homes),
-                                        "adapter_dir": a.adapter_dir,
+                                        "adapter_dir": adapter_dir,
                                         "lane_tmp": str(tmp), "workspace_root": str(harness_tmp)}) + "\n")
             log(f"{end} lane{n} end {name} exit={code}")
 
