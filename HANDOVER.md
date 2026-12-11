@@ -1,54 +1,105 @@
-# Handover: SE, iteration 2, chapter 2
+# Handover: SE, iteration 2, chapter 3
 
-Iteration 1 is closed. In iteration 2, chapter 1 is walked and Gate 1 passed. The next session walks chapter 2.
+In iteration 2, chapters 1 and 2 are walked and Gates 1 and 2 passed. The next session walks chapter 3 with the person.
 Start the next session from this file alone. Each chapter gets a fresh integrator session, so that no session runs long.
 
 ## Start here
 
-**How we work.** Iteration 2 runs SE's own process by hand, against the board. Iteration 3 moves to SE's own tooling
-(Markdown, templates) and leaves the board. Every project that uses SE uses SE's process, SE included. The integrator
-session is not an SE agent, so SE's hooks do not fire on it.
+**How we work.** Iteration 2 runs SE's own process by hand, against the boards. Every project that uses SE uses SE's
+process, SE included. The integrator session is not an SE agent, so SE's hooks do not fire on it.
 
 **The walk.** For each chapter: walk it with the person, put each change where it belongs, prepare the gate, then let
-a fresh cloud session do the gate. Order: chapter 1 (done), chapter 2 (next), chapter 3, then the rest.
+a fresh cloud session do the gate. Order: chapters 1 and 2 (done), chapter 3 (next), then the rest.
 
-**Chapter 1: done.** Gate 1 passed. The review, the person's answers and the notes for later chapters are in
-[gate-reviews/i2-gate1/](gate-reviews/i2-gate1/) (`report.md`, `answers.md`). Read `answers.md` first: its section
-"Notes for later reviews" is the input to chapters 2 and 3.
+**Chapter 2: done.** Gate 2 passed. Read [gate-reviews/i2-gate2/answers.md](gate-reviews/i2-gate2/answers.md) first:
+its "Notes for later reviews" and the report's notes are input to chapter 3. Gate 1's notes for chapter 3 are in
+[gate-reviews/i2-gate1/answers.md](gate-reviews/i2-gate1/answers.md).
 
-## Next: chapter 2
+**Chapter 2 lives on three boards.** The main board holds the chapter, the context diagram and the RAID register.
+The stories are on the learning path board, the use cases on the use case board:
+- Learning path: slug `3579083e-4ea0-473c-a883-37d3e08aa2da`. A developer joins a team that uses SE; two weeks of
+  days; stories branch from the days; Story 9 is a side story of the SE developer.
+- Use cases UC1 to UC17: slug `ad830b92-336a-4175-9d03-92604f5d12a4`. Each names its stories and the assumptions it
+  relies on ("Relies on").
+- `tools/export_board.py` exports only the main board; a gate review needs all three.
 
-Read the board's chapter 2 first (Concept book page). Then walk these, with the person:
-1. **The learning path** (container e1064: table e1066, notes e1067). "You" are a developer who joins a team that uses
-   SE. The path runs over two weeks, with days; the stories branch from it. Side stories exist per human stakeholder
-   (the SE developer in Story 9; a product manager later). The notes card lists decisions and open points.
-2. **The new stories.** Story 9, develop and release SE (e1054), a side story. Story 10, bless a work item (e1070).
-   Story 11, build your product on two fronts (e1074). Notes e1057 and e1058 are Story 9's trace draft.
-3. **The notes system** (a chapter 2 function, from Gate 1). A review writes notes about later chapters; they do not
-   count in its verdict; the next chapter's review reads them. Gate preparation lists the last review's open points
-   and notes, each with its state (method page, e357 and e178).
-4. **Feature planning: to discuss with the person; not decided.** Ideas and stories can be written early, in full, but
-   one iteration cannot take all of them. Something must decide what goes into which iteration. The person's leaning:
-   this sits after chapter 2, at chapter 2's granularity. A story or idea is enabled "later" and waits in the backlog.
-   Detailed decisions made too early get reverted, because things change. Discuss before writing anything down.
-5. **The work item's form** (Story 10; [ch8/flow-direction.md](ch8/flow-direction.md), "The work item"). Draft its
-   look as an HTML mock-up. The look is design input, like an interface. It is used everywhere: it is how SE asks the
-   person to decide. The person wants energy put into it.
-6. **Gate 2**: prepare it, then a fresh cloud session reviews (board e387 "How to run a gate"). The Gate 2 review card
-   is e284.
+## Decided in chapter 2
 
-**Board layout, chapter 2.** Middle column, the stories in path order: 1, 3, 10, 3.1, 9, 2, 3.2, 11, 5. Right column:
-the learning path, then "Off the path" (stories 4, 6, 7, 8), then the Gate 2 review.
+- **Notes and the retro.** A session keeps private notes ("make a note of this"). When it ends, they become a field
+  report; both pass the private check. The retro reads the notes and field reports since the last retro, and the
+  overridden guards. Claude first: notes in a session artifact; Copilot: local files. A session that ends without a
+  report loses its notes (R18, accepted). Story 7, UC9.
+- **Feature planning.** Streams exist only inside chapter 8 and are planned in chapter 7, with sync points between
+  them. "Backlogged" is an attribute with a reason on any trace item; it clips the item and its subtree from the trace
+  and the reviews. Only a person backlogs and signs off a gate; an agent may only at the top of the autonomy dial.
+  Story 12, UC16.
+- **Guards.** A wall by default. Each guard has an error level in the settings; overriding one, or all at once (god
+  mode), is logged, and the retro reads it.
+- **Workers.** Two caps, both settings: outside a wave one dispatcher, one integrator, one worker (the integrator may
+  do the work itself); inside a wave about 3.
+- **Delegation: no sub-agents.** Delegated work runs as child sessions of the current session: transparent, and they
+  do not block. The code still assumes sub-agents at depth 3 (`se/internal/delegate`, A12, C1); change it.
+- **Claude first.** Copilot support for the inner loop is backlogged; the adapters keep the door open.
+- **Templates (DEC10).** Iteration 2 builds them. A template is the single source: JSON Schema with inheritance; the
+  HTML form, the agent's tool schema and the Markdown view are derived. Class design: [backlog.md](backlog.md).
+- **The cockpit is the person's main UI**: the review queue, the work buffer, the work in progress.
+- **The inner loop prototype**: [ch8/inner-loop-prototype.md](ch8/inner-loop-prototype.md), a discussion and a
+  build plan in stages. `se tick` decides, with no LLM; the integrator acts.
+- **Pattern catalog** for step 4.3 and the overhaul: [patterns.md](patterns.md), a proposal.
 
-**After chapter 2: chapter 3.** Use cases, the context diagram and the requirements for the new stories, with traces.
-The Gate 1 notes for chapter 3: restate Q1 without its time target; retrace Q1 and F33 from the old "Speed" to
-Efficiency or Tools; judge Q1 by three zones (clear failure, clear win, the middle), not by exact thresholds.
+## Next: chapter 3
 
-**Naming.** Review findings are numbered F1, F2 and so on in each report. Requirements in chapter 3 also use F
-(functional). The person found this confusing: give review findings their own prefix from Gate 2 on.
+1. **Open questions first, with the person:**
+   - The process model. `se/internal/state/model.toml` lists the steps SE walks; it holds only kickoff, 6.1 to 6.3
+     and notes. The book's chapters must be encoded as steps so that `se next` and `se tick` can read them.
+   - Are `se next` and `se tick` one loop? A proposal: `next` in an interactive session, `tick` in the flow.
+   - The work item's look: an interface requirement in chapter 3 ([backlog.md](backlog.md)).
+   - A sandbox repository for stages 3 to 6 of the inner loop build plan.
+2. **The iteration goal** (a proposal for the chapter 7 plan): use SE without the whiteboard, with the SE agent
+   running on the Go binary through its MCP server and hooks.
+3. **Requirements** for the new stories and use cases, with traces. Carried notes: restate Q1 without its time
+   target; retrace Q1 and F33 to Efficiency or Tools; judge Q1 by three zones; bound the person's review effort
+   (blessings and tabs sent back count); drop "with only Git present" from F1; requirements for the push wall,
+   logged overrides and who may backlog.
+4. **Enforce the system's shape.** "Logic lives in the Go binary" and "functional core, imperative shell" become
+   chapter 3 constraints (the C kind), chapter 5 governance rules with their enforcement, and a guardrail check: the
+   block list (F38) extended to script files outside the bootstrap and to I/O outside the I/O modules.
 
-**Still unsettled.** Does iteration 2 build the templates and their HTML rendering, or only draft them? The
-integrator recommended building them in iteration 2. The person has not answered.
+## The SE binary today
+
+All packages build and pass their tests.
+- **Works:** 21 registry tools (bench, change, check, checkpoint, config, correct, decide, explain, findings,
+  house-rules, mcp, mode, new, push, raid, retro, showcase, state, step, test, trace); `se hook`; `runme`.
+- **`se mcp`:** a working MCP server on stdin and stdout. Claude Code gets no MCP entry yet (CR-13 #814, reversed).
+- **Hooks:** Claude Code only: SessionStart, PreToolUse (through `hooks/pre.sh`), PostToolUse, UserPromptExpansion,
+  PreCompact, SessionEnd, Stop.
+- **Not built:** `se version`; delegation; the retro reading the harness export; `se tick`; notes, field report and
+  private check.
+
+Gap list to start as the SE agent:
+1. The process model with every chapter's steps.
+2. The MCP entry for Claude Code, and the SE agent file told to use the MCP tools.
+3. Delegation as child sessions, not sub-agents.
+4. The book in the repository as Markdown and templates, off the board.
+5. `se version`, notes and field report, and one real install on a clean machine.
+
+## Scripts: port or drop
+
+Everything SE ships or tests is Go. Scripts on `concept-research`: 41 files.
+
+| Scripts | Verdict |
+|---|---|
+| `RUNME`, `RUNME.ps1` | Keep: the bootstrap |
+| `tools/trace.py` | Port into `se trace` |
+| `tools/pugh.py`, `ch5/note51.py`, `ch5/arch.py` | Port: chapter 5 step tools |
+| `ch4/step42.py`, `step43.py`, `step44.py` | Port: chapter 4 step tools |
+| `ch6/check62.py`, `ch6/iface.py` | Port into `se check` |
+| `ch7/lint.py`, `claims.py`, `matrix.py`, `waves.py`, `scaffold.py`, `units.py` | Port: chapter 7 tools |
+| `tools/board.py`, `tools/export_board.py`, `book/gen.py`, `book/build.sh` | Drop when the board goes |
+| Board writers and exporters in `ch4` to `ch8`, `ch6/contracts.py`, `ch6/designs.py`, `ch7/export_reqs.py`, `ch8/gate8.py` | Drop; their data moves into the repository |
+| `ch8/build.py`, `ch8/blockscan.sh` | Drop: `se push` and F38 replace them |
+| `ch6/evidence/*.py` | Keep frozen as spike evidence |
+| Branch `main` (the old SE, 272 script files) | Prior art only |
 
 ## Gates
 
@@ -142,7 +193,7 @@ From `se/`:
 - **Agents use MCP, people use the CLI** (from iteration 2, reverses CR-13 #814). Both are generated from the one registry, never by hand. Short, speaking tool names; descriptions load on demand. A spike first: how `se mcp` learns its chat.
 - **No special treatment** for single commands (such as `se push release`).
 - **One language.** Everything SE ships or tests is Go. This iteration's Python (chapter 6 and 7 checkers, chapter 8 tools, `tools/`, `book/gen.py`) is throw-away: port or drop it in iteration 2.
-- **No sub-agents.** Delegated work runs as cloud sessions the person can watch; each reports to the integrator with a message. One branch per session; the integrator lands.
+- **No sub-agents.** Delegated work runs as child sessions of the current session, which the person can watch; each reports to the integrator. One branch per session; the integrator lands.
 - **Lenient by default.** Copilot is paused until January. Windows and macOS are test debt.
 - **No human tests**, TDD always.
 - Simple technical English (ASD-STE100), sentences of at most 25 words. Each fact once. No ASCII diagrams.
