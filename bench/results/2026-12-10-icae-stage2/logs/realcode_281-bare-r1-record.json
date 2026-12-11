@@ -1,0 +1,92 @@
+{
+  "agentic": {
+    "api_similarity": 0.15,
+    "critic_label": "claude-sonnet-5-5#shim",
+    "critic_status": "ok",
+    "design_quality": 0.5,
+    "repo": "realcode@281",
+    "semantic_similarity": 0.4
+  },
+  "cache_creation_tokens": 58395,
+  "cache_read_tokens": 875840,
+  "code_path": "/home/user/bench/ICAE-EVAL/results/53bb576d1b9a4145bd8366ddf4a364d3/realcode@281",
+  "container_id": "483fc1180591fbd4a7ec101771879128d7ad5d0b8b5e9a5eef698f09d5006cf6",
+  "cost_usd": 1.455272,
+  "docker_tar": "/home/user/bench/ICAE-EVAL/docker_lang_official/python_3.11.tar",
+  "ended_by": "done",
+  "gen_seconds": 436.201612421,
+  "generation": "success",
+  "image": "realcode/281:env-807202de",
+  "input_tokens": 46,
+  "interaction": {
+    "budget_usage_rate": 100,
+    "constraint_coverage": 55.6,
+    "fallback_rate": 6.2,
+    "ok": true
+  },
+  "language": "Python",
+  "objective": {
+    "enhanced": {
+      "passed": 0,
+      "rate": 0,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "str=Something broke\ntype=AMQPError\nreply_code=0\n",
+        "case": "feature10_1_error_string[0]",
+        "expected": "str=Something broke\ntype=AMQPError\nreply_code=0",
+        "kind": "mismatch"
+      },
+      "total": 73
+    },
+    "hidden": {
+      "passed": 0,
+      "rate": 0,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "str=\u003cAMQPError: unknown error\u003e\ntype=AMQPError\nreply_code=0\n",
+        "case": "feature10_1_error_string[0]",
+        "expected": "str=\u003cAMQPError: unknown error\u003e\ntype=AMQPError\nreply_code=0",
+        "kind": "mismatch"
+      },
+      "total": 73
+    },
+    "image": "realcode/281:env-807202de",
+    "public_visible": {
+      "passed": 0,
+      "rate": 0,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "str=\u003cAMQPError: unknown error\u003e\ntype=AMQPError\nreply_code=0\n",
+        "case": "feature10_1_error_string[0]",
+        "expected": "str=\u003cAMQPError: unknown error\u003e\ntype=AMQPError\nreply_code=0",
+        "kind": "mismatch"
+      },
+      "total": 22
+    },
+    "repo": "realcode@281"
+  },
+  "output_tokens": 40638,
+  "real_key": "celery__py-amqp",
+  "structural": {
+    "class_similarity": 0.4615,
+    "gen_language": "Python",
+    "language": "Python",
+    "method_similarity": 0.0552,
+    "notes": {
+      "matched_class_like": 36,
+      "matched_methods": 24,
+      "orig_class_like": 78,
+      "orig_methods": 435,
+      "used_in_scope": false
+    },
+    "orig_language": "Python",
+    "repo": "realcode@281",
+    "scale": {
+      "generated_src_files": 10,
+      "generated_src_loc": 1269,
+      "loc_coverage_ratio": 0.1138,
+      "orig_src_files": 51,
+      "orig_src_loc": 11151
+    }
+  }
+}

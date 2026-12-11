@@ -3,7 +3,7 @@
   "benchmark_repo": "https://github.com/ALEX-nlp/ICAE-EVAL",
   "benchmark_commit": "b33fe657bc813b0744def61d1fca9f5f3f9a1e9d",
   "stage": "stage2",
-  "status": "running",
+  "status": "done",
   "plan": "ch8/benchmark-proposal.md sections 4, 6, 7; bench manager's plan of 10 Dec, approved by the person",
   "split": "bench/results/stage2-split-icae.json (seed 20261210; 12 dev, 12 held-out; learnings and change requests use dev results only)",
   "arms": {
@@ -218,5 +218,23 @@
     "permission_denials: tool calls that Claude Code itself refused (result events), for example a script with rm it cannot check"
   ],
   "restart_safety": "the driver skips jobs with a ledger row and starts Docker, the Oracle and the shim again when they are down (the machine restarted once on 10 Dec)",
-  "start": "2026-12-10T20:58:04Z"
+  "start": "2026-12-10T20:58:04Z",
+  "end": "2026-12-11T00:23:41Z",
+  "shim_usd_charged_to_no_row": 0.289,
+  "interruptions": [
+    "machine restart about 20:50 UTC (before the gate): services started again",
+    "machine restart about 23:50 UTC: 6 runs of repeat 3 cut off (realcode@152, 154, 315, both arms), run again from the start",
+    "a mistaken restart re-ran 7 finished runs (the driver's text match missed reformatted ledger rows); their measured rows moved to ledger-harness-fault.jsonl with lost evidence, and they ran again; 3 killed re-runs were evaluated and moved there too; the driver now reads the ledger as JSON and starts services one lane at a time"
+  ],
+  "eval_lock": "from the 7th run on, one ICAE evaluation at a time on the machine, so each critic call is charged to one run (check: rows hold $65.04 of $65.09 critic calls; the rest belongs to killed runs)",
+  "files": {
+    "ledger.jsonl": "144 clean runs",
+    "ledger-harness-fault.jsonl": "10 rows: 7 with lost evidence, 3 killed re-runs",
+    "partial-runs-cost.json": "agent cost estimate of 10 partial runs without a row",
+    "transcripts.tar.gz": "stream-json transcripts with .times, Oracle logs, shim log",
+    "se-files.tar.gz": "SE files moved out before the evaluation (se.toml, .se, ch6, docs); each .git is replaced by git-log.txt (git log --all --stat) to keep the archive small",
+    "logs/": "per run: run log, install, setup, eval, record, docker filter",
+    "lanes/": "driver output per run",
+    "gate/": "the gate run"
+  }
 }

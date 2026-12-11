@@ -1,0 +1,92 @@
+{
+  "agentic": {
+    "api_similarity": 0.35,
+    "critic_label": "claude-sonnet-5-5#shim",
+    "critic_status": "ok",
+    "design_quality": 0.55,
+    "repo": "realcode@129",
+    "semantic_similarity": 0.5
+  },
+  "cache_creation_tokens": 54213,
+  "cache_read_tokens": 1133214,
+  "code_path": "/home/user/bench/ICAE-EVAL/results/a3c45d398ec94b0a9d41bb5a5e2c9fb6/realcode@129",
+  "container_id": "f8b93d3d358ced9b1f510397383561a93d99994c3dd23e4b4b6583a51ed26136",
+  "cost_usd": 1.3444948,
+  "docker_tar": "/home/user/bench/ICAE-EVAL/docker_lang_official/python_3.11.tar",
+  "ended_by": "done",
+  "gen_seconds": 412.712314903,
+  "generation": "success",
+  "image": "realcode/129:env-807202de",
+  "input_tokens": 62,
+  "interaction": {
+    "budget_usage_rate": 100,
+    "constraint_coverage": 44.4,
+    "fallback_rate": 31.2,
+    "ok": true
+  },
+  "language": "Python",
+  "objective": {
+    "enhanced": {
+      "passed": 6,
+      "rate": 0.4,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "state new=true changed=false empty=true len=0 identity=null created=1000000000 contents={}\ncontains=false\nstate new=true changed=true empty=false len=1 identity=null created=1000000000 contents={\"numbers\": [1, 2, 3]}\ncontains=true\n",
+        "case": "enhanced_feature1_session_edges[0]",
+        "expected": "state new=true changed=false empty=true len=0 identity=null created=1000000000 contents={}\ncontains \"missing\"=false\nstate new=true changed=true empty=false len=1 identity=null created=1000000000 contents={\"numbers\": [1, 2, 3]}\ncontains \"numbers\"=true\n",
+        "kind": "mismatch"
+      },
+      "total": 15
+    },
+    "hidden": {
+      "passed": 36,
+      "rate": 0.7826,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "state new=false changed=false empty=true len=0 identity=\"test_identity\" created=1000000000 contents={}\ncontains=false\ncontains=false\n",
+        "case": "feature1_2_mapping_ops[0]",
+        "expected": "state new=false changed=false empty=true len=0 identity=\"test_identity\" created=1000000000 contents={}\ncontains \"foo\"=false\ncontains \"key\"=false\n",
+        "kind": "mismatch"
+      },
+      "total": 46
+    },
+    "image": "realcode/129:env-807202de",
+    "public_visible": {
+      "passed": 33,
+      "rate": 0.7857,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "status=200\nloaded.new=false\nloaded.empty=false\nloaded.contents={\"a\": 1, \"b\": 2}\nset_cookie=absent\n",
+        "case": "feature3_4_skip_untouched[0]",
+        "expected": "status=200\nset_cookie=absent\n",
+        "kind": "mismatch"
+      },
+      "total": 42
+    },
+    "repo": "realcode@129"
+  },
+  "output_tokens": 34195,
+  "real_key": "aio-libs__aiohttp-session",
+  "structural": {
+    "class_similarity": 0.5714,
+    "gen_language": "Python",
+    "language": "Python",
+    "method_similarity": 0.6744,
+    "notes": {
+      "matched_class_like": 4,
+      "matched_methods": 29,
+      "orig_class_like": 7,
+      "orig_methods": 43,
+      "used_in_scope": false
+    },
+    "orig_language": "Python",
+    "repo": "realcode@129",
+    "scale": {
+      "generated_src_files": 8,
+      "generated_src_loc": 1143,
+      "loc_coverage_ratio": 0.3309,
+      "orig_src_files": 29,
+      "orig_src_loc": 3454
+    }
+  }
+}

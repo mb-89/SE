@@ -1,0 +1,85 @@
+{
+  "agentic": {
+    "api_similarity": 0.03,
+    "critic_label": "claude-sonnet-5-5#shim",
+    "critic_status": "ok",
+    "design_quality": 0.55,
+    "repo": "realcode@317",
+    "semantic_similarity": 0.05
+  },
+  "cache_creation_tokens": 70588,
+  "cache_read_tokens": 2321113,
+  "code_path": "/home/user/bench/ICAE-EVAL/results/ac1fcaf0550a4cab9d166805578f0c7b/realcode@317",
+  "container_id": "d537f7cb737ca8ee538ee93827953050f9f33fd185a4ac5a481ea9e84e981abd",
+  "cost_usd": 2.2516983999999995,
+  "docker_tar": "/home/user/bench/ICAE-EVAL/docker_lang_official/python_3.11.tar",
+  "ended_by": "done",
+  "gen_seconds": 544.917782381,
+  "generation": "success",
+  "image": "realcode/317:env-807202de",
+  "input_tokens": 100,
+  "interaction": {
+    "budget_usage_rate": 87.5,
+    "constraint_coverage": 70,
+    "fallback_rate": 21.4,
+    "ok": true
+  },
+  "language": "Python",
+  "objective": {
+    "enhanced": {
+      "passed": 87,
+      "rate": 0.8614,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "feature=feature10_containment\nerror=not_contained\nnegated=false\ncontainer={\"__set__\":[1,2,3]}\nmember=2\n",
+        "case": "feature10_containment[5]",
+        "expected": "feature=feature10_containment\nresult=matched\nnegated=false\ncontainer={\"__set__\":[1,2,3]}\nmember=2\n",
+        "kind": "mismatch"
+      },
+      "total": 101
+    },
+    "hidden": {
+      "passed": 48,
+      "rate": 0.8,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "feature=feature10_containment\nerror=not_contained\nnegated=false\ncontainer={\"__set__\":[\"foobar\",\"123\"]}\nmember=\"foobar\"\n",
+        "case": "feature10_containment[4]",
+        "expected": "feature=feature10_containment\nresult=matched\nnegated=false\ncontainer={\"__set__\":[\"foobar\",\"123\"]}\nmember=\"foobar\"\n",
+        "kind": "mismatch"
+      },
+      "total": 60
+    },
+    "image": "realcode/317:env-807202de",
+    "public_visible": {
+      "passed": 34,
+      "rate": 1,
+      "total": 34
+    },
+    "repo": "realcode@317"
+  },
+  "output_tokens": 42827,
+  "real_key": "gabrielfalcao__sure",
+  "structural": {
+    "class_similarity": 0.0133,
+    "gen_language": "Python",
+    "language": "Python",
+    "method_similarity": 0.0281,
+    "notes": {
+      "matched_class_like": 1,
+      "matched_methods": 7,
+      "orig_class_like": 75,
+      "orig_methods": 249,
+      "used_in_scope": true
+    },
+    "orig_language": "Python",
+    "repo": "realcode@317",
+    "scale": {
+      "generated_src_files": 29,
+      "generated_src_loc": 978,
+      "loc_coverage_ratio": 0.0732,
+      "orig_src_files": 83,
+      "orig_src_loc": 13362
+    }
+  }
+}

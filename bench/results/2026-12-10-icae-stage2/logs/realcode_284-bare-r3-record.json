@@ -1,0 +1,85 @@
+{
+  "agentic": {
+    "api_similarity": 0.1,
+    "critic_label": "claude-sonnet-5-5#shim",
+    "critic_status": "ok",
+    "design_quality": 0.5,
+    "repo": "realcode@284",
+    "semantic_similarity": 0.35
+  },
+  "cache_creation_tokens": 71161,
+  "cache_read_tokens": 1364586,
+  "code_path": "/home/user/bench/ICAE-EVAL/results/859ac1c7ae26457abaa7e01f761928f1/realcode@284",
+  "container_id": "01b8809e5f40da05cfcf81c2921c2207b132743123d7a2334f39dcaba3cf29b5",
+  "cost_usd": 1.7702252000000005,
+  "docker_tar": "/home/user/bench/ICAE-EVAL/docker_lang_official/golang_1.22.tar",
+  "ended_by": "done",
+  "gen_seconds": 559.255393027,
+  "generation": "success",
+  "image": "realcode/284:env-1ef73373",
+  "input_tokens": 60,
+  "interaction": {
+    "budget_usage_rate": 100,
+    "constraint_coverage": 61.7,
+    "fallback_rate": 37.5,
+    "ok": true
+  },
+  "language": "Go",
+  "objective": {
+    "enhanced": {
+      "passed": 148,
+      "rate": 0.961,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "warnings=2\nwarning[0].kind=future_entry\nwarning[0].date=2000-03-12\nwarning[1].kind=unclosed_open_range\nwarning[1].date=2000-03-05\n",
+        "case": "feature12_warnings[1]",
+        "expected": "warnings=2\nwarning[0].kind=unclosed_open_range\nwarning[0].date=2000-03-05\nwarning[1].kind=future_entry\nwarning[1].date=2000-03-12\n",
+        "kind": "mismatch"
+      },
+      "total": 154
+    },
+    "hidden": {
+      "passed": 147,
+      "rate": 0.9545,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "warnings=1\nwarning[0].kind=record_exceeds_day\nwarning[0].date=2000-03-05\n",
+        "case": "feature12_warnings[3]",
+        "expected": "warnings=1\nwarning[0].kind=exceeds_24h\nwarning[0].date=2000-03-05\n",
+        "kind": "mismatch"
+      },
+      "total": 154
+    },
+    "image": "realcode/284:env-1ef73373",
+    "public_visible": {
+      "passed": 64,
+      "rate": 1,
+      "total": 64
+    },
+    "repo": "realcode@284"
+  },
+  "output_tokens": 46389,
+  "real_key": "jotaen__klog",
+  "structural": {
+    "class_similarity": 0.0789,
+    "gen_language": "Go",
+    "language": "Go",
+    "method_similarity": 0.0252,
+    "notes": {
+      "matched_class_like": 9,
+      "matched_methods": 17,
+      "orig_class_like": 114,
+      "orig_methods": 674,
+      "used_in_scope": true
+    },
+    "orig_language": "Go",
+    "repo": "realcode@284",
+    "scale": {
+      "generated_src_files": 18,
+      "generated_src_loc": 1825,
+      "loc_coverage_ratio": 0.1632,
+      "orig_src_files": 120,
+      "orig_src_loc": 11181
+    }
+  }
+}

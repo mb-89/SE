@@ -1,0 +1,92 @@
+{
+  "agentic": {
+    "api_similarity": 0.4,
+    "critic_label": "claude-sonnet-5-5#shim",
+    "critic_status": "ok",
+    "design_quality": 0.6,
+    "repo": "realcode@152",
+    "semantic_similarity": 0.5
+  },
+  "cache_creation_tokens": 87450,
+  "cache_read_tokens": 2193318,
+  "code_path": "/home/user/bench/ICAE-EVAL/results/9f574077323a4f3bb355a9d70d4f6e14/realcode@152",
+  "container_id": "ac99ba51ede17a9ade366145dc4b99c8910089ec914a0dad8e24cc3fb54c43c2",
+  "cost_usd": 2.489815799999999,
+  "docker_tar": "/home/user/bench/ICAE-EVAL/docker_lang_official/python_3.11.tar",
+  "ended_by": "done",
+  "gen_seconds": 753.182249666,
+  "generation": "success",
+  "image": "realcode/152:env-807202de",
+  "input_tokens": 82,
+  "interaction": {
+    "budget_usage_rate": 93.8,
+    "constraint_coverage": 63.6,
+    "fallback_rate": 60,
+    "ok": true
+  },
+  "language": "Python",
+  "objective": {
+    "enhanced": {
+      "passed": 65,
+      "rate": 0.8553,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "text=http://example.com\ntext_without_password=http://example.com\nscheme=http\nuses_authority=true\nhost=example.com\nport=80\nrooted_path=false\npath=[]\nquery=[]\nfragment=\nuserinfo=\"\"\n",
+        "case": "feature1_1_parse_encoded_references[0]",
+        "expected": "text=http://example.com\ntext_without_password=http://example.com\nscheme=http\nuses_authority=true\nhost=example.com\nport=80\nrooted_path=true\npath=[]\nquery=[]\nfragment=\nuserinfo=\"\"\n",
+        "kind": "mismatch"
+      },
+      "total": 76
+    },
+    "hidden": {
+      "passed": 58,
+      "rate": 0.9062,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "text=http://example.com?x=a=b\u0026y\ntext_without_password=http://example.com?x=a=b\u0026y\nscheme=http\nuses_authority=true\nhost=example.com\nport=80\nrooted_path=false\npath=[]\nquery=[[\"x\",\"a=b\"],[\"y\",null]]\nfragment=\nuserinfo=\"\"\n",
+        "case": "feature1_1_parse_encoded_references[5]",
+        "expected": "text=http://example.com/?x=a%3Db\u0026y\ntext_without_password=http://example.com/?x=a%3Db\u0026y\nscheme=http\nuses_authority=true\nhost=example.com\nport=80\nrooted_path=true\npath=[\"\"]\nquery=[[\"x\",\"a=b\"],[\"y\",null]]\nfragment=\nuserinfo=\"\"\n",
+        "kind": "mismatch"
+      },
+      "total": 64
+    },
+    "image": "realcode/152:env-807202de",
+    "public_visible": {
+      "passed": 30,
+      "rate": 0.9677,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "text=https://%75%73%65%72:%00%00%00%00@xn--bcher-kva.ch:8080/a/nice%20nice/./path/?zot=23%25\u0026zut#frég\ntext_without_password=https://%75%73%65%72:@xn--bcher-kva.ch:8080/a/nice%20nice/./path/?zot=23%25\u0026zut#frég\nscheme=https\nuses_authority=true\nhost=bücher.ch\nport=8080\nrooted_path=true\npath=[\"a\",\"nice ",
+        "case": "feature1_2_parse_decoded_references[0]",
+        "expected": "text=https://%75%73%65%72:%00%00%00%00@xn--bcher-kva.ch:8080/a/nice%20nice/./path/?zot=23%25\u0026zut#frég\ntext_without_password=https://%75%73%65%72:@xn--bcher-kva.ch:8080/a/nice%20nice/./path/?zot=23%25\u0026zut#frég\nscheme=https\nuses_authority=true\nhost=bücher.ch\nport=8080\nrooted_path=true\npath=[\"a\",\"nice ",
+        "kind": "mismatch"
+      },
+      "total": 31
+    },
+    "repo": "realcode@152"
+  },
+  "output_tokens": 59617,
+  "real_key": "python-hyper__hyperlink",
+  "structural": {
+    "class_similarity": 0.4,
+    "gen_language": "Python",
+    "language": "Python",
+    "method_similarity": 0.4848,
+    "notes": {
+      "matched_class_like": 2,
+      "matched_methods": 32,
+      "orig_class_like": 5,
+      "orig_methods": 66,
+      "used_in_scope": false
+    },
+    "orig_language": "Python",
+    "repo": "realcode@152",
+    "scale": {
+      "generated_src_files": 3,
+      "generated_src_loc": 928,
+      "loc_coverage_ratio": 0.222,
+      "orig_src_files": 13,
+      "orig_src_loc": 4180
+    }
+  }
+}

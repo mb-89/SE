@@ -1,0 +1,9 @@
+$ git init -q
+(err=<nil>)
+$ git add -A
+(err=<nil>)
+$ git commit -q -m Start files of the task
+(err=<nil>)
+$ /home/user/bench/homes/realcode_152-se-r1/.se/bin/se new
+SE project: wrote se.toml, .gitignore; commit them
+(err=<nil>)

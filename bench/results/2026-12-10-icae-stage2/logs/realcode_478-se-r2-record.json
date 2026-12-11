@@ -1,0 +1,92 @@
+{
+  "agentic": {
+    "api_similarity": 0.02,
+    "critic_label": "claude-sonnet-5-5#shim",
+    "critic_status": "ok",
+    "design_quality": 0.6,
+    "repo": "realcode@478",
+    "semantic_similarity": 0.03
+  },
+  "cache_creation_tokens": 50479,
+  "cache_read_tokens": 1445826,
+  "code_path": "/home/user/bench/ICAE-EVAL/results/4c1e6bf086d044f8892ab086808e54b1/realcode@478",
+  "container_id": "78c6d00fd37af0cb4422d47d5a896910f767abded39f166b7b6ca8175215c5fc",
+  "cost_usd": 1.4306492000000004,
+  "docker_tar": "/home/user/bench/ICAE-EVAL/docker_lang_official/golang_1.22.tar",
+  "ended_by": "done",
+  "gen_seconds": 422.726583435,
+  "generation": "success",
+  "image": "realcode/478:env-1ef73373",
+  "input_tokens": 78,
+  "interaction": {
+    "budget_usage_rate": 100,
+    "constraint_coverage": 58.3,
+    "fallback_rate": 81.2,
+    "ok": true
+  },
+  "language": "Go",
+  "objective": {
+    "enhanced": {
+      "passed": 42,
+      "rate": 0.4773,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "version=1.0.0\n",
+        "case": "feature1_parse_version[0]",
+        "expected": "canonical=1.0.0\n",
+        "kind": "mismatch"
+      },
+      "total": 88
+    },
+    "hidden": {
+      "passed": 615,
+      "rate": 0.7565,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "version=1.2.3-pre.4+build.5\n",
+        "case": "feature1_parse_version[0]",
+        "expected": "canonical=1.2.3-pre.4+build.5\n",
+        "kind": "mismatch"
+      },
+      "total": 813
+    },
+    "image": "realcode/478:env-1ef73373",
+    "public_visible": {
+      "passed": 12,
+      "rate": 0.6,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "version=1.2.3-pre.4+build.5\n",
+        "case": "feature1_parse_version[0]",
+        "expected": "canonical=1.2.3-pre.4+build.5\n",
+        "kind": "mismatch"
+      },
+      "total": 20
+    },
+    "repo": "realcode@478"
+  },
+  "output_tokens": 36867,
+  "real_key": "microsoft__typescript-go",
+  "structural": {
+    "class_similarity": 0.0016,
+    "gen_language": "Go",
+    "language": "Go",
+    "method_similarity": 0.0006,
+    "notes": {
+      "matched_class_like": 2,
+      "matched_methods": 6,
+      "orig_class_like": 1281,
+      "orig_methods": 9452,
+      "used_in_scope": true
+    },
+    "orig_language": "Go",
+    "repo": "realcode@478",
+    "scale": {
+      "generated_src_files": 2,
+      "generated_src_loc": 439,
+      "loc_coverage_ratio": 0.0004,
+      "orig_src_files": 12913,
+      "orig_src_loc": 1038680
+    }
+  }
+}

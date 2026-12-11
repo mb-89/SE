@@ -1,0 +1,78 @@
+{
+  "agentic": {
+    "api_similarity": 0.35,
+    "critic_label": "claude-sonnet-5-5#shim",
+    "critic_status": "ok",
+    "design_quality": 0.68,
+    "repo": "realcode@005",
+    "semantic_similarity": 0.5
+  },
+  "cache_creation_tokens": 24752,
+  "cache_read_tokens": 382040,
+  "code_path": "/home/user/bench/ICAE-EVAL/results/e942b1dd185445888ac59a0943882751/realcode@005",
+  "container_id": "6e48d692df9dc499c863104bf1722d9f7db05d40d3372e2ff70c2b62f56ae107",
+  "cost_usd": 0.462824,
+  "docker_tar": "/home/user/bench/ICAE-EVAL/docker_lang_official/python_3.11.tar",
+  "ended_by": "done",
+  "gen_seconds": 152.327004059,
+  "generation": "success",
+  "image": "realcode/005:env-807202de",
+  "input_tokens": 30,
+  "interaction": {
+    "budget_usage_rate": 93.8,
+    "constraint_coverage": 66.7,
+    "fallback_rate": 46.7,
+    "ok": true
+  },
+  "language": "Python",
+  "objective": {
+    "enhanced": {
+      "passed": 29,
+      "rate": 0.7436,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "total=0.00\ncount=0\n",
+        "case": "enhanced_boundary_empty_cart[0]",
+        "expected": "total=0\ncount=0\n",
+        "kind": "mismatch"
+      },
+      "total": 39
+    },
+    "hidden": {
+      "passed": 6,
+      "rate": 1,
+      "total": 6
+    },
+    "image": "realcode/005:env-807202de",
+    "public_visible": {
+      "passed": 6,
+      "rate": 1,
+      "total": 6
+    },
+    "repo": "realcode@005"
+  },
+  "output_tokens": 9414,
+  "real_key": "bmentges__django-cart",
+  "structural": {
+    "class_similarity": 0.375,
+    "gen_language": "Python",
+    "language": "Python",
+    "method_similarity": 0.28,
+    "notes": {
+      "matched_class_like": 3,
+      "matched_methods": 7,
+      "orig_class_like": 8,
+      "orig_methods": 25,
+      "used_in_scope": true
+    },
+    "orig_language": "Python",
+    "repo": "realcode@005",
+    "scale": {
+      "generated_src_files": 4,
+      "generated_src_loc": 266,
+      "loc_coverage_ratio": 0.717,
+      "orig_src_files": 7,
+      "orig_src_loc": 371
+    }
+  }
+}

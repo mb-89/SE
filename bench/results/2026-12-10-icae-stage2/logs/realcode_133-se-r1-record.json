@@ -1,0 +1,92 @@
+{
+  "agentic": {
+    "api_similarity": 0.2,
+    "critic_label": "claude-sonnet-5-5#shim",
+    "critic_status": "ok",
+    "design_quality": 0.4,
+    "repo": "realcode@133",
+    "semantic_similarity": 0.25
+  },
+  "cache_creation_tokens": 49804,
+  "cache_read_tokens": 1300951,
+  "code_path": "/home/user/bench/ICAE-EVAL/results/0d67f79cb776433cac76bc0f01e32242/realcode@133",
+  "container_id": "d5fcfe254230287870d63eececcc167c9245614fa2c7812ae184646c4ba5e9c4",
+  "cost_usd": 1.2850182,
+  "docker_tar": "/home/user/bench/ICAE-EVAL/docker_lang_official/python_3.11.tar",
+  "ended_by": "done",
+  "gen_seconds": 358.51579067999995,
+  "generation": "success",
+  "image": "realcode/133:env-807202de",
+  "input_tokens": 74,
+  "interaction": {
+    "budget_usage_rate": 100,
+    "constraint_coverage": 33.3,
+    "fallback_rate": 37.5,
+    "ok": true
+  },
+  "language": "Python",
+  "objective": {
+    "enhanced": {
+      "passed": 57,
+      "rate": 0.6196,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "result=true\n",
+        "case": "feature1_1_boolean_condition[3]",
+        "expected": "result=false\n",
+        "kind": "mismatch"
+      },
+      "total": 92
+    },
+    "hidden": {
+      "passed": 66,
+      "rate": 0.6346,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "registered=decorated\n",
+        "case": "feature2_1_register_condition[0]",
+        "expected": "registered=decorated\nfound=true\n",
+        "kind": "mismatch"
+      },
+      "total": 104
+    },
+    "image": "realcode/133:env-807202de",
+    "public_visible": {
+      "passed": 39,
+      "rate": 0.6,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "registered=decorated\n",
+        "case": "feature2_1_register_condition[0]",
+        "expected": "registered=decorated\nfound=true\n",
+        "kind": "mismatch"
+      },
+      "total": 65
+    },
+    "repo": "realcode@133"
+  },
+  "output_tokens": 31305,
+  "real_key": "cfpb__django-flags",
+  "structural": {
+    "class_similarity": 0.3333,
+    "gen_language": "Python",
+    "language": "Python",
+    "method_similarity": 0.5098,
+    "notes": {
+      "matched_class_like": 7,
+      "matched_methods": 26,
+      "orig_class_like": 21,
+      "orig_methods": 51,
+      "used_in_scope": true
+    },
+    "orig_language": "Python",
+    "repo": "realcode@133",
+    "scale": {
+      "generated_src_files": 14,
+      "generated_src_loc": 958,
+      "loc_coverage_ratio": 0.2761,
+      "orig_src_files": 54,
+      "orig_src_loc": 3470
+    }
+  }
+}
