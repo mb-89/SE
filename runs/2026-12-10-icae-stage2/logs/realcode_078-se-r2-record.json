@@ -1,0 +1,85 @@
+{
+  "agentic": {
+    "api_similarity": 0.12,
+    "critic_label": "claude-sonnet-5-5#shim",
+    "critic_status": "ok",
+    "design_quality": 0.6,
+    "repo": "realcode@078",
+    "semantic_similarity": 0.35
+  },
+  "cache_creation_tokens": 94919,
+  "cache_read_tokens": 2770323,
+  "code_path": "/home/user/bench/ICAE-EVAL/results/67e93450f75a4222b73fa0a9ffd7e39e/realcode@078",
+  "container_id": "6721929551bf1c4a0847c3dad14dc4089ac25386f3aca06f52665ba77979aed0",
+  "cost_usd": 2.7732624000000006,
+  "docker_tar": "/home/user/bench/ICAE-EVAL/docker_lang_official/golang_1.22.tar",
+  "ended_by": "done",
+  "gen_seconds": 737.977538975,
+  "generation": "success",
+  "image": "realcode/078:env-1ef73373",
+  "input_tokens": 92,
+  "interaction": {
+    "budget_usage_rate": 100,
+    "constraint_coverage": 85.7,
+    "fallback_rate": 37.5,
+    "ok": true
+  },
+  "language": "Go",
+  "objective": {
+    "enhanced": {
+      "passed": 35,
+      "rate": 0.6731,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "status=200\ncontent_type=text/html; charset=utf-8\nupstream_method=GET\nupstream_path=/\nupstream_query=-\nbody=\n",
+        "case": "feature1_proxy_routing[0]",
+        "expected": "status=200\ncontent_type=text/html; charset=utf-8\nupstream_method=GET\nupstream_path=/\nupstream_query=\nbody=\n",
+        "kind": "mismatch"
+      },
+      "total": 52
+    },
+    "hidden": {
+      "passed": 28,
+      "rate": 0.875,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "request=0\nstatus=200\nx_cache=miss\nset_cookie=-\nextra=-\nbody=Hello 1\nrequest=1\nstatus=200\nx_cache=miss\nset_cookie=-\nextra=-\nbody=Hello 2\nrequest=2\nstatus=200\nx_cache=miss\nset_cookie=-\nextra=-\nbody=Hello 3\n",
+        "case": "feature2_1_caching[1]",
+        "expected": "request=0\nstatus=200\nx_cache=miss\nset_cookie=-\nextra=-\nbody=Hello 1\nrequest=1\nstatus=200\nx_cache=hit\nset_cookie=-\nextra=-\nbody=Hello 1\nrequest=2\nstatus=200\nx_cache=hit\nset_cookie=-\nextra=-\nbody=Hello 1\n",
+        "kind": "mismatch"
+      },
+      "total": 32
+    },
+    "image": "realcode/078:env-1ef73373",
+    "public_visible": {
+      "passed": 14,
+      "rate": 1,
+      "total": 14
+    },
+    "repo": "realcode@078"
+  },
+  "output_tokens": 63840,
+  "real_key": "basecamp__thruster",
+  "structural": {
+    "class_similarity": 0.1176,
+    "gen_language": "Go",
+    "language": "Go",
+    "method_similarity": 0.0238,
+    "notes": {
+      "matched_class_like": 2,
+      "matched_methods": 3,
+      "orig_class_like": 17,
+      "orig_methods": 126,
+      "used_in_scope": true
+    },
+    "orig_language": "Go",
+    "repo": "realcode@078",
+    "scale": {
+      "generated_src_files": 19,
+      "generated_src_loc": 1786,
+      "loc_coverage_ratio": 0.7669,
+      "orig_src_files": 30,
+      "orig_src_loc": 2329
+    }
+  }
+}

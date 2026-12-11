@@ -1,0 +1,78 @@
+{
+  "agentic": {
+    "api_similarity": 0.2,
+    "critic_label": "claude-sonnet-5-5#shim",
+    "critic_status": "ok",
+    "design_quality": 0.6,
+    "repo": "realcode@154",
+    "semantic_similarity": 0.3
+  },
+  "cache_creation_tokens": 37976,
+  "cache_read_tokens": 590717,
+  "code_path": "/home/user/bench/ICAE-EVAL/results/1c15c4b9d2aa4a51aea3ccc8c9347a27/realcode@154",
+  "container_id": "89508c9946e6f8686d621b12284fda4fb6dbaebde142bfcf37f4d6f1e21775b4",
+  "cost_usd": 0.8508513999999999,
+  "docker_tar": "/home/user/bench/ICAE-EVAL/docker_lang_official/golang_1.22.tar",
+  "ended_by": "done",
+  "gen_seconds": 286.551909348,
+  "generation": "success",
+  "image": "realcode/154:env-1ef73373",
+  "input_tokens": 40,
+  "interaction": {
+    "budget_usage_rate": 81.2,
+    "constraint_coverage": 73.9,
+    "fallback_rate": 15.4,
+    "ok": true
+  },
+  "language": "Go",
+  "objective": {
+    "enhanced": {
+      "passed": 22,
+      "rate": 0.7586,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "{\"error\":\"invalid_keyvals\"}\n",
+        "case": "feature1_1_prefix_encoder_enhanced[3]",
+        "expected": "error=invalid_keyvals\n",
+        "kind": "mismatch"
+      },
+      "total": 29
+    },
+    "hidden": {
+      "passed": 23,
+      "rate": 1,
+      "total": 23
+    },
+    "image": "realcode/154:env-1ef73373",
+    "public_visible": {
+      "passed": 23,
+      "rate": 1,
+      "total": 23
+    },
+    "repo": "realcode@154"
+  },
+  "output_tokens": 21437,
+  "real_key": "go-kit__kit",
+  "structural": {
+    "class_similarity": 0.0392,
+    "gen_language": "Go",
+    "language": "Go",
+    "method_similarity": 0.0131,
+    "notes": {
+      "matched_class_like": 6,
+      "matched_methods": 15,
+      "orig_class_like": 153,
+      "orig_methods": 1149,
+      "used_in_scope": true
+    },
+    "orig_language": "Go",
+    "repo": "realcode@154",
+    "scale": {
+      "generated_src_files": 13,
+      "generated_src_loc": 804,
+      "loc_coverage_ratio": 0.1868,
+      "orig_src_files": 62,
+      "orig_src_loc": 4305
+    }
+  }
+}

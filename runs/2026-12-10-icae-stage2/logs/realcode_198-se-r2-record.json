@@ -1,0 +1,92 @@
+{
+  "agentic": {
+    "api_similarity": 0.12,
+    "critic_label": "claude-sonnet-5-5#shim",
+    "critic_status": "ok",
+    "design_quality": 0.4,
+    "repo": "realcode@198",
+    "semantic_similarity": 0.12
+  },
+  "cache_creation_tokens": 46532,
+  "cache_read_tokens": 1000111,
+  "code_path": "/home/user/bench/ICAE-EVAL/results/8f11097ec4a24f9987ba1dca33d2aff5/realcode@198",
+  "container_id": "7c5d46018c1cb072fce65c1e2acea67ff177005ef2b86d2f673b303d21d49ec7",
+  "cost_usd": 1.1373182,
+  "docker_tar": "/home/user/bench/ICAE-EVAL/docker_lang_official/python_3.11.tar",
+  "ended_by": "done",
+  "gen_seconds": 317.141950203,
+  "generation": "success",
+  "image": "realcode/198:env-807202de",
+  "input_tokens": 60,
+  "interaction": {
+    "budget_usage_rate": 100,
+    "constraint_coverage": 79.5,
+    "fallback_rate": 0,
+    "ok": true
+  },
+  "language": "Python",
+  "objective": {
+    "enhanced": {
+      "passed": 19,
+      "rate": 0.6552,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "request=a status=200 url=/r body=body-1\nrequest=b status=200 url=/r body=body-1\nrequest=c status=200 url=/r body=body-1\nhandler_calls=1\n",
+        "case": "feature12_http_route_caching[1]",
+        "expected": "request=a status=200 url=/r body=body-1\nrequest=b status=200 url=/r body=body-2\nrequest=c status=200 url=/r body=body-3\nhandler_calls=3\n",
+        "kind": "mismatch"
+      },
+      "total": 29
+    },
+    "hidden": {
+      "passed": 15,
+      "rate": 0.6818,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "request=first status=200 url=/resource body=body-1\nrequest=second status=200 url=/resource body=body-1\nhandler_calls=1\n",
+        "case": "feature12_http_route_caching[1]",
+        "expected": "request=first status=200 url=/resource body=body-1\nrequest=second status=200 url=/resource body=body-2\nhandler_calls=2\n",
+        "kind": "mismatch"
+      },
+      "total": 22
+    },
+    "image": "realcode/198:env-807202de",
+    "public_visible": {
+      "passed": 13,
+      "rate": 0.8125,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "render_calls=0\n",
+        "case": "feature14_template_fragment_caching[0]",
+        "expected": "rendered=visible-fragment\nfragment_key=_template_fragment_cache_fragment3\nstored=visible-fragment\n",
+        "kind": "mismatch"
+      },
+      "total": 16
+    },
+    "repo": "realcode@198"
+  },
+  "output_tokens": 28240,
+  "real_key": "pallets-eco__flask-caching",
+  "structural": {
+    "class_similarity": 0.0625,
+    "gen_language": "Python",
+    "language": "Python",
+    "method_similarity": 0.225,
+    "notes": {
+      "matched_class_like": 1,
+      "matched_methods": 18,
+      "orig_class_like": 16,
+      "orig_methods": 80,
+      "used_in_scope": false
+    },
+    "orig_language": "Python",
+    "repo": "realcode@198",
+    "scale": {
+      "generated_src_files": 8,
+      "generated_src_loc": 736,
+      "loc_coverage_ratio": 0.1276,
+      "orig_src_files": 28,
+      "orig_src_loc": 5767
+    }
+  }
+}

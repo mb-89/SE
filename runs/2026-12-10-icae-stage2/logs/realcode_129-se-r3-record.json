@@ -1,0 +1,92 @@
+{
+  "agentic": {
+    "api_similarity": 0.35,
+    "critic_label": "claude-sonnet-5-5#shim",
+    "critic_status": "ok",
+    "design_quality": 0.55,
+    "repo": "realcode@129",
+    "semantic_similarity": 0.5
+  },
+  "cache_creation_tokens": 67584,
+  "cache_read_tokens": 1628166,
+  "code_path": "/home/user/bench/ICAE-EVAL/results/e15ea8299bea4ce6aaa069ace459a1ae/realcode@129",
+  "container_id": "122ec6e90b86f5ae3e69db8209b24cfccf30a2b7e244bf66d33b136da1e69fab",
+  "cost_usd": 1.8522171999999997,
+  "docker_tar": "/home/user/bench/ICAE-EVAL/docker_lang_official/python_3.11.tar",
+  "ended_by": "done",
+  "gen_seconds": 500.29499484800004,
+  "generation": "success",
+  "image": "realcode/129:env-807202de",
+  "input_tokens": 78,
+  "interaction": {
+    "budget_usage_rate": 100,
+    "constraint_coverage": 25.9,
+    "fallback_rate": 25,
+    "ok": true
+  },
+  "language": "Python",
+  "objective": {
+    "enhanced": {
+      "passed": 4,
+      "rate": 0.2667,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "result=false\nresult=true\nstate new=true changed=true empty=false len=1 identity=null created=1000000000 contents={\"numbers\": [1, 2, 3]}\n",
+        "case": "enhanced_feature1_session_edges[0]",
+        "expected": "state new=true changed=false empty=true len=0 identity=null created=1000000000 contents={}\ncontains \"missing\"=false\nstate new=true changed=true empty=false len=1 identity=null created=1000000000 contents={\"numbers\": [1, 2, 3]}\ncontains \"numbers\"=true\n",
+        "kind": "mismatch"
+      },
+      "total": 15
+    },
+    "hidden": {
+      "passed": 20,
+      "rate": 0.4348,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "result=false\nresult=false\nstate new=false changed=false empty=true len=0 identity=\"test_identity\" created=1000000000 contents={}\n",
+        "case": "feature1_2_mapping_ops[0]",
+        "expected": "state new=false changed=false empty=true len=0 identity=\"test_identity\" created=1000000000 contents={}\ncontains \"foo\"=false\ncontains \"key\"=false\n",
+        "kind": "mismatch"
+      },
+      "total": 46
+    },
+    "image": "realcode/129:env-807202de",
+    "public_visible": {
+      "passed": 19,
+      "rate": 0.4524,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "result=\"bar\"\nstate new=false changed=true empty=true len=0 identity=\"test_identity\" created=1000000000 contents={}\n",
+        "case": "feature1_2_mapping_ops[0]",
+        "expected": "state new=false changed=false empty=false len=1 identity=\"test_identity\" created=1000000000 contents={\"foo\": \"bar\"}\nstate new=false changed=true empty=false len=2 identity=\"test_identity\" created=1000000000 contents={\"foo\": \"bar\", \"key\": \"value\"}\nstate new=false changed=true empty=false len=1 identi",
+        "kind": "mismatch"
+      },
+      "total": 42
+    },
+    "repo": "realcode@129"
+  },
+  "output_tokens": 49280,
+  "real_key": "aio-libs__aiohttp-session",
+  "structural": {
+    "class_similarity": 0.5714,
+    "gen_language": "Python",
+    "language": "Python",
+    "method_similarity": 0.6977,
+    "notes": {
+      "matched_class_like": 4,
+      "matched_methods": 30,
+      "orig_class_like": 7,
+      "orig_methods": 43,
+      "used_in_scope": false
+    },
+    "orig_language": "Python",
+    "repo": "realcode@129",
+    "scale": {
+      "generated_src_files": 10,
+      "generated_src_loc": 1287,
+      "loc_coverage_ratio": 0.3726,
+      "orig_src_files": 29,
+      "orig_src_loc": 3454
+    }
+  }
+}

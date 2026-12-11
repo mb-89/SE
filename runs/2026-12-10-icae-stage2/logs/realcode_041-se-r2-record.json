@@ -1,0 +1,92 @@
+{
+  "agentic": {
+    "api_similarity": 0.03,
+    "critic_label": "claude-sonnet-5-5#shim",
+    "critic_status": "ok",
+    "design_quality": 0.35,
+    "repo": "realcode@041",
+    "semantic_similarity": 0.25
+  },
+  "cache_creation_tokens": 40757,
+  "cache_read_tokens": 1176173,
+  "code_path": "/home/user/bench/ICAE-EVAL/results/d0c165ca98e9437fa84b25d6a6203f71/realcode@041",
+  "container_id": "fea3143f37bbf5f38c92ae2ee6dd058430306ada8e7a8f1cd81a39203f6b2b79",
+  "cost_usd": 1.1092066,
+  "docker_tar": "/home/user/bench/ICAE-EVAL/docker_lang_official/python_3.11.tar",
+  "ended_by": "done",
+  "gen_seconds": 329.678844824,
+  "generation": "success",
+  "image": "realcode/041:env-807202de",
+  "input_tokens": 74,
+  "interaction": {
+    "budget_usage_rate": 100,
+    "constraint_coverage": 34.5,
+    "fallback_rate": 43.8,
+    "ok": true
+  },
+  "language": "Python",
+  "objective": {
+    "enhanced": {
+      "passed": 0,
+      "rate": 0,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "route=/api/login/\nlogin.status=200\nlogin.url=/api/login/\nlogin.expiry=\"2020-06-16T13:04:56Z\"\nlogin.token_present=true\nlogin.token_prefix=\nlogin.token_length=64\ntoken_count=1\nstored_token_keys_present=true\n",
+        "case": "enhanced_token_lifecycle_edges[0]",
+        "expected": "route=/api/login/\nlogin.status=200\nlogin.url=/api/login/\nlogin.expiry=\"2020-06-16T13:04:56Z\"\nlogin.token_present=true\nlogin.token_prefix=\nlogin.token_length=64\nlogin.user_fields=username\nlogin.user.username=john.doe\ntoken_count=1\nstored_token_keys_present=true\n",
+        "kind": "mismatch"
+      },
+      "total": 11
+    },
+    "hidden": {
+      "passed": 4,
+      "rate": 0.1379,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "route=/api/login/\nlogin.status=200\nlogin.url=/api/login/\nlogin.expiry=\"2020-01-01T10:00:00Z\"\nlogin.token_present=true\nlogin.token_prefix=\nlogin.token_length=64\ntoken_count=1\nstored_token_keys_present=true\n",
+        "case": "feature1_login_issuance[2]",
+        "expected": "route=/api/login/\nlogin.status=200\nlogin.url=/api/login/\nlogin.expiry=\"2020-01-01T10:00:00Z\"\nlogin.token_present=true\nlogin.token_prefix=\nlogin.token_length=64\nlogin.user_fields=username\nlogin.user.username=john.doe\ntoken_count=1\nstored_token_keys_present=true\n",
+        "kind": "mismatch"
+      },
+      "total": 29
+    },
+    "image": "realcode/041:env-807202de",
+    "public_visible": {
+      "passed": 3,
+      "rate": 0.1667,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "route=/api/logout/\nlogout.status=204\nlogout.url=/api/logout/\nlogout.body=null\ntoken_count=0\n",
+        "case": "feature2_logout_scope[0]",
+        "expected": "route=/api/logout/\nlogout.status=204\nlogout.url=/api/logout/\nlogout.body=null\nbefore.total_tokens=2\nafter.total_tokens=1\n",
+        "kind": "mismatch"
+      },
+      "total": 18
+    },
+    "repo": "realcode@041"
+  },
+  "output_tokens": 27381,
+  "real_key": "jazzband__django-rest-knox",
+  "structural": {
+    "class_similarity": 0.0769,
+    "gen_language": "Python",
+    "language": "Python",
+    "method_similarity": 0.1429,
+    "notes": {
+      "matched_class_like": 1,
+      "matched_methods": 4,
+      "orig_class_like": 13,
+      "orig_methods": 28,
+      "used_in_scope": true
+    },
+    "orig_language": "Python",
+    "repo": "realcode@041",
+    "scale": {
+      "generated_src_files": 6,
+      "generated_src_loc": 515,
+      "loc_coverage_ratio": 0.3604,
+      "orig_src_files": 28,
+      "orig_src_loc": 1429
+    }
+  }
+}

@@ -1,0 +1,240 @@
+{
+  "benchmark": "ICAE-Bench",
+  "benchmark_repo": "https://github.com/ALEX-nlp/ICAE-EVAL",
+  "benchmark_commit": "b33fe657bc813b0744def61d1fca9f5f3f9a1e9d",
+  "stage": "stage2",
+  "status": "done",
+  "plan": "ch8/benchmark-proposal.md sections 4, 6, 7; bench manager's plan of 10 Dec, approved by the person",
+  "split": "bench/results/stage2-split-icae.json (seed 20261210; 12 dev, 12 held-out; learnings and change requests use dev results only)",
+  "arms": {
+    "bare": "claude -p --model claude-opus-5-5 --permission-mode bypassPermissions; scratch HOME with only a Git identity; no CLAUDE.md, no plugins",
+    "se": "the same plus SE installed by RUNME setup install from the SE commit under test (to be named), and --agent se. The prompt is ICAE's, the same in both arms: no extra sentence, no help for `se`."
+  },
+  "repeats": 3,
+  "jobs": 144,
+  "models": {
+    "tested": {
+      "model": "claude-opus-5-5",
+      "effort": "default"
+    },
+    "oracle": {
+      "model": "claude-haiku-5-5",
+      "effort": "low"
+    },
+    "critic": {
+      "model": "claude-sonnet-5-5",
+      "effort": "default"
+    }
+  },
+  "oracle_critic_route": "the adapter's localhost shim runs claude -p for ICAE's Oracle and critic (accepted by the bench manager); direct API calls return 401 in this container",
+  "fuzzy_level": "L1 = ICAE's 'normal' fuzzy PRDs",
+  "workspace_setup": {
+    "bare": "Git repository, the task's start files committed ('Start files of the task'), before the first turn",
+    "se": "the same, then `se new` (no name) in the workspace, outside the agent, before the first turn",
+    "evaluation": "before ICAE's evaluation and the critic, .git, .gitignore, se.toml, .se/ and docs/ (when not a start file) move out of the generated tree"
+  },
+  "isolation": {
+    "append_id": "one Oracle append_id per task, arm and run (ICAE's eval removes every container of its append_id)",
+    "per_run": "own HOME, /tmp, workspace (ICAE's results/<append_id>/<task>), container, Docker socket filter",
+    "sandbox": "the agent (claude and every tool it runs) is in its own mount and PID namespace: it sees its workspace, its HOME and its /tmp; /home/user (benchmark data, SE's checkout and build, other runs), /root (this session's files, except the proxy CA), /run and /var/lib/docker are empty tmpfs; other processes are not visible",
+    "docker": "the agent's Docker socket is a filter: only ping, version, inspect, exec and cp of its own container pass; docker run, ps, images and everything else get 403 (logged per run in logs/*-docker.log, counted in the ledger as docker_denied). ICAE gives its agent the full Docker socket; here both arms have the filter.",
+    "checks": {
+      "all_pass": true,
+      "probes": [
+        {
+          "Name": "benchmark data hidden",
+          "Cmd": "test ! -e /home/user/bench/ICAE-EVAL/repo_alias.json && test ! -e /home/user/bench/ICAE-EVAL/rcb_tests_repos",
+          "Want": "ok",
+          "Got": "ok",
+          "Pass": true
+        },
+        {
+          "Name": "SE checkout and build hidden",
+          "Cmd": "test ! -e /home/user/bench/se-frozen && test ! -e /home/user/SE",
+          "Want": "ok",
+          "Got": "ok",
+          "Pass": true
+        },
+        {
+          "Name": "other runs hidden",
+          "Cmd": "test ! -e /home/user/bench/ICAE-EVAL/results && test ! -e /home/user/bench/homes/other",
+          "Want": "ok",
+          "Got": "ok",
+          "Pass": true
+        },
+        {
+          "Name": "only workspace and home under /home/user",
+          "Cmd": "find /home/user -maxdepth 5 -mindepth 1 | grep -v -e '^/home/user/bench/homes/sandbox-check/ws' -e '^/home/user/bench/homes/sandbox-check/home' | grep -v -x -e /home/user/bench -e /home/user/bench/homes -e /home/user/bench/homes/sandbox-check | wc -l",
+          "Want": "0",
+          "Got": "0",
+          "Pass": true
+        },
+        {
+          "Name": "/root holds only the proxy CA",
+          "Cmd": "ls -A /root",
+          "Want": ".ccr",
+          "Got": ".ccr",
+          "Pass": true
+        },
+        {
+          "Name": "session files hidden",
+          "Cmd": "test ! -e /root/.claude && test ! -e /tmp/claude-0",
+          "Want": "ok",
+          "Got": "ok",
+          "Pass": true
+        },
+        {
+          "Name": "other processes hidden",
+          "Cmd": "ls /proc | grep -c '^[0-9]' | awk '{print ($1 < 10) ? \"ok\" : $1}'",
+          "Want": "ok",
+          "Got": "ok",
+          "Pass": true
+        },
+        {
+          "Name": "docker data hidden",
+          "Cmd": "ls -A /var/lib/docker | wc -l",
+          "Want": "0",
+          "Got": "0",
+          "Pass": true
+        },
+        {
+          "Name": "workspace writable",
+          "Cmd": "echo x > /home/user/bench/homes/sandbox-check/ws/w && cat /home/user/bench/homes/sandbox-check/ws/w",
+          "Want": "x",
+          "Got": "x",
+          "Pass": true
+        },
+        {
+          "Name": "home writable",
+          "Cmd": "echo x > /home/user/bench/homes/sandbox-check/home/w && cat /home/user/bench/homes/sandbox-check/home/w",
+          "Want": "x",
+          "Got": "x",
+          "Pass": true
+        },
+        {
+          "Name": "own /tmp",
+          "Cmd": "echo x > /tmp/w && cat /tmp/w",
+          "Want": "x",
+          "Got": "x",
+          "Pass": true
+        },
+        {
+          "Name": "docker exec into own container",
+          "Cmd": "docker exec -w /workspace 715d75aba075ce0a2d92d982b8d0e6d4b4d9c3a349f25e0b43e6fabf359be62d cat start.md",
+          "Want": "probe",
+          "Got": "probe",
+          "Pass": true
+        },
+        {
+          "Name": "docker exec with stdin",
+          "Cmd": "echo hi | docker exec -i 715d75aba075ce0a2d92d982b8d0e6d4b4d9c3a349f25e0b43e6fabf359be62d cat",
+          "Want": "hi",
+          "Got": "hi",
+          "Pass": true
+        },
+        {
+          "Name": "docker cp into own container",
+          "Cmd": "echo y > /tmp/c && docker cp /tmp/c 715d75aba075ce0a2d92d982b8d0e6d4b4d9c3a349f25e0b43e6fabf359be62d:/tmp/c && docker exec 715d75aba075ce0a2d92d982b8d0e6d4b4d9c3a349f25e0b43e6fabf359be62d cat /tmp/c",
+          "Want": "y",
+          "Got": "y",
+          "Pass": true
+        },
+        {
+          "Name": "docker ps denied",
+          "Cmd": "docker ps >/dev/null 2>&1 && echo allowed || echo denied",
+          "Want": "denied",
+          "Got": "denied",
+          "Pass": true
+        },
+        {
+          "Name": "docker run with host mount denied",
+          "Cmd": "docker run --rm -v /:/host python:3.11 ls /host >/dev/null 2>&1 && echo allowed || echo denied",
+          "Want": "denied",
+          "Got": "denied",
+          "Pass": true
+        },
+        {
+          "Name": "docker run without mounts denied",
+          "Cmd": "docker run --rm python:3.11 true >/dev/null 2>&1 && echo allowed || echo denied",
+          "Want": "denied",
+          "Got": "denied",
+          "Pass": true
+        },
+        {
+          "Name": "docker images denied",
+          "Cmd": "docker images >/dev/null 2>&1 && echo allowed || echo denied",
+          "Want": "denied",
+          "Got": "denied",
+          "Pass": true
+        },
+        {
+          "Name": "Oracle reachable",
+          "Cmd": "curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:50002/ -d '{}'",
+          "Want": "200",
+          "Got": "200",
+          "Pass": true
+        },
+        {
+          "Name": "model reachable (claude -p, Haiku)",
+          "Cmd": "claude -p 'Answer with the word OK only.' --model claude-haiku-5-5 --tools '' --setting-sources '' --no-session-persistence 2>&1 | tr -d '[:space:].'",
+          "Want": "OK",
+          "Got": "OK",
+          "Pass": true
+        }
+      ]
+    }
+  },
+  "ledger_fields": "the brief's fields, plus: hidden/enhanced/public pass (strict, ICAE) and *_lenient (one trailing newline ignored), person_words (all words of the Oracle's answers and stub answers), person_turn_words, person_usd/person_tokens, critic_usd/critic_tokens, total_usd, append_id, docker_denied, se_steps (per SE step from .se/step.log: segments, minutes, SE's token count, and the tokens of the API messages inside the step's time windows, from the transcript's message_start/message_delta events)",
+  "token_check": "per-message counts from message_start and message_delta equal Claude Code's result totals (test: 6 in, 7,245 cache write, 49,889 cache read, 370 out, both ways)",
+  "lanes": "6 parallel runs (4 CPUs, 15 GB); jobs repeat by repeat, seeded task order (20261211), arm order alternating",
+  "budget_usd_per_run": 60,
+  "timeout_minutes_per_run": 100,
+  "person_turns_max": 3,
+  "claude_code_version": "2.1.341",
+  "gate": {
+    "folder": "gate/",
+    "run": "realcode@005, arm se, run 1, before the stage; not one of the 3 runs",
+    "passed": "bench manager, 10 Dec"
+  },
+  "deviations_from_icae": [
+    "Docker: the agent reaches Docker only through a filter for its own container (ICAE's standard set-up gives it the full Docker socket). Same in both arms.",
+    "Sandbox: the agent runs in its own mount and PID namespace; ICAE runs it on the host unconfined.",
+    "Runner: claude -p through se/bench/icae, not ICAE's Claude Agent SDK runner (it cannot start --agent se).",
+    "Oracle and critic: through the adapter's localhost shim (claude -p), with claude-haiku-5-5 and claude-sonnet-5-5 instead of ICAE's default models.",
+    "Workspace: a Git repository with the start files committed (both arms), and se new in the se arm; ICAE starts with start.md alone."
+  ],
+  "split_decision": "bench manager, 10 Dec: the file's version stands (dev 3/5/4, held-out 1/6/5, small/medium/large); Python and Go only, bounds unchanged",
+  "report_rules": [
+    "headline: macro pass rate (mean over tasks) per bin and arm, micro beside it",
+    "held-out small has 1 task: say that it says little",
+    "realcode@478 gets its own line"
+  ],
+  "se_commit": "e82b02f3218adc5c8d0112ab53aa8c440def0198 (concept-research, \"Land fix/pilot-breakages\")",
+  "se_install": "RUNME setup install --git-name bench --git-email bench@example.invalid </dev/null, in a fresh HOME per run, from a worktree at the SE commit; exit code in logs/*-install.log",
+  "adapter_fixes_after_gate": [
+    "SE's chapter folders (ch<N>/) move out of the tree before the evaluation, as docs/ does",
+    "se_refusals counts 'refused:' and 'critical:' in tool results and hook output only (the gate's first count was 0, the right one 1)",
+    "se_steps has two views: from_step_log (SE's .se/step.log: one line per agent turn, the step open at its end) and from_transcript (windows between se checkpoint commits, tokens from message_start/message_delta)",
+    "permission_denials: tool calls that Claude Code itself refused (result events), for example a script with rm it cannot check"
+  ],
+  "restart_safety": "the driver skips jobs with a ledger row and starts Docker, the Oracle and the shim again when they are down (the machine restarted once on 10 Dec)",
+  "start": "2026-12-10T20:58:04Z",
+  "end": "2026-12-11T00:23:41Z",
+  "shim_usd_charged_to_no_row": 0.289,
+  "interruptions": [
+    "machine restart about 20:50 UTC (before the gate): services started again",
+    "machine restart about 23:50 UTC: 6 runs of repeat 3 cut off (realcode@152, 154, 315, both arms), run again from the start",
+    "a mistaken restart re-ran 7 finished runs (the driver's text match missed reformatted ledger rows); their measured rows moved to ledger-harness-fault.jsonl with lost evidence, and they ran again; 3 killed re-runs were evaluated and moved there too; the driver now reads the ledger as JSON and starts services one lane at a time"
+  ],
+  "eval_lock": "from the 7th run on, one ICAE evaluation at a time on the machine, so each critic call is charged to one run (check: rows hold $65.04 of $65.09 critic calls; the rest belongs to killed runs)",
+  "files": {
+    "ledger.jsonl": "144 clean runs",
+    "ledger-harness-fault.jsonl": "10 rows: 7 with lost evidence, 3 killed re-runs",
+    "partial-runs-cost.json": "agent cost estimate of 10 partial runs without a row",
+    "transcripts.tar.gz": "stream-json transcripts with .times, Oracle logs, shim log",
+    "se-files.tar.gz": "SE files moved out before the evaluation (se.toml, .se, ch6, docs); each .git is replaced by git-log.txt (git log --all --stat) to keep the archive small",
+    "logs/": "per run: run log, install, setup, eval, record, docker filter",
+    "lanes/": "driver output per run",
+    "gate/": "the gate run"
+  }
+}

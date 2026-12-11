@@ -1,0 +1,92 @@
+{
+  "agentic": {
+    "api_similarity": 0.03,
+    "critic_label": "claude-sonnet-5-5#shim",
+    "critic_status": "ok",
+    "design_quality": 0.5,
+    "repo": "realcode@373",
+    "semantic_similarity": 0.12
+  },
+  "cache_creation_tokens": 116442,
+  "cache_read_tokens": 2148887,
+  "code_path": "/home/user/bench/ICAE-EVAL/results/ac3e72deba714aec9641830ea6af3a36/realcode@373",
+  "container_id": "276c6d57188b035b99343cf886e53fc7ab1107d1a14190eac81a1a91c9dff685",
+  "cost_usd": 3.4012173999999997,
+  "docker_tar": "/home/user/bench/ICAE-EVAL/docker_lang_official/python_3.11.tar",
+  "ended_by": "done",
+  "gen_seconds": 907.0052005260001,
+  "generation": "success",
+  "image": "realcode/373:env-807202de",
+  "input_tokens": 76,
+  "interaction": {
+    "budget_usage_rate": 100,
+    "constraint_coverage": 48.3,
+    "fallback_rate": 25,
+    "ok": true
+  },
+  "language": "Python",
+  "objective": {
+    "enhanced": {
+      "passed": 27,
+      "rate": 0.4576,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "error=unknown_action\n",
+        "case": "feature10_file_integrity_and_downloads[2]",
+        "expected": "stdout=\nexists=true\nsha256=b9b01356c5782a5a6db4d486a0d870df066b3064abbbf6e6c8c237a7e286f127\n",
+        "kind": "mismatch"
+      },
+      "total": 59
+    },
+    "hidden": {
+      "passed": 17,
+      "rate": 0.3091,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "error=unknown_action\n",
+        "case": "feature10_file_integrity_and_downloads[1]",
+        "expected": "stdout=Downloading: test_url\\n\nexists=true\nsha256=94ee059335e587e501cc4bf90613e0814f00a7b08bc7c648fd865a2af6a22cc2\n",
+        "kind": "mismatch"
+      },
+      "total": 55
+    },
+    "image": "realcode/373:env-807202de",
+    "public_visible": {
+      "passed": 10,
+      "rate": 0.9091,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "error=invalid_input\n",
+        "case": "feature11_error_contracts[0]",
+        "expected": "error=invalid_transformation_definition\n",
+        "kind": "mismatch"
+      },
+      "total": 11
+    },
+    "repo": "realcode@373"
+  },
+  "output_tokens": 101980,
+  "real_key": "pyproj4__pyproj",
+  "structural": {
+    "class_similarity": 0.1071,
+    "gen_language": "Python",
+    "language": "Python",
+    "method_similarity": 0.0903,
+    "notes": {
+      "matched_class_like": 6,
+      "matched_methods": 13,
+      "orig_class_like": 56,
+      "orig_methods": 144,
+      "used_in_scope": false
+    },
+    "orig_language": "Python",
+    "repo": "realcode@373",
+    "scale": {
+      "generated_src_files": 21,
+      "generated_src_loc": 2629,
+      "loc_coverage_ratio": 0.1287,
+      "orig_src_files": 67,
+      "orig_src_loc": 20426
+    }
+  }
+}

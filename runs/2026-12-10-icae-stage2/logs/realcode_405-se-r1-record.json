@@ -1,0 +1,78 @@
+{
+  "agentic": {
+    "api_similarity": 0.05,
+    "critic_label": "claude-sonnet-5-5#shim",
+    "critic_status": "ok",
+    "design_quality": 0.5,
+    "repo": "realcode@405",
+    "semantic_similarity": 0.04
+  },
+  "cache_creation_tokens": 27803,
+  "cache_read_tokens": 525685,
+  "code_path": "/home/user/bench/ICAE-EVAL/results/fb608347d5854e2596cbf75d709a3736/realcode@405",
+  "container_id": "bdfa1d70aaa49df5855d5741ee0cfc40e6e2297ec15eddcc53a59b45bcaebc2a",
+  "cost_usd": 0.602053,
+  "docker_tar": "/home/user/bench/ICAE-EVAL/docker_lang_official/python_3.11.tar",
+  "ended_by": "done",
+  "gen_seconds": 169.36011407,
+  "generation": "success",
+  "image": "realcode/405:env-807202de",
+  "input_tokens": 38,
+  "interaction": {
+    "budget_usage_rate": 81.2,
+    "constraint_coverage": 57.1,
+    "fallback_rate": 0,
+    "ok": true
+  },
+  "language": "Python",
+  "objective": {
+    "enhanced": {
+      "passed": 16,
+      "rate": 0.8421,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "input=pkg==\nidentifier=pkg\n",
+        "case": "enhanced_catalog_edges[6]",
+        "expected": "input=pkg==\nidentifier=pkg==\n",
+        "kind": "mismatch"
+      },
+      "total": 19
+    },
+    "hidden": {
+      "passed": 23,
+      "rate": 1,
+      "total": 23
+    },
+    "image": "realcode/405:env-807202de",
+    "public_visible": {
+      "passed": 12,
+      "rate": 1,
+      "total": 12
+    },
+    "repo": "realcode@405"
+  },
+  "output_tokens": 13717,
+  "real_key": "netromdk__vermin",
+  "structural": {
+    "class_similarity": 0,
+    "gen_language": "Python",
+    "language": "Python",
+    "method_similarity": 0.0063,
+    "notes": {
+      "matched_class_like": 0,
+      "matched_methods": 2,
+      "orig_class_like": 12,
+      "orig_methods": 315,
+      "used_in_scope": false
+    },
+    "orig_language": "Python",
+    "repo": "realcode@405",
+    "scale": {
+      "generated_src_files": 3,
+      "generated_src_loc": 166,
+      "loc_coverage_ratio": 0.0061,
+      "orig_src_files": 53,
+      "orig_src_loc": 27343
+    }
+  }
+}

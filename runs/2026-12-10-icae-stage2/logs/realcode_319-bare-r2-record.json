@@ -1,0 +1,92 @@
+{
+  "agentic": {
+    "api_similarity": 0.3,
+    "critic_label": "claude-sonnet-5-5#shim",
+    "critic_status": "ok",
+    "design_quality": 0.45,
+    "repo": "realcode@319",
+    "semantic_similarity": 0.4
+  },
+  "cache_creation_tokens": 29929,
+  "cache_read_tokens": 456565,
+  "code_path": "/home/user/bench/ICAE-EVAL/results/e5e6d398444344ba88ae71e357422fe1/realcode@319",
+  "container_id": "5fd76dc74790b487e7aa688d8f3d5d43d00a2cc0c35eafd23e6c8eaa16f7af88",
+  "cost_usd": 0.6800130000000001,
+  "docker_tar": "/home/user/bench/ICAE-EVAL/docker_lang_official/python_3.11.tar",
+  "ended_by": "done",
+  "gen_seconds": 182.167413432,
+  "generation": "success",
+  "image": "realcode/319:env-807202de",
+  "input_tokens": 32,
+  "interaction": {
+    "budget_usage_rate": 50,
+    "constraint_coverage": 77.8,
+    "fallback_rate": 100,
+    "ok": true
+  },
+  "language": "Python",
+  "objective": {
+    "enhanced": {
+      "passed": 20,
+      "rate": 0.8333,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "error=no_trigger trigger=on_exit\ntrigger=advance result=true state=B\nmessage=None\n",
+        "case": "feature3_lifecycle_callbacks[0]",
+        "expected": "trigger=advance result=true state=B\nmessage=So long, suckers!\n",
+        "kind": "mismatch"
+      },
+      "total": 24
+    },
+    "hidden": {
+      "passed": 11,
+      "rate": 0.7857,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "error=no_trigger trigger=on_enter\nerror=no_trigger trigger=on_exit\ntrigger=advance result=true state=B\nmessage=None\ntrigger=reverse result=true state=A\nmessage=None\n",
+        "case": "feature3_lifecycle_callbacks[0]",
+        "expected": "trigger=advance result=true state=B\nmessage=Hello World!\ntrigger=reverse result=true state=A\nmessage=So long, suckers!\n",
+        "kind": "mismatch"
+      },
+      "total": 14
+    },
+    "image": "realcode/319:env-807202de",
+    "public_visible": {
+      "passed": 8,
+      "rate": 0.7273,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "error=no_trigger trigger=on_enter\nerror=no_trigger trigger=on_exit\ntrigger=advance result=true state=B\nmessage=None\ntrigger=reverse result=true state=A\nmessage=None\n",
+        "case": "feature3_lifecycle_callbacks[0]",
+        "expected": "trigger=advance result=true state=B\nmessage=Hello World!\ntrigger=reverse result=true state=A\nmessage=So long, suckers!\n",
+        "kind": "mismatch"
+      },
+      "total": 11
+    },
+    "repo": "realcode@319"
+  },
+  "output_tokens": 17457,
+  "real_key": "pytransitions__transitions",
+  "structural": {
+    "class_similarity": 0.125,
+    "gen_language": "Python",
+    "language": "Python",
+    "method_similarity": 0.1379,
+    "notes": {
+      "matched_class_like": 7,
+      "matched_methods": 24,
+      "orig_class_like": 56,
+      "orig_methods": 174,
+      "used_in_scope": true
+    },
+    "orig_language": "Python",
+    "repo": "realcode@319",
+    "scale": {
+      "generated_src_files": 3,
+      "generated_src_loc": 581,
+      "loc_coverage_ratio": 0.0424,
+      "orig_src_files": 53,
+      "orig_src_loc": 13698
+    }
+  }
+}

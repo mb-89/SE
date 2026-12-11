@@ -1,0 +1,85 @@
+{
+  "agentic": {
+    "api_similarity": 0.12,
+    "critic_label": "claude-sonnet-5-5#shim",
+    "critic_status": "ok",
+    "design_quality": 0.5,
+    "repo": "realcode@284",
+    "semantic_similarity": 0.3
+  },
+  "cache_creation_tokens": 62413,
+  "cache_read_tokens": 889628,
+  "code_path": "/home/user/bench/ICAE-EVAL/results/1cdb9945a8d94195bd7aded8420b61ce/realcode@284",
+  "container_id": "529a3002548fbab41c1a5b049992bfc032cd52d1b3b2558a00d46f393b20d394",
+  "cost_usd": 1.5021175999999998,
+  "docker_tar": "/home/user/bench/ICAE-EVAL/docker_lang_official/golang_1.22.tar",
+  "ended_by": "done",
+  "gen_seconds": 485.110384746,
+  "generation": "success",
+  "image": "realcode/284:env-1ef73373",
+  "input_tokens": 42,
+  "interaction": {
+    "budget_usage_rate": 87.5,
+    "constraint_coverage": 66,
+    "fallback_rate": 28.6,
+    "ok": true
+  },
+  "language": "Go",
+  "objective": {
+    "enhanced": {
+      "passed": 145,
+      "rate": 0.9416,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "error=unrepresentable_period\n",
+        "case": "feature11_2_period_month[3]",
+        "expected": "error=invalid_month_period\n",
+        "kind": "mismatch"
+      },
+      "total": 154
+    },
+    "hidden": {
+      "passed": 143,
+      "rate": 0.9286,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "error=malformed_period\n",
+        "case": "feature11_2_period_month[3]",
+        "expected": "error=invalid_month_period\n",
+        "kind": "mismatch"
+      },
+      "total": 154
+    },
+    "image": "realcode/284:env-1ef73373",
+    "public_visible": {
+      "passed": 64,
+      "rate": 1,
+      "total": 64
+    },
+    "repo": "realcode@284"
+  },
+  "output_tokens": 41236,
+  "real_key": "jotaen__klog",
+  "structural": {
+    "class_similarity": 0.0877,
+    "gen_language": "Go",
+    "language": "Go",
+    "method_similarity": 0.0401,
+    "notes": {
+      "matched_class_like": 10,
+      "matched_methods": 27,
+      "orig_class_like": 114,
+      "orig_methods": 674,
+      "used_in_scope": true
+    },
+    "orig_language": "Go",
+    "repo": "realcode@284",
+    "scale": {
+      "generated_src_files": 17,
+      "generated_src_loc": 1702,
+      "loc_coverage_ratio": 0.1522,
+      "orig_src_files": 120,
+      "orig_src_loc": 11181
+    }
+  }
+}
