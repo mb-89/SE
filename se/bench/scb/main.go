@@ -65,6 +65,8 @@ type turn struct {
 	Subtype string
 	Exit    int
 	Got     bool // a result event came
+	BgWaits int  // results after which the adapter waited for claude's open background tasks
+	Results int  // result events in this claude run
 }
 
 type config struct {
@@ -118,8 +120,14 @@ func emit(v any) {
 	out.Flush()
 }
 
-// run runs one claude turn and forwards its stream. It stops claude a moment after its result event: claude may
-// keep background jobs alive.
+// adapterVersion names the adapter's behaviour at the end of a turn, for the ledger (adapter_version).
+// 1: stop claude's process group 10 s after each result event. 2: the same, except while claude's background tasks
+// (task_started without a closing task_notification) are open: then the adapter waits, and gives claude 120 s after
+// the last task ends to go on by itself.
+const adapterVersion = "2"
+
+// run runs one claude turn and forwards its stream. After a result event it stops claude a moment later, since
+// claude may keep jobs alive; while claude's own background tasks are open it waits for them instead (version 2).
 func run(ctx context.Context, c config, args []string) turn {
 	cmd := exec.Command(c.claude, args...)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
@@ -143,6 +151,21 @@ func run(ctx context.Context, c config, args []string) turn {
 		case <-done:
 		}
 	}()
+	var timer *time.Timer // the pending stop of claude's group, re-armed or cancelled as the stream goes on
+	arm := func(d time.Duration) {
+		if timer != nil {
+			timer.Stop()
+		}
+		timer = time.AfterFunc(d, kill)
+	}
+	disarm := func() {
+		if timer != nil {
+			timer.Stop()
+			timer = nil
+		}
+	}
+	open := map[string]bool{} // claude's background tasks that have started and not yet ended
+	results := 0
 	sc := bufio.NewScanner(pipe)
 	sc.Buffer(make([]byte, 1<<20), 64<<20)
 	for sc.Scan() {
@@ -156,7 +179,26 @@ func run(ctx context.Context, c config, args []string) turn {
 		if s, ok := ev["session_id"].(string); ok && s != "" {
 			t.Session = s
 		}
+		if ev["type"] == "system" {
+			id, _ := ev["task_id"].(string)
+			switch ev["subtype"] {
+			case "task_started":
+				if id != "" {
+					open[id] = true
+				}
+			case "task_notification":
+				if st, _ := ev["status"].(string); id != "" && st != "" && st != "running" {
+					delete(open, id)
+					if results > 0 && len(open) == 0 { // the waited-for tasks ended: let claude go on, else stop it
+						arm(120 * time.Second)
+					}
+				}
+			}
+		}
 		if ev["type"] != "result" {
+			if ev["type"] == "assistant" && results > 0 {
+				disarm() // claude went on by itself after its result
+			}
 			out.Write(append(append([]byte{}, line...), '\n'))
 			out.Flush()
 			continue
@@ -169,20 +211,31 @@ func run(ctx context.Context, c config, args []string) turn {
 			Subtype string  `json:"subtype"`
 		}
 		_ = json.Unmarshal(line, &r)
-		t.Cost, t.Usage, t.Text, t.IsError, t.Subtype, t.Got = r.Cost, r.Usage, r.Result, r.IsError, r.Subtype, true
+		results++
+		// total_cost_usd and modelUsage add up over the results of one claude run; usage is the last turn's only.
+		t.Usage.add(r.Usage)
+		t.Cost, t.Text, t.IsError, t.Subtype, t.Got = r.Cost, r.Result, r.IsError, r.Subtype, true
 		ev["type"] = "adapter_turn_result"
+		ev["adapter_process_result"] = results
+		ids := make([]string, 0, len(open))
+		for id := range open {
+			ids = append(ids, id)
+		}
+		ev["adapter_open_tasks"] = ids
 		emit(ev)
-		go func() { // the answer is in: give claude a moment to exit, then stop its group
-			select {
-			case <-time.After(10 * time.Second):
-				kill()
-			case <-done:
-			}
-		}()
+		if len(open) > 0 { // claude's background tasks still run: wait for them (version 2)
+			t.BgWaits++
+			disarm()
+			emit(map[string]any{"type": "adapter_wait_background", "open_tasks": ids})
+			continue
+		}
+		arm(10 * time.Second) // the answer is in: give claude a moment to exit, then stop its group
 	}
 	_, _ = io.Copy(io.Discard, pipe)
 	werr := cmd.Wait()
+	disarm()
 	close(done)
+	t.Results = results
 	if cmd.ProcessState != nil {
 		t.Exit = cmd.ProcessState.ExitCode()
 	}
@@ -284,7 +337,7 @@ func main() {
 
 	var total usage
 	var cost float64
-	var turns, stubs int
+	var turns, stubs, bgWaits, maxResults int
 	var last turn
 	session, endedBy, msg := "", "", prompt
 	for {
@@ -299,6 +352,10 @@ func main() {
 		emit(map[string]any{"type": "adapter_turn", "turn": turns + 1, "person": map[bool]string{true: "", false: msg}[turns == 0]})
 		t := run(ctx, c, args)
 		turns++
+		bgWaits += t.BgWaits
+		if t.Results > maxResults {
+			maxResults = t.Results
+		}
 		cost += t.Cost
 		total.add(t.Usage)
 		if t.Session != "" {
@@ -331,7 +388,9 @@ func main() {
 		"total_cost_usd": cost, "usage": total, "result": last.Text, "session_id": session, "num_turns": turns,
 		"adapter": map[string]any{"ended_by": endedBy, "turns": turns, "stub_answers": stubs, "arm": c.arm,
 			"minutes": minutes, "last_subtype": last.Subtype, "last_is_error": last.IsError, "last_exit": last.Exit,
-			"se_setup": setup},
+			"se_setup": setup, "adapter_version": adapterVersion, "background_waits": bgWaits,
+			"max_results_per_run": maxResults},
 	})
-	fmt.Fprintf(os.Stderr, "scb adapter: ended_by=%s turns=%d cost=%.4f minutes=%.1f\n", endedBy, turns, cost, minutes)
+	fmt.Fprintf(os.Stderr, "scb adapter: ended_by=%s turns=%d cost=%.4f minutes=%.1f version=%s background_waits=%d\n",
+		endedBy, turns, cost, minutes, adapterVersion, bgWaits)
 }
