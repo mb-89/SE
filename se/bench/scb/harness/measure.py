@@ -95,8 +95,11 @@ def adapter_stats(stdout: Path) -> dict:
     # A turn that ended with claude's background tasks open was waiting for them: a background wait, not a question.
     # A turn cut by the time limit writes no result, so the stubbed turns are the first stub_answers turn ends.
     stubbed = s["turn_ends"][:s["stub_answers"]]
+    # An empty turn (no text; e.g. a resumed session that only learnt that its background tasks were stopped) is
+    # neither. A question is any other turn that ended without the done marker.
     s["stub_background_waits"] = sum(1 for x in stubbed if x["open_tasks"])
-    s["stub_questions"] = len(stubbed) - s["stub_background_waits"]
+    s["stub_empty_turns"] = sum(1 for x in stubbed if not x["open_tasks"] and not x["text_end"].strip())
+    s["stub_questions"] = len(stubbed) - s["stub_background_waits"] - s["stub_empty_turns"]
     for c in s["claude_calls"]:  # tokens: the sum over every claude -p call, subagents included
         s["tokens_in"] += c["in"] or 0
         s["tokens_cache_write"] += c["cache_write"] or 0
@@ -124,6 +127,7 @@ def main() -> None:
                 "hidden_pass": passed, "hidden_total": total, "regress_fail": rt - rp, "regress_total": rt,
                 "coverage": None, "questions": a["stub_answers"], "person_words": a["stub_answers"] * stub_words,
                 "stub_questions": a["stub_questions"], "stub_background_waits": a["stub_background_waits"],
+                "stub_empty_turns": a["stub_empty_turns"],
                 "adapter_version": a["adapter_version"],
                 "erosion": row.get("erosion"), "verbosity": row.get("verbosity"), "judged": None,
                 "tokens_in": a["tokens_in"], "tokens_cache_write": a["tokens_cache_write"],
