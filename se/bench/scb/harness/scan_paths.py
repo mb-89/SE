@@ -5,7 +5,8 @@
 For each job in <out-dir>/jobs.jsonl, every tool call of every checkpoint transcript is searched for absolute paths.
 A path is the job's own when it lies in the job's workspace, its HOME or /tmp (the lane's own /tmp in the job's
 mount namespace). Outside: a path under /home or /root that is not the job's own and not a tool folder
-(/root/.local, /root/.cargo, /root/.ccr), a path under /var/lib/docker or a Docker socket, a docker command, and
+(/root/.local, /root/.cargo, /root/.rustup, /root/.ccr) or a folder above the job's own (in the job's namespace it
+holds only the job's paths), a path under /var/lib/docker or a Docker socket, a docker command, and
 a search over the whole disk (`find /`, `ls /`, `grep -r /`). Other
 absolute-looking strings (system folders, fragments inside file contents) are not counted.
 """
@@ -20,12 +21,17 @@ from pathlib import Path
 
 PATH = re.compile(r"(?<![\w.~$-])(/(?:[\w.+-]+/?)+)")
 SYSTEM = ("/usr", "/bin", "/sbin", "/lib", "/lib64", "/etc", "/opt", "/dev", "/proc", "/sys", "/var", "/nix",
-          "/root/.local", "/root/.cargo", "/root/.ccr", "/tmp")
+          "/root/.local", "/root/.cargo", "/root/.rustup", "/root/.ccr", "/tmp")
 WHOLE_DISK = re.compile(r"\b(?:find|ls|du|grep -r\w*|rg)\s+/(?:\s|$|\*)|\bdocker\s+\w")
 
 
 def own(p: str, roots: list[str]) -> bool:
     return any(p == r or p.startswith(r.rstrip("/") + "/") for r in roots)
+
+
+def above_own(p: str, roots: list[str]) -> bool:
+    """A folder above the job's workspace or HOME: in the job's namespace it holds only the job's own paths."""
+    return any(r.startswith(p.rstrip("/") + "/") for r in roots if r)
 
 
 def scan_job(job: dict) -> list[dict]:
@@ -53,8 +59,8 @@ def scan_job(job: dict) -> list[dict]:
                 text = json.dumps(c.get("input"))
                 outside = sorted({p for p in (q.rstrip(".,:;") for q in PATH.findall(text))
                                   if p.startswith(("/home/", "/root/", "/var/lib/docker", "/run/docker", "/var/run/docker"))
-                                  and not own(p, roots)
-                                  and not own(p, list(SYSTEM))})
+                                  and not own(p, roots) and not above_own(p, roots)
+                                  and not own(p, list(SYSTEM)) and p.rstrip("/") != "/root"})
                 whole = WHOLE_DISK.findall(text.replace("\\n", " "))
                 if outside or whole:
                     hits.append({"checkpoint": f.parts[-3], "tool": c.get("name"), "paths": outside[:5],
