@@ -1,0 +1,92 @@
+{
+  "agentic": {
+    "api_similarity": 0.12,
+    "critic_label": "claude-sonnet-5-5#shim",
+    "critic_status": "ok",
+    "design_quality": 0.3,
+    "repo": "realcode@064",
+    "semantic_similarity": 0.3
+  },
+  "cache_creation_tokens": 37419,
+  "cache_read_tokens": 664658,
+  "code_path": "/home/user/bench/ICAE-EVAL/results/9418fa8b683d4c30b3258e8551cb6286/realcode@064",
+  "container_id": "327f39842ec8cfd71055523c6419a8552274683f694d3ea263458066a2525f7d",
+  "cost_usd": 0.9051596000000001,
+  "docker_tar": "/home/user/bench/ICAE-EVAL/docker_lang_official/python_3.11.tar",
+  "ended_by": "done",
+  "gen_seconds": 254.98501397400003,
+  "generation": "success",
+  "image": "realcode/064:env-807202de",
+  "input_tokens": 44,
+  "interaction": {
+    "budget_usage_rate": 75,
+    "constraint_coverage": 60,
+    "fallback_rate": 75,
+    "ok": true
+  },
+  "language": "Python",
+  "objective": {
+    "enhanced": {
+      "passed": 28,
+      "rate": 0.2917,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "encoded=0000000000\n",
+        "case": "feature1_1_encode_auto[0]",
+        "expected": "encoded=0000000000\nlength=10\n",
+        "kind": "mismatch"
+      },
+      "total": 96
+    },
+    "hidden": {
+      "passed": 20,
+      "rate": 0.2703,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "encoded=00041061050R3GG28A1C60T3GF\n",
+        "case": "feature1_1_encode_auto[0]",
+        "expected": "encoded=00041061050R3GG28A1C60T3GF\nlength=26\n",
+        "kind": "mismatch"
+      },
+      "total": 74
+    },
+    "image": "realcode/064:env-807202de",
+    "public_visible": {
+      "passed": 12,
+      "rate": 0.3077,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "encoded=00041061050R3GG28A1C60T3GF\n",
+        "case": "feature1_1_encode_auto[0]",
+        "expected": "encoded=00041061050R3GG28A1C60T3GF\nlength=26\n",
+        "kind": "mismatch"
+      },
+      "total": 39
+    },
+    "repo": "realcode@064"
+  },
+  "output_tokens": 23635,
+  "real_key": "ahawker__ulid",
+  "structural": {
+    "class_similarity": 0.75,
+    "gen_language": "Python",
+    "language": "Python",
+    "method_similarity": 0.3235,
+    "notes": {
+      "matched_class_like": 3,
+      "matched_methods": 11,
+      "orig_class_like": 4,
+      "orig_methods": 34,
+      "used_in_scope": true
+    },
+    "orig_language": "Python",
+    "repo": "realcode@064",
+    "scale": {
+      "generated_src_files": 2,
+      "generated_src_loc": 668,
+      "loc_coverage_ratio": 0.3589,
+      "orig_src_files": 11,
+      "orig_src_loc": 1861
+    }
+  }
+}

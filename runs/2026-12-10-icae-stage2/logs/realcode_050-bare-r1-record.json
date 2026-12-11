@@ -1,0 +1,78 @@
+{
+  "agentic": {
+    "api_similarity": 0.3,
+    "critic_label": "claude-sonnet-5-5#shim",
+    "critic_status": "ok",
+    "design_quality": 0.6,
+    "repo": "realcode@050",
+    "semantic_similarity": 0.5
+  },
+  "cache_creation_tokens": 64379,
+  "cache_read_tokens": 1005625,
+  "code_path": "/home/user/bench/ICAE-EVAL/results/a1d97dbde38243e49e8e2d3b0f77ec5d/realcode@050",
+  "container_id": "2048eff2874d98c17a3c11a1e84551cd00a72915e3875e84490e7d29a158cd86",
+  "cost_usd": 1.6288369999999999,
+  "docker_tar": "/home/user/bench/ICAE-EVAL/docker_lang_official/python_3.11.tar",
+  "ended_by": "done",
+  "gen_seconds": 485.55319838500003,
+  "generation": "success",
+  "image": "realcode/050:env-807202de",
+  "input_tokens": 50,
+  "interaction": {
+    "budget_usage_rate": 87.5,
+    "constraint_coverage": 62.9,
+    "fallback_rate": 0,
+    "ok": true
+  },
+  "language": "Python",
+  "objective": {
+    "enhanced": {
+      "passed": 6,
+      "rate": 0.6,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "error=ValueError: unknown mode: no_cache_from_manager\n",
+        "case": "feature5_policy_boundary_modes[0]",
+        "expected": "database=default\ncache_control=no_cache_from_manager\nrecord=id=1 val=42 from_cache=absent\n",
+        "kind": "mismatch"
+      },
+      "total": 10
+    },
+    "hidden": {
+      "passed": 21,
+      "rate": 1,
+      "total": 21
+    },
+    "image": "realcode/050:env-807202de",
+    "public_visible": {
+      "passed": 21,
+      "rate": 1,
+      "total": 21
+    },
+    "repo": "realcode@050"
+  },
+  "output_tokens": 45624,
+  "real_key": "django-cache-machine__django-cache-machine",
+  "structural": {
+    "class_similarity": 0.6111,
+    "gen_language": "Python",
+    "language": "Python",
+    "method_similarity": 0.6863,
+    "notes": {
+      "matched_class_like": 11,
+      "matched_methods": 35,
+      "orig_class_like": 18,
+      "orig_methods": 51,
+      "used_in_scope": true
+    },
+    "orig_language": "Python",
+    "repo": "realcode@050",
+    "scale": {
+      "generated_src_files": 942,
+      "generated_src_loc": 174032,
+      "loc_coverage_ratio": 115.3294,
+      "orig_src_files": 19,
+      "orig_src_loc": 1509
+    }
+  }
+}

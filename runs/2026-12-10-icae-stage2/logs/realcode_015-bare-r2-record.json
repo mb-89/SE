@@ -1,0 +1,85 @@
+{
+  "agentic": {
+    "api_similarity": 0.12,
+    "critic_label": "claude-sonnet-5-5#shim",
+    "critic_status": "ok",
+    "design_quality": 0.5,
+    "repo": "realcode@015",
+    "semantic_similarity": 0.3
+  },
+  "cache_creation_tokens": 27876,
+  "cache_read_tokens": 379791,
+  "code_path": "/home/user/bench/ICAE-EVAL/results/bcbab568942c4c8e87c454f4f3af2567/realcode@015",
+  "container_id": "77dee370f56718066f64bb47d6687936297ef23ccecef6d7d804ce0454a80961",
+  "cost_usd": 0.5561062,
+  "docker_tar": "/home/user/bench/ICAE-EVAL/docker_lang_official/python_3.11.tar",
+  "ended_by": "done",
+  "gen_seconds": 203.139123439,
+  "generation": "success",
+  "image": "realcode/015:env-807202de",
+  "input_tokens": 30,
+  "interaction": {
+    "budget_usage_rate": 100,
+    "constraint_coverage": 52,
+    "fallback_rate": 12.5,
+    "ok": true
+  },
+  "language": "Python",
+  "objective": {
+    "enhanced": {
+      "passed": 44,
+      "rate": 0.88,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "error=unknown operation: torrent_count_matrix\n",
+        "case": "enh_feature10_torrent_count_matrix[0]",
+        "expected": "metric_count=3\nmetric[0].name=qbittorrent_torrents_count\nmetric[0].type=gauge\nmetric[0].value=1\nmetric[0].labels={\"category\":\"Movies\",\"server\":\"localhost:8080/qbt/\",\"status\":\"uploading\"}\nmetric[0].help=Number of torrents in status uploading under category Movies\nmetric[1].name=qbittorrent_torrents_c",
+        "kind": "mismatch"
+      },
+      "total": 50
+    },
+    "hidden": {
+      "passed": 19,
+      "rate": 0.95,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "server=qbittorrent3.example.com:443/server/\nendpoint=http://qbittorrent3.example.com:443/server/\n",
+        "case": "feature1_endpoint_resolution[3]",
+        "expected": "server=qbittorrent3.example.com:443/server/\nendpoint=https://qbittorrent3.example.com:443/server/\n",
+        "kind": "mismatch"
+      },
+      "total": 20
+    },
+    "image": "realcode/015:env-807202de",
+    "public_visible": {
+      "passed": 10,
+      "rate": 1,
+      "total": 10
+    },
+    "repo": "realcode@015"
+  },
+  "output_tokens": 12851,
+  "real_key": "esanchezm__prometheus-qbittorrent-exporter",
+  "structural": {
+    "class_similarity": 0.5,
+    "gen_language": "Python",
+    "language": "Python",
+    "method_similarity": 0.0714,
+    "notes": {
+      "matched_class_like": 2,
+      "matched_methods": 1,
+      "orig_class_like": 4,
+      "orig_methods": 14,
+      "used_in_scope": true
+    },
+    "orig_language": "Python",
+    "repo": "realcode@015",
+    "scale": {
+      "generated_src_files": 8,
+      "generated_src_loc": 303,
+      "loc_coverage_ratio": 0.4244,
+      "orig_src_files": 4,
+      "orig_src_loc": 714
+    }
+  }
+}

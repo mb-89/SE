@@ -1,0 +1,92 @@
+{
+  "agentic": {
+    "api_similarity": 0.2,
+    "critic_label": "claude-sonnet-5-5#shim",
+    "critic_status": "ok",
+    "design_quality": 0.5,
+    "repo": "realcode@319",
+    "semantic_similarity": 0.25
+  },
+  "cache_creation_tokens": 44124,
+  "cache_read_tokens": 1421580,
+  "code_path": "/home/user/bench/ICAE-EVAL/results/1509ce9d9d3d4a53acdd433510f71c47/realcode@319",
+  "container_id": "cfe6335e05097daa9a73337c8c23d6d7e9f11b9cc1bed4afa907ff1849ad0dd8",
+  "cost_usd": 1.3703037999999998,
+  "docker_tar": "/home/user/bench/ICAE-EVAL/docker_lang_official/python_3.11.tar",
+  "ended_by": "done",
+  "gen_seconds": 366.24955259899997,
+  "generation": "success",
+  "image": "realcode/319:env-807202de",
+  "input_tokens": 82,
+  "interaction": {
+    "budget_usage_rate": 81.2,
+    "constraint_coverage": 77.8,
+    "fallback_rate": 84.6,
+    "ok": true
+  },
+  "language": "Python",
+  "objective": {
+    "enhanced": {
+      "passed": 6,
+      "rate": 0.25,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "error=no_trigger trigger=add_transition\nerror=no_trigger trigger=spin\nstate=A\nis_state=A value=true\n",
+        "case": "feature1_basic_transitions[0]",
+        "expected": "trigger=spin result=true state=A\nstate=A\nis_state=A value=true\n",
+        "kind": "mismatch"
+      },
+      "total": 24
+    },
+    "hidden": {
+      "passed": 4,
+      "rate": 0.2857,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "error=no_trigger trigger=add_transition\nerror=no_trigger trigger=add_transition\nerror=no_trigger trigger=add_transition\nerror=no_trigger trigger=advance\nstate=A\nis_state=A value=true\nis_state=B value=false\nerror=no_trigger trigger=advance\nstate=A\n",
+        "case": "feature1_basic_transitions[0]",
+        "expected": "trigger=advance result=true state=B\nstate=B\nis_state=A value=false\nis_state=B value=true\ntrigger=advance result=true state=C\nstate=C\n",
+        "kind": "mismatch"
+      },
+      "total": 14
+    },
+    "image": "realcode/319:env-807202de",
+    "public_visible": {
+      "passed": 3,
+      "rate": 0.2727,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "error=no_trigger trigger=add_transition\nerror=no_trigger trigger=add_transition\nerror=no_trigger trigger=add_transition\nerror=no_trigger trigger=advance\nstate=A\nis_state=A value=true\nis_state=B value=false\nerror=no_trigger trigger=advance\nstate=A\n",
+        "case": "feature1_basic_transitions[0]",
+        "expected": "trigger=advance result=true state=B\nstate=B\nis_state=A value=false\nis_state=B value=true\ntrigger=advance result=true state=C\nstate=C\n",
+        "kind": "mismatch"
+      },
+      "total": 11
+    },
+    "repo": "realcode@319"
+  },
+  "output_tokens": 26859,
+  "real_key": "pytransitions__transitions",
+  "structural": {
+    "class_similarity": 0.0893,
+    "gen_language": "Python",
+    "language": "Python",
+    "method_similarity": 0.046,
+    "notes": {
+      "matched_class_like": 5,
+      "matched_methods": 8,
+      "orig_class_like": 56,
+      "orig_methods": 174,
+      "used_in_scope": true
+    },
+    "orig_language": "Python",
+    "repo": "realcode@319",
+    "scale": {
+      "generated_src_files": 4,
+      "generated_src_loc": 337,
+      "loc_coverage_ratio": 0.0246,
+      "orig_src_files": 53,
+      "orig_src_loc": 13698
+    }
+  }
+}

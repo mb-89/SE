@@ -1,0 +1,78 @@
+{
+  "code_path": "/home/user/bench/ICAE-EVAL/results/1409f6a32e19438da627ac8f77240e17/realcode@005",
+  "image": "realcode/005:env-807202de",
+  "real_key": "bmentges__django-cart",
+  "container_id": "86e1d316a86c11a56176f585b05d4c1512a6593cbc08c61c613dbec0185380dc",
+  "language": "Python",
+  "docker_tar": "/home/user/bench/ICAE-EVAL/docker_lang_official/python_3.11.tar",
+  "generation": "success",
+  "cache_creation_tokens": 31947,
+  "cache_read_tokens": 875812,
+  "cost_usd": 0.7422904000000001,
+  "ended_by": "done",
+  "gen_seconds": 194.726829691,
+  "input_tokens": 58,
+  "output_tokens": 15566,
+  "objective": {
+    "repo": "realcode@005",
+    "image": "realcode/005:env-807202de",
+    "public_visible": {
+      "passed": 6,
+      "total": 6,
+      "rate": 1.0
+    },
+    "hidden": {
+      "passed": 6,
+      "total": 6,
+      "rate": 1.0
+    },
+    "enhanced": {
+      "passed": 23,
+      "total": 39,
+      "rate": 0.5897,
+      "reason": "output_mismatch",
+      "sample": {
+        "case": "enhanced_add_accumulate[0]",
+        "kind": "mismatch",
+        "expected": "item product=1 quantity=5 unit_price=20.00 subtotal=100.00\ntotal=100.00\ncount=5\n",
+        "actual": "item product=1 quantity=3 unit_price=20.00 subtotal=60.00\ntotal=60.00\ncount=3\n"
+      }
+    }
+  },
+  "structural": {
+    "repo": "realcode@005",
+    "language": "Python",
+    "orig_language": "Python",
+    "gen_language": "Python",
+    "scale": {
+      "generated_src_files": 4,
+      "generated_src_loc": 242,
+      "orig_src_files": 7,
+      "orig_src_loc": 371,
+      "loc_coverage_ratio": 0.6523
+    },
+    "class_similarity": 0.375,
+    "method_similarity": 0.32,
+    "notes": {
+      "matched_class_like": 3,
+      "orig_class_like": 8,
+      "matched_methods": 8,
+      "orig_methods": 25,
+      "used_in_scope": true
+    }
+  },
+  "agentic": {
+    "repo": "realcode@005",
+    "semantic_similarity": 0.4,
+    "api_similarity": 0.4,
+    "design_quality": 0.6,
+    "critic_status": "ok",
+    "critic_label": "claude-sonnet-5-5#shim"
+  },
+  "interaction": {
+    "constraint_coverage": 72.2,
+    "fallback_rate": 25.0,
+    "budget_usage_rate": 50.0,
+    "ok": true
+  }
+}

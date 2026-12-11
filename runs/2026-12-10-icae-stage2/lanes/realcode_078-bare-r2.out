@@ -1,0 +1,11 @@
+realcode_078-bare-r2 22:40:20 container 7f2238dcfaf7, code /home/user/bench/ICAE-EVAL/results/7e2452f978334b38acf54ee5c6bb10dc/realcode@078
+realcode_078-bare-r2 22:40:20 workspace setup: $ git init -q
+(err=<nil>)
+$ git add -A
+(err=<nil>)
+$ git commit -q -m Start files of the task
+(err=<nil>)
+realcode_078-bare-r2 22:47:33 turn 0: subtype=success err=<nil> usd=1.455 total=1.455
+realcode_078-bare-r2 22:47:34 Git and SE files moved out before the evaluation: [.git .gitignore] (err=<nil>)
+realcode_078-bare-r2 22:48:09 eval err=<nil>
+realcode_078-bare-r2 22:48:09 ledger: {"append_id":"7e2452f978334b38acf54ee5c6bb10dc","arm":"bare","benchmark":"ICAE-Bench","coverage":71.4,"critic_tokens":{"cache_read":613,"cache_write":49724,"in":2,"out":656},"critic_usd":0.206,"docker_denied":0,"ended_by":"done","enhanced_pass":34,"enhanced_total":52,"erosion":null,"fallback_rate":31.2,"hidden_pass":29,"hidden_total":32,"judged":0.6,"judged_api":0.2,"judged_semantic":0.5,"minutes":7.242,"notes":"kept out of the evaluation: .git,.gitignore","permission_denials":0,"person_tokens":{"cache_read":228976,"cache_write":99384,"in":32,"out":20218},"person_turn_words":0,"person_turns":0,"person_usd":0.032,"person_words":2503,"public_pass":14,"public_total":14,"questions":16,"regress_fail":null,"regress_total":null,"repeat":2,"se_refusals":null,"se_steps":null,"step":1,"task":"realcode@078","tokens_cache_read":756438,"tokens_cache_write":59755,"tokens_in":40,"tokens_out":41286,"total_usd":1.693,"usd":1.455,"verbosity":null}

@@ -1,0 +1,13 @@
+HEAD /_ping true
+GET /v1.56/containers/fea88876ba666bbc04116c7b8f160bd1e876508453f2b4ab7a078c4a471b18e5/json true
+POST /v1.56/containers/fea88876ba666bbc04116c7b8f160bd1e876508453f2b4ab7a078c4a471b18e5/exec true
+POST /v1.56/exec/a2d349358262d069539f9d62fe27e54d3bfb3032925f28740da695ad05f167cf/start true
+GET /v1.56/exec/a2d349358262d069539f9d62fe27e54d3bfb3032925f28740da695ad05f167cf/json true
+HEAD /_ping true
+HEAD /v1.56/containers/fea88876ba666bbc04116c7b8f160bd1e876508453f2b4ab7a078c4a471b18e5/archive true
+PUT /v1.56/containers/fea88876ba666bbc04116c7b8f160bd1e876508453f2b4ab7a078c4a471b18e5/archive true
+HEAD /_ping true
+GET /v1.56/containers/fea88876ba666bbc04116c7b8f160bd1e876508453f2b4ab7a078c4a471b18e5/json true
+POST /v1.56/containers/fea88876ba666bbc04116c7b8f160bd1e876508453f2b4ab7a078c4a471b18e5/exec true
+POST /v1.56/exec/143748af0a01549f9d8f45d8152d9757c27a12f3fb0c1acbf14d996a725a4e63/start true
+GET /v1.56/exec/143748af0a01549f9d8f45d8152d9757c27a12f3fb0c1acbf14d996a725a4e63/json true

@@ -1,0 +1,14 @@
+[eval] loaded run config for append_id=9a209bfd87584dc2be30bc0a1c835d01
+[critic] pool of 1 endpoint(s): ['claude-sonnet-5-5#shim']
+append_id = 9a209bfd87584dc2be30bc0a1c835d01  (resume)
+selected 1 repo(s); concurrency=1
+[realcode@093] start (env_mode=base lang=Go)
+[realcode@093] evaluating ...
+[realcode@093] (a) objective rates: {'public_visible': 1.0, 'hidden': 1.0, 'enhanced': 0.9429}
+[realcode@093] (b) class_sim=0.1 method_sim=0.0667
+[realcode@093] (c) semantic=0.2 api=0.05 design=0.35 via=claude-sonnet-5-5#shim
+[realcode@093] (d) coverage=71.4 fallback=45.5 budget=68.8
+
+DONE. append_id=9a209bfd87584dc2be30bc0a1c835d01  wall_time=9.8s (1 repos, concurrency=1)
+summary: /home/user/bench/ICAE-EVAL/results/9a209bfd87584dc2be30bc0a1c835d01/summary.md
+settings: /home/user/bench/ICAE-EVAL/results/9a209bfd87584dc2be30bc0a1c835d01/settings.json

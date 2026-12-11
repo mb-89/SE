@@ -1,0 +1,92 @@
+{
+  "agentic": {
+    "api_similarity": 0.4,
+    "critic_label": "claude-sonnet-5-5#shim",
+    "critic_status": "ok",
+    "design_quality": 0.6,
+    "repo": "realcode@133",
+    "semantic_similarity": 0.4
+  },
+  "cache_creation_tokens": 64207,
+  "cache_read_tokens": 1213909,
+  "code_path": "/home/user/bench/ICAE-EVAL/results/6a6a1d6ad6f3481889e1e0535125e2f5/realcode@133",
+  "container_id": "c029ca4f48a96994579cb3a55d43f5e642f48b448a8dbadebe0f5562e1334bc0",
+  "cost_usd": 1.5594378000000002,
+  "docker_tar": "/home/user/bench/ICAE-EVAL/docker_lang_official/python_3.11.tar",
+  "ended_by": "done",
+  "gen_seconds": 425.08441769499996,
+  "generation": "success",
+  "image": "realcode/133:env-807202de",
+  "input_tokens": 60,
+  "interaction": {
+    "budget_usage_rate": 100,
+    "constraint_coverage": 56.9,
+    "fallback_rate": 56.2,
+    "ok": true
+  },
+  "language": "Python",
+  "objective": {
+    "enhanced": {
+      "passed": 80,
+      "rate": 0.8696,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "result=true\n",
+        "case": "feature1_1_boolean_condition[3]",
+        "expected": "result=false\n",
+        "kind": "mismatch"
+      },
+      "total": 92
+    },
+    "hidden": {
+      "passed": 98,
+      "rate": 0.9423,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "error=misconfigured\nreason=bad_source\nsource=dispatcher.source_fixture.ExceptionalFlagsSource\n",
+        "case": "feature4_4_source_errors[0]",
+        "expected": "error=source_failed\n",
+        "kind": "mismatch"
+      },
+      "total": 104
+    },
+    "image": "realcode/133:env-807202de",
+    "public_visible": {
+      "passed": 61,
+      "rate": 0.9385,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "error=misconfigured\nreason=bad_source\nsource=dispatcher.source_fixture.ExceptionalFlagsSource\n",
+        "case": "feature4_4_source_errors[0]",
+        "expected": "error=source_failed\n",
+        "kind": "mismatch"
+      },
+      "total": 65
+    },
+    "repo": "realcode@133"
+  },
+  "output_tokens": 40138,
+  "real_key": "cfpb__django-flags",
+  "structural": {
+    "class_similarity": 0.4762,
+    "gen_language": "Python",
+    "language": "Python",
+    "method_similarity": 0.5686,
+    "notes": {
+      "matched_class_like": 10,
+      "matched_methods": 29,
+      "orig_class_like": 21,
+      "orig_methods": 51,
+      "used_in_scope": true
+    },
+    "orig_language": "Python",
+    "repo": "realcode@133",
+    "scale": {
+      "generated_src_files": 27,
+      "generated_src_loc": 1429,
+      "loc_coverage_ratio": 0.4118,
+      "orig_src_files": 54,
+      "orig_src_loc": 3470
+    }
+  }
+}

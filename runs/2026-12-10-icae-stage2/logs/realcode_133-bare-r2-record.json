@@ -1,0 +1,85 @@
+{
+  "agentic": {
+    "api_similarity": 0.3,
+    "critic_label": "claude-sonnet-5-5#shim",
+    "critic_status": "ok",
+    "design_quality": 0.5,
+    "repo": "realcode@133",
+    "semantic_similarity": 0.3
+  },
+  "cache_creation_tokens": 64532,
+  "cache_read_tokens": 1219009,
+  "code_path": "/home/user/bench/ICAE-EVAL/results/eefb5893bedb4341805f5a9124f2915b/realcode@133",
+  "container_id": "c35fb750ccb3a5789ee926e7b1703471638b95519899059963a1f1584c811301",
+  "cost_usd": 1.5785577999999998,
+  "docker_tar": "/home/user/bench/ICAE-EVAL/docker_lang_official/python_3.11.tar",
+  "ended_by": "done",
+  "gen_seconds": 463.811745222,
+  "generation": "success",
+  "image": "realcode/133:env-807202de",
+  "input_tokens": 60,
+  "interaction": {
+    "budget_usage_rate": 100,
+    "constraint_coverage": 58.8,
+    "fallback_rate": 0,
+    "ok": true
+  },
+  "language": "Python",
+  "objective": {
+    "enhanced": {
+      "passed": 82,
+      "rate": 0.8913,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "result=true\n",
+        "case": "feature1_1_boolean_condition[3]",
+        "expected": "result=false\n",
+        "kind": "mismatch"
+      },
+      "total": 92
+    },
+    "hidden": {
+      "passed": 102,
+      "rate": 0.9808,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "path=/include-fallback-include/included-url-with-fallback\nstatus=404\n",
+        "case": "feature6_2_included_routes[4]",
+        "expected": "path=/include-fallback-include/included-url-with-fallback\nstatus=200\nbody=view\n",
+        "kind": "mismatch"
+      },
+      "total": 104
+    },
+    "image": "realcode/133:env-807202de",
+    "public_visible": {
+      "passed": 65,
+      "rate": 1,
+      "total": 65
+    },
+    "repo": "realcode@133"
+  },
+  "output_tokens": 40913,
+  "real_key": "cfpb__django-flags",
+  "structural": {
+    "class_similarity": 0.4762,
+    "gen_language": "Python",
+    "language": "Python",
+    "method_similarity": 0.5686,
+    "notes": {
+      "matched_class_like": 10,
+      "matched_methods": 29,
+      "orig_class_like": 21,
+      "orig_methods": 51,
+      "used_in_scope": true
+    },
+    "orig_language": "Python",
+    "repo": "realcode@133",
+    "scale": {
+      "generated_src_files": 27,
+      "generated_src_loc": 1466,
+      "loc_coverage_ratio": 0.4225,
+      "orig_src_files": 54,
+      "orig_src_loc": 3470
+    }
+  }
+}

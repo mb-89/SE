@@ -1,0 +1,78 @@
+{
+  "agentic": {
+    "api_similarity": 0.2,
+    "critic_label": "claude-sonnet-5-5#shim",
+    "critic_status": "ok",
+    "design_quality": 0.55,
+    "repo": "realcode@154",
+    "semantic_similarity": 0.35
+  },
+  "cache_creation_tokens": 51332,
+  "cache_read_tokens": 1464663,
+  "code_path": "/home/user/bench/ICAE-EVAL/results/34ba49cb5098420bb1bb49cc196e5f18/realcode@154",
+  "container_id": "89b52c01358eee7d55d6e5c354a544c5155eeff1776629d8e45ec246c2ac737d",
+  "cost_usd": 1.5290692000000001,
+  "docker_tar": "/home/user/bench/ICAE-EVAL/docker_lang_official/golang_1.22.tar",
+  "ended_by": "done",
+  "gen_seconds": 461.37853459999997,
+  "generation": "success",
+  "image": "realcode/154:env-1ef73373",
+  "input_tokens": 82,
+  "interaction": {
+    "budget_usage_rate": 75,
+    "constraint_coverage": 69.6,
+    "fallback_rate": 41.7,
+    "ok": true
+  },
+  "language": "Go",
+  "objective": {
+    "enhanced": {
+      "passed": 21,
+      "rate": 0.7241,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "ok=true missing=null neg=-7 pi=3.5\n",
+        "case": "feature1_1_prefix_encoder_enhanced[1]",
+        "expected": "ok=true missing=\u003cnil\u003e neg=-7 pi=3.5\n",
+        "kind": "mismatch"
+      },
+      "total": 29
+    },
+    "hidden": {
+      "passed": 23,
+      "rate": 1,
+      "total": 23
+    },
+    "image": "realcode/154:env-1ef73373",
+    "public_visible": {
+      "passed": 23,
+      "rate": 1,
+      "total": 23
+    },
+    "repo": "realcode@154"
+  },
+  "output_tokens": 30733,
+  "real_key": "go-kit__kit",
+  "structural": {
+    "class_similarity": 0.0392,
+    "gen_language": "Go",
+    "language": "Go",
+    "method_similarity": 0.0113,
+    "notes": {
+      "matched_class_like": 6,
+      "matched_methods": 13,
+      "orig_class_like": 153,
+      "orig_methods": 1149,
+      "used_in_scope": true
+    },
+    "orig_language": "Go",
+    "repo": "realcode@154",
+    "scale": {
+      "generated_src_files": 10,
+      "generated_src_loc": 617,
+      "loc_coverage_ratio": 0.1433,
+      "orig_src_files": 62,
+      "orig_src_loc": 4305
+    }
+  }
+}

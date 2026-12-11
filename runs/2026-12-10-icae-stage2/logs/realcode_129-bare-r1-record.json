@@ -1,0 +1,85 @@
+{
+  "agentic": {
+    "api_similarity": 0.35,
+    "critic_label": "claude-sonnet-5-5#shim",
+    "critic_status": "ok",
+    "design_quality": 0.5,
+    "repo": "realcode@129",
+    "semantic_similarity": 0.5
+  },
+  "cache_creation_tokens": 59222,
+  "cache_read_tokens": 697373,
+  "code_path": "/home/user/bench/ICAE-EVAL/results/8597ff764d84480781604c5cc7f746b5/realcode@129",
+  "container_id": "ac29d1a84ac534e2991e08cc6505944ad11c853dcd9657c9693300ec57e00b46",
+  "cost_usd": 1.4017826000000002,
+  "docker_tar": "/home/user/bench/ICAE-EVAL/docker_lang_official/python_3.11.tar",
+  "ended_by": "done",
+  "gen_seconds": 494.599394929,
+  "generation": "success",
+  "image": "realcode/129:env-807202de",
+  "input_tokens": 38,
+  "interaction": {
+    "budget_usage_rate": 100,
+    "constraint_coverage": 64.8,
+    "fallback_rate": 0,
+    "ok": true
+  },
+  "language": "Python",
+  "objective": {
+    "enhanced": {
+      "passed": 9,
+      "rate": 0.6,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "state new=true changed=false empty=true len=0 identity=null created=1000000000 contents={}\nstate new=true changed=false empty=true len=0 identity=null created=1000000000 contents={}\nstate new=true changed=true empty=false len=1 identity=null created=1000000000 contents={\"numbers\": [1, 2, 3]}\nstate n",
+        "case": "enhanced_feature1_session_edges[0]",
+        "expected": "state new=true changed=false empty=true len=0 identity=null created=1000000000 contents={}\ncontains \"missing\"=false\nstate new=true changed=true empty=false len=1 identity=null created=1000000000 contents={\"numbers\": [1, 2, 3]}\ncontains \"numbers\"=true\n",
+        "kind": "mismatch"
+      },
+      "total": 15
+    },
+    "hidden": {
+      "passed": 45,
+      "rate": 0.9783,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "state new=false changed=false empty=true len=0 identity=\"test_identity\" created=1000000000 contents={}\nstate new=false changed=false empty=true len=0 identity=\"test_identity\" created=1000000000 contents={}\nstate new=false changed=false empty=true len=0 identity=\"test_identity\" created=1000000000 con",
+        "case": "feature1_2_mapping_ops[0]",
+        "expected": "state new=false changed=false empty=true len=0 identity=\"test_identity\" created=1000000000 contents={}\ncontains \"foo\"=false\ncontains \"key\"=false\n",
+        "kind": "mismatch"
+      },
+      "total": 46
+    },
+    "image": "realcode/129:env-807202de",
+    "public_visible": {
+      "passed": 42,
+      "rate": 1,
+      "total": 42
+    },
+    "repo": "realcode@129"
+  },
+  "output_tokens": 39419,
+  "real_key": "aio-libs__aiohttp-session",
+  "structural": {
+    "class_similarity": 0.7143,
+    "gen_language": "Python",
+    "language": "Python",
+    "method_similarity": 0.7209,
+    "notes": {
+      "matched_class_like": 5,
+      "matched_methods": 31,
+      "orig_class_like": 7,
+      "orig_methods": 43,
+      "used_in_scope": false
+    },
+    "orig_language": "Python",
+    "repo": "realcode@129",
+    "scale": {
+      "generated_src_files": 9,
+      "generated_src_loc": 1303,
+      "loc_coverage_ratio": 0.3772,
+      "orig_src_files": 29,
+      "orig_src_loc": 3454
+    }
+  }
+}

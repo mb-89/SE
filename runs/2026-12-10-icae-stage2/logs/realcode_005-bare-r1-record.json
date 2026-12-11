@@ -1,0 +1,92 @@
+{
+  "agentic": {
+    "api_similarity": 0.25,
+    "critic_label": "claude-sonnet-5-5#shim",
+    "critic_status": "ok",
+    "design_quality": 0.6,
+    "repo": "realcode@005",
+    "semantic_similarity": 0.4
+  },
+  "cache_creation_tokens": 28686,
+  "cache_read_tokens": 496027,
+  "code_path": "/home/user/bench/ICAE-EVAL/results/1aa0796d8c2e4cdf91f1e3ca3e8e597f/realcode@005",
+  "container_id": "91beafa7e276e4fd031dc3741a2cc4b72ec5e13968504b2ab26479285fa99f99",
+  "cost_usd": 0.6469254000000002,
+  "docker_tar": "/home/user/bench/ICAE-EVAL/docker_lang_official/python_3.11.tar",
+  "ended_by": "done",
+  "gen_seconds": 195.43233887300002,
+  "generation": "success",
+  "image": "realcode/005:env-807202de",
+  "input_tokens": 38,
+  "interaction": {
+    "budget_usage_rate": 100,
+    "constraint_coverage": 33.3,
+    "fallback_rate": 62.5,
+    "ok": true
+  },
+  "language": "Python",
+  "objective": {
+    "enhanced": {
+      "passed": 0,
+      "rate": 0,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "total=0.00\ncount=0\ntotal=0.00\ncount=0\ntotal=0.00\ncount=0\n",
+        "case": "enhanced_add_accumulate[0]",
+        "expected": "item product=1 quantity=5 unit_price=20.00 subtotal=100.00\ntotal=100.00\ncount=5\n",
+        "kind": "mismatch"
+      },
+      "total": 39
+    },
+    "hidden": {
+      "passed": 0,
+      "rate": 0,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "total=0.00\ncount=0\ntotal=0.00\ncount=0\ntotal=0.00\ncount=0\n",
+        "case": "feature1_session_persistence[0]",
+        "expected": "same_cart=yes\nitem product=1 quantity=1 unit_price=100.00 subtotal=100.00\ntotal=100.00\ncount=1\n",
+        "kind": "mismatch"
+      },
+      "total": 6
+    },
+    "image": "realcode/005:env-807202de",
+    "public_visible": {
+      "passed": 0,
+      "rate": 0,
+      "reason": "output_mismatch",
+      "sample": {
+        "actual": "total=0.00\ncount=0\ntotal=0.00\ncount=0\ntotal=0.00\ncount=0\n",
+        "case": "feature1_session_persistence[0]",
+        "expected": "same_cart=yes\nitem product=1 quantity=1 unit_price=100.00 subtotal=100.00\ntotal=100.00\ncount=1\n",
+        "kind": "mismatch"
+      },
+      "total": 6
+    },
+    "repo": "realcode@005"
+  },
+  "output_tokens": 15904,
+  "real_key": "bmentges__django-cart",
+  "structural": {
+    "class_similarity": 0.375,
+    "gen_language": "Python",
+    "language": "Python",
+    "method_similarity": 0.32,
+    "notes": {
+      "matched_class_like": 3,
+      "matched_methods": 8,
+      "orig_class_like": 8,
+      "orig_methods": 25,
+      "used_in_scope": true
+    },
+    "orig_language": "Python",
+    "repo": "realcode@005",
+    "scale": {
+      "generated_src_files": 5,
+      "generated_src_loc": 415,
+      "loc_coverage_ratio": 1.1186,
+      "orig_src_files": 7,
+      "orig_src_loc": 371
+    }
+  }
+}

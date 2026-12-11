@@ -1,0 +1,92 @@
+[
+  {
+    "run": "realcode_050-se-r1",
+    "kind": "mistaken re-run, killed",
+    "usd_estimate": 0.119,
+    "tokens_in": 8,
+    "tokens_cache_write": 10542,
+    "tokens_cache_read": 73744,
+    "tokens_out": 971
+  },
+  {
+    "run": "realcode_050-bare-r1",
+    "kind": "mistaken re-run, killed",
+    "usd_estimate": 0.139,
+    "tokens_in": 12,
+    "tokens_cache_write": 11653,
+    "tokens_cache_read": 121049,
+    "tokens_out": 1078
+  },
+  {
+    "run": "realcode_281-se-r1",
+    "kind": "mistaken re-run, killed",
+    "usd_estimate": 0.107,
+    "tokens_in": 8,
+    "tokens_cache_write": 9280,
+    "tokens_cache_read": 72116,
+    "tokens_out": 903
+  },
+  {
+    "run": "realcode_005-bare-r1",
+    "kind": "mistaken re-run, killed",
+    "usd_estimate": 0.113,
+    "tokens_in": 8,
+    "tokens_cache_write": 10648,
+    "tokens_cache_read": 75405,
+    "tokens_out": 656
+  },
+  {
+    "run": "realcode_152-bare-r3",
+    "kind": "cut off by machine restart",
+    "usd_estimate": 0.643,
+    "tokens_in": 38,
+    "tokens_cache_write": 31532,
+    "tokens_cache_read": 501005,
+    "tokens_out": 14506
+  },
+  {
+    "run": "realcode_152-se-r3",
+    "kind": "cut off by machine restart",
+    "usd_estimate": 0.427,
+    "tokens_in": 26,
+    "tokens_cache_write": 26137,
+    "tokens_cache_read": 338155,
+    "tokens_out": 7487
+  },
+  {
+    "run": "realcode_154-bare-r3",
+    "kind": "cut off by machine restart",
+    "usd_estimate": 0.68,
+    "tokens_in": 30,
+    "tokens_cache_write": 32553,
+    "tokens_cache_read": 404827,
+    "tokens_out": 16923
+  },
+  {
+    "run": "realcode_154-se-r3",
+    "kind": "cut off by machine restart",
+    "usd_estimate": 0.462,
+    "tokens_in": 28,
+    "tokens_cache_write": 24331,
+    "tokens_cache_read": 389911,
+    "tokens_out": 9448
+  },
+  {
+    "run": "realcode_315-bare-r3",
+    "kind": "cut off by machine restart",
+    "usd_estimate": 0.986,
+    "tokens_in": 38,
+    "tokens_cache_write": 45177,
+    "tokens_cache_read": 621660,
+    "tokens_out": 25008
+  },
+  {
+    "run": "realcode_315-se-r3",
+    "kind": "cut off by machine restart",
+    "usd_estimate": 0.692,
+    "tokens_in": 58,
+    "tokens_cache_write": 31474,
+    "tokens_cache_read": 925026,
+    "tokens_out": 12742
+  }
+]
