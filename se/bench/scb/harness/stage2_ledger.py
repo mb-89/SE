@@ -16,6 +16,14 @@ import sys
 import tempfile
 from pathlib import Path
 
+def jl(text: str):
+    """The JSON objects of a JSON-lines text; a line cut off by a stopped process is skipped."""
+    for line in text.splitlines():
+        try:
+            yield json.loads(line)
+        except json.JSONDecodeError:
+            continue
+
 HERE = Path(__file__).resolve().parent
 # lane-claude.sh got its second isolation fix (also /root/.cache, /root/.config, /var/lib/docker and the Docker
 # socket hidden) at this time; a checkpoint that started before ran under the first fix only (/home/user and
@@ -42,8 +50,7 @@ def unreported_estimate(stdout: Path, home: Path | None) -> dict | None:
     if home is None or not stdout.exists():
         return None
     reported, seen, sessions = set(), set(), []
-    for line in stdout.read_text().splitlines():
-        e = json.loads(line)
+    for e in jl(stdout.read_text()):
         if e.get("type") == "system" and e.get("subtype") == "init" and e.get("session_id"):
             sessions.append(e["session_id"])
         if e.get("type") == "assistant":
@@ -58,8 +65,7 @@ def unreported_estimate(stdout: Path, home: Path | None) -> dict | None:
         return None
     usage = {}
     for f in files:
-        for line in f.read_text().splitlines():
-            e = json.loads(line)
+        for e in jl(f.read_text()):
             if e.get("type") == "assistant":
                 m = e.get("message") or {}
                 if m.get("id") and m["id"] not in reported:
@@ -82,11 +88,22 @@ def unreported_estimate(stdout: Path, home: Path | None) -> dict | None:
             "source": "Claude Code session logs at list prices (not total_cost_usd)"}
 
 
+def home_for(stdouts: list[Path], homes: list[Path]) -> Path | None:
+    """The job's HOME: the one whose Claude Code session logs hold the transcripts' sessions (a lane can keep the
+    homes of earlier runs of the same problem)."""
+    sids = {e["session_id"] for f in stdouts if f.exists() for e in jl(f.read_text())
+            if e.get("type") == "system" and e.get("subtype") == "init" and e.get("session_id")}
+    for h in homes:
+        if any(list(h.glob(f".claude/projects/*/{sid}.jsonl")) for sid in sids):
+            return h
+    return None
+
+
 def run(script: str, *args: str) -> list[dict]:
     with tempfile.NamedTemporaryFile(suffix=".jsonl", delete=False) as t:
         out = Path(t.name)
     subprocess.run([sys.executable, str(HERE / script), str(out), *args], check=True, capture_output=True)
-    return [json.loads(l) for l in out.read_text().splitlines()]
+    return list(jl(out.read_text()))
 
 
 def main() -> None:
@@ -104,20 +121,20 @@ def main() -> None:
             led = run("measure.py", f"{j['arm']}={rd}")
             reg = {r["step"]: r for r in run("regressions.py", f"{j['arm']}={rd}")}
             steps = {}
+            homes_all = sorted(Path(j.get("home_root") or "/nonexistent").glob(f"{j['problem']}-*/home"))
+            home = home_for(list(rd.glob("*/checkpoint_*/agent/stdout.jsonl")), homes_all)
             if j["arm"] == "se":
-                homes = sorted(Path(j["home_root"]).glob(f"{j['problem']}-*/home/.claude/projects"))
-                steps = {r["step"]: r for r in run("se_steps.py", str(rd), *(map(str, homes[-1:])))}
+                proj = [str(home / ".claude" / "projects")] if home else []
+                steps = {r["step"]: r for r in run("se_steps.py", str(rd), *proj)}
             for r in led:
                 g = reg.get(r["step"], {})
                 r.update({"repeat": j["run"], "half": half.get(r["task"]), "person_usd": 0.0, "person_tokens": 0,
                           "isolation": isolation(rd / r["task"] / r["step"]),
-                          "lane": j["lane"], "regress_new": g.get("new"), "regress_carried": g.get("carried"),
+                          "lane": j.get("lane"), "regress_new": g.get("new"), "regress_carried": g.get("carried"),
                           "regress_carried_never_passed": g.get("carried_never_passed"),
                           "regress_new_ids": g.get("new_ids")})
                 if r.get("ended_by") == "timeout":
-                    homes_all = sorted(Path(j["home_root"]).glob(f"{j['problem']}-*/home"))
-                    est = unreported_estimate(rd / r["task"] / r["step"] / "agent" / "stdout.jsonl",
-                                              homes_all[-1] if homes_all else None)
+                    est = unreported_estimate(rd / r["task"] / r["step"] / "agent" / "stdout.jsonl", home)
                     r["usd_unreported_estimate"] = est["usd_estimate"] if est else None
                     r["unreported_estimate"] = est
                 t = steps.get(r["step"])
@@ -139,8 +156,8 @@ def main() -> None:
                 "regress_fail": None, "regress_total": None, "coverage": None, "questions": None,
                 "person_words": None, "erosion": None, "verbosity": None, "judged": None, "tokens_in": None,
                 "tokens_cache_write": None, "tokens_cache_read": None, "tokens_out": None, "usd": None,
-                "minutes": None, "se_refusals": None, "person_usd": 0.0, "person_tokens": 0, "lane": j["lane"],
-                "notes": f"SlopCodeBench did not reach this checkpoint (job exit {j['exit']}); see harness.log"})
+                "minutes": None, "se_refusals": None, "person_usd": 0.0, "person_tokens": 0, "lane": j.get("lane"),
+                "notes": f"SlopCodeBench did not reach this checkpoint (job exit {j.get("exit")}); see harness.log"})
     ledger.write_text("".join(json.dumps(r) + "\n" for r in rows))
     print(f"{len(rows)} ledger lines -> {ledger}")
 

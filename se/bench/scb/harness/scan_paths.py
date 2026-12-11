@@ -19,6 +19,14 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
+def jl(text: str):
+    """The JSON objects of a JSON-lines text; a line cut off by a stopped process is skipped."""
+    for line in text.splitlines():
+        try:
+            yield json.loads(line)
+        except json.JSONDecodeError:
+            continue
+
 PATH = re.compile(r"(?<![\w.~$-])(/(?:[\w.+-]+/?)+)")
 SYSTEM = ("/usr", "/bin", "/sbin", "/lib", "/lib64", "/etc", "/opt", "/dev", "/proc", "/sys", "/var", "/nix",
           "/root/.local", "/root/.cargo", "/root/.rustup", "/root/.ccr", "/tmp")
@@ -40,8 +48,7 @@ def scan_job(job: dict) -> list[dict]:
     for f in sorted(save.glob("opus-5.5/*/*/checkpoint_*/agent/stdout.jsonl")):
         roots = []
         home = None
-        for line in f.read_text().splitlines():
-            e = json.loads(line)
+        for e in jl(f.read_text()):
             if e.get("type") == "system" and e.get("subtype") == "init":
                 roots.append(e.get("cwd", ""))
             if e.get("type") == "adapter_path_check":
@@ -49,8 +56,7 @@ def scan_job(job: dict) -> list[dict]:
                 home = m.group(1) if m else home
         homes = sorted(Path(job["home_root"]).glob(f"{job['problem']}-*/home"))
         roots += [str(h) for h in homes] + ([home] if home else [])
-        for line in f.read_text().splitlines():
-            e = json.loads(line)
+        for e in jl(f.read_text()):
             if e.get("type") != "assistant":
                 continue
             for c in e["message"].get("content") or []:

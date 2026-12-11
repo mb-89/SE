@@ -16,14 +16,21 @@ import re
 import sys
 from pathlib import Path
 
+def jl(text: str):
+    """The JSON objects of a JSON-lines text; a line cut off by a stopped process is skipped."""
+    for line in text.splitlines():
+        try:
+            yield json.loads(line)
+        except json.JSONDecodeError:
+            continue
+
 PORT = re.compile(r"(?:--port[ =]|port\s*=\s*|PORT=|localhost:|127\.0\.0\.1:|0\.0\.0\.0:)(\d{4,5})\b")
 
 
 def job_facts(save: Path) -> dict:
     ports, path_check = set(), []
     for f in save.glob("opus-5.5/*/*/checkpoint_*/agent/stdout.jsonl"):
-        for line in f.read_text().splitlines():
-            e = json.loads(line)
+        for e in jl(f.read_text()):
             if e.get("type") == "adapter_path_check":
                 path_check.append(e.get("output", ""))
             if e.get("type") == "assistant":
