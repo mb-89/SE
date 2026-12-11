@@ -18,6 +18,14 @@ import json
 import sys
 from pathlib import Path
 
+def jl(text: str):
+    """The JSON objects of a JSON-lines text; a line cut off by a stopped process is skipped."""
+    for line in text.splitlines():
+        try:
+            yield json.loads(line)
+        except json.JSONDecodeError:
+            continue
+
 
 def outcomes(report: Path) -> dict[str, str]:
     d = json.loads(report.read_text())

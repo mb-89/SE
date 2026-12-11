@@ -16,6 +16,14 @@ import re
 import sys
 from pathlib import Path
 
+def jl(text: str):
+    """The JSON objects of a JSON-lines text; a line cut off by a stopped process is skipped."""
+    for line in text.splitlines():
+        try:
+            yield json.loads(line)
+        except json.JSONDecodeError:
+            continue
+
 STEP_CALL = re.compile(r"(?:^|[;&|(]\s*|\s)se (?:kickoff|notes|\d+\.\d+|checkpoint --step \S+|step done \S+)")
 
 
@@ -28,8 +36,7 @@ def main() -> None:
         for f in sorted(Path(j["save"]).glob("opus-5.5/*/*/checkpoint_*/agent/stdout.jsonl"),
                         key=lambda p: int(p.parts[-3].split("_")[1])):
             start, calls, owner, trace = "", 0, 0, 0
-            for line in f.read_text().splitlines():
-                e = json.loads(line)
+            for e in jl(f.read_text()):
                 t = e.get("type")
                 if t == "system" and e.get("subtype") == "hook_response" and "SessionStart" in e.get("hook_name", ""):
                     start = str(e.get("output") or "")

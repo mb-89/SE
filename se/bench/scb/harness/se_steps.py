@@ -29,6 +29,14 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
+def jl(text: str):
+    """The JSON objects of a JSON-lines text; a line cut off by a stopped process is skipped."""
+    for line in text.splitlines():
+        try:
+            yield json.loads(line)
+        except json.JSONDecodeError:
+            continue
+
 STEP_CMD = re.compile(r"^se (kickoff|notes|\d+\.\d+|[a-z][a-z-]*)$")
 SE_FILE = re.compile(r"(^|/)(ch\d+/|se\.toml|\.se/)")
 SE_CALL = re.compile(r"(^|[;&|(]\s*|\s)se\s")
@@ -78,7 +86,7 @@ def _messages(lines) -> tuple[dict, list]:
 
 
 def effort(stdout: Path, projects: Path | None, windows: dict | None = None) -> dict:
-    stream = [json.loads(l) for l in stdout.read_text().splitlines()]
+    stream = list(jl(stdout.read_text()))
     sessions = list(dict.fromkeys(e["session_id"] for e in stream if e.get("type") == "system" and e.get("session_id")))
     state_ids, state_last = set(), None
     for e in stream:
@@ -100,7 +108,7 @@ def effort(stdout: Path, projects: Path | None, windows: dict | None = None) -> 
         for sid in sessions:
             logs += list(projects.glob(f"*/{sid}.jsonl"))
     source = "session logs" if logs else "stream (output tokens too low)"
-    lines = [json.loads(l) for f in logs for l in f.read_text().splitlines()] if logs else stream
+    lines = [e for f in logs for e in jl(f.read_text())] if logs else stream
     msgs, order = _messages(lines)
     out = {k: {"messages": 0, "tokens_in": 0, "tokens_cache_write": 0, "tokens_cache_read": 0, "tokens_out": 0,
                "minutes": 0.0} for k in ("se", "other")}
@@ -128,7 +136,7 @@ def effort(stdout: Path, projects: Path | None, windows: dict | None = None) -> 
             for f in projects.glob(f"*/{sid}/subagents/*.jsonl"):
                 meta = f.with_name(f.name.replace(".jsonl", ".meta.json"))
                 kind = json.loads(meta.read_text()).get("agentType", "?") if meta.exists() else "?"
-                sm, so = _messages(json.loads(l) for l in f.read_text().splitlines())
+                sm, so = _messages(jl(f.read_text()))
                 o = out["se" if kind.startswith("se") else "other"]
                 u = {"tokens_in": 0, "tokens_cache_write": 0, "tokens_cache_read": 0, "tokens_out": 0}
                 for mid in so:
