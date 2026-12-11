@@ -1,6 +1,6 @@
 # Index of runs
 
-One row per run. The folders are under `runs/`. Summary of the pilot: [runs/PILOT-SUMMARY.md](runs/PILOT-SUMMARY.md).
+One row per run. The folders are under `runs/`. Short version: [EXECUTIVE-SUMMARY.md](EXECUTIVE-SUMMARY.md). Summary of the pilot: [runs/PILOT-SUMMARY.md](runs/PILOT-SUMMARY.md).
 
 | Run id | Benchmark | SE commit | Tested model | Arms | Headline result per arm | Total cost (USD) |
 |---|---|---|---|---|---|---|
