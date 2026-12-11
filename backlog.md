@@ -15,6 +15,12 @@ Notes: [ch8/bridges.md](ch8/bridges.md). Diagrams: [ch8/bridges.html](ch8/bridge
 - `judge::`: a judged test's output goes out; the verdict comes back as a note.
 - `harness::`: Claude Code and Copilot session records come in through one bridge per harness (E9).
 
+## Inner loop prototype (the person)
+Discussion: [ch8/inner-loop-prototype.md](ch8/inner-loop-prototype.md).
+- Build the inner loop Claude-first, in six tested stages: contracts, dry tick, one real worker, outer loop in the cloud, two fronts, GitHub transport.
+- Copilot support for the inner loop: backlogged. The harness adapter keeps the door open.
+- Open: a sandbox repository for stages 3 to 6.
+
 ## Overhaul: patterns to check
 The overhaul (F25) checks the [pattern catalog](patterns.md).
 
