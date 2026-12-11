@@ -61,8 +61,8 @@ It splits files with `str.splitlines()` before tokenizing. SlopCodeBench stage 2
 
 ## Rules for later benchmarks (gate 1, iteration 2, 11 Dec 2026)
 
-**L16. Measure cost against quality over a build and a few changes.**
-Quality = errors left plus correction rounds; a correction round is one time the person sends delivered work back. The person's answers to questions are their effort, counted apart. The person's first-guess thresholds: at the same quality, SE at least 25% cheaper; half the errors may cost about 5×; about 20× the cost without substantially better quality is a failure. A few iterations set them. Source: `gate-reviews/i2-gate1/answers.md` on `concept-research`.
+**L16. Measure cost against quality over a build and a few changes, and read the result as a zone.**
+Quality = errors left plus correction rounds; a correction round is one time the person sends delivered work back. The person's answers to questions are their effort, counted apart. Three zones, not pass marks: clear failure (far more cost, no clear gain in quality); clear win (same quality at clearly lower cost, or much better quality at a cost in proportion); the middle (not clear). SE is expected to start in the middle; iterations move it toward the win. 25% cheaper, half the errors for about 5×, and about 20× are rough markers of scale only, because quality is hard to measure. Source: `gate-reviews/i2-gate1/answers.md` on `concept-research` (31510702).
 
 **L17. Always run the cheap steelman arm.**
 A plain agent plus one line, "ask the person for exact examples", tests whether L3's one behaviour gives SE's gain at almost no cost. If it matches SE, SE's process adds nothing beyond that line. Source: gate 1 steelman.
