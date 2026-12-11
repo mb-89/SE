@@ -8,7 +8,7 @@ One line of claim, then the evidence and how sure we are. Cite a lesson by its i
 ICAE-Bench dev, hidden pass macro, bare / se: 68 / 70% (12 tasks × 3 runs). SlopCodeBench dev, tests passed: 6888 / 6939 of 8046 (6 problems × 3 runs); new regressions 3 / 3. Run spread is larger than both gaps. Sure: two benchmarks, 3 runs each. Limit: see L5 and L6.
 Runs: `2026-12-10-icae-stage2`, `2026-12-11-slopcodebench-stage2`.
 
-**L2. SE costs more, but does not explode: 1.2× to 1.9× bare.**
+**L2. SE costs more, but does not explode: 1.2× to 1.9× bare.** Judge it by cost against quality, not cost alone (L16).
 ICAE-Bench: +24% total ($160 against $129). SlopCodeBench dev: 1.9× ($88 against $46), 1.5× to 2.7× per problem. The earlier 10× to 20× factors did not appear, because only four short design steps ran and no person was asked (L5). Expect more cost when the full process runs.
 Runs: as L1; the diagnostic was 3.4× at n = 1 (`2026-12-10-slopcodebench-diag-se-process`).
 
@@ -58,3 +58,14 @@ Stage 2 took about $976 at list price, which is about 45 to 50 points of the per
 
 **L15. scb-check 0.1.3 fails on U+2028 and U+2029 in string literals.**
 It splits files with `str.splitlines()` before tokenizing. SlopCodeBench stage 2 has no stored erosion or verbosity for 18 bare checkpoints for that reason; the headline medians leave them out. The program-only analysis escapes these characters and flags each row.
+
+## Rules for later benchmarks (gate 1, iteration 2, 11 Dec 2026)
+
+**L16. Measure cost against quality over a build and a few changes.**
+Quality = errors left plus correction rounds; a correction round is one time the person sends delivered work back. The person's answers to questions are their effort, counted apart. The person's first-guess thresholds: at the same quality, SE at least 25% cheaper; half the errors may cost about 5×; about 20× the cost without substantially better quality is a failure. A few iterations set them. Source: `gate-reviews/i2-gate1/answers.md` on `concept-research`.
+
+**L17. Always run the cheap steelman arm.**
+A plain agent plus one line, "ask the person for exact examples", tests whether L3's one behaviour gives SE's gain at almost no cost. If it matches SE, SE's process adds nothing beyond that line. Source: gate 1 steelman.
+
+**L18. Check prior art before building a benchmark.**
+ColBench (March 2025) and MINT (September 2023) both hide facts behind a simulated person, but neither chains changes on the agent's own code. Loop Tuner is built; their simulator pattern, per-round reporting and human check are reused, and ColBench's backend set is a cheap test bed for the steelman arm. Details: `designs/loop-tuner.md` section 7.
