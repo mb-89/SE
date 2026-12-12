@@ -2,10 +2,12 @@
 
 The chosen structure: ten elements in four layers that change on their own: actors (an agent or a person), process (how we work), work (what we work on), infrastructure (what everything runs on). All run on the hub, a fixed block (embedded NATS, reused). Each element talks through the design rules: the message types, each with a contract test (Q11.c). "Depends on" names the other elements a change can reach this one from (decision DSM, `decisions-dsm.json`); nothing else crosses. Make = SE writes it; reuse = SE embeds a library; integrate = SE drives an outside tool.
 
+Ports and adapters: an element reaches an outside tool or channel only through a port it owns; adapters behind the port are tried best first, and the last one is always a person. Swapping the tool means swapping its adapter, never the element.
+
 ## Actors
 
 ### 1 Agent binding
-- **Does:** starts and drives every agent session SE runs over ACP and sets its mode (3c); offers SE's tools over MCP beside the native ones (3d); generates the harness plugin from SE's registry (3a) and the thin hook client (3b); the agent's doors to the guards: the pre-tool hook and the ACP permission requests ask for a verdict (7d); re-states the session's state after a compaction (7b); takes usage and notes out of the ACP stream into the log (3e, 10a).
+- **Does:** adapters for the "start a session" port, best first: ACP, which drives the session and sets its mode (3c); the harness's headless command line; a ticket for a person; offers SE's tools over MCP beside the native ones (3d); generates the harness plugin from SE's registry (3a) and the thin hook client (3b); the agent's doors to the guards: the pre-tool hook and the ACP permission requests ask for a verdict (7d); re-states the session's state after a compaction (7b); takes usage and notes out of the ACP stream into the log (3e, 10a).
 - **Design rules:** session, action, verdict, step, package, request, answer, settings, log; ACP.
 - **Depends on:** no element. **Used by:** no element.
 - **Make, integrate:** make (Go); integrate the ACP adapters (Claude Code) and Copilot CLI's native ACP.
@@ -44,7 +46,7 @@ The chosen structure: ten elements in four layers that change on their own: acto
 ## Work
 
 ### 6 Work queue
-- **Does:** what we work on: the dispatcher reads the plan from GitHub issues with conditional requests and starts a fresh worker per ready package up to the cap, with the person as the drum (9d, 9e); a worker claims by pushing its branch (9c); the worklist per role toward a goal (6d) and the ticket rail (2e); out-of-date steps from input hashes at checkpoints (6c); a bless binds to the output's content hash (9b); each worker's SE program pushes its package to dev: merge, checks, push with a lease (9a).
+- **Does:** what we work on: the dispatcher reads the plan from GitHub issues with conditional requests and sends "start a session for package X" per ready package up to the cap, through the start port (it needs no agent and stays deterministic), with the person as the drum (9d, 9e); a worker claims by pushing its branch (9c); the worklist per role toward a goal (6d) and the ticket rail (2e); out-of-date steps from input hashes at checkpoints (6c); a bless binds to the output's content hash (9b); each worker's SE program pushes its package to dev: merge, checks, push with a lease (9a).
 - **Design rules:** package, state, result, verdict, settings, item; Git, GitHub issues.
 - **Depends on:** Pages (the rail), Infrastructure (the warm model, checkpoints). **Used by:** no element.
 - **Make, integrate:** make (dispatcher, push to dev); integrate the GitHub issues API.
