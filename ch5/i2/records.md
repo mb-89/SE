@@ -27,7 +27,6 @@ P = how likely the choice proves wrong, I = impact if it does (1 to 5). A tripwi
 | DEC-8a | 8.4 CUE | 2 | 3 |  |
 | DEC-8f | 8.40 Go test cache | 2 | 3 | A test the ripple skipped fails later on the merged result. |
 | DEC-8g | 8.45 Contract layer on the cache | 2 | 3 |  |
-| DEC-9a | L3 Merge train | 2 | 3 |  |
 | DEC-6e | R6.32 Tagged guidance on steps | 2 | 2 |  |
 | DEC-7b | B2 Re-stated at compaction | 2 | 2 |  |
 | DEC-7c | C4 Act on an SE page | 1 | 4 | A reserved act is done without a person, for example an agent pressing the page's button through a browser tool. |
@@ -35,6 +34,7 @@ P = how likely the choice proves wrong, I = impact if it does (1 to 5). A tripwi
 | DEC-10e | A6 Exceedance per step | 2 | 2 |  |
 | DEC-8b | 8.7 Own language server | 2 | 2 |  |
 | DEC-8d | 8.14 Daemon with watcher | 2 | 2 |  |
+| DEC-9a | L2 Serial on the merged result | 2 | 2 | Workers often retry landing because another landed first, or escalations pile up in the SE agent's context. |
 | DEC-9e | S2 Person as the drum | 2 | 2 |  |
 | DEC-4e | R4.22 Answers file | 2 | 2 |  |
 | DEC-8c | 8.8 Vale with SE style | 3 | 1 |  |
@@ -633,21 +633,24 @@ P = how likely the choice proves wrong, I = impact if it does (1 to 5). A tripwi
 - **Probability wrong:** 2
 - **Impact if wrong:** 1
 
-### DEC-9a 9a Landing: L3 Merge train
+### DEC-9a 9a Landing: L2 Serial on the merged result
 
-- **Choice:** L3 Merge train (12 points)
-- **Why:** Accepted.
-- **Forced by:** Two fronts +2: Packages are tested in parallel on top of those ahead and land in order, so landing keeps pace with several streams; a failure only restarts those behind it (Zuul, GitLab merge trains, row 9 L3). Not probed locally.
+- **Choice:** L2 Serial on the merged result (9 points)
+- **Why:** Each worker lands its own package: its se binary fetches the dev branch, merges, runs the local quality gate on the merged result and pushes with a lease; if the dev branch moved, it fetches, merges and retests (only affected tests, 8f; the bless holds, 9b). Git's push is the lock, so landing works with no central SE running and needs no train process and no integrator. The tracked pre-push hook (7e) is the same gate. Changed from the merge train in 5.4: its gain is parallel landing, which the worker caps hardly use.
+- **Forced by:** Efficiency +1: When dev moved, the datum sends the package back to its taker to rebase and rerun (row 9 L11, part of L1), costing an agent round; L2 merges and checks the merged tree mechanically (probe: 91 ms plus the suite, no worktree switch).
 - **Evidence:** marks guessed, sourced
 - **Rejected:**
-  - L2 Serial on the merged result (9 points): no mark below what exists; lost on points
+  - L3 Merge train (12 points): no mark below what exists; lost on points
   - L4 Batch with bisection (9 points): no mark below what exists; lost on points
   - L12 Land then test, auto undo (1 points): Guardrails -2: Untested combinations reach dev and are only reverted afterwards. That contradicts F26.a and F26.b (no push to dev while an affected test has not passed); the datum requires suite evidence for the exact tree first (row 9 L1, L11).
   - L1 Integrator verdict (old SE) (0 points): no mark below what exists; lost on points
-- **Binds:** The merge train is SE's own queue and runs locally on SE's machine, never in CI (C13, DEC15): for each package it builds a temporary branch of the dev branch plus the packages ahead, runs the local quality gate there (the selected tests of 8f and the checks), then fast-forwards the dev branch or ejects the package and retests those behind it. No GitHub Actions and no CI minutes; the push itself passes the tracked pre-push hook (7e). Parallel testing is bounded by the machine, so the train stays short. The SE program runs the train, no agent. One train per repository, run by the SE program on the project owner's machine (in the cloud, the box where SE runs); a package from another machine arrives as a pushed branch (9c) and the train fetches it. How the one train is held across machines is an open point for chapter 6.
-- **Back-check:** GitLab merge trains and bors learned that a long train with a flaky test stalls; they cap the train length.
+- **Binds:** No merge train and no standing integrator: each worker lands itself with its own se binary, on its own machine or box, never in CI (C13, DEC15). Two workers landing at once cost one of them a refetch and a retest. A fix a worker cannot make escalates to the SE agent (field report or message); where it needs one repository's whole context, SE starts a fresh session scoped to that repository.
+- **Back-check:** Optimistic landing with a compare-and-swap on the branch is how most small teams merge without a queue; GitLab and Zuul added merge trains only when many changes landed at once and serial retests became the bottleneck.
 - **Probability wrong:** 2
-- **Impact if wrong:** 3
+- **Impact if wrong:** 2
+- **Tripwire:** Workers often retry landing because another landed first, or escalations pile up in the SE agent's context.
+- **Fallback:** The central merge train (L3) run by the SE program; a standing repo-scoped integrator for escalations.
+- **RAID entry:** DEC26
 
 ### DEC-9b 9b Bless bound to: L9 Output content hash
 
@@ -682,7 +685,7 @@ P = how likely the choice proves wrong, I = impact if it does (1 to 5). A tripwi
 ### DEC-9d 9d Dispatch: Separate dispatcher
 
 - **Choice:** Separate dispatcher (1 points)
-- **Why:** A deterministic SE component, no agent. GitHub issues hold the plan and its progress: one issue per package, blocked-by links, the assignee for whose turn it is; each package's design input and output, with their blesses, are written into its issue body (agent-readable, rendered as HTML by the cockpit). The repository holds results and lasting documentation and stands on its own: issues may refer to it, it refers to issues only with good reason, and a decision taken in an issue is written down as a decision. The dispatcher reads its queue with conditional requests (ETag) and starts an agent per ready package up to the cap. Git and GitHub are required; no offline work, no other host (IF6, F4, F44.c, DEC14 reworded). The dispatcher replaces the integrator's dispatch act; C1.a and the role list get reworded in 5.4.
+- **Why:** A deterministic SE component, no agent. GitHub issues hold the plan and its progress: one issue per package, blocked-by links, the assignee for whose turn it is; each package's design input and output, with their blesses, are written into its issue body (agent-readable, rendered as HTML by the cockpit). The repository holds results and lasting documentation and stands on its own: issues may refer to it, it refers to issues only with good reason, and a decision taken in an issue is written down as a decision. The dispatcher reads its queue with conditional requests (ETag) and starts an agent per ready package up to the cap. Git and GitHub are required; no offline work, no other host (IF6, F4, F44.c, DEC14 reworded). The dispatcher replaces the integrator's dispatch act; with 9a there is no standing integrator (C1 reworded in 5.4).
 - **Forced by:** Two fronts +1: Dispatch goes on while the integrator is busy landing or fixing a red dev, so takers are not idle behind landings.
 - **Evidence:** marks guessed
 - **Rejected:**

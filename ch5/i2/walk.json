@@ -100,8 +100,8 @@
   "note": "jj for undo only, so the push guard is not bypassed. It must state its purpose: SE counts its uses, and the next sunset review removes it if it is never used. Commits stay as they are (no micro-commits for undo's sake)."
  },
  "9a": {
-  "pick": "L3 Merge train",
-  "note": "Accepted."
+  "pick": "L2 Serial on the merged result",
+  "note": "Each worker lands its own package: its se binary fetches the dev branch, merges, runs the local quality gate on the merged result and pushes with a lease; if the dev branch moved, it fetches, merges and retests (only affected tests, 8f; the bless holds, 9b). Git's push is the lock, so landing works with no central SE running and needs no train process and no integrator. The tracked pre-push hook (7e) is the same gate. Changed from the merge train in 5.4: its gain is parallel landing, which the worker caps hardly use."
  },
  "9b": {
   "pick": "L9 Output content hash",
@@ -181,7 +181,7 @@
  },
  "9d": {
   "pick": "Separate dispatcher",
-  "note": "A deterministic SE component, no agent. GitHub issues hold the plan and its progress: one issue per package, blocked-by links, the assignee for whose turn it is; each package's design input and output, with their blesses, are written into its issue body (agent-readable, rendered as HTML by the cockpit). The repository holds results and lasting documentation and stands on its own: issues may refer to it, it refers to issues only with good reason, and a decision taken in an issue is written down as a decision. The dispatcher reads its queue with conditional requests (ETag) and starts an agent per ready package up to the cap. Git and GitHub are required; no offline work, no other host (IF6, F4, F44.c, DEC14 reworded). The dispatcher replaces the integrator's dispatch act; C1.a and the role list get reworded in 5.4."
+  "note": "A deterministic SE component, no agent. GitHub issues hold the plan and its progress: one issue per package, blocked-by links, the assignee for whose turn it is; each package's design input and output, with their blesses, are written into its issue body (agent-readable, rendered as HTML by the cockpit). The repository holds results and lasting documentation and stands on its own: issues may refer to it, it refers to issues only with good reason, and a decision taken in an issue is written down as a decision. The dispatcher reads its queue with conditional requests (ETag) and starts an agent per ready package up to the cap. Git and GitHub are required; no offline work, no other host (IF6, F4, F44.c, DEC14 reworded). The dispatcher replaces the integrator's dispatch act; with 9a there is no standing integrator (C1 reworded in 5.4)."
  },
  "4e": {
   "pick": "R4.22 Answers file",

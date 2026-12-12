@@ -259,10 +259,14 @@
   "i": 1
  },
  "9a": {
-  "consequences": "The merge train is SE's own queue and runs locally on SE's machine, never in CI (C13, DEC15): for each package it builds a temporary branch of the dev branch plus the packages ahead, runs the local quality gate there (the selected tests of 8f and the checks), then fast-forwards the dev branch or ejects the package and retests those behind it. No GitHub Actions and no CI minutes; the push itself passes the tracked pre-push hook (7e). Parallel testing is bounded by the machine, so the train stays short. The SE program runs the train, no agent. One train per repository, run by the SE program on the project owner's machine (in the cloud, the box where SE runs); a package from another machine arrives as a pushed branch (9c) and the train fetches it. How the one train is held across machines is an open point for chapter 6.",
-  "back_check": "GitLab merge trains and bors learned that a long train with a flaky test stalls; they cap the train length.",
+  "consequences": "No merge train and no standing integrator: each worker lands itself with its own se binary, on its own machine or box, never in CI (C13, DEC15). Two workers landing at once cost one of them a refetch and a retest. A fix a worker cannot make escalates to the SE agent (field report or message); where it needs one repository's whole context, SE starts a fresh session scoped to that repository.",
+  "back_check": "Optimistic landing with a compare-and-swap on the branch is how most small teams merge without a queue; GitLab and Zuul added merge trains only when many changes landed at once and serial retests became the bottleneck.",
   "p": 2,
-  "i": 3
+  "i": 2,
+  "tripwire": "Workers often retry landing because another landed first, or escalations pile up in the SE agent's context.",
+  "fallback": "The central merge train (L3) run by the SE program; a standing repo-scoped integrator for escalations.",
+  "confirmed": true,
+  "raid": "DEC26"
  },
  "9b": {
   "consequences": "A bless binds to the hash of the package's output, so an unrelated landing ahead keeps it valid.",
