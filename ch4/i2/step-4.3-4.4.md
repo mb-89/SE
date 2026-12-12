@@ -22,7 +22,7 @@ Rows 1 (hub) and 5 (installation) and the call listener are fixed blocks: one op
 
 ## 4.4 Morphological box
 
-The box: `box/box.png` (source `box/box.py`, `box/box.json`). 47 sub-problems, 170 alternatives, 9 excluded pairs,
+The box: `box/box.png` (source `box/box.py`, `box/box.json`). 47 sub-problems, 170 alternatives, 8 excluded pairs,
 5 candidate lines. Alternatives no line uses: `box/unused.txt` (41); 5.3 looks at them again.
 
 **A Baseline: old SE on the hub.** Old SE's parts wired to the hub: local review server, harness plugin, shell hook
@@ -34,21 +34,24 @@ Feasibility: shipped in parts; the move onto the hub is new.
 feedback server it names, a warm index with state derived on read, nested steps with typed parameters, scoped YAML
 settings, a typed command caught before the model for reserved acts, a tracked pre-push hook, serial landing on the
 merged result, branch claims, notes as local files with a scrub the person reads. Seams: a hand push with
-`--no-verify` passes the hook; branch claims need a shared remote. Leans on: A17, A18. Feasibility: the page round trip,
+`--no-verify` passes the hook; branch claims need a shared remote. Leans on: A17, A18, A20. Feasibility: the page round trip,
 the state derivation and the claims were probed.
 
 **C Hub-centred, live.** The hub holds the live picture: state published on change, settings in the hub's key-value
 store as a projection of the files, claims in the hub, a merge train with the person as the drum, a watcher daemon,
 SE's own language server, telemetry, hub notes with a digest at each checkpoint. Seams: a taker off the hub (a
-colleague by hand) still needs a branch claim; the hub must run while anyone works. Feasibility: hub claims and hub
+colleague by hand) still needs a branch claim; the hub must run while anyone works. Leans on: A21. Feasibility: hub claims and hub
 settings were probed; the merge train was not.
 
 **D SE drives the agent.** SE starts and drives the harness (ACP or SDK), cages it to SE's tools, keeps a shadow
 repository for undo, shows pages inside the harness, and takes the harness's own "ask" as the person's yes. Seams:
-ACP is a preview and harness-specific (Q13 at risk). Feasibility: in doubt.
+ACP is a preview and harness-specific (Q13 at risk); Claude Code speaks it only through a third-party adapter. Leans on: A22. Feasibility: in doubt.
 
 **E Borrowed tools.** Outside tools wherever one exists: CUE, Doorstop, beads, an event log in refs, jj's operation
 log, git-cliff, the Harbor benchmark, ccusage, gitleaks, a generator for the harness files. Seams: many outside
-formats; several need Python or Node. Leans on: A11. Feasibility: shipped parts; the one-language rule is bent.
+formats; several need Python or Node. Leans on: A11, A23. Feasibility: shipped parts; the one-language rule is bent.
+
+New RAID entries: A20 to A23 (one per candidate that leans on something new) and DEC17 (the hub).
+The derived DSM between the rows: `v2/dsm-rows.md`.
 
 No scores here: 5.1 judges. The person's choices from the first row walk are kept for 5.1 (`box-walk.md`).

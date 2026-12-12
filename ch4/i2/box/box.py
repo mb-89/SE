@@ -82,7 +82,6 @@ X = [  # excluded pairs: (cell a, cell b, reason)
  ("2b O3 Save in place", "colleagues on Firefox or Safari", "File System Access exists only in Chromium; O2 stays the common path"),
  ("7e E1 Tracked pre-push hook", "a person's --no-verify push must be stopped", "a client hook can be skipped (probe); only E2 stops it"),
  ("3d R3.9 Cage", "7d D1 Pre-tool hook as the only guard", "with a cage the guard sits in the MCP tools; D1 then guards nothing"),
- ("3c R3.13 ACP", "Claude Code today", "ACP is a preview in Copilot CLI only; for Claude it needs an adapter"),
 ]
 subs = [(r, s, cells) for r, ss in B for s, cells in ss]
 keys = [s.split()[0] for _, s, _ in subs]

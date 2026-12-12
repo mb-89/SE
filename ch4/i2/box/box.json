@@ -733,11 +733,6 @@
    "3d R3.9 Cage",
    "7d D1 Pre-tool hook as the only guard",
    "with a cage the guard sits in the MCP tools; D1 then guards nothing"
-  ],
-  [
-   "3c R3.13 ACP",
-   "Claude Code today",
-   "ACP is a preview in Copilot CLI only; for Claude it needs an adapter"
   ]
  ]
 }
