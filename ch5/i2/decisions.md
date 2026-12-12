@@ -34,7 +34,7 @@ Decided 47 of 47; open 0.
 
 | Facet | Engine pick (pts) | Runner-up (pts) | Decision |
 |---|---|---|---|
-| 2a Page | O1 Go template, one self-contained file (1) | O12 Local page served by SE (htmx) (0) | O1 Go template, one self-contained file: Always a self-contained file; it tries the server first and falls back to the data island in the file (pages must go by email). |
+| 2a Page | O1 Go template, one self-contained file (1) | O12 Local page served by SE (htmx) (0) | O1 Go template, one self-contained file: Always a self-contained file; it tries the server first and falls back to the data island in the file (pages must go by email). A reserved act in a returned file carries no proof of a person; accepted: the person who collects the file is responsible for it (5.3 finding). |
 | 2b Answers back | O3 Save in place (File System Access) (2) | O4 Feedback server named in the page (1) | O3 Save in place (File System Access): With the download as the fallback that always works; a server is used when it is there, which is rare (online sessions). |
 | 2c Form built by | O26 Own widget per field type, from the template (0) | O10 JSON Schema form library (-3) | O26 Own widget per field type, from the template: Accepted. |
 | 2d Comments | O22 Git notes (1) | O8 Annotation island in the file (0) | O8 Annotation island in the file (changed): No Git in comments: comments are private like notes; findings are public. |
@@ -74,5 +74,5 @@ Decided 47 of 47; open 0.
 | Facet | Engine pick (pts) | Runner-up (pts) | Decision |
 |---|---|---|---|
 | 4e SE version | R4.22 Answers file (1) | R4.23 Version line, auto switch (1) | R4.22 Answers file: Both: the project names the SE version it needs (version line, an older install switches on the person's yes, F1.e), and an update replays the template changes into the project's files (answers file). |
-| 10g Benchmark | X3 Every task with and without (3) | X6 Replay for overhead (0) | X3 Every task with and without: Accepted. |
+| 10g Benchmark | X3 Every task with and without (3) | X6 Replay for overhead (0) | X3 Every task with and without: Every task with and without (quality, on the person's yes), plus replay of recorded sessions through SE's hooks and checks to measure SE's overhead on every version at no model cost (5.3 finding). |
 | 6f Explain | R6.31 Source on every value (3) | R6.34 Fixed read-only queries (0) | R6.31 Source on every value: Explain is a method on each kind of thing (like Python's __str__); a kind without its own falls back to a generic answer, by default asking the agent. |

@@ -1,7 +1,7 @@
 {
  "2a": {
   "pick": "O1 Go template, one self-contained file",
-  "note": "Always a self-contained file; it tries the server first and falls back to the data island in the file (pages must go by email)."
+  "note": "Always a self-contained file; it tries the server first and falls back to the data island in the file (pages must go by email). A reserved act in a returned file carries no proof of a person; accepted: the person who collects the file is responsible for it (5.3 finding)."
  },
  "3b": {
   "pick": "R3.11 Thin hub client",
@@ -49,7 +49,7 @@
  },
  "10g": {
   "pick": "X3 Every task with and without",
-  "note": "Accepted."
+  "note": "Every task with and without (quality, on the person's yes), plus replay of recorded sessions through SE's hooks and checks to measure SE's overhead on every version at no model cost (5.3 finding)."
  },
  "2b": {
   "pick": "O3 Save in place (File System Access)",
