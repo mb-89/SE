@@ -166,5 +166,9 @@
  "2e": {
   "pick": "O29 Ticket rail",
   "note": "Accepted in principle, like the corporate cockpit; tickets link to their pages; a 'waiting for you' filter. The concrete form is researched in chapter 6 (prior art to orient on)."
+ },
+ "4a": {
+  "pick": "R4.3 Warm index, derived on read",
+  "note": "The file index is a module like any other; its changes ripple through the system's normal change propagation (whoever consumes a value is informed), so no separate state publishing."
  }
 }
