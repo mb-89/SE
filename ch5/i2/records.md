@@ -644,7 +644,7 @@ P = how likely the choice proves wrong, I = impact if it does (1 to 5). A tripwi
   - L4 Batch with bisection (9 points): no mark below what exists; lost on points
   - L12 Land then test, auto undo (1 points): Guardrails -2: Untested combinations reach dev and are only reverted afterwards. That contradicts F26.a and F26.b (no push to dev while an affected test has not passed); the datum requires suite evidence for the exact tree first (row 9 L1, L11).
   - L1 Integrator verdict (old SE) (0 points): no mark below what exists; lost on points
-- **Binds:** Packages land through a merge train, each tested on top of those ahead of it; a failure ejects one and retests the rest.
+- **Binds:** The merge train is SE's own queue and runs locally on SE's machine, never in CI (C13, DEC15): for each package it builds a temporary branch of the dev branch plus the packages ahead, runs the local quality gate there (the selected tests of 8f and the checks), then fast-forwards the dev branch or ejects the package and retests those behind it. No GitHub Actions and no CI minutes; the push itself passes the tracked pre-push hook (7e). Parallel testing is bounded by the machine, so the train stays short.
 - **Back-check:** GitLab merge trains and bors learned that a long train with a flaky test stalls; they cap the train length.
 - **Probability wrong:** 2
 - **Impact if wrong:** 3

@@ -1239,7 +1239,7 @@
     "reason": "no mark below what exists; lost on points"
    }
   ],
-  "consequences": "Packages land through a merge train, each tested on top of those ahead of it; a failure ejects one and retests the rest.",
+  "consequences": "The merge train is SE's own queue and runs locally on SE's machine, never in CI (C13, DEC15): for each package it builds a temporary branch of the dev branch plus the packages ahead, runs the local quality gate there (the selected tests of 8f and the checks), then fast-forwards the dev branch or ejects the package and retests those behind it. No GitHub Actions and no CI minutes; the push itself passes the tracked pre-push hook (7e). Parallel testing is bounded by the machine, so the train stays short.",
   "back_check": "GitLab merge trains and bors learned that a long train with a flaky test stalls; they cap the train length.",
   "p": 2,
   "i": 3
