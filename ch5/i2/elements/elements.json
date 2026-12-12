@@ -47,6 +47,14 @@
    "loops": 3,
    "functions cut": 3,
    "largest (options)": 20
+  },
+  "agent-drops-away": {
+   "elements": 9,
+   "Q": 0.143,
+   "narrow links": 12,
+   "loops": 1,
+   "functions cut": 6,
+   "largest (options)": 8
   }
  },
  "q": 0.286,

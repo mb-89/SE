@@ -333,5 +333,75 @@
    ]
   ],
   "decision": "Rejected by the person: the checks prove a push may go (dev: no error or critical, F26.a; release: no warning either, F15.e); dispatch, claims and the push are another matter."
+ },
+ "agent-drops-away": {
+  "why": "The person's split rule: the agent element holds only what drops away without an agent; the work process (guidance, settings, guards, reserved acts) is its own element, usable by hand",
+  "groups": [
+   [
+    "3a",
+    "3b",
+    "3c",
+    "3d",
+    "3e",
+    "7b",
+    "7d",
+    "10a"
+   ],
+   [
+    "6a",
+    "6b",
+    "6e",
+    "7a",
+    "7c",
+    "7e",
+    "7f"
+   ],
+   [
+    "10b",
+    "10c",
+    "10d",
+    "10e",
+    "10f"
+   ],
+   [
+    "2a",
+    "2b",
+    "2c",
+    "2d",
+    "2e",
+    "4a",
+    "6c",
+    "6d"
+   ],
+   [
+    "8a",
+    "8b",
+    "8c",
+    "8d",
+    "8e",
+    "8f",
+    "8g",
+    "9f"
+   ],
+   [
+    "4b",
+    "4c",
+    "4d",
+    "9a",
+    "9b",
+    "9c",
+    "9d",
+    "9e"
+   ],
+   [
+    "4e"
+   ],
+   [
+    "10g"
+   ],
+   [
+    "6f"
+   ]
+  ]
  }
 }
