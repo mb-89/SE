@@ -3,22 +3,27 @@
  "units": 67,
  "candidates": {
   "each decision alone": {
+   "M": 0.959,
    "DL": 0.919,
    "modules": 67,
    "layers": 6,
    "largest": 1,
    "merged by cycles": [],
+   "balance": 0.0,
    "why": "every decision its own element: the decision DSM as it stands"
   },
   "all in one": {
+   "M": 0.562,
    "DL": 0.293,
    "modules": 21,
    "layers": 2,
    "largest": 47,
    "merged by cycles": [],
+   "balance": 0,
    "why": "one element"
   },
   "gate4": {
+   "M": 0.635,
    "DL": 0.263,
    "modules": 25,
    "layers": 4,
@@ -63,9 +68,11 @@
      "9f"
     ]
    ],
+   "balance": 0.526,
    "why": "The Gate 4 modules, options placed by their function's module"
   },
   "learn-apart-2": {
+   "M": 0.677,
    "DL": 0.191,
    "modules": 26,
    "layers": 5,
@@ -105,9 +112,11 @@
      "9f"
     ]
    ],
+   "balance": 0.541,
    "why": "Learn apart, but the observation (3e) and notes (10a) stay with the agent binding they ride on"
   },
   "agent-drops-away": {
+   "M": 0.713,
    "DL": 0.547,
    "modules": 27,
    "layers": 4,
@@ -139,9 +148,11 @@
      "9f"
     ]
    ],
+   "balance": 0.59,
    "why": "The person's split rule: the agent element holds only what drops away without an agent; the work process (guidance, settings, guards, reserved acts) is its own element, usable by hand"
   },
   "four layers, coarse": {
+   "M": 0.608,
    "DL": 0.105,
    "modules": 22,
    "layers": 3,
@@ -189,62 +200,77 @@
      "9f"
     ]
    ],
+   "balance": 0.418,
    "why": "the person's layers as four elements: actors, process, work, infrastructure"
   },
   "four layers, fine": {
+   "M": 0.891,
    "DL": 0.795,
    "modules": 36,
    "layers": 4,
    "largest": 8,
    "merged by cycles": [],
+   "balance": 0.217,
    "why": "the person's layers, each split into elements that hide one decision"
   },
   "fine, infra as one": {
+   "M": 0.877,
    "DL": 0.757,
    "modules": 34,
    "layers": 4,
    "largest": 8,
    "merged by cycles": [],
+   "balance": 0.312,
    "why": "four layers fine; repository, settings and log as one infrastructure element"
   },
   "... + release into checks": {
+   "M": 0.869,
    "DL": 0.742,
    "modules": 33,
    "layers": 4,
    "largest": 8,
    "merged by cycles": [],
+   "balance": 0.362,
    "why": ""
   },
   "... + state into queue": {
+   "M": 0.86,
    "DL": 0.729,
    "modules": 32,
    "layers": 4,
    "largest": 8,
    "merged by cycles": [],
+   "balance": 0.421,
    "why": ""
   },
   "... + guards into process steps": {
+   "M": 0.84,
    "DL": 0.688,
    "modules": 31,
    "layers": 4,
    "largest": 8,
    "merged by cycles": [],
+   "balance": 0.482,
    "why": ""
   },
   "... + push into queue": {
+   "M": 0.824,
    "DL": 0.644,
    "modules": 30,
    "layers": 4,
    "largest": 8,
    "merged by cycles": [],
+   "balance": 0.537,
    "why": ""
   },
   "... + both actor doors as one": {
+   "M": 0.799,
    "DL": 0.536,
    "modules": 29,
    "layers": 4,
    "largest": 13,
    "merged by cycles": [],
+   "balance": 0.521,
    "why": ""
   }
  }

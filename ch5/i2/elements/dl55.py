@@ -92,9 +92,32 @@ def score(groups):
             below = sum(len(M[x]) for x in G if layer[x] > layer[c])
             deps = sum(len(M[x]) for x in rev[c])
             dl += size / N * (1 - deps / below) if below else size / N
+    # M-score (Pisch, Cai, Kazman, Lefever and Fang, ESEM 2024): size penalty in every layer, cross-layer
+    # dependency density and inner density instead of DL's last-layer-only penalty.
+    ms = 0.0
+    for c, us in M.items():
+        size = len(us)
+        sp = 1 / math.log(size, 5) if size >= 5 else 1
+        lower = [u for x in G if layer[x] > layer[c] for u in M[x]]
+        if layer[c] == last or not lower:
+            clddp = 0
+        else:
+            edges = sum(1 for u in lower for v in dep[u] if v in us)
+            clddp = edges / (len(lower) * size)
+        imcp = sum(1 for u in us for v in dep[u] if v in us) / ((size - 1) * size) if size >= 5 else 0
+        ms += size / N * sp * (1 - clddp) * (1 - imcp)
     cyc = [sorted(us) for c, us in M.items() if sum(1 for m in mods if comp[m] == c) > 1]
-    return {'DL': round(dl, 3), 'modules': len(M), 'layers': len(set(layer.values())),
+    return {'M': round(ms, 3), 'DL': round(dl, 3), 'modules': len(M), 'layers': len(set(layer.values())),
             'largest': max(len(us) for us in M.values()), 'merged by cycles': cyc}
+
+def balance(sizes, mu=7, top=None):
+    """Component balance after Bouwers, Correia, van Deursen and Visser (WICSA 2011): system breakdown (1 at mu
+    components, falling linearly to 0 at 1 and at top) times size uniformity (1 - Gini of the sizes)."""
+    n = len(sizes); top = top or 3 * mu
+    sb = 0 if n <= 1 or n >= top else ((n - 1) / (mu - 1) if n <= mu else (top - n) / (top - mu))
+    xs = sorted(sizes); tot = sum(xs)
+    gini = sum((2 * (i + 1) - n - 1) * x for i, x in enumerate(xs)) / (n * tot) if n > 1 and tot else 0
+    return round(sb * (1 - gini), 3)
 
 if __name__ == '__main__':
     cands = json.load(open(os.path.join(D, 'candidates.json')))
@@ -103,8 +126,10 @@ if __name__ == '__main__':
     for name, c in cands.items():
         flat = [u for g in c['groups'] for u in g]
         assert sorted(flat) == sorted(decs), (name, sorted(decs - set(flat)), sorted(set(flat) - decs))
-        res['candidates'][name] = {**score(c['groups']), 'why': c['why']}
+        r = score(c['groups'])
+        r['balance'] = balance([len(g) for g in c['groups']])
+        res['candidates'][name] = {**r, 'why': c['why']}
     json.dump(res, open(os.path.join(D, 'dl.json'), 'w'), indent=1, ensure_ascii=False)
     print('propagation cost', res['propagation cost'], 'over', N, 'units')
     for k, v in res['candidates'].items():
-        print(f"{k:28} DL {v['DL']:.3f}  modules {v['modules']:3}  layers {v['layers']}  largest {v['largest']}  cycles {len(v['merged by cycles'])}")
+        print(f"{k:34} M {v['M']:.3f}  bal {v['balance']:.3f}  DL {v['DL']:.3f}  modules {v['modules']:3}  layers {v['layers']}  largest {v['largest']}  cycles {len(v['merged by cycles'])}")
