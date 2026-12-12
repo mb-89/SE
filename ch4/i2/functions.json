@@ -1,0 +1,1217 @@
+{
+ "note": "Step 4.1, iteration 2. Kinds: A artifact, S signal, T store. Outside ends: person, agent, packages, host, colleague, suite, call, os, foreign.",
+ "flows": {
+  "install-cmd": {
+   "kind": "S",
+   "type": "install line, optional version",
+   "from": "person"
+  },
+  "uninstall-cmd": {
+   "kind": "S",
+   "type": "uninstall command",
+   "from": "person"
+  },
+  "package": {
+   "kind": "A",
+   "type": "package from an official source",
+   "from": "packages"
+  },
+  "release-pkg": {
+   "kind": "A",
+   "type": "SE release, tagged, with its version",
+   "from": "host"
+  },
+  "yes": {
+   "kind": "S",
+   "type": "the person's yes or no on a named list",
+   "from": "person"
+  },
+  "install-report": {
+   "kind": "S",
+   "type": "message: done, or cause and remedy",
+   "to": "person"
+  },
+  "installation": {
+   "kind": "T",
+   "type": "installed SE: binary, components, versioned"
+  },
+  "upgrade-list": {
+   "kind": "S",
+   "type": "list of dependencies to upgrade",
+   "to": "person"
+  },
+  "update-offer": {
+   "kind": "S",
+   "type": "message: newer version, what changes",
+   "to": "person"
+  },
+  "leftovers": {
+   "kind": "S",
+   "type": "list: what could not be removed, how to remove it",
+   "to": "person"
+  },
+  "os-facts": {
+   "kind": "S",
+   "type": "system name, version, architecture, shell",
+   "from": "os"
+  },
+  "selftest-finding": {
+   "kind": "S",
+   "type": "finding: info on pass, warning per failed test"
+  },
+  "session-event": {
+   "kind": "S",
+   "type": "session start, resume, compaction, end",
+   "from": "agent"
+  },
+  "identity": {
+   "kind": "S",
+   "type": "message: SE agent, where the documentation is",
+   "to": "agent"
+  },
+  "repo": {
+   "kind": "T",
+   "type": "project repository: items, templates, process, settings, event log, history"
+  },
+  "foreign-repo": {
+   "kind": "A",
+   "type": "a repository without SE's marker file",
+   "from": "foreign"
+  },
+  "mode": {
+   "kind": "S",
+   "type": "project mode: SE or foreign"
+  },
+  "house-rules": {
+   "kind": "A",
+   "type": "house rules read from agent files, guides, code and history"
+  },
+  "problem": {
+   "kind": "S",
+   "type": "the person's words describing a new problem",
+   "from": "person"
+  },
+  "state": {
+   "kind": "S",
+   "type": "project state, derived in memory: steps green, unknown or out of date; open work; version"
+  },
+  "handover": {
+   "kind": "A",
+   "type": "handover note"
+  },
+  "broken": {
+   "kind": "S",
+   "type": "what broke and the last good state",
+   "to": "person"
+  },
+  "ask-next": {
+   "kind": "S",
+   "type": "question: what next, with the caller's role",
+   "from": "person"
+  },
+  "next": {
+   "kind": "S",
+   "type": "answer: the one action, item, what is missing, tool; whether the person is needed",
+   "to": "person"
+  },
+  "step-ctx": {
+   "kind": "A",
+   "type": "the resolved step: guidance, tools, parameters, template versions",
+   "to": "agent"
+  },
+  "settings-cmd": {
+   "kind": "S",
+   "type": "settings command with scope and reason",
+   "from": "person"
+  },
+  "settings": {
+   "kind": "S",
+   "type": "effective settings: value and source per setting"
+  },
+  "settings-shown": {
+   "kind": "S",
+   "type": "settings that differ from their default, with scope",
+   "to": "person"
+  },
+  "question": {
+   "kind": "S",
+   "type": "question: what, why, which term, where from",
+   "from": "person"
+  },
+  "explanation": {
+   "kind": "S",
+   "type": "answer with its source and a link",
+   "to": "person"
+  },
+  "action": {
+   "kind": "S",
+   "type": "an agent's or a person's intended action: command, file write, push",
+   "from": "agent"
+  },
+  "verdict": {
+   "kind": "S",
+   "type": "allow, warn, or refuse with cause, expectation, remedy"
+  },
+  "override": {
+   "kind": "S",
+   "type": "a person's override of one guard or all",
+   "from": "person"
+  },
+  "op-log": {
+   "kind": "T",
+   "type": "operation log: operations, findings, overrides, with timestamps"
+  },
+  "change": {
+   "kind": "S",
+   "type": "a changed set of files",
+   "from": "agent"
+  },
+  "findings": {
+   "kind": "S",
+   "type": "findings with severity, cause, expectation, remedy, link"
+  },
+  "findings-out": {
+   "kind": "S",
+   "type": "findings delivered to the agent, or to the command line",
+   "to": "agent"
+  },
+  "trace": {
+   "kind": "S",
+   "type": "trace graph: requirement to design, code and tests; orphans; sole use"
+  },
+  "test-ask": {
+   "kind": "S",
+   "type": "tests an agent asks to run",
+   "from": "agent"
+  },
+  "test-results": {
+   "kind": "A",
+   "type": "test results for their inputs"
+  },
+  "prose": {
+   "kind": "A",
+   "type": "prose outputs of a step",
+   "from": "agent"
+  },
+  "raw-input": {
+   "kind": "S",
+   "type": "tool input with a fault that has one sure correction",
+   "from": "agent"
+  },
+  "correction": {
+   "kind": "S",
+   "type": "the correction made, reported with the next answer",
+   "to": "agent"
+  },
+  "idea": {
+   "kind": "S",
+   "type": "a late idea and the chapter it belongs to",
+   "from": "person"
+  },
+  "suspects": {
+   "kind": "S",
+   "type": "later items marked suspect"
+  },
+  "backlog-mark": {
+   "kind": "S",
+   "type": "backlog mark with a reason",
+   "from": "person"
+  },
+  "note": {
+   "kind": "S",
+   "type": "an observation to keep",
+   "from": "person"
+  },
+  "notes": {
+   "kind": "T",
+   "type": "session notes, private"
+  },
+  "field-report": {
+   "kind": "A",
+   "type": "field report: findings, each note mapped or closed, after the private check"
+  },
+  "retro-ask": {
+   "kind": "S",
+   "type": "the person's ask for a retro, or the retro interval",
+   "from": "person"
+  },
+  "retro-report": {
+   "kind": "A",
+   "type": "retro report: time per step, repeats, misses, overrides, RAID entries that came true",
+   "to": "person"
+  },
+  "proposals": {
+   "kind": "S",
+   "type": "proposed tools, guidance changes, switch-offs",
+   "to": "person"
+  },
+  "bench-run": {
+   "kind": "S",
+   "type": "benchmark tasks, harness and settings",
+   "from": "suite"
+  },
+  "bench-history": {
+   "kind": "T",
+   "type": "benchmark history, the one owner of its numbers"
+  },
+  "bench-ask": {
+   "kind": "S",
+   "type": "message: run or skip the benchmark, with reasons",
+   "to": "person"
+  },
+  "queue": {
+   "kind": "S",
+   "type": "items waiting for the person, in the plan's order",
+   "to": "person"
+  },
+  "bless": {
+   "kind": "S",
+   "type": "the person's bless or send-back with a note",
+   "from": "person"
+  },
+  "frozen-input": {
+   "kind": "A",
+   "type": "frozen design input of a work item"
+  },
+  "output": {
+   "kind": "A",
+   "type": "a work item's output with its test evidence and deviations"
+  },
+  "architecture": {
+   "kind": "A",
+   "type": "the blessed architecture",
+   "from": "person"
+  },
+  "plan": {
+   "kind": "A",
+   "type": "plan: work packages, streams, sync points, acceptance tests, estimates"
+  },
+  "assignment": {
+   "kind": "S",
+   "type": "a package taken by one taker",
+   "to": "agent"
+  },
+  "package-branch": {
+   "kind": "A",
+   "type": "a package's branch from a taker",
+   "from": "agent"
+  },
+  "landed": {
+   "kind": "A",
+   "type": "work on the dev branch"
+  },
+  "release-ask": {
+   "kind": "S",
+   "type": "the person's release start and confirmation",
+   "from": "person"
+  },
+  "release": {
+   "kind": "A",
+   "type": "release branch pushed and tagged; published artifacts and pages",
+   "to": "host"
+  },
+  "review-file": {
+   "kind": "A",
+   "type": "self-contained HTML file with the document, and comments when it returns",
+   "from": "colleague"
+  },
+  "review-out": {
+   "kind": "A",
+   "type": "self-contained HTML file for review",
+   "to": "colleague"
+  },
+  "form-out": {
+   "kind": "A",
+   "type": "HTML form of a template, offline",
+   "to": "colleague"
+  },
+  "form-back": {
+   "kind": "A",
+   "type": "the saved HTML form with answers",
+   "from": "colleague"
+  },
+  "comments": {
+   "kind": "S",
+   "type": "comments whose place is lost, with the nearest place",
+   "to": "person"
+  },
+  "audio": {
+   "kind": "S",
+   "type": "call audio: microphone and playback",
+   "from": "call"
+  },
+  "call-device": {
+   "kind": "S",
+   "type": "one recording device carrying both sides",
+   "to": "person"
+  },
+  "call-text": {
+   "kind": "A",
+   "type": "call transcript from a dictation app",
+   "from": "person"
+  },
+  "call-proposals": {
+   "kind": "S",
+   "type": "proposed answers mapped to open items",
+   "to": "person"
+  },
+  "chapter-export": {
+   "kind": "A",
+   "type": "a chapter exported with its method"
+  },
+  "gate-report": {
+   "kind": "A",
+   "type": "gate report: findings and notes for later chapters",
+   "to": "person"
+  },
+  "gate-verdict": {
+   "kind": "S",
+   "type": "the person's verdict",
+   "from": "person"
+  },
+  "tool-call": {
+   "kind": "S",
+   "type": "a call of se or se tool <name>",
+   "from": "person"
+  },
+  "tool-binary": {
+   "kind": "A",
+   "type": "a side tool built from its source",
+   "to": "person"
+  },
+  "value-def": {
+   "kind": "S",
+   "type": "a named value: value, unit, guess mark",
+   "from": "person"
+  },
+  "value-view": {
+   "kind": "S",
+   "type": "a document shown with current values and their links",
+   "to": "person"
+  },
+  "pages": {
+   "kind": "A",
+   "type": "HTML pages on one base template: views and forms",
+   "to": "person"
+  },
+  "cli": {
+   "kind": "S",
+   "type": "a command of the command line",
+   "from": "person"
+  },
+  "pushed": {
+   "kind": "A",
+   "type": "the project pushed to its remote",
+   "to": "host"
+  }
+ },
+ "functions": [
+  {
+   "id": "f01",
+   "name": "Install dependencies",
+   "reqs": [
+    "F1.a",
+    "F1.c",
+    "IF2",
+    "C14",
+    "Q7",
+    "Q12"
+   ],
+   "in": [
+    "install-cmd",
+    "package",
+    "release-pkg",
+    "yes"
+   ],
+   "out": [
+    "installation",
+    "upgrade-list",
+    "install-report"
+   ]
+  },
+  {
+   "id": "f02",
+   "name": "Move version",
+   "reqs": [
+    "F1.e",
+    "Q6"
+   ],
+   "in": [
+    "release-pkg",
+    "installation",
+    "repo",
+    "yes"
+   ],
+   "out": [
+    "update-offer",
+    "installation",
+    "repo"
+   ]
+  },
+  {
+   "id": "f03",
+   "name": "Self-test system",
+   "reqs": [
+    "F1.d",
+    "IF10"
+   ],
+   "in": [
+    "os-facts",
+    "installation"
+   ],
+   "out": [
+    "selftest-finding"
+   ]
+  },
+  {
+   "id": "f04",
+   "name": "Identify agent",
+   "reqs": [
+    "F1.b",
+    "IF1"
+   ],
+   "in": [
+    "session-event",
+    "installation"
+   ],
+   "out": [
+    "identity"
+   ]
+  },
+  {
+   "id": "f05",
+   "name": "Remove installation",
+   "reqs": [
+    "F17"
+   ],
+   "in": [
+    "uninstall-cmd",
+    "installation"
+   ],
+   "out": [
+    "leftovers"
+   ]
+  },
+  {
+   "id": "f06",
+   "name": "Detect mode",
+   "reqs": [
+    "F13"
+   ],
+   "in": [
+    "repo",
+    "foreign-repo"
+   ],
+   "out": [
+    "mode"
+   ]
+  },
+  {
+   "id": "f07",
+   "name": "Read house rules",
+   "reqs": [
+    "F13.a",
+    "F13.c",
+    "IF9"
+   ],
+   "in": [
+    "foreign-repo",
+    "mode"
+   ],
+   "out": [
+    "house-rules"
+   ]
+  },
+  {
+   "id": "f08",
+   "name": "Create project",
+   "reqs": [
+    "F4.a",
+    "IF6"
+   ],
+   "in": [
+    "problem"
+   ],
+   "out": [
+    "repo"
+   ]
+  },
+  {
+   "id": "f09",
+   "name": "Derive state",
+   "reqs": [
+    "F4.c",
+    "F4.d",
+    "F4.f",
+    "F7.b"
+   ],
+   "in": [
+    "repo",
+    "session-event",
+    "handover",
+    "suspects"
+   ],
+   "out": [
+    "state"
+   ]
+  },
+  {
+   "id": "f10",
+   "name": "Record work",
+   "reqs": [
+    "F4.b",
+    "F8.d",
+    "F8.e",
+    "IF6"
+   ],
+   "in": [
+    "session-event",
+    "change",
+    "repo"
+   ],
+   "out": [
+    "repo",
+    "handover",
+    "pushed"
+   ]
+  },
+  {
+   "id": "f11",
+   "name": "Recover work",
+   "reqs": [
+    "F4.e",
+    "Q19"
+   ],
+   "in": [
+    "state",
+    "repo",
+    "yes"
+   ],
+   "out": [
+    "broken",
+    "repo"
+   ]
+  },
+  {
+   "id": "f12",
+   "name": "Propose next action",
+   "reqs": [
+    "F7"
+   ],
+   "in": [
+    "ask-next",
+    "state",
+    "plan",
+    "settings"
+   ],
+   "out": [
+    "next"
+   ]
+  },
+  {
+   "id": "f13",
+   "name": "Resolve step",
+   "reqs": [
+    "F8.a",
+    "F8.b",
+    "F43",
+    "F44.b"
+   ],
+   "in": [
+    "repo",
+    "installation",
+    "settings",
+    "state",
+    "house-rules"
+   ],
+   "out": [
+    "step-ctx"
+   ]
+  },
+  {
+   "id": "f14",
+   "name": "Change settings",
+   "reqs": [
+    "F11.a",
+    "F11.c",
+    "F11.d",
+    "F11.g"
+   ],
+   "in": [
+    "settings-cmd",
+    "verdict"
+   ],
+   "out": [
+    "repo",
+    "op-log"
+   ]
+  },
+  {
+   "id": "f15",
+   "name": "Resolve settings",
+   "reqs": [
+    "F11.b",
+    "F11.e",
+    "F11.f",
+    "F11.h"
+   ],
+   "in": [
+    "repo",
+    "installation",
+    "session-event"
+   ],
+   "out": [
+    "settings",
+    "settings-shown"
+   ]
+  },
+  {
+   "id": "f16",
+   "name": "Explain",
+   "reqs": [
+    "F8.g"
+   ],
+   "in": [
+    "question",
+    "installation",
+    "settings",
+    "repo"
+   ],
+   "out": [
+    "explanation"
+   ]
+  },
+  {
+   "id": "f17",
+   "name": "Check items",
+   "reqs": [
+    "F8.f",
+    "F44.a",
+    "F44.c",
+    "F44.d",
+    "F44.e",
+    "F31.e",
+    "F63.e"
+   ],
+   "in": [
+    "change",
+    "repo",
+    "installation"
+   ],
+   "out": [
+    "findings"
+   ]
+  },
+  {
+   "id": "f18",
+   "name": "Resolve named values",
+   "reqs": [
+    "F63"
+   ],
+   "in": [
+    "repo",
+    "value-def"
+   ],
+   "out": [
+    "value-view",
+    "suspects",
+    "repo"
+   ]
+  },
+  {
+   "id": "f19",
+   "name": "Report findings",
+   "reqs": [
+    "F10.a",
+    "F10.c",
+    "Q5",
+    "Q14"
+   ],
+   "in": [
+    "findings",
+    "settings",
+    "selftest-finding"
+   ],
+   "out": [
+    "findings-out",
+    "op-log"
+   ]
+  },
+  {
+   "id": "f20",
+   "name": "Check machinery",
+   "reqs": [
+    "F10.b"
+   ],
+   "in": [
+    "installation",
+    "repo",
+    "session-event"
+   ],
+   "out": [
+    "findings"
+   ]
+  },
+  {
+   "id": "f21",
+   "name": "Guard actions",
+   "reqs": [
+    "F8.b",
+    "F26.a",
+    "F26.d",
+    "F51",
+    "F64",
+    "Q3"
+   ],
+   "in": [
+    "action",
+    "findings",
+    "settings",
+    "override",
+    "mode",
+    "house-rules"
+   ],
+   "out": [
+    "verdict",
+    "op-log"
+   ]
+  },
+  {
+   "id": "f22",
+   "name": "Trace items",
+   "reqs": [
+    "F31"
+   ],
+   "in": [
+    "repo"
+   ],
+   "out": [
+    "trace",
+    "findings"
+   ]
+  },
+  {
+   "id": "f23",
+   "name": "Select and run tests",
+   "reqs": [
+    "F26.b",
+    "F26.c",
+    "F29"
+   ],
+   "in": [
+    "test-ask",
+    "change",
+    "trace",
+    "settings"
+   ],
+   "out": [
+    "test-results",
+    "findings"
+   ]
+  },
+  {
+   "id": "f24",
+   "name": "Check prose",
+   "reqs": [
+    "F32"
+   ],
+   "in": [
+    "prose",
+    "settings"
+   ],
+   "out": [
+    "findings"
+   ]
+  },
+  {
+   "id": "f25",
+   "name": "Correct tool input",
+   "reqs": [
+    "F33"
+   ],
+   "in": [
+    "raw-input"
+   ],
+   "out": [
+    "correction"
+   ]
+  },
+  {
+   "id": "f26",
+   "name": "Enter late idea",
+   "reqs": [
+    "F37"
+   ],
+   "in": [
+    "idea",
+    "trace",
+    "repo"
+   ],
+   "out": [
+    "suspects",
+    "repo"
+   ]
+  },
+  {
+   "id": "f27",
+   "name": "Backlog items",
+   "reqs": [
+    "F53"
+   ],
+   "in": [
+    "backlog-mark",
+    "verdict",
+    "trace"
+   ],
+   "out": [
+    "trace",
+    "repo"
+   ]
+  },
+  {
+   "id": "f28",
+   "name": "Keep notes",
+   "reqs": [
+    "F54.a",
+    "F54.b"
+   ],
+   "in": [
+    "note",
+    "session-event"
+   ],
+   "out": [
+    "notes"
+   ]
+  },
+  {
+   "id": "f29",
+   "name": "Write field report",
+   "reqs": [
+    "F54.c",
+    "F54.d"
+   ],
+   "in": [
+    "notes",
+    "session-event"
+   ],
+   "out": [
+    "field-report"
+   ]
+  },
+  {
+   "id": "f30",
+   "name": "Run retro",
+   "reqs": [
+    "F22"
+   ],
+   "in": [
+    "retro-ask",
+    "op-log",
+    "notes",
+    "field-report",
+    "repo"
+   ],
+   "out": [
+    "retro-report",
+    "proposals",
+    "bench-ask"
+   ]
+  },
+  {
+   "id": "f31",
+   "name": "Build accepted tool",
+   "reqs": [
+    "F22.e",
+    "C5"
+   ],
+   "in": [
+    "yes",
+    "proposals"
+   ],
+   "out": [
+    "installation"
+   ]
+  },
+  {
+   "id": "f32",
+   "name": "Benchmark version",
+   "reqs": [
+    "F55",
+    "IF7",
+    "Q1"
+   ],
+   "in": [
+    "bench-run",
+    "yes",
+    "installation",
+    "bench-history"
+   ],
+   "out": [
+    "bench-history",
+    "bench-ask"
+   ]
+  },
+  {
+   "id": "f33",
+   "name": "Queue work items",
+   "reqs": [
+    "F56.a"
+   ],
+   "in": [
+    "plan",
+    "state",
+    "test-results"
+   ],
+   "out": [
+    "queue"
+   ]
+  },
+  {
+   "id": "f34",
+   "name": "Take bless",
+   "reqs": [
+    "F56.b",
+    "F56.c",
+    "F56.d",
+    "F56.e"
+   ],
+   "in": [
+    "bless",
+    "output",
+    "verdict"
+   ],
+   "out": [
+    "frozen-input",
+    "repo"
+   ]
+  },
+  {
+   "id": "f35",
+   "name": "Cut work packages",
+   "reqs": [
+    "F57.a",
+    "F57.b",
+    "F58.a",
+    "F58.b"
+   ],
+   "in": [
+    "architecture",
+    "repo"
+   ],
+   "out": [
+    "plan"
+   ]
+  },
+  {
+   "id": "f36",
+   "name": "Dispatch packages",
+   "reqs": [
+    "F57.c",
+    "F57.d",
+    "F57.g",
+    "F58.c",
+    "C1"
+   ],
+   "in": [
+    "plan",
+    "queue",
+    "settings"
+   ],
+   "out": [
+    "assignment"
+   ]
+  },
+  {
+   "id": "f37",
+   "name": "Land packages",
+   "reqs": [
+    "F56.c",
+    "F56.f",
+    "F57.e",
+    "F57.f"
+   ],
+   "in": [
+    "package-branch",
+    "frozen-input",
+    "test-results",
+    "verdict"
+   ],
+   "out": [
+    "landed",
+    "output",
+    "repo"
+   ]
+  },
+  {
+   "id": "f38",
+   "name": "Release",
+   "reqs": [
+    "F15"
+   ],
+   "in": [
+    "release-ask",
+    "landed",
+    "test-results",
+    "findings"
+   ],
+   "out": [
+    "release"
+   ]
+  },
+  {
+   "id": "f39",
+   "name": "Export for review",
+   "reqs": [
+    "F59.a",
+    "IF5.a"
+   ],
+   "in": [
+    "repo"
+   ],
+   "out": [
+    "review-out"
+   ]
+  },
+  {
+   "id": "f40",
+   "name": "Bring back comments",
+   "reqs": [
+    "F59.c",
+    "F59.d"
+   ],
+   "in": [
+    "review-file",
+    "repo"
+   ],
+   "out": [
+    "comments",
+    "repo"
+   ]
+  },
+  {
+   "id": "f41",
+   "name": "Render pages",
+   "reqs": [
+    "IF4.c",
+    "IF5.b",
+    "F44.c"
+   ],
+   "in": [
+    "repo",
+    "installation"
+   ],
+   "out": [
+    "pages",
+    "form-out"
+   ]
+  },
+  {
+   "id": "f42",
+   "name": "Read form answers",
+   "reqs": [
+    "IF5.b",
+    "F44.d"
+   ],
+   "in": [
+    "form-back",
+    "repo"
+   ],
+   "out": [
+    "repo",
+    "findings"
+   ]
+  },
+  {
+   "id": "f43",
+   "name": "Route call audio",
+   "reqs": [
+    "F60.a",
+    "F60.b",
+    "F60.c",
+    "F60.d",
+    "IF8"
+   ],
+   "in": [
+    "audio"
+   ],
+   "out": [
+    "call-device"
+   ]
+  },
+  {
+   "id": "f44",
+   "name": "Map call to items",
+   "reqs": [
+    "F60.f"
+   ],
+   "in": [
+    "call-text",
+    "repo"
+   ],
+   "out": [
+    "call-proposals"
+   ]
+  },
+  {
+   "id": "f45",
+   "name": "Review gate",
+   "reqs": [
+    "F61"
+   ],
+   "in": [
+    "chapter-export",
+    "gate-verdict"
+   ],
+   "out": [
+    "gate-report",
+    "repo"
+   ]
+  },
+  {
+   "id": "f46",
+   "name": "Export chapter",
+   "reqs": [
+    "F61.b"
+   ],
+   "in": [
+    "repo"
+   ],
+   "out": [
+    "chapter-export"
+   ]
+  },
+  {
+   "id": "f47",
+   "name": "Build side tool",
+   "reqs": [
+    "F62"
+   ],
+   "in": [
+    "tool-call",
+    "installation",
+    "os-facts"
+   ],
+   "out": [
+    "tool-binary"
+   ]
+  },
+  {
+   "id": "f48",
+   "name": "Serve command line",
+   "reqs": [
+    "IF4.b",
+    "Q20"
+   ],
+   "in": [
+    "cli",
+    "installation"
+   ],
+   "out": [
+    "action",
+    "ask-next",
+    "question",
+    "settings-cmd"
+   ]
+  }
+ ]
+}
