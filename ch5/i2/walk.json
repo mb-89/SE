@@ -126,5 +126,9 @@
  "8g": {
   "pick": "8.45 Contract layer on the cache",
   "note": "Accepted, with 8f: the contract layer stops the ripple where a tested contract holds."
+ },
+ "3a": {
+  "pick": "R3.22 Generated from SE's registry",
+  "note": "SE generates its own plugin for now. Tripwire: APM becomes the standard packager; then scrutinize it again and latch onto it."
  }
 }

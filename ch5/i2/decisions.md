@@ -3,13 +3,13 @@
 Engine = best weighted marks against what exists today (old SE's option); a tie keeps what exists.
 Decision = the person's call in the walk; open = still to discuss. Facet marks with reasons: `facets/`.
 
-Decided 32 of 47; open 15.
+Decided 33 of 47; open 14.
 
 ## Agent runtime (D2, C3, C4, C7, C13)
 
 | Facet | Engine pick (pts) | Runner-up (pts) | Decision |
 |---|---|---|---|
-| 3a Package | R3.22 Generated from SE's registry (5) | R3.2 Harness plugin (0) | **open** |
+| 3a Package | R3.22 Generated from SE's registry (5) | R3.2 Harness plugin (0) | R3.22 Generated from SE's registry: SE generates its own plugin for now. Tripwire: APM becomes the standard packager; then scrutinize it again and latch onto it. |
 | 3b Hook to SE | R3.11 Thin hub client (7) | R3.10 HTTP hook to SE (1) | R3.11 Thin hub client: Accepted. |
 | 3c Who drives | R3.13 SE drives the agent (ACP) (10) | R3.14 SE drives the SDK (7) | R3.13 SE drives the agent (ACP): Accepted after spike 1; SE sets the session mode; R19 terms risk. |
 | 3d Tool reach | R3.16 MCP gateway (4) | R3.9 Cage: SE tools only (3) | **open** |
