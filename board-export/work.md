@@ -1,5 +1,96 @@
 Note: a text export of a board. Each output card sits beside its step and is joined to it by a dotted line on the board; the export loses those lines.
 
+# Chapter 4 · Candidates: the steps to the fourth gate
+
+Steps after quack v3's gate M4 "candidates" (`rigor_matrix/rows/M4_*`), with merges.
+- 4.1 Function structure: functions as transformations of typed flows, each serving an F requirement or enabling another function. The function DSM follows from the flows; its clusters are the rows of 4.4.
+- 4.2 Decision criteria: the value propositions, filled up to 11 with rated requirement groups, ordered by pairwise comparison and weighted before any candidate exists.
+- 4.3 Option search: the heavy research step. For each function cluster, the finders search for options: prior art and benchmarks, TRIZ, analogy, trimming (not doing it at all), heuristics, SCAMPER, probes. Each finder runs or is skipped with a named reason.
+- 4.4 Morphological box: one row per function cluster, its options in the cells. It marks which options do not fit together. Each candidate is a consistent line through the box, chosen with judgment, with one card: how it works, its seams, what it leans on.
+- Gate 4 approves the candidate set, never a winner. The Pugh matrix (5.1) evaluates it.
+
+**Goals**
+- Real alternatives: outside frameworks, and the option of not building a part, sit in the box beside our own designs.
+- No favourite built in: no function names a technology, and the criteria and weights stand before the first candidate.
+- Each candidate is judged on what the value propositions need, through the requirements.
+- Lean: options and candidates only at the grade of detail that shows feasibility.
+
+**4.2 Decision criteria**
+Seed: the 7 value propositions. Fill: 4 requirement groups rated by importance and difficulty from the RAID register. Order by pairwise comparison; weights fixed before the first candidate. Comparison and ratings: `ch4/i2/criteria-pairwise.md`.
+
+**Weight 3**
+1. Efficiency: Q1, Q2, F55
+2. Guidance: F7, F8, F13
+3. Two fronts: F56, F57, F58, Q18, Q19.a
+4. Guardrails: F10, F26, F51, F15.c
+
+**Weight 2**
+5. Tools: F8.b, F22.d, F22.e, F33, C5, F62
+6. Lean output: F31, F32, F37.d
+7. Project state and recovery: F4, Q19, C13
+8. Stays in bounds: Q3, F13, F51
+
+**Weight 1**
+9. Modularity: Q17, F11.h
+10. Version moves: F1.e, Q6
+11. Without an agent: Q20, IF4.b, IF5, F59
+
+Left out, each mostly held by a criterion above: harness reach, install on both systems, colleagues' review, test cost.
+No requirement is scored alone: 5.6 checks the winner against every requirement.
+
+Kickoff
+
+4.1 Function structure
+
+4.2 Decision criteria
+
+**4.1 Function structure**
+Every function talks only to the hub (CR-15). Only doors touch the outside.
+- **H0 Hub:** carries and logs the messages.
+- **Doors:** D1 Talk to the person, D2 Bind the agent, D3 Keep the repository, D4 Manage the installation, D5 Exchange with colleagues, D6 Run the benchmark.
+- **Core:** C1 Derive state, C2 Propose next, C3 Resolve step, C4 Keep settings, C5 Explain, C6 Check work, C7 Guard actions, C8 Trace, C9 Select and run tests, C10 Bless and land, C11 Dispatch packages, C12 Release, C13 Learn, C14 Render.
+- **Off the hub:** S1 Route call audio (side tool, F60).
+- **Message types (15):** request, answer, session, action, verdict, finding, item, state, settings, step, trace, result, package, page, log. Most coupling sits on finding and settings.
+- **Checks:** every F requirement in force has a function; every message type has a producer and a reader.
+
+**Clusters, the rows of 4.4:**
+1. Hub (H0)
+2. Person and pages (D1, D5, C14)
+3. Agent binding (D2)
+4. Record and state (D3, C1)
+5. Installation (D4)
+6. Process engine (C2, C3, C5)
+7. Settings and guards (C4, C7)
+8. Checks, trace and tests (C6, C8, C9)
+9. Landing and flow (C10, C11, C12)
+10. Learning (C13, D6)
+Fixed block: S1.
+
+Model, diagram and the cuts from the first pass: `ch4/i2/v2/`.
+
+4.3 Option search
+
+4.4 Morphological box
+
+4.5 Gate preparation
+
+**Passes when**
+- every step above has its outputs
+- each function serves a requirement or enables another function, each F requirement has a function, and no function names a technology
+- each flow is typed, has a producer and a consumer, and joins matching types
+- each criterion traces to a value proposition or a requirement group, with its weight fixed before the candidates
+- each cluster has options from prior art, and trimming was tried
+- each excluded pair in the box has a reason, and each candidate is a consistent line through it
+- the set has two or more candidates, or says why not
+
+Gate 4: open
+
+**4.3 Option search and 4.4 Morphological box**
+Each open row searched in its own session; all seven finders ran (prior art, TRIZ, analogy, trimming, heuristics, SCAMPER, probes). Options found (pruned): row 2: 34 (13) · row 3: 25 (9) · row 4: 40 (10) · row 6: 36 (9) · row 7: 41 (10) · row 8: 41 (8) · row 9: 36 (8) · row 10: 44 (8). 25 probes run, 1 skipped (needs a person at a terminal). Rows 1, 5 and the call listener are fixed blocks.
+Box: 47 sub-problems, 170 alternatives, 8 excluded pairs. Candidates: **A** old SE on the hub (baseline) · **B** files first · **C** hub-centred, live · **D** SE drives the agent · **E** borrowed tools.
+Coverage, box and candidate cards: `ch4/i2/step-4.3-4.4.md`, `ch4/i2/box/box.png`, `ch4/i2/rows/`.
+
+
 # Chapter 1 · Vision and value propositions: the steps to the first gate
 
 Blue boxes are the steps, top to bottom; steps side by side run in parallel. White boxes beside a step are its work outputs; pink ones are the value propositions. Steps follow quack v2's state machine (`quackitect@origin/v2:product/spec/ledger/se/machine-systematic.canvas`, "M1 Frame"), reordered. Prior art details: branch `concept-research` of SE, `prior-art-ch1.md`.
@@ -142,6 +233,51 @@ For us, building with coding agents and wanting engineering-grade results: SE is
 Gate 1: passed
 
 
+# Chapter 5 · Architecture: the steps to the fifth gate
+
+Steps after quack v3's gate M5 "architecture" (`rigor_matrix/rows/M5_*`), with merges and two moves. Accepted by the person, 7 Dec. An outlined step is optional.
+- 5.1 Pugh matrix: compare the candidate set. The datum is what exists today. A fresh agent scores, without the composer's reasoning. A criterion on which no candidate differs is noted. Feasibility is no criterion: an infeasible candidate is vetoed. The matrix proposes a winner and shows how few changes flip it.
+- 5.2 Spikes (optional): an experiment for each guessed mark that can flip the winner, and for each feasibility doubt of a candidate that can win; then back to the matrix. Skipped when the choice holds and nothing that can win is in doubt.
+- 5.3 Selection: one look back at the morphological box (4.4), with all we learned since. Can an option from another candidate make the winner better? One check, not a loop; then the winner is declared, here and not before.
+- 5.4 Decision records: one per architectural decision, in the RAID register, with its rejected options and the requirement that forced it.
+- 5.5 Element structure: the winner becomes elements. A tool seeds one element per option of the winner and proposes clusters; the agent merges or splits, each move with its driver. The allocation (functions to elements), the element DSM and the interfaces follow.
+- 5.6 Allocation and fit: every requirement reaches the structure, through its functions or named on the element or interface that answers it. A number budget is split over the elements on its path. A fresh agent walks the quality scenarios: addressed, at risk (a RAID risk) or unaddressed (a RAID issue). A failure sends the work back to 5.5, 5.1 or 4.4.
+
+Kickoff
+
+**Goals** (draft)
+- A choice anyone can check: change a weight or a mark and see whether the winner holds.
+- Better than today, or keep today: the datum is what exists now.
+- Close calls rest on evidence, not on guesses.
+- Every requirement has a home in the structure, and each decision is recorded once.
+
+5.1 Pugh matrix
+
+5.2 Spikes (optional)
+
+5.3 Selection
+
+5.4 Decision records
+
+5.5 Element structure
+
+5.6 Allocation and fit
+
+5.7 Gate preparation
+
+**Passes when** (draft)
+- every step above has its outputs
+- each guessed mark that can flip the winner, and each feasibility doubt of a candidate that can win, was spiked, or the skip has a reason
+- the matrix computes the winner against what exists today
+- the graft check was done in the box, each graft with its result
+- each architectural decision has a record with its rejected options and its requirement
+- each function sits on an element, each flow between elements has an interface, and each split or merge names its driver; each element has a case (its value proposition, the requirements only it carries, what breaks without it)
+- every requirement reaches the structure, none left; each number budget adds up
+- each quality scenario has a verdict from a fresh agent; each one at risk is a RAID risk, each one unaddressed a RAID issue
+
+Gate 5: passed
+
+
 # Chapter 2 · Function and usage: the steps to the second gate
 
 Steps from quack v3's gate M2 "inputs" (`rigor_matrix/rows/M2_*`), with a kickoff. Stakeholders are part of the context.
@@ -220,7 +356,7 @@ Gate 2: passed
 | F58 | Streams. SE shall run the work packages of chapter 8 in parallel streams:<br>a. Plan: chapter 7 groups the packages into streams with sync points. Streams exist only inside chapter 8 and never cross a gate or an iteration.<br>b. Estimate: SE shows each stream's estimate, against a deadline the person names, if any.<br>c. Sync: at a sync point, each stream waits until every stream named there reaches it. | Functional, 5a | a. Test: a stream that crosses a gate is refused<br>b. Test: estimates show, with and without a deadline<br>c. Test: a fast stream waits at the sync point | Independent work runs at the same time; the person sees early whether it fits | UC16 | Streams only in chapter 8, estimates against a deadline, the sync rule |
 | F59 | Share for review. SE shall let a person get comments from colleagues who do not use SE:<br>a. Export: SE exports a document as one self-contained HTML file that opens offline in a browser.<br>b. Comment: a colleague adds comments in that file with only a browser, saves the file with the comments in it, and sends it back.<br>c. Bring back: SE reads the returned copies, several at once, and puts each comment at its place in the source as a review comment, not as an edit.<br>d. Lost place: SE lists a comment whose place no longer exists, with the nearest place. | Functional, 5a | a. Test: the file opens with the network off<br>b. Demonstration in a common browser<br>c. Test: two copies, each comment at its place<br>d. Test: a comment on a deleted paragraph is listed with the nearest place | Reviewers need no SE, and no comment is lost | UC17 | One offline HTML file, comments never edits, several copies at once, the lost-place rule |
 | F60 | Call listener (side tool, Windows). SE shall let the agent follow a call as text:<br>a. Call microphone: on the person's start, the tool offers one recording device that carries both sides of the call, the person's microphone and the call's playback. Any dictation app can select it; the dictation app makes the text.<br>b. No admin: it runs as a standard user, with no driver to install. Where the machine has no such route, it names the others (a signed virtual cable that IT installs, or a loop cable).<br>c. Untouched: the call app and other apps keep their devices. The tool restores every default and level it changes, also after a crash.<br>d. Tee only: the tool only routes audio from one device to another. It stores nothing and sends nothing off the machine; what the receiving app does is outside the tool. The tool reminds the person to tell the others on the call.<br>e. Control: start, stop and a setup check from the editor.<br>f. Work in: the agent maps what was said to the open comments and items, and proposes answers for the person to confirm. | Functional, 5a | a. Demonstration in a test call: both sides arrive in dictation<br>b. Test: the check runs without admin rights and names the routes<br>c. Test: the defaults and levels are back after a stop and after a killed process<br>d. Inspection: no file is written<br>e. Demonstration<br>f. Test on a recorded transcript | Unclear feedback is settled in a call, and the answers reach the work | UC17 | No admin rights, defaults restored after a crash, a tee only, control from the editor |
-| F61 | Gates. SE's shipped process shall end each chapter with a gate:<br>a. Preparation: gate preparation is the last step that changes the work.<br>b. Fresh reviewer: a reviewer with a fresh context gets only the exported chapter and the method.<br>c. Rounds: the review runs the rounds of the method and changes nothing; it only writes its report.<br>d. Verdict: the verdict is a reserved act (F64).<br>e. Review notes: the review writes notes about later chapters; their review reads them, and their gate preparation lists each with its state.<br>f. Delta: a late change gets a delta review at each gate it crosses (F37).<br>g. Notes: before a gate opens, every open note has one disposition: applied, dropped, backlogged, or open point for a later chapter; only open points enter the gate, and they do not block it.<br>h. Pruning: gate preparation asks of every item in the gated work "what do we lose without it?" and folds or removes each item without an answer (Methods: Rules pull their weight). | Functional, 5a | Test per facet on a sample chapter; g: the gate refuses to open while a note has no disposition | Each chapter is checked by someone who did not write it, and nothing found is lost | UC4, UC11, UC16 | A fresh reviewer, review rounds, a disposition for every note, the pruning question |
+| F61 | Gates. SE's shipped process shall end each chapter with a gate:<br>a. Preparation: gate preparation is the last step that changes the work.<br>b. Fresh reviewer: a reviewer with a fresh context gets only the exported chapter and the method.<br>c. Rounds: the review runs the rounds of the method and changes nothing; it only writes its report.<br>d. Verdict: the verdict is a reserved act (F64).<br>e. Review notes: the review writes notes about later chapters; their review reads them, and their gate preparation lists each with its state.<br>f. Delta: a late change gets a delta review at each gate it crosses (F37).<br>g. Notes: before a gate opens, every open note has one disposition: applied, dropped, backlogged, or open point for a later chapter; only open points enter the gate, and they do not block it.<br>h. Pruning: gate preparation asks of every item in the gated work "what do we lose without it?" and folds or removes each item without an answer (Methods: Rules pull their weight).<br>i. Process followed: the review checks that every step of the chapter produced every output its step model names, and that each finder, check or round a step requires ran or names its skip reason. A missing or partial output fails the gate; it is never a pass with open points. | Functional, 5a | Test per facet on a sample chapter; g: the gate refuses to open while a note has no disposition; i: a sample chapter with one step output missing fails | Each chapter is checked by someone who did not write it, and nothing found is lost | UC4, UC11, UC16 | A fresh reviewer, review rounds, a disposition for every note, the pruning question, a fail when the process was not followed |
 | F62 | Side tools. SE shall ship small side tools beside its process:<br>a. Callable: SE and each side tool are callable from any folder once SE is installed, as `se` and `se tool <name>`.<br>b. Standalone: a side tool runs without an SE session, without the SE agent, and with any agent or none.<br>c. Source only: the repository holds each tool's source and no binary. A tool is built on its first call.<br>d. Systems: each tool declares the operating systems it runs on. Elsewhere, `se tool <name>` says so and why (Q5). | Functional, 4 and 5a | a. Test: both commands run from a folder outside any project<br>b. Test: a tool runs with no session and no agent<br>c. Test: the first call builds the tool, the second does not<br>d. Test with a faked operating system | Small helpers are at hand everywhere, also outside SE's process | UC17, UC1 | Callable from any folder, runs without SE, source only, its systems declared |
 | F63 | Named values. SE shall let a person define a value once and use it by name:<br>a. Define: any item may name a value: a number, a text or a date, with its unit where it has one.<br>b. Use: a document or a field uses the value through a link to its name; the reader sees the current value with the link.<br>c. Change: when a value changes, every use shows the new value, and each item that uses it is out of date (F7).<br>d. Guess: a value may be marked as a guess; every use shows the mark.<br>e. Broken: a link to a missing name is a missing-reference error. | Functional, 5a | a, b. Test: a named value shows in two documents<br>c. Test: a change reaches both uses, and both items are out of date<br>d. Test: a guess shows its mark at each use<br>e. Test: a link to a deleted name gets an error finding | A value changes in one place, and nothing is moved by hand | UC4 | Define, use by link, change everywhere, guess marks, broken links as errors |
 | F64 | Autonomy. SE shall let only an actor at the top rung of autonomy do a reserved act:<br>a. Reserved acts: changing a setting (F11), overriding a guard (F51), backlogging (F53), blessing (F56) and the gate verdict (F61).<br>b. Top rung: a person is at the top rung; no agent is.<br>c. Refusal: SE refuses a reserved act from any other actor and tells the person (Q5).<br>d. Backlogged: lower rungs for agents (a worker lowest, an integrator or dispatcher in the middle) and an agent raised to the top rung. Reason: the autonomy scale is not built in this iteration. | Functional, 5a and 5b | a, c. Test per act: an agent's act is refused and the person told; the person's act applies<br>b. Inspection of the defaults | One rule for who decides; agents can earn more later | UC4, UC5, UC14, UC16 | One list of reserved acts and who may do them |
@@ -304,7 +440,7 @@ A mark means that the use case or quality applies in that phase. Settled: phases
 | Q8 | SE shall send project content only to the person's agent and to the project's own repository. | Security: confidentiality, 4 and 5a | Inspection | Your work stays yours | UC2 | Where project content may go |
 | Q9 | SE shall keep lowered rules and decisions visible:<br>a. Release: When SE tags a release, SE shall use only the project settings and the defaults, not chat settings, and list in the release every project setting that differs from its default.<br>b. Who and when: SE shall record who gave each blessing, gate verdict and override, and when. | Security: accountability and non-repudiation, 5a and 5b | a: switch off a rule for the project; in a chat switch off a second and push a violation of it to the dev branch; release: the record lists the first, and the release refuses the tag for the violation of the second<br>b: inspection of the record after a blessing, a verdict and an override by two persons | Switched-off rules and lowered levels stay visible | UC5, UC7, UC15 | Changed settings listed in the release; who blessed, decided or overrode, and when |
 | Q10 | SE shall let a person remove a guardrail without changing any other guardrail or tool. | Maintainability: modifiability, 1 and 6 | Inspection, then a trial removal | Bad rules can go again | R2 | A guardrail removable alone |
-| Q11 | SE shall be testable in parts:<br>a. Speed: on the reference machine, SE's full test suite should finish within 2 minutes*.<br>b. Test points: each component shall be testable alone, against its contract (Q17).<br>c. Contracts as tests: a component's contract shall become tests for the components that use it.<br>d. Boundaries: only boundary modules reach the outside world (files, Git, other programs, the network, the clock and models); each has a contract.<br>e. Stand-ins: each boundary has a stand-in held to the real one by the same contract suite, so every other test runs without the outside world.<br>f. Check: SE reports as an error each use of the outside world outside its boundary module. | Maintainability: testability, 1 | a: suite-only test, timed<br>b: run each component's tests with every other component removed<br>c: inspection: each contract has tests on the side of each user<br>d. Inspection of the module list<br>e. Test: with the network and Git cut off, every test outside the boundary suites passes; a stand-in whose suite has not passed against the real module since either changed is an error<br>f. Test: a file outside the Git boundary that runs git directly gets an error finding | Tests must not eat the work, and every part can be tested on its own | R1, Modularity | A 2* minute suite, components tested alone, boundaries with stand-ins |
+| Q11 | SE shall be testable in parts:<br>a. Speed: on the reference machine, SE's full test suite should finish within 2 minutes*.<br>b. Test points: each component shall be testable alone, against its contract (Q17).<br>c. Expectations as tests: each component states what it expects from the other components. SE collects, for each component, every expectation the others state of it, and makes them that component's contract tests. The component that states an expectation tests against a stand-in of the other side.<br>d. Boundaries: only boundary modules reach the outside world (files, Git, other programs, the network, the clock and models); each has a contract.<br>e. Stand-ins: each boundary has a stand-in held to the real one by the same contract suite, so every other test runs without the outside world.<br>f. Check: SE reports as an error each use of the outside world outside its boundary module. | Maintainability: testability, 1 | a: suite-only test, timed<br>b: run each component's tests with every other component removed<br>c: test: an expectation stated by one component appears among the contract tests of the component it names; one that no component meets is an error<br>d. Inspection of the module list<br>e. Test: with the network and Git cut off, every test outside the boundary suites passes; a stand-in whose suite has not passed against the real module since either changed is an error<br>f. Test: a file outside the Git boundary that runs git directly gets an error finding | Tests must not eat the work, and every part can be tested on its own | R1, Modularity | A 2* minute suite, components tested alone, the users' expectations as each component's tests, boundaries with stand-ins |
 | Q12 | SE shall install on Windows 11 and on the current Ubuntu LTS*. | Flexibility: adaptability and installability, 4 | Demonstration on the current Ubuntu LTS; on Windows 11 through F1.d | Both systems you use | UC1 | The two supported systems |
 | Q13 | SE shall be able to support another harness without a change to its guidance. | Flexibility: adaptability, 6 | Analysis | Harnesses come and go | DEP1 | Another harness without a change to the guidance |
 | Q14 | SE shall log every operation and every finding with a timestamp on the same clock as the agent's transcript. | Maintainability: analysability, 1 and 5a | Inspection of a log | You see where the time goes, with the findings in the same timeline | R1, UC9 | One clock for the log and the transcript |
@@ -313,6 +449,7 @@ A mark means that the use case or quality applies in that phase. Settled: phases
 | Q19 | SE shall lose no blessed work:<br>a. Fault tolerance: If a session or a worker crashes, then the next session shall resume from the last checkpoint.<br>b. Recoverability: SE shall make every change it makes undoable (F4.e); where undo is not possible, SE shall name the fallback before it acts. | Reliability: fault tolerance and recoverability, 5a | a: test: stop a worker in the middle of a package, then start a new session<br>b: test per kind of change: undo works, or the fallback was named first | A crash or a wrong step costs minutes, not work | UC2, UC14, UC15 | Resume from the last checkpoint; undo, or a fallback named first |
 | Q17 | SE shall consist of components that a person can add, remove or reorder without a change to any other component:<br>a. Setup: the RUNME script's setup command installs, removes, lists, repairs and upgrades components (C14); SE itself installs nothing, and a remedy that needs an install names the setup command.<br>b. Clean: with every component removed, only the RUNME script and the folders in use remain.<br>c. Missing: when a removed component is missing for another, SE names both. | Maintainability: modularity, 5a | a. Test: add, remove and reorder a sample component through the setup command; no file of another component changes<br>b. Test: with every component removed, only the RUNME script and the folders in use remain<br>c. Test: remove a component that another needs | You choose, order and add the components you need | Modularity, DEC16 | Components set up through the RUNME script; a clean removal |
 | Q20 | SE shall be operable through the person's agent and through its command line; SE has no graphical interface of its own other than the HTML pages of IF4. | Interaction: operability, 5a | Test: run each operation once through the agent and once through the command line | You work where you already are | UC2 | Every operation through the agent and the command line; no own interface beyond the pages |
+| Q21 | SE shall work in memory first:<br>a. Warm index: SE holds every managed folder in memory and keeps it in step with the disk by a watcher and a hash reconcile.<br>b. Reads: SE serves every read of project files, every search and every state query from the index; it touches the disk only to write and to reconcile.<br>c. Derived results: SE keeps a derived result, such as the state, in memory and recomputes it only when an input changed. | Performance: time behaviour and resource utilization, 5a | a: test: a file changed on disk reaches the index within 1 second*<br>b: test: with the index warm, a state query and a search make no file read (counted by the file boundary's stand-in)<br>c: test: two state queries with no change between them compute once | The disk is the slowest part SE touches often; memory makes the frequent questions instant | UC2, UC3, Efficiency | A warm index, reads from memory, results recomputed only on change |
 
 A2, A4, A5, DEP3, DEP4, I2, R3, R4, DEC11 to DEC16 and D1 in the RAID register.
 
@@ -333,88 +470,46 @@ Gate 3: passed
 Numbers marked * are guesses (I2 in the RAID register). Times hold on the reference machine, the cloud box, where the reference task takes about 2 s*; on another machine they scale with the reference task. See "Timing budgets" on the Methods page.
 
 
-# Chapter 4 · Candidates: the steps to the fourth gate
+# Chapter 8 · Implementation: the steps to the eighth gate
 
-Steps after quack v3's gate M4 "candidates" (`rigor_matrix/rows/M4_*`), with merges. Accepted by the person, 7 Dec.
-- 4.1 Function structure: functions as transformations of typed flows, each serving an F requirement or enabling another function. The function DSM follows from the flows; its clusters are the rows of 4.4.
-- 4.2 Decision criteria: the value propositions, filled up to 11 with rated requirement groups, ordered by pairwise comparison and weighted before any candidate exists.
-- 4.3 Option search: the heavy research step. For each function cluster, the finders search for options: prior art and benchmarks, TRIZ, analogy, trimming (not doing it at all), heuristics, SCAMPER, probes. Each finder runs or is skipped with a named reason.
-- 4.4 Morphological box: one row per function cluster, its options in the cells. It marks which options do not fit together. Each candidate is a consistent line through the box, chosen with judgment, with one card: how it works, its seams, what it leans on.
-- Gate 4 approves the candidate set, never a winner. The Pugh matrix (5.1) evaluates it.
+Steps after the implementation and integration processes of ISO/IEC/IEEE 15288 (6.4.7, 6.4.8), the "not rocket science" rule, and Anthropic's harnesses for long-running agents (2025, 2026). Sources: `ch8/sources.md`. Draft, 8 Dec. The build makes the tests of chapter 7 pass, wave by wave, in the order of 7.3. There is no separate plan: the waves, the designs and the tests are the plan. It can run without the person for hours: the tests and the tools decide what is done, not the agent.
+- 8.1 Build an item: a worker takes the next item of the wave (its tests, its design, the contracts it uses, the paths it may write), makes its tests pass in its own worktree, then improves the code with the tests green. It changes no test, contract or design.
+- 8.2 Land an item: a tool merges the default branch first, checks the merged tree, runs the affected tests, and moves the default branch only when all pass.
+- 8.3 Close a wave: the wave's integration test (its cases through the real `se` program and the real I/O modules) and one review by an agent that did not build the wave. Then the next wave starts.
+- 8.4 When stuck (optional): a question for the person, a change request or a parked item. The build goes on with the next item; it never waits and never works around a test.
+- 8.5 Gate preparation: one review agent reads all prose outputs together against the prose rules (F32), then the gate review.
+- Not here: new requirements or designs (a change request goes back to its chapter); the whole suite (it runs at a release); the proof that SE meets its requirements (chapter 9).
 
 **Goals** (draft)
-- Real alternatives: outside frameworks, and the option of not building a part, sit in the box beside our own designs.
-- No favourite built in: no function names a technology, and the criteria and weights stand before the first candidate.
-- Each candidate is judged on what the value propositions need, through the requirements.
-- Lean: options and candidates only at the grade of detail that shows feasibility.
+- Every ready test of chapter 7 passes, and no test, contract or design changed to make it pass.
+- The default branch passes its tests at every moment.
+- The build runs without the person for hours; it never waits for an answer.
+- Each wave ends with its integration test green and one review by an agent that did not build it.
 
 Kickoff
 
-4.1 Function structure
+8.1 Build an item
 
-4.2 Decision criteria
+8.2 Land an item
 
-4.3 Option search
+8.3 Close a wave
 
-4.4 Morphological box
+8.4 When stuck (optional)
 
-4.5 Gate preparation
-
-**Passes when** (draft)
-- every step above has its outputs
-- each function serves a requirement or enables another function, each F requirement has a function, and no function names a technology
-- each flow is typed, has a producer and a consumer, and joins matching types
-- each criterion traces to a value proposition or a requirement group, with its weight fixed before the candidates
-- each cluster has options from prior art, and trimming was tried
-- each excluded pair in the box has a reason, and each candidate is a consistent line through it
-- the set has two or more candidates, or says why not
-
-Gate 4: passed
-
-
-# Chapter 5 · Architecture: the steps to the fifth gate
-
-Steps after quack v3's gate M5 "architecture" (`rigor_matrix/rows/M5_*`), with merges and two moves. Accepted by the person, 7 Dec. An outlined step is optional.
-- 5.1 Pugh matrix: compare the candidate set. The datum is what exists today. A fresh agent scores, without the composer's reasoning. A criterion on which no candidate differs is noted. Feasibility is no criterion: an infeasible candidate is vetoed. The matrix proposes a winner and shows how few changes flip it.
-- 5.2 Spikes (optional): an experiment for each guessed mark that can flip the winner, and for each feasibility doubt of a candidate that can win; then back to the matrix. Skipped when the choice holds and nothing that can win is in doubt.
-- 5.3 Selection: one look back at the morphological box (4.4), with all we learned since. Can an option from another candidate make the winner better? One check, not a loop; then the winner is declared, here and not before.
-- 5.4 Decision records: one per architectural decision, in the RAID register, with its rejected options and the requirement that forced it.
-- 5.5 Element structure: the winner becomes elements. A tool seeds one element per option of the winner and proposes clusters; the agent merges or splits, each move with its driver. The allocation (functions to elements), the element DSM and the interfaces follow.
-- 5.6 Allocation and fit: every requirement reaches the structure, through its functions or named on the element or interface that answers it. A number budget is split over the elements on its path. A fresh agent walks the quality scenarios: addressed, at risk (a RAID risk) or unaddressed (a RAID issue). A failure sends the work back to 5.5, 5.1 or 4.4.
-
-Kickoff
-
-**Goals** (draft)
-- A choice anyone can check: change a weight or a mark and see whether the winner holds.
-- Better than today, or keep today: the datum is what exists now.
-- Close calls rest on evidence, not on guesses.
-- Every requirement has a home in the structure, and each decision is recorded once.
-
-5.1 Pugh matrix
-
-5.2 Spikes (optional)
-
-5.3 Selection
-
-5.4 Decision records
-
-5.5 Element structure
-
-5.6 Allocation and fit
-
-5.7 Gate preparation
+8.5 Gate preparation
 
 **Passes when** (draft)
-- every step above has its outputs
-- each guessed mark that can flip the winner, and each feasibility doubt of a candidate that can win, was spiked, or the skip has a reason
-- the matrix computes the winner against what exists today
-- the graft check was done in the box, each graft with its result
-- each architectural decision has a record with its rejected options and its requirement
-- each function sits on an element, each flow between elements has an interface, and each split or merge names its driver; each element has a case (its value proposition, the requirements only it carries, what breaks without it)
-- every requirement reaches the structure, none left; each number budget adds up
-- each quality scenario has a verdict from a fresh agent; each one at risk is a RAID risk, each one unaddressed a RAID issue
+- every step above has its inputs and its outputs
+- every ready test passes on the default branch (tool)
+- every wave's integration test passed through the real program and the real I/O modules (tool)
+- no block-list use outside its module; no code region that traces to nothing (tools, F38, F31)
+- no open error or critical finding (tool)
+- each wave had one review by an agent that did not build it; each finding is fixed or a change request
+- every parked item and question is answered by the person, or carried to chapter 9 as a named gap
+- the prose review read all prose outputs together; each break is a finding at its rule's severity (F32)
+- no test, contract or design changed during the build except through a change request (tool: diff against the gate 7 tag)
 
-Gate 5: passed
+Gate 8: passed
 
 
 # Chapter 6 · Design: the steps to the sixth gate
@@ -496,48 +591,6 @@ Kickoff
 Gate 7: failed (9 Dec); second review
 
 
-# Chapter 8 · Implementation: the steps to the eighth gate
-
-Steps after the implementation and integration processes of ISO/IEC/IEEE 15288 (6.4.7, 6.4.8), the "not rocket science" rule, and Anthropic's harnesses for long-running agents (2025, 2026). Sources: `ch8/sources.md`. Draft, 8 Dec. The build makes the tests of chapter 7 pass, wave by wave, in the order of 7.3. There is no separate plan: the waves, the designs and the tests are the plan. It can run without the person for hours: the tests and the tools decide what is done, not the agent.
-- 8.1 Build an item: a worker takes the next item of the wave (its tests, its design, the contracts it uses, the paths it may write), makes its tests pass in its own worktree, then improves the code with the tests green. It changes no test, contract or design.
-- 8.2 Land an item: a tool merges the default branch first, checks the merged tree, runs the affected tests, and moves the default branch only when all pass.
-- 8.3 Close a wave: the wave's integration test (its cases through the real `se` program and the real I/O modules) and one review by an agent that did not build the wave. Then the next wave starts.
-- 8.4 When stuck (optional): a question for the person, a change request or a parked item. The build goes on with the next item; it never waits and never works around a test.
-- 8.5 Gate preparation: one review agent reads all prose outputs together against the prose rules (F32), then the gate review.
-- Not here: new requirements or designs (a change request goes back to its chapter); the whole suite (it runs at a release); the proof that SE meets its requirements (chapter 9).
-
-**Goals** (draft)
-- Every ready test of chapter 7 passes, and no test, contract or design changed to make it pass.
-- The default branch passes its tests at every moment.
-- The build runs without the person for hours; it never waits for an answer.
-- Each wave ends with its integration test green and one review by an agent that did not build it.
-
-Kickoff
-
-8.1 Build an item
-
-8.2 Land an item
-
-8.3 Close a wave
-
-8.4 When stuck (optional)
-
-8.5 Gate preparation
-
-**Passes when** (draft)
-- every step above has its inputs and its outputs
-- every ready test passes on the default branch (tool)
-- every wave's integration test passed through the real program and the real I/O modules (tool)
-- no block-list use outside its module; no code region that traces to nothing (tools, F38, F31)
-- no open error or critical finding (tool)
-- each wave had one review by an agent that did not build it; each finding is fixed or a change request
-- every parked item and question is answered by the person, or carried to chapter 9 as a named gap
-- the prose review read all prose outputs together; each break is a finding at its rule's severity (F32)
-- no test, contract or design changed during the build except through a change request (tool: diff against the gate 7 tag)
-
-Gate 8: passed
-
-
 # RAID register
 
 RAID register
@@ -546,7 +599,7 @@ RAID register
 |---|---|---|---|---|---|
 | 5 severe |  | A1 |  | R1 |  |
 | 4 major | DEP3 | DEC1, DEP1 | A4, A13, A15, A19, DEC4, DEC5, DEC8, R2, R5, R6, R7, R8 |  | I1 |
-| 3 moderate |  | A7, DEC3, DEC9, DEC11, DEC12, DEC13, DEC14, DEC15, DEC16, DEP2 | A2, A5, A6, A8, A10, A14, A16, A17, A18, D1, DEC2, DEC6, DEC7, DEP4, DEP5, R3, R9, R10, R11, R12, R13, R14, R15 | A11 |  |
+| 3 moderate |  | A7, DEC3, DEC9, DEC11, DEC12, DEC13, DEC14, DEC15, DEC16, DEC17, DEP2 | A2, A5, A6, A8, A10, A14, A16, A17, A18, A20, A21, A23, D1, DEC2, DEC6, DEC7, DEP4, DEP5, R3, R9, R10, R11, R12, R13, R14, R15 | A11, A22 |  |
 | 2 minor |  |  | A9, R16, R17, R18 | R4 | I2 |
 | 1 negligible |  |  |  |  |  |
 
@@ -611,9 +664,13 @@ RAID register
 | DEC15 | Decision | SE relies on no CI, because the hosting organization does not offer it | 2 | 3 | The person; C13 |
 | DEC16 | Decision | Installation and SE's life cycle live in one RUNME script outside SE, which runs on Windows and Linux | 2 | 3 | The person; C14, Q17 |
 | D1 | Debt | Windows is tested only by the self-test after a release reaches a user (F1.d); accepted while no Windows machine is in the build loop. Repayment: a Windows run in the release suite | 3 | 3 | F1, F17, IF2, Q12 |
+| A20 | Assumption | A hand push that skips the client-side push hook is rare enough to accept as a logged override | 3 | 3 | 4.4 candidate B |
+| A21 | Assumption | The hub runs while anyone works on the project, also for takers off the hub | 3 | 3 | 4.4 candidate C |
+| A22 | Assumption | The agent protocols and SDKs (ACP, the harness SDKs) stay stable enough in both harnesses for SE to drive the agent | 4 | 3 | 4.4 candidate D |
+| A23 | Assumption | Outside tools that need Python, Node or Rust may be installed by the RUNME script | 3 | 3 | 4.4 candidate E |
+| DEC17 | Decision | The hub is an embedded NATS server: fast, parts can run on other machines, and other languages can connect. Kept by convergence; the graft check may reopen it | 2 | 3 | The person; CR-15 |
 
 **Scales**
 Probability, per type: a risk, how likely it happens; an assumption, how likely it is wrong; an issue, it is happening (5); a dependency, how likely it fails us; a decision, how likely it was wrong; a debt, how likely it is not repaid. 1 below 10%, 2 below 30%, 3 below 50%, 4 below 80%, 5 above.
 Impact, how bad that would be: 1 negligible, 2 hours of rework, 3 days, 4 weeks or a missed goal, 5 the project fails.
 The heat map shows every entry of the table by its probability and impact.
-

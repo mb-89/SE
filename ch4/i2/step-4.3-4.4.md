@@ -49,7 +49,7 @@ ACP is a preview and harness-specific (Q13 at risk); Claude Code speaks it only 
 
 **E Borrowed tools.** Outside tools wherever one exists: CUE, Doorstop, beads, an event log in refs, jj's operation
 log, git-cliff, the Harbor benchmark, ccusage, gitleaks, a generator for the harness files. Seams: many outside
-formats; several need Python or Node. Leans on: A11, A23. Feasibility: shipped parts; the one-language rule is bent.
+formats; several need Python or Node; a hand push with `--no-verify` passes the tracked hook. Leans on: A11, A20, A23. Feasibility: shipped parts; the one-language rule is bent.
 
 New RAID entries: A20 to A23 (one per candidate that leans on something new) and DEC17 (the hub).
 The derived DSM between the rows: `v2/dsm-rows.md`.

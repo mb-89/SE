@@ -1,0 +1,52 @@
+# 4.2 Pairwise comparison of the criteria
+
+Each cell names the more important of the two criteria (row against column). Wins per criterion give the order;
+the weights follow from the cuts: the bet and the three ways SE produces it (3), what makes the work stay right (2),
+what makes SE fit and last (1). Weights were fixed before the first candidate.
+
+| | Eff | Gui | Two | Grd | Tls | Lean | State | Bnd | Mod | Ver | W/o | Wins |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Eff |  | Eff | Eff | Eff | Eff | Eff | Eff | Eff | Eff | Eff | Eff | 10 |
+| Gui | Eff |  | Gui | Gui | Gui | Gui | Gui | Gui | Gui | Gui | Gui | 9 |
+| Two | Eff | Gui |  | Two | Two | Two | Two | Two | Two | Two | Two | 8 |
+| Grd | Eff | Gui | Two |  | Grd | Grd | Grd | Grd | Grd | Grd | Grd | 7 |
+| Tls | Eff | Gui | Two | Grd |  | Tls | Tls | Tls | Tls | Tls | Tls | 6 |
+| Lean | Eff | Gui | Two | Grd | Tls |  | Lean | Lean | Lean | Lean | Lean | 5 |
+| State | Eff | Gui | Two | Grd | Tls | Lean |  | State | State | State | State | 4 |
+| Bnd | Eff | Gui | Two | Grd | Tls | Lean | State |  | Bnd | Bnd | Bnd | 3 |
+| Mod | Eff | Gui | Two | Grd | Tls | Lean | State | Bnd |  | Mod | Mod | 2 |
+| Ver | Eff | Gui | Two | Grd | Tls | Lean | State | Bnd | Mod |  | Ver | 1 |
+| W/o | Eff | Gui | Two | Grd | Tls | Lean | State | Bnd | Mod | Ver |  | 0 |
+
+Close calls:
+
+- Eff over Gui: Efficiency is the bet (R1); guidance is one way to reach it.
+- Gui over Two: guidance steers every step; two fronts is one way of working.
+- Gui over Grd: the guidance VP says guidance does most of the steering, walls are few.
+- Two over Grd: the inner loop is what this iteration builds; guardrails sit mostly at landing.
+- Two over State: two fronts relies on state but is the larger outcome.
+- Grd over Tls: improper work that lands costs more than boilerplate.
+- Grd over Bnd: guardrails cover bounds and more.
+- Tls over Lean: tools cut tokens on every step; padding is cut once.
+- Lean over State: overbuild happens on every task; state loss is rare (R18 is P3 I2).
+- State over Bnd: recovery is needed on every restart; leaving bounds needs a foreign project.
+- Bnd over Mod: leaving bounds harms someone else's files (R5, R8 are I4).
+- Mod over Ver: components are the base that version moves stand on.
+- Ver over W/o: an update that breaks a project (R6, I4) hurts more than a step needing an agent; CLI and HTML keep most steps open.
+
+Result: a strict order, 10 to 0 wins, the same as the order on the board.
+
+## The four requirement groups that fill the list to 11
+
+Rated from the RAID register: importance (I) and difficulty (P of the entry that threatens it).
+
+| Group | Requirements | RAID | I | Difficulty | In |
+|---|---|---|---|---|---|
+| Two fronts | F56, F57, F58, Q18, Q19.a | A21 | 5 | 4 | yes |
+| Stays in bounds | Q3, F13, F51 | R5, R8 | 4 | 4 | yes |
+| Project state and recovery | F4, Q19, C13 | R18 | 4 | 3 | yes |
+| Version moves | F1.e, Q6 | R6 | 4 | 3 | yes |
+| Harness reach | Q13, IF1 | R13, R16 | 3 | 3 | no: mostly held by Guidance and Tools |
+| Install on both systems | Q12, Q4 | R12, R16 | 3 | 3 | no: mostly held by Without an agent |
+| Colleagues' review | F59, IF5 | A17, A18 | 3 | 3 | no: held by Without an agent |
+| Test cost | Q11, F29 | R17 | 2 | 3 | no: held by Efficiency |
