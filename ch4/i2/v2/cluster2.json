@@ -1,0 +1,223 @@
+[
+ {
+  "case": "0 As modelled",
+  "bus_types": [],
+  "subject": [
+   -0.031,
+   0.1
+  ],
+  "clusters": [
+   0.122,
+   0.46
+  ],
+  "groups": [
+   [
+    "C4 Keep settings",
+    "D3 Keep the repository",
+    "C1 Derive state",
+    "C3 Resolve step",
+    "D2 Bind the agent",
+    "C7 Guard actions",
+    "C10 Bless and land",
+    "C11 Dispatch packages"
+   ],
+   [
+    "C13 Learn",
+    "C5 Explain",
+    "C2 Propose next",
+    "D6 Run the benchmark",
+    "D1 Talk to the person",
+    "D4 Manage the installation"
+   ],
+   [
+    "C6 Check work",
+    "C8 Trace",
+    "C9 Select and run tests",
+    "C12 Release"
+   ],
+   [
+    "D5 Exchange with colleagues",
+    "C14 Render"
+   ]
+  ],
+  "untied": [],
+  "crossing_subject": [
+   "action",
+   "answer",
+   "finding",
+   "item",
+   "package",
+   "request",
+   "result",
+   "session",
+   "settings",
+   "state",
+   "step",
+   "trace",
+   "verdict"
+  ],
+  "crossing_clusters": [
+   "answer",
+   "finding",
+   "item",
+   "page",
+   "request",
+   "result",
+   "session",
+   "settings",
+   "state",
+   "trace"
+  ]
+ },
+ {
+  "case": "1 Ask-and-answer is a bus",
+  "bus_types": [
+   "answer",
+   "request"
+  ],
+  "subject": [
+   0.002,
+   0.14
+  ],
+  "clusters": [
+   0.16,
+   0.43
+  ],
+  "groups": [
+   [
+    "D4 Manage the installation",
+    "C4 Keep settings",
+    "C3 Resolve step",
+    "D2 Bind the agent",
+    "C7 Guard actions"
+   ],
+   [
+    "C13 Learn",
+    "C6 Check work",
+    "C8 Trace",
+    "C9 Select and run tests",
+    "C12 Release"
+   ],
+   [
+    "D1 Talk to the person",
+    "D5 Exchange with colleagues",
+    "C14 Render",
+    "C1 Derive state",
+    "C2 Propose next"
+   ],
+   [
+    "C5 Explain",
+    "D3 Keep the repository",
+    "C10 Bless and land",
+    "C11 Dispatch packages"
+   ],
+   [
+    "D6 Run the benchmark"
+   ]
+  ],
+  "untied": [
+   "d6"
+  ],
+  "crossing_subject": [
+   "action",
+   "finding",
+   "item",
+   "package",
+   "result",
+   "session",
+   "settings",
+   "state",
+   "step",
+   "trace",
+   "verdict"
+  ],
+  "crossing_clusters": [
+   "finding",
+   "item",
+   "package",
+   "result",
+   "session",
+   "settings",
+   "state",
+   "trace",
+   "verdict"
+  ]
+ },
+ {
+  "case": "2 Shared records are design rules too",
+  "bus_types": [
+   "answer",
+   "finding",
+   "item",
+   "request",
+   "settings"
+  ],
+  "subject": [
+   0.089,
+   0.24
+  ],
+  "clusters": [
+   0.387,
+   0.68
+  ],
+  "groups": [
+   [
+    "C13 Learn",
+    "C4 Keep settings",
+    "C3 Resolve step",
+    "D2 Bind the agent",
+    "C7 Guard actions"
+   ],
+   [
+    "D1 Talk to the person",
+    "D5 Exchange with colleagues",
+    "C14 Render",
+    "C1 Derive state",
+    "C2 Propose next"
+   ],
+   [
+    "C9 Select and run tests",
+    "C12 Release",
+    "C6 Check work",
+    "C8 Trace"
+   ],
+   [
+    "D3 Keep the repository",
+    "C10 Bless and land",
+    "C11 Dispatch packages"
+   ],
+   [
+    "D4 Manage the installation"
+   ],
+   [
+    "D6 Run the benchmark"
+   ],
+   [
+    "C5 Explain"
+   ]
+  ],
+  "untied": [
+   "d4",
+   "d6",
+   "c5"
+  ],
+  "crossing_subject": [
+   "action",
+   "package",
+   "result",
+   "session",
+   "state",
+   "step",
+   "trace",
+   "verdict"
+  ],
+  "crossing_clusters": [
+   "package",
+   "result",
+   "session",
+   "state",
+   "trace",
+   "verdict"
+  ]
+ }
+]
