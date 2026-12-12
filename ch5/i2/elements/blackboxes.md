@@ -1,6 +1,6 @@
 # 5.5 Black boxes
 
-The chosen structure: ten elements in four layers that change on their own: actors (an agent or a person), process (how we work), work (what we work on), infrastructure (what everything runs on). All run on the hub, a fixed block (embedded NATS, reused). Each element talks through the design rules: the message types, each with a contract test (Q11.c). "Depends on" names the other elements a change can reach this one from (decision DSM, `decisions-dsm.json`); nothing else crosses. Make = SE writes it; reuse = SE embeds a library; integrate = SE drives an outside tool.
+The chosen structure: eleven elements in four layers that change on their own: actors (an agent or a person), process (how we work), work (what we work on), infrastructure (what everything runs on). All run on the hub, a fixed block (embedded NATS, reused). Each element talks through the design rules: the message types, each with a contract test (Q11.c). "Depends on" names the other elements a change can reach this one from (decision DSM, `decisions-dsm-agreed.json`); nothing else crosses. Make = SE writes it; reuse = SE embeds a library; integrate = SE drives an outside tool.
 
 Ports and adapters: an element reaches an outside tool or channel only through a port it owns; adapters behind the port are tried best first, and the last one is always a person. Swapping the tool means swapping its adapter, never the element.
 
@@ -9,14 +9,14 @@ Ports and adapters: an element reaches an outside tool or channel only through a
 ### 1 Agent binding
 - **Does:** adapters for the "start a session" port, best first: ACP, which drives the session and sets its mode (3c); the harness's headless command line; a ticket for a person; offers SE's tools over MCP beside the native ones (3d); generates the harness plugin from SE's registry (3a) and the thin hook client (3b); the agent's doors to the guards: the pre-tool hook and the ACP permission requests ask for a verdict (7d); re-states the session's state after a compaction (7b); takes usage and notes out of the ACP stream into the log (3e, 10a).
 - **Design rules:** session, action, verdict, step, package, request, answer, settings, log; ACP.
-- **Depends on:** no element. **Used by:** no element.
+- **Depends on:** Process steps (the guard verdicts, the generated plugin's steps), Settings. **Used by:** no element.
 - **Make, integrate:** make (Go); integrate the ACP adapters (Claude Code) and Copilot CLI's native ACP.
 - **Drivers:** the one element that goes away without an agent; exchangeable per harness (DEC19).
 
 ### 2 Pages
 - **Does:** the person's door: every page is one self-contained file that tries the server first and falls back to its own data (2a); answers are saved in place or downloaded (2b); forms are built from the template, one widget per field type (2c); comments stay private in the file (2d); a reserved act is confirmed on a page (7c).
 - **Design rules:** page, item, request, answer.
-- **Depends on:** Process steps (forms come from the templates). **Used by:** Work queue (the ticket rail is a page).
+- **Depends on:** Process steps (forms come from the templates), Settings (which acts are reserved). **Used by:** no element.
 - **Make, reuse:** make (Go templates, own widgets); reuse the browser's File System Access.
 - **Drivers:** the person works by hand through it; replaceable by another front end.
 
@@ -25,14 +25,14 @@ Ports and adapters: an element reaches an outside tool or channel only through a
 ### 3 Process steps
 - **Does:** how we work: the process and templates in CUE (6a, 8a); each step's guidance from tags, pinned per use (6b, 6e); the guard verdicts for any actor: the block list, one-action overrides (7f) and the tracked pre-push hook (7e, F26).
 - **Design rules:** step, verdict, request, settings, result; CUE, Git.
-- **Depends on:** no element. **Used by:** Pages, Installation.
+- **Depends on:** no element. **Used by:** Agent binding, Pages, Work queue, Infrastructure, Installation.
 - **Make, reuse:** make (Go); reuse the CUE library.
 - **Drivers:** the process can be exchanged without touching actors, work or infrastructure.
 
 ### 4 Checks
 - **Does:** proves that a push may go: no error or critical finding for dev (F26.a), no warning either for release (F15.e). Monitors in the daemon against the warm model (8d); prose by Vale (8c); the trace derived from what exists (8e); tests selected by Go's test cache with the contract layer (8f, 8g); the same findings in the editor through SE's language server (8b); release notes by git-cliff (9f).
 - **Design rules:** finding, item, result, trace; Git.
-- **Depends on:** Infrastructure (the warm model). **Used by:** no element.
+- **Depends on:** Infrastructure (the warm model), Settings (error levels). **Used by:** no element.
 - **Make, reuse, integrate:** make (checks, language server); reuse Go's test cache; integrate Vale and git-cliff.
 - **Drivers:** what "good enough to push" means changes on its own; tested alone on fixture projects.
 
@@ -48,34 +48,40 @@ Ports and adapters: an element reaches an outside tool or channel only through a
 ### 6 Work queue
 - **Does:** what we work on: the dispatcher reads the plan from GitHub issues with conditional requests and sends "start a session for package X" per ready package up to the cap, through the start port (it needs no agent and stays deterministic), with the person as the drum (9d, 9e); a worker claims by pushing its branch (9c); the worklist per role toward a goal (6d) and the ticket rail (2e); out-of-date steps from input hashes at checkpoints (6c); a bless binds to the output's content hash (9b); each worker's SE program pushes its package to dev: merge, checks, push with a lease (9a).
 - **Design rules:** package, state, result, verdict, settings, item; Git, GitHub issues.
-- **Depends on:** Pages (the rail), Infrastructure (the warm model, checkpoints). **Used by:** no element.
+- **Depends on:** Infrastructure (checkpoints), Process steps (the pre-push hook). **Used by:** no element.
 - **Make, integrate:** make (dispatcher, push to dev); integrate the GitHub issues API.
 - **Drivers:** the batch of work can be exchanged without touching the process; runs without an agent.
 
 ## Infrastructure
 
 ### 7 Infrastructure
-- **Does:** what everything runs on: the warm index of the project files (4a); settings as Markdown items with the write list (7a); the log module (10d), with old logs as private per-session artifacts, never in the repository; checkpoints as commits on the work branch carrying the handover (4b, 4c); undo through jj's operation log (4d).
+- **Does:** what everything runs on: the warm index of the project files (4a); the log module (10d), with old logs as private per-session artifacts, never in the repository; checkpoints as commits on the work branch carrying the handover (4b, 4c); undo through jj's operation log (4d).
 - **Design rules:** item, settings, log; the hub; Git.
-- **Depends on:** no element. **Used by:** Checks, Learn, Work queue, Benchmark.
+- **Depends on:** Process steps (undo through jj must keep the pre-push hook). **Used by:** Settings, Checks, Learn, Work queue, Benchmark.
 - **Make, integrate:** make; integrate Git and jj.
-- **Drivers:** the slowest to change; every other element depends on it, so it hides the most stable decisions.
+- **Drivers:** the slowest to change; most elements depend on it, so it hides the most stable decisions.
 
-### 8 Installation
+### 8 Settings
+- **Does:** one store for every setting: settings are Markdown items; each element registers the parameters it needs; every actor reads them, only those on the write list write them (7a).
+- **Design rules:** settings, item.
+- **Depends on:** Infrastructure (reads items through the warm index). **Used by:** Agent binding, Pages, Checks.
+- **Make.**
+- **Drivers:** the config system is its own module that the others use, through a lean interface (register a parameter, read, write); none of them sees how it stores.
+
+### 9 Installation
 - **Does:** the RUNME script installs and updates SE; the project names the SE version it needs and an update replays template changes from the answers file, on the person's yes (4e).
 - **Depends on:** Process steps (the templates it replays). **Make.**
 - **Drivers:** runs before anything else exists.
 
-### 9 Benchmark
+### 10 Benchmark
 - **Does:** runs every task with and without SE on the person's yes, through session messages, and replays recorded sessions through SE's hooks and checks to measure SE's overhead at no model cost (10g).
 - **Depends on:** Infrastructure (the log). **Make.**
 - **Drivers:** measures the others; shares none of their code paths.
 
-### 10 Explain
+### 11 Explain
 - **Does:** an explain method on each kind of thing; every resolved value carries its source; a kind without its own falls back to asking the agent (6f).
 - **Depends on:** no element (request, answer, item, settings). **Make.**
 - **Drivers:** one place for what, why and terms (F8.g).
 
 ## Open points for a later stage
 - The name and grouping of the Work queue (formerly "Packages") are to be looked at again.
-- The decision DSM is being checked by a fresh agent; its corrections may move decisions between elements.

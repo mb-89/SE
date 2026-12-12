@@ -13,7 +13,7 @@ Input: decisions-dsm.json, candidates.json. Writes dl.json and prints a table.
 """
 import json, math, os, sys
 D = os.path.dirname(os.path.abspath(__file__))
-dsm = json.load(open(os.path.join(D, 'decisions-dsm.json')))
+dsm = json.load(open(os.path.join(D, os.environ.get('DSM', 'decisions-dsm.json'))))
 units = list(dsm['rules']) + list(dsm['deps'])
 dep = {u: set(dsm['deps'].get(u, [])) for u in units}
 N = len(units)

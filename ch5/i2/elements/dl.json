@@ -298,6 +298,16 @@
    "merged by cycles": [],
    "balance": 0.46,
    "why": "the person: the config system is its own module that others use"
+  },
+  "10 + settings and log as own elements": {
+   "M": 0.821,
+   "DL": 0.624,
+   "modules": 32,
+   "layers": 5,
+   "largest": 8,
+   "merged by cycles": [],
+   "balance": 0.393,
+   "why": "the person: settings and logging are infrastructure modules every element uses"
   }
  }
 }

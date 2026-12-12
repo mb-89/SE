@@ -1,5 +1,5 @@
 {
- "candidate": "... + push into queue",
+ "candidate": "10 + settings as its own element",
  "elements": [
   {
    "element": "Agent binding",
@@ -83,8 +83,14 @@
     "4b",
     "4c",
     "4d",
-    "7a",
     "10d"
+   ]
+  },
+  {
+   "element": "Settings",
+   "layer": "Infrastructure",
+   "decisions": [
+    "7a"
    ]
   },
   {
