@@ -21,7 +21,7 @@
  },
  {
   "item": "Fair criteria",
-  "answer": "The 11 criteria and weights were fixed in 4.2 before any candidate; each requirement sits in one criterion only.",
+  "answer": "The 11 criteria and weights were fixed in 4.2 before any candidate; each requirement sits in one criterion only. Simplicity (weight 2) was added by the person after the facet marks, and marked for every line in a second pass on the cells alone.",
   "pass": true
  },
  {
@@ -31,7 +31,7 @@
  },
  {
   "item": "What if",
-  "answer": "O leads 34 to C's 21; no single weight change within reason (Lean output would need 15) and no one-step mark flips it; all 10,000 random weight draws keep O. Tripwire: the agent protocol spike fails or the benchmark (F55) shows no saving; fallback: SE drives the agent through its SDK (the runner-up of facet 3c).",
+  "answer": "W (the person's line) and O (best per facet) were marked side by side by one agent: W 33, O 21. O was ahead only on state and recovery (an operation log for undo), which W has since taken. Tripwire: the agent protocol spike fails or the benchmark (F55) shows no saving; fallback: SE drives the agent through its SDK (the runner-up of facet 3c).",
   "pass": true
  },
  {
@@ -41,7 +41,7 @@
  },
  {
   "item": "Consistency",
-  "answer": "O picks CUE for process and templates; it comes with the tool (C10). No other rule is contradicted.",
+  "answer": "W picks CUE for process and templates; it comes with the tool (C10). No other rule is contradicted.",
   "pass": true
  }
 ]

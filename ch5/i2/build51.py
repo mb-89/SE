@@ -24,6 +24,10 @@ inter = "\n".join(f"- **{i['line']}** {' + '.join(i['cells'])}: {i['effect']}" f
 doubts = "\n".join(f"- **{d['line']}**: {d['doubt']} Settled by: {d['settled_by']}" for d in m['doubts'])
 lifted = "\n".join(f"- **{v['line']}** would break {v['requirement']}: {v['because']} {v['lifted']}." for v in m.get('vetoes_lifted', []))
 draws = ', '.join(f'{k} {n:,}' for k, n in sorted(wins.items(), key=lambda x: -x[1]))
+wo = json.load(open(os.path.join(D, 'scoring', 'marks-W-vs-O.json')))
+crit = {c['name']: c['weight'] for c in json.load(open(os.path.join(D, 'criteria.json')))}
+wo_t = {k: sum(v['mark'] * (crit[c]) for c, v in wo[k].items()) for k in ('W', 'O')}
+wo_diff = "\n".join(f"- **{d['facet']}** ({d['criterion']}, favours {d['favours']}): {d['because']}" for d in wo['differences'])
 tail = f"""
 ## Matrix and sensitivity
 
@@ -41,6 +45,12 @@ Random weight changes of up to 1 on every criterion at once (10,000 seeded draws
 
 Ties (the engine keeps what exists): {', '.join(o['ties'])}. Close facets (lead of at most 1 weight): {', '.join(o['close'])}.
 Each is a row of the table in "The optimal line" with its runner-up.
+
+## W against O
+
+The person's line W and the optimal line O marked side by side by one fresh agent, so one hand marks both (`scoring/marks-W-vs-O.json`). Weighted totals against A: W {wo_t['W']}, O {wo_t['O']}.
+
+{wo_diff}
 
 ## Interactions
 
