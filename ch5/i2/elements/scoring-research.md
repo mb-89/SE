@@ -40,3 +40,18 @@ The structure is chosen on the front where neither score can rise without the ot
 - The dependencies were written by one agent; a fresh reviewer checks them before the numbers decide.
 
 Note: the Component Balance formula is implemented from its published description (count term times one minus the Gini of the sizes); the paper's exact count curve was not retrieved.
+
+## Second pass: what companies use, and one signal
+- Sonargraph (hello2morrow) reports one number, Maintainability Level, built on Lakos's levelization: each part counts by how many parts it influences, cycles pull it down; concern below 50%, aim above 70%. It is the same family as Decoupling Level and M-score.
+- Lattix says a single number for architectural health is hard to give and reports a set (DSM based).
+- SIG rates maintainability in stars against its benchmark of thousands of systems; component balance and component independence are separate properties in that model.
+- Structure101 ranks tangles (cycles) at every level by their cost.
+
+One signal, without an invented ideal count: M-score (decoupling) and evenness (1 minus the Gini of element sizes), combined by their geometric mean, which is high only when both are high; the gap between the two shows imbalance.
+
+| Runner | Elements | M-score | Evenness | Geometric mean |
+|---|---|---|---|---|
+| Four layers | 10 | 0.82 | 0.68 | 0.75 |
+| Agent binding apart from Process | 9 | 0.71 | 0.69 | 0.70 |
+
+The gap comes from a cycle, not from the count: in the 9-element structure Process, Cockpit and Checks depend on each other (pages need the templates, the monitors need the warm index in Cockpit, the reserved act needs a page), so 23 decisions change together. Drawings: `nine.png`, `ten.png`.
