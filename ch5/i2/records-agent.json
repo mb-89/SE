@@ -1,0 +1,300 @@
+{
+ "3a": {
+  "consequences": "SE keeps a generator per harness it supports; each harness's file formats are SE's to follow.",
+  "back_check": "APM (Microsoft) packages for many harnesses with a lockfile and hashes, and its community tracks format changes for free; we pay that tracking ourselves. Quackitect v5 generated its commands the same way and kept them in step.",
+  "p": 3,
+  "i": 2
+ },
+ "3b": {
+  "consequences": "Every hook is one small program that talks to the hub; the hub must be up for hooks to reach SE.",
+  "back_check": "",
+  "p": 1,
+  "i": 2
+ },
+ "3c": {
+  "consequences": "SE starts every agent session it runs and speaks ACP to it; a harness without ACP needs an adapter. The person's own chat sessions stay outside and report through hooks.",
+  "back_check": "Zed and the ACP adapters drive Claude Code and Copilot CLI this way; they learned that the session mode must be set and permissions answered, which spike 1 confirmed.",
+  "p": 2,
+  "i": 5,
+  "tripwire": "An agent we need drops ACP, the adapter breaks on an update, or the terms forbid driving a subscription (R19).",
+  "fallback": "SE drives the agent through its SDK (runner-up of 3c)."
+ },
+ "3d": {
+  "consequences": "SE's tools reach the agent as MCP beside its native tools; the guard sees native calls only through the pre-tool hook and the ACP permission requests.",
+  "back_check": "",
+  "p": 2,
+  "i": 3
+ },
+ "3e": {
+  "consequences": "The ACP stream is the only observation source for SE-run sessions; platform-started sessions feed the same log through hooks. Usage numbers are as good as what the agent reports over ACP.",
+  "back_check": "",
+  "p": 3,
+  "i": 3,
+  "tripwire": "An agent reports no usage, or wrong usage, over ACP, so a step's cost is unknown.",
+  "fallback": "OpenTelemetry receiver (runner-up of 3e) for that agent."
+ },
+ "6a": {
+  "consequences": "Process and template schemas are written in CUE; contributors read and write CUE; items stay Markdown with YAML front matter.",
+  "back_check": "CUE (Google lineage, used by Dagger and KubeVela) unifies schema and data; adopters report a steep start, which our agents take instead of people.",
+  "p": 2,
+  "i": 3
+ },
+ "6b": {
+  "consequences": "Each use records the exact version of the guidance and tools it resolved; an update changes nothing until a use is re-resolved.",
+  "back_check": "Lockfiles (npm, Cargo, Nix) do the same; they learned that lockfiles drift without a routine to refresh them.",
+  "p": 1,
+  "i": 2
+ },
+ "6e": {
+  "consequences": "Steps carry tags that pick their guidance; the agent's own skill discovery stays on and SE logs what it loaded.",
+  "back_check": "",
+  "p": 2,
+  "i": 2
+ },
+ "7a": {
+  "consequences": "Settings are Markdown items guarded by the warm model's write list, the doors' block list and the watcher; a person changes them on the page or the CLI.",
+  "back_check": "",
+  "p": 2,
+  "i": 3
+ },
+ "7b": {
+  "consequences": "SE re-states the session's non-default state after every compaction or resume; it must know when one happened.",
+  "back_check": "",
+  "p": 2,
+  "i": 2
+ },
+ "7c": {
+  "consequences": "A reserved act (bless, project setting) needs the SE page or CLI; a chat message never counts as a person.",
+  "back_check": "",
+  "p": 1,
+  "i": 4,
+  "tripwire": "A reserved act is done without a person, for example an agent pressing the page's button through a browser tool.",
+  "fallback": "Typed command caught before the model (runner-up of 7c) as a second proof."
+ },
+ "7d": {
+  "consequences": "Every guard stands in the pre-tool hook, which asks the hub; without the hub the hook must fail closed for the block list.",
+  "back_check": "",
+  "p": 2,
+  "i": 3
+ },
+ "7e": {
+  "consequences": "The push guard is a hook tracked in the repository; it works only where SE is installed (no CI, DEC15).",
+  "back_check": "pre-commit and husky ship hooks the same way and learned they are skipped with --no-verify; our block list covers that flag.",
+  "p": 2,
+  "i": 3
+ },
+ "7f": {
+  "consequences": "An override lets one action through and the wall stands again; a person who needs more repeats it, each logged.",
+  "back_check": "",
+  "p": 2,
+  "i": 1
+ },
+ "10a": {
+  "consequences": "Notes depend on the agent writing a tag SE recognises in its output; a garbled tag loses the note.",
+  "back_check": "",
+  "p": 3,
+  "i": 2,
+  "tripwire": "The close step finds note-like lines SE did not catch.",
+  "fallback": "Hub note (runner-up of 10a): the agent calls an SE tool."
+ },
+ "10b": {
+  "consequences": "A session with nothing to say leaves no report; the retro reads absence as nothing found.",
+  "back_check": "",
+  "p": 1,
+  "i": 1
+ },
+ "10c": {
+  "consequences": "Findings go public after a pattern scrub alone; what the patterns miss can leak.",
+  "back_check": "Secret scanners (gitleaks) learned that patterns miss what they do not know; they add allow lists and entropy checks.",
+  "p": 2,
+  "i": 4,
+  "tripwire": "A private detail is found in a public finding.",
+  "fallback": "Pattern scrub plus the person reads (runner-up of 10c)."
+ },
+ "10d": {
+  "consequences": "The log is a module on the hub in a format outside tools read; old logs live as private per-session artifacts, never in the repository; without artifacts they stay local.",
+  "back_check": "",
+  "p": 2,
+  "i": 2
+ },
+ "10e": {
+  "consequences": "The retro runs both miners and ranks by total time; both need the log of every step.",
+  "back_check": "Process mining (Celonis, PM4Py) finds both costly steps and frequent loops; it learned that the event log's quality decides the result.",
+  "p": 2,
+  "i": 2
+ },
+ "10f": {
+  "consequences": "Retro and overhaul findings enter the plan as ordinary work items and wait their turn.",
+  "back_check": "",
+  "p": 1,
+  "i": 1
+ },
+ "2a": {
+  "consequences": "Every page is one self-contained file that works by email; it tries the server first, then its own data island.",
+  "back_check": "TiddlyWiki has lived as one self-saving HTML file for twenty years; it paid with browser save quirks and large files.",
+  "p": 2,
+  "i": 3
+ },
+ "2b": {
+  "consequences": "Answers are saved into the same file where the browser allows it, else downloaded; SE reads them back from the file.",
+  "back_check": "TiddlyWiki learned that saving in place breaks across browsers; the File System Access API is Chromium-only, so the download fallback stays.",
+  "p": 3,
+  "i": 2
+ },
+ "2c": {
+  "consequences": "SE writes one widget per field type; a new field type needs a new widget.",
+  "back_check": "",
+  "p": 1,
+  "i": 2
+ },
+ "2d": {
+  "consequences": "Comments live in the page file and stay private; findings are the public channel.",
+  "back_check": "",
+  "p": 1,
+  "i": 1
+ },
+ "2e": {
+  "consequences": "The overview is a ticket rail in plan order; its concrete form is researched in chapter 6.",
+  "back_check": "Kitchen ticket rails and kanban boards show one queue to the one who acts; the corporate cockpit's 'ready for you' queue worked the same way.",
+  "p": 1,
+  "i": 2
+ },
+ "4a": {
+  "consequences": "SE keeps a warm in-memory index of the project files; its changes ripple like any module's, and nothing is published separately.",
+  "back_check": "",
+  "p": 2,
+  "i": 3
+ },
+ "6c": {
+  "consequences": "Each checkpoint stores the hashes of its inputs; a changed hash marks the step out of date.",
+  "back_check": "Build tools (Bazel, Nix) key results by input hashes; they learned that a missed input gives a silent stale result.",
+  "p": 2,
+  "i": 3
+ },
+ "6d": {
+  "consequences": "'What next' is computed per caller from role and goal at each ask, cached only where expensive.",
+  "back_check": "Camunda's candidate groups give each role its own task list; it learned that lists need a clear owner per task.",
+  "p": 1,
+  "i": 2
+ },
+ "8a": {
+  "consequences": "Templates are CUE, the same language as the process data.",
+  "back_check": "",
+  "p": 2,
+  "i": 3
+ },
+ "8b": {
+  "consequences": "SE ships its own language server; editors other than the reference one need configuration.",
+  "back_check": "",
+  "p": 2,
+  "i": 2
+ },
+ "8c": {
+  "consequences": "Prose checks use Vale with SE's style; Vale must install cleanly on Windows and Linux.",
+  "back_check": "Vale is used by GitLab and Datadog docs; its rule packages need upkeep as the style grows.",
+  "p": 3,
+  "i": 1
+ },
+ "8d": {
+  "consequences": "Monitors run in the daemon against the warm model and see every file change, also hand edits.",
+  "back_check": "",
+  "p": 2,
+  "i": 2
+ },
+ "8e": {
+  "consequences": "Trace links are derived from what exists; nobody writes link tables.",
+  "back_check": "",
+  "p": 1,
+  "i": 3
+ },
+ "8f": {
+  "consequences": "Test selection relies on Go's test cache; non-Go modules need their own selection.",
+  "back_check": "Go's cache reruns only tests whose inputs changed; it does not see files read at run time unless declared, the case old SE retested around.",
+  "p": 2,
+  "i": 3,
+  "tripwire": "A test the ripple skipped fails later on the merged result.",
+  "fallback": "Affected packages (runner-up of 8f)."
+ },
+ "8g": {
+  "consequences": "Each module's contract tests stop the ripple where the contract holds; contracts must be kept current.",
+  "back_check": "Pact's consumer-driven contracts learned that contracts rot unless consumers own them; Q11.c makes users' expectations the contract tests.",
+  "p": 2,
+  "i": 3
+ },
+ "9f": {
+  "consequences": "Release notes come from commit messages; commits must follow the convention.",
+  "back_check": "git-cliff with conventional commits is widely used; it learned that the notes are only as good as the messages.",
+  "p": 1,
+  "i": 1
+ },
+ "4b": {
+  "consequences": "A checkpoint is a commit on the work branch, as today.",
+  "back_check": "",
+  "p": 1,
+  "i": 1
+ },
+ "4c": {
+  "consequences": "The handover travels in the checkpoint commit and reaches every machine with the branch.",
+  "back_check": "",
+  "p": 1,
+  "i": 2
+ },
+ "4d": {
+  "consequences": "jj is installed for undo only; SE counts its uses and the next sunset review removes it if unused.",
+  "back_check": "jj's operation log undoes any repository operation; it learned to coexist with Git by writing Git commits, so the push guard still sees them.",
+  "p": 2,
+  "i": 1
+ },
+ "9a": {
+  "consequences": "Packages land through a merge train, each tested on top of those ahead of it; a failure ejects one and retests the rest.",
+  "back_check": "GitLab merge trains and bors learned that a long train with a flaky test stalls; they cap the train length.",
+  "p": 2,
+  "i": 3
+ },
+ "9b": {
+  "consequences": "A bless binds to the hash of the package's output, so an unrelated landing ahead keeps it valid.",
+  "back_check": "",
+  "p": 2,
+  "i": 4,
+  "tripwire": "A blessed package changes behaviour although its output hash is unchanged (a dependency outside the hashed output).",
+  "fallback": "Exact tree, fast-forward (runner-up of 9b)."
+ },
+ "9c": {
+  "consequences": "A worker claims a package by pushing its branch; two pushes of the same branch conflict on the host.",
+  "back_check": "",
+  "p": 1,
+  "i": 2
+ },
+ "9d": {
+  "consequences": "A deterministic dispatcher reads the plan from GitHub issues and starts agents up to the cap; Git and GitHub are required, no offline work; the integrator's role list changes (C1.a).",
+  "back_check": "",
+  "p": 3,
+  "i": 4,
+  "tripwire": "GitHub's API limits or outages stop dispatch for a working day, or the issue bodies cannot hold the design input and output.",
+  "fallback": "The plan in the repository with issues as a projection (runner-up of 9d)."
+ },
+ "9e": {
+  "consequences": "New work starts only when the person consumes from the buffer; the person's pace sets the system's.",
+  "back_check": "Drum-buffer-rope (Goldratt) paces a line by its bottleneck; it learned that the buffer size must be watched or the drum starves.",
+  "p": 2,
+  "i": 2
+ },
+ "4e": {
+  "consequences": "A project names the SE version it needs and keeps an answers file; an update switches only on the person's yes and replays template changes.",
+  "back_check": "Copier and cruft replay template updates from an answers file; they learned that hand edits conflict with the replay and need a merge.",
+  "p": 2,
+  "i": 2
+ },
+ "10g": {
+  "consequences": "The benchmark runs every task with and without SE on the person's yes, and replays recorded sessions for overhead at no model cost.",
+  "back_check": "",
+  "p": 1,
+  "i": 2
+ },
+ "6f": {
+  "consequences": "Every kind of thing has an explain method; the default asks the agent; every resolved value carries its source.",
+  "back_check": "",
+  "p": 1,
+  "i": 2
+ }
+}

@@ -1,0 +1,1437 @@
+[
+ {
+  "id": "DEC-3a",
+  "facet": "3a Package",
+  "module": "Agent runtime (D2, C3, C4, C7, C13)",
+  "choice": "R3.22 Generated from SE's registry",
+  "in_box": true,
+  "points": 5,
+  "why": "SE generates its own plugin for now. Tripwire: APM becomes the standard packager; then scrutinize it again and latch onto it.",
+  "forced_by": "Guidance +1: Skills are written from the same registry that resolves a step's guidance, so SE can name which guidance file a harness was given.",
+  "evidence": "guessed, sourced",
+  "rejected": [
+   {
+    "option": "R3.4 One manifest, packager per harness (APM)",
+    "points": -3,
+    "reason": "Guardrails -1: Probe P3: APM kept the Copilot matcher as `Bash` (Copilot names it `bash`) and Copilot also reads .claude/settings.json, so the guard hook can miss a tool or fire twice."
+   },
+   {
+    "option": "R3.2 Harness plugin",
+    "points": 0,
+    "reason": "no mark below what exists; lost on points"
+   },
+   {
+    "option": "R3.5 Generator from one folder",
+    "points": 0,
+    "reason": "Version moves -1: Adds an outside generator whose version and folder format SE updates must track."
+   },
+   {
+    "option": "R3.25 Install script registers",
+    "points": -3,
+    "reason": "Stays in bounds -1: The script writes and removes entries in harness settings files itself instead of installing one unit the harness can uninstall as a whole, so a leftover or a clobbered hand edit is possible."
+   }
+  ],
+  "consequences": "SE keeps a generator per harness it supports; each harness's file formats are SE's to follow.",
+  "back_check": "APM (Microsoft) packages for many harnesses with a lockfile and hashes, and its community tracks format changes for free; we pay that tracking ourselves. Quackitect v5 generated its commands the same way and kept them in step.",
+  "p": 3,
+  "i": 2
+ },
+ {
+  "id": "DEC-3b",
+  "facet": "3b Hook to SE",
+  "module": "Agent runtime (D2, C3, C4, C7, C13)",
+  "choice": "R3.11 Thin hub client",
+  "in_box": true,
+  "points": 7,
+  "why": "Accepted.",
+  "forced_by": "Efficiency +1: P1 measured 7 to 10 ms per hook call for the whole process; bash plus a uv-started Python script costs more per call (not measured).",
+  "evidence": "guessed, sourced",
+  "rejected": [
+   {
+    "option": "R3.10 HTTP hook to SE",
+    "points": 1,
+    "reason": "Guardrails -1: When SE is not listening the hook's error path decides; Copilot allows on a timeout, so a guard may pass silently unless the harness treats a refused connection as deny."
+   },
+   {
+    "option": "R3.1 Shell scripts (old SE)",
+    "points": 0,
+    "reason": "no mark below what exists; lost on points"
+   }
+  ],
+  "consequences": "Every hook is one small program that talks to the hub; the hub must be up for hooks to reach SE.",
+  "back_check": "",
+  "p": 1,
+  "i": 2
+ },
+ {
+  "id": "DEC-3c",
+  "facet": "3c Who drives",
+  "module": "Agent runtime (D2, C3, C4, C7, C13)",
+  "choice": "R3.13 SE drives the agent (ACP)",
+  "in_box": true,
+  "points": 10,
+  "why": "Accepted after spike 1; SE sets the session mode; R19 terms risk.",
+  "forced_by": "Two fronts +1: SE opens build sessions itself (a child session is one more ACP session), so building runs while the person designs without the person starting it.",
+  "evidence": "guessed, sourced",
+  "rejected": [
+   {
+    "option": "Agent calls SE (MCP, hooks)",
+    "points": 0,
+    "reason": "no mark below what exists; lost on points"
+   },
+   {
+    "option": "R3.14 SE drives the SDK",
+    "points": 7,
+    "reason": "Version moves -1: Two SDKs (Copilot SDK in preview) become outside tools an update must keep compatible."
+   },
+   {
+    "option": "R3.15 SE launches the harness",
+    "points": 2,
+    "reason": "Version moves -1: SE must track each harness's command-line arguments across harness versions."
+   }
+  ],
+  "consequences": "SE starts every agent session it runs and speaks ACP to it; a harness without ACP needs an adapter. The person's own chat sessions stay outside and report through hooks.",
+  "back_check": "Zed and the ACP adapters drive Claude Code and Copilot CLI this way; they learned that the session mode must be set and permissions answered, which spike 1 confirmed.",
+  "p": 2,
+  "i": 5,
+  "tripwire": "An agent we need drops ACP, the adapter breaks on an update, or the terms forbid driving a subscription (R19).",
+  "fallback": "SE drives the agent through its SDK (runner-up of 3c)."
+ },
+ {
+  "id": "DEC-3d",
+  "facet": "3d Tool reach",
+  "module": "Agent runtime (D2, C3, C4, C7, C13)",
+  "choice": "MCP beside native tools",
+  "in_box": true,
+  "points": 0,
+  "why": "SE's tools via MCP, chosen for discovery: the agent finds them in its tool list on both paths. No gateway: the ACP stream and the pre-tool hook see every call. No cage: SE warns and does not interrupt, except for the block list. The doors stay: a block list of shell commands (Git, for example), enforced through the ACP permission requests and the pre-tool hook.",
+  "forced_by": "the person's call in the walk, over the best-marked option",
+  "evidence": "the walk",
+  "rejected": [
+   {
+    "option": "R3.9 Cage: SE tools only",
+    "points": 3,
+    "reason": "excluded: with a cage the guard sits in the MCP tools; D1 then guards nothing"
+   },
+   {
+    "option": "R3.16 MCP gateway",
+    "points": 4,
+    "reason": "Version moves -1: Adds a third-party gateway (OpenGate, AgentGate) an update must keep in step."
+   }
+  ],
+  "consequences": "SE's tools reach the agent as MCP beside its native tools; the guard sees native calls only through the pre-tool hook and the ACP permission requests.",
+  "back_check": "",
+  "p": 2,
+  "i": 3
+ },
+ {
+  "id": "DEC-3e",
+  "facet": "3e Observe",
+  "module": "Agent runtime (D2, C3, C4, C7, C13)",
+  "choice": "ACP session stream (new, from 3c)",
+  "in_box": false,
+  "points": null,
+  "why": "Every agent is started by SE, so the ACP stream (tool calls, usage) is the one source; no proxy, no OTel receiver, no transcript reader. The log module writes a format outside tools can read (OTel). Found in the walk: a combination of 3c with 3e, recorded for 5.3. Sessions the platform starts (the one the person talks to in the cloud) have no ACP stream; their hooks feed the same log module (5.3 finding).",
+  "forced_by": "the person's call in the walk, over the best-marked option",
+  "evidence": "the walk",
+  "rejected": [
+   {
+    "option": "R3.18 Transcript reader",
+    "points": 0,
+    "reason": "no mark below what exists; lost on points"
+   },
+   {
+    "option": "R3.19 OpenTelemetry receiver",
+    "points": 3,
+    "reason": "no mark below what exists; lost on points"
+   },
+   {
+    "option": "R3.17 Model API proxy",
+    "points": 4,
+    "reason": "Version moves -1: Must follow each provider's API format and a third-party proxy; for Copilot with GitHub's own models no hook point was found."
+   }
+  ],
+  "consequences": "The ACP stream is the only observation source for SE-run sessions; platform-started sessions feed the same log through hooks. Usage numbers are as good as what the agent reports over ACP.",
+  "back_check": "",
+  "p": 3,
+  "i": 3,
+  "tripwire": "An agent reports no usage, or wrong usage, over ACP, so a step's cost is unknown.",
+  "fallback": "OpenTelemetry receiver (runner-up of 3e) for that agent."
+ },
+ {
+  "id": "DEC-6a",
+  "facet": "6a Process data",
+  "module": "Agent runtime (D2, C3, C4, C7, C13)",
+  "choice": "R6.18 CUE",
+  "in_box": true,
+  "points": 2,
+  "why": "Accepted: CUE for process and template schemas. Conditions: agents understand it well, it renders well as HTML and as Markdown; the items themselves stay Markdown with YAML front matter (CUE checks YAML too), so most ground truth stays Markdown.",
+  "forced_by": "Tools +1: Schema and data unify and are checked by a Go library, so a wrong process file is refused deterministically.",
+  "evidence": "sourced",
+  "rejected": [
+   {
+    "option": "R6.5 Nested steps with evidence (v5)",
+    "points": 0,
+    "reason": "no mark below what exists; lost on points"
+   },
+   {
+    "option": "R6.4 SIPOC activities (v4)",
+    "points": -3,
+    "reason": "Guidance -1: Flat activities: guidance cannot attach to a nested part of a step."
+   },
+   {
+    "option": "R6.30 Linear step list",
+    "points": -8,
+    "reason": "Two fronts -1: Streams and a DAG are deferred until a test needs them, so build and design cannot run as parallel branches of the process."
+   }
+  ],
+  "consequences": "Process and template schemas are written in CUE; contributors read and write CUE; items stay Markdown with YAML front matter.",
+  "back_check": "CUE (Google lineage, used by Dagger and KubeVela) unifies schema and data; adopters report a steep start, which our agents take instead of people.",
+  "p": 2,
+  "i": 3
+ },
+ {
+  "id": "DEC-6b",
+  "facet": "6b Reuse",
+  "module": "Agent runtime (D2, C3, C4, C7, C13)",
+  "choice": "R6.33 Pinned resolution per use",
+  "in_box": true,
+  "points": 6,
+  "why": "Accepted: versions are pinned per use.",
+  "forced_by": "Guidance +1: Each use's resolved guidance and tools are pinned, so SE can say exactly which guidance a step use got.",
+  "evidence": "sourced",
+  "rejected": [
+   {
+    "option": "R6.17 Typed parameters, set at each use",
+    "points": 0,
+    "reason": "no mark below what exists; lost on points"
+   },
+   {
+    "option": "R6.18 CUE unification",
+    "points": -3,
+    "reason": "Guidance -1: Unification merges values order-free, so saying where one resolved value came from is harder than with explicit `with`."
+   }
+  ],
+  "consequences": "Each use records the exact version of the guidance and tools it resolved; an update changes nothing until a use is re-resolved.",
+  "back_check": "Lockfiles (npm, Cargo, Nix) do the same; they learned that lockfiles drift without a routine to refresh them.",
+  "p": 1,
+  "i": 2
+ },
+ {
+  "id": "DEC-6e",
+  "facet": "6e Guidance",
+  "module": "Agent runtime (D2, C3, C4, C7, C13)",
+  "choice": "R6.32 Tagged guidance on steps",
+  "in_box": true,
+  "points": 3,
+  "why": "Tags pick the step's guidance; SE opens the step with it, and a person gets the printed notes on the page. The agent's own skill discovery stays on: every skill stays listed by name, the agent may load any it finds useful, and SE logs which it loaded.",
+  "forced_by": "Guidance +1: A nested step inherits its parent's tags and adds its own, so guidance narrows to the step instead of a whole template.",
+  "evidence": "guessed",
+  "rejected": [
+   {
+    "option": "R6.26 Skill names only",
+    "points": 2,
+    "reason": "Without an agent -1: The step yields skill names that a harness loads; a person by hand gets names, not the printed notes."
+   },
+   {
+    "option": "R6.1 Tags (old SE)",
+    "points": 0,
+    "reason": "no mark below what exists; lost on points"
+   }
+  ],
+  "consequences": "Steps carry tags that pick their guidance; the agent's own skill discovery stays on and SE logs what it loaded.",
+  "back_check": "",
+  "p": 2,
+  "i": 2
+ },
+ {
+  "id": "DEC-7a",
+  "facet": "7a Settings store",
+  "module": "Agent runtime (D2, C3, C4, C7, C13)",
+  "choice": "A8 Settings as items",
+  "in_box": true,
+  "points": 2,
+  "why": "A setting is a Markdown item from a setting template: the description in the body, the value (at least the default) in the front matter; table views edit them later. A change ripples like any item change; the usual change is a session override. Agents read and write only through the warm model, whose generic write-protect list holds the settings files, so an agent cannot change a setting; a person can. This keeps F64 (settings are a person's act). Native tools bypass the warm model, so the settings paths are also on the doors' block list (pre-tool hook and ACP permission), and the watcher flags a settings change that did not come through the page (5.3 finding).",
+  "forced_by": "Project state and recovery +1: A project setting is shown and recovered like any other item, with its history in the repository, so the same state view covers it (row 7 A8).",
+  "evidence": "guessed",
+  "rejected": [
+   {
+    "option": "A3 Scoped YAML files",
+    "points": 0,
+    "reason": "no mark below what exists; lost on points"
+   },
+   {
+    "option": "A5 Files true, hub KV a projection",
+    "points": 1,
+    "reason": "no mark below what exists; lost on points"
+   },
+   {
+    "option": "A4 Hub KV only",
+    "points": -1,
+    "reason": "Project state and recovery -1: Project settings live only in one machine's KV bucket, not in the repository, so a colleague's clone or a fresh machine does not see them and F11.c's repository record is missing (row 7 A4, F11.c)."
+   },
+   {
+    "option": "A7 Event-sourced",
+    "points": 1,
+    "reason": "Version moves -1: Old events must stay replayable after every format change, a known cost of event sourcing (Fowler, cited in row 7)."
+   }
+  ],
+  "consequences": "Settings are Markdown items guarded by the warm model's write list, the doors' block list and the watcher; a person changes them on the page or the CLI.",
+  "back_check": "",
+  "p": 2,
+  "i": 3
+ },
+ {
+  "id": "DEC-7b",
+  "facet": "7b Chat holds",
+  "module": "Agent runtime (D2, C3, C4, C7, C13)",
+  "choice": "B2 Re-stated at compaction",
+  "in_box": true,
+  "points": 6,
+  "why": "Accepted.",
+  "forced_by": "Guidance +1: After a compaction or resume the agent gets its non-default settings back in context, so it follows them and SE can point to what it was told (row 7 B2; PreCompact and SessionStart compact in both harnesses' hook docs).",
+  "evidence": "guessed, sourced",
+  "rejected": [
+   {
+    "option": "B1 File keyed by session",
+    "points": 0,
+    "reason": "no mark below what exists; lost on points"
+   },
+   {
+    "option": "B3 Rebuilt from the transcript",
+    "points": -2,
+    "reason": "Guardrails -1: A replay that does not tell a person's line from an agent's line applies a settings command the agent wrote, getting around the reserved-act check (F64)."
+   }
+  ],
+  "consequences": "SE re-states the session's non-default state after every compaction or resume; it must know when one happened.",
+  "back_check": "",
+  "p": 2,
+  "i": 2
+ },
+ {
+  "id": "DEC-7c",
+  "facet": "7c Proof of a person",
+  "module": "Agent runtime (D2, C3, C4, C7, C13)",
+  "choice": "C4 Act on an SE page",
+  "in_box": true,
+  "points": 9,
+  "why": "Accepted (a bless button on the page). Session overrides are free (chat, logged); a project setting is a reserved act on the page or the CLI (F11.a, F11.d, F64 reworded; 5.3 finding).",
+  "forced_by": "Efficiency +1: Settings, overrides and blesses happen on the same SE page the person already uses as the primary interface, so no switch to a terminal per act (row 7 C4, cockpit decision).",
+  "evidence": "guessed, sourced",
+  "rejected": [
+   {
+    "option": "C1 Typed command caught before the model",
+    "points": 2,
+    "reason": "Without an agent -1: The act exists only inside an agent chat; a person working by hand with the CLI has no route through it, where C3 is a plain command."
+   },
+   {
+    "option": "C3 Terminal command",
+    "points": 0,
+    "reason": "no mark below what exists; lost on points"
+   },
+   {
+    "option": "C7 Harness ask",
+    "points": -1,
+    "reason": "Two fronts -1: The yes needs the person at that agent's chat, so a background worker waits while the person designs elsewhere; Copilot's cloud agent treats ask as deny (Copilot CLI hooks reference, row 7 C7)."
+   },
+   {
+    "option": "C5 OS user",
+    "points": 2,
+    "reason": "Efficiency -1: Each reserved act adds an OS check (sudo or UAC) the person must pass."
+   },
+   {
+    "option": "C6 Signed act",
+    "points": 0,
+    "reason": "Efficiency -1: Each reserved act costs the person a passphrase or a key touch on top of the act."
+   }
+  ],
+  "consequences": "A reserved act (bless, project setting) needs the SE page or CLI; a chat message never counts as a person.",
+  "back_check": "",
+  "p": 1,
+  "i": 4,
+  "tripwire": "A reserved act is done without a person, for example an agent pressing the page's button through a browser tool.",
+  "fallback": "Typed command caught before the model (runner-up of 7c) as a second proof."
+ },
+ {
+  "id": "DEC-7d",
+  "facet": "7d Guard stands",
+  "module": "Agent runtime (D2, C3, C4, C7, C13)",
+  "choice": "D1 Pre-tool hook to the hub",
+  "in_box": true,
+  "points": 0,
+  "why": "Accepted.",
+  "forced_by": "nothing marked better than what exists today, so what exists stays (tie rule)",
+  "evidence": "the walk",
+  "rejected": [
+   {
+    "option": "D3 MCP cage",
+    "points": -5,
+    "reason": "Efficiency -2: The cage cost 29,300 tokens per turn in quackitect v3 and was dropped in v4, far beyond twice the overhead of a hook call (row 7 D3)."
+   },
+   {
+    "option": "D2 OS sandbox",
+    "points": -5,
+    "reason": "Guardrails -2: A sandbox only fences files; it gives no verdict per action, so a refused --no-verify, a reserved-act command from the agent (C3) and guard levels are no longer enforced (row 7 D2, pruned: OS sandbox as the only wall)."
+   }
+  ],
+  "consequences": "Every guard stands in the pre-tool hook, which asks the hub; without the hub the hook must fail closed for the block list.",
+  "back_check": "",
+  "p": 2,
+  "i": 3
+ },
+ {
+  "id": "DEC-7e",
+  "facet": "7e Push guard",
+  "module": "Agent runtime (D2, C3, C4, C7, C13)",
+  "choice": "E1 Tracked pre-push hook",
+  "in_box": true,
+  "points": 1,
+  "why": "Accepted.",
+  "forced_by": "Version moves +1: The hook is tracked in the repository, so a new hook version reaches every clone with a pull instead of a reinstall per clone (row 7 E1, core.hooksPath).",
+  "evidence": "guessed",
+  "rejected": [
+   {
+    "option": "E2 Local gate remote",
+    "points": 0,
+    "reason": "Project state and recovery -1: Work sits in a local bare repository before it is forwarded, so a crash between gate and forward leaves the state split across two remotes."
+   },
+   {
+    "option": "E3 Hook by RUNME",
+    "points": 0,
+    "reason": "no mark below what exists; lost on points"
+   }
+  ],
+  "consequences": "The push guard is a hook tracked in the repository; it works only where SE is installed (no CI, DEC15).",
+  "back_check": "pre-commit and husky ship hooks the same way and learned they are skipped with --no-verify; our block list covers that flag.",
+  "p": 2,
+  "i": 3
+ },
+ {
+  "id": "DEC-7f",
+  "facet": "7f Override",
+  "module": "Agent runtime (D2, C3, C4, C7, C13)",
+  "choice": "F3 One action",
+  "in_box": true,
+  "points": 0,
+  "why": "Not time-boxed: a wall that comes back by itself changes behaviour nobody understands. One action, at most per session.",
+  "forced_by": "Guardrails +1: The wall stands again after one let-through action, so a forgotten override cannot leave a guard down (row 7 F3, Codex per-request approval).",
+  "evidence": "guessed, sourced",
+  "rejected": [
+   {
+    "option": "F2 Time-boxed",
+    "points": 3,
+    "reason": "no mark below what exists; lost on points"
+   },
+   {
+    "option": "F4 Lowered level",
+    "points": 0,
+    "reason": "no mark below what exists; lost on points"
+   },
+   {
+    "option": "F1 Tag",
+    "points": -1,
+    "reason": "Modularity -1: A separate override object beside guard levels is a second mechanism where F4 uses the settings change alone (row 7 F4 trimming)."
+   }
+  ],
+  "consequences": "An override lets one action through and the wall stands again; a person who needs more repeats it, each logged.",
+  "back_check": "",
+  "p": 2,
+  "i": 1
+ },
+ {
+  "id": "DEC-10a",
+  "facet": "10a Notes",
+  "module": "Agent runtime (D2, C3, C4, C7, C13)",
+  "choice": "N7 Marker in the transcript",
+  "in_box": true,
+  "points": 1,
+  "why": "A note is a tagged line in the agent's output; SE takes it out of the ACP stream as it passes and keeps it in memory and the local log (private). A person uses `se note` or the /se-note command. The close step collects them. Risk: a forgotten or garbled tag loses the note.",
+  "forced_by": "Efficiency +1: A note is one tagged line in the agent's output; no tool call and no store.",
+  "evidence": "guessed, sourced",
+  "rejected": [
+   {
+    "option": "N3 One file per note, outside the repo",
+    "points": 0,
+    "reason": "no mark below what exists; lost on points"
+   },
+   {
+    "option": "N4 Session artifact",
+    "points": -1,
+    "reason": "Version moves -1: The store depends on each harness's artifact interface, an outside tool that moves with the harness (row 10 N4)."
+   },
+   {
+    "option": "N5 Hub note",
+    "points": 4,
+    "reason": "no mark below what exists; lost on points"
+   }
+  ],
+  "consequences": "Notes depend on the agent writing a tag SE recognises in its output; a garbled tag loses the note.",
+  "back_check": "",
+  "p": 3,
+  "i": 2,
+  "tripwire": "The close step finds note-like lines SE did not catch.",
+  "fallback": "Hub note (runner-up of 10a): the agent calls an SE tool."
+ },
+ {
+  "id": "DEC-10b",
+  "facet": "10b Close",
+  "module": "Agent runtime (D2, C3, C4, C7, C13)",
+  "choice": "R8 Empty session, no report",
+  "in_box": true,
+  "points": 6,
+  "why": "Accepted.",
+  "forced_by": "Efficiency +1: A session with no notes and no findings closes with no agent turn (row 10 R8).",
+  "evidence": "guessed, sourced",
+  "rejected": [
+   {
+    "option": "R2 Session-end hook",
+    "points": 0,
+    "reason": "no mark below what exists; lost on points"
+   },
+   {
+    "option": "N8 Digest at checkpoints",
+    "points": -1,
+    "reason": "Efficiency -1: Mapping notes to findings at every compaction is a model turn per checkpoint, not once per session."
+   }
+  ],
+  "consequences": "A session with nothing to say leaves no report; the retro reads absence as nothing found.",
+  "back_check": "",
+  "p": 1,
+  "i": 1
+ },
+ {
+  "id": "DEC-10c",
+  "facet": "10c Private check",
+  "module": "Agent runtime (D2, C3, C4, C7, C13)",
+  "choice": "R5 Pattern scrub",
+  "in_box": true,
+  "points": 0,
+  "why": "The person does not read drafts.",
+  "forced_by": "nothing marked better than what exists today, so what exists stays (tie rule)",
+  "evidence": "the walk",
+  "rejected": [
+   {
+    "option": "R7 Pattern scrub plus the person reads",
+    "points": 0,
+    "reason": "Efficiency -1: The person is asked once more per closed session."
+   },
+   {
+    "option": "R6 gitleaks",
+    "points": -1,
+    "reason": "Version moves -1: An outside binary and its rule set that RUNME installs and every update must keep in step (row 10 R6)."
+   }
+  ],
+  "consequences": "Findings go public after a pattern scrub alone; what the patterns miss can leak.",
+  "back_check": "Secret scanners (gitleaks) learned that patterns miss what they do not know; they add allow lists and entropy checks.",
+  "p": 2,
+  "i": 4,
+  "tripwire": "A private detail is found in a public finding.",
+  "fallback": "Pattern scrub plus the person reads (runner-up of 10c)."
+ },
+ {
+  "id": "DEC-10d",
+  "facet": "10d Measure",
+  "module": "Agent runtime (D2, C3, C4, C7, C13)",
+  "choice": "M5 Hub log",
+  "in_box": true,
+  "points": 3,
+  "why": "Through a log module: the hub stays plain and empty; everything it does comes in through a module. Long-term store for replay and the retro: a private per-session artifact in Claude (as for notes). Logs never go into the repository; without artifacts, old logs stay local only.",
+  "forced_by": "Project state and recovery +1: Step times and SE tool calls come from the hub's own log, which exists even when a transcript is missing or unreadable (row 10 M5, F22.h).",
+  "evidence": "guessed",
+  "rejected": [
+   {
+    "option": "M1 Transcript adapters",
+    "points": 0,
+    "reason": "no mark below what exists; lost on points"
+   },
+   {
+    "option": "M3 OpenTelemetry",
+    "points": -1,
+    "reason": "Version moves -1: The GenAI semantic conventions are still marked development, and a local collector is one more outside tool to keep (row 10 M3)."
+   },
+   {
+    "option": "M4 ccusage",
+    "points": -1,
+    "reason": "Version moves -1: An npm tool that reads Claude Code's transcript layout, so it moves with both (row 10 M4)."
+   }
+  ],
+  "consequences": "The log is a module on the hub in a format outside tools read; old logs live as private per-session artifacts, never in the repository; without artifacts they stay local.",
+  "back_check": "",
+  "p": 2,
+  "i": 2
+ },
+ {
+  "id": "DEC-10e",
+  "facet": "10e Retro finds",
+  "module": "Agent runtime (D2, C3, C4, C7, C13)",
+  "choice": "A6 Exceedance per step",
+  "in_box": true,
+  "points": 6,
+  "why": "Both: exceedance per step and the repeated-sequence miner (retries filtered). The retro ranks findings by total time, cost per run times how often it runs: an expensive step and a cheap one done often are both worth a look.",
+  "forced_by": "Efficiency +1: The retro finds the costly steps without a model reading transcripts.",
+  "evidence": "guessed, sourced",
+  "rejected": [
+   {
+    "option": "A3 Repeated sequences",
+    "points": 6,
+    "reason": "no mark below what exists; lost on points"
+   },
+   {
+    "option": "A4 Model induction",
+    "points": -1,
+    "reason": "Efficiency -1: Each retro adds a model reading past trajectories."
+   },
+   {
+    "option": "A8 Micro-retro at close",
+    "points": 0,
+    "reason": "no mark below what exists; lost on points"
+   }
+  ],
+  "consequences": "The retro runs both miners and ranks by total time; both need the log of every step.",
+  "back_check": "Process mining (Celonis, PM4Py) finds both costly steps and frequent loops; it learned that the event log's quality decides the result.",
+  "p": 2,
+  "i": 2
+ },
+ {
+  "id": "DEC-10f",
+  "facet": "10f Accepted tool",
+  "module": "Agent runtime (D2, C3, C4, C7, C13)",
+  "choice": "B2 Ordinary work item",
+  "in_box": true,
+  "points": 0,
+  "why": "Findings from the retro and from overhauls become ordinary work items; the next retro evaluates them.",
+  "forced_by": "nothing marked better than what exists today, so what exists stays (tie rule)",
+  "evidence": "the walk",
+  "rejected": [
+   {
+    "option": "B3 Made once by a strong model",
+    "points": -2,
+    "reason": "Guardrails -1: The tool goes from proposal to tool without the inner loop's two blesses, so unreviewed work lands (row 10 B3 against B2)."
+   },
+   {
+    "option": "B4 Skill evaluated with and without",
+    "points": -1,
+    "reason": "Efficiency -1: Each accepted proposal adds eval runs with and without the skill."
+   }
+  ],
+  "consequences": "Retro and overhaul findings enter the plan as ordinary work items and wait their turn.",
+  "back_check": "",
+  "p": 1,
+  "i": 1
+ },
+ {
+  "id": "DEC-2a",
+  "facet": "2a Page",
+  "module": "Cockpit (D1, D5, C14, C1, C2)",
+  "choice": "O1 Go template, one self-contained file",
+  "in_box": true,
+  "points": 1,
+  "why": "Always a self-contained file; it tries the server first and falls back to the data island in the file (pages must go by email). A reserved act in a returned file carries no proof of a person; accepted: the person who collects the file is responsible for it (5.3 finding).",
+  "forced_by": "Two fronts +1: A colleague or a hand taker fills the page offline with nothing behind it and returns the file (probe P1: saved copy reopened with the network off, Go reads the answers back), so a hand-taken package does not wait for SE to be running.",
+  "evidence": "guessed, sourced",
+  "rejected": [
+   {
+    "option": "O12 Local page served by SE (htmx)",
+    "points": 0,
+    "reason": "no mark below what exists; lost on points"
+   },
+   {
+    "option": "O14 Page inside the harness (MCP Apps)",
+    "points": -6,
+    "reason": "Two fronts -1: The page exists only while a harness session is open, and a colleague without SE and an agent cannot use it, so hand takers and offline review drop out."
+   },
+   {
+    "option": "O17 PDF form",
+    "points": -4,
+    "reason": "Project state and recovery -1: A PDF form is a static snapshot; it cannot show the current state of an item."
+   },
+   {
+    "option": "O16 Word round trip",
+    "points": -7,
+    "reason": "Efficiency -1: Comments on unaccepted insertions are lost and some round trips break the file (pandoc issue 9833), which costs the person extra correction rounds."
+   }
+  ],
+  "consequences": "Every page is one self-contained file that works by email; it tries the server first, then its own data island.",
+  "back_check": "TiddlyWiki has lived as one self-saving HTML file for twenty years; it paid with browser save quirks and large files.",
+  "p": 2,
+  "i": 3
+ },
+ {
+  "id": "DEC-2b",
+  "facet": "2b Answers back",
+  "module": "Cockpit (D1, D5, C14, C1, C2)",
+  "choice": "O3 Save in place (File System Access)",
+  "in_box": true,
+  "points": 2,
+  "why": "With the download as the fallback that always works; a server is used when it is there, which is rare (online sessions).",
+  "forced_by": "Project state and recovery +1: The answers land in the very file SE reads, so the item's state is current without the person moving a download back; works only in Chromium (web.dev table), elsewhere it is the datum.",
+  "evidence": "sourced",
+  "rejected": [
+   {
+    "option": "O2 Save as download",
+    "points": 0,
+    "reason": "no mark below what exists; lost on points"
+   },
+   {
+    "option": "O4 Feedback server named in the page",
+    "points": 1,
+    "reason": "Guardrails -1: The probe server accepts posts with Access-Control-Allow-Origin * from any page; without proof of who answered (open question 2), an answer or bless can be posted by anyone who reaches the port."
+   },
+   {
+    "option": "O34 File only",
+    "points": 0,
+    "reason": "no mark below what exists; lost on points"
+   },
+   {
+    "option": "O28 Mail link",
+    "points": -6,
+    "reason": "Efficiency -1: The answers arrive as mail text that the person or an agent must read and enter into SE, an extra model call or manual step per answer."
+   },
+   {
+    "option": "O21 Phone lane",
+    "points": 0,
+    "reason": "Stays in bounds -1: Decisions go out through a push relay (ntfy) outside the machine and the project."
+   }
+  ],
+  "consequences": "Answers are saved into the same file where the browser allows it, else downloaded; SE reads them back from the file.",
+  "back_check": "TiddlyWiki learned that saving in place breaks across browsers; the File System Access API is Chromium-only, so the download fallback stays.",
+  "p": 3,
+  "i": 2
+ },
+ {
+  "id": "DEC-2c",
+  "facet": "2c Form built by",
+  "module": "Cockpit (D1, D5, C14, C1, C2)",
+  "choice": "O26 Own widget per field type, from the template",
+  "in_box": true,
+  "points": 0,
+  "why": "Accepted.",
+  "forced_by": "nothing marked better than what exists today, so what exists stays (tie rule)",
+  "evidence": "the walk",
+  "rejected": [
+   {
+    "option": "O10 JSON Schema form library",
+    "points": -3,
+    "reason": "Lean output -1: Every page carries a whole form library, most of it for schema features no template uses (rule of least power, row 2 heuristics)."
+   },
+   {
+    "option": "O13 MCP elicitation",
+    "points": -9,
+    "reason": "Efficiency -1: Form mode takes flat schemas only (MCP spec 2025-11-25), so a nested template needs several elicitations, more times the person is asked."
+   }
+  ],
+  "consequences": "SE writes one widget per field type; a new field type needs a new widget.",
+  "back_check": "",
+  "p": 1,
+  "i": 2
+ },
+ {
+  "id": "DEC-2d",
+  "facet": "2d Comments",
+  "module": "Cockpit (D1, D5, C14, C1, C2)",
+  "choice": "O8 Annotation island in the file",
+  "in_box": true,
+  "points": 0,
+  "why": "No Git in comments: comments are private like notes; findings are public.",
+  "forced_by": "the person's call in the walk, over the best-marked option",
+  "evidence": "the walk",
+  "rejected": [
+   {
+    "option": "O9 Anchoring library inlined",
+    "points": -1,
+    "reason": "Version moves -1: An outside library (Apache Annotator, incubator) is inlined into each review copy and must be tracked across updates."
+   },
+   {
+    "option": "O22 Git notes",
+    "points": 1,
+    "reason": "Version moves -1: Notes need their own refspec and git-appraise's format; a move of that tool's format must be migrated."
+   },
+   {
+    "option": "O16 Word comments",
+    "points": -5,
+    "reason": "Efficiency -1: Comments on unaccepted insertions are dropped (pandoc 9833); the person must find and redo them."
+   }
+  ],
+  "consequences": "Comments live in the page file and stay private; findings are the public channel.",
+  "back_check": "",
+  "p": 1,
+  "i": 1
+ },
+ {
+  "id": "DEC-2e",
+  "facet": "2e Overview",
+  "module": "Cockpit (D1, D5, C14, C1, C2)",
+  "choice": "O29 Ticket rail",
+  "in_box": true,
+  "points": 5,
+  "why": "Accepted in principle, like the corporate cockpit; tickets link to their pages; a 'waiting for you' filter. The concrete form is researched in chapter 6 (prior art to orient on).",
+  "forced_by": "Two fronts +1: The rail is the one queue in plan order (F56.a) with ages, so a waiting item is seen before a worker starves.",
+  "evidence": "guessed",
+  "rejected": [
+   {
+    "option": "O7 Decision deck",
+    "points": 0,
+    "reason": "Two fronts -1: Batching decisions into one pass holds back items until the pass, so the build front waits on the person longer."
+   },
+   {
+    "option": "O5 Local review server",
+    "points": 0,
+    "reason": "no mark below what exists; lost on points"
+   },
+   {
+    "option": "O15 Agent platform page store",
+    "points": -2,
+    "reason": "Stays in bounds -1: Project state is written to a hosted store outside the machine and the project."
+   }
+  ],
+  "consequences": "The overview is a ticket rail in plan order; its concrete form is researched in chapter 6.",
+  "back_check": "Kitchen ticket rails and kanban boards show one queue to the one who acts; the corporate cockpit's 'ready for you' queue worked the same way.",
+  "p": 1,
+  "i": 2
+ },
+ {
+  "id": "DEC-4a",
+  "facet": "4a State from",
+  "module": "Cockpit (D1, D5, C14, C1, C2)",
+  "choice": "R4.3 Warm index, derived on read",
+  "in_box": true,
+  "points": 2,
+  "why": "The file index is a module like any other; its changes ripple through the system's normal change propagation (whoever consumes a value is informed), so no separate state publishing.",
+  "forced_by": "Project state and recovery +1: The index is in memory and kept in step by a watcher and hash check (old SE go-core.md), so a read is instant and a hand edit is seen at once; after a crash it is rebuilt from disk like the datum. The datum already reads 1,000 steps in 31 ms (row 4 probe 1), so the gain is small.",
+  "evidence": "sourced",
+  "rejected": [
+   {
+    "option": "R4.24 Input hashes in checkpoint trailers",
+    "points": 0,
+    "reason": "no mark below what exists; lost on points"
+   },
+   {
+    "option": "R4.9 Lock file of hashes",
+    "points": -6,
+    "reason": "Two fronts -1: One committed lock file of every stage's hashes conflicts when parallel branches check in (row 6 pruned list, F57)."
+   },
+   {
+    "option": "R4.40 Published on change",
+    "points": 6,
+    "reason": "no mark below what exists; lost on points"
+   }
+  ],
+  "consequences": "SE keeps a warm in-memory index of the project files; its changes ripple like any module's, and nothing is published separately.",
+  "back_check": "",
+  "p": 2,
+  "i": 3
+ },
+ {
+  "id": "DEC-6c",
+  "facet": "6c Out of date",
+  "module": "Cockpit (D1, D5, C14, C1, C2)",
+  "choice": "R6.19 Input hashes at checkpoints",
+  "in_box": true,
+  "points": 0,
+  "why": "Accepted.",
+  "forced_by": "nothing marked better than what exists today, so what exists stays (tie rule)",
+  "evidence": "the walk",
+  "rejected": [
+   {
+    "option": "R6.7 Task checksums",
+    "points": -3,
+    "reason": "Project state and recovery -1: Task keeps its checksums in a local folder outside Git, so a clone on another machine sees every step out of date; the datum's trailers travel with the history (probe P1)."
+   },
+   {
+    "option": "R6.8 Lock file (DVC)",
+    "points": -4,
+    "reason": "Two fronts -1: A committed dvc.lock conflicts when parallel branches each record stages (row 6 pruned list)."
+   },
+   {
+    "option": "R6.10 Red-green, early cutoff",
+    "points": -2,
+    "reason": "Project state and recovery -1: rustc keeps the dependency graph of its last run on disk; that stored graph can go stale after a crash or branch switch, while the datum derives everything at each read. The early cutoff itself the datum already shows (probe P1: unknown turns green without rework)."
+   }
+  ],
+  "consequences": "Each checkpoint stores the hashes of its inputs; a changed hash marks the step out of date.",
+  "back_check": "Build tools (Bazel, Nix) key results by input hashes; they learned that a missed input gives a silent stale result.",
+  "p": 2,
+  "i": 3
+ },
+ {
+  "id": "DEC-6d",
+  "facet": "6d Next",
+  "module": "Cockpit (D1, D5, C14, C1, C2)",
+  "choice": "R6.16 Worklist per role",
+  "in_box": true,
+  "points": 9,
+  "why": "With 'toward a goal': the out-of-date steps on the path to the caller's goal (default: the next gate), cut to the caller's role; computed at each ask, cached where it is expensive and its inputs did not change (C11).",
+  "forced_by": "Two fronts +1: Each role sees only what waits for it (Camunda candidate groups, quack v4 pulled), so the person's reviews and the build pool's work run side by side (F7.c).",
+  "evidence": "guessed, sourced",
+  "rejected": [
+   {
+    "option": "R6.22 From position, never stored",
+    "points": 0,
+    "reason": "no mark below what exists; lost on points"
+   },
+   {
+    "option": "R6.35 Toward a goal",
+    "points": 3,
+    "reason": "no mark below what exists; lost on points"
+   }
+  ],
+  "consequences": "'What next' is computed per caller from role and goal at each ask, cached only where expensive.",
+  "back_check": "Camunda's candidate groups give each role its own task list; it learned that lists need a clear owner per task.",
+  "p": 1,
+  "i": 2
+ },
+ {
+  "id": "DEC-8a",
+  "facet": "8a Templates",
+  "module": "Quality gate (C6, C8, C9, C12)",
+  "choice": "8.4 CUE",
+  "in_box": true,
+  "points": 1,
+  "why": "Same language as the process data (6a).",
+  "forced_by": "Tools +1: CUE derives a template by unification and points to file and line; probe P2 showed JSON Schema's allOf derivation adds spurious unknown-field errors once the parent part fails, which CUE's closed definitions should not repeat. Embedded as a Go library, so no extra process.",
+  "evidence": "guessed",
+  "rejected": [
+   {
+    "option": "8.3 JSON Schema in Go",
+    "points": 0,
+    "reason": "no mark below what exists; lost on points"
+   },
+   {
+    "option": "8.5 Typed records (TRLC)",
+    "points": -3,
+    "reason": "Tools -1: TRLC ships only in Python (row 8: 'shipped (Python); idea for Go'), so each check starts an outside process, and its own record language gives no direct tool schema or HTML form for F44.c."
+   }
+  ],
+  "consequences": "Templates are CUE, the same language as the process data.",
+  "back_check": "",
+  "p": 2,
+  "i": 3
+ },
+ {
+  "id": "DEC-8b",
+  "facet": "8b Editor",
+  "module": "Quality gate (C6, C8, C9, C12)",
+  "choice": "8.7 Own language server",
+  "in_box": true,
+  "points": 4,
+  "why": "Accepted: the same checks as the gate, for Markdown front matter and CUE alike; other editors need configuration only.",
+  "forced_by": "Tools +1: The editor shows exactly the findings of the C6 checks (row 8: 'No second checker'), including checks a schema cannot express such as broken references (probe P3), so editor and gate never disagree.",
+  "evidence": "guessed, sourced",
+  "rejected": [
+   {
+    "option": "8.6 YAML language server",
+    "points": 0,
+    "reason": "no mark below what exists; lost on points"
+   }
+  ],
+  "consequences": "SE ships its own language server; editors other than the reference one need configuration.",
+  "back_check": "",
+  "p": 2,
+  "i": 2
+ },
+ {
+  "id": "DEC-8c",
+  "facet": "8c Prose",
+  "module": "Quality gate (C6, C8, C9, C12)",
+  "choice": "8.8 Vale with SE style",
+  "in_box": true,
+  "points": 0,
+  "why": "Fine if its install problems are solved.",
+  "forced_by": "nothing marked better than what exists today, so what exists stays (tie rule)",
+  "evidence": "the walk",
+  "rejected": [
+   {
+    "option": "8.10 STE linter",
+    "points": -5,
+    "reason": "Lean output -1: stelint checks only against ASD-STE100 (F32.c); the foreshadowing and terms rules that the Vale style decides (probe P4) fall away."
+   },
+   {
+    "option": "8.11 Review agent per rule",
+    "points": -13,
+    "reason": "Efficiency -2: Each prose check costs model calls, one criterion per rule, where Vale costs none."
+   }
+  ],
+  "consequences": "Prose checks use Vale with SE's style; Vale must install cleanly on Windows and Linux.",
+  "back_check": "Vale is used by GitLab and Datadog docs; its rule packages need upkeep as the style grows.",
+  "p": 3,
+  "i": 1
+ },
+ {
+  "id": "DEC-8d",
+  "facet": "8d Monitors",
+  "module": "Quality gate (C6, C8, C9, C12)",
+  "choice": "8.14 Daemon with watcher",
+  "in_box": true,
+  "points": 4,
+  "why": "The monitors check the warm in-memory model, which covers every file of interest.",
+  "forced_by": "Guardrails +1: The watcher sees every file change in the project, also those made by a shell command, another tool or the person's editor, which a post-tool hook only sees as a tool call.",
+  "evidence": "guessed, sourced",
+  "rejected": [
+   {
+    "option": "8.13 Post-tool hooks",
+    "points": 0,
+    "reason": "no mark below what exists; lost on points"
+   }
+  ],
+  "consequences": "Monitors run in the daemon against the warm model and see every file change, also hand edits.",
+  "back_check": "",
+  "p": 2,
+  "i": 2
+ },
+ {
+  "id": "DEC-8e",
+  "facet": "8e Trace",
+  "module": "Quality gate (C6, C8, C9, C12)",
+  "choice": "8.26 Derived from what exists",
+  "in_box": true,
+  "points": 10,
+  "why": "Accepted.",
+  "forced_by": "Efficiency +1: No link tables or edges for the agent or person to write and keep; trace comes from a map file, test doc comments and the import graph.",
+  "evidence": "guessed, sourced",
+  "rejected": [
+   {
+    "option": "8.28 Git trailers",
+    "points": -7,
+    "reason": "Lean output -1: Trace of a code region from blame degrades when code is moved or reformatted, and a commit touching several requirements blurs which region serves which, so orphans are found less reliably."
+   },
+   {
+    "option": "8.20 Suspect fields (quack)",
+    "points": 0,
+    "reason": "no mark below what exists; lost on points"
+   },
+   {
+    "option": "8.21 Doorstop",
+    "points": -4,
+    "reason": "Tools -1: A Python process per trace or integrity check instead of an in-process Go read."
+   },
+   {
+    "option": "8.22 OpenFastTrace",
+    "points": -1,
+    "reason": "Tools -1: A JVM start per trace run is a large per-call overhead."
+   }
+  ],
+  "consequences": "Trace links are derived from what exists; nobody writes link tables.",
+  "back_check": "",
+  "p": 1,
+  "i": 3
+ },
+ {
+  "id": "DEC-8f",
+  "facet": "8f Test selection",
+  "module": "Quality gate (C6, C8, C9, C12)",
+  "choice": "8.40 Go test cache",
+  "in_box": true,
+  "points": 6,
+  "why": "With the contract layer; the ripple algorithm must be tested (old SE retested too much).",
+  "forced_by": "Efficiency +1: Probe P1: body, comment and dead-branch edits that compile to the same binary stayed cached; an import-based door reruns those packages.",
+  "evidence": "guessed, sourced",
+  "rejected": [
+   {
+    "option": "8.41 Affected packages",
+    "points": 3,
+    "reason": "no mark below what exists; lost on points"
+   },
+   {
+    "option": "8.43 File deps per test",
+    "points": -2,
+    "reason": "Guardrails -1: Files read by child processes are missed (row 8, safety study), so an affected test can be skipped and the push guard passes unproven work."
+   },
+   {
+    "option": "8.42 Old test door",
+    "points": 0,
+    "reason": "no mark below what exists; lost on points"
+   }
+  ],
+  "consequences": "Test selection relies on Go's test cache; non-Go modules need their own selection.",
+  "back_check": "Go's cache reruns only tests whose inputs changed; it does not see files read at run time unless declared, the case old SE retested around.",
+  "p": 2,
+  "i": 3,
+  "tripwire": "A test the ripple skipped fails later on the merged result.",
+  "fallback": "Affected packages (runner-up of 8f)."
+ },
+ {
+  "id": "DEC-8g",
+  "facet": "8g Contracts",
+  "module": "Quality gate (C6, C8, C9, C12)",
+  "choice": "8.45 Contract layer on the cache",
+  "in_box": true,
+  "points": 2,
+  "why": "Accepted, with 8f: the contract layer stops the ripple where a tested contract holds.",
+  "forced_by": "Efficiency +1: Probe P1: a helper change reran its users' tests; the contract layer keeps them closed while the contract results stay the same.",
+  "evidence": "guessed, sourced",
+  "rejected": [
+   {
+    "option": "Whole suite on change",
+    "points": 0,
+    "reason": "no mark below what exists; lost on points"
+   }
+  ],
+  "consequences": "Each module's contract tests stop the ripple where the contract holds; contracts must be kept current.",
+  "back_check": "Pact's consumer-driven contracts learned that contracts rot unless consumers own them; Q11.c makes users' expectations the contract tests.",
+  "p": 2,
+  "i": 3
+ },
+ {
+  "id": "DEC-9f",
+  "facet": "9f Release",
+  "module": "Quality gate (C6, C8, C9, C12)",
+  "choice": "R6 git-cliff",
+  "in_box": true,
+  "points": 4,
+  "why": "Accepted.",
+  "forced_by": "Guardrails +1: cocogitto checks commits and can refuse malformed ones, so a missing or wrong kind is caught before release.",
+  "evidence": "sourced",
+  "rejected": [
+   {
+    "option": "R2 Kind from trailers",
+    "points": 0,
+    "reason": "no mark below what exists; lost on points"
+   },
+   {
+    "option": "R9 Process content",
+    "points": -1,
+    "reason": "Guardrails -1: Without a function folding the kind, the bump rests on a checklist being followed; nothing computes and checks the highest kind."
+   },
+   {
+    "option": "R5 Change files",
+    "points": 1,
+    "reason": "Version moves -1: Change files are a stored format, and changesets or knope are outside tools (Node or Rust) to pin."
+   },
+   {
+    "option": "R4 GoReleaser locally",
+    "points": -2,
+    "reason": "Guardrails -1: GoReleaser takes the tag as given; nothing folds or checks the release kind, so a wrong bump is not stopped."
+   }
+  ],
+  "consequences": "Release notes come from commit messages; commits must follow the convention.",
+  "back_check": "git-cliff with conventional commits is widely used; it learned that the notes are only as good as the messages.",
+  "p": 1,
+  "i": 1
+ },
+ {
+  "id": "DEC-4b",
+  "facet": "4b Checkpoint",
+  "module": "Merge queue (D3, C10, C11)",
+  "choice": "R4.1 Commit on the work branch",
+  "in_box": true,
+  "points": 0,
+  "why": "Keep what exists.",
+  "forced_by": "nothing marked better than what exists today, so what exists stays (tie rule)",
+  "evidence": "the walk",
+  "rejected": [
+   {
+    "option": "R4.25 Side ref, gates on the line",
+    "points": -5,
+    "reason": "Two fronts -1: Steps between gates live on a local ref. Row 9 (T2) measured that a cloud box's Git proxy refuses pushes outside refs/heads/, so a cloud worker that crashes mid-package loses every step since its last gate; the datum pushes each step's commit on the work branch."
+   },
+   {
+    "option": "R4.15 Event log in refs",
+    "points": -6,
+    "reason": "Two fronts -1: The log lives in refs/grite/wal; cloud workers cannot push refs outside refs/heads/ (row 9 T2, measured), so a cloud worker's events are lost on a crash."
+   },
+   {
+    "option": "R4.17 Event file, union merge",
+    "points": -2,
+    "reason": "Project state and recovery -1: Probe 2: concurrent appends merge cleanly, but two equal events fold into one unless each carries an id, and hosted merges do not run merge drivers. The datum's commit trailers have neither weakness."
+   }
+  ],
+  "consequences": "A checkpoint is a commit on the work branch, as today.",
+  "back_check": "",
+  "p": 1,
+  "i": 1
+ },
+ {
+  "id": "DEC-4c",
+  "facet": "4c Handover",
+  "module": "Merge queue (D3, C10, C11)",
+  "choice": "R4.31 The checkpoint commit",
+  "in_box": true,
+  "points": 7,
+  "why": "Accepted.",
+  "forced_by": "Project state and recovery +2: The handover reaches every machine with the next push (row 4 R4.31). The datum's local file is read only on the same machine, and a cloud session writes none, which row 4 prunes as breaking F4.c when it stands alone.",
+  "evidence": "sourced",
+  "rejected": [
+   {
+    "option": "R4.2 Local file",
+    "points": 0,
+    "reason": "no mark below what exists; lost on points"
+   },
+   {
+    "option": "R4.37 Git note",
+    "points": 2,
+    "reason": "no mark below what exists; lost on points"
+   }
+  ],
+  "consequences": "The handover travels in the checkpoint commit and reaches every machine with the branch.",
+  "back_check": "",
+  "p": 1,
+  "i": 2
+ },
+ {
+  "id": "DEC-4d",
+  "facet": "4d Undo",
+  "module": "Merge queue (D3, C10, C11)",
+  "choice": "R4.18 Operation log (jj)",
+  "in_box": true,
+  "points": 1,
+  "why": "jj for undo only, so the push guard is not bypassed. It must state its purpose: SE counts its uses, and the next sunset review removes it if it is never used. Commits stay as they are (no micro-commits for undo's sake).",
+  "forced_by": "Project state and recovery +1: Every operation is logged with a snapshot; jj op revert undoes one operation and keeps the later ones (jj operation log docs, row 4 R4.18). Finer than the datum's return to the last good tag.",
+  "evidence": "guessed, sourced",
+  "rejected": [
+   {
+    "option": "R4.26 Forward commit (revert)",
+    "points": 0,
+    "reason": "no mark below what exists; lost on points"
+   },
+   {
+    "option": "R4.21 Shadow repository",
+    "points": 0,
+    "reason": "Stays in bounds -1: A second repository is written outside the project's history; Cline keeps it in the editor's storage. It must be placed inside SE's installation to meet Q3, and it copies the project's files there."
+   }
+  ],
+  "consequences": "jj is installed for undo only; SE counts its uses and the next sunset review removes it if unused.",
+  "back_check": "jj's operation log undoes any repository operation; it learned to coexist with Git by writing Git commits, so the push guard still sees them.",
+  "p": 2,
+  "i": 1
+ },
+ {
+  "id": "DEC-9a",
+  "facet": "9a Landing",
+  "module": "Merge queue (D3, C10, C11)",
+  "choice": "L3 Merge train",
+  "in_box": true,
+  "points": 12,
+  "why": "Accepted.",
+  "forced_by": "Two fronts +2: Packages are tested in parallel on top of those ahead and land in order, so landing keeps pace with several streams; a failure only restarts those behind it (Zuul, GitLab merge trains, row 9 L3). Not probed locally.",
+  "evidence": "guessed, sourced",
+  "rejected": [
+   {
+    "option": "L2 Serial on the merged result",
+    "points": 9,
+    "reason": "no mark below what exists; lost on points"
+   },
+   {
+    "option": "L4 Batch with bisection",
+    "points": 9,
+    "reason": "no mark below what exists; lost on points"
+   },
+   {
+    "option": "L12 Land then test, auto undo",
+    "points": 1,
+    "reason": "Guardrails -2: Untested combinations reach dev and are only reverted afterwards. That contradicts F26.a and F26.b (no push to dev while an affected test has not passed); the datum requires suite evidence for the exact tree first (row 9 L1, L11)."
+   },
+   {
+    "option": "L1 Integrator verdict (old SE)",
+    "points": 0,
+    "reason": "no mark below what exists; lost on points"
+   }
+  ],
+  "consequences": "Packages land through a merge train, each tested on top of those ahead of it; a failure ejects one and retests the rest.",
+  "back_check": "GitLab merge trains and bors learned that a long train with a flaky test stalls; they cap the train length.",
+  "p": 2,
+  "i": 3
+ },
+ {
+  "id": "DEC-9b",
+  "facet": "9b Bless bound to",
+  "module": "Merge queue (D3, C10, C11)",
+  "choice": "L9 Output content hash",
+  "in_box": true,
+  "points": 6,
+  "why": "Accepted.",
+  "forced_by": "Efficiency +1: Probe: an unrelated landing ahead left the blessed subtree hash unchanged, so the bless stands. With the datum's exact tree and fast-forward, any move of dev forces a rebase and a new run, and a changed tree needs a new bless (row 9 L11), which costs the person extra blessings.",
+  "evidence": "sourced",
+  "rejected": [
+   {
+    "option": "L11 Exact tree, fast-forward",
+    "points": 0,
+    "reason": "no mark below what exists; lost on points"
+   }
+  ],
+  "consequences": "A bless binds to the hash of the package's output, so an unrelated landing ahead keeps it valid.",
+  "back_check": "",
+  "p": 2,
+  "i": 4,
+  "tripwire": "A blessed package changes behaviour although its output hash is unchanged (a dependency outside the hashed output).",
+  "fallback": "Exact tree, fast-forward (runner-up of 9b)."
+ },
+ {
+  "id": "DEC-9c",
+  "facet": "9c Claim",
+  "module": "Merge queue (D3, C10, C11)",
+  "choice": "T1 Branch push",
+  "in_box": true,
+  "points": 0,
+  "why": "Accepted.",
+  "forced_by": "nothing marked better than what exists today, so what exists stays (tie rule)",
+  "evidence": "the walk",
+  "rejected": [
+   {
+    "option": "T3 Hub key-value",
+    "points": -5,
+    "reason": "Two fronts -1: Probe: one of 20 takers wins in about 1.3 ms, but a hub claim is seen only on the same hub, so a colleague's machine or a cloud worker (F57.d) cannot take or see it (row 9 seams). The datum's branch claim reaches every taker."
+   },
+   {
+    "option": "T4 Hub work queue",
+    "points": -5,
+    "reason": "Two fronts -1: Probe: 10 packages, 3 pulling takers, each taken once; but only takers on this hub can pull, so off-hub takers of F57.d are left out (row 9 seams)."
+   },
+   {
+    "option": "T5 Ready list (beads)",
+    "points": -2,
+    "reason": "Two fronts -1: The claim is atomic only inside beads's own database; two machines can both claim before they sync. The datum's push is decided by the host (row 9 probe: exactly one of 20 pushes won)."
+   },
+   {
+    "option": "T7 Local ref",
+    "points": -5,
+    "reason": "Two fronts -1: Probe: update-ref with an empty old value refuses the second take, but only on one machine; cloud workers and colleagues cannot claim this way (F57.d)."
+   }
+  ],
+  "consequences": "A worker claims a package by pushing its branch; two pushes of the same branch conflict on the host.",
+  "back_check": "",
+  "p": 1,
+  "i": 2
+ },
+ {
+  "id": "DEC-9d",
+  "facet": "9d Dispatch",
+  "module": "Merge queue (D3, C10, C11)",
+  "choice": "Separate dispatcher",
+  "in_box": true,
+  "points": 1,
+  "why": "A deterministic SE component, no agent. GitHub issues hold the plan and its progress: one issue per package, blocked-by links, the assignee for whose turn it is; each package's design input and output, with their blesses, are written into its issue body (agent-readable, rendered as HTML by the cockpit). The repository holds results and lasting documentation and stands on its own: issues may refer to it, it refers to issues only with good reason, and a decision taken in an issue is written down as a decision. The dispatcher reads its queue with conditional requests (ETag) and starts an agent per ready package up to the cap. Git and GitHub are required; no offline work, no other host (IF6, F4, F44.c, DEC14 reworded). The dispatcher replaces the integrator's dispatch act; C1.a and the role list get reworded in 5.4.",
+  "forced_by": "Two fronts +1: Dispatch goes on while the integrator is busy landing or fixing a red dev, so takers are not idle behind landings.",
+  "evidence": "guessed",
+  "rejected": [
+   {
+    "option": "T10 Integrator dispatches",
+    "points": 0,
+    "reason": "no mark below what exists; lost on points"
+   },
+   {
+    "option": "T8 Issues as a projection",
+    "points": 1,
+    "reason": "Project state and recovery -1: The cockpit reads the issues back. Row 4 prunes open host issues as a source of the state because issues are a view never read back (IF6.b) and the state must work without a remote (IF6.c)."
+   }
+  ],
+  "consequences": "A deterministic dispatcher reads the plan from GitHub issues and starts agents up to the cap; Git and GitHub are required, no offline work; the integrator's role list changes (C1.a).",
+  "back_check": "",
+  "p": 3,
+  "i": 4,
+  "tripwire": "GitHub's API limits or outages stop dispatch for a working day, or the issue bodies cannot hold the design input and output.",
+  "fallback": "The plan in the repository with issues as a projection (runner-up of 9d)."
+ },
+ {
+  "id": "DEC-9e",
+  "facet": "9e Buffer",
+  "module": "Merge queue (D3, C10, C11)",
+  "choice": "S2 Person as the drum",
+  "in_box": true,
+  "points": 6,
+  "why": "Accepted.",
+  "forced_by": "Two fronts +1: New work starts only when the person consumes from the buffer, so the queue neither runs dry nor floods (drum-buffer-rope, row 9 S2).",
+  "evidence": "guessed, sourced",
+  "rejected": [
+   {
+    "option": "S1 WIP cap",
+    "points": 3,
+    "reason": "no mark below what exists; lost on points"
+   },
+   {
+    "option": "S7 One stream until needed",
+    "points": 0,
+    "reason": "no mark below what exists; lost on points"
+   }
+  ],
+  "consequences": "New work starts only when the person consumes from the buffer; the person's pace sets the system's.",
+  "back_check": "Drum-buffer-rope (Goldratt) paces a line by its bottleneck; it learned that the buffer size must be watched or the drum starves.",
+  "p": 2,
+  "i": 2
+ },
+ {
+  "id": "DEC-4e",
+  "facet": "4e SE version",
+  "module": "Small tools on the bus (D4, D6, C5)",
+  "choice": "R4.22 Answers file",
+  "in_box": true,
+  "points": 1,
+  "why": "Both: the project names the SE version it needs (version line, an older install switches on the person's yes, F1.e), and an update replays the template changes into the project's files (answers file).",
+  "forced_by": "Version moves +1: The project records its template source and version; an update moves it and replays the template's changes into the project's files, which is the migration Q6 asks for (Copier, row 4 R4.22). The datum only names the version.",
+  "evidence": "sourced",
+  "rejected": [
+   {
+    "option": "R4.32 Installation lockfile",
+    "points": 0,
+    "reason": "no mark below what exists; lost on points"
+   },
+   {
+    "option": "R4.23 Version line, auto switch",
+    "points": 1,
+    "reason": "no mark below what exists; lost on points"
+   }
+  ],
+  "consequences": "A project names the SE version it needs and keeps an answers file; an update switches only on the person's yes and replays template changes.",
+  "back_check": "Copier and cruft replay template updates from an answers file; they learned that hand edits conflict with the replay and need a merge.",
+  "p": 2,
+  "i": 2
+ },
+ {
+  "id": "DEC-10g",
+  "facet": "10g Benchmark",
+  "module": "Small tools on the bus (D4, D6, C5)",
+  "choice": "X3 Every task with and without",
+  "in_box": true,
+  "points": 3,
+  "why": "Every task with and without (quality, on the person's yes), plus replay of recorded sessions through SE's hooks and checks to measure SE's overhead on every version at no model cost (5.3 finding).",
+  "forced_by": "Efficiency +1: Each task runs with and without SE, with a deterministic verifier, so the plain-agent comparison of Q1 comes from paired runs (SkillsBench, row 10 X3). The datum re-walks archived iterations, which have no plain-agent twin. A cited critique warns that hand-made tasks can overfit.",
+  "evidence": "sourced",
+  "rejected": [
+   {
+    "option": "X6 Replay for overhead",
+    "points": 0,
+    "reason": "Efficiency -1: Measures only SE's own overhead; row 10 says quality still needs X1 to X5, so it alone cannot show same or better quality than a plain agent (Q1)."
+   },
+   {
+    "option": "X2 Harbor dataset",
+    "points": 0,
+    "reason": "Stays in bounds -1: Needs a container engine installed on the machine, outside SE's installation and the project (row 10 X2, open question 1)."
+   },
+   {
+    "option": "X1 Rewind (old SE)",
+    "points": 0,
+    "reason": "no mark below what exists; lost on points"
+   }
+  ],
+  "consequences": "The benchmark runs every task with and without SE on the person's yes, and replays recorded sessions for overhead at no model cost.",
+  "back_check": "",
+  "p": 1,
+  "i": 2
+ },
+ {
+  "id": "DEC-6f",
+  "facet": "6f Explain",
+  "module": "Small tools on the bus (D4, D6, C5)",
+  "choice": "R6.31 Source on every value",
+  "in_box": true,
+  "points": 3,
+  "why": "Explain is a method on each kind of thing (like Python's __str__); a kind without its own falls back to a generic answer, by default asking the agent.",
+  "forced_by": "Guidance +1: Every resolved value carries its origin (template, parent, step, use, override), so Explain prints where a value comes from without searching, as git config --show-origin does (row 6 R6.13, R6.31).",
+  "evidence": "sourced",
+  "rejected": [
+   {
+    "option": "R6.25 Link resolver",
+    "points": -2,
+    "reason": "Guidance -1: Explain does no reasoning of its own and only resolves the link a stop already carries (row 6 R6.25), so it cannot answer \"what SE does now\" beyond a link. The datum runs a query over the process, log, glossary and settings for each of the four F8.g questions."
+   },
+   {
+    "option": "R6.34 Fixed read-only queries",
+    "points": 0,
+    "reason": "no mark below what exists; lost on points"
+   }
+  ],
+  "consequences": "Every kind of thing has an explain method; the default asks the agent; every resolved value carries its source.",
+  "back_check": "",
+  "p": 1,
+  "i": 2
+ }
+]
