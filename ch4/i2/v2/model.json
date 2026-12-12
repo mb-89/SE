@@ -1,0 +1,473 @@
+{
+ "messages": {
+  "request": "a person's or agent's request: command, question, bless, yes or no, override, note",
+  "answer": "the answer to a request, with whether the person is needed",
+  "session": "session event: start, resume, compaction, end",
+  "action": "an action the agent is about to take",
+  "verdict": "allow, or refuse with cause, expectation, remedy",
+  "finding": "a finding: severity, cause, expectation, remedy, link (Q5)",
+  "item": "an item read or written: data fields and body, with its template version",
+  "state": "the derived project state: steps green, unknown, out of date; open work",
+  "settings": "effective settings, each with its source",
+  "step": "a resolved step: guidance, tools, parameters, template versions",
+  "trace": "trace marks: links, orphans, suspects, clipped branches",
+  "result": "test results for their inputs",
+  "package": "a work package: taken, returned as a branch, landed",
+  "page": "an HTML view or form, and a returned file",
+  "log": "an operation, finding or override, with its timestamp"
+ },
+ "functions": [
+  {
+   "id": "h0",
+   "name": "Carry messages",
+   "kind": "hub",
+   "reqs": [
+    "Q14",
+    "Q17",
+    "F51.d"
+   ],
+   "pub": [
+    "log"
+   ],
+   "sub": [
+    "*"
+   ],
+   "outside": ""
+  },
+  {
+   "id": "d1",
+   "name": "Talk to the person",
+   "kind": "door",
+   "reqs": [
+    "IF4",
+    "Q20",
+    "F8.h",
+    "Q5"
+   ],
+   "pub": [
+    "request"
+   ],
+   "sub": [
+    "answer",
+    "finding",
+    "page",
+    "state"
+   ],
+   "outside": "person: chat, command line, pages"
+  },
+  {
+   "id": "d2",
+   "name": "Bind the agent",
+   "kind": "door",
+   "reqs": [
+    "IF1",
+    "F1.b",
+    "F10.a"
+   ],
+   "pub": [
+    "session",
+    "action",
+    "request",
+    "package"
+   ],
+   "sub": [
+    "verdict",
+    "finding",
+    "step",
+    "package",
+    "answer"
+   ],
+   "outside": "agent harness: hooks, MCP, child sessions"
+  },
+  {
+   "id": "d3",
+   "name": "Keep the repository",
+   "kind": "door",
+   "reqs": [
+    "IF6",
+    "F4.a",
+    "F4.b",
+    "F37.a",
+    "F37.g"
+   ],
+   "pub": [
+    "item"
+   ],
+   "sub": [
+    "item",
+    "package"
+   ],
+   "outside": "Git and its host"
+  },
+  {
+   "id": "d4",
+   "name": "Manage the installation",
+   "kind": "door",
+   "reqs": [
+    "F1.a",
+    "F1.c",
+    "F1.d",
+    "F1.e",
+    "F17",
+    "F62",
+    "IF2",
+    "IF10",
+    "C14",
+    "Q6",
+    "Q7",
+    "Q12"
+   ],
+   "pub": [
+    "finding",
+    "answer"
+   ],
+   "sub": [
+    "request"
+   ],
+   "outside": "package managers, OS, releases"
+  },
+  {
+   "id": "d5",
+   "name": "Exchange with colleagues",
+   "kind": "door",
+   "reqs": [
+    "F59",
+    "IF5"
+   ],
+   "pub": [
+    "item",
+    "finding"
+   ],
+   "sub": [
+    "page"
+   ],
+   "outside": "colleagues: HTML files, branches"
+  },
+  {
+   "id": "d6",
+   "name": "Run the benchmark",
+   "kind": "door",
+   "reqs": [
+    "F55",
+    "IF7",
+    "Q1"
+   ],
+   "pub": [
+    "answer",
+    "log"
+   ],
+   "sub": [
+    "request",
+    "log"
+   ],
+   "outside": "benchmark suite"
+  },
+  {
+   "id": "c1",
+   "name": "Derive state",
+   "kind": "core",
+   "reqs": [
+    "F4.c",
+    "F4.d",
+    "F4.e",
+    "F4.f",
+    "F7.b",
+    "Q19"
+   ],
+   "pub": [
+    "state",
+    "finding"
+   ],
+   "sub": [
+    "item",
+    "session",
+    "trace"
+   ],
+   "outside": ""
+  },
+  {
+   "id": "c2",
+   "name": "Propose next",
+   "kind": "core",
+   "reqs": [
+    "F7",
+    "F56.a",
+    "F57.g"
+   ],
+   "pub": [
+    "answer"
+   ],
+   "sub": [
+    "request",
+    "state",
+    "settings"
+   ],
+   "outside": ""
+  },
+  {
+   "id": "c3",
+   "name": "Resolve step",
+   "kind": "core",
+   "reqs": [
+    "F8.a",
+    "F8.b",
+    "F13.a",
+    "F13.c",
+    "F43",
+    "F44.b",
+    "F61"
+   ],
+   "pub": [
+    "step"
+   ],
+   "sub": [
+    "state",
+    "item",
+    "settings"
+   ],
+   "outside": ""
+  },
+  {
+   "id": "c4",
+   "name": "Keep settings",
+   "kind": "core",
+   "reqs": [
+    "F11",
+    "F13.b"
+   ],
+   "pub": [
+    "settings",
+    "item"
+   ],
+   "sub": [
+    "request",
+    "verdict",
+    "session"
+   ],
+   "outside": ""
+  },
+  {
+   "id": "c5",
+   "name": "Explain",
+   "kind": "core",
+   "reqs": [
+    "F8.g"
+   ],
+   "pub": [
+    "answer"
+   ],
+   "sub": [
+    "request",
+    "item",
+    "settings"
+   ],
+   "outside": ""
+  },
+  {
+   "id": "c6",
+   "name": "Check work",
+   "kind": "core",
+   "reqs": [
+    "F8.f",
+    "F10.b",
+    "F10.c",
+    "F31.e",
+    "F32",
+    "F44.a",
+    "F44.c",
+    "F44.d",
+    "F44.e",
+    "F63",
+    "F33"
+   ],
+   "pub": [
+    "finding"
+   ],
+   "sub": [
+    "item",
+    "settings",
+    "trace"
+   ],
+   "outside": ""
+  },
+  {
+   "id": "c7",
+   "name": "Guard actions",
+   "kind": "core",
+   "reqs": [
+    "F26.a",
+    "F26.d",
+    "F51",
+    "F64",
+    "Q3"
+   ],
+   "pub": [
+    "verdict",
+    "log"
+   ],
+   "sub": [
+    "action",
+    "request",
+    "finding",
+    "settings"
+   ],
+   "outside": ""
+  },
+  {
+   "id": "c8",
+   "name": "Trace",
+   "kind": "core",
+   "reqs": [
+    "F31",
+    "F37.c",
+    "F37.d",
+    "F37.f",
+    "F53"
+   ],
+   "pub": [
+    "trace",
+    "finding"
+   ],
+   "sub": [
+    "item",
+    "request"
+   ],
+   "outside": ""
+  },
+  {
+   "id": "c9",
+   "name": "Select and run tests",
+   "kind": "core",
+   "reqs": [
+    "F26.b",
+    "F26.c",
+    "F29"
+   ],
+   "pub": [
+    "result",
+    "finding"
+   ],
+   "sub": [
+    "item",
+    "trace",
+    "settings",
+    "request"
+   ],
+   "outside": ""
+  },
+  {
+   "id": "c10",
+   "name": "Bless and land",
+   "kind": "core",
+   "reqs": [
+    "F56.b",
+    "F56.c",
+    "F56.d",
+    "F56.e",
+    "F56.f",
+    "F57.e",
+    "F57.f"
+   ],
+   "pub": [
+    "item",
+    "package",
+    "answer"
+   ],
+   "sub": [
+    "request",
+    "package",
+    "result",
+    "verdict"
+   ],
+   "outside": ""
+  },
+  {
+   "id": "c11",
+   "name": "Dispatch packages",
+   "kind": "core",
+   "reqs": [
+    "F57.c",
+    "F57.d",
+    "F58",
+    "C1"
+   ],
+   "pub": [
+    "package"
+   ],
+   "sub": [
+    "state",
+    "settings",
+    "package"
+   ],
+   "outside": ""
+  },
+  {
+   "id": "c12",
+   "name": "Release",
+   "kind": "core",
+   "reqs": [
+    "F15"
+   ],
+   "pub": [
+    "finding",
+    "answer"
+   ],
+   "sub": [
+    "request",
+    "result",
+    "finding",
+    "item"
+   ],
+   "outside": ""
+  },
+  {
+   "id": "c13",
+   "name": "Learn",
+   "kind": "core",
+   "reqs": [
+    "F22",
+    "F54"
+   ],
+   "pub": [
+    "item",
+    "answer"
+   ],
+   "sub": [
+    "request",
+    "session",
+    "log"
+   ],
+   "outside": ""
+  },
+  {
+   "id": "c14",
+   "name": "Render",
+   "kind": "core",
+   "reqs": [
+    "IF4.c",
+    "IF5.b",
+    "F44.c",
+    "F63.b"
+   ],
+   "pub": [
+    "page"
+   ],
+   "sub": [
+    "item",
+    "settings"
+   ],
+   "outside": ""
+  }
+ ],
+ "side": [
+  [
+   "s1",
+   "Route call audio",
+   [
+    "F60",
+    "IF8"
+   ],
+   "call audio devices; standalone side tool, not on the hub"
+  ]
+ ]
+}
