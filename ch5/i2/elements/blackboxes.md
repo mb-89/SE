@@ -1,6 +1,6 @@
 # 5.5 Black boxes
 
-The chosen structure: twelve elements in four layers that change on their own: actors (an agent or a person), process (how we work), work (what we work on), infrastructure (what everything runs on). All run on the hub, a fixed block (embedded NATS, reused). Each element talks through the design rules: the message types, each with a contract test (Q11.c). "Depends on" names the other elements a change can reach this one from (decision DSM, `decisions-dsm-agreed.json`); nothing else crosses. Make = SE writes it; reuse = SE embeds a library; integrate = SE drives an outside tool.
+The chosen structure: nine elements in four layers that change on their own: actors (an agent or a person), process (how we work), work (what we work on), infrastructure (what everything runs on). Side tools stand beside the layers. All run on the hub, a fixed block (embedded NATS, reused). Each element talks through the design rules: the message types, each with a contract test (Q11.c). "Depends on" names the other elements a change can reach this one from (decision DSM, `decisions-dsm-agreed.json`); nothing else crosses. Make = SE writes it; reuse = SE embeds a library; integrate = SE drives an outside tool.
 
 Ports and adapters: an element reaches an outside tool or channel only through a port it owns; adapters behind the port are tried best first, and the last one is always a person. Swapping the tool means swapping its adapter, never the element.
 
@@ -75,6 +75,9 @@ Ports and adapters: an element reaches an outside tool or channel only through a
 - **Make.**
 - **Drivers:** every element logs through a lean interface (write a log message, read a session's log); none of them sees how it stores.
 
+## Side tools
+A side tool does one thing and is used directly by a person or an agent; no element depends on it, and it depends only on infrastructure, through lean ports. Infrastructure is the opposite: used by many (fan-in of two or more), small elements welcome. A tool may need a particular actor (the benchmark needs an agent).
+
 ### 10 Installation
 - **Does:** the RUNME script installs and updates SE; the project names the SE version it needs and an update replays template changes from the answers file, on the person's yes (4e).
 - **Depends on:** Process steps (the templates it replays). **Make.**
@@ -89,6 +92,11 @@ Ports and adapters: an element reaches an outside tool or channel only through a
 - **Does:** an explain method on each kind of thing; every resolved value carries its source; a kind without its own falls back to asking the agent (6f).
 - **Depends on:** no element (request, answer, item, settings). **Make.**
 - **Drivers:** one place for what, why and terms (F8.g).
+
+### 13 Call listener
+- **Does:** an audio tee: bridges the call's sound to the dictation app, which transcribes (F60).
+- **Depends on:** no element. **Make** (Go, Windows, no admin rights).
+- **Drivers:** outside the decision DSM; a side tool from the start.
 
 ## Open points for a later stage
 - The name and grouping of the Work queue (formerly "Packages") are to be looked at again.

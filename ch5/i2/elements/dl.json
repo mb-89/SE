@@ -338,6 +338,30 @@
    "evenness": 0.868,
    "signal": 0.844,
    "why": "the person: settings and logging are infrastructure modules every element uses"
+  },
+  "12 + items apart from history": {
+   "M": 0.821,
+   "DL": 0.69,
+   "modules": 33,
+   "layers": 4,
+   "largest": 8,
+   "merged by cycles": [],
+   "balance": 0.334,
+   "evenness": 0.868,
+   "signal": 0.844,
+   "why": "everyone reads and writes items; checkpoints and undo are history"
+  },
+  "12 + items; checkpoints into queue; undo a tool": {
+   "M": 0.802,
+   "DL": 0.679,
+   "modules": 33,
+   "layers": 4,
+   "largest": 10,
+   "merged by cycles": [],
+   "balance": 0.311,
+   "evenness": 0.833,
+   "signal": 0.817,
+   "why": "fan-in: history had one user (Work queue); undo is used by nobody but the person"
   }
  }
 }

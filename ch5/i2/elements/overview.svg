@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="760" font-family="Helvetica, Arial, sans-serif" font-size="14">
+<rect width="1120" height="760" fill="#fff"/>
+<defs><marker id="a" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M0,0 L10,4 L0,8 z" fill="#555"/></marker><marker id="r" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M0,0 L10,4 L0,8 z" fill="#c0392b"/></marker></defs>
+<text x="30" y="34" font-size="20" font-weight="bold">SE structure: four layers, nine elements, plus side tools</text>
+<text x="30" y="58" fill="#444">M-score 0.82, evenness 0.87 (infrastructure and tools left out), signal 0.84, no cycles. Arrow: depends on. Red: runs the wrong way.</text>
+<rect x="30" y="78" width="810" height="122" rx="8" fill="#eef4fb"/><text x="40" y="96" font-size="12" fill="#666" font-weight="bold">ACTORS</text>
+<rect x="30" y="218" width="810" height="122" rx="8" fill="#f3f0fa"/><text x="40" y="236" font-size="12" fill="#666" font-weight="bold">PROCESS</text>
+<rect x="30" y="358" width="810" height="122" rx="8" fill="#eef8f0"/><text x="40" y="376" font-size="12" fill="#666" font-weight="bold">WORK</text>
+<rect x="30" y="498" width="810" height="122" rx="8" fill="#fbf5ea"/><text x="40" y="516" font-size="12" fill="#666" font-weight="bold">INFRASTRUCTURE</text>
+<rect x="860" y="78" width="230" height="664" rx="8" fill="#f2f2f2"/><text x="870" y="96" font-size="12" fill="#666" font-weight="bold">SIDE TOOLS</text>
+<rect x="120" y="100" width="170" height="56" rx="6" fill="#fff" stroke="#333" /><text x="205.0" y="124" text-anchor="middle" font-weight="bold">Agent binding</text><text x="205.0" y="143" text-anchor="middle" font-size="11" fill="#555">start port adapters, hooks, MCP</text>
+<rect x="480" y="100" width="170" height="56" rx="6" fill="#fff" stroke="#333" /><text x="565.0" y="124" text-anchor="middle" font-weight="bold">Pages</text><text x="565.0" y="143" text-anchor="middle" font-size="11" fill="#555">the person's door</text>
+<rect x="120" y="240" width="170" height="56" rx="6" fill="#fff" stroke="#333" /><text x="205.0" y="264" text-anchor="middle" font-weight="bold">Process steps</text><text x="205.0" y="283" text-anchor="middle" font-size="11" fill="#555">templates, guidance, guards</text>
+<rect x="380" y="240" width="170" height="56" rx="6" fill="#fff" stroke="#333" /><text x="465.0" y="264" text-anchor="middle" font-weight="bold">Checks</text><text x="465.0" y="283" text-anchor="middle" font-size="11" fill="#555">what may be pushed</text>
+<rect x="620" y="240" width="170" height="56" rx="6" fill="#fff" stroke="#333" /><text x="705.0" y="264" text-anchor="middle" font-weight="bold">Learn</text><text x="705.0" y="283" text-anchor="middle" font-size="11" fill="#555">notes to findings, retro</text>
+<rect x="120" y="380" width="170" height="56" rx="6" fill="#fff" stroke="#333" /><text x="205.0" y="404" text-anchor="middle" font-weight="bold">Work queue</text><text x="205.0" y="423" text-anchor="middle" font-size="11" fill="#555">dispatcher, push to dev</text>
+<rect x="120" y="520" width="170" height="56" rx="6" fill="#fff" stroke="#333" /><text x="205.0" y="544" text-anchor="middle" font-weight="bold">Infrastructure</text><text x="205.0" y="563" text-anchor="middle" font-size="11" fill="#555">items, checkpoints, undo</text>
+<rect x="380" y="520" width="170" height="56" rx="6" fill="#fff" stroke="#333" /><text x="465.0" y="544" text-anchor="middle" font-weight="bold">Settings</text><text x="465.0" y="563" text-anchor="middle" font-size="11" fill="#555">register, read, write</text>
+<rect x="620" y="520" width="170" height="56" rx="6" fill="#fff" stroke="#333" /><text x="705.0" y="544" text-anchor="middle" font-weight="bold">Log</text><text x="705.0" y="563" text-anchor="middle" font-size="11" fill="#555">write, read a session</text>
+<rect x="30" y="672" width="810" height="56" rx="6" fill="#fff8e0" stroke="#333" /><text x="435.0" y="696" text-anchor="middle" font-weight="bold">Hub (fixed block, reused NATS): every element talks over it in typed messages</text><text x="435.0" y="715" text-anchor="middle" font-size="11" fill="#555"></text>
+<rect x="890" y="240" width="170" height="56" rx="6" fill="#fff" stroke="#333" /><text x="975.0" y="264" text-anchor="middle" font-weight="bold">Installation</text><text x="975.0" y="283" text-anchor="middle" font-size="11" fill="#555">RUNME, updates</text>
+<rect x="890" y="380" width="170" height="56" rx="6" fill="#fff" stroke="#333" /><text x="975.0" y="404" text-anchor="middle" font-weight="bold">Benchmark</text><text x="975.0" y="423" text-anchor="middle" font-size="11" fill="#555">with and without SE</text>
+<rect x="890" y="520" width="170" height="56" rx="6" fill="#fff" stroke="#333" /><text x="975.0" y="544" text-anchor="middle" font-weight="bold">Explain</text><text x="975.0" y="563" text-anchor="middle" font-size="11" fill="#555">what, why, terms</text>
+<rect x="890" y="640" width="170" height="56" rx="6" fill="#fff" stroke="#333" stroke-dasharray="5,3"/><text x="975.0" y="664" text-anchor="middle" font-weight="bold">Call listener</text><text x="975.0" y="683" text-anchor="middle" font-size="11" fill="#555">audio tee</text>
+<path d="M180,156 L180,240" fill="none" stroke="#555" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M290,128 L335,128 L335,538 L380,538" fill="none" stroke="#555" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M480,140 L270,240" fill="none" stroke="#555" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M600,156 L600,548 L550,548" fill="none" stroke="#555" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M450,296 L250,520" fill="none" stroke="#555" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M465,296 L465,520" fill="none" stroke="#555" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M705,296 L705,520" fill="none" stroke="#555" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M180,380 L180,296" fill="none" stroke="#555" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M200,436 L200,520" fill="none" stroke="#555" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M120,548 L80,548 L80,268 L120,268" fill="none" stroke="#c0392b" stroke-width="1.6" marker-end="url(#r)"/>
+<path d="M380,560 L290,560" fill="none" stroke="#555" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M890,268 L865,268 L865,205 L150,205 L150,240" fill="none" stroke="#555" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M890,408 L850,408 L850,535 L790,535" fill="none" stroke="#555" stroke-width="1.6" marker-end="url(#a)"/>
+</svg>

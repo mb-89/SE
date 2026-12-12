@@ -101,21 +101,21 @@
   },
   {
    "element": "Installation",
-   "layer": "Infrastructure",
+   "layer": "Tools",
    "decisions": [
     "4e"
    ]
   },
   {
    "element": "Benchmark",
-   "layer": "Infrastructure",
+   "layer": "Tools",
    "decisions": [
     "10g"
    ]
   },
   {
    "element": "Explain",
-   "layer": "Infrastructure",
+   "layer": "Tools",
    "decisions": [
     "6f"
    ]
