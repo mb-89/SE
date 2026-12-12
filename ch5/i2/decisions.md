@@ -3,7 +3,7 @@
 Engine = best weighted marks against what exists today (old SE's option); a tie keeps what exists.
 Decision = the person's call in the walk; open = still to discuss. Facet marks with reasons: `facets/`.
 
-Decided 44 of 47; open 3.
+Decided 45 of 47; open 2.
 
 ## Agent runtime (D2, C3, C4, C7, C13)
 
@@ -48,7 +48,7 @@ Decided 44 of 47; open 3.
 | Facet | Engine pick (pts) | Runner-up (pts) | Decision |
 |---|---|---|---|
 | 8a Templates | 8.4 CUE (1) | 8.3 JSON Schema in Go (0) | 8.4 CUE: Same language as the process data (6a). |
-| 8b Editor | 8.7 Own language server (4) | 8.6 YAML language server (0) | **open** |
+| 8b Editor | 8.7 Own language server (4) | 8.6 YAML language server (0) | 8.7 Own language server: Accepted: the same checks as the gate, for Markdown front matter and CUE alike; other editors need configuration only. |
 | 8c Prose | 8.8 Vale with SE style (0) | 8.10 STE linter (-5) | 8.8 Vale with SE style: Fine if its install problems are solved. |
 | 8d Monitors | 8.14 Daemon with watcher (4) | 8.13 Post-tool hooks (0) | 8.14 Daemon with watcher: The monitors check the warm in-memory model, which covers every file of interest. |
 | 8e Trace | 8.26 Derived from what exists (10) | 8.20 Suspect fields (quack) (0) | 8.26 Derived from what exists: Accepted. |

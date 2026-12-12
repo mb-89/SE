@@ -174,5 +174,9 @@
  "6d": {
   "pick": "R6.16 Worklist per role",
   "note": "With 'toward a goal': the out-of-date steps on the path to the caller's goal (default: the next gate), cut to the caller's role; computed at each ask, cached where it is expensive and its inputs did not change (C11)."
+ },
+ "8b": {
+  "pick": "8.7 Own language server",
+  "note": "Accepted: the same checks as the gate, for Markdown front matter and CUE alike; other editors need configuration only."
  }
 }
