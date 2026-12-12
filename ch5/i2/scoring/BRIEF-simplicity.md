@@ -18,3 +18,10 @@ Write `ch5/i2/scoring/marks-simplicity.json` on your own branch, as
 `{"B": {"mark": 0, "because": "...", "counts": {"outside_tools": 0, "mechanisms": 0, "self_changing": 0}}, ...}`
 (A included with its counts and mark 0), push it, and report the commit and branch to the thread
 "Walk chapter 3 together". Do not read `ch5/i2/5.1-pugh.md`, `ch5/i2/synergy-review.json`, `gate-reviews/`.
+
+## Second pass: cells only
+
+The first pass counted W's decision notes, which spell out parts every line needs but whose one-cell options leave
+implicit, so W was counted in more detail than the others. Count again from the cells alone, for every line: W's
+cells are the "Decision" column's option names in `ch5/i2/decisions.md` (ignore the notes; for 3e count "ACP
+session stream" as one mechanism). Write `ch5/i2/scoring/marks-simplicity-cells.json` in the same shape.
