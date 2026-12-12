@@ -1,0 +1,632 @@
+# Preliminary work package plan for iteration 2 (not walked with the person; chapters 5.6, 6 and 7 replace it).
+# One card per package. Fields:
+#   element: the 5.5 element it belongs to; kind: spike, enabler, feature, port (moves existing code), tool
+#   serves: requirements (facets where one facet is meant) and 5.4 decisions (DEC-xx)
+#   in: packages whose output it uses; out: what it delivers; where: what it owns
+#   test: what must pass for the output to be accepted; days: worker-days (effort, not wall clock)
+#   review: who blesses the design input and accepts the output (person, or the SE agent for enablers and spikes)
+#   confidence: how sure the card is (high: design input written; medium: card only; low: needs the walk first)
+#   milestone: the story path it brings to green
+# Met by every package rather than one: each package's design input names how it keeps them.
+cross_cutting: [C10, C12, Q5, Q11, Q17, Q8]
+milestones:
+  M1: "Walking skeleton: an agent hook reaches the hub, a guard answers, the log records it (Stories 1, 3)"
+  M2: "SE without the board: the SE agent works a step on the Go binary through MCP and hooks (Stories 2, 3, 3.1; the iteration goal)"
+  M3: "Inner loop: a package goes from the plan to dev through two blesses, started by the dispatcher (Stories 10, 11, 12)"
+  M4: "Learn and ship: notes become a field report, a retro reads the logs, a release goes out (Stories 5, 7, 9)"
+
+packages:
+# ---------------------------------------------------------------- wave 0: what the designs rest on
+- id: SP1
+  title: Embedded NATS hub, one per machine
+  element: Hub
+  kind: spike
+  serves: [Q2, Q18, Q14, DEC27]
+  in: []
+  out: a throwaway program and a note - start-up time, round trip of a request on the reference machine, one account per workspace, token inherited by a child process, behaviour when a second `se` starts
+  where: [ch5/i2/spikes/nats/]
+  test: the note answers each question with a measured number or a held/failed verdict
+  days: 1
+  review: agent
+  confidence: high
+  milestone: M1
+- id: SP2
+  title: CUE for the process model and the templates
+  element: Process steps
+  kind: spike
+  serves: [F43, F44.a, F44.d, Q5, DEC-6a, DEC-8a, C10]
+  in: []
+  out: a note - one step with parameters used twice, one template derived from another, a YAML item checked through the Go API, the error text on a bad item, the JSON Schema exported for MCP, load time of a 200-step model
+  where: [ch5/i2/spikes/cue/]
+  test: each question held or failed; the error text names file, field and expectation (Q5) or the gap is listed
+  days: 1.5
+  review: agent
+  confidence: high
+  milestone: M2
+- id: SP3
+  title: jj beside Git for undo only
+  element: Undo
+  kind: spike
+  serves: [DEC-4d, Q19.b]
+  in: []
+  out: a note - colocated jj in an existing Git repository, `jj op undo` of a commit, a merge and a checkout, what Git and SE's pre-push hook see afterwards, Windows and Linux install size
+  where: [ch5/i2/spikes/jj/]
+  test: each case held or failed; no case pushes
+  days: 0.5
+  review: agent
+  confidence: high
+  milestone: M4
+- id: SP4
+  title: GitHub issues as the plan
+  element: Work queue
+  kind: spike
+  serves: [IF6.b, DEC-9d, DEC18]
+  in: []
+  out: a note - conditional requests (ETag, 304 not counted), blocked-by links through the REST API, the issue body limit against a real design input, write-once with a re-read, cost per dispatcher poll
+  where: [ch5/i2/spikes/github-issues/]
+  test: each question answered with a measured call count or a held/failed verdict, on a sandbox repository
+  days: 1
+  review: agent
+  confidence: high
+  milestone: M3
+- id: SP5
+  title: Save in place from a self-contained page
+  element: Pages
+  kind: spike
+  serves: [DEC-2a, DEC-2b, IF4.c, IF5.b]
+  in: []
+  out: a note - File System Access save in place in Chrome and Edge, the download fallback elsewhere, a page that asks the local server first and falls back to its own data, size of a page with its data
+  where: [ch5/i2/spikes/pages/]
+  test: each browser case held or failed, recorded with the browser version
+  days: 0.5
+  review: agent
+  confidence: high
+  milestone: M3
+
+# ---------------------------------------------------------------- infrastructure
+- id: MSG1
+  title: The message types and their contract kit
+  element: Hub
+  kind: enabler
+  serves: [Q11.c, Q11.d, Q17, DEC27]
+  in: [SP1]
+  out: the 15 message types as Go types with a version each; one CUE schema per type; a contract kit that any element's suite runs to check what it sends and expects
+  where: [se/internal/msg/]
+  test: every type round-trips; a message of an unknown version is refused with cause and remedy; the kit fails an element that sends a field its type does not have
+  days: 2
+  review: person
+  confidence: high
+  milestone: M1
+- id: HUB1
+  title: The hub in the se daemon
+  element: Hub
+  kind: enabler
+  serves: [Q2, Q14, Q18, Q17, DEC27]
+  in: [SP1, MSG1]
+  out: "`se` starts or joins the machine's hub; one account per workspace; a random workspace token that child processes inherit; subjects per message type; a fake hub in memory for tests"
+  where: [se/internal/hub/]
+  test: two programs of one workspace exchange a request and an answer; a program without the token is refused; a second `se` joins the running hub; the fake passes the same contract suite
+  days: 2.5
+  review: person
+  confidence: high
+  milestone: M1
+- id: LOG1
+  title: Log
+  element: Log
+  kind: feature
+  serves: [Q14, IF3.c, F51.d, DEC-10d]
+  in: [HUB1]
+  out: every element writes log messages on the hub; the log module writes one plain-text file per session outside the repository, timestamped on the agent's transcript clock; read a session's log
+  where: [se/internal/log/]
+  test: a session's operations arrive in order with timestamps; nothing is written inside the repository; reading a session gives its lines; a crash loses at most the last line
+  days: 1.5
+  review: agent
+  confidence: high
+  milestone: M1
+- id: VC1
+  title: The version control port
+  element: Version control
+  kind: port
+  serves: [IF6.a, Q17, DEC28]
+  in: [MSG1]
+  out: the existing git module narrowed to a lean port (commit with trailers, branch, merge, push with lease, read a file at a ref, changed files); push with lease added; every other element stops calling git
+  where: [se/internal/io/git/, se/internal/vc/]
+  test: the contract suite passes on the real and the fake adapter; a push with a stale lease is refused; a search of the code finds no git call outside the port
+  days: 2
+  review: agent
+  confidence: high
+  milestone: M2
+- id: VC2
+  title: Checkpoints on the work branch
+  element: Version control
+  kind: port
+  serves: [F4.b, F4.c, Q19, DEC-4b, DEC-4c]
+  in: [VC1]
+  out: a checkpoint is a commit on the work branch with a handover trailer and the input hashes of the step; resume reads the last one
+  where: [se/internal/vc/checkpoint.go]
+  test: a checkpoint with other changes in the tree commits only its own paths (pilot finding); resume after a crash reports the last checkpoint and what follows it
+  days: 1.5
+  review: agent
+  confidence: high
+  milestone: M2
+- id: IT1
+  title: Items and the warm index
+  element: Items
+  kind: feature
+  serves: [Q21, IF3.a, IF3.b, F4.f, DEC-4a, C10, C11]
+  in: [HUB1, VC1]
+  out: an in-memory index of the project's items (Markdown with YAML front matter) built at start and kept by a file watcher; read and write an item; an item message on each change
+  where: [se/internal/items/]
+  test: 2,000 items index within the Q2 budget; an outside edit reaches the index and the hub within a second; a write by an element that is not the owner is refused
+  days: 3
+  review: person
+  confidence: medium
+  milestone: M2
+- id: IT2
+  title: Named values
+  element: Items
+  kind: feature
+  serves: [F63, C11]
+  in: [IT1, CK1]
+  out: any item may name a value (number, text or date, with unit); uses link to the name and show the current value; a derivation computes from named values without conditions; guesses are marked wherever they are used
+  where: [se/internal/items/values/]
+  test: a changed value shows in every use and makes each using item out of date; a link to a missing name is a missing-reference error; a derivation with a condition is refused
+  days: 2.5
+  review: person
+  confidence: low
+  milestone: M2
+- id: ST1
+  title: Settings
+  element: Settings
+  kind: port
+  serves: [F11, Q10, DEC-7a, C10]
+  in: [IT1]
+  out: elements register their parameters (type, default, help, reserved or not); settings are Markdown items with a write list; resolve with the source of each value; chat overrides that survive compaction; every change logged
+  where: [se/internal/settings/]
+  test: a registered parameter resolves with its source; an agent's change of a reserved setting is refused (F64); a chat override holds after a compaction; se.toml is migrated once and then gone
+  days: 2.5
+  review: person
+  confidence: high
+  milestone: M2
+
+# ---------------------------------------------------------------- process
+- id: PS1
+  title: The process model in CUE
+  element: Process steps
+  kind: feature
+  serves: [F43, F61, F8.a, DEC-6a, DEC-6b, DEC-6e]
+  in: [SP2, IT1]
+  out: every chapter's steps as CUE with parameters per use, tagged guidance per step, pinned per use; model.toml ported
+  where: [se/process/, se/internal/process/]
+  test: every step of chapters 1 to 8 resolves; a use that sets an undeclared parameter is refused; a changed step makes each use out of date
+  days: 4
+  review: person
+  confidence: medium
+  milestone: M2
+- id: PS2
+  title: Templates with inheritance
+  element: Process steps
+  kind: feature
+  serves: [F44.a, F44.b, F44.d, F44.e, DEC-8a]
+  in: [SP2, IT1]
+  out: templates in CUE that derive from others and nest; items checked against their template; template versions frozen when work on an item starts
+  where: [se/process/templates/, se/internal/templates/]
+  test: a derived template states only its differences; a bad item gets a finding with file, field and expectation; a frozen item keeps its template version after the template changes
+  days: 3
+  review: person
+  confidence: medium
+  milestone: M2
+- id: PS3
+  title: Guards and verdicts
+  element: Process steps
+  kind: feature
+  serves: [F51, F64, Q3, Q9, DEC-7f, DEC-7e]
+  in: [ST1, MSG1, LOG1]
+  out: the block list as process content; a verdict for any actor's action; a one-action override by a person only; the tracked pre-push hook that asks for the checks' verdict
+  where: [se/process/guards/, se/internal/guard/]
+  test: a blocked action is refused with cause, expectation and remedy; a person's override lets exactly one action through and is logged; an agent's override is refused; a push with an error finding is refused by the hook, also by hand
+  days: 2.5
+  review: person
+  confidence: medium
+  milestone: M1
+
+- id: PS4
+  title: Foreign projects
+  element: Process steps
+  kind: port
+  serves: [F13, IF9, Q3.b]
+  in: [PS1, PS3]
+  out: without SE's marker file, SE reads only the house rules (agent files, contribution guides, code and history), follows them over its own guidance, and its guards only advise
+  where: [se/internal/process/foreign/]
+  test: in a sample foreign project a breach gives advice and no refusal; the reads stay within IF9; a removed marker file turns the project foreign
+  days: 1.5
+  review: agent
+  confidence: medium
+  milestone: M2
+- id: RG1
+  title: The tool registry - one source for the command line and MCP
+  element: Process steps
+  kind: port
+  serves: [C5, IF4.b, Q20, Q15, F33, F8.b, DEC-3a]
+  in: [MSG1]
+  out: every tool registered once with its purpose and the manual steps it replaces; the CLI commands and the MCP tools generated from it; input corrected without doubt and reported; progress reported for long operations
+  where: [se/internal/registry/, se/internal/cli/]
+  test: each of the 21 existing tools is in the registry and reachable as a command and as an MCP tool; a near-miss input is corrected and reported; an operation over a second reports progress
+  days: 2.5
+  review: person
+  confidence: medium
+  milestone: M1
+
+# ---------------------------------------------------------------- checks
+- id: CK1
+  title: Findings and the push rule
+  element: Checks
+  kind: port
+  serves: [Q5, F26.a, F15.e, F10.a, DEC-8d]
+  in: [MSG1, IT1, ST1]
+  out: one finding shape everywhere (severity, cause, expectation, remedy, link); the push verdict - no error or critical for dev, no warning either for release; monitors run in the daemon against the warm index
+  where: [se/internal/checks/]
+  test: each existing check emits the new shape; dev refuses on an error and passes on a warning; release refuses on a warning; a finding reaches the agent within a minute
+  days: 2.5
+  review: person
+  confidence: high
+  milestone: M1
+- id: CK2
+  title: Trace derived from what exists
+  element: Checks
+  kind: port
+  serves: [F31, F53.b, F53.c, F37.c, DEC-8e]
+  in: [IT1, CK1]
+  out: tools/trace.py ported into the checks; trace marks derived from the items on read; clipped branches for backlogged items; ids written inline are read too
+  where: [se/internal/checks/trace/]
+  test: the repository's trace gives the same marks as tools/trace.py; an inline id is found; a link into a clipped branch is a missing-reference error
+  days: 2.5
+  review: agent
+  confidence: medium
+  milestone: M2
+- id: CK3
+  title: Test selection on the Go test cache
+  element: Checks
+  kind: port
+  serves: [F29, F26.b, F26.c, C6, DEC-8f, DEC-8g, DEC22]
+  in: [CK1]
+  out: the test tool selects affected tests from Go's test cache, and treats users of a part as unaffected while its contract tests keep their results
+  where: [se/internal/testsel/]
+  test: after a one-file change only the affected packages run; a changed contract result runs the users; a flaky test is an error finding
+  days: 3
+  review: agent
+  confidence: medium
+  milestone: M3
+- id: CK4
+  title: Prose checks through Vale
+  element: Checks
+  kind: feature
+  serves: [F32, DEC-8c]
+  in: [CK1, IN1]
+  out: Vale with SE's style rules for the checks a tool can decide; findings in the common shape
+  where: [se/internal/checks/prose/, se/process/vale/]
+  test: each rule fires on a sample and stays quiet on its counter-sample; Vale is installed by RUNME
+  days: 1.5
+  review: agent
+  confidence: medium
+  milestone: M4
+- id: CK5
+  title: Release and release notes
+  element: Checks
+  kind: feature
+  serves: [F15, DEC-9f]
+  in: [CK1, CK3, VC1]
+  out: a release merges dev into the release branch locally, runs the release suite and every monitor at full strictness, writes release notes with git-cliff
+  where: [se/internal/release/]
+  test: a release with an open warning is refused; a clean release tags and writes notes; no CI is used
+  days: 2
+  review: person
+  confidence: low
+  milestone: M4
+- id: CK6
+  title: Findings in the editor
+  element: Checks
+  kind: feature
+  serves: [F44.e, DEC-8b]
+  in: [CK1, PS2]
+  out: a language server that serves the daemon's findings to any editor
+  where: [se/internal/lsp/]
+  test: a bad item shows its finding in an editor through the language server protocol
+  days: 2
+  review: agent
+  confidence: low
+  milestone: M4
+
+# ---------------------------------------------------------------- actors
+- id: AB1
+  title: The harness plugin and the hook client
+  element: Agent binding
+  kind: port
+  serves: [IF1.a, IF1.b, IF1.g, DEC-3a, DEC-3b, DEC-3d]
+  in: [HUB1, MSG1]
+  out: the harness plugin generated from SE's registry (hooks, MCP entry beside the native tools, agent file); the thin hook client that turns each hook event into a hub message and the verdict into the hook's answer
+  where: [se/internal/agent/plugin/, se/cmd/se-hook/]
+  test: a recorded session's events pass through the client to the hub and back; the generated plugin installs in Claude Code with the MCP entry; the hook client adds under 50 ms per call
+  days: 3
+  review: person
+  confidence: medium
+  milestone: M1
+- id: AB2
+  title: The start port and its ACP adapter
+  element: Agent binding
+  kind: feature
+  serves: [C1.a, C1.e, IF1.d, DEC-3c, DEC-3e, DEC-10a, DEC19, DEC23, DEC28]
+  in: [HUB1, MSG1, LOG1]
+  out: "the start port: \"start a session for package X\" with a brief; the ACP adapter starts the session, sets mode default, streams usage and notes into the log; a fake adapter for tests"
+  where: [se/internal/agent/start/, se/internal/agent/acp/]
+  test: a start message gives a running ACP session in default mode; its usage reaches the log; a fake adapter passes the same contract suite; a refused start falls to the next adapter
+  days: 3
+  review: person
+  confidence: high
+  milestone: M3
+- id: AB3
+  title: Fallback adapters - headless command line and a person
+  element: Agent binding
+  kind: feature
+  serves: [C1.a, DEC28, Q13]
+  in: [AB2]
+  out: the headless command-line adapter (the harness's print mode) and the person adapter (a ticket on the rail)
+  where: [se/internal/agent/start/]
+  test: with ACP unavailable a start runs headless; with no harness it becomes a ticket for the person
+  days: 1.5
+  review: agent
+  confidence: high
+  milestone: M3
+- id: AB4
+  title: Verdicts at the agent's doors and the restated state
+  element: Agent binding
+  kind: feature
+  serves: [F51.a, F10.a, F4.c, DEC-7d, DEC-7b]
+  in: [AB1, AB2, PS3]
+  out: the pre-tool hook and the ACP permission request both ask the hub for a verdict; after a compaction the session gets its state again
+  where: [se/internal/agent/doors/]
+  test: a blocked tool call is refused at the hook and at the permission request; after a compaction the next turn starts with the state
+  days: 2
+  review: person
+  confidence: medium
+  milestone: M2
+- id: PG1
+  title: The base page
+  element: Pages
+  kind: feature
+  serves: [IF4.c, Q20, DEC-2a, DEC-2b]
+  in: [SP5, IT1]
+  out: one base page template; every page is one self-contained file that asks the server first and falls back to its own data; save in place or download
+  where: [se/internal/pages/, se/process/pages/]
+  test: a page opens offline with its data; with SE running it shows live data; an answer is saved in place in Chrome and downloaded elsewhere
+  days: 2.5
+  review: person
+  confidence: medium
+  milestone: M3
+- id: PG2
+  title: Forms from templates
+  element: Pages
+  kind: feature
+  serves: [IF4.c, IF5.b, F44.c, DEC-2c]
+  in: [PG1, PS2]
+  out: a form built from any template, one widget per field type; a returned form read back and checked against the template
+  where: [se/internal/pages/forms/]
+  test: every field type of the templates renders and reads back; a returned form with a bad answer gets a finding
+  days: 3
+  review: person
+  confidence: medium
+  milestone: M3
+- id: PG3
+  title: Comments and share for review
+  element: Pages
+  kind: feature
+  serves: [F59, IF5.a, DEC-2d]
+  in: [PG1]
+  out: comments kept in the file; a review copy exported and its comments brought back to their places
+  where: [se/internal/pages/review/]
+  test: three returned copies merge their comments at their places; a lost place lists its nearest place
+  days: 2.5
+  review: person
+  confidence: medium
+  milestone: M4
+- id: PG4
+  title: Reserved acts on a page
+  element: Pages
+  kind: feature
+  serves: [F64, F56.e, DEC-7c, DEC22]
+  in: [PG1, PS3]
+  out: bless, override, backlog, setting change and gate verdict are confirmed on a page by a person
+  where: [se/internal/pages/acts/]
+  test: an act confirmed on the page is done and logged; the same act from an agent is refused and tells the person
+  days: 2
+  review: person
+  confidence: low
+  milestone: M3
+
+# ---------------------------------------------------------------- work
+- id: WQ1
+  title: Step states and what next
+  element: Work queue
+  kind: port
+  serves: [F7, F4.f, DEC-6c, DEC-6d]
+  in: [PS1, VC2, IT1]
+  out: step states derived from input hashes at checkpoints; what next for the caller's role; new input makes steps out of date (pilot finding)
+  where: [se/internal/work/state/]
+  test: the states of F7.b on a sample project; a new task in a done project makes steps out of date; the answer changes no state
+  days: 3
+  review: person
+  confidence: medium
+  milestone: M2
+- id: WQ2
+  title: The plan in GitHub issues
+  element: Work queue
+  kind: feature
+  serves: [IF6.b, F56.a, F57.a, DEC-9d, DEC18]
+  in: [SP4, PS2, VC1]
+  out: one issue per package with its card, design input and output in the body; blocked-by links; read once, write once with a re-read; a local plan file for tests
+  where: [se/internal/work/plan/]
+  test: a plan of ten packages round-trips through issues; a changed issue is merged before a write; a poll with nothing changed costs no rate limit
+  days: 3
+  review: person
+  confidence: medium
+  milestone: M3
+- id: WQ3
+  title: The dispatcher
+  element: Work queue
+  kind: feature
+  serves: [C1.a, C1.d, F57.c, F57.d, F58, DEC-9d, DEC-9e]
+  in: [WQ2, AB2]
+  out: a deterministic dispatcher that sends "start a session for package X" for each ready package up to the cap, with the person as the drum
+  where: [se/internal/work/dispatch/]
+  test: with three ready packages and a cap of one, one start is sent; a full queue for the person starts nothing; the dispatcher runs with the fake start adapter
+  days: 2
+  review: person
+  confidence: medium
+  milestone: M3
+- id: WQ4
+  title: Workers push their own package to dev
+  element: Work queue
+  kind: feature
+  serves: [C1.b, F26, C13, DEC-9a, DEC-9c, DEC26]
+  in: [VC1, CK1, CK3]
+  out: a worker claims a package by pushing its branch; its se program merges dev, runs the checks on the merged result and pushes with a lease, or merges and retests
+  where: [se/internal/work/push/]
+  test: two workers push in turn without a lost change; a moved dev branch makes the second merge and retest; no CI is used
+  days: 2.5
+  review: person
+  confidence: medium
+  milestone: M3
+- id: WQ5
+  title: Bless and the person's queue
+  element: Work queue
+  kind: feature
+  serves: [F56, DEC-9b, DEC21]
+  in: [WQ2, PG2, PG4]
+  out: input bless freezes the design input; output bless binds to the output's content hash; the queue that waits for the person in plan order
+  where: [se/internal/work/bless/]
+  test: a bless survives a merge that leaves the output alone and falls on one that changes it; an item enters the queue only once its checks pass
+  days: 3
+  review: person
+  confidence: low
+  milestone: M3
+- id: WQ6
+  title: The ticket rail
+  element: Work queue
+  kind: feature
+  serves: [F56.a, F57.c, DEC-2e]
+  in: [WQ5, PG1]
+  out: the page that lists the person's queue, the work buffer and the work in progress, each ticket linking to its page
+  where: [se/internal/work/rail/]
+  test: the rail shows a ticket per waiting item with a waiting-for-you filter, offline and live
+  days: 2
+  review: person
+  confidence: low
+  milestone: M3
+
+# ---------------------------------------------------------------- learn
+- id: LN1
+  title: Notes and the field report
+  element: Learn
+  kind: feature
+  serves: [F54, IF1.f, Q8, DEC-10b, DEC-10c, DEC20]
+  in: [LOG1, AB2]
+  out: notes captured per session and kept private; at close each note maps to a finding or is closed with a reason; the pattern scrub before anything leaves; no report for an empty session
+  where: [se/internal/learn/notes/]
+  test: a session's notes become a field report with every note accounted for; a planted secret is scrubbed; an empty session leaves no report
+  days: 2.5
+  review: person
+  confidence: medium
+  milestone: M4
+- id: LN2
+  title: The retro
+  element: Learn
+  kind: port
+  serves: [F22, DEC-10e, DEC-10f]
+  in: [LOG1, LN1, WQ2]
+  out: the retro mines the logs for each step's time, repeats and overrides, compares with each step's budget, and turns findings into ordinary work items
+  where: [se/internal/learn/retro/]
+  test: a recorded set of logs gives the costliest steps and the overrides; each finding becomes a work item in the plan
+  days: 3
+  review: person
+  confidence: low
+  milestone: M4
+
+# ---------------------------------------------------------------- side tools
+- id: TL1
+  title: Side tools callable as se tool
+  element: Installation
+  kind: tool
+  serves: [F62, Q17]
+  in: []
+  out: "`se tool <name>` builds a tool from its source on first call, runs it without an SE session, and says where it does not run"
+  where: [se/internal/tools/, tools/]
+  test: a tool runs from a folder outside any project; a second call does not rebuild; on an undeclared system it names the systems and why
+  days: 1.5
+  review: agent
+  confidence: high
+  milestone: M2
+- id: TL2
+  title: Call listener as a side tool
+  element: Call listener
+  kind: tool
+  serves: [F60, IF8, F62]
+  in: [TL1]
+  out: the existing Go call listener moved into tools/call-listener, declared Windows only, callable as `se tool call-listener`
+  where: [tools/call-listener/]
+  test: its unit tests pass on Linux; on Windows it offers the call microphone and restores every device on stop; on Linux it says it runs on Windows only
+  days: 1
+  review: person
+  confidence: high
+  milestone: M2
+- id: IN1
+  title: Installation with the answers file
+  element: Installation
+  kind: port
+  serves: [F1, F17, Q4, Q6, Q7, Q12, C14, IF2, IF10, DEC-4e]
+  in: [ST1]
+  out: RUNME and `se` version; a project names the SE version it needs; an update replays template changes from the answers file on the person's yes
+  where: [RUNME, se/internal/install/, se/internal/runme/]
+  test: install on a clean Ubuntu and Windows 11 (through F1.d); an update with a changed template replays the answers; RUNME setup replaces an installed SE of the same version
+  days: 3
+  review: person
+  confidence: medium
+  milestone: M2
+- id: UN1
+  title: Undo as a side tool
+  element: Undo
+  kind: tool
+  serves: [DEC-4d, Q19.b]
+  in: [SP3, TL1]
+  out: "`se tool undo` goes one step back through jj's operation log, locally, never pushes; uses are counted for the sunset review"
+  where: [tools/undo/]
+  test: undo of a commit, a merge and a checkout; nothing is pushed; each use is logged
+  days: 1
+  review: agent
+  confidence: high
+  milestone: M4
+- id: EX1
+  title: Explain
+  element: Explain
+  kind: port
+  serves: [F8.g, DEC-6f]
+  in: [ST1, PS1]
+  out: an explain answer for every kind of thing (what, why, terms); every resolved value carries its source; a kind without its own falls back to asking the agent
+  where: [se/internal/explain/]
+  test: explain of a setting names its source; explain of a step names its guidance and why; an unknown kind falls back
+  days: 1.5
+  review: agent
+  confidence: medium
+  milestone: M2
+- id: BM1
+  title: Benchmark replay
+  element: Benchmark
+  kind: tool
+  serves: [F55, Q1, IF7, DEC-10g, DEC19]
+  in: [LOG1, AB1]
+  out: replay of recorded sessions through SE's hooks and checks to measure SE's overhead without model cost; runs with and without SE only on a person's yes
+  where: [tools/benchmark/]
+  test: a recorded session replays with the same verdicts; the overhead per hook call is reported against Q2
+  days: 2
+  review: person
+  confidence: low
+  milestone: M4
