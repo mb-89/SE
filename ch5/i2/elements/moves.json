@@ -266,7 +266,8 @@
    [
     "6f"
    ]
-  ]
+  ],
+  "decision": "Rejected by the person: the checks prove a push may go (dev: no error or critical, F26.a; release: no warning either, F15.e); dispatch, claims and the push are another matter."
  },
  "gate4+gate-lands": {
   "why": "Gate 4 modules, quality gate and landing in one element",
@@ -330,6 +331,7 @@
    [
     "6f"
    ]
-  ]
+  ],
+  "decision": "Rejected by the person: the checks prove a push may go (dev: no error or critical, F26.a; release: no warning either, F15.e); dispatch, claims and the push are another matter."
  }
 }
