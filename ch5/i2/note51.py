@@ -10,7 +10,7 @@ sys.path.insert(0, os.path.join(ROOT, 'tools'))
 import pugh
 D = os.path.join(ROOT, 'ch5', 'i2')
 CR = json.load(open(os.path.join(D, 'criteria.json')))
-SC = json.load(open(os.path.join(D, 'scoring', 'marks.json')))
+SC = json.load(open(os.path.join(D, 'scoring', 'marks-lines.json')))
 CL = json.load(open(os.path.join(D, 'checklist.json'))) if os.path.exists(os.path.join(D, 'checklist.json')) else []
 
 TEXT = {
@@ -39,6 +39,11 @@ TEXT = {
    wins='Least code of our own; each part is maintained and tested by others.',
    losses='Many outside formats; several tools need Python or Node; the one-language rule is bent; a hand push with --no-verify passes the hook, so passed commits carry a mark checked afterwards.',
    success='Every outside tool installs from RUNME on Windows and Ubuntu, and an update of any one of them breaks no project.'),
+  'O': dict(label='Best of every facet', short='Best per facet',
+   what="The best option of each facet: SE starts and drives the harness over its agent protocol; a thin hub client for hooks, an MCP gateway and a model API proxy; process data and templates in CUE, resolved and pinned per step use, guidance tagged on steps; reserved acts on an SE page; state published on change; a watcher daemon with its own language server; a trace derived from what exists; the Go test cache with a contract layer; a merge train paced by the person; the handover in the checkpoint commit; notes on the hub.",
+   wins='Best or equal on 10 of 11 criteria; its parts reinforce each other: the proxy feeds the log with token counts, the watcher drives both checks and state, the agent protocol routes the harness asks to the page.',
+   losses='Leans on the agent protocol (a preview; Claude Code only through a third-party adapter), CUE, jj and a daemon; the most outside versions to move.',
+   success='SE runs a whole chapter in Claude Code through the agent protocol with every reserved act on its page, and the benchmark shows lower cost than old SE at equal quality.'),
 }
 
 def esc(s):
@@ -46,7 +51,7 @@ def esc(s):
 
 def main():
     keys = [c['name'] for c in CR]
-    marks = {k: SC[k] for k in 'BCDE'}
+    marks = {k: SC[k] for k in 'BCDEO'}
     vetoes = {v['line']: f"{v['requirement']}: {v['because']}" for v in SC.get('vetoes', [])}
     crit_path = os.path.join(D, '.criteria-engine.json')
     marks_path = os.path.join(D, '.marks-engine.json')
@@ -65,7 +70,7 @@ def main():
         out.append(f"  - {{key: {c['name']}, label: {esc(c['label'])}, weight: {c['weight']}, better: higher, kind: judged}}")
     out.append('datum: {prefer: [A]}')
     out.append('candidates:')
-    for k in 'ABCDE':
+    for k in 'ABCDEO':
         t = TEXT[k]
         out.append(f'  - key: {k}')
         for f in ('label', 'short', 'what'):

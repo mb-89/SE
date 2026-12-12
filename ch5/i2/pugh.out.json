@@ -1,89 +1,74 @@
 {
  "totals": {
   "A": 0,
-  "B": 23,
-  "C": 19,
-  "D": 10,
-  "E": 8
+  "B": 19,
+  "C": 21,
+  "D": 11,
+  "E": 8,
+  "O": 34
  },
  "order": [
-  "B",
+  "O",
   "C",
+  "B",
   "D",
   "E",
   "A"
  ],
- "winner": "B",
+ "winner": "O",
  "tie": [],
  "vetoes": {},
  "pareto": [
   "B",
   "C",
-  "D"
+  "D",
+  "O"
  ],
  "weak_spots": [
-  {
-   "criterion": "guidance",
-   "better": "C",
-   "by": 1
-  },
   {
    "criterion": "lean-output",
    "better": "C",
    "by": 1
   },
   {
-   "criterion": "state-and-recovery",
+   "criterion": "stays-in-bounds",
    "better": "D",
    "by": 1
   },
   {
-   "criterion": "stays-in-bounds",
-   "better": "D",
-   "by": 2
+   "criterion": "version-moves",
+   "better": "A",
+   "by": 1
   },
   {
-   "criterion": "without-an-agent",
+   "criterion": "version-moves",
+   "better": "B",
+   "by": 1
+  },
+  {
+   "criterion": "version-moves",
    "better": "C",
    "by": 1
   }
  ],
  "weight_flips": [
   {
-   "criterion": "efficiency",
-   "rival": "C",
-   "weight": 3,
-   "change": -2.0
-  },
-  {
-   "criterion": "guidance",
-   "rival": "C",
-   "weight": 3,
-   "change": 4.0
-  },
-  {
    "criterion": "lean-output",
    "rival": "C",
    "weight": 2,
-   "change": 4.0
+   "change": 13.0
   },
   {
-   "criterion": "without-an-agent",
+   "criterion": "version-moves",
    "rival": "C",
    "weight": 1,
-   "change": 4.0
+   "change": 13.0
   },
   {
    "criterion": "stays-in-bounds",
    "rival": "D",
    "weight": 2,
-   "change": 6.5
-  },
-  {
-   "criterion": "state-and-recovery",
-   "rival": "D",
-   "weight": 2,
-   "change": 13.0
+   "change": 23.0
   }
  ],
  "mark_flips": [],

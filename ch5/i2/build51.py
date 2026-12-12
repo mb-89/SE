@@ -3,9 +3,10 @@
 import json, os, random, subprocess, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 D = os.path.join(ROOT, 'ch5', 'i2'); sys.path.insert(0, os.path.join(ROOT, 'tools')); import pugh
-m = json.load(open(os.path.join(D, 'scoring', 'marks.json')))
+m = json.load(open(os.path.join(D, 'scoring', 'marks-lines.json')))
+o = json.load(open(os.path.join(D, 'optimal.json')))
 tmp = os.path.join(D, '.me.json')
-json.dump({'marks': {k: m[k] for k in 'BCDE'}, 'vetoes': {v['line']: v['requirement'] for v in m['vetoes']}}, open(tmp, 'w'))
+json.dump({'marks': {k: m[k] for k in 'BCDEO'}, 'vetoes': {v['line']: v['requirement'] for v in m['vetoes']}}, open(tmp, 'w'))
 W, M, V = pugh.load(os.path.join(D, 'criteria.json'), tmp, 'A'); os.remove(tmp)
 A = pugh.analyse(W, M, V)
 live = [k for k in M if k not in V]
@@ -16,23 +17,33 @@ for _ in range(10000):
     best = max(t.values()); top = [k for k in live if t[k] == best]
     key = top[0] if len(top) == 1 else 'tie'; wins[key] = wins.get(key, 0) + 1
 fence = subprocess.run([sys.executable, os.path.join(D, 'note51.py')], capture_output=True, text=True, check=True).stdout
+inter = "\n".join(f"- **{i['line']}** {' + '.join(i['cells'])}: {i['effect']}" for i in m.get('interactions', []))
 doubts = "\n".join(f"- **{d['line']}**: {d['doubt']} Settled by: {d['settled_by']}" for d in m['doubts'])
 lifted = "\n".join(f"- **{v['line']}** would break {v['requirement']}: {v['because']} {v['lifted']}." for v in m.get('vetoes_lifted', []))
 draws = ', '.join(f'{k} {n:,}' for k, n in sorted(wins.items(), key=lambda x: -x[1]))
 tail = f"""
 ## Matrix and sensitivity
 
-Marks against A by a fresh scoring agent (`scoring/marks.json`); totals and sensitivity by `tools/pugh.py`.
+Whole-line marks against A by a fresh scoring agent (`scoring/marks-lines.json`); O is the best option per facet from five fresh facet scorers (`facets/`); totals and sensitivity by `tools/pugh.py`.
 
 {pugh.report(W, M, A)}
 
 Random weight changes of up to 1 on every criterion at once (10,000 seeded draws): {draws}.
 
-## Vetoes looked ahead
+## The optimal line
 
-No line is vetoed. The scorer proposed two vetoes; each falls to a graft or to the tool rule:
+{open(os.path.join(D, 'optimal.md')).read().split(chr(10), 2)[2]}
 
-{lifted}
+## Judgments for the person
+
+Ties (the engine keeps what exists): {', '.join(o['ties'])}. Close facets (lead of at most 1 weight): {', '.join(o['close'])}.
+Each is a row of the table in "The optimal line" with its runner-up.
+
+## Interactions
+
+Found by the whole-line scorer; each either helps or hurts the line it names.
+
+{inter}
 
 ## Feasibility doubts
 

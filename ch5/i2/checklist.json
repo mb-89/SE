@@ -16,7 +16,7 @@
  },
  {
   "item": "A named loser",
-  "answer": "Each loser has its reason in its marks; A is the datum.",
+  "answer": "Each loser has its reason in its marks; each losing option per facet has its marks in facets/; A is the datum.",
   "pass": true
  },
  {
@@ -31,7 +31,7 @@
  },
  {
   "item": "What if",
-  "answer": "C wins only if Efficiency drops from 3 to 1, or Guidance, Lean output or Without an agent gains 4. Under random weight changes of up to 1 each, B wins 91% of draws. Tripwire: the benchmark (F55) shows B's landings and checks are not cheaper than A's; fallback: graft C's options from 5.3.",
+  "answer": "O leads 34 to C's 21; no single weight change within reason (Lean output would need 15) and no one-step mark flips it; all 10,000 random weight draws keep O. Tripwire: the agent protocol spike fails or the benchmark (F55) shows no saving; fallback: SE drives the agent through its SDK (the runner-up of facet 3c).",
   "pass": true
  },
  {
@@ -41,7 +41,7 @@
  },
  {
   "item": "Consistency",
-  "answer": "No line contradicts a rule. D's pages inside the harness alone would break Q20, IF4.c and IF5.b, but the self-contained HTML page of the other lines fits beside it (graft for 5.3). E's CUE comes with the tool that forces it (C10).",
+  "answer": "O picks CUE for process and templates; it comes with the tool (C10). No other rule is contradicted.",
   "pass": true
  }
 ]
