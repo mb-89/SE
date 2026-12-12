@@ -14,7 +14,7 @@ No co-change DSM: none of W's elements has code yet, and old SE's code belongs t
 | Learn apart, the agent element only what drops away without an agent (chosen) | 9 | 0.143 | 12 | 1 | 6 | 8 |
 | Gate 4 modules, the checks and the push to dev as one | 6 | 0.249 | 8 | 3 | 3 | 20 |
 
-The tool's proposal joins the quality gate, landing, dispatch and the repository into one element of 17 options and pulls the warm index (4a) and the drum (9e) out of the cockpit.
+The tool's proposal joins the checks, the push to dev, dispatch and the repository into one element of 17 options and pulls the warm index (4a) and the drum (9e) out of the cockpit.
 
 Moves that trade one number for another go to the person:
 1. Learn apart from the agent runtime (driver: change rate, tested alone on recorded logs; fits one agent): Q up, largest 20 to 15, links and loops unchanged; costs one function cut (Learn's observation rides on the agent binding). Accepted: the cut adds no new interface; the log already exists and the benchmark reads it too.
