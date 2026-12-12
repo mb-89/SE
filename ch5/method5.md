@@ -223,10 +223,10 @@ When no row of the winner's line had more than one option.
 
 **Process**
 1. Seed (tool): one element per option of the winner's line. Existing elements join as they are. The allocation, functions to elements (a DMM), follows from the clusters.
-2. Compute (tool): the element DSM = DMMᵀ · function DSM · DMM; a decision × element matrix from 5.4; a co-change DSM from git history where code exists.
-3. Propose (tool): clusters by IGTA-plus over these DSMs. What the person placed by hand stays.
-4. Measure (tool), per element: flows that cross its edge; loops; depth (functions inside ÷ flows crossing); decisions it shares with other elements; crossing flows without a type (it cannot be tested alone); size against one agent's budget.
-5. Move (agent): merge or split. Each move names its driver. A move that only improves the numbers stands. A move that trades one number for another goes to the person.
+2. Compute (tool): the decision DSM: the decisions of 5.4 and the design rules (the hub, the message types, outside formats and services); x depends on y when a change to y may force a change to x, and on a shared record, never on its producer. A fresh agent checks it. Also the element DSM of flows (interface load) and, where code exists, a co-change DSM.
+3. Propose (tool): candidate groupings: flow clusters, the person's axes, and the agent's variants. What the person placed by hand stays.
+4. Score (tool), per candidate (Methods: Scoring a structure): M-score, evenness of element sizes, their signal (square root of the product), propagation cost, every cycle between elements; per element: the types crossing its edge, and whether each side runs without the other; size against one agent's budget.
+5. Choose (agent, then the person): among the candidates where neither score rises without the other falling, by drivers. Each move names its driver; a move that trades one number for another goes to the person.
 6. Black box per element: what it does, its crossing flows (the interfaces), make, reuse, buy or integrate, and its drivers.
 
 **Outputs**
@@ -244,9 +244,10 @@ When no row of the winner's line had more than one option.
 
 **Enablers**
 - Drivers (no split without one): tested alone, change rate, hides one decision (Parnas), exchangeable, fits one agent
-- Heuristics: deep elements (Ousterhout), low external complexity (Maier & Rechtin), no loops, depend on the slower element (Martin)
-- Tools: quack's trace view (IGTA-plus, Leiden, the city) and `dsm.ts`
-- Method cards: DSM and DMM, Function structure, Trace view
+- Heuristics: deep elements (Ousterhout), low external complexity (Maier & Rechtin), no loops, depend on the slower element (Martin); the four axes that change on their own: actors (agent or person), process, work, infrastructure
+- Tools: decision DSM scoring (`ch5/i2/elements/dl55.py`); flow clustering to propose groups; quack's trace view
+- Method cards: Scoring a structure, DSM and DMM, Function structure, Clustering a structure, Trace view
+- A fresh agent, for the dependencies
 
 **Why the step pays**
 A structure picked by taste is argued again at every change. Here most of it is derived from the box, the flows and the decisions, and each judgment names its driver. A change to one decision then touches one element, and one agent can build and test each element.

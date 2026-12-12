@@ -1,0 +1,112 @@
+{
+ "candidate": "... + push into queue",
+ "elements": [
+  {
+   "element": "Agent binding",
+   "layer": "Actors",
+   "decisions": [
+    "3a",
+    "3b",
+    "3c",
+    "3d",
+    "3e",
+    "7b",
+    "7d",
+    "10a"
+   ]
+  },
+  {
+   "element": "Pages",
+   "layer": "Actors",
+   "decisions": [
+    "2a",
+    "2b",
+    "2c",
+    "2d",
+    "7c"
+   ]
+  },
+  {
+   "element": "Process steps",
+   "layer": "Process",
+   "decisions": [
+    "6a",
+    "6b",
+    "6e",
+    "8a",
+    "7e",
+    "7f"
+   ]
+  },
+  {
+   "element": "Checks",
+   "layer": "Process",
+   "decisions": [
+    "8b",
+    "8c",
+    "8d",
+    "8e",
+    "8f",
+    "8g",
+    "9f"
+   ]
+  },
+  {
+   "element": "Learn",
+   "layer": "Process",
+   "decisions": [
+    "10b",
+    "10c",
+    "10e",
+    "10f"
+   ]
+  },
+  {
+   "element": "Work queue",
+   "layer": "Work",
+   "decisions": [
+    "9d",
+    "9e",
+    "9c",
+    "6d",
+    "2e",
+    "6c",
+    "9a",
+    "9b"
+   ]
+  },
+  {
+   "element": "Infrastructure",
+   "layer": "Infrastructure",
+   "decisions": [
+    "4a",
+    "4b",
+    "4c",
+    "4d",
+    "7a",
+    "10d"
+   ]
+  },
+  {
+   "element": "Installation",
+   "layer": "Infrastructure",
+   "decisions": [
+    "4e"
+   ]
+  },
+  {
+   "element": "Benchmark",
+   "layer": "Infrastructure",
+   "decisions": [
+    "10g"
+   ]
+  },
+  {
+   "element": "Explain",
+   "layer": "Infrastructure",
+   "decisions": [
+    "6f"
+   ]
+  }
+ ]
+}

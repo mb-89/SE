@@ -60,6 +60,7 @@ P = how likely the choice proves wrong, I = impact if it does (1 to 5). A tripwi
 
 ### DEC-3a 3a Package: R3.22 Generated from SE's registry
 
+- **Element:** Agent binding
 - **Choice:** R3.22 Generated from SE's registry (5 points)
 - **Why:** SE generates its own plugin for now. Tripwire: APM becomes the standard packager; then scrutinize it again and latch onto it.
 - **Forced by:** Guidance +1: Skills are written from the same registry that resolves a step's guidance, so SE can name which guidance file a harness was given.
@@ -76,6 +77,7 @@ P = how likely the choice proves wrong, I = impact if it does (1 to 5). A tripwi
 
 ### DEC-3b 3b Hook to SE: R3.11 Thin hub client
 
+- **Element:** Agent binding
 - **Choice:** R3.11 Thin hub client (7 points)
 - **Why:** Accepted.
 - **Forced by:** Efficiency +1: P1 measured 7 to 10 ms per hook call for the whole process; bash plus a uv-started Python script costs more per call (not measured).
@@ -89,6 +91,7 @@ P = how likely the choice proves wrong, I = impact if it does (1 to 5). A tripwi
 
 ### DEC-3c 3c Who drives: R3.13 SE drives the agent (ACP)
 
+- **Element:** Agent binding
 - **Choice:** R3.13 SE drives the agent (ACP) (10 points)
 - **Why:** Accepted after spike 1; SE sets the session mode; R19 terms risk.
 - **Forced by:** Two fronts +1: SE opens build sessions itself (a child session is one more ACP session), so building runs while the person designs without the person starting it.
@@ -108,6 +111,7 @@ P = how likely the choice proves wrong, I = impact if it does (1 to 5). A tripwi
 
 ### DEC-3d 3d Tool reach: MCP beside native tools
 
+- **Element:** Agent binding
 - **Choice:** MCP beside native tools (0 points)
 - **Why:** SE's tools via MCP, chosen for discovery: the agent finds them in its tool list on both paths. No gateway: the ACP stream and the pre-tool hook see every call. No cage: SE warns and does not interrupt, except for the block list. The doors stay: a block list of shell commands (Git, for example), enforced through the ACP permission requests and the pre-tool hook.
 - **Forced by:** the person's call in the walk, over the best-marked option
@@ -121,6 +125,7 @@ P = how likely the choice proves wrong, I = impact if it does (1 to 5). A tripwi
 
 ### DEC-3e 3e Observe: ACP session stream (new, from 3c)
 
+- **Element:** Agent binding
 - **Choice:** ACP session stream (new, from 3c) (found in the walk, not in the box)
 - **Why:** Every agent is started by SE, so the ACP stream (tool calls, usage) is the one source; no proxy, no OTel receiver, no transcript reader. The log module writes a format outside tools can read (OTel). Found in the walk: a combination of 3c with 3e, recorded for 5.3. Sessions the platform starts (the one the person talks to in the cloud) have no ACP stream; their hooks feed the same log module (5.3 finding).
 - **Forced by:** the person's call in the walk, over the best-marked option
@@ -138,6 +143,7 @@ P = how likely the choice proves wrong, I = impact if it does (1 to 5). A tripwi
 
 ### DEC-6a 6a Process data: R6.18 CUE
 
+- **Element:** Process steps
 - **Choice:** R6.18 CUE (2 points)
 - **Why:** Accepted: CUE for process and template schemas. Conditions: agents understand it well, it renders well as HTML and as Markdown; the items themselves stay Markdown with YAML front matter (CUE checks YAML too), so most ground truth stays Markdown.
 - **Forced by:** Tools +1: Schema and data unify and are checked by a Go library, so a wrong process file is refused deterministically.
@@ -153,6 +159,7 @@ P = how likely the choice proves wrong, I = impact if it does (1 to 5). A tripwi
 
 ### DEC-6b 6b Reuse: R6.33 Pinned resolution per use
 
+- **Element:** Process steps
 - **Choice:** R6.33 Pinned resolution per use (6 points)
 - **Why:** Accepted: versions are pinned per use.
 - **Forced by:** Guidance +1: Each use's resolved guidance and tools are pinned, so SE can say exactly which guidance a step use got.
@@ -167,6 +174,7 @@ P = how likely the choice proves wrong, I = impact if it does (1 to 5). A tripwi
 
 ### DEC-6e 6e Guidance: R6.32 Tagged guidance on steps
 
+- **Element:** Process steps
 - **Choice:** R6.32 Tagged guidance on steps (3 points)
 - **Why:** Tags pick the step's guidance; SE opens the step with it, and a person gets the printed notes on the page. The agent's own skill discovery stays on: every skill stays listed by name, the agent may load any it finds useful, and SE logs which it loaded.
 - **Forced by:** Guidance +1: A nested step inherits its parent's tags and adds its own, so guidance narrows to the step instead of a whole template.
@@ -180,6 +188,7 @@ P = how likely the choice proves wrong, I = impact if it does (1 to 5). A tripwi
 
 ### DEC-7a 7a Settings store: A8 Settings as items
 
+- **Element:** Infrastructure
 - **Choice:** A8 Settings as items (2 points)
 - **Why:** A setting is a Markdown item from a setting template: the description in the body, the value (at least the default) in the front matter; table views edit them later. A change ripples like any item change; the usual change is a session override. Agents read and write only through the warm model, whose generic write-protect list holds the settings files, so an agent cannot change a setting; a person can. This keeps F64 (settings are a person's act). Native tools bypass the warm model, so the settings paths are also on the doors' block list (pre-tool hook and ACP permission), and the watcher flags a settings change that did not come through the page (5.3 finding).
 - **Forced by:** Project state and recovery +1: A project setting is shown and recovered like any other item, with its history in the repository, so the same state view covers it (row 7 A8).
@@ -195,6 +204,7 @@ P = how likely the choice proves wrong, I = impact if it does (1 to 5). A tripwi
 
 ### DEC-7b 7b Chat holds: B2 Re-stated at compaction
 
+- **Element:** Agent binding
 - **Choice:** B2 Re-stated at compaction (6 points)
 - **Why:** Accepted.
 - **Forced by:** Guidance +1: After a compaction or resume the agent gets its non-default settings back in context, so it follows them and SE can point to what it was told (row 7 B2; PreCompact and SessionStart compact in both harnesses' hook docs).
@@ -208,6 +218,7 @@ P = how likely the choice proves wrong, I = impact if it does (1 to 5). A tripwi
 
 ### DEC-7c 7c Proof of a person: C4 Act on an SE page
 
+- **Element:** Pages
 - **Choice:** C4 Act on an SE page (9 points)
 - **Why:** Accepted (a bless button on the page). Session overrides are free (chat, logged); a project setting is a reserved act on the page or the CLI (F11.a, F11.d, F64 reworded; 5.3 finding).
 - **Forced by:** Efficiency +1: Settings, overrides and blesses happen on the same SE page the person already uses as the primary interface, so no switch to a terminal per act (row 7 C4, cockpit decision).
@@ -227,6 +238,7 @@ P = how likely the choice proves wrong, I = impact if it does (1 to 5). A tripwi
 
 ### DEC-7d 7d Guard stands: D1 Pre-tool hook to the hub
 
+- **Element:** Agent binding
 - **Choice:** D1 Pre-tool hook to the hub (0 points)
 - **Why:** Accepted.
 - **Forced by:** nothing marked better than what exists today, so what exists stays (tie rule)
@@ -240,6 +252,7 @@ P = how likely the choice proves wrong, I = impact if it does (1 to 5). A tripwi
 
 ### DEC-7e 7e Push guard: E1 Tracked pre-push hook
 
+- **Element:** Process steps
 - **Choice:** E1 Tracked pre-push hook (1 points)
 - **Why:** Accepted.
 - **Forced by:** Version moves +1: The hook is tracked in the repository, so a new hook version reaches every clone with a pull instead of a reinstall per clone (row 7 E1, core.hooksPath).
@@ -254,6 +267,7 @@ P = how likely the choice proves wrong, I = impact if it does (1 to 5). A tripwi
 
 ### DEC-7f 7f Override: F3 One action
 
+- **Element:** Process steps
 - **Choice:** F3 One action (0 points)
 - **Why:** Not time-boxed: a wall that comes back by itself changes behaviour nobody understands. One action, at most per session.
 - **Forced by:** Guardrails +1: The wall stands again after one let-through action, so a forgotten override cannot leave a guard down (row 7 F3, Codex per-request approval).
@@ -268,6 +282,7 @@ P = how likely the choice proves wrong, I = impact if it does (1 to 5). A tripwi
 
 ### DEC-10a 10a Notes: N7 Marker in the transcript
 
+- **Element:** Agent binding
 - **Choice:** N7 Marker in the transcript (1 points)
 - **Why:** A note is a tagged line in the agent's output; SE takes it out of the ACP stream as it passes and keeps it in memory and the local log (private). A person uses `se note` or the /se-note command. The close step collects them. Risk: a forgotten or garbled tag loses the note.
 - **Forced by:** Efficiency +1: A note is one tagged line in the agent's output; no tool call and no store.
@@ -285,6 +300,7 @@ P = how likely the choice proves wrong, I = impact if it does (1 to 5). A tripwi
 
 ### DEC-10b 10b Close: R8 Empty session, no report
 
+- **Element:** Learn
 - **Choice:** R8 Empty session, no report (6 points)
 - **Why:** Accepted.
 - **Forced by:** Efficiency +1: A session with no notes and no findings closes with no agent turn (row 10 R8).
@@ -298,6 +314,7 @@ P = how likely the choice proves wrong, I = impact if it does (1 to 5). A tripwi
 
 ### DEC-10c 10c Private check: R5 Pattern scrub
 
+- **Element:** Learn
 - **Choice:** R5 Pattern scrub (0 points)
 - **Why:** The person does not read drafts.
 - **Forced by:** nothing marked better than what exists today, so what exists stays (tie rule)
@@ -315,6 +332,7 @@ P = how likely the choice proves wrong, I = impact if it does (1 to 5). A tripwi
 
 ### DEC-10d 10d Measure: M5 Hub log
 
+- **Element:** Infrastructure
 - **Choice:** M5 Hub log (3 points)
 - **Why:** Through a log module: the hub stays plain and empty; everything it does comes in through a module. Long-term store for replay and the retro: a private per-session artifact in Claude (as for notes). Logs never go into the repository; without artifacts, old logs stay local only.
 - **Forced by:** Project state and recovery +1: Step times and SE tool calls come from the hub's own log, which exists even when a transcript is missing or unreadable (row 10 M5, F22.h).
@@ -329,6 +347,7 @@ P = how likely the choice proves wrong, I = impact if it does (1 to 5). A tripwi
 
 ### DEC-10e 10e Retro finds: A6 Exceedance per step
 
+- **Element:** Learn
 - **Choice:** A6 Exceedance per step (6 points)
 - **Why:** Both: exceedance per step and the repeated-sequence miner (retries filtered). The retro ranks findings by total time, cost per run times how often it runs: an expensive step and a cheap one done often are both worth a look.
 - **Forced by:** Efficiency +1: The retro finds the costly steps without a model reading transcripts.
@@ -344,6 +363,7 @@ P = how likely the choice proves wrong, I = impact if it does (1 to 5). A tripwi
 
 ### DEC-10f 10f Accepted tool: B2 Ordinary work item
 
+- **Element:** Learn
 - **Choice:** B2 Ordinary work item (0 points)
 - **Why:** Findings from the retro and from overhauls become ordinary work items; the next retro evaluates them.
 - **Forced by:** nothing marked better than what exists today, so what exists stays (tie rule)
@@ -359,6 +379,7 @@ P = how likely the choice proves wrong, I = impact if it does (1 to 5). A tripwi
 
 ### DEC-2a 2a Page: O1 Go template, one self-contained file
 
+- **Element:** Pages
 - **Choice:** O1 Go template, one self-contained file (1 points)
 - **Why:** Always a self-contained file; it tries the server first and falls back to the data island in the file (pages must go by email). A reserved act in a returned file carries no proof of a person; accepted: the person who collects the file is responsible for it (5.3 finding).
 - **Forced by:** Two fronts +1: A colleague or a hand taker fills the page offline with nothing behind it and returns the file (probe P1: saved copy reopened with the network off, Go reads the answers back), so a hand-taken package does not wait for SE to be running.
@@ -375,6 +396,7 @@ P = how likely the choice proves wrong, I = impact if it does (1 to 5). A tripwi
 
 ### DEC-2b 2b Answers back: O3 Save in place (File System Access)
 
+- **Element:** Pages
 - **Choice:** O3 Save in place (File System Access) (2 points)
 - **Why:** With the download as the fallback that always works; a server is used when it is there, which is rare (online sessions).
 - **Forced by:** Project state and recovery +1: The answers land in the very file SE reads, so the item's state is current without the person moving a download back; works only in Chromium (web.dev table), elsewhere it is the datum.
@@ -392,6 +414,7 @@ P = how likely the choice proves wrong, I = impact if it does (1 to 5). A tripwi
 
 ### DEC-2c 2c Form built by: O26 Own widget per field type, from the template
 
+- **Element:** Pages
 - **Choice:** O26 Own widget per field type, from the template (0 points)
 - **Why:** Accepted.
 - **Forced by:** nothing marked better than what exists today, so what exists stays (tie rule)
@@ -405,6 +428,7 @@ P = how likely the choice proves wrong, I = impact if it does (1 to 5). A tripwi
 
 ### DEC-2d 2d Comments: O8 Annotation island in the file
 
+- **Element:** Pages
 - **Choice:** O8 Annotation island in the file (0 points)
 - **Why:** No Git in comments: comments are private like notes; findings are public.
 - **Forced by:** the person's call in the walk, over the best-marked option
@@ -419,6 +443,7 @@ P = how likely the choice proves wrong, I = impact if it does (1 to 5). A tripwi
 
 ### DEC-2e 2e Overview: O29 Ticket rail
 
+- **Element:** Work queue
 - **Choice:** O29 Ticket rail (5 points)
 - **Why:** Accepted in principle, like the corporate cockpit; tickets link to their pages; a 'waiting for you' filter. The concrete form is researched in chapter 6 (prior art to orient on).
 - **Forced by:** Two fronts +1: The rail is the one queue in plan order (F56.a) with ages, so a waiting item is seen before a worker starves.
@@ -434,6 +459,7 @@ P = how likely the choice proves wrong, I = impact if it does (1 to 5). A tripwi
 
 ### DEC-4a 4a State from: R4.3 Warm index, derived on read
 
+- **Element:** Infrastructure
 - **Choice:** R4.3 Warm index, derived on read (2 points)
 - **Why:** The file index is a module like any other; its changes ripple through the system's normal change propagation (whoever consumes a value is informed), so no separate state publishing.
 - **Forced by:** Project state and recovery +1: The index is in memory and kept in step by a watcher and hash check (old SE go-core.md), so a read is instant and a hand edit is seen at once; after a crash it is rebuilt from disk like the datum. The datum already reads 1,000 steps in 31 ms (row 4 probe 1), so the gain is small.
@@ -448,6 +474,7 @@ P = how likely the choice proves wrong, I = impact if it does (1 to 5). A tripwi
 
 ### DEC-6c 6c Out of date: R6.19 Input hashes at checkpoints
 
+- **Element:** Work queue
 - **Choice:** R6.19 Input hashes at checkpoints (0 points)
 - **Why:** Accepted.
 - **Forced by:** nothing marked better than what exists today, so what exists stays (tie rule)
@@ -463,6 +490,7 @@ P = how likely the choice proves wrong, I = impact if it does (1 to 5). A tripwi
 
 ### DEC-6d 6d Next: R6.16 Worklist per role
 
+- **Element:** Work queue
 - **Choice:** R6.16 Worklist per role (9 points)
 - **Why:** With 'toward a goal': the out-of-date steps on the path to the caller's goal (default: the next gate), cut to the caller's role; computed at each ask, cached where it is expensive and its inputs did not change (C11).
 - **Forced by:** Two fronts +1: Each role sees only what waits for it (Camunda candidate groups, quack v4 pulled), so the person's reviews and the build pool's work run side by side (F7.c).
@@ -479,6 +507,7 @@ P = how likely the choice proves wrong, I = impact if it does (1 to 5). A tripwi
 
 ### DEC-8a 8a Templates: 8.4 CUE
 
+- **Element:** Process steps
 - **Choice:** 8.4 CUE (1 points)
 - **Why:** Same language as the process data (6a).
 - **Forced by:** Tools +1: CUE derives a template by unification and points to file and line; probe P2 showed JSON Schema's allOf derivation adds spurious unknown-field errors once the parent part fails, which CUE's closed definitions should not repeat. Embedded as a Go library, so no extra process.
@@ -492,6 +521,7 @@ P = how likely the choice proves wrong, I = impact if it does (1 to 5). A tripwi
 
 ### DEC-8b 8b Editor: 8.7 Own language server
 
+- **Element:** Checks
 - **Choice:** 8.7 Own language server (4 points)
 - **Why:** Accepted: the same checks as the gate, for Markdown front matter and CUE alike; other editors need configuration only.
 - **Forced by:** Tools +1: The editor shows exactly the findings of the C6 checks (row 8: 'No second checker'), including checks a schema cannot express such as broken references (probe P3), so editor and gate never disagree.
@@ -504,6 +534,7 @@ P = how likely the choice proves wrong, I = impact if it does (1 to 5). A tripwi
 
 ### DEC-8c 8c Prose: 8.8 Vale with SE style
 
+- **Element:** Checks
 - **Choice:** 8.8 Vale with SE style (0 points)
 - **Why:** Fine if its install problems are solved.
 - **Forced by:** nothing marked better than what exists today, so what exists stays (tie rule)
@@ -518,6 +549,7 @@ P = how likely the choice proves wrong, I = impact if it does (1 to 5). A tripwi
 
 ### DEC-8d 8d Monitors: 8.14 Daemon with watcher
 
+- **Element:** Checks
 - **Choice:** 8.14 Daemon with watcher (4 points)
 - **Why:** The monitors check the warm in-memory model, which covers every file of interest.
 - **Forced by:** Guardrails +1: The watcher sees every file change in the project, also those made by a shell command, another tool or the person's editor, which a post-tool hook only sees as a tool call.
@@ -530,6 +562,7 @@ P = how likely the choice proves wrong, I = impact if it does (1 to 5). A tripwi
 
 ### DEC-8e 8e Trace: 8.26 Derived from what exists
 
+- **Element:** Checks
 - **Choice:** 8.26 Derived from what exists (10 points)
 - **Why:** Accepted.
 - **Forced by:** Efficiency +1: No link tables or edges for the agent or person to write and keep; trace comes from a map file, test doc comments and the import graph.
@@ -545,6 +578,7 @@ P = how likely the choice proves wrong, I = impact if it does (1 to 5). A tripwi
 
 ### DEC-8f 8f Test selection: 8.40 Go test cache
 
+- **Element:** Checks
 - **Choice:** 8.40 Go test cache (6 points)
 - **Why:** With the contract layer; the ripple algorithm must be tested (old SE retested too much).
 - **Forced by:** Efficiency +1: Probe P1: body, comment and dead-branch edits that compile to the same binary stayed cached; an import-based door reruns those packages.
@@ -563,6 +597,7 @@ P = how likely the choice proves wrong, I = impact if it does (1 to 5). A tripwi
 
 ### DEC-8g 8g Contracts: 8.45 Contract layer on the cache
 
+- **Element:** Checks
 - **Choice:** 8.45 Contract layer on the cache (2 points)
 - **Why:** Accepted, with 8f: the contract layer stops the ripple where a tested contract holds.
 - **Forced by:** Efficiency +1: Probe P1: a helper change reran its users' tests; the contract layer keeps them closed while the contract results stay the same.
@@ -576,6 +611,7 @@ P = how likely the choice proves wrong, I = impact if it does (1 to 5). A tripwi
 
 ### DEC-9f 9f Release: R6 git-cliff
 
+- **Element:** Checks
 - **Choice:** R6 git-cliff (4 points)
 - **Why:** Accepted.
 - **Forced by:** Guardrails +1: cocogitto checks commits and can refuse malformed ones, so a missing or wrong kind is caught before release.
@@ -594,6 +630,7 @@ P = how likely the choice proves wrong, I = impact if it does (1 to 5). A tripwi
 
 ### DEC-4b 4b Checkpoint: R4.1 Commit on the work branch
 
+- **Element:** Infrastructure
 - **Choice:** R4.1 Commit on the work branch (0 points)
 - **Why:** Keep what exists.
 - **Forced by:** nothing marked better than what exists today, so what exists stays (tie rule)
@@ -608,6 +645,7 @@ P = how likely the choice proves wrong, I = impact if it does (1 to 5). A tripwi
 
 ### DEC-4c 4c Handover: R4.31 The checkpoint commit
 
+- **Element:** Infrastructure
 - **Choice:** R4.31 The checkpoint commit (7 points)
 - **Why:** Accepted.
 - **Forced by:** Project state and recovery +2: The handover reaches every machine with the next push (row 4 R4.31). The datum's local file is read only on the same machine, and a cloud session writes none, which row 4 prunes as breaking F4.c when it stands alone.
@@ -621,6 +659,7 @@ P = how likely the choice proves wrong, I = impact if it does (1 to 5). A tripwi
 
 ### DEC-4d 4d Undo: R4.18 Operation log (jj)
 
+- **Element:** Infrastructure
 - **Choice:** R4.18 Operation log (jj) (1 points)
 - **Why:** jj for undo only, so the push guard is not bypassed. It must state its purpose: SE counts its uses, and the next sunset review removes it if it is never used. Commits stay as they are (no micro-commits for undo's sake).
 - **Forced by:** Project state and recovery +1: Every operation is logged with a snapshot; jj op revert undoes one operation and keeps the later ones (jj operation log docs, row 4 R4.18). Finer than the datum's return to the last good tag.
@@ -635,6 +674,7 @@ P = how likely the choice proves wrong, I = impact if it does (1 to 5). A tripwi
 
 ### DEC-9a 9a Landing: L2 Serial on the merged result
 
+- **Element:** Work queue
 - **Choice:** L2 Serial on the merged result (9 points)
 - **Why:** Each worker lands its own package: its se binary fetches the dev branch, merges, runs the local quality gate on the merged result and pushes with a lease; if the dev branch moved, it fetches, merges and retests (only affected tests, 8f; the bless holds, 9b). Git's push is the lock, so landing works with no central SE running and needs no train process and no integrator. The tracked pre-push hook (7e) is the same gate. Changed from the merge train in 5.4: its gain is parallel landing, which the worker caps hardly use.
 - **Forced by:** Efficiency +1: When dev moved, the datum sends the package back to its taker to rebase and rerun (row 9 L11, part of L1), costing an agent round; L2 merges and checks the merged tree mechanically (probe: 91 ms plus the suite, no worktree switch).
@@ -654,6 +694,7 @@ P = how likely the choice proves wrong, I = impact if it does (1 to 5). A tripwi
 
 ### DEC-9b 9b Bless bound to: L9 Output content hash
 
+- **Element:** Work queue
 - **Choice:** L9 Output content hash (6 points)
 - **Why:** Accepted.
 - **Forced by:** Efficiency +1: Probe: an unrelated landing ahead left the blessed subtree hash unchanged, so the bless stands. With the datum's exact tree and fast-forward, any move of dev forces a rebase and a new run, and a changed tree needs a new bless (row 9 L11), which costs the person extra blessings.
@@ -669,6 +710,7 @@ P = how likely the choice proves wrong, I = impact if it does (1 to 5). A tripwi
 
 ### DEC-9c 9c Claim: T1 Branch push
 
+- **Element:** Work queue
 - **Choice:** T1 Branch push (0 points)
 - **Why:** Accepted.
 - **Forced by:** nothing marked better than what exists today, so what exists stays (tie rule)
@@ -684,6 +726,7 @@ P = how likely the choice proves wrong, I = impact if it does (1 to 5). A tripwi
 
 ### DEC-9d 9d Dispatch: Separate dispatcher
 
+- **Element:** Work queue
 - **Choice:** Separate dispatcher (1 points)
 - **Why:** A deterministic SE component, no agent. GitHub issues hold the plan and its progress: one issue per package, blocked-by links, the assignee for whose turn it is; each package's design input and output, with their blesses, are written into its issue body (agent-readable, rendered as HTML by the cockpit). The repository holds results and lasting documentation and stands on its own: issues may refer to it, it refers to issues only with good reason, and a decision taken in an issue is written down as a decision. The dispatcher reads its queue with conditional requests (ETag) and starts an agent per ready package up to the cap. Git and GitHub are required; no offline work, no other host (IF6, F4, F44.c, DEC14 reworded). The dispatcher replaces the integrator's dispatch act; with 9a there is no standing integrator (C1 reworded in 5.4).
 - **Forced by:** Two fronts +1: Dispatch goes on while the integrator is busy landing or fixing a red dev, so takers are not idle behind landings.
@@ -700,6 +743,7 @@ P = how likely the choice proves wrong, I = impact if it does (1 to 5). A tripwi
 
 ### DEC-9e 9e Buffer: S2 Person as the drum
 
+- **Element:** Work queue
 - **Choice:** S2 Person as the drum (6 points)
 - **Why:** Accepted.
 - **Forced by:** Two fronts +1: New work starts only when the person consumes from the buffer, so the queue neither runs dry nor floods (drum-buffer-rope, row 9 S2).
@@ -716,6 +760,7 @@ P = how likely the choice proves wrong, I = impact if it does (1 to 5). A tripwi
 
 ### DEC-4e 4e SE version: R4.22 Answers file
 
+- **Element:** Installation
 - **Choice:** R4.22 Answers file (1 points)
 - **Why:** Both: the project names the SE version it needs (version line, an older install switches on the person's yes, F1.e), and an update replays the template changes into the project's files (answers file).
 - **Forced by:** Version moves +1: The project records its template source and version; an update moves it and replays the template's changes into the project's files, which is the migration Q6 asks for (Copier, row 4 R4.22). The datum only names the version.
@@ -730,6 +775,7 @@ P = how likely the choice proves wrong, I = impact if it does (1 to 5). A tripwi
 
 ### DEC-10g 10g Benchmark: X3 Every task with and without
 
+- **Element:** Benchmark
 - **Choice:** X3 Every task with and without (3 points)
 - **Why:** Every task with and without (quality, on the person's yes), plus replay of recorded sessions through SE's hooks and checks to measure SE's overhead on every version at no model cost (5.3 finding).
 - **Forced by:** Efficiency +1: Each task runs with and without SE, with a deterministic verifier, so the plain-agent comparison of Q1 comes from paired runs (SkillsBench, row 10 X3). The datum re-walks archived iterations, which have no plain-agent twin. A cited critique warns that hand-made tasks can overfit.
@@ -744,6 +790,7 @@ P = how likely the choice proves wrong, I = impact if it does (1 to 5). A tripwi
 
 ### DEC-6f 6f Explain: R6.31 Source on every value
 
+- **Element:** Explain
 - **Choice:** R6.31 Source on every value (3 points)
 - **Why:** Explain is a method on each kind of thing (like Python's __str__); a kind without its own falls back to a generic answer, by default asking the agent.
 - **Forced by:** Guidance +1: Every resolved value carries its origin (template, parent, step, use, override), so Explain prints where a value comes from without searching, as git config --show-origin does (row 6 R6.13, R6.31).

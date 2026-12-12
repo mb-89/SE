@@ -2,7 +2,7 @@
  {
   "id": "DEC-3a",
   "facet": "3a Package",
-  "module": "Agent runtime (D2, C3, C4, C7, C13)",
+  "element": "Agent binding",
   "choice": "R3.22 Generated from SE's registry",
   "in_box": true,
   "points": 5,
@@ -39,7 +39,7 @@
  {
   "id": "DEC-3b",
   "facet": "3b Hook to SE",
-  "module": "Agent runtime (D2, C3, C4, C7, C13)",
+  "element": "Agent binding",
   "choice": "R3.11 Thin hub client",
   "in_box": true,
   "points": 7,
@@ -66,7 +66,7 @@
  {
   "id": "DEC-3c",
   "facet": "3c Who drives",
-  "module": "Agent runtime (D2, C3, C4, C7, C13)",
+  "element": "Agent binding",
   "choice": "R3.13 SE drives the agent (ACP)",
   "in_box": true,
   "points": 10,
@@ -103,7 +103,7 @@
  {
   "id": "DEC-3d",
   "facet": "3d Tool reach",
-  "module": "Agent runtime (D2, C3, C4, C7, C13)",
+  "element": "Agent binding",
   "choice": "MCP beside native tools",
   "in_box": true,
   "points": 0,
@@ -130,7 +130,7 @@
  {
   "id": "DEC-3e",
   "facet": "3e Observe",
-  "module": "Agent runtime (D2, C3, C4, C7, C13)",
+  "element": "Agent binding",
   "choice": "ACP session stream (new, from 3c)",
   "in_box": false,
   "points": null,
@@ -166,7 +166,7 @@
  {
   "id": "DEC-6a",
   "facet": "6a Process data",
-  "module": "Agent runtime (D2, C3, C4, C7, C13)",
+  "element": "Process steps",
   "choice": "R6.18 CUE",
   "in_box": true,
   "points": 2,
@@ -198,7 +198,7 @@
  {
   "id": "DEC-6b",
   "facet": "6b Reuse",
-  "module": "Agent runtime (D2, C3, C4, C7, C13)",
+  "element": "Process steps",
   "choice": "R6.33 Pinned resolution per use",
   "in_box": true,
   "points": 6,
@@ -225,7 +225,7 @@
  {
   "id": "DEC-6e",
   "facet": "6e Guidance",
-  "module": "Agent runtime (D2, C3, C4, C7, C13)",
+  "element": "Process steps",
   "choice": "R6.32 Tagged guidance on steps",
   "in_box": true,
   "points": 3,
@@ -252,7 +252,7 @@
  {
   "id": "DEC-7a",
   "facet": "7a Settings store",
-  "module": "Agent runtime (D2, C3, C4, C7, C13)",
+  "element": "Infrastructure",
   "choice": "A8 Settings as items",
   "in_box": true,
   "points": 2,
@@ -289,7 +289,7 @@
  {
   "id": "DEC-7b",
   "facet": "7b Chat holds",
-  "module": "Agent runtime (D2, C3, C4, C7, C13)",
+  "element": "Agent binding",
   "choice": "B2 Re-stated at compaction",
   "in_box": true,
   "points": 6,
@@ -316,7 +316,7 @@
  {
   "id": "DEC-7c",
   "facet": "7c Proof of a person",
-  "module": "Agent runtime (D2, C3, C4, C7, C13)",
+  "element": "Pages",
   "choice": "C4 Act on an SE page",
   "in_box": true,
   "points": 9,
@@ -362,7 +362,7 @@
  {
   "id": "DEC-7d",
   "facet": "7d Guard stands",
-  "module": "Agent runtime (D2, C3, C4, C7, C13)",
+  "element": "Agent binding",
   "choice": "D1 Pre-tool hook to the hub",
   "in_box": true,
   "points": 0,
@@ -389,7 +389,7 @@
  {
   "id": "DEC-7e",
   "facet": "7e Push guard",
-  "module": "Agent runtime (D2, C3, C4, C7, C13)",
+  "element": "Process steps",
   "choice": "E1 Tracked pre-push hook",
   "in_box": true,
   "points": 1,
@@ -416,7 +416,7 @@
  {
   "id": "DEC-7f",
   "facet": "7f Override",
-  "module": "Agent runtime (D2, C3, C4, C7, C13)",
+  "element": "Process steps",
   "choice": "F3 One action",
   "in_box": true,
   "points": 0,
@@ -448,7 +448,7 @@
  {
   "id": "DEC-10a",
   "facet": "10a Notes",
-  "module": "Agent runtime (D2, C3, C4, C7, C13)",
+  "element": "Agent binding",
   "choice": "N7 Marker in the transcript",
   "in_box": true,
   "points": 1,
@@ -484,7 +484,7 @@
  {
   "id": "DEC-10b",
   "facet": "10b Close",
-  "module": "Agent runtime (D2, C3, C4, C7, C13)",
+  "element": "Learn",
   "choice": "R8 Empty session, no report",
   "in_box": true,
   "points": 6,
@@ -511,7 +511,7 @@
  {
   "id": "DEC-10c",
   "facet": "10c Private check",
-  "module": "Agent runtime (D2, C3, C4, C7, C13)",
+  "element": "Learn",
   "choice": "R5 Pattern scrub",
   "in_box": true,
   "points": 0,
@@ -542,7 +542,7 @@
  {
   "id": "DEC-10d",
   "facet": "10d Measure",
-  "module": "Agent runtime (D2, C3, C4, C7, C13)",
+  "element": "Infrastructure",
   "choice": "M5 Hub log",
   "in_box": true,
   "points": 3,
@@ -574,7 +574,7 @@
  {
   "id": "DEC-10e",
   "facet": "10e Retro finds",
-  "module": "Agent runtime (D2, C3, C4, C7, C13)",
+  "element": "Learn",
   "choice": "A6 Exceedance per step",
   "in_box": true,
   "points": 6,
@@ -606,7 +606,7 @@
  {
   "id": "DEC-10f",
   "facet": "10f Accepted tool",
-  "module": "Agent runtime (D2, C3, C4, C7, C13)",
+  "element": "Learn",
   "choice": "B2 Ordinary work item",
   "in_box": true,
   "points": 0,
@@ -633,7 +633,7 @@
  {
   "id": "DEC-2a",
   "facet": "2a Page",
-  "module": "Cockpit (D1, D5, C14, C1, C2)",
+  "element": "Pages",
   "choice": "O1 Go template, one self-contained file",
   "in_box": true,
   "points": 1,
@@ -670,7 +670,7 @@
  {
   "id": "DEC-2b",
   "facet": "2b Answers back",
-  "module": "Cockpit (D1, D5, C14, C1, C2)",
+  "element": "Pages",
   "choice": "O3 Save in place (File System Access)",
   "in_box": true,
   "points": 2,
@@ -712,7 +712,7 @@
  {
   "id": "DEC-2c",
   "facet": "2c Form built by",
-  "module": "Cockpit (D1, D5, C14, C1, C2)",
+  "element": "Pages",
   "choice": "O26 Own widget per field type, from the template",
   "in_box": true,
   "points": 0,
@@ -739,7 +739,7 @@
  {
   "id": "DEC-2d",
   "facet": "2d Comments",
-  "module": "Cockpit (D1, D5, C14, C1, C2)",
+  "element": "Pages",
   "choice": "O8 Annotation island in the file",
   "in_box": true,
   "points": 0,
@@ -771,7 +771,7 @@
  {
   "id": "DEC-2e",
   "facet": "2e Overview",
-  "module": "Cockpit (D1, D5, C14, C1, C2)",
+  "element": "Work queue",
   "choice": "O29 Ticket rail",
   "in_box": true,
   "points": 5,
@@ -803,7 +803,7 @@
  {
   "id": "DEC-4a",
   "facet": "4a State from",
-  "module": "Cockpit (D1, D5, C14, C1, C2)",
+  "element": "Infrastructure",
   "choice": "R4.3 Warm index, derived on read",
   "in_box": true,
   "points": 2,
@@ -835,7 +835,7 @@
  {
   "id": "DEC-6c",
   "facet": "6c Out of date",
-  "module": "Cockpit (D1, D5, C14, C1, C2)",
+  "element": "Work queue",
   "choice": "R6.19 Input hashes at checkpoints",
   "in_box": true,
   "points": 0,
@@ -867,7 +867,7 @@
  {
   "id": "DEC-6d",
   "facet": "6d Next",
-  "module": "Cockpit (D1, D5, C14, C1, C2)",
+  "element": "Work queue",
   "choice": "R6.16 Worklist per role",
   "in_box": true,
   "points": 9,
@@ -894,7 +894,7 @@
  {
   "id": "DEC-8a",
   "facet": "8a Templates",
-  "module": "Quality gate (C6, C8, C9, C12)",
+  "element": "Process steps",
   "choice": "8.4 CUE",
   "in_box": true,
   "points": 1,
@@ -921,7 +921,7 @@
  {
   "id": "DEC-8b",
   "facet": "8b Editor",
-  "module": "Quality gate (C6, C8, C9, C12)",
+  "element": "Checks",
   "choice": "8.7 Own language server",
   "in_box": true,
   "points": 4,
@@ -943,7 +943,7 @@
  {
   "id": "DEC-8c",
   "facet": "8c Prose",
-  "module": "Quality gate (C6, C8, C9, C12)",
+  "element": "Checks",
   "choice": "8.8 Vale with SE style",
   "in_box": true,
   "points": 0,
@@ -970,7 +970,7 @@
  {
   "id": "DEC-8d",
   "facet": "8d Monitors",
-  "module": "Quality gate (C6, C8, C9, C12)",
+  "element": "Checks",
   "choice": "8.14 Daemon with watcher",
   "in_box": true,
   "points": 4,
@@ -992,7 +992,7 @@
  {
   "id": "DEC-8e",
   "facet": "8e Trace",
-  "module": "Quality gate (C6, C8, C9, C12)",
+  "element": "Checks",
   "choice": "8.26 Derived from what exists",
   "in_box": true,
   "points": 10,
@@ -1029,7 +1029,7 @@
  {
   "id": "DEC-8f",
   "facet": "8f Test selection",
-  "module": "Quality gate (C6, C8, C9, C12)",
+  "element": "Checks",
   "choice": "8.40 Go test cache",
   "in_box": true,
   "points": 6,
@@ -1065,7 +1065,7 @@
  {
   "id": "DEC-8g",
   "facet": "8g Contracts",
-  "module": "Quality gate (C6, C8, C9, C12)",
+  "element": "Checks",
   "choice": "8.45 Contract layer on the cache",
   "in_box": true,
   "points": 2,
@@ -1087,7 +1087,7 @@
  {
   "id": "DEC-9f",
   "facet": "9f Release",
-  "module": "Quality gate (C6, C8, C9, C12)",
+  "element": "Checks",
   "choice": "R6 git-cliff",
   "in_box": true,
   "points": 4,
@@ -1124,7 +1124,7 @@
  {
   "id": "DEC-4b",
   "facet": "4b Checkpoint",
-  "module": "Merge queue (D3, C10, C11)",
+  "element": "Infrastructure",
   "choice": "R4.1 Commit on the work branch",
   "in_box": true,
   "points": 0,
@@ -1156,7 +1156,7 @@
  {
   "id": "DEC-4c",
   "facet": "4c Handover",
-  "module": "Merge queue (D3, C10, C11)",
+  "element": "Infrastructure",
   "choice": "R4.31 The checkpoint commit",
   "in_box": true,
   "points": 7,
@@ -1183,7 +1183,7 @@
  {
   "id": "DEC-4d",
   "facet": "4d Undo",
-  "module": "Merge queue (D3, C10, C11)",
+  "element": "Infrastructure",
   "choice": "R4.18 Operation log (jj)",
   "in_box": true,
   "points": 1,
@@ -1210,7 +1210,7 @@
  {
   "id": "DEC-9a",
   "facet": "9a Landing",
-  "module": "Merge queue (D3, C10, C11)",
+  "element": "Work queue",
   "choice": "L2 Serial on the merged result",
   "in_box": true,
   "points": 9,
@@ -1251,7 +1251,7 @@
  {
   "id": "DEC-9b",
   "facet": "9b Bless bound to",
-  "module": "Merge queue (D3, C10, C11)",
+  "element": "Work queue",
   "choice": "L9 Output content hash",
   "in_box": true,
   "points": 6,
@@ -1277,7 +1277,7 @@
  {
   "id": "DEC-9c",
   "facet": "9c Claim",
-  "module": "Merge queue (D3, C10, C11)",
+  "element": "Work queue",
   "choice": "T1 Branch push",
   "in_box": true,
   "points": 0,
@@ -1314,7 +1314,7 @@
  {
   "id": "DEC-9d",
   "facet": "9d Dispatch",
-  "module": "Merge queue (D3, C10, C11)",
+  "element": "Work queue",
   "choice": "Separate dispatcher",
   "in_box": true,
   "points": 1,
@@ -1345,7 +1345,7 @@
  {
   "id": "DEC-9e",
   "facet": "9e Buffer",
-  "module": "Merge queue (D3, C10, C11)",
+  "element": "Work queue",
   "choice": "S2 Person as the drum",
   "in_box": true,
   "points": 6,
@@ -1372,7 +1372,7 @@
  {
   "id": "DEC-4e",
   "facet": "4e SE version",
-  "module": "Small tools on the bus (D4, D6, C5)",
+  "element": "Installation",
   "choice": "R4.22 Answers file",
   "in_box": true,
   "points": 1,
@@ -1399,7 +1399,7 @@
  {
   "id": "DEC-10g",
   "facet": "10g Benchmark",
-  "module": "Small tools on the bus (D4, D6, C5)",
+  "element": "Benchmark",
   "choice": "X3 Every task with and without",
   "in_box": true,
   "points": 3,
@@ -1431,7 +1431,7 @@
  {
   "id": "DEC-6f",
   "facet": "6f Explain",
-  "module": "Small tools on the bus (D4, D6, C5)",
+  "element": "Explain",
   "choice": "R6.31 Source on every value",
   "in_box": true,
   "points": 3,

@@ -15,6 +15,8 @@ for p in sorted(glob.glob(os.path.join(D, 'facets', 'g*.json'))):
     marks.update(json.load(open(p)))
 agent_p = os.path.join(D, 'records-agent.json')
 agent = json.load(open(agent_p)) if os.path.exists(agent_p) else {}
+el_p = os.path.join(D, 'elements', 'chosen.json')
+element = {d: e['element'] for e in json.load(open(el_p))['elements'] for d in e['decisions']} if os.path.exists(el_p) else {}
 
 def pts(f, opt):
     return sum(v['mark'] * crit[c]['weight'] for c, v in marks.get(f, {}).get(opt, {}).items())
@@ -60,12 +62,12 @@ for mod, fs in box['rows']:
                   else 'nothing marked better than what exists today, so what exists stays (tie rule)')
         src = sorted({v['basis'] for v in cm.values()}) if cm else []
         a = agent.get(f, {})
-        rec = {'id': f'DEC-{f}', 'facet': name, 'module': mod, 'choice': w['pick'], 'in_box': chosen is not None,
+        rec = {'id': f'DEC-{f}', 'facet': name, 'element': element.get(f, mod), 'choice': w['pick'], 'in_box': chosen is not None,
                'points': pts(f, chosen) if chosen else None, 'why': w['note'], 'forced_by': forced,
                'evidence': ', '.join(src) or 'the walk', 'rejected': rej, **a}
         out.append(rec)
         md += [f"### {rec['id']} {name}: {w['pick']}", "",
-               f"- **Choice:** {w['pick']}" + (f" ({rec['points']} points)" if chosen else " (found in the walk, not in the box)"),
+               f"- **Element:** {rec['element']}", f"- **Choice:** {w['pick']}" + (f" ({rec['points']} points)" if chosen else " (found in the walk, not in the box)"),
                f"- **Why:** {w['note']}", f"- **Forced by:** {forced}", f"- **Evidence:** marks {rec['evidence']}",
                "- **Rejected:**"] + [f"  - {r['option']} ({r['points']} points): {r['reason']}" for r in rej]
         for k, label in (('consequences', 'Binds'), ('back_check', 'Back-check'), ('p', 'Probability wrong'),

@@ -1,5 +1,7 @@
 # What the function DSM says about our structure, and how to use clustering
 
+Scored again by change impact in 5.5, which superseded these modules: `ch5/i2/elements/scoring-research.md` (Methods: Scoring a structure).
+
 Picture: `cluster-map.png`. Scripts: `cluster2.py` (study), `cluster_draw.py` (picture). Model: `model.json`.
 
 ## What we measured
