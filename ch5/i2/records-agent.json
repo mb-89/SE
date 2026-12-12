@@ -18,7 +18,8 @@
   "i": 5,
   "tripwire": "An agent we need drops ACP, the adapter breaks on an update, or the terms forbid driving a subscription (R19).",
   "fallback": "SE drives the agent through its SDK (runner-up of 3c).",
-  "confirmed": true
+  "confirmed": true,
+  "watch": "Cost and timing with ACP are measured in each of the first iterations (benchmark replay, 10g) and compared with the agent run alone; the spike measured the adapter at under 1% and about 1 s per turn from the cloud's post-turn summary."
  },
  "3d": {
   "consequences": "SE's tools reach the agent as MCP beside its native tools; the guard sees native calls only through the pre-tool hook and the ACP permission requests.",
@@ -32,7 +33,8 @@
   "p": 3,
   "i": 3,
   "tripwire": "An agent reports no usage, or wrong usage, over ACP, so a step's cost is unknown.",
-  "fallback": "OpenTelemetry receiver (runner-up of 3e) for that agent."
+  "fallback": "OpenTelemetry receiver (runner-up of 3e) for that agent.",
+  "confirmed": true
  },
  "6a": {
   "consequences": "Process and template schemas are written in CUE; contributors read and write CUE; items stay Markdown with YAML front matter.",

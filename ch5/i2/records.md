@@ -103,6 +103,7 @@ P = how likely the choice proves wrong, I = impact if it does (1 to 5). A tripwi
 - **Impact if wrong:** 5
 - **Tripwire:** An agent we need drops ACP, the adapter breaks on an update, or the terms forbid driving a subscription (R19).
 - **Fallback:** SE drives the agent through its SDK (runner-up of 3c).
+- **Watch:** Cost and timing with ACP are measured in each of the first iterations (benchmark replay, 10g) and compared with the agent run alone; the spike measured the adapter at under 1% and about 1 s per turn from the cloud's post-turn summary.
 
 ### DEC-3d 3d Tool reach: MCP beside native tools
 
