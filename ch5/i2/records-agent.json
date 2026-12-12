@@ -266,9 +266,9 @@
   "i": 2
  },
  "9d": {
-  "consequences": "A deterministic dispatcher reads the plan from GitHub issues and starts agents up to the cap; Git and GitHub are required, no offline work; the integrator's role list changes (C1.a).",
+  "consequences": "A deterministic dispatcher reads the plan from GitHub issues and starts agents up to the cap; Git and GitHub are required, no offline work; the integrator's role list changes (C1.a). Issue traffic stays low: a worker reads its issue once when it starts, works locally (template edits never go to GitHub as they happen), and before it writes back it reads again with a conditional request and writes once; a changed issue is merged first. The dispatcher polls with conditional requests, which GitHub does not count against the limit when nothing changed.",
   "back_check": "",
-  "p": 3,
+  "p": 2,
   "i": 4,
   "tripwire": "GitHub's API limits or outages stop dispatch for a working day, or the issue bodies cannot hold the design input and output.",
   "fallback": "The plan in the repository with issues as a projection (runner-up of 9d)."

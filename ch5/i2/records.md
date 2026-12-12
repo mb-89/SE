@@ -8,11 +8,11 @@ P = how likely the choice proves wrong, I = impact if it does (1 to 5). A tripwi
 
 | Record | Choice | P | I | Tripwire |
 |---|---|---|---|---|
-| DEC-9d | Separate dispatcher | 3 | 4 | GitHub's API limits or outages stop dispatch for a working day, or the issue bodies cannot hold the design input and output. |
 | DEC-3c | R3.13 SE drives the agent (ACP) | 2 | 5 | An agent we need drops ACP, the adapter breaks on an update, or the terms forbid driving a subscription (R19). |
 | DEC-3e | ACP session stream (new, from 3c) | 3 | 3 | An agent reports no usage, or wrong usage, over ACP, so a step's cost is unknown. |
 | DEC-10c | R5 Pattern scrub | 2 | 4 | A private detail is found in a public finding. |
 | DEC-9b | L9 Output content hash | 2 | 4 | A blessed package changes behaviour although its output hash is unchanged (a dependency outside the hashed output). |
+| DEC-9d | Separate dispatcher | 2 | 4 | GitHub's API limits or outages stop dispatch for a working day, or the issue bodies cannot hold the design input and output. |
 | DEC-3a | R3.22 Generated from SE's registry | 3 | 2 |  |
 | DEC-3d | MCP beside native tools | 2 | 3 |  |
 | DEC-6a | R6.18 CUE | 2 | 3 |  |
@@ -680,8 +680,8 @@ P = how likely the choice proves wrong, I = impact if it does (1 to 5). A tripwi
 - **Rejected:**
   - T10 Integrator dispatches (0 points): no mark below what exists; lost on points
   - T8 Issues as a projection (1 points): Project state and recovery -1: The cockpit reads the issues back. Row 4 prunes open host issues as a source of the state because issues are a view never read back (IF6.b) and the state must work without a remote (IF6.c).
-- **Binds:** A deterministic dispatcher reads the plan from GitHub issues and starts agents up to the cap; Git and GitHub are required, no offline work; the integrator's role list changes (C1.a).
-- **Probability wrong:** 3
+- **Binds:** A deterministic dispatcher reads the plan from GitHub issues and starts agents up to the cap; Git and GitHub are required, no offline work; the integrator's role list changes (C1.a). Issue traffic stays low: a worker reads its issue once when it starts, works locally (template edits never go to GitHub as they happen), and before it writes back it reads again with a conditional request and writes once; a changed issue is merged first. The dispatcher polls with conditional requests, which GitHub does not count against the limit when nothing changed.
+- **Probability wrong:** 2
 - **Impact if wrong:** 4
 - **Tripwire:** GitHub's API limits or outages stop dispatch for a working day, or the issue bodies cannot hold the design input and output.
 - **Fallback:** The plan in the repository with issues as a projection (runner-up of 9d).
