@@ -29,10 +29,12 @@ it run in the cloud, while a fully local run keeps working.
 
 ## Templates are the single source
 
-- A template gives each field its type, its rules and its help text. Templates inherit and nest.
-- Templates are written as JSON Schema: `is_a` and mixins in the style of LinkML, `x-ui` hints for the form.
-- The HTML form, the agent's tool schema and the Markdown view are all derived from the template.
-- Instances are stored as YAML or JSON. Markdown is output only and is never parsed back.
+- A template gives each field its type, its rules and its help text. Templates inherit and nest; a child states
+  only its delta (F44).
+- A template is a Markdown note. Its front matter holds its JSON Schema, written as YAML (C10).
+- An item is a Markdown file with YAML front matter. SE reads only the front matter; the body is prose for people
+  and is never parsed back (F48).
+- The HTML form, the agent's tool schema and every view are derived from the template and never committed (F48).
 
 ## The cockpit is the person's main UI
 

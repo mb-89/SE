@@ -1,7 +1,8 @@
-# Handover: SE, iteration 2, chapter 3
+# Handover: SE, iteration 2, chapter 3 (walk in progress)
 
-In iteration 2, chapters 1 and 2 are walked and Gates 1 and 2 passed. The next session walks chapter 3 with the person.
-Start the next session from this file alone. Each chapter gets a fresh integrator session, so that no session runs long.
+Chapters 1 and 2 are walked and Gates 1 and 2 passed. Chapter 3 is half walked: its first decisions are on the board.
+The next session goes on with the chapter 3 walk, in the person's project (claude.ai Code project, as a thread).
+Start from this file alone. Each chapter gets a fresh integrator session, so that no session runs long.
 
 ## Start here
 
@@ -9,11 +10,10 @@ Start the next session from this file alone. Each chapter gets a fresh integrato
 process, SE included. The integrator session is not an SE agent, so SE's hooks do not fire on it.
 
 **The walk.** For each chapter: walk it with the person, put each change where it belongs, prepare the gate, then let
-a fresh cloud session do the gate. Order: chapters 1 and 2 (done), chapter 3 (next), then the rest.
+a fresh cloud session do the gate. Order: chapters 1 and 2 (done), chapter 3 (in progress), then the rest.
 
-**Chapter 2: done.** Gate 2 passed. Read [gate-reviews/i2-gate2/answers.md](gate-reviews/i2-gate2/answers.md) first:
-its "Notes for later reviews" and the report's notes are input to chapter 3. Gate 1's notes for chapter 3 are in
-[gate-reviews/i2-gate1/answers.md](gate-reviews/i2-gate1/answers.md).
+**Delegation.** Child sessions only (create_session), never sub-agents. Tell each child whom it reports to. A child
+needs a branch that exists on GitHub: `concept-research`.
 
 **Chapter 2 lives on three boards.** The main board holds the chapter, the context diagram and the RAID register.
 The stories are on the learning path board, the use cases on the use case board:
@@ -40,30 +40,79 @@ The stories are on the learning path board, the use cases on the use case board:
 - **Delegation: no sub-agents.** Delegated work runs as child sessions of the current session: transparent, and they
   do not block. The code still assumes sub-agents at depth 3 (`se/internal/delegate`, A12, C1); change it.
 - **Claude first.** Copilot support for the inner loop is backlogged; the adapters keep the door open.
-- **Templates (DEC10).** Iteration 2 builds them. A template is the single source: JSON Schema with inheritance; the
-  HTML form, the agent's tool schema and the Markdown view are derived. Class design: [backlog.md](backlog.md).
+- **Templates.** Iteration 2 builds them. DEC10 is dropped: a format is not a decision for the register. Chapter 3
+  states what the source must do (F44 to F50, C10, C11); the format is a chapter 4 option. Class design:
+  [backlog.md](backlog.md).
 - **The cockpit is the person's main UI**: the review queue, the work buffer, the work in progress.
 - **The inner loop prototype**: [ch8/inner-loop-prototype.md](ch8/inner-loop-prototype.md), a discussion and a
   build plan in stages. `se tick` decides, with no LLM; the integrator acts.
 - **Pattern catalog** for step 4.3 and the overhaul: [patterns.md](patterns.md), a proposal.
 
-## Next: chapter 3
+## Chapter 3 so far
 
-1. **Open questions first, with the person:**
-   - The process model. `se/internal/state/model.toml` lists the steps SE walks; it holds only kickoff, 6.1 to 6.3
-     and notes. The book's chapters must be encoded as steps so that `se next` and `se tick` can read them.
-   - Are `se next` and `se tick` one loop? A proposal: `next` in an interactive session, `tick` in the flow.
-   - The work item's look: an interface requirement in chapter 3 ([backlog.md](backlog.md)).
-   - A sandbox repository for stages 3 to 6 of the inner loop build plan.
-2. **The iteration goal** (a proposal for the chapter 7 plan): use SE without the whiteboard, with the SE agent
-   running on the Go binary through its MCP server and hooks.
-3. **Requirements** for the new stories and use cases, with traces. Carried notes: restate Q1 without its time
-   target; retrace Q1 and F33 to Efficiency or Tools; judge Q1 by three zones; bound the person's review effort
-   (blessings and tabs sent back count); drop "with only Git present" from F1; requirements for the push wall,
-   logged overrides and who may backlog.
-4. **Enforce the system's shape.** "Logic lives in the Go binary" and "functional core, imperative shell" become
-   chapter 3 constraints (the C kind), chapter 5 governance rules with their enforcement, and a guardrail check: the
-   block list (F38) extended to script files outside the bootstrap and to I/O outside the I/O modules.
+**On the board** (main board, chapter 3 tables `e336` and `e337`, RAID `e321`):
+- F1: "with only Git present" dropped (G2-1).
+- F7: a person or an agent asks; the answer changes no state; a test that two calls give the same answer.
+- F33 traces to Tools, Efficiency. Q1 restated: same or better quality at lower total effort (tokens and the
+  person's answers, blessings, tabs sent back, correction rounds), judged by three zones. Traces to Efficiency, I1.
+- New: F41 "what next" in the flow; F42 state changes only through named tools, as events; F43 a step defined once,
+  used with declared parameters; F44 template inheritance by delta, nesting; F45 where a value comes from;
+  F46 frozen inputs per work item; F47 rigor per chapter; F48 one source file, derived views never committed;
+  F49 data fields checked against the template; F50 checks and completion in the editor (LSP); F51 guards are a
+  wall; F52 overrides logged; F53 only a person backlogs or signs off a gate.
+- New constraints: C10 YAML for data people or agents edit (alone or as front matter), JSON only for protocols;
+  C11 data fields are declarative.
+- DEC10 deleted from the RAID register and its heat map (`e320`).
+- Table `e336` grew by 15 rows; check that it still fits the chapter 3 container.
+
+**Agreed, the design direction behind them** (for chapters 4 and 5, not requirements):
+- `se next` computes the status from the plan, the event log and the steps, and writes nothing. `se tick` goes: it
+  is `se next` while the project is in the flow. Queue and flow are project states, not session kinds.
+- Pull with a short brief: next names the action, the item, what is missing, the tool. The full package is a
+  separate read. Preparation work (a spike) is its own work item.
+- A command piggybacked on the next call may change state: it travels with next, it is not part of it.
+- The process model: a step template (suppliers, inputs, process, outputs, customers, enablers, parameters); a
+  library of step definitions; one manifest per chapter that uses them, sets declared parameters (a Simulink
+  mask) and holds the connections as wiki links. Overrides resolve down the chain: parent template, child, use.
+  Instances link to the library, not copy. Manifests are Markdown too: the body is the chapter's introduction,
+  so the book moves off the board. `model.toml` goes.
+- Front matter is data, written only through SE's tools; the body is prose. The engine reads only front matter.
+- F45 is the existing `se explain`, not a new command: one command per question.
+- Red team mitigations taken: a fixed keyword list (strict-safe JSON Schema), at most 2 levels of `extends`, typed
+  YAML decode that refuses unknown fields, anchors, aliases and tags; ids as strings; one formatter; a template
+  `version` and `se migrate`. YAML library: `go.yaml.in/yaml/v3` (security fixes only) or `goccy/go-yaml`
+  (active, better errors), a chapter 4 choice. Prior art: SPEM 2.0 and EPF Composer (method content vs process),
+  Simulink library links and masks, Modelica modifiers, GitHub reusable workflows, Astro content collections,
+  Doorstop, StrictDoc, Sphinx-Needs, Pkl, CUE, Kustomize. Search again for links when chapter 4 needs them.
+
+**Parked by the person** (build in during chapter 3, or not at all):
+- Read inputs once, cache them, batch every pass over a static list.
+- Piggyback: findings ride on the next answer and do not block; SE's question is answered on the agent's next
+  call; batched commands such as next plus take (take checks the item is still free). MCP has no protocol batches,
+  so the batch goes into the tool's arguments.
+- `se next` filtered by caller: on the CLI, what waits for a person; for an agent, what is pending in its own
+  domain and project. Open: workers probably do not call next; their work item holds the task.
+
+**Open questions for the walk:**
+- Named values: prose cites a front matter field or a named number instead of writing the value. Not found in
+  SE, Quackitect or kern; the person thinks it may exist on the corporate side. Ask before writing a requirement.
+- UC10 says "standard links"; the person wants wiki links. Settle the wording.
+- Rigor levels: F47 needs them defined. Prior art: quack v1 ladder (vibe, lean, systematic), quack v3
+  `rigor_matrix/rows/`.
+- The work item page's look: an interface requirement ([backlog.md](backlog.md)).
+- A sandbox repository for stages 3 to 6 of the inner loop build plan.
+- The iteration goal (for the chapter 7 plan): use SE without the whiteboard, with the SE agent running on the Go
+  binary through its MCP server and hooks.
+- Enforce the system's shape: "logic lives in the Go binary" and "functional core, imperative shell" as C kind
+  constraints, chapter 5 governance rules, and a guardrail check (F38 extended to script files outside the
+  bootstrap and to I/O outside the I/O modules).
+- Requirements still missing for the other new stories and use cases (UC9 notes, UC13, UC14, UC15, UC17).
+- Gate 3 preparation: `tools/export_board.py` exports only the main board; a gate review needs all three.
+
+**Prior art found in this walk:** Quackitect v1 to v4 are remote branches `v1` to `v4` (the clone is shallow:
+fetch them). v1 had Markdown templates with front matter in one home; v4 had YAML processes whose activities are
+SIPOC rows; v5 copies the route into the ticket and freezes it. None had a step library with masks. The old SE
+(`origin/main:docs/templates.md`) had Markdown template notes with typed fields, `extends`, versions and overlays.
 
 ## The SE binary today
 

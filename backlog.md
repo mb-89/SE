@@ -78,7 +78,7 @@ From Story 9; chapter 2 keeps only the use (UC13). Details: [ch8/benchmark-propo
 - The bench manager session is the agent's prototype. Loop Tuner: later.
 
 ## Templates: class design (for chapter 4 or 5)
-Scope is DEC10. A template is a typed class: a generic base template, and templates that inherit from it. The base has a generic HTML representation. Agents later get a typed representation of their own (for example a tool with a schema), so filling one needs no reasoning and cannot break its types.
+Requirements: F44 to F50, C10, C11 in chapter 3. A template is a typed class: a generic base template, and templates that inherit from it. The base has a generic HTML representation. Agents later get a typed representation of their own (for example a tool with a schema), so filling one needs no reasoning and cannot break its types.
 
 ## Work item page look (for chapter 3, an interface requirement)
 From Story 10: a progress bar with the state and the review rounds; tabs for design input and output; sections collapsed; a switch per decision, set to its proposal.
