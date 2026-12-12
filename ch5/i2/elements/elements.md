@@ -1,0 +1,20 @@
+# 5.5 Element structure: seed, DSMs, clusters, numbers
+
+Tool: `elements55.py`. Seed: one element per option of W (`dmm.json` places each option on the functions it realizes, from 4.1's `model.json`). Option DSM = DMMᵀ · function DSM · DMM, plus a tie where two options realize the same function. The five design-rule types and `log` are the bus and are taken out, as in the 4.1 study. Clusters: the 4.1 greedy modularity with refinement. Candidates the agent tried are in `moves.json`.
+
+No co-change DSM: none of W's elements has code yet, and old SE's code belongs to another structure.
+
+| Candidate | Elements | Q | Narrow links | Loops | Functions cut | Largest (options) |
+|---|---|---|---|---|---|---|
+| Tool's proposal | 7 | 0.286 | 11 | 3 | 4 | 17 |
+| Gate 4 modules | 7 | 0.241 | 10 | 2 | 3 | 20 |
+| Learn apart (with 3e, 10a) | 8 | 0.265 | 15 | 3 | 4 | 13 |
+| Learn apart, observation stays with the agent binding | 8 | 0.251 | 10 | 2 | 4 | 15 |
+| ... and the quality gate and landing as one element | 7 | 0.260 | 8 | 3 | 4 | 16 |
+| Gate 4 modules, quality gate and landing as one | 6 | 0.249 | 8 | 3 | 3 | 20 |
+
+The tool's proposal joins the quality gate, landing, dispatch and the repository into one element of 17 options and pulls the warm index (4a) and the drum (9e) out of the cockpit.
+
+Moves that trade one number for another go to the person:
+1. Learn apart from the agent runtime (driver: change rate, tested alone on recorded logs; fits one agent): Q up, largest 20 to 15, links and loops unchanged; costs one function cut (Learn's observation rides on the agent binding).
+2. Quality gate and landing as one element (driver: a worker lands by running the gate, 9a): two links fewer; costs one loop.
