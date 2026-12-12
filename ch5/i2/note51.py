@@ -58,6 +58,8 @@ def main():
     keys = [c['name'] for c in CR]
     SR = json.load(open(os.path.join(D, 'synergy-review.json')))
     SC['W'] = {c: dict(v, basis=v.get('basis', 'guessed')) for c, v in SR['W'].items()}
+    SIM = json.load(open(os.path.join(D, 'scoring', 'marks-simplicity-cells.json')))
+    for _k in 'BCDEOW': SC[_k]['simplicity'] = {'mark': SIM[_k]['mark'], 'because': SIM[_k]['because'], 'basis': 'sourced'}
     marks = {k: SC[k] for k in 'BCDEOW'}
     vetoes = {v['line']: f"{v['requirement']}: {v['because']}" for v in SC.get('vetoes', [])}
     crit_path = os.path.join(D, '.criteria-engine.json')

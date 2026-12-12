@@ -7,6 +7,8 @@ m = json.load(open(os.path.join(D, 'scoring', 'marks-lines.json')))
 o = json.load(open(os.path.join(D, 'optimal.json')))
 tmp = os.path.join(D, '.me.json')
 SR = json.load(open(os.path.join(D, 'synergy-review.json'))); m['W'] = {c: dict(v, basis=v.get('basis', 'guessed')) for c, v in SR['W'].items()}
+SIM = json.load(open(os.path.join(D, 'scoring', 'marks-simplicity-cells.json')))
+for _k in 'BCDEOW': m[_k]['simplicity'] = {'mark': SIM[_k]['mark'], 'because': SIM[_k]['because'], 'basis': 'sourced'}
 json.dump({'marks': {k: m[k] for k in 'BCDEOW'}, 'vetoes': {v['line']: v['requirement'] for v in m['vetoes']}}, open(tmp, 'w'))
 W, M, V = pugh.load(os.path.join(D, 'criteria.json'), tmp, 'A'); os.remove(tmp)
 A = pugh.analyse(W, M, V)

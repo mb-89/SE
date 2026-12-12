@@ -2,17 +2,17 @@
  "totals": {
   "A": 0,
   "B": 19,
-  "C": 21,
-  "D": 11,
-  "E": 8,
-  "O": 34,
-  "W": 30
+  "C": 17,
+  "D": 9,
+  "E": 4,
+  "O": 30,
+  "W": 28
  },
  "order": [
   "O",
   "W",
-  "C",
   "B",
+  "C",
   "D",
   "E",
   "A"
@@ -24,7 +24,8 @@
   "B",
   "C",
   "D",
-  "O"
+  "O",
+  "W"
  ],
  "weak_spots": [
   {
@@ -51,29 +52,174 @@
    "criterion": "version-moves",
    "better": "C",
    "by": 1
+  },
+  {
+   "criterion": "simplicity",
+   "better": "A",
+   "by": 2
+  },
+  {
+   "criterion": "simplicity",
+   "better": "B",
+   "by": 2
+  },
+  {
+   "criterion": "simplicity",
+   "better": "D",
+   "by": 1
+  },
+  {
+   "criterion": "simplicity",
+   "better": "W",
+   "by": 1
   }
  ],
  "weight_flips": [
+  {
+   "criterion": "state-and-recovery",
+   "rival": "W",
+   "weight": 2,
+   "change": -2.0
+  },
+  {
+   "criterion": "stays-in-bounds",
+   "rival": "W",
+   "weight": 2,
+   "change": -2.0
+  },
+  {
+   "criterion": "simplicity",
+   "rival": "W",
+   "weight": 2,
+   "change": 2.0
+  },
+  {
+   "criterion": "version-moves",
+   "rival": "B",
+   "weight": 1,
+   "change": 11.0
+  },
   {
    "criterion": "lean-output",
    "rival": "C",
    "weight": 2,
    "change": 13.0
-  },
-  {
-   "criterion": "version-moves",
-   "rival": "C",
-   "weight": 1,
-   "change": 13.0
-  },
-  {
-   "criterion": "stays-in-bounds",
-   "rival": "D",
-   "weight": 2,
-   "change": 23.0
   }
  ],
- "mark_flips": [],
+ "mark_flips": [
+  {
+   "candidate": "W",
+   "criterion": "efficiency",
+   "step": 1,
+   "mark": 1,
+   "basis": "guessed",
+   "result": "flip"
+  },
+  {
+   "candidate": "O",
+   "criterion": "efficiency",
+   "step": -1,
+   "mark": 1,
+   "basis": "guessed",
+   "rival": "W",
+   "result": "flip"
+  },
+  {
+   "candidate": "O",
+   "criterion": "guidance",
+   "step": -1,
+   "mark": 2,
+   "basis": "guessed",
+   "rival": "W",
+   "result": "flip"
+  },
+  {
+   "candidate": "O",
+   "criterion": "two-fronts",
+   "step": -1,
+   "mark": 2,
+   "basis": "guessed",
+   "rival": "W",
+   "result": "flip"
+  },
+  {
+   "candidate": "O",
+   "criterion": "guardrails",
+   "step": -1,
+   "mark": 2,
+   "basis": "sourced",
+   "rival": "W",
+   "result": "flip"
+  },
+  {
+   "candidate": "O",
+   "criterion": "tools",
+   "step": -1,
+   "mark": 2,
+   "basis": "sourced",
+   "rival": "W",
+   "result": "tie"
+  },
+  {
+   "candidate": "W",
+   "criterion": "lean-output",
+   "step": 1,
+   "mark": 1,
+   "basis": "guessed",
+   "result": "tie"
+  },
+  {
+   "candidate": "O",
+   "criterion": "lean-output",
+   "step": -1,
+   "mark": 1,
+   "basis": "guessed",
+   "rival": "W",
+   "result": "tie"
+  },
+  {
+   "candidate": "W",
+   "criterion": "state-and-recovery",
+   "step": 1,
+   "mark": 1,
+   "basis": "guessed",
+   "result": "tie"
+  },
+  {
+   "candidate": "O",
+   "criterion": "state-and-recovery",
+   "step": -1,
+   "mark": 2,
+   "basis": "guessed",
+   "rival": "W",
+   "result": "tie"
+  },
+  {
+   "candidate": "W",
+   "criterion": "stays-in-bounds",
+   "step": 1,
+   "mark": 0,
+   "basis": "guessed",
+   "result": "tie"
+  },
+  {
+   "candidate": "O",
+   "criterion": "stays-in-bounds",
+   "step": -1,
+   "mark": 1,
+   "basis": "guessed",
+   "rival": "W",
+   "result": "tie"
+  },
+  {
+   "candidate": "W",
+   "criterion": "simplicity",
+   "step": 1,
+   "mark": -1,
+   "basis": "sourced",
+   "result": "tie"
+  }
+ ],
  "no_difference": [],
  "prefer": null
 }
