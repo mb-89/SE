@@ -44,8 +44,8 @@ Inputs from chapter 4:
   the repositories `mb-89/obs`, `obs-html`, `obs-html-style-generic` are readable).
 
 Take these first, one at a time, with the person (open points from Gate 4, `answers.md`):
-1. How strong "only a person" must be (F64), including where the person's own hub login is kept so the agent's
-   scripts cannot borrow it. It decides which lines can win at all.
+1. How strong "only a person" must be (F64). The workspace token does not settle it: the agent can get the token
+   too, so it does not tell the person's reserved acts from the agent's. It decides which lines can win at all.
 2. Q21 (in memory first) states how, not only what; the person's row picks (`ch4/i2/box-walk.md`) are preferences
    5.1 scores, not decisions.
 3. Line D is scored with its feasibility doubt (ACP has no first-party support in Claude Code).
@@ -64,8 +64,10 @@ through its MCP server and hooks.
 - **Function structure (4.1).** 21 functions around one hub (CR-15): 6 doors, 14 core functions, 15 message types;
   the call listener is a side tool off the hub (`ch4/i2/v2/`).
 - **The hub** (fixed block, DEC17; its card on the board): one embedded NATS server per machine, inside SE, listening
-  only on the machine until the person opens it. Each project is a workspace (a NATS account); a program logs in with
-  its own user and may use only its subjects; leaf nodes open it to colleagues or cloud sessions.
+  only on the machine until the person opens it. Each project is a workspace (a NATS account). A workspace has a
+  plain random token: without it a program can start its own workspace but not join one; a program inside asks for
+  the token and hands it to the processes it starts. It guards against misuse (a forgotten script changing settings),
+  not malice, and no person handles a login. Leaf nodes open it to colleagues or cloud sessions.
 - **The bus.** request, answer, item, settings, finding and log are design rules: each gets an owner, a version and
   contract tests.
 - **Modules** (clustered with the bus out; modularity 0.39): agent runtime (D2, C3, C4, C7, C13), cockpit (D1, D5,
