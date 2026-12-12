@@ -52,6 +52,50 @@ domain model with published records. The bus types are few, stable, versioned an
 modules may be complicated inside; between modules only narrow, named types run. For us this means: the five design
 rule types get the strictest contracts, and the six narrow types are the real interfaces 5.5 and chapter 6 must specify.
 
+## How far can the scores go, and what does it cost?
+
+Sweep (`cluster3.py`, picture `cluster-sweep.png`): move one type at a time onto the bus, always the one that raises Q most. "Reads of bus types"
+counts every function that reads a bus type: each is a module that a change to that type reaches.
+
+| Type moved to the bus | Q | ties inside | modules (>1 fn) | narrow types crossing | bus types | functions' reads of bus types |
+| (start) | 0.122 | 0.46 | 4 | 10 | 0 | 0 |
+| finding | 0.168 | 0.46 | 4 | 10 | 1 | 4 |
+| answer | 0.217 | 0.49 | 4 | 8 | 2 | 6 |
+| item | 0.304 | 0.62 | 4 | 7 | 3 | 15 |
+| package | 0.35 | 0.67 | 4 | 6 | 4 | 19 |
+| request | 0.428 | 0.76 | 4 | 5 | 5 | 30 |
+| settings | 0.492 | 0.81 | 4 | 4 | 6 | 38 |
+| step | 0.542 | 0.82 | 4 | 4 | 7 | 39 |
+| session | 0.588 | 0.85 | 4 | 3 | 8 | 42 |
+| verdict | 0.622 | 0.88 | 4 | 2 | 9 | 45 |
+| trace | 0.686 | 0.94 | 4 | 1 | 10 | 48 |
+| page | 0.667 | 1.0 | 3 | 0 | 11 | 50 |
+| action | 0.5 | 1.0 | 2 | 0 | 12 | 51 |
+| result | 0.0 | 1.0 | 1 | 0 | 13 | 53 |
+
+- Q climbs to 0.69 with 10 bus types and almost no narrow type crossing. But the reads of bus types grow from 0 to 48:
+  nearly every function then depends on nearly every shared type. At the end everything is on the bus, one module
+  remains, and Q falls to 0.
+- That end point is a known pattern with a known cost: integration through a shared database (Hohpe and Woolf, Shared
+  Database), which microservices answer with "a database per service". The coupling has not gone; it hides in the
+  shared types. So a high Q is only worth something together with a small bus.
+- The way up that does make sense is to make types narrower, not to put more on the bus: split a broad type so fewer
+  functions read each part (an `item` kind that only checks read; settings each module owns), or let a module keep
+  what only it reads. Each such split lowers the bus reads and the crossings together.
+- Our choice: 5 bus types (34 reads), Q 0.39, 6 narrow types crossing. Past `settings` the gain in Q is bought with
+  the bus.
+
+## Hubs, and hubs inside modules
+
+- Whole system: 100 of the 190 possible function pairs are tied. Wired point to point that is 100 interfaces; through
+  the hub it is 20 spokes. The hub cuts the wiring from growing with n² to growing with n. It does not cut the
+  contracts: the 15 message types stay, so they must stay few and narrow.
+- Inside the four modules: 5 of 10, 4 of 10, 3 of 6 and 3 of 3 pairs are tied, against 5, 5, 4 and 3 spokes with a
+  local hub. A local hub saves nothing at this size. The rule: add a hub inside a module when its tied pairs exceed
+  its members; with all pairs tied that happens from 4 members on.
+- Known bias: the person prefers the hub structure from experience, where it paid every time and its absence was
+  regretted. It is recorded as a bias; the graft check in 5.3 still tests a line without a hub.
+
 ## The method, for any architecture
 
 1. Derive the DSM from the flows (never draw it), each tie weighted by 1 / readers of its type.
@@ -59,8 +103,12 @@ rule types get the strictest contracts, and the six narrow types are the real in
    gets an owner, a version and contract tests. Leave them out of the next steps.
 3. Cluster the rest (modularity; cross-check with Thebeau's cost method, as the trace view does). Record ties inside,
    Q and the types crossing.
-4. Judge: Q ≥ 0.3 with no group holding more than about a third of the functions is a clear structure. Below that,
-   or with one big ball: split a broad type, move a function, or add a mediator, and run again.
+4. Judge: Q ≥ 0.3 with a small bus and no group holding more than about a third of the functions is a clear
+   structure. Below that, or with one big ball: split a broad type, move a function, or add a mediator, and run again.
+4a. Push further: ask what would raise the scores, even if it looks outlandish, and price each step by the reads of
+   bus types it adds. A high Q bought with a big bus is a shared database in disguise.
+4b. Wiring: through a hub, n spokes instead of up to n(n-1)/2 links. Inside a module, add a local hub when its tied
+   pairs exceed its members.
 5. Compare with the subject grouping. Where they differ, regroup unless a named reason keeps the subject (and record
    the reason).
 6. The types crossing groups are the interfaces: keep them few and narrow; each gets a contract.
@@ -73,6 +121,7 @@ rule types get the strictest contracts, and the six narrow types are the real in
 - Sharman, D. M. and Yassine, A. A. (2004), Characterizing complex product architectures. Systems Engineering 7(1).
 - Yu, T.-L., Yassine, A. A. and Goldberg, D. E. (2007), An information theoretic method for developing modular
   architectures using genetic algorithms. Research in Engineering Design 18.
+- Hohpe, G. and Woolf, B. (2003), Enterprise Integration Patterns: Shared Database. Addison-Wesley.
 - Newman, M. E. J. (2006), Modularity and community structure in networks. PNAS 103(23).
 - Thebeau, R. E. (2001), Knowledge management of system interfaces and interactions for product development
   processes. MIT thesis. Börjesson, F. and Hölttä-Otto, K. (2012), IGTA-plus.
