@@ -21,7 +21,7 @@
  },
  "7c": {
   "pick": "C4 Act on an SE page",
-  "note": "Accepted (a bless button on the page)."
+  "note": "Accepted (a bless button on the page). Session overrides are free (chat, logged); a project setting is a reserved act on the page or the CLI (F11.a, F11.d, F64 reworded; 5.3 finding)."
  },
  "7d": {
   "pick": "D1 Pre-tool hook to the hub",
@@ -45,7 +45,7 @@
  },
  "10d": {
   "pick": "M5 Hub log",
-  "note": "Through a log module: the hub stays plain and empty; everything it does comes in through a module."
+  "note": "Through a log module: the hub stays plain and empty; everything it does comes in through a module. Long-term store for replay and the retro: a private per-session artifact in Claude (as for notes); neutral fallback an orphan log branch (as bench-results), scrubbed, since logs are private."
  },
  "10g": {
   "pick": "X3 Every task with and without",

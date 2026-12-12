@@ -44,6 +44,11 @@ TEXT = {
    wins='Best or equal on 10 of 11 criteria; its parts reinforce each other: the proxy feeds the log with token counts, the watcher drives both checks and state, the agent protocol routes the harness asks to the page.',
    losses='Leans on the agent protocol (a preview; Claude Code only through a third-party adapter), CUE, jj and a daemon; the most outside versions to move.',
    success='SE runs a whole chapter in Claude Code through the agent protocol with every reserved act on its page, and the benchmark shows lower cost than old SE at equal quality.'),
+  'W': dict(label='The decided line', short='Decided line',
+   what="The line the person decided facet by facet in the walk (decisions.md): SE drives every agent it starts over ACP, observes through that stream, keeps its MCP tools beside the native ones with a block list on the doors; a generated plugin; CUE schemas with Markdown items; pinned resolution per use; settings as Markdown items; reserved acts on a self-contained page with a served fallback; a warm in-memory index; GitHub issues for plan, progress and package work; a deterministic dispatcher; a merge train paced by the person; notes as tagged lines in the stream.",
+   wins='The best option or a combination of options in every facet, with ten combinations found in the walk.',
+   losses='Needs Git and GitHub and works only online; leans on the agent protocol (Claude through an adapter) and CUE.',
+   success='A chapter of a real project runs end to end through issues and the cockpit, with SE driving the workers, at lower cost than old SE on the benchmark.'),
 }
 
 def esc(s):
@@ -51,7 +56,9 @@ def esc(s):
 
 def main():
     keys = [c['name'] for c in CR]
-    marks = {k: SC[k] for k in 'BCDEO'}
+    SR = json.load(open(os.path.join(D, 'synergy-review.json')))
+    SC['W'] = {c: dict(v, basis=v.get('basis', 'guessed')) for c, v in SR['W'].items()}
+    marks = {k: SC[k] for k in 'BCDEOW'}
     vetoes = {v['line']: f"{v['requirement']}: {v['because']}" for v in SC.get('vetoes', [])}
     crit_path = os.path.join(D, '.criteria-engine.json')
     marks_path = os.path.join(D, '.marks-engine.json')
@@ -63,6 +70,7 @@ def main():
     out = []
     out.append('```pugh')
     out.append('title: Which architecture SE is built on')
+    out.append('chosen: W')
     out.append('context: SE, an engineering method and toolset that runs beside an agent in Claude Code (Copilot later), with one hub per machine that every part talks through')
     out.append('concern: which architecture SE iteration 2 is built on')
     out.append('criteria:')
@@ -70,7 +78,7 @@ def main():
         out.append(f"  - {{key: {c['name']}, label: {esc(c['label'])}, weight: {c['weight']}, better: higher, kind: judged}}")
     out.append('datum: {prefer: [A]}')
     out.append('candidates:')
-    for k in 'ABCDEO':
+    for k in 'ABCDEOW':
         t = TEXT[k]
         out.append(f'  - key: {k}')
         for f in ('label', 'short', 'what'):

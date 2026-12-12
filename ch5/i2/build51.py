@@ -6,7 +6,8 @@ D = os.path.join(ROOT, 'ch5', 'i2'); sys.path.insert(0, os.path.join(ROOT, 'tool
 m = json.load(open(os.path.join(D, 'scoring', 'marks-lines.json')))
 o = json.load(open(os.path.join(D, 'optimal.json')))
 tmp = os.path.join(D, '.me.json')
-json.dump({'marks': {k: m[k] for k in 'BCDEO'}, 'vetoes': {v['line']: v['requirement'] for v in m['vetoes']}}, open(tmp, 'w'))
+SR = json.load(open(os.path.join(D, 'synergy-review.json'))); m['W'] = {c: dict(v, basis=v.get('basis', 'guessed')) for c, v in SR['W'].items()}
+json.dump({'marks': {k: m[k] for k in 'BCDEOW'}, 'vetoes': {v['line']: v['requirement'] for v in m['vetoes']}}, open(tmp, 'w'))
 W, M, V = pugh.load(os.path.join(D, 'criteria.json'), tmp, 'A'); os.remove(tmp)
 A = pugh.analyse(W, M, V)
 live = [k for k in M if k not in V]
