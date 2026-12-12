@@ -68,7 +68,7 @@ the register's 1 to 5 scale (1 and 2 low, 3 medium, 4 and 5 high).
 
 | Group | Requirements | RAID | I | Difficulty | In |
 |---|---|---|---|---|---|
-| Two fronts | F56, F57, F58, Q18, Q19.a | UC14, UC15 (the inner loop and two fronts are this iteration's goal); F56 to F58 have no prior build | 5 | 4 | yes |
+| Two fronts | F56, F57, F58, Q18, Q19.a | No RAID entry. Importance: UC14, UC15, the iteration's goal. Difficulty: F56 to F58 have no prior build in SE; the person's experience with a similar process at work; public analogue: dual-track agile (Sy 2007; Cagan) | 5 | 4 | yes |
 | Stays in bounds | Q3, F13 | R5, R8 | 4 | 4 | yes |
 | Project state and recovery | F4, Q19 (b on), C13 | R18 | 4 | 3 | yes |
 | Version moves | F1.e, Q6 | R6 | 4 | 3 | yes |
