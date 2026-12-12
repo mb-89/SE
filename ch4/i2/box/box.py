@@ -73,6 +73,18 @@ L = {
  "D SE drives the agent": {"2a":2,"2b":2,"2c":2,"2d":0,"2e":0,"3a":0,"3b":0,"3c":1,"3d":1,"3e":2,"4a":0,"4b":1,"4c":0,"4d":1,"4e":0,"6a":0,"6b":0,"6c":0,"6d":2,"6e":1,"6f":0,"7a":0,"7b":0,"7c":3,"7d":1,"7e":1,"7f":0,"8a":0,"8b":0,"8c":0,"8d":0,"8e":0,"8f":0,"8g":0,"9a":3,"9b":0,"9c":2,"9d":0,"9e":0,"9f":0,"10a":3,"10b":0,"10c":1,"10d":2,"10e":0,"10f":0,"10g":2},
  "E Borrowed tools": {"2a":0,"2b":0,"2c":1,"2d":1,"2e":1,"3a":2,"3b":0,"3c":0,"3d":0,"3e":0,"4a":2,"4b":2,"4c":2,"4d":2,"4e":1,"6a":3,"6b":2,"6c":1,"6d":0,"6e":0,"6f":0,"7a":0,"7b":0,"7c":0,"7d":0,"7e":0,"7f":0,"8a":1,"8b":0,"8c":1,"8d":0,"8e":3,"8f":1,"8g":0,"9a":2,"9b":0,"9c":3,"9d":0,"9e":0,"9f":4,"10a":0,"10b":0,"10c":2,"10d":3,"10e":0,"10f":0,"10g":2},
 }
+# Rows are the modules of 4.1 (clustering after the bus is taken out: v2/clustering-study.md); the sub-rows are their
+# facets, unchanged from the row searches, which ran per subject group (rows/row-N.md keeps those numbers).
+MODULES = [
+ ("Agent runtime (D2, C3, C4, C7, C13)", ["3a","3b","3c","3d","3e","6a","6b","6e","7a","7b","7c","7d","7e","7f","10a","10b","10c","10d","10e","10f"]),
+ ("Cockpit (D1, D5, C14, C1, C2)", ["2a","2b","2c","2d","2e","4a","6c","6d"]),
+ ("Quality gate (C6, C8, C9, C12)", ["8a","8b","8c","8d","8e","8f","8g","9f"]),
+ ("Merge queue (D3, C10, C11)", ["4b","4c","4d","9a","9b","9c","9d","9e"]),
+ ("Small tools on the bus (D4, D6, C5)", ["4e","10g","6f"]),
+]
+_by = {s.split()[0]: (s, c) for _, ss in B for s, c in ss}
+assert sorted(k for _, ks in MODULES for k in ks) == sorted(_by), "every sub-row in exactly one module"
+B = [(m, [_by[k] for k in ks]) for m, ks in MODULES]
 X = [  # excluded pairs of cells: (cell a, cell b, reason)
  ("3d R3.9 Cage", "7d D1 Pre-tool hook as the only guard", "with a cage the guard sits in the MCP tools; D1 then guards nothing"),
 ]

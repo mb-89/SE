@@ -18,3 +18,7 @@ Function pairs joined inside a row: 12; across rows: 113.
 Reading: the rows are grouped by subject, not by coupling. Most joins run across rows, through the broad contracts
 (`request`, `answer`, `item`, `settings`, `finding`). Without those, 7 joins stay inside rows and 21 cross them; those
 21 are where the fit check of 4.4 looks for pairs that cannot combine.
+
+
+Superseded as the grouping of the box: the rows of 4.4 are now the modules found by clustering with the bus taken out
+(`clustering-study.md`). This table stays as the record of the subject grouping the searches ran under.

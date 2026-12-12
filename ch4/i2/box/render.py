@@ -9,7 +9,7 @@ h = ['<html><head><meta charset="utf-8"><style>body{font-family:Segoe UI,Arial,s
      'h1{font-size:22px;margin:0 0 4px}p{margin:2px 0 12px;font-size:13px;color:#475569}</style></head><body>']
 h.append('<h1>Step 4.4: the morphological box (iteration 2)</h1>')
 h.append('<p>Fixed blocks in every line: the hub (embedded NATS), the RUNME script, the call listener, Go, Git, YAML, no CI, child sessions. '
-         'Rows are the clusters of 4.1; each sub-row is a sub-problem, its cells the alternatives from the row searches (IDs from rows/row-N.md). '
+         'Rows are the modules of 4.1, found by clustering once the five bus types (request, answer, item, settings, finding) are taken out as design rules; each sub-row is a facet, its cells the alternatives from the searches (IDs from rows/row-N.md, numbered by the subject group that searched them). '
          'Dots mark the candidate lines: ' + " ".join(f'<span class="dot" style="background:{cols[k[0]]}">{k[0]}</span> {html.escape(k[2:])}' for k in L) + '</p><table>')
 for r, subs in d["rows"]:
     for j, (s, cells) in enumerate(subs):

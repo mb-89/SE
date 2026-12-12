@@ -1,59 +1,7 @@
 {
  "rows": [
   [
-   "2 Person and pages",
-   [
-    [
-     "2a Page",
-     [
-      "O1 Go template, one self-contained file",
-      "O12 Local page served by SE (htmx)",
-      "O14 Page inside the harness (MCP Apps)",
-      "O17 PDF form",
-      "O16 Word round trip"
-     ]
-    ],
-    [
-     "2b Answers back",
-     [
-      "O2 Save as download",
-      "O3 Save in place (File System Access)",
-      "O4 Feedback server named in the page",
-      "O34 File only",
-      "O28 Mail link",
-      "O21 Phone lane"
-     ]
-    ],
-    [
-     "2c Form built by",
-     [
-      "O26 Own widget per field type, from the template",
-      "O10 JSON Schema form library",
-      "O13 MCP elicitation"
-     ]
-    ],
-    [
-     "2d Comments",
-     [
-      "O8 Annotation island in the file",
-      "O9 Anchoring library inlined",
-      "O22 Git notes",
-      "O16 Word comments"
-     ]
-    ],
-    [
-     "2e Overview",
-     [
-      "O29 Ticket rail",
-      "O7 Decision deck",
-      "O5 Local review server",
-      "O15 Agent platform page store"
-     ]
-    ]
-   ]
-  ],
-  [
-   "3 Agent binding",
+   "Agent runtime (D2, C3, C4, C7, C13)",
    [
     [
      "3a Package",
@@ -97,59 +45,7 @@
       "R3.19 OpenTelemetry receiver",
       "R3.17 Model API proxy"
      ]
-    ]
-   ]
-  ],
-  [
-   "4 Record and state",
-   [
-    [
-     "4a State from",
-     [
-      "R4.3 Warm index, derived on read",
-      "R4.24 Input hashes in checkpoint trailers",
-      "R4.9 Lock file of hashes",
-      "R4.40 Published on change"
-     ]
     ],
-    [
-     "4b Checkpoint",
-     [
-      "R4.1 Commit on the work branch",
-      "R4.25 Side ref, gates on the line",
-      "R4.15 Event log in refs",
-      "R4.17 Event file, union merge"
-     ]
-    ],
-    [
-     "4c Handover",
-     [
-      "R4.31 The checkpoint commit",
-      "R4.2 Local file",
-      "R4.37 Git note"
-     ]
-    ],
-    [
-     "4d Undo",
-     [
-      "R4.26 Forward commit (revert)",
-      "R4.21 Shadow repository",
-      "R4.18 Operation log (jj)"
-     ]
-    ],
-    [
-     "4e SE version",
-     [
-      "R4.32 Installation lockfile",
-      "R4.22 Answers file",
-      "R4.23 Version line, auto switch"
-     ]
-    ]
-   ]
-  ],
-  [
-   "6 Process engine",
-   [
     [
      "6a Process data",
      [
@@ -168,23 +64,6 @@
      ]
     ],
     [
-     "6c Out of date",
-     [
-      "R6.19 Input hashes at checkpoints",
-      "R6.7 Task checksums",
-      "R6.8 Lock file (DVC)",
-      "R6.10 Red-green, early cutoff"
-     ]
-    ],
-    [
-     "6d Next",
-     [
-      "R6.22 From position, never stored",
-      "R6.16 Worklist per role",
-      "R6.35 Toward a goal"
-     ]
-    ],
-    [
      "6e Guidance",
      [
       "R6.32 Tagged guidance on steps",
@@ -192,19 +71,6 @@
       "R6.1 Tags (old SE)"
      ]
     ],
-    [
-     "6f Explain",
-     [
-      "R6.31 Source on every value",
-      "R6.25 Link resolver",
-      "R6.34 Fixed read-only queries"
-     ]
-    ]
-   ]
-  ],
-  [
-   "7 Settings and guards",
-   [
     [
      "7a Settings store",
      [
@@ -258,11 +124,140 @@
       "F4 Lowered level",
       "F1 Tag"
      ]
+    ],
+    [
+     "10a Notes",
+     [
+      "N3 One file per note, outside the repo",
+      "N4 Session artifact",
+      "N5 Hub note",
+      "N7 Marker in the transcript"
+     ]
+    ],
+    [
+     "10b Close",
+     [
+      "R2 Session-end hook",
+      "N8 Digest at checkpoints",
+      "R8 Empty session, no report"
+     ]
+    ],
+    [
+     "10c Private check",
+     [
+      "R5 Pattern scrub",
+      "R7 Pattern scrub plus the person reads",
+      "R6 gitleaks"
+     ]
+    ],
+    [
+     "10d Measure",
+     [
+      "M1 Transcript adapters",
+      "M5 Hub log",
+      "M3 OpenTelemetry",
+      "M4 ccusage"
+     ]
+    ],
+    [
+     "10e Retro finds",
+     [
+      "A6 Exceedance per step",
+      "A3 Repeated sequences",
+      "A4 Model induction",
+      "A8 Micro-retro at close"
+     ]
+    ],
+    [
+     "10f Accepted tool",
+     [
+      "B2 Ordinary work item",
+      "B3 Made once by a strong model",
+      "B4 Skill evaluated with and without"
+     ]
     ]
    ]
   ],
   [
-   "8 Checks, trace and tests",
+   "Cockpit (D1, D5, C14, C1, C2)",
+   [
+    [
+     "2a Page",
+     [
+      "O1 Go template, one self-contained file",
+      "O12 Local page served by SE (htmx)",
+      "O14 Page inside the harness (MCP Apps)",
+      "O17 PDF form",
+      "O16 Word round trip"
+     ]
+    ],
+    [
+     "2b Answers back",
+     [
+      "O2 Save as download",
+      "O3 Save in place (File System Access)",
+      "O4 Feedback server named in the page",
+      "O34 File only",
+      "O28 Mail link",
+      "O21 Phone lane"
+     ]
+    ],
+    [
+     "2c Form built by",
+     [
+      "O26 Own widget per field type, from the template",
+      "O10 JSON Schema form library",
+      "O13 MCP elicitation"
+     ]
+    ],
+    [
+     "2d Comments",
+     [
+      "O8 Annotation island in the file",
+      "O9 Anchoring library inlined",
+      "O22 Git notes",
+      "O16 Word comments"
+     ]
+    ],
+    [
+     "2e Overview",
+     [
+      "O29 Ticket rail",
+      "O7 Decision deck",
+      "O5 Local review server",
+      "O15 Agent platform page store"
+     ]
+    ],
+    [
+     "4a State from",
+     [
+      "R4.3 Warm index, derived on read",
+      "R4.24 Input hashes in checkpoint trailers",
+      "R4.9 Lock file of hashes",
+      "R4.40 Published on change"
+     ]
+    ],
+    [
+     "6c Out of date",
+     [
+      "R6.19 Input hashes at checkpoints",
+      "R6.7 Task checksums",
+      "R6.8 Lock file (DVC)",
+      "R6.10 Red-green, early cutoff"
+     ]
+    ],
+    [
+     "6d Next",
+     [
+      "R6.22 From position, never stored",
+      "R6.16 Worklist per role",
+      "R6.35 Toward a goal"
+     ]
+    ]
+   ]
+  ],
+  [
+   "Quality gate (C6, C8, C9, C12)",
    [
     [
      "8a Templates",
@@ -319,12 +314,47 @@
       "8.45 Contract layer on the cache",
       "Whole suite on change"
      ]
+    ],
+    [
+     "9f Release",
+     [
+      "R2 Kind from trailers",
+      "R9 Process content",
+      "R5 Change files",
+      "R4 GoReleaser locally",
+      "R6 git-cliff"
+     ]
     ]
    ]
   ],
   [
-   "9 Landing and flow",
+   "Merge queue (D3, C10, C11)",
    [
+    [
+     "4b Checkpoint",
+     [
+      "R4.1 Commit on the work branch",
+      "R4.25 Side ref, gates on the line",
+      "R4.15 Event log in refs",
+      "R4.17 Event file, union merge"
+     ]
+    ],
+    [
+     "4c Handover",
+     [
+      "R4.31 The checkpoint commit",
+      "R4.2 Local file",
+      "R4.37 Git note"
+     ]
+    ],
+    [
+     "4d Undo",
+     [
+      "R4.26 Forward commit (revert)",
+      "R4.21 Shadow repository",
+      "R4.18 Operation log (jj)"
+     ]
+    ],
     [
      "9a Landing",
      [
@@ -367,71 +397,18 @@
       "S2 Person as the drum",
       "S7 One stream until needed"
      ]
-    ],
-    [
-     "9f Release",
-     [
-      "R2 Kind from trailers",
-      "R9 Process content",
-      "R5 Change files",
-      "R4 GoReleaser locally",
-      "R6 git-cliff"
-     ]
     ]
    ]
   ],
   [
-   "10 Learning",
+   "Small tools on the bus (D4, D6, C5)",
    [
     [
-     "10a Notes",
+     "4e SE version",
      [
-      "N3 One file per note, outside the repo",
-      "N4 Session artifact",
-      "N5 Hub note",
-      "N7 Marker in the transcript"
-     ]
-    ],
-    [
-     "10b Close",
-     [
-      "R2 Session-end hook",
-      "N8 Digest at checkpoints",
-      "R8 Empty session, no report"
-     ]
-    ],
-    [
-     "10c Private check",
-     [
-      "R5 Pattern scrub",
-      "R7 Pattern scrub plus the person reads",
-      "R6 gitleaks"
-     ]
-    ],
-    [
-     "10d Measure",
-     [
-      "M1 Transcript adapters",
-      "M5 Hub log",
-      "M3 OpenTelemetry",
-      "M4 ccusage"
-     ]
-    ],
-    [
-     "10e Retro finds",
-     [
-      "A6 Exceedance per step",
-      "A3 Repeated sequences",
-      "A4 Model induction",
-      "A8 Micro-retro at close"
-     ]
-    ],
-    [
-     "10f Accepted tool",
-     [
-      "B2 Ordinary work item",
-      "B3 Made once by a strong model",
-      "B4 Skill evaluated with and without"
+      "R4.32 Installation lockfile",
+      "R4.22 Answers file",
+      "R4.23 Version line, auto switch"
      ]
     ],
     [
@@ -441,6 +418,14 @@
       "X6 Replay for overhead",
       "X2 Harbor dataset",
       "X1 Rewind (old SE)"
+     ]
+    ],
+    [
+     "6f Explain",
+     [
+      "R6.31 Source on every value",
+      "R6.25 Link resolver",
+      "R6.34 Fixed read-only queries"
      ]
     ]
    ]

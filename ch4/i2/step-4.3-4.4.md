@@ -2,7 +2,7 @@
 
 ## 4.3 Option search: coverage
 
-Each open row was searched in its own session; each of the seven finders ran or was skipped with a reason (brief: `rows/BRIEF.md`; results: `rows/row-N.md`,
+Each subject group (the first grouping of 4.1) was searched in its own session; each of the seven finders ran or was skipped with a reason (brief: `rows/BRIEF.md`; results: `rows/row-N.md`,
 probe sources beside them). Web sources checked 2026-12-12. Counts are options found per finder; a finder that only
 confirmed existing options counts 0.
 
@@ -22,7 +22,9 @@ Rows 1 (hub) and 5 (installation) and the call listener are fixed blocks: one op
 
 ## 4.4 Morphological box
 
-The box: `box/box.png` (source `box/box.py`, `box/box.json`). 47 sub-problems, 170 alternatives, 5 candidate lines. One pair of cells is excluded; six cells carry a
+The box: `box/box.png` (source `box/box.py`, `box/box.json`). Its rows are the modules of 4.1 (agent runtime, cockpit,
+quality gate, merge queue, small tools on the bus; `v2/clustering-study.md`); the 47 sub-problems are their facets,
+numbered by the subject group that searched them. 170 alternatives, 5 candidate lines. One pair of cells is excluded; six cells carry a
 condition that a line picking them must meet (box.png, below the box). `box.py` runs the fit check: no line holds
 the excluded pair, and each condition is met (8.40 only with 8.45; R3.10 open until the hub's card says whether it
 listens; E1 only with A20). Alternatives no line uses: `box/unused.txt` (41); 5.3 looks at them again. Four cells carry no row ID: they are
