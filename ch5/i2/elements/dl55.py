@@ -9,7 +9,11 @@ share of unit pairs (x, y) where x depends on y directly or indirectly.
 
 A candidate groups decisions into elements; design rules stay single units. An element that depends on itself
 through others (a cycle) is one module, as in a design rule hierarchy.
-Input: decisions-dsm.json, candidates.json. Writes dl.json and prints a table.
+Evenness (1 - Gini of the element sizes) leaves out infrastructure elements (the decisions listed under
+"infrastructure" in candidates.json): infrastructure may be many small elements that everyone uses. M-score still
+counts every element, so tangled infrastructure is still punished. Signal = sqrt(M x evenness).
+Checks on chosen.json: fan-in per infrastructure element (used by fewer than two elements is a bad sign).
+Input: decisions-dsm.json (or $DSM), candidates.json, chosen.json. Writes dl.json and prints a table.
 """
 import json, math, os, sys
 D = os.path.dirname(os.path.abspath(__file__))
@@ -121,6 +125,10 @@ def balance(sizes, mu=7, top=None):
 
 if __name__ == '__main__':
     cands = json.load(open(os.path.join(D, 'candidates.json')))
+    infra = set(cands.pop('infrastructure', []))
+    def even(sizes):
+        xs = sorted(sizes); n = len(xs); tot = sum(xs)
+        return 1 - (sum((2 * (i + 1) - n - 1) * x for i, x in enumerate(xs)) / (n * tot) if n > 1 and tot else 0)
     decs = set(dsm['deps'])
     res = {'propagation cost': round(pc(), 3), 'units': N, 'candidates': {}}
     for name, c in cands.items():
@@ -128,8 +136,18 @@ if __name__ == '__main__':
         assert sorted(flat) == sorted(decs), (name, sorted(decs - set(flat)), sorted(set(flat) - decs))
         r = score(c['groups'])
         r['balance'] = balance([len(g) for g in c['groups']])
+        r['evenness'] = round(even([len(g) for g in c['groups'] if not set(g) <= infra]), 3)
+        r['signal'] = round(math.sqrt(r['M'] * r['evenness']), 3)
         res['candidates'][name] = {**r, 'why': c['why']}
     json.dump(res, open(os.path.join(D, 'dl.json'), 'w'), indent=1, ensure_ascii=False)
     print('propagation cost', res['propagation cost'], 'over', N, 'units')
     for k, v in res['candidates'].items():
-        print(f"{k:34} M {v['M']:.3f}  bal {v['balance']:.3f}  DL {v['DL']:.3f}  modules {v['modules']:3}  layers {v['layers']}  largest {v['largest']}  cycles {len(v['merged by cycles'])}")
+        print(f"{k:40} M {v['M']:.3f}  even {v['evenness']:.3f}  signal {v['signal']:.3f}  bal {v['balance']:.3f}  DL {v['DL']:.3f}  modules {v['modules']:3}  layers {v['layers']}  largest {v['largest']}  cycles {len(v['merged by cycles'])}")
+
+    ch = json.load(open(os.path.join(D, 'chosen.json')))
+    el = {x: e['element'] for e in ch['elements'] for x in e['decisions']}
+    print('fan-in per infrastructure element (chosen):')
+    for e in ch['elements']:
+        if e['layer'] != 'Infrastructure': continue
+        users = sorted({el[x] for x, ys in dsm['deps'].items() for y in ys if y in e['decisions'] and el[x] != e['element']})
+        print(f"  {e['element']:16} {len(users)}  {', '.join(users)}{'  <- bad sign' if len(users) < 2 else ''}")
