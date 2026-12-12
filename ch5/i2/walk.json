@@ -182,5 +182,9 @@
  "9d": {
   "pick": "Separate dispatcher",
   "note": "A deterministic SE component, no agent. GitHub issues are the plan: one issue per package, blocked-by links, the assignee for whose turn it is; the dispatcher reads its queue from them with conditional requests (ETag) and starts an agent per ready package up to the cap. Designs stay in the repository, linked from the issue. Git and GitHub are required; no offline work, no other host (IF6, F4.f and DEC14 reworded)."
+ },
+ "4e": {
+  "pick": "R4.22 Answers file",
+  "note": "Both: the project names the SE version it needs (version line, an older install switches on the person's yes, F1.e), and an update replays the template changes into the project's files (answers file)."
  }
 }

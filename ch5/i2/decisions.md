@@ -3,7 +3,7 @@
 Engine = best weighted marks against what exists today (old SE's option); a tie keeps what exists.
 Decision = the person's call in the walk; open = still to discuss. Facet marks with reasons: `facets/`.
 
-Decided 46 of 47; open 1.
+Decided 47 of 47; open 0.
 
 ## Agent runtime (D2, C3, C4, C7, C13)
 
@@ -73,6 +73,6 @@ Decided 46 of 47; open 1.
 
 | Facet | Engine pick (pts) | Runner-up (pts) | Decision |
 |---|---|---|---|
-| 4e SE version | R4.22 Answers file (1) | R4.23 Version line, auto switch (1) | **open** |
+| 4e SE version | R4.22 Answers file (1) | R4.23 Version line, auto switch (1) | R4.22 Answers file: Both: the project names the SE version it needs (version line, an older install switches on the person's yes, F1.e), and an update replays the template changes into the project's files (answers file). |
 | 10g Benchmark | X3 Every task with and without (3) | X6 Replay for overhead (0) | X3 Every task with and without: Accepted. |
 | 6f Explain | R6.31 Source on every value (3) | R6.34 Fixed read-only queries (0) | R6.31 Source on every value: Explain is a method on each kind of thing (like Python's __str__); a kind without its own falls back to a generic answer, by default asking the agent. |
