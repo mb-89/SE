@@ -8,10 +8,10 @@ No scores here; 5.1 judges. Evidence: shipped, shown, described, idea.
 
 | Row | Fixed option | Decision |
 |---|---|---|
-| 1 Hub | Embedded NATS in the Go binary, one subject per name, one writer per subject, as in kern; in-process connection, no TCP listener | CR-15 (H1 to H3), `ch8/git-research.md` row 10 |
+| 1 Hub | Embedded NATS in the Go binary, one subject per name, one writer per subject, as in kern; in-process connection, no TCP listener. Kept for its performance, because parts can run on other machines, and because other languages can connect. Not a dogma: the graft check (5.3) may reopen it if a candidate needs | CR-15 (H1 to H3), `ch8/git-research.md` row 10 |
 | 5 Installation | One polyglot RUNME script; winget or the system package manager; SE itself installs nothing | DEC16, C14 |
 | S1 Call listener | The existing Go tool (project files, `tools/call-listener.zip`) | F60 |
-| All rows | Go binary (DEC13), Git (DEC14), YAML data (DEC12), no CI (DEC15), child sessions (DEC11) | RAID register |
+| All rows | Go binary (DEC13; kept so the language does not change again), Git (DEC14), YAML data (DEC12), no CI (DEC15), child sessions (DEC11) | RAID register |
 
 Open inside the hub block, for chapter 6: how a request finds the module that answers (kern's index), and what the hub
 does when none answers. Option for the in-process link: NATS `DontListen` with an in-process client
