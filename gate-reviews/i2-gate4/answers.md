@@ -32,3 +32,17 @@ Verdict of round 1, by the person: failed (F61.i). The step model the gate check
   preference for a hub is recorded as a known bias.
 - **GQ4-3** 5.1 scores line D with its feasibility doubt.
 - **GN4-1 to GN4-5** carried as the report states.
+
+## Round 2
+
+Verdict, by the person: **passed**.
+
+- **R2-1** Any local program could talk to the hub: each program logs in to a workspace (a NATS account per project)
+  with its own user and may publish and read only its subjects; an unknown program reaches nothing (the hub's card).
+  Where the person's own login is kept, so the agent's scripts cannot borrow it, joins G4-5 for 5.1.
+- **R2-2 to R2-5** fixed: card A lists its stand-ins and takes old SE's own way back for answers; cards B and E name
+  the mark a passed guard leaves on each commit; the coverage names the subject groups per module; the Two fronts
+  rating names its sources.
+- **T1 to T7** fixed.
+- The option search now runs per search unit (the main functions, at most about 20), with two wider passes and
+  challengers that may change the structure; options are not capped (`ch4/chapter4.md`, 4.1, 4.3, 4.4).

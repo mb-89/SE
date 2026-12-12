@@ -1,4 +1,4 @@
-# Proposal: the option search runs per main function, and may change the architecture
+# The option search runs per main function, and may change the architecture
 
 ## Size: between 8 and 20 search units
 
@@ -10,8 +10,8 @@ larger than needed (8 sessions, 297 options, 47 sub-rows). The unit is the **mai
 - Split a module into more units only when it has fewer than two.
 - More than 20 units after merging is a signal to look at 4.1 again, not to search more.
 
-Here that gives 20 units. The box then has one row per unit, at most 20 rows, each with at most 6 cells after pruning;
-a unit gets sub-rows only where it has truly separate sub-problems.
+Here that gives 20 units. The box then has one row per unit, at most about 20 rows. Options are not capped: every
+unit gets every finder, and each finds what it finds.
 
 ## What changes in 4.3
 
@@ -33,4 +33,4 @@ a candidate line of its own, so 5.1 scores it.
 - 4.1 outputs: add the search units (8 to 20) with the merges and their reasons.
 - 4.3 inputs: the units and their modules (was: the clusters). Outputs: option list per unit; pruned options;
   coverage unit × finder; the two wider passes; the challengers with their before-and-after numbers.
-- 4.4 process step 1: rows are the units, grouped by module; at most 6 cells a row after pruning.
+- 4.4 process step 1: rows are the units, grouped by module.

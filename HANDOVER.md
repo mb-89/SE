@@ -1,6 +1,6 @@
-# Handover: SE, iteration 2, chapter 4 (walk not started)
+# Handover: SE, iteration 2, chapter 5 (walk not started)
 
-Chapters 1 to 3 are walked, and Gates 1 to 3 passed. The next session walks chapter 4 with the person.
+Chapters 1 to 4 are walked, and Gates 1 to 4 passed. The next session walks chapter 5 with the person.
 Start from this file alone. Each chapter gets a fresh integrator session, so that no session runs long.
 
 ## Start here
@@ -8,14 +8,17 @@ Start from this file alone. Each chapter gets a fresh integrator session, so tha
 1. Read this file.
 2. Read the current work in Markdown: [board-export/](board-export/). It is a copy of the three boards, taken at this
    handover. The boards stay the source; export them again when they change (see "The boards").
-   - [work.md](board-export/work.md): chapters 1 to 8 and the RAID register. Chapters 4 to 8 still hold iteration 1's
-     content and its gate marks ("Gate 4: passed" is iteration 1's verdict).
+   - [work.md](board-export/work.md): chapters 1 to 8 and the RAID register. Chapters 5 to 8 still hold iteration 1's
+     content and its gate marks ("Gate 5: passed" is iteration 1's verdict).
    - [stories.md](board-export/stories.md): the learning path and Stories 1 to 14.
    - [use-cases.md](board-export/use-cases.md): UC1 to UC19.
    - [method.md](board-export/method.md): the Methods page (templates, rules, gate method, timing budgets).
-3. Read the last gate: [gate-reviews/i2-gate3/](gate-reviews/i2-gate3/), mostly `answers.md` (the verdict and each
-   fix) and `preparation.md` (the open points it hands on).
-4. Start the chapter 4 walk with the person (next section).
+3. Read the last gate: [gate-reviews/i2-gate4/](gate-reviews/i2-gate4/), mostly `answers.md` (the verdicts, each
+   fix and the open points it hands on).
+4. Read chapter 4's work: [ch4/i2/](ch4/i2/), starting with `step-4.3-4.4.md` (the candidates), `box/box.png` and
+   `criteria-pairwise.md` (the criteria). The step models are the per-step tables in [ch4/chapter4.md](ch4/chapter4.md)
+   and `ch5/chapter5.md`; the gate checks those (F61.i).
+5. Start the chapter 5 walk with the person (next section).
 
 **How we work.** Iteration 2 runs SE's own process by hand, against the boards. Every project that uses SE uses SE's
 process, SE included. The integrator session is not an SE agent, so SE's hooks do not fire on it.
@@ -26,27 +29,54 @@ agreed change where it belongs, at once. Then prepare the gate, and let a fresh 
 **Delegation.** Child sessions only, never sub-agents. Tell each child whom it reports to. A child needs a branch
 that exists on GitHub: `concept-research`.
 
-## Next: the chapter 4 walk
+## Next: the chapter 5 walk
 
-Chapter 4 finds candidates. Its steps are on the board: 4.1 function structure, 4.2 decision criteria, 4.3 option
-search, 4.4 morphological box, 4.5 gate preparation. Gate 4 approves a set of candidates, never a winner.
+Chapter 5 picks the architecture: 5.1 Pugh matrix, 5.2 spikes, 5.3 selection (with the graft check), 5.4 decision
+records, 5.5 element structure, 5.6 allocation and fit (the winner against every requirement), 5.7 gate preparation. Read the step models in `ch5/chapter5.md` and on
+the board.
 
-Inputs: chapter 3's requirements (F1 to F64, IF1 to IF10, C1 to C14, Q1 to Q20) and the RAID register.
-Backlogged items (F47, F64.d, Story 13 and UC18 Copilot, Story 14 and UC19 CAD) are clipped: no function for them.
+Inputs from chapter 4:
+- Candidates A to E (`ch4/i2/step-4.3-4.4.md`); A, old SE on the hub, is the datum, with its stand-ins named.
+- The 11 criteria with weights, definitions and how each is judged (`ch4/i2/criteria-pairwise.md`).
+- The box with its rows (the four modules plus the small tools), the excluded pair, the six conditions and the
+  41 unused options (`ch4/i2/box/`).
+- The Pugh format: obs's `pugh` fence in a decision note, rendered by obs-html ([ch5/i2/pugh-format.md](ch5/i2/pugh-format.md);
+  the repositories `mb-89/obs`, `obs-html`, `obs-html-style-generic` are readable).
 
-Open points handed to chapter 4 and later (from Gate 3):
-- **Old content.** Chapters 4 to 8 cite iteration 1 ids and "waves". Chapter 3 now has streams (F58) and caps (C1.c).
-  A7, A13, DEC2, DEC5 and DEC9 still name Copilot or sub-agents. DEC3 ("no state file") must agree with F4.f.
-  Retrace each chapter as it is walked.
-- **Chapter 4.1** asks that every F requirement has a function; clip the backlogged ones (F53.b).
-- **Chapter 4 options already named:** the YAML library (`go.yaml.in/yaml/v3` or `goccy/go-yaml`); the template
-  format behind F44 and C10, C11.
-- **Chapters 5 and 6:** enforce the system's shape and the build rules that keep SE testable (Q11); the work item
-  page's look (IF4.c, chapter 6.1); requirement templates and the rule book as items of kind rule.
-- **Chapter 7:** does iteration 2 build the templates and their HTML forms, or only draft them; a sandbox repository
-  for stages 3 to 6 of the inner loop build plan ([ch8/inner-loop-prototype.md](ch8/inner-loop-prototype.md)).
-- **The iteration goal** (for chapter 7): use SE without the whiteboard, with the SE agent on the Go binary through
-  its MCP server and hooks.
+Take these first, one at a time, with the person (open points from Gate 4, `answers.md`):
+1. How strong "only a person" must be (F64), including where the person's own hub login is kept so the agent's
+   scripts cannot borrow it. It decides which lines can win at all.
+2. Q21 (in memory first) states how, not only what; the person's row picks (`ch4/i2/box-walk.md`) are preferences
+   5.1 scores, not decisions.
+3. Line D is scored with its feasibility doubt (ACP has no first-party support in Claude Code).
+4. The graft check (5.3) first tries a line without a hub. The person prefers the hub from experience; that is
+   recorded as a known bias.
+5. 5.5: a door for running programs (tests, review agents); the doors become interfaces.
+The 14 open questions from the searches that are "needed by 5.1": `ch4/i2/open-questions.md`.
+
+Still open from earlier gates: old content in chapters 5 to 8 (iteration 1 ids, "waves", DEC3 and DEC5 against F4.f
+and C1.d): retrace each chapter as it is walked. Chapter 7 decides whether iteration 2 builds the templates and their
+HTML forms. The iteration goal (for chapter 7): use SE without the whiteboard, with the SE agent on the Go binary
+through its MCP server and hooks.
+
+## Decided in chapter 4
+
+- **Function structure (4.1).** 21 functions around one hub (CR-15): 6 doors, 14 core functions, 15 message types;
+  the call listener is a side tool off the hub (`ch4/i2/v2/`).
+- **The hub** (fixed block, DEC17; its card on the board): one embedded NATS server per machine, inside SE, listening
+  only on the machine until the person opens it. Each project is a workspace (a NATS account); a program logs in with
+  its own user and may use only its subjects; leaf nodes open it to colleagues or cloud sessions.
+- **The bus.** request, answer, item, settings, finding and log are design rules: each gets an owner, a version and
+  contract tests.
+- **Modules** (clustered with the bus out; modularity 0.39): agent runtime (D2, C3, C4, C7, C13), cockpit (D1, D5,
+  C14, C1, C2), quality gate (C6, C8, C9, C12), merge queue (D3, C10, C11), and small tools on the bus (D4, D6, C5).
+  They are the rows of the box. Method: Methods card "Clustering a structure".
+- **Criteria (4.2)**, weights 3, 2, 1: Efficiency, Guidance, Two fronts, Guardrails; Tools, Lean output, Project
+  state and recovery, Stays in bounds; Modularity, Version moves, Without an agent. Template: Methods card "Template:
+  decision criterion".
+- **Option search (4.3)** from now on runs per search unit (the main functions, at most about 20), every finder, no
+  cap on options, plus a whole-module and a cross-module pass; a challenger may change the structure.
+- **Q11.c** (contract tests from each component's users) and **Q21** (in memory first) came out of this chapter.
 
 ## Decided in chapters 2 and 3
 
@@ -93,6 +123,8 @@ The board holds every decision; this is the map.
 
 ## Gates
 
+- The step model a gate checks (F61.i) is the per-step table in the chapter's file (`ch<N>/chapter<N>.md`), not the
+  board's one-line step text. A missing or partial output fails the gate.
 - The method is on the Methods page: gate preparation, then rounds 1 to 8 (understandable and in form, verify,
   validate, goals and traces, red team, steelman, rate every finding, verdict).
 - Preparation is the last step that changes the work. Write `preparation.md` with the evidence for each "Passes when"

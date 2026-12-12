@@ -70,7 +70,7 @@ Model, diagram, the cuts, the gaps and renames, and the clustering study: `ch4/i
 - What it gives: each module has one interface, its link to the hub; the wiring grows with the number of modules, not its square; a new module plugs in by reading and writing message types, touching no other; every message is logged in one place (the operation log); a module can be swapped for a fake in tests (CR-15).
 - What NATS adds: parts on other machines and in other languages connect the same way; key-value and queues are built in.
 - Where it runs: one embedded hub per machine, inside the SE program, listening only on this machine until the person opens it.
-- Projects: each project is its own NATS account, so its subjects and values are sealed off from other projects on the same hub.
+- Workspaces: each project is its own workspace (a NATS account), sealed off from the others on the same hub. A program must log in to a workspace with its own user, and may publish and read only the subjects that user is allowed. A program that is not known to a workspace reaches nothing there.
 - Opening up: a leaf node links a machine's hub to a shared hub (for colleagues or cloud sessions); only the subjects the person allows cross it.
 - The bus types (design rules) on it: request, answer, item, settings, finding, log.
 
@@ -87,7 +87,7 @@ Model, diagram, the cuts, the gaps and renames, and the clustering study: `ch4/i
 - each excluded pair in the box has a reason, and each candidate is a consistent line through it
 - the set has two or more candidates, or says why not
 
-Gate 4: open
+Gate 4: passed
 
 **4.3 Option search and 4.4 Morphological box**
 Each subject group searched in its own session; each of the seven finders (prior art, TRIZ, analogy, trimming, heuristics, SCAMPER, probes) ran or was skipped with a reason. Options found (pruned): Person and pages 34 (13) · Agent binding 25 (9) · Record and state 40 (10) · Process engine 36 (9) · Settings and guards 34 (10) · Checks 40 (8) · Landing 40 (8) · Learning 48 (8). 25 probes run, 1 skipped (needs a person at a terminal).
