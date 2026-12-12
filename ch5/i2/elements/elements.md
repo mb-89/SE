@@ -17,4 +17,8 @@ The tool's proposal joins the quality gate, landing, dispatch and the repository
 
 Moves that trade one number for another go to the person:
 1. Learn apart from the agent runtime (driver: change rate, tested alone on recorded logs; fits one agent): Q up, largest 20 to 15, links and loops unchanged; costs one function cut (Learn's observation rides on the agent binding). Accepted: the cut adds no new interface; the log already exists and the benchmark reads it too.
-2. Quality gate and landing as one element (driver: a worker lands by running the gate, 9a): two links fewer; costs one loop.
+2. Checks and the push to dev as one element (driver: a worker pushes to dev by running the checks, 9a): two links fewer; costs one loop.
+
+## Words
+
+"Gate" means only the chapter and iteration gates. The element that runs SE's local checks, trace, selected tests and release notes is **Checks**. A worker **pushes to dev** (or SE pushes to release); there is no other word for it. The element that dispatches packages, takes claims, binds blesses, keeps checkpoints and pushes to dev is **Packages**.
