@@ -16,5 +16,5 @@ No co-change DSM: none of W's elements has code yet, and old SE's code belongs t
 The tool's proposal joins the quality gate, landing, dispatch and the repository into one element of 17 options and pulls the warm index (4a) and the drum (9e) out of the cockpit.
 
 Moves that trade one number for another go to the person:
-1. Learn apart from the agent runtime (driver: change rate, tested alone on recorded logs; fits one agent): Q up, largest 20 to 15, links and loops unchanged; costs one function cut (Learn's observation rides on the agent binding).
+1. Learn apart from the agent runtime (driver: change rate, tested alone on recorded logs; fits one agent): Q up, largest 20 to 15, links and loops unchanged; costs one function cut (Learn's observation rides on the agent binding). Accepted: the cut adds no new interface; the log already exists and the benchmark reads it too.
 2. Quality gate and landing as one element (driver: a worker lands by running the gate, 9a): two links fewer; costs one loop.

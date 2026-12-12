@@ -199,7 +199,8 @@
    [
     "6f"
    ]
-  ]
+  ],
+  "decision": "Accepted by the person: Learn is its own element; its input is captured in the agent binding and reaches it over the log, which the benchmark reads too."
  },
  "learn-apart-2+gate-lands": {
   "why": "learn-apart-2, with the quality gate and landing in one element (the worker's binary runs the gate when it lands)",
