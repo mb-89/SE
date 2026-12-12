@@ -1313,5 +1313,85 @@
     "4d"
    ]
   ]
+ },
+ "split infrastructure: items, version control, undo a tool": {
+  "why": "the person: no element called infrastructure; many small infrastructure modules, each used by two or more",
+  "groups": [
+   [
+    "3a",
+    "3b",
+    "3c",
+    "3d",
+    "3e",
+    "7b",
+    "7d",
+    "10a"
+   ],
+   [
+    "2a",
+    "2b",
+    "2c",
+    "2d",
+    "7c"
+   ],
+   [
+    "10b",
+    "10c",
+    "10e",
+    "10f"
+   ],
+   [
+    "4e"
+   ],
+   [
+    "10g"
+   ],
+   [
+    "6f"
+   ],
+   [
+    "8b",
+    "8c",
+    "8d",
+    "8e",
+    "8f",
+    "8g",
+    "9f"
+   ],
+   [
+    "6a",
+    "6b",
+    "6e",
+    "8a",
+    "7e",
+    "7f"
+   ],
+   [
+    "9d",
+    "9e",
+    "9c",
+    "6d",
+    "2e",
+    "6c",
+    "9a",
+    "9b"
+   ],
+   [
+    "7a"
+   ],
+   [
+    "10d"
+   ],
+   [
+    "4a"
+   ],
+   [
+    "4b",
+    "4c"
+   ],
+   [
+    "4d"
+   ]
+  ]
  }
 }

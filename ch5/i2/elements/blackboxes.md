@@ -1,6 +1,6 @@
 # 5.5 Black boxes
 
-The chosen structure: nine elements in four layers that change on their own: actors (an agent or a person), process (how we work), work (what we work on), infrastructure (what everything runs on). Side tools stand beside the layers. All run on the hub, a fixed block (embedded NATS, reused). Each element talks through the design rules: the message types, each with a contract test (Q11.c). "Depends on" names the other elements a change can reach this one from (decision DSM, `decisions-dsm-agreed.json`); nothing else crosses. Make = SE writes it; reuse = SE embeds a library; integrate = SE drives an outside tool.
+The chosen structure: ten elements in four layers that change on their own: actors (an agent or a person), process (how we work), work (what we work on), infrastructure (what everything runs on). Side tools stand beside the layers. All run on the hub, a fixed block (embedded NATS, reused). Each element talks through the design rules: the message types, each with a contract test (Q11.c). "Depends on" names the other elements a change can reach this one from (decision DSM, `decisions-dsm-agreed.json`); nothing else crosses. Make = SE writes it; reuse = SE embeds a library; integrate = SE drives an outside tool.
 
 Ports and adapters: an element reaches an outside tool or channel only through a port it owns; adapters behind the port are tried best first, and the last one is always a person. Swapping the tool means swapping its adapter, never the element.
 
@@ -25,14 +25,14 @@ Ports and adapters: an element reaches an outside tool or channel only through a
 ### 3 Process steps
 - **Does:** how we work: the process and templates in CUE (6a, 8a); each step's guidance from tags, pinned per use (6b, 6e); the guard verdicts for any actor: the block list, one-action overrides (7f) and the tracked pre-push hook (7e, F26).
 - **Design rules:** step, verdict, request, settings, result; CUE, Git.
-- **Depends on:** no element. **Used by:** Agent binding, Pages, Work queue, Infrastructure, Installation.
+- **Depends on:** no element. **Used by:** Agent binding, Pages, Work queue, Installation.
 - **Make, reuse:** make (Go); reuse the CUE library.
 - **Drivers:** the process can be exchanged without touching actors, work or infrastructure.
 
 ### 4 Checks
 - **Does:** proves that a push may go: no error or critical finding for dev (F26.a), no warning either for release (F15.e). Monitors in the daemon against the warm model (8d); prose by Vale (8c); the trace derived from what exists (8e); tests selected by Go's test cache with the contract layer (8f, 8g); the same findings in the editor through SE's language server (8b); release notes by git-cliff (9f).
 - **Design rules:** finding, item, result, trace; Git.
-- **Depends on:** Infrastructure (the warm model), Settings (error levels). **Used by:** no element.
+- **Depends on:** Items (the warm model), Settings (error levels), Version control. **Used by:** no element.
 - **Make, reuse, integrate:** make (checks, language server); reuse Go's test cache; integrate Vale and git-cliff.
 - **Drivers:** what "good enough to push" means changes on its own; tested alone on fixture projects.
 
@@ -48,52 +48,64 @@ Ports and adapters: an element reaches an outside tool or channel only through a
 ### 6 Work queue
 - **Does:** what we work on: the dispatcher reads the plan from GitHub issues with conditional requests and sends "start a session for package X" per ready package up to the cap, through the start port (it needs no agent and stays deterministic), with the person as the drum (9d, 9e); a worker claims by pushing its branch (9c); the worklist per role toward a goal (6d) and the ticket rail (2e); out-of-date steps from input hashes at checkpoints (6c); a bless binds to the output's content hash (9b); each worker's SE program pushes its package to dev: merge, checks, push with a lease (9a).
 - **Design rules:** package, state, result, verdict, settings, item; Git, GitHub issues.
-- **Depends on:** Infrastructure (checkpoints), Process steps (the pre-push hook). **Used by:** no element.
+- **Depends on:** Process steps (the pre-push hook), Items, Settings, Version control (checkpoints). **Used by:** no element.
 - **Make, integrate:** make (dispatcher, push to dev); integrate the GitHub issues API.
 - **Drivers:** the batch of work can be exchanged without touching the process; runs without an agent.
 
 ## Infrastructure
 
-### 7 Infrastructure
-- **Does:** what everything runs on: the warm index of the project files (4a); checkpoints as commits on the work branch carrying the handover (4b, 4c); undo through jj's operation log (4d).
-- **Design rules:** item, settings, log; the hub; Git.
-- **Depends on:** Process steps (undo through jj must keep the pre-push hook). **Used by:** Settings, Checks, Work queue.
-- **Make, integrate:** make; integrate Git and jj.
-- **Drivers:** the slowest to change; most elements depend on it, so it hides the most stable decisions.
+### 7 Version control
+- **Does:** the one Git port: no other element calls Git itself; checkpoints as commits on the work branch carrying the handover (4b, 4c).
+- **Design rules:** Git (owns the port).
+- **Depends on:** no element. **Used by:** Process steps, Work queue, Checks, Items, Installation, Undo.
+- **Make, integrate:** make the port; integrate Git.
+- **Drivers:** the version control system can be exchanged behind its port.
 
-### 8 Settings
+### 8 Items
+- **Does:** reads and writes the project's items (Markdown with YAML) through a warm index of the project files (4a).
+- **Design rules:** item (owns it); the hub.
+- **Depends on:** Version control. **Used by:** Pages, Learn, Work queue, Checks, Settings, Explain.
+- **Make.**
+- **Drivers:** the shared store almost every element reads and writes.
+
+### 9 Settings
 - **Does:** one store for every setting: settings are Markdown items; each element registers the parameters it needs; every actor reads them, only those on the write list write them (7a).
 - **Design rules:** settings, item.
-- **Depends on:** Infrastructure (reads items through the warm index). **Used by:** Agent binding, Pages, Checks.
+- **Depends on:** Items. **Used by:** Agent binding, Pages, Process steps, Work queue, Checks, Explain.
 - **Make.**
 - **Drivers:** the config system is its own module that the others use, through a lean interface (register a parameter, read, write); none of them sees how it stores.
 
-### 9 Log
+### 10 Log
 - **Does:** one log for every element: each writes log messages on the hub; old logs are kept as private per-session artifacts, never in the repository (10d).
 - **Design rules:** log; the hub.
-- **Depends on:** no element. **Used by:** Learn, Benchmark.
+- **Depends on:** no element. **Used by:** Agent binding, Process steps, Learn, Benchmark.
 - **Make.**
 - **Drivers:** every element logs through a lean interface (write a log message, read a session's log); none of them sees how it stores.
 
 ## Side tools
-A side tool does one thing and is used directly by a person or an agent; no element depends on it, and it depends only on infrastructure, through lean ports. Infrastructure is the opposite: used by many (fan-in of two or more), small elements welcome. A tool may need a particular actor (the benchmark needs an agent).
+A side tool does one thing (the call listener is the purest case: it tees audio, nothing else) and is used directly by a person or an agent; no element depends on it, and it depends only on infrastructure, through lean ports. Infrastructure is the opposite: used by many (fan-in of two or more), small elements welcome. A tool may need a particular actor (the benchmark needs an agent).
 
-### 10 Installation
+### 11 Installation
 - **Does:** the RUNME script installs and updates SE; the project names the SE version it needs and an update replays template changes from the answers file, on the person's yes (4e).
 - **Depends on:** Process steps (the templates it replays). **Make.**
 - **Drivers:** runs before anything else exists.
 
-### 11 Benchmark
+### 12 Undo
+- **Does:** one step back through jj's operation log; works locally and never pushes; uses are counted and it is removed at a sunset review if unused (4d).
+- **Depends on:** Version control. **Make, integrate:** integrate jj.
+- **Drivers:** a person's or agent's act; nothing depends on it.
+
+### 13 Benchmark
 - **Does:** runs every task with and without SE on the person's yes, through session messages, and replays recorded sessions through SE's hooks and checks to measure SE's overhead at no model cost (10g).
 - **Depends on:** Log. **Make.**
 - **Drivers:** measures the others; shares none of their code paths.
 
-### 12 Explain
+### 14 Explain
 - **Does:** an explain method on each kind of thing; every resolved value carries its source; a kind without its own falls back to asking the agent (6f).
 - **Depends on:** no element (request, answer, item, settings). **Make.**
 - **Drivers:** one place for what, why and terms (F8.g).
 
-### 13 Call listener
+### 15 Call listener
 - **Does:** an audio tee: bridges the call's sound to the dictation app, which transcribes (F60).
 - **Depends on:** no element. **Make** (Go, Windows, no admin rights).
 - **Drivers:** outside the decision DSM; a side tool from the start.

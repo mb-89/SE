@@ -12,7 +12,7 @@ through others (a cycle) is one module, as in a design rule hierarchy.
 Evenness (1 - Gini of the element sizes) leaves out infrastructure elements (the decisions listed under
 "infrastructure" in candidates.json): infrastructure may be many small elements that everyone uses. M-score still
 counts every element, so tangled infrastructure is still punished. Signal = sqrt(M x evenness).
-Checks on chosen.json: fan-in per infrastructure element (used by fewer than two elements is a bad sign).
+Checks on chosen.json: fan-in per infrastructure element, counting users of the design rules it owns (used by fewer than two elements is a bad sign).
 Input: decisions-dsm.json (or $DSM), candidates.json, chosen.json. Writes dl.json and prints a table.
 """
 import json, math, os, sys
@@ -149,5 +149,6 @@ if __name__ == '__main__':
     print('fan-in per infrastructure element (chosen):')
     for e in ch['elements']:
         if e['layer'] != 'Infrastructure': continue
-        users = sorted({el[x] for x, ys in dsm['deps'].items() for y in ys if y in e['decisions'] and el[x] != e['element']})
+        mine = set(e['decisions']) | set(e.get('owns', []))  # its decisions and the design rules it owns (its port)
+        users = sorted({el[x] for x, ys in dsm['deps'].items() for y in ys if y in mine and el[x] != e['element']})
         print(f"  {e['element']:16} {len(users)}  {', '.join(users)}{'  <- bad sign' if len(users) < 2 else ''}")
