@@ -142,5 +142,9 @@
  "6b": {
   "pick": "R6.33 Pinned resolution per use",
   "note": "Accepted: versions are pinned per use."
+ },
+ "6e": {
+  "pick": "R6.32 Tagged guidance on steps",
+  "note": "Tags pick the step's guidance; SE opens the step with it, and a person gets the printed notes on the page. The agent's own skill discovery stays on: every skill stays listed by name, the agent may load any it finds useful, and SE logs which it loaded."
  }
 }

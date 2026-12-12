@@ -3,7 +3,7 @@
 Engine = best weighted marks against what exists today (old SE's option); a tie keeps what exists.
 Decision = the person's call in the walk; open = still to discuss. Facet marks with reasons: `facets/`.
 
-Decided 36 of 47; open 11.
+Decided 37 of 47; open 10.
 
 ## Agent runtime (D2, C3, C4, C7, C13)
 
@@ -16,7 +16,7 @@ Decided 36 of 47; open 11.
 | 3e Observe | R3.17 Model API proxy (4) | R3.19 OpenTelemetry receiver (3) | ACP session stream (new, from 3c) (changed): Every agent is started by SE, so the ACP stream (tool calls, usage) is the one source; no proxy, no OTel receiver, no transcript reader. The log module writes a format outside tools can read (OTel). Found in the walk: a combination of 3c with 3e, recorded for 5.3. |
 | 6a Process data | R6.18 CUE (2) | R6.5 Nested steps with evidence (v5) (0) | R6.18 CUE: Accepted: CUE for process and template schemas. Conditions: agents understand it well, it renders well as HTML and as Markdown; the items themselves stay Markdown with YAML front matter (CUE checks YAML too), so most ground truth stays Markdown. |
 | 6b Reuse | R6.33 Pinned resolution per use (6) | R6.17 Typed parameters, set at each use (0) | R6.33 Pinned resolution per use: Accepted: versions are pinned per use. |
-| 6e Guidance | R6.32 Tagged guidance on steps (3) | R6.26 Skill names only (2) | **open** |
+| 6e Guidance | R6.32 Tagged guidance on steps (3) | R6.26 Skill names only (2) | R6.32 Tagged guidance on steps: Tags pick the step's guidance; SE opens the step with it, and a person gets the printed notes on the page. The agent's own skill discovery stays on: every skill stays listed by name, the agent may load any it finds useful, and SE logs which it loaded. |
 | 7a Settings store | A8 Settings as items (2) | A5 Files true, hub KV a projection (1) | **open** |
 | 7b Chat holds | B2 Re-stated at compaction (6) | B1 File keyed by session (0) | B2 Re-stated at compaction: Accepted. |
 | 7c Proof of a person | C4 Act on an SE page (9) | C1 Typed command caught before the model (2) | C4 Act on an SE page: Accepted (a bless button on the page). |
