@@ -1,6 +1,6 @@
 {
  "missing": [],
- "total": 175,
+ "total": 176,
  "datum_total": 0,
  "line": {
   "3a": "R3.22 Generated from SE's registry",
@@ -23,7 +23,7 @@
   "10d": "M5 Hub log",
   "10e": "A6 Exceedance per step",
   "10f": "B2 Ordinary work item",
-  "2a": "O12 Local page served by SE (htmx)",
+  "2a": "O1 Go template, one self-contained file",
   "2b": "O3 Save in place (File System Access)",
   "2c": "O26 Own widget per field type, from the template",
   "2d": "O22 Git notes",
@@ -60,6 +60,7 @@
   "7a",
   "7e",
   "10f",
+  "2a",
   "2b",
   "2d",
   "8a",
@@ -68,7 +69,6 @@
  "ties": [
   "10c",
   "10e",
-  "2a",
   "9d",
   "4e"
  ],
@@ -187,7 +187,7 @@
    "B4 Skill evaluated with and without": -1
   },
   "2a": {
-   "O1 Go template, one self-contained file": 0,
+   "O1 Go template, one self-contained file": 1,
    "O12 Local page served by SE (htmx)": 0,
    "O14 Page inside the harness (MCP Apps)": -6,
    "O17 PDF form": -4,
@@ -340,9 +340,9 @@
  },
  "lines": {
   "A Baseline: old SE on the hub": 0,
-  "B Files first": 73,
-  "C Hub-centred, live": 97,
+  "B Files first": 74,
+  "C Hub-centred, live": 98,
   "D SE drives the agent": 47,
-  "E Borrowed tools": 21
+  "E Borrowed tools": 22
  }
 }
