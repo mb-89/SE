@@ -149,6 +149,10 @@
  },
  "7a": {
   "pick": "A8 Settings as items",
-  "note": "A setting is a Markdown item from a setting template: the description in the body, the value (at least the default) in the front matter; table views edit them later. A change ripples like any item change. Usually a person or agent sets a session override instead. No special mechanism for settings: agents write through the warm model, which has one generic write-protect list, and settings files can be on it. Finding: F64 lists settings as a reserved act; to be reconciled."
+  "note": "A setting is a Markdown item from a setting template: the description in the body, the value (at least the default) in the front matter; table views edit them later. A change ripples like any item change; the usual change is a session override. Agents read and write only through the warm model, whose generic write-protect list holds the settings files, so an agent cannot change a setting; a person can. This keeps F64 (settings are a person's act)."
+ },
+ "10a": {
+  "pick": "N7 Marker in the transcript",
+  "note": "A note is a tagged line in the agent's output; SE takes it out of the ACP stream as it passes and keeps it in memory and the local log (private). A person uses `se note` or the /se-note command. The close step collects them. Risk: a forgotten or garbled tag loses the note."
  }
 }
