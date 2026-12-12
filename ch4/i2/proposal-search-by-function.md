@@ -6,11 +6,11 @@ Four clusters are too coarse: a search per module misses the options for its par
 larger than needed (8 sessions, 297 options, 47 sub-rows). The unit is the **main function**, kept between 8 and 20:
 - Start from the functions of 4.1 (here 21).
 - Merge a function into its neighbour in the same module when it only restates one requirement (the renames count:
-  here C5 into C2, C12 into C9) or when the two share a narrow message type that nothing else reads.
+  here C12 Release into C9 Select and run tests) or when the two share a narrow message type that nothing else reads.
 - Split a module into more units only when it has fewer than two.
 - More than 20 units after merging is a signal to look at 4.1 again, not to search more.
 
-Here that gives 19 units. The box then has one row per unit, at most 20 rows, each with at most 6 cells after pruning;
+Here that gives 20 units. The box then has one row per unit, at most 20 rows, each with at most 6 cells after pruning;
 a unit gets sub-rows only where it has truly separate sub-problems.
 
 ## What changes in 4.3
