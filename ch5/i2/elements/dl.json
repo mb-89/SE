@@ -288,6 +288,16 @@
    "merged by cycles": [],
    "balance": 0.521,
    "why": ""
+  },
+  "10 + settings as its own element": {
+   "M": 0.817,
+   "DL": 0.579,
+   "modules": 31,
+   "layers": 5,
+   "largest": 8,
+   "merged by cycles": [],
+   "balance": 0.46,
+   "why": "the person: the config system is its own module that others use"
   }
  }
 }
