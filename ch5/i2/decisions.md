@@ -3,7 +3,7 @@
 Engine = best weighted marks against what exists today (old SE's option); a tie keeps what exists.
 Decision = the person's call in the walk; open = still to discuss. Facet marks with reasons: `facets/`.
 
-Decided 41 of 47; open 6.
+Decided 42 of 47; open 5.
 
 ## Agent runtime (D2, C3, C4, C7, C13)
 
@@ -38,7 +38,7 @@ Decided 41 of 47; open 6.
 | 2b Answers back | O3 Save in place (File System Access) (2) | O4 Feedback server named in the page (1) | O3 Save in place (File System Access): With the download as the fallback that always works; a server is used when it is there, which is rare (online sessions). |
 | 2c Form built by | O26 Own widget per field type, from the template (0) | O10 JSON Schema form library (-3) | O26 Own widget per field type, from the template: Accepted. |
 | 2d Comments | O22 Git notes (1) | O8 Annotation island in the file (0) | O8 Annotation island in the file (changed): No Git in comments: comments are private like notes; findings are public. |
-| 2e Overview | O29 Ticket rail (5) | O7 Decision deck (0) | **open** |
+| 2e Overview | O29 Ticket rail (5) | O7 Decision deck (0) | O29 Ticket rail: Accepted in principle, like the corporate cockpit; tickets link to their pages; a 'waiting for you' filter. The concrete form is researched in chapter 6 (prior art to orient on). |
 | 4a State from | R4.40 Published on change (6) | R4.3 Warm index, derived on read (2) | **open** |
 | 6c Out of date | R6.19 Input hashes at checkpoints (0) | R6.10 Red-green, early cutoff (-2) | R6.19 Input hashes at checkpoints: Accepted. |
 | 6d Next | R6.16 Worklist per role (9) | R6.35 Toward a goal (3) | **open** |

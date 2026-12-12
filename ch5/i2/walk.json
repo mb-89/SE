@@ -162,5 +162,9 @@
  "10f": {
   "pick": "B2 Ordinary work item",
   "note": "Findings from the retro and from overhauls become ordinary work items; the next retro evaluates them."
+ },
+ "2e": {
+  "pick": "O29 Ticket rail",
+  "note": "Accepted in principle, like the corporate cockpit; tickets link to their pages; a 'waiting for you' filter. The concrete form is researched in chapter 6 (prior art to orient on)."
  }
 }
