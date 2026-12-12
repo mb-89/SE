@@ -42,31 +42,39 @@ One child session, about two hours; model use only for a handful of one-line pro
 
 ## Result
 
-Run on 2026-12-12 in a cloud box: Go 1.24 client (about 200 lines, plain JSON-RPC over stdio, no SDK),
-adapter `@agentclientprotocol/claude-agent-acp` 0.117.1 (Claude Agent SDK 0.3.341), Claude Code 2.1.346.
+**Run 2** on 2026-12-12, in a plain cloud session outside a project thread. Go 1.24 client (about 250 lines, plain
+JSON-RPC over stdio, no SDK; the run 1 client was thrown away and written again). Adapter
+`@agentclientprotocol/claude-agent-acp` 0.117.1 (Claude Agent SDK 0.3.341). Both paths ran the same Claude Code
+2.1.346 (`CLAUDE_CODE_EXECUTABLE`), the default model Opus 5.5, and a project with a hook on seven events. No API key.
 
-**Claim: no answer within the budget; blocked by a platform bug, not by design.** A cloud box is meant to pass the
-session's own sign-in to programs it starts (nested `claude -p` is supported and worked until early December 2026).
-In project threads that pass-through is currently broken: the box sets `CLAUDE_CODE_PROVIDER_MANAGED_BY_HOST` but
-not `CLAUDE_SESSION_INGRESS_TOKEN_FILE`, so the adapter reports "Not logged in", offers no auth method, and every
-prompt ends in `Authentication required`; plain `claude -p` fails the same way. The bug is open
-([#114455](https://github.com/anthropics/claude-code/issues/114455), duplicate
-[#116561](https://github.com/anthropics/claude-code/issues/116561)); reports say plain cloud sessions outside project
-threads still authenticate nested runs. Until it is fixed, the ways around it are an API key or a `claude
-setup-token` token in an environment variable (both readable by every command in the box). No key was used.
+**Claim: survived in the cloud box, outside project threads, with two conditions.** SE must set the permission mode
+itself, and each turn costs about 1 s more than a plain turn. Locally it is still untested.
+
+Run 1 (same day, in a project thread) got no turn: the box did not pass the session's sign-in to nested runs there.
+It set `CLAUDE_CODE_PROVIDER_MANAGED_BY_HOST` but not `CLAUDE_SESSION_INGRESS_TOKEN_FILE`; the run 2 box sets both.
+That bug is open ([#114455](https://github.com/anthropics/claude-code/issues/114455), duplicate
+[#116561](https://github.com/anthropics/claude-code/issues/116561)). Run 2 did not test project threads again.
 
 | # | Prediction | Verdict | Evidence |
 |---|---|---|---|
-| 1 | Session, prompt, streamed updates, permission answers | Survived in part | `initialize` (0.5 s), `session/new` (0.2 s), `session/prompt` and `session/update` notifications work from Go. No turn ran, so no permission request arrived; the answer path is written but untested. |
-| 2 | MCP servers from `session/new` load; project hooks fire | MCP survived, hooks no answer | The adapter started SE's stub MCP server and called `initialize` and `tools/list` during `session/new`. The adapter loads user, project and local settings (`settingSources` in its source), but no hook fired, because nothing runs before authentication (also true for plain `claude -p`). |
-| 3 | Authenticates with what the box provides | No answer (bug) | See above; meant to work, broken in project threads. The adapter also has a `--hide-claude-auth` mode that refuses claude.ai Free, Pro, Max and Team logins, and Anthropic's terms ask products built on the Agent SDK to use API keys, not subscription logins. A local SE driving the person's own subscription is therefore on uncertain ground; an API key or an Enterprise plan is the safe path. |
-| 4 | Platform child sessions still work beside SE-driven agents | Survived by design, not tested end to end | The two paths share nothing: platform-started sessions reach SE over MCP and hooks as today, SE-driven agents are SE's own child processes. In the cloud box only the first path has model access. |
-| 5 | Adapter overhead under 20% per prompt | No answer | Without a turn only start-up can be timed: process start to the auth refusal took 0.87 s plain and 1.34 s through the adapter (3 runs each), so about 0.5 s once per agent process, not per prompt. |
+| 1 | Session, prompt, streamed updates, permission answers | Survived, with a condition | One turn ran Bash, ToolSearch and the stub's tool. The client got `tool_call`, `tool_call_update`, `agent_message_chunk` and `usage_update`. Bash asked with `allow_once` and `reject_once`; the MCP tool also offered `allow_always`. Allow: the file was made. Reject: no file, and the agent replied "refused". Condition: the adapter starts the session in the box's mode `auto`, which decides alone, so no request arrived. After `session/set_mode` to `default`, both requests arrived. |
+| 2 | MCP servers from `session/new` load; project hooks fire | Survived | The stub got `initialize`, `tools/list` and `tools/call` (tool `mcp__se__se_ping`). The project hooks fired under the adapter: SessionStart, UserPromptSubmit, PreToolUse, PermissionRequest, PostToolUse and Stop. The PermissionRequest hook ran about 25 ms before the client got the request. |
+| 3 | Authenticates with what the box provides | Survived outside project threads | `claude auth status` gives `loggedIn: true`, `oauth_token`, `firstParty`. Nested `claude -p` answers. The adapter reports "Claude subscription, OAuth token", offers no auth method, and runs turns. Turns count against the person's plan, which the adapter reports in `quota/status_update`. Open from run 1: Anthropic's terms ask Agent SDK products to use API keys, and the adapter's `--hide-claude-auth` mode refuses claude.ai Free, Pro, Max and Team logins. A local SE on the person's subscription is uncertain ground. |
+| 4 | Platform child sessions still work beside SE-driven agents | Survived by design, not tested end to end | The two paths share nothing. Platform-started sessions reach SE over MCP and hooks. SE-driven agents are SE's own child processes. |
+| 5 | Adapter overhead under 20% per prompt | Refuted for one-line prompts in the box; the adapter itself adds under 1% | Warm turns ("Reply with the single word: ok"): plain stream-json 1.1 to 1.3 s (8 turns), adapter 2.2 to 2.7 s (5 turns). The answer arrives equally fast (0.36 to 0.47 s). The CLI then sends a `post_turn_summary` before it ends the turn. That takes about 0.8 s plain, but 1.8 to 2.2 s when the SDK started the CLI. The cause is not isolated: CLI flags and the SDK's environment marker do not change it. The adapter relays the CLI's result within 10 ms. Cold start to end of turn: `claude -p` 1.2 s, adapter 3.0 to 3.6 s (4 runs each). `claude -p` ends without the summary; the adapter adds 0.6 s for `initialize` and `session/new`. |
+
+**What the overhead means for SE.** The extra second is fixed per turn and does not grow with the turn. A step
+turn of 30 s would pay about 3%. The summary has the fields of the platform's session list (`status_category:
+review_ready`), so it is likely a cloud-box feature; a local run would show whether it exists there. The adapter also
+asks the CLI for a session title on the first prompt, a small extra model call.
+
+**What SE must do when it drives.** Call `session/set_mode` after `session/new`. Otherwise the agent inherits the
+mode of the box or of the user's settings, and permission requests can bypass SE's page.
 
 **Fit with the cloud workflow.** In a cloud box the platform starts the person's session and its child sessions, and
-those reach SE over MCP and hooks; that path stays. Once nested sign-in works again, SE can also start and drive its
-own agents inside the same box on the session's sign-in, beside the platform's child sessions. SE must keep both
-paths: drive where it starts the agent, be reached where the platform starts it.
+those reach SE over MCP and hooks; that path stays. Outside project threads, SE can already start and drive its own
+agents inside the same box on the session's sign-in (run 2). In project threads this waits for the sign-in bug.
+SE must keep both paths: drive where it starts the agent, be reached where the platform starts it.
 
 **Side finding.** The adapter announces `mcpCapabilities.acp`: the client can serve MCP tools over the ACP connection
 itself, so a driving SE would not need a separate MCP server process for the agents it starts.
