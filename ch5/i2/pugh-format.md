@@ -1,60 +1,69 @@
 # 5.1 Pugh matrix: the format
 
-5.1 uses the decision note format of old SE, rendered by obs with its adapter obs-html. Iteration 1's 5.1 used it
-already (`ch5/5.1-pugh.md`, with the engine `tools/pugh.py`).
+5.1 writes its decision as an obs decision note with one `pugh` fence; obs-html renders it as one portable HTML
+page, styled by obs-html-style-generic. Sources: obs `spec/capabilities/pugh-decisions.md` and
+`spec/design_input/input-model.md` ("Pugh decision figures"); obs-html `spec/artifact-ui.md`. Iteration 1's 5.1 used
+the same fence (`ch5/5.1-pugh.md`).
 
 ## The note
 
-An Obsidian Markdown note, one per decision. Front matter `obs: {bless: pending}` when a person blesses it. Then, in
-this order, before any option:
-1. `## Current situation`: what exists today, in plain technical English.
-2. `## The problem`: what is wrong with it, and what shows it.
-3. `## What others do`: at least two outside solutions, each with a concrete example.
+Markdown, one decision per note, front matter `obs: {bless: pending}` when a person blesses it. Before the fence:
+`## Current situation`, `## The problem`, `## What others do` (old SE's rule). The page shows Current situation, The
+problem, then Potential solutions (with the suggested one), Proposed winner and Details. Each `##` section after the
+fence becomes a tab under Details.
 
-Then one `pugh` fence. Longer material goes in `##` sections after it; obs shows them as tabs.
-
-## The `pugh` fence
+## The fence
 
 ```pugh
-context: <the situation, for the one-sentence verdict>
+title: Which architecture SE is built on
+chosen: C                      # optional: the author's pick, which the figure checks
+context: <the situation>       # with concern: the one-sentence verdict (Y-statement)
 concern: <what the decision answers>
 criteria:
   - {key: efficiency, label: Efficiency, weight: 3, better: higher, kind: judged}
-datum: {prefer: [A]}
+  - {key: latency, label: Step latency (ms), weight: 2, better: lower, tolerance: 0.2, floor: 1}   # measured
 candidates:
   - key: A
-    label: <name>
-    short: <one word, at most five>
-    what: <what it is, in its own words; names no other option>
+    label: Old SE on the hub
+    short: Baseline            # at most 5 words; shown as "A · Baseline"
+    what: <one sentence, what it is>
+    values: {latency: 40}      # measured criteria
     marks:
-      efficiency: {mark: 1, because: <reason>}
-    wins: <its own wins>
+      efficiency: {mark: 1, because: <reason>}   # judged; a list [2, 1, 2] = several raters, median counts
+    wins: <its own gains>
     losses: <its own losses>
     success: <its success criterion>
+gates:
+  - {criterion: latency, maxRatio: 2, why: <reason>}   # or max/min on a measured value
+datum: {prefer: [A]}
 checklist:
-  - {item: Keep what we have, answer: <...>, pass: true}
-  - {item: Consistency, answer: <...>, pass: false, options: [C]}
+  - {item: Keep what we have, answer: <one line>, pass: true}
+  - {item: Consistency, answer: <one line>, pass: false, options: [D]}
+checklistWeight: 3
 ```
 
-- Marks are -1, 0 or +1 against the datum. The datum is what exists today ("keep what we have"); its marks need no
-  reason.
-- Weights are set before the first mark. Effort to build is a criterion only where it is exceptional.
-- `chosen` only where the decider prefers an option the matrix does not pick.
-- The verdict names the chosen option only: "In the context of ..., facing ..., we decided for A, to achieve ...,
-  accepting ...".
-- The checklist has nine items: class or case, is the problem real, keep what we have, a named loser, fair criteria,
-  right before cheap, what if, undo cost, consistency. Items about particular options name the ones they fail.
-- `tools/pugh.py` computes totals, vetoes, the Pareto front, weak spots and the sensitivity of the weights.
+## What the engine does (in the reader's page)
+
+- Marks run from −− to ++ (−2 to +2) against the datum. Measured criteria are marked from their values: within the
+  tolerance 0, ±1 up to the `strong` ratio (×2), ±2 beyond. Judged ones carry their mark and reason.
+- Gates and vetoes drop an option that does not fit, each with its reason; the person can lift a tool veto.
+- Totals are weight × mark; the first fitting option is the suggestion.
+- Sensitivity: one weight at a time, all together, and seeded random draws within ±`step`. The page says whether the
+  choice holds or depends on the weights, and which reasonable change makes a runner-up tie.
+- Weak spots: criteria where the suggestion is worse than the datum, with the options that are better there.
+- Failed checklist items become one more criterion (weight `checklistWeight`) against the options they name.
+- The reader changes weights and marks in place (what-if), each with a comment, and blesses by a radio per option or
+  "None of the above". The answered page is the record; comments come back with the file.
+- The same fence gives the same verdict everywhere (no clock, seeded draws). obs can also print the verdict as text
+  for an agent.
 
 ## Applied to iteration 2
 
-- Criteria: the 11 of 4.2, weights 3, 2, 1.
-- Datum: line A, old SE on the hub (it is what exists).
-- Candidates: lines B to E; each mark cites the cell of its line in the box that earns it.
-- Grafting (5.3): after the first scoring, the strongest cells of the losing lines are tried on the leader, one row at
-  a time, against the excluded pairs; a graft that wins becomes a new candidate and is marked like the others.
-
-## Where the format is defined
-
-The fields belong to obs (its capability note `spec/capabilities/pugh-decisions.md` and its input model). obs is a
-separate repository; SE's main branch documents the parts SE relies on in `guidance/decision/` and `templates/pugh.md`.
+- Criteria: the 11 of 4.2, judged, weights 3, 2, 1. Where a probe measured something (latency of a hook, a state
+  fold), it may become a measured criterion with a gate.
+- Datum: line A (old SE on the hub), "keep what we have".
+- Candidates: lines B to E; each mark's reason cites the box cells that earn it.
+- The checklist: old SE's nine items (class or case, is the problem real, keep what we have, a named loser, fair
+  criteria, right before cheap, what if, undo cost, consistency).
+- Weak spots feed grafting (5.3): a runner-up's cell that is better on a weak spot is tried on the leader, against
+  the excluded pairs; a graft that fits becomes one more candidate and is marked like the others.
