@@ -1,9 +1,9 @@
 # Chapter 5 method and the gate review method (exported from the board, 7 Dec 2026)
 
 Steps after quack v3's gate M5 "architecture" (`rigor_matrix/rows/M5_*`), with merges and two moves. Accepted by the person, 7 Dec. An outlined step is optional.
-- 5.1 Pugh matrix: compare the candidate set. The datum is what exists today. A fresh agent scores, without the composer's reasoning. A criterion on which no candidate differs is noted. Feasibility is no criterion: an infeasible candidate is vetoed. The matrix proposes a winner and shows how few changes flip it.
+- 5.1 Pugh matrix: mark every option per facet against what exists today, pick the best per facet that fits, and check the result as a whole against the lines. Fresh agents score, without the composer's reasoning. Only conflicts need a judgment. Feasibility is no criterion. The matrix proposes a winner and shows how few changes flip it.
 - 5.2 Spikes (optional): an experiment for each guessed mark that can flip the winner, and for each feasibility doubt of a candidate that can win; then back to the matrix. Skipped when the choice holds and nothing that can win is in doubt.
-- 5.3 Selection: one look back at the morphological box (4.4), with all we learned since. Can an option from another candidate make the winner better? One check, not a loop; then the winner is declared, here and not before.
+- 5.3 Synergies: search the box for options that do more together than apart, and for combinations that show something chapters 3 and 4 missed (flagged as findings); then the winner is declared, here and not before.
 - 5.4 Decision records: one per architectural decision, in the RAID register, with its rejected options and the requirement that forced it.
 - 5.5 Element structure: the winner becomes elements. A tool seeds one element per option of the winner and proposes clusters; the agent merges or splits, each move with its driver. The allocation (functions to elements), the element DSM and the interfaces follow.
 - 5.6 Allocation and fit: every requirement reaches the structure, through its functions or named on the element or interface that answers it. A number budget is split over the elements on its path. A fresh agent walks the quality scenarios: addressed, at risk (a RAID risk) or unaddressed (a RAID issue). A failure sends the work back to 5.5, 5.1 or 4.4.
@@ -18,7 +18,7 @@ Steps after quack v3's gate M5 "architecture" (`rigor_matrix/rows/M5_*`), with m
 - every step above has its outputs
 - each guessed mark that can flip the winner, and each feasibility doubt of a candidate that can win, was spiked, or the skip has a reason
 - the matrix computes the winner against what exists today
-- the graft check was done in the box, each graft with its result
+- the optimal line was picked per facet, each conflict judged, and the combination search was done, each combination with its result
 - each architectural decision has a record with its rejected options and its requirement
 - each function sits on an element, each flow between elements has an interface, and each split or merge names its driver
 - every requirement reaches the structure, none left; each number budget adds up
@@ -40,33 +40,38 @@ Steps after quack v3's gate M5 "architecture" (`rigor_matrix/rows/M5_*`), with m
 
 **Process**
 1. Write the decision note (SE decision skill): current situation, the problem, what others do, then the matrix.
-2. Datum: what exists today. Where nothing exists: the strongest rival.
-3. A fresh agent marks each candidate against the datum on each criterion, each mark with its reason. It gets the candidate cards and the criteria, not the composer's reasoning. A measured value gives its mark by ratio.
-4. The engine computes: vetoes from gates, totals, the suggestion, the Pareto front, weak spots, and sensitivity: does the choice hold under reasonable weight changes?
-5. Feasibility is no criterion: a candidate shown infeasible is vetoed, with the reason. A veto looks ahead: the lines of 4.4 were picked for variety, so where an option of another line fits in the box and removes the cause, the candidate is not vetoed; that graft is noted for 5.3. A format that a chosen outside tool forces comes with the tool (C10) and vetoes nothing. A candidate that can win and is in doubt goes to 5.2.
-6. Answer the nine checklist items. Note each criterion on which no candidate differs.
-7. A close call that rests on a guessed mark goes to 5.2, then back here.
-8. The person blesses, or prefers another option. Then the engine names the weight changes that option needs: small changes support the preference; strange ones say it is wrong.
+2. Datum: what exists today, facet by facet: the baseline line's option in each facet of the box. Where nothing exists: the strongest rival.
+3. Facet matrices: a fresh agent per module marks every option of each facet against the datum's option, only on the criteria that facet touches (the rest stay 0), each mark with its reason. It gets the box, the option descriptions and the criteria, not the lines, the composer's reasoning or the person's preferences. A measured value gives its mark by ratio.
+4. Pick per facet: the engine scores each option (weight times mark) and takes the best of each facet. Where the box excludes a pair or a condition is not met, it takes the combination that fits and loses least. The result is the optimal line, with its close facets (a lead no larger than the smallest weight) and ties.
+5. Conflicts and close facets are the only judgments left: each is named with its options and brought to the person.
+6. Check what adding up misses: a line-level matrix of the optimal line, the datum and the lines of 4.4, marked as wholes by a fresh agent. The engine computes totals, vetoes, the Pareto front, weak spots and sensitivity. If the optimal line does not lead, an interaction between options hides there: find it and correct the facet marks.
+7. Feasibility is no criterion: a candidate shown infeasible is vetoed, with the reason. A veto looks ahead: where an option of another line fits in the box and removes the cause, the candidate is not vetoed. A format that a chosen outside tool forces comes with the tool (C10) and vetoes nothing. A candidate that can win and is in doubt goes to 5.2.
+8. Answer the nine checklist items. Note each criterion on which no option differs.
+9. A close call that rests on a guessed mark goes to 5.2, then back here.
+10. The person blesses, or prefers another option. Then the engine names the weight changes that option needs: small changes support the preference; strange ones say it is wrong.
 
 **Outputs**
-- Decision note: matrix, marks with reasons, verdict, sensitivity, weak spots, checklist answers
-- Proposed winner, and each loser with its reason
+- Facet matrices: every option of every facet marked against the datum's option, with reasons
+- The optimal line: the best option per facet that fits, with its close facets, ties and conflicts
+- Decision note: the line-level matrix, verdict, sensitivity, weak spots, checklist answers
+- Each losing option with its reason
 - Close calls and feasibility doubts for 5.2
 
 **Customers**
 - 5.2 Spikes: the close calls and feasibility doubts
-- 5.3 Graft check: the proposed winner and its weak spots, where another option is better
+- 5.3 Synergies: the optimal line, its close facets and the unused options
 - 5.4 Decision records: the note is the record
 - Gate 5 and the person
 
 **Enablers**
 - SE decision skill: note form, checklist, rules dec-001 to dec-010
 - obs `pugh` fence and engine: marks, gates, vetoes, sensitivity, weak spots. Seeded: the same note gives the same verdict
-- A fresh scoring agent
+- The facet engine (`ch5/i2/facets.py`): best option per facet, fit check, close facets
+- Fresh scoring agents, one per module, in parallel
 - The person, to bless
 
 **Why the step pays**
-The matrix shows how far the winner leads and how easily it flips. Without it, the winner is the composer's favourite. Marks with reasons name why each loser lost, so nobody proposes it again.
+Marking per facet picks the best of everything, so no option loses for the line it was drawn in; only conflicts need a judgment. The line-level matrix shows how far the winner leads and how easily it flips. Without it, the winner is the composer's favourite. Marks with reasons name why each loser lost, so nobody proposes it again.
 
 **Skip rule**
 No skip. With one candidate, the matrix is that candidate against what exists today: keep or change.
@@ -117,52 +122,51 @@ A guessed mark that decides the winner, or a winner nobody knows can be built, i
 **Skip rule**
 Skip when the choice holds and no candidate that can win is in doubt, or when the close call rests only on weights. Record why.
 
-## 5.3 Selection (graft check, then the winner)
+## 5.3 Synergies (combination search, then the winner)
 **Suppliers**
-- 5.1: the proposed winner, its marks with reasons, the weak spots
+- 5.1: the optimal line, its close facets, the facet marks with reasons
 - 5.2: what the spikes found
 - 4.4: the box, its exclusions, the unused options
 - The person
 
 **Inputs**
-- The proposed winner's line through the box
-- Each criterion where another candidate beats it, and which option causes that
-- Exclusions and flow types: what fits
+- The optimal line through the box
+- The close facets and the unused options
+- Exclusions and conditions: what fits
 - What we learned since 4.4
 
 **Process**
-1. For each criterion where another candidate beats the proposed winner, find the row whose option causes it, from the mark reasons.
-2. Graft: put the better option of that row into the winner's line. Check the fit as in 4.4: flow types, then exclusions.
-3. Look again at the unused options of 4.4 with what we know now.
-4. Each graft that fits is one more column in the 5.1 matrix, marked by the same fresh agent. A graft in doubt is spiked (5.2) before it can win. The engine decides again.
-5. Declare the winner, here and not before: a graft that wins and holds, else the winner of 5.1.
-One check, not a loop. Each graft tried is recorded, with why it was kept or dropped.
+1. Search the box for combinations: options from different facets that do more together than apart (one mechanism serving two facets, one option making another free, two options that remove a seam between them). This is the box's creative purpose.
+2. Each combination found is a finding. One that would change the optimal line is marked as one more column by a fresh agent, and the engine decides again; one in doubt is spiked (5.2) before it can win.
+3. A combination that shows a function, requirement or use we did not think of in chapters 3 and 4 is flagged to the person as a finding and recorded in the RAID register.
+4. Declare the winner, here and not before.
+One search, not a loop. Each combination tried is recorded, with why it was kept, dropped or flagged.
 
 **Outputs**
 - The declared winner: its line through the box
-- Grafts tried, each kept or dropped with its reason
-- The 5.1 decision note, with the graft columns
+- Combinations found, each kept, dropped or flagged, with its reason
+- Findings for chapters 3 and 4
 
 **Customers**
-- 5.4 Decision records: the winner and the dropped grafts
+- 5.4 Decision records: the winner and the dropped combinations
 - 5.5 Element structure: the winner's line
+- Chapters 3 and 4, through the RAID register: the flagged findings
 - Gate 5 and the person
 
 **Enablers**
-- The engine's weak spots and marks (obs `pugh`)
-- The fit check tool of 4.4
-- The fresh scoring agent of 5.1
-- Prior art: combine and improve (Ulrich & Eppinger); controlled convergence (Pugh); better combinations from the first variants (Pahl & Beitz)
+- The facet engine and the fit check of 4.4
+- A fresh scoring agent
+- Prior art: combine and improve (Ulrich & Eppinger); morphological analysis as a creativity method (Zwicky); better combinations from the first variants (Pahl & Beitz)
 
 **Why the step pays**
-The candidates were drawn before the marks and spikes taught us anything. The weak spots show where a better part exists in another line. Without the check, that part stays out only because it sat in a losing line. The check is cheap: only the rows behind a weak spot.
+The box exists to find combinations nobody drew. Per-facet picking finds the best parts; only a look across facets finds parts that are better together, and ideas the requirements missed.
 
 **Skip rule**
-Skip when no candidate beats the proposed winner on any criterion and no unused option is worth a second look. Record that it was skipped.
+No skip: the search is cheap and its findings feed the next iteration.
 
 ## 5.4 Decision records
 **Suppliers**
-- 5.3: the declared winner, its line through the box, the grafts tried
+- 5.3: the declared winner, its line through the box, the combinations tried
 - 5.1: the decision note, marks with reasons
 - 4.4: the box, the other options of each row, the exclusions
 - 4.3: the sources of the options
