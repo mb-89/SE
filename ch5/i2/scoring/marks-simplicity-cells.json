@@ -2,36 +2,64 @@
   "A": {
     "mark": 0,
     "because": "Datum: 42 parts from the cells, nothing changes on its own. Outside tools are htmx, a JSON Schema library, a YAML language server and Vale; mechanisms include shell hook scripts, a hand-kept plugin per harness, a transcript reader and adapters, a local page and review server, the old test door, the integrator verdict and a handover file.",
-    "counts": {"outside_tools": 4, "mechanisms": 38, "self_changing": 0}
+    "counts": {
+      "outside_tools": 4,
+      "mechanisms": 38,
+      "self_changing": 0
+    }
   },
   "B": {
     "mark": 0,
     "because": "43 parts against 42, none self-changing; APM replaces htmx as the one outside tool besides the JSON Schema library, YAML language server and Vale. It swaps shell scripts, page server, handover file, old test door and integrator verdict for a hub client, a feedback server, serial landing, a WIP cap and a contract layer, about one for one.",
-    "counts": {"outside_tools": 4, "mechanisms": 39, "self_changing": 0}
+    "counts": {
+      "outside_tools": 4,
+      "mechanisms": 39,
+      "self_changing": 0
+    }
   },
   "C": {
     "mark": -2,
     "because": "44 parts, 9 of them change on their own: settings and state published on change, a time-boxed override, a hub note written later, checkpoint digests, a hub KV claim with an expiring lease, a monitor daemon, a dispatcher starting agents and a merge train that restarts. Outside tools APM, OpenTelemetry, skill-creator and the JSON Schema library; stores add a side ref, a local bare remote and per-test file dependencies.",
-    "counts": {"outside_tools": 4, "mechanisms": 31, "self_changing": 9}
+    "counts": {
+      "outside_tools": 4,
+      "mechanisms": 31,
+      "self_changing": 9
+    }
   },
   "D": {
     "mark": -1,
     "because": "45 parts, 2 self-changing: a shadow repository snapshotting after each tool use and an automatic undo on red. Seven outside tools (APM, OpenTelemetry, Harbor with a container engine, the JSON Schema library, a YAML language server, Vale); mechanisms add an ACP client, an MCP cage, a model API proxy, a side ref, a local bare remote, a hub work queue and MCP Apps with elicitation.",
-    "counts": {"outside_tools": 7, "mechanisms": 36, "self_changing": 2}
+    "counts": {
+      "outside_tools": 7,
+      "mechanisms": 36,
+      "self_changing": 2
+    }
   },
   "E": {
     "mark": -2,
     "because": "45 parts, 2 self-changing (grite leases, a batch that bisects and grows), and 19 outside tools a person must know: rulesync, CUE, DVC, go-task, Doorstop, grite, jj, beads, gitleaks, ccusage, git-cliff, an STE linter, Harbor with a container engine, a form library, an anchoring library, a YAML language server, an affected-packages tool and Copier-style replay.",
-    "counts": {"outside_tools": 19, "mechanisms": 24, "self_changing": 2}
+    "counts": {
+      "outside_tools": 19,
+      "mechanisms": 24,
+      "self_changing": 2
+    }
   },
   "O": {
     "mark": -2,
     "because": "45 parts, 6 self-changing: state published on change, a time-boxed override, a hub note written later, a monitor daemon, a dispatcher starting agents and a merge train that restarts. Outside tools CUE, an MCP gateway, jj, git-cliff, Vale, htmx and Copier-style replay; mechanisms add an ACP client, a model API proxy, Git notes for comments, a hub log and an own language server.",
-    "counts": {"outside_tools": 7, "mechanisms": 32, "self_changing": 6}
+    "counts": {
+      "outside_tools": 7,
+      "mechanisms": 32,
+      "self_changing": 6
+    }
   },
   "W": {
     "mark": -1,
-    "because": "43 parts from the option names alone, 3 self-changing: the monitor daemon running checks on change, the dispatcher starting agents and the merge train that drops and restarts. Outside tools CUE (process data and templates), Vale, git-cliff and Copier-style replay; the ACP client and its session stream (one mechanism) replace the transcript reader, proxy and OTel receiver, and the note marker, hub log and warm index add no store of their own beyond the hub log.",
-    "counts": {"outside_tools": 4, "mechanisms": 36, "self_changing": 3}
+    "because": "43 parts from the option names alone, 3 self-changing: the monitor daemon running checks on change, the dispatcher starting agents and the merge train that drops and restarts. Outside tools CUE (process data and templates), Vale, git-cliff and Copier-style replay. The ACP client and its session stream (one mechanism) replace the transcript reader, proxy and OTel receiver; the time-boxed override and state publishing of O are gone.",
+    "counts": {
+      "outside_tools": 4,
+      "mechanisms": 36,
+      "self_changing": 3
+    }
   }
 }
