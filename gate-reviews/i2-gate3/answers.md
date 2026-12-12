@@ -37,3 +37,5 @@ delta review.
 
 Late change after the gate (F37), delta: Q11.c reversed to the person's intent (CR-15, H3). Each component states what
 it expects of the others; SE collects the expectations towards each component as that component's contract tests.
+Late change after the gate (F37), delta: new Q21 "in memory first" (warm index, reads from memory, derived results
+recomputed only on change), from the chapter 4 walk (row 4).
