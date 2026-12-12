@@ -24,3 +24,10 @@ Front matter: `id`, `title`, `status: preliminary`, `element`, `serves`, `in`, `
 8. **How**: where the code goes and what it reuses.
 9. **Test plan**: per goal, the test that shows it.
 10. **Sources**: the requirements, records, spikes and code it rests on.
+
+## Packages without design input yet
+
+They wait for a spike or for the walk: PS1 and PS2 (SP2, CUE), WQ2 to WQ6 (SP4, and the bless model in the walk),
+PG1 to PG4 (SP5), IT2 (named values need the person's view on derivations), CK2 (the trace's scope after the board),
+CK5 and CK6 (release flow and editor support come late), LN2 (the retro after LN1), BM1 (the benchmark is owned by
+its own manager session).
