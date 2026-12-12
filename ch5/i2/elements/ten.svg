@@ -9,10 +9,8 @@
 <rect x="10" y="360" width="980" height="125" fill="#f6f7f9" rx="8"/><text x="22" y="380" fill="#888" font-size="13">Work</text>
 <rect x="10" y="500" width="980" height="125" fill="#f6f7f9" rx="8"/><text x="22" y="520" fill="#888" font-size="13">Infrastructure and tools</text>
 <line x1="885" y1="173" x2="885" y2="255" stroke="#777" stroke-width="1.6" marker-end="url(#a)"/>
-<line x1="560" y1="260" x2="230" y2="168" stroke="#777" stroke-width="1.6" marker-end="url(#a)"/>
 <line x1="621" y1="313" x2="439" y2="535" stroke="#777" stroke-width="1.6" marker-end="url(#a)"/>
 <line x1="885" y1="535" x2="885" y2="313" stroke="#777" stroke-width="1.6" marker-end="url(#a)"/>
-<line x1="145" y1="535" x2="145" y2="173" stroke="#777" stroke-width="1.6" marker-end="url(#a)"/>
 <line x1="230" y1="564" x2="330" y2="564" stroke="#777" stroke-width="1.6" marker-end="url(#a)"/>
 <line x1="415" y1="313" x2="415" y2="535" stroke="#777" stroke-width="1.6" marker-end="url(#a)"/>
 <line x1="706" y1="395" x2="864" y2="173" stroke="#777" stroke-width="1.6" marker-end="url(#a)"/>

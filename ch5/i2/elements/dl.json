@@ -1,10 +1,10 @@
 {
- "propagation cost": 0.051,
+ "propagation cost": 0.047,
  "units": 67,
  "candidates": {
   "each decision alone": {
    "M": 0.959,
-   "DL": 0.919,
+   "DL": 0.925,
    "modules": 67,
    "layers": 6,
    "largest": 1,
@@ -23,7 +23,7 @@
    "why": "one element"
   },
   "gate4": {
-   "M": 0.635,
+   "M": 0.637,
    "DL": 0.263,
    "modules": 25,
    "layers": 4,
@@ -72,10 +72,10 @@
    "why": "The Gate 4 modules, options placed by their function's module"
   },
   "learn-apart-2": {
-   "M": 0.677,
-   "DL": 0.191,
+   "M": 0.68,
+   "DL": 0.497,
    "modules": 26,
-   "layers": 5,
+   "layers": 4,
    "largest": 31,
    "merged by cycles": [
     [
@@ -116,8 +116,8 @@
    "why": "Learn apart, but the observation (3e) and notes (10a) stay with the agent binding they ride on"
   },
   "agent-drops-away": {
-   "M": 0.713,
-   "DL": 0.547,
+   "M": 0.719,
+   "DL": 0.674,
    "modules": 27,
    "layers": 4,
    "largest": 23,
@@ -152,29 +152,19 @@
    "why": "The person's split rule: the agent element holds only what drops away without an agent; the work process (guidance, settings, guards, reserved acts) is its own element, usable by hand"
   },
   "four layers, coarse": {
-   "M": 0.608,
-   "DL": 0.105,
-   "modules": 22,
-   "layers": 3,
-   "largest": 39,
+   "M": 0.656,
+   "DL": 0.138,
+   "modules": 23,
+   "layers": 4,
+   "largest": 26,
    "merged by cycles": [
     [
-     "10a",
      "10b",
      "10c",
      "10d",
      "10e",
      "10f",
      "10g",
-     "2a",
-     "2b",
-     "2c",
-     "2d",
-     "3a",
-     "3b",
-     "3c",
-     "3d",
-     "3e",
      "4a",
      "4b",
      "4c",
@@ -185,9 +175,6 @@
      "6e",
      "6f",
      "7a",
-     "7b",
-     "7c",
-     "7d",
      "7e",
      "7f",
      "8a",
@@ -204,8 +191,8 @@
    "why": "the person's layers as four elements: actors, process, work, infrastructure"
   },
   "four layers, fine": {
-   "M": 0.891,
-   "DL": 0.795,
+   "M": 0.892,
+   "DL": 0.817,
    "modules": 36,
    "layers": 4,
    "largest": 8,
@@ -214,8 +201,8 @@
    "why": "the person's layers, each split into elements that hide one decision"
   },
   "fine, infra as one": {
-   "M": 0.877,
-   "DL": 0.757,
+   "M": 0.878,
+   "DL": 0.784,
    "modules": 34,
    "layers": 4,
    "largest": 8,
@@ -224,8 +211,8 @@
    "why": "four layers fine; repository, settings and log as one infrastructure element"
   },
   "... + release into checks": {
-   "M": 0.869,
-   "DL": 0.742,
+   "M": 0.87,
+   "DL": 0.77,
    "modules": 33,
    "layers": 4,
    "largest": 8,
@@ -234,8 +221,8 @@
    "why": ""
   },
   "... + state into queue": {
-   "M": 0.86,
-   "DL": 0.729,
+   "M": 0.861,
+   "DL": 0.757,
    "modules": 32,
    "layers": 4,
    "largest": 8,
@@ -244,8 +231,8 @@
    "why": ""
   },
   "... + guards into process steps": {
-   "M": 0.84,
-   "DL": 0.688,
+   "M": 0.841,
+   "DL": 0.724,
    "modules": 31,
    "layers": 4,
    "largest": 8,
@@ -254,8 +241,8 @@
    "why": ""
   },
   "... + push into queue": {
-   "M": 0.824,
-   "DL": 0.644,
+   "M": 0.825,
+   "DL": 0.684,
    "modules": 30,
    "layers": 4,
    "largest": 8,
@@ -265,7 +252,7 @@
   },
   "... + both actor doors as one": {
    "M": 0.799,
-   "DL": 0.536,
+   "DL": 0.61,
    "modules": 29,
    "layers": 4,
    "largest": 13,

@@ -51,7 +51,9 @@ One signal, without an invented ideal count: M-score (decoupling) and evenness (
 
 | Runner | Elements | M-score | Evenness | Geometric mean |
 |---|---|---|---|---|
-| Four layers | 10 | 0.82 | 0.68 | 0.75 |
-| Agent binding apart from Process | 9 | 0.71 | 0.69 | 0.70 |
+| Four layers | 10 | 0.83 | 0.68 | 0.75 |
+| Agent binding apart from Process | 9 | 0.72 | 0.69 | 0.70 |
 
 The gap comes from a cycle, not from the count: in the 9-element structure Process, Cockpit and Checks depend on each other (pages need the templates, the monitors need the warm index in Cockpit, the reserved act needs a page), so 23 decisions change together. Drawings: `nine.png`, `ten.png`.
+
+Correction after the person's question: Learn and the benchmark do not depend on the agent binding. Notes reach Learn through the log, from an agent or from a person's `se note` alike; the benchmark starts runs through session messages, as anyone does. The DSM now says so (10b, 10g), and no element depends on the agent binding.
