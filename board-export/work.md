@@ -16,19 +16,19 @@ Steps after quack v3's gate M4 "candidates" (`rigor_matrix/rows/M4_*`), with mer
 - Lean: options and candidates only at the grade of detail that shows feasibility.
 
 **4.2 Decision criteria**
-Seed: the 7 value propositions. Fill: 4 requirement groups rated by importance and difficulty from the RAID register. Order by pairwise comparison; weights fixed before the first candidate. Comparison and ratings: `ch4/i2/criteria-pairwise.md`.
+Seed: the 7 value propositions. Fill: 4 requirement groups rated by importance and difficulty from the RAID register. Order by pairwise comparison; weights fixed before the first candidate. Each requirement sits in one criterion. Definitions, how each is judged, the comparison and the ratings: `ch4/i2/criteria-pairwise.md`.
 
 **Weight 3**
 1. Efficiency: Q1, Q2, F55
-2. Guidance: F7, F8, F13
+2. Guidance: F7, F8
 3. Two fronts: F56, F57, F58, Q18, Q19.a
 4. Guardrails: F10, F26, F51, F15.c
 
 **Weight 2**
 5. Tools: F8.b, F22.d, F22.e, F33, C5, F62
 6. Lean output: F31, F32, F37.d
-7. Project state and recovery: F4, Q19, C13
-8. Stays in bounds: Q3, F13, F51
+7. Project state and recovery: F4, Q19 (b on), C13
+8. Stays in bounds: Q3, F13
 
 **Weight 1**
 9. Modularity: Q17, F11.h
@@ -50,25 +50,29 @@ Every function talks only to the hub (CR-15). Only doors touch the outside.
 - **Doors:** D1 Talk to the person, D2 Bind the agent, D3 Keep the repository, D4 Manage the installation, D5 Exchange with colleagues, D6 Run the benchmark.
 - **Core:** C1 Derive state, C2 Propose next, C3 Resolve step, C4 Keep settings, C5 Explain, C6 Check work, C7 Guard actions, C8 Trace, C9 Select and run tests, C10 Bless and land, C11 Dispatch packages, C12 Release, C13 Learn, C14 Render.
 - **Off the hub:** S1 Route call audio (side tool, F60).
-- **Message types (15):** request, answer, session, action, verdict, finding, item, state, settings, step, trace, result, package, page, log. Most coupling sits on finding and settings.
+- **Message types (15):** request, answer, session, action, verdict, finding, item, state, settings, step, trace, result, package, page, log.
+- **The bus (design rules):** request, answer, item, settings, finding, log: the types a third or more of the functions write or read. Each gets an owner, a version and contract tests.
 - **Checks:** every F requirement in force has a function; every message type has a producer and a reader.
 
-**Clusters, the rows of 4.4:**
-1. Hub (H0)
-2. Person and pages (D1, D5, C14)
-3. Agent binding (D2)
-4. Record and state (D3, C1)
-5. Installation (D4)
-6. Process engine (C2, C3, C5)
-7. Settings and guards (C4, C7)
-8. Checks, trace and tests (C6, C8, C9)
-9. Landing and flow (C10, C11, C12)
-10. Learning (C13, D6)
-Fixed block: S1.
+**Modules, the rows of 4.4** (clustered with the bus taken out: 68 % of ties inside, modularity 0.39; 6 narrow types cross):
+1. Agent runtime: D2, C3, C4, C7, C13
+2. Cockpit: D1, D5, C14, C1, C2
+3. Quality gate: C6, C8, C9, C12
+4. Merge queue: D3, C10, C11
+5. Small tools on the bus: D4, D6, C5
+Fixed blocks: the hub, the RUNME script, S1.
 
-Model, diagram and the cuts from the first pass: `ch4/i2/v2/`.
+Model, diagram, the cuts, the gaps and renames, and the clustering study: `ch4/i2/v2/`.
 
 4.3 Option search
+
+**Fixed block: the hub** (DEC17)
+- What it gives: each module has one interface, its link to the hub; the wiring grows with the number of modules, not its square; a new module plugs in by reading and writing message types, touching no other; every message is logged in one place (the operation log); a module can be swapped for a fake in tests (CR-15).
+- What NATS adds: parts on other machines and in other languages connect the same way; key-value and queues are built in.
+- Where it runs: one embedded hub per machine, inside the SE program, listening only on this machine until the person opens it.
+- Projects: each project is its own NATS account, so its subjects and values are sealed off from other projects on the same hub.
+- Opening up: a leaf node links a machine's hub to a shared hub (for colleagues or cloud sessions); only the subjects the person allows cross it.
+- The bus types (design rules) on it: request, answer, item, settings, finding, log.
 
 4.4 Morphological box
 
@@ -86,8 +90,8 @@ Model, diagram and the cuts from the first pass: `ch4/i2/v2/`.
 Gate 4: open
 
 **4.3 Option search and 4.4 Morphological box**
-Each open row searched in its own session; all seven finders ran (prior art, TRIZ, analogy, trimming, heuristics, SCAMPER, probes). Options found (pruned): row 2: 34 (13) · row 3: 25 (9) · row 4: 40 (10) · row 6: 36 (9) · row 7: 41 (10) · row 8: 41 (8) · row 9: 36 (8) · row 10: 44 (8). 25 probes run, 1 skipped (needs a person at a terminal). Rows 1, 5 and the call listener are fixed blocks.
-Box: 47 sub-problems, 170 alternatives, 8 excluded pairs. Candidates: **A** old SE on the hub (baseline) · **B** files first · **C** hub-centred, live · **D** SE drives the agent · **E** borrowed tools.
+Each subject group searched in its own session; each of the seven finders (prior art, TRIZ, analogy, trimming, heuristics, SCAMPER, probes) ran or was skipped with a reason. Options found (pruned): Person and pages 34 (13) · Agent binding 25 (9) · Record and state 40 (10) · Process engine 36 (9) · Settings and guards 34 (10) · Checks 40 (8) · Landing 40 (8) · Learning 48 (8). 25 probes run, 1 skipped (needs a person at a terminal).
+Box: the 4 modules of 4.1 plus the small tools, with 47 facets and 170 alternatives; 1 excluded pair, 6 cells with a condition; the fit check runs in `box.py`. Candidates: **A** old SE on the hub (baseline) · **B** files first · **C** hub-centred, live · **D** SE drives the agent · **E** borrowed tools.
 Coverage, box and candidate cards: `ch4/i2/step-4.3-4.4.md`, `ch4/i2/box/box.png`, `ch4/i2/rows/`.
 
 
@@ -599,7 +603,7 @@ RAID register
 |---|---|---|---|---|---|
 | 5 severe |  | A1 |  | R1 |  |
 | 4 major | DEP3 | DEC1, DEP1 | A4, A13, A15, A19, DEC4, DEC5, DEC8, R2, R5, R6, R7, R8 |  | I1 |
-| 3 moderate |  | A7, DEC3, DEC9, DEC11, DEC12, DEC13, DEC14, DEC15, DEC16, DEC17, DEP2 | A2, A5, A6, A8, A10, A14, A16, A17, A18, A20, A21, A23, D1, DEC2, DEC6, DEC7, DEP4, DEP5, R3, R9, R10, R11, R12, R13, R14, R15 | A11, A22 |  |
+| 3 moderate |  | A7, DEC3, DEC9, DEC11, DEC12, DEC13, DEC14, DEC15, DEC16, DEC17, DEP2 | A2, A5, A6, A8, A10, A14, A16, A17, A18, A20, A21, A23, A24, D1, DEC2, DEC6, DEC7, DEP4, DEP5, R3, R9, R10, R11, R12, R13, R14, R15 | A11, A22 |  |
 | 2 minor |  |  | A9, R16, R17, R18 | R4 | I2 |
 | 1 negligible |  |  |  |  |  |
 
@@ -664,11 +668,12 @@ RAID register
 | DEC15 | Decision | SE relies on no CI, because the hosting organization does not offer it | 2 | 3 | The person; C13 |
 | DEC16 | Decision | Installation and SE's life cycle live in one RUNME script outside SE, which runs on Windows and Linux | 2 | 3 | The person; C14, Q17 |
 | D1 | Debt | Windows is tested only by the self-test after a release reaches a user (F1.d); accepted while no Windows machine is in the build loop. Repayment: a Windows run in the release suite | 3 | 3 | F1, F17, IF2, Q12 |
-| A20 | Assumption | A hand push that skips the client-side push hook is rare enough to accept as a logged override | 3 | 3 | 4.4 candidate B |
-| A21 | Assumption | The hub runs while anyone works on the project, also for takers off the hub | 3 | 3 | 4.4 candidate C |
-| A22 | Assumption | The agent protocols and SDKs (ACP, the harness SDKs) stay stable enough in both harnesses for SE to drive the agent | 4 | 3 | 4.4 candidate D |
+| A20 | Assumption | A hand push that skips the client-side push hook need not be stopped: SE finds it afterwards (at the next session start, each commit on the dev branch that no guard passed) and logs it as an override (F51.d) | 3 | 3 | 4.4 candidates B, E |
+| A21 | Assumption | The hub runs on each machine where SE works; someone without a hub (a colleague by hand) claims work by branch | 3 | 3 | 4.4 candidate C; the hub's card |
+| A22 | Assumption | The agent protocols and SDKs (ACP, the harness SDKs) stay stable enough in Claude Code for SE to drive the agent | 4 | 3 | 4.4 candidate D |
 | A23 | Assumption | Outside tools that need Python, Node or Rust may be installed by the RUNME script | 3 | 3 | 4.4 candidate E |
 | DEC17 | Decision | The hub is an embedded NATS server: fast, parts can run on other machines, and other languages can connect. Kept by convergence; the graft check may reopen it | 2 | 3 | The person; CR-15 |
+| A24 | Assumption | The borrowed tools (CUE, Doorstop, beads, jj, git-cliff, Harbor, ccusage, gitleaks) stay maintained and keep their formats for a year | 3 | 3 | 4.4 candidate E |
 
 **Scales**
 Probability, per type: a risk, how likely it happens; an assumption, how likely it is wrong; an issue, it is happening (5); a dependency, how likely it fails us; a decision, how likely it was wrong; a debt, how likely it is not repaid. 1 below 10%, 2 below 30%, 3 below 50%, 4 below 80%, 5 above.

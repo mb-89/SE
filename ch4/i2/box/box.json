@@ -689,7 +689,7 @@
   [
    "3b R3.10 HTTP hook to SE",
    "SE listens on a local port",
-   "HTTP hooks post to a URL; open until the hub's card says whether it listens",
+   "HTTP hooks post to a URL; met: the hub listens on this machine (its card)",
    null
   ],
   [

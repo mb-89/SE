@@ -89,7 +89,7 @@ X = [  # excluded pairs of cells: (cell a, cell b, reason)
  ("3d R3.9 Cage", "7d D1 Pre-tool hook as the only guard", "with a cage the guard sits in the MCP tools; D1 then guards nothing"),
 ]
 K = [  # conditions on one cell: (cell, what it needs, reason, what a line that picks it must also hold)
- ("3b R3.10 HTTP hook to SE", "SE listens on a local port", "HTTP hooks post to a URL; open until the hub's card says whether it listens", None),
+ ("3b R3.10 HTTP hook to SE", "SE listens on a local port", "HTTP hooks post to a URL; met: the hub listens on this machine (its card)", None),
  ("7a A4 Hub KV only", "a hand edit of a settings file is seen", "the KV store does not see a hand edit (probe, F11.e)", ("7a", None)),
  ("8f 8.40 Go test cache", "the contract layer 8.45", "the cache alone reruns on any real effect and breaks F29.c (probe)", ("8g", 0)),
  ("4b R4.17 Event file, union merge", "events with ids", "union merge folds two identical lines into one (probe)", None),

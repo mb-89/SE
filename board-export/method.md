@@ -35,6 +35,12 @@ How we work on the book (every chapter)
 - Named value: a value defined once and used by name (F63).
 - Reference machine: the cloud box; absolute times hold there (Methods: Timing budgets).
 - Integrator, worker: see C1.
+- Hub: the one message bus every SE function talks through (DEC17, CR-15 in changes/CR-15.md).
+- Door: a function that touches the outside (the person, the agent, Git, the installation, colleagues, the benchmark).
+- Fixed block: a part every candidate keeps as given, such as the hub or the RUNME script.
+- Warm index: SE's in-memory picture of the project, read from memory and updated on change (Q21).
+- ACP: the Agent Client Protocol, through which an editor drives a coding agent.
+- APM: the Agent Package Manager, which installs one package into several harnesses.
 
 | Gate preparation (every chapter) | Step model: suppliers, inputs, process, outputs, customers, enablers |
 |---|---|
@@ -176,6 +182,16 @@ Each point is rated: impact and difficulty; blocking is impact H, or M with diff
 
 From quack v3's review rounds (`meth-review-rounds.md`), with form first and the steelman added. Rounds 2 to 6 run as a goldfish: a fresh session that gets the work and this method, never the author's context, because the author reads in what they meant. Round 1 has its own goldfish check. A first pass reviews everything. A later iteration reviews only what changed since the last passed gate, and what that change touches. Until tracing is mechanical, round 4 checks traces by hand.
 
+**Template: decision criterion** (4.2, 5.1)
+- Name: a few words.
+- Definition: what it means for a candidate to be better here, in one sentence.
+- How judged: what the marker looks at, before and after a measurement exists (a proxy is named as one).
+- Source: the value proposition or requirement group it comes from.
+- Requirements: the ids it holds; each requirement sits in one criterion only.
+- Ratings: importance and difficulty, with the RAID entry they come from (filled groups only).
+- Weight: fixed before the first candidate.
+A criterion without a definition or a way of judging is a finding.
+
 **Timing budgets**
 A budget is written in seconds on the reference machine, the cloud box, where a fixed reference task takes about 2 s. On another machine, the budget scales with the reference task's time there, timed just before in the same run. No machine factor is stored (DEC2, K1.12; CR-4). Model and network waits are logged but never budgeted. Tests never read the clock: the times are recorded and the retro reads them.
 
@@ -257,7 +273,7 @@ A matrix of functions against options, filled from references first. One line th
 Use: chapter 4.
 
 **Decision model** (SyA 01, 02)
-Collect criteria, keep the vital few (under 11), weight them, make variants, rate, sum, discuss the top ones, select. Record it with the requirement it serves. Set-based: keep several good-enough concepts open until the facts arrive.
+Collect criteria, keep the vital few (at most 11), weight them, make variants, rate, sum, discuss the top ones, select. Record it with the requirement it serves. Set-based: keep several good-enough concepts open until the facts arrive.
 Use: chapters 4, 5.
 
 **DSM and DMM** (SyA 01, 03)
@@ -309,3 +325,14 @@ The function DSM (also the N² chart) is derived from the joins, never drawn. Cl
 One HTML page over a code tree. Overview: the V and a 3D city (a building is a file; height and colour by links, lines, git changes, coverage). A level: tree, columns, structure matrix (clusters by IGTA-plus over Thebeau, Leiden, Louvain, or your own groups), block diagram, levelled map, onion; call graph for code.
 Where: quackitect `prototype/trace-view/`. Build (the header of `build3.py`): `./RUNME.sh index`, the coverage runs, then `extract2.py`, `build3.py`, `build2.py`.
 Use: 5.5, 5.6, chapter 8.
+
+**Clustering a structure** (Baldwin and Clark 2000; Sharman and Yassine 2004; Newman 2006; Hohpe and Woolf 2003)
+1. Derive the DSM from the flows; a tie counts 1 / (readers of its type).
+2. Name the bus by breadth, not by score: the types that about a third of the functions or more write or read. They become design rules (owner, version, contract tests) and leave the clustering.
+3. Cluster the rest. Record the share of ties inside groups, modularity Q, and the types crossing groups.
+4. Push further: ask what would raise the scores, even if it looks outlandish, and judge it in the real world. Moving narrow types onto the bus raises Q but only hides real interfaces (a shared database in disguise). Narrower types raise Q honestly.
+5. One big ball that will not split: split a type, move a function, or add a mediator, and run again.
+6. Wiring: a hub turns up to n(n−1)/2 links into n spokes. Inside a module, add a local hub when its tied pairs exceed its members.
+7. Compare with the subject grouping; regroup unless a named reason keeps it. The crossing types are the interfaces: few, narrow, each a contract. The retro reads the numbers again from the code.
+Known bias: the person prefers a hub from experience; the graft check still tests a line without one.
+Use: 4.1, 5.5, retro. Worked example: `ch4/i2/v2/clustering-study.md`.
