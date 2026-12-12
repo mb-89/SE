@@ -110,7 +110,8 @@
   "p": 2,
   "i": 4,
   "tripwire": "A private detail is found in a public finding.",
-  "fallback": "Pattern scrub plus the person reads (runner-up of 10c)."
+  "fallback": "Pattern scrub plus the person reads (runner-up of 10c).",
+  "confirmed": true
  },
  "10d": {
   "consequences": "The log is a module on the hub in a format outside tools read; old logs live as private per-session artifacts, never in the repository; without artifacts they stay local.",
