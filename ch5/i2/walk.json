@@ -137,7 +137,7 @@
  },
  "3e": {
   "pick": "ACP session stream (new, from 3c)",
-  "note": "Every agent is started by SE, so the ACP stream (tool calls, usage) is the one source; no proxy, no OTel receiver, no transcript reader. The log module writes a format outside tools can read (OTel). Found in the walk: a combination of 3c with 3e, recorded for 5.3."
+  "note": "Every agent is started by SE, so the ACP stream (tool calls, usage) is the one source; no proxy, no OTel receiver, no transcript reader. The log module writes a format outside tools can read (OTel). Found in the walk: a combination of 3c with 3e, recorded for 5.3. Sessions the platform starts (the one the person talks to in the cloud) have no ACP stream; their hooks feed the same log module (5.3 finding)."
  },
  "6b": {
   "pick": "R6.33 Pinned resolution per use",
@@ -149,7 +149,7 @@
  },
  "7a": {
   "pick": "A8 Settings as items",
-  "note": "A setting is a Markdown item from a setting template: the description in the body, the value (at least the default) in the front matter; table views edit them later. A change ripples like any item change; the usual change is a session override. Agents read and write only through the warm model, whose generic write-protect list holds the settings files, so an agent cannot change a setting; a person can. This keeps F64 (settings are a person's act)."
+  "note": "A setting is a Markdown item from a setting template: the description in the body, the value (at least the default) in the front matter; table views edit them later. A change ripples like any item change; the usual change is a session override. Agents read and write only through the warm model, whose generic write-protect list holds the settings files, so an agent cannot change a setting; a person can. This keeps F64 (settings are a person's act). Native tools bypass the warm model, so the settings paths are also on the doors' block list (pre-tool hook and ACP permission), and the watcher flags a settings change that did not come through the page (5.3 finding)."
  },
  "10a": {
   "pick": "N7 Marker in the transcript",
@@ -181,7 +181,7 @@
  },
  "9d": {
   "pick": "Separate dispatcher",
-  "note": "A deterministic SE component, no agent. GitHub issues are the plan: one issue per package, blocked-by links, the assignee for whose turn it is; the dispatcher reads its queue from them with conditional requests (ETag) and starts an agent per ready package up to the cap. Designs stay in the repository, linked from the issue. Git and GitHub are required; no offline work, no other host (IF6, F4.f and DEC14 reworded)."
+  "note": "A deterministic SE component, no agent. GitHub issues are the plan: one issue per package, blocked-by links, the assignee for whose turn it is; the dispatcher reads its queue from them with conditional requests (ETag) and starts an agent per ready package up to the cap. Designs stay in the repository, linked from the issue. Git and GitHub are required; no offline work, no other host (IF6, F4.f and DEC14 reworded). The dispatcher replaces the integrator's dispatch act; C1.a and the role list get reworded in 5.4 (5.3 finding)."
  },
  "4e": {
   "pick": "R4.22 Answers file",
