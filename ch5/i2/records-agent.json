@@ -12,12 +12,13 @@
   "i": 2
  },
  "3c": {
-  "consequences": "SE starts every agent session it runs and speaks ACP to it; a harness without ACP needs an adapter. The person's own chat sessions stay outside and report through hooks.",
+  "consequences": "SE starts every agent session it runs and speaks ACP to it; a harness without ACP needs an adapter. The person's own chat sessions stay outside and report through hooks. It is also the largest enabler: SE sees and steers every session it runs.",
   "back_check": "Zed and the ACP adapters drive Claude Code and Copilot CLI this way; they learned that the session mode must be set and permissions answered, which spike 1 confirmed.",
   "p": 2,
   "i": 5,
   "tripwire": "An agent we need drops ACP, the adapter breaks on an update, or the terms forbid driving a subscription (R19).",
-  "fallback": "SE drives the agent through its SDK (runner-up of 3c)."
+  "fallback": "SE drives the agent through its SDK (runner-up of 3c).",
+  "confirmed": true
  },
  "3d": {
   "consequences": "SE's tools reach the agent as MCP beside its native tools; the guard sees native calls only through the pre-tool hook and the ACP permission requests.",
@@ -271,7 +272,8 @@
   "p": 2,
   "i": 4,
   "tripwire": "GitHub's API limits or outages stop dispatch for a working day, or the issue bodies cannot hold the design input and output.",
-  "fallback": "The plan in the repository with issues as a projection (runner-up of 9d)."
+  "fallback": "The plan in the repository with issues as a projection (runner-up of 9d).",
+  "confirmed": true
  },
  "9e": {
   "consequences": "New work starts only when the person consumes from the buffer; the person's pace sets the system's.",

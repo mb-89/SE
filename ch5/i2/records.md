@@ -97,7 +97,7 @@ P = how likely the choice proves wrong, I = impact if it does (1 to 5). A tripwi
   - Agent calls SE (MCP, hooks) (0 points): no mark below what exists; lost on points
   - R3.14 SE drives the SDK (7 points): Version moves -1: Two SDKs (Copilot SDK in preview) become outside tools an update must keep compatible.
   - R3.15 SE launches the harness (2 points): Version moves -1: SE must track each harness's command-line arguments across harness versions.
-- **Binds:** SE starts every agent session it runs and speaks ACP to it; a harness without ACP needs an adapter. The person's own chat sessions stay outside and report through hooks.
+- **Binds:** SE starts every agent session it runs and speaks ACP to it; a harness without ACP needs an adapter. The person's own chat sessions stay outside and report through hooks. It is also the largest enabler: SE sees and steers every session it runs.
 - **Back-check:** Zed and the ACP adapters drive Claude Code and Copilot CLI this way; they learned that the session mode must be set and permissions answered, which spike 1 confirmed.
 - **Probability wrong:** 2
 - **Impact if wrong:** 5
