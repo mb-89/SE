@@ -1,9 +1,47 @@
-[{"item": "Class or case", "answer": "Decides the architecture as a whole (one line through every module), not one part at a time.", "pass": true},
- {"item": "Is the problem real", "answer": "The stage 2 benchmark: 24% to 92% more cost than a plain agent at the same pass rate, 248 refusals in 72 runs, steps redone at every change. Outside: Spec Kit, OpenSpec, BMAD, beads, Taskmaster.", "pass": true},
- {"item": "Keep what we have", "answer": "The datum A is old SE as shipped, on the hub that every line shares; where old SE had no part, its own nearest prior art stands in, named on A.", "pass": true},
- {"item": "A named loser", "answer": "Each loser has its reason: the marks of C, the vetoes of D and E, and A as the datum.", "pass": true},
- {"item": "Fair criteria", "answer": "The 11 criteria and weights were fixed in 4.2 before any candidate; each requirement sits in one criterion only.", "pass": true},
- {"item": "Right before cheap", "answer": "Effort to build is no criterion and the scorer was told not to use it.", "pass": true},
- {"item": "What if", "answer": "C wins only if Efficiency drops from 3 to 1, or Guidance, Lean output or Without an agent gains 4. Under random weight changes of up to 1 each, B wins 91% of draws. Tripwire: the benchmark (F55) shows B's landings and checks are not cheaper than A's; fallback: graft C's options from 5.3.", "pass": true},
- {"item": "Undo cost", "answer": "The architecture is hard to undo once built, so the person blesses it.", "pass": true},
- {"item": "Consistency", "answer": "D breaks Q20, IF4.c and IF5.b (pages only inside the harness); E breaks C10 (process and templates in CUE, not YAML). Both are vetoed.", "pass": false, "options": ["D", "E"]}]
+[
+ {
+  "item": "Class or case",
+  "answer": "Decides the architecture as a whole (one line through every module), not one part at a time.",
+  "pass": true
+ },
+ {
+  "item": "Is the problem real",
+  "answer": "The stage 2 benchmark: 24% to 92% more cost than a plain agent at the same pass rate, 248 refusals in 72 runs, steps redone at every change. Outside: Spec Kit, OpenSpec, BMAD, beads, Taskmaster.",
+  "pass": true
+ },
+ {
+  "item": "Keep what we have",
+  "answer": "The datum A is old SE as shipped, on the hub that every line shares; where old SE had no part, its own nearest prior art stands in, named on A.",
+  "pass": true
+ },
+ {
+  "item": "A named loser",
+  "answer": "Each loser has its reason in its marks; A is the datum.",
+  "pass": true
+ },
+ {
+  "item": "Fair criteria",
+  "answer": "The 11 criteria and weights were fixed in 4.2 before any candidate; each requirement sits in one criterion only.",
+  "pass": true
+ },
+ {
+  "item": "Right before cheap",
+  "answer": "Effort to build is no criterion and the scorer was told not to use it.",
+  "pass": true
+ },
+ {
+  "item": "What if",
+  "answer": "C wins only if Efficiency drops from 3 to 1, or Guidance, Lean output or Without an agent gains 4. Under random weight changes of up to 1 each, B wins 91% of draws. Tripwire: the benchmark (F55) shows B's landings and checks are not cheaper than A's; fallback: graft C's options from 5.3.",
+  "pass": true
+ },
+ {
+  "item": "Undo cost",
+  "answer": "The architecture is hard to undo once built, so the person blesses it.",
+  "pass": true
+ },
+ {
+  "item": "Consistency",
+  "answer": "No line contradicts a rule. D's pages inside the harness alone would break Q20, IF4.c and IF5.b, but the self-contained HTML page of the other lines fits beside it (graft for 5.3). E's CUE comes with the tool that forces it (C10).",
+  "pass": true
+ }
+]

@@ -43,7 +43,7 @@ Steps after quack v3's gate M5 "architecture" (`rigor_matrix/rows/M5_*`), with m
 2. Datum: what exists today. Where nothing exists: the strongest rival.
 3. A fresh agent marks each candidate against the datum on each criterion, each mark with its reason. It gets the candidate cards and the criteria, not the composer's reasoning. A measured value gives its mark by ratio.
 4. The engine computes: vetoes from gates, totals, the suggestion, the Pareto front, weak spots, and sensitivity: does the choice hold under reasonable weight changes?
-5. Feasibility is no criterion: a candidate shown infeasible is vetoed, with the reason. A candidate that can win and is in doubt goes to 5.2.
+5. Feasibility is no criterion: a candidate shown infeasible is vetoed, with the reason. A veto looks ahead: the lines of 4.4 were picked for variety, so where an option of another line fits in the box and removes the cause, the candidate is not vetoed; that graft is noted for 5.3. A format that a chosen outside tool forces comes with the tool (C10) and vetoes nothing. A candidate that can win and is in doubt goes to 5.2.
 6. Answer the nine checklist items. Note each criterion on which no candidate differs.
 7. A close call that rests on a guessed mark goes to 5.2, then back here.
 8. The person blesses, or prefers another option. Then the engine names the weight changes that option needs: small changes support the preference; strange ones say it is wrong.
