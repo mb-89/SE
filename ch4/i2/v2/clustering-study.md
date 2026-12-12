@@ -23,7 +23,7 @@ The model was not bad; the measurement was. Five message types are read by almos
 records). On a flat DSM such types tie everything to everything, so no grouping can look modular. The DSM literature
 names this: bus elements (Sharman and Yassine 2004) and design rules (Baldwin and Clark 2000), the few things every
 module sees, fixed first, so that everything else can stay hidden inside modules. A clustering run with them in
-measures the bus, not the modules. Yu, Yassine and Goldberg (2007) find buses before clustering for the same reason.
+measures the bus, not the modules. Later extensions of Yu, Yassine and Goldberg's (2007) clustering detect buses for the same reason.
 
 Once the bus is out (case 2), a clear structure appears (Q 0.39), with four modules and three loners:
 - **Agent session:** Bind the agent, Guard actions, Resolve step, Keep settings, Learn (around `session`, `action`,
