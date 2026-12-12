@@ -13,7 +13,7 @@
  },
  "6a": {
   "pick": "R6.18 CUE",
-  "note": "Accepted; advantages to be explained."
+  "note": "Accepted: CUE for process and template schemas. Conditions: agents understand it well, it renders well as HTML and as Markdown; the items themselves stay Markdown with YAML front matter (CUE checks YAML too), so most ground truth stays Markdown."
  },
  "7b": {
   "pick": "B2 Re-stated at compaction",
@@ -137,6 +137,10 @@
  },
  "3e": {
   "pick": "ACP session stream (new, from 3c)",
-  "note": "Every agent is started by SE, so the ACP stream (tool calls, usage) is the one source; no proxy, no OTel receiver, no transcript reader. The log module may write OTel's format if a tool needs it. Found in the walk: a combination of 3c with 3e, recorded for 5.3."
+  "note": "Every agent is started by SE, so the ACP stream (tool calls, usage) is the one source; no proxy, no OTel receiver, no transcript reader. The log module writes a format outside tools can read (OTel). Found in the walk: a combination of 3c with 3e, recorded for 5.3."
+ },
+ "6b": {
+  "pick": "R6.33 Pinned resolution per use",
+  "note": "Accepted: versions are pinned per use."
  }
 }

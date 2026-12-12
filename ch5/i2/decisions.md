@@ -3,7 +3,7 @@
 Engine = best weighted marks against what exists today (old SE's option); a tie keeps what exists.
 Decision = the person's call in the walk; open = still to discuss. Facet marks with reasons: `facets/`.
 
-Decided 35 of 47; open 12.
+Decided 36 of 47; open 11.
 
 ## Agent runtime (D2, C3, C4, C7, C13)
 
@@ -13,9 +13,9 @@ Decided 35 of 47; open 12.
 | 3b Hook to SE | R3.11 Thin hub client (7) | R3.10 HTTP hook to SE (1) | R3.11 Thin hub client: Accepted. |
 | 3c Who drives | R3.13 SE drives the agent (ACP) (10) | R3.14 SE drives the SDK (7) | R3.13 SE drives the agent (ACP): Accepted after spike 1; SE sets the session mode; R19 terms risk. |
 | 3d Tool reach | R3.16 MCP gateway (4) | R3.9 Cage: SE tools only (3) | MCP beside native tools (changed): SE's tools via MCP, chosen for discovery: the agent finds them in its tool list on both paths. No gateway: the ACP stream and the pre-tool hook see every call. No cage: SE warns and does not interrupt, except for the block list. The doors stay: a block list of shell commands (Git, for example), enforced through the ACP permission requests and the pre-tool hook. |
-| 3e Observe | R3.17 Model API proxy (4) | R3.19 OpenTelemetry receiver (3) | ACP session stream (new, from 3c) (changed): Every agent is started by SE, so the ACP stream (tool calls, usage) is the one source; no proxy, no OTel receiver, no transcript reader. The log module may write OTel's format if a tool needs it. Found in the walk: a combination of 3c with 3e, recorded for 5.3. |
-| 6a Process data | R6.18 CUE (2) | R6.5 Nested steps with evidence (v5) (0) | R6.18 CUE: Accepted; advantages to be explained. |
-| 6b Reuse | R6.33 Pinned resolution per use (6) | R6.17 Typed parameters, set at each use (0) | **open** |
+| 3e Observe | R3.17 Model API proxy (4) | R3.19 OpenTelemetry receiver (3) | ACP session stream (new, from 3c) (changed): Every agent is started by SE, so the ACP stream (tool calls, usage) is the one source; no proxy, no OTel receiver, no transcript reader. The log module writes a format outside tools can read (OTel). Found in the walk: a combination of 3c with 3e, recorded for 5.3. |
+| 6a Process data | R6.18 CUE (2) | R6.5 Nested steps with evidence (v5) (0) | R6.18 CUE: Accepted: CUE for process and template schemas. Conditions: agents understand it well, it renders well as HTML and as Markdown; the items themselves stay Markdown with YAML front matter (CUE checks YAML too), so most ground truth stays Markdown. |
+| 6b Reuse | R6.33 Pinned resolution per use (6) | R6.17 Typed parameters, set at each use (0) | R6.33 Pinned resolution per use: Accepted: versions are pinned per use. |
 | 6e Guidance | R6.32 Tagged guidance on steps (3) | R6.26 Skill names only (2) | **open** |
 | 7a Settings store | A8 Settings as items (2) | A5 Files true, hub KV a projection (1) | **open** |
 | 7b Chat holds | B2 Re-stated at compaction (6) | B1 File keyed by session (0) | B2 Re-stated at compaction: Accepted. |
