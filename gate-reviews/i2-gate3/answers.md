@@ -34,3 +34,6 @@ delta review.
 | GQ2 CAD in scope | Not in this iteration. SE stays delivery-neutral (Scope card); a CAD showcase is backlogged as Story 14 and UC19 |
 | GQ3 Q1 untestable | Accepted: the benchmark waits (I1) |
 | Steelman (size) | Kept: the flow builds it over a few days |
+
+Late change after the gate (F37), delta: Q11.c reversed to the person's intent (CR-15, H3). Each component states what
+it expects of the others; SE collects the expectations towards each component as that component's contract tests.
