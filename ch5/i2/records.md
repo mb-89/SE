@@ -4,7 +4,7 @@ One record per facet of the chosen line W that had more than one option. Points 
 
 ## Ratings
 
-P = how likely the choice proves wrong, I = impact if it does (1 to 5). A tripwire and fallback where I is 4 or more, or P times I is 9 or more (dec-007).
+P = how likely the choice proves wrong, I = impact if it does (1 to 5). A tripwire and fallback where I is 4 or more, or P times I is 9 or more (dec-007). A tripwire that only watches (a double-check) states its purpose like any rule; if it has not fired for a while, the next sunset review removes it.
 
 | Record | Choice | P | I | Tripwire |
 |---|---|---|---|---|

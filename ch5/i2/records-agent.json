@@ -99,7 +99,8 @@
   "p": 3,
   "i": 2,
   "tripwire": "The close step finds note-like lines SE did not catch.",
-  "fallback": "Hub note (runner-up of 10a): the agent calls an SE tool."
+  "fallback": "Hub note (runner-up of 10a): the agent calls an SE tool.",
+  "confirmed": true
  },
  "10b": {
   "consequences": "A session with nothing to say leaves no report; the retro reads absence as nothing found.",

@@ -74,7 +74,7 @@ for mod, fs in box['rows']:
                 md.append(f"- **{label}:** {a[k]}")
         md.append("")
 rated = sorted([r for r in out if 'p' in r], key=lambda r: -r['p'] * r['i'])
-md[4:4] = ["## Ratings", "", "P = how likely the choice proves wrong, I = impact if it does (1 to 5). A tripwire and fallback where I is 4 or more, or P times I is 9 or more (dec-007).", "",
+md[4:4] = ["## Ratings", "", "P = how likely the choice proves wrong, I = impact if it does (1 to 5). A tripwire and fallback where I is 4 or more, or P times I is 9 or more (dec-007). A tripwire that only watches (a double-check) states its purpose like any rule; if it has not fired for a while, the next sunset review removes it.", "",
            "| Record | Choice | P | I | Tripwire |", "|---|---|---|---|---|"] + [
            f"| {r['id']} | {r['choice']} | {r['p']} | {r['i']} | {r.get('tripwire', '')} |" for r in rated] + [""]
 json.dump(out, open(os.path.join(D, 'records.json'), 'w'), indent=1, ensure_ascii=False)
