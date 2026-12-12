@@ -1,6 +1,6 @@
 # 5.5 Black boxes
 
-The chosen structure: eleven elements in four layers that change on their own: actors (an agent or a person), process (how we work), work (what we work on), infrastructure (what everything runs on). All run on the hub, a fixed block (embedded NATS, reused). Each element talks through the design rules: the message types, each with a contract test (Q11.c). "Depends on" names the other elements a change can reach this one from (decision DSM, `decisions-dsm-agreed.json`); nothing else crosses. Make = SE writes it; reuse = SE embeds a library; integrate = SE drives an outside tool.
+The chosen structure: twelve elements in four layers that change on their own: actors (an agent or a person), process (how we work), work (what we work on), infrastructure (what everything runs on). All run on the hub, a fixed block (embedded NATS, reused). Each element talks through the design rules: the message types, each with a contract test (Q11.c). "Depends on" names the other elements a change can reach this one from (decision DSM, `decisions-dsm-agreed.json`); nothing else crosses. Make = SE writes it; reuse = SE embeds a library; integrate = SE drives an outside tool.
 
 Ports and adapters: an element reaches an outside tool or channel only through a port it owns; adapters behind the port are tried best first, and the last one is always a person. Swapping the tool means swapping its adapter, never the element.
 
@@ -39,7 +39,7 @@ Ports and adapters: an element reaches an outside tool or channel only through a
 ### 5 Learn
 - **Does:** at a session's close digests notes from the log into findings, or leaves no report (10b); scrubs private details by pattern (10c); mines the log at a retro for costly and frequent steps (10e); turns retro and overhaul findings into ordinary work items (10f).
 - **Design rules:** log, finding, item; GitHub issues.
-- **Depends on:** Infrastructure (the log). **Used by:** no element.
+- **Depends on:** Log. **Used by:** no element.
 - **Make.**
 - **Drivers:** changes at its own rate; tested alone on recorded logs; works the same for notes from an agent or a person.
 
@@ -55,9 +55,9 @@ Ports and adapters: an element reaches an outside tool or channel only through a
 ## Infrastructure
 
 ### 7 Infrastructure
-- **Does:** what everything runs on: the warm index of the project files (4a); the log module (10d), with old logs as private per-session artifacts, never in the repository; checkpoints as commits on the work branch carrying the handover (4b, 4c); undo through jj's operation log (4d).
+- **Does:** what everything runs on: the warm index of the project files (4a); checkpoints as commits on the work branch carrying the handover (4b, 4c); undo through jj's operation log (4d).
 - **Design rules:** item, settings, log; the hub; Git.
-- **Depends on:** Process steps (undo through jj must keep the pre-push hook). **Used by:** Settings, Checks, Learn, Work queue, Benchmark.
+- **Depends on:** Process steps (undo through jj must keep the pre-push hook). **Used by:** Settings, Checks, Work queue.
 - **Make, integrate:** make; integrate Git and jj.
 - **Drivers:** the slowest to change; most elements depend on it, so it hides the most stable decisions.
 
@@ -68,17 +68,24 @@ Ports and adapters: an element reaches an outside tool or channel only through a
 - **Make.**
 - **Drivers:** the config system is its own module that the others use, through a lean interface (register a parameter, read, write); none of them sees how it stores.
 
-### 9 Installation
+### 9 Log
+- **Does:** one log for every element: each writes log messages on the hub; old logs are kept as private per-session artifacts, never in the repository (10d).
+- **Design rules:** log; the hub.
+- **Depends on:** no element. **Used by:** Learn, Benchmark.
+- **Make.**
+- **Drivers:** every element logs through a lean interface (write a log message, read a session's log); none of them sees how it stores.
+
+### 10 Installation
 - **Does:** the RUNME script installs and updates SE; the project names the SE version it needs and an update replays template changes from the answers file, on the person's yes (4e).
 - **Depends on:** Process steps (the templates it replays). **Make.**
 - **Drivers:** runs before anything else exists.
 
-### 10 Benchmark
+### 11 Benchmark
 - **Does:** runs every task with and without SE on the person's yes, through session messages, and replays recorded sessions through SE's hooks and checks to measure SE's overhead at no model cost (10g).
-- **Depends on:** Infrastructure (the log). **Make.**
+- **Depends on:** Log. **Make.**
 - **Drivers:** measures the others; shares none of their code paths.
 
-### 11 Explain
+### 12 Explain
 - **Does:** an explain method on each kind of thing; every resolved value carries its source; a kind without its own falls back to asking the agent (6f).
 - **Depends on:** no element (request, answer, item, settings). **Make.**
 - **Drivers:** one place for what, why and terms (F8.g).

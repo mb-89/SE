@@ -1,5 +1,5 @@
 {
- "candidate": "10 + settings as its own element",
+ "candidate": "10 + settings and log as own elements",
  "elements": [
   {
    "element": "Agent binding",
@@ -82,8 +82,7 @@
     "4a",
     "4b",
     "4c",
-    "4d",
-    "10d"
+    "4d"
    ]
   },
   {
@@ -91,6 +90,13 @@
    "layer": "Infrastructure",
    "decisions": [
     "7a"
+   ]
+  },
+  {
+   "element": "Log",
+   "layer": "Infrastructure",
+   "decisions": [
+    "10d"
    ]
   },
   {
