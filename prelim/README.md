@@ -6,7 +6,8 @@ chapters 5.6, 6 and 7, not a decision: those chapters replace it, and anything h
 - [plan.yaml](plan.yaml): the work packages, one card each (the source). [plan.md](plan.md) and
   [schedule.svg](schedule.svg) are generated from it by [plan.py](plan.py), which also checks the cards and the
   coverage of the requirements and the 5.4 decisions.
-- [design-input/](design-input/): design input for the packages where confidence is high. Spikes have the spike
+- [acceptance.md](acceptance.md): acceptance cases per milestone, one per story row (the outer loop).
+- [design-input/](design-input/): design input for the packages whose design could be settled without the walk; each lists its open points. Spikes have the spike
   shape of step 5.2 (claim, prediction, what refutes it, budget). Every other package has the design input shape below.
 
 ## Design input shape
