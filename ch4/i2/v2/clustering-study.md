@@ -82,8 +82,10 @@ counts every function that reads a bus type: each is a module that a change to t
 - The way up that does make sense is to make types narrower, not to put more on the bus: split a broad type so fewer
   functions read each part (an `item` kind that only checks read; settings each module owns), or let a module keep
   what only it reads. Each such split lowers the bus reads and the crossings together.
-- Our choice: 5 bus types (34 reads), Q 0.39, 6 narrow types crossing. Past `settings` the gain in Q is bought with
-  the bus.
+- Which types belong on the bus is decided by breadth, not by the score. Writers and readers per type (of 20
+  functions): request 11 readers, item 9 readers, settings 8 readers, answer 7 writers, finding 7 writers; the next
+  broadest have 4. So the bus is these five, and it stops there. Moving a narrower type (step, session, verdict) onto
+  the bus would raise Q while hiding a real interface between two modules.
 
 ## Hubs, and hubs inside modules
 
@@ -99,8 +101,8 @@ counts every function that reads a bus type: each is a module that a change to t
 ## The method, for any architecture
 
 1. Derive the DSM from the flows (never draw it), each tie weighted by 1 / readers of its type.
-2. Find the bus: types read by more than half the functions, and ask-anyone channels. Name them design rules; each
-   gets an owner, a version and contract tests. Leave them out of the next steps.
+2. Find the bus by breadth: the types that about a third of the functions or more write or read. Name them design
+   rules; each gets an owner, a version and contract tests. Leave them out of the next steps.
 3. Cluster the rest (modularity; cross-check with Thebeau's cost method, as the trace view does). Record ties inside,
    Q and the types crossing.
 4. Judge: Q ≥ 0.3 with a small bus and no group holding more than about a third of the functions is a clear
