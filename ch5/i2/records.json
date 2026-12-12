@@ -351,7 +351,8 @@
   "p": 1,
   "i": 4,
   "tripwire": "A reserved act is done without a person, for example an agent pressing the page's button through a browser tool.",
-  "fallback": "Typed command caught before the model (runner-up of 7c) as a second proof."
+  "fallback": "Typed command caught before the model (runner-up of 7c) as a second proof.",
+  "confirmed": true
  },
  {
   "id": "DEC-7d",
