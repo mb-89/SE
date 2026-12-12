@@ -101,7 +101,7 @@
  },
  "9a": {
   "pick": "L2 Serial on the merged result",
-  "note": "Each worker lands its own package: its se binary fetches the dev branch, merges, runs the local quality gate on the merged result and pushes with a lease; if the dev branch moved, it fetches, merges and retests (only affected tests, 8f; the bless holds, 9b). Git's push is the lock, so landing works with no central SE running and needs no train process and no integrator. The tracked pre-push hook (7e) is the same gate. Changed from the merge train in 5.4: its gain is parallel landing, which the worker caps hardly use."
+  "note": "Each worker pushes its own package to dev: its se binary fetches the dev branch, merges, runs the checks on the merged result and pushes with a lease; if the dev branch moved, it fetches, merges and retests (only affected tests, 8f; the bless holds, 9b). Git's push is the lock, so pushing to dev works with no central SE running and needs no train process and no integrator. The tracked pre-push hook (7e) runs the same checks. Changed from the merge train in 5.4: its gain is parallel pushes, which the worker caps hardly use."
  },
  "9b": {
   "pick": "L9 Output content hash",

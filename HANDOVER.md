@@ -70,8 +70,7 @@ through its MCP server and hooks.
   not malice, and no person handles a login. Leaf nodes open it to colleagues or cloud sessions.
 - **The bus.** request, answer, item, settings, finding and log are design rules: each gets an owner, a version and
   contract tests.
-- **Modules** (clustered with the bus out; modularity 0.39): agent runtime (D2, C3, C4, C7, C13), cockpit (D1, D5,
-  C14, C1, C2), quality gate (C6, C8, C9, C12), merge queue (D3, C10, C11), and small tools on the bus (D4, D6, C5).
+- **Elements** (5.5, scored by change impact): actors (Agent binding, Pages), process (Process steps, Checks, Learn), work (Work queue), infrastructure (Version control, Items, Settings, Log), side tools (Installation, Undo, Benchmark, Explain, Call listener); `ch5/i2/elements/blackboxes.md`.
   They are the rows of the box. Method: Methods card "Clustering a structure".
 - **Criteria (4.2)**, weights 3, 2, 1: Efficiency, Guidance, Two fronts, Guardrails; Tools, Lean output, Project
   state and recovery, Stays in bounds; Modularity, Version moves, Without an agent. Template: Methods card "Template:

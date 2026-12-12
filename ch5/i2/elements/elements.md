@@ -1,5 +1,7 @@
 # 5.5 Element structure: seed, DSMs, clusters, numbers
 
+Superseded: the structure is scored by change impact, not flow cohesion; see `dl-results.md` and `blackboxes.md`.
+
 Tool: `elements55.py`. Seed: one element per option of W (`dmm.json` places each option on the functions it realizes, from 4.1's `model.json`). Option DSM = DMMᵀ · function DSM · DMM, plus a tie where two options realize the same function. The five design-rule types and `log` are the bus and are taken out, as in the 4.1 study. Clusters: the 4.1 greedy modularity with refinement. Candidates the agent tried are in `moves.json`.
 
 No co-change DSM: none of W's elements has code yet, and old SE's code belongs to another structure.

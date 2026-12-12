@@ -253,7 +253,7 @@
   "i": 2
  },
  "4d": {
-  "consequences": "jj is installed for undo only; SE counts its uses and the next sunset review removes it if unused.",
+  "consequences": "jj is installed for undo only, as a side tool over version control: it works locally and never pushes, so it needs no pre-push hook; SE counts its uses and the next sunset review removes it if unused.",
   "back_check": "jj's operation log undoes any repository operation; it learned to coexist with Git by writing Git commits, so the push guard still sees them.",
   "p": 2,
   "i": 1
@@ -285,7 +285,7 @@
   "i": 2
  },
  "9d": {
-  "consequences": "A deterministic dispatcher reads the plan from GitHub issues and starts agents up to the cap; Git and GitHub are required, no offline work; the integrator's role list changes (C1.a). Issue traffic stays low: a worker reads its issue once when it starts, works locally (template edits never go to GitHub as they happen), and before it writes back it reads again with a conditional request and writes once; a changed issue is merged first. The dispatcher polls with conditional requests, which GitHub does not count against the limit when nothing changed.",
+  "consequences": "A deterministic dispatcher reads the plan from GitHub issues and sends \"start a session for package X\" up to the cap to a start port, whose adapters are tried best first (ACP, the harness's headless command line, a ticket for a person), so the dispatcher stays deterministic and runs without an agent; Git and GitHub are required, no offline work; Issue traffic stays low: a worker reads its issue once when it starts, works locally (template edits never go to GitHub as they happen), and before it writes back it reads again with a conditional request and writes once; a changed issue is merged first. The dispatcher polls with conditional requests, which GitHub does not count against the limit when nothing changed.",
   "back_check": "",
   "p": 2,
   "i": 4,

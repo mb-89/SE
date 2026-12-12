@@ -188,7 +188,7 @@ P = how likely the choice proves wrong, I = impact if it does (1 to 5). A tripwi
 
 ### DEC-7a 7a Settings store: A8 Settings as items
 
-- **Element:** Infrastructure
+- **Element:** Settings
 - **Choice:** A8 Settings as items (2 points)
 - **Why:** A setting is a Markdown item from a setting template: the description in the body, the value (at least the default) in the front matter; table views edit them later. A change ripples like any item change; the usual change is a session override. Agents read and write only through the warm model, whose generic write-protect list holds the settings files, so an agent cannot change a setting; a person can. This keeps F64 (settings are a person's act). Native tools bypass the warm model, so the settings paths are also on the doors' block list (pre-tool hook and ACP permission), and the watcher flags a settings change that did not come through the page (5.3 finding).
 - **Forced by:** Project state and recovery +1: A project setting is shown and recovered like any other item, with its history in the repository, so the same state view covers it (row 7 A8).
@@ -332,7 +332,7 @@ P = how likely the choice proves wrong, I = impact if it does (1 to 5). A tripwi
 
 ### DEC-10d 10d Measure: M5 Hub log
 
-- **Element:** Infrastructure
+- **Element:** Log
 - **Choice:** M5 Hub log (3 points)
 - **Why:** Through a log module: the hub stays plain and empty; everything it does comes in through a module. Long-term store for replay and the retro: a private per-session artifact in Claude (as for notes). Logs never go into the repository; without artifacts, old logs stay local only.
 - **Forced by:** Project state and recovery +1: Step times and SE tool calls come from the hub's own log, which exists even when a transcript is missing or unreadable (row 10 M5, F22.h).
@@ -459,7 +459,7 @@ P = how likely the choice proves wrong, I = impact if it does (1 to 5). A tripwi
 
 ### DEC-4a 4a State from: R4.3 Warm index, derived on read
 
-- **Element:** Infrastructure
+- **Element:** Items
 - **Choice:** R4.3 Warm index, derived on read (2 points)
 - **Why:** The file index is a module like any other; its changes ripple through the system's normal change propagation (whoever consumes a value is informed), so no separate state publishing.
 - **Forced by:** Project state and recovery +1: The index is in memory and kept in step by a watcher and hash check (old SE go-core.md), so a read is instant and a hand edit is seen at once; after a crash it is rebuilt from disk like the datum. The datum already reads 1,000 steps in 31 ms (row 4 probe 1), so the gain is small.
@@ -630,7 +630,7 @@ P = how likely the choice proves wrong, I = impact if it does (1 to 5). A tripwi
 
 ### DEC-4b 4b Checkpoint: R4.1 Commit on the work branch
 
-- **Element:** Infrastructure
+- **Element:** Version control
 - **Choice:** R4.1 Commit on the work branch (0 points)
 - **Why:** Keep what exists.
 - **Forced by:** nothing marked better than what exists today, so what exists stays (tie rule)
@@ -645,7 +645,7 @@ P = how likely the choice proves wrong, I = impact if it does (1 to 5). A tripwi
 
 ### DEC-4c 4c Handover: R4.31 The checkpoint commit
 
-- **Element:** Infrastructure
+- **Element:** Version control
 - **Choice:** R4.31 The checkpoint commit (7 points)
 - **Why:** Accepted.
 - **Forced by:** Project state and recovery +2: The handover reaches every machine with the next push (row 4 R4.31). The datum's local file is read only on the same machine, and a cloud session writes none, which row 4 prunes as breaking F4.c when it stands alone.
@@ -659,7 +659,7 @@ P = how likely the choice proves wrong, I = impact if it does (1 to 5). A tripwi
 
 ### DEC-4d 4d Undo: R4.18 Operation log (jj)
 
-- **Element:** Infrastructure
+- **Element:** Undo
 - **Choice:** R4.18 Operation log (jj) (1 points)
 - **Why:** jj for undo only, so the push guard is not bypassed. It must state its purpose: SE counts its uses, and the next sunset review removes it if it is never used. Commits stay as they are (no micro-commits for undo's sake).
 - **Forced by:** Project state and recovery +1: Every operation is logged with a snapshot; jj op revert undoes one operation and keeps the later ones (jj operation log docs, row 4 R4.18). Finer than the datum's return to the last good tag.
@@ -667,7 +667,7 @@ P = how likely the choice proves wrong, I = impact if it does (1 to 5). A tripwi
 - **Rejected:**
   - R4.26 Forward commit (revert) (0 points): no mark below what exists; lost on points
   - R4.21 Shadow repository (0 points): Stays in bounds -1: A second repository is written outside the project's history; Cline keeps it in the editor's storage. It must be placed inside SE's installation to meet Q3, and it copies the project's files there.
-- **Binds:** jj is installed for undo only; SE counts its uses and the next sunset review removes it if unused.
+- **Binds:** jj is installed for undo only, as a side tool over version control: it works locally and never pushes, so it needs no pre-push hook; SE counts its uses and the next sunset review removes it if unused.
 - **Back-check:** jj's operation log undoes any repository operation; it learned to coexist with Git by writing Git commits, so the push guard still sees them.
 - **Probability wrong:** 2
 - **Impact if wrong:** 1
@@ -734,7 +734,7 @@ P = how likely the choice proves wrong, I = impact if it does (1 to 5). A tripwi
 - **Rejected:**
   - T10 Integrator dispatches (0 points): no mark below what exists; lost on points
   - T8 Issues as a projection (1 points): Project state and recovery -1: The cockpit reads the issues back. Row 4 prunes open host issues as a source of the state because issues are a view never read back (IF6.b) and the state must work without a remote (IF6.c).
-- **Binds:** A deterministic dispatcher reads the plan from GitHub issues and starts agents up to the cap; Git and GitHub are required, no offline work; the integrator's role list changes (C1.a). Issue traffic stays low: a worker reads its issue once when it starts, works locally (template edits never go to GitHub as they happen), and before it writes back it reads again with a conditional request and writes once; a changed issue is merged first. The dispatcher polls with conditional requests, which GitHub does not count against the limit when nothing changed.
+- **Binds:** A deterministic dispatcher reads the plan from GitHub issues and sends "start a session for package X" up to the cap to a start port, whose adapters are tried best first (ACP, the harness's headless command line, a ticket for a person), so the dispatcher stays deterministic and runs without an agent; Git and GitHub are required, no offline work; Issue traffic stays low: a worker reads its issue once when it starts, works locally (template edits never go to GitHub as they happen), and before it writes back it reads again with a conditional request and writes once; a changed issue is merged first. The dispatcher polls with conditional requests, which GitHub does not count against the limit when nothing changed.
 - **Probability wrong:** 2
 - **Impact if wrong:** 4
 - **Tripwire:** GitHub's API limits or outages stop dispatch for a working day, or the issue bodies cannot hold the design input and output.
