@@ -69,7 +69,7 @@ for mod, fs in box['rows']:
                f"- **Why:** {w['note']}", f"- **Forced by:** {forced}", f"- **Evidence:** marks {rec['evidence']}",
                "- **Rejected:**"] + [f"  - {r['option']} ({r['points']} points): {r['reason']}" for r in rej]
         for k, label in (('consequences', 'Binds'), ('back_check', 'Back-check'), ('p', 'Probability wrong'),
-                         ('i', 'Impact if wrong'), ('tripwire', 'Tripwire'), ('fallback', 'Fallback'), ('watch', 'Watch')):
+                         ('i', 'Impact if wrong'), ('tripwire', 'Tripwire'), ('fallback', 'Fallback'), ('watch', 'Watch'), ('raid', 'RAID entry')):
             if a.get(k) not in (None, ''):
                 md.append(f"- **{label}:** {a[k]}")
         md.append("")

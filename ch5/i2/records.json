@@ -97,7 +97,8 @@
   "tripwire": "An agent we need drops ACP, the adapter breaks on an update, or the terms forbid driving a subscription (R19).",
   "fallback": "SE drives the agent through its SDK (runner-up of 3c).",
   "confirmed": true,
-  "watch": "Cost and timing with ACP are measured in each of the first iterations (benchmark replay, 10g) and compared with the agent run alone; the spike measured the adapter at under 1% and about 1 s per turn from the cloud's post-turn summary."
+  "watch": "Cost and timing with ACP are measured in each of the first iterations (benchmark replay, 10g) and compared with the agent run alone; the spike measured the adapter at under 1% and about 1 s per turn from the cloud's post-turn summary.",
+  "raid": "DEC19"
  },
  {
   "id": "DEC-3d",
@@ -159,7 +160,8 @@
   "i": 3,
   "tripwire": "An agent reports no usage, or wrong usage, over ACP, so a step's cost is unknown.",
   "fallback": "OpenTelemetry receiver (runner-up of 3e) for that agent.",
-  "confirmed": true
+  "confirmed": true,
+  "raid": "DEC23"
  },
  {
   "id": "DEC-6a",
@@ -354,7 +356,8 @@
   "i": 4,
   "tripwire": "A reserved act is done without a person, for example an agent pressing the page's button through a browser tool.",
   "fallback": "Typed command caught before the model (runner-up of 7c) as a second proof.",
-  "confirmed": true
+  "confirmed": true,
+  "raid": "DEC22"
  },
  {
   "id": "DEC-7d",
@@ -475,7 +478,8 @@
   "i": 2,
   "tripwire": "The close step finds note-like lines SE did not catch.",
   "fallback": "Hub note (runner-up of 10a): the agent calls an SE tool.",
-  "confirmed": true
+  "confirmed": true,
+  "raid": "DEC24"
  },
  {
   "id": "DEC-10b",
@@ -532,7 +536,8 @@
   "i": 4,
   "tripwire": "A private detail is found in a public finding.",
   "fallback": "Pattern scrub plus the person reads (runner-up of 10c).",
-  "confirmed": true
+  "confirmed": true,
+  "raid": "DEC20"
  },
  {
   "id": "DEC-10d",
@@ -1054,7 +1059,8 @@
   "i": 3,
   "tripwire": "A test the ripple skipped fails later on the merged result.",
   "fallback": "Affected packages (runner-up of 8f).",
-  "confirmed": true
+  "confirmed": true,
+  "raid": "DEC25"
  },
  {
   "id": "DEC-8g",
@@ -1261,7 +1267,8 @@
   "i": 4,
   "tripwire": "A blessed package changes behaviour although its output hash is unchanged (a dependency outside the hashed output).",
   "fallback": "Exact tree, fast-forward (runner-up of 9b).",
-  "confirmed": true
+  "confirmed": true,
+  "raid": "DEC21"
  },
  {
   "id": "DEC-9c",
@@ -1328,7 +1335,8 @@
   "i": 4,
   "tripwire": "GitHub's API limits or outages stop dispatch for a working day, or the issue bodies cannot hold the design input and output.",
   "fallback": "The plan in the repository with issues as a projection (runner-up of 9d).",
-  "confirmed": true
+  "confirmed": true,
+  "raid": "DEC18"
  },
  {
   "id": "DEC-9e",

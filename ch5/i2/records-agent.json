@@ -19,7 +19,8 @@
   "tripwire": "An agent we need drops ACP, the adapter breaks on an update, or the terms forbid driving a subscription (R19).",
   "fallback": "SE drives the agent through its SDK (runner-up of 3c).",
   "confirmed": true,
-  "watch": "Cost and timing with ACP are measured in each of the first iterations (benchmark replay, 10g) and compared with the agent run alone; the spike measured the adapter at under 1% and about 1 s per turn from the cloud's post-turn summary."
+  "watch": "Cost and timing with ACP are measured in each of the first iterations (benchmark replay, 10g) and compared with the agent run alone; the spike measured the adapter at under 1% and about 1 s per turn from the cloud's post-turn summary.",
+  "raid": "DEC19"
  },
  "3d": {
   "consequences": "SE's tools reach the agent as MCP beside its native tools; the guard sees native calls only through the pre-tool hook and the ACP permission requests.",
@@ -34,7 +35,8 @@
   "i": 3,
   "tripwire": "An agent reports no usage, or wrong usage, over ACP, so a step's cost is unknown.",
   "fallback": "OpenTelemetry receiver (runner-up of 3e) for that agent.",
-  "confirmed": true
+  "confirmed": true,
+  "raid": "DEC23"
  },
  "6a": {
   "consequences": "Process and template schemas are written in CUE; contributors read and write CUE; items stay Markdown with YAML front matter.",
@@ -73,7 +75,8 @@
   "i": 4,
   "tripwire": "A reserved act is done without a person, for example an agent pressing the page's button through a browser tool.",
   "fallback": "Typed command caught before the model (runner-up of 7c) as a second proof.",
-  "confirmed": true
+  "confirmed": true,
+  "raid": "DEC22"
  },
  "7d": {
   "consequences": "Every guard stands in the pre-tool hook, which asks the hub; without the hub the hook must fail closed for the block list.",
@@ -100,7 +103,8 @@
   "i": 2,
   "tripwire": "The close step finds note-like lines SE did not catch.",
   "fallback": "Hub note (runner-up of 10a): the agent calls an SE tool.",
-  "confirmed": true
+  "confirmed": true,
+  "raid": "DEC24"
  },
  "10b": {
   "consequences": "A session with nothing to say leaves no report; the retro reads absence as nothing found.",
@@ -115,7 +119,8 @@
   "i": 4,
   "tripwire": "A private detail is found in a public finding.",
   "fallback": "Pattern scrub plus the person reads (runner-up of 10c).",
-  "confirmed": true
+  "confirmed": true,
+  "raid": "DEC20"
  },
  "10d": {
   "consequences": "The log is a module on the hub in a format outside tools read; old logs live as private per-session artifacts, never in the repository; without artifacts they stay local.",
@@ -220,7 +225,8 @@
   "i": 3,
   "tripwire": "A test the ripple skipped fails later on the merged result.",
   "fallback": "Affected packages (runner-up of 8f).",
-  "confirmed": true
+  "confirmed": true,
+  "raid": "DEC25"
  },
  "8g": {
   "consequences": "Each module's contract tests stop the ripple where the contract holds; contracts must be kept current.",
@@ -265,7 +271,8 @@
   "i": 4,
   "tripwire": "A blessed package changes behaviour although its output hash is unchanged (a dependency outside the hashed output).",
   "fallback": "Exact tree, fast-forward (runner-up of 9b).",
-  "confirmed": true
+  "confirmed": true,
+  "raid": "DEC21"
  },
  "9c": {
   "consequences": "A worker claims a package by pushing its branch; two pushes of the same branch conflict on the host.",
@@ -280,7 +287,8 @@
   "i": 4,
   "tripwire": "GitHub's API limits or outages stop dispatch for a working day, or the issue bodies cannot hold the design input and output.",
   "fallback": "The plan in the repository with issues as a projection (runner-up of 9d).",
-  "confirmed": true
+  "confirmed": true,
+  "raid": "DEC18"
  },
  "9e": {
   "consequences": "New work starts only when the person consumes from the buffer; the person's pace sets the system's.",

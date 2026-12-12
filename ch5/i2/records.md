@@ -104,6 +104,7 @@ P = how likely the choice proves wrong, I = impact if it does (1 to 5). A tripwi
 - **Tripwire:** An agent we need drops ACP, the adapter breaks on an update, or the terms forbid driving a subscription (R19).
 - **Fallback:** SE drives the agent through its SDK (runner-up of 3c).
 - **Watch:** Cost and timing with ACP are measured in each of the first iterations (benchmark replay, 10g) and compared with the agent run alone; the spike measured the adapter at under 1% and about 1 s per turn from the cloud's post-turn summary.
+- **RAID entry:** DEC19
 
 ### DEC-3d 3d Tool reach: MCP beside native tools
 
@@ -133,6 +134,7 @@ P = how likely the choice proves wrong, I = impact if it does (1 to 5). A tripwi
 - **Impact if wrong:** 3
 - **Tripwire:** An agent reports no usage, or wrong usage, over ACP, so a step's cost is unknown.
 - **Fallback:** OpenTelemetry receiver (runner-up of 3e) for that agent.
+- **RAID entry:** DEC23
 
 ### DEC-6a 6a Process data: R6.18 CUE
 
@@ -221,6 +223,7 @@ P = how likely the choice proves wrong, I = impact if it does (1 to 5). A tripwi
 - **Impact if wrong:** 4
 - **Tripwire:** A reserved act is done without a person, for example an agent pressing the page's button through a browser tool.
 - **Fallback:** Typed command caught before the model (runner-up of 7c) as a second proof.
+- **RAID entry:** DEC22
 
 ### DEC-7d 7d Guard stands: D1 Pre-tool hook to the hub
 
@@ -278,6 +281,7 @@ P = how likely the choice proves wrong, I = impact if it does (1 to 5). A tripwi
 - **Impact if wrong:** 2
 - **Tripwire:** The close step finds note-like lines SE did not catch.
 - **Fallback:** Hub note (runner-up of 10a): the agent calls an SE tool.
+- **RAID entry:** DEC24
 
 ### DEC-10b 10b Close: R8 Empty session, no report
 
@@ -307,6 +311,7 @@ P = how likely the choice proves wrong, I = impact if it does (1 to 5). A tripwi
 - **Impact if wrong:** 4
 - **Tripwire:** A private detail is found in a public finding.
 - **Fallback:** Pattern scrub plus the person reads (runner-up of 10c).
+- **RAID entry:** DEC20
 
 ### DEC-10d 10d Measure: M5 Hub log
 
@@ -554,6 +559,7 @@ P = how likely the choice proves wrong, I = impact if it does (1 to 5). A tripwi
 - **Impact if wrong:** 3
 - **Tripwire:** A test the ripple skipped fails later on the merged result.
 - **Fallback:** Affected packages (runner-up of 8f).
+- **RAID entry:** DEC25
 
 ### DEC-8g 8g Contracts: 8.45 Contract layer on the cache
 
@@ -656,6 +662,7 @@ P = how likely the choice proves wrong, I = impact if it does (1 to 5). A tripwi
 - **Impact if wrong:** 4
 - **Tripwire:** A blessed package changes behaviour although its output hash is unchanged (a dependency outside the hashed output).
 - **Fallback:** Exact tree, fast-forward (runner-up of 9b).
+- **RAID entry:** DEC21
 
 ### DEC-9c 9c Claim: T1 Branch push
 
@@ -686,6 +693,7 @@ P = how likely the choice proves wrong, I = impact if it does (1 to 5). A tripwi
 - **Impact if wrong:** 4
 - **Tripwire:** GitHub's API limits or outages stop dispatch for a working day, or the issue bodies cannot hold the design input and output.
 - **Fallback:** The plan in the repository with issues as a projection (runner-up of 9d).
+- **RAID entry:** DEC18
 
 ### DEC-9e 9e Buffer: S2 Person as the drum
 
