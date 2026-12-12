@@ -19,8 +19,11 @@ for r, subs in d["rows"]:
             dots = "".join(f'<span class="dot" style="background:{cols[n[0]]}">{n[0]}</span>' for n, line in L.items() if line[k] == i)
             row += f'<span class="c">{html.escape(c)}{dots}</span>'
         h.append(row + '</td></tr>')
-h.append('</table><p style="margin-top:12px"><b>Excluded pairs</b></p><table>')
+h.append('</table><p style="margin-top:12px"><b>Excluded pair</b></p><table>')
 for a, b, why in d["excluded"]:
     h.append(f'<tr><td>{html.escape(a)}</td><td>{html.escape(b)}</td><td>{html.escape(why)}</td></tr>')
+h.append('</table><p style="margin-top:12px"><b>Conditions on one cell</b> (a line that picks the cell must meet it)</p><table>')
+for c, need, why, _ in d["conditions"]:
+    h.append(f'<tr><td>{html.escape(c)}</td><td>needs: {html.escape(need)}</td><td>{html.escape(why)}</td></tr>')
 h.append('</table></body></html>')
 open("box.html", "w").write("".join(h))

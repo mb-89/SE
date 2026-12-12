@@ -73,15 +73,16 @@ L = {
  "D SE drives the agent": {"2a":2,"2b":2,"2c":2,"2d":0,"2e":0,"3a":0,"3b":0,"3c":1,"3d":1,"3e":2,"4a":0,"4b":1,"4c":0,"4d":1,"4e":0,"6a":0,"6b":0,"6c":0,"6d":2,"6e":1,"6f":0,"7a":0,"7b":0,"7c":3,"7d":1,"7e":1,"7f":0,"8a":0,"8b":0,"8c":0,"8d":0,"8e":0,"8f":0,"8g":0,"9a":3,"9b":0,"9c":2,"9d":0,"9e":0,"9f":0,"10a":3,"10b":0,"10c":1,"10d":2,"10e":0,"10f":0,"10g":2},
  "E Borrowed tools": {"2a":0,"2b":0,"2c":1,"2d":1,"2e":1,"3a":2,"3b":0,"3c":0,"3d":0,"3e":0,"4a":2,"4b":2,"4c":2,"4d":2,"4e":1,"6a":3,"6b":2,"6c":1,"6d":0,"6e":0,"6f":0,"7a":0,"7b":0,"7c":0,"7d":0,"7e":0,"7f":0,"8a":1,"8b":0,"8c":1,"8d":0,"8e":3,"8f":1,"8g":0,"9a":2,"9b":0,"9c":3,"9d":0,"9e":0,"9f":4,"10a":0,"10b":0,"10c":2,"10d":3,"10e":0,"10f":0,"10g":2},
 }
-X = [  # excluded pairs: (cell a, cell b, reason)
- ("3b R3.10 HTTP hook to SE", "1 Hub: no TCP listener", "HTTP hooks need SE to listen on a port; open question for the person"),
- ("9c T2 custom ref namespace", "cloud takers", "a cloud Git proxy refuses pushes outside refs/heads (measured in Quackitect); pruned in row 9"),
- ("7a A4 Hub KV only", "F11.e", "the KV store does not see a hand edit of a settings file (probe); needs A5"),
- ("8f 8.40 Go test cache alone", "F29.c", "cache reruns on any real effect; the contract shortcut needs 8.45 (probe)"),
- ("4b R4.17 Event file, union merge", "events without ids", "union merge folds two identical lines into one (probe); events need ids"),
- ("2b O3 Save in place", "colleagues on Firefox or Safari", "File System Access exists only in Chromium; O2 stays the common path"),
- ("7e E1 Tracked pre-push hook", "a person's --no-verify push must be stopped", "a client hook can be skipped (probe); only E2 stops it"),
+X = [  # excluded pairs of cells: (cell a, cell b, reason)
  ("3d R3.9 Cage", "7d D1 Pre-tool hook as the only guard", "with a cage the guard sits in the MCP tools; D1 then guards nothing"),
+]
+K = [  # conditions on one cell: (cell, what it needs, reason, what a line that picks it must also hold)
+ ("3b R3.10 HTTP hook to SE", "SE listens on a local port", "HTTP hooks post to a URL; open until the hub's card says whether it listens", None),
+ ("7a A4 Hub KV only", "a hand edit of a settings file is seen", "the KV store does not see a hand edit (probe, F11.e)", ("7a", None)),
+ ("8f 8.40 Go test cache", "the contract layer 8.45", "the cache alone reruns on any real effect and breaks F29.c (probe)", ("8g", 0)),
+ ("4b R4.17 Event file, union merge", "events with ids", "union merge folds two identical lines into one (probe)", None),
+ ("2b O3 Save in place", "colleagues on Chromium", "File System Access exists only in Chromium; O2 stays the common path", None),
+ ("7e E1 Tracked pre-push hook", "A20: a skipped hook is acceptable", "a client hook can be skipped with --no-verify (probe)", None),
 ]
 subs = [(r, s, cells) for r, ss in B for s, cells in ss]
 keys = [s.split()[0] for _, s, _ in subs]
@@ -89,7 +90,20 @@ for name, line in L.items():
     assert set(line) == set(keys), (name, set(keys) - set(line))
     for (r, s, cells) in subs:
         assert line[s.split()[0]] < len(cells), (name, s)
-json.dump({"rows": B, "lines": L, "excluded": X}, open("box.json", "w"), indent=1)
+cell = {(s.split()[0], c.split()[0]): i for _, s, cells in subs for i, c in enumerate(cells)}
+def picks(line, label):
+    k, ident = label.split()[0], label.split()[1]
+    return line[k] == cell[(k, ident)]
+for name, line in L.items():  # the fit check: no line holds both cells of an excluded pair, and each condition is met
+    for x, y, _ in X:
+        assert not (picks(line, x) and picks(line, y)), (name, x, y)
+    for c, _, _, need in K:
+        if picks(line, c) and need and need[1] is not None:
+            assert line[need[0]] == need[1], (name, c)
+        if picks(line, c) and need and need[1] is None:
+            raise AssertionError((name, c, "a condition no line may leave open"))
+print("fit check: ok for", len(L), "lines,", len(X), "excluded pair,", len(K), "conditions")
+json.dump({"rows": B, "lines": L, "excluded": X, "conditions": K}, open("box.json", "w"), indent=1)
 used = {(s.split()[0], i) for line in L.values() for s, i in line.items()}
 unused = [f"{s.split()[0]}: {c}" for _, s, cells in subs for i, c in enumerate(cells) if (s.split()[0], i) not in used]
 print(len(subs), "sub-rows,", sum(len(c) for _, _, c in subs), "cells,", len(unused), "cells no line uses")

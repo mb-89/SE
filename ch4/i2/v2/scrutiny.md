@@ -38,3 +38,13 @@ candidate must share. CR-15's rule keeps them honest: each function asserts what
 against a fake hub.
 
 Diagram: `functions-hub.png`. Model and checks: `model.py`.
+
+## Gaps and renames (4.1 outputs)
+
+Gaps found while building the structure, each now a change to chapter 3:
+- Q11.c: each component's users state what they expect of it; those expectations become the component's contract
+  tests, in its own suite, so the inner loop meets them too.
+- Q21: in memory first (a warm index; derived results recomputed only on change).
+
+Renames: 2 of 21 functions only restate one requirement: C5 Explain (F8.g) and C12 Release (F15). Both stay for now,
+each as the one owner of its job on the hub; 5.5 may fold them into their neighbours.

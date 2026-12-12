@@ -21,8 +21,8 @@ The gate's target is the candidate set: the universe of options and the lines th
 | 4.2 | order by pairwise comparison, weights before any candidate | `criteria-pairwise.md`, comparison table | see note |
 | 4.3 | per row: every finder runs or is skipped with a reason | `ch4/i2/step-4.3-4.4.md`, coverage table; `rows/row-*.md` | ok |
 | 4.4 | the box, one row per cluster | `ch4/i2/box/box.png` (source `box.py`, `box.json`) | ok |
-| 4.4 | each excluded pair has a reason | `box.json`: 8 pairs, each with its reason | ok |
-| 4.4 | each candidate a consistent line, with a card: how it works, seams, leans on | `step-4.3-4.4.md`; checked by script against the 8 pairs | ok |
+| 4.4 | each excluded pair has a reason | `box.json`: 1 pair of cells and 6 conditions on one cell, each with its reason | ok |
+| 4.4 | each candidate a consistent line, with a card: how it works, seams, leans on | `step-4.3-4.4.md`; `box.py` runs the fit check | ok |
 | 4.5 | this file, the pruning, the exports | `gate-reviews/i2-gate4/` | ok |
 
 Note on 4.2: the order and weights were proposed and accepted before the pairwise table was written down. The table was
@@ -41,8 +41,9 @@ fixed.
   criterion lists its requirements (board card 4.2). Ok.
 - **Each cluster has options from prior art, and trimming was tried.** Coverage table: prior art 18 to 26 and trimming
   2 to 5 options in each open row. Rows 1 (hub), 5 (installation, RUNME) and S1 are fixed blocks. Ok.
-- **Each excluded pair has a reason, each candidate is a consistent line.** 8 pairs, each with a reason; no line holds
-  an excluded pair. Lines B and E keep the skippable push hook and lean on A20 (a logged override). Ok.
+- **Each excluded pair has a reason, each candidate is a consistent line.** One pair of cells and six conditions on
+  one cell, each with a reason; `box.py` checks every line against them. Lines B and E keep the skippable push hook
+  and lean on A20. Ok.
 - **Two or more candidates, or why not.** Five: A (baseline), B, C, D, E. Ok.
 
 ## Fixed in preparation

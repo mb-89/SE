@@ -695,44 +695,53 @@
  },
  "excluded": [
   [
-   "3b R3.10 HTTP hook to SE",
-   "1 Hub: no TCP listener",
-   "HTTP hooks need SE to listen on a port; open question for the person"
-  ],
-  [
-   "9c T2 custom ref namespace",
-   "cloud takers",
-   "a cloud Git proxy refuses pushes outside refs/heads (measured in Quackitect); pruned in row 9"
-  ],
-  [
-   "7a A4 Hub KV only",
-   "F11.e",
-   "the KV store does not see a hand edit of a settings file (probe); needs A5"
-  ],
-  [
-   "8f 8.40 Go test cache alone",
-   "F29.c",
-   "cache reruns on any real effect; the contract shortcut needs 8.45 (probe)"
-  ],
-  [
-   "4b R4.17 Event file, union merge",
-   "events without ids",
-   "union merge folds two identical lines into one (probe); events need ids"
-  ],
-  [
-   "2b O3 Save in place",
-   "colleagues on Firefox or Safari",
-   "File System Access exists only in Chromium; O2 stays the common path"
-  ],
-  [
-   "7e E1 Tracked pre-push hook",
-   "a person's --no-verify push must be stopped",
-   "a client hook can be skipped (probe); only E2 stops it"
-  ],
-  [
    "3d R3.9 Cage",
    "7d D1 Pre-tool hook as the only guard",
    "with a cage the guard sits in the MCP tools; D1 then guards nothing"
+  ]
+ ],
+ "conditions": [
+  [
+   "3b R3.10 HTTP hook to SE",
+   "SE listens on a local port",
+   "HTTP hooks post to a URL; open until the hub's card says whether it listens",
+   null
+  ],
+  [
+   "7a A4 Hub KV only",
+   "a hand edit of a settings file is seen",
+   "the KV store does not see a hand edit (probe, F11.e)",
+   [
+    "7a",
+    null
+   ]
+  ],
+  [
+   "8f 8.40 Go test cache",
+   "the contract layer 8.45",
+   "the cache alone reruns on any real effect and breaks F29.c (probe)",
+   [
+    "8g",
+    0
+   ]
+  ],
+  [
+   "4b R4.17 Event file, union merge",
+   "events with ids",
+   "union merge folds two identical lines into one (probe)",
+   null
+  ],
+  [
+   "2b O3 Save in place",
+   "colleagues on Chromium",
+   "File System Access exists only in Chromium; O2 stays the common path",
+   null
+  ],
+  [
+   "7e E1 Tracked pre-push hook",
+   "A20: a skipped hook is acceptable",
+   "a client hook can be skipped with --no-verify (probe)",
+   null
   ]
  ]
 }
