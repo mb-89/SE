@@ -43,7 +43,7 @@ def fits(line):
             if need[1] is None or line.get(need[0]) != need[1]: bad.append(why)
     return bad
 
-def rank(f): return sorted(range(len(S[f])), key=lambda i: (-S[f][i], i))
+def rank(f): return sorted(range(len(S[f])), key=lambda i: (-S[f][i], i != A[f], i))  # a tie keeps what exists (dec-003)
 best = {f: rank(f)[0] for f in S}
 conflicts = fits(best)
 line = dict(best)
