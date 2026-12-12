@@ -1,0 +1,72 @@
+{
+ "totals": {
+  "A": 0,
+  "B": 23,
+  "C": 19,
+  "D": 10,
+  "E": 8
+ },
+ "order": [
+  "B",
+  "C",
+  "A",
+  "D",
+  "E"
+ ],
+ "winner": "B",
+ "tie": [],
+ "vetoes": {
+  "D": "Q20, IF4.c, IF5.b: 2a O14 shows pages only inside the harness and 2c O13 builds forms by MCP elicitation (flat schemas only), so pages are not usable offline or saved with their data, and a colleague without the harness cannot fill in a form file. Row 2 pruned O13 and O14 as the primary human interface for these requirements.",
+  "E": "C10: 6a R6.18 and 8a 8.4 keep the process and the templates in CUE, files that people and agents edit as data, where C10 allows only YAML (JSON only where a protocol needs it). Instances may stay YAML, but the process and template files may not be CUE."
+ },
+ "pareto": [
+  "B",
+  "C"
+ ],
+ "weak_spots": [
+  {
+   "criterion": "guidance",
+   "better": "C",
+   "by": 1
+  },
+  {
+   "criterion": "lean-output",
+   "better": "C",
+   "by": 1
+  },
+  {
+   "criterion": "without-an-agent",
+   "better": "C",
+   "by": 1
+  }
+ ],
+ "weight_flips": [
+  {
+   "criterion": "efficiency",
+   "rival": "C",
+   "weight": 3,
+   "change": -2.0
+  },
+  {
+   "criterion": "guidance",
+   "rival": "C",
+   "weight": 3,
+   "change": 4.0
+  },
+  {
+   "criterion": "lean-output",
+   "rival": "C",
+   "weight": 2,
+   "change": 4.0
+  },
+  {
+   "criterion": "without-an-agent",
+   "rival": "C",
+   "weight": 1,
+   "change": 4.0
+  }
+ ],
+ "mark_flips": [],
+ "no_difference": [],
+ "prefer": null
+}
