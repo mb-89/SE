@@ -62,7 +62,7 @@ Decided 47 of 47; open 0.
 |---|---|---|---|
 | 4b Checkpoint | R4.1 Commit on the work branch (0) | R4.17 Event file, union merge (-2) | R4.1 Commit on the work branch: Keep what exists. |
 | 4c Handover | R4.31 The checkpoint commit (7) | R4.37 Git note (2) | R4.31 The checkpoint commit: Accepted. |
-| 4d Undo | R4.18 Operation log (jj) (1) | R4.26 Forward commit (revert) (0) | R4.26 Forward commit (revert) (changed): No undo tool: commit often and go back one commit. |
+| 4d Undo | R4.18 Operation log (jj) (1) | R4.26 Forward commit (revert) (0) | R4.18 Operation log (jj): jj for undo only, so the push guard is not bypassed. It must state its purpose: SE counts its uses, and the next sunset review removes it if it is never used. Commits stay as they are (no micro-commits for undo's sake). |
 | 9a Landing | L3 Merge train (12) | L2 Serial on the merged result (9) | L3 Merge train: Accepted. |
 | 9b Bless bound to | L9 Output content hash (6) | L11 Exact tree, fast-forward (0) | L9 Output content hash: Accepted. |
 | 9c Claim | T1 Branch push (0) | T5 Ready list (beads) (-2) | T1 Branch push: Accepted. |

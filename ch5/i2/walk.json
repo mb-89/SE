@@ -96,8 +96,8 @@
   "note": "Accepted."
  },
  "4d": {
-  "pick": "R4.26 Forward commit (revert)",
-  "note": "No undo tool: commit often and go back one commit."
+  "pick": "R4.18 Operation log (jj)",
+  "note": "jj for undo only, so the push guard is not bypassed. It must state its purpose: SE counts its uses, and the next sunset review removes it if it is never used. Commits stay as they are (no micro-commits for undo's sake)."
  },
  "9a": {
   "pick": "L3 Merge train",
