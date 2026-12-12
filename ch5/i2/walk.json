@@ -158,5 +158,9 @@
  "10e": {
   "pick": "A6 Exceedance per step",
   "note": "Both: exceedance per step and the repeated-sequence miner (retries filtered). The retro ranks findings by total time, cost per run times how often it runs: an expensive step and a cheap one done often are both worth a look."
+ },
+ "10f": {
+  "pick": "B2 Ordinary work item",
+  "note": "Findings from the retro and from overhauls become ordinary work items; the next retro evaluates them."
  }
 }

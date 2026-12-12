@@ -3,7 +3,7 @@
 Engine = best weighted marks against what exists today (old SE's option); a tie keeps what exists.
 Decision = the person's call in the walk; open = still to discuss. Facet marks with reasons: `facets/`.
 
-Decided 40 of 47; open 7.
+Decided 41 of 47; open 6.
 
 ## Agent runtime (D2, C3, C4, C7, C13)
 
@@ -28,7 +28,7 @@ Decided 40 of 47; open 7.
 | 10c Private check | R5 Pattern scrub (0) | R7 Pattern scrub plus the person reads (0) | R5 Pattern scrub: The person does not read drafts. |
 | 10d Measure | M5 Hub log (3) | M1 Transcript adapters (0) | M5 Hub log: Through a log module: the hub stays plain and empty; everything it does comes in through a module. |
 | 10e Retro finds | A6 Exceedance per step (6) | A3 Repeated sequences (6) | A6 Exceedance per step: Both: exceedance per step and the repeated-sequence miner (retries filtered). The retro ranks findings by total time, cost per run times how often it runs: an expensive step and a cheap one done often are both worth a look. |
-| 10f Accepted tool | B2 Ordinary work item (0) | B4 Skill evaluated with and without (-1) | **open** |
+| 10f Accepted tool | B2 Ordinary work item (0) | B4 Skill evaluated with and without (-1) | B2 Ordinary work item: Findings from the retro and from overhauls become ordinary work items; the next retro evaluates them. |
 
 ## Cockpit (D1, D5, C14, C1, C2)
 
