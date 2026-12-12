@@ -89,7 +89,30 @@ does when none answers. Option for the in-process link: NATS `DontListen` with a
 | Repeated-sequence miner over the operation log | Proposes tools (F22.d) | idea (iteration 1) |
 | Benchmark history on its own branch | The one owner of numbers | shipped (own use) |
 
+## Other finders on rows 4 and 9
+
+**Row 4, TRIZ.** Contradiction: the state must reach every machine, but it must never be stored (F4.f). Separation in
+time resolves it: store only the events (inputs) and fold them into the state at each read (C11). Every option in row 4
+already does this; the choice is where the events live: commit trailers, one append-only file, or refs.
+
+**Row 4, analogy.** Bookkeeping: the journal is the only record, balances are derived, and a correction is a new entry
+(a reversal), never an edit. New option: **reversal entries** for undo (F4.e, Q19.b): an undo is an event, so nothing
+recorded is lost.
+
+**Row 4, probe.** A synthetic log of 2,000 checkpoint commits with trailers, folded by `git log` with trailer output:
+about 15 ms on the reference machine. Commit trailers are fast enough for Q18's 2,000 items; no cache needed (C11).
+
+**Row 9, TRIZ.** Contradiction: landing must be strict (every check on the merged result) and the person must not wait.
+Separation in time: check a speculative merge in the background, and keep the bless when the landed output is
+unchanged (F56.f). New option: **a local merge train**, as in Zuul's speculative gating and merge queues: queue the
+blessed items, test each on top of the ones ahead, land in order. Evidence: shipped as hosted CI; the local form is an
+idea.
+
+**Row 9, probe.** `git merge-tree --write-tree` tells a clean merge from a conflict without a worktree, in about 2 ms.
+The integrator can test a package against the dev branch before any checkout.
+
 ## Coverage
 
-Prior art ran for every open row. Trimming ran for every row: it removed only "no pages" (row 2). TRIZ, analogy,
-SCAMPER and probes did not run yet. They add most where a row has near-twins only: rows 4 and 9.
+Prior art ran for every open row. Trimming ran for every row: it removed only "no pages" (row 2). TRIZ, analogy and
+probes ran for rows 4 and 9, which held only near-twins. SCAMPER did not run: skipped, as the rows already hold
+alternatives of different kinds.
