@@ -181,7 +181,7 @@
  },
  "9d": {
   "pick": "Separate dispatcher",
-  "note": "A deterministic SE component, no agent. GitHub issues are the plan: one issue per package, blocked-by links, the assignee for whose turn it is; the dispatcher reads its queue from them with conditional requests (ETag) and starts an agent per ready package up to the cap. Designs stay in the repository, linked from the issue. Git and GitHub are required; no offline work, no other host (IF6, F4.f and DEC14 reworded). The dispatcher replaces the integrator's dispatch act; C1.a and the role list get reworded in 5.4 (5.3 finding)."
+  "note": "A deterministic SE component, no agent. GitHub issues hold the plan and its progress: one issue per package, blocked-by links, the assignee for whose turn it is; each package's design input and output, with their blesses, are written into its issue body (agent-readable, rendered as HTML by the cockpit). The repository holds results and lasting documentation and stands on its own: issues may refer to it, it refers to issues only with good reason, and a decision taken in an issue is written down as a decision. The dispatcher reads its queue with conditional requests (ETag) and starts an agent per ready package up to the cap. Git and GitHub are required; no offline work, no other host (IF6, F4, F44.c, DEC14 reworded). The dispatcher replaces the integrator's dispatch act; C1.a and the role list get reworded in 5.4."
  },
  "4e": {
   "pick": "R4.22 Answers file",
