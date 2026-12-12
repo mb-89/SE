@@ -1,0 +1,54 @@
+# Steps 4.3 and 4.4, iteration 2
+
+## 4.3 Option search: coverage
+
+Each open row was searched in its own session with all seven finders (brief: `rows/BRIEF.md`; results: `rows/row-N.md`,
+probe sources beside them). Web sources checked 2026-12-12. Counts are options found per finder; a finder that only
+confirmed existing options counts 0.
+
+| Row | Prior art | TRIZ | Analogy | Trimming | Heuristics | SCAMPER | Probes run | Options | Pruned |
+|---|---|---|---|---|---|---|---|---|---|
+| 2 Person and pages | 23 | 3 | 3 | 2 | 0 | 3 | 2 | 34 | 13 |
+| 3 Agent binding | 18 | 4 | 5 | 5 | 6 | 7 | 3 | 25 | 9 |
+| 4 Record and state | 23 | 3 | 4 | 3 | 3 | 4 | 3 | 40 | 10 |
+| 6 Process engine | 18 | 3 | 3 | 3 | 4 | 5 | 1 | 36 | 9 |
+| 7 Settings and guards | 20 | 3 | 7 | 2 | 3 | 8 | 3 (1 skipped: needs a person at a terminal) | 41 | 10 |
+| 8 Checks, trace, tests | 26 | 4 | 6 | 4 | 5 | 6 | 4 | 41 | 8 |
+| 9 Landing and flow | 22 | 3 | 5 | 4 | 3 | 6 | 6 | 36 | 8 |
+| 10 Learning | 26 | 4 | 5 | 3 | 5 | 6 | 3 | 44 | 8 |
+
+Rows 1 (hub) and 5 (installation) and the call listener are fixed blocks: one option each, decided by the person
+(skip rule of 4.3). Counts overlap where two finders found the same option.
+
+## 4.4 Morphological box
+
+The box: `box/box.png` (source `box/box.py`, `box/box.json`). 47 sub-problems, 170 alternatives, 9 excluded pairs,
+5 candidate lines. Alternatives no line uses: `box/unused.txt` (41); 5.3 looks at them again.
+
+**A Baseline: old SE on the hub.** Old SE's parts wired to the hub: local review server, harness plugin, shell hook
+scripts, checkpoint trailers, tag-based guidance, a terminal command for reserved acts, the integrator's verdict, the
+rewind benchmark. Seams: shell hooks per operating system; colleagues need the server. Leans on: what exists.
+Feasibility: shipped in parts; the move onto the hub is new.
+
+**B Files first.** Everything a person or colleague touches is a file: one self-contained page per item with a
+feedback server it names, a warm index with state derived on read, nested steps with typed parameters, scoped YAML
+settings, a typed command caught before the model for reserved acts, a tracked pre-push hook, serial landing on the
+merged result, branch claims, notes as local files with a scrub the person reads. Seams: a hand push with
+`--no-verify` passes the hook; branch claims need a shared remote. Leans on: A17, A18. Feasibility: the page round trip,
+the state derivation and the claims were probed.
+
+**C Hub-centred, live.** The hub holds the live picture: state published on change, settings in the hub's key-value
+store as a projection of the files, claims in the hub, a merge train with the person as the drum, a watcher daemon,
+SE's own language server, telemetry, hub notes with a digest at each checkpoint. Seams: a taker off the hub (a
+colleague by hand) still needs a branch claim; the hub must run while anyone works. Feasibility: hub claims and hub
+settings were probed; the merge train was not.
+
+**D SE drives the agent.** SE starts and drives the harness (ACP or SDK), cages it to SE's tools, keeps a shadow
+repository for undo, shows pages inside the harness, and takes the harness's own "ask" as the person's yes. Seams:
+ACP is a preview and harness-specific (Q13 at risk). Feasibility: in doubt.
+
+**E Borrowed tools.** Outside tools wherever one exists: CUE, Doorstop, beads, an event log in refs, jj's operation
+log, git-cliff, the Harbor benchmark, ccusage, gitleaks, a generator for the harness files. Seams: many outside
+formats; several need Python or Node. Leans on: A11. Feasibility: shipped parts; the one-language rule is bent.
+
+No scores here: 5.1 judges. The person's choices from the first row walk are kept for 5.1 (`box-walk.md`).

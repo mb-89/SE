@@ -1,0 +1,41 @@
+2a: O17 PDF form
+2a: O16 Word round trip
+2b: O3 Save in place (File System Access)
+2b: O34 File only
+2b: O21 Phone lane
+2d: O22 Git notes
+2d: O16 Word comments
+2e: O15 Agent platform page store
+3a: R3.22 Generated from SE's registry
+3a: R3.25 Install script registers
+3b: R3.10 HTTP hook to SE
+3c: R3.14 SE drives the SDK
+3c: R3.15 SE launches the harness
+3d: R3.16 MCP gateway
+4b: R4.17 Event file, union merge
+4e: R4.23 Version line, auto switch
+6a: R6.4 SIPOC activities (v4)
+6a: R6.30 Linear step list
+6c: R6.8 Lock file (DVC)
+6c: R6.10 Red-green, early cutoff
+6f: R6.25 Link resolver
+7a: A4 Hub KV only
+7a: A8 Settings as items
+7a: A7 Event-sourced
+7b: B3 Rebuilt from the transcript
+7c: C5 OS user
+7c: C6 Signed act
+7d: D2 OS sandbox
+7f: F1 Tag
+8a: 8.5 Typed records (TRLC)
+8e: 8.28 Git trailers
+8e: 8.22 OpenFastTrace
+9c: T7 Local ref
+9d: T8 Issues as a projection
+9f: R9 Process content
+9f: R5 Change files
+9f: R4 GoReleaser locally
+10a: N4 Session artifact
+10b: R8 Empty session, no report
+10e: A4 Model induction
+10f: B3 Made once by a strong model
