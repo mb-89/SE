@@ -45,25 +45,28 @@ One child session, about two hours; model use only for a handful of one-line pro
 Run on 2026-12-12 in a cloud box: Go 1.24 client (about 200 lines, plain JSON-RPC over stdio, no SDK),
 adapter `@agentclientprotocol/claude-agent-acp` 0.117.1 (Claude Agent SDK 0.3.341), Claude Code 2.1.346.
 
-**Claim: refuted for the cloud box, open for a local machine.** The box gives model access only to the harness the
-platform started. A process SE starts gets no credential: the adapter reports "Not logged in", offers no auth
-method, and every prompt ends in `Authentication required`. Plain `claude -p` in the same box fails the same way.
-Driving an agent from SE in the cloud therefore needs an API key (Anthropic Console or a cloud provider, billed per
-token, separate from any subscription). No key was used.
+**Claim: no answer within the budget; blocked by a platform bug, not by design.** A cloud box is meant to pass the
+session's own sign-in to programs it starts (nested `claude -p` is supported and worked until early December 2026).
+In project threads that pass-through is currently broken: the box sets `CLAUDE_CODE_PROVIDER_MANAGED_BY_HOST` but
+not `CLAUDE_SESSION_INGRESS_TOKEN_FILE`, so the adapter reports "Not logged in", offers no auth method, and every
+prompt ends in `Authentication required`; plain `claude -p` fails the same way. The bug is open
+([#114455](https://github.com/anthropics/claude-code/issues/114455), duplicate
+[#116561](https://github.com/anthropics/claude-code/issues/116561)); reports say plain cloud sessions outside project
+threads still authenticate nested runs. Until it is fixed, the ways around it are an API key or a `claude
+setup-token` token in an environment variable (both readable by every command in the box). No key was used.
 
 | # | Prediction | Verdict | Evidence |
 |---|---|---|---|
 | 1 | Session, prompt, streamed updates, permission answers | Survived in part | `initialize` (0.5 s), `session/new` (0.2 s), `session/prompt` and `session/update` notifications work from Go. No turn ran, so no permission request arrived; the answer path is written but untested. |
 | 2 | MCP servers from `session/new` load; project hooks fire | MCP survived, hooks no answer | The adapter started SE's stub MCP server and called `initialize` and `tools/list` during `session/new`. The adapter loads user, project and local settings (`settingSources` in its source), but no hook fired, because nothing runs before authentication (also true for plain `claude -p`). |
-| 3 | Authenticates with what the box provides | Refuted | See above. The adapter also has a `--hide-claude-auth` mode that refuses claude.ai Free, Pro, Max and Team logins, and Anthropic's terms ask products built on the Agent SDK to use API keys, not subscription logins. A local SE driving the person's own subscription is therefore on uncertain ground; an API key or an Enterprise plan is the safe path. |
+| 3 | Authenticates with what the box provides | No answer (bug) | See above; meant to work, broken in project threads. The adapter also has a `--hide-claude-auth` mode that refuses claude.ai Free, Pro, Max and Team logins, and Anthropic's terms ask products built on the Agent SDK to use API keys, not subscription logins. A local SE driving the person's own subscription is therefore on uncertain ground; an API key or an Enterprise plan is the safe path. |
 | 4 | Platform child sessions still work beside SE-driven agents | Survived by design, not tested end to end | The two paths share nothing: platform-started sessions reach SE over MCP and hooks as today, SE-driven agents are SE's own child processes. In the cloud box only the first path has model access. |
 | 5 | Adapter overhead under 20% per prompt | No answer | Without a turn only start-up can be timed: process start to the auth refusal took 0.87 s plain and 1.34 s through the adapter (3 runs each), so about 0.5 s once per agent process, not per prompt. |
 
-**Fit with the cloud workflow.** In a cloud box the platform starts every agent (the person's session and its child
-sessions), and those reach SE the other way, over MCP and hooks. That stays the cloud path; nothing in it changes.
-SE driving the agent over ACP is the path for a machine where SE can start the harness with a credential: a local
-machine, or a cloud box given an API key as an environment secret. SE must keep both: drive where it can start the
-agent, be reached where the platform starts it.
+**Fit with the cloud workflow.** In a cloud box the platform starts the person's session and its child sessions, and
+those reach SE over MCP and hooks; that path stays. Once nested sign-in works again, SE can also start and drive its
+own agents inside the same box on the session's sign-in, beside the platform's child sessions. SE must keep both
+paths: drive where it starts the agent, be reached where the platform starts it.
 
 **Side finding.** The adapter announces `mcpCapabilities.acp`: the client can serve MCP tools over the ACP connection
 itself, so a driving SE would not need a separate MCP server process for the agents it starts.
