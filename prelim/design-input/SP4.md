@@ -25,7 +25,7 @@ requests that cost nothing when nothing changed, and hold a real design input an
 2. Order: blocked-by links (issue dependencies) can be set and read through REST; where they cannot, a task list
    in the body or a label scheme works, and the spike names which.
 3. Body size: a design input of the shape in `prelim/README.md` plus its output report fits the 65,536-character
-   body limit with room; the spike measures the largest design input written so far and the cockpit's largest page.
+   body limit with room; the spike measures the largest design input written so far and the largest review page of the earlier local flow.
 4. Write once: a worker reads, works, re-reads with `If-None-Match`, and writes only if the issue is unchanged;
    a change made in between is detected and merged first.
 5. Cost: one dispatcher poll of 50 packages with nothing changed costs 0 points; with one change, 2 requests.

@@ -88,7 +88,7 @@ packages:
   title: The message types and their contract kit
   element: Hub
   kind: enabler
-  serves: [Q11.c, Q11.d, Q17, DEC27]
+  serves: [Q11.c, Q11.d, Q17, DEC27, DEC28]
   in: [SP1]
   out: the 15 message types as Go types with a version each; one CUE schema per type; a contract kit that any element's suite runs to check what it sends and expects
   where: [se/internal/msg/]

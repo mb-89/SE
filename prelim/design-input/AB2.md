@@ -51,7 +51,7 @@ DEC-3c, DEC-3e, DEC-10a, DEC19 (tripwire and fallback), DEC23, DEC28, C1.a and C
 
 The dispatcher sees package WQ2 ready and sends a start. The ACP adapter launches the harness in the package's
 worktree, sets mode default, sends the brief, and the worker begins. When the worker runs `rm -rf build`, the
-permission request becomes an action; the guard allows once. The worker's token use lands in the log.
+permission request becomes an action; the guard allows once. The worker's token use is written to the log.
 
 ## Example
 
