@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="560" font-family="Helvetica, Arial, sans-serif" font-size="15">
+<rect width="1100" height="560" fill="#fff"/>
+<text x="275" y="34" text-anchor="middle" font-size="19" font-weight="bold">Together: one Agent runtime   Q 0.37</text>
+<text x="825" y="34" text-anchor="middle" font-size="19" font-weight="bold">Split: Agent binding | Process   Q 0.19</text>
+<!-- left -->
+<rect x="40" y="55" width="470" height="330" rx="14" fill="#eef4fb" stroke="#4a78b0" stroke-width="2"/>
+<text x="60" y="80" fill="#4a78b0" font-weight="bold">Agent runtime</text>
+<g stroke="#2a8a3a" stroke-width="7" fill="none"><line x1="150" y1="150" x2="390" y2="150"/></g>
+<g stroke="#2a8a3a" stroke-width="5" fill="none"><line x1="150" y1="150" x2="150" y2="310"/></g>
+<g stroke="#2a8a3a" stroke-width="2" fill="none"><line x1="390" y1="150" x2="390" y2="310"/><line x1="150" y1="150" x2="390" y2="310"/></g>
+<g fill="#fff" stroke="#333" stroke-width="1.5">
+<rect x="80" y="125" width="140" height="50" rx="8"/><rect x="320" y="125" width="140" height="50" rx="8"/>
+<rect x="80" y="285" width="140" height="50" rx="8"/><rect x="320" y="285" width="140" height="50" rx="8"/></g>
+<g text-anchor="middle"><text x="150" y="155">Bind the agent</text><text x="390" y="155">Guard actions</text>
+<text x="150" y="315">Resolve step</text><text x="390" y="315">Keep settings</text></g>
+<g fill="#2a8a3a" font-size="13"><text x="270" y="140" text-anchor="middle">action / verdict (1.33)</text>
+<text x="158" y="235">step (1.0)</text><text x="398" y="235">settings (0.33)</text><text x="238" y="262">session (0.33)</text></g>
+<text x="275" y="415" text-anchor="middle">Every busy line stays inside one box.</text>
+<!-- right -->
+<rect x="590" y="55" width="170" height="330" rx="14" fill="#fbeeee" stroke="#b04a4a" stroke-width="2"/>
+<text x="605" y="80" fill="#b04a4a" font-weight="bold">Agent binding</text>
+<rect x="800" y="55" width="270" height="330" rx="14" fill="#eef4fb" stroke="#4a78b0" stroke-width="2"/>
+<text x="815" y="80" fill="#4a78b0" font-weight="bold">Process</text>
+<g stroke="#c0392b" stroke-width="7" fill="none"><line x1="675" y1="150" x2="935" y2="150"/></g>
+<g stroke="#c0392b" stroke-width="5" fill="none"><line x1="675" y1="150" x2="880" y2="310"/></g>
+<g stroke="#c0392b" stroke-width="2" fill="none"><line x1="675" y1="150" x2="1000" y2="310"/></g>
+<g stroke="#2a8a3a" stroke-width="2" fill="none"><line x1="980" y1="175" x2="1000" y2="290"/></g>
+<g fill="#fff" stroke="#333" stroke-width="1.5">
+<rect x="605" y="125" width="140" height="50" rx="8"/><rect x="865" y="125" width="140" height="50" rx="8"/>
+<rect x="815" y="285" width="120" height="50" rx="8"/><rect x="945" y="285" width="115" height="50" rx="8"/></g>
+<g text-anchor="middle"><text x="675" y="155">Bind the agent</text><text x="935" y="155">Guard actions</text>
+<text x="875" y="315">Resolve step</text><text x="1002" y="315">Keep settings</text></g>
+<g fill="#c0392b" font-size="13"><text x="800" y="140" text-anchor="middle">action / verdict</text></g>
+<text x="825" y="415" text-anchor="middle">The two busiest lines now cross the edge (red);</text>
+<text x="825" y="435" text-anchor="middle">inside Process only one thin line is left (green).</text>
+<!-- bottom -->
+<line x1="40" y1="465" x2="1060" y2="465" stroke="#999"/>
+<text x="40" y="492">Q counts how much of the talk stays inside a box. It measures cohesion, not replaceability.</text>
+<text x="40" y="518">What the split buys: the two sides meet only through four narrow, typed messages (action, verdict, step, session),</text>
+<text x="40" y="544">so either side can be swapped: another agent, another process, or a person working by hand.</text>
+</svg>
