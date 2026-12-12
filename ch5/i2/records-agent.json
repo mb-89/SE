@@ -219,7 +219,8 @@
   "p": 2,
   "i": 3,
   "tripwire": "A test the ripple skipped fails later on the merged result.",
-  "fallback": "Affected packages (runner-up of 8f)."
+  "fallback": "Affected packages (runner-up of 8f).",
+  "confirmed": true
  },
  "8g": {
   "consequences": "Each module's contract tests stop the ripple where the contract holds; contracts must be kept current.",

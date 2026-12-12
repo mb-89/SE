@@ -1053,7 +1053,8 @@
   "p": 2,
   "i": 3,
   "tripwire": "A test the ripple skipped fails later on the merged result.",
-  "fallback": "Affected packages (runner-up of 8f)."
+  "fallback": "Affected packages (runner-up of 8f).",
+  "confirmed": true
  },
  {
   "id": "DEC-8g",
