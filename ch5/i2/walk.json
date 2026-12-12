@@ -133,6 +133,10 @@
  },
  "3d": {
   "pick": "MCP beside native tools",
-  "note": "SE's tools via MCP, chosen for discovery: the agent finds them in its tool list on both paths. No gateway: the ACP stream and the pre-tool hook see every call. No cage: SE warns and does not interrupt, except for the block list."
+  "note": "SE's tools via MCP, chosen for discovery: the agent finds them in its tool list on both paths. No gateway: the ACP stream and the pre-tool hook see every call. No cage: SE warns and does not interrupt, except for the block list. The doors stay: a block list of shell commands (Git, for example), enforced through the ACP permission requests and the pre-tool hook."
+ },
+ "3e": {
+  "pick": "ACP session stream (new, from 3c)",
+  "note": "Every agent is started by SE, so the ACP stream (tool calls, usage) is the one source; no proxy, no OTel receiver, no transcript reader. The log module may write OTel's format if a tool needs it. Found in the walk: a combination of 3c with 3e, recorded for 5.3."
  }
 }
