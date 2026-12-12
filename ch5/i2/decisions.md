@@ -3,7 +3,7 @@
 Engine = best weighted marks against what exists today (old SE's option); a tie keeps what exists.
 Decision = the person's call in the walk; open = still to discuss. Facet marks with reasons: `facets/`.
 
-Decided 45 of 47; open 2.
+Decided 46 of 47; open 1.
 
 ## Agent runtime (D2, C3, C4, C7, C13)
 
@@ -66,7 +66,7 @@ Decided 45 of 47; open 2.
 | 9a Landing | L3 Merge train (12) | L2 Serial on the merged result (9) | L3 Merge train: Accepted. |
 | 9b Bless bound to | L9 Output content hash (6) | L11 Exact tree, fast-forward (0) | L9 Output content hash: Accepted. |
 | 9c Claim | T1 Branch push (0) | T5 Ready list (beads) (-2) | T1 Branch push: Accepted. |
-| 9d Dispatch | Separate dispatcher (1) | T8 Issues as a projection (1) | **open** |
+| 9d Dispatch | Separate dispatcher (1) | T8 Issues as a projection (1) | Separate dispatcher: A deterministic SE component, no agent. GitHub issues are the plan: one issue per package, blocked-by links, the assignee for whose turn it is; the dispatcher reads its queue from them with conditional requests (ETag) and starts an agent per ready package up to the cap. Designs stay in the repository, linked from the issue. Git and GitHub are required; no offline work, no other host (IF6, F4.f and DEC14 reworded). |
 | 9e Buffer | S2 Person as the drum (6) | S1 WIP cap (3) | S2 Person as the drum: Accepted. |
 
 ## Small tools on the bus (D4, D6, C5)

@@ -178,5 +178,9 @@
  "8b": {
   "pick": "8.7 Own language server",
   "note": "Accepted: the same checks as the gate, for Markdown front matter and CUE alike; other editors need configuration only."
+ },
+ "9d": {
+  "pick": "Separate dispatcher",
+  "note": "A deterministic SE component, no agent. GitHub issues are the plan: one issue per package, blocked-by links, the assignee for whose turn it is; the dispatcher reads its queue from them with conditional requests (ETag) and starts an agent per ready package up to the cap. Designs stay in the repository, linked from the issue. Git and GitHub are required; no offline work, no other host (IF6, F4.f and DEC14 reworded)."
  }
 }
