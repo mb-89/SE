@@ -67,6 +67,10 @@ default 1; registered by Work queue; what it does: the most workers the dispatch
 
 G1: table over the four kinds with fakes for the elements. G2: an unknown kind returns the marked fallback.
 
+## Builds on
+
+- **quack5 src/failure, spec/failures, spec/vocabulary.** Every failure a node with level and remedies; the vocabulary as the terms source.
+
 ## Sources
 
 F8.g, Q5, DEC-6f, the `explain` registry entry.

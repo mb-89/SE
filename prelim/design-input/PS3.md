@@ -79,6 +79,11 @@ refused: git push --force origin dev
 G1 to G3, G5: today's guard tests ported to `action` messages on the fake hub. G4: a bare remote, a commit with an
 error finding, `git push` by hand runs the hook and is refused.
 
+## Builds on
+
+- **quack5 src/modules/hooks (guard, cage, stop, write, command), spec/design_output/stop.md, private.md.** Guards at the write door and the command door, the stop tooth, the cage over native tools, the baseline guards hold.
+- **se1 internal/checks (guard.go).** The verdict shape and error levels.
+
 ## Sources
 
 F51, F64, Q3, Q9, Q10, DEC-7e, DEC-7f, C13, `se/internal/checks/guard.go`, `blocklist.go`,

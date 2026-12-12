@@ -75,6 +75,7 @@ SP1 > MSG1 > HUB1 > IT1 > ST1 > PS3 > PG4 > WQ5 > WQ6 (20.5 days)
 - **Out:** a throwaway program and a note - start-up time, round trip of a request on the reference machine, one account per workspace, token inherited by a child process, behaviour when a second `se` starts
 - **Where:** `ch5/i2/spikes/nats/`
 - **Test:** the note answers each question with a measured number or a held/failed verdict
+- **Builds on:** quack5 src/index (bus.go), spec/design_output/model.md "the inner protocol" (open point) ([reuse](reuse.md))
 - **Days:** 1; review: agent; confidence: high
 
 ### SP2 CUE for the process model and the templates
@@ -84,6 +85,7 @@ SP1 > MSG1 > HUB1 > IT1 > ST1 > PS3 > PG4 > WQ5 > WQ6 (20.5 days)
 - **Out:** a note - one step with parameters used twice, one template derived from another, a YAML item checked through the Go API, the error text on a bad item, the JSON Schema exported for MCP, load time of a 200-step model
 - **Where:** `ch5/i2/spikes/cue/`
 - **Test:** each question held or failed; the error text names file, field and expectation (Q5) or the gap is listed
+- **Builds on:** quack5 spec/design_output/schema.md, spec/schemas/*.schema.yaml, src/projection (open point) ([reuse](reuse.md))
 - **Days:** 1.5; review: agent; confidence: high
 
 ### TL1 Side tools callable as se tool
@@ -93,6 +95,7 @@ SP1 > MSG1 > HUB1 > IT1 > ST1 > PS3 > PG4 > WQ5 > WQ6 (20.5 days)
 - **Out:** `se tool <name>` builds a tool from its source on first call, runs it without an SE session, and says where it does not run
 - **Where:** `se/internal/tools/`, `tools/`
 - **Test:** a tool runs from a folder outside any project; a second call does not rebuild; on an undeclared system it names the systems and why
+- **Builds on:** new work ([reuse](reuse.md))
 - **Days:** 1.5; review: agent; confidence: high
 
 ### MSG1 The message types and their contract kit
@@ -102,6 +105,7 @@ SP1 > MSG1 > HUB1 > IT1 > ST1 > PS3 > PG4 > WQ5 > WQ6 (20.5 days)
 - **Out:** the 15 message types as Go types with a version each; one CUE schema per type; a contract kit that any element's suite runs to check what it sends and expects
 - **Where:** `se/internal/msg/`
 - **Test:** every type round-trips; a message of an unknown version is refused with cause and remedy; the kit fails an element that sends a field its type does not have
+- **Builds on:** quack5 src/q (codec, stamp, typed messages, layers), src/doors/fake, qtest ([reuse](reuse.md))
 - **Days:** 2; review: person; confidence: high
 
 ### SP5 Save in place from a self-contained page
@@ -111,6 +115,7 @@ SP1 > MSG1 > HUB1 > IT1 > ST1 > PS3 > PG4 > WQ5 > WQ6 (20.5 days)
 - **Out:** a note - File System Access save in place in Chrome and Edge, the download fallback elsewhere, a page that asks the local server first and falls back to its own data, size of a page with its data
 - **Where:** `ch5/i2/spikes/pages/`
 - **Test:** each browser case held or failed, recorded with the browser version
+- **Builds on:** new work ([reuse](reuse.md))
 - **Days:** 0.5; review: agent; confidence: high
 
 ### TL2 Call listener as a side tool
@@ -120,6 +125,7 @@ SP1 > MSG1 > HUB1 > IT1 > ST1 > PS3 > PG4 > WQ5 > WQ6 (20.5 days)
 - **Out:** the existing Go call listener moved into tools/call-listener, declared Windows only, callable as `se tool call-listener`
 - **Where:** `tools/call-listener/`
 - **Test:** its unit tests pass on Linux; on Windows it offers the call microphone and restores every device on stop; on Linux it says it runs on Windows only
+- **Builds on:** new work ([reuse](reuse.md))
 - **Days:** 1; review: person; confidence: high
 
 ### SP4 GitHub issues as the plan
@@ -129,6 +135,7 @@ SP1 > MSG1 > HUB1 > IT1 > ST1 > PS3 > PG4 > WQ5 > WQ6 (20.5 days)
 - **Out:** a note - conditional requests (ETag, 304 not counted), blocked-by links through the REST API, the issue body limit against a real design input, write-once with a re-read, cost per dispatcher poll
 - **Where:** `ch5/i2/spikes/github-issues/`
 - **Test:** each question answered with a measured call count or a held/failed verdict, on a sandbox repository
+- **Builds on:** seold work-queue, delegation (se issues), snap; quack5 spec/design_input/the-cloud-runs-itself.md, src/ticket, src/pull (open point) ([reuse](reuse.md))
 - **Days:** 1; review: agent; confidence: high
 
 ### SP3 jj beside Git for undo only
@@ -138,6 +145,7 @@ SP1 > MSG1 > HUB1 > IT1 > ST1 > PS3 > PG4 > WQ5 > WQ6 (20.5 days)
 - **Out:** a note - colocated jj in an existing Git repository, `jj op undo` of a commit, a merge and a checkout, what Git and SE's pre-push hook see afterwards, Windows and Linux install size
 - **Where:** `ch5/i2/spikes/jj/`
 - **Test:** each case held or failed; no case pushes
+- **Builds on:** quack5 src/modules/edits (undo, atomic manifest) ([reuse](reuse.md))
 - **Days:** 0.5; review: agent; confidence: high
 
 ### HUB1 The hub in the se daemon
@@ -147,6 +155,7 @@ SP1 > MSG1 > HUB1 > IT1 > ST1 > PS3 > PG4 > WQ5 > WQ6 (20.5 days)
 - **Out:** `se` starts or joins the machine's hub; one account per workspace; a random workspace token that child processes inherit; subjects per message type; a fake hub in memory for tests
 - **Where:** `se/internal/hub/`
 - **Test:** two programs of one workspace exchange a request and an answer; a program without the token is refused; a second `se` joins the running hub; the fake passes the same contract suite
+- **Builds on:** quack5 src/index (bus, leases, beat), src/watcher (open point) ([reuse](reuse.md))
 - **Days:** 2.5; review: person; confidence: high
 
 ### RG1 The tool registry - one source for the command line and MCP
@@ -156,6 +165,7 @@ SP1 > MSG1 > HUB1 > IT1 > ST1 > PS3 > PG4 > WQ5 > WQ6 (20.5 days)
 - **Out:** every tool registered once with its purpose and the manual steps it replaces; the CLI commands and the MCP tools generated from it; input corrected without doubt and reported; progress reported for long operations
 - **Where:** `se/internal/registry/`, `se/internal/cli/`
 - **Test:** each of the 21 existing tools is in the registry and reachable as a command and as an MCP tool; a near-miss input is corrected and reported; an operation over a second reports progress
+- **Builds on:** quack5 src/modules/mcp (one tool per registry action), src/failure (every refusal has a remedy); se1 internal/app/registry (22 TOML manifests) ([reuse](reuse.md))
 - **Days:** 2.5; review: person; confidence: medium
 
 ### VC1 The version control port
@@ -165,6 +175,7 @@ SP1 > MSG1 > HUB1 > IT1 > ST1 > PS3 > PG4 > WQ5 > WQ6 (20.5 days)
 - **Out:** the existing git module narrowed to a lean port (commit with trailers, branch, merge, push with lease, read a file at a ref, changed files); push with lease added; every other element stops calling git
 - **Where:** `se/internal/io/git/`, `se/internal/vc/`
 - **Test:** the contract suite passes on the real and the fake adapter; a push with a stale lease is refused; a search of the code finds no git call outside the port
+- **Builds on:** quack5 src/modules/git (door plus FakeRepo), spec/design_output/doors.md "the git door carries writes"; se1 internal/io (git port, 28 methods) ([reuse](reuse.md))
 - **Days:** 2; review: agent; confidence: high
 
 ### VC2 Checkpoints on the work branch
@@ -174,6 +185,7 @@ SP1 > MSG1 > HUB1 > IT1 > ST1 > PS3 > PG4 > WQ5 > WQ6 (20.5 days)
 - **Out:** a checkpoint is a commit on the work branch with a handover trailer and the input hashes of the step; resume reads the last one
 - **Where:** `se/internal/vc/checkpoint.go`
 - **Test:** a checkpoint with other changes in the tree commits only its own paths (pilot finding); resume after a crash reports the last checkpoint and what follows it
+- **Builds on:** se1 internal/state (checkpoint refuses changes outside the step's paths); quack5 src/branches (branch take, done, review) ([reuse](reuse.md))
 - **Days:** 1.5; review: agent; confidence: high
 
 ### AB1 The harness plugin and the hook client
@@ -183,6 +195,7 @@ SP1 > MSG1 > HUB1 > IT1 > ST1 > PS3 > PG4 > WQ5 > WQ6 (20.5 days)
 - **Out:** the harness plugin generated from SE's registry (hooks, MCP entry beside the native tools, agent file); the thin hook client that turns each hook event into a hub message and the verdict into the hook's answer
 - **Where:** `se/internal/agent/plugin/`, `se/cmd/se-hook/`
 - **Test:** a recorded session's events pass through the client to the hub and back; the generated plugin installs in Claude Code with the MCP entry; the hook client adds under 50 ms per call
+- **Builds on:** quack5 src/modules/hooks (hooks, githooks, copilot.go, brief), .claude and .githooks folders; seold hook ([reuse](reuse.md))
 - **Days:** 3; review: person; confidence: medium
 
 ### LOG1 Log
@@ -192,6 +205,7 @@ SP1 > MSG1 > HUB1 > IT1 > ST1 > PS3 > PG4 > WQ5 > WQ6 (20.5 days)
 - **Out:** every element writes log messages on the hub; the log module writes one plain-text file per session outside the repository, timestamped on the agent's transcript clock; read a session's log
 - **Where:** `se/internal/log/`
 - **Test:** a session's operations arrive in order with timestamps; nothing is written inside the repository; reading a session gives its lines; a crash loses at most the last line
+- **Builds on:** quack5 src/modules/log, spec/design_output/log.md, src/tui (log viewer); se1 internal/learn/oplog.go ([reuse](reuse.md))
 - **Days:** 1.5; review: agent; confidence: high
 
 ### IT1 Items and the warm index
@@ -201,6 +215,7 @@ SP1 > MSG1 > HUB1 > IT1 > ST1 > PS3 > PG4 > WQ5 > WQ6 (20.5 days)
 - **Out:** an in-memory index of the project's items (Markdown with YAML front matter) built at start and kept by a file watcher; read and write an item; an item message on each change
 - **Where:** `se/internal/items/`
 - **Test:** 2,000 items index within the Q2 budget; an outside edit reaches the index and the hub within a second; a write by an element that is not the owner is refused
+- **Builds on:** quack5 src/index, src/note, src/front, src/yaml, src/owns, src/pointer ([reuse](reuse.md))
 - **Days:** 3; review: person; confidence: medium
 
 ### AB2 The start port and its ACP adapter
@@ -210,6 +225,7 @@ SP1 > MSG1 > HUB1 > IT1 > ST1 > PS3 > PG4 > WQ5 > WQ6 (20.5 days)
 - **Out:** the start port: "start a session for package X" with a brief; the ACP adapter starts the session, sets mode default, streams usage and notes into the log; a fake adapter for tests
 - **Where:** `se/internal/agent/start/`, `se/internal/agent/acp/`
 - **Test:** a start message gives a running ACP session in default mode; its usage reaches the log; a fake adapter passes the same contract suite; a refused start falls to the next adapter
+- **Builds on:** quack5 src/modules/hooks/spawn.go, start.go ([reuse](reuse.md))
 - **Days:** 3; review: person; confidence: high
 
 ### BM1 Benchmark replay
@@ -219,6 +235,7 @@ SP1 > MSG1 > HUB1 > IT1 > ST1 > PS3 > PG4 > WQ5 > WQ6 (20.5 days)
 - **Out:** replay of recorded sessions through SE's hooks and checks to measure SE's overhead without model cost; runs with and without SE only on a person's yes
 - **Where:** `tools/benchmark/`
 - **Test:** a recorded session replays with the same verdicts; the overhead per hook call is reported against Q2
+- **Builds on:** mb-89/SE bench-results, bench/scb-pilot, bench/icae-pilot ([reuse](reuse.md))
 - **Days:** 2; review: person; confidence: low
 
 ### ST1 Settings
@@ -228,6 +245,7 @@ SP1 > MSG1 > HUB1 > IT1 > ST1 > PS3 > PG4 > WQ5 > WQ6 (20.5 days)
 - **Out:** elements register their parameters (type, default, help, reserved or not); settings are Markdown items with a write list; resolve with the source of each value; chat overrides that survive compaction; every change logged
 - **Where:** `se/internal/settings/`
 - **Test:** a registered parameter resolves with its source; an agent's change of a reserved setting is refused (F64); a chat override holds after a compaction; se.toml is migrated once and then gone
+- **Builds on:** quack5 src/q (layers.go, q.Cfg), src/modules/config, src/modules/settings, spec/design_output/config.md; se1 internal/state (se.toml chat/project/default) ([reuse](reuse.md))
 - **Days:** 2.5; review: person; confidence: high
 
 ### PS2 Templates with inheritance
@@ -237,6 +255,7 @@ SP1 > MSG1 > HUB1 > IT1 > ST1 > PS3 > PG4 > WQ5 > WQ6 (20.5 days)
 - **Out:** templates in CUE that derive from others and nest; items checked against their template; template versions frozen when work on an item starts
 - **Where:** `se/process/templates/`, `se/internal/templates/`
 - **Test:** a derived template states only its differences; a bad item gets a finding with file, field and expectation; a frozen item keeps its template version after the template changes
+- **Builds on:** seold template (field checks, reasons, command line) ([reuse](reuse.md))
 - **Days:** 3; review: person; confidence: medium
 
 ### PS1 The process model in CUE
@@ -246,6 +265,7 @@ SP1 > MSG1 > HUB1 > IT1 > ST1 > PS3 > PG4 > WQ5 > WQ6 (20.5 days)
 - **Out:** every chapter's steps as CUE with parameters per use, tagged guidance per step, pinned per use; model.toml ported
 - **Where:** `se/process/`, `se/internal/process/`
 - **Test:** every step of chapters 1 to 8 resolves; a use that sets an undeclared parameter is refused; a changed step makes each use out of date
+- **Builds on:** quack5 src/proc, spec/processes, src/modules/guidance ([reuse](reuse.md))
 - **Days:** 4; review: person; confidence: medium
 
 ### PS3 Guards and verdicts
@@ -255,6 +275,7 @@ SP1 > MSG1 > HUB1 > IT1 > ST1 > PS3 > PG4 > WQ5 > WQ6 (20.5 days)
 - **Out:** the block list as process content; a verdict for any actor's action; a one-action override by a person only; the tracked pre-push hook that asks for the checks' verdict
 - **Where:** `se/process/guards/`, `se/internal/guard/`
 - **Test:** a blocked action is refused with cause, expectation and remedy; a person's override lets exactly one action through and is logged; an agent's override is refused; a push with an error finding is refused by the hook, also by hand
+- **Builds on:** quack5 src/modules/hooks (guard, cage, stop, write, command), spec/design_output/stop.md, private.md; se1 internal/checks (guard.go) ([reuse](reuse.md))
 - **Days:** 2.5; review: person; confidence: medium
 
 ### CK1 Findings and the push rule
@@ -264,6 +285,7 @@ SP1 > MSG1 > HUB1 > IT1 > ST1 > PS3 > PG4 > WQ5 > WQ6 (20.5 days)
 - **Out:** one finding shape everywhere (severity, cause, expectation, remedy, link); the push verdict - no error or critical for dev, no warning either for release; monitors run in the daemon against the warm index
 - **Where:** `se/internal/checks/`
 - **Test:** each existing check emits the new shape; dev refuses on an error and passes on a warning; release refuses on a warning; a finding reaches the agent within a minute
+- **Builds on:** quack5 src/modules/check (one checker every front asks); se1 internal/checks (17 rules, findings.json) ([reuse](reuse.md))
 - **Days:** 2.5; review: person; confidence: high
 
 ### IN1 Installation with the answers file
@@ -273,6 +295,7 @@ SP1 > MSG1 > HUB1 > IT1 > ST1 > PS3 > PG4 > WQ5 > WQ6 (20.5 days)
 - **Out:** RUNME and `se` version; a project names the SE version it needs; an update replays template changes from the answers file on the person's yes
 - **Where:** `RUNME`, `se/internal/install/`, `se/internal/runme/`
 - **Test:** install on a clean Ubuntu and Windows 11 (through F1.d); an update with a changed template replays the answers; RUNME setup replaces an installed SE of the same version
+- **Builds on:** quack5 RUNME.sh, RUNME.ps1, install.sh, src/modules/migration; seold start (pins, upgrade); se1 internal/install, internal/runme ([reuse](reuse.md))
 - **Days:** 3; review: person; confidence: medium
 
 ### WQ1 Step states and what next
@@ -282,6 +305,7 @@ SP1 > MSG1 > HUB1 > IT1 > ST1 > PS3 > PG4 > WQ5 > WQ6 (20.5 days)
 - **Out:** step states derived from input hashes at checkpoints; what next for the caller's role; new input makes steps out of date (pilot finding)
 - **Where:** `se/internal/work/state/`
 - **Test:** the states of F7.b on a sample project; a new task in a done project makes steps out of date; the answer changes no state
+- **Builds on:** quack5 src/modules/queue, work, waits, holds; seold queue ([reuse](reuse.md))
 - **Days:** 3; review: person; confidence: medium
 
 ### CK2 Trace derived from what exists
@@ -291,6 +315,7 @@ SP1 > MSG1 > HUB1 > IT1 > ST1 > PS3 > PG4 > WQ5 > WQ6 (20.5 days)
 - **Out:** tools/trace.py ported into the checks; trace marks derived from the items on read; clipped branches for backlogged items; ids written inline are read too
 - **Where:** `se/internal/checks/trace/`
 - **Test:** the repository's trace gives the same marks as tools/trace.py; an inline id is found; a link into a clipped branch is a missing-reference error
+- **Builds on:** quack5 src/projection, spec/wiring.yaml ([reuse](reuse.md))
 - **Days:** 2.5; review: agent; confidence: medium
 
 ### AB4 Verdicts at the agent's doors and the restated state
@@ -300,6 +325,7 @@ SP1 > MSG1 > HUB1 > IT1 > ST1 > PS3 > PG4 > WQ5 > WQ6 (20.5 days)
 - **Out:** the pre-tool hook and the ACP permission request both ask the hub for a verdict; after a compaction the session gets its state again
 - **Where:** `se/internal/agent/doors/`
 - **Test:** a blocked tool call is refused at the hook and at the permission request; after a compaction the next turn starts with the state
+- **Builds on:** quack5 src/modules/hooks (guard, posts, answers) ([reuse](reuse.md))
 - **Days:** 2; review: person; confidence: medium
 
 ### IT2 Named values
@@ -309,6 +335,7 @@ SP1 > MSG1 > HUB1 > IT1 > ST1 > PS3 > PG4 > WQ5 > WQ6 (20.5 days)
 - **Out:** any item may name a value (number, text or date, with unit); uses link to the name and show the current value; a derivation computes from named values without conditions; guesses are marked wherever they are used
 - **Where:** `se/internal/items/values/`
 - **Test:** a changed value shows in every use and makes each using item out of date; a link to a missing name is a missing-reference error; a derivation with a condition is refused
+- **Builds on:** new work ([reuse](reuse.md))
 - **Days:** 2.5; review: person; confidence: low
 
 ### EX1 Explain
@@ -318,6 +345,7 @@ SP1 > MSG1 > HUB1 > IT1 > ST1 > PS3 > PG4 > WQ5 > WQ6 (20.5 days)
 - **Out:** an explain answer for every kind of thing (what, why, terms); every resolved value carries its source; a kind without its own falls back to asking the agent
 - **Where:** `se/internal/explain/`
 - **Test:** explain of a setting names its source; explain of a step names its guidance and why; an unknown kind falls back
+- **Builds on:** quack5 src/failure, spec/failures, spec/vocabulary ([reuse](reuse.md))
 - **Days:** 1.5; review: agent; confidence: medium
 
 ### PG1 The base page
@@ -327,6 +355,7 @@ SP1 > MSG1 > HUB1 > IT1 > ST1 > PS3 > PG4 > WQ5 > WQ6 (20.5 days)
 - **Out:** one base page template; every page is one self-contained file that asks the server first and falls back to its own data; save in place or download
 - **Where:** `se/internal/pages/`, `se/process/pages/`
 - **Test:** a page opens offline with its data; with SE running it shows live data; an answer is saved in place in Chrome and downloaded elsewhere
+- **Builds on:** quack5 src/tui (window, panes, work), spec/design_output/editor.md, tree-view.md ([reuse](reuse.md))
 - **Days:** 2.5; review: person; confidence: medium
 
 ### PS4 Foreign projects
@@ -336,6 +365,7 @@ SP1 > MSG1 > HUB1 > IT1 > ST1 > PS3 > PG4 > WQ5 > WQ6 (20.5 days)
 - **Out:** without SE's marker file, SE reads only the house rules (agent files, contribution guides, code and history), follows them over its own guidance, and its guards only advise
 - **Where:** `se/internal/process/foreign/`
 - **Test:** in a sample foreign project a breach gives advice and no refusal; the reads stay within IF9; a removed marker file turns the project foreign
+- **Builds on:** quack5 src/vehicle, spec/design_output/vehicle.md ([reuse](reuse.md))
 - **Days:** 1.5; review: agent; confidence: medium
 
 ### WQ2 The plan in GitHub issues
@@ -345,6 +375,7 @@ SP1 > MSG1 > HUB1 > IT1 > ST1 > PS3 > PG4 > WQ5 > WQ6 (20.5 days)
 - **Out:** one issue per package with its card, design input and output in the body; blocked-by links; read once, write once with a re-read; a local plan file for tests
 - **Where:** `se/internal/work/plan/`
 - **Test:** a plan of ten packages round-trips through issues; a changed issue is merged before a write; a poll with nothing changed costs no rate limit
+- **Builds on:** seold delegation, issues, snap (open point) ([reuse](reuse.md))
 - **Days:** 3; review: person; confidence: medium
 
 ### CK3 Test selection on the Go test cache
@@ -354,6 +385,7 @@ SP1 > MSG1 > HUB1 > IT1 > ST1 > PS3 > PG4 > WQ5 > WQ6 (20.5 days)
 - **Out:** the test tool selects affected tests from Go's test cache, and treats users of a part as unaffected while its contract tests keep their results
 - **Where:** `se/internal/testsel/`
 - **Test:** after a one-file change only the affected packages run; a changed contract result runs the users; a flaky test is an error finding
+- **Builds on:** se1 internal/testsel; quack5 src/imports ([reuse](reuse.md))
 - **Days:** 3; review: agent; confidence: medium
 
 ### PG2 Forms from templates
@@ -363,6 +395,7 @@ SP1 > MSG1 > HUB1 > IT1 > ST1 > PS3 > PG4 > WQ5 > WQ6 (20.5 days)
 - **Out:** a form built from any template, one widget per field type; a returned form read back and checked against the template
 - **Where:** `se/internal/pages/forms/`
 - **Test:** every field type of the templates renders and reads back; a returned form with a bad answer gets a finding
+- **Builds on:** seold template, render ([reuse](reuse.md))
 - **Days:** 3; review: person; confidence: medium
 
 ### PG4 Reserved acts on a page
@@ -372,6 +405,7 @@ SP1 > MSG1 > HUB1 > IT1 > ST1 > PS3 > PG4 > WQ5 > WQ6 (20.5 days)
 - **Out:** bless, override, backlog, setting change and gate verdict are confirmed on a page by a person
 - **Where:** `se/internal/pages/acts/`
 - **Test:** an act confirmed on the page is done and logged; the same act from an agent is refused and tells the person
+- **Builds on:** new work ([reuse](reuse.md))
 - **Days:** 2; review: person; confidence: low
 
 ### WQ4 Workers push their own package to dev
@@ -381,6 +415,7 @@ SP1 > MSG1 > HUB1 > IT1 > ST1 > PS3 > PG4 > WQ5 > WQ6 (20.5 days)
 - **Out:** a worker claims a package by pushing its branch; its se program merges dev, runs the checks on the merged result and pushes with a lease, or merges and retests
 - **Where:** `se/internal/work/push/`
 - **Test:** two workers push in turn without a lost change; a moved dev branch makes the second merge and retest; no CI is used
+- **Builds on:** seold delivery (merge main, field report check, acceptance, push); quack5 .claude/skills/work, src/branches ([reuse](reuse.md))
 - **Days:** 2.5; review: person; confidence: medium
 
 ### WQ3 The dispatcher
@@ -390,6 +425,7 @@ SP1 > MSG1 > HUB1 > IT1 > ST1 > PS3 > PG4 > WQ5 > WQ6 (20.5 days)
 - **Out:** a deterministic dispatcher that sends "start a session for package X" for each ready package up to the cap, with the person as the drum
 - **Where:** `se/internal/work/dispatch/`
 - **Test:** with three ready packages and a cap of one, one start is sent; a full queue for the person starts nothing; the dispatcher runs with the fake start adapter
+- **Builds on:** quack5 RUNME dispatch, .claude/skills/dispatch, spec/rationales/dispatch-stays-mechanical ([reuse](reuse.md))
 - **Days:** 2; review: person; confidence: medium
 
 ### WQ5 Bless and the person's queue
@@ -399,6 +435,7 @@ SP1 > MSG1 > HUB1 > IT1 > ST1 > PS3 > PG4 > WQ5 > WQ6 (20.5 days)
 - **Out:** input bless freezes the design input; output bless binds to the output's content hash; the queue that waits for the person in plan order
 - **Where:** `se/internal/work/bless/`
 - **Test:** a bless survives a merge that leaves the output alone and falls on one that changes it; an item enters the queue only once its checks pass
+- **Builds on:** quack5 src/pull (hand-out, hand-back, answers) ([reuse](reuse.md))
 - **Days:** 3; review: person; confidence: low
 
 ### AB3 Fallback adapters - headless command line and a person
@@ -408,6 +445,7 @@ SP1 > MSG1 > HUB1 > IT1 > ST1 > PS3 > PG4 > WQ5 > WQ6 (20.5 days)
 - **Out:** the headless command-line adapter (the harness's print mode) and the person adapter (a ticket on the rail)
 - **Where:** `se/internal/agent/start/`
 - **Test:** with ACP unavailable a start runs headless; with no harness it becomes a ticket for the person
+- **Builds on:** quack5 .github/workflows/dispatch.yml, spec/design_input/the-cloud-runs-itself.md "Firing the workers" ([reuse](reuse.md))
 - **Days:** 1.5; review: agent; confidence: high
 
 ### LN1 Notes and the field report
@@ -417,6 +455,7 @@ SP1 > MSG1 > HUB1 > IT1 > ST1 > PS3 > PG4 > WQ5 > WQ6 (20.5 days)
 - **Out:** notes captured per session and kept private; at close each note maps to a finding or is closed with a reason; the pattern scrub before anything leaves; no report for an empty session
 - **Where:** `se/internal/learn/notes/`
 - **Test:** a session's notes become a field report with every note accounted for; a planted secret is scrubbed; an empty session leaves no report
+- **Builds on:** seold wrapup (se note, field report, cleanup), public-check (scrub with a clean blob store); quack5 spec/design_output/private.md ([reuse](reuse.md))
 - **Days:** 2.5; review: person; confidence: medium
 
 ### PG3 Comments and share for review
@@ -426,6 +465,7 @@ SP1 > MSG1 > HUB1 > IT1 > ST1 > PS3 > PG4 > WQ5 > WQ6 (20.5 days)
 - **Out:** comments kept in the file; a review copy exported and its comments brought back to their places
 - **Where:** `se/internal/pages/review/`
 - **Test:** three returned copies merge their comments at their places; a lost place lists its nearest place
+- **Builds on:** new work ([reuse](reuse.md))
 - **Days:** 2.5; review: person; confidence: medium
 
 ### WQ6 The ticket rail
@@ -435,6 +475,7 @@ SP1 > MSG1 > HUB1 > IT1 > ST1 > PS3 > PG4 > WQ5 > WQ6 (20.5 days)
 - **Out:** the page that lists the person's queue, the work buffer and the work in progress, each ticket linking to its page
 - **Where:** `se/internal/work/rail/`
 - **Test:** the rail shows a ticket per waiting item with a waiting-for-you filter, offline and live
+- **Builds on:** quack5 src/ticket, src/modules/tickets ([reuse](reuse.md))
 - **Days:** 2; review: person; confidence: low
 
 ### LN2 The retro
@@ -444,6 +485,7 @@ SP1 > MSG1 > HUB1 > IT1 > ST1 > PS3 > PG4 > WQ5 > WQ6 (20.5 days)
 - **Out:** the retro mines the logs for each step's time, repeats and overrides, compares with each step's budget, and turns findings into ordinary work items
 - **Where:** `se/internal/learn/retro/`
 - **Test:** a recorded set of logs gives the costliest steps and the overrides; each finding becomes a work item in the plan
+- **Builds on:** seold retro, retro-due, review-due, overhaul ([reuse](reuse.md))
 - **Days:** 3; review: person; confidence: low
 
 ### CK5 Release and release notes
@@ -453,6 +495,7 @@ SP1 > MSG1 > HUB1 > IT1 > ST1 > PS3 > PG4 > WQ5 > WQ6 (20.5 days)
 - **Out:** a release merges dev into the release branch locally, runs the release suite and every monitor at full strictness, writes release notes with git-cliff
 - **Where:** `se/internal/release/`
 - **Test:** a release with an open warning is refused; a clean release tags and writes notes; no CI is used
+- **Builds on:** seold start (version pins), release.toml ([reuse](reuse.md))
 - **Days:** 2; review: person; confidence: low
 
 ### CK6 Findings in the editor
@@ -462,6 +505,7 @@ SP1 > MSG1 > HUB1 > IT1 > ST1 > PS3 > PG4 > WQ5 > WQ6 (20.5 days)
 - **Out:** a language server that serves the daemon's findings to any editor
 - **Where:** `se/internal/lsp/`
 - **Test:** a bad item shows its finding in an editor through the language server protocol
+- **Builds on:** quack5 src/modules/lsp, spec/design_output/lsp.md ([reuse](reuse.md))
 - **Days:** 2; review: agent; confidence: low
 
 ### CK4 Prose checks through Vale
@@ -471,6 +515,7 @@ SP1 > MSG1 > HUB1 > IT1 > ST1 > PS3 > PG4 > WQ5 > WQ6 (20.5 days)
 - **Out:** Vale with SE's style rules for the checks a tool can decide; findings in the common shape
 - **Where:** `se/internal/checks/prose/`, `se/process/vale/`
 - **Test:** each rule fires on a sample and stays quiet on its counter-sample; Vale is installed by RUNME
+- **Builds on:** quack5 src/rules, src/prose (open point) ([reuse](reuse.md))
 - **Days:** 1.5; review: agent; confidence: medium
 
 ### UN1 Undo as a side tool
@@ -480,6 +525,7 @@ SP1 > MSG1 > HUB1 > IT1 > ST1 > PS3 > PG4 > WQ5 > WQ6 (20.5 days)
 - **Out:** `se tool undo` goes one step back through jj's operation log, locally, never pushes; uses are counted for the sunset review
 - **Where:** `tools/undo/`
 - **Test:** undo of a commit, a merge and a checkout; nothing is pushed; each use is logged
+- **Builds on:** quack5 src/modules/edits (undo) ([reuse](reuse.md))
 - **Days:** 1; review: agent; confidence: high
 
 ## Coverage

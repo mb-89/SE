@@ -66,6 +66,10 @@ undone: merge feature/x into work. Nothing was pushed.
 
 G1, G2 against temporary repositories with jj installed (suite-only where jj is missing); G3 with the log's fake.
 
+## Builds on
+
+- **quack5 src/modules/edits (undo).** Undo of edits through the manifest; jj only if SP3 shows the gap.
+
 ## Sources
 
 DEC-4d, Q19.b, SP3.

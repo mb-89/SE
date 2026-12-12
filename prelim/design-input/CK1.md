@@ -77,6 +77,11 @@ subscribes to the hub; `Verdict` replaces the push parts of `guard.go`.
 - G2: three cases (error, warning, info) against both targets.
 - G3: with the fake hub and fake clock, a changed item gives a finding message before the clock moves a minute.
 
+## Builds on
+
+- **quack5 src/modules/check (one checker every front asks).** One checker behind the command line, the hook and the editor.
+- **se1 internal/checks (17 rules, findings.json).** The rules as first content.
+
 ## Sources
 
 Q5, F10.a, F26.a, F15.e, F51.b, DEC-8d, C11, `se/internal/checks/check.go`, `findings.go`, `guard.go`.

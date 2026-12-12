@@ -75,6 +75,10 @@ IF2 Package managers docs/requirements/IF2.md
 G1: generated 2,000-item repository, timed (suite-only, C6) and a fast functional version with 50 items. G2: fake
 files port emits a change; the fake hub gets the message. G3: owner check through the files fake.
 
+## Builds on
+
+- **quack5 src/index, src/note, src/front, src/yaml, src/owns, src/pointer.** The warm index over notes, front matter in writer's form, pointers and their resolver, owns.yaml per door.
+
 ## Sources
 
 DEC-4a, Q2, Q18, Q21, IF3, C10, C11, `se/internal/io/files/`.

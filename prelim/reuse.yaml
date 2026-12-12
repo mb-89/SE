@@ -1,0 +1,197 @@
+# Preliminary. What each package builds on in the earlier code, so nothing good gets written twice.
+# Sources, by short name:
+#   quack5  mb-89/quackitect, branch v5 (= main): Go, about 104k lines in src/, spec in spec/design_output
+#   quack4  mb-89/quackitect, branch v4: the Go engine that records and guards a session
+#   se1     mb-89/SE, branch concept-research, folder se/: iteration 1 Go (io ports with fakes, registry, checks)
+#   seold   mb-89/SE, branch main, folder components/: the Go components of the line before iteration 1
+#   pilot   mb-89/SE, branch fix/pilot-breakages: friction fixes from running se1 on a real process
+# Not reachable from here: the separate component repo the old main calls kern (git door, GitHub door, MCP door).
+# Each entry: from (source and path), take (what to reuse), change (what differs from our 5.x picks).
+# An entry with conflict: true raises an open point for the person; the 5.x pick stands until then.
+
+sources:
+  quack5: mb-89/quackitect branch v5
+  quack4: mb-89/quackitect branch v4
+  se1: mb-89/SE concept-research se/
+  seold: mb-89/SE main components/
+  pilot: mb-89/SE fix/pilot-breakages
+
+lessons:
+  - from: quack3 README
+    text: Enforcement without guidance regresses below convention. Ship the guidance with the guard, never the guard alone.
+  - from: quack5 spec/design_input/the-cloud-runs-itself.md, "What the owner rejects"
+    text: The dispatcher fixes nothing itself and holds no lease; every step repeats safely instead.
+  - from: quack5 src/rules
+    text: Vale's rules ported to Go under its MIT licence removed a binary from every box.
+  - from: quack5 spec/design_output/projection.md
+    text: Projection is one mechanism; what is projected where is data; nobody copies by hand.
+
+packages:
+  SP1:
+    - from: quack5 src/index (bus.go), spec/design_output/model.md "the inner protocol"
+      take: The spike becomes a reuse check. quack5 already runs embedded NATS on loopback TCP, finds it through a standing file with port and token, stamps typed messages and chunks large values. Measure that code, do not write a new probe.
+      change: quack5 runs one bus per project tree; our pick is one hub per machine with an account per project.
+      conflict: true
+  SP2:
+    - from: quack5 spec/design_output/schema.md, spec/schemas/*.schema.yaml, src/projection
+      take: Schemas over Markdown notes with front matter and chapters, a grammar layer for paragraphs, one checker for every front.
+      change: quack5 writes schemas in YAML; our pick is CUE. The spike compares CUE with quack5's schema reader on the same three templates.
+      conflict: true
+  SP3:
+    - from: quack5 src/modules/edits (undo, atomic manifest)
+      take: Undo of the agent's own edits through one atomic manifest already exists without jj.
+      change: The spike adds that as the baseline jj must beat.
+  SP4:
+    - from: seold work-queue, delegation (se issues), snap
+      take: The queue as a pure function over issues and pull requests, intake and refresh, a GitHub snapshot through a token.
+    - from: quack5 spec/design_input/the-cloud-runs-itself.md, src/ticket, src/pull
+      take: The opposite answer, tried at scale; tickets are files on main and the dispatch opens no issue.
+      change: Our pick keeps the plan in issues. The spike reads both and measures traffic and staleness against tickets on main.
+      conflict: true
+  SP5: []
+  MSG1:
+    - from: quack5 src/q (codec, stamp, typed messages, layers), src/doors/fake, qtest
+      take: Typed messages with a checked stamp, a push naming its predecessor, chunks; each door's fake keeps a contract run by generic contract tests.
+      change: Rename to our five bus types; keep the stamp and the contract kit as they are.
+  HUB1:
+    - from: quack5 src/index (bus, leases, beat), src/watcher
+      take: The embedded server, the standing file, leases with a beat, the file watch.
+      change: Lift from per-tree to per-machine with an account per workspace, if SP1 confirms.
+      conflict: true
+  LOG1:
+    - from: quack5 src/modules/log, spec/design_output/log.md, src/tui (log viewer)
+      take: One JSON line per event in a session file under the ignored folder, the level ladder, the viewer.
+    - from: se1 internal/learn/oplog.go
+      take: The op-log tab format as a reader for old logs only.
+  VC1:
+    - from: quack5 src/modules/git (door plus FakeRepo), spec/design_output/doors.md "the git door carries writes"
+      take: The git door with its fake and contract tests.
+    - from: se1 internal/io (git port, 28 methods)
+      take: Compare method lists; keep the smaller one.
+  VC2:
+    - from: se1 internal/state (checkpoint refuses changes outside the step's paths)
+      take: The refusal rule and its tests.
+    - from: quack5 src/branches (branch take, done, review)
+      take: Work branch verbs and the record a done branch writes.
+  IT1:
+    - from: quack5 src/index, src/note, src/front, src/yaml, src/owns, src/pointer
+      take: The warm index over notes, front matter in writer's form, pointers and their resolver, owns.yaml per door.
+  IT2: []
+  ST1:
+    - from: quack5 src/q (layers.go, q.Cfg), src/modules/config, src/modules/settings, spec/design_output/config.md
+      take: Keys declared off the registrations with type, built-in, help and shared; layers built-in, tracked, per box, environment; config show with origin.
+      change: quack5 keeps the tracked layer in JSON; our pick keeps settings as Markdown items. Keep quack5's resolver, put a Markdown reader under its tracked layer.
+    - from: se1 internal/state (se.toml chat/project/default)
+      take: Nothing beyond the layer names; quack5's resolver covers it.
+  PS1:
+    - from: quack5 src/proc, spec/processes, src/modules/guidance
+      take: Processes as data with guidance resolved per leaf.
+  PS2:
+    - from: seold template (field checks, reasons, command line)
+      take: Field checks with reasons and the form round trip.
+  PS3:
+    - from: quack5 src/modules/hooks (guard, cage, stop, write, command), spec/design_output/stop.md, private.md
+      take: Guards at the write door and the command door, the stop tooth, the cage over native tools, the baseline guards hold.
+    - from: se1 internal/checks (guard.go)
+      take: The verdict shape and error levels.
+  PS4:
+    - from: quack5 src/vehicle, spec/design_output/vehicle.md
+      take: A vehicle drives another project; the work root inherits; a project names its driver.
+  RG1:
+    - from: quack5 src/modules/mcp (one tool per registry action), src/failure (every refusal has a remedy)
+      take: One registry, the command line and MCP both derived; the failure registry for remedies.
+    - from: se1 internal/app/registry (22 TOML manifests)
+      take: The manifest list as the first content.
+  CK1:
+    - from: quack5 src/modules/check (one checker every front asks)
+      take: One checker behind the command line, the hook and the editor.
+    - from: se1 internal/checks (17 rules, findings.json)
+      take: The rules as first content.
+  CK2:
+    - from: quack5 src/projection, spec/wiring.yaml
+      take: Derived links instead of authored back links.
+  CK3:
+    - from: se1 internal/testsel
+      take: Test selection for Go, pytest and jest.
+    - from: quack5 src/imports
+      take: The import check (tests may not sleep).
+  CK4:
+    - from: quack5 src/rules, src/prose
+      take: Vale's rule format ported to Go; no binary on the box.
+      change: Our pick runs the Vale binary. Recommend quack5's port, which reads the same rule files.
+      conflict: true
+  CK5:
+    - from: seold start (version pins), release.toml
+      take: Pins and release metadata.
+  CK6:
+    - from: quack5 src/modules/lsp, spec/design_output/lsp.md
+      take: The language server door and findings in the editor.
+  AB1:
+    - from: quack5 src/modules/hooks (hooks, githooks, copilot.go, brief), .claude and .githooks folders
+      take: The hook client per harness, the brief at session start, git hooks.
+    - from: seold hook
+      take: Detach of a long hook.
+  AB2:
+    - from: quack5 src/modules/hooks/spawn.go, start.go
+      take: How a session is spawned and started today; the ACP adapter sits beside it.
+  AB3:
+    - from: quack5 .github/workflows/dispatch.yml, spec/design_input/the-cloud-runs-itself.md "Firing the workers"
+      take: Firing a routine through its API trigger as one more adapter; caps 30 an hour a routine.
+  AB4:
+    - from: quack5 src/modules/hooks (guard, posts, answers)
+      take: Verdicts at the doors and the restated state after a refusal.
+  PG1:
+    - from: quack5 src/tui (window, panes, work), spec/design_output/editor.md, tree-view.md
+      take: The panes a person reads; the work detail view.
+  PG2:
+    - from: seold template, render
+      take: Forms rendered from templates.
+  PG3: []
+  PG4: []
+  WQ1:
+    - from: quack5 src/modules/queue, work, waits, holds; seold queue
+      take: The queue as an outline, holds per box, the wait tool, rows per ticket.
+  WQ2:
+    - from: seold delegation, issues, snap
+      take: se issues intake and refresh; one read, one write.
+      change: quack5 keeps tickets as files on main instead; see SP4.
+      conflict: true
+  WQ3:
+    - from: quack5 RUNME dispatch, .claude/skills/dispatch, spec/rationales/dispatch-stays-mechanical
+      take: A dispatch with no model, a dry run that prints the plan, ready groups, fix groups, stuck hand-overs, no lease.
+  WQ4:
+    - from: seold delivery (merge main, field report check, acceptance, push)
+      take: The worker's own push, which matches our pick.
+    - from: quack5 .claude/skills/work, src/branches
+      take: branch take and branch done, and their holds with a beat.
+      change: quack5 hands over through a pull request that merges on a green CI check; our pick pushes to dev after the local checks, because one environment has CI off.
+  WQ5:
+    - from: quack5 src/pull (hand-out, hand-back, answers)
+      take: The person's tickets and the questions that hold a parent open.
+  WQ6:
+    - from: quack5 src/ticket, src/modules/tickets
+      take: Tickets as files with places.
+  LN1:
+    - from: seold wrapup (se note, field report, cleanup), public-check (scrub with a clean blob store)
+      take: Notes per session, the field report, the scrub before anything leaves the box.
+    - from: quack5 spec/design_output/private.md
+      take: The private half under the ignored folder and its six checks.
+  LN2:
+    - from: seold retro, retro-due, review-due, overhaul
+      take: When a retro is due and what it reads.
+  TL1: []
+  TL2: []
+  IN1:
+    - from: quack5 RUNME.sh, RUNME.ps1, install.sh, src/modules/migration
+      take: RUNME that always works and installs what is missing; RUNME.ps1 hands its words to Git's shell, which may make the polyglot RUNME of C14 unnecessary.
+    - from: seold start (pins, upgrade); se1 internal/install, internal/runme
+      take: Version pins and the upgrade on the person's yes.
+  UN1:
+    - from: quack5 src/modules/edits (undo)
+      take: Undo of edits through the manifest; jj only if SP3 shows the gap.
+  EX1:
+    - from: quack5 src/failure, spec/failures, spec/vocabulary
+      take: Every failure a node with level and remedies; the vocabulary as the terms source.
+  BM1:
+    - from: mb-89/SE bench-results, bench/scb-pilot, bench/icae-pilot
+      take: The replay harness and cost check of the earlier benchmark.

@@ -82,6 +82,11 @@ Convert the manifests (one-time script, then deleted); `se/internal/registry/` r
 G1: a test lists the registry and calls each tool through both doors with its sample input. G2: table of near-miss
 and ambiguous inputs. G3: a slow fake tool with the fake clock.
 
+## Builds on
+
+- **quack5 src/modules/mcp (one tool per registry action), src/failure (every refusal has a remedy).** One registry, the command line and MCP both derived; the failure registry for remedies.
+- **se1 internal/app/registry (22 TOML manifests).** The manifest list as the first content.
+
 ## Sources
 
 C5, F33, F8.b, IF4.b, Q15, Q20, DEC-3a, `se/internal/app/registry/`, `registry.go`, `mcp.go`, `se/internal/cli/`.

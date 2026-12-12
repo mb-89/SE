@@ -97,6 +97,10 @@ fixtures per type). Fixtures are YAML files (C10) beside the schemas.
 - G2: a reader given `v: 2` for a `v: 1` type returns a refusal whose three parts are non-empty.
 - G3: a deliberately wrong sample element in the kit's own tests fails both checks.
 
+## Builds on
+
+- **quack5 src/q (codec, stamp, typed messages, layers), src/doors/fake, qtest.** Typed messages with a checked stamp, a push naming its predecessor, chunks; each door's fake keeps a contract run by generic contract tests. Rename to our five bus types; keep the stamp and the contract kit as they are.
+
 ## Sources
 
 `ch4/i2/v2/model.json` (messages), hub card e1144, DEC27, DEC28, Q5, Q11.c, Q17, C10, `se/internal/api/api.go`.

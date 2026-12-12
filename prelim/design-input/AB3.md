@@ -62,6 +62,10 @@ start WQ2: acp refused (no sign-in in this session; known bug #114455) -> headle
 
 G1 to G3 with fake harness processes (one refuses ACP, one has no hooks, none present).
 
+## Builds on
+
+- **quack5 .github/workflows/dispatch.yml, spec/design_input/the-cloud-runs-itself.md "Firing the workers".** Firing a routine through its API trigger as one more adapter; caps 30 an hour a routine.
+
 ## Sources
 
 DEC28, C1.a, F57.d, Q13, DEP4, spike 1 (stream-json timing of plain turns).

@@ -81,6 +81,11 @@ updated. Templates changed: requirement (2 answers replayed), settings (1 new fi
 G1: suite-only clean-machine runs. G2, G3: fake release source with two versions and a changed template. G4: fake
 installation with a changed file at the same version. G5: today's removal test plus the plugin and hub state.
 
+## Builds on
+
+- **quack5 RUNME.sh, RUNME.ps1, install.sh, src/modules/migration.** RUNME that always works and installs what is missing; RUNME.ps1 hands its words to Git's shell, which may make the polyglot RUNME of C14 unnecessary.
+- **seold start (pins, upgrade); se1 internal/install, internal/runme.** Version pins and the upgrade on the person's yes.
+
 ## Sources
 
 F1, F4.d, F17, Q4, Q6, Q7, Q12, C14, IF2, IF10, DEC-4e, HANDOVER pilot findings, `RUNME`, `se/internal/install/`.

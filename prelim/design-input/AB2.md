@@ -86,6 +86,10 @@ stream mapping). The real adapter's test is suite-only (C6: it needs a real harn
 - G4: a fake harness that refuses auth; the chain moves on and reports.
 - G5: one contract table run against the ACP adapter (replayed) and the fake.
 
+## Builds on
+
+- **quack5 src/modules/hooks/spawn.go, start.go.** How a session is spawned and started today; the ACP adapter sits beside it.
+
 ## Sources
 
 `ch5/i2/spikes/acp.md` (spike 1, run 2), DEC-3c, DEC-3e, DEC19, DEC23, DEC28, C1, IF1.d, project memory (ACP spike

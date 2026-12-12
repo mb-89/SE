@@ -69,6 +69,10 @@ warning docs/design.md:12 prose.guess "probably"
 G1, G2 with recorded Vale JSON output through the fake programs port; one suite-only run with the real Vale.
 G3: the fake programs port without Vale.
 
+## Builds on
+
+- **quack5 src/rules, src/prose.** Vale's rule format ported to Go; no binary on the box. **Open point:** Our pick runs the Vale binary. Recommend quack5's port, which reads the same rule files.
+
 ## Sources
 
 F32, DEC-8c, C10, Q10, requirement template e335, `se/internal/checks/prose.go`.

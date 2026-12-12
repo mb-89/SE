@@ -75,6 +75,11 @@ scrubbed: 1 email address
 
 G1 to G4 with the fake log and hub; the scrub with a table of planted values and look-alikes that must stay.
 
+## Builds on
+
+- **seold wrapup (se note, field report, cleanup), public-check (scrub with a clean blob store).** Notes per session, the field report, the scrub before anything leaves the box.
+- **quack5 spec/design_output/private.md.** The private half under the ignored folder and its six checks.
+
 ## Sources
 
 F54, IF1.f, Q8, DEC-10b, DEC-10c, DEC20, project memory (notes design, private data never in the repository).

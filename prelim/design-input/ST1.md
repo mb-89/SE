@@ -89,6 +89,11 @@ Lowered link checks while the old book is migrated (decided 14 Dec).
   and restart events in the fake harness. G4: a sample `se.toml` before, `se/settings.md` after. G5: remove one
   registered guard parameter and run the other guards' tests.
 
+## Builds on
+
+- **quack5 src/q (layers.go, q.Cfg), src/modules/config, src/modules/settings, spec/design_output/config.md.** Keys declared off the registrations with type, built-in, help and shared; layers built-in, tracked, per box, environment; config show with origin. quack5 keeps the tracked layer in JSON; our pick keeps settings as Markdown items. Keep quack5's resolver, put a Markdown reader under its tracked layer.
+- **se1 internal/state (se.toml chat/project/default).** Nothing beyond the layer names; quack5's resolver covers it.
+
 ## Sources
 
 DEC-7a, F11, F64, Q6, Q10, C10, `se/internal/state/setting.go`, `config.go`, `se/internal/app/app.go` (schema join).

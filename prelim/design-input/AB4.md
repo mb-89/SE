@@ -70,6 +70,10 @@ done: 3.1, 3.2 · next: 3.3 · this chat: rule.links.level=warning · open: 1 er
 G1: recorded hook event and a replayed ACP permission request for the same action with the fake hub. G2: recorded
 PreCompact then SessionStart. G3: 8 findings during one turn; 5 shown, "and 3 more".
 
+## Builds on
+
+- **quack5 src/modules/hooks (guard, posts, answers).** Verdicts at the doors and the restated state after a refusal.
+
 ## Sources
 
 F4.c, F10.a, F51.a, DEC-7b, DEC-7d, spike 1, `se/internal/app/app.go`, `se/internal/io/harness/`.

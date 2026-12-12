@@ -79,6 +79,10 @@ lives under the project's local state folder (outside the repository, beside tod
 - G2: a child without `SE_WORKSPACE_TOKEN` gets a refusal with cause, expectation and remedy.
 - G4: one table of contract cases run against both adapters.
 
+## Builds on
+
+- **quack5 src/index (bus, leases, beat), src/watcher.** The embedded server, the standing file, leases with a beat, the file watch. **Open point:** Lift from per-tree to per-machine with an account per workspace, if SP1 confirms.
+
 ## Sources
 
 Hub card e1144, DEC17, DEC27, DEC28, SP1, Q2, Q14, Q17, Q18, CR-15.

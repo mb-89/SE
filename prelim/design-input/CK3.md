@@ -75,6 +75,11 @@ result: 20 passed, 0 failed
 G1, G2 on a small sample Go module in test data with a fake programs port that plays recorded `go test -json`
 output. G3: recorded outputs with two different results for one input hash.
 
+## Builds on
+
+- **se1 internal/testsel.** Test selection for Go, pytest and jest.
+- **quack5 src/imports.** The import check (tests may not sleep).
+
 ## Sources
 
 F26, F29, C6, DEC-8f, DEC-8g, DEC22, `se/internal/testsel/`.

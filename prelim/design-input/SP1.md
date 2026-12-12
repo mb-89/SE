@@ -50,6 +50,10 @@ reference machine.
 
 One child session, about two hours. Code is thrown away; the note goes to `ch5/i2/spikes/nats/`.
 
+## Builds on
+
+- **quack5 src/index (bus.go), spec/design_output/model.md "the inner protocol".** The spike becomes a reuse check. quack5 already runs embedded NATS on loopback TCP, finds it through a standing file with port and token, stamps typed messages and chunks large values. Measure that code, do not write a new probe. **Open point:** quack5 runs one bus per project tree; our pick is one hub per machine with an account per project.
+
 ## Sources
 
 - Hub card e1144 (Methods page), DEC17, DEC27, DEC28.

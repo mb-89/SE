@@ -81,6 +81,11 @@ Move checkpoint and handover out of `se/internal/state` into the Version control
 - G2: a test kills the session after a checkpoint (fake clock and files), restarts, and reads the report.
 - G3: a compaction event writes a commit without `SE-Step`; `se state` still shows the step open.
 
+## Builds on
+
+- **se1 internal/state (checkpoint refuses changes outside the step's paths).** The refusal rule and its tests.
+- **quack5 src/branches (branch take, done, review).** Work branch verbs and the record a done branch writes.
+
 ## Sources
 
 DEC-4b, DEC-4c, F4.b, F4.c, Q19, HANDOVER "Open, for the walk" (checkpoint refuses while other changes are in the

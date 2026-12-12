@@ -40,6 +40,10 @@ normal.
 
 One child session, about one hour. Notes to `ch5/i2/spikes/jj/`.
 
+## Builds on
+
+- **quack5 src/modules/edits (undo, atomic manifest).** Undo of the agent's own edits through one atomic manifest already exists without jj. The spike adds that as the baseline jj must beat.
+
 ## Sources
 
 - DEC-4d record (back-check: jj writes Git commits so the push guard still sees them).

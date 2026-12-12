@@ -66,6 +66,10 @@ house rules read: CONTRIBUTING.md (conventional commits, PRs to main), AGENTS.md
 
 G1, G3 with a fake repository; G2 by recording the files port's reads.
 
+## Builds on
+
+- **quack5 src/vehicle, spec/design_output/vehicle.md.** A vehicle drives another project; the work root inherits; a project names its driver.
+
 ## Sources
 
 F13, IF9, Q3.b, Story 4, `se/internal/state/mode.go`, `se/internal/checks/guard.go`.

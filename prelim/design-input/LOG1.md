@@ -73,6 +73,11 @@ files port gets one allowed area outside the repository for the Log owner.
 - G2: read with and without `since`.
 - G3: a write error on one line gives a gap line on the next write and a warning finding with the time.
 
+## Builds on
+
+- **quack5 src/modules/log, spec/design_output/log.md, src/tui (log viewer).** One JSON line per event in a session file under the ignored folder, the level ladder, the viewer.
+- **se1 internal/learn/oplog.go.** The op-log tab format as a reader for old logs only.
+
 ## Sources
 
 DEC-10d, Q14, IF3.c, F51.d, `se/internal/learn/oplog.go`, `se/internal/learn/steplog.go`, project memory (logs never

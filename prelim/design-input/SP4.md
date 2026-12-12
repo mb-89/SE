@@ -39,6 +39,11 @@ requests that cost nothing when nothing changed, and hold a real design input an
 
 One child session, about two hours, on a sandbox repository the person names (no real project's issues).
 
+## Builds on
+
+- **seold work-queue, delegation (se issues), snap.** The queue as a pure function over issues and pull requests, intake and refresh, a GitHub snapshot through a token.
+- **quack5 spec/design_input/the-cloud-runs-itself.md, src/ticket, src/pull.** The opposite answer, tried at scale; tickets are files on main and the dispatch opens no issue. **Open point:** Our pick keeps the plan in issues. The spike reads both and measures traffic and staleness against tickets on main.
+
 ## Sources
 
 - IF6.b, DEC-9d, DEC18, the memory of the person's instruction: read an issue once, write once.

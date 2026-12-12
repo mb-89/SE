@@ -78,6 +78,11 @@ Edit `se/internal/io/io.go` (interface), `se/internal/io/git/real.go`, `fake.go`
 - G2, G3: the contract suite gains fetch, push with a lease (accepted and moved) against a bare remote, run on both
   adapters.
 
+## Builds on
+
+- **quack5 src/modules/git (door plus FakeRepo), spec/design_output/doors.md "the git door carries writes".** The git door with its fake and contract tests.
+- **se1 internal/io (git port, 28 methods).** Compare method lists; keep the smaller one.
+
 ## Sources
 
 DEC-4b, DEC26, DEC28, IF6.a, Q17, `se/internal/io/io.go` (Git interface), `se/internal/io/git/`.

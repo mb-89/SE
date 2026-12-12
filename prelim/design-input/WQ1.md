@@ -74,6 +74,10 @@ for you: nothing waits for you
 G1: table test over a fake repository. G2: done project plus one intake record. G3: snapshot files and refs before
 and after. G4: generated project with 2,000 items, timed against the budget (a suite-only timed test, C6).
 
+## Builds on
+
+- **quack5 src/modules/queue, work, waits, holds; seold queue.** The queue as an outline, holds per box, the wait tool, rows per ticket.
+
 ## Sources
 
 F7, F4.f, F37.a, Q2, Q18, DEC-6c, DEC-6d, HANDOVER pilot findings, `se/internal/state/status.go`, `inputs.go`.

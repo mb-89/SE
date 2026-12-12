@@ -50,6 +50,10 @@ export each template as JSON Schema, fast enough to run on every save.
 
 One child session, about three hours. Code is thrown away; the note goes to `ch5/i2/spikes/cue/`.
 
+## Builds on
+
+- **quack5 spec/design_output/schema.md, spec/schemas/*.schema.yaml, src/projection.** Schemas over Markdown notes with front matter and chapters, a grammar layer for paragraphs, one checker for every front. **Open point:** quack5 writes schemas in YAML; our pick is CUE. The spike compares CUE with quack5's schema reader on the same three templates.
+
 ## Sources
 
 - DEC-6a, DEC-8a (records), F43, F44, C10, C11, Q5.

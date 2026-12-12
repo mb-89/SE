@@ -72,6 +72,11 @@ the guard and back in under 50 ms.
 G1: replay `se/tests/events/` through the client with the fake hub. G2: suite-only install into a real harness
 settings folder. G3: hook with no hub reachable.
 
+## Builds on
+
+- **quack5 src/modules/hooks (hooks, githooks, copilot.go, brief), .claude and .githooks folders.** The hook client per harness, the brief at session start, git hooks.
+- **seold hook.** Detach of a long hook.
+
 ## Sources
 
 IF1, DEC-3a, DEC-3b, DEC-3d, spike 1, HANDOVER "The SE binary today" and gap list, `se/internal/install/release/`.
