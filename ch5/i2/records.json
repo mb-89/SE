@@ -1255,7 +1255,8 @@
   "p": 2,
   "i": 4,
   "tripwire": "A blessed package changes behaviour although its output hash is unchanged (a dependency outside the hashed output).",
-  "fallback": "Exact tree, fast-forward (runner-up of 9b)."
+  "fallback": "Exact tree, fast-forward (runner-up of 9b).",
+  "confirmed": true
  },
  {
   "id": "DEC-9c",
