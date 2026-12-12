@@ -6,19 +6,19 @@ Each requirement sits in one criterion only. "How judged" is what 5.1 marks each
 before the benchmark exists; a probe's measurement counts where one was taken. Efficiency is judged by proxy until
 the benchmark (F55) runs; the Pugh note records the proxy.
 
-| # | Criterion | Weight | Definition | How judged in 5.1 | Requirements |
-|---|---|---|---|---|---|
-| 1 | Efficiency | 3 | Same or better quality than a plain agent at a lower total effort: tokens, and the person's answers, blessings and correction rounds | Proxy: per typical step, the model calls the line needs and the times the person is asked, counted from its cells; plus the per-call overhead the probes measured | Q1, Q2, F55 |
-| 2 | Guidance | 3 | The agent gets only the guidance and tools a step needs, and SE can say which it followed and why | How the line loads guidance (on demand or always) and whether it can explain a step's guidance, from rows 3 and 6 | F7, F8 |
-| 3 | Two fronts | 3 | The person designs ahead while blessed work is built; each item reaches the person twice through one queue | Whether building and designing run at once without the person waiting, and what a crash mid-stream loses, from rows 4 and 9 | F56, F57, F58, Q18, Q19.a |
-| 4 | Guardrails | 3 | Improper work does not land or reach a release; walls are few, overrides are logged | Which acts the line can stop (action, push, landing, release, reserved act), and how each can be got around, from row 7 and its probes | F10, F26, F51, F15.c |
-| 5 | Tools | 2 | Frequent work runs as fast, deterministic tools for the agent and the person | The share of a step's parts the line serves by tool, and the tool overhead the probes measured | F8.b, F22.d, F22.e, F33, C5, F62 |
-| 6 | Lean output | 2 | Output carries only what a requirement needs; what none needs is found | Whether the line traces each output to a requirement and finds orphans and padding, from row 8 | F31, F32, F37.d |
-| 7 | Project state and recovery | 2 | Anyone sees where each item stands, and work resumes after a crash or restart | How state is derived, how long a read takes (probes), and what a crash loses, from row 4 | F4, Q19 (b on), C13 |
-| 8 | Stays in bounds | 2 | SE changes nothing outside its installation and the project, and only reads a foreign project | Where the guard stands and what it can see (shell commands, other tools), from rows 3 and 7 | Q3, F13 |
-| 9 | Modularity | 1 | Components are chosen and ordered per machine and project; private parts stay private | How many components a typical change spans, and what loads unused, from row 3 and the hub contracts | Q17, F11.h |
-| 10 | Version moves | 1 | SE updates on the person's yes without breaking a project | What an update must migrate in the line: stored formats, outside tools and their versions | F1.e, Q6 |
-| 11 | Without an agent | 1 | Every step can be done by a person with the CLI and HTML pages | The steps the line leaves that need an agent, from rows 2 and 6 | Q20, IF4.b, IF5, F59 |
+| # | Criterion | Weight | Definition | How judged in 5.1 | Source | Requirements |
+|---|---|---|---|---|---|---|
+| 1 | Efficiency | 3 | Same or better quality than a plain agent at a lower total effort: tokens, and the person's answers, blessings and correction rounds | Proxy: per typical step, the model calls the line needs and the times the person is asked, counted from its cells; plus the per-call overhead the probes measured | VP Efficiency | Q1, Q2, F55 |
+| 2 | Guidance | 3 | The agent gets only the guidance and tools a step needs, and SE can say which it followed and why | How the line loads guidance (on demand or always) and whether it can explain a step's guidance, from rows 3 and 6 | VP Guidance | F7, F8 (not b) |
+| 3 | Two fronts | 3 | The person designs ahead while blessed work is built; each item reaches the person twice through one queue | Whether building and designing run at once without the person waiting, and what a crash mid-stream loses, from rows 4 and 9 | Group: UC14, UC15 | F56, F57, F58, Q18, Q19.a |
+| 4 | Guardrails | 3 | Improper work does not land or reach a release; walls are few, overrides are logged | Which acts the line can stop (action, push, landing, release, reserved act), and how each can be got around, from row 7 and its probes | VP Guardrails | F10, F26, F51, F15.c |
+| 5 | Tools | 2 | Frequent work runs as fast, deterministic tools for the agent and the person | The share of a step's parts the line serves by tool, and the tool overhead the probes measured | VP Tools | F8.b, F22.d, F22.e, F33, C5, F62 |
+| 6 | Lean output | 2 | Output carries only what a requirement needs; what none needs is found | Whether the line traces each output to a requirement and finds orphans and padding, from row 8 | VP Lean output | F31, F32, F37.d |
+| 7 | Project state and recovery | 2 | Anyone sees where each item stands, and work resumes after a crash or restart | How state is derived, how long a read takes (probes), and what a crash loses, from row 4 | Group: UC9, R18 | F4, Q19 (b on), C13 |
+| 8 | Stays in bounds | 2 | SE changes nothing outside its installation and the project, and only reads a foreign project | Where the guard stands and what it can see (shell commands, other tools), from rows 3 and 7 | Group: UC12, R5, R8 | Q3, F13 |
+| 9 | Modularity | 1 | Components are chosen and ordered per machine and project; private parts stay private | How many components a typical change spans, and what loads unused, from row 3 and the hub contracts | VP Modularity | Q17, F11.h |
+| 10 | Version moves | 1 | SE updates on the person's yes without breaking a project | What an update must migrate in the line: stored formats, outside tools and their versions | Group: UC1, R6 | F1.e, Q6 |
+| 11 | Without an agent | 1 | Every step can be done by a person with the CLI and HTML pages | The steps the line leaves that need an agent, from rows 2 and 6 | VP Without an agent | Q20, IF4.b, IF5, F59 |
 
 The 7 value propositions are seeded, not rated; only the groups that fill the list to 11 are rated (below).
 
@@ -58,15 +58,17 @@ Close calls:
 - Mod over Ver: components are the base that version moves stand on.
 - Ver over W/o: an update that breaks a project (R6, I4) hurts more than a step needing an agent; CLI and HTML keep most steps open.
 
-Result: a strict order, 10 to 0 wins, the same as the order on the board.
+Findings: no cycle and no unjudged pair; a strict order, 10 to 0 wins, the same as the order on the board. Without an
+agent lost every pair and stays as a seeded value proposition.
 
 ## The four requirement groups that fill the list to 11
 
-Rated from the RAID register where an entry threatens the group: importance (I) and difficulty (P of that entry).
+Rated from the RAID register where an entry threatens the group: importance (I) and difficulty (P of that entry), on
+the register's 1 to 5 scale (1 and 2 low, 3 medium, 4 and 5 high).
 
 | Group | Requirements | RAID | I | Difficulty | In |
 |---|---|---|---|---|---|
-| Two fronts | F56, F57, F58, Q18, Q19.a | none: nothing like it is built yet (F56 to F58) | 5 | 4 | yes |
+| Two fronts | F56, F57, F58, Q18, Q19.a | UC14, UC15 (the inner loop and two fronts are this iteration's goal); F56 to F58 have no prior build | 5 | 4 | yes |
 | Stays in bounds | Q3, F13 | R5, R8 | 4 | 4 | yes |
 | Project state and recovery | F4, Q19 (b on), C13 | R18 | 4 | 3 | yes |
 | Version moves | F1.e, Q6 | R6 | 4 | 3 | yes |

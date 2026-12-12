@@ -67,7 +67,7 @@ B = [
 ]
 # Candidate lines: the index of the chosen cell per sub-row (0-based), in the order above.
 L = {
- "A Baseline: old SE on the hub": {"2a":1,"2b":4,"2c":0,"2d":0,"2e":2,"3a":1,"3b":2,"3c":0,"3d":0,"3e":0,"4a":1,"4b":0,"4c":1,"4d":0,"4e":0,"6a":0,"6b":0,"6c":0,"6d":0,"6e":2,"6f":2,"7a":0,"7b":0,"7c":1,"7d":0,"7e":2,"7f":2,"8a":0,"8b":0,"8c":0,"8d":0,"8e":2,"8f":3,"8g":1,"9a":4,"9b":1,"9c":0,"9d":0,"9e":2,"9f":0,"10a":0,"10b":0,"10c":0,"10d":0,"10e":3,"10f":0,"10g":3},
+ "A Baseline: old SE on the hub": {"2a":1,"2b":3,"2c":0,"2d":0,"2e":2,"3a":1,"3b":2,"3c":0,"3d":0,"3e":0,"4a":1,"4b":0,"4c":1,"4d":0,"4e":0,"6a":0,"6b":0,"6c":0,"6d":0,"6e":2,"6f":2,"7a":0,"7b":0,"7c":1,"7d":0,"7e":2,"7f":2,"8a":0,"8b":0,"8c":0,"8d":0,"8e":2,"8f":3,"8g":1,"9a":4,"9b":1,"9c":0,"9d":0,"9e":2,"9f":0,"10a":0,"10b":0,"10c":0,"10d":0,"10e":3,"10f":0,"10g":3},
  "B Files first": {"2a":0,"2b":2,"2c":0,"2d":0,"2e":0,"3a":0,"3b":0,"3c":0,"3d":0,"3e":0,"4a":0,"4b":0,"4c":0,"4d":0,"4e":0,"6a":0,"6b":0,"6c":0,"6d":0,"6e":0,"6f":0,"7a":0,"7b":0,"7c":0,"7d":0,"7e":0,"7f":0,"8a":0,"8b":0,"8c":0,"8d":0,"8e":0,"8f":0,"8g":0,"9a":0,"9b":0,"9c":0,"9d":0,"9e":0,"9f":0,"10a":0,"10b":0,"10c":1,"10d":0,"10e":0,"10f":0,"10g":0},
  "C Hub-centred, live": {"2a":0,"2b":2,"2c":0,"2d":0,"2e":0,"3a":0,"3b":0,"3c":0,"3d":0,"3e":1,"4a":3,"4b":1,"4c":0,"4d":0,"4e":0,"6a":0,"6b":1,"6c":0,"6d":1,"6e":0,"6f":0,"7a":1,"7b":1,"7c":2,"7d":0,"7e":1,"7f":1,"8a":0,"8b":1,"8c":2,"8d":1,"8e":0,"8f":2,"8g":0,"9a":1,"9b":0,"9c":1,"9d":1,"9e":1,"9f":0,"10a":2,"10b":1,"10c":1,"10d":1,"10e":1,"10f":2,"10g":1},
  "D SE drives the agent": {"2a":2,"2b":2,"2c":2,"2d":0,"2e":0,"3a":0,"3b":0,"3c":1,"3d":1,"3e":2,"4a":0,"4b":1,"4c":0,"4d":1,"4e":0,"6a":0,"6b":0,"6c":0,"6d":2,"6e":1,"6f":0,"7a":0,"7b":0,"7c":3,"7d":1,"7e":1,"7f":0,"8a":0,"8b":0,"8c":0,"8d":0,"8e":0,"8f":0,"8g":0,"9a":3,"9b":0,"9c":2,"9d":0,"9e":0,"9f":0,"10a":3,"10b":0,"10c":1,"10d":2,"10e":0,"10f":0,"10g":2},
@@ -94,7 +94,7 @@ K = [  # conditions on one cell: (cell, what it needs, reason, what a line that 
  ("8f 8.40 Go test cache", "the contract layer 8.45", "the cache alone reruns on any real effect and breaks F29.c (probe)", ("8g", 0)),
  ("4b R4.17 Event file, union merge", "events with ids", "union merge folds two identical lines into one (probe)", None),
  ("2b O3 Save in place", "colleagues on Chromium", "File System Access exists only in Chromium; O2 stays the common path", None),
- ("7e E1 Tracked pre-push hook", "A20: a skipped hook is acceptable", "a client hook can be skipped with --no-verify (probe)", None),
+ ("7e E1 Tracked pre-push hook", "A20: a skipped hook is found afterwards and logged", "a client hook can be skipped with --no-verify (probe)", None),
 ]
 subs = [(r, s, cells) for r, ss in B for s, cells in ss]
 keys = [s.split()[0] for _, s, _ in subs]

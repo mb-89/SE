@@ -21,7 +21,7 @@
 2a: O17 PDF form
 2a: O16 Word round trip
 2b: O3 Save in place (File System Access)
-2b: O34 File only
+2b: O28 Mail link
 2b: O21 Phone lane
 2d: O22 Git notes
 2d: O16 Word comments

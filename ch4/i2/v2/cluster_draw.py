@@ -4,7 +4,7 @@ exec(open("cluster2.py").read().split("CASES = [")[0])  # reuse build, score, be
 DT = {"log", "request", "answer", "item", "settings", "finding"}
 ids, S, rd = build(DT)
 clusters = best(ids, S)
-CL_NAMES = {"d2": "Agent session", "d1": "The person's view", "c6": "Checks", "d3": "Landing"}
+CL_NAMES = {"d2": "Agent runtime", "d1": "Cockpit", "c6": "Quality gate", "d3": "Merge queue"}
 def nm(g):
     for k, v in CL_NAMES.items():
         if k in g: return v

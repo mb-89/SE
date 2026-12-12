@@ -8,26 +8,32 @@ The gate's target is the candidate set: the universe of options and the lines th
 
 ## Every step has every output its step model names (F61.i)
 
+The step model is the per-step table in `ch4/chapter4.md` (inputs, process, outputs).
+
 | Step | Output the step model names | Where | Ok |
 |---|---|---|---|
 | Kickoff | Goals | board, chapter 4 | ok |
-| 4.1 | functions as transformations of typed flows | `ch4/i2/v2/model.json`, `functions-hub.png`; board card 4.1 | ok |
-| 4.1 | each function serves an F requirement or enables another | `model.py` (every function lists its requirements) | ok |
-| 4.1 | each F requirement in force has a function | `model.py`: "F without function: []" (F47 backlogged, clipped) | ok |
-| 4.1 | the function DSM, derived from the flows | `ch4/i2/v2/dsm-rows.md` (derived, not drawn) | ok |
-| 4.1 | its clusters = the rows of 4.4 | board card 4.1; `dsm-rows.md` explains the grouping by subject | ok |
-| 4.1 | the cuts from the first pass | `ch4/i2/v2/scrutiny.md` (48 functions to 21) | ok |
-| 4.2 | 7 value propositions, filled to 11 with rated requirement groups | `ch4/i2/criteria-pairwise.md`, ratings table | ok |
-| 4.2 | order by pairwise comparison, weights before any candidate | `criteria-pairwise.md`, comparison table | see note |
-| 4.3 | per row: every finder runs or is skipped with a reason | `ch4/i2/step-4.3-4.4.md`, coverage table; `rows/row-*.md` | ok |
-| 4.4 | the box, one row per cluster | `ch4/i2/box/box.png` (source `box.py`, `box.json`) | ok |
-| 4.4 | each excluded pair has a reason | `box.json`: 1 pair of cells and 6 conditions on one cell, each with its reason | ok |
-| 4.4 | each candidate a consistent line, with a card: how it works, seams, leans on | `step-4.3-4.4.md`; `box.py` runs the fit check | ok |
-| 4.5 | this file, the pruning, the exports | `gate-reviews/i2-gate4/` | ok |
+| 4.1 | Function structure: functions, typed flows, stores | `ch4/i2/v2/model.json`, `functions-hub.png` (stores: the hub's key-value, named in the hub's card) | ok |
+| 4.1 | Function DSM, derived | `v2/cluster.py`, `cluster2.py` (derived from the joins) | ok |
+| 4.1 | Clusters | `v2/clustering-study.md`: four modules once the bus is out; they are the rows of 4.4 | ok |
+| 4.1 | Gaps: missing or changed requirements | `v2/scrutiny.md`: Q11.c, Q21 | ok |
+| 4.1 | Renames count | `v2/scrutiny.md`: 2 of 21 | ok |
+| 4.2 | Criteria table: name, definition, how judged, source, requirement ids, ratings, weight | `ch4/i2/criteria-pairwise.md` | ok |
+| 4.2 | The order, each place with its reason | `criteria-pairwise.md`, pairwise table and close calls | ok |
+| 4.2 | Groups left out, with their ratings | `criteria-pairwise.md`, group table | ok |
+| 4.2 | Findings: cycles, unjudged pairs, a criterion that lost every pair | `criteria-pairwise.md`, findings line | ok |
+| 4.3 | Option list per cluster: name, what, source, flow types, evidence | `ch4/i2/rows/row-*.md` | ok |
+| 4.3 | Pruned options, each with its reason | `rows/row-*.md`, section 2 | ok |
+| 4.3 | Coverage: cluster × finder | `ch4/i2/step-4.3-4.4.md` (per subject group, with the line per module) | ok |
+| 4.4 | The box: rows, options, fixed blocks | `ch4/i2/box/box.png` | ok |
+| 4.4 | Excluded pairs, each with its reason | `box.json`: 1 pair of cells, 6 conditions on one cell; `box.py` runs the fit check | ok |
+| 4.4 | Candidates: how it works, seams, leans on, feasibility doubts | `step-4.3-4.4.md`, cards A to E | ok |
+| 4.4 | Options no line uses | `box/unused.txt` (41) | ok |
+| 4.4 | New RAID assumptions | A20 to A24, DEC17 | ok |
+| Gate prep | Passes when, each item with a link to its evidence | this file | ok |
 
-Note on 4.2: the order and weights were proposed and accepted before the pairwise table was written down. The table was
-made in this preparation; it gives the same strict order (10 to 0 wins). No candidate existed when the weights were
-fixed.
+The 4.2 order was proposed and accepted before the pairwise table was written down; the table gives the same order.
+No candidate existed when the weights were fixed.
 
 ## Passes when, with evidence
 
@@ -49,7 +55,7 @@ fixed.
 ## Fixed in preparation
 
 - Line E now names A20: its tracked push hook can be skipped with `--no-verify`, like B's.
-- The 4.3/4.4 card said 9 excluded pairs; the box has 8 (the ACP pair became a feasibility doubt of D).
+- The 4.3/4.4 card had the wrong count of excluded pairs; the box now has one pair of cells and six conditions.
 - Draft markers on Goals and Passes when removed; a discussion date removed from the chapter's step text.
 - Superseded first-pass files (the 48-function structure, the early options and box drafts) removed.
 

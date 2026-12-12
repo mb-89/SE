@@ -79,27 +79,27 @@
 <line x1="1480" y1="700" x2="1180" y2="700" stroke="#94a3b8" stroke-width="2.5"/>
 <rect x="1302.0" y="690.0" width="56" height="18" rx="4" fill="white" opacity=".9"/><text x="1330.0" y="704.0" font-size="12" text-anchor="middle" fill="#334155">result</text>
 <rect x="1075.0" y="170.5" width="210" height="119" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
-<text x="1180" y="190.5" font-size="14" font-weight="700" text-anchor="middle">Agent session</text>
+<text x="1180" y="190.5" font-size="14" font-weight="700" text-anchor="middle">Agent runtime</text>
 <text x="1180" y="208.5" font-size="12.5" text-anchor="middle" fill="#1e293b">C13 Learn</text>
 <text x="1180" y="225.5" font-size="12.5" text-anchor="middle" fill="#1e293b">C4 Keep settings</text>
 <text x="1180" y="242.5" font-size="12.5" text-anchor="middle" fill="#1e293b">C3 Resolve step</text>
 <text x="1180" y="259.5" font-size="12.5" text-anchor="middle" fill="#1e293b">D2 Bind the agent</text>
 <text x="1180" y="276.5" font-size="12.5" text-anchor="middle" fill="#1e293b">C7 Guard actions</text>
 <rect x="1375.0" y="170.5" width="210" height="119" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
-<text x="1480" y="190.5" font-size="14" font-weight="700" text-anchor="middle">The person&#x27;s view</text>
+<text x="1480" y="190.5" font-size="14" font-weight="700" text-anchor="middle">Cockpit</text>
 <text x="1480" y="208.5" font-size="12.5" text-anchor="middle" fill="#1e293b">D1 Talk to the person</text>
 <text x="1480" y="225.5" font-size="12.5" text-anchor="middle" fill="#1e293b">D5 Exchange with colleagues</text>
 <text x="1480" y="242.5" font-size="12.5" text-anchor="middle" fill="#1e293b">C14 Render</text>
 <text x="1480" y="259.5" font-size="12.5" text-anchor="middle" fill="#1e293b">C1 Derive state</text>
 <text x="1480" y="276.5" font-size="12.5" text-anchor="middle" fill="#1e293b">C2 Propose next</text>
 <rect x="1375.0" y="649.0" width="210" height="102" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
-<text x="1480" y="669.0" font-size="14" font-weight="700" text-anchor="middle">Checks</text>
+<text x="1480" y="669.0" font-size="14" font-weight="700" text-anchor="middle">Quality gate</text>
 <text x="1480" y="687.0" font-size="12.5" text-anchor="middle" fill="#1e293b">C9 Select and run tests</text>
 <text x="1480" y="704.0" font-size="12.5" text-anchor="middle" fill="#1e293b">C12 Release</text>
 <text x="1480" y="721.0" font-size="12.5" text-anchor="middle" fill="#1e293b">C6 Check work</text>
 <text x="1480" y="738.0" font-size="12.5" text-anchor="middle" fill="#1e293b">C8 Trace</text>
 <rect x="1075.0" y="657.5" width="210" height="85" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
-<text x="1180" y="677.5" font-size="14" font-weight="700" text-anchor="middle">Landing</text>
+<text x="1180" y="677.5" font-size="14" font-weight="700" text-anchor="middle">Merge queue</text>
 <text x="1180" y="695.5" font-size="12.5" text-anchor="middle" fill="#1e293b">D3 Keep the repository</text>
 <text x="1180" y="712.5" font-size="12.5" text-anchor="middle" fill="#1e293b">C10 Bless and land</text>
 <text x="1180" y="729.5" font-size="12.5" text-anchor="middle" fill="#1e293b">C11 Dispatch packages</text>

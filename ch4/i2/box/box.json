@@ -434,7 +434,7 @@
  "lines": {
   "A Baseline: old SE on the hub": {
    "2a": 1,
-   "2b": 4,
+   "2b": 3,
    "2c": 0,
    "2d": 0,
    "2e": 2,
@@ -724,7 +724,7 @@
   ],
   [
    "7e E1 Tracked pre-push hook",
-   "A20: a skipped hook is acceptable",
+   "A20: a skipped hook is found afterwards and logged",
    "a client hook can be skipped with --no-verify (probe)",
    null
   ]

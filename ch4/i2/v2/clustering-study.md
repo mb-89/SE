@@ -26,12 +26,12 @@ module sees, fixed first, so that everything else can stay hidden inside modules
 measures the bus, not the modules. Later extensions of Yu, Yassine and Goldberg's (2007) clustering detect buses for the same reason.
 
 Once the bus is out (case 2), a clear structure appears (Q 0.39), with four modules and three loners:
-- **Agent session:** Bind the agent, Guard actions, Resolve step, Keep settings, Learn (around `session`, `action`,
+- **Agent runtime:** Bind the agent, Guard actions, Resolve step, Keep settings, Learn (around `session`, `action`,
   `verdict`, `step`).
-- **The person's view:** Talk to the person, Exchange with colleagues, Render, Derive state, Propose next (around
+- **Cockpit:** Talk to the person, Exchange with colleagues, Render, Derive state, Propose next (around
   `state`, `page`).
-- **Checks:** Check work, Trace, Select and run tests, Release (around `trace`, `result`).
-- **Landing:** Keep the repository, Bless and land, Dispatch packages (around `package`).
+- **Quality gate:** Check work, Trace, Select and run tests, Release (around `trace`, `result`).
+- **Merge queue:** Keep the repository, Bless and land, Dispatch packages (around `package`).
 - Alone: Manage the installation, Run the benchmark, Explain. They touch only the bus.
 
 Between the modules run 6 narrow types on 5 links; between the subject rows run 15 type crossings on 11 links. The
