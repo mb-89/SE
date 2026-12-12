@@ -1,0 +1,25 @@
+# Preliminary planning and design input, iteration 2
+
+**Preliminary.** Everything in this folder was written without the walk with the person. It is a starting point for
+chapters 5.6, 6 and 7, not a decision: those chapters replace it, and anything here may be dropped or rewritten.
+
+- [plan.yaml](plan.yaml): the work packages, one card each (the source). [plan.md](plan.md) and
+  [schedule.svg](schedule.svg) are generated from it by [plan.py](plan.py), which also checks the cards and the
+  coverage of the requirements and the 5.4 decisions.
+- [design-input/](design-input/): design input for the packages where confidence is high. Spikes have the spike
+  shape of step 5.2 (claim, prediction, what refutes it, budget). Every other package has the design input shape below.
+
+## Design input shape
+
+Front matter: `id`, `title`, `status: preliminary`, `element`, `serves`, `in`, `review`. Then:
+
+1. **Bottom line**: what the package delivers and why, in three sentences at most.
+2. **Decisions to bless**: each with its proposal, because, and what was rejected instead.
+3. **Open points**: each with the problem, why it matters, risk, confidence, and a proposal.
+4. **What this package covers**: the types and calls it declares, and the ones it reuses with their owner.
+5. **Settled inputs**: what the package takes as given (decisions, requirements, code that exists).
+6. **Story** and **Example**: one concrete use, with data.
+7. **Goals and non-goals**: numbered goals (G1, G2, ...), each testable.
+8. **How**: where the code goes and what it reuses.
+9. **Test plan**: per goal, the test that shows it.
+10. **Sources**: the requirements, records, spikes and code it rests on.
