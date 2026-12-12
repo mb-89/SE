@@ -146,5 +146,9 @@
  "6e": {
   "pick": "R6.32 Tagged guidance on steps",
   "note": "Tags pick the step's guidance; SE opens the step with it, and a person gets the printed notes on the page. The agent's own skill discovery stays on: every skill stays listed by name, the agent may load any it finds useful, and SE logs which it loaded."
+ },
+ "7a": {
+  "pick": "A8 Settings as items",
+  "note": "A setting is a Markdown item from a setting template: the description in the body, the value (at least the default) in the front matter; table views edit them later. A change ripples like any item change. Usually a person or agent sets a session override instead. No special mechanism for settings: agents write through the warm model, which has one generic write-protect list, and settings files can be on it. Finding: F64 lists settings as a reserved act; to be reconciled."
  }
 }

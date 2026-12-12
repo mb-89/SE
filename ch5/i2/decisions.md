@@ -3,7 +3,7 @@
 Engine = best weighted marks against what exists today (old SE's option); a tie keeps what exists.
 Decision = the person's call in the walk; open = still to discuss. Facet marks with reasons: `facets/`.
 
-Decided 37 of 47; open 10.
+Decided 38 of 47; open 9.
 
 ## Agent runtime (D2, C3, C4, C7, C13)
 
@@ -17,7 +17,7 @@ Decided 37 of 47; open 10.
 | 6a Process data | R6.18 CUE (2) | R6.5 Nested steps with evidence (v5) (0) | R6.18 CUE: Accepted: CUE for process and template schemas. Conditions: agents understand it well, it renders well as HTML and as Markdown; the items themselves stay Markdown with YAML front matter (CUE checks YAML too), so most ground truth stays Markdown. |
 | 6b Reuse | R6.33 Pinned resolution per use (6) | R6.17 Typed parameters, set at each use (0) | R6.33 Pinned resolution per use: Accepted: versions are pinned per use. |
 | 6e Guidance | R6.32 Tagged guidance on steps (3) | R6.26 Skill names only (2) | R6.32 Tagged guidance on steps: Tags pick the step's guidance; SE opens the step with it, and a person gets the printed notes on the page. The agent's own skill discovery stays on: every skill stays listed by name, the agent may load any it finds useful, and SE logs which it loaded. |
-| 7a Settings store | A8 Settings as items (2) | A5 Files true, hub KV a projection (1) | **open** |
+| 7a Settings store | A8 Settings as items (2) | A5 Files true, hub KV a projection (1) | A8 Settings as items: A setting is a Markdown item from a setting template: the description in the body, the value (at least the default) in the front matter; table views edit them later. A change ripples like any item change. Usually a person or agent sets a session override instead. No special mechanism for settings: agents write through the warm model, which has one generic write-protect list, and settings files can be on it. Finding: F64 lists settings as a reserved act; to be reconciled. |
 | 7b Chat holds | B2 Re-stated at compaction (6) | B1 File keyed by session (0) | B2 Re-stated at compaction: Accepted. |
 | 7c Proof of a person | C4 Act on an SE page (9) | C1 Typed command caught before the model (2) | C4 Act on an SE page: Accepted (a bless button on the page). |
 | 7d Guard stands | D1 Pre-tool hook to the hub (0) | D3 MCP cage (-5) | D1 Pre-tool hook to the hub: Accepted. |
