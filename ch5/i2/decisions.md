@@ -3,7 +3,7 @@
 Engine = best weighted marks against what exists today (old SE's option); a tie keeps what exists.
 Decision = the person's call in the walk; open = still to discuss. Facet marks with reasons: `facets/`.
 
-Decided 33 of 47; open 14.
+Decided 34 of 47; open 13.
 
 ## Agent runtime (D2, C3, C4, C7, C13)
 
@@ -12,7 +12,7 @@ Decided 33 of 47; open 14.
 | 3a Package | R3.22 Generated from SE's registry (5) | R3.2 Harness plugin (0) | R3.22 Generated from SE's registry: SE generates its own plugin for now. Tripwire: APM becomes the standard packager; then scrutinize it again and latch onto it. |
 | 3b Hook to SE | R3.11 Thin hub client (7) | R3.10 HTTP hook to SE (1) | R3.11 Thin hub client: Accepted. |
 | 3c Who drives | R3.13 SE drives the agent (ACP) (10) | R3.14 SE drives the SDK (7) | R3.13 SE drives the agent (ACP): Accepted after spike 1; SE sets the session mode; R19 terms risk. |
-| 3d Tool reach | R3.16 MCP gateway (4) | R3.9 Cage: SE tools only (3) | **open** |
+| 3d Tool reach | R3.16 MCP gateway (4) | R3.9 Cage: SE tools only (3) | MCP beside native tools (changed): SE's tools via MCP, chosen for discovery: the agent finds them in its tool list on both paths. No gateway: the ACP stream and the pre-tool hook see every call. No cage: SE warns and does not interrupt, except for the block list. |
 | 3e Observe | R3.17 Model API proxy (4) | R3.19 OpenTelemetry receiver (3) | **open** |
 | 6a Process data | R6.18 CUE (2) | R6.5 Nested steps with evidence (v5) (0) | R6.18 CUE: Accepted; advantages to be explained. |
 | 6b Reuse | R6.33 Pinned resolution per use (6) | R6.17 Typed parameters, set at each use (0) | **open** |

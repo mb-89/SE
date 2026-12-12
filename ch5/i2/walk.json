@@ -130,5 +130,9 @@
  "3a": {
   "pick": "R3.22 Generated from SE's registry",
   "note": "SE generates its own plugin for now. Tripwire: APM becomes the standard packager; then scrutinize it again and latch onto it."
+ },
+ "3d": {
+  "pick": "MCP beside native tools",
+  "note": "SE's tools via MCP, chosen for discovery: the agent finds them in its tool list on both paths. No gateway: the ACP stream and the pre-tool hook see every call. No cage: SE warns and does not interrupt, except for the block list."
  }
 }
