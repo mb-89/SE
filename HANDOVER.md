@@ -32,20 +32,22 @@ that exists on GitHub: `concept-research`.
 ## Next: chapter 6
 
 Chapter 6 is "Interfaces, integration tests and plan"; its shape is `changes/CR-19.md`, not yet applied to the board.
-Steps: 6.1 usage in the stories, 6.2 requirement cases, 6.3 contracts between elements, 6.4 consistency check,
+Steps: 6.1 usage in the stories, 6.2 integration tests, 6.3 contracts between elements, 6.4 consistency check,
 6.5 work plan (Last Planner System, streams), 6.6 enabler phase (spikes), 6.7 green points, 6.8 red for the right
 reason, 6.9 gate preparation. Implementation becomes chapter 7.
 
 Where it stands:
-- 6.1 is walked: every story in `stories/` has its usage, row by row, agreed with the person. CR-19 "The walk of
-  6.1" lists each agreement and each "to apply to the board" note. The rules of the walk are at the top of
+- 6.1 is walked: every story in `stories/` has its usage, row by row, agreed with the person. Its design changes,
+  each with its reason, are in `ch5/i2/records.md`, "Changes after 5.4" (DEC-U1 to DEC-U15). The rules of the walk are at the top of
   `stories/README.md`: commands earn their keep, each command declares its places (shell, session, agent tool),
   planning and running the build live in the cockpit, help only shows help, one filter language.
 - Spikes added in the walk: SP6 (status bar), SP7 (typed commands caught before the model); SP1 also checks mixed
   SE builds on one hub. Their design inputs are in `prelim/design-input/`.
 - Board changes made in the walk: F8.d and F8.e, F8.g (help), F55 (benchmark component), F64.a (release), the
   chapter 1 Guidance measure.
-- Next: 6.2, then 6.3, then the 6.4 consistency check by a fresh reader, before anything is planned.
+- The walk broke the trace in meaning, though the mechanical checks pass. Before 6.2, every change is fed forward:
+  the board's requirements and RAID, the design inputs and the plan in `prelim/`.
+- Next: the feed forward, then 6.2, 6.3, and the 6.4 consistency check by a fresh reader, before anything is planned.
 
 Inputs from chapter 5: `ch5/i2/` (5.1 `5.1-pugh.md`; 5.4 `records.md`; 5.5 `elements/blackboxes.md`,
 `elements/interfaces.md`; 5.6 `fit/`, mostly `fit/budgets.md` and `fit/walk-round2.md`). The trace is mechanical:

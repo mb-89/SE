@@ -622,3 +622,132 @@ These decisions carry a tripwire, so they live only in the RAID register (each e
 - DEC-9a: RAID DEC26
 - DEC-9b: RAID DEC21
 - DEC-9d: RAID DEC18
+## Changes after 5.4
+
+Design changes made later, each with its reason. A change with a tripwire lives in the RAID register instead; its
+entry is named here. The usage itself is in the stories (`stories/`).
+
+### DEC-U1 One help, which runs nothing (from the 6.1 walk)
+
+- **Element:** Help (was Explain; the ID of the element does not change)
+- **Change:** One help for every question: `/se:help <question>` in a session, `se help <words>` in the shell. Each
+  element registers its help entries beside its commands. `se explain` and `se why` are dropped. Replaces DEC-6f.
+- **Why:** Three entry points for one question confuse the person. The shell form starts no agent, so it is fast and
+  free. Help that runs a command would hide what changed; it names the command instead.
+- **Rejected:** Separate explain and why commands (DEC-6f); help that runs the command it finds.
+- **Applies to:** F8.g, C5, the element Explain, Story 3.
+
+### DEC-U2 Each command declares its places, and earns its keep (from the 6.1 walk)
+
+- **Change:** Each command declares what it does in the shell (`se <command>`), in a session (`/se:<command>`) and as
+  a tool for the agent (MCP). A place it declares nothing for, it does not appear in. A command exists only where it
+  has a mechanical part; all else is plain words to the agent.
+- **Why:** A command without a mechanical part only repeats what the agent does from words. Every command costs code,
+  help and tests. Usually the shell does the mechanical part and the session adds a skill.
+- **Rejected:** One shell command per step and tool, generated from the registry (old IF4.b, Q20).
+- **Applies to:** IF4.b, Q20, DEC-3a, every story.
+
+### DEC-U3 Every act of a person is reachable without a shell (from the 6.1 walk)
+
+- **Change:** Every act of a person is reachable as `/se:<command>` or on a page. Where a page exists, the page is the
+  person's place. The shell keeps what is local to the machine.
+- **Why:** In a cloud session the person has no shell.
+- **Open for 6.4:** how a person opens an SE page from a cloud session (SP5 assumes a local server).
+- **Applies to:** IF4, F11, F64.
+
+### DEC-U4 The status bar replaces the start report and `se check` (from the 6.1 walk)
+
+- **Change:** While SE runs, one row under the prompt shows SE's version, the queue, open notes, specification issues,
+  the counts of findings, what is in work, and help. In the shell, `se status` prints what needs no agent.
+- **Why:** The person sees the state all the time without asking. It also shows that SE is loaded.
+- **In the RAID register:** A25 (spike SP6). If SP6 fails, the start report and `se check` stay.
+- **Applies to:** IF4.a, F10, F11.f, Story 3.
+
+### DEC-U5 One filter language (from the 6.1 walk)
+
+- **Change:** Every list in the shell, the session and the pages takes quackitect's filter: words, `name: value`,
+  `and`, `or`, `not`, brackets, KQL wildcards and Lucene `/regular expressions/`.
+- **Why:** Reuse, and one language to learn. The trace filter also replaces a delta function: `iteration: 2 and
+  downstream: CR-4`. Delta reviews at each gate are parked.
+- **Applies to:** a new facet, IF4.c (the cockpit), the trace.
+
+### DEC-U6 One settings command, with guarded settings (from the 6.1 walk)
+
+- **Change:** `cfg get` and `cfg set`. A key can be a query; a write to more than one key needs `--batch`. A guard is
+  a setting whose change is a reserved act and needs `--why`. Defaults change only in SE's source code.
+- **Why:** A wildcard write without `--batch` is most likely a mistake, so SE warns and changes nothing. The person must
+  be able to switch a guard off in a live chat; that rests on SP7 (RAID A13, DEC22).
+- **Applies to:** F11, DEC-7a, Story 3.1.
+
+### DEC-U7 Corrections hold for the session; the retro makes rules (from the 6.1 walk)
+
+- **Change:** A correction holds for the rest of the session and SE notes it. The next retro decides whether it
+  becomes a rule. This includes forbidden words.
+- **Why:** A rule must justify its existence. Turning every remark into a rule grows the rule set back into scar
+  tissue (R2).
+- **Applies to:** F8.e, the Guidance measure in chapter 1, UC4.
+
+### DEC-U8 Only design decisions are recorded (from the 6.1 walk)
+
+- **Change:** SE records a decision with its options and reason only when the chosen option is not obviously better.
+  An overruled proposal or the order of work is not recorded.
+- **Why:** A record exists so that the same question is not argued again. Trivial choices only add noise.
+- **Applies to:** F8.d, UC4.
+
+### DEC-U9 Notes stay open until they have a disposition (from the 6.1 walk)
+
+- **Change:** `/se:note` or `se note` records a note and does nothing else. A note stays open until it has a
+  disposition, and a gate does not pass while a note is open.
+- **Why:** A note closed into a field report at session end can be lost (R18). An open count makes it visible.
+- **Applies to:** F54.c, F61, DEC24.
+
+### DEC-U10 The agent pushes only through `se push` (from the 6.1 walk)
+
+- **Change:** In a managed folder, the Git hook applies the same rules to a person and an agent. The agent's raw
+  `git push` is refused and names `se push`, a tool for the agent only.
+- **Why:** Agents write ad hoc scripts around a push. One door gives one call and one place to check. When the push
+  package is designed, earlier transcripts show what the door must cover; if nothing, `se push` goes.
+- **Applies to:** F26.
+
+### DEC-U11 Components from the remotes, with dependencies and an editable mode (from the 6.1 walk)
+
+- **Change:** SE finds component repositories on the clone's Git remotes, `origin` first. Only `RUNME setup` installs
+  or removes one, never a session. Dependencies reuse old SE's design (`docs/components.md` on old SE's `main`) in
+  YAML: a `component.yaml` mark, a `components:` list in `se.yaml` with pins, `optional`, `dev`, and a lock file.
+  `--editable <path>` builds against a local source through a Go workspace, per clone.
+- **Why:** Reuse of a working design. An install may need a build, which does not belong in a session. A record per
+  clone lets several clones on one machine run different builds (SP1 checks it).
+- **Rejected:** One version per machine (old SE).
+- **Applies to:** F1, F11, Q17, Installation, Story 3.1, Story 9.
+
+### DEC-U12 The benchmark is a dev dependency of SE (from the 6.1 walk)
+
+- **Change:** The benchmark is a component, and SE lists it with `dev: true`. It is installed only in SE's own clones.
+- **Why:** A customer's project gets no benchmark question (C12). The overhaul only mints work items; the benchmark is
+  its evidence, so the overhaul may ask whether to run it first.
+- **Applies to:** F55, UC13, Story 9.
+
+### DEC-U13 Settings in `se.yaml` (from the 6.1 walk)
+
+- **Change:** `se.yaml` at the top level marks an SE project and holds its settings as key-value pairs. Each
+  parameter's description is Markdown, one per parameter.
+- **Why:** C10 says YAML. Values are no prose; descriptions are.
+- **Rejected:** `se.toml`; settings in a Markdown file.
+- **Applies to:** F13, ST1 D2, Story 4.
+
+### DEC-U14 Planning, the build and the gates live in the cockpit (from the 6.1 walk)
+
+- **Change:** The cockpit holds the plan and its bless, backlogging, the progress map, the queue, the process view
+  with the gates and their bless, and the trace filter. Each work item is a page with Bless and Send back. The retro
+  report is a page. Their shell commands are dropped.
+- **Why:** Every interface element earns its keep. One page with one filter language replaces many hyper-specific
+  commands; for anything else the person asks the agent.
+- **Open for 6.4:** the cockpit's requirements, collected into IF4.c and the Pages design inputs.
+- **Applies to:** IF4.c, F22, F53, F61, Stories 10 to 12.
+
+### DEC-U15 The person confirms a release (from the 6.1 walk)
+
+- **Change:** Confirming a release is a reserved act: `y` at the shell prompt or the button on the release
+  confirmation page, never the agent. There is no `--yes`.
+- **Why:** A release reaches customers and cannot be taken back. Full autonomy stays backlogged (F64.d).
+- **Applies to:** F15, F64.a.

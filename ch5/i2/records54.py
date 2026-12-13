@@ -98,5 +98,9 @@ md[4:4] = ["## Ratings", "", "P = how likely the choice proves wrong, I = impact
            f"| {r['id']} | {r['choice']} | {r['p']} | {r['i']} | {r.get('tripwire', '')} |" for r in rated] + [""]
 json.dump(out, open(os.path.join(D, 'records.json'), 'w'), indent=1, ensure_ascii=False)
 json.dump(raid_rows, open(os.path.join(D, 'records-raid.json'), 'w'), indent=1, ensure_ascii=False)
-open(os.path.join(D, 'records.md'), 'w').write("\n".join(md))
+# Changes after 5.4 are kept by hand below this heading; the tool keeps them as they are.
+MARK = '## Changes after 5.4'
+md_p = os.path.join(D, 'records.md')
+kept = open(md_p).read().split(MARK, 1) if os.path.exists(md_p) else ['']
+open(md_p, 'w').write("\n".join(md) + (MARK + kept[1] if len(kept) == 2 else ''))
 print(n, 'records;', sum(1 for r in out if not r['in_box']), 'picks not in the box;', sum(1 for r in out if 'p' in r), 'rated')
