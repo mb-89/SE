@@ -42,6 +42,9 @@ type Real struct {
 	List []string // nil: the default List
 	Dir  string
 	Env  []string
+	// Hub, if set, gives SE_WORKSPACE_TOKEN and SE_WORKSPACE of the open bus; every program started gets them in
+	// place of inherited ones (HUB1.2 finding, PR1 P6).
+	Hub func() map[string]string
 }
 
 func (r Real) Run(name string, args []string, stdin string) (sio.Result, error) {
@@ -58,11 +61,11 @@ func (r Real) Interactive(name string, args []string, stdin io.Reader, stdout, s
 	if err != nil {
 		return 0, missing(name)
 	}
-	c := exec.Command(p, args...)
-	c.Dir, c.Stdin, c.Stdout, c.Stderr = r.Dir, stdin, stdout, stderr
-	if r.Env != nil {
-		c.Env = r.Env
+	c, err := r.command(name, p, args, nil)
+	if err != nil {
+		return 0, err
 	}
+	c.Stdin, c.Stdout, c.Stderr = stdin, stdout, stderr
 	err = c.Run()
 	var x *exec.ExitError
 	if errors.As(err, &x) {
@@ -129,15 +132,41 @@ func (r Real) Detach(args []string) error {
 	if err != nil {
 		return err
 	}
-	c := exec.Command(self, args...)
-	c.Dir = r.Dir
-	if r.Env != nil {
-		c.Env = r.Env
+	c, err := r.command("se", self, args, nil)
+	if err != nil {
+		return err
 	}
 	if err := c.Start(); err != nil {
 		return err
 	}
 	return c.Process.Release()
+}
+
+// command is the one place that builds a process (PR1): an argument list, never a shell. It refuses an argument
+// with a NUL byte and, on Windows, a batch file; it sets the Windows command line from WindowsCommandLine. env, if
+// set, is the whole environment, else Env, else the process environment; the bus's token and workspace go on top.
+func (r Real) command(name, path string, args []string, env []string) (*exec.Cmd, error) {
+	if err := checkArgs(name, args); err != nil {
+		return nil, err
+	}
+	c := exec.Command(path, args...)
+	c.Dir = r.Dir
+	if env == nil {
+		env = r.Env
+	}
+	if r.Hub != nil {
+		if hub := r.Hub(); len(hub) > 0 {
+			if env == nil {
+				env = os.Environ()
+			}
+			env = ChildEnv(env, hub)
+		}
+	}
+	c.Env = env
+	if err := prepare(name, c); err != nil {
+		return nil, err
+	}
+	return c, nil
 }
 
 func (r Real) list() []string {
@@ -156,14 +185,11 @@ func (r Real) run(name string, args []string, stdin string, env []string) (sio.R
 	if err != nil {
 		return sio.Result{}, missing(name)
 	}
-	c := exec.Command(p, args...)
-	c.Dir, c.Stdin = r.Dir, strings.NewReader(stdin)
-	if r.Env != nil {
-		c.Env = r.Env
+	c, err := r.command(name, p, args, env)
+	if err != nil {
+		return sio.Result{}, err
 	}
-	if env != nil {
-		c.Env = env
-	}
+	c.Stdin = strings.NewReader(stdin)
 	var o, e bytes.Buffer
 	c.Stdout, c.Stderr = &o, &e
 	err = c.Run()

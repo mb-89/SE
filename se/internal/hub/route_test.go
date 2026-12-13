@@ -441,3 +441,37 @@ func TestOpenSE(t *testing.T) {
 	_, err = OpenSE(f, f.clock, map[string]string{TokenEnv: newToken()}, top, Embedded(), Options{})
 	refusal(t, err, TokenEnv)
 }
+
+// T13 of PR1: the bus gives a started program its token and workspace; a lazy hub gives none before its first port.
+func TestBusChildEnv(t *testing.T) {
+	f := NewFake(clock.NewFake(time.Date(2026, 12, 13, 22, 0, 0, 0, time.UTC)))
+	top := "/home/p/brake-rig"
+	b, err := Open(f, f.clock, Workspace(top), Embedded(), Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer b.Close()
+	env := b.ChildEnv()
+	if env[TokenEnv] == "" || env[WorkspaceEnv] != Workspace(top) || len(env) != 2 {
+		t.Fatalf("the starter's child env: %v", env)
+	}
+	child, err := OpenSE(f, f.clock, env, "/tmp/worktree-of-wp-12", Embedded(), Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer child.Close()
+	if got := child.ChildEnv(); got[TokenEnv] != env[TokenEnv] || got[WorkspaceEnv] != env[WorkspaceEnv] {
+		t.Errorf("a child passes on %v; want %v", got, env)
+	}
+	l := NewLazy(func() (*Bus, error) { return Open(f, f.clock, Workspace(top), Embedded(), Options{}) })
+	defer l.Close()
+	if got := l.ChildEnv(); got != nil {
+		t.Errorf("a lazy hub before its first port: %v", got)
+	}
+	if _, err := l.Port("agent"); err != nil {
+		t.Fatal(err)
+	}
+	if got := l.ChildEnv(); got[TokenEnv] != env[TokenEnv] {
+		t.Errorf("a lazy hub after its first port: %v", got)
+	}
+}
