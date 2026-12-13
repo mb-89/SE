@@ -50,15 +50,18 @@ cockpit: open the process view
 ```session
 /se:next
 # expect: proposes the earliest out-of-date step, to rework only the suspect items
-# expect: the status bar's T count includes the suspects; a click opens them in the cockpit
+# expect: the status bar's S count includes the suspects; a click opens them in the cockpit
 ```
 There is no `se suspects`.
 
 ### Read the rework
-```shell
-se unneeded CR-4
-# expect: lists what no requirement needs any more; removes it only after "yes"
+```session
+/se:next
+# expect: after the rework, names what no requirement needs any more, code or prose; each counts under S
+yes, remove them
+# expect: the agent removes them; the S count goes down
 ```
+There is no `se unneeded`.
 
 ### Read what changed at each gate it crosses
 ```shell
