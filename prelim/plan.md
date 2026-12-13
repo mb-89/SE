@@ -163,9 +163,9 @@ SP1 > MSG1 > HUB1 > IT1 > ST1 > PS3 > PG4 > WQ5 > WQ6 (20.5 days)
 - **Element:** Hub (enabler); milestone M1
 - **Serves:** Q2, Q14, Q18, Q17, DEC27
 - **In:** SP1, MSG1
-- **Out:** `se` starts or joins the machine's hub; one account per workspace; a random workspace token that child processes inherit; subjects per message type; a fake hub in memory for tests
+- **Out:** `se` starts or joins the machine's hub; one account per workspace; a random workspace token that child processes inherit; subjects per message type; a switch: hub off routes statically inside the process (the in-memory fake, shipped), for the benchmark with and without the hub (CR-17)
 - **Where:** `se/internal/hub/`
-- **Test:** two programs of one workspace exchange a request and an answer; a program without the token is refused; a second `se` joins the running hub; the fake passes the same contract suite
+- **Test:** two programs of one workspace exchange a request and an answer; a program without the token is refused; a second `se` joins the running hub; the contract suite and one end-to-end step pass with the hub on and off
 - **Builds on:** quack5 src/index (bus, leases, beat), src/watcher (open point) ([reuse](reuse.md))
 - **Days:** 2.5; review: person; confidence: high
 
