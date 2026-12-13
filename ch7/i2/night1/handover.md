@@ -11,12 +11,11 @@ is open.
 
 ## Check these first
 
-1. **The obs core push.** The obs session built O3 and O4 green (commit `e627054`), but its own permission check
-   refused the push without se's public check. It waits in that session, "Night obs: O3 field edits and O4
-   choices in the core". Approve the push there, or drop the work. The container is lost if it stays idle.
-   The same holds for the style's O7 values (commit `f272fef`): that session, "Night obs-html: O5 progress, O6
-   tree, O7 style tokens", could not attach mb-89/obs-html-style-generic with push access. The style then needs a
-   release before pages use its values.
+1. **Two pushes wait for you.** Each session's own check refused it. Approve the push in that session, or drop
+   the work; a container is lost if it stays idle.
+   - obs core, O3 and O4, commit `e627054`, in "Night obs: O3 field edits and O4 choices in the core".
+   - The style's O7 values, commit `f272fef`, in "Night obs-html: O5 progress, O6 tree, O7 style tokens". The
+     style then needs a release before pages use its values.
 2. **Who hosts the long-lived responders and values.** Six packages raised it (HUB1.2, HUB1.3, LOG1.1, IT1.1,
    IT1.3, CL1). A value lives in its writer's process, and nothing starts Log, Items, the clock or help. HUB1.3
    proposes one `app.Serve(bus)` that starts every responder: each `se` call runs it with the hub off, the
