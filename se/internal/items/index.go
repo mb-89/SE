@@ -102,6 +102,8 @@ type Index struct {
 	byName  map[string]string // file name without .md to path; "" when two files share the name
 	lower   map[string]string // path to the lower-case text that Search reads
 	back    map[string][]Link // path to the links that reach it (links.go)
+	gen     uint64            // the number of derives: a kept state of another generation is old (watch.go)
+	states  map[string]kept   // the kept derived states, by key (watch.go)
 }
 
 func newIndex() *Index {
@@ -467,6 +469,7 @@ func bracketed(said string) []string {
 func (x *Index) derive() {
 	x.mu.Lock()
 	defer x.mu.Unlock()
+	x.gen++
 	x.byID = make(map[string]string, len(x.entries))
 	x.byName = make(map[string]string, len(x.entries))
 	x.lower = make(map[string]string, len(x.entries))

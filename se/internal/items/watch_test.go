@@ -1,0 +1,409 @@
+package items
+
+import (
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	sio "se/internal/io"
+	"se/internal/io/clock"
+	"se/internal/io/watch"
+	"se/internal/msg"
+	"se/internal/msg/kit"
+)
+
+// changedFixture is the fixture of the example "a hand edit of F12".
+const changedFixture = "item/a-hand-edit-of-f12.yaml"
+
+// rig is the world of IT1.1 with a started index and a watcher on the watch fake and the clock fake.
+type rig struct {
+	*world
+	x      *Index
+	src    *watch.Fake
+	clock  *clock.Fake
+	w      *Watcher
+	armed  chan struct{}
+	bursts chan Burst
+	reader sio.HubPort // the port of checks, a reader of items/changed
+}
+
+func newRig(t *testing.T, w *world) *rig {
+	t.Helper()
+	x, _ := w.start()
+	return watchOn(t, w, x)
+}
+
+func watchOn(t *testing.T, w *world, x *Index) *rig {
+	t.Helper()
+	r := &rig{world: w, x: x, src: watch.NewFake(), clock: clock.NewFake(time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC)),
+		armed: make(chan struct{}, 64), bursts: make(chan Burst, 64)}
+	var err error
+	if r.reader, err = w.bus.Port("checks"); err != nil {
+		t.Fatal(err)
+	}
+	r.w, err = Watch(x, WatchOptions{Port: w.port, Tree: w.tree, Session: "s-41", Source: r.src, Clock: r.clock,
+		OnBurst: func(b Burst) { r.bursts <- b }, armed: r.armed})
+	if err != nil {
+		t.Fatalf("Watch: %v", err)
+	}
+	t.Cleanup(r.w.Close)
+	return r
+}
+
+// edit writes p on disk and reports it.
+func (r *rig) edit(p, text string) {
+	r.seed(p, text)
+	r.src.Write(p)
+}
+
+// waitArmed waits until the watcher has armed the timer of a burst. It fails after a second of real time.
+func (r *rig) waitArmed() {
+	r.t.Helper()
+	select {
+	case <-r.armed:
+	case <-time.After(time.Second):
+		r.t.Fatal("the watcher armed no timer for the event")
+	}
+}
+
+// burst moves the clock over the window and gives the burst.
+func (r *rig) burst() Burst {
+	r.t.Helper()
+	r.waitArmed()
+	r.clock.Advance(Window)
+	return r.nextBurst()
+}
+
+func (r *rig) nextBurst() Burst {
+	r.t.Helper()
+	select {
+	case b := <-r.bursts:
+		if b.Err != nil {
+			r.t.Errorf("burst: %v", b.Err)
+		}
+		return b
+	case <-time.After(5 * time.Second):
+		r.t.Fatal("no burst after the window")
+		return Burst{}
+	}
+}
+
+// changed gives the value of items/changed as the reader sees it.
+func (r *rig) changed() sio.Value {
+	r.t.Helper()
+	v, err := r.reader.Read(ChangedName)
+	if err != nil {
+		r.t.Fatal(err)
+	}
+	return v
+}
+
+func itemPaths(v sio.Value) []string {
+	var out []string
+	for _, m := range v.Messages {
+		if it, ok := m.(*msg.Item); ok {
+			out = append(out, it.Path)
+		} else {
+			out = append(out, fmt.Sprintf("a %T", m))
+		}
+	}
+	return out
+}
+
+// C1: contract items/changed "Writes example 'a hand edit of F12'".
+func TestContractItemsChangedHandEdit(t *testing.T) {
+	w := newWorld(t)
+	w.seed("docs/requirements/F12.md", "---\nid: F12\ntemplate: requirement/1\ntitle: Cold start\n---\nOld.\n")
+	w.commit()
+	r := newRig(t, w)
+	edit := "---\nid: F12\ntemplate: requirement/1\ntitle: Cold start\nlinks: [F99]\n---\n" +
+		"The rig starts within 30 s at -20 °C.\n"
+	r.edit("docs/requirements/F12.md", edit)
+	r.burst()
+	v := r.changed()
+	if !v.Provided || len(v.Messages) != 1 {
+		t.Fatalf("items/changed: provided %v, %v; want the one item F12", v.Provided, itemPaths(v))
+	}
+	it, ok := v.Messages[0].(*msg.Item)
+	if !ok || it.Path != "docs/requirements/F12.md" || it.Template != "requirement/1" || it.Hash != sum(edit) ||
+		it.Fields["title"] != "Cold start" || !strings.Contains(it.Body, "-20 °C") {
+		t.Errorf("items/changed holds %+v; want F12 with its template, the hash of the edit, its fields and body", v.Messages[0])
+	}
+	kit.Sends(t, it, changedFixture)
+}
+
+// C2: contract items/changed "Writes the default": with no change the value is the empty set.
+func TestContractItemsChangedDefault(t *testing.T) {
+	w := newWorld(t)
+	w.seed("docs/F12.md", item("F12", "One", ""))
+	w.commit()
+	r := newRig(t, w)
+	if v := r.changed(); !v.Provided || len(v.Messages) != 0 {
+		t.Errorf("items/changed with no change: provided %v, %v; want the empty set of the writer", v.Provided,
+			itemPaths(v))
+	}
+}
+
+// C3: contract items/changed "Writes within the invariant": each message passes the kit, the set is keyed by path.
+func TestContractItemsChangedInvariant(t *testing.T) {
+	w := newWorld(t)
+	for _, id := range []string{"F1", "F2", "F3"} {
+		w.seed("docs/"+id+".md", item(id, "One", ""))
+	}
+	w.commit()
+	r := newRig(t, w)
+	for _, id := range []string{"F1", "F2", "F3", "F2"} {
+		r.edit("docs/"+id+".md", item(id, "Two "+id, ""))
+	}
+	r.edit("docs/new.md", "No front matter.\n")
+	b := r.burst()
+	if !slices.Contains(b.Changed, "docs/new.md") {
+		t.Errorf("burst %+v; want docs/new.md in the index", b)
+	}
+	v := r.changed()
+	// docs/new.md names no template: #Item needs one, so it is in the index but not in the value.
+	if want := []string{"docs/F1.md", "docs/F2.md", "docs/F3.md"}; !slices.Equal(itemPaths(v), want) {
+		t.Errorf("items/changed: %v; want %v, once each, sorted", itemPaths(v), want)
+	}
+	for _, m := range v.Messages {
+		it := m.(*msg.Item)
+		if err := it.Check(); err != nil {
+			t.Errorf("%s: %v", it.Path, err)
+		}
+		kit.Sends(t, it, changedFixture)
+	}
+}
+
+// W1 (Q21.d): an outside edit reaches the answers one window after the event, and not before.
+func TestOutsideEditReachesTheAnswers(t *testing.T) {
+	w := newWorld(t)
+	w.seed("docs/F12.md", item("F12", "Old", "See [[F13]]."))
+	w.seed("docs/F13.md", item("F13", "Target", ""))
+	w.seed("docs/F14.md", item("F14", "Other", ""))
+	w.commit()
+	r := newRig(t, w)
+	edit := item("F12", "New", "The word quokka. See [[F14]].")
+	r.edit("docs/F12.md", edit)
+	r.waitArmed()
+	r.clock.Advance(Window - time.Millisecond)
+	select {
+	case b := <-r.bursts:
+		t.Fatalf("a burst before the window: %+v", b)
+	default:
+	}
+	if h, _ := r.x.Hash("docs/F12.md"); h == sum(edit) {
+		t.Error("the index changed before the window")
+	}
+	r.clock.Advance(time.Millisecond)
+	b := r.nextBurst()
+	if !slices.Equal(b.Changed, []string{"docs/F12.md"}) || b.Read != 1 {
+		t.Errorf("burst %+v; want docs/F12.md changed, one read", b)
+	}
+	if h, _ := r.x.Hash("docs/F12.md"); h != sum(edit) {
+		t.Error("Hash gives the old bytes")
+	}
+	if e, _ := r.x.Get("docs/F12.md"); e.Fields["title"] != "New" {
+		t.Errorf("Get gives %v", e.Fields)
+	}
+	if got := r.x.Search("quokka"); !slices.Equal(got, []string{"docs/F12.md"}) {
+		t.Errorf("Search gives %v", got)
+	}
+	if got := r.x.Backlinks("docs/F14.md"); len(got) != 1 || got[0].From != "docs/F12.md" {
+		t.Errorf("links to docs/F14.md: %v; want the one of docs/F12.md", got)
+	}
+	if got := r.x.Backlinks("docs/F13.md"); len(got) != 0 {
+		t.Errorf("links to docs/F13.md: %v; want none", got)
+	}
+	if got := itemPaths(r.changed()); !slices.Equal(got, []string{"docs/F12.md"}) {
+		t.Errorf("items/changed: %v", got)
+	}
+}
+
+// W2: a burst of many events derives once and publishes once; a touch with the same bytes publishes nothing.
+func TestBurstDerivesOnce(t *testing.T) {
+	w := newWorld(t)
+	for i := range 10 {
+		w.seed(fmt.Sprintf("docs/R%d.md", i), item(fmt.Sprintf("R%d", i), "One", ""))
+	}
+	w.commit()
+	r := newRig(t, w)
+	gen := r.x.generation()
+	for n := range 3 {
+		for i := range 10 {
+			r.edit(fmt.Sprintf("docs/R%d.md", i), item(fmt.Sprintf("R%d", i), fmt.Sprintf("Edit %d", n), ""))
+		}
+	}
+	b := r.burst()
+	if len(b.Changed) != 10 || b.Read != 10 {
+		t.Errorf("burst: %d changed, %d read; want 10 and 10 (each path read once)", len(b.Changed), b.Read)
+	}
+	if d := r.x.generation() - gen; d != 1 {
+		t.Errorf("the burst derived %d times; want once", d)
+	}
+	select {
+	case b := <-r.bursts:
+		t.Errorf("a second burst: %+v", b)
+	default:
+	}
+	// A touch: the same bytes.
+	gen = r.x.generation()
+	r.src.Write("docs/R3.md")
+	b = r.burst()
+	if len(b.Changed) != 0 || r.x.generation() != gen {
+		t.Errorf("a touch: changed %v, %d derives; want none", b.Changed, r.x.generation()-gen)
+	}
+	if got := itemPaths(r.changed()); len(got) != 10 {
+		t.Errorf("after a touch items/changed holds %v; want the last burst's 10 items, not written again", got)
+	}
+}
+
+// W3: a new file enters, a new ignored file and a non-Markdown file do not, a deleted file leaves the index.
+func TestNewIgnoredAndDeleted(t *testing.T) {
+	w := newWorld(t)
+	w.seed("docs/F12.md", item("F12", "One", "See [[F13]]."))
+	w.seed("docs/F13.md", item("F13", "Two", ""))
+	w.commit()
+	r := newRig(t, w)
+	w.reset()
+	r.edit("docs/F14.md", item("F14", "New", ""))
+	r.edit(".se/sessions/s-41.md", item("S", "local", ""))
+	r.edit("main.go", "package main\n")
+	w.tree.Delete("docs/F13.md")
+	r.src.Remove("docs/F13.md")
+	b := r.burst()
+	if !slices.Equal(b.Changed, []string{"docs/F14.md"}) || !slices.Equal(b.Gone, []string{"docs/F13.md"}) {
+		t.Errorf("burst %+v; want docs/F14.md changed and docs/F13.md gone", b)
+	}
+	if _, ok := r.x.Get("docs/F14.md"); !ok {
+		t.Error("the new docs/F14.md is not indexed")
+	}
+	for _, p := range []string{".se/sessions/s-41.md", "main.go", "docs/F13.md"} {
+		if _, ok := r.x.Get(p); ok {
+			t.Errorf("%s is indexed", p)
+		}
+	}
+	if bl := r.x.Broken(); len(bl) != 1 || bl[0].Target != "F13" {
+		t.Errorf("Broken: %v; want the link to the deleted F13", bl)
+	}
+	if got := itemPaths(r.changed()); !slices.Equal(got, []string{"docs/F14.md"}) {
+		t.Errorf("items/changed: %v; want the new item only (a deleted item has no #Item)", got)
+	}
+	if ops := w.ops(); count(ops, "changed") != 1 || count(ops, "show") != 0 {
+		t.Errorf("vc/read ops %v; want one changed for the new paths, no show", ops)
+	}
+	// A deleted committed file that comes back with its committed bytes enters again.
+	r.seed("docs/F13.md", item("F13", "Two", ""))
+	r.src.Write("docs/F13.md")
+	if b := r.burst(); !slices.Equal(b.Changed, []string{"docs/F13.md"}) {
+		t.Errorf("a file back as committed: %+v; want it changed", b)
+	}
+	if _, ok := r.x.Get("docs/F13.md"); !ok {
+		t.Error("docs/F13.md is not indexed again")
+	}
+}
+
+// W4: lost events give a rescan: an edit with no event is found.
+func TestLostEventsRescan(t *testing.T) {
+	w := newWorld(t)
+	w.seed("docs/F12.md", item("F12", "One", ""))
+	w.seed("docs/F13.md", item("F13", "One", ""))
+	w.commit()
+	r := newRig(t, w)
+	edit := item("F13", "Silent", "")
+	w.seed("docs/F13.md", edit)
+	r.src.Lose(errors.New("overflow"))
+	b := r.burst()
+	if !b.Rescan || !slices.Equal(b.Changed, []string{"docs/F13.md"}) {
+		t.Errorf("burst %+v; want a rescan that finds docs/F13.md", b)
+	}
+	if h, _ := r.x.Hash("docs/F13.md"); h != sum(edit) {
+		t.Error("the rescan did not read docs/F13.md")
+	}
+}
+
+// W5: a put of IT1.3 is published by the watcher, as an edit on disk.
+func TestPutIsPublished(t *testing.T) {
+	w := newWorldWith(t, Owners())
+	w.seed("docs/findings/F1.md", item("F1", "One", ""))
+	w.commit()
+	r := newRig(t, w)
+	s := NewServer(r.x, w.tree, nil)
+	put := &msg.Request{Kind: PutName, Args: map[string]any{"path": "docs/findings/F1.md", "template": "finding",
+		"fields": map[string]any{"title": "Two"}}, Actor: "agent", Session: "s-41"}
+	put.Source = "learn"
+	if _, err := s.Ask(put); err != nil {
+		t.Fatalf("put: %v", err)
+	}
+	r.src.Write("docs/findings/F1.md")
+	b := r.burst()
+	if !slices.Equal(b.Changed, []string{"docs/findings/F1.md"}) {
+		t.Errorf("burst %+v; want the put item published", b)
+	}
+	if got := itemPaths(r.changed()); !slices.Equal(got, []string{"docs/findings/F1.md"}) {
+		t.Errorf("items/changed: %v", got)
+	}
+}
+
+// W6 (Q21.e): two state queries with no change between them compute once.
+func TestStateComputesOnce(t *testing.T) {
+	w := newWorld(t)
+	w.seed("docs/F12.md", item("F12", "One", ""))
+	w.commit()
+	r := newRig(t, w)
+	n := 0
+	state := func() any {
+		return r.x.State("step 6.3", func() any { n++; h, _ := r.x.Hash("docs/F12.md"); return h })
+	}
+	a, b := state(), state()
+	if n != 1 || a != b {
+		t.Errorf("two queries with no change: %d computes; want 1", n)
+	}
+	r.src.Write("docs/F12.md")
+	r.burst()
+	state()
+	if n != 1 {
+		t.Errorf("after a touch: %d computes; want still 1", n)
+	}
+	r.edit("docs/F12.md", item("F12", "Two", ""))
+	r.burst()
+	if c := state(); n != 2 || c == a {
+		t.Errorf("after an edit: %d computes, value %v; want 2 and the new hash", n, c)
+	}
+	if other := r.x.State("another", func() any { return 7 }); other != 7 {
+		t.Errorf("another key gives %v", other)
+	}
+}
+
+// W7 (Q21.d, timed): at 50,000 items the work of one burst takes at most half of the time the window leaves.
+func TestBurstAtFiftyThousand(t *testing.T) {
+	if testing.Short() {
+		t.Skip("50,000 items: not in -short")
+	}
+	const n = 50000
+	budget := (time.Second - Window) / 2
+	es := make([]Entry, 0, n)
+	for i := range n {
+		es = append(es, parse(fmt.Sprintf("docs/R%d.md", i), []byte(item(fmt.Sprintf("R%d", i), "Requirement",
+			fmt.Sprintf("Traces to [[R%d]]. %s", (i+1)%n, strings.Repeat("Prose of a real item. ", 10))))))
+	}
+	w := newWorld(t)
+	x := fromEntries(es)
+	r := watchOn(t, w, x)
+	edit := item("R4242", "Requirement", "The needle word is quokka.")
+	r.edit("docs/R4242.md", edit)
+	r.waitArmed()
+	t0 := time.Now()
+	r.clock.Advance(Window)
+	b := r.nextBurst()
+	took := time.Since(t0)
+	t.Logf("one burst at %d items: %v (budget %v, the window of %v not counted)", n, took, budget, Window)
+	if !slices.Equal(b.Changed, []string{"docs/R4242.md"}) || !slices.Equal(x.Search("quokka"), []string{"docs/R4242.md"}) {
+		t.Errorf("burst %+v; want the edit in the answers", b)
+	}
+	if took > budget && !raceOn {
+		t.Errorf("one burst took %v; want at most %v", took, budget)
+	}
+}
