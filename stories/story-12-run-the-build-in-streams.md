@@ -42,12 +42,12 @@ se cfg set plan.deadline 2027-03-01 --project --why "first customer delivery"
 The deadline is a project setting, not a flag.
 
 ### Backlog one feature, with a short reason
-```shell
-se backlog F12 --why "not needed for the first customer"
-# expect: F12 and everything below it leave the trace and the reviews
-se backlog F12
-# expect: refused when the agent runs it: "only the person backlogs"
+```page
+cockpit: on F12, press "Backlog", reason "not needed for the first customer"
+# expect: F12 and everything below it leave the trace and the reviews; the cockpit lists F12 under "backlog"
 ```
+Backlogging is a reserved act (F53, F64), and the cockpit is its one place: there is no `se backlog`, and the agent
+has no tool for it. If the shell ever needs it, it becomes a subcommand of `se cockpit`, with its reason.
 
 ### Look at the plan again
 ```shell
