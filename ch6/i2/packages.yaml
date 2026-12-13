@@ -14,13 +14,13 @@
 #   test     the checks that show it, as short phrases
 #   names    the standard names of ch6/i2/contracts/names.yaml it writes or answers (6.3)
 #   refs     only where the inputs do not lead there: a source and what to look for in it
-#   trivial  true for boilerplate: its agent freezes the design input itself and goes on to the output (F56.g)
+#   trivial  true for boilerplate: it goes from the plan to the merge under the plan bless (F56.g)
 # A group sets element, milestone, review and phase for its packages; a package may override them.
 # review: person, or agent for enablers and spikes. No time estimates (DEC-U26).
 #
 # Trivial (F56.g, DEC-U32): the planner marks a work package trivial only where it is boilerplate (a port, an adapter
 # or a generator behind fixed contracts), meets the person nowhere and needs no decision. The person's plan bless
-# covers its design input; its output still waits for the person. cut64.py refuses a mark that breaks the rule below.
+# covers both its tabs; SE merges it when its own test run passes. cut64.py refuses a mark that breaks the rule below.
 person_facing: [IF4, IF5, F15, F56, F61, F64, Q9, Q20]
 
 milestones:
@@ -792,7 +792,7 @@ groups:
       WQ5.5: {title: Bless through the merge, kind: feature, serves: [F56.f], in: [WQ5.3, WQ4.2], do: "Keep a bless through an unchanged merge; lapse it otherwise.", out: merge rule, where: [se/internal/work/bless/merge.go], test: "a merge after a tool fix keeps the bless; a changed output returns"}
       WQ5.6: {title: Fix to a later package, kind: feature, serves: [F57.e], in: [WQ5.3], do: "Attach a fix as an open point of a later package.", out: forwarded fix, where: [se/internal/work/bless/forward.go], test: "the fix shows as an open point of the named package; the plan is unchanged"}
       WQ5.7: {title: Change travels, kind: feature, serves: [F57.i], in: [WQ5.4], do: "Send dependants back; align trivial changes; note broken designs.", out: change travel, where: [se/internal/work/bless/travel.go], test: "a trivial change gets no note; a broken decision gets an align note"}
-      WQ5.8: {title: Trivial input, kind: feature, serves: [F56.g], in: [WQ5.2, PL1.1], do: "Freeze a trivial package's design input under the plan bless.", out: trivial input rule, where: [se/internal/work/bless/trivial.go], test: "a trivial input freezes without the queue; one with a decision or a changed interface loses the mark and joins the queue; its output still waits for the person"}
+      WQ5.8: {title: Trivial package, kind: feature, serves: [F56.g], in: [WQ5.2, PL1.1], do: "Take a trivial package from the plan to the merge under the plan bless.", out: trivial package rule, where: [se/internal/work/bless/trivial.go], test: "a trivial package merges without the queue once SE's test run passes; one with a decision or a changed interface loses the mark and joins the queue"}
 
   WQ7:
     title: The flow

@@ -59,7 +59,7 @@ Week 2: your own project
 **Day 6**
 
 **Story 2: start a project · Chapter 1**
-First, you see that the team's last release landed, with its documentation hosted as pages (Story 5). Then the team gives you your own project. You start it and write the vision.
+First, you see that the team's last release went out, with its documentation hosted as pages (Story 5). Then the team gives you your own project. You start it and write the vision.
 
 Full story: [[story-02-start-a-project|Story 2: start a project]]
 

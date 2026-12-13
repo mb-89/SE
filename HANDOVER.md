@@ -96,8 +96,9 @@ Where it stands:
 - Undo, the call listener and `se tool` stay: Story 15 (day 8) shares the design for review, discusses unclear
   comments in a call with `se tool call-listener`, and goes one step back with `se tool undo` (DEC-U32).
 - Trivial work packages (F56.g, DEC-U32): the planner marks boilerplate that meets the person nowhere and uses only
-  fixed contracts; the plan bless covers its design input, and the output still waits for the person. 27 marked;
-  `cut64.py` refuses a wrong mark; WQ5.8 builds the rule.
+  fixed contracts; the plan bless covers both tabs, and SE merges it when its test run passes. No human review of
+  its own (a trial). 27 marked; `cut64.py` refuses a wrong mark; WQ5.8 builds the rule. Function C10 is now "Bless
+  and merge".
 - Next: 6.5 package verification.
 
 Inputs from chapter 5: `ch5/i2/` (5.1 `5.1-pugh.md`; 5.4 `records.md`; 5.5 `elements/blackboxes.md`,
@@ -311,7 +312,7 @@ From `se/`:
 - **Agents use MCP, people use the CLI** (from iteration 2, reverses CR-13 #814). Both are generated from the one registry, never by hand. Short, speaking tool names; descriptions load on demand. A spike first: how `se mcp` learns its chat.
 - **No special treatment** for single commands (such as `se push release`).
 - **One language.** Everything SE ships or tests is Go. This iteration's Python (chapter 6 and 7 checkers, chapter 8 tools, `tools/`, `book/gen.py`) is throw-away: port or drop it in iteration 2.
-- **No sub-agents.** Delegated work runs as child sessions of the current session, which the person can watch; each reports to the integrator. One branch per session; the integrator lands.
+- **No sub-agents.** Delegated work runs as child sessions of the current session, which the person can watch; each reports to the integrator. One branch per session; the integrator merges.
 - **Harness-neutral.** SE and its benchmark depend on no feature of one harness. Claude is built first; Copilot is
   backlogged (Story 13), not excluded. Windows is debt D1; macOS is untested.
 - **No human tests**, TDD always.
@@ -335,7 +336,7 @@ From `se/`:
 - 137 prose warnings of round 2 (mostly long sentences) stay.
 
 ## Lessons of iteration 1
-- Workers in their own sessions and branches, landed by one integrator, worked. Row numbers in CR-13 collided twice: give each session its own range up front.
+- Workers in their own sessions and branches, merged by one integrator, worked. Row numbers in CR-13 collided twice: give each session its own range up front.
 - Judged tests drift toward the judge's strictness. Write a rubric for the competent reader the person describes, and check the rubric before the run.
 - A test that fails for the wrong reason hides real failures. `SE_WRONG=1` and the red classification catch it; run them before a gate.
 - A long integrator session degrades. Hand over at the end of an iteration, or earlier.

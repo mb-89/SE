@@ -1,6 +1,6 @@
 # Row 9 Landing and flow: option search (step 4.3)
 
-Functions: C10 Bless and land, C11 Dispatch packages, C12 Release.
+Functions: C10 Bless and merge, C11 Dispatch packages, C12 Release.
 Requirements served: F56.b-f, F57.c-g, F58, C1, F15 (and F64, Q19 as they touch the row).
 Hub message types of the row (from `model.py`):
 C10 takes `request`, `package`, `result`, `verdict` and puts `item`, `package`, `answer`.

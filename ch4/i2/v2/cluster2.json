@@ -18,7 +18,7 @@
     "C3 Resolve step",
     "D2 Bind the agent",
     "C7 Guard actions",
-    "C10 Bless and land",
+    "C10 Bless and merge",
     "C11 Dispatch packages"
    ],
    [
@@ -108,7 +108,7 @@
    [
     "C5 Explain",
     "D3 Keep the repository",
-    "C10 Bless and land",
+    "C10 Bless and merge",
     "C11 Dispatch packages"
    ],
    [
@@ -183,7 +183,7 @@
    ],
    [
     "D3 Keep the repository",
-    "C10 Bless and land",
+    "C10 Bless and merge",
     "C11 Dispatch packages"
    ],
    [

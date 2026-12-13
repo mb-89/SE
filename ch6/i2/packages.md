@@ -742,7 +742,7 @@ Work queue; M3; review: person
 | WQ5.5 | Bless through the merge | feature | Keep a bless through an unchanged merge; lapse it otherwise. | merge rule | WQ5.3, WQ4.2 | F56.f | 60 |
 | WQ5.6 | Fix to a later package | feature | Attach a fix as an open point of a later package. | forwarded fix | WQ5.3 | F57.e | 61 |
 | WQ5.7 | Change travels | feature | Send dependants back; align trivial changes; note broken designs. | change travel | WQ5.4 | F57.i | 61 |
-| WQ5.8 | Trivial input | feature | Freeze a trivial package's design input under the plan bless. | trivial input rule | WQ5.2, PL1.1 | F56.g | 61 |
+| WQ5.8 | Trivial package | feature | Take a trivial package from the plan to the merge under the plan bless. | trivial package rule | WQ5.2, PL1.1 | F56.g | 61 |
 
 ### WQ7 The flow
 

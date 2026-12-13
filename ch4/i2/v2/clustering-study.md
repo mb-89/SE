@@ -33,7 +33,7 @@ Once the bus is out (case 2), a clear structure appears (Q 0.39), with four modu
 - **Cockpit:** Talk to the person, Exchange with colleagues, Render, Derive state, Propose next (around
   `state`, `page`).
 - **Quality gate:** Check work, Trace, Select and run tests, Release (around `trace`, `result`).
-- **Merge queue:** Keep the repository, Bless and land, Dispatch packages (around `package`).
+- **Merge queue:** Keep the repository, Bless and merge, Dispatch packages (around `package`).
 - Alone: Manage the installation, Run the benchmark, Explain. They touch only the bus.
 
 Between the modules run 6 narrow types on 5 links; between the subject rows run 15 type crossings on 11 links. The
