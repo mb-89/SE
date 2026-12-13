@@ -30,4 +30,4 @@ merged, and pushes its own branch. The integrator checks each result and merges 
 | RG1.3 | port, person review, trivial | session_01HPuFoHWtx56vwAazUhxxNw | green; 12 MCP tools with schemas from the manifests; unknown methods tolerated; old commands no longer served over MCP; three old tests retired with reasons; the same test fix as the integrator's (comment conflict only); about 6 minutes | 0 | yes, "trivial" was right; open: losing the old commands over MCP is a product choice |
 | LOG1.2 and LOG1.3 | feature, agent review (two cards, one session) | session_01HPuFoJPFMEeXthopqJqJp5 | running | | |
 | IT1.3 and IT1.4 | feature, agent review (two cards, one session) | session_01HPuFoHE6f6timQAfWdkJQ3 | running | | |
-| DI1.1 and DI1.2 | tool, agent review (two cards, one session) | (starting) | running | | |
+| DI1.1 and DI1.2 | tool, agent review (two cards, one session) | session_01HPuFoHEZCKorF6bdWvGYK7 | running | | |
