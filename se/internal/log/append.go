@@ -26,11 +26,13 @@ const TimeFormat = "2006-01-02T15:04:05.000Z"
 // write; a file that ends in a part line gets a line break first; a new file starts with Head.
 type Store interface {
 	Append(session, line string) error
+	// Read gives the whole file of session; a missing file is fs.ErrNotExist.
+	Read(session string) (string, error)
 }
 
 // flat keeps one entry on one line: a tab or a line break in a field is written as its escape (ported from
-// learn/oplog.go, op-log/1).
-var flat = strings.NewReplacer("\t", `\t`, "\n", `\n`, "\r", `\r`)
+// learn/oplog.go, op-log/1). A backslash is escaped too, so a read gives back the text it was given (LOG1.2).
+var flat = strings.NewReplacer(`\`, `\\`, "\t", `\t`, "\n", `\n`, "\r", `\r`)
 
 // Log is the Log element's append: it turns each log message into one line of its session's file.
 type Log struct {
@@ -52,8 +54,19 @@ func New(store Store, clock sio.Clock) *Log {
 	return &Log{store: store, clock: clock, lost: map[string]*loss{}}
 }
 
-// Serve answers log/append on the port of the instance log until stop.
-func (l *Log) Serve(p sio.HubPort) (stop func(), err error) { return p.Answer(Name, l.Append) }
+// Serve answers log/append and log/read on the port of the instance log until stop.
+func (l *Log) Serve(p sio.HubPort) (stop func(), err error) {
+	stopAppend, err := p.Answer(Name, l.Append)
+	if err != nil {
+		return nil, err
+	}
+	stopRead, err := p.Answer(ReadName, l.Read)
+	if err != nil {
+		stopAppend()
+		return nil, err
+	}
+	return func() { stopAppend(); stopRead() }, nil
+}
 
 // AppendRaw reads a log message strictly from JSON, as the hub does, and appends it. A newer version, an unknown
 // field or another type is refused with Q5 before anything is written.

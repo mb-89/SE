@@ -225,6 +225,37 @@ func TestAskDrivesTheResponder(t *testing.T) {
 	passes(t, f)
 }
 
+// F10: AskRaw sends bytes as they are: a newer ask is refused with Q5 before the responder sees it; a right ask
+// reaches the responder and its answer comes back.
+func TestAskRaw(t *testing.T) {
+	f := run(func(kt kit.T) {
+		h := New(kt, "process")
+		got := 0
+		stop, err := h.Port().Answer("guard/check", func(ask msg.Message) ([]msg.Message, error) {
+			got++
+			return kit.Load(kt, "verdict/a-force-push-refused.yaml"), nil
+		})
+		if err != nil {
+			kt.Fatalf("Answer: %v", err)
+		}
+		defer stop()
+		_, err = h.AskRaw("guard/check", kit.Newer(kt, "action/a-force-push-by-the-agent.yaml"))
+		if r := kit.Refused(kt, err); r != nil && !strings.Contains(r.Remedy, "update se") {
+			kt.Errorf("the remedy: %q", r.Remedy)
+		}
+		if got != 0 {
+			kt.Errorf("the responder got a newer ask")
+		}
+		data, _ := msg.Encode(kit.Load(kt, "action/a-force-push-by-the-agent.yaml")[0])
+		a, err := h.AskRaw("guard/check", data)
+		if err != nil || len(a) != 1 || got != 1 {
+			kt.Fatalf("AskRaw of a right ask: %v %v (%d asks)", a, err, got)
+		}
+		kit.Sends(kt, a[0], "verdict/a-force-push-refused.yaml")
+	})
+	passes(t, f)
+}
+
 // F9: ScriptJSON reads the calls of contracts.json; the Hub's sio.Hub opens only the instance's port.
 func TestScriptJSONAndHub(t *testing.T) {
 	f := run(func(kt kit.T) {
