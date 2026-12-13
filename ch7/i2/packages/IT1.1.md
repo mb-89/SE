@@ -117,8 +117,8 @@ A mutation check after green, one at a time:
 - `se/internal/io/logfile/logfile.go`: `StateDir` is now `statedir.Root` plus `sessions`; `Open` uses
   `statedir.Outside`. The refusal text now ends "SE's state never enters the repository".
 - `se/internal/msg/kit/fixtures/request/vc-read-the-remotes.yaml`: the ask of the example "the remotes".
-- Tests: `se/internal/items/index_test.go` (T1 to T11, and a failed save), `race_test.go` and `norace_test.go` (the
-  timed tests report and do not assert under `-race`), `se/internal/io/statedir/suite_test.go` (S1 to S4).
+- Tests: `se/internal/items/index_test.go` (T1 to T11, and a failed save), `race_test.go` (the timed tests
+  report and do not assert under `-race`; it reads the build settings, because only the OS door may carry build tags), `se/internal/io/statedir/suite_test.go` (S1 to S4).
 
 `gofmt`, `go vet ./...` and `go test ./...` in `se/` pass, the old tests included. `go test -race` of the changed
 packages passes. `SE_REAL=1 go test -race ./internal/io/statedir/ ./internal/io/logfile/` passes.
@@ -185,5 +185,5 @@ Under `-race` the cold index takes 1.5 s and the restart 0.23 s. These times are
    test that `contracts.md` means for a caller that does not ask the example's op?
 5. **The 50,000-item queries (Q21.a, Q21.c) run on an index made in memory**, not through the bus and Git. A cold
    build of 50,000 items through the bus was not timed. SP10 estimates 3.1 s of Git reads for it.
-6. **The timed tests are not asserted under `-race` (`raceOn`).** Question: is that the "margin" the person wants,
+6. **The timed tests are not asserted under `-race` (`raceOn`, read from the build settings).** Question: is that the "margin" the person wants,
    or should timed tests move to a suite tag of the overhaul tier?
