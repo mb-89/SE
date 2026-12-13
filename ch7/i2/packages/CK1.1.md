@@ -21,7 +21,7 @@ id rule, the link rule, a constructor, the level of a rule from `settings/effect
 | # | Decision | Reason | Rejected |
 |---|---|---|---|
 | K1 | The shape is `msg.Finding`. Its `Check` already asks cause, expectation, remedy and link, and a severity of `info`, `warning`, `error` or `critical`. | CK1 D1; the session's instruction: reuse it. One type on the hub. | A `checks.Finding` type: two shapes again. |
-| K2 | The id is `<rule>@<path>`, then `:<line>` when the line tells the finding apart, or `#<part>` when a named part does. A finding with no path is `<rule>`. | The contract example `links.missing@docs/plan.md:14`; items (IT1.3) already use `<rule>@<path>`. A part keeps the id stable when lines move. | `<rule>/<path>/<what>` (VC1.3, DI1): a slash is also the path's separator, so the parts cannot be read back. |
+| K2 | The id is `<rule>@<path>`, then `:<line>` when the line tells the finding apart, or `#<part>` when a named part does (a section, a link target; no space, no `@`). A finding with no path is `<rule>`. | The contract example `links.missing@docs/plan.md:14`; items (IT1.3) already use `<rule>@<path>`. A part keeps the id stable when lines move. | `<rule>/<path>/<what>` (VC1.3, DI1): a slash is also the path's separator, so the parts cannot be read back. |
 | K3 | The link is `se help <rule>`. | Every check today writes it; EX1 resolves the name (Q5.d). | A URL into the book: the book moves; help resolves. |
 | K4 | The 17 old rules keep `api.Finding` and their pipeline (`findings.json`, `cli.Answer`). `Shape` gives an old finding the new shape with the expectation of its rule. A rule with no expectation is refused. | Moving `api.Finding` out touches `app`, `cli`, `state`, `testsel`, `learn` and `findings.json`: not mechanical. CK1 D2 drops `findings.json` later. | Move the old rules now: a large change across old packages with no package of its own. |
 | K5 | The level of a rule comes from `settings/effective`, key `finding.<rule>`: `off` drops the finding, `warn` is `warning`, the others are as written. No key: the severity the check gave. | CK1 D5; MF1.2's finding (the story writes `warn`, the type says `warning`). ST1.1 gives the value. | Read `rule.<id>.level` of old SE: the new keys are `finding.<rule>`. |
@@ -85,7 +85,11 @@ old rules), `Shape` and `ShapeAll` (an old `api.Finding` to `msg.Finding`), `Lev
 **Moved (K6), by their id string only:** VC1.3 `boundary/git.go` (`boundary.git@<path>:<line>`, and
 `#door`), DI1.1 `designinput/designinput.go` (`<rule>@<path>#<what>`), DI1.2 `designoutput/designoutput.go`
 (`design-output.section@<path>#<section>`). The test of VC1.3 that names the id, and the fixture
-`finding/a-design-input-without-a-story.yaml`, follow. `ch7/i2/packages/VC1.3.md` G5 still names the old form; it
+`finding/a-design-input-without-a-story.yaml`, follow. IT1.5 merged while this package was in work; after the
+merge its link findings moved from `<rule>@<path>:[[<target>]]` to `<rule>@<path>#<target>` (two strings in
+`items/findings.go`, five in its test), because `:` is the line's mark. The MSG1 fixture
+`finding/a-link-that-names-no-item.yaml` had the id `links.missing/docs/plan.md/14`; it now has the contract's key
+`links.missing@docs/plan.md:14`. `ch7/i2/packages/VC1.3.md` G5 still names the old form; it
 is another package's record, so it is not edited.
 
 **Every check and where it stands.**
@@ -96,6 +100,7 @@ is another package's record, so it is not edited.
 | Design input | DI1.1 | `msg.Finding` | id only |
 | Design output | DI1.2 | `msg.Finding` | id only |
 | Item template answer (`items.template`) | IT1.3 | `msg.Finding`, id `<rule>@<path>` | no change needed |
+| Item findings (`items.unreadable`, `items.link-missing`, `items.link-ambiguous`) | IT1.5 | `msg.Finding` | id only: `:[[<target>]]` became `#<target>` |
 | Shell rules | SH1.1 | `msg.Verdict` (a guard, no finding) | no |
 | Private check | PC1 | `msg.Refusal` and hits (no finding) | no |
 | The 17 old rules (`des-004` ... `se-009`) | old SE: `checks`, `testsel`, `state`, `learn`, `land`, `app` | `api.Finding`, no expectation, no link | no: `Shape` gives them the shape on the way out |
@@ -108,7 +113,7 @@ the output page for the person.
 
 **Findings for later packages.**
 
-- IT1.5 (item findings, in work now): build each finding with `checks.New(rule, severity, path, line, part,
+- IT1.5 (item findings; merged during this package, its ids moved as said above): build each new finding with `checks.New(rule, severity, path, line, part,
   cause, expectation, remedy)`, or, without importing `checks`, write the id as `<rule>@<path>` with `:<line>` or
   `#<part>` and the link as `se help <rule>`. Check the result with `msg.Finding.Check` and `kit.Sends` against
   `finding/a-link-that-names-no-item.yaml` (with a line) or `finding/a-design-input-without-a-story.yaml` (without).

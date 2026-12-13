@@ -16,8 +16,8 @@ import (
 // FindingsName is the value the checks write.
 const FindingsName = "findings/checks"
 
-// ID gives the id of a finding: <rule>@<path>, then #<part> when a named part tells it apart, else :<line> when it
-// has a line; <rule> alone with no path (K2).
+// ID gives the id of a finding: <rule>@<path>, then #<part> when a named part tells it apart (a section, a link
+// target), else :<line> when it has a line; <rule> alone with no path (K2). A part has no space and no @.
 func ID(rule, p string, line int, part string) string {
 	switch {
 	case p == "":

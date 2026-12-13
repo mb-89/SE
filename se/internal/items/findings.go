@@ -143,14 +143,14 @@ func IndexFindings(x *Index) []msg.Finding {
 				}
 				files := slices.Clone(named[strings.TrimSuffix(name, ".md")])
 				sort.Strings(files)
-				id := RuleLinkAmbiguous + "@" + p + ":[[" + t + "]]"
+				id := RuleLinkAmbiguous + "@" + p + "#" + t // CK1.1, checks.ID
 				byID[id] = finding(RuleLinkAmbiguous, id, p,
 					"link [["+t+"]] names more than one item: "+strings.Join(files, ", "),
 					"every link names exactly one item",
 					"write the link with the folder, for example [["+strings.TrimSuffix(files[0], ".md")+"]]")
 				continue
 			}
-			id := RuleLinkMissing + "@" + p + ":[[" + t + "]]"
+			id := RuleLinkMissing + "@" + p + "#" + t // CK1.1, checks.ID
 			byID[id] = finding(RuleLinkMissing, id, p, "link [["+t+"]] names no item",
 				"every link names an existing item", "fix the link or add "+name)
 		}

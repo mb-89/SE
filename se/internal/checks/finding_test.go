@@ -17,7 +17,7 @@ import (
 )
 
 // idForm is the id rule K2: <rule>@<path>, then :<line> or #<part>; or <rule> alone.
-var idForm = regexp.MustCompile(`^[a-z0-9.-]+(@[^@:#\s]+(:[1-9][0-9]*|#[a-z0-9.-]+)?)?$`)
+var idForm = regexp.MustCompile(`^[a-z0-9.-]+(@[^@:#\s]+(:[1-9][0-9]*|#[^\s@]+)?)?$`)
 
 // plantedGit is a Go file outside the Git boundary that runs git.
 const plantedGit = `package plant
