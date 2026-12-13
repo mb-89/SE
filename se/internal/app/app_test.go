@@ -429,19 +429,16 @@ func TestNewWritesProjectFiles(t *testing.T) {
 	}
 }
 
-// CR-9 K3 (Q3): the agent's se new in a foreign project is allowed, from its shell (the chat's caller) and over
-// se mcp: it is the person's ask, passed on by the agent. It adds only SE's missing files.
+// CR-9 K3 (Q3): the agent's se new in a foreign project is allowed from its shell (the chat's caller): it is the
+// person's ask, passed on by the agent. It adds only SE's missing files. RG1.3: the half over se mcp went; the agent's
+// tool se_new sends project/new, which the element that rebuilds se new answers.
 func TestAgentNewInAForeignProject(t *testing.T) {
 	x, tree := world(t, false)
 	x.Env = map[string]string{"SE_CHAT": "c1"}
 	if code, out, errs := runOld(x, "", "new", "demo"); code != 0 || !strings.Contains(out, "new SE project demo") {
 		t.Fatalf("new demo: %d %q %q", code, out, errs)
 	}
-	in := `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"new","arguments":{"args":[]}}}`
-	if _, out, _ := run(x, in, "mcp"); !strings.Contains(out, "wrote se.toml") || strings.Contains(out, `"isError":true`) {
-		t.Fatalf("mcp: %s", out)
-	}
-	for _, p := range []string{"se.toml", ".gitignore", "demo/se.toml"} {
+	for _, p := range []string{"demo/se.toml"} {
 		if _, err := tree.Read(p); err != nil {
 			t.Fatalf("no %s", p)
 		}
