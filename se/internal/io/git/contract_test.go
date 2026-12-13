@@ -2,6 +2,7 @@ package git
 
 import (
 	"errors"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -37,6 +38,9 @@ type rig struct {
 	// far gives the commit messages of a branch on the remote's side (the bare repository), newest first; false
 	// when the remote has no such branch
 	far func(remote, branch string) ([]string, bool)
+	// elsewhere is another worker's commit on the remote's branch, pushed there not through the module; it gives
+	// the commit's id
+	elsewhere func(remote, branch, message string) string
 }
 
 // date is the date of the rig's commits.
@@ -412,6 +416,142 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 			t.Error("a fetch from a remote that does not exist passed")
 		}
 	})
+	// VC1.2: push with a lease. elsewhere is another worker's push to the remote's branch.
+	lease := func(t *testing.T) (rig, string) {
+		r := make(t)
+		r.remote("origin")
+		if err := r.g.Push("origin", "main"); err != nil {
+			t.Fatal(err)
+		}
+		l, _ := r.g.Log("main")
+		return r, l[0].ID
+	}
+	mine := func(t *testing.T, r rig, path string) string {
+		r.write(path, path+"\n")
+		id, err := r.g.Commit("mine", nil, []string{path})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	t.Run("a lease that holds pushes the branch (VC1.2 P1)", func(t *testing.T) {
+		r, seen := lease(t)
+		id := mine(t, r, "m.md")
+		if err := r.g.PushWithLease("origin", "main", seen); err != nil {
+			t.Fatal(err)
+		}
+		if far, ok := r.far("origin", "main"); !ok || len(far) != 2 || far[0] != "mine" {
+			t.Fatalf("far side of main: %q %v", far, ok)
+		}
+		if got := r.refs()["refs/remotes/origin/main"]; got != id {
+			t.Errorf("origin/main = %q, want %q", got, id)
+		}
+	})
+	t.Run("a stale lease is refused: Moved with the remote's id, the remote unchanged (VC1.2 P2, the card's test)", func(t *testing.T) {
+		r, seen := lease(t)
+		other := r.elsewhere("origin", "main", "other worker")
+		mine(t, r, "m.md")
+		err := r.g.PushWithLease("origin", "main", seen)
+		var moved *sio.Moved
+		if !errors.As(err, &moved) {
+			t.Fatalf("want *Moved, got %v", err)
+		}
+		if *moved != (sio.Moved{Remote: "origin", Branch: "main", Now: other}) {
+			t.Errorf("moved %+v, want now %s", *moved, other)
+		}
+		if far, _ := r.far("origin", "main"); len(far) != 2 || far[0] != "other worker" {
+			t.Errorf("the remote changed: %q", far)
+		}
+	})
+	t.Run("a lease that matches but is not merged is refused, not forced (VC1.2 P3, SP10)", func(t *testing.T) {
+		r, _ := lease(t)
+		other := r.elsewhere("origin", "main", "other worker")
+		mine(t, r, "m.md")
+		if err := r.g.Fetch("origin"); err != nil {
+			t.Fatal(err)
+		}
+		err := r.g.PushWithLease("origin", "main", other)
+		var moved *sio.Moved
+		if !errors.Is(err, sio.ErrNotMerged) || errors.As(err, &moved) {
+			t.Errorf("the lease matched but main does not hold it: want ErrNotMerged, got %v", err)
+		}
+		if far, _ := r.far("origin", "main"); len(far) != 2 || far[0] != "other worker" {
+			t.Errorf("another worker's commit is gone from the remote: %q", far)
+		}
+	})
+	t.Run("after a fetch and a merge the lease push goes through (VC1.2 P4)", func(t *testing.T) {
+		r, _ := lease(t)
+		other := r.elsewhere("origin", "main", "other worker")
+		mine(t, r, "m.md")
+		if err := r.g.Fetch("origin"); err != nil {
+			t.Fatal(err)
+		}
+		if _, conflicts, err := r.g.Merge("origin/main", "merge origin/main", nil); err != nil || len(conflicts) > 0 {
+			t.Fatalf("%v %v", conflicts, err)
+		}
+		if err := r.g.PushWithLease("origin", "main", other); err != nil {
+			t.Fatal(err)
+		}
+		far, _ := r.far("origin", "main")
+		if len(far) != 4 || far[0] != "merge origin/main" {
+			t.Errorf("far side of main: %q", far)
+		}
+		if !slices.Contains(far, "other worker") || !slices.Contains(far, "mine") {
+			t.Errorf("a commit is missing on the remote: %q", far)
+		}
+	})
+	t.Run("an empty lease makes a new branch, and is stale once the branch is there; nothing to send passes (VC1.2 P5)", func(t *testing.T) {
+		r, _ := lease(t)
+		r.branch("w1")
+		mine(t, r, "w.md")
+		if err := r.g.PushWithLease("origin", "w1", ""); err != nil {
+			t.Fatal(err)
+		}
+		if far, ok := r.far("origin", "w1"); !ok || far[0] != "mine" {
+			t.Fatalf("far side of w1: %q %v", far, ok)
+		}
+		l, _ := r.g.Log("w1")
+		if err := r.g.PushWithLease("origin", "w1", ""); err != nil { // git: "up to date", the lease is not looked at
+			t.Errorf("a push with nothing to send: %v", err)
+		}
+		mine(t, r, "w2.md")
+		err := r.g.PushWithLease("origin", "w1", "")
+		var moved *sio.Moved
+		if !errors.As(err, &moved) || moved.Now != l[0].ID {
+			t.Errorf("want *Moved at %s, got %v", l[0].ID, err)
+		}
+		if far, _ := r.far("origin", "w1"); len(far) != 2 {
+			t.Errorf("the remote changed: %q", far)
+		}
+	})
+	t.Run("a hook's refusal of a lease push is the remote's reason, not Moved (VC1.2 P6)", func(t *testing.T) {
+		r := make(t)
+		r.refuse("origin", "pushes are closed today")
+		err := r.g.PushWithLease("origin", "main", "")
+		var moved *sio.Moved
+		if err == nil || errors.As(err, &moved) || !strings.Contains(err.Error(), "pushes are closed today") {
+			t.Fatalf("got %v", err)
+		}
+		if _, ok := r.far("origin", "main"); ok {
+			t.Error("the refused branch is on the remote")
+		}
+	})
+	t.Run("a plain push that is not a fast-forward is refused, the remote unchanged (VC1.2 P7)", func(t *testing.T) {
+		r, _ := lease(t)
+		r.elsewhere("origin", "main", "other worker")
+		mine(t, r, "m.md")
+		err := r.g.Push("origin", "main")
+		if err == nil {
+			t.Fatal("a push that is not a fast-forward passed")
+		}
+		var moved *sio.Moved
+		if errors.As(err, &moved) {
+			t.Errorf("a plain push keeps the remote's text (C26), got %v", err)
+		}
+		if far, _ := r.far("origin", "main"); len(far) != 2 || far[0] != "other worker" {
+			t.Errorf("the remote changed: %q", far)
+		}
+	})
 	t.Run("reads see a commit made outside the module at once (VC1.1 G4, SP10 freshness)", func(t *testing.T) {
 		r := make(t)
 		if _, err := r.g.Show("HEAD", "a.md"); !errors.Is(err, sio.ErrNotFound) {
@@ -692,6 +832,18 @@ func TestFake(t *testing.T) {
 				}
 				return msgs, true
 			},
+			elsewhere: func(remote, branch, m string) string {
+				url, _ := f.RemoteURL(remote)
+				b := f.Bare(url)
+				parent := b.Refs[branch]
+				tree := maps.Clone(f.treeOf(parent))
+				tree["elsewhere.md"] = []byte(m + "\n")
+				head := f.refs[f.head]
+				id := f.add([]string{parent}, m, tree, []string{"elsewhere.md"})
+				f.refs[f.head] = head // another worker's commit: the local branch stays where it is
+				b.Refs[branch] = id
+				return id
+			},
 		}
 	})
 }
@@ -793,6 +945,17 @@ func TestReal(t *testing.T) {
 					}
 				}
 				return msgs, true
+			},
+			elsewhere: func(remote, branch, m string) string {
+				w := filepath.Join(t.TempDir(), "w")
+				sh(d, "clone", "-q", "-b", branch, filepath.Join(d, remote+".git"), w)
+				if err := os.WriteFile(filepath.Join(w, "elsewhere.md"), []byte(m+"\n"), 0o644); err != nil {
+					t.Fatal(err)
+				}
+				sh(w, "add", "elsewhere.md")
+				sh(w, "commit", "-q", "-m", m)
+				sh(w, "push", "-q", "origin", branch)
+				return strings.TrimSpace(gitOut(t, w, "rev-parse", "HEAD"))
 			},
 		}
 	})

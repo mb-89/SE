@@ -375,11 +375,6 @@ func (r *Real) Unstash() error {
 }
 
 // Push answers the remote's reason, unchanged, when the push is refused (C26).
-func (r *Real) Push(remote, ref string) error {
-	_, err := r.git("", "push", "-q", remote, ref)
-	return err
-}
-
 // Remotes: see sio.VersionControl. `git remote -v` gives each remote twice, for fetch and push; the fetch URL counts.
 func (r *Real) Remotes() ([]sio.Remote, error) {
 	out, err := r.git("", "remote", "-v")
@@ -401,11 +396,6 @@ func (r *Real) Remotes() ([]sio.Remote, error) {
 func (r *Real) Fetch(remote string) error {
 	_, err := r.git("", "fetch", "-q", "--tags", remote)
 	return err
-}
-
-// PushWithLease: VC1.2 builds it on the real module.
-func (r *Real) PushWithLease(remote, branch, expect string) error {
-	return fmt.Errorf("git.push with lease: %w (VC1.2)", sio.ErrNotImplemented)
 }
 
 func (r *Real) CheckoutNew(branch string) error {
