@@ -105,7 +105,8 @@ this mutation, because the path and args checks refuse them first.
   fields. PS2.2 decides what the real check reads.
 - P3: the files port of the tests has the table of `Owners()`. The `files.Default()` table of `se` main does not
   have it yet (see findings).
-- `Index.set` calls `derive`, which is O(n). At 50,000 items a put costs one full derive (tens of ms).
+- `Index.set` calls `derive`, which is O(n). At 50,000 items a put costs one full derive (0.25 s, measured in
+  IT1.4).
 
 **Findings for later packages.**
 
