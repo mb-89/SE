@@ -56,12 +56,13 @@ func modules(dir string, env map[string]string, opened *[]*git.Real) sio.IO {
 	install := home + "/.se"
 	vc := &git.Real{Dir: top}
 	*opened = append(*opened, vc)
+	h := seHub(env, top)
 	return sio.IO{
 		Files: files.Real{Root: top, Rules: files.Rules{Owners: files.Default(), Temp: os.TempDir(), Install: install, Home: home},
 			Clock: clock.Real{}},
 		Git:      vc,
 		Identity: git.RealIdentity{},
-		Programs: programs.Real{Dir: top},
+		Programs: programs.Real{Dir: top, Hub: h.ChildEnv},
 		Harness:  harness.NewReal(top, env),
 		Clock:    clock.Real{},
 		OS:       osdoor.Real{},
@@ -72,13 +73,13 @@ func modules(dir string, env map[string]string, opened *[]*git.Real) sio.IO {
 		Dir:      dir,
 		Temp:     os.TempDir(),
 		At:       func(d string) sio.IO { return modules(d, env, opened) },
-		Hub:      seHub(env, top),
+		Hub:      h,
 	}
 }
 
 // seHub is the machine's hub for the project at top (HUB1.2). It connects at the first port an element opens, so
 // a command that uses no hub starts none; it loads the wiring built into se first.
-func seHub(env map[string]string, top string) sio.Hub {
+func seHub(env map[string]string, top string) *hub.Lazy {
 	return hub.NewLazy(func() (*hub.Bus, error) {
 		m, err := hub.ForSE(env, runtime.GOOS)
 		if err != nil {

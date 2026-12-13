@@ -13,43 +13,21 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"strings"
 	"sync"
 
 	sio "se/internal/io"
+	"se/internal/io/statedir"
 )
 
-// StateDir gives the folder of a workspace's session logs: $XDG_STATE_HOME/se/<workspace>/sessions, else
-// $HOME/.local/state/se/<workspace>/sessions; on Windows %LOCALAPPDATA%\se\<workspace>\sessions (LOG1 D1).
+// StateDir gives the folder of a workspace's session logs: the state folder of statedir.Root, then sessions:
+// $XDG_STATE_HOME/se/<workspace>/sessions, else $HOME/.local/state/se/<workspace>/sessions; on Windows
+// %LOCALAPPDATA%\se\<workspace>\sessions (LOG1 D1).
 func StateDir(o sio.OS, workspace string) (string, error) {
-	if workspace == "" || workspace == "." || workspace == ".." || strings.ContainsAny(workspace, `/\:`) {
-		return "", fmt.Errorf("the workspace %q is no folder name", workspace)
-	}
-	name, _, err := o.Name()
+	root, err := statedir.Root(o, workspace)
 	if err != nil {
 		return "", err
 	}
-	env := func(k string) string {
-		v, ok, _ := o.Env(k)
-		if !ok {
-			return ""
-		}
-		return v
-	}
-	var base []string
-	switch {
-	case name == "windows" && env("LOCALAPPDATA") != "":
-		base = []string{env("LOCALAPPDATA")}
-	case name == "windows":
-		return "", errors.New("LOCALAPPDATA is not set: SE finds no state folder for the log")
-	case env("XDG_STATE_HOME") != "":
-		base = []string{env("XDG_STATE_HOME")}
-	case env("HOME") != "":
-		base = []string{env("HOME"), ".local", "state"}
-	default:
-		return "", errors.New("neither XDG_STATE_HOME nor HOME is set: SE finds no state folder for the log")
-	}
-	return o.Join(append(base, "se", workspace, "sessions")...)
+	return o.Join(root, "sessions")
 }
 
 // Real is the door on disk: the files <dir>/<session>.log.
@@ -64,46 +42,13 @@ func Open(dir, repo, head string) (*Real, error) {
 	if !filepath.IsAbs(dir) {
 		return nil, fmt.Errorf("the log folder %q is not an absolute path", dir)
 	}
-	if err := outside(filepath.Clean(dir), filepath.Clean(repo)); err != nil {
-		return nil, err
-	}
-	if err := outside(resolved(dir), resolved(repo)); err != nil {
+	if err := statedir.Outside(dir, repo, "the log folder"); err != nil {
 		return nil, err
 	}
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, err
 	}
 	return &Real{dir: dir, head: head}, nil
-}
-
-// resolved gives p with the links of its deepest existing folder resolved, so a link into the repository is seen
-// before any folder is made.
-func resolved(p string) string {
-	p = filepath.Clean(p)
-	var rest []string
-	for {
-		if r, err := filepath.EvalSymlinks(p); err == nil {
-			return filepath.Join(append([]string{r}, rest...)...)
-		}
-		parent := filepath.Dir(p)
-		if parent == p {
-			return filepath.Join(append([]string{p}, rest...)...)
-		}
-		rest = append([]string{filepath.Base(p)}, rest...)
-		p = parent
-	}
-}
-
-// outside refuses dir when it is repo or lies below it.
-func outside(dir, repo string) error {
-	if repo == "" || repo == "." {
-		return nil
-	}
-	rel, err := filepath.Rel(repo, dir)
-	if err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
-		return fmt.Errorf("the log folder %s is in the repository %s; logs never enter the repository", dir, repo)
-	}
-	return nil
 }
 
 // Append adds line and its line break to the file of session in one write. A file that ends in a part line (a cut
