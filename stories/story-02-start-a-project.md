@@ -39,12 +39,12 @@ I need a test rig for brake pads, about 200 bar
 `se new` is a tool for the agent and a shell command; a person in a session says it in words.
 
 ### Answer its questions and make the decisions it asks for
-```shell
-se check
-# expect: exit 0 with warnings listed, each with cause and remedy
-se push
-# expect: exit 1 while an error is open; says the error and "nothing reached main"
+```session
+use the 300 bar pump; the 200 bar one has no margin
+# expect: the agent records the design decision with its options and its reason (F8.d)
+# expect: an output that breaks a guardrail is a warning with cause and remedy; the status bar's W count goes up, and the work goes on
 ```
+The push guard is shown in Story 3.
 
 ### Ask how SE works, at any point
 ```session
