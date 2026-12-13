@@ -13,7 +13,7 @@ review: person
 
 Settings become their own infrastructure element with a lean interface: an element registers the parameters it
 needs, anyone reads them with their source, and only actors on the write list change them. Project settings move
-from `se.toml` (TOML, against C10) to a Markdown item with YAML front matter; chat overrides stay local to the chat
+from `se.toml` (TOML, against C10) to `se.yaml` at the top level; chat overrides stay local to the chat
 and survive compaction.
 
 ## Decisions to bless
@@ -21,11 +21,11 @@ and survive compaction.
 | # | Proposal | Because | Instead (rejected) |
 |---|---|---|---|
 | D1 | `Register(Param{Key, Type, Default, Help, Reserved})` at start by each element; `Get(key) (Value, Source)`; `Set(key, value, by, why)`; nothing else | "Register a parameter, read, write; none sees how it stores" (the person) | Today's schema maps with defaults only: no type, help or reserved flag |
-| D2 | Project settings are one item, `se/settings.md`, with the values in YAML front matter and the person's notes as prose; per-step overrides nest under `steps:` | Settings as items (DEC-7a); YAML (C10) | `se.toml`: TOML is a second data language |
+| D2 | Project settings are key-value pairs in one YAML file at the top level, `se.yaml`, which also marks an SE project; per-step overrides nest under `steps:`. The description of each parameter is Markdown, one per parameter | "The values are just configuration" (the person, CR-19); YAML (C10) | `se/settings.md` with the values in front matter: settings are no prose. `se.toml`: TOML is a second data language |
 | D3 | Layers, highest first: chat override, project, the registered default; each value reports its layer as its source | F11.e, F11.f, kept from iteration 1 | More layers (user, machine): no requirement asks |
 | D4 | Reserved parameters (F11.d) can be set only by a person; an agent's `Set` is refused with the command the person can run; the write list of 7a decides who may write the settings item at all | F64, DEC-7a | Trust the agent and log it |
 | D5 | Chat overrides live in the chat's local state outside the repository, keyed by the chat id, and are re-read after compaction, resume or restart | F11.b | Overrides in the repository: one chat's choice would reach everyone |
-| D6 | Migration: on first start of this version, `se.toml` is read once, written as `se/settings.md`, and removed in the same checkpoint | No manual migration (Q6) | Keep reading both |
+| D6 | Migration: on first start of this version, `se.toml` is read once, written as `se.yaml`, and removed in the same checkpoint | No manual migration (Q6) | Keep reading both |
 
 ## Open points
 
@@ -86,7 +86,7 @@ Lowered link checks while the old book is migrated (decided 14 Dec).
 ## Test plan
 
 - G1: a table over the three layers. G2: agent and person callers through the fake harness. G3: compaction, resume
-  and restart events in the fake harness. G4: a sample `se.toml` before, `se/settings.md` after. G5: remove one
+  and restart events in the fake harness. G4: a sample `se.toml` before, `se.yaml` after. G5: remove one
   registered guard parameter and run the other guards' tests.
 
 ## Builds on

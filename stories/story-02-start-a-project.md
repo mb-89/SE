@@ -30,14 +30,13 @@ Outside an SE project, `--agent se` picks SE; inside one, a plain `claude` does 
 report says the same.
 
 ### Describe your problem freely
-The agent calls `se new` with a name it proposes from your words.
-```shell
-se new brake-test-rig
-# expect: exit 0
-# expect: the folder is a Git repository with SE's marker file `se.toml`
-# expect: says "Chapter 1, step 1.1: the problem"
-# expect: loads the guidance of step 1.1 alone
+```session
+I need a test rig for brake pads, about 200 bar
+# expect: the agent proposes the name "brake-test-rig" and, after your yes, calls `se new brake-test-rig`
+# expect: the folder is a Git repository with SE's marker and settings file `se.yaml`
+# expect: the status bar shows "brake-test-rig · iteration 1 · step 1.1"; only step 1.1's guidance loads
 ```
+`se new` is a tool for the agent and a shell command; a person in a session says it in words.
 
 ### Answer its questions and make the decisions it asks for
 ```shell
