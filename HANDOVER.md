@@ -65,7 +65,10 @@ Where it stands:
   when its work is done, a gate, a retro (the main session's notes). An overhaul runs first in the retro it is due in;
   there is no `/se:overhaul` (DEC-U9, F22.g, F54.c, R18). Where the harness offers artifacts, notes go into one
   private notes artifact per project, one document per note; else the local log. A retro deletes what it collected.
-- Next: 6.3, contracts between elements, with the reader's notes for 6.3.
+- 6.3 drafted: `ch6/i2/contracts/` (names, types, ports, wiring), checked by `ch6/i2/contracts63.py`, which writes
+  `ch6/i2/contracts.md` (0 errors; 100 element pairs). Design changes DEC-U16 to DEC-U24 in `ch5/i2/records.md`;
+  element cards updated (Help, Clock, Programs; Version control owns GitHub). Undo and Call listener are not wired
+  until 6.4 decides. Next: a fresh reader checks 6.3, then 6.4 work packages.
 
 Inputs from chapter 5: `ch5/i2/` (5.1 `5.1-pugh.md`; 5.4 `records.md`; 5.5 `elements/blackboxes.md`,
 `elements/interfaces.md`; 5.6 `fit/`, mostly `fit/budgets.md` and `fit/walk-round2.md`). The trace is mechanical:

@@ -1,0 +1,260 @@
+# 6.3 Ports: each instance names its ports locally and never another element (MSG1 D1).
+# A port: "<dir> <type>". dir: out (writes a value), in (reads a value), answer (responds to a request),
+# call (sends a request). wiring.yaml binds each port to a standard name in names.yaml.
+# element: the 5.5 element the instance belongs to. io: the outside things the instance alone touches (pure core,
+# CR-18: every other instance reaches the world through the hub).
+
+agent:
+  element: Agent binding
+  io: [the harness (ACP, hooks, headless command line, MCP), the harness's artifact tools]
+  ports:
+    events: out session
+    guard: call action
+    settings: in settings
+    manifests: in item
+    step: in step
+    findings: in finding
+    status: in state
+    advice: in answer
+    start: answer request
+    ask: answer request
+    notes-artifact: answer note
+    next: call request
+    cfg-get: call request
+    cfg-set: call request
+    help: call request
+    note: call request
+    retro: call request
+    accept: call request
+    release: call request
+    benchmark: call request
+    push: call request
+    cockpit: call request
+    log: call log
+
+pages:
+  element: Pages
+  io: [obs, obs-html and obs-html-style-generic (DEP6), the browser]
+  ports:
+    settings: in settings
+    items: in item
+    step: in step
+    gates: in step
+    findings: in finding
+    trace: in trace
+    results: in result
+    packages: in package
+    status: in state
+    release: in state
+    notes: in note
+    open: answer request
+    query: call request
+    get: call request
+    cfg-get: call request
+    cfg-set: call request
+    override: call request
+    accept: call request
+    confirm: call request
+    bless: call request
+    send-back: call request
+    backlog: call request
+    plan: call request
+    verdict: call request
+    log: call log
+
+shell:
+  element: Process steps
+  io: [the terminal]
+  note: the se command line, generated from the manifests (RG1); a shell prompt is one proof of a person (F64)
+  ports:
+    manifests: in item
+    status: in state
+    next: call request
+    cfg-get: call request
+    cfg-set: call request
+    override: call request
+    help: call request
+    note: call request
+    release: call request
+    confirm: call request
+    benchmark: call request
+    history: call request
+    cockpit: call request
+    guard: call action
+
+process:
+  element: Process steps
+  io: [the installed process and templates (CUE)]
+  ports:
+    steps: out step
+    gates: out step
+    findings: out finding
+    manifests: out item
+    settings: in settings
+    items: in item
+    install: in item
+    notes: in note
+    guard: answer action
+    override: answer request
+    verdict: answer request
+    collect: call request
+    checks: call request
+    query: call request
+    log: call log
+
+checks:
+  element: Checks
+  io: []
+  ports:
+    findings: out finding
+    trace: out trace
+    results: out result
+    release: out state
+    items: in item
+    settings: in settings
+    start: answer request
+    confirm: answer request
+    verdict: answer request
+    guard: call action
+    query: call request
+    vc-read: call request
+    vc-write: call request
+    run: call request
+    log: call log
+
+learn:
+  element: Learn
+  io: []
+  ports:
+    notes: out note
+    settings: in settings
+    sessions: in session
+    add: answer request
+    collect: answer request
+    retro: answer request
+    accept: answer request
+    store-best: call note
+    store-local: call note
+    read-log: call request
+    issues: call request
+    put: call request
+    ask: call request
+    log: call log
+
+work:
+  element: Work queue
+  io: []
+  ports:
+    packages: out package
+    status: out state
+    items: in item
+    settings: in settings
+    steps: in step
+    gates: in step
+    findings: in finding
+    trace: in trace
+    results: in result
+    notes: in note
+    sessions: in session
+    clock: in state
+    next: answer request
+    push: answer request
+    verdict: call request
+    bless: answer request
+    send-back: answer request
+    backlog: answer request
+    plan: answer request
+    guard: call action
+    start: call request
+    collect: call request
+    query: call request
+    vc-read: call request
+    vc-write: call request
+    issues: call request
+    log: call log
+
+vc:
+  element: Version control
+  io: [Git, the Git host (GitHub; IF6)]
+  ports:
+    read: answer request
+    write: answer request
+    issues: answer request
+    log: call log
+
+items:
+  element: Items
+  io: [the project's files]
+  ports:
+    changed: out item
+    findings: out finding
+    get: answer request
+    query: answer request
+    put: answer request
+    vc-read: call request
+    log: call log
+
+settings:
+  element: Settings
+  io: [se.yaml (DEC-U13)]
+  note: reads se.yaml itself, not through Items; parameters come from the manifests (C62 note 8)
+  ports:
+    effective: out settings
+    manifests: in item
+    install: in item
+    get: answer request
+    set: answer request
+    guard: call action
+    log: call log
+
+log:
+  element: Log
+  io: [the state folder (logs and local notes, outside the repository)]
+  ports:
+    append: answer log
+    read: answer request
+    notes-local: answer note
+
+clock:
+  element: Clock (I/O module, new in 6.3)
+  io: [the system clock]
+  ports:
+    minute: out state
+
+programs:
+  element: Programs (I/O module, new in 6.3)
+  io: [processes (go, vale, git-cliff, jj)]
+  ports:
+    run: answer request
+    log: call log
+
+install:
+  element: Installation
+  io: [the installation folder, RUNME]
+  note: RUNME runs before the hub; inside the se binary the module publishes the record at start
+  ports:
+    record: out item
+    findings: out finding
+    vc-read: call request
+
+help:
+  element: Help (formerly Explain; ID 14 kept)
+  io: []
+  ports:
+    manifests: in item
+    settings: in settings
+    ask: answer request
+    query: call request
+
+benchmark:
+  element: Benchmark
+  io: []
+  note: a component, installed only in SE's own clones (DEC-U12)
+  ports:
+    advice: out answer
+    release: in state
+    run: answer request
+    history: answer request
+    start: call request
+    read-log: call request
+    log: call log

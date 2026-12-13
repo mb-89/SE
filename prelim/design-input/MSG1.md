@@ -11,7 +11,7 @@ review: person
 
 ## Bottom line
 
-The 15 message types of 4.1 become Go types with a version each and one CUE schema per type: the design rules
+The message types of 4.1, as 6.3 changed them (`ch6/i2/contracts/types.yaml`), become Go types with a version each and one CUE schema per type: the design rules
 every element is built against. A contract kit lets each element's own suite check what it sends and what it
 expects (Q11.c), so an element can be swapped without touching the others (Q17).
 
@@ -31,6 +31,7 @@ expects (Q11.c), so an element can be swapped without touching the others (Q17).
    element breaks D1. Why it matters: it decides whether a request can be answered by a replacement element.
    Risk: medium. Confidence in proposal: medium. Proposal: the subject names the kind of request
    (`request.settings`, `request.next`), never an element; one element subscribes per kind, checked at start.
+   Settled in 6.3 (DEC-U16).
 2. **`page` as a message type.** Problem: an HTML page is large and mostly a file. Risk: low. Confidence: medium.
    Proposal: the message carries the path and hash of the page file, not its bytes.
 
@@ -51,7 +52,8 @@ expects (Q11.c), so an element can be swapped without touching the others (Q17).
 | trace | yes | links, orphans, suspects, clipped branches |
 | result | yes | test results for their inputs |
 | package | yes | a work package: taken, returned as a branch, pushed to dev |
-| page | yes | an HTML view or form (path and hash), and a returned file |
+| page | no | dropped in 6.3: obs serves pages as files; a returned form is a request (DEC-U20) |
+| note | yes | a private note and its disposition (DEC-U9, DEC-U20) |
 | log | yes | an operation, finding or override, with its timestamp |
 
 Reused: `api.Finding` today has rule, path, line, severity, cause, remedy; the new `finding` adds expectation and
@@ -93,7 +95,7 @@ fixtures per type). Fixtures are YAML files (C10) beside the schemas.
 
 ## Test plan
 
-- G1: a table test over all 15 types with one fixture each; `cue vet` of each fixture against its schema.
+- G1: a table test over all types with one fixture each; `cue vet` of each fixture against its schema.
 - G2: a reader given `v: 2` for a `v: 1` type returns a refusal whose three parts are non-empty.
 - G3: a deliberately wrong sample element in the kit's own tests fails both checks.
 

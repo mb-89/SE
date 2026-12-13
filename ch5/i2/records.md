@@ -765,3 +765,76 @@ entry is named here. The usage itself is in the stories (`stories/`).
   confirmation page, never the agent. There is no `--yes`.
 - **Why:** A release reaches customers and cannot be taken back. Full autonomy stays backlogged (F64.d).
 - **Applies to:** F15, F64.a.
+
+## Changes in 6.3 (contracts between elements)
+
+The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and writes `ch6/i2/contracts.md`.
+
+### DEC-U16 Two kinds of names: values and requests
+
+- **Change:** A value has one writer and any number of readers (quackitect's wiring). A request has any number of
+  callers and one responder; its subject names the kind of request, never an element (MSG1 open point 1).
+- **Why:** Requests come from three doors (shell, chat, page); one writer per name would split each request in three.
+  One responder keeps "who answers" decided at start, and a replacement element answers the same name.
+- **Applies to:** MSG1, every element.
+
+### DEC-U17 One status summary, from the Work queue
+
+- **Change:** `work/state` holds the step in work and the counts F, T, N and Q. The status bar, `se status` and the
+  cockpit only render it.
+- **Why:** Four surfaces showed the same counts with no owner (C62-19). The Work queue already derives the project
+  state from findings, the trace and the queue.
+- **Applies to:** DEC-U4, F10.a, IF4.a, IF4.c, SP6.
+
+### DEC-U18 Version control owns Git and the Git host
+
+- **Change:** The Version control element is the one port to Git and to GitHub's issues and pull requests (IF6).
+- **Why:** The Work queue and Learn both used GitHub issues; each outside thing gets one I/O module (CR-19 6.3).
+- **Applies to:** Version control, Work queue, Learn, VC1.
+
+### DEC-U19 Two new I/O modules: Clock and Programs
+
+- **Change:** Clock publishes the time; Programs runs every outside program (go, vale, git-cliff, jj).
+- **Why:** Only I/O modules touch the world (CR-18). Without them, Checks, Undo, Installation and Version control
+  would each start processes, and every pure module would read the clock itself.
+- **Applies to:** Checks, Installation, Undo, Work queue.
+
+### DEC-U20 `page` goes; `note` comes
+
+- **Change:** No `page` message: obs serves the pages as files, and a returned form is a request. A `note` type
+  carries notes; Learn keeps them through two adapters: the notes artifact through the agent's artifact tools,
+  then the local log (DEC-U9).
+- **Why:** A page in a message duplicated the file. Notes need a type that the gate and the status summary can read
+  without their text leaving the private store.
+- **Applies to:** MSG1, LN1, Pages, Learn.
+
+### DEC-U21 One manifest per element
+
+- **Change:** Each element declares, in one manifest, its commands with their places, its help entries and its
+  parameters. The registry publishes the manifests; the command line, the agent tools, the skills, Help and
+  Settings read them.
+- **Why:** Three registrations per element (RG1, EX1, ST1) would drift apart (C62-17).
+- **Applies to:** RG1, EX1, ST1, DEC-U1, DEC-U2.
+
+### DEC-U22 A reserved act carries the proof of a person
+
+- **Change:** A request for a reserved act carries its proof: a page button, a shell prompt, or a typed command
+  caught before the model (SP7). Its responder asks the guard, which checks the proof against F64.
+- **Why:** Three ways to prove a person, one check (C62-20). The responders stay free of the rung logic.
+- **Applies to:** F64, PG4, PS3, SP7.
+
+### DEC-U23 Components extend SE by reading values
+
+- **Change:** A component reacts to what SE publishes; it never hooks into another element's flow. The benchmark
+  reads `release/status` and publishes its advice, which the chat and the release page show.
+- **Why:** The release stays the same with or without the benchmark (DEC-U12); a component adds no contract to
+  Checks (C62 note 5).
+- **Applies to:** Benchmark, Checks, DEC-U11, DEC-U12.
+
+### DEC-U24 The Work queue owns `se push`; Checks gives the verdict for a tree
+
+- **Change:** `push/package` is answered by the Work queue: merge onto main, `checks/verdict` for the merged tree,
+  push (DEC26). The pre-push hook asks for the same verdict and reuses it for the same tree.
+- **Why:** PS3, Story 3 and WQ4 named two flows and two owners (C62-13). One verdict per tree runs the slow part
+  once (R22).
+- **Applies to:** DEC26, DEC-U10, PS3, WQ4, CK1.

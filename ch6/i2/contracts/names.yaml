@@ -1,0 +1,277 @@
+# 6.3 Standard names: the contracts between elements (CR-19, 6.3).
+# A name is a hub subject (MSG1 D5). Two kinds:
+#   value:   one writer, any number of readers (quackitect's wiring rule).
+#   request: any number of callers, one responder; the subject names the kind of request, never an element (MSG1 open point 1).
+# Each name carries one message type (types.yaml). "act: true" marks a reserved act (F64): the request carries the
+# proof of a person, and the responder asks guard/check for the verdict before it acts.
+# Examples come from the usage of 6.1 (stories/), written from the readers' or callers' side.
+
+values:
+  session/events:
+    type: session
+    holds: start, resume, compaction and end of each agent session, with its id, role (main or worker) and package
+    example: '{"type":"session","v":1,"event":"compaction","session":"s-41","role":"main"}'
+  items/changed:
+    type: item
+    holds: each item that changed on disk, with its path, template version and hash
+    example: 'a hand edit of docs/requirements/F12.md: {"type":"item","v":1,"path":"docs/requirements/F12.md","template":"requirement/3","hash":"9c1e.."}'
+  settings/effective:
+    type: settings
+    holds: every registered parameter with its effective value and its source (default, project, session) and who set it
+    example: '/se:cfg set finding.no-example warn: readers get {"key":"finding.no-example","value":"warn","source":"session","by":"person"}'
+    errors: [a parameter no element registered is refused at cfg/set, never published]
+  registry/manifests:
+    type: item
+    holds: the element manifests of the installed SE and its components; each declares its commands with their places, its help entries and its parameters (DEC-U2, C62-17)
+    example: 'Help reads the entry "links.missing"; Settings reads the parameter finding.no-example; the shell reads the command "next" with places shell and session'
+  steps/resolved:
+    type: step
+    holds: the step in work and each step of the process, with guidance, tools, parameters and template versions
+    example: '{"type":"step","v":1,"id":"6.3","guidance":["contracts first"],"tools":["contracts63"],"state":"in work"}'
+  steps/gates:
+    type: step
+    holds: each gate with its state (not ready, open, passed, failed) and its open points
+    example: 'cockpit: on gate 6: {"type":"step","v":1,"id":"gate-6","kind":"gate","state":"open","open_points":2}'
+  findings/checks:
+    type: finding
+    holds: the open findings of the monitors, the prose check and the tests
+    example: '{"type":"finding","v":1,"rule":"links.missing","severity":"error","path":"docs/plan.md","line":14,"cause":"link [[F99]] names no item","expectation":"every link names an existing item","remedy":"fix the link or add F99","link":"se help links.missing"}'
+  findings/items:
+    type: finding
+    holds: the items that cannot be read (bad YAML, unknown template)
+    example: 'severity error, rule items.unreadable, path docs/requirements/F12.md'
+  findings/process:
+    type: finding
+    holds: 'findings of the process: a step output missing, a template version out of date'
+    example: 'severity warning, rule step.output-missing, step 6.3'
+  findings/install:
+    type: finding
+    holds: 'findings of the installation: the project needs another SE version, an installed file differs'
+    example: 'Story 1: "this project needs SE 0.10; you have 0.9; run se/RUNME setup upgrade"'
+  trace/current:
+    type: trace
+    holds: 'the trace derived from what exists: links, orphans, suspects, clipped branches, per requirement'
+    example: 'cockpit: open the trace: F12 has 2 suspects; the status bar shows T2'
+  results/tests:
+    type: result
+    holds: each test result for its inputs' hash, with the green points it serves
+    example: '{"type":"result","v":1,"test":"story-03/row-4","inputs":"5d2a..","pass":true}'
+  release/status:
+    type: state
+    holds: 'the state of a release run: merged, suite running, findings open, waiting for the person, shipped'
+    example: 'Story 5: "release 1.2.0: suite passed; no open warning; waiting for your confirmation"'
+  work/packages:
+    type: package
+    holds: each work package with its state (planned, ready, input blessed, taken, output waiting, merged, backlogged), its taker and its issue
+    example: 'cockpit: in the queue: WP-12 output waiting'
+  work/state:
+    type: state
+    holds: 'the status summary, the one producer for every surface (C62-19): the step in work, counts of open findings by severity (F), suspects (T), open notes (N), the person''s queue (Q), out-of-date steps'
+    example: 'the status bar shows "6.3 contracts | F0 T2 N1 Q3"; se status and the cockpit show the same counts'
+  notes/open:
+    type: note
+    holds: the open notes the collectors can reach, with their count; never the text outside the private store
+    example: 'the status bar shows N1; a gate does not pass while a note it collects is open'
+  benchmark/advice:
+    type: answer
+    holds: 'the benchmark''s recommendation at a release or before an overhaul: run or skip, with its reasons; only where the benchmark component is installed'
+    example: 'Story 9: "release 1.3.0 changes the guidance: run the benchmark (last run 2 releases ago)"'
+  install/record:
+    type: item
+    holds: the installed SE version, the installed components with their versions, and the editable ones of this clone
+    example: 'se/RUNME setup list: "se 0.10.0; cad 1.2.0 (editable: ../cad)"'
+  clock/minute:
+    type: state
+    holds: the time cut to the minute, and a push each minute (quackitect's clock)
+    example: '{"type":"state","v":1,"minute":"2026-12-14T09:12Z"}'
+
+requests:
+  guard/check:
+    asks: action
+    answers: verdict
+    responder_does: the guard verdict for any actor (block list, guards as settings, one-action overrides, F64 rung for reserved acts)
+    example: 'git push --force origin dev -> refused: guard git.force-push; expected: an agent pushes through se push; remedy: call the push tool se push'
+    errors: [unknown actor -> refuse, cause and remedy (Q5)]
+  guard/override:
+    asks: request
+    answers: verdict
+    act: true
+    responder_does: one action allowed once, with a reason, logged
+    example: 'se override git.force-push --once --reason "<why>" -> allowed once; logged'
+  next/get:
+    asks: request
+    answers: answer
+    responder_does: the next action toward the goal for this role, computed, nothing written
+    example: '/se:next -> "next: 6.3 contracts; 2 suspects on F12 first"'
+  cfg/get:
+    asks: request
+    answers: settings
+    responder_does: shows each setting that differs from its default, with its source, or the ones a query matches
+    example: '/se:cfg get * -> every setting with value, scope and who set it'
+  cfg/set:
+    asks: request
+    answers: settings
+    act: per scope
+    responder_does: changes a setting for the session, or for the project (a reserved act); a query that matches more than one needs --batch; a guard needs --why
+    example: 'se cfg set guard.* off --batch --why "the hook is broken" -> every guard off, logged'
+    errors: ['project scope from an agent -> refused: "a project setting is set in the shell or on the cockpit''s settings view"', 'two matches without --batch -> warns, changes nothing']
+  help/ask:
+    asks: request
+    answers: answer
+    responder_does: answers a question about SE from the registered help entries; names the command that does what is asked; runs nothing
+    example: '/se:help what is a gate -> the gate entry, with se help gate'
+  notes/add:
+    asks: request
+    answers: answer
+    responder_does: records a note with its source in the notes store and returns at once
+    example: '/se:note writing the rig took long -> "noted"'
+  notes/collect:
+    asks: request
+    answers: answer
+    responder_does: gives every open note it can reach a disposition (applied, dropped, backlogged, open point); for a worker, drafts its field report
+    example: 'a worker finishes WP-12 -> its notes are in its field report on the package issue'
+  retro/run:
+    asks: request
+    answers: answer
+    responder_does: runs the overhaul first when one is due, then the retro; writes the retro report page
+    example: '/se:retro -> writes the retro report; gives its link'
+  retro/accept:
+    asks: request
+    answers: answer
+    responder_does: accepts a retro proposal and builds its tool; not a reserved act (F22.e)
+    example: 'retro report: on proposal 2, press "Accept"; or in the chat: accept proposal 2 of the retro'
+  checks/verdict:
+    asks: request
+    answers: verdict
+    responder_does: 'the verdict for a tree and a target (CK1 D3): dev refuses on any open error or critical finding; release also on a warning; a verdict for the same tree is reused'
+    example: 'se push merges WP-12 onto main; Checks gives "allow" for the merged tree; the pre-push hook reuses that verdict'
+    errors: ['an open error finding -> refused with the finding (Q5)']
+  release/start:
+    asks: request
+    answers: answer
+    responder_does: merges into the release branch, runs the release suite and every monitor at full strictness, in the background
+    example: 'se release -> "release 1.2.0 started; work goes on"'
+  release/confirm:
+    asks: request
+    answers: verdict
+    act: true
+    responder_does: pushes the release branch and tags it, when no warning, error or critical finding is open
+    example: 'release confirmation: press "Release 1.2.0"; or y at the shell prompt'
+  benchmark/run:
+    asks: request
+    answers: answer
+    responder_does: runs the benchmark on the person's yes, in its own sessions
+    example: 'se benchmark run -> runs; the result goes to the history'
+  benchmark/history:
+    asks: request
+    answers: answer
+    responder_does: lists the benchmark history; takes the filter language
+    example: 'se benchmark history status: done'
+  push/package:
+    asks: request
+    answers: verdict
+    responder_does: 'the agent''s push (DEC-U10): merges onto main, runs the checks on the merged result, pushes (DEC26); the one owner of se push (C62-13)'
+    example: 'the agent calls se push -> "merged WP-12 into main at 4f2a1c"'
+    errors: ['main moved -> fetch, merge, retest (affected tests only)', 'an open error finding -> refused with the finding']
+  work/bless:
+    asks: request
+    answers: verdict
+    act: true
+    responder_does: blesses a design input or an output, bound to its content hash
+    example: 'WP-12: press "Bless"'
+  work/send-back:
+    asks: request
+    answers: answer
+    responder_does: sends a design input or an output back with the person's words
+    example: 'WP-12: press "Send back"'
+  work/backlog:
+    asks: request
+    answers: verdict
+    act: true
+    responder_does: moves an item to the backlog with a reason
+    example: 'cockpit: on WP-15 to WP-19, backlog'
+  plan/bless:
+    asks: request
+    answers: verdict
+    act: true
+    responder_does: blesses the plan; the tests start red
+    example: 'cockpit: on the plan, press "Bless"'
+  gate/verdict:
+    asks: request
+    answers: verdict
+    act: true
+    responder_does: records the person's verdict on a gate
+    example: 'cockpit: on gate 6, choose "passed"'
+  session/start:
+    asks: request
+    answers: session
+    responder_does: starts an agent session through the best adapter (ACP, headless command line, a ticket for a person)
+    example: 'the dispatcher starts a worker for WP-12'
+  person/ask:
+    asks: request
+    answers: answer
+    responder_does: puts a question to the person in the chat and returns the answer
+    example: 'the benchmark advice at a release; a choice during a step'
+  pages/open:
+    asks: request
+    answers: answer
+    responder_does: gives the link of a page, the cockpit by default, and starts its server if needed
+    example: 'se cockpit -> the cockpit''s link'
+  items/get:
+    asks: request
+    answers: item
+    responder_does: reads one item by path from the warm index
+    example: 'Get(docs/requirements/F12.md)'
+  items/query:
+    asks: request
+    answers: item
+    responder_does: the items of a template that a filter matches (the filter language, DEC-U5)
+    example: 'Query(template: requirement, filter: "kind: Interface")'
+  items/put:
+    asks: request
+    answers: item
+    responder_does: writes an item in a path the caller owns
+    errors: ['a path the caller does not own -> refused']
+    example: 'Learn writes a field report as a finding item when a package has no issue'
+  vc/read:
+    asks: request
+    answers: item
+    responder_does: log, show, files, changed, remotes (DEC-U11)
+    example: 'Installation reads the remotes to find components'
+  vc/write:
+    asks: request
+    answers: answer
+    responder_does: commit, branch, merge, fetch, push with the expected remote id, tag (VC1 D1)
+    errors: ['the remote moved -> Moved{remote, branch, now}']
+    example: 'Work queue merges WP-12 onto main and pushes'
+  host/issues:
+    asks: request
+    answers: item
+    responder_does: reads and writes the host's issues and pull requests, with conditional requests (IF6)
+    example: 'the dispatcher reads the plan; Learn writes a field report into the package issue'
+  log/append:
+    asks: log
+    answers: answer
+    responder_does: appends an operation, finding, override or note to the session's log
+    example: 'every element logs its operations'
+  log/read:
+    asks: request
+    answers: log
+    responder_does: reads a session's log; takes the filter language
+    example: 'the retro reads the logs since the last retro'
+  notes/artifact:
+    asks: note
+    answers: note
+    responder_does: keeps, returns and deletes private notes in the project's notes artifact, one document per note, through the agent's artifact tools; refuses where the harness has none (DEC-U9). Learn's first adapter
+    example: 'Learn stores a note; the retro on another machine reads it and deletes it once it has a disposition'
+    errors: ['the harness has no artifact tools -> refused: "no artifacts here"; Learn uses notes/local']
+  notes/local:
+    asks: note
+    answers: note
+    responder_does: keeps and returns private notes in the local log, outside the repository; Learn's fallback adapter
+    example: 'a session without artifact tools keeps its notes in the state folder'
+  programs/run:
+    asks: request
+    answers: answer
+    responder_does: runs an outside program (go, vale, git-cliff, jj) with its arguments and returns its output
+    example: 'Checks runs vale on the changed prose'
