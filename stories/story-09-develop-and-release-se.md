@@ -22,7 +22,7 @@ As the developer of SE, I want to change SE, release it and measure each release
 
 ### Open SE's own repository and describe new work
 ```sh
-git clone https://github.com/mb-89/SE && cd SE && claude
+git clone https://github.com/<owner>/<repository> se && cd se && claude
 # expect: the start report says "SE develops SE"; SE's own guidance loads
 ```
 
