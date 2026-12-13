@@ -34,12 +34,14 @@ The status bar under the prompt shows that SE runs; there is no start report. Fr
   upgrade itself runs from outside, with `se/RUNME setup upgrade`.
 - `Q3`: the items that wait for you, only while the work has a queue for you.
 - `N2`: the open notes, as a link that opens them.
+- `T4`: the trace issues up to the step in work, trace errors and suspects alike, in a project with a trace; a link
+  to them in the cockpit.
 - `I2 W1 E0 C0`: the open information, warnings, errors and criticals. Each is a link to its list. A part of SE that
   does not run properly is a critical.
 - What is in work: the project, the iteration and the step, or a short text the agent sets when it starts other work.
 - `?` at the right border: a link that shows `/se:help <question>` and the link to the documentation.
 
-The status bar rests on spike SP6. If SP6 fails, the start report and `se check` stay.
+The bar may take two lines when it holds many counts. The status bar rests on spike SP6. If SP6 fails, the start report and `se check` stay.
 
 A plain `claude` starts SE in an SE project: the project's `.claude/settings.json` names SE as its agent. Outside a
 project, `claude --agent se` starts it.

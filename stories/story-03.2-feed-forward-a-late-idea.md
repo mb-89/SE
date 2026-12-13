@@ -43,10 +43,16 @@ at the next gate
 Plain words; there is no `se feed`.
 
 ### Wait, or go on with other work
-```shell
-se suspects CR-4
-# expect: lists each item of chapters 4 and later that the change makes suspect, from the trace
+```page
+cockpit: open the process view
+# expect: CR-4 at chapter 3; each step and item it makes suspect is marked out of date, from the trace
 ```
+```session
+/se:next
+# expect: proposes the earliest out-of-date step, to rework only the suspect items
+# expect: the status bar's T count includes the suspects; a click opens them in the cockpit
+```
+There is no `se suspects`.
 
 ### Read the rework
 ```shell
