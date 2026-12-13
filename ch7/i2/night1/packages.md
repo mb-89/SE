@@ -29,5 +29,6 @@ merged, and pushes its own branch. The integrator checks each result and merges 
 | PR1 | enabler, agent review | session_01HPuFoHHXXamRrTcMp5sgJW | green, real suite green; one process builder, Windows command line as a pure function; a scan test with six named door exceptions; Windows not run; about 8 minutes | 0 | yes; the person checks the exception list |
 | RG1.3 | port, person review, trivial | session_01HPuFoHWtx56vwAazUhxxNw | green; 12 MCP tools with schemas from the manifests; unknown methods tolerated; old commands no longer served over MCP; three old tests retired with reasons; the same test fix as the integrator's (comment conflict only); about 6 minutes | 0 | yes, "trivial" was right; open: losing the old commands over MCP is a product choice |
 | LOG1.2 and LOG1.3 | feature, agent review (two cards, one session) | session_01HPuFoJPFMEeXthopqJqJp5 | running | | |
-| IT1.3 and IT1.4 | feature, agent review (two cards, one session) | session_01HPuFoHE6f6timQAfWdkJQ3 | running | | |
+| IT1.3 and IT1.4 | feature, agent review (two cards, one session) | session_01HPuFoHE6f6timQAfWdkJQ3 | green; 9 contract tests; the writer's proof is the hub's stamp; backlinks in 2 to 4 µs at 50,000 items; two owner tables exist (iteration 1's and the contract's); about 10 minutes | 0 | IT1.4 yes; IT1.3 three choices need the person (merge or replace, template check, owner tables) |
 | DI1.1 and DI1.2 | tool, agent review (two cards, one session) | session_01HPuFoHEZCKorF6bdWvGYK7 | running | | |
+| HUB1.3 | enabler, agent review | (starting) | running | | |
