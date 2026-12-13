@@ -3,7 +3,7 @@
 Each row of a story's table has one usage under "## Usage", with the row's "You do" text as its heading. A row
 where SE does nothing needs no usage. A usage with a fenced block needs an "# expect:" line. A usage without a
 fenced block is prose: SE acts on its own, or you act outside SE; it is listed, not an error.
-Backlogged stories are skipped. Usage: python3 -I ch6/i2/usage61.py. Exit 1 on an error."""
+A story with `backlogged:` in its front matter is skipped. Usage: python3 -I ch6/i2/usage61.py. Exit 1 on an error."""
 import glob, os, re, sys
 
 R = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -11,8 +11,8 @@ errors, prose, n_rows, n_usage = [], [], 0, 0
 for f in sorted(glob.glob(os.path.join(R, 'stories', 'story-*.md'))):
     st = os.path.basename(f)[:-3]
     t = open(f).read()
-    if re.search(r'backlogged', t.split('\n## ')[0], re.I):
-        continue
+    if re.search(r'^backlogged:', t.split('\n---', 2)[1] if t.startswith('---') else '', re.M):
+        continue   # a backlog mark in the front matter only (G6-9)
     rows = []
     for line in t.split('\n## ')[0].splitlines():
         c = [x.strip() for x in line.strip().strip('|').split('|')]

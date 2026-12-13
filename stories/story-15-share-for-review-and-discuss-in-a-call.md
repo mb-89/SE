@@ -14,7 +14,7 @@ As a user, I want to send my design to colleagues who do not use SE, get their c
 | Export your design as a review copy and send it to two colleagues | Writes one HTML file that opens offline in a browser |
 | The next day, put the two returned copies back | Puts each comment at its place as a review comment, not as an edit. Lists a comment whose place is gone, with the nearest place |
 | Work in the clear comments with the agent | The agent proposes an answer for each; you take it or change it |
-| Some comments are unclear: invite the two colleagues to a Teams call | Nothing; the call is outside SE |
+| Some comments are unclear: invite the two colleagues to a video call | Nothing; the call is outside SE |
 | In the call, start the call listener and select its device in your dictation app | Offers one recording device with both sides of the call. Reminds you to tell the others |
 | Discuss the unclear comments | The dictation app writes the text; the agent follows it |
 | After the call, stop the call listener | Restores every audio default. The agent maps what was said to the open comments and proposes answers |
@@ -43,8 +43,8 @@ work in the clear comments
 # expect: a proposed answer for each; you take it or change it
 ```
 
-### Some comments are unclear: invite the two colleagues to a Teams call
-Three comments need a talk. You invite both colleagues to a Teams call for the next morning.
+### Some comments are unclear: invite the two colleagues to a video call
+Three comments need a talk. You invite both colleagues to a video call for the next morning.
 
 ### In the call, start the call listener and select its device in your dictation app
 ```shell

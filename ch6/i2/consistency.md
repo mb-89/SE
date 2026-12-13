@@ -80,7 +80,7 @@ Story 11 says "Bless input"; F56.c says the dev branch, Story 10 says `main`.
 | C62-8 | Fixed: the button is "Accept". F22.e lets the chat accept, so it is no reserved act. |
 | C62-9 | Fixed: F22.g, UC13 and Story 7 ask about the benchmark only where it is installed. |
 | C62-10 | Fixed: IN1 D1 names `se/RUNME setup upgrade`; a session never updates SE. |
-| C62-11 | IN1 D3 fixed (jj with the undo tool's install). TL1 goes with C62-16: if `se tool` stays, 6.4 settles F62.c against DEC-U11. |
+| C62-11 | IN1 D3 fixed (jj with the undo tool's install). Settled in 6.4: `se tool` stays (DEC-U32) and F62.c stands. A side tool runs in the shell, outside a session (Story 15), so its first-call build does not break DEC-U11, which keeps builds out of sessions (TL1.1). |
 | C62-12 | Fixed: IT1's example is a port call with the DEC-U5 filter. |
 | C62-13 | PS3 has the DEC26 flow. 6.3: one owner and one contract for `se push`. |
 | C62-14 | Fixed: PG4 and CK5 carry the release confirmation; the stories' README lists every reserved act of F64.a. |

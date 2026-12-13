@@ -99,8 +99,8 @@ Where it stands:
   fixed contracts; the plan bless covers both tabs, and SE merges it when its test run passes. No human review of
   its own (a trial). 27 marked; `cut64.py` refuses a wrong mark; WQ5.8 builds the rule. Function C10 is now "Bless
   and merge".
-- 6.5 done (DEC-U33): `ch6/i2/verify65.py` writes `ch6/i2/verification.md`: 252 sentences, 177 to one package,
-  34 to the last of a chain, 37 to 6.6, 1 checked in full by stories (F51.a, `verify65-stories.yaml`), 2
+- 6.5 done (DEC-U33): `ch6/i2/verify65.py` writes `ch6/i2/verification.md`: 252 sentences, 176 to one package,
+  35 to the last of a chain, 37 to 6.6, 1 checked in full by stories (F51.a, `verify65-stories.yaml`), 2
   cross-cutting, 1 backlogged; all 663 contract tests placed on 90 packages.
 - 6.6 drafted: `ch6/i2/integration.yaml`, checked by `ch6/i2/it66.py` into `integration.md`: 37 tests (35 test, 1
   suite, 1 judged: Q4.b), each with its needs and green point. Inspections that a test can check became tests.
@@ -114,6 +114,9 @@ Where it stands:
   packages); IT23, IT28 and IT35 now need the built system. Now 236 packages (with spike SP11, push time on a managed machine), 79 rounds on 3 workers.
 - 6.9 prepared: `gate-reviews/i2-gate6/preparation.md`. New check `ch6/i2/usage61.py` (each story row has its
   usage with an expected result). Next: the Gate 6 review in a fresh child session.
+- Gate 6 reviewed (`gate-reviews/i2-gate6/report.md`): proposed verdict passed, once the fixes are made. All
+  fixes are made (`answers.md`, DEC-U37): 237 packages (SP12 added), 22 trivial, 118 sync points, 79 rounds on 3
+  workers. Open: the person blesses the plan again (GQ6-1), then gives the verdict.
 - Contracts are CUE assume-guarantee contracts (DEC-U34): `ch6/i2/contracts/contracts.cue` replaces names.yaml and
   types.yaml; `contracts63.py` runs `cue vet` and `cue export` (CUE v0.13.2: `go install
   cuelang.org/go/cmd/cue@v0.13.2`) and generates 558 contract tests into `contracts.md`. No open point. The gate

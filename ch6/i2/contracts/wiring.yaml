@@ -1,7 +1,7 @@
 # 6.3 Wiring: the one place that knows the layout (quackitect's wiring file). It binds each port of ports.yaml
 # to a standard name of contracts.cue. A value name has one writer; a request name has one responder. The start
 # refuses an unbound port, a type mismatch, two writers or two responders on one name (MSG1 D1).
-# Undo and Call listener are not wired: no story uses them, and 6.4 decides whether they stay (C62-16).
+# Undo and Call listener are not wired: they are side tools outside the hub, run as `se tool` (DEC-U32, F62.b).
 
 instances: [agent, pages, shell, process, checks, learn, work, vc, items, settings, log, clock, programs, install, help, benchmark]
 

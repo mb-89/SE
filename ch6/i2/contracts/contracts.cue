@@ -679,7 +679,7 @@ package contracts
 	guarantee: #Verdict
 	examples: "a force push by the agent": {
 		given: "settings/effective": #Fixture & {fixture: "settings/all-defaults-from-manifests.yaml"}
-		ask: {actor: "agent", via: "hook", tool: "git", args: ["push", "--force", "origin", "dev"], paths: []}
+		ask: {actor: "agent", via: "hook", tool: "git", args: ["push", "--force", "origin", "main"], paths: []}
 		answer: {allow: false, guard: "git.force-push", expectation: =~"se push", remedy: =~"se push"}
 	}
 	errors: "an unknown actor or a missing proof": {

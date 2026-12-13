@@ -7,6 +7,7 @@ States: open | accepted | closed: <reason> | merged into <ID> | superseded by <I
 
 Usage:
   python3 -I tools/raid.py check <elements-file>                 the register's rules; exit 1 on a breach
+  python3 -I tools/raid.py check board-export/work.md           the same on the repository's Markdown export
   python3 -I tools/raid.py heat <elements-file>                  board ops (JSON) that rebuild the heat map
   python3 -I tools/raid.py query <elements-file> [state] [type]  entries by state (open, accepted, closed, ...)
 """
@@ -26,6 +27,25 @@ def load(src):
         except ValueError:
             continue
         els[o['id']] = o
+    return els
+
+
+def load_md(src):
+    """The register and the heat map from the board's Markdown export (board-export/work.md), for check and query.
+    The register's columns start at c1 (its first cell is "ID"); the heat map's start at c0, as on the board."""
+    els, rows, off = {}, None, 0
+    for line in open(src).read().split('\nRAID register\n', 1)[-1].splitlines():
+        if not line.startswith('|'):
+            rows = None
+            continue
+        c = [x.strip() for x in line.strip().strip('|').split('|')]
+        if c[0].startswith('---'):
+            continue
+        if rows is None:
+            k = f'md{len(els) + 1}'
+            els[k] = {'id': k, 'version': 0, 'data': {'type': 'table', 'page': 'p4', 'rows': {}}}
+            rows, off = els[k]['data']['rows'], 1 if c[0] == 'ID' else 0
+        rows[f'r{len(rows)}'] = dict({f'c{i + off}': v for i, v in enumerate(c)}, at=len(rows))
     return els
 
 
@@ -90,7 +110,7 @@ def heat(els, reg, hk):
 
 if __name__ == '__main__':
     cmd, src = sys.argv[1], sys.argv[2]
-    els = load(src)
+    els = load_md(src) if src.endswith('.md') else load(src)
     reg, hk = tables(els)
     if cmd == 'check':
         errs = check(els, reg)

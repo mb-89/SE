@@ -294,7 +294,7 @@ P = how likely the choice proves wrong, I = impact if it does (1 to 5). A tripwi
 - **Element:** Pages
 - **Choice:** O3 Save in place (File System Access) (2 points)
 - **Why:** With the download as the fallback that always works; a server is used when it is there, which is rare (online sessions).
-- **Forced by:** Project state and recovery +1: The answers land in the very file SE reads, so the item's state is current without the person moving a download back; works only in Chromium (web.dev table), elsewhere it is the datum.
+- **Forced by:** Project state and recovery +1: The answers go into the very file SE reads, so the item's state is current without the person moving a download back; works only in Chromium (web.dev table), elsewhere it is the datum.
 - **Evidence:** marks sourced
 - **Rejected:**
   - O2 Save as download (0 points): scored 0 against 2 for the choice
@@ -1021,3 +1021,16 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
   contract tests, and no import check for IT29. Three tests held already on the concept files or with SE doing
   nothing (IT23, IT28, IT35). Their then now needs the built system.
 - **Applies to:** `ch6/i2/packages.yaml`, `ch6/i2/integration.yaml`, `ch6/i2/red68.py`, `ch6/i2/red.md`.
+
+### DEC-U37 The fixes of Gate 6
+
+- **Change:** A story's green point follows every line of its usage, through the usage words of `streams.yaml`.
+  Every package with contract tests waits on the contract kit, and the red run takes the contract test cases. The
+  trivial rule also covers the session start report (F4.c), the call listener (F60, IF8) and the side tools (F62):
+  22 packages stay trivial. The process content is ported from the board's step models. F58 runs the streams in
+  chapter 7, planned in 6.7. AB3.3 drives a stand-in harness, since Story 13 stays backlogged. Spike SP12 runs ACP
+  on the person's machine before AB2.2. Open questions of Gate 5 sit on the cards they touch (field `open`).
+- **Why:** The Gate 6 review (`gate-reviews/i2-gate6/report.md`): story tests turned green too early, the contract
+  tests had no red run, and five trivial marks met the person.
+- **Applies to:** `ch6/i2/packages.yaml`, `streams.yaml`, `plan67.py`, `red68.py`, `cut64.py`, `usage61.py`,
+  `integration.yaml`; `tools/raid.py`; board F58 and the 6.1 and 6.7 step models.

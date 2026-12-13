@@ -47,7 +47,7 @@ for gid, g in Y['groups'].items():
             errors.append(f'{pid}: not named after its group {gid}')
 for p in P.values():
     for f in REQUIRED:
-        if p.get(f) in (None, '') and f != 'in':
+        if p.get(f) in (None, '', []) and f != 'in':
             errors.append(f"{p['id']}: no {f}")
     if p.get('kind') not in KINDS:
         errors.append(f"{p['id']}: kind {p.get('kind')} not in {sorted(KINDS)}")
@@ -135,6 +135,10 @@ for p in P.values():
 # trivial (F56.g, DEC-U32): the planner marks boilerplate; a mark must meet the person nowhere and stand on fixed
 # interfaces: reviewed by the person, no page or spike, no person channel, no command or page action, no spike input
 FACING = tuple(Y.get('person_facing') or [])
+tool_elements = set()   # side tools the person runs as `se tool <name>` in a story: a command outside the hub
+for f in os.listdir(os.path.join(R, 'stories')):
+    for t in re.findall(r'se tool ([a-z][a-z-]*)', open(os.path.join(R, 'stories', f)).read()):
+        tool_elements.add(t.replace('-', ' ').capitalize())
 facing_names = {n for sec in ('values', 'requests') for n, s in (names_y.get(sec) or {}).items()
                 if s.get('commands') or s.get('actions')}
 for p in P.values():
@@ -148,6 +152,8 @@ for p in P.values():
     why += [f'serves {s}, a person channel' for s in p['serves'] if str(s).startswith(FACING)]
     why += [f'owns {n}, a command or page action' for n in p.get('names') or [] if n in facing_names]
     why += [f'waits on spike {i}' for i in p.get('in') or [] if i in P and P[i]['kind'] == 'spike']
+    if p['element'] in tool_elements:
+        why.append(f"element {p['element']} is a side tool the person runs (se tool)")
     for w in why:
         errors.append(f"{p['id']}: marked trivial, but {w}")
 

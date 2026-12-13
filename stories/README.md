@@ -73,7 +73,7 @@ Full story: [[story-03.2-feed-forward-a-late-idea|Story 3.2: feed forward a late
 **Day 8**
 
 **Story 15: share for review and discuss in a call**
-You export your design as HTML and send it to two colleagues. The next day they send it back with comments, and SE puts each comment at its place. Some comments are unclear, so you invite them to a Teams call. In the call you start `se tool call-listener`; the agent follows the call and works the answers in. One change by hand breaks the build, and `se tool undo` goes one step back.
+You export your design as HTML and send it to two colleagues. The next day they send it back with comments, and SE puts each comment at its place. Some comments are unclear, so you invite them to a video call. In the call you start `se tool call-listener`; the agent follows the call and works the answers in. One change by hand breaks the build, and `se tool undo` goes one step back.
 
 Full story: [[story-15-share-for-review-and-discuss-in-a-call|Story 15: share for review and discuss in a call]]
 
@@ -121,8 +121,8 @@ As an engineer, I want to design a part in CAD with SE, so that SE shows that it
 - You are a developer who uses SE. You join a team that uses SE; the team and SE teach you. SE is a tool, not a person.
 - The path is the arc, and the stories branch from it. It is one part of chapter 2, not its centre.
 - A side story switches the stakeholder: Story 9 follows the colleague who develops SE.
-- Small ideas join a day; they do not get their own day. Their use cases: ask why (UC4) and recovery (UC2). Share for review and the Teams call (UC17) grew into Story 15, with undo as one step.
+- Small ideas join a day; they do not get their own day. Their use cases: ask why (UC4) and recovery (UC2). Share for review and the video call (UC17) grew into Story 15, with undo as one step.
 - Off the path: Stories 4, 6, 8 and 13 (backlogged), at the bottom. Story 7 (the retro and the overhaul) closes week 2.
 - SE's own book is the template for the documentation SE writes for other projects, the learning path included.
 - Open: day 5 (a five-day week; fill it later).
-- Streams and backlogging (Story 12): streams exist only inside chapter 8, planned in chapter 7, with sync points between them; never across gates or iterations. Backlogged is an attribute with a reason on any trace item; it clips the item and everything below it.
+- Streams and backlogging (Story 12): streams exist only inside chapter 7, planned in step 6.7, with sync points between them; never across gates or iterations. Backlogged is an attribute with a reason on any trace item; it clips the item and everything below it.

@@ -23,7 +23,7 @@ outside:
   go: {what: 'the Go tool: tests, builds'}
   vale: {what: 'Vale, the prose checker'}
   git-cliff: {what: 'git-cliff, the release notes'}
-  jj: {what: 'jj, for Undo (not wired until 6.4 decides)'}
+  jj: {what: 'jj, for Undo (a side tool outside the hub, DEC-U32)'}
 
 agent:
   element: Agent binding

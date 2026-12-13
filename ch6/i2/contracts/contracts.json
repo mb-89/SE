@@ -101,7 +101,7 @@
                             "push",
                             "--force",
                             "origin",
-                            "dev"
+                            "main"
                         ],
                         "paths": []
                     },

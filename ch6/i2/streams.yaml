@@ -1,5 +1,5 @@
 # 6.7 step 1 (agent): the streams. Each element belongs to one stream; a stream is a line of work packages that
-# runs in parallel with the others inside chapter 8 (F58.a). The hand-offs between streams are the contracts of
+# runs in parallel with the others inside chapter 7 (F58.a). The hand-offs between streams are the contracts of
 # 6.3; a sync point is a package that waits on a package of another stream (F58.c). Grouped by the dependencies of
 # the cut: elements that hand each other many packages share a stream. plan67.py reads this file.
 
@@ -37,6 +37,21 @@ page_words:
   "retro report": PG12
   "benchmark": PG13
   "release": PG14
+
+# Words in a usage block (a command or an expect line) that need a package no standard name reaches (G6-1).
+usage_words:
+  "status bar": AB5
+  "/se:": AB6
+  "with SP7": AB6
+  "component": IN1.8
+  "guard": PS3.2
+  "editable": ST1.7
+  "progress line": RG1.5
+  "[y/N]": RG1.6
+  "checkpoint": VC2.1
+  "prints the help": EX1.1
+  "upgrade": IN1.5
+  "operation log": LOG1.1
 
 # Story lines that reach no standard name (the install line, side tools, a foreign project): the packages they need.
 story_extra:

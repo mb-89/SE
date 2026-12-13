@@ -11,4 +11,4 @@ Variations: several copies at once. Feedback is unclear: discuss it in a call, a
 Failures: a comment's place no longer exists: SE lists it with the nearest place.
 From: Story 15, share for review and discuss in a call (day 8).
 Relies on: A17, A18.
-Touches: You, Colleagues, Teams calls.
+Touches: You, Colleagues, video calls.

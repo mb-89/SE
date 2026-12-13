@@ -138,9 +138,9 @@ tests:
   IT19:
     serves: F58.a
     kind: test
-    given: "a chapter 7 plan with two streams in chapter 8 and their sync points"
-    when: "a stream is extended past gate 8, another into iteration 3, and a third is put in chapter 6"
-    then: "the plan holds both streams with their sync points; the three changes are refused with Q5; the streams inside chapter 8 are kept"
+    given: "a 6.7 plan with two streams in chapter 7 and their sync points"
+    when: "a stream is extended past gate 7, another into iteration 3, and a third is put in chapter 8"
+    then: "the plan holds both streams with their sync points; the three changes are refused with Q5; the streams inside chapter 7 are kept"
 
   IT20:
     serves: F64.b
