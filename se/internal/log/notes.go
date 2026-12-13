@@ -3,7 +3,6 @@ package log
 import (
 	"errors"
 	"fmt"
-	"io/fs"
 	"sync"
 
 	sio "se/internal/io"
@@ -13,13 +12,17 @@ import (
 // NotesName is the request notes.go answers.
 const NotesName = "notes/local"
 
-// NoteStore is the door of the local notes: one private file per note in the user's state folder, outside the
-// repository (se/internal/io/logfile). Get and Delete of a missing note give fs.ErrNotExist.
+// NoteStore is the door of the local notes: whole private files in one folder of the user's state folder, outside
+// the repository (se/internal/io/statedir on logfile.NotesDir). Read and Delete of a missing file give
+// sio.ErrNotFound.
 type NoteStore interface {
-	Put(id string, data []byte) error
-	Get(id string) ([]byte, error)
-	Delete(id string) error
+	Read(name string) ([]byte, error)
+	Write(name string, data []byte) error
+	Delete(name string) error
 }
+
+// noteFile is the file of the note id: <id>.json.
+func noteFile(id string) string { return id + ".json" }
 
 // Notes is the Log element's local notes store (LOG1.3): Learn's fallback where the harness has no artifact tools.
 type Notes struct {
@@ -63,7 +66,7 @@ func (n *Notes) Local(ask msg.Message) ([]msg.Message, error) {
 		}
 		return []msg.Message{kept}, nil
 	case "delete":
-		if err := n.store.Delete(a.ID); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		if err := n.store.Delete(noteFile(a.ID)); err != nil && !errors.Is(err, sio.ErrNotFound) {
 			return nil, storeRefusal(a.ID, err)
 		}
 		return []msg.Message{&msg.Note{ID: a.ID, Session: a.Session}}, nil
@@ -89,7 +92,7 @@ func (n *Notes) keep(a *msg.Note) ([]msg.Message, error) {
 	case err != nil:
 		return nil, err
 	case old == nil:
-		if err := n.store.Put(a.ID, data); err != nil {
+		if err := n.store.Write(noteFile(a.ID), data); err != nil {
 			return nil, storeRefusal(a.ID, err)
 		}
 	case *old != *note:
@@ -112,8 +115,8 @@ func (n *Notes) get(id string) (*msg.Note, error) {
 
 // load reads the kept note id, without its op; nil when there is none.
 func (n *Notes) load(id string) (*msg.Note, error) {
-	data, err := n.store.Get(id)
-	if errors.Is(err, fs.ErrNotExist) {
+	data, err := n.store.Read(noteFile(id))
+	if errors.Is(err, sio.ErrNotFound) {
 		return nil, nil
 	}
 	if err != nil {

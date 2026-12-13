@@ -1,0 +1,310 @@
+// Package mcp is SE's MCP server (RG1.3): the agent's tools, generated from the registry. Each registered tool that
+// declares the place tool is the MCP tool Tool.AgentName. Its input schema comes from the tool's inputs. A call
+// sends the tool's request on the hub as the instance agent and gives the answer as the tool's text.
+package mcp
+
+import (
+	"bufio"
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"io"
+	"math"
+	"slices"
+	"strings"
+
+	"se/internal/cli"
+	sio "se/internal/io"
+	"se/internal/msg"
+	"se/internal/registry"
+)
+
+// Instance is the agent's instance in wiring.yaml.
+const Instance = "agent"
+
+// Versions are the MCP protocol versions the server speaks, newest first.
+func Versions() []string { return []string{"2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"} }
+
+// Server serves the agent tools of a registry over MCP.
+type Server struct {
+	// Tools is the registry the agent tools come from.
+	Tools *registry.Registry
+	// Answered says whether an element of this build answers the request. nil: none does, so every call gives
+	// "not built yet".
+	Answered func(request string) bool
+	// Hub is the machine's hub. nil: this run has none.
+	Hub sio.Hub
+	// Session is the agent's session (its chat), as the harness names it; "" when it names none.
+	Session string
+	// Version is SE's version, for serverInfo.
+	Version string
+}
+
+// Serve reads the client's messages from in, one per line (MCP stdio transport), and writes the answers to out,
+// until in ends. A method the server does not know gets -32601, and the session goes on (M6, SP12).
+func (s Server) Serve(in io.Reader, out io.Writer) error {
+	scan := bufio.NewScanner(in)
+	scan.Buffer(make([]byte, 0, 64*1024), 16<<20)
+	enc := json.NewEncoder(out)
+	enc.SetEscapeHTML(false)
+	for scan.Scan() {
+		line := bytes.TrimSpace(scan.Bytes())
+		if len(line) == 0 {
+			continue
+		}
+		m, answer, e := readRPC(line)
+		if !answer {
+			continue
+		}
+		var result any
+		if e == nil {
+			result, e = s.serve(m)
+		}
+		if err := enc.Encode(reply(m.ID, result, e)); err != nil {
+			return fmt.Errorf("cannot answer the MCP client: %w", err)
+		}
+	}
+	if err := scan.Err(); err != nil {
+		return fmt.Errorf("cannot read from the MCP client: %w", err)
+	}
+	return nil
+}
+
+// serve answers one request.
+func (s Server) serve(m rpc) (any, *rpcError) {
+	switch m.Method {
+	case "initialize":
+		var p struct {
+			Version string `json:"protocolVersion"`
+		}
+		_ = json.Unmarshal(m.Params, &p) // no version asked: the newest
+		v := Versions()[0]
+		if slices.Contains(Versions(), p.Version) {
+			v = p.Version
+		}
+		return map[string]any{
+			"protocolVersion": v,
+			"capabilities":    map[string]any{"tools": map[string]any{}},
+			"serverInfo":      map[string]any{"name": "se", "version": s.Version},
+		}, nil
+	case "ping":
+		return map[string]any{}, nil
+	case "tools/list":
+		list := []map[string]any{}
+		for _, t := range s.Tools.In(registry.PlaceTool) {
+			list = append(list, map[string]any{"name": t.AgentName(), "description": Description(t), "inputSchema": Schema(t)})
+		}
+		return map[string]any{"tools": list}, nil
+	case "tools/call":
+		var p struct {
+			Name      *string         `json:"name"`
+			Arguments json.RawMessage `json:"arguments"`
+		}
+		if err := json.Unmarshal(m.Params, &p); err != nil || p.Name == nil {
+			return nil, &rpcError{-32602, "invalid params: tools/call needs the name of a tool"}
+		}
+		var args map[string]any
+		if a := bytes.TrimSpace(p.Arguments); len(a) > 0 && json.Unmarshal(a, &args) != nil {
+			return nil, &rpcError{-32602, "invalid params: arguments must be an object"}
+		}
+		t, ok := s.Tools.Agent(*p.Name)
+		if !ok || !t.In(registry.PlaceTool) {
+			return nil, &rpcError{-32602, "Unknown tool: " + *p.Name + "; the tools are " + strings.Join(s.names(), ", ")}
+		}
+		return s.call(t, args), nil
+	}
+	return nil, &rpcError{-32601, "method not found: " + m.Method}
+}
+
+// names gives the agent names of the tools.
+func (s Server) names() []string {
+	var out []string
+	for _, t := range s.Tools.In(registry.PlaceTool) {
+		out = append(out, t.AgentName())
+	}
+	return out
+}
+
+// call runs a tools/call: it checks the arguments, sends the request as the agent and gives the answer (M3 to M5).
+func (s Server) call(t registry.Tool, given map[string]any) map[string]any {
+	args, err := Args(t, given)
+	if err != nil {
+		return result(cli.RefusedLine(err), true)
+	}
+	if t.Request == "" || s.Answered == nil || !s.Answered(t.Request) {
+		return result(cli.NotBuiltLine(t), true)
+	}
+	if s.Hub == nil {
+		return result(cli.RefusedLine(&msg.Refusal{Cause: "no hub in this run",
+			Expectation: "the tool " + t.AgentName() + " asks the hub of the machine",
+			Remedy:      "start se mcp from the se binary, which starts the hub"}), true)
+	}
+	p, err := s.Hub.Port(Instance)
+	if err != nil {
+		return result(cli.RefusedLine(err), true)
+	}
+	ms, err := p.Call(t.Request, &msg.Request{Kind: t.Request, Args: args, Actor: "agent", Session: s.Session})
+	if err != nil {
+		return result(cli.RefusedLine(err), true)
+	}
+	var lines []string
+	refused := false
+	for _, m := range ms {
+		if v, ok := m.(*msg.Verdict); ok && !v.Allow {
+			refused = true
+			lines = append(lines, cli.RefusedLine(&msg.Refusal{Cause: v.Cause, Expectation: v.Expectation, Remedy: v.Remedy}))
+			continue
+		}
+		if txt := cli.Show(m); txt != "" {
+			lines = append(lines, txt)
+		}
+	}
+	return result(strings.Join(lines, "\n"), refused)
+}
+
+// result is the result of a tools/call: the text, and whether it is a tool error (MCP: a refusal or a failure of
+// the tool is a result with isError, not a protocol error).
+func result(text string, isError bool) map[string]any {
+	return map[string]any{"content": []map[string]any{{"type": "text", "text": text}}, "isError": isError}
+}
+
+// Description gives the MCP description of a tool: its purpose, its help, and what it does for the agent.
+func Description(t registry.Tool) string {
+	parts := []string{t.Purpose + "."}
+	if t.Help != "" {
+		parts = append(parts, t.Help)
+	}
+	if s := t.Places[registry.PlaceTool]; s != "" {
+		parts = append(parts, "For the agent: "+s+".")
+	}
+	return strings.Join(parts, " ")
+}
+
+// key gives the args key of an input: its name with _ for - (RG1.2 L4).
+func key(in registry.Input) string { return strings.ReplaceAll(in.Name, "-", "_") }
+
+// jsonTypes give the JSON schema type of each input type; any has none.
+func jsonTypes() map[string]string {
+	return map[string]string{"text": "string", "int": "integer", "number": "number", "bool": "boolean", "list": "array"}
+}
+
+// Schema gives the MCP input schema of a tool, generated from its inputs (M2): one property per input, by its args
+// key, with its type, its values, its default and its help.
+func Schema(t registry.Tool) map[string]any {
+	props := map[string]any{}
+	var required []string
+	for _, in := range t.Inputs {
+		p := map[string]any{"description": in.Help}
+		if typ, ok := jsonTypes()[in.Type]; ok {
+			p["type"] = typ
+		}
+		if in.Type == "list" {
+			p["items"] = map[string]any{"type": "string"}
+		}
+		if len(in.Values) > 0 {
+			p["enum"] = slices.Clone(in.Values)
+		}
+		if in.Default != nil {
+			p["default"] = in.Default
+		}
+		props[key(in)] = p
+		if in.Required {
+			required = append(required, key(in))
+		}
+	}
+	s := map[string]any{"type": "object", "properties": props, "additionalProperties": false}
+	if len(required) > 0 {
+		s["required"] = required
+	}
+	return s
+}
+
+// Args checks the arguments of a call against the tool's inputs and gives the request's args: an unknown name, a
+// wrong type, a value not among the input's values and a missing required input are refused (Q5); a default fills
+// an input not given (M3).
+func Args(t registry.Tool, given map[string]any) (map[string]any, error) {
+	bad := func(cause string) error {
+		return &msg.Refusal{Cause: cause, Expectation: "the arguments of the input schema of " + t.AgentName(),
+			Remedy: "call " + t.AgentName() + " with the arguments its schema lists"}
+	}
+	byKey := map[string]registry.Input{}
+	for _, in := range t.Inputs {
+		byKey[key(in)] = in
+	}
+	names := slices.Sorted(func(yield func(string) bool) {
+		for k := range given {
+			if !yield(k) {
+				return
+			}
+		}
+	})
+	args := map[string]any{}
+	for _, k := range names {
+		in, ok := byKey[k]
+		if !ok {
+			return nil, bad(t.AgentName() + " has no input " + k)
+		}
+		v, err := value(in, given[k])
+		if err != nil {
+			return nil, bad(k + " " + err.Error())
+		}
+		args[k] = v
+	}
+	for _, in := range t.Inputs {
+		_, ok := args[key(in)]
+		switch {
+		case !ok && in.Default != nil:
+			args[key(in)] = in.Default
+		case !ok && in.Required:
+			return nil, bad(t.AgentName() + " needs " + key(in))
+		}
+	}
+	return args, nil
+}
+
+// value checks one argument against its input's type and values.
+func value(in registry.Input, v any) (any, error) {
+	switch in.Type {
+	case "text":
+		s, ok := v.(string)
+		if !ok {
+			return nil, fmt.Errorf("takes a text, not %v", v)
+		}
+		if len(in.Values) > 0 && !slices.Contains(in.Values, s) {
+			return nil, fmt.Errorf("takes one of %s, not %q", strings.Join(in.Values, ", "), s)
+		}
+		return s, nil
+	case "int":
+		n, ok := v.(float64)
+		if !ok || n != math.Trunc(n) {
+			return nil, fmt.Errorf("takes a whole number, not %v", v)
+		}
+		return int(n), nil
+	case "number":
+		n, ok := v.(float64)
+		if !ok {
+			return nil, fmt.Errorf("takes a number, not %v", v)
+		}
+		return n, nil
+	case "bool":
+		b, ok := v.(bool)
+		if !ok {
+			return nil, fmt.Errorf("takes true or false, not %v", v)
+		}
+		return b, nil
+	case "list":
+		l, ok := v.([]any)
+		if ok {
+			for _, x := range l {
+				if _, ok = x.(string); !ok {
+					break
+				}
+			}
+		}
+		if !ok {
+			return nil, fmt.Errorf("takes a list of texts, not %v", v)
+		}
+		return l, nil
+	}
+	return v, nil
+}

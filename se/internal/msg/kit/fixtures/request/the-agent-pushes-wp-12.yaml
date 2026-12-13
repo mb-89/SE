@@ -1,0 +1,7 @@
+# push/package, example "the agent pushes WP-12": the agent's tool call, with its session and no proof (RG1.3).
+type: request
+v: 1
+kind: push/package
+args: {}
+actor: agent
+session: w-12

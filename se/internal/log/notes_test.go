@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"se/internal/hub/fakehub"
-	"se/internal/io/logfile"
+	"se/internal/io/statedir"
 	"se/internal/msg"
 	"se/internal/msg/kit"
 )
@@ -47,7 +47,7 @@ func note(t *testing.T, h *fakehub.Hub, op string) (*msg.Note, error) {
 // N-1, contract test 1: notes/local answers example "a session without artifact tools": id n-1; the answer meets
 // guarantee and the kit; the element makes no call.
 func TestContractNotesAnswersTheExample(t *testing.T) {
-	h := notesOn(t, logfile.NewFakeNotes())
+	h := notesOn(t, statedir.NewFake())
 	a, err := h.Ask(NotesName, keepAskOf(t))
 	if err != nil || len(a) != 1 {
 		t.Fatalf("Ask: %v %v", a, err)
@@ -64,7 +64,7 @@ func TestContractNotesAnswersTheExample(t *testing.T) {
 
 // N-2, contract test 2: the first example's ask with v: 2 is refused with Q5, through the hub and by the element.
 func TestContractNotesRefusesNewer(t *testing.T) {
-	store := logfile.NewFakeNotes()
+	store := statedir.NewFake()
 	h := notesOn(t, store)
 	_, err := h.AskRaw(NotesName, kit.Newer(t, keepAsk))
 	if r := kit.Refused(t, err); r != nil && !strings.Contains(r.Remedy, "update se") {
@@ -74,7 +74,7 @@ func TestContractNotesRefusesNewer(t *testing.T) {
 	ask.V = 2
 	_, err = NewNotes(store).Local(ask)
 	kit.Refused(t, err)
-	if _, err := store.Get("n-1"); err == nil {
+	if _, err := store.Read("n-1.json"); err == nil {
 		t.Error("a newer ask was kept")
 	}
 }
@@ -82,7 +82,7 @@ func TestContractNotesRefusesNewer(t *testing.T) {
 // N-3, the card: a note survives a restart. A note kept by one element is returned, with its text, by a new
 // element on the same store.
 func TestNoteSurvivesARestart(t *testing.T) {
-	store := logfile.NewFakeNotes()
+	store := statedir.NewFake()
 	if _, err := note(t, notesOn(t, store), "keep"); err != nil {
 		t.Fatal(err)
 	}
@@ -98,7 +98,7 @@ func TestNoteSurvivesARestart(t *testing.T) {
 
 // N-4: the same note again is answered; another note under its id is refused, and the first stays.
 func TestKeepTwice(t *testing.T) {
-	h := notesOn(t, logfile.NewFakeNotes())
+	h := notesOn(t, statedir.NewFake())
 	for range 2 {
 		if _, err := note(t, h, "keep"); err != nil {
 			t.Fatalf("keep: %v", err)
@@ -117,7 +117,7 @@ func TestKeepTwice(t *testing.T) {
 
 // N-5: return gives the text; after a delete, return is refused; a second delete is answered.
 func TestReturnAndDelete(t *testing.T) {
-	h := notesOn(t, logfile.NewFakeNotes())
+	h := notesOn(t, statedir.NewFake())
 	_, err := note(t, h, "return")
 	if r := kit.Refused(t, err); r != nil && !strings.Contains(r.Cause, "n-1") {
 		t.Errorf("return of a missing note: %v", r)
@@ -137,7 +137,7 @@ func TestReturnAndDelete(t *testing.T) {
 
 // N-6: a bad id, a keep with no text, no op and another type are refused with Q5; nothing is kept.
 func TestBadNoteAsks(t *testing.T) {
-	store := logfile.NewFakeNotes()
+	store := statedir.NewFake()
 	n := NewNotes(store)
 	for _, id := range []string{"../x", "a/b", `a\b`, "..", "."} {
 		ask := keepAskOf(t)
@@ -159,7 +159,7 @@ func TestBadNoteAsks(t *testing.T) {
 	kit.Refused(t, err)
 	_, err = n.Local(kit.Load(t, "log/an-operation.yaml")[0])
 	kit.Refused(t, err)
-	if _, err := store.Get("n-1"); err == nil {
+	if _, err := store.Read("n-1.json"); err == nil {
 		t.Error("a bad ask was kept")
 	}
 }

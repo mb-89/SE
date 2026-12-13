@@ -1,0 +1,598 @@
+// Package items is the Items element (IT1). This file is its warm index (IT1.1, DEC-4a): every Markdown file of the
+// project in memory, read at start through the version control element (vc/read) and kept on disk in the state
+// folder, so that the next start reconciles instead of rebuilding.
+//
+// The index holds the working tree. The files are read at a base commit, and the paths that differ from the base
+// (vc/read changed) are read from the working tree. The saved index keeps the base and the paths read from the
+// working tree. At the next start, the paths that differ from the base now, and the saved working-tree paths, are
+// read again; nothing else is.
+package items
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"path"
+	"slices"
+	"sort"
+	"strings"
+	"sync"
+
+	"gopkg.in/yaml.v3"
+
+	sio "se/internal/io"
+	"se/internal/io/statedir"
+	"se/internal/msg"
+)
+
+// File is the name of the saved index in its state folder.
+const File = "index.json"
+
+// Version is the format version of the saved index. A saved index of another version is rebuilt.
+const Version = 1
+
+// Store is the door of the saved index: whole files in the state folder (statedir.Real, statedir.Fake).
+type Store interface {
+	Read(name string) ([]byte, error)
+	Write(name string, data []byte) error
+}
+
+// Folder gives the state folder of the index of a workspace: <state>/se/<workspace>/items.
+func Folder(o sio.OS, workspace string) (string, error) {
+	root, err := statedir.Root(o, workspace)
+	if err != nil {
+		return "", err
+	}
+	return o.Join(root, "items")
+}
+
+// Entry is one indexed Markdown file. An item stores inputs only (C11): what is derived is computed on read.
+type Entry struct {
+	Path     string         `json:"path"`
+	ID       string         `json:"id"`                 // the front matter id, else the file name without .md
+	Template string         `json:"template,omitempty"` // the front matter template
+	Hash     string         `json:"hash"`               // the SHA-256 of the file's bytes, in hex
+	Fields   map[string]any `json:"fields,omitempty"`   // the front matter; none for a file without one
+	Body     string         `json:"body"`               // the text after the front matter
+	Links    []string       `json:"links,omitempty"`    // the [[...]] targets of the front matter and the body
+	Problem  string         `json:"problem,omitempty"`  // why the front matter could not be read
+}
+
+// Link is one wiki link of an item: its target as written, and the path it reaches ("" for none).
+type Link struct {
+	From, Target, To string
+}
+
+// Options are what the index needs.
+type Options struct {
+	Port    sio.HubPort // the port of the instance items: vc/read and log/append
+	Tree    sio.Files   // the working tree, read only
+	Store   Store       // the saved index
+	Root    string      // the repository's path, kept in the saved index
+	Session string      // the session of the asks; "" gives "se"
+}
+
+// Stats tell what a start did.
+type Stats struct {
+	Items   int    // items in the index
+	Read    int    // files read in this start
+	Rebuilt bool   // true: a full build; false: a reconcile
+	Reason  string // why a full build happened, or why the index is empty
+	Warning string // a log/append or a save that failed
+}
+
+// saved is the index on disk.
+type saved struct {
+	Version int      `json:"version"`
+	Root    string   `json:"root"`
+	Base    string   `json:"base"`    // the commit the files were read at
+	Working []string `json:"working"` // the paths read from the working tree
+	Entries []Entry  `json:"entries"`
+}
+
+// Index is the warm index. Its reads are safe at the same time.
+type Index struct {
+	mu      sync.RWMutex
+	base    string
+	working map[string]bool
+	entries map[string]*Entry
+	byID    map[string]string // id to path
+	byName  map[string]string // file name without .md to path; "" when two files share the name
+	lower   map[string]string // path to the lower-case text that Search reads
+}
+
+func newIndex() *Index {
+	return &Index{working: map[string]bool{}, entries: map[string]*Entry{}}
+}
+
+// fromEntries gives an index of es, as a start would leave it.
+func fromEntries(es []Entry) *Index {
+	x := newIndex()
+	for i := range es {
+		x.entries[es[i].Path] = &es[i]
+	}
+	x.derive()
+	return x
+}
+
+// rebaseShare: a reconcile that leaves more working-tree paths than this share of the index (and more than
+// rebaseMin) moves the base to the head commit, so that the next start reads less.
+const (
+	rebaseShare = 4
+	rebaseMin   = 50
+)
+
+// Start loads the saved index and reconciles it, or builds the index when it must. It logs the start with
+// log/append. A failed log/append or save does not fail the start: Stats.Warning names it.
+func Start(o Options) (*Index, Stats, error) {
+	if o.Session == "" {
+		o.Session = "se"
+	}
+	c := &client{o: o}
+	x, s, err := c.load()
+	if err != nil {
+		return nil, s, err
+	}
+	if s.Rebuilt {
+		if x, err = c.build(&s); err != nil {
+			return nil, s, err
+		}
+	}
+	x.derive()
+	s.Items = len(x.entries)
+	if x.base != "" && (s.Rebuilt || s.Read > 0) {
+		if err := c.save(x); err != nil {
+			s.Warning = join(s.Warning, "the index was not saved: "+err.Error())
+		}
+	}
+	text := fmt.Sprintf("items: reconciled %d items (%d reread)", s.Items, s.Read)
+	if s.Rebuilt {
+		text = fmt.Sprintf("items: built %d items (%d read): %s", s.Items, s.Read, s.Reason)
+	}
+	if _, err := o.Port.Call("log/append", &msg.Log{Session: o.Session, Kind: "operation", Text: text}); err != nil {
+		s.Warning = join(s.Warning, "the start was not logged: "+err.Error())
+	}
+	return x, s, nil
+}
+
+func join(a, b string) string {
+	if a == "" {
+		return b
+	}
+	return a + "; " + b
+}
+
+// client asks vc/read and reads the working tree for one start.
+type client struct{ o Options }
+
+// load gives the reconciled saved index, or s.Rebuilt with its reason when a build must happen.
+func (c *client) load() (*Index, Stats, error) {
+	rebuild := func(reason string) (*Index, Stats, error) {
+		return nil, Stats{Rebuilt: true, Reason: reason}, nil
+	}
+	data, err := c.o.Store.Read(File)
+	if errors.Is(err, sio.ErrNotFound) {
+		return rebuild("no saved index")
+	}
+	if err != nil {
+		return rebuild("the saved index cannot be read: " + err.Error())
+	}
+	var sv saved
+	if err := json.Unmarshal(data, &sv); err != nil {
+		return rebuild("the saved index is broken: " + err.Error())
+	}
+	switch {
+	case sv.Version != Version:
+		return rebuild(fmt.Sprintf("the saved index has format %d, not %d", sv.Version, Version))
+	case sv.Root != c.o.Root:
+		return rebuild("the saved index is of " + sv.Root + ", not " + c.o.Root)
+	case sv.Base == "":
+		return rebuild("the saved index names no base commit")
+	}
+	moved, err := c.list("changed", sv.Base)
+	if err != nil {
+		return rebuild("the base " + sv.Base + " is gone: " + err.Error())
+	}
+	x := fromEntries(sv.Entries)
+	x.base = sv.Base
+	again := map[string]bool{}
+	for _, p := range append(moved, sv.Working...) {
+		if markdown(p) {
+			again[p] = true
+		}
+	}
+	var s Stats
+	for _, p := range slices.Sorted(mapKeys(again)) {
+		if err := c.fromTree(x, p); err != nil {
+			return nil, s, err
+		}
+		s.Read++
+	}
+	x.working = map[string]bool{}
+	for _, p := range moved {
+		if markdown(p) {
+			x.working[p] = true
+		}
+	}
+	if n := len(x.working); n > rebaseMin && n > len(x.entries)/rebaseShare {
+		if err := c.rebase(x); err != nil {
+			return rebuild("the new base failed: " + err.Error())
+		}
+	}
+	return x, s, nil
+}
+
+// rebase moves the base of x, which holds the working tree, to the head commit: the working-tree paths become those
+// that differ from the head. No file is read.
+func (c *client) rebase(x *Index) error {
+	base, err := c.head()
+	if err != nil {
+		return err
+	}
+	moved, err := c.list("changed", base)
+	if err != nil {
+		return err
+	}
+	x.base, x.working = base, map[string]bool{}
+	for _, p := range moved {
+		if markdown(p) {
+			x.working[p] = true
+		}
+	}
+	return nil
+}
+
+// build reads every Markdown file: at the head commit through vc/read show, and from the working tree where it
+// differs from the head.
+func (c *client) build(s *Stats) (*Index, error) {
+	x := newIndex()
+	base, err := c.head()
+	if err != nil {
+		s.Reason = join(s.Reason, "no commit to index: "+err.Error())
+		return x, nil
+	}
+	all, err := c.list("files", base)
+	if err != nil {
+		return nil, err
+	}
+	moved, err := c.list("changed", base)
+	if err != nil {
+		return nil, err
+	}
+	x.base = base
+	for _, p := range moved {
+		if markdown(p) {
+			x.working[p] = true
+		}
+	}
+	for _, p := range all {
+		if !markdown(p) || x.working[p] {
+			continue
+		}
+		it, err := c.read(map[string]any{"op": "show", "ref": base, "path": p})
+		if err != nil {
+			return nil, err
+		}
+		e := parse(p, []byte(it.Body))
+		x.entries[p] = &e
+		s.Read++
+	}
+	for _, p := range slices.Sorted(mapKeys(x.working)) {
+		if err := c.fromTree(x, p); err != nil {
+			return nil, err
+		}
+		s.Read++
+	}
+	return x, nil
+}
+
+// fromTree reads p from the working tree into x; a file that is gone leaves x.
+func (c *client) fromTree(x *Index, p string) error {
+	b, err := c.o.Tree.Read(p)
+	if errors.Is(err, sio.ErrNotFound) {
+		delete(x.entries, p)
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("items: read %s: %w", p, err)
+	}
+	e := parse(p, b)
+	x.entries[p] = &e
+	return nil
+}
+
+func (c *client) save(x *Index) error {
+	sv := saved{Version: Version, Root: c.o.Root, Base: x.base, Working: slices.Sorted(mapKeys(x.working)),
+		Entries: x.All()}
+	data, err := json.Marshal(sv)
+	if err != nil {
+		return err
+	}
+	return c.o.Store.Write(File, data)
+}
+
+// read asks vc/read and gives its item.
+func (c *client) read(args map[string]any) (*msg.Item, error) {
+	ms, err := c.o.Port.Call("vc/read", &msg.Request{Kind: "vc/read", Args: args, Actor: "agent", Session: c.o.Session})
+	if err != nil {
+		return nil, err
+	}
+	if len(ms) != 1 {
+		return nil, fmt.Errorf("vc/read %v gave %d messages, not one item", args["op"], len(ms))
+	}
+	it, ok := ms[0].(*msg.Item)
+	if !ok {
+		return nil, fmt.Errorf("vc/read %v gave a %s, not an item", args["op"], msg.NameOf(ms[0]))
+	}
+	return it, nil
+}
+
+// head gives the id of the head commit (vc/read log).
+func (c *client) head() (string, error) {
+	it, err := c.read(map[string]any{"op": "log", "ref": "HEAD"})
+	if err != nil {
+		return "", err
+	}
+	log, _ := it.Fields["log"].([]any)
+	if len(log) == 0 {
+		return "", errors.New("vc/read log gave no commit")
+	}
+	first, _ := log[0].(map[string]any)
+	id, _ := first["id"].(string)
+	if id == "" {
+		return "", errors.New("vc/read log gave a commit with no id")
+	}
+	return id, nil
+}
+
+// list gives the paths of vc/read files or changed at ref.
+func (c *client) list(op, ref string) ([]string, error) {
+	it, err := c.read(map[string]any{"op": op, "ref": ref})
+	if err != nil {
+		return nil, err
+	}
+	raw, ok := it.Fields[op].([]any)
+	if !ok {
+		return nil, fmt.Errorf("vc/read %s gave no list of paths", op)
+	}
+	out := make([]string, 0, len(raw))
+	for _, r := range raw {
+		if p, ok := r.(string); ok {
+			out = append(out, p)
+		}
+	}
+	return out, nil
+}
+
+func markdown(p string) bool { return strings.HasSuffix(p, ".md") }
+
+func mapKeys[V any](m map[string]V) func(func(string) bool) {
+	return func(yield func(string) bool) {
+		for k := range m {
+			if !yield(k) {
+				return
+			}
+		}
+	}
+}
+
+// parse reads the bytes of the Markdown file at p into an entry. Bad front matter gives an entry with its
+// problem, so that a check can report it (IT1.5).
+func parse(p string, data []byte) Entry {
+	h := sha256.Sum256(data)
+	e := Entry{Path: p, ID: strings.TrimSuffix(path.Base(p), ".md"), Hash: hex.EncodeToString(h[:])}
+	head, body, ok := fenced(string(data))
+	e.Body = body
+	if ok {
+		var front map[string]any
+		if err := yaml.Unmarshal([]byte(head), &front); err != nil {
+			e.Problem = "the front matter is no YAML map: " + firstLine(err.Error())
+		} else if b, err := json.Marshal(front); err != nil {
+			e.Problem = "the front matter has a value JSON cannot hold: " + firstLine(err.Error())
+		} else {
+			// The JSON round trip gives the values the saved index gives back (numbers, times), so a loaded entry
+			// equals a parsed one.
+			_ = json.Unmarshal(b, &e.Fields)
+		}
+		if id, ok := e.Fields["id"].(string); ok && id != "" {
+			e.ID = id
+		}
+		if t, ok := e.Fields["template"].(string); ok {
+			e.Template = t
+		}
+	}
+	e.Links = append(bracketed(head), bracketed(body)...)
+	if len(e.Links) == 0 {
+		e.Links = nil
+	}
+	return e
+}
+
+func firstLine(s string) string {
+	l, _, _ := strings.Cut(s, "\n")
+	return l
+}
+
+const openFence = "---\n"
+
+// fenced gives the text between the two front matter rulers and the body after them. A text with no front matter
+// gives its whole text as the body. Ported from quackitect (src/index/front.go).
+func fenced(text string) (head, body string, ok bool) {
+	said := strings.ReplaceAll(text, "\r\n", "\n")
+	if !strings.HasPrefix(said, openFence) {
+		return "", said, false
+	}
+	start := len(openFence)
+	end := strings.Index(said[start:], "\n---")
+	if end < 0 {
+		return "", said, false
+	}
+	head = said[start : start+end]
+	body = said[start+end+len("\n---"):]
+	if cut := strings.IndexByte(body, '\n'); cut >= 0 {
+		body = body[cut+1:]
+	} else {
+		body = ""
+	}
+	return head, body, true
+}
+
+// bracketed gives what stands inside every [[ ]] of a text. A link that names a placeholder in angle brackets,
+// like [[<name>]], is no link. Ported from quackitect (src/index/front.go).
+func bracketed(said string) []string {
+	var out []string
+	rest := said
+	for {
+		open := strings.Index(rest, "[[")
+		if open < 0 {
+			return out
+		}
+		rest = rest[open+2:]
+		shut := strings.Index(rest, "]]")
+		if shut < 0 {
+			return out
+		}
+		target := strings.TrimSpace(rest[:shut])
+		if target != "" && !strings.ContainsAny(target, "<>\n") {
+			out = append(out, target)
+		}
+		rest = rest[shut+2:]
+	}
+}
+
+// derive computes the lookups of the queries from the entries.
+func (x *Index) derive() {
+	x.mu.Lock()
+	defer x.mu.Unlock()
+	x.byID = make(map[string]string, len(x.entries))
+	x.byName = make(map[string]string, len(x.entries))
+	x.lower = make(map[string]string, len(x.entries))
+	for _, p := range slices.Sorted(mapKeys(x.entries)) {
+		e := x.entries[p]
+		if _, ok := x.byID[e.ID]; !ok {
+			x.byID[e.ID] = p
+		}
+		n := strings.TrimSuffix(path.Base(p), ".md")
+		if _, ok := x.byName[n]; ok {
+			x.byName[n] = ""
+		} else {
+			x.byName[n] = p
+		}
+		f, _ := json.Marshal(e.Fields)
+		x.lower[p] = strings.ToLower(e.ID + "\n" + string(f) + "\n" + e.Body)
+	}
+}
+
+// Len gives the number of items.
+func (x *Index) Len() int {
+	x.mu.RLock()
+	defer x.mu.RUnlock()
+	return len(x.entries)
+}
+
+// Get gives the item at path.
+func (x *Index) Get(p string) (Entry, bool) {
+	x.mu.RLock()
+	defer x.mu.RUnlock()
+	e, ok := x.entries[p]
+	if !ok {
+		return Entry{}, false
+	}
+	return *e, true
+}
+
+// ByID gives the item with the id.
+func (x *Index) ByID(id string) (Entry, bool) {
+	x.mu.RLock()
+	p, ok := x.byID[id]
+	x.mu.RUnlock()
+	if !ok {
+		return Entry{}, false
+	}
+	return x.Get(p)
+}
+
+// All gives every item, sorted by path.
+func (x *Index) All() []Entry {
+	x.mu.RLock()
+	defer x.mu.RUnlock()
+	out := make([]Entry, 0, len(x.entries))
+	for _, e := range x.entries {
+		out = append(out, *e)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Path < out[j].Path })
+	return out
+}
+
+// Hash gives the hash of the bytes of the item at path: the input of a step state (WQ1).
+func (x *Index) Hash(p string) (string, bool) {
+	e, ok := x.Get(p)
+	return e.Hash, ok
+}
+
+// Links gives the wiki links of the item at path, each with the path it reaches.
+func (x *Index) Links(p string) []Link {
+	x.mu.RLock()
+	defer x.mu.RUnlock()
+	e, ok := x.entries[p]
+	if !ok {
+		return nil
+	}
+	out := make([]Link, 0, len(e.Links))
+	for _, t := range e.Links {
+		out = append(out, Link{From: p, Target: t, To: x.resolve(t)})
+	}
+	return out
+}
+
+// resolve gives the path a link target reaches: the path as written, the path with .md, an id, then a file name
+// that only one file has, as Obsidian does. An anchor (#) and an alias (|) are left out.
+func (x *Index) resolve(target string) string {
+	name := target
+	if i := strings.IndexAny(name, "#|"); i >= 0 {
+		name = name[:i]
+	}
+	name = strings.Trim(strings.TrimSpace(name), "/")
+	if name == "" {
+		return ""
+	}
+	for _, p := range []string{name, name + ".md"} {
+		if _, ok := x.entries[p]; ok {
+			return p
+		}
+	}
+	if p, ok := x.byID[name]; ok {
+		return p
+	}
+	return x.byName[strings.TrimSuffix(name, ".md")]
+}
+
+// Broken gives every link that reaches no item, sorted by item.
+func (x *Index) Broken() []Link {
+	var out []Link
+	for _, e := range x.All() {
+		for _, l := range x.Links(e.Path) {
+			if l.To == "" {
+				out = append(out, l)
+			}
+		}
+	}
+	return out
+}
+
+// Search gives the paths of the items whose id, fields or body hold text, case ignored, sorted.
+func (x *Index) Search(text string) []string {
+	want := strings.ToLower(text)
+	x.mu.RLock()
+	defer x.mu.RUnlock()
+	var out []string
+	for p, l := range x.lower {
+		if strings.Contains(l, want) {
+			out = append(out, p)
+		}
+	}
+	sort.Strings(out)
+	return out
+}
