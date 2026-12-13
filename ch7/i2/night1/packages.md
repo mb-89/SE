@@ -16,4 +16,4 @@ merged, and pushes its own branch. The integrator checks each result and merges 
 | MSG1.2 | enabler, agent review | session_01HPuFoGjzDozbTRkFwxsikN | green; red in two stages (the first was the wrong reason); 15 YAML fixtures from contracts.json; adds yaml.v3; about 5 minutes | 0 | yes; open: who owns the fake hub (integrator: HUB1.2, provisionally), the yaml.v3 dependency |
 | HUB1.1 | enabler, agent review | session_01HPuFoFjyT1q2kiQ7wrdakq | running | | |
 | MSG1.3 | enabler, agent review | session_01HPuFoGyHBiPhdhZYYsDX5M | green; 10 tests red first; the real ch6 wiring loads with no fault; one test failed once after the build and was fixed; about 4 minutes | 0 | yes; open: a name with no reader is accepted silently |
-| MF1.1 | enabler, agent review | (starting) | running | | |
+| MF1.1 | enabler, agent review | session_01HPuFoGmXzBbEcgJiY1ZWvg | running | | |
