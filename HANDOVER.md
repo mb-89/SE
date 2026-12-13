@@ -99,7 +99,11 @@ Where it stands:
   fixed contracts; the plan bless covers both tabs, and SE merges it when its test run passes. No human review of
   its own (a trial). 27 marked; `cut64.py` refuses a wrong mark; WQ5.8 builds the rule. Function C10 is now "Bless
   and merge".
-- Next: 6.5 package verification.
+- 6.5 started (DEC-U33): `ch6/i2/verify65.py` splits the 252 verification sentences into `ch6/i2/verification.md`:
+  177 to one package, 34 to the last package of a chain, 38 to 6.6 (26 tests, 1 suite test, 11 inspections,
+  demonstrations or analyses), 2 cross-cutting, 1 backlogged. Spikes own no sentence. 57 owner-side contract tests.
+  Open: step 3 (drop what story tests check); the reader and caller side of the contract tests waits for the
+  contract format research (child session, branch `claude/contract-language-research`).
 
 Inputs from chapter 5: `ch5/i2/` (5.1 `5.1-pugh.md`; 5.4 `records.md`; 5.5 `elements/blackboxes.md`,
 `elements/interfaces.md`; 5.6 `fit/`, mostly `fit/budgets.md` and `fit/walk-round2.md`). The trace is mechanical:
