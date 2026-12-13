@@ -988,7 +988,9 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
   Three mechanical checks replace the review: CUE checks the form and every example; both sides test against the
   same contract, so a disagreement fails a test; and person-facing behaviour comes only from blessed sources. The
   requests a person reaches take their examples from the story lines. A rule that no requirement or story gives is
-  a missing requirement, and it goes to the person as an align note (F57.i).
+  a missing requirement, and it goes to the person as an align note (F57.i). Errors and warnings are not such
+  rules: the agent writes each in the Q5 form, and no story is written for them. Only conflicts between stories,
+  requirements and contracts, and person-visible behaviour that nothing gives, reach the person, as one list.
 - **Why:** The person judges what a person touches: commands, pages, reserved acts, requirements. Those are already
   blessed in chapters 3 and 6.1. Everything between code is checkable, so a review there adds nothing.
 - **Applies to:** `ch6/i2/contracts/`, `ch6/i2/contracts63.py`, 6.5 step 2, 6.6.
