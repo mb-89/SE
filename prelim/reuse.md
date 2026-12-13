@@ -143,6 +143,7 @@ The 5.x pick stands until the person decides; each design input repeats its poin
 - **quack5 src/modules/hooks (guard, posts, answers).** Verdicts at the doors and the restated state after a refusal.
 
 ### PG1 The base page
+- **mb-89/obs, mb-89/obs-html, mb-89/obs-html-style-generic (outside tools, their own repositories).** The Markdown dialect with its queries as the source format; one self-contained HTML file per page; style components; serve, the local answer channel with a token; review comments, bless, Pugh figures, live data, the property editor; the obs-authoring skill. Used as outside tools, kept running behind the Pages door. A Go version of obs, in its own repository, replaces them if it ever exists.
 - **quack5 src/tui (window, panes, work), spec/design_output/editor.md, tree-view.md.** The panes a person reads; the work detail view.
 
 ### PG2 Forms from templates

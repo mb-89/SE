@@ -145,6 +145,9 @@ packages:
     - from: quack5 src/modules/hooks (guard, posts, answers)
       take: Verdicts at the doors and the restated state after a refusal.
   PG1:
+    - from: mb-89/obs, mb-89/obs-html, mb-89/obs-html-style-generic (outside tools, their own repositories)
+      take: The Markdown dialect with its queries as the source format; one self-contained HTML file per page; style components; serve, the local answer channel with a token; review comments, bless, Pugh figures, live data, the property editor; the obs-authoring skill.
+      change: Used as outside tools, kept running behind the Pages door. A Go version of obs, in its own repository, replaces them if it ever exists.
     - from: quack5 src/tui (window, panes, work), spec/design_output/editor.md, tree-view.md
       take: The panes a person reads; the work detail view.
   PG2:
