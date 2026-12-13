@@ -2,7 +2,7 @@
  {
   "id": "DEC-3c",
   "old": "DEC19",
-  "c3": "R3.13 SE drives the agent (ACP) (Agent binding).\nWhy: Accepted after spike 1; SE sets the session mode; R19 terms risk.\nBinds: SE starts every agent session it runs and speaks ACP to it; a harness without ACP needs an adapter. The person's own chat sessions stay outside and report through hooks. It is also the largest enabler: SE sees and steers every session it runs.\nRejected: Agent calls SE (MCP, hooks) (scored 0 against 10 for the choice); R3.14 SE drives the SDK (Version moves -1: Two SDKs (Copilot SDK in preview) become outside tools an update must keep compatible.); R3.15 SE launches the harness (Version moves -1: SE must track each harness's command-line arguments across harness versions.).\nBack-check: Zed and the ACP adapters drive Claude Code and Copilot CLI this way; they learned that the session mode must be set and permissions answered, which spike 1 confirmed.\nTripwire: An agent we need drops ACP, the adapter breaks on an update, or the terms forbid driving a subscription (R19).\nFallback: SE drives the agent through its SDK (runner-up of 3c).\nWatch: Cost and timing with ACP are measured in each of the first iterations (benchmark replay, 10g) and compared with the agent run alone; the spike measured the adapter at under 1% and about 1 s per turn from the cloud's post-turn summary.",
+  "c3": "R3.13 SE drives the agent (ACP) (Agent binding).\nWhy: Accepted after spike 1; SE sets the session mode; R19 terms risk.\nBinds: SE starts every agent session it runs and speaks ACP to it; a harness without ACP needs an adapter. The person's own chat sessions stay outside and report through hooks. It is also the largest enabler: SE sees and steers every session it runs.\nRejected: Agent calls SE (MCP, hooks) (scored 0 against 10 for the choice); R3.14 SE drives the SDK (Version moves -1: Two SDKs (Copilot SDK in preview) become outside tools an update must keep compatible.); R3.15 SE launches the harness (Version moves -1: SE must track each harness's command-line arguments across harness versions.).\nBack-check: Zed and the ACP adapters drive Claude Code and Copilot CLI this way; they learned that the session mode must be set and permissions answered, which spike 1 confirmed.\nTripwire: An agent we need drops ACP, the adapter breaks on an update, or the terms forbid driving a subscription (R19).\nFallback: The person starts the agent, and the agent calls SE through its MCP tools and hooks (the path of DEC-3e); where SE must start it, through the agent's headless command line by the start port. Neither drives a subscription through the SDK (R19).\nWatch: Cost and timing with ACP are measured in each of the first iterations (benchmark replay, 10g) and compared with the agent run alone; the spike measured the adapter at under 1% and about 1 s per turn from the cloud's post-turn summary.",
   "p": 2,
   "i": 5,
   "from": "5.4, facet 3c Who drives"
@@ -38,6 +38,14 @@
   "p": 2,
   "i": 4,
   "from": "5.4, facet 10c Private check"
+ },
+ {
+  "id": "DEC-4a",
+  "old": "DEC29",
+  "c3": "R4.3 Warm index, derived on read (Items).\nWhy: The file index is a module like any other; its changes ripple through the system's normal change propagation (whoever consumes a value is informed), so no separate state publishing. It gives the database queries of Q21 the way Obsidian does; SE builds its own only because Obsidian has no headless, fast interface.\nBinds: SE keeps a warm in-memory index of the project files, kept in step with the disk by a watcher and a hash reconcile; its changes ripple like any module's, and nothing is published separately.\nRejected: R4.24 Input hashes in checkpoint trailers (scored 0 against 2 for the choice); R4.9 Lock file of hashes (Two fronts -1: One committed lock file of every stage's hashes conflicts when parallel branches check in (row 6 pruned list, F57).); R4.40 Published on change (scored 6 against 2 for the choice; the person chose otherwise (see Why)).\nBack-check: Reused from quackitect: SQLite through the pure Go driver with FTS5, kept warm by a watcher. At 50,000 files a search took about 1 ms, a point read 17 µs and a full rebuild 45 s (quackitect `spec/rationales/the-index-drops-cgo.md`). At 20,000 files reads stayed under 200 ms, but `git add` took 26 s (quackitect v3, RAID entry on one file per work token).\nTripwire: A headless, fast interface to Obsidian's index (an MCP server or a command line) answers the queries SE needs.\nFallback: Use Obsidian's index and drop SE's own.",
+  "p": 2,
+  "i": 3,
+  "from": "5.4, facet 4a State from"
  },
  {
   "id": "DEC-8f",

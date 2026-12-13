@@ -169,7 +169,7 @@
  },
  "4a": {
   "pick": "R4.3 Warm index, derived on read",
-  "note": "The file index is a module like any other; its changes ripple through the system's normal change propagation (whoever consumes a value is informed), so no separate state publishing."
+  "note": "The file index is a module like any other; its changes ripple through the system's normal change propagation (whoever consumes a value is informed), so no separate state publishing. It gives the database queries of Q21 the way Obsidian does; SE builds its own only because Obsidian has no headless, fast interface."
  },
  "6d": {
   "pick": "R6.16 Worklist per role + R6.35 Toward a goal",

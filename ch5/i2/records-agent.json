@@ -17,7 +17,7 @@
   "p": 2,
   "i": 5,
   "tripwire": "An agent we need drops ACP, the adapter breaks on an update, or the terms forbid driving a subscription (R19).",
-  "fallback": "SE drives the agent through its SDK (runner-up of 3c).",
+  "fallback": "The person starts the agent, and the agent calls SE through its MCP tools and hooks (the path of DEC-3e); where SE must start it, through the agent's headless command line by the start port. Neither drives a subscription through the SDK (R19).",
   "confirmed": true,
   "watch": "Cost and timing with ACP are measured in each of the first iterations (benchmark replay, 10g) and compared with the agent run alone; the spike measured the adapter at under 1% and about 1 s per turn from the cloud's post-turn summary.",
   "raid": "DEC19"
@@ -171,10 +171,14 @@
   "i": 2
  },
  "4a": {
-  "consequences": "SE keeps a warm in-memory index of the project files; its changes ripple like any module's, and nothing is published separately.",
-  "back_check": "",
+  "consequences": "SE keeps a warm in-memory index of the project files, kept in step with the disk by a watcher and a hash reconcile; its changes ripple like any module's, and nothing is published separately.",
+  "back_check": "Reused from quackitect: SQLite through the pure Go driver with FTS5, kept warm by a watcher. At 50,000 files a search took about 1 ms, a point read 17 µs and a full rebuild 45 s (quackitect `spec/rationales/the-index-drops-cgo.md`). At 20,000 files reads stayed under 200 ms, but `git add` took 26 s (quackitect v3, RAID entry on one file per work token).",
   "p": 2,
-  "i": 3
+  "i": 3,
+  "tripwire": "A headless, fast interface to Obsidian's index (an MCP server or a command line) answers the queries SE needs.",
+  "fallback": "Use Obsidian's index and drop SE's own.",
+  "confirmed": true,
+  "raid": "DEC29"
  },
  "6c": {
   "consequences": "Each checkpoint stores the hashes of its inputs; a changed hash marks the step out of date.",

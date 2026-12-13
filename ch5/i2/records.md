@@ -16,7 +16,6 @@ P = how likely the choice proves wrong, I = impact if it does (1 to 5). A tripwi
 | DEC-7e | E1 Tracked pre-push hook | 2 | 3 |  |
 | DEC-2a | O1 Go template, one self-contained file | 2 | 3 |  |
 | DEC-2b | O3 Save in place (File System Access) | 3 | 2 |  |
-| DEC-4a | R4.3 Warm index, derived on read | 2 | 3 |  |
 | DEC-6c | R6.19 Input hashes at checkpoints | 2 | 3 |  |
 | DEC-8a | 8.4 CUE | 2 | 3 |  |
 | DEC-8g | 8.45 Contract layer on the cache | 2 | 3 |  |
@@ -353,21 +352,6 @@ P = how likely the choice proves wrong, I = impact if it does (1 to 5). A tripwi
 - **Probability wrong:** 1
 - **Impact if wrong:** 2
 
-### DEC-4a 4a State from: R4.3 Warm index, derived on read
-
-- **Element:** Items
-- **Choice:** R4.3 Warm index, derived on read (2 points)
-- **Why:** The file index is a module like any other; its changes ripple through the system's normal change propagation (whoever consumes a value is informed), so no separate state publishing.
-- **Forced by:** Project state and recovery +1: The index is in memory and kept in step by a watcher and hash check (old SE go-core.md), so a read is instant and a hand edit is seen at once; after a crash it is rebuilt from disk like the datum. The datum already reads 1,000 steps in 31 ms (row 4 probe 1), so the gain is small.
-- **Evidence:** marks sourced
-- **Rejected:**
-  - R4.24 Input hashes in checkpoint trailers (0 points): scored 0 against 2 for the choice
-  - R4.9 Lock file of hashes (-6 points): Two fronts -1: One committed lock file of every stage's hashes conflicts when parallel branches check in (row 6 pruned list, F57).
-  - R4.40 Published on change (6 points): scored 6 against 2 for the choice; the person chose otherwise (see Why)
-- **Binds:** SE keeps a warm in-memory index of the project files; its changes ripple like any module's, and nothing is published separately.
-- **Probability wrong:** 2
-- **Impact if wrong:** 3
-
 ### DEC-6c 6c Out of date: R6.19 Input hashes at checkpoints
 
 - **Element:** Work queue
@@ -633,6 +617,7 @@ These decisions carry a tripwire, so they live only in the RAID register (each e
 - DEC-7c: RAID DEC22
 - DEC-10a: RAID DEC24
 - DEC-10c: RAID DEC20
+- DEC-4a: RAID DEC29
 - DEC-8f: RAID DEC25
 - DEC-9a: RAID DEC26
 - DEC-9b: RAID DEC21
