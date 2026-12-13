@@ -47,6 +47,8 @@ A project setting is a reserved act: the shell or the SE page, never the chat (F
 /se:cfg set finding.no-example warn --project
 # expect: refused: "a project setting is set in the shell or on the SE page"
 ```
+If spike SP7 holds, SE catches this typed command before the model and applies it: the person typed it, so it counts
+as the person's act.
 
 ### Ask what is set
 ```session

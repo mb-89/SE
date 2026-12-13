@@ -50,6 +50,7 @@ packages:
       conflict: true
   SP5: []
   SP6: []
+  SP7: []
   MSG1:
     - from: quack5 src/q (codec, stamp, typed messages, layers), src/doors/fake, qtest
       take: Typed messages with a checked stamp, a push naming its predecessor, chunks; each door's fake keeps a contract run by generic contract tests.

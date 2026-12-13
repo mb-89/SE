@@ -66,6 +66,9 @@ The 5.x pick stands until the person decides; each design input repeats its poin
 ### SP6 SE's status bar under the prompt
 - Nothing in the earlier code; new work.
 
+### SP7 Typed commands caught before the model
+- Nothing in the earlier code; new work.
+
 ### MSG1 The message types and their contract kit
 - **quack5 src/q (codec, stamp, typed messages, layers), src/doors/fake, qtest.** Typed messages with a checked stamp, a push naming its predecessor, chunks; each door's fake keeps a contract run by generic contract tests. Rename to our five bus types; keep the stamp and the contract kit as they are.
 - **quack5 src/q/wiring.go, spec/rationales/modules-stay-local.md, spec/design_output/model.md "The wiring file".** Local ports only; a wiring file binds each port to a standard name; one record package per shared type; the start refuses an unbound input, a type mismatch or two writers on one name; a reader gets the built-in value, marked not provided, while no writer answers. A standard name is a hub subject, not a name in the in-process index.
@@ -203,7 +206,7 @@ The 5.x pick stands until the person decides; each design input repeats its poin
 ### BM1 Benchmark replay
 - **mb-89/SE bench-results, bench/scb-pilot, bench/icae-pilot.** The replay harness and cost check of the earlier benchmark.
 
-40 of 52 packages build on earlier code; 12 are new work.
+40 of 53 packages build on earlier code; 13 are new work.
 
 ## Errors
 
