@@ -56,9 +56,12 @@ se help gate
 ```
 
 ### Agree, or say what to do instead
-```shell
-se do 3.2
-# expect: starts the step; long work goes to its own agents, and the chat stays free
+Plain words answer the proposal of `/se:next`; there is no command.
+```session
+yes
+# expect: starts step 3.2; long work goes to its own agents, and the chat stays free
+no, first fix the glossary
+# expect: fixes the glossary first
 ```
 
 ### Write the requirements with SE
