@@ -1,0 +1,282 @@
+package msg
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"math"
+	"reflect"
+	"strings"
+)
+
+// Message is one of the 15 message types.
+type Message interface {
+	// Stamped gives the message's stamp.
+	Stamped() *Stamp
+	// Check gives a refusal when the message breaks a rule of its CUE type, else nil.
+	Check() error
+}
+
+// Contracts is the file that defines the types. Refusals name it.
+const Contracts = "ch6/i2/contracts/contracts.cue"
+
+// typeNames are the names of the message types, sorted. A function, not a table: SE keeps no package state.
+func typeNames() []string {
+	return []string{"action", "answer", "finding", "item", "log", "note", "package", "request", "result", "session",
+		"settings", "state", "step", "trace", "verdict"}
+}
+
+// newEmpty gives a new, empty message of the type name, or nil.
+func newEmpty(name string) Message {
+	switch name {
+	case "session":
+		return &Session{}
+	case "action":
+		return &Action{}
+	case "verdict":
+		return &Verdict{}
+	case "request":
+		return &Request{}
+	case "answer":
+		return &Answer{}
+	case "finding":
+		return &Finding{}
+	case "item":
+		return &Item{}
+	case "state":
+		return &State{}
+	case "settings":
+		return &Settings{}
+	case "step":
+		return &Step{}
+	case "trace":
+		return &Trace{}
+	case "result":
+		return &Result{}
+	case "package":
+		return &Package{}
+	case "log":
+		return &Log{}
+	case "note":
+		return &Note{}
+	}
+	return nil
+}
+
+// Types gives the names of the message types, sorted.
+func Types() []string {
+	return typeNames()
+}
+
+// New gives a new, empty message of the type name, stamped with its type and version.
+func New(name string) (Message, bool) {
+	m := newEmpty(name)
+	if m == nil {
+		return nil, false
+	}
+	*m.Stamped() = Stamp{Type: name, V: Version(name)}
+	return m, true
+}
+
+// Version gives the major version of the type name that this build reads and writes, or 0 for no such type. Every
+// type is at version 1. A new major version of a type adds its case here and changes its `v` in contracts.cue.
+func Version(name string) int {
+	if newEmpty(name) == nil {
+		return 0
+	}
+	return 1
+}
+
+// NameOf gives the type name of m, or "" when m is not a message type of this package.
+func NameOf(m Message) string {
+	for _, n := range typeNames() {
+		if reflect.TypeOf(newEmpty(n)) == reflect.TypeOf(m) {
+			return n
+		}
+	}
+	return ""
+}
+
+// Fields gives each JSON field of the type of m and whether it is optional (omitempty). A field of an
+// embedded struct is shadowed by a field of the same name further out, as in encoding/json.
+func Fields(m Message) map[string]bool {
+	out := map[string]bool{}
+	var walk func(t reflect.Type, outer bool)
+	walk = func(t reflect.Type, outer bool) {
+		for i := 0; i < t.NumField(); i++ {
+			f := t.Field(i)
+			if f.Anonymous {
+				continue
+			}
+			tag := strings.Split(f.Tag.Get("json"), ",")
+			if _, seen := out[tag[0]]; seen && !outer {
+				continue
+			}
+			out[tag[0]] = len(tag) > 1 && tag[1] == "omitempty"
+		}
+		for i := 0; i < t.NumField(); i++ {
+			if f := t.Field(i); f.Anonymous {
+				walk(f.Type, false)
+			}
+		}
+	}
+	walk(reflect.TypeOf(m).Elem(), true)
+	return out
+}
+
+// Encode stamps m with its type and version, writes its nil required lists and maps as empty ones, checks it and
+// writes it as JSON. It changes m in place.
+func Encode(m Message) ([]byte, error) {
+	name := NameOf(m)
+	if name == "" {
+		return nil, fmt.Errorf("msg: %T is not a message type", m)
+	}
+	s := m.Stamped()
+	s.Type, s.V = name, Version(name)
+	fillRequired(reflect.ValueOf(m).Elem())
+	if err := m.Check(); err != nil {
+		return nil, err
+	}
+	return json.Marshal(m)
+}
+
+// Decode reads a message of any type. It refuses, with a *Refusal, JSON that is not a message of this build: an
+// unknown type, another version, a field the type lacks, or a break of a rule of the type.
+func Decode(data []byte) (Message, error) {
+	name, err := head(data)
+	if err != nil {
+		return nil, err
+	}
+	m, _ := New(name)
+	if err := body(data, name, m); err != nil {
+		return nil, err
+	}
+	return m, nil
+}
+
+// DecodeInto reads a message into m, and refuses a message of another type.
+func DecodeInto(data []byte, m Message) error {
+	want := NameOf(m)
+	if want == "" {
+		return fmt.Errorf("msg: %T is not a message type", m)
+	}
+	name, err := head(data)
+	if err != nil {
+		return err
+	}
+	if name != want {
+		return &Refusal{
+			Cause:       fmt.Sprintf("the message is a %s, not a %s", name, want),
+			Expectation: fmt.Sprintf("a %s message on this name", want),
+			Remedy:      "bind the port to a name of the right type in the wiring file, or fix the sender",
+		}
+	}
+	return body(data, name, m)
+}
+
+// head reads the stamp's type and version, and refuses an unknown type or a version that this build does not read.
+func head(data []byte) (string, error) {
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return "", &Refusal{
+			Cause:       "the message is not a JSON object: " + err.Error(),
+			Expectation: `a JSON object with "type" and "v"`,
+			Remedy:      "send a message that msg.Encode wrote",
+		}
+	}
+	var name string
+	if t, ok := raw["type"]; !ok || json.Unmarshal(t, &name) != nil || newEmpty(name) == nil {
+		return "", &Refusal{
+			Cause:       fmt.Sprintf("the message type %s is not a type of this se", string(raw["type"])),
+			Expectation: "type is one of " + strings.Join(Types(), ", "),
+			Remedy:      "send a known type; if a newer se sent it, update se on this machine",
+			Link:        Contracts,
+		}
+	}
+	want := Version(name)
+	var v float64
+	rv, ok := raw["v"]
+	if !ok || json.Unmarshal(rv, &v) != nil || v != math.Trunc(v) {
+		return "", &Refusal{
+			Cause:       fmt.Sprintf("the %s message has no whole version: v is %s", name, orNone(rv)),
+			Expectation: fmt.Sprintf("v is %d", want),
+			Remedy:      fmt.Sprintf("the sender must stamp v %d; send the message with msg.Encode", want),
+			Link:        Contracts,
+		}
+	}
+	switch {
+	case int(v) > want:
+		return "", &Refusal{
+			Cause:       fmt.Sprintf("%s v%d is newer than this se reads (v%d)", name, int(v), want),
+			Expectation: fmt.Sprintf("%s with v %d", name, want),
+			Remedy:      "update se on this machine, so that every process on the hub reads the same versions",
+			Link:        Contracts,
+		}
+	case int(v) < want:
+		return "", &Refusal{
+			Cause:       fmt.Sprintf("%s v%d is older than this se reads (v%d)", name, int(v), want),
+			Expectation: fmt.Sprintf("%s with v %d", name, want),
+			Remedy:      "update se for the sender, so that it stamps v " + fmt.Sprint(want),
+			Link:        Contracts,
+		}
+	}
+	return name, nil
+}
+
+func orNone(b json.RawMessage) string {
+	if b == nil {
+		return "missing"
+	}
+	return string(b)
+}
+
+// body decodes data into m strictly and checks it.
+func body(data []byte, name string, m Message) error {
+	d := json.NewDecoder(bytes.NewReader(data))
+	d.DisallowUnknownFields()
+	if err := d.Decode(m); err != nil {
+		cause := fmt.Sprintf("the %s message does not fit its type: %v", name, err)
+		if f, ok := strings.CutPrefix(err.Error(), "json: unknown field "); ok {
+			cause = fmt.Sprintf("the %s message has the field %s, which %s v%d lacks", name, f, name, Version(name))
+		}
+		return &Refusal{
+			Cause:       cause,
+			Expectation: fmt.Sprintf("the fields of %s v%d, as %s defines them", name, Version(name), Contracts),
+			Remedy: fmt.Sprintf("fix the sender of %s; a new field needs a new version of %s in %s and in se",
+				name, name, Contracts),
+			Link: Contracts,
+		}
+	}
+	return m.Check()
+}
+
+// fillRequired sets each nil slice or map of v that is not optional (no omitempty) to an empty one, so that it
+// encodes as [] or {} and not as null.
+func fillRequired(v reflect.Value) {
+	t := v.Type()
+	for i := 0; i < t.NumField(); i++ {
+		f, fv := t.Field(i), v.Field(i)
+		if strings.Contains(f.Tag.Get("json"), "omitempty") {
+			continue
+		}
+		switch fv.Kind() {
+		case reflect.Slice:
+			if fv.IsNil() {
+				fv.Set(reflect.MakeSlice(fv.Type(), 0, 0))
+			}
+		case reflect.Map:
+			if fv.IsNil() {
+				fv.Set(reflect.MakeMap(fv.Type()))
+			}
+		}
+	}
+}
+
+// Error gives the refusal as one line.
+func (r *Refusal) Error() string {
+	s := fmt.Sprintf("refused: %s. Expected: %s. Remedy: %s.", r.Cause, r.Expectation, r.Remedy)
+	if r.Link != "" {
+		s += " See " + r.Link + "."
+	}
+	return s
+}
