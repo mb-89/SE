@@ -965,3 +965,17 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
   a trial: the retro looks at what the trivial packages sent back. Also: function C10 is now "Bless and merge".
 - **Applies to:** board F56, step 6.4; `ch6/i2/packages.yaml`, `ch6/i2/cut64.py`;
   `stories/story-15-share-for-review-and-discuss-in-a-call.md`; `ch6/i2/contracts/names.yaml`.
+
+### DEC-U33 Where each test is written
+
+- **Change:** A test is written where all it needs is known. 6.5 writes no test; it allocates each verification
+  sentence. A sentence served by one package goes to that package. One served by packages on one chain goes to the
+  last of them, whose test runs against the real earlier packages. Only a sentence served by unordered packages
+  goes to 6.6, which writes its integration test now, unless a story acceptance test already checks it. Contract
+  tests are generated from the 6.3 schemas. Package tests are written by the worker in the design input (DEC-U30).
+  Every test starts red where it is written: acceptance and integration tests before the plan bless (F57.b),
+  package tests before their build.
+- **Why:** A test across packages needs only the contracts, which 6.3 fixed. A test inside a package needs its
+  design, which the loop writes. On the draft cut, of 250 sentences, 172 go to one package, 39 to the last package
+  of a chain and 39 to 6.6, fewer after the story tests.
+- **Applies to:** board steps 6.5, 6.6 and 6.7 (6.7 now names the projection, not estimates, DEC-U26).

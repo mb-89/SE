@@ -837,17 +837,17 @@ The heat map shows every entry of the table by its probability and impact.
 |---|---|
 | Suppliers | - 6.4: the packages and what each serves<br>- 6.3: the contracts each package offers<br>- Chapter 3: the verification sentences<br>- The trace |
 | Inputs | - Each verification sentence and the packages that serve it |
-| Process | 1. Split (tool): a sentence served by one package goes to that package; one served by several goes on to 6.6.<br>2. Contracts (tool): each package gets the contract tests of the contracts it offers.<br>3. Check (agent): each proposal against the sentence's words; a sentence a story acceptance test already checks is not tested again. |
-| Outputs | - Per package: the sentences and contract tests it must pass; its tests are written in its design input (chapter 7)<br>- The sentences that span packages |
+| Process | 1. Split (tool): a sentence served by one package goes to that package. A sentence served by packages on one chain goes to the last of them; its test runs against the real earlier packages. A sentence served by unordered packages goes on to 6.6.<br>2. Contracts (tool): each package gets the contract tests of the contracts it offers, generated from the 6.3 schemas.<br>3. Check (agent): each allocation against the sentence's words; a sentence a story acceptance test already checks is not tested again.<br>No package test is written here: a worker writes them in the design input, in the loop (DEC-U30). |
+| Outputs | - Per package: the sentences and contract tests it must pass, on its card<br>- The sentences that span unordered packages |
 | Customers | - 6.6 Integration tests<br>- Chapter 7: each package's design input |
 | Enablers | - Test at the lowest level that can check it (test pyramid; NASA verification)<br>- Tools: the trace (`ch5/i2/fit/trace56.py`) |
-| Why the step pays | Each check is made once, where it is cheapest and closest to the code. The rest is known exactly before any integration test is written. |
+| Why the step pays | A test is written where all it needs is known. A test across packages needs only the contracts, so it is written now. A test inside a package needs its design, so its worker writes it. Each check is made once, at the lowest level that can check it. |
 | Skip | Never. |
 
 | 6.6 Integration tests | Step model: suppliers, inputs, process, outputs, customers, enablers |
 |---|---|
 | Suppliers | - 6.5: the sentences that span packages<br>- 6.1: the usage and the example format |
-| Inputs | - Each verification sentence that no single package and no story acceptance test covers<br>- The example format and its runner |
+| Inputs | - Each verification sentence that unordered packages serve and no story acceptance test covers<br>- The example format and its runner |
 | Process | 1. Write (agent): one integration test per such sentence, in the example format.<br>2. Judge only where no mechanical test can check: a fixture, a rubric, a pass rule, and why no mechanical test can substitute.<br>3. Read (a reader who did not write the tests): each test against its words; a gap is a change request. |
 | Outputs | - The integration tests, each naming the words it serves and the packages it needs<br>- The change requests from the read |
 | Customers | - 6.7 Work plan: the green points<br>- 6.8 Red for the right reason<br>- Chapter 8 Verification and validation |
@@ -858,9 +858,9 @@ The heat map shows every entry of the table by its probability and impact.
 | 6.7 Work plan | Step model: suppliers, inputs, process, outputs, customers, enablers |
 |---|---|
 | Suppliers | - 6.4: the packages<br>- 6.3: the contracts<br>- 6.6: the integration tests<br>- The person: the deadline (`plan.deadline`) |
-| Inputs | - The packages with their estimates and dependencies<br>- The integration tests and the packages each needs<br>- The number of workers |
+| Inputs | - The packages and their dependencies (no estimates, DEC-U26)<br>- The integration tests and the packages each needs<br>- The number of workers |
 | Process | 1. Streams (agent): group the packages; the hand-offs between streams are the contracts of 6.3.<br>2. Schedule (tool): the packages on N workers: enabler packages and spikes first, then risky packages, then the longest remaining chain.<br>3. Green points (tool): each integration test at the last package it needs; that package's acceptance runs it.<br>4. Bless (the person, in the cockpit). |
-| Outputs | - The packages in streams, scheduled<br>- The green points: the only milestones<br>- The estimate against the deadline; the baseline of the progress map |
+| Outputs | - The packages in streams, scheduled<br>- The green points: the only milestones<br>- The projection against the deadline (F58.b); the baseline of the progress map |
 | Customers | - Chapter 7: the queue follows the plan<br>- The cockpit |
 | Enablers | - Last Planner System (Ballard and Howell)<br>- Tools: `prelim/plan.py` |
 | Why the step pays | Each side of a hand-off promises to meet its contract, and the other side tests against that promise. So the streams run in parallel without waiting, and progress counts what works. |
