@@ -72,7 +72,10 @@ link F12 from the design of F3
 ```
 
 ### Sign off the gate
-```shell
-se gate 6
-# expect: lists each backlogged item with its reason and asks: keep it backlogged, or work on it?
+```page
+gate review: open gate 6
+# expect: each backlogged item with its reason, and per item: "Keep backlogged" or "Work on it"
+gate review: press "Sign off"
+# expect: refused while an item has no answer
 ```
+The gate verdict is a reserved act (F61, F64) on the gate review page of IF4.c; there is no `se gate`.
