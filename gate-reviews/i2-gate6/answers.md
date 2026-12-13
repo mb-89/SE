@@ -1,5 +1,8 @@
 # Gate 6, iteration 2: dispositions
 
+**Verdict (the person): passed.** The person blessed the rewritten IT23, IT28 and IT35 and the fixes of this gate
+(GQ6-1).
+
 The review is `report.md` (a fresh agent). Its proposed verdict: passed, once the listed fixes are made. Each
 finding below has its disposition. The changes are recorded in DEC-U37 (`ch5/i2/records.md`).
 
@@ -36,7 +39,7 @@ finding below has its disposition. The changes are recorded in DEC-U37 (`ch5/i2/
 
 ## Questions for the person
 
-- **GQ6-1** Open: the person's bless of the rewritten IT23, IT28 and IT35 and of this gate's fixes (237 packages, 79 rounds on 3 workers).
+- **GQ6-1** Answered: the person blessed the rewritten IT23, IT28 and IT35 and this gate's fixes (237 packages, 79 rounds on 3 workers).
 - **GQ6-2** Settled by the person's earlier backlog of Story 13; AB3.3 builds the stand-in (G6-6).
 
 ## Notes

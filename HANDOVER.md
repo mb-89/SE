@@ -116,7 +116,7 @@ Where it stands:
   usage with an expected result). Next: the Gate 6 review in a fresh child session.
 - Gate 6 reviewed (`gate-reviews/i2-gate6/report.md`): proposed verdict passed, once the fixes are made. All
   fixes are made (`answers.md`, DEC-U37): 237 packages (SP12 added), 22 trivial, 118 sync points, 79 rounds on 3
-  workers. Open: the person blesses the plan again (GQ6-1), then gives the verdict.
+  workers. The person blessed the fixes. **Gate 6: passed.** Next: chapter 7 (the parallel work).
 - Contracts are CUE assume-guarantee contracts (DEC-U34): `ch6/i2/contracts/contracts.cue` replaces names.yaml and
   types.yaml; `contracts63.py` runs `cue vet` and `cue export` (CUE v0.13.2: `go install
   cuelang.org/go/cmd/cue@v0.13.2`) and generates 558 contract tests into `contracts.md`. No open point. The gate

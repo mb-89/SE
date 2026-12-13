@@ -568,7 +568,7 @@ Kickoff
 
 6.9 Gate preparation
 
-Gate 6: not yet reviewed
+Gate 6: passed
 
 
 # RAID register

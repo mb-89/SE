@@ -1030,6 +1030,7 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
   22 packages stay trivial. The process content is ported from the board's step models. F58 runs the streams in
   chapter 7, planned in 6.7. AB3.3 drives a stand-in harness, since Story 13 stays backlogged. Spike SP12 runs ACP
   on the person's machine before AB2.2. Open questions of Gate 5 sit on the cards they touch (field `open`).
+  The person blessed these fixes and IT23, IT28 and IT35, and gave Gate 6 the verdict passed.
 - **Why:** The Gate 6 review (`gate-reviews/i2-gate6/report.md`): story tests turned green too early, the contract
   tests had no red run, and five trivial marks met the person.
 - **Applies to:** `ch6/i2/packages.yaml`, `streams.yaml`, `plan67.py`, `red68.py`, `cut64.py`, `usage61.py`,
