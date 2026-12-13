@@ -70,7 +70,7 @@ Story 11 says "Bless input"; F56.c says the dev branch, Story 10 says `main`.
 
 | Finding | Disposition |
 |---|---|
-| C62-1 | Open for the person: where an open note lives. R18, F54.b, DEC24, LN1 and LOG1 follow the answer (C62-24). |
+| C62-1 | Decided by the person: notes stay private. A worker's field report, a gate and a retro collect them (DEC-U9); F54.c, F22, R18, DEC24, LN1, UC9 and Story 7 follow. |
 | C62-2 | Fixed: the cockpit has a settings view (IF4.c); F11.a, Story 3.1 and UC5 name it. |
 | C62-3 | Fixed: RG1 and the plan port only the tools a story uses, each with its places; the rest is listed as dropped. |
 | C62-4 | 6.4: packages for the cockpit's views, the status bar after SP6, `se status` and the filter library. |
@@ -93,6 +93,6 @@ Story 11 says "Bless input"; F56.c says the dev branch, Story 10 says `main`.
 | C62-21 | Fixed: the Pages card and PG1 name obs, obs-html and obs-html-style-generic; RAID DEP6. |
 | C62-22 | Fixed: Story 3.1 and UC5 say where a project setting shows. |
 | C62-23 | Fixed: AB4 and VC2 say `se status`. |
-| C62-24 | Follows C62-1. |
+| C62-24 | Fixed with C62-1: R18 names the accepted gaps. |
 | C62-25 | RAID A27. |
 | Nits | EX1 keeps DEC-6f on purpose: DEC-U1 replaces it, and the trace still needs the link. "Dev branch" in the requirements is the default branch, `main`. RG1's count is gone. |

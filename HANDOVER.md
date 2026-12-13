@@ -61,7 +61,9 @@ Where it stands:
   settings view (F11.a, IF4.c), green points in F57.f, the benchmark only where installed (F22.g, UC13), "Accept" for
   retro proposals, RAID A26 (pages from a cloud session), A27 (components), DEP6 (obs), RG1 places, PG4 release
   confirmation, WQ6 as the cockpit's queue view, stale lines in IN1, IT1, PS3, AB4, VC1, VC2.
-- Open for the person: C62-1, where an open note lives (it must outlive the session and be seen by the gate).
+- Notes (C62-1, decided): notes stay private, never in Git. Collectors give dispositions: a worker's field report
+  when its work is done, a gate, a retro (the main session's notes). An overhaul runs first in the retro it is due in;
+  there is no `/se:overhaul` (DEC-U9, F22.g, F54.c, R18).
 - Next: 6.3, contracts between elements, with the reader's notes for 6.3.
 
 Inputs from chapter 5: `ch5/i2/` (5.1 `5.1-pugh.md`; 5.4 `records.md`; 5.5 `elements/blackboxes.md`,

@@ -11,9 +11,9 @@ review: person
 
 ## Bottom line
 
-A person or an agent says "make a note of this"; SE records it with its source and goes on. Notes stay private to
-the session. When the session ends, its notes become a field report: each note maps to a finding or is closed with a
-reason, duplicates merge, and a pattern scrub removes private details before anything leaves. An empty session
+A person or an agent says "make a note of this"; SE records it with its source and goes on. Notes stay private, in
+the local log. When a worker's work is done, its notes become a field report: each note maps to a finding or is
+closed with a reason, duplicates merge, and a pattern scrub removes private details before anything leaves. An empty session
 leaves no report.
 
 ## Decisions to bless
@@ -22,7 +22,7 @@ leaves no report.
 |---|---|---|---|
 | D1 | A note is a `request` of kind `note` (text, source: session, step, file); the Learn element writes it as a `log` entry of the session, so it lives where the log lives, outside the repository | F54.b (private, outside the repository); the person: logs and notes never in the repository | A notes file in the repository |
 | D2 | Where the harness offers a session artifact, the notes are also mirrored there; the log copy is the one SE reads | The notes decision (Claude first, degrade elsewhere) | Artifact only: not harness-neutral |
-| D3 | At session end SE drafts the field report: each note is mapped to a finding (new or existing) or closed with a reason; duplicates merge; the session's agent writes the drafts, SE checks that every note is accounted for | F54.c | Copy notes into the report as they are |
+| D3 | When a worker's work is done, SE drafts the field report: each note is mapped to a finding (new or existing) or closed with a reason; duplicates merge; the session's agent writes the drafts, SE checks that every note is accounted for | F54.c; the notes of a local session stay open in its log until a gate or a retro collects them (DEC-U9) | Copy notes into the report as they are |
 | D4 | The pattern scrub (DEC-10c) runs before the report leaves the session: emails, tokens, keys, URLs with credentials, names from a project-local deny list; a hit is replaced and counted | DEC-10c, DEC20 tripwire (a leak), Q8 | A model judges privacy: not deterministic (C5) |
 | D5 | A session with no notes and no findings leaves no report (DEC-10b) | DEC-10b | An empty report |
 | D6 | The field report is written into the package's issue (IF6.b) or, without one, as a finding item in the repository | Field reports persist in GitHub for retros (the person) | Kept local |
@@ -47,7 +47,7 @@ close, retro reads finished sessions).
 ## Story
 
 During a step the person says "note: the template's help text for 'risk' is confusing". The agent records it and
-goes on. At session end the field report maps it to a new finding against the requirement template; the scrub finds
+goes on. When the package is done, the field report maps it to a new finding against the requirement template; the scrub finds
 nothing; the report is written into the package's issue.
 
 ## Example
@@ -62,7 +62,8 @@ scrubbed: 1 email address
 ## Goals and non-goals
 
 - G1: a note is recorded with its source, outside the repository, and the work goes on in the same turn.
-- G2: at session end every note is mapped or closed; duplicates merge.
+- G2: at the end of a worker's work every note is mapped or closed; duplicates merge. A gate and a retro collect the
+  open notes of the local sessions.
 - G3: a planted secret or email is scrubbed before the report leaves.
 - G4: an empty session leaves no report.
 - Non-goals: the retro (LN2).
