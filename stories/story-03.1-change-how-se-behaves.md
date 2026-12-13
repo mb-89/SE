@@ -74,8 +74,16 @@ to switch guards off in a live chat. If SP7 fails, that needs another way, to be
 is not enough.
 
 ### Add a component for the project, or switch one off that it does not use
-```session
-/se:component add cad --project
-/se:component off release-notes --project
-# expect: the next session loads cad and not release-notes
+```shell
+se/RUNME setup install cad
+# expect: installs the component cad, built if it needs a build, with one progress line
+se/RUNME setup list
+# expect: SE and each installed component with its version; cad is in it
 ```
+```session
+/se:cfg set component.release-notes off --project --why "we release no notes"
+# expect: the next session does not load release-notes
+```
+At start, SE searches the project's Git remotes for component repositories and lists each one it finds as available.
+A component is installed or removed only by `RUNME setup`, never in a session: it may need a build. An installed
+component is on by default; `cfg` switches it off and on, and never installs one.
