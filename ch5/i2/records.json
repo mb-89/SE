@@ -1023,7 +1023,7 @@
   "choice": "8.40 Go test cache",
   "in_box": true,
   "points": 6,
-  "why": "With the contract layer; the ripple algorithm must be tested (old SE retested too much).",
+  "why": "Changed by CR-18: two layers. Top: SE's impact layer in Checks, independent of the language. It follows a change to the message types it touches and to the tests that use them, and stops at a contract whose tests still pass. A test runs only on proof that one of its inputs changed. A non-I/O test's inputs are its module's code and the message types it uses, because only I/O modules touch the outside world. An I/O module's test inputs are its module's code and the version of the outside tool it drives; I/O tests do not run on every merge into main. Below: the language's own selector refines inside a module, through a port of Checks; Go's test cache is the first adapter. A language with no adapter runs all tests of each affected module.",
   "forced_by": "Efficiency +1: Probe P1: body, comment and dead-branch edits that compile to the same binary stayed cached; an import-based door reruns those packages.",
   "evidence": "guessed, sourced",
   "rejected": [
@@ -1043,8 +1043,8 @@
     "reason": "scored 0 against 6 for the choice"
    }
   ],
-  "consequences": "Test selection relies on Go's test cache; non-Go modules need their own selection.",
-  "back_check": "Go's cache reruns only tests whose inputs changed; it does not see files read at run time unless declared, the case old SE retested around.",
+  "consequences": "SE's impact layer works for every language; each language adds a selector adapter below it. Code outside the I/O modules cannot touch the outside world (an import check).",
+  "back_check": "Go's cache reruns only tests whose inputs changed; it does not see files read at run time unless declared, the case old SE retested around. Only I/O modules read files now, so that case is confined to their tests.",
   "p": 2,
   "i": 3,
   "tripwire": "A test the ripple skipped fails later on the merged result.",
@@ -1059,7 +1059,7 @@
   "choice": "8.45 Contract layer on the cache",
   "in_box": true,
   "points": 2,
-  "why": "Accepted, with 8f: the contract layer stops the ripple where a tested contract holds.",
+  "why": "Accepted, with 8f: the contract layer is part of SE's impact layer and stops the ripple where a tested contract holds (CR-18).",
   "forced_by": "Efficiency +1: Probe P1: a helper change reran its users' tests; the contract layer keeps them closed while the contract results stay the same.",
   "evidence": "guessed, sourced",
   "rejected": [
@@ -1069,7 +1069,7 @@
     "reason": "scored 0 against 2 for the choice"
    }
   ],
-  "consequences": "Each module's contract tests stop the ripple where the contract holds; contracts must be kept current.",
+  "consequences": "Each module's contract tests stop the ripple where the contract holds, in SE's layer for every language; contracts must be kept current.",
   "back_check": "Pact's consumer-driven contracts learned that contracts rot unless consumers own them; Q11.c makes users' expectations the contract tests.",
   "p": 2,
   "i": 3
@@ -1204,7 +1204,7 @@
   "choice": "L2 Serial on the merged result",
   "in_box": true,
   "points": 9,
-  "why": "Each worker pushes its own package to dev: its se binary fetches the dev branch, merges, runs the checks on the merged result and pushes with a lease; if the dev branch moved, it fetches, merges and retests (only affected tests, 8f; the bless holds, 9b). Git's push is the lock, so pushing to dev works with no central SE running and needs no train process and no integrator. The tracked pre-push hook (7e) runs the same checks. Changed from the merge train in 5.4: its gain is parallel pushes, which the worker caps hardly use.",
+  "why": "When a worker thinks its package is done, it opens a pull request into main that names the package's issue. Its se binary fetches main, merges it, runs the checks on the merged result and merges the pull request only if main has not moved since; otherwise it fetches, merges and retests (only affected tests, 8f; the bless holds, 9b). After the merge, SE closes the issue. Agents cannot close issues (the close command is on the block list), and GitHub refuses a pull request with no commits. A merge made outside SE leaves the issue open; that is accepted. Merging works with no central SE running and needs no train process and no integrator. The tracked pre-push hook (7e) runs the same checks. Changed from the merge train in 5.4: its gain is parallel merges, which the worker caps hardly use. Changed by CR-18 from a direct push with a lease.",
   "forced_by": "Efficiency +1: When dev moved, the datum sends the package back to its taker to rebase and rerun (row 9 L11, part of L1), costing an agent round; L2 merges and checks the merged tree mechanically (probe: 91 ms plus the suite, no worktree switch).",
   "evidence": "guessed, sourced",
   "rejected": [
@@ -1229,11 +1229,11 @@
     "reason": "scored 0 against 9 for the choice"
    }
   ],
-  "consequences": "No merge train and no standing integrator: each worker pushes its own package to dev with its own se binary, on its own machine or box, never in CI (C13, DEC15). Two workers pushing at once cost one of them a refetch and a retest. A fix a worker cannot make escalates to the SE agent (field report or message); where it needs one repository's whole context, SE starts a fresh session scoped to that repository.",
+  "consequences": "No merge train and no standing integrator: each worker merges its own package into main through a pull request, with its own se binary, on its own machine or box, never in CI (C13, DEC15). Two workers merging at once cost one of them a refetch and a retest. A fix a worker cannot make escalates to the SE agent (field report or message); where it needs one repository's whole context, SE starts a fresh session scoped to that repository.",
   "back_check": "An optimistic push with a compare-and-swap on the branch is how most small teams merge without a queue; GitLab and Zuul added merge trains only when many changes arrived at once and serial retests became the bottleneck.",
   "p": 2,
   "i": 2,
-  "tripwire": "Workers often retry the push to dev because another worker pushed first, or escalations pile up in the SE agent's context.",
+  "tripwire": "Workers often retry the merge because another worker merged first; an issue is closed with no merged pull request; or escalations pile up in the SE agent's context.",
   "fallback": "The central merge train (L3) run by the SE program; a standing repo-scoped integrator for escalations.",
   "confirmed": true,
   "raid": "DEC26"
@@ -1255,7 +1255,7 @@
     "reason": "scored 0 against 6 for the choice"
    }
   ],
-  "consequences": "A bless binds to the hash of the package's output, so an unrelated push to dev ahead of it keeps it valid.",
+  "consequences": "A bless binds to the hash of the package's output, so an unrelated merge into main ahead of it keeps it valid.",
   "back_check": "",
   "p": 2,
   "i": 4,

@@ -18,7 +18,7 @@ None blocks Gate 4: each changes which line wins (5.1) or a detail (chapter 6), 
 | 7 | Do child sessions inherit the chat's settings? | ch6 |
 | 8 | Trace from code: a map file, with tags only in tests? | ch6 |
 | 8 | May RUNME install outside tools that need Python or Node? | 5.1 (line E) |
-| 8 | Non-Go projects: is "run the whole suite" fine this iteration? | 5.1 |
+| 8 | Non-Go projects: is "run the whole suite" fine this iteration? Answered by CR-18: SE's impact layer selects the modules; a module with no selector adapter runs all its tests. | 5.1 |
 | 9 | Must a colleague off the hub be able to take a package (keeps branch claims in every line)? | 5.1 |
 | 9 | Does release need its own function, or is it process content? | ch6 |
 | 10 | Is a container engine allowed for benchmark runs? | 5.1 |

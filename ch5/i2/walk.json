@@ -81,7 +81,7 @@
  },
  "8f": {
   "pick": "8.40 Go test cache",
-  "note": "With the contract layer; the ripple algorithm must be tested (old SE retested too much)."
+  "note": "Changed by CR-18: two layers. Top: SE's impact layer in Checks, independent of the language. It follows a change to the message types it touches and to the tests that use them, and stops at a contract whose tests still pass. A test runs only on proof that one of its inputs changed. A non-I/O test's inputs are its module's code and the message types it uses, because only I/O modules touch the outside world. An I/O module's test inputs are its module's code and the version of the outside tool it drives; I/O tests do not run on every merge into main. Below: the language's own selector refines inside a module, through a port of Checks; Go's test cache is the first adapter. A language with no adapter runs all tests of each affected module."
  },
  "9f": {
   "pick": "R6 git-cliff",
@@ -101,7 +101,7 @@
  },
  "9a": {
   "pick": "L2 Serial on the merged result",
-  "note": "Each worker pushes its own package to dev: its se binary fetches the dev branch, merges, runs the checks on the merged result and pushes with a lease; if the dev branch moved, it fetches, merges and retests (only affected tests, 8f; the bless holds, 9b). Git's push is the lock, so pushing to dev works with no central SE running and needs no train process and no integrator. The tracked pre-push hook (7e) runs the same checks. Changed from the merge train in 5.4: its gain is parallel pushes, which the worker caps hardly use."
+  "note": "When a worker thinks its package is done, it opens a pull request into main that names the package's issue. Its se binary fetches main, merges it, runs the checks on the merged result and merges the pull request only if main has not moved since; otherwise it fetches, merges and retests (only affected tests, 8f; the bless holds, 9b). After the merge, SE closes the issue. Agents cannot close issues (the close command is on the block list), and GitHub refuses a pull request with no commits. A merge made outside SE leaves the issue open; that is accepted. Merging works with no central SE running and needs no train process and no integrator. The tracked pre-push hook (7e) runs the same checks. Changed from the merge train in 5.4: its gain is parallel merges, which the worker caps hardly use. Changed by CR-18 from a direct push with a lease."
  },
  "9b": {
   "pick": "L9 Output content hash",
@@ -125,7 +125,7 @@
  },
  "8g": {
   "pick": "8.45 Contract layer on the cache",
-  "note": "Accepted, with 8f: the contract layer stops the ripple where a tested contract holds."
+  "note": "Accepted, with 8f: the contract layer is part of SE's impact layer and stops the ripple where a tested contract holds (CR-18)."
  },
  "3a": {
   "pick": "R3.22 Generated from SE's registry",

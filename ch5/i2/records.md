@@ -475,12 +475,12 @@ P = how likely the choice proves wrong, I = impact if it does (1 to 5). A tripwi
 
 - **Element:** Checks
 - **Choice:** 8.45 Contract layer on the cache (2 points)
-- **Why:** Accepted, with 8f: the contract layer stops the ripple where a tested contract holds.
+- **Why:** Accepted, with 8f: the contract layer is part of SE's impact layer and stops the ripple where a tested contract holds (CR-18).
 - **Forced by:** Efficiency +1: Probe P1: a helper change reran its users' tests; the contract layer keeps them closed while the contract results stay the same.
 - **Evidence:** marks guessed, sourced
 - **Rejected:**
   - Whole suite on change (0 points): scored 0 against 2 for the choice
-- **Binds:** Each module's contract tests stop the ripple where the contract holds; contracts must be kept current.
+- **Binds:** Each module's contract tests stop the ripple where the contract holds, in SE's layer for every language; contracts must be kept current.
 - **Back-check:** Pact's consumer-driven contracts learned that contracts rot unless consumers own them; Q11.c makes users' expectations the contract tests.
 - **Probability wrong:** 2
 - **Impact if wrong:** 3

@@ -9,9 +9,8 @@ How we work on the book (every chapter)
 - Finding: a monitor's report, with a severity: info, warning, error or critical.
 - Guard: a check that stops work, for example a push while an error is open. Each has a level in the settings; an override is logged.
 - Action: one tool call of an agent.
-- Default branch: the branch that work lands on; also called the dev branch.
-- Landing: merging work into the project's default branch.
-- Release: a tagged version of the repository and its artifacts, prepared on a release branch.
+- Dev branch: `main`, the default branch; work is merged into it through pull requests (C1.b).
+- Release: a tagged version of the repository and its artifacts, prepared on the branch `release`.
 - Release suite: the tests a release runs: every suite-only test, and every test without a passing result.
 - Marker file: the file that makes a repository an SE project. Without it, the project is foreign.
 - Private check: removes from anything that leaves a session what is on the private list.
@@ -34,7 +33,7 @@ How we work on the book (every chapter)
 - Stream: a group of work packages that runs in parallel with others, with sync points (F58).
 - Named value: a value defined once and used by name (F63).
 - Reference machine: the cloud box; absolute times hold there (Methods: Timing budgets).
-- Integrator, worker: see C1.
+- Worker: see C1.
 - Hub: the one message bus every SE function talks through (DEC17, CR-15 in changes/CR-15.md).
 - Door: a function that touches the outside (the person, the agent, Git, the installation, colleagues, the benchmark).
 - Fixed block: a part every candidate keeps as given, such as the hub or the RUNME script.
@@ -200,7 +199,7 @@ A budget is written in seconds on the reference machine, the cloud box, where a 
 The last step before every gate, always done: prune, read what the gate checks, and fix what can be fixed. List the open points and notes of the last review, each with its state. It is the last step that changes the work before the gate. The gate should find nothing. Step model: right of the Terms.
 
 **Words and IDs** (the prose scan checks both)
-- Words we do not use, because they say too little: "land" and "landing" (say "push to dev", or "release" for main); "graft" (say "combination"). A word goes on this list when a reader has to ask what it means.
+- Words we do not use, because they say too little: "land" and "landing" (say "merge into `main`", or "release"); "graft" (say "combination"). A word goes on this list when a reader has to ask what it means.
 - IDs are unique, never renamed and never reused; gaps are fine. An entry's state says what became of it (open, accepted, closed, merged into, superseded by). An entry that is no longer relevant can be deleted; its ID stays used (backlog: "Link model").
 - Views such as the heat map and the open list are derived by a tool, never kept by hand (`tools/raid.py` for the RAID register).
 

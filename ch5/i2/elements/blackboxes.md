@@ -111,6 +111,8 @@ A side tool does one thing (the call listener is the purest case: it tees audio,
 - **Drivers:** outside the decision DSM; a side tool from the start.
 
 ## Rules for every element
+- **Pure core (CR-18):** only I/O modules touch the outside world: files, network, processes, clock and environment. Every other module is pure and reaches the world through the hub; a check refuses a non-I/O package that imports such a library. Everything that can be pure is pure.
+- **Test selection (CR-18, DEC25):** Checks selects tests in two layers: SE's impact layer over message types and contracts, independent of the language, then the language's selector through a port (Go's test cache first).
 - **Stop message (Q5):** the finding and verdict types carry four parts: the cause, the expectation, the remedy and the reason.
 - **Progress (Q15):** the registry of Process steps reports progress for every operation that takes more than 1 s.
 - **Component (Q17):** a component is a part the setup command installs on its own: the SE binary, each side tool, and each outside tool SE uses. Elements inside the binary are not components.
