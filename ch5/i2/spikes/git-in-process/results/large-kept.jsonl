@@ -1,0 +1,17 @@
+{"Size":"large","Adapter":"kept","Op":"open and first Head","N":1,"MedianMs":2.642,"P95Ms":2.642,"ProcsPerCall":1}
+{"Size":"large","Adapter":"kept","Op":"Branch","N":10,"MedianMs":1.584,"P95Ms":1.801,"ProcsPerCall":1}
+{"Size":"large","Adapter":"kept","Op":"Head","N":10,"MedianMs":0.035,"P95Ms":0.173,"ProcsPerCall":0}
+{"Size":"large","Adapter":"kept","Op":"Show","N":10,"MedianMs":0.048,"P95Ms":0.368,"ProcsPerCall":0}
+{"Size":"large","Adapter":"kept","Op":"Branches","N":10,"MedianMs":1.536,"P95Ms":1.946,"ProcsPerCall":1}
+{"Size":"large","Adapter":"kept","Op":"Log (all)","N":10,"MedianMs":69.67,"P95Ms":73.051,"ProcsPerCall":0}
+{"Size":"large","Adapter":"kept","Op":"Files","N":10,"MedianMs":34.184,"P95Ms":85.364,"ProcsPerCall":0}
+{"Size":"large","Adapter":"kept","Op":"Changed (clean tree)","N":10,"MedianMs":37.944,"P95Ms":275.521,"ProcsPerCall":1}
+{"Size":"large","Adapter":"kept","Op":"Show every file at HEAD","N":1,"MedianMs":3197.443,"P95Ms":3197.443,"ProcsPerCall":0}
+{"Size":"large","Adapter":"kept","Op":"Commit one file","N":10,"MedianMs":106.428,"P95Ms":108.564,"ProcsPerCall":3}
+{"Size":"large","Adapter":"kept","Op":"Checkout (to feature and back)","N":5,"MedianMs":89.796,"P95Ms":93.046,"ProcsPerCall":2}
+{"Size":"large","Adapter":"kept","Op":"Push with lease","N":10,"MedianMs":72.14,"P95Ms":87.65,"ProcsPerCall":1,"Note":"local bare remote"}
+{"Size":"large","Adapter":"kept","Op":"Fetch (nothing new)","N":10,"MedianMs":11.307,"P95Ms":11.807,"ProcsPerCall":1,"Note":"local bare remote"}
+{"Size":"large","Adapter":"kept","Op":"Fast-forward","N":5,"MedianMs":43.901,"P95Ms":44.109,"ProcsPerCall":1}
+{"Size":"large","Adapter":"kept","Op":"Merge (no fast-forward)","N":5,"MedianMs":104.436,"P95Ms":118.546,"ProcsPerCall":1}
+{"Size":"large","Adapter":"kept","Op":"Changed (6 changes)","N":10,"MedianMs":39.197,"P95Ms":55.316,"ProcsPerCall":1}
+{"Size":"large","Adapter":"kept","Op":"memory","N":0,"MedianMs":0,"P95Ms":0,"ProcsPerCall":0,"Note":"bench peak RSS 21 MB; Go heap in use 4 MB; kept git process RSS 132 MB"}
