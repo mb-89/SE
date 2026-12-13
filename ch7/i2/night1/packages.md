@@ -17,4 +17,4 @@ merged, and pushes its own branch. The integrator checks each result and merges 
 | HUB1.1 | enabler, agent review | session_01HPuFoFjyT1q2kiQ7wrdakq | green, door suite green with -race; Windows builds but is not run; adds NATS (+12.8 MB stripped); token kept in the hub's book, not the project; about 9 minutes | 0 | yes; open: Windows run, the token's home, build tags in door tests |
 | MSG1.3 | enabler, agent review | session_01HPuFoGyHBiPhdhZYYsDX5M | green; 10 tests red first; the real ch6 wiring loads with no fault; one test failed once after the build and was fixed; about 4 minutes | 0 | yes; open: a name with no reader is accepted silently |
 | MF1.1 | enabler, agent review | session_01HPuFoGmXzBbEcgJiY1ZWvg | running | | |
-| HUB1.2 | enabler, agent review | (starting) | running | | |
+| HUB1.2 | enabler, agent review | session_01HPuFoGjPW5hWPWMA3xqmmp | running | | |
