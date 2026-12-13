@@ -3,8 +3,11 @@ title: Handover
 ---
 # Handover
 
-For the person, the morning after the night run. Everything here is provisional. Accept or drop each branch as a
-whole; nothing went to `main`, and no pull request is open.
+For the person, the morning after the night run. This vault is also published as a private artifact, "The first
+night run of iteration 2"; the copy in the repository is the source.
+
+Everything here is provisional. Accept or drop each branch as a whole; nothing went to `main`, and no pull request
+is open.
 
 ## Check these first
 
