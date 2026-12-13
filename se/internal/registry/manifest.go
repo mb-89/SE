@@ -1,0 +1,445 @@
+// Package registry reads the element manifests (DEC-U21) and publishes them as the value registry/manifests.
+//
+// Each element declares one manifest, a YAML file with template manifest/1 (MF1.1). It holds the element's commands
+// with their places, its parameters, its guards and its help entries. A manifest is read strictly: an unknown field,
+// a duplicate key, a second document or a broken rule is refused with cause, expectation and remedy (Q5).
+//
+// The manifests built into SE are in manifests/<element>.yaml. testdata/example.yaml shows every field.
+package registry
+
+import (
+	"bytes"
+	"crypto/sha256"
+	"embed"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"path"
+	"regexp"
+	"slices"
+	"strings"
+
+	"gopkg.in/yaml.v3"
+
+	"se/internal/msg"
+)
+
+// Template is the template of a manifest.
+const Template = "manifest/1"
+
+// The places of a command (the stories' rule on places): the shell (se <name>), a session (/se:<name>) and the
+// agent's tool.
+const (
+	PlaceShell   = "shell"
+	PlaceSession = "session"
+	PlaceTool    = "tool"
+)
+
+// Manifest is the manifest of one element.
+type Manifest struct {
+	Template   string      `yaml:"template" json:"-"`
+	Element    string      `yaml:"element" json:"element"`
+	Commands   []Command   `yaml:"commands" json:"commands"`
+	Parameters []Parameter `yaml:"parameters" json:"parameters"`
+	Guards     []Guard     `yaml:"guards" json:"guards"`
+	Help       []Entry     `yaml:"help" json:"help"`
+
+	path string // the file's path in the repository
+	hash string // the first 12 hex digits of the SHA-256 of the file
+}
+
+// Command is one command: the words after `se`, its purpose (C5) and what it does in each place it declares.
+type Command struct {
+	Name     string            `yaml:"name" json:"name"`
+	Purpose  string            `yaml:"purpose" json:"purpose"`
+	Help     string            `yaml:"help,omitempty" json:"help,omitempty"`
+	Places   map[string]string `yaml:"places" json:"places"`
+	Request  string            `yaml:"request,omitempty" json:"request,omitempty"`
+	Inputs   []Input           `yaml:"inputs,omitempty" json:"inputs,omitempty"`
+	Replaces []string          `yaml:"replaces,omitempty" json:"replaces,omitempty"`
+	Needs    []string          `yaml:"needs,omitempty" json:"needs,omitempty"`
+}
+
+// Input is one input of a command: a flag, or a positional argument.
+type Input struct {
+	Name       string   `yaml:"name" json:"name"`
+	Type       string   `yaml:"type" json:"type"`
+	Help       string   `yaml:"help" json:"help"`
+	Required   bool     `yaml:"required,omitempty" json:"required,omitempty"`
+	Positional bool     `yaml:"positional,omitempty" json:"positional,omitempty"`
+	Values     []string `yaml:"values,omitempty" json:"values,omitempty"`
+	Default    any      `yaml:"default,omitempty" json:"default,omitempty"`
+}
+
+// Parameter is one setting the element reads, with its default.
+type Parameter struct {
+	Key     string   `yaml:"key" json:"key"`
+	Type    string   `yaml:"type" json:"type"`
+	Default any      `yaml:"default" json:"default"`
+	Values  []string `yaml:"values,omitempty" json:"values,omitempty"`
+	Help    string   `yaml:"help" json:"help"`
+}
+
+// Guard is one guard: a guarded setting with the key guard.<name>, the actions it refuses and its remedy.
+type Guard struct {
+	Name        string   `yaml:"name" json:"name"`
+	Help        string   `yaml:"help" json:"help"`
+	Default     string   `yaml:"default,omitempty" json:"default"`
+	Refuses     []string `yaml:"refuses" json:"refuses"`
+	Expectation string   `yaml:"expectation" json:"expectation"`
+	Remedy      string   `yaml:"remedy" json:"remedy"`
+}
+
+// Entry is one help entry: a glossary term or a guidance topic, or (in the published value) a command, a parameter
+// or a guard.
+type Entry struct {
+	Topic string   `yaml:"topic" json:"topic"`
+	Kind  string   `yaml:"kind" json:"kind"`
+	Text  string   `yaml:"text" json:"text"`
+	See   []string `yaml:"see,omitempty" json:"see,omitempty"`
+}
+
+// Path gives the manifest's path in the repository.
+func (m *Manifest) Path() string { return m.path }
+
+// Hash gives the first 12 hex digits of the SHA-256 of the manifest's file.
+func (m *Manifest) Hash() string { return m.hash }
+
+// builtin holds the manifests built into SE.
+//
+//go:embed manifests/*.yaml
+var builtin embed.FS
+
+// Builtin gives the manifests built into SE and their folder in the repository.
+func Builtin() (fs.FS, string) {
+	sub, _ := fs.Sub(builtin, "manifests") // the folder is embedded, so Sub cannot fail
+	return sub, "se/internal/registry/manifests"
+}
+
+const (
+	expectation = "a manifest of template " + Template + " as se/internal/registry/manifest.go describes it"
+	example     = "se/internal/registry/testdata/example.yaml"
+)
+
+var (
+	idPattern      = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
+	commandPattern = regexp.MustCompile(`^[a-z][a-z0-9-]*( [a-z][a-z0-9-]*)*$`)
+	keyPattern     = regexp.MustCompile(`^[a-z][a-z0-9-]*(\.[a-z0-9][a-z0-9-]*)*$`)
+	requestPattern = regexp.MustCompile(`^[a-z][a-z0-9-]*/[a-z][a-z0-9-]*$`)
+	unknownField   = regexp.MustCompile(`field (\S+) not found in type \S+`)
+)
+
+// problems collects the broken rules of one file and gives them as one refusal.
+type problems struct {
+	path  string
+	list  []string
+	fixes []string
+}
+
+func (p *problems) add(field, cause, remedy string) {
+	p.list = append(p.list, field+": "+cause)
+	if !slices.Contains(p.fixes, remedy) {
+		p.fixes = append(p.fixes, remedy)
+	}
+}
+
+func (p *problems) err() error {
+	if len(p.list) == 0 {
+		return nil
+	}
+	return &msg.Refusal{
+		Cause:       p.path + ": " + strings.Join(p.list, "; "),
+		Expectation: expectation,
+		Remedy:      strings.Join(p.fixes, "; ") + " (see " + example + ")",
+	}
+}
+
+func (p *problems) text(field, v string) {
+	if strings.TrimSpace(v) == "" {
+		p.add(field, "is missing or empty", "give "+field+" a text")
+	}
+}
+
+func (p *problems) pattern(field, v string, re *regexp.Regexp, form string) {
+	if !re.MatchString(v) {
+		p.add(field, fmt.Sprintf("%q is not %s", v, form), "write "+field+" as "+form)
+	}
+}
+
+func (p *problems) once(field, v string, seen map[string]bool) {
+	if seen[v] {
+		p.add(field, fmt.Sprintf("%q is declared twice", v), "declare "+v+" once")
+	}
+	seen[v] = true
+}
+
+// types are the types of an input and a parameter.
+func types() []string { return []string{"text", "bool", "int", "number", "list", "any"} }
+
+// value checks the type of a declared type, and that a default fits it and its values.
+func (p *problems) value(field, typ string, def any, values []string) {
+	if !slices.Contains(types(), typ) {
+		p.add(field+".type", fmt.Sprintf("%q is no type", typ), "give one of "+strings.Join(types(), ", "))
+		return
+	}
+	if def == nil {
+		return
+	}
+	fits := true
+	switch typ {
+	case "text":
+		_, fits = def.(string)
+	case "bool":
+		_, fits = def.(bool)
+	case "int":
+		_, fits = def.(int)
+	case "number":
+		_, isInt := def.(int)
+		_, isFloat := def.(float64)
+		fits = isInt || isFloat
+	case "list":
+		_, fits = def.([]any)
+	}
+	if !fits {
+		p.add(field+".default", fmt.Sprintf("%v is no %s", def, typ), "give a default of type "+typ)
+	}
+	if len(values) > 0 && !slices.Contains(values, fmt.Sprint(def)) {
+		p.add(field+".default", fmt.Sprintf("%v is not one of the values %v", def, values), "give a default from values")
+	}
+}
+
+// Parse reads one manifest. path is the file's path in the repository; it names the file in a refusal.
+func Parse(path string, data []byte) (*Manifest, error) {
+	p := &problems{path: path}
+	dec := yaml.NewDecoder(bytes.NewReader(data))
+	dec.KnownFields(true)
+	var m Manifest
+	if err := dec.Decode(&m); err != nil {
+		cause := strings.TrimPrefix(strings.ReplaceAll(err.Error(), "\n ", ""), "yaml: ")
+		cause = strings.Replace(cause, "unmarshal errors: ", "", 1)
+		cause = unknownField.ReplaceAllString(cause, "the field $1 is not a field of "+Template)
+		if errors.Is(err, io.EOF) {
+			cause = "the file is empty"
+		}
+		p.add("the file", cause, "remove or correct the field the line names")
+		return nil, p.err()
+	}
+	var extra yaml.Node
+	if err := dec.Decode(&extra); !errors.Is(err, io.EOF) {
+		p.add("the file", "holds a second document", "keep one document in the file; remove the line ---")
+		return nil, p.err()
+	}
+	sum := sha256.Sum256(data)
+	m.path, m.hash = path, hex.EncodeToString(sum[:])[:12]
+	m.check(p)
+	if err := p.err(); err != nil {
+		return nil, err
+	}
+	return &m, nil
+}
+
+// check checks the rules of the format inside one manifest. A guard without default gets "on".
+func (m *Manifest) check(p *problems) {
+	if m.Template != Template {
+		p.add("template", fmt.Sprintf("%q is not %s", m.Template, Template), "write template: "+Template)
+	}
+	p.pattern("element", m.Element, idPattern, "an instance ID of ports.yaml or a component's name (a-z, 0-9, -)")
+	seen := map[string]bool{}
+	for i, c := range m.Commands {
+		f := fmt.Sprintf("commands[%d]", i)
+		p.pattern(f+".name", c.Name, commandPattern, "the words after se, in lower case")
+		p.once(f+".name", c.Name, seen)
+		p.text(f+".purpose", c.Purpose)
+		if len(c.Places) == 0 {
+			p.add(f+".places", "is missing", "give at least one place: shell, session or tool")
+		}
+		for place, does := range c.Places {
+			if !slices.Contains([]string{PlaceShell, PlaceSession, PlaceTool}, place) {
+				p.add(f+".places", fmt.Sprintf("%q is no place", place), "use the places shell, session and tool")
+			}
+			p.text(f+".places."+place, does)
+		}
+		if c.Request != "" {
+			p.pattern(f+".request", c.Request, requestPattern, "a standard name of contracts.json, like cfg/set")
+		}
+		inputs := map[string]bool{}
+		for j, in := range c.Inputs {
+			g := fmt.Sprintf("%s.inputs[%d]", f, j)
+			p.pattern(g+".name", in.Name, idPattern, "a flag name (a-z, 0-9, -)")
+			p.once(g+".name", in.Name, inputs)
+			p.text(g+".help", in.Help)
+			p.value(g, in.Type, in.Default, in.Values)
+		}
+	}
+	keys := map[string]bool{}
+	for i, prm := range m.Parameters {
+		f := fmt.Sprintf("parameters[%d]", i)
+		p.pattern(f+".key", prm.Key, keyPattern, "words joined by dots, like workers.cap")
+		if strings.HasPrefix(prm.Key, "guard.") {
+			p.add(f+".key", prm.Key+" starts with guard.", "declare it under guards, without guard.")
+		}
+		p.once(f+".key", prm.Key, keys)
+		p.text(f+".help", prm.Help)
+		if prm.Default == nil {
+			p.add(f+".default", "is missing", "give the value SE uses when nobody sets it")
+		}
+		p.value(f, prm.Type, prm.Default, prm.Values)
+	}
+	for i := range m.Guards {
+		g := &m.Guards[i]
+		f := fmt.Sprintf("guards[%d]", i)
+		if strings.HasPrefix(g.Name, "guard.") {
+			p.add(f+".name", g.Name+" starts with guard.", "leave out guard.; the setting key adds it")
+		} else {
+			p.pattern(f+".name", g.Name, keyPattern, "words joined by dots, like git.force-push")
+		}
+		p.once(f+".name", "guard."+g.Name, keys)
+		p.text(f+".help", g.Help)
+		if g.Default == "" {
+			g.Default = "on"
+		}
+		if g.Default != "on" && g.Default != "off" {
+			p.add(f+".default", fmt.Sprintf("%q is not on or off", g.Default), "give default on or off, or leave it out for on")
+		}
+		if len(g.Refuses) == 0 {
+			p.add(f+".refuses", "is missing", "name the actions the guard refuses")
+		}
+		p.text(f+".expectation", g.Expectation)
+		p.text(f+".remedy", g.Remedy)
+	}
+	for i, e := range m.Help {
+		f := fmt.Sprintf("help[%d]", i)
+		p.text(f+".topic", e.Topic)
+		if e.Kind != "term" && e.Kind != "topic" {
+			p.add(f+".kind", fmt.Sprintf("%q is not term or topic", e.Kind), "give kind term or topic; a command has its entry already")
+		}
+		p.text(f+".text", e.Text)
+	}
+}
+
+// Load reads every manifest *.yaml at the top of fsys and checks them together: an element, a command, a
+// parameter key or a guard is declared once over all manifests, and each `see` names a command. root is the folder
+// of fsys in the repository; it starts the path of each manifest.
+func Load(fsys fs.FS, root string) ([]*Manifest, error) {
+	names, err := fs.Glob(fsys, "*.yaml")
+	if err != nil {
+		return nil, err
+	}
+	var ms []*Manifest
+	var errs []error
+	for _, n := range names { // Glob gives them sorted
+		p := path.Join(root, n)
+		data, err := fs.ReadFile(fsys, n)
+		if err != nil {
+			errs = append(errs, &msg.Refusal{Cause: p + ": " + err.Error(), Expectation: "a readable file",
+				Remedy: "check the file's permissions"})
+			continue
+		}
+		m, err := Parse(p, data)
+		if err != nil {
+			errs = append(errs, err)
+			continue
+		}
+		ms = append(ms, m)
+	}
+	owner := map[string]string{} // what is declared -> the path of the manifest that declares it
+	clash := func(m *Manifest, what, name string) {
+		key := what + " " + name
+		if first, ok := owner[key]; ok {
+			errs = append(errs, &msg.Refusal{
+				Cause:       fmt.Sprintf("%s: the %s %q is declared in %s too", m.path, what, name, first),
+				Expectation: "each element, command, parameter and guard is declared in one manifest",
+				Remedy:      fmt.Sprintf("keep the %s %q in one of the two manifests", what, name),
+			})
+			return
+		}
+		owner[key] = m.path
+	}
+	for _, m := range ms {
+		clash(m, "element", m.Element)
+		for _, c := range m.Commands {
+			clash(m, "command", c.Name)
+		}
+		for _, prm := range m.Parameters {
+			clash(m, "key", prm.Key)
+		}
+		for _, g := range m.Guards {
+			clash(m, "key", "guard."+g.Name)
+		}
+	}
+	for _, m := range ms {
+		for _, e := range m.Help {
+			for _, s := range e.See {
+				if _, ok := owner["command "+s]; !ok {
+					errs = append(errs, &msg.Refusal{
+						Cause:       fmt.Sprintf("%s: the help entry %q sees %q, and no manifest declares that command", m.path, e.Topic, s),
+						Expectation: "each command a help entry sees is declared in a manifest",
+						Remedy:      "correct the command's name, or declare the command",
+					})
+				}
+			}
+		}
+	}
+	if len(errs) > 0 {
+		return nil, errors.Join(errs...)
+	}
+	return ms, nil
+}
+
+// Items gives the item of each manifest: the value registry/manifests. The fields hold element, commands,
+// parameters, guards and help. help holds one entry per command, parameter and guard, then the manifest's own
+// entries. No list is null.
+func Items(ms []*Manifest) []*msg.Item {
+	var out []*msg.Item
+	for _, m := range ms {
+		c := *m
+		c.Commands = orEmpty(c.Commands)
+		c.Parameters = orEmpty(c.Parameters)
+		c.Guards = orEmpty(c.Guards)
+		c.Help = []Entry{}
+		for _, cmd := range m.Commands {
+			text := cmd.Help
+			if text == "" {
+				text = cmd.Purpose
+			}
+			c.Help = append(c.Help, Entry{Topic: cmd.Name, Kind: "command", Text: text})
+		}
+		for _, prm := range m.Parameters {
+			c.Help = append(c.Help, Entry{Topic: prm.Key, Kind: "parameter", Text: prm.Help})
+		}
+		for _, g := range m.Guards {
+			c.Help = append(c.Help, Entry{Topic: "guard." + g.Name, Kind: "guard", Text: g.Help})
+		}
+		c.Help = append(c.Help, m.Help...)
+		b, _ := json.Marshal(c) // plain data; it cannot fail
+		var fields map[string]any
+		_ = json.Unmarshal(b, &fields)
+		out = append(out, &msg.Item{
+			Stamp:    msg.Stamp{Type: "item", V: msg.Version("item")},
+			Path:     m.path,
+			Template: Template,
+			Hash:     m.hash,
+			Fields:   fields,
+		})
+	}
+	return out
+}
+
+func orEmpty[T any](s []T) []T {
+	if s == nil {
+		return []T{}
+	}
+	return s
+}
+
+// Value reads the manifests of fsys and gives the value registry/manifests.
+func Value(fsys fs.FS, root string) ([]*msg.Item, error) {
+	ms, err := Load(fsys, root)
+	if err != nil {
+		return nil, err
+	}
+	return Items(ms), nil
+}

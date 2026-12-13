@@ -1,0 +1,53 @@
+# The manifest of the element Settings (manifest/1, MF1.1). The format is in se/internal/registry/manifest.go;
+# testdata/example.yaml there shows every field.
+template: manifest/1
+element: settings
+commands:
+  - name: cfg get
+    purpose: show settings with their value and source
+    help: Shows each setting that matches the query, with its value, its source (chat, project or SE) and who set it. Give * for every setting.
+    places:
+      shell: prints the project's settings and their sources
+      session: prints the settings of this chat and their sources
+      tool: gives the agent the settings of its chat
+    request: cfg/get
+    inputs:
+      - name: query
+        type: text
+        help: a key, or a pattern with *; * gives every setting
+        positional: true
+        required: true
+  - name: cfg set
+    purpose: change a setting for the chat or the project
+    help: Changes a setting for this chat, or for the project with --project. A project setting and a guard are reserved acts of a person and need --why. A query that matches more than one key needs --batch.
+    places:
+      shell: changes a project setting; the shell has no chat
+      session: changes a setting for this chat, or for the project when the person typed it
+      tool: changes a chat setting for the agent; a project setting or a guard is refused
+    request: cfg/set
+    inputs:
+      - name: key
+        type: text
+        help: the key, or a pattern with * together with --batch
+        positional: true
+        required: true
+      - name: value
+        type: text
+        help: the new value
+        positional: true
+        required: true
+      - name: project
+        type: bool
+        help: set it for the project in se.yaml, not for the chat
+      - name: batch
+        type: bool
+        help: allow a pattern that matches more than one key
+      - name: why
+        type: text
+        help: the reason; a project setting and a guard need it
+    replaces: [edit se.yaml by hand]
+help:
+  - topic: source
+    kind: term
+    text: The source of a setting tells where its value comes from. It is the chat, the project (se.yaml) or the default of SE. The chat wins over the project, and the project wins over the default.
+    see: [cfg get]

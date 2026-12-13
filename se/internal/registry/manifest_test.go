@@ -1,0 +1,297 @@
+package registry_test
+
+import (
+	"encoding/json"
+	"errors"
+	"io/fs"
+	"os"
+	"slices"
+	"strings"
+	"testing"
+	"testing/fstest"
+
+	"gopkg.in/yaml.v3"
+
+	"se/internal/msg"
+	"se/internal/registry"
+)
+
+const contractsDir = "../../../ch6/i2/contracts/"
+
+// minimal is the smallest manifest that loads. The tests change it to break one rule at a time.
+const minimal = `template: manifest/1
+element: sample
+commands:
+  - name: sample run
+    purpose: run the sample
+    places:
+      shell: runs it
+`
+
+func example(t *testing.T) []byte {
+	t.Helper()
+	b, err := os.ReadFile("testdata/example.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}
+
+// refusal checks that err is a refusal with cause, expectation and remedy, and that its text holds each want.
+func refusal(t *testing.T, name string, err error, want ...string) {
+	t.Helper()
+	var r *msg.Refusal
+	if !errors.As(err, &r) {
+		t.Errorf("%s: got %v, want a refusal", name, err)
+		return
+	}
+	if r.Cause == "" || r.Expectation == "" || r.Remedy == "" {
+		t.Errorf("%s: the refusal lacks cause, expectation or remedy: %+v", name, r)
+	}
+	for _, w := range want {
+		if !strings.Contains(r.Error(), w) {
+			t.Errorf("%s: the refusal does not name %q: %v", name, w, r)
+		}
+	}
+}
+
+// M1, the card's test: every element's manifest loads.
+func TestEveryManifestLoads(t *testing.T) {
+	fsys, root := registry.Builtin()
+	if fsys == nil {
+		t.Fatal("Builtin gives no manifests")
+	}
+	ms, err := registry.Load(fsys, root)
+	if err != nil {
+		t.Fatalf("the built-in manifests do not load: %v", err)
+	}
+	if len(ms) == 0 {
+		t.Fatal("no built-in manifest")
+	}
+	names, _ := fs.Glob(fsys, "*.yaml")
+	if len(ms) != len(names) {
+		t.Errorf("%d manifests loaded from %d files", len(ms), len(names))
+	}
+	for _, m := range ms {
+		if !strings.HasPrefix(m.Path(), root+"/") || m.Template != registry.Template {
+			t.Errorf("%s: path or template wrong: %q", m.Path(), m.Template)
+		}
+	}
+	m, err := registry.Parse("testdata/example.yaml", example(t))
+	if err != nil {
+		t.Fatalf("the example does not load: %v", err)
+	}
+	if len(m.Commands) != 2 || len(m.Parameters) != 2 || len(m.Guards) != 1 || len(m.Help) != 2 {
+		t.Errorf("the example lost entries: %+v", m)
+	}
+	if m.Guards[0].Default != "on" {
+		t.Errorf("a guard without default is %q, want on", m.Guards[0].Default)
+	}
+}
+
+// M2, the card's test: an unknown field is refused, at every level of the manifest.
+func TestUnknownFieldIsRefused(t *testing.T) {
+	base := string(example(t))
+	cases := map[string][2]string{
+		"top":       {"element: sample\n", "element: sample\nowner: Settings\n"},
+		"command":   {"    purpose: list the samples\n", "    purpose: list the samples\n    kind: tool\n"},
+		"place":     {"      shell: prints the list\n", "      shell: prints the list\n      web: shows it\n"},
+		"input":     {"        help: show the changes and write nothing\n", "        help: show the changes and write nothing\n        short: d\n"},
+		"parameter": {"    help: the most samples that run at once\n", "    help: the most samples that run at once\n    scope: project\n"},
+		"guard":     {"    remedy: run se sample run without --delete\n", "    remedy: run se sample run without --delete\n    level: error\n"},
+		"help":      {"    kind: topic\n", "    kind: topic\n    link: book/3.md\n"},
+	}
+	for name, c := range cases {
+		if !strings.Contains(base, c[0]) {
+			t.Fatalf("%s: the example has no %q", name, c[0])
+		}
+		data := strings.Replace(base, c[0], c[1], 1)
+		field := strings.Fields(strings.TrimPrefix(c[1], c[0]))[0]
+		field = strings.TrimSuffix(field, ":")
+		_, err := registry.Parse("x.yaml", []byte(data))
+		refusal(t, name, err, "x.yaml", field)
+	}
+}
+
+// M3: a manifest that breaks a rule of the format is refused and the refusal names the rule's field.
+func TestBrokenRuleIsRefused(t *testing.T) {
+	cases := []struct{ name, old, new, want string }{
+		{"template", "manifest/1", "component/1", "template"},
+		{"no element", "element: sample\n", "", "element"},
+		{"element with a space", "element: sample", "element: Sample Thing", "element"},
+		{"no purpose", "    purpose: run the sample\n", "", "purpose"},
+		{"no places", "    places:\n      shell: runs it\n", "", "places"},
+		{"unknown place", "      shell: runs it", "      browser: runs it", "browser"},
+		{"empty place", "      shell: runs it", "      shell: \"\"", "shell"},
+		{"command twice", "", "  - name: sample run\n    purpose: again\n    places:\n      shell: runs it\n", "sample run"},
+		{"bad input type", "", "    inputs:\n      - {name: n, type: step-id, help: h}\n", "step-id"},
+		{"input without help", "", "    inputs:\n      - {name: n, type: text}\n", "help"},
+		{"default not a value", "", "    inputs:\n      - {name: n, type: text, help: h, values: [a, b], default: c}\n", "values"},
+		{"parameter without default", "", "parameters:\n  - {key: sample.cap, type: int, help: h}\n", "default"},
+		{"parameter default not in values", "", "parameters:\n  - {key: sample.mode, type: text, help: h, default: x, values: [warn]}\n", "values"},
+		{"parameter key a guard", "", "parameters:\n  - {key: guard.x, type: text, help: h, default: on}\n", "guard."},
+		{"parameter twice", "", "parameters:\n  - {key: a.b, type: int, help: h, default: 1}\n  - {key: a.b, type: int, help: h, default: 2}\n", "a.b"},
+		{"guard without remedy", "", "guards:\n  - {name: g, help: h, refuses: [rm], expectation: e}\n", "remedy"},
+		{"guard with prefix", "", "guards:\n  - {name: guard.g, help: h, refuses: [rm], expectation: e, remedy: r}\n", "guard."},
+		{"guard refuses nothing", "", "guards:\n  - {name: g, help: h, expectation: e, remedy: r}\n", "refuses"},
+		{"guard default", "", "guards:\n  - {name: g, help: h, default: warn, refuses: [rm], expectation: e, remedy: r}\n", "default"},
+		{"help kind", "", "help:\n  - {topic: t, kind: command, text: x}\n", "kind"},
+		{"help without text", "", "help:\n  - {topic: t, kind: term}\n", "text"},
+		{"two documents", "", "---\ntemplate: manifest/1\n", "document"},
+		{"duplicate key", "", "element: other\n", "element"},
+		{"not YAML", "template: manifest/1", "template: [manifest/1", "x.yaml"},
+	}
+	for _, c := range cases {
+		data := minimal + c.new
+		if c.old != "" {
+			if !strings.Contains(minimal, c.old) {
+				t.Fatalf("%s: the minimal manifest has no %q", c.name, c.old)
+			}
+			data = strings.Replace(minimal, c.old, c.new, 1)
+		}
+		_, err := registry.Parse("x.yaml", []byte(data))
+		refusal(t, c.name, err, c.want)
+	}
+	if _, err := registry.Parse("x.yaml", []byte(minimal)); err != nil {
+		t.Errorf("the minimal manifest does not load: %v", err)
+	}
+}
+
+// M4: the manifests are checked together. A command, a key or an element in two manifests is refused, and so is a
+// help entry that sees a command no manifest has.
+func TestClashIsRefused(t *testing.T) {
+	other := func(element, extra string) string {
+		return "template: manifest/1\nelement: " + element + "\n" + extra
+	}
+	cases := []struct {
+		name  string
+		files map[string]string
+		want  string
+	}{
+		{"command", map[string]string{"a.yaml": minimal, "b.yaml": other("other", "commands:\n  - {name: sample run, purpose: p, places: {tool: t}}\n")}, "sample run"},
+		{"parameter", map[string]string{"a.yaml": minimal + "parameters:\n  - {key: k.x, type: int, help: h, default: 1}\n", "b.yaml": other("other", "parameters:\n  - {key: k.x, type: int, help: h, default: 1}\n")}, "k.x"},
+		{"guard", map[string]string{"a.yaml": minimal + "guards:\n  - {name: g, help: h, refuses: [rm], expectation: e, remedy: r}\n", "b.yaml": other("other", "guards:\n  - {name: g, help: h, refuses: [rm], expectation: e, remedy: r}\n")}, "guard.g"},
+		{"element", map[string]string{"a.yaml": minimal, "b.yaml": other("sample", "")}, "sample"},
+		{"see", map[string]string{"a.yaml": minimal + "help:\n  - {topic: t, kind: term, text: x, see: [sample walk]}\n"}, "sample walk"},
+		{"broken file", map[string]string{"a.yaml": minimal, "b.yaml": "template: manifest/1\nowner: x\n"}, "b.yaml"},
+	}
+	for _, c := range cases {
+		fsys := fstest.MapFS{}
+		for n, d := range c.files {
+			fsys[n] = &fstest.MapFile{Data: []byte(d)}
+		}
+		_, err := registry.Load(fsys, "root")
+		refusal(t, c.name, err, c.want)
+	}
+	fsys := fstest.MapFS{
+		"a.yaml":    {Data: []byte(minimal + "help:\n  - {topic: t, kind: term, text: x, see: [other go]}\n")},
+		"b.yaml":    {Data: []byte(other("other", "commands:\n  - {name: other go, purpose: p, places: {tool: t}}\n"))},
+		"README.md": {Data: []byte("not a manifest")},
+	}
+	ms, err := registry.Load(fsys, "root")
+	if err != nil || len(ms) != 2 {
+		t.Errorf("a see across manifests: %d manifests, %v", len(ms), err)
+	}
+}
+
+// M5: the item of a manifest carries its path, template, hash and fields, and one help entry per command,
+// parameter and guard before the extra entries.
+func TestItemCarriesTheManifest(t *testing.T) {
+	data := example(t)
+	fsys := fstest.MapFS{"sample.yaml": {Data: data}}
+	ms, err := registry.Load(fsys, "se/internal/registry/testdata")
+	if err != nil {
+		t.Fatal(err)
+	}
+	items := registry.Items(ms)
+	if len(items) != 1 {
+		t.Fatalf("%d items, want 1", len(items))
+	}
+	it := items[0]
+	if it.Path != "se/internal/registry/testdata/sample.yaml" || it.Template != registry.Template || len(it.Hash) != 12 {
+		t.Errorf("path %q, template %q, hash %q", it.Path, it.Template, it.Hash)
+	}
+	if err := it.Check(); err != nil {
+		t.Errorf("the item breaks a rule of its type: %v", err)
+	}
+	if it.Fields["element"] != "sample" {
+		t.Errorf("element %v", it.Fields["element"])
+	}
+	cmds, _ := it.Fields["commands"].([]any)
+	if len(cmds) != 2 {
+		t.Fatalf("commands %v", it.Fields["commands"])
+	}
+	first, _ := cmds[0].(map[string]any)
+	places, _ := first["places"].(map[string]any)
+	if first["name"] != "sample run" || len(places) != 3 || first["request"] != "sample/run" {
+		t.Errorf("first command %v", first)
+	}
+	guards, _ := it.Fields["guards"].([]any)
+	if g, _ := guards[0].(map[string]any); len(guards) != 1 || g["default"] != "on" {
+		t.Errorf("guards %v", guards)
+	}
+	help, _ := it.Fields["help"].([]any)
+	var got []string
+	for _, h := range help {
+		e, _ := h.(map[string]any)
+		got = append(got, e["kind"].(string)+" "+e["topic"].(string))
+		if e["text"] == "" || e["text"] == nil {
+			t.Errorf("help entry %v has no text", e)
+		}
+	}
+	want := []string{"command sample run", "command sample list", "parameter sample.cap", "parameter sample.mode",
+		"guard guard.sample.no-delete", "term sample", "topic running samples"}
+	if !slices.Equal(got, want) {
+		t.Errorf("help entries %v, want %v", got, want)
+	}
+	b, _ := json.Marshal(it.Fields)
+	if !strings.Contains(string(b), `"text":"Runs the sample over every item.`) {
+		t.Errorf("a command's entry does not take its help text: %s", b)
+	}
+	edited := fstest.MapFS{"sample.yaml": {Data: append(data, '\n', '#')}}
+	ms2, _ := registry.Load(edited, "x")
+	if registry.Items(ms2)[0].Hash == it.Hash {
+		t.Error("an edit keeps the hash")
+	}
+}
+
+// M6: each manifest names an element of ports.yaml and only requests of contracts.json that list the command.
+func TestManifestsMatchContracts(t *testing.T) {
+	pb, err := os.ReadFile(contractsDir + "ports.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ports map[string]any
+	if err := yaml.Unmarshal(pb, &ports); err != nil {
+		t.Fatal(err)
+	}
+	cb, err := os.ReadFile(contractsDir + "contracts.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var contracts struct {
+		Requests map[string]struct{ Commands []string } `json:"requests"`
+	}
+	if err := json.Unmarshal(cb, &contracts); err != nil {
+		t.Fatal(err)
+	}
+	fsys, root := registry.Builtin()
+	ms, err := registry.Load(fsys, root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, m := range ms {
+		if _, ok := ports[m.Element]; !ok || m.Element == "outside" {
+			t.Errorf("%s: element %q is no instance of ports.yaml", m.Path(), m.Element)
+		}
+		for _, c := range m.Commands {
+			if c.Request == "" {
+				continue
+			}
+			r, ok := contracts.Requests[c.Request]
+			if !ok || !slices.Contains(r.Commands, c.Name) {
+				t.Errorf("%s: command %q: request %q does not list it in contracts.json", m.Path(), c.Name, c.Request)
+			}
+		}
+	}
+}

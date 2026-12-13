@@ -1,0 +1,69 @@
+# registry/manifests, the default: the manifests built into SE. Written by
+# go test ./internal/registry -update; do not edit it by hand.
+- body: ""
+  fields:
+    commands:
+      - help: Shows each setting that matches the query, with its value, its source (chat, project or SE) and who set it. Give * for every setting.
+        inputs:
+          - help: a key, or a pattern with *; * gives every setting
+            name: query
+            positional: true
+            required: true
+            type: text
+        name: cfg get
+        places:
+          session: prints the settings of this chat and their sources
+          shell: prints the project's settings and their sources
+          tool: gives the agent the settings of its chat
+        purpose: show settings with their value and source
+        request: cfg/get
+      - help: Changes a setting for this chat, or for the project with --project. A project setting and a guard are reserved acts of a person and need --why. A query that matches more than one key needs --batch.
+        inputs:
+          - help: the key, or a pattern with * together with --batch
+            name: key
+            positional: true
+            required: true
+            type: text
+          - help: the new value
+            name: value
+            positional: true
+            required: true
+            type: text
+          - help: set it for the project in se.yaml, not for the chat
+            name: project
+            type: bool
+          - help: allow a pattern that matches more than one key
+            name: batch
+            type: bool
+          - help: the reason; a project setting and a guard need it
+            name: why
+            type: text
+        name: cfg set
+        places:
+          session: changes a setting for this chat, or for the project when the person typed it
+          shell: changes a project setting; the shell has no chat
+          tool: changes a chat setting for the agent; a project setting or a guard is refused
+        purpose: change a setting for the chat or the project
+        replaces:
+          - edit se.yaml by hand
+        request: cfg/set
+    element: settings
+    guards: []
+    help:
+      - kind: command
+        text: Shows each setting that matches the query, with its value, its source (chat, project or SE) and who set it. Give * for every setting.
+        topic: cfg get
+      - kind: command
+        text: Changes a setting for this chat, or for the project with --project. A project setting and a guard are reserved acts of a person and need --why. A query that matches more than one key needs --batch.
+        topic: cfg set
+      - kind: term
+        see:
+          - cfg get
+        text: The source of a setting tells where its value comes from. It is the chat, the project (se.yaml) or the default of SE. The chat wins over the project, and the project wins over the default.
+        topic: source
+    parameters: []
+  hash: 8bd1a0437f0f
+  path: se/internal/registry/manifests/settings.yaml
+  template: manifest/1
+  type: item
+  v: 1
