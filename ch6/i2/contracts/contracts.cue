@@ -131,7 +131,7 @@ package contracts
 	templates: {[string]: #Text}
 	open_points?: int & >=0
 	changes?: [...#Text] // the change requests placed in this step
-	sent_back?: #Text // a gate the person sent back: the person's note, now on its step
+	fixes?: [...#Text] // a gate passed with fixes: the fixes to make after the gate, with no second review
 }
 
 #Trace: {
@@ -1291,37 +1291,40 @@ package contracts
 #requests: "gate/verdict": {
 	asks:    "request"
 	answers: "verdict"
-	actions: ["on gate 6, press \"Bless\"", "on gate 6, press \"Send back\""]
-	does:     "records the person's verdict on a gate: Bless, or Send back with a note, as for a work item (F56.d); a gate sent back goes back to its step with the note"
+	actions: ["on gate 6, press \"Bless\""]
+	does:     "records the person's verdict on a gate: passed; passed once the listed fixes are made, with no second review; or failed, which brings a new gate preparation and a second gate (method, gate review)"
 	reserved: true
 	act: {}
 	assume: args: close({
 		gate:    #Text
-		verdict: "bless" | "send back"
-		note?:   #Text
-		if verdict == "send back" {note!: #Text}
+		verdict: "passed" | "passed with fixes" | "failed"
+		fixes?: [...#Text]
+		if verdict == "passed with fixes" {fixes!: [#Text, ...#Text]}
 	})
 	guarantee: #Verdict
 	examples: "bless gate 6": {
 		calls: [{name: "items/query", ask: {args: {}}, reply: answer: {}}]
-		ask: {args: {gate: "gate-6", verdict: "bless"}, actor: "person", proof: "page button"}
+		ask: {args: {gate: "gate-6", verdict: "passed"}, actor: "person", proof: "page button"}
 		acts: true
 		answer: allow: true
 		writes: "steps/gates": "gate-6": state: "passed"
 	}
-	examples: "send gate 6 back": {
-		ask: {args: {gate: "gate-6", verdict: "send back", note: "F12 needs its reason"}, actor: "person", proof: "page button"}
+	examples: "gate 6 passed with fixes": {
+		ask: {args: {gate: "gate-6", verdict: "passed with fixes", fixes: ["F12 needs its reason"]}, actor: "person", proof: "page button"}
 		acts: true
 		answer: allow: true
-		writes: {
-			"steps/gates": "gate-6": state: "not ready"
-			"steps/resolved": [string]: {kind: "step", state: "in work", sent_back: "F12 needs its reason"}
-		}
+		writes: "steps/gates": "gate-6": {state: "passed", fixes: ["F12 needs its reason"]}
+	}
+	examples: "gate 6 failed": {
+		ask: {args: {gate: "gate-6", verdict: "failed"}, actor: "person", proof: "page button"}
+		acts: true
+		answer: allow: true
+		writes: "steps/gates": "gate-6": state: "failed"
 	}
 	errors: "an item has no answer": {
 		from: {story: "story-12-run-the-build-in-streams", line: "cockpit: on gate 6, press \"Bless\""}
 		calls: [{name: "items/query", ask: {args: {}}, reply: answer: "docs/review/gate-6.md": {template: "review", hash: "f1", fields: {F12: ""}, body: ""}}]
-		ask: {args: {gate: "gate-6", verdict: "bless"}, actor: "person", proof: "page button"}
+		ask: {args: {gate: "gate-6", verdict: "passed"}, actor: "person", proof: "page button"}
 		outside_assume: false
 		reply: refused: {cause: "an item has no answer", expectation: "every item of the review has an answer", remedy: "answer F12 in the review of gate 6, then press Bless"}
 	}
@@ -1584,7 +1587,7 @@ choices: [
 	"note: `op` (keep, return, delete) on an ask to a note store; notes/open never carries `text`.",
 	"finding: `id` and `step`; each findings value is a set keyed by `id`.",
 	"package: `since` (the age in its state), `stream`, `reviewer`, `sync_points`, `green_points`; no estimate (DEC-U26).",
-	"step: `changes` (the change requests placed in it) and `sent_back`; a step is not started, in work, green, out of date or unknown; a gate is not ready, open, passed or failed.",
+	"step: `changes` (the change requests placed in it) and `fixes`; a step is not started, in work, green, out of date or unknown; a gate is not ready, open, passed or failed.",
 	"answer: `lines` holds a list, one line per entry (se help gate).",
 	"Shapes: trace links and suspects per requirement, orphans and clipped as lists; result.duration in seconds; state.values of release (phase, passes, fails) and status (Q N S I W E C, project, iteration, step); item.fields of the manifests and the install record.",
 	"Request args: as in each `assume`, from the story lines, names.yaml and the command line.",
@@ -1599,9 +1602,7 @@ choices: [
 	"Test data: the session/events example names its harness; fixture files are written by the owning packages.",
 ]
 
-open: [
-	"gate/verdict: the gate page has Bless and Send back, as a work item (F56.d); a gate sent back goes back to its step with the note. Encoded; the person confirms.",
-]
+open: []
 
 // ---------------------------------------------------------------------------------------------------------------
 // The concrete view that `cue export` writes to contracts.json. contracts63.py, cut64.py and verify65.py read it.

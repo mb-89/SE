@@ -104,6 +104,10 @@ Where it stands:
   demonstrations or analyses), 2 cross-cutting, 1 backlogged. Spikes own no sentence. 57 owner-side contract tests.
   Open: step 3 (drop what story tests check); the reader and caller side of the contract tests waits for the
   contract format research (child session, branch `claude/contract-language-research`).
+- Contracts are CUE assume-guarantee contracts (DEC-U34): `ch6/i2/contracts/contracts.cue` replaces names.yaml and
+  types.yaml; `contracts63.py` runs `cue vet` and `cue export` (CUE v0.13.2: `go install
+  cuelang.org/go/cmd/cue@v0.13.2`) and generates 558 contract tests into `contracts.md`. No open point. The gate
+  verdict follows the method: passed, passed with fixes, or failed.
 
 Inputs from chapter 5: `ch5/i2/` (5.1 `5.1-pugh.md`; 5.4 `records.md`; 5.5 `elements/blackboxes.md`,
 `elements/interfaces.md`; 5.6 `fit/`, mostly `fit/budgets.md` and `fit/walk-round2.md`). The trace is mechanical:

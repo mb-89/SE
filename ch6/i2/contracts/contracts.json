@@ -10,7 +10,7 @@
         "note: `op` (keep, return, delete) on an ask to a note store; notes/open never carries `text`.",
         "finding: `id` and `step`; each findings value is a set keyed by `id`.",
         "package: `since` (the age in its state), `stream`, `reviewer`, `sync_points`, `green_points`; no estimate (DEC-U26).",
-        "step: `changes` (the change requests placed in it) and `sent_back`; a step is not started, in work, green, out of date or unknown; a gate is not ready, open, passed or failed.",
+        "step: `changes` (the change requests placed in it) and `fixes`; a step is not started, in work, green, out of date or unknown; a gate is not ready, open, passed or failed.",
         "answer: `lines` holds a list, one line per entry (se help gate).",
         "Shapes: trace links and suspects per requirement, orphans and clipped as lists; result.duration in seconds; state.values of release (phase, passes, fails) and status (Q N S I W E C, project, iteration, step); item.fields of the manifests and the install record.",
         "Request args: as in each `assume`, from the story lines, names.yaml and the command line.",
@@ -24,9 +24,7 @@
         "\"Needs you:\" at the end of each answer is the agent's prose, not a contract.",
         "Test data: the session/events example names its harness; fixture files are written by the owning packages."
     ],
-    "open": [
-        "gate/verdict: the gate page has Bless and Send back, as a work item (F56.d); a gate sent back goes back to its step with the note. Encoded; the person confirms."
-    ],
+    "open": [],
     "types": {
         "session": {
             "v": 1
@@ -2391,10 +2389,9 @@
             "answers": "verdict",
             "commands": [],
             "actions": [
-                "on gate 6, press \"Bless\"",
-                "on gate 6, press \"Send back\""
+                "on gate 6, press \"Bless\""
             ],
-            "does": "records the person's verdict on a gate: Bless, or Send back with a note, as for a work item (F56.d); a gate sent back goes back to its step with the note",
+            "does": "records the person's verdict on a gate: passed; passed once the listed fixes are made, with no second review; or failed, which brings a new gate preparation and a second gate (method, gate review)",
             "reserved": true,
             "examples": {
                 "bless gate 6": {
@@ -2415,7 +2412,7 @@
                         "kind": "gate/verdict",
                         "args": {
                             "gate": "gate-6",
-                            "verdict": "bless"
+                            "verdict": "passed"
                         },
                         "actor": "person",
                         "proof": "page button",
@@ -2426,7 +2423,7 @@
                         "steps/gates"
                     ]
                 },
-                "send gate 6 back": {
+                "gate 6 passed with fixes": {
                     "from": null,
                     "given": {},
                     "outside": {},
@@ -2437,8 +2434,10 @@
                         "kind": "gate/verdict",
                         "args": {
                             "gate": "gate-6",
-                            "verdict": "send back",
-                            "note": "F12 needs its reason"
+                            "verdict": "passed with fixes",
+                            "fixes": [
+                                "F12 needs its reason"
+                            ]
                         },
                         "actor": "person",
                         "proof": "page button",
@@ -2446,8 +2445,29 @@
                     },
                     "acts": true,
                     "writes": [
-                        "steps/gates",
-                        "steps/resolved"
+                        "steps/gates"
+                    ]
+                },
+                "gate 6 failed": {
+                    "from": null,
+                    "given": {},
+                    "outside": {},
+                    "before": [],
+                    "calls": [],
+                    "ask": {
+                        "type": "request",
+                        "kind": "gate/verdict",
+                        "args": {
+                            "gate": "gate-6",
+                            "verdict": "failed"
+                        },
+                        "actor": "person",
+                        "proof": "page button",
+                        "v": 1
+                    },
+                    "acts": true,
+                    "writes": [
+                        "steps/gates"
                     ]
                 }
             },
@@ -2485,7 +2505,7 @@
                         "kind": "gate/verdict",
                         "args": {
                             "gate": "gate-6",
-                            "verdict": "bless"
+                            "verdict": "passed"
                         },
                         "actor": "person",
                         "proof": "page button",
