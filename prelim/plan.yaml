@@ -3,7 +3,7 @@
 #   element: the 5.5 element it belongs to; kind: spike, enabler, feature, port (moves existing code), tool
 #   serves: requirements (facets where one facet is meant) and 5.4 decisions (DEC-xx)
 #   in: packages whose output it uses; out: what it delivers; where: what it owns
-#   test: what must pass for the output to be accepted; days: worker-days (effort, not wall clock)
+#   test: what must pass for the output to be accepted; no days: work packages are not estimated (DEC-U26), the schedule orders them by count
 #   review: who blesses the design input and accepts the output (person, or the SE agent for enablers and spikes)
 #   confidence: how sure the card is (high: design input written; medium: card only; low: needs the walk first)
 #   milestone: the story path it brings to green
@@ -31,8 +31,7 @@ packages:
   in: [IS1]
   out: "the plan tool reads the packages of an iteration from its issues (the label) and their blocked-by links, checks them (no cycle, fields, coverage, the enabler phase), schedules them on N workers and gives the cockpit its plan and progress map; no plan file and no `se plan` command (DEC-U14)"
   where: [se/internal/plan/]
-  test: on a sandbox iteration it gives the same findings and schedule as plan.py on the same packages; an iteration with no enabler phase and no reason is refused
-  days: 2
+  test: on a sandbox iteration it gives the same findings and schedule as plan.py on the same packages; an iteration with no enabler phase and no reason is refused; its own tests pass on Windows and Linux before any worker uses it
   review: person
   confidence: high
   milestone: M1
@@ -46,7 +45,6 @@ packages:
   out: "the design input check finds a design input without its front matter, a section of the shape, or a goal without its test, so a review reads content, not form"
   where: [se/internal/checks/designinput/]
   test: each of the 29 design inputs passes; a planted missing section, field and goal test each give one finding with cause and remedy
-  days: 1
   review: person
   confidence: medium
   milestone: M1
@@ -60,7 +58,6 @@ packages:
   out: a private sandbox repository with a seed project, reset to its seed by one command; the spikes and the inner loop packages run against it
   where: [se/tests/sandbox/]
   test: a reset after a planted change gives the seed again; no call reaches a repository other than the sandbox
-  days: 0.5
   review: agent
   confidence: high
   milestone: M1
@@ -74,7 +71,6 @@ packages:
   out: the private check that runs on anything before it leaves a session (field report, issue text, commit message) - it removes what the private list names and patterns of private data; raw notes never leave
   where: [se/internal/private/]
   test: a seeded private item is removed from a field report, an issue text and a commit message; a raw note is refused at the door
-  days: 1
   review: person
   confidence: medium
   milestone: M1
@@ -84,11 +80,36 @@ packages:
   element: Work queue
   kind: tool
   serves: [IF6.b, DEC-9d, C1.a, F54.c, F57.d]
-  in: [SP4, PC1, RG1]
-  out: "chapter 7 writes one issue per package, with the iteration label and blocked-by links for its dependencies; the issues are the plan. The worker skill: take issue N, read it once, work locally with the skills it names; after each larger piece of work check the issue with a conditional request (ETag) and merge a change before going on; no progress updates; at the end check again and write the output and the field report (after the private check) back once, then push to dev. The skill text is registry content; the harness plugin (AB1) generates its Claude form. Until the dispatcher (WQ3) runs, the person or the SE agent starts each worker with: work on issue N"
+  in: [SP4, PC1, RG1, SH1, WE1]
+  out: "chapter 7 writes one issue per package, with the iteration label and blocked-by links for its dependencies; the issues are the plan. The worker skill: take issue N, read it once, work locally with the skills it names; after each larger piece of work check the issue with a conditional request (ETag) and merge a change before going on; no progress updates; at the end check again and write the output and the field report (after the private check) back once, then push to dev. The skill text is registry content; the harness plugin (AB1) generates its Claude form. The brief names the session's shell and its rules (SH1) and the worktree step (WE1), and says: the person's current words beat stale text in the card; check evidence against the latest shared code; run lint and type checks before the full gate. Until the dispatcher (WQ3) runs, the person or the SE agent starts each worker with: work on issue N"
   where: [se/internal/issues/, the harness plugin's worker skill]
   test: a sandbox package goes from its issue to dev and back - output and field report in the issue, a planted private value removed; per session one read, one conditional check per larger piece of work (an unchanged issue costs no rate limit) and one write; a change made to the issue during the work is merged before the write
-  days: 1.5
+  review: person
+  confidence: medium
+  milestone: M1
+- id: SH1
+  phase: enabler
+  title: Shell-safe commands
+  element: Process steps
+  kind: tool
+  serves: [F51, Q3]
+  in: []
+  out: "the guard content for shell calls (DEC-U28, ch6/i2/shell-research.md): it refuses a nested shell with an inline script, python -c or node -e with quotes, a backtick or $ inside double quotes in PowerShell, and an expanding here-string, with the file route as remedy; every se command that takes long text takes a file or standard input; the setup installs PowerShell 7. Until PS3 runs the guards, a hook in the build sessions runs the same content"
+  where: [se/process/guards/shell/, se/internal/guard/shell/]
+  test: each failure case of the research and the field reports is refused with the file route; plain commands and file runs pass; the same cases pass on Windows (PowerShell 7 and Git Bash) and Linux
+  review: person
+  confidence: medium
+  milestone: M1
+- id: WE1
+  phase: enabler
+  title: Worker environment
+  element: Version control
+  kind: tool
+  serves: [C1.a, F57.d]
+  in: [SB1]
+  out: "a fresh worktree is ready for a worker in one step: dependencies installed, the project's own hooks, the git identity, nothing inherited from another project (virtual environment, hook path); a readiness check names each missing part with cause and remedy; the brief carries the step"
+  where: [se/internal/vc/worktree/]
+  test: a fresh worktree of the sandbox on Windows and on Linux passes the readiness check and the full gate the first time; each planted gap (no dependencies, another project's hooks, no identity, an inherited virtual environment) gives one finding with its remedy
   review: person
   confidence: medium
   milestone: M1
@@ -103,7 +124,6 @@ packages:
   out: a throwaway program and a note - start-up time, round trip of a request on the reference machine, one account per workspace, token inherited by a child process, behaviour when a second `se` starts, two clones with different SE builds on one hub
   where: [ch5/i2/spikes/nats/]
   test: the note answers each question with a measured number or a held/failed verdict
-  days: 1
   review: agent
   confidence: high
   milestone: M1
@@ -116,7 +136,6 @@ packages:
   out: a note - one step with parameters used twice, one template derived from another, a YAML item checked through the Go API, the error text on a bad item, the JSON Schema exported for MCP, load time of a 200-step model
   where: [ch5/i2/spikes/cue/]
   test: each question held or failed; the error text names file, field and expectation (Q5) or the gap is listed
-  days: 1.5
   review: agent
   confidence: high
   milestone: M2
@@ -129,7 +148,6 @@ packages:
   out: a note - colocated jj in an existing Git repository, `jj op undo` of a commit, a merge and a checkout, what Git and SE's pre-push hook see afterwards, Windows and Linux install size
   where: [ch5/i2/spikes/jj/]
   test: each case held or failed; no case pushes
-  days: 0.5
   review: agent
   confidence: high
   milestone: M4
@@ -143,7 +161,6 @@ packages:
   out: a note - conditional requests (ETag, 304 not counted), blocked-by links through the REST API, the issue body limit against a real design input, write-once with a re-read, cost per dispatcher poll
   where: [ch5/i2/spikes/github-issues/]
   test: each question answered with a measured call count or a held/failed verdict, on a sandbox repository
-  days: 1
   review: agent
   confidence: high
   milestone: M3
@@ -156,7 +173,6 @@ packages:
   out: a note - File System Access save in place in Chrome and Edge, the download fallback elsewhere, a page that asks the local server first and falls back to its own data, size of a page with its data
   where: [ch5/i2/spikes/pages/]
   test: each browser case held or failed, recorded with the browser version
-  days: 0.5
   review: agent
   confidence: high
   milestone: M3
@@ -170,7 +186,6 @@ packages:
   out: a note - a mod that pins SE's status row under the prompt, refreshed from a file SE writes; where it shows (terminal, desktop, VS Code, mobile, a cloud session in the app); whether its parts can be links and what a click does; how a project turns it on; what managed settings block
   where: [ch5/i2/spikes/status-bar/]
   test: each surface and question held or failed, recorded with the app and Claude Code version
-  days: 0.5
   review: agent
   confidence: medium
   milestone: M1
@@ -184,7 +199,6 @@ packages:
   out: a note - a UserPromptExpansion hook catches a typed `/se:cfg`, runs it and shows the result with no model turn; whether it fires for the agent's own Skill call, a message from another session or a scheduled task; whether the agent can learn of the change; on which surfaces it works
   where: [ch5/i2/spikes/typed-commands/]
   test: each case held or failed, recorded with the app and Claude Code version
-  days: 0.5
   review: agent
   confidence: medium
   milestone: M1
@@ -200,7 +214,6 @@ packages:
   out: the 15 message types as Go types with a version each; one CUE schema per type; a contract kit that any element's suite runs to check what it sends and expects
   where: [se/internal/msg/]
   test: every type round-trips; a message of an unknown version is refused with cause and remedy; the kit fails an element that sends a field its type does not have
-  days: 2
   review: person
   confidence: high
   milestone: M1
@@ -214,7 +227,6 @@ packages:
   out: "`se` starts or joins the machine's hub; one account per workspace; a random workspace token that child processes inherit; subjects per message type; an experimental switch for the benchmark: hub off routes statically inside the process (reuses the in-memory fake; removed after the benchmark unless it pays off, CR-17)"
   where: [se/internal/hub/]
   test: two programs of one workspace exchange a request and an answer; a program without the token is refused; a second `se` joins the running hub; the fake and hub off pass the same contract suite
-  days: 2.5
   review: person
   confidence: high
   milestone: M1
@@ -228,7 +240,6 @@ packages:
   out: every element writes log messages on the hub; the log module writes one plain-text file per session outside the repository, timestamped on the agent's transcript clock; read a session's log
   where: [se/internal/log/]
   test: a session's operations arrive in order with timestamps; nothing is written inside the repository; reading a session gives its lines; a crash loses at most the last line
-  days: 1.5
   review: agent
   confidence: high
   milestone: M1
@@ -242,7 +253,6 @@ packages:
   out: the existing git module narrowed to a lean port (commit with trailers, branch, merge, push with lease, read a file at a ref, changed files); push with lease added; every other element stops calling git
   where: [se/internal/io/git/, se/internal/vc/]
   test: the contract suite passes on the real and the fake adapter; a push with a stale lease is refused; a search of the code finds no git call outside the port
-  days: 2
   review: agent
   confidence: high
   milestone: M2
@@ -255,7 +265,6 @@ packages:
   out: a checkpoint is a commit on the work branch with a handover trailer and the input hashes of the step; resume reads the last one
   where: [se/internal/vc/checkpoint.go]
   test: a checkpoint with other changes in the tree commits only its own paths (pilot finding); resume after a crash reports the last checkpoint and what follows it
-  days: 1.5
   review: agent
   confidence: high
   milestone: M2
@@ -269,7 +278,6 @@ packages:
   out: an in-memory index of the project's items (Markdown with YAML front matter) built at start and kept by a file watcher; read and write an item; an item message on each change
   where: [se/internal/items/]
   test: 2,000 items index within the Q2 budget; an outside edit reaches the index and the hub within a second; a write by an element that is not the owner is refused
-  days: 3
   review: person
   confidence: medium
   milestone: M2
@@ -282,7 +290,6 @@ packages:
   out: any item may name a value (number, text or date, with unit); uses link to the name and show the current value; a derivation computes from named values without conditions; guesses are marked wherever they are used
   where: [se/internal/items/values/]
   test: a changed value shows in every use and makes each using item out of date; a link to a missing name is a missing-reference error; a derivation with a condition is refused
-  days: 2.5
   review: person
   confidence: low
   milestone: M2
@@ -295,7 +302,6 @@ packages:
   out: elements register their parameters (type, default, help, reserved or not); project settings are key-value pairs in `se.yaml`, each parameter's description Markdown; `cfg get` and `cfg set` with queries and `--batch`; a guard needs `--why`; resolve with the source of each value; chat overrides that survive compaction; every change logged
   where: [se/internal/settings/]
   test: a registered parameter resolves with its source; an agent's change of a reserved setting is refused (F64); a chat override holds after a compaction; se.toml is migrated once and then gone
-  days: 2.5
   review: person
   confidence: high
   milestone: M2
@@ -310,7 +316,6 @@ packages:
   out: every chapter's steps as CUE with parameters per use, tagged guidance per step, pinned per use; model.toml ported
   where: [se/process/, se/internal/process/]
   test: every step of chapters 1 to 8 resolves; a use that sets an undeclared parameter is refused; a changed step makes each use out of date
-  days: 4
   review: person
   confidence: medium
   milestone: M2
@@ -323,7 +328,6 @@ packages:
   out: templates in CUE that derive from others and nest; items checked against their template; template versions frozen when work on an item starts
   where: [se/process/templates/, se/internal/templates/]
   test: a derived template states only its differences; a bad item gets a finding with file, field and expectation; a frozen item keeps its template version after the template changes
-  days: 3
   review: person
   confidence: medium
   milestone: M2
@@ -336,7 +340,6 @@ packages:
   out: the block list as process content; a verdict for any actor's action; a guard switched off only by a person, as a setting (DEC-U6); the tracked pre-push hook that asks for the checks' verdict
   where: [se/process/guards/, se/internal/guard/]
   test: a blocked action is refused with cause, expectation and remedy; a guard the person switched off lets its actions through and the change is logged; an agent's change of a guard is refused; a push with an error finding is refused by the hook, also by hand
-  days: 2.5
   review: person
   confidence: medium
   milestone: M1
@@ -350,7 +353,6 @@ packages:
   out: without SE's marker file, SE reads only the house rules (agent files, contribution guides, code and history), follows them over its own guidance, and its guards only advise
   where: [se/internal/process/foreign/]
   test: in a sample foreign project a breach gives advice and no refusal; the reads stay within IF9; a removed marker file turns the project foreign
-  days: 1.5
   review: agent
   confidence: medium
   milestone: M2
@@ -364,7 +366,6 @@ packages:
   out: every tool registered once with its purpose and the manual steps it replaces; the CLI commands and the MCP tools generated from it; input corrected without doubt and reported; progress reported for long operations
   where: [se/internal/registry/, se/internal/cli/]
   test: each tool a story uses is in the registry with its places (DEC-U2) and reachable in each place it declares; each existing tool not ported is listed as dropped; a near-miss input is corrected and reported; an operation over a second reports progress
-  days: 2.5
   review: person
   confidence: medium
   milestone: M1
@@ -379,7 +380,6 @@ packages:
   out: one finding shape everywhere (severity, cause, expectation, remedy, link); the push verdict - no error or critical for dev, no warning either for release; monitors run in the daemon against the warm index
   where: [se/internal/checks/]
   test: each existing check emits the new shape; dev refuses on an error and passes on a warning; release refuses on a warning; a finding reaches the agent within a minute
-  days: 2.5
   review: person
   confidence: high
   milestone: M1
@@ -392,7 +392,6 @@ packages:
   out: tools/trace.py ported into the checks; trace marks derived from the items on read; clipped branches for backlogged items; ids written inline are read too
   where: [se/internal/checks/trace/]
   test: the repository's trace gives the same marks as tools/trace.py; an inline id is found; a link into a clipped branch is a missing-reference error
-  days: 2.5
   review: agent
   confidence: medium
   milestone: M2
@@ -405,7 +404,6 @@ packages:
   out: the test tool selects affected tests from Go's test cache, and treats users of a part as unaffected while its contract tests keep their results
   where: [se/internal/testsel/]
   test: after a one-file change only the affected packages run; a changed contract result runs the users; a flaky test is an error finding
-  days: 3
   review: agent
   confidence: medium
   milestone: M3
@@ -418,7 +416,6 @@ packages:
   out: Vale with SE's style rules for the checks a tool can decide; findings in the common shape
   where: [se/internal/checks/prose/, se/process/vale/]
   test: each rule fires on a sample and stays quiet on its counter-sample; Vale is installed by RUNME
-  days: 1.5
   review: agent
   confidence: medium
   milestone: M4
@@ -431,7 +428,6 @@ packages:
   out: a release merges dev into the release branch locally, runs the release suite and every monitor at full strictness, writes release notes with git-cliff; the push and the tag wait for the person's confirmation at the shell's prompt or on the release confirmation page (PG4)
   where: [se/internal/release/]
   test: a release with an open warning is refused; a clean release tags and writes notes; no CI is used
-  days: 2
   review: person
   confidence: low
   milestone: M4
@@ -444,7 +440,6 @@ packages:
   out: a language server that serves the daemon's findings to any editor
   where: [se/internal/lsp/]
   test: a bad item shows its finding in an editor through the language server protocol
-  days: 2
   review: agent
   confidence: low
   milestone: M4
@@ -459,7 +454,6 @@ packages:
   out: the harness plugin generated from SE's registry (hooks, MCP entry beside the native tools, agent file); the thin hook client that turns each hook event into a hub message and the verdict into the hook's answer
   where: [se/internal/agent/plugin/, se/cmd/se-hook/]
   test: a recorded session's events pass through the client to the hub and back; the generated plugin installs in Claude Code with the MCP entry; the hook client adds under 50 ms per call
-  days: 3
   review: person
   confidence: medium
   milestone: M1
@@ -472,7 +466,6 @@ packages:
   out: "the start port: \"start a session for package X\" with a brief; the ACP adapter starts the session, sets mode default, streams usage and notes into the log; a fake adapter for tests"
   where: [se/internal/agent/start/, se/internal/agent/acp/]
   test: a start message gives a running ACP session in default mode; its usage reaches the log; a fake adapter passes the same contract suite; a refused start falls to the next adapter
-  days: 3
   review: person
   confidence: high
   milestone: M3
@@ -485,7 +478,6 @@ packages:
   out: the headless command-line adapter (the harness's print mode) and the person adapter (a ticket on the rail)
   where: [se/internal/agent/start/]
   test: with ACP unavailable a start runs headless; with no harness it becomes a ticket for the person
-  days: 1.5
   review: agent
   confidence: high
   milestone: M3
@@ -498,7 +490,6 @@ packages:
   out: the pre-tool hook and the ACP permission request both ask the hub for a verdict; after a compaction the session gets its state again
   where: [se/internal/agent/doors/]
   test: a blocked tool call is refused at the hook and at the permission request; after a compaction the next turn starts with the state
-  days: 2
   review: person
   confidence: medium
   milestone: M2
@@ -511,7 +502,6 @@ packages:
   out: one base page template on obs, obs-html and obs-html-style-generic (reused, behind the Pages door; DEP6); every page is one self-contained file that asks the server first and falls back to its own data; save in place or download
   where: [se/internal/pages/, se/process/pages/]
   test: a page opens offline with its data; with SE running it shows live data; an answer is saved in place in Chrome and downloaded elsewhere
-  days: 2.5
   review: person
   confidence: medium
   milestone: M3
@@ -524,7 +514,6 @@ packages:
   out: a form built from any template, one widget per field type; a returned form read back and checked against the template
   where: [se/internal/pages/forms/]
   test: every field type of the templates renders and reads back; a returned form with a bad answer gets a finding
-  days: 3
   review: person
   confidence: medium
   milestone: M3
@@ -537,7 +526,6 @@ packages:
   out: comments kept in the file; a review copy exported and its comments brought back to their places
   where: [se/internal/pages/review/]
   test: three returned copies merge their comments at their places; a lost place lists its nearest place
-  days: 2.5
   review: person
   confidence: medium
   milestone: M4
@@ -550,7 +538,6 @@ packages:
   out: bless, backlog, setting change (guards included), gate verdict and release confirmation are confirmed on a page by a person
   where: [se/internal/pages/acts/]
   test: an act confirmed on the page is done and logged; the same act from an agent is refused and tells the person
-  days: 2
   review: person
   confidence: low
   milestone: M3
@@ -565,7 +552,6 @@ packages:
   out: step states derived from input hashes at checkpoints; what next for the caller's role; new input makes steps out of date (pilot finding)
   where: [se/internal/work/state/]
   test: the states of F7.b on a sample project; a new task in a done project makes steps out of date; the answer changes no state
-  days: 3
   review: person
   confidence: medium
   milestone: M2
@@ -578,7 +564,6 @@ packages:
   out: the full issue port - read once, conditional checks (ETag) after each larger piece of work, write once after a check, a changed issue merged first; the iteration label as the filter; an in-memory fake of the issues for tests
   where: [se/internal/work/plan/]
   test: a plan of ten packages round-trips through issues; a change made during the work is merged before the write; a check with nothing changed costs no rate limit
-  days: 3
   review: person
   confidence: medium
   milestone: M3
@@ -591,7 +576,6 @@ packages:
   out: a deterministic dispatcher that sends "start a session for package X" for each ready package up to the cap, with the person as the drum
   where: [se/internal/work/dispatch/]
   test: with three ready packages and a cap of one, one start is sent; a full queue for the person starts nothing; the dispatcher runs with the fake start adapter
-  days: 2
   review: person
   confidence: medium
   milestone: M3
@@ -604,7 +588,6 @@ packages:
   out: a worker claims a package by pushing its branch; its se program merges dev, runs the checks on the merged result and pushes with a lease, or merges and retests
   where: [se/internal/work/push/]
   test: two workers push in turn without a lost change; a moved dev branch makes the second merge and retest; no CI is used
-  days: 2.5
   review: person
   confidence: medium
   milestone: M3
@@ -617,7 +600,6 @@ packages:
   out: input bless freezes the design input; output bless binds to the output's content hash; the queue that waits for the person in plan order
   where: [se/internal/work/bless/]
   test: a bless survives a merge that leaves the output alone and falls on one that changes it; an item enters the queue only once its checks pass
-  days: 3
   review: person
   confidence: low
   milestone: M3
@@ -630,7 +612,6 @@ packages:
   out: the cockpit's queue view, with the person's queue, the work buffer and the work in progress, each ticket linking to its work item page
   where: [se/internal/work/rail/]
   test: the queue view shows a ticket per waiting item with a waiting-for-you filter, offline and live
-  days: 2
   review: person
   confidence: low
   milestone: M3
@@ -645,7 +626,6 @@ packages:
   out: notes captured per session and kept private; at close each note maps to a finding or is closed with a reason; the field report passes the private check (PC1) before it leaves; no report for an empty session
   where: [se/internal/learn/notes/]
   test: a session's notes become a field report with every note accounted for; a field report with a planted private value is refused until the check removed it; an empty session leaves no report
-  days: 2.5
   review: person
   confidence: medium
   milestone: M4
@@ -658,7 +638,6 @@ packages:
   out: the retro mines the logs for each step's time, repeats and overrides, compares with each step's budget, and turns findings into ordinary work items
   where: [se/internal/learn/retro/]
   test: a recorded set of logs gives the costliest steps and the overrides; each finding becomes a work item in the plan
-  days: 3
   review: person
   confidence: low
   milestone: M4
@@ -673,7 +652,6 @@ packages:
   out: "`se tool <name>` builds a tool from its source on first call, runs it without an SE session, and says where it does not run"
   where: [se/internal/tools/, tools/]
   test: a tool runs from a folder outside any project; a second call does not rebuild; on an undeclared system it names the systems and why
-  days: 1.5
   review: agent
   confidence: high
   milestone: M2
@@ -686,7 +664,6 @@ packages:
   out: the existing Go call listener moved into tools/call-listener, declared Windows only, callable as `se tool call-listener`
   where: [tools/call-listener/]
   test: its unit tests pass on Linux; on Windows it offers the call microphone and restores every device on stop; on Linux it says it runs on Windows only
-  days: 1
   review: person
   confidence: high
   milestone: M2
@@ -699,7 +676,6 @@ packages:
   out: RUNME and `se` version; a project names the SE version it needs; an update replays template changes from the answers file on the person's yes
   where: [RUNME, se/internal/install/, se/internal/runme/]
   test: install on a clean Ubuntu and Windows 11 (through F1.d); an update with a changed template replays the answers; RUNME setup replaces an installed SE of the same version
-  days: 3
   review: person
   confidence: medium
   milestone: M2
@@ -712,7 +688,6 @@ packages:
   out: "`se tool undo` goes one step back through jj's operation log, locally, never pushes; uses are counted for the sunset review"
   where: [tools/undo/]
   test: undo of a commit, a merge and a checkout; nothing is pushed; each use is logged
-  days: 1
   review: agent
   confidence: high
   milestone: M4
@@ -725,7 +700,6 @@ packages:
   out: one help, `se help` in the shell and `/se:help` in a session, over the entries each element registers; help runs no command and names the command that answers
   where: [se/internal/help/]
   test: every command, term and topic is found; a help call changes nothing; a question with no entry gets the marked agent answer
-  days: 1.5
   review: agent
   confidence: medium
   milestone: M2
@@ -738,7 +712,6 @@ packages:
   out: replay of recorded sessions through SE's hooks and checks to measure SE's overhead without model cost; runs with and without SE only on a person's yes
   where: [tools/benchmark/]
   test: a recorded session replays with the same verdicts; the overhead per hook call is reported against Q2
-  days: 2
   review: person
   confidence: low
   milestone: M4

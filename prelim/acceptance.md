@@ -34,7 +34,7 @@ becomes an acceptance case. Every case runs with no person. "Work" cases need no
 
 | Case | Story row | Given / when / then | Needs | Kind |
 |---|---|---|---|---|
-| A3.1 | Story 11: "Bless the architecture" | Given a blessed architecture item, SE writes a plan of packages (inputs, outputs, files, tests, estimate, reviewer) as issues, scheduled milestone first, then longest chain | WQ2 | work (fake issues) |
+| A3.1 | Story 11: "Bless the architecture" | Given a blessed architecture item, SE writes a plan of packages (inputs, outputs, files, tests, reviewer; no estimate) as issues, scheduled milestone first, then longest chain | WQ2 | work (fake issues) |
 | A3.2 | Story 11: "Work through your review queue" | With 5 items in the person's queue the dispatcher starts no worker; with 2 it starts up to the cap | WQ3, WQ5 | work |
 | A3.3 | Story 10: "Open the review queue" | The rail shows the items that wait for the person in plan order, with their age, offline and live | WQ6, PG1 | suite (browser) |
 | A3.4 | Story 10: "Take each proposal ... then bless the design input" | Blessing freezes the design input; a change after the bless needs a new bless; an agent's bless is refused | WQ5, PG4 | work |

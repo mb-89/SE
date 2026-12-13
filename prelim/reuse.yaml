@@ -95,6 +95,24 @@ packages:
   PS2:
     - from: seold template (field checks, reasons, command line)
       take: Field checks with reasons and the form round trip.
+  PL1: []
+  DI1: []
+  SB1: []
+  PC1:
+    - from: seold public-check (scrub with a clean blob store)
+      take: The scrub that runs before anything leaves the machine.
+  IS1:
+    - from: quack5 src/modules/tickets (tickets.go)
+      take: One reading of a work item, its ask and its standing, as pure functions over its text.
+      change: The item is a GitHub issue, not a ticket folder.
+  SH1:
+    - from: quack5 src/modules/hooks (hooks.go, copilot.go, command/)
+      take: The shell-call hook for the Bash and PowerShell tools of each harness, and the command parser that sees through `bash -c "..."` (command/trunk_test.go).
+      change: New rules refuse the risky quoting forms instead of only reading through them.
+  WE1:
+    - from: quack5 src/modules/git (door_refs.go AddWorktree, RemoveWorktree; fake_remote.go)
+      take: The worktree door and its fake.
+      change: Adds the readiness check (dependencies, hooks, identity, nothing inherited).
   PS3:
     - from: quack5 src/modules/hooks (guard, cage, stop, write, command), spec/design_output/stop.md, private.md
       take: Guards at the write door and the command door, the stop tooth, the cage over native tools, the baseline guards hold.

@@ -863,3 +863,46 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
 - **Why:** Estimates were too long; a measured time is true. Time is private. A good size: one process sentence,
   one output, one or two owned files, one or two tests and one or two inputs. Small work packages are fine.
 - **Applies to:** F57.h, F58.b, Story 11, Story 12, 6.4, `prelim/plan.yaml`.
+
+### DEC-U27 The person is the bottleneck: a buffer with two marks
+
+- **Change:** SE keeps the items that wait for the person between a low mark (5*) and a high mark (10*). Below the
+  low mark, SE starts workers; at the high mark, it starts no more. The next worker goes to the front with fewer
+  items waiting, so design inputs and outputs wait about one to one. If design inputs need two workers to keep up,
+  SE runs two. Both marks are settings. This replaces the single queue size of F57.c.
+- **Why:** The person in the middle is the slow part, and must stay the only bottleneck. Design input was the slow
+  front in earlier work: designs waited to be drafted while workers were free. One size cannot say both when to
+  start and when to stop.
+- **Applies to:** F57.c, Work queue (dispatcher), 6.4.
+
+### DEC-U28 Shell-safe commands
+
+- **Change:** No code goes through a quoted shell argument: a script goes into a file and runs by its path, and long
+  text goes in a file or on standard input. No shell is nested in another. PowerShell is 7.3 or later. SE's own tools
+  start programs with an argument list, never a shell. A guard refuses the risky forms before they run, with the file
+  route as remedy (enabler SH1). The brief names the session's shell.
+- **Why:** Quoting breaks commands in almost every session on Windows, and reminders did not hold. Others report the
+  same; a check that refuses the command holds (`ch6/i2/shell-research.md`).
+- **Applies to:** SH1, IS1 (the brief), PS3, RG1, every `se` command that takes long text.
+
+### DEC-U29 Lessons from earlier builds, worked into the plan
+
+- **Change:**
+  - A worker environment enabler (WE1): a fresh worktree is ready in one step (dependencies, the project's own hooks,
+    identity, nothing inherited), with a readiness check.
+  - The plan tools have their own tests, on Windows and Linux, before any worker uses them (PL1).
+  - The brief says: the person's current words beat stale text in a card, and a rename the person orders covers every
+    reference; check evidence against the latest shared code; run lint and type checks before the full gate (IS1).
+  - A finding can go to a later work package as an open point instead of a send back; a send back also sends back
+    the work built on it; a changed input puts an align note on each frozen design that uses it (F57.e, F57.i).
+  - The design input's bottom line ends with what the person decides; a design whose input changed after its freeze
+    gets an "Align notes" section; its page shows its version history.
+  - Each learning in a field report gives what went wrong, the proposed fix, the owner and place, and its state
+    (done or proposed) (LN1).
+  - Each page work package is tested in a real browser with a screenshot check, and the server refuses every action
+    the page shows as unavailable.
+  - Before a group of work packages starts, a fresh reader reads its design inputs.
+  - A request to someone outside (IT, a product owner) is a work package without worker time, with an earliest date.
+- **Why:** In earlier field reports, setup and tool problems came up again and again, more than product problems.
+  A page passed its unit tests but failed in the browser. A worker lost a review round to a stale name in a card.
+- **Applies to:** WE1, PL1, IS1, LN1, F57.e, F57.i, the design input shape, the 6.4 cut.

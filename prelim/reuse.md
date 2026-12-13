@@ -42,10 +42,16 @@ The 5.x pick stands until the person decides; each design input repeats its poin
 - Nothing in the earlier code; new work.
 
 ### PC1 Private check
-- Nothing in the earlier code; new work.
+- **seold public-check (scrub with a clean blob store).** The scrub that runs before anything leaves the machine.
 
 ### IS1 Packages as issues and the worker skill
-- Nothing in the earlier code; new work.
+- **quack5 src/modules/tickets (tickets.go).** One reading of a work item, its ask and its standing, as pure functions over its text. The item is a GitHub issue, not a ticket folder.
+
+### SH1 Shell-safe commands
+- **quack5 src/modules/hooks (hooks.go, copilot.go, command/).** The shell-call hook for the Bash and PowerShell tools of each harness, and the command parser that sees through `bash -c "..."` (command/trunk_test.go). New rules refuse the risky quoting forms instead of only reading through them.
+
+### WE1 Worker environment
+- **quack5 src/modules/git (door_refs.go AddWorktree, RemoveWorktree; fake_remote.go).** The worktree door and its fake. Adds the readiness check (dependencies, hooks, identity, nothing inherited).
 
 ### SP1 Embedded NATS hub, one per machine
 - **quack5 src/index (bus.go), spec/design_output/model.md "the inner protocol".** The spike becomes a reuse check. quack5 already runs embedded NATS on loopback TCP, finds it through a standing file with port and token, stamps typed messages and chunks large values. Measure that code, do not write a new probe. **Open point:** quack5 runs one bus per project tree; our pick is one hub per machine with an account per project.
@@ -206,12 +212,4 @@ The 5.x pick stands until the person decides; each design input repeats its poin
 ### BM1 Benchmark replay
 - **mb-89/SE bench-results, bench/scb-pilot, bench/icae-pilot.** The replay harness and cost check of the earlier benchmark.
 
-40 of 53 packages build on earlier code; 13 are new work.
-
-## Errors
-
-- PL1: no entry in reuse.yaml
-- DI1: no entry in reuse.yaml
-- SB1: no entry in reuse.yaml
-- PC1: no entry in reuse.yaml
-- IS1: no entry in reuse.yaml
+44 of 55 packages build on earlier code; 11 are new work.
