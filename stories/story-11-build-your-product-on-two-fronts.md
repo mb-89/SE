@@ -22,51 +22,53 @@ As a user, I want SE to plan the build of my product and run it on two fronts, d
 
 ## Usage
 
+Planning and running the build happen in the cockpit; there are no commands in this story.
+
 ### Bless the architecture
-```shell
-se plan
-# expect: the work packages, each with inputs, outputs, files, tests, an estimate and a reviewer
+```page
+cockpit: on the architecture, press "Bless"
+# expect: the work packages appear, each with inputs, outputs, files, tests, an estimate and a reviewer
 # expect: scheduled with risky packages and the longest chain first
 ```
 
 ### Bless the plan and the stories' acceptance tests
-```shell
-se bless plan
+```page
+cockpit: on the plan, press "Bless"
 # expect: the baseline is fixed; every acceptance test is listed red
 ```
 
 ### Work through your review queue
-```shell
-se queue
-# expect: about 5 items: design inputs of the next packages and outputs of finished ones
+```session
+# expect: the status bar shows Q5: about 5 items, design inputs of the next packages and outputs of finished ones
+# expect: a click on Q5 opens the queue in the cockpit
 ```
 
 ### Bless each work item, or send it back (Story 10)
-```shell
-se workers
-# expect: starts workers while the queue is short, up to the cap; none while it is long
+```page
+cockpit: open the progress map
+# expect: workers start while the queue is short, up to the worker cap, and none while it is long
 ```
 
 ### Go on while a package finds something
-```shell
-se open WP-14
+```page
+cockpit: in the queue, open WP-14
 # expect: the finding from WP-9 is in its design input; the plan is unchanged
 ```
 
 ### Watch the progress
-```shell
-se progress
+```page
+cockpit: open the progress map
 # expect: the acceptance tests, green and red, as a burn-up
 ```
 
 ### At a milestone, look at the new feature
-```shell
-se progress
+```page
+cockpit: open the progress map
 # expect: at a green point, the integration test is green and the check of the whole has run
 ```
 
 ### Before you leave, bless the design input of five more packages
-```shell
-se bless WP-15 input
+```page
+cockpit: on WP-15 to WP-19, press "Bless input"
 # expect: queued for the cloud workers; their output waits in the queue the next morning
 ```
