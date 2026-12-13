@@ -31,3 +31,7 @@ help:
     kind: term
     text: A guardrail is a check that SE runs on your work. While you work it warns; a release runs every guardrail at full strictness.
     see: [release]
+  - topic: boundary.git
+    kind: rule
+    text: Only the Git port se/internal/io/git and the named doors run git, so that every Git operation of SE goes through one port and its tests (DEC28). A finding names the file and line that runs git elsewhere. Call the port (vc/read, vc/write) instead, or name the door with its reason in GitDoors() of se/internal/checks/boundary/git.go.
+    see: [release]

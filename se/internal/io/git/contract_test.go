@@ -32,6 +32,7 @@ type rig struct {
 	refuse  func(name, reason string)             // a bare remote whose pre-receive hook refuses
 	norepo  func(t *testing.T) sio.VersionControl // the module on a folder that is not a repository
 	config  func(key, value string)               // git config in the repository
+	stage   func(path string)                     // git add of the path (the fake has no index: nothing to do)
 	head    func(remote, branch string)           // the branch the remote's HEAD names (origin/HEAD)
 	// refs gives every ref by its full name with the commit it names, tags peeled (git for-each-ref)
 	refs func() map[string]string
@@ -107,6 +108,45 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		}
 		if _, err := r.g.Commit("none", nil, []string{"a.md"}); err == nil || !strings.Contains(err.Error(), "nothing to commit") {
 			t.Fatalf("a commit of an unchanged path: %v", err)
+		}
+	})
+	t.Run("a commit of named paths leaves another path's staged change out, and staged (VC2.1 D-1)", func(t *testing.T) {
+		r := make(t)
+		r.write("notes.md", "half\n")
+		r.stage("notes.md")
+		r.write("docs/req.md", "req\n")
+		if _, err := r.g.Commit("3.2 requirements", nil, []string{"docs/"}); err != nil {
+			t.Fatal(err)
+		}
+		l, _ := r.g.Log("HEAD")
+		if strings.Join(l[0].Files, " ") != "docs/req.md" {
+			t.Fatalf("committed %v", l[0].Files)
+		}
+		if ch, err := r.g.Changed("HEAD"); err != nil || strings.Join(ch, " ") != "notes.md" || r.read("notes.md") != "half\n" {
+			t.Fatalf("left %v %v", ch, err)
+		}
+		if _, err := r.g.Commit("notes", nil, []string{"notes.md"}); err != nil {
+			t.Fatalf("the staged file is lost: %v", err)
+		}
+	})
+	t.Run("a body of key-like lines before the trailers is not read as trailers (VC2.1 D-2)", func(t *testing.T) {
+		r := make(t)
+		r.write("docs/req.md", "req\n")
+		body := "3.2 requirements\n\nopen: none\ndone: 3.1, 3.2\nnext: 3.3 qualities"
+		tr := sio.Trailers{{Key: "SE-Step", Value: "3.2"}, {Key: "SE-Inputs", Value: "9f2c4e1a"}, {Key: "SE-Version", Value: "0.9.0"}}
+		if _, err := r.g.Commit(body, tr, []string{"docs/req.md"}); err != nil {
+			t.Fatal(err)
+		}
+		l, _ := r.g.Log("HEAD")
+		if !slices.Equal(l[0].Trailers, tr) || !strings.HasPrefix(l[0].Message, body+"\n\nSE-Step: 3.2") {
+			t.Fatalf("trailers %+v, message %q", l[0].Trailers, l[0].Message)
+		}
+		if _, err := r.g.CommitEmpty("handover\n\nopen: 3.3\ndone: none\nnext: none", tr[2:]); err != nil {
+			t.Fatal(err)
+		}
+		l, _ = r.g.Log("HEAD")
+		if !slices.Equal(l[0].Trailers, tr[2:]) || len(l[0].Files) != 0 {
+			t.Fatalf("the empty commit: %+v", l[0])
 		}
 	})
 	t.Run("a commit takes a new file in a new folder, next to local paths (C41: .se/releases/ is committed)", func(t *testing.T) {
@@ -814,6 +854,7 @@ func TestFake(t *testing.T) {
 			},
 			norepo: func(*testing.T) sio.VersionControl { return NewFake(files.NewFake(files.Rules{})) },
 			config: f.SetConfig,
+			stage:  func(string) {},
 			head:   f.SetRemoteHEAD,
 			refs:   f.Refs,
 			far: func(remote, branch string) ([]string, bool) {
@@ -918,6 +959,7 @@ func TestReal(t *testing.T) {
 			},
 			norepo: func(t *testing.T) sio.VersionControl { return real(t, &Real{Dir: t.TempDir()}) },
 			config: func(k, v string) { sh(dir, "config", k, v) },
+			stage:  func(p string) { sh(dir, "add", "--", p) },
 			head: func(remote, branch string) {
 				sh(dir, "symbolic-ref", "refs/remotes/"+remote+"/HEAD", "refs/remotes/"+remote+"/"+branch)
 			},

@@ -1,0 +1,53 @@
+# registry/manifests, the given of each help/ask example: two manifests with the entries that the examples ask for.
+# Written by EX1.1 by hand; it does not follow the built-in manifests, so their edits do not change the tests.
+- type: item
+  v: 1
+  path: se/internal/registry/manifests/process.yaml
+  template: manifest/1
+  hash: 0e1a11000001
+  body: ""
+  fields:
+    element: process
+    commands:
+      - name: new
+        purpose: make a new SE project
+        places:
+          shell: makes the project in a new folder
+        request: project/new
+    parameters: []
+    guards:
+      - name: git.force-push
+        help: A force push is refused so that no worker loses another's work.
+        default: "on"
+        refuses: [git push --force]
+        expectation: a push adds to the branch and keeps the work of others
+        remedy: pull, merge, and push without --force
+    help:
+      - {topic: new, kind: command, text: Makes a Git repository with se.yaml and the first items of the process.}
+      - {topic: guard.git.force-push, kind: guard, text: A force push is refused so that no worker loses another's work.}
+      - {topic: step, kind: term, text: "A step is one part of the process, with its guidance, its tools, its parameters and its outputs.", see: [next]}
+      - {topic: how a step works, kind: topic, text: "SE proposes a step with its reason. On your yes, it follows the step's guidance and produces its outputs. At the end of the step's gate, you review and bless.", see: [next]}
+      - {topic: gate review, kind: term, text: "At a gate, you review the outputs of the steps before it and bless them, or send them back with a note."}
+      - {topic: DSM, kind: term, text: "DSM, the design structure matrix, shows the elements of a design and which element depends on which."}
+- type: item
+  v: 1
+  path: se/internal/registry/manifests/work.yaml
+  template: manifest/1
+  hash: 0e1a11000002
+  body: ""
+  fields:
+    element: work
+    commands:
+      - name: next
+        purpose: propose the next step toward the goal, with its reason
+        help: Proposes one step with its reason. It changes no file, commit or setting.
+        places:
+          shell: prints the proposed step and its reason
+          session: proposes the step; a yes starts it
+        request: next/get
+    parameters:
+      - {key: plan.deadline, type: text, default: "", help: "the date the plan must meet, as YYYY-MM-DD; empty means no deadline"}
+    guards: []
+    help:
+      - {topic: next, kind: command, text: "Proposes one step with its reason. It changes no file, commit or setting."}
+      - {topic: plan.deadline, kind: parameter, text: "the date the plan must meet, as YYYY-MM-DD; empty means no deadline"}

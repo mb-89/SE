@@ -62,6 +62,6 @@ views, a queue, a progress map, a process view, a trace, a settings page and a t
 | Repository | Work | Session | Result |
 |---|---|---|---|
 | obs | O3 and O4 in the input model, the answers and property-editor schemas, `obs-document --answers` | session_01HPuFoKKdquzcKdn4gH7Stx | built and green (1547 tests; 18 new, 15 red first), commit e627054 in the session only: its push was refused by the session's permission check, which asks for se's public check. Waits for the person. |
-| obs-html | O1 and O2 | session_01HPuFoK9g4WH1umYbqUCP48 | running |
-| obs-html | O3 to O6 | | |
-| obs-html-style-generic | O7 values | | |
+| obs-html | O1 and O2 | session_01HPuFoK9g4WH1umYbqUCP48 | pushed, d3a0c25: 1851 passed, 290 in real Chromium, red first; `app` needs no core change; four changes from the decision and six open points (handover) |
+| obs-html | O5 and O6 (O3 and O4 wait for the core push) | session_01HPuFoG6hsskXzC8k3D3P1A | running |
+| obs-html-style-generic | O7 values | session_01HPuFoG6hsskXzC8k3D3P1A | running |

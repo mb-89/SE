@@ -1,0 +1,185 @@
+package help
+
+import (
+	"strings"
+	"testing"
+	"testing/fstest"
+
+	"se/internal/msg"
+	"se/internal/registry"
+)
+
+// builtin gives the entries of the manifests built into SE.
+func builtin(t *testing.T) []Entry {
+	t.Helper()
+	items, err := registry.Value(registry.Builtin())
+	if err != nil {
+		t.Fatalf("the built-in manifests: %v", err)
+	}
+	es, err := Entries(items)
+	if err != nil {
+		t.Fatalf("Entries: %v", err)
+	}
+	if len(es) == 0 {
+		t.Fatalf("Entries of the built-in manifests: none")
+	}
+	return es
+}
+
+// sample is a small manifest set for the search rule (E3, E4, E6).
+const sampleWork = `template: manifest/1
+element: work
+commands:
+  - name: next
+    purpose: propose the next step
+    help: Proposes one step with its reason.
+    places:
+      shell: prints the step
+      session: proposes the step
+    request: next/get
+  - name: push
+    purpose: push the agent's work
+    places:
+      tool: pushes
+    request: push/package
+parameters:
+  - key: workers.cap
+    type: int
+    default: 4
+    help: the most workers that run at once
+guards:
+  - name: git.force-push
+    help: A force push is refused.
+    refuses: [git push --force]
+    expectation: a push keeps the work of others
+    remedy: push without --force
+help:
+  - topic: worker
+    kind: term
+    text: A worker is an agent that builds one package.
+    see: [next]
+  - topic: how workers start
+    kind: topic
+    text: The dispatcher starts workers at the low mark.
+  - topic: work.rule
+    kind: rule
+    text: The rule work.rule checks the plan.
+`
+
+func sample(t *testing.T) []Entry {
+	t.Helper()
+	items, err := registry.Value(fstest.MapFS{"work.yaml": {Data: []byte(sampleWork)}}, "m")
+	if err != nil {
+		t.Fatalf("the sample manifest: %v", err)
+	}
+	es, err := Entries(items)
+	if err != nil || len(es) == 0 {
+		t.Fatalf("Entries of the sample: %d entries, %v", len(es), err)
+	}
+	return es
+}
+
+// E1 (card): each command, parameter, guard, term, topic and rule of the built-in manifests is found by its topic.
+func TestEveryEntryIsFound(t *testing.T) {
+	es := builtin(t)
+	kinds := map[string]int{}
+	for _, e := range es {
+		kinds[e.Kind]++
+		a := Answer(es, e.Topic)
+		if a.Link != "se help "+e.Topic || !strings.Contains(a.Text, e.Text) {
+			t.Errorf("se help %s: link %q, text %q; want the link se help %s and the entry's text", e.Topic, a.Link,
+				a.Text, e.Topic)
+		}
+	}
+	for _, k := range []string{"command", "parameter", "guard", "term", "topic", "rule"} {
+		if kinds[k] == 0 {
+			t.Errorf("the built-in manifests have no entry of kind %s", k)
+		}
+	}
+}
+
+// E3: the four steps of the search (H2).
+func TestSearchRule(t *testing.T) {
+	es := sample(t)
+	for _, c := range []struct{ q, link string }{
+		{"worker", "se help worker"},                           // 1: a topic
+		{"WORKER", "se help worker"},                           // 1: in any letter case
+		{"what is a worker?", "se help worker"},                // 2: the topic's words are words of the question
+		{"what are workers?", "se help worker"},                // 2: a final s
+		{"how do workers start?", "se help how workers start"}, // 2: the most words win
+		{"what do we do next?", "se help next"},                // 2: a command
+		{"workers.cap", "se help workers.cap"},                 // 1: a key
+	} {
+		if a := Answer(es, c.q); a.Link != c.link || len(a.Lines) != 0 {
+			t.Errorf("se help %s: link %q, lines %q; want %s", c.q, a.Link, a.Lines, c.link)
+		}
+	}
+	a := Answer(es, "step") // 3: no topic has the word; the text of next has it
+	if a.Link != "" || len(a.Lines) == 0 {
+		t.Errorf("se help step: %+v; want a list", a)
+	}
+	for _, l := range a.Lines {
+		if !strings.Contains(l, "step") && !strings.HasPrefix(l, "next ") {
+			t.Errorf("se help step lists %q", l)
+		}
+	}
+	if a := Answer(es, "zebra"); a.Link != "" || len(a.Lines) != 0 || !strings.Contains(a.Text, "no help entry") ||
+		a.NeedsPerson {
+		t.Errorf("se help zebra: %+v; want no help entry", a)
+	}
+	if a := Answer(es, ""); a.Text == "" || len(a.Lines) < 2 || !strings.HasPrefix(a.Lines[0], "next") {
+		t.Errorf("se help: %+v; want the general help with one line per command", a)
+	}
+}
+
+// E4: an answer names the command that does what is asked, in its places, and the way to a value.
+func TestAnswerNamesTheCommand(t *testing.T) {
+	es := sample(t)
+	for q, want := range map[string][]string{
+		"next":                 {"se next", "/se:next"},
+		"push":                 {"se_push"},
+		"workers.cap":          {"se cfg get workers.cap"},
+		"guard.git.force-push": {"se cfg get guard.git.force-push"},
+		"worker":               {"se help next"},
+	} {
+		a := Answer(es, q)
+		for _, w := range want {
+			if !strings.Contains(a.Text, w) {
+				t.Errorf("se help %s: %q; want it to name %s", q, a.Text, w)
+			}
+		}
+	}
+	if a := Answer(es, "push"); strings.Contains(a.Text, "se push") || strings.Contains(a.Text, "/se:push") {
+		t.Errorf("se help push names a place push does not declare: %q", a.Text)
+	}
+}
+
+// E6: a manifest's entry of kind rule loads and is found by its rule id; boundary.git is in the built-in manifests.
+func TestRuleEntryIsFound(t *testing.T) {
+	if a := Answer(sample(t), "work.rule"); a.Link != "se help work.rule" || !strings.Contains(a.Text, "checks the plan") {
+		t.Errorf("se help work.rule: %+v", a)
+	}
+	if a := Answer(builtin(t), "boundary.git"); a.Link != "se help boundary.git" || !strings.Contains(a.Text, "Git") {
+		t.Errorf("se help boundary.git: %+v; want the rule's entry", a)
+	}
+}
+
+// E5: an ask outside assume is refused with Q5.
+func TestBadAskIsRefused(t *testing.T) {
+	for name, args := range map[string]map[string]any{
+		"an unknown argument":       {"question": "x", "topic": "y"},
+		"a question that is a list": {"question": []any{"x"}},
+	} {
+		_, err := Ask(nil, &msg.Request{Kind: Name, Args: args, Actor: "person", Proof: "typed command"})
+		var r *msg.Refusal
+		if !asRefusal(err, &r) || r.Cause == "" || r.Expectation == "" || r.Remedy == "" {
+			t.Errorf("%s: %v; want a refusal with cause, expectation and remedy", name, err)
+		}
+	}
+}
+
+func asRefusal(err error, r **msg.Refusal) bool {
+	x, ok := err.(*msg.Refusal)
+	*r = x
+	return ok
+}
