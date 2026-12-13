@@ -110,5 +110,10 @@ A side tool does one thing (the call listener is the purest case: it tees audio,
 - **Depends on:** no element. **Make** (Go, Windows, no admin rights).
 - **Drivers:** outside the decision DSM; a side tool from the start.
 
+## Rules for every element
+- **Stop message (Q5):** the finding and verdict types carry four parts: the cause, the expectation, the remedy and the reason.
+- **Progress (Q15):** the registry of Process steps reports progress for every operation that takes more than 1 s.
+- **Component (Q17):** a component is a part the setup command installs on its own: the SE binary, each side tool, and each outside tool SE uses. Elements inside the binary are not components.
+
 ## Open points for a later stage
 - The name and grouping of the Work queue (formerly "Packages") are to be looked at again.
