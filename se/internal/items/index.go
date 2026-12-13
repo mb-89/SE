@@ -555,11 +555,7 @@ func (x *Index) Links(p string) []Link {
 // resolve gives the path a link target reaches: the path as written, the path with .md, an id, then a file name
 // that only one file has, as Obsidian does. An anchor (#) and an alias (|) are left out.
 func (x *Index) resolve(target string) string {
-	name := target
-	if i := strings.IndexAny(name, "#|"); i >= 0 {
-		name = name[:i]
-	}
-	name = strings.Trim(strings.TrimSpace(name), "/")
+	name := linkName(target)
 	if name == "" {
 		return ""
 	}

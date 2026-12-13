@@ -36,7 +36,10 @@ func newRig(t *testing.T, w *world) *rig {
 	return watchOn(t, w, x)
 }
 
-func watchOn(t *testing.T, w *world, x *Index) *rig {
+func watchOn(t *testing.T, w *world, x *Index) *rig { t.Helper(); return watchWith(t, w, x, nil) }
+
+// watchWith gives a rig whose watcher reports the index findings through rep (IT1.5); nil for none.
+func watchWith(t *testing.T, w *world, x *Index, rep *Reporter) *rig {
 	t.Helper()
 	r := &rig{world: w, x: x, src: watch.NewFake(), clock: clock.NewFake(time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC)),
 		armed: make(chan struct{}, 64), bursts: make(chan Burst, 64)}
@@ -45,7 +48,7 @@ func watchOn(t *testing.T, w *world, x *Index) *rig {
 		t.Fatal(err)
 	}
 	r.w, err = Watch(x, WatchOptions{Port: w.port, Tree: w.tree, Session: "s-41", Source: r.src, Clock: r.clock,
-		OnBurst: func(b Burst) { r.bursts <- b }, armed: r.armed})
+		Reporter: rep, OnBurst: func(b Burst) { r.bursts <- b }, armed: r.armed})
 	if err != nil {
 		t.Fatalf("Watch: %v", err)
 	}

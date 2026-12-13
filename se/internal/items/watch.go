@@ -32,6 +32,8 @@ type WatchOptions struct {
 	Source  sio.Watcher // the file watcher door
 	Clock   sio.Clock   // the clock port: the timer of a burst
 	Window  time.Duration
+	// Reporter, when set, reports the findings of the index at start and after each burst that changed it (IT1.5).
+	Reporter *Reporter
 	// OnBurst, when set, is called after each burst, in the watcher's goroutine.
 	OnBurst func(Burst)
 
@@ -78,6 +80,10 @@ func Watch(x *Index, o WatchOptions) (*Watcher, error) {
 	x.mu.RUnlock()
 	if err := o.Port.Write(ChangedName); err != nil {
 		return nil, fmt.Errorf("items: write %s: %w", ChangedName, err)
+	}
+	if o.Reporter != nil {
+		// A failed write is written again after the next burst.
+		_ = o.Reporter.Index(x)
 	}
 	go w.run()
 	return w, nil
@@ -241,6 +247,11 @@ func (w *Watcher) flush(pending map[string]bool, lost bool) Burst {
 		}
 	}
 	w.x.apply(apply, b.Gone)
+	if w.o.Reporter != nil && (len(apply) > 0 || len(b.Gone) > 0) {
+		if err := w.o.Reporter.Index(w.x); err != nil {
+			fail(fmt.Errorf("items: write %s: %w", FindingsName, err))
+		}
+	}
 	if len(items) > 0 {
 		if err := w.o.Port.Write(ChangedName, items...); err != nil {
 			fail(fmt.Errorf("items: write %s: %w", ChangedName, err))
