@@ -1,0 +1,15 @@
+---
+kind: story
+id: Story 4
+title: "work on a foreign project"
+---
+
+# Story 4: work on a foreign project
+
+**Want**
+As a user, I want SE's help in a project that SE does not manage, so that I can work there under that project's own house rules.
+
+| You do | SE does |
+|---|---|
+| Start SE in a repository without SE's marker file | Treats it as foreign: works as usual, but the project's house rules win over its own, and its guardrails do not fire |
+| Remove the marker file from one of your SE projects | Treats that project as foreign too: it still recommends, but its guardrails stop firing |

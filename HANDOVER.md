@@ -10,8 +10,8 @@ Start from this file alone. Each chapter gets a fresh integrator session, so tha
    handover. The boards stay the source; export them again when they change (see "The boards").
    - [work.md](board-export/work.md): chapters 1 to 8 and the RAID register. Chapters 6 to 8 still hold iteration 1's
      content and its gate marks ("Gate 6: passed" is iteration 1's verdict).
-   - [stories.md](board-export/stories.md): the learning path and Stories 1 to 14.
-   - [use-cases.md](board-export/use-cases.md): UC1 to UC19.
+   - [stories/](stories/): the learning path (`README.md`) and one file per story. The source since CR-19.
+   - [use-cases/](use-cases/): one file per use case, UC1 to UC19. The source since CR-19.
    - [method.md](board-export/method.md): the Methods page (templates, rules, gate method, timing budgets).
 3. Read the last gate: [gate-reviews/i2-gate5/](gate-reviews/i2-gate5/), mostly `answers.md` (the verdicts, each
    fix and the open points it hands on).
@@ -117,7 +117,7 @@ The board holds every decision; this is the map.
   validate, goals and traces, red team, steelman, rate every finding, verdict).
 - Preparation is the last step that changes the work. Write `preparation.md` with the evidence for each "Passes when"
   line and the table of note dispositions.
-- A fresh session reviews: give it `work.md`, `stories.md`, `use-cases.md` and `method.md` from a new export, and
+- A fresh session reviews: give it `work.md`, `stories/`, `use-cases/` and `method.md` from a new export, and
   `preparation.md`. It changes nothing and writes `report.md`.
 - Show the person only the findings that need their judgment; fix the trivial ones and list them in `answers.md`.
 - The person gives the verdict: passed; passed once the listed fixes are made; failed. Record the answers in
@@ -125,22 +125,21 @@ The board holds every decision; this is the map.
 
 ## The boards
 
-Three whiteboard artifacts hold the work:
+One whiteboard artifact holds the work, beside the Markdown in the repository:
 - Main board `20692f79-3c29-47cc-ba39-941e40f6b13d`: chapters 1 to 8, the context diagram, the RAID register, the
   Methods page. Next free id: see its note e385.
-- Learning path `3579083e-4ea0-473c-a883-37d3e08aa2da`: the days and the stories.
-- Use cases `ad830b92-336a-4175-9d03-92604f5d12a4`: UC1 to UC19, each with "Touches" and "Relies on" lines.
+- Learning path `3579083e-4ea0-473c-a883-37d3e08aa2da` and use cases `ad830b92-336a-4175-9d03-92604f5d12a4`: frozen.
+  Their content moved to `stories/` and `use-cases/` in Markdown (CR-19); edit the files, not these boards.
 
-Write protocol (main board; the side boards follow it without the claim):
+Write protocol (main board):
 - Set `board/claim-integrator` in its own call, without ifVersion. Delete it at the end with its version.
 - Every update carries ifVersion. At most 50 ops a call. Partial updates merge deeply:
   `{"rows": {"r4": {"c5": "4"}}}` changes one cell.
 - A new element needs a new id: take the highest id over ALL elements, arrows included. Send the whole `board/meta`
   order with it.
 
-Export: save each board with db_list (collection `elements`, as a file), then
-`python3 -I tools/export_board.py <main file> <dir>` (work.md, method.md) and
-`python3 -I tools/export_side_board.py <side file> "<title>" > <file>.md` for each side board.
+Export: save the main board with db_list (collection `elements`, as a file), then
+`python3 -I tools/export_board.py <main file> <dir>` (work.md, method.md).
 
 ## The SE binary today
 
