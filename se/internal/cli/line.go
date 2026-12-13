@@ -91,7 +91,7 @@ func (l Line) Run(args []string, stdout, stderr io.Writer) (int, bool) {
 		return refuse(stderr, err), true
 	}
 	for _, m := range ms {
-		if s := show(m); s != "" {
+		if s := Show(m); s != "" {
 			fmt.Fprintln(stdout, s)
 		}
 	}
@@ -353,6 +353,13 @@ func elsewhere(t registry.Tool) *msg.Refusal {
 
 // notBuilt writes the refusal of a command whose element is not built yet, and gives exit 3 (C43 use 6).
 func notBuilt(stderr io.Writer, t registry.Tool) int {
+	fmt.Fprintln(stderr, NotBuiltLine(t))
+	return NotBuilt.exit()
+}
+
+// NotBuiltLine is the line of a tool whose element is not built yet: se: not implemented: <name>: <cause>;
+// expected: ...; remedy: .... The command line and the MCP tools (RG1.3) give it alike.
+func NotBuiltLine(t registry.Tool) string {
 	r := &msg.Refusal{Cause: "not built yet: no element of this build answers " + t.Request,
 		Expectation: "the element " + t.Element + " answers " + t.Request,
 		Remedy:      "use the old way until the package that builds the element " + t.Element + " is in"}
@@ -361,8 +368,7 @@ func notBuilt(stderr io.Writer, t registry.Tool) int {
 		r.Expectation = "se tool builds and runs the side tool (F62)"
 		r.Remedy = "run the tool by hand until the package that builds se tool (TL1.1) is in"
 	}
-	fmt.Fprintln(stderr, "se: not implemented: "+t.Name+": "+line(r))
-	return NotBuilt.exit()
+	return "se: not implemented: " + t.Name + ": " + line(r)
 }
 
 func noHub(name string) *msg.Refusal {
@@ -372,12 +378,18 @@ func noHub(name string) *msg.Refusal {
 
 // refuse writes a refusal in the answer form (C43, Q5) and gives exit 2.
 func refuse(stderr io.Writer, err error) int {
+	fmt.Fprintln(stderr, RefusedLine(err))
+	return Refusal.exit()
+}
+
+// RefusedLine gives an error as the refusal line: se: refused: <cause>; expected: <expectation>; remedy: <remedy>.
+// An error that is no *msg.Refusal is its cause.
+func RefusedLine(err error) string {
 	var r *msg.Refusal
 	if !errors.As(err, &r) {
 		r = &msg.Refusal{Cause: err.Error(), Expectation: "the command runs", Remedy: "run it again; if it fails again, report it"}
 	}
-	fmt.Fprintln(stderr, "se: refused: "+line(r))
-	return Refusal.exit()
+	return "se: refused: " + line(r)
 }
 
 func line(r *msg.Refusal) string {
@@ -435,8 +447,8 @@ func (l Line) status(stdout, stderr io.Writer) int {
 	return 0
 }
 
-// show gives an answer as the shell prints it.
-func show(m msg.Message) string {
+// Show gives an answer as the shell prints it; the MCP tools give the same text.
+func Show(m msg.Message) string {
 	switch a := m.(type) {
 	case *msg.Answer:
 		lines := []string{}

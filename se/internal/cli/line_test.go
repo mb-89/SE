@@ -299,6 +299,9 @@ func sample(t *testing.T, typ string) (json.RawMessage, msg.Message) {
 			continue
 		}
 		m := kit.Load(t, f)[0]
+		if a, ok := m.(*msg.Answer); ok && a.Text == "" {
+			continue // an answer with no text to show (the log's answer of LOG1.1)
+		}
 		b, err := msg.Encode(m)
 		if err != nil {
 			t.Fatal(err)

@@ -29,7 +29,7 @@ import (
 type command func(x sio.IO, args []string, t cli.Term) cli.Answer
 
 // commands give the element's function that answers each old command of iteration 1 (old.go; nil: not built).
-// The command line of the manifests (RG1.2) comes first; se mcp serves these until RG1.3.
+// The command line of the manifests (RG1.2) comes first. se mcp serves the agent tools of the manifests (RG1.3).
 func commands() map[string]command {
 	return map[string]command{
 		"bench": func(x sio.IO, args []string, _ cli.Term) cli.Answer {
@@ -37,7 +37,7 @@ func commands() map[string]command {
 		},
 		"change": func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.Change(x, args, checks.Items) },
 		"push":   func(x sio.IO, args []string, t cli.Term) cli.Answer { return land.Push(x, schema(), args, t) },
-		"mcp":    mcp,
+		"mcp":    serveMCP,
 		"raid": func(x sio.IO, args []string, _ cli.Term) cli.Answer {
 			return learn.Raid(x, args, foreign(x))
 		},
