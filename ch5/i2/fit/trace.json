@@ -1,6 +1,6 @@
 {
  "counts": {
-  "functions": 235,
+  "functions": 240,
   "design rule": 9,
   "none": 0,
   "backlogged": 1
@@ -223,6 +223,18 @@
    "Settings"
   ],
   [
+   "F11.i",
+   "functions",
+   "c4",
+   "Settings"
+  ],
+  [
+   "F11.j",
+   "functions",
+   "c4",
+   "Settings"
+  ],
+  [
    "F13.a",
    "functions",
    "c3",
@@ -374,6 +386,12 @@
   ],
   [
    "F26.d",
+   "functions",
+   "c7",
+   "Process steps"
+  ],
+  [
+   "F26.e",
    "functions",
    "c7",
    "Process steps"
@@ -1064,6 +1082,18 @@
   ],
   [
    "IF4.d",
+   "functions",
+   "d1",
+   "Pages, Work queue"
+  ],
+  [
+   "IF4.e",
+   "functions",
+   "d1",
+   "Pages, Work queue"
+  ],
+  [
+   "IF4.f",
    "functions",
    "d1",
    "Pages, Work queue"

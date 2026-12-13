@@ -42,7 +42,7 @@ SP1 > MSG1 > HUB1 > IT1 > ST1 > PS3 > PG4 > WQ5 > WQ6 (20.5 days)
 | IS1 | Packages as issues and the worker skill | Work queue | tool | enabler | SP4, PC1, RG1 | 1.5 | 6 | 2 | person | medium | - |
 | IT1 | Items and the warm index | Items | feature | enabler | HUB1, VC1 | 3 | 6 | 3 | person | medium | [yes](design-input/IT1.md) |
 | AB1 | The harness plugin and the hook client | Agent binding | port | - | HUB1, MSG1 | 3 | 7 | 1 | person | medium | [yes](design-input/AB1.md) |
-| PL1 | se plan - schedule and Gantt chart from the issues | Work queue | tool | enabler | IS1 | 2 | 7.5 | 2 | person | high | - |
+| PL1 | Plan tool - schedule from the issues, shown in the cockpit | Work queue | tool | enabler | IS1 | 2 | 7.5 | 2 | person | high | - |
 | ST1 | Settings | Settings | port | - | IT1 | 2.5 | 9 | 3 | person | high | [yes](design-input/ST1.md) |
 | PS2 | Templates with inheritance | Process steps | feature | - | SP2, IT1 | 3 | 9.5 | 2 | person | medium | - |
 | PS1 | The process model in CUE | Process steps | feature | - | SP2, IT1 | 4 | 10 | 1 | person | medium | - |
@@ -53,7 +53,7 @@ SP1 > MSG1 > HUB1 > IT1 > ST1 > PS3 > PG4 > WQ5 > WQ6 (20.5 days)
 | CK2 | Trace derived from what exists | Checks | port | - | IT1, CK1 | 2.5 | 15 | 2 | agent | medium | - |
 | WQ1 | Step states and what next | Work queue | port | - | PS1, VC2, IT1 | 3 | 15.5 | 3 | person | medium | [yes](design-input/WQ1.md) |
 | IT2 | Named values | Items | feature | - | IT1, CK1 | 2.5 | 17 | 1 | person | low | - |
-| EX1 | Explain | Explain | port | - | ST1, PS1 | 1.5 | 17.5 | 2 | agent | medium | [yes](design-input/EX1.md) |
+| EX1 | Help | Explain | port | - | ST1, PS1 | 1.5 | 17.5 | 2 | agent | medium | [yes](design-input/EX1.md) |
 | PS4 | Foreign projects | Process steps | port | - | PS1, PS3 | 1.5 | 18.5 | 3 | agent | medium | [yes](design-input/PS4.md) |
 | TL2 | Call listener as a side tool | Call listener | tool | - | TL1 | 1 | 19 | 2 | person | high | [yes](design-input/TL2.md) |
 | SP5 | Save in place from a self-contained page | Pages | spike | - | - | 0.5 | 19.5 | 1 | agent | high | [yes](design-input/SP5.md) |
@@ -115,7 +115,7 @@ SP1 > MSG1 > HUB1 > IT1 > ST1 > PS3 > PG4 > WQ5 > WQ6 (20.5 days)
 - **Element:** Checks (tool); milestone M1
 - **Serves:** F44, F57.b, Q5
 - **In:** nothing
-- **Out:** `se check` finds a design input without its front matter, a section of the shape, or a goal without its test, so a review reads content, not form
+- **Out:** the design input check finds a design input without its front matter, a section of the shape, or a goal without its test, so a review reads content, not form
 - **Where:** `se/internal/checks/designinput/`
 - **Test:** each of the 29 design inputs passes; a planted missing section, field and goal test each give one finding with cause and remedy
 - **Builds on:** new work ([reuse](reuse.md))
@@ -251,11 +251,11 @@ SP1 > MSG1 > HUB1 > IT1 > ST1 > PS3 > PG4 > WQ5 > WQ6 (20.5 days)
 - **Builds on:** quack5 src/modules/hooks (hooks, githooks, copilot.go, brief), .claude and .githooks folders; seold hook ([reuse](reuse.md))
 - **Days:** 3; review: person; confidence: medium
 
-### PL1 se plan - schedule and Gantt chart from the issues
+### PL1 Plan tool - schedule from the issues, shown in the cockpit
 - **Element:** Work queue (tool); milestone M1
 - **Serves:** F57.a, F58.a, F58.b
 - **In:** IS1
-- **Out:** `se plan` reads the packages of an iteration from its issues (the label) and their blocked-by links, checks them (no cycle, fields, coverage, the enabler phase), schedules them on N workers and writes the plan page and the Gantt chart; no plan file
+- **Out:** the plan tool reads the packages of an iteration from its issues (the label) and their blocked-by links, checks them (no cycle, fields, coverage, the enabler phase), schedules them on N workers and gives the cockpit its plan and progress map; no plan file and no `se plan` command (DEC-U14)
 - **Where:** `se/internal/plan/`
 - **Test:** on a sandbox iteration it gives the same findings and schedule as plan.py on the same packages; an iteration with no enabler phase and no reason is refused
 - **Builds on:** new work ([reuse](reuse.md))
@@ -263,9 +263,9 @@ SP1 > MSG1 > HUB1 > IT1 > ST1 > PS3 > PG4 > WQ5 > WQ6 (20.5 days)
 
 ### ST1 Settings
 - **Element:** Settings (port); milestone M2
-- **Serves:** F11, Q10, DEC-7a, C10
+- **Serves:** F11, Q10, DEC-7a, C10, DEC-U6, DEC-U13
 - **In:** IT1
-- **Out:** elements register their parameters (type, default, help, reserved or not); settings are Markdown items with a write list; resolve with the source of each value; chat overrides that survive compaction; every change logged
+- **Out:** elements register their parameters (type, default, help, reserved or not); project settings are key-value pairs in `se.yaml`, each parameter's description Markdown; `cfg get` and `cfg set` with queries and `--batch`; a guard needs `--why`; resolve with the source of each value; chat overrides that survive compaction; every change logged
 - **Where:** `se/internal/settings/`
 - **Test:** a registered parameter resolves with its source; an agent's change of a reserved setting is refused (F64); a chat override holds after a compaction; se.toml is migrated once and then gone
 - **Builds on:** quack5 src/q (layers.go, q.Cfg), src/modules/config, src/modules/settings, spec/design_output/config.md; se1 internal/state (se.toml chat/project/default) ([reuse](reuse.md))
@@ -361,13 +361,13 @@ SP1 > MSG1 > HUB1 > IT1 > ST1 > PS3 > PG4 > WQ5 > WQ6 (20.5 days)
 - **Builds on:** new work ([reuse](reuse.md))
 - **Days:** 2.5; review: person; confidence: low
 
-### EX1 Explain
+### EX1 Help
 - **Element:** Explain (port); milestone M2
-- **Serves:** F8.g, DEC-6f
+- **Serves:** F8.g, DEC-6f, DEC-U1
 - **In:** ST1, PS1
-- **Out:** an explain answer for every kind of thing (what, why, terms); every resolved value carries its source; a kind without its own falls back to asking the agent
-- **Where:** `se/internal/explain/`
-- **Test:** explain of a setting names its source; explain of a step names its guidance and why; an unknown kind falls back
+- **Out:** one help, `se help` in the shell and `/se:help` in a session, over the entries each element registers; help runs no command and names the command that answers
+- **Where:** `se/internal/help/`
+- **Test:** every command, term and topic is found; a help call changes nothing; a question with no entry gets the marked agent answer
 - **Builds on:** quack5 src/failure, spec/failures, spec/vocabulary ([reuse](reuse.md))
 - **Days:** 1.5; review: agent; confidence: medium
 

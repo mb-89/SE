@@ -73,7 +73,7 @@
 <text x="16" y="360">AB1 The harness plugin and the hook cl</text>
 <rect x="438.9" y="350" width="76.7" height="13" rx="2" fill="#3b6fb6" opacity="1"/>
 <text x="519.6" y="360" fill="#666">w1</text>
-<text x="16" y="378">PL1 se plan - schedule and Gantt chart</text>
+<text x="16" y="378">PL1 Plan tool - schedule from the issu</text>
 <rect x="451.7" y="368" width="51.1" height="13" rx="2" fill="#3b6fb6" opacity="1" stroke="#111" stroke-width="1.5"/>
 <text x="506.8" y="378" fill="#666">w2</text>
 <text x="16" y="396">ST1 Settings</text>
@@ -106,7 +106,7 @@
 <text x="16" y="558">IT2 Named values</text>
 <rect x="694.4" y="548" width="63.9" height="13" rx="2" fill="#2e8b57" opacity="1"/>
 <text x="762.3" y="558" fill="#666">w1</text>
-<text x="16" y="576">EX1 Explain</text>
+<text x="16" y="576">EX1 Help</text>
 <rect x="707.2" y="566" width="38.3" height="13" rx="2" fill="#2e8b57" opacity="1"/>
 <text x="749.6" y="576" fill="#666">w2</text>
 <text x="16" y="594">PS4 Foreign projects</text>

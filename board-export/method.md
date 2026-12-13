@@ -26,7 +26,7 @@ How we work on the book (every chapter)
 - Bless: a person's approval of a work item's design input or output. A blessed input is frozen.
 - Tab: one part of a work item's page that a person can send back with a note.
 - Pool: the waiting actions of one role.
-- Registry: the one list of SE's tools and steps; the MCP tools and the CLI are generated from it.
+- Registry: the one list of SE's commands, tools and steps; the shell commands, session commands and agent tools are generated from it, each where its command declares a place.
 - Operation log: the one log of what SE did, with timestamps (Q14).
 - Private list: what the private check removes.
 - Autonomy: what an actor may decide alone, on rungs from lowest: blocked, mechanical, operational, tactical, strategic, ideation. A reserved act needs the top rung (F64).

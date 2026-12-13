@@ -43,12 +43,12 @@ template. Reused: Items (IT1) for reading and writing the item; the Log for ever
 ## Settled inputs
 
 DEC-7a, F11 (all facets), F64, Q6, Q10, C10; today's `se/internal/state/setting.go` and `config.go` (layers, chat
-layer, `/se-config` command) and each element's `Settings()` map (checks, delegate, learn, land, testsel).
+layer, the old `/se-config` command) and each element's `Settings()` map (checks, delegate, learn, land, testsel).
 
 ## Story
 
 The checks register `rule.links.level` with default `error`. The person lowers it to `warning` for this chat
-(`/se-config set rule.links.level warning`). After a compaction the chat still sees `warning (chat)`. An agent tries
+(`/se:cfg set rule.links.level warning`). After a compaction the chat still sees `warning (chat)`. An agent tries
 to set the reserved `push.dev.guard` and is refused with the command for the person.
 
 ## Example
@@ -81,7 +81,7 @@ Lowered link checks while the old book is migrated (decided 14 Dec).
 ## How
 
 `se/internal/settings/` (registry, layers, migration); elements call `settings.Register` in place of their
-`Settings()` maps; `/se-config` stays as the chat command and calls the element.
+`Settings()` maps; `cfg` (`/se:cfg`, `se cfg`) is the one settings command and calls the element (DEC-U6).
 
 ## Test plan
 

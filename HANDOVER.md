@@ -45,9 +45,14 @@ Where it stands:
   SE builds on one hub. Their design inputs are in `prelim/design-input/`.
 - Board changes made in the walk: F8.d and F8.e, F8.g (help), F55 (benchmark component), F64.a (release), the
   chapter 1 Guidance measure.
-- The walk broke the trace in meaning, though the mechanical checks pass. Before 6.2, every change is fed forward:
-  the board's requirements and RAID, the design inputs and the plan in `prelim/`.
-- Next: the feed forward, then 6.2, 6.3, and the 6.4 consistency check by a fresh reader, before anything is planned.
+- Fed forward from the walk: F1, F10, F11 (cfg, guards, components, editable), F15, F22, F26.e, F54.c, IF4 (status
+  bar, commands that declare their places, the cockpit's views, one filter language, no shell needed), Q20; RAID A13,
+  DEC24, new A25 (SP6); the glossary; design inputs EX1 (now Help), ST1, PS3, AB1, CK1, MSG1; `prelim/plan.yaml`.
+  Trace, cases, RAID, reuse and plan exit 0.
+- Carried to 6.4: Story 3.1 switches guards off through `cfg` for a whole chat, while DEC-7f and PS3 make an override
+  one action, never time-boxed; rename the element Explain to Help (6.3, ID kept); `se checkpoint` in RG1 and VC2 is
+  not in any story; `prelim/acceptance.md` is replaced by 6.2; F61.f and F37.e (delta review at each gate) are parked.
+- Next: 6.2, 6.3, then the 6.4 consistency check by a fresh reader, before anything is planned.
 
 Inputs from chapter 5: `ch5/i2/` (5.1 `5.1-pugh.md`; 5.4 `records.md`; 5.5 `elements/blackboxes.md`,
 `elements/interfaces.md`; 5.6 `fit/`, mostly `fit/budgets.md` and `fit/walk-round2.md`). The trace is mechanical:

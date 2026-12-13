@@ -75,7 +75,7 @@ kit's `Sends` for `finding` and still passes, so the Agent binding is not touche
 {"type": "finding", "v": 1, "at": "2026-12-14T09:12:03.120Z", "source": "checks",
  "rule": "links.missing", "severity": "error", "path": "docs/plan.md", "line": 14,
  "cause": "link [[F99]] names no item", "expectation": "every link names an existing item",
- "remedy": "fix the link or add F99", "link": "se explain rule links.missing"}
+ "remedy": "fix the link or add F99", "link": "se help links.missing"}
 ```
 
 ## Goals and non-goals

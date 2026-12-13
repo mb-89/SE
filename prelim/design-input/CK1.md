@@ -56,7 +56,7 @@ refused: push to dev
   cause: 1 open error: links.missing in docs/requirements.md:14
   expected: no open error or critical finding before a push to dev
   remedy: fix the link, then push again
-  why: se explain rule links.missing
+  why: se help links.missing
 ```
 
 ## Goals and non-goals

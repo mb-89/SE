@@ -45,8 +45,8 @@ IF1 (a, b, g), DEC-3a, DEC-3b, DEC-3d, spike 1 (hooks fire under ACP), today's `
 
 ## Story
 
-The person installs SE. RUNME writes the plugin. In the next session, SessionStart reaches the hub, SE answers with
-its start report, and the agent sees SE's tools beside its own. A `git push` by the agent goes through PreToolUse to
+The person installs SE. RUNME writes the plugin. In the next session, SessionStart reaches the hub, SE answers, its
+status bar shows (SP6; until it holds, a start report), and the agent sees SE's tools beside its own. A `git push` by the agent goes through PreToolUse to
 the guard and back in under 50 ms.
 
 ## Example

@@ -32,7 +32,7 @@ The 5.x pick stands until the person decides; each design input repeats its poin
 
 ## Per package
 
-### PL1 se plan - schedule and Gantt chart from the issues
+### PL1 Plan tool - schedule from the issues, shown in the cockpit
 - Nothing in the earlier code; new work.
 
 ### DI1 Design input check
@@ -200,7 +200,7 @@ The 5.x pick stands until the person decides; each design input repeats its poin
 ### UN1 Undo as a side tool
 - **quack5 src/modules/edits (undo).** Undo of edits through the manifest; jj only if SP3 shows the gap.
 
-### EX1 Explain
+### EX1 Help
 - **quack5 src/failure, spec/failures, spec/vocabulary.** Every failure a node with level and remedies; the vocabulary as the terms source.
 
 ### BM1 Benchmark replay

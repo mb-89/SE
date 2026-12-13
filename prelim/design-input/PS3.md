@@ -47,7 +47,7 @@ F51 (a to d), F64, Q3, Q9, DEC-7e, DEC-7f; today's `se/internal/checks/guard.go`
 ## Story
 
 An agent runs `git push --force origin dev`. The hook sends the action; the guard refuses: "force push to dev is
-blocked; expected: push with a lease through se; remedy: se push dev". The person, in a hurry, overrides once with a
+blocked; expected: push through `se push`, the agent's push tool; remedy: call `se push`". The person, in a hurry, overrides once with a
 reason; the next force push passes, the one after is refused again. The retro lists the override.
 
 ## Example
@@ -55,8 +55,8 @@ reason; the next force push passes, the one after is refused again. The retro li
 ```
 refused: git push --force origin dev
   guard: git.force-push (level: error)
-  expected: pushes to dev go through `se push dev` (merge, checks, push with lease)
-  remedy: se push dev
+  expected: an agent pushes to dev through `se push` (merge, checks, push with lease; DEC-U10)
+  remedy: call the push tool se push
   override (person only): se override git.force-push --once --reason "<why>"
 ```
 

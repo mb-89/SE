@@ -24,12 +24,12 @@ packages:
 # ---------------------------------------------------------------- enabler phase: tools for this iteration
 - id: PL1
   phase: enabler
-  title: se plan - schedule and Gantt chart from the issues
+  title: Plan tool - schedule from the issues, shown in the cockpit
   element: Work queue
   kind: tool
   serves: [F57.a, F58.a, F58.b]
   in: [IS1]
-  out: "`se plan` reads the packages of an iteration from its issues (the label) and their blocked-by links, checks them (no cycle, fields, coverage, the enabler phase), schedules them on N workers and writes the plan page and the Gantt chart; no plan file"
+  out: "the plan tool reads the packages of an iteration from its issues (the label) and their blocked-by links, checks them (no cycle, fields, coverage, the enabler phase), schedules them on N workers and gives the cockpit its plan and progress map; no plan file and no `se plan` command (DEC-U14)"
   where: [se/internal/plan/]
   test: on a sandbox iteration it gives the same findings and schedule as plan.py on the same packages; an iteration with no enabler phase and no reason is refused
   days: 2
@@ -43,7 +43,7 @@ packages:
   kind: tool
   serves: [F44, F57.b, Q5]
   in: []
-  out: "`se check` finds a design input without its front matter, a section of the shape, or a goal without its test, so a review reads content, not form"
+  out: "the design input check finds a design input without its front matter, a section of the shape, or a goal without its test, so a review reads content, not form"
   where: [se/internal/checks/designinput/]
   test: each of the 29 design inputs passes; a planted missing section, field and goal test each give one finding with cause and remedy
   days: 1
@@ -290,9 +290,9 @@ packages:
   title: Settings
   element: Settings
   kind: port
-  serves: [F11, Q10, DEC-7a, C10]
+  serves: [F11, Q10, DEC-7a, C10, DEC-U6, DEC-U13]
   in: [IT1]
-  out: elements register their parameters (type, default, help, reserved or not); settings are Markdown items with a write list; resolve with the source of each value; chat overrides that survive compaction; every change logged
+  out: elements register their parameters (type, default, help, reserved or not); project settings are key-value pairs in `se.yaml`, each parameter's description Markdown; `cfg get` and `cfg set` with queries and `--batch`; a guard needs `--why`; resolve with the source of each value; chat overrides that survive compaction; every change logged
   where: [se/internal/settings/]
   test: a registered parameter resolves with its source; an agent's change of a reserved setting is refused (F64); a chat override holds after a compaction; se.toml is migrated once and then gone
   days: 2.5
@@ -717,14 +717,14 @@ packages:
   confidence: high
   milestone: M4
 - id: EX1
-  title: Explain
+  title: Help
   element: Explain
   kind: port
-  serves: [F8.g, DEC-6f]
+  serves: [F8.g, DEC-6f, DEC-U1]
   in: [ST1, PS1]
-  out: an explain answer for every kind of thing (what, why, terms); every resolved value carries its source; a kind without its own falls back to asking the agent
-  where: [se/internal/explain/]
-  test: explain of a setting names its source; explain of a step names its guidance and why; an unknown kind falls back
+  out: one help, `se help` in the shell and `/se:help` in a session, over the entries each element registers; help runs no command and names the command that answers
+  where: [se/internal/help/]
+  test: every command, term and topic is found; a help call changes nothing; a question with no entry gets the marked agent answer
   days: 1.5
   review: agent
   confidence: medium
