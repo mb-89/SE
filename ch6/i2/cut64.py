@@ -3,7 +3,7 @@
 fields and kinds, unique IDs, inputs that exist, no cycle, every requirement unit of the 5.6 trace and every 5.4
 decision served, every standard name of 6.3 owned by exactly one package, every page of IF4.c its own page package,
 card sizes against the DEC-U30 calibration, files owned by two unordered packages, and each trivial mark against the
-rule of F56.g (DEC-U32). Schedules by count (DEC-U26): enablers first, then the earlier milestone, then the longest chain.
+rule of F56.g (DEC-U32). Schedules by count (DEC-U26): enablers first, then the longest chain.
 Writes ch6/i2/packages.md. Usage: python3 -I ch6/i2/cut64.py [workers]. Exit 1 on an error."""
 import json, os, re, sys
 from collections import defaultdict
@@ -30,16 +30,16 @@ Strict.add_constructor(yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, _no_dupes
 Y = yaml.load(open(os.path.join(D, 'packages.yaml')), Loader=Strict)
 
 KINDS = {'spike', 'enabler', 'feature', 'port', 'tool', 'page', 'content'}
-REQUIRED = ['title', 'element', 'milestone', 'review', 'kind', 'serves', 'in', 'do', 'out', 'where', 'test']
+REQUIRED = ['title', 'element', 'review', 'kind', 'serves', 'in', 'do', 'out', 'where', 'test']
 errors, warnings = [], []
 
-# flatten: a package takes element, milestone, review and phase from its group unless it sets them
+# flatten: a package takes element, review and phase from its group unless it sets them
 P, group_of = {}, {}
 for gid, g in Y['groups'].items():
     for pid, p in g['packages'].items():
         if pid in P:
             errors.append(f'{pid}: ID used twice')
-        q = {k: g.get(k) for k in ('element', 'milestone', 'review', 'phase')}
+        q = {k: g.get(k) for k in ('element', 'review', 'phase')}
         q.update(p)
         q['id'], q['group'] = pid, gid
         P[pid], group_of[pid] = q, gid
@@ -51,18 +51,9 @@ for p in P.values():
             errors.append(f"{p['id']}: no {f}")
     if p.get('kind') not in KINDS:
         errors.append(f"{p['id']}: kind {p.get('kind')} not in {sorted(KINDS)}")
-    if p.get('milestone') not in Y['milestones']:
-        errors.append(f"{p['id']}: milestone {p.get('milestone')} unknown")
     for i in p.get('in') or []:
         if i not in P:
             errors.append(f"{p['id']}: in names unknown {i}")
-
-# milestones: a package of an earlier milestone never waits on a later one
-order = {m: k for k, m in enumerate(Y['milestones'])}
-for p in P.values():
-    for i in p.get('in') or []:
-        if i in P and order.get(P[i]['milestone'], 0) > order.get(p['milestone'], 0):
-            errors.append(f"{p['id']} ({p['milestone']}) waits on {i} ({P[i]['milestone']})")
 
 # cycles and the longest chain after each package
 memo = {}
@@ -203,7 +194,7 @@ while len(done) < len(P) and not errors:
     if not ready:
         errors.append('schedule stuck')
         break
-    ready.sort(key=lambda i: (P[i].get('phase') != 'enabler', order[P[i]['milestone']], -memo[i], i))
+    ready.sort(key=lambda i: (P[i].get('phase') != 'enabler', -memo[i], i))
     for w, i in enumerate(ready[:N]):
         start[i], worker[i] = rnd + 1, w + 1
     done |= set(ready[:N])
@@ -221,15 +212,11 @@ if errors:
     L += ['## Errors', ''] + [f'- {e}' for e in errors] + ['']
 if warnings:
     L += ['## Warnings', ''] + [f'- {w}' for w in warnings] + ['']
-L += ['## Milestones', '']
-for m, t in Y['milestones'].items():
-    ms = [i for i in P if P[i]['milestone'] == m]
-    L.append(f"- **{m}** {t}: {len(ms)} work packages" + (f", done in round {max(start.get(i, 0) for i in ms)}" if start else '') + '.')
-L += ['', '## Carried to 6.4', '', '| Item | Where the cut put it |', '|---|---|'] + [f'| {k} | {v} |' for k, v in (Y.get('carried') or {}).items()]
+L += ['## Carried to 6.4', '', '| Item | Where the cut put it |', '|---|---|'] + [f'| {k} | {v} |' for k, v in (Y.get('carried') or {}).items()]
 L += ['', '## Pages', '', '| Page | Work package |', '|---|---|'] + [f'| {k} | {v} |' for k, v in (Y.get('pages') or {}).items()]
 L += ['', '## Work packages', '']
 for gid, g in groups.items():
-    L += [f"### {gid} {g['title']}", '', f"{g['element']}; {g['milestone']}; review: {g['review']}" + ('; enabler phase' if g.get('phase') == 'enabler' else ''), '',
+    L += [f"### {gid} {g['title']}", '', f"{g['element']}; review: {g['review']}" + ('; enabler phase' if g.get('phase') == 'enabler' else ''), '',
           '| ID | Title | Kind | Do | Out | In | Serves | Round |', '|---|---|---|---|---|---|---|---|']
     for pid in g['packages']:
         p = P[pid]

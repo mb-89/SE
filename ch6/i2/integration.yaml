@@ -166,9 +166,9 @@ tests:
   IT23:
     serves: IF4.f
     kind: test
-    given: "the stories and the contracts"
-    when: "the contract check runs"
-    then: "every act of a person in the stories reaches a name through a session command or a page action; none needs only the shell"
+    given: "the built se with its registry and its pages, and the acts of a person in the stories"
+    when: "each act is looked up in the typed /se commands se answers and in the page actions the page test kit finds"
+    then: "every act runs through a typed /se command or a page action, and each gives its result; none needs only the shell"
 
   IT24:
     serves: IF5.b
@@ -201,9 +201,9 @@ tests:
   IT28:
     serves: Q11.c
     kind: test
-    given: "the contracts, with one reader that relies on a field no example of its name holds"
-    when: "the contract check runs, and the stating component's contract tests run"
-    then: "every expectation one element states of another is among the other's generated contract tests; the unmet field is an error; the stating component's tests run against the stand-in of the other side"
+    given: "the contract kit and the generated contract tests, with one reader that relies on a field no example of its name holds"
+    when: "the generated contract tests of every element run"
+    then: "every expectation one element states of another runs as one of the other's contract tests and passes; the unmet field fails one test that names it; the stating element's tests run against the stand-in of the other side"
 
   IT29:
     serves: Q11.d
@@ -252,7 +252,7 @@ tests:
     kind: test
     given: "a sample session on a clean machine, with a file tree snapshot outside SE's installation and the project"
     when: "the session runs a full step with a note and a log line, a check and a push"
-    then: "the file tree outside SE's installation and the project's repository is unchanged"
+    then: "the note, the log line and the check result are in the project and the push is on the remote; the file tree outside SE's installation and the project's repository is unchanged"
 
   IT36:
     serves: Q4.b

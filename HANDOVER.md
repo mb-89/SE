@@ -107,8 +107,11 @@ Where it stands:
   Read by a session that did not write them (`integration-read.md`): 29 gaps fixed, 4 change requests, 3 applied
   (F57.b verification, plan/schedule without estimate, Story 11 buffer), 1 dropped. 6.6 done.
 - 6.7 drafted (DEC-U35): `ch6/i2/plan67.py` writes `ch6/i2/plan.md`: six streams (`streams.yaml`), 94 sync
-  points, 52 green points (37 integration, 15 stories); M1 to M4 are waves, not milestones; 77 rounds on 3
-  workers. Open: the person's bless of the plan, which covers the acceptance tests (F57.b).
+  points, 52 green points (37 integration, 15 stories); no milestones beyond the green points (M1 to M4 removed);
+  77 rounds on 3 workers. The person blessed the plan, which covers the acceptance tests (F57.b).
+- 6.8 done in concept form (DEC-U36): `ch6/i2/red68.py` writes `ch6/i2/red.md`: 52 tests, each red at the red run
+  (AT1.3) for its reason, and every integration test can fail if SE does nothing. New runner group AT1 (5
+  packages); IT23, IT28 and IT35 now need the built system. Now 235 packages, 79 rounds on 3 workers.
 - Contracts are CUE assume-guarantee contracts (DEC-U34): `ch6/i2/contracts/contracts.cue` replaces names.yaml and
   types.yaml; `contracts63.py` runs `cue vet` and `cue export` (CUE v0.13.2: `go install
   cuelang.org/go/cmd/cue@v0.13.2`) and generates 558 contract tests into `contracts.md`. No open point. The gate
@@ -294,7 +297,7 @@ gaps; the MCP spike; the star architecture (CR-15).
 ## What iteration 1 delivered
 - **The concept book**, chapters 1 to 8: requirements, options, architecture, design, tests and the implementation. The closing note is at the top of [ch8/chapter8.md](ch8/chapter8.md).
 - **The product**: SE in Go (`se/`), installed by `RUNME` at the repository root. `RUNME setup install` installs every missing dependency through the system package manager (apt; winget through `RUNME.ps1`, never run). Then it starts the person's agent with SE in the terminal. `RUNME showcase` starts the agent on a small sample goal.
-- **The landing page**: [README.md](README.md). The person wrote it. It is final; the person judges it, no test does.
+- **The front page**: [README.md](README.md). The person wrote it. It is final; the person judges it, no test does.
 - **Documentation v1**: [book/manifest.md](book/manifest.md), one file per chapter with a placeholder introduction and a generated part. Rendered with obs and obs-html: `OBS=<obs clone> sh book/build.sh` writes [book-out/se-book.html](book-out/se-book.html). `book/gen.py` is throw-away.
 - **"Shipping"** means this artifact. No release branch exists; none was made.
 
@@ -321,7 +324,7 @@ From `se/`:
 - **Test tiers.** Work tests always; time measurements only at overhauls; agent runs and judged tests only at releases.
 - **Gate conditions block.** Every condition of a gate is fixed before further work. A non-blocking condition needs a stated, good reason. No gate passes with tests that fail for the wrong reason.
 - **The bare host.** The only thing SE can rely on is the package manager (winget, apt). RUNME installs everything else, Git included. People who use Git know Git: the setup asks for the Git name and email only when Git has none.
-- **The README is a landing page.** No inside baseball: no Go, no build talk. The person owns its text.
+- **The README is the front page.** No inside baseball: no Go, no build talk. The person owns its text.
 - **Agents use MCP, people use the CLI** (from iteration 2, reverses CR-13 #814). Both are generated from the one registry, never by hand. Short, speaking tool names; descriptions load on demand. A spike first: how `se mcp` learns its chat.
 - **No special treatment** for single commands (such as `se push release`).
 - **One language.** Everything SE ships or tests is Go. This iteration's Python (chapter 6 and 7 checkers, chapter 8 tools, `tools/`, `book/gen.py`) is throw-away: port or drop it in iteration 2.

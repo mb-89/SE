@@ -47,7 +47,7 @@ Y = yaml.safe_load(open(os.path.join(D, 'packages.yaml')))
 P = {}
 for gid, g in Y['groups'].items():
     for pid, p in g['packages'].items():
-        q = {k: g.get(k) for k in ('element', 'milestone', 'review')}
+        q = {k: g.get(k) for k in ('element', 'review')}
         q.update(p)
         P[pid] = q
 served = defaultdict(set)

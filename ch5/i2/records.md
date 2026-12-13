@@ -1000,9 +1000,23 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
 - **Change:** The plan has six streams, each a set of elements: Base, Process and checks, Agent and learning, Flow,
   Pages, Installation and side tools (`ch6/i2/streams.yaml`). A package that waits on another stream is a sync
   point. The milestones are the green points: each integration test and each story acceptance test at the last
-  package it needs. M1 to M4 stay as waves that order the schedule; they are not milestones. The projection is in
-  rounds until measured times exist.
+  package it needs. M1 to M4 are gone: the schedule is only an order (enablers first, then the longest chain), and
+  the sync points keep the streams from drifting apart. The projection is in rounds until measured times exist. The
+  person blessed the plan; it is to be shown in the cockpit (PG7) and fixed in the next iteration if it does not work.
 - **Why:** The board's 6.7 makes the green points the only milestones, and progress counts what works. A whole
-  story often passes later than its wave's label: Story 3 needs the package push of the inner loop (WQ4.2). The
+  story often passed later than its milestone's label: Story 3 needs the package push of the inner loop (WQ4.2). The
   streams follow the dependencies of the cut, so most hand-offs stay inside a stream.
-- **Applies to:** `ch6/i2/streams.yaml`, `ch6/i2/plan67.py`, `ch6/i2/plan.md`, `ch6/i2/packages.yaml` (waves).
+- **Applies to:** `ch6/i2/streams.yaml`, `ch6/i2/plan67.py`, `ch6/i2/plan.md`, `ch6/i2/packages.yaml`, `ch6/i2/cut64.py`.
+
+### DEC-U36 Red for the right reason before the build
+
+- **Change:** The cut gets the acceptance runner (group AT1, element Checks, enablers). AT1.1 ports the iteration 1
+  case runner with its red and can-fail modes. AT1.2 makes runner cases from the story usage blocks and the
+  integration tests. AT1.3 is the red run. AT1.4 generates the contract tests as runner cases, and AT1.5 is the
+  boundary import check (Q11.d). A test turns green at the last package it needs, and that package must come after
+  its case exists. 6.8 is checked in concept form by `ch6/i2/red68.py`: each test's red reason, and each want can
+  fail if SE does nothing.
+- **Why:** 6.8 found no runner in the cut for the stories and the integration tests, no package that generates the
+  contract tests, and no import check for IT29. Three tests held already on the concept files or with SE doing
+  nothing (IT23, IT28, IT35). Their then now needs the built system.
+- **Applies to:** `ch6/i2/packages.yaml`, `ch6/i2/integration.yaml`, `ch6/i2/red68.py`, `ch6/i2/red.md`.
