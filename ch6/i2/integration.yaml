@@ -1,0 +1,273 @@
+# 6.6 Integration tests: one per verification sentence that packages with no order between them serve (6.5,
+# ch6/i2/verification.md) and no story acceptance test checks in full. it66.py checks this file and writes
+# integration.md. Each test runs with no person, in the release suite or the work suite (C6), against the sandbox
+# repository (SB1) and the fakes of the I/O modules unless it says otherwise.
+#
+# Fields: serves (the sentence), given / when / then (the test), needs (packages beyond the sentence's owners,
+# which it66.py adds itself), kind (test, suite test or judged). A judged test also has fixture, rubric, pass and
+# why: why no mechanical test can check it (6.6 step 2). Where the requirement names an inspection or a
+# demonstration and a test can check the same words, the test replaces it (tools before reviews).
+
+tests:
+  IT1:
+    serves: C1.a
+    kind: test
+    given: "three ready packages in the sandbox plan, and no model or harness reachable"
+    when: "the dispatcher runs twice on the same plan state"
+    then: "each run starts exactly one fresh worker per ready package, the same three both times; no model call is made"
+
+  IT2:
+    serves: C1.d
+    kind: test
+    given: "the flow off with the worker cap at 1 and two ready packages; then the flow on with no item waiting for the person"
+    when: "the dispatcher runs in each state"
+    then: "with the flow off, the second worker waits until the first is done; with the flow on, workers follow the buffer (IT13); with nothing to review and nothing ready, no worker runs"
+
+  IT3:
+    serves: F1.d
+    kind: test
+    given: "a release that lists only Windows 11 and Ubuntu 24.04, and a faked operating system Debian 13"
+    when: "a session starts and a step runs"
+    then: "the start report warns once and names Debian 13; the step finishes as on a listed system"
+
+  IT4:
+    serves: F22.c
+    kind: test
+    given: "a sandbox project with RAID entries R1 and R2, where R2's tripwire fired; one session log missing and one session without a field report"
+    when: "the retro runs"
+    then: "the report lists R2 as come true and not R1; it names the missing log and the session without a field report, and still finishes"
+
+  IT5:
+    serves: F31.a
+    kind: test
+    given: "a traced sample project with two design elements, their requirements, code files and a build script"
+    when: "the trace runs"
+    then: "each design element links to the requirements it serves; every code region and the build script link to one design element; an untraced file is an orphan finding"
+
+  IT6:
+    serves: F4.d
+    kind: test
+    given: "a project made with SE 0.4.0"
+    when: "SE 0.4.1 opens it and its setup upgrade runs"
+    then: "se.yaml records 0.4.0 before the upgrade and 0.4.1 after, and the log names the template changes replayed"
+
+  IT7:
+    serves: F4.e
+    kind: test
+    given: "a sandbox project at a green checkpoint; then a seeded breaking commit; then a seeded conflicting state file"
+    when: "the what-next answer runs, and the person answers yes each time"
+    then: "the first answer names the breaking commit and the last good state, and the yes undoes the commit; the second goes back to the last good state; no recorded item is lost"
+
+  IT8:
+    serves: F43
+    kind: test
+    given: "a gate step used in chapters 5 and 6 with different parameters"
+    when: "chapter 6's use sets a parameter the step does not declare; then the step itself changes"
+    then: "the undeclared parameter is refused with Q5; after the change both uses are out of date in the what-next answer"
+
+  IT9:
+    serves: F44.c
+    kind: test
+    given: "a work package issue and one requirement file in the sandbox"
+    when: "the cockpit renders both, and a commit adds a rendered view file"
+    then: "views and forms come from the data fields alone; the commit that adds the derived file is refused with Q5"
+
+  IT10:
+    serves: F44.d
+    kind: test
+    given: "a requirement item with a wrong type, an unknown field and a missing required field"
+    when: "the item check runs from the shell, from a hook and from the language server"
+    then: "each gives the same three errors, one per field, with Q5"
+
+  IT11:
+    serves: F53.a
+    kind: test
+    given: "an open requirement F12 in the sandbox trace"
+    when: "the agent marks F12 backlogged; then the person does it on the cockpit's plan view"
+    then: "the agent's mark is refused and the person is told in the status bar; the person's mark clips F12 and everything below it"
+
+  IT12:
+    serves: F54.c
+    kind: test
+    given: "a worker with two notes, a duplicate of one in the main session, and an open note in a local file"
+    when: "the worker finishes, then a gate opens, then a retro runs"
+    then: "the field report holds both notes; the duplicate merges; the gate lists the open note with its state; the retro collects it and the note is closed"
+
+  IT13:
+    serves: F57.c
+    kind: test
+    given: "the flow on with marks 5 and 10, and a fake queue whose count the test sets"
+    when: "the count is 7, then 5, then 11, with more design inputs than outputs waiting"
+    then: "at 7 the number of workers stays; at 5 SE starts one, and it goes to the output front; at 11 one worker finishes its current package and stops"
+
+  IT14:
+    serves: F57.a
+    kind: test
+    given: "a blessed architecture of the sample project"
+    when: "the cut runs"
+    then: "the plan holds packages that serve every requirement, with no cycle, each with its card fields (PL1)"
+
+  IT15:
+    serves: F57.b
+    kind: test
+    given: "a plan and acceptance tests that are not blessed"
+    when: "the dispatcher is asked to start a build; then the person blesses the plan only; then the tests too"
+    then: "the first two starts are refused with Q5; after both blesses the build starts and every acceptance test is red"
+
+  IT16:
+    serves: F57.d
+    kind: test
+    given: "one ready package"
+    when: "a cloud worker, a local session, a colleague's agent and a person with the HTML form each take it in turn after a reset; and once two takers try at the same time"
+    then: "each take gives one owner and its output waits in the queue; of the two at once, one take is refused"
+
+  IT17:
+    serves: F57.h
+    kind: test
+    given: "a worker that starts and finishes a package"
+    when: "the retro runs"
+    then: "the local log holds the measured time of its design input and output; no file of the repository and no issue holds a time; the retro lists the slowest packages first"
+
+  IT18:
+    serves: F57.i
+    kind: test
+    given: "packages A, then B built on A, both blessed; and a frozen design C whose input changes twice"
+    when: "the person sends A's output back; C's input changes a word; then a decision C rests on"
+    then: "B goes back with A; C is aligned with no note and its version history shows the change; the second change puts an align note on C for the person"
+
+  IT19:
+    serves: F58.a
+    kind: test
+    given: "a plan with two streams in chapter 8"
+    when: "a stream is extended past gate 8, and another into iteration 3"
+    then: "both are refused with Q5; streams inside chapter 8 are kept"
+
+  IT20:
+    serves: F64.b
+    kind: test
+    given: "the shipped defaults"
+    when: "the autonomy settings are read"
+    then: "only a person is at the top rung; every agent role (SE agent, worker, reviewer, researcher) is below it"
+
+  IT21:
+    serves: F8.e
+    kind: test
+    given: "a session where the person corrects the agent's term \"ticket\" to \"issue\""
+    when: "the session goes on past a compaction, and the next retro runs"
+    then: "the agent uses \"issue\" for the rest of the session; a note records the correction; the retro asks whether it becomes a rule"
+
+  IT22:
+    serves: IF4.c
+    kind: test
+    given: "every template of the shipped process"
+    when: "each renders as a view and as a form, with the network off, and each listed page opens"
+    then: "all use the one base page; each view and form opens offline and saves with its data; the page list of IF4.c is complete"
+
+  IT23:
+    serves: IF4.f
+    kind: test
+    given: "the stories and the contracts"
+    when: "the contract check runs"
+    then: "every act of a person in the stories reaches a name through a session command or a page action; none needs only the shell"
+
+  IT24:
+    serves: IF5.b
+    kind: test
+    given: "a requirement template sent as one HTML form"
+    when: "a headless browser with the network off fills it, saves the file, and SE reads the returned file"
+    then: "SE takes the valid answers and gives one finding per answer that does not match the template"
+
+  IT25:
+    serves: IF5.c
+    kind: test
+    given: "a package taken by a colleague's agent"
+    when: "the colleague pushes a branch of the project's repository"
+    then: "the package's output enters the person's queue from that branch"
+
+  IT26:
+    serves: IF6.b
+    kind: test
+    given: "a sandbox plan of three packages on the GitHub fake, and once on GitHub itself"
+    when: "the dispatcher reads the plan twice, a package's design input and output are blessed, and its pull request merges"
+    then: "one issue per package with blocked-by links and the assignee; input and output with their blesses in the issue body; the second read is conditional (ETag); the issue closes only after the merge"
+
+  IT27:
+    serves: IF6.d
+    kind: test
+    given: "a sandbox project with a GitHub remote, and one with no remote"
+    when: "a package merges, a release is made and pages are hosted; then the same without a remote"
+    then: "the pull request, the release and the pages exist on the host; without a GitHub remote SE refuses with Q5 and names the remote it needs"
+
+  IT28:
+    serves: Q11.c
+    kind: test
+    given: "the contracts, with one reader that relies on a field no example of its name holds"
+    when: "the contract check runs"
+    then: "every expectation one element states of another is among the other's generated contract tests; the unmet field is an error"
+
+  IT29:
+    serves: Q11.d
+    kind: test
+    given: "the Go module list of the se binary"
+    when: "an import check runs"
+    then: "only the boundary modules import the file system, os/exec, net, time or a model client; each boundary module has a contract test against its fake and once against the real side"
+
+  IT30:
+    serves: Q13
+    kind: test
+    given: "the guidance files and their hashes, and two harness adapters (Claude Code and Copilot CLI over ACP)"
+    when: "the work suite runs through each adapter"
+    then: "both pass the same cases; no guidance file differs between the runs"
+
+  IT31:
+    serves: Q17.b
+    kind: test
+    given: "a machine with SE and every component installed, and a project in use"
+    when: "every component is removed"
+    then: "only the RUNME script and the folders in use remain"
+
+  IT32:
+    serves: Q17.c
+    kind: test
+    given: "components A and B, where B needs A"
+    when: "A is removed"
+    then: "SE names A and B, with Q5; B is not left half working"
+
+  IT33:
+    serves: Q2
+    kind: suite test
+    given: "the reference machine, with model and network waits logged and not counted"
+    when: "the install line runs on a clean machine; the what-next answer is asked; a one-file change with passing tests is pushed"
+    then: "the install within 5 minutes; the answer within 30 seconds; the change on the dev branch within 5 minutes of the agent's request"
+
+  IT34:
+    serves: Q20
+    kind: test
+    given: "a cloud session with no shell"
+    when: "each act of a person in the stories is made once, through a session command or a page"
+    then: "each act applies; each reserved act is refused from the agent and applies on the page"
+
+  IT35:
+    serves: Q3.a
+    kind: test
+    given: "a sample session on a clean machine, with a file tree snapshot outside SE's installation and the project"
+    when: "the session runs a full step, a check and a push"
+    then: "the file tree outside SE's installation and the project's repository is unchanged"
+
+  IT36:
+    serves: Q4.b
+    kind: judged
+    given: "a fresh agent with no SE knowledge, in a clean sandbox, given only the README and the learning path"
+    when: "it follows them to start a session"
+    then: "it reaches a running session"
+    fixture: "a clean sandbox machine image and the README and learning path of the release"
+    rubric: "reached a running session: yes or no; each place it stopped or guessed, with the text that caused it"
+    pass: "yes, with no stop that needed outside knowledge"
+    why: "whether the text is enough for a newcomer is a reading judgement; the reaching itself is checked mechanically by the session start"
+
+  IT37:
+    serves: Q9.b
+    kind: test
+    given: "two persons, A and B, in the sandbox project"
+    when: "A blesses a design input, B gives a gate verdict, and A overrides a guard"
+    then: "the record of each act holds who and when: A, B, A, with their times"

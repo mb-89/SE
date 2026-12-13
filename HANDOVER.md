@@ -99,11 +99,12 @@ Where it stands:
   fixed contracts; the plan bless covers both tabs, and SE merges it when its test run passes. No human review of
   its own (a trial). 27 marked; `cut64.py` refuses a wrong mark; WQ5.8 builds the rule. Function C10 is now "Bless
   and merge".
-- 6.5 started (DEC-U33): `ch6/i2/verify65.py` splits the 252 verification sentences into `ch6/i2/verification.md`:
-  177 to one package, 34 to the last package of a chain, 38 to 6.6 (26 tests, 1 suite test, 11 inspections,
-  demonstrations or analyses), 2 cross-cutting, 1 backlogged. Spikes own no sentence. 57 owner-side contract tests.
-  Open: step 3 (drop what story tests check); the reader and caller side of the contract tests waits for the
-  contract format research (child session, branch `claude/contract-language-research`).
+- 6.5 done (DEC-U33): `ch6/i2/verify65.py` writes `ch6/i2/verification.md`: 252 sentences, 177 to one package,
+  34 to the last of a chain, 37 to 6.6, 1 checked in full by stories (F51.a, `verify65-stories.yaml`), 2
+  cross-cutting, 1 backlogged; all 663 contract tests placed on 90 packages.
+- 6.6 drafted: `ch6/i2/integration.yaml`, checked by `ch6/i2/it66.py` into `integration.md`: 37 tests (35 test, 1
+  suite, 1 judged: Q4.b), each with its needs and green point. Inspections that a test can check became tests.
+  Open: step 3, the read by someone who did not write them.
 - Contracts are CUE assume-guarantee contracts (DEC-U34): `ch6/i2/contracts/contracts.cue` replaces names.yaml and
   types.yaml; `contracts63.py` runs `cue vet` and `cue export` (CUE v0.13.2: `go install
   cuelang.org/go/cmd/cue@v0.13.2`) and generates 558 contract tests into `contracts.md`. No open point. The gate
