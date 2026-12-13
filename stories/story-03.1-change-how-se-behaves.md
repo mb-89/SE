@@ -16,3 +16,41 @@ As a user, I want to change how SE behaves while I work, for this chat or for th
 | Ask what is set | Shows each setting that differs from SE's default, and where it comes from |
 | Change any setting, also to override a guard, or every guard at once | Does it. Only your command changes a setting, never the agent. The defaults are SE's advice; a change is your call. Each override is logged, and the retro reads it |
 | Add a component for the project, or switch one off that it does not use | Loads only the components the project chose. Your own components stay in your own repository |
+
+## Usage
+
+### Type a settings command in the chat for this chat
+```text
+/se set finding.no-example warn
+# expect: says "for this chat: finding.no-example is warn (was error)"
+```
+
+### Type the same command for the project
+```text
+/se set finding.no-example warn --project --why "the old requirements have no examples yet"
+# expect: `se.toml` holds the value with who, when and why
+# expect: the next start report lists it
+```
+
+### Ask what is set
+```sh
+se settings
+# expect: lists each value that differs from SE's default, with its source: chat, project or SE
+```
+
+### Change any setting, also to override a guard, or every guard at once
+```text
+/se set guards off --why "spike, thrown away tomorrow"
+# expect: says "every guard is off for this chat"; the log has it
+```
+```sh
+se set guards off
+# expect: refused when the agent runs it: "only the person changes settings"
+```
+
+### Add a component for the project, or switch one off that it does not use
+```text
+/se component add cad --project
+/se component off release-notes --project
+# expect: the next session loads cad and not release-notes
+```

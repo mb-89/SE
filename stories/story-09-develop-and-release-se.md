@@ -12,8 +12,46 @@ As the developer of SE, I want to change SE, release it and measure each release
 | You do | SE does |
 |---|---|
 | Open SE's own repository and describe new work | Works on itself as on any SE project: its guidance loads, and the work goes through the steps |
-| Land the work | Lands it on the default branch when its checks pass |
+| Merge the work | Merges it into `main` when its checks pass |
 | Start a release | Runs the release suite, then asks: run the benchmark on this version? |
 | Answer, or start the benchmark by hand at any time | The benchmark agent checks the last run and what changed since, then recommends to run or to skip, with its reasons |
 | Let it run in its own session, and read its report | Runs the same setup every time, and writes the result to the benchmark history: SE version, released or not, model, exact cost |
 | Read the overhaul | Asks the same question for the overhauled version, released or not |
+
+## Usage
+
+### Open SE's own repository and describe new work
+```sh
+git clone https://github.com/mb-89/SE && cd SE && claude
+# expect: the start report says "SE develops SE"; SE's own guidance loads
+```
+
+### Merge the work
+```sh
+se push
+# expect: merges into `main` when the checks pass; refused otherwise
+```
+
+### Start a release
+```sh
+se release
+# expect: runs the release suite, then asks "Run the benchmark on 0.4.0? [y/N]"
+```
+
+### Answer, or start the benchmark by hand at any time
+```sh
+se benchmark
+# expect: recommends to run or to skip, with its reasons
+```
+
+### Let it run in its own session, and read its report
+```sh
+se benchmark history
+# expect: one row per run: SE version, released or not, model, exact cost
+```
+
+### Read the overhaul
+```sh
+se overhaul
+# expect: asks "Run the benchmark on the overhauled version? [y/N]"
+```

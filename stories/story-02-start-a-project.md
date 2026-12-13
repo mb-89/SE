@@ -18,3 +18,41 @@ As a user, I want to hand SE an engineering problem in my own words, so that it 
 | Stop whenever you like | Has everything that must persist in the project's repository |
 
 Assumes: your harness can load SE as an agent; today Claude Code.
+
+## Usage
+
+### Start a new session in your harness and pick SE as the agent
+```sh
+claude
+# expect: the start report says "SE 0.3.0" and "no project here yet"
+```
+
+### Describe your problem freely
+The agent calls `se new` with a name it proposes from your words.
+```sh
+se new brake-test-rig
+# expect: exit 0
+# expect: the folder is a Git repository with SE's marker file `se.toml`
+# expect: says "Chapter 1, step 1.1: the problem"
+# expect: loads the guidance of step 1.1 alone
+```
+
+### Answer its questions and make the decisions it asks for
+```sh
+se check
+# expect: exit 0 with warnings listed, each with cause and remedy
+se push
+# expect: exit 1 while an error is open; says the error and "nothing reached main"
+```
+
+### Ask how SE works, at any point
+```sh
+se explain step
+# expect: says the step in work, the guidance it follows and its book section
+```
+
+### Stop whenever you like
+```sh
+git status --porcelain
+# expect: prints nothing after the session ends: every state is committed
+```

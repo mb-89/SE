@@ -9,7 +9,7 @@ SE learning path: your first two weeks
 
 As a developer who joins a team that uses SE, I want to learn SE and the method while I do real work, so that I am productive from the first day. Week 1: you work on the team's project, which a colleague maintains. Week 2: you design and build your own project. Each step links to the story and the chapter where the facts live.
 
-Each day links to its full story, one file per story in this folder. A side story is told from another stakeholder. "New" marks a small idea with no story yet.
+Each day links to its full story, one file per story in this folder. Each story's "Usage" section shows, per row, how a user would like to use SE: the command or page action and what it must show. These blocks are the acceptance tests (CR-19, 6.1). Each `se` command is also an MCP tool of the same name: a person types the command, the agent calls the tool. A reserved act (setting, override, backlog, bless, gate verdict) is refused when the agent runs it. A side story is told from another stakeholder. "New" marks a small idea with no story yet.
 
 Week 1: the team's project
 

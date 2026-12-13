@@ -13,3 +13,20 @@ As a user, I want SE's help in a project that SE does not manage, so that I can 
 |---|---|
 | Start SE in a repository without SE's marker file | Treats it as foreign: works as usual, but the project's house rules win over its own, and its guardrails do not fire |
 | Remove the marker file from one of your SE projects | Treats that project as foreign too: it still recommends, but its guardrails stop firing |
+
+## Usage
+
+### Start SE in a repository without SE's marker file
+```sh
+cd someone-elses-repo && claude
+# expect: the start report says "foreign project: its house rules win"
+se check
+# expect: findings are advice only; exit 0
+```
+
+### Remove the marker file from one of your SE projects
+```sh
+git rm se.toml && git commit -m "leave SE"
+se push
+# expect: no guard refuses; SE still recommends
+```

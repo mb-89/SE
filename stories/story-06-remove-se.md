@@ -12,3 +12,13 @@ As a user, I want to remove SE completely with one command, so that nothing of i
 | You do | SE does |
 |---|---|
 | Run SE's uninstall command, the counterpart of the line that installed it | Removes everything it installed, and deregisters itself from your harnesses |
+
+## Usage
+
+### Run SE's uninstall command, the counterpart of the line that installed it
+```sh
+se uninstall
+# expect: exit 0
+# expect: nothing of SE is left on the machine; the harnesses no longer list SE
+# expect: the projects keep every file
+```
