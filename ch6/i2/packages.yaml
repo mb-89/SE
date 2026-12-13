@@ -14,8 +14,14 @@
 #   test     the checks that show it, as short phrases
 #   names    the standard names of ch6/i2/contracts/names.yaml it writes or answers (6.3)
 #   refs     only where the inputs do not lead there: a source and what to look for in it
+#   trivial  true for boilerplate: its agent freezes the design input itself and goes on to the output (F56.g)
 # A group sets element, milestone, review and phase for its packages; a package may override them.
 # review: person, or agent for enablers and spikes. No time estimates (DEC-U26).
+#
+# Trivial (F56.g, DEC-U32): the planner marks a work package trivial only where it is boilerplate (a port, an adapter
+# or a generator behind fixed contracts), meets the person nowhere and needs no decision. The person's plan bless
+# covers its design input; its output still waits for the person. cut64.py refuses a mark that breaks the rule below.
+person_facing: [IF4, IF5, F15, F56, F61, F64, Q9, Q20]
 
 milestones:
   M1: "Walking skeleton: an agent hook reaches the hub, a guard answers, the log records it (Stories 1, 3)"
@@ -57,7 +63,7 @@ carried:
   A26 pages from a cloud session: "SP9, before PG1.2"
   Q21 Git inside SE's process: "SP10 probes it before VC1.1"
   status bar, se status, filter, components, editable mode: "AB5, WQ7.6, IT3, IN1.8 with ST1.6, ST1.7"
-  UN1, SP3, TL1, TL2 without a story: "kept as work packages in M4; the person decides at 6.9 whether to backlog them"
+  UN1, SP3, TL1, TL2 without a story: "kept; Story 15 uses se tool call-listener and se tool undo"
   BM1 serves DEC-U12: "BM1.1"
   se checkpoint in no story: "no command: VC2.1 checkpoints at the end of every step"
   plan milestones become green points: "6.7"
@@ -136,7 +142,7 @@ groups:
       IS1.1: {title: Issues from the cut, kind: tool, serves: [IF6.b, DEC-9d], in: [SP4], do: "Write one issue per package with label and blocked-by links.", out: plan as issues, where: [se/internal/issues/write.go], test: "this cut round-trips through sandbox issues"}
       IS1.2: {title: Worker skill, kind: tool, serves: [F57.d, C1.a], in: [IS1.1, PC1], do: "Take issue N, work, write output and field report back once.", out: worker skill, where: [se/process/skills/worker/], test: "a sandbox package goes from issue to dev; one read, conditional checks, one write; a planted private value removed"}
       IS1.3: {title: The brief, kind: tool, serves: [F54.c], in: [IS1.2, SH1.1, WE1.1], do: "Give each worker its card, shell, worktree step and standing rules.", out: brief template, where: [se/process/skills/worker/brief.md], test: "a brief names the shell and the worktree step and carries the DEC-U29 rules", refs: ["ch5/i2/records.md DEC-U29: the brief rules"]}
-      IS1.4: {title: Measured time, kind: tool, serves: [F57.h], in: [IS1.2, LOG1.1], do: "Log each worker's start and done in the local log.", out: measured times, where: [se/internal/issues/timing.go], test: "start and done reach the local log and no file of the repository or issue"}
+      IS1.4: {title: Measured time, kind: tool, serves: [F57.h], in: [IS1.2, LOG1.1], do: "Log each worker's start and done in the local log.", out: measured times, where: [se/internal/issues/timing.go], test: "start and done reach the local log and no file of the repository or issue", trivial: true}
 
   MF1:
     title: Element manifests
@@ -242,9 +248,9 @@ groups:
     phase: enabler
     review: person
     packages:
-      RG1.1: {title: Registry, kind: port, serves: [C5, DEC-3a], in: [MF1.2], do: "Register every tool once from the manifests, with its purpose.", out: registry, where: [se/internal/registry/], test: "each tool a story uses is registered once; each old tool not ported is listed as dropped"}
+      RG1.1: {title: Registry, kind: port, serves: [C5, DEC-3a], in: [MF1.2], do: "Register every tool once from the manifests, with its purpose.", out: registry, where: [se/internal/registry/], test: "each tool a story uses is registered once; each old tool not ported is listed as dropped", trivial: true}
       RG1.2: {title: Command line, kind: port, element: Command line, serves: [IF4.b, Q20], in: [RG1.1], do: "Generate the se commands from the registry, each with -h.", out: se command line, where: [se/internal/cli/], test: "every story command runs and prints its help with -h; a command appears only where it declares a place"}
-      RG1.3: {title: MCP tools, kind: port, element: Agent binding, serves: [IF1.a], in: [RG1.1], do: "Generate the MCP tools from the registry.", out: MCP server, where: [se/internal/mcp/], test: "each registered tool is reachable over MCP with its schema"}
+      RG1.3: {title: MCP tools, kind: port, element: Agent binding, serves: [IF1.a], in: [RG1.1], do: "Generate the MCP tools from the registry.", out: MCP server, where: [se/internal/mcp/], test: "each registered tool is reachable over MCP with its schema", trivial: true}
       RG1.4: {title: Corrected input, kind: feature, serves: [F33], in: [RG1.1], do: "Correct input without doubt and report the correction.", out: input correction, where: [se/internal/registry/correct.go], test: "a near miss is corrected and reported; a two-way miss is refused"}
       RG1.5: {title: Progress, kind: feature, serves: [Q15], in: [RG1.1], do: "Report progress for every operation over one second.", out: progress reports, where: [se/internal/registry/progress.go], test: "a two-second operation reports progress at least once"}
       RG1.6: {title: The shell's y/N prompt, kind: feature, element: Command line, serves: [F64.b], in: [RG1.2], do: "Ask y/N in the shell as one proof of a person.", out: confirmation prompt, where: [se/internal/cli/confirm.go], test: "a reserved act from the shell needs the prompt; piped input is refused"}
@@ -347,9 +353,9 @@ groups:
     milestone: M2
     review: person
     packages:
-      VC2.1: {title: Checkpoint commit, kind: port, serves: [F4.b, DEC-4b, Q19.a], in: [VC1.1], do: "Commit a checkpoint with handover trailer and input hashes, own paths only.", out: checkpoints, where: [se/internal/vc/checkpoint.go], test: "other changes in the tree stay out of the checkpoint"}
-      VC2.2: {title: Resume from the last checkpoint, kind: port, serves: [F4.c, DEC-4c], in: [VC2.1], do: "Report the last checkpoint and what follows it at session start.", out: resume report, where: [se/internal/vc/resume.go], test: "after a crash, resume names the last checkpoint on another machine too"}
-      VC2.3: {title: Push at every gate, kind: feature, serves: [F4.b], in: [VC2.1, VC1.2], do: "Push the state at every gate.", out: gate push, where: [se/internal/vc/gatepush.go], test: "a new machine gets the state of the last gate"}
+      VC2.1: {title: Checkpoint commit, kind: port, serves: [F4.b, DEC-4b, Q19.a], in: [VC1.1], do: "Commit a checkpoint with handover trailer and input hashes, own paths only.", out: checkpoints, where: [se/internal/vc/checkpoint.go], test: "other changes in the tree stay out of the checkpoint", trivial: true}
+      VC2.2: {title: Resume from the last checkpoint, kind: port, serves: [F4.c, DEC-4c], in: [VC2.1], do: "Report the last checkpoint and what follows it at session start.", out: resume report, where: [se/internal/vc/resume.go], test: "after a crash, resume names the last checkpoint on another machine too", trivial: true}
+      VC2.3: {title: Push at every gate, kind: feature, serves: [F4.b], in: [VC2.1, VC1.2], do: "Push the state at every gate.", out: gate push, where: [se/internal/vc/gatepush.go], test: "a new machine gets the state of the last gate", trivial: true}
       VC2.4: {title: Decision and change request records, kind: feature, serves: [F8.d, F37.a, F37.g], in: [VC1.1, IT1.3], do: "Record decisions and change requests as files at once.", out: records, where: [se/internal/vc/records.go], test: "a decision keeps options and reason; a dropped idea's request is closed, not deleted"}
 
   VC3:
@@ -387,11 +393,11 @@ groups:
     milestone: M2
     review: person
     packages:
-      ST1.1: {title: Resolve with the source, kind: port, milestone: M1, serves: [F11.e, DEC-7a, DEC-U13], in: [MF1.2], do: "Resolve each parameter chat over project over default, with its source.", out: effective settings, where: [se/internal/settings/resolve.go], test: "one setting in three places resolves in order; a hand edit applies at the next read", names: [settings/effective]}
+      ST1.1: {title: Resolve with the source, kind: port, milestone: M1, serves: [F11.e, DEC-7a, DEC-U13], in: [MF1.2], do: "Resolve each parameter chat over project over default, with its source.", out: effective settings, where: [se/internal/settings/resolve.go], test: "one setting in three places resolves in order; a hand edit applies at the next read", names: [settings/effective], trivial: true}
       ST1.2: {title: cfg get and cfg set, kind: feature, serves: [F11.a, F11.f, F11.g], in: [ST1.1, IT3.2], do: "Get and set settings by key or query, with --batch.", out: cfg commands, where: [se/internal/settings/cfg.go], test: "a two-match query changes nothing without --batch; cfg get * shows scope and setter", names: [cfg/get, cfg/set]}
       ST1.3: {title: Chat overrides that hold, kind: feature, serves: [F11.b, F8.e], in: [ST1.2], do: "Keep a chat setting after compaction, resume and restart.", out: chat overrides, where: [se/internal/settings/chat.go], test: "it holds after a resume and is gone in a new chat"}
       ST1.4: {title: Record and reserve changes, kind: feature, serves: [F11.c, F11.d, F11.i, Q10], in: [ST1.2, PS3.1], do: "Log every change; reserve project changes; require --why for guards.", out: change records, where: [se/internal/settings/record.go], test: "an agent's project change is refused; a guard change without a reason is refused"}
-      ST1.5: {title: se.toml migrated, kind: port, serves: [DEC-U13], in: [ST1.1], do: "Migrate se.toml to se.yaml once.", out: migration, where: [se/internal/settings/migrate.go], test: "after one run se.toml is gone and every value is in se.yaml"}
+      ST1.5: {title: se.toml migrated, kind: port, serves: [DEC-U13], in: [ST1.1], do: "Migrate se.toml to se.yaml once.", out: migration, where: [se/internal/settings/migrate.go], test: "after one run se.toml is gone and every value is in se.yaml", trivial: true}
       ST1.6: {title: Components in se.yaml, kind: feature, serves: [F11.h], in: [ST1.1, VC1.1], do: "Find components on the remotes and pin them in se.yaml.", out: component list, where: [se/internal/settings/components.go], test: "a component on a remote is found and pinned; a development-only one only in its host's clone"}
       ST1.7: {title: Editable mode, kind: feature, serves: [F11.j], in: [ST1.6], do: "Install a component from a local path in editable mode, per clone.", out: editable installs, where: [se/internal/settings/editable.go], test: "two clones on one machine, one editable, run different builds"}
 
@@ -404,8 +410,8 @@ groups:
     packages:
       PS1.1: {title: Steps with parameters, kind: feature, serves: [F43, DEC-6a], in: [SP2, IT1.3], do: "Model a step once in CUE and use it with parameters.", out: step model, where: [se/internal/process/model.go], test: "a step used twice with different parameters; an undeclared parameter is refused"}
       PS1.2: {title: Guidance per step, kind: feature, serves: [F8.a, DEC-6b, DEC-6e], in: [PS1.1], do: "Tag guidance per step, pinned per use; load only what a step needs.", out: resolved steps, where: [se/internal/process/guidance.go], test: "a session loads only its step's guidance", names: [steps/resolved]}
-      PS1.3: {title: Chapters 1 to 4 in CUE, kind: content, serves: [F43], in: [PS1.1], do: "Port the steps of chapters 1 to 4 from model.toml.", out: chapters 1 to 4, where: [se/process/chapters/1-4/], test: "every step of chapters 1 to 4 resolves"}
-      PS1.4: {title: Chapters 5 to 8 in CUE, kind: content, serves: [F43], in: [PS1.1], do: "Port the steps of chapters 5 to 8 from model.toml.", out: chapters 5 to 8, where: [se/process/chapters/5-8/], test: "every step of chapters 5 to 8 resolves"}
+      PS1.3: {title: Chapters 1 to 4 in CUE, kind: content, serves: [F43], in: [PS1.1], do: "Port the steps of chapters 1 to 4 from model.toml.", out: chapters 1 to 4, where: [se/process/chapters/1-4/], test: "every step of chapters 1 to 4 resolves", trivial: true}
+      PS1.4: {title: Chapters 5 to 8 in CUE, kind: content, serves: [F43], in: [PS1.1], do: "Port the steps of chapters 5 to 8 from model.toml.", out: chapters 5 to 8, where: [se/process/chapters/5-8/], test: "every step of chapters 5 to 8 resolves", trivial: true}
 
   PS2:
     title: Templates with inheritance
@@ -500,7 +506,7 @@ groups:
     milestone: M3
     review: person
     packages:
-      CK3.1: {title: Affected tests only, kind: port, serves: [F29.a, F29.b, DEC-8f, DEC-8g], in: [CK1.1, PR1], do: "Run only affected tests through the Go test cache.", out: test tool, where: [se/internal/testsel/select.go], test: "a direct test command is refused; a one-file change runs a small subset"}
+      CK3.1: {title: Affected tests only, kind: port, serves: [F29.a, F29.b, DEC-8f, DEC-8g], in: [CK1.1, PR1], do: "Run only affected tests through the Go test cache.", out: test tool, where: [se/internal/testsel/select.go], test: "a direct test command is refused; a one-file change runs a small subset", trivial: true}
       CK3.2: {title: Contract shortcut, kind: feature, serves: [F29.c], in: [CK3.1, MSG1.2], do: "Treat users as unaffected while contract results hold.", out: contract shortcut, where: [se/internal/testsel/contract.go], test: "a helper change with unchanged contract results leaves its users closed"}
       CK3.3: {title: Background runs, kind: feature, serves: [F29.d], in: [CK3.1, ST1.1], do: "Run open tests in the background where settings allow.", out: background runs, where: [se/internal/testsel/background.go], test: "both settings tested"}
       CK3.4: {title: Affected and flaky tests as errors, kind: feature, serves: [F26.b, F26.c], in: [CK3.1], do: "Make unpassed affected tests and flaky tests error findings.", out: test findings, where: [se/internal/testsel/findings.go], test: "a deliberately flaky test is an error", names: [results/tests]}
@@ -543,8 +549,8 @@ groups:
     milestone: M1
     review: person
     packages:
-      AB1.1: {title: Harness plugin, kind: port, serves: [IF1.g, DEC-3a, DEC-3d], in: [RG1.3], do: "Generate the harness plugin from the registry and register it.", out: harness plugin, where: [se/internal/agent/plugin/], test: "the plugin installs in Claude Code with the MCP entry and is gone after uninstall"}
-      AB1.2: {title: Hook client, kind: port, serves: [IF1.b, DEC-3b], in: [HUB1.2], do: "Turn each hook event into a hub message and a verdict into the answer.", out: se-hook client, where: [se/cmd/se-hook/], test: "a recorded session passes through; under 50 ms per call", names: [session/events]}
+      AB1.1: {title: Harness plugin, kind: port, serves: [IF1.g, DEC-3a, DEC-3d], in: [RG1.3], do: "Generate the harness plugin from the registry and register it.", out: harness plugin, where: [se/internal/agent/plugin/], test: "the plugin installs in Claude Code with the MCP entry and is gone after uninstall", trivial: true}
+      AB1.2: {title: Hook client, kind: port, serves: [IF1.b, DEC-3b], in: [HUB1.2], do: "Turn each hook event into a hub message and a verdict into the answer.", out: se-hook client, where: [se/cmd/se-hook/], test: "a recorded session passes through; under 50 ms per call", names: [session/events], trivial: true}
       AB1.3: {title: Identify at start, kind: feature, serves: [F1.b], in: [AB1.2], do: "Name SE and its documentation in the first message.", out: start identification, where: [se/internal/agent/start/identify.go], test: "the first message or the status bar shows both"}
       AB1.4: {title: Guidance to the agent, kind: feature, milestone: M2, serves: [IF1.c], in: [AB1.2, PS1.2], do: "Give the agent only the guidance its step needs.", out: guidance delivery, where: [se/internal/agent/guidance.go], test: "a session's loaded guidance matches its step"}
 
@@ -556,8 +562,8 @@ groups:
     packages:
       AB2.1: {title: Start port, kind: feature, serves: [C1.e, IF1.d, DEC28], in: [HUB1.2, IS1.3], do: "Start a session for a package with its brief, through adapters best first.", out: start port and fake, where: [se/internal/agent/start/port.go], test: "a refused start falls to the next adapter; never a sub-agent", names: [session/start]}
       AB2.2: {title: ACP adapter, kind: feature, serves: [DEC-3c, DEC19, DEC23], in: [AB2.1], do: "Drive a session over ACP in default mode with its brief.", out: ACP adapter, where: [se/internal/agent/acp/], test: "a start gives a running ACP session in default mode"}
-      AB2.3: {title: Usage and notes from the stream, kind: feature, serves: [DEC-3e, DEC-10a], in: [AB2.2, LOG1.1], do: "Take usage and notes out of the ACP stream into the log.", out: stream reader, where: [se/internal/agent/acp/stream.go], test: "a session's usage reaches the log"}
-      AB2.4: {title: Transcript reader, kind: feature, serves: [IF1.e], in: [AB1.2, LOG1.1], do: "Read times, commands and tokens from the harness transcript.", out: transcript reader, where: [se/internal/agent/transcript.go], test: "a recorded transcript gives each step's time and tokens"}
+      AB2.3: {title: Usage and notes from the stream, kind: feature, serves: [DEC-3e, DEC-10a], in: [AB2.2, LOG1.1], do: "Take usage and notes out of the ACP stream into the log.", out: stream reader, where: [se/internal/agent/acp/stream.go], test: "a session's usage reaches the log", trivial: true}
+      AB2.4: {title: Transcript reader, kind: feature, serves: [IF1.e], in: [AB1.2, LOG1.1], do: "Read times, commands and tokens from the harness transcript.", out: transcript reader, where: [se/internal/agent/transcript.go], test: "a recorded transcript gives each step's time and tokens", trivial: true}
 
   AB3:
     title: Fallback adapters
@@ -565,7 +571,7 @@ groups:
     milestone: M3
     review: person
     packages:
-      AB3.1: {title: Headless adapter, kind: feature, serves: [C1.a], in: [AB2.1], do: "Start a session through the harness's print mode.", out: headless adapter, where: [se/internal/agent/headless/], test: "with ACP unavailable a start runs headless"}
+      AB3.1: {title: Headless adapter, kind: feature, serves: [C1.a], in: [AB2.1], do: "Start a session through the harness's print mode.", out: headless adapter, where: [se/internal/agent/headless/], test: "with ACP unavailable a start runs headless", trivial: true}
       AB3.2: {title: Person adapter, kind: feature, serves: [IF5.c], in: [AB2.1], do: "Turn a start into a ticket for a person when no harness runs.", out: person adapter, where: [se/internal/agent/person/], test: "with no harness the package becomes a ticket with its brief", names: [person/ask]}
       AB3.3: {title: Second harness, kind: feature, serves: [Q13], in: [AB2.2], do: "Drive Copilot CLI over its native ACP.", out: second harness adapter, where: [se/internal/agent/acp/copilot.go], test: "the same contract suite passes; the guidance is unchanged"}
 
@@ -575,8 +581,8 @@ groups:
     milestone: M2
     review: person
     packages:
-      AB4.1: {title: Pre-tool hook asks, kind: feature, serves: [F51.a, DEC-7d], in: [AB1.2, PS3.1], do: "Ask the hub for a verdict before each tool call.", out: hook door, where: [se/internal/agent/doors/hook.go], test: "a blocked tool call is refused at the hook"}
-      AB4.2: {title: Permission request asks, kind: feature, milestone: M3, serves: [DEC-7d], in: [AB2.2, PS3.1], do: "Ask the hub for a verdict on each ACP permission request.", out: ACP door, where: [se/internal/agent/doors/acp.go], test: "a blocked call is refused at the permission request"}
+      AB4.1: {title: Pre-tool hook asks, kind: feature, serves: [F51.a, DEC-7d], in: [AB1.2, PS3.1], do: "Ask the hub for a verdict before each tool call.", out: hook door, where: [se/internal/agent/doors/hook.go], test: "a blocked tool call is refused at the hook", trivial: true}
+      AB4.2: {title: Permission request asks, kind: feature, milestone: M3, serves: [DEC-7d], in: [AB2.2, PS3.1], do: "Ask the hub for a verdict on each ACP permission request.", out: ACP door, where: [se/internal/agent/doors/acp.go], test: "a blocked call is refused at the permission request", trivial: true}
       AB4.3: {title: State after a compaction, kind: feature, serves: [F4.c, DEC-7b], in: [AB1.2, VC2.2], do: "Restate the session's state after a compaction.", out: restated state, where: [se/internal/agent/doors/compact.go], test: "after a compaction the next turn starts with the state"}
 
   AB5:
@@ -747,9 +753,9 @@ groups:
     milestone: M3
     review: person
     packages:
-      WQ2.1: {title: Plan from the issues, kind: feature, serves: [IF6.b, DEC-9d], in: [VC3.1, IS1.1], do: "Read the packages, links and assignees of an iteration.", out: plan reader, where: [se/internal/work/plan/read.go], test: "a plan of ten packages round-trips"}
-      WQ2.2: {title: Output into the issue, kind: feature, serves: [IF6.b], in: [WQ2.1, PS2.6], do: "Write design input and output into the issue body once.", out: issue body writer, where: [se/internal/work/plan/write.go], test: "a change made during the work is merged before the write"}
-      WQ2.3: {title: Only SE closes, kind: feature, serves: [IF6.b], in: [WQ2.1, PS3.1], do: "Close an issue only after its pull request merged.", out: close rule, where: [se/internal/work/plan/close.go], test: "an agent's close is blocked; SE closes after the merge"}
+      WQ2.1: {title: Plan from the issues, kind: feature, serves: [IF6.b, DEC-9d], in: [VC3.1, IS1.1], do: "Read the packages, links and assignees of an iteration.", out: plan reader, where: [se/internal/work/plan/read.go], test: "a plan of ten packages round-trips", trivial: true}
+      WQ2.2: {title: Output into the issue, kind: feature, serves: [IF6.b], in: [WQ2.1, PS2.6], do: "Write design input and output into the issue body once.", out: issue body writer, where: [se/internal/work/plan/write.go], test: "a change made during the work is merged before the write", trivial: true}
+      WQ2.3: {title: Only SE closes, kind: feature, serves: [IF6.b], in: [WQ2.1, PS3.1], do: "Close an issue only after its pull request merged.", out: close rule, where: [se/internal/work/plan/close.go], test: "an agent's close is blocked; SE closes after the merge", trivial: true}
 
   WQ3:
     title: The dispatcher
@@ -769,9 +775,9 @@ groups:
     milestone: M3
     review: person
     packages:
-      WQ4.1: {title: Claim by branch, kind: feature, serves: [DEC-9c], in: [VC1.2], do: "Claim a package by pushing its branch.", out: claims, where: [se/internal/work/push/claim.go], test: "the second claim of one package is refused"}
+      WQ4.1: {title: Claim by branch, kind: feature, serves: [DEC-9c], in: [VC1.2], do: "Claim a package by pushing its branch.", out: claims, where: [se/internal/work/push/claim.go], test: "the second claim of one package is refused", trivial: true}
       WQ4.2: {title: Merge, gate, push, kind: feature, serves: [C1.b, C13, DEC-9a, DEC26], in: [WQ4.1, CK1.2, CK3.1], do: "Merge dev, gate the merged tree, push with lease or retry.", out: package push, where: [se/internal/work/push/push.go], test: "two workers push in turn without a lost change; no CI", names: [push/package]}
-      WQ4.3: {title: Pull request for the package, kind: feature, serves: [C1.b], in: [WQ4.2, VC3.2], do: "Open a pull request naming the issue without a closing keyword.", out: package pull request, where: [se/internal/work/push/pr.go], test: "GitHub marks it merged; the issue stays open until SE closes it"}
+      WQ4.3: {title: Pull request for the package, kind: feature, serves: [C1.b], in: [WQ4.2, VC3.2], do: "Open a pull request naming the issue without a closing keyword.", out: package pull request, where: [se/internal/work/push/pr.go], test: "GitHub marks it merged; the issue stays open until SE closes it", trivial: true}
 
   WQ5:
     title: Bless and the person's queue
@@ -786,6 +792,7 @@ groups:
       WQ5.5: {title: Bless through the merge, kind: feature, serves: [F56.f], in: [WQ5.3, WQ4.2], do: "Keep a bless through an unchanged merge; lapse it otherwise.", out: merge rule, where: [se/internal/work/bless/merge.go], test: "a merge after a tool fix keeps the bless; a changed output returns"}
       WQ5.6: {title: Fix to a later package, kind: feature, serves: [F57.e], in: [WQ5.3], do: "Attach a fix as an open point of a later package.", out: forwarded fix, where: [se/internal/work/bless/forward.go], test: "the fix shows as an open point of the named package; the plan is unchanged"}
       WQ5.7: {title: Change travels, kind: feature, serves: [F57.i], in: [WQ5.4], do: "Send dependants back; align trivial changes; note broken designs.", out: change travel, where: [se/internal/work/bless/travel.go], test: "a trivial change gets no note; a broken decision gets an align note"}
+      WQ5.8: {title: Trivial input, kind: feature, serves: [F56.g], in: [WQ5.2, PL1.1], do: "Freeze a trivial package's design input under the plan bless.", out: trivial input rule, where: [se/internal/work/bless/trivial.go], test: "a trivial input freezes without the queue; one with a decision or a changed interface loses the mark and joins the queue; its output still waits for the person"}
 
   WQ7:
     title: The flow
@@ -820,7 +827,7 @@ groups:
     milestone: M4
     review: person
     packages:
-      LN2.1: {title: Measure from the logs, kind: port, serves: [F22.a, DEC-10e], in: [LOG1.2, AB2.4], do: "Extract each step's time, commands and tokens from the logs.", out: step measures, where: [se/internal/learn/retro/measure.go], test: "a recorded session gives its measures"}
+      LN2.1: {title: Measure from the logs, kind: port, serves: [F22.a, DEC-10e], in: [LOG1.2, AB2.4], do: "Extract each step's time, commands and tokens from the logs.", out: step measures, where: [se/internal/learn/retro/measure.go], test: "a recorded session gives its measures", trivial: true}
       LN2.2: {title: Retro report, kind: feature, serves: [F22.b, F22.c, F22.h, F57.h], in: [LN2.1, LN1.4], do: "Report where time went, repeats, overrides and RAID that came true.", out: retro report, where: [se/internal/learn/retro/report.go], test: "one log missing is named; the slowest work packages listed", names: [retro/run]}
       LN2.3: {title: Proposals, kind: feature, serves: [F22.d], in: [LN2.2], do: "Propose a tool or change for the costliest and repeated steps.", out: proposals, where: [se/internal/learn/retro/propose.go], test: "proposals name the top steps and the repeated ones"}
       LN2.4: {title: Accept and build, kind: feature, serves: [F22.e, DEC-10f], in: [LN2.3, WQ2.2], do: "Turn an accepted proposal into a work item.", out: accepted proposals, where: [se/internal/learn/retro/accept.go], test: "the step runs through the tool after it is built", names: [retro/accept]}
@@ -859,7 +866,7 @@ groups:
     milestone: M4
     review: person
     packages:
-      TL2.1: {title: Call listener as a side tool, kind: port, serves: [F60.b, F60.d, IF8.a], in: [TL1.2], do: "Move the call listener into tools, declared Windows only.", out: call listener tool, where: [tools/call-listener/], test: "its unit tests pass on Linux; on Linux it says Windows only"}
+      TL2.1: {title: Call listener as a side tool, kind: port, serves: [F60.b, F60.d, IF8.a], in: [TL1.2], do: "Move the call listener into tools, declared Windows only.", out: call listener tool, where: [tools/call-listener/], test: "its unit tests pass on Linux; on Linux it says Windows only", trivial: true}
       TL2.2: {title: Call microphone, kind: feature, serves: [F60.a, F60.c, IF8.b], in: [TL2.1], do: "Offer one device with both sides; restore every default.", out: call microphone, where: [tools/call-listener/tee/], test: "both sides arrive in dictation; defaults are back after a killed process"}
       TL2.3: {title: Control and work-in, kind: feature, serves: [F60.e, F60.f], in: [TL2.2], do: "Start and stop from the editor; map what was said to open items.", out: call control, where: [tools/call-listener/control/], test: "a recorded transcript gives proposed answers"}
 
@@ -905,6 +912,6 @@ groups:
     milestone: M2
     review: person
     packages:
-      BD1.1: {title: Requirements as items, kind: content, serves: [F31.a], in: [IT1.3], do: "Move the requirements table into requirement items.", out: requirement items, where: [requirements/], test: "every row of the export is one item; the trace reads them"}
-      BD1.2: {title: RAID as items, kind: content, serves: [F22.c], in: [IT1.3], do: "Move the RAID log into RAID items.", out: RAID items, where: [raid/], test: "every entry is one item; raid.py's checks pass on them"}
+      BD1.1: {title: Requirements as items, kind: content, serves: [F31.a], in: [IT1.3], do: "Move the requirements table into requirement items.", out: requirement items, where: [requirements/], test: "every row of the export is one item; the trace reads them", trivial: true}
+      BD1.2: {title: RAID as items, kind: content, serves: [F22.c], in: [IT1.3], do: "Move the RAID log into RAID items.", out: RAID items, where: [raid/], test: "every entry is one item; raid.py's checks pass on them", trivial: true}
       BD1.3: {title: Board views covered, kind: tool, milestone: M3, serves: [Q20], in: [BD1.1, BD1.2, PG5], do: "Check that every board view has a page, then hand the board over.", out: board coverage list, where: [ch7/board-retirement.md], test: "each board view maps to a page or a file; the person retires the board"}

@@ -949,3 +949,17 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
 - **Why:** Each was carried to 6.4 (R63-4, R63-12 to R63-15, R63-30). The filter belongs where the index is, so one
   filter gives the same items everywhere (IF4.e).
 - **Applies to:** `ch6/i2/packages.yaml`, `ch6/i2/cut64.py`.
+
+### DEC-U32 Trivial work packages and the side tools in a story
+
+- **Change:** The plan may mark a work package as trivial (F56.g). The person's bless of the plan covers its design
+  input: its agent freezes the input and goes on to the output. The output still waits for the person. When the
+  input needs a decision or changes an interface, the mark lapses. The planner marks only boilerplate: ports,
+  adapters and generators behind fixed contracts. `cut64.py` refuses a mark on a package that meets the person:
+  a page, a spike, a person channel (IF4, IF5, F15, F56, F61, F64, Q9, Q20), a command or page action, or a spike
+  input. The cut marks 27 work packages; WQ5.8 builds the rule. Undo, the call listener and `se tool` stay: Story 15
+  uses them on day 8, and `se tool` is not a hub request (F62.b).
+- **Why:** The person spends most review time on the pages. Clear boilerplate keeps part of the queue moving in that
+  time. The plan bless keeps blessing a reserved act of the person (F64).
+- **Applies to:** board F56, step 6.4; `ch6/i2/packages.yaml`, `ch6/i2/cut64.py`;
+  `stories/story-15-share-for-review-and-discuss-in-a-call.md`; `ch6/i2/contracts/names.yaml`.

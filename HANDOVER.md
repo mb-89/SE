@@ -92,8 +92,12 @@ Where it stands:
   points); it writes no design input. Workers write design inputs in the loop (DEC-U30).
 - 6.4 cut drafted: `ch6/i2/packages.yaml` (229 work packages in 83 groups; each preliminary card is a group and keeps
   its ID), checked by `ch6/i2/cut64.py`, which writes `ch6/i2/packages.md` (0 errors; every trace unit, decision,
-  standard name and page covered). Choices in DEC-U31. Open for the person: Undo, Call listener and `se tool` have
-  no story (UN1, SP3, TL1, TL2).
+  standard name and page covered). Choices in DEC-U31.
+- Undo, the call listener and `se tool` stay: Story 15 (day 8) shares the design for review, discusses unclear
+  comments in a call with `se tool call-listener`, and goes one step back with `se tool undo` (DEC-U32).
+- Trivial work packages (F56.g, DEC-U32): the planner marks boilerplate that meets the person nowhere and uses only
+  fixed contracts; the plan bless covers its design input, and the output still waits for the person. 27 marked;
+  `cut64.py` refuses a wrong mark; WQ5.8 builds the rule.
 - Next: 6.5 package verification.
 
 Inputs from chapter 5: `ch5/i2/` (5.1 `5.1-pugh.md`; 5.4 `records.md`; 5.5 `elements/blackboxes.md`,

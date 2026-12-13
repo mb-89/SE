@@ -5,7 +5,7 @@ carries. Serves: where those requirements come from (use cases and value lines, 
 
 | Element | Reached by | Serves | Breaks without it |
 |---|---|---|---|
-| Work queue | 62 | A4, DEC11, Guidance, Tools, UC1, UC11, UC14, UC15, UC16, UC2, UC3, UC4, UC5, UC6, UC8, UC9 | 38: F4.d, F7.a, F7.b, F7.c, F7.d, F7.e, F7.f, F8.h, F37.b, F56.a, F56.b, F56.c, F56.d, F56.e, F56.f, F57.a, F57.b, F57.c, F57.d, F57.e, F57.f, F57.g, F57.h, F57.i, F58.a, F58.b, F58.c, C1.a, C1.b, C1.c, C1.d, C1.e, C1.f, Q5.a, Q5.b, Q5.c, Q5.d, Q20 |
+| Work queue | 63 | A4, DEC11, Guidance, Tools, UC1, UC11, UC14, UC15, UC16, UC2, UC3, UC4, UC5, UC6, UC8, UC9 | 39: F4.d, F7.a, F7.b, F7.c, F7.d, F7.e, F7.f, F8.h, F37.b, F56.a, F56.b, F56.c, F56.d, F56.e, F56.f, F56.g, F57.a, F57.b, F57.c, F57.d, F57.e, F57.f, F57.g, F57.h, F57.i, F58.a, F58.b, F58.c, C1.a, C1.b, C1.c, C1.d, C1.e, C1.f, Q5.a, Q5.b, Q5.c, Q5.d, Q20 |
 | Checks | 40 | A5, Guardrails, Lean output, R1, UC10, UC11, UC14, UC15, UC16, UC2, UC4, UC5, UC7 | 35: F10.b, F10.c, F15.a, F15.b, F15.c, F15.d, F15.e, F15.f, F26.b, F26.c, F29.a, F29.b, F29.c, F29.d, F31.a, F31.b, F31.c, F31.d, F32.a, F32.b, F32.c, F32.d, F32.e, F32.f, F32.g, F37.c, F37.d, F37.f, F44.e, F53.a, F53.b, F53.c, F53.d, F53.e, Q9.a |
 | Process steps | 46 | Guidance, R1, Tools, UC10, UC11, UC14, UC16, UC2, UC3, UC4, UC5, UC6, UC7 | 28: F8.a, F8.b, F8.f, F13.a, F13.c, F13.d, F26.a, F26.d, F26.e, F37.e, F43, F44.a, F44.b, F44.d, F61.a, F61.b, F61.c, F61.d, F61.e, F61.f, F61.g, F61.h, F61.i, F63.a, F63.c, F63.d, F63.e, IF9 |
 | Installation | 22 | DEC16, DEP2, Q12, Q17, UC1, UC17, UC8 | 19: F1.a, F1.c, F1.d, F1.e, F17.a, F17.b, F17.c, F62.a, F62.b, F62.c, F62.d, IF2.a, IF2.b, IF2.c, IF10, C14, Q6, Q7, Q12 |

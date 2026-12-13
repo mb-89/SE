@@ -1,6 +1,6 @@
 {
  "counts": {
-  "functions": 242,
+  "functions": 243,
   "design rule": 9,
   "none": 0,
   "backlogged": 1
@@ -728,6 +728,12 @@
   ],
   [
    "F56.f",
+   "functions",
+   "c10",
+   "Work queue"
+  ],
+  [
+   "F56.g",
    "functions",
    "c10",
    "Work queue"
