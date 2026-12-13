@@ -291,7 +291,7 @@ func asJSON(t *testing.T, v any) string {
 	return string(b)
 }
 
-// sample gives a reply of the type: the first recorded fixture of the kit, as the reply's answer.
+// sample gives a reply of the type: the first recorded fixture of the kit that shows something, as the reply's answer.
 func sample(t *testing.T, typ string) (json.RawMessage, msg.Message) {
 	t.Helper()
 	for _, f := range kit.Fixtures() {
@@ -299,6 +299,9 @@ func sample(t *testing.T, typ string) (json.RawMessage, msg.Message) {
 			continue
 		}
 		m := kit.Load(t, f)[0]
+		if a, ok := m.(*msg.Answer); ok && a.Text == "" {
+			continue // an empty answer shows nothing, so it cannot prove the answer is printed
+		}
 		b, err := msg.Encode(m)
 		if err != nil {
 			t.Fatal(err)
