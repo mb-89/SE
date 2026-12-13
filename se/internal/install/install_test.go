@@ -26,7 +26,8 @@ func machine(t *testing.T) (sio.IO, *osdoor.Fake) {
 	o.Teach("apt", sio.Result{})
 	c := clock.NewFake(time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC))
 	o.Clock = c
-	return sio.IO{Files: fs, Git: git.NewFake(fs), Programs: p, OS: o, Clock: c, Releases: releases.NewFake(nil, nil),
+	g := git.NewFake(fs)
+	return sio.IO{Files: fs, Git: g, Identity: g, Programs: p, OS: o, Clock: c, Releases: releases.NewFake(nil, nil),
 		Home: "/h", Install: "/h/.se"}, o
 }
 

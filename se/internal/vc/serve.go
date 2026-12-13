@@ -1,0 +1,259 @@
+// Package vc is the Version control element. It answers the requests vc/read and vc/write over the one version
+// control port (VC1, DEC28); it runs no git itself.
+package vc
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"slices"
+	"sort"
+	"strings"
+
+	sio "se/internal/io"
+	"se/internal/msg"
+)
+
+// The ops of each name and the args they take (contracts.cue, `assume`).
+func readOps() []string { return []string{"log", "show", "files", "changed", "remotes"} }
+func writeOps() []string {
+	return []string{"init", "commit", "branch", "merge", "fetch", "push", "tag"}
+}
+func readArgs() []string { return []string{"op", "ref", "path"} }
+func writeArg() []string { return []string{"op", "branch", "into", "name", "message", "expect"} }
+
+// remote is the remote of a push and a fetch: the asks name none.
+const remote = "origin"
+
+// Serve answers one ask, the JSON bytes of a request: vc/read answers an item, vc/write an answer. A refusal is a
+// *msg.Refusal (Q5). An ask with a newer major version, or outside assume, is refused and nothing is written.
+func Serve(v sio.VersionControl, ask []byte) (msg.Message, error) {
+	m, err := msg.Decode(ask)
+	if err != nil {
+		return nil, err
+	}
+	req, ok := m.(*msg.Request)
+	if !ok {
+		return nil, refuse("the ask is a "+msg.NameOf(m)+", not a request", "vc answers requests", "send a request")
+	}
+	switch req.Kind {
+	case "vc/read":
+		if err := assume(req, readOps(), readArgs()); err != nil {
+			return nil, err
+		}
+		return read(v, req.Args)
+	case "vc/write":
+		if err := assume(req, writeOps(), writeArg()); err != nil {
+			return nil, err
+		}
+		return write(v, req.Args)
+	}
+	return nil, refuse("vc does not answer "+req.Kind, "vc answers vc/read and vc/write", "ask the element that answers "+req.Kind)
+}
+
+func refuse(cause, expectation, remedy string) *msg.Refusal {
+	return &msg.Refusal{Cause: cause, Expectation: expectation, Remedy: remedy}
+}
+
+// assume checks the args of the ask against the name's `assume`: a known op, known args, each a text, and a push
+// with its expected remote id.
+func assume(req *msg.Request, ops, args []string) error {
+	contract := "the contract of " + req.Kind
+	for k, a := range req.Args {
+		if !slices.Contains(args, k) {
+			return refuse(req.Kind+" takes no arg "+k, contract+" names the args "+strings.Join(args, ", "), "leave out "+k)
+		}
+		if s, ok := a.(string); !ok || s == "" {
+			return refuse("the arg "+k+" is not a text", contract+" takes texts", "give "+k+" as a text")
+		}
+	}
+	op := text(req.Args, "op")
+	if !slices.Contains(ops, op) {
+		return refuse(req.Kind+" has no op "+fmt.Sprintf("%q", op), contract+" names the ops "+strings.Join(ops, ", "),
+			"ask one of "+strings.Join(ops, ", "))
+	}
+	if op == "push" && text(req.Args, "expect") == "" {
+		return refuse("a push without the expected remote id", "a push names the id it last saw on the remote (expect)",
+			"fetch, then push with expect")
+	}
+	return nil
+}
+
+func text(args map[string]any, k string) string {
+	s, _ := args[k].(string)
+	return s
+}
+
+// read answers vc/read: an item whose fields hold the log, the files, the changed paths or the remotes; show gives
+// the file in the body.
+func read(v sio.VersionControl, args map[string]any) (msg.Message, error) {
+	op, ref, p := text(args, "op"), text(args, "ref"), text(args, "path")
+	if ref == "" {
+		ref = "HEAD"
+	}
+	fields, body, where := map[string]any{}, "", "git:"+op
+	switch op {
+	case "log":
+		cs, err := v.Log(ref)
+		if err != nil {
+			return nil, failed(op, err)
+		}
+		log := []any{}
+		for _, c := range cs {
+			e := map[string]any{"id": c.ID, "date": c.Date.UTC().Format("2006-01-02T15:04:05Z"), "author": c.Author,
+				"message": c.Message, "files": orEmpty(c.Files)}
+			if len(c.Trailers) > 0 {
+				ts := []any{}
+				for _, t := range c.Trailers {
+					ts = append(ts, map[string]any{"key": t.Key, "value": t.Value})
+				}
+				e["trailers"] = ts
+			}
+			log = append(log, e)
+		}
+		fields["log"], where = log, where+" "+ref
+	case "show":
+		if p == "" {
+			return nil, refuse("show names no path", "show reads one file at a ref", "give the path")
+		}
+		b, err := v.Show(ref, p)
+		if errors.Is(err, sio.ErrNotFound) {
+			return nil, refuse(p+" is not at "+ref, "show reads a file the ref holds", "ask vc/read files for the paths at "+ref)
+		}
+		if err != nil {
+			return nil, failed(op, err)
+		}
+		fields["ref"], fields["path"], body, where = ref, p, string(b), where+" "+ref+":"+p
+	case "files":
+		fs, err := v.Files(ref)
+		if err != nil {
+			return nil, failed(op, err)
+		}
+		fields["files"], where = orEmpty(fs), where+" "+ref
+	case "changed":
+		fs, err := v.Changed(ref)
+		if err != nil {
+			return nil, failed(op, err)
+		}
+		fields["changed"], where = orEmpty(fs), where+" "+ref
+	case "remotes":
+		rs, err := v.Remotes()
+		if err != nil {
+			return nil, failed(op, err)
+		}
+		m := map[string]any{}
+		for _, r := range rs {
+			m[r.Name] = r.URL
+		}
+		fields["remotes"] = m
+	}
+	return &msg.Item{Path: where, Template: "vc/" + op, Hash: hash(fields, body), Fields: fields, Body: body}, nil
+}
+
+func orEmpty(s []string) []string {
+	if s == nil {
+		return []string{}
+	}
+	sort.Strings(s)
+	return s
+}
+
+// hash is the first 12 hex digits of the SHA-256 of the fields and the body.
+func hash(fields map[string]any, body string) string {
+	b, _ := json.Marshal(fields)
+	h := sha256.Sum256(append(b, body...))
+	return hex.EncodeToString(h[:])[:12]
+}
+
+// failed is the refusal of a port call that failed: git's line is the cause.
+func failed(op string, err error) *msg.Refusal {
+	return refuse(op+" failed: "+firstLine(err), op+" works on this repository", "fix the cause, then ask again")
+}
+
+func firstLine(err error) string {
+	l, _, _ := strings.Cut(strings.TrimSpace(err.Error()), "\n")
+	return l
+}
+
+// write answers vc/write. The answer's text is the new commit's id for commit and merge, else empty.
+func write(v sio.VersionControl, args map[string]any) (msg.Message, error) {
+	op, branch, into, name, message := text(args, "op"), text(args, "branch"), text(args, "into"), text(args, "name"), text(args, "message")
+	id := ""
+	switch op {
+	case "init":
+		if _, err := v.Branch(); err == nil {
+			return nil, refuse("a Git repository exists here", "se new starts in a folder without Git", "run se new in an empty folder")
+		}
+		// VC1.1 Open 3: the port's New makes a repository in a folder below this one; VC1.4 builds se new on it.
+		return nil, refuse("init is not built yet", "VC1.4 makes the repository of a new project", "make the repository with git init")
+	case "commit":
+		if message == "" {
+			return nil, refuse("a commit without a message", "a commit names its message", "give the message")
+		}
+		c, err := v.Commit(message, nil, []string{"."})
+		if err != nil {
+			return nil, failed(op, err)
+		}
+		id = c
+	case "branch":
+		if name == "" {
+			return nil, refuse("branch names no branch", "branch makes the branch name at HEAD", "give the name")
+		}
+		if err := v.CheckoutNew(name); err != nil {
+			return nil, failed(op, err)
+		}
+	case "merge":
+		if branch == "" || into == "" {
+			return nil, refuse("merge names no branch or no target", "merge takes branch onto into", "give branch and into")
+		}
+		if err := v.Checkout(into); err != nil {
+			return nil, failed(op, err)
+		}
+		if message == "" {
+			message = "Merge " + branch + " onto " + into
+		}
+		c, conflicts, err := v.Merge(branch, message, nil)
+		if len(conflicts) > 0 {
+			r := refuse("the merge of "+branch+" onto "+into+" conflicts", into+" takes "+branch+" without a conflict",
+				"merge "+into+" into "+branch+", solve the conflicts, then merge again")
+			r.Detail = map[string]any{"conflicts": conflicts}
+			return nil, r
+		}
+		if err != nil {
+			return nil, failed(op, err)
+		}
+		id = c
+	case "fetch":
+		if err := v.Fetch(remote); err != nil {
+			return nil, failed(op, err)
+		}
+	case "push":
+		if branch == "" {
+			return nil, refuse("push names no branch", "push takes a branch", "give the branch")
+		}
+		expect := text(args, "expect")
+		err := v.PushWithLease(remote, branch, expect)
+		var moved *sio.Moved
+		if errors.As(err, &moved) {
+			r := refuse("the remote moved", branch+" is at "+expect+" on "+remote, "fetch, merge, retest")
+			r.Detail = map[string]any{"remote": moved.Remote, "branch": moved.Branch, "now": moved.Now}
+			return nil, r
+		}
+		if err != nil {
+			return nil, failed(op, err)
+		}
+	case "tag":
+		if name == "" {
+			return nil, refuse("tag names no tag", "tag makes the tag name on HEAD", "give the name")
+		}
+		if message == "" {
+			message = name
+		}
+		if err := v.Tag(name, message); err != nil {
+			return nil, failed(op, err)
+		}
+	}
+	return &msg.Answer{Text: id}, nil
+}

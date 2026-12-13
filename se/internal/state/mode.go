@@ -19,14 +19,14 @@ func Mode(x sio.IO) string {
 }
 
 // InRepo says whether the call is in a Git repository.
-func InRepo(g sio.Git) bool {
+func InRepo(g sio.VersionControl) bool {
 	_, err := g.Branch()
 	return !errors.Is(err, git.ErrNoRepo)
 }
 
 // NewRemedy is the se new that makes the place of a call outside an SE project one (CR-9 K1 to K3): in a
 // repository se new with no name adds SE's missing files to it; with no repository se new <name> makes a new one.
-func NewRemedy(g sio.Git) string {
+func NewRemedy(g sio.VersionControl) string {
 	if InRepo(g) {
 		return "se new makes this repository an SE project"
 	}

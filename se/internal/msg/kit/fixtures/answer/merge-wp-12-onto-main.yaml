@@ -1,0 +1,5 @@
+# vc/write, example "merge WP-12 onto main": the answer, the id of the merge commit. Written by VC1.1.
+type: answer
+v: 1
+text: 4f2a1c
+needs_person: false

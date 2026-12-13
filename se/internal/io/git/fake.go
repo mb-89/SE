@@ -79,10 +79,10 @@ func NewFake(tree *files.Fake) *Fake {
 // fake starts with the identity of the real suite (SE Test): a test machine has one.
 func (f *Fake) NoIdentity() { *f.identity = [2]string{} }
 
-// Identity: see sio.Git.
+// Identity: see sio.Identity.
 func (f *Fake) Identity() (string, string, error) { return f.identity[0], f.identity[1], nil }
 
-// SetIdentity: see sio.Git. The writes are in Global.
+// SetIdentity: see sio.Identity. The writes are in Global.
 func (f *Fake) SetIdentity(name, email string) error {
 	f.Global["user.name"], f.Global["user.email"] = name, email
 	*f.identity = [2]string{name, email}
@@ -396,8 +396,8 @@ func (f *Fake) Untracked() ([]string, error) {
 	return out, nil
 }
 
-// New: see sio.Git. The new repository's working tree is the folder dir of this one's tree.
-func (f *Fake) New(dir string) (sio.Git, error) {
+// New: see sio.VersionControl. The new repository's working tree is the folder dir of this one's tree.
+func (f *Fake) New(dir string) (sio.VersionControl, error) {
 	if err := folder(dir); err != nil {
 		return nil, err
 	}
@@ -494,7 +494,7 @@ func (f *Fake) CheckoutNew(branch string) error {
 	return nil
 }
 
-// DefaultBranch: see sio.Git.
+// DefaultBranch: see sio.VersionControl.
 func (f *Fake) DefaultBranch() (string, string, error) {
 	if !f.repo {
 		return "", "", ErrNoRepo
@@ -521,7 +521,7 @@ func (f *Fake) DefaultBranch() (string, string, error) {
 	return branch, remote, nil
 }
 
-// Stash: see sio.Git. The fake has no index: staged and unstaged are one.
+// Stash: see sio.VersionControl. The fake has no index: staged and unstaged are one.
 func (f *Fake) Stash() (bool, error) {
 	if !f.repo {
 		return false, ErrNoRepo
@@ -543,7 +543,7 @@ func (f *Fake) Stash() (bool, error) {
 	return true, nil
 }
 
-// Unstash: see sio.Git.
+// Unstash: see sio.VersionControl.
 func (f *Fake) Unstash() error {
 	if len(f.stashes) == 0 {
 		return errors.New("No stash entries found.")
@@ -558,18 +558,6 @@ func (f *Fake) Unstash() error {
 		}
 	}
 	return nil
-}
-
-func (f *Fake) WorktreeAdd(name string) (string, error) {
-	id, err := f.resolve("HEAD")
-	if err != nil {
-		return "", err
-	}
-	if _, ok := f.refs[name]; ok {
-		return "", fmt.Errorf("fatal: a branch named '%s' already exists", name)
-	}
-	f.refs[name] = id
-	return path.Join(WorktreeDir, name), nil
 }
 
 func (f *Fake) Push(remote, ref string) error {
@@ -606,16 +594,60 @@ func (f *Fake) Push(remote, ref string) error {
 	return nil
 }
 
-func (f *Fake) Remotes() ([]string, error) {
+// far gives the bare repository of a remote, or git's error for a remote that leads to none.
+func (f *Fake) far(remote string) (*Bare, error) {
 	if !f.repo {
 		return nil, ErrNoRepo
 	}
-	names := make([]string, 0, len(f.remotes))
-	for n := range f.remotes {
-		names = append(names, n)
+	url, ok := f.remotes[remote]
+	if !ok {
+		url = remote
 	}
-	sort.Strings(names)
-	return names, nil
+	if b := f.Bare(url); b != nil {
+		return b, nil
+	}
+	return nil, fmt.Errorf("fatal: '%s' does not appear to be a git repository\nfatal: Could not read from remote repository.\n\nPlease make sure you have the correct access rights\nand the repository exists.", url)
+}
+
+// Fetch: see sio.VersionControl. The remote's branches come to <remote>/<branch>, its tags to the tags.
+func (f *Fake) Fetch(remote string) error {
+	b, err := f.far(remote)
+	if err != nil {
+		return err
+	}
+	for branch, id := range b.Refs {
+		f.refs[remote+"/"+branch] = id
+	}
+	for t, id := range b.Tags {
+		if _, ok := f.tags[t]; !ok {
+			f.tags[t] = id
+		}
+	}
+	return nil
+}
+
+// PushWithLease: see sio.VersionControl. The lease holds when the remote's branch is at expect.
+func (f *Fake) PushWithLease(remote, branch, expect string) error {
+	b, err := f.far(remote)
+	if err != nil {
+		return err
+	}
+	if now := b.Refs[branch]; now != expect {
+		return &sio.Moved{Remote: remote, Branch: branch, Now: now}
+	}
+	return f.Push(remote, branch)
+}
+
+func (f *Fake) Remotes() ([]sio.Remote, error) {
+	if !f.repo {
+		return nil, ErrNoRepo
+	}
+	out := make([]sio.Remote, 0, len(f.remotes))
+	for n, u := range f.remotes {
+		out = append(out, sio.Remote{Name: n, URL: u})
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
+	return out, nil
 }
 
 func (f *Fake) Merge(ref, message string, trailers sio.Trailers) (string, []string, error) {
@@ -682,15 +714,6 @@ func (f *Fake) FastForward(branch, id string) error {
 		return fmt.Errorf("not a fast-forward: %s is not an ancestor of %s", branch, id)
 	}
 	f.refs[branch] = id
-	return nil
-}
-
-// The stand-ins of C37 uses 2, 4 and 15 (7.2): chapter 8 builds them.
-// WorktreeRemove: the fake keeps no worktree folders; the branch WorktreeAdd made stays until BranchDelete.
-func (f *Fake) WorktreeRemove(name string) error {
-	if _, ok := f.refs[name]; !ok {
-		return fmt.Errorf("fatal: '%s' is not a working tree", path.Join(WorktreeDir, name))
-	}
 	return nil
 }
 
@@ -777,10 +800,4 @@ func (f *Fake) Unpushed(base, branch string) ([]string, error) {
 	}
 	sort.Slice(out, func(i, j int) bool { return f.commits[out[i]].n < f.commits[out[j]].n })
 	return out, nil
-}
-func (f *Fake) LogSince(since, trailer string) ([]sio.Commit, error) {
-	return nil, fmt.Errorf("git.log since: %w", sio.ErrNotImplemented)
-}
-func (f *Fake) TagTarget(name string) ([]string, error) {
-	return nil, fmt.Errorf("git.tag_target: %w", sio.ErrNotImplemented)
 }

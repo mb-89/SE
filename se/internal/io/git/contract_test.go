@@ -18,17 +18,20 @@ import (
 // rig is one git module on a repository with one commit ("start") on main, and the ways a test changes the world.
 // Its commits carry the author and the date of the rig.
 type rig struct {
-	g      sio.Git
+	g      sio.VersionControl
+	id     sio.Identity // the identity door, beside the module
 	author string
 	write  func(path, text string)
 	read   func(path string) string // "" when the file is not there
 	remove func(path string)
-	branch func(name string)           // a new branch at HEAD, checked out
-	remote func(name string)           // a bare remote that takes pushes
-	refuse func(name, reason string)   // a bare remote whose pre-receive hook refuses
-	norepo func(t *testing.T) sio.Git  // the module on a folder that is not a repository
-	config func(key, value string)     // git config in the repository
-	head   func(remote, branch string) // the branch the remote's HEAD names (origin/HEAD)
+	branch func(name string)        // a new branch at HEAD, checked out
+	remote func(name string) string // a bare remote that takes pushes; it gives its URL
+	// outside commits the file with the text as another git process would (not through the module)
+	outside func(path, text, message string)
+	refuse  func(name, reason string)             // a bare remote whose pre-receive hook refuses
+	norepo  func(t *testing.T) sio.VersionControl // the module on a folder that is not a repository
+	config  func(key, value string)               // git config in the repository
+	head    func(remote, branch string)           // the branch the remote's HEAD names (origin/HEAD)
 	// refs gives every ref by its full name with the commit it names, tags peeled (git for-each-ref)
 	refs func() map[string]string
 	// far gives the commit messages of a branch on the remote's side (the bare repository), newest first; false
@@ -42,9 +45,9 @@ var date = time.Date(2026, 12, 8, 19, 27, 20, 0, time.UTC)
 // The contract suite of C37, run against the fake always and against the real module when SE_REAL=1 (the real
 // suite pushes to a local bare repository, never to a service).
 func suite(t *testing.T, make func(t *testing.T) rig) {
-	t.Run("identity: the one git commits with", func(t *testing.T) { // C37 (CR-13 #846)
+	t.Run("identity: the one git commits with (the identity door)", func(t *testing.T) { // C37 (CR-13 #846)
 		r := make(t)
-		name, email, err := r.g.Identity()
+		name, email, err := r.id.Identity()
 		if err != nil || name != "SE Test" || email != "test@example.invalid" {
 			t.Fatalf("%q %q %v", name, email, err)
 		}
@@ -288,14 +291,20 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 			t.Fatalf("%q %v", b, err)
 		}
 	})
-	t.Run("worktree on a new branch", func(t *testing.T) {
+	t.Run("checkout new makes a branch at HEAD and moves to it", func(t *testing.T) {
 		r := make(t)
-		p, err := r.g.WorktreeAdd("w1")
-		if err != nil || p != ".git/se-worktrees/w1" {
-			t.Fatalf("%q %v", p, err)
+		head, _ := r.g.Log("HEAD")
+		if err := r.g.CheckoutNew("w1"); err != nil {
+			t.Fatal(err)
 		}
-		if _, err := r.g.WorktreeAdd("w1"); err == nil {
-			t.Fatal("a second worktree of the same name passed")
+		if b, err := r.g.Branch(); err != nil || b != "w1" {
+			t.Fatalf("%q %v", b, err)
+		}
+		if l, err := r.g.Log("w1"); err != nil || l[0].ID != head[0].ID {
+			t.Fatalf("%+v %v", l, err)
+		}
+		if err := r.g.CheckoutNew("w1"); err == nil {
+			t.Fatal("a second branch of the same name passed")
 		}
 	})
 	t.Run("push to a bare remote", func(t *testing.T) {
@@ -368,9 +377,65 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		if l, err := r.g.Remotes(); err != nil || len(l) != 0 {
 			t.Fatalf("%v %v", l, err)
 		}
+		url := r.remote("origin")
+		if l, err := r.g.Remotes(); err != nil || len(l) != 1 || l[0] != (sio.Remote{Name: "origin", URL: url}) {
+			t.Fatalf("%v %v, want origin at %s", l, err, url)
+		}
+	})
+	t.Run("fetch brings the remote's branch to refs/remotes (VC1.1 G3)", func(t *testing.T) {
+		r := make(t)
 		r.remote("origin")
-		if l, err := r.g.Remotes(); err != nil || len(l) != 1 || l[0] != "origin" {
-			t.Fatalf("%v %v", l, err)
+		if err := r.g.Push("origin", "main"); err != nil {
+			t.Fatal(err)
+		}
+		pushed, _ := r.g.Log("main")
+		r.branch("work")
+		r.write("w.md", "w\n")
+		if _, err := r.g.Commit("on work", nil, []string{"w.md"}); err != nil {
+			t.Fatal(err)
+		}
+		if err := r.g.Push("origin", "work"); err != nil {
+			t.Fatal(err)
+		}
+		if err := r.g.Fetch("origin"); err != nil {
+			t.Fatal(err)
+		}
+		refs := r.refs()
+		if refs["refs/remotes/origin/main"] != pushed[0].ID {
+			t.Errorf("origin/main after fetch: %v", refs)
+		}
+		work, _ := r.g.Log("work")
+		if refs["refs/remotes/origin/work"] != work[0].ID {
+			t.Errorf("origin/work after fetch: %v", refs)
+		}
+		if err := r.g.Fetch("nowhere"); err == nil {
+			t.Error("a fetch from a remote that does not exist passed")
+		}
+	})
+	t.Run("reads see a commit made outside the module at once (VC1.1 G4, SP10 freshness)", func(t *testing.T) {
+		r := make(t)
+		if _, err := r.g.Show("HEAD", "a.md"); !errors.Is(err, sio.ErrNotFound) {
+			t.Fatalf("a.md before: %v", err)
+		}
+		r.outside("a.md", "first\n", "first")
+		if b, err := r.g.Show("HEAD", "a.md"); err != nil || string(b) != "first\n" {
+			t.Fatalf("show after the outside commit: %q %v", b, err)
+		}
+		r.outside("d/b.md", "second\n", "second")
+		if b, err := r.g.Show("HEAD", "a.md"); err != nil || string(b) != "first\n" {
+			t.Fatalf("show after the second commit: %q %v", b, err)
+		}
+		if fs, err := r.g.Files("HEAD"); err != nil || strings.Join(fs, " ") != "a.md d/b.md" {
+			t.Fatalf("files after the outside commit: %v %v", fs, err)
+		}
+		if _, err := r.g.Show("HEAD", "nope.md"); !errors.Is(err, sio.ErrNotFound) {
+			t.Fatalf("a missing file after reads: %v", err)
+		}
+		if _, err := r.g.Show("no-such-ref", "a.md"); !errors.Is(err, sio.ErrNotFound) {
+			t.Fatalf("a missing ref: %v", err)
+		}
+		if _, err := r.g.Files("no-such-ref"); err == nil {
+			t.Fatal("files of a missing ref passed")
 		}
 	})
 	// diverged: main and work each have a commit after the commit "base".
@@ -486,43 +551,6 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 			t.Fatal("a repository outside the working folder was made")
 		}
 	})
-	t.Run("log since a ref, with a trailer: the later commits that carry it (C37 use 2)", func(t *testing.T) {
-		r := make(t)
-		if err := r.g.Tag("v7.1.0", "release 7.1.0"); err != nil {
-			t.Fatal(err)
-		}
-		for i, tr := range []sio.Trailers{{{Key: "SE-Step", Value: "6.1"}}, nil, {{Key: "SE-Step", Value: "6.2"}}} {
-			r.write("a.md", strings.Repeat("x", i+1)+"\n")
-			if _, err := r.g.Commit("change "+string(rune('a'+i)), tr, []string{"a.md"}); err != nil {
-				t.Fatal(err)
-			}
-		}
-		l, err := r.g.LogSince("v7.1.0", "SE-Step")
-		builtGit(t, err)
-		if err != nil || len(l) != 2 || l[0].Trailers.Get("SE-Step") != "6.2" || l[1].Trailers.Get("SE-Step") != "6.1" {
-			t.Fatalf("%+v %v", l, err)
-		}
-	})
-	t.Run("worktree and branch removed: gone (C37 use 4)", func(t *testing.T) {
-		r := make(t)
-		if _, err := r.g.WorktreeAdd("w1"); err != nil {
-			t.Fatal(err)
-		}
-		err := r.g.WorktreeRemove("w1")
-		builtGit(t, err)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := r.g.BranchDelete("w1"); err != nil {
-			t.Fatal(err)
-		}
-		if _, err := r.g.Log("w1"); err == nil {
-			t.Fatal("the branch w1 is still there")
-		}
-		if p, err := r.g.WorktreeAdd("w1"); err != nil || p != ".git/se-worktrees/w1" {
-			t.Fatalf("the worktree w1 is still there: %q %v", p, err)
-		}
-	})
 	t.Run("branches and unpushed work: a repeated change counts as pushed (the retro's cleanup, C31)", func(t *testing.T) {
 		r := make(t)
 		r.branch("w1")
@@ -565,22 +593,6 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 			t.Fatalf("%v", b)
 		}
 	})
-	t.Run("tag target: the branches that hold the tagged commit (C37 use 15)", func(t *testing.T) {
-		r := make(t)
-		r.branch("release")
-		r.write("a.md", "a\n")
-		if _, err := r.g.Commit("on release", nil, []string{"a.md"}); err != nil {
-			t.Fatal(err)
-		}
-		if err := r.g.Tag("v0.1.0", "release 0.1.0"); err != nil {
-			t.Fatal(err)
-		}
-		on, err := r.g.TagTarget("v0.1.0")
-		builtGit(t, err)
-		if err != nil || !slices.Equal(on, []string{"release"}) {
-			t.Fatalf("%v %v; want [release] (main does not hold the tagged commit)", on, err)
-		}
-	})
 	t.Run("stash puts the tracked changes aside and unstash gives them back; untracked files stay (C18 use 4)", func(t *testing.T) {
 		r := make(t)
 		r.write("a.md", "a\n")
@@ -614,6 +626,12 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		if _, err := g.Log("HEAD"); !errors.Is(err, ErrNoRepo) || err.Error() != "no git repository here" {
 			t.Fatalf("got %v", err)
 		}
+		if _, err := g.Show("HEAD", "a.md"); !errors.Is(err, ErrNoRepo) {
+			t.Fatalf("show: %v", err)
+		}
+		if _, err := g.Files("HEAD"); !errors.Is(err, ErrNoRepo) {
+			t.Fatalf("files: %v", err)
+		}
 	})
 }
 
@@ -636,6 +654,7 @@ func TestFake(t *testing.T) {
 		}
 		return rig{
 			g:      f,
+			id:     f,
 			author: FakeAuthor,
 			write:  func(p, s string) { _ = tree.Seed(p, []byte(s)) },
 			read:   func(p string) string { b, _ := tree.Read(p); return string(b) },
@@ -645,9 +664,15 @@ func TestFake(t *testing.T) {
 					t.Fatal(err)
 				}
 			},
-			remote: func(n string) { bare(n) },
+			remote: func(n string) string { bare(n); return "/remotes/" + n + ".git" },
 			refuse: func(n, reason string) { bare(n).Refuse(reason) },
-			norepo: func(*testing.T) sio.Git { return NewFake(files.NewFake(files.Rules{})) },
+			outside: func(p, s, m string) {
+				_ = tree.Seed(p, []byte(s))
+				if _, err := f.CommitAll(m, false); err != nil {
+					t.Fatal(err)
+				}
+			},
+			norepo: func(*testing.T) sio.VersionControl { return NewFake(files.NewFake(files.Rules{})) },
 			config: f.SetConfig,
 			head:   f.SetRemoteHEAD,
 			refs:   f.Refs,
@@ -703,7 +728,8 @@ func TestReal(t *testing.T) {
 			return p
 		}
 		return rig{
-			g:      Real{Dir: dir, Env: author},
+			g:      real(t, &Real{Dir: dir, Env: author}),
+			id:     RealIdentity{Env: author},
 			author: "SE Test <test@example.invalid>",
 			remove: func(p string) {
 				if err := os.Remove(filepath.Join(dir, filepath.FromSlash(p))); err != nil {
@@ -722,14 +748,23 @@ func TestReal(t *testing.T) {
 				}
 			},
 			branch: func(n string) { sh(dir, "checkout", "-q", "-b", n) },
-			remote: func(n string) { bare(n) },
+			remote: func(n string) string { return bare(n) },
+			outside: func(p, s, m string) {
+				full := filepath.Join(dir, filepath.FromSlash(p))
+				_ = os.MkdirAll(filepath.Dir(full), 0o755)
+				if err := os.WriteFile(full, []byte(s), 0o644); err != nil {
+					t.Fatal(err)
+				}
+				sh(dir, "add", p)
+				sh(dir, "commit", "-q", "-m", m)
+			},
 			refuse: func(n, reason string) {
 				hook := filepath.Join(bare(n), "hooks", "pre-receive")
 				if err := os.WriteFile(hook, []byte("#!/bin/sh\necho '"+reason+"' >&2\nexit 1\n"), 0o755); err != nil {
 					t.Fatal(err)
 				}
 			},
-			norepo: func(t *testing.T) sio.Git { return Real{Dir: t.TempDir()} },
+			norepo: func(t *testing.T) sio.VersionControl { return real(t, &Real{Dir: t.TempDir()}) },
 			config: func(k, v string) { sh(dir, "config", k, v) },
 			head: func(remote, branch string) {
 				sh(dir, "symbolic-ref", "refs/remotes/"+remote+"/HEAD", "refs/remotes/"+remote+"/"+branch)
@@ -774,20 +809,12 @@ func gitOut(t *testing.T, dir string, args ...string) string {
 	return string(out)
 }
 
-// builtGit skips a case whose operation is still the stand-in (before the build, 7.4): the runner reads the skip
-// with "not implemented" as red for the right reason, and go test ./... stays green.
-func builtGit(t *testing.T, err error) {
-	t.Helper()
-	if errors.Is(err, sio.ErrNotImplemented) {
-		t.Skipf("not implemented: %v", err)
-	}
-}
-
 // C37 (CR-13 #846): a Git with no identity answers none; SetIdentity saves name and email in Git's global settings,
 // and Identity reads them back. The fake starts with the identity of the real suite (SE Test).
 func TestFakeIdentity(t *testing.T) {
 	f := NewFake(files.NewFake(files.Rules{Owners: files.Default()}))
 	f.NoIdentity()
+	var _ sio.Identity = f
 	if n, e, err := f.Identity(); n != "" || e != "" || err != nil {
 		t.Fatalf("no identity: %q %q %v", n, e, err)
 	}
@@ -809,7 +836,7 @@ func TestRealIdentity(t *testing.T) {
 	}
 	d := t.TempDir()
 	global := filepath.Join(d, "gitconfig")
-	r := Real{Dir: d, Env: []string{"HOME=" + d, "GIT_CONFIG_GLOBAL=" + global, "GIT_CONFIG_NOSYSTEM=1"}}
+	var r sio.Identity = RealIdentity{Env: []string{"HOME=" + d, "GIT_CONFIG_GLOBAL=" + global, "GIT_CONFIG_NOSYSTEM=1"}}
 	if err := r.SetIdentity("Ada Lovelace", "ada@example.com"); err != nil {
 		t.Fatal(err)
 	}
@@ -820,4 +847,10 @@ func TestRealIdentity(t *testing.T) {
 	if !strings.Contains(string(b), "name = Ada Lovelace") || !strings.Contains(string(b), "email = ada@example.com") {
 		t.Fatalf("global settings: %s", b)
 	}
+}
+
+// real is the real module, closed at the end of the test: its kept process ends with it.
+func real(t *testing.T, r *Real) *Real {
+	t.Cleanup(func() { _ = r.Close() })
+	return r
 }

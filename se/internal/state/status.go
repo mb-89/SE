@@ -159,7 +159,7 @@ func repeatable(model []Step, id string) bool {
 // holds says whether the commit log[0] holds an owned path of the step (C42: a checkpoint counts when its owned
 // paths existed in that commit). log is the commit and its ancestors: an owned folder holds a file one of them
 // changed, when the commit has it.
-func holds(g sio.Git, log []sio.Commit, s Step) bool {
+func holds(g sio.VersionControl, log []sio.Commit, s Step) bool {
 	seen := map[string]bool{}
 	has := func(p string) bool {
 		if seen[p] {
@@ -185,7 +185,7 @@ func holds(g sio.Git, log []sio.Commit, s Step) bool {
 }
 
 // unpushed says "not pushed" when a remote exists and the branch's commit is not the one the remote has.
-func unpushed(g sio.Git, log []sio.Commit) string {
+func unpushed(g sio.VersionControl, log []sio.Commit) string {
 	branch, err := g.Branch()
 	_, remote, _ := g.DefaultBranch()
 	if err != nil || remote == "" || len(log) == 0 {

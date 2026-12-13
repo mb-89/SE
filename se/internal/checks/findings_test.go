@@ -119,18 +119,18 @@ func TestCheckReadsItsSchema(t *testing.T) {
 
 // counting counts the git calls of a check.
 type counting struct {
-	sio.Git
+	sio.VersionControl
 	calls []string
 }
 
 func (c *counting) Changed(base string) ([]string, error) {
 	c.calls = append(c.calls, "changed")
-	return c.Git.Changed(base)
+	return c.VersionControl.Changed(base)
 }
 
 func (c *counting) Show(ref, p string) ([]byte, error) {
 	c.calls = append(c.calls, "show "+p)
-	return c.Git.Show(ref, p)
+	return c.VersionControl.Show(ref, p)
 }
 
 // Finding 25 of the wave 1 review: a check reads the settings layers once, as they are on disk (C04 use 6): it
@@ -144,7 +144,7 @@ func TestSettingsReadOnce(t *testing.T) {
 	if _, err := g.CommitAll("settings\n\nSE-Setting: rule.doc-003.on=false", false); err != nil {
 		t.Fatal(err)
 	}
-	c := &counting{Git: g}
+	c := &counting{VersionControl: g}
 	x := sio.IO{Files: tree, Git: c, Harness: harness.NewFake(nil), Env: map[string]string{}}
 	if _, _, err := checkFile(x, "", "ch6/contracts.json", true); err != nil {
 		t.Fatal(err)

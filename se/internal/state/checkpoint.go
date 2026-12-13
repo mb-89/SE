@@ -80,7 +80,7 @@ func Checkpoint(x sio.IO, args []string) cli.Answer {
 
 // push pushes the work branch to its remote, when a remote exists (C26 use 1: at every gate, F5). A refused push
 // leaves the checkpoint local, with a warning; se state then says "not pushed" (C26 error 1).
-func push(g sio.Git, a cli.Answer) cli.Answer {
+func push(g sio.VersionControl, a cli.Answer) cli.Answer {
 	branch, err := g.Branch()
 	_, remote, _ := g.DefaultBranch()
 	if err != nil || remote == "" {
@@ -104,7 +104,7 @@ func trailers(id, hash string) sio.Trailers {
 // well, as se push dev refuses it. The one exception is the first commit of a new project, in a repository with no
 // commits; with no repository the commit answers.
 // The fix is the first half of the remedy.
-func onDefault(g sio.Git) (cause, fix string, ok bool) {
+func onDefault(g sio.VersionControl) (cause, fix string, ok bool) {
 	const work = "switch to a work branch (git checkout -b <name>)"
 	if _, err := g.Log("HEAD"); err != nil {
 		return "", "", false // no commit yet, or no repository
@@ -193,4 +193,4 @@ func StepCmd(x sio.IO, args []string) cli.Answer {
 }
 
 // OnDefault is onDefault for the step targets: they name the work branch before the checkpoint is refused.
-func OnDefault(g sio.Git) (cause, fix string, ok bool) { return onDefault(g) }
+func OnDefault(g sio.VersionControl) (cause, fix string, ok bool) { return onDefault(g) }

@@ -1,0 +1,211 @@
+package vc
+
+import (
+	"encoding/json"
+	"errors"
+	"testing"
+
+	sio "se/internal/io"
+	"se/internal/io/files"
+	"se/internal/io/git"
+	"se/internal/msg"
+	"se/internal/msg/kit"
+)
+
+// world is the fake git of a contract example (its `outside: git`): a repository on main with one commit.
+func world(t *testing.T) (*git.Fake, *files.Fake) {
+	t.Helper()
+	tree := files.NewFake(files.Rules{Owners: files.Default()})
+	f := git.NewFake(tree)
+	f.Init("main")
+	if err := tree.Seed("README.md", []byte("rig\n")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.CommitAll("start", false); err != nil {
+		t.Fatal(err)
+	}
+	return f, tree
+}
+
+// ask is the ask of a contract example as the hub hands it: the JSON bytes of a request.
+func ask(t *testing.T, kind string, args map[string]any, actor, session string) []byte {
+	t.Helper()
+	b, err := msg.Encode(&msg.Request{Kind: kind, Args: args, Actor: actor, Session: session})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}
+
+// V1: vc/read, example "the remotes" (outside: git: remotes: origin: https://example.org/rig.git).
+func TestReadTheRemotes(t *testing.T) {
+	f, _ := world(t)
+	f.InitBare("https://example.org/rig.git")
+	if err := f.AddRemote("origin", "https://example.org/rig.git"); err != nil {
+		t.Fatal(err)
+	}
+	got, err := Serve(f, ask(t, "vc/read", map[string]any{"op": "remotes"}, "agent", "s-41"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	item, ok := got.(*msg.Item)
+	if !ok {
+		t.Fatalf("vc/read answers an item (guarantee #Item), got %T", got)
+	}
+	if err := item.Check(); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := json.Marshal(item.Fields)
+	if string(b) != `{"remotes":{"origin":"https://example.org/rig.git"}}` {
+		t.Fatalf("fields %s", b)
+	}
+	kit.Sends(t, item, "item/the-remotes.yaml")
+}
+
+// V2 and V5: each name refuses a newer major version (MSG1 G2), with Q5.
+func TestNewerIsRefused(t *testing.T) {
+	f, _ := world(t)
+	for _, a := range [][]byte{
+		ask(t, "vc/read", map[string]any{"op": "remotes"}, "agent", "s-41"),
+		ask(t, "vc/write", map[string]any{"op": "merge", "branch": "wp-12", "into": "main"}, "agent", "w-12"),
+	} {
+		var m map[string]any
+		_ = json.Unmarshal(a, &m)
+		m["v"] = float64(msg.Version("request") + 1)
+		newer, _ := json.Marshal(m)
+		before := f.Refs()
+		_, err := Serve(f, newer)
+		kit.Refused(t, err)
+		if after := f.Refs(); len(after) != len(before) || after["refs/heads/main"] != before["refs/heads/main"] {
+			t.Fatalf("a refused ask wrote: %v -> %v", before, after)
+		}
+	}
+}
+
+// V3: vc/write, example "merge WP-12 onto main" (outside: git: branches: main, wp-12).
+func TestWriteMergeWP12OntoMain(t *testing.T) {
+	f, tree := world(t)
+	if err := f.CheckoutNew("wp-12"); err != nil {
+		t.Fatal(err)
+	}
+	_ = tree.Seed("wp12.md", []byte("work\n"))
+	wp, err := f.Commit("WP-12", nil, []string{"wp12.md"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := Serve(f, ask(t, "vc/write", map[string]any{"op": "merge", "branch": "wp-12", "into": "main"}, "agent", "w-12"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, ok := got.(*msg.Answer)
+	if !ok {
+		t.Fatalf("vc/write answers an answer (guarantee #Answer), got %T", got)
+	}
+	kit.Sends(t, a, "answer/merge-wp-12-onto-main.yaml")
+	if b, _ := f.Branch(); b != "main" {
+		t.Fatalf("on %q after the merge, want main", b)
+	}
+	l, _ := f.Log("main")
+	if len(l) == 0 || l[0].ID != a.Text {
+		t.Fatalf("the answer %q is not main's head %+v", a.Text, l)
+	}
+	if !holds(l, wp) {
+		t.Fatalf("main does not hold wp-12 (%s): %+v", wp, l)
+	}
+}
+
+func holds(l []sio.Commit, id string) bool {
+	for _, c := range l {
+		if c.ID == id {
+			return true
+		}
+	}
+	return false
+}
+
+// V4: vc/write, error case "the remote moved" (outside: git: remote_main is another commit than expect).
+func TestWriteRefusesTheRemoteMoved(t *testing.T) {
+	f, tree := world(t)
+	bare := f.InitBare("/remotes/origin.git")
+	if err := f.AddRemote("origin", "/remotes/origin.git"); err != nil {
+		t.Fatal(err)
+	}
+	seen, _ := f.Log("main")
+	expect := seen[0].ID
+	_ = tree.Seed("other.md", []byte("another worker\n"))
+	now, err := f.CommitAll("another worker's push", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bare.Refs["main"] = now // another worker pushed first
+	_ = tree.Seed("mine.md", []byte("mine\n"))
+	if _, err := f.CommitAll("mine", false); err != nil {
+		t.Fatal(err)
+	}
+	_, err = Serve(f, ask(t, "vc/write", map[string]any{"op": "push", "branch": "main", "expect": expect}, "agent", "w-12"))
+	r := kit.Refused(t, err)
+	if r == nil {
+		return
+	}
+	want := msg.Refusal{Cause: "the remote moved", Expectation: "main is at " + expect + " on origin", Remedy: "fetch, merge, retest",
+		Detail: map[string]any{"remote": "origin", "branch": "main", "now": now}}
+	gb, _ := json.Marshal(r)
+	wb, _ := json.Marshal(want)
+	if string(gb) != string(wb) {
+		t.Fatalf("refusal\n got %s\nwant %s", gb, wb)
+	}
+	if bare.Refs["main"] != now {
+		t.Fatalf("the remote changed: %s, want %s", bare.Refs["main"], now)
+	}
+	var moved *sio.Moved
+	if !errors.As(f.PushWithLease("origin", "main", expect), &moved) || moved.Now != now {
+		t.Fatalf("the port gives no Moved: %+v", moved)
+	}
+}
+
+// V6: an ask outside assume is refused with Q5, and nothing is written.
+func TestOutsideAssumeIsRefused(t *testing.T) {
+	f, _ := world(t)
+	for _, c := range []struct {
+		kind string
+		args map[string]any
+	}{
+		{"vc/read", map[string]any{"op": "blame"}},
+		{"vc/read", map[string]any{"op": "log", "depth": 3}},
+		{"vc/write", map[string]any{"op": "push", "branch": "main"}},
+		{"vc/write", map[string]any{"op": "rebase"}},
+		{"vc/other", map[string]any{"op": "log"}},
+	} {
+		before := f.Refs()
+		_, err := Serve(f, ask(t, c.kind, c.args, "agent", "s-41"))
+		if r := kit.Refused(t, err); r == nil {
+			t.Errorf("%s %v passed", c.kind, c.args)
+		}
+		if after := f.Refs(); after["refs/heads/main"] != before["refs/heads/main"] {
+			t.Errorf("%s %v wrote", c.kind, c.args)
+		}
+	}
+}
+
+// The other read ops answer items with the port's answers.
+func TestReadOps(t *testing.T) {
+	f, _ := world(t)
+	for op, key := range map[string]string{"log": "log", "files": "files", "changed": "changed"} {
+		got, err := Serve(f, ask(t, "vc/read", map[string]any{"op": op, "ref": "HEAD"}, "agent", "s-41"))
+		if err != nil {
+			t.Fatalf("%s: %v", op, err)
+		}
+		item := got.(*msg.Item)
+		if _, ok := item.Fields[key]; !ok || item.Check() != nil {
+			t.Fatalf("%s: %+v", op, item)
+		}
+	}
+	got, err := Serve(f, ask(t, "vc/read", map[string]any{"op": "show", "ref": "HEAD", "path": "README.md"}, "agent", "s-41"))
+	if err != nil || got.(*msg.Item).Body != "rig\n" {
+		t.Fatalf("show: %+v %v", got, err)
+	}
+	_, err = Serve(f, ask(t, "vc/read", map[string]any{"op": "show", "ref": "HEAD", "path": "nope.md"}, "agent", "s-41"))
+	if r := kit.Refused(t, err); r == nil {
+		t.Fatal("show of a missing file passed")
+	}
+}

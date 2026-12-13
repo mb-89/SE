@@ -19,7 +19,7 @@ const identityText = "Author identity unknown\n\n*** Please tell me who you are.
 	"to set your account's default identity.\nOmit --global to set the identity only in this repository.\n\n" +
 	"fatal: unable to auto-detect email address (root@host.(none))"
 
-func (g identityUnknown) New(dir string) (sio.Git, error) {
+func (g identityUnknown) New(dir string) (sio.VersionControl, error) {
 	n, err := g.Fake.New(dir)
 	if err != nil {
 		return nil, err

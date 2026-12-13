@@ -83,17 +83,31 @@ type Commit struct {
 	Files    []string
 }
 
-// Git (C37). The machine-local paths of C41 count as ignored, with or without a .gitignore: no answer names them
-// and no commit takes them.
-type Git interface {
+// VersionControl is the one version control port (C37, VC1, DEC28): no other code runs git. The machine-local
+// paths of C41 count as ignored, with or without a .gitignore: no answer names them and no commit takes them. Its
+// calls fall in five groups: record, read, branch, combine and exchange (VC1 D1).
+type VersionControl interface {
+	// Record.
+
 	// Commit commits the changes of the named paths only (a path may be a folder), untracked files included; a
 	// local path is never committed. With no change in them it fails with "nothing to commit".
 	Commit(message string, trailers Trailers, paths []string) (string, error)
 	// CommitEmpty makes a commit with no change: the message and the trailers only. What is staged stays staged.
 	CommitEmpty(message string, trailers Trailers) (string, error)
+	// Stash puts the tracked changes of the working tree aside, staged or not; untracked files and the local paths
+	// stay. It answers false, and puts nothing aside, when there is none. Unstash gives back what the last Stash put
+	// aside (C18 use 4: a push to dev checks the committed state). Both stay until VC2 removes their one caller.
+	Stash() (bool, error)
+	Unstash() error
+	// New makes the folder dir of the working folder a new repository with no commit, on the branch that
+	// init.defaultBranch names, else main, and gives its port.
+	New(dir string) (VersionControl, error)
+
+	// Read.
+
 	// Log gives the commits of ref and its ancestors, newest first.
 	Log(ref string) ([]Commit, error)
-	// Show gives the bytes of a file as committed at ref, or ErrNotFound.
+	// Show gives the bytes of a file as committed at ref, or ErrNotFound (also for a ref that does not exist).
 	Show(ref, path string) ([]byte, error)
 	// Files gives the paths of the files committed at ref (the release tree), sorted.
 	Files(ref string) ([]string, error)
@@ -101,50 +115,68 @@ type Git interface {
 	Changed(base string) ([]string, error)
 	// Untracked gives the files of the working tree that Git does not track.
 	Untracked() ([]string, error)
+	// Unpushed gives the ids of the commits of branch that base does not hold, oldest first: a commit base holds,
+	// or whose change a commit of base repeats (a cherry-pick, a rebase), is not counted (git cherry).
+	Unpushed(base, branch string) ([]string, error)
+
+	// Branch.
+
 	Branch() (string, error)
+	// Branches gives the local branches, sorted.
+	Branches() ([]string, error)
 	// DefaultBranch gives the default branch and its remote: the branch of origin/HEAD when set, else the branch
 	// init.defaultBranch names, else main or master, whichever exists (a named branch must exist). The remote
 	// is the branch's upstream remote, else the only remote, else "".
 	DefaultBranch() (branch, remote string, err error)
-	// Stash puts the tracked changes of the working tree aside, staged or not; untracked files and the local paths
-	// stay. It answers false, and puts nothing aside, when there is none. Unstash gives back what the last Stash put
-	// aside (C18 use 4: a push to dev checks the committed state).
-	Stash() (bool, error)
-	Unstash() error
-	WorktreeAdd(name string) (string, error)
-	// WorktreeRemove removes the worktree of that name; BranchDelete removes the branch (the retro's cleanup, C31).
-	WorktreeRemove(name string) error
-	BranchDelete(name string) error
-	// Branches gives the local branches, sorted.
-	Branches() ([]string, error)
-	// Unpushed gives the ids of the commits of branch that base does not hold, oldest first: a commit base holds,
-	// or whose change a commit of base repeats (a cherry-pick, a rebase), is not counted (git cherry).
-	Unpushed(base, branch string) ([]string, error)
-	// LogSince gives the commits after since (a ref) up to HEAD that carry the trailer key, newest first (C37 use 2).
-	LogSince(since, trailer string) ([]Commit, error)
-	// TagTarget gives the branches that hold the commit of the tag (C37 use 15).
-	TagTarget(name string) ([]string, error)
-	Remotes() ([]string, error)
-	Push(remote, ref string) error
 	// Checkout moves to a branch, or to a commit id with no branch (detached HEAD). Untracked files stay.
 	Checkout(ref string) error
+	// CheckoutNew makes a branch at HEAD and moves to it.
+	CheckoutNew(branch string) error
+	// BranchDelete removes the branch (the retro's cleanup, C31).
+	BranchDelete(name string) error
+
+	// Combine.
+
 	// Merge merges ref into HEAD with a merge commit (never a fast-forward) and answers its id. On a conflict
 	// nothing changes, and it answers the conflicting paths.
 	Merge(ref, message string, trailers Trailers) (id string, conflicts []string, err error)
 	// FastForward moves a branch that is not checked out to id, when id descends from it; a missing branch starts at id.
 	FastForward(branch, id string) error
+
+	// Exchange.
+
+	// Remotes gives the remotes with their URLs, sorted by name.
+	Remotes() ([]Remote, error)
+	// Fetch brings the branches and tags of the remote into refs/remotes/<remote>/.
+	Fetch(remote string) error
+	// Push pushes ref; a refused push answers the remote's reason, unchanged (C26).
+	Push(remote, ref string) error
+	// PushWithLease pushes branch only when the remote's branch is at expect, the id the caller last saw there.
+	// When it is not, it answers *Moved with the remote's id now, and the remote is unchanged (VC1 D3, VC1.2).
+	PushWithLease(remote, branch, expect string) error
 	// Tags gives the tags of the repository, each with the commit it names.
 	Tags() ([]Tag, error)
 	// Tag makes an annotated tag with the message on HEAD's commit. A tag of that name already there: an error.
 	Tag(name, message string) error
+}
+
+// Remote is a remote of the repository and its URL (DEC-U11: Installation finds components on them).
+type Remote struct{ Name, URL string }
+
+// Moved is the error of a push with a lease whose branch moved on the remote (VC1 D3): Now is its id there.
+type Moved struct{ Remote, Branch, Now string }
+
+func (m *Moved) Error() string {
+	return "the remote moved: " + m.Remote + "/" + m.Branch + " is at " + m.Now
+}
+
+// Identity is the identity Git commits with (CR-13 #846). Only Installation uses it (VC1 D4).
+type Identity interface {
 	// Identity gives the name and email Git commits with (its settings, or its variables); "" for both when Git has
-	// none and a commit would fail (CR-13 #846).
+	// none and a commit would fail.
 	Identity() (name, email string, err error)
 	// SetIdentity saves name and email in Git's global settings (git config --global user.name, user.email).
 	SetIdentity(name, email string) error
-	// New makes the folder dir of the working folder a new repository with no commit, on the branch that
-	// init.defaultBranch names, else main, and gives its module.
-	New(dir string) (Git, error)
 }
 
 // Tag is a tag and the commit it names (C37).
@@ -300,7 +332,8 @@ type Releases interface {
 // IO is what `se` main hands each element: the real modules in use, the fakes in a test.
 type IO struct {
 	Files    Files
-	Git      Git
+	Git      VersionControl
+	Identity Identity // the identity Git commits with; nil where the caller hands none
 	Programs Programs
 	Harness  Harness
 	Clock    Clock

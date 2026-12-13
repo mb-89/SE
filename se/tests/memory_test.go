@@ -72,7 +72,7 @@ func (m *memory) io(c *Case, vars map[string]string) sio.IO {
 	for k, v := range vars {
 		env[k] = v
 	}
-	return sio.IO{Files: m.files, Git: m.git, Programs: m.progs, Harness: m.harness, Clock: m.clock, OS: m.os,
+	return sio.IO{Files: m.files, Git: m.git, Identity: m.git, Programs: m.progs, Harness: m.harness, Clock: m.clock, OS: m.os,
 		Releases: m.releases, Home: memHome, Install: memInstall, Env: env}
 }
 
@@ -394,10 +394,10 @@ func (m *memory) state() *state {
 	} else if _, ok := st.refs["HEAD"]; ok {
 		st.head = "HEAD"
 	}
-	names, _ := m.git.Remotes()
-	for _, n := range names {
-		url, _ := m.git.RemoteURL(n)
-		if bare := m.git.Bare(url); bare != nil {
+	remotes, _ := m.git.Remotes()
+	for _, rm := range remotes {
+		n := rm.Name
+		if bare := m.git.Bare(rm.URL); bare != nil {
 			for branch, id := range bare.Refs {
 				if r, ok := read(id); ok {
 					st.remote[n+"/"+branch] = r

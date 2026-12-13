@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"se/internal/io/git"
 	"se/internal/state"
 )
 
@@ -37,7 +38,9 @@ func TestSubfolder(t *testing.T) {
 		t.Fatal(err)
 	}
 	for dir, want := range map[string]string{top: "SE", sub: "SE", other: "foreign", marked: "foreign"} {
-		x := modules(other, nil).At(dir)
+		var opened []*git.Real
+		x := modules(other, nil, &opened).At(dir)
+		defer closeAll(opened)
 		if m := state.Mode(x); m != want {
 			t.Errorf("%s: %s", dir, m)
 		}
@@ -117,4 +120,10 @@ func fixed(d *ast.GenDecl, v *ast.ValueSpec, i int) bool {
 		}
 	}
 	return false
+}
+
+func closeAll(gs []*git.Real) {
+	for _, g := range gs {
+		_ = g.Close()
+	}
 }
