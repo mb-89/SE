@@ -1,0 +1,17 @@
+# The manifest of the element Help (manifest/1, MF1.2). The format is in se/internal/registry/manifest.go.
+template: manifest/1
+element: help
+commands:
+  - name: help
+    purpose: answer a question about SE from the help entries
+    help: Searches the help entries of every element - commands, settings, guards, terms and topics. One match prints its text and link; several print a list, one line each. Help names the command that does what you ask, and runs nothing.
+    places:
+      shell: searches the entries and prints the match or the list; starts no agent
+      session: the agent shows the matching entry, or answers from the project and says that no entry exists
+      tool: gives the agent the entries that match the question
+    request: help/ask
+    inputs:
+      - name: question
+        type: text
+        help: the question or the words to search for; without it, the general help
+        positional: true

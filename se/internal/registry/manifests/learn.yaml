@@ -1,0 +1,34 @@
+# The manifest of the element Learn (manifest/1, MF1.2). The format is in se/internal/registry/manifest.go.
+template: manifest/1
+element: learn
+commands:
+  - name: note
+    purpose: record a note with its source, and go on
+    help: Records your words as a note, with where it came from. Nothing else happens, and the work goes on. The status bar's N count shows the open notes; the next retro reads them.
+    places:
+      shell: records the note from the shell
+      session: records the note from this chat and says "noted"
+      tool: records a note for the agent
+    request: notes/add
+    inputs:
+      - name: text
+        type: text
+        help: the note, in your words
+        positional: true
+        required: true
+  - name: retro
+    purpose: run the retro, and the overhaul first when one is due
+    help: Writes the retro report - where the time went, what repeated, which guards were overridden, the notes and field reports since the last retro, and proposals with their evidence. When an overhaul is due, it runs first.
+    places:
+      session: runs the retro and gives the link to the report
+      tool: runs the retro for the agent
+    request: retro/run
+help:
+  - topic: note
+    kind: term
+    text: A note is a short remark in your words that SE keeps with its source and does not act on. The retro reads the open notes.
+    see: [note, retro]
+  - topic: retro
+    kind: term
+    text: The retro looks back over the work since the last retro and proposes changes to guidance, tools and guardrails, each with its evidence. You accept or reject each proposal.
+    see: [retro]

@@ -3,6 +3,284 @@
 - body: ""
   fields:
     commands:
+      - help: The agent compares the last run with the changes since, and recommends to run or to skip, with its reasons. After your yes it runs se benchmark run --no-ask.
+        name: benchmark
+        places:
+          session: the agent recommends a run or not; a yes runs it
+        purpose: ask the agent whether to run the benchmark
+        request: benchmark/run
+      - help: Warns that a run is expensive and asks y/N; runs only after a yes. Each result goes into the history.
+        inputs:
+          - help: run at once, without the question
+            name: no-ask
+            type: bool
+        name: benchmark run
+        places:
+          shell: asks y/N, then runs the benchmark in its own sessions
+          tool: runs the benchmark for the agent
+        purpose: run the benchmark on the person's yes
+        request: benchmark/run
+      - help: One row per run, newest first - SE version, released or not, model, exact cost. It takes the filter language.
+        inputs:
+          - help: a filter in the filter language, for example status - released
+            name: filter
+            positional: true
+            type: text
+          - help: show only the newest runs, this many
+            name: head
+            type: int
+        name: benchmark history
+        places:
+          shell: prints one row per run
+          tool: gives the agent the runs
+        purpose: list and compare the benchmark runs
+        request: benchmark/history
+    element: benchmark
+    guards: []
+    help:
+      - kind: command
+        text: The agent compares the last run with the changes since, and recommends to run or to skip, with its reasons. After your yes it runs se benchmark run --no-ask.
+        topic: benchmark
+      - kind: command
+        text: Warns that a run is expensive and asks y/N; runs only after a yes. Each result goes into the history.
+        topic: benchmark run
+      - kind: command
+        text: One row per run, newest first - SE version, released or not, model, exact cost. It takes the filter language.
+        topic: benchmark history
+      - kind: term
+        see:
+          - benchmark run
+          - benchmark history
+        text: The benchmark runs a fixed set of tasks with SE and records the cost and the result of each run, so that a release of SE can be compared with the one before.
+        topic: benchmark
+    parameters: []
+  hash: 5ab55e097a3d
+  path: se/internal/registry/manifests/benchmark.yaml
+  template: manifest/1
+  type: item
+  v: 1
+- body: ""
+  fields:
+    commands:
+      - help: Merges into the release branch and runs the release suite and every monitor at full strictness, in the background. It lists what passes and what fails. Once all pass, it asks for your yes.
+        name: release
+        places:
+          session: runs the release and lists what passes and what fails
+          shell: runs the release; exit 1 while anything fails, then asks y/N
+          tool: starts the release for the agent
+        purpose: start a release - run every check at full strictness, then ask to release
+        request: release/start
+    element: checks
+    guards:
+      - default: "on"
+        expectation: each requirement has an example before a push
+        help: Work reaches the default branch only while each requirement has an example, so that each requirement can be tested.
+        name: no-example
+        refuses:
+          - push
+        remedy: add the example, or switch the guard off with se cfg set guard.no-example off --project --why
+    help:
+      - kind: command
+        text: Merges into the release branch and runs the release suite and every monitor at full strictness, in the background. It lists what passes and what fails. Once all pass, it asks for your yes.
+        topic: release
+      - kind: parameter
+        text: the level of the finding that a requirement has no example (an input and the output you expect)
+        topic: finding.no-example
+      - kind: guard
+        text: Work reaches the default branch only while each requirement has an example, so that each requirement can be tested.
+        topic: guard.no-example
+      - kind: term
+        see:
+          - cfg get
+        text: A finding is what a check or a monitor reports - its rule, its severity (information, warning, error or critical), its cause, the expectation and the remedy.
+        topic: finding
+      - kind: term
+        see:
+          - release
+        text: A guardrail is a check that SE runs on your work. While you work it warns; a release runs every guardrail at full strictness.
+        topic: guardrail
+    parameters:
+      - default: error
+        help: the level of the finding that a requirement has no example (an input and the output you expect)
+        key: finding.no-example
+        type: text
+        values:
+          - "off"
+          - info
+          - warn
+          - error
+          - critical
+  hash: be31f0033a3b
+  path: se/internal/registry/manifests/checks.yaml
+  template: manifest/1
+  type: item
+  v: 1
+- body: ""
+  fields:
+    commands:
+      - help: Searches the help entries of every element - commands, settings, guards, terms and topics. One match prints its text and link; several print a list, one line each. Help names the command that does what you ask, and runs nothing.
+        inputs:
+          - help: the question or the words to search for; without it, the general help
+            name: question
+            positional: true
+            type: text
+        name: help
+        places:
+          session: the agent shows the matching entry, or answers from the project and says that no entry exists
+          shell: searches the entries and prints the match or the list; starts no agent
+          tool: gives the agent the entries that match the question
+        purpose: answer a question about SE from the help entries
+        request: help/ask
+    element: help
+    guards: []
+    help:
+      - kind: command
+        text: Searches the help entries of every element - commands, settings, guards, terms and topics. One match prints its text and link; several print a list, one line each. Help names the command that does what you ask, and runs nothing.
+        topic: help
+    parameters: []
+  hash: 79fdd401f504
+  path: se/internal/registry/manifests/help.yaml
+  template: manifest/1
+  type: item
+  v: 1
+- body: ""
+  fields:
+    commands:
+      - help: Records your words as a note, with where it came from. Nothing else happens, and the work goes on. The status bar's N count shows the open notes; the next retro reads them.
+        inputs:
+          - help: the note, in your words
+            name: text
+            positional: true
+            required: true
+            type: text
+        name: note
+        places:
+          session: records the note from this chat and says "noted"
+          shell: records the note from the shell
+          tool: records a note for the agent
+        purpose: record a note with its source, and go on
+        request: notes/add
+      - help: Writes the retro report - where the time went, what repeated, which guards were overridden, the notes and field reports since the last retro, and proposals with their evidence. When an overhaul is due, it runs first.
+        name: retro
+        places:
+          session: runs the retro and gives the link to the report
+          tool: runs the retro for the agent
+        purpose: run the retro, and the overhaul first when one is due
+        request: retro/run
+    element: learn
+    guards: []
+    help:
+      - kind: command
+        text: Records your words as a note, with where it came from. Nothing else happens, and the work goes on. The status bar's N count shows the open notes; the next retro reads them.
+        topic: note
+      - kind: command
+        text: Writes the retro report - where the time went, what repeated, which guards were overridden, the notes and field reports since the last retro, and proposals with their evidence. When an overhaul is due, it runs first.
+        topic: retro
+      - kind: term
+        see:
+          - note
+          - retro
+        text: A note is a short remark in your words that SE keeps with its source and does not act on. The retro reads the open notes.
+        topic: note
+      - kind: term
+        see:
+          - retro
+        text: The retro looks back over the work since the last retro and proposes changes to guidance, tools and guardrails, each with its evidence. You accept or reject each proposal.
+        topic: retro
+    parameters: []
+  hash: 89e50864b3fd
+  path: se/internal/registry/manifests/learn.yaml
+  template: manifest/1
+  type: item
+  v: 1
+- body: ""
+  fields:
+    commands:
+      - help: Gives the link of the cockpit and starts its server if needed. The cockpit shows the queue, the trace, the plan, the progress map and the settings view.
+        name: cockpit
+        places:
+          session: gives the link of the cockpit in the chat
+          shell: prints the link of the cockpit
+          tool: gives the agent the link of the cockpit
+        purpose: open the cockpit
+        request: pages/open
+    element: pages
+    guards: []
+    help:
+      - kind: command
+        text: Gives the link of the cockpit and starts its server if needed. The cockpit shows the queue, the trace, the plan, the progress map and the settings view.
+        topic: cockpit
+      - kind: term
+        see:
+          - cockpit
+        text: The cockpit is the set of pages where you read and decide - the queue, the trace, the plan, the progress map, the reviews and the settings view.
+        topic: cockpit
+    parameters: []
+  hash: 7e18de04f6f8
+  path: se/internal/registry/manifests/pages.yaml
+  template: manifest/1
+  type: item
+  v: 1
+- body: ""
+  fields:
+    commands:
+      - help: Makes a Git repository with se.yaml and the first items of the process.
+        inputs:
+          - help: the project's name, in lower case with -
+            name: name
+            positional: true
+            required: true
+            type: text
+        name: new
+        places:
+          shell: makes the project in a new folder
+          tool: makes the project for the agent when you ask for a new one in plain words
+        purpose: make a new SE project
+        request: project/new
+    element: process
+    guards:
+      - default: "on"
+        expectation: a push adds to the branch and keeps the work of others
+        help: A force push is refused so that no worker loses another's work.
+        name: git.force-push
+        refuses:
+          - git push --force
+          - git push -f
+        remedy: pull, merge, and push without --force
+    help:
+      - kind: command
+        text: Makes a Git repository with se.yaml and the first items of the process.
+        topic: new
+      - kind: guard
+        text: A force push is refused so that no worker loses another's work.
+        topic: guard.git.force-push
+      - kind: term
+        see:
+          - next
+        text: A step is one part of the process, with its guidance, its tools, its parameters and its outputs. se next proposes the step to work on.
+        topic: step
+      - kind: topic
+        see:
+          - next
+        text: SE proposes a step with its reason. On your yes, it follows the step's guidance and produces its outputs, kept lean. While you work it warns where an output breaks a guardrail. At the end of the step's gate, you review and bless.
+        topic: how a step works
+      - kind: term
+        see:
+          - cockpit
+        text: At a gate, you review the outputs of the steps before it and bless them, or send them back with a note.
+        topic: gate review
+      - kind: term
+        text: DSM, the design structure matrix, shows the elements of a design and which element depends on which.
+        topic: DSM
+    parameters: []
+  hash: 9e8db9a51e7c
+  path: se/internal/registry/manifests/process.yaml
+  template: manifest/1
+  type: item
+  v: 1
+- body: ""
+  fields:
+    commands:
       - help: Shows each setting that matches the query, with its value, its source (chat, project or SE) and who set it. Give * for every setting.
         inputs:
           - help: a key, or a pattern with *; * gives every setting
@@ -56,14 +334,127 @@
       - kind: command
         text: Changes a setting for this chat, or for the project with --project. A project setting and a guard are reserved acts of a person and need --why. A query that matches more than one key needs --batch.
         topic: cfg set
+      - kind: parameter
+        text: whether the installed component release-notes loads; off keeps it installed but unused. Each installed component has such a key.
+        topic: component.release-notes
       - kind: term
         see:
           - cfg get
         text: The source of a setting tells where its value comes from. It is the chat, the project (se.yaml) or the default of SE. The chat wins over the project, and the project wins over the default.
         topic: source
-    parameters: []
-  hash: 8bd1a0437f0f
+      - kind: term
+        see:
+          - cfg set
+        text: A component adds commands, steps or checks to SE. se/RUNME setup installs or removes it, never a session. An installed component is on; cfg set component.<name> off switches it off.
+        topic: component
+    parameters:
+      - default: "on"
+        help: whether the installed component release-notes loads; off keeps it installed but unused. Each installed component has such a key.
+        key: component.release-notes
+        type: text
+        values:
+          - "on"
+          - "off"
+  hash: c132eda41afc
   path: se/internal/registry/manifests/settings.yaml
+  template: manifest/1
+  type: item
+  v: 1
+- body: ""
+  fields:
+    commands:
+      - help: Goes one step back through jj's operation log beside Git. Nothing is pushed, and the undo is logged.
+        name: tool undo
+        needs:
+          - jj
+        places:
+          shell: undoes the last operation in this working tree
+        purpose: undo the last operation, locally
+      - help: Offers one recording device that carries your microphone and the call's playback. It runs on Windows only, needs no admin rights and installs no driver. It only routes audio; it stores and sends nothing. Tell the others on the call that the agent follows it.
+        name: tool call-listener start
+        places:
+          shell: sets up the recording device for the call
+        purpose: let the agent follow a video call
+      - help: Sets every audio default and level back to what it was before the call.
+        name: tool call-listener stop
+        places:
+          shell: restores the audio settings
+        purpose: stop following the call
+    element: shell
+    guards: []
+    help:
+      - kind: command
+        text: Goes one step back through jj's operation log beside Git. Nothing is pushed, and the undo is logged.
+        topic: tool undo
+      - kind: command
+        text: Offers one recording device that carries your microphone and the call's playback. It runs on Windows only, needs no admin rights and installs no driver. It only routes audio; it stores and sends nothing. Tell the others on the call that the agent follows it.
+        topic: tool call-listener start
+      - kind: command
+        text: Sets every audio default and level back to what it was before the call.
+        topic: tool call-listener stop
+      - kind: term
+        see:
+          - tool undo
+          - tool call-listener start
+        text: A side tool runs from any folder, with or without an SE session, outside the hub. se tool runs it.
+        topic: side tool
+    parameters: []
+  hash: 924231a8164d
+  path: se/internal/registry/manifests/shell.yaml
+  template: manifest/1
+  type: item
+  v: 1
+- body: ""
+  fields:
+    commands:
+      - help: Proposes one step with its reason. It changes no file, commit or setting. Answer in plain words to start it, or say what to do instead.
+        name: next
+        places:
+          session: proposes the step; a yes starts it
+          shell: prints the proposed step and its reason
+          tool: gives the agent the next step for its role
+        purpose: propose the next step toward the goal, with its reason
+        request: next/get
+      - help: The agent's one way to push. It merges onto main, asks the checks for a verdict on the merged tree, and pushes. A raw git push by the agent is refused and names this tool.
+        name: push
+        places:
+          tool: merges, asks the checks and pushes the agent's work
+        purpose: push the agent's work onto the default branch, once the checks pass
+        replaces:
+          - git push by the agent
+        request: push/package
+      - help: Prints the status summary that the status bar shows - the items that wait for you, the open notes, the specification issues, the open findings by severity, and what is in work.
+        name: status
+        places:
+          shell: prints the status summary as one line
+        purpose: print the status summary
+    element: work
+    guards: []
+    help:
+      - kind: command
+        text: Proposes one step with its reason. It changes no file, commit or setting. Answer in plain words to start it, or say what to do instead.
+        topic: next
+      - kind: command
+        text: The agent's one way to push. It merges onto main, asks the checks for a verdict on the merged tree, and pushes. A raw git push by the agent is refused and names this tool.
+        topic: push
+      - kind: command
+        text: Prints the status summary that the status bar shows - the items that wait for you, the open notes, the specification issues, the open findings by severity, and what is in work.
+        topic: status
+      - kind: parameter
+        text: the date the plan must meet, as YYYY-MM-DD; empty means no deadline
+        topic: plan.deadline
+      - kind: term
+        see:
+          - status
+        text: The status bar under the prompt shows that SE runs - its version, the items that wait for you (Q), the open notes (N), the specification issues (S), the open findings (I W E C) and what is in work.
+        topic: status bar
+    parameters:
+      - default: ""
+        help: the date the plan must meet, as YYYY-MM-DD; empty means no deadline
+        key: plan.deadline
+        type: text
+  hash: 1dfdf64045c6
+  path: se/internal/registry/manifests/work.yaml
   template: manifest/1
   type: item
   v: 1

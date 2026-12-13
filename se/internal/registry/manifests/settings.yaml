@@ -46,8 +46,18 @@ commands:
         type: text
         help: the reason; a project setting and a guard need it
     replaces: [edit se.yaml by hand]
+parameters:
+  - key: component.release-notes
+    type: text
+    default: "on"
+    values: ["on", "off"]
+    help: whether the installed component release-notes loads; off keeps it installed but unused. Each installed component has such a key.
 help:
   - topic: source
     kind: term
     text: The source of a setting tells where its value comes from. It is the chat, the project (se.yaml) or the default of SE. The chat wins over the project, and the project wins over the default.
     see: [cfg get]
+  - topic: component
+    kind: term
+    text: A component adds commands, steps or checks to SE. se/RUNME setup installs or removes it, never a session. An installed component is on; cfg set component.<name> off switches it off.
+    see: [cfg set]
