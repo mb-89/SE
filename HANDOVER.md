@@ -8,8 +8,8 @@ Start from this file alone. Each chapter gets a fresh integrator session, so tha
 1. Read this file.
 2. Read the current work in Markdown: [board-export/](board-export/). It is a copy of the three boards, taken at this
    handover. The boards stay the source; export them again when they change (see "The boards").
-   - [work.md](board-export/work.md): chapters 1 to 8 and the RAID register. Chapters 6 to 8 still hold iteration 1's
-     content and its gate marks ("Gate 6: passed" is iteration 1's verdict).
+   - [work.md](board-export/work.md): chapters 1 to 7 and the RAID register. Chapter 6 is CR-19's (6.1 to 6.9);
+     chapter 7 is the implementation on two fronts, a draft walked when it starts. Gates 6 and 7 are not yet reviewed.
    - [stories/](stories/): the learning path (`README.md`) and one file per story. The source since CR-19.
    - [use-cases/](use-cases/): one file per use case, UC1 to UC19. The source since CR-19.
    - [method.md](board-export/method.md): the Methods page (templates, rules, gate method, timing budgets).
@@ -140,7 +140,7 @@ The board holds every decision; this is the map.
 ## The boards
 
 One whiteboard artifact holds the work, beside the Markdown in the repository:
-- Main board `20692f79-3c29-47cc-ba39-941e40f6b13d`: chapters 1 to 8, the context diagram, the RAID register, the
+- Main board `20692f79-3c29-47cc-ba39-941e40f6b13d`: chapters 1 to 7, the context diagram, the RAID register, the
   Methods page. Next free id: see its note e385.
 - Learning path `3579083e-4ea0-473c-a883-37d3e08aa2da` and use cases `ad830b92-336a-4175-9d03-92604f5d12a4`: frozen.
   Their content moved to `stories/` and `use-cases/` in Markdown (CR-19); edit the files, not these boards.

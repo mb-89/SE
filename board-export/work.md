@@ -474,125 +474,101 @@ Gate 3: passed
 Numbers marked * are guesses (I2 in the RAID register). Times hold on the reference machine, the cloud box, where the reference task takes about 2 s*; on another machine they scale with the reference task. See "Timing budgets" on the Methods page.
 
 
-# Chapter 8 · Implementation: the steps to the eighth gate
+# Chapter 7 · Implementation: the steps to the seventh gate
 
-Steps after the implementation and integration processes of ISO/IEC/IEEE 15288 (6.4.7, 6.4.8), the "not rocket science" rule, and Anthropic's harnesses for long-running agents (2025, 2026). Sources: `ch8/sources.md`. Draft, 8 Dec. The build makes the tests of chapter 7 pass, wave by wave, in the order of 7.3. There is no separate plan: the waves, the designs and the tests are the plan. It can run without the person for hours: the tests and the tools decide what is done, not the agent.
-- 8.1 Build an item: a worker takes the next item of the wave (its tests, its design, the contracts it uses, the paths it may write), makes its tests pass in its own worktree, then improves the code with the tests green. It changes no test, contract or design.
-- 8.2 Land an item: a tool merges the default branch first, checks the merged tree, runs the affected tests, and moves the default branch only when all pass.
-- 8.3 Close a wave: the wave's integration test (its cases through the real `se` program and the real I/O modules) and one review by an agent that did not build the wave. Then the next wave starts.
-- 8.4 When stuck (optional): a question for the person, a change request or a parked item. The build goes on with the next item; it never waits and never works around a test.
-- 8.5 Gate preparation: one review agent reads all prose outputs together against the prose rules (F32), then the gate review.
-- Not here: new requirements or designs (a change request goes back to its chapter); the whole suite (it runs at a release); the proof that SE meets its requirements (chapter 9).
-
-**Goals** (draft)
-- Every ready test of chapter 7 passes, and no test, contract or design changed to make it pass.
-- The default branch passes its tests at every moment.
-- The build runs without the person for hours; it never waits for an answer.
-- Each wave ends with its integration test green and one review by an agent that did not build it.
-
-Kickoff
-
-8.1 Build an item
-
-8.2 Land an item
-
-8.3 Close a wave
-
-8.4 When stuck (optional)
-
-8.5 Gate preparation
-
-**Passes when** (draft)
-- every step above has its inputs and its outputs
-- every ready test passes on the default branch (tool)
-- every wave's integration test passed through the real program and the real I/O modules (tool)
-- no block-list use outside its module; no code region that traces to nothing (tools, F38, F31)
-- no open error or critical finding (tool)
-- each wave had one review by an agent that did not build it; each finding is fixed or a change request
-- every parked item and question is answered by the person, or carried to chapter 9 as a named gap
-- the prose review read all prose outputs together; each break is a finding at its rule's severity (F32)
-- no test, contract or design changed during the build except through a change request (tool: diff against the gate 7 tag)
-
-Gate 8: passed
-
-
-# Chapter 6 · Design: the steps to the sixth gate
-
-Steps after ISO/IEC/IEEE 15288 design definition (6.4.5), Pahl & Beitz embodiment design and IEEE 1016 design descriptions; quack v3 has no design gate. Sources: `ch6/sources.md`. Draft, 8 Dec. The chapter is a loop over all elements: short for each element, broad over the system.
-- 6.1 Interfaces: all at once, before the element designs, so that each interface is designed once. Each flow that crosses an element edge (data, signal, energy, material, force, command), outside actors included, gets one contract with one owner, written from the user's side. Each shared store gets one owner. A tool checks that both sides agree.
-- 6.2 Element design: one element at a time, just enough. Every element: what it owns, its constraints, what it does not do. An element with a decision that is expensive to change after the build (a hard algorithm, a control loop, state and recovery) also gets its principle of operation, its behaviour, the alternatives considered and design evidence: one or two cheap iterations in a cheaper medium (a calculation, a simulation, a model, pseudocode) until it meets its requirements and budgets. Chapter 8 then builds it in the target medium and does not design it again.
-- Each design is one HTML page. A query puts what exists already next to the design. Collecting is not a step.
-- Not here: the case per element (part of 5.5); a new prior-art search; spikes; a check by a fresh agent. When the implementer cannot work from a design, that is recorded as a failure of the design.
-
-Kickoff
+Steps after the flow direction (`ch8/flow-direction.md`), the implementation and integration processes of ISO/IEC/IEEE 15288 (6.4.7, 6.4.8) and the "not rocket science" rule. Draft; walked with the person when chapter 7 starts. The parallel work follows the plan of 6.5, on two fronts. The tests and the tools decide what is done, not the agent.
+- 7.1 Design input: the design front writes the next package's design input and its tests, as late as possible; a review blesses it on the work item page.
+- 7.2 Build: the build front makes the package's tests green and writes its output.
+- 7.3 Output and merge: a review accepts the output, and SE merges it into main. Findings move forward into later packages.
+- 7.4 When stuck (optional): a question for the person, a change request or a parked item. The work goes on with the next ready package.
+- 7.5 Gate preparation, then Gate 7.
+- Not here: new interfaces or integration tests (a change request goes back to chapter 6); the proof that SE meets its requirements (chapter 8).
 
 **Goals** (draft)
-- The implementer works on one side of an interface: one design, the contracts it uses and the tests, not the whole system. Where this is reasonably possible, the borders are clean at the end of the designs.
-- Each interface is designed from the user's side, before anyone knows the inside.
-- The hard design work is done here, in a cheap medium. Chapter 8 builds; it does not design.
-- Just enough: the depth of a design follows the cost of changing its decisions after the build.
-
-6.1 Interfaces
-
-6.2 Element design
-
-**Passes when** (draft)
-- every step above has its inputs and its outputs
-- each flow that crosses an element edge, and each shared store, has one contract and one owner; both sides agree (tool)
-- each element has a design: what it owns, its constraints, what it does not do
-- each element with a decision that is expensive to change also has its principle of operation, behaviour, alternatives and design evidence
-- each allocated requirement is in a design, and the budgets add up (tools)
-- `tools/trace.py` shows no gaps
-
-6.3 Gate preparation
-
-Gate 6: passed
-
-
-# Chapter 7 · Tests: the steps to the seventh gate
-
-Steps after verification planning (NASA verification matrix, 15288 verification), ISO/IEC/IEEE 29119-3 test documentation, the integration strategies of Pezzè and Young (ch. 21) and double-loop TDD (Freeman and Pryce; acceptance tests from stories, Adzic). Sources: `ch7/sources.md`. Second version, 9 Dec, after the failed gate 7 (`gate-reviews/gate7-answers.md`). Tests are written before the build, from the outside. The outer loop: each story row becomes an acceptance case. The inner loop (red, green, refactor) is chapter 8. Every case runs with no person. What depends on the operating system is tested only in the OS door's suite; another operating system is accepted test debt (CR-12).
-- 7.1 Verification plan: each requirement keeps its method from chapter 3 and gets a level and its cases. Only a ready or judged case counts. Each assumption a design rests on gets a test first (wave 0).
-- 7.2 Tests and stand-ins: acceptance cases from the story rows; requirement cases from each verification sentence; contract cases from each claim of each usage example and error; element cases from the behaviours; judged tests only where no mechanical test can check. A reader who did not write them looks back from each case to the words it serves. A gap goes to a change request now.
-- 7.3 Waves: a tool orders the tests. Wave 0: the assumptions, against the real harnesses and bought parts. Wave 1: a walking skeleton through every element. Then what unblocks the most; then whole end-to-end paths.
-- 7.4 Red for the right reason: every case fails against the stand-ins for the right reason, and its want can fail.
-- 7.5 Gate preparation, then an outside review. Chapter 8 does not start before gate 7 passes.
-- Not here: the code.
-
-**Goals**
-- The build starts with every test written and red for the right reason.
-- Tests come from the outside (stories, requirements, contracts), not from the code. Each case checks all that its words say, and says which words it serves.
-- No case needs a person, and almost none a model. Work tests (every change) need no model, no clock and no real harness. The release suite adds the suite-only tests: real headless agent runs, timed tests, and judged tests (a model judges against a rubric) where no mechanical test can substitute. The benchmark runs at overhauls.
-- The waves are the build order. Each wave ends green before the next starts. The first wave is a thin path through every element.
-- What a design assumes about the harnesses and bought parts is tested first, before anything is built on it.
+- Every test of chapter 6 passes, and no test or contract changed to make it pass.
+- Main passes its tests at every moment.
+- The person's queue stays small: SE does not build faster than the person can review.
+- Findings move forward into later packages; nothing is detailed further ahead than needed.
 
 Kickoff
 
-7.1 Verification plan
+7.1 Design input
 
-7.2 Tests and stand-ins
+7.2 Build
 
-7.3 Waves
+7.3 Output and merge
 
-7.4 Red for the right reason
+7.4 When stuck (optional)
 
 7.5 Gate preparation
 
-**Passes when**
+**Passes when** (draft)
 - every step above has its inputs and its outputs
-- each requirement verified by test has a ready or judged case; the matrix counts nothing else (tool)
-- each story row has an acceptance case; each clause of a verification sentence and each claim of a contract line maps to a case (tool)
-- each case checks its exit code; where its words name a place (branch, tag, remote, file), it checks that place and that nothing else changed; each refusal checks its remedy (tool)
-- no case needs a person; only the OS door's suite depends on the operating system (tool)
-- each judged test has a fixture, a run, a rubric and a pass rule, says why no mechanical test can substitute, and runs in the release suite (tool)
-- no case is underspecified: each gap is in a change request (tool)
-- the look-back read finds no case that checks less than its words, or that contradicts a story
-- every test is in one wave; no test needs a later wave; wave 1 crosses every element (tool)
-- every test is red for the right reason (tool)
-- wave 0 has run: each assumption is held or failed; a failed one is a change request
-- an outside review proposes a pass
+- every package of the plan is merged into main, or backlogged with its reason
+- every green point is green: its integration test passes on main (tool)
+- every test passes on main (tool)
+- no block-list use outside its module; no code region that traces to nothing (tools, F38, F31)
+- no open error or critical finding (tool); no open note (F61)
+- every parked item and question is answered by the person, or carried to chapter 8 as a named gap
+- the prose review read all prose outputs together; each break is a finding at its rule's severity (F32)
+- no test or contract changed during the work except through a change request (tool: diff against the gate 6 tag)
 
-Gate 7: failed (9 Dec); second review
+Gate 7: not yet reviewed
+
+
+# Chapter 6 · Interfaces, integration tests and plan: the steps to the sixth gate
+
+Steps after CR-19 (`changes/CR-19.md`), the flow direction (`ch8/flow-direction.md`) and the Last Planner System (Ballard and Howell). Draft. From the outside in: usage first, then the integration tests, then the contracts between elements; the inside must meet the outside. Element design is not here: each package gets its design input just before its work (chapter 7).
+- 6.1 Usage in the stories: each story row gets its usage (command, agent tool or page action) and its expected result, in the story's file. These are the acceptance tests, and they define the outside interfaces.
+- 6.2 Integration tests: the tests that check more than one element, one per verification sentence that spans elements, in the same example format.
+- 6.3 Contracts between elements: the unit is the message type, with one owner, written from the readers' side. A tool derives the tests each element must meet.
+- 6.4 Consistency check: once, before the plan. Tools first, then a fresh reader checks the new work against itself and the rest. Each finding is fed forward.
+- 6.5 Work plan: packages in streams; the hand-offs are the contracts. A tool schedules them on N workers, risky packages first. No waves.
+- 6.6 Enabler phase: the modules and tools that speed up most other packages, and the spikes on what the designs assume.
+- 6.7 Green points: each integration test is marked at the last package it needs. No other milestones.
+- 6.8 Red for the right reason: every test fails for the right reason, and each want can fail.
+- 6.9 Gate preparation, then Gate 6. Then the parallel work starts.
+- No stand-ins: the contracts replace them.
+
+Kickoff
+
+**Goals** (draft)
+- The outside is written first, as a user would like to use SE; the inside must meet it. The APIs stay simple.
+- Each interface between elements is decided once, before the parallel work: no single package can decide it.
+- The tests that no package owns are written before the build and are red for the right reason.
+- A plan that workers follow without waiting: ready packages, contracts as hand-offs, green points as the only milestones.
+
+6.1 Usage in the stories
+
+6.2 Integration tests
+
+6.3 Contracts between elements
+
+6.4 Consistency check
+
+6.5 Work plan
+
+6.6 Enabler phase
+
+**Passes when** (draft)
+- every step above has its inputs and its outputs
+- each story row has its usage and expected result, and runs through the runner (tool)
+- each verification sentence that spans elements has an integration test; each other requirement names the package that tests it (tool)
+- each message type has one owner, a version and examples; both sides agree, and no contract runs past the hub (tool)
+- the consistency check ran, tools first; each finding is fed forward or has its reason
+- each package is in the plan with its stream, estimate and reviewer; the person blessed the plan
+- each spike of the enabler phase held or failed; a failed one is a change request
+- each integration test has a green point (tool)
+- every test is red for the right reason (tool)
+- no note is open (F61); trace, cases, RAID, reuse and plan exit 0 (tools)
+
+6.7 Green points
+
+6.8 Red for the right reason
+
+6.9 Gate preparation
+
+Gate 6: not yet reviewed
 
 
 # RAID register
@@ -759,7 +735,7 @@ The heat map shows every entry of the table by its probability and impact.
 | Inputs | - The close call: the choice depends on the weights, or two candidates are too close to tell apart<br>- The marks behind it, with their reasons: guessed or measured<br>- Feasibility doubts of the candidates that can win<br>- The budget: the tokens a spike may cost |
 | Process | 1. Sort. A weight is a value: that call goes to the person, no spike. A guessed mark, or a doubt that a candidate can be built, is a claim about a fact: it can be tested.<br>2. Spike only what can change the decision, cheapest first: the marks whose change by one step flips the winner (a tool lists them), and the feasibility doubts of candidates that can win.<br>3. Before the run, write the experiment: the claim (a mark, or "this can be built and does X"), the prediction, the result that refutes it, the budget.<br>4. Build the cheapest run that could refute the claim. The code is thrown away after.<br>5. Record the result: survived, refuted, or no answer within the budget.<br>6. Back to 5.1: a mark becomes a measured value or cites the spike; a refuted feasibility vetoes the candidate. The engine decides again. Still close, with nothing cheap left to test: the person decides, with a tripwire (dec-007). |
 | Outputs | - One record per spike: claim, prediction, refutation, budget, result, the mark or veto it changed<br>- Changed marks and vetoes in the 5.1 matrix<br>- RAID assumptions confirmed or refuted<br>- What the spike taught about the technology |
-| Customers | - 5.1 Pugh matrix: the changed marks and vetoes<br>- 5.4 Decision records: the evidence for a close choice<br>- RAID register<br>- Chapter 6 Design: what the spike taught, not its code |
+| Customers | - 5.1 Pugh matrix: the changed marks and vetoes<br>- 5.4 Decision records: the evidence for a close choice<br>- RAID register<br>- Chapter 7, the package's design input: what the spike taught, not its code |
 | Enablers | - Method card: Experiment (Methods page)<br>- Spike and tracer bullet (quack v3 has a card)<br>- The engine's sensitivity report; a tool for the marks that flip the winner<br>- Workers: as many in parallel as allowed<br>- The person, for the value calls |
 | Why the step pays | A guessed mark that decides the winner, or a winner nobody knows can be built, is the weakest point of the choice. A spike turns it into evidence for a small, fixed cost, before the winner is declared. Only what can change the decision is spiked. |
 | Skip rule | Skip when the choice holds and no candidate that can win is in doubt, or when the close call rests only on weights. Record why. |
@@ -781,7 +757,7 @@ The heat map shows every entry of the table by its probability and impact.
 | Inputs | - The winner's line: one chosen option per row<br>- The other options of each row, with their marks or exclusion reasons<br>- The requirement or criterion behind each choice<br>- The evidence: spikes, prior art |
 | Process | 1. One record per row of the winner's line that had more than one option: each is an architectural decision. Fixed blocks need no record.<br>2. A tool fills each record from the box and the matrix: the choice in one line, the rejected options with their reasons, the requirement or criterion that forced it, the evidence.<br>3. The agent adds what the tool cannot know: the consequences (what the choice binds from now on) and, where the chosen option has a published ancestor, the back-check: what the original does better, what cost it paid that we have not, what it learned.<br>4. Rate each record as a RAID entry: impact if it proves wrong, and how likely that is. A high one gets a tripwire and a fallback (dec-007). |
 | Outputs | - Decision entries in the RAID register: choice, rejected options, source requirement, evidence, consequences, back-check, probability and impact, tripwire |
-| Customers | - 5.5 Element structure: the decisions each element hides<br>- 5.6 Allocation and fit: what binds<br>- Chapter 6 Design: the constraints<br>- Later iterations: why not X, without arguing the selection again<br>- RAID review, Gate 5 and the person |
+| Customers | - 5.5 Element structure: the decisions each element hides<br>- 5.6 Allocation and fit: what binds<br>- Chapter 7, each package's design input: the constraints<br>- Later iterations: why not X, without arguing the selection again<br>- RAID review, Gate 5 and the person |
 | Enablers | - RAID register: the decision type and its scales<br>- A tool that drafts the records from the box and the matrix<br>- SE decision skill: the record; quack v3 record-adrs: the back-check<br>- The person, for the ratings |
 | Why the step pays | The Pugh note decides whole candidates. Later work changes one part at a time. A record per decision says what that part was chosen for and what it binds, so a changed requirement finds the decisions it touches. Without it, the next change argues the whole selection again. |
 | Skip | When no row of the winner's line had more than one option. |
@@ -792,7 +768,7 @@ The heat map shows every entry of the table by its probability and impact.
 | Inputs | - The winner's options, one per cluster<br>- The function DSM and the clusters<br>- The decisions, with what each one touches<br>- Where code exists: imports between files, changes per file, tests per file |
 | Process | 1. Seed (tool): one element per option of the winner's line. Existing elements join as they are. The allocation, functions to elements (a DMM), follows from the clusters.<br>2. Compute (tool): the decision DSM: the decisions of 5.4 and the design rules (the hub, the message types, outside formats and services); x depends on y when a change to y may force a change to x, and on a shared record, never on its producer. A fresh agent checks it. Also the element DSM of flows (interface load) and, where code exists, a co-change DSM.<br>3. Propose (tool): candidate groupings: flow clusters, the person's axes, and the agent's variants. What the person placed by hand stays.<br>4. Score (tool), per candidate (Methods: Scoring a structure): M-score, evenness of element sizes, their signal (square root of the product), propagation cost, every cycle between elements; per element: the types crossing its edge, and whether each side runs without the other; size against one agent's budget.<br>5. Choose (agent, then the person): among the candidates where neither score rises without the other falling, by drivers. Each move names its driver; a move that trades one number for another goes to the person.<br>6. Black box per element: what it does, its crossing flows (the interfaces), make, reuse, buy or integrate, and its drivers. |
 | Outputs | - Elements with their black boxes and their cases<br>- The allocation (DMM) and the element DSM, derived<br>- The interfaces: each element pair that a flow crosses<br>- The numbers per element, with each move and its driver |
-| Customers | - 5.6 Allocation and fit: the structure to judge<br>- Chapter 6 Design: one design per element<br>- Chapter 7 Tests: each element tested alone<br>- Chapter 8: parallel work, one element per agent<br>- Gate 5 |
+| Customers | - 5.6 Allocation and fit: the structure to judge<br>- Chapter 6: the contracts, so that each element is tested alone<br>- Chapter 7: parallel work, each package with its design input<br>- Gate 5 |
 | Enablers | - Drivers (no split without one): tested alone, change rate, hides one decision (Parnas), exchangeable, fits one agent<br>- Heuristics: deep elements (Ousterhout), low external complexity (Maier & Rechtin), no loops, depend on the slower element (Martin); the four axes that change on their own: actors (agent or person), process, work, infrastructure<br>- Tools: decision DSM scoring (`ch5/i2/elements/dl55.py`); flow clustering to propose groups; quack's trace view<br>- Method cards: Scoring a structure, DSM and DMM, Function structure, Clustering a structure, Trace view<br>- A fresh agent, for the dependencies |
 | Why the step pays | A structure picked by taste is argued again at every change. Here most of it is derived from the box, the flows and the decisions, and each judgment names its driver. A change to one decision then touches one element, and one agent can build and test each element. |
 | Skip | Never in a new architecture. In a small change, new functions go into the existing elements. Wanting a new element means the architecture moves. |
@@ -801,119 +777,141 @@ The heat map shows every entry of the table by its probability and impact.
 |---|---|
 | Suppliers | - 5.5: elements, allocation, element DSM, interfaces, the numbers per element<br>- 5.4: the decision records<br>- Chapter 3: the requirements, each quality with its scenario and measure<br>- The RAID register<br>- The person |
 | Inputs | - The structure from 5.5<br>- All requirements: functions, qualities, constraints<br>- The quality scenarios, each with a measure and the damage if it fails<br>- The decisions |
-| Process | 1. Trace (tool): a functional requirement reaches the structure through its functions. The tool counts what is reached and what is not.<br>2. Allocate level by level (agent): a requirement that no function carries (a quality, a constraint, a requirement on an interface) is cited by the functions it constrains; one that binds every function goes to a design rule of chapter 4. No path jumps to an element; the tool refuses a direct link. The tool counts again: every requirement reached, none left.<br>3. Budgets (tool): a quality with a number (time, tokens, cost, size) is split over the elements on its path. The parts must add up to the requirement.<br>4. Walk (fresh agent): each quality scenario, the worst damage first. Addressed: the path is the evidence; name the decision where one carries it. At risk: name the hinge and the tradeoff; a RAID risk. Unaddressed: a RAID issue.<br>5. The numbers from 5.5 stand beside the walk. Target: no loops, no untyped crossing flow, no decision shared by two elements.<br>6. Flag each scenario whose measure a test can check: a fitness test for chapter 7.<br>7. A failure sends the work back: to 5.5 when another structure meets it, to 5.1 without the candidate, to 4.4 when no candidate is left, to chapter 3 when the requirement is wrong. |
+| Process | 1. Trace (tool): a functional requirement reaches the structure through its functions. The tool counts what is reached and what is not.<br>2. Allocate level by level (agent): a requirement that no function carries (a quality, a constraint, a requirement on an interface) is cited by the functions it constrains; one that binds every function goes to a design rule of chapter 4. No path jumps to an element; the tool refuses a direct link. The tool counts again: every requirement reached, none left.<br>3. Budgets (tool): a quality with a number (time, tokens, cost, size) is split over the elements on its path. The parts must add up to the requirement.<br>4. Walk (fresh agent): each quality scenario, the worst damage first. Addressed: the path is the evidence; name the decision where one carries it. At risk: name the hinge and the tradeoff; a RAID risk. Unaddressed: a RAID issue.<br>5. The numbers from 5.5 stand beside the walk. Target: no loops, no untyped crossing flow, no decision shared by two elements.<br>6. Flag each scenario whose measure a test can check: a fitness test for chapter 6.<br>7. A failure sends the work back: to 5.5 when another structure meets it, to 5.1 without the candidate, to 4.4 when no candidate is left, to chapter 3 when the requirement is wrong. |
 | Outputs | - The trace: every requirement reached, through functions or design rules<br>- Budgets per element<br>- The walk: each scenario with its verdict and its carrying decision<br>- RAID risks and issues<br>- Fitness test candidates |
-| Customers | - Gate 5<br>- Chapter 6 Design: the qualities and budgets each element must meet<br>- Chapter 7 Tests: the fitness tests<br>- Chapter 9 V&V: the trace<br>- RAID review and the person |
+| Customers | - Gate 5<br>- Chapter 6: the fitness tests<br>- Chapter 7, each package's design input: the qualities and budgets each element must meet<br>- Chapter 8 V&V: the trace<br>- RAID review and the person |
 | Enablers | - ATAM (Kazman et al. 2000), light: scenarios, sensitivity and tradeoff points, risks; quack v3 evaluate-architecture<br>- Quack v3 decompose-structure: the two trace paths (functions, design rules)<br>- Budgets: technical performance measures (NASA SE handbook)<br>- Tools: trace count; the trace view's V shows how much of each level reaches the next<br>- A fresh agent for the walk |
 | Why the step pays | 4.4 and 5.1 judged options and whole candidates against the criteria. No one has yet checked every requirement against the structure. Here most of that is counted by a tool; only the qualities are judged, by an agent who did not build the structure, before chapter 6 builds on it. |
 | Skip | Never in a new architecture. In a small change: only the new requirements, and the qualities whose path changed. |
 
-| 6.1 Interfaces | Step model: suppliers, inputs, process, outputs, customers, enablers |
+| 6.1 Usage in the stories | Step model: suppliers, inputs, process, outputs, customers, enablers |
 |---|---|
-| Suppliers | - 5.5: the elements with their black boxes and cases, the interfaces (each element pair that a flow crosses), the element DSM<br>- 4.1: the typed flows, the outside actors<br>- 5.4: the decision records<br>- 4.3: the sources of the parts that are bought or reused (the interfaces they fix)<br>- The person |
-| Inputs | - Each flow that crosses an element edge, outside actors included, with its type (data, signal, energy, material, force, command) and its two ends<br>- The shared stores and the elements that use them<br>- The interfaces that a bought or reused part or a standard fixes (a protocol, a file format, a connector)<br>- The decisions that bind an interface |
-| Process | 1. List (tool): each crossing flow and each shared store, with its ends, from 5.5.<br>2. Owner (agent): one owner per contract: the element that offers it. A shared store has one owner; the other elements go through it.<br>3. Usage first (agent): for each use, write how the user of the interface wants to use it, before anything about the inside is known, with one usage example. Then the contract: what crosses, in which direction, its type, units and limits, the errors and the refusals.<br>4. Fixed interfaces (agent): where a bought or reused part or a standard fixes the interface, the contract names it and its version. It is not written again. One element holds the adapter to it.<br>5. Check (tool): each crossing flow and each store has one contract and one owner; both ends name the same contract and version. |
-| Outputs | - One contract per crossing flow and per shared store: owner, users, what crosses (type, units, limits), usage examples, errors and refusals; or the standard and its version<br>- The store list: each store with its owner and its users<br>- The tool report |
-| Customers | - 6.2 Element design: the contracts each element offers and uses<br>- Chapter 7 Tests: a contract test per interface, a stand-in for the other side; the usage examples become tests<br>- Chapter 8 Implementation: each implementer works on one side of a contract<br>- Gate 6 |
-| Enablers | - Design first: the users review the contract before the build; an interface made after the build mirrors its inside (design-first APIs)<br>- Interface control documents (NASA SE Handbook)<br>- Small interfaces, deep elements (Ousterhout); each element hides one decision (Parnas)<br>- Gate 5 rule: each outside dependency behind one interface<br>- Tools: a contract check (to build), `tools/trace.py` |
-| Why the step pays | An interface that each side designs alone is designed twice, and the halves do not fit: a loop. Designed once, from the user's side, each element can then be designed, tested and built alone, on one side of a border. |
-| Skip | When a change adds no crossing flow and no store. A change to a contract starts here. |
+| Suppliers | - Chapter 2: the stories and use cases (`stories/`, `use-cases/`)<br>- Chapter 3: the requirements<br>- 5.5: the elements and the outside interfaces<br>- quackitect: the example format (`spec/design_output/examples.md`)<br>- The person |
+| Inputs | - Each story row ("You do, SE does")<br>- The learning path and the conventions (`stories/README.md`)<br>- The frame of the pages: obs, obs-html, obs-html-style-generic |
+| Process | 1. Walk (agent with the person): story by story, row by row. For each row, the usage as a user would like to use it (the command, agent tool or page action) and the expected result.<br>2. Fence: each block names where it runs: shell, session, cloud or page.<br>3. Earn its keep: a command only where it has a mechanical part; each command declares its places; no interface for hyper-specific needs.<br>4. Lean: a warning or another small reaction is not a row.<br>5. Record: each design change with its reason (`ch5/i2/records.md`); each requirement change on the board. |
+| Outputs | - Each story with its usage: the acceptance tests<br>- The outside interfaces: commands, agent tools, page actions<br>- The design changes with their reasons; new spikes |
+| Customers | - 6.2 Integration tests<br>- 6.3 Contracts: the outside side of each element<br>- 6.4 Consistency check: what the walk changed<br>- Chapter 7: each package's design input |
+| Enablers | - Specification by example (Adzic)<br>- Design-first APIs<br>- quackitect's examples and their runner; its filter language |
+| Why the step pays | An interface written after the inside carries the inside's knowledge; a user does not have it. Written first, from the user's side, the inside must meet it, and the APIs stay simple. |
+| Skip | Never for a change that a user sees. A change inside one element starts at 6.3. |
 
-| 6.2 Element design | Step model: suppliers, inputs, process, outputs, customers, enablers |
+| 6.2 Integration tests | Step model: suppliers, inputs, process, outputs, customers, enablers |
 |---|---|
-| Suppliers | - 6.1: the contracts, their owners, the stores<br>- 5.5: the element, its black box, its case, its functions, make, buy or reuse<br>- 5.6: the requirements allocated to it, its part of each budget<br>- 5.4: the decisions that bind it<br>- The RAID register: its risks<br>- The person |
-| Inputs | - The contracts the element offers and uses<br>- Its functions, requirements and budgets<br>- The decisions and risks on it<br>- Make, buy or reuse, and the target medium |
-| Process | 1. Collect (tool): one HTML page per element with what exists: functions, requirements, budgets, decisions, flows, RAID entries, contracts. The designer reads this page, not the whole system.<br>2. Depth (agent; the person decides when it is not clear): a full design when the element holds a decision that is expensive to change after the build (a hard algorithm, a control loop, state and recovery, a part with a long lead time); otherwise a thin design (it only passes things on, or wraps a bought part).<br>3. Every element: what it owns (its parts; in software its files and stores; no other element changes them); its constraints (the target medium, its part of each budget, the bought or reused part and its version); what it does not do, and which element does it.<br>4. Full design only: the principle of operation; the behaviour (states, sequences, errors, refusals); the alternatives considered and why this one; the design evidence: one or two cheap iterations in a cheaper medium (calculation, simulation, model, pseudocode) until the design meets its requirements and budgets.<br>5. Check (tool): each allocated requirement is in the design; the parts of each budget add up; nothing has two owners. |
-| Outputs | - One design page per element (HTML), thin or full, with the collected references<br>- The design evidence of each full design<br>- The tool report |
-| Customers | - Chapter 7 Tests: the behaviour becomes tests<br>- Chapter 8 Implementation: builds in the target medium and does not design again<br>- Gate 6: does it make sense, in principle, to build it this way? |
-| Enablers | - ISO/IEC/IEEE 15288 design definition (6.4.5): design characteristics and enablers per element<br>- Pahl & Beitz embodiment design: the definitive layout, the last cheap point to judge viability<br>- IEEE 1016 views: context, composition, information, interface, interaction, state dynamics, algorithm, resource<br>- Model-based design: the algorithm runs against a model before the target is built (model in the loop)<br>- Design docs: goals and non-goals, alternatives considered; no doc when it is only an implementation manual<br>- Pseudocode first (McConnell, Code Complete ch. 9)<br>- A design page generator (to build) |
-| Why the step pays | The hard design work is done once, in a cheap medium, where a change costs little. Chapter 8 then builds and does not find out there that the design is bad. The depth follows the cost of change, so a thin element costs almost nothing. |
-| Skip | An element that does not change in this version. |
+| Suppliers | - 6.1: the usage and the example format<br>- Chapter 3: the verification sentences<br>- 5.6: the allocation (the elements each requirement crosses), the fitness tests |
+| Inputs | - Each requirement with its verification sentence and the elements it crosses<br>- The example format and its runner |
+| Process | 1. Sort (tool): a requirement verified inside one element goes to the package that writes its test; the trace shows it.<br>2. Write (agent): one integration test per verification sentence that spans elements, in the example format.<br>3. Judge only where no mechanical test can check: a fixture, a rubric, a pass rule, and why no mechanical test can substitute.<br>4. Read (a reader who did not write the tests): each test against its words; a gap is a change request. |
+| Outputs | - The integration tests, each naming the words it serves<br>- For each other requirement, the package that tests it<br>- The change requests from the read |
+| Customers | - 6.7 Green points<br>- 6.8 Red for the right reason<br>- Chapter 7: each package's acceptance<br>- Chapter 8 Verification and validation |
+| Enablers | - NASA verification matrix; ISO/IEC/IEEE 29119-3<br>- Integration strategies (Pezzè and Young)<br>- Tools: the trace (`ch5/i2/fit/trace56.py`), the runner of 6.1 |
+| Why the step pays | A test that no package owns is written by no one. Written before the parallel work, the integration tests say when the whole works, not only each part. |
+| Skip | When a change crosses no element edge. |
 
-| 7.1 Verification plan | Step model: suppliers, inputs, process, outputs, customers, enablers |
+| 6.3 Contracts between elements | Step model: suppliers, inputs, process, outputs, customers, enablers |
 |---|---|
-| Suppliers | - Chapter 2: the stories and use cases<br>- Chapter 3: the requirements with their verification field<br>- 6.1: the contracts<br>- 6.2: the designs with their covers, behaviours and budgets<br>- RAID: the assumptions and dependencies<br>- The person |
-| Inputs | - Each requirement with its verification method and sentence<br>- Each design cover (which element or contract carries which requirement)<br>- The budgets<br>- The assumptions a design rests on |
-| Process | 1. Matrix (tool): each requirement with its method from chapter 3, the elements and contracts that cover it (6.2), a level (element, contract or system) and its cases. Only a ready or judged case counts; a requirement verified by test with neither is a gap.<br>2. Method (agent): a demonstration is a system case through the real program, run headless. An inspection is a tool check, or a judged test where only judgment can read it. Where a field names more than one method, say which part each checks.<br>3. Assumptions (agent): each assumption or dependency a design rests on gets a test against the real thing (wave 0).<br>4. Check (tool): each requirement has a method and a level; each one verified by test has a ready or judged case. |
-| Outputs | - The verification matrix: requirement, method, level, element or contract, cases<br>- The gap list (empty at the gate)<br>- The wave 0 list: the assumptions to test first |
-| Customers | - 7.2: what to write<br>- 7.3: wave 0<br>- Chapter 8: its definition of done<br>- Gate 7 |
-| Enablers | - Requirements verification matrix (NASA SE Handbook, appendix D)<br>- Verification planned with the requirements (NASA SWE-028)<br>- Tools: `ch7/matrix.py`, `tools/trace.py` |
-| Why the step pays | A requirement with no planned verification is found at the end, when it costs most. The matrix shows it now, and counts only what runs. |
-| Skip | Never. A change request runs it for its changed requirements only. |
+| Suppliers | - 5.5: the elements, the interfaces, the element DSM<br>- 6.1: the outside interfaces<br>- 6.2: what crosses between elements<br>- quackitect: the wiring (`spec/rationales/modules-stay-local.md`) |
+| Inputs | - Each flow that crosses an element edge, and each shared store<br>- The message types the usage implies |
+| Process | 1. List (tool): each crossing flow and each shared store, from 5.5.<br>2. Message types (agent): owner, version, fields, errors and examples, written from the readers' side; the schema in CUE (DEC-8a).<br>3. Ports (agent): each element names the types it sends and reads, locally; a wiring file binds each port to a hub subject with one writer.<br>4. Derive (tool): pool all contracts; per element, every test it must meet goes to its package.<br>5. Check (tool): both sides agree; no contract runs between two elements past the hub; each outside thing has one I/O module. |
+| Outputs | - One contract per message type, with its examples<br>- The ports per element and the wiring file<br>- The contract tests per element<br>- The tool report |
+| Customers | - 6.5 Work plan: the hand-offs between streams<br>- Chapter 7: each package meets its contract tests<br>- Gate 6 |
+| Enablers | - Consumer-driven contracts (Pact)<br>- Interface control documents (NASA SE Handbook)<br>- Small interfaces, deep elements (Ousterhout); each element hides one decision (Parnas) |
+| Why the step pays | Interfaces cross the packages, so no single package can decide them. Decided once, before the parallel work, each element is built and tested alone. The contracts replace stand-ins. |
+| Skip | When a change adds no crossing flow, no store and no message type. A change to a contract starts here. |
 
-| 7.2 Tests and stand-ins | Step model: suppliers, inputs, process, outputs, customers, enablers |
+| 6.4 Consistency check | Step model: suppliers, inputs, process, outputs, customers, enablers |
 |---|---|
-| Suppliers | - 7.1: the matrix<br>- Chapter 2: the stories and use cases<br>- Chapter 3: the verification sentences<br>- 6.1: the contracts with their usage examples and errors<br>- 6.2: the designs with their behaviours and evidence sketches |
-| Inputs | - Each story row (you do, SE does)<br>- Each verification sentence<br>- Each contract use and error, claim by claim<br>- Each behaviour in a design<br>- Each use case path, variation and failure<br>- Each budget |
-| Process | 1. Scaffold (tool): one case file per source; one stand-in per element, where every offered call answers "not implemented"; one draft per story row, verification clause and contract claim.<br>2. Acceptance cases (agent): one per story row, from the person's side, through the real program. The outer loop.<br>3. Requirement cases (agent): from each verification sentence. Each noun and condition in it (who, where, when, which branch, tag or file) is checked.<br>4. Contract and element cases (agent): every claim of each usage example and error, not only the first; every behaviour. Each case checks its exit code; where the words name a place, the case checks that place and that nothing else changed; each refusal checks its remedy.<br>5. Judged tests (agent): avoid them. First split: what the engine decides is an exact case; only the agent's judgment is left. A judged test has a fixture, a run, a rubric and a pass rule; a model judges; it runs in the release suite only (C6 suite-only). A deterministic result is never a judged test.<br>6. Fakes (agent): one for each slow or outside part (git remote, harness, model, clock, operating system), so a case needs no person and no wall clock (C6). The real harness runs headless.<br>7. Look back (agent that did not write the cases): from each case to the words it serves and the value behind them. A case that checks less than its words, or that contradicts a story, is a finding; a story that contradicts a design goes back to 6.2.<br>8. Gaps (agent): a case that cannot be written because a contract or design does not say enough is a change request against chapter 6, now. No case stays underspecified. |
-| Outputs | - Case files; each case names the story row, requirement clause or contract claim it serves<br>- Stand-ins and fakes<br>- The look-back findings and the change requests for the gaps |
-| Customers | - 7.3: the tests to order<br>- 7.4: the tests to run<br>- Chapter 8: what to make green |
-| Enablers | - Outside-in, double-loop TDD (Freeman and Pryce)<br>- Specification by example (Adzic)<br>- Usage examples in the contracts (6.1)<br>- Tools: `ch7/scaffold.py`, the claim check, the case lint, the judged-test runner, go test |
-| Why the step pays | Tests written after the code test what the code does, not what was asked. A case that checks only part of its words lets a wrong build pass; the look back finds it before the build. |
-| Skip | When the stories, requirements, contracts and designs of an element did not change. |
+| Suppliers | - 6.1 to 6.3: what they changed<br>- The exported board (`board-export/`)<br>- The repository: records, design inputs, plan |
+| Inputs | - The design changes (`ch5/i2/records.md`, "Changes after 5.4")<br>- The requirements, the RAID register, the design inputs and the plan as they stand |
+| Process | 1. Tools first: trace, cases, RAID, reuse and plan; each error is fixed.<br>2. Read (a fresh reader with the export and the repository, not one session's memory): the new work against itself and against the rest of the system.<br>3. Each new synergy: is it used? Each conflict: resolve it, or name why not.<br>4. Feed forward: each finding goes into the board and the design inputs. |
+| Outputs | - The findings, each fed forward or with its reason<br>- The tools at exit 0 |
+| Customers | - 6.5 Work plan<br>- Gate 6 |
+| Enablers | - Change impact analysis<br>- Tools before reviews |
+| Why the step pays | The walk changes things that ripple through the rest of the system. A plan made on a broken trace plans the wrong work. |
+| Skip | Never, once 6.1 to 6.3 changed something. |
 
-| 7.3 Waves | Step model: suppliers, inputs, process, outputs, customers, enablers |
+| 6.5 Work plan | Step model: suppliers, inputs, process, outputs, customers, enablers |
 |---|---|
-| Suppliers | - 7.2: the tests and stand-ins<br>- 6.1: the contracts and their users (who needs whom)<br>- 7.1: the wave 0 list<br>- Settings: the worker cap (default 1) |
-| Inputs | - Each test with the elements it needs<br>- The element dependency graph from the contracts<br>- The worker cap |
-| Process | 1. Graph (tool): which element needs which, from the contracts each uses.<br>2. Wave 0 (tool): the assumption tests. They run now, against the real harnesses and parts.<br>3. Wave 1 (tool; the agent checks it): a walking skeleton. The thinnest path through every element, end to end, with the trivial case of each contract. Plus what every element needs first: settings, the op log, the guard.<br>4. Later waves (tool): first what unblocks the most elements; then tests grouped by end-to-end path (story), so a worker finishes a whole path and frees its slot.<br>5. Check (tool): every test is in one wave; no test needs an element first built in a later wave; each wave can run within the worker cap. |
-| Outputs | - The wave plan: per wave its tests, its elements and the paths it finishes. It is the build order of chapter 8<br>- Wave 0 results: each assumption held or failed |
-| Customers | - 7.4<br>- Chapter 8: build order; one worker per path<br>- The person: progress as waves turn green |
-| Enablers | - Walking skeleton (Cockburn)<br>- Integration order: top-down with stand-ins, thread-based by feature (Pezzè and Young, ch. 21)<br>- Kanban: stop starting, start finishing<br>- Tools: `ch7/waves.py` |
-| Why the step pays | Without an order, workers build parts that wait for each other, and no path works until the end. |
-| Skip | When a change adds no test that crosses elements: its tests join the first open wave. |
-
-| 7.4 Red for the right reason | Step model: suppliers, inputs, process, outputs, customers, enablers |
-|---|---|
-| Suppliers | - 7.2: the tests, stand-ins and fakes<br>- 7.3: the wave plan |
-| Inputs | - Every test except wave 0<br>- The stand-ins, or the built code for a case written after it |
-| Process | 1. Run (tool): every test against the stand-ins.<br>2. Sort (tool): fails with "not implemented" from a stand-in: right. Passes: a finding (the test checks nothing, or the stand-in does too much). Fails for another reason (a fixture, a typo): a finding.<br>3. Can fail (tool): each want once against a wrong answer: the right text with the wrong exit code, or the right result in the wrong place. The case must fail. For a case written after its code: break the feature once and see the case fail (red on revert).<br>4. Fix (agent): each finding, until every test is red for the right reason.<br>5. Record (tool): the red report, kept with the cases. |
-| Outputs | - The red report: every test, why it fails, and that its want can fail |
-| Customers | - Chapter 8<br>- Gate 7 |
-| Enablers | - See it fail first (TDD)<br>- Mutation of the expected answer (a small form of mutation testing)<br>- Tools: the test runner (`SE_RED=1`, `SE_WRONG=1`) |
-| Why the step pays | A test that never failed may test nothing. A want that cannot fail lets a wrong build pass. |
-| Skip | Never for a new test. |
-
-| 8.1 Build an item | Step model: suppliers, inputs, process, outputs, customers, enablers |
-|---|---|
-| Suppliers | - 7.3: the waves (the order)<br>- 7.2: the tests, stand-ins and fakes<br>- 6.2: the designs (owned paths, behaviours)<br>- 6.1: the contracts<br>- The integrator: a worktree from the default branch |
-| Inputs | - The next item of the wave: its tests, its design, the contracts it uses and offers, the paths it may write<br>- The progress note and the recent history |
-| Process | 1. Take (tool): the next item of the current wave whose tests are red and that no worker holds; at most the worker cap (`work.max_workers`) at once. An item is done when its tests pass on the default branch; no list keeps a state that the tests do not show.<br>2. Start (agent): read the design, the contracts and the progress note; run the item's tests and see them red for the right reason.<br>3. Make it pass (agent): the least code that turns the item's tests green, inside its owned paths, through the I/O modules only. The tests run in memory, with the fakes.<br>4. Improve (agent): with the tests green, make the code simpler; run the affected tests after each change.<br>5. Hand in (agent): commit with the item's id; a short note: what was done, what the next worker should know. Then stop: the next item is the tool's choice.<br>6. Never: change a test, a contract or a design; skip or mark a test; write outside the owned paths. Each is a stuck case (8.4). |
-| Outputs | - A commit on the item's branch<br>- The progress note |
-| Customers | - 8.2 |
-| Enablers | - Red, green, refactor (Beck); outside-in TDD (Freeman and Pryce)<br>- One feature at a time; a pass field only the harness changes (Anthropic, 2025)<br>- Done means stop (v5)<br>- Tools: the in-memory test runner, the affected-test selector (F29) |
-| Why the step pays | One small item at a time leaves no half-built work when a context ends, and the tests say when it is done. The design is detailed enough to build from; a second plan would repeat it. |
+| Suppliers | - 5.5 and 5.6: the elements and the allocation<br>- 6.3: the contracts<br>- `prelim/`: the preliminary plan and the reuse index<br>- The person: the deadline (`plan.deadline`) |
+| Inputs | - The elements, the contracts, the reuse index<br>- The number of workers |
+| Process | 1. Cut (agent): the work into packages, each a card: what it needs, what it delivers, the files it owns, the tests that must pass, an estimate, its reviewer, what it serves.<br>2. Streams (agent): group the packages; the hand-offs between streams are the contracts of 6.3.<br>3. Schedule (tool): the packages on N workers, longest remaining chain first, risky packages first.<br>4. Bless (the person, in the cockpit). |
+| Outputs | - The packages in streams<br>- The schedule and its estimate against the deadline<br>- The baseline of the progress map |
+| Customers | - 6.6, 6.7<br>- Chapter 7: the queue follows the plan<br>- The cockpit |
+| Enablers | - Last Planner System (Ballard and Howell)<br>- Tools: `prelim/plan.py` |
+| Why the step pays | Each side of a hand-off promises to meet its contract, and the other side tests against that promise. So the streams run in parallel without waiting. |
 | Skip | Never. |
 
-| 8.2 Land an item | Step model: suppliers, inputs, process, outputs, customers, enablers |
+| 6.6 Enabler phase | Step model: suppliers, inputs, process, outputs, customers, enablers |
 |---|---|
-| Suppliers | - 8.1: the item's commit<br>- The default branch |
-| Inputs | - The item's branch<br>- The checks and the affected tests |
-| Process | 1. Merge (tool): the default branch into the item's branch, in a temporary tree.<br>2. Check (tool): the checks on the changed files, the block lists (F38), the contract suites (F39), the affected tests (F29). An I/O module that changed runs its suite against the real module here (C9).<br>3. Land (tool): only when all pass, move the default branch to exactly that tree.<br>4. Refuse (tool): otherwise, the item goes back to its worker with the failure; after the third refusal it is parked (8.4).<br>5. Bootstrap: until SE's own landing (E8) has landed, a short build script does steps 1 to 4; from then on, SE lands its own items. |
-| Outputs | - A default branch that passes its tests |
-| Customers | - 8.3<br>- The other workers: they start from the new default branch |
-| Enablers | - The "not rocket science" rule (Hoare; DEC8)<br>- Tools: the land script, later `se land` |
-| Why the step pays | A broken default branch stops every worker. Testing the merged tree before it moves keeps it green. |
+| Suppliers | - 6.5: the plan<br>- `prelim/design-input/`: the spikes<br>- RAID register: the assumptions about harnesses and bought parts |
+| Inputs | - The packages that speed up most other packages<br>- The tools that make the iteration run smoother<br>- Each assumption that a design rests on |
+| Process | 1. Pick (agent, tool): the modules that most other packages use, and the tools the iteration needs.<br>2. Spikes: each assumption about a harness or a bought part is tested first; held or failed.<br>3. A failed spike is a change request; the plan changes before the build depends on it. |
+| Outputs | - The enabler packages, built<br>- Each spike held or failed, with its evidence<br>- Change requests for failed spikes |
+| Customers | - 6.7<br>- Chapter 7: a package is ready when the spikes it rests on are done<br>- RAID register |
+| Enablers | - Walking skeleton (SyA 01)<br>- Wave 0 of iteration 1 |
+| Why the step pays | What a design assumes is tested before anything is built on it. A tool that every package uses pays back many times. |
+| Skip | When no package rests on an untested assumption and no enabler is missing. |
+
+| 6.7 Green points | Step model: suppliers, inputs, process, outputs, customers, enablers |
+|---|---|
+| Suppliers | - 6.2: the integration tests<br>- 6.5: the plan |
+| Inputs | - Each integration test and the packages it needs |
+| Process | 1. Mark (tool): each integration test at the last package it needs.<br>2. That package's acceptance runs the test and sees it green.<br>3. Between green points, every merge runs the contract suites of the interfaces it touches. |
+| Outputs | - The green points in the plan: the only milestones |
+| Customers | - Chapter 7: each package's acceptance<br>- The cockpit: the progress map (the stories' tests turning green) |
+| Enablers | - Last Planner System: the master schedule holds milestones only<br>- Burn-up of acceptance tests |
+| Why the step pays | Progress counts what works, not packages done. |
 | Skip | Never. |
 
-| 8.3 Close a wave | Step model: suppliers, inputs, process, outputs, customers, enablers |
+| 6.8 Red for the right reason | Step model: suppliers, inputs, process, outputs, customers, enablers |
 |---|---|
-| Suppliers | - 8.2: the landed items of the wave<br>- 7.3: the wave's cases |
-| Inputs | - The default branch when the wave's tests all pass<br>- The wave's cases, designs and contracts |
-| Process | 1. Integration test (tool): the wave's cases, run through the real `se` program with the real I/O modules (real files, real git, real harness events) in a temporary project. The same case tables as in memory; only the I/O modules differ.<br>2. Review (agent, not a builder of the wave): one per wave. The wave's code against its designs and contracts, with no knowledge of the builders' notes. Each finding with its evidence.<br>3. Fix (agent): each finding becomes an item of the next wave, or a change request.<br>4. Checkpoint (tool): a commit with the wave's trailer and its time and cost. |
-| Outputs | - A wave whose integration test passed, reviewed once |
-| Customers | - The next wave<br>- 8.5 |
-| Enablers | - Separate the agent that builds from the agent that judges (Anthropic, 2026)<br>- The gate review method (goldfish reviewer)<br>- Tools: the test runner in real mode |
-| Why the step pays | The fakes can hide a wrong assumption about the outside; the integration test finds it once per wave, not once per item. The builder judges its own work too kindly; a fresh reviewer finds drift while it is small. |
+| Suppliers | - 6.1, 6.2, 6.3: the acceptance, integration and contract tests |
+| Inputs | - Every test written in this chapter |
+| Process | 1. Run (tool): every test.<br>2. Each fails for the right reason: an element that is not built does not answer on the hub, so a test across it fails with "no responder".<br>3. Each want can fail: a test that passes before the build tests nothing. |
+| Outputs | - Every test red, each with its reason<br>- The tests that failed for a wrong reason, fixed |
+| Customers | - Chapter 7: what to make green<br>- Gate 6 |
+| Enablers | - Red, green, refactor (Beck) |
+| Why the step pays | A test that cannot fail, or fails for another reason, says nothing when it turns green. |
 | Skip | Never. |
 
-| 8.4 When stuck (optional) | Step model: suppliers, inputs, process, outputs, customers, enablers |
+| 7.1 Design input | Step model: suppliers, inputs, process, outputs, customers, enablers |
 |---|---|
-| Suppliers | - 8.1 and 8.2: an item that cannot pass |
-| Inputs | - The item, its failure and what the worker tried |
-| Process | 1. Name it (agent): a test that looks wrong; a contract that lacks something; a design that does not say; a part of the outside world that does not answer as assumed.<br>2. Route it (agent): a choice for the person -> a question, with the options and a recommendation; a gap in an earlier chapter -> a change request (story 3.2); a test or fake defect -> an item for the integrator, with the evidence.<br>3. Park it (tool): the item and what waits on it are parked; the build goes on with the next item.<br>4. Stop (tool): the run stops when no item is left, at a cap (time, cost, tries), or when the default branch cannot be made green. It never stops to wait for an answer. |
-| Outputs | - Questions for the person<br>- Change requests<br>- Parked items |
-| Customers | - The person<br>- Chapters 3 to 7: change requests<br>- 8.1: unparked items |
+| Suppliers | - 6.5: the plan and the package's card<br>- 6.3: the contracts it uses and offers<br>- 6.2 and 6.7: the tests it must turn green<br>- Earlier packages: the findings handed forward |
+| Inputs | - The package's card<br>- The findings handed to it |
+| Process | 1. Write (design front, agent): the package's design input, as late as possible: the change, its tests (red), its plan. Open points and decisions are marked, each with a proposal.<br>2. Check (tool): every mechanical check runs before anyone reviews.<br>3. Bless on the work item page: the person for what touches the product, an agent for enablers, spikes and tools. A bless freezes the input with its fingerprint. |
+| Outputs | - A blessed design input on the work item page<br>- Its tests, red |
+| Customers | - 7.2 |
+| Enablers | - Flow direction (`ch8/flow-direction.md`)<br>- The A3 report (Toyota)<br>- Story 10 |
+| Why the step pays | Written just before the work, the design input takes in what the packages before it found. No element is designed twice. |
+| Skip | Never. |
+
+| 7.2 Build | Step model: suppliers, inputs, process, outputs, customers, enablers |
+|---|---|
+| Suppliers | - 7.1: the blessed design input<br>- The queue in the cockpit |
+| Inputs | - A ready package: its input blessed, the spikes it rests on done |
+| Process | 1. Take (tool): a worker takes a ready package, within the worker cap.<br>2. Build (build front, agent): until its tests are green. It changes no test and no contract.<br>3. Test (tool): SE runs the tests itself; the agent's claim is no evidence.<br>4. Output (agent): the result per goal with evidence, the deviations, the checks handed to later packages, the learnings. |
+| Outputs | - The package's code with its tests green<br>- The output on the work item page |
+| Customers | - 7.3 |
+| Enablers | - Red, green, refactor (Beck); outside-in TDD (Freeman and Pryce)<br>- Harnesses for long-running agents (Anthropic, 2025) |
+| Why the step pays | One small package at a time leaves no half-built work when a context ends, and the tests say when it is done. |
+| Skip | Never. |
+
+| 7.3 Output and merge | Step model: suppliers, inputs, process, outputs, customers, enablers |
+|---|---|
+| Suppliers | - 7.2: the output |
+| Inputs | - The output on the work item page<br>- SE's own test run |
+| Process | 1. Check (tool): every mechanical check runs before the review.<br>2. Bless the output, or send it back with a note, on the work item page.<br>3. Merge (tool, DEC26): merge the package onto main, run the affected tests on the merged result, push the tested commit.<br>4. Hand forward: each finding goes into a later package's design input.<br>5. At a green point, its integration test runs. |
+| Outputs | - The package merged into main<br>- The findings handed forward<br>- The green points reached |
+| Customers | - Later packages<br>- The cockpit: the progress map<br>- Chapter 8 |
+| Enablers | - The "not rocket science" rule<br>- A bless binds to the output's hash (DEC21)<br>- Stories 10 and 12 |
+| Why the step pays | Main passes its tests at every moment, and the person accepts what touches the product. |
+| Skip | Never. |
+
+| 7.4 When stuck (optional) | Step model: suppliers, inputs, process, outputs, customers, enablers |
+|---|---|
+| Suppliers | - 7.2 and 7.3: a package that cannot pass |
+| Inputs | - The package, its failure and what the worker tried |
+| Process | 1. Name it (agent): a test that looks wrong; a contract that lacks something; a design input that does not say; a part of the outside world that does not answer as assumed.<br>2. Route it (agent): a choice for the person -> a question, with the options and a recommendation; a gap in an earlier chapter -> a change request (story 3.2); a test defect -> a finding on the package, with the evidence.<br>3. Park it (tool): the package and what waits on it are parked; the work goes on with the next ready package.<br>4. Stop (tool): the run stops when no ready package is left, at a cap (time, cost, tries), or when main cannot be made green. It never stops to wait for an answer. |
+| Outputs | - Questions for the person<br>- Change requests<br>- Parked packages |
+| Customers | - The person<br>- Chapters 3 to 6: change requests<br>- 7.2: unparked packages |
 | Enablers | - Write a note and go on (practitioner reports on unattended runs)<br>- Change requests and feed forward (story 3.2, F37) |
 | Why the step pays | An agent alone at night either waits, guesses or works around a test. A note keeps the work moving and the choices with the person. |
 | Skip | When nothing is stuck. |

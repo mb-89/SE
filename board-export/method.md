@@ -22,7 +22,7 @@ How we work on the book (every chapter)
 - Harness: the program that runs the agent, such as Claude Code.
 - Project state: where each item stands in the process: which steps are green, out of date or unknown, and what is blessed, frozen or backlogged. Derived from the repository, never stored.
 - Checkpoint: the recorded end of a step, from which a step counts as green.
-- The plan: the order of the work packages, made in chapter 7; the queue follows it.
+- The plan: the order of the work packages, made in 6.5; the queue follows it.
 - Bless: a person's approval of a work item's design input or output. A blessed input is frozen.
 - Tab: one part of a work item's page that a person can send back with a note.
 - Pool: the waiting actions of one role.
@@ -164,7 +164,7 @@ Each finding from 1 to 6 gets its impact and difficulty, and a proposed fix with
 Sources: [Google style guide goals](https://google.github.io/styleguide/cppguide.html), [NASA cockpit checklists](https://ntrs.nasa.gov/citations/19910017830), [Queensland sunset review](https://s3.treasury.qld.gov.au/files/Guidance-Note-Sunset-review.pdf), [One in, one out](https://www.bundesregierung.de/breg-de/aktuelles/die-buerokratiebremse-one-in-one-out-regel-1964512)
 
 **Interface requirements** (ISO/IEC/IEEE 29148, INCOSE, NASA)
-Chapter 2 identifies each outside box in the context diagram. Chapter 3 writes one interface requirement per box, solution-free: what crosses, which way, which fixed outside standard, "as defined in" its definition. Chapter 6.1 writes the definitions (contracts, page details), as an interface control document does.
+Chapter 2 identifies each outside box in the context diagram. Chapter 3 writes one interface requirement per box, solution-free: what crosses, which way, which fixed outside standard, "as defined in" its definition. Chapter 6 writes the definitions (the usage in 6.1, the contracts in 6.3), as an interface control document does.
 Sources: [29148 SRS template](https://github.com/G7DAO/idea-submission-guidelines/blob/main/SRS-Template.md), [INCOSE 2010: Writing and managing interface requirements](https://web.mst.edu/%7Elib-circ/files/Special%20Collections/INCOSE2010/Writing%20and%20Managing%20Interface%20Requirements.pdf), [INCOSE 2010: interfaces tutorial](https://web.mst.edu/lib-circ/files/Special%20Collections/INCOSE2010/Everything%20you%20wanted%20to%20know%20avout%20interfaces,%20but%20were%20afraid%20to%20ask.pdf), [NASA IRD outline](https://www.nasa.gov/reference/appendix-l-interface-requirements-document-outline/)
 
 **8 Verdict, by the person**
@@ -311,7 +311,7 @@ Use: chapter 5.
 
 **Walking skeleton** (SyA 01)
 Iteration 1 builds a thin system that covers the basic function and the qualities that drive the architecture. Then feedback, refactoring and small additions.
-Use: chapter 7.
+Use: 6.6 and 6.7 (the first green point).
 
 **Technical debt** (SyA 22)
 The gap between the actual and the best cost of change. Keep it visible and priced; put internal quality into "technically done"; take debt only with a payback plan.
@@ -319,7 +319,7 @@ Use: chapter 7; RAID debts.
 
 **Architecture review** (SyA 08)
 Choose the review by its goal: quick or full, measured or judged, 3 to 5 key areas. Each finding as context, problem, solution. ATAM when quality trade-offs are in doubt. Reviewers find; architects solve.
-Use: chapter 8; every gate.
+Use: chapter 7; every gate.
 
 **Function structure** (Pahl & Beitz, IDEF0, INCOSE)
 A function turns an input flow into an output flow: verb plus noun, and the output differs from the input. Requirements say what a person gets; flows say what passes inside.
@@ -329,7 +329,7 @@ The function DSM (also the N² chart) is derived from the joins, never drawn. Cl
 **Trace view** (quack prototype, 25 Sep)
 One HTML page over a code tree. Overview: the V and a 3D city (a building is a file; height and colour by links, lines, git changes, coverage). A level: tree, columns, structure matrix (clusters by IGTA-plus over Thebeau, Leiden, Louvain, or your own groups), block diagram, levelled map, onion; call graph for code.
 Where: quackitect `prototype/trace-view/`. Build (the header of `build3.py`): `./RUNME.sh index`, the coverage runs, then `extract2.py`, `build3.py`, `build2.py`.
-Use: 5.5, 5.6, chapter 8.
+Use: 5.5, 5.6, chapter 7.
 
 **Clustering a structure** (Baldwin and Clark 2000; Sharman and Yassine 2004; Newman 2006; Hohpe and Woolf 2003)
 1. Derive the DSM from the flows; a tie counts 1 / (readers of its type).
