@@ -15,9 +15,72 @@ milestones:
   M3: "Inner loop: a package goes from the plan to dev through two blesses, started by the dispatcher (Stories 10, 11, 12)"
   M4: "Learn and ship: notes become a field report, a retro reads the logs, a release goes out (Stories 5, 7, 9)"
 
+# The build plan starts with an enabler phase (asked at every plan): modules most other packages use, and tools that
+# make this iteration run smoother (built permanent at once). If none is needed, enabler_phase.none says why.
+enabler_phase:
+  question: "Which modules speed up most other packages, and which tools make this iteration run smoother?"
+
 packages:
+# ---------------------------------------------------------------- enabler phase: tools for this iteration
+- id: PL1
+  phase: enabler
+  title: se plan - cards, schedule and Gantt chart
+  element: Work queue
+  kind: tool
+  serves: [F57.a, F58.a, F58.b]
+  in: []
+  out: "`se plan` reads the cards, checks them (inputs exist, no cycle, fields, coverage, the enabler phase), schedules them on N workers and writes the plan page and the Gantt chart; replaces prelim/plan.py"
+  where: [se/internal/plan/]
+  test: on this plan it gives the same findings and schedule as plan.py; a plan with no enabler phase and no reason is refused
+  days: 2
+  review: person
+  confidence: high
+  milestone: M1
+- id: DI1
+  phase: enabler
+  title: Design input check
+  element: Checks
+  kind: tool
+  serves: [F44, F57.b, Q5]
+  in: []
+  out: "`se check` finds a design input without its front matter, a section of the shape, or a goal without its test, so a review reads content, not form"
+  where: [se/internal/checks/designinput/]
+  test: each of the 29 design inputs passes; a planted missing section, field and goal test each give one finding with cause and remedy
+  days: 1
+  review: person
+  confidence: medium
+  milestone: M1
+- id: SB1
+  phase: enabler
+  title: Sandbox repository
+  element: Version control
+  kind: tool
+  serves: [F57.d, IF6.b]
+  in: []
+  out: a private sandbox repository with a seed project, reset to its seed by one command; the spikes and the inner loop packages run against it
+  where: [se/tests/sandbox/]
+  test: a reset after a planted change gives the seed again; no call reaches a repository other than the sandbox
+  days: 0.5
+  review: agent
+  confidence: high
+  milestone: M1
+- id: BR1
+  phase: enabler
+  title: Worker brief from a card
+  element: Work queue
+  kind: tool
+  serves: [C1.a, F57.d]
+  in: []
+  out: from a card and its design input, the brief a child session starts with - its branch, the files it owns, its tests, whom it reports to and its row range in the change log; the start port sends the same brief later
+  where: [se/internal/brief/]
+  test: the brief for each card with design input names branch, files, tests and a row range that overlaps no other open brief
+  days: 1
+  review: person
+  confidence: medium
+  milestone: M1
 # ---------------------------------------------------------------- wave 0: what the designs rest on
 - id: SP1
+  phase: enabler
   title: Embedded NATS hub, one per machine
   element: Hub
   kind: spike
@@ -61,7 +124,7 @@ packages:
   element: Work queue
   kind: spike
   serves: [IF6.b, DEC-9d, DEC18]
-  in: []
+  in: [SB1]
   out: a note - conditional requests (ETag, 304 not counted), blocked-by links through the REST API, the issue body limit against a real design input, write-once with a re-read, cost per dispatcher poll
   where: [ch5/i2/spikes/github-issues/]
   test: each question answered with a measured call count or a held/failed verdict, on a sandbox repository
@@ -85,6 +148,7 @@ packages:
 
 # ---------------------------------------------------------------- infrastructure
 - id: MSG1
+  phase: enabler
   title: The message types and their contract kit
   element: Hub
   kind: enabler
@@ -98,6 +162,7 @@ packages:
   confidence: high
   milestone: M1
 - id: HUB1
+  phase: enabler
   title: The hub in the se daemon
   element: Hub
   kind: enabler
@@ -111,6 +176,7 @@ packages:
   confidence: high
   milestone: M1
 - id: LOG1
+  phase: enabler
   title: Log
   element: Log
   kind: feature
@@ -124,6 +190,7 @@ packages:
   confidence: high
   milestone: M1
 - id: VC1
+  phase: enabler
   title: The version control port
   element: Version control
   kind: port
@@ -150,6 +217,7 @@ packages:
   confidence: high
   milestone: M2
 - id: IT1
+  phase: enabler
   title: Items and the warm index
   element: Items
   kind: feature
@@ -244,6 +312,7 @@ packages:
   confidence: medium
   milestone: M2
 - id: RG1
+  phase: enabler
   title: The tool registry - one source for the command line and MCP
   element: Process steps
   kind: port
@@ -356,7 +425,7 @@ packages:
   element: Agent binding
   kind: feature
   serves: [C1.a, C1.e, IF1.d, DEC-3c, DEC-3e, DEC-10a, DEC19, DEC23, DEC28]
-  in: [HUB1, MSG1, LOG1]
+  in: [HUB1, MSG1, LOG1, BR1]
   out: "the start port: \"start a session for package X\" with a brief; the ACP adapter starts the session, sets mode default, streams usage and notes into the log; a fake adapter for tests"
   where: [se/internal/agent/start/, se/internal/agent/acp/]
   test: a start message gives a running ACP session in default mode; its usage reaches the log; a fake adapter passes the same contract suite; a refused start falls to the next adapter
