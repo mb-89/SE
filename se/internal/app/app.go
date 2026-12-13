@@ -173,6 +173,9 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int
 	if x.Programs != nil {
 		line.Terminal = x.Programs.Terminal
 	}
+	if x.Files != nil {
+		line.ReadFile = func(p string) ([]byte, error) { return x.Files.Read(x.Path(p)) }
+	}
 	if code, ok := line.Run(args, stdout, stderr); ok { // a command of the manifests (RG1.2)
 		return code
 	}

@@ -33,6 +33,8 @@ type Line struct {
 	Stdin io.Reader
 	// Terminal says whether stdin is a person's terminal (sio.Programs.Terminal). nil: none is.
 	Terminal func(io.Reader) bool
+	// ReadFile reads the file of a word @<path> (RG1.7). nil: no file can be read.
+	ReadFile func(path string) ([]byte, error)
 }
 
 // instance is the shell's instance in wiring.yaml.
@@ -75,7 +77,7 @@ func (l Line) Run(args []string, stdout, stderr io.Writer) (int, bool) {
 		fmt.Fprint(stdout, Help(t))
 		return 0, true
 	}
-	in, fixes, err := ParseCorrected(t, rest)
+	in, fixes, err := Input{Stdin: l.Stdin, ReadFile: l.ReadFile}.Parse(t, rest)
 	if err != nil {
 		return refuse(stderr, err), true
 	}
@@ -216,6 +218,9 @@ func Help(t registry.Tool) string {
 		fmt.Fprintf(&b, "  %-*s  %s\n", width, label(in), text)
 	}
 	b.WriteString("  " + fmt.Sprintf("%-*s", width, "-h, --help") + "  this help\n")
+	if slices.ContainsFunc(t.Inputs, takesText) { // DEC-U28: long text never needs shell quotes (RG1.7)
+		b.WriteString("a text input takes @<file> for a file's text, or - (stdin); @@ starts a text with @\n")
+	}
 	return b.String()
 }
 
@@ -259,6 +264,11 @@ func Parse(t registry.Tool, words []string) (map[string]any, error) {
 // ParseCorrected is Parse with the corrections it made (RG1.4, F33): a flag name or a value of an input with values
 // that has one certain reading (registry.Correct) is read as it; two readings are refused, naming both.
 func ParseCorrected(t registry.Tool, words []string) (map[string]any, []registry.Correction, error) {
+	return parse(t, words, nil)
+}
+
+// parse is the generated parser. src reads the words @<path> and - of a text input (RG1.7); nil reads none.
+func parse(t registry.Tool, words []string, src *Input) (map[string]any, []registry.Correction, error) {
 	args := map[string]any{}
 	var fixes []registry.Correction
 	var pos []registry.Input
@@ -304,7 +314,15 @@ func ParseCorrected(t registry.Tool, words []string) (map[string]any, []registry
 			return nil, nil, bad(w + " needs a value")
 		}
 		i++
-		v, fix, err := corrected(in, w, words[i])
+		word := words[i]
+		if takesText(in) {
+			txt, err := src.text(w, word)
+			if err != nil {
+				return nil, nil, err
+			}
+			word = txt
+		}
+		v, fix, err := corrected(in, w, word)
 		if err != nil {
 			return nil, nil, bad(w + " " + err.Error())
 		}
@@ -317,7 +335,13 @@ func ParseCorrected(t registry.Tool, words []string) (map[string]any, []registry
 		}
 		word := loose[0]
 		loose = loose[1:]
-		if i == len(pos)-1 && in.Type == "text" {
+		if takesText(in) && (len(loose) == 0 || i < len(pos)-1) { // the whole value: one word (F1)
+			txt, err := src.text("<"+in.Name+">", word)
+			if err != nil {
+				return nil, nil, err
+			}
+			word = txt
+		} else if i == len(pos)-1 && in.Type == "text" {
 			word = strings.Join(append([]string{word}, loose...), " ")
 			loose = nil
 		}
