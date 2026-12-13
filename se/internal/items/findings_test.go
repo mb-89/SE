@@ -148,7 +148,7 @@ func TestLinkToADeletedItem(t *testing.T) {
 	r.src.Remove("docs/F13.md")
 	r.burst()
 	fs, _ := r.findings()
-	want := []string{"items.link-missing@docs/F12.md:[[F13]]", "items.link-missing@docs/F14.md:[[docs/F13]]"}
+	want := []string{"items.link-missing@docs/F12.md#F13", "items.link-missing@docs/F14.md#docs/F13"}
 	if !slices.Equal(ids(fs), want) {
 		t.Fatalf("findings/items after the delete: %v; want %v", ids(fs), want)
 	}
@@ -175,9 +175,9 @@ func TestAmbiguousLink(t *testing.T) {
 	w.commit()
 	r := findingRig(t, w)
 	fs, _ := r.findings()
-	f := fs["items.link-ambiguous@docs/a.md:[[c]]"]
+	f := fs["items.link-ambiguous@docs/a.md#c"]
 	if f == nil {
-		t.Fatalf("findings/items: %v; want items.link-ambiguous@docs/a.md:[[c]]", ids(fs))
+		t.Fatalf("findings/items: %v; want items.link-ambiguous@docs/a.md#c", ids(fs))
 	}
 	if f.Rule != RuleLinkAmbiguous || !strings.Contains(f.Cause, "docs/c.md") || !strings.Contains(f.Cause, "docs/sub/c.md") {
 		t.Errorf("the finding: %+v; want the rule and both files in the cause", f)
@@ -200,7 +200,7 @@ func TestPutAndIndexFindingsTogether(t *testing.T) {
 	r := watchWith(t, w, x, rep)
 	s := NewServer(x, w.tree, reviewCheck)
 	s.Report(rep)
-	missing := "items.link-missing@docs/review/gate-6.md:[[F99]]"
+	missing := "items.link-missing@docs/review/gate-6.md#F99"
 	put := func(answer string) {
 		t.Helper()
 		ask := &msg.Request{Kind: PutName, Args: map[string]any{"path": "docs/review/gate-6.md", "template": "review",
@@ -220,7 +220,7 @@ func TestPutAndIndexFindingsTogether(t *testing.T) {
 	r.src.Remove("docs/F13.md")
 	r.burst()
 	fs, _ = r.findings()
-	want := []string{"items.link-missing@docs/F12.md:[[F13]]", missing, "items.template@docs/review/gate-6.md"}
+	want := []string{"items.link-missing@docs/F12.md#F13", missing, "items.template@docs/review/gate-6.md"}
 	if !slices.Equal(ids(fs), want) {
 		t.Errorf("after a delete: %v; want %v", ids(fs), want)
 	}
@@ -255,7 +255,7 @@ func TestReportOncePerChange(t *testing.T) {
 	if rep.writes() != writes {
 		t.Errorf("a second report with no change: %d writes; want none", rep.writes()-writes)
 	}
-	if got := IndexFindings(x); len(got) != 1 || got[0].ID != "items.link-missing@docs/F12.md:[[gone]]" {
+	if got := IndexFindings(x); len(got) != 1 || got[0].ID != "items.link-missing@docs/F12.md#gone" {
 		t.Errorf("IndexFindings: %+v", got)
 	}
 }

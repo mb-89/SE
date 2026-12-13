@@ -1,0 +1,19 @@
+# registry/manifests, the input of the settings/effective example "a session setting": one manifest that declares
+# the parameter finding.no-example. Recorded by ST1.1.
+- type: item
+  v: 1
+  path: se/internal/registry/manifests/checks.yaml
+  template: manifest/1
+  hash: 5e1a0c2f9b7d
+  fields:
+    element: checks
+    commands: []
+    guards: []
+    parameters:
+      - key: finding.no-example
+        type: text
+        default: error
+        values: ["off", info, warn, error, critical]
+        help: the level of the finding that a requirement has no example
+    help: []
+  body: ""

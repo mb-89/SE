@@ -1,0 +1,257 @@
+package settings
+
+import (
+	"strings"
+	"testing"
+	"testing/fstest"
+
+	sio "se/internal/io"
+	"se/internal/msg"
+	"se/internal/msg/kit"
+	"se/internal/registry"
+)
+
+// params are made-up parameters for the unit tests.
+func params() []Param {
+	return []Param{
+		{Key: "finding.no-example", Type: "text", Default: "error", Values: []string{"off", "info", "warn", "error", "critical"}},
+		{Key: "plan.deadline", Type: "text", Default: ""},
+		{Key: "workers.cap", Type: "int", Default: 2},
+		{Key: "rule.links.level", Type: "text", Default: "error"},
+		{Key: "guard.no-example", Type: "text", Default: "on", Values: []string{"on", "off"}, Guard: true},
+	}
+}
+
+func find(t *testing.T, ss []*msg.Settings, key string) *msg.Settings {
+	t.Helper()
+	for _, s := range ss {
+		if s.Key == key {
+			return s
+		}
+	}
+	t.Fatalf("no setting %s in %d settings", key, len(ss))
+	return nil
+}
+
+func project(t *testing.T, text string) map[string]Entry {
+	t.Helper()
+	p, probs := ParseProject([]byte(text))
+	if len(probs) > 0 {
+		t.Fatalf("ParseProject: %v", probs)
+	}
+	return p
+}
+
+// T1 (card): one setting in three places resolves to the session value, then the project value, then the default.
+func TestThreeLayersResolveInOrder(t *testing.T) {
+	proj := project(t, "finding.no-example: info\n")
+	sess := []Override{{Key: "finding.no-example", Value: "warn", By: "person"}}
+	cases := []struct {
+		name          string
+		proj          map[string]Entry
+		sess          []Override
+		value, source string
+		by            string
+	}{
+		{"all three", proj, sess, "warn", "session", "person"},
+		{"project and default", proj, nil, "info", "project", "person"},
+		{"default only", nil, nil, "error", "default", "se"},
+		{"session and default", nil, sess, "warn", "session", "person"},
+	}
+	for _, c := range cases {
+		ss, probs := Resolve(params(), c.proj, c.sess)
+		if len(probs) > 0 {
+			t.Errorf("%s: problems %v", c.name, probs)
+		}
+		if len(ss) != len(params()) {
+			t.Errorf("%s: %d settings, want %d", c.name, len(ss), len(params()))
+			continue
+		}
+		s := find(t, ss, "finding.no-example")
+		if s.Value != c.value || s.Origin != c.source || s.By != c.by {
+			t.Errorf("%s: %v (%s, by %s); want %s (%s, by %s)", c.name, s.Value, s.Origin, s.By, c.value, c.source, c.by)
+		}
+	}
+}
+
+// T2 (card): a hand edit of se.yaml applies at the next read.
+func TestHandEditAppliesAtNextRead(t *testing.T) {
+	files := fstest.MapFS{ProjectFile: {Data: []byte("finding:\n  no-example: info\n")}}
+	h := fakeWriter(t, files, nil)
+	ss := h.write(t)
+	if s := find(t, ss, "finding.no-example"); s.Value != "info" || s.Origin != "project" {
+		t.Fatalf("first read: %v (%s); want info (project)", s.Value, s.Origin)
+	}
+	files[ProjectFile] = &fstest.MapFile{Data: []byte("finding:\n  no-example: critical\n")}
+	ss = h.write(t)
+	if s := find(t, ss, "finding.no-example"); s.Value != "critical" {
+		t.Errorf("after the hand edit: %v; want critical", s.Value)
+	}
+	delete(files, ProjectFile)
+	ss = h.write(t)
+	if s := find(t, ss, "finding.no-example"); s.Value != "error" || s.Origin != "default" {
+		t.Errorf("after se.yaml is gone: %v (%s); want error (default)", s.Value, s.Origin)
+	}
+}
+
+// T3: nested and dotted keys both resolve; steps and template are not settings of this package.
+func TestNestedAndDottedKeys(t *testing.T) {
+	p, probs := ParseProject([]byte(`template: settings/1
+rule:
+  links:
+    level: warn
+workers.cap: 1
+plan:
+  deadline: 2027-03-01
+steps:
+  "3.2":
+    tools-first: refuse
+`))
+	if len(probs) > 0 {
+		t.Fatalf("ParseProject: %v", probs)
+	}
+	ss, probs := Resolve(params(), p, nil)
+	if len(probs) > 0 {
+		t.Errorf("Resolve: %v", probs)
+	}
+	for key, want := range map[string]any{"rule.links.level": "warn", "workers.cap": 1, "plan.deadline": "2027-03-01"} {
+		if s := find(t, ss, key); s.Value != want || s.Origin != "project" {
+			t.Errorf("%s: %#v (%s); want %#v (project)", key, s.Value, s.Origin, want)
+		}
+	}
+	for k := range p {
+		if strings.HasPrefix(k, "steps") || k == "template" {
+			t.Errorf("the key %s is read as a setting", k)
+		}
+	}
+}
+
+// T4: an unknown key, a value outside the list, a wrong type and broken YAML are not applied and give Q5.
+func TestBadValuesAreNotApplied(t *testing.T) {
+	cases := []struct{ name, yaml, key string }{
+		{"unknown key", "finding.no-exampel: warn\n", "finding.no-example"},
+		{"value outside the list", "finding.no-example: loud\n", "finding.no-example"},
+		{"wrong type", "workers.cap: many\n", "workers.cap"},
+	}
+	for _, c := range cases {
+		p, probs := ParseProject([]byte(c.yaml))
+		ss, more := Resolve(params(), p, nil)
+		probs = append(probs, more...)
+		if len(probs) != 1 {
+			t.Errorf("%s: %d problems, want 1: %v", c.name, len(probs), probs)
+			continue
+		}
+		kit.Refused(t, probs[0])
+		if s := find(t, ss, c.key); s.Origin != "default" {
+			t.Errorf("%s: %s comes from %s; want the default", c.name, c.key, s.Origin)
+		}
+	}
+	if r := firstProblem(ParseProject([]byte("finding.no-exampel: warn\n"))); r != nil {
+		t.Errorf("an unknown key is a problem of Resolve, not of the parse: %v", r)
+	}
+	_, probs := Resolve(params(), project(t, "finding.no-exampel: warn\n"), nil)
+	if len(probs) == 1 && !strings.Contains(probs[0].Remedy, "finding.no-example") {
+		t.Errorf("the remedy of an unknown key names no close key: %s", probs[0].Remedy)
+	}
+	_, probs = ParseProject([]byte("finding: [unclosed\n"))
+	if len(probs) != 1 {
+		t.Fatalf("broken YAML: %d problems, want 1", len(probs))
+	}
+	kit.Refused(t, probs[0])
+	// A bad session value falls back to the project.
+	ss, probs := Resolve(params(), project(t, "finding.no-example: info\n"),
+		[]Override{{Key: "finding.no-example", Value: "loud", By: "person"}})
+	if s := find(t, ss, "finding.no-example"); len(probs) != 1 || s.Value != "info" {
+		t.Errorf("a bad session value: %v with %d problems; want info with 1", s.Value, len(probs))
+	}
+}
+
+func firstProblem(_ map[string]Entry, probs []*msg.Refusal) *msg.Refusal {
+	if len(probs) == 0 {
+		return nil
+	}
+	return probs[0]
+}
+
+// T5: a guard above the default needs a reason; without one it stays where it was.
+func TestGuardNeedsAReason(t *testing.T) {
+	ss, probs := Resolve(params(), project(t, "guard.no-example: \"off\"\n"), nil)
+	if s := find(t, ss, "guard.no-example"); s.Value != "on" || s.Origin != "default" || len(probs) != 1 {
+		t.Errorf("a guard off without why: %v (%s) with %d problems; want on (default) with 1", s.Value, s.Origin, len(probs))
+	}
+	ss, probs = Resolve(params(), project(t, `guard:
+  no-example:
+    value: "off"
+    why: the old requirements have no examples yet
+`), nil)
+	s := find(t, ss, "guard.no-example")
+	if len(probs) > 0 || s.Value != "off" || s.Origin != "project" || s.Why == "" {
+		t.Errorf("a guard off with why: %+v %v; want off (project) with the reason", s, probs)
+	}
+	ss, probs = Resolve(params(), nil, []Override{{Key: "guard.no-example", Value: "off", By: "person"}})
+	if s := find(t, ss, "guard.no-example"); s.Origin != "default" || len(probs) != 1 {
+		t.Errorf("a session guard without why: %s with %d problems; want the default with 1", s.Origin, len(probs))
+	}
+}
+
+// T6: each installed component gets component.<name>; a key a manifest declares stays the manifest's.
+func TestComponentsFromTheInstallRecord(t *testing.T) {
+	manifests := sio.Value{Name: "registry/manifests", Provided: true, Messages: []msg.Message{&msg.Item{
+		Path: "m/settings.yaml", Template: "manifest/1", Hash: "1",
+		Fields: map[string]any{"element": "settings", "parameters": []any{map[string]any{
+			"key": "component.release-notes", "type": "text", "default": "off", "values": []any{"on", "off"}}}}}}}
+	install := sio.Value{Name: "install/record", Provided: true, Messages: []msg.Message{&msg.Item{
+		Path: "install/record", Template: "install-record/1", Hash: "1",
+		Fields: map[string]any{"version": "0.9.1", "components": map[string]any{"release-notes": "1.0", "vale": "3.7"}}}}}
+	ps, err := Params(manifests, install)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]any{}
+	for _, p := range ps {
+		got[p.Key] = p.Default
+	}
+	if len(ps) != 2 || got["component.release-notes"] != "off" || got["component.vale"] != "on" {
+		t.Errorf("Params: %v; want component.release-notes off (the manifest's) and component.vale on", got)
+	}
+}
+
+// T7: every parameter and guard of the built-in manifests is in the value, at its default.
+func TestEveryManifestParameterIsResolved(t *testing.T) {
+	ss := builtinDefaults(t)
+	keys := map[string]bool{}
+	for _, s := range ss {
+		keys[s.Key] = true
+		if s.Origin != "default" || s.By != "se" {
+			t.Errorf("%s: %s by %s; want the default by se", s.Key, s.Origin, s.By)
+		}
+	}
+	fsys, root := registry.Builtin()
+	ms, err := registry.Load(fsys, root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := 0
+	for _, m := range ms {
+		for _, p := range m.Parameters {
+			n++
+			if !keys[p.Key] {
+				t.Errorf("the parameter %s of %s is not resolved", p.Key, m.Element)
+			}
+		}
+		for _, g := range m.Guards {
+			n++
+			if !keys["guard."+g.Name] {
+				t.Errorf("the guard %s of %s is not resolved", g.Name, m.Element)
+			}
+		}
+	}
+	if n == 0 || len(ss) != n {
+		t.Errorf("%d settings for %d parameters and guards", len(ss), n)
+	}
+	for _, key := range []string{"private.list"} { // PC1 reads it
+		if !keys[key] {
+			t.Errorf("%s is not registered", key)
+		}
+	}
+}

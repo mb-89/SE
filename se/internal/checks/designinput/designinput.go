@@ -165,9 +165,9 @@ func untested(p string, doc Doc, lines bool) []msg.Finding {
 	return out
 }
 
-// finding gives a finding in the Q5 shape. Its id is the rule, the path and what is missing.
+// finding gives a finding in the Q5 shape. Its id is <rule>@<path>#<what is missing> (CK1.1, checks.ID).
 func finding(p, rule, what string, line int, cause, expectation, remedy string) msg.Finding {
-	return msg.Finding{ID: rule + "/" + p + "/" + what, Rule: rule, Severity: "error", Path: p, Line: line,
+	return msg.Finding{ID: rule + "@" + p + "#" + strings.ToLower(what), Rule: rule, Severity: "error", Path: p, Line: line,
 		Cause: cause, Expectation: expectation, Remedy: remedy, Link: "se help " + rule}
 }
 

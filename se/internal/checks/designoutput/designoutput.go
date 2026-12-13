@@ -57,7 +57,7 @@ func check(it *msg.Item, offset int) []msg.Finding {
 			continue
 		}
 		out = append(out, msg.Finding{
-			ID:          RuleSection + "/" + it.Path + "/" + strings.ReplaceAll(strings.ToLower(s), " ", "-"),
+			ID:          RuleSection + "@" + it.Path + "#" + strings.ReplaceAll(strings.ToLower(s), " ", "-"), // CK1.1, checks.ID
 			Rule:        RuleSection,
 			Severity:    "error",
 			Path:        it.Path,

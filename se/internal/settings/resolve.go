@@ -1,0 +1,442 @@
+// Package settings is the element Settings (ST1). This file resolves each registered parameter to its effective
+// value and its source: the session over the project (se.yaml) over the registered default (F11.e, DEC-U13). The
+// order is old SE's (state/setting.go, Layers.Get); the walk of a dotted key through nested maps is quack5's
+// (src/q/layers.go, Filed).
+package settings
+
+import (
+	"errors"
+	"fmt"
+	"io/fs"
+	"maps"
+	"math"
+	"slices"
+	"sort"
+	"strings"
+	"time"
+
+	"gopkg.in/yaml.v3"
+
+	"se/internal/cli"
+	sio "se/internal/io"
+	"se/internal/msg"
+)
+
+// Name is the value this package writes.
+const Name = "settings/effective"
+
+// ProjectFile is the project's settings file at the top of the project (DEC-U13).
+const ProjectFile = "se.yaml"
+
+// The sources of a value (contracts.cue, #Settings.source).
+const (
+	FromDefault = "default"
+	FromProject = "project"
+	FromSession = "session"
+)
+
+// skipped gives the top keys of se.yaml that are no parameters of this package: per-step overrides (steps:) and the
+// template mark.
+func skipped() []string { return []string{"steps", "template"} }
+
+// Param is one registered parameter: its key, type, default and allowed values.
+type Param struct {
+	Key     string
+	Type    string // text, bool, int, number, list or any (MF1.1 F7)
+	Default any
+	Values  []string
+	Guard   bool // a guard's key guard.<name>: a value above the default needs a reason
+}
+
+// Override is one session (chat) setting.
+type Override struct {
+	Key   string
+	Value any
+	By    string
+	Why   string
+}
+
+// Entry is one value of se.yaml, with the reason and the setter of its long form.
+type Entry struct {
+	Value any
+	Why   string
+	By    string
+}
+
+// Params gives the registered parameters: those of the manifests (parameters, and guard.<name> for each guard),
+// then one component.<name> for each installed component that no manifest declares.
+func Params(manifests, install sio.Value) ([]Param, error) {
+	var out []Param
+	seen := map[string]bool{}
+	add := func(p Param) {
+		if !seen[p.Key] {
+			seen[p.Key] = true
+			out = append(out, p)
+		}
+	}
+	for _, m := range manifests.Messages {
+		it, err := item("registry/manifests", m)
+		if err != nil {
+			return nil, err
+		}
+		for _, raw := range list(it.Fields["parameters"]) {
+			p, _ := raw.(map[string]any)
+			key := text(p["key"])
+			if key == "" {
+				continue
+			}
+			typ := text(p["type"])
+			if typ == "" {
+				typ = "text"
+			}
+			add(Param{Key: key, Type: typ, Default: p["default"], Values: texts(p["values"]),
+				Guard: strings.HasPrefix(key, "guard.")})
+		}
+		for _, raw := range list(it.Fields["guards"]) {
+			g, _ := raw.(map[string]any)
+			name := text(g["name"])
+			if name == "" {
+				continue
+			}
+			def := text(g["default"])
+			if def == "" {
+				def = "on"
+			}
+			add(Param{Key: "guard." + name, Type: "text", Default: def, Values: []string{"on", "off"}, Guard: true})
+		}
+	}
+	for _, m := range install.Messages {
+		it, err := item("install/record", m)
+		if err != nil {
+			return nil, err
+		}
+		cs, _ := it.Fields["components"].(map[string]any)
+		for _, name := range slices.Sorted(maps.Keys(cs)) {
+			add(Param{Key: "component." + name, Type: "text", Default: "on", Values: []string{"on", "off"}})
+		}
+	}
+	return out, nil
+}
+
+// item gives m as an item, or a refusal that names the value.
+func item(name string, m msg.Message) (*msg.Item, error) {
+	it, ok := m.(*msg.Item)
+	if !ok {
+		return nil, &msg.Refusal{Cause: name + " holds a " + msg.NameOf(m) + ", not an item",
+			Expectation: name + " holds items (contracts.json)",
+			Remedy:      "fix the writer of " + name}
+	}
+	return it, nil
+}
+
+// ReadItemRaw reads one item of registry/manifests or install/record from its bytes. A newer major version is
+// refused with Q5.
+func ReadItemRaw(data []byte) (*msg.Item, error) {
+	m, err := msg.Decode(data)
+	if err != nil {
+		return nil, err
+	}
+	return item("the value", m)
+}
+
+// ParseProject reads the bytes of se.yaml into dotted keys. A nested map adds its key to the path; a map with the
+// field value is the long form {value, why, by}. Problems are refusals with Q5; what can be read is kept.
+func ParseProject(data []byte) (map[string]Entry, []*msg.Refusal) {
+	out := map[string]Entry{}
+	var top map[string]any
+	if err := yaml.Unmarshal(data, &top); err != nil {
+		return out, []*msg.Refusal{{
+			Cause:       ProjectFile + " is no YAML map: " + err.Error(),
+			Expectation: ProjectFile + " holds settings as key-value pairs in YAML (DEC-U13)",
+			Remedy:      "fix the line the cause names in " + ProjectFile + "; until then the defaults apply"}}
+	}
+	var probs []*msg.Refusal
+	var walk func(prefix string, m map[string]any)
+	walk = func(prefix string, m map[string]any) {
+		for _, k := range slices.Sorted(maps.Keys(m)) {
+			key := k
+			if prefix != "" {
+				key = prefix + "." + k
+			}
+			if prefix == "" && slices.Contains(skipped(), k) {
+				continue
+			}
+			v := m[k]
+			sub, isMap := v.(map[string]any)
+			switch {
+			case isMap && hasValue(sub):
+				e := Entry{Value: sub["value"], Why: text(sub["why"]), By: text(sub["by"])}
+				for f := range sub {
+					if f != "value" && f != "why" && f != "by" {
+						probs = append(probs, &msg.Refusal{
+							Cause:       fmt.Sprintf("%s: the long form of %s has the field %s", ProjectFile, key, f),
+							Expectation: "the long form of a setting has the fields value, why and by",
+							Remedy:      "remove the field " + f + " from " + key + " in " + ProjectFile})
+					}
+				}
+				put(out, key, e, &probs)
+			case isMap:
+				walk(key, sub)
+			default:
+				put(out, key, Entry{Value: v}, &probs)
+			}
+		}
+	}
+	walk("", top)
+	return out, probs
+}
+
+func hasValue(m map[string]any) bool { _, ok := m["value"]; return ok }
+
+// put adds one entry; a key written twice (nested and dotted) is a problem, and the first one stays.
+func put(out map[string]Entry, key string, e Entry, probs *[]*msg.Refusal) {
+	if _, ok := out[key]; ok {
+		*probs = append(*probs, &msg.Refusal{
+			Cause:       ProjectFile + " sets " + key + " twice",
+			Expectation: "each key once, nested or dotted",
+			Remedy:      "keep one of the two lines of " + key + " in " + ProjectFile})
+		return
+	}
+	out[key] = e
+}
+
+// ReadProject reads se.yaml from the top of fsys on each call, so a hand edit applies at the next read. A missing
+// file is an empty project layer.
+func ReadProject(fsys fs.FS) (map[string]Entry, []*msg.Refusal) {
+	if fsys == nil {
+		return map[string]Entry{}, nil
+	}
+	data, err := fs.ReadFile(fsys, ProjectFile)
+	if errors.Is(err, fs.ErrNotExist) {
+		return map[string]Entry{}, nil
+	}
+	if err != nil {
+		return map[string]Entry{}, []*msg.Refusal{{
+			Cause:       ProjectFile + " cannot be read: " + err.Error(),
+			Expectation: ProjectFile + " at the top of the project is readable",
+			Remedy:      "check the file's rights; until then the defaults apply"}}
+	}
+	return ParseProject(data)
+}
+
+// Resolve gives the effective value of each parameter, sorted by key, and the values it could not apply. The first
+// layer that sets a key with a value the parameter takes wins: the session, then the project, then the default.
+func Resolve(params []Param, project map[string]Entry, session []Override) ([]*msg.Settings, []*msg.Refusal) {
+	var probs []*msg.Refusal
+	byKey := map[string]Param{}
+	for _, p := range params {
+		byKey[p.Key] = p
+	}
+	keys := slices.Sorted(maps.Keys(byKey))
+	for _, k := range slices.Sorted(maps.Keys(project)) {
+		if _, ok := byKey[k]; !ok {
+			probs = append(probs, unknown(keys, k, ProjectFile))
+		}
+	}
+	sess := map[string]Override{}
+	for _, o := range session {
+		if _, ok := byKey[o.Key]; !ok {
+			probs = append(probs, unknown(keys, o.Key, "the session"))
+			continue
+		}
+		sess[o.Key] = o
+	}
+	var out []*msg.Settings
+	for _, k := range keys {
+		p := byKey[k]
+		s := &msg.Settings{Key: k, Value: p.Default, Origin: FromDefault, By: "se"}
+		if e, ok := project[k]; ok {
+			if v, r := p.take(e.Value, e.Why, ProjectFile); r != nil {
+				probs = append(probs, r)
+			} else {
+				by := e.By
+				if by == "" {
+					by = "person" // DEC-7a: only a person writes the project's settings
+				}
+				s = &msg.Settings{Key: k, Value: v, Origin: FromProject, By: by, Why: e.Why}
+			}
+		}
+		if o, ok := sess[k]; ok {
+			if v, r := p.take(o.Value, o.Why, "the session"); r != nil {
+				probs = append(probs, r)
+			} else {
+				by := o.By
+				if by == "" {
+					by = "person"
+				}
+				s = &msg.Settings{Key: k, Value: v, Origin: FromSession, By: by, Why: o.Why}
+			}
+		}
+		out = append(out, s)
+	}
+	return out, probs
+}
+
+// unknown is the refusal of a key no element registers, with the closest keys (old SE's remedy, C43).
+func unknown(keys []string, key, where string) *msg.Refusal {
+	remedy := "remove " + key + " from " + where
+	if near := closest(keys, key); len(near) > 0 {
+		remedy = "use " + strings.Join(near, " or ") + ", or " + remedy
+	}
+	return &msg.Refusal{
+		Cause:       where + " sets " + key + ", which no element registers",
+		Expectation: "a key that a manifest declares (se cfg get * lists them)",
+		Remedy:      remedy}
+}
+
+// closest gives the keys nearest to name: those with name as their dotted start or end, else the nearest by edit
+// distance. Ported from old SE (state/setting.go, Schema.closest).
+func closest(keys []string, name string) []string {
+	var near []string
+	for _, k := range keys {
+		if strings.HasPrefix(k, name+".") || strings.HasSuffix(k, "."+name) {
+			near = append(near, k)
+		}
+	}
+	if len(near) > 0 {
+		return near
+	}
+	return cli.Closest(name, keys)
+}
+
+// take checks a value of a layer against the parameter and gives it in its type, or a refusal. A guard away from
+// its default needs a reason.
+func (p Param) take(v any, why, where string) (any, *msg.Refusal) {
+	bad := func(want string) *msg.Refusal {
+		return &msg.Refusal{
+			Cause:       fmt.Sprintf("%s sets %s to %v", where, p.Key, v),
+			Expectation: p.Key + " takes " + want,
+			Remedy:      "set " + p.Key + " to " + want + " in " + where + "; until then the layer below applies"}
+	}
+	var got any
+	switch p.Type {
+	case "bool":
+		b, ok := v.(bool)
+		if !ok {
+			return nil, bad("true or false")
+		}
+		got = b
+	case "int":
+		n, ok := whole(v)
+		if !ok {
+			return nil, bad("a whole number")
+		}
+		got = n
+	case "number":
+		switch x := v.(type) {
+		case int, float64:
+			got = x
+		default:
+			return nil, bad("a number")
+		}
+	case "list":
+		l, ok := v.([]any)
+		if !ok {
+			return nil, bad("a list")
+		}
+		got = l
+	case "any":
+		got = v
+	default: // text
+		s, ok := scalar(v)
+		if !ok {
+			return nil, bad("a text")
+		}
+		got = s
+	}
+	if len(p.Values) > 0 && !slices.Contains(p.Values, fmt.Sprint(got)) {
+		return nil, bad("one of " + strings.Join(p.Values, ", "))
+	}
+	if p.Guard && fmt.Sprint(got) != fmt.Sprint(p.Default) && strings.TrimSpace(why) == "" {
+		return nil, &msg.Refusal{
+			Cause:       where + " sets the guard " + p.Key + " to " + fmt.Sprint(got) + " with no reason",
+			Expectation: "a guard away from its default comes with a reason (why)",
+			Remedy: "write it as " + p.Key + ": {value: " + fmt.Sprint(got) + ", why: <the reason>} in " + ProjectFile +
+				", or give --why to se cfg set; until then the guard stays " + fmt.Sprint(p.Default)}
+	}
+	return got, nil
+}
+
+// whole gives a YAML or JSON number as an int when it is whole.
+func whole(v any) (int, bool) {
+	switch x := v.(type) {
+	case int:
+		return x, true
+	case float64:
+		if x == math.Trunc(x) {
+			return int(x), true
+		}
+	}
+	return 0, false
+}
+
+// scalar gives a YAML scalar as text: a date as YYYY-MM-DD, a number or a bool as written.
+func scalar(v any) (string, bool) {
+	switch x := v.(type) {
+	case string:
+		return x, true
+	case time.Time:
+		if x.Equal(x.Truncate(24 * time.Hour)) {
+			return x.Format(time.DateOnly), true
+		}
+		return x.Format(time.RFC3339), true
+	case int, float64, bool:
+		return fmt.Sprint(x), true
+	}
+	return "", false
+}
+
+func text(v any) string {
+	s, _ := scalar(v)
+	return s
+}
+
+func list(v any) []any {
+	l, _ := v.([]any)
+	return l
+}
+
+func texts(v any) []string {
+	var out []string
+	for _, x := range list(v) {
+		out = append(out, text(x))
+	}
+	return out
+}
+
+// Writer writes settings/effective for the instance settings.
+type Writer struct {
+	Port    sio.HubPort
+	Project fs.FS             // the project's top folder; se.yaml is read on each Write
+	Session func() []Override // the session layer; nil is none
+}
+
+// Write reads the manifests, the install record and se.yaml, resolves, and writes settings/effective. It gives the
+// values it could not apply.
+func (w Writer) Write() ([]*msg.Refusal, error) {
+	manifests, err := w.Port.Read("registry/manifests")
+	if err != nil {
+		return nil, err
+	}
+	install, err := w.Port.Read("install/record")
+	if err != nil {
+		return nil, err
+	}
+	params, err := Params(manifests, install)
+	if err != nil {
+		return nil, err
+	}
+	project, probs := ReadProject(w.Project)
+	var session []Override
+	if w.Session != nil {
+		session = w.Session()
+	}
+	ss, more := Resolve(params, project, session)
+	probs = append(probs, more...)
+	sort.SliceStable(ss, func(i, j int) bool { return ss[i].Key < ss[j].Key })
+	ms := make([]msg.Message, len(ss))
+	for i, s := range ss {
+		ms[i] = s
+	}
+	return probs, w.Port.Write(Name, ms...)
+}
