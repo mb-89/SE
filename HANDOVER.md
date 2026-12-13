@@ -82,10 +82,12 @@ Where it stands:
 - Work package size (DEC-U26, F57.h, F58.b): one thing per work package, cut by shape, not by a time limit. Each
   gets its own worker. Design input and output are measured, never estimated; times stay in the local log. Small
   work packages are fine. Each page is its own work package. The plan drops `days` in 6.4.
-- Lessons from earlier builds (DEC-U27 to DEC-U29): the buffer has a low mark 5* and a high mark 10* and keeps
-  design inputs and outputs waiting about one to one (F57.c); a finding can go to a later work package as an open
+- Lessons from earlier builds (DEC-U27 to DEC-U29): the buffer counts inputs and outputs together; between 5* and
+  10* the number of workers stays, at 5* SE starts more, above 10* workers finish and stop (F57.c); trivial changes
+  from an input are aligned by the agent, only a broken design reaches the person (F57.i); a finding can go to a later work package as an open
   point (F57.e); a send back sends back what was built on it (F57.i). New enablers SH1 (shell-safe commands, research
-  in `ch6/i2/shell-research.md`) and WE1 (worker environment). The plan holds no days; `plan.py` counts rounds.
+  in `ch6/i2/shell-research.md`) and WE1 (worker environment). The plan holds no days; `plan.py` counts rounds. `plan.py` and `reuse.py` are ad hoc Python for now; PL1 (Go)
+  replaces them.
 - Next: 6.4 work packages.
 
 Inputs from chapter 5: `ch5/i2/` (5.1 `5.1-pugh.md`; 5.4 `records.md`; 5.5 `elements/blackboxes.md`,

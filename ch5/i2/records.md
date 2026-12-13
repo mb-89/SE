@@ -866,13 +866,14 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
 
 ### DEC-U27 The person is the bottleneck: a buffer with two marks
 
-- **Change:** SE keeps the items that wait for the person between a low mark (5*) and a high mark (10*). Below the
-  low mark, SE starts workers; at the high mark, it starts no more. The next worker goes to the front with fewer
-  items waiting, so design inputs and outputs wait about one to one. If design inputs need two workers to keep up,
-  SE runs two. Both marks are settings. This replaces the single queue size of F57.c.
+- **Change:** SE counts the items that wait for the person, design inputs and outputs together. Between a low mark
+  (5*) and a high mark (10*), SE keeps the number of workers. When the count falls to the low mark, SE starts more
+  workers. Above the high mark, SE lets workers finish their current work and then stops them. Each new worker goes to
+  the front with fewer items waiting, so design inputs and outputs wait about one to one: if design inputs need two
+  workers to keep up, SE runs two. Both marks are settings. This replaces the single queue size of F57.c.
 - **Why:** The person in the middle is the slow part, and must stay the only bottleneck. Design input was the slow
-  front in earlier work: designs waited to be drafted while workers were free. One size cannot say both when to
-  start and when to stop.
+  front in earlier work: designs waited to be drafted while workers were free. Two marks keep the number of workers
+  steady instead of starting and stopping them at every item.
 - **Applies to:** F57.c, Work queue (dispatcher), 6.4.
 
 ### DEC-U28 Shell-safe commands
@@ -894,7 +895,10 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
   - The brief says: the person's current words beat stale text in a card, and a rename the person orders covers every
     reference; check evidence against the latest shared code; run lint and type checks before the full gate (IS1).
   - A finding can go to a later work package as an open point instead of a send back; a send back also sends back
-    the work built on it; a changed input puts an align note on each frozen design that uses it (F57.e, F57.i).
+    the work built on it (F57.e, F57.i).
+  - A changed input that changes no decision, goal or test is aligned by the agent: the bless stands, and the version
+    history shows it. Only a change that breaks the design (a decision, goal or test must change) reaches the person,
+    as an align note (F57.i). In earlier work, the person got too many notes for trivial changes.
   - The design input's bottom line ends with what the person decides; a design whose input changed after its freeze
     gets an "Align notes" section; its page shows its version history.
   - Each learning in a field report gives what went wrong, the proposed fix, the owner and place, and its state
@@ -906,3 +910,5 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
 - **Why:** In earlier field reports, setup and tool problems came up again and again, more than product problems.
   A page passed its unit tests but failed in the browser. A worker lost a review round to a stale name in a card.
 - **Applies to:** WE1, PL1, IS1, LN1, F57.e, F57.i, the design input shape, the 6.4 cut.
+- **Also:** `prelim/plan.py` and `reuse.py` are ad hoc Python for this iteration only. The plan tool PL1, in Go,
+  replaces them; no Python ships.

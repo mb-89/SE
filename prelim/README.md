@@ -29,7 +29,8 @@ Front matter: `id`, `title`, `status: preliminary`, `element`, `serves`, `in`, `
 9. **Test plan**: per goal, the test that shows it.
 10. **Builds on**: the earlier code it reuses (generated from `reuse.yaml`).
 11. **Sources**: the requirements, records, spikes and code it rests on.
-12. **Align notes** (only when an input changed after the freeze): what changed and what it means for this package (F57.i).
+12. **Align notes** (only when an input changed after the freeze so that a decision, goal or test must change):
+    what changed and what it means for this package (F57.i). A smaller change the agent aligns itself, without a note.
 
 The page of a design input also shows its version history (DEC-U29).
 
