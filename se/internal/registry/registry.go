@@ -143,3 +143,23 @@ func (r *Registry) Replaced() []Replaced {
 	}
 	return out
 }
+
+// ReservedFor says whether the request's args make the tool's command a reserved act (F64, RG1.6): one of its
+// reserved conditions is met. A condition is met when each input it names has its value, or starts with its prefix
+// (a value that ends in *).
+func (t Tool) ReservedFor(args map[string]any) bool {
+	return slices.ContainsFunc(t.Reserved, func(cond map[string]string) bool {
+		for in, want := range cond {
+			v, ok := args[strings.ReplaceAll(in, "-", "_")]
+			got := fmt.Sprint(v)
+			switch {
+			case !ok:
+				return false
+			case strings.HasSuffix(want, "*") && strings.HasPrefix(got, strings.TrimSuffix(want, "*")):
+			case got != want:
+				return false
+			}
+		}
+		return len(cond) > 0
+	})
+}

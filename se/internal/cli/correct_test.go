@@ -35,8 +35,8 @@ func TestShellCorrectsAndReports(t *testing.T) {
 		words  []string
 		report string
 	}{
-		{[]string{"cfg", "set", "k", "v", "--scop", "project"}, "se: corrected: --scop -> --scope\n"},
-		{[]string{"cfg", "set", "k", "v", "--scope", "projet"}, "se: corrected: --scope projet -> project\n"},
+		{[]string{"cfg", "set", "k", "v", "--scop", "session"}, "se: corrected: --scop -> --scope\n"},
+		{[]string{"cfg", "set", "k", "v", "--scope", "sesion"}, "se: corrected: --scope sesion -> session\n"},
 	} {
 		h := fakehub.New(t, "shell")
 		reply, _ := sample(t, "settings")
@@ -50,8 +50,8 @@ func TestShellCorrectsAndReports(t *testing.T) {
 			continue
 		}
 		var sent msg.Request
-		if err := json.Unmarshal(h.Made()[0].Ask, &sent); err != nil || sent.Args["scope"] != "project" {
-			t.Errorf("se %s: sent %s, want scope project", line, h.Made()[0].Ask)
+		if err := json.Unmarshal(h.Made()[0].Ask, &sent); err != nil || sent.Args["scope"] != "session" {
+			t.Errorf("se %s: sent %s, want scope session", line, h.Made()[0].Ask)
 		}
 	}
 	tool, _ := levels(t).Get("level set")

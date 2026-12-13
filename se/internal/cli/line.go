@@ -29,6 +29,10 @@ type Line struct {
 	Hub sio.Hub
 	// Clock times the progress reports of a hub call (RG1.5). nil: no report.
 	Clock registry.Timer
+	// Stdin is the command's standard input; nil: none (RG1.6).
+	Stdin io.Reader
+	// Terminal says whether stdin is a person's terminal (sio.Programs.Terminal). nil: none is.
+	Terminal func(io.Reader) bool
 }
 
 // instance is the shell's instance in wiring.yaml.
@@ -92,11 +96,15 @@ func (l Line) Run(args []string, stdout, stderr io.Writer) (int, bool) {
 	if err != nil {
 		return refuse(stderr, err), true
 	}
+	proof, err := l.proof(t, in, stderr)
+	if err != nil {
+		return refuse(stderr, err), true
+	}
 	var ms []msg.Message
 	err = registry.Progress(l.Clock, func(d time.Duration) { // Q15: an operation over a second reports (RG1.5)
 		fmt.Fprintf(stderr, "se: progress: %s, %d s\n", t.Name, int(d.Seconds()))
 	}, func() (err error) {
-		ms, err = p.Call(t.Request, &msg.Request{Kind: t.Request, Args: in, Actor: "person", Proof: "typed command"})
+		ms, err = p.Call(t.Request, &msg.Request{Kind: t.Request, Args: in, Actor: "person", Proof: proof})
 		return err
 	})
 	if err != nil {
