@@ -1,0 +1,65 @@
+---
+title: Worker brief for the night run
+---
+# Worker brief for the night run
+
+You build one work package of SE, iteration 2, chapter 7, with no person in the loop. The run is an experiment:
+the person checks tomorrow whether the package was right to build without them. Be honest in your report.
+
+## Where things are
+
+- Repository `mb-89/SE`. Base branch: `claude/happy-tesla-va0d5i-night`. Push only to your own branch (the
+  session's outcome branch). No pull request.
+- Your card: `ch6/i2/packages.yaml` (fields `do`, `in`, `out`, `serves`, `test`, `where`, `refs`, `open`). The same
+  card in a table, with its round: `ch6/i2/packages.md`.
+- The design input of your group, where one exists: `prelim/design-input/<group>.md` (for example `MSG1.md`,
+  `HUB1.md`). It is preliminary: its "Decisions to bless" are proposals. Take the proposed choice unless the code
+  shows it is wrong, and say so in your report.
+- Your verification sentences and contract tests: `ch6/i2/verification.md`, "Per package". The contracts:
+  `ch6/i2/contracts/contracts.cue`, `contracts.json`, `ports.yaml`, `wiring.yaml`. The tests in full:
+  `ch6/i2/contracts.md`.
+- The chapter 7 steps: `board-export/work.md`, "Chapter 7". The standing rules: `HANDOVER.md`, "The person's
+  standing rules".
+- Reuse before you write: the old SE code in `se/` (Go module `se`) and quackitect (`mb-89/quackitect`, Go; "quack5"
+  in the design inputs is its main branch). Attach quackitect read-only with the `add_repo` tool if you need it.
+  Port and adapt; do not reinvent.
+- Packages your card lists under `in` are merged in your base branch already. Build on them.
+
+## Steps
+
+1. **Design input (7.1).** Write `ch7/i2/packages/<ID>.md`: what the package does, the decisions you take (with
+   the reason and what you rejected), the ports and message types it uses, and the list of tests you will write.
+   Keep it short.
+2. **Red first (7.2).** Write the tests first. Run them and see each fail for the right reason. Copy the failure
+   line of each into the design input file, under "Red".
+3. **Build (7.2).** Make the tests green. Code goes where the card's `where` says. Go only. `gofmt`, `go vet` and
+   `go test ./...` in `se/` pass, the old tests included.
+4. **Output (7.3).** Add "Output" to the same file: what you built, where, how it differs from the design input,
+   and findings for later packages.
+5. **When stuck (7.4).** Do not wait. Take the smallest provisional decision, write it under "Open" with the
+   question for the person, and go on.
+
+Spikes are different: their output is the note the card's `where` names (claim held or failed, the numbers, the
+answers to the design input's questions). Their code may be thrown away, but keep the note honest.
+
+## Rules
+
+- Do not change `contracts.cue`, `integration.yaml`, a story or a test of chapter 6. If one is wrong, write a
+  finding under "Open".
+- Tests run in memory. Only door modules meet the real world, in their own suite. No network in a test.
+- No human tests. Every test runs with no person.
+- Prose: simple technical English (ASD-STE100), sentences of at most 25 words. No ASCII diagrams. No dates.
+- No private data of the person in any file. No sub-agents.
+- Commit messages end with the two lines the session gives you for attribution.
+
+## Report
+
+When done, or when you cannot go on, send one message to session `session_01HPuFoGMNgajsCyguZ4cZDu` with the
+`send_message` tool:
+
+- package ID, branch and last commit;
+- `go test ./...` result in `se/`, and the red reasons you saw;
+- what you guessed or decided without a person, and how sure you are (high, medium, low);
+- open points and findings for later packages;
+- your judgement: was this package right to build without a person? Would more or less autonomy fit packages
+  like it?
