@@ -1,5 +1,5 @@
 # 6.3 Wiring: the one place that knows the layout (quackitect's wiring file). It binds each port of ports.yaml
-# to a standard name of names.yaml. A value name has one writer; a request name has one responder. The start
+# to a standard name of contracts.cue. A value name has one writer; a request name has one responder. The start
 # refuses an unbound port, a type mismatch, two writers or two responders on one name (MSG1 D1).
 # Undo and Call listener are not wired: no story uses them, and 6.4 decides whether they stay (C62-16).
 

@@ -118,8 +118,8 @@ for s, ps in served.items():
         errors.append(f'{s}: unknown requirement or facet, served by {ps}')
 
 # standard names: each written or answered by exactly one package
-names_y = yaml.safe_load(open(os.path.join(R, 'ch6', 'i2', 'contracts', 'names.yaml')))
-std_names = list((names_y.get('values') or {}).keys()) + list((names_y.get('requests') or {}).keys())
+names_y = json.load(open(os.path.join(R, 'ch6', 'i2', 'contracts', 'contracts.json')))
+std_names = list(names_y['values']) + list(names_y['requests'])
 owner = defaultdict(list)
 for p in P.values():
     for n in p.get('names') or []:
@@ -129,7 +129,7 @@ for n in std_names:
         errors.append(f'name {n}: owned by {owner[n] or "no package"}')
 for n in owner:
     if n not in std_names:
-        errors.append(f'name {n}: not in names.yaml ({owner[n]})')
+        errors.append(f'name {n}: not in contracts.json ({owner[n]})')
 
 # pages: each page of IF4.c is its own page package
 for page, pid in (Y.get('pages') or {}).items():

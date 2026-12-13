@@ -1,10 +1,12 @@
 # 6.3 Ports: each instance names its ports locally and never another element (MSG1 D1).
 # A port: "out <type>" writes a value; "in <type>" reads a value; "answer <asks> <answers>" responds to a
-# request; "call <asks> <answers>" sends one. wiring.yaml binds each port to a standard name in names.yaml.
+# request; "call <asks> <answers>" sends one. wiring.yaml binds each port to a standard name of contracts.cue.
+# A reader port may also be a mapping {port: "in <type>", relies: [fields]}: the fields of the value it relies on.
+# contracts63.py checks that some example of each bound name carries each such field (kern's "unmet").
 # element: the element the instance belongs to. io: the outside things (IDs below) the instance alone touches;
 # "<id> read-only" only reads a thing that another instance owns, and the thing names that reader. Every other
 # instance is pure (CR-18) and reaches the world through the hub.
-
+# proof: the proofs of a person (F64, DEC-U22) that the instance puts on a request it sends for a reserved act.
 outside:
   harness: {what: 'the agent harness: ACP, hooks, its headless command line (a process), MCP, its artifact tools'}
   obs: {what: 'obs, obs-html and obs-html-style-generic, and the obs process that serves the pages (DEP6)'}
@@ -27,6 +29,7 @@ agent:
   element: Agent binding
   io: [harness]
   note: the status bar is drawn here from work/state, install/record and notes/open; the agent's own short text stays inside this element
+  proof: [typed command]
   ports:
     events: out session
     settings: in settings
@@ -61,12 +64,13 @@ agent:
 pages:
   element: Pages
   io: [obs, browser]
+  proof: [page button]
   ports:
     settings: in settings
     items: in item
     step: in step
     gates: in step
-    findings: in finding
+    findings: {port: in finding, relies: [rule, severity, cause, expectation, remedy, link]}
     trace: in trace
     results: in result
     packages: in package
@@ -96,9 +100,10 @@ shell:
   element: Command line
   io: [terminal]
   note: the se command line, generated from the manifests (RG1); its y/N prompt is one proof of a person (F64)
+  proof: [shell prompt, typed command]
   ports:
     manifests: in item
-    status: in state
+    status: {port: in state, relies: [values]}
     release: in state
     advice: in answer
     next: call request answer
