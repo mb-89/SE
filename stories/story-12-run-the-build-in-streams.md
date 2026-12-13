@@ -14,7 +14,7 @@ On the path, a colleague shows you this on day 4.
 | You do | SE does |
 |---|---|
 | Open the implementation plan | Shows the work packages in streams that run in parallel, each with its own agents, and the sync points between the streams |
-| See that three streams do not fit before the deadline | Shows the estimate of each stream against the deadline |
+| See that three streams do not fit before the deadline | Shows each stream's projection against the deadline: work packages left, times the measured time per work package |
 | Backlog one feature, with a short reason | Marks the item backlogged. Clips it and everything below it from the trace and from the reviews. Only you can backlog; SE refuses the agent |
 | Look at the plan again | Shows two streams. The clipped stream waits in the backlog |
 | Run the build | Runs the streams in parallel and syncs them at each sync point, so the deltas stay small |
@@ -37,7 +37,7 @@ The cockpit is one of the pages of IF4.c. There is no `se plan`: the plan is rea
 ### See that three streams do not fit before the deadline
 ```shell
 se cfg set plan.deadline 2027-03-01 --project --why "first customer delivery"
-# expect: the cockpit draws the deadline, and each stream's estimate against it
+# expect: the cockpit draws the deadline, and each stream's projection against it; no time is in the repository
 ```
 The deadline is a project setting, not a flag.
 

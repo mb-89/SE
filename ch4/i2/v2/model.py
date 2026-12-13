@@ -39,7 +39,7 @@ fn("c7","Guard actions","core",["F26.a","F26.d","F26.e","F51","F64","Q3","Q2","Q
 fn("c8","Trace","core",["F31","F37.c","F37.d","F37.f","F53"],["trace","finding"],["item","request"])
 fn("c9","Select and run tests","core",["F26.b","F26.c","F29","Q2","Q18","C13"],["result","finding"],["item","trace","settings","request"])
 fn("c10","Bless and land","core",["F56.b","F56.c","F56.d","F56.e","F56.f","F57.e","F57.f","F57.b","Q2","Q9.b","C13"],["item","package","answer"],["request","package","result","verdict"])
-fn("c11","Dispatch packages","core",["F57.c","F57.d","F58","C1","F57.a","Q18"],["package"],["state","settings","package"])
+fn("c11","Dispatch packages","core",["F57.c","F57.d","F58","C1","F57.a","F57.h","Q18"],["package"],["state","settings","package"])
 fn("c12","Release","core",["F15","Q9.a"],["finding","answer"],["request","result","finding","item"])
 fn("c13","Learn","core",["F22","F54","Q8"],["item","answer"],["request","session","log"])
 fn("c14","Render","core",["IF4.c","IF5.b","F44.c","F63.b"],["page"],["item","settings"])

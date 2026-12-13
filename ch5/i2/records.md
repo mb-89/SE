@@ -851,3 +851,17 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
   generated from the manifests; its y/N prompt is one proof of a person.
 - **Why:** The shell is a door of a person (R63-11). In Process steps, the process layer would touch the terminal.
 - **Applies to:** RG1, Process steps, DEC-U22.
+
+### DEC-U26 Work packages are cut by shape and measured, not estimated
+
+- **Change:** A work package does one thing: one process sentence, one output, the few files it owns and the tests
+  that show it. Things that fit together stay in one work package. Each work package gets its own worker. SE measures
+  its design input and its design output from start to done. Nothing is estimated, and no time limit is fixed. Measured
+  times stay in the local log, never in the repository or an issue. The retro lists the slowest work packages, and
+  the next cut splits such work. The plan schedules by the order and count of work packages; `days` goes. Each page
+  of the cockpit is its own work package, with a detailed design input.
+- **Why:** Estimates were too long; a measured time is true. Time is private. The person's earlier project of similar
+  size had about 180 work packages in about 60 groups, most groups with one to three work packages. A typical one had
+  one process sentence, one output, one or two owned files, one or two tests and one or two inputs. That shape is the
+  guide. Small work packages are fine; about 200 is fine for SE.
+- **Applies to:** F57.h, F58.b, Story 11, Story 12, 6.4, `prelim/plan.yaml`.
