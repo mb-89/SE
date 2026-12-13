@@ -35,8 +35,8 @@ broken, `se/RUNME setup install` without `--editable` brings back the release.
 se release
 # expect: runs the release suite, then asks "Run the benchmark on 0.4.0? [y/N]"
 ```
-The release is any project's release (Story 5). The question comes from the benchmark component, which SE's own
-repository installs; a project without it gets no question (C12).
+The release is any project's release (Story 5). The question comes from the benchmark component, a dev dependency of
+SE: it is installed only in a clone of SE's own repository, so a customer's project gets no question (C12).
 
 ### Answer, or start the benchmark by hand at any time
 ```shell
