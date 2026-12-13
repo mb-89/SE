@@ -7,7 +7,7 @@ Ports and adapters: an element reaches an outside tool or channel only through a
 ## Actors
 
 ### 1 Agent binding
-- **Does:** adapters for the "start a session" port, best first: ACP, which drives the session and sets its mode (3c); the harness's headless command line; a ticket for a person; offers SE's tools over MCP beside the native ones (3d); generates the harness plugin from SE's registry (3a) and the thin hook client (3b); the agent's doors to the guards: the pre-tool hook and the ACP permission requests ask for a verdict (7d); re-states the session's state after a compaction (7b); takes usage and notes out of the ACP stream into the log (3e, 10a).
+- **Does:** adapters for the "start a session" port, best first: ACP, which drives the session and sets its mode (3c); the harness's headless command line; a ticket for a person; offers SE's tools over MCP beside the native ones (3d); generates the harness plugin from SE's registry (3a) and the thin hook client (3b); the agent's doors to the guards: the pre-tool hook and the ACP permission requests ask for a verdict (7d); re-states the session's state after a compaction (7b); takes usage and notes out of the ACP stream into the log (3e, 10a); keeps notes in the project's notes artifact through the agent's artifact tools, for Learn (DEC-U9, a spike in 6.4); draws the status bar from the status summary (DEC-U17).
 - **Design rules:** session, action, verdict, step, package, request, answer, settings, log; ACP.
 - **Depends on:** Process steps (the guard verdicts, the generated plugin's steps), Settings. **Used by:** no element.
 - **Make, integrate:** make (Go); integrate the ACP adapters (Claude Code) and Copilot CLI's native ACP.
@@ -20,6 +20,11 @@ Ports and adapters: an element reaches an outside tool or channel only through a
 - **Make, reuse:** reuse obs, obs-html and obs-html-style-generic for the frame, the Markdown dialect and its queries, kept running behind the Pages door (CR-19 6.1, DEP6); reuse the browser's File System Access.
 - **Drivers:** the person works by hand through it; replaceable by another front end.
 
+### 18 Command line (actor, from 6.3)
+- **Does:** the person's door in the shell: the `se` commands, generated from the element manifests (RG1, DEC-U21); its y/N prompt is one proof of a person (F64, DEC-U22).
+- **Depends on:** Process steps (the manifests). **Used by:** no element.
+- **Drivers:** the shell is a door of a person, like Pages; the process layer touches no terminal (DEC-U25).
+
 ## Process
 
 ### 3 Process steps
@@ -30,7 +35,7 @@ Ports and adapters: an element reaches an outside tool or channel only through a
 - **Drivers:** the process can be exchanged without touching actors, work or infrastructure.
 
 ### 4 Checks
-- **Does:** proves that a push may go: no error or critical finding for dev (F26.a), no warning either for release (F15.e). Monitors in the daemon against the warm model (8d); prose by Vale (8c); the trace derived from what exists (8e); tests selected by Go's test cache with the contract layer (8f, 8g); the same findings in the editor through SE's language server (8b); release notes by git-cliff (9f).
+- **Does:** proves that a push may go: no error or critical finding for dev (F26.a), no warning either for release (F15.e). Monitors in the daemon against the warm model (8d); prose by Vale (8c); the trace derived from what exists (8e); tests selected by Go's test cache with the contract layer (8f, 8g); the same findings in the editor through SE's language server (8b); release notes by git-cliff (9f); runs the release: merge into the release branch, suite, the person's confirmation, push and tag (F15; 6.4 decides whether it is its own package); gives the verdict for a tree (DEC-U24). Its language server is its one I/O module.
 - **Design rules:** finding, item, result, trace; Git.
 - **Depends on:** Items (the warm model), Settings (error levels), Version control. **Used by:** no element.
 - **Make, reuse, integrate:** make (checks, language server); reuse Go's test cache; integrate Vale and git-cliff.
@@ -38,7 +43,7 @@ Ports and adapters: an element reaches an outside tool or channel only through a
 
 ### 5 Learn
 - **Does:** keeps notes private in the project's notes artifact, else in the local log, and gives each a disposition when a worker's work is done, at a gate or at a retro (DEC-U9); digests a worker's notes into its field report, or leaves no report (10b); scrubs private details by pattern (10c); mines the log at a retro for costly and frequent steps (10e); turns retro and overhaul findings into ordinary work items (10f).
-- **Design rules:** log, finding, item; GitHub issues.
+- **Design rules:** log, finding, item, note; the host's issues through Version control (DEC-U18).
 - **Depends on:** Log. **Used by:** no element.
 - **Make.**
 - **Drivers:** changes at its own rate; tested alone on recorded logs; works the same for notes from an agent or a person.
@@ -47,9 +52,9 @@ Ports and adapters: an element reaches an outside tool or channel only through a
 
 ### 6 Work queue
 - **Does:** what we work on: the dispatcher reads the plan from GitHub issues with conditional requests and sends "start a session for package X" per ready package up to the cap, through the start port (it needs no agent and stays deterministic), with the person as the drum (9d, 9e); a worker claims by pushing its branch (9c); the worklist per role toward a goal (6d) and the ticket rail (2e); out-of-date steps from input hashes at checkpoints (6c); a bless binds to the output's content hash (9b); each worker's SE program merges its package into main: merge onto main, the checks' verdict for the merged tree, push (9a, DEC26); it answers the agent's `se push` (DEC-U10); it produces the status summary that the status bar, `se status` and the cockpit render (6.3).
-- **Design rules:** package, state, result, verdict, settings, item; Git, GitHub issues.
+- **Design rules:** package, state, result, verdict, settings, item; Git and the host's issues through Version control (DEC-U18).
 - **Depends on:** Process steps (the guard, the steps), Checks (the verdict for a tree), Items, Settings, Version control (Git and the host). **Used by:** no element.
-- **Make, integrate:** make (dispatcher, push to dev); integrate the GitHub issues API.
+- **Make:** dispatcher, push, the plan schedule (PL1), the status summary.
 - **Drivers:** the batch of work can be exchanged without touching the process; runs without an agent.
 
 ## Infrastructure
@@ -66,7 +71,7 @@ Ports and adapters: an element reaches an outside tool or channel only through a
 - **Q21 (round 2 walk):** the warm index includes a link index for link queries. It stays on disk across restarts, so a restart reconciles instead of rebuilding.
 - **Does:** reads and writes the project's items (Markdown with YAML) through a warm index of the project files (4a).
 - **Design rules:** item (owns it); the hub.
-- **Depends on:** Version control. **Used by:** Pages, Learn, Work queue, Checks, Settings, Explain.
+- **Depends on:** Version control. **Used by:** Pages, Learn, Work queue, Checks, Process steps, Help, Benchmark.
 - **Make.**
 - **Drivers:** the shared store almost every element reads and writes.
 
@@ -78,7 +83,7 @@ Ports and adapters: an element reaches an outside tool or channel only through a
 - **Drivers:** the config system is its own module that the others use, through a lean interface (register a parameter, read, write); none of them sees how it stores.
 
 ### 10 Log
-- **Does:** one log for every element: each writes log messages on the hub; old logs are kept as private per-session artifacts, never in the repository (10d).
+- **Does:** one log for every element: each writes log messages on the hub; old logs and local notes are kept in the user's state folder, never in the repository (10d, DEC-U9).
 - **Design rules:** log; the hub.
 - **Depends on:** no element. **Used by:** Agent binding, Process steps, Learn, Benchmark.
 - **Make.**

@@ -580,7 +580,7 @@ RAID register
 | 5 severe |  | A1, DEC19 |  | R1 |  |
 | 4 major | DEC22, DEP3 | DEC1, DEC18, DEC20, DEC21, DEP1, R20 | A4, A13, A15, A19, A26, R2, R5, R6, R22 |  | I1 |
 | 3 moderate |  | A7, DEC11, DEC12, DEC13, DEC14, DEC15, DEC16, DEC17, DEC25, DEC27, DEC28, DEC29, DEP2, A27, DEP6 | A2, A5, A6, A8, A10, A14, A16, A17, A18, A20, A21, A23, A24, A25, D1, DEC23, DEP4, DEP5, R3, R10, R12, R15, R19, R21 | A11, A22 |  |
-| 2 minor |  | DEC26, R18 | DEC24, R14 | R4 | I2 |
+| 2 minor |  | DEC26, R18 | A28, DEC24, R14 | R4 | I2 |
 | 1 negligible |  |  |  |  |  |
 
 | ID | Type | Entry | P | I | From | State |
@@ -670,6 +670,7 @@ RAID register
 | A26 | Assumption | An SE page opens from a cloud session: the person reaches the cockpit, the work item page and the release confirmation page while the agent runs in the cloud. There, bless, backlog, the gate verdict and the release confirmation exist only on pages (DEC-U3, SP5). A spike tests it, planned in 6.4. Tripwire: the page does not open from the Claude app. Fallback: SP7's typed command caught before the model; else the shell on the person's machine | 3 | 4 | 6.2 check (C62-6) | open |
 | A27 | Assumption | Component repositories are reachable on the clone's Git remotes with the clone's credentials, and each machine that builds a component has the Go tool (DEC-U11). Tripwire: `RUNME setup` cannot read a remote, or finds no Go. Fallback: RUNME names the missing credential, and installs Go from its official release (Q7) | 2 | 3 | 6.2 check (C62-25) | open |
 | DEP6 | Dependency | obs, obs-html and obs-html-style-generic give the pages their frame, the Markdown dialect and its queries. They stay in their own repositories and run behind the Pages door (CR-19 6.1). Tripwire: a release of one breaks a page, or its runtime is missing on a machine. Fallback: pin their versions; port the part SE needs into Pages | 2 | 3 | 6.2 check (C62-21) | open |
+| A28 | Assumption | SE keeps notes in the project's notes artifact through the agent's artifact tools, in main and worker sessions, local and cloud, at an acceptable cost per note (DEC-U9, DEC-U20). A spike tests it, planned in 6.4. Tripwire: each note needs its own model turn, or a worker's harness has no artifact tools. Fallback: the local log | 3 | 2 | 6.3 review (R63-13) | open |
 
 **Scales**
 Probability, per type: a risk, how likely it happens; an assumption, how likely it is wrong; an issue, it is happening (5); a dependency, how likely it fails us; a decision, how likely it was wrong; a debt, how likely it is not repaid. 1 below 10%, 2 below 30%, 3 below 50%, 4 below 80%, 5 above.

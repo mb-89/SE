@@ -4,25 +4,30 @@
 Reads ch6/i2/contracts/{names,types,ports,wiring}.yaml, the stories' usage (stories/) and the 5.5 interfaces
 (ch5/i2/elements/interfaces.md). Writes ch6/i2/contracts.md. Exit 1 on any error.
 
-Checks: every port bound and every wire on a declared port; directions and types agree; one writer per value,
-one responder per request; every name used; every type defined and used; each outside thing has one I/O module;
-every command of the stories has its request; every reserved act of F64.a is an act."""
+Checks: every port bound and every wire on a declared port; directions, ask types and answer types agree; one
+writer per value, one responder per request; every value has its built-in value; every name used; every type
+defined and used; each outside thing has one owning I/O module, and only its named readers besides; every command
+(fences and prose) and every page action of the stories reaches a name; every reserved act of F64.a is an act."""
 import os, re, sys, glob, collections
 import yaml
 
 H = os.path.dirname(os.path.abspath(__file__))
 R = os.path.dirname(os.path.dirname(H))
 C = os.path.join(H, 'contracts')
-L = lambda f: yaml.safe_load(open(os.path.join(C, f)))
+class Strict(yaml.SafeLoader):
+    """Refuses a key twice in one mapping: YAML would keep the last one silently (a wire bound twice)."""
+def _mapping(loader, node, deep=False):
+    keys = [loader.construct_object(k, deep=deep) for k, _ in node.value]
+    dup = {k for k in keys if keys.count(k) > 1}
+    if dup: raise yaml.constructor.ConstructorError(None, None, f'key twice: {sorted(dup)}', node.start_mark)
+    return loader.construct_mapping(node, deep)
+Strict.add_constructor(yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, _mapping)
+L = lambda f: yaml.load(open(os.path.join(C, f)), Strict)
 names, types, ports, wiring = L('names.yaml'), L('types.yaml'), L('ports.yaml'), L('wiring.yaml')
 values, requests = names['values'], names['requests']
 NAME = {**{k: ('value', v) for k, v in values.items()}, **{k: ('request', v) for k, v in requests.items()}}
 err, warn = [], []
 
-# the commands of the stories and the request each one sends (6.1 usage)
-COMMANDS = {'next': 'next/get', 'cfg': 'cfg/set', 'help': 'help/ask', 'note': 'notes/add', 'retro': 'retro/run',
-            'release': 'release/start', 'benchmark': 'benchmark/run', 'cockpit': 'pages/open',
-            'status': 'work/state', 'override': 'guard/override', 'push': 'push/package'}
 # F64.a reserved acts and their requests
 ACTS = {'project setting': 'cfg/set', 'guard override': 'guard/override', 'backlog': 'work/backlog',
         'bless': 'work/bless', 'plan bless': 'plan/bless', 'gate verdict': 'gate/verdict',
@@ -30,10 +35,13 @@ ACTS = {'project setting': 'cfg/set', 'guard override': 'guard/override', 'backl
 
 # ports
 P = {}
+outside = ports.pop('outside')
 for inst, d in ports.items():
     for port, spec in d['ports'].items():
-        dr, ty = spec.split()
-        P[(inst, port)] = (dr, ty)
+        s = spec.split()
+        if s[0] in ('out', 'in') and len(s) == 2: P[(inst, port)] = (s[0], s[1], None)
+        elif s[0] in ('answer', 'call') and len(s) == 3: P[(inst, port)] = tuple(s)
+        else: err.append(f'port {inst}.{port}: bad spec {spec!r}')
 inst_elem = {i: d['element'] for i, d in ports.items()}
 for i in wiring['instances']:
     if i not in ports: err.append(f'instance {i} has no ports')
@@ -45,7 +53,7 @@ for key, tgt in wiring['wires'].items():
     inst, port = key.split('.', 1)
     if (inst, port) not in P: err.append(f'wire {key}: no such port'); continue
     seen.add((inst, port))
-    dr, ty = P[(inst, port)]
+    dr, ty, ans = P[(inst, port)]
     for n in (tgt if isinstance(tgt, list) else [tgt]):
         if n not in NAME: err.append(f'wire {key}: no such name {n}'); continue
         kind, spec = NAME[n]
@@ -53,6 +61,7 @@ for key, tgt in wiring['wires'].items():
         if kind == 'request' and dr not in ('answer', 'call'): err.append(f'{key}: {dr} port on request {n}')
         want = spec['type'] if kind == 'value' else spec['asks']
         if ty != want: err.append(f'{key}: port type {ty}, name {n} carries {want}')
+        if kind == 'request' and ans != spec['answers']: err.append(f'{key}: port answer type {ans}, name {n} answers {spec["answers"]}')
         if dr == 'out' and isinstance(tgt, list): err.append(f'{key}: an out port writes one name')
         bound[n].append((inst, port, dr))
 for ip in P:
@@ -66,6 +75,9 @@ for n, (kind, spec) in NAME.items():
     if len(lead) != 1: err.append(f'{n}: {len(lead)} {"writers" if kind == "value" else "responders"} {lead}')
     if not rest: warn.append(f'{n}: no {"reader" if kind == "value" else "caller"}')
 
+for n, s in values.items():
+    if not s.get('default'): err.append(f'value {n} has no built-in value (default)')
+
 # types
 used = {s['type'] for s in values.values()} | {s['asks'] for s in requests.values()} | {s['answers'] for s in requests.values()}
 for t in used - set(types): err.append(f'type {t} is not defined')
@@ -74,21 +86,46 @@ for t in set(types) - used: err.append(f'type {t} is defined but carried by no n
 # each outside thing has one I/O module
 io = collections.defaultdict(list)
 for i, d in ports.items():
-    for thing in d.get('io', []): io[thing].append(i)
-for thing, owners in io.items():
-    if len(owners) > 1: err.append(f'outside thing {thing!r} has {len(owners)} I/O modules: {owners}')
+    for entry in d.get('io', []):
+        thing, _, ro = entry.partition(' ')
+        if thing not in outside: err.append(f'{i}: unknown outside thing {thing!r}'); continue
+        if ro == 'read-only':
+            if i not in outside[thing].get('readers', []): err.append(f'{i} reads {thing}, which does not name it as a reader')
+        else: io[thing].append(i)
+for thing in outside:
+    if len(io[thing]) != 1: err.append(f'outside thing {thing!r} has {len(io[thing])} owning I/O modules: {io[thing]}')
 
-# commands of the stories
-cmds = set()
-for f in glob.glob(os.path.join(R, 'stories', 'story-*.md')):
-    t = open(f).read()
-    for blk in re.findall(r'```(?:shell|session|cloud)\n(.*?)```', t, re.S):
+# commands and page actions of the stories
+CMD = {c: n for n, (k, s) in NAME.items() for c in s.get('commands', [])}
+ACT = {a: n for n, (k, s) in NAME.items() for a in s.get('actions', [])}
+uses = collections.defaultdict(set)
+cmd_re = re.compile(r'(?:(?<![\w/.-])se\s+|/se:)(-h|[a-z][a-z-]*)(?:\s+([a-z][a-z-]*))?')
+for f in sorted(glob.glob(os.path.join(R, 'stories', 'story-*.md'))):
+    st = os.path.basename(f)
+    text = open(f).read()
+    lines = []
+    for blk in re.findall(r'```(?:shell|session|cloud)\n(.*?)```', text, re.S):
+        lines += [l for l in blk.splitlines() if not l.strip().startswith('#')]
+    for m in re.finditer(r'`([^`\n]*)`', text):
+        if text[max(0, m.start() - 3):m.start()] != 'no ':   # "There is no `se log`" names a command that does not exist
+            lines.append(m.group(1))
+    for line in lines:
+        for m in cmd_re.finditer(line):
+            two = f'{m.group(1)} {m.group(2)}' if m.group(2) else None
+            c = two if two in CMD else m.group(1)
+            if c in CMD: uses[CMD[c]].add(st)
+            elif c in names.get('not_commands', {}): pass
+            elif any(k.startswith(c + ' ') for k in CMD): pass   # the bare name of a command with subcommands
+            else: err.append(f'{st}: command {c!r} reaches no name')
+    for blk in re.findall(r'```page\n(.*?)```', text, re.S):
         for line in blk.splitlines():
-            m = re.match(r'\s*(?:se|/se:)([a-z]+)', line)
-            if m: cmds.add(m.group(1))
-for c in sorted(cmds):
-    if c not in COMMANDS: err.append(f'story command {c!r} has no request')
-    elif COMMANDS[c] not in NAME: err.append(f'command {c!r} maps to unknown name {COMMANDS[c]}')
+            if not line.strip() or line.strip().startswith('#'): continue
+            action = line.split(': ', 1)[-1]
+            hits = [a for a in ACT if a in action]
+            if hits: uses[ACT[max(hits, key=len)]].add(st)
+            else: err.append(f'{st}: page action {line.strip()!r} reaches no name')
+for c, n in CMD.items():
+    if not uses.get(n): warn.append(f'command {c!r} ({n}) is in no story')
 
 # reserved acts
 for act, n in ACTS.items():
@@ -122,6 +159,7 @@ for n, b in sorted(bound.items()):
             line += f": {spec['responder_does']}"
             for e in spec.get('errors', []): line += f'; error: {e}'
             if spec.get('act') is True: line += '; refuses an agent and tells the person (F64)'
+            if spec.get('act') == 'per scope': line += '; refuses an agent for the project scope and tells the person (F64)'
         tests[inst].append(line)
 
 md = ['# 6.3 Contracts between elements', '',
@@ -131,7 +169,7 @@ md = ['# 6.3 Contracts between elements', '',
       'with the kit of MSG1 (`Sends`, `Expects`, and for requests `Answers`, `Calls`), against the CUE schema and the '
       'fixtures of its type.', '',
       f'Check: {len(err)} errors, {len(warn)} warnings. {len(values)} values, {len(requests)} requests, '
-      f'{len(types)} types, {len(ports)} instances.', '']
+      f'{len(types)} types, {len(ports)} instances, {len(outside)} outside things.', '']
 if err or warn:
     md += ['## Check', ''] + [f'- error: {e}' for e in err] + [f'- warning: {w}' for w in warn] + ['']
 md += ['## Names', '', '| Name | Kind | Type | Writer or responder | Readers or callers |', '|---|---|---|---|---|']

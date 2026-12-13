@@ -1,40 +1,67 @@
 # 6.3 Ports: each instance names its ports locally and never another element (MSG1 D1).
-# A port: "<dir> <type>". dir: out (writes a value), in (reads a value), answer (responds to a request),
-# call (sends a request). wiring.yaml binds each port to a standard name in names.yaml.
-# element: the 5.5 element the instance belongs to. io: the outside things the instance alone touches (pure core,
-# CR-18: every other instance reaches the world through the hub).
+# A port: "out <type>" writes a value; "in <type>" reads a value; "answer <asks> <answers>" responds to a
+# request; "call <asks> <answers>" sends one. wiring.yaml binds each port to a standard name in names.yaml.
+# element: the element the instance belongs to. io: the outside things (IDs below) the instance alone touches;
+# "<id> read-only" only reads a thing that another instance owns, and the thing names that reader. Every other
+# instance is pure (CR-18) and reaches the world through the hub.
+
+outside:
+  harness: {what: 'the agent harness: ACP, hooks, its headless command line (a process), MCP, its artifact tools'}
+  obs: {what: 'obs, obs-html and obs-html-style-generic, and the obs process that serves the pages (DEP6)'}
+  browser: {what: 'the browser and its File System Access'}
+  terminal: {what: 'the terminal: arguments, output, exit code, the y/N prompt'}
+  editor: {what: 'the editor, through SE''s language server (8b)'}
+  project-files: {what: 'the files of the project''s working tree, except se.yaml'}
+  se-yaml: {what: 'se.yaml at the top of the project (DEC-U13)'}
+  installation: {what: 'the installation folder: the se binary, the installed process and templates, the components, the install record; RUNME', readers: [process]}
+  state-folder: {what: 'the user''s state folder: logs and local notes, outside the repository'}
+  git: {what: 'Git: in SE''s process where it can, else one Git process (Q21)'}
+  git-host: {what: 'the Git host: GitHub issues and pull requests (IF6)'}
+  clock: {what: 'the system clock'}
+  go: {what: 'the Go tool: tests, builds'}
+  vale: {what: 'Vale, the prose checker'}
+  git-cliff: {what: 'git-cliff, the release notes'}
+  jj: {what: 'jj, for Undo (not wired until 6.4 decides)'}
 
 agent:
   element: Agent binding
-  io: [the harness (ACP, hooks, headless command line, MCP), the harness's artifact tools]
+  io: [harness]
+  note: the status bar is drawn here from work/state, install/record and notes/open; the agent's own short text stays inside this element
   ports:
     events: out session
-    guard: call action
     settings: in settings
     manifests: in item
     step: in step
     findings: in finding
     status: in state
+    release: in state
+    install: in item
+    notes: in note
     advice: in answer
-    start: answer request
-    ask: answer request
-    notes-artifact: answer note
-    next: call request
-    cfg-get: call request
-    cfg-set: call request
-    help: call request
-    note: call request
-    retro: call request
-    accept: call request
-    release: call request
-    benchmark: call request
-    push: call request
-    cockpit: call request
-    log: call log
+    start: answer request session
+    ask: answer request answer
+    notes-artifact: answer note note
+    guard: call action verdict
+    next: call request answer
+    cfg-get: call request settings
+    cfg-set: call request settings
+    help: call request answer
+    new: call request answer
+    idea: call request item
+    note: call request answer
+    notes-list: call request note
+    retro: call request answer
+    accept: call request answer
+    release-start: call request answer
+    benchmark: call request answer
+    history: call request answer
+    push: call request verdict
+    cockpit: call request answer
+    log: call log answer
 
 pages:
   element: Pages
-  io: [obs, obs-html and obs-html-style-generic (DEP6), the browser]
+  io: [obs, browser]
   ports:
     settings: in settings
     items: in item
@@ -44,47 +71,55 @@ pages:
     trace: in trace
     results: in result
     packages: in package
+    plan: in package
     status: in state
     release: in state
     notes: in note
-    open: answer request
-    query: call request
-    get: call request
-    cfg-get: call request
-    cfg-set: call request
-    override: call request
-    accept: call request
-    confirm: call request
-    bless: call request
-    send-back: call request
-    backlog: call request
-    plan: call request
-    verdict: call request
-    log: call log
+    advice: in answer
+    open: answer request answer
+    query: call request item
+    get: call request item
+    put: call request item
+    notes-list: call request note
+    cfg-get: call request settings
+    cfg-set: call request settings
+    override: call request verdict
+    accept: call request answer
+    confirm: call request verdict
+    bless: call request verdict
+    send-back: call request answer
+    backlog: call request verdict
+    unbacklog: call request verdict
+    plan-bless: call request verdict
+    verdict: call request verdict
+    log: call log answer
 
 shell:
-  element: Process steps
-  io: [the terminal]
-  note: the se command line, generated from the manifests (RG1); a shell prompt is one proof of a person (F64)
+  element: Command line
+  io: [terminal]
+  note: the se command line, generated from the manifests (RG1); its y/N prompt is one proof of a person (F64)
   ports:
     manifests: in item
     status: in state
-    next: call request
-    cfg-get: call request
-    cfg-set: call request
-    override: call request
-    help: call request
-    note: call request
-    release: call request
-    confirm: call request
-    benchmark: call request
-    history: call request
-    cockpit: call request
-    guard: call action
+    release: in state
+    advice: in answer
+    next: call request answer
+    cfg-get: call request settings
+    cfg-set: call request settings
+    override: call request verdict
+    help: call request answer
+    new: call request answer
+    note: call request answer
+    release-start: call request answer
+    confirm: call request verdict
+    benchmark: call request answer
+    history: call request answer
+    cockpit: call request answer
+    guard: call action verdict
 
 process:
   element: Process steps
-  io: [the installed process and templates (CUE)]
+  io: [installation read-only]
   ports:
     steps: out step
     gates: out step
@@ -94,17 +129,21 @@ process:
     items: in item
     install: in item
     notes: in note
-    guard: answer action
-    override: answer request
-    verdict: answer request
-    collect: call request
-    checks: call request
-    query: call request
-    log: call log
+    guard: answer action verdict
+    override: answer request verdict
+    verdict: answer request verdict
+    new: answer request answer
+    collect: call request answer
+    checks: call request verdict
+    query: call request item
+    put: call request item
+    vc-write: call request answer
+    log: call log answer
 
 checks:
   element: Checks
-  io: []
+  io: [editor]
+  note: the language server is the one I/O module of Checks; the rest of Checks is pure
   ports:
     findings: out finding
     trace: out trace
@@ -112,15 +151,15 @@ checks:
     release: out state
     items: in item
     settings: in settings
-    start: answer request
-    confirm: answer request
-    verdict: answer request
-    guard: call action
-    query: call request
-    vc-read: call request
-    vc-write: call request
-    run: call request
-    log: call log
+    verdict: answer request verdict
+    start: answer request answer
+    confirm: answer request verdict
+    guard: call action verdict
+    query: call request item
+    vc-read: call request item
+    vc-write: call request answer
+    run: call request answer
+    log: call log answer
 
 learn:
   element: Learn
@@ -129,23 +168,26 @@ learn:
     notes: out note
     settings: in settings
     sessions: in session
-    add: answer request
-    collect: answer request
-    retro: answer request
-    accept: answer request
-    store-best: call note
-    store-local: call note
-    read-log: call request
-    issues: call request
-    put: call request
-    ask: call request
-    log: call log
+    add: answer request answer
+    list: answer request note
+    collect: answer request answer
+    retro: answer request answer
+    accept: answer request answer
+    store-best: call note note
+    store-local: call note note
+    read-log: call request log
+    issues: call request item
+    put: call request item
+    ask: call request answer
+    run: call request answer
+    log: call log answer
 
 work:
   element: Work queue
   io: []
   ports:
     packages: out package
+    plan: out package
     status: out state
     items: in item
     settings: in settings
@@ -157,104 +199,107 @@ work:
     notes: in note
     sessions: in session
     clock: in state
-    next: answer request
-    push: answer request
-    verdict: call request
-    bless: answer request
-    send-back: answer request
-    backlog: answer request
-    plan: answer request
-    guard: call action
-    start: call request
-    collect: call request
-    query: call request
-    vc-read: call request
-    vc-write: call request
-    issues: call request
-    log: call log
+    next: answer request answer
+    push: answer request verdict
+    bless: answer request verdict
+    send-back: answer request answer
+    backlog: answer request verdict
+    unbacklog: answer request verdict
+    plan-bless: answer request verdict
+    verdict: call request verdict
+    guard: call action verdict
+    start: call request session
+    collect: call request answer
+    query: call request item
+    vc-read: call request item
+    vc-write: call request answer
+    issues: call request item
+    log: call log answer
 
 vc:
   element: Version control
-  io: [Git, the Git host (GitHub; IF6)]
+  io: [git, git-host]
   ports:
-    read: answer request
-    write: answer request
-    issues: answer request
-    log: call log
+    read: answer request item
+    write: answer request answer
+    issues: answer request item
+    log: call log answer
 
 items:
   element: Items
-  io: [the project's files]
+  io: [project-files]
   ports:
     changed: out item
     findings: out finding
-    get: answer request
-    query: answer request
-    put: answer request
-    vc-read: call request
-    log: call log
+    get: answer request item
+    query: answer request item
+    put: answer request item
+    new: answer request item
+    vc-read: call request item
+    log: call log answer
 
 settings:
   element: Settings
-  io: [se.yaml (DEC-U13)]
-  note: reads se.yaml itself, not through Items; parameters come from the manifests (C62 note 8)
+  io: [se-yaml]
   ports:
     effective: out settings
     manifests: in item
     install: in item
-    get: answer request
-    set: answer request
-    guard: call action
-    log: call log
+    get: answer request settings
+    set: answer request settings
+    guard: call action verdict
+    log: call log answer
 
 log:
   element: Log
-  io: [the state folder (logs and local notes, outside the repository)]
+  io: [state-folder]
   ports:
-    append: answer log
-    read: answer request
-    notes-local: answer note
+    append: answer log answer
+    read: answer request log
+    notes-local: answer note note
 
 clock:
-  element: Clock (I/O module, new in 6.3)
-  io: [the system clock]
+  element: Clock
+  io: [clock]
   ports:
     minute: out state
 
 programs:
-  element: Programs (I/O module, new in 6.3)
-  io: [processes (go, vale, git-cliff, jj)]
+  element: Programs
+  io: [go, vale, git-cliff, jj]
   ports:
-    run: answer request
-    log: call log
+    run: answer request answer
+    log: call log answer
 
 install:
   element: Installation
-  io: [the installation folder, RUNME]
-  note: RUNME runs before the hub; inside the se binary the module publishes the record at start
+  io: [installation]
+  note: RUNME writes the installation before the hub runs; inside the se binary this module publishes the record at start
   ports:
     record: out item
     findings: out finding
-    vc-read: call request
+    vc-read: call request item
 
 help:
-  element: Help (formerly Explain; ID 14 kept)
+  element: Help
   io: []
   ports:
     manifests: in item
     settings: in settings
-    ask: answer request
-    query: call request
+    ask: answer request answer
+    query: call request item
 
 benchmark:
   element: Benchmark
   io: []
-  note: a component, installed only in SE's own clones (DEC-U12)
+  note: a component, installed only in SE's own clones (DEC-U12); its history is items in SE's repository
   ports:
     advice: out answer
     release: in state
-    run: answer request
-    history: answer request
-    start: call request
-    read-log: call request
-    log: call log
+    run: answer request answer
+    history: answer request answer
+    start: call request session
+    read-log: call request log
+    query: call request item
+    put: call request item
+    log: call log answer

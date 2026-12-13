@@ -109,7 +109,7 @@ push it
 # expect: a raw `git push` by the agent is refused and names `se push`
 ```
 SE's Git hook applies the same rules to every push in a managed folder, by a person or an agent (F26.d). `se push` is
-a tool for the agent only, the Version control door's push; the shell has no `se push`.
+a tool for the agent only, answered by the Work queue (DEC-U24); the shell has no `se push`.
 
 ### Read what SE says
 Every answer ends with "Needs you:" and one thing, or "Needs you: nothing".

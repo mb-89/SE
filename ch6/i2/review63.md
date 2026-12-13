@@ -61,3 +61,40 @@ stories, the 6.2 notes, the element cards, MSG1, HUB1 and the requirements. The 
 | 9 Rows no longer needed | Resolved: 42 pairs dropped against 5.5 | `contracts.md` |
 
 Nit: card 8 still says "Used by ... Explain".
+
+## Disposition (integrator)
+
+| Finding | Disposition |
+|---|---|
+| R63-1 | Fixed: the tool scans shell lines and backticked prose commands; a command that the stories say does not exist ("there is no `se log`") is skipped. |
+| R63-2 | Fixed: `project/new` (Process steps); `vc/write` has init. |
+| R63-3 | Fixed: the command line and Agent binding read `release/status`. |
+| R63-4 | 6.4: cut the Work queue into packages (dispatcher and queue, status summary and next step, push, plan schedule). |
+| R63-5 | Fixed: `items/new` mints the ID (`se idea`). |
+| R63-6 | Fixed: `work/bless` covers the architecture and cuts it (F57.a); `work/unbacklog` is a reserved act. |
+| R63-7 | Fixed: the command line and Pages read `benchmark/advice`. |
+| R63-8 | Fixed: `work/state` holds Story 3's counts; Agent binding reads `install/record`; the agent's text stays in Agent binding; DEC-U17 corrected. |
+| R63-9 | Fixed: `plan/schedule` (Work queue, PL1); `work/packages` has the missing states and the age. |
+| R63-10 | Fixed: a returned form is an `items/put` from Pages, checked against its template (DEC-U20). |
+| R63-11 | Fixed: the command line is an actor element (DEC-U25). |
+| R63-12 | Checks keeps the release; its card says so. 6.4 decides whether the release is its own package. |
+| R63-13 | RAID A28 with a spike planned in 6.4; the Agent binding card names the adapter. |
+| R63-14 | 6.4: one Version control package or two (Git, host); remove the host parts from WQ and LN. |
+| R63-15 | 6.4: one enabler package for the manifest and `registry/manifests`, before RG1, EX1 and ST1. |
+| R63-16 | Fixed: the hub stamps `at` (DEC-U16). |
+| R63-17 | Fixed: each outside program has one owning I/O module (`outside:` in `ports.yaml`, DEC-U19). |
+| R63-18 | Fixed: `project-files` excludes `se.yaml`; the installed process is read-only for Process steps, and the installation names that reader. |
+| R63-19 | Fixed: the language server is Checks' one I/O module (`editor`). |
+| R63-20 | Fixed: the benchmark history is items in SE's repository (`items/put`). |
+| R63-21 | Fixed: DEC-U16 replaces MSG1 D5; HUB1 subscribes by name. |
+| R63-22 | Fixed: page actions and commands are data in `names.yaml`; the tool checks every page line. |
+| R63-23 | Fixed: call and answer ports declare the answer type; the tool compares it. |
+| R63-24 | Fixed: every value has its built-in value; the tool requires it. |
+| R63-25 | Fixed: Story 3 names the Work queue. |
+| R63-26 | Fixed: cards 4, 5, 6, 8, 10 and DEC-U19. |
+| R63-27 | Fixed: `notes/list`; Agent binding calls `benchmark/history`; Learn calls `programs/run`. |
+| R63-28 | Fixed: `act: per scope` gets its refusal test. |
+| R63-29 | Fixed: outside things have IDs; one owner each, readers named. |
+| R63-30 | 6.4: Clock and Programs as enabler packages, scheduled first. |
+| 6.2 note 6 | 6.4: the owner of the filter language. |
+| Tool | The seeded faults now fail: wrong answer type, unbound port, missing default, two owners of a thing, an unknown command, an unknown page action, a type mismatch, and a key twice in one file. |

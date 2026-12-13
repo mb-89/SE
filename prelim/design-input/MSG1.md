@@ -23,7 +23,7 @@ expects (Q11.c), so an element can be swapped without touching the others (Q17).
 | D2 | Each type carries `type` and `v` (a version number); a reader refuses a newer major version with cause and remedy | A process of an older SE on the same hub must fail loudly, not misread (Q5, Q6) | Unversioned JSON: silent misreads after an update |
 | D3 | The wire format is JSON (a protocol format, C10 allows it); schemas are written in CUE and generate the Go types' checks | CUE is SE's schema language (DEC-8a); JSON is what NATS clients in any language read | Protobuf: a second schema language and a build step |
 | D4 | The contract kit is a Go test helper: `msgtest.Sends(t, element, fixture)` and `msgtest.Expects(t, element, fixture)` run against recorded fixtures per type | Users' expectations become each module's contract tests, run in its own suite and in the inner loop (Q11.c as fixed at Gate 3) | A central integration suite: slow, and it tests elements together |
-| D5 | Subjects: `se.<workspace>.<type>[.<detail>]`, e.g. `se.w1.finding`, `se.w1.request.settings` | One subject per type keeps a new element to "read and write types" (hub card) | Subjects per element: callers would name producers |
+| D5 | Subjects: `se.<workspace>.<name>`, one per standard name of 6.3, e.g. `se.w1.findings.checks`, `se.w1.cfg.set`; several names may carry one type (replaced in 6.3 by DEC-U16) | A name has one writer or one responder; a new element still only reads and writes names | Subjects per element: callers would name producers |
 
 ## Open points
 

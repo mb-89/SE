@@ -68,7 +68,13 @@ Where it stands:
 - 6.3 drafted: `ch6/i2/contracts/` (names, types, ports, wiring), checked by `ch6/i2/contracts63.py`, which writes
   `ch6/i2/contracts.md` (0 errors; 100 element pairs). Design changes DEC-U16 to DEC-U24 in `ch5/i2/records.md`;
   element cards updated (Help, Clock, Programs; Version control owns GitHub). Undo and Call listener are not wired
-  until 6.4 decides. Next: a fresh reader checks 6.3, then 6.4 work packages.
+  until 6.4 decides. A fresh reader checked it (`ch6/i2/review63.md`, 30 findings, each disposed); DEC-U25 makes
+  the command line an actor element; RAID A28 (notes artifact through the agent, spike in 6.4).
+- Carried to 6.4 from 6.3: cut the Work queue (R63-4); the release as its own package or not (R63-12); the
+  notes-artifact spike (R63-13); one or two Version control packages (R63-14); the manifest enabler before RG1, EX1,
+  ST1 (R63-15); Clock and Programs as enablers (R63-30); the owner of the filter language; `se override` is in no
+  story (tool warning).
+- Next: 6.4 work packages.
 
 Inputs from chapter 5: `ch5/i2/` (5.1 `5.1-pugh.md`; 5.4 `records.md`; 5.5 `elements/blackboxes.md`,
 `elements/interfaces.md`; 5.6 `fit/`, mostly `fit/budgets.md` and `fit/walk-round2.md`). The trace is mechanical:

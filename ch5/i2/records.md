@@ -776,12 +776,15 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
   callers and one responder; its subject names the kind of request, never an element (MSG1 open point 1).
 - **Why:** Requests come from three doors (shell, chat, page); one writer per name would split each request in three.
   One responder keeps "who answers" decided at start, and a replacement element answers the same name.
-- **Applies to:** MSG1, every element.
+- **Also:** The hub stamps `at` on every message, so no pure module reads the clock for it (R63-16). Subjects are
+  per name; this replaces MSG1 D5, and HUB1's `Subscribe` takes a name.
+- **Applies to:** MSG1 D5, HUB1 D4, every element.
 
 ### DEC-U17 One status summary, from the Work queue
 
-- **Change:** `work/state` holds the step in work and the counts F, T, N and Q. The status bar, `se status` and the
-  cockpit only render it.
+- **Change:** `work/state` holds the counts of the status bar of Story 3 (Q, N, S, I, W, E, C), the step in work or a
+  foreign project, and the out-of-date steps. The status bar, `se status` and the cockpit only render it. The
+  version mark comes from the install record; the agent's own short text stays inside Agent binding.
 - **Why:** Four surfaces showed the same counts with no owner (C62-19). The Work queue already derives the project
   state from findings, the trace and the queue.
 - **Applies to:** DEC-U4, F10.a, IF4.a, IF4.c, SP6.
@@ -794,17 +797,19 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
 
 ### DEC-U19 Two new I/O modules: Clock and Programs
 
-- **Change:** Clock publishes the time; Programs runs every outside program (go, vale, git-cliff, jj).
-- **Why:** Only I/O modules touch the world (CR-18). Without them, Checks, Undo, Installation and Version control
-  would each start processes, and every pure module would read the clock itself.
-- **Applies to:** Checks, Installation, Undo, Work queue.
+- **Change:** Clock publishes the time; Programs runs every outside program that no other I/O module owns (go, vale,
+  git-cliff, jj). The harness's process stays with Agent binding, obs with Pages, Git with Version control: each
+  outside thing has one owning I/O module (`outside:` in `ports.yaml`).
+- **Why:** Only I/O modules touch the world (CR-18). Without them, Checks, Learn and Undo would each start processes,
+  and the Work queue would read the clock itself.
+- **Applies to:** Checks, Learn, Undo, Work queue.
 
 ### DEC-U20 `page` goes; `note` comes
 
 - **Change:** No `page` message: obs serves the pages as files, and a returned form is a request. A `note` type
   carries notes; Learn keeps them through two adapters: the notes artifact through the agent's artifact tools,
   then the local log (DEC-U9).
-- **Why:** A page in a message duplicated the file. Notes need a type that the gate and the status summary can read
+- **Why:** A page in a message duplicated the file; a returned form is an `items/put`, checked against its template (PG2). Notes need a type that the gate and the status summary can read
   without their text leaving the private store.
 - **Applies to:** MSG1, LN1, Pages, Learn.
 
@@ -838,3 +843,10 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
 - **Why:** PS3, Story 3 and WQ4 named two flows and two owners (C62-13). One verdict per tree runs the slow part
   once (R22).
 - **Applies to:** DEC26, DEC-U10, PS3, WQ4, CK1.
+
+### DEC-U25 The command line is an actor element
+
+- **Change:** The `se` command line is its own element in the actors layer, beside Agent binding and Pages. It is
+  generated from the manifests; its y/N prompt is one proof of a person.
+- **Why:** The shell is a door of a person (R63-11). In Process steps, the process layer would touch the terminal.
+- **Applies to:** RG1, Process steps, DEC-U22.

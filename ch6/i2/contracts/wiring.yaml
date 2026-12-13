@@ -49,10 +49,14 @@ wires:
   pages.results: results/tests
   work.results: results/tests
   checks.release: release/status
+  agent.release: release/status
+  shell.release: release/status
   pages.release: release/status
   benchmark.release: release/status
   work.packages: work/packages
   pages.packages: work/packages
+  work.plan: plan/schedule
+  pages.plan: plan/schedule
   work.status: work/state
   agent.status: work/state
   pages.status: work/state
@@ -61,11 +65,15 @@ wires:
   work.notes: notes/open
   process.notes: notes/open
   pages.notes: notes/open
+  agent.notes: notes/open
   benchmark.advice: benchmark/advice
   agent.advice: benchmark/advice
+  shell.advice: benchmark/advice
+  pages.advice: benchmark/advice
   install.record: install/record
   process.install: install/record
   settings.install: install/record
+  agent.install: install/record
   clock.minute: clock/minute
   work.clock: clock/minute
   # requests: the responder first, then the callers
@@ -93,6 +101,14 @@ wires:
   agent.help: help/ask
   shell.help: help/ask
   learn.add: notes/add
+  learn.list: notes/list
+  agent.notes-list: notes/list
+  pages.notes-list: notes/list
+  process.new: project/new
+  agent.new: project/new
+  shell.new: project/new
+  items.new: items/new
+  agent.idea: items/new
   agent.note: notes/add
   shell.note: notes/add
   learn.collect: notes/collect
@@ -107,8 +123,8 @@ wires:
   work.verdict: checks/verdict
   process.checks: checks/verdict
   checks.start: release/start
-  agent.release: release/start
-  shell.release: release/start
+  agent.release-start: release/start
+  shell.release-start: release/start
   checks.confirm: release/confirm
   shell.confirm: release/confirm
   pages.confirm: release/confirm
@@ -117,6 +133,7 @@ wires:
   shell.benchmark: benchmark/run
   benchmark.history: benchmark/history
   shell.history: benchmark/history
+  agent.history: benchmark/history
   work.push: push/package
   agent.push: push/package
   work.bless: work/bless
@@ -125,8 +142,10 @@ wires:
   pages.send-back: work/send-back
   work.backlog: work/backlog
   pages.backlog: work/backlog
-  work.plan: plan/bless
-  pages.plan: plan/bless
+  work.plan-bless: plan/bless
+  pages.plan-bless: plan/bless
+  work.unbacklog: work/unbacklog
+  pages.unbacklog: work/unbacklog
   process.verdict: gate/verdict
   pages.verdict: gate/verdict
   agent.start: session/start
@@ -145,8 +164,12 @@ wires:
   checks.query: items/query
   work.query: items/query
   help.query: items/query
+  benchmark.query: items/query
   items.put: items/put
   learn.put: items/put
+  pages.put: items/put
+  process.put: items/put
+  benchmark.put: items/put
   vc.read: vc/read
   items.vc-read: vc/read
   checks.vc-read: vc/read
@@ -155,6 +178,7 @@ wires:
   vc.write: vc/write
   checks.vc-write: vc/write
   work.vc-write: vc/write
+  process.vc-write: vc/write
   vc.issues: host/issues
   work.issues: host/issues
   learn.issues: host/issues
@@ -179,3 +203,4 @@ wires:
   learn.store-local: notes/local
   programs.run: programs/run
   checks.run: programs/run
+  learn.run: programs/run
