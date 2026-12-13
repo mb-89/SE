@@ -177,3 +177,13 @@ Q1 (judged in three zones), Q4 (a print and a newcomer), Q9.b (inspection with t
 - To 5.5: the four parts of a stop in the finding and verdict design rules (Q5); progress reporting in Process steps (Q15); the component unit and how the setup command adds one (Q17).
 - To chapter 3: Q8 must name issues and scrubbed public findings; Q20 must except reserved acts; Q7 must define "official package source"; Q2 must say whether network waits count; Q17 must say what a component is.
 - To 4.4 and 5.1: none.
+
+## The person's answers
+
+These answers replace the reviewer's verdicts where they differ.
+
+- **Q1 Efficiency: addressed, no risk.** The hook verdict is a deterministic check against the block list, in milliseconds. The monitors run in the language server on the warm model, in memory. They block nothing, and their warnings come with the next answer. A risk needs a reason why such small mechanical calls would eat the savings; the walk gives none. R9 is not replaced. The fitness test measures the overhead per action. The open point stays the missing benchmark instrument (I1).
+- **Q3 Bounds: accepted risk.** The pre-tool hook stays the only wall, with no sandbox. Most work runs in cloud boxes, which bound the agent by design. Tripwire: the first write outside the bounds; then sandboxes are discussed.
+- **Outside tools in the home folder (T1):** each tool that allows it keeps its cache in an untracked folder under the project root (for example the Go build cache). A tool that does not allow it writes to the home folder; that is accepted.
+- **Q8 Confidentiality: accepted.** Q8's text names the issues and the scrubbed public findings (chapter 3). The pattern scrub is the only check; a check by hand is not wanted.
+- **Trace: no level jumps.** A requirement reaches an element through a function, or through a design rule of chapter 4. The nine citation gaps are fixed in the 4.1 model (`ch4/i2/v2/model.py`). The direct allocations are gone.

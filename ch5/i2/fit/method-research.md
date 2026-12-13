@@ -13,7 +13,7 @@ Sources checked 2026-12-13. Each finding says what it changes in the 5.6 step mo
 ## The step, refined
 
 1. Trace (tool), as in the step model.
-2. Allocate (agent). A requirement on several elements also names the interface it crosses.
+2. Allocate (agent), level by level only. A requirement no function carries is cited by the functions it constrains. A requirement that binds every function goes to a design rule of the same level. No path jumps from a requirement straight to an element.
 3. Budgets (tool). Keep a margin first, then split. The shares are design targets.
 4. Walk (fresh session). Rank the scenarios (importance, difficulty). Per scenario: the carrying decisions, the sensitivity point, any tradeoff, the verdict. Group the risks into themes. List the non-risks.
 5. and 6. as in the step model.
