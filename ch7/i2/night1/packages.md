@@ -29,4 +29,4 @@ merged, and pushes its own branch. The integrator checks each result and merges 
 | PR1 | enabler, agent review | session_01HPuFoHHXXamRrTcMp5sgJW | green, real suite green; one process builder, Windows command line as a pure function; a scan test with six named door exceptions; Windows not run; about 8 minutes | 0 | yes; the person checks the exception list |
 | RG1.3 | port, person review, trivial | session_01HPuFoHWtx56vwAazUhxxNw | running | | |
 | LOG1.2 and LOG1.3 | feature, agent review (two cards, one session) | session_01HPuFoJPFMEeXthopqJqJp5 | running | | |
-| IT1.3 and IT1.4 | feature, agent review (two cards, one session) | (starting) | running | | |
+| IT1.3 and IT1.4 | feature, agent review (two cards, one session) | session_01HPuFoHE6f6timQAfWdkJQ3 | running | | |
