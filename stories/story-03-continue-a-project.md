@@ -65,11 +65,19 @@ no, first fix the glossary
 ```
 
 ### Write the requirements with SE
-The agent asks for examples when a requirement has none.
-```shell
-se check requirements
-# expect: names each requirement without an example of input and output as a finding
+```session
+the rig must hold 200 bar
+# expect: asks for an example: the input and the output you expect
+/se:check
+# expect: the list of open findings, critical first, then errors, warnings and information
+# expect: the requirement without an example is a finding in it
+/se:check --head 5
+# expect: the first five findings
+/se:check requirement and not info
+# expect: only the findings that match the filter
 ```
+`se check` runs no check. The language server and the monitors keep the list of open findings current; `se check`
+shows it.
 
 ### Correct SE when it gets something wrong
 ```shell
