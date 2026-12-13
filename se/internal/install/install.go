@@ -401,10 +401,10 @@ const identityRemedy = `git config --global user.name "<your name>"; git config 
 // settings (CR-13 #846, the person's decision of 10 Dec): SE commits from its first step on (se new). It gives the
 // line of the report, or the warning when Git keeps no identity.
 func (s *setup) identity() (string, *cli.Note) {
-	if s.x.Git == nil {
+	if s.x.Identity == nil {
 		return "", nil
 	}
-	name, email, err := s.x.Git.Identity()
+	name, email, err := s.x.Identity.Identity()
 	switch {
 	case err != nil:
 		return "", &cli.Note{Cause: "cannot read Git's identity (" + err.Error() + ")", Remedy: identityRemedy}
@@ -423,7 +423,7 @@ func (s *setup) identity() (string, *cli.Note) {
 		return "", &cli.Note{Cause: "Git has no identity: SE cannot commit", Remedy: identityRemedy +
 			"; or RUNME setup install --git-name <name> --git-email <email>"}
 	}
-	if err := s.x.Git.SetIdentity(name, email); err != nil {
+	if err := s.x.Identity.SetIdentity(name, email); err != nil {
 		return "", &cli.Note{Cause: "cannot save Git's identity (" + err.Error() + ")", Remedy: identityRemedy}
 	}
 	return "Git identity saved: " + name + " <" + email + "> (git config --global)", nil

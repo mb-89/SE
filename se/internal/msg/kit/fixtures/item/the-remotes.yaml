@@ -1,0 +1,10 @@
+# vc/read, example "the remotes": the answer. Written by VC1.1.
+type: item
+v: 1
+path: "git:remotes"
+template: vc/remotes
+hash: 5d41402abc4b
+fields:
+  remotes:
+    origin: https://example.org/rig.git
+body: ""

@@ -21,16 +21,15 @@ import (
 // ErrNoRepo: the folder is not a git repository (C13 decides what that means).
 var ErrNoRepo = errors.New("no git repository here")
 
-// WorktreeDir is where both modules put worktrees, relative to the repository.
-const WorktreeDir = ".git/se-worktrees"
-
-// Real runs git in Dir. Env is added to the process environment (a test sets the author there).
+// Real runs git in Dir. Env is added to the process environment (a test sets the author there). It keeps one git
+// process for the object reads (kept.go), so it is used by its pointer and closed when SE stops.
 type Real struct {
-	Dir string
-	Env []string
+	Dir  string
+	Env  []string
+	kept kept // the kept process of the object reads (kept.go)
 }
 
-func (r Real) git(stdin string, args ...string) (string, error) {
+func (r *Real) git(stdin string, args ...string) (string, error) {
 	c := exec.Command("git", append([]string{"-C", r.Dir}, args...)...)
 	if len(r.Env) > 0 {
 		c.Env = append(c.Environ(), r.Env...)
@@ -56,7 +55,7 @@ func (r Real) git(stdin string, args ...string) (string, error) {
 
 // Top gives the top folder of the work tree that holds the folder dir, or dir when none does (C13: foreign).
 func Top(dir string) string {
-	out, err := Real{Dir: dir}.git("", "rev-parse", "--show-toplevel")
+	out, err := (&Real{Dir: dir}).git("", "rev-parse", "--show-toplevel")
 	if top := strings.TrimSpace(out); err == nil && top != "" {
 		return filepath.FromSlash(top)
 	}
@@ -128,7 +127,7 @@ func pathspec(paths []string) []string {
 
 // Commit adds the named paths (new, changed and deleted files) and commits them alone ("git commit --only"):
 // what else is staged stays staged and uncommitted.
-func (r Real) Commit(message string, trailers sio.Trailers, paths []string) (string, error) {
+func (r *Real) Commit(message string, trailers sio.Trailers, paths []string) (string, error) {
 	spec := pathspec(paths)
 	st := ""
 	if spec != nil {
@@ -146,20 +145,18 @@ func (r Real) Commit(message string, trailers sio.Trailers, paths []string) (str
 	if _, err := r.git(Message(message, trailers), append([]string{"commit", "-q", "-F", "-"}, spec...)...); err != nil {
 		return "", err
 	}
-	id, err := r.git("", "rev-parse", "HEAD")
-	return strings.TrimSpace(id), err
+	return r.id("HEAD")
 }
 
 // CommitEmpty commits nothing but the message ("git commit --allow-empty --only" with no paths).
-func (r Real) CommitEmpty(message string, trailers sio.Trailers) (string, error) {
+func (r *Real) CommitEmpty(message string, trailers sio.Trailers) (string, error) {
 	if _, err := r.git(Message(message, trailers), "commit", "-q", "--allow-empty", "--only", "-F", "-"); err != nil {
 		return "", err
 	}
-	id, err := r.git("", "rev-parse", "HEAD")
-	return strings.TrimSpace(id), err
+	return r.id("HEAD")
 }
 
-func (r Real) Log(ref string) ([]sio.Commit, error) {
+func (r *Real) Log(ref string) ([]sio.Commit, error) {
 	if ref == "" {
 		ref = "HEAD"
 	}
@@ -199,18 +196,7 @@ func trailers(s string) sio.Trailers {
 	return out
 }
 
-func (r Real) Show(ref, p string) ([]byte, error) {
-	if _, err := r.git("", "cat-file", "-e", ref+":"+p); err != nil {
-		if errors.Is(err, ErrNoRepo) {
-			return nil, err
-		}
-		return nil, sio.ErrNotFound
-	}
-	out, err := r.git("", "cat-file", "blob", ref+":"+p)
-	return []byte(out), err
-}
-
-func (r Real) Changed(base string) ([]string, error) {
+func (r *Real) Changed(base string) ([]string, error) {
 	d, err := r.git("", append([]string{"diff", "--name-only", "--no-renames", "-z", base}, all()...)...)
 	if err != nil {
 		return nil, err
@@ -224,16 +210,8 @@ func (r Real) Changed(base string) ([]string, error) {
 	return slices.Compact(out), nil
 }
 
-func (r Real) Files(ref string) ([]string, error) {
-	out, err := r.git("", "ls-tree", "-r", "-z", "--name-only", "--full-tree", ref)
-	if err != nil {
-		return nil, err
-	}
-	return slices.DeleteFunc(names(out), files.IsLocal), nil
-}
-
 // Tags: an annotated tag names the commit it points to (%(*objectname)), a lightweight one its own object.
-func (r Real) Tags() ([]sio.Tag, error) {
+func (r *Real) Tags() ([]sio.Tag, error) {
 	out, err := r.git("", "for-each-ref", "refs/tags", "--format=%(refname:short)%09%(*objectname)%09%(objectname)")
 	if err != nil {
 		return nil, err
@@ -253,12 +231,12 @@ func (r Real) Tags() ([]sio.Tag, error) {
 	return tags, nil
 }
 
-func (r Real) Tag(name, message string) error {
+func (r *Real) Tag(name, message string) error {
 	_, err := r.git(message, "tag", "-a", "-F", "-", name)
 	return err
 }
 
-func (r Real) Untracked() ([]string, error) {
+func (r *Real) Untracked() ([]string, error) {
 	u, err := r.git("", append([]string{"ls-files", "-z", "--others", "--exclude-standard"}, all()...)...)
 	return names(u), err
 }
@@ -285,13 +263,13 @@ func lines(s string) []string {
 	return out
 }
 
-func (r Real) Branch() (string, error) {
+func (r *Real) Branch() (string, error) {
 	b, err := r.git("", "symbolic-ref", "--short", "HEAD")
 	return strings.TrimSpace(b), err
 }
 
-// DefaultBranch: see sio.Git.
-func (r Real) DefaultBranch() (string, string, error) {
+// DefaultBranch: see sio.VersionControl.
+func (r *Real) DefaultBranch() (string, string, error) {
 	if _, err := r.Branch(); errors.Is(err, ErrNoRepo) {
 		return "", "", err
 	}
@@ -311,19 +289,19 @@ func (r Real) DefaultBranch() (string, string, error) {
 	}
 	remote, _ := r.git("", "config", "--get", "branch."+branch+".remote")
 	if remote = strings.TrimSpace(remote); remote == "" {
-		rs, err := r.Remotes()
+		out, err := r.git("", "remote")
 		if err != nil {
 			return "", "", err
 		}
-		if len(rs) == 1 {
+		if rs := lines(out); len(rs) == 1 {
 			remote = rs[0]
 		}
 	}
 	return branch, remote, nil
 }
 
-// New: see sio.Git.
-func (r Real) New(dir string) (sio.Git, error) {
+// New: see sio.VersionControl.
+func (r *Real) New(dir string) (sio.VersionControl, error) {
 	if err := folder(dir); err != nil {
 		return nil, err
 	}
@@ -334,14 +312,17 @@ func (r Real) New(dir string) (sio.Git, error) {
 	if _, err := r.git("", "init", "-q", "-b", branch, dir); err != nil {
 		return nil, err
 	}
-	return Real{Dir: filepath.Join(r.Dir, filepath.FromSlash(dir)), Env: r.Env}, nil
+	return &Real{Dir: filepath.Join(r.Dir, filepath.FromSlash(dir)), Env: r.Env}, nil
 }
 
-// Identity: see sio.Git. `git var GIT_AUTHOR_IDENT` gives the identity a commit takes, from the settings or the
+// RealIdentity is the identity door (sio.Identity) on the git program. Env is added to the process environment.
+type RealIdentity struct{ Env []string }
+
+// Identity: see sio.Identity. `git var GIT_AUTHOR_IDENT` gives the identity a commit takes, from the settings or the
 // variables: "Name <email> <time> <zone>". A Git with none fails with "Author identity unknown" or cannot
 // auto-detect an email.
-func (r Real) Identity() (string, string, error) {
-	out, err := r.git("", "var", "GIT_AUTHOR_IDENT")
+func (r RealIdentity) Identity() (string, string, error) {
+	out, err := (&Real{Dir: ".", Env: r.Env}).git("", "var", "GIT_AUTHOR_IDENT")
 	if err != nil {
 		if m := err.Error(); strings.Contains(m, "identity unknown") || strings.Contains(m, "auto-detect") ||
 			strings.Contains(m, "empty ident") {
@@ -357,12 +338,13 @@ func (r Real) Identity() (string, string, error) {
 	return name, email, nil
 }
 
-// SetIdentity: see sio.Git.
-func (r Real) SetIdentity(name, email string) error {
-	if _, err := r.git("", "config", "--global", "user.name", name); err != nil {
+// SetIdentity: see sio.Identity.
+func (r RealIdentity) SetIdentity(name, email string) error {
+	g := &Real{Dir: ".", Env: r.Env}
+	if _, err := g.git("", "config", "--global", "user.name", name); err != nil {
 		return err
 	}
-	_, err := r.git("", "config", "--global", "user.email", email)
+	_, err := g.git("", "config", "--global", "user.email", email)
 	return err
 }
 
@@ -375,9 +357,9 @@ func folder(dir string) error {
 	return nil
 }
 
-// Stash: see sio.Git. It compares refs/stash before and after: git stash push makes no entry when there is no
+// Stash: see sio.VersionControl. It compares refs/stash before and after: git stash push makes no entry when there is no
 // change.
-func (r Real) Stash() (bool, error) {
+func (r *Real) Stash() (bool, error) {
 	before, _ := r.git("", "rev-parse", "-q", "--verify", "refs/stash")
 	if _, err := r.git("", append([]string{"stash", "push", "-q", "-m", "se: put aside"}, all()...)...); err != nil {
 		return false, err
@@ -386,39 +368,58 @@ func (r Real) Stash() (bool, error) {
 	return after != before, nil
 }
 
-// Unstash: see sio.Git. --index gives back what was staged as staged.
-func (r Real) Unstash() error {
+// Unstash: see sio.VersionControl. --index gives back what was staged as staged.
+func (r *Real) Unstash() error {
 	_, err := r.git("", "stash", "pop", "-q", "--index")
 	return err
 }
 
-// WorktreeAdd makes a worktree on a new branch of that name, and answers its path relative to the repository.
-func (r Real) WorktreeAdd(name string) (string, error) {
-	rel := path.Join(WorktreeDir, name)
-	if _, err := r.git("", "worktree", "add", "-q", "-b", name, filepath.Join(r.Dir, filepath.FromSlash(rel))); err != nil {
-		return "", err
-	}
-	return rel, nil
-}
-
 // Push answers the remote's reason, unchanged, when the push is refused (C26).
-func (r Real) Push(remote, ref string) error {
+func (r *Real) Push(remote, ref string) error {
 	_, err := r.git("", "push", "-q", remote, ref)
 	return err
 }
 
-func (r Real) Remotes() ([]string, error) {
-	out, err := r.git("", "remote")
-	return lines(out), err
+// Remotes: see sio.VersionControl. `git remote -v` gives each remote twice, for fetch and push; the fetch URL counts.
+func (r *Real) Remotes() ([]sio.Remote, error) {
+	out, err := r.git("", "remote", "-v")
+	if err != nil {
+		return nil, err
+	}
+	rs := []sio.Remote{}
+	for _, l := range lines(out) {
+		f := strings.Fields(l)
+		if len(f) == 3 && f[2] == "(fetch)" {
+			rs = append(rs, sio.Remote{Name: f[0], URL: f[1]})
+		}
+	}
+	sort.Slice(rs, func(i, j int) bool { return rs[i].Name < rs[j].Name })
+	return rs, nil
 }
 
-func (r Real) Checkout(ref string) error {
+// Fetch: see sio.VersionControl.
+func (r *Real) Fetch(remote string) error {
+	_, err := r.git("", "fetch", "-q", "--tags", remote)
+	return err
+}
+
+// PushWithLease: VC1.2 builds it on the real module.
+func (r *Real) PushWithLease(remote, branch, expect string) error {
+	return fmt.Errorf("git.push with lease: %w (VC1.2)", sio.ErrNotImplemented)
+}
+
+func (r *Real) CheckoutNew(branch string) error {
+	_, err := r.git("", "checkout", "-q", "-b", branch)
+	return err
+}
+
+func (r *Real) Checkout(ref string) error {
 	_, err := r.git("", "checkout", "-q", ref)
 	return err
 }
 
 // Merge answers the conflicting paths of a merge that stops on a conflict, and undoes it.
-func (r Real) Merge(ref, message string, trailers sio.Trailers) (string, []string, error) {
+func (r *Real) Merge(ref, message string, trailers sio.Trailers) (string, []string, error) {
 	before, err := r.git("", "rev-parse", "HEAD")
 	if err != nil {
 		return "", nil, err
@@ -441,7 +442,7 @@ func (r Real) Merge(ref, message string, trailers sio.Trailers) (string, []strin
 	return strings.TrimSpace(id), nil, err
 }
 
-func (r Real) FastForward(branch, id string) error {
+func (r *Real) FastForward(branch, id string) error {
 	if b, _ := r.Branch(); b == branch {
 		return fmt.Errorf("fatal: %s is checked out", branch)
 	}
@@ -457,23 +458,17 @@ func (r Real) FastForward(branch, id string) error {
 	return err
 }
 
-// The stand-ins of C37 uses 2, 4 and 15 (7.2): chapter 8 builds them.
-func (r Real) WorktreeRemove(name string) error {
-	_, err := r.git("", "worktree", "remove", "--force", filepath.Join(r.Dir, filepath.FromSlash(path.Join(WorktreeDir, name))))
-	return err
-}
-
-func (r Real) BranchDelete(name string) error {
+func (r *Real) BranchDelete(name string) error {
 	_, err := r.git("", "branch", "-q", "-D", name)
 	return err
 }
 
-func (r Real) Branches() ([]string, error) {
+func (r *Real) Branches() ([]string, error) {
 	out, err := r.git("", "for-each-ref", "--format=%(refname:short)", "--sort=refname", "refs/heads/")
 	return lines(out), err
 }
 
-func (r Real) Unpushed(base, branch string) ([]string, error) {
+func (r *Real) Unpushed(base, branch string) ([]string, error) {
 	out, err := r.git("", "cherry", base, branch)
 	var ids []string
 	for _, l := range lines(out) {
@@ -482,10 +477,4 @@ func (r Real) Unpushed(base, branch string) ([]string, error) {
 		}
 	}
 	return ids, err
-}
-func (r Real) LogSince(since, trailer string) ([]sio.Commit, error) {
-	return nil, fmt.Errorf("git.log since: %w", sio.ErrNotImplemented)
-}
-func (r Real) TagTarget(name string) ([]string, error) {
-	return nil, fmt.Errorf("git.tag_target: %w", sio.ErrNotImplemented)
 }

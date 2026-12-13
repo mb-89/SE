@@ -19,7 +19,8 @@ merged, and pushes its own branch. The integrator checks each result and merges 
 | MF1.1 | enabler, agent review | session_01HPuFoGmXzBbEcgJiY1ZWvg | green; red first, mutation check; one YAML manifest per element (DEC-U21 over RG1 D1); inputs written in the manifest, not CUE; about 6 minutes | 0 | yes; open: the `se -h` example asks for commands in every manifest |
 | HUB1.2 | enabler, agent review | session_01HPuFoGjPW5hWPWMA3xqmmp | green on fake and real hub, -race; fake hub for every suite; values live in the writer's process; no headers or chunks; workspace = folder name and path hash; about 12 minutes | 0 | mechanics yes; three shaping choices need the person before many packages build on them |
 | MF1.2 | content, agent review | session_01HPuFoGmCQGDuSJkRbf8UgB | green; 9 manifests, 18 commands; a test reads the stories' usage and checks each command and key is in one manifest; owner choices for guards and component keys low-medium; about 5 minutes | 0 | yes; the person blesses the owner choices |
-| VC1.1 | port, agent review | session_01HPuFoJr9cazGBYUXXWggAE | running | | |
+| VC1.1 | port, agent review | session_01HPuFoJr9cazGBYUXXWggAE | green, real suites green with -race; kept cat-file process behind the port; lease declared, real lease left to VC1.2; the vc/read item shape is a guess; about 8 minutes | 0 | yes; a short look at the port's method list |
 | RG1.1 | port, person review, trivial | session_01HPuFoGN6qgRUws46D2xnyA | green; 17 tools; old-tools list: 6 ported, 4 kept outside, 40 dropped with reasons; old TOML registry kept for RG1.2; about 5 minutes | 0 | code yes; the dropped list needs the person ("trivial" fits the code, not the list) |
 | LOG1.1 | feature, agent review | session_01HPuFoKaEfz8fycqMvnuEGi | running | | |
 | RG1.2 | port, person review | session_01HPuFoJvb19DjJsepCJQLpG | running | | |
+| VC1.2 | feature, agent review | (starting) | running | | |

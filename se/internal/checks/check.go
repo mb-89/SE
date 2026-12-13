@@ -112,7 +112,7 @@ func nearest(x sio.IO, p, usage string) string {
 
 // Tree gives the files of the working tree that Git tracks or would track: the files of HEAD and the files changed
 // since, the untracked ones that are not ignored included (a deleted file is in it: its check removes its findings).
-func Tree(g sio.Git) ([]string, error) {
+func Tree(g sio.VersionControl) ([]string, error) {
 	committed, err := g.Files("HEAD")
 	if err != nil {
 		return nil, err
@@ -146,7 +146,7 @@ func exists(f sio.Files, p string) bool {
 
 // sinceCheckpoint gives the files changed since the last checkpoint: the newest commit with an `SE-Step:` trailer
 // (C02), else the first commit.
-func sinceCheckpoint(g sio.Git) ([]string, error) {
+func sinceCheckpoint(g sio.VersionControl) ([]string, error) {
 	log, err := g.Log("HEAD")
 	if err != nil {
 		return nil, err

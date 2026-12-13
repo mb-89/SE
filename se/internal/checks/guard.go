@@ -218,7 +218,7 @@ func Guard(x sio.IO, ev sio.Event) cli.Answer {
 // command writes that branch: the default branch, found as se push dev finds it (C29 use 10), or the release branch
 // rel. The cause of such a hit names the command and the branch. With no default branch known, no {dev} entry
 // stands: se push dev refuses then.
-func onBranch(g sio.Git, hits []hit, rel string) []hit {
+func onBranch(g sio.VersionControl, hits []hit, rel string) []hit {
 	var out []hit
 	def, cur, read := "", "", false
 	for _, h := range hits {
@@ -254,7 +254,7 @@ func onBranch(g sio.Git, hits []hit, rel string) []hit {
 }
 
 // hasBranch says whether the branch b is there.
-func hasBranch(g sio.Git, b string) bool {
+func hasBranch(g sio.VersionControl, b string) bool {
 	_, err := g.Log("refs/heads/" + b)
 	return err == nil
 }

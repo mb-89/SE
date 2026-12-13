@@ -208,7 +208,7 @@ func line(id, main string, r checks.Report, res testsel.Results) string {
 }
 
 // local answers the untracked files and the tracked files with a change that is not committed.
-func local(g sio.Git) (untracked, dirty []string, err error) {
+func local(g sio.VersionControl) (untracked, dirty []string, err error) {
 	if untracked, err = g.Untracked(); err != nil {
 		return nil, nil, err
 	}
