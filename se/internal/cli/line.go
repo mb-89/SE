@@ -68,9 +68,12 @@ func (l Line) Run(args []string, stdout, stderr io.Writer) (int, bool) {
 		fmt.Fprint(stdout, Help(t))
 		return 0, true
 	}
-	in, err := Parse(t, rest)
+	in, fixes, err := ParseCorrected(t, rest)
 	if err != nil {
 		return refuse(stderr, err), true
+	}
+	for _, f := range fixes { // the correction is reported, and the command goes on (C43 use 9, F33)
+		fmt.Fprintln(stderr, f.Line())
 	}
 	switch {
 	case t.Name == "status":
@@ -232,7 +235,15 @@ func usageOf(in registry.Input) string {
 // the positional inputs take the words in order, and the last text positional takes the rest, joined by spaces. A
 // - of an input's name is _ in the args; a declared default fills an input not given. Bad input is a refusal.
 func Parse(t registry.Tool, words []string) (map[string]any, error) {
+	args, _, err := ParseCorrected(t, words)
+	return args, err
+}
+
+// ParseCorrected is Parse with the corrections it made (RG1.4, F33): a flag name or a value of an input with values
+// that has one certain reading (registry.Correct) is read as it; two readings are refused, naming both.
+func ParseCorrected(t registry.Tool, words []string) (map[string]any, []registry.Correction, error) {
 	args := map[string]any{}
+	var fixes []registry.Correction
 	var pos []registry.Input
 	for _, in := range t.Inputs {
 		if in.Positional {
@@ -250,12 +261,19 @@ func Parse(t registry.Tool, words []string) (map[string]any, error) {
 			loose = append(loose, w)
 			continue
 		}
+		switch found := registry.Readings(w, flags(t)); {
+		case len(found) > 1:
+			return nil, nil, bad(w + " " + registry.Ambiguous(found) + "; write it in full")
+		case len(found) == 1 && found[0] != w:
+			fixes = append(fixes, registry.Correction{From: w, To: found[0]})
+			w = found[0]
+		}
 		flag := strings.TrimPrefix(w, "--")
 		at := slices.IndexFunc(t.Inputs, func(in registry.Input) bool { return in.Name == flag && !in.Positional })
 		if at < 0 {
 			at = slices.IndexFunc(t.Inputs, func(in registry.Input) bool { return slices.Contains(in.Values, flag) })
 			if at < 0 {
-				return nil, bad("se " + t.Name + " has no input " + w)
+				return nil, nil, bad("se " + t.Name + " has no input " + w)
 			}
 			args[key(t.Inputs[at])] = flag
 			continue
@@ -266,13 +284,14 @@ func Parse(t registry.Tool, words []string) (map[string]any, error) {
 			continue
 		}
 		if i+1 >= len(words) {
-			return nil, bad(w + " needs a value")
+			return nil, nil, bad(w + " needs a value")
 		}
 		i++
-		v, err := value(in, words[i])
+		v, fix, err := corrected(in, w, words[i])
 		if err != nil {
-			return nil, bad(w + " " + err.Error())
+			return nil, nil, bad(w + " " + err.Error())
 		}
+		fixes = append(fixes, fix...)
 		args[key(in)] = v
 	}
 	for i, in := range pos {
@@ -285,14 +304,15 @@ func Parse(t registry.Tool, words []string) (map[string]any, error) {
 			word = strings.Join(append([]string{word}, loose...), " ")
 			loose = nil
 		}
-		v, err := value(in, word)
+		v, fix, err := corrected(in, "<"+in.Name+">", word)
 		if err != nil {
-			return nil, bad("<" + in.Name + "> " + err.Error())
+			return nil, nil, bad("<" + in.Name + "> " + err.Error())
 		}
+		fixes = append(fixes, fix...)
 		args[key(in)] = v
 	}
 	if len(loose) > 0 {
-		return nil, bad("se " + t.Name + " does not take " + strings.Join(loose, " "))
+		return nil, nil, bad("se " + t.Name + " does not take " + strings.Join(loose, " "))
 	}
 	for _, in := range t.Inputs {
 		_, given := args[key(in)]
@@ -300,10 +320,42 @@ func Parse(t registry.Tool, words []string) (map[string]any, error) {
 		case !given && in.Default != nil:
 			args[key(in)] = in.Default
 		case !given && in.Required:
-			return nil, bad("se " + t.Name + " needs <" + in.Name + ">")
+			return nil, nil, bad("se " + t.Name + " needs <" + in.Name + ">")
 		}
 	}
-	return args, nil
+	return args, fixes, nil
+}
+
+// flags gives the flags a command takes: --<input> of each flag input, and --<value> of each value of an input
+// with values (RG1.2 L4).
+func flags(t registry.Tool) []string {
+	var out []string
+	for _, in := range t.Inputs {
+		if !in.Positional {
+			out = append(out, "--"+in.Name)
+		}
+		for _, v := range in.Values {
+			out = append(out, "--"+v)
+		}
+	}
+	return out
+}
+
+// corrected reads a word as the input's value, and first corrects it to one of the input's values (RG1.4): one
+// certain reading is taken, two or more are refused, none leaves the word to value.
+func corrected(in registry.Input, label, word string) (any, []registry.Correction, error) {
+	var fixes []registry.Correction
+	if len(in.Values) > 0 {
+		switch found := registry.Readings(word, in.Values); {
+		case len(found) > 1:
+			return nil, nil, fmt.Errorf("%q %s; write it in full", word, registry.Ambiguous(found))
+		case len(found) == 1 && found[0] != word:
+			fixes = append(fixes, registry.Correction{Input: label, From: word, To: found[0]})
+			word = found[0]
+		}
+	}
+	v, err := value(in, word)
+	return v, fixes, err
 }
 
 // key gives the args key of an input: its name with _ for -.
