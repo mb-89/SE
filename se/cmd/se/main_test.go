@@ -12,7 +12,9 @@ import (
 	"strings"
 	"testing"
 
+	"se/internal/hub"
 	"se/internal/io/git"
+	"se/internal/msg/kit"
 	"se/internal/state"
 )
 
@@ -39,7 +41,7 @@ func TestSubfolder(t *testing.T) {
 	}
 	for dir, want := range map[string]string{top: "SE", sub: "SE", other: "foreign", marked: "foreign"} {
 		var opened []*git.Real
-		x := modules(other, nil, &opened).At(dir)
+		x := modules(other, nil, &opened, hub.NewStatic()).At(dir)
 		defer closeAll(opened)
 		if m := state.Mode(x); m != want {
 			t.Errorf("%s: %s", dir, m)
@@ -125,5 +127,34 @@ func fixed(d *ast.GenDecl, v *ast.ValueSpec, i int) bool {
 func closeAll(gs []*git.Real) {
 	for _, g := range gs {
 		_ = g.Close()
+	}
+}
+
+// HUB1.3 S19: with SE_HUB_OFF=1, se starts and joins no hub, and every lazy hub of the process (one per folder of
+// At) routes on one static router.
+func TestHubOffStartsNoHub(t *testing.T) {
+	dir, run := t.TempDir(), t.TempDir()
+	var opened []*git.Real
+	x := modules(dir, map[string]string{hub.OffEnv: "1", hub.DirEnv: run}, &opened, hub.NewStatic())
+	defer closeAll(opened)
+	defer x.Hub.Close()
+	y := x.At(dir)
+	defer y.Hub.Close()
+	work, err := x.Hub.Port("work")
+	if err != nil {
+		t.Fatalf("Port with the hub off: %v", err)
+	}
+	if err := work.Write("work/state", kit.Load(t, "state/se-status.yaml")...); err != nil {
+		t.Fatal(err)
+	}
+	agent, err := y.Hub.Port("agent")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v, err := agent.Read("work/state"); err != nil || !v.Provided {
+		t.Errorf("a second lazy hub of the process: %+v %v; want the value", v, err)
+	}
+	if files, _ := os.ReadDir(run); len(files) != 0 {
+		t.Errorf("the hub's runtime folder has %d files with the hub off", len(files))
 	}
 }

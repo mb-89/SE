@@ -87,6 +87,9 @@ type Options struct {
 	Fixtures func(path string) ([]msg.Message, error)
 	// Wait is how long a call or a read waits for an answer; 0 means 5 s.
 	Wait time.Duration
+	// Static is the router of this process, which OpenSE uses with the hub off (HUB1.3); nil gives a router of the
+	// bus's own.
+	Static *Static
 }
 
 // Bus is the hub as the element instances of one process see it: one connection, the wiring, and the values this
@@ -96,6 +99,7 @@ type Bus struct {
 	clock     sio.Clock
 	workspace string
 	token     string // the workspace token, which the programs se starts get (PR1 P6); "" on a bus of NewBus
+	off       bool   // the bus runs on the static router: the hub is off (HUB1.3)
 	wiring    *msg.Wiring
 	names     msg.Names
 	defaults  map[string]json.RawMessage
@@ -537,8 +541,12 @@ func (l *Lazy) Close() {
 	}
 }
 
-// ChildEnv gives the variables a program that se starts needs to join this bus: TokenEnv and WorkspaceEnv.
+// ChildEnv gives the variables a program that se starts needs to join this bus: TokenEnv and WorkspaceEnv. With the
+// hub off, it gives OffEnv and WorkspaceEnv: the program runs with the hub off too, in a router of its own (S6).
 func (b *Bus) ChildEnv() map[string]string {
+	if b.off {
+		return map[string]string{OffEnv: "1", WorkspaceEnv: b.workspace}
+	}
 	return map[string]string{TokenEnv: b.token, WorkspaceEnv: b.workspace}
 }
 
@@ -556,11 +564,12 @@ func (l *Lazy) ChildEnv() map[string]string {
 // another folder then still uses the subjects of its workspace.
 const WorkspaceEnv = "SE_WORKSPACE"
 
-// OpenSE gives the bus of an se process in the project whose top folder is top. A program that se started joins
-// with the inherited token and workspace (env); any other se process starts or joins the hub for the workspace of
-// top. It loads the wiring first and refuses to start on a fault.
+// OpenSE gives the bus of an se process in the project whose top folder is top. With the hub off (Off), it gives a
+// bus on the static router of o.Static and uses no machine (m may be nil). A program that se started joins with the
+// inherited token and workspace (env); any other se process starts or joins the hub for the workspace of top. It
+// loads the wiring first and refuses to start on a fault.
 func OpenSE(m Machine, clock sio.Clock, env map[string]string, top string, c Contracts, o Options) (*Bus, error) {
-	if env[TokenEnv] == "" {
+	if !Off(env) && env[TokenEnv] == "" {
 		return Open(m, clock, Workspace(top), c, o)
 	}
 	w, names, defaults, err := load(c)
@@ -574,6 +583,15 @@ func OpenSE(m Machine, clock sio.Clock, env map[string]string, top string, c Con
 	if _, err := Subject(ws, "a/b"); err != nil {
 		return nil, refused("the workspace in "+WorkspaceEnv+" is not a workspace: "+err.Error(),
 			"se gives its programs the workspace name and its token", "start this program from se")
+	}
+	if Off(env) {
+		r := o.Static
+		if r == nil {
+			r = NewStatic()
+		}
+		b := newBus(r.Conn(), clock, ws, w, names, defaults, o)
+		b.off = true
+		return b, nil
 	}
 	conn, err := Join(m, clock, env)
 	if err != nil {

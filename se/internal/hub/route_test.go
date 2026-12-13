@@ -19,7 +19,13 @@ import (
 func openBus(t *testing.T, newMachine func(t *testing.T) machine, o Options) (*Bus, machine) {
 	t.Helper()
 	x := newMachine(t)
-	b, err := Open(x.m, x.c, "ws-one", Embedded(), o)
+	var b *Bus
+	var err error
+	if x.static != nil {
+		b, err = OpenStatic(x.static, x.c, "ws-one", Embedded(), o)
+	} else {
+		b, err = Open(x.m, x.c, "ws-one", Embedded(), o)
+	}
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}

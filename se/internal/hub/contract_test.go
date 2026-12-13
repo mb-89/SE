@@ -14,11 +14,13 @@ import (
 	"se/internal/msg"
 )
 
-// A machine for one case of the contract suite: the machine, its clock, and a kill of the hub that runs.
+// A machine for one case of the contract suite: the machine, its clock, and a kill of the hub that runs. A machine
+// with the hub off (HUB1.3) has no Machine: its bus runs on the static router.
 type machine struct {
-	m    Machine
-	c    sio.Clock
-	kill func()
+	m      Machine
+	c      sio.Clock
+	kill   func()
+	static *Static
 }
 
 // The contract suite of the hub door, run against the fake machine always and against the real one when
