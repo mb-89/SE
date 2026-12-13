@@ -22,8 +22,9 @@ merged, and pushes its own branch. The integrator checks each result and merges 
 | VC1.1 | port, agent review | session_01HPuFoJr9cazGBYUXXWggAE | green, real suites green with -race; kept cat-file process behind the port; lease declared, real lease left to VC1.2; the vc/read item shape is a guess; about 8 minutes | 0 | yes; a short look at the port's method list |
 | RG1.1 | port, person review, trivial | session_01HPuFoGN6qgRUws46D2xnyA | green; 17 tools; old-tools list: 6 ported, 4 kept outside, 40 dropped with reasons; old TOML registry kept for RG1.2; about 5 minutes | 0 | code yes; the dropped list needs the person ("trivial" fits the code, not the list) |
 | LOG1.1 | feature, agent review | session_01HPuFoKaEfz8fycqMvnuEGi | green, door suite green with -race; one file per session in the state folder; a cut line repaired; nothing starts the Log element yet; about 7 minutes | 0 | yes; open: who hosts long-lived responders (crosses packages) |
-| RG1.2 | port, person review | session_01HPuFoJvb19DjJsepCJQLpG | running | | |
+| RG1.2 | port, person review | session_01HPuFoJvb19DjJsepCJQLpG | green; commands generated from the registry, each with -h; old TOML registry deleted; old commands kept hidden; 40 old cases set to todo with reasons; about 10 minutes | 0 | build yes; retiring old behaviour (40 cases to todo, hidden old commands) needed the person first |
 | VC1.2 | feature, agent review | (starting) | running | | |
 | VC1.2 | feature, agent review | session_01HPuFoL4eUDtZ5CQqGoK4YZ | green, real suite green with -race; always a merge check before a lease push (SP10's trap reproduced); the fake now refuses a non-fast-forward; about 5 minutes | 0 | yes; open: a "not merged" error case in contracts.cue |
 | IT1.1 | feature, agent review | session_01HPuFoFqrv2pJ3LVGwgUt9p | running | | |
 | PR1 | enabler, agent review | session_01HPuFoHHXXamRrTcMp5sgJW | running | | |
+| RG1.3 | port, person review, trivial | (starting) | running | | |
