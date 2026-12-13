@@ -34,10 +34,13 @@ the quick, mechanical dump for later: `/se:note` in a session, `se note` in the 
 session, and a gate does not pass while a note has no disposition.
 
 ### Agree to feed it forward, now or at the next gate
-```shell
-se feed CR-4 --now
-# expect: writes the change in chapter 3
+```session
+feed it in now
+# expect: the agent writes CR-4 into chapter 3, the earliest chapter it touches
+at the next gate
+# expect: CR-4 waits; the cockpit's process view shows it at chapter 3 until the next gate
 ```
+Plain words; there is no `se feed`.
 
 ### Wait, or go on with other work
 ```shell
