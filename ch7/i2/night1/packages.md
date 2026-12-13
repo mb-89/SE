@@ -17,7 +17,8 @@ merged, and pushes its own branch. The integrator checks each result and merges 
 | HUB1.1 | enabler, agent review | session_01HPuFoFjyT1q2kiQ7wrdakq | green, door suite green with -race; Windows builds but is not run; adds NATS (+12.8 MB stripped); token kept in the hub's book, not the project; about 9 minutes | 0 | yes; open: Windows run, the token's home, build tags in door tests |
 | MSG1.3 | enabler, agent review | session_01HPuFoGyHBiPhdhZYYsDX5M | green; 10 tests red first; the real ch6 wiring loads with no fault; one test failed once after the build and was fixed; about 4 minutes | 0 | yes; open: a name with no reader is accepted silently |
 | MF1.1 | enabler, agent review | session_01HPuFoGmXzBbEcgJiY1ZWvg | green; red first, mutation check; one YAML manifest per element (DEC-U21 over RG1 D1); inputs written in the manifest, not CUE; about 6 minutes | 0 | yes; open: the `se -h` example asks for commands in every manifest |
-| HUB1.2 | enabler, agent review | session_01HPuFoGjPW5hWPWMA3xqmmp | running | | |
+| HUB1.2 | enabler, agent review | session_01HPuFoGjPW5hWPWMA3xqmmp | green on fake and real hub, -race; fake hub for every suite; values live in the writer's process; no headers or chunks; workspace = folder name and path hash; about 12 minutes | 0 | mechanics yes; three shaping choices need the person before many packages build on them |
 | MF1.2 | content, agent review | session_01HPuFoGmCQGDuSJkRbf8UgB | green; 9 manifests, 18 commands; a test reads the stories' usage and checks each command and key is in one manifest; owner choices for guards and component keys low-medium; about 5 minutes | 0 | yes; the person blesses the owner choices |
 | VC1.1 | port, agent review | session_01HPuFoJr9cazGBYUXXWggAE | running | | |
 | RG1.1 | port, person review, trivial | session_01HPuFoGN6qgRUws46D2xnyA | running | | |
+| LOG1.1 | feature, agent review | (starting) | running | | |
