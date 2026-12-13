@@ -871,10 +871,13 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
   workers. Above the high mark, SE lets workers finish their current work and then stops them. Each new worker goes to
   the front with fewer items waiting, so design inputs and outputs wait about one to one: if design inputs need two
   workers to keep up, SE runs two. Both marks are settings. This replaces the single queue size of F57.c.
+  Inside the flow there is no fixed number of workers: the person's pace is the throttle, and when the person stops
+  reviewing, the workers stop. The cap of C1.d (default 1) holds only outside the flow; its 3* inside streams was a
+  guess and goes.
 - **Why:** The person in the middle is the slow part, and must stay the only bottleneck. Design input was the slow
   front in earlier work: designs waited to be drafted while workers were free. Two marks keep the number of workers
   steady instead of starting and stopping them at every item.
-- **Applies to:** F57.c, Work queue (dispatcher), 6.4.
+- **Applies to:** F57.c, C1.d, RAID A4, Work queue (dispatcher), 6.4.
 
 ### DEC-U28 Shell-safe commands
 
