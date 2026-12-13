@@ -13,4 +13,5 @@ merged, and pushes its own branch. The integrator checks each result and merges 
 | SP11 | spike, agent review | session_01HPuFoGdHthFuSyBReDBpER | running | | |
 | MSG1.1 | enabler, agent review | session_01HPuFoJ5K6RdwVDZicJ3KhW | green; 13 tests red first for the right reason; one package for all types; types by hand, checked against contracts.cue by a test; about 6 minutes | 0 | yes; open: `source` names two fields in contracts.cue |
 | SP12 | spike, agent review | session_01HPuFoJebb6i2dqXsVjbh2q | running | | |
-| MSG1.2 | enabler, agent review | session_01HPuFoGjzDozbTRkFwxsikN | running | | |
+| MSG1.2 | enabler, agent review | session_01HPuFoGjzDozbTRkFwxsikN | green; red in two stages (the first was the wrong reason); 15 YAML fixtures from contracts.json; adds yaml.v3; about 5 minutes | 0 | yes; open: who owns the fake hub (integrator: HUB1.2, provisionally), the yaml.v3 dependency |
+| HUB1.1 | enabler, agent review | (starting) | running | | |
