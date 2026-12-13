@@ -29,8 +29,9 @@ git clone https://github.com/<owner>/<project>.git && cd <project> && claude
 # expect: the status bar shows "SE 0", the counts of findings, "brake-test-rig · iteration 2 · step 3.2" and "?"
 ```
 The status bar under the prompt shows that SE runs; there is no start report. From left to right:
-- `SE 0`: SE and its major version. A `*` beside it marks an update; the `*` is a link to the list of what is out of
-  date. The upgrade itself runs from outside, with `se/RUNME setup upgrade`.
+- `SE 0`: SE and its major version, as one link: a click prints the versions of SE and of each installed component,
+  as `se/RUNME setup list` does. A `*` behind it marks an update, and the list then shows what is out of date. The
+  upgrade itself runs from outside, with `se/RUNME setup upgrade`.
 - `Q3`: the items that wait for you, only while the work has a queue for you.
 - `I2 W1 E0 C0`: the open information, warnings, errors and criticals. Each is a link to its list. A part of SE that
   does not run properly is a critical.

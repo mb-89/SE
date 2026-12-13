@@ -23,7 +23,7 @@ As the developer of SE, I want to change SE, release it and measure each release
 ### Open SE's own repository and describe new work
 ```shell
 git clone https://github.com/<owner>/<repository> se && cd se && claude
-# expect: the start report says "SE develops SE"; SE's own guidance loads
+# expect: SE starts as in any SE project; the status bar shows the project "se" and the step in work
 ```
 
 ### Merge the work
