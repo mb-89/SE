@@ -14,7 +14,7 @@ finding below has its disposition. The changes are recorded in DEC-U37 (`ch5/i2/
 | G6-5 | Fixed. F58 on the board: streams are planned in 6.7 and run in chapter 7. WQ7.5, IT19, `streams.yaml` and `stories/README.md` follow. |
 | G6-6 | Fixed. AB3.3 drives a stand-in harness over ACP, as IT30 does. Story 13 stays backlogged, as the person decided (GQ6-2 needs no answer). |
 | G6-7 | Fixed. The preparation lists GN5-1 to GN5-7 with their states. Spike SP12 (ACP on the person's machine) carries GN5-3; AB2.2 waits on it. The open GN5-4 questions are on the cards they touch (WQ1.1, CK3.1, BM1.1, AB2.3, field `open`). |
-| G6-8 | The person blesses the plan again after these fixes (GQ6-1). |
+| G6-8 | The bless already covers AT1.1 to AT1.5 and SP11 (DEC-U36). The person blesses the rest after these fixes (GQ6-1). |
 | G6-9 | Fixed. `usage61.py` and `plan67.py` skip a story only on `backlogged:` in its front matter. Story 12 was never backlogged; it is now checked: 77 rows, 76 usages. A seeded fault in Story 12 is caught. |
 | G6-10 | Fixed. `cut64.py` refuses an empty list in a required field. A seeded `serves: []` is caught. |
 | G6-11 | Fixed. `tools/raid.py check board-export/work.md` reads the Markdown export; a seeded bad state is caught. |
@@ -36,7 +36,7 @@ finding below has its disposition. The changes are recorded in DEC-U37 (`ch5/i2/
 
 ## Questions for the person
 
-- **GQ6-1** Open: the person blesses the plan again (237 packages, 79 rounds on 3 workers).
+- **GQ6-1** Open: the person's bless of the rewritten IT23, IT28 and IT35 and of this gate's fixes (237 packages, 79 rounds on 3 workers).
 - **GQ6-2** Settled by the person's earlier backlog of Story 13; AB3.3 builds the stand-in (G6-6).
 
 ## Notes
