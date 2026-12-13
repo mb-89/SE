@@ -1,6 +1,6 @@
 {
  "counts": {
-  "functions": 234,
+  "functions": 235,
   "design rule": 9,
   "none": 0,
   "backlogged": 1
@@ -668,6 +668,12 @@
   ],
   [
    "F55.d",
+   "functions",
+   "d6",
+   "Benchmark"
+  ],
+  [
+   "F55.e",
    "functions",
    "d6",
    "Benchmark"

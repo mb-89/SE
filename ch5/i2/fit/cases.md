@@ -15,8 +15,8 @@ carries. Serves: where those requirements come from (use cases and value lines, 
 | Learn | 15 | R2, Tools, UC9 | 9: F22.a, F22.b, F22.c, F22.d, F22.e, F22.f, F22.g, F22.h, F22.i |
 | Version control | 14 | Guidance, Tools, UC10, UC11, UC15, UC2, UC3, UC4, UC5, UC6 | 8: F4.a, F4.b, F8.d, F37.a, F37.g, IF3.a, IF3.b, IF3.c |
 | Items | 15 | Efficiency, UC14, UC15, UC2, UC3 | 8: F4.c, F4.f, Q19.a, Q21.a, Q21.b, Q21.c, Q21.d, Q21.e |
+| Benchmark | 8 | Efficiency, I1, UC13 | 8: F55.a, F55.b, F55.c, F55.d, F55.e, IF7.a, IF7.b, Q1 |
 | Call listener | 8 | UC17 | 8: F60.a, F60.b, F60.c, F60.d, F60.e, F60.f, IF8.a, IF8.b |
-| Benchmark | 7 | Efficiency, I1, UC13 | 7: F55.a, F55.b, F55.c, F55.d, IF7.a, IF7.b, Q1 |
 | Hub (fixed block) | 4 | DEC16, Modularity | 3: Q17.a, Q17.b, Q17.c |
 | Undo | 2 | UC14, UC15, UC2 | 1: Q19.b |
 | Explain | 3 | Guidance, Tools, UC3, UC4, UC5, UC6 | 1: F8.g |

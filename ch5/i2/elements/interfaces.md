@@ -57,10 +57,12 @@ This is an upper bound. A function's messages count for every element of that fu
 | Learn | Undo | item |
 | Learn | Version control | item |
 | Learn | Work queue | answer, item |
-| Log | Agent binding | answer |
+| Log | Agent binding | answer, log |
+| Log | Benchmark | log |
 | Log | Checks | item |
 | Log | Explain | item |
 | Log | Items | item |
+| Log | Learn | log |
 | Log | Pages | answer, item |
 | Log | Process steps | item |
 | Log | Undo | item |
@@ -131,12 +133,12 @@ A mark: the row element reads a type the column element publishes.
 | | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | 1 Agent binding |  | x | x | x | x | x | x | x | x | x | x |  |  | x |
-| 2 Benchmark | x |  |  |  |  |  |  |  | x | x |  |  |  | x |
+| 2 Benchmark | x |  |  |  |  |  |  | x | x | x |  |  |  | x |
 | 3 Checks | x |  |  |  | x | x | x | x | x | x | x | x | x | x |
 | 4 Explain | x |  | x |  |  | x | x | x | x |  | x | x | x | x |
 | 5 Installation | x |  |  |  |  |  |  |  | x |  |  |  |  | x |
 | 6 Items | x |  | x |  |  |  | x | x | x |  | x | x | x | x |
-| 7 Learn | x | x |  |  |  |  |  |  | x | x |  |  |  | x |
+| 7 Learn | x | x |  |  |  |  |  | x | x | x |  |  |  | x |
 | 8 Log | x | x |  |  |  |  |  |  | x | x |  |  |  | x |
 | 9 Pages | x | x | x | x | x | x | x | x |  | x | x | x | x | x |
 | 10 Process steps | x |  | x |  | x | x | x | x | x |  | x | x | x | x |

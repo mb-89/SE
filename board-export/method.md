@@ -339,7 +339,7 @@ Use: 5.5, 5.6, chapter 8.
 5. One big ball that will not split: split a type, move a function, or add a mediator, and run again.
 6. Wiring: a hub turns up to n(n−1)/2 links into n spokes. Inside a module, add a local hub when its tied pairs exceed its members.
 7. Compare with the subject grouping; regroup unless a named reason keeps it. The crossing types are the interfaces: few, narrow, each a contract.
-Known bias: the person prefers a hub from experience; the graft check still tests a line without one.
+Known bias: the person prefers a hub from experience; the benchmark runs with the hub on and off (CR-17).
 Use: 4.1. Worked example: `ch4/i2/v2/clustering-study.md`.
 
 **Scoring a structure** (Parnas 1972; Baldwin and Clark 2000; Sullivan, Griswold, Cai and Hallen 2001; MacCormack, Rusnak and Baldwin 2006; Bouwers et al. 2011; Pisch, Cai, Kazman et al. 2024)

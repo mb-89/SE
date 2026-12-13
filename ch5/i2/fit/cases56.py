@@ -1,7 +1,8 @@
 """Ad hoc (F54.e): each element's case, from trace.json and the requirement tables. Writes fit/cases.md.
 Breaks without it: the requirements only this element carries. Serves: the use cases and value lines those
 requirements come from (column "From" of the requirement tables)."""
-import json, collections, re
+import json, collections, re, os
+os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 rows = json.load(open('fit/trace.json'))['rows']
 src = {}
 for l in open('../../board-export/work.md').read().splitlines():

@@ -11,8 +11,8 @@ Verdict of round 1, by the person: passes once the findings are fixed. Round 2 r
   spike. The flip list in the Pugh note came from the earlier whole-line matrix (W 28, O 30), which the side-by-side
   scoring replaced. The preparation cited the wrong matrix. The old matrix and its inputs are removed; the note now
   computes W from the side-by-side marks (no one-step flip, W in all 10,000 weight draws).
-  Stale: W changed after that scoring on 9a only (from the merge train, as O, to serial merges through pull requests;
-  CR-18). 4d was already jj then. A fresh agent marked the delta (`scoring/marks-9a-delta.json`): no W mark changes on any criterion, so W stays at 33.
+  Stale: W changed after that scoring on 9a (from the merge train, as O, to serial merges through pull requests;
+  CR-18) and on 4d (the scorer marked W with undo as a forward commit; W now has jj, as O). Fresh agents mark the deltas: 9a changes no W mark (`scoring/marks-9a-delta.json`); 4d is in round 2.
 - **GQ5-4, G5-14: the hub.** CR-17: a cheap switch turns the hub off; the next benchmark round runs with and without
   it; the switch is removed unless it pays off.
 - **GQ5-1, G5-5: one place per decision.** A decision with a tripwire lives only in the RAID register, with its full
@@ -45,6 +45,18 @@ Verdict of round 1, by the person: passes once the findings are fixed. Round 2 r
   element has a case (`fit/cases.md`). Gate preparation runs the trace tool from now on.
 - **G5-10:** DEC19's fallback no longer uses the SDK. **G5-17:** Q21 states the need; the design is DEC29.
 - **Words and IDs:** a Methods card bans unclear words ("landing", "graft") and states the ID rule.
+
+## Round 2 findings and their fixes
+
+- **N1:** the scorer marked W's 4d as a forward commit; a fresh agent marks the jj delta (`scoring/marks-4d-delta.json`).
+- **N2:** the "upper bound" paragraph is in `interfaces55.py`; the rerun adds the Log pairs.
+- **N3:** a fresh agent walks Q21 and Q2 again under the new Q21 (`fit/walk-round2.md`).
+- **N4:** CR-17 applied: DEC17 can switch the hub off; F55.e runs the tasks with the hub off. GQ4-2 is closed by CR-17.
+- **N5, N6:** SE pushes the tested commit to `main`; Git refuses the push when `main` moved. A pull request names its
+  issue without a closing keyword (C1.b, IF6.b, DEC26).
+- **G5-7:** criterion 12 names its source and R2. **G5-11:** F4.f and DEC18 state that the repository wins for results
+  and "done". **T5:** the 5.3 review's record stays as written; the drop still holds.
+- **Style:** "graft" is gone from the step models; `cases56.py` runs from any folder.
 
 ## Process rule from this gate
 
