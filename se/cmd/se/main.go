@@ -64,7 +64,20 @@ func modules(dir string, env map[string]string) sio.IO {
 		Dir:      dir,
 		Temp:     os.TempDir(),
 		At:       func(d string) sio.IO { return modules(d, env) },
+		Hub:      seHub(env, top),
 	}
+}
+
+// seHub is the machine's hub for the project at top (HUB1.2). It connects at the first port an element opens, so
+// a command that uses no hub starts none; it loads the wiring built into se first.
+func seHub(env map[string]string, top string) sio.Hub {
+	return hub.NewLazy(func() (*hub.Bus, error) {
+		m, err := hub.ForSE(env, runtime.GOOS)
+		if err != nil {
+			return nil, err
+		}
+		return hub.OpenSE(m, clock.Real{}, env, top, hub.Embedded(), hub.Options{})
+	})
 }
 
 // serveHub runs the machine's hub daemon until a signal ends it or it stands idle (hub.IdleStop). It is not a tool
