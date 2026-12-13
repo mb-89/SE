@@ -11,8 +11,8 @@ Verdict of round 1, by the person: pending.
   spike. The flip list in the Pugh note came from the earlier whole-line matrix (W 28, O 30), which the side-by-side
   scoring replaced. The preparation cited the wrong matrix. The old matrix and its inputs are removed; the note now
   computes W from the side-by-side marks (no one-step flip, W in all 10,000 weight draws).
-  Stale: W changed after that scoring on 4d (jj, which O also picks) and 9a (L2 serial push to dev). A fresh delta mark
-  of those two facets settles it (F37: a delta review, not the whole matrix).
+  Stale: W changed after that scoring on 9a only (from the merge train, as O, to serial merges through pull requests;
+  CR-18). 4d was already jj then. A fresh delta mark of 9a settles it (F37: a delta review, not the whole matrix).
 - **GQ5-4, G5-14: the hub.** CR-17: a cheap switch turns the hub off; the next benchmark round runs with and without
   it; the switch is removed unless it pays off.
 - **GQ5-1, G5-5: one place per decision.** A decision with a tripwire lives only in the RAID register, with its full
