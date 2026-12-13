@@ -1,0 +1,3 @@
+# 6.5 step 3 (agent): 6.6 sentences that a story acceptance test already checks in full. verify65.py reads it.
+# A story that checks only part of a sentence does not count; the sentence stays in 6.6.
+F51.a: "story-03-continue-a-project (a guarded push is refused) and story-03.1-change-how-se-behaves (the person's guard override applies; the agent's is refused and the person told)"

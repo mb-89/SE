@@ -5,9 +5,8 @@ Step 1 (split): reads the verification column of each requirement (board-export/
 trace, and gives each verification sentence an owner (DEC-U33): the one package that serves it; the last package
 of a chain when the packages that serve it are ordered; 6.6 when they are not. Cross-cutting requirements go to
 every package's design input.
-Step 2 (contracts): gives each package the owner-side contract tests of the standard names it writes or answers
-(ch6/i2/contracts/contracts.json, which contracts63.py exports from contracts.cue). contracts.md lists every
-generated test, also on the reader and caller side.
+Step 2 (contracts): gives every generated contract test of contracts.md to one package of its instance's element.
+Step 3 (agent): moves a 6.6 sentence that a story acceptance test checks in full out of 6.6 (verify65-stories.yaml).
 Writes ch6/i2/verification.md. Usage: python3 -I ch6/i2/verify65.py. Exit 1 on an error."""
 import json, os, re, sys
 from collections import defaultdict
@@ -107,24 +106,48 @@ for u, how, _f, _e in trace['rows']:
     else:
         rows.append((u, '6.6', ', '.join(sorted(ps)), method(text), text))
 
-# step 2: owner-side contract tests per package
+# step 2: every generated contract test to one package (contracts.md, "Contract tests per instance"). A test of an
+# instance on a name goes to the package of the instance's element that owns the name; else to the first package
+# of that element that waits on the name's owner; else to the element's first package that is not a spike.
 N = json.load(open(os.path.join(D, 'contracts', 'contracts.json')))
+ports = yaml.safe_load(open(os.path.join(D, 'contracts', 'ports.yaml')))
+elem = {k: v['element'] for k, v in ports.items() if isinstance(v, dict) and 'element' in v}
+owner_of = {n: pid for pid, p in P.items() for n in p.get('names') or []}
+for n in list(N['values']) + list(N['requests']):
+    if n not in owner_of:
+        errors.append(f'name {n}: no package owns it')
+order = list(P)
 contract = defaultdict(list)
-for pid, p in P.items():
-    for n in p.get('names') or []:
-        if n in N['values']:
-            s = N['values'][n]
-            contract[pid].append(f"Sends `{n}` ({s['type']}): {len(s['examples'])} examples and the default")
-        elif n in N['requests']:
-            s = N['requests'][n]
-            line = f"Answers `{n}`: {s['does']}; {len(s['examples'])} examples"
-            for e in s['errors']:
-                line += f'; error case: {e}'
-            if s['reserved']:
-                line += '; refuses an agent and tells the person (F64)'
-            contract[pid].append(line)
-        else:
-            errors.append(f'{pid}: name {n} not in contracts.json')
+inst = name = None
+for line in open(os.path.join(D, 'contracts.md')).read().split('## Contract tests per instance')[1].split('\n## ')[0].splitlines():
+    m = re.match(r'### (\w+) \(', line)
+    if m:
+        inst = m.group(1)
+        continue
+    m = re.match(r'- `([^`]+)`', line)
+    if m:
+        name = m.group(1)
+        continue
+    if not line.startswith('  - '):
+        continue
+    mine = [x for x in order if P[x]['element'] == elem[inst] and P[x]['kind'] != 'spike']
+    if not mine:
+        errors.append(f'instance {inst}: element {elem[inst]} has no package')
+        continue
+    own = owner_of.get(name)
+    pick = own if own in mine else next((x for x in mine if own in before(x)), mine[0])
+    contract[pick].append((name, line[4:].split(':')[0]))
+
+# step 3 (agent): 6.6 sentences that a story acceptance test already checks
+story = yaml.safe_load(open(os.path.join(D, 'verify65-stories.yaml'))) or {}
+six = {r[0] for r in rows if r[1] == '6.6'}
+for u, why in story.items():
+    if u not in six:
+        errors.append(f'verify65-stories.yaml: {u} is not a 6.6 sentence')
+    for f in re.findall(r'story-[\w.-]+', why):
+        if not os.path.exists(os.path.join(R, 'stories', f + '.md')):
+            errors.append(f'verify65-stories.yaml: {u} names {f}, which does not exist')
+rows = [(u, 'story', why, m, t) if k == '6.6' and u in story else (u, k, o, m, t) for u, k, o, m, t in rows]
 
 # write
 by = defaultdict(list)
@@ -141,27 +164,32 @@ L = ['# 6.5 Package verification', '',
      'package test is written here; each package\'s worker writes its tests in the design input.', '',
      f'{len(rows)} verification sentences: {cnt("one package")} to one package, {cnt("last of a chain")} to the '
      f'last package of a chain, {cnt("6.6")} to 6.6, {cnt("every package")} cross-cutting, {cnt("backlogged")} backlogged. '
-     f'{sum(len(v) for v in contract.values())} owner-side contract tests in {len(contract)} packages. '
-     f'Errors: {len(errors)}.', '',
-     'Step 3 (agent) is open: drop each 6.6 sentence that a story acceptance test already checks, and check each '
-     'allocation against the sentence\'s words.', '']
+     f'{cnt("story")} 6.6 sentences already checked by a story acceptance test. '
+     f'{sum(len(v) for v in contract.values())} generated contract tests in {sum(1 for v in contract.values() if v)} packages. '
+     f'Errors: {len(errors)}.', '']
 if errors:
     L += ['## Errors', ''] + [f'- {e}' for e in errors] + ['']
 for k, title in (('6.6', 'To 6.6: packages that are not ordered'),
                  ('last of a chain', 'To the last package of a chain'),
                  ('one package', 'To one package'),
                  ('every package', 'Cross-cutting: every design input names how it keeps them'),
-                 ('backlogged', 'Backlogged facets: nothing to verify')):
+                 ('backlogged', 'Backlogged facets: nothing to verify'),
+                 ('story', 'Checked by a story acceptance test (step 3)')):
     L += [f'## {title}', '', '| Unit | Owner | Method | Sentence |', '|---|---|---|---|']
     L += [f'| {u} | {o} | {m} | {t} |' for u, _k, o, m, t in sorted(by[k])] + ['']
-L += ['## Per package', '', 'The sentences and the owner-side contract tests each package must pass; they go on its card.', '',
+L += ['## Per package', '', 'The sentences and the generated contract tests each package must pass; they go on its card. '
+      'The tests are listed in full in `contracts.md`.', '',
       '| Package | Sentences | Contract tests |', '|---|---|---|']
 for pid in P:
     if pkg[pid] or contract[pid]:
-        L.append(f"| {pid} | {', '.join(sorted(pkg[pid])) or '-'} | {'<br>'.join(contract[pid]) or '-'} |")
+        c = defaultdict(int)
+        for n, _t in contract[pid]:
+            c[n] += 1
+        L.append(f"| {pid} | {', '.join(sorted(pkg[pid])) or '-'} | {', '.join(f'`{n}` {k}' for n, k in sorted(c.items())) or '-'} |")
 open(os.path.join(D, 'verification.md'), 'w').write('\n'.join(L) + '\n')
 print(f'{len(rows)} sentences: one {cnt("one package")}, chain {cnt("last of a chain")}, 6.6 {cnt("6.6")}, '
-      f'cross {cnt("every package")}; contract tests {sum(len(v) for v in contract.values())}; errors {len(errors)}')
+      f'cross {cnt("every package")}, story {cnt("story")}; contract tests {sum(len(v) for v in contract.values())} '
+      f'in {sum(1 for v in contract.values() if v)} packages; errors {len(errors)}')
 for e in errors:
     print('ERROR', e)
 sys.exit(1 if errors else 0)
