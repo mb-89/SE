@@ -38,7 +38,7 @@ asks the agent in plain words (F11.a, F11.d).
 ### Type the same command for the project
 ```shell
 se cfg set finding.no-example warn --project --why "the old requirements have no examples yet"
-# expect: `se.toml` holds the value with who, when and why
+# expect: the project settings item `se/settings.md` holds the value with who, when and why
 se cfg set finding.no-example warn
 # expect: refused: "the shell has no chat; give --project"
 ```
@@ -67,7 +67,7 @@ There is no list command: `get *` lists everything.
 ```
 ```shell
 se cfg set guard.no-example off --project --why "the old requirements have no examples yet"
-# expect: the guard is off for the project; `se.toml` and the log have who, when and why
+# expect: the guard is off for the project; `se/settings.md` and the log have who, when and why
 ```
 A guard is a guarded setting: changing it is a reserved act (F51, F64), and it needs `--why`. The person must be able
 to switch guards off in a live chat. If SP7 fails, that needs another way, to be found then; a project-only override
