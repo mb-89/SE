@@ -25,4 +25,4 @@ merged, and pushes its own branch. The integrator checks each result and merges 
 | RG1.2 | port, person review | session_01HPuFoJvb19DjJsepCJQLpG | running | | |
 | VC1.2 | feature, agent review | (starting) | running | | |
 | VC1.2 | feature, agent review | session_01HPuFoL4eUDtZ5CQqGoK4YZ | running | | |
-| IT1.1 | feature, agent review | (starting) | running | | |
+| IT1.1 | feature, agent review | session_01HPuFoFqrv2pJ3LVGwgUt9p | running | | |
