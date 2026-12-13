@@ -1,0 +1,12 @@
+# steps/resolved, example "step 6.3 in work".
+type: step
+v: 1
+id: "6.3"
+kind: step
+state: in work
+guidance: [Write the contracts between elements., Run the contract check.]
+tools: [se check contracts]
+parameters:
+  examples: required
+templates:
+  contracts: "1"

@@ -1,0 +1,7 @@
+# results/tests, example "row 4 of story 3 passes".
+type: result
+v: 1
+test: tests/story03/row4
+inputs: 9c1e07
+pass: true
+duration: 0.42

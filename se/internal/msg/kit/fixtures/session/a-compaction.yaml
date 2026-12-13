@@ -1,0 +1,7 @@
+# session/events, example "a compaction".
+type: session
+v: 1
+event: compaction
+session: s-41
+role: main
+harness: claude

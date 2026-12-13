@@ -1,0 +1,10 @@
+# notes/open, example "two open notes": a set value, one message per note. Open notes carry no text.
+- type: note
+  v: 1
+  id: n-1
+  session: s-41
+  step: "6.3"
+- type: note
+  v: 1
+  id: n-2
+  session: s-41

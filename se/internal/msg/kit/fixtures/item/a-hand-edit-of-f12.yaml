@@ -1,0 +1,11 @@
+# items/changed, example "a hand edit of F12".
+type: item
+v: 1
+path: docs/requirements/F12.md
+template: requirement/1
+hash: 3f2a9c
+fields:
+  id: F12
+  title: Cold start
+  links: [F99]
+body: "The rig starts within 30 s at -20 °C."
