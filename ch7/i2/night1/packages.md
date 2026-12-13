@@ -62,4 +62,4 @@ the person's harness or machine (SP6, SP7, SP8).
 
 | Package | Plan says | Session | Result | Rounds of fixes | Right without a person? |
 |---|---|---|---|---|---|
-| RG1.4 to RG1.7 | feature, person review (four cards, one session) | (starting) | running | | |
+| RG1.4 to RG1.7 | feature, person review (four cards, one session) | session_01HPuFoFYqDyWCbtdAgDJtNo | running | | |
