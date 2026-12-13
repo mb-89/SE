@@ -332,7 +332,11 @@ From `se/`:
 - **The README is the front page.** No inside baseball: no Go, no build talk. The person owns its text.
 - **Agents use MCP, people use the CLI** (from iteration 2, reverses CR-13 #814). Both are generated from the one registry, never by hand. Short, speaking tool names; descriptions load on demand. A spike first: how `se mcp` learns its chat.
 - **No special treatment** for single commands (such as `se push release`).
-- **One language.** Everything SE ships or tests is Go. This iteration's Python (chapter 6 and 7 checkers, chapter 8 tools, `tools/`, `book/gen.py`) is throw-away: port or drop it in iteration 2.
+- **obs and obs-html for documents.** Reports, field reports, retros, handovers and review documents are an obs vault
+  (Markdown notes) built into one page with obs-html. Use what they provide; do not build a page by hand. obs and
+  obs-html are accepted dependencies of SE's first iteration, Python and uv included, until the Go port replaces them.
+  A handover is also published as a private artifact, so that it is not lost.
+- **One language.** Everything SE ships or tests is Go. This iteration's Python (chapter 6 and 7 checkers, chapter 8 tools, `tools/`, `book/gen.py`) is throw-away: port or drop it in iteration 2. obs and obs-html are the one accepted exception (above).
 - **No sub-agents.** Delegated work runs as child sessions of the current session, which the person can watch; each reports to the integrator. One branch per session; the integrator merges.
 - **Harness-neutral.** SE and its benchmark depend on no feature of one harness. Claude is built first; Copilot is
   backlogged (Story 13), not excluded. Windows is debt D1; macOS is untested.
