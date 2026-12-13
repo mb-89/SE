@@ -33,11 +33,11 @@ views, a queue, a progress map, a process view, a trace, a settings page and a t
 
 | Need | Prior art | What we take |
 |---|---|---|
-| Tokens | [Design Tokens Format Module 2025.10](https://www.w3.org/community/reports/design-tokens/CG-FINAL-format-20251028/), the first stable version of the W3C community group format | Semantic names in obs-html; concrete values in the style component. Names follow the existing `assets.json` scheme, not a second registry. |
-| Tabs | [WAI-ARIA APG](https://www.w3.org/WAI/ARIA/apg/) tabs pattern | The existing tab control: `tablist`, arrow keys, one tab stop. |
-| Tree | [APG tree view](https://w3.org/WAI/ARIA/apg/patterns/treeview), [APG treegrid](https://www.w3.org/WAI/ARIA/apg/patterns/treegrid) | A tree with rich rows: `role="tree"`, arrow keys open and close, type-ahead. A treegrid only where cells take focus. |
-| Progress | [Carbon progress bar](https://carbondesignsystem.com/components/progress-bar/usage/), [Spectrum](https://spectrum.adobe.com/page/progress-bar), [Fluent 2](https://fluent2.microsoft.design/components/web/react/core/progressbar/usage) | Determinate bars with a value label; states active, success and error. A page carries values, so no indeterminate bar. |
-| Live | [SSE compared with WebSocket](https://websocket.org/comparisons/sse/) | Server-sent events: the browser reconnects by itself and resumes with the last event ID. Answers and edits already go by POST. |
+| Tokens | [[refs/design-tokens|Design Tokens Format Module 2025.10]], the first stable version of the W3C community group format | Semantic names in obs-html; concrete values in the style component. Names follow the existing `assets.json` scheme, not a second registry. |
+| Tabs | [[refs/apg|WAI-ARIA APG]] tabs pattern | The existing tab control: `tablist`, arrow keys, one tab stop. |
+| Tree | [[refs/apg-treeview|APG tree view]], [[refs/apg-treegrid|APG treegrid]] | A tree with rich rows: `role="tree"`, arrow keys open and close, type-ahead. A treegrid only where cells take focus. |
+| Progress | [[refs/carbon-progress|Carbon progress bar]], [[refs/spectrum-progress|Spectrum]], [[refs/fluent-progress|Fluent 2]] | Determinate bars with a value label; states active, success and error. A page carries values, so no indeterminate bar. |
+| Live | [[refs/sse-websocket|SSE compared with WebSocket]] | Server-sent events: the browser reconnects by itself and resumes with the last event ID. Answers and edits already go by POST. |
 | Choice | Native `select`, as every design system wraps it | A native `select`: it is accessible and needs no script. |
 
 ## Decisions (provisional)
@@ -59,9 +59,9 @@ views, a queue, a progress map, a process view, a trace, a settings page and a t
 
 ## Work
 
-| Repository | Work | Session | Result |
-|---|---|---|---|
-| obs | O3 and O4 in the input model, the answers and property-editor schemas, `obs-document --answers` | session_01HPuFoKKdquzcKdn4gH7Stx | built and green (1547 tests; 18 new, 15 red first), commit e627054 in the session only: its push was refused by the session's permission check, which asks for se's public check. Waits for the person. |
-| obs-html | O1 and O2 | session_01HPuFoK9g4WH1umYbqUCP48 | pushed, d3a0c25: 1851 passed, 290 in real Chromium, red first; `app` needs no core change; four changes from the decision and six open points (handover) |
-| obs-html | O5 and O6 (O3 and O4 wait for the core push) | session_01HPuFoG6hsskXzC8k3D3P1A | running |
-| obs-html-style-generic | O7 values | session_01HPuFoG6hsskXzC8k3D3P1A | running |
+| Repository | Work | Result |
+|---|---|---|
+| obs | O3 and O4 in the input model, the answers and property-editor schemas, `obs-document --answers` | built and green (1547 tests; 18 new, 15 red first), commit e627054 in the session only: its push was refused by the session's permission check, which asks for se's public check. Waits for the person. |
+| obs-html | O1 and O2 | pushed, d3a0c25: 1851 passed, 290 in real Chromium, red first; `app` needs no core change; four changes from the decision and six open points (handover) |
+| obs-html | O5 and O6 (O3 and O4 wait for the core push) | running |
+| obs-html-style-generic | O7 values | running |
