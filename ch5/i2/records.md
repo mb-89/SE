@@ -938,3 +938,14 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
   inside the loop, the first packages build while later ones are designed, and each design input uses what the
   earlier packages taught. This worked in earlier work.
 - **Applies to:** 6.4 (step model e1009), F56, F57.a, the page work packages.
+
+### DEC-U31 Choices of the 6.4 cut
+
+- **Change:** Items owns the filter language (IT3); the shell, the session and the pages use `items/query`. The
+  release is its own group of work packages (CK5). Version control has two ports in two groups: Git (VC1) and the
+  host (VC3). The element manifests (MF1), the clock (CL1) and the programs module (PR1) are enablers. Spikes SP8
+  (notes artifact, RAID A28), SP9 (pages from a cloud session, RAID A26) and SP10 (Git inside SE's process, Q21) are
+  added. The board's content moves into the repository through BD1.
+- **Why:** Each was carried to 6.4 (R63-4, R63-12 to R63-15, R63-30). The filter belongs where the index is, so one
+  filter gives the same items everywhere (IF4.e).
+- **Applies to:** `ch6/i2/packages.yaml`, `ch6/i2/cut64.py`.

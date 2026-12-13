@@ -90,7 +90,11 @@ Where it stands:
   replaces them.
 - 6.4 prepares each work package's card (inputs with links, references and what to look for, inherited open
   points); it writes no design input. Workers write design inputs in the loop (DEC-U30).
-- Next: 6.4 work packages.
+- 6.4 cut drafted: `ch6/i2/packages.yaml` (229 work packages in 83 groups; each preliminary card is a group and keeps
+  its ID), checked by `ch6/i2/cut64.py`, which writes `ch6/i2/packages.md` (0 errors; every trace unit, decision,
+  standard name and page covered). Choices in DEC-U31. Open for the person: Undo, Call listener and `se tool` have
+  no story (UN1, SP3, TL1, TL2).
+- Next: 6.5 package verification.
 
 Inputs from chapter 5: `ch5/i2/` (5.1 `5.1-pugh.md`; 5.4 `records.md`; 5.5 `elements/blackboxes.md`,
 `elements/interfaces.md`; 5.6 `fit/`, mostly `fit/budgets.md` and `fit/walk-round2.md`). The trace is mechanical:
