@@ -21,4 +21,4 @@ merged, and pushes its own branch. The integrator checks each result and merges 
 | MF1.2 | content, agent review | session_01HPuFoGmCQGDuSJkRbf8UgB | green; 9 manifests, 18 commands; a test reads the stories' usage and checks each command and key is in one manifest; owner choices for guards and component keys low-medium; about 5 minutes | 0 | yes; the person blesses the owner choices |
 | VC1.1 | port, agent review | session_01HPuFoJr9cazGBYUXXWggAE | running | | |
 | RG1.1 | port, person review, trivial | session_01HPuFoGN6qgRUws46D2xnyA | running | | |
-| LOG1.1 | feature, agent review | (starting) | running | | |
+| LOG1.1 | feature, agent review | session_01HPuFoKaEfz8fycqMvnuEGi | running | | |
