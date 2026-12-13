@@ -72,7 +72,7 @@ cockpit: open the trace, filter "iteration: 2 and downstream: CR-4"
 The gates and their reviews are in the cockpit's process view. There is no `se review`.
 
 ### Go on with the current chapter
-```shell
-se next
+```session
+/se:next
 # expect: proposes the step in work again, with CR-4 in
 ```
