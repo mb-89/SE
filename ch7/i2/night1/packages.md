@@ -19,4 +19,4 @@ merged, and pushes its own branch. The integrator checks each result and merges 
 | MF1.1 | enabler, agent review | session_01HPuFoGmXzBbEcgJiY1ZWvg | green; red first, mutation check; one YAML manifest per element (DEC-U21 over RG1 D1); inputs written in the manifest, not CUE; about 6 minutes | 0 | yes; open: the `se -h` example asks for commands in every manifest |
 | HUB1.2 | enabler, agent review | session_01HPuFoGjPW5hWPWMA3xqmmp | running | | |
 | MF1.2 | content, agent review | session_01HPuFoGmCQGDuSJkRbf8UgB | running | | |
-| VC1.1 | port, agent review | (starting) | running | | |
+| VC1.1 | port, agent review | session_01HPuFoJr9cazGBYUXXWggAE | running | | |
