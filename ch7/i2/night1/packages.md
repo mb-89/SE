@@ -12,6 +12,7 @@ merged, and pushes its own branch. The integrator checks each result and merges 
 | SP10 | spike, agent review | session_01HPuFoGM9YKNPEv7Cru1zJZ | held: one kept `git cat-file --batch-command` process for reads, a process per call for the rest; go-git rejected; checks not written red first; about 12 minutes | 0 | yes; the person runs the bench on the reference machine before VC1.1 |
 | SP11 | spike, agent review | session_01HPuFoGdHthFuSyBReDBpER | running | | |
 | MSG1.1 | enabler, agent review | session_01HPuFoJ5K6RdwVDZicJ3KhW | green; 13 tests red first for the right reason; one package for all types; types by hand, checked against contracts.cue by a test; about 6 minutes | 0 | yes; open: `source` names two fields in contracts.cue |
-| SP12 | spike, agent review | session_01HPuFoJebb6i2dqXsVjbh2q | running | | |
+| SP12 | spike, agent review | session_01HPuFoJebb6i2dqXsVjbh2q | half: hooks under ACP held in the container (SessionEnd fires in 25 of 28 closes); local run and project thread open (machine-bound); `run.sh` ready for the person; about 10 minutes | 0 | partly: the machine-bound half needs the person |
 | MSG1.2 | enabler, agent review | session_01HPuFoGjzDozbTRkFwxsikN | green; red in two stages (the first was the wrong reason); 15 YAML fixtures from contracts.json; adds yaml.v3; about 5 minutes | 0 | yes; open: who owns the fake hub (integrator: HUB1.2, provisionally), the yaml.v3 dependency |
 | HUB1.1 | enabler, agent review | session_01HPuFoFjyT1q2kiQ7wrdakq | running | | |
+| MSG1.3 | enabler, agent review | (starting) | running | | |
