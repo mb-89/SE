@@ -166,6 +166,20 @@ func (h *Hub) Ask(name string, ask msg.Message) ([]msg.Message, error) {
 	return p.Call(name, ask)
 }
 
+// AskAs sends ask to the instance from the port of caller, an instance of wiring.yaml that calls name. The hub
+// stamps the ask with caller, so a responder that checks `source` sees it.
+func (h *Hub) AskAs(caller, name string, ask msg.Message) ([]msg.Message, error) {
+	h.t.Helper()
+	if caller == h.instance {
+		return nil, fmt.Errorf("fakehub: %s is the instance under test, not a caller", caller)
+	}
+	p, err := h.bus.Port(caller)
+	if err != nil {
+		return nil, err
+	}
+	return p.Call(name, ask)
+}
+
 // Read reads name as one of its readers: the value the instance wrote, or the default.
 func (h *Hub) Read(name string) sio.Value {
 	h.t.Helper()

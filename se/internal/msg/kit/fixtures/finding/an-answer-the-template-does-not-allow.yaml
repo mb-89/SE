@@ -1,0 +1,13 @@
+# findings/items, from items/put error case "an answer the template does not allow" (IT1.3).
+type: finding
+v: 1
+at: "2026-12-14T09:12:03.120Z"
+source: items
+id: items.template@docs/review/gate-6.md
+rule: items.template
+severity: error
+path: docs/review/gate-6.md
+cause: "the template review does not allow the answer: F12 is maybe; a review answer is yes or no"
+expectation: every answer is one that the item's template allows
+remedy: answer docs/review/gate-6.md again with a value that the template allows
+link: se help items.template
