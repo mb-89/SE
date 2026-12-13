@@ -97,7 +97,7 @@ func Git(fsys fs.FS, doors map[string]string) ([]msg.Finding, error) {
 		if !runs[p] {
 			out = append(out, msg.Finding{
 				Stamp:       msg.Stamp{Type: "finding", V: 1},
-				ID:          GitRule + "/" + p + "/door",
+				ID:          GitRule + "@" + p + "#door", // CK1.1, checks.ID
 				Rule:        GitRule,
 				Severity:    "error",
 				Path:        p,
@@ -115,7 +115,7 @@ func Git(fsys fs.FS, doors map[string]string) ([]msg.Finding, error) {
 func finding(p string, c call) msg.Finding {
 	return msg.Finding{
 		Stamp:       msg.Stamp{Type: "finding", V: 1},
-		ID:          fmt.Sprintf("%s/%s/%d", GitRule, p, c.line),
+		ID:          fmt.Sprintf("%s@%s:%d", GitRule, p, c.line), // CK1.1, checks.ID
 		Rule:        GitRule,
 		Severity:    "error",
 		Path:        p,

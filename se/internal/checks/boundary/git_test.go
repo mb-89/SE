@@ -75,7 +75,7 @@ func TestPlantedGitCallIsAnError(t *testing.T) {
 	if f.Severity != "error" || f.Rule != "boundary.git" || f.Path != "internal/plant/p.go" || f.Line != 6 {
 		t.Fatalf("finding %+v; want an error of rule boundary.git at internal/plant/p.go:6", f)
 	}
-	if f.ID != "boundary.git/internal/plant/p.go/6" {
+	if f.ID != "boundary.git@internal/plant/p.go:6" {
 		t.Errorf("id %q", f.ID)
 	}
 	f.Type, f.V = "finding", 1
