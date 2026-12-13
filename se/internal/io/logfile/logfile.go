@@ -22,7 +22,10 @@ import (
 
 // StateDir gives the folder of a workspace's session logs: $XDG_STATE_HOME/se/<workspace>/sessions, else
 // $HOME/.local/state/se/<workspace>/sessions; on Windows %LOCALAPPDATA%\se\<workspace>\sessions (LOG1 D1).
-func StateDir(o sio.OS, workspace string) (string, error) {
+func StateDir(o sio.OS, workspace string) (string, error) { return stateDir(o, workspace, "sessions") }
+
+// stateDir gives the folder leaf of a workspace in the user's state folder.
+func stateDir(o sio.OS, workspace, leaf string) (string, error) {
 	if workspace == "" || workspace == "." || workspace == ".." || strings.ContainsAny(workspace, `/\:`) {
 		return "", fmt.Errorf("the workspace %q is no folder name", workspace)
 	}
@@ -50,7 +53,7 @@ func StateDir(o sio.OS, workspace string) (string, error) {
 	default:
 		return "", errors.New("neither XDG_STATE_HOME nor HOME is set: SE finds no state folder for the log")
 	}
-	return o.Join(append(base, "se", workspace, "sessions")...)
+	return o.Join(append(base, "se", workspace, leaf)...)
 }
 
 // Real is the door on disk: the files <dir>/<session>.log.
@@ -246,4 +249,125 @@ func (f *Fake) Read(session string) (string, error) {
 		return "", fmt.Errorf("the log of session %s: %w", session, fs.ErrNotExist)
 	}
 	return string(b), nil
+}
+
+// NotesDir gives the folder of a workspace's local notes, beside the session logs of StateDir (LOG1.3 N1).
+func NotesDir(o sio.OS, workspace string) (string, error) { return stateDir(o, workspace, "notes") }
+
+// RealNotes is the door of the local notes on disk: the files <dir>/<id>.json, each private to the user.
+type RealNotes struct{ dir string }
+
+// OpenNotes gives the notes door of the folder dir and makes the folder. It refuses a folder that is not absolute,
+// or that lies in the repository repo (the notes never enter the repository).
+func OpenNotes(dir, repo string) (*RealNotes, error) {
+	if !filepath.IsAbs(dir) {
+		return nil, fmt.Errorf("the notes folder %q is not an absolute path", dir)
+	}
+	if err := outside(filepath.Clean(dir), filepath.Clean(repo)); err != nil {
+		return nil, err
+	}
+	if err := outside(resolved(dir), resolved(repo)); err != nil {
+		return nil, err
+	}
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return nil, err
+	}
+	return &RealNotes{dir: dir}, nil
+}
+
+func (r *RealNotes) path(id string) (string, error) {
+	if err := fileName(id); err != nil {
+		return "", err
+	}
+	return filepath.Join(r.dir, id+".json"), nil
+}
+
+// Put writes the note id whole: a temp file, then a rename into place, so a crash leaves the old note or the new.
+func (r *RealNotes) Put(id string, data []byte) error {
+	p, err := r.path(id)
+	if err != nil {
+		return err
+	}
+	tmp, err := os.CreateTemp(r.dir, ".new-*.json")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(tmp.Name())
+	_, werr := tmp.Write(data)
+	if cerr := tmp.Close(); werr == nil {
+		werr = cerr
+	}
+	if werr != nil {
+		return werr
+	}
+	if err := os.Chmod(tmp.Name(), 0o600); err != nil {
+		return err
+	}
+	return os.Rename(tmp.Name(), p)
+}
+
+// Get reads the note id; a missing note is fs.ErrNotExist.
+func (r *RealNotes) Get(id string) ([]byte, error) {
+	p, err := r.path(id)
+	if err != nil {
+		return nil, err
+	}
+	return os.ReadFile(p)
+}
+
+// Delete removes the note id; a missing note is fs.ErrNotExist.
+func (r *RealNotes) Delete(id string) error {
+	p, err := r.path(id)
+	if err != nil {
+		return err
+	}
+	return os.Remove(p)
+}
+
+// FakeNotes keeps the notes in memory, with the same rules as RealNotes.
+type FakeNotes struct {
+	mu    sync.Mutex
+	notes map[string][]byte
+}
+
+// NewFakeNotes gives a fake with no notes.
+func NewFakeNotes() *FakeNotes { return &FakeNotes{notes: map[string][]byte{}} }
+
+// Put writes the note id.
+func (f *FakeNotes) Put(id string, data []byte) error {
+	if err := fileName(id); err != nil {
+		return err
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.notes[id] = append([]byte(nil), data...)
+	return nil
+}
+
+// Get reads the note id; a missing note is fs.ErrNotExist.
+func (f *FakeNotes) Get(id string) ([]byte, error) {
+	if err := fileName(id); err != nil {
+		return nil, err
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	b, ok := f.notes[id]
+	if !ok {
+		return nil, fmt.Errorf("the note %s: %w", id, fs.ErrNotExist)
+	}
+	return append([]byte(nil), b...), nil
+}
+
+// Delete removes the note id; a missing note is fs.ErrNotExist.
+func (f *FakeNotes) Delete(id string) error {
+	if err := fileName(id); err != nil {
+		return err
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if _, ok := f.notes[id]; !ok {
+		return fmt.Errorf("the note %s: %w", id, fs.ErrNotExist)
+	}
+	delete(f.notes, id)
+	return nil
 }
