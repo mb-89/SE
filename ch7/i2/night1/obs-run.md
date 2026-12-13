@@ -63,5 +63,5 @@ views, a queue, a progress map, a process view, a trace, a settings page and a t
 |---|---|---|
 | obs | O3 and O4 in the input model, the answers and property-editor schemas, `obs-document --answers` | built and green (1547 tests; 18 new, 15 red first), commit e627054 in the session only: its push was refused by the session's permission check, which asks for se's public check. Waits for the person. |
 | obs-html | O1 and O2 | pushed, d3a0c25: 1851 passed, 290 in real Chromium, red first; `app` needs no core change; four changes from the decision and six open points (handover) |
-| obs-html | O5 and O6 (O3 and O4 wait for the core push) | running |
-| obs-html-style-generic | O7 values | running |
+| obs-html | O5 and O6, the O7 names (O3 and O4 wait for the core push) | pushed, eef1969 and 9079ea8: 1901 passed, 290 in real Chromium, red first; the tree is a treegrid; progress in tables and trees, not in card metrics (a core change) |
+| obs-html-style-generic | O7 values | built, commit f272fef in the session only: attaching the repository with push access was refused; waits for the person |
