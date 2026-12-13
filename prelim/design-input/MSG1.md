@@ -11,7 +11,7 @@ review: person
 
 ## Bottom line
 
-The message types of 4.1, as 6.3 changed them (`ch6/i2/contracts/types.yaml`), become Go types with a version each and one CUE schema per type: the design rules
+The message types of 4.1, as 6.3 changed them (`ch6/i2/contracts/contracts.cue`), become Go types with a version each and one CUE schema per type: the design rules
 every element is built against. A contract kit lets each element's own suite check what it sends and what it
 expects (Q11.c), so an element can be swapped without touching the others (Q17).
 
