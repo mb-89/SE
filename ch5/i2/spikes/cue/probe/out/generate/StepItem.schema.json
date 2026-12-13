@@ -1,0 +1,130 @@
+{
+  "$defs": {
+    "#Item": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[A-Z]+[0-9]+(\\.[a-z0-9]+)?$",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "draft",
+            "review",
+            "done"
+          ]
+        },
+        "tags": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "template": {
+          "type": "string"
+        },
+        "title": {
+          "not": {
+            "const": ""
+          },
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "title"
+      ],
+      "type": "object"
+    },
+    "#SIPOC": {
+      "additionalProperties": false,
+      "properties": {
+        "customers": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "inputs": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "outputs": {
+          "allOf": [
+            {
+              "prefixItems": [
+                true
+              ]
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "minLength": 1,
+              "type": "array"
+            }
+          ]
+        },
+        "process": {
+          "not": {
+            "const": ""
+          },
+          "type": "string"
+        },
+        "suppliers": {
+          "allOf": [
+            {
+              "prefixItems": [
+                true
+              ]
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "minLength": 1,
+              "type": "array"
+            }
+          ]
+        }
+      },
+      "required": [
+        "outputs",
+        "process",
+        "suppliers"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/#Item",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "#StepItem is an item that describes a step, with a SIPOC nested in it.",
+  "properties": {
+    "id": {
+      "description": "The ID of the item, for example F43 or SP2.",
+      "pattern": "^S[0-9]+",
+      "type": "string"
+    },
+    "role": {
+      "description": "The owner role of the step.",
+      "enum": [
+        "designer",
+        "builder",
+        "reviewer"
+      ]
+    },
+    "sipoc": {
+      "$ref": "#/$defs/#SIPOC",
+      "description": "The SIPOC of the step."
+    }
+  },
+  "required": [
+    "id",
+    "role",
+    "sipoc"
+  ],
+  "type": "object"
+}

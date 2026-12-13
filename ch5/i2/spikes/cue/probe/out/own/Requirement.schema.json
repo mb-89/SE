@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "#Requirement derives from #Item and states only its differences. It embeds #Item: \"#Item \u0026 {...}\"\nwith a new field fails, since #Item is closed.",
+  "properties": {
+    "id": {
+      "allOf": [
+        {
+          "pattern": "^(F|Q|C|IF)[0-9]+"
+        },
+        {
+          "pattern": "^[A-Z]+[0-9]+(\\.[a-z0-9]+)?$"
+        }
+      ],
+      "description": "A requirement ID starts with F, Q, C or IF. The ID of the item, for example F43 or SP2.",
+      "type": "string"
+    },
+    "rationale": {
+      "description": "Why the requirement exists.",
+      "type": "string"
+    },
+    "status": {
+      "description": "Requirements are never in draft once they have a verification. Where the item is in its life.",
+      "type": "string"
+    },
+    "tags": {
+      "default": [],
+      "description": "Free tags that pick guidance (DEC-6e).",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "template": {
+      "description": "The template version this item was frozen on (F44.b).",
+      "type": "string"
+    },
+    "title": {
+      "description": "A short title in sentence case.",
+      "minLength": 1,
+      "type": "string"
+    },
+    "verification": {
+      "description": "How the requirement is verified.",
+      "enum": [
+        "test",
+        "inspection",
+        "demonstration",
+        "analysis"
+      ]
+    }
+  },
+  "required": [
+    "id",
+    "title",
+    "verification",
+    "status"
+  ],
+  "type": "object"
+}

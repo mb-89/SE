@@ -1,0 +1,113 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "#StepItem is an item that describes a step, with a SIPOC nested in it.",
+  "properties": {
+    "id": {
+      "allOf": [
+        {
+          "pattern": "^S[0-9]+"
+        },
+        {
+          "pattern": "^[A-Z]+[0-9]+(\\.[a-z0-9]+)?$"
+        }
+      ],
+      "description": "The ID of the item, for example F43 or SP2.",
+      "type": "string"
+    },
+    "role": {
+      "description": "The owner role of the step.",
+      "enum": [
+        "designer",
+        "builder",
+        "reviewer"
+      ]
+    },
+    "sipoc": {
+      "additionalProperties": false,
+      "description": "The SIPOC of the step.",
+      "properties": {
+        "customers": {
+          "default": [],
+          "description": "Who takes the outputs.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "inputs": {
+          "default": [],
+          "description": "What the step takes.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "outputs": {
+          "default": [
+            null
+          ],
+          "description": "What the step makes.",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "process": {
+          "description": "One line on what the step does.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "suppliers": {
+          "default": [
+            null
+          ],
+          "description": "Who supplies the inputs.",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "type": "array"
+        }
+      },
+      "required": [
+        "process"
+      ],
+      "type": "object"
+    },
+    "status": {
+      "default": "draft",
+      "description": "Where the item is in its life.",
+      "enum": [
+        "draft",
+        "review",
+        "done"
+      ]
+    },
+    "tags": {
+      "default": [],
+      "description": "Free tags that pick guidance (DEC-6e).",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "template": {
+      "description": "The template version this item was frozen on (F44.b).",
+      "type": "string"
+    },
+    "title": {
+      "description": "A short title in sentence case.",
+      "minLength": 1,
+      "type": "string"
+    }
+  },
+  "required": [
+    "id",
+    "sipoc",
+    "role",
+    "title"
+  ],
+  "type": "object"
+}
