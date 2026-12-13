@@ -19,38 +19,51 @@ As a user, I want to change how SE behaves while I work, for this chat or for th
 
 ## Usage
 
+All settings go through one command, `cfg`: `/se:cfg` in a session, `se cfg` in the shell. A key can be a query in
+the filter language. SE's defaults are not set through `cfg`: they change in SE's source code.
+
 ### Type a settings command in the chat for this chat
 ```session
-/se:set finding.no-example warn
+/se:cfg set finding.no-example warn
 # expect: says "for this chat: finding.no-example is warn (was error)"
 # expect: the findings move from E to W in the status bar; the operation log has the change
+/se:cfg set finding.* warn
+# expect: a warning that the key matches 12 settings and that a batch write needs `--batch`; nothing changes
+/se:cfg set finding.* warn --batch
+# expect: sets the 12 settings for this chat and lists them
 ```
-A chat setting is not a reserved act: the person types it, or asks the agent in plain words (F11.a, F11.d).
+Without `--project`, a setting holds for this chat. A chat setting is not a reserved act: the person types it, or
+asks the agent in plain words (F11.a, F11.d).
 
 ### Type the same command for the project
 ```shell
-se set finding.no-example warn --project --why "the old requirements have no examples yet"
+se cfg set finding.no-example warn --project --why "the old requirements have no examples yet"
 # expect: `se.toml` holds the value with who, when and why
-```
-```session
-/se:set finding.no-example warn --project
-# expect: refused: "a project setting is set in the shell or on the SE page"
+se cfg set finding.no-example warn
+# expect: refused: "the shell has no chat; give --project"
 ```
 A project setting is a reserved act: the shell or the SE page, never the chat (F11.d, F64, DEC22).
+```session
+/se:cfg set finding.no-example warn --project
+# expect: refused: "a project setting is set in the shell or on the SE page"
+```
 
 ### Ask what is set
-```shell
-se settings
-# expect: lists each value that differs from SE's default, with its source: chat, project or SE
+```session
+/se:cfg get finding.no-example
+# expect: "finding.no-example = warn (chat, set by you, with the time)"
+/se:cfg get *
+# expect: the whole configuration, each value with its source (chat, project or SE) and who set it
 ```
+There is no list command: `get *` lists everything.
 
 ### Change any setting, also to override a guard, or every guard at once
 ```session
-/se:set guards off --why "spike, thrown away tomorrow"
+/se:cfg set guards off --why "spike, thrown away tomorrow"
 # expect: says "every guard is off for this chat"; the log has it
 ```
 ```shell
-se set guards off
+se cfg set guards off
 # expect: refused when the agent runs it: "only the person changes settings"
 ```
 
