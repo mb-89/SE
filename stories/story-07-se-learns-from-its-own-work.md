@@ -30,7 +30,7 @@ agent answers a question about it.
 # expect: says "noted"; the note keeps your words and where it came from; the status bar's N count goes up
 ```
 
-### Let a session end
+### Let a worker finish its package
 A worker writes its field report when its work is done, after the private check. There is no `se reports`: the retro reads them, and it collects the open notes of the local sessions.
 
 ### Read the retro, which comes every few iterations, or when you ask for it

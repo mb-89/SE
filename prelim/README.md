@@ -10,7 +10,6 @@ chapters 5.6, 6 and 7, not a decision: those chapters replace it, and anything h
   `se/`, with the open points where the earlier code chose differently. [reuse.md](reuse.md) and the "Builds on"
   section of every design input are generated from it by [reuse.py](reuse.py). The plan holds no time estimates
   (DEC-U26); work packages are measured, and the times stay private.
-- [acceptance.md](acceptance.md): acceptance cases per milestone, one per story row (the outer loop).
 - [design-input/](design-input/): design input for the packages whose design could be settled without the walk; each lists its open points. Spikes have the spike
   shape of step 5.2 (claim, prediction, what refutes it, budget). Every other package has the design input shape below.
 

@@ -12,47 +12,47 @@ The concept form of the red run. The real red run is AT1.3 (round 16), with the 
 |---|---|---|---|---|---|
 | integration | IT28 (Q11.c) | AT1.4 | 17 | 1 of 5 | not implemented: AT1.4 |
 | integration | IT29 (Q11.d) | CL1 | 17 | 2 of 3 | no responder: clock/minute |
-| integration | IT35 (Q3.a) | PS3.1 | 24 | 2 of 3 | no responder: guard/check |
+| integration | IT35 (Q3.a) | PS3.1 | 25 | 2 of 3 | no responder: guard/check |
 | integration | IT20 (F64.b) | PS3.5 | 28 | 2 of 2 | not implemented: PS3.5, RG1.6 |
-| integration | IT17 (F57.h) | LN2.2 | 31 | 2 of 3 | no responder: retro/run |
 | integration | IT33 (Q2) | IN1.2 | 31 | 1 of 2 | not implemented: IN1.2 |
+| integration | IT17 (F57.h) | LN2.2 | 32 | 2 of 3 | no responder: retro/run |
 | integration | IT12 (F54.c) | LN1.3 | 35 | 2 of 3 | no responder: notes/collect, notes/open, notes/list |
-| integration | IT10 (F44.d) | PS2.2 | 36 | 1 of 2 | no responder: findings/process |
+| integration | IT10 (F44.d) | PS2.2 | 37 | 1 of 2 | no responder: findings/process |
 | story | story-03.1-change-how-se-behaves | ST1.2 | 37 | 1 of 1 | no responder: cfg/get, cfg/set |
-| integration | IT4 (F22.c) | BD1.2 | 40 | 2 of 2 | no responder: retro/run |
+| integration | IT4 (F22.c) | BD1.2 | 41 | 2 of 2 | no responder: retro/run |
 | story | story-09-develop-and-release-se | BM1.2 | 41 | 2 of 2 | no responder: benchmark/run, benchmark/history, benchmark/advice and more |
 | integration | IT37 (Q9.b) | PS5.2 | 47 | 2 of 2 | no responder: gate/verdict |
 | integration | IT27 (IF6.d) | VC3.2 | 49 | 2 of 2 | not implemented: VC1.4, VC3.2 |
 | story | story-03-continue-a-project | WQ4.2 | 50 | 4 of 5 | no responder: help/ask, work/state, next/get and more |
 | story | story-01-first-run | AB1.3 | 51 | 5 of 5 | not implemented: AB1.1, AB1.3, IN1.1 and more |
 | integration | IT1 (C1.a) | AB3.1 | 52 | 2 of 4 | not implemented: AB3.1, WQ3.1 |
-| integration | IT23 (IF4.f) | AB6 | 54 | 1 of 2 | not implemented: AB6 |
+| integration | IT23 (IF4.f) | AB6 | 55 | 1 of 2 | not implemented: AB6 |
 | integration | IT34 (Q20) | BD1.3 | 55 | 1 of 2 | not implemented: BD1.3 |
 | integration | IT3 (F1.d) | IN1.4 | 59 | 2 of 2 | no responder: release/confirm, release/status |
 | integration | IT31 (Q17.b) | IN1.8 | 60 | 1 of 2 | not implemented: IN1.8 |
 | integration | IT32 (Q17.c) | IN1.8 | 60 | 1 of 3 | not implemented: IN1.8 |
 | story | story-06-remove-se | IN1.7 | 60 | 1 of 1 | no responder: findings/install |
 | story | story-08-read-the-work-without-se | IN1.7 | 60 | 2 of 2 | no responder: findings/install |
-| story | story-05-deliver | PG14 | 63 | 4 of 4 | no responder: release/start, release/confirm, release/status |
 | story | story-07-se-learns-from-its-own-work | PG12 | 63 | 5 of 5 | no responder: notes/add, retro/run, retro/accept |
 | integration | IT22 (IF4.c) | PG2.3 | 64 | 3 of 5 | not implemented: PG15, PG2.3, PG5 |
 | integration | IT24 (IF5.b) | PG2.3 | 64 | 3 of 3 | not implemented: PG1.3, PG2.2, PG2.3 |
 | integration | IT36 (Q4.b) | PG15 | 64 | 2 of 2 | not implemented: DOC1.2, PG15 |
+| story | story-05-deliver | PG14 | 64 | 4 of 4 | no responder: release/start, release/confirm, release/status |
 | integration | IT14 (F57.a) | PG6 | 65 | 1 of 2 | not implemented: PG6 |
 | integration | IT15 (F57.b) | PG6 | 65 | 2 of 6 | no responder: plan/bless |
 | integration | IT5 (F31.a) | PG9 | 66 | 3 of 3 | no responder: trace/current |
-| integration | IT8 (F43) | PS1.4 | 66 | 3 of 3 | not implemented: PS1.1, PS1.3, PS1.4 |
 | story | story-03.2-feed-forward-a-late-idea | PG9 | 66 | 7 of 7 | no responder: trace/current, notes/add, steps/gates and more |
+| integration | IT8 (F43) | PS1.4 | 67 | 3 of 3 | not implemented: PS1.1, PS1.3, PS1.4 |
 | integration | IT9 (F44.c) | PS2.4 | 67 | 1 of 2 | not implemented: PS2.4 |
 | story | story-04-work-on-a-foreign-project | PS4.2 | 69 | 2 of 2 | not implemented: PS4.1, PS4.2 |
-| integration | IT30 (Q13) | PS7 | 70 | 2 of 2 | not implemented: AB3.3, PS7 |
 | story | story-02-start-a-project | PS6 | 70 | 2 of 2 | no responder: help/ask, project/new |
 | integration | IT21 (F8.e) | ST1.3 | 71 | 2 of 2 | no responder: notes/add |
+| integration | IT30 (Q13) | PS7 | 71 | 2 of 2 | not implemented: AB3.3, PS7 |
 | story | story-15-share-for-review-and-discuss-in-a-call | UN1 | 72 | 4 of 4 | not implemented: PG3.3, TL1.2, TL2.3 and more |
-| integration | IT7 (F4.e) | WQ1.5 | 73 | 2 of 2 | not implemented: UN1, WQ1.5 |
-| integration | IT2 (C1.d) | WQ3.4 | 74 | 2 of 2 | not implemented: WQ3.2, WQ3.4 |
 | integration | IT26 (IF6.b) | WQ2.3 | 74 | 4 of 6 | no responder: host/issues |
+| integration | IT7 (F4.e) | WQ1.5 | 74 | 2 of 2 | not implemented: UN1, WQ1.5 |
 | integration | IT16 (F57.d) | WQ3.5 | 75 | 2 of 4 | not implemented: WE1.2, WQ3.5 |
+| integration | IT2 (C1.d) | WQ3.4 | 75 | 2 of 2 | not implemented: WQ3.2, WQ3.4 |
 | integration | IT25 (IF5.c) | WQ3.5 | 75 | 2 of 2 | no responder: person/ask |
 | integration | IT18 (F57.i) | WQ5.7 | 76 | 2 of 2 | not implemented: PG11, WQ5.7 |
 | integration | IT13 (F57.c) | WQ6 | 77 | 3 of 3 | no responder: work/packages |
@@ -60,5 +60,5 @@ The concept form of the red run. The real red run is AT1.3 (round 16), with the 
 | story | story-11-build-your-product-on-two-fronts | WQ6 | 77 | 7 of 9 | no responder: work/bless, work/packages, plan/bless |
 | integration | IT11 (F53.a) | WQ7.4 | 78 | 2 of 2 | no responder: work/backlog, work/unbacklog |
 | integration | IT19 (F58.a) | WQ7.5 | 78 | 2 of 3 | not implemented: PG7, WQ7.5 |
-| integration | IT6 (F4.d) | WQ7.6 | 78 | 2 of 2 | no responder: install/record |
 | story | story-12-run-the-build-in-streams | WQ7.4 | 78 | 7 of 10 | no responder: steps/gates, gate/verdict, cfg/get and more |
+| integration | IT6 (F4.d) | WQ7.6 | 79 | 2 of 2 | no responder: install/record |

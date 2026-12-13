@@ -54,7 +54,7 @@ Where it stands:
 - Guards: `cfg set guard.* off --batch --why` switches every guard off and replaces old SE's god mode; switching one guard
   off is the override. There is no `se override`, no one-action override and no `se idea` (an idea is a note) (DEC-U6).
 - Carried to 6.4: rename the element Explain to Help (6.3, ID kept); `se checkpoint` in RG1 and VC2 is
-  not in any story; `prelim/acceptance.md` is replaced by 6.5 and 6.6; F61.f and F37.e (delta review at each gate)
+  not in any story; `prelim/acceptance.md` is replaced by 6.5 and 6.6 and removed; F61.f and F37.e (delta review at each gate)
   are parked.
 - 6.2 is done: tools at exit 0, then a fresh reader (`ch6/i2/consistency.md`, 25 findings, 9 notes for 6.3). Its
   "Disposition" section says what was fixed and what is carried to 6.3, 6.4 or the person. Fixed: the cockpit's
@@ -111,7 +111,9 @@ Where it stands:
   77 rounds on 3 workers. The person blessed the plan, which covers the acceptance tests (F57.b).
 - 6.8 done in concept form (DEC-U36): `ch6/i2/red68.py` writes `ch6/i2/red.md`: 52 tests, each red at the red run
   (AT1.3) for its reason, and every integration test can fail if SE does nothing. New runner group AT1 (5
-  packages); IT23, IT28 and IT35 now need the built system. Now 235 packages, 79 rounds on 3 workers.
+  packages); IT23, IT28 and IT35 now need the built system. Now 236 packages (with spike SP11, push time on a managed machine), 79 rounds on 3 workers.
+- 6.9 prepared: `gate-reviews/i2-gate6/preparation.md`. New check `ch6/i2/usage61.py` (each story row has its
+  usage with an expected result). Next: the Gate 6 review in a fresh child session.
 - Contracts are CUE assume-guarantee contracts (DEC-U34): `ch6/i2/contracts/contracts.cue` replaces names.yaml and
   types.yaml; `contracts63.py` runs `cue vet` and `cue export` (CUE v0.13.2: `go install
   cuelang.org/go/cmd/cue@v0.13.2`) and generates 558 contract tests into `contracts.md`. No open point. The gate

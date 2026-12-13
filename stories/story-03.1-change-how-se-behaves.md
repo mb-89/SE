@@ -22,7 +22,7 @@ As a user, I want to change how SE behaves while I work, for this chat or for th
 All settings go through one command, `cfg`: `/se:cfg` in a session, `se cfg` in the shell. A key can be a query in
 the filter language. SE's defaults are not set through `cfg`: they change in SE's source code.
 
-### Type a settings command in the chat for this chat
+### Type a settings command in the chat for this chat: the level of a monitor's finding, a rule, or a value
 ```session
 /se:cfg set finding.no-example warn
 # expect: says "for this chat: finding.no-example is warn (was error)"
@@ -35,7 +35,7 @@ the filter language. SE's defaults are not set through `cfg`: they change in SE'
 Without `--project`, a setting holds for this chat. A chat setting is not a reserved act: the person types it, or
 asks the agent in plain words (F11.a, F11.d).
 
-### Type the same command for the project
+### Set it for the project, in the shell or on the cockpit's settings view
 ```shell
 se cfg set finding.no-example warn --project --why "the old requirements have no examples yet"
 # expect: `se.yaml` holds the value with who, when and why

@@ -19,7 +19,7 @@ Assumes: PowerShell and winget on Windows; bash and a package manager on Linux.
 
 ## Usage
 
-### Run it
+### Run it; it needs only the system's shell and package manager
 ```shell
 git clone --branch release https://github.com/<owner>/<repository>.git se && se/RUNME showcase
 # expect: installs what is missing, one progress line each

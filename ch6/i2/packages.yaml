@@ -313,6 +313,14 @@ groups:
     packages:
       SP10: {title: Git in process spike, kind: spike, serves: [Q21.a, Q2], in: [], do: "Compare a Go Git library with one kept Git process on a slow disk.", out: spike note, where: [ch5/i2/spikes/git-in-process/], test: "both measured on the slow-disk setup; the note picks one (Q21)"}
 
+  SP11:
+    title: Push time on a managed machine
+    element: Checks
+    phase: enabler
+    review: agent
+    packages:
+      SP11: {title: Push time spike, kind: spike, serves: [Q21.a, Q2], in: [], do: "Time go test and Vale on a managed machine and split the Q2 budgets.", out: spike note, where: [ch5/i2/spikes/push-time/], test: "each run timed with a cold and a warm cache; the note gives each element its share of Q2 (R22)"}
+
   # ---------------------------------------------------------------- infrastructure
   VC2:
     title: Checkpoints and records
