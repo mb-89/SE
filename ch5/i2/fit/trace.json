@@ -1227,7 +1227,7 @@
   [
    "C12",
    "design rule",
-   "one-process rule: no function knows which project it runs in; SE's repository is an ordinary project",
+   "one-process rule: SE's repository is an ordinary project; a function knows only whether a project is an SE project or foreign (F13)",
    "every element"
   ],
   [
@@ -1341,37 +1341,37 @@
   [
    "Q11.a",
    "design rule",
-   "ports and adapters with contract tests: every function is tested alone against its contract and stand-ins (DEC28)",
+   "ports and adapters with contract tests: every function is tested alone against its contract and stand-ins",
    "every element"
   ],
   [
    "Q11.b",
    "design rule",
-   "ports and adapters with contract tests: every function is tested alone against its contract and stand-ins (DEC28)",
+   "ports and adapters with contract tests: every function is tested alone against its contract and stand-ins",
    "every element"
   ],
   [
    "Q11.c",
    "design rule",
-   "ports and adapters with contract tests: every function is tested alone against its contract and stand-ins (DEC28)",
+   "ports and adapters with contract tests: every function is tested alone against its contract and stand-ins",
    "every element"
   ],
   [
    "Q11.d",
    "design rule",
-   "ports and adapters with contract tests: every function is tested alone against its contract and stand-ins (DEC28)",
+   "ports and adapters with contract tests: every function is tested alone against its contract and stand-ins",
    "every element"
   ],
   [
    "Q11.e",
    "design rule",
-   "ports and adapters with contract tests: every function is tested alone against its contract and stand-ins (DEC28)",
+   "ports and adapters with contract tests: every function is tested alone against its contract and stand-ins",
    "every element"
   ],
   [
    "Q11.f",
    "design rule",
-   "ports and adapters with contract tests: every function is tested alone against its contract and stand-ins (DEC28)",
+   "ports and adapters with contract tests: every function is tested alone against its contract and stand-ins",
    "every element"
   ],
   [

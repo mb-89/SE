@@ -38,7 +38,7 @@ Margin kept: 100 s (33 %).
 | Version control | 10 | commit, merge dev into the work branch (fetch and push are network waits) |
 | Checks | 173 | select tests (5), run the affected tests (worst: the whole suite, 120, Q11.a), the other checks on the warm model (28), a retest after dev moved under 3 workers (20) |
 | Process steps | 5 | the pre-push guard's verdict |
-| Work queue | 5 | the push-to-dev rule: lease, retry when dev moved |
+| Work queue | 5 | the merge rule: pull request, retest when main moved |
 | Items | 5 | reconcile the index with the merged tree |
 | Log | 1 | record the push and its verdict |
 
@@ -51,7 +51,7 @@ Margin kept: 24 s (20 %).
 | Hub (fixed block) | 10 | the contract kit over every message type |
 | Process steps | 12 | model, templates, guards |
 | Checks | 15 | checks on fixture projects |
-| Work queue | 12 | plan, dispatch, bless, push to dev with fakes |
+| Work queue | 12 | plan, dispatch, bless, merge with fakes |
 | Items | 12 | warm index, reconcile, derivations |
 | Agent binding | 8 | adapters against the fake harness |
 | Pages | 8 | pages and forms rendered and read back |

@@ -55,7 +55,14 @@ Found by the 5.3 review (`synergy-review.json`).
 
 ## Feasibility doubts
 
-- **3c ACP:** spiked (`spikes/acp.md`). It works in a cloud box: SE must set the permission mode, and each turn costs about 1 s more. A local run is not tested yet.
+- **3c ACP:** spiked (`spikes/acp.md`). It works in a cloud box: SE must set the permission mode, and each turn costs about 1 s more. A local run is not tested yet. W and O share it.
+- **2b Save in place:** W and O share O's doubt: the File System Access API works only in Chromium browsers.
+
+## Efficiency is judged by proxy
+
+No benchmark exists yet (I1), so the Efficiency marks are judgements: fewer agent turns, fewer tool calls and less
+context per task, read from each option's description. They rank options; they do not measure them. The benchmark
+(F55, with and without the hub, CR-17) replaces the proxy; a mark it contradicts is a change request.
 """
 open(os.path.join(D, '5.1-pugh.md'), 'w').write(open(os.path.join(D, 'note-head.md')).read() + "\n" + fence + tail)
 print(pugh.report(W, M, A)); print(draws)

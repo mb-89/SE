@@ -102,7 +102,7 @@ A side tool does one thing (the call listener is the purest case: it tees audio,
 
 ### 14 Explain
 - **Does:** an explain method on each kind of thing; every resolved value carries its source; a kind without its own falls back to asking the agent (6f).
-- **Depends on:** no element (request, answer, item, settings). **Make.**
+- **Depends on:** Items, Settings (request, answer, item, settings). **Make.**
 - **Drivers:** one place for what, why and terms (F8.g).
 
 ### 15 Call listener

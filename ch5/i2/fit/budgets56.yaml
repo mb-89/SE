@@ -34,7 +34,7 @@ budgets:
     Version control: {s: 10, what: "commit, merge dev into the work branch (fetch and push are network waits)"}
     Checks: {s: 173, what: "select tests (5), run the affected tests (worst: the whole suite, 120, Q11.a), the other checks on the warm model (28), a retest after dev moved under 3 workers (20)"}
     Process steps: {s: 5, what: "the pre-push guard's verdict"}
-    Work queue: {s: 5, what: "the landing rule: lease, retry when dev moved"}
+    Work queue: {s: 5, what: "the merge rule: pull request, retest when main moved"}
     Items: {s: 5, what: "reconcile the index with the merged tree"}
     Log: {s: 1, what: "record the push and its verdict"}
 - id: Q11.suite
@@ -45,7 +45,7 @@ budgets:
     Hub (fixed block): {s: 10, what: "the contract kit over every message type"}
     Process steps: {s: 12, what: "model, templates, guards"}
     Checks: {s: 15, what: "checks on fixture projects"}
-    Work queue: {s: 12, what: "plan, dispatch, bless, landing with fakes"}
+    Work queue: {s: 12, what: "plan, dispatch, bless, merge with fakes"}
     Items: {s: 12, what: "warm index, reconcile, derivations"}
     Agent binding: {s: 8, what: "adapters against the fake harness"}
     Pages: {s: 8, what: "pages and forms rendered and read back"}

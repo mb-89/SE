@@ -48,8 +48,8 @@ SIDE = [("s1","Route call audio",["F60","IF8"],"call audio devices; standalone s
 RULES = {
  "C5":  "registry rule: every tool is registered with its purpose and the manual steps it replaces, and is deterministic",
  "C6":  "test rule: every test runs in memory against stand-ins; the clock and models sit behind ports; suite-only tests are marked",
- "C12": "one-process rule: no function knows which project it runs in; SE's repository is an ordinary project",
- "Q11": "ports and adapters with contract tests: every function is tested alone against its contract and stand-ins (DEC28)",
+ "C12": "one-process rule: SE's repository is an ordinary project; a function knows only whether a project is an SE project or foreign (F13)",
+ "Q11": "ports and adapters with contract tests: every function is tested alone against its contract and stand-ins",
 }
 json.dump({"messages": M, "functions": FN, "side": SIDE, "rules": RULES}, open("model.json", "w"), indent=1)
 # checks

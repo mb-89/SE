@@ -1,6 +1,6 @@
 # Gate 5, iteration 2: answers to the review
 
-Verdict of round 1, by the person: pending.
+Verdict of round 1, by the person: passes once the findings are fixed. Round 2 reviews the fixes (`preparation-round2.md`).
 
 ## The person's answers
 

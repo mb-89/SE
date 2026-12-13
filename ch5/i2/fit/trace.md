@@ -213,7 +213,7 @@ Facet link errors: 0.
 | C11.b | functions | c1, c6 | Items, Process steps, Work queue |
 | C11.c | functions | c1, c6 | Items, Process steps, Work queue |
 | C11.d | functions | c1, c6 | Items, Process steps, Work queue |
-| C12 | design rule | one-process rule: no function knows which project it runs in; SE's repository is an ordinary project | every element |
+| C12 | design rule | one-process rule: SE's repository is an ordinary project; a function knows only whether a project is an SE project or foreign (F13) | every element |
 | C13 | functions | c10, c7, c9 | Checks, Process steps, Work queue |
 | C14 | functions | d4 | Installation |
 | Q1 | functions | d6 | Benchmark |
@@ -232,12 +232,12 @@ Facet link errors: 0.
 | Q9.a | functions | c12 | Checks |
 | Q9.b | functions | c10, c7 | Pages, Work queue |
 | Q10 | functions | c7 | Agent binding, Process steps |
-| Q11.a | design rule | ports and adapters with contract tests: every function is tested alone against its contract and stand-ins (DEC28) | every element |
-| Q11.b | design rule | ports and adapters with contract tests: every function is tested alone against its contract and stand-ins (DEC28) | every element |
-| Q11.c | design rule | ports and adapters with contract tests: every function is tested alone against its contract and stand-ins (DEC28) | every element |
-| Q11.d | design rule | ports and adapters with contract tests: every function is tested alone against its contract and stand-ins (DEC28) | every element |
-| Q11.e | design rule | ports and adapters with contract tests: every function is tested alone against its contract and stand-ins (DEC28) | every element |
-| Q11.f | design rule | ports and adapters with contract tests: every function is tested alone against its contract and stand-ins (DEC28) | every element |
+| Q11.a | design rule | ports and adapters with contract tests: every function is tested alone against its contract and stand-ins | every element |
+| Q11.b | design rule | ports and adapters with contract tests: every function is tested alone against its contract and stand-ins | every element |
+| Q11.c | design rule | ports and adapters with contract tests: every function is tested alone against its contract and stand-ins | every element |
+| Q11.d | design rule | ports and adapters with contract tests: every function is tested alone against its contract and stand-ins | every element |
+| Q11.e | design rule | ports and adapters with contract tests: every function is tested alone against its contract and stand-ins | every element |
+| Q11.f | design rule | ports and adapters with contract tests: every function is tested alone against its contract and stand-ins | every element |
 | Q12 | functions | d4 | Installation |
 | Q13 | functions | c3, d2 | Agent binding, Process steps |
 | Q14 | functions | h0 | Log |
