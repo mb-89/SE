@@ -21,10 +21,17 @@ As a user, I want to bring in an idea that belongs to an earlier chapter while I
 ## Usage
 
 ### Name an idea that belongs to an earlier chapter
-```shell
-se idea "The rig also needs a cold start test" --chapter 3
-# expect: says "CR-4 recorded"; the step in work goes on
+```session
+the rig also needs a cold start test
+# expect: the agent places it in chapter 3 and records it as CR-4 at once; the step in work goes on
+# expect: the cockpit's process view shows CR-4 at chapter 3
+/se:note check whether the cold start test needs a climate chamber
+# expect: says "noted"; nothing else happens, and the work goes on
+# expect: the status bar's N count goes up; a click on it opens the open notes
 ```
+Recording a change request is plain words; `se idea` is a tool for the agent only, which mints the CR's ID. A note is
+the quick, mechanical dump for later: `/se:note` in a session, `se note` in the shell. It is picked up in a later
+session, and a gate does not pass while a note has no disposition.
 
 ### Agree to feed it forward, now or at the next gate
 ```shell

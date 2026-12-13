@@ -33,6 +33,7 @@ The status bar under the prompt shows that SE runs; there is no start report. Fr
   as `se/RUNME setup list` does. A `*` behind it marks an update, and the list then shows what is out of date. The
   upgrade itself runs from outside, with `se/RUNME setup upgrade`.
 - `Q3`: the items that wait for you, only while the work has a queue for you.
+- `N2`: the open notes, as a link that opens them.
 - `I2 W1 E0 C0`: the open information, warnings, errors and criticals. Each is a link to its list. A part of SE that
   does not run properly is a critical.
 - What is in work: the project, the iteration and the step, or a short text the agent sets when it starts other work.
