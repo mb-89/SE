@@ -1,0 +1,214 @@
+# The tools of iteration 1 and what became of each (old-tools/1, RG1.1). The format is in oldtools.go.
+# from: "se1 registry" (a manifest of se/internal/app/registry/) or "script" (a script HANDOVER.md names).
+# fate: "ported" (as the registered tools in as), "kept" (it stays, outside the registry) or "dropped".
+template: old-tools/1
+tools:
+  # The 22 manifests of the old registry.
+  - name: bench
+    from: se1 registry
+    fate: ported
+    as: [benchmark run, benchmark history]
+    reason: The benchmark element runs the timed uses and shows their history.
+  - name: change
+    from: se1 registry
+    fate: dropped
+    reason: No story uses se change. A late idea enters as a note (story 3.2), and the plan items carry the change.
+  - name: check
+    from: se1 registry
+    fate: dropped
+    reason: No story uses se check. The checks run by themselves and before a push or a release (CK packages).
+  - name: checkpoint
+    from: se1 registry
+    fate: dropped
+    reason: No story uses se checkpoint. Version control commits the checkpoints itself (VC2.1).
+  - name: config
+    from: se1 registry
+    fate: ported
+    as: [cfg get, cfg set]
+    reason: Settings reads and sets one key at a time; se cfg replaces se config show and set.
+  - name: correct
+    from: se1 registry
+    fate: dropped
+    reason: No story uses se correct. A correction of the person is a note; input correction is RG1.4.
+  - name: decide
+    from: se1 registry
+    fate: dropped
+    reason: No story uses se decide. A decision is an item that the steps write (IT1).
+  - name: explain
+    from: se1 registry
+    fate: dropped
+    reason: No story uses se explain. The help command answers why questions (EX1).
+  - name: findings
+    from: se1 registry
+    fate: dropped
+    reason: No story uses se findings. The status bar counts the open findings, and the cockpit lists them.
+  - name: house-rules
+    from: se1 registry
+    fate: dropped
+    reason: No story uses se house-rules. SE reads a foreign project's house rules and writes no line to them (PS4.1).
+  - name: mcp
+    from: se1 registry
+    fate: kept
+    reason: se mcp is the MCP server that serves the registered tools (RG1.3). It is a door, not a tool in the registry.
+  - name: mode
+    from: se1 registry
+    fate: dropped
+    reason: No story uses se mode. The marker file decides whether a project is foreign (PS4.2).
+  - name: new
+    from: se1 registry
+    fate: ported
+    as: [new]
+    reason: Process starts a new project.
+  - name: push
+    from: se1 registry
+    fate: ported
+    as: [push]
+    reason: Work queue pushes the agent's work; it is the agent's tool only (story 3).
+  - name: raid
+    from: se1 registry
+    fate: dropped
+    reason: No story uses se raid. The RAID entries become items (BD1.2).
+  - name: retro
+    from: se1 registry
+    fate: ported
+    as: [retro]
+    reason: Learn runs the retro.
+  - name: showcase
+    from: se1 registry
+    fate: dropped
+    reason: No story uses se showcase. The sandbox repository (SB1) is the place to try SE.
+  - name: state
+    from: se1 registry
+    fate: ported
+    as: [status]
+    reason: se status prints the status summary that se state printed in part.
+  - name: step
+    from: se1 registry
+    fate: dropped
+    reason: No story uses se step done. The steps and their gates come from the process model (PS1).
+  - name: test
+    from: se1 registry
+    fate: dropped
+    reason: No story uses se test. The checks select and run the tests before a push or a release.
+  - name: trace
+    from: se1 registry
+    fate: dropped
+    reason: No story uses se trace. The trace is a check now (CK2), and its findings show like other findings.
+  - name: version
+    from: se1 registry
+    fate: dropped
+    reason: No story uses se version. The first message and the status bar show the version (AB1.3).
+
+  # The scripts that HANDOVER.md "Scripts: port or drop" names.
+  - name: RUNME
+    from: script
+    fate: kept
+    reason: The bootstrap. It runs before the se binary exists, so it is no se command (MF1.2 D7).
+  - name: RUNME.ps1
+    from: script
+    fate: kept
+    reason: The bootstrap on Windows. It runs before the se binary exists, so it is no se command (MF1.2 D7).
+  - name: tools/trace.py
+    from: script
+    fate: dropped
+    reason: HANDOVER says port it into se trace. No story uses se trace; the trace is a check now (CK2).
+  - name: tools/pugh.py
+    from: script
+    fate: dropped
+    reason: A chapter 5 step tool. No story uses it, and no package of iteration 2 ports it. The package that ports it registers it.
+  - name: ch5/i2/note51.py
+    from: script
+    fate: dropped
+    reason: A chapter 5 step tool. No story uses it, and no package of iteration 2 ports it. The package that ports it registers it.
+  - name: ch5/i2/build51.py
+    from: script
+    fate: dropped
+    reason: A chapter 5 step tool. No story uses it, and no package of iteration 2 ports it. The package that ports it registers it.
+  - name: ch4/step42.py
+    from: script
+    fate: dropped
+    reason: A chapter 4 step tool. No story uses it, and no package of iteration 2 ports it. The package that ports it registers it.
+  - name: step43.py
+    from: script
+    fate: dropped
+    reason: A chapter 4 step tool. No story uses it, and no package of iteration 2 ports it. The package that ports it registers it.
+  - name: step44.py
+    from: script
+    fate: dropped
+    reason: A chapter 4 step tool. No story uses it, and no package of iteration 2 ports it. The package that ports it registers it.
+  - name: ch6/check62.py
+    from: script
+    fate: dropped
+    reason: HANDOVER says port it into se check. No story uses se check; the checks run by themselves (CK packages).
+  - name: ch6/iface.py
+    from: script
+    fate: dropped
+    reason: HANDOVER says port it into se check. No story uses se check; the checks run by themselves (CK packages).
+  - name: ch7/lint.py
+    from: script
+    fate: dropped
+    reason: A chapter 7 tool. No story uses it, and no package of iteration 2 ports it. The package that ports it registers it.
+  - name: claims.py
+    from: script
+    fate: dropped
+    reason: A chapter 7 tool. No story uses it, and no package of iteration 2 ports it. The package that ports it registers it.
+  - name: matrix.py
+    from: script
+    fate: dropped
+    reason: A chapter 7 tool. No story uses it, and no package of iteration 2 ports it. The package that ports it registers it.
+  - name: waves.py
+    from: script
+    fate: dropped
+    reason: A chapter 7 tool. No story uses it, and no package of iteration 2 ports it. The package that ports it registers it.
+  - name: scaffold.py
+    from: script
+    fate: dropped
+    reason: A chapter 7 tool. No story uses it, and no package of iteration 2 ports it. The package that ports it registers it.
+  - name: units.py
+    from: script
+    fate: dropped
+    reason: A chapter 7 tool. No story uses it, and no package of iteration 2 ports it. The package that ports it registers it.
+  - name: tools/board.py
+    from: script
+    fate: dropped
+    reason: HANDOVER drops it when the board goes. Its data moves into the repository.
+  - name: tools/export_board.py
+    from: script
+    fate: dropped
+    reason: HANDOVER drops it when the board goes. Its data moves into the repository.
+  - name: book/gen.py
+    from: script
+    fate: dropped
+    reason: HANDOVER drops it when the board goes. The pages show the work (PG packages).
+  - name: book/build.sh
+    from: script
+    fate: dropped
+    reason: HANDOVER drops it when the board goes. The pages show the work (PG packages).
+  - name: ch6/contracts.py
+    from: script
+    fate: dropped
+    reason: HANDOVER drops the board writers and exporters. Their data moves into the repository.
+  - name: ch6/designs.py
+    from: script
+    fate: dropped
+    reason: HANDOVER drops the board writers and exporters. Their data moves into the repository.
+  - name: ch7/export_reqs.py
+    from: script
+    fate: dropped
+    reason: HANDOVER drops the board writers and exporters. Their data moves into the repository.
+  - name: ch8/gate8.py
+    from: script
+    fate: dropped
+    reason: HANDOVER drops the board writers and exporters. Their data moves into the repository.
+  - name: ch8/build.py
+    from: script
+    fate: dropped
+    reason: The push tool and F38 replace it.
+  - name: ch8/blockscan.sh
+    from: script
+    fate: dropped
+    reason: The push tool and F38 replace it.
+  - name: ch6/evidence/*.py
+    from: script
+    fate: kept
+    reason: Frozen as spike evidence. They are no tools and are not registered.
