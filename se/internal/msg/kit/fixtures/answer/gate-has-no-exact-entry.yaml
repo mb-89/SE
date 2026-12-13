@@ -1,0 +1,8 @@
+# help/ask, example "gate has no exact entry": the entries that match, one line each. Written by EX1.1.
+type: answer
+v: 1
+text: 'no exact help entry for "gate"; 2 entries match'
+needs_person: false
+lines:
+  - "gate review (term): At a gate, you review the outputs of the steps before it and bless them, or send them back with a note."
+  - "how a step works (topic): SE proposes a step with its reason."

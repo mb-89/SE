@@ -97,8 +97,8 @@ type Guard struct {
 	Remedy      string   `yaml:"remedy" json:"remedy"`
 }
 
-// Entry is one help entry: a glossary term or a guidance topic, or (in the published value) a command, a parameter
-// or a guard.
+// Entry is one help entry: a glossary term, a guidance topic or the help of a finding's rule (topic: the rule id,
+// EX1.1 H7), or (in the published value) a command, a parameter or a guard.
 type Entry struct {
 	Topic string   `yaml:"topic" json:"topic"`
 	Kind  string   `yaml:"kind" json:"kind"`
@@ -328,8 +328,9 @@ func (m *Manifest) check(p *problems) {
 	for i, e := range m.Help {
 		f := fmt.Sprintf("help[%d]", i)
 		p.text(f+".topic", e.Topic)
-		if e.Kind != "term" && e.Kind != "topic" {
-			p.add(f+".kind", fmt.Sprintf("%q is not term or topic", e.Kind), "give kind term or topic; a command has its entry already")
+		if e.Kind != "term" && e.Kind != "topic" && e.Kind != "rule" {
+			p.add(f+".kind", fmt.Sprintf("%q is not term, topic or rule", e.Kind),
+				"give kind term, topic or rule; a command, a parameter and a guard have their entry already")
 		}
 		p.text(f+".text", e.Text)
 	}

@@ -1,0 +1,6 @@
+# help/ask, example "what is DSM" (chat and shell): the glossary entry's line, then its link. Written by EX1.1.
+type: answer
+v: 1
+text: "DSM, the design structure matrix, shows the elements of a design and which element depends on which."
+needs_person: false
+link: se help DSM
