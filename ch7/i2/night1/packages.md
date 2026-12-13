@@ -11,5 +11,6 @@ merged, and pushes its own branch. The integrator checks each result and merges 
 | SP1 | spike, agent review | session_01HPuFoGtfruCNwi7TthBywh | held on a managed machine; daemon hub, not first caller; reference machine and Windows open; about 7 minutes | 0 | yes; check the daemon pick and the token threat model |
 | SP10 | spike, agent review | session_01HPuFoGM9YKNPEv7Cru1zJZ | held: one kept `git cat-file --batch-command` process for reads, a process per call for the rest; go-git rejected; checks not written red first; about 12 minutes | 0 | yes; the person runs the bench on the reference machine before VC1.1 |
 | SP11 | spike, agent review | session_01HPuFoGdHthFuSyBReDBpER | running | | |
-| MSG1.1 | enabler, agent review | session_01HPuFoJ5K6RdwVDZicJ3KhW | running | | |
+| MSG1.1 | enabler, agent review | session_01HPuFoJ5K6RdwVDZicJ3KhW | green; 13 tests red first for the right reason; one package for all types; types by hand, checked against contracts.cue by a test; about 6 minutes | 0 | yes; open: `source` names two fields in contracts.cue |
 | SP12 | spike, agent review | session_01HPuFoJebb6i2dqXsVjbh2q | running | | |
+| MSG1.2 | enabler, agent review | (starting) | running | | |
