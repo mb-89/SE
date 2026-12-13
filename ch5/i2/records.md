@@ -676,7 +676,9 @@ entry is named here. The usage itself is in the stories (`stories/`).
 - **Change:** `cfg get` and `cfg set`. A key can be a query; a write to more than one key needs `--batch`. A guard is
   a setting whose change is a reserved act and needs `--why`. Defaults change only in SE's source code.
 - **Why:** A wildcard write without `--batch` is most likely a mistake, so SE warns and changes nothing. The person must
-  be able to switch a guard off in a live chat; that rests on SP7 (RAID A13, DEC22).
+  be able to switch a guard off in a live chat; that rests on SP7 (RAID A13, DEC22). The system can break, so every
+  guard can be switched off at once (`cfg set guard.* off --batch --why`). This replaces old SE's god mode, which is
+  not built again. The one-action override of DEC-7f stays for a single refusal.
 - **Applies to:** F11, DEC-7a, Story 3.1.
 
 ### DEC-U7 Corrections hold for the session; the retro makes rules (from the 6.1 walk)

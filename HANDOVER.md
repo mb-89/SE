@@ -49,8 +49,9 @@ Where it stands:
   bar, commands that declare their places, the cockpit's views, one filter language, no shell needed), Q20; RAID A13,
   DEC24, new A25 (SP6); the glossary; design inputs EX1 (now Help), ST1, PS3, AB1, CK1, MSG1; `prelim/plan.yaml`.
   Trace, cases, RAID, reuse and plan exit 0.
-- Carried to 6.4: Story 3.1 switches guards off through `cfg` for a whole chat, while DEC-7f and PS3 make an override
-  one action, never time-boxed; rename the element Explain to Help (6.3, ID kept); `se checkpoint` in RG1 and VC2 is
+- Guards: `cfg set guard.* off --batch --why` switches every guard off and replaces old SE's god mode; the one-action
+  override of DEC-7f stays for a single refusal (DEC-U6).
+- Carried to 6.4: rename the element Explain to Help (6.3, ID kept); `se checkpoint` in RG1 and VC2 is
   not in any story; `prelim/acceptance.md` is replaced by 6.2; F61.f and F37.e (delta review at each gate) are parked.
 - Next: 6.2, 6.3, then the 6.4 consistency check by a fresh reader, before anything is planned.
 
