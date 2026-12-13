@@ -49,6 +49,7 @@ packages:
       change: Our pick keeps the plan in issues. The spike reads both and measures traffic and staleness against tickets on main.
       conflict: true
   SP5: []
+  SP6: []
   MSG1:
     - from: quack5 src/q (codec, stamp, typed messages, layers), src/doors/fake, qtest
       take: Typed messages with a checked stamp, a push naming its predecessor, chunks; each door's fake keeps a contract run by generic contract tests.

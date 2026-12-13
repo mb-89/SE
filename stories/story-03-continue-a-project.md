@@ -16,7 +16,7 @@ As a user, I want to pick up a project where I left it, on any machine, and be g
 | Ask "what do we do next?", as often as you like | Knows where the work stands in the process, and proposes a good next step |
 | Agree, or say what to do instead | Does it, through agents of its own if the work is long, and stays free to talk to you while they work |
 | Write the requirements with SE | Asks where it lacks something, instead of assuming. One way: it asks for concrete examples of what you expect, input and output |
-| Correct SE when it gets something wrong | Takes the correction, and keeps it in later sessions |
+| Correct SE when it gets something wrong | Takes the correction for the rest of the session, and notes it for the next retro |
 | Your agent pushes straight to the default branch with git | Refuses while an error is open, and names SE's command that checks the work before it pushes |
 | Read what SE says | Speaks simple technical English, gets to the point, and gives it a structure. When it needs you, it says so and names the one thing |
 | Your agent's tokens run out for the day | Its commands still work from the command line: you go on by hand, and SE still checks the work |
@@ -26,8 +26,19 @@ As a user, I want to pick up a project where I left it, on any machine, and be g
 ### Open the project's repository, or clone it on another machine, and start a session with SE
 ```shell
 git clone https://github.com/<owner>/<project>.git && cd <project> && claude
-# expect: the start report says "SE 0.3.0", the project, "chapter 3, step 3.2 in work" and the documentation link
+# expect: the status bar shows "SE 0", the counts of findings, "brake-test-rig · iteration 2 · step 3.2" and "?"
 ```
+The status bar under the prompt shows that SE runs; there is no start report. From left to right:
+- `SE 0`: SE and its major version. A `*` beside it marks an update; the `*` is a link to the list of what is out of
+  date. The upgrade itself runs from outside, with `se/RUNME setup upgrade`.
+- `Q3`: the items that wait for you, only while the work has a queue for you.
+- `I2 W1 E0 C0`: the open information, warnings, errors and criticals. Each is a link to its list. A part of SE that
+  does not run properly is a critical.
+- What is in work: the project, the iteration and the step, or a short text the agent sets when it starts other work.
+- `?` at the right border: a link that shows `/se:help <question>` and the link to the documentation.
+
+The status bar rests on spike SP6. If SP6 fails, the start report and `se check` stay.
+
 A plain `claude` starts SE in an SE project: the project's `.claude/settings.json` names SE as its agent. Outside a
 project, `claude --agent se` starts it.
 
@@ -68,22 +79,19 @@ no, first fix the glossary
 ```session
 the rig must hold 200 bar
 # expect: asks for an example: the input and the output you expect
-/se:check
-# expect: the list of open findings, critical first, then errors, warnings and information
-# expect: the requirement without an example is a finding in it
-/se:check --head 5
-# expect: the first five findings
-/se:check requirement and not info
-# expect: only the findings that match the filter
+# expect: while the requirement has no example, it is a warning: the status bar's W count goes up
 ```
-`se check` runs no check. The language server and the monitors keep the list of open findings current; `se check`
-shows it.
+The language server and the monitors keep the list of open findings current. The status bar's counts link to it, and
+the list takes the filter language.
 
 ### Correct SE when it gets something wrong
-```shell
-se correct "Call it a test rig, not a test bench"
-# expect: says "kept for this project"; the next session's start report lists it
+```session
+call it a test rig, not a test bench
+# expect: uses "test rig" for the rest of the session
+# expect: notes the correction; the next retro lists the note and decides whether it becomes a rule
 ```
+There is no `se correct` command. A rule must justify its existence: a correction does not change the rules by
+itself, also not for a forbidden word.
 
 ### Your agent pushes straight to the default branch with git
 ```shell
@@ -97,7 +105,7 @@ Every answer ends with "Needs you:" and one thing, or "Needs you: nothing".
 ### Your agent's tokens run out for the day
 ```shell
 se next
-se check
+se status
 se push
 # expect: the same results as through the agent
 ```

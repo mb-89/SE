@@ -160,6 +160,20 @@ packages:
   review: agent
   confidence: high
   milestone: M3
+- id: SP6
+  phase: enabler
+  title: SE's status bar under the prompt
+  element: Agent binding
+  kind: spike
+  serves: [IF4.a, F8.h]
+  in: []
+  out: a note - a mod that pins SE's status row under the prompt, refreshed from a file SE writes; where it shows (terminal, desktop, VS Code, mobile, a cloud session in the app); whether its parts can be links and what a click does; how a project turns it on; what managed settings block
+  where: [ch5/i2/spikes/status-bar/]
+  test: each surface and question held or failed, recorded with the app and Claude Code version
+  days: 0.5
+  review: agent
+  confidence: medium
+  milestone: M1
 
 # ---------------------------------------------------------------- infrastructure
 - id: MSG1
