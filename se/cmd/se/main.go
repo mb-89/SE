@@ -37,7 +37,7 @@ func main() {
 		os.Exit(serveHub(env))
 	}
 	var opened []*git.Real // the git modules: each keeps a git process for its reads, closed when SE stops (VC1.1)
-	code := app.Run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr, modules(dir, env, &opened))
+	code := app.Run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr, modules(dir, env, &opened, hub.NewStatic()))
 	for _, g := range opened {
 		_ = g.Close()
 	}
@@ -47,7 +47,7 @@ func main() {
 // modules are the real modules of the repository that holds the folder dir, rooted at its top folder (C13: the
 // marker file is in the repository root, wherever in it se runs); a relative path of the call is dir's.
 // The installed SE is ~/.se (C01).
-func modules(dir string, env map[string]string, opened *[]*git.Real) sio.IO {
+func modules(dir string, env map[string]string, opened *[]*git.Real, static *hub.Static) sio.IO {
 	top := git.Top(dir)
 	home := env["HOME"]
 	if home == "" {
@@ -56,7 +56,7 @@ func modules(dir string, env map[string]string, opened *[]*git.Real) sio.IO {
 	install := home + "/.se"
 	vc := &git.Real{Dir: top}
 	*opened = append(*opened, vc)
-	h := seHub(env, top)
+	h := seHub(env, top, static)
 	return sio.IO{
 		Files: files.Real{Root: top, Rules: files.Rules{Owners: files.Default(), Temp: os.TempDir(), Install: install, Home: home},
 			Clock: clock.Real{}},
@@ -72,15 +72,19 @@ func modules(dir string, env map[string]string, opened *[]*git.Real) sio.IO {
 		Env:      env,
 		Dir:      dir,
 		Temp:     os.TempDir(),
-		At:       func(d string) sio.IO { return modules(d, env, opened) },
+		At:       func(d string) sio.IO { return modules(d, env, opened, static) },
 		Hub:      h,
 	}
 }
 
 // seHub is the machine's hub for the project at top (HUB1.2). It connects at the first port an element opens, so
-// a command that uses no hub starts none; it loads the wiring built into se first.
-func seHub(env map[string]string, top string) *hub.Lazy {
+// a command that uses no hub starts none; it loads the wiring built into se first. With SE_HUB_OFF=1 it starts
+// and joins no hub: the bus runs on static, the one static router of the process (HUB1.3).
+func seHub(env map[string]string, top string, static *hub.Static) *hub.Lazy {
 	return hub.NewLazy(func() (*hub.Bus, error) {
+		if hub.Off(env) { // the benchmark's run with the hub off (HUB1.3): route inside this process
+			return hub.OpenSE(nil, clock.Real{}, env, top, hub.Embedded(), hub.Options{Static: static})
+		}
 		m, err := hub.ForSE(env, runtime.GOOS)
 		if err != nil {
 			return nil, err

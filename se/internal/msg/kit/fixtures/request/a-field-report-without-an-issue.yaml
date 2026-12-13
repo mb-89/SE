@@ -1,0 +1,13 @@
+# items/put, example "a field report without an issue": the ask. Recorded by PC1.
+type: request
+v: 1
+source: learn
+kind: items/put
+args:
+  path: docs/findings/field-report-WP-12.md
+  template: finding
+  fields:
+    package: WP-12
+  body: the rig needs a second sensor
+actor: worker
+session: w-12

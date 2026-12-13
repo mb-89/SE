@@ -23,7 +23,6 @@ merged, and pushes its own branch. The integrator checks each result and merges 
 | RG1.1 | port, person review, trivial | session_01HPuFoGN6qgRUws46D2xnyA | green; 17 tools; old-tools list: 6 ported, 4 kept outside, 40 dropped with reasons; old TOML registry kept for RG1.2; about 5 minutes | 0 | code yes; the dropped list needs the person ("trivial" fits the code, not the list) |
 | LOG1.1 | feature, agent review | session_01HPuFoKaEfz8fycqMvnuEGi | green, door suite green with -race; one file per session in the state folder; a cut line repaired; nothing starts the Log element yet; about 7 minutes | 0 | yes; open: who hosts long-lived responders (crosses packages) |
 | RG1.2 | port, person review | session_01HPuFoJvb19DjJsepCJQLpG | green; commands generated from the registry, each with -h; old TOML registry deleted; old commands kept hidden; 40 old cases set to todo with reasons; about 10 minutes | 0 | build yes; retiring old behaviour (40 cases to todo, hidden old commands) needed the person first. After the merge, its test broke on LOG1.1's empty answer fixture; the integrator fixed the test |
-| VC1.2 | feature, agent review | (starting) | running | | |
 | VC1.2 | feature, agent review | session_01HPuFoL4eUDtZ5CQqGoK4YZ | green, real suite green with -race; always a merge check before a lease push (SP10's trap reproduced); the fake now refuses a non-fast-forward; about 5 minutes | 0 | yes; open: a "not merged" error case in contracts.cue |
 | IT1.1 | feature, agent review | session_01HPuFoFqrv2pJ3LVGwgUt9p | green; 2,000 items cold 0.24 s, restart 0.04 s with no reads; reads through vc/read over the hub; a shared state-folder door; first commit broke an old test, fixed before the report; about 12 minutes | 1 (in the worker) | yes; open: what counts as an item, a cheap head id in vc/read |
 | PR1 | enabler, agent review | session_01HPuFoHHXXamRrTcMp5sgJW | green, real suite green; one process builder, Windows command line as a pure function; a scan test with six named door exceptions; Windows not run; about 8 minutes | 0 | yes; the person checks the exception list |
@@ -31,8 +30,8 @@ merged, and pushes its own branch. The integrator checks each result and merges 
 | LOG1.2 and LOG1.3 | feature, agent review (two cards, one session) | session_01HPuFoJPFMEeXthopqJqJp5 | green, real suites green with -race; found and fixed an escape fault in LOG1.1; changed HUB1.2's stamp rule for log answers; reused IT1.1's state door; a small filter until IT3.1; about 13 minutes | 0 | yes as mechanics; changes to another package's code (hub stamp rule) need the person's look |
 | IT1.3 and IT1.4 | feature, agent review (two cards, one session) | session_01HPuFoHE6f6timQAfWdkJQ3 | green; 9 contract tests; the writer's proof is the hub's stamp; backlinks in 2 to 4 µs at 50,000 items; two owner tables exist (iteration 1's and the contract's); about 10 minutes | 0 | IT1.4 yes; IT1.3 three choices need the person (merge or replace, template check, owner tables) |
 | DI1.1 and DI1.2 | tool, agent review (two cards, one session) | session_01HPuFoHEZCKorF6bdWvGYK7 | green; the 31 preliminary design inputs pass; every package file of tonight fails the design input shape (the reduced form of the brief); about 8 minutes | 0 | yes; the shape question goes to the person |
-| HUB1.3 | enabler, agent review | session_01HPuFoK8bp9Fm9SJfF4XZzQ | running | | |
-| SH1.1 and PC1 | tool and feature, agent review (two cards, one session) | session_01HPuFoFULrhwqEpyw5HmTVD | running | | |
+| HUB1.3 | enabler, agent review | session_01HPuFoK8bp9Fm9SJfF4XZzQ | merged (8 min); SE_HUB_OFF=1, static router, whole module green hub-off; finding: one app.Serve hosts all responders | 0 | yes; switch and responder host left open |
+| SH1.1 and PC1 | tool and feature, agent review (two cards, one session) | session_01HPuFoFULrhwqEpyw5HmTVD | merged (12 min); 8 shell rules, 26 research cases refused; private scrub from the old public list plus ~/.se/private.local | 0 | SH1.1 yes; PC1 mostly: list place and case matching are policy for the person |
 
 ## Up to 15 more
 
@@ -62,4 +61,5 @@ the person's harness or machine (SP6, SP7, SP8).
 
 | Package | Plan says | Session | Result | Rounds of fixes | Right without a person? |
 |---|---|---|---|---|---|
-| RG1.4 to RG1.7 | feature, person review (four cards, one session) | (starting) | running | | |
+| RG1.4 to RG1.7 | feature, person review (four cards, one session) | session_01HPuFoFYqDyWCbtdAgDJtNo | running | | |
+| CL1 and VC1.3 | enabler and tool, agent review (two cards, one session) | session_01HPuFoGEdNmK1tWEasHrNCs | running | | |
