@@ -10,7 +10,7 @@ merged, and pushes its own branch. The integrator checks each result and merges 
 |---|---|---|---|---|---|
 | SP1 | spike, agent review | session_01HPuFoGtfruCNwi7TthBywh | held on a managed machine; daemon hub, not first caller; reference machine and Windows open; about 7 minutes | 0 | yes; check the daemon pick and the token threat model |
 | SP10 | spike, agent review | session_01HPuFoGM9YKNPEv7Cru1zJZ | held: one kept `git cat-file --batch-command` process for reads, a process per call for the rest; go-git rejected; checks not written red first; about 12 minutes | 0 | yes; the person runs the bench on the reference machine before VC1.1 |
-| SP11 | spike, agent review | session_01HPuFoGdHthFuSyBReDBpER | running | | |
+| SP11 | spike, agent review | session_01HPuFoGdHthFuSyBReDBpER | measured here: 240 packages cold 65 s, warm one-file change 8 s, Vale 11 s for all prose; managed machine emulated, not real; a provisional reference task; about 36 minutes | 0 | partly: the real managed machine and the reference task need the person |
 | MSG1.1 | enabler, agent review | session_01HPuFoJ5K6RdwVDZicJ3KhW | green; 13 tests red first for the right reason; one package for all types; types by hand, checked against contracts.cue by a test; about 6 minutes | 0 | yes; open: `source` names two fields in contracts.cue |
 | SP12 | spike, agent review | session_01HPuFoJebb6i2dqXsVjbh2q | half: hooks under ACP held in the container (SessionEnd fires in 25 of 28 closes); local run and project thread open (machine-bound); `run.sh` ready for the person; about 10 minutes | 0 | partly: the machine-bound half needs the person |
 | MSG1.2 | enabler, agent review | session_01HPuFoGjzDozbTRkFwxsikN | green; red in two stages (the first was the wrong reason); 15 YAML fixtures from contracts.json; adds yaml.v3; about 5 minutes | 0 | yes; open: who owns the fake hub (integrator: HUB1.2, provisionally), the yaml.v3 dependency |
@@ -19,3 +19,4 @@ merged, and pushes its own branch. The integrator checks each result and merges 
 | MF1.1 | enabler, agent review | session_01HPuFoGmXzBbEcgJiY1ZWvg | green; red first, mutation check; one YAML manifest per element (DEC-U21 over RG1 D1); inputs written in the manifest, not CUE; about 6 minutes | 0 | yes; open: the `se -h` example asks for commands in every manifest |
 | HUB1.2 | enabler, agent review | session_01HPuFoGjPW5hWPWMA3xqmmp | running | | |
 | MF1.2 | content, agent review | session_01HPuFoGmCQGDuSJkRbf8UgB | running | | |
+| VC1.1 | port, agent review | (starting) | running | | |
