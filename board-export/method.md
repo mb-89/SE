@@ -22,7 +22,7 @@ How we work on the book (every chapter)
 - Harness: the program that runs the agent, such as Claude Code.
 - Project state: where each item stands in the process: which steps are green, out of date or unknown, and what is blessed, frozen or backlogged. Derived from the repository, never stored.
 - Checkpoint: the recorded end of a step, from which a step counts as green.
-- The plan: the order of the work packages, made in 6.5; the queue follows it.
+- The plan: the order of the work packages, made in 6.7; the queue follows it.
 - Bless: a person's approval of a work item's design input or output. A blessed input is frozen.
 - Tab: one part of a work item's page that a person can send back with a note.
 - Pool: the waiting actions of one role.
@@ -311,7 +311,7 @@ Use: chapter 5.
 
 **Walking skeleton** (SyA 01)
 Iteration 1 builds a thin system that covers the basic function and the qualities that drive the architecture. Then feedback, refactoring and small additions.
-Use: 6.6 and 6.7 (the first green point).
+Use: 6.7 (the first green point); chapter 7 (the enabler packages first).
 
 **Technical debt** (SyA 22)
 The gap between the actual and the best cost of change. Keep it visible and priced; put internal quality into "technically done"; take debt only with a payback plan.

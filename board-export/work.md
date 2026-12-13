@@ -476,7 +476,7 @@ Numbers marked * are guesses (I2 in the RAID register). Times hold on the refere
 
 # Chapter 7 · Implementation: the steps to the seventh gate
 
-Steps after the flow direction (`ch8/flow-direction.md`), the implementation and integration processes of ISO/IEC/IEEE 15288 (6.4.7, 6.4.8) and the "not rocket science" rule. Draft; walked with the person when chapter 7 starts. The parallel work follows the plan of 6.5, on two fronts. The tests and the tools decide what is done, not the agent.
+Steps after the flow direction (`ch8/flow-direction.md`), the implementation and integration processes of ISO/IEC/IEEE 15288 (6.4.7, 6.4.8) and the "not rocket science" rule. Draft; walked with the person when chapter 7 starts. The parallel work follows the plan of 6.7, on two fronts. The enabler packages and spikes go first, through the same design input and output reviews as every package. The tests and the tools decide what is done, not the agent.
 - 7.1 Design input: the design front writes the next package's design input and its tests, as late as possible; a review blesses it on the work item page.
 - 7.2 Build: the build front makes the package's tests green and writes its output.
 - 7.3 Output and merge: a review accepts the output, and SE merges it into main. Findings move forward into later packages.
@@ -505,6 +505,7 @@ Kickoff
 **Passes when** (draft)
 - every step above has its inputs and its outputs
 - every package of the plan is merged into main, or backlogged with its reason
+- each spike held or failed; a failed one is a change request
 - every green point is green: its integration test passes on main (tool)
 - every test passes on main (tool)
 - no block-list use outside its module; no code region that traces to nothing (tools, F38, F31)
@@ -518,51 +519,50 @@ Gate 7: not yet reviewed
 
 # Chapter 6 · Interfaces, integration tests and plan: the steps to the sixth gate
 
-Steps after CR-19 (`changes/CR-19.md`), the flow direction (`ch8/flow-direction.md`) and the Last Planner System (Ballard and Howell). Draft. From the outside in: usage first, then the integration tests, then the contracts between elements; the inside must meet the outside. Element design is not here: each package gets its design input just before its work (chapter 7).
-- 6.1 Usage in the stories: each story row gets its usage (command, agent tool or page action) and its expected result, in the story's file. These are the acceptance tests, and they define the outside interfaces.
-- 6.2 Integration tests: the tests that check more than one element, one per verification sentence that spans elements, in the same example format.
-- 6.3 Contracts between elements: the unit is the message type, with one owner, written from the readers' side. A tool derives the tests each element must meet.
-- 6.4 Consistency check: once, before the plan. Tools first, then a fresh reader checks the new work against itself and the rest. Each finding is fed forward.
-- 6.5 Work plan: packages in streams; the hand-offs are the contracts. A tool schedules them on N workers, risky packages first. No waves.
-- 6.6 Enabler phase: the modules and tools that speed up most other packages, and the spikes on what the designs assume.
-- 6.7 Green points: each integration test is marked at the last package it needs. No other milestones.
-- 6.8 Red for the right reason: every test fails for the right reason, and each want can fail.
-- 6.9 Gate preparation, then Gate 6. Then the parallel work starts.
+Steps after CR-19 (`changes/CR-19.md`), the flow direction (`ch8/flow-direction.md`) and the Last Planner System (Ballard and Howell). Draft. From the outside in: usage first, then the contracts between elements, then the work packages, then their tests; the inside must meet the outside. Each check sits at the lowest level that can make it, so nothing is tested twice. Element design is not here: each package gets its design input just before its work (chapter 7).
+- 6.1 Usage in the stories: each story row gets its usage (command, agent tool or page action) and its expected result. These are the acceptance tests, and they define the outside interfaces.
+- 6.2 Consistency check: once, before the contracts and the packages. Tools first, then a fresh reader checks what the walk changed against the rest. Each finding is fed forward.
+- 6.3 Contracts between elements: the 5.5 interfaces, brought up to date. They come before the cut, because a contract can change the shape of a package.
+- 6.4 Work packages: the work cut into packages, drafted locally and published when done. Enabler packages and spikes are packages too.
+- 6.5 Package verification: each verification sentence one package can check goes to that package, with its contract tests. The tests are written in its design input (chapter 7).
+- 6.6 Integration tests: only what no single package and no story acceptance test covers.
+- 6.7 Work plan: streams; a tool schedules the packages, enablers and spikes first, then risky ones. Each integration test is attached to the last package it needs: a green point, the only milestones. No waves.
+- 6.8 Red for the right reason: every test of this chapter fails for the right reason, and each want can fail.
+- 6.9 Gate preparation, then Gate 6. Then the parallel work starts (chapter 7).
 - No stand-ins: the contracts replace them.
 
 Kickoff
 
 **Goals** (draft)
 - The outside is written first, as a user would like to use SE; the inside must meet it. The APIs stay simple.
-- Each interface between elements is decided once, before the parallel work: no single package can decide it.
-- The tests that no package owns are written before the build and are red for the right reason.
+- Each interface between elements is decided once, before the cut, because no single package can decide it.
+- Each check is made once, at the lowest level that can make it.
 - A plan that workers follow without waiting: ready packages, contracts as hand-offs, green points as the only milestones.
 
 6.1 Usage in the stories
 
-6.2 Integration tests
+6.2 Consistency check
 
 6.3 Contracts between elements
 
-6.4 Consistency check
+6.4 Work packages
 
-6.5 Work plan
+6.5 Package verification
 
-6.6 Enabler phase
+6.6 Integration tests
 
 **Passes when** (draft)
 - every step above has its inputs and its outputs
 - each story row has its usage and expected result, and runs through the runner (tool)
-- each verification sentence that spans elements has an integration test; each other requirement names the package that tests it (tool)
-- each message type has one owner, a version and examples; both sides agree, and no contract runs past the hub (tool)
 - the consistency check ran, tools first; each finding is fed forward or has its reason
-- each package is in the plan with its stream, estimate and reviewer; the person blessed the plan
-- each spike of the enabler phase held or failed; a failed one is a change request
-- each integration test has a green point (tool)
+- each message type has one owner, a version and examples; both sides agree, and no contract runs past the hub (tool)
+- each package names its element, its files, what it serves and its contracts
+- each verification sentence sits at one level: a package, a story acceptance test or an integration test; none at two (tool)
+- each package is in the plan with its stream, estimate and reviewer; each integration test has a green point; the person blessed the plan
 - every test is red for the right reason (tool)
 - every note has a disposition (F61.g); trace, cases, RAID, reuse and plan exit 0 (tools)
 
-6.7 Green points
+6.7 Work plan
 
 6.8 Red for the right reason
 
@@ -796,75 +796,75 @@ The heat map shows every entry of the table by its probability and impact.
 | Why the step pays | An interface written after the inside carries the inside's knowledge; a user does not have it. Written first, from the user's side, the inside must meet it, and the APIs stay simple. |
 | Skip | Never for a change that a user sees. A change inside one element starts at 6.3. |
 
-| 6.2 Integration tests | Step model: suppliers, inputs, process, outputs, customers, enablers |
+| 6.2 Consistency check | Step model: suppliers, inputs, process, outputs, customers, enablers |
 |---|---|
-| Suppliers | - 6.1: the usage and the example format<br>- Chapter 3: the verification sentences<br>- 5.6: the allocation (the elements each requirement crosses), the fitness tests |
-| Inputs | - Each requirement with its verification sentence and the elements it crosses<br>- The example format and its runner |
-| Process | 1. Sort (tool): a requirement verified inside one element goes to the package that writes its test; the trace shows it.<br>2. Write (agent): one integration test per verification sentence that spans elements, in the example format.<br>3. Judge only where no mechanical test can check: a fixture, a rubric, a pass rule, and why no mechanical test can substitute.<br>4. Read (a reader who did not write the tests): each test against its words; a gap is a change request. |
-| Outputs | - The integration tests, each naming the words it serves<br>- For each other requirement, the package that tests it<br>- The change requests from the read |
-| Customers | - 6.7 Green points<br>- 6.8 Red for the right reason<br>- Chapter 7: each package's acceptance<br>- Chapter 8 Verification and validation |
-| Enablers | - NASA verification matrix; ISO/IEC/IEEE 29119-3<br>- Integration strategies (Pezzè and Young)<br>- Tools: the trace (`ch5/i2/fit/trace56.py`), the runner of 6.1 |
-| Why the step pays | A test that no package owns is written by no one. Written before the parallel work, the integration tests say when the whole works, not only each part. |
-| Skip | When a change crosses no element edge. |
-
-| 6.3 Contracts between elements | Step model: suppliers, inputs, process, outputs, customers, enablers |
-|---|---|
-| Suppliers | - 5.5: the elements, the interfaces, the element DSM<br>- 6.1: the outside interfaces<br>- 6.2: what crosses between elements<br>- quackitect: the wiring (`spec/rationales/modules-stay-local.md`) |
-| Inputs | - Each flow that crosses an element edge, and each shared store<br>- The message types the usage implies |
-| Process | 1. List (tool): each crossing flow and each shared store, from 5.5.<br>2. Message types (agent): owner, version, fields, errors and examples, written from the readers' side; the schema in CUE (DEC-8a).<br>3. Ports (agent): each element names the types it sends and reads, locally; a wiring file binds each port to a hub subject with one writer.<br>4. Derive (tool): pool all contracts; per element, every test it must meet goes to its package.<br>5. Check (tool): both sides agree; no contract runs between two elements past the hub; each outside thing has one I/O module. |
-| Outputs | - One contract per message type, with its examples<br>- The ports per element and the wiring file<br>- The contract tests per element<br>- The tool report |
-| Customers | - 6.5 Work plan: the hand-offs between streams<br>- Chapter 7: each package meets its contract tests<br>- Gate 6 |
-| Enablers | - Consumer-driven contracts (Pact)<br>- Interface control documents (NASA SE Handbook)<br>- Small interfaces, deep elements (Ousterhout); each element hides one decision (Parnas) |
-| Why the step pays | Interfaces cross the packages, so no single package can decide them. Decided once, before the parallel work, each element is built and tested alone. The contracts replace stand-ins. |
-| Skip | When a change adds no crossing flow, no store and no message type. A change to a contract starts here. |
-
-| 6.4 Consistency check | Step model: suppliers, inputs, process, outputs, customers, enablers |
-|---|---|
-| Suppliers | - 6.1 to 6.3: what they changed<br>- The exported board (`board-export/`)<br>- The repository: records, design inputs, plan |
+| Suppliers | - 6.1: what the walk changed<br>- The exported board (`board-export/`)<br>- The repository: records, design inputs, plan |
 | Inputs | - The design changes (`ch5/i2/records.md`, "Changes after 5.4")<br>- The requirements, the RAID register, the design inputs and the plan as they stand |
 | Process | 1. Tools first: trace, cases, RAID, reuse and plan; each error is fixed.<br>2. Read (a fresh reader with the export and the repository, not one session's memory): the new work against itself and against the rest of the system.<br>3. Each new synergy: is it used? Each conflict: resolve it, or name why not.<br>4. Feed forward: each finding goes into the board and the design inputs. |
 | Outputs | - The findings, each fed forward or with its reason<br>- The tools at exit 0 |
-| Customers | - 6.5 Work plan<br>- Gate 6 |
+| Customers | - 6.3 Contracts<br>- 6.4 Work packages<br>- Gate 6 |
 | Enablers | - Change impact analysis<br>- Tools before reviews |
-| Why the step pays | The walk changes things that ripple through the rest of the system. A plan made on a broken trace plans the wrong work. |
-| Skip | Never, once 6.1 to 6.3 changed something. |
+| Why the step pays | The walk changes things that ripple through the rest of the system. Contracts and packages cut on a broken trace cut the wrong work. |
+| Skip | Never, once 6.1 changed something. |
 
-| 6.5 Work plan | Step model: suppliers, inputs, process, outputs, customers, enablers |
+| 6.3 Contracts between elements | Step model: suppliers, inputs, process, outputs, customers, enablers |
 |---|---|
-| Suppliers | - 5.5 and 5.6: the elements and the allocation<br>- 6.3: the contracts<br>- `prelim/`: the preliminary plan and the reuse index<br>- The person: the deadline (`plan.deadline`) |
-| Inputs | - The elements, the contracts, the reuse index<br>- The number of workers |
-| Process | 1. Cut (agent): the work into packages, each a card: what it needs, what it delivers, the files it owns, the tests that must pass, an estimate, its reviewer, what it serves.<br>2. Streams (agent): group the packages; the hand-offs between streams are the contracts of 6.3.<br>3. Schedule (tool): the packages on N workers, longest remaining chain first, risky packages first.<br>4. Bless (the person, in the cockpit). |
-| Outputs | - The packages in streams<br>- The schedule and its estimate against the deadline<br>- The baseline of the progress map |
-| Customers | - 6.6, 6.7<br>- Chapter 7: the queue follows the plan<br>- The cockpit |
-| Enablers | - Last Planner System (Ballard and Howell)<br>- Tools: `prelim/plan.py` |
-| Why the step pays | Each side of a hand-off promises to meet its contract, and the other side tests against that promise. So the streams run in parallel without waiting. |
+| Suppliers | - 5.5: the interfaces (`ch5/i2/elements/interfaces.md`), the elements, the element DSM<br>- 6.1: the outside interfaces<br>- 6.2: the findings<br>- quackitect: the wiring (`spec/rationales/modules-stay-local.md`) |
+| Inputs | - The 5.5 interfaces: each flow that crosses an element edge, and each shared store<br>- The message types the usage implies |
+| Process | 1. Update (tool, agent): each 5.5 interface against the usage of 6.1; each crossing flow and each shared store.<br>2. Message types (agent): owner, version, fields, errors and examples, written from the readers' side; the schema in CUE (DEC-8a).<br>3. Ports (agent): each element names the types it sends and reads, locally; a wiring file binds each port to a hub subject with one writer.<br>4. Derive (tool): pool all contracts; per element, every test it must meet goes to its package.<br>5. Check (tool): both sides agree; no contract runs between two elements past the hub; each outside thing has one I/O module. |
+| Outputs | - One contract per message type, with its examples<br>- The ports per element and the wiring file<br>- The contract tests per element<br>- The tool report |
+| Customers | - 6.4 Work packages: a contract can change a package's shape<br>- 6.5: each package's contract tests<br>- 6.7: the hand-offs between streams<br>- Gate 6 |
+| Enablers | - Consumer-driven contracts (Pact)<br>- Interface control documents (NASA SE Handbook)<br>- Small interfaces, deep elements (Ousterhout); each element hides one decision (Parnas) |
+| Why the step pays | Interfaces cross the packages, so no single package can decide them. Decided before the cut, they can still reshape a package; decided once, each element is built and tested alone. The contracts replace stand-ins. |
+| Skip | When a change adds no crossing flow, no store and no message type. A change to a contract starts here. |
+
+| 6.4 Work packages | Step model: suppliers, inputs, process, outputs, customers, enablers |
+|---|---|
+| Suppliers | - 5.5: the elements<br>- 6.3: the contracts<br>- `prelim/`: the preliminary packages, their design inputs and the reuse index |
+| Inputs | - The elements and their contracts<br>- What each requirement needs (the trace) |
+| Process | 1. Cut (agent): the work into packages, each one element's part: the files it owns, what it serves, the contracts it offers and uses, an estimate, its reviewer.<br>2. Enablers: the modules most other packages use, the tools the iteration needs, and a spike for each assumption a design rests on, each as a package.<br>3. Draft locally; publish the packages when the cut is done. |
+| Outputs | - The packages, each with its card<br>- The enabler packages and spikes |
+| Customers | - 6.5 Package verification<br>- 6.7 Work plan |
+| Enablers | - Work breakdown structure (NASA SE Handbook)<br>- `prelim/plan.yaml` |
+| Why the step pays | A package that one worker can build alone, on one side of its contracts, needs no waiting and no meeting. |
 | Skip | Never. |
 
-| 6.6 Enabler phase | Step model: suppliers, inputs, process, outputs, customers, enablers |
+| 6.5 Package verification | Step model: suppliers, inputs, process, outputs, customers, enablers |
 |---|---|
-| Suppliers | - 6.5: the plan<br>- `prelim/design-input/`: the spikes<br>- RAID register: the assumptions about harnesses and bought parts |
-| Inputs | - The packages that speed up most other packages<br>- The tools that make the iteration run smoother<br>- Each assumption that a design rests on |
-| Process | 1. Pick (agent, tool): the modules that most other packages use, and the tools the iteration needs.<br>2. Spikes: each assumption about a harness or a bought part is tested first; held or failed.<br>3. A failed spike is a change request; the plan changes before the build depends on it. |
-| Outputs | - The enabler packages, built<br>- Each spike held or failed, with its evidence<br>- Change requests for failed spikes |
-| Customers | - 6.7<br>- Chapter 7: a package is ready when the spikes it rests on are done<br>- RAID register |
-| Enablers | - Walking skeleton (SyA 01)<br>- Wave 0 of iteration 1 |
-| Why the step pays | What a design assumes is tested before anything is built on it. A tool that every package uses pays back many times. |
-| Skip | When no package rests on an untested assumption and no enabler is missing. |
+| Suppliers | - 6.4: the packages and what each serves<br>- 6.3: the contracts each package offers<br>- Chapter 3: the verification sentences<br>- The trace |
+| Inputs | - Each verification sentence and the packages that serve it |
+| Process | 1. Split (tool): a sentence served by one package goes to that package; one served by several goes on to 6.6.<br>2. Contracts (tool): each package gets the contract tests of the contracts it offers.<br>3. Check (agent): each proposal against the sentence's words; a sentence a story acceptance test already checks is not tested again. |
+| Outputs | - Per package: the sentences and contract tests it must pass; its tests are written in its design input (chapter 7)<br>- The sentences that span packages |
+| Customers | - 6.6 Integration tests<br>- Chapter 7: each package's design input |
+| Enablers | - Test at the lowest level that can check it (test pyramid; NASA verification)<br>- Tools: the trace (`ch5/i2/fit/trace56.py`) |
+| Why the step pays | Each check is made once, where it is cheapest and closest to the code. The rest is known exactly before any integration test is written. |
+| Skip | Never. |
 
-| 6.7 Green points | Step model: suppliers, inputs, process, outputs, customers, enablers |
+| 6.6 Integration tests | Step model: suppliers, inputs, process, outputs, customers, enablers |
 |---|---|
-| Suppliers | - 6.2: the integration tests<br>- 6.5: the plan |
-| Inputs | - Each integration test and the packages it needs |
-| Process | 1. Mark (tool): each integration test at the last package it needs.<br>2. That package's acceptance runs the test and sees it green.<br>3. Between green points, every merge runs the contract suites of the interfaces it touches. |
-| Outputs | - The green points in the plan: the only milestones |
-| Customers | - Chapter 7: each package's acceptance<br>- The cockpit: the progress map (the stories' tests turning green) |
-| Enablers | - Last Planner System: the master schedule holds milestones only<br>- Burn-up of acceptance tests |
-| Why the step pays | Progress counts what works, not packages done. |
+| Suppliers | - 6.5: the sentences that span packages<br>- 6.1: the usage and the example format |
+| Inputs | - Each verification sentence that no single package and no story acceptance test covers<br>- The example format and its runner |
+| Process | 1. Write (agent): one integration test per such sentence, in the example format.<br>2. Judge only where no mechanical test can check: a fixture, a rubric, a pass rule, and why no mechanical test can substitute.<br>3. Read (a reader who did not write the tests): each test against its words; a gap is a change request. |
+| Outputs | - The integration tests, each naming the words it serves and the packages it needs<br>- The change requests from the read |
+| Customers | - 6.7 Work plan: the green points<br>- 6.8 Red for the right reason<br>- Chapter 8 Verification and validation |
+| Enablers | - NASA verification matrix; ISO/IEC/IEEE 29119-3<br>- Integration strategies (Pezzè and Young) |
+| Why the step pays | A test that no package owns is written by no one. Only the rest is written here, so nothing is tested twice. |
+| Skip | When every sentence sits with a package or a story acceptance test. |
+
+| 6.7 Work plan | Step model: suppliers, inputs, process, outputs, customers, enablers |
+|---|---|
+| Suppliers | - 6.4: the packages<br>- 6.3: the contracts<br>- 6.6: the integration tests<br>- The person: the deadline (`plan.deadline`) |
+| Inputs | - The packages with their estimates and dependencies<br>- The integration tests and the packages each needs<br>- The number of workers |
+| Process | 1. Streams (agent): group the packages; the hand-offs between streams are the contracts of 6.3.<br>2. Schedule (tool): the packages on N workers: enabler packages and spikes first, then risky packages, then the longest remaining chain.<br>3. Green points (tool): each integration test at the last package it needs; that package's acceptance runs it.<br>4. Bless (the person, in the cockpit). |
+| Outputs | - The packages in streams, scheduled<br>- The green points: the only milestones<br>- The estimate against the deadline; the baseline of the progress map |
+| Customers | - Chapter 7: the queue follows the plan<br>- The cockpit |
+| Enablers | - Last Planner System (Ballard and Howell)<br>- Tools: `prelim/plan.py` |
+| Why the step pays | Each side of a hand-off promises to meet its contract, and the other side tests against that promise. So the streams run in parallel without waiting, and progress counts what works. |
 | Skip | Never. |
 
 | 6.8 Red for the right reason | Step model: suppliers, inputs, process, outputs, customers, enablers |
 |---|---|
-| Suppliers | - 6.1, 6.2, 6.3: the acceptance, integration and contract tests |
+| Suppliers | - 6.1: the acceptance tests<br>- 6.3: the contract tests<br>- 6.6: the integration tests |
 | Inputs | - Every test written in this chapter |
 | Process | 1. Run (tool): every test.<br>2. Each fails for the right reason: an element that is not built does not answer on the hub, so a test across it fails with "no responder".<br>3. Each want can fail: a test that passes before the build tests nothing. |
 | Outputs | - Every test red, each with its reason<br>- The tests that failed for a wrong reason, fixed |
@@ -875,7 +875,7 @@ The heat map shows every entry of the table by its probability and impact.
 
 | 7.1 Design input | Step model: suppliers, inputs, process, outputs, customers, enablers |
 |---|---|
-| Suppliers | - 6.5: the plan and the package's card<br>- 6.3: the contracts it uses and offers<br>- 6.2 and 6.7: the tests it must turn green<br>- Earlier packages: the findings handed forward |
+| Suppliers | - 6.7: the plan and the package's card<br>- 6.3: the contracts it uses and offers<br>- 6.5: the sentences and contract tests it must pass<br>- Earlier packages: the findings handed forward |
 | Inputs | - The package's card<br>- The findings handed to it |
 | Process | 1. Write (design front, agent): the package's design input, as late as possible: the change, its tests (red), its plan. Open points and decisions are marked, each with a proposal.<br>2. Check (tool): every mechanical check runs before anyone reviews.<br>3. Bless on the work item page: the person for what touches the product, an agent for enablers, spikes and tools. A bless freezes the input with its fingerprint. |
 | Outputs | - A blessed design input on the work item page<br>- Its tests, red |

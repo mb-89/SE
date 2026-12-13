@@ -31,10 +31,12 @@ that exists on GitHub: `concept-research`.
 
 ## Next: chapter 6
 
-Chapter 6 is "Interfaces, integration tests and plan"; its shape is `changes/CR-19.md`, not yet applied to the board.
-Steps: 6.1 usage in the stories, 6.2 integration tests, 6.3 contracts between elements, 6.4 consistency check,
-6.5 work plan (Last Planner System, streams), 6.6 enabler phase (spikes), 6.7 green points, 6.8 red for the right
-reason, 6.9 gate preparation. Implementation becomes chapter 7.
+Chapter 6 is "Interfaces, integration tests and plan"; its shape is `changes/CR-19.md`, and the board shows it.
+Steps: 6.1 usage in the stories, 6.2 consistency check, 6.3 contracts between elements (the 5.5 interfaces, brought
+up to date, before the cut), 6.4 work packages, 6.5 package verification, 6.6 integration tests (only what no package
+and no story acceptance test covers), 6.7 work plan (streams, schedule, green points), 6.8 red for the right reason,
+6.9 gate preparation. Implementation is chapter 7; its first packages are the enabler packages and spikes, with the
+same design input and output reviews as every package.
 
 Where it stands:
 - 6.1 is walked: every story in `stories/` has its usage, row by row, agreed with the person. Its design changes,
@@ -53,7 +55,7 @@ Where it stands:
   override of DEC-7f stays for a single refusal (DEC-U6).
 - Carried to 6.4: rename the element Explain to Help (6.3, ID kept); `se checkpoint` in RG1 and VC2 is
   not in any story; `prelim/acceptance.md` is replaced by 6.2; F61.f and F37.e (delta review at each gate) are parked.
-- Next: 6.2, 6.3, then the 6.4 consistency check by a fresh reader, before anything is planned.
+- Next: 6.2, the consistency check: tools first, then a fresh reader.
 
 Inputs from chapter 5: `ch5/i2/` (5.1 `5.1-pugh.md`; 5.4 `records.md`; 5.5 `elements/blackboxes.md`,
 `elements/interfaces.md`; 5.6 `fit/`, mostly `fit/budgets.md` and `fit/walk-round2.md`). The trace is mechanical:
