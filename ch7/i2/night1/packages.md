@@ -32,7 +32,7 @@ merged, and pushes its own branch. The integrator checks each result and merges 
 | IT1.3 and IT1.4 | feature, agent review (two cards, one session) | session_01HPuFoHE6f6timQAfWdkJQ3 | green; 9 contract tests; the writer's proof is the hub's stamp; backlinks in 2 to 4 µs at 50,000 items; two owner tables exist (iteration 1's and the contract's); about 10 minutes | 0 | IT1.4 yes; IT1.3 three choices need the person (merge or replace, template check, owner tables) |
 | DI1.1 and DI1.2 | tool, agent review (two cards, one session) | session_01HPuFoHEZCKorF6bdWvGYK7 | green; the 31 preliminary design inputs pass; every package file of tonight fails the design input shape (the reduced form of the brief); about 8 minutes | 0 | yes; the shape question goes to the person |
 | HUB1.3 | enabler, agent review | session_01HPuFoK8bp9Fm9SJfF4XZzQ | merged (8 min); SE_HUB_OFF=1, static router, whole module green hub-off; finding: one app.Serve hosts all responders | 0 | yes; switch and responder host left open |
-| SH1.1 and PC1 | tool and feature, agent review (two cards, one session) | session_01HPuFoFULrhwqEpyw5HmTVD | running | | |
+| SH1.1 and PC1 | tool and feature, agent review (two cards, one session) | session_01HPuFoFULrhwqEpyw5HmTVD | merged (12 min); 8 shell rules, 26 research cases refused; private scrub from the old public list plus ~/.se/private.local | 0 | SH1.1 yes; PC1 mostly: list place and case matching are policy for the person |
 
 ## Up to 15 more
 
