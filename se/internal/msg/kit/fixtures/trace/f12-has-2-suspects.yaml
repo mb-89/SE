@@ -1,0 +1,9 @@
+# trace/current, example "F12 has 2 suspects".
+type: trace
+v: 1
+links:
+  F12: [D4, T7]
+orphans: []
+suspects:
+  F12: [D4, T7]
+clipped: []

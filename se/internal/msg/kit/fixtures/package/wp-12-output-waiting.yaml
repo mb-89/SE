@@ -1,0 +1,7 @@
+# work/packages, example "WP-12 output waiting".
+type: package
+v: 1
+id: WP-12
+state: output waiting
+issue: "#12"
+since: 2h

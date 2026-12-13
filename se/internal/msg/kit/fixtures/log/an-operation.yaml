@@ -1,0 +1,8 @@
+# log/append, example "an operation": the ask.
+type: log
+v: 1
+session: s-41
+kind: operation
+text: cfg set finding.no-example warn
+step: "6.3"
+tokens: 1200

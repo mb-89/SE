@@ -1,0 +1,15 @@
+# work/state, example "se status".
+type: state
+v: 1
+kind: status
+values:
+  project: brake-test-rig
+  iteration: 2
+  step: "6.3"
+  Q: 0
+  N: 2
+  S: 0
+  I: 1
+  W: 1
+  E: 0
+  C: 0

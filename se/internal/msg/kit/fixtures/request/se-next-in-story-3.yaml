@@ -1,0 +1,8 @@
+# next/get, example "/se:next in story 3": the ask.
+type: request
+v: 1
+kind: next/get
+args: {}
+actor: person
+proof: typed command
+session: s-41
