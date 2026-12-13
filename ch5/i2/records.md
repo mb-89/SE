@@ -979,3 +979,16 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
   design, which the loop writes. On the draft cut, of 250 sentences, 172 go to one package, 39 to the last package
   of a chain and 39 to 6.6, fewer after the story tests.
 - **Applies to:** board steps 6.5, 6.6 and 6.7 (6.7 now names the projection, not estimates, DEC-U26).
+
+### DEC-U34 Contracts between code get no human review
+
+- **Change:** The element contracts are CUE assume-guarantee contracts (research in
+  `ch6/i2/contract-language-research.md`). The agent that writes an assumption writes it in that syntax; no prose
+  carries a rule. Every contract test is generated from the contracts. Nobody reviews a contract between code.
+  Three mechanical checks replace the review: CUE checks the form and every example; both sides test against the
+  same contract, so a disagreement fails a test; and person-facing behaviour comes only from blessed sources. The
+  requests a person reaches take their examples from the story lines. A rule that no requirement or story gives is
+  a missing requirement, and it goes to the person as an align note (F57.i).
+- **Why:** The person judges what a person touches: commands, pages, reserved acts, requirements. Those are already
+  blessed in chapters 3 and 6.1. Everything between code is checkable, so a review there adds nothing.
+- **Applies to:** `ch6/i2/contracts/`, `ch6/i2/contracts63.py`, 6.5 step 2, 6.6.
