@@ -269,6 +269,7 @@
    ]
   },
   "status": "ready",
+  "todo": "RG1.2: iteration 2 moved se retro to /se:retro and the agent's tool se_retro (learn.yaml); the shell has no retro. The package that builds retro/run (LN) ports this case.",
   "note": "The transcript repeats one sequence of 3 calls 3 times (C31.u1 fixture). The proposal names its sequence and its count (C31.u1, CR-13 #505; lookback-1 #18).",
   "wave": 2
  },
@@ -405,6 +406,7 @@
    }
   },
   "status": "ready",
+  "todo": "RG1.2: iteration 2 moved se retro to /se:retro and the agent's tool se_retro (learn.yaml); the shell has no retro. The package that builds retro/run (LN) ports this case.",
   "wave": 2
  },
  {
@@ -469,6 +471,7 @@
    ]
   },
   "status": "ready",
+  "todo": "RG1.2: the component/1 registry (registry/*.toml of a project) went with the old TOML registry. A project's own tool needs a manifest of manifest/1; the package that installs components (IN) ports this case.",
   "note": "The tool is a project component (E4.b5) that states the command it replaces (C28.u6, CR-13 #17); step.vet-build.manual is at its default, warn.",
   "wave": 2
  },
@@ -537,6 +540,7 @@
    ]
   },
   "status": "ready",
+  "todo": "RG1.2: the component/1 registry (registry/*.toml of a project) went with the old TOML registry. A project's own tool needs a manifest of manifest/1; the package that installs components (IN) ports this case.",
   "note": "The refuse setting of the tool's manual step (C28.u6; lookback-3 #10).",
   "wave": 2
  },
@@ -617,6 +621,7 @@
    ]
   },
   "status": "ready",
+  "todo": "RG1.2: iteration 2 moved se retro to /se:retro and the agent's tool se_retro (learn.yaml); the shell has no retro. The package that builds retro/run (LN) ports this case.",
   "note": "One retro per push to dev; the third push makes the third retro (F25).",
   "wave": 2
  },
@@ -695,6 +700,7 @@
    ]
   },
   "status": "ready",
+  "todo": "RG1.2: iteration 2 moved se retro to /se:retro and the agent's tool se_retro (learn.yaml); the shell has no retro. The package that builds retro/run (LN) ports this case.",
   "note": "One retro per push to dev; two pushes make the second retro (lookback-1 #11).",
   "wave": 2
  }

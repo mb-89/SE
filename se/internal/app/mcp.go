@@ -149,7 +149,7 @@ func serve(x sio.IO, m rpc) (any, *rpcError) {
 		return map[string]any{}, nil
 	case "tools/list":
 		var list []map[string]any
-		for _, c := range mcpTools(x) {
+		for _, c := range mcpTools() {
 			n := c.Name
 			list = append(list, map[string]any{
 				"name":        n,
@@ -176,7 +176,7 @@ func serve(x sio.IO, m rpc) (any, *rpcError) {
 			return nil, &rpcError{-32602, "invalid params: arguments must be an object"}
 		}
 		var names []string
-		for _, c := range mcpTools(x) {
+		for _, c := range mcpTools() {
 			names = append(names, c.Name)
 		}
 		if !slices.Contains(names, *p.Name) {
@@ -191,7 +191,7 @@ func serve(x sio.IO, m rpc) (any, *rpcError) {
 		var stdout, stderr bytes.Buffer
 		agent := x
 		agent.Harness = agentHarness{x.Harness}
-		code := Run(append([]string{*p.Name}, in.Args...), nil, &stdout, &stderr, agent)
+		code := old(agent, append([]string{*p.Name}, in.Args...), nil, &stdout, &stderr, cli.Line{})
 		return toolResult(strings.TrimRight(stdout.String()+stderr.String(), "\n"), code != 0), nil
 	}
 	return nil, &rpcError{-32601, "method not found: " + m.Method}
@@ -214,9 +214,8 @@ func (h agentHarness) Caller(env map[string]string) sio.Caller {
 	return c
 }
 
-// mcpTools are the tools `se mcp` serves: the tools of the registry that are built, but mcp itself.
-func mcpTools(x sio.IO) []component {
-	all, _ := registry(x)
-	run := commands()
-	return slices.DeleteFunc(all, func(c component) bool { return c.Name == "mcp" || run[c.Name] == nil })
+// mcpTools are the tools `se mcp` serves: the old commands that are built, but mcp itself (RG1.2 L9). RG1.3
+// serves the registered tools.
+func mcpTools() []oldTool {
+	return slices.DeleteFunc(oldTools(), func(c oldTool) bool { return c.Name == "mcp" || !c.Built })
 }

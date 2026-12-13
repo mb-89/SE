@@ -21,15 +21,15 @@ import (
 	sio "se/internal/io"
 	"se/internal/land"
 	"se/internal/learn"
+	"se/internal/registry"
 	"se/internal/state"
 	"se/internal/testsel"
 )
 
 type command func(x sio.IO, args []string, t cli.Term) cli.Answer
 
-// commands give the element's function that answers each tool of the installed registry (C28; nil: not built
-// yet). The registry (registry.go) says which tools there are and what each is for: the CLI, `se --list` and the
-// `se mcp` tools come from it.
+// commands give the element's function that answers each old command of iteration 1 (old.go; nil: not built).
+// The command line of the manifests (RG1.2) comes first; se mcp serves these until RG1.3.
 func commands() map[string]command {
 	return map[string]command{
 		"bench": func(x sio.IO, args []string, _ cli.Term) cli.Answer {
@@ -156,7 +156,7 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int
 		return cli.Refuse("--chat after the command", "se --chat "+args[i+1]+" "+strings.Join(rest, " ")).Write(cmd, stdout, stderr)
 	}
 	if len(args) == 0 {
-		return cli.Refuse("no command", "se --list").Write(cmd, stdout, stderr)
+		return cli.Refuse("no command", "se -h lists the commands").Write(cmd, stdout, stderr)
 	}
 	if args[0] == "hook" {
 		a, kind, y := hook(x, cmd, stdin)
@@ -165,27 +165,53 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int
 		}
 		return report(y, failed(a, "se "+strings.Join(args[:min(2, len(args))], " "))).Hook(y.Harness, kind, cmd, stdout, stderr)
 	}
-	if help(args[0], false) { // help: the list, or with a command its usage
-		args = append(args[1:min(2, len(args))], "--help")
-		if len(args) == 1 {
-			args = []string{"--list"}
-		}
+	line, err := commandLine(x)
+	if err != nil {
+		return cli.Fail(err.Error(), "repair the manifest the cause names (se/internal/registry/manifests)").Write(cmd, stdout, stderr)
 	}
-	all, corrected := tools(x), ""
+	if code, ok := line.Run(args, stdout, stderr); ok { // a command of the manifests (RG1.2)
+		return code
+	}
+	return old(x, args, stdin, stdout, stderr, line)
+}
+
+// commandLine gives the command line generated from the manifests built into se (RG1.2). No element answers a
+// request in this build yet, so every command with a request prints its help and "not built yet".
+func commandLine(x sio.IO) (cli.Line, error) {
+	reg, err := registry.Default()
+	if err != nil {
+		return cli.Line{}, err
+	}
+	return cli.Line{Tools: reg, Hub: x.Hub}, nil
+}
+
+// old runs an old command of iteration 1 (old.go), or a step target of the process model (C42). line is the
+// command line of the manifests: an unknown name is corrected to, or suggested from, its commands.
+func old(x sio.IO, args []string, stdin io.Reader, stdout, stderr io.Writer, line cli.Line) int {
+	x = withCalls(x)
+	cmd := strings.Join(args, " ")
+	all, corrected := tools(), ""
 	run := commands()[args[0]]
-	if args[0] == "--list" {
-		run = func(x sio.IO, _ []string, _ cli.Term) cli.Answer { return list(x) }
-	} else if !slices.Contains(all, args[0]) {
+	if !slices.Contains(all, args[0]) {
 		model, _ := state.Model(x.Files) // a model it cannot read has no steps to name
 		names := slices.Clone(all)
 		for _, s := range model {
 			names = append(names, s.ID)
 		}
 		if !slices.Contains(names, args[0]) {
+			var shell []string
+			if line.Tools != nil {
+				shell = line.Names()
+			}
+			if fixed, ok := caseFix(args[0], shell); ok { // a command of the manifests in another letter case
+				fmt.Fprintln(stderr, "se: corrected: "+args[0]+" -> "+fixed)
+				code, _ := line.Run(append([]string{fixed}, args[1:]...), stdout, stderr)
+				return code
+			}
 			fixed, ok := caseFix(args[0], names)
 			if !ok {
-				near := cli.Closest(args[0], names)
-				return cli.Refuse("unknown command "+args[0], "use "+strings.Join(near, " or ")).Write(cmd, stdout, stderr)
+				near := cli.Closest(args[0], append(shell, names...))
+				return cli.Refuse("unknown command "+args[0], "use "+strings.Join(near, " or ")+"; se -h lists the commands").Write(cmd, stdout, stderr)
 			}
 			corrected = "se: corrected: " + args[0] + " -> " + fixed // C43, F33: letter case is a certain reading
 			args = append([]string{fixed}, args[1:]...)
@@ -197,10 +223,10 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int
 			run = func(x sio.IO, args []string, _ cli.Term) cli.Answer { return target(x, s, model, args) }
 		}
 	}
-	if args[0] != "--list" && slices.ContainsFunc(args[1:], func(a string) bool { return help(a, true) }) {
+	if slices.ContainsFunc(args[1:], func(a string) bool { return help(a, true) }) {
 		run = func(x sio.IO, _ []string, _ cli.Term) cli.Answer { return usage(x, args[0]) }
 	}
-	if run == nil { // a tool not built yet, or a project component with no code in se
+	if run == nil { // an old command that was never built
 		return cli.Stub().Write(cmd, stdout, stderr)
 	}
 	if len(args) > 1 && args[0] == "push" && args[1] == "release" { // its findings too are kept at the project's levels (Q9)
@@ -259,96 +285,36 @@ func report(x sio.IO, a cli.Answer) cli.Answer {
 	return a
 }
 
-// tools are the names of the tools of the registry, sorted.
-func tools(x sio.IO) []string {
-	all, _ := registry(x)
-	names := make([]string, len(all))
-	for i, c := range all {
-		names[i] = c.Name
+// tools are the names of the old commands, sorted.
+func tools() []string {
+	var names []string
+	for _, c := range oldTools() {
+		names = append(names, c.Name)
 	}
 	return names
 }
 
-// help says whether the word asks for help: "--help" or "-h", and "help" as the command. Alone it gives the list;
-// after a command, its usage.
+// help says whether the word asks for help: "--help" or "-h", and "help" as the command.
 func help(word string, option bool) bool {
 	return word == "--help" || word == "-h" || !option && word == "help"
 }
 
-// notBuilt says whether the installed tool c answers "not implemented" (C43 use 6).
-func notBuilt(c component) bool {
-	return !c.Project && commands()[c.Name] == nil
-}
-
-// purpose is what the tool is for: its help up to the usage ("check files: se check ..." gives "check files").
-func purpose(c component) string {
-	p, _, _ := strings.Cut(c.Help, ": se ")
-	return p
-}
-
-// list is `se --list` (C28): how to call se, then the steps, generated from the process model (C42; E4 keeps no
-// copy of the step graph), and the tools of the component registry, one line each, as a table; a project component
-// and a tool not built yet are marked. A project manifest SE cannot read is a warning. `se help`, `se --help` and
-// `se -h` answer it too.
-func list(x sio.IO) cli.Answer {
-	model, err := state.Model(x.Files)
-	if cause, remedy, ok := api.AsRefusal(err); ok {
-		return cli.Refuse(cause, remedy)
-	} else if err != nil {
-		return cli.Fail(err.Error(), "check process/model.toml")
-	}
-	all, skipped := registry(x)
-	width := 0
-	for _, s := range model {
-		width = max(width, len(s.ID))
-	}
-	for _, c := range all {
-		width = max(width, len(c.Name))
-	}
-	row := func(name, text string) string {
-		return strings.TrimRight(fmt.Sprintf("  %-*s  %s", width, name, text), " ")
-	}
-	lines := []string{"usage: se <step>, or se <tool> [arguments]; se <tool> --help gives the tool's usage", "steps:"}
-	for _, s := range model {
-		text := s.Title()
-		if len(s.Owns) > 0 {
-			text = strings.TrimLeft(text+": writes "+strings.Join(s.Owns, ", "), ": ")
-		}
-		lines = append(lines, row(s.ID, text))
-	}
-	lines = append(lines, "tools:")
-	for _, c := range all {
-		text := purpose(c)
-		if c.Project {
-			text += " (project)"
-		} else if notBuilt(c) {
-			text += " (not built yet)"
-		}
-		lines = append(lines, row(c.Name, text))
-	}
-	a := cli.Result(strings.Join(lines, "\n"))
-	for _, s := range skipped {
-		a = a.Warn("component left out: "+s, "make it "+componentFormat+", or move it away")
-	}
-	return a
-}
-
-// usage is `se <name> --help`: the usage line of the tool or step name, then what it is for.
+// usage is `se <name> --help` of an old command or a step: the usage line of name, then what it is for.
 func usage(x sio.IO, name string) cli.Answer {
-	all, _ := registry(x)
-	if i := slices.IndexFunc(all, func(c component) bool { return c.Name == name }); i >= 0 {
+	all := oldTools()
+	if i := slices.IndexFunc(all, func(c oldTool) bool { return c.Name == name }); i >= 0 {
 		c := all[i]
 		use := "se " + name
 		if _, u, ok := strings.Cut(c.Help, ": se "); ok {
 			use = "se " + u
 		}
-		what := purpose(c)
-		if notBuilt(c) {
+		what := c.purpose()
+		if !c.Built {
 			what += " (not built yet)"
 		}
 		return cli.Result("usage: " + use + "\n" + what)
 	}
-	model, _ := state.Model(x.Files) // Run found name in the model
+	model, _ := state.Model(x.Files) // old found name in the model
 	i := slices.IndexFunc(model, func(s state.Step) bool { return s.ID == name })
 	s := model[i]
 	return cli.Result("usage: se " + name + "\nstep " + s.Label() + ": write " + strings.Join(s.Owns, ", ") + ", then se checkpoint --step " + name)

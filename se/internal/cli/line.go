@@ -1,0 +1,466 @@
+package cli
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"slices"
+	"strconv"
+	"strings"
+
+	sio "se/internal/io"
+	"se/internal/msg"
+	"se/internal/registry"
+)
+
+// Line is the command line generated from the registry (RG1.2). Each tool that declares the place shell is the
+// command `se <name>`, with -h. A command sends its request on the hub as the instance shell and prints the answer.
+// The command line runs the tools without a request itself: status and the side tools (contracts.json
+// not_commands).
+type Line struct {
+	// Tools is the registry the commands come from.
+	Tools *registry.Registry
+	// Answered says whether an element of this build answers the request. nil: none does, so every command with a
+	// request prints its help and "not built yet".
+	Answered func(request string) bool
+	// Hub is the machine's hub. nil: this run has none.
+	Hub sio.Hub
+}
+
+// instance is the shell's instance in wiring.yaml.
+const instance = "shell"
+
+// Flags of the line itself, not of a manifest.
+func helpWord(w string) bool { return w == "-h" || w == "--help" }
+
+// Run runs one command line: the words after se. It gives the exit code, and false when the first word names no
+// shell command and no group of them, so that the caller may try another table. -h or --help alone gives the list.
+func (l Line) Run(args []string, stdout, stderr io.Writer) (int, bool) {
+	if len(args) == 0 || (len(args) == 1 && helpWord(args[0])) {
+		fmt.Fprint(stdout, l.Usage())
+		return 0, true
+	}
+	name, ok := l.Find(args)
+	if !ok {
+		group := l.group(args)
+		if len(group) == 0 {
+			return 0, false
+		}
+		prefix := strings.Join(args[:l.groupDepth(args)], " ")
+		if slices.ContainsFunc(args, helpWord) {
+			fmt.Fprint(stdout, table("usage: se "+prefix+" <command>; se "+prefix+" <command> -h gives its usage", group))
+			return 0, true
+		}
+		var names []string
+		for _, t := range group {
+			names = append(names, "se "+t.Name)
+		}
+		return refuse(stderr, &msg.Refusal{Cause: "se " + prefix + " needs a command",
+			Expectation: "one of " + strings.Join(names, ", "), Remedy: "se " + prefix + " -h lists them"}), true
+	}
+	t, _ := l.Tools.Get(name)
+	rest := args[len(strings.Fields(name)):]
+	if !t.In(registry.PlaceShell) {
+		return refuse(stderr, elsewhere(t)), true
+	}
+	if slices.ContainsFunc(rest, helpWord) {
+		fmt.Fprint(stdout, Help(t))
+		return 0, true
+	}
+	in, err := Parse(t, rest)
+	if err != nil {
+		return refuse(stderr, err), true
+	}
+	switch {
+	case t.Name == "status":
+		return l.status(stdout, stderr), true
+	case t.Request == "" || l.Answered == nil || !l.Answered(t.Request):
+		fmt.Fprint(stdout, Help(t))
+		return notBuilt(stderr, t), true
+	}
+	if l.Hub == nil {
+		return refuse(stderr, noHub(t.Name)), true
+	}
+	p, err := l.Hub.Port(instance)
+	if err != nil {
+		return refuse(stderr, err), true
+	}
+	ms, err := p.Call(t.Request, &msg.Request{Kind: t.Request, Args: in, Actor: "person", Proof: "typed command"})
+	if err != nil {
+		return refuse(stderr, err), true
+	}
+	for _, m := range ms {
+		if s := show(m); s != "" {
+			fmt.Fprintln(stdout, s)
+		}
+	}
+	return 0, true
+}
+
+// Find gives the registered tool that the words start with: the longest run of words that names one, in any place.
+func (l Line) Find(words []string) (string, bool) {
+	for n := len(words); n > 0; n-- {
+		name := strings.Join(words[:n], " ")
+		if _, ok := l.Tools.Get(name); ok {
+			return name, true
+		}
+	}
+	return "", false
+}
+
+// Names gives the first words of the shell commands, sorted: the words the line takes.
+func (l Line) Names() []string {
+	var out []string
+	for _, t := range l.Tools.In(registry.PlaceShell) {
+		if w := strings.Fields(t.Name)[0]; !slices.Contains(out, w) {
+			out = append(out, w)
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
+// groupDepth gives how many of the first words start the names of shell commands.
+func (l Line) groupDepth(words []string) int {
+	n := 0
+	for n < len(words) && len(l.under(words[:n+1])) > 0 {
+		n++
+	}
+	return n
+}
+
+// group gives the shell commands whose names start with the leading words of words, as many as match.
+func (l Line) group(words []string) []registry.Tool {
+	n := l.groupDepth(words)
+	if n == 0 {
+		return nil
+	}
+	return l.under(words[:n])
+}
+
+func (l Line) under(prefix []string) []registry.Tool {
+	p := strings.Join(prefix, " ") + " "
+	return slices.DeleteFunc(l.Tools.In(registry.PlaceShell), func(t registry.Tool) bool { return !strings.HasPrefix(t.Name+" ", p) || t.Name == strings.TrimSpace(p) })
+}
+
+// Usage is se -h: how to call se, and each shell command with its purpose.
+func (l Line) Usage() string {
+	return table("usage: se <command> [inputs]; se <command> -h gives its usage\ncommands:", l.Tools.In(registry.PlaceShell))
+}
+
+// table gives a head line and one row per tool, its name and its purpose, in two columns.
+func table(head string, ts []registry.Tool) string {
+	width := 0
+	for _, t := range ts {
+		width = max(width, len(t.Name))
+	}
+	var b strings.Builder
+	b.WriteString(head + "\n")
+	for _, t := range ts {
+		fmt.Fprintf(&b, "  %-*s  %s\n", width, t.Name, t.Purpose)
+	}
+	return b.String()
+}
+
+// Help is se <name> -h: the usage line, the purpose, the help, what the command does in the shell, and its inputs.
+func Help(t registry.Tool) string {
+	var b strings.Builder
+	b.WriteString("usage: se " + t.Name)
+	for _, in := range t.Inputs {
+		b.WriteString(" " + usageOf(in))
+	}
+	b.WriteString("\n" + t.Purpose + "\n")
+	if t.Help != "" {
+		b.WriteString(t.Help + "\n")
+	}
+	if s := t.Places[registry.PlaceShell]; s != "" {
+		b.WriteString("in the shell: " + s + "\n")
+	}
+	width := 0
+	for _, in := range t.Inputs {
+		width = max(width, len(label(in)))
+	}
+	if len(t.Inputs) > 0 {
+		b.WriteString("inputs:\n")
+	}
+	for _, in := range t.Inputs {
+		text := in.Help
+		if len(in.Values) > 0 {
+			text += " (" + strings.Join(in.Values, ", ")
+			if in.Default != nil {
+				text += fmt.Sprintf("; default %v", in.Default)
+			}
+			text += ")"
+		}
+		fmt.Fprintf(&b, "  %-*s  %s\n", width, label(in), text)
+	}
+	b.WriteString("  " + fmt.Sprintf("%-*s", width, "-h, --help") + "  this help\n")
+	return b.String()
+}
+
+// label gives an input as its help lists it.
+func label(in registry.Input) string {
+	if in.Positional {
+		return "<" + in.Name + ">"
+	}
+	if in.Type == "bool" {
+		return "--" + in.Name
+	}
+	return "--" + in.Name + " <" + in.Type + ">"
+}
+
+// usageOf gives an input as the usage line shows it: optional ones in brackets; an input with values as its
+// choices.
+func usageOf(in registry.Input) string {
+	s := label(in)
+	if len(in.Values) > 0 && !in.Positional {
+		var flags []string
+		for _, v := range in.Values {
+			flags = append(flags, "--"+v)
+		}
+		s = strings.Join(flags, " | ")
+	}
+	if in.Required {
+		return s
+	}
+	return "[" + s + "]"
+}
+
+// Parse reads the words after a command's name into the args of its request (RG1 D2), by the tool's inputs: a flag
+// --<input> takes the next word, a bool flag none; --<value> sets the input that has the value among its values;
+// the positional inputs take the words in order, and the last text positional takes the rest, joined by spaces. A
+// - of an input's name is _ in the args; a declared default fills an input not given. Bad input is a refusal.
+func Parse(t registry.Tool, words []string) (map[string]any, error) {
+	args := map[string]any{}
+	var pos []registry.Input
+	for _, in := range t.Inputs {
+		if in.Positional {
+			pos = append(pos, in)
+		}
+	}
+	usage := "the inputs of se " + t.Name + ": " + strings.TrimPrefix(strings.SplitN(Help(t), "\n", 2)[0], "usage: ")
+	bad := func(cause string) error {
+		return &msg.Refusal{Cause: cause, Expectation: usage, Remedy: "se " + t.Name + " -h gives the inputs"}
+	}
+	var loose []string
+	for i := 0; i < len(words); i++ {
+		w := words[i]
+		if !strings.HasPrefix(w, "--") || len(w) == 2 {
+			loose = append(loose, w)
+			continue
+		}
+		flag := strings.TrimPrefix(w, "--")
+		at := slices.IndexFunc(t.Inputs, func(in registry.Input) bool { return in.Name == flag && !in.Positional })
+		if at < 0 {
+			at = slices.IndexFunc(t.Inputs, func(in registry.Input) bool { return slices.Contains(in.Values, flag) })
+			if at < 0 {
+				return nil, bad("se " + t.Name + " has no input " + w)
+			}
+			args[key(t.Inputs[at])] = flag
+			continue
+		}
+		in := t.Inputs[at]
+		if in.Type == "bool" {
+			args[key(in)] = true
+			continue
+		}
+		if i+1 >= len(words) {
+			return nil, bad(w + " needs a value")
+		}
+		i++
+		v, err := value(in, words[i])
+		if err != nil {
+			return nil, bad(w + " " + err.Error())
+		}
+		args[key(in)] = v
+	}
+	for i, in := range pos {
+		if len(loose) == 0 {
+			break
+		}
+		word := loose[0]
+		loose = loose[1:]
+		if i == len(pos)-1 && in.Type == "text" {
+			word = strings.Join(append([]string{word}, loose...), " ")
+			loose = nil
+		}
+		v, err := value(in, word)
+		if err != nil {
+			return nil, bad("<" + in.Name + "> " + err.Error())
+		}
+		args[key(in)] = v
+	}
+	if len(loose) > 0 {
+		return nil, bad("se " + t.Name + " does not take " + strings.Join(loose, " "))
+	}
+	for _, in := range t.Inputs {
+		_, given := args[key(in)]
+		switch {
+		case !given && in.Default != nil:
+			args[key(in)] = in.Default
+		case !given && in.Required:
+			return nil, bad("se " + t.Name + " needs <" + in.Name + ">")
+		}
+	}
+	return args, nil
+}
+
+// key gives the args key of an input: its name with _ for -.
+func key(in registry.Input) string { return strings.ReplaceAll(in.Name, "-", "_") }
+
+// value reads a word as the input's type and checks it against the input's values.
+func value(in registry.Input, word string) (any, error) {
+	if len(in.Values) > 0 && !slices.Contains(in.Values, word) {
+		return nil, fmt.Errorf("takes one of %s, not %q", strings.Join(in.Values, ", "), word)
+	}
+	switch in.Type {
+	case "int":
+		n, err := strconv.Atoi(word)
+		if err != nil {
+			return nil, fmt.Errorf("takes a whole number, not %q", word)
+		}
+		return n, nil
+	case "number":
+		n, err := strconv.ParseFloat(word, 64)
+		if err != nil {
+			return nil, fmt.Errorf("takes a number, not %q", word)
+		}
+		return n, nil
+	case "bool":
+		b, err := strconv.ParseBool(word)
+		if err != nil {
+			return nil, fmt.Errorf("takes true or false, not %q", word)
+		}
+		return b, nil
+	}
+	return word, nil
+}
+
+// elsewhere is the refusal of a tool that does not declare the shell: it names the places it declares.
+func elsewhere(t registry.Tool) *msg.Refusal {
+	var where []string
+	if t.In(registry.PlaceSession) {
+		where = append(where, "type /se:"+t.Name+" in a session")
+	}
+	if t.In(registry.PlaceTool) {
+		where = append(where, "the agent calls it as the tool "+t.AgentName())
+	}
+	return &msg.Refusal{Cause: t.Name + " is not a shell command",
+		Expectation: "a command runs only in the places its manifest declares",
+		Remedy:      strings.Join(where, "; or ")}
+}
+
+// notBuilt writes the refusal of a command whose element is not built yet, and gives exit 3 (C43 use 6).
+func notBuilt(stderr io.Writer, t registry.Tool) int {
+	r := &msg.Refusal{Cause: "not built yet: no element of this build answers " + t.Request,
+		Expectation: "the element " + t.Element + " answers " + t.Request,
+		Remedy:      "use the old way until the package that builds the element " + t.Element + " is in"}
+	if t.Request == "" {
+		r.Cause = "not built yet: se runs no side tool in this build"
+		r.Expectation = "se tool builds and runs the side tool (F62)"
+		r.Remedy = "run the tool by hand until the package that builds se tool (TL1.1) is in"
+	}
+	fmt.Fprintln(stderr, "se: not implemented: "+t.Name+": "+line(r))
+	return NotBuilt.exit()
+}
+
+func noHub(name string) *msg.Refusal {
+	return &msg.Refusal{Cause: "no hub in this run", Expectation: "se " + name + " reads the hub of the machine",
+		Remedy: "run se " + name + " from the se binary, which starts the hub"}
+}
+
+// refuse writes a refusal in the answer form (C43, Q5) and gives exit 2.
+func refuse(stderr io.Writer, err error) int {
+	var r *msg.Refusal
+	if !errors.As(err, &r) {
+		r = &msg.Refusal{Cause: err.Error(), Expectation: "the command runs", Remedy: "run it again; if it fails again, report it"}
+	}
+	fmt.Fprintln(stderr, "se: refused: "+line(r))
+	return Refusal.exit()
+}
+
+func line(r *msg.Refusal) string {
+	return first(r.Cause) + "; expected: " + first(r.Expectation) + "; remedy: " + first(r.Remedy)
+}
+
+// status is se status: the value work/state as one line (DEC-U17). A default that no writer provides shows ? and
+// says so.
+func (l Line) status(stdout, stderr io.Writer) int {
+	if l.Hub == nil {
+		return refuse(stderr, noHub("status"))
+	}
+	p, err := l.Hub.Port(instance)
+	if err != nil {
+		return refuse(stderr, err)
+	}
+	v, err := p.Read("work/state")
+	if err != nil {
+		return refuse(stderr, err)
+	}
+	var s *msg.State
+	for _, m := range v.Messages {
+		if st, ok := m.(*msg.State); ok {
+			s = st
+		}
+	}
+	if s == nil {
+		s = &msg.State{Values: map[string]any{}}
+	}
+	at := func(k string) string {
+		if x, ok := s.Values[k]; ok {
+			return fmt.Sprint(x)
+		}
+		return "?"
+	}
+	var counts []string
+	for _, k := range []string{"Q", "N", "S", "I", "W", "E", "C"} {
+		counts = append(counts, k+" "+at(k))
+	}
+	out := strings.Join(counts, " ")
+	var where []string
+	for _, k := range []string{"project", "iteration", "step"} {
+		if x, ok := s.Values[k]; ok {
+			where = append(where, strings.TrimSpace(map[string]string{"project": "", "iteration": "iteration ", "step": "step "}[k]+fmt.Sprint(x)))
+		}
+	}
+	if len(where) > 0 {
+		out = strings.Join(where, ", ") + ": " + out
+	}
+	fmt.Fprintln(stdout, out)
+	if !v.Provided {
+		fmt.Fprintln(stderr, "se: warning: no element writes work/state yet, so ? marks what is unknown; remedy: "+
+			"none needed; the counts come when the work queue is built")
+	}
+	return 0
+}
+
+// show gives an answer as the shell prints it.
+func show(m msg.Message) string {
+	switch a := m.(type) {
+	case *msg.Answer:
+		lines := []string{}
+		if a.Text != "" {
+			lines = append(lines, a.Text)
+		}
+		lines = append(lines, a.Lines...)
+		if a.Link != "" {
+			lines = append(lines, a.Link)
+		}
+		if len(a.Choices) > 0 {
+			lines = append(lines, "choices: "+strings.Join(a.Choices, ", "))
+		}
+		return strings.Join(lines, "\n")
+	case *msg.Settings:
+		s := fmt.Sprintf("%s = %v (%s", a.Key, a.Value, a.Origin)
+		if a.By != "" {
+			s += ", " + a.By
+		}
+		if a.Why != "" {
+			s += ": " + a.Why
+		}
+		return s + ")"
+	}
+	b, _ := json.Marshal(m)
+	return string(b)
+}

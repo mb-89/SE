@@ -1,63 +1,51 @@
 package app
 
 import (
-	"regexp"
 	"strings"
 	"testing"
 )
 
-// Findings 46, 47 and 59 of the prose review: se help, se --help and se -h answer the list with exit 0; --help after
-// a command gives its usage line; the list marks the tools not built yet and reads as a table.
+// Findings 46, 47 and 59 of the prose review, ported by RG1.2: se -h and se --help answer the list of the commands
+// of the manifests with exit 0, and no old command is in it; --help after an old command or a step gives its usage
+// line; se help is the help command of the manifests, not built yet; an unknown word is refused.
 func TestHelp(t *testing.T) {
 	x, _ := world(t, true)
-	_, list, _ := run(x, "", "--list")
-	if !strings.HasPrefix(list, "usage: se <step>, or se <tool> [arguments]") {
-		t.Fatalf("list: %q", list)
+	line, err := commandLine(x)
+	if err != nil {
+		t.Fatal(err)
 	}
-	for _, w := range []string{"help", "--help", "-h"} {
-		if code, out, errs := run(x, "", w); code != 0 || out != list || errs != "" {
+	for _, w := range []string{"--help", "-h"} {
+		if code, out, errs := run(x, "", w); code != 0 || out != line.Usage() || errs != "" {
 			t.Errorf("se %s: %d %q %q", w, code, out, errs)
+		}
+	}
+	for _, c := range oldTools() {
+		if strings.Contains(line.Usage(), c.purpose()) {
+			t.Errorf("se -h lists the old command %s", c.Name)
 		}
 	}
 	for _, c := range []struct {
 		args []string
 		want string
 	}{
-		{[]string{"push", "--help"}, "usage: se push\npush the work to the dev branch (se push dev) or to the release branch (se push release)\n"},
-		{[]string{"help", "push"}, "usage: se push\npush the work to the dev branch (se push dev) or to the release branch (se push release)\n"},
 		{[]string{"check", "-h"}, "usage: se check <path> | --changed | --all\ncheck files\n"},
 		{[]string{"config", "show", "--help"}, "usage: se config show [<key>] | set <key> <value> [--project --reason <why>] | reset <key>\n"},
 		{[]string{"trace", "--help"}, "usage: se trace <id>\ncheck the trace from requirements to tests\n"},
+		{[]string{"version", "--help"}, "usage: se version\nshow the version of SE and of its installed files (not built yet)\n"},
 		{[]string{"6.1", "--help"}, "usage: se 6.1\nstep 6.1 Interfaces: write ch6/contracts.json, then se checkpoint --step 6.1\n"},
 	} {
 		if code, out, errs := run(x, "", c.args...); code != 0 || !strings.HasPrefix(out, c.want) || errs != "" {
 			t.Errorf("se %s: %d %q %q", strings.Join(c.args, " "), code, out, errs)
 		}
 	}
-	if code, _, errs := run(x, "", "help", "nosuch"); code != 2 || !strings.HasPrefix(errs, "se: refused: unknown command nosuch; remedy: ") {
-		t.Errorf("help nosuch: %d %q", code, errs)
+	if code, out, errs := run(x, "", "help"); code != 3 || !strings.HasPrefix(out, "usage: se help [<question>]\n") ||
+		!strings.Contains(errs, "not built yet") {
+		t.Errorf("se help: %d %q %q", code, out, errs)
 	}
-	for _, l := range []string{"version"} {
-		if !regexp.MustCompile(`\n  ` + l + ` +[^\n]*\(not built yet\)\n`).MatchString(list) {
-			t.Errorf("%s is not marked: %q", l, list)
-		}
+	if code, _, errs := run(x, "", "nosuch"); code != 2 || !strings.HasPrefix(errs, "se: refused: unknown command nosuch; remedy: ") {
+		t.Errorf("se nosuch: %d %q", code, errs)
 	}
-	if strings.Contains(list, "push the work to the dev branch (se push dev) or to the release branch (se push release) (not built yet)") {
-		t.Errorf("push is marked: %q", list)
-	}
-	column := -1 // every row's text starts at one column
-	for _, l := range strings.Split(strings.TrimSpace(list), "\n")[1:] {
-		if !strings.HasPrefix(l, "  ") {
-			continue
-		}
-		at := len(l) - len(strings.TrimLeft(l[2+len(strings.Fields(l)[0]):], " "))
-		if column < 0 {
-			column = at
-		} else if at != column && at != len(l) {
-			t.Errorf("row %q: text at %d, not %d", l, at, column)
-		}
-	}
-	if strings.Contains(list, "kickoff  Kickoff") || strings.Contains(list, "Chapter 6") {
-		t.Errorf("step names: %q", list)
+	if code, _, errs := run(x, "", "STATUS"); code != 2 || !strings.HasPrefix(errs, "se: corrected: STATUS -> status\n") {
+		t.Errorf("se STATUS: %d %q", code, errs) // status reads the hub; the world in memory has none
 	}
 }
