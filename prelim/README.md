@@ -34,6 +34,21 @@ Front matter: `id`, `title`, `status: preliminary`, `element`, `serves`, `in`, `
 
 The page of a design input also shows its version history (DEC-U29).
 
+## Design output shape
+
+The worker who builds the package fills the second half of its page (DEC-U30):
+
+1. **Bottom line**: what was built, and whether the output needs a decision of the person.
+2. **Deviations you accept**: each departure from the frozen design input, numbered (DV1, DV2, ...), with its reason
+   and priority.
+3. **Checks handed to later packages**: open points for later work packages (O1, O2, ...), each naming the package
+   (F57.e).
+4. **Result**: the branch and commit; what is done.
+5. **Evidence**: per test of the design input, the check run and its result.
+6. **Learnings**: what went wrong, the proposed fix, the owner and place, and the state (done or proposed) (LN1).
+7. **Planned versus actual files**: the files the card owns against the files changed.
+8. **What Accept means**: what merges, and what the later packages then rely on.
+
 ## Packages without design input yet
 
 They wait for a spike or for the walk: PS1 and PS2 (SP2, CUE), WQ2 to WQ6 (SP4, and the bless model in the walk),

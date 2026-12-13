@@ -924,13 +924,14 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
   its tests and its reviewer. 6.4 writes no design input. A worker writes each design input inside the loop (F56),
   from its card, without searching around. The preliminary design inputs in `prelim/design-input/` are rough
   starting material for their workers, not finished inputs.
-- **Card size:** a waiting card is about 40 words: a title, one process sentence of about 10 words, its inputs as
-  package IDs (about two) and outside inputs, one output in a few words, one or two owned files, one or two tests as
-  short phrases, plus what the trace needs (element, serves, reviewer). The worker finds its references through its
-  inputs (their outputs and design inputs), its element's card and contracts, and its requirements; `refs` names a
-  source only where the inputs do not lead there. A card with a written design input grows to several hundred words.
-  Today's preliminary cards are about twice too long (their outputs and tests are paragraphs); the cut shortens them,
-  and the long text becomes starting material for the design input.
+- **Calibration** (for this and later cuts): a waiting card is about 40 words: a title, one process sentence of about
+  10 words, its inputs as package IDs (about two) and outside inputs, one output in a few words, one or two owned
+  files, one or two tests as short phrases, plus what the trace needs (element, serves, reviewer). The cutting agent
+  also writes in what it already knows and the worker would otherwise have to find out (a source and what to look for,
+  a pitfall), without extra research. A design input written in the loop adds several hundred words (up to about
+  1,300). After the input bless, the build worker fills the design output, the page's second half
+  (`prelim/README.md`, "Design output shape"): a few hundred words, more when it has many deviations or learnings.
+  Today's preliminary cards stay as they are.
 - **Why:** Design inputs written up front for every package would delay the start of the build. With the design input
   inside the loop, the first packages build while later ones are designed, and each design input uses what the
   earlier packages taught. This worked in earlier work.
