@@ -1,0 +1,5 @@
+# log/append, example "an operation": the answer.
+type: answer
+v: 1
+text: ""
+needs_person: false
