@@ -1,7 +1,7 @@
 # Spike 1: SE drives the agent over ACP (facet 3c, R3.13)
 
 Step 5.2. The optimal line O picks R3.13 in facet 3c: SE starts the harness and drives it over the Agent Client
-Protocol (ACP). Its gain rests on three interactions (the whole-line scorer, `../scoring/marks-lines.json`): SE sets
+Protocol (ACP). Its gain rests on three interactions: SE sets
 the model proxy at launch (3e R3.17), routes the harness's permission requests to its page (7c C4), and opens each
 step with only that step's guidance (6e R6.32). Facet runner-up: R3.14, SE drives the agent's SDK.
 
@@ -103,3 +103,11 @@ Sources: [Copilot CLI ACP server](https://docs.github.com/en/copilot/reference/c
 [ACP clients](https://agentclientprotocol.com/overview/clients),
 [ACP registry launch](https://groundy.com/articles/acp-registry-is-live-zed-and-jetbrains-just-did-for-ai-agents-what-lsp-did/),
 [Claude Code legal and compliance](https://code.claude.com/docs/en/legal-and-compliance).
+
+## Back to 5.1
+
+- **Marks:** the facet 3c marks stay. Predictions 1 to 4 survived. Prediction 5 failed only for one-line prompts:
+  the extra second per turn comes from the end-of-turn summary, not the adapter, and is small against a real step.
+- **Vetoes:** none. No requirement is broken.
+- **Decisions it shaped:** DEC-3c keeps both paths (SE drives the agents it starts; platform sessions reach SE over
+  MCP and hooks), and SE sets the permission mode itself.

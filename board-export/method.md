@@ -194,10 +194,15 @@ From quack v3's review rounds (`meth-review-rounds.md`), with form first and the
 A criterion without a definition or a way of judging is a finding.
 
 **Timing budgets**
-A budget is written in seconds on the reference machine, the cloud box, where a fixed reference task takes about 2 s. On another machine, the budget scales with the reference task's time there, timed just before in the same run. No machine factor is stored (DEC2, K1.12; CR-4). Model and network waits are logged but never budgeted. Tests never read the clock: the times are recorded and the retro reads them.
+A budget is written in seconds on the reference machine, the cloud box, where a fixed reference task takes about 2 s. On another machine, the budget scales with the reference task's time there, timed just before in the same run. No machine factor is stored (CR-4). Model and network waits are logged but never budgeted. Tests never read the clock: the times are recorded and the retro reads them.
 
 **Gate preparation**
 The last step before every gate, always done: prune, read what the gate checks, and fix what can be fixed. List the open points and notes of the last review, each with its state. It is the last step that changes the work before the gate. The gate should find nothing. Step model: right of the Terms.
+
+**Words and IDs** (the prose scan checks both)
+- Words we do not use, because they say too little: "land" and "landing" (say "push to dev", or "release" for main); "graft" (say "combination"). A word goes on this list when a reader has to ask what it means.
+- IDs are unique, never renamed and never reused; gaps are fine. An entry is never deleted: its state says what became of it (open, accepted, closed, merged into, superseded by).
+- Views such as the heat map and the open list are derived by a tool, never kept by hand (`tools/raid.py` for the RAID register).
 
 **A measure needs a case**
 Add a measure only with a plausible case that it serves a goal. A number with no such case is not a requirement.

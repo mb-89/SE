@@ -3,13 +3,11 @@
 import json, os, random, subprocess, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 D = os.path.join(ROOT, 'ch5', 'i2'); sys.path.insert(0, os.path.join(ROOT, 'tools')); import pugh
-m = json.load(open(os.path.join(D, 'scoring', 'marks-lines.json')))
+wo = json.load(open(os.path.join(D, 'scoring', 'marks-W-vs-O.json')))
 o = json.load(open(os.path.join(D, 'optimal.json')))
+SR = json.load(open(os.path.join(D, 'synergy-review.json')))
 tmp = os.path.join(D, '.me.json')
-SR = json.load(open(os.path.join(D, 'synergy-review.json'))); m['W'] = {c: dict(v, basis=v.get('basis', 'guessed')) for c, v in SR['W'].items()}
-SIM = json.load(open(os.path.join(D, 'scoring', 'marks-simplicity-cells.json')))
-for _k in 'BCDEOW': m[_k]['simplicity'] = {'mark': SIM[_k]['mark'], 'because': SIM[_k]['because'], 'basis': 'sourced'}
-json.dump({'marks': {k: m[k] for k in 'BCDEOW'}, 'vetoes': {v['line']: v['requirement'] for v in m['vetoes']}}, open(tmp, 'w'))
+json.dump({'marks': {k: {c: dict(v, basis=v.get('basis', 'guessed')) for c, v in wo[k].items()} for k in 'OW'}, 'vetoes': {}}, open(tmp, 'w'))
 W, M, V = pugh.load(os.path.join(D, 'criteria.json'), tmp, 'A'); os.remove(tmp)
 A = pugh.analyse(W, M, V)
 live = [k for k in M if k not in V]
@@ -20,22 +18,25 @@ for _ in range(10000):
     best = max(t.values()); top = [k for k in live if t[k] == best]
     key = top[0] if len(top) == 1 else 'tie'; wins[key] = wins.get(key, 0) + 1
 fence = subprocess.run([sys.executable, os.path.join(D, 'note51.py')], capture_output=True, text=True, check=True).stdout
-inter = "\n".join(f"- **{i['line']}** {' + '.join(i['cells'])}: {i['effect']}" for i in m.get('interactions', []))
-doubts = "\n".join(f"- **{d['line']}**: {d['doubt']} Settled by: {d['settled_by']}" for d in m['doubts'])
-lifted = "\n".join(f"- **{v['line']}** would break {v['requirement']}: {v['because']} {v['lifted']}." for v in m.get('vetoes_lifted', []))
+inter = "\n".join(f"- {' + '.join(i['cells'])}: {i['effect']}" for i in SR['interactions'])
 draws = ', '.join(f'{k} {n:,}' for k, n in sorted(wins.items(), key=lambda x: -x[1]))
-wo = json.load(open(os.path.join(D, 'scoring', 'marks-W-vs-O.json')))
-crit = {c['name']: c['weight'] for c in json.load(open(os.path.join(D, 'criteria.json')))}
-wo_t = {k: sum(v['mark'] * (crit[c]) for c, v in wo[k].items()) for k in ('W', 'O')}
 wo_diff = "\n".join(f"- **{d['facet']}** ({d['criterion']}, favours {d['favours']}): {d['because']}" for d in wo['differences'])
 tail = f"""
 ## Matrix and sensitivity
 
-Whole-line marks against A by a fresh scoring agent (`scoring/marks-lines.json`); O is the best option per facet from five fresh facet scorers (`facets/`); totals and sensitivity by `tools/pugh.py`.
+The person's line W and the optimal line O (the best option per facet, from five fresh facet scorers in `facets/`), marked side by side against A by one fresh agent at the same level of detail (`scoring/marks-W-vs-O.json`). Totals and sensitivity by `tools/pugh.py`.
 
 {pugh.report(W, M, A)}
 
 Random weight changes of up to 1 on every criterion at once (10,000 seeded draws): {draws}.
+
+Chapter 4's candidate lines B to E are not marked here: per-facet scoring replaced them, and O holds the best of every facet.
+
+## Where W and O differ
+
+{wo_diff}
+
+W took jj for undo (4d) after this marking, which was O's only lead on state and recovery.
 
 ## The optimal line
 
@@ -46,21 +47,15 @@ Random weight changes of up to 1 on every criterion at once (10,000 seeded draws
 Ties (the engine keeps what exists): {', '.join(o['ties'])}. Close facets (lead of at most 1 weight): {', '.join(o['close'])}.
 Each is a row of the table in "The optimal line" with its runner-up.
 
-## W against O
+## Interactions in W
 
-The person's line W and the optimal line O marked side by side by one fresh agent, so one hand marks both (`scoring/marks-W-vs-O.json`). Weighted totals against A: W {wo_t['W']}, O {wo_t['O']}.
-
-{wo_diff}
-
-## Interactions
-
-Found by the whole-line scorer; each either helps or hurts the line it names.
+Found by the 5.3 review (`synergy-review.json`).
 
 {inter}
 
 ## Feasibility doubts
 
-{doubts}
+- **3c ACP:** spiked (`spikes/acp.md`). It works in a cloud box: SE must set the permission mode, and each turn costs about 1 s more. A local run is not tested yet.
 """
 open(os.path.join(D, '5.1-pugh.md'), 'w').write(open(os.path.join(D, 'note-head.md')).read() + "\n" + fence + tail)
 print(pugh.report(W, M, A)); print(draws)

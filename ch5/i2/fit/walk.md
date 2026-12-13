@@ -1,6 +1,6 @@
 # 5.6 Walk: quality scenarios against the chosen structure
 
-A fresh reviewer walked Q1 to Q21 (there is no Q16; none is backlogged) against the 15 elements and the hub (`elements/blackboxes.md`). The 5.4 records (`records.md`) are the evidence. The trace (`trace.md`), the direct allocations (`alloc56.json`) and the budgets (`budgets.md`) give the paths.
+A fresh reviewer walked Q1 to Q21 (there is no Q16; none is backlogged) against the 15 elements and the hub (`elements/blackboxes.md`). The 5.4 records (`records.md`) are the evidence. The trace (`trace.md`) and the budgets (`budgets.md`) give the paths. The walk used direct allocations (`alloc56.json`); the level-by-level trace replaced them.
 
 Importance (Imp) comes from the Why and the phase of each requirement. Difficulty (Diff) is for this structure. The worst come first.
 

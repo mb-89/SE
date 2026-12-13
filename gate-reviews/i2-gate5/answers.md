@@ -8,14 +8,16 @@ Verdict of round 1, by the person: pending.
   same level of detail (`scoring/BRIEF-W-vs-O.md`, `marks-W-vs-O.json`): W 33, O 21. Where W's notes name a part O
   also needs, the brief told the agent to assume O has it, so the notes gave W no unfair credit. No single mark can
   close a gap of 12 points (one step moves a line by at most 3), so no guessed mark flips W, and nothing needed a
-  spike. The flip list in the Pugh note comes from the earlier whole-line matrix (W 28, O 30), which the side-by-side
-  scoring replaced. The preparation cited the wrong matrix.
-  Stale: W changed after that scoring on 4d (jj, which O also picks) and 9a (L2 serial landing). A fresh delta mark
+  spike. The flip list in the Pugh note came from the earlier whole-line matrix (W 28, O 30), which the side-by-side
+  scoring replaced. The preparation cited the wrong matrix. The old matrix and its inputs are removed; the note now
+  computes W from the side-by-side marks (no one-step flip, W in all 10,000 weight draws).
+  Stale: W changed after that scoring on 4d (jj, which O also picks) and 9a (L2 serial push to dev). A fresh delta mark
   of those two facets settles it (F37: a delta review, not the whole matrix).
 - **GQ5-4, G5-14: the hub.** CR-17: a cheap switch turns the hub off; the next benchmark round runs with and without
   it; the switch is removed unless it pays off.
-- **GQ5-1, G5-5: decision records.** `records.md` is the general decision record. Decisions with a higher risk (a
-  tripwire) also get a RAID line. The RAID card says so.
+- **GQ5-1, G5-5: one place per decision.** A decision with a tripwire lives only in the RAID register, with its full
+  record; all others live only in `records.md`. IDs are never renamed: the RAID entry keeps its ID (DEC18 to DEC26),
+  its From names the record, and `records.md` lists which records live in the register.
 - **GQ5-3, G5-9: settled earlier, not reopened.** "Only a person" guards against a careless agent, not a malicious one.
   The bless in the issue body is an accepted risk under that rule.
 - **GQ5-5: settled.** Q1 is addressed. The benchmark is the measurement; it is decided and is built later.
@@ -30,6 +32,17 @@ Verdict of round 1, by the person: pending.
   inside a module. The design has the contract layer on Go's cache (DEC-8g), but it does not say the layer is
   language-independent or that it tests only on proof of change. DEC-8f/8g are reworded (CR-18).
 
+## Fixed
+
+- **Outdated content removed:** the whole-line matrix and its scorings (`scoring/`), chapter 5's iteration 1 files
+  (`ch5/` outside `i2/`), the superseded flow-cohesion structure and the draft decision DSMs (`elements/`).
+- **RAID register made mechanical:** a State column (open, accepted, closed, merged into, superseded by); nothing is
+  deleted; `tools/raid.py` checks the register and derives the heat map from live entries.
+- **G5-1, G5-6:** see above. **G5-2:** the spike has "Back to 5.1". **G5-3:** `elements/interfaces.md` (pairs and the
+  element DSM, derived by `interfaces55.py`). **G5-4:** the rejected reasons are true; options W also took are no longer
+  rejected (6d, 10e, 4e name both). **G5-15:** the step models are exported with the board.
+- **Words and IDs:** a Methods card bans unclear words ("landing", "graft") and states the ID rule.
+
 ## Process rule from this gate
 
 A settled answer is not reopened. The preparation lists the person's settled answers that touch the chapter. A
@@ -38,6 +51,6 @@ reviewer may raise one again only with new evidence, and names that evidence.
 ## Proposed (for the person)
 
 - **Issue closed without its work.** Agents do not close issues; the close command is on the block list. A package's
-  commits carry its issue number in a trailer. The landing step closes the issue with the landing commit. The
-  dispatcher, on each ETag read, checks every closed issue: no landed commit with its trailer means it reopens the
+  commits carry its issue number in a trailer. The push to dev closes the issue with that commit. The
+  dispatcher, on each ETag read, checks every closed issue: no commit on dev with its trailer means it reopens the
   issue and logs a finding.

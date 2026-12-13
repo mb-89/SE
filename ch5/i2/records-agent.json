@@ -259,17 +259,17 @@
   "i": 1
  },
  "9a": {
-  "consequences": "No merge train and no standing integrator: each worker lands itself with its own se binary, on its own machine or box, never in CI (C13, DEC15). Two workers landing at once cost one of them a refetch and a retest. A fix a worker cannot make escalates to the SE agent (field report or message); where it needs one repository's whole context, SE starts a fresh session scoped to that repository.",
-  "back_check": "Optimistic landing with a compare-and-swap on the branch is how most small teams merge without a queue; GitLab and Zuul added merge trains only when many changes landed at once and serial retests became the bottleneck.",
+  "consequences": "No merge train and no standing integrator: each worker pushes its own package to dev with its own se binary, on its own machine or box, never in CI (C13, DEC15). Two workers pushing at once cost one of them a refetch and a retest. A fix a worker cannot make escalates to the SE agent (field report or message); where it needs one repository's whole context, SE starts a fresh session scoped to that repository.",
+  "back_check": "An optimistic push with a compare-and-swap on the branch is how most small teams merge without a queue; GitLab and Zuul added merge trains only when many changes arrived at once and serial retests became the bottleneck.",
   "p": 2,
   "i": 2,
-  "tripwire": "Workers often retry landing because another landed first, or escalations pile up in the SE agent's context.",
+  "tripwire": "Workers often retry the push to dev because another worker pushed first, or escalations pile up in the SE agent's context.",
   "fallback": "The central merge train (L3) run by the SE program; a standing repo-scoped integrator for escalations.",
   "confirmed": true,
   "raid": "DEC26"
  },
  "9b": {
-  "consequences": "A bless binds to the hash of the package's output, so an unrelated landing ahead keeps it valid.",
+  "consequences": "A bless binds to the hash of the package's output, so an unrelated push to dev ahead of it keeps it valid.",
   "back_check": "",
   "p": 2,
   "i": 4,

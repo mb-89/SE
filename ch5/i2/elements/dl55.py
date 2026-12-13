@@ -13,11 +13,11 @@ Evenness (1 - Gini of the element sizes) leaves out infrastructure elements (the
 "infrastructure" in candidates.json): infrastructure may be many small elements that everyone uses. M-score still
 counts every element, so tangled infrastructure is still punished. Signal = sqrt(M x evenness).
 Checks on chosen.json: fan-in per infrastructure element, counting users of the design rules it owns (used by fewer than two elements is a bad sign).
-Input: decisions-dsm.json (or $DSM), candidates.json, chosen.json. Writes dl.json and prints a table.
+Input: decisions-dsm-agreed.json (or $DSM), candidates.json, chosen.json. Writes dl.json and prints a table.
 """
 import json, math, os, sys
 D = os.path.dirname(os.path.abspath(__file__))
-dsm = json.load(open(os.path.join(D, os.environ.get('DSM', 'decisions-dsm.json'))))
+dsm = json.load(open(os.path.join(D, os.environ.get('DSM', 'decisions-dsm-agreed.json'))))
 units = list(dsm['rules']) + list(dsm['deps'])
 dep = {u: set(dsm['deps'].get(u, [])) for u in units}
 N = len(units)

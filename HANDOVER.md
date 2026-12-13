@@ -16,8 +16,8 @@ Start from this file alone. Each chapter gets a fresh integrator session, so tha
 3. Read the last gate: [gate-reviews/i2-gate4/](gate-reviews/i2-gate4/), mostly `answers.md` (the verdicts, each
    fix and the open points it hands on).
 4. Read chapter 4's work: [ch4/i2/](ch4/i2/), starting with `step-4.3-4.4.md` (the candidates), `box/box.png` and
-   `criteria-pairwise.md` (the criteria). The step models are the per-step tables in [ch4/chapter4.md](ch4/chapter4.md)
-   and `ch5/chapter5.md`; the gate checks those (F61.i).
+   `criteria-pairwise.md` (the criteria). The step models are the board's per-step tables, exported at the end of
+   `board-export/work.md` ("Step models"); the gate checks those (F61.i).
 5. Start the chapter 5 walk with the person (next section).
 
 **How we work.** Iteration 2 runs SE's own process by hand, against the boards. Every project that uses SE uses SE's
@@ -161,7 +161,7 @@ Everything SE ships or tests is Go. Scripts on `concept-research`: 41 files.
 |---|---|
 | `RUNME`, `RUNME.ps1` | Keep: the bootstrap |
 | `tools/trace.py` | Port into `se trace` |
-| `tools/pugh.py`, `ch5/note51.py`, `ch5/arch.py` | Port: chapter 5 step tools |
+| `tools/pugh.py`, `ch5/i2/note51.py`, `ch5/i2/build51.py` | Port: chapter 5 step tools |
 | `ch4/step42.py`, `step43.py`, `step44.py` | Port: chapter 4 step tools |
 | `ch6/check62.py`, `ch6/iface.py` | Port into `se check` |
 | `ch7/lint.py`, `claims.py`, `matrix.py`, `waves.py`, `scaffold.py`, `units.py` | Port: chapter 7 tools |

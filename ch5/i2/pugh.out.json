@@ -1,225 +1,49 @@
 {
  "totals": {
   "A": 0,
-  "B": 19,
-  "C": 17,
-  "D": 9,
-  "E": 4,
-  "O": 30,
-  "W": 28
+  "O": 21,
+  "W": 33
  },
  "order": [
-  "O",
   "W",
-  "B",
-  "C",
-  "D",
-  "E",
+  "O",
   "A"
  ],
- "winner": "O",
+ "winner": "W",
  "tie": [],
  "vetoes": {},
  "pareto": [
-  "B",
-  "C",
-  "D",
+  "A",
   "O",
   "W"
  ],
  "weak_spots": [
   {
-   "criterion": "lean-output",
-   "better": "C",
-   "by": 1
-  },
-  {
-   "criterion": "stays-in-bounds",
-   "better": "D",
-   "by": 1
-  },
-  {
-   "criterion": "version-moves",
-   "better": "A",
-   "by": 1
-  },
-  {
-   "criterion": "version-moves",
-   "better": "B",
-   "by": 1
-  },
-  {
-   "criterion": "version-moves",
-   "better": "C",
+   "criterion": "state-and-recovery",
+   "better": "O",
    "by": 1
   },
   {
    "criterion": "simplicity",
    "better": "A",
-   "by": 2
-  },
-  {
-   "criterion": "simplicity",
-   "better": "B",
-   "by": 2
-  },
-  {
-   "criterion": "simplicity",
-   "better": "D",
-   "by": 1
-  },
-  {
-   "criterion": "simplicity",
-   "better": "W",
    "by": 1
   }
  ],
  "weight_flips": [
   {
    "criterion": "state-and-recovery",
-   "rival": "W",
+   "rival": "O",
    "weight": 2,
-   "change": -2.0
-  },
-  {
-   "criterion": "stays-in-bounds",
-   "rival": "W",
-   "weight": 2,
-   "change": -2.0
+   "change": 12.0
   },
   {
    "criterion": "simplicity",
-   "rival": "W",
+   "rival": "A",
    "weight": 2,
-   "change": 2.0
-  },
-  {
-   "criterion": "version-moves",
-   "rival": "B",
-   "weight": 1,
-   "change": 11.0
-  },
-  {
-   "criterion": "lean-output",
-   "rival": "C",
-   "weight": 2,
-   "change": 13.0
+   "change": 33.0
   }
  ],
- "mark_flips": [
-  {
-   "candidate": "W",
-   "criterion": "efficiency",
-   "step": 1,
-   "mark": 1,
-   "basis": "guessed",
-   "result": "flip"
-  },
-  {
-   "candidate": "O",
-   "criterion": "efficiency",
-   "step": -1,
-   "mark": 1,
-   "basis": "guessed",
-   "rival": "W",
-   "result": "flip"
-  },
-  {
-   "candidate": "O",
-   "criterion": "guidance",
-   "step": -1,
-   "mark": 2,
-   "basis": "guessed",
-   "rival": "W",
-   "result": "flip"
-  },
-  {
-   "candidate": "O",
-   "criterion": "two-fronts",
-   "step": -1,
-   "mark": 2,
-   "basis": "guessed",
-   "rival": "W",
-   "result": "flip"
-  },
-  {
-   "candidate": "O",
-   "criterion": "guardrails",
-   "step": -1,
-   "mark": 2,
-   "basis": "sourced",
-   "rival": "W",
-   "result": "flip"
-  },
-  {
-   "candidate": "O",
-   "criterion": "tools",
-   "step": -1,
-   "mark": 2,
-   "basis": "sourced",
-   "rival": "W",
-   "result": "tie"
-  },
-  {
-   "candidate": "W",
-   "criterion": "lean-output",
-   "step": 1,
-   "mark": 1,
-   "basis": "guessed",
-   "result": "tie"
-  },
-  {
-   "candidate": "O",
-   "criterion": "lean-output",
-   "step": -1,
-   "mark": 1,
-   "basis": "guessed",
-   "rival": "W",
-   "result": "tie"
-  },
-  {
-   "candidate": "W",
-   "criterion": "state-and-recovery",
-   "step": 1,
-   "mark": 1,
-   "basis": "guessed",
-   "result": "tie"
-  },
-  {
-   "candidate": "O",
-   "criterion": "state-and-recovery",
-   "step": -1,
-   "mark": 2,
-   "basis": "guessed",
-   "rival": "W",
-   "result": "tie"
-  },
-  {
-   "candidate": "W",
-   "criterion": "stays-in-bounds",
-   "step": 1,
-   "mark": 0,
-   "basis": "guessed",
-   "result": "tie"
-  },
-  {
-   "candidate": "O",
-   "criterion": "stays-in-bounds",
-   "step": -1,
-   "mark": 1,
-   "basis": "guessed",
-   "rival": "W",
-   "result": "tie"
-  },
-  {
-   "candidate": "W",
-   "criterion": "simplicity",
-   "step": 1,
-   "mark": -1,
-   "basis": "sourced",
-   "result": "tie"
-  }
- ],
+ "mark_flips": [],
  "no_difference": [],
  "prefer": null
 }

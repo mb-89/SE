@@ -1,6 +1,6 @@
 # Decision DSM: checked changes
 
-`decisions-dsm-checked.json` against `decisions-dsm.json`. Reading: "x gains y" means a change to y may force a change to x. Rule applied: a row depends on the shared record (message type, outside format) and not on the decision that produces it, unless the row relies on that decision's mechanism.
+the fresh check against the first decision DSM (both drafts are in git history, commit 3ba794bd; the result is `decisions-dsm-agreed.json`). Reading: "x gains y" means a change to y may force a change to x. Rule applied: a row depends on the shared record (message type, outside format) and not on the decision that produces it, unless the row relies on that decision's mechanism.
 
 ## Producer instead of record (replaced)
 

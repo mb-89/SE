@@ -28,7 +28,7 @@ Decided 47 of 47; open 0.
 | 10b Close | R8 Empty session, no report (6) | R2 Session-end hook (0) | R8 Empty session, no report: Accepted. |
 | 10c Private check | R5 Pattern scrub (0) | R7 Pattern scrub plus the person reads (0) | R5 Pattern scrub: The person does not read drafts. |
 | 10d Measure | M5 Hub log (3) | M1 Transcript adapters (0) | M5 Hub log: Through a log module: the hub stays plain and empty; everything it does comes in through a module. Long-term store for replay and the retro: a private per-session artifact in Claude (as for notes). Logs never go into the repository; without artifacts, old logs stay local only. |
-| 10e Retro finds | A6 Exceedance per step (6) | A3 Repeated sequences (6) | A6 Exceedance per step: Both: exceedance per step and the repeated-sequence miner (retries filtered). The retro ranks findings by total time, cost per run times how often it runs: an expensive step and a cheap one done often are both worth a look. |
+| 10e Retro finds | A6 Exceedance per step (6) | A3 Repeated sequences (6) | A6 Exceedance per step + A3 Repeated sequences (changed): Both: exceedance per step and the repeated-sequence miner (retries filtered). The retro ranks findings by total time, cost per run times how often it runs: an expensive step and a cheap one done often are both worth a look. |
 | 10f Accepted tool | B2 Ordinary work item (0) | B4 Skill evaluated with and without (-1) | B2 Ordinary work item: Findings from the retro and from overhauls become ordinary work items; the next retro evaluates them. |
 
 ## Cockpit (D1, D5, C14, C1, C2)
@@ -42,7 +42,7 @@ Decided 47 of 47; open 0.
 | 2e Overview | O29 Ticket rail (5) | O7 Decision deck (0) | O29 Ticket rail: Accepted in principle, like the corporate cockpit; tickets link to their pages; a 'waiting for you' filter. The concrete form is researched in chapter 6 (prior art to orient on). |
 | 4a State from | R4.40 Published on change (6) | R4.3 Warm index, derived on read (2) | R4.3 Warm index, derived on read (changed): The file index is a module like any other; its changes ripple through the system's normal change propagation (whoever consumes a value is informed), so no separate state publishing. |
 | 6c Out of date | R6.19 Input hashes at checkpoints (0) | R6.10 Red-green, early cutoff (-2) | R6.19 Input hashes at checkpoints: Accepted. |
-| 6d Next | R6.16 Worklist per role (9) | R6.35 Toward a goal (3) | R6.16 Worklist per role: With 'toward a goal': the out-of-date steps on the path to the caller's goal (default: the next gate), cut to the caller's role; computed at each ask, cached where it is expensive and its inputs did not change (C11). |
+| 6d Next | R6.16 Worklist per role (9) | R6.35 Toward a goal (3) | R6.16 Worklist per role + R6.35 Toward a goal (changed): With 'toward a goal': the out-of-date steps on the path to the caller's goal (default: the next gate), cut to the caller's role; computed at each ask, cached where it is expensive and its inputs did not change (C11). |
 
 ## Quality gate (C6, C8, C9, C12)
 
@@ -74,6 +74,6 @@ Decided 47 of 47; open 0.
 
 | Facet | Engine pick (pts) | Runner-up (pts) | Decision |
 |---|---|---|---|
-| 4e SE version | R4.22 Answers file (1) | R4.23 Version line, auto switch (1) | R4.22 Answers file: Both: the project names the SE version it needs (version line, an older install switches on the person's yes, F1.e), and an update replays the template changes into the project's files (answers file). |
+| 4e SE version | R4.22 Answers file (1) | R4.23 Version line, auto switch (1) | R4.22 Answers file + R4.23 Version line (switch on the person's yes, not auto) (changed): Both: the project names the SE version it needs (version line, an older install switches on the person's yes, F1.e), and an update replays the template changes into the project's files (answers file). |
 | 10g Benchmark | X3 Every task with and without (3) | X6 Replay for overhead (0) | X3 Every task with and without: Every task with and without (quality, on the person's yes), plus replay of recorded sessions through SE's hooks and checks to measure SE's overhead on every version at no model cost (5.3 finding). |
 | 6f Explain | R6.31 Source on every value (3) | R6.34 Fixed read-only queries (0) | R6.31 Source on every value: Explain is a method on each kind of thing (like Python's __str__); a kind without its own falls back to a generic answer, by default asking the agent. |

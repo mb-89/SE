@@ -1,6 +1,6 @@
 # 5.5 Black boxes
 
-The chosen structure: ten elements in four layers that change on their own: actors (an agent or a person), process (how we work), work (what we work on), infrastructure (what everything runs on). Side tools stand beside the layers. All run on the hub, a fixed block (embedded NATS, reused). Each element talks through the design rules: the message types, each with a contract test (Q11.c). "Depends on" names the other elements a change can reach this one from (decision DSM, `decisions-dsm-agreed.json`); nothing else crosses. Make = SE writes it; reuse = SE embeds a library; integrate = SE drives an outside tool.
+The chosen structure: ten elements in four layers that change on their own: actors (an agent or a person), process (how we work), work (what we work on), infrastructure (what everything runs on). Side tools stand beside the layers. All run on the hub, a fixed block (embedded NATS, reused). Each element talks through the design rules: the message types, each with a contract test (Q11.c). "Depends on" names the other elements a change can reach this one from (decision DSM, `decisions-dsm-agreed.json`); nothing else crosses. The message types per element pair are in `interfaces.md`. Make = SE writes it; reuse = SE embeds a library; integrate = SE drives an outside tool.
 
 Ports and adapters: an element reaches an outside tool or channel only through a port it owns; adapters behind the port are tried best first, and the last one is always a person. Swapping the tool means swapping its adapter, never the element.
 

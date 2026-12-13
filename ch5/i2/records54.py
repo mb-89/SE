@@ -3,7 +3,8 @@
 
 The tool fills what the box and the marks know: the choice, each rejected option with its points and its
 weakest mark, the criterion that forced the choice, the evidence. The agent's part (consequences, back-check,
-probability, impact, tripwire, fallback) comes from records-agent.json. Writes records.md and records.json.
+probability, impact, tripwire, fallback) comes from records-agent.json. Writes records.md (decisions without a RAID entry), records-raid.json
+(the full text of each decision that lives in the RAID register, for the board) and records.json (data for tools).
 """
 import json, os, glob
 D = os.path.dirname(os.path.abspath(__file__)); R = os.path.dirname(os.path.dirname(D))
@@ -32,6 +33,7 @@ def excluded(f, opt):
     return [why for a, b, why in box['excluded'] if a.startswith(f'{f} ') and opt.startswith(a[len(f) + 1:])
             or b.startswith(f'{f} ') and opt.startswith(b[len(f) + 1:])]
 
+raid_rows = []
 out, md = [], ["# 5.4 Decision records", "",
                "One record per facet of the chosen line W that had more than one option. "
                "Points are weighted marks against what exists today (`facets/`); the person's reason is from the walk (`walk.json`).", ""]
@@ -45,14 +47,19 @@ for mod, fs in box['rows']:
         n += 1
         w = walk[f]; chosen = match(f, w['pick'], opts)
         rej = []
+        cp = pts(f, chosen) if chosen else None
         for o in opts:
-            if o == chosen:
+            if o == chosen or o.split()[0] in w['pick'].replace('+', ' ').split():
                 continue
             m = marks.get(f, {}).get(o, {})
             worst = min(m.items(), key=lambda kv: kv[1]['mark'] * crit[kv[0]]['weight'], default=None)
             why = excluded(f, o)
-            reason = ('excluded: ' + why[0]) if why else (f"{crit[worst[0]]['label']} {worst[1]['mark']:+d}: {worst[1]['because']}"
-                                                         if worst and worst[1]['mark'] < 0 else 'no mark below what exists; lost on points')
+            po = pts(f, o)
+            reason = ('excluded: ' + why[0]) if why else (
+                f"scored {po} against {cp} for the choice; the person chose otherwise (see Why)" if cp is not None and po > cp else
+                f"the person chose an option outside the box (see Why)" if cp is None else
+                f"{crit[worst[0]]['label']} {worst[1]['mark']:+d}: {worst[1]['because']}" if worst and worst[1]['mark'] < 0 else
+                f"scored {po} against {cp} for the choice")
             rej.append({'option': o, 'points': pts(f, o), 'reason': reason})
         cm = marks.get(f, {}).get(chosen, {}) if chosen else {}
         forced = max(cm.items(), key=lambda kv: kv[1]['mark'] * crit[kv[0]]['weight'], default=None)
@@ -66,19 +73,30 @@ for mod, fs in box['rows']:
                'points': pts(f, chosen) if chosen else None, 'why': w['note'], 'forced_by': forced,
                'evidence': ', '.join(src) or 'the walk', 'rejected': rej, **a}
         out.append(rec)
+        if a.get('raid'):
+            rej_t = '; '.join(f"{r['option']} ({r['reason']})" for r in rej) or 'none'
+            parts = [f"{w['pick']} ({rec['element']}).", f"Why: {w['note']}", f"Binds: {a.get('consequences', '')}",
+                     f"Rejected: {rej_t}.", f"Back-check: {a['back_check']}" if a.get('back_check') else '', f"Tripwire: {a.get('tripwire', '')}",
+                     f"Fallback: {a.get('fallback', '')}" if a.get('fallback') else '', f"Watch: {a['watch']}" if a.get('watch') else '']
+            raid_rows.append({'id': rec['id'], 'old': a['raid'], 'c3': '\n'.join(x for x in parts if x), 'p': a['p'], 'i': a['i'],
+                              'from': f"5.4, facet {name}"})
+            continue
         md += [f"### {rec['id']} {name}: {w['pick']}", "",
                f"- **Element:** {rec['element']}", f"- **Choice:** {w['pick']}" + (f" ({rec['points']} points)" if chosen else " (found in the walk, not in the box)"),
                f"- **Why:** {w['note']}", f"- **Forced by:** {forced}", f"- **Evidence:** marks {rec['evidence']}",
                "- **Rejected:**"] + [f"  - {r['option']} ({r['points']} points): {r['reason']}" for r in rej]
         for k, label in (('consequences', 'Binds'), ('back_check', 'Back-check'), ('p', 'Probability wrong'),
-                         ('i', 'Impact if wrong'), ('tripwire', 'Tripwire'), ('fallback', 'Fallback'), ('watch', 'Watch'), ('raid', 'RAID entry')):
+                         ('i', 'Impact if wrong'), ('tripwire', 'Tripwire'), ('fallback', 'Fallback'), ('watch', 'Watch')):
             if a.get(k) not in (None, ''):
                 md.append(f"- **{label}:** {a[k]}")
         md.append("")
-rated = sorted([r for r in out if 'p' in r], key=lambda r: -r['p'] * r['i'])
+md += ["## In the RAID register", "", "These decisions carry a tripwire, so they live only in the RAID register (each entry's From names its record):", ""] + [
+    f"- {r['id']}: RAID {r['old']}" for r in raid_rows] + [""]
+rated = sorted([r for r in out if 'p' in r and not r.get('raid')], key=lambda r: -r['p'] * r['i'])
 md[4:4] = ["## Ratings", "", "P = how likely the choice proves wrong, I = impact if it does (1 to 5). A tripwire and fallback where I is 4 or more, or P times I is 9 or more (dec-007). A tripwire that only watches (a double-check) states its purpose like any rule; if it has not fired for a while, the next sunset review removes it.", "",
            "| Record | Choice | P | I | Tripwire |", "|---|---|---|---|---|"] + [
            f"| {r['id']} | {r['choice']} | {r['p']} | {r['i']} | {r.get('tripwire', '')} |" for r in rated] + [""]
 json.dump(out, open(os.path.join(D, 'records.json'), 'w'), indent=1, ensure_ascii=False)
+json.dump(raid_rows, open(os.path.join(D, 'records-raid.json'), 'w'), indent=1, ensure_ascii=False)
 open(os.path.join(D, 'records.md'), 'w').write("\n".join(md))
 print(n, 'records;', sum(1 for r in out if not r['in_box']), 'picks not in the box;', sum(1 for r in out if 'p' in r), 'rated')

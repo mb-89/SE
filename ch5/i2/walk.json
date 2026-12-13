@@ -156,7 +156,7 @@
   "note": "A note is a tagged line in the agent's output; SE takes it out of the ACP stream as it passes and keeps it in memory and the local log (private). A person uses `se note` or the /se-note command. The close step collects them. Risk: a forgotten or garbled tag loses the note."
  },
  "10e": {
-  "pick": "A6 Exceedance per step",
+  "pick": "A6 Exceedance per step + A3 Repeated sequences",
   "note": "Both: exceedance per step and the repeated-sequence miner (retries filtered). The retro ranks findings by total time, cost per run times how often it runs: an expensive step and a cheap one done often are both worth a look."
  },
  "10f": {
@@ -172,7 +172,7 @@
   "note": "The file index is a module like any other; its changes ripple through the system's normal change propagation (whoever consumes a value is informed), so no separate state publishing."
  },
  "6d": {
-  "pick": "R6.16 Worklist per role",
+  "pick": "R6.16 Worklist per role + R6.35 Toward a goal",
   "note": "With 'toward a goal': the out-of-date steps on the path to the caller's goal (default: the next gate), cut to the caller's role; computed at each ask, cached where it is expensive and its inputs did not change (C11)."
  },
  "8b": {
@@ -184,7 +184,7 @@
   "note": "A deterministic SE component, no agent. GitHub issues hold the plan and its progress: one issue per package, blocked-by links, the assignee for whose turn it is; each package's design input and output, with their blesses, are written into its issue body (agent-readable, rendered as HTML by the cockpit). The repository holds results and lasting documentation and stands on its own: issues may refer to it, it refers to issues only with good reason, and a decision taken in an issue is written down as a decision. The dispatcher reads its queue with conditional requests (ETag) and starts an agent per ready package up to the cap. Git and GitHub are required; no offline work, no other host (IF6, F4, F44.c, DEC14 reworded). The dispatcher replaces the integrator's dispatch act; with 9a there is no standing integrator (C1 reworded in 5.4)."
  },
  "4e": {
-  "pick": "R4.22 Answers file",
+  "pick": "R4.22 Answers file + R4.23 Version line (switch on the person's yes, not auto)",
   "note": "Both: the project names the SE version it needs (version line, an older install switches on the person's yes, F1.e), and an update replays the template changes into the project's files (answers file)."
  }
 }

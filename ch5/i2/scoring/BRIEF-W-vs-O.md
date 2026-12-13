@@ -15,4 +15,4 @@ also needs to work, assume O has it too; credit or debit only real differences. 
 Write `ch5/i2/scoring/marks-W-vs-O.json` as `{"O": {"efficiency": {"mark": 1, "because": "..."}, ...}, "W": {...},
 "differences": [{"facet": "4a", "criterion": "state-and-recovery", "favours": "O", "because": "..."}]}` on your own
 branch, push it and report the commit and branch to the thread "Walk chapter 3 together". Do not read
-`ch5/i2/5.1-pugh.md`, `ch5/i2/scoring/marks-lines.json`, `ch5/i2/synergy-review.json` or `gate-reviews/`.
+`ch5/i2/5.1-pugh.md`, `ch5/i2/synergy-review.json` or `gate-reviews/`.

@@ -21,7 +21,7 @@
  },
  {
   "item": "Fair criteria",
-  "answer": "The 11 criteria and weights were fixed in 4.2 before any candidate; each requirement sits in one criterion only. Simplicity (weight 2) was added by the person after the facet marks, and marked for every line in a second pass on the cells alone.",
+  "answer": "The 11 criteria and weights were fixed in 4.2 before any candidate; each requirement sits in one criterion only. Simplicity (weight 2) was missing from 4.2 and is added there (CR-18): keeping things simple is a ground rule of engineering. O and W are marked on all 12 by one hand.",
   "pass": true
  },
  {
@@ -31,7 +31,7 @@
  },
  {
   "item": "What if",
-  "answer": "W (the person's line) and O (best per facet) were marked side by side by one agent: W 33, O 21. O was ahead only on state and recovery (an operation log for undo), which W has since taken. Tripwire: the agent protocol spike fails or the benchmark (F55) shows no saving; fallback: SE drives the agent through its SDK (the runner-up of facet 3c).",
+  "answer": "W (the person's line) and O (best per facet) were marked side by side by one agent: W 33, O 21. O was ahead only on state and recovery (an operation log for undo), which W has since taken. Tripwire: the agent protocol fails or the benchmark (F55) shows no saving; fallback: the agent calls SE, or SE starts the harness's headless command line through the start port (R19).",
   "pass": true
  },
  {

@@ -1,7 +1,7 @@
 """Export the concept-book board to Markdown for a goldfish gate review.
 
 Input: the file that db_list(collection="elements", as_file=true) saves.
-Output: <out>/work.md (chapters and RAID register) and <out>/method.md (Methods page).
+Output: <out>/work.md (chapters, RAID register, step models) and <out>/method.md (Methods page).
 Gate review containers are left out, so the reviewer is not anchored on earlier reviews.
 Usage: python3 -I export_board.py <elements-file> <out-dir>
 """
@@ -88,6 +88,17 @@ chapters = sorted((d['x'], k) for k, d in els.items()
 note = ("Note: a text export of a board. Each output card sits beside its step and is joined to it "
         "by a dotted line on the board; the export loses those lines.\n\n")
 parts = [section(els[k]['text'], k) for _, k in chapters] + [section('RAID register', page='p4')]
+
+
+def step_name(d):
+    rows = sorted(d.get('rows', {}).values(), key=lambda r: r['at'])
+    return rows[0].get('c1', '') if rows and str(rows[0].get('c2', '')).startswith('Step model') else None
+
+
+# step models (SIPOC tables) that sit outside every chapter container, sorted by step number
+loose = sorted((step_name(d), k) for k, d in els.items() if d.get('type') == 'table' and not d.get('page')
+               and step_name(d) and not any(inside(d, c) for _, c in chapters))
+parts.append('# Step models\n\n' + '\n\n'.join(table(els[k]) for _, k in loose) + '\n')
 os.makedirs(out, exist_ok=True)
 open(os.path.join(out, 'work.md'), 'w').write(note + '\n\n'.join(parts))
 open(os.path.join(out, 'method.md'), 'w').write(section('Methods', page='p2'))
