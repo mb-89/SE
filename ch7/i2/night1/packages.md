@@ -21,7 +21,8 @@ merged, and pushes its own branch. The integrator checks each result and merges 
 | MF1.2 | content, agent review | session_01HPuFoGmCQGDuSJkRbf8UgB | green; 9 manifests, 18 commands; a test reads the stories' usage and checks each command and key is in one manifest; owner choices for guards and component keys low-medium; about 5 minutes | 0 | yes; the person blesses the owner choices |
 | VC1.1 | port, agent review | session_01HPuFoJr9cazGBYUXXWggAE | green, real suites green with -race; kept cat-file process behind the port; lease declared, real lease left to VC1.2; the vc/read item shape is a guess; about 8 minutes | 0 | yes; a short look at the port's method list |
 | RG1.1 | port, person review, trivial | session_01HPuFoGN6qgRUws46D2xnyA | green; 17 tools; old-tools list: 6 ported, 4 kept outside, 40 dropped with reasons; old TOML registry kept for RG1.2; about 5 minutes | 0 | code yes; the dropped list needs the person ("trivial" fits the code, not the list) |
-| LOG1.1 | feature, agent review | session_01HPuFoKaEfz8fycqMvnuEGi | running | | |
+| LOG1.1 | feature, agent review | session_01HPuFoKaEfz8fycqMvnuEGi | green, door suite green with -race; one file per session in the state folder; a cut line repaired; nothing starts the Log element yet; about 7 minutes | 0 | yes; open: who hosts long-lived responders (crosses packages) |
 | RG1.2 | port, person review | session_01HPuFoJvb19DjJsepCJQLpG | running | | |
 | VC1.2 | feature, agent review | (starting) | running | | |
 | VC1.2 | feature, agent review | session_01HPuFoL4eUDtZ5CQqGoK4YZ | running | | |
+| IT1.1 | feature, agent review | (starting) | running | | |
