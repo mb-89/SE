@@ -1,174 +1,174 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1000" font-family="Helvetica, Arial, sans-serif" font-size="11">
 <rect width="1200" height="1000" fill="#fff"/>
-<text x="16" y="24" font-size="16" font-weight="bold">Preliminary schedule: 50 packages on 3 workers, 35 days</text>
+<text x="16" y="24" font-size="16" font-weight="bold">Preliminary schedule: 50 packages on 3 workers, 35.5 days</text>
 <text x="16" y="44" fill="#555">Bar colour = milestone (blue M1 skeleton, green M2 without the board, gold M3 inner loop, purple M4 learn and ship); faded = spike; dark outline = enabler phase</text>
-<line x1="496.6" y1="56" x2="496.6" y2="976" stroke="#333" stroke-dasharray="4 3"/><text x="500.6" y="66" fill="#333">enabler phase ends</text>
+<line x1="493.2" y1="56" x2="493.2" y2="976" stroke="#333" stroke-dasharray="4 3"/><text x="497.2" y="66" fill="#333">enabler phase ends</text>
 <line x1="260.0" y1="56" x2="260.0" y2="976" stroke="#eee"/><text x="260.0" y="990" text-anchor="middle" fill="#888">0</text>
-<line x1="312.57142857142856" y1="56" x2="312.57142857142856" y2="976" stroke="#eee"/><text x="312.57142857142856" y="990" text-anchor="middle" fill="#888">2</text>
-<line x1="365.1428571428571" y1="56" x2="365.1428571428571" y2="976" stroke="#eee"/><text x="365.1428571428571" y="990" text-anchor="middle" fill="#888">4</text>
-<line x1="417.7142857142857" y1="56" x2="417.7142857142857" y2="976" stroke="#eee"/><text x="417.7142857142857" y="990" text-anchor="middle" fill="#888">6</text>
-<line x1="470.2857142857143" y1="56" x2="470.2857142857143" y2="976" stroke="#eee"/><text x="470.2857142857143" y="990" text-anchor="middle" fill="#888">8</text>
-<line x1="522.8571428571429" y1="56" x2="522.8571428571429" y2="976" stroke="#eee"/><text x="522.8571428571429" y="990" text-anchor="middle" fill="#888">10</text>
-<line x1="575.4285714285714" y1="56" x2="575.4285714285714" y2="976" stroke="#eee"/><text x="575.4285714285714" y="990" text-anchor="middle" fill="#888">12</text>
-<line x1="628.0" y1="56" x2="628.0" y2="976" stroke="#eee"/><text x="628.0" y="990" text-anchor="middle" fill="#888">14</text>
-<line x1="680.5714285714286" y1="56" x2="680.5714285714286" y2="976" stroke="#eee"/><text x="680.5714285714286" y="990" text-anchor="middle" fill="#888">16</text>
-<line x1="733.1428571428571" y1="56" x2="733.1428571428571" y2="976" stroke="#eee"/><text x="733.1428571428571" y="990" text-anchor="middle" fill="#888">18</text>
-<line x1="785.7142857142857" y1="56" x2="785.7142857142857" y2="976" stroke="#eee"/><text x="785.7142857142857" y="990" text-anchor="middle" fill="#888">20</text>
-<line x1="838.2857142857142" y1="56" x2="838.2857142857142" y2="976" stroke="#eee"/><text x="838.2857142857142" y="990" text-anchor="middle" fill="#888">22</text>
-<line x1="890.8571428571429" y1="56" x2="890.8571428571429" y2="976" stroke="#eee"/><text x="890.8571428571429" y="990" text-anchor="middle" fill="#888">24</text>
-<line x1="943.4285714285714" y1="56" x2="943.4285714285714" y2="976" stroke="#eee"/><text x="943.4285714285714" y="990" text-anchor="middle" fill="#888">26</text>
-<line x1="996.0" y1="56" x2="996.0" y2="976" stroke="#eee"/><text x="996.0" y="990" text-anchor="middle" fill="#888">28</text>
-<line x1="1048.5714285714284" y1="56" x2="1048.5714285714284" y2="976" stroke="#eee"/><text x="1048.5714285714284" y="990" text-anchor="middle" fill="#888">30</text>
-<line x1="1101.142857142857" y1="56" x2="1101.142857142857" y2="976" stroke="#eee"/><text x="1101.142857142857" y="990" text-anchor="middle" fill="#888">32</text>
-<line x1="1153.7142857142858" y1="56" x2="1153.7142857142858" y2="976" stroke="#eee"/><text x="1153.7142857142858" y="990" text-anchor="middle" fill="#888">34</text>
-<text x="16" y="72">BR1 Worker brief from a card</text>
-<rect x="260.0" y="62" width="26.3" height="13" rx="2" fill="#3b6fb6" opacity="1" stroke="#111" stroke-width="1.5"/>
-<text x="290.3" y="72" fill="#666">w2</text>
+<line x1="311.830985915493" y1="56" x2="311.830985915493" y2="976" stroke="#eee"/><text x="311.830985915493" y="990" text-anchor="middle" fill="#888">2</text>
+<line x1="363.6619718309859" y1="56" x2="363.6619718309859" y2="976" stroke="#eee"/><text x="363.6619718309859" y="990" text-anchor="middle" fill="#888">4</text>
+<line x1="415.49295774647885" y1="56" x2="415.49295774647885" y2="976" stroke="#eee"/><text x="415.49295774647885" y="990" text-anchor="middle" fill="#888">6</text>
+<line x1="467.32394366197184" y1="56" x2="467.32394366197184" y2="976" stroke="#eee"/><text x="467.32394366197184" y="990" text-anchor="middle" fill="#888">8</text>
+<line x1="519.1549295774648" y1="56" x2="519.1549295774648" y2="976" stroke="#eee"/><text x="519.1549295774648" y="990" text-anchor="middle" fill="#888">10</text>
+<line x1="570.9859154929577" y1="56" x2="570.9859154929577" y2="976" stroke="#eee"/><text x="570.9859154929577" y="990" text-anchor="middle" fill="#888">12</text>
+<line x1="622.8169014084507" y1="56" x2="622.8169014084507" y2="976" stroke="#eee"/><text x="622.8169014084507" y="990" text-anchor="middle" fill="#888">14</text>
+<line x1="674.6478873239437" y1="56" x2="674.6478873239437" y2="976" stroke="#eee"/><text x="674.6478873239437" y="990" text-anchor="middle" fill="#888">16</text>
+<line x1="726.4788732394367" y1="56" x2="726.4788732394367" y2="976" stroke="#eee"/><text x="726.4788732394367" y="990" text-anchor="middle" fill="#888">18</text>
+<line x1="778.3098591549297" y1="56" x2="778.3098591549297" y2="976" stroke="#eee"/><text x="778.3098591549297" y="990" text-anchor="middle" fill="#888">20</text>
+<line x1="830.1408450704225" y1="56" x2="830.1408450704225" y2="976" stroke="#eee"/><text x="830.1408450704225" y="990" text-anchor="middle" fill="#888">22</text>
+<line x1="881.9718309859155" y1="56" x2="881.9718309859155" y2="976" stroke="#eee"/><text x="881.9718309859155" y="990" text-anchor="middle" fill="#888">24</text>
+<line x1="933.8028169014085" y1="56" x2="933.8028169014085" y2="976" stroke="#eee"/><text x="933.8028169014085" y="990" text-anchor="middle" fill="#888">26</text>
+<line x1="985.6338028169014" y1="56" x2="985.6338028169014" y2="976" stroke="#eee"/><text x="985.6338028169014" y="990" text-anchor="middle" fill="#888">28</text>
+<line x1="1037.4647887323945" y1="56" x2="1037.4647887323945" y2="976" stroke="#eee"/><text x="1037.4647887323945" y="990" text-anchor="middle" fill="#888">30</text>
+<line x1="1089.2957746478874" y1="56" x2="1089.2957746478874" y2="976" stroke="#eee"/><text x="1089.2957746478874" y="990" text-anchor="middle" fill="#888">32</text>
+<line x1="1141.1267605633802" y1="56" x2="1141.1267605633802" y2="976" stroke="#eee"/><text x="1141.1267605633802" y="990" text-anchor="middle" fill="#888">34</text>
+<text x="16" y="72">PL1 se plan - cards, schedule and Gant</text>
+<rect x="260.0" y="62" width="51.8" height="13" rx="2" fill="#3b6fb6" opacity="1" stroke="#111" stroke-width="1.5"/>
+<text x="315.8" y="72" fill="#666">w3</text>
 <text x="16" y="90">SB1 Sandbox repository</text>
-<rect x="260.0" y="80" width="13.1" height="13" rx="2" fill="#3b6fb6" opacity="1" stroke="#111" stroke-width="1.5"/>
-<text x="277.1" y="90" fill="#666">w3</text>
+<rect x="260.0" y="80" width="13.0" height="13" rx="2" fill="#3b6fb6" opacity="1" stroke="#111" stroke-width="1.5"/>
+<text x="277.0" y="90" fill="#666">w2</text>
 <text x="16" y="108">SP1 Embedded NATS hub, one per machine</text>
-<rect x="260.0" y="98" width="26.3" height="13" rx="2" fill="#3b6fb6" opacity="0.55" stroke="#111" stroke-width="1.5"/>
-<text x="290.3" y="108" fill="#666">w1</text>
-<text x="16" y="126">PL1 se plan - cards, schedule and Gant</text>
-<rect x="273.1" y="116" width="52.6" height="13" rx="2" fill="#3b6fb6" opacity="1" stroke="#111" stroke-width="1.5"/>
-<text x="329.7" y="126" fill="#666">w3</text>
-<text x="16" y="144">DI1 Design input check</text>
-<rect x="286.3" y="134" width="26.3" height="13" rx="2" fill="#3b6fb6" opacity="1" stroke="#111" stroke-width="1.5"/>
-<text x="316.6" y="144" fill="#666">w2</text>
-<text x="16" y="162">MSG1 The message types and their contra</text>
-<rect x="286.3" y="152" width="52.6" height="13" rx="2" fill="#3b6fb6" opacity="1" stroke="#111" stroke-width="1.5"/>
-<text x="342.9" y="162" fill="#666">w1</text>
+<rect x="260.0" y="98" width="25.9" height="13" rx="2" fill="#3b6fb6" opacity="0.55" stroke="#111" stroke-width="1.5"/>
+<text x="289.9" y="108" fill="#666">w1</text>
+<text x="16" y="126">DI1 Design input check</text>
+<rect x="273.0" y="116" width="25.9" height="13" rx="2" fill="#3b6fb6" opacity="1" stroke="#111" stroke-width="1.5"/>
+<text x="302.9" y="126" fill="#666">w2</text>
+<text x="16" y="144">MSG1 The message types and their contra</text>
+<rect x="285.9" y="134" width="51.8" height="13" rx="2" fill="#3b6fb6" opacity="1" stroke="#111" stroke-width="1.5"/>
+<text x="341.7" y="144" fill="#666">w1</text>
+<text x="16" y="162">SP4 GitHub issues as the plan</text>
+<rect x="298.9" y="152" width="25.9" height="13" rx="2" fill="#b8860b" opacity="0.55" stroke="#111" stroke-width="1.5"/>
+<text x="328.8" y="162" fill="#666">w2</text>
 <text x="16" y="180">SP2 CUE for the process model and the </text>
-<rect x="312.6" y="170" width="39.4" height="13" rx="2" fill="#2e8b57" opacity="0.55"/>
-<text x="356.0" y="180" fill="#666">w2</text>
-<text x="16" y="198">TL1 Side tools callable as se tool</text>
-<rect x="325.7" y="188" width="39.4" height="13" rx="2" fill="#2e8b57" opacity="1"/>
-<text x="369.1" y="198" fill="#666">w3</text>
+<rect x="311.8" y="170" width="38.9" height="13" rx="2" fill="#2e8b57" opacity="0.55"/>
+<text x="354.7" y="180" fill="#666">w3</text>
+<text x="16" y="198">IS1 Packages as issues and the worker </text>
+<rect x="324.8" y="188" width="38.9" height="13" rx="2" fill="#3b6fb6" opacity="1" stroke="#111" stroke-width="1.5"/>
+<text x="367.7" y="198" fill="#666">w2</text>
 <text x="16" y="216">HUB1 The hub in the se daemon</text>
-<rect x="338.9" y="206" width="65.7" height="13" rx="2" fill="#3b6fb6" opacity="1" stroke="#111" stroke-width="1.5"/>
-<text x="408.6" y="216" fill="#666">w1</text>
+<rect x="337.7" y="206" width="64.8" height="13" rx="2" fill="#3b6fb6" opacity="1" stroke="#111" stroke-width="1.5"/>
+<text x="406.5" y="216" fill="#666">w1</text>
 <text x="16" y="234">RG1 The tool registry - one source for</text>
-<rect x="352.0" y="224" width="65.7" height="13" rx="2" fill="#3b6fb6" opacity="1" stroke="#111" stroke-width="1.5"/>
-<text x="421.7" y="234" fill="#666">w2</text>
+<rect x="350.7" y="224" width="64.8" height="13" rx="2" fill="#3b6fb6" opacity="1" stroke="#111" stroke-width="1.5"/>
+<text x="419.5" y="234" fill="#666">w3</text>
 <text x="16" y="252">VC1 The version control port</text>
-<rect x="365.1" y="242" width="52.6" height="13" rx="2" fill="#2e8b57" opacity="1" stroke="#111" stroke-width="1.5"/>
-<text x="421.7" y="252" fill="#666">w3</text>
+<rect x="363.7" y="242" width="51.8" height="13" rx="2" fill="#2e8b57" opacity="1" stroke="#111" stroke-width="1.5"/>
+<text x="419.5" y="252" fill="#666">w2</text>
 <text x="16" y="270">LOG1 Log</text>
-<rect x="404.6" y="260" width="39.4" height="13" rx="2" fill="#3b6fb6" opacity="1" stroke="#111" stroke-width="1.5"/>
-<text x="448.0" y="270" fill="#666">w1</text>
+<rect x="402.5" y="260" width="38.9" height="13" rx="2" fill="#3b6fb6" opacity="1" stroke="#111" stroke-width="1.5"/>
+<text x="445.4" y="270" fill="#666">w1</text>
 <text x="16" y="288">AB1 The harness plugin and the hook cl</text>
-<rect x="417.7" y="278" width="78.9" height="13" rx="2" fill="#3b6fb6" opacity="1"/>
-<text x="500.6" y="288" fill="#666">w3</text>
+<rect x="415.5" y="278" width="77.7" height="13" rx="2" fill="#3b6fb6" opacity="1"/>
+<text x="497.2" y="288" fill="#666">w3</text>
 <text x="16" y="306">IT1 Items and the warm index</text>
-<rect x="417.7" y="296" width="78.9" height="13" rx="2" fill="#2e8b57" opacity="1" stroke="#111" stroke-width="1.5"/>
-<text x="500.6" y="306" fill="#666">w2</text>
+<rect x="415.5" y="296" width="77.7" height="13" rx="2" fill="#2e8b57" opacity="1" stroke="#111" stroke-width="1.5"/>
+<text x="497.2" y="306" fill="#666">w2</text>
 <text x="16" y="324">VC2 Checkpoints on the work branch</text>
-<rect x="444.0" y="314" width="39.4" height="13" rx="2" fill="#2e8b57" opacity="1"/>
-<text x="487.4" y="324" fill="#666">w1</text>
-<text x="16" y="342">TL2 Call listener as a side tool</text>
-<rect x="483.4" y="332" width="26.3" height="13" rx="2" fill="#2e8b57" opacity="1"/>
-<text x="513.7" y="342" fill="#666">w1</text>
+<rect x="441.4" y="314" width="38.9" height="13" rx="2" fill="#2e8b57" opacity="1"/>
+<text x="484.3" y="324" fill="#666">w1</text>
+<text x="16" y="342">TL1 Side tools callable as se tool</text>
+<rect x="480.3" y="332" width="38.9" height="13" rx="2" fill="#2e8b57" opacity="1"/>
+<text x="523.2" y="342" fill="#666">w1</text>
 <text x="16" y="360">PS2 Templates with inheritance</text>
-<rect x="496.6" y="350" width="78.9" height="13" rx="2" fill="#2e8b57" opacity="1"/>
-<text x="579.4" y="360" fill="#666">w3</text>
+<rect x="493.2" y="350" width="77.7" height="13" rx="2" fill="#2e8b57" opacity="1"/>
+<text x="575.0" y="360" fill="#666">w3</text>
 <text x="16" y="378">ST1 Settings</text>
-<rect x="496.6" y="368" width="65.7" height="13" rx="2" fill="#2e8b57" opacity="1"/>
-<text x="566.3" y="378" fill="#666">w2</text>
+<rect x="493.2" y="368" width="64.8" height="13" rx="2" fill="#2e8b57" opacity="1"/>
+<text x="562.0" y="378" fill="#666">w2</text>
 <text x="16" y="396">PS1 The process model in CUE</text>
-<rect x="509.7" y="386" width="105.1" height="13" rx="2" fill="#2e8b57" opacity="1"/>
-<text x="618.9" y="396" fill="#666">w1</text>
+<rect x="519.2" y="386" width="103.7" height="13" rx="2" fill="#2e8b57" opacity="1"/>
+<text x="626.8" y="396" fill="#666">w1</text>
 <text x="16" y="414">PS3 Guards and verdicts</text>
-<rect x="562.3" y="404" width="65.7" height="13" rx="2" fill="#3b6fb6" opacity="1"/>
-<text x="632.0" y="414" fill="#666">w2</text>
+<rect x="558.0" y="404" width="64.8" height="13" rx="2" fill="#3b6fb6" opacity="1"/>
+<text x="626.8" y="414" fill="#666">w2</text>
 <text x="16" y="432">CK1 Findings and the push rule</text>
-<rect x="575.4" y="422" width="65.7" height="13" rx="2" fill="#3b6fb6" opacity="1"/>
-<text x="645.1" y="432" fill="#666">w3</text>
+<rect x="571.0" y="422" width="64.8" height="13" rx="2" fill="#3b6fb6" opacity="1"/>
+<text x="639.8" y="432" fill="#666">w3</text>
 <text x="16" y="450">IN1 Installation with the answers file</text>
-<rect x="614.9" y="440" width="78.9" height="13" rx="2" fill="#2e8b57" opacity="1"/>
-<text x="697.7" y="450" fill="#666">w1</text>
+<rect x="622.8" y="440" width="77.7" height="13" rx="2" fill="#2e8b57" opacity="1"/>
+<text x="704.6" y="450" fill="#666">w1</text>
 <text x="16" y="468">WQ1 Step states and what next</text>
-<rect x="628.0" y="458" width="78.9" height="13" rx="2" fill="#2e8b57" opacity="1"/>
-<text x="710.9" y="468" fill="#666">w2</text>
+<rect x="622.8" y="458" width="77.7" height="13" rx="2" fill="#2e8b57" opacity="1"/>
+<text x="704.6" y="468" fill="#666">w2</text>
 <text x="16" y="486">CK2 Trace derived from what exists</text>
-<rect x="641.1" y="476" width="65.7" height="13" rx="2" fill="#2e8b57" opacity="1"/>
-<text x="710.9" y="486" fill="#666">w3</text>
-<text x="16" y="504">IT2 Named values</text>
-<rect x="693.7" y="494" width="65.7" height="13" rx="2" fill="#2e8b57" opacity="1"/>
-<text x="763.4" y="504" fill="#666">w1</text>
-<text x="16" y="522">EX1 Explain</text>
-<rect x="706.9" y="512" width="39.4" height="13" rx="2" fill="#2e8b57" opacity="1"/>
-<text x="750.3" y="522" fill="#666">w2</text>
+<rect x="635.8" y="476" width="64.8" height="13" rx="2" fill="#2e8b57" opacity="1"/>
+<text x="704.6" y="486" fill="#666">w3</text>
+<text x="16" y="504">EX1 Explain</text>
+<rect x="700.6" y="494" width="38.9" height="13" rx="2" fill="#2e8b57" opacity="1"/>
+<text x="743.4" y="504" fill="#666">w2</text>
+<text x="16" y="522">IT2 Named values</text>
+<rect x="700.6" y="512" width="64.8" height="13" rx="2" fill="#2e8b57" opacity="1"/>
+<text x="769.4" y="522" fill="#666">w1</text>
 <text x="16" y="540">PS4 Foreign projects</text>
-<rect x="706.9" y="530" width="39.4" height="13" rx="2" fill="#2e8b57" opacity="1"/>
-<text x="750.3" y="540" fill="#666">w3</text>
-<text x="16" y="558">SP4 GitHub issues as the plan</text>
-<rect x="746.3" y="548" width="26.3" height="13" rx="2" fill="#b8860b" opacity="0.55"/>
-<text x="776.6" y="558" fill="#666">w3</text>
-<text x="16" y="576">SP5 Save in place from a self-containe</text>
-<rect x="746.3" y="566" width="13.1" height="13" rx="2" fill="#b8860b" opacity="0.55"/>
-<text x="763.4" y="576" fill="#666">w2</text>
-<text x="16" y="594">AB2 The start port and its ACP adapter</text>
-<rect x="759.4" y="584" width="78.9" height="13" rx="2" fill="#b8860b" opacity="1"/>
-<text x="842.3" y="594" fill="#666">w2</text>
-<text x="16" y="612">PG1 The base page</text>
-<rect x="759.4" y="602" width="65.7" height="13" rx="2" fill="#b8860b" opacity="1"/>
-<text x="829.1" y="612" fill="#666">w1</text>
+<rect x="700.6" y="530" width="38.9" height="13" rx="2" fill="#2e8b57" opacity="1"/>
+<text x="743.4" y="540" fill="#666">w3</text>
+<text x="16" y="558">SP5 Save in place from a self-containe</text>
+<rect x="739.4" y="548" width="13.0" height="13" rx="2" fill="#b8860b" opacity="0.55"/>
+<text x="756.4" y="558" fill="#666">w3</text>
+<text x="16" y="576">TL2 Call listener as a side tool</text>
+<rect x="739.4" y="566" width="25.9" height="13" rx="2" fill="#2e8b57" opacity="1"/>
+<text x="769.4" y="576" fill="#666">w2</text>
+<text x="16" y="594">PG1 The base page</text>
+<rect x="752.4" y="584" width="64.8" height="13" rx="2" fill="#b8860b" opacity="1"/>
+<text x="821.2" y="594" fill="#666">w3</text>
+<text x="16" y="612">AB2 The start port and its ACP adapter</text>
+<rect x="765.4" y="602" width="77.7" height="13" rx="2" fill="#b8860b" opacity="1"/>
+<text x="847.1" y="612" fill="#666">w1</text>
 <text x="16" y="630">WQ2 The plan in GitHub issues</text>
-<rect x="772.6" y="620" width="78.9" height="13" rx="2" fill="#b8860b" opacity="1"/>
-<text x="855.4" y="630" fill="#666">w3</text>
+<rect x="765.4" y="620" width="77.7" height="13" rx="2" fill="#b8860b" opacity="1"/>
+<text x="847.1" y="630" fill="#666">w2</text>
 <text x="16" y="648">PG2 Forms from templates</text>
-<rect x="825.1" y="638" width="78.9" height="13" rx="2" fill="#b8860b" opacity="1"/>
-<text x="908.0" y="648" fill="#666">w1</text>
+<rect x="817.2" y="638" width="77.7" height="13" rx="2" fill="#b8860b" opacity="1"/>
+<text x="898.9" y="648" fill="#666">w3</text>
 <text x="16" y="666">AB4 Verdicts at the agent's doors and </text>
-<rect x="838.3" y="656" width="52.6" height="13" rx="2" fill="#2e8b57" opacity="1"/>
-<text x="894.9" y="666" fill="#666">w2</text>
+<rect x="843.1" y="656" width="51.8" height="13" rx="2" fill="#2e8b57" opacity="1"/>
+<text x="898.9" y="666" fill="#666">w1</text>
 <text x="16" y="684">PG4 Reserved acts on a page</text>
-<rect x="851.4" y="674" width="52.6" height="13" rx="2" fill="#b8860b" opacity="1"/>
-<text x="908.0" y="684" fill="#666">w3</text>
+<rect x="843.1" y="674" width="51.8" height="13" rx="2" fill="#b8860b" opacity="1"/>
+<text x="898.9" y="684" fill="#666">w2</text>
 <text x="16" y="702">CK3 Test selection on the Go test cach</text>
-<rect x="890.9" y="692" width="78.9" height="13" rx="2" fill="#b8860b" opacity="1"/>
-<text x="973.7" y="702" fill="#666">w2</text>
+<rect x="894.9" y="692" width="77.7" height="13" rx="2" fill="#b8860b" opacity="1"/>
+<text x="976.7" y="702" fill="#666">w1</text>
 <text x="16" y="720">WQ3 The dispatcher</text>
-<rect x="904.0" y="710" width="52.6" height="13" rx="2" fill="#b8860b" opacity="1"/>
-<text x="960.6" y="720" fill="#666">w3</text>
+<rect x="894.9" y="710" width="51.8" height="13" rx="2" fill="#b8860b" opacity="1"/>
+<text x="950.8" y="720" fill="#666">w3</text>
 <text x="16" y="738">WQ5 Bless and the person's queue</text>
-<rect x="904.0" y="728" width="78.9" height="13" rx="2" fill="#b8860b" opacity="1"/>
-<text x="986.9" y="738" fill="#666">w1</text>
+<rect x="894.9" y="728" width="77.7" height="13" rx="2" fill="#b8860b" opacity="1"/>
+<text x="976.7" y="738" fill="#666">w2</text>
 <text x="16" y="756">AB3 Fallback adapters - headless comma</text>
-<rect x="956.6" y="746" width="39.4" height="13" rx="2" fill="#b8860b" opacity="1"/>
-<text x="1000.0" y="756" fill="#666">w3</text>
+<rect x="946.8" y="746" width="38.9" height="13" rx="2" fill="#b8860b" opacity="1"/>
+<text x="989.6" y="756" fill="#666">w3</text>
 <text x="16" y="774">WQ4 Workers push their own package to </text>
-<rect x="969.7" y="764" width="65.7" height="13" rx="2" fill="#b8860b" opacity="1"/>
-<text x="1039.4" y="774" fill="#666">w2</text>
+<rect x="972.7" y="764" width="64.8" height="13" rx="2" fill="#b8860b" opacity="1"/>
+<text x="1041.5" y="774" fill="#666">w1</text>
 <text x="16" y="792">WQ6 The ticket rail</text>
-<rect x="982.9" y="782" width="52.6" height="13" rx="2" fill="#b8860b" opacity="1"/>
-<text x="1039.4" y="792" fill="#666">w1</text>
+<rect x="972.7" y="782" width="51.8" height="13" rx="2" fill="#b8860b" opacity="1"/>
+<text x="1028.5" y="792" fill="#666">w2</text>
 <text x="16" y="810">LN1 Notes and the field report</text>
-<rect x="996.0" y="800" width="65.7" height="13" rx="2" fill="#8e44ad" opacity="1"/>
-<text x="1065.7" y="810" fill="#666">w3</text>
-<text x="16" y="828">BM1 Benchmark replay</text>
-<rect x="1035.4" y="818" width="52.6" height="13" rx="2" fill="#8e44ad" opacity="1"/>
-<text x="1092.0" y="828" fill="#666">w2</text>
-<text x="16" y="846">PG3 Comments and share for review</text>
-<rect x="1035.4" y="836" width="65.7" height="13" rx="2" fill="#8e44ad" opacity="1"/>
-<text x="1105.1" y="846" fill="#666">w1</text>
+<rect x="985.6" y="800" width="64.8" height="13" rx="2" fill="#8e44ad" opacity="1"/>
+<text x="1054.4" y="810" fill="#666">w3</text>
+<text x="16" y="828">PG3 Comments and share for review</text>
+<rect x="1024.5" y="818" width="64.8" height="13" rx="2" fill="#8e44ad" opacity="1"/>
+<text x="1093.3" y="828" fill="#666">w2</text>
+<text x="16" y="846">BM1 Benchmark replay</text>
+<rect x="1037.5" y="836" width="51.8" height="13" rx="2" fill="#8e44ad" opacity="1"/>
+<text x="1093.3" y="846" fill="#666">w1</text>
 <text x="16" y="864">LN2 The retro</text>
-<rect x="1061.7" y="854" width="78.9" height="13" rx="2" fill="#8e44ad" opacity="1"/>
-<text x="1144.6" y="864" fill="#666">w3</text>
+<rect x="1050.4" y="854" width="77.7" height="13" rx="2" fill="#8e44ad" opacity="1"/>
+<text x="1132.2" y="864" fill="#666">w3</text>
 <text x="16" y="882">CK5 Release and release notes</text>
-<rect x="1088.0" y="872" width="52.6" height="13" rx="2" fill="#8e44ad" opacity="1"/>
-<text x="1144.6" y="882" fill="#666">w2</text>
+<rect x="1089.3" y="872" width="51.8" height="13" rx="2" fill="#8e44ad" opacity="1"/>
+<text x="1145.1" y="882" fill="#666">w1</text>
 <text x="16" y="900">CK6 Findings in the editor</text>
-<rect x="1101.1" y="890" width="52.6" height="13" rx="2" fill="#8e44ad" opacity="1"/>
-<text x="1157.7" y="900" fill="#666">w1</text>
+<rect x="1089.3" y="890" width="51.8" height="13" rx="2" fill="#8e44ad" opacity="1"/>
+<text x="1145.1" y="900" fill="#666">w2</text>
 <text x="16" y="918">CK4 Prose checks through Vale</text>
-<rect x="1140.6" y="908" width="39.4" height="13" rx="2" fill="#8e44ad" opacity="1"/>
-<text x="1184.0" y="918" fill="#666">w2</text>
+<rect x="1128.2" y="908" width="38.9" height="13" rx="2" fill="#8e44ad" opacity="1"/>
+<text x="1171.0" y="918" fill="#666">w3</text>
 <text x="16" y="936">SP3 jj beside Git for undo only</text>
-<rect x="1140.6" y="926" width="13.1" height="13" rx="2" fill="#8e44ad" opacity="0.55"/>
-<text x="1157.7" y="936" fill="#666">w3</text>
+<rect x="1141.1" y="926" width="13.0" height="13" rx="2" fill="#8e44ad" opacity="0.55"/>
+<text x="1158.1" y="936" fill="#666">w1</text>
 <text x="16" y="954">UN1 Undo as a side tool</text>
-<rect x="1153.7" y="944" width="26.3" height="13" rx="2" fill="#8e44ad" opacity="1"/>
+<rect x="1154.1" y="944" width="25.9" height="13" rx="2" fill="#8e44ad" opacity="1"/>
 <text x="1184.0" y="954" fill="#666">w1</text>
 </svg>

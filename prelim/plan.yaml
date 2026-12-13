@@ -64,17 +64,17 @@ packages:
   review: agent
   confidence: high
   milestone: M1
-- id: BR1
+- id: IS1
   phase: enabler
-  title: Worker brief from a card
+  title: Packages as issues and the worker skill
   element: Work queue
   kind: tool
-  serves: [C1.a, F57.d]
-  in: []
-  out: from a card and its design input, the brief a child session starts with - its branch, the files it owns, its tests, whom it reports to and its row range in the change log; the start port sends the same brief later
-  where: [se/internal/brief/]
-  test: the brief for each card with design input names branch, files, tests and a row range that overlaps no other open brief
-  days: 1
+  serves: [IF6.b, DEC-9d, C1.a, F54.c, F57.d]
+  in: [SP4]
+  out: one issue per package from the plan, with the iteration label and blocked-by links; a worker skill - take issue N, read it once, work it with the skills it names, write the output and the scrubbed field report back to the issue once, land with se push dev; until the dispatcher (WQ3) runs, the person or the SE agent starts each worker with "work on issue N"
+  where: [se/internal/issues/, the harness plugin's worker skill]
+  test: a sandbox package goes from its issue to dev and back - output and field report in the issue, a planted private value scrubbed, one read and one write per session
+  days: 1.5
   review: person
   confidence: medium
   milestone: M1
@@ -120,6 +120,7 @@ packages:
   confidence: high
   milestone: M4
 - id: SP4
+  phase: enabler
   title: GitHub issues as the plan
   element: Work queue
   kind: spike
@@ -425,7 +426,7 @@ packages:
   element: Agent binding
   kind: feature
   serves: [C1.a, C1.e, IF1.d, DEC-3c, DEC-3e, DEC-10a, DEC19, DEC23, DEC28]
-  in: [HUB1, MSG1, LOG1, BR1]
+  in: [HUB1, MSG1, LOG1, IS1]
   out: "the start port: \"start a session for package X\" with a brief; the ACP adapter starts the session, sets mode default, streams usage and notes into the log; a fake adapter for tests"
   where: [se/internal/agent/start/, se/internal/agent/acp/]
   test: a start message gives a running ACP session in default mode; its usage reaches the log; a fake adapter passes the same contract suite; a refused start falls to the next adapter
@@ -531,7 +532,7 @@ packages:
   element: Work queue
   kind: feature
   serves: [IF6.b, F56.a, F57.a, DEC-9d, DEC18]
-  in: [SP4, PS2, VC1]
+  in: [SP4, PS2, VC1, IS1]
   out: one issue per package with its card, design input and output in the body; blocked-by links; read once, write once with a re-read; a local plan file for tests
   where: [se/internal/work/plan/]
   test: a plan of ten packages round-trips through issues; a changed issue is merged before a write; a poll with nothing changed costs no rate limit
