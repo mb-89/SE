@@ -1,6 +1,6 @@
 {
  "counts": {
-  "functions": 230,
+  "functions": 234,
   "design rule": 9,
   "none": 0,
   "backlogged": 1
@@ -40,37 +40,37 @@
    "F4.a",
    "functions",
    "d3",
-   "Checks, Items, Undo, Version control, Work queue"
+   "Version control"
   ],
   [
    "F4.b",
    "functions",
    "d3",
-   "Checks, Items, Undo, Version control, Work queue"
+   "Version control"
   ],
   [
    "F4.c",
    "functions",
    "c1",
-   "Items, Work queue"
+   "Items"
   ],
   [
    "F4.d",
    "functions",
    "c1",
-   "Items, Work queue"
+   "Work queue"
   ],
   [
    "F4.e",
    "functions",
-   "c1",
-   "Items, Work queue"
+   "c1, d3",
+   "Items, Undo"
   ],
   [
    "F4.f",
    "functions",
    "c1",
-   "Items, Work queue"
+   "Items"
   ],
   [
    "F7.a",
@@ -82,7 +82,7 @@
    "F7.b",
    "functions",
    "c1, c2",
-   "Items, Work queue"
+   "Work queue"
   ],
   [
    "F7.c",
@@ -124,13 +124,13 @@
    "F8.c",
    "functions",
    "c3, d1",
-   "Pages, Process steps, Work queue"
+   "Process steps, Work queue"
   ],
   [
    "F8.d",
    "functions",
    "d3",
-   "Checks, Items, Undo, Version control, Work queue"
+   "Version control"
   ],
   [
    "F8.e",
@@ -142,7 +142,7 @@
    "F8.f",
    "functions",
    "c6",
-   "Checks, Process steps"
+   "Process steps"
   ],
   [
    "F8.g",
@@ -154,7 +154,7 @@
    "F8.h",
    "functions",
    "d1",
-   "Pages, Work queue"
+   "Work queue"
   ],
   [
    "F10.a",
@@ -166,61 +166,61 @@
    "F10.b",
    "functions",
    "c6",
-   "Checks, Process steps"
+   "Checks"
   ],
   [
    "F10.c",
    "functions",
    "c6",
-   "Checks, Process steps"
+   "Checks"
   ],
   [
    "F11.a",
    "functions",
    "c4",
-   "Agent binding, Settings"
+   "Settings"
   ],
   [
    "F11.b",
    "functions",
    "c4",
-   "Agent binding, Settings"
+   "Settings"
   ],
   [
    "F11.c",
    "functions",
    "c4",
-   "Agent binding, Settings"
+   "Settings"
   ],
   [
    "F11.d",
    "functions",
    "c4",
-   "Agent binding, Settings"
+   "Settings"
   ],
   [
    "F11.e",
    "functions",
    "c4",
-   "Agent binding, Settings"
+   "Settings"
   ],
   [
    "F11.f",
    "functions",
    "c4",
-   "Agent binding, Settings"
+   "Settings"
   ],
   [
    "F11.g",
    "functions",
    "c4",
-   "Agent binding, Settings"
+   "Settings"
   ],
   [
    "F11.h",
    "functions",
    "c4",
-   "Agent binding, Settings"
+   "Settings"
   ],
   [
    "F13.a",
@@ -232,7 +232,7 @@
    "F13.b",
    "functions",
    "c4",
-   "Agent binding, Settings"
+   "Settings"
   ],
   [
    "F13.c",
@@ -304,55 +304,61 @@
    "F22.a",
    "functions",
    "c13",
-   "Agent binding, Learn, Log"
+   "Learn"
   ],
   [
    "F22.b",
    "functions",
    "c13",
-   "Agent binding, Learn, Log"
+   "Learn"
   ],
   [
    "F22.c",
    "functions",
    "c13",
-   "Agent binding, Learn, Log"
+   "Learn"
   ],
   [
    "F22.d",
    "functions",
    "c13",
-   "Agent binding, Learn, Log"
+   "Learn"
   ],
   [
    "F22.e",
    "functions",
    "c13",
-   "Agent binding, Learn, Log"
+   "Learn"
   ],
   [
    "F22.f",
    "functions",
    "c13",
-   "Agent binding, Learn, Log"
+   "Learn"
   ],
   [
    "F22.g",
    "functions",
    "c13",
-   "Agent binding, Learn, Log"
+   "Learn"
   ],
   [
    "F22.h",
    "functions",
    "c13",
-   "Agent binding, Learn, Log"
+   "Learn"
+  ],
+  [
+   "F22.i",
+   "functions",
+   "c13",
+   "Learn"
   ],
   [
    "F26.a",
    "functions",
    "c7",
-   "Agent binding, Pages, Process steps"
+   "Process steps"
   ],
   [
    "F26.b",
@@ -370,7 +376,7 @@
    "F26.d",
    "functions",
    "c7",
-   "Agent binding, Pages, Process steps"
+   "Process steps"
   ],
   [
    "F29.a",
@@ -430,43 +436,43 @@
    "F32.a",
    "functions",
    "c6",
-   "Checks, Process steps"
+   "Checks"
   ],
   [
    "F32.b",
    "functions",
    "c6",
-   "Checks, Process steps"
+   "Checks"
   ],
   [
    "F32.c",
    "functions",
    "c6",
-   "Checks, Process steps"
+   "Checks"
   ],
   [
    "F32.d",
    "functions",
    "c6",
-   "Checks, Process steps"
+   "Checks"
   ],
   [
    "F32.e",
    "functions",
    "c6",
-   "Checks, Process steps"
+   "Checks"
   ],
   [
    "F32.f",
    "functions",
    "c6",
-   "Checks, Process steps"
+   "Checks"
   ],
   [
    "F32.g",
    "functions",
    "c6",
-   "Checks, Process steps"
+   "Checks"
   ],
   [
    "F33",
@@ -478,7 +484,7 @@
    "F37.a",
    "functions",
    "d3",
-   "Checks, Items, Undo, Version control, Work queue"
+   "Version control"
   ],
   [
    "F37.b",
@@ -502,7 +508,7 @@
    "F37.e",
    "functions",
    "c3, c6",
-   "Checks, Process steps"
+   "Process steps"
   ],
   [
    "F37.f",
@@ -514,7 +520,7 @@
    "F37.g",
    "functions",
    "d3",
-   "Checks, Items, Undo, Version control, Work queue"
+   "Version control"
   ],
   [
    "F43",
@@ -526,7 +532,7 @@
    "F44.a",
    "functions",
    "c6",
-   "Checks, Process steps"
+   "Process steps"
   ],
   [
    "F44.b",
@@ -538,19 +544,19 @@
    "F44.c",
    "functions",
    "c14, c6",
-   "Checks, Pages, Process steps"
+   "Pages, Process steps"
   ],
   [
    "F44.d",
    "functions",
    "c6",
-   "Checks, Process steps"
+   "Process steps"
   ],
   [
    "F44.e",
    "functions",
    "c6",
-   "Checks, Process steps"
+   "Checks"
   ],
   [
    "F47",
@@ -562,25 +568,25 @@
    "F51.a",
    "functions",
    "c7",
-   "Agent binding, Pages, Process steps"
+   "Agent binding, Process steps"
   ],
   [
    "F51.b",
    "functions",
    "c7",
-   "Agent binding, Pages, Process steps"
+   "Agent binding, Process steps"
   ],
   [
    "F51.c",
    "functions",
    "c7",
-   "Agent binding, Pages, Process steps"
+   "Agent binding, Process steps"
   ],
   [
    "F51.d",
    "functions",
    "c7, h0",
-   "Agent binding, Hub (fixed block), Pages, Process steps"
+   "Agent binding, Hub (fixed block), Process steps"
   ],
   [
    "F53.a",
@@ -632,6 +638,12 @@
   ],
   [
    "F54.d",
+   "functions",
+   "c13",
+   "Agent binding, Learn, Log"
+  ],
+  [
+   "F54.e",
    "functions",
    "c13",
    "Agent binding, Learn, Log"
@@ -898,55 +910,55 @@
    "F63.a",
    "functions",
    "c6",
-   "Checks, Process steps"
+   "Process steps"
   ],
   [
    "F63.b",
    "functions",
    "c14, c6",
-   "Checks, Pages, Process steps"
+   "Pages, Process steps"
   ],
   [
    "F63.c",
    "functions",
    "c6",
-   "Checks, Process steps"
+   "Process steps"
   ],
   [
    "F63.d",
    "functions",
    "c6",
-   "Checks, Process steps"
+   "Process steps"
   ],
   [
    "F63.e",
    "functions",
    "c6",
-   "Checks, Process steps"
+   "Process steps"
   ],
   [
    "F64.a",
    "functions",
    "c7",
-   "Agent binding, Pages, Process steps"
+   "Pages"
   ],
   [
    "F64.b",
    "functions",
    "c7",
-   "Agent binding, Pages, Process steps"
+   "Pages"
   ],
   [
    "F64.c",
    "functions",
    "c7",
-   "Agent binding, Pages, Process steps"
+   "Pages"
   ],
   [
    "F64.d",
    "functions",
    "c7",
-   "Agent binding, Pages, Process steps"
+   "Pages"
   ],
   [
    "IF1.a",
@@ -1012,19 +1024,19 @@
    "IF3.a",
    "functions",
    "d3",
-   "Checks, Items, Undo, Version control, Work queue"
+   "Version control"
   ],
   [
    "IF3.b",
    "functions",
    "d3",
-   "Checks, Items, Undo, Version control, Work queue"
+   "Version control"
   ],
   [
    "IF3.c",
    "functions",
    "d3",
-   "Checks, Items, Undo, Version control, Work queue"
+   "Version control"
   ],
   [
    "IF4.a",
@@ -1072,31 +1084,31 @@
    "IF6.a",
    "functions",
    "d3",
-   "Checks, Items, Undo, Version control, Work queue"
+   "Version control, Work queue"
   ],
   [
    "IF6.b",
    "functions",
    "d3",
-   "Checks, Items, Undo, Version control, Work queue"
+   "Version control, Work queue"
   ],
   [
    "IF6.c",
    "functions",
    "d3",
-   "Checks, Items, Undo, Version control, Work queue"
+   "Version control, Work queue"
   ],
   [
    "IF6.d",
    "functions",
    "d3",
-   "Checks, Items, Undo, Version control, Work queue"
+   "Version control, Work queue"
   ],
   [
    "IF6.e",
    "functions",
    "d3",
-   "Checks, Items, Undo, Version control, Work queue"
+   "Version control, Work queue"
   ],
   [
    "IF7.a",
@@ -1186,31 +1198,31 @@
    "C10",
    "functions",
    "c3, c4, d3",
-   "Agent binding, Checks, Items, Process steps, Settings, Undo, Version control, Work queue"
+   "Process steps, Settings, Version control"
   ],
   [
    "C11.a",
    "functions",
    "c1, c6",
-   "Checks, Items, Process steps, Work queue"
+   "Items, Process steps, Work queue"
   ],
   [
    "C11.b",
    "functions",
    "c1, c6",
-   "Checks, Items, Process steps, Work queue"
+   "Items, Process steps, Work queue"
   ],
   [
    "C11.c",
    "functions",
    "c1, c6",
-   "Checks, Items, Process steps, Work queue"
+   "Items, Process steps, Work queue"
   ],
   [
    "C11.d",
    "functions",
    "c1, c6",
-   "Checks, Items, Process steps, Work queue"
+   "Items, Process steps, Work queue"
   ],
   [
    "C12",
@@ -1222,7 +1234,7 @@
    "C13",
    "functions",
    "c10, c7, c9",
-   "Agent binding, Checks, Pages, Process steps, Work queue"
+   "Checks, Process steps, Work queue"
   ],
   [
    "C14",
@@ -1240,55 +1252,55 @@
    "Q2",
    "functions",
    "c1, c10, c2, c7, c9, d3, d4",
-   "Agent binding, Checks, Installation, Items, Pages, Process steps, Undo, Version control, Work queue"
+   "Agent binding, Checks, Installation, Items, Process steps, Work queue"
   ],
   [
    "Q3.a",
    "functions",
    "c7",
-   "Agent binding, Pages, Process steps"
+   "Agent binding"
   ],
   [
    "Q3.b",
    "functions",
    "c7",
-   "Agent binding, Pages, Process steps"
+   "Agent binding"
   ],
   [
    "Q4.a",
    "functions",
    "c5, d1, d4",
-   "Explain, Installation, Pages, Work queue"
+   "Explain, Installation, Work queue"
   ],
   [
    "Q4.b",
    "functions",
    "c5, d1, d4",
-   "Explain, Installation, Pages, Work queue"
+   "Explain, Installation, Work queue"
   ],
   [
    "Q5.a",
    "functions",
    "d1",
-   "Pages, Work queue"
+   "Work queue"
   ],
   [
    "Q5.b",
    "functions",
    "d1",
-   "Pages, Work queue"
+   "Work queue"
   ],
   [
    "Q5.c",
    "functions",
    "d1",
-   "Pages, Work queue"
+   "Work queue"
   ],
   [
    "Q5.d",
    "functions",
    "d1",
-   "Pages, Work queue"
+   "Work queue"
   ],
   [
    "Q6",
@@ -1306,7 +1318,7 @@
    "Q8",
    "functions",
    "c13, d2, d3, d5",
-   "Agent binding, Checks, Items, Learn, Log, Pages, Undo, Version control, Work queue"
+   "Agent binding, Learn, Pages, Work queue"
   ],
   [
    "Q9.a",
@@ -1318,13 +1330,13 @@
    "Q9.b",
    "functions",
    "c10, c7",
-   "Agent binding, Pages, Process steps, Work queue"
+   "Pages, Work queue"
   ],
   [
    "Q10",
    "functions",
    "c7",
-   "Agent binding, Pages, Process steps"
+   "Agent binding, Process steps"
   ],
   [
    "Q11.a",
@@ -1378,13 +1390,13 @@
    "Q14",
    "functions",
    "h0",
-   "Hub (fixed block)"
+   "Log"
   ],
   [
    "Q15",
    "functions",
    "d1, d2",
-   "Agent binding, Pages, Work queue"
+   "Agent binding, Work queue"
   ],
   [
    "Q18",
@@ -1396,13 +1408,13 @@
    "Q19.a",
    "functions",
    "c1",
-   "Items, Work queue"
+   "Items"
   ],
   [
    "Q19.b",
    "functions",
-   "c1",
-   "Items, Work queue"
+   "c1, d3",
+   "Undo"
   ],
   [
    "Q17.a",
@@ -1426,26 +1438,39 @@
    "Q20",
    "functions",
    "d1",
-   "Pages, Work queue"
+   "Work queue"
   ],
   [
    "Q21.a",
    "functions",
    "c1",
-   "Items, Work queue"
+   "Items"
   ],
   [
    "Q21.b",
    "functions",
    "c1",
-   "Items, Work queue"
+   "Items"
   ],
   [
    "Q21.c",
    "functions",
    "c1",
-   "Items, Work queue"
+   "Items"
+  ],
+  [
+   "Q21.d",
+   "functions",
+   "c1",
+   "Items"
+  ],
+  [
+   "Q21.e",
+   "functions",
+   "c1",
+   "Items"
   ]
  ],
- "functions_without_element": []
+ "functions_without_element": [],
+ "errors": []
 }

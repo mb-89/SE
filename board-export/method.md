@@ -196,7 +196,7 @@ A criterion without a definition or a way of judging is a finding.
 A budget is written in seconds on the reference machine, the cloud box, where a fixed reference task takes about 2 s. On another machine, the budget scales with the reference task's time there, timed just before in the same run. No machine factor is stored (CR-4). Model and network waits are logged but never budgeted. Tests never read the clock: the times are recorded and the retro reads them.
 
 **Gate preparation**
-The last step before every gate, always done: prune, read what the gate checks, and fix what can be fixed. List the open points and notes of the last review, each with its state. It is the last step that changes the work before the gate. The gate should find nothing. Step model: right of the Terms.
+The last step before every gate, always done: prune, read what the gate checks, and fix what can be fixed. List the open points and notes of the last review, each with its state. Run the trace tool: every requirement reaches the chapter's level, checked both ways, with no error (`ch5/i2/fit/trace56.py` until SE's Trace function exists). A trace error fails the gate. It is the last step that changes the work before the gate. The gate should find nothing. Step model: right of the Terms.
 
 **Words and IDs** (the prose scan checks both)
 - Words we do not use, because they say too little: "land" and "landing" (say "merge into `main`", or "release"); "graft" (say "combination"). A word goes on this list when a reader has to ask what it means.

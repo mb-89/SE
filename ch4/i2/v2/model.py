@@ -25,7 +25,7 @@ H = "hub"
 fn("h0","Carry messages",H,["Q14","Q17","F51.d"],["log"],["*"])
 fn("d1","Talk to the person","door",["IF4","Q20","F8.h","Q5","F8.c","Q4","Q15"],["request"],["answer","finding","page","state"],"person: chat, command line, pages")
 fn("d2","Bind the agent","door",["IF1","F1.b","F10.a","Q8","Q13","Q15"],["session","action","request","package"],["verdict","finding","step","package","answer"],"agent harness: hooks, MCP, child sessions")
-fn("d3","Keep the repository","door",["IF6","IF3","F4.a","F4.b","F37.a","F37.g","F8.d","Q2","Q8","C10"],["item"],["item","package"],"Git and its host")
+fn("d3","Keep the repository","door",["IF6","IF3","F4.a","F4.b","F4.e","Q19.b","F37.a","F37.g","F8.d","Q2","Q8","C10"],["item"],["item","package"],"Git and its host")
 fn("d4","Manage the installation","door",["F1.a","F1.c","F1.d","F1.e","F17","F62","IF2","IF10","C14","Q6","Q7","Q12","Q2","Q4"],["finding","answer"],["request"],"package managers, OS, releases")
 fn("d5","Exchange with colleagues","door",["F59","IF5","Q8"],["item","finding"],["page"],"colleagues: HTML files, branches")
 fn("d6","Run the benchmark","door",["F55","IF7","Q1"],["answer","log"],["request","log"],"benchmark suite")

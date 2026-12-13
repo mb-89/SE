@@ -76,6 +76,7 @@ packages:
   IT1:
     - from: quack5 src/index, src/note, src/front, src/yaml, src/owns, src/pointer
       take: The warm index over notes, front matter in writer's form, pointers and their resolver, owns.yaml per door.
+      evidence: quack5 spec/rationales/the-index-drops-cgo.md (SQLite through the pure Go driver with FTS5; at 50,000 files a search about 1 ms, a full rebuild 45 s); DEC29, Q21.
   IT2: []
   ST1:
     - from: quack5 src/q (layers.go, q.Cfg), src/modules/config, src/modules/settings, spec/design_output/config.md

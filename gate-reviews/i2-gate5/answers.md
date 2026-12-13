@@ -41,6 +41,9 @@ Verdict of round 1, by the person: pending.
 - **G5-1, G5-6:** see above. **G5-2:** the spike has "Back to 5.1". **G5-3:** `elements/interfaces.md` (pairs and the
   element DSM, derived by `interfaces55.py`). **G5-4:** the rejected reasons are true; options W also took are no longer
   rejected (6d, 10e, 4e name both). **G5-15:** the step models are exported with the board.
+- **G5-13:** the trace now goes through the facets that serve each requirement, checked both ways (CR-18 Part E). Every
+  element has a case (`fit/cases.md`). Gate preparation runs the trace tool from now on.
+- **G5-10:** DEC19's fallback no longer uses the SDK. **G5-17:** Q21 states the need; the design is DEC29.
 - **Words and IDs:** a Methods card bans unclear words ("landing", "graft") and states the ID rule.
 
 ## Process rule from this gate
