@@ -12,23 +12,23 @@ tests:
   IT1:
     serves: C1.a
     kind: test
-    given: "three ready packages in the sandbox plan, and no model or harness reachable"
-    when: "the dispatcher runs twice on the same plan state"
-    then: "each run starts exactly one fresh worker per ready package, the same three both times; no model call is made"
+    given: "the worker cap at 3 with the flow off; three ready packages, one planned and one taken package in the sandbox plan; no model or harness reachable"
+    when: "the dispatcher runs twice from the same plan state, with the sandbox reset between the runs"
+    then: "each run sends one session/start ask with role worker per ready package, the same three asks both times; no ask for the planned or the taken package; each worker starts in a new worktree with no earlier session (WE1); no model call is made"
 
   IT2:
     serves: C1.d
     kind: test
-    given: "the flow off with the worker cap at 1 and two ready packages; then the flow on with no item waiting for the person"
-    when: "the dispatcher runs in each state"
-    then: "with the flow off, the second worker waits until the first is done; with the flow on, workers follow the buffer (IT13); with nothing to review and nothing ready, no worker runs"
+    given: "the flow off with the shipped settings and two ready packages; then the flow on with marks 5 and 10, two workers running and the person blessing nothing"
+    when: "the dispatcher runs with the flow off; then, with the flow on, the workers put outputs in the queue while the person reviews nothing; then nothing is ready and nothing waits"
+    then: "with the flow off, the cap reads 1 and the second worker starts only after the first is done; with the flow on, when the count passes 10 each worker finishes its current package and stops, until no worker runs; with nothing to do, no worker starts"
 
   IT3:
     serves: F1.d
     kind: test
-    given: "a release that lists only Windows 11 and Ubuntu 24.04, and a faked operating system Debian 13"
-    when: "a session starts and a step runs"
-    then: "the start report warns once and names Debian 13; the step finishes as on a listed system"
+    given: "a release whose record lists only Windows 11 and Ubuntu 24.04, the systems its suite ran on; a faked operating system Debian 13; then a faked Ubuntu 24.04"
+    when: "a session starts and a step runs on each faked system"
+    then: "the release record lists the systems its suite ran on; on Debian 13 the status bar (until SP6 holds, the start report) warns once and names Debian 13, and the step finishes as on a listed system; on Ubuntu 24.04 there is no warning"
 
   IT4:
     serves: F22.c
@@ -40,23 +40,23 @@ tests:
   IT5:
     serves: F31.a
     kind: test
-    given: "a traced sample project with two design elements, their requirements, code files and a build script"
+    given: "a traced sample project with two design elements, their requirements, code files, a build script and one untraced file, and a fixture of the expected links"
     when: "the trace runs"
-    then: "each design element links to the requirements it serves; every code region and the build script link to one design element; an untraced file is an orphan finding"
+    then: "the links of trace/current equal the expected links: each design element to the requirements it serves, each code region and the build script to the design element it implements; the untraced file is an orphan warning (F31.c)"
 
   IT6:
     serves: F4.d
     kind: test
-    given: "a project made with SE 0.4.0"
-    when: "SE 0.4.1 opens it and its setup upgrade runs"
-    then: "se.yaml records 0.4.0 before the upgrade and 0.4.1 after, and the log names the template changes replayed"
+    given: "a new project made with SE 0.4.0"
+    when: "the project is made; then the person runs `se/RUNME setup upgrade` to 0.4.1"
+    then: "after the make, se.yaml records 0.4.0; after the upgrade, se.yaml records 0.4.1"
 
   IT7:
     serves: F4.e
     kind: test
-    given: "a sandbox project at a green checkpoint; then a seeded breaking commit; then a seeded conflicting state file"
-    when: "the what-next answer runs, and the person answers yes each time"
-    then: "the first answer names the breaking commit and the last good state, and the yes undoes the commit; the second goes back to the last good state; no recorded item is lost"
+    given: "a sandbox project at a green checkpoint; then a seeded breaking commit; then a seeded unresolved merge conflict in a step output that no undo removes"
+    when: "the what-next answer runs; the person first answers no, then yes, for each seed"
+    then: "each answer names what broke and the last good state; after the no, nothing changes; after the first yes, the breaking commit is undone; after the second yes, the project is at the last good state; every commit and item recorded before each seed is still in the history or the operation log"
 
   IT8:
     serves: F43
@@ -68,9 +68,9 @@ tests:
   IT9:
     serves: F44.c
     kind: test
-    given: "a work package issue and one requirement file in the sandbox"
-    when: "the cockpit renders both, and a commit adds a rendered view file"
-    then: "views and forms come from the data fields alone; the commit that adds the derived file is refused with Q5"
+    given: "a work package with its design input and output in its issue body on the GitHub fake, and one requirement file in the sandbox repository"
+    when: "the cockpit renders both as a view and a form, the tool schema of the requirement template is made, a data field and then a text outside the data fields change; then a commit adds a rendered view file"
+    then: "the input and output exist only in the issue body, the requirement only in its file; the data field change changes the view, the form and the schema, the other change changes none; the repository holds no view, form or schema file; the commit that adds the derived file is refused with Q5"
 
   IT10:
     serves: F44.d
@@ -82,86 +82,86 @@ tests:
   IT11:
     serves: F53.a
     kind: test
-    given: "an open requirement F12 in the sandbox trace"
-    when: "the agent marks F12 backlogged; then the person does it on the cockpit's plan view"
-    then: "the agent's mark is refused and the person is told in the status bar; the person's mark clips F12 and everything below it"
+    given: "an open requirement F12 in the sandbox trace (fixture trace/f12-with-its-branch.yaml)"
+    when: "the agent sends work/backlog for F12; then the person presses \"Backlog\" on F12 in the cockpit with a reason"
+    then: "the agent's ask is refused with Q5, its remedy names the cockpit's Backlog button, the person sees the refusal and F12 stays open; the person's mark records the reason and clips F12 and everything below it from the trace and the reviews"
 
   IT12:
     serves: F54.c
     kind: test
-    given: "a worker with two notes, a duplicate of one in the main session, and an open note in a local file"
-    when: "the worker finishes, then a gate opens, then a retro runs"
-    then: "the field report holds both notes; the duplicate merges; the gate lists the open note with its state; the retro collects it and the note is closed"
+    given: "a worker with two notes; a duplicate of one of them in the main session; two open notes N1 and N2 of the main session, N2 in a local file"
+    when: "the worker finishes; then a gate opens; then a retro runs"
+    then: "the field report holds both notes of the worker and the duplicate merges into one; the gate gives N1 a disposition; the retro gives N2 a disposition; after the retro no note is open and each has one of applied, dropped, backlogged or open point"
 
   IT13:
     serves: F57.c
     kind: test
-    given: "the flow on with marks 5 and 10, and a fake queue whose count the test sets"
-    when: "the count is 7, then 5, then 11, with more design inputs than outputs waiting"
-    then: "at 7 the number of workers stays; at 5 SE starts one, and it goes to the output front; at 11 one worker finishes its current package and stops"
+    given: "the flow on with the shipped marks 5 and 10, and a fake queue whose count the test sets; then the low mark set to 3"
+    when: "the count is 7, then 5, then 11, with more design inputs than outputs waiting; then, with the low mark 3, the count is 5"
+    then: "the marks read 5 and 10 from the settings; at 7 the number of workers stays; at 5 SE starts one, and it goes to the build front; at 11 one worker finishes its current package and stops; with the low mark 3, at 5 no worker starts"
 
   IT14:
     serves: F57.a
     kind: test
-    given: "a blessed architecture of the sample project"
-    when: "the cut runs"
-    then: "the plan holds packages that serve every requirement, with no cycle, each with its card fields (PL1)"
+    given: "the architecture of the sample project, first not blessed, then blessed"
+    when: "the cut runs before the bless and after it"
+    then: "before the bless the plan holds no package; after it the plan holds packages that serve every requirement, with no cycle, each with its card fields (PL1) and no time estimate"
 
   IT15:
     serves: F57.b
     kind: test
     given: "a plan and acceptance tests that are not blessed"
-    when: "the dispatcher is asked to start a build; then the person blesses the plan only; then the tests too"
-    then: "the first two starts are refused with Q5; after both blesses the build starts and every acceptance test is red"
+    when: "the dispatcher is asked to start a build; then the person presses \"Bless\" on the plan (plan/bless); then the dispatcher is asked again"
+    then: "the first start is refused with Q5; after the bless the build starts, and before any package is built every acceptance test and integration test is red"
 
   IT16:
     serves: F57.d
     kind: test
     given: "one ready package"
-    when: "a cloud worker, a local session, a colleague's agent and a person with the HTML form each take it in turn after a reset; and once two takers try at the same time"
-    then: "each take gives one owner and its output waits in the queue; of the two at once, one take is refused"
+    when: "a cloud worker, a local session, a colleague's agent and a person with the HTML form each take it in turn after a reset; once a second taker tries after a take; and once two takers try at the same time"
+    then: "each take gives one owner, work/packages names the taker, and its output waits in the queue; the take after a take is refused with Q5; of the two at once, one take is refused with Q5"
 
   IT17:
     serves: F57.h
     kind: test
-    given: "a worker that starts and finishes a package"
+    given: "two workers that start and finish one package each, with times from the fake clock, one slower than the other"
     when: "the retro runs"
-    then: "the local log holds the measured time of its design input and output; no file of the repository and no issue holds a time; the retro lists the slowest packages first"
+    then: "the local log holds the measured time of each design input and output; no file of the repository, no issue and no plan entry holds a time or an estimate; the retro lists the slower package first"
 
   IT18:
     serves: F57.i
     kind: test
     given: "packages A, then B built on A, both blessed; and a frozen design C whose input changes twice"
-    when: "the person sends A's output back; C's input changes a word; then a decision C rests on"
-    then: "B goes back with A; C is aligned with no note and its version history shows the change; the second change puts an align note on C for the person"
+    when: "the person sends A's output back; C's input changes a word that changes no decision, goal or test; then a decision C rests on changes"
+    then: "B is sent back with A; after the first change C is aligned with no note, its bless stands and its version history shows the change; the second change puts an align note on C for the person"
 
   IT19:
     serves: F58.a
     kind: test
-    given: "a plan with two streams in chapter 8"
-    when: "a stream is extended past gate 8, and another into iteration 3"
-    then: "both are refused with Q5; streams inside chapter 8 are kept"
+    given: "a chapter 7 plan with two streams in chapter 8 and their sync points"
+    when: "a stream is extended past gate 8, another into iteration 3, and a third is put in chapter 6"
+    then: "the plan holds both streams with their sync points; the three changes are refused with Q5; the streams inside chapter 8 are kept"
 
   IT20:
     serves: F64.b
     kind: test
     given: "the shipped defaults"
     when: "the autonomy settings are read"
-    then: "only a person is at the top rung; every agent role (SE agent, worker, reviewer, researcher) is below it"
+    then: "only a person is at the top rung; no agent role (SE agent, worker, reviewer, researcher) is at the top rung"
 
   IT21:
     serves: F8.e
     kind: test
     given: "a session where the person corrects the agent's term \"ticket\" to \"issue\""
-    when: "the session goes on past a compaction, and the next retro runs"
-    then: "the agent uses \"issue\" for the rest of the session; a note records the correction; the retro asks whether it becomes a rule"
+    when: "the session goes on past a forced compaction, and the next retro runs"
+    then: "a note records the correction; the session context re-stated after the compaction holds it (DEC-7b); the retro report proposes whether it becomes a rule"
 
   IT22:
     serves: IF4.c
     kind: test
-    given: "every template of the shipped process"
-    when: "each renders as a view and as a form, with the network off, and each listed page opens"
-    then: "all use the one base page; each view and form opens offline and saves with its data; the page list of IF4.c is complete"
+    given: "every template of the shipped process, and the pages of IF4.c: the cockpit with its views, the work item page, the template form, the retro report, the benchmark ask, the release confirmation and the documentation"
+    when: "each template renders as a view and as a form, with the network off; each page opens in a headless browser, saves, and opens again"
+    then: "all use the one base page and its one style; each view, form and page opens offline and opens again with the saved data; each page of the list exists"
 
   IT23:
     serves: IF4.f
@@ -188,34 +188,34 @@ tests:
     serves: IF6.b
     kind: test
     given: "a sandbox plan of three packages on the GitHub fake, and once on GitHub itself"
-    when: "the dispatcher reads the plan twice, a package's design input and output are blessed, and its pull request merges"
-    then: "one issue per package with blocked-by links and the assignee; input and output with their blesses in the issue body; the second read is conditional (ETag); the issue closes only after the merge"
+    when: "the dispatcher reads the plan twice; a package's design input and output are blessed; the agent tries to close its issue; its pull request merges"
+    then: "one issue per package with blocked-by links and the assignee; input and output with their blesses in the issue body, and the cockpit renders it as HTML; the second read is conditional (ETag); the agent's close is refused; the pull request names the issue with no closing keyword; the issue closes only after the merge"
 
   IT27:
     serves: IF6.d
     kind: test
-    given: "a sandbox project with a GitHub remote, and one with no remote"
-    when: "a package merges, a release is made and pages are hosted; then the same without a remote"
-    then: "the pull request, the release and the pages exist on the host; without a GitHub remote SE refuses with Q5 and names the remote it needs"
+    given: "a sandbox project with a remote on the GitHub fake, and once on GitHub; then a project with no remote, one with a remote on another host, and one with the network off"
+    when: "a package merges, a release is made and pages are hosted, in each project"
+    then: "on GitHub the pull request, the release and the pages exist on the host; with no remote, another host or no network, SE refuses with Q5 and names the GitHub remote it needs"
 
   IT28:
     serves: Q11.c
     kind: test
     given: "the contracts, with one reader that relies on a field no example of its name holds"
-    when: "the contract check runs"
-    then: "every expectation one element states of another is among the other's generated contract tests; the unmet field is an error"
+    when: "the contract check runs, and the stating component's contract tests run"
+    then: "every expectation one element states of another is among the other's generated contract tests; the unmet field is an error; the stating component's tests run against the stand-in of the other side"
 
   IT29:
     serves: Q11.d
     kind: test
-    given: "the Go module list of the se binary"
+    given: "the Go module list of the se binary, and a seeded module outside the boundaries that imports os"
     when: "an import check runs"
-    then: "only the boundary modules import the file system, os/exec, net, time or a model client; each boundary module has a contract test against its fake and once against the real side"
+    then: "only the boundary modules import the file system, Git, os/exec, net, time or a model client; the seeded module is an error; each boundary module has a contract in contracts.cue"
 
   IT30:
     serves: Q13
     kind: test
-    given: "the guidance files and their hashes, and two harness adapters (Claude Code and Copilot CLI over ACP)"
+    given: "the guidance files and their hashes, and two harness adapters: Claude Code, and a stand-in harness over ACP"
     when: "the work suite runs through each adapter"
     then: "both pass the same cases; no guidance file differs between the runs"
 
@@ -230,8 +230,8 @@ tests:
     serves: Q17.c
     kind: test
     given: "components A and B, where B needs A"
-    when: "A is removed"
-    then: "SE names A and B, with Q5; B is not left half working"
+    when: "A is removed; then B is used"
+    then: "at the removal and at B's use, SE names A and B in the Q5 form: A is missing for B"
 
   IT33:
     serves: Q2
@@ -243,15 +243,15 @@ tests:
   IT34:
     serves: Q20
     kind: test
-    given: "a cloud session with no shell"
-    when: "each act of a person in the stories is made once, through a session command or a page"
-    then: "each act applies; each reserved act is refused from the agent and applies on the page"
+    given: "a cloud session with no shell, and the command manifests"
+    when: "each act of a person in the stories is made once, through a session command or a page; the agent tries each reserved act"
+    then: "each command in the stories declares its places; each act applies; each reserved act is refused from the agent with Q5 and applies on the page"
 
   IT35:
     serves: Q3.a
     kind: test
     given: "a sample session on a clean machine, with a file tree snapshot outside SE's installation and the project"
-    when: "the session runs a full step, a check and a push"
+    when: "the session runs a full step with a note and a log line, a check and a push"
     then: "the file tree outside SE's installation and the project's repository is unchanged"
 
   IT36:
@@ -261,13 +261,13 @@ tests:
     when: "it follows them to start a session"
     then: "it reaches a running session"
     fixture: "a clean sandbox machine image and the README and learning path of the release"
-    rubric: "reached a running session: yes or no; each place it stopped or guessed, with the text that caused it"
+    rubric: "reached a running session (a start event of role main in session/events): yes or no; each place it stopped or guessed, with the text that caused it"
     pass: "yes, with no stop that needed outside knowledge"
     why: "whether the text is enough for a newcomer is a reading judgement; the reaching itself is checked mechanically by the session start"
 
   IT37:
     serves: Q9.b
     kind: test
-    given: "two persons, A and B, in the sandbox project"
+    given: "two persons, A and B, in the sandbox project, with times from the fake clock"
     when: "A blesses a design input, B gives a gate verdict, and A overrides a guard"
-    then: "the record of each act holds who and when: A, B, A, with their times"
+    then: "the record of each act holds who and when: A, B, A, with the times the fake clock gave"
