@@ -23,9 +23,11 @@ Assumes: your harness can load SE as an agent; today Claude Code.
 
 ### Start a new session in your harness and pick SE as the agent
 ```shell
-claude
-# expect: the start report says "SE 0.3.0" and "no project here yet"
+claude --agent se
+# expect: the status bar shows "SE 0", no findings, "no project here yet" and "?"
 ```
+Outside an SE project, `--agent se` picks SE; inside one, a plain `claude` does (Story 3). Without SP6, a start
+report says the same.
 
 ### Describe your problem freely
 The agent calls `se new` with a name it proposes from your words.
