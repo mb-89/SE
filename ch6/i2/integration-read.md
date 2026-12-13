@@ -65,3 +65,10 @@ Each item needs a change to a requirement, a story or a contract. The reader did
 2. **Contract `plan/schedule`.** Its `holds` names "estimate" and "the estimate against the deadline". F57.h, DEC-U26 and Story 11 say there is no estimate. IT14 and IT17 check that the plan holds no estimate. Change: remove the estimate from `plan/schedule`, or put the deadline view on measured times.
 3. **Story 11, "Bless each work item".** It says SE starts workers "up to the worker cap". C1.d and DEC-U27 say the flow has no fixed number of workers. IT2 and IT13 follow C1.d. Change: Story 11 says the buffer sets the number.
 4. **IF6, verification.** The board has one verification text for all IF6 facets. `verification.md` gives the same text to IF6.b and IF6.d, but the ETag and the issue close apply only to IF6.b. IT27 uses only the part for IF6.d. Change: give IF6.d its own sentence, "Test against the Git and GitHub fakes; once against GitHub".
+
+## Dispositions (integrator)
+
+1. Applied: F57.b's verification now reads "a build start before the plan bless, which covers the acceptance tests, is refused; after it, every acceptance test is red" (board).
+2. Applied: `plan/schedule` holds the projection against the deadline (F58.b), not an estimate.
+3. Applied: Story 11's table and usage say the buffer sets the number of workers (F57.c).
+4. Dropped: the IF6 verification is "Test per facet"; IT27 tests IF6.d's own words, so the shared text is enough.

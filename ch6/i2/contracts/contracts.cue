@@ -568,7 +568,7 @@ package contracts
 	type:      "package"
 	many:      "set"
 	key:       "id"
-	holds:     "the plan: each package with its stream, estimate, reviewer, start and end, the sync points and green points, and the estimate against the deadline (PL1)"
+	holds:     "the plan: each package with its stream, reviewer, start and end, the sync points and green points, and the projection against the deadline (F58.b, PL1)"
 	actions: ["open the progress map"]
 	invariant: #Packages
 	default:   #Empty // no plan

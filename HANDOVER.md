@@ -104,7 +104,9 @@ Where it stands:
   cross-cutting, 1 backlogged; all 663 contract tests placed on 90 packages.
 - 6.6 drafted: `ch6/i2/integration.yaml`, checked by `ch6/i2/it66.py` into `integration.md`: 37 tests (35 test, 1
   suite, 1 judged: Q4.b), each with its needs and green point. Inspections that a test can check became tests.
-  Open: step 3, the read by someone who did not write them.
+  Read by a session that did not write them (`integration-read.md`): 29 gaps fixed, 4 change requests, 3 applied
+  (F57.b verification, plan/schedule without estimate, Story 11 buffer), 1 dropped. 6.6 done.
+- Next: 6.7 work plan (streams, schedule, green points from `integration.md`, the person's bless).
 - Contracts are CUE assume-guarantee contracts (DEC-U34): `ch6/i2/contracts/contracts.cue` replaces names.yaml and
   types.yaml; `contracts63.py` runs `cue vet` and `cue export` (CUE v0.13.2: `go install
   cuelang.org/go/cmd/cue@v0.13.2`) and generates 558 contract tests into `contracts.md`. No open point. The gate
