@@ -101,6 +101,7 @@ type Index struct {
 	byID    map[string]string // id to path
 	byName  map[string]string // file name without .md to path; "" when two files share the name
 	lower   map[string]string // path to the lower-case text that Search reads
+	back    map[string][]Link // path to the links that reach it (links.go)
 }
 
 func newIndex() *Index {
@@ -483,6 +484,7 @@ func (x *Index) derive() {
 		f, _ := json.Marshal(e.Fields)
 		x.lower[p] = strings.ToLower(e.ID + "\n" + string(f) + "\n" + e.Body)
 	}
+	x.deriveLinks()
 }
 
 // Len gives the number of items.
