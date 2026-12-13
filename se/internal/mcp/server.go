@@ -13,6 +13,7 @@ import (
 	"math"
 	"slices"
 	"strings"
+	"time"
 
 	"se/internal/cli"
 	sio "se/internal/io"
@@ -35,6 +36,8 @@ type Server struct {
 	Answered func(request string) bool
 	// Hub is the machine's hub. nil: this run has none.
 	Hub sio.Hub
+	// Clock times the progress reports of a hub call (RG1.5). nil: no report.
+	Clock registry.Timer
 	// Session is the agent's session (its chat), as the harness names it; "" when it names none.
 	Session string
 	// Version is SE's version, for serverInfo.
@@ -59,7 +62,7 @@ func (s Server) Serve(in io.Reader, out io.Writer) error {
 		}
 		var result any
 		if e == nil {
-			result, e = s.serve(m)
+			result, e = s.serve(m, func(n any) error { return enc.Encode(n) })
 		}
 		if err := enc.Encode(reply(m.ID, result, e)); err != nil {
 			return fmt.Errorf("cannot answer the MCP client: %w", err)
@@ -72,7 +75,8 @@ func (s Server) Serve(in io.Reader, out io.Writer) error {
 }
 
 // serve answers one request.
-func (s Server) serve(m rpc) (any, *rpcError) {
+// notify sends a notification to the client (RG1.5: notifications/progress).
+func (s Server) serve(m rpc, notify func(any) error) (any, *rpcError) {
 	switch m.Method {
 	case "initialize":
 		var p struct {
@@ -100,6 +104,9 @@ func (s Server) serve(m rpc) (any, *rpcError) {
 		var p struct {
 			Name      *string         `json:"name"`
 			Arguments json.RawMessage `json:"arguments"`
+			Meta      struct {
+				ProgressToken any `json:"progressToken"`
+			} `json:"_meta"`
 		}
 		if err := json.Unmarshal(m.Params, &p); err != nil || p.Name == nil {
 			return nil, &rpcError{-32602, "invalid params: tools/call needs the name of a tool"}
@@ -112,7 +119,14 @@ func (s Server) serve(m rpc) (any, *rpcError) {
 		if !ok || !t.In(registry.PlaceTool) {
 			return nil, &rpcError{-32602, "Unknown tool: " + *p.Name + "; the tools are " + strings.Join(s.names(), ", ")}
 		}
-		return s.call(t, args), nil
+		report := func(time.Duration) {}
+		if tok := p.Meta.ProgressToken; tok != nil { // MCP: progress only for a call that gave a token (RG1.5)
+			report = func(d time.Duration) {
+				_ = notify(map[string]any{"jsonrpc": "2.0", "method": "notifications/progress", "params": map[string]any{
+					"progressToken": tok, "progress": d.Seconds(), "message": fmt.Sprintf("%s, %d s", t.AgentName(), int(d.Seconds()))}})
+			}
+		}
+		return s.call(t, args, report), nil
 	}
 	return nil, &rpcError{-32601, "method not found: " + m.Method}
 }
@@ -127,7 +141,7 @@ func (s Server) names() []string {
 }
 
 // call runs a tools/call: it checks the arguments, sends the request as the agent and gives the answer (M3 to M5).
-func (s Server) call(t registry.Tool, given map[string]any) map[string]any {
+func (s Server) call(t registry.Tool, given map[string]any, report func(time.Duration)) map[string]any {
 	args, fixes, err := Args(t, given)
 	if err != nil {
 		return result(cli.RefusedLine(err), true)
@@ -148,7 +162,11 @@ func (s Server) call(t registry.Tool, given map[string]any) map[string]any {
 	if err != nil {
 		return result(cli.RefusedLine(err), true)
 	}
-	ms, err := p.Call(t.Request, &msg.Request{Kind: t.Request, Args: args, Actor: "agent", Session: s.Session})
+	var ms []msg.Message
+	err = registry.Progress(s.Clock, report, func() (err error) {
+		ms, err = p.Call(t.Request, &msg.Request{Kind: t.Request, Args: args, Actor: "agent", Session: s.Session})
+		return err
+	})
 	if err != nil {
 		return result(cli.RefusedLine(err), true)
 	}

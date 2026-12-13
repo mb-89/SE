@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	sio "se/internal/io"
 	"se/internal/msg"
@@ -26,6 +27,8 @@ type Line struct {
 	Answered func(request string) bool
 	// Hub is the machine's hub. nil: this run has none.
 	Hub sio.Hub
+	// Clock times the progress reports of a hub call (RG1.5). nil: no report.
+	Clock registry.Timer
 }
 
 // instance is the shell's instance in wiring.yaml.
@@ -89,7 +92,13 @@ func (l Line) Run(args []string, stdout, stderr io.Writer) (int, bool) {
 	if err != nil {
 		return refuse(stderr, err), true
 	}
-	ms, err := p.Call(t.Request, &msg.Request{Kind: t.Request, Args: in, Actor: "person", Proof: "typed command"})
+	var ms []msg.Message
+	err = registry.Progress(l.Clock, func(d time.Duration) { // Q15: an operation over a second reports (RG1.5)
+		fmt.Fprintf(stderr, "se: progress: %s, %d s\n", t.Name, int(d.Seconds()))
+	}, func() (err error) {
+		ms, err = p.Call(t.Request, &msg.Request{Kind: t.Request, Args: in, Actor: "person", Proof: "typed command"})
+		return err
+	})
 	if err != nil {
 		return refuse(stderr, err), true
 	}

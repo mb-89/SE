@@ -182,7 +182,7 @@ func commandLine(x sio.IO) (cli.Line, error) {
 	if err != nil {
 		return cli.Line{}, err
 	}
-	return cli.Line{Tools: reg, Hub: x.Hub}, nil
+	return cli.Line{Tools: reg, Hub: x.Hub, Clock: x.Clock}, nil
 }
 
 // old runs an old command of iteration 1 (old.go), or a step target of the process model (C42). line is the
