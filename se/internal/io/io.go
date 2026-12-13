@@ -296,6 +296,22 @@ type Clock interface {
 	Reference() time.Duration
 }
 
+// Watcher (IT1.2) is the file watcher door: it reports the paths that change under a root while SE runs.
+type Watcher interface {
+	// Changes gives each change: a path relative to the root (with /), or Lost when events were lost. The channel
+	// closes at Close.
+	Changes() <-chan Change
+	// Close stops the watcher.
+	Close() error
+}
+
+// Change is one event of a Watcher. Lost: the watcher lost events (an overflow or an error); the reader rescans.
+type Change struct {
+	Path string
+	Lost bool
+	Err  error // why events were lost, with Lost
+}
+
 // OS (C44): the OS door. Everything that depends on the operating system: paths and separators, starting a process
 // and its shell, environment variables, file locks and modes, line endings, the system package manager. Every other
 // module and every element is OS-neutral and calls the OS door for these (CR-12 M1).

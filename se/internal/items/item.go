@@ -63,8 +63,9 @@ type Server struct {
 	check Check
 
 	mu       sync.Mutex             // one put at a time: the index and the findings change together
-	port     sio.HubPort            // where findings/items is written; nil before Serve
+	port     sio.HubPort            // the port of Serve; nil before Serve
 	findings map[string]msg.Finding // the put findings, by path
+	rep      *Reporter              // the one writer of findings/items (IT1.5); nil before Serve or Report
 }
 
 // NewServer gives the responder over the index x and the working tree. check may be nil.
@@ -76,6 +77,9 @@ func NewServer(x *Index, tree sio.Files, check Check) *Server {
 func (s *Server) Serve(p sio.HubPort) (stop func(), err error) {
 	s.mu.Lock()
 	s.port = p
+	if s.rep == nil {
+		s.rep = NewReporter(p)
+	}
 	s.mu.Unlock()
 	stopGet, err := p.Answer(GetName, s.Ask)
 	if err != nil {
@@ -330,17 +334,14 @@ func setKey(m *yaml.Node, k string, v any) error {
 	return nil
 }
 
-// findOn runs the template check on a put of p and writes findings/items when its findings changed.
+// findOn runs the template check on a put of p. It reports the put findings and the findings of the index, which
+// the put changed, through the one writer of findings/items (IT1.5).
 func (s *Server) findOn(p, template string, fields map[string]any) {
 	var problems []string
 	if s.check != nil {
 		problems = s.check(template, fields)
 	}
-	_, had := s.findings[p]
 	if len(problems) == 0 {
-		if !had {
-			return
-		}
 		delete(s.findings, p)
 	} else {
 		sort.Strings(problems)
@@ -350,16 +351,16 @@ func (s *Server) findOn(p, template string, fields map[string]any) {
 			Remedy:      "answer " + p + " again with a value that the template allows",
 			Link:        "se help " + templateRule}
 	}
-	if s.port == nil {
+	if s.rep == nil {
 		return
 	}
-	ms := make([]msg.Message, 0, len(s.findings))
+	fs := make([]msg.Finding, 0, len(s.findings))
 	for _, q := range slices.Sorted(mapKeys(s.findings)) {
-		f := s.findings[q]
-		ms = append(ms, &f)
+		fs = append(fs, s.findings[q])
 	}
-	// A failed write leaves the findings in memory; the next put writes them again.
-	_ = s.port.Write(FindingsName, ms...)
+	// A failed write leaves the findings in the reporter; the next report writes them again.
+	_ = s.rep.Set(partPut, fs)
+	_ = s.rep.Index(s.x)
 }
 
 // set puts the entry e in the index: a path written by SE differs from the base until the next commit.

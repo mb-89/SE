@@ -34,6 +34,7 @@ type world struct {
 	git   *git.Fake
 	store *statedir.Fake
 	port  sio.HubPort
+	bus   *hub.Bus // IT1.2: a reader of items/changed opens its port here
 
 	mu   sync.Mutex
 	asks []*msg.Request
@@ -42,7 +43,13 @@ type world struct {
 
 func newWorld(t *testing.T) *world {
 	t.Helper()
-	tree := files.NewFake(files.Rules{Owners: files.Default(), Repo: "/r"})
+	return newWorldWith(t, files.Default())
+}
+
+// newWorldWith gives a world whose files fake has the owner table owners (IT1.2: the table of items/put).
+func newWorldWith(t *testing.T, owners files.Owners) *world {
+	t.Helper()
+	tree := files.NewFake(files.Rules{Owners: owners, Repo: "/r"})
 	g := git.NewFake(tree)
 	g.Init("main")
 	c := clock.NewFake(time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC))
@@ -51,7 +58,7 @@ func newWorld(t *testing.T) *world {
 		t.Fatal(err)
 	}
 	t.Cleanup(b.Close)
-	w := &world{t: t, tree: tree, git: g, store: statedir.NewFake()}
+	w := &world{t: t, tree: tree, git: g, store: statedir.NewFake(), bus: b}
 	if w.port, err = b.Port("items"); err != nil {
 		t.Fatal(err)
 	}

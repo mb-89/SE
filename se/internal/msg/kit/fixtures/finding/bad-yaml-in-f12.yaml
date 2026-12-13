@@ -1,0 +1,13 @@
+# findings/items, example "bad YAML in F12" (IT1.5).
+type: finding
+v: 1
+at: "2026-12-14T09:12:03.120Z"
+source: items
+id: items.unreadable@docs/requirements/F12.md
+rule: items.unreadable
+severity: error
+path: docs/requirements/F12.md
+cause: "the front matter of docs/requirements/F12.md is not YAML: yaml: line 2: did not find expected node content"
+expectation: the front matter of every item is YAML
+remedy: fix the front matter of docs/requirements/F12.md
+link: se help items.unreadable

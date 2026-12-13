@@ -1,0 +1,221 @@
+package watch
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	sio "se/internal/io"
+)
+
+// disk is what the suite does to the tree: the real file system, or the fake's report of it.
+type disk interface {
+	sio.Watcher
+	write(t *testing.T, p string)
+	remove(t *testing.T, p string)
+	rename(t *testing.T, from, to string)
+}
+
+// within is how long the suite waits for an event. The real watcher must report within half of Q21.d's second.
+const within = 500 * time.Millisecond
+
+// next gives the paths reported until want is among them, or fails after within. Lost events fail the test.
+func next(t *testing.T, d disk, want string) []string {
+	t.Helper()
+	var got []string
+	deadline := time.After(within)
+	for {
+		select {
+		case c, ok := <-d.Changes():
+			if !ok {
+				t.Fatalf("the channel closed; got %v, want %s", got, want)
+			}
+			if c.Lost {
+				t.Fatalf("events lost: %v", c.Err)
+			}
+			got = append(got, c.Path)
+			if c.Path == want {
+				return got
+			}
+		case <-deadline:
+			t.Fatalf("no event for %s within %v; got %v", want, within, got)
+		}
+	}
+}
+
+func suite(t *testing.T, open func(t *testing.T) disk) {
+	t.Run("D1 a write gives its path", func(t *testing.T) {
+		d := open(t)
+		d.write(t, "docs/a.md")
+		next(t, d, "docs/a.md")
+		d.write(t, "docs/a.md")
+		next(t, d, "docs/a.md")
+	})
+	t.Run("D2 a new file in a new folder gives its path", func(t *testing.T) {
+		d := open(t)
+		d.write(t, "new/deep/b.md")
+		next(t, d, "new/deep/b.md")
+		d.write(t, "new/deep/c.md")
+		next(t, d, "new/deep/c.md")
+	})
+	t.Run("D3 a remove and a rename give the paths", func(t *testing.T) {
+		d := open(t)
+		d.write(t, "docs/a.md")
+		next(t, d, "docs/a.md")
+		d.remove(t, "docs/a.md")
+		next(t, d, "docs/a.md")
+		d.write(t, "docs/b.md")
+		next(t, d, "docs/b.md")
+		d.rename(t, "docs/b.md", "docs/c.md")
+		got := next(t, d, "docs/c.md")
+		got = append(got, drain(d)...)
+		if !contains(got, "docs/b.md") {
+			t.Errorf("a rename gave %v; want the old path docs/b.md too", got)
+		}
+	})
+	t.Run("D4 nothing under .git is reported", func(t *testing.T) {
+		d := open(t)
+		d.write(t, ".git/index")
+		d.write(t, ".git/refs/heads/main")
+		d.write(t, "docs/a.md")
+		for _, p := range next(t, d, "docs/a.md") {
+			if p == ".git" || filepath.Dir(p) == ".git" || len(p) > 5 && p[:5] == ".git/" {
+				t.Errorf("reported %s", p)
+			}
+		}
+	})
+	t.Run("D5 Close closes the channel", func(t *testing.T) {
+		d := open(t)
+		if err := d.Close(); err != nil {
+			t.Fatal(err)
+		}
+		deadline := time.After(within)
+		for {
+			select {
+			case _, ok := <-d.Changes():
+				if !ok {
+					return
+				}
+			case <-deadline:
+				t.Fatal("the channel is open after Close")
+			}
+		}
+	})
+}
+
+// drain gives the events that are ready now, and those that come within a short time on the real watcher.
+func drain(d disk) []string {
+	var out []string
+	for {
+		select {
+		case c, ok := <-d.Changes():
+			if !ok {
+				return out
+			}
+			out = append(out, c.Path)
+		case <-time.After(50 * time.Millisecond):
+			return out
+		}
+	}
+}
+
+func contains(ps []string, p string) bool {
+	for _, q := range ps {
+		if q == p {
+			return true
+		}
+	}
+	return false
+}
+
+// fakeDisk drives the fake.
+type fakeDisk struct{ *Fake }
+
+func (f fakeDisk) write(_ *testing.T, p string)         { f.Write(p) }
+func (f fakeDisk) remove(_ *testing.T, p string)        { f.Remove(p) }
+func (f fakeDisk) rename(_ *testing.T, from, to string) { f.Rename(from, to) }
+
+func TestFake(t *testing.T) {
+	suite(t, func(t *testing.T) disk {
+		f := NewFake()
+		t.Cleanup(func() { _ = f.Close() })
+		return fakeDisk{f}
+	})
+}
+
+func TestFakeLose(t *testing.T) {
+	f := NewFake()
+	defer f.Close()
+	f.Lose(os.ErrClosed)
+	select {
+	case c := <-f.Changes():
+		if !c.Lost || c.Err == nil {
+			t.Errorf("Lose gave %+v; want Lost with its error", c)
+		}
+	default:
+		t.Error("Lose gave no change")
+	}
+}
+
+// realDisk drives the real watcher on a temp folder.
+type realDisk struct {
+	*Real
+	root string
+}
+
+func (r realDisk) abs(p string) string { return filepath.Join(r.root, filepath.FromSlash(p)) }
+
+func (r realDisk) write(t *testing.T, p string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(r.abs(p)), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(r.abs(p), []byte(p+time.Now().String()), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func (r realDisk) remove(t *testing.T, p string) {
+	t.Helper()
+	if err := os.Remove(r.abs(p)); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func (r realDisk) rename(t *testing.T, from, to string) {
+	t.Helper()
+	if err := os.Rename(r.abs(from), r.abs(to)); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestReal(t *testing.T) {
+	if os.Getenv("SE_REAL") != "1" {
+		t.Skip("the real watcher runs with SE_REAL=1")
+	}
+	suite(t, func(t *testing.T) disk {
+		root := t.TempDir()
+		for _, d := range []string{"docs", ".git/refs/heads"} {
+			if err := os.MkdirAll(filepath.Join(root, d), 0o755); err != nil {
+				t.Fatal(err)
+			}
+		}
+		r, err := Open(root)
+		if err != nil {
+			t.Fatalf("Open: %v", err)
+		}
+		t.Cleanup(func() { _ = r.Close() })
+		return realDisk{r, root}
+	})
+}
+
+// TestOpenMissing: a root that is not a folder is refused.
+func TestOpenMissing(t *testing.T) {
+	if os.Getenv("SE_REAL") != "1" {
+		t.Skip("the real watcher runs with SE_REAL=1")
+	}
+	if _, err := Open(filepath.Join(t.TempDir(), "none")); err == nil {
+		t.Error("Open of a missing folder: no error")
+	}
+}
