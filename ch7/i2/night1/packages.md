@@ -25,7 +25,8 @@ merged, and pushes its own branch. The integrator checks each result and merges 
 | RG1.2 | port, person review | session_01HPuFoJvb19DjJsepCJQLpG | green; commands generated from the registry, each with -h; old TOML registry deleted; old commands kept hidden; 40 old cases set to todo with reasons; about 10 minutes | 0 | build yes; retiring old behaviour (40 cases to todo, hidden old commands) needed the person first. After the merge, its test broke on LOG1.1's empty answer fixture; the integrator fixed the test |
 | VC1.2 | feature, agent review | (starting) | running | | |
 | VC1.2 | feature, agent review | session_01HPuFoL4eUDtZ5CQqGoK4YZ | green, real suite green with -race; always a merge check before a lease push (SP10's trap reproduced); the fake now refuses a non-fast-forward; about 5 minutes | 0 | yes; open: a "not merged" error case in contracts.cue |
-| IT1.1 | feature, agent review | session_01HPuFoFqrv2pJ3LVGwgUt9p | running | | |
+| IT1.1 | feature, agent review | session_01HPuFoFqrv2pJ3LVGwgUt9p | green; 2,000 items cold 0.24 s, restart 0.04 s with no reads; reads through vc/read over the hub; a shared state-folder door; first commit broke an old test, fixed before the report; about 12 minutes | 1 (in the worker) | yes; open: what counts as an item, a cheap head id in vc/read |
 | PR1 | enabler, agent review | session_01HPuFoHHXXamRrTcMp5sgJW | green, real suite green; one process builder, Windows command line as a pure function; a scan test with six named door exceptions; Windows not run; about 8 minutes | 0 | yes; the person checks the exception list |
 | RG1.3 | port, person review, trivial | session_01HPuFoHWtx56vwAazUhxxNw | running | | |
 | LOG1.2 and LOG1.3 | feature, agent review (two cards, one session) | session_01HPuFoJPFMEeXthopqJqJp5 | running | | |
+| IT1.3 and IT1.4 | feature, agent review (two cards, one session) | (starting) | running | | |
