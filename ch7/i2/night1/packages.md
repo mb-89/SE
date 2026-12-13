@@ -12,4 +12,4 @@ merged, and pushes its own branch. The integrator checks each result and merges 
 | SP10 | spike, agent review | session_01HPuFoGM9YKNPEv7Cru1zJZ | held: one kept `git cat-file --batch-command` process for reads, a process per call for the rest; go-git rejected; checks not written red first; about 12 minutes | 0 | yes; the person runs the bench on the reference machine before VC1.1 |
 | SP11 | spike, agent review | session_01HPuFoGdHthFuSyBReDBpER | running | | |
 | MSG1.1 | enabler, agent review | session_01HPuFoJ5K6RdwVDZicJ3KhW | running | | |
-| SP12 | spike, agent review | (starting) | running | | |
+| SP12 | spike, agent review | session_01HPuFoJebb6i2dqXsVjbh2q | running | | |
