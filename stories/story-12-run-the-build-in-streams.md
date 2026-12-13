@@ -25,20 +25,21 @@ On the path, a colleague shows you this on day 4.
 
 ### Open the implementation plan
 ```shell
-se plan
-# expect: the streams, each with its packages and agents, and the green points between them
-# expect: a link to the plan page, which draws the streams over time
+se cockpit
+# expect: opens the cockpit page: the streams over time, each with its packages and agents, and the green points
 ```
 ```session
-/se:plan
-# expect: the same
+/se:cockpit
+# expect: the link to the cockpit page
 ```
+The cockpit is one of the pages of IF4.c. There is no `se plan`: the plan is read in the cockpit.
 
 ### See that three streams do not fit before the deadline
 ```shell
-se plan --deadline 2027-03-01
-# expect: each stream's estimate against the deadline
+se cfg set plan.deadline 2027-03-01 --project --why "first customer delivery"
+# expect: the cockpit draws the deadline, and each stream's estimate against it
 ```
+The deadline is a project setting, not a flag.
 
 ### Backlog one feature, with a short reason
 ```shell
@@ -50,7 +51,7 @@ se backlog F12
 
 ### Look at the plan again
 ```shell
-se plan
+se cockpit
 # expect: two streams; the clipped one is listed under "backlog"
 ```
 
