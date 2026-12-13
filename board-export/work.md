@@ -558,7 +558,7 @@ Kickoff
 - each message type has one owner, a version and examples; both sides agree, and no contract runs past the hub (tool)
 - each package names its element, its files, what it serves and its contracts
 - each verification sentence sits at one level: a package, a story acceptance test or an integration test; none at two (tool)
-- each package is in the plan with its stream, estimate and reviewer; each integration test has a green point; the person blessed the plan
+- each package is in the plan with its stream and reviewer (no estimate, DEC-U26); each integration test has a green point; the person blessed the plan
 - every test is red for the right reason (tool)
 - every note has a disposition (F61.g); trace, cases, RAID, reuse and plan exit 0 (tools)
 
