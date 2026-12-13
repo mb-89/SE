@@ -22,13 +22,12 @@ Assumes: PowerShell and winget on Windows; bash and a package manager on Linux.
 
 ### Run it
 ```sh
-curl -fsSL https://raw.githubusercontent.com/mb-89/SE/main/install.sh | sh
-# expect: exit 0
-# expect: says "SE 0.3.0 installed"
-# expect: says "Starting Claude Code with SE"
+git clone --branch release https://github.com/mb-89/SE.git se && se/RUNME showcase
+# expect: installs what is missing, one progress line each
+# expect: says "showcase project: <folder>"
+# expect: starts your agent with SE on the showcase prompt
 ```
-On Windows: `irm https://raw.githubusercontent.com/mb-89/SE/main/install.ps1 | iex`.
-The session's start report names SE, its version and the documentation link, and asks what to do next.
+The same line runs in sh, cmd and PowerShell 7. `RUNME` is one file for all three (C14).
 
 ### Later: run the same line again, or name a version
 ```sh
