@@ -176,6 +176,9 @@
       - kind: command
         text: Writes the retro report - where the time went, what repeated, which guards were overridden, the notes and field reports since the last retro, and proposals with their evidence. When an overhaul is due, it runs first.
         topic: retro
+      - kind: parameter
+        text: the path of your private list - one term per line, matched before a field report or an issue leaves the session; keep it outside every repository
+        topic: private.list
       - kind: term
         see:
           - note
@@ -187,8 +190,12 @@
           - retro
         text: The retro looks back over the work since the last retro and proposes changes to guidance, tools and guardrails, each with its evidence. You accept or reject each proposal.
         topic: retro
-    parameters: []
-  hash: 89e50864b3fd
+    parameters:
+      - default: ~/.se/private.local
+        help: the path of your private list - one term per line, matched before a field report or an issue leaves the session; keep it outside every repository
+        key: private.list
+        type: text
+  hash: f1280bb7bf44
   path: se/internal/registry/manifests/learn.yaml
   template: manifest/1
   type: item
@@ -247,6 +254,75 @@
           - git push --force
           - git push -f
         remedy: pull, merge, and push without --force
+      - default: "on"
+        expectation: one shell, never a shell inside another shell (DEC-U28 rule 2)
+        help: The outer shell changes the quotes and the $ variables of a script run inside another shell.
+        name: shell.nested
+        refuses:
+          - bash -c
+          - sh -c
+          - pwsh -Command
+          - pwsh -c
+          - pwsh -EncodedCommand
+          - cmd /c
+          - cmd /k
+        remedy: run the command in this shell, or write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
+      - default: "on"
+        expectation: no code through a quoted argument (DEC-U28 rule 1)
+        help: The shell changes the quotes of code in an argument.
+        name: shell.inline-code
+        refuses:
+          - python -c
+          - node -e
+          - perl -e
+          - ruby -e
+        remedy: write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
+      - default: "on"
+        expectation: no $ or backtick inside double quotes in PowerShell (DEC-U28 rule 5)
+        help: PowerShell expands $ and the backtick inside double quotes and changes the text.
+        name: shell.ps-expanding
+        refuses:
+          - a $ or a backtick inside double quotes in PowerShell
+        remedy: use single quotes for literal text, or write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
+      - default: "on"
+        expectation: no expanding here-string in PowerShell (DEC-U28 rule 5)
+        help: An expanding here-string changes every $ and backtick of the text.
+        name: shell.here-string
+        refuses:
+          - an expanding here-string (@") in PowerShell
+        remedy: use a single-quoted here-string (@'...'@), or write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
+      - default: "on"
+        expectation: long text goes in a file or on standard input, never in a quoted argument (DEC-U28 rule 1)
+        help: The shell changes line breaks, code spans and quotes of long text.
+        name: shell.long-text
+        refuses:
+          - a quoted argument with a line break
+          - a backtick inside double quotes in bash
+        remedy: write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
+      - default: "on"
+        expectation: the syntax of the shell the call runs in (DEC-U28 rule 6)
+        help: The other shell's syntax does something else here.
+        name: shell.wrong-shell
+        refuses:
+          - PowerShell syntax in bash
+          - bash syntax in PowerShell
+        remedy: use the syntax of this shell, or write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
+      - default: "on"
+        expectation: PowerShell 7.3 or later, or bash; never Windows PowerShell 5.1 or cmd.exe (DEC-U28 rule 3)
+        help: The old shells pass arguments to programs as one string and break quotes and empty arguments.
+        name: shell.old-shell
+        refuses:
+          - a call in Windows PowerShell 5.1
+          - a call in cmd.exe
+          - a call in pwsh before 7.3
+        remedy: run the call in pwsh 7.3 or later (install it with the setup), or write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
+      - default: "on"
+        expectation: a command line the guard can read (DEC-U28 rule 5)
+        help: The guard cannot see what the line runs.
+        name: shell.unparsed
+        refuses:
+          - a command line the guard cannot read
+        remedy: write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
     help:
       - kind: command
         text: Makes a Git repository with se.yaml and the first items of the process.
@@ -254,6 +330,30 @@
       - kind: guard
         text: A force push is refused so that no worker loses another's work.
         topic: guard.git.force-push
+      - kind: guard
+        text: The outer shell changes the quotes and the $ variables of a script run inside another shell.
+        topic: guard.shell.nested
+      - kind: guard
+        text: The shell changes the quotes of code in an argument.
+        topic: guard.shell.inline-code
+      - kind: guard
+        text: PowerShell expands $ and the backtick inside double quotes and changes the text.
+        topic: guard.shell.ps-expanding
+      - kind: guard
+        text: An expanding here-string changes every $ and backtick of the text.
+        topic: guard.shell.here-string
+      - kind: guard
+        text: The shell changes line breaks, code spans and quotes of long text.
+        topic: guard.shell.long-text
+      - kind: guard
+        text: The other shell's syntax does something else here.
+        topic: guard.shell.wrong-shell
+      - kind: guard
+        text: The old shells pass arguments to programs as one string and break quotes and empty arguments.
+        topic: guard.shell.old-shell
+      - kind: guard
+        text: The guard cannot see what the line runs.
+        topic: guard.shell.unparsed
       - kind: term
         see:
           - next
@@ -273,7 +373,7 @@
         text: DSM, the design structure matrix, shows the elements of a design and which element depends on which.
         topic: DSM
     parameters: []
-  hash: 9e8db9a51e7c
+  hash: 92b0faa571e5
   path: se/internal/registry/manifests/process.yaml
   template: manifest/1
   type: item
