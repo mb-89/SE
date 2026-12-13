@@ -3,7 +3,8 @@
 import json, os, random, subprocess, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 D = os.path.join(ROOT, 'ch5', 'i2'); sys.path.insert(0, os.path.join(ROOT, 'tools')); import pugh
-wo = json.load(open(os.path.join(D, 'scoring', 'marks-W-vs-O.json')))
+sys.path.insert(0, D); import marks51
+wo = marks51.load()
 o = json.load(open(os.path.join(D, 'optimal.json')))
 SR = json.load(open(os.path.join(D, 'synergy-review.json')))
 tmp = os.path.join(D, '.me.json')
@@ -36,7 +37,7 @@ Chapter 4's candidate lines B to E are not marked here: per-facet scoring replac
 
 {wo_diff}
 
-W took jj for undo (4d) after this marking, which was O's only lead on state and recovery.
+Two facets of W changed after this marking; fresh agents marked the deltas, and the matrix includes them (`marks51.py`). 9a (serial merges through pull requests) changes no mark. 4d (jj, as O) raises state and recovery to 2 and lowers version moves to 0.
 
 ## The optimal line
 

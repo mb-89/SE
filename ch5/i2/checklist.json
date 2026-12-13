@@ -31,7 +31,7 @@
  },
  {
   "item": "What if",
-  "answer": "W (the person's line) and O (best per facet) were marked side by side by one agent: W 33, O 21. O was ahead only on state and recovery (an operation log for undo), which W has since taken. Tripwire: the agent protocol fails or the benchmark (F55) shows no saving; fallback: the agent calls SE, or SE starts the harness's headless command line through the start port (R19).",
+  "answer": "W (the person's line) and O (best per facet) were marked side by side by one agent, with two later deltas by fresh agents (9a, 4d): W 34, O 21. O was ahead only on state and recovery (an operation log for undo); W has taken jj too. Tripwire: the agent protocol fails or the benchmark (F55) shows no saving; fallback: the agent calls SE, or SE starts the harness's headless command line through the start port (R19).",
   "pass": true
  },
  {

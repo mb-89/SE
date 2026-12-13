@@ -5,7 +5,7 @@ Verdict of round 1, by the person: passes once the findings are fixed. Round 2 r
 ## The person's answers
 
 - **G5-6, G5-1, GQ5-2: W was scored, and no mark was skipped.** One fresh agent marked W and O side by side, at the
-  same level of detail (`scoring/BRIEF-W-vs-O.md`, `marks-W-vs-O.json`): W 33, O 21. Where W's notes name a part O
+  same level of detail (`scoring/BRIEF-W-vs-O.md`, `marks-W-vs-O.json`): W 33, O 21 (W 34 after the 4d delta). Where W's notes name a part O
   also needs, the brief told the agent to assume O has it, so the notes gave W no unfair credit. No single mark can
   close a gap of 12 points (one step moves a line by at most 3), so no guessed mark flips W, and nothing needed a
   spike. The flip list in the Pugh note came from the earlier whole-line matrix (W 28, O 30), which the side-by-side
@@ -48,9 +48,12 @@ Verdict of round 1, by the person: passes once the findings are fixed. Round 2 r
 
 ## Round 2 findings and their fixes
 
-- **N1:** the scorer marked W's 4d as a forward commit; a fresh agent marks the jj delta (`scoring/marks-4d-delta.json`).
+- **N1:** the scorer marked W's 4d as a forward commit. A fresh agent marked the jj delta (`scoring/marks-4d-delta.json`): state
+  and recovery 1 to 2, version moves 1 to 0; W 34, O 21, no one-step flip. The note applies both deltas.
 - **N2:** the "upper bound" paragraph is in `interfaces55.py`; the rerun adds the Log pairs.
-- **N3:** a fresh agent walks Q21 and Q2 again under the new Q21 (`fit/walk-round2.md`).
+- **N3:** a fresh agent walked Q21 and Q2 again (`fit/walk-round2.md`): both at risk on slow machines (cold rebuild at
+  50,000 items; Git, Go and Vale as processes in the push). New risk R22; R10 and DEC29 extended; Q21 gains the timed
+  tests with the slow stand-in. Chapter 6 probes Git and Go's cache under the stand-in and splits the budgets.
 - **N4:** CR-17 applied: DEC17 can switch the hub off; F55.e runs the tasks with the hub off. GQ4-2 is closed by CR-17.
 - **N5, N6:** SE pushes the tested commit to `main`; Git refuses the push when `main` moved. A pull request names its
   issue without a closing keyword (C1.b, IF6.b, DEC26).

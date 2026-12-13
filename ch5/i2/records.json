@@ -822,7 +822,7 @@
     "reason": "scored 6 against 2 for the choice; the person chose otherwise (see Why)"
    }
   ],
-  "consequences": "SE keeps a warm in-memory index of the project files, kept in step with the disk by a watcher and a hash reconcile; its changes ripple like any module's, and nothing is published separately.",
+  "consequences": "SE keeps a warm in-memory index of the project files, kept in step with the disk by a watcher and a hash reconcile; its changes ripple like any module's, and nothing is published separately. Every derived result is memoized and invalidated by that ripple (Q21.e).",
   "back_check": "Reused from quackitect: SQLite through the pure Go driver with FTS5, kept warm by a watcher. At 50,000 files a search took about 1 ms, a point read 17 µs and a full rebuild 45 s (quackitect `spec/rationales/the-index-drops-cgo.md`). At 20,000 files reads stayed under 200 ms, but `git add` took 26 s (quackitect v3, RAID entry on one file per work token).",
   "p": 2,
   "i": 3,

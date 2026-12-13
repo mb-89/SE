@@ -2,7 +2,7 @@
  "totals": {
   "A": 0,
   "O": 21,
-  "W": 33
+  "W": 34
  },
  "order": [
   "W",
@@ -14,15 +14,9 @@
  "vetoes": {},
  "pareto": [
   "A",
-  "O",
   "W"
  ],
  "weak_spots": [
-  {
-   "criterion": "state-and-recovery",
-   "better": "O",
-   "by": 1
-  },
   {
    "criterion": "simplicity",
    "better": "A",
@@ -31,16 +25,10 @@
  ],
  "weight_flips": [
   {
-   "criterion": "state-and-recovery",
-   "rival": "O",
-   "weight": 2,
-   "change": 12.0
-  },
-  {
    "criterion": "simplicity",
    "rival": "A",
    "weight": 2,
-   "change": 33.0
+   "change": 34.0
   }
  ],
  "mark_flips": [],

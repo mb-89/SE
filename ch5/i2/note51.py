@@ -10,7 +10,8 @@ sys.path.insert(0, os.path.join(ROOT, 'tools'))
 import pugh
 D = os.path.join(ROOT, 'ch5', 'i2')
 CR = json.load(open(os.path.join(D, 'criteria.json')))
-SC = json.load(open(os.path.join(D, 'scoring', 'marks-W-vs-O.json')))
+sys.path.insert(0, D); import marks51
+SC = marks51.load()
 CL = json.load(open(os.path.join(D, 'checklist.json'))) if os.path.exists(os.path.join(D, 'checklist.json')) else []
 
 TEXT = {
