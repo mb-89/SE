@@ -106,7 +106,7 @@ build, so each call gives the not-built refusal. `gofmt`, `go vet ./...` and `go
 | `app` `TestMCP` | rewritten | It called the old commands `raid` over MCP with `{args: [...]}`. `se mcp` now serves the agent tools; the test checks the list, a not-built call, `server/discover` and that `raid` is no tool. The protocol cases moved to `mcp` `TestProtocol`. |
 | `app` `TestMCPCallIsTheAgents` | deleted | It checked that the old `config set` over MCP ran as the agent. Now every call is a request with `actor: agent` (M1, M4); the refusal of a project setting is the settings element's. |
 | `app` `TestAgentNewInAForeignProject` | the MCP half removed | It ran the old `new` over MCP. `se_new` sends `project/new`, which no element answers yet. The shell half stays. |
-| `cli` `sample` (RG1.2 test helper) | skips an answer with no text | It failed on the base branch: LOG1.1 added `answer/a-log-line-appended`, which shows nothing. |
+| `cli` `sample` (RG1.2 test helper) | skips an answer with no text | It failed on the base branch: LOG1.1 added `answer/a-log-line-appended`, which shows nothing. The integrator's fix of the base branch is taken in the merge. |
 
 **Differences from the design input.** RG1 D2 asked for the MCP input schema from a CUE schema; MF1.1 lists the
 inputs in the manifest, and `Schema` reads those, as RG1.2's parser does. `old.go` is not deleted (decision M8).
