@@ -21,6 +21,9 @@ var (
 	// ErrNoRewrite: the harness dialect cannot rewrite the agent's shell call (C39 door); the agent gets no shell
 	// and runs SE's commands through the tools of `se mcp` (C29).
 	ErrNoRewrite = errors.New("this harness cannot rewrite a shell call")
+	// ErrNotMerged: a push with a lease whose expected id is not in the local branch. The push would overwrite
+	// that commit on the remote (SP10), so it does not start: fetch, merge, retest (VC1.2).
+	ErrNotMerged = errors.New("the branch does not hold the remote's commit: fetch and merge first")
 )
 
 // Refused is the error of a module that will not do what was asked (an owned path, a program not on the list).
@@ -155,6 +158,8 @@ type VersionControl interface {
 	Push(remote, ref string) error
 	// PushWithLease pushes branch only when the remote's branch is at expect, the id the caller last saw there.
 	// When it is not, it answers *Moved with the remote's id now, and the remote is unchanged (VC1 D3, VC1.2).
+	// When expect is not in the local branch, it answers ErrNotMerged and does not push. An empty expect: the
+	// remote has no such branch yet.
 	PushWithLease(remote, branch, expect string) error
 	// Tags gives the tags of the repository, each with the commit it names.
 	Tags() ([]Tag, error)

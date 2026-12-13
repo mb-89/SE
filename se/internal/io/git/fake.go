@@ -587,6 +587,9 @@ func (f *Fake) Push(remote, ref string) error {
 		b.Tags[t] = id // a tag goes to the remote's tags, not its branches
 		return nil
 	}
+	if old := b.Refs[ref]; old != "" && !f.ancestors(id)[old] { // git refuses what is not a fast-forward (VC1.2)
+		return fmt.Errorf("To %s\n ! [rejected]        %s -> %s (non-fast-forward)\nerror: failed to push some refs to '%s'", url, ref, ref, url)
+	}
 	b.Refs[ref] = id
 	if ok {
 		f.refs[remote+"/"+ref] = id
@@ -626,11 +629,18 @@ func (f *Fake) Fetch(remote string) error {
 	return nil
 }
 
-// PushWithLease: see sio.VersionControl. The lease holds when the remote's branch is at expect.
+// PushWithLease: see sio.VersionControl. As the real module: expect must be in the local branch (a lease push is
+// a force push, SP10), and the lease holds when the remote's branch is at expect.
 func (f *Fake) PushWithLease(remote, branch, expect string) error {
 	b, err := f.far(remote)
 	if err != nil {
 		return err
+	}
+	if expect != "" && !f.ancestors(f.refs[branch])[expect] {
+		return fmt.Errorf("push %s to %s: %s is not in %s: %w", branch, remote, expect, branch, sio.ErrNotMerged)
+	}
+	if id, ok := f.refs[branch]; ok && b.Refs[branch] == id {
+		return nil // git: "up to date"; with nothing to send it does not look at the lease
 	}
 	if now := b.Refs[branch]; now != expect {
 		return &sio.Moved{Remote: remote, Branch: branch, Now: now}
