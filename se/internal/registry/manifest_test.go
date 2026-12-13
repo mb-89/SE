@@ -295,3 +295,21 @@ func TestManifestsMatchContracts(t *testing.T) {
 		}
 	}
 }
+
+// Y1 of RG1.6: a reserved condition names inputs of its command and is not empty; the example carries one.
+func TestReservedIsReadStrictly(t *testing.T) {
+	for _, c := range []struct{ name, add, want string }{
+		{"no such input", "    reserved:\n      - nothing: x\n", "nothing"},
+		{"empty", "    reserved:\n      - {}\n", "reserved"},
+	} {
+		_, err := registry.Parse("x.yaml", []byte(minimal+c.add))
+		refusal(t, c.name, err, c.want)
+	}
+	m, err := registry.Parse("testdata/example.yaml", example(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(m.Commands[0].Reserved) == 0 {
+		t.Error("testdata/example.yaml has no reserved condition")
+	}
+}

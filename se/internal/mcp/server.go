@@ -9,9 +9,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 	"math"
 	"slices"
 	"strings"
+	"time"
 
 	"se/internal/cli"
 	sio "se/internal/io"
@@ -34,6 +36,8 @@ type Server struct {
 	Answered func(request string) bool
 	// Hub is the machine's hub. nil: this run has none.
 	Hub sio.Hub
+	// Clock times the progress reports of a hub call (RG1.5). nil: no report.
+	Clock registry.Timer
 	// Session is the agent's session (its chat), as the harness names it; "" when it names none.
 	Session string
 	// Version is SE's version, for serverInfo.
@@ -58,7 +62,7 @@ func (s Server) Serve(in io.Reader, out io.Writer) error {
 		}
 		var result any
 		if e == nil {
-			result, e = s.serve(m)
+			result, e = s.serve(m, func(n any) error { return enc.Encode(n) })
 		}
 		if err := enc.Encode(reply(m.ID, result, e)); err != nil {
 			return fmt.Errorf("cannot answer the MCP client: %w", err)
@@ -71,7 +75,8 @@ func (s Server) Serve(in io.Reader, out io.Writer) error {
 }
 
 // serve answers one request.
-func (s Server) serve(m rpc) (any, *rpcError) {
+// notify sends a notification to the client (RG1.5: notifications/progress).
+func (s Server) serve(m rpc, notify func(any) error) (any, *rpcError) {
 	switch m.Method {
 	case "initialize":
 		var p struct {
@@ -99,6 +104,9 @@ func (s Server) serve(m rpc) (any, *rpcError) {
 		var p struct {
 			Name      *string         `json:"name"`
 			Arguments json.RawMessage `json:"arguments"`
+			Meta      struct {
+				ProgressToken any `json:"progressToken"`
+			} `json:"_meta"`
 		}
 		if err := json.Unmarshal(m.Params, &p); err != nil || p.Name == nil {
 			return nil, &rpcError{-32602, "invalid params: tools/call needs the name of a tool"}
@@ -111,7 +119,14 @@ func (s Server) serve(m rpc) (any, *rpcError) {
 		if !ok || !t.In(registry.PlaceTool) {
 			return nil, &rpcError{-32602, "Unknown tool: " + *p.Name + "; the tools are " + strings.Join(s.names(), ", ")}
 		}
-		return s.call(t, args), nil
+		report := func(time.Duration) {}
+		if tok := p.Meta.ProgressToken; tok != nil { // MCP: progress only for a call that gave a token (RG1.5)
+			report = func(d time.Duration) {
+				_ = notify(map[string]any{"jsonrpc": "2.0", "method": "notifications/progress", "params": map[string]any{
+					"progressToken": tok, "progress": d.Seconds(), "message": fmt.Sprintf("%s, %d s", t.AgentName(), int(d.Seconds()))}})
+			}
+		}
+		return s.call(t, args, report), nil
 	}
 	return nil, &rpcError{-32601, "method not found: " + m.Method}
 }
@@ -126,10 +141,14 @@ func (s Server) names() []string {
 }
 
 // call runs a tools/call: it checks the arguments, sends the request as the agent and gives the answer (M3 to M5).
-func (s Server) call(t registry.Tool, given map[string]any) map[string]any {
-	args, err := Args(t, given)
+func (s Server) call(t registry.Tool, given map[string]any, report func(time.Duration)) map[string]any {
+	args, fixes, err := Args(t, given)
 	if err != nil {
 		return result(cli.RefusedLine(err), true)
+	}
+	var lines []string
+	for _, f := range fixes { // the corrections come first in the text (C43 use 9, F33)
+		lines = append(lines, f.Line())
 	}
 	if t.Request == "" || s.Answered == nil || !s.Answered(t.Request) {
 		return result(cli.NotBuiltLine(t), true)
@@ -143,11 +162,14 @@ func (s Server) call(t registry.Tool, given map[string]any) map[string]any {
 	if err != nil {
 		return result(cli.RefusedLine(err), true)
 	}
-	ms, err := p.Call(t.Request, &msg.Request{Kind: t.Request, Args: args, Actor: "agent", Session: s.Session})
+	var ms []msg.Message
+	err = registry.Progress(s.Clock, report, func() (err error) {
+		ms, err = p.Call(t.Request, &msg.Request{Kind: t.Request, Args: args, Actor: "agent", Session: s.Session})
+		return err
+	})
 	if err != nil {
 		return result(cli.RefusedLine(err), true)
 	}
-	var lines []string
 	refused := false
 	for _, m := range ms {
 		if v, ok := m.(*msg.Verdict); ok && !v.Allow {
@@ -221,8 +243,9 @@ func Schema(t registry.Tool) map[string]any {
 
 // Args checks the arguments of a call against the tool's inputs and gives the request's args: an unknown name, a
 // wrong type, a value not among the input's values and a missing required input are refused (Q5); a default fills
-// an input not given (M3).
-func Args(t registry.Tool, given map[string]any) (map[string]any, error) {
+// an input not given (M3). An argument name or a value of an input with values that has one certain reading is
+// corrected, and the corrections come back (RG1.4); two readings are refused, naming both.
+func Args(t registry.Tool, given map[string]any) (map[string]any, []registry.Correction, error) {
 	bad := func(cause string) error {
 		return &msg.Refusal{Cause: cause, Expectation: "the arguments of the input schema of " + t.AgentName(),
 			Remedy: "call " + t.AgentName() + " with the arguments its schema lists"}
@@ -238,17 +261,39 @@ func Args(t registry.Tool, given map[string]any) (map[string]any, error) {
 			}
 		}
 	})
+	keys := slices.Sorted(maps.Keys(byKey))
 	args := map[string]any{}
+	var fixes []registry.Correction
 	for _, k := range names {
+		v := given[k]
 		in, ok := byKey[k]
 		if !ok {
-			return nil, bad(t.AgentName() + " has no input " + k)
+			found := registry.Readings(k, keys)
+			if len(found) > 1 {
+				return nil, nil, bad(k + " " + registry.Ambiguous(found) + "; write it in full")
+			}
+			if in, ok = byKey[first(found)]; !ok {
+				return nil, nil, bad(t.AgentName() + " has no input " + k)
+			}
+			if _, twice := given[key(in)]; twice {
+				return nil, nil, bad(k + " and " + key(in) + " are the same input")
+			}
+			fixes = append(fixes, registry.Correction{From: k, To: key(in)})
 		}
-		v, err := value(in, given[k])
+		if s, ok := v.(string); ok && in.Type == "text" && len(in.Values) > 0 {
+			switch found := registry.Readings(s, in.Values); {
+			case len(found) > 1:
+				return nil, nil, bad(fmt.Sprintf("%s %q %s; write it in full", key(in), s, registry.Ambiguous(found)))
+			case len(found) == 1 && found[0] != s:
+				fixes = append(fixes, registry.Correction{Input: key(in), From: s, To: found[0]})
+				v = found[0]
+			}
+		}
+		v, err := value(in, v)
 		if err != nil {
-			return nil, bad(k + " " + err.Error())
+			return nil, nil, bad(key(in) + " " + err.Error())
 		}
-		args[k] = v
+		args[key(in)] = v
 	}
 	for _, in := range t.Inputs {
 		_, ok := args[key(in)]
@@ -256,10 +301,18 @@ func Args(t registry.Tool, given map[string]any) (map[string]any, error) {
 		case !ok && in.Default != nil:
 			args[key(in)] = in.Default
 		case !ok && in.Required:
-			return nil, bad(t.AgentName() + " needs " + key(in))
+			return nil, nil, bad(t.AgentName() + " needs " + key(in))
 		}
 	}
-	return args, nil
+	return args, fixes, nil
+}
+
+// first gives the first word, or "".
+func first(words []string) string {
+	if len(words) == 0 {
+		return ""
+	}
+	return words[0]
 }
 
 // value checks one argument against its input's type and values.

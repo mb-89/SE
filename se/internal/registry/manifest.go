@@ -17,6 +17,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"path"
 	"regexp"
 	"slices"
@@ -61,6 +62,9 @@ type Command struct {
 	Inputs   []Input           `yaml:"inputs,omitempty" json:"inputs,omitempty"`
 	Replaces []string          `yaml:"replaces,omitempty" json:"replaces,omitempty"`
 	Needs    []string          `yaml:"needs,omitempty" json:"needs,omitempty"`
+	// Reserved holds the conditions under which the command is a reserved act (F64, RG1.6): each maps an input to a
+	// value, or to a prefix that ends in *. One condition met is enough.
+	Reserved []map[string]string `yaml:"reserved,omitempty" json:"reserved,omitempty"`
 }
 
 // Input is one input of a command: a flag, or a positional argument.
@@ -272,6 +276,17 @@ func (m *Manifest) check(p *problems) {
 			p.once(g+".name", in.Name, inputs)
 			p.text(g+".help", in.Help)
 			p.value(g, in.Type, in.Default, in.Values)
+		}
+		for j, cond := range c.Reserved {
+			g := fmt.Sprintf("%s.reserved[%d]", f, j)
+			if len(cond) == 0 {
+				p.add(g, "is empty", "name the inputs and the values that make the command a reserved act")
+			}
+			for _, in := range slices.Sorted(maps.Keys(cond)) {
+				if !inputs[in] {
+					p.add(g, fmt.Sprintf("%q is no input of the command", in), "name an input the command declares")
+				}
+			}
 		}
 	}
 	keys := map[string]bool{}

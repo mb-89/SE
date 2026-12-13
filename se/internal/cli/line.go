@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	sio "se/internal/io"
 	"se/internal/msg"
@@ -26,6 +27,14 @@ type Line struct {
 	Answered func(request string) bool
 	// Hub is the machine's hub. nil: this run has none.
 	Hub sio.Hub
+	// Clock times the progress reports of a hub call (RG1.5). nil: no report.
+	Clock registry.Timer
+	// Stdin is the command's standard input; nil: none (RG1.6).
+	Stdin io.Reader
+	// Terminal says whether stdin is a person's terminal (sio.Programs.Terminal). nil: none is.
+	Terminal func(io.Reader) bool
+	// ReadFile reads the file of a word @<path> (RG1.7). nil: no file can be read.
+	ReadFile func(path string) ([]byte, error)
 }
 
 // instance is the shell's instance in wiring.yaml.
@@ -68,9 +77,12 @@ func (l Line) Run(args []string, stdout, stderr io.Writer) (int, bool) {
 		fmt.Fprint(stdout, Help(t))
 		return 0, true
 	}
-	in, err := Parse(t, rest)
+	in, fixes, err := Input{Stdin: l.Stdin, ReadFile: l.ReadFile}.Parse(t, rest)
 	if err != nil {
 		return refuse(stderr, err), true
+	}
+	for _, f := range fixes { // the correction is reported, and the command goes on (C43 use 9, F33)
+		fmt.Fprintln(stderr, f.Line())
 	}
 	switch {
 	case t.Name == "status":
@@ -86,7 +98,17 @@ func (l Line) Run(args []string, stdout, stderr io.Writer) (int, bool) {
 	if err != nil {
 		return refuse(stderr, err), true
 	}
-	ms, err := p.Call(t.Request, &msg.Request{Kind: t.Request, Args: in, Actor: "person", Proof: "typed command"})
+	proof, err := l.proof(t, in, stderr)
+	if err != nil {
+		return refuse(stderr, err), true
+	}
+	var ms []msg.Message
+	err = registry.Progress(l.Clock, func(d time.Duration) { // Q15: an operation over a second reports (RG1.5)
+		fmt.Fprintf(stderr, "se: progress: %s, %d s\n", t.Name, int(d.Seconds()))
+	}, func() (err error) {
+		ms, err = p.Call(t.Request, &msg.Request{Kind: t.Request, Args: in, Actor: "person", Proof: proof})
+		return err
+	})
 	if err != nil {
 		return refuse(stderr, err), true
 	}
@@ -196,6 +218,9 @@ func Help(t registry.Tool) string {
 		fmt.Fprintf(&b, "  %-*s  %s\n", width, label(in), text)
 	}
 	b.WriteString("  " + fmt.Sprintf("%-*s", width, "-h, --help") + "  this help\n")
+	if slices.ContainsFunc(t.Inputs, takesText) { // DEC-U28: long text never needs shell quotes (RG1.7)
+		b.WriteString("a text input takes @<file> for a file's text, or - (stdin); @@ starts a text with @\n")
+	}
 	return b.String()
 }
 
@@ -232,7 +257,20 @@ func usageOf(in registry.Input) string {
 // the positional inputs take the words in order, and the last text positional takes the rest, joined by spaces. A
 // - of an input's name is _ in the args; a declared default fills an input not given. Bad input is a refusal.
 func Parse(t registry.Tool, words []string) (map[string]any, error) {
+	args, _, err := ParseCorrected(t, words)
+	return args, err
+}
+
+// ParseCorrected is Parse with the corrections it made (RG1.4, F33): a flag name or a value of an input with values
+// that has one certain reading (registry.Correct) is read as it; two readings are refused, naming both.
+func ParseCorrected(t registry.Tool, words []string) (map[string]any, []registry.Correction, error) {
+	return parse(t, words, nil)
+}
+
+// parse is the generated parser. src reads the words @<path> and - of a text input (RG1.7); nil reads none.
+func parse(t registry.Tool, words []string, src *Input) (map[string]any, []registry.Correction, error) {
 	args := map[string]any{}
+	var fixes []registry.Correction
 	var pos []registry.Input
 	for _, in := range t.Inputs {
 		if in.Positional {
@@ -250,12 +288,19 @@ func Parse(t registry.Tool, words []string) (map[string]any, error) {
 			loose = append(loose, w)
 			continue
 		}
+		switch found := registry.Readings(w, flags(t)); {
+		case len(found) > 1:
+			return nil, nil, bad(w + " " + registry.Ambiguous(found) + "; write it in full")
+		case len(found) == 1 && found[0] != w:
+			fixes = append(fixes, registry.Correction{From: w, To: found[0]})
+			w = found[0]
+		}
 		flag := strings.TrimPrefix(w, "--")
 		at := slices.IndexFunc(t.Inputs, func(in registry.Input) bool { return in.Name == flag && !in.Positional })
 		if at < 0 {
 			at = slices.IndexFunc(t.Inputs, func(in registry.Input) bool { return slices.Contains(in.Values, flag) })
 			if at < 0 {
-				return nil, bad("se " + t.Name + " has no input " + w)
+				return nil, nil, bad("se " + t.Name + " has no input " + w)
 			}
 			args[key(t.Inputs[at])] = flag
 			continue
@@ -266,13 +311,22 @@ func Parse(t registry.Tool, words []string) (map[string]any, error) {
 			continue
 		}
 		if i+1 >= len(words) {
-			return nil, bad(w + " needs a value")
+			return nil, nil, bad(w + " needs a value")
 		}
 		i++
-		v, err := value(in, words[i])
-		if err != nil {
-			return nil, bad(w + " " + err.Error())
+		word := words[i]
+		if takesText(in) {
+			txt, err := src.text(w, word)
+			if err != nil {
+				return nil, nil, err
+			}
+			word = txt
 		}
+		v, fix, err := corrected(in, w, word)
+		if err != nil {
+			return nil, nil, bad(w + " " + err.Error())
+		}
+		fixes = append(fixes, fix...)
 		args[key(in)] = v
 	}
 	for i, in := range pos {
@@ -281,18 +335,25 @@ func Parse(t registry.Tool, words []string) (map[string]any, error) {
 		}
 		word := loose[0]
 		loose = loose[1:]
-		if i == len(pos)-1 && in.Type == "text" {
+		if takesText(in) && (len(loose) == 0 || i < len(pos)-1) { // the whole value: one word (F1)
+			txt, err := src.text("<"+in.Name+">", word)
+			if err != nil {
+				return nil, nil, err
+			}
+			word = txt
+		} else if i == len(pos)-1 && in.Type == "text" {
 			word = strings.Join(append([]string{word}, loose...), " ")
 			loose = nil
 		}
-		v, err := value(in, word)
+		v, fix, err := corrected(in, "<"+in.Name+">", word)
 		if err != nil {
-			return nil, bad("<" + in.Name + "> " + err.Error())
+			return nil, nil, bad("<" + in.Name + "> " + err.Error())
 		}
+		fixes = append(fixes, fix...)
 		args[key(in)] = v
 	}
 	if len(loose) > 0 {
-		return nil, bad("se " + t.Name + " does not take " + strings.Join(loose, " "))
+		return nil, nil, bad("se " + t.Name + " does not take " + strings.Join(loose, " "))
 	}
 	for _, in := range t.Inputs {
 		_, given := args[key(in)]
@@ -300,10 +361,42 @@ func Parse(t registry.Tool, words []string) (map[string]any, error) {
 		case !given && in.Default != nil:
 			args[key(in)] = in.Default
 		case !given && in.Required:
-			return nil, bad("se " + t.Name + " needs <" + in.Name + ">")
+			return nil, nil, bad("se " + t.Name + " needs <" + in.Name + ">")
 		}
 	}
-	return args, nil
+	return args, fixes, nil
+}
+
+// flags gives the flags a command takes: --<input> of each flag input, and --<value> of each value of an input
+// with values (RG1.2 L4).
+func flags(t registry.Tool) []string {
+	var out []string
+	for _, in := range t.Inputs {
+		if !in.Positional {
+			out = append(out, "--"+in.Name)
+		}
+		for _, v := range in.Values {
+			out = append(out, "--"+v)
+		}
+	}
+	return out
+}
+
+// corrected reads a word as the input's value, and first corrects it to one of the input's values (RG1.4): one
+// certain reading is taken, two or more are refused, none leaves the word to value.
+func corrected(in registry.Input, label, word string) (any, []registry.Correction, error) {
+	var fixes []registry.Correction
+	if len(in.Values) > 0 {
+		switch found := registry.Readings(word, in.Values); {
+		case len(found) > 1:
+			return nil, nil, fmt.Errorf("%q %s; write it in full", word, registry.Ambiguous(found))
+		case len(found) == 1 && found[0] != word:
+			fixes = append(fixes, registry.Correction{Input: label, From: word, To: found[0]})
+			word = found[0]
+		}
+	}
+	v, err := value(in, word)
+	return v, fixes, err
 }
 
 // key gives the args key of an input: its name with _ for -.

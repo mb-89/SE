@@ -329,6 +329,9 @@
         replaces:
           - edit se.yaml by hand
         request: cfg/set
+        reserved:
+          - scope: project
+          - key: guard.*
     element: settings
     guards: []
     help:
@@ -359,7 +362,7 @@
         values:
           - "on"
           - "off"
-  hash: a82942c6217e
+  hash: fb2061e26e8a
   path: se/internal/registry/manifests/settings.yaml
   template: manifest/1
   type: item

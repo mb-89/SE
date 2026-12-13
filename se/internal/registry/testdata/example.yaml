@@ -25,6 +25,8 @@ commands:
         values: [short, long]
         default: short
     replaces: [run the sample script by hand]
+    reserved: # the sample is a reserved act of a person when it runs long
+      - level: long
     needs: [git]
   - name: sample list
     purpose: list the samples

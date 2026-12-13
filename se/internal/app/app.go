@@ -169,6 +169,13 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int
 	if err != nil {
 		return cli.Fail(err.Error(), "repair the manifest the cause names (se/internal/registry/manifests)").Write(cmd, stdout, stderr)
 	}
+	line.Stdin = stdin // RG1.6: a reserved act asks y/N on the terminal; RG1.7: - reads long text
+	if x.Programs != nil {
+		line.Terminal = x.Programs.Terminal
+	}
+	if x.Files != nil {
+		line.ReadFile = func(p string) ([]byte, error) { return x.Files.Read(x.Path(p)) }
+	}
 	if code, ok := line.Run(args, stdout, stderr); ok { // a command of the manifests (RG1.2)
 		return code
 	}
@@ -182,7 +189,7 @@ func commandLine(x sio.IO) (cli.Line, error) {
 	if err != nil {
 		return cli.Line{}, err
 	}
-	return cli.Line{Tools: reg, Hub: x.Hub}, nil
+	return cli.Line{Tools: reg, Hub: x.Hub, Clock: x.Clock}, nil
 }
 
 // old runs an old command of iteration 1 (old.go), or a step target of the process model (C42). line is the

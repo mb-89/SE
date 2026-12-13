@@ -2,6 +2,7 @@ package cli_test
 
 import (
 	"encoding/json"
+	"io"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -321,10 +322,18 @@ func TestShellTakesTheAnswer(t *testing.T) {
 			h := fakehub.New(t, "shell")
 			reply, answer := sample(t, ex.answers)
 			h.Script(fakehub.Call{Name: ex.request, Reply: reply})
-			l := cli.Line{Tools: reg, Hub: h.Hub(), Answered: func(string) bool { return true }}
+			// RG1.6: a reserved act asks y/N on a terminal, and the person answers y.
+			l := cli.Line{Tools: reg, Hub: h.Hub(), Answered: func(string) bool { return true },
+				Stdin: strings.NewReader("y\n"), Terminal: func(io.Reader) bool { return true }}
+			name, _ := l.Find(ex.words)
+			tool, _ := reg.Get(name)
+			proof := "typed command"
+			if tool.ReservedFor(ex.ask.Args) {
+				proof = "shell prompt"
+			}
 			code, out, errs := run(l, ex.words...)
 			h.Done()
-			if code != 0 || errs != "" {
+			if code != 0 || (proof == "typed command") != (errs == "") {
 				t.Fatalf("%s: %d %q %q", ex.line, code, out, errs)
 			}
 			made := h.Made()
@@ -337,7 +346,7 @@ func TestShellTakesTheAnswer(t *testing.T) {
 			}
 			kit.Sends(t, &sent, "request/se-next.yaml")
 			if sent.Kind != ex.request || asJSON(t, sent.Args) != asJSON(t, ex.ask.Args) || sent.Actor != "person" ||
-				sent.Proof != "typed command" || sent.Session != "" {
+				sent.Proof != proof || sent.Session != "" {
 				t.Errorf("%s: sent %s", ex.line, made[0].Ask)
 			}
 			want := ""

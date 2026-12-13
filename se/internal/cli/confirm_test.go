@@ -1,0 +1,126 @@
+package cli_test
+
+import (
+	"encoding/json"
+	"io"
+	"strings"
+	"testing"
+
+	"se/internal/cli"
+	"se/internal/hub"
+	"se/internal/hub/fakehub"
+	"se/internal/msg"
+)
+
+// The tests of RG1.6: a reserved act from the shell runs only after a person's y at a prompt on a terminal.
+
+// terminal says that every stdin is a terminal; piped says none is.
+func terminal(io.Reader) bool { return true }
+func piped(io.Reader) bool    { return false }
+
+var projectSetting = []string{"cfg", "set", "finding.no-example", "warn", "--project", "--why", "old requirements"}
+
+// Y2 (card): a reserved act asks y/N; y sends the proof shell prompt, anything else sends nothing. A session
+// setting asks nothing.
+func TestReservedActNeedsThePrompt(t *testing.T) {
+	for _, answer := range []string{"y\n", "yes\n", "n\n", "\n", ""} {
+		h := fakehub.New(t, "shell")
+		reply, _ := sample(t, "settings")
+		yes := answer == "y\n" || answer == "yes\n"
+		if yes {
+			h.Script(fakehub.Call{Name: "cfg/set", Reply: reply})
+		}
+		l := cli.Line{Tools: tools(t), Hub: h.Hub(), Answered: func(string) bool { return true },
+			Stdin: strings.NewReader(answer), Terminal: terminal}
+		code, out, errs := run(l, projectSetting...)
+		h.Done()
+		if !strings.HasPrefix(errs, "se: cfg set is a reserved act: ") || !strings.Contains(errs, "Go on? [y/N] ") {
+			t.Errorf("%q: stderr %q; want the prompt", answer, errs)
+		}
+		if !yes {
+			if code != 2 || len(h.Made()) != 0 || !strings.Contains(errs, "se: refused: the person did not confirm se cfg set") {
+				t.Errorf("%q: %d %q %q, %d calls; want a refusal and no call", answer, code, out, errs, len(h.Made()))
+			}
+			continue
+		}
+		var sent msg.Request
+		if code != 0 || len(h.Made()) != 1 || json.Unmarshal(h.Made()[0].Ask, &sent) != nil || sent.Proof != "shell prompt" ||
+			sent.Actor != "person" || sent.Args["scope"] != "project" {
+			t.Errorf("%q: %d %q %q; want the ask with the proof shell prompt", answer, code, out, errs)
+		}
+	}
+	h := fakehub.New(t, "shell")
+	reply, _ := sample(t, "settings")
+	h.Script(fakehub.Call{Name: "cfg/set", Reply: reply})
+	l := cli.Line{Tools: tools(t), Hub: h.Hub(), Answered: func(string) bool { return true },
+		Stdin: strings.NewReader(""), Terminal: piped}
+	code, _, errs := run(l, "cfg", "set", "finding.no-example", "warn")
+	h.Done()
+	var sent msg.Request
+	if code != 0 || errs != "" || json.Unmarshal(h.Made()[0].Ask, &sent) != nil || sent.Proof != "typed command" {
+		t.Errorf("a session setting: %d %q %s; want no prompt and typed command", code, errs, h.Made()[0].Ask)
+	}
+}
+
+// Y3 (card): piped input is refused before any prompt, even when it holds y; so is a line with no stdin.
+func TestPipedInputIsRefused(t *testing.T) {
+	for name, l := range map[string]cli.Line{
+		"a pipe":   {Stdin: strings.NewReader("y\n"), Terminal: piped},
+		"no stdin": {Terminal: terminal},
+		"no check": {Stdin: strings.NewReader("y\n")},
+	} {
+		h := fakehub.New(t, "shell")
+		l.Tools, l.Hub, l.Answered = tools(t), h.Hub(), func(string) bool { return true }
+		var out, errs strings.Builder
+		code, _ := l.Run(projectSetting, &out, &errs)
+		h.Done()
+		if code != 2 || len(h.Made()) != 0 || strings.Contains(errs.String(), "[y/N]") {
+			t.Errorf("%s: %d %q %q; want a refusal before any prompt", name, code, out.String(), errs.String())
+			continue
+		}
+		if !strings.HasPrefix(errs.String(), "se: refused: ") || !strings.Contains(errs.String(), "terminal") ||
+			!strings.Contains(errs.String(), "; remedy: ") {
+			t.Errorf("%s: %q; want a refusal that names the terminal", name, errs.String())
+		}
+	}
+}
+
+// Y4: each example of a request of a shell tool acts exactly when the tool's reserved conditions are met, and a
+// tool declares conditions exactly when its request is reserved.
+func TestReservedMatchesTheContracts(t *testing.T) {
+	var doc struct {
+		Requests map[string]struct {
+			Reserved bool
+			Examples map[string]struct {
+				Acts bool
+				Ask  struct{ Args json.RawMessage }
+			}
+		}
+	}
+	if err := json.Unmarshal(hub.Embedded().Names, &doc); err != nil {
+		t.Fatal(err)
+	}
+	n := 0
+	for _, tl := range tools(t).Tools() {
+		r, ok := doc.Requests[tl.Request]
+		if !ok {
+			continue
+		}
+		if r.Reserved != (len(tl.Reserved) > 0) {
+			t.Errorf("%s: the request %s is reserved: %v; the tool declares %d conditions", tl.Name, tl.Request, r.Reserved, len(tl.Reserved))
+		}
+		for name, ex := range r.Examples {
+			n++
+			var args map[string]any
+			if err := json.Unmarshal(ex.Ask.Args, &args); err != nil {
+				t.Fatalf("%s, example %q: %v", tl.Name, name, err)
+			}
+			if got := tl.ReservedFor(args); got != ex.Acts {
+				t.Errorf("%s, example %q: reserved %v, the example acts %v", tl.Name, name, got, ex.Acts)
+			}
+		}
+	}
+	if n == 0 {
+		t.Fatal("no example")
+	}
+}
