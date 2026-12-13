@@ -1,0 +1,12 @@
+# install/record, the default: the record of the running binary while no writer answers. Recorded by SH1.1 for
+# its reader tests; the install package owns the value and may record a richer default.
+type: item
+v: 1
+path: install/record
+template: install-record/1
+hash: "0"
+fields:
+  version: dev
+  components: {}
+  editable: []
+body: ""

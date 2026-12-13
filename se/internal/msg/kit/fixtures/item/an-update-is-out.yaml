@@ -1,0 +1,15 @@
+# install/record, example "an update is out": SE 0.9.1 is installed, 0.9.2 is out. Recorded by SH1.1;
+# the components and their versions follow "the installed components with their versions" (contracts.json).
+type: item
+v: 1
+path: install/record
+template: install-record/1
+hash: 9b1e07
+fields:
+  version: 0.9.1
+  newest: 0.9.2
+  components:
+    pwsh: 7.4.6
+    git: 2.47.1
+  editable: []
+body: ""
