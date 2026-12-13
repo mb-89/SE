@@ -1,0 +1,8 @@
+# log/read, example "the overrides since the last retro": one line of the answer, with the time and source of its line.
+type: log
+v: 1
+at: "2026-12-14T09:13:40.002Z"
+source: person
+session: s-41
+kind: override
+text: guard=push.dev why="hotfix for the demo"

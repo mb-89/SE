@@ -8,6 +8,7 @@ package fakehub
 import (
 	"encoding/json"
 	"fmt"
+	"os"
 	"reflect"
 	"slices"
 	"strings"
@@ -39,6 +40,7 @@ type Hub struct {
 	clock    *clock.Fake
 	bus      *hub.Bus
 	port     sio.HubPort
+	off      bool // the hub is off: the bus runs on a static router
 
 	mu     sync.Mutex
 	script []Call // the scripted calls, in order; log/append among them in any place
@@ -50,8 +52,7 @@ type Hub struct {
 func New(t kit.T, instance string) *Hub {
 	t.Helper()
 	c := clock.NewFake(time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC))
-	m := hub.NewFake(c)
-	b, err := hub.Open(m, c, "test", hub.Embedded(), hub.Options{
+	o := hub.Options{
 		Fixtures: func(p string) ([]msg.Message, error) {
 			if !slices.Contains(kit.Fixtures(), p) {
 				t.Errorf("fakehub: the default fixture %s is not recorded in the kit; the package that owns the "+
@@ -61,11 +62,21 @@ func New(t kit.T, instance string) *Hub {
 			return kit.Load(t, p), nil
 		},
 		Wait: time.Second,
-	})
+	}
+	// With SE_HUB_OFF=1 every element suite runs on the static router of HUB1.3: hub on and hub off pass the same
+	// suites, and no suite is copied.
+	off := hub.Off(map[string]string{hub.OffEnv: os.Getenv(hub.OffEnv)})
+	var b *hub.Bus
+	var err error
+	if off {
+		b, err = hub.OpenStatic(hub.NewStatic(), c, "test", hub.Embedded(), o)
+	} else {
+		b, err = hub.Open(hub.NewFake(c), c, "test", hub.Embedded(), o)
+	}
 	if err != nil {
 		t.Fatalf("fakehub: %v", err)
 	}
-	h := &Hub{t: t, instance: instance, clock: c, bus: b}
+	h := &Hub{t: t, instance: instance, clock: c, bus: b, off: off}
 	if h.port, err = b.Port(instance); err != nil {
 		t.Fatalf("fakehub: %v", err)
 	}
@@ -380,3 +391,22 @@ func (o only) Port(instance string) (sio.HubPort, error) {
 }
 
 func (o only) Close() {}
+
+// Routing says how the fake hub routes: "hub" on HUB1.1's machine in memory, "static" with the hub off (HUB1.3).
+func (h *Hub) Routing() string {
+	if h.off {
+		return "static"
+	}
+	return "hub"
+}
+
+// AskRaw sends data as it is to the instance as a caller of name, and gives the instance's answer or refusal. It is
+// for the contract test "refuses a newer major version" (kit.Newer): no port encodes or checks the bytes.
+func (h *Hub) AskRaw(name string, data []byte) ([]msg.Message, error) {
+	h.t.Helper()
+	raw, err := h.bus.Raw(name, data)
+	if err != nil {
+		return nil, err
+	}
+	return reply(name, raw)
+}

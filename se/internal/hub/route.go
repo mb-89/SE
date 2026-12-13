@@ -87,6 +87,9 @@ type Options struct {
 	Fixtures func(path string) ([]msg.Message, error)
 	// Wait is how long a call or a read waits for an answer; 0 means 5 s.
 	Wait time.Duration
+	// Static is the router of this process, which OpenSE uses with the hub off (HUB1.3); nil gives a router of the
+	// bus's own.
+	Static *Static
 }
 
 // Bus is the hub as the element instances of one process see it: one connection, the wiring, and the values this
@@ -96,6 +99,7 @@ type Bus struct {
 	clock     sio.Clock
 	workspace string
 	token     string // the workspace token, which the programs se starts get (PR1 P6); "" on a bus of NewBus
+	off       bool   // the bus runs on the static router: the hub is off (HUB1.3)
 	wiring    *msg.Wiring
 	names     msg.Names
 	defaults  map[string]json.RawMessage
@@ -177,6 +181,21 @@ func (b *Bus) Wiring() *msg.Wiring { return b.wiring }
 // Workspace gives the bus's workspace.
 func (b *Bus) Workspace() string { return b.workspace }
 
+// Raw sends data as it is to the responder of name and gives the raw reply (#Reply). It is the entry point of the
+// contract test "refuses a newer major version" (fakehub.AskRaw): no port encodes or checks the ask.
+func (b *Bus) Raw(name string, data []byte) ([]byte, error) {
+	n, ok := b.names[name]
+	if !ok || n.Kind != msg.KindRequest {
+		return nil, refused("no standard request "+name, "a request of "+msg.Contracts,
+			"use a request that contracts.json defines")
+	}
+	subject, err := Subject(b.workspace, name)
+	if err != nil {
+		return nil, err
+	}
+	return b.conn.Request(subject, data, b.o.Wait)
+}
+
 // Close ends the bus's connection. The values this process wrote are no longer read.
 func (b *Bus) Close() { b.conn.Close() }
 
@@ -232,9 +251,13 @@ func (p *port) role(name, kind string, lead bool) (msg.Name, string, error) {
 }
 
 // stamp stamps m with the bus's time and the port's instance, and encodes it. A settings message keeps `source`
-// for its origin (MSG1.1 open 1). Encode stamps m in place.
-func (p *port) stamp(m msg.Message) ([]byte, error) {
+// for its origin (MSG1.1 open 1). A log message in an answer that has both `at` and `source` keeps them: it is a
+// line read back from the log. An ask is always stamped anew. Encode stamps m in place.
+func (p *port) stamp(m msg.Message, answer bool) ([]byte, error) {
 	s := m.Stamped()
+	if answer && s.At != "" && s.Source != "" && msg.NameOf(m) == "log" {
+		return msg.Encode(m) // a line read back keeps the time and source it was written with (LOG1.2 R3)
+	}
 	s.At = p.b.clock.Now().UTC().Format(stampTime)
 	if msg.NameOf(m) != "settings" {
 		s.Source = p.instance
@@ -243,14 +266,14 @@ func (p *port) stamp(m msg.Message) ([]byte, error) {
 }
 
 // list encodes ms of type typ as a JSON list, stamped; one is one message when single is set.
-func (p *port) list(name, typ string, ms []msg.Message, single bool) ([]byte, error) {
+func (p *port) list(name, typ string, ms []msg.Message, single, answer bool) ([]byte, error) {
 	parts := make([][]byte, 0, len(ms))
 	for _, m := range ms {
 		if got := msg.NameOf(m); got != typ {
 			return nil, refused(fmt.Sprintf("%s sends a %s message on %s", p.instance, got, name),
 				fmt.Sprintf("%s carries %s messages", name, typ), "send a "+typ+" message on "+name)
 		}
-		b, err := p.stamp(m)
+		b, err := p.stamp(m, answer)
 		if err != nil {
 			return nil, err
 		}
@@ -272,7 +295,7 @@ func (p *port) Write(name string, ms ...msg.Message) error {
 	if err != nil {
 		return err
 	}
-	data, err := p.list(name, n.Type, ms, false)
+	data, err := p.list(name, n.Type, ms, false, false)
 	if err != nil {
 		return err
 	}
@@ -341,7 +364,7 @@ func (p *port) Call(name string, ask msg.Message) ([]msg.Message, error) {
 	if err != nil {
 		return nil, err
 	}
-	data, err := p.list(name, n.Type, []msg.Message{ask}, true)
+	data, err := p.list(name, n.Type, []msg.Message{ask}, true, false)
 	if err != nil {
 		return nil, err
 	}
@@ -397,7 +420,7 @@ func (p *port) respond(name string, n msg.Name, fn func(msg.Message) ([]msg.Mess
 	if err != nil {
 		return refusedReply(asRefusal(err, name, p.instance))
 	}
-	body, err := p.list(name, n.Answers, out, true)
+	body, err := p.list(name, n.Answers, out, true, true)
 	if err != nil {
 		return refusedReply(asRefusal(err, name, p.instance))
 	}
@@ -537,8 +560,12 @@ func (l *Lazy) Close() {
 	}
 }
 
-// ChildEnv gives the variables a program that se starts needs to join this bus: TokenEnv and WorkspaceEnv.
+// ChildEnv gives the variables a program that se starts needs to join this bus: TokenEnv and WorkspaceEnv. With the
+// hub off, it gives OffEnv and WorkspaceEnv: the program runs with the hub off too, in a router of its own (S6).
 func (b *Bus) ChildEnv() map[string]string {
+	if b.off {
+		return map[string]string{OffEnv: "1", WorkspaceEnv: b.workspace}
+	}
 	return map[string]string{TokenEnv: b.token, WorkspaceEnv: b.workspace}
 }
 
@@ -556,11 +583,12 @@ func (l *Lazy) ChildEnv() map[string]string {
 // another folder then still uses the subjects of its workspace.
 const WorkspaceEnv = "SE_WORKSPACE"
 
-// OpenSE gives the bus of an se process in the project whose top folder is top. A program that se started joins
-// with the inherited token and workspace (env); any other se process starts or joins the hub for the workspace of
-// top. It loads the wiring first and refuses to start on a fault.
+// OpenSE gives the bus of an se process in the project whose top folder is top. With the hub off (Off), it gives a
+// bus on the static router of o.Static and uses no machine (m may be nil). A program that se started joins with the
+// inherited token and workspace (env); any other se process starts or joins the hub for the workspace of top. It
+// loads the wiring first and refuses to start on a fault.
 func OpenSE(m Machine, clock sio.Clock, env map[string]string, top string, c Contracts, o Options) (*Bus, error) {
-	if env[TokenEnv] == "" {
+	if !Off(env) && env[TokenEnv] == "" {
 		return Open(m, clock, Workspace(top), c, o)
 	}
 	w, names, defaults, err := load(c)
@@ -574,6 +602,15 @@ func OpenSE(m Machine, clock sio.Clock, env map[string]string, top string, c Con
 	if _, err := Subject(ws, "a/b"); err != nil {
 		return nil, refused("the workspace in "+WorkspaceEnv+" is not a workspace: "+err.Error(),
 			"se gives its programs the workspace name and its token", "start this program from se")
+	}
+	if Off(env) {
+		r := o.Static
+		if r == nil {
+			r = NewStatic()
+		}
+		b := newBus(r.Conn(), clock, ws, w, names, defaults, o)
+		b.off = true
+		return b, nil
 	}
 	conn, err := Join(m, clock, env)
 	if err != nil {

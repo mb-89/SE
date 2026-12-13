@@ -11,8 +11,10 @@ package logfile
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 
 	sio "se/internal/io"
@@ -28,6 +30,15 @@ func StateDir(o sio.OS, workspace string) (string, error) {
 		return "", err
 	}
 	return o.Join(root, "sessions")
+}
+
+// NotesDir gives the folder of a workspace's local notes, beside the session logs of StateDir (LOG1.3 N1).
+func NotesDir(o sio.OS, workspace string) (string, error) {
+	root, err := statedir.Root(o, workspace)
+	if err != nil {
+		return "", err
+	}
+	return o.Join(root, "notes")
 }
 
 // Real is the door on disk: the files <dir>/<session>.log.
@@ -105,6 +116,24 @@ func (r *Real) create(p string) error {
 	return nil
 }
 
+// Read gives the whole file of session; a missing file is fs.ErrNotExist. A session that is no file name is
+// refused, so no read leaves the folder.
+func (r *Real) Read(session string) (string, error) {
+	if err := fileName(session); err != nil {
+		return "", err
+	}
+	b, err := os.ReadFile(filepath.Join(r.dir, session+".log"))
+	return string(b), err
+}
+
+// fileName refuses a name that is no plain file name: empty, ".", "..", or with a path separator.
+func fileName(s string) error {
+	if s == "" || s == "." || s == ".." || strings.ContainsAny(s, `/\:`) {
+		return fmt.Errorf("the name %q is no file name", s)
+	}
+	return nil
+}
+
 // Fake keeps the files in memory, with the same rules as Real.
 type Fake struct {
 	head  string
@@ -158,4 +187,18 @@ func (f *Fake) Fail(err error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.fail = err
+}
+
+// Read gives the whole file of session, as Real does.
+func (f *Fake) Read(session string) (string, error) {
+	if err := fileName(session); err != nil {
+		return "", err
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	b, ok := f.files[session]
+	if !ok {
+		return "", fmt.Errorf("the log of session %s: %w", session, fs.ErrNotExist)
+	}
+	return string(b), nil
 }
