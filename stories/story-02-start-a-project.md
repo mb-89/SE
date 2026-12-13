@@ -15,7 +15,7 @@ As a user, I want to hand SE an engineering problem in my own words, so that it 
 | Describe your problem freely | Loads only the guidance and tools the work needs, so the session is not filled with the rest. For something new, it creates a Git repository for the project |
 | Answer its questions and make the decisions it asks for | Guides you with its guidance and produces outputs, kept lean: no code or prose that no requirement needs. While you work, it warns where an output breaks a guardrail, but does not stop; work reaches the default branch only while no error is open |
 | Ask how SE works, at any point | Explains the guidance it is following |
-| Stop whenever you like | Has everything that must persist in the project's repository |
+| Stop whenever you like | Drops nothing: the work stays in the project's folder, and each finished step is committed |
 
 Assumes: your harness can load SE as an agent; today Claude Code.
 
@@ -55,5 +55,9 @@ The push guard is shown in Story 3.
 ### Stop whenever you like
 ```shell
 git status --porcelain
-# expect: prints nothing after the session ends: every state is committed
+# expect: after the session ends, lists what changed since the last commit; nothing is dropped
+git log --oneline -1
+# expect: the checkpoint commit of the last finished step
 ```
+Ending a session drops no data; it does not mean that all is committed. SE commits a checkpoint after each step
+(DEC3), so the work is committed often. The next session resumes from the folder as it is.
