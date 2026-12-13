@@ -63,7 +63,8 @@ Where it stands:
   confirmation, WQ6 as the cockpit's queue view, stale lines in IN1, IT1, PS3, AB4, VC1, VC2.
 - Notes (C62-1, decided): notes stay private, never in Git. Collectors give dispositions: a worker's field report
   when its work is done, a gate, a retro (the main session's notes). An overhaul runs first in the retro it is due in;
-  there is no `/se:overhaul` (DEC-U9, F22.g, F54.c, R18).
+  there is no `/se:overhaul` (DEC-U9, F22.g, F54.c, R18). Where the harness offers artifacts, notes go into one
+  private notes artifact per project, one document per note; else the local log. A retro deletes what it collected.
 - Next: 6.3, contracts between elements, with the reader's notes for 6.3.
 
 Inputs from chapter 5: `ch5/i2/` (5.1 `5.1-pugh.md`; 5.4 `records.md`; 5.5 `elements/blackboxes.md`,

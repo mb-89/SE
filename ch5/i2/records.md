@@ -698,16 +698,21 @@ entry is named here. The usage itself is in the stories (`stories/`).
 
 ### DEC-U9 Notes stay open until they have a disposition (from the 6.1 walk)
 
-- **Change:** `/se:note` or `se note` records a note and does nothing else. Notes stay private, in the local log,
-  never in Git. A note stays open until a collector gives it a disposition: a worker's field report when its work is
+- **Change:** `/se:note` or `se note` records a note and does nothing else. Notes stay private, never in Git. Where
+  the harness lets a session make artifacts, notes go into one private notes artifact per project, one document per
+  note; else into the local log. An artifact stays until it is deleted, so a collector on any machine reads it, and
+  a retro deletes each note it collected. A note stays open until a collector gives it a disposition: a worker's field report when its work is
   done; a gate; a retro, which collects the notes of the local sessions on its machine, the main session's included.
   A gate does not pass while a note it collects is open. An overhaul runs at the start of the retro it is due in.
 - **Why:** A note closed into a field report at session end can be lost (R18). An open count makes it visible. The
   main session writes no field report, so the retro collects its notes. Three collectors cover the usual cases; a
   fourth store is not worth its cost.
-- **Accepted gaps:** a worker that stops before its field report (rare); notes of a session on a machine where no
-  later gate or retro runs; a cloud session whose machine is replaced before a gate or a retro.
-- **Rejected:** open notes as items in the project repository (notes stay private).
+- **Accepted gaps,** only where notes are in the local log: a worker that stops before its field report (rare);
+  notes of a session on a machine where no later gate or retro runs; a cloud session whose machine is replaced
+  before a gate or a retro.
+- **Rejected:** open notes as items in the project repository (notes stay private). 5.4 record 10a rejected the
+  session artifact as the store (N4), because it depends on the harness; the person accepts that dependency behind
+  an adapter, with the local log as the fallback.
 - **Applies to:** F22.g, F54.c, F61.g, DEC24, R18, LN1, Story 7.
 
 ### DEC-U10 The agent pushes only through `se push` (from the 6.1 walk)
