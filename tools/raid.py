@@ -1,7 +1,7 @@
 """The RAID register, mechanically (ad hoc until SE's Items element owns it; F54.e, judged at the retro under F22.i).
 
 The register is the board table on the RAID page; every entry has an ID, a type, the entry text, P, I, From and a
-State. IDs are never renamed or reused; gaps are fine. An entry is never deleted: its State says what became of it.
+State. IDs are never renamed or reused; gaps are fine. Its State says what became of it. An entry no longer relevant may be deleted; its ID stays used (board backlog: "Link model").
 
 States: open | accepted | closed: <reason> | merged into <ID> | superseded by <ID or source>
 

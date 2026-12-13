@@ -36,8 +36,8 @@ Verdict of round 1, by the person: pending.
 
 - **Outdated content removed:** the whole-line matrix and its scorings (`scoring/`), chapter 5's iteration 1 files
   (`ch5/` outside `i2/`), the superseded flow-cohesion structure and the draft decision DSMs (`elements/`).
-- **RAID register made mechanical:** a State column (open, accepted, closed, merged into, superseded by); nothing is
-  deleted; `tools/raid.py` checks the register and derives the heat map from live entries.
+- **RAID register made mechanical:** a State column (open, accepted, closed, merged into, superseded by); an entry no
+  longer relevant may be deleted, but its ID is never used again (backlog: "Link model"); `tools/raid.py` checks the register and derives the heat map from live entries.
 - **G5-1, G5-6:** see above. **G5-2:** the spike has "Back to 5.1". **G5-3:** `elements/interfaces.md` (pairs and the
   element DSM, derived by `interfaces55.py`). **G5-4:** the rejected reasons are true; options W also took are no longer
   rejected (6d, 10e, 4e name both). **G5-15:** the step models are exported with the board.
