@@ -3,10 +3,15 @@
 package main
 
 import (
+	"fmt"
 	"os"
+	"os/signal"
+	"runtime"
 	"strings"
+	"syscall"
 
 	"se/internal/app"
+	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
@@ -27,6 +32,9 @@ func main() {
 		if k, v, ok := strings.Cut(kv, "="); ok {
 			env[k] = v
 		}
+	}
+	if len(os.Args) == 2 && os.Args[1] == "hub" { // the hub daemon that the first se call spawns (HUB1.1)
+		os.Exit(serveHub(env))
 	}
 	os.Exit(app.Run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr, modules(dir, env)))
 }
@@ -57,4 +65,18 @@ func modules(dir string, env map[string]string) sio.IO {
 		Temp:     os.TempDir(),
 		At:       func(d string) sio.IO { return modules(d, env) },
 	}
+}
+
+// serveHub runs the machine's hub daemon until a signal ends it or it stands idle (hub.IdleStop). It is not a tool
+// of the registry: se starts it, detached, on first use.
+func serveHub(env map[string]string) int {
+	done := make(chan struct{})
+	sig := make(chan os.Signal, 1)
+	signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
+	go func() { <-sig; close(done) }()
+	if err := hub.Serve(hub.Dir(env, runtime.GOOS, os.UserCacheDir), hub.IdleStop, done); err != nil {
+		fmt.Fprintln(os.Stderr, "se hub:", err)
+		return 1
+	}
+	return 0
 }
