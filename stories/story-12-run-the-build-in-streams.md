@@ -27,6 +27,11 @@ On the path, a colleague shows you this on day 4.
 ```shell
 se plan
 # expect: the streams, each with its packages and agents, and the green points between them
+# expect: a link to the plan page, which draws the streams over time
+```
+```session
+/se:plan
+# expect: the same
 ```
 
 ### See that three streams do not fit before the deadline
