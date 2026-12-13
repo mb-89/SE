@@ -24,8 +24,8 @@ Verdict of round 1, by the person: pending.
 - **G5-7: Simplicity.** Keeping things simple is a ground rule of engineering. The criterion was forgotten in 4.2, not
   invented for W. It is recorded as a 4.2 change, without debate.
 - **G5-11: issues and repository.** The repository wins for results and "done". Issues are the only source for the
-  plan. An issue closed without its work is a risk now, because chapter 8 runs on issues; a check closes it (see
-  "Proposed").
+  plan. An issue closed without its work is a risk now, because chapter 8 runs on issues; it closes only through a merged pull request (see
+  CR-18).
 - **G5-16: test selection, two layers.** SE's own impact layer sits on top of any language's selector. It works on
   SE's trace and stops the ripple at a contract that holds, independent of the language. It runs a test only with
   proof that something it depends on changed. Below it, the language's own selector (Go's test cache) refines
@@ -48,9 +48,13 @@ Verdict of round 1, by the person: pending.
 A settled answer is not reopened. The preparation lists the person's settled answers that touch the chapter. A
 reviewer may raise one again only with new evidence, and names that evidence.
 
-## Proposed (for the person)
+## Decided after round 1 (CR-18)
 
-- **Issue closed without its work.** Agents do not close issues; the close command is on the block list. A package's
-  commits carry its issue number in a trailer. The push to dev closes the issue with that commit. The
-  dispatcher, on each ETag read, checks every closed issue: no commit on dev with its trailer means it reopens the
-  issue and logs a finding.
+- **Issues close only through merged pull requests.** A worker that thinks its package is done opens a pull request
+  into `main`; SE merges it after the checks and then closes the issue. Agents cannot close issues. An issue left
+  open after its code is done is not a risk; an issue closed without code is.
+- **Branches.** `main` is the development branch; releases go to `release`.
+- **Test selection.** Only I/O modules touch the outside world; everything else is pure. SE's impact layer, independent
+  of the language, runs a test only on proof of change; the language's selector refines below it. I/O module tests
+  run when their module or its outside tool's version changes.
+- **Chapter 3 and 4 changes made in chapter 5** and Simplicity in 4.2 are recorded in CR-18, with suspects.
