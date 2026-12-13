@@ -21,39 +21,39 @@ As a user, I want SE to learn from its own work, so that steps we repeat become 
 ## Usage
 
 ### Work as usual
-```shell
-se log --last 5
-# expect: the last five steps, each with its time and the commands it ran
-```
+SE logs each step with its time and the commands it ran. There is no `se log`: the retro reads the log, and the
+agent answers a question about it.
 
 ### Say "make a note of this", at any time
-```shell
-se note "Writing the examples took longer than the requirement"
-# expect: says "noted"; the note keeps your words and where it came from
+```session
+/se:note writing the examples took longer than the requirement
+# expect: says "noted"; the note keeps your words and where it came from; the status bar's N count goes up
 ```
 
 ### Let a session end
-The session's end writes its field report.
-```shell
-se reports --last 1
-# expect: the field report of the last session, after the private check
-```
+The session's end writes its field report, after the private check. There is no `se reports`: the retro reads them.
 
 ### Read the retro, which comes every few iterations, or when you ask for it
-```shell
-se retro
-# expect: where the time went, what repeated, which guards were overridden, the notes and reports since the last retro
-# expect: proposals, numbered, for the costliest steps
+```session
+/se:retro
+# expect: writes the retro report: where the time went, what repeated, which guards were overridden, the notes and
+# expect: field reports since the last retro, and proposals for the costliest steps; gives the link to the report
 ```
+The retro is agent-led, so it has no shell form.
 
 ### Accept a proposal
-```shell
-se retro accept 2
-# expect: builds the tool; the step runs through it from then on
+```page
+retro report: on proposal 2, press "Bless"
+# expect: the proposal is accepted; the tool is built, and the step runs through it from then on
+```
+```session
+bless proposal 2 of the retro
+# expect: the same, through the chat
 ```
 
 ### Read the overhaul, which comes every few retros
-```shell
-se overhaul
+```session
+/se:overhaul
+# expect: asks whether to run the benchmark first or to use the last run (F55.a)
 # expect: proposes guidance, tools or guardrails to switch off, each with its evidence
 ```
