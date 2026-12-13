@@ -1,0 +1,7 @@
+# next/get, example "se next": the ask from the shell, which has no session.
+type: request
+v: 1
+kind: next/get
+args: {}
+actor: person
+proof: typed command

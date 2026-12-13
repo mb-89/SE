@@ -307,9 +307,13 @@
             positional: true
             required: true
             type: text
-          - help: set it for the project in se.yaml, not for the chat
-            name: project
-            type: bool
+          - default: session
+            help: where the setting holds - the chat (session), or the project in se.yaml; --project is short for --scope project
+            name: scope
+            type: text
+            values:
+              - session
+              - project
           - help: allow a pattern that matches more than one key
             name: batch
             type: bool
@@ -355,7 +359,7 @@
         values:
           - "on"
           - "off"
-  hash: c132eda41afc
+  hash: a82942c6217e
   path: se/internal/registry/manifests/settings.yaml
   template: manifest/1
   type: item

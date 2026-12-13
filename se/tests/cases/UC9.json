@@ -64,6 +64,7 @@
    ]
   },
   "status": "ready",
+  "todo": "RG1.2: iteration 2 moved se retro to /se:retro and the agent's tool se_retro (learn.yaml); the shell has no retro. The package that builds retro/run (LN) ports this case.",
   "note": "The transcript of chat c2 cannot be read; the retro names it and works from c1. Assumes the unreadable log is a warning in the C43 form (the command works). The text is not fixed: the case checks that the warning names c2. The proposal comes only from c1, so c1 was read (lookback-1 #19).",
   "claims": [
    "UC9.f1: a log is missing or unreadable: the retro says which, and works from the rest",

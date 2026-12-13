@@ -2,7 +2,6 @@ package registry_test
 
 import (
 	"os"
-	"path/filepath"
 	"reflect"
 	"regexp"
 	"slices"
@@ -14,10 +13,15 @@ import (
 
 // The tests of RG1.1: every tool once, from the manifests, with its purpose; every old tool listed.
 
-const (
-	oldRegistryDir = "../app/registry/"
-	handover       = "../../../HANDOVER.md"
-)
+const handover = "../../../HANDOVER.md"
+
+// oldManifests are the 22 manifests of the old TOML registry (se/internal/app/registry/*.toml), which RG1.2 deleted
+// when the commands came from the manifests.
+func oldManifests() []string {
+	return []string{"bench", "change", "check", "checkpoint", "config", "correct", "decide", "explain", "findings",
+		"house-rules", "mcp", "mode", "new", "push", "raid", "retro", "showcase", "state", "step", "test", "trace",
+		"version"}
+}
 
 var places = []string{registry.PlaceShell, registry.PlaceSession, registry.PlaceTool}
 
@@ -198,12 +202,8 @@ func TestOldToolsAreListed(t *testing.T) {
 		t.Fatalf("the old tools do not load: %v", err)
 	}
 	want := map[string]string{} // name -> from
-	files, _ := filepath.Glob(oldRegistryDir + "*.toml")
-	if len(files) == 0 {
-		t.Fatalf("no old manifests in %s", oldRegistryDir)
-	}
-	for _, f := range files {
-		want[strings.TrimSuffix(filepath.Base(f), ".toml")] = "se1 registry"
+	for _, n := range oldManifests() {
+		want[n] = "se1 registry"
 	}
 	for _, s := range handoverScripts(t) {
 		want[s] = "script"

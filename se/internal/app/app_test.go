@@ -2,15 +2,13 @@ package app
 
 import (
 	"bytes"
-	"io/fs"
 	"maps"
-	"path"
-	"regexp"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
@@ -42,6 +40,15 @@ func world(t *testing.T, se bool) (sio.IO, *files.Fake) {
 func run(x sio.IO, stdin string, args ...string) (int, string, string) {
 	var out, errs strings.Builder
 	code := Run(args, strings.NewReader(stdin), &out, &errs, x)
+	return code, out.String(), errs.String()
+}
+
+// runOld runs an old command of iteration 1 past the command line of the manifests (RG1.2 L9). The tests of old
+// commands whose names the manifests now own (new, push, retro) call it: the element code they test stays until
+// the package that rebuilds the element removes it.
+func runOld(x sio.IO, stdin string, args ...string) (int, string, string) {
+	var out, errs strings.Builder
+	code := old(withCalls(x), args, strings.NewReader(stdin), &out, &errs, cli.Line{})
 	return code, out.String(), errs.String()
 }
 
@@ -287,7 +294,7 @@ func TestNewerFormatsRefused(t *testing.T) {
 	}
 	_ = tree.Seed("process/model.toml", []byte("format = \"process/2\"\n"))
 	_ = tree.Seed("ch6/goals.md", []byte("# Goals\n"))
-	for _, args := range [][]string{{"state"}, {"--list"}, {"checkpoint", "--step", "kickoff"}} {
+	for _, args := range [][]string{{"state"}, {"checkpoint", "--step", "kickoff"}} {
 		if code, _, errs := run(x, "", args...); code != 2 || !strings.Contains(errs, "process/2 is newer than this SE reads") {
 			t.Errorf("%v: %d %q", args, code, errs)
 		}
@@ -313,48 +320,6 @@ func TestBenchByTheClock(t *testing.T) {
 	code, out, errs := run(x, "", "bench")
 	if code != 0 || !strings.Contains(out, "reference task 2.00 s") {
 		t.Fatalf("%d %q %q", code, out, errs)
-	}
-}
-
-// Finding 15 of the wave 3 review (C28 use 2, E4, C41 component/1): the tools come from the component registry, one
-// manifest each; app only gives each its function. A project's own component is listed next to the installed ones
-// (and is not built in se); a manifest SE cannot read is left out with a warning.
-func TestRegistry(t *testing.T) {
-	x, tree := world(t, true)
-	names, _ := fs.Glob(installedRegistry, "registry/*.toml")
-	cmds := commands()
-	var built []string
-	for _, n := range names {
-		b, _ := installedRegistry.ReadFile(n)
-		c, err := parseComponent(n, b)
-		if err != nil || c.Name+".toml" != path.Base(n) || c.Help == "" || c.Group == "" {
-			t.Errorf("%s: %+v %v", n, c, err)
-		}
-		if _, ok := cmds[c.Name]; !ok {
-			t.Errorf("%s: no entry in commands", c.Name)
-		}
-		built = append(built, c.Name)
-	}
-	for n := range cmds {
-		if !slices.Contains(built, n) {
-			t.Errorf("%s: a command with no manifest", n)
-		}
-	}
-	_ = tree.Seed("registry/iface.toml", []byte("format = \"component/1\"\nname = \"iface\"\nkind = \"tool\"\n"+
-		"group = \"project\"\nhelp = \"list the interfaces\"\ninputs = [\"ch6/contracts.json\"]\noutputs = []\nneeds = []\n"))
-	_ = tree.Seed("registry/bad.toml", []byte("name = \"bad\"\n"))
-	code, out, errs := run(x, "", "--list")
-	if code != 0 || !regexp.MustCompile(`\n  iface +list the interfaces \(project\)\n`).MatchString(out) ||
-		!regexp.MustCompile(`\n  checkpoint +commit a step's output\n`).MatchString(out) ||
-		!strings.Contains(errs, "registry/bad.toml") {
-		t.Fatalf("%d %q %q", code, out, errs)
-	}
-	if code, _, _ := run(x, "", "iface"); code != 3 {
-		t.Errorf("a project component: exit %d", code)
-	}
-	_, out, _ = run(x, `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`, "mcp")
-	if strings.Contains(out, `"iface"`) || !strings.Contains(out, `"checkpoint"`) {
-		t.Errorf("mcp tools: %s", out)
 	}
 }
 
@@ -427,13 +392,13 @@ func TestNewWritesProjectFiles(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Default()})
 	x := sio.IO{Files: tree, Git: git.NewFake(tree), Harness: harness.NewFake(nil), Programs: programs.NewFake(),
 		Clock: clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)), Env: map[string]string{}}
-	if code, out, errs := run(x, "", "new", "demo"); code != 0 || !strings.Contains(out, "demo: se.toml, .gitignore, first commit") {
+	if code, out, errs := runOld(x, "", "new", "demo"); code != 0 || !strings.Contains(out, "demo: se.toml, .gitignore, first commit") {
 		t.Fatalf("se new demo: %d %q %q", code, out, errs)
 	}
 	if _, err := tree.Read("demo/.vale.ini"); err == nil {
 		t.Fatal("se new wrote demo/.vale.ini")
 	}
-	if code, _, errs := run(x, "", "new"); code != 2 || !strings.Contains(errs, "not in a Git repository") {
+	if code, _, errs := runOld(x, "", "new"); code != 2 || !strings.Contains(errs, "not in a Git repository") {
 		t.Fatalf("se new with no name and no repository: %d %q", code, errs)
 	}
 	for _, se := range []bool{true, false} {
@@ -444,7 +409,7 @@ func TestNewWritesProjectFiles(t *testing.T) {
 		}
 		_ = tree.Seed(".gitignore", []byte(ignore))
 		head, _ := x.Git.Log("HEAD")
-		code, out, errs := run(x, "", "new")
+		code, out, errs := runOld(x, "", "new")
 		want := "nothing is missing"
 		if !se {
 			want = "wrote se.toml, .gitignore; commit them"
@@ -458,22 +423,9 @@ func TestNewWritesProjectFiles(t *testing.T) {
 		if l, _ := x.Git.Log("HEAD"); len(l) != len(head) {
 			t.Fatalf("SE %v: se new committed", se)
 		}
-		if code, out, _ := run(x, "", "new"); code != 0 || !strings.Contains(out, "nothing is missing") {
+		if code, out, _ := runOld(x, "", "new"); code != 0 || !strings.Contains(out, "nothing is missing") {
 			t.Fatalf("SE %v, again: %d %q", se, code, out)
 		}
-	}
-}
-
-// Finding 16 of the wave 4 review (C28 use 5, CR-8 H5): a component manifest is TOML 1.0, read by the reader of
-// se.toml: comments after a value, literal strings and arrays over several lines.
-func TestRegistryReadsTOML(t *testing.T) {
-	x, tree := world(t, true)
-	_ = tree.Seed("registry/fmt.toml", []byte("format = \"component/1\"  # a comment\nname = 'fmt' # literal\n"+
-		"kind = \"tool\"\nhelp = \"format the files\"\ninputs = [\n  \"src/\", # the code\n  'docs/',\n]\n"))
-	all, skipped := registry(x)
-	i := slices.IndexFunc(all, func(c component) bool { return c.Name == "fmt" })
-	if len(skipped) != 0 || i < 0 || all[i].Help != "format the files" || !slices.Equal(all[i].Inputs, []string{"src/", "docs/"}) {
-		t.Fatalf("%+v %v", all, skipped)
 	}
 }
 
@@ -482,7 +434,7 @@ func TestRegistryReadsTOML(t *testing.T) {
 func TestAgentNewInAForeignProject(t *testing.T) {
 	x, tree := world(t, false)
 	x.Env = map[string]string{"SE_CHAT": "c1"}
-	if code, out, errs := run(x, "", "new", "demo"); code != 0 || !strings.Contains(out, "new SE project demo") {
+	if code, out, errs := runOld(x, "", "new", "demo"); code != 0 || !strings.Contains(out, "new SE project demo") {
 		t.Fatalf("new demo: %d %q %q", code, out, errs)
 	}
 	in := `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"new","arguments":{"args":[]}}}`
@@ -515,30 +467,6 @@ func TestHooksInAForeignProject(t *testing.T) {
 	}
 	if after := tree.Snapshot(); !maps.EqualFunc(before, after, bytes.Equal) {
 		t.Errorf("the hooks wrote files: %v", slices.Sorted(maps.Keys(after)))
-	}
-}
-
-// Finding 5 of the wave 5 review (C28 use 5, CR-8 H5): a manifest is read by a TOML 1.0 library, as se.toml is:
-// quoted keys and multi-line strings count; a manifest that is no TOML is left out and named with the reason.
-func TestRegistryReadsAnyTOML(t *testing.T) {
-	x, tree := world(t, true)
-	_ = tree.Seed("registry/q.toml", []byte("\"format\" = \"component/1\"\n\"name\" = \"q\"\n'kind' = \"tool\"\n"))
-	_ = tree.Seed("registry/lint.toml", []byte("format = \"component/1\"\nname = \"lint\"\nkind = \"tool\"\nhelp = \"\"\"\ncheck the text\"\"\"\n"+
-		"inputs = [ # the prose\n  'docs/',\n  \"\"\"ch8/\"\"\" ]\n"))
-	_ = tree.Seed("registry/bad.toml", []byte("format = \"component/1\"\nname = \"bad\nkind = \"tool\"\n"))
-	all, skipped := registry(x)
-	byName := map[string]component{}
-	for _, c := range all {
-		byName[c.Name] = c
-	}
-	if _, ok := byName["q"]; !ok {
-		t.Errorf("quoted keys: %+v", all)
-	}
-	if c := byName["lint"]; c.Help != "check the text" || !slices.Equal(c.Inputs, []string{"docs/", "ch8/"}) {
-		t.Errorf("lint: %+v", c)
-	}
-	if len(skipped) != 1 || !strings.HasPrefix(skipped[0], "registry/bad.toml (") {
-		t.Errorf("skipped %q", skipped)
 	}
 }
 
@@ -621,7 +549,7 @@ func TestForeignWritersNameSeNew(t *testing.T) {
 			}
 		}
 		for _, args := range calls {
-			code, _, errs := run(x, "", args...)
+			code, _, errs := runOld(x, "", args...)
 			check("se "+strings.Join(args, " "), code, errs)
 		}
 		for _, args := range typed {

@@ -169,7 +169,10 @@ func TestStoryCommandsAreInOneManifest(t *testing.T) {
 			if !ok {
 				continue
 			}
-			if !slices.ContainsFunc(c.Inputs, func(in registry.Input) bool { return in.Name == flag && !in.Positional }) {
+			// A flag is an input, or a value of an input with values (RG1.2 L4: --project sets scope).
+			if !slices.ContainsFunc(c.Inputs, func(in registry.Input) bool {
+				return in.Name == flag && !in.Positional || slices.Contains(in.Values, flag)
+			}) {
 				t.Errorf("%s: the command %q has no flag --%s", l, name, flag)
 			}
 		}

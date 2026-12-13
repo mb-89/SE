@@ -36,7 +36,10 @@ the person checks tomorrow whether the package was right to build without them. 
    `go test ./...` in `se/` pass, the old tests included.
 4. **Output (7.3).** Add "Output" to the same file: what you built, where, how it differs from the design input,
    and findings for later packages.
-5. **When stuck (7.4).** Do not wait. Take the smallest provisional decision, write it under "Open" with the
+5. **Before you report.** Other packages merge while you work. Run `git fetch origin claude/happy-tesla-va0d5i-night
+   && git merge FETCH_HEAD`, then `gofmt`, `go vet` and `go test ./...` in `se/` again (with `SE_REAL=1` where you
+   touched a door). A test of yours must not depend on which fixtures or files other packages add.
+6. **When stuck (7.4).** Do not wait. Take the smallest provisional decision, write it under "Open" with the
    question for the person, and go on.
 
 Spikes are different: their output is the note the card's `where` names (claim held or failed, the numbers, the

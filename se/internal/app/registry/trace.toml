@@ -1,9 +1,0 @@
-# A component of SE (E4): the CLI, se --list and the se mcp tools come from these files.
-format = "component/1"
-name = "trace"
-kind = "tool"
-group = "E6 Checks"
-help = "check the trace from requirements to tests: se trace <id>"
-inputs = []
-outputs = []
-needs = []
