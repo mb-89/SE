@@ -1,0 +1,54 @@
+se24 reftask 2.076
+se24 test-cold 14.63
+se24 test-warm-cached 0.50
+se24 test-warm-count1 4.79
+se24 test-onefile 4.25
+se24 onefile-reran 2
+se24 onefile-cached 18
+se24 vet-onefile 1.63
+se24 test-onefile-revert 0.66
+se24 test-cold-scan 24.64
+se24 test-onefile-scan-toolexec 6.72
+se24 reftask 1.997
+se24 test-cold 14.00
+se24 test-warm-cached 0.46
+se24 test-warm-count1 4.85
+se24 test-onefile 4.44
+se24 onefile-reran 2
+se24 onefile-cached 18
+se24 vet-onefile 1.78
+se24 test-onefile-revert 0.76
+se24 test-cold-scan 25.60
+se24 test-onefile-scan-toolexec 7.15
+se240 reftask 2.055
+se240 test-cold 67.15
+se240 test-warm-cached 4.27
+se240 test-warm-count1 21.94
+se240 test-onefile 8.76
+se240 onefile-reran 2
+se240 onefile-cached 198
+se240 vet-onefile 5.31
+se240 test-onefile-revert 3.71
+se240 test-cold-scan 98.70
+se240 test-onefile-scan-toolexec 17.56
+se240 reftask 2.034
+se240 test-cold 63.15
+se240 test-warm-cached 3.86
+se240 test-warm-count1 21.42
+se240 test-onefile 7.74
+se240 onefile-reran 2
+se240 onefile-cached 198
+se240 vet-onefile 6.55
+se240 test-onefile-revert 3.93
+se240 test-cold-scan 99.62
+se240 test-onefile-scan-toolexec 17.85
+se24 strace-cold execve 530 openat 22446
+se24 strace-onefile execve 104 openat 9339
+se240 strace-cold execve 2520 openat 114493
+se240 strace-onefile execve 320 openat 35485
+vale one-file-185KB 2.09 2.26 2.22
+vale one-file-6KB 0.30 0.31
+vale all-309-files-4.2MB 10.65 10.90
+vale strace-one-file execve 1 openat 14
+base process-start 1.5 ms (1,000 runs of /bin/true from bash)
+base open-and-read 4.2 us (20,000 reads of 4 KiB)
