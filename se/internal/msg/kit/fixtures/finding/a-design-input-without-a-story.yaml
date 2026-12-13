@@ -1,0 +1,13 @@
+# findings/checks: a finding with no line, of the design input check. Written by DI1.1.
+type: finding
+v: 1
+at: "2026-12-14T09:12:03.120Z"
+source: checks
+id: design-input.section/prelim/design-input/XX1.md/story
+rule: design-input.section
+severity: error
+path: prelim/design-input/XX1.md
+cause: the section "Story" is missing
+expectation: "a design input has the sections of its shape: Bottom line, Decisions to bless, Open points, What this package covers, Settled inputs, Story, Example, Goals and non-goals, How, Test plan, Builds on, Sources (prelim/README.md)"
+remedy: add the section "## Story"
+link: se help design-input.section

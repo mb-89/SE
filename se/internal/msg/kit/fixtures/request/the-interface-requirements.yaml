@@ -1,0 +1,9 @@
+# items/query, example "the interface requirements": the ask. Written by DI1.1.
+type: request
+v: 1
+kind: items/query
+args:
+  template: requirement
+  filter: "kind: Interface"
+actor: agent
+session: s-41
