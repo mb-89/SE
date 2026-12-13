@@ -60,9 +60,10 @@ Ports and adapters: an element reaches an outside tool or channel only through a
 - **Depends on:** no element. **Used by:** Process steps, Work queue, Checks, Items, Installation, Undo.
 - **Make, integrate:** make the port; integrate Git.
 - **Drivers:** the version control system can be exchanged behind its port.
+- **Q21 (round 2 walk):** Git runs inside SE's process where it can: a Go implementation of Git behind the port, or else one Git process that SE keeps running. Chapter 6 chooses by a probe.
 
 ### 8 Items
-- **Q21 (round 2 walk):** the warm index includes a link index for link queries and a memo for derived results.
+- **Q21 (round 2 walk):** the warm index includes a link index for link queries. It stays on disk across restarts, so a restart reconciles instead of rebuilding.
 - **Does:** reads and writes the project's items (Markdown with YAML) through a warm index of the project files (4a).
 - **Design rules:** item (owns it); the hub.
 - **Depends on:** Version control. **Used by:** Pages, Learn, Work queue, Checks, Settings, Explain.

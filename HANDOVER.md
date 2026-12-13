@@ -1,6 +1,6 @@
-# Handover: SE, iteration 2, chapter 5 (walked; Gate 5 in review)
+# Handover: SE, iteration 2, chapter 6 (Gate 5 passed)
 
-Chapters 1 to 4 are walked, and Gates 1 to 4 passed. The next session walks chapter 5 with the person.
+Chapters 1 to 5 are walked, and Gates 1 to 5 passed. The next session walks chapter 6 with the person.
 Start from this file alone. Each chapter gets a fresh integrator session, so that no session runs long.
 
 ## Start here
@@ -8,12 +8,12 @@ Start from this file alone. Each chapter gets a fresh integrator session, so tha
 1. Read this file.
 2. Read the current work in Markdown: [board-export/](board-export/). It is a copy of the three boards, taken at this
    handover. The boards stay the source; export them again when they change (see "The boards").
-   - [work.md](board-export/work.md): chapters 1 to 8 and the RAID register. Chapters 5 to 8 still hold iteration 1's
-     content and its gate marks ("Gate 5: passed" is iteration 1's verdict).
+   - [work.md](board-export/work.md): chapters 1 to 8 and the RAID register. Chapters 6 to 8 still hold iteration 1's
+     content and its gate marks ("Gate 6: passed" is iteration 1's verdict).
    - [stories.md](board-export/stories.md): the learning path and Stories 1 to 14.
    - [use-cases.md](board-export/use-cases.md): UC1 to UC19.
    - [method.md](board-export/method.md): the Methods page (templates, rules, gate method, timing budgets).
-3. Read the last gate: [gate-reviews/i2-gate4/](gate-reviews/i2-gate4/), mostly `answers.md` (the verdicts, each
+3. Read the last gate: [gate-reviews/i2-gate5/](gate-reviews/i2-gate5/), mostly `answers.md` (the verdicts, each
    fix and the open points it hands on).
 4. Read chapter 4's work: [ch4/i2/](ch4/i2/), starting with `step-4.3-4.4.md` (the candidates), `box/box.png` and
    `criteria-pairwise.md` (the criteria). The step models are the board's per-step tables, exported at the end of
@@ -29,15 +29,22 @@ agreed change where it belongs, at once. Then prepare the gate, and let a fresh 
 **Delegation.** Child sessions only, never sub-agents. Tell each child whom it reports to. A child needs a branch
 that exists on GitHub: `concept-research`.
 
-## Next: Gate 5
+## Next: chapter 6
 
-Chapter 5 is walked (5.1 to 5.6) and prepared: `gate-reviews/i2-gate5/preparation.md`. A fresh child session reviews
-it and writes `report.md`; the person gives the verdict in `answers.md`.
+Chapter 6 designs the elements (`board-export/work.md`, "Chapter 6"): 6.1 all interfaces at once, 6.2 one design per
+element, 6.3 the gate preparation. Its steps are still iteration 1's draft: walk them with the person first.
 
-Chapter 5's work: `ch5/i2/` (5.1 `5.1-pugh.md`, `decisions.md`; 5.2 `spikes/acp.md`; 5.3 `synergy-review.json`;
-5.4 `records.md`; 5.5 `elements/blackboxes.md`; 5.6 `fit/`). The last change request is `changes/CR-16.md`.
-The preliminary build plan and design inputs (not walked) are in `prelim/`; the enabler phase opens every plan.
-For chapter 7: add the enabler question to the build plan step.
+Inputs from chapter 5: `ch5/i2/` (5.1 `5.1-pugh.md`; 5.4 `records.md`; 5.5 `elements/blackboxes.md`,
+`elements/interfaces.md`; 5.6 `fit/`, mostly `fit/budgets.md` and `fit/walk-round2.md`). The trace is mechanical:
+`ch5/i2/fit/trace56.py` must exit 0 in every gate preparation. The last change request is `changes/CR-18.md`.
+The preliminary build plan and design inputs (not walked) are in `prelim/`; `prelim/reuse.yaml` indexes what the old
+systems already have. For chapter 7: add the enabler question to the build plan step.
+
+Handed on from Gate 5 (`gate-reviews/i2-gate5/answers.md`, "Round 2"):
+- Version control: probe a Go implementation of Git in SE's process against one Git process kept running; choose.
+- Probe Go's test cache and Vale under the slow stand-in (Q21.a), then split the Q2 budgets over the elements (R22).
+- The pre-push hook reuses the merge step's verdict for the same tree (R22 fallback).
+- Backlog cards: link model (e1148), tools before reviews (e1149); chapter 4 still uses the old "land" names.
 
 ## Decided in chapter 4
 

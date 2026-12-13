@@ -51,15 +51,32 @@ Verdict of round 1, by the person: passes once the findings are fixed. Round 2 r
 - **N1:** the scorer marked W's 4d as a forward commit. A fresh agent marked the jj delta (`scoring/marks-4d-delta.json`): state
   and recovery 1 to 2, version moves 1 to 0; W 34, O 21, no one-step flip. The note applies both deltas.
 - **N2:** the "upper bound" paragraph is in `interfaces55.py`; the rerun adds the Log pairs.
-- **N3:** a fresh agent walked Q21 and Q2 again (`fit/walk-round2.md`): both at risk on slow machines (cold rebuild at
-  50,000 items; Git, Go and Vale as processes in the push). New risk R22; R10 and DEC29 extended; Q21 gains the timed
-  tests with the slow stand-in. Chapter 6 probes Git and Go's cache under the stand-in and splits the budgets.
+- **N3:** a fresh agent walked Q21 and Q2 again (`fit/walk-round2.md`): both at risk on slow machines. New risk R22; R10 and DEC29
+  extended; Q21 gains the timed tests with the slow stand-in. The person's answers below narrow R22. Chapter 6 probes
+  Git and Go's test cache under the stand-in and splits the budgets.
 - **N4:** CR-17 applied: DEC17 can switch the hub off; F55.e runs the tasks with the hub off. GQ4-2 is closed by CR-17.
 - **N5, N6:** SE pushes the tested commit to `main`; Git refuses the push when `main` moved. A pull request names its
   issue without a closing keyword (C1.b, IF6.b, DEC26).
 - **G5-7:** criterion 12 names its source and R2. **G5-11:** F4.f and DEC18 state that the repository wins for results
   and "done". **T5:** the 5.3 review's record stays as written; the drop still holds.
 - **Style:** "graft" is gone from the step models; `cases56.py` runs from any folder.
+
+## Round 2
+
+Verdict, by the person: **passed**.
+
+The person's answers to the round 2 walk (`fit/walk-round2.md`):
+- **SE itself starts no process per push.** SE is one Go process that keeps running, with the hub, the index and the
+  MCP server. What remains are the outside tools the push runs: `go test` (the Go command, the compiler and a test
+  binary per package) and Vale. R22 now covers only these.
+- **Git runs inside SE where it can.** The Version control I/O module uses a Go implementation of Git, or else keeps
+  one Git process running. Chapter 6 chooses by a probe.
+- **No cold rebuild test at 50,000 items.** A cold rebuild is the slowest SE can be, and any other way of working over
+  those items is slower still. The index stays on disk across restarts, so a restart reconciles instead.
+- **Checks in layers.** A fast check with some false alarms may come first and a slow, exact check after it. The
+  reconcile compares size and modification time first and hashes only what that check flags (DEC29).
+- **Derived results are stored in the hub.** Storing derived results and clearing them on change is what the hub is
+  for, as in the old systems. This is not specific to slow machines; DEC29 states it.
 
 ## Process rule from this gate
 
