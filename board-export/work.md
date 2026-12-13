@@ -245,11 +245,11 @@ Steps after quack v3's gate M5 "architecture" (`rigor_matrix/rows/M5_*`), with m
 - 5.3 Synergies: search the box for options that do more together than apart, and for combinations that show something chapters 3 and 4 missed (flagged as findings); then the winner is declared, here and not before.
 - 5.4 Decision records: one per architectural decision, in the RAID register, with its rejected options and the requirement that forced it.
 - 5.5 Element structure: the winner becomes elements. A tool seeds one element per option of the winner and proposes clusters; the agent merges or splits, each move with its driver. The allocation (functions to elements), the element DSM and the interfaces follow.
-- 5.6 Allocation and fit: every requirement reaches the structure, through its functions or named on the element or interface that answers it. A number budget is split over the elements on its path. A fresh agent walks the quality scenarios: addressed, at risk (a RAID risk) or unaddressed (a RAID issue). A failure sends the work back to 5.5, 5.1 or 4.4.
+- 5.6 Allocation and fit: every requirement reaches the structure level by level: through its functions, or through a design rule of chapter 4; no path jumps to an element. A number budget is split over the elements on its path. A fresh agent walks the quality scenarios: addressed, at risk (a RAID risk) or unaddressed (a RAID issue). A failure sends the work back to 5.5, 5.1 or 4.4.
 
 Kickoff
 
-**Goals** (draft)
+**Goals**
 - A choice anyone can check: change a weight or a mark and see whether the winner holds.
 - Better than today, or keep today: the datum is what exists now.
 - Close calls rest on evidence, not on guesses.
@@ -269,17 +269,17 @@ Kickoff
 
 5.7 Gate preparation
 
-**Passes when** (draft)
+**Passes when**
 - every step above has its outputs
 - each guessed mark that can flip the winner, and each feasibility doubt of a candidate that can win, was spiked, or the skip has a reason
 - the matrix computes the winner against what exists today
-- the graft check was done in the box, each graft with its result
+- the combination search was done in the box, each combination kept, dropped or flagged with its reason
 - each architectural decision has a record with its rejected options and its requirement
 - each function sits on an element, each flow between elements has an interface, and each split or merge names its driver; each element has a case (its value proposition, the requirements only it carries, what breaks without it)
 - every requirement reaches the structure, none left; each number budget adds up
 - each quality scenario has a verdict from a fresh agent; each one at risk is a RAID risk, each one unaddressed a RAID issue
 
-Gate 5: passed
+Gate 5: in review (iteration 2)
 
 
 # Chapter 2 · Function and usage: the steps to the second gate

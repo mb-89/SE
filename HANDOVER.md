@@ -1,4 +1,4 @@
-# Handover: SE, iteration 2, chapter 5 (walk not started)
+# Handover: SE, iteration 2, chapter 5 (walked; Gate 5 in review)
 
 Chapters 1 to 4 are walked, and Gates 1 to 4 passed. The next session walks chapter 5 with the person.
 Start from this file alone. Each chapter gets a fresh integrator session, so that no session runs long.
@@ -29,35 +29,15 @@ agreed change where it belongs, at once. Then prepare the gate, and let a fresh 
 **Delegation.** Child sessions only, never sub-agents. Tell each child whom it reports to. A child needs a branch
 that exists on GitHub: `concept-research`.
 
-## Next: the chapter 5 walk
+## Next: Gate 5
 
-Chapter 5 picks the architecture: 5.1 Pugh matrix, 5.2 spikes, 5.3 selection (with the graft check), 5.4 decision
-records, 5.5 element structure, 5.6 allocation and fit (the winner against every requirement), 5.7 gate preparation. Read the step models in `ch5/chapter5.md` and on
-the board.
+Chapter 5 is walked (5.1 to 5.6) and prepared: `gate-reviews/i2-gate5/preparation.md`. A fresh child session reviews
+it and writes `report.md`; the person gives the verdict in `answers.md`.
 
-Inputs from chapter 4:
-- Candidates A to E (`ch4/i2/step-4.3-4.4.md`); A, old SE on the hub, is the datum, with its stand-ins named.
-- The 11 criteria with weights, definitions and how each is judged (`ch4/i2/criteria-pairwise.md`).
-- The box with its rows (the four modules plus the small tools), the excluded pair, the six conditions and the
-  41 unused options (`ch4/i2/box/`).
-- The Pugh format: obs's `pugh` fence in a decision note, rendered by obs-html ([ch5/i2/pugh-format.md](ch5/i2/pugh-format.md);
-  the repositories `mb-89/obs`, `obs-html`, `obs-html-style-generic` are readable).
-
-Take these first, one at a time, with the person (open points from Gate 4, `answers.md`):
-1. How strong "only a person" must be (F64). The workspace token does not settle it: the agent can get the token
-   too, so it does not tell the person's reserved acts from the agent's. It decides which lines can win at all.
-2. Q21 (in memory first) states how, not only what; the person's row picks (`ch4/i2/box-walk.md`) are preferences
-   5.1 scores, not decisions.
-3. Line D is scored with its feasibility doubt (ACP has no first-party support in Claude Code).
-4. The graft check (5.3) first tries a line without a hub. The person prefers the hub from experience; that is
-   recorded as a known bias.
-5. 5.5: a door for running programs (tests, review agents); the doors become interfaces.
-The 14 open questions from the searches that are "needed by 5.1": `ch4/i2/open-questions.md`.
-
-Still open from earlier gates: old content in chapters 5 to 8 (iteration 1 ids, "waves", DEC3 and DEC5 against F4.f
-and C1.d): retrace each chapter as it is walked. Chapter 7 decides whether iteration 2 builds the templates and their
-HTML forms. The iteration goal (for chapter 7): use SE without the whiteboard, with the SE agent on the Go binary
-through its MCP server and hooks.
+Chapter 5's work: `ch5/i2/` (5.1 `5.1-pugh.md`, `decisions.md`; 5.2 `spikes/acp.md`; 5.3 `synergy-review.json`;
+5.4 `records.md`; 5.5 `elements/blackboxes.md`; 5.6 `fit/`). The last change request is `changes/CR-16.md`.
+The preliminary build plan and design inputs (not walked) are in `prelim/`; the enabler phase opens every plan.
+For chapter 7: add the enabler question to the build plan step.
 
 ## Decided in chapter 4
 
