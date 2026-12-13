@@ -39,15 +39,18 @@ SE: it is installed only in a clone of SE's own repository, so a customer's proj
 
 ### Answer, or start the benchmark by hand at any time
 ```shell
-se benchmark
-# expect: the benchmark agent compares the last run with the changes since, and recommends to run or to skip, with its reasons
-# expect: asks "Run the benchmark on 0.4.0? [y/N]"; runs only after a yes
+se benchmark run
+# expect: warns that a run is expensive and asks "Run the benchmark on 0.4.0? [y/N]"; runs only after a yes
+se benchmark run --no-ask
+# expect: runs at once
 ```
 ```session
 /se:benchmark
-# expect: the same, in the session
+# expect: the agent compares the last run with the changes since, and recommends to run or to skip, with its reasons
+# expect: after your yes, runs `se benchmark run --no-ask`
 ```
-`benchmark` is a command of the benchmark component; a component adds its own commands to `se` and `/se:`.
+`benchmark` is a command of the benchmark component. In the shell it runs the fixed setup; in a session it adds the
+skill that judges whether a run is useful.
 
 ### Let it run in its own session, and read its report
 ```shell
