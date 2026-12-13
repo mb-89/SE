@@ -1,0 +1,8 @@
+# vc/read, example "the remotes": the ask. Written by IT1.1.
+type: request
+v: 1
+kind: vc/read
+args:
+  op: remotes
+actor: agent
+session: s-41
