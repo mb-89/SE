@@ -1,0 +1,39 @@
+# The manifest of the element Process steps (manifest/1, MF1.2). The format is in se/internal/registry/manifest.go.
+template: manifest/1
+element: process
+commands:
+  - name: new
+    purpose: make a new SE project
+    help: Makes a Git repository with se.yaml and the first items of the process.
+    places:
+      shell: makes the project in a new folder
+      tool: makes the project for the agent when you ask for a new one in plain words
+    request: project/new
+    inputs:
+      - name: name
+        type: text
+        help: the project's name, in lower case with -
+        positional: true
+        required: true
+guards:
+  - name: git.force-push
+    help: A force push is refused so that no worker loses another's work.
+    refuses: [git push --force, git push -f]
+    expectation: a push adds to the branch and keeps the work of others
+    remedy: pull, merge, and push without --force
+help:
+  - topic: step
+    kind: term
+    text: A step is one part of the process, with its guidance, its tools, its parameters and its outputs. se next proposes the step to work on.
+    see: [next]
+  - topic: how a step works
+    kind: topic
+    text: SE proposes a step with its reason. On your yes, it follows the step's guidance and produces its outputs, kept lean. While you work it warns where an output breaks a guardrail. At the end of the step's gate, you review and bless.
+    see: [next]
+  - topic: gate review
+    kind: term
+    text: At a gate, you review the outputs of the steps before it and bless them, or send them back with a note.
+    see: [cockpit]
+  - topic: DSM
+    kind: term
+    text: DSM, the design structure matrix, shows the elements of a design and which element depends on which.

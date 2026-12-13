@@ -1,0 +1,17 @@
+# The manifest of the element Pages (manifest/1, MF1.2). The format is in se/internal/registry/manifest.go.
+template: manifest/1
+element: pages
+commands:
+  - name: cockpit
+    purpose: open the cockpit
+    help: Gives the link of the cockpit and starts its server if needed. The cockpit shows the queue, the trace, the plan, the progress map and the settings view.
+    places:
+      shell: prints the link of the cockpit
+      session: gives the link of the cockpit in the chat
+      tool: gives the agent the link of the cockpit
+    request: pages/open
+help:
+  - topic: cockpit
+    kind: term
+    text: The cockpit is the set of pages where you read and decide - the queue, the trace, the plan, the progress map, the reviews and the settings view.
+    see: [cockpit]
