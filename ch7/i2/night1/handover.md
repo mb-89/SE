@@ -32,7 +32,7 @@ is open.
 
 | Repository | Branch | State |
 |---|---|---|
-| mb-89/SE | `claude/happy-tesla-va0d5i-night` | 28 planned and 15 extra packages merged, all suites green |
+| mb-89/SE | `claude/happy-tesla-va0d5i-night` | 28 planned and 15 extra packages merged, all suites green, with the hub off too |
 | mb-89/SE | `claude/happy-tesla-va0d5i-night-<package>` | each worker's own branch, already merged into the night branch |
 | mb-89/obs | `claude/se-ui-provisional` | not pushed (see 1) |
 | mb-89/obs-html | `claude/se-ui-provisional` | O1 and O2 pushed; O5 and O6 see the ledger |
@@ -69,6 +69,8 @@ for a decision.
 | CK1.1 | The finding id form `<rule>@<path>[:line|#part]`; review the 17 expectation lines. |
 | EX1.1 | The glossary's home; `se help` is still not hosted. |
 | CL1 | One clock writer per hub? Many packages still read the wall clock directly. |
+| SH1.2, AB1.2 | Nothing installed; the settings lines are in the package files. `se-hook` as its own program, failing open before PS3? |
+| SP2 | Take CUE v0.15.4 in PS1 (+8.9 MB stripped)? May a derived template only narrow a field? Out of date by definition hash or by resolved hash? |
 
 ## Work only the person can do
 

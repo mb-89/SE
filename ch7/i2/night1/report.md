@@ -11,7 +11,7 @@ is in [[packages|The packages of the night]]; this page gives the totals and the
 | Part | Planned | Actual |
 |---|---|---|
 | SE packages from the plan | 28 cards | 28 merged, all green at the first report, no round of fixes |
-| More SE packages | up to 15, if the first batch shows we overestimated the need for a person | 15 started; see the ledger for the last ones |
+| More SE packages | up to 15, if the first batch shows we overestimated the need for a person | 15 merged in 8 sessions, all green at the first report, no round of fixes |
 | obs core (O3, O4) | spec, tests, code; pushed to `claude/se-ui-provisional` | built and green; the push was refused by the session's own check and waits for the person |
 | obs-html (O1, O2) | as above | pushed |
 | obs-html (O3 to O6), style (O7) | as above | O5 to O7 started; O3 and O4 wait for the core push |
