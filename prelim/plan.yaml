@@ -24,14 +24,14 @@ packages:
 # ---------------------------------------------------------------- enabler phase: tools for this iteration
 - id: PL1
   phase: enabler
-  title: se plan - cards, schedule and Gantt chart
+  title: se plan - schedule and Gantt chart from the issues
   element: Work queue
   kind: tool
   serves: [F57.a, F58.a, F58.b]
-  in: []
-  out: "`se plan` reads the cards, checks them (inputs exist, no cycle, fields, coverage, the enabler phase), schedules them on N workers and writes the plan page and the Gantt chart; replaces prelim/plan.py"
+  in: [IS1]
+  out: "`se plan` reads the packages of an iteration from its issues (the label) and their blocked-by links, checks them (no cycle, fields, coverage, the enabler phase), schedules them on N workers and writes the plan page and the Gantt chart; no plan file"
   where: [se/internal/plan/]
-  test: on this plan it gives the same findings and schedule as plan.py; a plan with no enabler phase and no reason is refused
+  test: on a sandbox iteration it gives the same findings and schedule as plan.py on the same packages; an iteration with no enabler phase and no reason is refused
   days: 2
   review: person
   confidence: high
@@ -64,16 +64,30 @@ packages:
   review: agent
   confidence: high
   milestone: M1
+- id: PC1
+  phase: enabler
+  title: Private check
+  element: Learn
+  kind: feature
+  serves: [F54.d, Q8]
+  in: []
+  out: the private check that runs on anything before it leaves a session (field report, issue text, commit message) - it removes what the private list names and patterns of private data; raw notes never leave
+  where: [se/internal/private/]
+  test: a seeded private item is removed from a field report, an issue text and a commit message; a raw note is refused at the door
+  days: 1
+  review: person
+  confidence: medium
+  milestone: M1
 - id: IS1
   phase: enabler
   title: Packages as issues and the worker skill
   element: Work queue
   kind: tool
   serves: [IF6.b, DEC-9d, C1.a, F54.c, F57.d]
-  in: [SP4]
-  out: one issue per package from the plan, with the iteration label and blocked-by links; a worker skill - take issue N, read it once, work it with the skills it names, write the output and the scrubbed field report back to the issue once, land with se push dev; until the dispatcher (WQ3) runs, the person or the SE agent starts each worker with "work on issue N"
+  in: [SP4, PC1, RG1]
+  out: "chapter 7 writes one issue per package, with the iteration label and blocked-by links for its dependencies; the issues are the plan. The worker skill: take issue N, read it once, work locally with the skills it names; after each larger piece of work check the issue with a conditional request (ETag) and merge a change before going on; no progress updates; at the end check again and write the output and the field report (after the private check) back once, then push to dev. The skill text is registry content; the harness plugin (AB1) generates its Claude form. Until the dispatcher (WQ3) runs, the person or the SE agent starts each worker with: work on issue N"
   where: [se/internal/issues/, the harness plugin's worker skill]
-  test: a sandbox package goes from its issue to dev and back - output and field report in the issue, a planted private value scrubbed, one read and one write per session
+  test: a sandbox package goes from its issue to dev and back - output and field report in the issue, a planted private value removed; per session one read, one conditional check per larger piece of work (an unchanged issue costs no rate limit) and one write; a change made to the issue during the work is merged before the write
   days: 1.5
   review: person
   confidence: medium
@@ -533,9 +547,9 @@ packages:
   kind: feature
   serves: [IF6.b, F56.a, F57.a, DEC-9d, DEC18]
   in: [SP4, PS2, VC1, IS1]
-  out: one issue per package with its card, design input and output in the body; blocked-by links; read once, write once with a re-read; a local plan file for tests
+  out: the full issue port - read once, conditional checks (ETag) after each larger piece of work, write once after a check, a changed issue merged first; the iteration label as the filter; an in-memory fake of the issues for tests
   where: [se/internal/work/plan/]
-  test: a plan of ten packages round-trips through issues; a changed issue is merged before a write; a poll with nothing changed costs no rate limit
+  test: a plan of ten packages round-trips through issues; a change made during the work is merged before the write; a check with nothing changed costs no rate limit
   days: 3
   review: person
   confidence: medium
@@ -598,11 +612,11 @@ packages:
   title: Notes and the field report
   element: Learn
   kind: feature
-  serves: [F54, IF1.f, Q8, DEC-10b, DEC-10c, DEC20]
-  in: [LOG1, AB2]
-  out: notes captured per session and kept private; at close each note maps to a finding or is closed with a reason; the pattern scrub before anything leaves; no report for an empty session
+  serves: [F54.a, F54.b, F54.c, IF1.f, Q8, DEC-10b, DEC-10c, DEC20]
+  in: [LOG1, AB2, PC1]
+  out: notes captured per session and kept private; at close each note maps to a finding or is closed with a reason; the field report passes the private check (PC1) before it leaves; no report for an empty session
   where: [se/internal/learn/notes/]
-  test: a session's notes become a field report with every note accounted for; a planted secret is scrubbed; an empty session leaves no report
+  test: a session's notes become a field report with every note accounted for; a field report with a planted private value is refused until the check removed it; an empty session leaves no report
   days: 2.5
   review: person
   confidence: medium
