@@ -12,8 +12,8 @@ where: [se/internal/checks/designinput/]
 
 It checks a design input against the design input shape of `prelim/README.md`. A missing front matter field, a
 missing section and a goal with no test in the test plan each give one finding. A spike is checked against the
-spike shape (claim, prediction, what refutes it, budget). The check is part of the Checks element: it reads
-`items/changed` and checks each changed design input, and it calls `items/query` to check every design input.
+spike shape (claim, prediction, what refutes it, budget). The check is part of the Checks element. It reads
+`items/changed` and checks each changed design input. It calls `items/query` to check every design input.
 
 ## Decisions
 
@@ -139,8 +139,8 @@ them. AB2 and AB3 test G2 only through a range (`G1 to G3`).
 ## Open
 
 1. **The shape of tonight's package files.** Provisional decision: the check asks for the shape of
-   `prelim/README.md`, and every package file of the night fails it (table above). Question for the person: is the
-   reduced form of the night brief a second shape the check must accept, or must the package files take the full
+   `prelim/README.md`. Every package file of the night fails it (table above). Question for the person: must the
+   check accept the reduced form of the night brief as a second shape? Or must the package files take the full
    shape?
 2. **How a design input is known.** Provisional decision: its template starts with `design-input`, or its path has a
    folder `design-input` (D2). The package files of `ch7/i2/packages/` are not taken. Question for the person:
