@@ -28,7 +28,7 @@ merged, and pushes its own branch. The integrator checks each result and merges 
 | IT1.1 | feature, agent review | session_01HPuFoFqrv2pJ3LVGwgUt9p | green; 2,000 items cold 0.24 s, restart 0.04 s with no reads; reads through vc/read over the hub; a shared state-folder door; first commit broke an old test, fixed before the report; about 12 minutes | 1 (in the worker) | yes; open: what counts as an item, a cheap head id in vc/read |
 | PR1 | enabler, agent review | session_01HPuFoHHXXamRrTcMp5sgJW | green, real suite green; one process builder, Windows command line as a pure function; a scan test with six named door exceptions; Windows not run; about 8 minutes | 0 | yes; the person checks the exception list |
 | RG1.3 | port, person review, trivial | session_01HPuFoHWtx56vwAazUhxxNw | green; 12 MCP tools with schemas from the manifests; unknown methods tolerated; old commands no longer served over MCP; three old tests retired with reasons; the same test fix as the integrator's (comment conflict only); about 6 minutes | 0 | yes, "trivial" was right; open: losing the old commands over MCP is a product choice |
-| LOG1.2 and LOG1.3 | feature, agent review (two cards, one session) | session_01HPuFoJPFMEeXthopqJqJp5 | running | | |
+| LOG1.2 and LOG1.3 | feature, agent review (two cards, one session) | session_01HPuFoJPFMEeXthopqJqJp5 | green, real suites green with -race; found and fixed an escape fault in LOG1.1; changed HUB1.2's stamp rule for log answers; reused IT1.1's state door; a small filter until IT3.1; about 13 minutes | 0 | yes as mechanics; changes to another package's code (hub stamp rule) need the person's look |
 | IT1.3 and IT1.4 | feature, agent review (two cards, one session) | session_01HPuFoHE6f6timQAfWdkJQ3 | green; 9 contract tests; the writer's proof is the hub's stamp; backlinks in 2 to 4 µs at 50,000 items; two owner tables exist (iteration 1's and the contract's); about 10 minutes | 0 | IT1.4 yes; IT1.3 three choices need the person (merge or replace, template check, owner tables) |
 | DI1.1 and DI1.2 | tool, agent review (two cards, one session) | session_01HPuFoHEZCKorF6bdWvGYK7 | green; the 31 preliminary design inputs pass; every package file of tonight fails the design input shape (the reduced form of the brief); about 8 minutes | 0 | yes; the shape question goes to the person |
 | HUB1.3 | enabler, agent review | session_01HPuFoK8bp9Fm9SJfF4XZzQ | running | | |
@@ -62,3 +62,4 @@ the person's harness or machine (SP6, SP7, SP8).
 
 | Package | Plan says | Session | Result | Rounds of fixes | Right without a person? |
 |---|---|---|---|---|---|
+| RG1.4 to RG1.7 | feature, person review (four cards, one session) | (starting) | running | | |
