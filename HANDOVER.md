@@ -42,7 +42,7 @@ systems already have. For chapter 7: add the enabler question to the build plan 
 
 Handed on from Gate 5 (`gate-reviews/i2-gate5/answers.md`, "Round 2"):
 - Version control: probe a Go implementation of Git in SE's process against one Git process kept running; choose.
-- Probe Go's test cache and Vale under the slow stand-in (Q21.a), then split the Q2 budgets over the elements (R22).
+- Measure Go's test cache and Vale on a managed machine (Q21.a), then split the Q2 budgets over the elements (R22).
 - The pre-push hook reuses the merge step's verdict for the same tree (R22 fallback).
 - Backlog cards: link model (e1148), tools before reviews (e1149); chapter 4 still uses the old "land" names.
 

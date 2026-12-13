@@ -52,7 +52,7 @@ Verdict of round 1, by the person: passes once the findings are fixed. Round 2 r
   and recovery 1 to 2, version moves 1 to 0; W 34, O 21, no one-step flip. The note applies both deltas.
 - **N2:** the "upper bound" paragraph is in `interfaces55.py`; the rerun adds the Log pairs.
 - **N3:** a fresh agent walked Q21 and Q2 again (`fit/walk-round2.md`): both at risk on slow machines. New risk R22; R10 and DEC29
-  extended; Q21 gains the timed tests with the slow stand-in. The person's answers below narrow R22. Chapter 6 probes
+  extended; The person's answers below narrow R22 and drop the walk's simulated slow machine. Chapter 6 probes
   Git and Go's test cache under the stand-in and splits the budgets.
 - **N4:** CR-17 applied: DEC17 can switch the hub off; F55.e runs the tasks with the hub off. GQ4-2 is closed by CR-17.
 - **N5, N6:** SE pushes the tested commit to `main`; Git refuses the push when `main` moved. A pull request names its
@@ -75,6 +75,10 @@ The person's answers to the round 2 walk (`fit/walk-round2.md`):
   those items is slower still. The index stays on disk across restarts, so a restart reconciles instead.
 - **Checks in layers.** A fast check with some false alarms may come first and a slow, exact check after it. The
   reconcile compares size and modification time first and hashes only what that check flags (DEC29).
+- **No simulated slow machine.** Time budgets already scale with the reference task timed in the same run (Methods:
+  Timing budgets). Q21's tests and the tripwires of R10 and R22 drop the slow stand-in.
+- **Tests run against their doors.** A door's own tests run when the door or its outside tool's version changes
+  (DEC25); no suite swaps in real tools.
 - **Derived results are stored in the hub.** Storing derived results and clearing them on change is what the hub is
   for, as in the old systems. This is not specific to slow machines; DEC29 states it.
 
