@@ -21,12 +21,12 @@ finding with the remedy.
 
 | # | Decision | Reason | Rejected |
 |---|---|---|---|
-| A1 | A program of its own, `se-hook`, in `se/cmd/se-hook/`. The logic is in `run` of package `main`; `main` builds the real hub and calls it. | The card's place. A small program starts faster than `se`, which loads the registry and the old commands. | AB1 D2's `se hook <event>`: that path is today's `pre.sh` route and runs the old guards; the card asks for a new client beside it. |
+| A1 | A program of its own, `se-hook`, in `se/cmd/se-hook/`. The logic is in `run` of package `main`; `main` builds the real hub and calls it. | The card's place. A small program starts faster than `se`, which loads the registry and the old commands. | AB1 D2's `se hook <event>`: that path is today's `pre.sh` route and runs the old guards. The card asks for a new client beside it. |
 | A2 | The event is read with `harness.Real.Event`; the answer is written with `harness.Real.Answer`. SessionStart's `source` is read from the raw event. | Reuse of today's adapter (AB1 "Reused"). | A second parser. |
 | A3 | Event map: SessionStart `startup` or `clear` gives `start`; `resume` or `compact` gives `resume`; PreCompact gives `compaction`; SessionEnd gives `end`. PreToolUse gives a `guard/check` call. Every other event passes with no message. | The four events of `#Session`. A SessionStart after a compaction continues the session; PreCompact already gave `compaction`. The other events have no message type in the contract yet (AB1.4, AB2.4, AB4). | One message per event: the contract has no type for a prompt or a tool result. |
 | A4 | The action: `Bash` gives tool `bash` and `PowerShell` gives `pwsh`, args = [the command line] (SH1.1's finding). Another tool keeps its name; args are empty; paths hold `file_path`, `path` or `notebook_path`. Actor `agent`, via `hook`. | The shell rules read the line as one entry. A file tool's risk is its path. | The whole tool input as args: the guards would parse JSON. |
 | A5 | Role and package come from the environment: `SE_ROLE=worker` gives `worker`, else `main`; `SE_PACKAGE` gives the package. Harness: `claude`. | The harness event has no role. The process that starts a worker (AB2.1, `session/start`) can set the variables, as it sets the workspace token (HUB1.2). | Ask the hub for the role: one more round trip in the budget. |
-| A6 | Fail open (D2). No hub, a port error, no responder, a refused call or a time-out: exit 0 and a critical finding on standard output (as JSON `additionalContext` for a tool event, plain for a session event). An unreadable event passes silently. | DEC-3b, C25: a stalled SE must never stall the agent. `pre.sh` prints its critical finding on standard output too. | Refuse when SE cannot answer: one broken hub stops all work. |
+| A6 | Fail open (D2). Cases: no hub, a port error, no responder, a refused call or a time-out. Each gives exit 0 and a critical finding on standard output. A tool event gets it as JSON `additionalContext`, a session event as plain text. An unreadable event passes silently. | DEC-3b, C25: a stalled SE must never stall the agent. `pre.sh` prints its critical finding on standard output too. | Refuse when SE cannot answer: one broken hub stops all work. |
 | A7 | A call waits 2 s for its answer (D2's 2 s; `Options.Wait`). | D2. | The bus default of 5 s. |
 | A8 | The client starts no hub of its own. It opens the hub as `se` does (`OpenSE`), but the daemon is the `se` program beside `se-hook`. When there is no `se` beside it, the start fails and A6 applies. | `ForSE` names the running program as the daemon. `se-hook hub` would be a second daemon program. | Handle `se-hook hub`: two programs that can serve the hub, in two versions. |
 | A9 | With the hub off (`SE_HUB_OFF=1`, HUB1.3), the client runs on a static router of its own. No responder lives there, so every PreToolUse passes with the critical finding. | HUB1.3 Open 3: with the hub off, nothing crosses a process. Built anyway, as the task says. | Refuse to run with the hub off: the benchmark's hub-off run would then have no hooks at all. |
@@ -50,8 +50,8 @@ In `se/cmd/se-hook/hook_test.go`, in memory, on the fake hub of HUB1.2 unless na
 - T5 `TestASlowResponderPasses` (static router): a responder that hangs; the client passes after the wait.
 - T6 `TestTheSessionMessage`: the event map of A3 and the role of A5; each message passes its type check.
 - T7 `TestTheAction`: the action of A4 for Bash, PowerShell, Edit and an MCP tool.
-- T8 `TestUnderTheBudget` (card, timed): a PreToolUse round trip through the client and the bus takes at most half
-  of 50 ms (the normal tier), averaged over 200 calls.
+- T8 `TestUnderTheBudget` (card, timed): a PreToolUse round trip through the client and the bus takes at most
+  25 ms, half of the budget (the normal tier). The time is the mean of 200 calls.
 
 Contract tests (`verification.md`, AB1.2: `session/events` 3), in `contract_test.go`, as the instance `agent`:
 
@@ -63,8 +63,8 @@ Contract tests (`verification.md`, AB1.2: `session/events` 3), in `contract_test
 
 Real suite (`SE_REAL=1`), in `real_test.go`:
 
-- R1 `TestRealHookTime`: the built `se-hook` program, with a real hub and a `guard/check` responder in the test
-  process, answers a PreToolUse in under 50 ms per call (the card's budget, process start included).
+- R1 `TestRealHookTime`: the built `se-hook` program answers a PreToolUse in under 50 ms per call, its start
+  included. The hub is real; the `guard/check` responder runs in the test process.
 
 ## Red
 
@@ -98,9 +98,9 @@ Mutation checks after green, one at a time:
 
 **Built.** `se/cmd/se-hook/`:
 
-- `main.go`: `main` (reads standard input and the environment, opens the hub lazily, calls `run`), `seHub`
-  (the hub as `se` opens it, with the 2 s wait and the `se` program beside `se-hook` as the daemon), `run`,
-  `session` (A3, A5), `action` (A4), `failed` (A6).
+- `main.go`: `main`, `seHub`, `run`, `session` (A3, A5), `action` (A4) and `failed` (A6). `main` reads standard
+  input and the environment, opens the hub lazily and calls `run`. `seHub` opens the hub as `se` does, with the
+  2 s wait and the `se` program beside `se-hook` as the daemon.
 - `hook_test.go` (T1 to T8), `contract_test.go` (C1 to C3), `real_test.go` (R1, `SE_REAL=1`).
 - `testdata/session.jsonl` and its `README.md`: the session of SP12's first run as Claude Code payloads.
 
@@ -108,8 +108,8 @@ Mutation checks after green, one at a time:
 `GOOS=windows go build ./...` passes.
 
 **Time (the card's budget of 50 ms).** In memory (T8), a PreToolUse round trip through the client and the static
-bus takes about 0.1 ms; the assert is 25 ms. With the built program and a real hub (R1), a call takes 12 to 14 ms,
-the program's start included; the assert is the whole 50 ms. R1 also shows that a session write of the short
+bus takes about 0.1 ms. The assert is 25 ms. With the built program and a real hub (R1), a call takes 12 to 15 ms,
+with the program's start. The assert is the whole 50 ms. R1 also shows that a session write of the short
 `se-hook` process reaches a watcher before the process ends.
 
 **Differences from the design input.** R1 got a second check during the build: the session write of an ended
@@ -130,10 +130,10 @@ the program's start included; the assert is the whole 50 ms. R1 also shows that 
 - AB4.1 (pre-tool hook asks): the `guard/check` call is built here. AB4.1 needs the responder and the settings
   lines (below), not a second client.
 - AB2.1 and AB2.2: set `SE_ROLE=worker` and `SE_PACKAGE=<id>` in a worker's environment (A5).
-- `session/events` is a set keyed by session, but each `se-hook` process writes only its own message, and the value
+- `session/events` is a set keyed by session. But each `se-hook` process writes only its own message. The value
   dies with the process (HUB1.2's first finding). A reader sees each write through `Watch`; a `Read` after the
   process ends gives the default. Learn and Work must watch, or a long-lived writer must keep the set.
-- With the hub off (HUB1.3), the client runs on a static router of its own: session writes reach no one, and every
+- With the hub off (HUB1.3), the client runs on a static router of its own. Session writes reach no one. Every
   PreToolUse passes with the critical finding. The benchmark's hub-off run then has no guards (HUB1.3 Open 3).
 - The client handles SessionStart, PreCompact, SessionEnd and PreToolUse. UserPromptSubmit, PermissionRequest,
   PostToolUse, Stop and the others pass with no message: the contract has no type for them yet (AB1.4, AB2.4, AB4).
@@ -153,7 +153,7 @@ the program's start included; the assert is the whole 50 ms. R1 also shows that 
 ## Open
 
 1. **No `guard/check` responder yet.** Provisional: the client fails open (A6). Question for the person: install
-   the client before PS3, with a critical finding on every tool call, or wait for PS3?
+   the client before PS3? Each tool call then prints a critical finding. Or wait for PS3?
 2. **One binary or two (A1).** Provisional: `se-hook` beside `se`. Question: keep two programs, or move the client
    into `se hook` (AB1 D2)?
 3. **Role and package of a session (A5).** Provisional: `SE_ROLE` and `SE_PACKAGE`. Question: does the role come

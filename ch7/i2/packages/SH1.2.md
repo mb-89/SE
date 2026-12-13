@@ -36,8 +36,8 @@ No hub port. It builds an `action` (type `action` of `msg`) and gets a `verdict`
 
 In `se/internal/guard/shell/hook_test.go`, all in memory, each event a Claude Code PreToolUse payload:
 
-- T1 `TestRiskyCallsAreStopped`: one call per SH1.1 rule in `Bash` (and the PowerShell rules in `PowerShell`) gives
-  exit 2; standard error names `guard.shell.<rule>` and the file route.
+- T1 `TestRiskyCallsAreStopped`: one call per SH1.1 rule gives exit 2. The PowerShell rules run in `PowerShell`.
+  Standard error names `guard.shell.<rule>` and the file route.
 - T2 `TestPlainCallsPass`: plain commands and file runs give exit 0 and no output. The recorded event
   `se/tests/events/claude/PreToolUse.Bash.json` passes.
 - T3 `TestTheToolNamesTheShell`: `Write-Output "$x"` is stopped in `PowerShell` and passes in `Bash`.
@@ -45,10 +45,10 @@ In `se/internal/guard/shell/hook_test.go`, all in memory, each event a Claude Co
   input give exit 0 and no output.
 - T5 `TestThePersonSwitchesOff`: with `SE_SHELL_GUARD_OFF=nested`, a nested shell passes and an inline script is
   still stopped; with `all`, both pass.
-- T6 `TestTheAction`: the action of a `Bash` event has tool `bash`, args the line, actor `agent`, via `hook`, and
-  passes `msg.Action` checks of the kit (`Sends` against the fixture of `action`).
-- T7 `TestWindowsCalls` (the card: Windows, PowerShell 7, Git Bash): a `Bash` event with a Windows folder and a
-  Git Bash line, and a `PowerShell` event with a here-string, are stopped with the bash and PowerShell rules.
+- T6 `TestTheAction`: the action of a `Bash` event has tool `bash`, args the line, actor `agent` and via `hook`.
+  It passes its type check and the kit's `Sends` against the fixture of `action`.
+- T7 `TestWindowsCalls` (the card: Windows, PowerShell 7, Git Bash): Git Bash lines in a Windows folder get the
+  bash rules. `PowerShell` events get the PowerShell rules, for example a here-string.
 
 ## Red
 
@@ -68,8 +68,8 @@ The hook was a stub: `Hook` gave exit 0 and no output, and `Action` gave no acti
 
 Mutation checks after green, one at a time:
 
-- The tool map gives `powershell` for the `PowerShell` tool: 11 test lines fail (T1, T2, T3, T7; every PowerShell
-  call is refused as the old shell).
+- The tool map gives `powershell` for the `PowerShell` tool: 11 test lines fail in T1, T2, T3 and T7. Every
+  PowerShell call is then refused as the old shell.
 - Unreadable input fails closed (exit 2): T4 fails (`empty input: exit 2`, `broken input: exit 2`).
 
 ## Output
@@ -107,7 +107,8 @@ Then add to the project's `.claude/settings.json` (or the person's `~/.claude/se
 To switch rules off, the person adds `"env": {"SE_SHELL_GUARD_OFF": "long-text"}` to the same settings file. On
 Windows, the build is `go build -o "$HOME/.local/bin/se-shell-hook.exe" ...` in Git Bash, and the command names the
 `.exe`. Without a build step, the command can be `cd "$CLAUDE_PROJECT_DIR/se" && go run
-./internal/guard/shell/cmd/se-shell-hook`, but each call then costs the `go run` start (about 60 ms with a warm build cache; the first call compiles).
+./internal/guard/shell/cmd/se-shell-hook`. Each call then costs the `go run` start: about 60 ms with a warm build
+cache. The first call compiles.
 
 **Differences from the design input.** None in the decisions.
 
@@ -122,8 +123,8 @@ Windows, the build is `go build -o "$HOME/.local/bin/se-shell-hook.exe" ...` in 
 
 1. **No Windows run (the card's test).** This container is Linux. T7 checks the Windows forms in memory, and
    `GOOS=windows go build` passes. Question for the person: run the cases once in a Windows build session with
-   PowerShell 7 and Git Bash? The tool name of the PowerShell tool (`PowerShell`) is from the Claude Code
-   documentation, not from a recorded event.
+   PowerShell 7 and Git Bash? The name of the PowerShell tool (`PowerShell`) comes from the Claude
+   Code documentation. No recorded event shows it.
 2. **How the program gets onto the build box.** Provisional: a `go build` once per session (setup script). `go run`
    per call works but adds about 60 ms to each tool call with a warm build cache.
    Question: does the person add the build to the cloud environment's setup script?
