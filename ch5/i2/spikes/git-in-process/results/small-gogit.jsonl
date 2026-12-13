@@ -1,0 +1,16 @@
+{"Size":"small","Adapter":"gogit","Op":"open and first Head","N":1,"MedianMs":2.019,"P95Ms":2.019,"ProcsPerCall":0}
+{"Size":"small","Adapter":"gogit","Op":"Branch","N":20,"MedianMs":0.012,"P95Ms":0.02,"ProcsPerCall":0}
+{"Size":"small","Adapter":"gogit","Op":"Head","N":20,"MedianMs":0.022,"P95Ms":0.065,"ProcsPerCall":0}
+{"Size":"small","Adapter":"gogit","Op":"Show","N":20,"MedianMs":0.087,"P95Ms":0.847,"ProcsPerCall":0}
+{"Size":"small","Adapter":"gogit","Op":"Branches","N":20,"MedianMs":0.053,"P95Ms":0.074,"ProcsPerCall":0}
+{"Size":"small","Adapter":"gogit","Op":"Log (all)","N":20,"MedianMs":2.75,"P95Ms":4.354,"ProcsPerCall":0}
+{"Size":"small","Adapter":"gogit","Op":"Files","N":20,"MedianMs":3.716,"P95Ms":4.555,"ProcsPerCall":0}
+{"Size":"small","Adapter":"gogit","Op":"Changed (clean tree)","N":20,"MedianMs":5.088,"P95Ms":6.147,"ProcsPerCall":0}
+{"Size":"small","Adapter":"gogit","Op":"Show every file at HEAD","N":1,"MedianMs":37.825,"P95Ms":37.825,"ProcsPerCall":0}
+{"Size":"small","Adapter":"gogit","Op":"Commit one file","N":20,"MedianMs":7.13,"P95Ms":9.207,"ProcsPerCall":0}
+{"Size":"small","Adapter":"gogit","Op":"Checkout (to feature and back)","N":5,"MedianMs":21.245,"P95Ms":23.84,"ProcsPerCall":0}
+{"Size":"small","Adapter":"gogit","Op":"Push with lease","N":20,"MedianMs":103.689,"P95Ms":108.452,"ProcsPerCall":0,"Note":"local bare remote"}
+{"Size":"small","Adapter":"gogit","Op":"Fetch (nothing new)","N":20,"MedianMs":1.989,"P95Ms":2.664,"ProcsPerCall":0,"Note":"local bare remote"}
+{"Size":"small","Adapter":"gogit","Op":"Fast-forward","N":5,"MedianMs":9.556,"P95Ms":10.69,"ProcsPerCall":0}
+{"Size":"small","Adapter":"gogit","Op":"Changed (6 changes)","N":20,"MedianMs":4.279,"P95Ms":4.679,"ProcsPerCall":0}
+{"Size":"small","Adapter":"gogit","Op":"memory","N":0,"MedianMs":0,"P95Ms":0,"ProcsPerCall":0,"Note":"bench peak RSS 40 MB; Go heap in use 8 MB"}

@@ -1,0 +1,17 @@
+{"Size":"large","Adapter":"exec","Op":"open and first Head","N":1,"MedianMs":1.907,"P95Ms":1.907,"ProcsPerCall":1}
+{"Size":"large","Adapter":"exec","Op":"Branch","N":10,"MedianMs":1.589,"P95Ms":2.049,"ProcsPerCall":1}
+{"Size":"large","Adapter":"exec","Op":"Head","N":10,"MedianMs":1.556,"P95Ms":1.626,"ProcsPerCall":1}
+{"Size":"large","Adapter":"exec","Op":"Show","N":10,"MedianMs":1.877,"P95Ms":2.261,"ProcsPerCall":1}
+{"Size":"large","Adapter":"exec","Op":"Branches","N":10,"MedianMs":1.436,"P95Ms":1.664,"ProcsPerCall":1}
+{"Size":"large","Adapter":"exec","Op":"Log (all)","N":10,"MedianMs":19.603,"P95Ms":20.401,"ProcsPerCall":1}
+{"Size":"large","Adapter":"exec","Op":"Files","N":10,"MedianMs":58.473,"P95Ms":62.696,"ProcsPerCall":1}
+{"Size":"large","Adapter":"exec","Op":"Changed (clean tree)","N":10,"MedianMs":40.846,"P95Ms":272.688,"ProcsPerCall":1}
+{"Size":"large","Adapter":"exec","Op":"Show every file at HEAD","N":1,"MedianMs":100691.5,"P95Ms":100691.5,"ProcsPerCall":50000,"Note":"measured on 1,000 of 50000 files; total scaled"}
+{"Size":"large","Adapter":"exec","Op":"Commit one file","N":10,"MedianMs":99.142,"P95Ms":103.578,"ProcsPerCall":3}
+{"Size":"large","Adapter":"exec","Op":"Checkout (to feature and back)","N":5,"MedianMs":82.505,"P95Ms":86.288,"ProcsPerCall":2}
+{"Size":"large","Adapter":"exec","Op":"Push with lease","N":10,"MedianMs":72.589,"P95Ms":86.158,"ProcsPerCall":1,"Note":"local bare remote"}
+{"Size":"large","Adapter":"exec","Op":"Fetch (nothing new)","N":10,"MedianMs":12.176,"P95Ms":15.976,"ProcsPerCall":1,"Note":"local bare remote"}
+{"Size":"large","Adapter":"exec","Op":"Fast-forward","N":5,"MedianMs":42.139,"P95Ms":43.601,"ProcsPerCall":1}
+{"Size":"large","Adapter":"exec","Op":"Merge (no fast-forward)","N":5,"MedianMs":101.627,"P95Ms":105.924,"ProcsPerCall":1}
+{"Size":"large","Adapter":"exec","Op":"Changed (6 changes)","N":10,"MedianMs":36.927,"P95Ms":52.104,"ProcsPerCall":1}
+{"Size":"large","Adapter":"exec","Op":"memory","N":0,"MedianMs":0,"P95Ms":0,"ProcsPerCall":0,"Note":"bench peak RSS 25 MB; Go heap in use 1 MB"}
