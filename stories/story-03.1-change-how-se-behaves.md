@@ -33,7 +33,7 @@ As a user, I want to change how SE behaves while I work, for this chat or for th
 ```
 
 ### Ask what is set
-```sh
+```shell
 se settings
 # expect: lists each value that differs from SE's default, with its source: chat, project or SE
 ```
@@ -43,7 +43,7 @@ se settings
 /se:set guards off --why "spike, thrown away tomorrow"
 # expect: says "every guard is off for this chat"; the log has it
 ```
-```sh
+```shell
 se set guards off
 # expect: refused when the agent runs it: "only the person changes settings"
 ```

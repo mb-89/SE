@@ -22,14 +22,14 @@ Assumes: your harness can load SE as an agent; today Claude Code.
 ## Usage
 
 ### Start a new session in your harness and pick SE as the agent
-```sh
+```shell
 claude
 # expect: the start report says "SE 0.3.0" and "no project here yet"
 ```
 
 ### Describe your problem freely
 The agent calls `se new` with a name it proposes from your words.
-```sh
+```shell
 se new brake-test-rig
 # expect: exit 0
 # expect: the folder is a Git repository with SE's marker file `se.toml`
@@ -38,7 +38,7 @@ se new brake-test-rig
 ```
 
 ### Answer its questions and make the decisions it asks for
-```sh
+```shell
 se check
 # expect: exit 0 with warnings listed, each with cause and remedy
 se push
@@ -52,7 +52,7 @@ se push
 ```
 
 ### Stop whenever you like
-```sh
+```shell
 git status --porcelain
 # expect: prints nothing after the session ends: every state is committed
 ```

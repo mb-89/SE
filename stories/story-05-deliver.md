@@ -19,26 +19,26 @@ As a user, I want to release my project, so that I can rely on it being right.
 ## Usage
 
 ### Say that the project is ready to release
-```sh
+```shell
 se release
 # expect: runs every guardrail at full strictness; lists what passes and what fails
 # expect: exit 1 while anything fails
 ```
 
 ### Fix what failed, or ask SE to fix it
-```sh
+```shell
 se release
 # expect: exit 0 once everything passes; asks "Release 1.2.0? [y/N]"
 ```
 
 ### Confirm the delivery
-```sh
+```shell
 se release --yes
 # expect: the commit is on `release`, tagged v1.2.0
 ```
 
 ### A day later, open the project's pages
-```sh
+```shell
 se pages
 # expect: prints the link to the release's pages and to the development version beside it
 ```

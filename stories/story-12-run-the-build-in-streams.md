@@ -24,19 +24,19 @@ On the path, a colleague shows you this on day 4.
 ## Usage
 
 ### Open the implementation plan
-```sh
+```shell
 se plan
 # expect: the streams, each with its packages and agents, and the green points between them
 ```
 
 ### See that three streams do not fit before the deadline
-```sh
+```shell
 se plan --deadline 2027-03-01
 # expect: each stream's estimate against the deadline
 ```
 
 ### Backlog one feature, with a short reason
-```sh
+```shell
 se backlog F12 --why "not needed for the first customer"
 # expect: F12 and everything below it leave the trace and the reviews
 se backlog F12
@@ -44,25 +44,25 @@ se backlog F12
 ```
 
 ### Look at the plan again
-```sh
+```shell
 se plan
 # expect: two streams; the clipped one is listed under "backlog"
 ```
 
 ### Run the build
-```sh
+```shell
 se build
 # expect: the streams run in parallel; each green point runs its integration test
 ```
 
 ### Point at a backlogged item from outside its branch
-```sh
+```shell
 se check
 # expect: a link to F12 from outside its branch is a missing reference; links inside the branch are ignored
 ```
 
 ### Sign off the gate
-```sh
+```shell
 se gate 6
 # expect: lists each backlogged item with its reason and asks: keep it backlogged, or work on it?
 ```

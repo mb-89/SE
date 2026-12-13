@@ -17,7 +17,7 @@ As a user, I want SE's help in a project that SE does not manage, so that I can 
 ## Usage
 
 ### Start SE in a repository without SE's marker file
-```sh
+```shell
 cd someone-elses-repo && claude
 # expect: the start report says "foreign project: its house rules win"
 se check
@@ -25,7 +25,7 @@ se check
 ```
 
 ### Remove the marker file from one of your SE projects
-```sh
+```shell
 git rm se.toml && git commit -m "leave SE"
 se push
 # expect: no guard refuses; SE still recommends

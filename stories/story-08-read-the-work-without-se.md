@@ -16,7 +16,7 @@ As a user, I want to read and pass on my work with any tool, so that it never de
 ## Usage
 
 ### Open the project in Obsidian, or hand it to another agent or framework
-```sh
+```shell
 obs --source docs/manifest.md --adapter obs-html --destination out.html
 # expect: exit 0 with SE removed from the machine
 # expect: no broken link

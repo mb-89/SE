@@ -24,7 +24,7 @@ As a user, I want to pick up a project where I left it, on any machine, and be g
 ## Usage
 
 ### Open the project's repository, or clone it on another machine, and start a session with SE
-```sh
+```shell
 git clone https://github.com/<owner>/<project>.git && cd <project> && claude
 # expect: the start report says "SE 0.3.0", the project, "chapter 3, step 3.2 in work" and the documentation link
 ```
@@ -37,7 +37,7 @@ project, `claude --agent se` starts it.
 # expect: the glossary entry's line, then its link; runs nothing
 ```
 In the shell, `se help` searches the same entries and starts no agent:
-```sh
+```shell
 se -h
 # expect: prints the help of se and lists its commands
 se help DSM
@@ -47,33 +47,35 @@ se help gate
 ```
 
 ### Ask "what do we do next?", as often as you like
-```sh
-se next
+```session
+/se:help what do we do next?
+# expect: names `se next`, says what it does and how to call it; runs nothing
+/se:next
 # expect: proposes one step with its reason
 # expect: changes no file, commit or setting
 ```
 
 ### Agree, or say what to do instead
-```sh
+```shell
 se do 3.2
 # expect: starts the step; long work goes to its own agents, and the chat stays free
 ```
 
 ### Write the requirements with SE
 The agent asks for examples when a requirement has none.
-```sh
+```shell
 se check requirements
 # expect: names each requirement without an example of input and output as a finding
 ```
 
 ### Correct SE when it gets something wrong
-```sh
+```shell
 se correct "Call it a test rig, not a test bench"
 # expect: says "kept for this project"; the next session's start report lists it
 ```
 
 ### Your agent pushes straight to the default branch with git
-```sh
+```shell
 git push origin main
 # expect: refused while an error is open; names `se push`
 ```
@@ -82,7 +84,7 @@ git push origin main
 Every answer ends with "Needs you:" and one thing, or "Needs you: nothing".
 
 ### Your agent's tokens run out for the day
-```sh
+```shell
 se next
 se check
 se push

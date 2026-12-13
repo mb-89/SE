@@ -23,50 +23,50 @@ As a user, I want SE to plan the build of my product and run it on two fronts, d
 ## Usage
 
 ### Bless the architecture
-```sh
+```shell
 se plan
 # expect: the work packages, each with inputs, outputs, files, tests, an estimate and a reviewer
 # expect: scheduled with risky packages and the longest chain first
 ```
 
 ### Bless the plan and the stories' acceptance tests
-```sh
+```shell
 se bless plan
 # expect: the baseline is fixed; every acceptance test is listed red
 ```
 
 ### Work through your review queue
-```sh
+```shell
 se queue
 # expect: about 5 items: design inputs of the next packages and outputs of finished ones
 ```
 
 ### Bless each work item, or send it back (Story 10)
-```sh
+```shell
 se workers
 # expect: starts workers while the queue is short, up to the cap; none while it is long
 ```
 
 ### Go on while a package finds something
-```sh
+```shell
 se open WP-14
 # expect: the finding from WP-9 is in its design input; the plan is unchanged
 ```
 
 ### Watch the progress
-```sh
+```shell
 se progress
 # expect: the acceptance tests, green and red, as a burn-up
 ```
 
 ### At a milestone, look at the new feature
-```sh
+```shell
 se progress
 # expect: at a green point, the integration test is green and the check of the whole has run
 ```
 
 ### Before you leave, bless the design input of five more packages
-```sh
+```shell
 se bless WP-15 input
 # expect: queued for the cloud workers; their output waits in the queue the next morning
 ```

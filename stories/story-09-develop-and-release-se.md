@@ -21,37 +21,37 @@ As the developer of SE, I want to change SE, release it and measure each release
 ## Usage
 
 ### Open SE's own repository and describe new work
-```sh
+```shell
 git clone https://github.com/<owner>/<repository> se && cd se && claude
 # expect: the start report says "SE develops SE"; SE's own guidance loads
 ```
 
 ### Merge the work
-```sh
+```shell
 se push
 # expect: merges into `main` when the checks pass; refused otherwise
 ```
 
 ### Start a release
-```sh
+```shell
 se release
 # expect: runs the release suite, then asks "Run the benchmark on 0.4.0? [y/N]"
 ```
 
 ### Answer, or start the benchmark by hand at any time
-```sh
+```shell
 se benchmark
 # expect: recommends to run or to skip, with its reasons
 ```
 
 ### Let it run in its own session, and read its report
-```sh
+```shell
 se benchmark history
 # expect: one row per run: SE version, released or not, model, exact cost
 ```
 
 ### Read the overhaul
-```sh
+```shell
 se overhaul
 # expect: asks "Run the benchmark on the overhauled version? [y/N]"
 ```

@@ -16,7 +16,7 @@ As a user, I want to remove SE completely with one command, so that nothing of i
 ## Usage
 
 ### Run SE's uninstall command, the counterpart of the line that installed it
-```sh
+```shell
 se uninstall
 # expect: exit 0
 # expect: nothing of SE is left on the machine; the harnesses no longer list SE

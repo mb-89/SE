@@ -22,13 +22,13 @@ As a user, I want each piece of work as one page that SE proposes and I bless tw
 ## Usage
 
 ### Open the review queue
-```sh
+```shell
 se queue
 # expect: the items that wait for you, in plan order, each with its age
 ```
 
 ### Open a work item
-```sh
+```shell
 se open WP-12
 # expect: opens one page: state and review rounds, the bottom line first
 ```
@@ -38,7 +38,7 @@ The page shows the mechanical checks as run, the open points marked, and a propo
 
 ### Take each proposal or write what you want instead, then bless the design input or send it back
 On the page: one switch per decision, set to its proposal, then "Bless" or "Send back".
-```sh
+```shell
 se bless WP-12 input
 # expect: the design input is frozen with its fingerprint
 se bless WP-12 input
@@ -46,19 +46,19 @@ se bless WP-12 input
 ```
 
 ### Go on with other work
-```sh
+```shell
 se queue
 # expect: WP-12 is gone from the queue while its agent works
 ```
 
 ### Later the same day, open the output
-```sh
+```shell
 se open WP-12
 # expect: the agent's checklist, SE's own test run as evidence, and the deviations
 ```
 
 ### Bless the output, or send it back with a note
-```sh
+```shell
 se bless WP-12 output
 # expect: merges the work into `main`
 se send-back WP-12 --note "The cold start case is missing"
