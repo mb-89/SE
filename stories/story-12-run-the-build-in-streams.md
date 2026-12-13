@@ -56,15 +56,19 @@ se cockpit
 ```
 
 ### Run the build
-```shell
-se build
-# expect: the streams run in parallel; each green point runs its integration test
+The plan is blessed (Story 11). You work your queue, and the cockpit shows the progress.
+```page
+cockpit: open the progress map
+# expect: the streams run in parallel; each package is done, in work or waiting
+# expect: each green point is green or red, from its integration test
 ```
+There is no `se build`: the build is the flow of Story 11, run and watched in the cockpit.
 
 ### Point at a backlogged item from outside its branch
-```shell
-se check
-# expect: a link to F12 from outside its branch is a missing reference; links inside the branch are ignored
+```session
+link F12 from the design of F3
+# expect: a missing reference, as for a deleted item: an error in the list of findings, and the status bar's E count goes up
+# expect: a link from inside F12's branch to the outside gives no finding
 ```
 
 ### Sign off the gate
