@@ -47,7 +47,7 @@ se push
 
 ### Ask how SE works, at any point
 ```sh
-se explain step
+/se:help which step are we in?
 # expect: says the step in work, the guidance it follows and its book section
 ```
 

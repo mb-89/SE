@@ -33,8 +33,17 @@ project, `claude --agent se` starts it.
 
 ### Meet a term or an abbreviation you do not know
 ```sh
-se explain DSM
-# expect: one line, then the glossary link
+/se:help what is DSM?
+# expect: the glossary entry's line, then its link
+```
+In the shell, `se help` searches the same entries and starts no agent:
+```sh
+se -h
+# expect: prints the help of se and lists its commands
+se help DSM
+# expect: the glossary entry's line, then its link
+se help gate
+# expect: no exact entry: lists the entries that match, one line each
 ```
 
 ### Ask "what do we do next?", as often as you like
