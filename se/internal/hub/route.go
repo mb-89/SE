@@ -95,6 +95,7 @@ type Bus struct {
 	conn      Conn
 	clock     sio.Clock
 	workspace string
+	token     string // the workspace token, which the programs se starts get (PR1 P6); "" on a bus of NewBus
 	wiring    *msg.Wiring
 	names     msg.Names
 	defaults  map[string]json.RawMessage
@@ -115,11 +116,13 @@ func Open(m Machine, clock sio.Clock, workspace string, c Contracts, o Options) 
 	if _, err := Subject(workspace, "a/b"); err != nil {
 		return nil, err
 	}
-	conn, _, err := Start(m, clock, workspace)
+	conn, token, err := Start(m, clock, workspace)
 	if err != nil {
 		return nil, err
 	}
-	return newBus(conn, clock, workspace, w, names, defaults, o), nil
+	b := newBus(conn, clock, workspace, w, names, defaults, o)
+	b.token = token
+	return b, nil
 }
 
 // NewBus gives the bus over conn for workspace, with the wiring of c. It refuses a wiring with a fault.
@@ -534,6 +537,21 @@ func (l *Lazy) Close() {
 	}
 }
 
+// ChildEnv gives the variables a program that se starts needs to join this bus: TokenEnv and WorkspaceEnv.
+func (b *Bus) ChildEnv() map[string]string {
+	return map[string]string{TokenEnv: b.token, WorkspaceEnv: b.workspace}
+}
+
+// ChildEnv gives the variables of the open bus (Bus.ChildEnv), or none while no port opened it.
+func (l *Lazy) ChildEnv() map[string]string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.bus == nil {
+		return nil
+	}
+	return l.bus.ChildEnv()
+}
+
 // WorkspaceEnv carries the workspace name to the programs se starts, beside its token (TokenEnv): a worker in
 // another folder then still uses the subjects of its workspace.
 const WorkspaceEnv = "SE_WORKSPACE"
@@ -561,5 +579,7 @@ func OpenSE(m Machine, clock sio.Clock, env map[string]string, top string, c Con
 	if err != nil {
 		return nil, err
 	}
-	return newBus(conn, clock, ws, w, names, defaults, o), nil
+	b := newBus(conn, clock, ws, w, names, defaults, o)
+	b.token = env[TokenEnv]
+	return b, nil
 }
