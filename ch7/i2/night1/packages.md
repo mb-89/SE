@@ -26,5 +26,6 @@ merged, and pushes its own branch. The integrator checks each result and merges 
 | VC1.2 | feature, agent review | (starting) | running | | |
 | VC1.2 | feature, agent review | session_01HPuFoL4eUDtZ5CQqGoK4YZ | green, real suite green with -race; always a merge check before a lease push (SP10's trap reproduced); the fake now refuses a non-fast-forward; about 5 minutes | 0 | yes; open: a "not merged" error case in contracts.cue |
 | IT1.1 | feature, agent review | session_01HPuFoFqrv2pJ3LVGwgUt9p | running | | |
-| PR1 | enabler, agent review | session_01HPuFoHHXXamRrTcMp5sgJW | running | | |
+| PR1 | enabler, agent review | session_01HPuFoHHXXamRrTcMp5sgJW | green, real suite green; one process builder, Windows command line as a pure function; a scan test with six named door exceptions; Windows not run; about 8 minutes | 0 | yes; the person checks the exception list |
 | RG1.3 | port, person review, trivial | session_01HPuFoHWtx56vwAazUhxxNw | running | | |
+| LOG1.2 and LOG1.3 | feature, agent review (two cards, one session) | (starting) | running | | |
