@@ -870,10 +870,10 @@ The heat map shows every entry of the table by its probability and impact.
 |---|---|
 | Suppliers | - 6.1: the acceptance tests<br>- 6.3: the contract tests<br>- 6.6: the integration tests |
 | Inputs | - Every test written in this chapter |
-| Process | 1. Run (tool): every test.<br>2. Each fails for the right reason: an element that is not built does not answer on the hub, so a test across it fails with "no responder".<br>3. Each want can fail: a test that passes before the build tests nothing. |
+| Process | 1. Run (tool): every test, in the acceptance runner's red mode. Before the runner is built, the tool checks the plan: each test turns green only after its case exists.<br>2. Each fails for the right reason: an element that is not built does not answer on the hub, so a test across it fails with "no responder".<br>3. Each want can fail: a test that passes before the build, or that holds if SE does nothing, tests nothing. |
 | Outputs | - Every test red, each with its reason<br>- The tests that failed for a wrong reason, fixed |
 | Customers | - Chapter 7: what to make green<br>- Gate 6 |
-| Enablers | - Red, green, refactor (Beck) |
+| Enablers | - Red, green, refactor (Beck)<br>- Tools: the case runner of iteration 1 (red mode, can-fail mode) |
 | Why the step pays | A test that cannot fail, or fails for another reason, says nothing when it turns green. |
 | Skip | Never. |
 
