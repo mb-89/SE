@@ -100,7 +100,7 @@ packages:
   kind: spike
   serves: [Q2, Q18, Q14, DEC27]
   in: []
-  out: a throwaway program and a note - start-up time, round trip of a request on the reference machine, one account per workspace, token inherited by a child process, behaviour when a second `se` starts
+  out: a throwaway program and a note - start-up time, round trip of a request on the reference machine, one account per workspace, token inherited by a child process, behaviour when a second `se` starts, two clones with different SE builds on one hub
   where: [ch5/i2/spikes/nats/]
   test: the note answers each question with a measured number or a held/failed verdict
   days: 1

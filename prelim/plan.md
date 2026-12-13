@@ -105,7 +105,7 @@ SP1 > MSG1 > HUB1 > IT1 > ST1 > PS3 > PG4 > WQ5 > WQ6 (20.5 days)
 - **Element:** Hub (spike); milestone M1
 - **Serves:** Q2, Q18, Q14, DEC27
 - **In:** nothing
-- **Out:** a throwaway program and a note - start-up time, round trip of a request on the reference machine, one account per workspace, token inherited by a child process, behaviour when a second `se` starts
+- **Out:** a throwaway program and a note - start-up time, round trip of a request on the reference machine, one account per workspace, token inherited by a child process, behaviour when a second `se` starts, two clones with different SE builds on one hub
 - **Where:** `ch5/i2/spikes/nats/`
 - **Test:** the note answers each question with a measured number or a held/failed verdict
 - **Builds on:** quack5 src/index (bus.go), spec/design_output/model.md "the inner protocol" (open point) ([reuse](reuse.md))

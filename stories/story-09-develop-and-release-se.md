@@ -22,9 +22,14 @@ As the developer of SE, I want to change SE, release it and measure each release
 
 ### Open SE's own repository and describe new work
 ```shell
-git clone https://github.com/<owner>/<repository> se && cd se && claude
+git clone https://github.com/<owner>/<repository> se && cd se
+se/RUNME setup install --editable .
+# expect: SE is built from this working tree; `se/RUNME setup list` shows SE as "editable, from ."
+claude
 # expect: SE starts as in any SE project; the status bar shows the project "se" and the step in work
 ```
+In editable mode the session runs the SE in the working tree, and SE rebuilds when its source changes. If the tree is
+broken, `se/RUNME setup install` without `--editable` brings back the release.
 
 ### Merge the work
 ```shell

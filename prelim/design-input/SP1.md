@@ -32,6 +32,8 @@ reference machine.
 5. Lifetime: when the process that started the server ends, the others keep working (a new server takes over, or
    the server lives in a small daemon) and lose no message that was acknowledged.
 6. Size: the embedded server adds under 15 MB* to the `se` binary.
+7. Mixed builds: two clones run different SE builds, one of them editable (CR-19), on the one hub. Each message
+   carries its type and version; a reader refuses a newer major version and says so, and the rest keep working.
 
 ## What refutes it
 
