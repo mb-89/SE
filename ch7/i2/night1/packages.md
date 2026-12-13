@@ -62,5 +62,6 @@ the person's harness or machine (SP6, SP7, SP8).
 | Package | Plan says | Session | Result | Rounds of fixes | Right without a person? |
 |---|---|---|---|---|---|
 | RG1.4 to RG1.7 | feature, person review (four cards, one session) | session_01HPuFoFYqDyWCbtdAgDJtNo | merged (16 min); correction, progress at 1 s then each minute, y/N prompt with a `reserved` manifest field, @file and - | 0 | RG1.4, 1.5, 1.7 yes; RG1.6 no: whether a typed shell command proves a person is policy (Y6) |
-| CL1 and VC1.3 | enabler and tool, agent review (two cards, one session) | session_01HPuFoGEdNmK1tWEasHrNCs | running | | |
+| CL1 and VC1.3 | enabler and tool, agent review (two cards, one session) | session_01HPuFoGEdNmK1tWEasHrNCs | merged (9 min); clock/minute writer on the clock port; Git boundary check, one named door (the OS door's git --version probe) | 0 | yes |
 | IT1.2 and IT1.5 | feature, agent review (two cards, one session) | session_01HPuFoG5w1FogmoPSrD3oeE | running | | |
+| ST1.1 and CK1.1 | port, person review (ST1.1 trivial; two cards, one session) | session_01HPuFoHLCGZJmTRivBNXpSb | running | | |

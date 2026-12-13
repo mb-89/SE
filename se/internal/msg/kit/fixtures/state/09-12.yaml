@@ -1,0 +1,6 @@
+# clock/minute, example "09:12": the clock at 2026-12-14T09:12:41Z.
+type: state
+v: 1
+kind: clock
+values:
+  minute: "2026-12-14T09:12Z"
