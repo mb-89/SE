@@ -22,4 +22,4 @@ merged, and pushes its own branch. The integrator checks each result and merges 
 | VC1.1 | port, agent review | session_01HPuFoJr9cazGBYUXXWggAE | running | | |
 | RG1.1 | port, person review, trivial | session_01HPuFoGN6qgRUws46D2xnyA | green; 17 tools; old-tools list: 6 ported, 4 kept outside, 40 dropped with reasons; old TOML registry kept for RG1.2; about 5 minutes | 0 | code yes; the dropped list needs the person ("trivial" fits the code, not the list) |
 | LOG1.1 | feature, agent review | session_01HPuFoKaEfz8fycqMvnuEGi | running | | |
-| RG1.2 | port, person review | (starting) | running | | |
+| RG1.2 | port, person review | session_01HPuFoJvb19DjJsepCJQLpG | running | | |
