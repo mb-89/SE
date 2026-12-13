@@ -64,10 +64,12 @@ yes, remove them
 There is no `se unneeded`.
 
 ### Read what changed at each gate it crosses
-```shell
-se review gate 4 --delta CR-4
-# expect: a delta review; a change that touches no requirement, interface, budget or decision runs the tools only
+Parked: whether a change gets a delta review at each gate it crosses. What changed is read through the trace filter:
+```page
+cockpit: open the trace, filter "iteration: 2 and downstream: CR-4"
+# expect: only the items that changed in iteration 2 and lie downstream of CR-4
 ```
+The gates and their reviews are in the cockpit's process view. There is no `se review`.
 
 ### Go on with the current chapter
 ```shell
