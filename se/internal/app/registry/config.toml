@@ -1,9 +1,0 @@
-# A component of SE (E4): the CLI, se --list and the se mcp tools come from these files.
-format = "component/1"
-name = "config"
-kind = "tool"
-group = "E2 Session and state"
-help = "show or set settings: se config show [<key>] | set <key> <value> [--project --reason <why>] | reset <key>"
-inputs = ["se.toml", ".se/sessions/"]
-outputs = ["se.toml", ".se/sessions/"]
-needs = ["git"]

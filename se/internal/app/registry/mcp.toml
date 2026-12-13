@@ -1,9 +1,0 @@
-# A component of SE (E4): the CLI, se --list and the se mcp tools come from these files.
-format = "component/1"
-name = "mcp"
-kind = "tool"
-group = "E4 Registry and CLI"
-help = "serve these tools to the agent over MCP on stdin and stdout"
-inputs = ["registry/"]
-outputs = []
-needs = []

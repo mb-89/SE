@@ -36,9 +36,11 @@ commands:
         help: the new value
         positional: true
         required: true
-      - name: project
-        type: bool
-        help: set it for the project in se.yaml, not for the chat
+      - name: scope
+        type: text
+        help: where the setting holds - the chat (session), or the project in se.yaml; --project is short for --scope project
+        values: [session, project]
+        default: session
       - name: batch
         type: bool
         help: allow a pattern that matches more than one key

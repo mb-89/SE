@@ -550,6 +550,7 @@
    ]
   },
   "status": "ready",
+  "todo": "RG1.2: iteration 2 moved se push release to se release (checks.yaml, release/start). The package that builds the release (CK) ports this case.",
   "note": "The push to release runs from the work branch; it reads the committed dev branch. doc-001 (a broken link) is a warning, which stops a release (F16).",
   "wave": 3
  },

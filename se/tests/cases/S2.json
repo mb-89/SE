@@ -463,6 +463,7 @@
    }
   },
   "status": "ready",
+  "todo": "RG1.2: iteration 2 moved se push: it is the agent's tool se_push only (work.yaml), not a shell command. The package that builds push/package (WQ) ports this case.",
   "note": "The remedy is the finding's own; its text is not fixed, so only its presence is checked. The bare remote shows that the remote does not move (lookback-1 #26).",
   "wave": 1
  },
@@ -528,6 +529,7 @@
    ]
   },
   "status": "ready",
+  "todo": "RG1.2: iteration 2 moved se push: it is the agent's tool se_push only (work.yaml), not a shell command. The package that builds push/package (WQ) ports this case.",
   "note": "No remote: the merge stays local (C18.e4); the case checks the default branch.",
   "wave": 1
  },

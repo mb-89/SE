@@ -1,0 +1,412 @@
+package cli_test
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+	"testing"
+
+	"se/internal/cli"
+	"se/internal/hub"
+	"se/internal/hub/fakehub"
+	"se/internal/msg"
+	"se/internal/msg/kit"
+	"se/internal/registry"
+)
+
+// The tests of RG1.2: the se commands generated from the registry.
+
+func tools(t *testing.T) *registry.Registry {
+	t.Helper()
+	r, err := registry.Default()
+	if err != nil {
+		t.Fatalf("the built-in registry does not build: %v", err)
+	}
+	return r
+}
+
+// run runs the line with the words and gives the exit code, stdout and stderr.
+func run(l cli.Line, words ...string) (int, string, string) {
+	var out, errs strings.Builder
+	code, _ := l.Run(words, &out, &errs)
+	return code, out.String(), errs.String()
+}
+
+// shellLines gives the words after se of each `se ...` line of the stories' usage blocks (as MF1.2 reads them).
+func shellLines(t *testing.T) [][]string {
+	t.Helper()
+	files, err := filepath.Glob("../../../stories/story-*.md")
+	if err != nil || len(files) == 0 {
+		t.Fatalf("no stories: %v", err)
+	}
+	fence := regexp.MustCompile("(?s)```(\\w*)\n(.*?)```")
+	var out [][]string
+	for _, f := range files {
+		b, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		text := string(b)
+		if head, _, _ := strings.Cut(strings.TrimPrefix(text, "---"), "\n---"); regexp.MustCompile(`(?m)^backlogged:`).MatchString(head) {
+			continue
+		}
+		_, usage, ok := strings.Cut(text, "\n## Usage")
+		if !ok {
+			continue
+		}
+		usage, _, _ = strings.Cut(usage, "\n## ")
+		for _, m := range fence.FindAllStringSubmatch(usage, -1) {
+			for _, line := range strings.Split(m[2], "\n") {
+				if w := words(strings.TrimSpace(line)); m[1] == "shell" && len(w) > 0 && w[0] == "se" {
+					out = append(out, w[1:])
+				}
+			}
+		}
+	}
+	if len(out) == 0 {
+		t.Fatal("the stories have no se line")
+	}
+	return out
+}
+
+// words splits a line into words; double quotes hold a word with spaces.
+func words(line string) []string {
+	var out []string
+	var w strings.Builder
+	quoted, in := false, false
+	for _, r := range line {
+		switch {
+		case r == '"':
+			quoted, in = !quoted, true
+		case r == ' ' && !quoted:
+			if in {
+				out = append(out, w.String())
+				w.Reset()
+				in = false
+			}
+		default:
+			w.WriteRune(r)
+			in = true
+		}
+	}
+	if in {
+		out = append(out, w.String())
+	}
+	return out
+}
+
+// L1 (card): every story command runs, and prints its help with -h.
+func TestStoryCommandsRunWithHelp(t *testing.T) {
+	reg := tools(t)
+	for _, w := range shellLines(t) {
+		h := fakehub.New(t, "shell")
+		l := cli.Line{Tools: reg, Hub: h.Hub()}
+		code, out, errs := run(l, w...)
+		if code != 0 && code != 3 {
+			t.Errorf("se %s: exit %d, want 0 (done) or 3 (not built yet): %q %q", strings.Join(w, " "), code, out, errs)
+			continue
+		}
+		if len(w) == 1 && w[0] == "-h" {
+			continue
+		}
+		name, ok := l.Find(w)
+		if !ok {
+			t.Errorf("se %s: no registered command", strings.Join(w, " "))
+			continue
+		}
+		tool, _ := reg.Get(name)
+		code, out, errs = run(l, append(strings.Fields(name), "-h")...)
+		if code != 0 || errs != "" || !strings.HasPrefix(out, "usage: se "+name) || !strings.Contains(out, tool.Purpose) {
+			t.Errorf("se %s -h: exit %d, %q %q; want the usage and the purpose", name, code, out, errs)
+		}
+	}
+}
+
+// L2 (card): a command appears only where it declares a place. se -h lists exactly the shell tools; the shell
+// refuses each other tool and names its places.
+func TestCommandAppearsOnlyInItsPlaces(t *testing.T) {
+	reg := tools(t)
+	l := cli.Line{Tools: reg}
+	for _, h := range []string{"-h", "--help"} {
+		code, list, errs := run(l, h)
+		if code != 0 || errs != "" || !strings.HasPrefix(list, "usage: se <command>") {
+			t.Fatalf("se %s: %d %q %q", h, code, list, errs)
+		}
+		for _, tool := range reg.Tools() {
+			listed := regexp.MustCompile(`(?m)^  ` + regexp.QuoteMeta(tool.Name) + `  +` + regexp.QuoteMeta(tool.Purpose) + `$`).MatchString(list)
+			if listed != tool.In(registry.PlaceShell) {
+				t.Errorf("se %s: %s listed %v, declares shell %v\n%s", h, tool.Name, listed, tool.In(registry.PlaceShell), list)
+			}
+		}
+	}
+	refused := 0
+	for _, tool := range reg.Tools() {
+		if tool.In(registry.PlaceShell) {
+			continue
+		}
+		refused++
+		for _, w := range [][]string{strings.Fields(tool.Name), append(strings.Fields(tool.Name), "-h")} {
+			code, out, errs := run(l, w...)
+			if code != 2 || out != "" || !strings.HasPrefix(errs, "se: refused: "+tool.Name+" is not a shell command") ||
+				!strings.Contains(errs, "; expected: ") || !strings.Contains(errs, "; remedy: ") {
+				t.Errorf("se %s: %d %q %q; want a refusal with Q5", strings.Join(w, " "), code, out, errs)
+			}
+			if tool.In(registry.PlaceSession) && !strings.Contains(errs, "/se:"+tool.Name) {
+				t.Errorf("se %s: the refusal does not name /se:%s: %q", tool.Name, tool.Name, errs)
+			}
+			if tool.In(registry.PlaceTool) && !strings.Contains(errs, tool.AgentName()) {
+				t.Errorf("se %s: the refusal does not name the tool %s: %q", tool.Name, tool.AgentName(), errs)
+			}
+		}
+	}
+	if refused == 0 {
+		t.Fatal("every tool declares the shell; the test checks no refusal")
+	}
+}
+
+// L3: a command whose request no element answers prints its help, then a refusal with Q5, exit 3.
+func TestNotBuiltPrintsHelpAndRefuses(t *testing.T) {
+	reg := tools(t)
+	l := cli.Line{Tools: reg}
+	for _, name := range []string{"next", "cockpit", "tool undo"} {
+		code, out, errs := run(l, strings.Fields(name)...)
+		_, help, _ := run(l, append(strings.Fields(name), "-h")...)
+		if code != 3 || out != help || !strings.HasPrefix(errs, "se: not implemented: "+name+": ") ||
+			!strings.Contains(errs, "not built yet") || !strings.Contains(errs, "; expected: ") || !strings.Contains(errs, "; remedy: ") {
+			t.Errorf("se %s: %d %q %q; want its help, then the refusal, exit 3", name, code, out, errs)
+		}
+	}
+}
+
+// L4: the generated parser gives the args of the contract examples, and refuses bad input with Q5.
+func TestParserIsGenerated(t *testing.T) {
+	reg := tools(t)
+	l := cli.Line{Tools: reg}
+	n := 0
+	for _, ex := range shellExamples(t) {
+		name, ok := l.Find(ex.words)
+		if !ok {
+			t.Errorf("%s: no command", ex.line)
+			continue
+		}
+		tool, _ := reg.Get(name)
+		args, err := cli.Parse(tool, ex.words[len(strings.Fields(name)):])
+		if err != nil {
+			t.Errorf("%s: %v", ex.line, err)
+			continue
+		}
+		if a, b := asJSON(t, args), asJSON(t, ex.ask.Args); a != b {
+			t.Errorf("%s: args %s, the example has %s", ex.line, a, b)
+		}
+		n++
+	}
+	if n == 0 {
+		t.Fatal("no example of a shell line")
+	}
+	for _, c := range []struct{ line, cause string }{
+		{"cfg set finding.no-example", "value"},
+		{"cfg set a b --color red", "--color"},
+		{"benchmark history --head three", "--head"},
+		{"benchmark history --head", "--head"},
+		{"note", "text"},
+		{"cfg set a b --why", "--why"},
+	} {
+		w := strings.Fields(c.line)
+		name, _ := l.Find(w)
+		tool, _ := reg.Get(name)
+		_, err := cli.Parse(tool, w[len(strings.Fields(name)):])
+		if r := kit.Refused(t, err); r != nil && !strings.Contains(r.Cause, c.cause) {
+			t.Errorf("se %s: the cause %q does not name %s", c.line, r.Cause, c.cause)
+		}
+		if code, _, errs := run(l, w...); code != 2 || !strings.HasPrefix(errs, "se: refused: ") || !strings.Contains(errs, "se "+name+" -h") {
+			t.Errorf("se %s: %d %q; want a refusal that names se %s -h", c.line, code, errs, name)
+		}
+	}
+}
+
+// example is one example of contracts.json whose line is a shell line.
+type example struct {
+	request, name, line string
+	words               []string
+	ask                 msg.Request
+	answers             string
+}
+
+func shellExamples(t *testing.T) []example {
+	t.Helper()
+	var doc struct {
+		Requests map[string]struct {
+			Answers  string
+			Examples map[string]struct {
+				From struct{ Line string }
+				Ask  json.RawMessage
+			}
+		}
+	}
+	c := hub.Embedded()
+	if err := json.Unmarshal(c.Names, &doc); err != nil {
+		t.Fatal(err)
+	}
+	names, err := msg.ParseNames(c.Names)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w, err := msg.LoadWiring(c.Ports, c.Wiring, names)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out []example
+	for req, r := range doc.Requests {
+		if !slices.ContainsFunc(w.Followers(req), func(p msg.PortRef) bool { return p.Instance == "shell" }) {
+			continue // the shell does not call it: the line is another place's (se push is the agent's)
+		}
+		for name, ex := range r.Examples {
+			w := words(ex.From.Line)
+			if len(w) < 1 || w[0] != "se" {
+				continue
+			}
+			var ask msg.Request
+			if err := json.Unmarshal(ex.Ask, &ask); err != nil {
+				t.Fatalf("%s %s: %v", req, name, err)
+			}
+			out = append(out, example{req, name, ex.From.Line, w[1:], ask, r.Answers})
+		}
+	}
+	slices.SortFunc(out, func(a, b example) int { return strings.Compare(a.request+a.name, b.request+b.name) })
+	return out
+}
+
+func asJSON(t *testing.T, v any) string {
+	t.Helper()
+	if m, ok := v.(map[string]any); ok && len(m) == 0 {
+		v = nil
+	}
+	b, err := json.Marshal(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}
+
+// sample gives a reply of the type: the first recorded fixture of the kit, as the reply's answer.
+func sample(t *testing.T, typ string) (json.RawMessage, msg.Message) {
+	t.Helper()
+	for _, f := range kit.Fixtures() {
+		if filepath.Dir(f) != typ {
+			continue
+		}
+		m := kit.Load(t, f)[0]
+		b, err := msg.Encode(m)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return json.RawMessage(`{"answer":` + string(b) + `}`), m
+	}
+	t.Fatalf("the kit has no fixture of %s", typ)
+	return nil, nil
+}
+
+// L5 (contracts.md, shell): for each example of a shell line, the fake responder answers; the command sends the
+// example's ask, and prints the answer.
+func TestShellTakesTheAnswer(t *testing.T) {
+	reg := tools(t)
+	for _, ex := range shellExamples(t) {
+		t.Run(ex.request+"/"+ex.name, func(t *testing.T) {
+			h := fakehub.New(t, "shell")
+			reply, answer := sample(t, ex.answers)
+			h.Script(fakehub.Call{Name: ex.request, Reply: reply})
+			l := cli.Line{Tools: reg, Hub: h.Hub(), Answered: func(string) bool { return true }}
+			code, out, errs := run(l, ex.words...)
+			h.Done()
+			if code != 0 || errs != "" {
+				t.Fatalf("%s: %d %q %q", ex.line, code, out, errs)
+			}
+			made := h.Made()
+			if len(made) != 1 {
+				t.Fatalf("%s: %d calls, want 1", ex.line, len(made))
+			}
+			var sent msg.Request
+			if err := json.Unmarshal(made[0].Ask, &sent); err != nil {
+				t.Fatal(err)
+			}
+			kit.Sends(t, &sent, "request/se-next.yaml")
+			if sent.Kind != ex.request || asJSON(t, sent.Args) != asJSON(t, ex.ask.Args) || sent.Actor != "person" ||
+				sent.Proof != "typed command" || sent.Session != "" {
+				t.Errorf("%s: sent %s", ex.line, made[0].Ask)
+			}
+			want := ""
+			switch a := answer.(type) {
+			case *msg.Answer:
+				want = a.Text
+			case *msg.Settings:
+				want = a.Key + " = "
+			}
+			if want == "" || !strings.Contains(out, want) {
+				t.Errorf("%s: the output %q does not show the answer", ex.line, out)
+			}
+		})
+	}
+}
+
+// The refusal of a responder reaches the output unchanged (Q5), exit 2.
+func TestShellPassesOnTheRefusal(t *testing.T) {
+	h := fakehub.New(t, "shell")
+	h.Script(fakehub.Call{Name: "cfg/set", Reply: json.RawMessage(`{"refused":{"cause":"a chat setting from the shell",` +
+		`"expectation":"the shell sets project settings","remedy":"add --project and --why"}}`)})
+	l := cli.Line{Tools: tools(t), Hub: h.Hub(), Answered: func(string) bool { return true }}
+	code, out, errs := run(l, "cfg", "set", "finding.no-example", "warn")
+	h.Done()
+	if code != 2 || out != "" || errs != "se: refused: a chat setting from the shell; expected: the shell sets project "+
+		"settings; remedy: add --project and --why\n" {
+		t.Errorf("%d %q %q", code, out, errs)
+	}
+}
+
+// L6 (contracts.md, work/state): se status reads the default, marked as not provided, and the example.
+func TestStatusReadsWorkState(t *testing.T) {
+	reg := tools(t)
+	h := fakehub.New(t, "shell")
+	l := cli.Line{Tools: reg, Hub: h.Hub()}
+	code, out, errs := run(l, "status")
+	if code != 0 || out != "Q ? N ? S ? I ? W ? E ? C ?\n" || !strings.Contains(errs, "no element writes work/state yet") {
+		t.Errorf("the default: %d %q %q", code, out, errs)
+	}
+	h = fakehub.New(t, "shell")
+	h.Given("work/state", "state/se-status.yaml")
+	code, out, errs = run(cli.Line{Tools: reg, Hub: h.Hub()}, "status")
+	if code != 0 || errs != "" || out != "brake-test-rig, iteration 2, step 6.3: Q 0 N 2 S 0 I 1 W 1 E 0 C 0\n" {
+		t.Errorf("se status: %d %q %q", code, out, errs)
+	}
+	code, out, errs = run(cli.Line{Tools: reg}, "status")
+	if code != 2 || !strings.Contains(errs, "no hub") {
+		t.Errorf("no hub: %d %q %q", code, out, errs)
+	}
+}
+
+// L7: a group word lists its commands with -h and is refused alone; an unknown word is no command of the line.
+func TestGroupsAndUnknownWords(t *testing.T) {
+	l := cli.Line{Tools: tools(t)}
+	code, out, errs := run(l, "cfg", "-h")
+	if code != 0 || errs != "" || !strings.Contains(out, "\n  cfg get  ") || !strings.Contains(out, "\n  cfg set  ") {
+		t.Errorf("se cfg -h: %d %q %q", code, out, errs)
+	}
+	code, out, errs = run(l, "tool", "call-listener", "--help")
+	if code != 0 || !strings.Contains(out, "tool call-listener start") || strings.Contains(out, "tool undo") {
+		t.Errorf("se tool call-listener --help: %d %q %q", code, out, errs)
+	}
+	if code, _, errs := run(l, "cfg"); code != 2 || !strings.Contains(errs, "se cfg get") {
+		t.Errorf("se cfg: %d %q", code, errs)
+	}
+	for _, w := range [][]string{{"checkpoint", "--step", "3"}, {"6.1"}, {"cfgx"}} {
+		var o, e strings.Builder
+		if _, ok := l.Run(w, &o, &e); ok || o.Len() > 0 || e.Len() > 0 {
+			t.Errorf("se %v: taken by the line: %q %q", w, o.String(), e.String())
+		}
+	}
+	if names := l.Names(); !slices.Contains(names, "cfg") || !slices.Contains(names, "status") || slices.Contains(names, "push") {
+		t.Errorf("the first words of the shell commands: %v", names)
+	}
+}
