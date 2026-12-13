@@ -17,7 +17,7 @@ As a user, I want to pick up a project where I left it, on any machine, and be g
 | Agree, or say what to do instead | Does it, through agents of its own if the work is long, and stays free to talk to you while they work |
 | Write the requirements with SE | Asks where it lacks something, instead of assuming. One way: it asks for concrete examples of what you expect, input and output |
 | Correct SE when it gets something wrong | Takes the correction for the rest of the session, and notes it for the next retro |
-| You or your agent push straight to the default branch with git | Refuses while an error or a critical finding is open, for you and the agent alike, and names the open findings |
+| You or your agent push straight to the default branch with git | Refuses while an error or a critical finding is open, and says how many are open. The agent pushes only through SE's push tool |
 | Read what SE says | Speaks simple technical English, gets to the point, and gives it a structure. When it needs you, it says so and names the one thing |
 | Your agent's tokens run out for the day | Its commands still work from the command line: you go on by hand, and SE still checks the work |
 
@@ -96,10 +96,16 @@ itself, also not for a forbidden word.
 ### You or your agent push straight to the default branch with git
 ```shell
 git push origin main
-# expect: refused while an error or a critical finding is open; names the open findings
+# expect: refused while an error or a critical finding is open; says how many of each are open
 # expect: with none open, the push goes through
 ```
-SE's Git hook applies the same rules to every push in a managed folder, by a person or an agent (F26.d).
+```session
+push it
+# expect: the agent calls `se push` once, with no script around it
+# expect: a raw `git push` by the agent is refused and names `se push`
+```
+SE's Git hook applies the same rules to every push in a managed folder, by a person or an agent (F26.d). `se push` is
+a tool for the agent only, the Version control door's push; the shell has no `se push`.
 
 ### Read what SE says
 Every answer ends with "Needs you:" and one thing, or "Needs you: nothing".
@@ -108,6 +114,6 @@ Every answer ends with "Needs you:" and one thing, or "Needs you: nothing".
 ```shell
 se next
 se status
-se push
+git push
 # expect: the same results as through the agent
 ```
