@@ -53,7 +53,11 @@ se benchmark
 ### Let it run in its own session, and read its report
 ```shell
 se benchmark history
-# expect: one row per run: SE version, released or not, model, exact cost
+# expect: one row per run, newest first: SE version, released or not, model, exact cost
+se benchmark history --head 3
+# expect: the last three runs
+se benchmark history status: released and model: opus*
+# expect: only the runs that match the filter
 ```
 
 ### Read the overhaul
