@@ -399,3 +399,14 @@ func (h *Hub) Routing() string {
 	}
 	return "hub"
 }
+
+// AskRaw sends data as it is to the instance as a caller of name, and gives the instance's answer or refusal. It is
+// for the contract test "refuses a newer major version" (kit.Newer): no port encodes or checks the bytes.
+func (h *Hub) AskRaw(name string, data []byte) ([]msg.Message, error) {
+	h.t.Helper()
+	raw, err := h.bus.Raw(name, data)
+	if err != nil {
+		return nil, err
+	}
+	return reply(name, raw)
+}

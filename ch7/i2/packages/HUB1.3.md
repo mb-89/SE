@@ -103,7 +103,8 @@ that goes away after the benchmark unless it pays off (CR-17).
 
 - S3 first had a package variable for the process's router. The repository forbids global state
   (`TestNoGlobalState`), so `main` makes the router and passes it in `Options.Static`.
-- S7: the element suites on the fake hub are cli, items, log, mcp and programs. vc and registry have no suite on
+- S7: the element suites on the fake hub are cli, items, log, mcp and programs, and after the last merge also
+  `checks/designinput` (DI1), which S18 found with no change. vc and registry have no suite on
   the fake hub; their suites do not use the hub, so they run the same both ways. S18 finds the packages with
   `go list` (every package whose tests import `fakehub`), so a later element suite joins without a change here.
 - HUB1.1's start-and-join suite (T1 to T7) does not apply with the hub off: there is no hub to start or join.

@@ -20,6 +20,7 @@ type door struct {
 	append func(session, line string) error
 	file   func(session string) string
 	tear   func(session, part string)
+	read   func(session string) (string, error)
 }
 
 // suite is the door suite, run on the fake always and on the real module when SE_REAL=1.
@@ -49,6 +50,26 @@ func suite(t *testing.T, make func(t *testing.T) door) {
 		}
 		if got, want := d.file("s-41"), head+"\none\ntw\nthree\n"; got != want {
 			t.Errorf("the file after a cut write:\n%q\nwant\n%q", got, want)
+		}
+	})
+	t.Run("D6 read gives the file", func(t *testing.T) {
+		d := make(t)
+		if _, err := d.read("s-41"); !errors.Is(err, fs.ErrNotExist) {
+			t.Errorf("Read of a missing file: %v; want fs.ErrNotExist", err)
+		}
+		for _, l := range []string{"one", "two"} {
+			if err := d.append("s-41", l); err != nil {
+				t.Fatal(err)
+			}
+		}
+		d.tear("s-41", "thr")
+		if got, err := d.read("s-41"); err != nil || got != head+"\none\ntwo\nthr" || got != d.file("s-41") {
+			t.Errorf("Read: %q %v; want the file", got, err)
+		}
+		for _, s := range []string{"../x", "a/b", ""} {
+			if _, err := d.read(s); err == nil {
+				t.Errorf("Read(%q): no refusal of a session that is no file name", s)
+			}
 		}
 	})
 	t.Run("D4 appends at the same time lose and mix no line", func(t *testing.T) {
@@ -81,7 +102,7 @@ func suite(t *testing.T, make func(t *testing.T) door) {
 func TestFake(t *testing.T) {
 	suite(t, func(t *testing.T) door {
 		f := NewFake(head)
-		return door{append: f.Append, file: f.File, tear: f.Tear}
+		return door{append: f.Append, file: f.File, tear: f.Tear, read: f.Read}
 	})
 }
 
@@ -96,7 +117,7 @@ func TestReal(t *testing.T) {
 			t.Fatal(err)
 		}
 		path := func(s string) string { return filepath.Join(dir, s+".log") }
-		return door{append: r.Append,
+		return door{append: r.Append, read: r.Read,
 			file: func(s string) string { b, _ := os.ReadFile(path(s)); return string(b) },
 			tear: func(s, part string) {
 				f, err := os.OpenFile(path(s), os.O_WRONLY|os.O_APPEND, 0)

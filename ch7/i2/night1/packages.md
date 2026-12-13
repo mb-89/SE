@@ -28,7 +28,38 @@ merged, and pushes its own branch. The integrator checks each result and merges 
 | IT1.1 | feature, agent review | session_01HPuFoFqrv2pJ3LVGwgUt9p | green; 2,000 items cold 0.24 s, restart 0.04 s with no reads; reads through vc/read over the hub; a shared state-folder door; first commit broke an old test, fixed before the report; about 12 minutes | 1 (in the worker) | yes; open: what counts as an item, a cheap head id in vc/read |
 | PR1 | enabler, agent review | session_01HPuFoHHXXamRrTcMp5sgJW | green, real suite green; one process builder, Windows command line as a pure function; a scan test with six named door exceptions; Windows not run; about 8 minutes | 0 | yes; the person checks the exception list |
 | RG1.3 | port, person review, trivial | session_01HPuFoHWtx56vwAazUhxxNw | green; 12 MCP tools with schemas from the manifests; unknown methods tolerated; old commands no longer served over MCP; three old tests retired with reasons; the same test fix as the integrator's (comment conflict only); about 6 minutes | 0 | yes, "trivial" was right; open: losing the old commands over MCP is a product choice |
-| LOG1.2 and LOG1.3 | feature, agent review (two cards, one session) | session_01HPuFoJPFMEeXthopqJqJp5 | running | | |
+| LOG1.2 and LOG1.3 | feature, agent review (two cards, one session) | session_01HPuFoJPFMEeXthopqJqJp5 | green, real suites green with -race; found and fixed an escape fault in LOG1.1; changed HUB1.2's stamp rule for log answers; reused IT1.1's state door; a small filter until IT3.1; about 13 minutes | 0 | yes as mechanics; changes to another package's code (hub stamp rule) need the person's look |
 | IT1.3 and IT1.4 | feature, agent review (two cards, one session) | session_01HPuFoHE6f6timQAfWdkJQ3 | green; 9 contract tests; the writer's proof is the hub's stamp; backlinks in 2 to 4 µs at 50,000 items; two owner tables exist (iteration 1's and the contract's); about 10 minutes | 0 | IT1.4 yes; IT1.3 three choices need the person (merge or replace, template check, owner tables) |
-| DI1.1 and DI1.2 | tool, agent review (two cards, one session) | session_01HPuFoHEZCKorF6bdWvGYK7 | running | | |
+| DI1.1 and DI1.2 | tool, agent review (two cards, one session) | session_01HPuFoHEZCKorF6bdWvGYK7 | green; the 31 preliminary design inputs pass; every package file of tonight fails the design input shape (the reduced form of the brief); about 8 minutes | 0 | yes; the shape question goes to the person |
 | HUB1.3 | enabler, agent review | session_01HPuFoK8bp9Fm9SJfF4XZzQ | running | | |
+| SH1.1 and PC1 | tool and feature, agent review (two cards, one session) | session_01HPuFoFULrhwqEpyw5HmTVD | running | | |
+
+## Up to 15 more
+
+Decision of the integrator, after 23 of the 28 packages: we overestimated the need for a person. Every package
+was green at its first report, most in 4 to 12 minutes, and none needed a second round. The packages marked for
+the person (RG1.1 to RG1.3) built well; what they needed from the person was decisions, which the workers wrote
+down. So the night takes 15 more, provisionally, in plan order, among the packages whose inputs are merged:
+
+| Package | Plan says | Why it is in |
+|---|---|---|
+| CL1 | enabler, agent review | next in plan order |
+| VC1.3 | tool, agent review | next in plan order |
+| IT1.2 | feature, agent review | next in plan order |
+| IT1.5 | feature, agent review | next in plan order |
+| SH1.2 | tool, agent review | follows SH1.1 |
+| RG1.4 to RG1.7 | feature, person review | four person-review cards of one element: tests the person mark |
+| ST1.1 | port, person review, trivial | tests the trivial mark |
+| CK1.1 | port, person review | tests the person mark |
+| EX1.1 | port, person review | tests the person mark |
+| VC2.1 | port, person review, trivial | tests the trivial mark |
+| AB1.2 | port, person review, trivial | tests the trivial mark |
+| SP2 | spike, agent review | a spike with no machine bound |
+
+Left out: the page packages (SP5, SP9, PG1.1; the UI direction changes them), SB1 and the issue packages (they
+create GitHub repositories), IT3.1 (the filter language changes), IN1.1 (needs Windows), and the spikes bound to
+the person's harness or machine (SP6, SP7, SP8).
+
+| Package | Plan says | Session | Result | Rounds of fixes | Right without a person? |
+|---|---|---|---|---|---|
+| RG1.4 to RG1.7 | feature, person review (four cards, one session) | session_01HPuFoFYqDyWCbtdAgDJtNo | running | | |

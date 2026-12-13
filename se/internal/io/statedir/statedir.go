@@ -154,6 +154,20 @@ func (r *Real) Write(n string, data []byte) error {
 	return werr
 }
 
+// Delete removes the file name, or gives sio.ErrNotFound.
+func (r *Real) Delete(n string) error {
+	if err := name(n); err != nil {
+		return err
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	err := os.Remove(filepath.Join(r.dir, n))
+	if errors.Is(err, fs.ErrNotExist) {
+		return sio.ErrNotFound
+	}
+	return err
+}
+
 // Fake is the door in memory.
 type Fake struct {
 	mu    sync.Mutex
@@ -189,6 +203,20 @@ func (f *Fake) Write(n string, data []byte) error {
 		return f.fail
 	}
 	f.files[n] = append([]byte(nil), data...)
+	return nil
+}
+
+// Delete: see Real.Delete.
+func (f *Fake) Delete(n string) error {
+	if err := name(n); err != nil {
+		return err
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if _, ok := f.files[n]; !ok {
+		return sio.ErrNotFound
+	}
+	delete(f.files, n)
 	return nil
 }
 
