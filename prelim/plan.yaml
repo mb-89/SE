@@ -2,7 +2,12 @@
 # One card per package. Fields:
 #   element: the 5.5 element it belongs to; kind: spike, enabler, feature, port (moves existing code), tool
 #   serves: requirements (facets where one facet is meant) and 5.4 decisions (DEC-xx)
+#   do: one process sentence, about 10 words (the 6.4 cut adds it to every card)
 #   in: packages whose output it uses; out: what it delivers; where: what it owns
+#   ext: inputs from outside the plan ("who: what"); refs: a source outside the plan and what to look for in it, only where
+#     the inputs do not lead there
+#   Card size (DEC-U30): a waiting card is about 40 words; out and test are short phrases (a few words each), not
+#     paragraphs. The design input, written in the loop, carries the detail.
 #   test: what must pass for the output to be accepted; no days: work packages are not estimated (DEC-U26), the schedule orders them by count
 #   review: who blesses the design input and accepts the output (person, or the SE agent for enablers and spikes)
 #   confidence: how sure the card is (high: design input written; medium: card only; low: needs the walk first)
