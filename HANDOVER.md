@@ -88,6 +88,8 @@ Where it stands:
   point (F57.e); a send back sends back what was built on it (F57.i). New enablers SH1 (shell-safe commands, research
   in `ch6/i2/shell-research.md`) and WE1 (worker environment). The plan holds no days; `plan.py` counts rounds. `plan.py` and `reuse.py` are ad hoc Python for now; PL1 (Go)
   replaces them.
+- 6.4 prepares each work package's card (inputs with links, references and what to look for, inherited open
+  points); it writes no design input. Workers write design inputs in the loop (DEC-U30).
 - Next: 6.4 work packages.
 
 Inputs from chapter 5: `ch5/i2/` (5.1 `5.1-pugh.md`; 5.4 `records.md`; 5.5 `elements/blackboxes.md`,

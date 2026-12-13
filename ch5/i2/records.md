@@ -859,7 +859,8 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
   its design input and its design output from start to done. Nothing is estimated, and no time limit is fixed. Measured
   times stay in the local log, never in the repository or an issue. The retro lists the slowest work packages, and
   the next cut splits such work. The plan schedules by the order and count of work packages; `days` goes. Each page
-  of the cockpit is its own work package, with a detailed design input.
+  of the cockpit is its own work package; its design input, written in the loop, defines the page and its HTML in
+  detail.
 - **Why:** Estimates were too long; a measured time is true. Time is private. A good size: one process sentence,
   one output, one or two owned files, one or two tests and one or two inputs. Small work packages are fine.
 - **Applies to:** F57.h, F58.b, Story 11, Story 12, 6.4, `prelim/plan.yaml`.
@@ -915,3 +916,15 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
 - **Applies to:** WE1, PL1, IS1, LN1, F57.e, F57.i, the design input shape, the 6.4 cut.
 - **Also:** `prelim/plan.py` and `reuse.py` are ad hoc Python for this iteration only. The plan tool PL1, in Go,
   replaces them; no Python ships.
+
+### DEC-U30 The cut prepares work packages; the design input is written in the loop
+
+- **Change:** 6.4 cuts the work and prepares each work package's card: one process sentence, the inputs with their
+  links, the references and what to look for in them, the open points it inherits, the outputs, the files it owns,
+  its tests and its reviewer. 6.4 writes no design input. A worker writes each design input inside the loop (F56),
+  from its card, without searching around. The preliminary design inputs in `prelim/design-input/` are rough
+  starting material for their workers, not finished inputs.
+- **Why:** Design inputs written up front for every package would delay the start of the build. With the design input
+  inside the loop, the first packages build while later ones are designed, and each design input uses what the
+  earlier packages taught. This worked in earlier work.
+- **Applies to:** 6.4 (step model e1009), F56, F57.a, the page work packages.

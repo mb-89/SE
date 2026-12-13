@@ -826,11 +826,11 @@ The heat map shows every entry of the table by its probability and impact.
 |---|---|
 | Suppliers | - 5.5: the elements<br>- 6.3: the contracts<br>- `prelim/`: the preliminary packages, their design inputs and the reuse index |
 | Inputs | - The elements and their contracts<br>- What each requirement needs (the trace) |
-| Process | 1. Cut (agent): the work into packages, each one element's part: the files it owns, what it serves, the contracts it offers and uses, an estimate, its reviewer.<br>2. Enablers: the modules most other packages use, the tools the iteration needs, and a spike for each assumption a design rests on, each as a package.<br>3. Draft locally; publish the packages when the cut is done. |
-| Outputs | - The packages, each with its card<br>- The enabler packages and spikes |
+| Process | 1. Cut (agent): the work into packages, each doing one thing (DEC-U26): one process sentence, one output, the files it owns, what it serves, the contracts it offers and uses, its tests, its reviewer. No estimate.<br>2. Prepare: each card gives its worker what it needs to start at once: the inputs with their links, the references and what to look for in them, and the open points it inherits. The design input is not written here: a worker writes it in the loop (F56), so the build starts early.<br>3. Enablers: the modules most other packages use, the tools the iteration needs, and a spike for each assumption a design rests on, each as a package.<br>4. Draft locally; publish the packages when the cut is done. |
+| Outputs | - The packages, each with its prepared card and no design input<br>- The enabler packages and spikes |
 | Customers | - 6.5 Package verification<br>- 6.7 Work plan |
 | Enablers | - Work breakdown structure (NASA SE Handbook)<br>- `prelim/plan.yaml` |
-| Why the step pays | A package that one worker can build alone, on one side of its contracts, needs no waiting and no meeting. |
+| Why the step pays | A package that one worker can build alone, on one side of its contracts, needs no waiting and no meeting. A prepared card lets the loop start at once: the design inputs are written while earlier packages build. |
 | Skip | Never. |
 
 | 6.5 Package verification | Step model: suppliers, inputs, process, outputs, customers, enablers |
