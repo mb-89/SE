@@ -32,9 +32,9 @@ A plain `claude` starts SE in an SE project: the project's `.claude/settings.jso
 project, `claude --agent se` starts it.
 
 ### Meet a term or an abbreviation you do not know
-```sh
+```session
 /se:help what is DSM?
-# expect: the glossary entry's line, then its link
+# expect: the glossary entry's line, then its link; runs nothing
 ```
 In the shell, `se help` searches the same entries and starts no agent:
 ```sh

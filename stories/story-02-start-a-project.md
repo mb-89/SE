@@ -46,9 +46,9 @@ se push
 ```
 
 ### Ask how SE works, at any point
-```sh
-/se:help which step are we in?
-# expect: says the step in work, the guidance it follows and its book section
+```session
+/se:help how does a step work?
+# expect: explains a step, the guidance it follows and its book section; runs nothing
 ```
 
 ### Stop whenever you like

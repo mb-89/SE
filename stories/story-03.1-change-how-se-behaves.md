@@ -20,14 +20,14 @@ As a user, I want to change how SE behaves while I work, for this chat or for th
 ## Usage
 
 ### Type a settings command in the chat for this chat
-```text
-/se set finding.no-example warn
+```session
+/se:set finding.no-example warn
 # expect: says "for this chat: finding.no-example is warn (was error)"
 ```
 
 ### Type the same command for the project
-```text
-/se set finding.no-example warn --project --why "the old requirements have no examples yet"
+```session
+/se:set finding.no-example warn --project --why "the old requirements have no examples yet"
 # expect: `se.toml` holds the value with who, when and why
 # expect: the next start report lists it
 ```
@@ -39,8 +39,8 @@ se settings
 ```
 
 ### Change any setting, also to override a guard, or every guard at once
-```text
-/se set guards off --why "spike, thrown away tomorrow"
+```session
+/se:set guards off --why "spike, thrown away tomorrow"
 # expect: says "every guard is off for this chat"; the log has it
 ```
 ```sh
@@ -49,8 +49,8 @@ se set guards off
 ```
 
 ### Add a component for the project, or switch one off that it does not use
-```text
-/se component add cad --project
-/se component off release-notes --project
+```session
+/se:component add cad --project
+/se:component off release-notes --project
 # expect: the next session loads cad and not release-notes
 ```
