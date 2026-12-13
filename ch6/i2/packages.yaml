@@ -23,11 +23,13 @@
 # covers both its tabs; SE merges it when its own test run passes. cut64.py refuses a mark that breaks the rule below.
 person_facing: [IF4, IF5, F15, F56, F61, F64, Q9, Q20]
 
+# The waves of the schedule: enablers first, then each wave in order. They are not milestones: the plan's
+# milestones are its green points (6.7, plan.md), and plan67.py lists the stories that pass in each wave.
 milestones:
-  M1: "Walking skeleton: an agent hook reaches the hub, a guard answers, the log records it (Stories 1, 3)"
-  M2: "SE without the board: the SE agent works a step on the Go binary through MCP and hooks (Stories 2, 3, 3.1)"
-  M3: "Inner loop: a package goes from the plan to dev through two blesses, started by the dispatcher (Stories 10, 11, 12)"
-  M4: "Learn and ship: notes become a field report, a retro reads the logs, a release goes out (Stories 5, 7, 9)"
+  M1: "Walking skeleton: an agent hook reaches the hub, a guard answers, the log records it"
+  M2: "SE without the board: the SE agent works a step on the Go binary through MCP and hooks"
+  M3: "Inner loop: a package goes from the plan to dev through two blesses, started by the dispatcher"
+  M4: "Learn and ship: notes become a field report, a retro reads the logs, a release goes out"
 
 # Met by every package rather than one: each design input names how it keeps them.
 cross_cutting: [C5, C6, C10, C12, Q5, Q8, Q11, Q17]

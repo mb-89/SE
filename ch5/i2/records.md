@@ -994,3 +994,15 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
 - **Why:** The person judges what a person touches: commands, pages, reserved acts, requirements. Those are already
   blessed in chapters 3 and 6.1. Everything between code is checkable, so a review there adds nothing.
 - **Applies to:** `ch6/i2/contracts/`, `ch6/i2/contracts63.py`, 6.5 step 2, 6.6.
+
+### DEC-U35 The work plan: six streams, green points as milestones
+
+- **Change:** The plan has six streams, each a set of elements: Base, Process and checks, Agent and learning, Flow,
+  Pages, Installation and side tools (`ch6/i2/streams.yaml`). A package that waits on another stream is a sync
+  point. The milestones are the green points: each integration test and each story acceptance test at the last
+  package it needs. M1 to M4 stay as waves that order the schedule; they are not milestones. The projection is in
+  rounds until measured times exist.
+- **Why:** The board's 6.7 makes the green points the only milestones, and progress counts what works. A whole
+  story often passes later than its wave's label: Story 3 needs the package push of the inner loop (WQ4.2). The
+  streams follow the dependencies of the cut, so most hand-offs stay inside a stream.
+- **Applies to:** `ch6/i2/streams.yaml`, `ch6/i2/plan67.py`, `ch6/i2/plan.md`, `ch6/i2/packages.yaml` (waves).

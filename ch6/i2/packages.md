@@ -8,10 +8,10 @@ Checks: 0 errors, 0 warnings. Units of the 5.6 trace served: 253 of 253 (1 backl
 
 ## Milestones
 
-- **M1** Walking skeleton: an agent hook reaches the hub, a guard answers, the log records it (Stories 1, 3): 54 work packages, done in round 22.
-- **M2** SE without the board: the SE agent works a step on the Go binary through MCP and hooks (Stories 2, 3, 3.1): 87 work packages, done in round 47.
-- **M3** Inner loop: a package goes from the plan to dev through two blesses, started by the dispatcher (Stories 10, 11, 12): 48 work packages, done in round 63.
-- **M4** Learn and ship: notes become a field report, a retro reads the logs, a release goes out (Stories 5, 7, 9): 41 work packages, done in round 77.
+- **M1** Walking skeleton: an agent hook reaches the hub, a guard answers, the log records it: 54 work packages, done in round 22.
+- **M2** SE without the board: the SE agent works a step on the Go binary through MCP and hooks: 87 work packages, done in round 47.
+- **M3** Inner loop: a package goes from the plan to dev through two blesses, started by the dispatcher: 48 work packages, done in round 63.
+- **M4** Learn and ship: notes become a field report, a retro reads the logs, a release goes out: 41 work packages, done in round 77.
 
 ## Carried to 6.4
 

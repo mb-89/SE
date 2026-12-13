@@ -1,0 +1,47 @@
+# 6.7 step 1 (agent): the streams. Each element belongs to one stream; a stream is a line of work packages that
+# runs in parallel with the others inside chapter 8 (F58.a). The hand-offs between streams are the contracts of
+# 6.3; a sync point is a package that waits on a package of another stream (F58.c). Grouped by the dependencies of
+# the cut: elements that hand each other many packages share a stream. plan67.py reads this file.
+
+streams:
+  S1:
+    title: Base
+    elements: [Hub, Log, Clock, Programs, Version control, Items, Settings]
+  S2:
+    title: Process and checks
+    elements: [Process steps, Checks, Help, Command line]
+  S3:
+    title: Agent and learning
+    elements: [Agent binding, Learn, Benchmark]
+  S4:
+    title: Flow
+    elements: [Work queue]
+  S5:
+    title: Pages
+    elements: [Pages]
+  S6:
+    title: Installation and side tools
+    elements: [Installation, Undo, Call listener]
+
+# Page actions in the stories reach their page package by the page's words (IF4.c, packages.yaml `pages`).
+page_words:
+  "open the queue": WQ6
+  "in the queue": WQ6
+  "plan": PG6
+  "progress map": PG7
+  "process view": PG8
+  "gate": PG8
+  "trace": PG9
+  "settings": PG10
+  "WP-": PG11
+  "retro report": PG12
+  "benchmark": PG13
+  "release": PG14
+
+# Story lines that reach no standard name (the install line, side tools, a foreign project): the packages they need.
+story_extra:
+  story-01-first-run: [IN1.1, IN1.2, IN1.3, AB1.1, AB1.3]
+  story-04-work-on-a-foreign-project: [PS4.1, PS4.2]
+  story-06-remove-se: [IN1.7]
+  story-08-read-the-work-without-se: [IN1.7, DOC1.1]
+  story-15-share-for-review-and-discuss-in-a-call: [PG3.3, TL1.2, TL2.3, UN1]
