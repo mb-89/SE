@@ -36,7 +36,8 @@ package contracts
 	tool:  #Text
 	args: [...string]
 	paths: [...string]
-	act?: #Text
+	act?:   #Text
+	proof?: "page button" | "shell prompt" | "typed command"
 }
 
 #Verdict: {
@@ -70,15 +71,18 @@ package contracts
 	needs_person: bool
 	link?:        #Text
 	choices?: [...#Text]
+	lines?: [...#Text] // a list: one line per entry
 }
 
 #Finding: {
 	#Stamp
 	type:        "finding"
+	id:          #Text
 	rule:        #Text
 	severity:    "info" | "warning" | "error" | "critical"
 	path?:       #Text
 	line?:       int & >0
+	step?:       #Text
 	cause:       #Text
 	expectation: #Text
 	remedy:      #Text
@@ -110,6 +114,7 @@ package contracts
 	source: "default" | "project" | "session"
 	by:     #Text
 	why?:   #Text
+	was?:   _ // the value before this change
 }
 
 #Step: {
@@ -117,12 +122,16 @@ package contracts
 	type:  "step"
 	id:    #Text
 	kind:  "step" | "gate"
-	state: #Text
+	state: "not started" | "in work" | "green" | "out of date" | "unknown" | "not ready" | "open" | "passed" | "failed"
+	if kind == "step" {state: "not started" | "in work" | "green" | "out of date" | "unknown"}
+	if kind == "gate" {state: "not ready" | "open" | "passed" | "failed"}
 	guidance: [...string]
 	tools: [...string]
 	parameters: {...}
 	templates: {[string]: #Text}
 	open_points?: int & >=0
+	changes?: [...#Text] // the change requests placed in this step
+	sent_back?: #Text // a gate the person sent back: the person's note, now on its step
 }
 
 #Trace: {
@@ -153,6 +162,11 @@ package contracts
 	issue:        #Text
 	branch?:      #Text
 	output_hash?: #Text
+	since?:       #Text // when it entered its state: its age
+	stream?:      #Text
+	reviewer?:    #Text
+	sync_points?: [...#Text]
+	green_points?: [...#Text]
 }
 
 #Log: {
@@ -172,8 +186,9 @@ package contracts
 	session:      #Text
 	step?:        #Text
 	path?:        #Text
-	text:         string
+	text?:        string
 	disposition?: "applied" | "dropped" | "backlogged" | "open point"
+	op?:          "keep" | "return" | "delete" // an ask to a note store
 }
 
 #types: {
@@ -395,6 +410,10 @@ package contracts
 		given: "items/changed": #Fixture & {fixture: "item/project-at-step-6.3.yaml"}
 		then: "6.3": {kind: "step", guidance: ["contracts first"], tools: ["contracts63"], state: "in work"}
 	}
+	examples: "CR-4 at chapter 3": {
+		given: "items/changed": #Fixture & {fixture: "item/project-with-cr-4-at-chapter-3.yaml"}
+		then: "3.1": {kind: "step", state: "out of date", changes: ["CR-4"]}
+	}
 }
 
 #values: "steps/gates": {
@@ -422,52 +441,57 @@ package contracts
 }
 
 #Q5Finding: {rule: _, severity: _, cause: _, expectation: _, remedy: _, link: _, ...}
+#Findings: {[K=string]: #Finding & {id: K}}
 
 #values: "findings/checks": {
 	type:      "finding"
-	many:      "list"
+	many:      "set"
+	key:       "id"
 	holds:     "the open findings of the monitors, the prose check and the tests"
-	invariant: [...#Finding]
+	invariant: #Findings
 	default:   #Unknown // shown as "?", never as no findings
 	examples: "a link that names no item": {
 		given: "items/changed": #Fixture & {fixture: "item/plan-links-f99.yaml"}
-		then: [{rule: "links.missing", severity: "error", path: "docs/plan.md", line: 14, cause: "link [[F99]] names no item", expectation: "every link names an existing item", remedy: "fix the link or add F99", link: "se help links.missing"}]
+		then: "links.missing@docs/plan.md:14": {rule: "links.missing", severity: "error", path: "docs/plan.md", line: 14, cause: "link [[F99]] names no item", expectation: "every link names an existing item", remedy: "fix the link or add F99", link: "se help links.missing"}
 	}
 }
 
 #values: "findings/items": {
 	type:      "finding"
-	many:      "list"
+	many:      "set"
+	key:       "id"
 	holds:     "the items that cannot be read (bad YAML, unknown template)"
-	invariant: [...#Finding]
+	invariant: #Findings
 	default:   #Unknown
 	examples: "bad YAML in F12": {
 		outside: "project-files": {"docs/requirements/F12.md": "bad YAML"}
-		then: [#Q5Finding & {severity: "error", rule: "items.unreadable", path: "docs/requirements/F12.md"}]
+		then: "items.unreadable@docs/requirements/F12.md": #Q5Finding & {severity: "error", rule: "items.unreadable", path: "docs/requirements/F12.md"}
 	}
 }
 
 #values: "findings/process": {
 	type:      "finding"
-	many:      "list"
+	many:      "set"
+	key:       "id"
 	holds:     "findings of the process: a step output missing, a template version out of date"
-	invariant: [...#Finding]
+	invariant: #Findings
 	default:   #Unknown
 	examples: "an output of step 6.3 is missing": {
 		given: "items/changed": #Fixture & {fixture: "item/step-6.3-without-output.yaml"}
-		then: [#Q5Finding & {severity: "warning", rule: "step.output-missing"}]
+		then: "step.output-missing@6.3": #Q5Finding & {severity: "warning", rule: "step.output-missing", step: "6.3"}
 	}
 }
 
 #values: "findings/install": {
 	type:      "finding"
-	many:      "list"
+	many:      "set"
+	key:       "id"
 	holds:     "findings of the installation: the project needs another SE version, an installed file differs"
-	invariant: [...#Finding]
+	invariant: #Findings
 	default:   #Unknown
 	examples: "the project needs SE 0.10": {
 		outside: installation: {version: "0.9", project_needs: "0.10"}
-		then: [#Q5Finding & {cause: =~"needs SE 0\\.10", remedy: =~"se/RUNME setup upgrade"}]
+		then: "install.version@se.yaml": #Q5Finding & {rule: "install.version", severity: "error", cause: "this project needs SE 0.10; you have 0.9", remedy: "run se/RUNME setup upgrade"}
 	}
 }
 
@@ -531,7 +555,7 @@ package contracts
 	default:   #Empty // no package
 	examples: "WP-12 output waiting": {
 		given: "steps/resolved": #Fixture & {fixture: "step/plan-with-wp-12.yaml"}
-		then: "WP-12": {state: "output waiting"}
+		then: "WP-12": {state: "output waiting", since: _}
 	}
 	examples: "the queue": {
 		from: {story: "story-10-bless-a-work-item", line: "cockpit: open the queue"}
@@ -551,12 +575,12 @@ package contracts
 	examples: "the progress map": {
 		from: {story: "story-11-build-your-product-on-two-fronts", line: "cockpit: open the progress map"}
 		given: "steps/resolved": #Fixture & {fixture: "step/blessed-plan-two-fronts.yaml"}
-		then: [string]: {issue: _}
+		then: [string]: {stream: _, reviewer: _, green_points: _}
 	}
 	examples: "the progress map of the streams": {
 		from: {story: "story-12-run-the-build-in-streams", line: "cockpit: open the progress map"}
 		given: "steps/resolved": #Fixture & {fixture: "step/blessed-plan-two-streams.yaml"}
-		then: [string]: {issue: _}
+		then: [string]: {stream: _, reviewer: _, green_points: _}
 	}
 }
 
@@ -591,7 +615,7 @@ package contracts
 	many:  "set"
 	key:   "id"
 	holds: "the open notes the collectors can reach, with their count; never the text outside the private store"
-	invariant: #Notes & {[string]: {text: "", disposition?: "open point"}}
+	invariant: #Notes & {[string]: {text?: _|_, op?: _|_, disposition?: "open point"}} // never the text
 	default:   #Unknown // shown as "N?"
 	examples: "two open notes": {
 		when: [
@@ -599,8 +623,8 @@ package contracts
 			{name: "notes/add", ask: {args: text: "writing the examples took longer than the requirement", actor: "person", proof: "typed command", session: "s-41"}},
 		]
 		calls: [
-			{name: "notes/artifact", ask: {session: "s-41"}, reply: answer: {id: "n-1", session: "s-41", text: "check whether the cold start test needs a climate chamber"}},
-			{name: "notes/artifact", ask: {session: "s-41"}, reply: answer: {id: "n-2", session: "s-41", text: "writing the examples took longer than the requirement"}},
+			{name: "notes/artifact", ask: {op: "keep", session: "s-41"}, reply: answer: {id: "n-1", session: "s-41", text: "check whether the cold start test needs a climate chamber"}},
+			{name: "notes/artifact", ask: {op: "keep", session: "s-41"}, reply: answer: {id: "n-2", session: "s-41", text: "writing the examples took longer than the requirement"}},
 		]
 		then: {"n-1": {session: "s-41"}, "n-2": {session: "s-41"}}
 	}
@@ -661,7 +685,12 @@ package contracts
 	errors: "an unknown actor or a missing proof": {
 		ask: {actor: "robot", via: "hook", tool: "git", args: ["push"], paths: []}
 		outside_assume: true
-		reply: refused: {cause: #Text, expectation: #Text, remedy: #Text}
+		reply: refused: {cause: "the actor robot is unknown", expectation: "the actor is a person, an agent or a worker", remedy: "send the action with a known actor"}
+	}
+	errors: "a missing proof": {
+		ask: {actor: "person", via: "page", tool: "se", args: ["work", "bless"], paths: [], act: "bless"}
+		outside_assume: false
+		reply: refused: {cause: "a reserved act without the proof of a person", expectation: "a reserved act carries a page button, a shell prompt or a typed command", remedy: "press the button on the page, or answer the shell prompt"}
 	}
 }
 
@@ -738,7 +767,7 @@ package contracts
 		given: "registry/manifests": #Fixture & {fixture: "item/registry-finding-no-example.yaml"}
 		calls: [{name: "log/append", ask: {kind: "operation"}, reply: answer: {text: "", needs_person: false}}]
 		ask: {args: {key: "finding.no-example", value: "warn", scope: "session"}, actor: "person", proof: "typed command", session: "s-41"}
-		answer: "finding.no-example": {value: "warn", source: "session", by: "person"}
+		answer: "finding.no-example": {value: "warn", was: "error", source: "session", by: "person"}
 		writes: "settings/effective": "finding.no-example": {value: "warn", source: "session"}
 	}
 	examples: "twelve chat settings in a batch": {
@@ -796,20 +825,20 @@ package contracts
 		given: "registry/manifests": #Fixture & {fixture: "item/registry-finding-no-example.yaml"}
 		ask: {args: {key: "finding.no-example", value: "warn", scope: "project"}, actor: "agent", session: "s-41"}
 		outside_assume: false
-		reply: refused: remedy: =~"shell or on the cockpit's settings view"
+		reply: refused: {cause: "a project setting is set in the shell or on the cockpit's settings view", expectation: "the person sets a project setting", remedy: "type se cfg set ... --project in the shell, or use the cockpit's settings view"}
 	}
 	errors: "two matches without --batch": {
 		from: {story: "story-03.1-change-how-se-behaves", line: "/se:cfg set finding.* warn"}
 		given: "registry/manifests": #Fixture & {fixture: "item/registry-12-finding-parameters.yaml"}
 		ask: {args: {key: "finding.*", value: "warn", scope: "session"}, actor: "person", proof: "typed command", session: "s-41"}
 		outside_assume: false
-		reply: refused: {cause: =~"12", remedy: =~"--batch"}
+		reply: refused: {cause: "the key matches 12 settings and a batch write needs --batch", expectation: "a key that matches more than one setting comes with --batch", remedy: "give --batch, or a key that matches one setting"}
 	}
 	errors: "a chat setting from the shell": {
 		from: {story: "story-03.1-change-how-se-behaves", line: "se cfg set finding.no-example warn"}
 		ask: {args: {key: "finding.no-example", value: "warn", scope: "session"}, actor: "person", proof: "typed command"}
 		outside_assume: true
-		reply: refused: {cause: =~"no chat", remedy: =~"--project"}
+		reply: refused: {cause: "the shell has no chat; give --project", expectation: "a chat setting comes from a chat", remedy: "give --project, or type the command in the chat"}
 	}
 }
 
@@ -846,6 +875,7 @@ package contracts
 		from: {story: "story-03-continue-a-project", line: "se help gate"}
 		given: "registry/manifests": #Fixture & {fixture: "item/registry-help-entries.yaml"}
 		ask: {args: question: "gate", actor: "person", proof: "typed command"}
+		answer: lines: [_, ...]
 	}
 	examples: "what do we do next": {
 		from: {story: "story-03-continue-a-project", line: "/se:help what do we do next?"}
@@ -873,7 +903,7 @@ package contracts
 		calls: [{name: "vc/write", ask: {args: op: "init"}, reply: refused: {cause: "a Git repository exists here", expectation: "se new starts in a folder without Git", remedy: "run se new in an empty folder"}}]
 		ask: {args: name: "brake-test-rig", actor: "agent", session: "s-41"}
 		outside_assume: false
-		reply: refused: {cause: #Text, expectation: #Text, remedy: #Text}
+		reply: refused: {cause: "a Git repository exists here", expectation: "se new starts in a folder without Git", remedy: "run se new in an empty folder"}
 	}
 }
 
@@ -886,14 +916,14 @@ package contracts
 	guarantee: #Answer
 	examples: "a note on the climate chamber": {
 		from: {story: "story-03.2-feed-forward-a-late-idea", line: "/se:note check whether the cold start test needs a climate chamber"}
-		calls: [{name: "notes/artifact", ask: {text: "check whether the cold start test needs a climate chamber", session: "s-41"}, reply: answer: {id: "n-1", session: "s-41", text: "check whether the cold start test needs a climate chamber"}}]
+		calls: [{name: "notes/artifact", ask: {op: "keep", text: "check whether the cold start test needs a climate chamber", session: "s-41"}, reply: answer: {id: "n-1", session: "s-41", text: "check whether the cold start test needs a climate chamber"}}]
 		ask: {args: text: "check whether the cold start test needs a climate chamber", actor: "person", proof: "typed command", session: "s-41"}
 		answer: text: =~"noted"
 		writes: "notes/open": "n-1": {session: "s-41"}
 	}
 	examples: "a note on the examples": {
 		from: {story: "story-07-se-learns-from-its-own-work", line: "/se:note writing the examples took longer than the requirement"}
-		calls: [{name: "notes/artifact", ask: {text: "writing the examples took longer than the requirement", session: "s-41"}, reply: answer: {id: "n-2", session: "s-41", text: "writing the examples took longer than the requirement"}}]
+		calls: [{name: "notes/artifact", ask: {op: "keep", text: "writing the examples took longer than the requirement", session: "s-41"}, reply: answer: {id: "n-2", session: "s-41", text: "writing the examples took longer than the requirement"}}]
 		ask: {args: text: "writing the examples took longer than the requirement", actor: "person", proof: "typed command", session: "s-41"}
 		answer: text: =~"noted"
 		writes: "notes/open": "n-2": {session: "s-41"}
@@ -907,7 +937,7 @@ package contracts
 	assume:    args: close({})
 	guarantee: #Note
 	examples: "a click on N": {
-		calls: [{name: "notes/artifact", ask: {id: "n-1"}, reply: answer: {id: "n-1", session: "s-41", text: "check whether the cold start test needs a climate chamber"}}]
+		calls: [{name: "notes/artifact", ask: {op: "return", id: "n-1"}, reply: answer: {id: "n-1", session: "s-41", text: "check whether the cold start test needs a climate chamber"}}]
 		ask: {args: {}, actor: "person", proof: "page button"}
 		answer: {id: "n-1", text: #Text}
 	}
@@ -921,7 +951,7 @@ package contracts
 	guarantee: #Answer
 	examples: "a worker finishes WP-12": {
 		calls: [
-			{name: "notes/artifact", ask: {id: "n-3"}, reply: answer: {id: "n-3", session: "w-12", text: "the rig needs a second sensor"}},
+			{name: "notes/artifact", ask: {op: "return", id: "n-3"}, reply: answer: {id: "n-3", session: "w-12", text: "the rig needs a second sensor"}},
 			{name: "host/issues", ask: {args: {op: "write", number: 12}}, reply: answer: {path: "issues/12", template: "issue", hash: "a1", fields: {}, body: ""}},
 		]
 		ask: {args: package: "WP-12", actor: "worker", session: "w-12"}
@@ -940,7 +970,7 @@ package contracts
 		given: "settings/effective": #Fixture & {fixture: "settings/all-defaults-from-manifests.yaml"}
 		calls: [
 			{name: "log/read", ask: {args: {}}, reply: answer: [{type: "log", v: 1, session: "s-41", kind: "override", text: "guard.no-example off"}]},
-			{name: "items/put", ask: {args: template: "retro-report"}, reply: answer: {path: "docs/retro/retro-3.md", template: "retro-report", hash: "b2", fields: {}, body: ""}},
+			{name: "items/put", ask: {source: "learn", args: {path: "docs/retro/retro-3.md", template: "retro-report"}}, reply: answer: {path: "docs/retro/retro-3.md", template: "retro-report", hash: "b2", fields: {}, body: ""}},
 		]
 		ask: {args: {}, actor: "person", proof: "typed command", session: "s-41"}
 		answer: link: #Text
@@ -1261,25 +1291,39 @@ package contracts
 #requests: "gate/verdict": {
 	asks:    "request"
 	answers: "verdict"
-	actions: ["on gate 6, press \"Bless\""]
-	does:     "records the person's verdict on a gate"
+	actions: ["on gate 6, press \"Bless\"", "on gate 6, press \"Send back\""]
+	does:     "records the person's verdict on a gate: Bless, or Send back with a note, as for a work item (F56.d); a gate sent back goes back to its step with the note"
 	reserved: true
 	act: {}
-	assume: args: close({gate: #Text, verdict: "passed" | "failed"})
+	assume: args: close({
+		gate:    #Text
+		verdict: "bless" | "send back"
+		note?:   #Text
+		if verdict == "send back" {note!: #Text}
+	})
 	guarantee: #Verdict
 	examples: "bless gate 6": {
 		calls: [{name: "items/query", ask: {args: {}}, reply: answer: {}}]
-		ask: {args: {gate: "gate-6", verdict: "passed"}, actor: "person", proof: "page button"}
+		ask: {args: {gate: "gate-6", verdict: "bless"}, actor: "person", proof: "page button"}
 		acts: true
 		answer: allow: true
 		writes: "steps/gates": "gate-6": state: "passed"
 	}
+	examples: "send gate 6 back": {
+		ask: {args: {gate: "gate-6", verdict: "send back", note: "F12 needs its reason"}, actor: "person", proof: "page button"}
+		acts: true
+		answer: allow: true
+		writes: {
+			"steps/gates": "gate-6": state: "not ready"
+			"steps/resolved": [string]: {kind: "step", state: "in work", sent_back: "F12 needs its reason"}
+		}
+	}
 	errors: "an item has no answer": {
 		from: {story: "story-12-run-the-build-in-streams", line: "cockpit: on gate 6, press \"Bless\""}
 		calls: [{name: "items/query", ask: {args: {}}, reply: answer: "docs/review/gate-6.md": {template: "review", hash: "f1", fields: {F12: ""}, body: ""}}]
-		ask: {args: {gate: "gate-6", verdict: "passed"}, actor: "person", proof: "page button"}
+		ask: {args: {gate: "gate-6", verdict: "bless"}, actor: "person", proof: "page button"}
 		outside_assume: false
-		reply: refused: {cause: #Text, expectation: #Text, remedy: #Text}
+		reply: refused: {cause: "an item has no answer", expectation: "every item of the review has an answer", remedy: "answer F12 in the review of gate 6, then press Bless"}
 	}
 }
 
@@ -1376,7 +1420,15 @@ package contracts
 	asks:      "request"
 	answers:   "item"
 	does:      "writes an item in a path the caller owns, or the answer fields of a returned form, checked against the template (PG2)"
-	assume:    args: close({path?: #Text, template: #Text, fields: {...}, body?: string})
+	assume: {
+		source: "learn" | "pages" | "process" | "benchmark"
+		args: close({path: #Text, template: #Text, fields: {...}, body?: string})
+		// the owners of the paths (packages.yaml `where`, LN1, BM1.2, PG2)
+		if source == "learn" {args: path: =~"^docs/(findings|retro)/"}
+		if source == "benchmark" {args: path: =~"^tools/benchmark/history/"}
+		if source == "process" {args: path: =~"^docs/" & !~"^docs/(findings|retro)/"}
+		if source == "pages" {args: body?: _|_} // only the answer fields of a returned form
+	}
 	guarantee: #Item
 	examples: "a field report without an issue": {
 		ask: {source: "learn", args: {path: "docs/findings/field-report-WP-12.md", template: "finding", fields: {package: "WP-12"}, body: "the rig needs a second sensor"}, actor: "worker", session: "w-12"}
@@ -1384,14 +1436,14 @@ package contracts
 	}
 	errors: "a path the caller does not own": {
 		ask: {source: "learn", args: {path: "docs/requirements/F12.md", template: "requirement", fields: {}}, actor: "worker", session: "w-12"}
-		outside_assume: false
-		reply: refused: {cause: #Text, expectation: #Text, remedy: #Text}
+		outside_assume: true
+		reply: refused: {cause: "learn does not own docs/requirements/F12.md", expectation: "a caller writes only the paths it owns", remedy: "write the field report under docs/findings/"}
 	}
 	errors: "an answer the template does not allow": {
 		ask: {source: "pages", args: {path: "docs/review/gate-6.md", template: "review", fields: {F12: "maybe"}}, actor: "person", proof: "page button"}
 		outside_assume: false
 		reply: answer: path: "docs/review/gate-6.md"
-		writes: "findings/items": [{path: "docs/review/gate-6.md"}]
+		writes: "findings/items": [string]: path: "docs/review/gate-6.md"
 	}
 }
 
@@ -1429,7 +1481,7 @@ package contracts
 		outside: git: {remote_main: "7b3e90"}
 		ask: {args: {op: "push", branch: "main", expect: "3a9f01"}, actor: "agent", session: "w-12"}
 		outside_assume: false
-		reply: refused: detail: {remote: #Text, branch: #Text, now: #Text}
+		reply: refused: {cause: "the remote moved", expectation: "main is at 3a9f01 on origin", remedy: "fetch, merge, retest", detail: {remote: "origin", branch: "main", now: "7b3e90"}}
 	}
 }
 
@@ -1473,18 +1525,18 @@ package contracts
 	asks:      "note"
 	answers:   "note"
 	does:      "keeps, returns and deletes private notes in the project's notes artifact, one document per note, through the agent's artifact tools; refuses where the harness has none (DEC-U9). Learn's first adapter"
-	assume:    #Note
+	assume:    #Note & {op: "keep" | "return" | "delete", if op == "keep" {text!: #Text}}
 	guarantee: #Note
 	examples: "Learn stores a note": {
 		outside: harness: {artifacts: true}
-		ask: {id: "n-1", session: "s-41", text: "check whether the cold start test needs a climate chamber"}
+		ask: {op: "keep", id: "n-1", session: "s-41", text: "check whether the cold start test needs a climate chamber"}
 		answer: id: "n-1"
 	}
 	errors: "the harness has no artifact tools": {
 		outside: harness: {artifacts: false}
-		ask: {id: "n-1", session: "s-41", text: "check whether the cold start test needs a climate chamber"}
+		ask: {op: "keep", id: "n-1", session: "s-41", text: "check whether the cold start test needs a climate chamber"}
 		outside_assume: false
-		reply: refused: {cause: =~"no artifacts here", remedy: =~"notes/local"}
+		reply: refused: {cause: "no artifacts here", expectation: "the harness has artifact tools", remedy: "keep the note with notes/local"}
 	}
 }
 
@@ -1492,11 +1544,11 @@ package contracts
 	asks:      "note"
 	answers:   "note"
 	does:      "keeps and returns private notes in the local log, outside the repository; Learn's fallback adapter"
-	assume:    #Note
+	assume:    #Note & {op: "keep" | "return" | "delete", if op == "keep" {text!: #Text}}
 	guarantee: #Note
 	examples: "a session without artifact tools": {
 		outside: "state-folder": {notes: []}
-		ask: {id: "n-1", session: "s-41", text: "check whether the cold start test needs a climate chamber"}
+		ask: {op: "keep", id: "n-1", session: "s-41", text: "check whether the cold start test needs a climate chamber"}
 		answer: id: "n-1"
 	}
 }
@@ -1520,6 +1572,36 @@ not_commands: {
 	check: "the start report and se check stay only if spike SP6 fails (DEC-U4); no request until then"
 	tool:  "side tools run standalone, without a session and outside the hub (F62.b); se tool builds and runs them and sends no request"
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// Choices between code that the contracts make (DEC-U34: no person reviews them), and the points still open.
+// contracts63.py writes both into contracts.md.
+
+choices: [
+	"Errors and warnings: the agent writes each refusal in the Q5 form; where a story gives the refusal text, it is the cause.",
+	"settings: `was` gives the value before a change (story 3.1, \"was error\").",
+	"action: `proof` carries the proof of a person; guard/check refuses a reserved act without it.",
+	"note: `op` (keep, return, delete) on an ask to a note store; notes/open never carries `text`.",
+	"finding: `id` and `step`; each findings value is a set keyed by `id`.",
+	"package: `since` (the age in its state), `stream`, `reviewer`, `sync_points`, `green_points`; no estimate (DEC-U26).",
+	"step: `changes` (the change requests placed in it) and `sent_back`; a step is not started, in work, green, out of date or unknown; a gate is not ready, open, passed or failed.",
+	"answer: `lines` holds a list, one line per entry (se help gate).",
+	"Shapes: trace links and suspects per requirement, orphans and clipped as lists; result.duration in seconds; state.values of release (phase, passes, fails) and status (Q N S I W E C, project, iteration, step); item.fields of the manifests and the install record.",
+	"Request args: as in each `assume`, from the story lines, names.yaml and the command line.",
+	"Calls: the order in each example is the contract.",
+	"items/put owners: learn writes docs/findings/ and docs/retro/; benchmark writes tools/benchmark/history/; process writes the rest of docs/; pages writes only the answer fields of a returned form.",
+	"vc/read gives its result as an item: `fields` hold the log, the files or the remotes.",
+	"An error case may end in an answer, not a refusal: main moved (fetch, merge, retest), and a form answer the template does not allow (a finding).",
+	"log/append: the fake hub answers it for every caller; a listed log/append call must happen.",
+	"A chat setting from the shell is outside assume (a session setting needs a session), so the shell does not send it.",
+	"benchmark/run without --no-ask answers with needs_person and the question \"Run the benchmark on 0.4.0?\".",
+	"\"Needs you:\" at the end of each answer is the agent's prose, not a contract.",
+	"Test data: the session/events example names its harness; fixture files are written by the owning packages.",
+]
+
+open: [
+	"gate/verdict: the gate page has Bless and Send back, as a work item (F56.d); a gate sent back goes back to its step with the note. Encoded; the person confirms.",
+]
 
 // ---------------------------------------------------------------------------------------------------------------
 // The concrete view that `cue export` writes to contracts.json. contracts63.py, cut64.py and verify65.py read it.

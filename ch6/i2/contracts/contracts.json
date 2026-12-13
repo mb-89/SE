@@ -3,6 +3,30 @@
         "check": "the start report and se check stay only if spike SP6 fails (DEC-U4); no request until then",
         "tool": "side tools run standalone, without a session and outside the hub (F62.b); se tool builds and runs them and sends no request"
     },
+    "choices": [
+        "Errors and warnings: the agent writes each refusal in the Q5 form; where a story gives the refusal text, it is the cause.",
+        "settings: `was` gives the value before a change (story 3.1, \"was error\").",
+        "action: `proof` carries the proof of a person; guard/check refuses a reserved act without it.",
+        "note: `op` (keep, return, delete) on an ask to a note store; notes/open never carries `text`.",
+        "finding: `id` and `step`; each findings value is a set keyed by `id`.",
+        "package: `since` (the age in its state), `stream`, `reviewer`, `sync_points`, `green_points`; no estimate (DEC-U26).",
+        "step: `changes` (the change requests placed in it) and `sent_back`; a step is not started, in work, green, out of date or unknown; a gate is not ready, open, passed or failed.",
+        "answer: `lines` holds a list, one line per entry (se help gate).",
+        "Shapes: trace links and suspects per requirement, orphans and clipped as lists; result.duration in seconds; state.values of release (phase, passes, fails) and status (Q N S I W E C, project, iteration, step); item.fields of the manifests and the install record.",
+        "Request args: as in each `assume`, from the story lines, names.yaml and the command line.",
+        "Calls: the order in each example is the contract.",
+        "items/put owners: learn writes docs/findings/ and docs/retro/; benchmark writes tools/benchmark/history/; process writes the rest of docs/; pages writes only the answer fields of a returned form.",
+        "vc/read gives its result as an item: `fields` hold the log, the files or the remotes.",
+        "An error case may end in an answer, not a refusal: main moved (fetch, merge, retest), and a form answer the template does not allow (a finding).",
+        "log/append: the fake hub answers it for every caller; a listed log/append call must happen.",
+        "A chat setting from the shell is outside assume (a session setting needs a session), so the shell does not send it.",
+        "benchmark/run without --no-ask answers with needs_person and the question \"Run the benchmark on 0.4.0?\".",
+        "\"Needs you:\" at the end of each answer is the agent's prose, not a contract.",
+        "Test data: the session/events example names its harness; fixture files are written by the owning packages."
+    ],
+    "open": [
+        "gate/verdict: the gate page has Bless and Send back, as a work item (F56.d); a gate sent back goes back to its step with the note. Encoded; the person confirms."
+    ],
     "types": {
         "session": {
             "v": 1
@@ -106,6 +130,29 @@
                         "paths": []
                     },
                     "outside_assume": true,
+                    "refuses": true,
+                    "writes": []
+                },
+                "a missing proof": {
+                    "from": null,
+                    "given": {},
+                    "outside": {},
+                    "before": [],
+                    "calls": [],
+                    "ask": {
+                        "type": "action",
+                        "actor": "person",
+                        "v": 1,
+                        "via": "page",
+                        "tool": "se",
+                        "args": [
+                            "work",
+                            "bless"
+                        ],
+                        "paths": [],
+                        "act": "bless"
+                    },
+                    "outside_assume": false,
                     "refuses": true,
                     "writes": []
                 }
@@ -2344,9 +2391,10 @@
             "answers": "verdict",
             "commands": [],
             "actions": [
-                "on gate 6, press \"Bless\""
+                "on gate 6, press \"Bless\"",
+                "on gate 6, press \"Send back\""
             ],
-            "does": "records the person's verdict on a gate",
+            "does": "records the person's verdict on a gate: Bless, or Send back with a note, as for a work item (F56.d); a gate sent back goes back to its step with the note",
             "reserved": true,
             "examples": {
                 "bless gate 6": {
@@ -2367,7 +2415,7 @@
                         "kind": "gate/verdict",
                         "args": {
                             "gate": "gate-6",
-                            "verdict": "passed"
+                            "verdict": "bless"
                         },
                         "actor": "person",
                         "proof": "page button",
@@ -2376,6 +2424,30 @@
                     "acts": true,
                     "writes": [
                         "steps/gates"
+                    ]
+                },
+                "send gate 6 back": {
+                    "from": null,
+                    "given": {},
+                    "outside": {},
+                    "before": [],
+                    "calls": [],
+                    "ask": {
+                        "type": "request",
+                        "kind": "gate/verdict",
+                        "args": {
+                            "gate": "gate-6",
+                            "verdict": "send back",
+                            "note": "F12 needs its reason"
+                        },
+                        "actor": "person",
+                        "proof": "page button",
+                        "v": 1
+                    },
+                    "acts": true,
+                    "writes": [
+                        "steps/gates",
+                        "steps/resolved"
                     ]
                 }
             },
@@ -2413,7 +2485,7 @@
                         "kind": "gate/verdict",
                         "args": {
                             "gate": "gate-6",
-                            "verdict": "passed"
+                            "verdict": "bless"
                         },
                         "actor": "person",
                         "proof": "page button",
@@ -2711,6 +2783,8 @@
                     "ask": {
                         "type": "request",
                         "kind": "items/put",
+                        "v": 1,
+                        "source": "learn",
                         "args": {
                             "path": "docs/findings/field-report-WP-12.md",
                             "template": "finding",
@@ -2720,9 +2794,7 @@
                             "body": "the rig needs a second sensor"
                         },
                         "actor": "worker",
-                        "session": "w-12",
-                        "v": 1,
-                        "source": "learn"
+                        "session": "w-12"
                     },
                     "acts": false,
                     "writes": []
@@ -2736,19 +2808,19 @@
                     "before": [],
                     "calls": [],
                     "ask": {
-                        "type": "request",
                         "kind": "items/put",
+                        "type": "request",
+                        "v": 1,
+                        "source": "learn",
                         "args": {
                             "path": "docs/requirements/F12.md",
                             "template": "requirement",
                             "fields": {}
                         },
                         "actor": "worker",
-                        "session": "w-12",
-                        "v": 1,
-                        "source": "learn"
+                        "session": "w-12"
                     },
-                    "outside_assume": false,
+                    "outside_assume": true,
                     "refuses": true,
                     "writes": []
                 },
@@ -2761,6 +2833,8 @@
                     "ask": {
                         "type": "request",
                         "kind": "items/put",
+                        "v": 1,
+                        "source": "pages",
                         "args": {
                             "path": "docs/review/gate-6.md",
                             "template": "review",
@@ -2769,9 +2843,7 @@
                             }
                         },
                         "actor": "person",
-                        "proof": "page button",
-                        "v": 1,
-                        "source": "pages"
+                        "proof": "page button"
                     },
                     "outside_assume": false,
                     "refuses": false,
@@ -3005,6 +3077,7 @@
                         "id": "n-1",
                         "session": "s-41",
                         "text": "check whether the cold start test needs a climate chamber",
+                        "op": "keep",
                         "v": 1
                     },
                     "acts": false,
@@ -3027,6 +3100,7 @@
                         "id": "n-1",
                         "session": "s-41",
                         "text": "check whether the cold start test needs a climate chamber",
+                        "op": "keep",
                         "v": 1
                     },
                     "outside_assume": false,
@@ -3058,6 +3132,7 @@
                         "id": "n-1",
                         "session": "s-41",
                         "text": "check whether the cold start test needs a climate chamber",
+                        "op": "keep",
                         "v": 1
                     },
                     "acts": false,
@@ -3269,6 +3344,29 @@
                         "templates",
                         "v"
                     ]
+                },
+                "CR-4 at chapter 3": {
+                    "from": null,
+                    "given": {
+                        "items/changed": {
+                            "fixture": "item/project-with-cr-4-at-chapter-3.yaml"
+                        }
+                    },
+                    "outside": {},
+                    "when": [],
+                    "calls": [],
+                    "fields": [
+                        "kind",
+                        "state",
+                        "changes",
+                        "id",
+                        "type",
+                        "guidance",
+                        "tools",
+                        "parameters",
+                        "templates",
+                        "v"
+                    ]
                 }
             }
         },
@@ -3351,9 +3449,10 @@
             }
         },
         "findings/checks": {
+            "key": "id",
             "type": "finding",
             "holds": "the open findings of the monitors, the prose check and the tests",
-            "many": "list",
+            "many": "set",
             "commands": [],
             "actions": [],
             "default": {
@@ -3379,6 +3478,7 @@
                         "expectation",
                         "remedy",
                         "link",
+                        "id",
                         "type",
                         "v"
                     ]
@@ -3386,9 +3486,10 @@
             }
         },
         "findings/items": {
+            "key": "id",
             "type": "finding",
             "holds": "the items that cannot be read (bad YAML, unknown template)",
-            "many": "list",
+            "many": "set",
             "commands": [],
             "actions": [],
             "default": {
@@ -3409,6 +3510,7 @@
                         "severity",
                         "rule",
                         "path",
+                        "id",
                         "cause",
                         "expectation",
                         "remedy",
@@ -3420,9 +3522,10 @@
             }
         },
         "findings/process": {
+            "key": "id",
             "type": "finding",
             "holds": "findings of the process: a step output missing, a template version out of date",
-            "many": "list",
+            "many": "set",
             "commands": [],
             "actions": [],
             "default": {
@@ -3442,6 +3545,8 @@
                     "fields": [
                         "severity",
                         "rule",
+                        "step",
+                        "id",
                         "cause",
                         "expectation",
                         "remedy",
@@ -3453,9 +3558,10 @@
             }
         },
         "findings/install": {
+            "key": "id",
             "type": "finding",
             "holds": "findings of the installation: the project needs another SE version, an installed file differs",
-            "many": "list",
+            "many": "set",
             "commands": [],
             "actions": [],
             "default": {
@@ -3474,10 +3580,11 @@
                     "when": [],
                     "calls": [],
                     "fields": [
-                        "cause",
-                        "remedy",
                         "rule",
                         "severity",
+                        "cause",
+                        "remedy",
+                        "id",
                         "expectation",
                         "link",
                         "type",
@@ -3655,6 +3762,7 @@
                     "calls": [],
                     "fields": [
                         "state",
+                        "since",
                         "id",
                         "type",
                         "issue",
@@ -3844,12 +3952,10 @@
                     ],
                     "fields": [
                         "session",
-                        "text",
                         "id",
                         "type",
                         "v",
                         "session",
-                        "text",
                         "id",
                         "type",
                         "v"

@@ -327,12 +327,12 @@ The sentences and the owner-side contract tests each package must pass; they go 
 | ST1.4 | F11.c, F11.d, F11.i | - |
 | ST1.6 | F11.h | - |
 | ST1.7 | F11.j | - |
-| PS1.2 | F8.a | Sends `steps/resolved` (step): 1 examples and the default |
+| PS1.2 | F8.a | Sends `steps/resolved` (step): 2 examples and the default |
 | PS2.1 | F44.a | - |
 | PS2.2 | F8.f | Sends `findings/process` (finding): 1 examples and the default |
 | PS2.3 | F44.b | - |
 | PS2.5 | C10 | - |
-| PS3.1 | - | Answers `guard/check`: the guard verdict for any actor: block list, guards as settings (a guard switched off lets its actions through), the F64 rung and its proof for reserved acts; 1 examples; error case: an unknown actor or a missing proof |
+| PS3.1 | - | Answers `guard/check`: the guard verdict for any actor: block list, guards as settings (a guard switched off lets its actions through), the F64 rung and its proof for reserved acts; 1 examples; error case: an unknown actor or a missing proof; error case: a missing proof |
 | PS3.2 | F51.b, F51.c, F51.d, Q10 | - |
 | PS3.3 | F26.a, F26.d | - |
 | PS3.4 | F26.e, F8.b | - |
@@ -340,7 +340,7 @@ The sentences and the owner-side contract tests each package must pass; they go 
 | PS4.1 | F13.a, IF9 | - |
 | PS4.2 | F13.b, F13.c, F13.d, Q3.b | - |
 | PS5.1 | F61.a, F61.b, F61.c | Sends `steps/gates` (step): 3 examples and the default |
-| PS5.2 | - | Answers `gate/verdict`: records the person's verdict on a gate; 1 examples; error case: an item has no answer; refuses an agent and tells the person (F64) |
+| PS5.2 | - | Answers `gate/verdict`: records the person's verdict on a gate: Bless, or Send back with a note, as for a work item (F56.d); a gate sent back goes back to its step with the note; 2 examples; error case: an item has no answer; refuses an agent and tells the person (F64) |
 | PS5.3 | F53.d, F61.e, F61.g | - |
 | PS5.4 | F37.e, F61.f | - |
 | PS5.5 | F61.h, F61.i | - |

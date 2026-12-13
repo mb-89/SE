@@ -18,7 +18,8 @@ and remedy (Q5); every given, written, sent and scripted message meets the contr
 example are concrete (`cue export`). This script checks the rest: every name has an example; given, calls, steps,
 writes and outside things match the ports of the instance; every error case differs from every example; every
 reserved act has a caller that is not the agent and sends proof; every field a reader relies on is in an example;
-every story line that reaches a name has its example or error case; a changed contract keeps its old examples."""
+every story line that reaches a name has its example or error case; a changed contract keeps the examples of
+the last released one (git tag contracts/v*)."""
 import os, re, sys, glob, json, shutil, subprocess, tempfile, collections
 import yaml
 
@@ -249,9 +250,12 @@ for (inst, port), fields in sorted(RELIES.items()):
             if f not in have: err.append(f'{inst}.{port} relies on field {f} of {n}, which no example carries (unmet)')
 
 # a changed contract keeps its old examples: old asks meet the new assume; new answers and values meet the old
-# guarantee and invariant (MSG1 D2). Else the type needs a new major version.
-changed = 'no earlier version'
-old = subprocess.run(['git', 'show', 'HEAD:ch6/i2/contracts/contracts.cue'], cwd=R, capture_output=True, text=True)
+# guarantee and invariant (MSG1 D2). Else the type needs a new major version. The old contract is the last released
+# one: the newest git tag contracts/v*. Before the first release the contracts are a draft and change freely.
+changed = 'no released version'
+tags = subprocess.run(['git', 'tag', '--list', 'contracts/v*', '--sort=-v:refname'], cwd=R, capture_output=True, text=True).stdout.split()
+old = subprocess.run(['git', 'show', f'{tags[0]}:ch6/i2/contracts/contracts.cue'], cwd=R, capture_output=True, text=True) if tags \
+    else subprocess.CompletedProcess([], 1)
 cur = open(os.path.join(C, 'contracts.cue')).read()
 if old.returncode == 0 and old.stdout != cur:
     with tempfile.TemporaryDirectory() as tmp:
@@ -277,6 +281,7 @@ if old.returncode == 0 and old.stdout != cur:
                 if line.startswith('#keep'): err.append(f'changed contract needs a new major version: {line}')
 elif old.returncode == 0:
     changed = 'unchanged'
+if tags: changed += f' against {tags[0]}'
 
 # element pairs, compared with 5.5
 pairs = collections.defaultdict(set)
@@ -370,6 +375,10 @@ md += ['## The rules', '',
        '- An error case tests something no example tests: its ask breaks `assume`, or its inputs (given, outside, '
        'steps, calls, ask) differ from those of every example.',
        '- Left out for now: the `rapid` test "answers any ask within assume" (open point 5 of the research).', '']
+md += ['## Choices', '', 'Choices between code that the contracts make (DEC-U34). No person reviews them.', '']
+md += [f'- {c}' for c in J.get('choices', [])] + ['']
+if J.get('open'):
+    md += ['## Open', ''] + [f'- {o}' for o in J['open']] + ['']
 md += ['## Names', '', '| Name | Kind | Type | Writer or responder | Readers or callers | Examples | Error cases |',
        '|---|---|---|---|---|---|---|']
 for n in sorted(NAME):
