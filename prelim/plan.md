@@ -126,7 +126,7 @@ SP1 > MSG1 > HUB1 > IT1 > ST1 > PS3 > PG4 > WQ5 > WQ6 (20.5 days)
 - **Out:** the 15 message types as Go types with a version each; one CUE schema per type; a contract kit that any element's suite runs to check what it sends and expects
 - **Where:** `se/internal/msg/`
 - **Test:** every type round-trips; a message of an unknown version is refused with cause and remedy; the kit fails an element that sends a field its type does not have
-- **Builds on:** quack5 src/q (codec, stamp, typed messages, layers), src/doors/fake, qtest ([reuse](reuse.md))
+- **Builds on:** quack5 src/q (codec, stamp, typed messages, layers), src/doors/fake, qtest; quack5 src/q/wiring.go, spec/rationales/modules-stay-local.md, spec/design_output/model.md "The wiring file" ([reuse](reuse.md))
 - **Days:** 2; review: person; confidence: high
 
 ### SP4 GitHub issues as the plan

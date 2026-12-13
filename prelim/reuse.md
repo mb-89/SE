@@ -32,6 +32,21 @@ The 5.x pick stands until the person decides; each design input repeats its poin
 
 ## Per package
 
+### PL1 se plan - schedule and Gantt chart from the issues
+- Nothing in the earlier code; new work.
+
+### DI1 Design input check
+- Nothing in the earlier code; new work.
+
+### SB1 Sandbox repository
+- Nothing in the earlier code; new work.
+
+### PC1 Private check
+- Nothing in the earlier code; new work.
+
+### IS1 Packages as issues and the worker skill
+- Nothing in the earlier code; new work.
+
 ### SP1 Embedded NATS hub, one per machine
 - **quack5 src/index (bus.go), spec/design_output/model.md "the inner protocol".** The spike becomes a reuse check. quack5 already runs embedded NATS on loopback TCP, finds it through a standing file with port and token, stamps typed messages and chunks large values. Measure that code, do not write a new probe. **Open point:** quack5 runs one bus per project tree; our pick is one hub per machine with an account per project.
 
@@ -50,6 +65,7 @@ The 5.x pick stands until the person decides; each design input repeats its poin
 
 ### MSG1 The message types and their contract kit
 - **quack5 src/q (codec, stamp, typed messages, layers), src/doors/fake, qtest.** Typed messages with a checked stamp, a push naming its predecessor, chunks; each door's fake keeps a contract run by generic contract tests. Rename to our five bus types; keep the stamp and the contract kit as they are.
+- **quack5 src/q/wiring.go, spec/rationales/modules-stay-local.md, spec/design_output/model.md "The wiring file".** Local ports only; a wiring file binds each port to a standard name; one record package per shared type; the start refuses an unbound input, a type mismatch or two writers on one name; a reader gets the built-in value, marked not provided, while no writer answers. A standard name is a hub subject, not a name in the in-process index.
 
 ### HUB1 The hub in the se daemon
 - **quack5 src/index (bus, leases, beat), src/watcher.** The embedded server, the standing file, leases with a beat, the file watch. **Open point:** Lift from per-tree to per-machine with an account per workspace, if SP1 confirms.
@@ -183,4 +199,12 @@ The 5.x pick stands until the person decides; each design input repeats its poin
 ### BM1 Benchmark replay
 - **mb-89/SE bench-results, bench/scb-pilot, bench/icae-pilot.** The replay harness and cost check of the earlier benchmark.
 
-40 of 46 packages build on earlier code; 6 are new work.
+40 of 51 packages build on earlier code; 11 are new work.
+
+## Errors
+
+- PL1: no entry in reuse.yaml
+- DI1: no entry in reuse.yaml
+- SB1: no entry in reuse.yaml
+- PC1: no entry in reuse.yaml
+- IS1: no entry in reuse.yaml

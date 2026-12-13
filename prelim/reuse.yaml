@@ -53,6 +53,9 @@ packages:
     - from: quack5 src/q (codec, stamp, typed messages, layers), src/doors/fake, qtest
       take: Typed messages with a checked stamp, a push naming its predecessor, chunks; each door's fake keeps a contract run by generic contract tests.
       change: Rename to our five bus types; keep the stamp and the contract kit as they are.
+    - from: quack5 src/q/wiring.go, spec/rationales/modules-stay-local.md, spec/design_output/model.md "The wiring file"
+      take: Local ports only; a wiring file binds each port to a standard name; one record package per shared type; the start refuses an unbound input, a type mismatch or two writers on one name; a reader gets the built-in value, marked not provided, while no writer answers.
+      change: A standard name is a hub subject, not a name in the in-process index.
   HUB1:
     - from: quack5 src/index (bus, leases, beat), src/watcher
       take: The embedded server, the standing file, leases with a beat, the file watch.

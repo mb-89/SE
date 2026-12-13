@@ -19,7 +19,7 @@ expects (Q11.c), so an element can be swapped without touching the others (Q17).
 
 | # | Proposal | Because | Instead (rejected) |
 |---|---|---|---|
-| D1 | One Go package `msg` holds every type; no element defines a message type of its own | Design rules are shared records: depend on the record, never on its producer (Scoring a structure, rule 1) | Types next to their producer: every user would then depend on the producer |
+| D1 | Each element names its ports locally; a wiring file binds each port to a standard name (a hub subject); each message type is one small record package; the start refuses an unbound input, a type mismatch or two writers on one name (CR-19, from quackitect's wiring) | Neither side knows the other, and an element is swapped in the wiring alone; elements depend on the record, never on its producer (Scoring a structure, rule 1) | One Go package `msg` for every type: one package every element depends on; types next to their producer: every user would then depend on the producer |
 | D2 | Each type carries `type` and `v` (a version number); a reader refuses a newer major version with cause and remedy | A process of an older SE on the same hub must fail loudly, not misread (Q5, Q6) | Unversioned JSON: silent misreads after an update |
 | D3 | The wire format is JSON (a protocol format, C10 allows it); schemas are written in CUE and generate the Go types' checks | CUE is SE's schema language (DEC-8a); JSON is what NATS clients in any language read | Protobuf: a second schema language and a build step |
 | D4 | The contract kit is a Go test helper: `msgtest.Sends(t, element, fixture)` and `msgtest.Expects(t, element, fixture)` run against recorded fixtures per type | Users' expectations become each module's contract tests, run in its own suite and in the inner loop (Q11.c as fixed at Gate 3) | A central integration suite: slow, and it tests elements together |
@@ -100,6 +100,7 @@ fixtures per type). Fixtures are YAML files (C10) beside the schemas.
 ## Builds on
 
 - **quack5 src/q (codec, stamp, typed messages, layers), src/doors/fake, qtest.** Typed messages with a checked stamp, a push naming its predecessor, chunks; each door's fake keeps a contract run by generic contract tests. Rename to our five bus types; keep the stamp and the contract kit as they are.
+- **quack5 src/q/wiring.go, spec/rationales/modules-stay-local.md, spec/design_output/model.md "The wiring file".** Local ports only; a wiring file binds each port to a standard name; one record package per shared type; the start refuses an unbound input, a type mismatch or two writers on one name; a reader gets the built-in value, marked not provided, while no writer answers. A standard name is a hub subject, not a name in the in-process index.
 
 ## Sources
 
