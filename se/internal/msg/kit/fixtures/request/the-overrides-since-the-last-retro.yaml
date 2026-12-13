@@ -1,0 +1,8 @@
+# log/read, example "the overrides since the last retro": the ask.
+type: request
+v: 1
+kind: log/read
+args:
+  filter: "kind: override"
+actor: agent
+session: s-41

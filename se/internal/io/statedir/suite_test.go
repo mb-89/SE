@@ -15,6 +15,7 @@ import (
 type door interface {
 	Read(name string) ([]byte, error)
 	Write(name string, data []byte) error
+	Delete(name string) error
 }
 
 // suite is the door suite, run on the fake always and on the real module when SE_REAL=1.
@@ -42,11 +43,34 @@ func suite(t *testing.T, make func(t *testing.T) door) {
 			t.Errorf("Read after two writes: %q %v; want \"short\"", got, err)
 		}
 	})
+	t.Run("S7 a delete removes one file (LOG1.3)", func(t *testing.T) {
+		d := make(t)
+		if err := d.Delete("n-1.json"); !errors.Is(err, sio.ErrNotFound) {
+			t.Errorf("Delete of a missing file: %v; want ErrNotFound", err)
+		}
+		for _, n := range []string{"n-1.json", "n-2.json"} {
+			if err := d.Write(n, []byte(n)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := d.Delete("n-1.json"); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := d.Read("n-1.json"); !errors.Is(err, sio.ErrNotFound) {
+			t.Errorf("Read after Delete: %v; want ErrNotFound", err)
+		}
+		if got, err := d.Read("n-2.json"); err != nil || string(got) != "n-2.json" {
+			t.Errorf("the other file: %q %v", got, err)
+		}
+	})
 	t.Run("a bad name is refused", func(t *testing.T) {
 		d := make(t)
 		for _, n := range []string{"", ".", "..", "../x", "a/b", `a\b`} {
 			if err := d.Write(n, []byte("x")); err == nil {
 				t.Errorf("Write(%q): no error", n)
+			}
+			if err := d.Delete(n); err == nil {
+				t.Errorf("Delete(%q): no error", n)
 			}
 		}
 	})
