@@ -23,14 +23,20 @@ As a user, I want to change how SE behaves while I work, for this chat or for th
 ```session
 /se:set finding.no-example warn
 # expect: says "for this chat: finding.no-example is warn (was error)"
+# expect: the findings move from E to W in the status bar; the operation log has the change
 ```
+A chat setting is not a reserved act: the person types it, or asks the agent in plain words (F11.a, F11.d).
 
 ### Type the same command for the project
-```session
-/se:set finding.no-example warn --project --why "the old requirements have no examples yet"
+```shell
+se set finding.no-example warn --project --why "the old requirements have no examples yet"
 # expect: `se.toml` holds the value with who, when and why
-# expect: the next start report lists it
 ```
+```session
+/se:set finding.no-example warn --project
+# expect: refused: "a project setting is set in the shell or on the SE page"
+```
+A project setting is a reserved act: the shell or the SE page, never the chat (F11.d, F64, DEC22).
 
 ### Ask what is set
 ```shell
