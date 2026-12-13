@@ -39,9 +39,8 @@ se/RUNME setup install --version 0.2.0
 se/RUNME setup -h
 # expect: prints the help of setup and its commands
 ```
-At a session start, when a newer release exists:
-```shell
-claude
-# expect: the start report says "SE 0.4.0 exists; to move: se/RUNME setup upgrade"
+When a newer release exists:
+```session
+# expect: the status bar shows "SE 0*"; a click lists what is out of date and names `se/RUNME setup upgrade`
 ```
 SE only tells. The upgrade runs when the person runs it, never the agent.

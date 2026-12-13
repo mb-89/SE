@@ -18,15 +18,15 @@ As a user, I want SE's help in a project that SE does not manage, so that I can 
 
 ### Start SE in a repository without SE's marker file
 ```shell
-cd someone-elses-repo && claude
-# expect: the start report says "foreign project: its house rules win"
-se check
-# expect: findings are advice only; exit 0
+cd someone-elses-repo && claude --agent se
+# expect: the status bar shows "foreign project"; the project's house rules win
+# expect: findings are advice only: the counts show, and no guard refuses
 ```
+A folder without `se.yaml` is foreign.
 
 ### Remove the marker file from one of your SE projects
 ```shell
-git rm se.toml && git commit -m "leave SE"
-se push
+git rm se.yaml && git commit -m "leave SE"
+git push
 # expect: no guard refuses; SE still recommends
 ```
