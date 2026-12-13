@@ -61,7 +61,7 @@ views, a queue, a progress map, a process view, a trace, a settings page and a t
 
 | Repository | Work | Session | Result |
 |---|---|---|---|
-| obs | O3 and O4 in the input model, the answers and property-editor schemas, `obs-document --answers` | | |
+| obs | O3 and O4 in the input model, the answers and property-editor schemas, `obs-document --answers` | session_01HPuFoKKdquzcKdn4gH7Stx | running |
 | obs-html | O1 and O2 | | |
 | obs-html | O3 to O6 | | |
 | obs-html-style-generic | O7 values | | |
