@@ -1,0 +1,8 @@
+# settings/effective, the default: every registered parameter at its default while no writer answers. Recorded by
+# PC1 for its reader tests with one parameter; the settings package owns the value and records the full set.
+- type: settings
+  v: 1
+  key: finding.no-example
+  value: error
+  source: default
+  by: se
