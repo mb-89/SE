@@ -133,6 +133,9 @@ func (c natsConn) Subscribe(subject string, fn func([]byte) []byte) (func(), err
 
 func (c natsConn) Request(subject string, data []byte, timeout time.Duration) ([]byte, error) {
 	m, err := c.nc.Request(subject, data, timeout)
+	if errors.Is(err, nats.ErrNoResponders) {
+		return nil, ErrNoResponders
+	}
 	if err != nil {
 		return nil, err
 	}

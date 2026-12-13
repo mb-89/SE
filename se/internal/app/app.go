@@ -140,6 +140,9 @@ const chatVar = "SE_CHAT"
 // project, logs one line for the command (E4, C06), unless the command logged its line itself.
 func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int {
 	x = withCalls(x)
+	if x.Hub != nil { // the hub of HUB1.2: the elements open their ports on it; it closes when the command ends
+		defer x.Hub.Close()
+	}
 	if len(args) > 1 && args[0] == "--chat" { // the agent's chat, as the door gives it (CR-13 #815)
 		x.Env = maps.Clone(x.Env)
 		if x.Env == nil {

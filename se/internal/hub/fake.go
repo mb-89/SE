@@ -231,7 +231,7 @@ func (c *fakeConn) Request(subject string, data []byte, _ time.Duration) ([]byte
 			return r, nil
 		}
 	}
-	return nil, errors.New("nats: no responders available for request")
+	return nil, ErrNoResponders
 }
 
 func (c *fakeConn) Flush() error {

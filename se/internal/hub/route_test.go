@@ -1,0 +1,443 @@
+package hub
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	sio "se/internal/io"
+	"se/internal/io/clock"
+	"se/internal/msg"
+	"se/internal/msg/kit"
+)
+
+// openBus gives a bus of workspace "ws-one" on a new machine, with the embedded wiring, and closes it at the end.
+func openBus(t *testing.T, newMachine func(t *testing.T) machine, o Options) (*Bus, machine) {
+	t.Helper()
+	x := newMachine(t)
+	b, err := Open(x.m, x.c, "ws-one", Embedded(), o)
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	t.Cleanup(b.Close)
+	return b, x
+}
+
+// portOf gives the port of instance, or fails the test.
+func portOf(t *testing.T, b *Bus, instance string) sio.HubPort {
+	t.Helper()
+	p, err := b.Port(instance)
+	if err != nil {
+		t.Fatalf("Port(%s): %v", instance, err)
+	}
+	return p
+}
+
+// one gives the first message of a fixture.
+func one(t *testing.T, fixture string) msg.Message { return kit.Load(t, fixture)[0] }
+
+// refusal checks that err is a *msg.Refusal in the Q5 form whose words hold each of want.
+func refusal(t *testing.T, err error, want ...string) *msg.Refusal {
+	t.Helper()
+	var r *msg.Refusal
+	if !errors.As(err, &r) {
+		t.Fatalf("want a *msg.Refusal, got %T %v", err, err)
+	}
+	if r.Cause == "" || r.Expectation == "" || r.Remedy == "" {
+		t.Errorf("a refusal without cause, expectation or remedy: %+v", r)
+	}
+	for _, w := range want {
+		if !strings.Contains(r.Error(), w) {
+			t.Errorf("the refusal %q does not name %q", r.Error(), w)
+		}
+	}
+	return r
+}
+
+// The bus suite, run on the fake machine always and on the real one when SE_REAL=1.
+func busSuite(t *testing.T, newMachine func(t *testing.T) machine) {
+	t.Run("a value reads its default before the first write", func(t *testing.T) {
+		loaded := ""
+		b, _ := openBus(t, newMachine, Options{Fixtures: func(p string) ([]msg.Message, error) {
+			loaded = p
+			return []msg.Message{one(t, "settings/a-session-setting.yaml")}, nil
+		}})
+		agent := portOf(t, b, "agent")
+		v, err := agent.Read("work/state") // a literal default
+		if err != nil {
+			t.Fatalf("Read: %v", err)
+		}
+		if v.Provided || len(v.Messages) != 1 || v.Unknown {
+			t.Fatalf("work/state before a write: %+v; want its default, not provided", v)
+		}
+		if s, ok := v.Messages[0].(*msg.State); !ok || s.Kind != "status" || s.Values["Q"] != "?" {
+			t.Errorf("work/state default: %#v", v.Messages[0])
+		}
+		if v, err = agent.Read("findings/checks"); err != nil || v.Provided || !v.Unknown || len(v.Messages) != 0 {
+			t.Errorf("findings/checks before a write: %+v %v; want unknown, not provided", v, err)
+		}
+		if v, err = portOf(t, b, "work").Read("items/changed"); err != nil || v.Provided || v.Unknown || len(v.Messages) != 0 {
+			t.Errorf("items/changed before a write: %+v %v; want empty, not provided", v, err)
+		}
+		v, err = agent.Read("settings/effective")
+		if err != nil || v.Provided || v.Fixture != "settings/all-defaults-from-manifests.yaml" || len(v.Messages) != 1 {
+			t.Errorf("settings/effective before a write: %+v %v; want its fixture, not provided", v, err)
+		}
+		if loaded != "settings/all-defaults-from-manifests.yaml" {
+			t.Errorf("the fixture loaded: %q", loaded)
+		}
+	})
+	t.Run("a reader reads the last write", func(t *testing.T) {
+		b, _ := openBus(t, newMachine, Options{})
+		work, agent := portOf(t, b, "work"), portOf(t, b, "agent")
+		if err := work.Write("work/state", one(t, "state/se-status.yaml")); err != nil {
+			t.Fatalf("Write: %v", err)
+		}
+		second := one(t, "state/se-status.yaml").(*msg.State)
+		second.Values["W"] = 2
+		if err := work.Write("work/state", second); err != nil {
+			t.Fatalf("second Write: %v", err)
+		}
+		v, err := agent.Read("work/state")
+		if err != nil {
+			t.Fatalf("Read: %v", err)
+		}
+		if !v.Provided || len(v.Messages) != 1 {
+			t.Fatalf("after a write: %+v", v)
+		}
+		if s := v.Messages[0].(*msg.State); s.Values["W"] != float64(2) || s.Source != "work" || s.At == "" {
+			t.Errorf("the value read: %#v", s)
+		}
+		f := kit.Load(t, "note/two-open-notes.yaml") // a set value: two members
+		if err := portOf(t, b, "learn").Write("notes/open", f...); err != nil {
+			t.Fatalf("Write a set: %v", err)
+		}
+		if v, err := agent.Read("notes/open"); err != nil || len(v.Messages) != 2 || !v.Provided {
+			t.Errorf("a set of two: %+v %v", v, err)
+		}
+	})
+	t.Run("a watcher gets each write", func(t *testing.T) {
+		b, _ := openBus(t, newMachine, Options{})
+		var mu sync.Mutex
+		var got []sio.Value
+		stop, err := portOf(t, b, "pages").Watch("work/state", func(v sio.Value) {
+			mu.Lock()
+			defer mu.Unlock()
+			got = append(got, v)
+		})
+		if err != nil {
+			t.Fatalf("Watch: %v", err)
+		}
+		defer stop()
+		work := portOf(t, b, "work")
+		for range 2 {
+			if err := work.Write("work/state", one(t, "state/se-status.yaml")); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := waitFor(func() bool { mu.Lock(); defer mu.Unlock(); return len(got) == 2 }); err != nil {
+			t.Fatalf("the watcher got %d writes, want 2", len(got))
+		}
+		mu.Lock()
+		defer mu.Unlock()
+		if !got[0].Provided || len(got[0].Messages) != 1 || got[0].Name != "work/state" {
+			t.Errorf("the watched value: %+v", got[0])
+		}
+	})
+	t.Run("a request reaches its one responder", func(t *testing.T) {
+		b, _ := openBus(t, newMachine, Options{})
+		var mu sync.Mutex
+		calls := 0
+		stop, err := portOf(t, b, "process").Answer("guard/check", func(ask msg.Message) ([]msg.Message, error) {
+			mu.Lock()
+			calls++
+			mu.Unlock()
+			if a := ask.(*msg.Action); a.Tool != "git" || a.Source != "agent" {
+				t.Errorf("the ask the responder got: %#v", a)
+			}
+			return kit.Load(t, "verdict/a-force-push-refused.yaml"), nil
+		})
+		if err != nil {
+			t.Fatalf("Answer: %v", err)
+		}
+		defer stop()
+		if _, err := portOf(t, b, "checks").Answer("guard/check", func(msg.Message) ([]msg.Message, error) {
+			t.Error("a second responder was asked")
+			return nil, nil
+		}); err == nil {
+			t.Error("a second instance answers guard/check")
+		} else {
+			refusal(t, err, "guard/check", "process")
+		}
+		answer, err := portOf(t, b, "agent").Call("guard/check", one(t, "action/a-force-push-by-the-agent.yaml"))
+		if err != nil {
+			t.Fatalf("Call: %v", err)
+		}
+		if len(answer) != 1 {
+			t.Fatalf("the answer: %d messages, want 1", len(answer))
+		}
+		if v, ok := answer[0].(*msg.Verdict); !ok || v.Allow || v.Guard != "guard.force-push" || v.Source != "process" {
+			t.Errorf("the answer: %#v", answer[0])
+		}
+		mu.Lock()
+		defer mu.Unlock()
+		if calls != 1 {
+			t.Errorf("the responder ran %d times, want 1", calls)
+		}
+	})
+	t.Run("a call with no responder is refused", func(t *testing.T) {
+		b, _ := openBus(t, newMachine, Options{Wait: 200 * time.Millisecond})
+		_, err := portOf(t, b, "agent").Call("guard/check", one(t, "action/a-force-push-by-the-agent.yaml"))
+		refusal(t, err, "guard/check", "process")
+	})
+	t.Run("a responder's refusal reaches the caller", func(t *testing.T) {
+		b, _ := openBus(t, newMachine, Options{})
+		stop, err := portOf(t, b, "process").Answer("guard/check", func(ask msg.Message) ([]msg.Message, error) {
+			if ask.(*msg.Action).Tool == "rm" {
+				return nil, errors.New("disk full")
+			}
+			return nil, &msg.Refusal{Cause: "no proof", Expectation: "a proof", Remedy: "ask the person"}
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer stop()
+		agent := portOf(t, b, "agent")
+		_, err = agent.Call("guard/check", one(t, "action/a-force-push-by-the-agent.yaml"))
+		if r := refusal(t, err); r.Cause != "no proof" || r.Remedy != "ask the person" {
+			t.Errorf("the refusal changed on its way: %+v", r)
+		}
+		ask := one(t, "action/a-force-push-by-the-agent.yaml").(*msg.Action)
+		ask.Tool = "rm"
+		_, err = agent.Call("guard/check", ask)
+		refusal(t, err, "disk full")
+	})
+	t.Run("a newer ask is refused", func(t *testing.T) {
+		b, _ := openBus(t, newMachine, Options{})
+		stop, err := portOf(t, b, "process").Answer("guard/check", func(msg.Message) ([]msg.Message, error) {
+			t.Error("the responder got a newer ask")
+			return kit.Load(t, "verdict/a-force-push-refused.yaml"), nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer stop()
+		subject, _ := Subject("ws-one", "guard/check")
+		raw, err := b.conn.Request(subject, kit.Newer(t, "action/a-force-push-by-the-agent.yaml"), time.Second)
+		if err != nil {
+			t.Fatalf("Request: %v", err)
+		}
+		if !strings.Contains(string(raw), `"refused"`) || !strings.Contains(string(raw), "update se") {
+			t.Errorf("the reply to a newer ask: %s", raw)
+		}
+	})
+	t.Run("each message is stamped", func(t *testing.T) {
+		b, x := openBus(t, newMachine, Options{})
+		if err := portOf(t, b, "work").Write("work/state", one(t, "state/se-status.yaml")); err != nil {
+			t.Fatal(err)
+		}
+		v, err := portOf(t, b, "agent").Read("work/state")
+		if err != nil {
+			t.Fatal(err)
+		}
+		s := v.Messages[0].Stamped()
+		at, perr := time.Parse(time.RFC3339Nano, s.At)
+		if s.Source != "work" || perr != nil || at.Sub(x.c.Now()).Abs() > 5*time.Second || !strings.HasSuffix(s.At, "Z") {
+			t.Errorf("the stamp: %+v (%v), clock %v", s, perr, x.c.Now())
+		}
+		if err := portOf(t, b, "settings").Write("settings/effective", one(t, "settings/a-session-setting.yaml")); err != nil {
+			t.Fatal(err)
+		}
+		v, err = portOf(t, b, "agent").Read("settings/effective")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if st := v.Messages[0].(*msg.Settings); st.Origin != "session" || st.At == "" {
+			t.Errorf("a settings message keeps its origin in source and gets a time: %#v", st)
+		}
+	})
+	t.Run("the wrong type is refused", func(t *testing.T) {
+		b, _ := openBus(t, newMachine, Options{})
+		refusal(t, portOf(t, b, "work").Write("work/state", one(t, "finding/a-link-that-names-no-item.yaml")), "work/state", "state")
+		agent := portOf(t, b, "agent")
+		_, err := agent.Call("guard/check", one(t, "state/se-status.yaml"))
+		refusal(t, err, "guard/check", "action")
+		stop, err := portOf(t, b, "process").Answer("guard/check", func(msg.Message) ([]msg.Message, error) {
+			return kit.Load(t, "state/se-status.yaml"), nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer stop()
+		_, err = agent.Call("guard/check", one(t, "action/a-force-push-by-the-agent.yaml"))
+		refusal(t, err, "guard/check", "verdict")
+	})
+	t.Run("a port keeps to its wiring", func(t *testing.T) {
+		b, _ := openBus(t, newMachine, Options{})
+		agent := portOf(t, b, "agent")
+		refusal(t, agent.Write("work/state", one(t, "state/se-status.yaml")), "work/state", "work")
+		_, err := portOf(t, b, "clock").Read("work/state")
+		refusal(t, err, "work/state")
+		_, err = portOf(t, b, "clock").Call("guard/check", one(t, "action/a-force-push-by-the-agent.yaml"))
+		refusal(t, err, "guard/check")
+		_, err = agent.Read("no/such-name")
+		refusal(t, err, "no/such-name")
+		if _, err := b.Port("robot"); err == nil {
+			t.Error("an instance the wiring does not load has a port")
+		} else {
+			refusal(t, err, "robot")
+		}
+	})
+}
+
+func TestBusFake(t *testing.T) {
+	busSuite(t, func(t *testing.T) machine {
+		f := NewFake(clock.NewFake(time.Date(2026, 12, 13, 22, 0, 0, 0, time.UTC)))
+		return machine{m: f, c: f.clock, kill: f.Kill}
+	})
+}
+
+func TestBusReal(t *testing.T) {
+	if os.Getenv("SE_REAL") != "1" {
+		t.Skip("real module: set SE_REAL=1")
+	}
+	busSuite(t, func(t *testing.T) machine { return realMachine(t) })
+}
+
+func TestSubject(t *testing.T) {
+	for _, c := range []struct{ ws, name, want string }{
+		{"w1", "findings/checks", "se.w1.findings.checks"},
+		{"SE-1a2b3c4d", "cfg/set", "se.SE-1a2b3c4d.cfg.set"},
+		{"w1", "work/send-back", "se.w1.work.send-back"},
+	} {
+		if got, err := Subject(c.ws, c.name); got != c.want || err != nil {
+			t.Errorf("Subject(%q, %q) = %q, %v; want %q", c.ws, c.name, got, err, c.want)
+		}
+	}
+	for _, c := range [][2]string{{"", "cfg/set"}, {"w.1", "cfg/set"}, {"w 1", "cfg/set"}, {"w1", "cfg"},
+		{"w1", "cfg/*"}, {"w1", "a/b/c"}, {"w*", "cfg/set"}, {"w1", "cfg/s>t"}} {
+		if got, err := Subject(c[0], c[1]); err == nil {
+			t.Errorf("Subject(%q, %q) = %q; want an error", c[0], c[1], got)
+		}
+	}
+}
+
+func TestWorkspace(t *testing.T) {
+	a, b := Workspace("/home/p/brake rig.v2"), Workspace("/srv/brake rig.v2")
+	if a == b {
+		t.Errorf("two projects of one folder name share the workspace %q", a)
+	}
+	if !strings.HasPrefix(a, "brake-rig-v2-") || len(a) != len("brake-rig-v2-")+8 {
+		t.Errorf("Workspace = %q; want the folder name and 8 hex digits", a)
+	}
+	if a != Workspace("/home/p/brake rig.v2") {
+		t.Error("the workspace of one folder changes")
+	}
+	if _, err := Subject(a, "cfg/set"); err != nil {
+		t.Errorf("the workspace %q makes no subject: %v", a, err)
+	}
+	if w := Workspace("/"); w == "" || strings.ContainsAny(w, ". */>") {
+		t.Errorf("the workspace of the root: %q", w)
+	}
+}
+
+func TestEmbeddedContractsEqual(t *testing.T) {
+	e := Embedded()
+	for name, got := range map[string][]byte{"contracts.json": e.Names, "ports.yaml": e.Ports, "wiring.yaml": e.Wiring} {
+		want, err := os.ReadFile(filepath.Join("..", "..", "..", "ch6", "i2", "contracts", name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(got) == 0 || string(got) != string(want) {
+			t.Errorf("internal/hub/contracts/%s differs from ch6/i2/contracts/%s: copy it again", name, name)
+		}
+	}
+}
+
+func TestOpenRefusesBadWiring(t *testing.T) {
+	f := NewFake(clock.NewFake(time.Date(2026, 12, 13, 22, 0, 0, 0, time.UTC)))
+	c := Embedded()
+	c.Wiring = []byte(strings.Replace(string(c.Wiring), "  process.guard: guard/check\n", "", 1))
+	_, err := Open(f, f.clock, "ws-one", c, Options{})
+	var w *msg.WiringRefused
+	if !errors.As(err, &w) {
+		t.Fatalf("Open with an unbound port: %v; want a *msg.WiringRefused", err)
+	}
+	if f.Spawns() != 0 {
+		t.Errorf("a refused wiring started %d hubs", f.Spawns())
+	}
+}
+
+func TestLazyHub(t *testing.T) {
+	f := NewFake(clock.NewFake(time.Date(2026, 12, 13, 22, 0, 0, 0, time.UTC)))
+	opens := 0
+	var bus *Bus
+	l := NewLazy(func() (*Bus, error) {
+		opens++
+		var err error
+		bus, err = Open(f, f.clock, "ws-one", Embedded(), Options{})
+		return bus, err
+	})
+	if opens != 0 || f.Spawns() != 0 {
+		t.Fatal("the lazy hub connected before its first port")
+	}
+	for _, inst := range []string{"agent", "work"} {
+		if _, err := l.Port(inst); err != nil {
+			t.Fatalf("Port(%s): %v", inst, err)
+		}
+	}
+	if opens != 1 {
+		t.Errorf("the lazy hub opened %d times, want 1", opens)
+	}
+	l.Close()
+	if err := bus.conn.Flush(); err == nil {
+		t.Error("Close left the connection open")
+	}
+	l.Close() // a second close does nothing
+	if l2 := NewLazy(func() (*Bus, error) { return nil, errors.New("no hub") }); true {
+		if _, err := l2.Port("agent"); err == nil {
+			t.Error("a failed open gives a port")
+		}
+		l2.Close()
+	}
+}
+
+func TestOpenSE(t *testing.T) {
+	f := NewFake(clock.NewFake(time.Date(2026, 12, 13, 22, 0, 0, 0, time.UTC)))
+	top := "/home/p/brake-rig"
+	starter, err := OpenSE(f, f.clock, nil, top, Embedded(), Options{})
+	if err != nil {
+		t.Fatalf("OpenSE of se: %v", err)
+	}
+	defer starter.Close()
+	if starter.Workspace() != Workspace(top) {
+		t.Errorf("the workspace of se in %s: %q", top, starter.Workspace())
+	}
+	_, token, err := Start(f, f.clock, Workspace(top))
+	if err != nil {
+		t.Fatal(err)
+	}
+	env := map[string]string{TokenEnv: token, WorkspaceEnv: Workspace(top)}
+	child, err := OpenSE(f, f.clock, env, "/tmp/worktree-of-wp-12", Embedded(), Options{})
+	if err != nil {
+		t.Fatalf("OpenSE of a child: %v", err)
+	}
+	defer child.Close()
+	if child.Workspace() != Workspace(top) || f.Spawns() != 1 {
+		t.Errorf("the child: workspace %q, %d spawns", child.Workspace(), f.Spawns())
+	}
+	if err := portOf(t, starter, "work").Write("work/state", one(t, "state/se-status.yaml")); err != nil {
+		t.Fatal(err)
+	}
+	if v, err := portOf(t, child, "agent").Read("work/state"); err != nil || !v.Provided {
+		t.Errorf("the child reads the starter's value: %+v %v", v, err)
+	}
+	_, err = OpenSE(f, f.clock, map[string]string{TokenEnv: "x" + token[1:], WorkspaceEnv: "a.b"}, top, Embedded(), Options{})
+	refusal(t, err, WorkspaceEnv)
+	_, err = OpenSE(f, f.clock, map[string]string{TokenEnv: newToken()}, top, Embedded(), Options{})
+	refusal(t, err, TokenEnv)
+}

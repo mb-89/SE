@@ -11,6 +11,8 @@ import (
 	"path"
 	"path/filepath"
 	"time"
+
+	"se/internal/msg"
 )
 
 var (
@@ -320,6 +322,8 @@ type IO struct {
 	At func(dir string) IO
 	// Calls are the calls the elements offer each other (package api), built once by `se` main's app.
 	Calls Calls
+	// Hub is the machine's hub (HUB1.2): each element instance opens its port on it. nil where the caller hands none.
+	Hub Hub
 }
 
 // Path gives a path as the call names it: a relative path is taken from the working folder Dir (C17, C29).
@@ -339,4 +343,43 @@ func WingetID(pkg string) string {
 		return id
 	}
 	return pkg
+}
+
+// Hub is the machine's hub door (HUB1 D4). It opens the port of an element instance, by the instance's name in
+// wiring.yaml.
+type Hub interface {
+	Port(instance string) (HubPort, error)
+	// Close ends the connection to the hub. The values this process writes are then no longer read.
+	Close()
+}
+
+// HubPort is one element instance's port on the hub. It works by standard name (contracts.json); the wiring decides
+// what the instance may do with each name. Every refusal is a *msg.Refusal.
+type HubPort interface {
+	// Write makes ms the value of name. Only the one writer of name writes; ms have the name's type.
+	Write(name string, ms ...msg.Message) error
+	// Read gives the value of name: the last write, or the default, not provided, while no writer answers.
+	Read(name string) (Value, error)
+	// Watch calls fn with each write of name, until stop.
+	Watch(name string, fn func(Value)) (stop func(), err error)
+	// Call asks the one responder of name and gives its answer, or its refusal. An answer is one message or a list
+	// (log/read gives log lines); one message comes as a list of one.
+	Call(name string, ask msg.Message) ([]msg.Message, error)
+	// Answer makes fn the responder of name. One message goes as one; none or more go as a list. A *msg.Refusal of
+	// fn reaches the caller as it is.
+	Answer(name string, fn func(ask msg.Message) ([]msg.Message, error)) (stop func(), err error)
+}
+
+// Value is the value of a standard name as a reader sees it.
+type Value struct {
+	Name string
+	// Messages hold the value: one message, or the members of a set or list. None for an empty value.
+	Messages []msg.Message
+	// Provided is false while no writer answers: Messages then hold the default of contracts.json.
+	Provided bool
+	// Unknown marks the default that no writer can know yet: a reader shows "?", never "none".
+	Unknown bool
+	// Fixture names the recorded fixture of a default (contracts.json `default.fixture`). Messages hold it when the
+	// hub could load it.
+	Fixture string
 }

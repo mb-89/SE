@@ -1,0 +1,565 @@
+package hub
+
+// The message port of HUB1 D4 (HUB1.2), built on Conn. An element instance opens its port by its name in
+// wiring.yaml; through it, it writes and reads values and answers and calls requests by standard name. A value lives
+// in its writer: the writer's port keeps the last write, publishes each write and answers reads. A reader gets the
+// default of contracts.json, marked not provided, while no writer answers. The hub stamps each message.
+
+import (
+	"bytes"
+	"crypto/sha256"
+	"embed"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	sio "se/internal/io"
+	"se/internal/msg"
+)
+
+// The wiring files of chapter 6, copied from ch6/i2/contracts/ (TestEmbeddedContractsEqual keeps them equal).
+//
+//go:embed contracts/contracts.json contracts/ports.yaml contracts/wiring.yaml
+var contractFiles embed.FS
+
+// ErrNoResponders is the error of Conn.Request when no subscriber answers the subject.
+var ErrNoResponders = errors.New("nats: no responders available for request")
+
+// The forms of a workspace and of a standard name in a subject.
+var (
+	workspaceForm = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
+	nameForm      = regexp.MustCompile(`^[a-z0-9-]+/[a-z0-9-]+$`)
+	notInName     = regexp.MustCompile(`[^A-Za-z0-9_-]+`)
+)
+
+const (
+	// wait is how long a call or a read waits for its answer, unless Options say otherwise.
+	wait = 5 * time.Second
+	// maxBody is the largest message the hub carries (the daemon's MaxPayload). There are no chunks (R8).
+	maxBody = 8 << 20
+	// stampTime is the form of the stamp's `at`: UTC, RFC 3339 with milliseconds.
+	stampTime = "2006-01-02T15:04:05.000Z07:00"
+	// readSuffix ends the subject on which the writer of a value answers reads.
+	readSuffix = ".read"
+)
+
+// Contracts are the three files the wiring is loaded from: contracts.json, ports.yaml and wiring.yaml.
+type Contracts struct{ Names, Ports, Wiring []byte }
+
+// Embedded gives the wiring files built into se.
+func Embedded() Contracts {
+	read := func(n string) []byte { b, _ := contractFiles.ReadFile("contracts/" + n); return b }
+	return Contracts{Names: read("contracts.json"), Ports: read("ports.yaml"), Wiring: read("wiring.yaml")}
+}
+
+// Subject gives the hub subject of a standard name in workspace (MSG1 D5): se.<workspace>.<name>, with / as a dot.
+func Subject(workspace, name string) (string, error) {
+	if !workspaceForm.MatchString(workspace) {
+		return "", fmt.Errorf("the workspace %q is not one subject part (letters, digits, - and _)", workspace)
+	}
+	if !nameForm.MatchString(name) {
+		return "", fmt.Errorf("the name %q is not a standard name of two parts", name)
+	}
+	return "se." + workspace + "." + strings.Replace(name, "/", ".", 1), nil
+}
+
+// Workspace gives the workspace of the project whose top folder is top: its base name, as letters, digits, - and
+// _, and 8 hex digits of the SHA-256 of the full path, so that two projects of one folder name stay apart.
+func Workspace(top string) string {
+	base := strings.Trim(notInName.ReplaceAllString(filepath.Base(top), "-"), "-")
+	if base == "" {
+		base = "project"
+	}
+	sum := sha256.Sum256([]byte(top))
+	return base + "-" + hex.EncodeToString(sum[:4])
+}
+
+// Options are the choices of a bus that a test may change.
+type Options struct {
+	// Fixtures loads the recorded fixture of a default; nil leaves a fixture default without messages.
+	Fixtures func(path string) ([]msg.Message, error)
+	// Wait is how long a call or a read waits for an answer; 0 means 5 s.
+	Wait time.Duration
+}
+
+// Bus is the hub as the element instances of one process see it: one connection, the wiring, and the values this
+// process writes.
+type Bus struct {
+	conn      Conn
+	clock     sio.Clock
+	workspace string
+	wiring    *msg.Wiring
+	names     msg.Names
+	defaults  map[string]json.RawMessage
+	o         Options
+
+	mu        sync.Mutex
+	held      map[string][]byte // name -> the last write of this process, a JSON list
+	answering map[string]bool   // the requests this process answers
+}
+
+// Open loads the wiring of c and refuses to start on a fault (a *msg.WiringRefused). Then it starts or joins the
+// hub and gives the bus of workspace.
+func Open(m Machine, clock sio.Clock, workspace string, c Contracts, o Options) (*Bus, error) {
+	w, names, defaults, err := load(c)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := Subject(workspace, "a/b"); err != nil {
+		return nil, err
+	}
+	conn, _, err := Start(m, clock, workspace)
+	if err != nil {
+		return nil, err
+	}
+	return newBus(conn, clock, workspace, w, names, defaults, o), nil
+}
+
+// NewBus gives the bus over conn for workspace, with the wiring of c. It refuses a wiring with a fault.
+func NewBus(conn Conn, clock sio.Clock, workspace string, c Contracts, o Options) (*Bus, error) {
+	w, names, defaults, err := load(c)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := Subject(workspace, "a/b"); err != nil {
+		return nil, err
+	}
+	return newBus(conn, clock, workspace, w, names, defaults, o), nil
+}
+
+func newBus(conn Conn, clock sio.Clock, workspace string, w *msg.Wiring, names msg.Names,
+	defaults map[string]json.RawMessage, o Options) *Bus {
+	if o.Wait == 0 {
+		o.Wait = wait
+	}
+	return &Bus{conn: conn, clock: clock, workspace: workspace, wiring: w, names: names, defaults: defaults, o: o,
+		held: map[string][]byte{}, answering: map[string]bool{}}
+}
+
+// load reads the names, the wiring and the defaults of c.
+func load(c Contracts) (*msg.Wiring, msg.Names, map[string]json.RawMessage, error) {
+	names, err := msg.ParseNames(c.Names)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	w, err := msg.LoadWiring(c.Ports, c.Wiring, names)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	var doc struct {
+		Values map[string]struct {
+			Default json.RawMessage `json:"default"`
+		} `json:"values"`
+	}
+	if err := json.Unmarshal(c.Names, &doc); err != nil {
+		return nil, nil, nil, fmt.Errorf("contracts.json: %w", err)
+	}
+	defaults := map[string]json.RawMessage{}
+	for n, v := range doc.Values {
+		defaults[n] = v.Default
+	}
+	return w, names, defaults, nil
+}
+
+// Wiring gives the loaded wiring.
+func (b *Bus) Wiring() *msg.Wiring { return b.wiring }
+
+// Workspace gives the bus's workspace.
+func (b *Bus) Workspace() string { return b.workspace }
+
+// Close ends the bus's connection. The values this process wrote are no longer read.
+func (b *Bus) Close() { b.conn.Close() }
+
+// Port gives the port of instance, an instance that wiring.yaml loads.
+func (b *Bus) Port(instance string) (sio.HubPort, error) {
+	if !slices.Contains(b.wiring.Instances(), instance) {
+		return nil, refused("no instance "+instance+" in the wiring",
+			"an element opens its port by its instance name in wiring.yaml: "+strings.Join(b.wiring.Instances(), ", "),
+			"use the instance name of the element, or add the instance to wiring.yaml")
+	}
+	return &port{b: b, instance: instance}, nil
+}
+
+// port is one instance's port on the bus.
+type port struct {
+	b        *Bus
+	instance string
+}
+
+// role checks that the port's instance may act on name: as its writer or responder (lead), or as one of its
+// readers or callers. It gives the name and its subject.
+func (p *port) role(name, kind string, lead bool) (msg.Name, string, error) {
+	n, ok := p.b.names[name]
+	if !ok {
+		return n, "", refused("no standard name "+name, "a name of "+msg.Contracts,
+			"use a name that contracts.json defines")
+	}
+	if n.Kind != kind {
+		return n, "", refused(name+" is a "+n.Kind+", not a "+kind, "a "+kind+" name for this operation",
+			"use the operation of a "+n.Kind)
+	}
+	subject, err := Subject(p.b.workspace, name)
+	if err != nil {
+		return n, "", err
+	}
+	l, _ := p.b.wiring.Lead(name)
+	if lead {
+		if l.Instance != p.instance {
+			what := map[string]string{msg.KindValue: "writes", msg.KindRequest: "answers"}[kind]
+			return n, "", refused(p.instance+" "+what+" "+name+", but the wiring names "+l.Instance,
+				"only "+l.Instance+" "+what+" "+name+" (wiring.yaml, one lead per name)",
+				"bind a port of "+p.instance+" to "+name+" in wiring.yaml in place of "+l.String())
+		}
+		return n, subject, nil
+	}
+	if !slices.ContainsFunc(p.b.wiring.Followers(name), func(r msg.PortRef) bool { return r.Instance == p.instance }) {
+		what := map[string]string{msg.KindValue: "reads", msg.KindRequest: "calls"}[kind]
+		return n, "", refused(p.instance+" "+what+" "+name+", but no port of "+p.instance+" is bound to it",
+			"an instance "+what+" only the names its ports are bound to in wiring.yaml",
+			"bind a port of "+p.instance+" to "+name+" in wiring.yaml")
+	}
+	return n, subject, nil
+}
+
+// stamp stamps m with the bus's time and the port's instance, and encodes it. A settings message keeps `source`
+// for its origin (MSG1.1 open 1). Encode stamps m in place.
+func (p *port) stamp(m msg.Message) ([]byte, error) {
+	s := m.Stamped()
+	s.At = p.b.clock.Now().UTC().Format(stampTime)
+	if msg.NameOf(m) != "settings" {
+		s.Source = p.instance
+	}
+	return msg.Encode(m)
+}
+
+// list encodes ms of type typ as a JSON list, stamped; one is one message when single is set.
+func (p *port) list(name, typ string, ms []msg.Message, single bool) ([]byte, error) {
+	parts := make([][]byte, 0, len(ms))
+	for _, m := range ms {
+		if got := msg.NameOf(m); got != typ {
+			return nil, refused(fmt.Sprintf("%s sends a %s message on %s", p.instance, got, name),
+				fmt.Sprintf("%s carries %s messages", name, typ), "send a "+typ+" message on "+name)
+		}
+		b, err := p.stamp(m)
+		if err != nil {
+			return nil, err
+		}
+		parts = append(parts, b)
+	}
+	out := append(append([]byte("["), bytes.Join(parts, []byte(","))...), ']')
+	if single && len(parts) == 1 {
+		out = parts[0]
+	}
+	if len(out) > maxBody {
+		return nil, refused(fmt.Sprintf("the message on %s has %d bytes", name, len(out)),
+			fmt.Sprintf("a message of at most %d bytes", maxBody), "send less on "+name+", or split the value")
+	}
+	return out, nil
+}
+
+func (p *port) Write(name string, ms ...msg.Message) error {
+	n, subject, err := p.role(name, msg.KindValue, true)
+	if err != nil {
+		return err
+	}
+	data, err := p.list(name, n.Type, ms, false)
+	if err != nil {
+		return err
+	}
+	b := p.b
+	b.mu.Lock()
+	_, answers := b.held[name]
+	b.held[name] = data
+	b.mu.Unlock()
+	if !answers {
+		if _, err := b.conn.Subscribe(subject+readSuffix, func([]byte) []byte {
+			b.mu.Lock()
+			defer b.mu.Unlock()
+			return append(append([]byte(`{"answer":`), b.held[name]...), '}')
+		}); err != nil {
+			b.mu.Lock()
+			delete(b.held, name)
+			b.mu.Unlock()
+			return p.lost(err)
+		}
+	}
+	if err := b.conn.Publish(subject, data); err != nil {
+		return p.lost(err)
+	}
+	return b.conn.Flush()
+}
+
+func (p *port) Read(name string) (sio.Value, error) {
+	n, subject, err := p.role(name, msg.KindValue, false)
+	if err != nil {
+		return sio.Value{}, err
+	}
+	raw, err := p.b.conn.Request(subject+readSuffix, nil, p.b.o.Wait)
+	if errors.Is(err, ErrNoResponders) {
+		return p.b.fallback(name, n.Type)
+	}
+	if err != nil {
+		return sio.Value{}, refused("the writer of "+name+" did not answer the read: "+err.Error(),
+			"the writer of a value answers each read at once", "run the command again")
+	}
+	ms, err := reply(name, n.Type, raw)
+	if err != nil {
+		return sio.Value{}, err
+	}
+	return sio.Value{Name: name, Messages: ms, Provided: true}, nil
+}
+
+func (p *port) Watch(name string, fn func(sio.Value)) (func(), error) {
+	n, subject, err := p.role(name, msg.KindValue, false)
+	if err != nil {
+		return nil, err
+	}
+	stop, err := p.b.conn.Subscribe(subject, func(data []byte) []byte {
+		if ms, err := decodeList(data, n.Type); err == nil { // a write this build cannot read is not delivered
+			fn(sio.Value{Name: name, Messages: ms, Provided: true})
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, p.lost(err)
+	}
+	return stop, nil
+}
+
+func (p *port) Call(name string, ask msg.Message) ([]msg.Message, error) {
+	n, subject, err := p.role(name, msg.KindRequest, false)
+	if err != nil {
+		return nil, err
+	}
+	data, err := p.list(name, n.Type, []msg.Message{ask}, true)
+	if err != nil {
+		return nil, err
+	}
+	raw, err := p.b.conn.Request(subject, data, p.b.o.Wait)
+	if err != nil {
+		lead, _ := p.b.wiring.Lead(name)
+		cause := "no responder answers " + name
+		if !errors.Is(err, ErrNoResponders) {
+			cause = "the responder of " + name + " did not answer: " + err.Error()
+		}
+		return nil, refused(cause, lead.Instance+" answers "+name+" while se runs",
+			"run the command again; if it fails again, check that "+lead.Instance+" runs")
+	}
+	return reply(name, n.Answers, raw)
+}
+
+func (p *port) Answer(name string, fn func(ask msg.Message) ([]msg.Message, error)) (func(), error) {
+	n, subject, err := p.role(name, msg.KindRequest, true)
+	if err != nil {
+		return nil, err
+	}
+	b := p.b
+	b.mu.Lock()
+	twice := b.answering[name]
+	b.answering[name] = true
+	b.mu.Unlock()
+	if twice {
+		return nil, refused(p.instance+" answers "+name+" twice", "one responder per request",
+			"stop the first responder before a second one answers")
+	}
+	stop, err := b.conn.Subscribe(subject, func(data []byte) []byte { return p.respond(name, n, fn, data) })
+	if err != nil {
+		b.mu.Lock()
+		delete(b.answering, name)
+		b.mu.Unlock()
+		return nil, p.lost(err)
+	}
+	return func() {
+		stop()
+		b.mu.Lock()
+		delete(b.answering, name)
+		b.mu.Unlock()
+	}, nil
+}
+
+// respond reads an ask strictly, runs fn and gives the reply (#Reply): the answer, or the refusal.
+func (p *port) respond(name string, n msg.Name, fn func(msg.Message) ([]msg.Message, error), data []byte) []byte {
+	ask, _ := msg.New(n.Type)
+	if err := msg.DecodeInto(data, ask); err != nil {
+		return refusedReply(asRefusal(err, name, p.instance))
+	}
+	out, err := fn(ask)
+	if err != nil {
+		return refusedReply(asRefusal(err, name, p.instance))
+	}
+	body, err := p.list(name, n.Answers, out, true)
+	if err != nil {
+		return refusedReply(asRefusal(err, name, p.instance))
+	}
+	return append(append([]byte(`{"answer":`), body...), '}')
+}
+
+// lost is the refusal when the connection to the hub fails. A client then starts or joins the hub again (H9).
+func (p *port) lost(err error) error {
+	return refused("the connection to the hub failed: "+err.Error(), "the hub answers while se runs",
+		"run the command again: se starts or joins the hub")
+}
+
+// fallback gives the default of a value while no writer answers, not provided (R2, R3).
+func (b *Bus) fallback(name, typ string) (sio.Value, error) {
+	v := sio.Value{Name: name}
+	raw := b.defaults[name]
+	var shape map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &shape); err != nil || len(shape) == 0 {
+		return v, nil // #Empty, or no default
+	}
+	if u, ok := shape["unknown"]; ok && len(shape) == 1 {
+		v.Unknown = string(u) == "true"
+		return v, nil
+	}
+	if f, ok := shape["fixture"]; ok && len(shape) == 1 {
+		_ = json.Unmarshal(f, &v.Fixture)
+		if b.o.Fixtures != nil {
+			ms, err := b.o.Fixtures(v.Fixture)
+			if err != nil {
+				return v, fmt.Errorf("the default of %s, the fixture %s: %w", name, v.Fixture, err)
+			}
+			v.Messages = ms
+		}
+		return v, nil
+	}
+	m, _ := msg.New(typ)
+	if err := msg.DecodeInto(raw, m); err != nil {
+		return v, fmt.Errorf("the default of %s in contracts.json: %w", name, err)
+	}
+	v.Messages = []msg.Message{m}
+	return v, nil
+}
+
+// reply reads a reply (#Reply) on name whose answer has type typ: one message or a list.
+func reply(name, typ string, raw []byte) ([]msg.Message, error) {
+	var r struct {
+		Answer  json.RawMessage `json:"answer"`
+		Refused *msg.Refusal    `json:"refused"`
+	}
+	if err := json.Unmarshal(raw, &r); err != nil {
+		return nil, refused("the reply on "+name+" is not a reply: "+err.Error(),
+			`{"answer": …} or {"refused": …}`, "update se on both sides")
+	}
+	if r.Refused != nil {
+		return nil, r.Refused
+	}
+	ms, err := decodeList(r.Answer, typ)
+	if err != nil {
+		var x *msg.Refusal
+		if errors.As(err, &x) {
+			c := *x
+			c.Cause = "the answer on " + name + ": " + c.Cause
+			return nil, &c
+		}
+		return nil, err
+	}
+	return ms, nil
+}
+
+// decodeList reads one message or a JSON list of messages of type typ, strictly.
+func decodeList(data []byte, typ string) ([]msg.Message, error) {
+	var parts []json.RawMessage
+	if t := bytes.TrimSpace(data); len(t) > 0 && t[0] == '[' {
+		if err := json.Unmarshal(t, &parts); err != nil {
+			return nil, err
+		}
+	} else {
+		parts = []json.RawMessage{data}
+	}
+	out := make([]msg.Message, 0, len(parts))
+	for _, p := range parts {
+		m, _ := msg.New(typ)
+		if err := msg.DecodeInto(p, m); err != nil {
+			return nil, err
+		}
+		out = append(out, m)
+	}
+	return out, nil
+}
+
+// asRefusal gives err as a refusal: a *msg.Refusal as it is, any other error in the Q5 form.
+func asRefusal(err error, name, instance string) *msg.Refusal {
+	var r *msg.Refusal
+	if errors.As(err, &r) {
+		return r
+	}
+	return refused(instance+" failed to answer "+name+": "+err.Error(),
+		"the responder of "+name+" answers, or refuses with cause, expectation and remedy",
+		"fix the fault the cause names, then ask again")
+}
+
+// refusedReply gives the reply {"refused": r}.
+func refusedReply(r *msg.Refusal) []byte {
+	b, _ := json.Marshal(msg.Reply{Refused: r})
+	return b
+}
+
+// Lazy is a sio.Hub that opens its bus at the first Port call, so a command that uses no hub starts none.
+type Lazy struct {
+	mu   sync.Mutex
+	open func() (*Bus, error)
+	bus  *Bus
+}
+
+// NewLazy gives a hub that calls open at the first Port call; a failed open is tried again at the next.
+func NewLazy(open func() (*Bus, error)) *Lazy { return &Lazy{open: open} }
+
+func (l *Lazy) Port(instance string) (sio.HubPort, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.bus == nil {
+		b, err := l.open()
+		if err != nil {
+			return nil, err
+		}
+		l.bus = b
+	}
+	return l.bus.Port(instance)
+}
+
+func (l *Lazy) Close() {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.bus != nil {
+		l.bus.Close()
+		l.bus = nil
+	}
+}
+
+// WorkspaceEnv carries the workspace name to the programs se starts, beside its token (TokenEnv): a worker in
+// another folder then still uses the subjects of its workspace.
+const WorkspaceEnv = "SE_WORKSPACE"
+
+// OpenSE gives the bus of an se process in the project whose top folder is top. A program that se started joins
+// with the inherited token and workspace (env); any other se process starts or joins the hub for the workspace of
+// top. It loads the wiring first and refuses to start on a fault.
+func OpenSE(m Machine, clock sio.Clock, env map[string]string, top string, c Contracts, o Options) (*Bus, error) {
+	if env[TokenEnv] == "" {
+		return Open(m, clock, Workspace(top), c, o)
+	}
+	w, names, defaults, err := load(c)
+	if err != nil {
+		return nil, err
+	}
+	ws := env[WorkspaceEnv]
+	if ws == "" {
+		ws = Workspace(top)
+	}
+	if _, err := Subject(ws, "a/b"); err != nil {
+		return nil, refused("the workspace in "+WorkspaceEnv+" is not a workspace: "+err.Error(),
+			"se gives its programs the workspace name and its token", "start this program from se")
+	}
+	conn, err := Join(m, clock, env)
+	if err != nil {
+		return nil, err
+	}
+	return newBus(conn, clock, ws, w, names, defaults, o), nil
+}
