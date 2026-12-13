@@ -80,8 +80,8 @@ Where it stands:
   (5.5); a component is a part the setup installs (the se binary, a side tool, the benchmark). One element can need
   several work packages.
 - Work package size (DEC-U26, F57.h, F58.b): one thing per work package, cut by shape, not by a time limit. Each
-  gets its own worker. Design input and output are measured, never estimated; times stay in the local log. About
-  200 small work packages is fine. Each page is its own work package. The plan drops `days` in 6.4.
+  gets its own worker. Design input and output are measured, never estimated; times stay in the local log. Small
+  work packages are fine. Each page is its own work package. The plan drops `days` in 6.4.
 - Next: 6.4 work packages.
 
 Inputs from chapter 5: `ch5/i2/` (5.1 `5.1-pugh.md`; 5.4 `records.md`; 5.5 `elements/blackboxes.md`,

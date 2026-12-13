@@ -860,8 +860,6 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
   times stay in the local log, never in the repository or an issue. The retro lists the slowest work packages, and
   the next cut splits such work. The plan schedules by the order and count of work packages; `days` goes. Each page
   of the cockpit is its own work package, with a detailed design input.
-- **Why:** Estimates were too long; a measured time is true. Time is private. The person's earlier project of similar
-  size had about 180 work packages in about 60 groups, most groups with one to three work packages. A typical one had
-  one process sentence, one output, one or two owned files, one or two tests and one or two inputs. That shape is the
-  guide. Small work packages are fine; about 200 is fine for SE.
+- **Why:** Estimates were too long; a measured time is true. Time is private. A good size: one process sentence,
+  one output, one or two owned files, one or two tests and one or two inputs. Small work packages are fine.
 - **Applies to:** F57.h, F58.b, Story 11, Story 12, 6.4, `prelim/plan.yaml`.
