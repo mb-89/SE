@@ -932,6 +932,8 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
   1,300). After the input bless, the build worker fills the design output, the page's second half
   (`prelim/README.md`, "Design output shape"): a few hundred words, more when it has many deviations or learnings.
   Today's preliminary cards stay as they are.
+  Only the sizes are the model, not the earlier form: the work item page (IF4.c), one page for the card, the design
+  input and the design output in all their states, is a page work package, and its design input designs the form.
 - **Why:** Design inputs written up front for every package would delay the start of the build. With the design input
   inside the loop, the first packages build while later ones are designed, and each design input uses what the
   earlier packages taught. This worked in earlier work.

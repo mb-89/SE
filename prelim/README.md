@@ -36,7 +36,9 @@ The page of a design input also shows its version history (DEC-U29).
 
 ## Design output shape
 
-The worker who builds the package fills the second half of its page (DEC-U30):
+The worker who builds the package fills the second half of its page (DEC-U30). These shapes fix the content, not the
+form; the work item page's own work package designs the form.
+
 
 1. **Bottom line**: what was built, and whether the output needs a decision of the person.
 2. **Deviations you accept**: each departure from the frozen design input, numbered (DV1, DV2, ...), with its reason
