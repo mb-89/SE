@@ -13,13 +13,15 @@ review: person
 
 SE's 22 tool manifests (`se/internal/app/registry/*.toml`) already generate the CLI, `se --list` and the MCP tools.
 This package moves them to YAML items (C10), adds what C5 asks (purpose and the manual steps each tool replaces) and
-an input schema per tool, and makes the registry the one source the harness plugin (AB1) and the pages read.
+an input schema per tool, and makes the registry the one source the harness plugin (AB1) and the pages read. Each
+entry declares its places: shell, session skill, agent tool (DEC-U2). A tool goes only where it declares something;
+only the commands the stories use are ported, and the rest are listed as dropped.
 
 ## Decisions to bless
 
 | # | Proposal | Because | Instead (rejected) |
 |---|---|---|---|
-| D1 | One YAML file per tool, `se/registry/<name>.yaml`, template `tool/2`: name, kind, owner element, purpose, replaces (the manual steps), inputs (a CUE schema reference), outputs, needs | C5; C10 (YAML for data people and agents edit) | Keep TOML manifests |
+| D1 | One YAML file per tool, `se/registry/<name>.yaml`, template `tool/2`: name, kind, owner element, purpose, replaces (the manual steps), places (shell, session, agent tool; DEC-U2), inputs (a CUE schema reference), outputs, needs | C5; C10 (YAML for data people and agents edit) | Keep TOML manifests |
 | D2 | The CLI's flags and the MCP tool's input schema are both generated from the tool's input schema (PS2 templates); help texts come from the schema's field help | One source, two doors (IF4.b, IF1.a); generated, never hand-written (DEC-3a) | Hand-written flag parsing per command |
 | D3 | Input correction (F33) sits in the generated parser: a value with exactly one close match (edit distance 1, or a unique prefix) is corrected and reported with the answer; two matches are refused with both named | Kept from today's `correct` and `cli.Closest`; one place for every tool | Each tool corrects its own input |
 | D4 | Progress (Q15): any tool call over 1 s* reports progress at least once a minute through the answer stream; the generated wrapper starts the reporter, the tool only names its steps | One rule everywhere; today's `cli/progress.go` already does it for some tools | Each tool reports by itself |
@@ -31,7 +33,7 @@ an input schema per tool, and makes the registry the one source the harness plug
    (F8.b, "tools first"); confirm in the black-box walk.
 2. **Step tools from chapters 4 to 7** (HANDOVER "port or drop": pugh, step 4.x, trace, check62, matrix, waves).
    Proposal: each ported script becomes one registry entry when its package ports it; this package moves only the
-   22 that exist.
+   existing tools that a story uses, and lists the dropped ones (DEC-U2).
 
 ## What this package covers
 
@@ -66,8 +68,8 @@ needs: [git]
 
 ## Goals and non-goals
 
-- G1: each of the 22 tools is in the registry with purpose and replaces, and reachable as a command and as an MCP
-  tool with the same inputs.
+- G1: each tool a story uses is in the registry with purpose, replaces and places, and reachable in each place it
+  declares, with the same inputs; each existing tool not ported is listed as dropped.
 - G2: a near-miss input is corrected and reported; an input with two corrections is refused naming both.
 - G3: an operation over a second reports progress at least once a minute.
 - Non-goals: new tools; the harness plugin (AB1).
@@ -79,7 +81,7 @@ Convert the manifests (one-time script, then deleted); `se/internal/registry/` r
 
 ## Test plan
 
-G1: a test lists the registry and calls each tool through both doors with its sample input. G2: table of near-miss
+G1: a test lists the registry and calls each tool in each place it declares, with its sample input. G2: table of near-miss
 and ambiguous inputs. G3: a slow fake tool with the fake clock.
 
 ## Builds on

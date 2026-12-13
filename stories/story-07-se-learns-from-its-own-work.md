@@ -43,17 +43,16 @@ The retro is agent-led, so it has no shell form.
 
 ### Accept a proposal
 ```page
-retro report: on proposal 2, press "Bless"
+retro report: on proposal 2, press "Accept"
 # expect: the proposal is accepted; the tool is built, and the step runs through it from then on
 ```
 ```session
-bless proposal 2 of the retro
+accept proposal 2 of the retro
 # expect: the same, through the chat
 ```
 
 ### Read the overhaul, which comes every few retros
 ```session
 /se:overhaul
-# expect: asks whether to run the benchmark first or to use the last run (F55.a)
 # expect: proposes guidance, tools or guardrails to switch off, each with its evidence
 ```

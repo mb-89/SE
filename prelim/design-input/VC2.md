@@ -79,7 +79,7 @@ Move checkpoint and handover out of `se/internal/state` into the Version control
 
 - G1: fake repository with two changed files of two steps; one checkpoint; one file committed; one warning.
 - G2: a test kills the session after a checkpoint (fake clock and files), restarts, and reads the report.
-- G3: a compaction event writes a commit without `SE-Step`; `se state` still shows the step open.
+- G3: a compaction event writes a commit without `SE-Step`; `se status` still shows the step open.
 
 ## Builds on
 

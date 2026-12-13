@@ -53,7 +53,7 @@ of date.
 ## Example
 
 ```
-$ se items query --template requirement --filter 'kind == "Interface"'
+Query(template: requirement, filter: "kind: Interface")
 IF1 Agent            docs/requirements/IF1.md
 IF2 Package managers docs/requirements/IF2.md
 ... 10 items, from memory in 2 ms

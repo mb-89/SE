@@ -28,7 +28,7 @@ work stands. Findings reach the agent at its next turn.
 ## Open points
 
 1. **Size of the restated state.** Problem: it costs tokens every compaction. Risk: low. Confidence: medium.
-   Proposal: under 200* tokens; the rest on `se state`.
+   Proposal: under 200* tokens; the rest in `se status`.
 2. **Copilot's hooks under ACP.** The docs do not say whether they fire (spike 1). Backlogged with Copilot.
 
 ## What this package covers

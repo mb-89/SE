@@ -69,7 +69,7 @@ SP1 > MSG1 > HUB1 > IT1 > ST1 > PS3 > PG4 > WQ5 > WQ6 (20.5 days)
 | AB3 | Fallback adapters - headless command line and a person | Agent binding | feature | - | AB2 | 1.5 | 27 | 3 | agent | high | [yes](design-input/AB3.md) |
 | WQ4 | Workers push their own package to dev | Work queue | feature | - | VC1, CK1, CK3 | 2.5 | 28 | 2 | person | medium | - |
 | LN1 | Notes and the field report | Learn | feature | - | LOG1, AB2, PC1 | 2.5 | 28.5 | 3 | person | medium | [yes](design-input/LN1.md) |
-| WQ6 | The ticket rail | Work queue | feature | - | WQ5, PG1 | 2 | 28.5 | 1 | person | low | - |
+| WQ6 | The cockpit's queue view | Work queue | feature | - | WQ5, PG1 | 2 | 28.5 | 1 | person | low | - |
 | BM1 | Benchmark replay | Benchmark | tool | - | LOG1, AB1 | 2 | 30.5 | 2 | person | low | - |
 | PG3 | Comments and share for review | Pages | feature | - | PG1 | 2.5 | 30.5 | 1 | person | medium | - |
 | LN2 | The retro | Learn | port | - | LOG1, LN1, WQ2 | 3 | 31 | 3 | person | low | - |
@@ -197,7 +197,7 @@ SP1 > MSG1 > HUB1 > IT1 > ST1 > PS3 > PG4 > WQ5 > WQ6 (20.5 days)
 - **In:** MSG1
 - **Out:** every tool registered once with its purpose and the manual steps it replaces; the CLI commands and the MCP tools generated from it; input corrected without doubt and reported; progress reported for long operations
 - **Where:** `se/internal/registry/`, `se/internal/cli/`
-- **Test:** each of the 21 existing tools is in the registry and reachable as a command and as an MCP tool; a near-miss input is corrected and reported; an operation over a second reports progress
+- **Test:** each tool a story uses is in the registry with its places (DEC-U2) and reachable in each place it declares; each existing tool not ported is listed as dropped; a near-miss input is corrected and reported; an operation over a second reports progress
 - **Builds on:** quack5 src/modules/mcp (one tool per registry action), src/failure (every refusal has a remedy); se1 internal/app/registry (22 TOML manifests) ([reuse](reuse.md))
 - **Days:** 2.5; review: person; confidence: medium
 
@@ -415,7 +415,7 @@ SP1 > MSG1 > HUB1 > IT1 > ST1 > PS3 > PG4 > WQ5 > WQ6 (20.5 days)
 - **Element:** Pages (feature); milestone M3
 - **Serves:** IF4.c, Q20, DEC-2a, DEC-2b
 - **In:** SP5, IT1
-- **Out:** one base page template; every page is one self-contained file that asks the server first and falls back to its own data; save in place or download
+- **Out:** one base page template on obs, obs-html and obs-html-style-generic (reused, behind the Pages door; DEP6); every page is one self-contained file that asks the server first and falls back to its own data; save in place or download
 - **Where:** `se/internal/pages/`, `se/process/pages/`
 - **Test:** a page opens offline with its data; with SE running it shows live data; an answer is saved in place in Chrome and downloaded elsewhere
 - **Builds on:** mb-89/obs, mb-89/obs-html, mb-89/obs-html-style-generic (outside tools, their own repositories); quack5 src/tui (window, panes, work), spec/design_output/editor.md, tree-view.md ([reuse](reuse.md))
@@ -453,9 +453,9 @@ SP1 > MSG1 > HUB1 > IT1 > ST1 > PS3 > PG4 > WQ5 > WQ6 (20.5 days)
 
 ### PG4 Reserved acts on a page
 - **Element:** Pages (feature); milestone M3
-- **Serves:** F64, F56.e, DEC-7c, DEC22
+- **Serves:** F64, F56.e, F15.e, DEC-7c, DEC22, DEC-U15
 - **In:** PG1, PS3
-- **Out:** bless, override, backlog, setting change and gate verdict are confirmed on a page by a person
+- **Out:** bless, override, backlog, setting change, gate verdict and release confirmation are confirmed on a page by a person
 - **Where:** `se/internal/pages/acts/`
 - **Test:** an act confirmed on the page is done and logged; the same act from an agent is refused and tells the person
 - **Builds on:** new work ([reuse](reuse.md))
@@ -521,13 +521,13 @@ SP1 > MSG1 > HUB1 > IT1 > ST1 > PS3 > PG4 > WQ5 > WQ6 (20.5 days)
 - **Builds on:** seold wrapup (se note, field report, cleanup), public-check (scrub with a clean blob store); quack5 spec/design_output/private.md ([reuse](reuse.md))
 - **Days:** 2.5; review: person; confidence: medium
 
-### WQ6 The ticket rail
+### WQ6 The cockpit's queue view
 - **Element:** Work queue (feature); milestone M3
 - **Serves:** F56.a, F57.c, DEC-2e
 - **In:** WQ5, PG1
-- **Out:** the page that lists the person's queue, the work buffer and the work in progress, each ticket linking to its page
+- **Out:** the cockpit's queue view, with the person's queue, the work buffer and the work in progress, each ticket linking to its work item page
 - **Where:** `se/internal/work/rail/`
-- **Test:** the rail shows a ticket per waiting item with a waiting-for-you filter, offline and live
+- **Test:** the queue view shows a ticket per waiting item with a waiting-for-you filter, offline and live
 - **Builds on:** quack5 src/ticket, src/modules/tickets ([reuse](reuse.md))
 - **Days:** 2; review: person; confidence: low
 
@@ -565,7 +565,7 @@ SP1 > MSG1 > HUB1 > IT1 > ST1 > PS3 > PG4 > WQ5 > WQ6 (20.5 days)
 - **Element:** Checks (feature); milestone M4
 - **Serves:** F15, DEC-9f
 - **In:** CK1, CK3, VC1
-- **Out:** a release merges dev into the release branch locally, runs the release suite and every monitor at full strictness, writes release notes with git-cliff
+- **Out:** a release merges dev into the release branch locally, runs the release suite and every monitor at full strictness, writes release notes with git-cliff; the push and the tag wait for the person's confirmation at the shell's prompt or on the release confirmation page (PG4)
 - **Where:** `se/internal/release/`
 - **Test:** a release with an open warning is refused; a clean release tags and writes notes; no CI is used
 - **Builds on:** seold start (version pins), release.toml ([reuse](reuse.md))

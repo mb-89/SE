@@ -177,7 +177,7 @@ The 5.x pick stands until the person decides; each design input repeats its poin
 ### WQ5 Bless and the person's queue
 - **quack5 src/pull (hand-out, hand-back, answers).** The person's tickets and the questions that hold a parent open.
 
-### WQ6 The ticket rail
+### WQ6 The cockpit's queue view
 - **quack5 src/ticket, src/modules/tickets.** Tickets as files with places.
 
 ### LN1 Notes and the field report

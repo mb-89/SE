@@ -65,3 +65,34 @@ Story 11 says "Bless input"; F56.c says the dev branch, Story 10 says `main`.
    in more than its name: entries registered per element, with no explain method per kind.
 9. Rows the usage no longer needs: Pages to Explain (no help page), Benchmark to Pages (the "benchmark ask" page has
    no usage), and the Undo rows while no story uses undo (C62-16).
+
+## Disposition (integrator)
+
+| Finding | Disposition |
+|---|---|
+| C62-1 | Open for the person: where an open note lives. R18, F54.b, DEC24, LN1 and LOG1 follow the answer (C62-24). |
+| C62-2 | Fixed: the cockpit has a settings view (IF4.c); F11.a, Story 3.1 and UC5 name it. |
+| C62-3 | Fixed: RG1 and the plan port only the tools a story uses, each with its places; the rest is listed as dropped. |
+| C62-4 | 6.4: packages for the cockpit's views, the status bar after SP6, `se status` and the filter library. |
+| C62-5 | VC1 keeps `Remotes`. 6.4: a package for components and the editable mode. |
+| C62-6 | RAID A26, with a spike planned in 6.4. |
+| C62-7 | Fixed: the project-scope command in Story 3.1 runs in the shell. |
+| C62-8 | Fixed: the button is "Accept". F22.e lets the chat accept, so it is no reserved act. |
+| C62-9 | Fixed: F22.g, UC13 and Story 7 ask about the benchmark only where it is installed. |
+| C62-10 | Fixed: IN1 D1 names `se/RUNME setup upgrade`; a session never updates SE. |
+| C62-11 | IN1 D3 fixed (jj with the undo tool's install). TL1 goes with C62-16: if `se tool` stays, 6.4 settles F62.c against DEC-U11. |
+| C62-12 | Fixed: IT1's example is a port call with the DEC-U5 filter. |
+| C62-13 | PS3 has the DEC26 flow. 6.3: one owner and one contract for `se push`. |
+| C62-14 | Fixed: PG4 and CK5 carry the release confirmation; the stories' README lists every reserved act of F64.a. |
+| C62-15 | Fixed: F57.f and Story 11 say green point. The plan's milestones give way to green points in 6.7. |
+| C62-16 | 6.4: each of UN1, SP3, TL1, TL2 gets a story usage or goes to the backlog; BM1 serves DEC-U12. |
+| C62-17 | 6.3: one element manifest for commands, help entries and settings. |
+| C62-18 | Fixed: WQ6 builds the cockpit's queue view. |
+| C62-19 | 6.3: one producer of the status summary. |
+| C62-20 | 6.3: one port for a person's act, with three adapters. |
+| C62-21 | Fixed: the Pages card and PG1 name obs, obs-html and obs-html-style-generic; RAID DEP6. |
+| C62-22 | Fixed: Story 3.1 and UC5 say where a project setting shows. |
+| C62-23 | Fixed: AB4 and VC2 say `se status`. |
+| C62-24 | Follows C62-1. |
+| C62-25 | RAID A27. |
+| Nits | EX1 keeps DEC-6f on purpose: DEC-U1 replaces it, and the trace still needs the link. "Dev branch" in the requirements is the default branch, `main`. RG1's count is gone. |

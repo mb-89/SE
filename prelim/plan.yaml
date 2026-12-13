@@ -363,7 +363,7 @@ packages:
   in: [MSG1]
   out: every tool registered once with its purpose and the manual steps it replaces; the CLI commands and the MCP tools generated from it; input corrected without doubt and reported; progress reported for long operations
   where: [se/internal/registry/, se/internal/cli/]
-  test: each of the 21 existing tools is in the registry and reachable as a command and as an MCP tool; a near-miss input is corrected and reported; an operation over a second reports progress
+  test: each tool a story uses is in the registry with its places (DEC-U2) and reachable in each place it declares; each existing tool not ported is listed as dropped; a near-miss input is corrected and reported; an operation over a second reports progress
   days: 2.5
   review: person
   confidence: medium
@@ -428,7 +428,7 @@ packages:
   kind: feature
   serves: [F15, DEC-9f]
   in: [CK1, CK3, VC1]
-  out: a release merges dev into the release branch locally, runs the release suite and every monitor at full strictness, writes release notes with git-cliff
+  out: a release merges dev into the release branch locally, runs the release suite and every monitor at full strictness, writes release notes with git-cliff; the push and the tag wait for the person's confirmation at the shell's prompt or on the release confirmation page (PG4)
   where: [se/internal/release/]
   test: a release with an open warning is refused; a clean release tags and writes notes; no CI is used
   days: 2
@@ -508,7 +508,7 @@ packages:
   kind: feature
   serves: [IF4.c, Q20, DEC-2a, DEC-2b]
   in: [SP5, IT1]
-  out: one base page template; every page is one self-contained file that asks the server first and falls back to its own data; save in place or download
+  out: one base page template on obs, obs-html and obs-html-style-generic (reused, behind the Pages door; DEP6); every page is one self-contained file that asks the server first and falls back to its own data; save in place or download
   where: [se/internal/pages/, se/process/pages/]
   test: a page opens offline with its data; with SE running it shows live data; an answer is saved in place in Chrome and downloaded elsewhere
   days: 2.5
@@ -545,9 +545,9 @@ packages:
   title: Reserved acts on a page
   element: Pages
   kind: feature
-  serves: [F64, F56.e, DEC-7c, DEC22]
+  serves: [F64, F56.e, F15.e, DEC-7c, DEC22, DEC-U15]
   in: [PG1, PS3]
-  out: bless, override, backlog, setting change and gate verdict are confirmed on a page by a person
+  out: bless, override, backlog, setting change, gate verdict and release confirmation are confirmed on a page by a person
   where: [se/internal/pages/acts/]
   test: an act confirmed on the page is done and logged; the same act from an agent is refused and tells the person
   days: 2
@@ -622,14 +622,14 @@ packages:
   confidence: low
   milestone: M3
 - id: WQ6
-  title: The ticket rail
+  title: The cockpit's queue view
   element: Work queue
   kind: feature
   serves: [F56.a, F57.c, DEC-2e]
   in: [WQ5, PG1]
-  out: the page that lists the person's queue, the work buffer and the work in progress, each ticket linking to its page
+  out: the cockpit's queue view, with the person's queue, the work buffer and the work in progress, each ticket linking to its work item page
   where: [se/internal/work/rail/]
-  test: the rail shows a ticket per waiting item with a waiting-for-you filter, offline and live
+  test: the queue view shows a ticket per waiting item with a waiting-for-you filter, offline and live
   days: 2
   review: person
   confidence: low

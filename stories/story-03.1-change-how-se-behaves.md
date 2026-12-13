@@ -12,7 +12,7 @@ As a user, I want to change how SE behaves while I work, for this chat or for th
 | You do | SE does |
 |---|---|
 | Type a settings command in the chat for this chat: the level of a monitor's finding, a rule, or a value | Changes it at once, logs it, and keeps it until this chat ends |
-| Type the same command for the project | Writes it into the project's marker file, records who changed it, when and why, and lists it at each session start |
+| Set it for the project, in the shell or on the cockpit's settings view | Writes it into `se.yaml`, and records who changed it, when and why. `cfg get` and the settings view show it as long as it differs from the default |
 | Ask what is set | Shows each setting that differs from SE's default, and where it comes from |
 | Change any setting, also to override a guard, or every guard at once | Does it. Only your command changes a setting, never the agent. The defaults are SE's advice; a change is your call. Each override is logged, and the retro reads it |
 | Add a component for the project, or switch one off that it does not use | Loads only the components the project chose. Your own components stay in your own repository |
@@ -42,10 +42,10 @@ se cfg set finding.no-example warn --project --why "the old requirements have no
 se cfg set finding.no-example warn
 # expect: refused: "the shell has no chat; give --project"
 ```
-A project setting is a reserved act: the shell or the SE page, never the chat (F11.d, F64, DEC22).
+A project setting is a reserved act: the shell or the cockpit's settings view, never the chat (F11.d, F64, DEC22).
 ```session
 /se:cfg set finding.no-example warn --project
-# expect: refused: "a project setting is set in the shell or on the SE page"
+# expect: refused: "a project setting is set in the shell or on the cockpit's settings view"
 ```
 If spike SP7 holds, SE catches this typed command before the model and applies it: the person typed it, so it counts
 as the person's act.
@@ -80,8 +80,8 @@ se/RUNME setup install cad
 se/RUNME setup list
 # expect: SE and each installed component with its version; cad is in it
 ```
-```session
-/se:cfg set component.release-notes off --project --why "we release no notes"
+```shell
+se cfg set component.release-notes off --project --why "we release no notes"
 # expect: the next session does not load release-notes
 ```
 At start, SE searches the project's Git remotes for component repositories and lists each one it finds as available.

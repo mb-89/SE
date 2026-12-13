@@ -55,7 +55,7 @@ reason; the next force push passes, the one after is refused again. The retro li
 ```
 refused: git push --force origin dev
   guard: git.force-push (level: error)
-  expected: an agent pushes to dev through `se push` (merge, checks, push with lease; DEC-U10)
+  expected: an agent pushes to dev through `se push` (merge onto main, checks on the merged result, push; DEC26, DEC-U10)
   remedy: call the push tool se push
   override (person only): se override git.force-push --once --reason "<why>"
 ```

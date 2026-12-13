@@ -54,8 +54,15 @@ Where it stands:
 - Guards: `cfg set guard.* off --batch --why` switches every guard off and replaces old SE's god mode; the one-action
   override of DEC-7f stays for a single refusal (DEC-U6).
 - Carried to 6.4: rename the element Explain to Help (6.3, ID kept); `se checkpoint` in RG1 and VC2 is
-  not in any story; `prelim/acceptance.md` is replaced by 6.2; F61.f and F37.e (delta review at each gate) are parked.
-- Next: 6.2, the consistency check: tools first, then a fresh reader.
+  not in any story; `prelim/acceptance.md` is replaced by 6.5 and 6.6; F61.f and F37.e (delta review at each gate)
+  are parked.
+- 6.2 is done: tools at exit 0, then a fresh reader (`ch6/i2/consistency.md`, 25 findings, 9 notes for 6.3). Its
+  "Disposition" section says what was fixed and what is carried to 6.3, 6.4 or the person. Fixed: the cockpit's
+  settings view (F11.a, IF4.c), green points in F57.f, the benchmark only where installed (F22.g, UC13), "Accept" for
+  retro proposals, RAID A26 (pages from a cloud session), A27 (components), DEP6 (obs), RG1 places, PG4 release
+  confirmation, WQ6 as the cockpit's queue view, stale lines in IN1, IT1, PS3, AB4, VC1, VC2.
+- Open for the person: C62-1, where an open note lives (it must outlive the session and be seen by the gate).
+- Next: 6.3, contracts between elements, with the reader's notes for 6.3.
 
 Inputs from chapter 5: `ch5/i2/` (5.1 `5.1-pugh.md`; 5.4 `records.md`; 5.5 `elements/blackboxes.md`,
 `elements/interfaces.md`; 5.6 `fit/`, mostly `fit/budgets.md` and `fit/walk-round2.md`). The trace is mechanical:

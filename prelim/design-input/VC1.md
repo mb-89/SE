@@ -21,7 +21,7 @@ adapters on one contract suite.
 | # | Proposal | Because | Instead (rejected) |
 |---|---|---|---|
 | D1 | The port has five groups and nothing else: **record** (`Commit(msg, trailers, paths)`), **read** (`Log`, `Show`, `Files`, `Changed`), **branch** (`Branch`, `Branches`, `Checkout`, `CheckoutNew`, `DefaultBranch`, `BranchDelete`), **combine** (`Merge`, `FastForward`), **exchange** (`Fetch`, `PushWithLease`, `Tag`, `Tags`) | A lean interface: elements say what, never how (the person; DEC28) | Keep all 28 calls: every element can reach git details |
-| D2 | Drop from the port: `Untracked`, `WorktreeAdd`, `WorktreeRemove`, `LogSince`, `TagTarget`, `Remotes` (no caller outside the module); `Stash` and `Unstash` stay only until VC2 removes their one caller | No caller, no call (Rules pull their weight) | Keep them "for later" |
+| D2 | Drop from the port: `Untracked`, `WorktreeAdd`, `WorktreeRemove`, `LogSince`, `TagTarget` (no caller outside the module). `Remotes` stays: Installation finds components on the clone's remotes (DEC-U11); `Stash` and `Unstash` stay only until VC2 removes their one caller | No caller, no call (Rules pull their weight) | Keep them "for later" |
 | D3 | `PushWithLease(remote, branch, expected)` runs `git push --force-with-lease=<branch>:<expected>` only when `expected` is the remote branch's last fetched id, and otherwise a plain push; a refused push returns a typed error `Moved{Remote, Branch, Now}` | Git's push is the lock for workers (DEC26); the caller must tell "moved" from "failed" | A plain push and parse git's English output |
 | D4 | `Identity` and `SetIdentity` move to Installation's own door (they are set once at install) | Only `install` calls them | Keep them on the port |
 

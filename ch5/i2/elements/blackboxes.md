@@ -17,7 +17,7 @@ Ports and adapters: an element reaches an outside tool or channel only through a
 - **Does:** the person's door: every page is one self-contained file that tries the server first and falls back to its own data (2a); answers are saved in place or downloaded (2b); forms are built from the template, one widget per field type (2c); comments stay private in the file (2d); a reserved act is confirmed on a page (7c).
 - **Design rules:** page, item, request, answer.
 - **Depends on:** Process steps (forms come from the templates), Settings (which acts are reserved). **Used by:** no element.
-- **Make, reuse:** make (Go templates, own widgets); reuse the browser's File System Access.
+- **Make, reuse:** reuse obs, obs-html and obs-html-style-generic for the frame, the Markdown dialect and its queries, kept running behind the Pages door (CR-19 6.1, DEP6); reuse the browser's File System Access.
 - **Drivers:** the person works by hand through it; replaceable by another front end.
 
 ## Process
