@@ -1,0 +1,285 @@
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"os"
+	"strings"
+	"testing"
+	"time"
+
+	"se/internal/hub"
+	"se/internal/hub/fakehub"
+	sio "se/internal/io"
+	"se/internal/io/clock"
+	"se/internal/io/harness"
+	"se/internal/msg"
+	"se/internal/msg/kit"
+)
+
+// events gives the recorded session of testdata/session.jsonl, one event per line.
+func events(t *testing.T) [][]byte {
+	t.Helper()
+	b, err := os.ReadFile("testdata/session.jsonl")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return bytes.Split(bytes.TrimSpace(b), []byte("\n"))
+}
+
+// kind gives the hook event name of a payload.
+func kind(b []byte) string {
+	var m struct {
+		Hook string `json:"hook_event_name"`
+	}
+	_ = json.Unmarshal(b, &m)
+	return m.Hook
+}
+
+// reply gives the scripted reply of guard/check with the verdict v.
+func reply(v *msg.Verdict) json.RawMessage {
+	v.Type, v.V = "verdict", 1
+	b, _ := json.Marshal(map[string]any{"answer": v})
+	return b
+}
+
+// allow is a verdict that lets the call through.
+func allow() *msg.Verdict { return &msg.Verdict{Allow: true, Reason: "no guard objects"} }
+
+// pre gives a PreToolUse event of tool with the tool input in.
+func pre(tool string, in map[string]any) []byte {
+	b, _ := json.Marshal(map[string]any{"session_id": "s-1", "cwd": "/work/proj", "hook_event_name": "PreToolUse",
+		"tool_name": tool, "tool_input": in})
+	return b
+}
+
+// static gives a hub on a static router of its own (HUB1.3) with the wait w; no responder lives on it.
+func static(t *testing.T, w time.Duration) (sio.Hub, *hub.Bus) {
+	t.Helper()
+	b, err := hub.OpenStatic(hub.NewStatic(), clock.NewFake(time.Date(2026, 12, 13, 9, 0, 0, 0, time.UTC)), "proj-0000abcd",
+		hub.Embedded(), hub.Options{Wait: w})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(b.Close)
+	return busHub{b}, b
+}
+
+// busHub is a sio.Hub over one bus.
+type busHub struct{ b *hub.Bus }
+
+func (h busHub) Port(i string) (sio.HubPort, error) { return h.b.Port(i) }
+func (h busHub) Close()                             {}
+
+// T1 (card): a recorded session passes through: each event passes, the tool calls reach guard/check in order,
+// and session/events reads each session event.
+func TestARecordedSessionPassesThrough(t *testing.T) {
+	h := fakehub.New(t, instance)
+	h.Script(
+		fakehub.Call{Name: "guard/check", Ask: json.RawMessage(`{"type":"action","v":1,"actor":"agent","via":"hook","tool":"bash","args":["git status"],"paths":[]}`), Reply: reply(allow())},
+		fakehub.Call{Name: "guard/check", Ask: json.RawMessage(`{"type":"action","v":1,"actor":"agent","via":"hook","tool":"ToolSearch","args":[],"paths":[]}`), Reply: reply(allow())},
+		fakehub.Call{Name: "guard/check", Ask: json.RawMessage(`{"type":"action","v":1,"actor":"agent","via":"hook","tool":"mcp__se__se_ping","args":[],"paths":[]}`), Reply: reply(allow())},
+	)
+	var seen []string
+	for _, ev := range events(t) {
+		code, out, errs := run(ev, nil, h.Hub())
+		if code != 0 || out != "" || errs != "" {
+			t.Errorf("%s: exit %d, stdout %q, stderr %q; want exit 0 and no output", kind(ev), code, out, errs)
+		}
+		if k := kind(ev); k == "SessionStart" || k == "PreCompact" || k == "SessionEnd" {
+			v := h.Read("session/events")
+			if !v.Provided || len(v.Messages) != 1 {
+				t.Fatalf("%s: session/events %+v; want one message", k, v)
+			}
+			seen = append(seen, v.Messages[0].(*msg.Session).Event)
+		}
+	}
+	if got := strings.Join(seen, " "); got != "start compaction resume end" {
+		t.Errorf("session/events read %q; want start compaction resume end", got)
+	}
+	h.Done()
+}
+
+// T2: a refusing verdict is the answer: exit 2 with cause and remedy.
+func TestARefusalIsTheAnswer(t *testing.T) {
+	h := fakehub.New(t, instance)
+	v := kit.Load(t, "verdict/a-force-push-refused.yaml")[0].(*msg.Verdict)
+	h.Script(fakehub.Call{Name: "guard/check", Reply: reply(v)})
+	code, out, errs := run(pre("Bash", map[string]any{"command": "git push --force origin main"}), nil, h.Hub())
+	if code != 2 || out != "" || !strings.Contains(errs, v.Cause) || !strings.Contains(errs, v.Remedy) {
+		t.Errorf("a refusal: exit %d, stdout %q, stderr %q; want exit 2 with cause and remedy", code, out, errs)
+	}
+	h.Done()
+}
+
+// critical fails t unless the answer passes with a critical finding that names the remedy, as JSON context of a
+// tool event.
+func critical(t *testing.T, what string, code int, out, errs string, tool bool) {
+	t.Helper()
+	text := out
+	if tool {
+		var a struct {
+			Spec struct {
+				Context string `json:"additionalContext"`
+			} `json:"hookSpecificOutput"`
+		}
+		if err := json.Unmarshal([]byte(out), &a); err != nil {
+			t.Errorf("%s: stdout %q is no hook JSON: %v", what, out, err)
+		}
+		text = a.Spec.Context
+	}
+	if code != 0 || errs != "" || !strings.Contains(text, "critical") || !strings.Contains(text, "remedy") {
+		t.Errorf("%s: exit %d, stdout %q, stderr %q; want exit 0 and a critical finding with its remedy", what, code, out, errs)
+	}
+}
+
+// T3 (hub off, HUB1.3): with no responder of guard/check the call passes with a critical finding.
+func TestNoResponderPasses(t *testing.T) {
+	h, _ := static(t, wait)
+	code, out, errs := run(pre("Bash", map[string]any{"command": "git status"}), nil, h)
+	critical(t, "no responder", code, out, errs, true)
+	start := []byte(`{"session_id":"s-1","hook_event_name":"SessionStart","source":"startup"}`)
+	if code, out, errs := run(start, nil, h); code != 0 || out != "" || errs != "" {
+		t.Errorf("SessionStart on the static router: exit %d, stdout %q, stderr %q; want a silent write", code, out, errs)
+	}
+}
+
+// failing is a hub that cannot open a port.
+type failing struct{}
+
+func (failing) Port(string) (sio.HubPort, error) {
+	return nil, errors.New("no hub answers at 127.0.0.1:4222")
+}
+func (failing) Close() {}
+
+// T4: with no hub, a tool call and a session start pass with a critical finding.
+func TestNoHubPasses(t *testing.T) {
+	code, out, errs := run(pre("Bash", map[string]any{"command": "git status"}), nil, failing{})
+	critical(t, "no hub, PreToolUse", code, out, errs, true)
+	code, out, errs = run([]byte(`{"session_id":"s-1","hook_event_name":"SessionStart","source":"startup"}`), nil, failing{})
+	critical(t, "no hub, SessionStart", code, out, errs, false)
+	if code, out, errs := run([]byte(`{"hook_event_name":`), nil, failing{}); code != 0 || out != "" || errs != "" {
+		t.Errorf("broken input: exit %d, stdout %q, stderr %q; want exit 0 and no output", code, out, errs)
+	}
+}
+
+// T5: a responder that hangs: the client passes after the wait.
+func TestASlowResponderPasses(t *testing.T) {
+	h, b := static(t, 50*time.Millisecond)
+	p, err := b.Port("process") // the responder of guard/check in wiring.yaml
+	if err != nil {
+		t.Fatal(err)
+	}
+	release := make(chan struct{})
+	defer close(release)
+	if _, err := p.Answer("guard/check", func(msg.Message) ([]msg.Message, error) { <-release; return []msg.Message{allow()}, nil }); err != nil {
+		t.Fatal(err)
+	}
+	t0 := time.Now()
+	code, out, errs := run(pre("Bash", map[string]any{"command": "git status"}), nil, h)
+	critical(t, "a slow responder", code, out, errs, true)
+	if took := time.Since(t0); took > time.Second {
+		t.Errorf("the client waited %v; want about the wait of 50 ms", took)
+	}
+}
+
+// T6: the session message of each session event and the role from the environment.
+func TestTheSessionMessage(t *testing.T) {
+	for _, c := range []struct {
+		raw   string
+		env   map[string]string
+		event string
+		role  string
+		pkg   string
+	}{
+		{`{"session_id":"s-1","hook_event_name":"SessionStart","source":"startup"}`, nil, "start", "main", ""},
+		{`{"session_id":"s-1","hook_event_name":"SessionStart","source":"clear"}`, nil, "start", "main", ""},
+		{`{"session_id":"s-1","hook_event_name":"SessionStart","source":"resume"}`, nil, "resume", "main", ""},
+		{`{"session_id":"s-1","hook_event_name":"SessionStart","source":"compact"}`, nil, "resume", "main", ""},
+		{`{"session_id":"s-1","hook_event_name":"PreCompact","trigger":"auto"}`, nil, "compaction", "main", ""},
+		{`{"session_id":"s-1","hook_event_name":"SessionEnd","reason":"clear"}`, map[string]string{"SE_ROLE": "worker", "SE_PACKAGE": "WP-12"}, "end", "worker", "WP-12"},
+	} {
+		ev, err := harness.Real{}.Event([]byte(c.raw))
+		if err != nil {
+			t.Fatalf("%s: %v", c.raw, err)
+		}
+		s, ok := session(ev, c.env)
+		if !ok || s == nil {
+			t.Errorf("%s: no session message", c.raw)
+			continue
+		}
+		if s.Event != c.event || s.Role != c.role || s.Package != c.pkg || s.Session != "s-1" || s.Harness != "claude" {
+			t.Errorf("%s: %+v; want event %s, role %s, package %q", c.raw, s, c.event, c.role, c.pkg)
+		}
+		if err := s.Check(); err != nil {
+			t.Errorf("%s: the message breaks its type: %v", c.raw, err)
+		}
+	}
+	for _, raw := range []string{`{"session_id":"s-1","hook_event_name":"UserPromptSubmit","prompt":"x"}`,
+		`{"session_id":"s-1","hook_event_name":"Stop"}`} {
+		ev, _ := harness.Real{}.Event([]byte(raw))
+		if s, ok := session(ev, nil); ok {
+			t.Errorf("%s: %+v; want no session message", raw, s)
+		}
+	}
+}
+
+// T7: the action of a tool event.
+func TestTheAction(t *testing.T) {
+	for _, c := range []struct {
+		tool       string
+		in         map[string]any
+		want, args string
+		paths      string
+	}{
+		{"Bash", map[string]any{"command": "git status"}, "bash", "git status", ""},
+		{"PowerShell", map[string]any{"command": "Get-Date"}, "pwsh", "Get-Date", ""},
+		{"Edit", map[string]any{"file_path": "/work/proj/docs/a.md", "old_string": "a"}, "Edit", "", "/work/proj/docs/a.md"},
+		{"Glob", map[string]any{"pattern": "*.go", "path": "/work/proj"}, "Glob", "", "/work/proj"},
+		{"mcp__se__se_ping", map[string]any{}, "mcp__se__se_ping", "", ""},
+	} {
+		ev, err := harness.Real{}.Event(pre(c.tool, c.in))
+		if err != nil {
+			t.Fatal(err)
+		}
+		a, ok := action(ev)
+		if !ok || a == nil {
+			t.Errorf("%s: no action", c.tool)
+			continue
+		}
+		if a.Tool != c.want || strings.Join(a.Args, "|") != c.args || strings.Join(a.Paths, "|") != c.paths ||
+			a.Actor != "agent" || a.Via != "hook" {
+			t.Errorf("%s: %+v; want tool %s, args %q, paths %q", c.tool, a, c.want, c.args, c.paths)
+		}
+		if err := a.Check(); err != nil {
+			t.Errorf("%s: the action breaks its type: %v", c.tool, err)
+		}
+	}
+}
+
+// T8 (card, timed): a PreToolUse round trip through the client and the bus takes at most half of 50 ms in the
+// normal tier. The real program with a real hub is R1 (SE_REAL=1).
+func TestUnderTheBudget(t *testing.T) {
+	const budget, n = 50 * time.Millisecond, 200
+	h, b := static(t, wait)
+	p, err := b.Port("process")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.Answer("guard/check", func(msg.Message) ([]msg.Message, error) { return []msg.Message{allow()}, nil }); err != nil {
+		t.Fatal(err)
+	}
+	ev := pre("Bash", map[string]any{"command": "git status"})
+	t0 := time.Now()
+	for range n {
+		if code, out, errs := run(ev, nil, h); code != 0 || out != "" || errs != "" {
+			t.Fatalf("exit %d, stdout %q, stderr %q; want a silent pass", code, out, errs)
+		}
+	}
+	per := time.Since(t0) / n
+	t.Logf("a PreToolUse through the client: %v per call (assert %v, budget %v)", per, budget/2, budget)
+	if per > budget/2 {
+		t.Errorf("a call took %v; want at most %v", per, budget/2)
+	}
+}
