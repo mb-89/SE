@@ -15,7 +15,6 @@ As the developer of SE, I want to change SE, release it and measure each release
 | Start a release | Runs the release suite, then asks: run the benchmark on this version? |
 | Answer, or start the benchmark by hand at any time | The benchmark agent checks the last run and what changed since, then recommends to run or to skip, with its reasons |
 | Let it run in its own session, and read its report | Runs the same setup every time, and writes the result to the benchmark history: SE version, released or not, model, exact cost |
-| Read the overhaul | Asks the same question for the overhauled version, released or not |
 
 ## Usage
 
@@ -58,10 +57,4 @@ se benchmark history --head 3
 # expect: the last three runs
 se benchmark history status: released and model: opus*
 # expect: only the runs that match the filter
-```
-
-### Read the overhaul
-```shell
-se overhaul
-# expect: asks "Run the benchmark on the overhauled version? [y/N]"
 ```
