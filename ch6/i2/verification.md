@@ -433,7 +433,7 @@ The sentences and the owner-side contract tests each package must pass; they go 
 | TL2.2 | F60.a, F60.c, IF8.b | - |
 | TL2.3 | F60.e, F60.f | - |
 | UN1 | Q19.b | - |
-| EX1.1 | - | Answers `help/ask`: answers a question about SE from the registered help entries; names the command that does what is asked; runs nothing; 5 examples |
+| EX1.1 | - | Answers `help/ask`: answers a question about SE from the registered help entries; names the command that does what is asked; runs nothing; 6 examples |
 | EX1.2 | F8.g | - |
 | BM1.1 | Q1 | - |
 | BM1.2 | F55.b, F55.c, IF7.a, IF7.b | Answers `benchmark/run`: runs the benchmark on the person's yes, in its own sessions; writes each result into the history; 3 examples<br>Answers `benchmark/history`: lists and compares the benchmark history; takes the filter language; 3 examples<br>Sends `benchmark/advice` (answer): 1 examples and the default |

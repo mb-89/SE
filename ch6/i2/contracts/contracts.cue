@@ -818,8 +818,13 @@ package contracts
 	answers: "answer"
 	commands: ["help"]
 	does: "answers a question about SE from the registered help entries; names the command that does what is asked; runs nothing"
-	assume: args: close({question: #Text})
+	assume: args: close({question?: string}) // no question: the general help, as -h gives for every command
 	guarantee: #Answer & {text: #Text}
+	examples: "the general help": {
+		from: {story: "story-03-continue-a-project", line: "se help"}
+		given: "registry/manifests": #Fixture & {fixture: "item/registry-help-entries.yaml"}
+		ask: {args: {}, actor: "person", proof: "typed command"}
+	}
 	examples: "how does a step work": {
 		from: {story: "story-02-start-a-project", line: "/se:help how does a step work?"}
 		given: "registry/manifests": #Fixture & {fixture: "item/registry-help-entries.yaml"}
