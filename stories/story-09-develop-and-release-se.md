@@ -12,7 +12,6 @@ As the developer of SE, I want to change SE, release it and measure each release
 | You do | SE does |
 |---|---|
 | Open SE's own repository and describe new work | Works on itself as on any SE project: its guidance loads, and the work goes through the steps |
-| Merge the work | Merges it into `main` when its checks pass |
 | Start a release | Runs the release suite, then asks: run the benchmark on this version? |
 | Answer, or start the benchmark by hand at any time | The benchmark agent checks the last run and what changed since, then recommends to run or to skip, with its reasons |
 | Let it run in its own session, and read its report | Runs the same setup every time, and writes the result to the benchmark history: SE version, released or not, model, exact cost |
@@ -30,12 +29,6 @@ claude
 ```
 In editable mode the session runs the SE in the working tree, and SE rebuilds when its source changes. If the tree is
 broken, `se/RUNME setup install` without `--editable` brings back the release.
-
-### Merge the work
-```shell
-se push
-# expect: merges into `main` when the checks pass; refused otherwise
-```
 
 ### Start a release
 ```shell
