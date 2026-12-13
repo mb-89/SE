@@ -1015,7 +1015,8 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
   integration tests. AT1.3 is the red run. AT1.4 generates the contract tests as runner cases, and AT1.5 is the
   boundary import check (Q11.d). A test turns green at the last package it needs, and that package must come after
   its case exists. 6.8 is checked in concept form by `ch6/i2/red68.py`: each test's red reason, and each want can
-  fail if SE does nothing.
+  fail if SE does nothing. The person confirmed that the plan bless covers AT1.1 to AT1.5 and spike SP11 (push time
+  on a managed machine, R22), both added after the bless.
 - **Why:** 6.8 found no runner in the cut for the stories and the integration tests, no package that generates the
   contract tests, and no import check for IT29. Three tests held already on the concept files or with SE doing
   nothing (IT23, IT28, IT35). Their then now needs the built system.

@@ -56,7 +56,7 @@ chapter 7, with the iteration 1 red mode and can-fail mode (DEC-U36).
 - **Each package is in the plan with its stream and reviewer; each integration test has a green point; the person
   blessed the plan.** `plan67.py`: every package in one stream; 52 green points. The person blessed the plan (DEC-U35).
   Since the bless, six packages were added: the acceptance runner AT1.1 to AT1.5 (6.8, DEC-U36) and the push time
-  spike SP11 (Gate 5 hand-on, R22). The person confirms these at the gate.
+  spike SP11 (Gate 5 hand-on, R22). The person confirmed that the plan bless covers them (DEC-U36).
 - **Every test is red for the right reason (tool).** `red68.py`: each test turns green at a package after its case
   exists; at the red run each answers "no responder" or "not implemented"; each integration test has a part that
   fails if SE does nothing. Seeded faults (a test whose then only says "unchanged"; a cases round after the green
