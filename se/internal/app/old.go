@@ -11,8 +11,8 @@ import (
 
 // The old commands of iteration 1 (RG1.2 L9). The command line comes from the manifests now (internal/cli, Line);
 // the old TOML registry is gone. The old commands stay here, hidden, until the packages that rebuild their elements
-// remove them: se -h does not list them, they run only under a name that no manifest declares, and se mcp serves
-// them until RG1.3. registry/old-tools.yaml says what becomes of each.
+// remove them: se -h does not list them, and they run only under a name that no manifest declares. se mcp serves
+// the agent tools of the manifests, not these (RG1.3). registry/old-tools.yaml says what becomes of each.
 
 // oldTool is one old command: its name, what it is for with its usage, and whether se runs it.
 type oldTool struct {
@@ -33,7 +33,7 @@ func oldHelp() map[string]string {
 		"explain":     "explain what guidance was loaded and why",
 		"findings":    "list the open findings: se findings --open",
 		"house-rules": "add SE's line to AGENTS.md",
-		"mcp":         "serve these tools to the agent over MCP on stdin and stdout",
+		"mcp":         "serve the agent tools to the agent over MCP on stdin and stdout",
 		"mode":        "say whether this is an SE project",
 		"new":         "start an SE project, or write what an SE project lacks in this repository: se new [<name>]",
 		"push":        "push the work to the dev branch (se push dev) or to the release branch (se push release)",
