@@ -51,8 +51,8 @@ Where it stands:
   bar, commands that declare their places, the cockpit's views, one filter language, no shell needed), Q20; RAID A13,
   DEC24, new A25 (SP6); the glossary; design inputs EX1 (now Help), ST1, PS3, AB1, CK1, MSG1; `prelim/plan.yaml`.
   Trace, cases, RAID, reuse and plan exit 0.
-- Guards: `cfg set guard.* off --batch --why` switches every guard off and replaces old SE's god mode; the one-action
-  override of DEC-7f stays for a single refusal (DEC-U6).
+- Guards: `cfg set guard.* off --batch --why` switches every guard off and replaces old SE's god mode; switching one guard
+  off is the override. There is no `se override`, no one-action override and no `se idea` (an idea is a note) (DEC-U6).
 - Carried to 6.4: rename the element Explain to Help (6.3, ID kept); `se checkpoint` in RG1 and VC2 is
   not in any story; `prelim/acceptance.md` is replaced by 6.5 and 6.6; F61.f and F37.e (delta review at each gate)
   are parked.
@@ -72,8 +72,13 @@ Where it stands:
   the command line an actor element; RAID A28 (notes artifact through the agent, spike in 6.4).
 - Carried to 6.4 from 6.3: cut the Work queue (R63-4); the release as its own package or not (R63-12); the
   notes-artifact spike (R63-13); one or two Version control packages (R63-14); the manifest enabler before RG1, EX1,
-  ST1 (R63-15); Clock and Programs as enablers (R63-30); the owner of the filter language; `se override` is in no
-  story (tool warning).
+  ST1 (R63-15); Clock and Programs as enablers (R63-30); the owner of the filter language.
+- The board goes at the end of iteration 2 (the person). Its content moves into the repository, and SE's own pages
+  (the cockpit and the other pages of IF4.c, defined in detail with their HTML) take over its job. Until then the
+  board gets content updates only; no layout fixes.
+- Words: a work package (WP-12) is a unit of work in the plan, cut in 6.4; an element is a part of the architecture
+  (5.5); a component is a part the setup installs (the se binary, a side tool, the benchmark). One element can need
+  several work packages.
 - Next: 6.4 work packages.
 
 Inputs from chapter 5: `ch5/i2/` (5.1 `5.1-pugh.md`; 5.4 `records.md`; 5.5 `elements/blackboxes.md`,

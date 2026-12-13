@@ -295,9 +295,9 @@ SP1 > MSG1 > HUB1 > IT1 > ST1 > PS3 > PG4 > WQ5 > WQ6 (20.5 days)
 - **Element:** Process steps (feature); milestone M1
 - **Serves:** F51, F64, Q3, Q9, DEC-7f, DEC-7e
 - **In:** ST1, MSG1, LOG1
-- **Out:** the block list as process content; a verdict for any actor's action; a one-action override by a person only; the tracked pre-push hook that asks for the checks' verdict
+- **Out:** the block list as process content; a verdict for any actor's action; a guard switched off only by a person, as a setting (DEC-U6); the tracked pre-push hook that asks for the checks' verdict
 - **Where:** `se/process/guards/`, `se/internal/guard/`
-- **Test:** a blocked action is refused with cause, expectation and remedy; a person's override lets exactly one action through and is logged; an agent's override is refused; a push with an error finding is refused by the hook, also by hand
+- **Test:** a blocked action is refused with cause, expectation and remedy; a guard the person switched off lets its actions through and the change is logged; an agent's change of a guard is refused; a push with an error finding is refused by the hook, also by hand
 - **Builds on:** quack5 src/modules/hooks (guard, cage, stop, write, command), spec/design_output/stop.md, private.md; se1 internal/checks (guard.go) ([reuse](reuse.md))
 - **Days:** 2.5; review: person; confidence: medium
 
@@ -455,7 +455,7 @@ SP1 > MSG1 > HUB1 > IT1 > ST1 > PS3 > PG4 > WQ5 > WQ6 (20.5 days)
 - **Element:** Pages (feature); milestone M3
 - **Serves:** F64, F56.e, F15.e, DEC-7c, DEC22, DEC-U15
 - **In:** PG1, PS3
-- **Out:** bless, override, backlog, setting change, gate verdict and release confirmation are confirmed on a page by a person
+- **Out:** bless, backlog, setting change (guards included), gate verdict and release confirmation are confirmed on a page by a person
 - **Where:** `se/internal/pages/acts/`
 - **Test:** an act confirmed on the page is done and logged; the same act from an agent is refused and tells the person
 - **Builds on:** new work ([reuse](reuse.md))

@@ -47,7 +47,6 @@ agent:
     cfg-set: call request settings
     help: call request answer
     new: call request answer
-    idea: call request item
     note: call request answer
     notes-list: call request note
     retro: call request answer
@@ -83,13 +82,12 @@ pages:
     notes-list: call request note
     cfg-get: call request settings
     cfg-set: call request settings
-    override: call request verdict
     accept: call request answer
     confirm: call request verdict
     bless: call request verdict
     send-back: call request answer
     backlog: call request verdict
-    unbacklog: call request verdict
+    unbacklog: call request answer
     plan-bless: call request verdict
     verdict: call request verdict
     log: call log answer
@@ -106,7 +104,6 @@ shell:
     next: call request answer
     cfg-get: call request settings
     cfg-set: call request settings
-    override: call request verdict
     help: call request answer
     new: call request answer
     note: call request answer
@@ -130,7 +127,6 @@ process:
     install: in item
     notes: in note
     guard: answer action verdict
-    override: answer request verdict
     verdict: answer request verdict
     new: answer request answer
     collect: call request answer
@@ -204,7 +200,7 @@ work:
     bless: answer request verdict
     send-back: answer request answer
     backlog: answer request verdict
-    unbacklog: answer request verdict
+    unbacklog: answer request answer
     plan-bless: answer request verdict
     verdict: call request verdict
     guard: call action verdict
@@ -234,7 +230,6 @@ items:
     get: answer request item
     query: answer request item
     put: answer request item
-    new: answer request item
     vc-read: call request item
     log: call log answer
 

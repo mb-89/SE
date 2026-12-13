@@ -124,16 +124,9 @@ requests:
   guard/check:
     asks: action
     answers: verdict
-    responder_does: 'the guard verdict for any actor: block list, guards as settings, one-action overrides, the F64 rung and its proof for reserved acts'
+    responder_does: 'the guard verdict for any actor: block list, guards as settings (a guard switched off lets its actions through), the F64 rung and its proof for reserved acts'
     example: 'git push --force origin dev -> refused: guard git.force-push; expected: an agent pushes through se push; remedy: call the push tool se push'
     errors: ['an unknown actor or a missing proof -> refused with cause and remedy (Q5)']
-  guard/override:
-    asks: request
-    answers: verdict
-    act: true
-    commands: [override]
-    responder_does: one action allowed once, with a reason, logged
-    example: 'se override git.force-push --once --reason "<why>" -> allowed once; logged'
   next/get:
     asks: request
     answers: answer
@@ -255,8 +248,7 @@ requests:
     example: 'cockpit: on F12, press "Backlog", reason "not needed for the first customer"'
   work/unbacklog:
     asks: request
-    answers: verdict
-    act: true
+    answers: answer
     actions: ['press "Work on it"']
     responder_does: takes an item out of the backlog into the plan (F53)
     example: 'cockpit: on a backlogged item, press "Work on it"'
@@ -307,12 +299,6 @@ requests:
     responder_does: writes an item in a path the caller owns, or the answer fields of a returned form, checked against the template (PG2)
     errors: ['a path the caller does not own -> refused', 'an answer the template does not allow -> a finding']
     example: 'a person answers a form on a page; Learn writes a field report as a finding item when a package has no issue'
-  items/new:
-    asks: request
-    answers: item
-    commands: [idea]
-    responder_does: mints the next ID of a template and makes the item
-    example: 'the agent calls se idea -> "CR-4"'
   vc/read:
     asks: request
     answers: item

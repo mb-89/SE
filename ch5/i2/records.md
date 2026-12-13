@@ -678,8 +678,9 @@ entry is named here. The usage itself is in the stories (`stories/`).
 - **Why:** A wildcard write without `--batch` is most likely a mistake, so SE warns and changes nothing. The person must
   be able to switch a guard off in a live chat; that rests on SP7 (RAID A13, DEC22). The system can break, so every
   guard can be switched off at once (`cfg set guard.* off --batch --why`). This replaces old SE's god mode, which is
-  not built again. The one-action override of DEC-7f stays for a single refusal.
-- **Applies to:** F11, DEC-7a, Story 3.1.
+  not built again. Switching one guard off is the override; there is no `se override` and no one-action override
+  (this replaces that part of DEC-7f: the person sees no need for it).
+- **Applies to:** F11, F51, DEC-7a, DEC-7f, PS3, Story 3.1.
 
 ### DEC-U7 Corrections hold for the session; the retro makes rules (from the 6.1 walk)
 

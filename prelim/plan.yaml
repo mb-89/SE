@@ -333,9 +333,9 @@ packages:
   kind: feature
   serves: [F51, F64, Q3, Q9, DEC-7f, DEC-7e]
   in: [ST1, MSG1, LOG1]
-  out: the block list as process content; a verdict for any actor's action; a one-action override by a person only; the tracked pre-push hook that asks for the checks' verdict
+  out: the block list as process content; a verdict for any actor's action; a guard switched off only by a person, as a setting (DEC-U6); the tracked pre-push hook that asks for the checks' verdict
   where: [se/process/guards/, se/internal/guard/]
-  test: a blocked action is refused with cause, expectation and remedy; a person's override lets exactly one action through and is logged; an agent's override is refused; a push with an error finding is refused by the hook, also by hand
+  test: a blocked action is refused with cause, expectation and remedy; a guard the person switched off lets its actions through and the change is logged; an agent's change of a guard is refused; a push with an error finding is refused by the hook, also by hand
   days: 2.5
   review: person
   confidence: medium
@@ -547,7 +547,7 @@ packages:
   kind: feature
   serves: [F64, F56.e, F15.e, DEC-7c, DEC22, DEC-U15]
   in: [PG1, PS3]
-  out: bless, override, backlog, setting change, gate verdict and release confirmation are confirmed on a page by a person
+  out: bless, backlog, setting change (guards included), gate verdict and release confirmation are confirmed on a page by a person
   where: [se/internal/pages/acts/]
   test: an act confirmed on the page is done and logged; the same act from an agent is refused and tells the person
   days: 2

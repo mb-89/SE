@@ -83,9 +83,6 @@ wires:
   checks.guard: guard/check
   work.guard: guard/check
   settings.guard: guard/check
-  process.override: guard/override
-  shell.override: guard/override
-  pages.override: guard/override
   work.next: next/get
   agent.next: next/get
   shell.next: next/get
@@ -107,8 +104,6 @@ wires:
   process.new: project/new
   agent.new: project/new
   shell.new: project/new
-  items.new: items/new
-  agent.idea: items/new
   agent.note: notes/add
   shell.note: notes/add
   learn.collect: notes/collect

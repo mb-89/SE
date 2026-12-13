@@ -70,8 +70,8 @@ Nit: card 8 still says "Used by ... Explain".
 | R63-2 | Fixed: `project/new` (Process steps); `vc/write` has init. |
 | R63-3 | Fixed: the command line and Agent binding read `release/status`. |
 | R63-4 | 6.4: cut the Work queue into packages (dispatcher and queue, status summary and next step, push, plan schedule). |
-| R63-5 | Fixed: `items/new` mints the ID (`se idea`). |
-| R63-6 | Fixed: `work/bless` covers the architecture and cuts it (F57.a); `work/unbacklog` is a reserved act. |
+| R63-5 | Fixed by the person: there is no `se idea`; an idea is a note, and the agent writes a CR from plain words. |
+| R63-6 | Fixed: `work/bless` covers the architecture and cuts it (F57.a); `work/unbacklog` (not a reserved act, the person). |
 | R63-7 | Fixed: the command line and Pages read `benchmark/advice`. |
 | R63-8 | Fixed: `work/state` holds Story 3's counts; Agent binding reads `install/record`; the agent's text stays in Agent binding; DEC-U17 corrected. |
 | R63-9 | Fixed: `plan/schedule` (Work queue, PL1); `work/packages` has the missing states and the age. |

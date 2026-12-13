@@ -29,7 +29,7 @@ NAME = {**{k: ('value', v) for k, v in values.items()}, **{k: ('request', v) for
 err, warn = [], []
 
 # F64.a reserved acts and their requests
-ACTS = {'project setting': 'cfg/set', 'guard override': 'guard/override', 'backlog': 'work/backlog',
+ACTS = {'project setting': 'cfg/set', 'guard override': 'cfg/set', 'backlog': 'work/backlog',
         'bless': 'work/bless', 'plan bless': 'plan/bless', 'gate verdict': 'gate/verdict',
         'release confirmation': 'release/confirm'}
 

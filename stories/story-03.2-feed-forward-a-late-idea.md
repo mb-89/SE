@@ -29,7 +29,7 @@ the rig also needs a cold start test
 # expect: says "noted"; nothing else happens, and the work goes on
 # expect: the status bar's N count goes up; a click on it opens the open notes
 ```
-Recording a change request is plain words; `se idea` is a tool for the agent only, which mints the CR's ID. A note is
+Recording a change request is plain words; the agent writes the CR. There is no `se idea`: an idea for later is a note. A note is
 the quick, mechanical dump for later: `/se:note` in a session, `se note` in the shell. It is picked up in a later
 session, and a gate does not pass while a note has no disposition.
 
