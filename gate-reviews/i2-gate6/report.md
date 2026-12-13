@@ -27,8 +27,9 @@ Four more fixes are cheap and touch what a worker builds: trivial marks that mee
 the wrong source (G6-4), old chapter numbers in F58 and its tests (G6-5), and an adapter for a backlogged story
 (G6-6).
 
-Two points need the person: the plan bless predates six packages and three rewritten tests (GQ6-1), and the
-second harness of Story 13 (GQ6-2).
+Two points need the person. The bless must also cover three rewritten tests and the fixes of this gate (GQ6-1).
+The person must also decide on the second harness of Story 13 (GQ6-2). The person already confirmed that the bless covers
+AT1.1 to AT1.5 and SP11 (DEC-U36, commit 1f471ccc).
 
 The work is strong in most parts. The contracts are checked by CUE, and a seeded break of an example fails `cue
 vet`. Each verification sentence has one place. The 6.6 read fixed 29 gaps. The plan is worker-bound: 79 rounds on
@@ -96,7 +97,7 @@ current. I seeded faults in a copy of the repository, never in the repository.
 | G6-5 | **F58 and what follows it still use the old chapter numbers.** F58.a says chapter 7 plans the streams and they run in chapter 8. CR-19 moved the plan to 6.7 and the build to chapter 7. WQ7.5 runs "streams inside chapter 8". IT19 refuses a stream in chapter 6 and keeps "the streams inside chapter 8". `streams.yaml` and `stories/README.md` repeat it. Built as written, SE refuses the process it runs. | F58.a; WQ7.5; IT19; `streams.yaml` line 2; `stories/README.md` line 128 | M | L | Change F58 through a change request: streams planned in chapter 6, run in chapter 7. Update WQ7.5, IT19, `streams.yaml` and the README. |
 | G6-6 | **AB3.3 builds the adapter for a backlogged story.** AB3.3 drives the second harness of Story 13 over its native ACP. Story 13 is backlogged: "not in this iteration". The 6.6 read found this conflict and changed IT30 to "a stand-in harness over ACP". AB3.3 still names the backlogged harness. | `packages.yaml`, AB3.3; IT30; `stories/README.md`, Story 13 | M | L | Align AB3.3 with IT30 (a stand-in harness over ACP), unless the person brings Story 13 into this iteration (GQ6-2). |
 | G6-7 | **The preparation does not list the Gate 5 notes.** The Methods page asks the preparation to list "the open points and notes of the last review, each with its state". The table lists the round 2 hand-ons, not GN5-1 to GN5-7. GN5-3 asks to run ACP locally and in a project thread, and to check the hooks of the second harness under ACP. No card or spike carries it. AB2.2 (the ACP adapter) rests on it. GN5-4 lists open row questions (uncommitted edits as inputs, the lock file under F4.f, an effort unit per harness). | `preparation.md`, "Points carried"; Gate 5 report, "Notes for later chapters"; `packages.yaml`, spikes | M | L | List GN5-1 to GN5-7 with their state. Add a spike for GN5-3 before AB2.2, or name the card that carries it. Put each open GN5-4 question on the card it touches. |
-| G6-8 | **The plan bless predates changes to the plan and the tests.** F57.b: the plan bless covers the acceptance tests. After the bless, AT1.1 to AT1.5 and SP11 joined, and IT23, IT28 and IT35 were rewritten (DEC-U36). Rounds went from 77 to 79, sync points from 94 to 98. The fixes of this gate change more. | DEC-U35; DEC-U36; `preparation.md` | M | L | The person blesses the plan again after the fixes (GQ6-1). |
+| G6-8 | **The plan bless predates changes to the acceptance tests.** F57.b: the plan bless covers the acceptance tests. The person confirmed that the bless covers AT1.1 to AT1.5 and SP11 (DEC-U36, commit 1f471ccc). IT23, IT28 and IT35 were rewritten after the bless, and no record says the bless covers them. The fixes of this gate change the plan and IT19 again. | DEC-U35; DEC-U36; `preparation.md` | M | L | The person confirms that the bless covers the rewritten tests and the fixes of this gate (GQ6-1). |
 | G6-9 | **`usage61.py` skips Story 12.** It skips a story when "backlogged" appears before "## Usage". Story 12's table says "Marks the item backlogged", so the tool never checks it. A seeded missing expect line and a heading with no row passed. I checked Story 12 by hand: 7 rows, each with its usage and expect lines. The true counts are 77 rows and 76 usages. | `usage61.py` line 14; `preparation.md` ("14 stories, 1 backlogged") | L | L | Skip only on a backlog mark in the story's heading or front matter. Correct the counts in the preparation. |
 | G6-10 | **`cut64.py` accepts empty required fields.** It refuses a missing field, but not an empty list. `serves: []` and `where: []` both passed with 0 errors. No card has an empty field today. | `cut64.py`, the REQUIRED check | L | L | Refuse an empty list for `serves`, `where` and `test`. |
 | G6-11 | **`tools/raid.py check` cannot run from the repository.** It reads the board's element file, which the repository does not hold. The preparation cites it on "board export", which is Markdown. A reviewer cannot repeat this "exit 0". I checked the exported table with my own script: valid states, and a heat map equal to the live entries. | `tools/raid.py`; `preparation.md`, "Tools" | L | L | Let `raid.py` read `board-export/work.md` too. Or export the element file with the board. |
@@ -121,8 +122,8 @@ current. I seeded faults in a copy of the repository, never in the repository.
 
 ## Questions for the person
 
-- **GQ6-1** Do you bless the plan again, with AT1.1 to AT1.5, SP11 and the rewritten IT23, IT28 and IT35? Bless it
-  after the fixes of this gate, because G6-1 to G6-6 change it again.
+- **GQ6-1** Does the plan bless also cover the rewritten IT23, IT28 and IT35, and the fixes of this gate? G6-1 to G6-6
+  change the green points, the trivial marks and IT19. The bless already covers AT1.1 to AT1.5 and SP11 (DEC-U36).
 - **GQ6-2** Story 13 (a second agent harness) is backlogged, but AB3.3 builds its adapter. Do you keep Story 13
   backlogged, so AB3.3 builds a stand-in harness over ACP? Or does Story 13 come into this iteration?
 
@@ -148,7 +149,7 @@ current. I seeded faults in a copy of the repository, never in the repository.
 | Each message type has one owner, a version and examples; both sides agree; no contract past the hub (tool) | Met. CUE checks every example; four seeded faults failed. |
 | Each package names its element, its files, what it serves and its contracts | Met. Offered names on 48 cards; used contracts per package in `verification.md`. The tool accepts empty lists (G6-10). |
 | Each verification sentence at one level (tool) | Met (GN6-4). |
-| Each package in the plan with its stream and reviewer; each integration test has a green point; the person blessed the plan | Streams and reviewers: met. Integration green points: met. Story green points: too early (G6-1). Bless: predates changes (G6-8, GQ6-1). |
+| Each package in the plan with its stream and reviewer; each integration test has a green point; the person blessed the plan | Streams and reviewers: met. Integration green points: met. Story green points: too early (G6-1). Bless: covers AT1.1 to AT1.5 and SP11 (DEC-U36). The rewritten tests and this gate's fixes are open (G6-8, GQ6-1). |
 | Every test is red for the right reason (tool) | Met in concept form for 52 tests. Contract tests not covered (G6-2). |
 | Every note has a disposition (F61.g); trace, cases, RAID, reuse and plan exit 0 (tools) | Tools: met; RAID by my own check (G6-11). Notes are private (C62-1); I cannot check them. |
 
@@ -234,5 +235,5 @@ Five are L. G6-1, G6-2 and G6-7 count under F61.i as partial outputs.
 ### Round 8: verdict
 
 For the person. Proposed: **Passed, once the listed fixes are made.** The listed fixes are G6-1, G6-2 and G6-7
-(partial outputs), and G6-3 to G6-6 (cheap, and each changes what a worker builds). Then the person blesses the plan
-again (GQ6-1, G6-8). G6-9 to G6-13 are carried as open points. The trivial findings go to the integrator.
+(partial outputs), and G6-3 to G6-6 (cheap, and each changes what a worker builds). Then the person confirms that
+the bless covers the rewritten tests and the fixes (GQ6-1, G6-8). G6-9 to G6-13 are carried as open points. The trivial findings go to the integrator.
