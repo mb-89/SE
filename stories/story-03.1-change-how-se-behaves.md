@@ -61,13 +61,16 @@ There is no list command: `get *` lists everything.
 
 ### Change any setting, also to override a guard, or every guard at once
 ```session
-/se:cfg set guards off --why "spike, thrown away tomorrow"
-# expect: says "every guard is off for this chat"; the log has it
+/se:cfg set guard.* off --batch --why "spike, thrown away tomorrow"
+# expect: with SP7: every guard is off for this chat; the log has who, when, which guards and why
+# expect: when the agent calls it: refused, and the person is told
 ```
 ```shell
-se cfg set guards off
-# expect: refused when the agent runs it: "only the person changes settings"
+se cfg set guard.no-example off --project --why "the old requirements have no examples yet"
+# expect: the guard is off for the project; `se.toml` and the log have who, when and why
 ```
+A guard override is a reserved act (F51, F64), and it needs `--why`. Without SP7, the chat cannot prove the person
+typed it: then a guard is overridden only for the project, in the shell or on the SE page.
 
 ### Add a component for the project, or switch one off that it does not use
 ```session
