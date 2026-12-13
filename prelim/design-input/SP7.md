@@ -34,7 +34,8 @@ not fire when the agent calls the same skill, so the agent cannot make the act.
 ## What refutes it
 
 - Another session's message or a scheduled task can pass as typed: then DEC22 stands, and a project setting stays in
-  the shell and on the SE page.
+  the shell and on the SE page. Switching guards off in a live chat must still be possible: the person and the
+  integrator then choose another way. A project-only override is not enough.
 - Blocking always costs a model turn: then the shortcut saves nothing, and only the proof remains.
 
 ## Budget

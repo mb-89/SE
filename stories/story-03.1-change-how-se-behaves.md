@@ -69,8 +69,9 @@ There is no list command: `get *` lists everything.
 se cfg set guard.no-example off --project --why "the old requirements have no examples yet"
 # expect: the guard is off for the project; `se.toml` and the log have who, when and why
 ```
-A guard override is a reserved act (F51, F64), and it needs `--why`. Without SP7, the chat cannot prove the person
-typed it: then a guard is overridden only for the project, in the shell or on the SE page.
+A guard is a guarded setting: changing it is a reserved act (F51, F64), and it needs `--why`. The person must be able
+to switch guards off in a live chat. If SP7 fails, that needs another way, to be found then; a project-only override
+is not enough.
 
 ### Add a component for the project, or switch one off that it does not use
 ```session
