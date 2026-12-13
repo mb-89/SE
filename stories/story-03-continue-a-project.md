@@ -17,7 +17,7 @@ As a user, I want to pick up a project where I left it, on any machine, and be g
 | Agree, or say what to do instead | Does it, through agents of its own if the work is long, and stays free to talk to you while they work |
 | Write the requirements with SE | Asks where it lacks something, instead of assuming. One way: it asks for concrete examples of what you expect, input and output |
 | Correct SE when it gets something wrong | Takes the correction for the rest of the session, and notes it for the next retro |
-| Your agent pushes straight to the default branch with git | Refuses while an error is open, and names SE's command that checks the work before it pushes |
+| You or your agent push straight to the default branch with git | Refuses while an error or a critical finding is open, for you and the agent alike, and names the open findings |
 | Read what SE says | Speaks simple technical English, gets to the point, and gives it a structure. When it needs you, it says so and names the one thing |
 | Your agent's tokens run out for the day | Its commands still work from the command line: you go on by hand, and SE still checks the work |
 
@@ -93,11 +93,13 @@ call it a test rig, not a test bench
 There is no `se correct` command. A rule must justify its existence: a correction does not change the rules by
 itself, also not for a forbidden word.
 
-### Your agent pushes straight to the default branch with git
+### You or your agent push straight to the default branch with git
 ```shell
 git push origin main
-# expect: refused while an error is open; names `se push`
+# expect: refused while an error or a critical finding is open; names the open findings
+# expect: with none open, the push goes through
 ```
+SE's Git hook applies the same rules to every push in a managed folder, by a person or an agent (F26.d).
 
 ### Read what SE says
 Every answer ends with "Needs you:" and one thing, or "Needs you: nothing".
