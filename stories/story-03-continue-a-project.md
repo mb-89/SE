@@ -25,9 +25,11 @@ As a user, I want to pick up a project where I left it, on any machine, and be g
 
 ### Open the project's repository, or clone it on another machine, and start a session with SE
 ```sh
-git clone https://github.com/<owner>/brake-test-rig && cd brake-test-rig && claude
-# expect: the start report says "SE 0.3.0", the project and "chapter 3, step 3.2 in work"
+git clone https://github.com/<owner>/<project>.git && cd <project> && claude
+# expect: the start report says "SE 0.3.0", the project, "chapter 3, step 3.2 in work" and the documentation link
 ```
+A plain `claude` starts SE in an SE project: the project's `.claude/settings.json` names SE as its agent. Outside a
+project, `claude --agent se` starts it.
 
 ### Meet a term or an abbreviation you do not know
 ```sh
