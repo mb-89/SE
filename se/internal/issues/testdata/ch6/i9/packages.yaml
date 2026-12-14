@@ -1,0 +1,29 @@
+# A test cut of 8 packages in three groups (IS1.1 T1). Only the tests of se/internal/issues read it.
+person_facing: [F1]
+groups:
+  AA1:
+    title: First group
+    element: Work queue
+    phase: enabler
+    review: person
+    packages:
+      AA1.1: {title: Read the cut, kind: tool, serves: [F1], in: [], do: "Read the cut.", out: a plan, where: [se/a/], test: "the cut reads"}
+      AA1.2: {title: Write the issues, kind: tool, serves: [F1], in: [AA1.1], do: "Write the issues.", out: issues, where: [se/b/], test: "issues round-trip"}
+  BB1:
+    title: Second group
+    element: Clock
+    phase: enabler
+    review: agent
+    packages:
+      BB1: {title: Clock, kind: enabler, serves: [F2], in: [AA1.1], do: "Give the time.", out: clock, where: [se/c/], test: "the fake passes", refs: ["records.md: the clock"]}
+  CC1:
+    title: Third group
+    element: Pages
+    phase: build
+    review: person
+    packages:
+      CC1.1: {title: Frame, kind: page, serves: [F3], in: [AA1.1], do: "Draw the frame.", out: frame, where: [se/d/], test: "the frame draws"}
+      CC1.2: {title: Queue view, kind: page, serves: [F3], in: [CC1.1, AA1.2], do: "Show the queue.", out: queue view, where: [se/e/], test: "the queue shows"}
+      CC1.3: {title: Plan view, kind: page, serves: [F3], in: [CC1.1], do: "Show the plan.", out: plan view, where: [se/f/], test: "the plan shows"}
+      CC1.4: {title: Trace view, kind: page, serves: [F3], in: [CC1.1], do: "Show the trace.", out: trace view, where: [se/g/], test: "the trace shows"}
+      CC1.5: {title: Help, kind: content, serves: [F4], in: [CC1.1], do: "Write the help.", out: help, where: [se/h/], test: "each chapter shows", open: ["which chapters: from 6.3"]}
