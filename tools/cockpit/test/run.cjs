@@ -901,6 +901,44 @@ test('T36 a reload renders from the cache at once and asks only one head probe p
   assert(help.includes('IndexedDB') && help.includes('Clear cache'), 'help chapter on the cache');
 });
 
+test('T37 an answer collapses the item to its row and removes it; the next row takes its place; the buffer row shows the answer', async (b, fake) => {
+  for (let n = 1; n <= 12; n++) fake.add({ number: n, title: 'AA' + n + ' Item ' + n, labels: ['se:package', 'se:iter-2', 'se:wait-input'], body: INPUT_BODY });
+  const { page } = await open(b, fake, { poll: 60000 });
+  await page.setViewportSize({ width: 412, height: 800 });
+  await ready(page);
+  await openItem(page, 5);
+  // The person reads down to the buttons: the row's top is above the screen.
+  await page.$eval('[data-item="5"] button[data-act="send-back"]', (x) => x.scrollIntoView({ block: 'end' }));
+  await page.fill('[data-item="5"] .answer-text', 'Not clear.\nWhat is the outcome?');
+  const y0 = Math.max(0, await page.$eval('[data-item="5"]', (x) => x.getBoundingClientRect().top));
+  await page.click('[data-item="5"] button[data-act="send-back"]');
+  await until(async () => !(await items(page, 'waiting')).includes(5), 1000, 'left the waiting queue at once');
+  eq(await page.$eval('[data-item="5"]', (x) => x.open), false, 'collapsed to one row');
+  const y6 = await page.$eval('[data-item="6"]', (x) => x.getBoundingClientRect().top);
+  assert(Math.abs(y6 - y0) <= 2, 'the next row takes the place of the answered one: ' + y6 + ' vs ' + y0);
+  assert((await items(page, 'buffer')).includes(5), 'in the buffer');
+  await until(() => fake.issues.get(5).labels.includes('se:sent-back'), 10000, 'write done');
+  // The last row of a part: the next part or queue takes its place.
+  await openItem(page, 12);
+  await page.$eval('[data-item="12"] button[data-act="bless"]', (x) => x.scrollIntoView({ block: 'end' }));
+  const z0 = Math.max(0, await page.$eval('[data-item="12"]', (x) => x.getBoundingClientRect().top));
+  await page.click('[data-item="12"] button[data-act="bless"]');
+  await until(async () => !(await items(page, 'waiting')).includes(12), 1000, 'blessed item left at once');
+  const zw = await page.$eval('[data-queue="working"]', (x) => x.getBoundingClientRect().top);
+  assert(Math.abs(zw - z0) <= 2, 'the queue after it takes its place: ' + zw + ' vs ' + z0);
+  // A row in the buffer shows the person's answer and the ticket, not only the state.
+  await until(() => fake.issues.get(12).labels.includes('se:input-blessed'), 10000, 'bless done');
+  await page.click('#menu > summary');
+  await page.click('#menu [data-action="refresh"]');
+  await until(async () => (await items(page, 'buffer')).includes(5), 5000, 'still in the buffer after a read');
+  await page.click('[data-item="5"] > summary');
+  await page.waitForSelector('[data-item="5"] [data-your-answer]', { timeout: 5000 });
+  const t = await page.textContent('[data-item="5"] .panel');
+  assert(t.includes('Your answer: Sent back') && t.includes('What is the outcome?'), 'answer shown: ' + t.slice(0, 200));
+  assert(await page.$('[data-item="5"] .panel .ticket'), 'ticket shown');
+  assert(!(await page.$('[data-item="5"] .panel button[data-act]')), 'no buttons outside the waiting queue');
+});
+
 (async () => {
   const filter = process.argv[2] || '';
   const browser = await chromium.launch();

@@ -300,6 +300,7 @@ details.queue .lead { margin: 0 14px 8px; color: var(--muted); }
 .replies-head { margin: 4px 0; font-weight: 600; color: var(--accent); }
 .reply { border-top: 1px solid var(--line); padding: 4px 0; overflow-wrap: anywhere; }
 .reply-meta { margin: 2px 0; color: var(--muted); }
+.answer-quote { white-space: pre-wrap; margin: 4px 0 8px; padding-left: 10px; border-left: 3px solid var(--muted); }
 .q-empty { margin: 0; padding: 10px 14px; color: var(--muted); border-top: 1px solid var(--line); }
 .part-head { margin: 0; padding: 8px 14px 4px; font-weight: 600; border-top: 1px solid var(--line); }
 details.queue[data-queue="waiting"] [data-part="output"] .part-head { color: var(--ok); }
@@ -534,7 +535,10 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
       <li><b>Being worked on:</b> packages an agent designs or builds now.</li>
       <li><b>Buffer:</b> work the agents can do without you, in plan order: blessed inputs that wait for a free
           worker (the first is marked "next"; "building 3 of 4" shows the worker limit from the settings),
-          sent-back work, and ready packages. A big buffer means you can step away.</li>
+          sent-back work, and ready packages. A big buffer means you can step away. Open a row there to see your
+          answer, the replies and the ticket, read only.</li>
+      <li><b>After you answer:</b> the item folds to its row and leaves your queue at once. The next row takes
+          its place on the screen, so you go on reading without scrolling back.</li>
       <li><b>Reply to your note:</b> when an agent answers your send back or your note, its comments show at the
           top of the item, newest first, and the queue marks the item "reply".</li>
       <li><b>Versions</b> at the top of an open item: each change of the ticket with its date and one sentence,
@@ -1146,6 +1150,23 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
     p.append(el('p', { class: 'meta', text: 'State: ' + (STATE_WORDS[stateOf(i)[0] || null] || 'ready') + (i.assignee ? ' · held by ' + i.assignee.login : '') + ' · last change ' + new Date(i.updated_at).toLocaleString() }),
       el('a', { class: 'full', href: i.html_url, target: '_blank', rel: 'noopener noreferrer', text: 'Open the issue on GitHub' }));
     p.dataset.loaded = '1';
+    // Not only a state: the person's own answer, the replies after it, and the ticket, read only.
+    commentsOf(i).then((comments) => {
+      if (!d.open || $('.panel', d) !== p) return;
+      const ans = comments.filter((c) => parseAnswer(c.body));
+      const a = ans[ans.length - 1];
+      if (a) {
+        const pa = parseAnswer(a.body) || {};
+        const words = (HUMAN[pa.tab] && HUMAN[pa.tab][pa.act]) || 'Answered';
+        const text = (a.body || '').replace(/^<!--[^\n]*-->\n?[^\n]*\n?/, '').trim();
+        p.append(el('section', { class: 'your-answer', 'data-your-answer': '1' },
+          el('p', { class: 'reply-meta', text: 'Your answer: ' + words + ' · ' + new Date(a.created_at).toLocaleString() }),
+          text ? el('p', { class: 'answer-quote', text }) : ''));
+        const after = comments.slice(comments.lastIndexOf(a) + 1).filter((c) => !parseAnswer(c.body));
+        if (after.length) { notes.set(i._key, after.slice().reverse()); const r = repliesEl(i._key); if (r) p.append(r); }
+      }
+      if (i.body_html) p.append(buildTicket(i.body_html, i.state === 'closed' || stateOf(i)[0] === 'se:accepted' ? 'output' : 'input', comments));
+    }).catch((e) => handleError(e));
   }
 
   // ---------- The plan view ----------
@@ -1717,9 +1738,18 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
     const typed = ta.value;
     let written = false;
     const ov = { remove: waitLabel, add: AFTER[tab][act], done: false };
+    // Collapse the item to its one row, then take the row out. The row after it takes its place on the screen,
+    // so the person does not scroll back up after each answer.
+    const d0 = itemEls.get(k);
+    const y0 = d0 ? Math.max(0, d0.getBoundingClientRect().top) : 0;
+    let next = d0 ? (d0.nextElementSibling || d0.closest('.part').nextElementSibling) : null;
+    while (next && (next.hidden || next.classList.contains('q-empty'))) next = next.nextElementSibling;
+    if (d0 && !next) next = qEls.working;
+    if (d0) d0.open = false;
     overrides.set(k, ov);
     proof.set(k, { ok: true, by: me, via: null, updated: null, comments: [] });
     render();
+    if (next && next.isConnected) window.scrollBy(0, next.getBoundingClientRect().top - y0);
     const putBack = (note) => {
       overrides.delete(k);
       proof.delete(k);
