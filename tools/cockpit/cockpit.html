@@ -544,8 +544,8 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
           numbers mark the items that matter most for the flow.</li>
       <li><b>Times:</b> each package carries the agent's estimate. The page measures finished builds and calibrates
           the estimates (the factor stays in your browser). "Buffer: about 1 h with 4 workers" is the blessed work
-          plus what the builds still need, spread over the workers. The settings hold the buffer target (90 min); the
-          Buffer says whether it is met, or how much more to bless. Items without an estimate are counted apart.</li>
+          plus what the builds still need, spread over the workers. "Being worked on" says how long the builds still
+          need. Items without an estimate are counted apart.</li>
       <li><b>Plan</b> (the tab at the top): every package of the iteration, open and done, in plan order, with its
           state. Tick the states you want to see.</li>
     </ul>
@@ -649,8 +649,6 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
   <p class="err" id="s-err"></p>
   <p class="meta" id="s-requests"></p>
   <button type="button" id="s-clear">Clear cache</button>
-  <label for="s-target">Buffer target (minutes of blessed work)</label>
-  <input id="s-target" type="number" min="0" step="5">
   <label for="s-workers">Workers: at most this many packages in se:build at once</label>
   <input id="s-workers" type="number" min="1" step="1">
   <label for="s-iter">Iteration</label>
@@ -667,12 +665,9 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
 'use strict';
 (function () {
   // ---------- Settings and storage ----------
-  const KEY = { token: 'se-cockpit.token', repos: 'se-cockpit.repos', oldRepo: 'se-cockpit.repo', iter: 'se-cockpit.iter', interval: 'se-cockpit.interval', workers: 'se-cockpit.workers', target: 'se-cockpit.target', builds: 'se-cockpit.builds' };
+  const KEY = { token: 'se-cockpit.token', repos: 'se-cockpit.repos', oldRepo: 'se-cockpit.repo', iter: 'se-cockpit.iter', interval: 'se-cockpit.interval', workers: 'se-cockpit.workers', builds: 'se-cockpit.builds' };
   // At most this many packages in se:build at once (the person's setting, default 4).
   const DEFAULT_WORKERS = 4;
-  // The buffer should hold about this many minutes of blessed work (the person's setting, default 90).
-  const DEFAULT_TARGET_MIN = 90;
-  function targetMin() { return Math.max(0, Number(load(KEY.target)) || DEFAULT_TARGET_MIN); }
   function maxWorkers() { return Math.max(1, Number(load(KEY.workers)) || DEFAULT_WORKERS); }
   // Suggested on first use only; the person can give any repository.
   const DEFAULT_REPO = 'mb-89/SE';
@@ -1115,11 +1110,9 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
     let sum = 0, unknownQ = 0;
     for (const i of blessed) { const e = estimateOf(i); if (e == null) unknownQ += 1; else sum += e * f.f; }
     const bufMin = (sum + left) / workers;
-    const tgt = targetMin();
-    const goal = bufMin >= tgt ? 'meets the target (' + fmtMin(tgt).replace('about ', '') + ')' : 'below target: bless ' + fmtMin(tgt - bufMin) + ' more';
     $('.lead', qEls.buffer).textContent = (nb === 0 ? 'The agents have no work they can do without you.'
       : nb + (nb === 1 ? ' package' : ' packages') + ' the agents can do without you.') +
-      ' Buffer: ' + fmtMin(bufMin) + ' with ' + workers + (workers === 1 ? ' worker' : ' workers') + ' · ' + goal +
+      ' Buffer: ' + fmtMin(bufMin) + ' with ' + workers + (workers === 1 ? ' worker' : ' workers') +
       (unknownQ ? ' · ' + unknownQ + ' without estimate' : '') + '.';
     const foot = $('#footer');
     foot.dataset.done = String(done);
@@ -1806,7 +1799,6 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
     $('#s-repo').value = repos().join('\n');
     $('#s-interval').value = String(Number(load(KEY.interval)) || DEFAULT_POLL_S);
     $('#s-workers').value = String(maxWorkers());
-    $('#s-target').value = String(targetMin());
     $('#s-requests').textContent = requestsText();
     const sel = $('#s-iter');
     sel.textContent = '';
@@ -1831,7 +1823,6 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
     store(KEY.iter, $('#s-iter').value);
     store(KEY.interval, String(Math.max(2, Number($('#s-interval').value) || DEFAULT_POLL_S)));
     store(KEY.workers, String(Math.max(1, Math.floor(Number($('#s-workers').value)) || DEFAULT_WORKERS)));
-    store(KEY.target, String(Math.max(0, Number($('#s-target').value) || 0) || DEFAULT_TARGET_MIN));
     settings.close();
     if (changed) await start(); else { render(); for (const n of opened.keys()) drawPanel(n); schedule(); }
   });
@@ -1873,6 +1864,8 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
   // ---------- Start ----------
   async function start(fresh) {
     stop();
+    // "Ready" means: the queues show the data of this start.
+    delete document.body.dataset.ready;
     if (apiRefused) {
       statusEl.dataset.state = 'error';
       setBanner('The API address in the page link was refused: only GitHub or a local test server is allowed. Nothing was sent.', 'error');

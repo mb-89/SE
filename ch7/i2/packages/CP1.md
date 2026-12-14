@@ -419,6 +419,21 @@ cache, two head probes, counter, Clear cache, help) were red first. Red lines: `
 `timeout waiting for tags of #1`, `timeout waiting for cache saved`. T14 now waits for the poll that confirms the
 app. All 35 tests pass, four runs in a row.
 
+### Part 9: no buffer target
+
+The person removed the buffer target: the 90 minutes was only an example, and the person keeps the target in mind.
+
+**For the person:**
+
+1. The target is gone: no setting, no "below target" or "meets the target" text, no "bless about N min more", and
+   nothing about it in the help.
+2. Kept: the two calibrated durations. The Buffer says how long it is ("Buffer: about 40 min with 4 workers"), and
+   "Being worked on" says how long the builds still need.
+
+Tests: T32 now checks that no target shows in the buffer line, in the settings or in the help. It was red first
+(`assert: no target in the buffer line`). The page now clears its "ready" mark when it starts again; T27's refresh
+step had read the queues before a new start was done. All 35 tests pass, four runs in a row.
+
 ### What was built
 
 | File | What |

@@ -392,7 +392,7 @@ test('T17 help has chapters the person can pick', async (b, fake) => {
     token: ['Fine-grained', 'All repositories', 'Only select repositories', 'Issues', 'Read and write', 'Issue fields', 'Issue types', 'not needed'],
     browser: ['normal browser', 'file preview', 'network'],
     pages: ['GitHub Pages', 'Settings', 'Pages', 'branch', 'folder', 'https', 'holds no data'],
-    queues: ['Waiting for you', 'Being worked on', 'Buffer', 'changes box', 'Send back', 'Plan', 'Built: accept the result', 'next', 'building 3 of 4', 'Reply to your note', 'buffer target', 'BUF +', 'DEP ', 'Versions'],
+    queues: ['Waiting for you', 'Being worked on', 'Buffer', 'changes box', 'Send back', 'Plan', 'Built: accept the result', 'next', 'building 3 of 4', 'Reply to your note', 'Buffer: about', 'BUF +', 'DEP ', 'Versions'],
     problems: ['No connection', 'paused', 'refused', 'Problems', 'No SE packages', 'has no answer comment', 'two state labels'],
     repos: ['one per line', 'All repositories', 'ETag', 'other repositories still work'],
     agents: ['for agents, not for you', 'se:package', 'se:wait-output', 'body_sha256', 'blocked_by'],
@@ -784,7 +784,7 @@ test('T32 estimates: calibrated from finished builds, building and buffer totals
   assert(work.includes('about 40 min left') && work.includes('1 without estimate'), 'building total: ' + work);
   const buf = await page.textContent('[data-queue="buffer"] .lead');
   assert(buf.includes('Buffer: about 40 min with 4 workers'), 'buffer time: ' + buf);
-  assert(buf.includes('below target: bless about 50 min more'), 'below target: ' + buf);
+  assert(!/target/i.test(buf), 'no target in the buffer line: ' + buf);
   assert(buf.includes('1 without estimate'), 'unknown named: ' + buf);
   eq(fake.log.filter((r) => r.method !== 'GET').length, 0, 'nothing written to GitHub');
   // Cached: a reload reads no events of finished builds again.
@@ -793,13 +793,11 @@ test('T32 estimates: calibrated from finished builds, building and buffer totals
   await ready(page);
   await until(async () => (await page.textContent('#calib')).includes('2.0'), 5000, 'factor after reload');
   eq(fake.eventReads - reads, 1, 'only the building item read again');
-  // Target met.
+  // No target anywhere: not in the settings, not in the help.
   await page.click('#menu > summary');
   await page.click('#menu [data-action="settings"]');
-  eq(await page.inputValue('#s-target'), '90', 'target default 90');
-  await page.fill('#s-target', '30');
-  await page.click('#s-save');
-  await until(async () => (await page.textContent('[data-queue="buffer"] .lead')).includes('meets the target'), 3000, 'meets');
+  eq((await page.$$('#s-target')).length, 0, 'no target setting');
+  assert(!/target/i.test(await page.textContent('#help')), 'no target in the help');
   await ctx.close();
 });
 
