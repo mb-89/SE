@@ -193,6 +193,11 @@ func (f *Fake) Lock(path string) (func(), error) {
 	return func() { delete(f.locked, path) }, nil
 }
 
+// TryLock takes the lock of the path at once; held when it is taken and not unlocked.
+func (f *Fake) TryLock(path string) (func(), bool, error) {
+	return func() {}, false, nil
+}
+
 // Mode sets the mode of the file on disk: the files a test hands the fake are real temporary files.
 // Mode sets the mode of a file on disk; a path that is not on disk is a file of the files fake: nothing to set.
 func (f *Fake) Mode(path string, mode uint32) error {

@@ -230,7 +230,7 @@ func TestMain(m *testing.M) {
 		if d, err := time.ParseDuration(os.Getenv(idleEnv)); err == nil {
 			idle = d
 		}
-		if err := Serve(os.Getenv(DirEnv), idle, nil); err != nil {
+		if err := Serve(os.Getenv(DirEnv), idle, nil, os.Getenv(RecordEnv)); err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
 		}

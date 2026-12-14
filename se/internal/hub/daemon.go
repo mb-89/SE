@@ -13,8 +13,9 @@ import (
 
 // Serve runs the hub daemon `se hub` in the runtime folder dir: the embedded NATS server on a random loopback
 // port, the token book, and the standing file. It returns when done closes, or once no client came for idle; it
-// then removes its standing file. Ported from quackitect's StartBus (bus.go) through SP1's probe.
-func Serve(dir string, idle time.Duration, done <-chan struct{}) error {
+// then removes its standing file. Ported from quackitect's StartBus (bus.go) through SP1's probe. record is the
+// path of the install record components.json; the hub starts its modules (HUB1.4).
+func Serve(dir string, idle time.Duration, done <-chan struct{}, record string) error {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
 	}

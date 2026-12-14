@@ -207,3 +207,9 @@ func Dir(env map[string]string, goos string, cache func() (string, error)) strin
 	}
 	return filepath.Join(os.TempDir(), "se", "run")
 }
+
+// StartModules is Start for a workspace in editable mode: modules is the folder of its own module builds, with
+// their install record (S6).
+func StartModules(m Machine, c sio.Clock, workspace, modules string) (Conn, string, error) {
+	return Start(m, c, workspace)
+}

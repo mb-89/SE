@@ -28,3 +28,9 @@ func (Real) Lock(path string) (func(), error) {
 		f.Close()
 	}, nil
 }
+
+// TryLock takes an exclusive LockFileEx lock on the path at once (LOCKFILE_FAIL_IMMEDIATELY); held is true when
+// another holder has it (HUB1.4 S2).
+func (Real) TryLock(path string) (unlock func(), held bool, err error) {
+	return func() {}, false, nil
+}

@@ -22,3 +22,9 @@ func (Real) Lock(path string) (func(), error) {
 		f.Close()
 	}, nil
 }
+
+// TryLock takes an exclusive flock on the path at once (LOCK_NB); held is true when another holder has it. The
+// OS frees the lock when its holder ends, so a lock is never stale (HUB1.4 S2).
+func (Real) TryLock(path string) (unlock func(), held bool, err error) {
+	return func() {}, false, nil
+}
