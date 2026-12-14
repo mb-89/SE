@@ -1165,3 +1165,14 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
 - **Open:** Windows is not measured (process start, swap, lock, job object). Data a module carries in memory between
   requests is caught by the test, not by the mechanism.
 - **Applies to:** DEC-U41, DEC-U44, DEC-U11, HUB1.4, IT1 (the index), every element package.
+
+### DEC-U47 One install path for every component, bus or not
+
+- **Change:** Every component is installed, discovered, updated and uninstalled the same way, through the installer
+  script and the person's remotes: hub modules and side tools alike. Side tools such as the cockpit page and the call
+  listener do not attach to the bus, but the installer lists them, installs them and removes them like modules. A
+  component's manifest says whether it attaches to the hub; only hub modules start with SE.
+- **Why:** The person: the cockpit and the call listener "are also components, even though they don't attach to the
+  bus. You would install them the same way. So they also need to be discovered."
+- **Applies to:** DEC-U46, DEC-U43 (the cockpit), IN1 (installer), RG1 (registry), MF1 (manifests), the side tools
+  (Installation, Undo, Benchmark, Help, Call listener).
