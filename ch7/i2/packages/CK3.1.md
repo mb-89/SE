@@ -104,7 +104,7 @@ The tests ran first against stubs: `Wants` and `Choose` gave nothing, `SelectAsk
 - Contract `TestContractProgramsRunSendsWithinAssume` and `TestContractProgramsRunTakesTheAnswer`: `not
   implemented`.
 
-## Output
+## Design output
 
 Bottom line: built. `se test` now runs the AND of the ask and the touched set, then the tool filter, and names why
 each other test did not run. A direct `go test`, `pytest` or `npx jest` of the agent is refused today, with the

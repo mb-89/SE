@@ -128,7 +128,7 @@ files. Each test compiled and failed on behaviour:
 - P-4: `chapters1to4_test.go:247: no supplier names a step`
 - P-5: `chapters1to4_test.go:255: no uses`
 
-## Output
+## Design output
 
 Outcome: SE knows the steps of chapters 1 to 4 as process data. An agent can load each step with its name, inputs,
 owned folder and, for 4.1 to 4.4, its full step model, instead of reading the board. **Reached** for any caller of

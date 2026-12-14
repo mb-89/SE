@@ -36,7 +36,7 @@ suite of `se/` stays green and unchanged.
 
 No red step: the spike has no tests of its own (brief: spikes are different).
 
-## Output
+## Design output
 
 See the note. In short: the claim held, with three corrections.
 

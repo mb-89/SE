@@ -115,7 +115,7 @@ a fixture of the note's log line was recorded (`log/a-note-kept-locally.yaml`).
 A-8 came with the store interface, after the integrator's note that SP8 is blessed too. Its red was a build failure
 (`undefined: NewWith`), not a test failure.
 
-## Output
+## Design output
 
 Outcome: the person or an agent types "/se:note <text>" in the middle of a step, gets "noted" at once and goes on
 working; the note is kept privately with its session, and SE counts it as open. **Reached** for the Learn element:

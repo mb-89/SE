@@ -73,7 +73,7 @@ Stage 2 (store and loader built, checks stubbed). K1, K2, K3 and K12 passed; eac
 A mutation check after green: with the refusal of `msg.Decode` ignored in `Sends`, K4 fails; with the fixture
 search of `Expects` off, K9 fails.
 
-## Output
+## Design output
 
 **Built.** `se/internal/msg/kit/`:
 

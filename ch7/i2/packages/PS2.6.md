@@ -15,6 +15,14 @@ and gets each missing or wrong part by name.
 Bottom line: three CUE templates, `#Card`, `#DesignInput` and `#DesignOutput`, fix the shapes of a work item. They
 fix today's shape (the night brief, DEC-U53, DEC-U68, DEC-U71), not the preliminary shape the card names.
 
+## Versions
+
+| Version | Event | What changed |
+|---|---|---|
+| v1 | Initial version | Design input written. |
+| v2 | Initial version | The templates can move to se-templates unchanged (W11). |
+| v3 | Blessed with changes | The output part starts at `## Design output` (DEC-U80). |
+
 ## For the person
 
 - **The main choice: the templates fix today's shape, so the card's test changes.** The card says "the preliminary
@@ -23,22 +31,30 @@ fix today's shape (the night brief, DEC-U53, DEC-U68, DEC-U71), not the prelimin
   name the missing parts. Rejected: a second template for the preliminary shape (DEC-U52, DEC-U66).
 - **CUE checks the Markdown body too, not only the front matter.** A small Go reader splits the body at its
   headings into parts. CUE then checks that `## For the person`, `## Decisions`, `## Interfaces` and `## Tests`
-  exist, that "Outcome:" comes first, and that an Output has `### For the person` and `### Time`. Rejected: section
+  exist, that "Outcome:" comes first, and that a design output has `### For the person` and `### Time`. Rejected: section
   lists written in Go, as DI1.1 and DI1.2 have them (your rule: where CUE gives the logic, use CUE).
 - **Two checks of the same shape for a while.** DI1.1 and DI1.2 still check the preliminary shape in Go. Proposed:
   PS2.2 removes their section lists when it checks items against templates (DEC-U52 names the package). Rejected:
   remove them here; PS2.2's checker does not exist yet, so nothing would replace them.
 - **Where the templates live:** in `se/process/templates/work-item/` until a later card moves SE's generic templates to
   `mb-89/se-templates`. The files name no path and no Go code knows them, so they move unchanged (W11).
-- **The output starts at `## Output`,** as the cockpit and the brief read it. This answers DI1.2's open point 1;
-  DI1.2 chose `# Design output`.
+- **The output part starts at `## Design output`** (DEC-U80, changed at bless). This answers DI1.2's open point 1;
+  DI1.2 chose `# Design output` at level 1.
 - A card without `estimate_min` is an error. Today 238 of 254 cards in `ch6/i2/packages.yaml` have none; CS1 brings
   them into shape (DEC-U68). Four cards lose part of their title to a stray key, such as `push and tag`; `#Card` names them.
+
+## Changes at bless
+
+The person blessed with one change: "i like design input and design output more. why not that? (everywhere)". It
+is DEC-U80. The output part of a package file now starts at `## Design output`. The template's section is
+`"Design output"`. This package also moves every file in `ch7/i2/packages/` and the brief from `## Output` to
+`## Design output`, and the cockpit test `tools/cockpit/test/run.cjs` with them. The cockpit itself changes in
+CP1.3; both merge together.
 
 ## The draft of the templates
 
 DEC-U65: the design input shows a draft of the template. The file goes to `se/process/templates/work-item/`. The
-build may change details; the Output names each change.
+build may change details; the design output names each change.
 
 ```cue
 package templates
@@ -112,13 +128,13 @@ package templates
 			Tests!:      #Part
 			Red?:        #Part
 			Open?:       #Part
-			Output?:     #DesignOutput
+			"Design output"?: #DesignOutput
 			...
 		}
 	}
 }
 
-// #DesignOutput is the Output section of a work package, written after the build.
+// #DesignOutput is the design output part of a work package, written after the build.
 #DesignOutput: {
 	// The line "Outcome:" again, and whether it was reached (DEC-U53).
 	lead: =~"(?m)^Outcome: \\S"
@@ -143,11 +159,11 @@ templates. Checking items in the running system, with findings, stays with PS2.2
 | # | Decision | Reason | Rejected |
 |---|---|---|---|
 | W1 | The templates fix today's shape: the night brief, the cockpit's body rules, DEC-U51, DEC-U53, DEC-U68, DEC-U71. | The records are newer than the card. A template that passes a shape the records forbid hides errors. | The preliminary shape of `prelim/README.md`: it has no outcome and no estimate. Both shapes: two rules for one thing (DEC-U52, DEC-U66). |
-| W2 | Three templates and one helper: `#Card`, `#DesignInput`, `#DesignOutput`, and `#Part` for a body part. `#DesignOutput` is nested in `#DesignInput` as the optional `Output` section. | One page holds input and output (DEC-U30). An input without an output is legal until the build. Nesting is PS2.1's T7. | One template with a state field: the files carry no state; the state is a label on the issue. |
+| W2 | Three templates and one helper: `#Card`, `#DesignInput`, `#DesignOutput`, and `#Part` for a body part. `#DesignOutput` is nested in `#DesignInput` as the optional `Design output` section. | One page holds input and output (DEC-U30). An input without an output is legal until the build. Nesting is PS2.1's T7. | One template with a state field: the files carry no state; the state is a label on the issue. |
 | W3 | CUE checks the body. A Go reader, `templates.Parts(body)`, splits Markdown at its `## ` and `### ` headings into `#Part` values. It skips headings inside code fences. It does nothing else. | Your rule: CUE gives the logic. The reader only extracts; presence, order and content rules are all CUE. | Section lists in Go (DI1.1, DI1.2). A Markdown parser library: a heading split needs none (DEC-U57). |
 | W4 | Order is checked on `outline`, the headings joined by line breaks, with a CUE pattern. | PS2.1's schema walker writes patterns. Lists with a fixed first element are outside its subset. | A list of headings with a prefix pattern: the schema would be wrong. |
 | W5 | The item value for a check is the front matter fields plus `body`. A front matter key named `body` is not allowed. | One value per item; the template names both halves. | A separate body template: two checks per item, and no rule across them. |
-| W6 | Required sections: For the person, Decisions, Interfaces, Tests. Other sections are free (`...`). An Output needs `### For the person` first and `### Time` last, with Work, Overhead and Lost. | The brief's step 1 and step 4; DEC-U71. Free sections keep the shape about content, not form. | Required `Red` and `Open`: Red exists only after step 2; Open is often empty. |
+| W6 | Required sections: For the person, Decisions, Interfaces, Tests. Other sections are free (`...`). A design output needs `### For the person` first and `### Time` last, with Work, Overhead and Lost. | The brief's step 1 and step 4; DEC-U71. Free sections keep the shape about content, not form. | Required `Red` and `Open`: Red exists only after step 2; Open is often empty. |
 | W7 | `#Card` is closed. A key the plan does not define, such as `push and tag`, is an error. | Four cards in `ch6/i2/packages.yaml` hold such keys: YAML reads a comma in an unquoted flow title as the end of the value. | An open card: the broken keys stay hidden. |
 | W8 | The files go to `se/process/templates/work-item/`. The embed line in `embed.go` grows to `*.cue work-item/*.cue`. | The card's `where`; PS2.1's finding. Load already reads sub-folders. | All templates in one folder: the card names the sub-folder. |
 | W11 | The template files can move to the repository `mb-89/se-templates` unchanged. They name no path, import nothing and refer only to `#Item` by name. No Go code knows a work item template: `Parts` is generic, and the tests get the templates through `Load`. Until the move card is built, they live in `se/process/templates/work-item/` and are embedded as SE's default set. | The person, through the integrator: generic templates live in se-templates, every project loads them, others overlay them by name. | A Go list of the built-in work item templates: it would have to change at the move. |
@@ -178,16 +194,16 @@ errors by path; the real check with findings is PS2.2's.
 
 - T-1 `TestWorkItemTemplatesLoad`: the embedded set holds `Card`, `DesignInput`, `DesignOutput` and `Part`, with no
   finding and a schema each.
-- T-2 `TestTodaysInputChecksClean` (the card, as proposed in W1): two night files in today's shape, one with an
-  Output and one without, check clean against `#DesignInput`.
-- T-3 `TestPreliminaryInputsNameWhatIsMissing` (the card, as proposed in W1): each file of `prelim/design-input/`
+- T-2 `TestTodaysInputChecksClean` (the card, as blessed in W1): two night files in today's shape, one with a
+  design output and one without, check clean against `#DesignInput`.
+- T-3 `TestPreliminaryInputsNameWhatIsMissing` (the card, as blessed in W1): each file of `prelim/design-input/`
   gives errors, and each error names `estimate_min`, `body.lead` or a required section.
 - T-4 `TestMissingEstimateIsAnError` (DEC-U68): a design input and a card without `estimate_min` each give one
   error at `estimate_min`.
 - T-5 `TestOutcomeFirst` (DEC-U53): an input without the "Outcome:" line gives one error at `body.lead`.
 - T-6 `TestForThePersonFirst`: "For the person" after "Decisions" gives one error at `body.outline`; a version list
   before it gives none.
-- T-7 `TestOutputShape` (DEC-U71): an Output without `### For the person`, without `### Time`, with Time not last,
+- T-7 `TestOutputShape` (DEC-U71): a design output without `### For the person`, without `### Time`, with Time not last,
   or with Time missing "Lost" each give one error.
 - T-8 `TestCardShape`: a sample card checks clean; an unknown key, a wrong `kind` and an empty `serves` each give
   one error.

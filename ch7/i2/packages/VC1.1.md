@@ -85,7 +85,7 @@ G4 (freshness) and G5 (a missing file) passed before the build: the process per 
 guard the kept process, which could serve stale answers or lose `ErrNotFound`. The checkout case and the
 `ErrNoRepo` lines for `Show` and `Files` were added during the build, after the kept process was in.
 
-## Output
+## Design output
 
 **Built.**
 

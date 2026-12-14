@@ -187,7 +187,7 @@ T12 is the read probe against GitHub; it has no red run.
 
 T13 and T14 were rewritten, and T15 added, after the changes at bless. They were written before their code but not run red.
 
-## Output
+## Design output
 
 **Bottom line:** built and green. The cockpit is `tools/cockpit/cockpit.html`, one file of about 103 KB. The 35
 tests against the fake pass, three runs in a row after the last change from the person. The read probe against `mb-89/SE` held in part; see T12.
