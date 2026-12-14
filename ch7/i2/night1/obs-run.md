@@ -3,6 +3,11 @@ title: obs, obs-html and the style
 ---
 # obs, obs-html and the style
 
+> [!bluf]
+> obs and obs-html have O1 to O7 on their provisional branches; the style's values wait for one push. Nothing is
+> merged or released, and obs-html must pin a released obs again before its own release.
+
+
 A reduced run of SE's process on obs, obs-html and obs-html-style-generic: design input, decisions, spec first,
 then test-first code and a review. All of it is provisional, on the branch `claude/se-ui-provisional` in each
 repository. Nothing is merged or released. The direction is in [[direction|UI direction for SE's pages]].

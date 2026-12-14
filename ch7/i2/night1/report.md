@@ -3,6 +3,11 @@ title: Field report
 ---
 # Field report
 
+> [!bluf]
+> Small packages with a full brief need no person: 43 of 43 were green at their first report, with no round of
+> fixes. A person was needed for pushes, for work bound to a machine, and for two design questions.
+
+
 What the night run planned, what it did, and what it shows about the need for a person. The per-package state
 is in [[packages|The packages of the night]]; this page gives the totals and the judgement.
 

@@ -3,6 +3,11 @@ title: UI direction for SE's pages
 ---
 # UI direction for SE's pages
 
+> [!bluf]
+> SE's first iteration builds its pages with obs and obs-html: semantic styles there, concrete values in the style
+> repository. Agreed in principle; it becomes a decision when the person walks it.
+
+
 Agreed with the person in principle, before the night run. To record as a decision when the person walks it.
 
 ## Iteration 1 uses obs and obs-html

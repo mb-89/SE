@@ -3,6 +3,11 @@ title: The packages of the night
 ---
 # The packages of the night
 
+> [!bluf]
+> All 43 packages are merged and green, and none needed a round of fixes. 11 carry a test defect (time asserts,
+> tests for ports that nothing calls, one fixture); the cleanup session removes them.
+
+
 One child session per package, at most three at once. Each starts from the night branch with all its inputs
 merged, and pushes its own branch. The integrator checks each result and merges it into the night branch.
 
