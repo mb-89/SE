@@ -185,7 +185,7 @@ T13 and T14 were rewritten, and T15 added, after the changes at bless. They were
 
 ## Output
 
-**Bottom line:** built and green. The cockpit is `tools/cockpit/cockpit.html`, one file of about 41 KB. The 14
+**Bottom line:** built and green. The cockpit is `tools/cockpit/cockpit.html`, one file of about 54 KB. The 14
 tests against the fake pass, three runs in a row after the last change from the person. The read probe against `mb-89/SE` held in part; see T12.
 
 ### For the person
@@ -203,17 +203,47 @@ tests against the fake pass, three runs in a row after the last change from the 
 6. **One change from the design:** the first read also reads closed packages, for the done count. This costs one
    rate point per 100 packages, once per page start.
 
+### Send back 1: changes after the person's first use
+
+The person used the page on their machine: it works. Inside the Claude app's file preview it showed "No
+connection", because that preview blocks the network. The person sent the output back with five changes.
+
+**For the person:**
+
+1. **Plan tab:** a second tab shows every package of the iteration, open and done, in plan order (group, then
+   package id). Each row has its id, a link with the title, and its state, for example "blocked (2 open)" or
+   "done". Tick boxes filter by state. It uses the data the queues already read, so it costs no extra rate.
+2. **Help in chapters:** five chapters you pick from: first use and the token, a normal browser, GitHub Pages, the
+   queues and the buttons, and problems. The token chapter now says "All repositories" or selected ones, Issues
+   "Read and write", and that "Issue fields" and "Issue types" are not needed.
+3. **"No connection" says why:** the message gives the browser's reason and a button to the chapter "Open it in a
+   normal browser".
+4. **Phone:** the page reads on a phone 412 px wide (DEC-U45): no sideways scroll, no text under 14 px. A test
+   checks the queues, an open item, the plan, the menu and each help chapter.
+5. **Wrong repository:** when the repository has no SE packages, the page says "No SE packages in owner/name. Is
+   this the right repository?" with a button to the settings. Your 0 items most likely came from the setting
+   `mb-89/SE`; the queue is in `mb-89/se-sandbox`.
+
+Not done: the page is not published anywhere. Plan order takes the package id from the title's first word (IS1.1
+must write `<id> <title>`), else from `id:` in the body's front matter.
+
+Tests: T16 (plan), T17 (help chapters), T18 (no connection), T19 (phone, Playwright Pixel 7) and T20 (wrong
+repository) were written first. Red reasons, in order: the Plan tab did not exist (`page.click: Timeout`); no
+chapters (`got "[]"`); the banner had no cause ("No connection to GitHub. The page tries again."); text under 14 px
+(`SPAN.tag 12px`, `DIV.info 13px`); no empty-repository line (`page.textContent: Timeout`). Now all 19 tests pass,
+three runs in a row.
+
 ### What was built
 
 | File | What |
 |---|---|
 | `tools/cockpit/cockpit.html` | The page: plain JavaScript, inline CSS, light and dark. No resource from outside. |
 | `tools/cockpit/test/fake-github.cjs` | The fake GitHub API: ETags (weak on 200, strong on 304), the rate count, CORS, `Cache-Control: max-age=60`, GitHub's heading wrapper in `body_html`, the app mark on comments. |
-| `tools/cockpit/test/run.cjs` | T1 to T11, T13 to T15. |
+| `tools/cockpit/test/run.cjs` | T1 to T11, T13 to T20. |
 | `tools/cockpit/test/probe.cjs` | T12, read only: it aborts every request but GET and the preflight. |
 | `tools/cockpit/README.md` | How to use and test it. |
 
-Test run: `node tools/cockpit/test/run.cjs` gives `all passed` (14 tests). Go: no Go code changed; `go test ./...`
+Test run: `node tools/cockpit/test/run.cjs` gives `all passed` (19 tests). Go: no Go code changed; `go test ./...`
 in `se/` passes.
 
 ### T12, the read probe

@@ -315,6 +315,136 @@ test('T15 any account: a colleague with their own token answers, and it counts a
   assert((await page.textContent('[data-item="4"]')).includes('by colleague'), 'shown as the colleague\'s answer');
 });
 
+// Visible text smaller than 14 px, and sideways scroll (DEC-U45).
+async function phoneCheck(page, where) {
+  const r = await page.evaluate(() => {
+    const small = [];
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    let n;
+    while ((n = walker.nextNode())) {
+      if (!n.nodeValue.trim()) continue;
+      const e = n.parentElement;
+      const rect = e.getBoundingClientRect();
+      if (!rect.width || !rect.height || e.closest('[hidden]')) continue;
+      const cs = getComputedStyle(e);
+      if (cs.visibility === 'hidden' || cs.display === 'none') continue;
+      const fs = parseFloat(cs.fontSize);
+      if (fs < 14) small.push(e.tagName + '.' + e.className + ' ' + fs + 'px "' + n.nodeValue.trim().slice(0, 20) + '"');
+    }
+    const se = document.scrollingElement;
+    return { small, sw: se.scrollWidth, cw: se.clientWidth };
+  });
+  assert(r.sw <= r.cw, where + ': sideways scroll, ' + r.sw + ' > ' + r.cw);
+  assert(r.small.length === 0, where + ': text under 14 px: ' + r.small.slice(0, 3).join('; '));
+}
+
+function seedPlan(fake, offset = 0) {
+  const add = (s) => fake.add(Object.assign({}, s, { number: s.number + offset }));
+  add({ number: 1, title: 'WQ2.1 Plan from the issues' });
+  add({ number: 2, title: 'CP1 Cockpit', labels: ['se:package', 'se:iter-2', 'se:wait-output'], body: OUTPUT_BODY });
+  add({ number: 3, title: 'WQ10.1 Later', blocked_by: 2 });
+  add({ number: 4, title: 'WQ2.10 Tenth', state: 'closed' });
+  add({ number: 5, title: 'WQ2.2 Second', labels: ['se:package', 'se:iter-2', 'se:build'] });
+  add({ number: 6, title: 'AB1.2 First group' });
+  add({ number: 7, title: 'No id here' });
+  add({ number: 8, title: 'AA1 Other iteration', labels: ['se:package', 'se:iter-1'] });
+}
+async function planRows(page) { return page.$$eval('#plan [data-plan-item]', (els) => els.filter((e) => !e.hidden).map((e) => Number(e.dataset.planItem))); }
+
+test('T16 the plan tab shows every package of the iteration in plan order, with state and filters', async (b, fake) => {
+  seedPlan(fake);
+  const { page } = await open(b, fake, { poll: 150 });
+  await ready(page);
+  await page.click('#tabs [data-tab="plan"]');
+  await page.waitForSelector('#plan:not([hidden])');
+  eq(JSON.stringify(await planRows(page)), '[6,2,1,5,4,3,7]', 'group, then package id; no id last');
+  const st = async (n) => (await page.textContent('#plan [data-plan-item="' + n + '"] .state')).trim();
+  eq(await st(4), 'done', 'closed is done');
+  eq(await st(3), 'blocked (2 open)', 'blocked with its count');
+  eq(await st(5), 'building', 'state label');
+  eq(await st(1), 'ready', 'ready');
+  eq(await page.getAttribute('#plan [data-plan-item="2"] a', 'href'), 'https://github.com/acme/proj/issues/2', 'link');
+  assert((await page.textContent('#plan [data-plan-item="2"]')).includes('CP1 Cockpit'), 'title');
+  await page.uncheck('#plan-filters input[value="done"]');
+  eq(JSON.stringify(await planRows(page)), '[6,2,1,5,3,7]', 'done filtered out');
+  fake.change(1, (i) => { i.labels.push('se:design'); });
+  await until(async () => (await st(1)) === 'designing', 3000, 'plan follows the poll');
+  const rate0 = fake.rateUsed;
+  await page.click('#tabs [data-tab="queues"]');
+  await page.click('#tabs [data-tab="plan"]');
+  eq(fake.rateUsed, rate0, 'switching tabs costs no rate');
+});
+
+test('T17 help has chapters the person can pick', async (b, fake) => {
+  seedStates(fake);
+  const { page } = await open(b, fake);
+  await ready(page);
+  await page.click('#menu > summary');
+  await page.click('#menu [data-action="help"]');
+  await page.waitForSelector('#help[open]');
+  const chapters = await page.$$eval('#help [data-chapter]', (bs) => bs.map((x) => x.dataset.chapter));
+  eq(JSON.stringify(chapters), '["token","browser","pages","queues","problems"]', 'five chapters');
+  const shown = async () => page.$$eval('#help [data-chapter-body]', (ss) => ss.filter((x) => !x.hidden).map((x) => x.dataset.chapterBody));
+  eq(JSON.stringify(await shown()), '["token"]', 'token chapter first');
+  const want = {
+    token: ['Fine-grained', 'All repositories', 'Only select repositories', 'Issues', 'Read and write', 'Issue fields', 'Issue types', 'not needed'],
+    browser: ['normal browser', 'file preview', 'network'],
+    pages: ['GitHub Pages', 'Settings', 'Pages', 'branch', 'folder', 'https', 'holds no data'],
+    queues: ['Waiting for you', 'Being worked on', 'Buffer', 'Bless with changes', 'Send back', 'Plan'],
+    problems: ['No connection', 'paused', 'refused', 'Problems', 'No SE packages'],
+  };
+  for (const c of Object.keys(want)) {
+    await page.click('#help [data-chapter="' + c + '"]');
+    eq(JSON.stringify(await shown()), JSON.stringify([c]), 'only chapter ' + c);
+    const t = await page.textContent('#help [data-chapter-body="' + c + '"]');
+    for (const w of want[c]) assert(t.includes(w), c + ' names ' + w);
+  }
+});
+
+test('T18 no connection names the cause and points to the browser chapter', async (b, fake) => {
+  const { page } = await open(b, fake, { hash: '#api=http://127.0.0.1:9&poll=150' });
+  await until(async () => (await page.textContent('#banner')).includes('No connection'), 5000, 'banner');
+  const t = await page.textContent('#banner');
+  assert(/Failed to fetch|ERR_|refused/i.test(t), 'banner names the fetch error: ' + t);
+  await page.click('#banner [data-help="browser"]');
+  await page.waitForSelector('#help[open]');
+  eq(JSON.stringify(await page.$$eval('#help [data-chapter-body]', (ss) => ss.filter((x) => !x.hidden).map((x) => x.dataset.chapterBody))), '["browser"]', 'browser chapter shown');
+});
+
+test('T19 the page reads on a phone 412 px wide', async (b, fake) => {
+  seedStates(fake);
+  seedPlan(fake, 100);
+  const { devices } = require('playwright');
+  const ctx = await b.newContext(devices['Pixel 7']);
+  await ctx.addInitScript((p) => { if (!sessionStorage.getItem('preset')) { for (const k in p) localStorage.setItem(k, p[k]); sessionStorage.setItem('preset', '1'); } }, { 'se-cockpit.token': TOKEN, 'se-cockpit.repo': 'acme/proj' });
+  const page = await ctx.newPage();
+  await page.goto(PAGE_URL + '#api=' + fake.url + '&poll=150');
+  await ready(page);
+  eq(await page.evaluate(() => window.innerWidth), 412, 'phone width');
+  await phoneCheck(page, 'queues');
+  await openItem(page, 4);
+  await phoneCheck(page, 'open item');
+  await page.click('#tabs [data-tab="plan"]');
+  await phoneCheck(page, 'plan');
+  await page.click('#menu > summary');
+  await phoneCheck(page, 'menu');
+  await page.click('#menu [data-action="help"]');
+  for (const c of ['token', 'browser', 'pages', 'queues', 'problems']) { await page.click('#help [data-chapter="' + c + '"]'); await phoneCheck(page, 'help ' + c); }
+});
+
+test('T20 a repository without SE packages says so and links to the settings', async (b, fake) => {
+  fake.add({ number: 1, title: 'An ordinary issue', labels: ['bug'] });
+  const { page } = await open(b, fake);
+  await ready(page);
+  const t = await page.textContent('#empty');
+  assert(t.includes('No SE packages in acme/proj. Is this the right repository?'), 'line: ' + t);
+  await page.click('#empty [data-action="settings"]');
+  await page.waitForSelector('#settings[open]');
+  seedStates(fake);
+  await page.click('#settings [data-action="close"]');
+  await until(async () => !(await page.isVisible('#empty')), 3000, 'line goes once packages exist');
+});
+
 (async () => {
   const filter = process.argv[2] || '';
   const browser = await chromium.launch();

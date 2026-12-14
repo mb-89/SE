@@ -38,7 +38,7 @@ header .spacer { flex: 1; }
 #menu .menu-body { position: absolute; right: 0; top: 110%; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 6px; min-width: 240px; box-shadow: 0 8px 24px rgba(0,0,0,.2); }
 #menu button { display: block; width: 100%; text-align: left; background: none; border: 0; color: var(--fg); padding: 6px 8px; border-radius: 4px; font: inherit; cursor: pointer; }
 #menu button:hover { background: var(--panel); }
-#menu .info { color: var(--muted); font-size: 13px; padding: 6px 8px; border-top: 1px solid var(--line); margin-top: 4px; }
+#menu .info { color: var(--muted); font-size: 14px; padding: 6px 8px; border-top: 1px solid var(--line); margin-top: 4px; }
 main { max-width: 980px; margin: 0 auto; padding: 12px 16px 40px; }
 #banner:not(:empty) { margin: 12px 0; padding: 8px 12px; border: 1px solid var(--warn); border-radius: 6px; background: var(--panel); }
 details.queue { margin: 14px 0; border: 1px solid var(--line); border-radius: 8px; }
@@ -57,7 +57,7 @@ details.item > summary::before { content: '\25B8'; color: var(--muted); }
 details.item[open] > summary::before { content: '\25BE'; }
 details.item .num { color: var(--muted); font-variant-numeric: tabular-nums; }
 details.item .title { flex: 1; }
-details.item .tag { font-size: 12px; padding: 0 8px; border-radius: 10px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
+details.item .tag { font-size: 14px; padding: 0 8px; border-radius: 10px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
 .panel { padding: 4px 14px 14px 40px; }
 .summary { border-left: 3px solid var(--wait); padding: 2px 12px; background: var(--panel); border-radius: 4px; }
 .summary h1, .summary h2, .summary h3, .summary h4 { font-size: 15px; }
@@ -82,7 +82,43 @@ dialog label { display: block; margin: 10px 0 2px; font-weight: 600; }
 dialog input, dialog select { width: 100%; font: inherit; padding: 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); }
 dialog .row { display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px; }
 dialog .err:not(:empty) { color: var(--bad); margin: 8px 0; }
-code { font-size: 90%; background: var(--panel); padding: 0 4px; border-radius: 4px; }
+code { font-size: 14px; overflow-wrap: anywhere; background: var(--panel); padding: 0 4px; border-radius: 4px; }
+#tabs { display: flex; gap: 4px; max-width: 980px; margin: 0 auto; padding: 8px 16px 0; border-bottom: 1px solid var(--line); }
+#tabs button { font: inherit; background: none; border: 0; border-bottom: 3px solid transparent; color: var(--muted); padding: 6px 12px; cursor: pointer; }
+#tabs button[aria-selected="true"] { color: var(--fg); border-bottom-color: var(--accent); font-weight: 600; }
+#empty { margin: 14px 0; padding: 10px 14px; border: 1px solid var(--warn); border-radius: 8px; }
+#empty button, #banner button { font: inherit; background: none; border: 0; padding: 0; color: var(--accent); text-decoration: underline; cursor: pointer; }
+#plan-filters { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 14px 0 10px; }
+#plan-filters label { display: inline-flex; gap: 4px; align-items: center; }
+.plan-list { border: 1px solid var(--line); border-radius: 8px; }
+.plan-row { display: grid; grid-template-columns: 6.5em minmax(0, 1fr) auto; gap: 4px 12px; padding: 7px 14px; border-bottom: 1px solid var(--line); align-items: baseline; }
+.plan-row:last-child { border-bottom: 0; }
+.plan-row .pid { font-weight: 600; overflow-wrap: anywhere; }
+.plan-row a { color: var(--fg); overflow-wrap: anywhere; }
+.plan-row .state { color: var(--muted); white-space: nowrap; }
+.plan-row[data-cat="waiting"] .state { color: var(--wait); }
+.plan-row[data-cat="blocked"] .state { color: var(--warn); }
+.plan-row[data-cat="done"] .state { color: var(--ok); }
+.plan-row[data-cat="problem"] .state { color: var(--bad); }
+.plan-count { color: var(--muted); }
+nav.chapters { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; }
+nav.chapters button { text-align: left; }
+nav.chapters button[aria-current="true"] { border-color: var(--accent); font-weight: 600; }
+dialog h3 { font-size: 17px; }
+details.item .title, details.item .tag { overflow-wrap: anywhere; }
+@media (max-width: 600px) {
+  header { flex-wrap: wrap; gap: 8px; padding: 8px 12px; }
+  header .where { order: 5; flex-basis: 100%; white-space: normal; }
+  main { padding: 8px 12px 32px; }
+  #tabs { padding: 6px 12px 0; }
+  details.item > summary { flex-wrap: wrap; }
+  details.item .tag { white-space: normal; }
+  .panel { padding: 4px 12px 12px 12px; }
+  .plan-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .plan-row a { grid-column: 1 / -1; grid-row: 2; }
+  dialog { padding: 14px 14px; width: calc(100% - 16px); }
+  #menu .menu-body { min-width: 0; width: min(300px, calc(100vw - 24px)); }
+}
 </style>
 </head>
 <body>
@@ -102,54 +138,157 @@ code { font-size: 90%; background: var(--panel); padding: 0 4px; border-radius: 
     </div>
   </details>
 </header>
+<nav id="tabs" role="tablist" aria-label="Views">
+  <button type="button" role="tab" data-tab="queues" aria-selected="true">Queues</button>
+  <button type="button" role="tab" data-tab="plan" aria-selected="false">Plan</button>
+</nav>
 <main>
   <div id="banner" role="status"></div>
-  <div id="queues"></div>
-  <div id="footer" data-done="0" data-blocked="0"><span id="footer-text"></span><ul id="problems"></ul></div>
+  <p id="empty" hidden><span id="empty-text"></span> <button type="button" data-action="settings">Open the settings</button></p>
+  <div id="view-queues">
+    <div id="queues"></div>
+    <div id="footer" data-done="0" data-blocked="0"><span id="footer-text"></span><ul id="problems"></ul></div>
+  </div>
+  <div id="plan" hidden>
+    <div id="plan-filters" role="group" aria-label="Show states">
+      <label><input type="checkbox" value="waiting" checked> waits for you</label>
+      <label><input type="checkbox" value="working" checked> worked on</label>
+      <label><input type="checkbox" value="ready" checked> ready</label>
+      <label><input type="checkbox" value="answered" checked> answered</label>
+      <label><input type="checkbox" value="blocked" checked> blocked</label>
+      <label><input type="checkbox" value="done" checked> done</label>
+      <label><input type="checkbox" value="problem" checked> problem</label>
+    </div>
+    <p class="plan-count" id="plan-count"></p>
+    <div class="plan-list" id="plan-list"></div>
+  </div>
 </main>
 
 <dialog id="help" aria-labelledby="help-title">
-  <h2 id="help-title">Set up the GitHub token</h2>
+  <h2 id="help-title">Help</h2>
   <p class="err" id="help-err"></p>
-  <p>The cockpit talks only to GitHub. It needs a token that lets it read and write the issues of one repository.
-     You make the token once. It takes about two minutes.</p>
-  <ol>
-    <li>On GitHub, open <b>Settings</b>, then <b>Developer settings</b>, then <b>Personal access tokens</b>, then
-        <b>Fine-grained tokens</b>. Or open
-        <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">github.com/settings/personal-access-tokens/new</a>.</li>
-    <li>Click <b>Generate new token</b>. Give it a name, for example <code>SE cockpit</code>.</li>
-    <li>Set an <b>Expiration</b>. 30 or 90 days is good. A short time limits the harm if the token leaks.</li>
-    <li><b>Resource owner:</b> the owner of the project repository.</li>
-    <li><b>Repository access:</b> choose <b>Only select repositories</b>, then choose the project repository. Choose no other.</li>
-    <li><b>Permissions</b>, under <b>Repository permissions</b>: set <b>Issues</b> to <b>Read and write</b>.
-        <b>Metadata</b> is <b>Read-only</b>; GitHub sets it for you. Give no other permission.</li>
-    <li>Click <b>Generate token</b> and copy it. It starts with <code>github_pat_</code>. GitHub shows it only once.</li>
-    <li>Paste it below, with the repository as <code>owner/name</code>, and click <b>Save</b>.</li>
-  </ol>
-  <p><b>Where the token is kept.</b> In this browser's local storage, on this computer only, under the key
-     <code>se-cockpit.token</code>. It is never in this file. The page sends it only to <code>api.github.com</code>.
-     Note: other HTML files that you open from disk in this browser can read the same storage.
-     Open only files you trust in this browser, or use a token with a short expiration.</p>
-  <p><b>How to remove it.</b> In the menu, click <b>Forget token</b>; that removes it from this browser.
-     To make it useless everywhere, <b>Revoke</b> it on GitHub:
-     <a href="https://github.com/settings/personal-access-tokens" target="_blank" rel="noopener noreferrer">github.com/settings/personal-access-tokens</a>,
-     open the token, click <b>Revoke</b>.</p>
-  <p><b>Your answers are yours.</b> The page writes with your token, so GitHub shows your login on each answer.
-     A colleague with their own token for the same repository works the same queue, and their answers count as theirs.
-     Any login with write access to the repository can answer. The page shows who wrote each answer, and the app
-     it came through, if any.</p>
-  <p><b>Any repository.</b> The cockpit works for any GitHub repository whose agents write their issues in SE's
-     issue protocol. The repository is a setting below; the file itself holds no data.</p>
-  <form id="help-form" method="dialog">
-    <label for="f-repo">Repository (owner/name)</label>
-    <input id="f-repo" autocomplete="off" spellcheck="false" placeholder="owner/name">
-    <label for="f-token">Token</label>
-    <input id="f-token" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_...">
-    <div class="row">
-      <button type="button" data-action="close">Close</button>
-      <button type="button" id="f-save">Save</button>
-    </div>
-  </form>
+  <nav class="chapters" aria-label="Help chapters">
+    <button type="button" data-chapter="token">1. First use and the token</button>
+    <button type="button" data-chapter="browser">2. Open it in a normal browser</button>
+    <button type="button" data-chapter="pages">3. Serve it with GitHub Pages</button>
+    <button type="button" data-chapter="queues">4. The queues, the plan and the buttons</button>
+    <button type="button" data-chapter="problems">5. Problems and what each message means</button>
+  </nav>
+
+  <section data-chapter-body="token">
+    <h3>1. First use and the token</h3>
+    <p>The cockpit talks only to GitHub. It needs a token that lets it read and write the issues of your project
+       repository. You make the token once. It takes about two minutes.</p>
+    <ol>
+      <li>On GitHub, open <b>Settings</b>, then <b>Developer settings</b>, then <b>Personal access tokens</b>, then
+          <b>Fine-grained tokens</b>. Or open
+          <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">github.com/settings/personal-access-tokens/new</a>.</li>
+      <li>Click <b>Generate new token</b>. Give it a name, for example <code>SE cockpit</code>.</li>
+      <li>Set an <b>Expiration</b>. 30 or 90 days is good. A short time limits the harm if the token leaks.</li>
+      <li><b>Resource owner:</b> the owner of the project repository.</li>
+      <li><b>Repository access:</b> <b>All repositories</b>, or <b>Only select repositories</b> and then the project
+          repository. Fewer repositories limit the harm if the token leaks.</li>
+      <li><b>Repository permissions:</b> set <b>Issues</b> to <b>Read and write</b>. <b>Metadata</b> is
+          <b>Read-only</b>; GitHub sets it for you. No other repository permission is needed.</li>
+      <li><b>Account permissions:</b> none. "Issue fields" and "Issue types" are not needed.</li>
+      <li>Click <b>Generate token</b> and copy it. It starts with <code>github_pat_</code>. GitHub shows it only once.</li>
+      <li>Paste it below, with the repository as <code>owner/name</code>, and click <b>Save</b>.</li>
+    </ol>
+    <p><b>Where the token is kept.</b> In this browser's local storage, on this computer only, under the key
+       <code>se-cockpit.token</code>. It is never in this file. The page sends it only to <code>api.github.com</code>.
+       Other HTML files that you open from disk in this browser can read the same storage. Open only files you trust,
+       or serve the page with GitHub Pages (chapter 3), where it has its own storage.</p>
+    <p><b>How to remove it.</b> In the menu, click <b>Forget token</b>; that removes it from this browser.
+       To make it useless everywhere, <b>Revoke</b> it on GitHub:
+       <a href="https://github.com/settings/personal-access-tokens" target="_blank" rel="noopener noreferrer">github.com/settings/personal-access-tokens</a>,
+       open the token, click <b>Revoke</b>.</p>
+    <p><b>Any repository, any person.</b> The cockpit works for any repository whose agents write their issues in
+       SE's issue protocol. A colleague with the file and their own token works the same queue; each answer shows
+       who wrote it.</p>
+    <form id="help-form" method="dialog">
+      <label for="f-repo">Repository (owner/name)</label>
+      <input id="f-repo" autocomplete="off" spellcheck="false" placeholder="owner/name">
+      <label for="f-token">Token</label>
+      <input id="f-token" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_...">
+      <div class="row">
+        <button type="button" id="f-save">Save</button>
+      </div>
+    </form>
+  </section>
+
+  <section data-chapter-body="browser" hidden>
+    <h3>2. Open it in a normal browser</h3>
+    <p>Open <code>cockpit.html</code> in a normal browser: Chrome, Edge, Firefox or Safari. Double-click the file,
+       or drag it into a browser window.</p>
+    <p>Do not use a file preview inside another app, for example the Claude app, a mail app or a chat app. Such a
+       preview often blocks the network. The page then shows "No connection", although your computer is online.</p>
+    <p>The page needs the network only to reach <code>api.github.com</code>. If a company network or a browser
+       extension blocks that address, the page shows "No connection" too.</p>
+  </section>
+
+  <section data-chapter-body="pages" hidden>
+    <h3>3. Serve it with GitHub Pages</h3>
+    <p>You can serve the page from a GitHub repository of your own. Then you open it with an https address, also on
+       your phone. The page holds no data: publishing it publishes no plan and no token.</p>
+    <ol>
+      <li>Put <code>cockpit.html</code> into a repository of yours, at the top or in a folder such as
+          <code>docs</code>. Commit and push it.</li>
+      <li>On GitHub, open the repository's <b>Settings</b>, then <b>Pages</b>.</li>
+      <li>Under <b>Build and deployment</b>, choose <b>Deploy from a branch</b>. Choose the <b>branch</b> and the
+          <b>folder</b> (<code>/ (root)</code> or <code>/docs</code>), then <b>Save</b>.</li>
+      <li>After a minute, GitHub shows the address, for example
+          <code>https://owner.github.io/repository/cockpit.html</code>. Open that https address.</li>
+      <li>Set up the token there (chapter 1). The token stays in that browser, for that address only.</li>
+    </ol>
+    <p>The Pages repository can be another one than the project. A Pages site of a public repository is public;
+       that is fine, because the file holds no data.</p>
+  </section>
+
+  <section data-chapter-body="queues" hidden>
+    <h3>4. The queues, the plan and the buttons</h3>
+    <ul>
+      <li><b>Waiting for you:</b> design inputs to bless and outputs to accept, in plan order. Its count is what
+          the agents wait for.</li>
+      <li><b>Being worked on:</b> packages an agent designs or builds now.</li>
+      <li><b>Buffer:</b> work the agents can do without you: ready packages, blessed inputs and sent-back work. A
+          big buffer means you can step away.</li>
+      <li><b>Plan</b> (the tab at the top): every package of the iteration, open and done, in plan order, with its
+          state. Tick the states you want to see.</li>
+    </ul>
+    <p>Open an item under "Waiting for you". It shows its summary ("For the person") and a link to the full text
+       on GitHub. Then click:</p>
+    <ul>
+      <li><b>Bless</b> (or <b>Accept</b> for an output): yes, as it is.</li>
+      <li><b>Bless with changes</b> (or <b>Accept with changes</b>): yes, with the changes you type.</li>
+      <li><b>Send back</b>: no; type why.</li>
+    </ul>
+    <p>Each answer is one comment on the issue, then one label change. If the issue changed after you opened it,
+       nothing is written and the new version shows; read it and answer again. Done work is not shown in the
+       queues. Each answered item shows who answered, and through which app, if any.</p>
+  </section>
+
+  <section data-chapter-body="problems" hidden>
+    <h3>5. Problems and what each message means</h3>
+    <ul>
+      <li><b>No connection to GitHub (…):</b> the page cannot reach <code>api.github.com</code>. The text in
+          brackets is the browser's reason. Most often the page is open in an app's file preview; see chapter 2.
+          The page tries again by itself.</li>
+      <li><b>Polling is paused:</b> GitHub asked the page to wait (a rate limit). The page goes on by itself after
+          the time it names.</li>
+      <li><b>GitHub refused the token (401):</b> the token is wrong, expired or revoked. Make a new one (chapter 1).</li>
+      <li><b>GitHub refused the request (403):</b> the token lacks a permission. Check "Issues: Read and write".</li>
+      <li><b>Repository not found:</b> the repository name is wrong, or the token cannot see it.</li>
+      <li><b>No SE packages in owner/name:</b> the repository has no issue with the label <code>se:package</code>.
+          Most often the repository setting is wrong. Open <b>Settings</b> in the menu.</li>
+      <li><b>The API address was refused:</b> the page address had a test setting. Open the plain file.</li>
+      <li><b>Problems</b> (the list at the bottom): an issue with two state labels, or an answered state without a
+          fitting answer comment. Open the issue on GitHub and fix it, or tell the agents.</li>
+    </ul>
+  </section>
+
+  <div class="row">
+    <button type="button" data-action="close">Close</button>
+  </div>
 </dialog>
 
 <dialog id="settings" aria-labelledby="settings-title">
@@ -391,9 +530,13 @@ code { font-size: 90%; background: var(--panel); padding: 0 4px; border-radius: 
     statusEl.dataset.state = 'live';
     info();
   }
-  function setBanner(text, kind) { banner.textContent = text; banner.dataset.kind = kind || ''; }
+  function setBanner(text, kind, chapter) {
+    banner.textContent = text;
+    banner.dataset.kind = kind || '';
+    if (text && chapter) banner.append(' ', el('button', { type: 'button', 'data-help': chapter, text: 'Help: ' + CHAPTERS[chapter] }));
+  }
   function handleError(e) {
-    if (e.status === 401) { statusEl.dataset.state = 'error'; stop(); showHelp('GitHub refused the token (401). Make a new one, or check the repository.'); return; }
+    if (e.status === 401) { statusEl.dataset.state = 'error'; stop(); showHelp('GitHub refused the token (401). Make a new one, or check the repository.', 'token'); return; }
     if (e.status === 403 || e.status === 429) {
       const h = e.headers;
       let wait = 60;
@@ -411,7 +554,11 @@ code { font-size: 90%; background: var(--panel); padding: 0 4px; border-radius: 
       return;
     }
     if (e.status === 404) { statusEl.dataset.state = 'error'; setBanner('Repository not found, or the token cannot see it: ' + load(KEY.repo) + '.', 'error'); return; }
-    if (e.status === -1) { statusEl.dataset.state = 'offline'; setBanner('No connection to GitHub. The page tries again.', 'offline'); return; }
+    if (e.status === -1) {
+      statusEl.dataset.state = 'offline';
+      setBanner('No connection to GitHub (' + e.message.replace(/^network: /, '') + '). The page tries again.', 'offline', 'browser');
+      return;
+    }
     statusEl.dataset.state = 'error';
     setBanner('GitHub answered ' + e.status + ': ' + e.message, 'error');
   }
@@ -487,6 +634,10 @@ code { font-size: 90%; background: var(--panel); padding: 0 4px; border-radius: 
       const li = el('li', { 'data-problem-item': String(n) }, el('a', { href: iss.html_url, target: '_blank', rel: 'noopener noreferrer', text: '#' + n }), ' ' + iss.title + ': ' + why);
       pl.append(li);
     }
+    renderPlan();
+    const emp = $('#empty');
+    emp.hidden = issues.size > 0;
+    if (!emp.hidden) $('#empty-text').textContent = 'No SE packages in ' + load(KEY.repo) + '. Is this the right repository?';
     document.body.dataset.ready = '1';
     info();
   }
@@ -496,6 +647,69 @@ code { font-size: 90%; background: var(--panel); padding: 0 4px; border-radius: 
     p.append(el('p', { class: 'meta', text: 'State: ' + (STATE_WORDS[stateOf(i)[0] || null] || 'ready') + (i.assignee ? ' · held by ' + i.assignee.login : '') + ' · last change ' + new Date(i.updated_at).toLocaleString() }),
       el('a', { class: 'full', href: i.html_url, target: '_blank', rel: 'noopener noreferrer', text: 'Open the issue on GitHub' }));
     p.dataset.loaded = '1';
+  }
+
+  // ---------- The plan view ----------
+  // Plan order: group, then package id, both in natural order. The id is the title's first word (IS1.1 writes
+  // "<id> <title>"), else `id:` in the body's front matter. Packages without an id come last, by number.
+  function packageId(i) {
+    const m = /^([A-Z][A-Za-z]*\d+(?:\.\d+)*)\b/.exec(i.title || '');
+    if (m) return m[1];
+    const f = /^---\s*\n[\s\S]*?^id:\s*([A-Za-z]+\d+(?:\.\d+)*)\s*$/m.exec(i.body || '');
+    return f ? f[1] : null;
+  }
+  function natural(a, b) {
+    const ta = a.match(/\d+|\D+/g) || [], tb = b.match(/\d+|\D+/g) || [];
+    for (let k = 0; k < Math.min(ta.length, tb.length); k++) {
+      const x = ta[k], y = tb[k];
+      const nx = /^\d/.test(x), ny = /^\d/.test(y);
+      if (nx && ny && Number(x) !== Number(y)) return Number(x) - Number(y);
+      if (x !== y) return x < y ? -1 : 1;
+    }
+    return ta.length - tb.length;
+  }
+  function planState(i) {
+    if (i.state === 'closed') return ['done', 'done'];
+    const s = stateOf(i);
+    if (s.length > 1) return ['problem', 'two state labels'];
+    const st = s[0] || null;
+    if (st === 'se:wait-input') return ['waiting', 'waits for you: design input'];
+    if (st === 'se:wait-output') return ['waiting', 'waits for you: output'];
+    if (st === 'se:design') return ['working', 'designing'];
+    if (st === 'se:build') return ['working', 'building'];
+    if (st === 'se:input-blessed') return ['answered', 'input blessed'];
+    if (st === 'se:sent-back') return ['answered', 'sent back'];
+    if (st === 'se:accepted') return ['answered', 'accepted'];
+    const blocked = (i.issue_dependencies_summary && i.issue_dependencies_summary.blocked_by) || 0;
+    return blocked > 0 ? ['blocked', 'blocked (' + blocked + ' open)'] : ['ready', 'ready'];
+  }
+  function renderPlan() {
+    const it = currentIter();
+    const show = new Set([...document.querySelectorAll('#plan-filters input')].filter((x) => x.checked).map((x) => x.value));
+    const rows = [];
+    for (const i of issues.values()) if (inIter(i, it)) rows.push({ i, id: packageId(i) });
+    rows.sort((a, b) => {
+      if (a.id && b.id) {
+        const g = natural(a.id.split('.')[0], b.id.split('.')[0]);
+        return g || natural(a.id, b.id) || a.i.number - b.i.number;
+      }
+      if (a.id || b.id) return a.id ? -1 : 1;
+      return a.i.number - b.i.number;
+    });
+    const list = $('#plan-list');
+    list.textContent = '';
+    let shown = 0;
+    for (const { i, id } of rows) {
+      const [cat, word] = planState(i);
+      const row = el('div', { class: 'plan-row', 'data-plan-item': String(i.number), 'data-cat': cat },
+        el('span', { class: 'pid', text: id || '#' + i.number }),
+        el('a', { href: i.html_url, target: '_blank', rel: 'noopener noreferrer', text: '#' + i.number + ' ' + i.title }),
+        el('span', { class: 'state', text: word }));
+      row.hidden = !show.has(cat);
+      if (!row.hidden) shown += 1;
+      list.append(row);
+    }
+    $('#plan-count').textContent = shown + ' of ' + rows.length + ' packages' + (it != null ? ' in iteration ' + it : '') + '.';
   }
 
   // ---------- Sanitizer (D5) ----------
@@ -664,7 +878,14 @@ code { font-size: 90%; background: var(--panel); padding: 0 4px; border-radius: 
   // ---------- Dialogs and menu ----------
   const help = $('#help');
   const settings = $('#settings');
-  function showHelp(err) {
+  const CHAPTERS = { token: 'first use and the token', browser: 'open it in a normal browser', pages: 'serve it with GitHub Pages', queues: 'the queues and the buttons', problems: 'problems and messages' };
+  function showChapter(c) {
+    for (const sct of help.querySelectorAll('[data-chapter-body]')) sct.hidden = sct.dataset.chapterBody !== c;
+    for (const b of help.querySelectorAll('[data-chapter]')) b.setAttribute('aria-current', String(b.dataset.chapter === c));
+  }
+  help.querySelector('nav.chapters').addEventListener('click', (ev) => { const b = ev.target.closest('[data-chapter]'); if (b) showChapter(b.dataset.chapter); });
+  function showHelp(err, chapter) {
+    showChapter(chapter || 'token');
     $('#help-err').textContent = err || '';
     $('#f-repo').value = load(KEY.repo) || DEFAULT_REPO;
     $('#f-token').value = '';
@@ -715,11 +936,26 @@ code { font-size: 90%; background: var(--panel); padding: 0 4px; border-radius: 
       stop(); me = null;
       for (const q of QUEUES) $('.items', qEls[q.id]).textContent = '';
       issues.clear(); itemEls.clear(); opened.clear(); proof.clear();
+      $('#plan-list').textContent = ''; $('#empty').hidden = true;
       statusEl.dataset.state = 'idle';
       showHelp('The token is removed from this browser. To make it useless everywhere, revoke it on GitHub.');
     }
   });
-  document.addEventListener('click', (ev) => { if ($('#menu').open && !ev.target.closest('#menu')) $('#menu').open = false; });
+  document.addEventListener('click', (ev) => {
+    if ($('#menu').open && !ev.target.closest('#menu')) $('#menu').open = false;
+    const h = ev.target.closest('[data-help]');
+    if (h) { if (help.open) showChapter(h.dataset.help); else showHelp('', h.dataset.help); return; }
+    if (ev.target.closest('#empty [data-action="settings"]')) showSettings();
+  });
+  // Tabs: both views show the same data; switching reads nothing.
+  $('#tabs').addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-tab]');
+    if (!b) return;
+    for (const x of $('#tabs').children) x.setAttribute('aria-selected', String(x === b));
+    $('#view-queues').hidden = b.dataset.tab !== 'queues';
+    $('#plan').hidden = b.dataset.tab !== 'plan';
+  });
+  $('#plan-filters').addEventListener('change', () => renderPlan());
 
   // ---------- Start ----------
   async function start() {
