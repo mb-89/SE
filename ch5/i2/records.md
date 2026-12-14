@@ -1077,8 +1077,10 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
   Items, the clock, help, version control): known at start from the manifests, each started per workspace only on
   its first request. The routing code holds no element logic; the elements stay separate packages. The hub always
   answers at once: while an element starts, a request gets "starting, ask again in N s" with cause and remedy. On an
-  idle stop the elements save their values to the state folder and load them at the next start. Hub off is no
-  design target. Package HUB1.4 builds it.
+  idle stop the elements save their values to the state folder and load them at the next start. The hub is one Go
+  program with every element compiled in and installed with it; Go spreads the work over cores. The one exception:
+  a provisional component in another language (for example Python) runs as its own process and attaches to the hub
+  over the bus to serve its names. Hub off is no design target. Package HUB1.4 builds it.
 - **Why:** The night built Log, Items, the clock and help as libraries that nothing starts. A second process beside
   the hub gives nothing the hub cannot. A caller that waits seconds for an index breaks the hub's promise to answer
   fast. The person decided this in the chat.
@@ -1092,3 +1094,15 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
 - **Why:** SP7 (`ch5/i2/spikes/typed-commands/note.md`). The person accepted SP7's output in the cockpit.
 - **Applies to:** DEC-U22, AB4, AB6, the install check of the Claude Code version.
 
+### DEC-U43 The cockpit is a standalone page on GitHub
+
+- **Change:** The person's cockpit is one HTML file with no install and no data of its own. It reads the work
+  packages from GitHub issues and writes the person's answers back as labels and comments. It polls with ETags every
+  few seconds; an unchanged poll costs no rate. The agents and the cockpit never talk to each other: GitHub is the
+  only shared state. A first use needs a GitHub token; the page itself explains how to make one.
+- **Why:** A server in a cloud session cannot be reached from the person's machine, and the artifact cockpit made
+  each agent write ask the person. The person runs the page on the machine they use. SP4 measured the polling cost
+  and the body limit; SP5 gave the page pattern and the island.
+- **Size rule:** a design input with its output that does not fit one issue body (65,536 characters) is a package
+  that is too big: split the package.
+- **Applies to:** DEC-U27 (the buffer), IS1, WQ2, VC3, package CP1. Replaces the artifact cockpit.

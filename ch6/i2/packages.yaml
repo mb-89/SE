@@ -823,6 +823,13 @@ groups:
     packages:
       UN1: {title: Undo as a side tool, kind: tool, serves: [F4.e, Q19.b, DEC-4d], in: [SP3, TL1.1], do: "Go one step back through jj's operation log, locally.", out: se tool undo, where: [tools/undo/], test: "undo of a commit, a merge and a checkout; nothing pushed; each use logged"}
 
+  CP1:
+    title: Cockpit
+    element: Work queue
+    review: person
+    packages:
+      CP1: {title: Cockpit as one HTML file on GitHub, kind: tool, serves: [DEC-U43, DEC-U27, IF6.b], in: [SP4, SP5], do: "Show the person's three queues from GitHub issues and write their answers back.", out: cockpit page, where: [tools/cockpit/], test: "opens from disk with no install; a bless writes a label and a comment; an unchanged poll costs no rate; the token help walks a first use"}
+
   EX1:
     title: Help
     element: Help
