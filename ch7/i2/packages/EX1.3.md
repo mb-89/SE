@@ -12,7 +12,7 @@ estimate_min: 90
 Outcome: a person or an agent can ask help where a template field's value comes from, and get the value and the
 template that set it, one click away. A mistyped key gets the closest keys, for settings and fields alike.
 
-Bottom line: `se help where does requirement.status come from` answers `requirement.status: "review" | "done",
+Bottom line: `se help requirement.status` answers `requirement.status: "review" | "done",
 source: template`, with the link `se help requirement template`. For `requirement.title` the link is `se help item
 template`, because the parent Item sets it. That link opens a new help entry for the template Item. Help reads
 whatever set the one template loader gives; it has no template path of its own.
@@ -23,6 +23,15 @@ whatever set the one template loader gives; it has no template path of its own.
 |---|---|
 | v1 | Initial version. |
 | v2 | After the person's note: help reads the set of the one template loader; no path of its own for built-in templates. |
+| v3 | Bless with a change: `se help <name>` takes a key or field path, not a sentence, and help resolves the name. |
+
+## Changes at bless
+
+The person blessed with one change: "se help as called here in the cmd would not parse the sentence, yes? [...] more
+like se help requirement.status and then the help system tries to resolve that." So the command takes a name, and
+help resolves it (F9). A bare setting key or field path now gives the resolve answer; EX1.2's rule "a bare key gives
+the entry" goes. The resolve answer of a setting carries the key's entry text, so its link still leads to the entry.
+Sentences from an agent still work: any question with a known dotted name resolves. Tests E-8 and R-1 change.
 
 ## For the person
 
@@ -30,6 +39,8 @@ whatever set the one template loader gives; it has no template path of its own.
   template loader gives (PS2.1's `Load`, or what it becomes): the generic templates first, overlaid by others and
   the project's own last. Until the card that loads se-templates is built, that set holds the generic templates
   only. That is the one mechanism at work, not a limit of help.
+- `se help <name>` takes a setting key or a field path (`se help requirement.status`), not a sentence, and
+  resolves it (bless). A question with such a name in it, from an agent, resolves the same way.
 - A field question gets one line, as for a setting: `<template>.<field>: <value>, source: template`. The value is
   the field's CUE value in the merged template, cut to one line.
 - The template that set the field is named in the link, not in the line (EX1.2's bless: one word). For a field
@@ -59,6 +70,7 @@ runs no command.
 | F6 | An unknown key or field: the closest names among all setting keys and all `<template>.<field>` names, with `settings.Closest`. A known template with an unknown field searches that template's fields first. | The card test. One closest-key rule, ST1.1's, for both kinds. | A second distance rule in help. |
 | F7 | The "template model not built" answer and its test R-5 go. | DEC-U52: the new path replaces the old one. | Keep both. |
 | F8 | No new port, no new message type, no contract change. | Help answers `help/ask` with `answer` as before. | |
+| F9 | (bless) A dotted name in the question resolves, with or without asking words; EX1.2's list of asking words goes. A setting's answer: the value line, then the key's entry text and the `se cfg get` line in `lines`; the link stays `se help <key>`. A field's answer links its template's entry. | The person: the command takes a name and help resolves it. The entry text in the answer keeps the link working. | Keep "a bare key gives the entry" (EX1.2): refused at bless. A separate command `se help resolve <name>`: one more word to learn. |
 
 ## Interfaces
 
@@ -98,8 +110,10 @@ Verification of F8.g (`se/internal/help/verify_test.go`, through the fake hub):
 
 - E-6 `TestEachKindHasWorkingLink`: a command, a guard, a parameter, a term, a topic, a setting's value and a
   template field's value each get an answer with a link. Asking the link gives a help entry, not "no help entry".
+- E-8 `TestBareNameResolves` (bless): `se help requirement.status` and `se help workers.cap` give the resolve
+  answer; the setting's answer holds its entry text.
 - E-7 `TestHelpRunsNoCommand`: across the same asks, the fake hub sees reads of the two inputs and no other call
   and no write.
 
-Kept and adjusted: EX1.2's R-2, R-3, R-4 and R-6. R-6 also checks that a restart gives the same field answers.
+Kept and adjusted: EX1.2's R-1 (a bare key now resolves), R-2, R-3, R-4 and R-6. R-6 also checks that a restart gives the same field answers.
 Removed: R-5 (F7).
