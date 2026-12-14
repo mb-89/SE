@@ -14,11 +14,22 @@ template that set it, one click away. A mistyped key gets the closest keys, for 
 
 Bottom line: `se help where does requirement.status come from` answers `requirement.status: "review" | "done",
 source: template`, with the link `se help requirement template`. For `requirement.title` the link is `se help item
-template`, because the parent Item sets it. That link opens a new help entry for the template Item. The
-templates are the ones built into SE; a project's own templates wait for a hub input that does not exist yet.
+template`, because the parent Item sets it. That link opens a new help entry for the template Item. Help reads
+whatever set the one template loader gives; it has no template path of its own.
+
+## Versions
+
+| v | What changed |
+|---|---|
+| v1 | Initial version. |
+| v2 | After the person's note: help reads the set of the one template loader; no path of its own for built-in templates. |
 
 ## For the person
 
+- Answer to your note: help has no path of its own for "built-in" templates. It answers from the set that the one
+  template loader gives (PS2.1's `Load`, or what it becomes): the generic templates first, overlaid by others and
+  the project's own last. Until the card that loads se-templates is built, that set holds the generic templates
+  only. That is the one mechanism at work, not a limit of help.
 - A field question gets one line, as for a setting: `<template>.<field>: <value>, source: template`. The value is
   the field's CUE value in the merged template, cut to one line.
 - The template that set the field is named in the link, not in the line (EX1.2's bless: one word). For a field
@@ -26,9 +37,6 @@ templates are the ones built into SE; a project's own templates wait for a hub i
 - New: each template has a help entry, `se help <name> template`. It shows the template's help text, its parents,
   its version and its fields. Without it, the link of a field answer would lead nowhere.
 - A mistyped key (`gaurd.git.force-push`, `requirment.status`) gets the closest setting keys and template fields.
-- Risk taken: help answers from the templates built into SE only. A project's own templates need the hub to push
-  the template files (DEC-U46). No contract value for that exists, and no package writes one. I did not add one
-  (rejected: a contract value with no writer). It is a finding for the hub and for PS2.6.
 - Left out: values set per step (F8.g's "step"), until PS1.2 exists.
 
 ## What the package does
@@ -43,7 +51,7 @@ runs no command.
 
 | # | Decision | Reason | Rejected |
 |---|---|---|---|
-| F1 | Help loads the templates with `templates.Cache.Load(templates.Default())`, the set built into SE. `Serve` makes one `Cache` and passes it to each ask; `Resolve` and `Answer` take a `*templates.Set`. | DEC-U46 allows a cache keyed by the files' hash. A later package passes the pushed set through the same parameter. | Add a contract value `templates/files` now (DEC-U75): no writer exists, so it would always be empty. Read the project's files: help has no door (`io: []`). |
+| F1 | Help takes the template set from the one template loader and nothing else. `Serve` gets the loader's set through one call, today `templates.Cache.Load(templates.Default())`; `Resolve` and `Answer` take a `*templates.Set` and never name a source of files. When the loader overlays se-templates and the project's own, help changes in that one call only. | The person: one mechanism for everything; templates overlay like style. DEC-U46 allows a cache keyed by the files' hash. | A help path of its own for "built-in" templates: a second mechanism. A help-only contract value for template files: the loader owns the overlay. Read the project's files: help has no door (`io: []`). |
 | F2 | A dotted word is a field when its first part names a template of the set (`Set.Get`), a setting when it is a setting key or its first part is one of a key, else unknown. A template name wins over a setting's first part. | One rule, decided by the set, not by "not a setting". It closes EX1.2's finding about a mistyped first part. | EX1.2's rule "any other dotted word is a field": a typo in a setting read as a field. |
 | F3 | The answer line: `<template>.<field>: <value>, source: template`. The value is the field's evaluated value in the merged template, formatted by CUE on one line (a probe gives `"review" | "done"` and `!=""`). A required field (`title!`) is looked up with CUE's required selector. A struct value longer than 60 characters is cut to `{…}`; the template entry shows the rest. | The same shape as a setting (EX1.2's bless). F8.g asks how the value resolves; the constraint is the value. | Show the raw text of the defining file: it misses the parent's part of a merged field. Name the template in the line: the bless asked for one word. |
 | F4 | The source is `Template.Source(field)`. The link is `se help <source> template`, the template that set the field. A nested path (`stepitem.sipoc.process`) takes the value at the path and the source of its top field (PS2.1 finding). | PS2.1 gives the source per top-level field. The link names the template, as the card test asks. | Walk nested templates for a nested source: PS2.1 does not give it, and a nested field belongs to its outer field. |
@@ -60,7 +68,7 @@ runs no command.
 | Ask about a template | person (shell) | `se help item template` | as above | `answer`: `text` (the template entry), `link` (`se help Item template`) |
 | The same in a session | person (chat), agent | `/se:help <question>`, the agent's help tool, both on NATS `help/ask` | as above, with `session` | as above |
 | A mistyped key or field | person, agent | the same ways | as above | `answer`: `text` ("no setting or field <word>; the closest follow"), `lines` (the closest names) |
-| The templates | Help itself | Go call `templates.Cache.Load(templates.Default())` (PS2.1) | the embedded template files | `*templates.Set`; findings of a bad set go to the answer as a refusal |
+| The templates | Help itself | the one template loader, a Go call: today `templates.Cache.Load(templates.Default())` (PS2.1), later the overlaying loader | the files the loader overlays | `*templates.Set`; findings of a bad set go to the answer as a refusal |
 | Settings and manifests | the hub (declared inputs) | `settings/effective` on `help.settings`, `registry/manifests` on `help.manifests` | - | as in EX1.1 and EX1.2, unchanged |
 | A refused ask | person, agent | the same ways | - | `refusal`: `cause`, `expectation`, `remedy` (Q5) |
 
