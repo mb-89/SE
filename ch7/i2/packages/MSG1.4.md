@@ -5,97 +5,107 @@ group: MSG1
 serves: [DEC-U57, Q11.c]
 in: [MSG1.3, PS1.1]
 where: [se/internal/msg/]
-estimate_min: 180
+estimate_min: 300
 ---
 # MSG1.4 Contracts checked by CUE
 
-Outcome: a change to a message rule in `contracts.cue` holds for SE at once: no Go rule must be written again, and
-no copy of the contracts can drift from the source unnoticed.
+Outcome: a change to a message type or rule in `contracts.cue` holds for SE at once: SE's Go types come from
+it and SE checks messages with it, so nobody writes a type or rule twice.
 
 ## For the person
 
-- **What SE will do:** SE checks each message against `contracts.cue` itself, compiled once per process. The
-  hand-written Go rules (`msg/check.go`) go. Every bad message of today's tests gets the same refusal, word for word.
-- **Question for you: no generated Go types.** The card says to generate `msg/types.go` with `cue exp gengotypes`.
-  A probe on today's `contracts.cue` gives an empty `Verdict`, `Step` as `any`, names like `Id` and `Needs_person`,
-  and 6,700 lines. Making it work needs `@go` attributes in `contracts.cue`, a contract change. I propose: keep
-  `types.go` by hand, and replace the text-parsing field test with one that reads the fields from compiled CUE.
-  Rejected: generation with a contract change (more churn than the 15 small types are worth).
-- **The hook stays free of CUE.** `se-hook` runs once per tool call. Compiling `contracts.cue` costs about 40 ms
-  and 9 MB, so the hook does not link CUE. It relies on the long-running side (the `se` daemon, which answers it)
-  to check what it sends and receives. A test fails if `se-hook` ever imports CUE.
-- **One JSON copy stays, generated and tested.** The hook still needs the names and defaults without CUE. So SE
-  keeps one `contracts.json` inside `se/`, written by a Go generator from the CUE, and a test fails when it is not
-  the export of `contracts.cue` (the known gap). Removed: the copy in `ch6/i2/contracts/` and the Python export
-  step. Rejected: no JSON at all (the hook would then need CUE).
-- **Risk taken:** a message between two hook-like processes with no CUE is not rule-checked. Today none exists;
-  with the hub switched off (benchmark only) the hook's own bus checks nothing.
+- **Answer to your note:** CUE does the work wherever it can. The Go types are generated from `contracts.cue`
+  by `cue exp gengotypes`; the hand-written `types.go`, its rules (`check.go`) and the field test go.
+- **Contract change (DEC-U75, approved by the integrator):** `contracts.cue` gets `@go` attributes (Go names
+  such as `ID`, Go types such as `*int`, and `-` on the definitions that are not message types). The two
+  conditional rules (a refusing verdict needs a cause; a step's state fits its kind) move from the type into
+  `#types`, so the generator sees plain types. The meaning of the contract does not change.
+- **Every process that has CUE checks each message it receives with CUE.** The `se` daemon and the modules
+  receive every message the hook sends, so hook messages are checked too. Each bad message of today's tests gets
+  the same refusal, word for word.
+- **se-hook stays free of CUE** (about 40 ms per tool call); a test fails if it ever imports CUE.
+- **contracts.json stays, as the plain `cue export`.** The generator makes types only, not data. The hook still
+  needs the names and defaults without CUE, so SE keeps one `contracts.json`, written by `cue export`. A test
+  fails when it is not the export of `contracts.cue` (the known gap). The copy in `ch6/i2/contracts/` goes.
+- **Risk taken:** the `cue` program becomes a Go tool dependency of SE (`tool` in `se/go.mod`), used to
+  generate, never linked into `se`.
+
+## Versions
+
+| Version | Event | What changed |
+|---|---|---|
+| 1 | Initial version | Hand-written Go types kept; question to the person on generation. |
+| 2 | Changed after the person's note | Go types generated from CUE with `@go` attributes; receivers check with CUE; `contracts.json` kept only as the hook's `cue export`. |
 
 ## Interfaces
 
 | Way | Who calls | Through | Request | Answer |
 |---|---|---|---|---|
-| Build the checker | the `se` daemon at start; a module process at start; the test kit; the fake hub | Go call `contract.New() (*contract.Checker, error)` in `se/internal/msg/contract` | none: the `contracts.cue` embedded in the package | a checker that holds the compiled CUE value; an error only if the embedded file does not compile |
-| Check one message | the bus of a process that has a checker, on each message it encodes and decodes | Go call `(*Checker).Check(data []byte) error` | one encoded message (JSON): `type`, `v` and the fields of its type | `nil`, or `*msg.Refusal` with `cause`, `expectation`, `remedy`, `link` (the same text as today's `check.go`) |
-| Give a bus the checker | whoever opens a bus | the new field `hub.Options.Check func([]byte) error` | the checker's `Check`, or nil in `se-hook` | the bus refuses a bad message on write, ask, answer and read |
-| The contract fields | the field test; MSG1.5 later | Go call `(*Checker).Fields(typ string) map[string]bool` | a message type name | its fields, each with "optional" |
-| Write the JSON export | a person or an agent after a change of `contracts.cue` | `go run ./internal/msg/contract/export` in `se/` | the embedded `contracts.cue` | `se/internal/hub/contracts/contracts.json`, the concrete view, as `cue export` writes it |
+| Generate the Go types | a person or an agent after a change of `contracts.cue` | `go generate ./internal/msg` in `se/`, which runs `go tool cue exp gengotypes` | the copy `se/internal/msg/contracts.cue` | `se/internal/msg/cue_types_gen.go`: the 15 types and `Stamp` |
+| Write the JSON export | the same, in the same step | `go generate ./internal/msg`, which runs `go tool cue export` | the same copy | `se/internal/hub/contracts/contracts.json` |
+| Build the checker | the `se` daemon and each module process at start; the test kit; the fake hub | Go call `contract.New() (*contract.Checker, error)` in `se/internal/msg/contract` | none: the `contracts.cue` that `msg` embeds | a checker with the compiled CUE value |
+| Check a received message | the bus of a process that has a checker, on each message it decodes (ask, answer, value read) | Go call `(*Checker).Check(data []byte) error`, given to the bus as `hub.Options.Check` | one encoded message (JSON): `type`, `v` and the fields of its type | `nil`, or `*msg.Refusal` with `cause`, `expectation`, `remedy`, `link` |
 | Read the names | the hub's `load` in every process, the hook included | file `se/internal/hub/contracts/contracts.json` (embedded) | | as today: `names`, `values` with `default`, `requests` |
 
-No NATS subject, MCP tool, CLI command of `se` or HTTP route is added. The message types are those of MSG1.1:
-all 15 types pass through `Check`.
+No NATS subject, MCP tool, CLI command of `se` or HTTP route is added. All 15 message types of MSG1.1 pass
+through `Check`.
 
 ## What the package does
 
-It moves the message rules from Go to CUE. A new package `se/internal/msg/contract` embeds a copy of
-`contracts.cue`, compiles it once, and checks an encoded message by unifying it with the definition of its type.
-It turns the first CUE error into today's refusal. `msg.Encode` and `msg.Decode` keep the structure (type,
-version, unknown field, lists not null); the rules move to the bus. Then `check.go`, the `Check` methods and the
-text-parsing field test go (DEC-U52).
+It makes `contracts.cue` the one source of SE's message types and rules. A copy of the file sits in
+`se/internal/msg`. `cue exp gengotypes` writes the Go types from it, and `cue export` writes the hook's JSON. A
+new package `se/internal/msg/contract` compiles the copy once per process and checks each received message by
+unifying it with `#types[type]`. It turns the first CUE error into today's refusal. `msg.Encode` and
+`msg.Decode` keep only the structure (type, version, unknown field, lists not null). Then `types.go`,
+`check.go`, the `Check` methods and the field tests go (DEC-U52).
 
 ## Decisions
 
 | # | Decision | Reason | Rejected |
 |---|---|---|---|
-| C1 | Package `se/internal/msg/contract`: `New`, `Checker.Check`, `Checker.Fields`. It embeds `contracts.cue`, a copy of `ch6/i2/contracts/contracts.cue`; a test fails when the copy differs. | `msg` must stay free of CUE, because `se-hook` imports `msg` (C3). An embed cannot reach outside `se/`. The hub's copies already use a copy test. | CUE in `msg` itself: every importer of `msg` would link CUE. |
-| C2 | The checker is a value its owner builds and passes on, with no package-level state. | `TestNoGlobalState` (PS1.1's finding). | A `sync.Once` global. |
-| C3 | `se-hook` does not import CUE. The bus takes `Options.Check`; the daemon and modules set it, `se-hook` leaves it nil. A test walks the imports of `cmd/se-hook` and fails on `cuelang.org/`. | The card. A hook runs per tool call; a 40 ms compile and 9 MB would break its budget. The daemon answers the hook, so each message of the hook is checked on the daemon's side. | Load CUE in the hook; a cached compile on disk (a new state file). |
-| C4 | `Check` unifies the JSON with `#types[type]` (closed), validates it concrete, and maps the first error by field order to today's text: empty or missing text, value not in an enum, entry empty, null or missing list, number under its bound. The wanted value comes from the CUE schema at the error's path. | The card: the same refusal as today. Field order gives the same "first broken rule" as `check.go`. | CUE's own error text: not Q5, and it repeats itself (PS1.1 M4). |
-| C5 | Port first: a golden table of every seeded bad message and today's refusal is written from `check.go` before it goes. The CUE check must give the same table. | DEC-U52: port the old behaviour, then remove it. The golden table proves "the same". | Compare by eye. |
-| C6 | `types.go` stays hand-written. The field test reads the fields from compiled CUE (`Checker.Fields`), not by parsing text. `TestVersionsMatchContracts` reads the versions from CUE too. | The `gengotypes` probe (For the person). The test keeps the Go fields equal to CUE with no generator in the build. | Generation (needs a contract change); no field test (drift found only at run time). |
-| C7 | One `contracts.json` stays: `se/internal/hub/contracts/contracts.json`, written by `go run ./internal/msg/contract/export`. A test compares it with the export of the embedded CUE. `ch6/i2/contracts/contracts.json` goes; `tests/contracts` reads the hub's copy. `contracts63.py` loses its export step. | The hook needs names and defaults without CUE (C3). One generated copy with a test closes the known gap. | No JSON (the hook would need CUE); keep two copies. |
-| C8 | `Encode` and `Decode` drop the rule check and keep the structure check. `checks.Publish` and `clock.Check` stop calling `Check`; the bus checks what they write. | A rule lives in one place (DEC-U57). | Keep `Check` as a wrapper of CUE: `msg` would link CUE. |
-| C9 | The kit (`msg/kit`) and the fake hub build a checker, so every contract test checks the rules in CUE. | Q11.c: the contract tests keep their teeth after `check.go` goes. | |
-| C10 | The cost of a check is counted in instructions (DEC-U38) against a budget, with the compile counted apart. | No wall clock in a normal test. | |
+| C1 | The CUE package of `contracts.cue` is renamed `msg`. Its copy and the generated file live in `se/internal/msg`, so the types stay `msg.Finding` and so on. `se/cue.mod/module.cue` is added, which the generator needs. | The generator writes the CUE package's name as the Go package. No alias layer. | A separate Go package `contracts` with 15 aliases in `msg`: a layer for nothing; methods cannot go on aliases. |
+| C2 | `@go` attributes in `contracts.cue`: Go names (`ID`, `OpenPoints`, `NeedsPerson`, `GreenPoints`, ...), Go types where the default is wrong (`v` as `int`, `*int` for an optional count, `string` for a `#Text` field), and `@go(-)` on every definition that is not a message type. | Probed with v0.15.4: without them, `Id`, `Open_points`, `int64`, 6,700 lines. A type set on `#Text` itself does not reach its uses (probe), so each `#Text` field carries `type=string`. | A Go type `Text`: a conversion at every call site that passes a string variable. |
+| C3 | The rules of `#Verdict` (a disjunction) and `#Step` (two `if`s) move into `#types`: `verdict: #Verdict & ({allow: true} \| {allow: false, ...})`. | The probe: a disjunction gives an empty Go struct, an `if` gives `any`. Split, both generate. The check unifies with `#types`, so the rules hold as before. | Keep them in the types: no usable Go type. |
+| C4 | The generated types have no embedded `Stamp`: the generator flattens it. `msg.Message` becomes an interface with one unexported marker method, written once per type in a small hand file; `msg.StampOf` and `msg.SetStamp` read and write the four stamp fields. The 24 literals `Stamp: msg.Stamp{...}` and 8 uses of `Stamped()` are ported. `Settings.Origin` becomes `Settings.Source` (one field in CUE). | The generator's output. Compile-time safety of `Message` stays. | `Message` as `any`: a wrong value is found only at run time. |
+| C5 | Generation: `go tool cue` (the `tool` directive in `se/go.mod`, CUE v0.15.4), run by `//go:generate` lines in `se/internal/msg`. A test runs the same two commands through the programs door into a temporary folder and fails when the committed files differ. | The cue program is CUE's own; nothing of ours generates. The test catches a forgotten `go generate`. | Install `cue` by hand (not reproducible); no test (stale types). |
+| C6 | Package `se/internal/msg/contract`: `New`, `Checker.Check`. It compiles the copy that `msg` embeds as bytes; `msg` itself never imports CUE. The checker is a value its owner holds (`TestNoGlobalState`). | `se-hook` imports `msg`; embedding bytes links no CUE. | CUE in `msg`; a global `sync.Once`. |
+| C7 | Receivers check. `hub.Options.Check` is set by the `se` daemon and by modules; the bus calls it on each message it decodes. `se-hook` leaves it nil. A test walks the imports of `cmd/se-hook` and fails on `cuelang.org/`. | The integrator's step 2. The daemon receives what the hook sends. A compile costs about 40 ms per tool call. | Check on send as well: twice the work for the same guarantee. |
+| C8 | `Check` maps the first CUE error, in field order, to today's text: text empty or missing, value not in an enum, entry empty, list or map null or missing, number under its bound. The wanted value comes from the schema at the error's path. | The card: the same refusal as today. | CUE's own error text: not Q5 (PS1.1 M4). |
+| C9 | Port first: a golden table of each seeded bad message and today's refusal is written from `check.go` before it goes. The CUE check must give the same table. | DEC-U52. | Compare by eye. |
+| C10 | `contracts.json` stays only at `se/internal/hub/contracts/contracts.json`. `ch6/i2/contracts/contracts.json` goes, with the export step of `contracts63.py`; `tests/contracts` and the chapter 6 scripts read the hub's copy. | The hook needs names and defaults without CUE; the generator makes no data. DEC-U57: one copy. | Generate the names as Go data: a generator of our own for what `cue export` gives. |
+| C11 | `checks.Publish` and `clock.Check` stop calling `Check`; their receivers check. The kit (`msg/kit`) and the fake hub build a checker, so every contract test checks the rules in CUE. | One place for a rule. Q11.c keeps its teeth. | |
+| C12 | The cost of a check is counted in instructions (DEC-U38), the compile apart. | No wall clock in a normal test. | |
 
 ## Ports and message types
 
-No hub port is called. All 15 message types pass through `Check`. `Options.Check` is a new field of the bus, not
-a port.
+No hub port is called. All 15 message types pass through `Check`. `Options.Check` is a field of the bus, not a
+port.
 
 ## Tests
 
 `se/internal/msg/contract/contract_test.go` (in memory):
 
-- K-1 `TestSameRefusalAsToday` (the card): each seeded bad message of the golden table gives the same `Refusal`
-  (cause, expectation, remedy, link).
-- K-2 `TestGoodMessagesPass`: every kit fixture and every sample passes; an allowing verdict needs no cause.
-- K-3 `TestUnknownFieldRefused`: a field the type lacks is refused by CUE with the field's name.
-- K-4 `TestFieldsMatchGoTypes`: the fields and their optionality of each CUE type equal the Go struct tags
-  (replaces the text-parsing `TestFieldsMatchContracts`).
-- K-5 `TestEmbeddedCopyIsTheSource`: the embedded `contracts.cue` equals `ch6/i2/contracts/contracts.cue`.
-- K-6 `TestJSONIsTheExport`: `hub/contracts/contracts.json` equals the export of the embedded CUE (the gap).
-- K-7 `TestCheckCost`: the instruction count of one check stays under its budget; the compile is counted apart.
+- K-1 `TestSameRefusalAsToday` (the card): each seeded bad message of the golden table gives the same `Refusal`.
+- K-2 `TestGoodMessagesPass`: every kit fixture and sample passes; an allowing verdict needs no cause.
+- K-3 `TestUnknownFieldRefused`: a field the type lacks is refused with the field's name.
+- K-4 `TestCheckCost`: the instruction count of one check stays under its budget; the compile is counted apart.
+
+`se/internal/msg/gen_test.go`:
+
+- K-5 `TestGeneratedFilesAreCurrent`: `go tool cue exp gengotypes` and `go tool cue export` on the copy give the
+  committed `cue_types_gen.go` and `contracts.json`, byte for byte (closes the known gap).
+- K-6 `TestCopyIsTheSource`: `se/internal/msg/contracts.cue` equals `ch6/i2/contracts/contracts.cue`.
 
 `se/cmd/se-hook/nocue_test.go`:
 
-- K-8 `TestHookDoesNotLoadCUE` (the card): no package that `cmd/se-hook` imports, directly or through others,
-  is under `cuelang.org/`.
+- K-7 `TestHookDoesNotLoadCUE` (the card): no package that `cmd/se-hook` imports, directly or through others, is
+  under `cuelang.org/`.
 
 `se/internal/hub/route_test.go`:
 
-- K-9 `TestBusRefusesABadMessage`: a bus with a checker refuses a finding with an empty cause on write and on
-  answer; a bus without one passes it (the hook's case).
+- K-8 `TestReceiverRefusesABadMessage`: a bus with a checker refuses an ask and an answer that break a rule; a bus
+  without one passes them (the hook's case).
 
-Removed with their code (DEC-U52): `TestCheckRules`, `TestEncodeChecks` and `TestFieldsMatchContracts` in
-`msg_test.go`; K-1 and K-4 carry their cases.
+Removed with their code (DEC-U52): `TestCheckRules`, `TestEncodeChecks`, `TestFieldsMatchContracts` and
+`TestVersionsMatchContracts` in `msg_test.go`; K-1 and K-5 carry their cases. `TestRoundTrip` and the version
+refusal tests stay, on the generated types.
