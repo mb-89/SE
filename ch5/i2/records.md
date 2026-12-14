@@ -164,7 +164,7 @@ P = how likely the choice proves wrong, I = impact if it does (1 to 5). A tripwi
 - **Rejected:**
   - B1 File keyed by session (0 points): scored 0 against 6 for the choice
   - B3 Rebuilt from the transcript (-2 points): Guardrails -1: A replay that does not tell a person's line from an agent's line applies a settings command the agent wrote, getting around the reserved-act check (F64).
-- **Binds:** SE re-states the session's non-default state after every compaction or resume; it must know when one happened.
+- **Binds:** SE re-states the session's state after every compaction or resume: the package, the step, what waits for the person and the open critical and error findings, at most four lines. It never lists settings values (the person, at AB4.3's bless). It must know when a compaction or resume happened.
 - **Probability wrong:** 2
 - **Impact if wrong:** 2
 
@@ -669,7 +669,7 @@ entry is named here. The usage itself is in the stories (`stories/`).
   also takes quackitect's filter as its short form (words, `name: value`, `and`, `or`, `not`, brackets, KQL wildcards
   and Lucene `/regular expressions/`) and turns it into Bases. Text changed with IT3.1, as blessed.
 - **Why:** Reuse, and one language to learn. The trace filter also replaces a delta function: `iteration: 2 and
-  downstream: CR-4`. Delta reviews at each gate are parked.
+  se.downstreamOf: CR-4` (IT3.2, as blessed). Delta reviews at each gate are parked.
 - **Applies to:** a new facet, IF4.c (the cockpit), the trace.
 
 ### DEC-U6 One settings command, with guarded settings (from the 6.1 walk)
@@ -1607,3 +1607,12 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
 - **Why:** The person: "Every page design input comes with a clickable HTML mockup, yes, and we're going to spend a
   lot of time on those." Human review uses HTML.
 - **Applies to:** the worker brief, every page package (PG2.3, PG5 to PG15, CP1).
+
+### DEC-U80 The two parts are called design input and design output
+
+- **Change:** The two parts of a package file are the design input and the design output, everywhere a person reads
+  them. The output part starts at the heading `## Design output`, not `## Output`. The cockpit, the brief, the
+  templates and every package file use these words. The labels `se:wait-input` and `se:wait-output` stay.
+- **Why:** The person, at PS2.6's bless: "i like design input and design output more. why not that? (everywhere)".
+- **Applies to:** PS2.6 (templates and the move of every package file and the brief), CP1.3 (the cockpit), no old form
+  kept (DEC-U66).
