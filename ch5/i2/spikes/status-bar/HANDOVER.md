@@ -4,6 +4,9 @@ For the session that continues AB5 (concept research, next steps). The try resul
 
 ## Where things are
 
+- AB5.3 (`ch7/i2/packages/AB5.3.md`) commits the band as `.claude/skills/se-band` and its words writer as a
+  SessionStart hook. A cloud session shows it from the start, with no command. The try kit below is for other hosts.
+
 - Branch `claude/happy-tesla-va0d5i-night-ab5-mockup`, on top of `claude/happy-tesla-va0d5i-night-ab5`. It changes
   only the try kit in this folder.
 - `plugin/se-try/hooks/register.tsx`: the owner's two-line band, as a mock-up.

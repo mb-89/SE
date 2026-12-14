@@ -3,25 +3,25 @@
 #   sh ch5/i2/spikes/status-bar/try-real.sh          real words: vc.Resume on this checkout, again every 15 s
 #   sh ch5/i2/spikes/status-bar/try-real.sh cases    the seven sample cases, a new one every 5 s
 #   sh ch5/i2/spikes/status-bar/try-real.sh off      stop the writer, remove the mod and the words files
-# It also puts the slash command plugin `se` (/se:status [filter]) into .claude/skills/se and builds se into
-# .se/bin/se where Go is there. Then type /reload-plugins in the session (or start a new session in this folder).
+# It also builds se into .se/bin/se where Go is there. Then type /reload-plugins in the session (or start a new
+# session in this folder). Superseded in a cloud session by the committed mod .claude/skills/se-band (AB5.3), which
+# loads at session start with no command; the slash command plugin `se` is committed in .claude/skills/se.
 # The words writer needs git, Go 1.24 and network to fetch the VC2.2 branch once. Where it cannot be built (a cloud
 # session without Go), the script writes the words file by hand, so the band still draws. The version and the counts are sample values
 # (status-mock.json), as nothing produces them yet. Nothing here is committed; the files are in .git/info/exclude.
 set -e
 here="$(cd "$(dirname "$0")" && pwd)"; root="$(git -C "$here" rev-parse --show-toplevel)"
-mod="$root/.claude/skills/se-try"; cmds="$root/.claude/skills/se"; se="$root/.se"; pidf="$se/try.pid"
+mod="$root/.claude/skills/se-try"; se="$root/.se"; pidf="$se/try.pid"
 ref="${VC_REF:-claude/happy-tesla-va0d5i-night-vc2-2}"
 stop() { [ -f "$pidf" ] && kill "$(cat "$pidf")" 2>/dev/null || true; rm -f "$pidf"; }
 if [ "${1:-}" = off ]; then
-  stop; rm -rf "$mod" "$cmds" "$se/status.json" "$se/status-mock.json" "$se/bin"
-  echo "removed the try mod, the slash commands and the words; type /reload-plugins"; exit 0
+  stop; rm -rf "$mod" "$se/status.json" "$se/status-mock.json" "$se/bin"
+  echo "removed the try mod and the words; type /reload-plugins"; exit 0
 fi
 ex="$(git -C "$root" rev-parse --git-path info/exclude)"; mkdir -p "$(dirname "$ex")"; touch "$ex"
-for p in /.se/ /.claude/skills/se-try/ /.claude/skills/se/; do grep -qxF "$p" "$ex" || echo "$p" >> "$ex"; done
+for p in /.se/ /.claude/skills/se-try/; do grep -qxF "$p" "$ex" || echo "$p" >> "$ex"; done
 mkdir -p "$root/.claude/skills" "$se"; rm -rf "$mod"; cp -r "$here/plugin/se-try" "$mod"
 cp "$here/status-mock.json" "$se/status-mock.json"
-rm -rf "$cmds"; cp -r "$here/plugin/se" "$cmds"
 # /se:status runs se status; build se from this checkout where Go is there.
 if (cd "$root/se" && go build -o "$se/bin/se" ./cmd/se) >/dev/null 2>&1; then echo "se built: $se/bin/se"
 else echo "se could not be built here: /se:status runs se only where it is on the PATH"; fi
@@ -55,4 +55,4 @@ else
 EOF
 fi
 echo "words now: $(sed -n 's/.*"step": "\(.*\)",/\1/p' "$se/status.json")"
-echo "mod in $mod, slash commands in $cmds. Type /reload-plugins. Stop with: sh $0 off"
+echo "mod in $mod. Type /reload-plugins. Stop with: sh $0 off"
