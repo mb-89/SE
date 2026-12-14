@@ -65,6 +65,9 @@ type Command struct {
 	// Reserved holds the conditions under which the command is a reserved act (F64, RG1.6): each maps an input to a
 	// value, or to a prefix that ends in *. One condition met is enough.
 	Reserved []map[string]string `yaml:"reserved,omitempty" json:"reserved,omitempty"`
+	// NeedsAgent says that the typed /se:<name> needs the agent, its judgement or its context (AB6 T1). Commands
+	// that need the agent go through the agent; others don't: they run before and without a model turn.
+	NeedsAgent bool `yaml:"needs-agent,omitempty" json:"needs_agent,omitempty"`
 }
 
 // Input is one input of a command: a flag, or a positional argument.
@@ -268,6 +271,15 @@ func (m *Manifest) check(p *problems) {
 		}
 		if c.Request != "" {
 			p.pattern(f+".request", c.Request, requestPattern, "a standard name of contracts.json, like cfg/set")
+		}
+		_, inSession := c.Places[PlaceSession]
+		switch { // AB6 T1: commands that need the agent go through the agent; others don't
+		case c.NeedsAgent && !inSession:
+			p.add(f+".needs-agent", "is set on a command with no session place",
+				"remove needs-agent, or declare the place session; only a typed /se: command goes through the agent")
+		case inSession && !c.NeedsAgent && c.Request == "":
+			p.add(f+".request", "is missing on a session command that runs without the agent",
+				"give the request it sends, or set needs-agent: true when the command needs the agent")
 		}
 		inputs := map[string]bool{}
 		for j, in := range c.Inputs {

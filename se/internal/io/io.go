@@ -257,6 +257,8 @@ type Answer struct {
 	// Input is the tool input the harness runs in place of the call's (JSON): the door's rewrite of an agent's shell
 	// call (C29, C39 door). "" keeps the call as it is.
 	Input string
+	// Block answers a typed command (AB6 T4): the harness shows Reason to the person and runs no model turn.
+	Block bool
 }
 
 // Caller is who made a CLI call (C39): an agent's shell call names its chat; the person's call has no chat.

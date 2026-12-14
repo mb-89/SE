@@ -5,6 +5,7 @@
     commands:
       - help: The agent compares the last run with the changes since, and recommends to run or to skip, with its reasons. After your yes it runs se benchmark run --no-ask.
         name: benchmark
+        needs_agent: true
         places:
           session: the agent recommends a run or not; a yes runs it
         purpose: ask the agent whether to run the benchmark
@@ -54,7 +55,7 @@
         text: The benchmark runs a fixed set of tasks with SE and records the cost and the result of each run, so that a release of SE can be compared with the one before.
         topic: benchmark
     parameters: []
-  hash: 5ab55e097a3d
+  hash: c7625c5f96f8
   path: se/internal/registry/manifests/benchmark.yaml
   template: manifest/1
   type: item
@@ -130,6 +131,7 @@
             positional: true
             type: text
         name: help
+        needs_agent: true
         places:
           session: the agent shows the matching entry, or answers from the project and says that no entry exists
           shell: searches the entries and prints the match or the list; starts no agent
@@ -143,7 +145,7 @@
         text: Searches the help entries of every element - commands, settings, guards, terms and topics. One match prints its text and link; several print a list, one line each. Help names the command that does what you ask, and runs nothing.
         topic: help
     parameters: []
-  hash: 79fdd401f504
+  hash: 1bca67155f3f
   path: se/internal/registry/manifests/help.yaml
   template: manifest/1
   type: item
@@ -167,6 +169,7 @@
         request: notes/add
       - help: Writes the retro report - where the time went, what repeated, which guards were overridden, the notes and field reports since the last retro, and proposals with their evidence. When an overhaul is due, it runs first.
         name: retro
+        needs_agent: true
         places:
           session: runs the retro and gives the link to the report
           tool: runs the retro for the agent
@@ -200,7 +203,7 @@
         help: the path of your private list - one term per line, matched before a field report or an issue leaves the session; keep it outside every repository
         key: private.list
         type: text
-  hash: f1280bb7bf44
+  hash: 88af9a655b78
   path: se/internal/registry/manifests/learn.yaml
   template: manifest/1
   type: item
@@ -521,6 +524,7 @@
     commands:
       - help: Proposes one step with its reason. It changes no file, commit or setting. Answer in plain words to start it, or say what to do instead.
         name: next
+        needs_agent: true
         places:
           session: proposes the step; a yes starts it
           shell: prints the proposed step and its reason
@@ -542,6 +546,7 @@
             positional: true
             type: text
         name: status
+        needs_agent: true
         places:
           session: shows the status summary, or the counts and items the filter selects
           shell: prints the status summary as one line; with a filter, one line per count and item
@@ -571,7 +576,7 @@
         help: the date the plan must meet, as YYYY-MM-DD; empty means no deadline
         key: plan.deadline
         type: text
-  hash: 2d53da1f695c
+  hash: 9118928f4dcc
   path: se/internal/registry/manifests/work.yaml
   template: manifest/1
   type: item
