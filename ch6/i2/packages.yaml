@@ -30,7 +30,7 @@ cross_cutting: [C5, C6, C10, C12, Q5, Q8, Q11, Q17]
 # Every page of IF4.c is its own work package (DEC-U26).
 pages:
   cockpit frame: PG5
-  cockpit queue view: WQ6
+  cockpit queue view: CP1
   cockpit plan view: PG6
   cockpit progress map: PG7
   cockpit process view: PG8
@@ -613,49 +613,42 @@ groups:
     element: Pages
     review: person
     packages:
-      PG5: {title: Cockpit frame, kind: page, serves: [IF4.c, IF4.e], in: [PG1.5, IT3.2], do: "Design and build the cockpit frame: views, navigation, filter box.", out: cockpit frame page, where: [se/process/pages/cockpit/], test: "page test kit passes; every view reachable; one filter for every list"}
-
-  WQ6:
-    title: The cockpit's queue view
-    element: Work queue
-    review: person
-    packages:
-      WQ6: {title: Queue view, kind: page, serves: [F56.a, F57.c, DEC-2e], in: [PG5, WQ5.1], do: "Design and build the queue view: your queue, buffer, work in progress.", out: queue view, where: [se/process/pages/cockpit/queue/], test: "page test kit passes; a ticket per waiting item, offline and live", names: [work/packages]}
+      PG5: {title: Cockpit frame, kind: page, serves: [IF4.c, IF4.e], in: [CP1, PG1.5, IT3.1], do: "Design and build the frame of the cockpit file: views, navigation, filter box (DEC-U77).", out: cockpit frame, where: [tools/cockpit/], test: "page test kit passes; every view reachable; one filter for every list, run in the browser"}
 
   PG6:
     title: Cockpit plan view
     element: Pages
     review: person
     packages:
-      PG6: {title: Plan view, kind: page, serves: [F57.a, F57.b, F53.a], in: [PG5, WQ7.1], do: "Design and build the plan view with its bless and backlogging.", out: plan view, where: [se/process/pages/cockpit/plan/], test: "page test kit passes; bless and backlog are reserved acts"}
+      PG6: {title: Plan view, kind: page, serves: [F57.a, F57.b, F53.a], in: [PG5, WQ7.1], do: "Design and build the plan view in the cockpit file, with its bless and backlogging (DEC-U77).", out: plan view, where: [tools/cockpit/], test: "page test kit passes; bless and backlog are reserved acts"}
 
   PG7:
     title: Cockpit progress map
     element: Pages
     review: person
     packages:
-      PG7: {title: Progress map, kind: page, serves: [F58.a, F58.b], in: [PG5, PL1.4], do: "Design and build the progress map with streams and projections.", out: progress map, where: [se/process/pages/cockpit/progress/], test: "page test kit passes; no measured time leaves the machine"}
+      PG7: {title: Progress map, kind: page, serves: [F58.a, F58.b], in: [PG5, PL1.4], do: "Design and build the progress map in the cockpit file, with streams and projections (DEC-U77).", out: progress map, where: [tools/cockpit/], test: "page test kit passes; no measured time leaves the machine"}
 
   PG8:
     title: Cockpit process view
     element: Pages
     review: person
     packages:
-      PG8: {title: Process view, kind: page, serves: [F61.d, F7.b], in: [PG5, PS5.2, WQ1.1], do: "Design and build the process view with step states and gates.", out: process view, where: [se/process/pages/cockpit/process/], test: "page test kit passes; a gate is blessed on the page"}
+      PG8: {title: Process view, kind: page, serves: [F61.d, F7.b], in: [PG5, PS5.2, WQ1.1], do: "Design and build the process view in the cockpit file, with step states and gates (DEC-U77).", out: process view, where: [tools/cockpit/], test: "page test kit passes; a gate is blessed on the page"}
 
   PG9:
     title: Cockpit trace view
     element: Pages
     review: person
     packages:
-      PG9: {title: Trace view, kind: page, serves: [F31.a, F31.c], in: [PG5, CK2.3], do: "Design and build the trace view.", out: trace view, where: [se/process/pages/cockpit/trace/], test: "page test kit passes; orphans and suspects show"}
+      PG9: {title: Trace view, kind: page, serves: [F31.a, F31.c], in: [PG5, CK2.3], do: "Design and build the trace view in the cockpit file (DEC-U77).", out: trace view, where: [tools/cockpit/], test: "page test kit passes; orphans and suspects show"}
 
   PG10:
     title: Cockpit settings view
     element: Pages
     review: person
     packages:
-      PG10: {title: Settings view, kind: page, serves: [F11.a, F11.f], in: [PG5, ST1.4], do: "Design and build the settings view with project changes.", out: settings view, where: [se/process/pages/cockpit/settings/], test: "page test kit passes; a project change is a reserved act"}
+      PG10: {title: Settings view, kind: page, serves: [F11.a, F11.f], in: [PG5, ST1.4], do: "Design and build the settings view in the cockpit file, with project changes (DEC-U77).", out: settings view, where: [tools/cockpit/], test: "page test kit passes; a project change is a reserved act"}
 
   PG11:
     title: Work item page
@@ -738,7 +731,7 @@ groups:
     element: Work queue
     review: person
     packages:
-      WQ5.1: {title: The person's queue, kind: feature, serves: [F56.a, DEC21], in: [WQ2.1, DI1.1], do: "List waiting items in plan order once their checks pass.", out: person's queue, where: [se/internal/work/queue.go], test: "an item with a failing check is not listed"}
+      WQ5.1: {title: The person's queue, kind: feature, serves: [F56.a, DEC21], in: [WQ2.1, DI1.1], do: "List waiting items in plan order once their checks pass.", out: person's queue, where: [se/internal/work/queue.go], test: "an item with a failing check is not listed", names: [work/packages]}
       WQ5.2: {title: Input bless, kind: feature, serves: [F56.b], in: [WQ5.1, PS3.5], do: "Freeze the design input on the person's bless.", out: input bless, where: [se/internal/work/bless/input.go], test: "a blessed input refuses changes", names: [work/bless]}
       WQ5.3: {title: Output bless, kind: feature, serves: [F56.c, DEC-9b], in: [WQ5.2, DI1.2], do: "Bind the output bless to its content hash; refuse it while tests fail.", out: output bless, where: [se/internal/work/bless/output.go], test: "a failing test run blocks the bless; a deviation is listed"}
       WQ5.4: {title: Send back, kind: feature, serves: [F56.d], in: [WQ5.3], do: "Send a tab back with a note and count the round.", out: send back, where: [se/internal/work/bless/sendback.go], test: "a sent-back tab is reworked and counted", names: [work/send-back]}
@@ -830,7 +823,7 @@ groups:
     element: Work queue
     review: person
     packages:
-      CP1: {title: Cockpit as one HTML file on GitHub, kind: tool, serves: [DEC-U43, DEC-U27, IF6.b, IF4.f], in: [SP4, SP5], do: "Show the person's three queues from GitHub issues and write their answers back.", out: cockpit page, where: [tools/cockpit/], test: "opens from disk with no install; a bless writes a label and a comment; an unchanged poll costs no rate; the token help walks a first use"}
+      CP1: {title: Cockpit as one HTML file on GitHub, kind: tool, serves: [DEC-U43, DEC-U27, IF6.b, IF4.f, F56.a, F57.c, DEC-2e, DEC-U77], in: [SP4, SP5], do: "Show the person's three queues from GitHub issues and write their answers back.", out: cockpit page, where: [tools/cockpit/], test: "opens from disk with no install; a bless writes a label and a comment; an unchanged poll costs no rate; the token help walks a first use"}
 
   EX1:
     title: Help
