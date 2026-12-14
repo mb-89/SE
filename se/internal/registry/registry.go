@@ -1,7 +1,6 @@
 package registry
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -78,26 +77,6 @@ func New(ms []*Manifest) (*Registry, error) {
 		r.byAgent[t.AgentName()] = i
 	}
 	return r, nil
-}
-
-// FromItems registers the commands of the value registry/manifests, as the shell and the agent read it from the
-// hub. It gives the same registry as New of the manifests.
-func FromItems(items []*msg.Item) (*Registry, error) {
-	var ms []*Manifest
-	for _, it := range items {
-		b, err := json.Marshal(it.Fields)
-		var m Manifest
-		if err == nil {
-			err = json.Unmarshal(b, &m)
-		}
-		if err != nil {
-			return nil, &msg.Refusal{Cause: it.Path + ": the item's fields are no manifest: " + err.Error(),
-				Expectation: "an item of registry/manifests with the fields of " + Template,
-				Remedy:      "check the writer of registry/manifests"}
-		}
-		ms = append(ms, &m)
-	}
-	return New(ms)
 }
 
 // Default gives the registry of the manifests built into SE.

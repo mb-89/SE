@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	"se/internal/checks/designinput"
-	sio "se/internal/io"
 	"se/internal/msg"
 )
 
@@ -89,18 +88,4 @@ func Half(it *msg.Item) (body string, at int, ok bool) {
 		}
 	}
 	return "", 0, false
-}
-
-// Changed checks each item of a value of items/changed. The default (an empty set) gives no finding.
-func Changed(v sio.Value) ([]msg.Finding, error) {
-	var out []msg.Finding
-	for _, m := range v.Messages {
-		it, ok := m.(*msg.Item)
-		if !ok {
-			return nil, &msg.Refusal{Cause: "items/changed holds a " + msg.NameOf(m) + ", not an item",
-				Expectation: "items/changed holds items (contracts.json)", Remedy: "fix the writer of items/changed"}
-		}
-		out = append(out, Check(it)...)
-	}
-	return out, nil
 }

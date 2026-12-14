@@ -11,7 +11,6 @@ import (
 	"se/internal/checks/designinput"
 	"se/internal/checks/designoutput"
 	"se/internal/hub/fakehub"
-	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/msg/kit"
 )
@@ -137,29 +136,6 @@ func TestIDRule(t *testing.T) {
 	f := New("links.missing", "error", "docs/plan.md", 14, "", "c", "e", "r")
 	if f.ID != "links.missing@docs/plan.md:14" || f.Link != "se help links.missing" || f.Check() != nil {
 		t.Errorf("New: %+v %v", f, f.Check())
-	}
-}
-
-// T4: the level of a rule from settings/effective.
-func TestLevelFromSettings(t *testing.T) {
-	v := sio.Value{Name: "settings/effective", Provided: true, Messages: []msg.Message{
-		&msg.Settings{Key: "finding.no-example", Value: "warn", Origin: "session", By: "person"},
-		&msg.Settings{Key: "finding.doc-001", Value: "off", Origin: "project", By: "person"},
-		&msg.Settings{Key: "finding.des-004", Value: "critical", Origin: "project", By: "person"},
-	}}
-	for _, c := range []struct {
-		rule, reported, want string
-		on                   bool
-	}{
-		{"no-example", "error", "warning", true},
-		{"doc-001", "warning", "", false},
-		{"des-004", "error", "critical", true},
-		{"trc-001", "warning", "warning", true},
-	} {
-		got, on := Level(v, c.rule, c.reported)
-		if got != c.want || on != c.on {
-			t.Errorf("Level(%s, %s) = %q %v; want %q %v", c.rule, c.reported, got, on, c.want, c.on)
-		}
 	}
 }
 

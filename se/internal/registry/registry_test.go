@@ -145,23 +145,6 @@ func TestRegistryRefuses(t *testing.T) {
 	}
 }
 
-// R4: the value registry/manifests gives the same registry as the manifests.
-func TestItemsGiveTheSameRegistry(t *testing.T) {
-	fsys, root := registry.Builtin()
-	items, err := registry.Value(fsys, root)
-	if err != nil {
-		t.Fatal(err)
-	}
-	got, err := registry.FromItems(items)
-	if err != nil {
-		t.Fatalf("FromItems: %v", err)
-	}
-	want := defaultRegistry(t)
-	if !reflect.DeepEqual(got.Tools(), want.Tools()) {
-		t.Errorf("FromItems gives\n%+v\nwant\n%+v", got.Tools(), want.Tools())
-	}
-}
-
 // handoverScripts gives the scripts that HANDOVER.md "Scripts: port or drop" names, but the branch of prior art.
 func handoverScripts(t *testing.T) []string {
 	t.Helper()

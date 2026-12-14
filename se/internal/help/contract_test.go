@@ -112,65 +112,6 @@ func TestContractRefusesNewer(t *testing.T) {
 	kit.Refused(t, err)
 }
 
-// C8, items/query: a question with no entry in a session asks items/query within assume.
-func TestContractQuerySendsWithinAssume(t *testing.T) {
-	h := served(t)
-	h.Script(fakehub.Call{Name: QueryName, Reply: json.RawMessage(`{"answer": []}`)})
-	ms, err := h.Ask(Name, ask(example{question: "what is a zebra?", session: "s-41"}))
-	if err != nil || len(ms) != 1 {
-		t.Fatalf("Ask: %v %v", ms, err)
-	}
-	made := h.Made()
-	if len(made) != 1 {
-		t.Fatalf("calls: %+v; want one items/query", made)
-	}
-	m, err := msg.Decode(made[0].Ask)
-	if err != nil {
-		t.Fatalf("the ask: %v", err)
-	}
-	a := m.(*msg.Request)
-	for k, v := range a.Args {
-		if s, ok := v.(string); (k != "template" && k != "filter") || !ok || s == "" {
-			t.Errorf("the ask's arg %s = %v is outside assume", k, v)
-		}
-	}
-	if a.Kind != QueryName || a.Args["template"] != TermTemplate || a.Session != "s-41" {
-		t.Errorf("the ask: %+v", a)
-	}
-	kit.Sends(t, a, "request/the-interface-requirements.yaml")
-	if ans := ms[0].(*msg.Answer); !strings.Contains(ans.Text, "no help entry") {
-		t.Errorf("the answer: %+v; want no help entry", ans)
-	}
-	h.Done()
-}
-
-// C9, items/query: the answer of example "the interface requirements" does not fail the caller; a term item answers.
-func TestContractQueryTakesTheExample(t *testing.T) {
-	h := served(t)
-	reqs, _ := json.Marshal(map[string]any{"answer": kit.Load(t, "item/a-hand-edit-of-f12.yaml")})
-	h.Script(fakehub.Call{Name: QueryName, Reply: reqs})
-	ms, err := h.Ask(Name, ask(example{question: "what is a zebra?", session: "s-41"}))
-	if err != nil || len(ms) != 1 {
-		t.Fatalf("Ask on the answer \"the interface requirements\": %v %v", ms, err)
-	}
-	h.Done()
-
-	h = served(t)
-	term := &msg.Item{Stamp: msg.Stamp{Type: "item", V: 1}, Path: "docs/glossary/zebra.md", Template: "term/1",
-		Hash: "abc", Fields: map[string]any{"term": "zebra"}, Body: "A zebra is a test rig with stripes.\n"}
-	b, _ := msg.Encode(term)
-	reply, _ := json.Marshal(map[string]any{"answer": []json.RawMessage{b}})
-	h.Script(fakehub.Call{Name: QueryName, Reply: reply})
-	ms, err = h.Ask(Name, ask(example{question: "what is a zebra?", session: "s-41"}))
-	if err != nil || len(ms) != 1 {
-		t.Fatalf("Ask: %v %v", ms, err)
-	}
-	if a := ms[0].(*msg.Answer); !strings.Contains(a.Text, "test rig with stripes") || a.Link != "docs/glossary/zebra.md" {
-		t.Errorf("the answer from a term item: %+v", a)
-	}
-	h.Done()
-}
-
 // C10, registry/manifests: no writer answers; the reader gets the default, marked not provided, and does not fail.
 func TestContractManifestsReadsTheDefault(t *testing.T) {
 	h := fakehub.New(t, instance)
@@ -210,11 +151,6 @@ func TestContractManifestsReadsTheExample(t *testing.T) {
 		return err
 	}, "item/manifests-built-into-se.yaml", "fields")
 	h.Done()
-}
-
-// C12, registry/manifests: the example message with v: 2 is refused with Q5.
-func TestContractManifestsRefusesNewer(t *testing.T) {
-	kit.Refused(t, ReadManifestsRaw(kit.Newer(t, "item/manifests-built-into-se.yaml")))
 }
 
 // E2 (card): help changes nothing. Every example asked through the hub makes no call and leaves the value

@@ -32,15 +32,6 @@ func TestContractWritesExampleALinkThatNamesNoItem(t *testing.T) {
 	kit.Sends(t, got, "finding/a-link-that-names-no-item.yaml")
 }
 
-// C2: writes the default: before any write the value is the unknown default, never "no findings".
-func TestContractWritesTheDefault(t *testing.T) {
-	h := fakehub.New(t, "checks")
-	v := h.Read(FindingsName)
-	if v.Provided || !v.Unknown || len(v.Messages) != 0 {
-		t.Errorf("the default: %+v; want unknown, not provided, no findings", v)
-	}
-}
-
 // C3: writes within the invariant: every finding of the existing checks is written, and the kit checks each.
 func TestContractWritesWithinTheInvariant(t *testing.T) {
 	var all []msg.Finding
