@@ -1263,3 +1263,20 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
   we are doing."
 - **Applies to:** PG1.2 (reworked), PG1.4 (the standalone mode is served; its snapshot is per template), PG3.1
   (the review copy is a document snapshot), PG1.3 (save in place writes into a snapshot).
+
+### DEC-U55 Documents have a review sidebar, served or as a snapshot
+
+- **Change:** A document page has a review sidebar, built on the comment system obs-html already has. Only the
+  mechanism is shared; the behaviour of each document is decided later, per document.
+  - **Served:** a comment goes to the server at once. It is stored as a note, and a connected agent is told.
+  - **Snapshot:** comments added to a snapshot are stored in it on save. The reader sends the snapshot back with
+    the comments.
+  - Snapshot files go to the project's review folder and stay out of Git.
+  - A document opens in the document view (pages), but the reader can switch to the other view, as in obs-html,
+    and still comment.
+  - The sidebar and the comments work on a phone (DEC-U45).
+- **Why:** The person, on PG3.1: it overlaps with DEC-U54. "if we serve the document and we make comments, then the
+  comments can go back to the server instantly… If the review comments are added to a snapshot, then on saving, they
+  will be stored, and then you can send back the snapshot with the comments. Again, only the mechanisms are
+  generic."
+- **Applies to:** PG3.1 (reworked), PG1.2, PG1.3, PG1.4.
