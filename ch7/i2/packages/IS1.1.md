@@ -156,3 +156,96 @@ Door tests (`se/internal/io/github/plan_test.go`):
   format. It needs its own package.
 - **Into the Work queue module (DEC-U46).** `internal/issues` stays the logic; the module gets the `Host` door and
   the clock from the hub, and serves `plan/publish`. No logic changes.
+
+## Red
+
+Each element test was written first against stubs that compiled and did nothing. The failure lines:
+
+- T1 to T13, T14 (`TestCutRoundTrips` and the others): `run: not built`.
+- T15 `TestRepositoryFromRemote`: `git@github.com:mb-89/SE.git: "" false, want "mb-89/SE"`.
+- T16 `TestToolInManifest` (first form): `plan publish is declared 0 times`; `the Work queue manifest has no parameter plan.repos`.
+- T17 `TestPublishAnswers` (new): `dry: not built, 0 writes, <nil>`.
+- After the first green run, T14 failed on its own synthetic cut (`first run 639 writes, want at most 620`). The cut had
+  more links than the real one; the fix was in the test: the synthetic cut now has the link ratios of iteration 2.
+
+The door tests (R1) were written after the door, not before it. The T9 case "a started issue keeps its extra link"
+was added green, with the rule it tests.
+
+## Output
+
+Outcome: every package of a blessed plan shows in the cockpit, in plan order and with its blockers, and nobody makes
+an issue by hand. **Reached in the code, not yet run for real.** An agent cannot call the tool yet (finding F1, now a
+blocker): the contracts have no request `plan/publish`. The integrator runs the write through the door's real suite.
+
+### For the person
+
+1. **First run on `mb-89/SE`, dry, read only:** 0 issues to make, 143 bodies to write, 105 links to set, 1 label to
+   make (`se:dropped`). No issue that waits for you or is blessed gets a new text.
+2. **The sandbox:** this session could not read the sandbox's issues (GitHub access refused). So its count is from
+   `mb-89/SE` alone, and the 35 sandbox packages counted as new there. With the sandbox listed, they match and none is made.
+3. **A link you or the integrator set by hand stays on a started issue.** BD1.1 and BD1.2 each have two links that
+   their cards do not have. SE leaves it and lists it. It removes extra links only on unstarted issues.
+4. **No agent tool yet.** A tool needs its request in the contracts, and workers may not change them (F1). Until
+   then the integrator runs it with the command under "How to run it now".
+
+### What was built
+
+- `se/internal/issues/`: `host.go` (the port `Host`), `fake.go` (`issues.Fake`), `plan.go` (the cut, the package
+  texts, the body with marker and versions list), `write.go` (the run, D5 to D15), `tool.go` (`Publish` and the answer text).
+- `se/internal/io/github/plan.go`: the REST door. `net/http`, API version `2022-11-28`, `If-None-Match` on every
+  list page, paging by `Link`, the body length read back, and the wait from `Retry-After` or the rate-limit reset.
+- Tests: T1 to T17 in `write_test.go`, with a cut of 8 packages in `testdata/`. R1 (four loopback tests) and R2 in
+  `plan_test.go`, and `TestPlanDryRunReal`, the read-only dry run against real repositories.
+
+### How to run it now
+
+From `se/`, with `GH_TOKEN` set:
+
+- Dry run, read only: `SE_REAL=1 SE_PLAN_REPOS=mb-89/SE,mb-89/se-sandbox go test ./internal/io/github -run TestPlanDryRunReal -v`.
+  Origin is the first repository of the list. A write in this test fails at once.
+- The real write has no runner. It needs the request `plan/publish` (F1) or one small runner the integrator chooses.
+- R2: `SE_REAL=1 SE_SANDBOX_REPO=mb-89/se-sandbox go test ./internal/io/github -run TestRoundTripInSandbox`.
+
+### Dry run on the real repositories
+
+Run with `SE_PLAN_REPOS=mb-89/SE`, the cut of `claude/happy-tesla-va0d5i-night` after DEC-U63. 208 `se:package`
+issues in `mb-89/SE`: 143 open with no state, 9 in `se:wait-input`, 6 in `se:wait-output`, 50 closed `se:accepted`.
+
+| Count | `mb-89/SE` alone (run) | With the sandbox (from the write log of the same run) |
+|---|---|---|
+| Would create | 35 (the sandbox packages) | 0 |
+| Would update | 143 bodies, 0 titles | 143 |
+| Would link | 228 | 105 (the 69 links to sandbox blockers are set already) |
+| Would unlink | 73 | 0 (4 hand links on BD1.1 and BD1.2 are listed) |
+| Would close | 0 | 0 |
+| Labels to make | 1 | 1 |
+| Not written, listed | | 54 missing links on sandbox issues |
+
+The 73 unlinks of the first column are links to blockers that the run could not match. 69 go to sandbox issues and
+match the cards exactly. 4 are hand links on BD1.1 and BD1.2 (to PS2.2 and to one sandbox issue each). 5 issues in `mb-89/SE` are not packages of the cut (AB5.2, AB5.3, CP1.2, FLEET, DEP1). SE leaves them alone.
+
+### Differences from the design input
+
+- **D1, the tool:** not in the Work queue manifest. The MCP tests (RG1.3 M2, M8) refuse a tool whose request
+  the wiring does not have. T16 now checks that no shell or session command exists, and that any later entry is a tool only.
+- **D5, the marker:** it is the first line of the body, before the versions list. A front matter at the top would push
+  the versions list down, and DEC-U51 puts the list at the top.
+- **D10, links:** an extra link on a started or closed issue stays and is listed.
+- **D11, dropped:** only an issue with the marker can be dropped. An issue that SE never wrote (a review, a hand item)
+  is never closed, even if its ID is not in the cut. A stopped drop goes on at the rerun: the label marks it.
+- **D9:** the list after the creates is done, but a lag beyond 10 tries does not stop the run. The links use the
+  ids from the create answers.
+- **Card body:** the one-off script's format with a heading "For the person" (CP1 D6), without the generated-by footer.
+- **Repository from the remote:** read through `Remotes()` of the version-control port; `plan.repos` is a field of
+  `Options` until the Work queue module reads the setting.
+
+### Findings for later packages
+
+- **F1, blocker, for the contract owner:** add `plan/publish` to `contracts.cue` (asks `request`, answers `answer`;
+  the agent calls it, `work` answers it), and the copies in `se/internal/hub/contracts/`. Then add the manifest
+  entry: `plan publish`, `places: tool` only, inputs `write` (bool, default false), `iter`, `cut`, and the parameter `plan.repos`.
+- **F6, for the Work queue module (DEC-U46):** `issues.Publish(deps, args, repos)` is the handler; the module gives it
+  the files and Git ports, the clock door, `github.New(env, clock.Now)` and the setting `plan.repos`.
+- **F7, for AT1.5:** the door imports `se/internal/issues` for its types. If doors must import only `se/internal/io`
+  and `msg`, the types move into `se/internal/io`.
+- **F2 to F5** stay as above.
