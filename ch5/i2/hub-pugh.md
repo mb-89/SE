@@ -74,9 +74,10 @@ criteria:
   - {key: doors, label: "Only doors touch the outside", weight: 2, better: higher, kind: judged}
   - {key: code, label: "Fit with built code, undo cost", weight: 2, better: higher, kind: judged}
   - {key: simplicity, label: "Simplicity", weight: 2, better: higher, kind: judged}
-  - {key: memory, label: "Memory, 3 workspaces x 5 elements (MB)", weight: 1, better: lower, floor: 100}
+  - {key: cue, label: "CUE check of one item, p50 (ms)", weight: 1, better: lower, floor: 1}
+  - {key: memory, label: "Memory, 3 workspaces x 5 elements, one checks with CUE (MB)", weight: 1, better: lower, floor: 100}
   - {key: latency, label: "Short ask from outside, p99 (µs)", weight: 1, better: lower, floor: 1000}
-  - {key: size, label: "se binary, stripped (MB)", weight: 1, better: lower, tolerance: 0.2}
+  - {key: size, label: "se binary plus modules, stripped (MB)", weight: 1, better: lower, tolerance: 0.2}
   - {key: profiling, label: "Profiling per element", weight: 1, better: higher, kind: judged}
   - {key: languages, label: "Elements in other languages", weight: 1, better: higher, kind: judged}
   - {key: windows, label: "Windows risk", weight: 1, better: higher, kind: judged}
@@ -86,6 +87,7 @@ gates:
   - {criterion: g-versions, min: 1, why: "DEC-U11: several clones on one machine run different builds"}
   - {criterion: index, max: 100, why: "Q21.a to Q21.c: a search answers within 100 ms* at 50,000* items"}
   - {criterion: latency, max: 50000, why: "The hook budget of 50 ms (HUB1.4, DEC-U44)"}
+  - {criterion: cue, max: 5, why: "SP2: one item checks within 5 ms on every save"}
   - {criterion: procs, max: 50, why: "Old SE reached about 50 processes per machine; that was the problem (issue #2355)"}
 datum: {prefer: [A]}
 candidates:
@@ -93,7 +95,7 @@ candidates:
     label: "NATS hub, elements compiled in (DEC-U41)"
     short: "Compiled in"
     what: "Keep what we have: one NATS hub per machine with one account per workspace; every element is Go code compiled into the hub and started per workspace on first use; no hot swap."
-    values: {g-swap: 0, g-crash: 0, g-versions: 0, procs: 1, index: 43.8, memory: 22, latency: 320, size: 18.3}
+    values: {g-swap: 0, g-crash: 0, g-versions: 0, procs: 1, index: 43.8, cue: 0.19, memory: 58, latency: 320, size: 27.2}
     marks:
       crash: 0
       swap: 0
@@ -111,7 +113,7 @@ candidates:
     label: "NATS hub, one process per element and workspace"
     short: "Process per workspace"
     what: "The NATS hub with accounts stays; the hub starts each element as its own process on first use, once per workspace, and every SE instance of that workspace shares it; a new process joins before the old one drains, so a restart is the swap."
-    values: {g-swap: 1, g-crash: 1, g-versions: 1, procs: 16, index: 60.6, memory: 142, latency: 420, size: 18.3}
+    values: {g-swap: 1, g-crash: 1, g-versions: 1, procs: 16, index: 60.6, cue: 0.19, memory: 178, latency: 420, size: 27.2}
     marks:
       crash: {mark: 2, because: "An OS process isolates every fault, also a fatal Go error, a stack overflow and out of memory. Measured: a crashed element restarts at the next ask in 5.1 to 6.6 ms (p50), and the other element answers (hub-options bench, part 5). The hub holds only NATS and the supervisor."}
       swap: {mark: 2, because: "Measured overlap swap: new version answers 5.1 to 6.2 ms after the swap request, 0 failed requests, longest gap 1.7 to 2.1 ms (p50) while a caller asks every 1 ms. Any element swaps, the index too; the index process restarts from its saved index in 1.3 s at 50,000 items (spike C)."}
@@ -129,25 +131,25 @@ candidates:
     label: "Wasm modules in the hub, NATS door (DEC-U44)"
     short: "Wasm, NATS door"
     what: "DEC-U44 as written: each element is a wazero module, one instance per workspace, in the hub process; NATS is the door for everything outside."
-    values: {g-swap: 1, g-crash: 1, g-versions: 1, procs: 1, index: 183, memory: 277, latency: 950, size: 21.9}
+    values: {g-swap: 1, g-crash: 1, g-versions: 1, procs: 1, index: 183, cue: 4.1, memory: 517, latency: 950, size: 50.2}
     marks:
       crash: {mark: 1, because: "A module trap returns an error and the host stays up (wasm spike). The host is still one process: a host bug stops all workspaces, and the host GC stalled other calls by 0.5 to 260 ms during a wasm build (spike C)."}
-      swap: {mark: 1, because: "5.8 ms per swap (wasm spike), but the instance state goes: the index builds again, 30 s at 50,000 items (spike C)."}
+      swap: {mark: 1, because: "5.8 ms per swap (wasm spike), but the instance state goes: the index builds again, 30 s at 50,000 items (spike C). A new build of the CUE module compiles for about 9 s before it answers (spike D)."}
       separation: {mark: 0, because: "Accounts at the door as A; inside the hub, one instance per workspace, routed by host code."}
       doors: {mark: 2, because: "By construction: the module gets only the doors that its manifest names (HUB1.4 W5)."}
       code: {mark: -2, because: "Adds wazero and a guest library; every element moves behind it. Items' watcher goroutines become host timers (W4). Version control cannot run git in a module, so it needs a door. Long jobs need slices (spike A). Hard to undo once the elements are wasm."}
-      simplicity: {mark: -1, because: "A second build target, a guest ABI, cycle refusal, slices or worker instances. The hub stays one process."}
+      simplicity: {mark: -1, because: "A second build target, a guest ABI, cycle refusal, slices or worker instances. A CUE module needs a forced guest GC and a new CUE context every 1,000 checks, or its memory grows to 2.5 GB (spike D). The hub stays one process."}
       profiling: {mark: 1, because: "The host times each call and sees linear memory (W15); no pprof inside a module."}
       languages: {mark: 0, because: "As A: another language attaches over the NATS door."}
       windows: {mark: 0, because: "wazero is pure Go, no cgo (W19). Not measured on Windows."}
     wins: "One process per machine; doors by construction; hot swap and versions per workspace in one process."
-    losses: "Fails the index gate at 50,000 items (183 ms, 30 s build). JSON 12 times slower than native. 8 MB linear memory per instance."
+    losses: "Fails the index gate at 50,000 items (183 ms, 30 s build). JSON 12 times slower than native. CUE in wasm works with findings equal to native, but a check takes about 25 times as long and the module is 29 MB (spike D)."
     success: "A 50,000 item index answers within 100 ms in a module, and the hub stays calm during its build."
   - key: D
     label: "Wasm modules, socket and HTTP door, no NATS"
     short: "Wasm, no NATS"
     what: "As C, but NATS goes: a unix socket door for processes and an HTTP door for pages (spike B option B); the token book maps a token to a workspace."
-    values: {g-swap: 1, g-crash: 1, g-versions: 1, procs: 1, index: 183, memory: 273, latency: 850, size: 13.7}
+    values: {g-swap: 1, g-crash: 1, g-versions: 1, procs: 1, index: 183, cue: 4.1, memory: 513, latency: 850, size: 42}
     marks:
       crash: {mark: 1, because: "As C."}
       swap: {mark: 1, because: "As C."}
@@ -165,7 +167,7 @@ candidates:
     label: "Go bridgehead plus wasm core per module"
     short: "Bridgehead"
     what: "Each module has a native Go part compiled into the hub (I/O, goroutines, the index) and a wasm core with the rules; only the core swaps."
-    values: {g-swap: 0, g-crash: 0, g-versions: 0, procs: 1, index: 56.6, memory: 277, latency: 950, size: 21.9}
+    values: {g-swap: 0, g-crash: 0, g-versions: 0, procs: 1, index: 56.6, cue: 0.19, memory: 313, latency: 950, size: 30.8}
     marks:
       crash: {mark: 0, because: "The core is isolated, but a fatal Go error in a bridgehead stops the hub (measured: concurrent map writes, spike A). The risky code, I/O and the index, sits in the bridgehead."}
       swap: {mark: 1, because: "Core swap 6 to 16 ms, the index stays (spikes A, C). A bridgehead change needs a new hub."}
@@ -183,7 +185,7 @@ candidates:
     label: "Mixed: core elements compiled in, process modules over NATS"
     short: "Mixed"
     what: "Log, Help and the clock stay compiled into the hub; Items (the index) and version control run as processes per workspace over NATS, as in B."
-    values: {g-swap: 0, g-crash: 0, g-versions: 0, procs: 7, index: 60.6, memory: 69, latency: 420, size: 18.3}
+    values: {g-swap: 0, g-crash: 0, g-versions: 0, procs: 7, index: 60.6, cue: 0.19, memory: 105, latency: 420, size: 27.2}
     marks:
       crash: {mark: 1, because: "The risky parts (index, git, Python) are processes; a fatal error in a compiled-in element still stops the hub."}
       swap: {mark: 1, because: "Process elements swap as in B; compiled-in elements need a hub restart."}
@@ -201,7 +203,7 @@ candidates:
     label: "Child processes over RPC, no broker (plugin-library style)"
     short: "Plugin children"
     what: "The hub starts each element as its own child process per workspace and talks RPC to it over a pipe or socket, as a widely used Go plugin library does; the hub routes and separates workspaces in its own code."
-    values: {g-swap: 1, g-crash: 1, g-versions: 1, procs: 16, index: 60.6, memory: 157, latency: 450, size: 10}
+    values: {g-swap: 1, g-crash: 1, g-versions: 1, procs: 16, index: 60.6, cue: 0.19, memory: 193, latency: 450, size: 19}
     marks:
       crash: {mark: 2, because: "As B: an OS process per element and workspace."}
       swap: {mark: 2, because: "The hub can start the new child before it stops the old one. Expected, not measured."}
@@ -219,10 +221,10 @@ candidates:
     label: "Wasm modules plus the index as a process"
     short: "Wasm plus index process"
     what: "DEC-U44 for the small elements, with the index in its own process per workspace over NATS (spike C option 3)."
-    values: {g-swap: 1, g-crash: 1, g-versions: 1, procs: 4, index: 60.6, memory: 250, latency: 950, size: 21.9}
+    values: {g-swap: 1, g-crash: 1, g-versions: 1, procs: 4, index: 60.6, cue: 4.1, memory: 490, latency: 950, size: 50.2}
     marks:
       crash: {mark: 1, because: "Wasm traps and the index process are isolated; the host is one process for the other elements (as C)."}
-      swap: {mark: 2, because: "Wasm swap 5.8 ms; the index process keeps its index and restarts from it in 1.3 s at 50,000 items."}
+      swap: {mark: 1, because: "Wasm swap 5.8 ms; the index process keeps its index and restarts from it in 1.3 s at 50,000 items. A new build of the CUE module compiles for about 9 s (spike D)."}
       separation: {mark: 0, because: "As C."}
       doors: {mark: 1, because: "By construction for wasm modules; by convention for the index process."}
       code: {mark: -2, because: "All of C for the small elements, plus a supervisor for the index process."}
@@ -268,6 +270,7 @@ Each requirement with its source. "Gate" means a hard gate in the matrix.
 | R14 | Provisional components in other languages (Python) | DEC-U41 | no |
 | R15 | Pages need HTTP | Spike B (a browser cannot use NATS) | no: every option needs an HTTP door |
 | R16 | Binary size: NATS adds under 15 MB | SP1 prediction 6 | no |
+| R16a | One item checks with CUE within 5 ms, on every save | SP2 (`spikes/cue/note.md`) | yes, max 5 ms |
 | R17 | Only doors touch the outside | AT1.5; Q11.d; DEC-U44 | no |
 | R18 | Code already built in `se/` | This decision | no |
 | R19 | Simplicity | CR-18 | no |
@@ -311,13 +314,18 @@ Windows is not measured.
 | The same with 12 elements | 36 element processes, not 180; 309 to 310 MB |
 | Stripped sizes | hub 14.9 MB; element process 5.9 MB (Windows 15.5 and 5.9 MB) |
 
+CUE numbers come from spike D (`spikes/cue-wasm/`). A check of one item takes 0.08 to 0.20 ms native and 2.1 to
+4.4 ms in wasm, with byte-equal findings. The CUE module is 29 MB, compiles in about 9 s, and its compile cache
+holds 108 MB per build. Native CUE adds 8.9 MB to `se` (SP2), so A, B, E, F and G carry it in the binary.
+
 Estimates in the matrix: memory of C, D, E and H is 22 MB plus 17 MB per wasm instance. An instance has 8 MB
 linear memory and 9 MB Go heap (spike A). G's memory and size are estimates.
 
 wazero adds 3.6 MB to a stripped binary (measured here). D's size is 5.5 MB without NATS, plus wazero, the socket
 door and an HTTP door for pages.
 
-The memory row has no index in it. The index takes 300 MB native and 824 MB in wasm at 50,000 items (spike C).
+The memory row adds the CUE element per workspace: 12 MB heap native, 80 MB per wasm instance (36 MB linear
+memory and 44 MB host heap, spike D). The memory row has no index in it. The index takes 300 MB native and 824 MB in wasm at 50,000 items (spike C).
 
 ## The index
 
@@ -358,15 +366,17 @@ element processes for 5 elements, not 75.
 
 ## Sensitivity
 
-Totals with the gates lifted (weight times mark): B +5, A 0, G −2, C −3, F −5, D −6, H −6, E −11. With the gates,
-only B, G and H fit. B leads G by 7 and H by 11. B wins all of the page's seeded weight draws within ±1.
+Totals with the gates lifted (weight times mark): B +5, A 0, G −1, F −5, C −6, D −10, E −11, H −11. With the gates,
+only B, G and H fit. B leads G by 6 and H by 16. B wins all of the page's seeded weight draws within ±1.
 
 - B leads A by 5. B's gains are crash containment (+6), swap quality (+4), separation (+2) and profiling (+2).
 - If the weights of crash containment and swap quality both fall to 1, B's total is −1 and A leads. This is the
   person's choice: is hot swap worth processes? A still fails three gates.
-- G ties B only if the size weight goes from 1 to 8. H ties B only if the doors weight goes from 2 to 13. The page
+- G ties B only if the size weight goes from 1 to 7. H ties B only if the doors weight goes from 2 to 18. The page
   calls both changes not reasonable.
 - One-step marks: if B's simplicity or Windows mark falls by one, B still leads A and G.
+- The CUE numbers of spike D lower C, D and H further: a CUE check takes about 25 times native in wasm, and
+  the CUE module needs a forced GC.
 
 ## Weak points of B
 
