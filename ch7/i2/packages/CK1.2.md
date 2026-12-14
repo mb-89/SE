@@ -142,6 +142,8 @@ gave none, `Level` kept the reported level.
 
 ## Output
 
+Done: the Checks element answers `checks/verdict`; all tests in `se/` pass.
+
 For the person:
 
 - Your question "who asks?" is answered under "Interfaces". No MCP tool and no command asks the verdict directly.
@@ -155,7 +157,7 @@ For the person:
 - Risk: Checks knows only the items that changed since it started. Until the module's start loads the whole tree,
   a link to an untouched item can be reported as missing and block a push (Open 1).
 
-**Built.**
+### Built
 
 - `se/internal/checks/verdict.go`: `Verdicts` (the element: `Serve`, `Ask`, `Hold`), `Judge` (C5), `Leveled` and
   `Level` (C4), `LinkFindings` (C3, with `bracketed` and `linkName` ported from the items index).
@@ -171,7 +173,7 @@ For the person:
 `gofmt -l .`, `go vet ./...` and `go test ./...` in `se/` pass, the old tests included; `SE_HUB_OFF=1` passes for
 `checks`. No door was touched.
 
-**Differences from the design input.**
+### Differences from the design input
 
 - C3: the id is `links.missing@<path>#<target>`, not `:<line>`. An item message carries the body without the front
   matter, so the file line is not known. The part form is CK1.1 K2's "a link target"; IT1.5 uses it too.
@@ -185,7 +187,7 @@ For the person:
 - A file name that two items share counts as found. IT1.5 reports that case as `items.link-ambiguous`.
 - Nothing starts the element in production yet: no module process exists (DEC-U46). `Serve` is ready for it.
 
-**Findings for later packages.**
+### Findings for later packages
 
 - The package that starts the Checks module (HUB, DEC-U46): seed `Verdicts.Hold` with the whole tree at start, for
   example one `items/query` (Checks has the port `query`), with its own contract example. Until then see Open 1.
