@@ -41,9 +41,9 @@ split" at the end gives seven packages; this file is the first.
 |---|---|---|---|
 | S1 | The hub daemon takes a non-blocking OS lock on `hub.lock` in the runtime folder before it opens its port. If the lock is held, it exits with code 4 and the text "another hub runs". The O_EXCL start claim stays, only to let callers wait for one start. | DEC-U46, R27. Today a start slower than the 5 s `claimStale` can make a second hub. The OS frees the lock on any exit, so it is never stale. | A longer stale time: it only moves the race. |
 | S2 | `osdoor` gets `TryLock(path) (unlock func(), held bool, err error)`: `flock` with `LOCK_NB` on Unix, `LockFileEx` with `LOCKFILE_FAIL_IMMEDIATELY` on Windows, beside the waiting `Lock`. The hub and the module SDK use it. | Port of bench2 part 9 (10 starts at once, 1 copy in 30 of 30 rounds). | A lock in the hub only: two hubs that race could start two copies. |
-| S3 | A module is its own program. The installer (IN1.8) writes it to `<install>/modules/<module>/<version>/` and lists it in the install record `modules.json`: name, version, program path, names, dependencies, `enabled`. The hub only reads that record. | DEC-U46 and DEC-U47: installed from the remotes, one install path for every component. | Modules inside the `se` binary: a rebuild would swap all modules. |
+| S3 | A module is its own program. The installer (IN1.8) writes it to `<install>/modules/<module>/<version>/` and lists it in the install record `components.json`. Each entry has name, version, program path, `hub` (from the manifest: attaches to the hub or not), names, dependencies and `enabled`. The hub only reads that record. | DEC-U46 and DEC-U47: installed from the remotes, one install path for every component. | Modules inside the `se` binary: a rebuild would swap all modules. |
 | S4 | The version is the module's declared version plus 8 hex of its program's SHA-256, for example `1.2.0+3fa94c1e`. The installer computes it once. | A change to one module swaps only that module. The hash separates two editable builds with one declared version. | The declared version alone: editable rebuilds would collide. |
-| S5 | The hub starts every enabled module of the record at its own start, all at once, in no order. A dependency that is still starting answers "starting" (S11). A disabled module is not started; a request to it gets "`<module>` is disabled", with the remedy to enable or install it. | DEC-U46: installed modules run; no start on first request, no idle stop. Dependencies are installed by the installer. | Start in dependency order: slower, and "starting" already covers it. |
+| S5 | The hub starts every enabled entry with `hub: true` at its own start. Side tools (`hub: false`, for example the cockpit page or the call listener) are listed but never started by the hub. The hub modules start all at once, in no order. A dependency that is still starting answers "starting" (S11). A disabled module is not started; a request to it gets "`<module>` is disabled", with the remedy to enable or install it. | DEC-U46: installed modules run; no start on first request, no idle stop. Dependencies are installed by the installer. | Start in dependency order: slower, and "starting" already covers it. |
 | S6 | `hub.register` may carry `modules`, a folder with a record of the workspace's own module builds (editable mode). For those modules the workspace uses its own version; for the rest the installed one. The hub starts those versions at the register. | R4 and DEC-U11: an editable workspace runs its own build. | One version per machine: no editable mode. |
 | S7 | One account per module version, `MOD_<module>_<version>`. Only the hub and the module connect to it, each with a token that the hub makes and gives the child in `SE_MODULE_TOKEN`. A module account imports and exports nothing. | The module can reach no workspace account; the hub is the only path (bench2 part 8). | Workspace imports with `share: true`: a module could read any workspace of its version. |
 | S8 | The hub keeps one in-process connection per registered workspace account. It subscribes to the request subject of each module name and forwards each request to `mod.<workspace>.<name>` in the module account. | The hub, not the caller, sets the workspace. The in-memory fake `Conn` needs no headers. | Headers: the fakes do not carry them. |
@@ -62,7 +62,7 @@ split" at the end gives seven packages; this file is the first.
 
 - Uses: `Conn`, `Machine`, `Serve` and the token book of HUB1.1; the strict decode of HUB1.2; `sio.Clock`; the
   `osdoor` lock. With the hub off (HUB1.3), a module name goes to the static router as today.
-- Reads: the install record `modules.json` that IN1.8 writes. If IN1.8 is not merged yet, the format is fixed here
+- Reads: the install record `components.json` that IN1.8 writes. If IN1.8 is not merged yet, the format is fixed here
   and IN1.8 takes it over.
 - New: the port `Procs`; `osdoor.TryLock`; the module SDK `module.Serve(conn, module, names, handle)`.
 - Hub-internal messages: `hub.register` with `modules`; `hub.hello`. Neither is in `contracts.cue`.
@@ -128,8 +128,8 @@ For scale: 0.3 ms is about 0.6 % of the 50 ms hook budget. Nothing is measured o
 ## Open
 
 1. **Windows is not run.** `LockFileEx` with fail-immediately and the job object build, but nothing runs them here.
-2. **The install record.** IN1.8 has no card field for hub modules yet. This package fixes the format of
-   `modules.json` (S3); IN1.8 must write it. The card change is in "Proposed split".
+2. **The install record.** IN1.8 has no card field for the record yet. This package fixes the format of
+   `components.json` (S3); IN1.8 must write it. The card change is in "Proposed split".
 3. **Values stay where they are.** Until HUB1.5, values live in the process that writes them (HUB1.2). No element is
    a module before HUB1.10, so nothing breaks.
 
@@ -152,13 +152,15 @@ Changes to existing cards:
 
 ```yaml
       AT1.5: {title: Boundary import check, kind: tool, serves: [Q11.d, DEC-U46], in: [AT1.2, VC1.3], do: "Find each outside-world import beyond the boundary modules and in every module program.", out: import check, where: [se/internal/checks/boundary/], test: "a planted import of os outside the boundaries is an error; a module that imports os, net, os/exec, syscall or unsafe is refused with cause"}
-      IN1.8: {title: Components, kind: feature, serves: [Q17.a, Q17.b, Q17.c, DEC-U47], in: [IN1.3, ST1.6], do: "Install, remove, list, repair and upgrade components from the remotes; write the module install record.", out: component setup, where: [se/internal/install/components.go], test: "with all removed only RUNME and the folders in use remain; a missing one is named; each installed hub module is in modules.json with its version and dependencies"}
+      IN1.8: {title: Components, kind: feature, serves: [Q17.a, Q17.b, Q17.c, DEC-U47], in: [IN1.3, ST1.6], do: "Install, remove, list, repair and upgrade every component from the remotes; write the install record.", out: component setup, where: [se/internal/install/components.go], test: "with all removed only RUNME and the folders in use remain; a missing one is named; each installed component is in components.json with its version, dependencies and hub flag; a side tool installs, lists and uninstalls like a hub module"}
 ```
 
 Notes on the split:
 
 - The linter goes into AT1.5, not a card of its own. AT1.5 already refuses outside-world imports beyond the
   boundary modules; a module program is one more place it checks. It guards against misuse, not malice (DEC-U46).
+- DEC-U47: hub modules and side tools share one install path and one record. The manifest field `hub` (MF1.1)
+  says which ones the hub starts. HUB1.4 reads the flag; MF1.1 and IN1.8 own it.
 - HUB1.9 is the hub side of install: start, drain and stop without a hub restart. IN1.8 keeps the installer side.
 - HUB1.5 is the centre of "pure code over a state set". A state set is a map per workspace and module in the
   hub's memory, with a generation number. The hub binds it to each request. The module reads and writes it only
