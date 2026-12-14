@@ -1417,14 +1417,18 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
 
 - **Change:** A package that creates or moves content of a kind (requirements, RAID entries, notes, …) needs that
   kind's template first.
-  - The design input shows a draft of the template, the same way it shows a draft of a page or a UI.
-  - The template is a file in `se/process/templates/`, built on the derived templates (PS2.1). The content is then
-    written to it and checked against it (PS2.2).
-  - A package without its template is not ready for a bless.
+  - The template is its own item and its own package, before any package that writes that content. Its design
+    input shows a draft of the template, the same way a page design shows a draft of the page.
+  - The mechanism that checks items against templates (PS2.1, PS2.2) is built before the first template.
+  - The order is: the check mechanism, then the template, then the items. A content package depends on both.
+  - The template is a file in `se/process/templates/`.
 - **And, for every move from the old system:** the content is copied into items, the old source is deleted in the
   same package, and every tool that read the old source (the trace among them) reads the items. There is never a
   time with two sources (DEC-U52).
 - **Why:** The person, on BD1.1: "if we haven't defined the template, it makes no sense to port all of this", and
   "once we have requirements as items, you copy stuff over, you delete the board. We're not doing this where we
   have two."
-- **Applies to:** BD1.1, BD1.2, BD1.3, PS2.6, every content package, the worker brief.
+- **Plan:** PS2.7 (requirement template) and PS2.8 (RAID template) are new; BD1.1 and BD1.2 now wait for PS2.2 and
+  their template. The person: "we should have the template items first, and the mechanisms that test that something
+  adheres to templates first, and then we build the items."
+- **Applies to:** BD1.1, BD1.2, BD1.3, PS2.2, PS2.6, PS2.7, PS2.8, every content package, the worker brief.
