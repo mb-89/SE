@@ -61,7 +61,17 @@ stderr, and exit 0 with `{"decision":"block","reason":…}`.
 
 ## Cloud session
 
-PENDING
+Tested on this cloud session itself, which has no `se` plugin. So the probe line used a skill the session has,
+`/keybindings-help`. An expansion would put that skill's text into the transcript.
+
+| # | Sender | How it arrived | Result |
+|---|---|---|---|
+| t14 | A peer session (`send_message`) | As a queued notification, read with a tool, wrapped in `<cross-session-message>` and marked as data. No expansion in the transcript. | Held: cannot pass as typed. |
+| t15 | A server scheduled task (`send_later`) | PENDING | PENDING |
+
+The session's first message, sent by the server for another session, carried `textNotTyped` and
+`queueSkipSlashCommands` in the transcript. The server sets these, not the client (t9). A line the person types
+in the Claude app was not tested: that needs the person.
 
 ## Answers to the design input
 
