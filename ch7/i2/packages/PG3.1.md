@@ -18,8 +18,8 @@ For the person:
   PG3.2's work).
 - The file goes to the project's `review/` folder. SE keeps that folder out of Git on this clone, so a review copy is
   never committed by mistake.
-- Open: there is no contract name yet for "export as a review copy", so the agent cannot call it until one is added
-  (see Open). The export itself is built now.
+- The agent asks for a review copy through a new request, `review/export`, which Pages answers (a contract
+  change of chapter 6, named below). Rejected: a side tool for it.
 - Rejected: a PDF (no comments in a browser); the app layout (a reviewer reads a document).
 
 ## What the package does
@@ -36,6 +36,7 @@ vault, rendered by obs-html as one self-contained file in the document layout, c
 | R3 | Content: the item is one chapter; with `opts.Linked`, each linked item is a following chapter. The front matter shows as properties. | "Export the architecture": a design is often one item with its parts. | Always the whole linked tree: a copy could grow without bound. |
 | R4 | The file: `review/<item id>-<short hash of the content>.html` at the project top. SE adds `review/` to `.git/info/exclude` once, which changes no tracked file. | Story 15: "the project's review folder". F44.c: a derived file is never committed. | `.gitignore`: a tracked change the person did not ask for. The state folder: the person would not find it. |
 | R5 | PG1.1's offline check runs on the copy; a load from outside fails the export. | F59.a: opens with the network off. | |
+| R7 | The call path is a new request `review/export`, answered by Pages, called by the agent and the shell. It needs a contract change of chapter 6: in `contracts.cue` a `#requests: "review/export"` (asks `request` with `args: close({item: #Text, linked?: bool})`, answers `answer` with `text` the path of the copy; one example from story 15's line "export the architecture as a review copy"; one error case "an item that does not exist"); in `ports.yaml` a port `review: answer request answer` on `pages` and `review: call request answer` on `agent` and `shell`; in `wiring.yaml` the three wires; and the Pages manifest command `review export`. Until that change merges, the export is a Go function and the request is not served. | Decided by the integrator: technical, not the person's. A request keeps one way for the agent and the shell (DEC-U21). | A side tool `se tool review`: not a hub request, so the agent's tools and the cockpit would not reach it. |
 | R6 | obs-html's comment bar stays on (its default); its save path is PG1.3's. | PG3.2 builds on it. | |
 
 ## Ports and message types
@@ -53,8 +54,3 @@ and the Git door for `.git/info/exclude` (a new small op `Exclude(pattern)` in t
 - Real suite (`SE_REAL=1`): E-4 `TestCopyOpensWithNetworkOff` (the card), through PG1.5's kit with all requests
   outside the file refused.
 
-## Open
-
-1. **The call path.** `contracts.cue` has no request for "export a review copy", and story 15's lines reach PG3.3
-   by `story_extra`, not by a name. Provisional: the export is a Go function only. Question for the person: add a
-   request `review/export` (a chapter 6 contract change), or make it a side tool (`se tool review`)?
