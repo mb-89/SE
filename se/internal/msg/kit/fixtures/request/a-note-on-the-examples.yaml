@@ -1,0 +1,9 @@
+# notes/add, example "a note on the examples": the ask of a typed /se:note.
+type: request
+v: 1
+kind: notes/add
+args:
+  text: writing the examples took longer than the requirement
+actor: person
+proof: typed command
+session: s-41
