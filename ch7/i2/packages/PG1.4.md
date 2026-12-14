@@ -5,7 +5,7 @@ group: PG1
 serves: [IF4.c, F44.c]
 in: [PG1.1]
 where: [se/internal/pages/view/]
-estimate_min: 150
+estimate_min: 170
 ---
 # PG1.4 One style, view and form
 
@@ -20,7 +20,8 @@ is [`PG1.4/modes.html`](PG1.4/modes.html)). It is drawn by hand; obs-html draws 
 1. **Answer to your note:** the design now starts from three modes per template. Each item has ONE content, made
    from its template: the bottom line first, then the fields with their help, then the item's own text. The three
    modes only frame that same content; none has a layout of its own.
-2. **Mode 1, a page:** one item is one HTML file of its own, with one tab. You open it with a double click.
+2. **Mode 1, a page:** one item is a page of its own, with one tab. Like every page (DEC-U54), SE serves it
+   first. Its file form is its snapshot, and that snapshot holds the item's whole content, as a document's does.
 3. **Mode 2, in the flow of another page:** the host page shows the item's bottom line and a link "Open the full
    item". The full content opens in a floating window and the host page stays. A host may ask for the full content
    in place instead.
@@ -35,7 +36,8 @@ is [`PG1.4/modes.html`](PG1.4/modes.html)). It is drawn by hand; obs-html draws 
 
 PG1.4 is a Go library. It turns a template and its items into one content per item, and puts that content into a
 page in one of three modes: a page of its own, a part of another page, or a table row that opens in place. It
-writes Markdown and obs fences only; PG1.1's frame and obs-html make the HTML in the one style.
+writes Markdown and obs fences only; PG1.1's frame and obs-html make the HTML in the one style. It does not serve
+and does not make snapshots (DEC-U54): it gives the served page its content and says what a snapshot of it holds.
 
 ## The three modes and the cockpit
 
@@ -68,7 +70,7 @@ Forms are PG2.1 and later. They build on the same content and add editors to the
 | V3 | The items come in as `items.Entry` (IT1): `ID`, `Template`, `Fields`, `Body`. The caller reads them, for example with `items/get`. | One shape of an item in SE. | A view type of its own for items: a second shape to map. |
 | V4 | One content per item, in this order: a `> [!bluf]` callout, then `## Fields` with each field of the template in schema order (value, then its help, "required", the allowed values of an `enum`), then `## Other fields` for front-matter fields that the template does not know, then the item's text. | BLUF with progressive disclosure, as the cockpit does. One content keeps the three modes the same. The help of a field has one home, the template (F44.c). | Fields as a two-column table: it does not reflow at 412 px. Hide unknown fields: data lost from sight. |
 | V5 | The bottom line is the item's own `[!bluf]` callout when its text has one. Else it is the first paragraph of its text. Else it is the item's title alone. The callout is moved to the top; nothing is written twice. | SE's own rule: notes start with a bottom line. obs then lifts its lead to the parent page by itself. | A new schema keyword for lead fields: PS2.1 would have to make it, and SP2 did not probe it. |
-| V6 | Mode 1: `Page` gives `frame.Page{Title, Views}` with one view, the item's note with its content. The frame builds it (PG1.1). | One item, one file, one tab, with nothing new in the frame. | A page with a view per section: tabs for one item are too much. |
+| V6 | Mode 1: `Page` gives a `frame.Page` with one view, the item's note with its content, and the snapshot rule (V16). SE serves it (PG1.2); its file form is its snapshot. | One item, one page, one tab, with nothing new in the frame. | A page with a view per section: tabs for one item are too much. |
 | V7 | Mode 2: `Embed` gives a Markdown part and one note. The part is the bottom line and a link "Open the full item" to the item's note. The note goes into the host's vault outside the contents; obs-html opens such a link in a floating window and the host page stays. With `Full`, the part is the whole content, its headings shifted below the host's heading level. | The host page keeps its flow; the details are one tap away. | An obs embed `![[item]]`: obs-html draws a whole-note embed as a link only, and a section embed needs an anchor in every item. Raw `<details>`: obs keeps no raw HTML (V11). |
 | V8 | Mode 3: `Table` gives a `base` fence with one table view and the item notes. The host names the columns: the title is always first, then at most 3 front-matter fields. The view filters on `template` and on the host's items. `obsHtml.detailFields` lists the template's fields, so an opened row shows the fields and then the text: the same content as mode 1. A column that is not a front-matter field of the template is refused, and so is a fourth. | DEC-U45: a row must fit 412 px. The host knows which values matter in its list. Bases stays, so Obsidian opens the vault too. | Every field as a column (the first version): too wide on a phone. A Markdown table: no sort, no filter, no detail row. |
 | V9 | The frame gets `View.Unlisted []Note`: notes in the vault that the manifest does not list. Modes 2 and 3 put the item notes there. | obs-html opens a row in place only for a note outside the contents; a listed note navigates away. A small addition to PG1.1, in its package, with a test there. | List the items as children (PG1.1 F3): a tap leaves the table. A hidden view per table: a tab that shows nothing. |
@@ -78,6 +80,7 @@ Forms are PG2.1 and later. They build on the same content and add editors to the
 | V13 | The view is derived and never written into the repository. It lives in the frame's temporary vault. Kept. | F44.c: a committed derived file is refused. | Commit the rendered views. |
 | V14 | "Every template renders" means in each of the three modes: the test walks every schema in `testdata/` and every template that the shipped process has (none today). It names the count and does not fail on zero shipped templates. | The brief: a test must not depend on which files other packages add. | A fixed list of templates: it goes stale. |
 | V15 | No port, no message, no CLI command. The page packages call the library in their own process. | Only pages need it today, and it is pure code (DEC-U46: modules keep no state). | A hub service `views/render`: a round trip for a pure function. A CLI `se view`: nothing asks for it yet. |
+| V16 | Served first (DEC-U54). PG1.4 makes no file of its own: each mode gives notes for the page that SE serves. Each mode also gives a snapshot rule, `Holds`: what the shared snapshot mechanism puts into the file. The default is `HoldsAll`: the whole content of each item shown, also the details of rows that are not open, so a row opens in a snapshot too. A host page may set `HoldsShown` (only what its rows and parts show) or `HoldsNone`. | DEC-U54: one mechanism, and each page decides what its snapshot holds. An item is a document of its template, so all of its content goes in, as for a document. | A file per item built by PG1.4 (the first version): against "served first". A rule of its own per mode: one default is simpler, and a host overrides it. |
 
 ## Interfaces
 
@@ -88,9 +91,10 @@ frame, the queue and plan pages, PG2.3 form page, PG3.1 review copy), never a pe
 |---|---|---|---|---|
 | Template | a page package | `view.ParseTemplate(schema []byte) (Template, error)` | the JSON Schema of one template | `Template{Name, Title, Help string; Fields []Field}`, `Field{Name, Title, Help, Type string; Enum []string; Required bool}`; a Q5 refusal (`*io.Refused`) |
 | Content | the three modes; a page package | `view.Content(t Template, e items.Entry) (frame.Note, error)` | a template and one item | the item's note: `Slug`, `Title`, `Fields` (the item's front matter), `Body` (the content of V4) |
-| Mode 1 | a page package | `view.Page(t Template, e items.Entry) (frame.Page, error)` | a template and one item | `frame.Page` with one view; the caller gives it to `frame.Build` |
-| Mode 2 | a page package that writes a host note | `view.Embed(t Template, e items.Entry, o EmbedOptions) (Part, error)` | `EmbedOptions{Full bool; Level int}` (`Level`: the host heading level, 1 to 5) | `Part{Markdown string; Notes []frame.Note}`; the caller adds `Markdown` to the host note's `Body` and `Notes` to the host view's `Unlisted` |
+| Mode 1 | a page package | `view.Page(t Template, e items.Entry) (ItemPage, error)` | a template and one item | `ItemPage{Page frame.Page; Holds Holds}`: one view, and the snapshot rule; the caller serves it (PG1.2) and gives `Holds` to the snapshot mechanism |
+| Mode 2 | a page package that writes a host note | `view.Embed(t Template, e items.Entry, o EmbedOptions) (Part, error)` | `EmbedOptions{Full bool; Level int}` (`Level`: the host heading level, 1 to 5) | `Part{Markdown string; Notes []frame.Note; Holds Holds}`; the caller adds `Markdown` to the host note's `Body` and `Notes` to the host view's `Unlisted` |
 | Mode 3 | a page package that writes a host note | `view.Table(t Template, es []items.Entry, columns []string) (Part, error)` | the items and up to 3 front-matter field names | `Part` as above; a refusal for an unknown or a fourth column |
+| Snapshot rule | the snapshot mechanism (the package that builds it), through the page package | `view.Holds`: `HoldsAll` (default), `HoldsShown`, `HoldsNone`; a host sets `Part.Holds` or `ItemPage.Holds` to override | the notes the snapshot keeps: `Holds.Keep(p Part) []frame.Note` | the notes to put into the snapshot's vault |
 | Frame | `frame.Vault` | `frame.View.Unlisted []frame.Note` (new field) | notes for the vault | the notes are written as files; the manifest does not list them; slugs are checked as for every note |
 
 The card's contract rows for the Pages element's in-ports (`items/changed`, `work/packages` and the others in PG1.1)
@@ -121,6 +125,9 @@ Normal suite, `se/internal/pages/view/view_test.go`, in memory, schema fixtures 
   body.
 - V-11 `TestSlugFromID`: `PG1.4` gives `pg1-4`; two IDs with one slug are refused, naming both.
 - V-12 `TestNoHTMLInTheView`: no Markdown the view makes holds an HTML tag, a `<style>` or a snippet.
+- V-13 `TestSnapshotHolds`: by default each mode keeps every item note, also of rows not open; `HoldsShown` keeps
+  only the notes of the parts' links and none of the closed rows; `HoldsNone` keeps no item note; a host's override
+  wins over the default.
 
 In `se/internal/pages/frame/frame_test.go`:
 
@@ -130,7 +137,7 @@ In `se/internal/pages/frame/frame_test.go`:
 Real suite (`SE_REAL=1`, as PG1.1's T12), `se/internal/pages/view/real_test.go`:
 
 - V-R1 `TestRealThreeModes`: one page with a mode 2 host and a mode 3 table, and one mode 1 page, build with obs and
-  obs-html. Each opens offline in one file (`frame.Offline`). The obs Document holds each unlisted item note.
+  obs-html as the snapshot of each would (`frame.Build`, `HoldsAll`). Each opens offline in one file (`frame.Offline`). The obs Document holds each unlisted item note.
   `obs-html --print-chapter` gives the bottom line of each item and each chosen column.
 
 The page test kit (PG1.5) is not accepted yet, so these tests do not use its code. Once it is merged, the page
