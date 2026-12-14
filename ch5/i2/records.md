@@ -1552,3 +1552,23 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
 - **Why:** The person, on IS1.1 and VC3.1 needing labels in the forge contract: "Just do it, if it makes sense. Not
   every contract change needs me. This is not substantial."
 - **Applies to:** contracts.cue, the worker brief ("Do not change contracts.cue"), the integrator.
+
+### DEC-U76 The integrator accepts an output that went to plan
+
+- **Change:** The integrator accepts a worker's output without the person when all of these hold:
+  1. It has no question for the person, and no choice taken alone that changes a contract, a record or what the
+     person sees.
+  2. Its deviations are details that do not change what a later package gets. With 3 or more dependents, it has
+     no deviation.
+  3. The outcome is reached as blessed. A part that waits for an unbuilt package goes into that package's card.
+  4. Each finding that changes a later package goes into that package's card. The person sees it when they bless
+     that card. A finding with no effect stays in the output.
+  5. Every item it depends on is accepted, and the Go checks pass after the merge into night.
+  6. The integrator does not accept its own work.
+- **Record:** the label `se:accepted` and a comment "Accepted by the integrator (DEC-U76): " with one line why. It
+  has no `se:answer` marker, so it never looks like the person's answer. The cockpit lists these items under
+  "Accepted by the integrator", each with Send back.
+- **Why:** The person: "Anything that had no deviations and completely went to plan, I shouldn't bless. The more
+  dependencies it has, or the more deviations or open points, we should know." Findings that change a later
+  package matter most; a finding with no effect is not important.
+- **Applies to:** the integrator, the cockpit (CP1.3), the worker brief.
