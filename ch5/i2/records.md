@@ -1607,3 +1607,12 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
 - **Why:** The person: "Every page design input comes with a clickable HTML mockup, yes, and we're going to spend a
   lot of time on those." Human review uses HTML.
 - **Applies to:** the worker brief, every page package (PG2.3, PG5 to PG15, CP1).
+
+### DEC-U80 The two parts are called design input and design output
+
+- **Change:** The two parts of a package file are the design input and the design output, everywhere a person reads
+  them. The output part starts at the heading `## Design output`, not `## Output`. The cockpit, the brief, the
+  templates and every package file use these words. The labels `se:wait-input` and `se:wait-output` stay.
+- **Why:** The person, at PS2.6's bless: "i like design input and design output more. why not that? (everywhere)".
+- **Applies to:** PS2.6 (templates and the move of every package file and the brief), CP1.3 (the cockpit), no old form
+  kept (DEC-U66).
