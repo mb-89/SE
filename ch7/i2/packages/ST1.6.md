@@ -12,7 +12,7 @@ estimate_min: 150
 Outcome: A project names the components it needs in `se.yaml`, and SE finds and installs them by itself. In one
 clone, a developer can use a local working copy of a component instead of its release.
 
-For the person:
+## For the person
 
 - Answer to your note: yes, editable is a tag, as you guessed. It is the field `editable: <path>` on the
   component's one entry, not a separate group. But the tag goes into the clone's own file `se.local.yaml`, beside
@@ -163,6 +163,16 @@ editable tags, the lock from the release run only, the pin check skipped for a w
 common release, origin first, the tracked check, the reuse of the lock.
 
 ## Output
+
+### For the person
+
+- Built as blessed: `se.yaml` lists the components, `se.local.yaml` holds the per-clone `editable` tags, and
+  `se.lock` keeps the releases. A working copy never reaches `se.lock`.
+- One change from the blessed text: a remote that cannot be read is named only when the component is found
+  nowhere. An owner without that repository looks unreadable to Git, so a warning for each would be noise.
+- Nothing is installed yet: the install is IN1.8, the build against a working copy is ST1.7.
+- Risk taken: SE's own repository has no `component.yaml` today, so `se: {editable: .}` (Story 9) is refused there
+  until one is added.
 
 Outcome: A project names the components it needs in `se.yaml`, and SE finds and installs them by itself. In one
 clone, a developer can use a local working copy of a component instead of its release.
