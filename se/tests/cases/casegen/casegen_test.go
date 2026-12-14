@@ -1,0 +1,349 @@
+package casegen
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"slices"
+	"strings"
+	"testing"
+
+	"se/internal/app"
+	sio "se/internal/io"
+	"se/internal/io/files"
+	"se/tests/runner"
+)
+
+const story = "---\nkind: story\nid: Story 2\ntitle: \"start\"\n---\n\n# Story 2: start\n\n" +
+	"| You do | SE does |\n|---|---|\n" +
+	"| Start a session | Boots |\n" +
+	"| Look around |  |\n" +
+	"| Wait | Works on its own |\n" +
+	"| Stop | Keeps the work |\n\n" +
+	"## Usage\n\n" +
+	"### Start a session\n```shell\nclaude --agent se\n# expect: the status bar shows \"SE 0\"\n# expect: no findings\n```\n\n" +
+	"### Wait\nSE works on its own; nothing to type.\n\n" +
+	"### Stop\n```session\n/se:stop\n# expect: the work is committed\ngit log -1\n# expect: the checkpoint commit\n```\n"
+
+func ids(ls []Line) []string {
+	var out []string
+	for _, l := range ls {
+		out = append(out, l.ID)
+	}
+	return out
+}
+
+// G1
+func TestEveryExpectLineGivesOneCase(t *testing.T) {
+	ls, err := Story("story-02-start", story)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"S2.u1.e1", "S2.u1.e2", "S2.u3", "S2.u4.e1", "S2.u4.e2"}
+	if got := ids(ls); !slices.Equal(got, want) {
+		t.Fatalf("ids %v; want %v", got, want)
+	}
+	l := ls[0]
+	if l.Table != "story-02-start" || l.Source != "stories/story-02-start.md" || !slices.Equal(l.Serves, []string{"S2.r1"}) {
+		t.Errorf("first line: %+v", l)
+	}
+	if l.Text != `shell: claude --agent se # expect: the status bar shows "SE 0"` {
+		t.Errorf("text %q", l.Text)
+	}
+	if ls[1].Text != "shell: claude --agent se # expect: no findings" {
+		t.Errorf("a second expect line takes the same command: %q", ls[1].Text)
+	}
+	if ls[4].Text != "session: git log -1 # expect: the checkpoint commit" || !slices.Equal(ls[4].Serves, []string{"S2.r4"}) {
+		t.Errorf("a later command: %+v", ls[4])
+	}
+	if ls[3].Text != "session: /se:stop # expect: the work is committed" {
+		t.Errorf("text %q", ls[3].Text)
+	}
+	ls, err = Story("story-03.1-change", strings.Replace(story, "id: Story 2", "id: Story 3.1", 1))
+	if err != nil || len(ls) == 0 || ls[0].ID != "S3.1.u1.e1" {
+		t.Errorf("story 3.1: %v %v", ids(ls), err)
+	}
+}
+
+// G2
+func TestProseUsageGivesOneCase(t *testing.T) {
+	ls, _ := Story("story-02-start", story)
+	var prose *Line
+	for i := range ls {
+		if ls[i].ID == "S2.u3" {
+			prose = &ls[i]
+		}
+	}
+	if prose == nil {
+		t.Fatalf("no case for the prose usage: %v", ids(ls))
+	}
+	if prose.Text != "you: Wait | SE: Works on its own" || !slices.Equal(prose.Serves, []string{"S2.r3"}) {
+		t.Errorf("prose: %+v", *prose)
+	}
+}
+
+func TestRowWithoutUsage(t *testing.T) {
+	ls, err := Story("story-02-start", story)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, l := range ls {
+		if strings.HasPrefix(l.ID, "S2.u2") {
+			t.Errorf("a row where SE does nothing gives a case: %v", l.ID)
+		}
+	}
+	bad := strings.Replace(story, "### Wait\n", "### Pause\n", 1)
+	if _, err := Story("story-02-start", bad); err == nil || !strings.Contains(err.Error(), `row "Wait" has no usage`) {
+		t.Errorf("a row with SE behaviour and no usage: %v", err)
+	}
+	if _, err := Story("story-02-start", bad); err == nil || !strings.Contains(err.Error(), `usage "Pause" matches no row`) {
+		t.Errorf("a usage with no row: %v", err)
+	}
+	noExpect := strings.Replace(story, "# expect: the status bar shows \"SE 0\"\n# expect: no findings\n", "", 1)
+	if _, err := Story("story-02-start", noExpect); err == nil || !strings.Contains(err.Error(), "no \"# expect:\" line") {
+		t.Errorf("a block with no expect line: %v", err)
+	}
+}
+
+// G3
+func TestBacklogged(t *testing.T) {
+	if ls, _ := Story("story-02-start", story); len(ls) == 0 {
+		t.Fatal("the story without the mark gives no case")
+	}
+	ls, err := Story("story-02-start", strings.Replace(story, "kind: story\n", "kind: story\nbacklogged: G6-9\n", 1))
+	if err != nil || len(ls) != 0 {
+		t.Errorf("a backlogged story: %v %v", ids(ls), err)
+	}
+}
+
+const its = `# a comment
+tests:
+  IT1:
+    serves: C1.a
+    kind: test
+    given: "the cap at 3"
+    when: "the dispatcher runs"
+    then: "three asks"
+  IT2:
+    serves: F22.c
+    kind: judged
+    given: "a project"
+    when: "the retro runs"
+    then: "the report reads well"
+    rubric: ["clear"]
+    pass: all
+  IT10:
+    serves: Q2
+    kind: test
+    given: "g"
+    when: "w"
+    then: "t"
+`
+
+// G4
+func TestEveryIntegrationTestGivesOneCase(t *testing.T) {
+	ls, err := Tests([]byte(its))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := ids(ls); !slices.Equal(got, []string{"IT1", "IT2", "IT10"}) {
+		t.Fatalf("ids %v; want IT1 IT2 IT10, in number order", got)
+	}
+	l := ls[0]
+	if l.Table != "integration" || l.Source != Integration || !slices.Equal(l.Serves, []string{"IT1", "C1.a"}) {
+		t.Errorf("IT1: %+v", l)
+	}
+	if l.Text != "IT1 (C1.a): given the cap at 3; when the dispatcher runs; then three asks" {
+		t.Errorf("text %q", l.Text)
+	}
+	if _, err := Tests([]byte("tests:\n  IT1:\n    serves: C1.a\n")); err == nil {
+		t.Error("a test with no then is not an error")
+	}
+}
+
+// G5: a pending case is red for the right reason in red mode, and "not built yet" in normal mode.
+func TestPendingIsRed(t *testing.T) {
+	l := Line{ID: "S2.u1.e1", Table: "t", Source: "stories/t.md", Text: "shell: x # expect: y", Serves: []string{"S2.r1"}}
+	raw := Pending(l)
+	var c runner.Case
+	if err := json.Unmarshal(raw, &c); err != nil {
+		t.Fatalf("pending case: %v: %s", err, raw)
+	}
+	if c.ID != l.ID || c.Text != l.Text || c.Source != l.Source || !slices.Equal(c.Serves, l.Serves) || c.Status != "ready" || c.Todo != "" {
+		t.Errorf("pending case: %+v", c)
+	}
+	if !IsPending(raw) {
+		t.Error("IsPending of a pending case is false")
+	}
+	var r runner.Run
+	if err := json.Unmarshal(c.Run, &r); err != nil || r.Call != PendingCall {
+		t.Fatalf("run %s: %v", c.Run, err)
+	}
+	v, err := app.Call(sio.IO{}, r.Call, r.Args)
+	res := runner.Result{Value: v, Err: err}
+	if got := runner.Judge(runner.Mode{Red: true}, c, nil, nil, res); got.Outcome != runner.RightRed || got.Reason != runner.ReasonNotImplemented {
+		t.Errorf("red mode: %s (%q), %v", got.Outcome, got.Reason, err)
+	}
+	if got := runner.Judge(runner.Mode{}, c, nil, nil, res); got.Outcome != runner.NotYet {
+		t.Errorf("normal mode: %s", got.Outcome)
+	}
+	// the want can fail on an answer: a written answer passes it, so it is not a want that holds for nothing
+	if got := runner.Judge(runner.Mode{}, c, nil, nil, runner.Result{Value: map[string]any{"written": true}}); got.Outcome != runner.Pass {
+		t.Errorf("the want does not hold on its answer: %s %v", got.Outcome, got.Fails)
+	}
+}
+
+func written(l Line, cmd string) json.RawMessage {
+	b, _ := json.Marshal(map[string]any{"id": l.ID, "source": l.Source, "text": l.Text, "serves": l.Serves, "level": "system",
+		"kind": "cli", "setup": []any{}, "run": map[string]any{"cmd": cmd}, "want": map[string]any{"exit": 0}, "status": "ready"})
+	return b
+}
+
+func table(t *testing.T, cs ...json.RawMessage) []byte {
+	b, err := json.Marshal(cs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}
+
+func read(t *testing.T, b []byte) map[string]json.RawMessage {
+	var cs []json.RawMessage
+	if err := json.Unmarshal(b, &cs); err != nil {
+		t.Fatalf("table: %v: %s", err, b)
+	}
+	out := map[string]json.RawMessage{}
+	for _, c := range cs {
+		var h struct{ ID string }
+		_ = json.Unmarshal(c, &h)
+		out[h.ID] = c
+	}
+	return out
+}
+
+// G6 (the card): a changed story changes its case.
+func TestChangedStoryChangesItsCase(t *testing.T) {
+	a := Line{ID: "S2.u1.e1", Table: "t", Source: "stories/t.md", Text: "shell: se a # expect: one", Serves: []string{"S2.r1"}}
+	b := Line{ID: "S2.u1.e2", Table: "t", Source: "stories/t.md", Text: "shell: se a # expect: two", Serves: []string{"S2.r1"}}
+	old := table(t, written(a, "se a"), written(b, "se a"))
+
+	out, rep, err := Merge([]Line{a, b}, old)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := read(t, out)
+	if IsPending(got["S2.u1.e1"]) || IsPending(got["S2.u1.e2"]) || !slices.Equal(rep.Kept, []string{"S2.u1.e1", "S2.u1.e2"}) {
+		t.Errorf("same text: written cases not kept: %+v", rep)
+	}
+
+	b2 := b
+	b2.Text = "shell: se a # expect: two, and three"
+	out, rep, _ = Merge([]Line{a, b2}, old)
+	got = read(t, out)
+	if !IsPending(got["S2.u1.e2"]) || IsPending(got["S2.u1.e1"]) || !slices.Equal(rep.Reset, []string{"S2.u1.e2"}) {
+		t.Errorf("changed expect line: %s, report %+v", got["S2.u1.e2"], rep)
+	}
+	if !bytes.Contains(got["S2.u1.e2"], []byte("two, and three")) {
+		t.Errorf("the pending case has the old text: %s", got["S2.u1.e2"])
+	}
+
+	a2 := a
+	a2.Text = "shell: se b # expect: one"
+	_, rep, _ = Merge([]Line{a2, b}, old)
+	if !slices.Equal(rep.Reset, []string{"S2.u1.e1"}) {
+		t.Errorf("changed command: report %+v", rep)
+	}
+
+	// a line moves: a new line before it, so its id changes; the written case follows its text
+	n := Line{ID: "S2.u1.e1", Table: "t", Source: "stories/t.md", Text: "shell: se a # expect: zero", Serves: []string{"S2.r1"}}
+	a3, b3 := a, b
+	a3.ID, b3.ID = "S2.u1.e2", "S2.u1.e3"
+	out, rep, _ = Merge([]Line{n, a3, b3}, old)
+	got = read(t, out)
+	if !IsPending(got["S2.u1.e1"]) || IsPending(got["S2.u1.e2"]) || IsPending(got["S2.u1.e3"]) {
+		t.Errorf("moved lines: %+v", rep)
+	}
+	var c runner.Case
+	_ = json.Unmarshal(got["S2.u1.e2"], &c)
+	if c.Text != a.Text || c.ID != "S2.u1.e2" {
+		t.Errorf("moved case: %+v", c)
+	}
+	if len(rep.Reset) != 0 || len(rep.Removed) != 0 {
+		t.Errorf("a move is no reset and no removal: %+v", rep)
+	}
+
+	out, rep, _ = Merge([]Line{a}, old)
+	if _, ok := read(t, out)["S2.u1.e2"]; ok || !slices.Equal(rep.Removed, []string{"S2.u1.e2"}) {
+		t.Errorf("removed line: %+v", rep)
+	}
+
+	out, rep, _ = Merge([]Line{a}, nil)
+	if !IsPending(read(t, out)["S2.u1.e1"]) || !slices.Equal(rep.Pending, []string{"S2.u1.e1"}) {
+		t.Errorf("no table yet: %+v", rep)
+	}
+	// a written case keeps every field of its own, byte for byte after the indent
+	out, _, _ = Merge([]Line{a}, table(t, written(a, "se a")))
+	if !bytes.Contains(out, []byte(`"cmd": "se a"`)) {
+		t.Errorf("written case changed: %s", out)
+	}
+}
+
+// G7: the tables in se/tests/cases/i2 are what the generator gives from the stories and integration.yaml now.
+func TestTablesAreCurrent(t *testing.T) {
+	disk := files.Real{Root: "../../../.."} // the repository, from se/tests/cases/casegen
+	tables, gone, rep, err := Tables(disk)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(tables) == 0 {
+		t.Fatal("no tables")
+	}
+	for p, want := range tables {
+		got, err := disk.Read(p)
+		switch {
+		case errors.Is(err, sio.ErrNotFound):
+			t.Errorf("%s: missing; run go run ./tests/cases/casegen/write in se/", p)
+		case err != nil:
+			t.Errorf("%s: %v", p, err)
+		case !bytes.Equal(got, want):
+			t.Errorf("%s: not current (reset %v, removed %v); run go run ./tests/cases/casegen/write in se/", p, rep.Reset, rep.Removed)
+		}
+	}
+	for _, p := range gone {
+		t.Errorf("%s: no source gives it any more; run go run ./tests/cases/casegen/write in se/", p)
+	}
+}
+
+// TestTables checks the counts of the generated tables against the sources: one case per expect line, per prose
+// usage and per integration test.
+func TestTables(t *testing.T) {
+	disk := files.Real{Root: "../../../.."}
+	tables, _, _, err := Tables(disk)
+	if err != nil {
+		t.Fatal(err)
+	}
+	n, expects, its := 0, 0, 0
+	for p, b := range tables {
+		n += len(read(t, b))
+		if strings.HasSuffix(p, "/integration.json") {
+			its = len(read(t, b))
+		}
+	}
+	names, _ := disk.List(StoriesDir)
+	for _, name := range names {
+		if strings.HasPrefix(name, "story-") {
+			b, _ := disk.Read(StoriesDir + "/" + name)
+			if !strings.Contains(strings.SplitN(string(b), "\n---", 2)[0], "backlogged:") {
+				expects += strings.Count(string(b), "# expect:")
+			}
+		}
+	}
+	y, _ := disk.Read(Integration)
+	ls, _ := Tests(y)
+	if its != len(ls) || its == 0 {
+		t.Errorf("integration cases %d; want one per test, %d", its, len(ls))
+	}
+	if n < expects+its {
+		t.Errorf("%d cases; want at least one per expect line (%d) and per integration test (%d)", n, expects, its)
+	}
+}

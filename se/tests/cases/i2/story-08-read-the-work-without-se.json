@@ -1,0 +1,50 @@
+[
+ {
+  "id": "S8.u1.e1",
+  "source": "stories/story-08-read-the-work-without-se.md",
+  "text": "shell: obs --source docs/manifest.md --adapter obs-html --destination out.html # expect: exit 0 with SE removed from the machine",
+  "serves": [
+   "S8.r1"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "S8.u1.e1"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "S8.u1.e2",
+  "source": "stories/story-08-read-the-work-without-se.md",
+  "text": "shell: obs --source docs/manifest.md --adapter obs-html --destination out.html # expect: no broken link",
+  "serves": [
+   "S8.r1"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "S8.u1.e2"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ }
+]
