@@ -31,10 +31,13 @@ owned folder and, for 4.1 to 4.4, its full step model, instead of reading the bo
   Rejected: `kickoff-1` (does not sort with the chapter's steps).
 - Left out: gate preparation (1.10, 2.4, 3.5, 4.5) and the gates. PS5.1 defines them; I hand it the four "Passes
   when" lists. So the chapters are not joined to each other through gates yet.
-- **Question for you (PS1.3 and PS1.4):** should a changed step model make its step out of date? I recommend no
-  (C4): the text is how to do the step, like guidance, so a fixed typo does not reopen the step and every step after
-  it. Then a changed row shows only in the use's resolved hash. Rejected: one CUE definition per step, so that the
-  text is in the definition hash.
+- **Question for you (PS1.3 and PS1.4):** does a change of a step model make its step out of date?
+  - **No (recommended, C4):** the model is the use's values. A change shows only in the resolved hash. A fixed typo
+    does not reopen the step and every step after it. PS1.2 already flags changed guidance.
+  - **Yes:** each step is its own CUE definition, so a changed row changes the definition hash. The step shows out of
+    date and the steps after it unknown.
+  - The first of the two packages built does your answer; the other follows. This design is written for "No": C1
+    and C4 change if you answer "Yes".
 - SE's installed process does not change: it stays the five old steps. PS5.1 installs chapters 1 to 7 with the
   gates and removes the old five steps.
 - PS1.4 (chapters 5 to 7) uses this package's `#Kickoff`, owned folders, tags, row form and input check.
@@ -67,7 +70,7 @@ one list of lines per row. It does not use the old `model.toml` (the card's refe
 | C1 | One file per chapter: `se/process/chapters/1-4/ch<N>.cue`, all in `package model`. `#Kickoff` in `se/process/chapters/kickoff.cue`, shared with PS1.4. | The card's `where`. One definition of the kickoff for eight chapters (F43). | One file for all four chapters: the diff of a chapter mixes with the others. `#Kickoff` in `step.cue`: it is SE's content, not the schema. |
 | C2 | Step ids as on the board: `1.1` to `4.4`. The kickoff is `<N>.0`, name "Kickoff". Names as on the board. | The ids the person reads on the board. `<N>.0` sorts first in its chapter. | `kickoff-<N>`; one `kickoff` for all chapters (a project runs a kickoff per chapter). |
 | C3 | `#StepModel` in `se/process/model/step.cue`: `suppliers`, `inputs`, `process`, `outputs`, `customers`, `enablers`, `why`, each `[string, ...string]`, and an optional `skip`. `#StepDef` gets `model?: #StepModel`. Each list holds the row's lines as on the board: split at `<br>`, a leading `- ` removed, numbering kept. | The card: step models into CUE. CUE checks that each row is there (the person's rule: CUE does the logic). Lines, not one text, so a diff shows the changed line. | The rows as guidance notes (PS1.2 Markdown): not CUE, and the step model would sit apart from the step. A top-level `models:` field: `Load` reads only `uses`. |
-| C4 | (The question above; recommended.) The step model counts as the use's values, not its definition. A changed row changes the use's resolved hash, not its definition hash. So the step is not out of date (WQ1.1 hashes the definition). | A step model is how to do the step, like guidance. PS1.2 flags a changed note and does not reopen the step. | Each step as its own definition (`#FunctionStructure`): a fixed typo would reopen the step and every step after it. |
+| C4 | (Depends on the question above; written for "No".) The step model counts as the use's values, not its definition. A changed row changes the use's resolved hash, not its definition hash. So the step is not out of date (WQ1.1 hashes the definition). | A step model is how to do the step, like guidance. PS1.2 flags a changed note and does not reopen the step. | Each step as its own definition (`#FunctionStructure`): a fixed typo would reopen the step and every step after it. |
 | C5 | Inputs of 4.1 to 4.4 come from their Suppliers row: a supplier that names a step or a chapter's output is an input to the step that makes it. 4.1: `4.0`, `2.2`, `2.3`, `3.2`, `3.3`, `3.4`. 4.2: `4.0`, `1.1`, `1.5`, `1.6`, `3.2`, `3.3`, `3.4`. 4.3: `4.1`, `4.2`. 4.4: `4.1`, `4.3`, `3.2`, `3.3`. The person, the outside world and old systems give no input. | The board's suppliers are the inputs. The RAID register is written by 1.6 and 3.4. A change upstream then makes these steps unknown (WQ1.1). | Inputs from the board's order only: 4.2 would wait for 4.1, which it does not read. |
 | C6 | Steps of chapters 1 to 3: each step takes the step before it, the first one its kickoff. | The board shows the order; the export loses which steps run side by side. | A guess at parallel steps from the export: not in the source. |
 | C7 | Each step owns one folder `ch<N>/<name in lowercase, words joined by ->/`, for example `ch4/function-structure/`, `ch1/pr-faq-pressure-test/`. The kickoff owns `ch<N>/kickoff/`. No two steps own the same path. | A checkpoint commits only owned files, and the first owner wins (`ownerOf`). One folder per step holds every iteration. | One folder per chapter: every step of the chapter would own the same files. |
