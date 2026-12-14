@@ -142,3 +142,92 @@ Real suite (`se/tests/pages/real_test.go`, `SE_REAL=1`):
 - B-4 no `node` with `SE_REAL=1`: the failure names the install.
 - B-5 a page built by PG1.1's frame (needs obs-html, as PG1.1's real suite): the kit runs both stages and its
   findings are written to the test log; they are findings for obs-html, not failures of this package.
+
+## Red
+
+Every function a stub (`Static`, `Actions` and `Layout` give nothing; `Check` runs nothing):
+
+- K-1: `got []; want one clipped finding naming "p.label"` (and `"span.tag"` for the clipping parent).
+- K-2: `got []; want one overflow finding naming "412px light"` (and `"1280px dark"`).
+- K-3: `got []; want one unavailable finding naming "work/start"`, in the file and in the drawn page; `"button#start"`
+  for a disabled action with no reason.
+- K-4: `got []; want one refusal finding naming "Reload the page."` (and `"answers/submit"` when not clicked or not tried).
+- K-5: `got []; want one offline finding naming "https://cdn.example/x.png"`; `got []; want one requests finding
+  naming "https://fonts.example/f.woff2"`.
+- K-6: `got []; want one band finding naming "span.build"` (and `"Reconnect"`, and `"span.title"` in the drawn band).
+- K-7: `got []; want [{Request:answers/submit Label:Send Where:button#send …} {Request:work/start … Disabled:true
+  Why:No package is ready.}]`.
+- K-8: `got []; want one <check> finding naming …`, for each of the eleven fixtures.
+- K-9: `a stage 1 fault: stage 0, findings [], node runs []; want stage 1, one finding, no run`; `a clean page: stage
+  0, node runs []; want stage 2 and one run of node -`; `a failing browser: []; want one browser finding`.
+- K-10: the report lacked the findings.
+- K-11: `got []; want one text size finding naming "a.crumb"`. K-12: `got []; want one console finding naming "x is null"`.
+
+Red during the build:
+
+- B-1 to B-3, B-5 (`SE_REAL=1`): `page.goto: net::ERR_FAILED at file:///…/page.html`. Playwright 1.5x routes
+  `file:` requests too, so the catch-all abort stopped the page itself. The route now lets the page's own address
+  and `data:` through.
+- K-8 (added after B-5): `a clean page: got ["stage 1 labels: input: the control has no name…"]`. A real obs-html
+  page holds `<input type="file" hidden>`, which a button opens. A control that its own markup hides needs no name.
+
+## Output
+
+**Bottom line.** Built as blessed. Stage 1 in Go, stage 2 through one Node script with Playwright, stage 2 only after
+a clean stage 1, and a report that names the HTML file for the person. The card's test holds in memory and in a real
+browser. On a page that PG1.1's frame builds, the kit finds real faults of obs-html at phone width (see Findings).
+
+**For the person.**
+
+1. The kit works on every SE page now. Stage 1 needs only Go; stage 2 needs Node with Playwright.
+2. Run on a real cockpit page, the kit finds two faults of obs-html: at 412 px the current breadcrumb in the band is
+   cut to about 4 px, and the breadcrumb text is 12.16 px, under DEC-U45's 14 px. These are for the obs work; this
+   package does not change obs-html.
+3. A page action is marked `data-se-action="area/verb"`. obs-html has no marker of its own, so this is SE's.
+
+**Built.**
+
+- `se/tests/pages/kit.go`: `Finding`, `Availability`, `Action`, `Refusal`, `Report` (`String` names the HTML file
+  first), `Kit`.
+- `se/tests/pages/static.go`: stage 1, `Static` and `Actions`. HTML from `golang.org/x/net/html`; the hiding CSS
+  rules matched with `github.com/andybalholm/cascadia` v1.3.3 (new dependency, pure Go, about 1 500 lines).
+- `se/tests/pages/layout.go`: stage 2, `Layout`, on a `Snapshot` (`snapshot.go`).
+- `se/tests/pages/browser.go` and `browser.js`: `Kit.Check` and the browser script, embedded and run as
+  `node -` through `programs.Sealed`. The script is about 90 lines; it measures and clicks, and decides nothing.
+- `se/internal/io/programs/programs.go`: `node` on the program list (K2); `TestAdapters` names it.
+- Tests: `kit_test.go` (K-1 to K-12, in memory), `real_test.go` (B-1 to B-5, `SE_REAL=1`), and the fixture
+  `testdata/clean.html` with fault markers.
+
+`gofmt`, `go vet ./...` and `go test ./...` in `se/` pass. `SE_REAL=1 go test ./tests/pages/ ./internal/io/programs/`
+passes in this container (Chromium of Playwright); B-5 also needs obs-html and `SE_OBS_STYLE`, as PG1.1's real suite.
+
+**Differences from the design input.**
+
+- `Element.Hides` is per axis (`[2]bool`). With `overflow-x: hidden` alone, the text can still scroll down, so it is
+  not cut there.
+- `View.Page` holds the page's own address, so the requests rule knows which request is the page.
+- A scroll box (`overflow: auto` or `scroll`) is no clipping parent: the person reaches the text by scrolling.
+  DEC-U45 allows wide tables to scroll in their own box.
+- A disabled action must also give its reason (`title` or `aria-describedby`), after Q5. The blessed text said
+  "disabled"; the reason is the smallest form of "why" on a page.
+- B-5 logs the findings on a frame page and does not fail on them: they are obs-html's faults, and a failing test
+  here would block every package until obs-html is fixed.
+
+**Findings for later packages.**
+
+- obs-html (for the person's obs work): at 412 px the current breadcrumb in the band is 3.75 px wide with an
+  ellipsis; the breadcrumbs are 12.16 px, under 14 px. The kit finds both on any frame page.
+- PG1.2 and PG1.3: obs-html's `answers.js` posts only where its canary found `obs-html serve`. The kit's refusal run
+  answers any POST, so a page's answer control must post when served from `http://page.se.invalid/`. When PG1.3
+  sends answers, its test runs the refusal check on its page.
+- PG1.4 and later page packages: call `Kit{Programs: programs.Real{}}.Check(path, bytes, avail, refusals)` in the
+  real suite, and `Static` in the normal suite. Mark each action with `data-se-action`.
+- IT23: `Actions(page)` lists the page's actions with their request names.
+- AT1.5 (boundary check): `se/tests/pages` imports no `os` outside its tests; the browser runs through the programs
+  module.
+- The cockpit (CP1): run the kit on the cockpit page; DEC-U45 names it.
+
+## Open
+
+Nothing for the person. The kit's rule names (`data-se-action`, the four band parts) follow obs-html's provisional
+markup; if obs-html renames `data-top-band`, `data-top-band-path` or `data-menu-button`, the band rule must follow.

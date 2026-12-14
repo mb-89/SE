@@ -149,7 +149,7 @@ func TestAdapters(t *testing.T) {
 	if slices.Contains(l, "apt") || slices.Contains(l, "winget") {
 		t.Skipf("not implemented: the package manager moves to the OS door (C44, a stand-in): %v", l)
 	}
-	want := []string{"apm", "claude", "contextgit", "copilot", "git-cliff", "go", "jest", "obs-document", "obs-html", "pytest"}
+	want := []string{"apm", "claude", "contextgit", "copilot", "git-cliff", "go", "jest", "node", "obs-document", "obs-html", "pytest"}
 	got := slices.Clone(l)
 	slices.Sort(got)
 	if !slices.Equal(got, want) {

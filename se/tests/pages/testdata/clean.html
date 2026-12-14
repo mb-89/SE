@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Page test kit fixture</title>
+<style>
+body { margin: 0; font: 16px sans-serif; }
+header { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px; }
+main { padding: 8px; }
+button, input { font-size: 16px; }
+[data-top-band] .live-status { display: none; }
+</style>
+<!--head-->
+</head>
+<body>
+<header data-top-band>
+  <a href="#home" aria-label="Home">&#8962;</a>
+  <nav data-top-band-path aria-label="Path"><a href="#cockpit">Cockpit</a></nav>
+  <div role="tablist" aria-label="Views"><button role="tab" aria-selected="true">Cockpit</button><button role="tab">Queue</button></div>
+  <div class="band-end"><span class="live-status">Standalone</span><button data-menu-button aria-label="Open the menu">&#9776;</button></div>
+  <!--band-->
+</header>
+<main>
+  <h1>Cockpit</h1>
+  <p>One item is open.</p>
+  <label for="answer">Answer</label> <input id="answer" value="yes">
+  <button id="send" data-se-action="answers/submit">Send</button>
+  <button id="start" data-se-action="work/start" disabled title="No package is ready.">Start</button>
+  <div id="notice" role="status"></div>
+  <!--main-->
+</main>
+<script>
+document.getElementById("send").addEventListener("click", async () => {
+  const r = await fetch("answers", {method: "POST", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({answer: document.getElementById("answer").value})});
+  if (!r.ok) {
+    const v = await r.json();
+    document.getElementById("notice").textContent = [v.cause, v.expectation, v.remedy].join(" ");
+  }
+});
+</script>
+<!--script-->
+</body>
+</html>
