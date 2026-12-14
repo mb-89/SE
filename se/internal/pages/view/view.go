@@ -54,10 +54,20 @@ type Part struct {
 
 // ItemPage is mode 1: a page with the item as its one view.
 type ItemPage struct {
-	Page     frame.Page
-	Holds    Holds
-	Document bool // the page is a document: it opens in the document view (DEC-U55, V17)
+	Page  frame.Page
+	Holds Holds
+	View  View // the view the page opens in; the reader can switch it (DEC-U56, V17)
 }
+
+// View is a view setting of a page (DEC-U56): both render the same content, and any page can switch between them.
+type View int
+
+const (
+	// ViewNormal is the page's normal view.
+	ViewNormal View = iota
+	// ViewDocument lays the same content out like a document ("Show as pages").
+	ViewDocument
+)
 
 func refuse(format string, a ...any) error { return &sio.Refused{Msg: fmt.Sprintf(format, a...)} }
 
@@ -278,14 +288,14 @@ func Content(t Template, e items.Entry) (frame.Note, error) {
 	return n, nil
 }
 
-// Page is mode 1 (V6): a page with the item as its one view. SE serves it; its snapshot holds all (V16), and it
-// is a document (V17).
+// Page is mode 1 (V6): a page with the item as its one view. SE serves it; its snapshot holds all (V16). It opens in
+// the document view by default; the reader can switch the view (V17, DEC-U56).
 func Page(t Template, e items.Entry) (ItemPage, error) {
 	n, err := Content(t, e)
 	if err != nil {
 		return ItemPage{}, err
 	}
-	return ItemPage{Page: frame.Page{Title: n.Title, Views: []frame.View{{Note: n}}}, Holds: HoldsAll, Document: true}, nil
+	return ItemPage{Page: frame.Page{Title: n.Title, Views: []frame.View{{Note: n}}}, Holds: HoldsAll, View: ViewDocument}, nil
 }
 
 // Embed is mode 2 (V7): a block embed of the item's bottom line and a link to its note, which goes into the

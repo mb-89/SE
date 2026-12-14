@@ -29,7 +29,8 @@ is [`PG1.4/modes.html`](PG1.4/modes.html)). It is drawn by hand; obs-html draws 
    most 3 fields, so a row fits a phone. A tap on a row opens the full content directly under it, as a cockpit
    row opens its ticket. Rejected: every field as a column (the first version), which does not fit 412 px.
 5. **Review (DEC-U55):** PG1.4 does not build the review sidebar. It leaves the seam: in every mode a comment lands
-   on the item's own note, and an item page is marked as a document, so it opens in the document view.
+   on the item's own note, and an item page opens in the document view by default. The reader can switch the view
+   (DEC-U56).
 6. **Risk taken:** for mode 3 the item notes must stay out of the page's contents, else obs-html navigates instead of
    opening the row in place. PG1.4 adds this to PG1.1's frame. That obs takes such notes into the page is checked
    by the real suite first; if it fails, I stop and report.
@@ -83,7 +84,7 @@ Forms are PG2.1 and later. They build on the same content and add editors to the
 | V14 | "Every template renders" means in each of the three modes: the test walks every schema in `testdata/` and every template that the shipped process has (none today). It names the count and does not fail on zero shipped templates. | The brief: a test must not depend on which files other packages add. | A fixed list of templates: it goes stale. |
 | V15 | No port, no message, no CLI command. The page packages call the library in their own process. | Only pages need it today, and it is pure code (DEC-U46: modules keep no state). | A hub service `views/render`: a round trip for a pure function. A CLI `se view`: nothing asks for it yet. |
 | V16 | Served first (DEC-U54). PG1.4 makes no file of its own: each mode gives notes for the page that SE serves. Each mode also gives a snapshot rule, `Holds`: what the shared snapshot mechanism puts into the file. The default is `HoldsAll`: the whole content of each item shown, also the details of rows that are not open, so a row opens in a snapshot too. A host page may set `HoldsShown` (only what its rows and parts show) or `HoldsNone`. | DEC-U54: one mechanism, and each page decides what its snapshot holds. An item is a document of its template, so all of its content goes in, as for a document. | A file per item built by PG1.4 (the first version): against "served first". A rule of its own per mode: one default is simpler, and a host overrides it. |
-| V17 | The seam for the review sidebar (DEC-U55). PG1.4 builds no sidebar and no comment store. It keeps two promises: the content of an item lives only in the item's own note, in every mode, so a comment always lands on that note (mode 3's detail row and mode 2's embed show the note, they do not copy it); and `ItemPage.Document` is true, so the page that serves it opens in the document view and the sidebar package knows it is a document. | The sidebar is shared mechanism on obs-html's comment system; per-document behaviour is decided later. obs-html already sends a comment in a detail row or an embed to the note where the block lives. | Build the sidebar here: not on the card, and decided later. A content copied into the host page (the first `Full` option): its comments would land on the wrong note. |
+| V17 | The seam for comments (DEC-U55, widened to every page by DEC-U56). PG1.4 builds no sidebar and no comment store. It keeps two promises: the content of an item lives only in the item's own note, in every mode, so a comment always lands on that note (mode 3's detail row and mode 2's embed show the note, they do not copy it); and `ItemPage.View` is `ViewDocument`, a default view only, which the reader can switch. | The sidebar is shared mechanism on obs-html's comment system; per-document behaviour is decided later. obs-html already sends a comment in a detail row or an embed to the note where the block lives. | Build the sidebar here: not on the card, and decided later. A content copied into the host page (the first `Full` option): its comments would land on the wrong note. |
 
 ## Interfaces
 
@@ -94,7 +95,7 @@ frame, the queue and plan pages, PG2.3 form page, PG3.1 review copy), never a pe
 |---|---|---|---|---|
 | Template | a page package | `view.ParseTemplate(schema []byte) (Template, error)` | the JSON Schema of one template | `Template{Name, Title, Help string; Fields []Field}`, `Field{Name, Title, Help, Type string; Enum []string; Required bool}`; a Q5 refusal (`*io.Refused`) |
 | Content | the three modes; a page package | `view.Content(t Template, e items.Entry) (frame.Note, error)` | a template and one item | the item's note: `Slug`, `Title`, `Fields` (the item's front matter), `Body` (the content of V4) |
-| Mode 1 | a page package | `view.Page(t Template, e items.Entry) (ItemPage, error)` | a template and one item | `ItemPage{Page frame.Page; Holds Holds; Document bool}`: one view, the snapshot rule, and `Document` true (V17); the caller serves it (PG1.2) and gives `Holds` to the snapshot mechanism |
+| Mode 1 | a page package | `view.Page(t Template, e items.Entry) (ItemPage, error)` | a template and one item | `ItemPage{Page frame.Page; Holds Holds; View View}`: one view, the snapshot rule, and the default view `ViewDocument` (V17; `ViewNormal` is the other); the caller serves it (PG1.2) and gives `Holds` to the snapshot mechanism |
 | Mode 2 | a page package that writes a host note | `view.Embed(t Template, e items.Entry) (Part, error)` | a template and one item | `Part{Markdown string; Notes []frame.Note; Holds Holds}`; the caller adds `Markdown` to the host note's `Body` and `Notes` to the host view's `Unlisted` |
 | Mode 3 | a page package that writes a host note | `view.Table(t Template, es []items.Entry, columns []string) (Part, error)` | the items and up to 3 front-matter field names | `Part` as above; a refusal for an unknown or a fourth column |
 | Snapshot rule | the snapshot mechanism (the package that builds it), through the page package | `view.Holds`: `HoldsAll` (default), `HoldsShown`, `HoldsNone`; a host sets `Part.Holds` or `ItemPage.Holds` to override | the notes the snapshot keeps: `Holds.Keep(p Part) []frame.Note` | the notes to put into the snapshot's vault |
@@ -132,7 +133,7 @@ Normal suite, `se/internal/pages/view/view_test.go`, in memory, schema fixtures 
   only the notes of the parts' links and none of the closed rows; `HoldsNone` keeps no item note; a host's override
   wins over the default.
 - V-14 `TestContentLivesOnlyInTheItemNote` (the seam of V17): no host Markdown of mode 2 or 3 holds a line of an
-  item's content; mode 1's `ItemPage.Document` is true.
+  item's content; mode 1's default view is `ViewDocument`.
 
 In `se/internal/pages/frame/frame_test.go`:
 
@@ -152,6 +153,10 @@ packages run it on pages that use the three modes; its stage 2 then checks that 
 ## Changes at bless
 
 Blessed as is, with no change text.
+
+Later direction (DEC-U56, after the build): the document view is only a view setting that any page can switch to,
+and comments and snapshots work on every page. So `ItemPage.Document` became `ItemPage.View`, a default view
+(`ViewDocument` for an item page) that the reader can switch. The comment seam (V17) holds in every mode.
 
 ## Red
 

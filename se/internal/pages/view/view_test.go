@@ -290,8 +290,8 @@ func TestPageHasOneView(t *testing.T) {
 	if v := ip.Page.Views[0]; v.Slug != "pg1-4" || !strings.HasPrefix(v.Body, "> [!bluf]") {
 		t.Errorf("view %q starts %.40q; want pg1-4 with its content", v.Slug, v.Body)
 	}
-	if ip.Holds != HoldsAll || !ip.Document {
-		t.Errorf("holds %v, document %v; want HoldsAll and a document", ip.Holds, ip.Document)
+	if ip.Holds != HoldsAll || ip.View != ViewDocument {
+		t.Errorf("holds %v, view %v; want HoldsAll and the document view as its default", ip.Holds, ip.View)
 	}
 }
 
@@ -474,7 +474,7 @@ func TestSnapshotHolds(t *testing.T) {
 	}
 }
 
-// V-14 (V17, the seam for the review sidebar): an item's content lives only in its own note.
+// V-14 (V17, the seam for comments on every page): an item's content lives only in its own note.
 func TestContentLivesOnlyInTheItemNote(t *testing.T) {
 	tp := load(t, "work-package.schema.json")
 	e := pkg()
@@ -488,7 +488,7 @@ func TestContentLivesOnlyInTheItemNote(t *testing.T) {
 			}
 		}
 	}
-	if ip, _ := Page(tp, e); !ip.Document {
-		t.Error("mode 1 is not marked as a document")
+	if ip, _ := Page(tp, e); ip.View != ViewDocument {
+		t.Errorf("mode 1 opens in view %v; want the document view as its default", ip.View)
 	}
 }
