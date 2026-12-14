@@ -45,12 +45,12 @@ type Factor struct {
 }
 
 //go:embed factor.json
-var factorJSON []byte
+var factorJSON string
 
 // ReadFactor gives the stored factor.
 func ReadFactor() Factor {
 	var f Factor
-	if err := json.Unmarshal(factorJSON, &f); err != nil || f.InstructionsPerMs <= 0 {
+	if err := json.Unmarshal([]byte(factorJSON), &f); err != nil || f.InstructionsPerMs <= 0 {
 		panic(fmt.Sprintf("cost: factor.json holds no factor: %v", err))
 	}
 	return f
@@ -66,7 +66,7 @@ func Why() string {
 	switch {
 	case runtime.GOOS != "linux" || !requests:
 		return "instructions are counted with Cachegrind on linux/amd64 only, not on " + runtime.GOOS + "/" + runtime.GOARCH
-	case raceOn:
+	case raceOn():
 		return "no count under the race detector: Valgrind cannot run its shadow memory, and it multiplies the count"
 	}
 	if _, err := exec.LookPath("valgrind"); err != nil {

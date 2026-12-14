@@ -395,7 +395,9 @@ func TestBurstAtFiftyThousand(t *testing.T) {
 	edit := item("R4242", "Requirement", "The needle word is quokka.")
 	r.edit("docs/R4242.md", edit)
 	r.waitArmed()
-	cost.AtMost(t, "one burst", budget, func() { r.clock.Advance(Window); r.nextBurst() })
+	// Under Cachegrind the burst runs many times slower than nextBurst's 5 s safety: the count waits for it alone,
+	// and the test binary's own time-out stops a hang.
+	cost.AtMost(t, "one burst", budget, func() { r.clock.Advance(Window); <-r.bursts })
 	r.clock.Advance(Window)
 	b := r.nextBurst()
 	if !slices.Equal(b.Changed, []string{"docs/R4242.md"}) || !slices.Equal(x.Search("quokka"), []string{"docs/R4242.md"}) {

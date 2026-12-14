@@ -63,6 +63,9 @@ type realRig struct {
 
 func newRealRig(t *testing.T) *realRig {
 	t.Helper()
+	if os.Getenv("SE_HUB_OFF") == "1" { // the built se-hook then uses a bus in its own process, never this hub
+		t.Skip("a real hub: not with the hub off (SE_HUB_OFF=1)")
+	}
 	tmp := t.TempDir()
 	bin, run, proj := filepath.Join(tmp, "bin"), filepath.Join(tmp, "run"), filepath.Join(tmp, "proj")
 	for _, d := range []string{bin, run, proj} {
