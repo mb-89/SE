@@ -1,3 +1,6 @@
 __pycache__/
 .build/
 /.se/
+
+# the card writer's run log (tools/cards.py --go)
+tools/made.json
