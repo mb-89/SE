@@ -1,0 +1,152 @@
+<title>Review copy sketch</title>
+<meta name="claude:search" content="A hand-drawn sketch of SE's review mechanism at phone width. Any SE page, here an app page with a queue, has one menu with the view setting, comments and snapshot. It shows the served page whose comments go to SE at once, its snapshot that still looks like the app page with a colleague's comment marker, and the same page switched to the document view with commenting still on. A table lists where a comment goes in each case.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a design sketch for one reviewer, same family as the PG1.2 sketch
+   IDEA a phone in the hand: any SE page, one menu, its comments docked at the bottom
+   PICTURE three phone mock-ups of one app page: served, its snapshot, the document view
+   COLOUR white ground, ink, green for live, amber for snapshot, blue for comments
+   TYPE Figtree 800 titles + Figtree text
+   LAYOUT laptop: three phones in a row; phone: one column, in that order */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1116);--ink:light-dark(#14161a,#e8eaee);--mute:light-dark(#5b6170,#9aa1ae);--rule:light-dark(#dfe2e8,#2a2f39);--panel:light-dark(#f6f7f9,#161a21);--paper:light-dark(#ffffff,#1b2029);--desk:light-dark(#e9ebef,#0a0c10);--live:light-dark(#00804a,#3fcf8e);--snap:light-dark(#9a6200,#ffc14d);--snapbg:light-dark(#fff4dc,#33270c);--note:light-dark(#0a5cff,#7aa7ff);--notebg:light-dark(#e8f0ff,#14213d)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,4vw,48px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-weight:800;font-size:clamp(30px,5vw,44px);line-height:1.08;letter-spacing:-.02em;margin:0 0 12px}
+h2{font-weight:800;font-size:22px;line-height:1.2;margin:0 0 6px}
+p{margin:0 0 10px;max-width:68ch}
+.lead{font-size:18px}
+.cap{font-size:14px;color:var(--mute);margin:8px 2px 0}
+.cap b{color:var(--ink)}
+.trio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;align-items:start}
+.phone{border:1px solid var(--rule);border-radius:18px;background:var(--bg);overflow:hidden;max-width:412px;width:100%;margin-inline:auto;display:flex;flex-direction:column;height:660px}
+.phone.doc{background:var(--desk)}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 12px;background:var(--panel);border-bottom:1px solid var(--rule);font-size:14px}
+.bar .t{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.badge{font-size:13px;font-weight:600;padding:2px 8px;border-radius:99px;white-space:nowrap}
+.live{color:var(--live);border:1px solid var(--live)}
+.static{color:var(--snap);border:1px solid var(--snap)}
+.menu{display:flex;gap:6px;padding:6px 12px;background:var(--panel);border-bottom:1px solid var(--rule);font-size:13px;flex-wrap:wrap}
+.menu span{border:1px solid var(--rule);border-radius:99px;padding:1px 8px;background:var(--bg)}
+.menu .on{border-color:var(--note);color:var(--note);font-weight:600}
+.tabs{display:flex;gap:4px;padding:6px 12px 0;background:var(--panel);border-bottom:1px solid var(--rule);font-size:13px}
+.tabs span{padding:4px 8px;border-radius:6px 6px 0 0}
+.tabs .on{background:var(--bg);font-weight:600}
+.read{flex:1;overflow:hidden;padding:10px 12px;font-size:14px}
+.row{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid var(--rule)}
+.row span:last-child{color:var(--mute);white-space:nowrap}
+.row.hit{background:var(--notebg);box-shadow:inset 3px 0 0 var(--note);padding-left:6px}
+.pin{display:inline-block;width:18px;height:18px;border-radius:50% 50% 50% 0;background:var(--note);color:var(--bg);font-size:11px;font-weight:800;text-align:center;line-height:18px;margin-right:4px}
+.sheet{background:var(--paper);border:1px solid var(--rule);border-radius:3px;padding:12px 14px}
+.sheet h3{font-size:16px;margin:0 0 6px}
+.pno{display:block;text-align:right;font-size:13px;color:var(--mute);margin-top:6px}
+.marker{background:var(--snapbg);border-left:4px solid var(--snap);padding:6px 10px;margin:0 0 8px;border-radius:4px;font-size:13px}
+.side{background:var(--panel);border-top:2px solid var(--rule);padding:10px 12px;font-size:14px;max-height:50%;overflow:hidden}
+.side .h{display:flex;justify-content:space-between;align-items:center;font-weight:600;margin-bottom:6px}
+.side .h span:last-child{color:var(--mute);font-weight:400}
+.c{background:var(--notebg);border-left:4px solid var(--note);padding:6px 10px;margin:6px 0;border-radius:4px}
+.c q{display:block;color:var(--mute);font-size:13px;quotes:"\201C" "\201D"}
+.c b{color:var(--note)}
+.st{display:flex;gap:6px;align-items:center;font-size:13px;margin-top:4px;flex-wrap:wrap}
+.ok{color:var(--live);font-weight:600}
+.wait{color:var(--snap);font-weight:600}
+.btns{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+.btn{border:1px solid var(--rule);background:var(--bg);border-radius:8px;padding:6px 12px;font-size:14px;font-weight:600}
+.btn.p{border-color:var(--snap);color:var(--snap)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font-weight:600}
+@media(max-width:900px){.trio{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:14px}th,td{padding:6px 4px}}
+</style>
+
+<div class="band"><div class="wrap">
+  <h1>Any page can be reviewed. A review copy is its snapshot.</h1>
+  <p class="lead">Every SE page has one menu: view, comments, snapshot. A comment marks a spot. Served, it goes to SE at once. In a snapshot, it is saved into the file, and the file goes back.</p>
+  <p class="cap">Hand-drawn sketch at phone width, of an app page with a queue. obs-html draws the real pages, menu and Comments bar. The Snapshot entry in the menu is a later obs-html change; until then a snapshot is made with se snapshot.</p>
+</div></div>
+
+<div class="band" style="padding-top:0"><div class="wrap trio">
+
+  <div>
+    <div class="phone">
+      <div class="bar"><span class="t">Queue</span><span class="badge live">Live</span></div>
+      <div class="menu"><span>View</span><span class="on">Comments</span><span>Snapshot</span></div>
+      <div class="tabs"><span class="on">Your queue</span><span>Buffer</span><span>In work</span></div>
+      <div class="read">
+        <div class="row"><span>PG1.2 Server first</span><span>bless</span></div>
+        <div class="row hit"><span><span class="pin">1</span>PG3.1 Review copy</span><span>bless</span></div>
+        <div class="row"><span>PG1.4 One style</span><span>accept</span></div>
+        <div class="row"><span>IT1.2 Index</span><span>wait</span></div>
+      </div>
+      <div class="side">
+        <div class="h"><span>Comments</span><span>docked at the bottom</span></div>
+        <div class="c"><q>PG3.1 Review copy</q><b>You:</b> this should be first in the queue.
+          <div class="st"><span class="ok">Sent to SE</span> stored as a note, the agent is told</div></div>
+      </div>
+    </div>
+    <p class="cap"><b>Served app page.</b> A comment marks a row. It reaches SE at once; there is nothing to save.</p>
+  </div>
+
+  <div>
+    <div class="phone">
+      <div class="bar"><span class="t">queue-7f3a.html</span><span class="badge static">Snapshot</span></div>
+      <div class="menu"><span>View</span><span class="on">Comments</span></div>
+      <div class="tabs"><span class="on">Your queue</span><span>Buffer</span><span>In work</span></div>
+      <div class="read">
+        <div class="marker">Static snapshot of queue, made 14:02</div>
+        <div class="row"><span>PG1.2 Server first</span><span>bless</span></div>
+        <div class="row hit"><span><span class="pin">1</span>PG3.1 Review copy</span><span>bless</span></div>
+        <div class="row"><span>PG1.4 One style</span><span>accept</span></div>
+      </div>
+      <div class="side">
+        <div class="h"><span>Comments</span><span>Reviewer: Kim</span></div>
+        <div class="c"><q>PG3.1 Review copy</q><b>Kim:</b> the bless button does nothing here.
+          <div class="st"><span class="wait">Not saved yet</span></div></div>
+        <div class="btns"><span class="btn p">Save</span><span class="btn">Copy comments</span></div>
+      </div>
+    </div>
+    <p class="cap"><b>Its snapshot, from review/.</b> It looks like the app page did. A colleague marks a spot, writes, saves, sends the file back.</p>
+  </div>
+
+  <div>
+    <div class="phone doc">
+      <div class="bar"><span class="t">Queue</span><span class="badge live">Live</span></div>
+      <div class="menu"><span class="on">View: document</span><span class="on">Comments</span><span>Snapshot</span></div>
+      <div class="read"><div class="sheet">
+        <h3>Your queue</h3>
+        <p>PG1.2 Server first: bless.</p>
+        <p><span class="pin">2</span>PG3.1 Review copy: bless.</p>
+        <span class="pno">page 1 of 3</span>
+      </div></div>
+      <div class="side">
+        <div class="h"><span>Comments</span><span>2 on this page</span></div>
+        <div class="c"><q>PG3.1 Review copy: bless.</q><b>You:</b> name the blocker.
+          <div class="st"><span class="ok">Sent to SE</span></div></div>
+      </div>
+    </div>
+    <p class="cap"><b>Document view, a setting.</b> The same content laid out as pages. Commenting works the same. Turning it off returns to the app.</p>
+  </div>
+
+</div></div>
+
+<div class="band" style="padding-top:0"><div class="wrap">
+  <h2>Where a comment goes</h2>
+  <p>The same for every page: app pages, documents, and the cockpit once it is on the page system. What a page does with its comments later is that page's choice.</p>
+  <div class="scroll"><table>
+    <thead><tr><th>Case</th><th>When the reader comments</th><th>Where it ends up</th><th>Who is told</th></tr></thead>
+    <tbody>
+      <tr><td>Served page</td><td>sent to SE at once</td><td>one note per comment, in <code>review/&lt;page&gt;/</code></td><td>the connected agent, through the hub</td></tr>
+      <tr><td>Snapshot, saved</td><td>kept in the page until Save</td><td>inside the snapshot file</td><td>nobody yet: the file goes back by hand</td></tr>
+      <tr><td>Snapshot, returned</td><td>already in the file</td><td>the same notes, merged by id (PG3.3)</td><td>the connected agent, as above</td></tr>
+      <tr><td>Served, SE gone</td><td>"Not sent", kept in the page</td><td>Save keeps them in a file (PG1.3)</td><td>later, when the file comes back</td></tr>
+    </tbody>
+  </table></div>
+</div></div>

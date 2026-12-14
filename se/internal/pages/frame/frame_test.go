@@ -328,3 +328,27 @@ func keys(m map[string]string) []string {
 	slices.Sort(k)
 	return k
 }
+
+// PG3.1: a page may set its layout and add files beside the manifest; a file must not leave the vault or replace a
+// file the frame writes.
+func TestVaultTakesLayoutAndFiles(t *testing.T) {
+	p := page()
+	p.Layout = "paged"
+	p.Files = map[string]string{"manifest.comments.ana.json": "{}"}
+	v, err := Vault(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(v["manifest.md"], "layout: paged") {
+		t.Errorf("the manifest has not the layout of the page:\n%s", v["manifest.md"])
+	}
+	if v["manifest.comments.ana.json"] != "{}" {
+		t.Errorf("the vault lacks the added file: %v", keys(v))
+	}
+	for _, bad := range []string{"manifest.md", "cockpit.md", "../out.json", "/etc/x.json", "a/../../x.json", ""} {
+		p.Files = map[string]string{bad: "{}"}
+		if _, err := Vault(p); err == nil || !strings.Contains(err.Error(), "remedy:") {
+			t.Errorf("the file %q gives %v; want a refusal with a remedy", bad, err)
+		}
+	}
+}
