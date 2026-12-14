@@ -163,6 +163,16 @@ The real tests R-R1 to R-R3 were written after the code and were green at their 
 
 ## Output
 
+### For the person
+
+1. **Outcome reached for SE's side.** A comment in obs's format becomes a note, marked as outside and not checked.
+   Every build and every snapshot of the page carries the stored comments.
+2. **Notes go through `notes/add`.** Pages calls the existing request on the wire `pages.note`, the same wire as
+   PG1.2's. No new contract.
+3. **Risk taken:** the served path waits for O8 in obs-html. The browser tests at 412 px are not built.
+
+### Details
+
 Outcome reached for SE's side: a comment in obs's format becomes a stored overlay file and one note per change, and
 every build and snapshot of the page carries it. The served path waits for O8 in obs-html.
 
@@ -175,7 +185,8 @@ every build and snapshot of the page carries it. The served path waits for O8 in
 - **Dependency:** `golang.org/x/text` became a direct dependency for the author's file-name form. It was already in
   the module graph.
 - **Not built:** the browser tests at 412 px and on the served page. They need O8 and a page test kit (PG1.5).
-- **Wire:** `pages.note: notes/add`, the same line as PG1.2's, so the two merge cleanly. It is a wire to an existing
-  request, not a new contract. R-14 failed first with "no port of pages is bound to it".
+- **Wire:** `pages.note: notes/add`, the same line as PG1.2's. It is a wire to an existing request, not a new
+  contract. `wiring.yaml` merges cleanly with PG1.2. `ports.yaml` conflicts; take PG1.2's file, which holds every
+  line of PG3.1's. R-14 failed first with "no port of pages is bound to it".
 - **Findings:** a reply or state of another author keeps its
   comment from a delete: the intake refuses a set that would break obs's build.
