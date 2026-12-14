@@ -228,7 +228,7 @@ func TestRealGoJSON(t *testing.T) {
 }
 
 // The one check of SE's Go adapter against the real go (CR-13 #836): on a tiny package, `se test --all` reads a
-// pass, a fail and a suite-only test from the real `go list` and `go test -json`. Every other case runs on the go
+// pass, a fail and a suite-only test from the real `go list` and `go test -json`, after a change to the package. Every other case runs on the go
 // fake of the case runner (tests/gofake_test.go).
 func TestRealGoAdapter(t *testing.T) {
 	if os.Getenv("SE_REAL") != "1" {
@@ -253,6 +253,8 @@ func TestRealGoAdapter(t *testing.T) {
 	}
 	x := sio.IO{Files: files.Real{Root: dir, Rules: files.Rules{Owners: files.Default(), Temp: t.TempDir()}, Clock: clock.Real{}},
 		Git: &git.Real{Dir: dir}, Programs: Real{Dir: dir}, Clock: clock.Real{}, Harness: harness.NewFake(nil)}
+	// CK3.1: --all runs the touched tests only; a change to a touches its tests.
+	_ = os.WriteFile(dir+"/a/a.go", []byte("package a\n\nfunc A() int { return 2 }\n"), 0o644)
 	a := testsel.Test(x, []string{"--all"}, nil)
 	for _, want := range []string{"a/a_test.go::TestPass: pass", "a/a_test.go::TestFail: fail", "1 suite-only test left"} {
 		if !strings.Contains(a.Result, want) {

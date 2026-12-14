@@ -42,7 +42,7 @@ The person blessed the design input with these changes:
 | Run tests | person, agent | CLI `se test [--all \| <name>...]`; a name is a test id `<file>::<Test>`, a test file or a folder | the arguments | `cli.Answer`: a head line `<n> selected of <m> (asked: <all or names>; touched by <k> changed files)`, one line `<id>: pass\|fail` per test that ran, one line per reason a test did not run with the count, warnings for failed tests and notes. Results go to `.se/results/<tree>.json` (`Results`), findings `tst-001` through `checks.Apply` |
 | Direct test command | agent | its shell tool, through the PreToolUse hook (`se hook`) and the guard | the shell line, for example `go test ./...` | a refusal with cause "a test run outside SE's test tool" and remedy `se test` (entry `go test`, `pytest` or `npx jest` of the programs list, setting `step.test.manual`) |
 | Run a program | this package (instance `checks`) | hub request `programs/run`, through `ViaHub` | `msg.Request` with `args: {program: "go", args: [...]}` | `msg.Answer` with `text`: the program's output |
-| Select in code | CK5.2 (release suite), the CLI | Go functions `testsel.Select(x, Ask, base, changed, tree)` and `testsel.All(x, files, tree)` | the ask, the change base, the changed files | `Outcome`: the results, and per test not run, its reason |
+| Select in code | CK5.2 (release suite), the CLI | Go functions `testsel.SelectAsk(x, ask, base, changed, tree)`, `testsel.Select(x, base, changed, tree)` (the ask "all") and `testsel.All(x, files, tree)` | the ask, the change base, the changed files | `Outcome`: the results, and per test not run, its reason |
 | Results of a tree | other old elements | call `E7.results_for {tree}` | the tree | `Results` (unchanged) |
 
 ## Decisions
@@ -80,9 +80,91 @@ Element (`se/internal/testsel/affected_test.go`, programs fake with a recorded `
 - S-4 `TestDocChangeRunsNone`.
 - S-5 `TestPassedOnSameInputsReused`.
 - S-6 `TestLanguageWithoutSelectorRunsModule`.
+- S-3b `TestEmbeddedAndTestdataTouch`: a changed embedded file or `testdata` file touches its package's tests.
 - S-7 `TestAskAndTouched`: a named test that is not touched does not run; a touched test that is not named does
   not run; "all" runs only the touched ones.
 - S-8 `TestRippleStopsAtPassingContract`: a change in a module whose contract suite passes runs the suite, not the
   user with a pass; a failing suite runs the user.
-- S-9 `TestFilterReasons`: each test not run carries its reason.
+- S-9 `TestFilterReasons`: each test not run carries its reason. `TestChoose`: the rule alone.
 - The old `testsel` tests pass after the port.
+
+## Red
+
+The tests ran first against stubs: `Wants` and `Choose` gave nothing, `SelectAsk` gave "not implemented",
+`ViaHub` gave the door back, the guard default stayed "allow", and the PS3.1 list did not exist.
+
+- S-1 `TestOneFileChangeRunsSmallSubset`: `{... Selected:0 ...} not implemented []`.
+- S-2 `TestDirectTestCommandRefused`: `go test ./...: {Kind:0 ... Warnings:[{Cause:go test by hand: a hand-started
+  step that se test replaces Remedy:se test}] ...}` (a warning, not a refusal), and `open
+  ../../process/guards/programs.yaml: no such file or directory`.
+- S-3 `TestUnclearReachRunsModule`, S-4 `TestDocChangeRunsNone`, S-3b `TestEmbeddedAndTestdataTouch`, S-7
+  `TestAskAndTouched`, S-8 `TestRippleStopsAtPassingContract`, S-9 `TestFilterReasons`: `not implemented`.
+- S-5 `TestPassedOnSameInputsReused`: `first: {...} not implemented`.
+- `TestChoose`: `{Run:[] Left:map[]}` and `"x" wants "x/x_test.go::TestX": false`.
+- Contract `TestContractProgramsRunSendsWithinAssume` and `TestContractProgramsRunTakesTheAnswer`: `not
+  implemented`.
+
+## Output
+
+Bottom line: built. `se test` now runs the AND of the ask and the touched set, then the tool filter, and names why
+each other test did not run. A direct `go test`, `pytest` or `npx jest` of the agent is refused today, with the
+remedy `se test`. The ripple stops at a passing contract. `gofmt`, `go vet` and `go test ./...` pass in `se/`.
+
+For the person:
+
+- How the three sets combine, in one run of `se test internal/work internal/log` after a change to `items`:
+  touched is `items` and `work`; the ask is `work` and `log`; the AND is `work`. The filter then stops `work`
+  when it passed before and the `items` contract suite still passes. The answer lists each reason with a count,
+  for example `1 not run: not touched by the change` and `1 not run: stopped at a passing contract`.
+- `se test --all` changed meaning: it is the ask "all", so it runs only the touched tests. On a clean tree it runs
+  nothing. Six old acceptance cases ran `se test --all` on a clean tree; each now first changes `go.mod`.
+- A direct test command is now refused by default (setting `step.test.manual`, default `refuse`). Before, it
+  passed with a warning. A person can set it back to `allow`.
+- Risk taken: the contract stop needs the module's contract suite to run in the same call. A user whose contract
+  suite is not asked or not touched runs as before (in doubt, it runs).
+
+### What was built, where
+
+- `se/internal/testsel/select.go`: `Ask` (all, or test ids, files, folders), `Choose` (the rule), `SelectAsk`,
+  the reasons, and `ViaHub` (the programs door over `programs/run`).
+- `se/internal/testsel/golang.go`: the Go adapter applies `Choose` per package; touched now also covers embedded
+  files and `testdata` files; the inputs hash includes them; the contract reason comes from the hash.
+- `se/internal/testsel/tools.go`: the ask's names narrow pytest and Jest.
+- `se/internal/testsel/testsel.go`: `se test [--all | <name>...]`; work runs skip a pass on the same inputs
+  (`fresh`); `Outcome.Left` holds each reason; the answer lists the counts.
+- `se/internal/checks/guard.go`: default `step.test.manual: refuse`. `install/release/checks/programs.toml`: the
+  cause names "a test run outside SE's test tool".
+- `se/process/guards/programs.yaml`: the three entries in PS3.1's form (guard `tests.direct`), for PS3.1 to read.
+- Tests: `affected_test.go` (S-1 to S-9, `TestAskNarrowsOtherRunners`, `TestChoose`), `contract_test.go` (`programs/run` 2, as `checks`).
+
+### How it differs from the design input
+
+- S5 (a language with no selector runs all tests of its module) is not built. Every language with a runner has a
+  selector today (Go, pytest-testmon, Jest). A language with no runner cannot run its tests at all; it keeps the
+  old note "no selector for <language>: its tests run in the release suite". S-6 is not written.
+- S2: `se test` still runs programs through the `sio.Programs` door. No process serves `programs/run` yet (PR1's
+  `Runner.Serve` is not started in `main`), so a call through the hub would find no responder. `ViaHub` is built
+  and tested on the fake hub; the switch is one line where the hub serves `programs/run`.
+- S6: the guard is not registered in a Checks manifest (none exists for guards yet). Today's guard applies the
+  same three entries from `programs.toml`, so the refusal works now.
+- S7: the old `Select(x, base, changed, tree)` stays (CK5's dev push uses it) as `SelectAsk` with the ask "all".
+- pytest and Jest: their own selection (testmon, `--changedSince`) is the touched set. The ask's names go to them
+  as arguments (a folder to both; a file or test id to its language's runner). An ask that names nothing of a
+  language does not start its runner. The reasons per test exist only for Go.
+- Old tests changed by the bless changes: `TestGoAll`, `TestProgress`, `TestGoSelect` (one more answer line),
+  `TestRealGoAdapter` (a change first), `TestDoorLogsModuleAndEntry` (refused, not warned), and the cases C6.v,
+  C9.v, F27.vc, F29.vb, F29.vd, Q15.v.
+
+### Findings for later packages
+
+- PR1 / contracts: the answer of `programs/run` has no exit code and mixes stderr into `text`, and the ask has no
+  sealed mode (C9). `ViaHub` runs a sealed test unsealed. Before `se test` moves onto the hub, `programs/run` needs
+  `exit` in its answer and a `sealed` flag in its ask.
+- PR1 / integration: nobody serves `programs/run` in the running `se`. The integrator or HUB1 wires
+  `programs.NewRunner(...).Serve` before any caller switches.
+- `ViaHub` sends `actor: agent` for every run. The caller's actor does not reach it.
+- CK3.2: the contract stop is built here (S8). CK3.2's card ("a helper change with unchanged contract results
+  leaves its users closed") is met by S-8; CK3.2 can be closed or re-scoped.
+- CK5.2: the release suite (`All`) is the AND with "everything touched" (no change base), so it still runs every
+  test without a pass on its inputs (F29.b).
+- PS3.1: read `se/process/guards/programs.yaml` (blocklist/2) and drop the `programs.toml` entries.

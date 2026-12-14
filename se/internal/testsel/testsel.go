@@ -47,6 +47,7 @@ func language(p string) string {
 // out the suite-only tests. dry runs nothing: the tests are pending.
 type selection struct {
 	all, fresh, reuse, work, dry bool
+	ask                          Ask // the caller's ask (CK3.1 S9); the zero ask is all
 	base                         string
 	changed                      []string
 	passed                       map[Result]bool
@@ -54,11 +55,12 @@ type selection struct {
 }
 
 // ran is what one language's adapter gives: the number of tests it knows, the result of each it ran or reused, the
-// number reused, and the suite-only tests it found.
+// number reused, the suite-only tests it found, and each known test that did not run with its reason.
 type ran struct {
 	total, reused int
 	tests         []Result
 	suiteOnly     []string
+	left          map[string]string
 }
 
 // adapter runs the tests of one language (C19 standard). An error is a tool that did not run; an error that wraps
@@ -84,23 +86,29 @@ type Outcome struct {
 	Reused int
 	// SuiteOnly names the tests that run only in the release suite (C6, Q2).
 	SuiteOnly []string
-	failed    []skip // the languages whose tool did not run
+	// Left gives each known test that did not run, with its reason (CK3.1 S10).
+	Left   map[string]string
+	failed []skip // the languages whose tool did not run
 }
 
 // skip is a language whose tests did not run, and why.
 type skip struct{ lang, cause, remedy string }
 
 // Select runs the tests that the changed files affect (C19 tests_for, F29), the changes being against the commit
-// base, and keeps the results for the tree (C10). A language with no selector affects none of its tests: a note
-// says its tests run in the release suite (R4).
+// base, and keeps the results for the tree (C10): SelectAsk with the ask "all". A language with no selector
+// affects none of its tests: a note says its tests run in the release suite (R4).
 func Select(x sio.IO, base string, changed []string, tree string) (Outcome, error) {
-	return selectTests(x, base, changed, tree, nil)
+	return selectTests(x, AskAll(), base, changed, tree, nil)
 }
 
-// selectTests is Select with the progress lines on progress.
-func selectTests(x sio.IO, base string, changed []string, tree string, progress io.Writer) (Outcome, error) {
+// selectTests is SelectAsk with the progress lines on progress.
+func selectTests(x sio.IO, ask Ask, base string, changed []string, tree string, progress io.Writer) (Outcome, error) {
 	langs, none := split(changed)
-	o, err := run(x, langs, selection{base: base, changed: changed, work: true, progress: progress}, tree)
+	if !slices.Contains(langs, "go") && goReach(x, changed) {
+		langs = append(langs, "go")
+	}
+	o, err := run(x, langs, selection{ask: ask, base: base, changed: changed, work: true, fresh: true,
+		progress: progress}, tree)
 	o.Notes = append(o.Notes, noSelector(none)...)
 	return o, err
 }
@@ -109,7 +117,7 @@ func selectTests(x sio.IO, base string, changed []string, tree string, progress 
 func noSelector(langs []string) []cli.Note {
 	var out []cli.Note
 	for _, l := range langs {
-		out = append(out, cli.Note{Cause: "no selector for " + l + ": its tests run in the release suite", Remedy: "se test --all"})
+		out = append(out, cli.Note{Cause: "no selector for " + l + ": its tests run in the release suite", Remedy: "run them by hand"})
 	}
 	return out
 }
@@ -180,6 +188,12 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 		o.Total += r.total
 		o.Reused += r.reused
 		o.SuiteOnly = append(o.SuiteOnly, r.suiteOnly...)
+		for id, why := range r.left {
+			if o.Left == nil {
+				o.Left = map[string]string{}
+			}
+			o.Left[id] = why
+		}
 		o.Selected += len(r.tests)
 		for _, t := range r.tests {
 			switch t.Result {
@@ -196,14 +210,23 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 	return o, keepResults(x, o.Results)
 }
 
-// Test is `se test` (C19): the tests the files changed since HEAD affect, or with --all every test of every
-// language that has no pass kept for its inputs. Suite-only tests do not run (C6). The results are kept for the tree
-// they ran on (C10): HEAD's commit, with the hash of the changes when there are any. Each test that ran reports
-// to E6 (C05, F27): a failed test is the error finding tst-001; a pass closes it. A long run prints a
-// progress line on progress at least once a minute (C43 use 8, Q15).
+// Test is `se test` (C19, CK3.1): the tests the caller asks for AND the files changed since HEAD touch, then the
+// tool's filter: a suite-only test does not run (C6), nor a test with a pass kept for its inputs, nor a user of a
+// module whose contract suite passes (DEC-8g). No argument and --all ask for all; a name asks for a test id
+// ("<file>::<Test>"), a test file or a folder. The results are kept for the tree they ran on (C10): HEAD's commit,
+// with the hash of the changes when there are any. Each test that ran reports to E6 (C05, F27): a failed test is
+// the error finding tst-001; a pass closes it. A long run prints a progress line on progress at least once a
+// minute (C43 use 8, Q15).
 func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
-	if len(args) > 1 || len(args) == 1 && args[0] != "--all" {
-		return cli.Refuse("unknown arguments "+strings.Join(args, " "), "se test, or se test --all")
+	ask := AskAll()
+	for _, a := range args {
+		switch {
+		case a == "--all":
+		case strings.HasPrefix(a, "-"):
+			return cli.Refuse("unknown option "+a, "se test, se test --all, or se test <test, file or folder>...")
+		default:
+			ask = Ask{Names: append(ask.Names, a)}
+		}
 	}
 	changed, err := x.Git.Changed("HEAD")
 	if err != nil {
@@ -213,20 +236,7 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 	if err != nil {
 		return cli.Fail("cannot read the changed files ("+err.Error()+")", "se test")
 	}
-	var o Outcome
-	scope := fmt.Sprintf("changed: %d %s", len(changed), plural(len(changed), "file"))
-	if len(args) == 0 {
-		o, err = selectTests(x, "HEAD", changed, tree, progress)
-	} else {
-		files, ferr := x.Git.Files("HEAD")
-		if ferr != nil {
-			return cli.Fail("cannot list the files of HEAD ("+ferr.Error()+")", "se test --all")
-		}
-		langs, none := split(slices.Concat(files, changed))
-		o, err = run(x, langs, selection{all: true, fresh: true, work: true, progress: progress}, tree)
-		o.Notes = append(o.Notes, noSelector(none)...)
-		scope = "all"
-	}
+	o, err := selectTests(x, ask, "HEAD", changed, tree, progress)
 	if err == nil {
 		err = checks.Apply(x, findings(o.Tests))
 	}
@@ -236,6 +246,10 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 	case err != nil:
 		return cli.Fail("cannot keep the test results ("+err.Error()+")", "se test")
 	}
+	scope := fmt.Sprintf("changed: %d %s", len(changed), plural(len(changed), "file"))
+	if !ask.All {
+		scope = "asked: " + ask.String() + "; " + scope
+	}
 	head := fmt.Sprintf("%d selected", o.Selected)
 	if o.Total > 0 {
 		head += fmt.Sprintf(" of %d", o.Total)
@@ -244,6 +258,7 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 	for _, t := range o.Tests {
 		lines = append(lines, t.ID+": "+t.Result)
 	}
+	lines = append(lines, leftLines(o.Left)...)
 	if n := len(o.SuiteOnly); n > 0 {
 		lines = append(lines, fmt.Sprintf("%d suite-only %s left for the release suite", n, plural(n, "test")))
 	}
