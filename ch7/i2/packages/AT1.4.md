@@ -54,3 +54,71 @@ None of the hub. Reads `contracts.json`, `ports.yaml`, `wiring.yaml` and Go sour
 - A-4 `TestUnclaimedIsPending`.
 - A-5 `TestTableIsCurrent`.
 - A-6 `TestElementTestsImportNoOtherElement`.
+
+## Red
+
+The tests were written first, against stubs with the final signatures (before the stubs: `undefined: Source`).
+Each test failed for its own reason:
+
+- A-1 `TestListEqualsContracts63`: `line 1: got "" want "## Contract tests per instance"`.
+- A-2 `TestUnmetRelianceFailsOneCase`: `0 cases for one unmet field; want 1: []`.
+- A-3 `TestClaimedOncePassesTwiceIsError`: `first reader case ""`.
+- A-4 `TestUnclaimedIsPending`: the first version passed on no cases (an early pass). It now asks for the seven
+  cases of the seed first: `0 results; want 7 (writer: 2 examples and the default; reader: the default, 2
+  examples, a newer version)`.
+- A-5 `TestTableIsCurrent`: `se/tests/contracts/cases.json: missing; run go run ./tests/contracts/write in se/`.
+- A-6 `TestElementTestsImportNoOtherElement`: `element packages: map[]`.
+
+## Output
+
+For the person:
+
+- SE now generates the 558 contract tests that the elements owe each other, in Go, from the contracts. The list
+  equals the list in `ch6/i2/contracts.md` line for line, so `contracts63.py` is no longer needed for it.
+- `go test ./tests/contracts/` shows each contract test as a case: claimed by one Go test it passes; not claimed it
+  is skipped as "not built yet" (all 558 today); claimed twice it fails.
+- A reader that relies on a field no example carries fails one named case. Today no reliance is unmet.
+- Choice: the table is in `se/tests/contracts/cases.json`, not in `se/tests/cases/i2/`. AT1.2's writer deletes
+  every table there that it does not make itself.
+- Risk: the main runner (`go test ./tests/`) does not read this table. So the runner's progress count does not
+  show the contract cases yet; the count of `go test ./tests/contracts/` does.
+
+What was built, in `se/tests/contracts/`:
+
+- `gen.go`: `Load` and `Parse` read `contracts.json`, `ports.yaml` and `wiring.yaml` with MSG1's `ParseNames` and
+  `LoadWiring`; examples and error cases keep the order of the contracts. `Generate` ports the rules of
+  `contracts63.py` per direction. `Relies` gives the unmet cases. `Markdown` writes the section as the script does.
+  `Table` writes the cases with AT1.2's `casegen.Merge`, so a written case is kept while its text is the same.
+- `claim.go`: `ScanClaims` parses the Go test files under `se/internal` (comments and imports, no build).
+  `Status` gives pass, pending or error. `Unknown` reports a claim whose id names no case. `ImportFaults` checks
+  Q11.b.
+- `write/main.go`: `go run ./tests/contracts/write` in `se/` writes the table.
+- `gen_test.go`: A-1 to A-6, and `TestContractCases`, one subtest per case.
+
+How it differs from the design input:
+
+- C3: the table path (see above). The ids and the writer are as designed.
+- C1: the "always on" lines are generated too, with no id, so that A-1 compares every line of the section. They
+  are no cases.
+- C6: the import rule applies only to test files that claim a case. Applied to every test file, it fails today on
+  the tests of `checks`, `items` and `learn`, and C7 keeps those files unchanged. An element's package is
+  `se/internal/<instance>`; the real hub `se/internal/hub` is refused, `fakehub` is allowed.
+- Added `TestContractCases` and `Unknown`; the design listed neither.
+
+Findings for later packages:
+
+- When `items` claims its cases, its claiming tests must drop `se/internal/hub` and `se/internal/vc`. The same
+  holds for `checks` (`install`, `cli`, `state`) and `learn` (`api`, `cli`).
+- The instances `shell`, `agent`, `work`, `benchmark`, `clock` and `programs` have no `se/internal/<instance>`
+  folder. `shell` lives in `se/internal/cli`, so the import rule does not see it yet.
+- `Generate` lists the writer or responder of a name before its readers or callers. The script uses the order of
+  `wiring.yaml`. The two differ only if one instance both writes and reads one name; none does today.
+- A-1 reads `ch6/i2/contracts.md`, which the script writes. When the script goes, A-1 must compare with a kept
+  copy of the list, or with the table. `contracts.json` still needs `cue export`.
+- AT1.3 (the red run) should read `se/tests/contracts/cases.json` beside the tables of the runner.
+- To show the contract cases in the runner's count, a later package needs a run kind for "a Go test claims this
+  case", like the `suite` run for the I/O modules.
+
+## Open
+
+None for the person.
