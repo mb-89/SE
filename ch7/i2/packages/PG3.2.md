@@ -17,6 +17,7 @@ saved file holds every comment, theirs and the earlier ones, so that SE can read
 | v | What changed |
 |---|---|
 | v1 | First design input. |
+| v2 | Blessed without changes; built. Design output added. |
 
 ## For the person
 
@@ -133,3 +134,82 @@ branches, Node with the pre-installed Playwright and Chromium):
   "Reviewer", and PG3.1's intake takes their sets as one person's.
 - **For PG3.3:** `comments.Read` gives the whole island, every author's entries. Split it by author before the
   intake; take only the returning reader's set or merge (PG3.1's note).
+
+## Red
+
+With a stub that compiled (every function gave zero values), each new test failed for its own reason:
+
+- C-1: `CUE did not give #comment from obs's schema`, and the same for `#decision`, `#state`, `#target`, `#resolved`.
+- C-2 was green on the stub: it guards that obs's fixtures pass.
+- C-3: `no JSON: <nil>; want a refusal`, and the same for each of the 13 bad sets.
+- C-4: `a loop: <nil>; want a refusal`.
+- `TestCheckSetsAcrossAuthors`: `an id in two sets: <nil>; want a refusal`.
+- C-5: `read 0 comments, 0 decisions, 0 states, names []; want 6, 1, 1, Ben Okafor`.
+- C-6: `no island: <nil>; want a refusal`; the same for two islands and a bad island.
+- C-7: `index out of range [0] with length 0` (no comment read).
+- PG1.2's S-10, after the port: `comments[0].target.note: field not allowed` (its fixture was not obs's format).
+
+The real tests B-1 to B-5 first failed in the driver: `page.click: Timeout 30000ms exceeded` (the Comments bar is
+opened from the bars menu), then on Reply (see the obs-html findings). SE's side was green once the driver was right.
+B-6 was green at its first run.
+
+## Design output
+
+### For the person
+
+1. **Outcome reached.** A colleague opens an SE snapshot from the disk, offline, comments and saves. The saved copy
+   holds the comment, the stored ones and a second colleague's reply. SE reads all of them back. This was shown in
+   Chromium on both save paths and at 412 px.
+2. **CUE now checks the comment format**, on obs's own schema, with SE's rules in `comments.cue`. PG3.1's Go check
+   and PG1.2's second island reader are gone: about 230 lines of Go fewer in those two packages. Only the reply-loop check is Go.
+3. **Found in obs-html:** a click on Reply straight after typing a name is lost; the second click works. Without a
+   name, a colleague comments as "Reviewer". Both are obs-html findings, not built here.
+
+### What I built, where
+
+| File | What |
+|---|---|
+| `se/internal/pages/review/comments/obs.schema.json` | A byte copy of obs's `comments.schema.json` (commit `95cb7c9` of `claude/se-ui-provisional`). |
+| `.../comments/comments.cue` | `#Island` (obs's `#resolved`), `#Returned`, `#Authored`, `#Set`: author in names, unique ids, replies and states name a comment, one decision per reviewer and target. |
+| `.../comments/comments.go` | `New() (*Checker, error)`; `Checker.Check(Form, []byte)`, `CheckSets([][]byte)`, `Read(page) (Island, error)`; the CUE error to a refusal; the reply-loop check. |
+| `.../comments/comments_test.go` | C-1 to C-7 and `TestCheckSetsAcrossAuthors`. |
+| `.../comments/real_test.go`, `browser.cjs` | B-1 to B-6: Go makes the snapshot through `data.Snapshot`, Node with Playwright drives Chromium, Go reads the saved file. |
+| `se/internal/pages/review/model.go`, `review.go` | The intake checks through the `Checker` (field `Intake.Check`, built at first use). Only decoding is left. |
+| `se/internal/pages/data/readback.go` | `ReadBack` reads the island with `Checker.Read`; the SP5 reader port is gone. |
+
+### How it differs from the design input
+
+- **A `Checker` value, not package functions.** SE's standing check (`TestNoGlobalState`) forbids package-level state.
+  `comments.New()` compiles the CUE once (about 7 ms); the intake keeps one in `Intake.Check`. `ReadBack` builds one
+  per read-back.
+- **The forms are `FormIsland`, `FormReturned`, `FormOverlay`**: the name `Island` is the reader's result type.
+- **obs's schema has the island form already** (`#resolved`), so `#Island` is obs's definition with SE's rules.
+- **PG1.2's read-back fixture changed**: its island was not obs's format (a target `note`, no times, no media types).
+  It is now a valid island with the same three comments; the test asks the same.
+- **The overlay check takes obs's root schema** and adds `#Authored` and `#Set` in Go, by unifying the CUE values.
+
+### Findings for later packages
+
+- **obs-html:** the name field's `change` re-renders the comment list on blur. A click on Reply right after typing the
+  name lands on a removed button and is lost. Fix: keep the cards when only the name changed, or render on `input`.
+- **obs-html:** in a snapshot, ask for the name before the first comment; else every colleague is "Reviewer".
+- **obs-html:** the built page's island says `names: ["Reviewer"]` before anyone typed a name. Harmless for SE: the
+  island form does not tie authors to names.
+- **PG3.3:** `Checker.Read` gives the whole island; split it by author before `Intake.Take`. A saved copy's island
+  holds the stored comments too, so the intake sees them as the same (R7).
+- **PG1.5 (page test kit):** `browser.cjs` shows the steps a kit needs: open the bars menu, dock a bar, close the menu,
+  pick a save path. The kit may take it over.
+
+### Checks
+
+`gofmt -l` empty, `go vet ./...` and `go test ./...` pass in `se/`. With `SE_REAL=1` (obs and obs-html of
+`claude/se-ui-provisional`, the style, Node with Playwright and Chromium) `go test ./internal/pages/...` passes:
+B-1 to B-6, and PG1.1's, PG1.2's and PG3.1's real suites on the CUE check.
+
+### Time
+
+- **Work:** 50 min (design input with the CUE probe and the mockup, the comments package, the port, the browser
+  driver).
+- **Overhead:** 20 min (reading obs-html and PG1.2 and PG3.1, two base merges, installing obs and obs-html, reports).
+- **Lost:** 10 min (the global-state check forced the `Checker` rework; the driver missed the bars menu; the lost
+  Reply click took a probe to explain).
