@@ -1375,3 +1375,15 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
 - **Next:** `/se:status` with a filter (`/se:status S` lists only the specification issues). A modular band, where
   each module attaches its own part, comes later.
 - **Applies to:** DEC-U4, AB5, IF4.a, the try kit in `ch5/i2/spikes/status-bar`.
+
+### DEC-U62 Everything shown must earn its place
+
+- **Change:** Every piece of text in every SE surface (cockpit, pages, status bar, reports) must be actionable or
+  needed to act. If it is not, it is not shown.
+  - No text that repeats a heading or a count ("Nothing here.", "Packages an agent holds now.").
+  - No internal detail, such as an estimate's calibration state.
+  - No value that is 0 or empty where a count already says so, and never an estimate for an empty set.
+  - The person asks an agent for details when they want them.
+- **Why:** The person, on the cockpit: "Everything in a UI needs to earn its place. If it's not actionable, don't
+  show it. I can always ask the agent for details."
+- **Applies to:** CP1, AB5, DEC-U61, every page (DEC-U54), the worker brief.
