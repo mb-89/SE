@@ -26,8 +26,9 @@ var errClosed = errors.New("the connection to the static router is closed")
 // Static is a router inside one process: it gives each message to the subscribers of its subject. Delivery is
 // synchronous; a request runs its responder in a goroutine and gives up after the timeout (S4).
 type Static struct {
-	mu   sync.Mutex
-	subs map[string][]*staticSub // subject -> subscriptions, in the order they came
+	mu      sync.Mutex
+	subs    map[string][]*staticSub // subject -> subscriptions, in the order they came
+	buckets memBuckets              // the value buckets of the process (HUB1.5)
 }
 
 type staticSub struct {
@@ -153,4 +154,13 @@ func (c *staticConn) Close() {
 	for _, s := range subjects {
 		c.r.drop(s, func(x *staticSub) bool { return x.conn == c })
 	}
+}
+
+// Bucket gives the bucket name in the router's memory. It lives as long as the router: the values of a process with
+// the hub off outlive a closed bus of that process (HUB1.5 V12).
+func (c *staticConn) Bucket(name string) (Bucket, error) {
+	if _, err := c.to(""); err != nil {
+		return nil, err
+	}
+	return memView{b: c.r.buckets.get(name), open: func() error { _, err := c.to(""); return err }}, nil
 }

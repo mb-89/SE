@@ -144,3 +144,89 @@ through the bus suite of HUB1.2 (`busSuite`). No wall clock: the fake clock driv
 2. **Two versions on one hub (V6).** During a hot swap, two SE versions could reset each other's bucket at each
    open. Smallest decision for now: the bucket name stays `values_<workspace>`. A later package (the hot swap) can
    add the contract hash to the bucket name if it needs both at once.
+
+## Red
+
+Each new test failed first for the right reason (API stubs in place, no bucket yet):
+
+- K1 fake and static: `values_test.go:76: after the writer closed: {Name:work/state … Provided:false …} <nil>; want
+  the written value, provided`. On the fake it first passed for a wrong reason: the fake kept a closed connection's
+  subscriptions. I fixed the fake (see Output), then it failed as above.
+- K2: `values_test.go:85: the bucket of ws-one: no bucket yet`.
+- K5: `values_test.go:135: the bucket of ws-one: no bucket yet`.
+- K6: `values_test.go:167: the bucket of ws-one: no bucket yet`.
+- K4: `kv_test.go:42: clock/minute after its writer closed: {Name:clock/minute Messages:[] Provided:false …} <nil>;
+  want the last minute, provided`.
+- Bucket name: `values_test.go:260: BucketName: ""`.
+- K3, K7 and K8 passed before the build. They guard what must not change: K3 the watch semantics of HUB1.2, K7
+  the workspaces, K8 the reset at a hub stop (values died with the hub already).
+
+## Output
+
+### For the person
+
+Outcome: while the hub runs, a module or an agent reads the last value that any part of SE wrote, also after its
+writer has stopped, and sees each new write once, from one store per workspace in the hub. **Reached**, on the real
+hub as well as in memory.
+
+1. Values now live in one in-memory bucket per workspace in the hub. A value stays after its writer exits; a hub
+   stop, crash or reboot gives the defaults again (DEC-U73). Checked on the real hub: no value reaches the disk.
+2. `clock/minute` is one key in that bucket like any other value; a reader gets the last minute after the clock
+   writer has gone.
+3. One difference from the blessed input: the NATS server needs a store folder even with memory only. It is
+   `<runtime folder>/jetstream`, emptied at each hub start and never written to. A temporary folder per hub was
+   tried first, but each killed hub left an empty folder behind.
+4. The old ways are deleted: the held map, the `.read` responders, the publish of each write, and the "no
+   responder" path to the default.
+
+What changed: the build; values are in an in-memory JetStream bucket per workspace, and the old value code is gone.
+
+### What was built
+
+- `se/internal/hub/values.go` (new): `Bucket`, `ErrNoKey`, `BucketName`, the seed (`_seed` hash, V5 and V6), and
+  the in-memory bucket that the fake machine and the static router share.
+- `se/internal/hub/real.go`: `natsConn.Bucket` on `nats.go/jetstream` (memory storage, history 1); `Watch` with
+  updates only; the store folder name.
+- `se/internal/hub/daemon.go`: JetStream on; each workspace account gets JetStream with no file store, at the hub
+  start for every workspace in the book and in `hub.register` for a new one (V2), outside the auth callback.
+- `se/internal/hub/route.go`: `Write` puts, `Read` gets, `Watch` watches; `newBus` opens and seeds the bucket and
+  returns an error; `fallback` is ported as `defaultValue` over the seed entry. Deleted: `held`, `readSuffix`, the
+  `.read` responder, the publish and flush of a write, the subscribe of `Watch`.
+- `se/internal/hub/start.go`: `Conn.Bucket`. `book.go`: `accountOf`, `workspaceOf`.
+- `se/internal/hub/fake.go`: the fake hub keeps buckets per account in memory (lost at `Kill`); `Close` now removes
+  the connection's subscriptions, as real NATS does.
+- `se/internal/hub/static.go`: the router keeps buckets per process.
+- Tests: `se/internal/hub/values_test.go` (K1 to K3, K5 to K8 on fake, static and real; `TestBucketName`),
+  `se/internal/io/clock/kv_test.go` (K4). `TestStaticCloseDropsValues` is deleted (V12): K1 on the static router
+  states the new rule.
+
+Checks: `gofmt -l .` is empty; `go vet ./...` and `GOOS=windows go vet ./...` pass; `go test ./...` in `se/`
+passes. With `SE_REAL=1`, `internal/hub`, `internal/io/clock` and `cmd/se-hook` pass. Under `SE_REAL=1`, the hub-off
+run of `fakehub` fails only in `internal/pages/review`'s real suite, because the tool `obs-document` is not installed
+in this container; that suite does not touch the hub.
+
+### Differences from the design input
+
+- Store folder (For the person 3): `<runtime folder>/jetstream`, emptied at start, instead of the server's default
+  in the system's temporary folder.
+- The fake machine's `Close` now drops the connection's subscriptions. Without it, K1 passed on the fake for a
+  wrong reason. No other test depended on the old behaviour.
+- The JetStream account limits are written inline in `daemon.go`: `TestNoGlobalState` refuses a package variable.
+- `Bucket.Delete` purges the key on the real hub, so no delete marker stays.
+
+### Findings for later packages
+
+- HUB1.4: "nothing to save or load on idle exit" holds now; an idle exit resets every value (K8 on the real hub).
+- HUB1.6, HUB1.7: `Conn.Bucket` is there for the claims and locks as KV keys (`Create` is not in `Bucket` yet;
+  add it with HUB1.7).
+- HUB1.8: the fake machine and the static router share `memBucket`; an in-process server would replace both.
+- `MaxStore: 0` should refuse a file-storage stream in a workspace account. No test proves it; add one if a later
+  package makes buckets of its own.
+- The card's reference `ch5/i2/dependency-use.md` is still not in the repository (Open 1).
+
+### Time
+
+- Work: 25 min (red tests, bucket, daemon, bus, Output).
+- Overhead: 20 min (reading in, two design input rounds, merging the base twice, waiting for `go test ./...`).
+- Lost: 10 min (a scripted edit that cut the design input in round 2, rewritten; a temporary store folder per hub
+  that left empty folders, replaced; a package variable that `TestNoGlobalState` refused).

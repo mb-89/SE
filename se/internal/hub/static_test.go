@@ -52,23 +52,6 @@ func TestStaticOneProcess(t *testing.T) {
 	}
 }
 
-// S13: a value lives in its writer; a closed writer leaves the default.
-func TestStaticCloseDropsValues(t *testing.T) {
-	r := NewStatic()
-	writer, reader := staticBus(t, r, Options{}), staticBus(t, r, Options{})
-	if err := portOf(t, writer, "work").Write("work/state", one(t, "state/se-status.yaml")); err != nil {
-		t.Fatal(err)
-	}
-	writer.Close()
-	if v, err := portOf(t, reader, "agent").Read("work/state"); err != nil || v.Provided {
-		t.Errorf("after the writer closed: %+v %v; want the default, not provided", v, err)
-	}
-	if err := portOf(t, writer, "work").Write("work/state", one(t, "state/se-status.yaml")); err == nil {
-		t.Error("a closed bus writes")
-	}
-}
-
-// S14: a responder that hangs does not hang the caller.
 func TestStaticRequestTimeout(t *testing.T) {
 	b := staticBus(t, NewStatic(), Options{Wait: 20 * time.Millisecond})
 	release := make(chan struct{})

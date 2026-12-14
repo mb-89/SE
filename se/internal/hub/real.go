@@ -1,6 +1,7 @@
 package hub
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -12,6 +13,7 @@ import (
 	"time"
 
 	"github.com/nats-io/nats.go"
+	"github.com/nats-io/nats.go/jetstream"
 )
 
 // Real is the real machine: the runtime folder Dir, and the daemon's command (Exe with Args and Env). The
@@ -44,6 +46,8 @@ const (
 	standingFile = "hub.json"
 	claimFile    = "hub.starting"
 	bookFile     = "workspaces.json"
+	// jsFolder is the JetStream store folder. It stays empty: every bucket is in memory (HUB1.5, DEC-U73).
+	jsFolder = "jetstream"
 )
 
 func (r Real) path(name string) string { return filepath.Join(r.Dir, name) }
@@ -145,3 +149,85 @@ func (c natsConn) Request(subject string, data []byte, timeout time.Duration) ([
 func (c natsConn) Flush() error { return c.nc.Flush() }
 
 func (c natsConn) Close() { c.nc.Close() }
+
+// Bucket opens the key-value bucket name in the connection's account, or makes it: memory storage, one entry per
+// key (HUB1.5 V1, V3). Two callers that make it at once make the same bucket.
+func (c natsConn) Bucket(name string) (Bucket, error) {
+	js, err := jetstream.New(c.nc)
+	if err != nil {
+		return nil, err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), wait)
+	defer cancel()
+	kv, err := js.KeyValue(ctx, name)
+	if errors.Is(err, jetstream.ErrBucketNotFound) {
+		kv, err = js.CreateKeyValue(ctx, jetstream.KeyValueConfig{Bucket: name, History: 1,
+			Storage: jetstream.MemoryStorage})
+	}
+	if err != nil {
+		return nil, fmt.Errorf("the value bucket %s: %w", name, err)
+	}
+	return jsBucket{kv}, nil
+}
+
+// jsBucket is a Bucket in JetStream.
+type jsBucket struct{ kv jetstream.KeyValue }
+
+// ctx gives the context of one bucket call: it waits as long as a read (wait).
+func ctx() (context.Context, context.CancelFunc) {
+	return context.WithTimeout(context.Background(), wait)
+}
+
+func (b jsBucket) Get(key string) ([]byte, uint64, error) {
+	c, cancel := ctx()
+	defer cancel()
+	e, err := b.kv.Get(c, key)
+	if errors.Is(err, jetstream.ErrKeyNotFound) {
+		return nil, 0, ErrNoKey
+	}
+	if err != nil {
+		return nil, 0, err
+	}
+	return e.Value(), e.Revision(), nil
+}
+
+func (b jsBucket) Put(key string, data []byte) (uint64, error) {
+	c, cancel := ctx()
+	defer cancel()
+	return b.kv.Put(c, key, data)
+}
+
+func (b jsBucket) Delete(key string) error {
+	c, cancel := ctx()
+	defer cancel()
+	return b.kv.Purge(c, key)
+}
+
+func (b jsBucket) Keys() ([]string, error) {
+	c, cancel := ctx()
+	defer cancel()
+	keys, err := b.kv.Keys(c)
+	if errors.Is(err, jetstream.ErrNoKeysFound) {
+		return nil, nil
+	}
+	return keys, err
+}
+
+// Watch watches key with updates only (V7). Puts reach fn in order, from one goroutine; a delete or a purge does not.
+// Its context lives until stop: the ordered consumer uses it again when it resets.
+func (b jsBucket) Watch(key string, fn func([]byte)) (func(), error) {
+	c, cancel := context.WithCancel(context.Background())
+	w, err := b.kv.Watch(c, key, jetstream.UpdatesOnly())
+	if err != nil {
+		cancel()
+		return nil, err
+	}
+	go func() {
+		for e := range w.Updates() {
+			if e != nil && e.Operation() == jetstream.KeyValuePut {
+				fn(e.Value())
+			}
+		}
+	}()
+	return func() { _ = w.Stop(); cancel() }, nil
+}

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"path/filepath"
 	"sync"
 	"time"
 
@@ -20,9 +21,19 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}) error {
 	}
 	b, _ := os.ReadFile(Real{Dir: dir}.path(bookFile))
 	a := &auth{admin: newToken(), book: loadBook(b)}
+	// JetStream keeps the values in memory only (HUB1.5, DEC-U73); no account may store a file. The server still
+	// wants a store folder: it gets jsFolder, emptied at each start, so a killed hub leaves nothing for the next.
+	store := filepath.Join(dir, jsFolder)
+	if err := os.RemoveAll(store); err != nil {
+		return err
+	}
+	if err := os.MkdirAll(store, 0o700); err != nil {
+		return err
+	}
 	s, err := server.NewServer(&server.Options{
 		Host: "127.0.0.1", Port: server.RANDOM_PORT, NoLog: true, NoSigs: true,
 		MaxPayload: 8 << 20, CustomClientAuthentication: a,
+		JetStream: true, StoreDir: store, JetStreamMaxStore: 0,
 	})
 	if err != nil {
 		return err
@@ -38,12 +49,23 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}) error {
 		return err
 	}
 	defer nc.Close()
+	a.mu.Lock()
+	for ws := range a.book {
+		if err := a.values(ws); err != nil {
+			a.mu.Unlock()
+			return err
+		}
+	}
+	a.mu.Unlock()
 	if _, err := nc.Subscribe(registerSubject, func(m *nats.Msg) {
 		a.mu.Lock()
 		reply, changed := a.book.register(m.Data, newToken)
 		var werr error
 		if changed {
 			werr = writePrivate(dir, bookFile, a.book.bytes())
+		}
+		if ws := workspaceOf(m.Data); werr == nil && ws != "" {
+			werr = a.values(ws)
 		}
 		a.mu.Unlock()
 		if werr != nil {
@@ -116,6 +138,18 @@ func (a *auth) Check(c server.ClientAuthentication) bool {
 	account, _ := a.srv.LookupOrRegisterAccount(acc)
 	c.RegisterUser(&server.User{Username: acc, Account: account})
 	return true
+}
+
+// values turns on JetStream for the account of workspace ws, once. It runs outside the server's auth callback.
+// The caller holds a.mu.
+func (a *auth) values(ws string) error {
+	acc, _ := a.srv.LookupOrRegisterAccount(accountOf(ws))
+	if acc.JetStreamEnabled() {
+		return nil
+	}
+	// The limits: memory only, no file store (HUB1.5 V2, DEC-U73).
+	return acc.EnableJetStream(map[string]server.JetStreamAccountLimits{"": {MaxMemory: -1, MaxStore: 0,
+		MaxStreams: -1, MaxConsumers: -1}})
 }
 
 // mustJSON gives v as JSON; v is a plain struct.
