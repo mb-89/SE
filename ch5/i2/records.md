@@ -1236,3 +1236,12 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
 - **Why:** The person, on AT1.5 and CK1.3: "we dont grandfather in. once the system works, port over and remove
   the old." Checks guard against oversight, not malice, so simple rules without exceptions are enough.
 - **Applies to:** every package; AT1.5 (boundary check), CK1.3 (monitors), PR1 and VC1.3 (their offender lists).
+
+### DEC-U53 Every package states its outcome first
+
+- **Change:** Every design input starts with one sentence "Outcome:", before "For the person". It says what the
+  person or an agent can do once the package is built that they cannot do today. It is not the list of files or
+  commands. The Output section repeats the line and says whether the outcome was reached.
+- **Why:** The person, on IS1.1: "whatever this ticket is supposed to do, its not clear to me. for all tickets: what
+  is the outcome you are achieving?"
+- **Applies to:** every package, also the ones that wait for a bless today (DEC-U52: no grandfathering).
