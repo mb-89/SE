@@ -16,6 +16,13 @@ import (
 
 var jj, se string
 
+// how is the undo of a case: "undo1" (one jj undo), "undo2" (two jj undo), or "restore" (jj op restore to the
+// operation recorded just before the Git step, as a side tool would record it).
+var how string
+
+// mark and markBranch are the operation id and Git branch the last colocateIn or before() recorded.
+var mark, markBranch string
+
 func main() {
 	jj, se = os.Args[1], ""
 	if len(os.Args) > 2 {
@@ -28,26 +35,36 @@ func main() {
 	}{
 		{"J-1 colocate", colocate}, {"J-2 se-checks", seChecks}, {"J-3 undo-commit", undoCommit},
 		{"J-4 undo-merge", undoMerge}, {"J-5 undo-checkout", undoCheckout}, {"J-6 undo-reset", undoReset},
-		{"J-8a batch-a", batchA}, {"J-8b batch-b", batchB}, {"J-11a push-hooks", pushHooks},
+		{"J-8a batch-a", batchA}, {"J-8b batch-b", batchB}, {"J-12 undo-dirty", undoDirty}, {"J-13 snap-dirty", snapDirty}, {"J-11a push-hooks", pushHooks},
 		{"J-11b commit-hooks", commitHooks}, {"J-11c buildvcs", buildvcs}, {"J-11d jj-only", jjOnly},
 		{"J-11e jj-push", jjPush},
 	} {
-		dir, _ := os.MkdirTemp("", "sp3-")
-		fmt.Printf("\n=== %s (%s)\n", c.id, dir)
-		bare := setup(dir)
-		before := refs(bare)
-		ok, why := c.f(dir)
-		if after := refs(bare); after != before && !strings.HasPrefix(c.id, "J-11e") {
-			ok, why = false, why+"; the bare remote changed (J-7 failed)"
-		} else if !strings.HasPrefix(c.id, "J-11e") {
-			why += "; bare remote unchanged"
+		hows := []string{""}
+		if strings.Contains(c.id, "snap-") {
+			hows = []string{"restore+switch", "git-snapshot"}
+		} else if strings.Contains(c.id, "undo-") || strings.Contains(c.id, "batch") {
+			hows = []string{"undo1", "undo2", "restore", "restore+switch", "git-reflog"}
 		}
-		v := "held"
-		if !ok {
-			v = "failed"
+		for _, h := range hows {
+			how = h
+			id := strings.TrimSpace(c.id + " " + h)
+			dir, _ := os.MkdirTemp("", "sp3-")
+			fmt.Printf("\n=== %s (%s)\n", id, dir)
+			bare := setup(dir)
+			before := refs(bare)
+			ok, why := c.f(dir)
+			if after := refs(bare); after != before && !strings.HasPrefix(c.id, "J-11e") {
+				ok, why = false, why+"; the bare remote changed (J-7 failed)"
+			} else if !strings.HasPrefix(c.id, "J-11e") {
+				why += "; bare remote unchanged"
+			}
+			v := "held"
+			if !ok {
+				v = "failed"
+			}
+			fmt.Printf("CASE %s %s: %s\n", id, v, why)
+			os.RemoveAll(dir)
 		}
-		fmt.Printf("CASE %s %s: %s\n", c.id, v, why)
-		os.RemoveAll(dir)
 	}
 }
 
@@ -118,8 +135,15 @@ func read(repo string) state {
 		return nil
 	})
 	sort.Strings(files)
-	return state{out(repo, "git", "status", "--porcelain"), out(repo, "git", "log", "--all", "--oneline"),
-		out(repo, "git", "for-each-ref"), out(repo, "git", "rev-parse", "HEAD"),
+	var own []string // the refs of Git's own namespaces; jj's refs/jj/keep/* are counted apart (jjRefs)
+	for _, l := range strings.Split(out(repo, "git", "for-each-ref"), "\n") {
+		if !strings.Contains(l, "\trefs/jj/") {
+			own = append(own, l)
+		}
+	}
+	return state{out(repo, "git", "status", "--porcelain"),
+		out(repo, "git", "log", "--branches", "--remotes", "--tags", "--oneline"),
+		strings.Join(own, "\n"), out(repo, "git", "rev-parse", "HEAD"),
 		out(repo, "git", "symbolic-ref", "-q", "--short", "HEAD"),
 		fmt.Sprintf("%x", sha256.Sum256([]byte(strings.Join(files, "\x00"))))[:12]}
 }
@@ -142,7 +166,18 @@ func diff(a, b state) string {
 }
 
 func colocateIn(repo string) {
+	if strings.HasPrefix(how, "git-") { // Git alone: no jj in the folder
+		return
+	}
 	run(repo, jj, "git", "init", "--colocate")
+	before(repo)
+}
+
+// before records the current operation id; restore goes back to it.
+func before(repo string) {
+	mark = out(repo, jj, "op", "log", "--no-graph", "-n", "1", "-T", "id")
+	markBranch = out(repo, "git", "symbolic-ref", "-q", "--short", "HEAD")
+	fmt.Println("  mark", mark[:12], markBranch)
 }
 
 // summary is a short form of a diff for the verdict line.
@@ -172,7 +207,9 @@ func colocate(dir string) (bool, string) {
 	a := read(repo)
 	ok, why := same(b, a)
 	run(repo, "git", "status", "--porcelain", "--ignored")
-	return ok, why
+	all := out(repo, "git", "log", "--all", "--oneline")
+	return ok, fmt.Sprintf("%s; jj adds %d refs/jj/keep refs, and git log --all shows %d commits instead of 1",
+		why, jjRefs(repo), len(strings.Split(all, "\n")))
 }
 
 func seChecks(dir string) (bool, string) {
@@ -198,7 +235,22 @@ func seChecks(dir string) (bool, string) {
 // undoLast runs jj op log and jj op undo, and prints the op log after.
 func undo(repo string) {
 	run(repo, jj, "op", "log", "--no-graph", "-T", `id.short() ++ " " ++ description ++ "\n"`, "-n", "5")
-	run(repo, jj, "op", "undo")
+	switch how {
+	case "undo1":
+		run(repo, jj, "undo")
+	case "undo2":
+		run(repo, jj, "undo")
+		run(repo, jj, "undo")
+	case "restore":
+		run(repo, jj, "op", "restore", mark)
+	case "git-reflog":
+		gitUndo(repo)
+	case "restore+switch":
+		run(repo, jj, "op", "restore", mark)
+		if markBranch != "" {
+			run(repo, "git", "switch", markBranch)
+		}
+	}
 	run(repo, jj, "op", "log", "--no-graph", "-T", `id.short() ++ " " ++ description ++ "\n"`, "-n", "3")
 }
 
@@ -274,11 +326,18 @@ func batch(dir string, n int) (bool, string) {
 	after := read(repo)
 	for i := len(states) - 1; i >= 0; i-- {
 		if diff(states[i], after) == "" {
-			return true, fmt.Sprintf("one undo took back %d of %d Git commits", n-i, n)
+			return true, fmt.Sprintf("the undo took back %d of %d Git commits", n-i, n)
 		}
 	}
-	diff(states[0], after)
-	return false, fmt.Sprintf("after one undo the state equals none of the %d states before the Git commits", n)
+	for i := len(states) - 1; i >= 0; i-- {
+		x := states[i]
+		x.branch = after.branch
+		if diff(x, after) == "" {
+			return false, fmt.Sprintf("the undo took back %d of %d Git commits, but left HEAD detached", n-i, n)
+		}
+	}
+	fmt.Println("  DIFF to the first state:", diff(states[0], after))
+	return false, fmt.Sprintf("after the undo the state equals none of the %d states before the Git commits", n)
 }
 
 // pushHooks: does jj git push run Git's pre-push hook?
@@ -289,6 +348,7 @@ func pushHooks(dir string) (bool, string) {
 	colocateIn(repo)
 	write(repo, "a.txt", "two\n")
 	run(repo, jj, "commit", "-m", "second")
+	run(repo, jj, "bookmark", "track", "main", "--remote", "origin")
 	run(repo, jj, "bookmark", "set", "main", "-r", "@-")
 	run(repo, jj, "git", "push", "--bookmark", "main", "--dry-run")
 	_, err := os.Stat(filepath.Join(repo, ".git", "pre-push-ran"))
@@ -326,7 +386,7 @@ func buildvcs(dir string) (bool, string) {
 	v1 := out(dir, "go", "version", "-m", filepath.Join(dir, "p1"))
 	only := filepath.Join(dir, "only")
 	os.Mkdir(only, 0o755)
-	run(only, jj, "git", "init")
+	run(only, jj, "git", "init", "--no-colocate")
 	mk(only)
 	_, e2 := run(only, "go", "build", "-o", filepath.Join(dir, "p2"), ".")
 	v2 := out(dir, "go", "version", "-m", filepath.Join(dir, "p2"))
@@ -339,7 +399,7 @@ func buildvcs(dir string) (bool, string) {
 func jjOnly(dir string) (bool, string) {
 	only := filepath.Join(dir, "only")
 	os.Mkdir(only, 0o755)
-	run(only, jj, "git", "clone", filepath.Join(dir, "origin.git"), ".")
+	run(only, jj, "git", "clone", "--no-colocate", filepath.Join(dir, "origin.git"), ".")
 	_, err := run(only, "git", "status")
 	run(only, "ls", "-a")
 	if err != nil {
@@ -355,8 +415,73 @@ func jjPush(dir string) (bool, string) {
 	write(repo, "a.txt", "two\n")
 	run(repo, jj, "commit", "-m", "second")
 	run(repo, jj, "bookmark", "create", "work", "-r", "@-")
-	_, err := run(repo, jj, "git", "push", "--bookmark", "work", "--allow-new")
+	run(repo, jj, "bookmark", "track", "work", "--remote", "origin")
+	_, err := run(repo, jj, "git", "push", "--bookmark", "work")
 	got := out(filepath.Join(dir, "origin.git"), "git", "log", "--oneline", "work")
 	return err == nil && strings.Contains(got, "second"), "jj git push of a new bookmark to the bare remote: " +
 		strings.ReplaceAll(got, "\n", " | ")
+}
+
+// jjRefs counts jj's own refs in the Git repository.
+func jjRefs(repo string) int {
+	return strings.Count(out(repo, "git", "for-each-ref", "refs/jj/"), "\n") + 1
+}
+
+// gitUndo takes back the last step of Git's reflog with Git alone: a checkout goes back to the branch it left;
+// any other step resets the branch to where it was (reset --keep keeps uncommitted edits or refuses).
+func gitUndo(repo string) {
+	last := out(repo, "git", "reflog", "-1", "--format=%gs")
+	fmt.Println("  reflog:", last)
+	if from, ok := strings.CutPrefix(last, "checkout: moving from "); ok {
+		run(repo, "git", "checkout", "-q", strings.Fields(from)[0])
+		return
+	}
+	run(repo, "git", "reset", "-q", "--keep", "HEAD@{1}")
+}
+
+// undoDirty: an uncommitted edit, then git reset --hard of the last commit, with no jj command between the edit
+// and the reset. Is the edit back after the undo?
+func undoDirty(dir string) (bool, string) {
+	repo := filepath.Join(dir, "repo")
+	write(repo, "a.txt", "two\n")
+	run(repo, "git", "commit", "-q", "-am", "second")
+	colocateIn(repo)
+	write(repo, "b.txt", "uncommitted\n")
+	run(repo, "git", "add", "b.txt")
+	write(repo, "a.txt", "edited, not committed\n")
+	b := read(repo)
+	run(repo, "git", "reset", "-q", "--hard", "HEAD~1")
+	undo(repo)
+	ok, why := same(b, read(repo))
+	got, _ := os.ReadFile(filepath.Join(repo, "a.txt"))
+	return ok, fmt.Sprintf("%s; a.txt after the undo: %q", why, strings.TrimSpace(string(got)))
+}
+
+// snapDirty: like undoDirty, but a snapshot is taken after the edit and before the reset: jj by any jj command
+// (before() runs jj op log, which snapshots the working copy), Git by git stash create kept under a ref of SE's.
+func snapDirty(dir string) (bool, string) {
+	repo := filepath.Join(dir, "repo")
+	write(repo, "a.txt", "two\n")
+	run(repo, "git", "commit", "-q", "-am", "second")
+	colocateIn(repo)
+	write(repo, "a.txt", "edited, not committed\n")
+	b := read(repo)
+	var snap string
+	if how == "git-snapshot" {
+		snap = out(repo, "git", "stash", "create")
+		run(repo, "git", "update-ref", "refs/se/snap", snap)
+	} else {
+		before(repo)
+	}
+	run(repo, "git", "reset", "-q", "--hard", "HEAD~1")
+	if how == "git-snapshot" {
+		gitUndo(repo)
+		run(repo, "git", "stash", "apply", "-q", snap)
+		run(repo, "git", "update-ref", "-d", "refs/se/snap")
+	} else {
+		undo(repo)
+	}
+	ok, why := same(b, read(repo))
+	got, _ := os.ReadFile(filepath.Join(repo, "a.txt"))
+	return ok, fmt.Sprintf("%s; a.txt after the undo: %q", why, strings.TrimSpace(string(got)))
 }

@@ -88,3 +88,42 @@ agent) runs `se tool undo` through the side-tool launcher (TL1.1) in any folder;
 one line naming the operation taken back, or "not a repository, nothing done". One log line per use (DEC-4d).
 
 The suite of `se/` stays green and unchanged.
+
+## Output
+
+Bottom line: the claim failed as stated and held with a repair step. The note recommends keeping only Git. The
+note is `ch5/i2/spikes/jj/note.md`.
+
+For the person:
+
+- One `jj undo` takes back half of a Git step and leaves HEAD detached. `jj op restore` to a recorded operation,
+  then `git switch` to the recorded branch, brings back a commit, a merge, a checkout and a reset exactly.
+- Git's reflog alone did the same in every case, one Git commit at a time. jj took back three commits at once.
+- jj cannot replace Git: it needs Git to push and fetch, and it runs no Git hooks. SE's guard lets every `jj`
+  line through.
+- Proposal: build UN1 on Git's reflog and an SE snapshot ref, and drop jj. This reverses DEC-4d: your decision.
+
+## What was built
+
+- `ch5/i2/spikes/jj/probe/`: a Go program, its own module, that runs 44 case lines on throw-away repositories.
+- `ch5/i2/spikes/jj/results/`: `cases.txt` (verdicts), `run.txt` (commands and outputs), `guard.txt` (how SE's
+  guard reads jj lines).
+- `ch5/i2/spikes/jj/note.md`: the answers, the Git uses, the three options and their costs.
+
+## Differences from the design input
+
+- jj 0.45.1, built with cargo: the proxy blocked the release download (J7 rejected cargo). Newer jj needs a newer
+  rustc than the container has.
+- jj 0.45 has `jj undo` in place of `jj op undo`, and `jj git init` colocates by default.
+- Added undo forms (`undo2`, `restore`, `restore+switch`, `git-reflog`) and cases J-12 and J-13 (uncommitted
+  edits). Without them the note could not compare jj with Git alone.
+- J-2 used `se status`, `se check` and `se state` of the current build as "SE's checks".
+- The guard probe ran once as a test file in `se/internal/checks` and was moved out. `se/` is unchanged.
+
+## Findings for later packages
+
+- UN1: its card says "through jj's operation log". If the person takes the proposal, it becomes Git's reflog
+  plus an SE snapshot ref (`git stash create` kept under `refs/se/`).
+- `se/internal/io/programs` lists `jj` among the programs an agent may run. It goes if jj goes.
+- If jj stays: the guard must read `jj` lines (`jj git push` passes the release-push step today), and the undo
+  must switch back to the recorded branch after each restore.
