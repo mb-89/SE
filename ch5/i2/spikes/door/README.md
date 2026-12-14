@@ -157,6 +157,50 @@ interface as a module. A door "module" is then a host part that the manifest nam
 - **A work ticket:** an ask can get the answer "accepted, ticket N" at once. The finished work comes later as an
   event on `ticket/N`. This fits the same `sub` frame; the queue design itself is another spike.
 
+## The door as a bridgehead
+
+The integrator brought one more design from the person: a "bridgehead" per module. A native Go part wraps the wasm
+core of a module. The Go part holds what wasm lacks: blocking I/O, sockets and goroutines. Only the wasm core is
+reloaded. A variant runs the bridgehead as its own process. The door is the natural first bridgehead: it is all
+socket and no logic.
+
+Split the door in two parts:
+
+- **Door bridgehead (Go):** the listener, the frame reader and writer, the token check, the per-connection queues.
+  It holds no SE logic, so it changes rarely.
+- **Door core (wasm, optional):** the rules that change: which names an outside client may ask, how a refusal reads,
+  how a ticket is given. If these rules stay a table in the host, the door needs no wasm core at all.
+
+Assessment of three door forms against the person's criteria. The numbers are from the table above.
+
+| Criterion | Bridgehead in the hub (native Go) | Bridgehead as its own process | NATS in the hub (today) |
+|---|---|---|---|
+| Hot swap | Only the wasm core, if there is one. The Go part changes with a new hub build only. | Yes: stop and start the door process; clients reconnect. The hub holds the values. | No: NATS is part of the hub build. |
+| Crash alone | No: a Go fatal error stops the hub. A `panic` per connection can be caught with `recover`; a fatal error (map race, out of memory) cannot. | Yes: the hub stays up; clients see the closed socket and connect again. | No: the same as the left column. |
+| Per-module profile | Yes: the host times each envelope at the door, as W15. | Yes, and the OS gives its CPU and memory too. | Per subject only, through NATS statistics. |
+| Windows | AF_UNIX not run on Windows here (Go builds it). HTTP door: no risk. | Same, plus a second detached process to start (the code of `detach_windows.go` exists). | SP1 measured the size only. |
+| Speed | In memory to the host: no extra hop. A client pays one hop: 0.4 to 0.5 ms to the first answer (unix), short-lived. | Two hops for each outside ask: client to door process, door process to hub. Estimate: one more 2 KB round trip, 111 to 119 µs p50 (unix, measured above). Still far inside 50 ms. | One hop through NATS: 1.0 to 1.1 ms first answer, short-lived. |
+| Add a module at run time | No: a fixed set per build. | Yes: any process that speaks the frame can attach and serve names. This is the same as an outside responder. | Yes: any NATS client can serve a subject. |
+
+Findings:
+
+1. **A bridgehead process and an outside responder are the same thing.** The `serve` frame of the door sketch
+   already lets a process answer names. So the process variant costs no new mechanism: the index process, a Python
+   component and a bridgehead process all attach through the one door.
+2. **The door itself must stay in the hub, or the hub has no door.** A door as its own process still needs a way
+   to reach the hub, so the hub needs an inner door of its own. That is two sockets for one door. The door's Go
+   part is small and changes rarely; the crash risk is low. Keep it in the hub, and let a door fault be caught
+   per connection with `recover`.
+3. **The bridgehead pattern fits the modules behind the door better than the door itself.** Version control
+   (blocking `git`) and the index (parallel file reads, Open item 2 of HUB1.4) need blocking work. A bridgehead
+   process for them gives hot swap and crash isolation for one hop (about 0.1 ms). A bridgehead in the hub gives
+   the speed but not the isolation.
+4. **NATS gives "add at run time" too, but at 12.8 MB.** The socket door with `serve` frames gives the same for
+   about 0.6 MB.
+
+What this means for the options below: B and D hold. The door is the hub's one native bridgehead. Other
+bridgeheads are processes that attach through it, when a module needs blocking work.
+
 ## Options
 
 ### A. Keep NATS as the outside door (HUB1.4 as written)
