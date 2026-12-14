@@ -176,9 +176,11 @@ For scale: 0.3 ms is about 0.6 % of the 50 ms hook budget. Nothing is measured o
 
 ## Output
 
-Outcome reached in memory and on Linux: the hub starts the installed modules at its own start, forwards each ask,
-and answers "disabled", "starting", "stopped while it answered" or "broken" at once. Not reached on Windows: built,
-not run.
+Outcome: when SE starts, every installed module runs and answers through the hub, and a crashed or missing
+module gives its caller a clear answer at once, instead of a timeout or a second copy.
+
+Reached in memory and on Linux (tests T1 to T10, D1 to D4). Not reached on Windows: the lock and the job object are
+built but not run.
 
 ### For the person (output)
 
