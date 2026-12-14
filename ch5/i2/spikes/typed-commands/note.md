@@ -31,7 +31,8 @@ it on each surface, and which senders can pass as typed.
   environment value tells the two apart.
 - **The model learns of the change: held, with SE's help.** A blocked line leaves nothing in the model's context.
   SE keeps a note and adds it through `UserPromptSubmit` context on the next turn.
-- **The cloud session: see "Cloud session" below.**
+- **Server senders in a cloud session: held.** A peer session's message and a server scheduled task both arrive
+  as plain text in a notification. Neither expands (t14, t15).
 
 ## Versions
 
@@ -67,7 +68,7 @@ Tested on this cloud session itself, which has no `se` plugin. So the probe line
 | # | Sender | How it arrived | Result |
 |---|---|---|---|
 | t14 | A peer session (`send_message`) | As a queued notification, read with a tool, wrapped in `<cross-session-message>` and marked as data. No expansion in the transcript. | Held: cannot pass as typed. |
-| t15 | A server scheduled task (`send_later`) | PENDING | PENDING |
+| t15 | A server scheduled task (`send_later`) | As a queued notification, read with a tool, marked as the stored prompt of a scheduled task. The line was plain text; no expansion. | Held: cannot pass as typed. |
 
 The session's first message, sent by the server for another session, carried `textNotTyped` and
 `queueSkipSlashCommands` in the transcript. The server sets these, not the client (t9). A line the person types
@@ -80,7 +81,7 @@ in the Claude app was not tested: that needs the person.
 2. **Agent.** Held: the agent's `Skill` call fires `PreToolUse`, not `UserPromptExpansion` (t5).
 3. **Other senders.** A background task's report and a subagent's report arrive wrapped in a task notification,
    so they never expand (t8). A local scheduled task passes as typed (t10). A nested `claude -p` passes as typed
-   (t1). The cloud senders: see above. So the hole of the design input is real. Its refutation clause says the
+   (t1). A peer message and a server scheduled task in a cloud session do not expand (t14, t15). So the hole of the design input is real. Its refutation clause says the
    reserved act then stays out of the chat. DEC-U22 settles that the typed command is a proof. So the spike reads
    the clause as a demand on SE's guard, not as a refutation: SE must close the routes it can see (finding 1).
 4. **The agent learns.** Held with an SE note on the next `UserPromptSubmit` (t7). Without it the model does not
