@@ -10,7 +10,8 @@ modules under DEC-U44?
 - **It is heavy.** The module is 29 MB. The first compile takes about 9 s; from the compile cache it takes about
   0.3 s, and the cache holds 108 MB per build. One check takes 2 to 4 ms, about 25 times native.
 - **Memory grows without a bound unless the host forces a GC.** Go's GC does not finish inside a reactor's export
-  calls. Linear memory reached 2.5 GB after 28,000 checks. A guest GC every 100 checks keeps it near 84 MB.
+  calls. Linear memory reached 2.5 GB after 28,000 checks. A new CUE context every 1,000 checks and a guest GC every 10
+checks keep it at 32 MB, for about 30 % more time per check.
 
 The numbers favour CUE native in a Go bridgehead in the host, handed to modules as a call (option B), if the
 project's CUE version may follow the hub. If each
@@ -68,7 +69,7 @@ The four checks:
 | Memory after `se_init` (both models) | heap 12 MB | linear memory 36 MB; host heap for the instance 44 MB | |
 | Growth per check in one CUE context | 5 to 9 KB of live heap | the same live heap (47 MB after 5,000) | |
 | Linear memory after 8,000 / 28,000 checks, no forced GC | | 760 MB / 2.5 GB | |
-| 4 instances on 4 goroutines | | 3.7 to 3.8 times one | |
+| 4 instances on 4 goroutines | | 3.5 to 3.8 times one | |
 
 Memory per instance over 5,000 checks of check 3 (templates only):
 
@@ -78,7 +79,8 @@ Memory per instance over 5,000 checks of check 3 (templates only):
 | New CUE context every 1,000 checks | 4.6 ms | 0.5 MB | 699 MB |
 | `se_gc` every 100 checks | 5.0 ms | 47 MB | 84 MB |
 | `se_gc` every 10 checks | 14 ms | 47 MB | 68 MB |
-| `se_gc` every check | GCROW | | |
+| `se_gc` every check | 114 ms | 47 MB | 68 MB |
+| New CUE context every 1,000 checks and `se_gc` every 10 | 5.5 ms | 0.5 MB | 32 MB |
 
 ## What the numbers say
 
@@ -93,7 +95,8 @@ Memory per instance over 5,000 checks of check 3 (templates only):
 4. **Memory: the host must drive the GC.** Go's wasip1 reactor runs its GC workers as goroutines. They cannot run
    while an export call runs, and the module never idles in Go. So the garbage of each check stays, and linear
    memory never shrinks. A `runtime.GC()` in the guest every 100 checks costs about 20 % and keeps linear memory
-   near 84 MB. The guest library (HUB1.4 W4) should run it, for example after N envelopes or when the queue is
+   near 84 MB. A GC costs in proportion to the live heap, so it is cheap only with the context reset of point 5.
+   Both together (reset every 1,000, GC every 10) give 32 MB at 5.5 ms per check. The guest library (HUB1.4 W4) should run it, for example after N envelopes or when the queue is
    empty.
 5. **The CUE context also grows, also native.** Each check adds 5 to 9 KB of live heap to the context, through the
    YAML or JSON value it builds. This corrects the SP2 note ("no growth"): its measure let the models be freed
@@ -167,7 +170,7 @@ The criteria come from the person: hot swap, crash isolation, Windows, speed, me
 | Crash isolation | Yes, wazero traps; a memory limit is necessary | A panic in CUE is in the hub; the call must recover it (a `recover` per call); an endless loop in CUE is not stopped | Yes, an OS process | Yes |
 | Windows | Expected the same (pure Go, no cgo); not measured | The same as the hub | A second binary and its start on Windows; not measured | Expected the same |
 | Speed per check | 2 to 4 ms (p95 up to 7 ms) | 0.1 to 0.2 ms plus a copy | Native plus a round trip, not measured | Not measured; expected below 1 ms |
-| Memory per instance | 36 MB at start; 84 MB with a GC every 100 checks; gigabytes without | The module stays small; CUE models in the host, about 12 MB for both | One process, about 12 MB heap plus the Go runtime | Small |
+| Memory per instance | 36 MB at start; 32 MB with a context reset and a GC every 10 checks; gigabytes without | The module stays small; CUE models in the host, about 12 MB for both | One process, about 12 MB heap plus the Go runtime | Small |
 | Covers PS1 (steps with parameters) | Yes | Yes | Yes | No |
 
 The CUE unifier is the code that changes least often in this element. The templates and the finding rules change

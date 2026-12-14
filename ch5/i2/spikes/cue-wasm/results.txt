@@ -30,3 +30,6 @@ memory per instance over many checks (bad item S1, templates only):
   reset every  1000, GC every    0: 5000 checks 22735.38 ms (4.55 ms each); guest heap 468 KB -> 503 KB; linear memory 699 MB
   reset every     0, GC every  100: 5000 checks 25098.88 ms (5.02 ms each); guest heap 468 KB -> 47564 KB; linear memory 84 MB
   reset every     0, GC every   10: 5000 checks 71747.49 ms (14.35 ms each); guest heap 468 KB -> 47553 KB; linear memory 68 MB
+  reset every     0, GC every    1: 5000 checks 571864.31 ms (114.37 ms each); guest heap 468 KB -> 47564 KB; linear memory 68 MB
+  reset every  1000, GC every   10: 5000 checks 27677.19 ms (5.54 ms each); guest heap 468 KB -> 476 KB; linear memory 32 MB
+4 instances on 4 goroutines: 3.5x the throughput of one
