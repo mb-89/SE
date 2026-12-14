@@ -33,7 +33,8 @@ it, and note it under "Changes at bless". Then start with step 2.
 
 1. **Design input (7.1).** Write `ch7/i2/packages/<ID>.md`: what the package does, the decisions you take (with
    the reason and what you rejected), the ports and message types it uses, and the list of tests you will write.
-   Keep it short. Add a section "Interfaces" (the person asks for it): for each way in and out, who calls
+   Keep it short, BLUF with progressive disclosure: the bottom line and "For the person" first, details after in
+   level-2 sections (the cockpit folds them). The Output section follows the same order. Add a section "Interfaces" (the person asks for it): for each way in and out, who calls
    (person, agent, another module, the hub), through what exactly (CLI command and flags, NATS subject, MCP tool,
    file, HTTP route), and the request and answer message types with their fields.
    Then the first review. If your "For the person:" list is empty, go on to step 2 without stopping. Else push,
