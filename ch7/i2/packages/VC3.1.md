@@ -5,7 +5,7 @@ group: VC3
 kind: port
 serves: [IF6.b, DEC18]
 in: [VC1.1, SP4]
-where: [se/internal/io/github/issues.go]
+where: [se/internal/io/forge/issues.go, se/internal/issues/once.go, se/internal/vc/issues.go]
 estimate_min: 180
 ---
 # VC3.1 Issues through the host port
@@ -32,9 +32,15 @@ You bless these points. Everything after this list is technical and mine to deci
 6. **Not in this package: labels and comments.** The contract lets `host/issues` read and write only the body. The
    cockpit's state labels (CP1) need a contract change; I name it under "Open", for IS1.1 or WQ2.
 
+## Changes at bless
+
+The person blessed this design input with no change text, and with the naming rule DEC-U67: the door is the forge
+door, `se/internal/io/forge/`, never `io/github`. IS1.1 built that door first (type `forge.Real`, port
+`issues.Host`, fake `issues.Fake`). This package adds its calls to the same door; there is one forge door, not two.
+
 ## Bottom line
 
-A new door `se/internal/io/github` with the port `sio.Issues` (get, list, write), its real adapter on GitHub's REST
+A new door `se/internal/io/forge` with the port `sio.Issues` (get, list, write), its real adapter on GitHub's REST
 API and its fake. One contract suite runs on the fake, and on the real adapter against the fake's HTTP side. The
 element Version control answers `host/issues` over the port, as it answers `vc/read` and `vc/write` (VC1.1). Reads
 are conditional (ETag, no local HTTP cache). A write reads again first and is refused if the issue changed.
@@ -43,8 +49,8 @@ are conditional (ETag, no local HTTP cache). A write reads again first and is re
 
 | # | Decision | Reason | Rejected |
 |---|---|---|---|
-| D1 | The port `sio.Issues` in `se/internal/io/io.go`: `Get(n)`, `List()`, `Write(n, body)`. The adapters `Real` and `Fake` are in `se/internal/io/github/`, the HTTP code in `issues.go` (card). | Same shape as VC1.1: the contract in `io.go`, the module below it, one suite on both (C9). | One port for issues and pull requests now: VC3.2 adds pull requests to the same door. |
-| D2 | The repository comes from the URL of the `origin` remote, through `VersionControl.Remotes` (VC1.1). `github.RepoOf(url)` accepts `https://github.com/o/r[.git]`, `git@github.com:o/r.git` and the session proxy's form `http://…/git/o/r`. Any other host is refused. | One truth for "which repository": the clone. It also keeps tests and agents on the repository they cloned (SB1 finding). | A setting `host.repo`: a second place that can disagree with the clone. |
+| D1 | The port `sio.Issues` in `se/internal/io/io.go`: `Get(n)`, `List()`, `Write(n, body)`. The adapters `Real` and `Fake` are in `se/internal/io/forge/`, the HTTP code in `issues.go` (card). | Same shape as VC1.1: the contract in `io.go`, the module below it, one suite on both (C9). | One port for issues and pull requests now: VC3.2 adds pull requests to the same door. |
+| D2 | The repository comes from the URL of the `origin` remote, through `VersionControl.Remotes` (VC1.1). `issues.RepoOf(url)` accepts `https://github.com/o/r[.git]`, `git@github.com:o/r.git` and the session proxy's form `http://…/git/o/r`. Any other host is refused. | One truth for "which repository": the clone. It also keeps tests and agents on the repository they cloned (SB1 finding). | A setting `host.repo`: a second place that can disagree with the clone. |
 | D3 | The token comes from `GH_TOKEN`, else `GITHUB_TOKEN`, read once when the adapter is made. It goes only to the API base. No token: each call is refused with cause, expectation and remedy. | Both names are the common ones; cloud sessions set them. | The token in `se.toml` or the state folder: it can reach Git. Running `gh auth token`: a program dependency. |
 | D4 | Every read sends `If-None-Match` with the ETag of the last read of the same thing. The adapter keeps the ETags and the last answers in memory. A 304 gives the kept answer and costs nothing. `http.Client` has no cache; the adapter ignores `Cache-Control: max-age=60`. A weak and a strong ETag of the same value both match. | SP4 findings 1, 4 and 6. | The client's HTTP cache: it can serve a 60-second-old list. |
 | D5 | `List()` gives the open and closed issues with the label `se:package`. The first call reads all pages (`per_page=100`). Each later call sends SP4's head probe (`sort=updated&direction=desc&per_page=1` with `If-None-Match`). On 304 it gives the kept list; on 200, one `since=` read of the changed issues, merged into the kept list. | SP4: 0 points with nothing changed, 2 with a change. The label keeps pull requests out (CP1 protocol). | A full listing at each poll (5 points for 500). The events API (it lags minutes). |
@@ -77,7 +83,7 @@ error)`, `List() ([]Issue, error)`, `Write(n int, body string) (Issue, error)`. 
 `State`, `Labels`, `BlockedBy`, `Updated`, `Author`, `App`, `Body`, and `Fresh` (false when the answer came from a
 304).
 
-**Out: GitHub's REST API** (`https://api.github.com`, only from `se/internal/io/github`).
+**Out: GitHub's REST API** (`https://api.github.com`, only from `se/internal/io/forge`).
 
 - `GET /repos/{o}/{r}/issues/{n}`, `GET /repos/{o}/{r}/issues?labels=se:package&state=all&sort=updated&direction=desc&per_page=1|100[&since=…][&page=…]`, `PATCH /repos/{o}/{r}/issues/{n}` with `{"body": …}`.
 - Request headers: `Authorization: Bearer <token>`, `Accept: application/vnd.github+json`, `X-GitHub-Api-Version:
@@ -91,7 +97,7 @@ error)`, `List() ([]Issue, error)`, `Write(n int, body string) (Issue, error)`. 
 
 ## Tests
 
-Contract suite, `se/internal/io/github/contract_test.go`. Each row runs on the fake, and on the real adapter against
+Contract suite, `se/internal/io/forge/contract_test.go`. Each row runs on the fake, and on the real adapter against
 `httptest` with the fake's handler.
 
 - H1 `Get` gives the protocol fields of an issue: number, title, state, labels, blocked_by, updated, author, app,
@@ -112,7 +118,7 @@ Contract suite, `se/internal/io/github/contract_test.go`. Each row runs on the f
 - H10 real adapter only: no token gives a refusal and sends nothing; the token goes to the API base only.
 - H11 `RepoOf` reads the three URL forms of D2 and refuses another host.
 
-Real probe, `se/internal/io/github/real_test.go`, with `SE_REAL=1` and a token: R1 two reads of the list of SE's own
+Real probe, `se/internal/io/forge/real_test.go`, with `SE_REAL=1` and a token: R1 two reads of the list of SE's own
 repository; the second is a 304 and `X-RateLimit-Used` does not move. No write.
 
 Responder, `se/internal/vc/issues_test.go`, on the fake, with the kit:
@@ -133,3 +139,85 @@ Responder, `se/internal/vc/issues_test.go`, on the fake, with the kit:
    names what the caller read.
 2. **The write example of Learn.** With D6 the field report replaces the body. Provisional: as D6; LN1 sends the
    whole body. The person can choose "write adds a comment" at the bless.
+
+## Red
+
+The tests ran first against stubs: `Host.Get` on both adapters, `issues.Once` and `vc.ServeIssues` answered "not
+implemented", and `forge.New` read only `GH_TOKEN`. Each failed for its own reason:
+
+- H1 `TestGetGivesTheIssue` (fake and real): `contract_test.go:181: not implemented`.
+- H8 `TestGetMissingIsNotFound`: `want ErrNotFound, got not implemented`.
+- H5 `TestWriteOnce`, H5b `TestWriteOnceIgnoresLabels`, H6 `TestWriteWithNoReadBefore`, H7
+  `TestWriteRefusesALongBody` (fake and real): `not implemented`.
+- H2 `TestUnchangedIssueCostsNoRate`: `contract_test.go:293: not implemented`.
+- H9 `TestNoLocalCache`: `contract_test.go:322: not implemented`.
+- H10 `TestTokenFromEither`: `GITHUB_TOKEN: refused: no GitHub token in GH_TOKEN.`
+- R1 `TestUnchangedIssueCostsNoRateReal` (`SE_REAL=1`): `real_test.go:40: not implemented`.
+- V7 `TestIssuesFieldReport`: `issues_test.go:39: not implemented`.
+- V8 `TestIssuesNewerIsRefused`: `kit: want a refusal with cause, expectation and remedy (Q5), got the plain error
+  not implemented`.
+- V9 `TestIssuesOutsideAssume`: the same kit line, then `map[number:12 op:close] passed`, one line per ask.
+- V10 `TestIssuesReadAll`, V11 `TestIssuesRestartBetweenAsks`: `not implemented`.
+
+H4 `TestListGivesThePackages` passed before the build: IS1.1 had built `List` with ETags per page.
+
+## Output
+
+### For the person
+
+1. **Outcome reached:** an SE element can read a package issue and replace its body without losing a change made
+   in between. A repeated read of an unchanged issue costs no GitHub rate. Shown on GitHub, read only: the second
+   read of an issue gave 304, and the rate count stayed at 1525.
+2. **As blessed:** a write replaces the body, once. If the body changed since SE last read it, the write is refused
+   with "read the issue again, merge, write". A body above 65,536 characters is refused before it is sent.
+3. **One change from the design:** only a changed body blocks a write. A label or a comment from the cockpit or the
+   dispatcher does not. Rejected: the issue's ETag, which a label change also moves.
+4. **Token:** `GH_TOKEN`, else `GITHUB_TOKEN`; with neither, SE refuses and says which to set.
+5. **Risk, as blessed:** no test writes to GitHub. The first real write of a body through this port is in real use.
+
+### What was built
+
+- `se/internal/issues/host.go`: the port `issues.Host` gets `Get(repo, number)` and the error `ErrNotFound`.
+- `se/internal/io/forge/issues.go`: `Real.Get` sends `If-None-Match` with the ETag of its last 200 and gives the
+  kept answer on a 304. A 404 is `ErrNotFound`. `forge.New` takes `GITHUB_TOKEN` when `GH_TOKEN` is empty.
+- `se/internal/issues/fake.go`: `Fake.Get` is the port call and counts a read. The test helper that peeked at an
+  issue is now `Fake.Now`, so the port call and the peek do not share a name; IS1.1's tests use `Now`.
+- `se/internal/issues/once.go`: `Once` reads and writes once (D6, D7), with the errors `Changed` and `TooLong`.
+- `se/internal/vc/issues.go`: `vc.ServeIssues(once, repo, ask)` answers `host/issues` (D9, D10). Errors become Q5
+  refusals with cause, expectation and remedy.
+- Tests: `se/internal/io/forge/contract_test.go` (H1 to H10, each port case on the fake and on the real door over
+  the fake's HTTP side), `real_test.go` (R1), `se/internal/vc/issues_test.go` (V7 to V11), and the kit fixture
+  `item/the-field-report-on-the-package-issue.yaml`.
+
+`gofmt`, `go vet ./...` and `go test ./...` in `se/` pass after the merge of the base. With `SE_REAL=1` the forge,
+issues and vc suites pass; R1 ran against this repository with `SE_PLAN_REPOS`, read only.
+
+### Differences from the design input
+
+- **Write once compares the body hash, not the ETag** (point 3 above). The hash is the same SHA-256 as the item's
+  `hash` and the cockpit's `body_sha256`.
+- **No head probe in `List`.** IS1.1's `List` already reads each page with its own ETag: an unchanged list costs 0
+  points, at one call per 100 issues. The head probe of D5 saves calls, not rate; WQ2 can add it if the call count
+  matters.
+- **Fields of the answer:** number, title, state, labels, blocked_by. `updated_at`, the author and the app are left
+  out: no caller needs them yet (DEC-U62).
+- **The session proxy's URL form** is not added to `RepoOf`. This session's `origin` is a plain GitHub URL.
+- **The fake's HTTP side** is a test file over `issues.Fake`, not a `Handler()` on the fake. IS1.1 put the fake in
+  `se/internal/issues`, which must not know HTTP.
+- **H3 (weak and strong ETags)** is not a new test: IS1.1's R1 covers it on lists, and `Get` uses the same code.
+- **A 401** is refused with GitHub's own text ("GitHub answered 401: Bad credentials"), not a separate cause.
+
+### Findings for later packages
+
+1. **Contract: labels, comments and a hash.** `host/issues` takes only `op`, `number` and `body`. The worker and
+   the dispatcher set state labels (CP1). The port has `AddLabels` and `Comment` already (IS1.1); the contract
+   needs ops for them and a `hash` arg, so a write names the body it read across a restart.
+2. **Restart and write once (DEC-U46).** `Once` keeps the body hashes in memory. After a restart, a write with no
+   kept hash goes on, so a change in between is not caught. V11 shows equal answers when nothing changes outside.
+   The `hash` arg of finding 1 closes this.
+3. **LN1:** the field report replaces the body. Learn must send the whole body with the report added.
+4. **HUB1.4:** `vc.ServeIssues` is the entry for the hub binding. The binding resolves the repository once from
+   `origin`; `issues.RepoOf` reads the URL.
+5. **Boundary check:** only `se/internal/io/forge` calls the network for issues. A check like VC1.3's for net/http
+   is not built.
+

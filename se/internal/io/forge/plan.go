@@ -27,8 +27,9 @@ const (
 	API = "https://api.github.com"
 	// Version is the REST API version the door speaks.
 	Version = "2022-11-28"
-	// TokenEnv names the variable that holds the token.
-	TokenEnv = "GH_TOKEN"
+	// TokenEnv names the variable that holds the token; OtherTokenEnv serves when it is empty (VC3.1 D3).
+	TokenEnv      = "GH_TOKEN"
+	OtherTokenEnv = "GITHUB_TOKEN"
 )
 
 // Real is the forge door on GitHub: the real issues.Host.
@@ -51,12 +52,16 @@ type page struct {
 	next string
 }
 
-// New gives the door with the token of env (GH_TOKEN). No token is a refusal.
+// New gives the door with the token of env: GH_TOKEN, else GITHUB_TOKEN. No token is a refusal.
 func New(env map[string]string, now func() time.Time) (*Real, error) {
 	t := env[TokenEnv]
 	if t == "" {
-		return nil, &msg.Refusal{Cause: "no GitHub token in " + TokenEnv, Expectation: "a token that may read and write the issues of the repository",
-			Remedy: "set " + TokenEnv + " to a GitHub token"}
+		t = env[OtherTokenEnv]
+	}
+	if t == "" {
+		return nil, &msg.Refusal{Cause: "no GitHub token in " + TokenEnv + " or " + OtherTokenEnv,
+			Expectation: "a token that may read and write the issues of the repository",
+			Remedy:      "set " + TokenEnv + " to a GitHub token"}
 	}
 	return &Real{Base: API, Token: t, Client: http.DefaultClient, Now: now}, nil
 }

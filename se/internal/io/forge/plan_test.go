@@ -295,7 +295,7 @@ func realDoor(t *testing.T) *forge.Real {
 	if os.Getenv("SE_REAL") != "1" {
 		t.Skip("the real suite runs with SE_REAL=1")
 	}
-	d, err := forge.New(map[string]string{forge.TokenEnv: os.Getenv(forge.TokenEnv)}, time.Now)
+	d, err := forge.New(map[string]string{forge.TokenEnv: os.Getenv(forge.TokenEnv), "GITHUB_TOKEN": os.Getenv("GITHUB_TOKEN")}, time.Now)
 	if err != nil {
 		t.Fatal(err)
 	}

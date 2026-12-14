@@ -218,14 +218,14 @@ func TestFoundByMarkerNotTitle(t *testing.T) {
 	w.host.Edit(origin, i.Number, func(x *issues.Issue) { x.Title = "A new name" })
 	n := w.writes()
 	r := w.run(true)
-	if r.Created != 0 || w.host.Get(origin, i.Number).Title != "BB1 Clock" || w.writes() != n+1 {
-		t.Fatalf("created %d, title %q, writes %v", r.Created, w.host.Get(origin, i.Number).Title, w.host.Writes()[n:])
+	if r.Created != 0 || w.host.Now(origin, i.Number).Title != "BB1 Clock" || w.writes() != n+1 {
+		t.Fatalf("created %d, title %q, writes %v", r.Created, w.host.Now(origin, i.Number).Title, w.host.Writes()[n:])
 	}
 	w.host.Edit(origin, i.Number, func(x *issues.Issue) { x.Body += "\nA line by the worker.\n" })
-	edited := w.host.Get(origin, i.Number).Body
+	edited := w.host.Now(origin, i.Number).Body
 	n = w.writes()
 	w.run(true)
-	if w.writes() != n || w.host.Get(origin, i.Number).Body != edited {
+	if w.writes() != n || w.host.Now(origin, i.Number).Body != edited {
 		t.Fatalf("a hand-edited text was touched: %v", w.host.Writes()[n:])
 	}
 }
@@ -274,10 +274,10 @@ func TestAdoptsScriptIssues(t *testing.T) {
 			t.Errorf("%s: %d updates, want %d", k, got, want)
 		}
 	}
-	if m, ok := issues.MarkerOf(w.host.Get(origin, old["AA1.1/0"].Number).Body); !ok || m.ID != "AA1.1" {
+	if m, ok := issues.MarkerOf(w.host.Now(origin, old["AA1.1/0"].Number).Body); !ok || m.ID != "AA1.1" {
 		t.Errorf("AA1.1 was not adopted: %+v", m)
 	}
-	if w.host.Get(origin, old["AA1.2/0"].Number).Body != "card of AA1.2" {
+	if w.host.Now(origin, old["AA1.2/0"].Number).Body != "card of AA1.2" {
 		t.Error("the body of an issue that waits for the person changed")
 	}
 	for _, k := range []string{"CC1.1/0", "CC1.1/1"} {
@@ -326,7 +326,7 @@ func TestDroppedPackage(t *testing.T) {
 	w.edit("      CC1.5:", "      #CC1.5:")
 	n := w.writes()
 	r := w.run(true)
-	got := w.host.Get(origin, cc5.Number)
+	got := w.host.Now(origin, cc5.Number)
 	if got.State != "closed" || got.StateReason != "not_planned" || !got.Has("se:dropped") || got.Comments != 1 ||
 		len(w.host.BlockerIDs(origin, cc5.Number)) != 0 {
 		t.Errorf("CC1.5: %+v, blockers %v", got, w.host.BlockerIDs(origin, cc5.Number))
@@ -370,8 +370,8 @@ func TestBodyUpdateRule(t *testing.T) {
 			if c.writes == 0 && !noted(r, i.Ref()) {
 				t.Errorf("not listed: %+v", r.Notes)
 			}
-			if c.writes == 1 && issues.TextOf(w.host.Get(origin, i.Number).Body) != "# AA1.1 Read the cut\n\nOutcome: changed.\n" {
-				t.Errorf("text not updated:\n%s", w.host.Get(origin, i.Number).Body)
+			if c.writes == 1 && issues.TextOf(w.host.Now(origin, i.Number).Body) != "# AA1.1 Read the cut\n\nOutcome: changed.\n" {
+				t.Errorf("text not updated:\n%s", w.host.Now(origin, i.Number).Body)
 			}
 		})
 	}
@@ -484,7 +484,7 @@ func TestPaceAndLimit(t *testing.T) {
 		t.Fatalf("the rerun stopped: %q", r.Stopped)
 	}
 	w.issue(origin, "DD1")
-	if got := w.host.Get(origin, w.issue(origin, "CC1.5").Number); got.State != "closed" {
+	if got := w.host.Now(origin, w.issue(origin, "CC1.5").Number); got.State != "closed" {
 		t.Error("the rerun did not finish the dropped CC1.5")
 	}
 	n := w.writes()
@@ -504,14 +504,14 @@ func TestDuplicateAfterLag(t *testing.T) {
 			w.host.Edit(origin, cp.Number, func(x *issues.Issue) { x.Comments = 1 })
 		}
 		r := w.run(true)
-		got := w.host.Get(origin, cp.Number)
+		got := w.host.Now(origin, cp.Number)
 		switch {
 		case !touched && (got.State != "closed" || got.StateReason != "duplicate"):
 			t.Errorf("untouched copy: %s %s", got.State, got.StateReason)
 		case touched && (got.State != "open" || !noted(r, cp.Ref())):
 			t.Errorf("touched copy: %s, notes %+v", got.State, r.Notes)
 		}
-		if w.host.Get(origin, bb.Number).State != "open" {
+		if w.host.Now(origin, bb.Number).State != "open" {
 			t.Error("the first issue was closed")
 		}
 	}

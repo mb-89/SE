@@ -100,8 +100,8 @@ func (f *Fake) Refuse(waits ...time.Duration) {
 	f.refusals = append(f.refusals, waits...)
 }
 
-// Get gives the issue now.
-func (f *Fake) Get(repo string, number int) Issue {
+// Now gives the issue as it is now, with no read counted: for a test's own checks.
+func (f *Fake) Now(repo string, number int) Issue {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.get(repo, number)
@@ -158,7 +158,7 @@ func (f *Fake) write(op, repo string, number int, what string) error {
 
 func (f *Fake) find(repo string, number int) (*fakeIssue, error) {
 	if number < 1 || number > len(f.issues[repo]) {
-		return nil, fmt.Errorf("%s#%d: not found", repo, number)
+		return nil, fmt.Errorf("%s#%d: %w", repo, number, ErrNotFound)
 	}
 	return f.issues[repo][number-1], nil
 }
@@ -193,6 +193,16 @@ func (f *Fake) List(repo string, labels []string) ([]Issue, error) {
 		}
 	}
 	return out, nil
+}
+
+func (f *Fake) Get(repo string, number int) (Issue, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.Reads++
+	if _, err := f.find(repo, number); err != nil {
+		return Issue{}, err
+	}
+	return f.get(repo, number), nil
 }
 
 func (f *Fake) Create(repo string, in NewIssue) (Issue, error) {

@@ -4,6 +4,7 @@
 package issues
 
 import (
+	"errors"
 	"fmt"
 	"time"
 )
@@ -57,6 +58,9 @@ type Host interface {
 	// List gives all issues, open and closed, that carry every one of labels, oldest first. Pull requests are not
 	// issues.
 	List(repo string, labels []string) ([]Issue, error)
+	// Get gives one issue. A missing issue is ErrNotFound. The real door sends If-None-Match with the ETag of its
+	// last read of the issue, so an unchanged issue costs no rate (SP4, VC3.1).
+	Get(repo string, number int) (Issue, error)
 	Create(repo string, in NewIssue) (Issue, error)
 	Update(repo string, number int, c Change) (Issue, error)
 	// AddLabels adds labels to the issue and keeps its other labels.
@@ -77,3 +81,6 @@ type RateLimited struct{ Wait time.Duration }
 func (r *RateLimited) Error() string {
 	return fmt.Sprintf("the host refused the write for its rate limit; try again in %s", r.Wait)
 }
+
+// ErrNotFound is the error of a read or a write of an issue the repository does not have.
+var ErrNotFound = errors.New("no such issue")
