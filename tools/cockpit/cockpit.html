@@ -136,8 +136,8 @@ code { font-size: 90%; background: var(--panel); padding: 0 4px; border-radius: 
      open the token, click <b>Revoke</b>.</p>
   <p><b>Your answers are yours.</b> The page writes with your token, so GitHub shows your login on each answer.
      A colleague with their own token for the same repository works the same queue, and their answers count as theirs.
-     An answer counts only when a person wrote it: GitHub marks what an agent writes through an app, and the page
-     does not count those.</p>
+     Any login with write access to the repository can answer. The page shows who wrote each answer, and the app
+     it came through, if any.</p>
   <p><b>Any repository.</b> The cockpit works for any GitHub repository whose agents write their issues in SE's
      issue protocol. The repository is a setting below; the file itself holds no data.</p>
   <form id="help-form" method="dialog">
@@ -229,10 +229,8 @@ code { font-size: 90%; background: var(--panel); padding: 0 4px; border-radius: 
   const itemEls = new Map();       // number -> <details>
   const opened = new Map();        // number -> {etag, issue} of the copy the person reads
   const proof = new Map();         // number -> {ok, why, etag, updated}
-  const ownProblem = new Map();    // number -> text (own write not proven)
   const pendingLabels = [];        // label changes to retry
   let me = null;                   // token user
-  let meIsBot = false;
   let headEtag = null;
   let lastSeen = null;
   let polls = 0;
@@ -295,12 +293,11 @@ code { font-size: 90%; background: var(--panel); padding: 0 4px; border-radius: 
     const s = stateOf(i);
     if (s.length > 1) return { q: 'problem', why: 'two state labels: ' + s.join(', ') };
     const st = s[0] || null;
-    if (ownProblem.has(i.number)) return { q: 'problem', why: ownProblem.get(i.number), keep: st === 'se:wait-input' || st === 'se:wait-output' ? 'waiting' : null, st };
     if (st === 'se:wait-input' || st === 'se:wait-output') return { q: 'waiting', st };
     if (st === 'se:design' || st === 'se:build') return { q: 'working', st };
     if (ANSWERED[st]) {
       const p = proof.get(i.number);
-      if (!p || !p.ok) return { q: 'problem', why: 'answer not proven' + (p && p.why ? ' (' + p.why + ')' : '') };
+      if (!p || !p.ok) return { q: 'problem', why: 'no valid answer' + (p && p.why ? ' (' + p.why + ')' : '') };
       return st === 'se:accepted' ? { q: 'done' } : { q: 'buffer', st };
     }
     const blocked = (i.issue_dependencies_summary && i.issue_dependencies_summary.blocked_by) || 0;
@@ -308,7 +305,7 @@ code { font-size: 90%; background: var(--panel); padding: 0 4px; border-radius: 
   }
   const STATE_WORDS = { 'se:design': 'designing', 'se:wait-input': 'design input', 'se:input-blessed': 'input blessed', 'se:build': 'building', 'se:wait-output': 'output', 'se:sent-back': 'sent back', null: 'ready' };
 
-  // ---------- Proof of a person (D14) ----------
+  // ---------- The answer of an answered item (D14): who wrote it is shown, not judged ----------
   function parseAnswer(body) {
     const m = /^<!-- se:answer (\{.*?\}) -->/.exec(body || '');
     if (!m) return null;
@@ -318,12 +315,10 @@ code { font-size: 90%; background: var(--panel); padding: 0 4px; border-radius: 
     if (!comment) return { ok: false, why: 'no answer' };
     const a = parseAnswer(comment.body);
     if (!a || a.bad || a.v !== 1) return { ok: false, why: 'unreadable answer' };
-    if (!comment.user || !comment.user.login) return { ok: false, why: 'no author' };
-    if (comment.user.type === 'Bot' || /\[bot\]$/.test(comment.user.login)) return { ok: false, why: 'written by the bot ' + comment.user.login };
-    if (comment.performed_via_github_app != null) return { ok: false, why: 'written through an app' };
     const rule = ANSWERED[st];
     if (rule && ((rule[0] && a.tab !== rule[0]) || !rule[1].includes(a.act))) return { ok: false, why: 'answer does not match the state' };
-    return { ok: true, by: comment.user.login };
+    const app = comment.performed_via_github_app;
+    return { ok: true, by: (comment.user && comment.user.login) || 'unknown', via: app ? (app.slug || app.name || 'an app') : null };
   }
   async function checkProofs(force) {
     for (const i of issues.values()) {
@@ -341,7 +336,7 @@ code { font-size: 90%; background: var(--panel); padding: 0 4px; border-radius: 
       }
       const answers = comments.filter((c) => parseAnswer(c.body));
       const j = judge(answers[answers.length - 1], s[0]);
-      proof.set(i.number, { ok: j.ok, why: j.why, by: j.by, etag: r.etag, updated: i.updated_at, comments });
+      proof.set(i.number, { ok: j.ok, why: j.why, by: j.by, via: j.via, etag: r.etag, updated: i.updated_at, comments });
     }
   }
 
@@ -466,7 +461,8 @@ code { font-size: 90%; background: var(--panel); padding: 0 4px; border-radius: 
         const d = itemEl(i);
         let tag = STATE_WORDS[c.st] || '';
         if (q.id === 'working' && i.assignee) tag += ' · ' + i.assignee.login;
-        if (q.id === 'buffer' && proof.get(i.number) && proof.get(i.number).by) tag += ' by ' + proof.get(i.number).by;
+        const pr = proof.get(i.number);
+        if (q.id === 'buffer' && pr && pr.by) tag += ' by ' + pr.by + (pr.via ? ' via ' + pr.via : '');
         $('.tag', d).textContent = tag;
         d.dataset.state = c.st || '';
         if (box.children[idx] !== d) box.insertBefore(d, box.children[idx] || null);
@@ -564,7 +560,6 @@ code { font-size: 90%; background: var(--panel); padding: 0 4px; border-radius: 
   function tabOf(i) { return stateOf(i)[0] === 'se:wait-output' ? 'output' : 'input'; }
   function writeBlock() {
     if (!me) return 'The token user is not known yet.';
-    if (meIsBot) return 'This token belongs to the bot ' + me + '. Only a person answers.';
     return null;
   }
   async function openPanel(n) {
@@ -643,14 +638,6 @@ code { font-size: 90%; background: var(--panel); padding: 0 4px; border-radius: 
       const line = '<!-- se:answer ' + JSON.stringify({ v: 1, tab, act, body_sha256: hash }) + ' -->';
       const body = line + '\n**' + HUMAN[tab][act] + '** (' + (tab === 'output' ? 'output' : 'design input') + ')' + (text ? '\n\n' + text : '') + '\n';
       const c = await gh(repoPath() + '/issues/' + n + '/comments', { method: 'POST', body: { body } });
-      // D14: check what GitHub stored.
-      const j = judge(c.data, AFTER[tab][act]);
-      if (!j.ok) {
-        ownProblem.set(n, 'answer not proven (' + j.why + ')');
-        msg.textContent = 'Your answer was stored, but GitHub marks it as not proven (' + j.why + '). The state was not changed.';
-        render();
-        return;
-      }
       pendingLabels.push({ n, remove: waitLabel, add: AFTER[tab][act] });
       await retryLabels();
       msg.className = 'msg ok';
@@ -747,7 +734,6 @@ code { font-size: 90%; background: var(--panel); padding: 0 4px; border-radius: 
     try {
       const u = await gh('/user');
       me = u.data.login;
-      meIsBot = u.data.type === 'Bot' || /\[bot\]$/.test(me);
       const block = writeBlock();
       if (block) setBanner(block, 'login');
       await fullRead();

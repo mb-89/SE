@@ -244,7 +244,7 @@ test('T9 the sanitizer removes scripts, handlers and javascript links', async (b
   eq(outside.length, 0, 'no request to other hosts');
 });
 
-test('T10 401 opens help; 403 Retry-After pauses; a bot token cannot answer', async (b, fake) => {
+test('T10 401 opens help; 403 Retry-After pauses', async (b, fake) => {
   seedStates(fake);
   {
     const { page, ctx } = await open(b, fake, { storage: { 'se-cockpit.token': 'wrong' } });
@@ -263,17 +263,6 @@ test('T10 401 opens help; 403 Retry-After pauses; a bot token cannot answer', as
     await until(async () => fake.log.length > n0, 4000, 'polls again after the wait');
     await ctx.close();
   }
-  {
-    fake.tokens['tok-agent'] = 'agent[bot]';
-    const { page } = await open(b, fake, { storage: { 'se-cockpit.token': 'tok-agent' } });
-    await ready(page);
-    assert((await page.textContent('#banner')).includes('agent[bot]'), 'banner names the bot');
-    await openItem(page, 4);
-    await page.click('[data-item="4"] button[data-act="bless"]', { force: true });
-    await new Promise((r) => setTimeout(r, 300));
-    eq(fake.issues.get(4).comments.length, 0, 'no write with a bot token');
-    assert(await page.$eval('[data-item="4"] button[data-act="bless"]', (x) => x.disabled), 'buttons disabled');
-  }
 });
 
 test('T11 the API base stays local; the token goes nowhere else', async (b, fake) => {
@@ -285,36 +274,32 @@ test('T11 the API base stays local; the token goes nowhere else', async (b, fake
   for (const r of fake.log) eq(r.auth, 'Bearer ' + TOKEN, 'token only to the fake');
 });
 
-test('T13 proof of a person: only an answer by a user without an app mark counts', async (b, fake) => {
-  fake.add({ number: 30, title: 'Proven', labels: ['se:package', 'se:iter-2', 'se:input-blessed'], body: INPUT_BODY, comments: [{ body: answer('input', 'bless', INPUT_BODY) }] });
+test('T13 any answer counts; the page shows who wrote it and through which app', async (b, fake) => {
+  fake.add({ number: 30, title: 'Person', labels: ['se:package', 'se:iter-2', 'se:input-blessed'], body: INPUT_BODY, comments: [{ body: answer('input', 'bless', INPUT_BODY) }] });
   fake.add({ number: 31, title: 'App mark', labels: ['se:package', 'se:iter-2', 'se:input-blessed'], body: INPUT_BODY, comments: [{ body: answer('input', 'bless', INPUT_BODY), performed_via_github_app: { slug: 'claude' } }] });
-  fake.add({ number: 32, title: 'Other login', labels: ['se:package', 'se:iter-2', 'se:sent-back'], body: INPUT_BODY, comments: [{ body: answer('input', 'send-back', INPUT_BODY), user: { login: 'helper[bot]', type: 'Bot' } }] });
-  fake.add({ number: 35, title: 'Colleague', labels: ['se:package', 'se:iter-2', 'se:sent-back'], body: INPUT_BODY, comments: [{ body: answer('input', 'send-back', INPUT_BODY), user: { login: 'colleague', type: 'User' } }] });
-  fake.add({ number: 33, title: 'Forged after', labels: ['se:package', 'se:iter-2', 'se:accepted'], body: OUTPUT_BODY, comments: [{ body: answer('output', 'bless', OUTPUT_BODY) }, { body: answer('output', 'bless', OUTPUT_BODY), performed_via_github_app: { slug: 'claude' } }] });
+  fake.add({ number: 32, title: 'Bot', labels: ['se:package', 'se:iter-2', 'se:sent-back'], body: INPUT_BODY, comments: [{ body: answer('input', 'send-back', INPUT_BODY), user: { login: 'helper[bot]', type: 'Bot' } }] });
+  fake.add({ number: 33, title: 'Wrong act', labels: ['se:package', 'se:iter-2', 'se:sent-back'], body: INPUT_BODY, comments: [{ body: answer('input', 'bless', INPUT_BODY) }] });
   fake.add({ number: 34, title: 'No answer', labels: ['se:package', 'se:iter-2', 'se:input-blessed'], body: INPUT_BODY });
   const { page } = await open(b, fake);
   await ready(page);
-  eq(JSON.stringify(await items(page, 'buffer')), '[30,35]', 'only the proven items in the buffer');
-  assert((await page.textContent('[data-item="35"]')).includes('by colleague'), 'the answer counts as the colleague\'s');
-  for (const n of [31, 32, 33, 34]) {
-    const t = await page.textContent('#problems [data-problem-item="' + n + '"]');
-    assert(t.includes('answer not proven'), '#' + n + ' listed: ' + t);
-  }
-  assert(!(await page.$('#problems [data-problem-item="30"]')), '#30 not a problem');
-  assert(!(await page.$('#problems [data-problem-item="35"]')), '#35 not a problem');
-  eq(await page.getAttribute('#footer', 'data-done'), '0', 'unproven accept is not done');
+  eq(JSON.stringify(await items(page, 'buffer')), '[30,31,32]', 'every readable answer counts');
+  assert((await page.textContent('[data-item="30"]')).includes('by pat-person') && !(await page.textContent('[data-item="30"]')).includes('via'), 'author shown');
+  assert((await page.textContent('[data-item="31"]')).includes('by pat-person via claude'), 'app shown');
+  assert((await page.textContent('[data-item="32"]')).includes('by helper[bot]'), 'bot shown');
+  for (const n of [33, 34]) assert((await page.textContent('#problems [data-problem-item="' + n + '"]')).includes('no valid answer'), '#' + n + ' listed');
 });
 
-test('T14 own write checked: a stored comment with an app mark is not proven', async (b, fake) => {
+test('T14 a bot token can answer; the answer shows as the bot\'s', async (b, fake) => {
   seedStates(fake);
+  fake.tokens['tok-agent'] = 'agent[bot]';
   fake.appMarkOnWrite = { slug: 'claude' };
-  const { page } = await open(b, fake, { poll: 60000 });
+  const { page } = await open(b, fake, { storage: { 'se-cockpit.token': 'tok-agent' } });
   await ready(page);
   await openItem(page, 4);
   await page.click('[data-item="4"] button[data-act="bless"]');
-  await until(async () => (await page.textContent('[data-item="4"] .msg')).includes('not proven'), 5000, 'own write not proven');
-  assert(fake.issues.get(4).labels.includes('se:wait-input'), 'labels not moved');
-  assert(await page.$('#problems [data-problem-item="4"]'), 'listed as a problem');
+  await until(() => fake.issues.get(4).labels.includes('se:input-blessed'), 5000, 'blessed');
+  await until(async () => (await items(page, 'buffer')).includes(4), 5000, 'in the buffer');
+  assert((await page.textContent('[data-item="4"]')).includes('by agent[bot] via claude'), 'shown as the bot\'s, via the app');
 });
 
 test('T15 any account: a colleague with their own token answers, and it counts as theirs', async (b, fake) => {
