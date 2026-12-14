@@ -198,6 +198,28 @@ Findings:
 4. **NATS gives "add at run time" too, but at 12.8 MB.** The socket door with `serve` frames gives the same for
    about 0.6 MB.
 
+## Python on Windows for option B (not run)
+
+This paragraph is from documentation and memory. Nothing in it was run.
+
+- **AF_UNIX:** CPython on Windows has no `socket.AF_UNIX`. The request for it is an open item in the CPython tracker.
+  So a Python component on Windows cannot open the unix socket door.
+- **Named pipe, stdlib:** `multiprocessing.connection.Client(r'\\.\pipe\<name>')` opens a named pipe with the
+  standard library. It uses a pipe in message mode: one write is one message, with no length prefix. The Go side
+  would need a named pipe listener. Go's standard library has none, so this adds `github.com/Microsoft/go-winio`.
+- **Named pipe, pywin32:** `win32pipe` and `win32file` give full control. This adds a package to each Python
+  component.
+- **Loopback TCP with the same frames:** Python's `socket` module with `AF_INET` reads and writes the 4-byte length
+  frame in about 20 lines. The door gets a listener from the host (see the sketch), so the host can hand it a
+  second listener on `127.0.0.1`. The frame code stays one. Any local user can reach a loopback port, so the
+  workspace token is the only guard there.
+- **Localhost HTTP:** `http.client` or `urllib` in the standard library. This works only if the hub has the HTTP door
+  of pages, and an outside responder over HTTP is awkward (option C).
+
+The simplest choice for option B: the same frame door on a loopback TCP listener, as the fallback for clients with
+no AF_UNIX. It adds no dependency on either side. A named pipe adds `go-winio` and gives only file-like access
+rules.
+
 What this means for the options below: B and D hold. The door is the hub's one native bridgehead. Other
 bridgeheads are processes that attach through it, when a module needs blocking work.
 
