@@ -23,6 +23,7 @@ import (
 	"se/internal/io/statedir"
 	"se/internal/msg"
 	"se/internal/msg/kit"
+	"se/internal/testkit/cost"
 	"se/internal/vc"
 )
 
@@ -540,13 +541,31 @@ func TestSaveFailureWarns(t *testing.T) {
 	}
 }
 
-// T10 (the card, timed): 2,000 items index within the Q2.next share of Items, and a restart reads nothing.
+// T10 (the card): 2,000 items index within the Q2.next share of Items, and a restart reads nothing. The cost is
+// counted in instructions (internal/testkit/cost); the wall time is in overhaul_test.go.
 func TestTwoThousandItems(t *testing.T) {
 	const n = 2000
 	// Budgets (ch5/i2/fit/budgets.md, Q2.next): Items has 13 s for a cold index of 2,000 items (Q18), and 0.2 s
-	// when warm. The test asserts half the cold budget and the whole warm budget: half of 0.2 s failed under the
-	// load of the full suite run twice (hub on and off). Time belongs to the overhaul tier: this only guards the margin.
+	// when warm. The test holds half the cold budget and the whole warm budget.
 	const cold, warm = 13 * time.Second / 2, 200 * time.Millisecond
+	w := twoThousand(t, n)
+	cost.AtMost(t, "cold index", cold, func() { w.start() })
+	x, s := w.start()
+	if !s.Rebuilt || x.Len() != n || s.Read != n {
+		t.Errorf("stats %+v; want a build that read %d items", s, n)
+	}
+	if b := x.Broken(); len(b) != 0 {
+		t.Errorf("%d broken links, first %v", len(b), b[0])
+	}
+	cost.AtMost(t, "restart", warm, func() { w.start() })
+	x, s = w.start()
+	if s.Rebuilt || s.Read != 0 || x.Len() != n {
+		t.Errorf("stats %+v; want a reconcile with no read", s)
+	}
+}
+
+// twoThousand gives a committed world of n items in 40 folders, each with two links.
+func twoThousand(t *testing.T, n int) *world {
 	w := newWorld(t)
 	for i := range n {
 		w.seed(fmt.Sprintf("docs/r%02d/R%d.md", i%40, i), item(fmt.Sprintf("R%d", i), "Requirement",
@@ -554,63 +573,40 @@ func TestTwoThousandItems(t *testing.T) {
 				strings.Repeat("A line of prose for the size of a real item. ", 20))))
 	}
 	w.commit()
-
-	t0 := time.Now()
-	x, s := w.start()
-	took := time.Since(t0)
-	t.Logf("cold index of %d items: %v (assert %v, Q2.next share 13 s)", n, took, cold)
-	if !s.Rebuilt || x.Len() != n || s.Read != n {
-		t.Errorf("stats %+v; want a build that read %d items", s, n)
-	}
-	if took > cold && !raceOn {
-		t.Errorf("the cold index took %v; want at most %v", took, cold)
-	}
-	if b := x.Broken(); len(b) != 0 {
-		t.Errorf("%d broken links, first %v", len(b), b[0])
-	}
-
-	t0 = time.Now()
-	x, s = w.start()
-	took = time.Since(t0)
-	t.Logf("restart of %d items: %v, %d read (assert %v, warm 0.2 s)", n, took, s.Read, warm)
-	if s.Rebuilt || s.Read != 0 || x.Len() != n {
-		t.Errorf("stats %+v; want a reconcile with no read", s)
-	}
-	if took > warm && !raceOn {
-		t.Errorf("the restart took %v; want at most %v", took, warm)
-	}
+	return w
 }
 
-// T11 (Q21.a, Q21.c, timed): at 50,000 items a search, a link query and a hash query each answer within 100 ms.
+// T11 (Q21.a, Q21.c): at 50,000 items a search, a link query and a hash query each cost at most 100 ms, counted
+// in instructions (internal/testkit/cost). The wall time is in overhaul_test.go.
 func TestQueriesAtFiftyThousand(t *testing.T) {
 	if testing.Short() {
 		t.Skip("50,000 items: not in -short")
 	}
-	const n = 50000
 	const budget = 100 * time.Millisecond
-	es := make([]Entry, 0, n)
-	for i := range n {
-		es = append(es, parse(fmt.Sprintf("docs/R%d.md", i), []byte(item(fmt.Sprintf("R%d", i), "Requirement",
-			fmt.Sprintf("Traces to [[R%d]]. %s", (i+1)%n, strings.Repeat("Prose of a real item. ", 10))))))
+	x := needleIndex()
+	for _, q := range indexQueries(x) {
+		if !q.ok() {
+			t.Errorf("%s: wrong answer", q.name)
+		}
+		cost.AtMost(t, q.name, budget, func() { q.ok() })
 	}
+}
+
+// needleIndex gives the index of 50,000 items where R31337 holds the word quokka.
+func needleIndex() *Index {
+	es := fiftyThousand(50000)
 	es[31337] = parse("docs/R31337.md", []byte(item("R31337", "Requirement", "The needle word is quokka.")))
-	x := fromEntries(es)
-	timed := func(name string, f func() bool) {
-		t0 := time.Now()
-		ok := f()
-		took := time.Since(t0)
-		t.Logf("%s at %d items: %v (budget %v)", name, n, took, budget)
-		if !ok {
-			t.Errorf("%s: wrong answer", name)
-		}
-		if took > budget && !raceOn {
-			t.Errorf("%s took %v; want at most %v", name, took, budget)
-		}
+	return fromEntries(es)
+}
+
+// indexQueries are the queries of T11 (TestQueriesAtFiftyThousand, and the overhaul).
+func indexQueries(x *Index) []query {
+	return []query{
+		{"search", func() bool { return slices.Equal(x.Search("QUOKKA"), []string{"docs/R31337.md"}) }},
+		{"link query", func() bool {
+			ls := x.Links("docs/R49999.md")
+			return len(ls) == 1 && ls[0].To == "docs/R0.md"
+		}},
+		{"hash query", func() bool { h, ok := x.Hash("docs/R4242.md"); return ok && len(h) == 64 }},
 	}
-	timed("search", func() bool { return slices.Equal(x.Search("QUOKKA"), []string{"docs/R31337.md"}) })
-	timed("link query", func() bool {
-		ls := x.Links("docs/R49999.md")
-		return len(ls) == 1 && ls[0].To == "docs/R0.md"
-	})
-	timed("hash query", func() bool { h, ok := x.Hash("docs/R4242.md"); return ok && len(h) == 64 })
 }

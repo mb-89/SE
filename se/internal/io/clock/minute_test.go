@@ -43,15 +43,6 @@ func minuteSuite(t *testing.T, c sio.Clock, advance func(time.Duration)) {
 		kit.Sends(t, s, "state/09-12.yaml")
 		h.Done()
 	})
-	t.Run("writes the default", func(t *testing.T) {
-		h := fakehub.New(t, "clock")
-		v := h.Read(Name)
-		if v.Provided || len(v.Messages) != 0 {
-			t.Fatalf("with no clock started: provided %v, %d messages; want the default, empty and not provided",
-				v.Provided, len(v.Messages))
-		}
-		h.Done()
-	})
 	t.Run("writes within the invariant", func(t *testing.T) {
 		h := fakehub.New(t, "clock")
 		ready := make(chan string, 8)

@@ -292,25 +292,28 @@ func asJSON(t *testing.T, v any) string {
 	return string(b)
 }
 
-// sample gives a reply of the type: the first recorded fixture of the kit that shows something, as the reply's answer.
+// samples names the recorded example whose reply each answer type takes: one that shows something, so the test
+// proves that the answer is printed.
+func samples() map[string]string {
+	return map[string]string{
+		"answer":   "answer/what-is-dsm.yaml",
+		"settings": "settings/a-session-setting.yaml",
+	}
+}
+
+// sample gives the reply of the example that samples names for the type, as the reply's answer.
 func sample(t *testing.T, typ string) (json.RawMessage, msg.Message) {
 	t.Helper()
-	for _, f := range kit.Fixtures() {
-		if filepath.Dir(f) != typ {
-			continue
-		}
-		m := kit.Load(t, f)[0]
-		if a, ok := m.(*msg.Answer); ok && a.Text == "" {
-			continue // an empty answer shows nothing, so it cannot prove the answer is printed
-		}
-		b, err := msg.Encode(m)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return json.RawMessage(`{"answer":` + string(b) + `}`), m
+	f, ok := samples()[typ]
+	if !ok {
+		t.Fatalf("no example named for a reply of %s; add one to samples", typ)
 	}
-	t.Fatalf("the kit has no fixture of %s", typ)
-	return nil, nil
+	m := kit.Load(t, f)[0]
+	b, err := msg.Encode(m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return json.RawMessage(`{"answer":` + string(b) + `}`), m
 }
 
 // L5 (contracts.md, shell): for each example of a shell line, the fake responder answers; the command sends the

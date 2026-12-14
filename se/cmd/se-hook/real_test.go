@@ -14,16 +14,58 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/msg"
+	"se/internal/testkit/cost"
 )
 
-// R1 (SE_REAL=1, the card's budget): the built se-hook program answers a PreToolUse through a real hub in under
-// 50 ms per call, its own start included. The test process holds the guard/check responder; se-hook joins the hub
-// that the test started with the built se program.
+// R1 (SE_REAL=1, the card's budget): the built se-hook program answers a PreToolUse through a real hub at a cost
+// of at most 50 ms per call, its own start included, counted in instructions under Cachegrind (the hub is another
+// process and is not counted). The test process holds the guard/check responder; se-hook joins the hub that the
+// test started with the built se program. The wall time is in overhaul_test.go.
 func TestRealHookTime(t *testing.T) {
 	if os.Getenv("SE_REAL") != "1" {
 		t.Skip("the real hub and the built programs: SE_REAL=1")
 	}
 	const budget, n = 50 * time.Millisecond, 20
+	r := newRealRig(t)
+	if code, out, errs := r.send([]byte(`{"session_id":"s-1","hook_event_name":"SessionStart","source":"startup"}`)); code != 0 || out != "" || errs != "" {
+		t.Errorf("SessionStart: exit %d, stdout %q, stderr %q; want a silent write", code, out, errs)
+	}
+	select {
+	case e := <-r.got:
+		if e != "start" {
+			t.Errorf("the watcher got %q; want start", e)
+		}
+	case <-time.After(2 * time.Second): // hang safety: the write never came
+		t.Errorf("the watcher of session/events got no write of the ended se-hook")
+	}
+	for range n {
+		if code, out, errs := r.call("git status"); code != 0 || out != "" || errs != "" {
+			t.Fatalf("git status: exit %d, stdout %q, stderr %q; want a silent pass", code, out, errs)
+		}
+	}
+	if code, out, errs := cost.AtMostCommand(t, "one PreToolUse", budget, r.cmd(r.pre("git status"))); code != 0 || out != "" || errs != "" {
+		t.Errorf("git status under Cachegrind: exit %d, stdout %q, stderr %q; want a silent pass", code, out, errs)
+	}
+	if code, _, errs := r.call("git push --force origin main"); code != 2 || !strings.Contains(errs, "push a branch") {
+		t.Errorf("a refused call: exit %d, stderr %q; want exit 2 with the remedy", code, errs)
+	}
+}
+
+// realRig is the built se and se-hook with a real hub, a guard/check responder that refuses a force push, and a
+// watcher of session/events.
+type realRig struct {
+	t         *testing.T
+	bin, proj string
+	exe       string
+	env       []string
+	got       chan string
+}
+
+func newRealRig(t *testing.T) *realRig {
+	t.Helper()
+	if os.Getenv("SE_HUB_OFF") == "1" { // the built se-hook then uses a bus in its own process, never this hub
+		t.Skip("a real hub: not with the hub off (SE_HUB_OFF=1)")
+	}
 	tmp := t.TempDir()
 	bin, run, proj := filepath.Join(tmp, "bin"), filepath.Join(tmp, "run"), filepath.Join(tmp, "proj")
 	for _, d := range []string{bin, run, proj} {
@@ -81,54 +123,38 @@ func TestRealHookTime(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer stop()
-	send := func(in []byte) (int, string, string, time.Duration) {
-		c := exec.Command(filepath.Join(bin, "se-hook"+exe))
-		c.Dir, c.Env, c.Stdin = proj, env, bytes.NewReader(in)
-		var out, errs bytes.Buffer
-		c.Stdout, c.Stderr = &out, &errs
-		t0 := time.Now()
-		err := c.Run()
-		took := time.Since(t0)
-		code := 0
-		if e, ok := err.(*exec.ExitError); ok {
-			code = e.ExitCode()
-		} else if err != nil {
-			t.Fatal(err)
-		}
-		return code, out.String(), errs.String(), took
-	}
-	call := func(line string) (int, string, string, time.Duration) {
-		in, _ := json.Marshal(map[string]any{"session_id": "s-1", "cwd": proj, "hook_event_name": "PreToolUse",
-			"tool_name": "Bash", "tool_input": map[string]any{"command": line}})
-		return send(in)
-	}
-	if code, out, errs, _ := send([]byte(`{"session_id":"s-1","hook_event_name":"SessionStart","source":"startup"}`)); code != 0 || out != "" || errs != "" {
-		t.Errorf("SessionStart: exit %d, stdout %q, stderr %q; want a silent write", code, out, errs)
-	}
-	select {
-	case e := <-got:
-		if e != "start" {
-			t.Errorf("the watcher got %q; want start", e)
-		}
-	case <-time.After(2 * time.Second):
-		t.Errorf("the watcher of session/events got no write of the ended se-hook")
-	}
-	call("git status") // the first call warms the file cache
-	var total time.Duration
-	for range n {
-		code, out, errs, took := call("git status")
-		if code != 0 || out != "" || errs != "" {
-			t.Fatalf("git status: exit %d, stdout %q, stderr %q; want a silent pass", code, out, errs)
-		}
-		total += took
-	}
-	per := total / n
-	t.Logf("se-hook with a real hub: %v per call (budget %v)", per, budget)
-	if per > budget {
-		t.Errorf("a call took %v; want at most %v", per, budget)
-	}
-	if code, _, errs, _ := call("git push --force origin main"); code != 2 || !strings.Contains(errs, "push a branch") {
-		t.Errorf("a refused call: exit %d, stderr %q; want exit 2 with the remedy", code, errs)
-	}
+	t.Cleanup(stop)
+	return &realRig{t: t, bin: bin, proj: proj, exe: exe, env: env, got: got}
 }
+
+// cmd gives the se-hook program with the event in on standard input.
+func (r *realRig) cmd(in []byte) *exec.Cmd {
+	c := exec.Command(filepath.Join(r.bin, "se-hook"+r.exe))
+	c.Dir, c.Env, c.Stdin = r.proj, r.env, bytes.NewReader(in)
+	return c
+}
+
+// send runs se-hook once with the event in and gives its exit code and output.
+func (r *realRig) send(in []byte) (int, string, string) {
+	c := r.cmd(in)
+	var out, errs bytes.Buffer
+	c.Stdout, c.Stderr = &out, &errs
+	err := c.Run()
+	code := 0
+	if e, ok := err.(*exec.ExitError); ok {
+		code = e.ExitCode()
+	} else if err != nil {
+		r.t.Fatal(err)
+	}
+	return code, out.String(), errs.String()
+}
+
+// pre gives the PreToolUse event of a shell call of line.
+func (r *realRig) pre(line string) []byte {
+	in, _ := json.Marshal(map[string]any{"session_id": "s-1", "cwd": r.proj, "hook_event_name": "PreToolUse",
+		"tool_name": "Bash", "tool_input": map[string]any{"command": line}})
+	return in
+}
+
+// call sends the PreToolUse of a shell call of line.
+func (r *realRig) call(line string) (int, string, string) { return r.send(r.pre(line)) }

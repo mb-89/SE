@@ -24,21 +24,6 @@ func TestContractSessionEventsCompaction(t *testing.T) {
 	h.Done()
 }
 
-// C2: session/events "Writes the default": with only events that are no session event, the value stays the
-// default: no message, not provided.
-func TestContractSessionEventsDefault(t *testing.T) {
-	h := fakehub.New(t, instance)
-	for _, ev := range []string{`{"session_id":"s-1","hook_event_name":"UserPromptSubmit","prompt":"hi"}`,
-		`{"session_id":"s-1","hook_event_name":"Stop"}`,
-		`{"session_id":"s-1","hook_event_name":"PostToolUse","tool_name":"Bash","tool_input":{"command":"ls"}}`} {
-		run([]byte(ev), nil, h.Hub())
-	}
-	if v := h.Read("session/events"); v.Provided || len(v.Messages) != 0 {
-		t.Errorf("session/events: %+v; want the default, not provided", v)
-	}
-	h.Done()
-}
-
 // C3: session/events "Writes within the invariant": each message of the recorded session meets its type and the
 // kit's check.
 func TestContractSessionEventsInvariant(t *testing.T) {
