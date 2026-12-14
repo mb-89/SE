@@ -16,34 +16,35 @@ follows each later change of the plan, and nobody makes an issue by hand.
 ## For the person
 
 1. **Answer to your note:** you are right, there is no CLI command now. You never make these issues. An agent
-   writes them from the blessed plan, one issue per package, about 240 for this iteration. Today only 19 of them
-   exist, made by hand. A form in the cockpit for one new item of your own is a good idea.
+   keeps them in step with the blessed plan, one issue per package. The integrator filled `mb-89/SE` once by a
+   script: 203 issues. This package replaces that script. A form in the cockpit for one new item of your own is a
+   good idea.
    It is a cockpit feature, not this package (finding F5).
 2. **What you see:** after the run, the cockpit's Plan tab lists all packages of the iteration. Ready ones are in
    the Buffer, the others count as blocked until their blockers close.
 3. **Where:** SE items go into the repository of the project (`mb-89/SE`), as DEC-U43 says. The sandbox gets test
-   issues only. Your 19 hand-made issues in the sandbox are never changed.
+   issues only. Your test items in the sandbox are never changed.
 4. **Plan changes:** a run again writes only what changed. A package text goes into its issue only before you bless
    it; after your bless, SE never changes it and lists it instead. A dropped package that nobody started is closed
    as "not planned"; one that was started stays open and is listed for you.
-5. **Cost:** GitHub allows 500 issue writes an hour. A first run of about 240 packages makes about 620 writes, so it
-   takes a bit more than one hour and goes on by itself. A run with no change writes nothing.
+5. **First run:** it takes over the 203 issues that exist and makes the 35 that are missing. It changes nothing
+   you are reading now. About 340 writes, under GitHub's 500 an hour. A run with no change writes nothing.
 
 ## Bottom line
 
 A Go package `se/internal/issues` turns the cut into issues in the cockpit's format. It works through a small port,
 with a fake for every normal test. An agent starts it through one agent tool, `plan publish`, in the Work queue manifest;
-it has no shell command. It finds each issue by a hidden marker with the package ID. So a repeat run changes
-nothing, and it never adopts an issue it did not make. It creates all issues first, in plan order, then the links.
+it has no shell command. It finds each issue by a hidden marker with the package ID; the first run adopts the
+script's issues by the ID in the title. So a repeat run changes nothing. It creates all issues first, in plan order, then the links.
 
-What changed: reworked after the send-back; outcome first, no CLI command, an agent tool instead, and the target
-repository comes from the project's own remote.
+What changed: the first run now adopts the 203 issues that the integrator's one-off script made, and the tool
+replaces that script (DEC-U52).
 
 ## Interfaces
 
 | Way | Who calls | Through what | Request | Answer |
 |---|---|---|---|---|
-| In: publish the plan | an agent: the integrator today, the dispatcher (WQ2) later | MCP tool `plan publish` of `se mcp`, from the Work queue manifest (`places: tool` only); hub request `plan/publish` | `write` (bool, default false: a dry run), `iter` (text, default from the cut's folder `ch6/i<n>/`), `cut` (path, default `ch6/i<n>/packages.yaml`) | `msg.Answer`: `text` with the counts (created, updated, linked, unlinked, closed, writes left). Then the list "for the person" (changed after bless, dropped after start, foreign issues, duplicates); a refusal (`msg.Refusal`, cause, expectation, remedy) for a body above the limit, no token, or no GitHub remote |
+| In: publish the plan | an agent: the integrator today, the dispatcher (WQ2) later | MCP tool `plan publish` of `se mcp`, from the Work queue manifest (`places: tool` only); hub request `plan/publish` | `write` (bool, default false: a dry run), `iter` (text, default from the cut's folder `ch6/i<n>/`), `cut` (path, default `ch6/i<n>/packages.yaml`) | `msg.Answer`: `text` with the counts (created, updated, linked, unlinked, closed, writes left). Then the list "for the person" (changed after bless, dropped after start, two issues for one ID, duplicates); a refusal (`msg.Refusal`, cause, expectation, remedy) for a body above the limit, no token, or no GitHub remote |
 | Out: GitHub issues | this package | REST door `se/internal/io/github/plan.go`, HTTPS to `api.github.com`, version `2022-11-28`, token from `GH_TOKEN` | list issues (`labels`, `state=all`, `If-None-Match`), create, update (title, body, labels, state, reason), comment, blocked-by links (list, add, remove), labels (list, create) | JSON of the GitHub REST API; `ETag`, `Retry-After`, `x-ratelimit-*` headers |
 | In: the plan | this package | `sio.Files`: `ch6/i<n>/packages.yaml` and `ch7/i<n>/packages/<ID>.md` | | |
 | In: the repository | this package | `sio.VersionControl`: the URL of the remote `origin` gives `owner/name` | | |
@@ -68,8 +69,8 @@ repository comes from the project's own remote.
 | D2 | The repository is the project's own GitHub remote (`origin`). No setting and no flag. | DEC-U43: each item lives in the repository it is about. The sandbox holds tests only. | A `--repo` flag: one more choice for the person, and a way to write into the wrong repository. |
 | D3 | The logic is a plain Go package behind the port `issues.Host` (list, create, update, comment, links, labels). A fake runs every normal test. | Only what IS1.1 calls. Under DEC-U46 the package moves into the Work queue module with no change to its logic. | VC3.1's `host/issues`: its contract has only `read` and `write` of a body (finding F1). |
 | D4 | The real door is `se/internal/io/github/plan.go`: `net/http`, no local HTTP cache, `If-None-Match` on lists, the body length read back after each write. Its test runs against `httptest` on loopback. | Only doors meet the world. SP4 findings 2, 4 and 6. | `gh api` through the programs door: one more program on the person's machine. |
-| D5 | Each body starts, after its front matter, with one hidden line: `<!-- se:package {"v":1,"id":"IS1.1","iter":"2","cut":"<sha256>"} -->`. Then the versions list (DEC-U51) with row v1 "Initial version". Then the package text. `cut` is the SHA-256 of the package text as IS1.1 wrote it. | GitHub hides the comment. A title can change by hand. The hash tells IS1.1's own text from a text that a worker or the person wrote. | The title or the front matter `id`: the hand-made issues carry both, and would be adopted. |
-| D6 | An issue with the iteration label and a package ID, but no marker, is foreign. IS1.1 never writes to it, makes no second issue for that package, and lists it. | It protects work a person or an agent made by hand. Two issues for one package would split the queue. | Adopt it silently. |
+| D5 | Each body starts, after its front matter, with one hidden line: `<!-- se:package {"v":1,"id":"IS1.1","iter":"2","cut":"<sha256>"} -->`. Then the versions list (DEC-U51) with row v1 "Initial version". Then the package text. `cut` is the SHA-256 of the package text as IS1.1 wrote it. | GitHub hides the comment. A title can change by hand. The hash tells IS1.1's own text from a text that a worker or the person wrote. | The title alone: a title can change by hand. The title is used only once, to adopt an issue without a marker (D6). |
+| D6 | Adoption. An issue with `se:package`, the iteration label and the package ID in its title, but no marker, is adopted. If it is open with no state label or `se:design`, IS1.1 writes one body: the marker, the versions row, and its package text. Equal titles and labels get no write. With any other state, or closed, it writes nothing; the issue stays matched by its title. Two such issues for one ID: neither is touched, both are listed. | The integrator's one-off script made 203 issues with the card as body. DEC-U52: this tool replaces the script, so it takes over its issues. A body change while the person reads breaks the answer's hash. | Treat them as foreign: 203 duplicates. Write the marker into all of them: 7 wait for the person now, 50 are closed. |
 | D7 | Labels at create: `se:package` and `se:iter-<n>`. IS1.1 never sets a state label. Missing `se:` labels are created with a colour and a description; an existing label is never changed. | The protocol: no state label means ready or blocked; agents and the cockpit own the states. CP1 finding 2. | Overwrite colours on every run. |
 | D8 | Update rule: IS1.1 writes a new title or package text only under two conditions. The issue is open with no state label or `se:design`. Its package text still has the hash `cut`. Else it writes nothing and lists it. | The cockpit's rule: change the body only while the item is yours. After `se:wait-input` the person's answer refers to the text. | Never update: a card error would stay in the queue. |
 | D9 | Order: check bodies, list, labels, all creates in plan order. Then list again until all new issues are visible (at most 10 tries, 2 s apart). Then updates, links, dropped issues. | A link needs both issue numbers. The issue number is the plan order. SP4: up to 7.7 s from a write to the list. | Links per issue as it is made: a later blocker has no number yet. |
@@ -82,12 +83,14 @@ repository comes from the project's own remote.
 
 ## Rate cost
 
-Numbers for the current cut: 238 packages, 370 `in` links between them, 226 packages with a link. 500 packages scale
+Measured on `mb-89/SE` (read only): 203 `se:package` issues, 146 open with no state, 7 in `se:wait-input`, 50
+closed `se:accepted`, 211 blocked-by links, no marker. Numbers for the current cut: 238 packages, 370 `in` links between them, 226 packages with a link. 500 packages scale
 by the same ratios. Points count against 5,000 an hour; writes also against the documented 500 content writes an hour.
 
 | Run | 240 packages | 500 packages |
 |---|---|---|
-| First run | 3 list pages, 1 label list, 12 labels, 238 creates, 370 links: about 625 points and 620 writes. About 65 min: 500 writes, a wait to the end of the hour, then 120. | About 1,300 points and 1,292 writes. About 2 h 10 min. |
+| First run from nothing | 3 list pages, 1 label list, 12 labels, 238 creates, 370 links: about 625 points and 620 writes. About 65 min: 500 writes, a wait to the end of the hour, then 120. | About 1,300 points and 1,292 writes. About 2 h 10 min. |
+| First run on `mb-89/SE` now (adoption) | 3 list pages, 1 label list, about 190 link reads; 146 body writes (open, no state), 35 creates, about 160 links (370 wanted, 211 set): about 530 points and 340 writes, about 6 min. | Not measured. |
 | Repeat run, no change | 3 list pages, 1 label list, about 226 link reads: about 230 points, 0 writes, about 1 min. | About 480 points, 0 writes, about 2 min. |
 | One package changed | The repeat cost, plus 1 to 3 writes. | The same. |
 
@@ -107,8 +110,9 @@ no test depends on files other packages add):
   and read back. One issue each: title, labels, marker, versions row, body and blocked-by links equal the cut.
 - T2 `TestSecondRunWritesNothing`: a second run makes 0 writes.
 - T3 `TestFoundByMarkerNotTitle`: a title changed by hand is found and set back; a hand-edited text is not touched.
-- T4 `TestForeignIssueIsNotTouched`: an issue `IS1.1 ...` with `se:iter-2` and no marker gets 0 writes; no second
-  issue is made; it is listed.
+- T4 `TestAdoptsScriptIssues`: a fake like `mb-89/SE` now (cards as bodies, no markers, open, `se:wait-input` and
+  closed `se:accepted`). The open ones get one body write each; the others get none; no second issue is made. Two
+  issues for one ID are both listed and not touched.
 - T5 `TestDroppedPackage`: unstarted: unlinked, `se:dropped`, one comment, closed `not_planned`. With `se:build`: 0
   writes, listed.
 - T6 `TestBodyUpdateRule`: a changed file updates the text with no state and with `se:design`. With
