@@ -48,8 +48,8 @@ def cockpit_problems(body):
         out.append('no ## For the person')
     if re.search(r'^For the person:', body, re.M):
         out.append('old For the person line')
-    if ('##', 'Output') in heads:
-        out.append('a plan card has no Output')
+    if ('##', 'Design output') in heads:
+        out.append('a plan card has no design output')
     return out
 
 
@@ -132,6 +132,13 @@ class Changes(unittest.TestCase):
         self.assertEqual(cards.changes(pk, order, set(), have, DATE), [])
 
 
+class Done(unittest.TestCase):
+    def test_done_only_with_a_design_output(self):
+        self.assertTrue(cards.is_done('# X\n\n## For the person\n\n## Design output\n\n### For the person\n'))
+        self.assertFalse(cards.is_done('# X\n\n## For the person\n\n- a design input\n'))
+        self.assertFalse(cards.is_done('# X\n\n## Output\n\n### For the person\n'))  # DEC-U80, no old form (DEC-U66)
+
+
 class FakeGitHub:
     def __init__(self, issues):
         self.issues, self.calls = issues, []
@@ -156,7 +163,7 @@ class Main(unittest.TestCase):
             open(planf, 'w').write(PLAN)
             pdir = os.path.join(d, 'packages')
             os.mkdir(pdir)
-            open(os.path.join(pdir, 'AA1.1.md'), 'w').write('# AA1.1\n\n## For the person\n\n## Output\n\n### For the person\n')
+            open(os.path.join(pdir, 'AA1.1.md'), 'w').write('# AA1.1\n\n## For the person\n\n## Design output\n\n### For the person\n')
             open(os.path.join(pdir, 'BB1.md'), 'w').write('# BB1\n\n## For the person\n\n- a design input, no output yet\n')
             out = io.StringIO()
             with redirect_stdout(out):

@@ -4,7 +4,7 @@
 `## For the person`.
 
 What it does, per package of ch6/i2/packages.yaml, in plan order:
-- no issue yet: create it (closed and se:accepted when the package is done: its file has an Output);
+- no issue yet: create it (closed and se:accepted when the package is done: its file has `## Design output`, DEC-U80);
 - an open issue with no state label (a plan card no worker took): write its body again when the card changed or
   the body is not in shape; the versions list keeps its rows and gets one more;
 - an open issue with a state label (a worker's body): never written; listed when its body has no estimate_min;
@@ -112,8 +112,8 @@ def shape_problems(body):
         out.append('no ## For the person')
     if re.search(r'^For the person:', body, re.M):
         out.append('old For the person line')
-    if ('##', 'Output') in heads:
-        out.append('a plan card has no Output')
+    if ('##', 'Design output') in heads:
+        out.append('a plan card has no design output')
     return out
 
 
@@ -189,8 +189,9 @@ def git_show(ref, path):
 
 
 def is_done(text):
-    """A package is done when its file on the integration branch has its Output: only an accepted output merges."""
-    return re.search(r'^## Output\s*$', text or '', re.M) is not None
+    """A package is done when its file on the integration branch has its design output (DEC-U80): only an accepted
+    output merges. The old heading `## Output` is not read (DEC-U66)."""
+    return re.search(r'^## Design output\s*$', text or '', re.M) is not None
 
 
 def git_done(ref):
@@ -205,7 +206,7 @@ def main(argv=None, gh=gh_cli, pause=time.sleep):
     a.add_argument('--go', action='store_true', help='write; without it, only print what would change')
     a.add_argument('--ref', default=REF, help='the integration branch the plan is read from')
     a.add_argument('--plan', help='read the plan from this file instead of --ref')
-    a.add_argument('--packages-dir', help='the package files (one with an Output is done), with --plan')
+    a.add_argument('--packages-dir', help='the package files (one with a design output is done), with --plan')
     a.add_argument('--date', default=datetime.date.today().isoformat(), help='the date of a new version row')
     a.add_argument('--show', action='append', default=[], help='print the new body of this package id')
     a.add_argument('--log', default=os.path.join(HERE, 'made.json'), help='issues made so far (a run that stopped goes on)')

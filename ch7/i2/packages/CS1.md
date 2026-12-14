@@ -12,6 +12,7 @@ estimate_min: 90
 |---|---|---|
 | v1 | Card | From DEC-U68: no grandfathering for estimates. (CS1; PL1 is the plan-tool group.) |
 | v2 | Design implemented | Built; the Red and Output sections are new. |
+| v3 | Changed after a note | A package is done when its file has `## Design output` (DEC-U80). |
 
 # CS1 Every card in shape
 
@@ -33,7 +34,7 @@ estimate_min: 90
 - `verify65.py` now refuses a package without a positive `estimate_min`, a duplicate package id and a duplicate group id. Before, a duplicate was lost without a word.
 - `tools/cards.py` is now the card writer. Each body has the front matter with the estimate, the versions list, an `**Outcome:**` sentence and `## For the person`. It only prints by default; `--go` writes.
 - Choice: the writer rewrites only open plan cards that no worker took (no state label). A worker's body is never rewritten; the writer lists one without an estimate. Rejected: inserting the estimate into a worker's body.
-- Choice: a package counts as done only when its file has an `## Output` heading. The old script closed any package with a design input file.
+- Choice: a package counts as done only when its file has a `## Design output` heading (DEC-U80). The old script closed any package with a design input file. Until PS2.6 renames the headings, no package counts as done.
 - Risk: the writer has not run against GitHub. The integrator runs the dry run first, then `--go`.
 
 ### What was built
@@ -44,7 +45,7 @@ estimate_min: 90
 | `ch6/i2/verify65.py` | `load_plan(text)` reads the plan with a loader that keeps repeated keys and returns the errors. The script body is now `main()`, with the same output. |
 | `ch6/i2/test_verify65.py` | 7 tests: a good plan, a missing or bad estimate, a duplicate id in one group and in two groups, a duplicate group, the real plan. |
 | `tools/cards.py` | The card writer: `load_plan` (through `verify65.load_plan`), `card_body`, `shape_problems`, `changes`, `main` with `--go`, `--show`, `--ref`, `--plan`, `--packages-dir`, `--date`. GitHub goes through one injected `gh` function. |
-| `tools/test_cards.py` | 10 tests against a fake GitHub: the cockpit shape of every body, the YAML front matter, an old card's problems, the refused plan, create, rewrite, note, no change on another day, versions kept, closed issues untouched, dry run writes nothing, `--go` writes. |
+| `tools/test_cards.py` | 11 tests against a fake GitHub: the cockpit shape of every body, done only with `## Design output`, the YAML front matter, an old card's problems, the refused plan, create, rewrite, note, no change on another day, versions kept, closed issues untouched, dry run writes nothing, `--go` writes. |
 | `.gitignore` | `tools/made.json`, the writer's run log. |
 
 Run the tests: `python3 -m unittest discover -s ch6/i2 -p 'test_*.py'` and `python3 -m unittest discover -s tools -p 'test_*.py'`.
@@ -68,6 +69,7 @@ Then it links each open issue to the open issues it waits on ("blocked by"), as 
 - `test_refuses_a_duplicate_id_in_two_groups`: `AssertionError: 'AA1.2: duplicate package id' not found in []`
 - `test_refuses_a_duplicate_group_id`: `AssertionError: 'AA1: duplicate group id' not found in []`
 - `test_cards` (all 10): `ImportError: Failed to import test module: test_cards` from `CalledProcessError: ... git ... show origin/claude/happy-tesla-va0d5i-night:ch6/i2/packages.yaml`. The old script ran at import and read the integration branch; it had no functions to test. The test run had no `gh` on its path, so nothing reached GitHub.
+- `test_done_only_with_a_design_output` (after DEC-U80): `AssertionError: False is not true`; the writer still read `## Output`.
 - After verify65 had the checks, `test_the_real_plan_passes` failed with 238 `no estimate_min` lines, as expected, until the estimates were in.
 
 ### Differences from the design input
@@ -82,10 +84,11 @@ Then it links each open issue to the open issues it waits on ("blocked by"), as 
 - `cut64.py` still writes "No time estimates (DEC-U26)" into `packages.md`, and it reports 2 errors on the current plan that CS1 did not cause (`DEP2: not named after its group ST1`, `CP1 is not of kind page`). For PL1.
 - `cut64.py` refuses a duplicate key by an exception; `verify65.py` now lists it as an error. PL1 should take one reader.
 - The shape check in `tools/test_cards.py` copies the cockpit's regular expressions. A change in `cockpit.html` does not fail it. For CP1 or PL1: one shared check.
+- This file keeps its `## Output` heading. PS2.6 renames the headings of all package files at the same time (DEC-U80).
 - Old version rows with three columns are dropped at a rewrite (DEC-U66: no reader for an old format); the new row number counts only the kept rows.
 
 ### Time
 
-- **Work:** 5 (estimates from 238 cards, verify65 checks, the writer, the tests, the output)
-- **Overhead:** 5 (reading the brief, cockpit and scripts; merging the base; waiting for the Go tests; the report)
-- **Lost:** 1 (a test fake sent POST as GET; a refused commit option; a merge conflict on the changed cards)
+- **Work:** 7 (estimates from 238 cards, verify65 checks, the writer, the tests, the output)
+- **Overhead:** 7 (reading the brief, cockpit and scripts; merging the base twice; waiting for the Go tests; the report)
+- **Lost:** 1 (a test fake sent POST as GET; a refused commit option; a merge conflict on the changed cards, twice)
