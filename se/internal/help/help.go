@@ -88,7 +88,9 @@ func Serve(p sio.HubPort) (stop func(), err error) {
 	return p.Answer(Name, func(ask msg.Message) ([]msg.Message, error) { return Ask(p, ask) })
 }
 
-// Ask answers one ask of help/ask. It reads registry/manifests from p. It writes nothing.
+// Ask answers one ask of help/ask. It reads registry/manifests and settings/effective from p on each ask and keeps
+// neither (DEC-U46). A question about the value or the source of a key gets the resolve answer (EX1.2). It writes
+// nothing.
 func Ask(p sio.HubPort, ask msg.Message) ([]msg.Message, error) {
 	r, ok := ask.(*msg.Request)
 	if !ok {
@@ -112,6 +114,17 @@ func Ask(p sio.HubPort, ask msg.Message) ([]msg.Message, error) {
 	es, err := EntriesOf(v)
 	if err != nil {
 		return nil, err
+	}
+	sv, err := p.Read(SettingsName)
+	if err != nil {
+		return nil, err
+	}
+	ss, err := SettingsOf(sv)
+	if err != nil {
+		return nil, err
+	}
+	if a, ok := Resolve(ss, es, question); ok {
+		return []msg.Message{a}, nil
 	}
 	return []msg.Message{Answer(es, question)}, nil
 }
@@ -209,6 +222,9 @@ func way(e Entry) string {
 			s = append(s, "Call it: "+strings.Join(at, ", ")+". Help does not run it.")
 		}
 	case "parameter", "guard":
+		if e.Element != "" {
+			s = append(s, "Declared by the element "+e.Element+".")
+		}
 		s = append(s, "For its value and its source: se cfg get "+e.Topic+".")
 	}
 	if len(e.See) > 0 {
