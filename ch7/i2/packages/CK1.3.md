@@ -14,7 +14,7 @@ For the person:
   agent, a shell command, your editor or anything else, is checked within seconds (DEC-8d: a watcher in the daemon).
 - The open findings are kept current as one list. The agent, the status bar and the pages read that list; a
   finding reaches the agent within a minute (F10.a), with its severity, cause, expectation, remedy and why.
-- A check that reads the committed tree (the Git boundary check) runs when a commit lands, not on every save.
+- A check that reads the committed tree (the Git boundary check) runs when a new commit appears, not on every save.
 - If a monitor itself fails, that is a critical finding ("SE's own machinery is not in force"), never silence.
 - Checks runs as one process for every project on the machine that uses its version. It keeps nothing of a project
   in its own memory: the open findings and the last commit it checked live in the hub, per project. A crash of
