@@ -179,8 +179,10 @@ The board holds every decision; this is the map.
 - **Installing.** The one RUNME file (C14) installs; SE itself installs nothing.
 - **Guards** are a wall by default; each has a level; overrides are logged and read by the retro. The push guard is a
   Git hook for everyone with SE installed (F26.d). No CI, because the corporate environment has none (DEC15).
-- **Timing.** Times marked * hold on the reference machine (the cloud box, reference task about 2 s) and scale
-  elsewhere (Methods: Timing budgets).
+- **Timing (DEC-U38).** Requirements give times, marked *: they hold on the reference machine (the cloud box,
+  reference task about 2 s) and scale elsewhere (Methods: Timing budgets). Only the benchmark measures time. Every
+  other test counts instructions (Cachegrind: these boxes have no hardware counters) against the time budget times a
+  factor in instructions per millisecond, which the benchmark measures on the reference machine.
 - **Foreign projects:** every SE rule only advises (F13.b).
 - **Retro:** every 3* iterations, or when a person asks (F22).
 - **Delivery-neutral.** Nothing in SE is specific to software. A CAD showcase is backlogged (Story 14, UC19).
@@ -336,6 +338,23 @@ From `se/`:
   (Markdown notes) built into one page with obs-html. Use what they provide; do not build a page by hand. obs and
   obs-html are accepted dependencies of SE's first iteration, Python and uv included, until the Go port replaces them.
   A handover is also published as a private artifact, so that it is not lost.
+- **Bottom line up front, then progressive disclosure.** A document opens with its bottom line at the very top:
+  the verdict and the actions. Then it goes over the whole matter again, with more detail on each pass. A reader
+  reads from the top and stops at the depth they need; they never go through details to reach the actions. In an
+  obs vault each chapter has one `[!bluf]` callout, whose first paragraph goes up into the abstract, and the
+  chapters are ordered actions first, record last. In a retro the bottom line is what went badly and what we change.
+- **Forgiveness, not permission.** Decide, record the choice and carry on. A question that `ch5/i2/records.md`
+  answers is never asked again: follow the record and cite its id. Settled and not to be asked again: the proof of
+  a person (DEC-U22) and the private pattern scrub (DEC-10c). An open point is only what no record answers and is
+  hard to undo.
+- **Merge and rerun before the report.** Every worker brief keeps this step: merge the integration branch, run all
+  checks again, then report. A test must not depend on which fixtures or files other packages add.
+- **The cockpit holds only what needs the person.** A package's design input and output reach the cockpit only
+  with an open point for the person; with none, the agent accepts and merges. Each item opens with a short list of
+  exactly what the person blesses or accepts, in their terms; the documents are only for when that is unclear. A
+  technical choice inside SE is the agent's, and recorded. A point settled in the chat leaves the cockpit.
+- **A rule earns its keep.** A new process rule needs a failure that happened more than once or cost much. A slip
+  that happened once is accepted, not ruled against.
 - **One language.** Everything SE ships or tests is Go. This iteration's Python (chapter 6 and 7 checkers, chapter 8 tools, `tools/`, `book/gen.py`) is throw-away: port or drop it in iteration 2. obs and obs-html are the one accepted exception (above).
 - **No sub-agents.** Delegated work runs as child sessions of the current session, which the person can watch; each reports to the integrator. One branch per session; the integrator merges.
 - **Harness-neutral.** SE and its benchmark depend on no feature of one harness. Claude is built first; Copilot is
