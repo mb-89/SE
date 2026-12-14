@@ -4,7 +4,7 @@ title: obs, obs-html and the style
 # obs, obs-html and the style
 
 > [!bluf]
-> obs and obs-html have O1 to O7 on their provisional branches; the style's values wait for one push. Nothing is
+> obs and obs-html have O1 to O7 on their provisional branches; the style has its O7 values on its branch. Nothing is
 > merged or released, and obs-html must pin a released obs again before its own release.
 
 
@@ -70,4 +70,4 @@ views, a queue, a progress map, a process view, a trace, a settings page and a t
 | obs-html | O1 and O2 | pushed, d3a0c25: 1851 passed, 290 in real Chromium, red first; `app` needs no core change; four changes from the decision and six open points (handover) |
 | obs-html | O5 and O6, the O7 names (O3 and O4 wait for the core push) | pushed, eef1969 and 9079ea8: 1901 passed, 290 in real Chromium, red first; the tree is a treegrid; progress in tables and trees, not in card metrics (a core change) |
 | obs-html | O3 and O4, against the obs core branch | pushed, 44e5ae6: 1912 passed, 290 in real Chromium, 11 red first; Send carries edits through the existing bless path; the core pin points at the obs branch and must go back to a tag before a release |
-| obs-html-style-generic | O7 values | built, commit f272fef in the session only: attaching the repository with push access was refused; waits for the person |
+| obs-html-style-generic | O7 values | pushed after the person allowed it, f272fef; a release follows before pages use the values |
