@@ -83,5 +83,9 @@ test('[+] opens the dashboard with the slash command for each count', async ($, 
   await ui.press({ key: 'more' })
   expect(await ui.find({ type: 'Text', text: '/se:status S' })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: 'SE 7.2.0' })).toBeDefined()
+  // The version row carries /se:status; the dashboard does not repeat the STATE line (DEC-U62).
+  expect(await ui.find({ type: 'Text', text: '/se:status' })).toBeDefined()
+  const band = await ui.find({ type: 'Box', key: 'se-band' })
+  expect(JSON.stringify(band).split('"STATE"').length - 1).toBe(1)
   await ui.unmount()
 })

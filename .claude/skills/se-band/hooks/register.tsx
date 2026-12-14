@@ -110,8 +110,7 @@ export const register: Register = on => {
         {open ? (
           <Box flexDirection="column">
             <Text dimColor wrap="clip">{'─'.repeat(240)}</Text>
-            {row('v', head(s).trimEnd(), version, '')}
-            {row('st', 'STATE', step, '/se:status')}
+            {row('v', head(s).trimEnd(), version, '/se:status')}
             {KEYS.map(k => row(`c${k}`, count(k), MEANING[k], `/se:status ${k}`))}
           </Box>
         ) : null}
