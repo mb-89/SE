@@ -1387,3 +1387,18 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
 - **Why:** The person, on the cockpit: "Everything in a UI needs to earn its place. If it's not actionable, don't
   show it. I can always ask the agent for details."
 - **Applies to:** CP1, AB5, DEC-U61, every page (DEC-U54), the worker brief.
+
+### DEC-U63 Doors, the hub and modules are three different things
+
+- **Change:** SE's structure has three kinds of part.
+  - **Doors** lead to the outside world: files, programs, network, the clock, Git, a model. Only a door touches it.
+  - **The hub** is the fabric between the modules. It connects them and does no work of its own. It is not a door:
+    where it must touch the outside world (start a process, hold a lock, read the clock), it goes through a door like
+    any module.
+  - **Modules** (components) do the work. They reach each other through the hub and the world through doors.
+- **Why:** The person, on AT1.5: "Doors are doors to the outside world relative to our system. The hub is the
+  interconnecting fabric inside." The design input had made the whole hub a door, and so hid 19 real uses of the
+  outside world in the hub's code.
+- **And:** a check is never less strict than before. A finding that disappears after a rule change must have been a
+  false positive; a real one is fixed.
+- **Applies to:** DEC-U46, AT1.5 (B3), HUB1.x, the worker brief.
