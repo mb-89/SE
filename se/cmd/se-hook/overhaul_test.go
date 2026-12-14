@@ -16,7 +16,7 @@ func TestOverhaulUnderTheBudget(t *testing.T) {
 	cost.Overhaul(t)
 	h := allowingBus(t)
 	ev := pre("Bash", map[string]any{"command": "git status"})
-	cost.Turns(t, "a PreToolUse through the client", 25*time.Millisecond, cost.Same(func() { run(ev, nil, h) }))
+	cost.Turns(t, "a PreToolUse through the client", 25*time.Millisecond, cost.Same(func() { run(ev, withBar(nil), h, barWorld()) }))
 }
 
 // R1: the built se-hook program answers a PreToolUse through a real hub within 50 ms, its own start included.

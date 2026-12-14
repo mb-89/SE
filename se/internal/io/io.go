@@ -236,6 +236,9 @@ type Answer struct {
 	Refuse         bool
 	Reason, Remedy string
 	Context        string // findings and warnings passed to the agent
+	// Notice is a line for the person, shown by the harness with no model turn (AB1.3 I6; Claude Code: systemMessage).
+	// A harness with no such channel drops it.
+	Notice string
 	// Input is the tool input the harness runs in place of the call's (JSON): the door's rewrite of an agent's shell
 	// call (C29, C39 door). "" keeps the call as it is.
 	Input string
