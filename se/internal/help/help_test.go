@@ -170,7 +170,7 @@ func TestBadAskIsRefused(t *testing.T) {
 		"an unknown argument":       {"question": "x", "topic": "y"},
 		"a question that is a list": {"question": []any{"x"}},
 	} {
-		_, err := Ask(nil, &msg.Request{Kind: Name, Args: args, Actor: "person", Proof: "typed command"})
+		_, err := Ask(nil, nil, &msg.Request{Kind: Name, Args: args, Actor: "person", Proof: "typed command"})
 		var r *msg.Refusal
 		if !asRefusal(err, &r) || r.Cause == "" || r.Expectation == "" || r.Remedy == "" {
 			t.Errorf("%s: %v; want a refusal with cause, expectation and remedy", name, err)

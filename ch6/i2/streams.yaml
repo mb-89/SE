@@ -25,8 +25,8 @@ streams:
 
 # Page actions in the stories reach their page package by the page's words (IF4.c, packages.yaml `pages`).
 page_words:
-  "open the queue": WQ6
-  "in the queue": WQ6
+  "open the queue": CP1
+  "in the queue": CP1
   "plan": PG6
   "progress map": PG7
   "process view": PG8
