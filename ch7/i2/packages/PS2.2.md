@@ -111,3 +111,133 @@ error case "an answer the template does not allow" runs again with the real chec
 - K-14 `TestOutputWrongTemplate`: an output item with another template gives `step.output-template`.
 - K-15 `TestStepInWorkNotChecked`: a step in work with no output gives nothing; a folder `owns` with one item in it
   gives nothing.
+
+Added from the card after bless (PS2.6's findings), in `se/internal/checks/designinput/designinput_test.go`:
+
+- D-1 `TestSampleIsClean`: today's design input with its design output checks clean against `DesignInput`.
+- D-2 `TestPlantedMissingSection`, D-3 `TestPlantedMissingField`, D-4 `TestPlantedOutputWithoutTime`: the
+  template names the missing section, `estimate_min` and the design output's `Time`.
+- D-5 `TestNotADesignInput`, D-6 `TestFindingsMeetTheType`.
+
+## Changes at bless
+
+Blessed with no changes. The card gained PS2.6's findings before the build: walk the fields, build the CUE value
+from JSON bytes, and remove DI1.1's and DI1.2's Go section lists.
+
+## Red
+
+Run against stubs of `check.go` and `outputs.go` with the API and empty bodies (`go test ./internal/templates/`):
+
+- K-1 `TestThreeErrors`: `problems []; want [color:unknown id:missing title:value]`.
+- K-2 `TestValidItemClean`: `the same item under the parent: []; want status:value`.
+- K-3 `TestRegularFieldAgreesWithSchema`: `Requirement: missing fields of an empty item []; the schema requires
+  [id level title verification]` (one line per template).
+- K-4 `TestNestedFieldPath`: `problems []; want sipoc.outputs:value`.
+- `TestNameOf`: `NameOf("requirement@708ee71f") = "requirement@708ee71f"; want "requirement"`.
+- `TestItemOfBody`: `a design input's value has no body parts: map[id:X1]`.
+- K-11: `findings/process is not provided after a report`. K-12: `after a clean report: provided false, []; want
+  the empty set`. K-13: `findings/process: 0 findings; want 3`.
+- K-14: `findings []; want [step.output-template@r#docs/req/R1.md]`. K-15: `findings []; want
+  step.output-missing@f`.
+
+The Items tests were written after the reporter's template part. Their red was taken with that part switched off
+(it wrote nil):
+
+- K-5: `findings/items: []; want [items.field-missing@docs/F1.md#verification items.field-unknown@docs/F1.md#color
+  items.field-value@docs/F1.md#title]`.
+- K-6: `findings/items: []; want items.template-unknown@docs/A1.md`. K-7: `findings/items: []; want
+  [items.field-value@docs/F2.md#title]`. K-8: `findings/items: []; want the bad verification`.
+- K-9: `the first report checked 0 items; want 1000`.
+- K-10 (`TestContractItemsPutTemplateFinding`): `findings/items: {… Messages:[] Provided:true …}`.
+
+D-1 to D-6 were written against the new `Check(set, it)` signature. Against the old code they do not compile; no
+other red was seen.
+
+## Design output
+
+Outcome: When an item's front matter does not fit its template, or a finished step has no output, the person and
+the agent see one finding per fault, with the field and a remedy. **Reached** in the code and the tests. Nothing
+running uses it yet: whoever hosts Items must give the reporter the template set, and nothing runs the process
+module that writes `findings/process`.
+
+### For the person
+
+- Each item with `template:` is checked against its template. A wrong value, an unknown field and a missing
+  required field each give an error in `findings/items`, with the field's line and a remedy (as blessed).
+- A finished step (green, or a passed gate) with nothing at a path it owns gives the warning `step.output-missing`
+  in `findings/process`. An output item with another template gives `step.output-template`.
+- IT1.3's put-only check is gone. A bad form answer is still written; its finding comes from the index check.
+- DI1.1 now checks design inputs against the `DesignInput` template. Its own lists of fields and sections, the goal
+  test and DI1.2's package are gone. A design output is checked as part of its design input.
+- Changed alone, affects PG1.4 forms: PS2.1's JSON Schema now marks a field required exactly when the check does.
+  A list with a minimum length (SIPOC `suppliers`, `outputs`) is now required. An open struct (`sections: {...}`)
+  no longer is.
+
+### What was built
+
+- `se/internal/templates/check.go`: `Check`, `Problem`, `ItemOf` (adds the body parts for a template with
+  `body`), `NameOf`, `Findings`. The field walk is PS2.6's test helper, moved here; the test helper now calls it.
+- `se/internal/templates/outputs.go`: `Outputs`, `ProcessReporter`, the rules `step.output-missing` and
+  `step.output-template`.
+- `se/internal/items/findings.go`: `Reporter.Templates(set)`, the part `template` with a cache per path (file hash
+  and template version), the rules `items.field-value`, `items.field-unknown`, `items.field-missing` and
+  `items.template-unknown`.
+- `se/internal/items/index.go`: `Entry.Lines`, the line of each top-level front matter key.
+- `se/internal/items/item.go`: the `Check` hook, the rule `items.template` and the put findings are removed;
+  `NewServer(x, tree)`.
+- `se/internal/checks/designinput/designinput.go`: `Check(set, it)` and `CheckFile(set, p, data)` through the
+  template check. `se/internal/checks/designoutput/` is deleted.
+- `se/internal/templates/schema.go`: the required rule (above).
+- `se/process/templates/item.cue` and `se/process/model/step.cue`: the doc comments of `template` (C6, C13).
+- Fixtures: `item/step-6.3-without-output.yaml`, `finding/an-output-of-step-6.3-is-missing.yaml`; the put finding
+  fixture rewritten; `a-design-input-without-a-story.yaml` became `a-design-input-without-for-the-person.yaml`.
+- Tests: `check_test.go` (K-1 to K-4 and two more), `outputs_test.go` (K-11 to K-15), `items/template_test.go` (K-5
+  to K-9), K-10 and F6 in the Items tests, D-1 to D-6.
+
+`gofmt -l .`, `go vet ./...` and `go test ./...` in `se/` pass. No door changed.
+
+### How it differs from the design input
+
+- The template set reaches Items in one place, `Reporter.Templates`. There is no `WatchOptions.Templates` and no
+  `Server.Templates`: the watcher and the server both report through the reporter.
+- The finding id is `<rule>@<path>#<field>`, a space written "-", not `:<field>`. CK1.1's id rule keeps `:` for a
+  line.
+- `Outputs` takes `files` (each existing path to its template name, "" for a file that is no item), not only the
+  index. Steps own files that are not Markdown (`ch6/contracts.json`), and the index holds only Markdown.
+  `step.output-template` looks only at Markdown outputs. A passed gate counts as finished, as a green step does.
+- The PS2.1 schema change above, found by K-3.
+- From the card: DI1.1 rewritten, DI1.2 deleted, the walk moved, values built from JSON bytes. PS2.6's test helper
+  reads front matter itself now (`designinput` imports `templates`, so the test cannot import it).
+
+### Findings for later packages
+
+- **Whoever hosts Items (daemon or HUB1):** load the pushed template files with `templates.NewCache().Load` and
+  call `Reporter.Templates(set)`. With no set, no item is checked.
+- **Whoever runs the process module:** call `Outputs(uses, states, files)` and `ProcessReporter.Set("outputs",
+  …)`. The states come from `state.ReadStatus` today, from `steps/resolved` once PS1.2 is built. `files` must hold
+  the non-Markdown paths the steps own.
+- **PS2.3:** front matter `template: name@version` is read already. Put the out-of-date findings in a second part of
+  `ProcessReporter`.
+- **PG2.2:** check a returned form with `templates.Check` and `templates.Findings`; the put finding comes from the
+  index check.
+- **CK6.1:** a finding has the line of its top-level key; a nested field gets its outer field's line; a body field
+  gets the body's first line.
+- **PG1.4 and PG2.1:** the schema's `required` changed (see "For the person").
+- **The help element:** entries for `items.field-value`, `items.field-unknown`, `items.field-missing`,
+  `items.template-unknown`, `step.output-missing`, `step.output-template` and `design-input.field-*`.
+- **CS1:** every preliminary design input now gives errors under DI1.1 (PS2.6 said so).
+- `TestIDRule` in `se/internal/checks` still uses `items.template` as an example id. It is only a string; CK1.1 may
+  change it.
+
+### Open
+
+Nothing for the person.
+
+### Time
+
+- **Work:** 115 min: design input, check and walk, outputs and reporter, Items part, DI1.1 rewrite, tests, this
+  write-up.
+- **Overhead:** 35 min: reading the brief, records, contracts and earlier packages, merging two bases, full test
+  runs, two reports.
+- **Lost:** 15 min: an import cycle (PS2.6's test imported `designinput`), a name clash with CUE's `format`, the
+  schema disagreement found by K-3, and red taken after green for the Items tests.

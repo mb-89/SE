@@ -20,7 +20,8 @@ package model
 	repeatable: bool | *false
 	// The old ids of the step (C42).
 	renamed_from: [...string]
-	// The template of the step's outputs: templates/<template>.md (C15).
+	// The template of the step's outputs: the name of a template of the project ("requirement"). SE checks
+	// that each output item of a finished step has it (PS2.2); "" for no check.
 	template: string | *""
 	// The step model of the board (PS1.3): how to do the step. Its rows are the use's values, not its definition.
 	model?: #StepModel
