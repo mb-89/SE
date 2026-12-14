@@ -89,3 +89,76 @@ item, and reports each link to a missing name as an error.
 - V-7 `TestHeadingLinksStillWork`: `[[F12#Context]]` to a heading gives no finding.
 - V-8 `TestShownUseIsTheNumberAsLink` (bless): a rendered use has `300 bar` as the link text, `F12.md#max-pressure`
   as the target, and the name only as the title.
+
+## Red
+
+Each test failed first for the right reason, against a stub with the final API that does nothing:
+
+- V-1 `TestValueShowsInTwoDocuments`: `docs/A.md: no use of F12#max-pressure in <nil>`.
+- V-2 `TestLinkToMissingNameIsAnError`: `findings map[]; want one values.missing`.
+- V-3 `TestValueForms`: `count: not parsed` (and the same for each form).
+- V-4 `TestClashWithHeading`: `findings map[]; want one values.clash`.
+- V-5 `TestBadDefinitionKeepsOthers`: `values map[]; want only good`; `no fault for Max Pressure; faults []`.
+  `TestBadDefinitionKeepsOthersInItems`: `findings map[]; want one values.bad`.
+- V-6 `TestPutRefusesDerivedField`: `want a refusal ... got no refusal`; `written: "---\nse.values: []\n..."`.
+- V-7 `TestHeadingLinksStillWork`: passed on the stub, as it must. It is a guard: heading, block and item links
+  give no finding and no use, before and after.
+- V-8 `TestShownUseIsTheNumberAsLink` (values): `href "" title ""`; the body came back unchanged. (items):
+  `se.shown %!q(<nil>), want "A holds [300 bar](docs/F12.md#max-pressure \"F12#max-pressure\").\n"`.
+
+The first run of V-1, V-8 and V-7 in items failed for a wrong reason: the fixtures had no `template`, so the
+answer broke `#Item`. The fixtures were fixed, then each failed for the right reason.
+
+# Output
+
+Bottom line: done. An item names values under `values`; a link `[[F12#max-pressure]]` shows as `300 bar`, a link
+to the value in F12, with the name as its title. A link to a missing name is an error finding. `go test ./...` in
+`se/` passes.
+
+For the person:
+
+- What you see: `items/get` gives each item with `se.shown`, its body with every value link shown as the value
+  (`[300 bar](docs/F12.md#max-pressure "F12#max-pressure")`). The file keeps `[[F12#max-pressure]]`.
+- An alias in a value link (`[[F12#max-pressure|the limit]]`) gives way to the value: the number is the link text.
+- A heading link that reaches no heading is now an error too (`values.missing`), as N4 says. This repository has
+  none today (397 files checked).
+- The saved index changes format (version 2): the first start after this rebuilds it once.
+
+## What was built, and where
+
+- `se/internal/items/values/name.go`: `Parse` (the definitions and their faults), `Value.Shown`, `Use` (with
+  `Href`, `Title`, `Markdown`, `Fields`) and `Show` (the renderer of a body).
+- `se/internal/items/values.go`: the join to the index. It resolves value links through the link index, gives the
+  derived fields of `items/get`, and gives the findings `values.missing`, `values.clash` and `values.bad` to the
+  index findings of IT1.5.
+- `se/internal/items/item.go`: `items/get` and the answer of `items/put` carry the derived fields; a put of a field
+  that starts with `se.` is refused.
+- `se/internal/items/index.go`: `Entry.BodyLine`, the line where the body starts, so a finding has its line.
+- Tests: `se/internal/items/values/name_test.go` (V-3, V-5, V-8) and `se/internal/items/values_test.go` (V-1, V-2,
+  V-4, V-5, V-6, V-7, V-8).
+
+## How it differs from the design input
+
+- N1: the entry does not keep the values. They are parsed on read, from the front matter the entry already
+  keeps. Reason: no second copy in the saved index, and no format change for them. `Resolve` lives in the items
+  package (`values.go`), not in `values`: `values` cannot import `items` without a cycle.
+- The entry gains `BodyLine`, and the saved index goes to version 2 (one rebuild).
+- A value name in a link is read in lower case, so `[[F12#Max-Pressure]]` reaches `max-pressure`. A heading
+  matches with case and spaces ignored (`Context`, `context`). A block link (`#^id`) is never checked.
+- A value finding on a definition (`values.bad`, `values.clash`) has no line: the entry does not keep the line of
+  each front matter key. A `values.missing` in a front matter field has no line for the same reason.
+
+## Findings for later packages
+
+- IT2.2: `Value.Guess` is read; the mark at a use is not shown yet. `Use.Markdown` is the one place to add it.
+  The uses are derived on read, so a changed value reaches every use at the next read already; IT2.2 adds the
+  "out of date" state of the using items.
+- Pages: render `se.shown`, or call `values.Show` on the body with the uses. Do not render the `[[...]]` of a
+  value link yourself.
+- IT2.3: `Parse` gives numbers as `float64` with a separate unit text. A derivation needs unit checks on top.
+- Obsidian heading anchors ignore some punctuation that `slug` keeps. If a real heading link is flagged wrongly,
+  widen `slug` in `se/internal/items/values.go`.
+
+## Open
+
+Nothing for the person.
