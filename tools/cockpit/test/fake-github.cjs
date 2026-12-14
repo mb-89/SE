@@ -167,6 +167,11 @@ function createFake(opts = {}) {
     }
     fake.log.push(rec);
     if (fake.delayMs) await new Promise((r) => setTimeout(r, fake.delayMs));
+    // Per request: a delay (ms) and a failure ({status, body, headers}), both chosen by the test from the request.
+    const d = fake.delayFn && fake.delayFn(rec);
+    if (d) await new Promise((r) => setTimeout(r, d));
+    const fl = fake.failFn && fake.failFn(rec);
+    if (fl) return send(res, rec, fl.status, fl.body || { message: 'fail' }, fl.headers || {});
     if (fake.failWrite && req.method !== 'GET') {
       const f = fake.failWrite; fake.failWrite = null;
       return send(res, rec, f.status, f.body || { message: 'write failed' }, f.headers || {});

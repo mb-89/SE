@@ -274,6 +274,10 @@ header .spacer { flex: 1; }
 #status[data-state="live"] { background: var(--ok); }
 #status[data-state="paused"], #status[data-state="offline"] { background: var(--warn); }
 #status[data-state="error"] { background: var(--bad); }
+.conn { display: inline-flex; align-items: center; gap: 5px; margin-right: 10px; }
+.conn::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none; }
+.conn[data-state="ok"]::before { background: var(--ok); }
+.conn[data-state="error"]::before { background: var(--bad); }
 #menu { position: relative; }
 #menu > summary { list-style: none; cursor: pointer; padding: 4px 10px; border: 1px solid var(--line); border-radius: 6px; }
 #menu > summary::-webkit-details-marker { display: none; }
@@ -301,7 +305,6 @@ details.queue .lead { margin: 0 14px 8px; color: var(--muted); }
 .reply { border-top: 1px solid var(--line); padding: 4px 0; overflow-wrap: anywhere; }
 .reply-meta { margin: 2px 0; color: var(--muted); }
 .answer-quote { white-space: pre-wrap; margin: 4px 0 8px; padding-left: 10px; border-left: 3px solid var(--muted); }
-.q-empty { margin: 0; padding: 10px 14px; color: var(--muted); border-top: 1px solid var(--line); }
 .part-head { margin: 0; padding: 8px 14px 4px; font-weight: 600; border-top: 1px solid var(--line); }
 details.queue[data-queue="waiting"] [data-part="output"] .part-head { color: var(--ok); }
 details.item { border-bottom: 1px solid var(--line); }
@@ -529,6 +532,13 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
   <section data-chapter-body="queues" hidden>
     <h3>4. The queues, the plan and the buttons</h3>
     <ul>
+      <li><b>The marks at the top:</b> the round mark goes green when GitHub accepts the token, within about a
+          second. Each repository has its own mark: green when it answered, red on an error, grey while the page
+          asks. Then the queues fill one item at a time: first "Waiting for you", then "Being worked on", then the
+          Buffer; done work last. "reading… n to check" counts what is still open. An empty queue shows its count
+          0 and nothing else.</li>
+      <li><b>An error part-way:</b> what has loaded stays, the error shows at the top, and the bottom line says
+          "Not read yet: n". The next poll reads the rest.</li>
       <li><b>Waiting for you:</b> in two parts. "Design inputs: bless the plan" holds what an agent wants to build.
           "Built: accept the result" holds finished work; its design input, which you blessed before, is folded
           below the result. Its count is what the agents wait for.</li>
@@ -620,7 +630,7 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
        states, the comments for answers and replies, the dependency links, and the ETag of each request. It holds no
        token.</p>
     <ul>
-      <li>On a reload, the page shows the cached state at once and says "from cache, checking…". Then it asks each
+      <li>On a reload, the page shows the cached state at once and says "from cache of" its time, "checking…". Then it asks each
           repository once, with its ETag. Nothing changed: GitHub answers 304, which costs no rate.</li>
       <li>On a change, the page reads only the changed issues, and their comments and links.</li>
       <li>Measured build times are read once per finished package and kept.</li>
@@ -742,7 +752,6 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
       box.append(el('div', { class: 'items' }));
       d.append(box);
     }
-    d.append(el('p', { class: 'q-empty', text: 'Nothing here.' }));
     $('#queues').append(d);
     qEls[q.id] = d;
   }
@@ -760,6 +769,8 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
   let timer = null;
   let pausedUntil = 0;
   let running = false;
+  let loading = false;             // a full read runs: the queues fill item by item
+  let partial = false;             // the last full read stopped on an error: what loaded is shown, with the error
   let rate = { used: null, limit: null };
 
   class HttpError extends Error { constructor(status, msg, headers) { super(msg); this.status = status; this.headers = headers; } }
@@ -796,7 +807,7 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
   }
   function repoPath(repo) { return '/repos/' + repo.split('/').map(encodeURIComponent).join('/'); }
   const keyOf = (repo, n) => repo + '#' + n;
-  function rs(repo) { if (!repoState.has(repo)) repoState.set(repo, { headEtag: null, lastSeen: null, error: null, read: false }); return repoState.get(repo); }
+  function rs(repo) { if (!repoState.has(repo)) repoState.set(repo, { headEtag: null, lastSeen: null, error: null, read: false, conn: null }); return repoState.get(repo); }
 
   // ---------- Classification ----------
   const baseLabels = (i) => i.labels.map((l) => (typeof l === 'string' ? l : l.name));
@@ -831,7 +842,9 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
     if (st === 'se:design' || st === 'se:build') return { q: 'working', st };
     if (ANSWERED[st]) {
       const p = proof.get(i._key);
-      if (!p || !p.ok) return { q: 'problem', why: 'state ' + st + ' ' + ((p && p.why) || 'has no answer comment yet') };
+      // Its answer comment is not read yet (the start reads it a moment later): the item is not shown until then.
+      if (!p) return { q: 'pending' };
+      if (!p.ok) return { q: 'problem', why: 'state ' + st + ' ' + p.why };
       return st === 'se:accepted' ? { q: 'done' } : { q: 'buffer', st };
     }
     const blocked = (i.issue_dependencies_summary && i.issue_dependencies_summary.blocked_by) || 0;
@@ -873,25 +886,23 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
     ccache.set(i._key, { etag: r.etag, updated: i.updated_at, comments });
     return comments;
   }
-  async function checkProofs(force) {
-    for (const i of issues.values()) {
-      const s = stateOf(i);
-      if (overrides.has(i._key)) continue;
-      const waiting = i.state === 'open' && s.length === 1 && (s[0] === 'se:wait-input' || s[0] === 'se:wait-output');
-      const answered = i.state === 'open' && s.length === 1 && ANSWERED[s[0]];
-      if (!answered) proof.delete(i._key);
-      if (!waiting) notes.delete(i._key);
-      if (!answered && !waiting) continue;
-      const comments = await commentsOf(i, force);
-      const answers = comments.filter((c) => parseAnswer(c.body));
-      if (answered) {
-        const j = judge(answers[answers.length - 1], s[0]);
-        proof.set(i._key, { ok: j.ok, why: j.why, by: j.by, via: j.via, updated: i.updated_at });
-      } else {
-        // An agent's reply: every non-answer comment after the person's latest answer.
-        const last = answers.length ? comments.lastIndexOf(answers[answers.length - 1]) : -1;
-        notes.set(i._key, last < 0 ? [] : comments.slice(last + 1).filter((c) => !parseAnswer(c.body)).reverse());
-      }
+  // Comments of one item: who answered (answered items), or the agent's reply after the person's answer (waiting).
+  function needsComments(i) {
+    const s = stateOf(i);
+    if (overrides.has(i._key) || i.state !== 'open' || s.length !== 1) return false;
+    return s[0] === 'se:wait-input' || s[0] === 'se:wait-output' || !!ANSWERED[s[0]];
+  }
+  async function commentTask(i, force) {
+    const s = stateOf(i);
+    const comments = await commentsOf(i, force);
+    const answers = comments.filter((c) => parseAnswer(c.body));
+    if (ANSWERED[s[0]]) {
+      const j = judge(answers[answers.length - 1], s[0]);
+      proof.set(i._key, { ok: j.ok, why: j.why, by: j.by, via: j.via, updated: i.updated_at });
+    } else {
+      // An agent's reply: every non-answer comment after the person's latest answer.
+      const last = answers.length ? comments.lastIndexOf(answers[answers.length - 1]) : -1;
+      notes.set(i._key, last < 0 ? [] : comments.slice(last + 1).filter((c) => !parseAnswer(c.body)).reverse());
     }
   }
 
@@ -917,27 +928,77 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
     if (e.status === 404) return 'not found, or the token cannot see it (404).';
     return 'GitHub refused the access (403: ' + e.message + '). Check that the token covers this repository with "Issues: Read and write".';
   }
+  // One list of a repository, page by page. Each page is drawn at once. GitHub renders the bodies of a page before it
+  // answers, so open items come in small pages: the first rows show sooner. Closed items only count; they come last,
+  // 100 to a page. A page costs one point of the rate.
+  const PAGE_SIZE = { open: 25, closed: 100 };
+  async function readList(repo, state, label) {
+    let p = repoPath(repo) + '/issues?labels=' + encodeURIComponent(PACKAGE + (label ? ',' + label : '')) + '&state=' + state + '&per_page=' + (label ? 100 : PAGE_SIZE[state]);
+    while (p) {
+      const r = await gh(p, { accept: 'application/vnd.github.full+json' });
+      merge(repo, r.data);
+      rs(repo).conn = 'ok';
+      renderSoon();
+      p = nextLink(r.link);
+    }
+  }
+  // The connection: one head probe. Its ETag is the base of the polls; a change after it shows in the next poll.
+  async function probe(repo) {
+    const st = rs(repo);
+    try {
+      const h = await gh(HEAD(repo), { etag: st.headEtag });
+      st.conn = 'ok';
+      connected();
+      if (h.status !== 304) { st.headEtag = h.etag; return true; }
+      return false;
+    } catch (e) {
+      if (!repoError(e)) throw e;
+      st.error = repoErrorText(e); st.conn = 'error';
+      return false;
+    } finally { connected(); drawWhere(); }
+  }
   async function readRepo(repo) {
     const st = rs(repo);
     for (const k of [...issues.keys()]) if (issues.get(k)._repo === repo) issues.delete(k);
-    st.lastSeen = null; st.headEtag = null;
-    // All states: the closed packages give the done count. A start costs one point per 100 packages.
-    const all = await ghAll(repoPath(repo) + '/issues?labels=' + encodeURIComponent(PACKAGE) + '&state=all&per_page=100', 'application/vnd.github.full+json');
-    merge(repo, all);
-    const h = await gh(HEAD(repo));
-    st.headEtag = h.etag;
-    if (h.data && h.data[0] && (!st.lastSeen || h.data[0].updated_at > st.lastSeen)) await sinceRead(repo);
+    st.lastSeen = null;
+    if (!st.headEtag) { await probe(repo); if (st.error) return; }
+    // Open packages first, closed ones last: these only give the done count and the calibration.
+    await Promise.all(['se:wait-input', 'se:wait-output'].map((l) => readList(repo, 'open', l)));
+    await readList(repo, 'open');
+    await readList(repo, 'closed');
     st.read = true;
     st.error = null;
   }
+  // A start draws as it reads (DEC-U43: the person sees the connection and the queues fill, one item at a time).
+  // 1. Connection: the token user and one head probe per repository, all at once. The marks show within a second.
+  // 2. The packages that wait for the person, then all open packages, then the closed ones; a draw after each page.
+  // 3. Comments, links and events per item, a few at once, in the order of the queues: "Waiting for you" first,
+  //    then "Being worked on", then the buffer; closed items and the calibration last. Each item is drawn as it comes.
   async function fullRead() {
-    issues.clear(); proof.clear(); repoState.clear();
-    for (const repo of repos()) {
-      try { await readRepo(repo); } catch (e) { if (!repoError(e)) throw e; rs(repo).error = repoErrorText(e); }
+    issues.clear(); proof.clear(); notes.clear(); repoState.clear();
+    loading = true;
+    document.body.dataset.loading = '1';
+    statusText('reading…');
+    drawWhere();
+    try {
+      const list = repos();
+      const u = gh('/user').then((r) => { me = r.data.login; connected(); const block = writeBlock(); if (block) setBanner(block, 'login'); });
+      await Promise.all([u, ...list.map((repo) => probe(repo))]);
+      const ok = list.filter((repo) => !rs(repo).error);
+      const each = async (state, labels) => Promise.all(ok.map(async (repo) => {
+        try { await Promise.all((labels || [null]).map((l) => readList(repo, state, l))); } catch (e) { if (!repoError(e)) throw e; rs(repo).error = repoErrorText(e); rs(repo).conn = 'error'; }
+      }));
+      // "Waiting for you" first: its two labels, both at once. Then all open items, then the closed ones.
+      await each('open', ['se:wait-input', 'se:wait-output']);
+      await each('open');
+      await each('closed');
+      for (const repo of ok) if (!rs(repo).error) rs(repo).read = true;
+      await fillDetails(true);
+    } finally {
+      loading = false;
+      statusText('');
+      delete document.body.dataset.loading;
     }
-    await checkProofs(true);
-    await checkEstimates();
-    await checkDeps();
   }
   async function sinceRead(repo) {
     const st = rs(repo);
@@ -972,7 +1033,7 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
       polls += 1;
       statusEl.dataset.polls = String(polls);
       statusEl.dataset.lastStatus = String(last);
-      if (changed) { await checkProofs(false); await checkEstimates(); await checkDeps(); render(); saveSoon(); }
+      if (changed || partial) { await fillDetails(false); partial = false; render(); saveSoon(); }
       setLive();
     } catch (e) { handleError(e); }
     finally { running = false; }
@@ -1045,10 +1106,9 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
   }
   function render() {
     const list = repos();
-    const it1 = list.length === 1 ? currentIter(list[0]) : null;
-    $('#where').textContent = list.length === 1 ? list[0] + (it1 != null ? ' · iteration ' + it1 : ' · all iterations') : list.length + ' repositories';
+    drawWhere();
     const buckets = { waiting: [], working: [], buffer: [] };
-    let done = 0, blocked = 0;
+    let done = 0, blocked = 0, pending = 0;
     const problems = [];
     // One queue over all repositories, in plan order: the order of the setting, then group and package id.
     const order = [...issues.values()].sort(planCmp(list));
@@ -1058,6 +1118,7 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
       if (c.q === 'done') done += 1;
       else if (c.q === 'blocked') blocked += 1;
       else if (c.q === 'problem') problems.push([i, c.why]);
+      else if (c.q === 'pending') pending += 1;
       else buckets[c.q].push([i, c]);
     }
     const shown = new Set();
@@ -1104,7 +1165,6 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
         if (pt.id === 'blessed') $('.part-head', partEl).textContent = pt.head + ' · building ' + building + ' of ' + workers;
       }
       $('.count', qEls[q.id]).textContent = String(buckets[q.id].length);
-      $('.q-empty', qEls[q.id]).hidden = buckets[q.id].length > 0;
     }
     for (const [k, d] of itemEls) if (!shown.has(k)) { d.remove(); itemEls.delete(k); opened.delete(k); }
     const nb = buckets.buffer.length;
@@ -1125,14 +1185,17 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
     let sum = 0, unknownQ = 0;
     for (const i of blessed) { const e = estimateOf(i); if (e == null) unknownQ += 1; else sum += e * f.f; }
     const bufMin = (sum + left) / workers;
-    $('.lead', qEls.buffer).textContent = (nb === 0 ? 'The agents have no work they can do without you.'
+    // While the read runs, an empty buffer says nothing about the work: it may only be not read yet.
+    $('.lead', qEls.buffer).textContent = (nb === 0 ? (loading ? '' : 'The agents have no work they can do without you.')
       : nb + (nb === 1 ? ' package' : ' packages') + ' the agents can do without you.') +
       ' Buffer: ' + fmtMin(bufMin) + ' with ' + workers + (workers === 1 ? ' worker' : ' workers') +
       (unknownQ ? ' · ' + unknownQ + ' without estimate' : '') + '.';
     const foot = $('#footer');
     foot.dataset.done = String(done);
     foot.dataset.blocked = String(blocked);
-    $('#footer-text').textContent = 'Done: ' + done + ' · Blocked: ' + blocked + (problems.length ? ' · Problems: ' + problems.length : '');
+    foot.dataset.pending = String(pending);
+    $('#footer-text').textContent = 'Done: ' + done + ' · Blocked: ' + blocked + (problems.length ? ' · Problems: ' + problems.length : '') +
+      (pending ? ' · Not read yet: ' + pending : '');
     const pl = $('#problems');
     pl.textContent = '';
     for (const [iss, why] of problems) {
@@ -1152,8 +1215,26 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
     const emp = $('#empty');
     emp.hidden = empty.length === 0;
     $('#empty-text').textContent = empty.map((r) => 'No SE packages in ' + r + '. Is this the right repository?').join(' ');
-    document.body.dataset.ready = '1';
+    // "Ready": the full read of this start is drawn. While it runs, the queues fill item by item.
+    if (!loading && !partial) document.body.dataset.ready = '1';
     info();
+  }
+  // Draws coalesce: many answers in one moment give one draw.
+  let renderTimer = null;
+  function renderSoon() { if (!renderTimer) renderTimer = setTimeout(() => { renderTimer = null; render(); }, 0); }
+  // The connection mark: green when GitHub answered with the token, before any queue is read.
+  function connected() { if (statusEl.dataset.state === 'idle') statusEl.dataset.state = 'live'; }
+  // One mark per repository: grey while asked, green when GitHub answered, red on an error of that repository.
+  function drawWhere() {
+    const list = repos();
+    const w = $('#where');
+    w.textContent = '';
+    for (const repo of list) {
+      const st = rs(repo);
+      const it = list.length === 1 ? currentIter(repo) : undefined;
+      w.append(el('span', { class: 'conn', 'data-repo': repo, 'data-state': st.error ? 'error' : st.conn || 'checking', title: st.error ? repo + ': ' + st.error : repo },
+        repo + (it === undefined ? '' : it != null ? ' · iteration ' + it : ' · all iterations')));
+    }
   }
   function fillInfo(i, d) {
     const p = $('.panel', d);
@@ -1461,7 +1542,7 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
   // The last full state stays in this browser: issues, ETags, comments, dependency lists. A reload shows it at once,
   // then asks one conditional head probe per repository; a 304 costs no rate. A new page version, another repository
   // list or another token makes the cache unfit; "Clear cache" in Settings deletes it.
-  const CACHE_VERSION = 'cp1-8';
+  const CACHE_VERSION = 'cp1-9';
   function idb(op, value) {
     return new Promise((resolve) => {
       let req;
@@ -1487,7 +1568,7 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
       saveTimer = null;
       const tag = (await sha256Hex(load(KEY.token) || '')).slice(0, 12);
       const ok = await idb('put', {
-        v: CACHE_VERSION, repos: repos().join('\n'), tokenTag: tag, me,
+        v: CACHE_VERSION, at: Date.now(), repos: repos().join('\n'), tokenTag: tag, me,
         issues: [...issues.values()], repoState: [...repoState], ccache: [...ccache], deps: [...deps],
       });
       if (ok) document.body.dataset.cache = 'saved';
@@ -1517,14 +1598,14 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
   // One head probe per repository; on a change, one since read, then comments and links of the changed issues only.
   async function revalidate() {
     let changed = false;
-    for (const repo of repos()) {
+    // All head probes at once: the connection marks show first.
+    await Promise.all(repos().map(async (repo) => {
       const st = rs(repo);
-      try {
-        const h = await gh(HEAD(repo), { etag: st.headEtag });
-        if (h.status !== 304) { st.headEtag = h.etag; await sinceRead(repo); changed = true; }
-      } catch (e) { if (!repoError(e)) throw e; st.error = repoErrorText(e); changed = true; }
-    }
-    await checkProofs(false); await checkEstimates(); await checkDeps();
+      const had = st.error;
+      if (await probe(repo)) { await sinceRead(repo); renderSoon(); changed = true; }
+      if (st.error && st.error !== had) changed = true;
+    }));
+    await fillDetails(false);
     render();
     if (changed) saveSoon();
   }
@@ -1558,16 +1639,17 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
   const deps = new Map();          // key -> {updated, etag, blockers: [{key, state}]}
   let flow = new Map();            // key -> {buf, dep}
   function repoOfUrl(u) { const p = String(u || '').split('/'); return p.slice(-2).join('/'); }
-  async function checkDeps() {
-    for (const i of issues.values()) {
-      const sum = i.issue_dependencies_summary || {};
-      if (i.state !== 'open' || !(sum.total_blocked_by > 0)) { deps.delete(i._key); continue; }
-      const old = deps.get(i._key);
-      if (old && old.updated === i.updated_at) continue;
-      const r = await gh(repoPath(i._repo) + '/issues/' + i.number + '/dependencies/blocked_by?per_page=100', { etag: old && old.etag });
-      const blockers = r.status === 304 ? old.blockers : (r.data || []).map((b) => ({ key: keyOf(repoOfUrl(b.repository_url), b.number), state: b.state }));
-      deps.set(i._key, { updated: i.updated_at, etag: r.etag, blockers });
-    }
+  function needsDeps(i) {
+    const sum = i.issue_dependencies_summary || {};
+    if (i.state !== 'open' || !(sum.total_blocked_by > 0)) return false;
+    const old = deps.get(i._key);
+    return !(old && old.updated === i.updated_at);
+  }
+  async function depTask(i) {
+    const old = deps.get(i._key);
+    const r = await gh(repoPath(i._repo) + '/issues/' + i.number + '/dependencies/blocked_by?per_page=100', { etag: old && old.etag });
+    const blockers = r.status === 304 ? old.blockers : (r.data || []).map((b) => ({ key: keyOf(repoOfUrl(b.repository_url), b.number), state: b.state }));
+    deps.set(i._key, { updated: i.updated_at, etag: r.etag, blockers });
     computeFlow();
   }
   function computeFlow() {
@@ -1642,32 +1724,87 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
     const r = await gh(repoPath(i._repo) + '/issues/' + i.number + '/events?per_page=100');
     return r.data || [];
   }
-  async function checkEstimates() {
+  // A finished build: its real time is read once, ever, and kept in this browser.
+  function needsCalib(i, cache) {
+    if (estimateOf(i) == null || i._key in cache) return false;
+    const st = stateOf(i)[0] || null;
+    return i.state === 'closed' || st === 'se:wait-output' || st === 'se:accepted';
+  }
+  async function calibTask(i) {
+    const ev = await eventsOf(i);
+    const end = lastLabeled(ev, 'se:wait-output');
+    const start = end != null ? lastLabeled(ev, 'se:build', end) : null;
     const cache = loadBuilds();
-    let dirty = false;
-    for (const i of issues.values()) {
-      const e = estimateOf(i);
-      if (e == null) continue;
-      const st = stateOf(i)[0] || null;
-      const finished = i.state === 'closed' || st === 'se:wait-output' || st === 'se:accepted';
-      if (finished && !(i._key in cache)) {
-        const ev = await eventsOf(i);
-        const end = lastLabeled(ev, 'se:wait-output');
-        const start = end != null ? lastLabeled(ev, 'se:build', end) : null;
-        cache[i._key] = start != null ? { real: (end - start) / 60000, est: e } : null;
-        dirty = true;
-      }
-      if (st === 'se:build' && !buildStart.has(i._key)) {
-        const ev = await eventsOf(i);
-        buildStart.set(i._key, lastLabeled(ev, 'se:build'));
-      }
-      if (st !== 'se:build') buildStart.delete(i._key);
-    }
-    if (dirty) store(KEY.builds, JSON.stringify(cache));
-    const ratios = Object.values(cache).filter((x) => x && x.real > 0 && x.est > 0).map((x) => x.real / x.est).sort((a, b) => a - b);
+    cache[i._key] = start != null ? { real: (end - start) / 60000, est: estimateOf(i) } : null;
+    store(KEY.builds, JSON.stringify(cache));
+    calibrate();
+  }
+  // A running build: its start is read once per page load.
+  function needsStart(i) { return estimateOf(i) != null && stateOf(i)[0] === 'se:build' && !buildStart.has(i._key); }
+  async function startTask(i) { buildStart.set(i._key, lastLabeled(await eventsOf(i), 'se:build')); }
+  function calibrate() {
+    const ratios = Object.values(loadBuilds()).filter((x) => x && x.real > 0 && x.est > 0).map((x) => x.real / x.est).sort((a, b) => a - b);
     const n = ratios.length;
     const med = n ? (n % 2 ? ratios[(n - 1) / 2] : (ratios[n / 2 - 1] + ratios[n / 2]) / 2) : 1;
     calib = { f: n >= 3 ? med : 1, n };
+  }
+
+  // ---------- Details per item, in the order of the queues ----------
+  // Rank: 0 "Waiting for you", 1 "Being worked on", 2 the buffer and other open items, 3 done items.
+  // The calibration (events of finished builds) comes last of all.
+  function rank(i) {
+    if (i.state !== 'open') return 3;
+    const s = stateOf(i);
+    const st = s.length === 1 ? s[0] : null;
+    if (st === 'se:wait-input' || st === 'se:wait-output') return 0;
+    if (st === 'se:design' || st === 'se:build') return 1;
+    return st === 'se:accepted' ? 3 : 2;
+  }
+  // At most this many detail requests at once. The rate limit handling of gh() stays as it is: a refused request
+  // stops the rest, and the page pauses as GitHub asks.
+  const POOL = 5;
+  function detailTasks(force) {
+    const tasks = [];
+    const cache = loadBuilds();
+    const order = [...issues.values()].sort(planCmp(repos()));
+    for (const i of order) {
+      const s = stateOf(i);
+      const answered = i.state === 'open' && s.length === 1 && ANSWERED[s[0]];
+      const waiting = i.state === 'open' && s.length === 1 && (s[0] === 'se:wait-input' || s[0] === 'se:wait-output');
+      if (!answered && !overrides.has(i._key)) proof.delete(i._key);
+      if (!waiting) notes.delete(i._key);
+      if (!(i.state === 'open' && (i.issue_dependencies_summary || {}).total_blocked_by > 0)) deps.delete(i._key);
+      if (s[0] !== 'se:build') buildStart.delete(i._key);
+      const r = rank(i);
+      if (needsComments(i)) tasks.push({ r, key: i._key, what: 'comments', run: () => commentTask(i, force) });
+      if (needsDeps(i)) tasks.push({ r, key: i._key, what: 'links', run: () => depTask(i) });
+      if (needsStart(i)) tasks.push({ r, key: i._key, what: 'events', run: () => startTask(i) });
+      if (needsCalib(i, cache)) tasks.push({ r: 4, key: i._key, what: 'events', run: () => calibTask(i) });
+    }
+    // A stable sort: in plan order inside each rank, so the rows fill from the top.
+    return tasks.map((t, n) => [t, n]).sort((a, b) => a[0].r - b[0].r || a[1] - b[1]).map(([t]) => t);
+  }
+  async function fillDetails(force) {
+    computeFlow();
+    calibrate();
+    const tasks = detailTasks(force);
+    let next = 0;
+    let failure = null;
+    let left = tasks.length;
+    const progress = () => { if (loading) statusText(left ? 'reading… ' + left + ' to check' : ''); };
+    progress();
+    const worker = async () => {
+      while (!failure && next < tasks.length) {
+        const t = tasks[next++];
+        try { await t.run(); } catch (e) { failure = failure || e; return; }
+        left -= 1;
+        progress();
+        renderSoon();
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(POOL, tasks.length) }, worker));
+    computeFlow();
+    if (failure) throw failure;
   }
 
   // ---------- The waiting item ----------
@@ -1908,6 +2045,7 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
     stop();
     // "Ready" means: the queues show the data of this start.
     delete document.body.dataset.ready;
+    statusEl.dataset.state = 'idle';
     if (apiRefused) {
       statusEl.dataset.state = 'error';
       setBanner('The API address in the page link was refused: only GitHub or a local test server is allowed. Nothing was sent.', 'error');
@@ -1922,22 +2060,27 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
       if (!fresh && snap && snap.v === CACHE_VERSION && snap.repos === repos().join('\n') && snap.tokenTag === tag) {
         restore(snap);
         render();
-        statusText('from cache, checking…');
+        // The old state is marked old, with its time, until GitHub has confirmed or replaced it.
+        const at = new Date(snap.at);
+        const hm = { hour: '2-digit', minute: '2-digit' };
+        statusText('from cache of ' + (at.toDateString() === new Date().toDateString() ? at.toLocaleTimeString([], hm) : at.toLocaleString([], Object.assign({ day: 'numeric', month: 'short' }, hm))) + ', checking…');
         await revalidate();
         statusText('');
         setLive();
         schedule();
         return;
       }
-      const u = await gh('/user');
-      me = u.data.login;
-      const block = writeBlock();
-      if (block) setBanner(block, 'login');
-      await fullRead();
+      partial = false;
+      try { await fullRead(); } catch (e) { partial = true; throw e; }
       render();
       saveSoon();
       setLive();
-    } catch (e) { handleError(e); if (e.status === 401) return; }
+    } catch (e) {
+      // What has loaded stays on the page, with the error; never an empty page that looks like "nothing to do".
+      render();
+      handleError(e);
+      if (e.status === 401) return;
+    }
     schedule();
   }
   start();

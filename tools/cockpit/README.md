@@ -19,10 +19,13 @@ The menu at the top right holds the help, the settings, "Read everything again" 
 
 ## Tests
 
-- `node tools/cockpit/test/run.cjs`: T1 to T11 and T13 to T36. Chromium headless (the pre-installed Playwright),
+- `node tools/cockpit/test/run.cjs`: T1 to T11 and T13 to T41. Chromium headless (the pre-installed Playwright),
   the page from `file://`, against the fake GitHub API in `test/fake-github.cjs`. No network.
 - `node tools/cockpit/test/probe.cjs [owner/name] [token]`: T12, the read probe against real GitHub. Every request but
   GET and the CORS preflight is aborted, so nothing is written. Not part of the normal suite.
+- `node tools/cockpit/test/probe.cjs --time [owner/name ...]`: the start times against real GitHub, read only: the
+  green mark, the first item drawn and the full read, from a fresh browser. In a cloud session, curl answers the
+  page's GET requests, because only the shell gets credentials from the session's proxy.
 
 Only for tests: `#api=http://127.0.0.1:<port>&poll=<ms>` in the page address points the page at a local fake.
 The page refuses any other API address.

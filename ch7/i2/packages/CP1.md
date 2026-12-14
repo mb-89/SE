@@ -5,8 +5,12 @@ group: CP1
 serves: [DEC-U43, DEC-U27, IF6.b]
 in: [SP4, SP5]
 where: [tools/cockpit/]
+estimate_min: 90
 ---
 # CP1 Cockpit as one HTML file on GitHub
+
+Outcome: the person opens the cockpit and sees within about one second whether it is connected, then sees the
+queues fill one item at a time (CP1.2).
 
 ## For the person
 
@@ -434,14 +438,67 @@ Tests: T32 now checks that no target shows in the buffer line, in the settings o
 (`assert: no target in the buffer line`). The page now clears its "ready" mark when it starts again; T27's refresh
 step had read the queues before a new start was done. All 35 tests pass, four runs in a row.
 
+### CP1.2: connection first, then the queues fill one item at a time
+
+Outcome: the person opens the cockpit and sees within about one second whether it is connected, then sees the
+queues fill one item at a time. **Reached.** Measured against the real repositories: the green mark in 0.35 s, not
+76 s.
+
+**For the person:**
+
+1. **Connection first:** the round mark goes green when GitHub accepts the token, in about 0.3 s. Each repository
+   has its own mark next to its name: green when it answered, red on an error, grey while the page asks.
+2. **The queues fill:** the page draws after each page of issues and after each item's comments, links and events.
+   The counts rise as you watch. "reading… n to check" says how much is still open.
+3. **Order:** first the packages that wait for you (their two labels are read first), then all open packages,
+   then the details: "Waiting for you", then "Being worked on", then the Buffer. Done work and the calibration come
+   last. At most 5 detail requests run at once.
+4. **"Nothing here." is gone.** An empty queue shows its heading and its count 0, and nothing else. While the read
+   runs, the Buffer does not say "no work".
+5. **An error part-way:** what has loaded stays, the error shows at the top, and the bottom line says "Not read
+   yet: n". An answered item whose answer is not read yet is not shown as a problem. The next poll reads the rest.
+6. **Saved state:** a reload still shows the cached state at once. It now says "from cache of" its time (with the
+   date when it is older than today), "checking…", until GitHub has confirmed or replaced it.
+
+**Timings.** `node tools/cockpit/test/probe.cjs --time mb-89/SE mb-89/se-sandbox`, a fresh browser without cache.
+
+| | Before | After |
+|---|---|---|
+| Green mark | 77.4 s | 0.35 s |
+| First item drawn | 77.4 s | 2.2 s |
+| Full read | 77.4 s | 27.8 s |
+| Requests | 164 | 172 |
+
+With `mb-89/SE` only, before: 76.2 s for all three, 163 requests. The cloud browser gets no credentials from the
+session's proxy, so the probe answers each GET of the page with curl from the shell. Each request then costs one
+curl start more than in a real browser. `mb-89/se-sandbox` answered 403 to this session (its API needs a write
+attach), so its mark showed red and only `mb-89/SE` was read. The first item waits for GitHub: it renders the
+bodies of a page before it answers, about 1.5 s for 25 open issues. So open issues come in pages of 25, and the
+waiting labels come first.
+
+**How it differs from before:**
+
+- The list of all states in pages of 100 is gone. Open issues come in pages of 25, closed ones in pages of 100.
+  That is about 8 more requests per start for `mb-89/SE`, one rate point each.
+- The head probe is now the first request of a start, not the last. A change during the read shows in the next
+  poll, as before.
+- `body[data-ready]` still means "the full read of this start is drawn". `body[data-loading]` marks the read.
+- The cache version is `cp1-9`; the first load after the update reads everything once.
+
+Tests: T39 (order), T40 (connection first, fill by page and by item, no "Nothing here") and T41 (error part-way)
+were red first against the old page. Red lines: `assert: connection before the lists`, `page.waitForSelector:
+Timeout 600ms exceeded.` (no green mark before the read ended), `assert what loaded stays: got "[]", want "[4,7]"`.
+T36 now looks for the read of open issues after "Clear cache". The fake GitHub API takes a delay and a failure per
+request. All 41 tests pass.
+
 ### What was built
 
 | File | What |
 |---|---|
 | `tools/cockpit/cockpit.html` | The page: plain JavaScript, inline CSS, light and dark. No resource from outside. |
 | `tools/cockpit/test/fake-github.cjs` | The fake GitHub API: ETags (weak on 200, strong on 304), the rate count, CORS, `Cache-Control: max-age=60`, GitHub's heading wrapper in `body_html`, the app mark on comments. |
-| `tools/cockpit/test/run.cjs` | T1 to T11, T13 to T36. |
-| `tools/cockpit/test/probe.cjs` | T12, read only: it aborts every request but GET and the preflight. |
+| `tools/cockpit/test/run.cjs` | T1 to T11, T13 to T41. |
+| `tools/cockpit/test/probe.cjs` | T12, read only: it aborts every request but GET and the preflight. `--time` gives the three start times. |
 | `tools/cockpit/README.md` | How to use and test it. |
 
 Test run: `node tools/cockpit/test/run.cjs` gives `all passed` (35 tests). Go: no Go code changed; `go test ./...`

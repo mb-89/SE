@@ -895,7 +895,7 @@ test('T36 a reload renders from the cache at once and asks only one head probe p
   await page.click('#menu [data-action="settings"]');
   const n1 = fake.log.length;
   await page.click('#s-clear');
-  await until(async () => fake.log.slice(n1).some((r) => r.query.state === 'all' && r.query.per_page === '100'), 5000, 'full read after clear');
+  await until(async () => fake.log.slice(n1).some((r) => r.query.state === 'open' && r.path.endsWith('/issues') && r.query.per_page !== '1'), 5000, 'full read after clear');
   await ready(page);
   const help = await page.textContent('#help [data-chapter-body="cache"]');
   assert(help.includes('IndexedDB') && help.includes('Clear cache'), 'help chapter on the cache');
@@ -957,6 +957,97 @@ test('T38 a row that moves to another queue by a poll arrives folded', async (b,
   assert(await page.$('[data-item="2"] .panel .ticket'), 'ticket shown');
   assert(await page.$('[data-item="2"] button[data-act="bless"]'), 'bless button shown: ' + (await page.textContent('[data-item="2"] .panel')).slice(0, 300));
   assert(!(await page.textContent('[data-item="2"] .panel')).includes('State: designing'), 'no stale state line');
+});
+
+// The detail requests of one start: comments, links and events, with the issue number.
+const DETAIL = /\/issues\/(\d+)\/(comments|events|dependencies)/;
+const detailReqs = (log) => log.filter((r) => r.method === 'GET' && DETAIL.test(r.path)).map((r) => ({ n: Number(DETAIL.exec(r.path)[1]), t: r.t }));
+
+test('T39 a start reads in the order of the queues: connection, open items, details of waiting, working, buffer, closed last', async (b, fake) => {
+  seedStates(fake);
+  fake.add({ number: 20, title: 'Building with estimate', labels: ['se:package', 'se:iter-2', 'se:build'], body: FM(30), events: [{ event: 'labeled', label: 'se:build', at: iso(Date.now() - 5 * 60e3) }] });
+  fake.add({ number: 21, title: 'Merged with estimate', state: 'closed', labels: ['se:package', 'se:iter-2'], body: FM(10), events: [{ event: 'labeled', label: 'se:build', at: iso(Date.now() - 60 * 60e3) }, { event: 'labeled', label: 'se:wait-output', at: iso(Date.now() - 40 * 60e3) }] });
+  // Every detail answer takes 150 ms, so the requests that run at once form clear batches.
+  fake.delayFn = (r) => (DETAIL.test(r.path) ? 150 : 0);
+  const { page } = await open(b, fake, { poll: 60000 });
+  await ready(page);
+  const log = fake.log;
+  const at = (f) => log.findIndex(f);
+  const isList = (r) => r.path.endsWith('/issues') && r.query.per_page !== '1';
+  const firstList = at(isList);
+  assert(at((r) => r.path === '/user') < firstList && at((r) => r.query.per_page === '1') < firstList, 'connection before the lists');
+  const lastOpen = log.map((r, k) => (r.query.state === 'open' && isList(r) ? k : -1)).reduce((a, k) => Math.max(a, k), -1);
+  assert(lastOpen >= 0 && lastOpen < at((r) => r.query.state === 'closed'), 'open items before closed ones');
+  // "Waiting for you" first: its two labels before the list of all open items.
+  const waitReads = log.filter((r) => isList(r) && /se:wait-(input|output)/.test(r.query.labels || ''));
+  eq(waitReads.length, 2, 'two reads for the waiting labels');
+  assert(waitReads.every((r) => log.indexOf(r) < at((r2) => isList(r2) && r2.query.labels === 'se:package' && r2.query.state === 'open')), 'waiting labels before all open items');
+  // Rank of each issue: 0 waiting, 1 being worked on, 2 buffer, 3 accepted, 4 the calibration of a closed item.
+  const RANK = { 4: 0, 7: 0, 20: 1, 5: 2, 8: 2, 2: 2, 9: 3, 21: 4 };
+  const d = detailReqs(log);
+  eq(JSON.stringify(d.map((x) => x.n).sort((x, y) => x - y)), JSON.stringify(Object.keys(RANK).map(Number).sort((x, y) => x - y)), 'the detail requests');
+  // At most 5 at once; the batches follow the queue order.
+  const batches = [];
+  for (const x of d) { const last = batches[batches.length - 1]; if (last && x.t - last[0].t < 75) last.push(x); else batches.push([x]); }
+  assert(batches.length >= 2 && batches.every((bt) => bt.length <= 5), 'batches of at most 5: ' + JSON.stringify(batches.map((bt) => bt.map((x) => x.n))));
+  for (let k = 1; k < batches.length; k++) {
+    const hi = Math.max(...batches[k - 1].map((x) => RANK[x.n])), lo = Math.min(...batches[k].map((x) => RANK[x.n]));
+    assert(hi <= lo, 'queue order: ' + JSON.stringify(batches.map((bt) => bt.map((x) => x.n))));
+  }
+  eq(RANK[d[d.length - 1].n], 4, 'the calibration last');
+  eq(JSON.stringify(await items(page, 'waiting')), '[4,7]', 'waiting items');
+});
+
+test('T40 the connection mark comes first; the queues fill page by page and item by item; no "Nothing here"', async (b, fake) => {
+  for (let n = 1; n <= 120; n++) fake.add({ number: n, title: 'Ready ' + n });
+  for (let n = 201; n <= 206; n++) fake.add({ number: n, title: 'Sent back ' + n, labels: ['se:package', 'se:iter-2', 'se:sent-back'], body: INPUT_BODY, comments: [{ body: answer('input', 'send-back', INPUT_BODY) }] });
+  fake.add({ number: 300, title: 'Input waits', labels: ['se:package', 'se:iter-2', 'se:wait-input'], body: INPUT_BODY });
+  // Each page of open items is slow; each answer comment comes a little later than the one before.
+  fake.delayFn = (r) => {
+    if (r.query.state === 'open' && r.path.endsWith('/issues') && r.query.per_page !== '1') return r.query.page ? 250 : 700;
+    const m = DETAIL.exec(r.path);
+    return m && Number(m[1]) > 200 && Number(m[1]) < 300 ? (Number(m[1]) - 200) * 250 : 0;
+  };
+  const { page } = await open(b, fake, { poll: 60000 });
+  const t0 = Date.now();
+  await page.waitForSelector('#status[data-state="live"]', { timeout: 600 });
+  await page.waitForSelector('#where .conn[data-repo="acme/proj"][data-state="ok"]', { timeout: 600 });
+  eq((await page.$$('[data-item]')).length, 0, 'connection mark before any item');
+  eq(await page.textContent('[data-queue="waiting"] .count'), '0', 'count 0 before the first page');
+  // An empty queue shows its heading and its count, nothing else.
+  for (const q of ['waiting', 'working', 'buffer']) assert(!(await page.textContent('[data-queue="' + q + '"]')).includes('Nothing here'), 'no "Nothing here" in ' + q);
+  // Page 1 (25 items) is drawn while page 2 is still on its way.
+  await until(async () => (await count(page, 'buffer')) > 0, 2000, 'first page drawn');
+  const c1 = await count(page, 'buffer');
+  assert(await page.$('body[data-loading="1"]') && !(await page.$('body[data-ready]')), 'drawn while the read runs');
+  assert(c1 <= 25, 'first page only: ' + c1);
+  assert(Date.now() - t0 < 1500, 'first items within the first page time: ' + (Date.now() - t0) + ' ms');
+  // Then the answered items fill in one by one.
+  const seen = new Set();
+  await until(async () => { seen.add(await count(page, 'buffer')); return page.$('body[data-ready="1"]'); }, 8000, 'full read');
+  eq(await count(page, 'buffer'), 126, 'all in the buffer');
+  const rising = [...seen].filter((x) => x > 121 && x < 126);
+  assert(rising.length >= 3, 'counts rise one by one: ' + JSON.stringify([...seen]));
+  eq(await count(page, 'working'), 0, 'empty queue count');
+  eq(await page.$eval('[data-queue="working"]', (q) => q.querySelectorAll('[data-item]').length), 0, 'no rows');
+});
+
+test('T41 an error part-way: what loaded stays with the error; the next poll reads the rest', async (b, fake) => {
+  seedStates(fake);
+  let fail = true;
+  fake.failFn = (r) => (fail && /\/issues\/8\/comments/.test(r.path) ? { status: 502, body: { message: 'Bad Gateway' } } : null);
+  const { page } = await open(b, fake, { poll: 400 });
+  await until(async () => (await page.textContent('#banner')).includes('502'), 5000, 'error shown');
+  eq(JSON.stringify(await items(page, 'waiting')), '[4,7]', 'what loaded stays');
+  // The read stops at the error: #8 and the items after it in the queue order wait for the next poll.
+  const pend = Number(await page.getAttribute('#footer', 'data-pending'));
+  assert(pend >= 1, 'the items not read yet are counted');
+  assert((await page.textContent('#footer-text')).includes('Not read yet: ' + pend), 'and named');
+  assert(!(await page.textContent('#problems')).includes('#8'), 'not shown as a problem');
+  fail = false;
+  await until(async () => (await items(page, 'buffer')).includes(8), 5000, 'read by the next poll');
+  await ready(page);
+  eq(await page.getAttribute('#footer', 'data-pending'), '0', 'nothing left');
 });
 
 (async () => {
