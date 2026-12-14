@@ -1,0 +1,161 @@
+<title>Served first, snapshots</title>
+<meta name="claude:search" content="A hand-drawn sketch of how SE pages are served live first and kept or sent as snapshots. Three page kinds, a document, the cockpit and an app page, each shown served and as its snapshot, with what the snapshot holds and the static snapshot marker. A last row shows a snapshot coming back with review comments.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a design sketch for one reviewer
+   IDEA a metro line: each page kind is a station pair, served then snapshot
+   PICTURE phone-sized page mock-ups, served on the left, snapshot on the right
+   COLOUR white ground, ink, green for live, amber for snapshot, blue for comments
+   TYPE Figtree 800 titles + Figtree text
+   LAYOUT laptop: rows of two mock-ups with a rule column; phone: one column, served then snapshot */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1116);--ink:light-dark(#14161a,#e8eaee);--mute:light-dark(#5b6170,#9aa1ae);--rule:light-dark(#dfe2e8,#2a2f39);--panel:light-dark(#f6f7f9,#161a21);--live:light-dark(#00804a,#3fcf8e);--snap:light-dark(#9a6200,#ffc14d);--snapbg:light-dark(#fff4dc,#33270c);--note:light-dark(#0a5cff,#7aa7ff);--notebg:light-dark(#e8f0ff,#14213d)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark}}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,4vw,48px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1100px;margin:0 auto}
+h1{font-weight:800;font-size:clamp(30px,5vw,44px);line-height:1.08;letter-spacing:-.02em;margin:0 0 12px}
+h2{font-weight:800;font-size:22px;line-height:1.2;margin:0 0 6px}
+p{margin:0 0 10px;max-width:68ch}
+.lead{font-size:18px}
+.kind{display:grid;grid-template-columns:minmax(0,1fr) 56px minmax(0,1fr);gap:12px;align-items:start;padding-block:28px;border-top:1px solid var(--rule)}
+.kind>header{grid-column:1/-1}
+.arrow{align-self:center;text-align:center;font-weight:800;color:var(--snap);font-size:14px}
+.arrow b{display:block;font-size:28px;line-height:1}
+.cap{font-size:14px;color:var(--mute);margin:8px 2px 0}
+.cap b{color:var(--ink)}
+.phone{border:1px solid var(--rule);border-radius:18px;background:var(--bg);overflow:hidden;max-width:412px;width:100%;margin-inline:auto}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 12px;background:var(--panel);border-bottom:1px solid var(--rule);font-size:14px}
+.bar .t{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.badge{font-size:13px;font-weight:600;padding:2px 8px;border-radius:99px;white-space:nowrap}
+.live{color:var(--live);border:1px solid var(--live)}
+.static{color:var(--snap);border:1px solid var(--snap)}
+.body{padding:12px 14px;font-size:14px}
+.marker{background:var(--snapbg);color:var(--ink);border-left:4px solid var(--snap);padding:6px 10px;margin:0 0 10px;border-radius:4px;font-size:14px}
+.marker small{display:block;color:var(--mute);font-size:13px}
+.bluf{border-left:4px solid var(--live);padding:4px 10px;margin:0 0 10px;background:var(--panel)}
+.row{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--rule)}
+.row span:last-child{color:var(--mute);white-space:nowrap}
+.gone{color:var(--mute);font-style:italic;padding:8px 0}
+.q{border:1px dashed var(--snap);border-radius:8px;padding:8px 10px;margin:0 0 10px}
+.q label{display:flex;gap:8px;align-items:center;margin-top:4px}
+.c{background:var(--notebg);border-left:4px solid var(--note);padding:6px 10px;margin:8px 0;border-radius:4px}
+.c b{color:var(--note)}
+.holds{display:inline-block;font-weight:600;color:var(--snap)}
+.mech{border-top:1px solid var(--rule)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font-weight:600}
+@media(max-width:640px){.kind{grid-template-columns:minmax(0,1fr)}.arrow{padding:4px 0}.arrow b{transform:rotate(90deg);display:inline-block}table{font-size:14px}th,td{padding:6px 4px}}
+</style>
+
+<div class="band"><div class="wrap">
+  <h1>Every page is served first. A snapshot keeps it.</h1>
+  <p class="lead">PG1.2 serves each SE page live from your machine. To keep or send a page, you make a snapshot. One mechanism for all pages; each page decides what its snapshot holds.</p>
+  <p class="cap">Hand-drawn sketch at phone width. obs-html draws the real pages. Where the marker sits is decided later.</p>
+</div></div>
+
+<div class="band" style="padding-top:0"><div class="wrap">
+
+<section class="kind">
+  <header><h2>A document</h2><p>Its snapshot holds <span class="holds">all of its content</span>.</p></header>
+  <div>
+    <div class="phone"><div class="bar"><span class="t">Architecture</span><span class="badge live">Live</span></div>
+      <div class="body"><div class="bluf">Bottom line: the hub runs one process per module.</div>
+        <div class="row"><span>State</span><span>in review</span></div>
+        <div class="row"><span>Owner</span><span>design team</span></div>
+        <p style="margin-top:8px">1. Modules. Each module is its own program…</p></div></div>
+    <p class="cap"><b>Served.</b> Changes in the project show within seconds.</p>
+  </div>
+  <div class="arrow"><b>→</b>snapshot</div>
+  <div>
+    <div class="phone"><div class="bar"><span class="t">Architecture</span><span class="badge static">Snapshot</span></div>
+      <div class="body"><div class="marker">Static snapshot of architecture<small>made 14:02, rule: holds all</small></div>
+        <div class="bluf">Bottom line: the hub runs one process per module.</div>
+        <div class="row"><span>State</span><span>in review</span></div>
+        <div class="row"><span>Owner</span><span>design team</span></div>
+        <p style="margin-top:8px">1. Modules. Each module is its own program…</p></div></div>
+    <p class="cap"><b>File in review/.</b> Everything, so a colleague can read it offline.</p>
+  </div>
+</section>
+
+<section class="kind">
+  <header><h2>The cockpit</h2><p>Its snapshot holds <span class="holds">no data</span>. It is the cockpit page itself, which reads GitHub again when opened.</p></header>
+  <div>
+    <div class="phone"><div class="bar"><span class="t">SE cockpit</span><span class="badge live">Served</span></div>
+      <div class="body"><b>Waiting for you</b>
+        <div class="row"><span>PG1.2 Server first</span><span>design input</span></div>
+        <div class="row"><span>PG1.4 One style</span><span>output</span></div>
+        <div class="row"><span>CP1 Cockpit</span><span>blessed</span></div></div></div>
+    <p class="cap"><b>Served</b> at one fixed address, so your GitHub token stays.</p>
+  </div>
+  <div class="arrow"><b>→</b>snapshot</div>
+  <div>
+    <div class="phone"><div class="bar"><span class="t">SE cockpit</span><span class="badge static">Snapshot</span></div>
+      <div class="body"><div class="marker">Static snapshot of cockpit<small>made 14:05, rule: holds no data</small></div>
+        <b>Waiting for you</b>
+        <div class="gone">No items in the file. Paste a token once and the page reads GitHub.</div></div></div>
+    <p class="cap"><b>The page, not its data.</b> A new address, so it asks for the token once.</p>
+  </div>
+</section>
+
+<section class="kind">
+  <header><h2>An app page, for example the queue</h2><p>Its snapshot <span class="holds">asks you first</span>: the page's own rule decides.</p></header>
+  <div>
+    <div class="phone"><div class="bar"><span class="t">Queue</span><span class="badge live">Live</span></div>
+      <div class="body"><div class="q"><b>Snapshot: what goes in?</b>
+          <label><input type="radio" name="q1" checked> Include the current rows</label>
+          <label><input type="radio" name="q1"> Page only, no rows</label></div>
+        <div class="row"><span>WQ6 Queue view</span><span>build</span></div>
+        <div class="row"><span>PG5 Cockpit frame</span><span>waits</span></div></div></div>
+    <p class="cap"><b>The agent relays the question</b> today; a menu entry in the page is an obs-html change for later.</p>
+  </div>
+  <div class="arrow"><b>→</b>snapshot</div>
+  <div>
+    <div class="phone"><div class="bar"><span class="t">Queue</span><span class="badge static">Snapshot</span></div>
+      <div class="body"><div class="marker">Static snapshot of queue<small>made 14:07, rule: queue, rows included</small></div>
+        <div class="row"><span>WQ6 Queue view</span><span>build</span></div>
+        <div class="row"><span>PG5 Cockpit frame</span><span>waits</span></div></div></div>
+    <p class="cap"><b>Rows as they were at 14:07.</b> It never goes live again.</p>
+  </div>
+</section>
+
+<section class="kind">
+  <header><h2>A snapshot can change afterwards</h2><p>A colleague comments in the file, saves, and sends it back. The marker stays.</p></header>
+  <div>
+    <div class="phone"><div class="bar"><span class="t">Architecture</span><span class="badge static">Snapshot</span></div>
+      <div class="body"><div class="marker">Static snapshot of architecture<small>made 14:02, rule: holds all</small></div>
+        <p>1. Modules. Each module is its own program…</p>
+        <div class="c"><b>Colleague:</b> what happens on Windows?</div></div></div>
+    <p class="cap"><b>Saved with comments</b> through obs-html's comment bar and save.</p>
+  </div>
+  <div class="arrow"><b>→</b>back</div>
+  <div>
+    <div class="phone"><div class="bar"><span class="t">review/architecture-7f3a.html</span><span class="badge static">Returned</span></div>
+      <div class="body"><p>The file is back in the project's review folder, out of Git.</p>
+        <div class="gone">Reading the comments back into SE is a later package.</div></div></div>
+    <p class="cap"><b>The marker's ID</b> lets a later package match it to its page.</p>
+  </div>
+</section>
+
+<section class="mech" style="padding-top:28px">
+  <h2>Shared, and decided per page</h2>
+  <div class="scroll"><table>
+    <thead><tr><th>Shared by every page (PG1.2)</th><th>Decided by each page</th></tr></thead>
+    <tbody>
+      <tr><td>Served first: <code>pages/open</code></td><td>What the page shows</td></tr>
+      <tr><td>One snapshot request: <code>se snapshot &lt;page&gt;</code></td><td>Its rule: what the snapshot holds</td></tr>
+      <tr><td>The marker and its one slot</td><td>Questions to ask you first</td></tr>
+      <tr><td>File in <code>review/</code>, out of Git</td><td>Whether comments make sense on it</td></tr>
+      <tr><td>A page with no rule cannot be snapshotted</td><td>No default "holds everything"</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+</div></div>

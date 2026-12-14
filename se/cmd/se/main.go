@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"syscall"
@@ -20,6 +21,7 @@ import (
 	"se/internal/io/osdoor"
 	"se/internal/io/programs"
 	"se/internal/io/releases"
+	"se/internal/tools"
 )
 
 func main() {
@@ -54,6 +56,7 @@ func modules(dir string, env map[string]string, opened *[]*git.Real, static *hub
 		home = env["USERPROFILE"]
 	}
 	install := home + "/.se"
+	copyDir := seCopy()
 	vc := &git.Real{Dir: top}
 	*opened = append(*opened, vc)
 	h := seHub(env, top, static)
@@ -62,7 +65,7 @@ func modules(dir string, env map[string]string, opened *[]*git.Real, static *hub
 			Clock: clock.Real{}},
 		Git:      vc,
 		Identity: git.RealIdentity{},
-		Programs: programs.Real{Dir: top, Hub: h.ChildEnv},
+		Programs: programs.Real{Dir: top, Hub: h.ChildEnv, Tools: filepath.Join(copyDir, filepath.FromSlash(tools.Cache))},
 		Harness:  harness.NewReal(top, env),
 		Clock:    clock.Real{},
 		OS:       osdoor.Real{},
@@ -73,8 +76,21 @@ func modules(dir string, env map[string]string, opened *[]*git.Real, static *hub
 		Dir:      dir,
 		Temp:     os.TempDir(),
 		At:       func(d string) sio.IO { return modules(d, env, opened, static) },
-		Hub:      h,
+		Copy:     copyDir,
+		CopyFiles: files.Real{Root: copyDir, Rules: files.Rules{Owners: files.Owners{tools.Cache: tools.Owner},
+			Temp: os.TempDir()}, Clock: clock.Real{}},
+		Hub: h,
 	}
+}
+
+// seCopy gives the folder of the copy of SE that runs: the folder above the folder of this program (TL1.1 L3). Its
+// tools/ holds the side tools, whatever the current folder is.
+func seCopy() string {
+	exe, err := programs.Process{}.Installed()
+	if err != nil {
+		return ""
+	}
+	return tools.CopyOf(exe)
 }
 
 // seHub is the machine's hub for the project at top (HUB1.2). It connects at the first port an element opens, so

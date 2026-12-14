@@ -33,11 +33,11 @@ func TestSubfolder(t *testing.T) {
 	if err := os.MkdirAll(sub, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(top, "se.toml"), []byte("format = \"settings/1\"\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(top, "se.yaml"), []byte("{}\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	other, marked := t.TempDir(), t.TempDir() // marked: se.toml in no repository is foreign (C13 error 1)
-	if err := os.WriteFile(filepath.Join(marked, "se.toml"), []byte("format = \"settings/1\"\n"), 0o644); err != nil {
+	other, marked := t.TempDir(), t.TempDir() // marked: se.yaml in no repository is foreign (C13 error 1)
+	if err := os.WriteFile(filepath.Join(marked, "se.yaml"), []byte("{}\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	for dir, want := range map[string]string{top: "SE", sub: "SE", other: "foreign", marked: "foreign"} {

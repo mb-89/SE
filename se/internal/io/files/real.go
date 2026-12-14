@@ -389,3 +389,7 @@ func (r Real) List(dir string) ([]string, error) {
 	sort.Strings(out)
 	return out, nil
 }
+
+// Folder gives the folder dir of this machine as a read-only file system, for a reader that takes an fs.FS (such
+// as the benchmark's recording folder).
+func Folder(dir string) fs.FS { return os.DirFS(dir) }

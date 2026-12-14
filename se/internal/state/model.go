@@ -1,7 +1,6 @@
 package state
 
 import (
-	_ "embed"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -11,17 +10,13 @@ import (
 
 	"se/internal/api"
 	sio "se/internal/io"
+	"se/internal/process"
 )
 
 const (
 	modelPath   = "process/model.toml"
 	modelFormat = "process/1"
 )
-
-// installed is the process model of the installation (C42, C01): it ships with the se program.
-//
-//go:embed model.toml
-var installed string
 
 // Step is one step of the process model (C42).
 type Step struct {
@@ -74,11 +69,26 @@ func Model(f sio.Files) ([]Step, error) {
 	b, err := f.Read(modelPath)
 	switch {
 	case errors.Is(err, sio.ErrNotFound):
-		return parseModel("the installed model", []byte(installed))
+		return installedModel()
 	case err != nil:
 		return nil, err
 	}
 	return parseModel(modelPath, b)
+}
+
+// installedModel gives the process of the installation (C42, C01): SE's own process in CUE, embedded in the se
+// program (PS1.1). It replaces the old embedded model.toml (DEC-U52).
+func installedModel() ([]Step, error) {
+	m, fs := process.Installed()
+	if len(fs) > 0 {
+		return nil, api.Unreadable{Path: "the installed process", Format: "cue", Cause: fs[0].Cause}
+	}
+	var steps []Step
+	for _, u := range m.Uses() {
+		steps = append(steps, Step{ID: u.ID, Name: u.Name, Inputs: u.Inputs, Owns: u.Owns, Gate: u.Kind == "gate",
+			Repeatable: u.Repeatable, RenamedFrom: u.RenamedFrom, Template: u.Template})
+	}
+	return steps, nil
 }
 
 // parseModel reads a model file (process/1): a format line, then one [[step]] table per step with the fields of

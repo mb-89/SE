@@ -479,8 +479,8 @@
    },
    {
     "file": {
-     "path": "se.toml",
-     "text": "format = \"settings/1\"\n\n[rule.doc-003]\non = false\n"
+     "path": "se.yaml",
+     "text": "rule.doc-003.on: false\n"
     }
    },
    {
@@ -638,7 +638,17 @@
    }
   ],
   "run": {
-   "cmd": "se test --all"
+   "steps": [
+    {
+     "file": {
+      "path": "go.mod",
+      "text": "module demo\n\ngo 1.22\n\n// changed: touches every package (CK3.1)\n"
+     }
+    },
+    {
+     "cmd": "se test --all"
+    }
+   ]
   },
   "want": {
    "exit": 0,
@@ -647,7 +657,7 @@
    ]
   },
   "status": "ready",
-  "note": "The 65 s test takes 65 s on the fake clock (the go step); the progress line is C43.u8 (CR-13 part 2 #45). In memory (CR-13 #836).",
+  "note": "The 65 s test takes 65 s on the fake clock (the go step); the progress line is C43.u8 (CR-13 part 2 #45). In memory (CR-13 #836). CK3.1 (bless change 2): se test --all runs only the touched tests, so a change comes first.",
   "wave": 3
  },
  {

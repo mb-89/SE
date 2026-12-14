@@ -37,8 +37,8 @@
    },
    {
     "file": {
-     "path": "se.toml",
-     "text": "format = \"settings/1\"\n\n[rule.doc-003]\non = false\n"
+     "path": "se.yaml",
+     "text": "rule.doc-003.on: false\n"
     }
    },
    {
@@ -106,8 +106,8 @@
    },
    {
     "file": {
-     "path": "se.toml",
-     "text": "format = \"settings/1\"\n\n[rule.des-004]\nlevel = \"warning\"\n"
+     "path": "se.yaml",
+     "text": "rule.des-004.level: warning\n"
     }
    },
    {
@@ -366,7 +366,7 @@
    ],
    "commit_files": {
     "v0.1.0": {
-     ".se/releases/0.1.0.toml": [
+     ".se/releases/0.1.0.yaml": [
       "release/1",
       "linux"
      ]
@@ -375,7 +375,7 @@
   },
   "status": "ready",
   "todo": "RG1.2: iteration 2 moved se push release to se release (checks.yaml, release/start). The package that builds the release (CK) ports this case.",
-  "note": "The first release is 0.1.0 (C32.u3, CR-13 #20). The tag is at the tip of release (C32 crosses, lookback-3 #1) and is pushed (K1, the integrator's decision). The record is .se/releases/<version>.toml, committed (C41); the case reads it in the tagged commit (CR-13 #601).",
+  "note": "The first release is 0.1.0 (C32.u3, CR-13 #20). The tag is at the tip of release (C32 crosses, lookback-3 #1) and is pushed (K1, the integrator's decision). The record is .se/releases/<version>.yaml, committed (C41); the case reads it in the tagged commit (CR-13 #601).",
   "wave": 2
  },
  {
@@ -408,8 +408,8 @@
    },
    {
     "file": {
-     "path": "se.toml",
-     "text": "format = \"settings/1\"\n\n[rule.doc-003]\non = false\n"
+     "path": "se.yaml",
+     "text": "rule.doc-003.on: false\n"
     }
    },
    {
@@ -436,7 +436,7 @@
    ],
    "commit_files": {
     "v0.1.0": {
-     ".se/releases/0.1.0.toml": [
+     ".se/releases/0.1.0.yaml": [
       "release/1",
       "rule.doc-003.on = false"
      ]

@@ -60,7 +60,7 @@ func TestAfterChange(t *testing.T) {
 	if found, line := AfterChange(x, "", "c/c.go"); len(found) != 1 || found[0].Path != "b/b_test.go" || line != "" || len(p.Detached) != 0 {
 		t.Fatalf("off: %+v %q", found, line)
 	}
-	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\n\n[tests]\nbackground = true\n"))
+	_ = tree.Seed("se.yaml", []byte("tests:\n  background: true\n"))
 	if found, line := AfterChange(x, "", "c/c.go"); len(found) != 1 || line != "tests: 1 selected, running in the background" ||
 		len(p.Detached) != 1 || p.Detached[0][0] != "test" {
 		t.Fatalf("on: %+v %q %v", found, line, p.Detached)

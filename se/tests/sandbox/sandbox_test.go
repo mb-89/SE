@@ -60,7 +60,7 @@ func (w *world) reset() Result {
 // remoteTree gives the files of the sandbox's main as the remote holds them.
 func (w *world) remoteTree() map[string][]byte {
 	w.t.Helper()
-	if err := w.git.Fetch("origin"); err != nil {
+	if err := w.git.Fetch("origin", "main"); err != nil {
 		w.t.Fatalf("fetch: %v", err)
 	}
 	paths, err := w.git.Files("origin/main")
@@ -175,13 +175,13 @@ func TestNoCallReachesAnotherRepository(t *testing.T) {
 	refusal(t, "push to the remote real", g.Push("real", "main"))
 	refusal(t, "push to the real project's URL", g.Push(realURL, "main"))
 	refusal(t, "push to the real project's SSH URL", g.Push("git@github.com:acme/real-project.git", "main"))
-	refusal(t, "fetch of the remote real", g.Fetch("real"))
+	refusal(t, "fetch of the remote real", g.Fetch("real", "main"))
 	refusal(t, "lease push to the remote real", g.PushWithLease("real", "main", ""))
 	refusal(t, "push to a remote that does not exist", g.Push("nowhere", "main"))
 	if !maps.Equal(w.real.Refs, before) {
 		t.Errorf("the real project's refs are %v; want them unchanged %v", w.real.Refs, before)
 	}
-	if err := g.Fetch("origin"); err != nil {
+	if err := g.Fetch("origin", "main"); err != nil {
 		t.Errorf("fetch of the sandbox: %v; want it allowed", err)
 	}
 	if err := g.Push(sandboxURL, "main"); err != nil {

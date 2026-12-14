@@ -401,6 +401,73 @@ func TestStatusReadsWorkState(t *testing.T) {
 	}
 }
 
+// L6.1 (AB5.2): se status <filter> lists the counts the filter matches, one line each, with what each is and where
+// to look. The filter is DEC-U5's language; one letter is short for kind: <letter>. work/state holds no items, so a
+// count above 0 says that its items are not known yet.
+func TestStatusFilter(t *testing.T) {
+	reg := tools(t)
+	h := fakehub.New(t, "shell")
+	h.Given("work/state", "state/se-status.yaml") // Q 0 N 2 S 0 I 1 W 1 E 0 C 0
+	l := cli.Line{Tools: reg, Hub: h.Hub()}
+	const (
+		s = "S00  specification issues: trace errors, suspects, unneeded items; more: /se:cockpit (the trace)\n"
+		w = "W01  open findings: warnings; more: not known yet\n" +
+			"     the items are not known yet: work/state holds only the counts\n"
+		e = "E00  open findings: errors; more: not known yet\n"
+	)
+	for _, c := range []struct {
+		words []string
+		out   string
+	}{
+		{[]string{"S"}, s},
+		{[]string{"s"}, s},
+		{[]string{"kind:", "S"}, s},
+		{[]string{"kind: S"}, s},
+		{[]string{"W", "or", "E"}, w + e},
+		{[]string{"findings and not I and not C"}, w + e},
+		{[]string{"/^[WE]$/"}, "no count matches the filter /^[WE]$/\n"}, // a pattern reads the text, not the kind
+		{[]string{"kind: /^[WE]$/"}, w + e},
+		{[]string{"notes"}, "N02  open notes; more: /se:retro (the next retro reads them)\n" +
+			"     the items are not known yet: work/state holds only the counts\n"},
+		{[]string{"X"}, "no count matches the filter X\n"},
+	} {
+		code, out, errs := run(l, append([]string{"status"}, c.words...)...)
+		if code != 0 || errs != "" || out != c.out {
+			t.Errorf("se status %v: %d %q %q; want %q", c.words, code, out, errs, c.out)
+		}
+	}
+	code, out, errs := run(l, "status")
+	if code != 0 || out != "brake-test-rig, iteration 2, step 6.3: Q 0 N 2 S 0 I 1 W 1 E 0 C 0\n" {
+		t.Errorf("se status without a filter keeps its line: %d %q %q", code, out, errs)
+	}
+	code, out, errs = run(l, "status", "(kind: S")
+	if code != 2 || out != "" || !strings.Contains(errs, "se: refused: the filter (kind: S is not complete") ||
+		!strings.Contains(errs, "DEC-U5") {
+		t.Errorf("a filter that is not complete: %d %q %q", code, out, errs)
+	}
+	h = fakehub.New(t, "shell") // the default: every count is not known
+	code, out, errs = run(cli.Line{Tools: reg, Hub: h.Hub()}, "status", "C")
+	if code != 0 || out != "C??  open findings: critical; more: not known yet\n"+
+		"     the items are not known yet: work/state holds only the counts\n" ||
+		!strings.Contains(errs, "no element writes work/state yet") {
+		t.Errorf("the default: %d %q %q", code, out, errs)
+	}
+}
+
+// L6.2 (AB5.2): the status command is a slash command too, and its help names the filter and the short form.
+func TestStatusIsASlashCommand(t *testing.T) {
+	st, ok := tools(t).Get("status")
+	if !ok || !st.In(registry.PlaceSession) || !st.In(registry.PlaceShell) {
+		t.Fatalf("status declares the session and the shell: %v", st.Places)
+	}
+	help := cli.Help(st)
+	for _, want := range []string{"usage: se status [<filter>]", "kind: S", "/se:status"} {
+		if !strings.Contains(help, want) {
+			t.Errorf("the help of status names %q:\n%s", want, help)
+		}
+	}
+}
+
 // L7: a group word lists its commands with -h and is refused alone; an unknown word is no command of the line.
 func TestGroupsAndUnknownWords(t *testing.T) {
 	l := cli.Line{Tools: tools(t)}

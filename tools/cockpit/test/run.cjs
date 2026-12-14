@@ -80,7 +80,8 @@ const test = (name, fn) => tests.push({ name, fn });
 
 test('T1 opens from disk, one file, no other host', async (b, fake) => {
   const html = fs.readFileSync(PAGE, 'utf8');
-  assert(html.length < 100 * 1024, 'file under 100 KB, is ' + html.length);
+  // The design input said 100 KB; the features the person added since need more (see CP1.md, part 8).
+  assert(html.length < 150 * 1024, 'file under 150 KB, is ' + html.length);
   assert(!/<(script|link|img|iframe)[^>]+(src|href)\s*=\s*["']?(https?:)?\/\//i.test(html), 'no external resource in the file');
   seedStates(fake);
   const { page, outside, errors } = await open(b, fake);
@@ -120,7 +121,7 @@ test('T3 three queues with counts; done, blocked and others not shown', async (b
   await ready(page);
   eq(JSON.stringify(await items(page, 'waiting')), '[4,7]', 'waiting items');
   eq(JSON.stringify(await items(page, 'working')), '[3,6]', 'working items');
-  eq(JSON.stringify(await items(page, 'buffer')), '[1,5,8]', 'buffer items');
+  eq(JSON.stringify(await items(page, 'buffer')), '[5,8,1]', 'buffer items: blessed, sent back, ready');
   eq(await count(page, 'waiting'), 2, 'waiting count');
   eq(await count(page, 'working'), 2, 'working count');
   eq(await count(page, 'buffer'), 3, 'buffer count');
@@ -132,7 +133,7 @@ test('T3 three queues with counts; done, blocked and others not shown', async (b
   assert(w.includes('worker-a'), 'working item names its assignee');
 });
 
-test('T4 a waiting item shows exactly its summary, the link and three buttons', async (b, fake) => {
+test('T4 a waiting item shows exactly its summary, the link and two buttons', async (b, fake) => {
   seedStates(fake);
   fake.add({ number: 13, title: 'No summary', labels: ['se:package', 'se:iter-2', 'se:wait-input'], body: '# Nothing\n\nText.' });
   const { page } = await open(b, fake);
@@ -142,7 +143,7 @@ test('T4 a waiting item shows exactly its summary, the link and three buttons', 
   assert(s4.includes('one thing') && s4.includes('Risk'), 'input summary shown');
   assert(!s4.includes('Technical text'), 'nothing beyond the summary');
   eq(await page.getAttribute('[data-item="4"] a.full', 'href'), 'https://github.com/acme/proj/issues/4', 'link to the issue');
-  eq((await page.$$('[data-item="4"] button[data-act]')).length, 3, 'three buttons');
+  eq(JSON.stringify(await page.$$eval('[data-item="4"] button[data-act]', (bs) => bs.map((x) => x.dataset.act))), '["bless","send-back"]', 'one bless button and send back');
   assert((await page.textContent('[data-item="4"] button[data-act="bless"]')).includes('Bless'), 'input says Bless');
   await openItem(page, 7);
   const s7 = await page.textContent('[data-item="7"] .summary');
@@ -160,10 +161,9 @@ test('T5 bless writes one comment with hash, then the labels; text required', as
   await openItem(page, 4);
   await page.click('[data-item="4"] button[data-act="send-back"]');
   assert((await page.textContent('[data-item="4"] .msg')).includes('text'), 'send back without text refused');
-  await page.click('[data-item="4"] button[data-act="bless-with-changes"]');
-  eq(fake.issues.get(4).comments.length, 0, 'nothing written for an empty text');
+  eq(fake.issues.get(4).comments.length, 0, 'nothing written for an empty send back');
   await page.fill('[data-item="4"] .answer-text', 'Rename the button.');
-  await page.click('[data-item="4"] button[data-act="bless-with-changes"]');
+  await page.click('[data-item="4"] button[data-act="bless"]');
   await until(() => fake.issues.get(4).labels.includes('se:input-blessed'), 5000, 'label set');
   const cs = fake.issues.get(4).comments;
   eq(cs.length, 1, 'one comment');
@@ -301,7 +301,7 @@ test('T14 a bot token can answer; the answer shows as the bot\'s', async (b, fak
   await page.click('[data-item="4"] button[data-act="bless"]');
   await until(() => fake.issues.get(4).labels.includes('se:input-blessed'), 5000, 'blessed');
   await until(async () => (await items(page, 'buffer')).includes(4), 5000, 'in the buffer');
-  assert((await page.textContent('[data-item="4"]')).includes('by agent[bot] via claude'), 'shown as the bot\'s, via the app');
+  await until(async () => (await page.textContent('[data-item="4"]')).includes('by agent[bot] via claude'), 5000, 'shown as the bot\'s, via the app, once a poll confirms it');
 });
 
 test('T15 any account: a colleague with their own token answers, and it counts as theirs', async (b, fake) => {
@@ -385,14 +385,14 @@ test('T17 help has chapters the person can pick', async (b, fake) => {
   await page.click('#menu [data-action="help"]');
   await page.waitForSelector('#help[open]');
   const chapters = await page.$$eval('#help [data-chapter]', (bs) => bs.map((x) => x.dataset.chapter));
-  eq(JSON.stringify(chapters), '["token","browser","pages","queues","problems","repos","agents"]', 'seven chapters');
+  eq(JSON.stringify(chapters), '["token","browser","pages","queues","problems","repos","cache","agents"]', 'eight chapters');
   const shown = async () => page.$$eval('#help [data-chapter-body]', (ss) => ss.filter((x) => !x.hidden).map((x) => x.dataset.chapterBody));
   eq(JSON.stringify(await shown()), '["token"]', 'token chapter first');
   const want = {
     token: ['Fine-grained', 'All repositories', 'Only select repositories', 'Issues', 'Read and write', 'Issue fields', 'Issue types', 'not needed'],
     browser: ['normal browser', 'file preview', 'network'],
     pages: ['GitHub Pages', 'Settings', 'Pages', 'branch', 'folder', 'https', 'holds no data'],
-    queues: ['Waiting for you', 'Being worked on', 'Buffer', 'Bless with changes', 'Send back', 'Plan'],
+    queues: ['Waiting for you', 'Being worked on', 'Buffer', 'changes box', 'Send back', 'Plan', 'Built: accept the result', 'next', 'building 3 of 4', 'Reply to your note', 'BUF03', 'DEP31', 'Versions'],
     problems: ['No connection', 'paused', 'refused', 'Problems', 'No SE packages', 'has no answer comment', 'two state labels'],
     repos: ['one per line', 'All repositories', 'ETag', 'other repositories still work'],
     agents: ['for agents, not for you', 'se:package', 'se:wait-output', 'body_sha256', 'blocked_by'],
@@ -428,12 +428,15 @@ test('T19 the page reads on a phone 412 px wide', async (b, fake) => {
   await phoneCheck(page, 'queues');
   await openItem(page, 4);
   await phoneCheck(page, 'open item');
+  await openItem(page, 7);
+  await phoneCheck(page, 'open output');
+  await phoneCheck(page, 'queues with estimates');
   await page.click('#tabs [data-tab="plan"]');
   await phoneCheck(page, 'plan');
   await page.click('#menu > summary');
   await phoneCheck(page, 'menu');
   await page.click('#menu [data-action="help"]');
-  for (const c of ['token', 'browser', 'pages', 'queues', 'problems', 'repos', 'agents']) { await page.click('#help [data-chapter="' + c + '"]'); await phoneCheck(page, 'help ' + c); }
+  for (const c of ['token', 'browser', 'pages', 'queues', 'problems', 'repos', 'cache', 'agents']) { await page.click('#help [data-chapter="' + c + '"]'); await phoneCheck(page, 'help ' + c); }
 });
 
 test('T20 a repository without SE packages says so and links to the settings', async (b, fake) => {
@@ -457,7 +460,7 @@ test('T21 several repositories: one queue, each row names its repository; a fail
   const { page } = await open(b, fake, { storage: { 'se-cockpit.repos': 'acme/proj\nacme/obs\nacme/gone\nacme/locked' }, poll: 150 });
   await ready(page);
   const keys = async (q) => page.$$eval('[data-queue="' + q + '"] [data-key]', (els) => els.map((e) => e.dataset.key));
-  eq(JSON.stringify(await keys('waiting')), '["acme/proj#4","acme/proj#7","acme/obs#1"]', 'one waiting queue over both');
+  eq(JSON.stringify(await keys('waiting')), '["acme/proj#4","acme/obs#1","acme/proj#7"]', 'one waiting queue over both: inputs, then outputs');
   assert((await keys('buffer')).includes('acme/obs#2'), 'other repository in the buffer');
   assert((await page.textContent('[data-key="acme/obs#1"]')).includes('acme/obs'), 'row names its repository');
   assert((await page.textContent('#repo-errors [data-repo="acme/gone"]')).includes('not found'), 'gone repository named');
@@ -499,7 +502,7 @@ test('T22 the agent block: inline, generic, complete, and the same text as the h
   assert(t.startsWith('# ') && /\n> /.test(t), 'llms.txt shape: H1, then a quote');
   for (const w of ['se:package', 'se:iter-', 'se:design', 'se:wait-input', 'se:input-blessed', 'se:build', 'se:wait-output', 'se:sent-back', 'se:accepted',
     'blocked_by', '## For the person', '## Output', '### For the person', '<!-- se:answer', '"v":1', 'body_sha256', 'bless-with-changes', 'send-back',
-    'never writes an answer comment', 'If-None-Match', 'BLUF', 'progressive disclosure', '<details><summary>', 'Example: a design input', 'Example: an output']) assert(t.includes(w), 'names ' + w);
+    'never writes an answer comment', 'If-None-Match', 'BLUF', 'progressive disclosure', '<details><summary>', 'estimate_min', 'Reply to', 'never an `se:answer` comment', '## Versions', 'Changed after send-back', 'Design implemented', 'Initial version', 'Example: a design input', 'Example: an output']) assert(t.includes(w), 'names ' + w);
   for (const bad of ['mb-89', 'quackitect', 'obs-html']) assert(!t.includes(bad), 'generic: no ' + bad);
   seedStates(fake);
   const { page } = await open(b, fake);
@@ -661,9 +664,461 @@ test('T27 only se:wait-input and se:wait-output wait for the person, also betwee
     await swap('se:input-blessed', 'se:build', 'buffer', 'working');
     await swap('se:build', 'se:wait-output', 'buffer', 'waiting');
     const tag = await page.textContent('[data-item="' + n + '"] .tag');
-    eq(tag.trim(), 'output', 'the waiting item says output, not building');
+    assert(!tag.includes('building'), 'the waiting item does not say building: ' + tag);
     await ctx.close();
   }
+});
+
+test('T28 one bless button: text in the box makes it a bless with changes', async (b, fake) => {
+  seedStates(fake);
+  const { page } = await open(b, fake, { poll: 60000 });
+  await ready(page);
+  await openItem(page, 7);
+  eq(JSON.stringify(await page.$$eval('[data-item="7"] button[data-act]', (bs) => bs.map((x) => x.textContent.trim()))), '["Accept","Send back"]', 'output: Accept and Send back');
+  await page.click('[data-item="7"] button[data-act="bless"]');
+  await until(() => fake.issues.get(7).comments.length === 1, 5000, 'accepted');
+  eq(JSON.parse(/se:answer (\{.*\}) -->/.exec(fake.issues.get(7).comments[0].body)[1]).act, 'bless', 'empty box: plain bless');
+  await openItem(page, 4);
+  await page.fill('[data-item="4"] .answer-text', '  Use the short name.  ');
+  await page.click('[data-item="4"] button[data-act="bless"]');
+  await until(() => fake.issues.get(4).comments.length === 1, 5000, 'blessed');
+  const c = fake.issues.get(4).comments[0].body;
+  eq(JSON.parse(/se:answer (\{.*\}) -->/.exec(c)[1]).act, 'bless-with-changes', 'text: bless with changes');
+  assert(c.includes('Use the short name.'), 'text written');
+  const help = await page.textContent('#help [data-chapter-body="queues"]');
+  assert(!help.includes('Bless with changes</b>') && help.includes('changes box'), 'help explains the one button');
+});
+
+test('T29 outputs are apart from inputs: their own part, "Built", the output first', async (b, fake) => {
+  seedStates(fake);
+  const { page } = await open(b, fake);
+  await ready(page);
+  const part = async (name) => page.$$eval('[data-queue="waiting"] [data-part="' + name + '"] [data-item]', (els) => els.map((e) => Number(e.dataset.item)));
+  eq(JSON.stringify(await part('input')), '[4]', 'design inputs part');
+  eq(JSON.stringify(await part('output')), '[7]', 'built part');
+  assert((await page.textContent('[data-queue="waiting"] [data-part="input"] .part-head')).includes('Design inputs: bless the plan'), 'input heading');
+  assert((await page.textContent('[data-queue="waiting"] [data-part="output"] .part-head')).includes('Built: accept the result'), 'output heading');
+  eq((await page.textContent('[data-item="7"] .tag')).trim(), '', 'no state word under its part heading');
+  await openItem(page, 7);
+  assert((await page.textContent('[data-item="7"] .panel .meta')).includes('Built: accept the result'), 'panel says built');
+  eq(await page.$eval('[data-item="7"] .ticket', (t) => t.firstElementChild.dataset.section), 'Output', 'output first');
+  eq(await page.$eval('[data-item="7"] details.fold[data-section="Design input"] > summary', (x) => x.textContent), 'Design input (blessed before)', 'blessed input folded below');
+  // One part empty: it hides; the other stays.
+  fake.change(7, (i) => { i.labels = i.labels.filter((l) => l !== 'se:wait-output').concat(['se:build']); });
+  await until(async () => !(await page.isVisible('[data-queue="waiting"] [data-part="output"]')), 3000, 'empty part hidden');
+});
+
+test('T30 worker limit: building n of 4; blessed items wait in plan order, the first is next', async (b, fake) => {
+  for (const [n, t] of [[1, 'AB1.1 One'], [2, 'AB1.2 Two'], [3, 'AB1.3 Three']]) fake.add({ number: n, title: t, labels: ['se:package', 'se:iter-2', 'se:build'] });
+  for (const [n, t] of [[4, 'CD2.10 Later'], [5, 'CD2.2 First'], [6, 'AB9.1 Earliest group']]) fake.add({ number: n, title: t, labels: ['se:package', 'se:iter-2', 'se:input-blessed'], body: INPUT_BODY, comments: [{ body: answer('input', 'bless', INPUT_BODY) }] });
+  fake.add({ number: 7, title: 'EF1 Ready', labels: ['se:package', 'se:iter-2'] });
+  const { page } = await open(b, fake, { poll: 150 });
+  await ready(page);
+  const part = async (name) => page.$$eval('[data-queue="buffer"] [data-part="' + name + '"] [data-item]', (els) => els.map((e) => Number(e.dataset.item)));
+  eq(JSON.stringify(await part('blessed')), '[6,5,4]', 'blessed in plan order');
+  assert((await page.textContent('[data-item="6"] .tag')).includes('next'), 'first is next');
+  assert(!(await page.textContent('[data-item="5"] .tag')).includes('next'), 'only the first');
+  assert((await page.textContent('[data-queue="buffer"] [data-part="blessed"] .part-head')).includes('building 3 of 4'), 'building 3 of 4');
+  eq(JSON.stringify(await part('ready')), '[7]', 'ready part');
+  fake.change(1, (i) => { i.labels = i.labels.filter((l) => l !== 'se:build').concat(['se:wait-output']); });
+  await until(async () => (await page.textContent('[data-queue="buffer"] [data-part="blessed"] .part-head')).includes('building 2 of 4'), 3000, 'count follows');
+  await page.click('#menu > summary');
+  await page.click('#menu [data-action="settings"]');
+  eq(await page.inputValue('#s-workers'), '4', 'setting default 4');
+  await page.fill('#s-workers', '2');
+  await page.click('#s-save');
+  await until(async () => (await page.textContent('[data-queue="buffer"] [data-part="blessed"] .part-head')).includes('building 2 of 2'), 3000, 'setting used');
+});
+
+test('T31 agent replies after the person\'s answer show at the top of the item, newest first', async (b, fake) => {
+  seedStates(fake);
+  fake.add({ number: 60, title: 'AB5 Replied', labels: ['se:package', 'se:iter-2', 'se:wait-input'], body: INPUT_BODY, comments: [
+    { body: 'An early comment before any answer.', user: { login: 'agent', type: 'User' } },
+    { body: answer('input', 'send-back', INPUT_BODY) + '\n\nWhy two tabs?' },
+    { body: 'Reworked: **one tab** now.', user: { login: 'pat-person', type: 'User' }, performed_via_github_app: { slug: 'claude' } },
+    { body: 'Also renamed the button.', user: { login: 'pat-person', type: 'User' }, performed_via_github_app: { slug: 'claude' } },
+  ] });
+  fake.add({ number: 61, title: 'AB6 Answered last', labels: ['se:package', 'se:iter-2', 'se:wait-input'], body: INPUT_BODY, comments: [
+    { body: 'Some note.' }, { body: answer('input', 'send-back', INPUT_BODY) + '\n\nNo.' } ] });
+  const { page } = await open(b, fake);
+  await ready(page);
+  assert((await page.textContent('[data-item="60"] .tag')).includes('reply'), 'queue marks the reply');
+  assert(!(await page.textContent('[data-item="61"] .tag')).includes('reply'), 'no reply after the newest answer');
+  assert(!(await page.textContent('[data-item="4"] .tag')).includes('reply'), 'no reply without any answer');
+  await openItem(page, 60);
+  const head = await page.textContent('[data-item="60"] .replies .replies-head');
+  assert(head.includes('Reply to your note'), 'heading');
+  const texts = await page.$$eval('[data-item="60"] .replies .reply-body', (els) => els.map((e) => e.textContent.trim()));
+  eq(JSON.stringify(texts), JSON.stringify(['Also renamed the button.', 'Reworked: one tab now.']), 'newest first');
+  assert((await page.innerHTML('[data-item="60"] .replies')).includes('<strong>one tab</strong>'), 'rendered like the body');
+  const first = await page.$eval('[data-item="60"] .panel', (p) => [...p.children].findIndex((c) => c.classList.contains('replies')) < [...p.children].findIndex((c) => c.classList.contains('ticket')));
+  assert(first, 'replies above the ticket');
+  await openItem(page, 61);
+  eq((await page.$$('[data-item="61"] .replies')).length, 0, 'no reply section');
+});
+
+const FM = (est) => '---\nid: X\n' + (est != null ? 'estimate_min: ' + est + '\n' : '') + '---\n# T\n\n## For the person\n\n- x\n';
+const iso = (ms) => new Date(ms).toISOString();
+function built(fake, n, title, est, realMin, labels, state) {
+  const t0 = Date.parse('2026-02-01T10:00:00Z') + n * 3600e3;
+  fake.add({ number: n, title, state: state || 'open', labels: ['se:package', 'se:iter-2'].concat(labels), body: FM(est),
+    comments: labels.includes('se:accepted') ? [{ body: answer('output', 'bless', FM(est)) }] : [],
+    events: [{ event: 'labeled', label: 'se:build', at: iso(t0) }, { event: 'unlabeled', label: 'se:build', at: iso(t0 + realMin * 60e3) }, { event: 'labeled', label: 'se:wait-output', at: iso(t0 + realMin * 60e3) }] });
+}
+
+test('T32 estimates: calibrated silently from finished builds; one time per queue; no text about unknowns', async (b, fake) => {
+  built(fake, 1, 'AA1.1 One', 30, 60, [], 'closed');
+  built(fake, 2, 'AA1.2 Two', 20, 20, [], 'closed');
+  built(fake, 3, 'AA1.3 Three', 10, 30, ['se:accepted']);
+  fake.add({ number: 4, title: 'BB1.1 Building', labels: ['se:package', 'se:iter-2', 'se:build'], body: FM(30), events: [{ event: 'labeled', label: 'se:build', at: iso(Date.now() - 20 * 60e3) }] });
+  fake.add({ number: 5, title: 'BB1.2 Building, no estimate', labels: ['se:package', 'se:iter-2', 'se:build'], body: FM(null) });
+  for (const [n, t, e] of [[6, 'CC1.1 Small', 15], [7, 'CC1.2 Big', 45], [8, 'CC1.3 Unknown', null]])
+    fake.add({ number: n, title: t, labels: ['se:package', 'se:iter-2', 'se:input-blessed'], body: FM(e), comments: [{ body: answer('input', 'bless', FM(e)) }] });
+  const { page, ctx } = await open(b, fake, { poll: 300 });
+  await ready(page);
+  // Factor 2.0 (the median of 2, 1 and 3). #4 needs 40 more min; #6 runs 30 min, #7 90 min, beside it.
+  await until(async () => (await page.textContent('[data-item="6"] .tag')).includes('about 30 min'), 5000, 'factor');
+  assert((await page.textContent('[data-item="7"] .tag')).includes('about 1.5 h'), 'item: hours');
+  eq(await page.textContent('[data-queue="working"] .qtime'), 'about 40 min', 'being worked on: until the last build ends');
+  eq(await page.textContent('[data-queue="buffer"] .qtime'), 'about 1.5 h', 'buffer: until the last blessed item ends');
+  const view = await page.textContent('#view-queues');
+  assert(!/without estimate|alibrat|target|left|workers/i.test(view), 'no detail text: ' + view.slice(0, 300));
+  eq(fake.log.filter((r) => r.method !== 'GET').length, 0, 'nothing written to GitHub');
+  // Cached: a reload reads no events of finished builds again.
+  const reads = fake.eventReads;
+  await page.reload();
+  await ready(page);
+  await until(async () => (await page.textContent('[data-item="6"] .tag')).includes('about 30 min'), 5000, 'factor after reload');
+  eq(fake.eventReads - reads, 1, 'only the building item read again');
+  // No target anywhere: not in the settings, not in the help.
+  await page.click('#menu > summary');
+  await page.click('#menu [data-action="settings"]');
+  eq((await page.$$('#s-target')).length, 0, 'no target setting');
+  assert(!/target/i.test(await page.textContent('#help')), 'no target in the help');
+  await ctx.close();
+});
+
+test('T33 not calibrated yet below 3 finished builds: factor 1', async (b, fake) => {
+  built(fake, 1, 'AA1.1 One', 30, 60, [], 'closed');
+  built(fake, 2, 'AA1.2 Two', 20, 40, [], 'closed');
+  fake.add({ number: 6, title: 'CC1.1 Small', labels: ['se:package', 'se:iter-2', 'se:input-blessed'], body: FM(15), comments: [{ body: answer('input', 'bless', FM(15)) }] });
+  const { page } = await open(b, fake);
+  await ready(page);
+  await until(async () => (await page.textContent('[data-item="6"] .tag')).includes('about 15 min'), 5000, 'factor 1');
+  assert(!/alibrat/i.test(await page.textContent('#view-queues')), 'no calibration text');
+});
+
+const VERSIONS = H(2, 'Versions') + '<table><thead><tr><th>Version</th><th>Date</th><th>Event</th><th>What changed</th></tr></thead><tbody>' +
+  '<tr><td>v1</td><td>2026-12-01</td><td>Initial version</td><td>Design input written.</td></tr>' +
+  '<tr><td>v2</td><td>2026-12-03</td><td>Changed after send-back</td><td>One tab now.</td></tr></tbody></table>';
+
+test('T34 the versions list: open at the top, the person\'s actions merged in, newest first', async (b, fake) => {
+  fake.add({ number: 70, title: 'AB7 Versioned', labels: ['se:package', 'se:iter-2', 'se:wait-input'], body: 'x',
+    body_html: VERSIONS + H(2, 'For the person') + '<ol><li>Summary line.</li></ol>' + H(2, 'Decisions') + '<p>Folded.</p>',
+    comments: [{ body: answer('input', 'send-back', 'x') + '\n\nWhy two tabs? Use one. More words.', created_at: '2026-12-02T09:00:00Z' }] });
+  fake.issues.get(70).comments[0].created_at = '2026-12-02T09:00:00Z';
+  const { page } = await open(b, fake);
+  await ready(page);
+  await openItem(page, 70);
+  const first = await page.$eval('[data-item="70"] .ticket', (t) => t.firstElementChild.className);
+  assert(first.includes('versions'), 'versions first: ' + first);
+  eq(await page.$$eval('[data-item="70"] details.fold[data-section="Versions"]', (x) => x.length), 0, 'never folded');
+  const rows = await page.$$eval('[data-item="70"] .versions .version-row', (r) => r.map((x) => x.dataset.kind + ': ' + x.textContent.replace(/\s+/g, ' ').trim()));
+  eq(rows.length, 3, 'two versions and one action: ' + JSON.stringify(rows));
+  assert(rows[0].startsWith('agent:') && rows[0].includes('v2') && rows[0].includes('One tab now.'), 'newest first: ' + rows[0]);
+  assert(rows[1].startsWith('person:') && rows[1].includes('Your action') && rows[1].includes('Sent back') && rows[1].includes('Why two tabs?') && !rows[1].includes('More words'), 'person row, first sentence: ' + rows[1]);
+  assert(rows[2].includes('v1') && rows[2].includes('Initial version'), 'oldest last: ' + rows[2]);
+  assert((await page.textContent('[data-item="70"] .summary')).includes('Summary line.'), 'For the person still found');
+  assert(!(await page.textContent('[data-item="70"] .summary')).includes('Initial version'), 'summary skips the versions');
+  assert(await page.isVisible('[data-item="70"] .versions'), 'open');
+});
+
+test('T35 flow tags: BUFnn frees packages, DEPnn counts all that depend; two digits; read only where needed', async (b, fake) => {
+  fake.add({ number: 1, title: 'AA1 Root', labels: ['se:package', 'se:iter-2', 'se:wait-input'], body: INPUT_BODY });
+  fake.add({ number: 2, title: 'AA2 Second', labels: ['se:package', 'se:iter-2'], blockedBy: [1] });
+  fake.add({ number: 3, title: 'AA3 Third', labels: ['se:package', 'se:iter-2'], blockedBy: [1, 2] });
+  fake.add({ number: 4, title: 'AA4 Fourth', labels: ['se:package', 'se:iter-2'], blockedBy: [3] });
+  fake.add({ number: 7, title: 'AA7 Done', state: 'closed', labels: ['se:package', 'se:iter-2'] });
+  fake.add({ number: 8, title: 'AA8 Eighth', labels: ['se:package', 'se:iter-2'], blockedBy: [7, 1] });
+  fake.add({ repo: 'acme/other', number: 1, title: 'BB1 Other root', labels: ['se:package', 'se:iter-2', 'se:build'] });
+  fake.add({ number: 5, title: 'AA5 Cross', labels: ['se:package', 'se:iter-2'], blockedBy: [{ repo: 'acme/other', number: 1 }] });
+  const { page } = await open(b, fake, { poll: 150, storage: { 'se-cockpit.repos': 'acme/proj\nacme/other' } });
+  await ready(page);
+  const tags = async (sel) => (await page.textContent(sel + ' .flow')).replace(/\s+/g, ' ').trim();
+  await until(async () => (await tags('[data-key="acme/proj#1"]')) === 'BUF02 DEP04', 5000, 'tags of #1: ' + await tags('[data-key="acme/proj#1"]').catch(() => ''));
+  eq(await tags('[data-key="acme/other#1"]'), 'BUF01 DEP01', 'cross-repository');
+  await page.click('#tabs [data-tab="plan"]');
+  eq(await tags('#plan [data-key="acme/proj#3"]'), 'BUF01 DEP01', 'plan: #3');
+  eq(await tags('#plan [data-key="acme/proj#2"]'), 'BUF00 DEP02', 'plan: #2');
+  assert(await page.$eval('#plan [data-key="acme/proj#2"] .buf', (x) => x.classList.contains('zero')), 'zero dimmed');
+  eq(fake.depReads, 5, 'dependencies read only for issues with blockers');
+  // A change to one issue re-reads only that issue's dependencies.
+  const r0 = fake.depReads;
+  fake.change(4, (i) => { i.blockedBy = [3, 2]; });
+  await until(async () => (await tags('#plan [data-key="acme/proj#2"]')) === 'BUF00 DEP02', 3000, 'still');
+  await until(() => fake.depReads > r0, 3000, 'one re-read');
+  await new Promise((r) => setTimeout(r, 600));
+  eq(fake.depReads - r0, 1, 'only the changed issue');
+  await page.click('#tabs [data-tab="queues"]');
+  await page.setViewportSize({ width: 412, height: 900 });
+  await phoneCheck(page, 'queues with flow tags');
+});
+
+test('T36 a reload draws the saved state at once; the marks stay grey until each repository answers 304', async (b, fake) => {
+  seedStates(fake);
+  fake.add({ repo: 'acme/obs', number: 1, title: 'OB1 Other', labels: ['se:package', 'se:iter-2', 'se:wait-input'], body: INPUT_BODY });
+  const { page } = await open(b, fake, { poll: 60000, storage: { 'se-cockpit.repos': 'acme/proj\nacme/obs' } });
+  await ready(page);
+  await until(async () => (await page.getAttribute('body', 'data-cache')) === 'saved', 5000, 'saved');
+  // Small: only the fields the page uses; no rendered bodies.
+  const saved = await page.evaluate(() => localStorage.getItem('se-cockpit.cache'));
+  assert(saved && !saved.includes('body_html":"<') && !saved.includes('Technical text'), 'no rendered bodies, no full bodies');
+  assert(saved.length < 12000, 'small: ' + saved.length + ' characters');
+  const n0 = fake.log.length;
+  fake.delayMs = 1500;
+  await page.reload();
+  await page.waitForSelector('body[data-ready="1"]', { timeout: 1000 });
+  eq(JSON.stringify(await items(page, 'waiting')), '[4,1,7]', 'queues from the saved state');
+  eq(fake.log.length - n0 <= 2, true, 'drawn before GitHub answered');
+  // The marks are the only sign of an old state: grey until confirmed; no banner, no text.
+  eq(await page.getAttribute('#status', 'data-state'), 'idle', 'grey while checking');
+  eq(JSON.stringify(await page.$$eval('#where .conn', (cs) => cs.map((c) => c.dataset.state))), '["checking","checking"]', 'repository marks grey');
+  eq((await page.textContent('#banner')).trim(), '', 'no banner');
+  await page.waitForSelector('#status[data-state="live"]', { timeout: 5000 });
+  await until(async () => JSON.stringify(await page.$$eval('#where .conn', (cs) => cs.map((c) => c.dataset.state))) === '["ok","ok"]', 5000, 'marks green');
+  fake.delayMs = 0;
+  const reqs = fake.log.slice(n0);
+  eq(reqs.length, 2, 'only two requests: ' + reqs.map((r) => r.path + '?' + new URLSearchParams(r.query)).join(' '));
+  assert(reqs.every((r) => r.query.per_page === '1' && r.status === 304 && r.inm), 'two head probes with If-None-Match, both 304');
+  // A changed issue: one since read; its comments are asked with their ETag.
+  const n2 = fake.log.length;
+  fake.change(5, (i) => { i.title = 'Blessed input, new title'; });
+  await page.reload();
+  await until(async () => (await page.textContent('[data-item="5"] .title')) === 'Blessed input, new title', 5000, 'change read');
+  await new Promise((r) => setTimeout(r, 300));
+  const after = fake.log.slice(n2).filter((r) => /\/comments/.test(r.path));
+  eq(JSON.stringify(after.map((r) => r.path)), '["/repos/acme/proj/issues/5/comments"]', 'comments of the changed issue only');
+  assert(after[0].inm, 'with If-None-Match');
+  // Clear cache: the next load reads everything again.
+  await page.click('#menu > summary');
+  await page.click('#menu [data-action="settings"]');
+  eq(await page.$('#s-requests'), null, 'no request counter');
+  const n1 = fake.log.length;
+  await page.click('#s-clear');
+  await until(async () => fake.log.slice(n1).some((r) => r.query.state === 'open' && r.path.endsWith('/issues') && r.query.per_page !== '1'), 5000, 'full read after clear');
+  await ready(page);
+  const help = await page.textContent('#help [data-chapter-body="cache"]');
+  assert(help.includes('local storage') && help.includes('Clear cache'), 'help chapter on the cache');
+});
+
+test('T37 an answer collapses the item to its row and removes it; the next row takes its place; the buffer row shows the answer', async (b, fake) => {
+  for (let n = 1; n <= 12; n++) fake.add({ number: n, title: 'AA' + n + ' Item ' + n, labels: ['se:package', 'se:iter-2', 'se:wait-input'], body: INPUT_BODY });
+  // Rows below the waiting queue, so the page is long enough to scroll the next queue into place.
+  for (let n = 21; n <= 32; n++) fake.add({ number: n, title: 'BB' + n + ' Ready ' + n });
+  const { page } = await open(b, fake, { poll: 60000 });
+  await page.setViewportSize({ width: 412, height: 800 });
+  await ready(page);
+  await openItem(page, 5);
+  // The person reads down to the buttons: the row's top is above the screen.
+  await page.$eval('[data-item="5"] button[data-act="send-back"]', (x) => x.scrollIntoView({ block: 'end' }));
+  await page.fill('[data-item="5"] .answer-text', 'Not clear.\nWhat is the outcome?');
+  const y0 = Math.max(0, await page.$eval('[data-item="5"]', (x) => x.getBoundingClientRect().top));
+  await page.click('[data-item="5"] button[data-act="send-back"]');
+  await until(async () => !(await items(page, 'waiting')).includes(5), 1000, 'left the waiting queue at once');
+  eq(await page.$eval('[data-item="5"]', (x) => x.open), false, 'collapsed to one row');
+  const y6 = await page.$eval('[data-item="6"]', (x) => x.getBoundingClientRect().top);
+  assert(Math.abs(y6 - y0) <= 2, 'the next row takes the place of the answered one: ' + y6 + ' vs ' + y0);
+  assert((await items(page, 'buffer')).includes(5), 'in the buffer');
+  await until(() => fake.issues.get(5).labels.includes('se:sent-back'), 10000, 'write done');
+  // The last row of a part: the next part or queue takes its place.
+  await openItem(page, 12);
+  await page.$eval('[data-item="12"] button[data-act="bless"]', (x) => x.scrollIntoView({ block: 'end' }));
+  const z0 = Math.max(0, await page.$eval('[data-item="12"]', (x) => x.getBoundingClientRect().top));
+  await page.click('[data-item="12"] button[data-act="bless"]');
+  await until(async () => !(await items(page, 'waiting')).includes(12), 1000, 'blessed item left at once');
+  const zw = await page.$eval('[data-queue="working"]', (x) => x.getBoundingClientRect().top);
+  assert(Math.abs(zw - z0) <= 2, 'the queue after it takes its place: ' + zw + ' vs ' + z0);
+  // A row in the buffer shows the person's answer and the ticket, not only the state.
+  await until(() => fake.issues.get(12).labels.includes('se:input-blessed'), 10000, 'bless done');
+  await page.click('#menu > summary');
+  await page.click('#menu [data-action="refresh"]');
+  await until(async () => (await items(page, 'buffer')).includes(5), 5000, 'still in the buffer after a read');
+  await page.click('[data-item="5"] > summary');
+  await page.waitForSelector('[data-item="5"] [data-your-answer]', { timeout: 5000 });
+  const t = await page.textContent('[data-item="5"] .panel');
+  assert(t.includes('Your answer: Sent back') && t.includes('What is the outcome?'), 'answer shown: ' + t.slice(0, 200));
+  assert(await page.$('[data-item="5"] .panel .ticket'), 'ticket shown');
+  assert(!(await page.$('[data-item="5"] .panel button[data-act]')), 'no buttons outside the waiting queue');
+});
+
+test('T38 a row that moves to another queue by a poll arrives folded', async (b, fake) => {
+  fake.add({ number: 1, title: 'AA1 One', labels: ['se:package', 'se:iter-2', 'se:wait-input'], body: INPUT_BODY });
+  fake.add({ number: 2, title: 'AA2 Two', labels: ['se:package', 'se:iter-2', 'se:design'], body: INPUT_BODY });
+  const { page } = await open(b, fake, { poll: 150 });
+  await ready(page);
+  await openItem(page, 1);
+  await page.click('[data-item="2"] > summary');
+  // An agent moves both on: 1 to building, 2 to waiting.
+  fake.change(1, (i) => { i.labels = ['se:package', 'se:iter-2', 'se:build']; });
+  fake.change(2, (i) => { i.labels = ['se:package', 'se:iter-2', 'se:wait-input']; });
+  await until(async () => (await items(page, 'working')).includes(1) && (await items(page, 'waiting')).includes(2), 5000, 'moved by the poll');
+  eq(await page.$eval('[data-item="1"]', (x) => x.open), false, 'folded in its new queue');
+  eq(await page.$eval('[data-item="2"]', (x) => x.open), false, 'folded in its new queue too');
+  // Opened again in "Waiting for you", it shows the ticket and the buttons, not the old state line.
+  await openItem(page, 2);
+  assert(await page.$('[data-item="2"] .panel .ticket'), 'ticket shown');
+  assert(await page.$('[data-item="2"] button[data-act="bless"]'), 'bless button shown: ' + (await page.textContent('[data-item="2"] .panel')).slice(0, 300));
+  assert(!(await page.textContent('[data-item="2"] .panel')).includes('State: designing'), 'no stale state line');
+});
+
+// The detail requests of one start: comments, links and events, with the issue number.
+const DETAIL = /\/issues\/(\d+)\/(comments|events|dependencies)/;
+const detailReqs = (log) => log.filter((r) => r.method === 'GET' && DETAIL.test(r.path)).map((r) => ({ n: Number(DETAIL.exec(r.path)[1]), t: r.t }));
+
+test('T39 a start reads in the order of the queues: connection, open items, details of waiting, working, buffer, closed last', async (b, fake) => {
+  seedStates(fake);
+  fake.add({ number: 20, title: 'Building with estimate', labels: ['se:package', 'se:iter-2', 'se:build'], body: FM(30), events: [{ event: 'labeled', label: 'se:build', at: iso(Date.now() - 5 * 60e3) }] });
+  fake.add({ number: 21, title: 'Merged with estimate', state: 'closed', labels: ['se:package', 'se:iter-2'], body: FM(10), events: [{ event: 'labeled', label: 'se:build', at: iso(Date.now() - 60 * 60e3) }, { event: 'labeled', label: 'se:wait-output', at: iso(Date.now() - 40 * 60e3) }] });
+  // Every detail answer takes 150 ms, so the requests that run at once form clear batches.
+  fake.delayFn = (r) => (DETAIL.test(r.path) ? 150 : 0);
+  const { page } = await open(b, fake, { poll: 60000 });
+  await ready(page);
+  const log = fake.log;
+  const at = (f) => log.findIndex(f);
+  const isList = (r) => r.path.endsWith('/issues') && r.query.per_page !== '1';
+  const firstList = at(isList);
+  assert(at((r) => r.path === '/user') < firstList && at((r) => r.query.per_page === '1') < firstList, 'connection before the lists');
+  const lastOpen = log.map((r, k) => (r.query.state === 'open' && isList(r) ? k : -1)).reduce((a, k) => Math.max(a, k), -1);
+  assert(lastOpen >= 0 && lastOpen < at((r) => r.query.state === 'closed'), 'open items before closed ones');
+  // "Waiting for you" first: its two labels before the list of all open items.
+  const waitReads = log.filter((r) => isList(r) && /se:wait-(input|output)/.test(r.query.labels || ''));
+  eq(waitReads.length, 2, 'two reads for the waiting labels');
+  assert(waitReads.every((r) => log.indexOf(r) < at((r2) => isList(r2) && r2.query.labels === 'se:package' && r2.query.state === 'open')), 'waiting labels before all open items');
+  // Rank of each issue: 0 waiting, 1 being worked on, 2 buffer, 3 accepted, 4 the calibration of a closed item.
+  const RANK = { 4: 0, 7: 0, 20: 1, 5: 2, 8: 2, 2: 2, 9: 3, 21: 4 };
+  const d = detailReqs(log);
+  eq(JSON.stringify(d.map((x) => x.n).sort((x, y) => x - y)), JSON.stringify(Object.keys(RANK).map(Number).sort((x, y) => x - y)), 'the detail requests');
+  // At most 5 at once; the batches follow the queue order.
+  const batches = [];
+  for (const x of d) { const last = batches[batches.length - 1]; if (last && x.t - last[0].t < 75) last.push(x); else batches.push([x]); }
+  assert(batches.length >= 2 && batches.every((bt) => bt.length <= 5), 'batches of at most 5: ' + JSON.stringify(batches.map((bt) => bt.map((x) => x.n))));
+  for (let k = 1; k < batches.length; k++) {
+    const hi = Math.max(...batches[k - 1].map((x) => RANK[x.n])), lo = Math.min(...batches[k].map((x) => RANK[x.n]));
+    assert(hi <= lo, 'queue order: ' + JSON.stringify(batches.map((bt) => bt.map((x) => x.n))));
+  }
+  eq(RANK[d[d.length - 1].n], 4, 'the calibration last');
+  eq(JSON.stringify(await items(page, 'waiting')), '[4,7]', 'waiting items');
+});
+
+test('T40 the connection mark comes first; the queues fill page by page and item by item; no "Nothing here"', async (b, fake) => {
+  for (let n = 1; n <= 120; n++) fake.add({ number: n, title: 'Ready ' + n });
+  for (let n = 201; n <= 206; n++) fake.add({ number: n, title: 'Sent back ' + n, labels: ['se:package', 'se:iter-2', 'se:sent-back'], body: INPUT_BODY, comments: [{ body: answer('input', 'send-back', INPUT_BODY) }] });
+  fake.add({ number: 300, title: 'Input waits', labels: ['se:package', 'se:iter-2', 'se:wait-input'], body: INPUT_BODY });
+  // Each page of open items is slow; each answer comment comes a little later than the one before.
+  fake.delayFn = (r) => {
+    if (r.query.state === 'open' && r.path.endsWith('/issues') && r.query.per_page !== '1') return r.query.page ? 250 : 700;
+    const m = DETAIL.exec(r.path);
+    return m && Number(m[1]) > 200 && Number(m[1]) < 300 ? (Number(m[1]) - 200) * 250 : 0;
+  };
+  const { page } = await open(b, fake, { poll: 60000 });
+  const t0 = Date.now();
+  await page.waitForSelector('#status[data-state="live"]', { timeout: 600 });
+  await page.waitForSelector('#where .conn[data-repo="acme/proj"][data-state="ok"]', { timeout: 600 });
+  eq((await page.$$('[data-item]')).length, 0, 'connection mark before any item');
+  eq(await page.textContent('[data-queue="waiting"] .count'), '0', 'count 0 before the first page');
+  // An empty queue shows its heading and its count, nothing else.
+  for (const q of ['waiting', 'working', 'buffer']) assert(!(await page.textContent('[data-queue="' + q + '"]')).includes('Nothing here'), 'no "Nothing here" in ' + q);
+  // Page 1 (25 items) is drawn while page 2 is still on its way.
+  await until(async () => (await count(page, 'buffer')) > 0, 2000, 'first page drawn');
+  const c1 = await count(page, 'buffer');
+  assert(await page.$('body[data-loading="1"]') && !(await page.$('body[data-ready]')), 'drawn while the read runs');
+  assert(c1 <= 25, 'first page only: ' + c1);
+  assert(Date.now() - t0 < 1500, 'first items within the first page time: ' + (Date.now() - t0) + ' ms');
+  // Then the answered items fill in one by one.
+  const seen = new Set();
+  await until(async () => { seen.add(await count(page, 'buffer')); return page.$('body[data-ready="1"]'); }, 8000, 'full read');
+  eq(await count(page, 'buffer'), 126, 'all in the buffer');
+  const rising = [...seen].filter((x) => x > 121 && x < 126);
+  assert(rising.length >= 3, 'counts rise one by one: ' + JSON.stringify([...seen]));
+  eq(await count(page, 'working'), 0, 'empty queue count');
+  eq(await page.$eval('[data-queue="working"]', (q) => q.querySelectorAll('[data-item]').length), 0, 'no rows');
+});
+
+test('T41 an error part-way: what loaded stays with the error; the next poll reads the rest', async (b, fake) => {
+  seedStates(fake);
+  let fail = true;
+  fake.failFn = (r) => (fail && /\/issues\/8\/comments/.test(r.path) ? { status: 502, body: { message: 'Bad Gateway' } } : null);
+  const { page } = await open(b, fake, { poll: 400 });
+  await until(async () => (await page.textContent('#banner')).includes('502'), 5000, 'error shown');
+  eq(JSON.stringify(await items(page, 'waiting')), '[4,7]', 'what loaded stays');
+  // The read stops at the error: #8 and the items after it in the queue order wait for the next poll.
+  const pend = Number(await page.getAttribute('#footer', 'data-pending'));
+  assert(pend >= 1, 'the items not read yet are counted');
+  assert((await page.textContent('#footer-text')).includes('Not read yet: ' + pend), 'and named');
+  assert(!(await page.textContent('#problems')).includes('#8'), 'not shown as a problem');
+  fail = false;
+  await until(async () => (await items(page, 'buffer')).includes(8), 5000, 'read by the next poll');
+  await ready(page);
+  eq(await page.getAttribute('#footer', 'data-pending'), '0', 'nothing left');
+});
+
+test('T42 the help has a close X at its top right that stays while the help scrolls; Escape closes too', async (b, fake) => {
+  seedStates(fake);
+  const { page } = await open(b, fake, { poll: 60000 });
+  await page.setViewportSize({ width: 412, height: 700 });
+  await ready(page);
+  const openHelp = async () => { await page.click('#menu > summary'); await page.click('#menu [data-action="help"]'); await page.waitForSelector('#help[open]'); };
+  await openHelp();
+  await page.click('#help [data-chapter="agents"]');
+  eq(await page.$$eval('#help button', (bs) => bs.filter((x) => /^close$/i.test(x.textContent.trim())).length), 0, 'no close button at the bottom');
+  // Scrolled to the end, the X is still at the top right of the help, on screen.
+  await page.$eval('#help', (h) => { h.scrollTop = h.scrollHeight; });
+  const pos = await page.$eval('#help .dlg-x button', (x) => { const r = x.getBoundingClientRect(); const d = x.closest('dialog').getBoundingClientRect(); return { top: r.top - d.top, right: d.right - r.right, vis: r.top >= 0 && r.bottom <= innerHeight }; });
+  assert(pos.vis && pos.top < 30 && pos.right < 30, 'X at the top right after scrolling: ' + JSON.stringify(pos));
+  assert(await page.$eval('#help', (h) => h.scrollTop > 200), 'the help did scroll');
+  await page.click('#help .dlg-x button');
+  assert(!(await page.$('#help[open]')), 'X closes');
+  // Keyboard: the X takes the focus and Enter closes; Escape closes too.
+  await openHelp();
+  await page.focus('#help .dlg-x button');
+  await page.keyboard.press('Enter');
+  assert(!(await page.$('#help[open]')), 'Enter on the X closes');
+  await openHelp();
+  await page.keyboard.press('Escape');
+  assert(!(await page.$('#help[open]')), 'Escape closes');
+});
+
+test('T43 one schedule: builds first, then blessed items in plan order on 4 workers, after their dependencies', async (b, fake) => {
+  // Factor 1 (no finished builds). Builds: AA1 needs 40 more min (60, started 20 min ago), AA2 30.
+  fake.add({ number: 1, title: 'AA1 Build one', labels: ['se:package', 'se:iter-2', 'se:build'], body: FM(60), events: [{ event: 'labeled', label: 'se:build', at: iso(Date.now() - 20 * 60e3) }] });
+  fake.add({ number: 2, title: 'AA2 Build two', labels: ['se:package', 'se:iter-2', 'se:build'], body: FM(30), events: [{ event: 'labeled', label: 'se:build', at: iso(Date.now()) }] });
+  // Blessed, in plan order: CC1 30; CC2 80 after AA1; CC3 20; CC4 40 after CC1; CC5 40; CC6 without estimate.
+  const bl = (n, title, est, blockedBy) => fake.add({ number: n, title, labels: ['se:package', 'se:iter-2', 'se:input-blessed'], body: FM(est), blockedBy, comments: [{ body: answer('input', 'bless', FM(est)) }] });
+  bl(11, 'CC1 One', 30); bl(12, 'CC2 Two', 80, [1]); bl(13, 'CC3 Three', 20); bl(14, 'CC4 Four', 40, [11]); bl(15, 'CC5 Five', 40); bl(16, 'CC6 Six', null);
+  const { page } = await open(b, fake, { poll: 60000 });
+  await ready(page);
+  // t=0: AA1, AA2, CC1, CC3 run. t=20: CC5 (to 60). t=30: CC4 (CC1 done). t=40: AA1 done, CC2 starts; it ends at 120.
+  await until(async () => (await page.textContent('[data-queue="buffer"] .qtime')) === 'about 2 h', 5000, 'buffer time: ' + await page.textContent('[data-queue="buffer"] .qtime'));
+  eq(await page.textContent('[data-queue="working"] .qtime'), 'about 40 min', 'until the last build ends');
+  assert(!/without estimate/.test(await page.textContent('#view-queues')), 'no text about the item without estimate');
+  eq((await page.textContent('[data-item="16"] .tag')).includes('min'), false, 'its row shows no time');
+  // Two workers: the blessed items wait for AA2 (30) and AA1 (40); the buffer ends later.
+  await page.click('#menu > summary');
+  await page.click('#menu [data-action="settings"]');
+  await page.fill('#s-workers', '2');
+  await page.click('#s-save');
+  // t=30: CC1 (to 60). t=40: CC2, first in plan order once AA1 is done (to 120). t=60: CC3 (to 80). t=80: CC4
+  // (to 120). t=120: CC5 (to 160) and CC6. Last: 160 min.
+  await until(async () => (await page.textContent('[data-queue="buffer"] .qtime')) === 'about 2.5 h', 3000, 'two workers: ' + await page.textContent('[data-queue="buffer"] .qtime'));
+  eq(await page.textContent('[data-queue="working"] .qtime'), 'about 40 min', 'builds unchanged');
+  // An empty queue shows no time.
+  for (const n of [1, 2]) fake.change(n, (i) => { i.state = 'closed'; });
+  for (const n of [11, 12, 13, 14, 15, 16]) fake.change(n, (i) => { i.labels = ['se:package', 'se:iter-2', 'se:build']; });
+  await page.click('#menu > summary');
+  await page.click('#menu [data-action="refresh"]');
+  await ready(page);
+  eq(await count(page, 'buffer'), 0, 'buffer empty');
+  eq(await page.textContent('[data-queue="buffer"] .qtime'), '', 'no time for an empty buffer');
 });
 
 (async () => {

@@ -3,6 +3,7 @@ package testsel
 import (
 	"encoding/json"
 	"fmt"
+	"path"
 	"regexp"
 	"strconv"
 	"strings"
@@ -17,7 +18,11 @@ func pyTests(x sio.IO, s selection) (ran, error) {
 	if !s.all {
 		args = append([]string{"--testmon"}, args...)
 	}
-	r, err := x.Programs.Run("pytest", args, "")
+	names, ok := askedFor(s.ask, "python")
+	if !ok {
+		return ran{}, nil
+	}
+	r, err := x.Programs.Run("pytest", append(args, names...), "")
 	if err != nil {
 		return ran{}, err
 	}
@@ -55,6 +60,14 @@ func jestTests(x sio.IO, s selection) (ran, error) {
 	if !s.all {
 		args = append(args, "--changedSince="+s.base)
 	}
+	names, ok := askedFor(s.ask, "javascript")
+	if !ok {
+		return ran{}, nil
+	}
+	for _, n := range names { // Jest takes test path patterns: a file or a folder, not a test name
+		n, _, _ = strings.Cut(n, "::")
+		args = append(args, n)
+	}
 	r, err := x.Programs.Run("jest", args, "")
 	if err != nil {
 		return ran{}, err
@@ -91,4 +104,21 @@ func jestTests(x sio.IO, s selection) (ran, error) {
 func lastLine(s string) string {
 	ls := strings.Split(strings.TrimSpace(s), "\n")
 	return strings.TrimSpace(ls[len(ls)-1])
+}
+
+// askedFor gives the names of the ask that a runner of the language lang takes (CK3.1 S9: the tool's own selection
+// is the touched set; the names narrow it): folders, and files and test ids of that language. An ask for all gives
+// none; false when the ask names nothing of the language, so its runner does not run.
+func askedFor(a Ask, lang string) ([]string, bool) {
+	if a.All || len(a.Names) == 0 {
+		return nil, true
+	}
+	var out []string
+	for _, n := range a.Names {
+		file, _, _ := strings.Cut(n, "::")
+		if l := language(file); l == lang || l == "" && path.Ext(file) == "" {
+			out = append(out, n)
+		}
+	}
+	return out, len(out) > 0
 }

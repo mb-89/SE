@@ -32,18 +32,18 @@ func suite(t *testing.T, make func(t *testing.T) (sio.Files, Rules), link func(t
 	})
 	t.Run("read of a missing file is not found", func(t *testing.T) {
 		f, _ := make(t)
-		if _, err := f.Read("se.toml"); !errors.Is(err, sio.ErrNotFound) {
+		if _, err := f.Read("se.yaml"); !errors.Is(err, sio.ErrNotFound) {
 			t.Fatalf("got %v", err)
 		}
 	})
 	t.Run("list", func(t *testing.T) {
 		f, _ := make(t)
-		for _, p := range []string{".se/sessions/b.toml", ".se/sessions/4f2a.toml"} {
+		for _, p := range []string{".se/sessions/b.yaml", ".se/sessions/4f2a.yaml"} {
 			if err := f.Write(p, nil, "E2 Session and state"); err != nil {
 				t.Fatal(err)
 			}
 		}
-		if l, err := f.List(".se/sessions/"); err != nil || len(l) != 2 || l[0] != "4f2a.toml" {
+		if l, err := f.List(".se/sessions/"); err != nil || len(l) != 2 || l[0] != "4f2a.yaml" {
 			t.Fatalf("%v %v", l, err)
 		}
 		if _, err := f.List("nope"); !errors.Is(err, sio.ErrNotFound) {
@@ -162,13 +162,13 @@ func suite(t *testing.T, make func(t *testing.T) (sio.Files, Rules), link func(t
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := in.Write("se.toml", []byte("s"), "E2 Session and state"); err != nil {
+		if err := in.Write("se.yaml", []byte("s"), "E2 Session and state"); err != nil {
 			t.Fatal(err)
 		}
-		if b, err := f.Read("demo/se.toml"); err != nil || string(b) != "s" {
+		if b, err := f.Read("demo/se.yaml"); err != nil || string(b) != "s" {
 			t.Fatalf("%q %v", b, err)
 		}
-		if l, err := in.List("."); err != nil || len(l) != 1 || l[0] != "se.toml" {
+		if l, err := in.List("."); err != nil || len(l) != 1 || l[0] != "se.yaml" {
 			t.Fatalf("%v %v", l, err)
 		}
 		if err := in.Write("main.go", nil, "E6 Checks"); err == nil {
@@ -182,16 +182,16 @@ func suite(t *testing.T, make func(t *testing.T) (sio.Files, Rules), link func(t
 	})
 	t.Run("an absolute path in the repository is a path of the repository", func(t *testing.T) {
 		f, r := make(t)
-		if err := f.Write(r.Repo+"/se.toml", []byte("s"), "E2 Session and state"); err != nil {
+		if err := f.Write(r.Repo+"/se.yaml", []byte("s"), "E2 Session and state"); err != nil {
 			t.Fatal(err)
 		}
-		if b, err := f.Read("se.toml"); err != nil || string(b) != "s" {
+		if b, err := f.Read("se.yaml"); err != nil || string(b) != "s" {
 			t.Fatalf("%q %v", b, err)
 		}
 		if err := f.Write(r.Repo+"/main.go", nil, "E6 Checks"); err == nil || err.Error() != "main.go is owned by no element" {
 			t.Fatalf("owner check: %v", err)
 		}
-		for p, want := range map[string]string{r.Repo + "/docs/a.md": "docs/a.md", "a/../se.toml": "se.toml", r.Repo: "."} {
+		for p, want := range map[string]string{r.Repo + "/docs/a.md": "docs/a.md", "a/../se.yaml": "se.yaml", r.Repo: "."} {
 			if got, err := f.Rel(p); err != nil || got != want {
 				t.Errorf("Rel(%q) = %q %v", p, got, err)
 			}
@@ -204,13 +204,13 @@ func suite(t *testing.T, make func(t *testing.T) (sio.Files, Rules), link func(t
 	})
 	t.Run("symbolic links: the real paths are compared (finding 4 of the wave 3 review)", func(t *testing.T) {
 		f, r := make(t)
-		if err := f.Write("se.toml", []byte("s"), "E2 Session and state"); err != nil {
+		if err := f.Write("se.yaml", []byte("s"), "E2 Session and state"); err != nil {
 			t.Fatal(err)
 		}
 		// The event's folder names the repository through a link (macOS /tmp and /var, a linked home folder).
 		via := path.Dir(r.Repo) + "/via"
 		link(t, f, via, r.Repo)
-		for p, want := range map[string]string{via + "/notes/new.md": "notes/new.md", via: ".", via + "/se.toml": "se.toml"} {
+		for p, want := range map[string]string{via + "/notes/new.md": "notes/new.md", via: ".", via + "/se.yaml": "se.yaml"} {
 			if got, err := f.Rel(p); err != nil || got != want {
 				t.Errorf("Rel(%q) = %q %v", p, got, err)
 			}

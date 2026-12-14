@@ -1,0 +1,1 @@
+{ "name": "se-band", "version": "0.1.0", "description": "SE's two-line status band above the prompt (DEC-U61). It reads .se/status.json, which .claude/se-status.sh writes at session start.", "types": "./types/index.d.ts" }

@@ -1442,3 +1442,133 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
 - **Why:** The person: "We are bootstrapping. We're not building machinery for stuff that is maybe used twice
   ever. If we need something old upgraded, we just tell the agent."
 - **Applies to:** ST1.5, IN1.6, every package; the worker brief. It goes with DEC-U52 (port over, then remove the old).
+
+### DEC-U67 Doors are named by their role, never by a product
+
+- **Change:** A door's name says what it does, not which product sits behind it.
+  - The Git door is the **version control** door, `vcs`. The Git host door (GitHub today) is the **forge** door,
+    `forge`. A model client door is `model`, not a vendor name.
+  - The product name appears only inside the real adapter (for example the address `api.github.com`).
+  - `ports.yaml`'s outside things follow: `git` becomes `vcs`, `git-host` becomes `forge`.
+- **Why:** The person: "I want the doors to be more generic. The door to Git should not be called Git, it should be
+  called version control. And the door to GitHub shouldn't be called GitHub." A forge is the usual name for a Git
+  host such as GitHub, GitLab or Codeberg.
+- **Plan:** IS1.1 and VC3.1 build the forge door under `se/internal/io/forge/`. One later package renames
+  `io/git` to `io/vcs` and the outside things in `ports.yaml`, after the branches in build are merged.
+- **Applies to:** every door, DEC-U63, IS1.1, VC3.1, VC3.2, AT1.5 (B5), the worker brief.
+
+### DEC-U68 A missing estimate is an error, and a writer refuses a wrong shape
+
+- **Change:** Every open item carries `estimate_min` in its front matter: plan cards, design inputs and outputs.
+  - An item without it is a problem in the cockpit. It never counts as zero minutes, and no count of
+    "without estimate" is shown.
+  - Each writer runs the cockpit's own item checks before it writes to an issue. A write that fails the
+    checks is refused, so a hand-back in the wrong shape never reaches the person.
+  - An answer comment is the person's record. Only the person writes it, through the cockpit. An agent never
+    writes it for them, also not for a bless given in chat: the agent puts the item in front of the person.
+- **Why:** The person: "We're not accepting something without an estimate... that will throw errors everywhere,
+  and then somebody will have to fix this. Not grandfathering in." And: "the worker just can't send something back
+  that hasn't the right shape. This shouldn't happen."
+- **Plan:** CP1.3 adds the problem and the writer check. CS1 brings every existing card into shape.
+- **Applies to:** DEC-U50, DEC-U52, DEC-U66, the cockpit, every writer of issues, the worker brief.
+
+### DEC-U69 The cockpit's queue heads carry numbers only
+
+- **Change:** A queue head shows its count and one time pill: "12 · 3 h 20 min". There is no lead sentence.
+  - The time uses the largest sensible units: minutes, hours and minutes, or days and hours.
+  - "Blessed, waiting for a free worker" has no "building 3 of 4". What builds is under "Being worked on".
+  - The cockpit shows its own version. When a newer version is in Git, the version gets a star and links to the
+    file in Git for download.
+- **Why:** The person: "We have the buffer, we have the number, and then just give me a pill with the estimate
+  time... I think the whole line can go." And: "the cockpit can show us which version it has, and if there's a
+  newer one available, the version is going to have a star."
+- **Applies to:** DEC-U62, CP1.3.
+
+### DEC-U70 The buffer is work a free worker can start now
+
+- **Change:** The buffer holds only startable work: blessed inputs, sent-back items and ready cards, each with no
+  open blocker.
+  - A blessed or sent-back item with an open blocker is listed under Blocked.
+  - A ready card is buffer work too: a free worker writes its design input. The integrator starts ready designs,
+    not only blessed builds.
+  - A full buffer next to a free worker slot is a fault of the integrator.
+- **Why:** The person: "We can't have a buffer with 14 packages and then we have nothing being worked on."
+- **Applies to:** DEC-U48, CP1.3, the integrator.
+
+### DEC-U71 Every hand-back splits its time into work, overhead and loss
+
+- **Change:** Each worker ends its Output with a `### Time` section of three lines, in minutes of its own session:
+  - **Work:** time on the package itself: design, code, tests, the write-up.
+  - **Overhead:** time the process costs: reading in, merging the base, waiting for tools and checks, reports.
+  - **Lost:** time that bought nothing: failed steps, rework, merge conflicts, a reset container. One short line
+    names each cause.
+- The integrator adds the measured numbers under it at hand-back: the build time from the labels, the session's
+  tokens and cost. These are mechanical. The worker does not see them before it writes its own split.
+- Package size stays as it is.
+- **Why:** The person: "Can every agent give an estimate how much overhead, how much actual work, how much did we
+  lose to failures in the process or to churn?" And: "let's keep the size."
+- **Applies to:** the worker brief, the integrator's hand-back check, IS1.4.
+
+### DEC-U72 Agents do not look at the calibration
+
+- **Change:** The estimate calibration lives in one file in Git, so every device of the person sees the same times.
+  - Its first lines say: agents do not read this file, because it biases their estimates.
+  - The agents that plan a chapter and the agents that work a step do not open it. Each estimate stays the
+    agent's own guess. The cockpit calibrates.
+  - A worker's report carries only mechanical timings. It never quotes the calibration.
+  - The file is not hidden or encrypted. The warning is enough.
+- **Why:** The person: "On the calibration file, in the first lines, tell the agents that they are not supposed to
+  look into this because it will bias their judgments. Then the agent who plans the work just doesn't look into it.
+  And the agents who do the work also don't look into it. That's it."
+- **Applies to:** DEC-U50, CP1.3, the worker brief, every agent that estimates.
+
+### DEC-U73 Hub values live in memory; a stopped hub starts at the defaults
+
+- **Change:** Amends DEC-U41. A hub value lives only while the hub runs. An idle stop, a crash or a reboot resets
+  every value to its contract default. The elements do not save values on an idle stop and do not load them at a
+  start. Their writers set them again.
+  - HUB1.5 keeps the values in memory (JetStream memory storage), not on disk.
+  - A value that must outlive the hub belongs in the config, or later in a marked value (DEC-U74).
+- **Why:** The person: "If nobody uses that thing anymore and it goes away, we don't need to store the old values.
+  It's dangerous to store them. If the system is switched off, when it's switched on, we are back at the defaults.
+  That's the normal behavior."
+- **Applies to:** DEC-U41, HUB1.4, HUB1.5.
+
+### DEC-U74 A parked idea is one line in backlog.md with its notes
+
+- **Change:** When the person says "park this" about an idea, the integrator writes one line in `backlog.md` and the
+  idea's notes in `ch8/`. Nothing is planned and no package is made. A parked idea becomes a function only when the
+  person takes it out of the backlog.
+  - This is not the cockpit's Park (CP1.3), which sets an item that waits for the person aside.
+- **Why:** The person asked where a parked idea goes: "It's an idea that's backlogged? Probably a function that's
+  backlogged. Figure something out."
+- **Applies to:** backlog.md, ch8, the integrator.
+
+### DEC-U75 A small contract change needs no bless from the person
+
+- **Change:** A contract change that only adds what a blessed package needs (a request, an operation, an argument)
+  does not wait for the person. The integrator approves it and starts it. The person sees it as an output.
+  - A change that alters a requirement, a story or behaviour the person sees still goes to the person.
+- **Why:** The person, on IS1.1 and VC3.1 needing labels in the forge contract: "Just do it, if it makes sense. Not
+  every contract change needs me. This is not substantial."
+- **Applies to:** contracts.cue, the worker brief ("Do not change contracts.cue"), the integrator.
+
+### DEC-U76 The integrator accepts an output that went to plan
+
+- **Change:** The integrator accepts a worker's output without the person when all of these hold:
+  1. It has no question for the person, and no choice taken alone that changes a contract, a record or what the
+     person sees.
+  2. Its deviations are details that do not change what a later package gets. With 3 or more dependents, it has
+     no deviation.
+  3. The outcome is reached as blessed. A part that waits for an unbuilt package goes into that package's card.
+  4. Each finding that changes a later package goes into that package's card. The person sees it when they bless
+     that card. A finding with no effect stays in the output.
+  5. Every item it depends on is accepted, and the Go checks pass after the merge into night.
+  6. The integrator does not accept its own work.
+- **Record:** the label `se:accepted` and a comment "Accepted by the integrator (DEC-U76): " with one line why. It
+  has no `se:answer` marker, so it never looks like the person's answer. The cockpit lists these items under
+  "Accepted by the integrator", each with Send back.
+- **Why:** The person: "Anything that had no deviations and completely went to plan, I shouldn't bless. The more
+  dependencies it has, or the more deviations or open points, we should know." Findings that change a later
+  package matter most; a finding with no effect is not important.
+- **Applies to:** the integrator, the cockpit (CP1.3), the worker brief.

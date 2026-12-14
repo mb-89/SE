@@ -215,6 +215,7 @@ func importFinding(p string, h hit) msg.Finding {
 // DoorOutside maps each door folder of se/internal/io/ to the outside things of ports.yaml it leads to (B5).
 func DoorOutside() map[string][]string {
 	return map[string][]string{
+		"browser":  {"browser"},
 		"clock":    {"clock"},                                              // the system clock
 		"files":    {"project-files", "se-yaml"},                           // the working tree and se.yaml
 		"git":      {"git"},                                                // Git, in SE's process or one Git process
@@ -231,10 +232,9 @@ func DoorOutside() map[string][]string {
 // NoDoor gives the outside things of ports.yaml that no door leads to, each with its reason (B5).
 func NoDoor() map[string]string {
 	return map[string]string{
-		"browser": "the browser opens the pages SE writes as files; no SE code reaches it",
-		"editor":  "the editor talks to SE's language server, which is not built",
-		"vale":    "SE runs no Vale yet; it needs an adapter in the programs door first",
-		"jj":      "Undo is a side tool outside SE's program (DEC-U32)",
+		"editor": "the editor talks to SE's language server, which is not built",
+		"vale":   "SE runs no Vale yet; it needs an adapter in the programs door first",
+		"jj":     "Undo is a side tool outside SE's program (DEC-U32)",
 	}
 }
 

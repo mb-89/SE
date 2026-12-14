@@ -10,6 +10,23 @@ commands:
       session: gives the link of the cockpit in the chat
       tool: gives the agent the link of the cockpit
     request: pages/open
+  - name: snapshot
+    purpose: make a static snapshot of a page, to keep or send
+    help: Writes a static copy of the page into the review folder, which stays out of Git. The page decides what its snapshot holds. Comments added to the snapshot stay in it when it is saved.
+    places:
+      shell: writes the snapshot and prints its path
+      session: writes the snapshot and gives its path in the chat
+      tool: writes the snapshot for the agent
+    request: pages/snapshot
+    inputs:
+      - name: page
+        type: text
+        help: the page, for example cockpit
+        positional: true
+        required: true
+      - name: choices
+        type: text
+        help: your answers to the page's questions, as key=value pairs split by commas
 help:
   - topic: cockpit
     kind: term

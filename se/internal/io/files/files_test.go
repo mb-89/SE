@@ -14,7 +14,7 @@ func TestDefaultOwnsNoCodeFolders(t *testing.T) {
 		}
 	}
 	for p, want := range map[string]string{
-		"se.toml": "E2 Session and state", ".gitignore": "E2 Session and state", "process/model.toml": "E2 Session and state",
+		"se.yaml": "E2 Session and state", ".gitignore": "E2 Session and state", "process/model.toml": "E2 Session and state",
 		"AGENTS.md": "E3 Guidance", "registry/a.toml": "E4 Registry and CLI", ".se/findings.json": "E6 Checks",
 		"modules.toml": "E6 Checks", ".se/results/a.json": "E7 Test selection", "cliff.toml": "E8 Land and release",
 		".se/op.log": "E9 Learning", "docs/retros/r1.md": "E9 Learning",

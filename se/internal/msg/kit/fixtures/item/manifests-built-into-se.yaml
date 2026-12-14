@@ -5,6 +5,7 @@
     commands:
       - help: The agent compares the last run with the changes since, and recommends to run or to skip, with its reasons. After your yes it runs se benchmark run --no-ask.
         name: benchmark
+        needs_agent: true
         places:
           session: the agent recommends a run or not; a yes runs it
         purpose: ask the agent whether to run the benchmark
@@ -54,7 +55,7 @@
         text: The benchmark runs a fixed set of tasks with SE and records the cost and the result of each run, so that a release of SE can be compared with the one before.
         topic: benchmark
     parameters: []
-  hash: 5ab55e097a3d
+  hash: c7625c5f96f8
   path: se/internal/registry/manifests/benchmark.yaml
   template: manifest/1
   type: item
@@ -135,6 +136,7 @@
             positional: true
             type: text
         name: help
+        needs_agent: true
         places:
           session: the agent shows the matching entry, or answers from the project and says that no entry exists
           shell: searches the entries and prints the match or the list; starts no agent
@@ -148,7 +150,7 @@
         text: Searches the help entries of every element - commands, settings, guards, terms and topics. One match prints its text and link; several print a list, one line each. Help names the command that does what you ask, and runs nothing.
         topic: help
     parameters: []
-  hash: 79fdd401f504
+  hash: 1bca67155f3f
   path: se/internal/registry/manifests/help.yaml
   template: manifest/1
   type: item
@@ -172,6 +174,7 @@
         request: notes/add
       - help: Writes the retro report - where the time went, what repeated, which guards were overridden, the notes and field reports since the last retro, and proposals with their evidence. When an overhaul is due, it runs first.
         name: retro
+        needs_agent: true
         places:
           session: runs the retro and gives the link to the report
           tool: runs the retro for the agent
@@ -205,7 +208,7 @@
         help: the path of your private list - one term per line, matched before a field report or an issue leaves the session; keep it outside every repository
         key: private.list
         type: text
-  hash: f1280bb7bf44
+  hash: 88af9a655b78
   path: se/internal/registry/manifests/learn.yaml
   template: manifest/1
   type: item
@@ -221,19 +224,39 @@
           tool: gives the agent the link of the cockpit
         purpose: open the cockpit
         request: pages/open
+      - help: Writes a static copy of the page into the review folder, which stays out of Git. The page decides what its snapshot holds. Comments added to the snapshot stay in it when it is saved.
+        inputs:
+          - help: the page, for example cockpit
+            name: page
+            positional: true
+            required: true
+            type: text
+          - help: your answers to the page's questions, as key=value pairs split by commas
+            name: choices
+            type: text
+        name: snapshot
+        places:
+          session: writes the snapshot and gives its path in the chat
+          shell: writes the snapshot and prints its path
+          tool: writes the snapshot for the agent
+        purpose: make a static snapshot of a page, to keep or send
+        request: pages/snapshot
     element: pages
     guards: []
     help:
       - kind: command
         text: Gives the link of the cockpit and starts its server if needed. The cockpit shows the queue, the trace, the plan, the progress map and the settings view.
         topic: cockpit
+      - kind: command
+        text: Writes a static copy of the page into the review folder, which stays out of Git. The page decides what its snapshot holds. Comments added to the snapshot stay in it when it is saved.
+        topic: snapshot
       - kind: term
         see:
           - cockpit
         text: The cockpit is the set of pages where you read and decide - the queue, the trace, the plan, the progress map, the reviews and the settings view.
         topic: cockpit
     parameters: []
-  hash: 7e18de04f6f8
+  hash: bf3ce58f511b
   path: se/internal/registry/manifests/pages.yaml
   template: manifest/1
   type: item
@@ -526,6 +549,7 @@
     commands:
       - help: Proposes one step with its reason. It changes no file, commit or setting. Answer in plain words to start it, or say what to do instead.
         name: next
+        needs_agent: true
         places:
           session: proposes the step; a yes starts it
           shell: prints the proposed step and its reason
@@ -540,11 +564,18 @@
         replaces:
           - git push by the agent
         request: push/package
-      - help: Prints the status summary that the status bar shows - the items that wait for you, the open notes, the specification issues, the open findings by severity, and what is in work.
+      - help: 'Prints the status summary that the status bar shows - the items that wait for you (Q), the open notes (N), the specification issues (S), the open findings by severity (I W E C), and what is in work. A filter lists what is behind the counts it selects, one line each - for example kind: S, or S for short. The filter is the one filter language of SE - words, name: value, and, or, not, brackets, * and /patterns/. In a session, type /se:status or /se:status S.'
+        inputs:
+          - help: 'the counts to list - for example S, kind: S, or W or E'
+            name: filter
+            positional: true
+            type: text
         name: status
+        needs_agent: true
         places:
-          shell: prints the status summary as one line
-        purpose: print the status summary
+          session: shows the status summary, or the counts and items the filter selects
+          shell: prints the status summary as one line; with a filter, one line per count and item
+        purpose: print the status summary, or the counts and items a filter selects
     element: work
     guards: []
     help:
@@ -555,7 +586,7 @@
         text: The agent's one way to push. It merges onto main, asks the checks for a verdict on the merged tree, and pushes. A raw git push by the agent is refused and names this tool.
         topic: push
       - kind: command
-        text: Prints the status summary that the status bar shows - the items that wait for you, the open notes, the specification issues, the open findings by severity, and what is in work.
+        text: 'Prints the status summary that the status bar shows - the items that wait for you (Q), the open notes (N), the specification issues (S), the open findings by severity (I W E C), and what is in work. A filter lists what is behind the counts it selects, one line each - for example kind: S, or S for short. The filter is the one filter language of SE - words, name: value, and, or, not, brackets, * and /patterns/. In a session, type /se:status or /se:status S.'
         topic: status
       - kind: parameter
         text: the date the plan must meet, as YYYY-MM-DD; empty means no deadline
@@ -563,14 +594,14 @@
       - kind: term
         see:
           - status
-        text: The status bar under the prompt shows that SE runs - its version, the items that wait for you (Q), the open notes (N), the specification issues (S), the open findings (I W E C) and what is in work.
+        text: The status bar above the prompt shows that SE runs - its version, the items that wait for you (Q), the open notes (N), the specification issues (S), the open findings (I W E C) and what is in work.
         topic: status bar
     parameters:
       - default: ""
         help: the date the plan must meet, as YYYY-MM-DD; empty means no deadline
         key: plan.deadline
         type: text
-  hash: 1dfdf64045c6
+  hash: 9118928f4dcc
   path: se/internal/registry/manifests/work.yaml
   template: manifest/1
   type: item

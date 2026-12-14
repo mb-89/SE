@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"se/internal/filter"
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/registry"
@@ -35,6 +36,9 @@ type Line struct {
 	Terminal func(io.Reader) bool
 	// ReadFile reads the file of a word @<path> (RG1.7). nil: no file can be read.
 	ReadFile func(path string) ([]byte, error)
+	// Side runs a side tool (TL1.1): the command tool <name> [words] runs the tool name with the words after it and
+	// gives its exit code. An error that is sio.ErrNotImplemented is "not built yet". nil: this run has no launcher.
+	Side func(name string, args []string, stdin io.Reader, stdout, stderr io.Writer) (int, error)
 }
 
 // instance is the shell's instance in wiring.yaml.
@@ -77,6 +81,9 @@ func (l Line) Run(args []string, stdout, stderr io.Writer) (int, bool) {
 		fmt.Fprint(stdout, Help(t))
 		return 0, true
 	}
+	if strings.HasPrefix(t.Name, "tool ") { // a side tool takes its words as they are: no request, no hub (TL1.1 L2)
+		return l.side(t, rest, stdout, stderr), true
+	}
 	in, fixes, err := Input{Stdin: l.Stdin, ReadFile: l.ReadFile}.Parse(t, rest)
 	if err != nil {
 		return refuse(stderr, err), true
@@ -86,7 +93,8 @@ func (l Line) Run(args []string, stdout, stderr io.Writer) (int, bool) {
 	}
 	switch {
 	case t.Name == "status":
-		return l.status(stdout, stderr), true
+		f, _ := in["filter"].(string)
+		return l.status(f, stdout, stderr), true
 	case t.Request == "" || l.Answered == nil || !l.Answered(t.Request):
 		fmt.Fprint(stdout, Help(t))
 		return notBuilt(stderr, t), true
@@ -450,17 +458,38 @@ func notBuilt(stderr io.Writer, t registry.Tool) int {
 	return NotBuilt.exit()
 }
 
+// side runs the side tool of the command t with the words after the command, and gives its exit code. A tool with
+// no source, and a run with no launcher, print the help, then "not built yet", exit 3 (L7 of RG1.2, TL1.1 L8).
+func (l Line) side(t registry.Tool, rest []string, stdout, stderr io.Writer) int {
+	words := strings.Fields(t.Name)[1:]
+	code, err := 0, error(&msg.Refusal{Cause: "not built yet: this run of se has no launcher of side tools",
+		Expectation: "se tool builds and runs the side tool from tools/" + words[0] + "/ of SE's copy (TL1.1)",
+		Remedy:      "run the command from the se program"})
+	if l.Side != nil {
+		code, err = l.Side(words[0], append(slices.Clone(words[1:]), rest...), l.Stdin, stdout, stderr)
+	}
+	if err != nil && (l.Side == nil || errors.Is(err, sio.ErrNotImplemented)) {
+		var r *msg.Refusal
+		if !errors.As(err, &r) {
+			r = &msg.Refusal{Cause: "not built yet: " + err.Error(), Expectation: "se tool runs the side tool",
+				Remedy: "se -h lists the commands"}
+		}
+		fmt.Fprint(stdout, Help(t))
+		fmt.Fprintln(stderr, "se: not implemented: "+t.Name+": "+line(r))
+		return NotBuilt.exit()
+	}
+	if err != nil {
+		return refuse(stderr, err)
+	}
+	return code
+}
+
 // NotBuiltLine is the line of a tool whose element is not built yet: se: not implemented: <name>: <cause>;
 // expected: ...; remedy: .... The command line and the MCP tools (RG1.3) give it alike.
 func NotBuiltLine(t registry.Tool) string {
 	r := &msg.Refusal{Cause: "not built yet: no element of this build answers " + t.Request,
 		Expectation: "the element " + t.Element + " answers " + t.Request,
 		Remedy:      "use the old way until the package that builds the element " + t.Element + " is in"}
-	if t.Request == "" {
-		r.Cause = "not built yet: se runs no side tool in this build"
-		r.Expectation = "se tool builds and runs the side tool (F62)"
-		r.Remedy = "run the tool by hand until the package that builds se tool (TL1.1) is in"
-	}
 	return "se: not implemented: " + t.Name + ": " + line(r)
 }
 
@@ -490,10 +519,17 @@ func line(r *msg.Refusal) string {
 }
 
 // status is se status: the value work/state as one line (DEC-U17). A default that no writer provides shows ? and
-// says so.
-func (l Line) status(stdout, stderr io.Writer) int {
+// says so. With a filter (DEC-U5), it lists the counts the filter selects instead (AB5.2).
+func (l Line) status(f string, stdout, stderr io.Writer) int {
 	if l.Hub == nil {
 		return refuse(stderr, noHub("status"))
+	}
+	var sel filter.Filter
+	if strings.TrimSpace(f) != "" {
+		var err error
+		if sel, err = filter.ParseShort(f, shortKind); err != nil {
+			return refuse(stderr, badFilter(f, err))
+		}
 	}
 	p, err := l.Hub.Port(instance)
 	if err != nil {
@@ -512,17 +548,25 @@ func (l Line) status(stdout, stderr io.Writer) int {
 	if s == nil {
 		s = &msg.State{Values: map[string]any{}}
 	}
-	at := func(k string) string {
-		if x, ok := s.Values[k]; ok {
-			return fmt.Sprint(x)
-		}
-		return "?"
+	if sel.Empty() {
+		fmt.Fprintln(stdout, summary(s))
+	} else {
+		fmt.Fprint(stdout, counts(s, sel, f))
 	}
-	var counts []string
-	for _, k := range []string{"Q", "N", "S", "I", "W", "E", "C"} {
-		counts = append(counts, k+" "+at(k))
+	if !v.Provided {
+		fmt.Fprintln(stderr, "se: warning: no element writes work/state yet, so ? marks what is unknown; remedy: "+
+			"none needed; the counts come when the work queue is built")
 	}
-	out := strings.Join(counts, " ")
+	return 0
+}
+
+// summary is the line of se status: where the work is, and the seven counts.
+func summary(s *msg.State) string {
+	var cs []string
+	for _, k := range kinds() {
+		cs = append(cs, k.letter+" "+at(s, k.letter))
+	}
+	out := strings.Join(cs, " ")
 	var where []string
 	for _, k := range []string{"project", "iteration", "step"} {
 		if x, ok := s.Values[k]; ok {
@@ -532,12 +576,98 @@ func (l Line) status(stdout, stderr io.Writer) int {
 	if len(where) > 0 {
 		out = strings.Join(where, ", ") + ": " + out
 	}
-	fmt.Fprintln(stdout, out)
-	if !v.Provided {
-		fmt.Fprintln(stderr, "se: warning: no element writes work/state yet, so ? marks what is unknown; remedy: "+
-			"none needed; the counts come when the work queue is built")
+	return out
+}
+
+// at gives a value of work/state as text; a value no writer gave is ?.
+func at(s *msg.State, k string) string {
+	if x, ok := s.Values[k]; ok {
+		return fmt.Sprint(x)
 	}
-	return 0
+	return "?"
+}
+
+// kind is one count of the status summary: its letter, what it counts, and where the person looks for more. The
+// words are the band's words (DEC-U61); every place is a slash command.
+type kind struct{ letter, what, more string }
+
+func kinds() []kind {
+	return []kind{
+		{"Q", "items wait for you", "/se:cockpit (the queue)"},
+		{"N", "open notes", "/se:retro (the next retro reads them)"},
+		{"S", "specification issues: trace errors, suspects, unneeded items", "/se:cockpit (the trace)"},
+		{"I", "open findings: info", ""},
+		{"W", "open findings: warnings", ""},
+		{"E", "open findings: errors", ""},
+		{"C", "open findings: critical", ""},
+	}
+}
+
+// countRow is one count as a row of the filter: kind: <letter>, count: <n>, and its letter and words as text.
+type countRow struct {
+	k kind
+	n string
+}
+
+func (r countRow) Haystack() string { return r.k.letter + " " + r.k.what }
+func (r countRow) Detail() string   { return r.k.more }
+func (r countRow) Field(name string) (string, bool) {
+	switch strings.ToLower(name) {
+	case "kind":
+		return r.k.letter, true
+	case "count":
+		return r.n, true
+	}
+	return "", false
+}
+
+// shortKind reads one letter of the seven, in either case, as kind: <letter> (AB5.2).
+func shortKind(w string) (string, string, bool) {
+	u := strings.ToUpper(w)
+	if len(u) == 1 && strings.Contains("QNSIWEC", u) {
+		return "kind", u, true
+	}
+	return "", "", false
+}
+
+// counts lists the counts the filter selects, one line each: the band's cell (letter and two digits, ?? not known),
+// what it counts, and where to look. work/state holds no items yet, so a count above 0, or not known, says that its
+// items are not known yet.
+func counts(s *msg.State, sel filter.Filter, f string) string {
+	var b strings.Builder
+	for _, k := range kinds() {
+		n := at(s, k.letter)
+		if !sel.Match(countRow{k, n}) {
+			continue
+		}
+		cell := "??"
+		if x, err := strconv.Atoi(n); err == nil {
+			cell = fmt.Sprintf("%02d", x)
+		}
+		more := k.more
+		if more == "" {
+			more = "not known yet"
+		}
+		fmt.Fprintf(&b, "%s%s  %s; more: %s\n", k.letter, cell, k.what, more)
+		if cell != "00" {
+			b.WriteString("     the items are not known yet: work/state holds only the counts\n")
+		}
+	}
+	if b.Len() == 0 {
+		return "no count matches the filter " + f + "\n"
+	}
+	return b.String()
+}
+
+// badFilter is the refusal of a filter that cannot be read.
+func badFilter(f string, err error) *msg.Refusal {
+	cause := "the filter " + f + " cannot be read: " + err.Error()
+	if errors.Is(err, filter.ErrIncomplete) {
+		cause = "the filter " + f + " is not complete"
+	}
+	return &msg.Refusal{Cause: cause,
+		Expectation: "a filter in SE's filter language (DEC-U5): words, name: value, and, or, not, brackets, * and /patterns/",
+		Remedy:      "close every quote, bracket and /pattern/; for one count, give its letter, for example se status S"}
 }
 
 // Show gives an answer as the shell prints it; the MCP tools give the same text.

@@ -144,3 +144,41 @@ static router got its own clock, not the bus's: a bus on a fake clock still time
 - VC1.3: `GitDoors()` is still a list of named files that only shrinks. DEC-U52 asks for a rule instead.
 - PR1: `programs.Real.Detach` says it starts SE in its own process group but sets no session. `Process.Detached`
   does; the two could share it.
+
+## Merge port
+
+estimate_min: 60. AT1.5 brought onto the night branch after BM1.1, AB6, PG1.2, PG1.4 and PG3.1 reached it.
+
+### For the person
+
+- **Bottom line:** merged; the check finds no break on the night branch; all Go checks pass.
+- Your choice: a new door `internal/io/browser/`, named by role, leads to the browser of `ports.yaml`. It holds
+  PG1.2's handler of one served page file and the two page addresses (`FileLink`, `LiveLink`). `browser` leaves
+  `NoDoor()`: its reason ("no SE code reaches it") was no longer true.
+- Rejected: an HTTP door named after the protocol (DEC-U67: role, not technique); the handler in the programs door
+  (it starts servers, it does not speak HTTP); a door method for the address only (the handler would stay a break).
+- Starting the file server on a port and opening the browser stay where PG1.2 put them: the `Servers` and
+  `Browser` ports. No real `Browser` or `StartFile` is built yet; that is PG1.2's open point, not this port's.
+- Two mains did work: `cmd/se` resolved its own path (now `programs.Process.Installed`), `se-replay` opened its
+  folder (now `files.Folder`). Rejected: add them to B10's list of allowed names (that loosens the rule).
+
+### What changed in the port
+
+- `cmd/se-hook/main.go`: BM1.1's `hookclient.RunWith` kept; the hub opens through doors (`hub.ForSE(hub.Dir(...),
+  env, doors)`). Its real test gives the hub its doors.
+- `internal/pages/frame/frame.go`: PG1.4's and PG3.1's additions kept, without `os`. `view/real_test.go` and
+  `review/real_test.go` build the frame with its doors, as the frame's own real suite does (B9).
+- Every new import of `internal/hub/fakehub` now points at `internal/testkit/fakehub`.
+- `tools/benchmark/replay`: `hub.NewStatic` takes its clock.
+- `internal/pages/data/fileserver.go` is gone; its test moved to the browser door with a new test of the
+  addresses. `open.go` builds its links through the door.
+- New door tests (`SE_REAL=1`): `TestRealInstalledResolvesLinks`, `TestRealFolderReadsTheFolder`.
+
+Checks: `gofmt`, `go vet ./...`, `GOOS=windows go vet ./...` and `go test ./...` pass in `se/`. `SE_REAL=1` passes
+for the files, programs and browser doors, the hub, `cmd/se` and `cmd/se-hook`.
+
+### Time
+
+- **Work:** 25 (the browser door, the two main fixes, the frame test port).
+- **Overhead:** 15 (reading the brief and the package, the merge, full test runs).
+- **Lost:** 3 (a `git rm` refused for a staged file).

@@ -1,0 +1,45 @@
+jj: jj 0.45.1  git: git version 2.43.0
+CASE J-1 colocate held: Git reads the same status, log, refs, HEAD, branch and files; jj adds 3 refs/jj/keep refs, and git log --all shows 3 commits instead of 1; bare remote unchanged
+CASE J-2 se-checks held: se status, se check and se state give the same answers before and after colocation; bare remote unchanged
+CASE J-3 undo-commit undo1 failed: differs in head, branch, files; bare remote unchanged
+CASE J-3 undo-commit undo2 failed: differs in branch; bare remote unchanged
+CASE J-3 undo-commit restore failed: differs in branch; bare remote unchanged
+CASE J-3 undo-commit restore+switch held: Git reads the same status, log, refs, HEAD, branch and files; bare remote unchanged
+CASE J-3 undo-commit git-reflog held: Git reads the same status, log, refs, HEAD, branch and files; bare remote unchanged
+CASE J-4 undo-merge undo1 failed: differs in head, branch, files; bare remote unchanged
+CASE J-4 undo-merge undo2 failed: differs in branch; bare remote unchanged
+CASE J-4 undo-merge restore failed: differs in branch; bare remote unchanged
+CASE J-4 undo-merge restore+switch held: Git reads the same status, log, refs, HEAD, branch and files; bare remote unchanged
+CASE J-4 undo-merge git-reflog held: Git reads the same status, log, refs, HEAD, branch and files; bare remote unchanged
+CASE J-5 undo-checkout undo1 failed: differs in branch; bare remote unchanged
+CASE J-5 undo-checkout undo2 failed: differs in head, branch, files; bare remote unchanged
+CASE J-5 undo-checkout restore failed: differs in branch; bare remote unchanged
+CASE J-5 undo-checkout restore+switch held: Git reads the same status, log, refs, HEAD, branch and files; bare remote unchanged
+CASE J-5 undo-checkout git-reflog held: Git reads the same status, log, refs, HEAD, branch and files; bare remote unchanged
+CASE J-6 undo-reset undo1 failed: differs in head, branch, files; bare remote unchanged
+CASE J-6 undo-reset undo2 failed: differs in branch; bare remote unchanged
+CASE J-6 undo-reset restore failed: differs in branch; bare remote unchanged
+CASE J-6 undo-reset restore+switch held: Git reads the same status, log, refs, HEAD, branch and files; bare remote unchanged
+CASE J-6 undo-reset git-reflog held: Git reads the same status, log, refs, HEAD, branch and files; bare remote unchanged
+CASE J-8a batch-a undo1 failed: after the undo the state equals none of the 1 states before the Git commits; bare remote unchanged
+CASE J-8a batch-a undo2 failed: the undo took back 1 of 1 Git commits, but left HEAD detached; bare remote unchanged
+CASE J-8a batch-a restore failed: the undo took back 1 of 1 Git commits, but left HEAD detached; bare remote unchanged
+CASE J-8a batch-a restore+switch held: the undo took back 1 of 1 Git commits; bare remote unchanged
+CASE J-8a batch-a git-reflog held: the undo took back 1 of 1 Git commits; bare remote unchanged
+CASE J-8b batch-b undo1 failed: after the undo the state equals none of the 3 states before the Git commits; bare remote unchanged
+CASE J-8b batch-b undo2 failed: the undo took back 3 of 3 Git commits, but left HEAD detached; bare remote unchanged
+CASE J-8b batch-b restore failed: the undo took back 3 of 3 Git commits, but left HEAD detached; bare remote unchanged
+CASE J-8b batch-b restore+switch held: the undo took back 3 of 3 Git commits; bare remote unchanged
+CASE J-8b batch-b git-reflog held: the undo took back 1 of 3 Git commits; bare remote unchanged
+CASE J-12 undo-dirty undo1 failed: differs in status, head, branch, files; a.txt after the undo: "one"; bare remote unchanged
+CASE J-12 undo-dirty undo2 failed: differs in status, branch, files; a.txt after the undo: "two"; bare remote unchanged
+CASE J-12 undo-dirty restore failed: differs in status, branch, files; a.txt after the undo: "two"; bare remote unchanged
+CASE J-12 undo-dirty restore+switch failed: differs in status, files; a.txt after the undo: "two"; bare remote unchanged
+CASE J-12 undo-dirty git-reflog failed: differs in status, files; a.txt after the undo: "two"; bare remote unchanged
+CASE J-13 snap-dirty restore+switch held: Git reads the same status, log, refs, HEAD, branch and files; a.txt after the undo: "edited, not committed"; bare remote unchanged
+CASE J-13 snap-dirty git-snapshot held: Git reads the same status, log, refs, HEAD, branch and files; a.txt after the undo: "edited, not committed"; bare remote unchanged
+CASE J-11a push-hooks failed: jj git push did not run Git's pre-push hook (git push did: true, refused: true); bare remote unchanged
+CASE J-11b commit-hooks failed: jj commit did not run Git's pre-commit hook; the commit was made: true; bare remote unchanged
+CASE J-11c buildvcs held: colocated: built true, vcs stamp true; jj only: built true, vcs stamp false; bare remote unchanged
+CASE J-11d jj-only failed: git (and so SE's version control door) finds no repository in a jj-only folder; bare remote unchanged
+CASE J-11e jj-push held: jj git push of a new bookmark to the bare remote: aae438f second | 90edf80 first

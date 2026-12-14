@@ -24,7 +24,7 @@ func world(t *testing.T, se bool) (sio.IO, *files.Fake) {
 	t.Helper()
 	tree := files.NewFake(files.Rules{Owners: files.Default()})
 	if se {
-		if err := tree.Seed("se.toml", []byte("format = \"settings/1\"\n")); err != nil {
+		if err := tree.Seed("se.yaml", []byte("{}\n")); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -135,7 +135,7 @@ func TestSetWhileTheOpLogFails(t *testing.T) {
 // settings layer is read as it is on disk.
 func TestOpLogGapAfterRepair(t *testing.T) {
 	x, tree := world(t, true)
-	_ = tree.Seed(".se/sessions/c1.toml", []byte("format = \"settings/1\"\nrule.tst-002.level = \"warning\"\n"))
+	_ = tree.Seed(".se/sessions/c1.yaml", []byte("rule.tst-002.level: \"warning\"\n"))
 	_ = tree.Seed(".se/findings.json", []byte(`{"format": "findings/1", "findings": [{"rule": "se-003", `+
 		`"path": ".se/op.log", "severity": "critical", "cause": "op-log not written since 2026-12-01T10:00:00Z", "remedy": "r"}]}`))
 	run(x, "", "mode")
@@ -146,18 +146,18 @@ func TestOpLogGapAfterRepair(t *testing.T) {
 		t.Fatalf("show: %q %q; findings %s", out, errs, f)
 	}
 	// a hand edit applies at the next read, with no finding (C04 use 6)
-	_ = tree.Seed(".se/sessions/c1.toml", []byte("format = \"settings/1\"\nrule.tst-002.level = \"info\"\n"))
+	_ = tree.Seed(".se/sessions/c1.yaml", []byte("rule.tst-002.level: \"info\"\n"))
 	if _, out, _ := run(x, "", "config", "show"); !strings.Contains(out, "rule.tst-002.level = info (chat") ||
 		strings.Contains(read(tree, ".se/findings.json"), "se-00") {
 		t.Fatalf("hand edit: %q", out)
 	}
 }
 
-// A commit that changes se.toml by hand: the value is used, with no finding (CR-11 K8 removed se-004).
+// A commit that changes se.yaml by hand: the value is used, with no finding (CR-11 K8 removed se-004).
 func TestHandCommittedSettings(t *testing.T) {
 	x, tree := world(t, true)
 	g := x.Git.(*git.Fake)
-	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\nlearn.retro_every = 10\n"))
+	_ = tree.Seed("se.yaml", []byte("learn.retro_every: 10\n"))
 	if _, err := g.CommitAll("hand tweak", false); err != nil {
 		t.Fatal(err)
 	}
@@ -221,7 +221,7 @@ func TestReadsKeepNoFindings(t *testing.T) {
 	if _, err := g.CommitEmpty("old step", sio.Trailers{{Key: "SE-Step", Value: "9.9"}}); err != nil {
 		t.Fatal(err)
 	}
-	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\nlearn.retro_every = 10\n")) // a hand change
+	_ = tree.Seed("se.yaml", []byte("learn.retro_every: 10\n")) // a hand change
 	state.Read(x, schema(), "")
 	if _, err := state.ReadStatus(x); err != nil {
 		t.Fatal(err)
@@ -258,7 +258,7 @@ func TestOneLogLinePerCommand(t *testing.T) {
 		t.Fatalf("set: %q", errs)
 	}
 	lines := strings.Split(strings.TrimSpace(read(tree, ".se/op.log")), "\n")
-	if len(lines) != 2 || !strings.Contains(lines[1], "se.toml sha256=") {
+	if len(lines) != 2 || !strings.Contains(lines[1], "se.yaml sha256=") {
 		t.Fatalf("op log: %q", lines)
 	}
 }
@@ -307,7 +307,7 @@ func TestNewerFormatsRefused(t *testing.T) {
 	if f := read(tree, ".se/findings.json"); !strings.Contains(f, "op-log/2 is newer") || !strings.Contains(f, "RUNME --upgrade") {
 		t.Fatalf("findings: %s", f)
 	}
-	if _, err := Call(x, "E9.logged", []byte(`{"path": "se.toml"}`)); err == nil || !strings.Contains(err.Error(), "op-log/2") {
+	if _, err := Call(x, "E9.logged", []byte(`{"path": "se.yaml"}`)); err == nil || !strings.Contains(err.Error(), "op-log/2") {
 		t.Fatalf("logged: %v", err)
 	}
 }
@@ -387,12 +387,12 @@ func TestStepTarget(t *testing.T) {
 
 // Finding 6 of the wave 4 review (C41, CR-8 H2): se new writes the files of an SE project into the new project's
 // first commit. In a repository, se new with no name writes only what is missing of an SE project and commits
-// nothing: in a foreign one se.toml and .gitignore. CR-13 #829: Vale went, so se new writes no Vale settings.
+// nothing: in a foreign one se.yaml and .gitignore. CR-13 #829: Vale went, so se new writes no Vale settings.
 func TestNewWritesProjectFiles(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Default()})
 	x := sio.IO{Files: tree, Git: git.NewFake(tree), Harness: harness.NewFake(nil), Programs: programs.NewFake(),
 		Clock: clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)), Env: map[string]string{}}
-	if code, out, errs := runOld(x, "", "new", "demo"); code != 0 || !strings.Contains(out, "demo: se.toml, .gitignore, first commit") {
+	if code, out, errs := runOld(x, "", "new", "demo"); code != 0 || !strings.Contains(out, "demo: se.yaml, .gitignore, first commit") {
 		t.Fatalf("se new demo: %d %q %q", code, out, errs)
 	}
 	if _, err := tree.Read("demo/.vale.ini"); err == nil {
@@ -412,7 +412,7 @@ func TestNewWritesProjectFiles(t *testing.T) {
 		code, out, errs := runOld(x, "", "new")
 		want := "nothing is missing"
 		if !se {
-			want = "wrote se.toml, .gitignore; commit them"
+			want = "wrote se.yaml, .gitignore; commit them"
 		}
 		if code != 0 || !strings.Contains(out, want) || strings.Contains(out, ".vale") {
 			t.Fatalf("SE %v: %d %q %q", se, code, out, errs)
@@ -438,7 +438,7 @@ func TestAgentNewInAForeignProject(t *testing.T) {
 	if code, out, errs := runOld(x, "", "new", "demo"); code != 0 || !strings.Contains(out, "new SE project demo") {
 		t.Fatalf("new demo: %d %q %q", code, out, errs)
 	}
-	for _, p := range []string{"demo/se.toml"} {
+	for _, p := range []string{"demo/se.yaml"} {
 		if _, err := tree.Read(p); err != nil {
 			t.Fatalf("no %s", p)
 		}
@@ -468,14 +468,14 @@ func TestHooksInAForeignProject(t *testing.T) {
 }
 
 // places are the four places a call can be made in: an SE project, a foreign repository, and a folder with no
-// repository, with and without se.toml. Nothing is committed in the folders with no repository.
+// repository, with and without se.yaml. Nothing is committed in the folders with no repository.
 func places(t *testing.T) map[string]func() (sio.IO, *files.Fake) {
 	t.Helper()
 	noRepo := func(marker bool) func() (sio.IO, *files.Fake) {
 		return func() (sio.IO, *files.Fake) {
 			tree := files.NewFake(files.Rules{Owners: files.Default()})
 			if marker {
-				_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\n"))
+				_ = tree.Seed("se.yaml", []byte("{}\n"))
 			}
 			return sio.IO{Files: tree, Git: git.NewFake(tree), Harness: harness.NewFake(nil), Programs: programs.NewFake(),
 				Clock: clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)), Env: map[string]string{}}, tree
@@ -485,12 +485,12 @@ func places(t *testing.T) map[string]func() (sio.IO, *files.Fake) {
 		"SE project":                  func() (sio.IO, *files.Fake) { return world(t, true) },
 		"foreign repository":          func() (sio.IO, *files.Fake) { return world(t, false) },
 		"no repository":               noRepo(false),
-		"no repository, with se.toml": noRepo(true),
+		"no repository, with se.yaml": noRepo(true),
 	}
 }
 
 // Finding 1 of the CR-9 review (C13 error 1, C29 use 9, CR-9 K1): the mode is SE only in a Git repository with
-// se.toml at its root. With no repository, se.toml or not, and in a foreign repository, the guard does not fire: a
+// se.yaml at its root. With no repository, se.yaml or not, and in a foreign repository, the guard does not fire: a
 // call an SE project refuses is allowed with no output, and SE writes no file.
 func TestNoRepositoryIsForeign(t *testing.T) {
 	for name, make := range places(t) {
@@ -524,7 +524,6 @@ func TestForeignWritersNameSeNew(t *testing.T) {
 		{"push", "dev"},
 		{"push", "release"},
 		{"house-rules"},
-		{"decide", "Store", "--option", "a", "--option", "b"},
 		{"correct", "no tabs"},
 		{"raid", "add", "risk", "late", "--p", "1", "--i", "1"},
 		{"bench"},
@@ -535,7 +534,7 @@ func TestForeignWritersNameSeNew(t *testing.T) {
 	for name, want := range map[string]string{
 		"foreign repository":          "se new makes this repository an SE project",
 		"no repository":               "se new <name> starts an SE project",
-		"no repository, with se.toml": "se new <name> starts an SE project",
+		"no repository, with se.yaml": "se new <name> starts an SE project",
 	} {
 		x, tree := places(t)[name]()
 		before := tree.Snapshot()
@@ -568,7 +567,7 @@ func TestForeignUnhandledHooks(t *testing.T) {
 		"UserPromptSubmit":    `{"session_id": "c1", "hook_event_name": "UserPromptSubmit", "prompt": "hello"}`,
 		"UserPromptExpansion": `{"session_id": "c1", "hook_event_name": "UserPromptExpansion", "command_name": "review", "command_args": ""}`,
 	}
-	for _, name := range []string{"foreign repository", "no repository", "no repository, with se.toml"} {
+	for _, name := range []string{"foreign repository", "no repository", "no repository, with se.yaml"} {
 		x, tree := places(t)[name]()
 		before := tree.Snapshot()
 		for hook, ev := range events {
@@ -598,7 +597,7 @@ func TestCorrection(t *testing.T) {
 // CR-13 #815: a leading `--chat <id>` names the agent's chat as SE_CHAT does; after the command it is refused.
 func TestChatOption(t *testing.T) {
 	x, tree := world(t, true)
-	_ = tree.Seed(".se/sessions/c9.toml", []byte("format = \"settings/1\"\nrule.tst-002.level = \"warning\"\n"))
+	_ = tree.Seed(".se/sessions/c9.yaml", []byte("rule.tst-002.level: \"warning\"\n"))
 	if code, out, errs := run(x, "", "--chat", "c9", "config", "show"); code != 0 ||
 		!strings.Contains(out, "rule.tst-002.level = warning (chat") {
 		t.Fatalf("leading: %d %q %q", code, out, errs)

@@ -210,14 +210,10 @@ func chatFiles(chat string, set map[string]any, now time.Time) (chatFile, chatTe
 	}
 	sort.Strings(keys)
 	var text, log strings.Builder
-	chatFile = ".se/sessions/" + chat + ".toml"
+	chatFile = ".se/sessions/" + chat + ".yaml"
 	for _, k := range keys {
 		v := set[k]
-		if s, ok := v.(string); ok {
-			fmt.Fprintf(&text, "%s = %q\n", k, s)
-		} else {
-			fmt.Fprintf(&text, "%s = %v\n", k, v)
-		}
+		fmt.Fprintf(&text, "%s: %v\n", k, v)
 		h := sha256.Sum256([]byte(text.String()))
 		fmt.Fprintf(&log, "%s\tprompt\t/se-config set %s %v\tok\t%s sha256=%s\n",
 			now.UTC().Format(time.RFC3339), k, v, chatFile, hex.EncodeToString(h[:]))
