@@ -106,6 +106,7 @@ wires:
   shell.new: project/new
   agent.note: notes/add
   shell.note: notes/add
+  pages.note: notes/add
   learn.collect: notes/collect
   process.collect: notes/collect
   work.collect: notes/collect
@@ -151,6 +152,9 @@ wires:
   pages.open: pages/open
   agent.cockpit: pages/open
   shell.cockpit: pages/open
+  pages.snapshot: pages/snapshot
+  agent.snapshot: pages/snapshot
+  shell.snapshot: pages/snapshot
   items.get: items/get
   pages.get: items/get
   items.query: items/query
