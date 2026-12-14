@@ -1,6 +1,7 @@
 package vc
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 
@@ -21,10 +22,11 @@ type Report struct {
 	Warning string      // why the remote could not be looked at; the local result stands (R4)
 }
 
-// Resume reads the last checkpoint through g and what follows it (VC2.2). It fetches the project's remote once;
-// a failed fetch is a warning in the report. It changes no branch and no file. A branch with no checkpoint is no
-// error (R5).
-func Resume(g sio.VersionControl) (Report, error) {
+// Resume reads the last checkpoint through g and what follows it (VC2.2). With fetch, it fetches the branch
+// checked out from the project's remote, that one branch only (DEC-U60); a failed fetch is a warning in the
+// report. The caller passes fetch at session start and after a checkpoint only; else Resume compares with what the
+// last fetch brought, with no network. It changes no branch and no file. A branch with no checkpoint is no error (R5).
+func Resume(g sio.VersionControl, fetch bool) (Report, error) {
 	var r Report
 	log, err := g.Log("HEAD")
 	if err != nil {
@@ -47,24 +49,31 @@ func Resume(g sio.VersionControl) (Report, error) {
 	if err != nil {
 		return Report{}, fmt.Errorf("resume: the changed files cannot be read: %w", err)
 	}
-	r.remote(g, log)
+	r.remote(g, log, fetch)
 	return r, nil
 }
 
-// remote fetches the project's remote and looks for a checkpoint on the remote's branch that HEAD lacks (R4).
-func (r *Report) remote(g sio.VersionControl, log []sio.Commit) {
+// remote fetches the branch checked out from the project's remote, when fetch is set, and looks for a checkpoint
+// on the remote's branch that HEAD lacks (R4).
+func (r *Report) remote(g sio.VersionControl, log []sio.Commit, fetch bool) {
 	_, remote, err := g.DefaultBranch()
 	if err != nil || remote == "" {
 		return
 	}
 	r.Remote = remote
-	if err := g.Fetch(remote); err != nil {
-		r.Warning = firstLine(err)
-		return
-	}
 	branch, err := g.Branch()
 	if err != nil {
 		return // no branch checked out: nothing to compare
+	}
+	if fetch {
+		err := g.Fetch(remote, branch)
+		switch {
+		case errors.Is(err, sio.ErrNotFound):
+			return // the branch is not on the remote yet
+		case err != nil:
+			r.Warning = firstLine(err)
+			return
+		}
 	}
 	far, err := g.Log(remote + "/" + branch)
 	if err != nil {

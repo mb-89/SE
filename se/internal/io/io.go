@@ -152,8 +152,9 @@ type VersionControl interface {
 
 	// Remotes gives the remotes with their URLs, sorted by name.
 	Remotes() ([]Remote, error)
-	// Fetch brings the branches and tags of the remote into refs/remotes/<remote>/.
-	Fetch(remote string) error
+	// Fetch brings one branch of the remote into refs/remotes/<remote>/<branch>: no other branch and no tag
+	// (DEC-U60). A branch the remote does not have answers ErrNotFound.
+	Fetch(remote, branch string) error
 	// Push pushes ref; a refused push answers the remote's reason, unchanged (C26).
 	Push(remote, ref string) error
 	// PushWithLease pushes branch only when the remote's branch is at expect, the id the caller last saw there.

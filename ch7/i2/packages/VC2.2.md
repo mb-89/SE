@@ -90,16 +90,16 @@ remote gets no remote marker.
 
 | Way | Who calls | Through what | Request | Answer |
 |---|---|---|---|---|
-| Short form | The agent binding (AB5), through the work element that writes `work/state` | Go: `vc.Resume(g)`, then `Report.Short()` | `g sio.VersionControl` | `string`, the status bar words; it goes into `work/state` field `step` |
-| Long form | An agent or the person on demand (AB4.3 after a compaction; a command later) | Go: `vc.Resume(g)`, then `Report.Lines()` | `g sio.VersionControl` | `[]string`, at most four lines (R6) |
-| Report | Another module | Go: `vc.Resume(g) (Report, error)` | `g` | `Report{Found bool, Last Checkpoint, ID string, After []string, Changed []string, Remote string, Newer *Checkpoint, NewerID string, Warning string}` |
-| Git, out | VC2.2 | `sio.VersionControl` | `Log("HEAD")`, `Changed("HEAD")`, `Untracked()`, `Branch()`, `DefaultBranch()`, `Fetch(remote)`, `Log("<remote>/<branch>")` | commits, paths, names, errors |
+| Short form | The agent binding (AB5), through the work element that writes `work/state` | Go: `vc.Resume(g, fetch)`, then `Report.Short()` | `g sio.VersionControl`, `fetch bool` (true at session start and after a checkpoint only) | `string`, the status bar words; it goes into `work/state` field `step` |
+| Long form | An agent or the person on demand (AB4.3 after a compaction; a command later) | Go: `vc.Resume(g, fetch)`, then `Report.Lines()` | `g`, `fetch` | `[]string`, at most four lines (R6) |
+| Report | Another module | Go: `vc.Resume(g, fetch) (Report, error)` | `g`, `fetch` | `Report{Found bool, Last Checkpoint, ID string, After []string, Changed []string, Remote string, Newer *Checkpoint, NewerID string, Warning string}` |
+| Git, out | VC2.2 | `sio.VersionControl` | `Log("HEAD")`, `Changed("HEAD")`, `Untracked()`, `Branch()`, `DefaultBranch()`, `Fetch(remote, branch)` (one branch, no tag), `Log("<remote>/<branch>")` | commits, paths, names, errors |
 
 No NATS subject, no MCP tool, no HTTP route, no file.
 
 ## Ports and message types
 
-`sio.VersionControl`: `Log`, `Changed`, `Untracked`, `Branch`, `DefaultBranch`, `Fetch`. No hub message, no
+`sio.VersionControl`: `Log`, `Changed`, `Untracked`, `Branch`, `DefaultBranch`, `Fetch(remote, branch)`. No hub message, no
 contract row.
 
 ## Tests
@@ -115,8 +115,29 @@ contract row.
 - R-6 `TestFetchFailsLocalStands`: the warning is in the report.
 - R-7 `TestTextForm`: at most four lines.
 - R-8 `TestStatusBarWords`: the words and the example of each case in "Status bar words".
+- R-9 `TestFetchOnlyTheBranchAndOnlyWhenAsked` (rework, DEC-U60): one fetch of the branch checked out, only with
+  `fetch`; no other branch arrives.
+- R-10 `TestBranchNotPushedYet`: a branch that is not on the remote yet gives no warning.
+- Door contract (rework, DEC-U60), `se/internal/io/git/contract_test.go`, fake and `SE_REAL=1`: "fetch brings the
+  named branch only, no other branch and no tag". The bare remote has two extra branches and a tag.
 
 Door suite (`SE_REAL=1`): R-1 on two real clones of a bare repository in a temporary folder (DEC-U40).
+
+## Rework after review (DEC-U60)
+
+The integrator measured a problem: `Resume` called `Fetch(remote)`, and the real door ran `git fetch -q --tags
+<remote>`. That fetched every branch and every tag on each call, about 113 MiB of benchmark archives twice in one
+minute. DEC-U60: SE fetches branches by name only.
+
+- The port is now `Fetch(remote, branch string) error`. The real door runs `git fetch -q --no-tags <remote>
+  +refs/heads/<branch>:refs/remotes/<remote>/<branch>`. A branch the remote lacks answers `ErrNotFound`.
+- The fake does the same. No all-branch variant is left (DEC-U52).
+- Callers changed: `Resume`, `vc/write` op `fetch` (the named branch, else the branch checked out; the contract's
+  `branch` is optional), and the sandbox guard and `Reset` (branch `main`; an empty sandbox gives `ErrNotFound`).
+- `Resume(g, fetch bool)`: the caller passes `fetch` at session start and after a checkpoint only. Without it,
+  `Resume` compares with the remote-tracking branch of the last fetch and makes no network call. No package state.
+- Rejected: a time value that the caller passes. The two moments are events, not times, and a clock port adds
+  nothing here.
 
 ## Red
 
@@ -131,6 +152,10 @@ because the stub found no checkpoint and gave no words:
 - R-6 `resume_test.go:178: {Found:false … Warning:}`
 - R-7 `resume_test.go:203: no checkpoint: []`
 - R-8 `resume_test.go:228: got "", want "3.2 done, next 3.3"` (and one line for each of the ten cases)
+- Door contract (rework), on the fake and on real Git, before the door changed: `contract_test.go:482: the fetch
+  brought more than main: … after map[… refs/remotes/origin/bench-results:… refs/remotes/origin/other:…
+  refs/tags/v9.9.9:…]` and `contract_test.go:485: a branch the remote lacks: <nil>, want ErrNotFound`.
+- R-9 and R-10 were written with the change to `Resume`; they were not seen red.
 
 ## Output
 
@@ -148,7 +173,7 @@ For the person:
 
 ### What was built
 
-- `se/internal/vc/resume.go`: `Resume(g) (Report, error)`, `Report.Short()` (R7) and `Report.Lines()` (R6).
+- `se/internal/vc/resume.go`: `Resume(g, fetch) (Report, error)`, `Report.Short()` (R7) and `Report.Lines()` (R6).
 - `se/internal/vc/resume_test.go`: R-1 to R-8 on the Git fake, and the door test `TestResumeRealTwoClones` on two
   real clones of a bare repository (`SE_REAL=1`). It also pulls and then reads `3.3 done, next 3.4`.
 - `TestStopAndResume` of VC2.1 had its own loop to find the last checkpoint. It now calls `Resume` (DEC-U52: one
@@ -177,8 +202,10 @@ the door test passes in `se/internal/vc`.
 - `state.Status.Lines()` (C03) also gives a resume point: "<step> changed after its last checkpoint: <files>". It
   reads the process model, `Resume` does not. Two resume texts exist now. A later package (AB5 or the `se status`
   owner) picks one for the session start and removes the other (DEC-U52).
-- `Resume` fetches once per call. A status bar that refreshes on a timer must not call it on every tick; it calls
-  it at session start and after a checkpoint.
+- AB5: call `Resume(g, true)` at session start and after a checkpoint, and `Resume(g, false)` on every other
+  refresh. Only the first fetches, and only the one branch.
+- `internal/checks/git.go` checks the agent's own git commands. It does not yet refuse a plain `git fetch <remote>`
+  with no branch (DEC-U60, "SE and its agents"). That belongs to CK1 or the hook package.
 
 ## Open
 

@@ -40,8 +40,10 @@ type rig struct {
 	// when the remote has no such branch
 	far func(remote, branch string) ([]string, bool)
 	// elsewhere is another worker's commit on the remote's branch, pushed there not through the module; it gives
-	// the commit's id
+	// the commit's id. A branch the remote does not have starts at the remote's main.
 	elsewhere func(remote, branch, message string) string
+	// tagElsewhere is another worker's tag on the remote's main, pushed there not through the module
+	tagElsewhere func(remote, name string)
 }
 
 // date is the date of the rig's commits.
@@ -441,7 +443,7 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		if err := r.g.Push("origin", "work"); err != nil {
 			t.Fatal(err)
 		}
-		if err := r.g.Fetch("origin"); err != nil {
+		if err := r.g.Fetch("origin", "work"); err != nil {
 			t.Fatal(err)
 		}
 		refs := r.refs()
@@ -452,8 +454,35 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		if refs["refs/remotes/origin/work"] != work[0].ID {
 			t.Errorf("origin/work after fetch: %v", refs)
 		}
-		if err := r.g.Fetch("nowhere"); err == nil {
+		if err := r.g.Fetch("nowhere", "main"); err == nil {
 			t.Error("a fetch from a remote that does not exist passed")
+		}
+	})
+	t.Run("fetch brings the named branch only, no other branch and no tag (DEC-U60)", func(t *testing.T) {
+		r := make(t)
+		r.remote("origin")
+		if err := r.g.Push("origin", "main"); err != nil {
+			t.Fatal(err)
+		}
+		now := r.elsewhere("origin", "main", "main moved")
+		r.elsewhere("origin", "bench-results", "a big archive")
+		r.elsewhere("origin", "other", "another branch")
+		r.tagElsewhere("origin", "v9.9.9")
+		before := r.refs()
+		if err := r.g.Fetch("origin", "main"); err != nil {
+			t.Fatal(err)
+		}
+		after := r.refs()
+		if after["refs/remotes/origin/main"] != now {
+			t.Errorf("origin/main = %q, want %q", after["refs/remotes/origin/main"], now)
+		}
+		delete(after, "refs/remotes/origin/main")
+		delete(before, "refs/remotes/origin/main")
+		if !maps.Equal(before, after) {
+			t.Errorf("the fetch brought more than main:\nbefore %v\nafter  %v", before, after)
+		}
+		if err := r.g.Fetch("origin", "no-such-branch"); !errors.Is(err, sio.ErrNotFound) {
+			t.Errorf("a branch the remote lacks: %v, want ErrNotFound", err)
 		}
 	})
 	// VC1.2: push with a lease. elsewhere is another worker's push to the remote's branch.
@@ -507,7 +536,7 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		r, _ := lease(t)
 		other := r.elsewhere("origin", "main", "other worker")
 		mine(t, r, "m.md")
-		if err := r.g.Fetch("origin"); err != nil {
+		if err := r.g.Fetch("origin", "main"); err != nil {
 			t.Fatal(err)
 		}
 		err := r.g.PushWithLease("origin", "main", other)
@@ -523,7 +552,7 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		r, _ := lease(t)
 		other := r.elsewhere("origin", "main", "other worker")
 		mine(t, r, "m.md")
-		if err := r.g.Fetch("origin"); err != nil {
+		if err := r.g.Fetch("origin", "main"); err != nil {
 			t.Fatal(err)
 		}
 		if _, conflicts, err := r.g.Merge("origin/main", "merge origin/main", nil); err != nil || len(conflicts) > 0 {
@@ -877,6 +906,9 @@ func TestFake(t *testing.T) {
 				url, _ := f.RemoteURL(remote)
 				b := f.Bare(url)
 				parent := b.Refs[branch]
+				if parent == "" {
+					parent = b.Refs["main"]
+				}
 				tree := maps.Clone(f.treeOf(parent))
 				tree["elsewhere.md"] = []byte(m + "\n")
 				head := f.refs[f.head]
@@ -884,6 +916,11 @@ func TestFake(t *testing.T) {
 				f.refs[f.head] = head // another worker's commit: the local branch stays where it is
 				b.Refs[branch] = id
 				return id
+			},
+			tagElsewhere: func(remote, name string) {
+				url, _ := f.RemoteURL(remote)
+				b := f.Bare(url)
+				b.Tags[name] = b.Refs["main"]
 			},
 		}
 	})
@@ -990,7 +1027,13 @@ func TestReal(t *testing.T) {
 			},
 			elsewhere: func(remote, branch, m string) string {
 				w := filepath.Join(t.TempDir(), "w")
-				sh(d, "clone", "-q", "-b", branch, filepath.Join(d, remote+".git"), w)
+				sh(d, "clone", "-q", "-b", "main", filepath.Join(d, remote+".git"), w)
+				if branch != "main" {
+					c := exec.Command("git", "checkout", "-q", branch)
+					if c.Dir = w; c.Run() != nil {
+						sh(w, "checkout", "-q", "-b", branch)
+					}
+				}
 				if err := os.WriteFile(filepath.Join(w, "elsewhere.md"), []byte(m+"\n"), 0o644); err != nil {
 					t.Fatal(err)
 				}
@@ -998,6 +1041,12 @@ func TestReal(t *testing.T) {
 				sh(w, "commit", "-q", "-m", m)
 				sh(w, "push", "-q", "origin", branch)
 				return strings.TrimSpace(gitOut(t, w, "rev-parse", "HEAD"))
+			},
+			tagElsewhere: func(remote, name string) {
+				w := filepath.Join(t.TempDir(), "w")
+				sh(d, "clone", "-q", "-b", "main", filepath.Join(d, remote+".git"), w)
+				sh(w, "tag", "-a", "-m", name, name)
+				sh(w, "push", "-q", "origin", name)
 			},
 		}
 	})

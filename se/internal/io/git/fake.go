@@ -612,20 +612,17 @@ func (f *Fake) far(remote string) (*Bare, error) {
 	return nil, fmt.Errorf("fatal: '%s' does not appear to be a git repository\nfatal: Could not read from remote repository.\n\nPlease make sure you have the correct access rights\nand the repository exists.", url)
 }
 
-// Fetch: see sio.VersionControl. The remote's branches come to <remote>/<branch>, its tags to the tags.
-func (f *Fake) Fetch(remote string) error {
+// Fetch: see sio.VersionControl. The remote's one branch comes to <remote>/<branch>; no other branch, no tag.
+func (f *Fake) Fetch(remote, branch string) error {
 	b, err := f.far(remote)
 	if err != nil {
 		return err
 	}
-	for branch, id := range b.Refs {
-		f.refs[remote+"/"+branch] = id
+	id, ok := b.Refs[branch]
+	if !ok {
+		return fmt.Errorf("fatal: couldn't find remote ref %s: %w", branch, sio.ErrNotFound)
 	}
-	for t, id := range b.Tags {
-		if _, ok := f.tags[t]; !ok {
-			f.tags[t] = id
-		}
-	}
+	f.refs[remote+"/"+branch] = id
 	return nil
 }
 

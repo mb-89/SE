@@ -25,7 +25,7 @@ func origin(t *testing.T, f *git.Fake) *git.Bare {
 
 func resume(t *testing.T, g sio.VersionControl) Report {
 	t.Helper()
-	r, err := Resume(g)
+	r, err := Resume(g, true)
 	if err != nil {
 		t.Fatalf("Resume: %v", err)
 	}
@@ -280,5 +280,65 @@ func TestResumeRealTwoClones(t *testing.T) {
 	sh(b, "pull", "-q", "--ff-only")
 	if got := resume(t, &git.Real{Dir: b, Env: env}).Short(); got != "3.3 done, next 3.4" {
 		t.Errorf("after the pull: %q", got)
+	}
+}
+
+// counting is the Git port that counts and records its fetches.
+type counting struct {
+	sio.VersionControl
+	fetched []string
+}
+
+func (c *counting) Fetch(remote, branch string) error {
+	c.fetched = append(c.fetched, remote+" "+branch)
+	return c.VersionControl.Fetch(remote, branch)
+}
+
+// R-9 (DEC-U60): Resume fetches the branch checked out, by name, and only when the caller asks (session start, after
+// a checkpoint). Without fetch it compares with what the last fetch brought and makes no network call.
+func TestFetchOnlyTheBranchAndOnlyWhenAsked(t *testing.T) {
+	f, tree := repo(t)
+	bare := origin(t, f)
+	seed(t, tree, "docs/requirements/F1.md", "F1\n")
+	checkpoint(t, f, step32())
+	if err := f.Push("origin", "wp-3"); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.CheckoutNew("other-machine"); err != nil {
+		t.Fatal(err)
+	}
+	seed(t, tree, "docs/qualities/Q1.md", "Q1\n")
+	bare.Refs["wp-3"] = checkpoint(t, f, step33())
+	bare.Refs["bench-results"] = bare.Refs["wp-3"]
+	if err := f.Checkout("wp-3"); err != nil {
+		t.Fatal(err)
+	}
+	g := &counting{VersionControl: f}
+	r, err := Resume(g, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(g.fetched) != 0 || r.Newer != nil {
+		t.Fatalf("without fetch: fetched %q, newer %+v", g.fetched, r.Newer)
+	}
+	if r, _ = Resume(g, true); !slices.Equal(g.fetched, []string{"origin wp-3"}) || r.Newer == nil {
+		t.Fatalf("with fetch: fetched %q, newer %+v", g.fetched, r.Newer)
+	}
+	if _, ok := f.Refs()["refs/remotes/origin/bench-results"]; ok {
+		t.Error("the fetch brought another branch")
+	}
+	if r, _ = Resume(g, false); len(g.fetched) != 1 || r.Short() != "3.2 done, next 3.3; remote has 3.3, pull first" {
+		t.Errorf("the next refresh: fetched %q, %q", g.fetched, r.Short())
+	}
+}
+
+// R-10: a branch that is not on the remote yet is no warning.
+func TestBranchNotPushedYet(t *testing.T) {
+	f, tree := repo(t)
+	origin(t, f)
+	seed(t, tree, "docs/requirements/F1.md", "F1\n")
+	checkpoint(t, f, step32())
+	if r := resume(t, f); r.Warning != "" || r.Short() != "3.2 done, next 3.3" {
+		t.Errorf("%q, warning %q", r.Short(), r.Warning)
 	}
 }
