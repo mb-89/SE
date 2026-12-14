@@ -198,10 +198,6 @@ are not read yet.
 - CUE: `FillPath` evaluates the whole value each time. Fill once with a Go map, not in a loop.
 - Contract row skipped: `steps/resolved` "CR-4 at chapter 3" (state and change requests are other packages').
 
-## Open
-
-- The two asks of the grown card that need WQ1.1's code (above, first two findings). Nothing for the person.
-
 ### Time
 
 - **Work:** 85 min: design input 25, tests 15, CUE logic and resolver 25, port of the step context 10, output 10.
@@ -209,3 +205,7 @@ are not read yet.
   waiting for test runs.
 - **Lost:** 25 min: the CUE resolve too slow and out of memory (a fill per note) 15, a field that hid the top-level
   `notes` 3, the template on step 6.1 set and taken back 5, a test expectation fixed twice 2.
+
+## Open
+
+- The two asks of the grown card that need WQ1.1's code (above, first two findings). Nothing for the person.
