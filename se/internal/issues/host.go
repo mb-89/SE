@@ -1,6 +1,6 @@
 // Package issues keeps the issues of a repository host in step with the blessed plan (IS1.1): one issue per
 // package of the cut, in plan order, with its blocked-by links. It reaches the host only through the port Host; the
-// real door is se/internal/io/github, and the fake Fake runs every normal test.
+// real door is se/internal/io/forge, and the fake Fake runs every normal test.
 package issues
 
 import (

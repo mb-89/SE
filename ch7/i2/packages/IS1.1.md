@@ -47,7 +47,7 @@ finds packages in every listed repository, the sandbox included, so it never mak
 | Way | Who calls | Through what | Request | Answer |
 |---|---|---|---|---|
 | In: publish the plan | an agent: the integrator today, the dispatcher (WQ2) later | MCP tool `plan publish` of `se mcp`, from the Work queue manifest (`places: tool` only); hub request `plan/publish` | `write` (bool, default false: a dry run), `iter` (text, default from the cut's folder `ch6/i<n>/`), `cut` (path, default `ch6/i<n>/packages.yaml`) | `msg.Answer`: `text` with the counts (created, updated, linked, unlinked, closed, writes left). Then the list "for the person" (changed after bless, dropped after start, two issues for one ID, duplicates); a refusal (`msg.Refusal`, cause, expectation, remedy) for a body above the limit, no token, or no GitHub remote |
-| Out: GitHub issues | this package | REST door `se/internal/io/github/plan.go`, HTTPS to `api.github.com`, version `2022-11-28`, token from `GH_TOKEN` | list issues (`labels`, `state=all`, `If-None-Match`), create, update (title, body, labels, state, reason), comment, blocked-by links (list, add, remove), labels (list, create) | JSON of the GitHub REST API; `ETag`, `Retry-After`, `x-ratelimit-*` headers |
+| Out: GitHub issues | this package | REST door `se/internal/io/forge/plan.go`, HTTPS to `api.github.com`, version `2022-11-28`, token from `GH_TOKEN` | list issues (`labels`, `state=all`, `If-None-Match`), create, update (title, body, labels, state, reason), comment, blocked-by links (list, add, remove), labels (list, create) | JSON of the GitHub REST API; `ETag`, `Retry-After`, `x-ratelimit-*` headers |
 | In: the plan | this package | `sio.Files`: `ch6/i<n>/packages.yaml` and `ch7/i<n>/packages/<ID>.md` | | |
 | In: the repository | this package | `sio.VersionControl`: the URL of the remote `origin` gives `owner/name` | | |
 | In: time | this package | the clock door (fake in tests): pace, waits, the date of the first version row | | |
@@ -70,7 +70,7 @@ finds packages in every listed repository, the sandbox included, so it never mak
 | D1 | No shell command. One agent tool `plan publish` (Work queue manifest, `places: tool`) calls `issues.Write`. | The person's note: no CLI command. The person never makes these issues; an agent does, after the plan bless. | `se issues write` (the first version). A cockpit form: the cockpit writes only the person's answers (DEC-U43), and 240 items by hand is not a form's job. |
 | D2 | New issues go to the project's own GitHub remote (`origin`). To match package IDs, IS1.1 reads every repository of the setting `plan.repos` (a list of `owner/name`, default `origin`; today `mb-89/SE` and `mb-89/se-sandbox`). A package with an issue in any of them is matched and never made again. IS1.1 writes only to issues of `origin`. | DEC-U43: each item lives in the repository it is about. The person keeps 35 packages in the sandbox and does not want them moved. The cockpit's list lives in the browser, so SE needs its own copy of it. | A `--repo` flag. Reading the cockpit's list: SE cannot read the browser's storage. Moving the sandbox items: the person said no. |
 | D3 | The logic is a plain Go package behind the port `issues.Host` (list, create, update, comment, links, labels). A fake runs every normal test. | Only what IS1.1 calls. Under DEC-U46 the package moves into the Work queue module with no change to its logic. | VC3.1's `host/issues`: its contract has only `read` and `write` of a body (finding F1). |
-| D4 | The real door is `se/internal/io/github/plan.go`: `net/http`, no local HTTP cache, `If-None-Match` on lists, the body length read back after each write. Its test runs against `httptest` on loopback. | Only doors meet the world. SP4 findings 2, 4 and 6. | `gh api` through the programs door: one more program on the person's machine. |
+| D4 | The real door is `se/internal/io/forge/plan.go`: `net/http`, no local HTTP cache, `If-None-Match` on lists, the body length read back after each write. Its test runs against `httptest` on loopback. | Only doors meet the world. SP4 findings 2, 4 and 6. | `gh api` through the programs door: one more program on the person's machine. |
 | D5 | Each body starts, after its front matter, with one hidden line: `<!-- se:package {"v":1,"id":"IS1.1","iter":"2","cut":"<sha256>"} -->`. Then the versions list (DEC-U51) with row v1 "Initial version". Then the package text. `cut` is the SHA-256 of the package text as IS1.1 wrote it. | GitHub hides the comment. A title can change by hand. The hash tells IS1.1's own text from a text that a worker or the person wrote. | The title alone: a title can change by hand. The title is used only once, to adopt an issue without a marker (D6). |
 | D6 | Adoption. An issue with `se:package`, the iteration label and the package ID in its title, but no marker, is adopted. If it is open with no state label or `se:design`, IS1.1 writes one body: the marker, the versions row, and its package text. Equal titles and labels get no write. With any other state, or closed, it writes nothing; the issue stays matched by its title. Two such issues for one ID: neither is touched, both are listed. | The integrator's one-off script made 203 issues with the card as body. DEC-U52: this tool replaces the script, so it takes over its issues. A body change while the person reads breaks the answer's hash. | Treat them as foreign: 203 duplicates. Write the marker into all of them: 7 wait for the person now, 50 are closed. |
 | D7 | Labels at create: `se:package` and `se:iter-<n>`. IS1.1 never sets a state label. Missing `se:` labels are created with a colour and a description; an existing label is never changed. | The protocol: no state label means ready or blocked; agents and the cockpit own the states. CP1 finding 2. | Overwrite colours on every run. |
@@ -135,7 +135,7 @@ no test depends on files other packages add):
 - T16 `TestToolInManifest`: `plan publish` is in the Work queue manifest with `places: tool` only, so no shell
   command exists.
 
-Door tests (`se/internal/io/github/plan_test.go`):
+Door tests (`se/internal/io/forge/plan_test.go`):
 
 - R1 `httptest` on loopback: headers, paging by `Link`, weak and strong ETags, the length read back, 403 with
   `Retry-After`.
@@ -192,7 +192,7 @@ blocker): the contracts have no request `plan/publish`. The integrator runs the 
 
 - `se/internal/issues/`: `host.go` (the port `Host`), `fake.go` (`issues.Fake`), `plan.go` (the cut, the package
   texts, the body with marker and versions list), `write.go` (the run, D5 to D15), `tool.go` (`Publish` and the answer text).
-- `se/internal/io/github/plan.go`: the REST door. `net/http`, API version `2022-11-28`, `If-None-Match` on every
+- `se/internal/io/forge/plan.go`: the REST door. `net/http`, API version `2022-11-28`, `If-None-Match` on every
   list page, paging by `Link`, the body length read back, and the wait from `Retry-After` or the rate-limit reset.
 - Tests: T1 to T17 in `write_test.go`, with a cut of 8 packages in `testdata/`. R1 (four loopback tests) and R2 in
   `plan_test.go`, and `TestPlanDryRunReal`, the read-only dry run against real repositories.
@@ -201,10 +201,10 @@ blocker): the contracts have no request `plan/publish`. The integrator runs the 
 
 From `se/`, with `GH_TOKEN` set:
 
-- Dry run, read only: `SE_REAL=1 SE_PLAN_REPOS=mb-89/SE,mb-89/se-sandbox go test ./internal/io/github -run TestPlanDryRunReal -v`.
+- Dry run, read only: `SE_REAL=1 SE_PLAN_REPOS=mb-89/SE,mb-89/se-sandbox go test ./internal/io/forge -run TestPlanDryRunReal -v`.
   Origin is the first repository of the list. A write in this test fails at once.
 - The real write has no runner. It needs the request `plan/publish` (F1) or one small runner the integrator chooses.
-- R2: `SE_REAL=1 SE_SANDBOX_REPO=mb-89/se-sandbox go test ./internal/io/github -run TestRoundTripInSandbox`.
+- R2: `SE_REAL=1 SE_SANDBOX_REPO=mb-89/se-sandbox go test ./internal/io/forge -run TestRoundTripInSandbox`.
 
 ### Dry run on the real repositories
 
@@ -228,6 +228,7 @@ match the cards exactly. 4 are hand links on BD1.1 and BD1.2 (to PS2.2 and to on
 
 - **D1, the tool:** not in the Work queue manifest. The MCP tests (RG1.3 M2, M8) refuse a tool whose request
   the wiring does not have. T16 now checks that no shell or session command exists, and that any later entry is a tool only.
+- **D4, the door's folder:** `se/internal/io/forge/`, not `github/`, by DEC-U67. The design rows above use the new path.
 - **D5, the marker:** it is the first line of the body, before the versions list. A front matter at the top would push
   the versions list down, and DEC-U51 puts the list at the top.
 - **D10, links:** an extra link on a started or closed issue stays and is listed.
@@ -245,7 +246,7 @@ match the cards exactly. 4 are hand links on BD1.1 and BD1.2 (to PS2.2 and to on
   the agent calls it, `work` answers it), and the copies in `se/internal/hub/contracts/`. Then add the manifest
   entry: `plan publish`, `places: tool` only, inputs `write` (bool, default false), `iter`, `cut`, and the parameter `plan.repos`.
 - **F6, for the Work queue module (DEC-U46):** `issues.Publish(deps, args, repos)` is the handler; the module gives it
-  the files and Git ports, the clock door, `github.New(env, clock.Now)` and the setting `plan.repos`.
+  the files and Git ports, the clock door, `forge.New(env, clock.Now)` and the setting `plan.repos`.
 - **F7, for AT1.5:** the door imports `se/internal/issues` for its types. If doors must import only `se/internal/io`
   and `msg`, the types move into `se/internal/io`.
 - **F2 to F5** stay as above.

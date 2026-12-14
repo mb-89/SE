@@ -1,8 +1,8 @@
-// Package github is the door to GitHub's REST API for the issues of the plan (IS1.1 D4). It is the only code of
-// IS1.1 that meets the network. It keeps no HTTP cache of its own: it sends If-None-Match on lists with the ETag it
+// Package forge is the forge door (DEC-U67): GitHub's REST API, for the issues of the plan (IS1.1 D4). It is
+// the only code of IS1.1 that meets the network. It keeps no HTTP cache of its own: it sends If-None-Match on lists with the ETag it
 // last saw, so an unchanged list costs no rate (SP4), and it reads the body length back after each write, because
 // GitHub cuts a long body silently (SP4 finding 2).
-package github
+package forge
 
 import (
 	"bytes"

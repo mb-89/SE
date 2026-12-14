@@ -1,4 +1,4 @@
-package github_test
+package forge_test
 
 import (
 	"encoding/json"
@@ -15,7 +15,7 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/clock"
-	"se/internal/io/github"
+	"se/internal/io/forge"
 	"se/internal/issues"
 )
 
@@ -26,7 +26,7 @@ type server struct {
 	srv  *httptest.Server
 }
 
-func newServer(t *testing.T, h http.HandlerFunc) (*server, *github.Door) {
+func newServer(t *testing.T, h http.HandlerFunc) (*server, *forge.Door) {
 	s := &server{}
 	s.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		s.mu.Lock()
@@ -36,7 +36,7 @@ func newServer(t *testing.T, h http.HandlerFunc) (*server, *github.Door) {
 	}))
 	t.Cleanup(s.srv.Close)
 	now := time.Unix(1_700_000_000, 0)
-	d, err := github.New(map[string]string{github.TokenEnv: "t0ken"}, func() time.Time { return now })
+	d, err := forge.New(map[string]string{forge.TokenEnv: "t0ken"}, func() time.Time { return now })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -206,7 +206,7 @@ func TestWriteRoutes(t *testing.T) {
 
 // R1: no token is a refusal.
 func TestNoTokenIsRefused(t *testing.T) {
-	if _, err := github.New(map[string]string{}, time.Now); err == nil || !strings.Contains(err.Error(), github.TokenEnv) {
+	if _, err := forge.New(map[string]string{}, time.Now); err == nil || !strings.Contains(err.Error(), forge.TokenEnv) {
 		t.Fatalf("err %v", err)
 	}
 }
@@ -291,11 +291,11 @@ func (g guard) NewLabel(repo string, l issues.Label) error {
 	return g.Host.NewLabel(repo, l)
 }
 
-func realDoor(t *testing.T) *github.Door {
+func realDoor(t *testing.T) *forge.Door {
 	if os.Getenv("SE_REAL") != "1" {
 		t.Skip("the real suite runs with SE_REAL=1")
 	}
-	d, err := github.New(map[string]string{github.TokenEnv: os.Getenv(github.TokenEnv)}, time.Now)
+	d, err := forge.New(map[string]string{forge.TokenEnv: os.Getenv(forge.TokenEnv)}, time.Now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -354,7 +354,7 @@ func TestPlanDryRunReal(t *testing.T) {
 	if repos[0] == "" {
 		t.Skip("the dry run needs SE_PLAN_REPOS=owner/name,...")
 	}
-	top, err := filepath.Abs(filepath.Join("..", "..", "..", "..")) // se/internal/io/github: the repository's top
+	top, err := filepath.Abs(filepath.Join("..", "..", "..", "..")) // se/internal/io/forge: the repository's top
 	if err != nil {
 		t.Fatal(err)
 	}
