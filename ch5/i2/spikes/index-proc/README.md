@@ -159,7 +159,7 @@ This option comes from the person. The Items module has a native Go part, compil
 
 - Cost: the module API gets two halves. The bridgehead API must give small answers, because JSON in wasm is slow. The watcher and the build stay Go code, with goroutines.
 - Risk: the bridgehead is fixed per host build. A change of the index code needs a new hub, not a module swap. A fatal Go error in the bridgehead (a nil map write, a stack overflow) stops the hub. Memory as in option 1.
-- For `se/`: `se/internal/items` splits into the bridgehead (index.go, links.go, watch.go) and the core (item.go, findings.go). The host gets a register of bridgeheads per module. This is option 4 with a clear owner: the bridgehead belongs to the module, not to the routing code.
+- For `se/`: `se/internal/items` splits into the bridgehead (index.go, links.go, watch.go) and the core (item.go, findings.go). The host gets a register of bridgeheads per module. This is option 4 with a clear owner: the bridgehead belongs to the module, not to the routing code. With nothing in wasm, option 5 becomes option 1 with a module boundary in Go.
 
 ## The placements against the requirements
 
@@ -171,6 +171,7 @@ This option comes from the person. The Items module has a native Go part, compil
 | Windows | no question | wazero runs there (not measured) | AF_UNIX exists on Windows 10 and later (not measured); else a named pipe | as native | as native, plus wazero |
 | Speed: query by id at 50k | 1 µs | 87 µs | 85 µs | about 40 µs (as the pass core) | 39 µs (pass), 221 µs (decode) |
 | Speed: build at 50k | 1.05 s, 4 workers | 30.2 s, 1 thread | 1.42 s, 4 workers | 1.05 s | 1.05 s |
+| Hub calls during a build at 50k, max | 16 ms (4 workers) | 2 ms (0.5 to 260 ms at 5k) | 0.1 ms | 16 ms (4 workers) | 16 ms (4 workers); fewer workers trade build time for calm |
 | Restart after a crash at 50k | the hub and every workspace start again | 25.7 s | 1.3 s, the hub stays up | core 7 ms; index fault: the hub starts again | core 7 ms; bridgehead fault: the hub starts again |
 
 The numbers favour option 3 when full crash isolation and a calm hub matter most. They favour option 5 when fast queries and a fast core swap matter most, and the index code changes seldom. Option 5 and option 3 can share one core: the core asks a bridgehead or a socket through the same door call. Option 2 is workable only for small projects. In all options the patch update must come first; it matters more than the placement.
