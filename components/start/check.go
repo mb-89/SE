@@ -147,7 +147,7 @@ func WorkCheck(ctx context.Context, run Run, se, root string) Object {
 	if code != 0 {
 		why = "work_tickets.py work-check failed: " + refused(out, errs, code)
 	}
-	return Object{"retro": Object{"error": why}, "fleet": Object{"error": why}}
+	return Object{"retro": Object{"error": why}}
 }
 
 // componentsHeader is the header of the project's component listing (obs-components).

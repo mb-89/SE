@@ -192,8 +192,7 @@ func TestAWorkCheckThatFailsNamesItsCauseInEachPart(t *testing.T) {
 	write(t, filepath.Join(f.project, ".git", "HEAD"), "")
 	lines, _ := f.check(&programs{workFails: "Cannot read the project config se.toml"})
 	why := "work_tickets.py work-check failed: Cannot read the project config se.toml"
-	equal(t, workLines(lines), []string{"Retro check not done: " + why + "; run it by hand to see the cause: se start-check --se " + filepath.ToSlash(f.se),
-		"Fleet check not done: " + why + "; run it by hand to see the cause: se start-check --se " + filepath.ToSlash(f.se)})
+	equal(t, workLines(lines), []string{"Retro check not done: " + why + "; run it by hand to see the cause: se start-check --se " + filepath.ToSlash(f.se)})
 }
 
 func TestTheRefreshReadsNoWorkAndKeepsTheCachedOne(t *testing.T) {

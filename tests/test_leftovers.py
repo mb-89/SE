@@ -151,8 +151,6 @@ def test_the_start_work_check_names_a_leftover_branch_of_a_closed_pull_request(t
     monkeypatch.setattr(work_tickets, "hand_off", lambda: False)
     monkeypatch.setattr(work_tickets, "resolve_repo", lambda root, repo: "github.com/owner/repo")
     monkeypatch.setattr(work_tickets, "integration_branch", lambda root: "main")
-    monkeypatch.setattr(work_tickets, "fleet_answer", lambda *args: [])
-    monkeypatch.setattr(work_tickets, "Fleet", lambda *args: None)
     monkeypatch.setattr(retro, "countdowns", lambda *args: None)
     monkeypatch.setattr(go_door, "clock", lambda: NOW)  # the start's one reading
     monkeypatch.setattr(work_tickets, "LeftoverDoor", door)
@@ -166,7 +164,6 @@ def test_without_gh_the_work_check_reads_nothing(tmp_path, monkeypatch, capsys):
     project = tmp_path / "project"
     (project / ".git").mkdir(parents=True)
     monkeypatch.setattr(work_tickets, "hand_off", lambda: True)
-    monkeypatch.setattr(work_tickets, "Fleet", lambda *a: pytest.fail("no read without gh"))
     assert work_tickets.work_check(project) is None
     assert work_tickets.work_check(None) is None
     assert work_tickets.main(["work-check", "--worktree", str(project)]) == 0
@@ -180,10 +177,8 @@ def test_with_gh_each_part_of_the_work_check_keeps_its_answer_when_the_other_fai
     monkeypatch.setattr(work_tickets, "resolve_repo", lambda root, repo: "github.com/owner/repo")
     monkeypatch.setattr(work_tickets, "remote_repo", lambda root: "github.com/owner/repo")
     monkeypatch.setattr(work_tickets, "repository_name", lambda root: "repo")
-    monkeypatch.setattr(work_tickets, "Fleet", lambda root, repo, base: (root, repo, base))
-    monkeypatch.setattr(work_tickets, "fleet_answer", lambda door, now, lease, name: [
-        work_tickets.Finding("stray branch", 3, "closed", "delete it", branch="feat/x"),
-        work_tickets.Finding("starting", 4, "started 5 minutes ago", "none")])  # healthy: not named
+    # The start runs no fleet check, which would fetch every branch of origin (DEC-U60).
+    monkeypatch.setattr(work_tickets, "Fleet", lambda *args: pytest.fail("the start read the fleet"))
     monkeypatch.setattr(work_tickets, "LeftoverDoor", lambda root, repo, base: (root, repo, base))
     monkeypatch.setattr(work_tickets, "find_leftovers", lambda door, now: [
         work_tickets.Leftover("unmerged branch", "feat/y", "a" * 40)])
@@ -197,7 +192,6 @@ def test_with_gh_each_part_of_the_work_check_keeps_its_answer_when_the_other_fai
     # The overhaul countdown is on by default: a failed read names both countdowns.
     assert work_tickets.work_check(project) == {"retro": {"error": "gh api issues failed: HTTP 502"},
                                                 "overhaul": {"error": "gh api issues failed: HTTP 502"},
-                                                "fleet": {"findings": [{"kind": "stray branch", "issue": 3}]},
                                                 "leftovers": {"found": [{"kind": "unmerged branch",
                                                                          "name": "feat/y"}]},
                                                 "ci": {"ci": False, "result": "none on github.com",

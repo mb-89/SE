@@ -722,9 +722,11 @@ def holds(clone: Path, sha: str) -> bool:
     return bool(sha) and (clone / ".git").exists() and has_commit(clone, sha)
 
 
-def fetch(clone: Path) -> None:
-    """Fetch branches and tags; `--force` follows tags the upstream moved, the lock still pins the commit."""
-    git(clone, "fetch", "--quiet", "--force", "--prune", "--tags", "origin")
+def fetch(clone: Path, branch: str = TRACKED_BRANCH) -> None:
+    """Fetch the tracked branch by name, never every branch (DEC-U60), and the tags; `--force`
+    follows tags the upstream moved, the lock still pins the commit."""
+    git(clone, "fetch", "--quiet", "--force", "--prune", "origin",
+        f"+refs/heads/{branch}:refs/remotes/origin/{branch}", "+refs/tags/*:refs/tags/*")
 
 
 def ensure_commit(source: Source, sha: str) -> None:
@@ -1520,6 +1522,8 @@ def set_pin(root: Path, name: str, sha: str) -> None:
 def resolve_target(source: Source, to: str | None) -> str:
     clone = source.checkout
     candidates = [f"refs/remotes/origin/{TRACKED_BRANCH}"] if to is None else [f"refs/remotes/origin/{to}", f"refs/tags/{to}", to]
+    if to is not None and not SHA_RE.match(to) and not has_commit(clone, f"refs/remotes/origin/{to}"):
+        git_ok(clone, "fetch", "--quiet", "origin", f"+refs/heads/{to}:refs/remotes/origin/{to}")  # a branch, by name
     for candidate in candidates:
         if has_commit(clone, candidate):
             return git(clone, "rev-parse", "--verify", f"{candidate}^{{commit}}")

@@ -591,7 +591,7 @@ def test_sync_fetches_and_merges_main_or_reports_conflicts(worktree, monkeypatch
 
     assert run(worktree, "sync") == 0
     assert [call for call in scripted_git.calls if call[2] in ("fetch", "merge")][:2] == [
-        ["-C", str(worktree), "fetch", "origin"],
+        ["-C", str(worktree), "fetch", "origin", "+refs/heads/main:refs/remotes/origin/main"],  # by name
         ["-C", str(worktree), "merge", "--no-edit", "origin/main"],
     ]
     assert public_check_child.runs[0] == ["--repo", str(worktree), "--rev", "origin/main", "--no-history"]

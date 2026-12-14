@@ -993,11 +993,12 @@ def synced(root: Path, repair: str | None = None) -> str:
     set_merge_driver(root)
     remote = remote_repo(root)
     if remote is not None:
-        fetched = run_git(root, "fetch", "origin")
+        base = integration_branch(root)  # by name, never every branch (DEC-U60)
+        fetched = run_git(root, "fetch", "origin", f"+refs/heads/{base}:refs/remotes/origin/{base}")
         if fetched.returncode != 0:
             detail = failure_detail(fetched)
             raise QueueError(f"Cannot fetch origin: {detail}")
-        main_ref = f"origin/{integration_branch(root)}"
+        main_ref = f"origin/{base}"
     else:
         main_ref = integration_branch(root)
     check_starting_tree(root, main_ref, repair)
@@ -1010,7 +1011,8 @@ def synced(root: Path, repair: str | None = None) -> str:
     for mirror in configured_mirrors(root):
         if not mirror.fetch:
             continue
-        fetched = run_git(root, "fetch", mirror.remote)
+        fetched = run_git(root, "fetch", mirror.remote,
+                          f"+refs/heads/{mirror.branch}:refs/remotes/{mirror.remote}/{mirror.branch}")
         if fetched.returncode != 0:
             detail = failure_detail(fetched)
             raise QueueError(f"Cannot fetch mirror {mirror.remote}: {detail}")
@@ -11466,7 +11468,7 @@ def work_check(root: Path | None) -> dict | None:
     over REST as in Claude Code's cloud, _gh_backend): the retro and the overhaul countdowns
     (retro.py countdowns; the overhaul's only where its countdown is on, overhaul.py
     countdown_on), each with what it counted, whether it is due and why, and the runs of its kind
-    still open; the fleet check's stuck findings; and what finished work left behind
+    still open; and what finished work left behind
     (find_leftovers), each part with its error instead where its read failed. None without gh or
     without a project checkout. The se binary's `start-check` caches it (components/start)."""
     if root is None or not (root / ".git").exists():
@@ -11481,7 +11483,7 @@ def work_check(root: Path | None) -> dict | None:
         repo = resolve_repo(root, None)
         branch = integration_branch(root)
     except failures as error:
-        return {"retro": {"error": str(error)}, "fleet": {"error": str(error)}}
+        return {"retro": {"error": str(error)}}
     overhaul_on = False
     try:
         overhaul_on = sibling("overhaul").countdown_on(root)
@@ -11497,11 +11499,6 @@ def work_check(root: Path | None) -> dict | None:
         if overhaul_on:
             work["overhaul"] = {"error": str(error)}
     try:
-        found = fleet_answer(Fleet(root, repo, branch), now, fleet_lease(root), repository_name(root))
-        work["fleet"] = {"findings": [{"kind": f.kind, "issue": f.issue} for f in found if f.stuck]}
-    except failures as error:
-        work["fleet"] = {"error": str(error)}
-    try:
         found = find_leftovers(LeftoverDoor(root, repo, branch), now)
         work["leftovers"] = {"found": [{"kind": item.kind, "name": item.name} for item in found]}
     except failures as error:
@@ -11514,8 +11511,7 @@ def work_check(root: Path | None) -> dict | None:
 
 @command("work-check", "print what is due in the work as JSON, for the se binary's start-check, "
                        "which caches it for the start report: the retro and overhaul countdowns, "
-                       "the fleet check's stuck findings, the leftovers and the session's CI "
-                       "probe, each part with its error where its read failed; null without gh. "
+                       "the leftovers and the session's CI probe, each part with its error where its read failed; null without gh. "
                        "It only reads, but for the probe's one job where the repository has no "
                        "run to read",
          OPTIONAL_WORKTREE)

@@ -81,9 +81,10 @@ guide (`upgrade_guide.py show --json`).
   it; the greeting still appears.
 - What is due in the work: where gh reaches GitHub, signed in or over REST, `start-check` also counts
   the [retro](fleet.md#retro-due) and, where it is on, the [overhaul](fleet.md#overhaul-due)
-  countdown, runs the [fleet check](fleet.md#fleet-check), and caches them.
-  - The full status names a retro that is [due or open](fleet.md#retro-due), an overhaul that is
-    [due or open](fleet.md#overhaul-due) and the fleet's findings by kind and issue, one line each with the
+  countdown, and caches them. It runs no [fleet check](fleet.md#fleet-check), which would fetch
+  every branch of origin; `fleet-check` runs it by hand.
+  - The full status names a retro that is [due or open](fleet.md#retro-due) and an overhaul that is
+    [due or open](fleet.md#overhaul-due), one line each with the
     command to run, and a part whose read failed with its cause. The session's start prompt does
     not include this cached work state.
   - `start-status` reads them from the cache, and each part from kern live where the core in the checkout
