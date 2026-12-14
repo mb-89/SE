@@ -1192,3 +1192,25 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
   upper limit for worked on, and I would say that's 4 agents at the moment." A separate button for changes is not
   needed: "if I put changes into the changes box, it's blessed with those changes."
 - **Applies to:** the dispatcher (WQ), the integrator's start rule today, CP1 (the cockpit), DEC-U27 (the buffer).
+
+### DEC-U49 Answers to the person's cockpit actions go back into the cockpit
+
+- **Change:** When the person sends an item back, or asks a question in a bless note, the agent answers on the
+  issue: an ordinary comment that starts "Reply to your note:", and an updated body where the design changes. A
+  sent-back item then goes back to `se:wait-input`. The cockpit shows such replies at the top of the item. A plain
+  confirmation ("done as you said") is not written anywhere: the person assumes it.
+- **Why:** The person: "I can't work in the cockpit and at the same time read the chat. So any answer from you to
+  an action I did in the cockpit, you need to send back to the cockpit."
+- **Applies to:** CP1 (the cockpit), the worker brief, the integrator, WQ (the dispatcher).
+
+### DEC-U50 Every package carries the agent's own estimate; SE calibrates it out of sight
+
+- **Change:** Every design input has `estimate_min` in its front matter: the agent's own guess of the minutes the
+  build takes. SE measures the real time of each build (from `se:build` to `se:wait-output`) and keeps a calibration
+  factor, the median of real over estimate. The factor is never shown to agents, so their guesses stay their own.
+  The cockpit shows calibrated times for the items in work and in the buffer, spread over the worker limit, and
+  compares the buffer with a target length (default 90 minutes).
+- **Why:** The person wants to fill the buffer for a known time before going away: "if I want to go for an hour,
+  I just prepare the buffer to be like 1.5 hours long." Early values are rough; the calibration corrects them.
+- **Applies to:** CP1, the worker brief, DEC-U48 (the worker limit), LN (learning from measures). Replaces the "no
+  time estimates" line of `ch6/i2/packages.yaml` (DEC-U26) for design inputs.
