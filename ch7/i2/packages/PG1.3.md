@@ -134,4 +134,68 @@ turns it into a hub request. The browser never talks NATS.
 - S-10 `TestRealSavedThroughHandle` (the card, "saved in place"): a served page with an injected handle; the
   written file, reopened, shows the edit.
 - S-11 `TestRealSendReachesTheServer`: a served page posts the edit to its own address.
+- S-12 `TestRealSendFailsOverToSave`: the server drops the post; the page says "Not sent", and Save keeps the
+  edit. Added during the build.
 - Device: the person's run (above).
+
+## Red
+
+Against a stub of `Open` and `Decide` ("not built"):
+
+- S-1 to S-5: `open_test.go:39: Open: not built` (the same line at 52, 63, 75 and 86).
+- S-6: `open_test.go:113: Decide("http://127.0.0.1:4711/WP-12.html?obs-answers=t") = ""; want "send"`, and one
+  line for each of the ten links.
+- S-7 passed against the stub, because the stub refuses every path. It is not red for its own reason; S-1 guards
+  it, because an `Open` that refuses all fails there.
+- S-8 to S-11 (`SE_REAL=1`): `real_test.go:127: not built` (the same at 148, 170 and 187).
+- S-12 was written after the build and was not seen red.
+
+## Output
+
+**Bottom line.** Built as designed. `save.Open` gives a page's link and its path: send to SE's page server, or
+save in the file. All 12 tests are green, with the real suite in Chromium on a page the frame built.
+
+For the person:
+
+- With a page server, Send reaches it: the server got `{"edits": [{"note": "item.md", "field": "answer", ...}]}`
+  and the page said "1 edit sent."
+- With no server, Send said "Sending is not available here … kept in the page", and Save downloaded a copy. The
+  copy, reopened, showed the edit.
+- With a served page and a file handle, Save wrote the file in place ("HTML saved."); the file, reopened, showed
+  the edit.
+- When the server dropped the post, the page said "Not sent", and Save still kept the edit.
+- The page was 412 px wide at 412 px in every case: no sideways scroll.
+
+### What was built, and where
+
+- `se/internal/pages/save/open.go`: `Path` (`send`, `save`), `Decision`, `Server` (PG1.2's hook), `Wait` (1 s),
+  `Decide(link)` and `Open(ctx, file, server)`.
+- `se/internal/pages/save/open_test.go`: S-1 to S-7, in memory, with a fake hook.
+- `se/internal/pages/save/real_test.go` and `testdata/drive.cjs`: S-8 to S-12. The Go test builds the page with
+  the real frame, serves it with a stand-in for PG1.2's server, and drives Chromium through Playwright.
+
+### Differences from the design input
+
+- S-12 is new: it proves the "server stopped" case that the design input only stated.
+- The real suite uses its own small Playwright script, because PG1.5's page test kit is not in this base.
+
+### Findings for later packages
+
+- **PG1.2.** Implement `save.Server`. Serve the page with `obs-answers` and `obs-live` in its address. Take the
+  `POST` on the page's own address (path and query as served) and answer `{"written": ...}`. Turn it into a hub
+  request through NATS. Call `save.Open` in the `pages/open` responder.
+- **PG2.2 and the later reader.** A saved copy keeps its data in `[data-artifact-data]` with
+  `data-compression="gzip"`. Field edits are there, not in the comment island. SP5's reader read plain JSON, so
+  the reader must decompress first.
+- **obs-html.** (1) The save dialog suggests "<title>-reviewed.html"; save in place needs the page's own name.
+  (2) Without a server, Send offers copied text; it should point to Save. (3) After a confirmed Send, "This HTML
+  has changed … Download" stays. (4) The post has no timeout of its own. (5) Bless verdicts are not in a saved
+  copy; with no server, only Send's text carries them.
+- **PG1.5.** Replace `testdata/drive.cjs` by the kit when it is merged.
+
+## Open
+
+- The real picker on a device (Chrome and Edge, Windows and Linux), and Firefox and Safari: the person's device
+  test.
+- The obs-html findings (1) to (5) above are changes in obs-html, not in SE. Finding (1) decides whether the
+  person must pick the original file each time.
