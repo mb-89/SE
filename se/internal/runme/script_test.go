@@ -54,7 +54,7 @@ func newHost(t *testing.T, build bool, uid string, have ...string) host {
 			t.Fatal(err)
 		}
 	}
-	script, err := os.ReadFile(filepath.Join("..", "..", "..", "RUNME"))
+	script, err := os.ReadFile(filepath.Join(root, scriptName))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -63,7 +63,7 @@ func newHost(t *testing.T, build bool, uid string, have ...string) host {
 			t.Fatal(err)
 		}
 	}
-	if err := os.WriteFile(filepath.Join(h.root, "RUNME"), script, 0o755); err != nil {
+	if err := os.WriteFile(filepath.Join(h.root, scriptName), script, 0o755); err != nil {
 		t.Fatal(err)
 	}
 	for name, body := range standIns {
@@ -103,7 +103,7 @@ func (h host) runEnv(t *testing.T, env []string, args ...string) (exit int, stdo
 	if err != nil {
 		t.Skip("no sh on this machine")
 	}
-	c := exec.Command(sh, append([]string{filepath.Join(h.root, "RUNME")}, args...)...)
+	c := exec.Command(sh, append([]string{filepath.Join(h.root, scriptName)}, args...)...)
 	c.Env = []string{"PATH=" + h.bin, "LOG=" + h.log, "BIN=" + h.bin, "STANDINS=" + h.standins, "HOME=" + h.root}
 	c.Env = append(c.Env, env...)
 	var o, e strings.Builder
