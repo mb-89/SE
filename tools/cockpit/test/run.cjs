@@ -120,7 +120,7 @@ test('T3 three queues with counts; done, blocked and others not shown', async (b
   await ready(page);
   eq(JSON.stringify(await items(page, 'waiting')), '[4,7]', 'waiting items');
   eq(JSON.stringify(await items(page, 'working')), '[3,6]', 'working items');
-  eq(JSON.stringify(await items(page, 'buffer')), '[1,5,8]', 'buffer items');
+  eq(JSON.stringify(await items(page, 'buffer')), '[5,8,1]', 'buffer items: blessed, sent back, ready');
   eq(await count(page, 'waiting'), 2, 'waiting count');
   eq(await count(page, 'working'), 2, 'working count');
   eq(await count(page, 'buffer'), 3, 'buffer count');
@@ -132,7 +132,7 @@ test('T3 three queues with counts; done, blocked and others not shown', async (b
   assert(w.includes('worker-a'), 'working item names its assignee');
 });
 
-test('T4 a waiting item shows exactly its summary, the link and three buttons', async (b, fake) => {
+test('T4 a waiting item shows exactly its summary, the link and two buttons', async (b, fake) => {
   seedStates(fake);
   fake.add({ number: 13, title: 'No summary', labels: ['se:package', 'se:iter-2', 'se:wait-input'], body: '# Nothing\n\nText.' });
   const { page } = await open(b, fake);
@@ -142,7 +142,7 @@ test('T4 a waiting item shows exactly its summary, the link and three buttons', 
   assert(s4.includes('one thing') && s4.includes('Risk'), 'input summary shown');
   assert(!s4.includes('Technical text'), 'nothing beyond the summary');
   eq(await page.getAttribute('[data-item="4"] a.full', 'href'), 'https://github.com/acme/proj/issues/4', 'link to the issue');
-  eq((await page.$$('[data-item="4"] button[data-act]')).length, 3, 'three buttons');
+  eq(JSON.stringify(await page.$$eval('[data-item="4"] button[data-act]', (bs) => bs.map((x) => x.dataset.act))), '["bless","send-back"]', 'one bless button and send back');
   assert((await page.textContent('[data-item="4"] button[data-act="bless"]')).includes('Bless'), 'input says Bless');
   await openItem(page, 7);
   const s7 = await page.textContent('[data-item="7"] .summary');
@@ -160,10 +160,9 @@ test('T5 bless writes one comment with hash, then the labels; text required', as
   await openItem(page, 4);
   await page.click('[data-item="4"] button[data-act="send-back"]');
   assert((await page.textContent('[data-item="4"] .msg')).includes('text'), 'send back without text refused');
-  await page.click('[data-item="4"] button[data-act="bless-with-changes"]');
-  eq(fake.issues.get(4).comments.length, 0, 'nothing written for an empty text');
+  eq(fake.issues.get(4).comments.length, 0, 'nothing written for an empty send back');
   await page.fill('[data-item="4"] .answer-text', 'Rename the button.');
-  await page.click('[data-item="4"] button[data-act="bless-with-changes"]');
+  await page.click('[data-item="4"] button[data-act="bless"]');
   await until(() => fake.issues.get(4).labels.includes('se:input-blessed'), 5000, 'label set');
   const cs = fake.issues.get(4).comments;
   eq(cs.length, 1, 'one comment');
@@ -392,7 +391,7 @@ test('T17 help has chapters the person can pick', async (b, fake) => {
     token: ['Fine-grained', 'All repositories', 'Only select repositories', 'Issues', 'Read and write', 'Issue fields', 'Issue types', 'not needed'],
     browser: ['normal browser', 'file preview', 'network'],
     pages: ['GitHub Pages', 'Settings', 'Pages', 'branch', 'folder', 'https', 'holds no data'],
-    queues: ['Waiting for you', 'Being worked on', 'Buffer', 'Bless with changes', 'Send back', 'Plan'],
+    queues: ['Waiting for you', 'Being worked on', 'Buffer', 'changes box', 'Send back', 'Plan', 'Built: accept the result', 'next', 'building 3 of 4'],
     problems: ['No connection', 'paused', 'refused', 'Problems', 'No SE packages', 'has no answer comment', 'two state labels'],
     repos: ['one per line', 'All repositories', 'ETag', 'other repositories still work'],
     agents: ['for agents, not for you', 'se:package', 'se:wait-output', 'body_sha256', 'blocked_by'],
@@ -428,6 +427,8 @@ test('T19 the page reads on a phone 412 px wide', async (b, fake) => {
   await phoneCheck(page, 'queues');
   await openItem(page, 4);
   await phoneCheck(page, 'open item');
+  await openItem(page, 7);
+  await phoneCheck(page, 'open output');
   await page.click('#tabs [data-tab="plan"]');
   await phoneCheck(page, 'plan');
   await page.click('#menu > summary');
@@ -457,7 +458,7 @@ test('T21 several repositories: one queue, each row names its repository; a fail
   const { page } = await open(b, fake, { storage: { 'se-cockpit.repos': 'acme/proj\nacme/obs\nacme/gone\nacme/locked' }, poll: 150 });
   await ready(page);
   const keys = async (q) => page.$$eval('[data-queue="' + q + '"] [data-key]', (els) => els.map((e) => e.dataset.key));
-  eq(JSON.stringify(await keys('waiting')), '["acme/proj#4","acme/proj#7","acme/obs#1"]', 'one waiting queue over both');
+  eq(JSON.stringify(await keys('waiting')), '["acme/proj#4","acme/obs#1","acme/proj#7"]', 'one waiting queue over both: inputs, then outputs');
   assert((await keys('buffer')).includes('acme/obs#2'), 'other repository in the buffer');
   assert((await page.textContent('[data-key="acme/obs#1"]')).includes('acme/obs'), 'row names its repository');
   assert((await page.textContent('#repo-errors [data-repo="acme/gone"]')).includes('not found'), 'gone repository named');
@@ -661,9 +662,70 @@ test('T27 only se:wait-input and se:wait-output wait for the person, also betwee
     await swap('se:input-blessed', 'se:build', 'buffer', 'working');
     await swap('se:build', 'se:wait-output', 'buffer', 'waiting');
     const tag = await page.textContent('[data-item="' + n + '"] .tag');
-    eq(tag.trim(), 'output', 'the waiting item says output, not building');
+    eq(tag.trim(), 'built', 'the waiting item says built, not building');
     await ctx.close();
   }
+});
+
+test('T28 one bless button: text in the box makes it a bless with changes', async (b, fake) => {
+  seedStates(fake);
+  const { page } = await open(b, fake, { poll: 60000 });
+  await ready(page);
+  await openItem(page, 7);
+  eq(JSON.stringify(await page.$$eval('[data-item="7"] button[data-act]', (bs) => bs.map((x) => x.textContent.trim()))), '["Accept","Send back"]', 'output: Accept and Send back');
+  await page.click('[data-item="7"] button[data-act="bless"]');
+  await until(() => fake.issues.get(7).comments.length === 1, 5000, 'accepted');
+  eq(JSON.parse(/se:answer (\{.*\}) -->/.exec(fake.issues.get(7).comments[0].body)[1]).act, 'bless', 'empty box: plain bless');
+  await openItem(page, 4);
+  await page.fill('[data-item="4"] .answer-text', '  Use the short name.  ');
+  await page.click('[data-item="4"] button[data-act="bless"]');
+  await until(() => fake.issues.get(4).comments.length === 1, 5000, 'blessed');
+  const c = fake.issues.get(4).comments[0].body;
+  eq(JSON.parse(/se:answer (\{.*\}) -->/.exec(c)[1]).act, 'bless-with-changes', 'text: bless with changes');
+  assert(c.includes('Use the short name.'), 'text written');
+  const help = await page.textContent('#help [data-chapter-body="queues"]');
+  assert(!help.includes('Bless with changes</b>') && help.includes('changes box'), 'help explains the one button');
+});
+
+test('T29 outputs are apart from inputs: their own part, "Built", the output first', async (b, fake) => {
+  seedStates(fake);
+  const { page } = await open(b, fake);
+  await ready(page);
+  const part = async (name) => page.$$eval('[data-queue="waiting"] [data-part="' + name + '"] [data-item]', (els) => els.map((e) => Number(e.dataset.item)));
+  eq(JSON.stringify(await part('input')), '[4]', 'design inputs part');
+  eq(JSON.stringify(await part('output')), '[7]', 'built part');
+  assert((await page.textContent('[data-queue="waiting"] [data-part="input"] .part-head')).includes('Design inputs: bless the plan'), 'input heading');
+  assert((await page.textContent('[data-queue="waiting"] [data-part="output"] .part-head')).includes('Built: accept the result'), 'output heading');
+  eq((await page.textContent('[data-item="7"] .tag')).trim(), 'built', 'output tag');
+  await openItem(page, 7);
+  assert((await page.textContent('[data-item="7"] .panel .meta')).includes('Built: accept the result'), 'panel says built');
+  eq(await page.$eval('[data-item="7"] .ticket', (t) => t.firstElementChild.dataset.section), 'Output', 'output first');
+  eq(await page.$eval('[data-item="7"] details.fold[data-section="Design input"] > summary', (x) => x.textContent), 'Design input (blessed before)', 'blessed input folded below');
+  // One part empty: it hides; the other stays.
+  fake.change(7, (i) => { i.labels = i.labels.filter((l) => l !== 'se:wait-output').concat(['se:build']); });
+  await until(async () => !(await page.isVisible('[data-queue="waiting"] [data-part="output"]')), 3000, 'empty part hidden');
+});
+
+test('T30 worker limit: building n of 4; blessed items wait in plan order, the first is next', async (b, fake) => {
+  for (const [n, t] of [[1, 'AB1.1 One'], [2, 'AB1.2 Two'], [3, 'AB1.3 Three']]) fake.add({ number: n, title: t, labels: ['se:package', 'se:iter-2', 'se:build'] });
+  for (const [n, t] of [[4, 'CD2.10 Later'], [5, 'CD2.2 First'], [6, 'AB9.1 Earliest group']]) fake.add({ number: n, title: t, labels: ['se:package', 'se:iter-2', 'se:input-blessed'], body: INPUT_BODY, comments: [{ body: answer('input', 'bless', INPUT_BODY) }] });
+  fake.add({ number: 7, title: 'EF1 Ready', labels: ['se:package', 'se:iter-2'] });
+  const { page } = await open(b, fake, { poll: 150 });
+  await ready(page);
+  const part = async (name) => page.$$eval('[data-queue="buffer"] [data-part="' + name + '"] [data-item]', (els) => els.map((e) => Number(e.dataset.item)));
+  eq(JSON.stringify(await part('blessed')), '[6,5,4]', 'blessed in plan order');
+  assert((await page.textContent('[data-item="6"] .tag')).includes('next'), 'first is next');
+  assert(!(await page.textContent('[data-item="5"] .tag')).includes('next'), 'only the first');
+  assert((await page.textContent('[data-queue="buffer"] [data-part="blessed"] .part-head')).includes('building 3 of 4'), 'building 3 of 4');
+  eq(JSON.stringify(await part('ready')), '[7]', 'ready part');
+  fake.change(1, (i) => { i.labels = i.labels.filter((l) => l !== 'se:build').concat(['se:wait-output']); });
+  await until(async () => (await page.textContent('[data-queue="buffer"] [data-part="blessed"] .part-head')).includes('building 2 of 4'), 3000, 'count follows');
+  await page.click('#menu > summary');
+  await page.click('#menu [data-action="settings"]');
+  eq(await page.inputValue('#s-workers'), '4', 'setting default 4');
+  await page.fill('#s-workers', '2');
+  await page.click('#s-save');
+  await until(async () => (await page.textContent('[data-queue="buffer"] [data-part="blessed"] .part-head')).includes('building 2 of 2'), 3000, 'setting used');
 });
 
 (async () => {

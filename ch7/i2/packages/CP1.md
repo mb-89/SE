@@ -185,7 +185,7 @@ T13 and T14 were rewritten, and T15 added, after the changes at bless. They were
 
 ## Output
 
-**Bottom line:** built and green. The cockpit is `tools/cockpit/cockpit.html`, one file of about 80 KB. The 26
+**Bottom line:** built and green. The cockpit is `tools/cockpit/cockpit.html`, one file of about 85 KB. The 29
 tests against the fake pass, three runs in a row after the last change from the person. The read probe against `mb-89/SE` held in part; see T12.
 
 ### For the person
@@ -343,17 +343,38 @@ then the two-step label changes from `se:input-blessed` to `se:build` and on to 
 checked after a poll and after a full refresh, including the moment with no state label. All 26 tests pass, three
 runs in a row.
 
+### Part 6: one Bless button, built results apart, the worker limit (DEC-U48)
+
+**For the person:**
+
+1. **One Bless button:** "Bless with changes" is gone. Bless (Accept for a built result) with text in the changes
+   box is a bless with changes; with an empty box, a plain bless. The answer comment still says
+   `bless-with-changes` or `bless`, so agents read it as before.
+2. **Built results apart:** "Waiting for you" has two parts: "Design inputs: bless the plan" and "Built: accept the
+   result". A built item's tag reads "built". Its panel says "Built: accept the result" and shows the result's own
+   "For the person" first. The design input you blessed before is folded below it, as "Design input (blessed before)".
+3. **Worker limit:** at most 4 packages in `se:build` at once (a setting, default 4). The Buffer lists the blessed
+   items that wait for a free worker, in plan order. The first is marked "next", and the heading shows "building 3
+   of 4". Sent-back work and ready packages follow in their own parts.
+4. **Plan order everywhere:** every queue is in plan order: repository, then group and package id.
+5. **Help and "For agents":** both describe the one button, the two parts and the worker limit.
+
+Tests: T28 (one button), T29 (built results apart) and T30 (worker limit) were red first. Red lines: `got
+"[\"Accept\",\"Accept with changes\",\"Send back\"]"`, `design inputs part: got "[]"`, `blessed in plan order: got
+"[]"`. T3, T4, T5, T17, T21 and T27 changed with the new layout. T19 now also checks an open built item at 412 px.
+All 29 tests pass, three runs in a row.
+
 ### What was built
 
 | File | What |
 |---|---|
 | `tools/cockpit/cockpit.html` | The page: plain JavaScript, inline CSS, light and dark. No resource from outside. |
 | `tools/cockpit/test/fake-github.cjs` | The fake GitHub API: ETags (weak on 200, strong on 304), the rate count, CORS, `Cache-Control: max-age=60`, GitHub's heading wrapper in `body_html`, the app mark on comments. |
-| `tools/cockpit/test/run.cjs` | T1 to T11, T13 to T27. |
+| `tools/cockpit/test/run.cjs` | T1 to T11, T13 to T30. |
 | `tools/cockpit/test/probe.cjs` | T12, read only: it aborts every request but GET and the preflight. |
 | `tools/cockpit/README.md` | How to use and test it. |
 
-Test run: `node tools/cockpit/test/run.cjs` gives `all passed` (26 tests). Go: no Go code changed; `go test ./...`
+Test run: `node tools/cockpit/test/run.cjs` gives `all passed` (29 tests). Go: no Go code changed; `go test ./...`
 in `se/` passes.
 
 ### T12, the read probe
