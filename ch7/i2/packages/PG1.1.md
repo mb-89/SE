@@ -8,6 +8,22 @@ where: [se/internal/pages/frame/]
 ---
 # PG1.1 Page frame
 
+## For the person
+
+You bless these points. Everything below this list is technical and mine to decide.
+
+1. **What you see:** one HTML file. It opens with a double click, with no server and no network.
+2. **The look:** the page uses the full width of the window and has no paper frame. Each view is a tab in the top
+   band. The band says "Standalone". "Show as pages" gives the document view of the same content.
+3. **The style:** the colours come from obs-html-style-generic, light or dark as your system is set. SE holds no
+   look of its own.
+4. **Decided for you:** SE makes every page with obs and obs-html, from a vault of one note per item. This is the
+   direction you agreed in principle; this package makes it real.
+5. **Risk taken:** obs, obs-html and the style are on provisional branches, not releases. Pages work now, but
+   these must be released before SE releases.
+6. **Not in this package:** live updates from SE's server (PG1.2), saving answers (PG1.3) and views with real
+   content (PG1.4 and later).
+
 ## Bottom line
 
 The page frame is the one way SE makes a page. SE writes no HTML or CSS of its own. It writes a small obs vault
