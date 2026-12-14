@@ -5,9 +5,14 @@ group: WQ1
 serves: [F7.b, F4.f, DEC-6c]
 in: [PS1.1, VC2.1]
 where: [se/internal/work/state/]
-estimate_min: 150
+estimate_min: 210
 ---
 # WQ1.1 Step states
+
+| Version | Event | What changed |
+|---|---|---|
+| 1 | Initial version | |
+| 2 | Changed after the person's answers | The three questions are answered; the Work queue owns the step states, and the contract change for it is added. |
 
 Outcome: when a step's definition, inputs or output change, SE shows that step out of date and the steps that read
 from it unknown, from Git and the files alone. It also writes the status summary that the band, `se status` and
@@ -15,23 +20,23 @@ the cockpit read.
 
 ## For the person
 
+- Answer to your note (GN5-4, part 1): uncommitted edits count as changed inputs, as today (about 37 ms a read
+  on a large project). Rejected: committed content only.
+- Answer to your note (GN5-4, part 2): the lock file of PS1.2 is not stored state and not an input. The
+  definition hash covers what the lock pins. Rejected: hash the lock file (one re-pin would make every step out
+  of date).
+- Answer to your note (owner of the step states): the Work queue owns them. Process steps holds only the static
+  definitions; the Work queue asks for them and derives every state. Small contract change (DEC-U75), built here:
+  `steps/resolved` loses its state and gets each step's `inputs`, `owns` and `def_hash`; `work/state` gets a
+  `steps` map with each step's state, so the process view reads the states from one owner.
 - Each step is green, unknown or out of date. SE computes this at each read from the checkpoints' `SE-Inputs`
   trailer and the files now. Nothing is stored, so a restart gives the same states (F4.f).
 - New: a step's input hash also covers its own definition (PS1.1's definition hash). A changed default of `#Gate`
   makes every gate out of date, and the steps after them unknown (F43). Rejected: a separate trailer for the
   definition (two values to compare, and old checkpoints would need both).
-- **Question for you (GN5-4, part 1):** uncommitted edits count as changed inputs. SE shows the state of the tree
-  you see, not of the last commit. This is today's behaviour. It costs about 37 ms a read on a large project.
-  Rejected: only committed content (an agent's unsaved edit would show green).
-- **Question for you (GN5-4, part 2):** the lock file of PS1.2 is not stored state and not an input. It pins which
-  definition each use takes; it never says whether a step is done. The definition hash covers what the lock pins.
-  Rejected: hash the lock file (one re-pin would make every step out of date).
-- **Question for you:** the contracts give the step states to two owners. Process steps writes a state per step
-  in `steps/resolved`; the Work queue writes the out-of-date list in `work/state`. Proposal: the Work queue
-  derives (DEC-6c, DEC-U17); Process steps stops deriving and later copies the states from the Work queue.
 - The status summary `work/state` is written here: the seven counts from findings, notes, the trace and the
-  queue, the step in work, and the out-of-date steps. A count with no source is `?`. Q counts the packages that
-  wait for you; the contract's example gives no queue, so my test adds one (a finding on the example).
+  queue, the step in work, each step's state and the out-of-date steps. A count with no source is `?`. Q counts the
+  packages that wait for you. The contract example "se status" gets `work/packages` as an input (DEC-U75).
 
 ## Interfaces
 
@@ -39,10 +44,25 @@ the cockpit read.
 |---|---|---|---|---|
 | Read the states | `state.ReadStatus` (so `se state`, the step targets, `se checkpoint`, the handover, `se explain`), later the Work queue's module | Go call `state.Read(steps []Step, g sio.VersionControl, f sio.Files)` in package `se/internal/work/state` | `Step`: `ID`, `Inputs`, `Owns`, `DefHash`, `Repeatable`, `RenamedFrom` | `States`: `Of` (step id to `green`, `unknown` or `out of date`), `Green`, `Unknown`, `OutOfDate`, `Done`, `Open` with `Changed` files, `Inputs` (each step's last `SE-Inputs`), `Early`, `Next`, `Strange` (trailer ids no step knows) |
 | The input hash of a step | `se checkpoint` today; the step's end (PS) with `vc.Commit` later | Go call `state.InputHash(steps []Step, s Step, f sio.Files)` | the model and the step | the input paths and the hash: SHA-256 of `definition <def_hash>` (when the step has one) and one line per input file, `<path> sha256=<hex>` or `<path> missing` |
-| Write the status summary | the Work queue's module (not built yet); the tests | Go call `Writer{Port, States, Project, Iteration}.Write()` | values read from the hub port: `findings/checks`, `findings/items`, `findings/process`, `findings/install`, `notes/open`, `trace/current`, `steps/resolved`, `work/packages` | value `work/state`: one `state` message, `kind: status`, `values`: `Q N S I W E C` (int or `?`), `project`, `iteration`, `step`, `out_of_date` |
-| Read the status summary | the shell (`se status`), the agent's band, the pages | hub value `work/state` | | as above |
+| Write the status summary | the Work queue's module (not built yet); the tests | Go call `Writer{Port, States, Project, Iteration}.Write()` | values read from the hub port: `findings/checks`, `findings/items`, `findings/process`, `findings/install`, `notes/open`, `trace/current`, `work/packages`; the states from `States` | value `work/state`: one `state` message, `kind: status`, `values`: `Q N S I W E C` (int or `?`), `project`, `iteration`, `step`, `out_of_date`, `steps` (step id to `green`, `unknown` or `out of date`) |
+| Read the status summary | the shell (`se status`), the agent's band, the pages (the process view, PG8) | hub value `work/state` | | as above |
+| Ask for the step definitions | the Work queue | hub value `steps/resolved` (Process steps writes it) | | one `step` message per step: `id`, `kind`, `guidance`, `tools`, `parameters`, `templates`, and new `inputs`, `owns`, `def_hash`; no `state` |
 
 No CLI command, NATS subject, MCP tool or HTTP route is added. `se state` keeps its output.
+
+### The contract change (DEC-U75)
+
+In `ch6/i2/contracts/contracts.cue`, then `contracts.json` exported again and the contract cases written again:
+
+- `#Step`: `state` is allowed only on a gate (`steps/gates` keeps its gate states). A step of kind `step` has no
+  state. New optional fields `inputs`, `owns` (lists of text) and `def_hash` (text).
+- `steps/resolved`: the examples lose `state: "in work"` and `state: "out of date"`; "CR-4 at chapter 3" keeps
+  `changes`. Its `holds` names the static definitions only.
+- `work/state`: new optional `values.steps`, a map of step id to `green`, `unknown` or `out of date`. The `step` in
+  work comes from the Work queue's own derivation (the open step), not from `steps/resolved`.
+- `work/state` example "se status": `work/packages` is added to `given`, fixture `package/three-waiting.yaml`.
+- `msg.Step`'s check and the step fixtures follow. Readers of a step's state in `steps/resolved` (pages, agent)
+  read `work/state` instead; none reads it in code today, I check this in the build.
 
 ## What the package does
 
@@ -57,11 +77,11 @@ derivation in `state` is removed; `state.ReadStatus` calls the new one (DEC-U52)
 | W1 | Package `se/internal/work/state`: `Read`, `InputHash`, `Writer`. Pure over the ports `sio.VersionControl`, `sio.Files` and `sio.HubPort`; no hub of its own. | The card's `where`. The Work queue has no I/O of its own (`ports.yaml`); the ports come in. | A Work module with NATS wiring: no module of the Work queue exists yet. |
 | W2 | The rules stay as today (C42): out of date when not done, its output changed after its checkpoint, or its input hash differs; else unknown when an input step is not green; else green. A repeatable step never blocks. Next is the earliest out-of-date step. | A port. 196 old cases hold these rules. | New rules: no requirement asks for them. |
 | W3 | The input hash starts with a line `definition <def_hash>` when the step has one. | F43: a changed definition makes every use out of date. PS1.1 made the hash for this. A project's `model.toml` has no hash, so its old hashes stay. | A trailer `SE-Definition`: a second compare, and VC2.1's trailer set changes. |
-| W4 | Uncommitted edits count, as today (GN5-4). | The state is of the tree the person and the agent see. | Committed content only. |
-| W5 | The lock file (PS1.2) is no input and no state (GN5-4). | It pins a definition; W3 covers the definition. | Hash it as an input. |
+| W4 | Uncommitted edits count, as today (GN5-4, the person's answer). | The person: an edit is more likely to stay than to be reverted. | Committed content only. |
+| W5 | The lock file (PS1.2) is no input and no state (GN5-4; the person kept the proposal). | It pins a definition; W3 covers the definition. | Hash it as an input. |
 | W6 | Checkpoints are read with `vc.Read`; a commit with an `SE-Step` and no `SE-Version` still counts, as today. | Old projects' checkpoints carry no `SE-Version`. DEC-U66 forbids readers for old formats, but these commits are today's format of `se checkpoint`. | Only `vc.Read`'s checkpoints: every old checkpoint of today would turn out of date. |
-| W7 | `work/state` counts: I, W, E, C are the open findings of the four `findings/*` values by severity; N the open notes; S the trace's errors, suspects and unneeded items; Q the packages in `input waiting` or `output waiting`. A count whose values are all not provided is `?`. `step` is the step `in work` in `steps/resolved`. `project` and `iteration` come from the caller. | DEC-U17, DEC-U61, story 3 ("Q3: the items that wait for you"). | Q from gates: the person's queue is packages (DEC-U27). |
-| W8 | The step states stay in Go for now; `work/state` carries only `out_of_date`, as the contract says. | `contracts.cue` is not changed here. | Add per-step states to `work/state`: a contract change, part of the question above. |
+| W7 | `work/state` counts: I, W, E, C are the open findings of the four `findings/*` values by severity; N the open notes; S the trace's errors, suspects and unneeded items; Q the packages in `input waiting` or `output waiting`. A count whose values are all not provided is `?`. `step` is the open step of the derivation. `project` and `iteration` come from the caller. | DEC-U17, DEC-U61, story 3 ("Q3: the items that wait for you"). | Q from gates: the person's queue is packages (DEC-U27). |
+| W8 | The Work queue owns the step states. Process steps keeps only static definitions; `steps/resolved` gives what the derivation needs (`inputs`, `owns`, `def_hash`) and no state. `work/state` carries every step's state. | The person: "The state is owned by the work queue. The process is something static." | Process steps writes the states: two owners of one fact. |
 
 ## Ports and message types
 
@@ -86,19 +106,20 @@ write `work/state`). Message types: `msg.State`, `msg.Finding`, `msg.Note`, `msg
 
 `se/internal/work/state/contract_test.go`, on the fake hub (`work/state` 3):
 
-- C-1 writes example "se status": the four given fixtures, plus three waiting packages for Q.
+- C-1 writes example "se status": the five given fixtures (three waiting packages give Q).
 - C-2 writes the default: with no input provided, every count is `?`.
 - C-3 writes within the invariant: the kit checks every message written.
 
-New fixtures (named in `contracts.md`): `step/brake-test-rig-iteration-2-step-3.2.yaml`, `finding/i2-w1.yaml`,
-`note/two-open.yaml`, `trace/four-issues.yaml`.
+New fixtures: `step/brake-test-rig-iteration-2-step-3.2.yaml`, `finding/i2-w1.yaml`, `note/two-open.yaml`,
+`trace/four-issues.yaml`, `package/three-waiting.yaml`.
+
+`se/internal/msg`: a `step` of kind `step` with a `state` is refused; a gate keeps its states.
 
 The old tests of `se/internal/state` stay green; they now run through the new derivation.
 
 ## Open
 
-1. The two GN5-4 questions and the owner of the step states (above).
-2. Finding: the contract example "se status" expects `Q: 3` but gives no source of Q. Proposal for the
-   contract: add `work/packages` to its `given`.
-3. Finding for the Work module package: `msg.Step` in `steps/resolved` has no `inputs`, `owns` or `def_hash`, so a
-   hub-only Work queue cannot derive yet. It needs them, or the process model as a declared input.
+1. Finding for the gate packages: gate states (`open`, `passed`) in `steps/gates` are not static either. By the same
+   answer they belong to the Work queue. This package leaves them where they are.
+2. Finding for the Work module package: with the contract change, a hub-only Work queue derives from
+   `steps/resolved`, `vc/read` (the log) and `items/changed` (file hashes). That adapter is not built here.
