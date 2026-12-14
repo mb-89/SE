@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Three modes per template</title>
+<meta name="claude:search" content="A sketch of how one item of a template shows in three modes: as a page of its own, inside the flow of another page, and as a table row that opens in place. Each mode shows the same content, bottom line first. Tap a row or a link to see the details open.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* VOICE work: a design sketch for one review
+   IDEA three phone screens of one item, side by side on a laptop, stacked on a phone
+   PICTURE the three screens themselves, live: tap to open the row and the floating window
+   COLOUR neutral ground like obs-html-style-generic, one blue for links, amber for the bottom line rail
+   TYPE system sans (the generic style uses the system font)
+   LAYOUT laptop: title, then three phone frames in a row; phone: one frame after the other */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#16181c);--panel:light-dark(#f4f5f7,#1f2228);--ink:light-dark(#16181c,#e8eaed);--muted:light-dark(#5b6270,#a3a9b5);--line:light-dark(#d9dce2,#353a43);--link:light-dark(#1f5fbf,#7fb0ff);--bluf:light-dark(#b86e00,#f0b25a);--frame:light-dark(#0f1115,#000000)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(20px,3vw,40px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px));max-width:1320px;margin:0 auto}
+h1{font-size:clamp(28px,4vw,40px);line-height:1.1;letter-spacing:-.02em;margin:0 0 8px}
+.lead{max-width:68ch;margin:0;color:var(--muted)}
+.lead b{color:var(--ink)}
+.modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:28px;margin-top:24px;align-items:start}
+.mode h2{font-size:18px;margin:0 0 2px}
+.mode p.what{margin:0 0 10px;color:var(--muted);font-size:15px}
+.phone{border:10px solid var(--frame);border-radius:26px;background:var(--bg);max-width:412px;overflow:hidden;position:relative;min-height:560px}
+.topband{display:flex;gap:10px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line);background:var(--panel);font-size:14px}
+.topband .tab{padding:2px 8px;border-bottom:2px solid var(--link);font-weight:600}
+.topband .home,.topband .menu{color:var(--muted)}
+.topband .menu{margin-left:auto}
+.screen{padding:12px 14px 20px;font-size:15px}
+.screen h3{font-size:20px;margin:4px 0 8px;line-height:1.2}
+.screen h4{font-size:15px;margin:14px 0 4px;display:flex;gap:6px;align-items:center}
+.screen h4::before{content:"\25BE";color:var(--muted);font-size:12px}
+.bluf{border-left:3px solid var(--bluf);background:var(--panel);padding:8px 10px;border-radius:4px;margin:0 0 6px}
+.bluf .t{font-size:13px;font-weight:600;color:var(--bluf);display:block}
+dl{margin:0}
+dt{font-weight:600;margin-top:6px}
+dd{margin:0}
+dd .help{display:block;color:var(--muted);font-size:14px}
+a{color:var(--link)}
+.host p{margin:0 0 10px}
+.embed{border:1px solid var(--line);border-radius:6px;padding:8px 10px;margin:0 0 10px}
+.embed .open{font:inherit;background:none;border:0;padding:4px 0 0;color:var(--link);text-decoration:underline;cursor:pointer;min-height:32px}
+.float{position:absolute;inset:60px 10px 10px;background:var(--bg);border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 20px rgb(0 0 0/.25);overflow:auto;padding:10px 12px}
+.float .close{float:right;font:inherit;font-size:14px;background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:2px 8px;cursor:pointer}
+.tbl{overflow-x:auto;border:1px solid var(--line);border-radius:6px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{background:var(--panel);font-weight:600}
+tr.row{cursor:pointer}
+tr.row td:first-child::before{content:"\25B8 ";color:var(--muted)}
+tr.row[aria-expanded=true] td:first-child::before{content:"\25BE "}
+tr.detail td{background:var(--panel);padding:10px 12px}
+.state{white-space:nowrap}
+.note{font-size:14px;color:var(--muted);margin-top:28px;max-width:68ch}
+</style>
+</head>
+<body>
+<div class="band">
+  <h1>One item, three modes</h1>
+  <p class="lead">The template <b>Work package</b> gives every item <b>one content</b>: the bottom line first, then the
+  fields with their help, then the item's own text. Each mode only frames that content. Each frame below is 412 px
+  wide, as on a phone. Tap the link in mode 2 and a row in mode 3.</p>
+
+  <div class="modes">
+    <section class="mode" aria-labelledby="m1">
+      <h2 id="m1">1. A page of its own</h2>
+      <p class="what">One file, one tab. Opens with a double click.</p>
+      <div class="phone">
+        <div class="topband"><span class="home">Home</span><span class="tab">PG1.4 One style, view and form</span><span class="menu">Menu</span></div>
+        <div class="screen" id="full1"></div>
+      </div>
+    </section>
+
+    <section class="mode" aria-labelledby="m2">
+      <h2 id="m2">2. In the flow of another page</h2>
+      <p class="what">The host shows the bottom line and a link. The full item opens in a floating window.</p>
+      <div class="phone">
+        <div class="topband"><span class="home">Home</span><span class="tab">Plan</span><span class="menu">Menu</span></div>
+        <div class="screen host">
+          <h3>Pages: this week</h3>
+          <p>The pages group builds the frame first, then the views that every page uses.</p>
+          <div class="embed">
+            <div class="bluf"><span class="t">PG1.4 One style, view and form</span><span class="leadtext"></span></div>
+            <button class="open" type="button" aria-haspopup="dialog">Open the full item</button>
+          </div>
+          <p>After that, the test kit checks every page at 412 px and on a desktop.</p>
+        </div>
+        <div class="float" role="dialog" aria-label="PG1.4 One style, view and form" hidden>
+          <button class="close" type="button">Close</button>
+          <div class="screen" id="full2" style="padding:0"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="mode" aria-labelledby="m3">
+      <h2 id="m3">3. A row in a table</h2>
+      <p class="what">The table picks the columns: title, then up to 3 fields. A tap opens the full item under the row.</p>
+      <div class="phone">
+        <div class="topband"><span class="home">Home</span><span class="tab">Queue</span><span class="menu">Menu</span></div>
+        <div class="screen">
+          <h3>Waiting for you</h3>
+          <div class="tbl"><table>
+            <thead><tr><th scope="col">Title</th><th scope="col">State</th><th scope="col">Minutes</th></tr></thead>
+            <tbody id="rows"></tbody>
+          </table></div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <p class="note">Sample content. This sketch is drawn by hand to show the structure. The real pages are drawn by
+  obs-html in the generic style: the bottom line box, the collapse control at each heading, the table and its
+  detail row are obs-html's own. Columns in mode 3 here: Title, State, Minutes.</p>
+</div>
+<script>
+{
+  const items = [
+    { id: 'PG1.4', title: 'One style, view and form', state: 'design input', min: 150,
+      lead: 'Each template item has one content, shown as a page, in another page, or as a table row that opens in place.',
+      text: 'The view writes Markdown and obs fences only. The frame and obs-html make the HTML.' },
+    { id: 'PG1.5', title: 'Page test kit', state: 'output', min: 120,
+      lead: 'One kit checks every page, first without a browser, then in a real one.',
+      text: 'Stage 2 runs only when stage 1 passed.' },
+    { id: 'PG5', title: 'Cockpit frame', state: 'waiting', min: 90,
+      lead: 'The cockpit frame gives views, navigation and one filter box.',
+      text: 'It uses the three modes for its lists.' }
+  ];
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const fields = (it) => [
+    ['State', it.state, 'Where the item is in the queue. One of: waiting, design input, build, output, done.'],
+    ['Estimate (minutes)', it.min, 'The agent’s own guess of the build time. Required.'],
+    ['Owner', 'worker', 'Who builds it.']
+  ];
+  const content = (it, head) =>
+    (head ? '<h3>' + esc(it.id + ' ' + it.title) + '</h3>' : '') +
+    '<div class="bluf"><span class="t">Bottom line</span>' + esc(it.lead) + '</div>' +
+    '<h4>Fields</h4><dl>' + fields(it).map(([k, v, h]) => '<dt>' + esc(k) + '</dt><dd>' + esc(v) + '<span class="help">' + esc(h) + '</span></dd>').join('') + '</dl>' +
+    '<h4>Other fields</h4><dl><dt>group</dt><dd>PG1<span class="help">Not in the template; kept and shown.</span></dd></dl>' +
+    '<h4>Text</h4><p style="margin:0">' + esc(it.text) + '</p>';
+  document.getElementById('full1').innerHTML = content(items[0], true);
+  document.getElementById('full2').innerHTML = content(items[0], true);
+  document.querySelector('.embed .leadtext').textContent = items[0].lead;
+  const fl = document.querySelector('.float');
+  document.querySelector('.embed .open').addEventListener('click', () => { fl.hidden = false; fl.querySelector('.close').focus(); });
+  fl.querySelector('.close').addEventListener('click', () => { fl.hidden = true; });
+  const tb = document.getElementById('rows');
+  tb.innerHTML = items.map((it, k) =>
+    '<tr class="row" tabindex="0" aria-expanded="false" data-k="' + k + '"><td>' + esc(it.id + ' ' + it.title) + '</td><td class="state">' + esc(it.state) + '</td><td>' + esc(it.min) + '</td></tr>' +
+    '<tr class="detail" hidden><td colspan="3">' + content(it, false) + '</td></tr>').join('');
+  const toggle = (r) => { const d = r.nextElementSibling; d.hidden = !d.hidden; r.setAttribute('aria-expanded', String(!d.hidden)); };
+  tb.querySelectorAll('tr.row').forEach((r) => {
+    r.addEventListener('click', () => toggle(r));
+    r.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(r); } });
+  });
+  toggle(tb.querySelector('tr.row'));
+}
+</script>
+</body>
+</html>
