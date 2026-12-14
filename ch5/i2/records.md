@@ -1124,3 +1124,12 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
   chose one instance per module and profiling first.
 - **Applies to:** DEC-U41, DEC-U11, HUB1.4, AT1.5 (the door rule), every element package.
 
+
+### DEC-U45 Every page is readable on a phone
+
+- **Change:** Every page SE makes or uses is readable on the screen the person looks at, down to a phone of about 6.5
+  inches (about 400 CSS pixels wide). This covers the cockpit, the pages, the Pugh and decision pages and the
+  obs-html style. No sideways scroll of the page; text at least 14 px; wide tables and matrices reflow or scroll
+  inside their own box. The page test kit (PG1.5) checks each page at 412 px wide as well as on a desktop.
+- **Why:** The person reads and answers from a phone.
+- **Applies to:** CP1, PG1.5, every page package, the obs-html style, the Pugh format.
