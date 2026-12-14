@@ -669,7 +669,7 @@ entry is named here. The usage itself is in the stories (`stories/`).
   also takes quackitect's filter as its short form (words, `name: value`, `and`, `or`, `not`, brackets, KQL wildcards
   and Lucene `/regular expressions/`) and turns it into Bases. Text changed with IT3.1, as blessed.
 - **Why:** Reuse, and one language to learn. The trace filter also replaces a delta function: `iteration: 2 and
-  downstream: CR-4`. Delta reviews at each gate are parked.
+  se.downstreamOf: CR-4` (IT3.2, as blessed). Delta reviews at each gate are parked.
 - **Applies to:** a new facet, IF4.c (the cockpit), the trace.
 
 ### DEC-U6 One settings command, with guarded settings (from the 6.1 walk)
