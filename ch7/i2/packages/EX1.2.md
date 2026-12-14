@@ -87,3 +87,68 @@ Element (`se/internal/help/resolve_test.go`):
 - R-5 `TestTemplateModelMissing` (until PS2.1).
 - R-6 `TestSameAnswersAfterRestart` (DEC-U46): the same two questions, with Help restarted between them, give equal
   answers; the second ask for another workspace sees only that workspace's settings.
+
+## Red
+
+Each test ran against a stub `resolve.go` with the right signatures and empty bodies. Each failed for its reason:
+
+- C12 `TestContractSettingsReadsTheDefault`: `SettingsOf the default: 0 settings, <nil>`
+- C13 `TestContractSettingsReadsTheExample`: `on the example: "the level of the finding that a requirement has no
+  example (an input and the output you expect) For its value and its source: se cfg get finding.no-example."`
+- C14 `TestContractSettingsRefusesNewer`: `kit: want a refusal with cause, expectation and remedy (Q5), got no
+  refusal`
+- R-1 `TestWhichQuestionsResolve`: `"source of workers.cap": <nil> false`
+- R-2 `TestSettingSources`: `guard.git.force-push: no resolve answer`
+- R-3 `TestNamesCommandRunsNone`: `the answer: <nil>; want a line with se cfg get guard.git.force-push`
+- R-4 `TestUnknownKeyGivesClosest`: `the answer: <nil> false; want no setting workers.caps and the closest
+  workers.cap`
+- R-5 `TestTemplateModelMissing`: `the answer: <nil> false; want the template model not built and the remedy`
+- R-6 `TestSameAnswersAfterRestart`: `the other workspace: "A force push is refused so that no worker loses
+  another's work. For its value and its source: se cfg get guard.git.force-push."; want its own default`
+
+## Output
+
+Bottom line: the settings half is built and green. `se help where does guard.git.force-push come from` answers
+`guard.git.force-push: off, source: chat`. The template half waits for PS2.1, as R5 says.
+
+For the person:
+
+- A question that names a setting key and asks for its value or source gets one line: `<key>: <value>, source:
+  <label>`. The labels are `default`, `se.yaml` and `chat`.
+- The answer links `se help <key>`, the key's help entry. That entry now also names the element that declares the
+  key. A second line names `se cfg get <key>` for who set it and why. Help runs nothing.
+- A bare key (`se help workers.cap`) still gives the help entry, not the resolve answer. So the link does not lead
+  back to the same line.
+- A field question (`requirement.status`) says that the template model (PS2.1) is not built yet.
+
+### What was built, where
+
+- `se/internal/help/resolve.go`: `Resolve`, `SettingsOf`, `ReadSettings`. `Ask` in `help.go` reads
+  `settings/effective` on each ask, after `registry/manifests`, and keeps no copy (DEC-U46).
+- `help.go`, `way`: a parameter or guard entry says "Declared by the element <name>." This is the detail that the
+  bless moved out of the answer line.
+- `se/internal/settings/resolve.go`: `closest` is now exported as `Closest`, so help uses ST1.1's closest-key rule
+  and does not copy it.
+- Tests: `se/internal/help/resolve_contract_test.go` (C12 to C14, the three `settings/effective` rows) and
+  `resolve_test.go` (R-1 to R-6; R-1 is now the question rule, see below).
+
+### How it differs from the design input
+
+- The card test (a value from a parent template names the template) is not written. It needs PS2.1's template
+  model. R-1's name is used for the question rule instead. After PS2.1 merges, a follow-up adds
+  `TestValueFromParentTemplateNamesIt` and the template half of R4. No seam was built: an interface with no
+  implementation now would only guess PS2.1's shape.
+- R1 is narrower: a key alone does not resolve. The question must also hold a word that asks for a value or a
+  source (where, source, value, from, come, set, resolve, who). Reason: the link of the answer is `se help <key>`.
+- How help tells a field from a setting: a dotted word whose first part is the first part of a setting key is a
+  setting (an unknown one gives the closest keys). Any other dotted word that is no help topic is a field.
+- Help reads `registry/manifests` and `settings/effective` itself on each ask, through its port. This is EX1.1's
+  way; the hub's push of declared inputs (DEC-U46) is the hub's work, and help keeps no state either way.
+
+### Findings for later packages
+
+- PS2.1 or a follow-up of EX1.2: add the template half (R4) and the card test. The field rule above then asks
+  PS2.1's model whether the first part names a template.
+- PS1.2: values per step are left out; a step's value would need a fifth label, for example `source: step`.
+- The rule "first part of a setting key" makes a mistyped first part (`gaurd.git.force-push`) read as a template
+  field. The closest-key search could also run there once fields are known.
