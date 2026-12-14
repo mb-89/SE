@@ -12,23 +12,33 @@ estimate_min: 240
 Outcome: a page, a check, the work queue or an agent's tool asks Items for "the items that match this filter", in
 the short form or in Bases, and gets them from the warm index within 100 ms at 50,000 items.
 
+## Versions
+
+| v | What changed |
+|---|---|
+| v1 | First design. |
+| v2 | The person's answer on "downstream": the trace fields are `se.downstreamOf` and `se.upstreamOf`; a new DEC-U5 example. |
+
 ## For the person
 
-1. **SE runs Bases filters itself.** `items/query` takes a template and a filter text (the short form or Bases,
+1. **Answer to your note:** downstream follows the V model and the chapter order. `se.downstreamOf: CR-4` lists
+   everything downstream of CR-4: the later items that derive from it. See item 4 and the new DEC-U5 example below.
+2. **SE runs Bases filters itself.** `items/query` takes a template and a filter text (the short form or Bases,
    IT3.1) and answers the matching items, sorted by path. Today nothing answers `items/query`.
-2. **Not every Bases function runs.** Dates and times (`now()`, `today()`, `date()`, `duration()`, `file.mtime`,
+3. **Not every Bases function runs.** Dates and times (`now()`, `today()`, `date()`, `duration()`, `file.mtime`,
    `file.ctime`, `file.size`) and the display functions (`html`, `image`, `icon`, `escapeHTML`, `random`) are
    refused with their place. The index holds no file times; a later package can add them. Rejected: read the times
    from the disk per query (too slow at 50,000 items).
-3. **Question: which way is "downstream"?** I take the plain meaning: `se.upstream` of an item lists what it links to,
-   step by step; `se.downstream` lists what links to it. So "everything derived from CR-4" is `se.upstream: CR-4`.
-   DEC-U5's example `downstream: CR-4` would read the other way. Say if you want the DEC-U5 reading.
-4. **A filter that fails on one item does not match that item**, as in Obsidian. For example `priority > 2` on an
+4. **Downstream follows the chapter order.** B is downstream of A when B derives from A: B links to A, directly or
+   through other items. SE gives two lists. `se.downstreamOf` holds the items that an item is downstream of.
+   `se.upstreamOf` holds the items it is upstream of. Everything downstream of CR-4: `se.downstreamOf: CR-4`.
+   Risk: SE reads only the links, not the chapter. A link from an early item to a later one counts the wrong way.
+5. **A filter that fails on one item does not match that item**, as in Obsidian. For example `priority > 2` on an
    item whose priority is a text. The query does not stop. Rejected: refuse the whole query (one bad item would
    hide all others).
-5. **`se status <filter>` moves to the new filter.** The old filter package (`se/internal/filter`) goes (DEC-U52).
+6. **`se status <filter>` moves to the new filter.** The old filter package (`se/internal/filter`) goes (DEC-U52).
    `se status S` keeps working; `se status` also takes Bases now. Risk: low, the old cases are ported as tests.
-6. **Left out:** a shell command or session tool of its own for queries (C62-12 dropped `se items`). The cockpit
+7. **Left out:** a shell command or session tool of its own for queries (C62-12 dropped `se items`). The cockpit
    filter box (PG5) and `cfg get <query>` (ST1.2) are the next users.
 
 ## What the package does
@@ -61,8 +71,8 @@ No new command, MCP tool, NATS subject, file or HTTP route. No contract change: 
 | Q2 | Values are Bases types: null, boolean, number, text, list, object, link, file, regular expression. A missing property is null. Comparison follows JavaScript: `==` with no type change, `<` on numbers or texts only. | Bases functions "follow JavaScript behavior" (IT3.1 B5). | Go's own comparison: `"2" == 2` would differ from Obsidian. |
 | Q3 | A run error on one item (a method on the wrong type, a null) makes that item not match. A function SE does not run is refused before the run, with its place. | Obsidian drops the item and goes on. A function SE does not run fails on every item, so it is a fault of the filter. | Refuse the whole query on the first type error. |
 | Q4 | SE runs: `if`, `list`, `number`, `link`, `file`, `max`, `min`; text, list, object and any-type methods of the Bases page, `filter` and `map` with `value` and `index`, `reduce` with `acc`; `file.name`, `path`, `folder`, `ext`, `basename`, `tags`, `links`, `backlinks`, `properties`, `hasTag`, `hasLink`, `hasProperty`, `inFolder`, `asLink`, `linksTo`. | What the short form gives, the link queries of Q21.b, and the forms of the spike's mapping. | Dates and times now: the index holds no file times, and a test needs the clock port; a later package. |
-| Q5 | `se.text` is the lower-case text that `Index.Search` reads (id, fields, body). `se.upstream` is every item that the item reaches by its links, step by step; `se.downstream` is every item that reaches it. Each is a list of paths and ids. | IT3.1's finding. Links point from the derived item to its source, so "up" is the plain reading. | DEC-U5's reading (`downstream: CR-4` for what is derived from CR-4): see "For the person" 3. |
-| Q6 | `se.upstream` and `se.downstream` are computed only when the filter names them, once per index generation, and kept with `Index.State` (Q21.e). | A closure of 50,000 items is costly; most filters never need it. | Compute them in `derive`: every change would pay for it. |
+| Q5 | `se.text` is the lower-case text that `Index.Search` reads (id, fields, body). `se.downstreamOf` lists every item that the item reaches by its links, step by step: the items it derives from. `se.upstreamOf` lists every item that reaches it: the items that derive from it. Each list holds paths and ids. | IT3.1's finding. The person: downstream follows the V model and the chapter order, and a later item links to its source. The name says the direction, so `se.downstreamOf: CR-4` reads "downstream of CR-4". | `se.upstream` and `se.downstream` as the item's own lists: "downstream of CR-4" would read `se.upstream: CR-4`. A check of the chapter of each item: the index holds no chapter. |
+| Q6 | `se.downstreamOf` and `se.upstreamOf` are computed only when the filter names them, once per index generation, and kept with `Index.State` (Q21.e). | A closure of 50,000 items is costly; most filters never need it. | Compute them in `derive`: every change would pay for it. |
 | Q7 | `template: x` matches the template `x` and `x/<version>`. An empty filter matches all items of the template; no template means every item. | The contract example (`template: requirement` answers `requirement/...`); DI1.1's rule (`designinput.Applies`). | Exact template only: a version bump would hide items. |
 | Q8 | The filter text is read with `filter.Box`, so it is the short form or Bases. `filter.BoxWith(text, short)` is added to IT3.1's package: a hook that turns one bare word into `name: value`. | `se status S` needs its one-letter words (AB5.2) in the new language. | Keep the old filter for `se status`: two languages, against DEC-U5 and DEC-U52. |
 | Q9 | `se status` moves to `filter.BoxWith` and `filter.Run`. Then `se/internal/filter` is deleted. | DEC-U52: a new path replaces the old one. The old package is the last user of the old language. | Leave it for a later package: two filter languages in one build. |
@@ -100,7 +110,8 @@ No new command, MCP tool, NATS subject, file or HTTP route. No contract change: 
 - Q-5 `TestBadFilterRefused`: a bad filter gives a refusal whose cause names the column; an unknown arg is refused.
 - Q-6 `TestFileAndLinkFields`: `file.name`, `file.folder`, `file.inFolder`, `file.hasTag`, `file.hasLink`,
   `file.backlinks`, `linksTo` on a sample with tags and links.
-- Q-7 `TestTraceFields` (Q5, Q6): `se.upstream` and `se.downstream` over a chain and a loop; computed once for two
+- Q-7 `TestTraceFields` (Q5, Q6): over a chain idea, use case, requirement, test, code and a loop,
+  `se.downstreamOf: CR-4` gives the test and the code, `se.upstreamOf: CR-4` gives the idea and the use case; computed once for two
   queries with no change between them, again after a put.
 - Q-8 `TestQueriesAtFiftyThousand` (Q21.b): at 50,000 items, a search (`doors`), a link query
   (`file.hasLink("docs/hub.md")`) and a state query (`status: done`) each answer within 100 ms, asserted with a
@@ -110,7 +121,15 @@ No new command, MCP tool, NATS subject, file or HTTP route. No contract change: 
 `se/internal/cli/`: the old filter cases of `se status` (from `se/internal/filter/filter_test.go` and the AB5.2
 tests) pass on the new filter, then the old package is deleted.
 
+## Trace filter and the new DEC-U5 example
+
+- Everything downstream of CR-4, short form: `se.downstreamOf: CR-4`. SE stores it as
+  `se.downstreamOf.toString().lower().contains("cr-4")`. Like every short form it is "contains": it also finds
+  CR-40. The exact Bases form is `se.downstreamOf.contains("CR-4")`.
+- Everything upstream of CR-4: `se.upstreamOf: CR-4`.
+- Proposed text for DEC-U5's "Why" (the integrator changes the record): "The trace filter also replaces a delta
+  function: `iteration: 2 and se.downstreamOf: CR-4`."
+
 ## Open
 
-None that blocks the build. "For the person" 3 is a choice with a default: I build the plain reading unless the
-person says otherwise.
+None.
