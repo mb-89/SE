@@ -26,7 +26,7 @@ type server struct {
 	srv  *httptest.Server
 }
 
-func newServer(t *testing.T, h http.HandlerFunc) (*server, *forge.Door) {
+func newServer(t *testing.T, h http.HandlerFunc) (*server, *forge.Real) {
 	s := &server{}
 	s.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		s.mu.Lock()
@@ -291,7 +291,7 @@ func (g guard) NewLabel(repo string, l issues.Label) error {
 	return g.Host.NewLabel(repo, l)
 }
 
-func realDoor(t *testing.T) *forge.Door {
+func realDoor(t *testing.T) *forge.Real {
 	if os.Getenv("SE_REAL") != "1" {
 		t.Skip("the real suite runs with SE_REAL=1")
 	}

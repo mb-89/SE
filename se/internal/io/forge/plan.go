@@ -31,8 +31,8 @@ const (
 	TokenEnv = "GH_TOKEN"
 )
 
-// Door is the real issues.Host on GitHub.
-type Door struct {
+// Real is the forge door on GitHub: the real issues.Host.
+type Real struct {
 	// Base is the API's address: API, or a test server.
 	Base   string
 	Token  string
@@ -52,16 +52,16 @@ type page struct {
 }
 
 // New gives the door with the token of env (GH_TOKEN). No token is a refusal.
-func New(env map[string]string, now func() time.Time) (*Door, error) {
+func New(env map[string]string, now func() time.Time) (*Real, error) {
 	t := env[TokenEnv]
 	if t == "" {
 		return nil, &msg.Refusal{Cause: "no GitHub token in " + TokenEnv, Expectation: "a token that may read and write the issues of the repository",
 			Remedy: "set " + TokenEnv + " to a GitHub token"}
 	}
-	return &Door{Base: API, Token: t, Client: http.DefaultClient, Now: now}, nil
+	return &Real{Base: API, Token: t, Client: http.DefaultClient, Now: now}, nil
 }
 
-var _ issues.Host = (*Door)(nil)
+var _ issues.Host = (*Real)(nil)
 
 // ghIssue is an issue as the REST API gives it.
 type ghIssue struct {
@@ -111,7 +111,7 @@ type Error struct {
 func (e *Error) Error() string { return fmt.Sprintf("GitHub answered %d: %s", e.Status, e.Message) }
 
 // do sends one request and gives the answer's body. etag, when set, goes as If-None-Match; a 304 gives a nil body.
-func (d *Door) do(method, u string, in any, etag string) ([]byte, http.Header, int, error) {
+func (d *Real) do(method, u string, in any, etag string) ([]byte, http.Header, int, error) {
 	var body io.Reader
 	if in != nil {
 		b, err := json.Marshal(in)
@@ -160,7 +160,7 @@ func (d *Door) do(method, u string, in any, etag string) ([]byte, http.Header, i
 }
 
 // limited gives the wait of a refusal for the rate limit: Retry-After, else the reset time of a used-up limit.
-func (d *Door) limited(resp *http.Response) (time.Duration, bool) {
+func (d *Real) limited(resp *http.Response) (time.Duration, bool) {
 	if resp.StatusCode != http.StatusForbidden && resp.StatusCode != http.StatusTooManyRequests {
 		return 0, false
 	}
@@ -181,7 +181,7 @@ func (d *Door) limited(resp *http.Response) (time.Duration, bool) {
 var nextLink = regexp.MustCompile(`<([^>]+)>;\s*rel="next"`)
 
 // list reads all pages from u on, each with the ETag of its last 200.
-func (d *Door) list(u string) ([][]byte, error) {
+func (d *Real) list(u string) ([][]byte, error) {
 	var out [][]byte
 	for u != "" {
 		d.mu.Lock()
@@ -212,10 +212,10 @@ func (d *Door) list(u string) ([][]byte, error) {
 	return out, nil
 }
 
-func (d *Door) repoURL(repo, rest string) string { return d.Base + "/repos/" + repo + rest }
+func (d *Real) repoURL(repo, rest string) string { return d.Base + "/repos/" + repo + rest }
 
 // issues reads the issues of all pages from u on; pull requests are left out.
-func (d *Door) issues(repo, u string) ([]issues.Issue, error) {
+func (d *Real) issues(repo, u string) ([]issues.Issue, error) {
 	pages, err := d.list(u)
 	if err != nil {
 		return nil, err
@@ -236,7 +236,7 @@ func (d *Door) issues(repo, u string) ([]issues.Issue, error) {
 	return out, nil
 }
 
-func (d *Door) List(repo string, labels []string) ([]issues.Issue, error) {
+func (d *Real) List(repo string, labels []string) ([]issues.Issue, error) {
 	q := url.Values{"state": {"all"}, "sort": {"created"}, "direction": {"asc"}, "per_page": {"100"}}
 	if len(labels) > 0 {
 		q.Set("labels", strings.Join(labels, ","))
@@ -257,7 +257,7 @@ func written(repo string, b []byte, sent string) (issues.Issue, error) {
 	return i, nil
 }
 
-func (d *Door) Create(repo string, in issues.NewIssue) (issues.Issue, error) {
+func (d *Real) Create(repo string, in issues.NewIssue) (issues.Issue, error) {
 	b, _, _, err := d.do(http.MethodPost, d.repoURL(repo, "/issues"), map[string]any{"title": in.Title, "body": in.Body, "labels": in.Labels}, "")
 	if err != nil {
 		return issues.Issue{}, err
@@ -265,7 +265,7 @@ func (d *Door) Create(repo string, in issues.NewIssue) (issues.Issue, error) {
 	return written(repo, b, in.Body)
 }
 
-func (d *Door) Update(repo string, number int, c issues.Change) (issues.Issue, error) {
+func (d *Real) Update(repo string, number int, c issues.Change) (issues.Issue, error) {
 	in := map[string]any{}
 	if c.Title != "" {
 		in["title"] = c.Title
@@ -286,31 +286,31 @@ func (d *Door) Update(repo string, number int, c issues.Change) (issues.Issue, e
 	return written(repo, b, c.Body)
 }
 
-func (d *Door) AddLabels(repo string, number int, labels []string) error {
+func (d *Real) AddLabels(repo string, number int, labels []string) error {
 	_, _, _, err := d.do(http.MethodPost, d.repoURL(repo, fmt.Sprintf("/issues/%d/labels", number)), map[string]any{"labels": labels}, "")
 	return err
 }
 
-func (d *Door) Comment(repo string, number int, body string) error {
+func (d *Real) Comment(repo string, number int, body string) error {
 	_, _, _, err := d.do(http.MethodPost, d.repoURL(repo, fmt.Sprintf("/issues/%d/comments", number)), map[string]any{"body": body}, "")
 	return err
 }
 
-func (d *Door) Blockers(repo string, number int) ([]issues.Issue, error) {
+func (d *Real) Blockers(repo string, number int) ([]issues.Issue, error) {
 	return d.issues(repo, d.repoURL(repo, fmt.Sprintf("/issues/%d/dependencies/blocked_by?per_page=100", number)))
 }
 
-func (d *Door) Link(repo string, number int, blocker int64) error {
+func (d *Real) Link(repo string, number int, blocker int64) error {
 	_, _, _, err := d.do(http.MethodPost, d.repoURL(repo, fmt.Sprintf("/issues/%d/dependencies/blocked_by", number)), map[string]any{"issue_id": blocker}, "")
 	return err
 }
 
-func (d *Door) Unlink(repo string, number int, blocker int64) error {
+func (d *Real) Unlink(repo string, number int, blocker int64) error {
 	_, _, _, err := d.do(http.MethodDelete, d.repoURL(repo, fmt.Sprintf("/issues/%d/dependencies/blocked_by/%d", number, blocker)), nil, "")
 	return err
 }
 
-func (d *Door) Labels(repo string) ([]issues.Label, error) {
+func (d *Real) Labels(repo string) ([]issues.Label, error) {
 	pages, err := d.list(d.repoURL(repo, "/labels?per_page=100"))
 	if err != nil {
 		return nil, err
@@ -326,7 +326,7 @@ func (d *Door) Labels(repo string) ([]issues.Label, error) {
 	return out, nil
 }
 
-func (d *Door) NewLabel(repo string, l issues.Label) error {
+func (d *Real) NewLabel(repo string, l issues.Label) error {
 	_, _, _, err := d.do(http.MethodPost, d.repoURL(repo, "/labels"), map[string]any{"name": l.Name, "color": l.Color, "description": l.Description}, "")
 	var e *Error
 	if errors.As(err, &e) && e.Status == http.StatusUnprocessableEntity {
