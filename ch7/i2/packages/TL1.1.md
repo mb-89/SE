@@ -10,6 +10,10 @@ where: [se/internal/tools/]
 
 For the person:
 
+- Answer to your send-back ("what do we gain in a non-managed folder?"): nothing, for undo. `se tool undo` runs
+  from any folder, but outside a repository jj has no operation log, so undo says "nothing to undo: not a
+  repository" and stops. "From any folder" is for the launcher; the call listener is the tool that needs it. Undo
+  stays a side tool (your decision).
 - `se tool undo` and `se tool call-listener start` work from any folder, inside a project or not. They need no
   session, no agent and no running SE in the background.
 - The first call of a tool builds it from its source and says so in one line. Later calls start it at once. After
@@ -19,6 +23,12 @@ For the person:
 - Risk taken: the first call needs Go. A copy of SE installed with ready-built programs may have no Go. SE then
   refuses and names `RUNME setup install` as the remedy.
 - Not in this package: the check of the operating system (TL1.2) and the tools themselves (UN1, TL2).
+
+## Changes after send-back
+
+- The person asked what undo gains in a folder SE does not manage. Answer above. Added test L-9: `se tool undo`
+  outside a repository prints "nothing to undo: not a repository", changes nothing and exits 0. Undo stays a side
+  tool (UN1), as the person decided.
 
 ## What the package does
 
