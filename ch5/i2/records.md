@@ -1061,12 +1061,25 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
 
 ### DEC-U40 No GitHub sandbox; the style stays provisional
 
-- **Change:** Modules test against the local Git fake. Only the Git door's own test meets real Git, on a bare
-  repository in a temporary folder; no test or agent run uses a repository on GitHub. SB1 keeps its local
+- **Change:** Every element tests against the contracts of Version control. Only the version control door's own
+  test meets real Git, on a bare repository in a temporary folder; no test or agent run uses a repository on GitHub. SB1 keeps its local
   bare-repository reset and its guard; its reset of a remote by URL has no caller and goes. Pages built during
   iteration 2 use the style through `obs-html --style` on a checkout of the style's provisional branch; a release
   comes with the acceptance of the obs work, done by the agent.
 - **Why:** The person: one door test meets the real world, and a GitHub sandbox solves no problem that the local
   bare repository does not. Nothing should wait for a release step of the person.
 - **Applies to:** SB1, AT1.1, WE1.1, PG1, obs-html-style-generic.
+
+### DEC-U41 Responders: known early, started on first use
+
+- **Change:** The hub stays without logic: the first caller that finds no hub starts it as a detached process, and it
+  exits when idle. The manifests make every element known at once. A request that gets "no responders" makes the
+  caller start one detached host process for the workspace and retry. The host answers for all elements and starts
+  each one only on its first request. It saves its values to the state folder and exits when idle; on the next start
+  it loads them. With the hub off (`SE_HUB_OFF=1`) the same activation happens inside the `se` call. A new package
+  HUB1.4 (activation) builds it, after the guard chain.
+- **Why:** The night built Log, Items, the clock and help as libraries that nothing starts (HUB1.2, HUB1.3, LOG1.1,
+  IT1.1, IT1.3, CL1). HUB1.3 proposed to run them in the hub, which puts logic into the hub. Activation on first use
+  is the pattern of D-Bus, systemd and launchd. The person blessed it in the cockpit.
+- **Applies to:** HUB1, LOG1, IT1, CL1, EX1; `ch6/i2/packages.yaml` (HUB1.4).
 
