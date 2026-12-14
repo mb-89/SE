@@ -1,4 +1,4 @@
-package main
+package hookclient
 
 import (
 	"encoding/json"
@@ -76,17 +76,17 @@ func identified(t *testing.T, what string, code int, out, errs string) hookOut {
 // T1 (card, no-bar path): a cloud session's start names SE, its version and its documentation, for the person and
 // for the agent.
 func TestStartupNamesSEAndDocs(t *testing.T) {
-	h := fakehub.New(t, instance)
-	code, out, errs := run(startEvent("startup"), idEnv("remote"), h.Hub(), idFiles(t, true))
+	h := fakehub.New(t, Instance)
+	code, out, errs := Run(startEvent("startup"), idEnv("remote"), h.Hub(), idFiles(t, true))
 	identified(t, "startup in a cloud session", code, out, errs)
 }
 
 // T2: clear and resume identify as startup does.
 func TestClearAndResumeIdentify(t *testing.T) {
-	h := fakehub.New(t, instance)
-	_, first, _ := run(startEvent("startup"), idEnv("remote"), h.Hub(), idFiles(t, false))
+	h := fakehub.New(t, Instance)
+	_, first, _ := Run(startEvent("startup"), idEnv("remote"), h.Hub(), idFiles(t, false))
 	for _, src := range []string{"clear", "resume"} {
-		code, out, errs := run(startEvent(src), idEnv("remote"), h.Hub(), idFiles(t, false))
+		code, out, errs := Run(startEvent(src), idEnv("remote"), h.Hub(), idFiles(t, false))
 		identified(t, src, code, out, errs)
 		if out != first {
 			t.Errorf("%s: answer %q; want the answer of startup %q", src, out, first)
@@ -96,9 +96,9 @@ func TestClearAndResumeIdentify(t *testing.T) {
 
 // T3: a SessionStart after a compaction adds no identity, on either path.
 func TestCompactIsSilent(t *testing.T) {
-	h := fakehub.New(t, instance)
+	h := fakehub.New(t, Instance)
 	for _, entry := range []string{"remote", "cli"} {
-		code, out, errs := run(startEvent("compact"), idEnv(entry), h.Hub(), idFiles(t, false))
+		code, out, errs := Run(startEvent("compact"), idEnv(entry), h.Hub(), idFiles(t, false))
 		if code != 0 || out != "" || errs != "" {
 			t.Errorf("compact (%s): exit %d, stdout %q, stderr %q; want exit 0 and no output", entry, code, out, errs)
 		}
@@ -107,7 +107,7 @@ func TestCompactIsSilent(t *testing.T) {
 
 // T4: with no hub, the start still identifies and carries AB1.2's critical finding.
 func TestIdentifyWithNoHub(t *testing.T) {
-	code, out, errs := run(startEvent("startup"), idEnv("remote"), failing{}, idFiles(t, true))
+	code, out, errs := Run(startEvent("startup"), idEnv("remote"), failing{}, idFiles(t, true))
 	a := identified(t, "no hub", code, out, errs)
 	if !strings.Contains(a.Spec.Context, "critical") || !strings.Contains(a.Spec.Context, "remedy") {
 		t.Errorf("no hub: context %q; want the critical finding with its remedy too", a.Spec.Context)
@@ -117,19 +117,19 @@ func TestIdentifyWithNoHub(t *testing.T) {
 // T9 (card, bar path): in the terminal with SE's status line, the start adds nothing; with no hub, only the
 // critical finding.
 func TestBarShowsNothingAdded(t *testing.T) {
-	h := fakehub.New(t, instance)
+	h := fakehub.New(t, Instance)
 	for _, src := range []string{"startup", "clear", "resume"} {
-		if code, out, errs := run(startEvent(src), idEnv("cli"), h.Hub(), idFiles(t, true)); code != 0 || out != "" || errs != "" {
+		if code, out, errs := Run(startEvent(src), idEnv("cli"), h.Hub(), idFiles(t, true)); code != 0 || out != "" || errs != "" {
 			t.Errorf("%s with SE's bar: exit %d, stdout %q, stderr %q; want exit 0 and no output", src, code, out, errs)
 		}
 	}
-	code, out, errs := run(startEvent("startup"), idEnv("cli"), failing{}, idFiles(t, true))
+	code, out, errs := Run(startEvent("startup"), idEnv("cli"), failing{}, idFiles(t, true))
 	critical(t, "bar, no hub", code, out, errs, false)
 	if strings.Contains(out, "/se:help") || strings.Contains(out, idReadme) {
 		t.Errorf("bar, no hub: stdout %q; want the critical finding only, no identity", out)
 	}
 	// The terminal without SE's status line: the first message names SE.
-	code, out, errs = run(startEvent("startup"), idEnv("cli"), h.Hub(), idFiles(t, false))
+	code, out, errs = Run(startEvent("startup"), idEnv("cli"), h.Hub(), idFiles(t, false))
 	identified(t, "terminal with no SE status line", code, out, errs)
 }
 

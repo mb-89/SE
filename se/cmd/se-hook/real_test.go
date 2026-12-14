@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"se/internal/agent/hookclient"
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
@@ -104,12 +105,12 @@ func newRealRig(t *testing.T) *realRig {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := p.Answer(guardName, func(ask msg.Message) ([]msg.Message, error) {
+	if _, err := p.Answer(hookclient.GuardName, func(ask msg.Message) ([]msg.Message, error) {
 		a := ask.(*msg.Action)
 		if strings.Contains(strings.Join(a.Args, " "), "--force") {
 			return []msg.Message{&msg.Verdict{Cause: "a force push", Expectation: "no force push", Remedy: "push a branch", Reason: "history"}}, nil
 		}
-		return []msg.Message{allow()}, nil
+		return []msg.Message{&msg.Verdict{Allow: true, Reason: "no guard objects"}}, nil
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -118,7 +119,7 @@ func newRealRig(t *testing.T) *realRig {
 	if err != nil {
 		t.Fatal(err)
 	}
-	stop, err := learn.Watch(eventsName, func(v sio.Value) {
+	stop, err := learn.Watch(hookclient.EventsName, func(v sio.Value) {
 		for _, m := range v.Messages {
 			got <- m.(*msg.Session).Event
 		}

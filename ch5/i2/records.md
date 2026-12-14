@@ -1469,7 +1469,7 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
 - **Why:** The person: "We're not accepting something without an estimate... that will throw errors everywhere,
   and then somebody will have to fix this. Not grandfathering in." And: "the worker just can't send something back
   that hasn't the right shape. This shouldn't happen."
-- **Plan:** CP1.3 adds the problem and the writer check. PL1 brings every existing card into shape.
+- **Plan:** CP1.3 adds the problem and the writer check. CS1 brings every existing card into shape.
 - **Applies to:** DEC-U50, DEC-U52, DEC-U66, the cockpit, every writer of issues, the worker brief.
 
 ### DEC-U69 The cockpit's queue heads carry numbers only
