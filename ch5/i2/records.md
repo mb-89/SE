@@ -1456,3 +1456,30 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
 - **Plan:** IS1.1 and VC3.1 build the forge door under `se/internal/io/forge/`. One later package renames
   `io/git` to `io/vcs` and the outside things in `ports.yaml`, after the branches in build are merged.
 - **Applies to:** every door, DEC-U63, IS1.1, VC3.1, VC3.2, AT1.5 (B5), the worker brief.
+
+### DEC-U68 A missing estimate is an error, and a writer refuses a wrong shape
+
+- **Change:** Every open item carries `estimate_min` in its front matter: plan cards, design inputs and outputs.
+  - An item without it is a problem in the cockpit. It never counts as zero minutes, and no count of
+    "without estimate" is shown.
+  - Each writer runs the cockpit's own item checks before it writes to an issue. A write that fails the
+    checks is refused, so a hand-back in the wrong shape never reaches the person.
+  - An answer comment is the person's record. Only the person writes it, through the cockpit. An agent never
+    writes it for them, also not for a bless given in chat: the agent puts the item in front of the person.
+- **Why:** The person: "We're not accepting something without an estimate... that will throw errors everywhere,
+  and then somebody will have to fix this. Not grandfathering in." And: "the worker just can't send something back
+  that hasn't the right shape. This shouldn't happen."
+- **Plan:** CP1.3 adds the problem and the writer check. PL1 brings every existing card into shape.
+- **Applies to:** DEC-U50, DEC-U52, DEC-U66, the cockpit, every writer of issues, the worker brief.
+
+### DEC-U69 The cockpit's queue heads carry numbers only
+
+- **Change:** A queue head shows its count and one time pill: "12 · 3 h 20 min". There is no lead sentence.
+  - The time uses the largest sensible units: minutes, hours and minutes, or days and hours.
+  - "Blessed, waiting for a free worker" has no "building 3 of 4". What builds is under "Being worked on".
+  - The cockpit shows its own version. When a newer version is in Git, the version gets a star and links to the
+    file in Git for download.
+- **Why:** The person: "We have the buffer, we have the number, and then just give me a pill with the estimate
+  time... I think the whole line can go." And: "the cockpit can show us which version it has, and if there's a
+  newer one available, the version is going to have a star."
+- **Applies to:** DEC-U62, CP1.3.
