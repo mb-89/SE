@@ -58,6 +58,16 @@ it, and note it under "Changes at bless". Then start with step 2.
 Spikes are different: their output is the note the card's `where` names (claim held or failed, the numbers, the
 answers to the design input's questions). Their code may be thrown away, but keep the note honest.
 
+## Estimates and replies
+
+- Every design input has `estimate_min: <n>` in its front matter: your own guess of the minutes the build takes
+  (DEC-U50). Give your honest guess; nobody corrects it.
+- A question or a send-back from the person is answered on the issue through the integrator, never only in the
+  chat (DEC-U49): put the answer at the top of the "For the person" list, starting "Answer to your note:".
+
+- Every report that changes the design input or adds the Output gives one short sentence "What changed: ..." for
+  the version list at the top of the issue (DEC-U51). The integrator writes the row.
+
 ## Rules
 
 - Do not change `contracts.cue`, `integration.yaml`, a story or a test of chapter 6. If one is wrong, write a
