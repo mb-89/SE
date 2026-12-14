@@ -30,7 +30,7 @@ cross_cutting: [C5, C6, C10, C12, Q5, Q8, Q11, Q17]
 # Every page of IF4.c is its own work package (DEC-U26).
 pages:
   cockpit frame: PG5
-  cockpit queue view: WQ6
+  cockpit queue view: CP1
   cockpit plan view: PG6
   cockpit progress map: PG7
   cockpit process view: PG8
@@ -214,8 +214,8 @@ groups:
       HUB1.4: {title: Elements in the hub on first use, kind: enabler, serves: [DEC-U41], in: [HUB1.3, MF1.1, LOG1.1, IT1.1, CL1, HUB1.5, HUB1.6, HUB1.7], do: "Run the elements inside the hub process, each started per workspace on its first request; answer starting at once; state sets are key ranges in memory; an idle exit resets every value (DEC-U73).", out: element activation in the hub, where: [se/internal/hub/activate.go], test: "a first request to Log starts Log in the hub and is answered; a request during start gets starting at once; after an idle exit every value reads its default"}
       HUB1.5: {title: Values in KV, kind: enabler, serves: [DEC-U57, Q11.c], in: [HUB1.2, CL1], estimate_min: 120, do: "Turn on JetStream and keep every value in one in-memory KV bucket per workspace, seeded with the contract defaults (DEC-U73); port the held map, the .read responders and the fallback, then delete them.", out: values in KV, where: [se/internal/hub/route.go, se/internal/io/clock/], test: "a value outlives its writer; a read without a writer gives the default; a watch sees each write once; clock/minute is a KV key like any value", refs: ["ch5/i2/dependency-use.md, NATS point 2"]}
       HUB1.6: {title: Modules as micro services, kind: enabler, serves: [DEC-U57, Q17.b], in: [HUB1.5], estimate_min: 120, do: "Register each module with nats.go/micro (name, version, protocol version; one endpoint per request in a queue group); read $SRV.INFO at the start handshake and $SRV.STATS for time per request; delete the answering map.", out: micro services, where: [se/internal/hub/], test: "a second responder of one name in another process is refused; stats show each request"}
-      HUB1.7: {title: Claims and liveness from the server, kind: enabler, serves: [DEC-U57, Q17.b], in: [HUB1.5], estimate_min: 90, do: "Make claims and the one-copy lock KV keys made with Create; drop a connection's claims on its disconnect event; the client dialer follows the hub to a new port; delete the claim file.", out: server-side claims, where: [se/internal/hub/], test: "a killed claimer frees its claim; a second module copy is refused; a client follows a restarted hub"}
-      HUB1.8: {title: Real NATS in tests, kind: enabler, serves: [DEC-U57, Q11.b], in: [HUB1.6, HUB1.7], estimate_min: 90, do: "Replace the fake hub with an in-process NATS server (DontListen) in every test; delete hub/fake.go and testkit/fakehub.", out: real hub in tests, where: [se/internal/hub/, se/internal/testkit/], test: "the contract kit and the route tests pass on the real server within the cost budget"}
+      HUB1.7: {title: Claims and liveness from the server, kind: enabler, serves: [DEC-U57, Q17.b], in: [HUB1.5], estimate_min: 90, do: "Make claims and the one-copy lock KV keys made with Create; drop a connection's claims on its disconnect event; the client dialer follows the hub to a new port; delete the claim file; add Create to the value Bucket for claims (HUB1.5 finding).", out: server-side claims, where: [se/internal/hub/], test: "a killed claimer frees its claim; a second module copy is refused; a client follows a restarted hub; two worktrees never take one decision number (VC2.4, through vc.Claims)"}
+      HUB1.8: {title: Real NATS in tests, kind: enabler, serves: [DEC-U57, Q11.b], in: [HUB1.6, HUB1.7], estimate_min: 90, do: "Replace the fake hub with an in-process NATS server (DontListen) in every test; delete hub/fake.go and testkit/fakehub; the in-process server replaces HUB1.5's memBucket fake (HUB1.5 finding); serve help/ask, so the shell's se help stops printing not implemented (EX1.3 finding).", out: real hub in tests, where: [se/internal/hub/, se/internal/testkit/], test: "the contract kit and the route tests pass on the real server within the cost budget"}
 
   LOG1:
     title: Log
@@ -273,10 +273,11 @@ groups:
     review: person
     packages:
       PG1.1: {title: Page frame, kind: port, serves: [IF4.c], in: [MSG1.2], do: "Build one self-contained page frame on obs-html.", out: base page frame, where: [se/internal/pages/frame/], test: "a page opens offline in one file", refs: ["obs-html and obs-html-style-generic: the frame and style to reuse (DEP6)"]}
-      PG1.2: {title: Server first, own data second, kind: feature, serves: [DEC-2a], in: [PG1.1, MSG1.2], do: "Ask SE's server first, fall back to the page's own data.", out: data source switch, where: [se/internal/pages/data/], test: "live with SE running, from its own data without", names: [pages/open]}
+      PG1.2: {title: "Server first, own data second", kind: feature, serves: [DEC-2a], in: [PG1.1, MSG1.2], do: "Ask SE's server first, fall back to the page's own data.", out: data source switch, where: [se/internal/pages/data/], test: "live with SE running, from its own data without", names: [pages/open]}
       PG1.3: {title: Save in place, kind: feature, serves: [DEC-2b, IF5.b], in: [PG1.1, SP5], do: "Save answers in place, or download where the browser cannot.", out: save in place, where: [se/internal/pages/save/], test: "saved in place in Chrome and Edge, downloaded elsewhere"}
-      PG1.4: {title: One style, view and form, kind: feature, serves: [IF4.c, F44.c], in: [PG1.1], do: "Render any template as a view in the one style.", out: view rendering, where: [se/internal/pages/view/], test: "every template renders as a view from the base"}
+      PG1.4: {title: "One style, view and form", kind: feature, serves: [IF4.c, F44.c], in: [PG1.1], do: "Render any template as a view in the one style.", out: view rendering, where: [se/internal/pages/view/], test: "every template renders as a view from the base", held: "Sent back by the person. Waits until CP1 (queue and cockpit) is built. Next design starts from three modes per template: standalone HTML page; embedded in the flow of another page; row in a table whose header values the table chooses from front matter, expandable to the full template content."}
       PG1.5: {title: Page test kit, kind: tool, serves: [IF4.f], in: [PG1.1], do: "Test a page in a real browser with screenshots and server refusals.", out: page test kit, where: [se/tests/pages/], test: "a clipped label, an overflow and an enabled unavailable action each fail the kit"}
+      PG1.6: {title: Pages on the real hub, kind: feature, serves: [IF4.c, DEC-U46, DEC-U64], in: [PG1.2, HUB1.7, AT1.5], estimate_min: 120, do: "Give PG1.2 its real parts: a browser door, the Git door's Exclude, the page sidecar and declared output; build its real suite; read a returned page through pages/snapshot (DEC-U75).", out: served pages for real, where: [se/internal/pages/data/, se/internal/io/], test: "PG1.2's O-6, O-7, O-11 and S-R1 pass; a returned snapshot's comments become notes"}
 
   # ---------------------------------------------------------------- spikes after the enabler phase
   SP2:
@@ -351,8 +352,8 @@ groups:
     review: person
     packages:
       IT2.1: {title: Name a value and use it, kind: feature, serves: [F63.a, F63.b, F63.e], in: [IT1.4], do: "Name a value in any item and show it at every linked use.", out: named values, where: [se/internal/items/values/name.go], test: "a value shows in two documents; a link to a missing name is an error"}
-      IT2.2: {title: Changes and guesses, kind: feature, serves: [F63.c, F63.d], in: [IT2.1], do: "Show a changed value everywhere and mark guesses at each use.", out: value updates, where: [se/internal/items/values/change.go], test: "a change reaches both uses and makes both items out of date; a guess shows its mark"}
-      IT2.3: {title: Derivations, kind: feature, serves: [C11.a, C11.b, C11.c, C11.d], in: [IT2.1], do: "Compute derivations as CUE expressions over named values; refuse flow; cache with its inputs.", out: derivations, where: [se/internal/items/values/derive.go], test: "a derivation with a condition is refused; a changed input marks a cached result out of date"}
+      IT2.2: {title: Changes and guesses, kind: feature, serves: [F63.c, F63.d], in: [IT2.1], do: "Show a changed value everywhere and mark guesses at each use; keep the old inputs of a derived value so a checkpoint can compare it; an item with a derived value lists inputs from other items as uses, so a change there makes it out of date: check this is not too noisy (IT2.3 findings).", out: value updates, where: [se/internal/items/values/change.go], test: "a change reaches both uses and makes both items out of date; a guess shows its mark"}
+      IT2.3: {title: Derivations, kind: feature, serves: [C11.a, C11.b, C11.c, C11.d], in: [IT2.1], do: "Compute derivations as CUE expressions over named values; refuse flow; cache with its inputs; the value shape becomes a CUE definition and IT2.1's Go parser goes (IT2.2 finding).", out: derivations, where: [se/internal/items/values/derive.go], test: "a derivation with a condition is refused; a changed input marks a cached result out of date; units are checked (IT2.1 Parse gives float64 and a unit text)"}
 
   IT3:
     title: The filter language
@@ -385,9 +386,9 @@ groups:
     review: person
     packages:
       PS1.1: {title: Steps with parameters, kind: feature, serves: [F43, DEC-6a], in: [SP2, IT1.3], do: "Model a step once in CUE and use it with parameters.", out: step model, where: [se/internal/process/model.go], test: "a step used twice with different parameters; an undeclared parameter is refused"}
-      PS1.2: {title: Guidance per step, kind: feature, serves: [F8.a, DEC-6b, DEC-6e], in: [PS1.1], do: "Tag guidance per step, pinned per use; load only what a step needs.", out: resolved steps, where: [se/internal/process/guidance.go], test: "a session loads only its step's guidance", names: [steps/resolved]}
+      PS1.2: {title: Guidance per step, kind: feature, serves: [F8.a, DEC-6b, DEC-6e], in: [PS1.1], do: "Tag guidance per step, pinned per use; load only what a step needs. steps/resolved carries the step's model (PS1.3 finding); the writer of steps/resolved fills inputs, owns and def_hash from process.Use; all steps share the #Step hash, so put the resolved hash in SE-Inputs too (WQ1.1 findings).", out: resolved steps, where: [se/internal/process/guidance.go], test: "a session loads only its step's guidance", names: [steps/resolved]}
       PS1.3: {title: Chapters 1 to 4 in CUE, kind: content, serves: [F43], in: [PS1.1], do: "Port the board's step models of chapters 1 to 4 into CUE.", out: chapters 1 to 4, where: [se/process/chapters/1-4/], test: "every step of chapters 1 to 4 resolves; each step model row of the export is in one step", refs: ["board-export/work.md, Step models: the source; not the old model.toml"]}
-      PS1.4: {title: Chapters 5 to 8 in CUE, kind: content, serves: [F43], in: [PS1.1], do: "Port the board's step models of chapters 5 to 8 into CUE.", out: chapters 5 to 8, where: [se/process/chapters/5-8/], test: "every step of chapters 5 to 8 resolves; each step model row of the export is in one step", refs: ["board-export/work.md, Step models: the source; not the old model.toml"]}
+      PS1.4: {title: Chapters 5 to 8 in CUE, kind: content, serves: [F43], in: [PS1.1, PS1.3], do: "Port the board's step models of chapters 5 to 8 into CUE; share PS1.3's export parser boardModels.", out: chapters 5 to 8, where: [se/process/chapters/5-8/], test: "every step of chapters 5 to 8 resolves; each step model row of the export is in one step", refs: ["board-export/work.md, Step models: the source; not the old model.toml"]}
 
   PS2:
     title: Templates with inheritance
@@ -395,11 +396,12 @@ groups:
     review: person
     packages:
       PS2.1: {title: Derived templates, kind: feature, serves: [F44.a, DEC-8a], in: [SP2], do: "Derive and nest templates in CUE.", out: template model, where: [se/internal/templates/derive.go], test: "a child that changes one field resolves to the parent with that change"}
-      PS2.2: {title: Items checked against templates, kind: feature, serves: [F44.d, F8.f], in: [PS2.1, IT1.3], do: "Check each item's fields and each step's outputs against templates.", out: template findings, where: [se/internal/templates/check.go], test: "a wrong type, an unknown and a missing field give three errors", names: [findings/process]}
+      PS2.2: {title: Items checked against templates, kind: feature, serves: [F44.d, F8.f], in: [PS2.1, IT1.3], do: "Check each item's fields and each step's outputs against templates; walk the fields and check closedness and required fields against the template value, because CUE's Validate stops at the first conflict; build the CUE value from JSON bytes so integers stay integers; remove DI1.1's and DI1.2's Go section lists (PS2.6 finding).", out: template findings, where: [se/internal/templates/check.go], test: "a wrong type, an unknown and a missing field give three errors", names: [findings/process]}
       PS2.3: {title: Template versions frozen, kind: feature, serves: [F44.b], in: [PS2.2], do: "Freeze template and step versions when work on an item starts.", out: frozen versions, where: [se/internal/templates/freeze.go], test: "a changed template leaves a started item on the old version until moved"}
       PS2.4: {title: One home per item, kind: feature, serves: [F44.c], in: [PS2.2, VC1.1], do: "Refuse a commit that adds a derived file.", out: one-home check, where: [se/internal/templates/home.go], test: "a commit with a derived view is refused"}
       PS2.5: {title: One data language, kind: tool, serves: [C10], in: [PS2.2], do: "Find data files in any language other than YAML outside the list.", out: data language check, where: [se/internal/checks/datalang/], test: "a planted TOML file is a finding; protocol files pass"}
       PS2.6: {title: Work item template, kind: content, serves: [F56.b, F56.c], in: [PS2.1], do: "Write the card, design input and design output shapes as templates.", out: work item template, where: [se/process/templates/work-item/], test: "the preliminary design inputs check clean", refs: ["prelim/README.md: both shapes"]}
+      PS2.9: {title: Templates from se-templates, kind: port, serves: [DEC-U78, DEC-2c], in: [PS2.1, PS2.6, PS2.7, PS2.8, ST1.6, IN1.8], estimate_min: 120, do: "Move SE's templates into se-templates (the work item, requirement and RAID templates included); load every template set as a component, overlaid by name, the project's own last; bring se-templates to today's SE (se.yaml, no TOML); the overlay changes only help.Templates; name each layer as a source label in se help answers (EX1.3 finding).", out: one template mechanism, where: [se/internal/templates/, se-templates], test: "a project template overlays a generic one of the same name; SE embeds no template; help and the item check read the same set"}
       PS2.7: {title: Requirement template, kind: content, serves: [F31.a, F44.d], in: [PS2.2], do: "Write the requirement template, its facets included, and show it as a draft in the design input.", out: requirement template, where: [se/process/templates/requirement/], test: "a sample requirement checks clean against it; a wrong one gives findings", refs: ["ch5/i2/records.md DEC-U65"]}
       PS2.8: {title: RAID template, kind: content, serves: [F22.c, F44.d], in: [PS2.2], do: "Write the RAID entry template and show it as a draft in the design input.", out: RAID template, where: [se/process/templates/raid/], test: "a sample entry checks clean against it; a wrong one gives findings", refs: ["ch5/i2/records.md DEC-U65"]}
 
@@ -427,7 +429,7 @@ groups:
     element: Process steps
     review: person
     packages:
-      PS5.1: {title: Gate steps, kind: feature, serves: [F61.a, F61.b, F61.c], in: [PS1.1], do: "Model gate preparation, the fresh reviewer and the review rounds.", out: gate steps, where: [se/process/gates/], test: "the reviewer gets only the exported chapter and the method", names: [steps/gates]}
+      PS5.1: {title: Gate steps, kind: feature, serves: [F61.a, F61.b, F61.c], in: [PS1.1, WQ1.1, PS1.3, PS1.4], do: "Model gate preparation, the fresh reviewer and the review rounds. Gate states go into the Work queue's state, as step states do (WQ1.1); steps/gates keeps only the static gate. Then install chapters 1 to 7 with the gates and remove the five old steps (PS1.4 finding, DEC-U52).", out: gate steps, where: [se/process/gates/], test: "the reviewer gets only the exported chapter and the method", names: [steps/gates]}
       PS5.2: {title: Gate verdict, kind: feature, serves: [F61.d, Q9.b], in: [PS5.1, PS3.5, VC2.3], do: "Record the gate verdict as a reserved act, commit it and call vc.PushGate.", out: gate verdict, where: [se/internal/process/gate.go], test: "an agent's verdict is refused; the person's is recorded with who and when", names: [gate/verdict]}
       PS5.3: {title: Notes before a gate, kind: feature, serves: [F61.e, F61.g, F53.d], in: [PS5.1, LN1.4], do: "Refuse to open a gate while a note lacks a disposition.", out: gate notes check, where: [se/internal/process/gatenotes.go], test: "an open note blocks the gate; open points enter it"}
       PS5.4: {title: Delta reviews, kind: feature, serves: [F61.f, F37.e], in: [PS5.1, CK2.5], do: "Give a late change a delta review at each gate it crosses.", out: delta reviews, where: [se/internal/process/delta.go], test: "per case: tools only, delta, full review"}
@@ -509,7 +511,7 @@ groups:
       CK5.1: {title: Release branch in the background, kind: feature, serves: [F15.a], in: [CK1.2, VC1.1], do: "Merge dev into the release branch locally while work goes on.", out: release merge, where: [se/internal/release/merge.go], test: "work goes on during the merge", names: [release/start]}
       CK5.2: {title: Release suite, kind: feature, serves: [F15.b, C6], in: [CK5.1, CK3.1], do: "Run suite-only tests and tests without a passing result.", out: release suite run, where: [se/internal/release/suite.go], test: "a second run reuses passed results"}
       CK5.3: {title: Full strictness, kind: feature, serves: [F15.c, F15.d, Q9.a], in: [CK5.1, CK1.3], do: "Run every monitor at full strictness with project settings only.", out: strict findings, where: [se/internal/release/strict.go], test: "a warning-level rule reports; a chat setting is ignored"}
-      CK5.4: {title: Confirm, push and tag, kind: feature, serves: [F15.e, F1.d], in: [CK5.2, CK5.3, PS3.5], do: "Push and tag after the person confirms a clean release.", out: release confirmation, where: [se/internal/release/ship.go], test: "a warning blocks the push; an agent's confirmation is refused; the release lists its tested systems", names: [release/confirm, release/status]}
+      CK5.4: {title: "Confirm, push and tag", kind: feature, serves: [F15.e, F1.d], in: [CK5.2, CK5.3, PS3.5], do: "Push and tag after the person confirms a clean release.", out: release confirmation, where: [se/internal/release/ship.go], test: "a warning blocks the push; an agent's confirmation is refused; the release lists its tested systems", names: [release/confirm, release/status]}
       CK5.5: {title: Release notes, kind: feature, serves: [DEC-9f], in: [CK5.4, PR1], do: "Write release notes with git-cliff.", out: release notes, where: [se/internal/release/notes.go], test: "notes list the commits since the last tag"}
       CK5.6: {title: Publish, kind: feature, serves: [F15.f], in: [CK5.4, VC3.2], do: "Publish artifacts and pages beside the development pages.", out: published release, where: [se/internal/release/publish.go], test: "artifacts and both page versions reach a fake target"}
 
@@ -530,7 +532,7 @@ groups:
       AB1.1: {title: Harness plugin, kind: port, serves: [IF1.g, DEC-3a, DEC-3d], in: [RG1.3], do: "Generate the harness plugin from the registry and register it.", out: harness plugin, where: [se/internal/agent/plugin/], test: "the plugin installs in Claude Code with the MCP entry and is gone after uninstall", trivial: true}
       AB1.2: {title: Hook client, kind: port, serves: [IF1.b, DEC-3b], in: [HUB1.2, MSG1.2], do: "Turn each hook event into a hub message and a verdict into the answer.", out: se-hook client, where: [se/cmd/se-hook/], test: "a recorded session passes through; under 50 ms per call", names: [session/events], trivial: true}
       AB1.3: {title: Identify at start, kind: feature, serves: [F1.b], in: [AB1.2], do: "Name SE and its documentation in the first message.", out: start identification, where: [se/internal/agent/start/identify.go], test: "the first message or the status bar shows both"}
-      AB1.4: {title: Guidance to the agent, kind: feature, serves: [IF1.c], in: [AB1.2, PS1.2], do: "Give the agent only the guidance its step needs.", out: guidance delivery, where: [se/internal/agent/guidance.go], test: "a session's loaded guidance matches its step"}
+      AB1.4: {title: Guidance to the agent, kind: feature, serves: [IF1.c], in: [AB1.2, PS1.2], do: "Give the agent only the guidance its step needs, with the step's model in the step context (PS1.3 finding).", out: guidance delivery, where: [se/internal/agent/guidance.go], test: "a session's loaded guidance matches its step"}
 
   AB2:
     title: The start port and its ACP adapter
@@ -556,7 +558,7 @@ groups:
     element: Agent binding
     review: person
     packages:
-      AB4.1: {title: Pre-tool hook asks, kind: feature, serves: [F51.a, DEC-7d], in: [AB1.2, PS3.1], do: "Ask the hub for a verdict before each tool call.", out: hook door, where: [se/internal/agent/doors/hook.go], test: "a blocked tool call is refused at the hook", trivial: true}
+      AB4.1: {title: Pre-tool hook asks, kind: feature, serves: [F51.a, DEC-7d], in: [AB1.2, PS3.1], do: "Ask the hub for a verdict before each tool call; in plugin.Hooks, match all tools on PreToolUse (AB1.1) and add UserPromptExpansion and UserPromptSubmit for se-hook (AB6).", out: hook door, where: [se/internal/agent/doors/hook.go], test: "a blocked tool call is refused at the hook", trivial: true}
       AB4.2: {title: Permission request asks, kind: feature, serves: [DEC-7d], in: [AB2.2, PS3.1], do: "Ask the hub for a verdict on each ACP permission request.", out: ACP door, where: [se/internal/agent/doors/acp.go], test: "a blocked call is refused at the permission request", trivial: true}
       AB4.3: {title: State after a compaction, kind: feature, serves: [F4.c, DEC-7b], in: [AB1.2, VC2.2], do: "Restate the session's state after a compaction.", out: restated state, where: [se/internal/agent/doors/compact.go], test: "after a compaction the next turn starts with the state"}
 
@@ -565,7 +567,7 @@ groups:
     element: Agent binding
     review: person
     packages:
-      AB5: {title: Status bar, kind: feature, serves: [IF4.a], in: [SP6, WQ1.1], do: "Show SE's status row under the prompt, else a start report.", out: status bar, where: [se/internal/agent/statusbar/], test: "the row shows on each surface the spike held; else the start report"}
+      AB5: {title: Status bar, kind: feature, serves: [IF4.a], in: [SP6, WQ1.1], do: "Show SE's status row under the prompt, else a start report; keep one resume text (VC2.2 Resume or state.Status.Lines) and remove the other (DEC-U52); read step states from work/state.steps (WQ1.1 finding).", out: status bar, where: [se/internal/agent/statusbar/], test: "the row shows on each surface the spike held; else the start report; one resume text is left"}
 
   AB6:
     title: Typed commands
@@ -596,9 +598,9 @@ groups:
     element: Pages
     review: person
     packages:
-      PG3.1: {title: Review copy, kind: feature, serves: [F59.a, IF5.a], in: [PG1.1], do: "Export a document as one offline HTML review copy.", out: review copy, where: [se/internal/pages/review/export.go], test: "the copy opens with the network off"}
+      PG3.1: {title: Review copy, kind: feature, serves: [F59.a, IF5.a], in: [PG1.1], do: "Export a document as one offline HTML review copy.", out: review copy, where: [se/internal/pages/review/export.go], test: "the copy opens with the network off", names: [pages/snapshot]}
       PG3.2: {title: Comments in the file, kind: feature, serves: [F59.b, DEC-2d], in: [PG3.1], do: "Let a colleague comment in the file with only a browser.", out: in-file comments, where: [se/internal/pages/review/comments/], test: "comments survive a save in a common browser"}
-      PG3.3: {title: Comments brought back, kind: feature, serves: [F59.c, F59.d], in: [PG3.2], do: "Put each returned comment at its place, from several copies.", out: comment import, where: [se/internal/pages/review/import.go], test: "two copies merge at their places; a lost place names the nearest"}
+      PG3.3: {title: Comments brought back, kind: feature, serves: [F59.c, F59.d], in: [PG3.2], do: "Put each returned comment at its place, from several copies; comments.Checker.Read gives the whole island, so split it by author before Intake.Take (PG3.2 finding).", out: comment import, where: [se/internal/pages/review/import.go], test: "two copies merge at their places; a lost place names the nearest"}
 
   PG4:
     title: Reserved acts on a page
@@ -612,49 +614,42 @@ groups:
     element: Pages
     review: person
     packages:
-      PG5: {title: Cockpit frame, kind: page, serves: [IF4.c, IF4.e], in: [PG1.5, IT3.2], do: "Design and build the cockpit frame: views, navigation, filter box.", out: cockpit frame page, where: [se/process/pages/cockpit/], test: "page test kit passes; every view reachable; one filter for every list"}
-
-  WQ6:
-    title: The cockpit's queue view
-    element: Work queue
-    review: person
-    packages:
-      WQ6: {title: Queue view, kind: page, serves: [F56.a, F57.c, DEC-2e], in: [PG5, WQ5.1], do: "Design and build the queue view: your queue, buffer, work in progress.", out: queue view, where: [se/process/pages/cockpit/queue/], test: "page test kit passes; a ticket per waiting item, offline and live", names: [work/packages]}
+      PG5: {title: Cockpit frame, kind: page, serves: [IF4.c, IF4.e], in: [CP1, PG1.5, IT3.1], do: "Design and build the frame of the cockpit file: views, navigation, filter box (DEC-U77).", out: cockpit frame, where: [tools/cockpit/], test: "page test kit passes; every view reachable; one filter for every list, run in the browser"}
 
   PG6:
     title: Cockpit plan view
     element: Pages
     review: person
     packages:
-      PG6: {title: Plan view, kind: page, serves: [F57.a, F57.b, F53.a], in: [PG5, WQ7.1], do: "Design and build the plan view with its bless and backlogging.", out: plan view, where: [se/process/pages/cockpit/plan/], test: "page test kit passes; bless and backlog are reserved acts"}
+      PG6: {title: Plan view, kind: page, serves: [F57.a, F57.b, F53.a], in: [PG5, WQ7.1], do: "Design and build the plan view in the cockpit file, with its bless and backlogging (DEC-U77).", out: plan view, where: [tools/cockpit/], test: "page test kit passes; bless and backlog are reserved acts"}
 
   PG7:
     title: Cockpit progress map
     element: Pages
     review: person
     packages:
-      PG7: {title: Progress map, kind: page, serves: [F58.a, F58.b], in: [PG5, PL1.4], do: "Design and build the progress map with streams and projections.", out: progress map, where: [se/process/pages/cockpit/progress/], test: "page test kit passes; no measured time leaves the machine"}
+      PG7: {title: Progress map, kind: page, serves: [F58.a, F58.b], in: [PG5, PL1.4], do: "Design and build the progress map in the cockpit file, with streams and projections (DEC-U77).", out: progress map, where: [tools/cockpit/], test: "page test kit passes; no measured time leaves the machine"}
 
   PG8:
     title: Cockpit process view
     element: Pages
     review: person
     packages:
-      PG8: {title: Process view, kind: page, serves: [F61.d, F7.b], in: [PG5, PS5.2, WQ1.1], do: "Design and build the process view with step states and gates.", out: process view, where: [se/process/pages/cockpit/process/], test: "page test kit passes; a gate is blessed on the page"}
+      PG8: {title: Process view, kind: page, serves: [F61.d, F7.b], in: [PG5, PS5.2, WQ1.1], do: "Design and build the process view in the cockpit file, with step states and gates (DEC-U77); read step states from work/state.steps (WQ1.1 finding).", out: process view, where: [tools/cockpit/], test: "page test kit passes; a gate is blessed on the page"}
 
   PG9:
     title: Cockpit trace view
     element: Pages
     review: person
     packages:
-      PG9: {title: Trace view, kind: page, serves: [F31.a, F31.c], in: [PG5, CK2.3], do: "Design and build the trace view.", out: trace view, where: [se/process/pages/cockpit/trace/], test: "page test kit passes; orphans and suspects show"}
+      PG9: {title: Trace view, kind: page, serves: [F31.a, F31.c], in: [PG5, CK2.3], do: "Design and build the trace view in the cockpit file (DEC-U77).", out: trace view, where: [tools/cockpit/], test: "page test kit passes; orphans and suspects show"}
 
   PG10:
     title: Cockpit settings view
     element: Pages
     review: person
     packages:
-      PG10: {title: Settings view, kind: page, serves: [F11.a, F11.f], in: [PG5, ST1.4], do: "Design and build the settings view with project changes.", out: settings view, where: [se/process/pages/cockpit/settings/], test: "page test kit passes; a project change is a reserved act"}
+      PG10: {title: Settings view, kind: page, serves: [F11.a, F11.f], in: [PG5, ST1.4], do: "Design and build the settings view in the cockpit file, with project changes (DEC-U77).", out: settings view, where: [tools/cockpit/], test: "page test kit passes; a project change is a reserved act"}
 
   PG11:
     title: Work item page
@@ -698,7 +693,7 @@ groups:
     review: person
     packages:
       WQ1.1: {title: Step states, kind: port, serves: [F7.b, F4.f, DEC-6c], in: [PS1.1, VC2.1], do: "Derive green, unknown and out of date from input hashes.", out: step states, where: [se/internal/work/state/], test: "a changed step and its readers turn out of date or unknown; no state file", names: [work/state], open: ["Gate 5 GN5-4: do uncommitted edits count as changed inputs, and is the lock file an input under F4.f?"]}
-      WQ1.2: {title: What next, kind: port, serves: [F7.a, F7.f], in: [WQ1.1], do: "Answer the earliest out-of-date step, or done, without changing state.", out: next answer, where: [se/internal/work/next.go], test: "two calls give the same answer; a broken state is named", names: [next/get]}
+      WQ1.2: {title: What next, kind: port, serves: [F7.a, F7.f], in: [WQ1.1], do: "Answer the earliest out-of-date step, or done, without changing state; run WQ1.1's state Writer in the Work module and build its hub adapter (vc/read, items/changed) (WQ1.1 finding).", out: next answer, where: [se/internal/work/next.go], test: "two calls give the same answer; a broken state is named", names: [next/get]}
       WQ1.3: {title: By role and from the flow, kind: feature, serves: [F7.c, F7.d, DEC-6d], in: [WQ1.2], do: "Answer per role, from the flow where one runs.", out: role answers, where: [se/internal/work/role.go], test: "per role; with and without a flow"}
       WQ1.4: {title: The one thing, kind: feature, serves: [F7.e], in: [WQ1.2], do: "End every answer with the one decision needed, or none.", out: one-thing line, where: [se/internal/work/onething.go], test: "every answer ends with the need or none"}
       WQ1.5: {title: Recover, kind: feature, element: Items, serves: [F4.e], in: [WQ1.1, VC2.1], do: "Name what broke and go back on the person's yes.", out: recovery, where: [se/internal/work/recover.go], test: "a seeded breaking change is undone; a conflicting state goes back to the last good one"}
@@ -721,7 +716,7 @@ groups:
       WQ3.2: {title: Buffer marks, kind: feature, serves: [F57.c, C1.d], in: [WQ3.1, WQ5.1], do: "Start workers at the low mark; stop them above the high mark.", out: buffer control, where: [se/internal/work/dispatch/buffer.go], test: "at 7 waiting the count stays; at 5 one starts; at 11 one finishes and stops"}
       WQ3.3: {title: Front choice, kind: feature, serves: [F57.c], in: [WQ3.2], do: "Send the next worker to the front with fewer items waiting.", out: front choice, where: [se/internal/work/dispatch/front.go], test: "the new worker goes to the front with fewer waiting"}
       WQ3.4: {title: Cap outside the flow, kind: feature, serves: [C1.d], in: [WQ3.1, ST1.1], do: "Keep the worker cap outside the flow.", out: cap, where: [se/internal/work/dispatch/cap.go], test: "outside the flow a second worker waits for the first"}
-      WQ3.5: {title: One taker, kind: feature, serves: [F57.d, IF5.c], in: [WQ3.1], do: "Let one taker own a package; refuse a second take.", out: take rule, where: [se/internal/work/dispatch/take.go], test: "per taker, the hand-filled form included; a second take is refused"}
+      WQ3.5: {title: One taker, kind: feature, serves: [F57.d, IF5.c], in: [WQ3.1], do: "Let one taker own a package through push.Claim; refuse a second take; free a dead taker's claim (WQ4.1 C7).", out: take rule, where: [se/internal/work/dispatch/take.go], test: "per taker, the hand-filled form included; a second take is refused; a claim whose taker is gone can be taken again"}
 
   WQ4:
     title: Workers push their own package
@@ -729,7 +724,7 @@ groups:
     review: person
     packages:
       WQ4.1: {title: Claim by branch, kind: feature, serves: [DEC-9c], in: [VC1.2], do: "Claim a package by pushing its branch.", out: claims, where: [se/internal/work/push/claim.go], test: "the second claim of one package is refused", trivial: true}
-      WQ4.2: {title: Merge, gate, push, kind: feature, serves: [C1.b, C13, DEC-9a, DEC26], in: [WQ4.1, CK1.2, CK3.1], do: "Merge dev, gate the merged tree, push with lease or retry.", out: package push, where: [se/internal/work/push/push.go], test: "two workers push in turn without a lost change; no CI", names: [push/package]}
+      WQ4.2: {title: "Merge, gate, push", kind: feature, serves: [C1.b, C13, DEC-9a, DEC26], in: [WQ4.1, CK1.2, CK3.1], do: "Merge dev, gate the merged tree, push to push.Branch(id) with the remote's id as lease, or retry; squash or keep the empty claim commit (WQ4.1).", out: package push, where: [se/internal/work/push/push.go], test: "two workers push in turn without a lost change; no CI", names: [push/package]}
       WQ4.3: {title: Pull request for the package, kind: feature, serves: [C1.b], in: [WQ4.2, VC3.2], do: "Open a pull request naming the issue without a closing keyword.", out: package pull request, where: [se/internal/work/push/pr.go], test: "GitHub marks it merged; the issue stays open until SE closes it", trivial: true}
 
   WQ5:
@@ -737,7 +732,7 @@ groups:
     element: Work queue
     review: person
     packages:
-      WQ5.1: {title: The person's queue, kind: feature, serves: [F56.a, DEC21], in: [WQ2.1, DI1.1], do: "List waiting items in plan order once their checks pass.", out: person's queue, where: [se/internal/work/queue.go], test: "an item with a failing check is not listed"}
+      WQ5.1: {title: The person's queue, kind: feature, serves: [F56.a, DEC21], in: [WQ2.1, DI1.1], do: "List waiting items in plan order once their checks pass.", out: person's queue, where: [se/internal/work/queue.go], test: "an item with a failing check is not listed", names: [work/packages]}
       WQ5.2: {title: Input bless, kind: feature, serves: [F56.b], in: [WQ5.1, PS3.5], do: "Freeze the design input on the person's bless.", out: input bless, where: [se/internal/work/bless/input.go], test: "a blessed input refuses changes", names: [work/bless]}
       WQ5.3: {title: Output bless, kind: feature, serves: [F56.c, DEC-9b], in: [WQ5.2, DI1.2], do: "Bind the output bless to its content hash; refuse it while tests fail.", out: output bless, where: [se/internal/work/bless/output.go], test: "a failing test run blocks the bless; a deviation is listed"}
       WQ5.4: {title: Send back, kind: feature, serves: [F56.d], in: [WQ5.3], do: "Send a tab back with a note and count the round.", out: send back, where: [se/internal/work/bless/sendback.go], test: "a sent-back tab is reworked and counted", names: [work/send-back]}
@@ -756,7 +751,7 @@ groups:
       WQ7.3: {title: Offer per role, kind: feature, serves: [F57.g], in: [WQ1.3], do: "Offer the flow's waiting actions per role through one interface.", out: flow offer, where: [se/internal/work/flow/offer.go], test: "each system runs alone"}
       WQ7.4: {title: Backlog and unbacklog, kind: feature, serves: [F53.a, F53.e], in: [PS3.5, CK2.4], do: "Backlog an item as a reserved act; unbacklog it later.", out: backlog acts, where: [se/internal/work/backlog.go], test: "an agent's backlog is refused; unbacklog a parent, backlog a child", names: [work/backlog, work/unbacklog]}
       WQ7.5: {title: Streams and sync points, kind: feature, serves: [F58.a, F58.c], in: [PL1.2], do: "Run streams inside chapter 7 and wait at sync points.", out: streams, where: [se/internal/work/streams.go], test: "a stream that crosses a gate is refused; a fast stream waits"}
-      WQ7.6: {title: se status, kind: feature, serves: [F10.a, F4.d], in: [WQ1.1, CK1.3], do: "Show findings and work state in the shell without an agent.", out: se status, where: [se/internal/work/status.go], test: "with no agent, se status counts a seeded finding"}
+      WQ7.6: {title: se status, kind: feature, serves: [F10.a, F4.d], in: [WQ1.1, CK1.3], do: "Show findings and work state in the shell without an agent; read step states from work/state.steps (WQ1.1 finding).", out: se status, where: [se/internal/work/status.go], test: "with no agent, se status counts a seeded finding"}
       WQ7.7: {title: Escalate and stay free to talk, kind: feature, serves: [C1.c, C1.f], in: [WQ3.1], do: "Send what a worker cannot do to the SE agent; answer within a minute.", out: escalation, where: [se/internal/work/escalate.go], test: "a message during a long step is answered in time"}
 
   # ---------------------------------------------------------------- learn
@@ -769,6 +764,7 @@ groups:
       LN1.2: {title: Notes artifact or local files, kind: feature, serves: [F54.b, DEC20], in: [LN1.1, AB7, MSG1.2], do: "Keep notes in the notes artifact, else in local files.", out: note store choice, where: [se/internal/learn/notes/store.go], test: "per harness: artifact where offered, else local"}
       LN1.3: {title: Field report, kind: feature, serves: [F54.c, DEC-10b], in: [LN1.2, PC1], do: "Map each note of a done worker to a finding or close it.", out: field report, where: [se/internal/learn/notes/report.go], test: "every note accounted for; learnings in the DEC-U29 format; no report for an empty session"}
       LN1.4: {title: Collectors, kind: feature, serves: [F54.c, IF1.f], in: [LN1.2, MSG1.2], do: "Collect open notes at a gate and a retro; delete what was collected.", out: note collectors, where: [se/internal/learn/notes/collect.go], test: "an open main-session note is collected by the next gate and the next retro", names: [notes/collect, notes/open, notes/list]}
+      LN1.6: {title: Open notes after an idle stop, kind: feature, serves: [F54.c, DEC-U73], in: [LN1.2, HUB1.4], estimate_min: 45, do: "At Learn's start, rebuild notes/open from the local store and the artifact's mirror; the hub keeps no value over an idle stop (DEC-U73).", out: open notes at start, where: [se/internal/learn/notes/], test: "after an idle stop the open count equals the notes kept"}
       LN1.5: {title: Scripts committed, kind: feature, serves: [F54.e], in: [LN1.3], do: "Commit each ad hoc script with its output and name it.", out: script record, where: [se/internal/learn/scripts.go], test: "a session that ran a script leaves it committed and named"}
 
   LN2:
@@ -821,14 +817,14 @@ groups:
     element: Undo
     review: person
     packages:
-      UN1: {title: Undo as a side tool, kind: tool, serves: [F4.e, Q19.b, DEC-4d], in: [TL1.1], do: "Go one step back through Git's reflog; count each use in the Log (DEC-U58), locally.", out: se tool undo, where: [tools/undo/], test: "undo of a commit, a merge and a checkout; nothing pushed; each use logged"}
+      UN1: {title: Undo as a side tool, kind: tool, serves: [F4.e, Q19.b, DEC-4d], in: [TL1.1], do: "Go one step back through Git's reflog; count each use in the Log (DEC-U58), locally.", out: se tool undo, where: [tools/undo/], test: "undo of a commit, a merge and a checkout; nothing pushed; each use logged; undo outside a repository says nothing to undo (TL1.1 L-9); the help of tool undo names the reflog, not jj"}
 
   CP1:
     title: Cockpit
     element: Work queue
     review: person
     packages:
-      CP1: {title: Cockpit as one HTML file on GitHub, kind: tool, serves: [DEC-U43, DEC-U27, IF6.b, IF4.f], in: [SP4, SP5], do: "Show the person's three queues from GitHub issues and write their answers back.", out: cockpit page, where: [tools/cockpit/], test: "opens from disk with no install; a bless writes a label and a comment; an unchanged poll costs no rate; the token help walks a first use"}
+      CP1: {title: Cockpit as one HTML file on GitHub, kind: tool, serves: [DEC-U43, DEC-U27, IF6.b, IF4.f, F56.a, F57.c, DEC-2e, DEC-U77], in: [SP4, SP5], do: "Show the person's three queues from GitHub issues and write their answers back.", out: cockpit page, where: [tools/cockpit/], test: "opens from disk with no install; a bless writes a label and a comment; an unchanged poll costs no rate; the token help walks a first use"}
 
   EX1:
     title: Help
@@ -837,6 +833,7 @@ groups:
     packages:
       EX1.1: {title: One help, kind: port, serves: [F8.g, DEC-6f, DEC-U1], in: [MF1.2, RG1.2], do: "Answer from the manifests' help entries and name the command.", out: se help, where: [se/internal/help/], test: "every command, term and topic is found; help changes nothing", names: [help/ask]}
       EX1.2: {title: Resolved values with source, kind: feature, serves: [F8.g], in: [EX1.1, ST1.1], do: "Show how a value resolves, with its source.", out: resolution answers, where: [se/internal/help/resolve.go], test: "a value from a parent template names the template"}
+      EX1.3: {title: Field values from templates, kind: feature, serves: [F8.g], in: [EX1.2, PS2.1], estimate_min: 60, do: "Answer a field question with the template that set the field (EX1.2's R4 half), and the card test.", out: template answers, where: [se/internal/help/resolve.go], test: "a value from a parent template names the template; a mistyped first part of a key is answered with the closest key"}
 
   BM1:
     title: Benchmark
