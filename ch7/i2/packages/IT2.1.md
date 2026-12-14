@@ -109,7 +109,7 @@ Each test failed first for the right reason, against a stub with the final API t
 The first run of V-1, V-8 and V-7 in items failed for a wrong reason: the fixtures had no `template`, so the
 answer broke `#Item`. The fixtures were fixed, then each failed for the right reason.
 
-# Output
+## Output
 
 Bottom line: done. An item names values under `values`; a link `[[F12#max-pressure]]` shows as `300 bar`, a link
 to the value in F12, with the name as its title. A link to a missing name is an error finding. `go test ./...` in
@@ -124,7 +124,7 @@ For the person:
   none today (397 files checked).
 - The saved index changes format (version 2): the first start after this rebuilds it once.
 
-## What was built, and where
+### What was built, and where
 
 - `se/internal/items/values/name.go`: `Parse` (the definitions and their faults), `Value.Shown`, `Use` (with
   `Href`, `Title`, `Markdown`, `Fields`) and `Show` (the renderer of a body).
@@ -137,7 +137,7 @@ For the person:
 - Tests: `se/internal/items/values/name_test.go` (V-3, V-5, V-8) and `se/internal/items/values_test.go` (V-1, V-2,
   V-4, V-5, V-6, V-7, V-8).
 
-## How it differs from the design input
+### How it differs from the design input
 
 - N1: the entry does not keep the values. They are parsed on read, from the front matter the entry already
   keeps. Reason: no second copy in the saved index, and no format change for them. `Resolve` lives in the items
@@ -148,7 +148,7 @@ For the person:
 - A value finding on a definition (`values.bad`, `values.clash`) has no line: the entry does not keep the line of
   each front matter key. A `values.missing` in a front matter field has no line for the same reason.
 
-## Findings for later packages
+### Findings for later packages
 
 - IT2.2: `Value.Guess` is read; the mark at a use is not shown yet. `Use.Markdown` is the one place to add it.
   The uses are derived on read, so a changed value reaches every use at the next read already; IT2.2 adds the
@@ -159,6 +159,6 @@ For the person:
 - Obsidian heading anchors ignore some punctuation that `slug` keeps. If a real heading link is flagged wrongly,
   widen `slug` in `se/internal/items/values.go`.
 
-## Open
+### Open
 
 Nothing for the person.
