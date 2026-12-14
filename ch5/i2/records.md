@@ -1483,3 +1483,14 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
   time... I think the whole line can go." And: "the cockpit can show us which version it has, and if there's a
   newer one available, the version is going to have a star."
 - **Applies to:** DEC-U62, CP1.3.
+
+### DEC-U70 The buffer is work a free worker can start now
+
+- **Change:** The buffer holds only startable work: blessed inputs, sent-back items and ready cards, each with no
+  open blocker.
+  - A blessed or sent-back item with an open blocker is listed under Blocked.
+  - A ready card is buffer work too: a free worker writes its design input. The integrator starts ready designs,
+    not only blessed builds.
+  - A full buffer next to a free worker slot is a fault of the integrator.
+- **Why:** The person: "We can't have a buffer with 14 packages and then we have nothing being worked on."
+- **Applies to:** DEC-U48, CP1.3, the integrator.
