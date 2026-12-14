@@ -1764,8 +1764,9 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
     const putBack = (note) => {
       overrides.delete(k);
       proof.delete(k);
-      opened.set(k, o);
       render();
+      // The move back folds the row and clears its panel; draw the ticket again, with the person's text.
+      opened.set(k, o);
       drawPanel(k, note, typed);
       const d = itemEls.get(k);
       if (d) d.open = true;
