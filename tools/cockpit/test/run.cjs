@@ -101,7 +101,7 @@ test('T2 first use shows the token help; menu reopens it; forget token', async (
   await page.click('#f-save');
   await ready(page);
   eq(await page.evaluate(() => localStorage.getItem('se-cockpit.token')), TOKEN, 'token stored');
-  eq(await page.evaluate(() => localStorage.getItem('se-cockpit.repo')), 'acme/proj', 'repository stored');
+  eq(await page.evaluate(() => localStorage.getItem('se-cockpit.repos')), 'acme/proj', 'repository stored');
   assert(!(await page.$('#help[open]')), 'help closed after save');
   await page.click('#menu > summary');
   await page.click('#menu [data-action="help"]');
@@ -286,7 +286,8 @@ test('T13 any answer counts; the page shows who wrote it and through which app',
   assert((await page.textContent('[data-item="30"]')).includes('by pat-person') && !(await page.textContent('[data-item="30"]')).includes('via'), 'author shown');
   assert((await page.textContent('[data-item="31"]')).includes('by pat-person via claude'), 'app shown');
   assert((await page.textContent('[data-item="32"]')).includes('by helper[bot]'), 'bot shown');
-  for (const n of [33, 34]) assert((await page.textContent('#problems [data-problem-item="' + n + '"]')).includes('no valid answer'), '#' + n + ' listed');
+  assert((await page.textContent('#problems [data-problem-item="33"]')).includes('state se:sent-back does not fit the newest answer comment'), '#33 listed');
+  assert((await page.textContent('#problems [data-problem-item="34"]')).includes('state se:input-blessed has no answer comment'), '#34 listed');
 });
 
 test('T14 a bot token can answer; the answer shows as the bot\'s', async (b, fake) => {
@@ -383,7 +384,7 @@ test('T17 help has chapters the person can pick', async (b, fake) => {
   await page.click('#menu [data-action="help"]');
   await page.waitForSelector('#help[open]');
   const chapters = await page.$$eval('#help [data-chapter]', (bs) => bs.map((x) => x.dataset.chapter));
-  eq(JSON.stringify(chapters), '["token","browser","pages","queues","problems"]', 'five chapters');
+  eq(JSON.stringify(chapters), '["token","browser","pages","queues","problems","repos","agents"]', 'seven chapters');
   const shown = async () => page.$$eval('#help [data-chapter-body]', (ss) => ss.filter((x) => !x.hidden).map((x) => x.dataset.chapterBody));
   eq(JSON.stringify(await shown()), '["token"]', 'token chapter first');
   const want = {
@@ -391,7 +392,9 @@ test('T17 help has chapters the person can pick', async (b, fake) => {
     browser: ['normal browser', 'file preview', 'network'],
     pages: ['GitHub Pages', 'Settings', 'Pages', 'branch', 'folder', 'https', 'holds no data'],
     queues: ['Waiting for you', 'Being worked on', 'Buffer', 'Bless with changes', 'Send back', 'Plan'],
-    problems: ['No connection', 'paused', 'refused', 'Problems', 'No SE packages'],
+    problems: ['No connection', 'paused', 'refused', 'Problems', 'No SE packages', 'has no answer comment', 'two state labels'],
+    repos: ['one per line', 'All repositories', 'ETag', 'other repositories still work'],
+    agents: ['for agents, not for you', 'se:package', 'se:wait-output', 'body_sha256', 'blocked_by'],
   };
   for (const c of Object.keys(want)) {
     await page.click('#help [data-chapter="' + c + '"]');
@@ -429,7 +432,7 @@ test('T19 the page reads on a phone 412 px wide', async (b, fake) => {
   await page.click('#menu > summary');
   await phoneCheck(page, 'menu');
   await page.click('#menu [data-action="help"]');
-  for (const c of ['token', 'browser', 'pages', 'queues', 'problems']) { await page.click('#help [data-chapter="' + c + '"]'); await phoneCheck(page, 'help ' + c); }
+  for (const c of ['token', 'browser', 'pages', 'queues', 'problems', 'repos', 'agents']) { await page.click('#help [data-chapter="' + c + '"]'); await phoneCheck(page, 'help ' + c); }
 });
 
 test('T20 a repository without SE packages says so and links to the settings', async (b, fake) => {
@@ -443,6 +446,67 @@ test('T20 a repository without SE packages says so and links to the settings', a
   seedStates(fake);
   await page.click('#settings [data-action="close"]');
   await until(async () => !(await page.isVisible('#empty')), 3000, 'line goes once packages exist');
+});
+
+test('T21 several repositories: one queue, each row names its repository; a failed one stops only itself', async (b, fake) => {
+  seedStates(fake);
+  fake.add({ repo: 'acme/obs', number: 1, title: 'OB1 Other project input', labels: ['se:package', 'se:iter-5', 'se:wait-input'], body: INPUT_BODY });
+  fake.add({ repo: 'acme/obs', number: 2, title: 'OB2 Other project ready', labels: ['se:package', 'se:iter-5'] });
+  fake.forbidden.add('acme/locked');
+  const { page } = await open(b, fake, { storage: { 'se-cockpit.repos': 'acme/proj\nacme/obs\nacme/gone\nacme/locked' }, poll: 150 });
+  await ready(page);
+  const keys = async (q) => page.$$eval('[data-queue="' + q + '"] [data-key]', (els) => els.map((e) => e.dataset.key));
+  eq(JSON.stringify(await keys('waiting')), '["acme/proj#4","acme/proj#7","acme/obs#1"]', 'one waiting queue over both');
+  assert((await keys('buffer')).includes('acme/obs#2'), 'other repository in the buffer');
+  assert((await page.textContent('[data-key="acme/obs#1"]')).includes('acme/obs'), 'row names its repository');
+  assert((await page.textContent('#repo-errors [data-repo="acme/gone"]')).includes('not found'), 'gone repository named');
+  assert((await page.textContent('#repo-errors [data-repo="acme/locked"]')).includes('403'), 'locked repository named');
+  eq((await page.$$('#repo-errors [data-repo]')).length, 2, 'only the failed repositories');
+  eq(await page.textContent('#banner'), '', 'no global banner');
+  // Answer in the other repository: the write goes there.
+  await page.click('[data-key="acme/obs#1"] > summary');
+  await page.waitForSelector('[data-key="acme/obs#1"] .panel[data-loaded="1"]');
+  await page.click('[data-key="acme/obs#1"] button[data-act="bless"]');
+  await until(() => fake.issuesOf('acme/obs').get(1).labels.includes('se:input-blessed'), 5000, 'blessed in acme/obs');
+  eq(fake.issues.get(1).comments.length, 0, 'nothing written to acme/proj #1');
+  await until(async () => (await keys('buffer')).includes('acme/obs#1'), 5000, 'the bless seen by a poll');
+  const p1 = await polls(page);
+  await until(async () => (await polls(page)) >= p1 + 2, 5000, 'two more polls');
+  // Plan: one group per repository, in the order of the setting.
+  await page.click('#tabs [data-tab="plan"]');
+  eq(JSON.stringify(await page.$$eval('#plan [data-plan-repo]', (g) => g.map((x) => x.dataset.planRepo))), '["acme/proj","acme/obs","acme/gone","acme/locked"]', 'plan groups');
+  eq(await page.$$eval('[data-plan-repo="acme/obs"] [data-plan-item]', (r) => r.length), 2, 'obs rows');
+  // Each repository polls with its own ETag; unchanged polls cost nothing.
+  const rate0 = fake.rateUsed; const n0 = fake.log.length;
+  await until(async () => fake.log.slice(n0).filter((r) => r.query.per_page === '1' && r.path.includes('/acme/obs/')).length >= 3, 5000, 'obs polls');
+  const heads = fake.log.slice(n0).filter((r) => r.query.per_page === '1' && r.status === 304);
+  assert(heads.some((r) => r.path.includes('/acme/proj/')) && heads.some((r) => r.path.includes('/acme/obs/')), 'both answer 304');
+  eq(fake.rateUsed, rate0, 'no rate while unchanged');
+  // The gone repository appears: its line goes and its items come.
+  fake.add({ repo: 'acme/gone', number: 1, title: 'GO1 Back', labels: ['se:package', 'se:iter-1'] });
+  await until(async () => !(await page.$('#repo-errors [data-repo="acme/gone"]')), 3000, 'gone repository recovers');
+});
+
+test('T22 the agent block: inline, generic, complete, and the same text as the help chapter', async (b, fake) => {
+  const html = fs.readFileSync(PAGE, 'utf8');
+  const head = html.slice(0, 1500);
+  assert(head.includes('id="for-agents"') && head.includes('text/llms.txt'), 'pointer and block at the top of the file');
+  const m = /<script type="text\/llms.txt" id="for-agents">\n([\s\S]*?)<\/script>/.exec(html);
+  assert(m, 'block found');
+  const t = m[1];
+  assert(t.startsWith('# ') && /\n> /.test(t), 'llms.txt shape: H1, then a quote');
+  for (const w of ['se:package', 'se:iter-', 'se:design', 'se:wait-input', 'se:input-blessed', 'se:build', 'se:wait-output', 'se:sent-back', 'se:accepted',
+    'blocked_by', '## For the person', '## Output', '### For the person', '<!-- se:answer', '"v":1', 'body_sha256', 'bless-with-changes', 'send-back',
+    'never writes an answer comment', 'If-None-Match', 'Example: a design input', 'Example: an output']) assert(t.includes(w), 'names ' + w);
+  for (const bad of ['mb-89', 'quackitect', 'obs-html']) assert(!t.includes(bad), 'generic: no ' + bad);
+  seedStates(fake);
+  const { page } = await open(b, fake);
+  await ready(page);
+  eq(await page.evaluate(() => document.getElementById('for-agents').getBoundingClientRect().height), 0, 'block not shown on the page');
+  await page.click('#menu > summary');
+  await page.click('#menu [data-action="help"]');
+  await page.click('#help [data-chapter="agents"]');
+  eq((await page.textContent('#agents-text')).trim(), t.trim(), 'chapter shows the same text');
 });
 
 (async () => {

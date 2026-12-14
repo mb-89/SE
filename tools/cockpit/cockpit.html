@@ -6,10 +6,173 @@
 <meta name="referrer" content="no-referrer">
 <title>SE cockpit</title>
 <!--
-  SE cockpit (package CP1). One file, no install, no data of its own.
-  It reads the work packages from GitHub issues and writes the person's answers back.
-  The issue protocol is in ch7/i2/packages/CP1.md, "Issue protocol".
+  AGENTS: the issue format this page reads is in the element <script type="text/llms.txt" id="for-agents"> below,
+  as Markdown. It is complete; you need no other document.
+  SE cockpit. One file, no install, no data of its own. It reads work items from GitHub issues and writes the
+  person's answers back.
 -->
+<script type="text/llms.txt" id="for-agents">
+# Cockpit issue protocol, for agents
+
+> For agents, not for the person. This block tells an agent how to write and read GitHub issues so that its work
+> items show in this cockpit, and how to read the person's answers. It is complete: you need no other document.
+> The format follows llms.txt (Markdown). It sits inline in the page as `<script type="text/llms.txt"
+> id="for-agents">`, after Vercel's proposal for inline LLM instructions in HTML. Browsers do not show it.
+
+## What the cockpit does
+
+- It reads the issues of one or more GitHub repositories through the REST API. It shows only issues with the label
+  `se:package`. It keeps no data of its own: the issues are the only shared state between agents and the person.
+- It shows three queues: "Waiting for you" (items the person must answer), "Being worked on" (items an agent holds
+  now) and "Buffer" (items an agent can take without the person). A "Plan" view lists every package.
+- When the person answers, the cockpit writes one answer comment on the issue, then changes one state label.
+
+## Labels
+
+Every work item is one issue with these labels:
+
+- `se:package`: required. Without it, the cockpit does not see the issue.
+- `se:iter-<n>`: the iteration, for example `se:iter-2`. The cockpit shows the newest iteration of each repository
+  unless the person picks another one.
+- At most one state label from this list:
+
+| State label | Who sets it | Meaning | Cockpit queue |
+|---|---|---|---|
+| none, and the issue has no open blocker | the agent that creates the issue | ready to start | Buffer |
+| none, and the issue has open blockers | the agent that creates the issue | waits for other items | not shown in a queue; counted as blocked |
+| `se:design` | the agent | the agent writes the design input | Being worked on |
+| `se:wait-input` | the agent | the design input waits for the person | Waiting for you |
+| `se:input-blessed` | the cockpit | the person blessed the design input | Buffer |
+| `se:build` | the agent | the agent builds the output | Being worked on |
+| `se:wait-output` | the agent | the output waits for the person | Waiting for you |
+| `se:sent-back` | the cockpit | the person sent the input or the output back | Buffer |
+| `se:accepted` | the cockpit | the person accepted the output; merge, then close | done |
+| issue closed | the agent, after the merge | done | done |
+
+Two state labels on one open issue are an error: the cockpit lists the issue under "Problems".
+
+## Blocked
+
+An issue with no state label is blocked while GitHub reports open blockers for it. The cockpit reads
+`issue_dependencies_summary.blocked_by` from the issue list. Set the order with GitHub's "blocked by" issue
+dependencies. When the last blocker closes, the issue becomes ready.
+
+## Title
+
+Write the title as `<id> <short title>`, for example `AB1.2 Read the settings file`. The id is letters, then
+digits, with optional `.digits` parts. The cockpit sorts the plan by group (the id before the first dot), then by
+id, in natural order. If the title has no id, put `id: <id>` in YAML front matter at the top of the body.
+
+## Body
+
+The body is the work item's document in Markdown. The cockpit reads two sections:
+
+- A heading `## For the person`, before any `## Output` heading: the executive summary of the design input. Write
+  3 to 6 plain lines that say exactly what the person blesses: what will be done or shown, the main choice and what
+  was rejected, any risk taken.
+- A heading `## Output`, and under it `### For the person`: the executive summary of the output, in the same form.
+
+The cockpit shows only the summary and a link to the full issue. Without the summary, the cockpit offers only
+"Send back". Keep the body under 65,536 characters (GitHub's limit for an issue body); split the work item if it
+does not fit.
+
+## Who writes what
+
+- The agent creates the issue, writes the body, and sets `se:design`, `se:wait-input`, `se:build` and
+  `se:wait-output`. It closes the issue when the work is merged.
+- The cockpit writes the answer comments and sets `se:input-blessed`, `se:accepted` and `se:sent-back`.
+- An agent never writes an answer comment, and never sets an answer state label itself.
+- Change the body only while the item is yours (`se:design` or `se:build`). A body change after `se:wait-input` or
+  `se:wait-output` makes the person's answer refer to an older text.
+
+## The answer comment
+
+The cockpit writes exactly one comment per answer. Its first line is a machine line in an HTML comment:
+
+```
+<!-- se:answer {"v":1,"tab":"input","act":"bless-with-changes","body_sha256":"<64 hex digits>"} -->
+**Blessed with changes** (design input)
+
+<the person's text>
+```
+
+- `v`: the format version, now `1`.
+- `tab`: `input` (the design input) or `output`.
+- `act`: `bless`, `bless-with-changes` or `send-back`. For an output, the page says "Accept", but `act` is still
+  `bless` or `bless-with-changes`.
+- `body_sha256`: the SHA-256, in lowercase hex, of the issue body (UTF-8) that the person read.
+- The text after the first two lines is the person's words. It is present for `bless-with-changes` and
+  `send-back`, and absent for `bless`.
+
+An answer from any GitHub login counts. The cockpit shows who wrote it, and the GitHub App it came through, if any.
+
+## How an agent reads the answer and moves on
+
+1. Find the issues of your items with `se:input-blessed`, `se:sent-back` or `se:accepted`.
+2. Read the issue's comments and take the newest one whose body starts with `<!-- se:answer `. Parse the JSON.
+3. Compare `body_sha256` with the SHA-256 of the current body. If they differ, the person answered another
+   version: put the issue back to `se:wait-input` or `se:wait-output` and say so in a comment.
+4. Act on `tab` and `act`:
+   - `input` and `bless`: remove `se:input-blessed`, add `se:build`, build.
+   - `input` and `bless-with-changes`: apply the person's text to the design input, then go on as for `bless`.
+   - `output` and `bless` or `bless-with-changes`: apply any changes, merge the work, then close the issue.
+   - `send-back` (either tab): read the person's text, remove `se:sent-back`, add `se:design` (input) or
+     `se:build` (output), rework, then set the wait label again.
+5. Read with conditional requests: send `If-None-Match` with the last `ETag`; a `304` costs no rate.
+
+## Example: a design input that waits for the person
+
+Title: `AB1.2 Read the settings file`
+
+Labels: `se:package`, `se:iter-2`, `se:wait-input`
+
+Body:
+
+```
+---
+id: AB1.2
+---
+# AB1.2 Read the settings file
+
+## For the person
+
+1. **What you get:** the tool reads its settings from one file, `settings.yaml`, at the project root.
+2. **Main choice:** YAML, because people edit it by hand. JSON was rejected: no comments.
+3. **Risk:** an unknown key is an error, so an old file can stop the tool once.
+
+## Decisions
+
+| # | Decision | Reason | Rejected |
+|---|---|---|---|
+| D1 | YAML | edited by hand | JSON |
+
+## Tests
+
+- T1: a file with an unknown key gives one error that names the key.
+```
+
+## Example: an output that waits for the person
+
+Title: `AB1.2 Read the settings file`
+
+Labels: `se:package`, `se:iter-2`, `se:wait-output`
+
+Body: the design input as above, then:
+
+```
+## Output
+
+### For the person
+
+1. **What you accept:** the settings reader, with its tests; all tests pass.
+2. **Differs from the design input:** none.
+3. **Open point:** the error text is in English only.
+
+### Details
+
+Files changed, test results and findings for later items.
+```
+</script>
 <style>
 :root {
   --bg: #ffffff; --fg: #1f2328; --muted: #59636e; --line: #d1d9e0; --panel: #f6f8fa;
@@ -79,7 +242,7 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
 dialog h2 { margin-top: 0; font-size: 19px; }
 dialog ol li { margin: 4px 0; }
 dialog label { display: block; margin: 10px 0 2px; font-weight: 600; }
-dialog input, dialog select { width: 100%; font: inherit; padding: 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); }
+dialog input, dialog select, dialog textarea { width: 100%; font: inherit; padding: 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); }
 dialog .row { display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px; }
 dialog .err:not(:empty) { color: var(--bad); margin: 8px 0; }
 code { font-size: 14px; overflow-wrap: anywhere; background: var(--panel); padding: 0 4px; border-radius: 4px; }
@@ -101,6 +264,11 @@ code { font-size: 14px; overflow-wrap: anywhere; background: var(--panel); paddi
 .plan-row[data-cat="done"] .state { color: var(--ok); }
 .plan-row[data-cat="problem"] .state { color: var(--bad); }
 .plan-count { color: var(--muted); }
+details.item .repo { color: var(--muted); font-size: 14px; white-space: nowrap; }
+.repo-error { margin: 8px 0; padding: 8px 12px; border: 1px solid var(--bad); border-radius: 6px; }
+.repo-error button { font: inherit; background: none; border: 0; padding: 0; color: var(--accent); text-decoration: underline; cursor: pointer; }
+section.plan-repo h3 { font-size: 16px; margin: 16px 0 6px; overflow-wrap: anywhere; }
+#agents-text { white-space: pre-wrap; overflow-wrap: anywhere; font: 14px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: var(--panel); padding: 10px; border-radius: 6px; }
 nav.chapters { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; }
 nav.chapters button { text-align: left; }
 nav.chapters button[aria-current="true"] { border-color: var(--accent); font-weight: 600; }
@@ -112,7 +280,7 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
   main { padding: 8px 12px 32px; }
   #tabs { padding: 6px 12px 0; }
   details.item > summary { flex-wrap: wrap; }
-  details.item .tag { white-space: normal; }
+  details.item .tag, details.item .repo { white-space: normal; }
   .panel { padding: 4px 12px 12px 12px; }
   .plan-row { grid-template-columns: minmax(0, 1fr) auto; }
   .plan-row a { grid-column: 1 / -1; grid-row: 2; }
@@ -144,6 +312,7 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
 </nav>
 <main>
   <div id="banner" role="status"></div>
+  <div id="repo-errors"></div>
   <p id="empty" hidden><span id="empty-text"></span> <button type="button" data-action="settings">Open the settings</button></p>
   <div id="view-queues">
     <div id="queues"></div>
@@ -173,6 +342,8 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
     <button type="button" data-chapter="pages">3. Serve it with GitHub Pages</button>
     <button type="button" data-chapter="queues">4. The queues, the plan and the buttons</button>
     <button type="button" data-chapter="problems">5. Problems and what each message means</button>
+    <button type="button" data-chapter="repos">6. Several repositories</button>
+    <button type="button" data-chapter="agents">7. For agents: the issue format</button>
   </nav>
 
   <section data-chapter-body="token">
@@ -206,8 +377,8 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
        SE's issue protocol. A colleague with the file and their own token works the same queue; each answer shows
        who wrote it.</p>
     <form id="help-form" method="dialog">
-      <label for="f-repo">Repository (owner/name)</label>
-      <input id="f-repo" autocomplete="off" spellcheck="false" placeholder="owner/name">
+      <label for="f-repo">Repositories (one owner/name per line)</label>
+      <textarea id="f-repo" rows="3" autocomplete="off" spellcheck="false" placeholder="owner/name"></textarea>
       <label for="f-token">Token</label>
       <input id="f-token" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_...">
       <div class="row">
@@ -277,13 +448,50 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
           the time it names.</li>
       <li><b>GitHub refused the token (401):</b> the token is wrong, expired or revoked. Make a new one (chapter 1).</li>
       <li><b>GitHub refused the request (403):</b> the token lacks a permission. Check "Issues: Read and write".</li>
-      <li><b>Repository not found:</b> the repository name is wrong, or the token cannot see it.</li>
+      <li><b>owner/name: not found, or the token cannot see it (404):</b> the repository name is wrong, or the
+          token does not cover it. Only that repository stops; the others still work (chapter 6).</li>
+      <li><b>owner/name: GitHub refused the access (403):</b> the token covers the repository, but without
+          "Issues: Read and write". Only that repository stops.</li>
       <li><b>No SE packages in owner/name:</b> the repository has no issue with the label <code>se:package</code>.
           Most often the repository setting is wrong. Open <b>Settings</b> in the menu.</li>
       <li><b>The API address was refused:</b> the page address had a test setting. Open the plain file.</li>
-      <li><b>Problems</b> (the list at the bottom): an issue with two state labels, or an answered state without a
-          fitting answer comment. Open the issue on GitHub and fix it, or tell the agents.</li>
+      <li><b>Problems</b> (the list at the bottom) names the issue and what is wrong:
+        <ul>
+          <li><b>two state labels:</b> the issue has two of the <code>se:</code> state labels. Remove one on GitHub.</li>
+          <li><b>state se:sent-back has no answer comment</b> (or <code>se:input-blessed</code>,
+              <code>se:accepted</code>): the label says that someone answered, but the issue has no answer comment
+              from the cockpit. Most often the label was set by hand. Set the label that fits the real state, for
+              example <code>se:design</code>, or answer the item again in the cockpit.</li>
+          <li><b>does not fit the newest answer comment:</b> the label and the newest answer disagree, for example
+              <code>se:sent-back</code> after a bless. Set the label that fits the answer.</li>
+        </ul>
+      </li>
     </ul>
+  </section>
+
+  <section data-chapter-body="repos" hidden>
+    <h3>6. Several repositories</h3>
+    <p>Each work item lives in the repository it belongs to. The cockpit reads a list of repositories and shows
+       their items in one set of queues. Each item names its repository; the Plan tab has one group per repository.</p>
+    <ul>
+      <li>Give the repositories one per line, as <code>owner/name</code>: in the first-use form, or in
+          <b>Settings</b> in the menu.</li>
+      <li>One token covers all of them: in chapter 1, choose <b>All repositories</b>, or select each repository.
+          Each needs <b>Issues: Read and write</b>.</li>
+      <li>The page asks each repository with its own ETag, every few seconds. A repository without changes costs
+          no rate.</li>
+      <li>If one repository fails (not found, or no access), a line names that repository and the reason. The
+          other repositories still work.</li>
+      <li>Keep test repositories out of the list; they belong in test runs only.</li>
+    </ul>
+  </section>
+
+  <section data-chapter-body="agents" hidden>
+    <h3>7. For agents: the issue format</h3>
+    <p><b>This chapter is for agents, not for you.</b> Give it to an agent whose issues should show in this
+       cockpit. The same text sits at the top of the HTML file, in
+       <code>&lt;script type="text/llms.txt" id="for-agents"&gt;</code>, where agents look for it.</p>
+    <pre id="agents-text"></pre>
   </section>
 
   <div class="row">
@@ -294,8 +502,9 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
 <dialog id="settings" aria-labelledby="settings-title">
   <h2 id="settings-title">Settings</h2>
   <p class="meta">Kept in this browser's local storage. The token is set in the help.</p>
-  <label for="s-repo">Repository (owner/name)</label>
-  <input id="s-repo" autocomplete="off" spellcheck="false">
+  <label for="s-repo">Repositories (one owner/name per line)</label>
+  <textarea id="s-repo" rows="4" autocomplete="off" spellcheck="false"></textarea>
+  <p class="err" id="s-err"></p>
   <label for="s-iter">Iteration</label>
   <select id="s-iter"></select>
   <label for="s-interval">Poll every (seconds, at least 2)</label>
@@ -310,11 +519,19 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
 'use strict';
 (function () {
   // ---------- Settings and storage ----------
-  const KEY = { token: 'se-cockpit.token', repo: 'se-cockpit.repo', iter: 'se-cockpit.iter', interval: 'se-cockpit.interval' };
+  const KEY = { token: 'se-cockpit.token', repos: 'se-cockpit.repos', oldRepo: 'se-cockpit.repo', iter: 'se-cockpit.iter', interval: 'se-cockpit.interval' };
   // Suggested on first use only; the person can give any repository.
   const DEFAULT_REPO = 'mb-89/SE';
   function load(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function store(k, v) { try { if (v == null || v === '') localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* storage blocked */ } }
+  const REPO_RE = /^[\w.-]+\/[\w.-]+$/;
+  // The repositories, one owner/name per line. An older single setting is still read.
+  function parseRepos(text) {
+    const out = [];
+    for (const line of String(text || '').split(/[\n,]+/)) { const r = line.trim(); if (r && !out.includes(r)) out.push(r); }
+    return out;
+  }
+  function repos() { return parseRepos(load(KEY.repos) || load(KEY.oldRepo)).filter((r) => REPO_RE.test(r)); }
 
   const DEFAULT_API = 'https://api.github.com';
   const PACKAGE = 'se:package';
@@ -364,14 +581,14 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
   }
 
   // ---------- State ----------
-  const issues = new Map();        // number -> issue JSON from the list
-  const itemEls = new Map();       // number -> <details>
-  const opened = new Map();        // number -> {etag, issue} of the copy the person reads
-  const proof = new Map();         // number -> {ok, why, etag, updated}
+  // Each issue is keyed "owner/name#number"; i._repo holds its repository.
+  const issues = new Map();        // key -> issue JSON from the list
+  const itemEls = new Map();       // key -> <details>
+  const opened = new Map();        // key -> {etag, issue} of the copy the person reads
+  const proof = new Map();         // key -> {ok, why, etag, updated}
   const pendingLabels = [];        // label changes to retry
+  const repoState = new Map();     // repo -> {headEtag, lastSeen, error, read}
   let me = null;                   // token user
-  let headEtag = null;
-  let lastSeen = null;
   let polls = 0;
   let timer = null;
   let pausedUntil = 0;
@@ -409,21 +626,24 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
     while (p) { const r = await gh(p, { accept }); out.push(...r.data); p = nextLink(r.link); }
     return out;
   }
-  function repoPath() { return '/repos/' + load(KEY.repo).split('/').map(encodeURIComponent).join('/'); }
+  function repoPath(repo) { return '/repos/' + repo.split('/').map(encodeURIComponent).join('/'); }
+  const keyOf = (repo, n) => repo + '#' + n;
+  function rs(repo) { if (!repoState.has(repo)) repoState.set(repo, { headEtag: null, lastSeen: null, error: null, read: false }); return repoState.get(repo); }
 
   // ---------- Classification ----------
   const labelsOf = (i) => i.labels.map((l) => (typeof l === 'string' ? l : l.name));
   function stateOf(i) { const s = labelsOf(i).filter((l) => STATES.includes(l)); return s; }
-  function iterations() {
+  function iterations(repo) {
     const set = new Set();
-    for (const i of issues.values()) for (const l of labelsOf(i)) { const m = /^se:iter-(\d+)$/.exec(l); if (m) set.add(Number(m[1])); }
+    for (const i of issues.values()) if (!repo || i._repo === repo) for (const l of labelsOf(i)) { const m = /^se:iter-(\d+)$/.exec(l); if (m) set.add(Number(m[1])); }
     return [...set].sort((a, b) => a - b);
   }
-  function currentIter() {
+  // The iteration shown for a repository: the setting, or else the newest one of that repository.
+  function currentIter(repo) {
     const s = load(KEY.iter);
     if (s === 'all') return null;
     if (s && /^\d+$/.test(s)) return Number(s);
-    const its = iterations();
+    const its = iterations(repo);
     return its.length ? its[its.length - 1] : null;
   }
   function inIter(i, it) { return it == null || labelsOf(i).includes('se:iter-' + it); }
@@ -435,8 +655,8 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
     if (st === 'se:wait-input' || st === 'se:wait-output') return { q: 'waiting', st };
     if (st === 'se:design' || st === 'se:build') return { q: 'working', st };
     if (ANSWERED[st]) {
-      const p = proof.get(i.number);
-      if (!p || !p.ok) return { q: 'problem', why: 'no valid answer' + (p && p.why ? ' (' + p.why + ')' : '') };
+      const p = proof.get(i._key);
+      if (!p || !p.ok) return { q: 'problem', why: 'state ' + st + ' ' + ((p && p.why) || 'has no answer comment yet') };
       return st === 'se:accepted' ? { q: 'done' } : { q: 'buffer', st };
     }
     const blocked = (i.issue_dependencies_summary && i.issue_dependencies_summary.blocked_by) || 0;
@@ -451,21 +671,21 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
     try { return JSON.parse(m[1]); } catch (e) { return { bad: true }; }
   }
   function judge(comment, st) {
-    if (!comment) return { ok: false, why: 'no answer' };
+    if (!comment) return { ok: false, why: 'has no answer comment' };
     const a = parseAnswer(comment.body);
-    if (!a || a.bad || a.v !== 1) return { ok: false, why: 'unreadable answer' };
+    if (!a || a.bad || a.v !== 1) return { ok: false, why: 'has an answer comment that cannot be read' };
     const rule = ANSWERED[st];
-    if (rule && ((rule[0] && a.tab !== rule[0]) || !rule[1].includes(a.act))) return { ok: false, why: 'answer does not match the state' };
+    if (rule && ((rule[0] && a.tab !== rule[0]) || !rule[1].includes(a.act))) return { ok: false, why: 'does not fit the newest answer comment (' + a.act + ' of the ' + a.tab + ')' };
     const app = comment.performed_via_github_app;
     return { ok: true, by: (comment.user && comment.user.login) || 'unknown', via: app ? (app.slug || app.name || 'an app') : null };
   }
   async function checkProofs(force) {
     for (const i of issues.values()) {
       const s = stateOf(i);
-      if (i.state !== 'open' || s.length !== 1 || !ANSWERED[s[0]]) { proof.delete(i.number); continue; }
-      const old = proof.get(i.number);
+      if (i.state !== 'open' || s.length !== 1 || !ANSWERED[s[0]]) { proof.delete(i._key); continue; }
+      const old = proof.get(i._key);
       if (old && old.updated === i.updated_at && !force) continue;
-      const base = repoPath() + '/issues/' + i.number + '/comments?per_page=100';
+      const base = repoPath(i._repo) + '/issues/' + i.number + '/comments?per_page=100';
       let r = await gh(base, { etag: old && old.etag });
       let comments;
       if (r.status === 304) { comments = old.comments; } else {
@@ -475,32 +695,52 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
       }
       const answers = comments.filter((c) => parseAnswer(c.body));
       const j = judge(answers[answers.length - 1], s[0]);
-      proof.set(i.number, { ok: j.ok, why: j.why, by: j.by, via: j.via, etag: r.etag, updated: i.updated_at, comments });
+      proof.set(i._key, { ok: j.ok, why: j.why, by: j.by, via: j.via, etag: r.etag, updated: i.updated_at, comments });
     }
   }
 
   // ---------- Reading and polling (D4) ----------
-  function merge(list) {
+  function merge(repo, list) {
+    const st = rs(repo);
     for (const i of list) {
       if (i.pull_request) continue;
-      if (!lastSeen || i.updated_at > lastSeen) lastSeen = i.updated_at;
-      issues.set(i.number, i);
+      if (!st.lastSeen || i.updated_at > st.lastSeen) st.lastSeen = i.updated_at;
+      i._repo = repo;
+      i._key = keyOf(repo, i.number);
+      issues.set(i._key, i);
     }
   }
-  const HEAD = () => repoPath() + '/issues?labels=' + encodeURIComponent(PACKAGE) + '&state=all&sort=updated&direction=desc&per_page=1';
-  async function fullRead() {
-    issues.clear(); proof.clear(); lastSeen = null; headEtag = null;
+  const HEAD = (repo) => repoPath(repo) + '/issues?labels=' + encodeURIComponent(PACKAGE) + '&state=all&sort=updated&direction=desc&per_page=1';
+  // An error that belongs to one repository: the others go on.
+  const repoError = (e) => e.status === 404 || (e.status === 403 && !(e.headers && (e.headers.get('Retry-After') || e.headers.get('X-RateLimit-Remaining') === '0')));
+  function repoErrorText(e) {
+    if (e.status === 404) return 'not found, or the token cannot see it (404).';
+    return 'GitHub refused the access (403: ' + e.message + '). Check that the token covers this repository with "Issues: Read and write".';
+  }
+  async function readRepo(repo) {
+    const st = rs(repo);
+    for (const k of [...issues.keys()]) if (issues.get(k)._repo === repo) issues.delete(k);
+    st.lastSeen = null; st.headEtag = null;
     // All states: the closed packages give the done count. A start costs one point per 100 packages.
-    const all = await ghAll(repoPath() + '/issues?labels=' + encodeURIComponent(PACKAGE) + '&state=all&per_page=100', 'application/vnd.github.full+json');
-    merge(all);
-    const h = await gh(HEAD());
-    headEtag = h.etag;
-    if (h.data && h.data[0] && (!lastSeen || h.data[0].updated_at > lastSeen)) await sinceRead();
+    const all = await ghAll(repoPath(repo) + '/issues?labels=' + encodeURIComponent(PACKAGE) + '&state=all&per_page=100', 'application/vnd.github.full+json');
+    merge(repo, all);
+    const h = await gh(HEAD(repo));
+    st.headEtag = h.etag;
+    if (h.data && h.data[0] && (!st.lastSeen || h.data[0].updated_at > st.lastSeen)) await sinceRead(repo);
+    st.read = true;
+    st.error = null;
+  }
+  async function fullRead() {
+    issues.clear(); proof.clear(); repoState.clear();
+    for (const repo of repos()) {
+      try { await readRepo(repo); } catch (e) { if (!repoError(e)) throw e; rs(repo).error = repoErrorText(e); }
+    }
     await checkProofs(true);
   }
-  async function sinceRead() {
-    const changed = await ghAll(repoPath() + '/issues?labels=' + encodeURIComponent(PACKAGE) + '&state=all&sort=updated&direction=asc&per_page=100&since=' + encodeURIComponent(lastSeen || '1970-01-01T00:00:00Z'), 'application/vnd.github.full+json');
-    merge(changed);
+  async function sinceRead(repo) {
+    const st = rs(repo);
+    const changed = await ghAll(repoPath(repo) + '/issues?labels=' + encodeURIComponent(PACKAGE) + '&state=all&sort=updated&direction=asc&per_page=100&since=' + encodeURIComponent(st.lastSeen || '1970-01-01T00:00:00Z'), 'application/vnd.github.full+json');
+    merge(repo, changed);
   }
   async function poll() {
     timer = null;
@@ -509,16 +749,25 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
     running = true;
     try {
       await retryLabels();
-      const h = await gh(HEAD(), { etag: headEtag });
+      let changed = false;
+      let last = 304;
+      for (const repo of repos()) {
+        const st = rs(repo);
+        try {
+          if (!st.read) { await readRepo(repo); changed = true; continue; }
+          const h = await gh(HEAD(repo), { etag: st.headEtag });
+          if (h.status !== 304) { last = h.status; st.headEtag = h.etag; await sinceRead(repo); changed = true; }
+          if (st.error) { st.error = null; changed = true; }
+        } catch (e) {
+          if (!repoError(e)) throw e;
+          const t = repoErrorText(e);
+          if (st.error !== t) { st.error = t; changed = true; }
+        }
+      }
       polls += 1;
       statusEl.dataset.polls = String(polls);
-      statusEl.dataset.lastStatus = String(h.status);
-      if (h.status !== 304) {
-        headEtag = h.etag;
-        await sinceRead();
-        await checkProofs(false);
-        render();
-      }
+      statusEl.dataset.lastStatus = String(last);
+      if (changed) { await checkProofs(false); render(); }
       setLive();
     } catch (e) { handleError(e); }
     finally { running = false; }
@@ -553,7 +802,7 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
       setBanner('GitHub refused the request (403): ' + e.message + '. Check the token\'s permissions in the help.', 'error');
       return;
     }
-    if (e.status === 404) { statusEl.dataset.state = 'error'; setBanner('Repository not found, or the token cannot see it: ' + load(KEY.repo) + '.', 'error'); return; }
+    if (e.status === 404) { statusEl.dataset.state = 'error'; setBanner('Not found on GitHub: ' + e.message + '.', 'error', 'problems'); return; }
     if (e.status === -1) {
       statusEl.dataset.state = 'offline';
       setBanner('No connection to GitHub (' + e.message.replace(/^network: /, '') + '). The page tries again.', 'offline', 'browser');
@@ -573,31 +822,33 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
 
   // ---------- Rendering ----------
   function itemEl(i) {
-    let d = itemEls.get(i.number);
+    let d = itemEls.get(i._key);
     if (!d) {
-      d = el('details', { class: 'item', 'data-item': String(i.number) });
-      d.append(el('summary', {}, el('span', { class: 'num' }), el('span', { class: 'title' }), el('span', { class: 'tag' })), el('div', { class: 'panel' }));
-      d.addEventListener('toggle', () => { if (d.open) openPanel(Number(d.dataset.item)); });
-      itemEls.set(i.number, d);
+      d = el('details', { class: 'item', 'data-item': String(i.number), 'data-key': i._key, 'data-repo': i._repo });
+      d.append(el('summary', {}, el('span', { class: 'num' }), el('span', { class: 'title' }), el('span', { class: 'repo' }), el('span', { class: 'tag' })), el('div', { class: 'panel' }));
+      d.addEventListener('toggle', () => { if (d.open) openPanel(d.dataset.key); });
+      itemEls.set(i._key, d);
     }
+    $('.repo', d).textContent = i._repo;
     $('.num', d).textContent = '#' + i.number;
     $('.title', d).textContent = i.title;
     return d;
   }
   function render() {
-    const it = currentIter();
-    $('#where').textContent = (load(KEY.repo) || '') + (it != null ? ' · iteration ' + it : ' · all iterations');
+    const list = repos();
+    const it1 = list.length === 1 ? currentIter(list[0]) : null;
+    $('#where').textContent = list.length === 1 ? list[0] + (it1 != null ? ' · iteration ' + it1 : ' · all iterations') : list.length + ' repositories';
     const buckets = { waiting: [], working: [], buffer: [] };
     let done = 0, blocked = 0;
     const problems = [];
-    const nums = [...issues.keys()].sort((a, b) => a - b);
-    for (const n of nums) {
-      const i = issues.get(n);
-      if (!inIter(i, it)) continue;
+    // One queue over all repositories: in the order of the setting, then by issue number.
+    const order = [...issues.values()].sort((a, b) => (list.indexOf(a._repo) - list.indexOf(b._repo)) || (a.number - b.number));
+    for (const i of order) {
+      if (!list.includes(i._repo) || !inIter(i, currentIter(i._repo))) continue;
       const c = classify(i);
       if (c.q === 'done') done += 1;
       else if (c.q === 'blocked') blocked += 1;
-      else if (c.q === 'problem') { problems.push([n, c.why]); if (c.keep) buckets[c.keep].push([i, c]); }
+      else if (c.q === 'problem') problems.push([i, c.why]);
       else buckets[c.q].push([i, c]);
     }
     const shown = new Set();
@@ -608,18 +859,18 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
         const d = itemEl(i);
         let tag = STATE_WORDS[c.st] || '';
         if (q.id === 'working' && i.assignee) tag += ' · ' + i.assignee.login;
-        const pr = proof.get(i.number);
+        const pr = proof.get(i._key);
         if (q.id === 'buffer' && pr && pr.by) tag += ' by ' + pr.by + (pr.via ? ' via ' + pr.via : '');
         $('.tag', d).textContent = tag;
         d.dataset.state = c.st || '';
         if (box.children[idx] !== d) box.insertBefore(d, box.children[idx] || null);
-        shown.add(i.number);
+        shown.add(i._key);
         if (d.open && q.id !== 'waiting') fillInfo(i, d);
       });
       while (box.children.length > list.length) box.lastChild.remove();
       $('.count', qEls[q.id]).textContent = String(list.length);
     }
-    for (const [n, d] of itemEls) if (!shown.has(n)) { d.remove(); itemEls.delete(n); opened.delete(n); }
+    for (const [k, d] of itemEls) if (!shown.has(k)) { d.remove(); itemEls.delete(k); opened.delete(k); }
     const nb = buckets.buffer.length;
     $('.lead', qEls.buffer).textContent = nb === 0 ? 'The agents have no work they can do without you.'
       : nb + (nb === 1 ? ' package' : ' packages') + ' the agents can do without you.';
@@ -629,15 +880,23 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
     $('#footer-text').textContent = 'Done: ' + done + ' · Blocked: ' + blocked + (problems.length ? ' · Problems: ' + problems.length : '');
     const pl = $('#problems');
     pl.textContent = '';
-    for (const [n, why] of problems) {
-      const iss = issues.get(n);
-      const li = el('li', { 'data-problem-item': String(n) }, el('a', { href: iss.html_url, target: '_blank', rel: 'noopener noreferrer', text: '#' + n }), ' ' + iss.title + ': ' + why);
+    for (const [iss, why] of problems) {
+      const li = el('li', { 'data-problem-item': String(iss.number), 'data-key': iss._key }, el('a', { href: iss.html_url, target: '_blank', rel: 'noopener noreferrer', text: iss._repo + ' #' + iss.number }), ' ' + iss.title + ': ' + why + '.');
       pl.append(li);
     }
     renderPlan();
+    // One line per repository that failed, and one per repository without SE packages.
+    const errs = $('#repo-errors');
+    errs.textContent = '';
+    const empty = [];
+    for (const repo of list) {
+      const st = rs(repo);
+      if (st.error) errs.append(el('p', { class: 'repo-error', 'data-repo': repo }, el('b', { text: repo }), ': ' + st.error + ' The other repositories still work. ', el('button', { type: 'button', 'data-help': 'repos', text: 'Help: several repositories' })));
+      else if (st.read && ![...issues.values()].some((i) => i._repo === repo)) empty.push(repo);
+    }
     const emp = $('#empty');
-    emp.hidden = issues.size > 0;
-    if (!emp.hidden) $('#empty-text').textContent = 'No SE packages in ' + load(KEY.repo) + '. Is this the right repository?';
+    emp.hidden = empty.length === 0;
+    $('#empty-text').textContent = empty.map((r) => 'No SE packages in ' + r + '. Is this the right repository?').join(' ');
     document.body.dataset.ready = '1';
     info();
   }
@@ -684,10 +943,26 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
     return blocked > 0 ? ['blocked', 'blocked (' + blocked + ' open)'] : ['ready', 'ready'];
   }
   function renderPlan() {
-    const it = currentIter();
     const show = new Set([...document.querySelectorAll('#plan-filters input')].filter((x) => x.checked).map((x) => x.value));
-    const rows = [];
-    for (const i of issues.values()) if (inIter(i, it)) rows.push({ i, id: packageId(i) });
+    const list = $('#plan-list');
+    list.textContent = '';
+    let shown = 0, total = 0;
+    // Grouped by repository, in the order of the setting.
+    for (const repo of repos()) {
+      const it = currentIter(repo);
+      const rows = [];
+      for (const i of issues.values()) if (i._repo === repo && inIter(i, it)) rows.push({ i, id: packageId(i) });
+      const group = el('section', { class: 'plan-repo', 'data-plan-repo': repo });
+      group.append(el('h3', { text: repo + (it != null ? ' · iteration ' + it : '') + ' · ' + rows.length + (rows.length === 1 ? ' package' : ' packages') }));
+      const box = el('div', { class: 'plan-list' });
+      group.append(box);
+      list.append(group);
+      total += rows.length;
+      shown += planRows(rows, box, show);
+    }
+    $('#plan-count').textContent = shown + ' of ' + total + ' packages shown.';
+  }
+  function planRows(rows, list, show) {
     rows.sort((a, b) => {
       if (a.id && b.id) {
         const g = natural(a.id.split('.')[0], b.id.split('.')[0]);
@@ -696,12 +971,10 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
       if (a.id || b.id) return a.id ? -1 : 1;
       return a.i.number - b.i.number;
     });
-    const list = $('#plan-list');
-    list.textContent = '';
     let shown = 0;
     for (const { i, id } of rows) {
       const [cat, word] = planState(i);
-      const row = el('div', { class: 'plan-row', 'data-plan-item': String(i.number), 'data-cat': cat },
+      const row = el('div', { class: 'plan-row', 'data-plan-item': String(i.number), 'data-key': i._key, 'data-cat': cat },
         el('span', { class: 'pid', text: id || '#' + i.number }),
         el('a', { href: i.html_url, target: '_blank', rel: 'noopener noreferrer', text: '#' + i.number + ' ' + i.title }),
         el('span', { class: 'state', text: word }));
@@ -709,7 +982,7 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
       if (!row.hidden) shown += 1;
       list.append(row);
     }
-    $('#plan-count').textContent = shown + ' of ' + rows.length + ' packages' + (it != null ? ' in iteration ' + it : '') + '.';
+    return shown;
   }
 
   // ---------- Sanitizer (D5) ----------
@@ -776,23 +1049,23 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
     if (!me) return 'The token user is not known yet.';
     return null;
   }
-  async function openPanel(n) {
-    const d = itemEls.get(n);
-    const i = issues.get(n);
+  async function openPanel(k) {
+    const d = itemEls.get(k);
+    const i = issues.get(k);
     if (!d || !i) return;
     if (!d.parentElement || d.parentElement.parentElement !== qEls.waiting) { fillInfo(i, d); return; }
     const p = $('.panel', d);
-    if (p.dataset.loaded === '1' && opened.has(n)) return;
+    if (p.dataset.loaded === '1' && opened.has(k)) return;
     p.textContent = 'Loading…';
     try {
-      const r = await gh(repoPath() + '/issues/' + n, { accept: 'application/vnd.github.full+json' });
-      opened.set(n, { etag: r.etag, issue: r.data });
-      drawPanel(n);
+      const r = await gh(repoPath(i._repo) + '/issues/' + i.number, { accept: 'application/vnd.github.full+json' });
+      opened.set(k, { etag: r.etag, issue: r.data, repo: i._repo });
+      drawPanel(k);
     } catch (e) { p.textContent = 'Could not read the issue: ' + e.message; handleError(e); }
   }
-  function drawPanel(n, note) {
-    const d = itemEls.get(n);
-    const o = opened.get(n);
+  function drawPanel(k, note) {
+    const d = itemEls.get(k);
+    const o = opened.get(k);
     if (!d || !o) return;
     const p = $('.panel', d);
     const keepText = $('.answer-text', p) ? $('.answer-text', p).value : '';
@@ -812,10 +1085,10 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
     for (const [act, label] of acts) {
       const b = el('button', { type: 'button', 'data-act': act, text: label });
       if (block) b.disabled = true;
-      b.addEventListener('click', () => answer(n, act, ta, msg, buttons));
+      b.addEventListener('click', () => answer(k, act, ta, msg, buttons));
       buttons.append(b);
     }
-    p.append(el('p', { class: 'meta', text: (tab === 'output' ? 'Output' : 'Design input') + ' · what you ' + (tab === 'output' ? 'accept' : 'bless') + ':' }), sum,
+    p.append(el('p', { class: 'meta', text: o.repo + ' · ' + (tab === 'output' ? 'Output' : 'Design input') + ' · what you ' + (tab === 'output' ? 'accept' : 'bless') + ':' }), sum,
       el('a', { class: 'full', href: o.issue.html_url, target: '_blank', rel: 'noopener noreferrer', text: 'Read the full ' + (tab === 'output' ? 'output' : 'design input') + ' on GitHub' }),
       ta, buttons, msg);
     if (block) msg.textContent = block;
@@ -828,31 +1101,33 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
   }
   const HUMAN = { input: { 'bless': 'Blessed', 'bless-with-changes': 'Blessed with changes', 'send-back': 'Sent back' },
                   output: { 'bless': 'Accepted', 'bless-with-changes': 'Accepted with changes', 'send-back': 'Sent back' } };
-  async function answer(n, act, ta, msg, buttons) {
+  async function answer(k, act, ta, msg, buttons) {
     msg.className = 'msg';
     const block = writeBlock();
     if (block) { msg.textContent = block; return; }
     const text = ta.value.trim();
     if (act !== 'bless' && !text) { msg.textContent = 'Type your text first: it is required for this answer.'; ta.focus(); return; }
-    const o = opened.get(n);
+    const o = opened.get(k);
     if (!o) return;
+    const n = o.issue.number;
+    const rp = repoPath(o.repo);
     const tab = tabOf(o.issue);
     const waitLabel = tab === 'output' ? 'se:wait-output' : 'se:wait-input';
     for (const b of buttons.children) b.disabled = true;
     msg.textContent = 'Checking that the issue did not change…';
     try {
       // D8: read again with the ETag; write only on 304.
-      const r = await gh(repoPath() + '/issues/' + n, { etag: o.etag, accept: 'application/vnd.github.full+json' });
+      const r = await gh(rp + '/issues/' + n, { etag: o.etag, accept: 'application/vnd.github.full+json' });
       if (r.status !== 304) {
-        opened.set(n, { etag: r.etag, issue: r.data });
-        drawPanel(n, 'The issue changed after you opened it. Nothing was written. Read the new version below, then answer again.');
+        opened.set(k, { etag: r.etag, issue: r.data, repo: o.repo });
+        drawPanel(k, 'The issue changed after you opened it. Nothing was written. Read the new version below, then answer again.');
         return;
       }
       const hash = await sha256Hex(o.issue.body);
       const line = '<!-- se:answer ' + JSON.stringify({ v: 1, tab, act, body_sha256: hash }) + ' -->';
       const body = line + '\n**' + HUMAN[tab][act] + '** (' + (tab === 'output' ? 'output' : 'design input') + ')' + (text ? '\n\n' + text : '') + '\n';
-      const c = await gh(repoPath() + '/issues/' + n + '/comments', { method: 'POST', body: { body } });
-      pendingLabels.push({ n, remove: waitLabel, add: AFTER[tab][act] });
+      await gh(rp + '/issues/' + n + '/comments', { method: 'POST', body: { body } });
+      pendingLabels.push({ rp, n, remove: waitLabel, add: AFTER[tab][act] });
       await retryLabels();
       msg.className = 'msg ok';
       msg.textContent = HUMAN[tab][act] + '.';
@@ -868,9 +1143,9 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
   async function retryLabels() {
     while (pendingLabels.length) {
       const x = pendingLabels[0];
-      try { await gh(repoPath() + '/issues/' + x.n + '/labels/' + encodeURIComponent(x.remove), { method: 'DELETE' }); }
+      try { await gh(x.rp + '/issues/' + x.n + '/labels/' + encodeURIComponent(x.remove), { method: 'DELETE' }); }
       catch (e) { if (e.status !== 404) throw e; }
-      await gh(repoPath() + '/issues/' + x.n + '/labels', { method: 'POST', body: { labels: [x.add] } });
+      await gh(x.rp + '/issues/' + x.n + '/labels', { method: 'POST', body: { labels: [x.add] } });
       pendingLabels.shift();
     }
   }
@@ -878,7 +1153,9 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
   // ---------- Dialogs and menu ----------
   const help = $('#help');
   const settings = $('#settings');
-  const CHAPTERS = { token: 'first use and the token', browser: 'open it in a normal browser', pages: 'serve it with GitHub Pages', queues: 'the queues and the buttons', problems: 'problems and messages' };
+  const CHAPTERS = { token: 'first use and the token', browser: 'open it in a normal browser', pages: 'serve it with GitHub Pages', queues: 'the queues and the buttons', problems: 'problems and messages', repos: 'several repositories', agents: 'for agents' };
+  // The chapter for agents shows the same text as the agent block at the top of the file.
+  $('#agents-text').textContent = document.getElementById('for-agents').textContent.trim();
   function showChapter(c) {
     for (const sct of help.querySelectorAll('[data-chapter-body]')) sct.hidden = sct.dataset.chapterBody !== c;
     for (const b of help.querySelectorAll('[data-chapter]')) b.setAttribute('aria-current', String(b.dataset.chapter === c));
@@ -887,37 +1164,41 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
   function showHelp(err, chapter) {
     showChapter(chapter || 'token');
     $('#help-err').textContent = err || '';
-    $('#f-repo').value = load(KEY.repo) || DEFAULT_REPO;
+    $('#f-repo').value = repos().join('\n') || DEFAULT_REPO;
     $('#f-token').value = '';
     if (!help.open) help.showModal();
   }
   for (const dlg of [help, settings]) dlg.querySelector('[data-action="close"]').addEventListener('click', () => dlg.close());
   $('#f-save').addEventListener('click', async () => {
-    const repo = $('#f-repo').value.trim();
+    const list = parseRepos($('#f-repo').value);
     const tok = $('#f-token').value.trim();
-    if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) { $('#help-err').textContent = 'Give the repository as owner/name.'; return; }
+    const bad = list.filter((r) => !REPO_RE.test(r));
+    if (!list.length || bad.length) { $('#help-err').textContent = 'Give each repository as owner/name, one per line' + (bad.length ? ' (not: ' + bad.join(', ') + ')' : '') + '.'; return; }
     if (!tok && !load(KEY.token)) { $('#help-err').textContent = 'Paste the token.'; return; }
-    if (repo !== load(KEY.repo)) store(KEY.iter, null);
-    store(KEY.repo, repo);
+    store(KEY.repos, list.join('\n'));
+    store(KEY.oldRepo, null);
     if (tok) store(KEY.token, tok);
     help.close();
     await start();
   });
   function showSettings() {
-    $('#s-repo').value = load(KEY.repo) || '';
+    $('#s-repo').value = repos().join('\n');
     $('#s-interval').value = String(Number(load(KEY.interval)) || 5);
     const sel = $('#s-iter');
     sel.textContent = '';
     sel.append(el('option', { value: '', text: 'The newest iteration' }), el('option', { value: 'all', text: 'All iterations' }));
-    for (const n of iterations()) sel.append(el('option', { value: String(n), text: 'Iteration ' + n }));
+    for (const n of iterations(null)) sel.append(el('option', { value: String(n), text: 'Iteration ' + n }));
     sel.value = load(KEY.iter) || '';
     settings.showModal();
   }
   $('#s-save').addEventListener('click', async () => {
-    const repo = $('#s-repo').value.trim();
-    const changed = repo !== load(KEY.repo);
-    if (repo && !/^[\w.-]+\/[\w.-]+$/.test(repo)) return;
-    store(KEY.repo, repo);
+    const list = parseRepos($('#s-repo').value);
+    const bad = list.filter((r) => !REPO_RE.test(r));
+    if (bad.length) { $('#s-err').textContent = 'Give each repository as owner/name, one per line (not: ' + bad.join(', ') + ').'; return; }
+    $('#s-err').textContent = '';
+    const changed = list.join('\n') !== repos().join('\n');
+    store(KEY.repos, list.join('\n'));
+    store(KEY.oldRepo, null);
     store(KEY.iter, $('#s-iter').value);
     store(KEY.interval, String(Math.max(2, Number($('#s-interval').value) || 5)));
     settings.close();
@@ -935,8 +1216,8 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
       store(KEY.token, null);
       stop(); me = null;
       for (const q of QUEUES) $('.items', qEls[q.id]).textContent = '';
-      issues.clear(); itemEls.clear(); opened.clear(); proof.clear();
-      $('#plan-list').textContent = ''; $('#empty').hidden = true;
+      issues.clear(); itemEls.clear(); opened.clear(); proof.clear(); repoState.clear();
+      $('#plan-list').textContent = ''; $('#empty').hidden = true; $('#repo-errors').textContent = '';
       statusEl.dataset.state = 'idle';
       showHelp('The token is removed from this browser. To make it useless everywhere, revoke it on GitHub.');
     }
@@ -965,7 +1246,7 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
       setBanner('The API address in the page link was refused: only GitHub or a local test server is allowed. Nothing was sent.', 'error');
       return;
     }
-    if (!load(KEY.token) || !load(KEY.repo)) { showHelp(); return; }
+    if (!load(KEY.token) || !repos().length) { showHelp(); return; }
     setBanner('');
     try {
       const u = await gh('/user');

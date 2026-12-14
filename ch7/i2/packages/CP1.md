@@ -185,7 +185,7 @@ T13 and T14 were rewritten, and T15 added, after the changes at bless. They were
 
 ## Output
 
-**Bottom line:** built and green. The cockpit is `tools/cockpit/cockpit.html`, one file of about 54 KB. The 14
+**Bottom line:** built and green. The cockpit is `tools/cockpit/cockpit.html`, one file of about 70 KB. The 14
 tests against the fake pass, three runs in a row after the last change from the person. The read probe against `mb-89/SE` held in part; see T12.
 
 ### For the person
@@ -233,17 +233,53 @@ chapters (`got "[]"`); the banner had no cause ("No connection to GitHub. The pa
 (`SPAN.tag 12px`, `DIV.info 13px`); no empty-repository line (`page.textContent: Timeout`). Now all 19 tests pass,
 three runs in a row.
 
+### Send back 1, part 2: several repositories, clearer problems, a chapter for agents
+
+The person added three requests to the same send back.
+
+**For the person:**
+
+1. **Several repositories:** the setting is a list, one `owner/name` per line. Each repository is read with its own
+   ETag; the items join one set of queues, and each row names its repository. The Plan tab has one group per
+   repository. One token covers all of them. Each repository shows its own newest iteration.
+2. **A failed repository stops only itself:** "not found (404)" or "refused (403)" shows one line for that
+   repository, with a link to help. The other repositories still work, and the line goes once the repository answers.
+3. **Clearer problems:** the list now says, for example, "state se:sent-back has no answer comment", or "does not
+   fit the newest answer comment". The help chapter "Problems" explains each one and what to do.
+4. **Help chapter "For agents":** the full issue format: labels, the blocked rule, the title, the body sections,
+   who writes what, the answer comment, how an agent reads it and moves on, and one example each for an input and
+   an output. It is marked as for agents, and it names no organisation.
+5. **Where agents find it:** at the top of the HTML file, in `<script type="text/llms.txt" id="for-agents">`,
+   with a pointer comment above it. The help chapter shows the same text.
+
+**The convention, and why.** No standard exists for agent-readable content inside one HTML page.
+
+- [llms.txt](https://llmstxt.org/) is the common convention: a Markdown file at a site's root, with an H1, a quote
+  summary and sections. It is a separate file, so it does not fit a single page opened from disk.
+- [Vercel's proposal for inline LLM instructions in HTML](https://vercel.com/blog/a-proposal-for-inline-llm-instructions-in-html)
+  puts the same Markdown inline, in `<script type="text/llms.txt">`. Browsers ignore that script type, so the
+  person does not see it; an agent that reads the raw HTML does. No standards body has adopted it.
+
+The page follows that proposal, with the llms.txt shape, and adds `id="for-agents"` and a comment at the top of the
+file, so that a plain search finds it. The chapter says so.
+
+**Tests.** T21 (several repositories, a 404 and a 403 repository) was written first and failed for its reason: the
+fake knew only one repository (`Cannot read properties of undefined (reading 'add')`). T22 (the agent block) was
+written after the block and passed at once; it has no red run. T2, T13, T17 and T19 changed with the requirements:
+the stored setting is now a list, the problem texts are new, and there are seven chapters. All 21 tests pass in six
+runs in a row.
+
 ### What was built
 
 | File | What |
 |---|---|
 | `tools/cockpit/cockpit.html` | The page: plain JavaScript, inline CSS, light and dark. No resource from outside. |
 | `tools/cockpit/test/fake-github.cjs` | The fake GitHub API: ETags (weak on 200, strong on 304), the rate count, CORS, `Cache-Control: max-age=60`, GitHub's heading wrapper in `body_html`, the app mark on comments. |
-| `tools/cockpit/test/run.cjs` | T1 to T11, T13 to T20. |
+| `tools/cockpit/test/run.cjs` | T1 to T11, T13 to T22. |
 | `tools/cockpit/test/probe.cjs` | T12, read only: it aborts every request but GET and the preflight. |
 | `tools/cockpit/README.md` | How to use and test it. |
 
-Test run: `node tools/cockpit/test/run.cjs` gives `all passed` (19 tests). Go: no Go code changed; `go test ./...`
+Test run: `node tools/cockpit/test/run.cjs` gives `all passed` (21 tests). Go: no Go code changed; `go test ./...`
 in `se/` passes.
 
 ### T12, the read probe

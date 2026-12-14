@@ -3,9 +3,9 @@ title: SE cockpit
 ---
 # SE cockpit
 
-One HTML file, `cockpit.html`. Open it from disk. It shows the person's three queues from the GitHub issues of one
-repository and writes the person's answers back. It needs no install and keeps no data of its own.
-It works for any repository whose agents write their issues in the protocol; the repository is a setting.
+One HTML file, `cockpit.html`. Open it from disk. It shows the person's three queues from the GitHub issues of one or more
+repositories and writes the person's answers back. It needs no install and keeps no data of its own.
+It works for any repository whose agents write their issues in the protocol; the repositories are a setting. Agents: the issue format is inside `cockpit.html`, in `<script type="text/llms.txt" id="for-agents">`.
 Design input and output: [`ch7/i2/packages/CP1.md`](../../ch7/i2/packages/CP1.md). The issue protocol is there.
 
 ## Use
@@ -19,7 +19,7 @@ The menu at the top right holds the help, the settings, "Read everything again" 
 
 ## Tests
 
-- `node tools/cockpit/test/run.cjs`: T1 to T11 and T13 to T20. Chromium headless (the pre-installed Playwright),
+- `node tools/cockpit/test/run.cjs`: T1 to T11 and T13 to T22. Chromium headless (the pre-installed Playwright),
   the page from `file://`, against the fake GitHub API in `test/fake-github.cjs`. No network.
 - `node tools/cockpit/test/probe.cjs [owner/name] [token]`: T12, the read probe against real GitHub. Every request but
   GET and the CORS preflight is aborted, so nothing is written. Not part of the normal suite.

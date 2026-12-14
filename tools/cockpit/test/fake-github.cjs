@@ -57,12 +57,16 @@ function createFake(opts = {}) {
     owner, repo, tokens,
     tick: 0,
     rateUsed: 0,
-    issues: new Map(),
+    repos: new Map(),    // 'owner/name' -> Map(number -> issue)
+    forbidden: new Set(), // repositories that answer 403
     log: [],             // every request: {method, path, query, inm, status, auth}
     failNext: null,      // {status, headers, body} for the next non-OPTIONS request
     appMarkOnWrite: null, // e.g. {slug: 'claude'}: comments written get this mark
     nextCommentId: 1,
   };
+  const home = owner + '/' + repo;
+  fake.issuesOf = (r) => { if (!fake.repos.has(r)) fake.repos.set(r, new Map()); return fake.repos.get(r); };
+  fake.issues = fake.issuesOf(home);
   fake.now = () => new Date(BASE_TIME + fake.tick * 1000).toISOString();
   fake.touch = (iss) => { fake.tick += 1; iss.updated_at = fake.now(); };
   fake.add = (spec) => {
@@ -72,14 +76,15 @@ function createFake(opts = {}) {
       body_html: null, assignee: null, blocked_by: 0, comments: [], updated_at: fake.now(),
     }, spec);
     iss.comments = (iss.comments || []).map((c) => fake.mkComment(c));
-    fake.issues.set(iss.number, iss);
+    iss.repo = spec.repo || home;
+    fake.issuesOf(iss.repo).set(iss.number, iss);
     return iss;
   };
   fake.mkComment = (c) => {
     fake.tick += 1;
     return Object.assign({ id: fake.nextCommentId++, user: { login: 'pat-person', type: 'User' }, body: '', performed_via_github_app: null, created_at: fake.now() }, c);
   };
-  fake.change = (n, fn) => { const iss = fake.issues.get(n); fn(iss); fake.touch(iss); };
+  fake.change = (n, fn, r) => { const iss = fake.issuesOf(r || home).get(n); fn(iss); fake.touch(iss); };
   fake.requests = (pred) => fake.log.filter(pred);
 
   function issueJson(iss, html) {
@@ -87,7 +92,7 @@ function createFake(opts = {}) {
       id: iss.number * 1000, number: iss.number, title: iss.title, state: iss.state,
       labels: iss.labels.map((name, i) => ({ id: i + 1, name })),
       body: iss.body,
-      html_url: 'https://github.com/' + owner + '/' + repo + '/issues/' + iss.number,
+      html_url: 'https://github.com/' + iss.repo + '/issues/' + iss.number,
       updated_at: iss.updated_at, user: { login: 'se-bot' },
       assignee: iss.assignee ? { login: iss.assignee } : null,
       assignees: iss.assignee ? [{ login: iss.assignee }] : [],
@@ -158,9 +163,13 @@ function createFake(opts = {}) {
     if (req.method === 'GET' && u.pathname === '/user') return sendGet(req, res, rec, { login, type: userType(login) });
 
     const m = /^\/repos\/([^/]+)\/([^/]+)\/issues(?:\/(\d+)(?:\/(comments|labels)(?:\/([^/]+))?)?)?$/.exec(u.pathname);
-    if (!m || m[1] !== owner || m[2] !== repo) return send(res, rec, 404, { message: 'Not Found' });
+    if (!m) return send(res, rec, 404, { message: 'Not Found' });
+    const rkey = m[1] + '/' + m[2];
+    if (fake.forbidden.has(rkey)) return send(res, rec, 403, { message: 'Resource not accessible by personal access token' });
+    if (!fake.repos.has(rkey)) return send(res, rec, 404, { message: 'Not Found' });
+    const store = fake.repos.get(rkey);
     const n = m[3] ? Number(m[3]) : null;
-    const iss = n != null ? fake.issues.get(n) : null;
+    const iss = n != null ? store.get(n) : null;
     if (n != null && !iss) return send(res, rec, 404, { message: 'Not Found' });
 
     if (n == null && req.method === 'GET') {
@@ -172,7 +181,7 @@ function createFake(opts = {}) {
       const dir = q.get('direction') || 'desc';
       const per = Math.min(Number(q.get('per_page') || 30), 100);
       const page = Number(q.get('page') || 1);
-      let list = [...fake.issues.values()].filter((i) =>
+      let list = [...store.values()].filter((i) =>
         want.every((l) => i.labels.includes(l)) && (state === 'all' || i.state === state) && (!since || i.updated_at >= since));
       const key = sort === 'updated' ? (i) => i.updated_at + String(i.number).padStart(8, '0') : (i) => String(i.number).padStart(8, '0');
       list.sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0));
