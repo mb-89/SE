@@ -61,6 +61,10 @@ var jobFlag = flag.Duration("job", 2*time.Second, "CPU time of the long job")
 func main() {
 	flag.Parse()
 	what := flag.Arg(0)
+	if what == "fatal" {
+		fatal()
+		return
+	}
 	if what == "" {
 		what = "all"
 	}
@@ -79,6 +83,9 @@ func main() {
 	}
 	if what == "all" || what == "worker" {
 		benchWorker(x, msg, rounds)
+	}
+	if what == "all" || what == "bridgehead" {
+		benchBridgehead(x, msg, rounds)
 	}
 	if what == "all" || what == "goroutines" {
 		probeGoroutines(x)

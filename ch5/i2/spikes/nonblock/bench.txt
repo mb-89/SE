@@ -135,3 +135,32 @@ design 2, slice 20ms: short p50 8.9 ms, p99 21.1 ms, max 27.7 ms (n=254); job 5.
 design 2, slice 100ms: short p50 55.2 ms, p99 103.3 ms, max 113.3 ms (n=256); job 5.14 s (+2.2%, 50 slices)
 design 2, cost per slice (queue round and two calls): 0.1 µs
 
+
+### bridgehead, three runs, -job 2s
+== Bridgehead: native Go part in the host, wasm core for state ==
+the long job natively, one goroutine: 1.72 s (in wasm: the -job time)
+short on the core while the bridgehead runs the job: p50 419.7 µs, p99 988.4 µs, max 1.6 ms (n=83)
+job 1.67 s; done event handled by the core 419.4 µs after the job ended
+core swapped during the job in 10.2 ms; the job went on, err <nil>
+4 jobs of a quarter each on 4 goroutines: 427.2 ms (one job of the full size: 1.72 s)
+panic in a bridgehead goroutine with recover: err "bridgehead panic: bad job"; host alive
+fatal error in a bridgehead (child process): "fatal error: concurrent map writes", exit exit status 2; the whole host is gone
+
+== Bridgehead: native Go part in the host, wasm core for state ==
+the long job natively, one goroutine: 2.01 s (in wasm: the -job time)
+short on the core while the bridgehead runs the job: p50 407.1 µs, p99 1.0 ms, max 1.1 ms (n=100)
+job 2.01 s; done event handled by the core 355.7 µs after the job ended
+core swapped during the job in 16.3 ms; the job went on, err <nil>
+4 jobs of a quarter each on 4 goroutines: 529.5 ms (one job of the full size: 2.01 s)
+panic in a bridgehead goroutine with recover: err "bridgehead panic: bad job"; host alive
+fatal error in a bridgehead (child process): "fatal error: concurrent map writes", exit exit status 2; the whole host is gone
+
+== Bridgehead: native Go part in the host, wasm core for state ==
+the long job natively, one goroutine: 1.89 s (in wasm: the -job time)
+short on the core while the bridgehead runs the job: p50 412.9 µs, p99 912.6 µs, max 1.0 ms (n=96)
+job 1.92 s; done event handled by the core 379.1 µs after the job ended
+core swapped during the job in 6.1 ms; the job went on, err <nil>
+4 jobs of a quarter each on 4 goroutines: 490.8 ms (one job of the full size: 1.89 s)
+panic in a bridgehead goroutine with recover: err "bridgehead panic: bad job"; host alive
+fatal error in a bridgehead (child process): "fatal error: concurrent map writes", exit exit status 2; the whole host is gone
+
