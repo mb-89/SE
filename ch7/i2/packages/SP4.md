@@ -14,6 +14,7 @@ For the person:
 - A short trial: can SE keep the work plan of at least 500 packages in GitHub issues and check them every minute at no cost to the rate limit?
 - Read probes run on this project's repository, read only. Write probes run only on the throwaway sandbox `mb-89/se-sandbox`.
 - It measures how large our real design inputs and outputs are against the issue size limit, and confirms the limit by a write.
+- It also checks whether SE can tell a comment written by an agent from one the person wrote.
 - Risk: the rate numbers come from this session's token and may differ from yours.
 
 ## Changes at bless
@@ -84,19 +85,29 @@ The note: [`ch5/i2/spikes/github-issues/README.md`](../../../ch5/i2/spikes/githu
   update) and one `since=` read. A full listing of 500 costs 5 points, 6.5 s and 3.7 MB at the old SE's body sizes.
 - **Held (run).** The list carries each issue's dependency summary. Its `blocked_by` counts open blockers only, so
   the dispatcher sees "ready" with no link read.
-- **Measured.** Largest design input with output: IT1.1, 16,717 characters (26 % of 65,536). Largest spike with its
-  note: SP2, 19,364. Median 10,129. The person's guess of about 5,000 is low by a factor of more than three; it
-  still fits. The old SE wrote bodies up to 62,373 characters.
-- **Not run.** Blocked-by write, the limit by a write, conditional write, and GitHub's delay. `mb-89/se-sandbox`
-  is not attached to this session. `write-probes.sh` is ready.
+- **Held (run, sandbox).** A blocked-by link is set with one call (201) and removed with one. The summary in the
+  issue shows it after up to 1.6 s.
+- **Held (run, sandbox).** The real body limit is 262,144 characters, not 65,536, and counts characters, not bytes.
+  Above it GitHub cuts the body silently; the write's reply still shows the full length. Largest design input with
+  output: IT1.1, 16,717 characters (6 %). Largest spike with its note: SP2, 19,364. Median 10,129. The person's
+  guess of about 5,000 is low by a factor of more than three; it fits with much room.
+- **Failed (run, sandbox).** No conditional write: `If-Match` on the issue update gives 400, stale or fresh. SE
+  reads again just before it writes; a window of one round trip (about 0.5 s) stays open.
+- **Run (sandbox).** Staleness: a poll saw a write after 7.7 s once and under 0.5 s twice, plus the poll interval.
+- **Run (sandbox), asked by the integrator for CP1 and DEC-U22.** A comment from this session has the person's
+  login (`mb-89`) and `performed_via_github_app` set to the Claude app. A write with the person's own token has no
+  app. But no app is not proof of a person: the old SE wrote machine comments with the person's token and no app.
 
 Differences from the design input: the probes are shell scripts, not Go (D8). The test load for 500 is the
-repository's own issue list (D2).
+repository's own issue list (D2). One probe was added at the integrator's request: who wrote a comment (W5).
 
 Findings for later packages (in the note): the shared rate pool; a rule for a body above the limit (IS1.1, IS1.2);
 "ready" from the list (WQ2); weak and strong ETags in VC3.1's fake; keep the file in the repository and copy it to
-the body (VC3.3); no local HTTP cache in VC3.1.
+the body (VC3.3); no local HTTP cache in VC3.1; no conditional write (VC3.1); the dependency summary lags
+(WQ2); a missing app is not proof of a person (CP1, DEC-U22).
 
 ## Open
 
-- Write probes wait for the sandbox repository `mb-89/se-sandbox`.
+- Proof of a person (DEC-U22): the app field tells the Claude app from the person's token, not the person from a
+  local agent with the person's token. Question for the person: should SE's own local writes use an app or bot
+  account, so that a write with the person's token and no app counts as the person?
