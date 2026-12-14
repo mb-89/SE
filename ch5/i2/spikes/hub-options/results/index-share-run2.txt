@@ -1,0 +1,21 @@
+## 50000 items, 3 work trees of the same commit (the files read from the page cache each time)
+### Separate: one index per work tree (ix.Build, 4 workers)
+wt1: read 0.30 s, parse and derive 0.91 s; heap 301 MB
+wt2: read 0.28 s, parse and derive 1.11 s; heap 601 MB
+wt3: read 0.30 s, parse and derive 1.00 s; heap 902 MB
+query on wt2: text common p50 34.24 ms, max 40.93 ms; text rare p50 19.70 ms, max 21.23 ms; by id p50 0.00 ms, max 0.01 ms
+drop wt3: 0.00 ms; heap after GC 601 MB
+### Shared: one index, blobs parsed once by content hash
+wt1: read 0.29 s, hash, parse 50000 new blobs and derive 0.86 s; heap 304 MB
+wt2: read 0.29 s, hash, parse 0 new blobs and derive 0.44 s; heap 345 MB
+wt3: read 0.28 s, hash, parse 0 new blobs and derive 0.35 s; heap 386 MB
+query on wt2: text common p50 27.49 ms, max 30.12 ms; text rare p50 29.50 ms, max 31.48 ms; by id p50 0.00 ms, max 0.01 ms
+unregister wt3: 2.49 ms; heap after GC 345 MB
+unregister wt2 and wt1 (the blobs go): 21.85 ms; heap after GC 0 MB
+### The folder rule (declare, query, refuse, share, release)
+ws1 declares repo and queries it: true
+ws2 queries repo, not declared: refused: ws2 has not declared the folder repo. Remedy: declare the folder first
+ws2 declares the same folder: no second build (0.001 ms); ws2 queries: true
+ws1 releases: folder dropped: false ; ws2 still queries: true
+ws1 queries after its release: refused: ws1 has not declared the folder repo. Remedy: declare the folder first
+ws2 releases (the last claim): folder dropped: true ; tree still in the index: false

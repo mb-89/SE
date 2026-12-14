@@ -1098,7 +1098,9 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
 
 - **Change:** The person's cockpit is one HTML file with no install and no data of its own. It reads the work
   packages from GitHub issues and writes the person's answers back as labels and comments. It polls with ETags every
-  few seconds; an unchanged poll costs no rate. The agents and the cockpit never talk to each other: GitHub is the
+  10 s by default, each repository on its own turn, so GitHub sees little load; an unchanged poll costs no rate.
+  Each item lives in the repository it is about (SE items in SE, obs items in obs); the cockpit reads a list of
+  repositories and shows one queue. The sandbox repository holds tests only. The agents and the cockpit never talk to each other: GitHub is the
   only shared state. A first use needs a GitHub token; the page itself explains how to make one.
 - **Why:** A server in a cloud session cannot be reached from the person's machine, and the artifact cockpit made
   each agent write ask the person. The person runs the page on the machine they use. SP4 measured the polling cost
@@ -1107,7 +1109,7 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
   that is too big: split the package.
 - **Applies to:** DEC-U27 (the buffer), IS1, WQ2, VC3, package CP1. Replaces the artifact cockpit.
 
-### DEC-U44 Elements are WebAssembly modules in the hub, one instance each
+### DEC-U44 Elements are WebAssembly modules in the hub, one instance each (replaced by DEC-U46)
 
 - **Change:** This replaces "every element compiled in" of DEC-U41; the rest of DEC-U41 holds. Each element is a
   WebAssembly module that the hub loads on the element's first request in a workspace. Each workspace loads the
@@ -1124,3 +1126,157 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
   chose one instance per module and profiling first.
 - **Applies to:** DEC-U41, DEC-U11, HUB1.4, AT1.5 (the door rule), every element package.
 
+
+### DEC-U45 Every page is readable on a phone
+
+- **Change:** Every page SE makes or uses is readable on the screen the person looks at, down to a phone of about 6.5
+  inches (about 400 CSS pixels wide). This covers the cockpit, the pages, the Pugh and decision pages and the
+  obs-html style. No sideways scroll of the page; text at least 14 px; wide tables and matrices reflow or scroll
+  inside their own box. The page test kit (PG1.5) checks each page at 412 px wide as well as on a desktop.
+- **Why:** The person reads and answers from a phone.
+- **Applies to:** CP1, PG1.5, every page package, the obs-html style, the Pugh format.
+
+### DEC-U46 Modules as processes on the NATS hub, one per version
+
+- **Change:** This replaces DEC-U44 and the "compiled in" part of DEC-U41. The NATS hub stays: one per machine, one
+  account per workspace. Each element is a module: one process per module version per machine, shared by every
+  workspace on that version, started when SE starts (see below). An OS lock per module version
+  makes a second copy impossible; the hub takes the same lock for itself. Modules keep no state: values live in the
+  workspace's process model, and a module's private state lives in a sidecar per workspace and module in the hub's
+  memory. The hub hands a module its declared inputs and writes its declared outputs, so a module holds no handle to
+  any workspace. A test restarts each module between two asks and fails it if the answers differ. One index per
+  machine: a workspace declares its folders and queries only those; folders are not owned. Claims: any module or
+  workspace claims resources; a resource is free at zero claims; claims die with their claimer. Hot swap: start the
+  new version, move the workspaces, drain the old one; at most two versions live. Module services use NATS micro, a
+  start handshake with a protocol version, restart limits, and on Windows a job object so no module outlives the
+  hub. Restart time after a crash does not matter; a second copy must never start.
+- **Why:** The hub Pugh matrix (`ch5/i2/hub-pugh.md`, spikes in `ch5/i2/spikes/`). B passes every gate and wins every
+  weight draw; no outside system fits as a whole. The person blessed B once the outside survey found none better.
+- **Pure code over a state set:** module code is pure. Everything a module keeps lives in a separate data structure,
+  its state set, one per workspace. The hub binds the right state set to each request; the module only works over
+  it. So one module process serves any number of state sets, and a state set can be replaced while the module runs.
+  A second module process is never started because two users hold different data.
+- **Everything through the hub, checked:** a module talks only to the hub. A linter refuses module code that uses
+  files, network, programs or system calls directly. It guards against unknown misuse, not against malice; no OS
+  sandbox. A module can be disabled or uninstalled.
+- **Modules are installed, and installed modules run:** a module is its own program, installed with the installer
+  script from the person's remotes; the installer lists every module the remotes offer. Declared dependencies are
+  always installed. Every installed module starts when SE starts; there is no start on first request and no idle
+  stop. To stop using a module, uninstall it. Each module has its own version, so a change to one module swaps only
+  that module. Rejected: every module built into the one `se` program (a rebuild would swap all modules).
+- **Open:** Windows is not measured (process start, swap, lock, job object). Data a module carries in memory between
+  requests is caught by the test, not by the mechanism.
+- **Applies to:** DEC-U41, DEC-U44, DEC-U11, HUB1.4, IT1 (the index), every element package.
+
+### DEC-U47 One install path for every component, bus or not
+
+- **Change:** Every component is installed, discovered, updated and uninstalled the same way, through the installer
+  script and the person's remotes: hub modules and side tools alike. Side tools such as the cockpit page and the call
+  listener do not attach to the bus, but the installer lists them, installs them and removes them like modules. A
+  component's manifest says whether it attaches to the hub; only hub modules start with SE.
+- **Why:** The person: the cockpit and the call listener "are also components, even though they don't attach to the
+  bus. You would install them the same way. So they also need to be discovered."
+- **Applies to:** DEC-U46, DEC-U43 (the cockpit), IN1 (installer), RG1 (registry), MF1 (manifests), the side tools
+  (Installation, Undo, Benchmark, Help, Call listener).
+
+### DEC-U48 At most 4 workers build at once; bless with text is bless with changes
+
+- **Change:** At most 4 work packages are in `se:build` at once. A blessed design input waits in the buffer
+  (`se:input-blessed`) until a worker is free. When a worker hands in its output, the dispatcher starts the next
+  blessed package in plan order. Running workers are never stopped to meet the limit. The limit is one setting;
+  its default is 4.
+- **Bless:** The cockpit has one bless button. A bless with text in the changes box is a bless with those changes;
+  a bless with an empty box is a plain bless. The answer comment keeps `act` "bless-with-changes" for a bless with
+  text, so agents read it as before.
+- **Why:** The person: one worker per bless left the buffer empty and the work spread too wide. "We do need an
+  upper limit for worked on, and I would say that's 4 agents at the moment." A separate button for changes is not
+  needed: "if I put changes into the changes box, it's blessed with those changes."
+- **Applies to:** the dispatcher (WQ), the integrator's start rule today, CP1 (the cockpit), DEC-U27 (the buffer).
+
+### DEC-U49 Answers to the person's cockpit actions go back into the cockpit
+
+- **Change:** When the person sends an item back, or asks a question in a bless note, the agent answers on the
+  issue: an ordinary comment that starts "Reply to your note:", and an updated body where the design changes. A
+  sent-back item then goes back to `se:wait-input`. The cockpit shows such replies at the top of the item. A plain
+  confirmation ("done as you said") is not written anywhere: the person assumes it.
+- **Why:** The person: "I can't work in the cockpit and at the same time read the chat. So any answer from you to
+  an action I did in the cockpit, you need to send back to the cockpit."
+- **Applies to:** CP1 (the cockpit), the worker brief, the integrator, WQ (the dispatcher).
+
+### DEC-U50 Every package carries the agent's own estimate; SE calibrates it out of sight
+
+- **Change:** Every design input has `estimate_min` in its front matter: the agent's own guess of the minutes the
+  build takes. SE measures the real time of each build (from `se:build` to `se:wait-output`) and keeps a calibration
+  factor, the median of real over estimate. The factor is never shown to agents, so their guesses stay their own.
+  The cockpit shows two calibrated durations: how long the buffer is and how long the items in work still need,
+  spread over the worker limit. It sets no target: the person decides how long a buffer they want.
+- **Why:** The person wants to fill the buffer for a known time before going away: "if I want to go for an hour,
+  I just prepare the buffer to be like 1.5 hours long." Early values are rough; the calibration corrects them.
+- **Applies to:** CP1, the worker brief, DEC-U48 (the worker limit), LN (learning from measures). Replaces the "no
+  time estimates" line of `ch6/i2/packages.yaml` (DEC-U26) for design inputs.
+
+### DEC-U51 A version list at the top of every package
+
+- **Change:** Every package issue starts with a short version list: version, date, event and one short sentence
+  of what changed. The first row is "Initial version". A rework after a send-back adds "Changed after send-back"
+  with its one sentence; a built output adds "Design implemented". The person's own actions (bless, accept, send
+  back) come from the answer comments, and the cockpit shows them in the same list. The list is open at the top of
+  an item; there is no diff view.
+- **Why:** The person: "every time a change was made, it was written down why the change was made… just one short
+  sentence, not more." An earlier cockpit had such a list; its diff view did not work well, so none is built here.
+- **Applies to:** CP1, the integrator (it writes the rows), the worker brief (a worker's report gives the one
+  sentence), DEC-U49.
+
+### DEC-U52 No grandfathering: port over, then remove the old
+
+- **Change:** A new check or rule has no list of old exceptions that "may only shrink". Its rules are fixed by
+  whoever implements it; old code that breaks them is a real finding. A new path replaces an old one: once the new
+  path works and its tests pass, the old behaviour is ported over and the old code is removed in the same package,
+  or the package names the one package that removes it.
+- **Why:** The person, on AT1.5 and CK1.3: "we dont grandfather in. once the system works, port over and remove
+  the old." Checks guard against oversight, not malice, so simple rules without exceptions are enough.
+- **Applies to:** every package; AT1.5 (boundary check), CK1.3 (monitors), PR1 and VC1.3 (their offender lists).
+
+### DEC-U53 Every package states its outcome first
+
+- **Change:** Every design input starts with one sentence "Outcome:", before "For the person". It says what the
+  person or an agent can do once the package is built that they cannot do today. It is not the list of files or
+  commands. The Output section repeats the line and says whether the outcome was reached.
+- **Why:** The person, on IS1.1: "whatever this ticket is supposed to do, its not clear to me. for all tickets: what
+  is the outcome you are achieving?"
+- **Applies to:** every package, also the ones that wait for a bless today (DEC-U52: no grandfathering).
+
+### DEC-U54 Everything is served first; a snapshot is the one way to save, and each page decides what it holds
+
+- **Change:** Every page of SE's UI is served first: app pages, the cockpit and documents too. There is no page
+  that is built as a file first. To keep or send a page, the person makes a snapshot of it. All pages share one
+  snapshot mechanism; what a snapshot holds is decided by each page and can be overridden per page:
+  - a document snapshot holds all of its content;
+  - a cockpit snapshot holds no data;
+  - another UI may or may not hold its momentary data, and a page may ask the person what goes in.
+  A snapshot shows a small marker that it is a static snapshot (where on the page is decided later). A snapshot
+  can be changed after it is made: for example, colleagues add comments to a sent document, and it becomes a
+  snapshot with their comments.
+- **Why:** The person, on PG1.2: "everything is served first and has a snapshot function, and the snapshot
+  function can be overwritten by whatever is snapshotted… saying generally, that we always store everything, that's
+  not true… the only thing that they all share is the mechanisms, but the details… need to be specific to whatever
+  we are doing."
+- **Applies to:** PG1.2 (reworked), PG1.4 (the standalone mode is served; its snapshot is per template), PG3.1
+  (the review copy is a document snapshot), PG1.3 (save in place writes into a snapshot).
+
+### DEC-U55 Documents have a review sidebar, served or as a snapshot
+
+- **Change:** A document page has a review sidebar, built on the comment system obs-html already has. Only the
+  mechanism is shared; the behaviour of each document is decided later, per document.
+  - **Served:** a comment goes to the server at once. It is stored as a note, and a connected agent is told.
+  - **Snapshot:** comments added to a snapshot are stored in it on save. The reader sends the snapshot back with
+    the comments.
+  - Snapshot files go to the project's review folder and stay out of Git.
+  - A document opens in the document view (pages), but the reader can switch to the other view, as in obs-html,
+    and still comment.
+  - The sidebar and the comments work on a phone (DEC-U45).
+- **Why:** The person, on PG3.1: it overlaps with DEC-U54. "if we serve the document and we make comments, then the
+  comments can go back to the server instantly… If the review comments are added to a snapshot, then on saving, they
+  will be stored, and then you can send back the snapshot with the comments. Again, only the mechanisms are
+  generic."
+- **Applies to:** PG3.1 (reworked), PG1.2, PG1.3, PG1.4.

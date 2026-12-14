@@ -27,9 +27,18 @@ input before you build, its output before it is merged. Between the two reviews,
 
 ## Steps
 
+A design input that was blessed with changes: first apply the person's change text to the design input, commit
+it, and note it under "Changes at bless". Then start with step 2.
+
+
 1. **Design input (7.1).** Write `ch7/i2/packages/<ID>.md`: what the package does, the decisions you take (with
    the reason and what you rejected), the ports and message types it uses, and the list of tests you will write.
-   Keep it short.
+   Start with one sentence "Outcome:" (DEC-U53): what the person or an agent can do once the package is built
+   that they cannot do today. Not files, not commands. The Output repeats it and says whether it was reached.
+   Keep it short, BLUF with progressive disclosure: the bottom line and "For the person" first, details after in
+   level-2 sections (the cockpit folds them). The Output section follows the same order. Add a section "Interfaces" (the person asks for it): for each way in and out, who calls
+   (person, agent, another module, the hub), through what exactly (CLI command and flags, NATS subject, MCP tool,
+   file, HTTP route), and the request and answer message types with their fields.
    Then the first review. If your "For the person:" list is empty, go on to step 2 without stopping. Else push,
    send the report "design input ready" (bottom line first), and end your turn. The person blesses it in the
    cockpit, or sends it back with a note; the integrator passes either on to you.
@@ -51,7 +60,20 @@ input before you build, its output before it is merged. Between the two reviews,
 Spikes are different: their output is the note the card's `where` names (claim held or failed, the numbers, the
 answers to the design input's questions). Their code may be thrown away, but keep the note honest.
 
+## Estimates and replies
+
+- Every design input has `estimate_min: <n>` in its front matter: your own guess of the minutes the build takes
+  (DEC-U50). Give your honest guess; nobody corrects it.
+- A question or a send-back from the person is answered on the issue through the integrator, never only in the
+  chat (DEC-U49): put the answer at the top of the "For the person" list, starting "Answer to your note:".
+
+- Every report that changes the design input or adds the Output gives one short sentence "What changed: ..." for
+  the version list at the top of the issue (DEC-U51). The integrator writes the row.
+
 ## Rules
+
+- No grandfathering (DEC-U52): no list of old exceptions. Old code that breaks a new rule is a finding. A new path
+  replaces the old one: port the old behaviour over, then remove the old code.
 
 - Do not change `contracts.cue`, `integration.yaml`, a story or a test of chapter 6. If one is wrong, write a
   finding under "Open".
