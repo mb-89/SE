@@ -21,6 +21,51 @@ For the person:
 - This changes the record DEC-U5: the language is Bases; quackitect's filter becomes the short form of the box.
 - Left out: running a filter over the items (IT3.2), and the meaning of `se.` fields (IT3.2).
 
+## Output
+
+Done. Built as the design input says, with one addition (a fuzz test) and one fix it found.
+
+For the person:
+
+- Why not Bases, what do we lose: nothing that matters. SE now reads and stores Bases filters only. The search box
+  still takes the short words of DEC-U5 and turns them into Bases.
+- What you see: `status: done` in a box is stored as
+  `file.hasProperty("status") && status.toString().lower().contains("done")`. `priority >= 2` is taken as it is.
+- The risk taken: plain words and SE's computed fields (`se.text`, `se.downstream`) match nothing in Obsidian.
+  Obsidian's reaction to a missing `se` property is not checked (no Obsidian here).
+- DEC-U5 needs a new text: "the language is Bases; quackitect's filter is the short form of the box".
+
+### What was built, and where
+
+- `se/internal/items/filter/`: `filter.go` (the tree, `Error`, `String`), `bases.go` (the Bases lexer, parser
+  and function check), `short.go` (the short form, ported from quackitect), `box.go` (`Box`), `yaml.go`
+  (`ParseYAML`, `FromYAML`). 1,207 lines of code, 372 lines of tests, 92% of statements covered.
+- `filter.Compile(pattern, flags)` is exported too: IT3.2 needs it to run a `Regexp` node with its flags.
+
+### How it differs from the design input
+
+- P-10 `FuzzReaders` was added: no text makes a reader panic, and each tree that reads prints a statement that
+  reads back to the same print. Its first run found a panic on `f(` in the short form (a bracket with nothing
+  after it). Fixed, and a P-2 case added. Then 3 runs of 60 seconds each found nothing.
+- The test of SE's "no global state" rule (`cmd/se`) refused package-level maps. The operator strengths and the
+  function lists are now functions and constants.
+
+### Findings for later packages
+
+- IT3.2 must give `se.text` (id, fields and body, in lower case, as `Index.Search` reads them) and the trace
+  fields under `se.` (`se.downstream`, `se.upstream`). It must run the Bases functions that the tree can hold:
+  `filter.check` lists them.
+- IT3.2: Bases compares with case, and a missing property is null. The short form avoids both with `.lower()` and
+  `file.hasProperty`; a hand-written Bases filter does not.
+- A YAML `and`, `or` or `not` with an empty list reads as `true`. This is a guess about Obsidian; check it with
+  the `se` property check in a real vault.
+- DEC-U5's record text is now out of date (see "For the person"). The integrator or 7.5 should change it.
+
+### Merge check
+
+`git merge` of `claude/happy-tesla-va0d5i-night`: up to date. `gofmt -l .`: nothing. `go vet ./...`: clean.
+`go test ./...`: 47 packages ok, none failed. No door touched, so no `SE_REAL=1` run.
+
 ## Changes at bless
 
 The person blessed the first design input with changes: "we need a spike if we cant unify the languages. why not
@@ -96,3 +141,18 @@ None. No contract row for IT3.1.
 - P-7 `TestUnknownFunctionRefused`: `file.hasTagz("x")` and `foo()` fail with their column.
 - P-8 `TestBoxChoosesTheForm`: B4's rule.
 - P-9 `TestRoundTrip`: for each P-1 and P-4 case, `Parse(String(n))` prints the same text again.
+- P-10 `FuzzReaders` (added in the build): no text makes a reader panic; each print reads back to the same print.
+
+## Red
+
+Each test failed for the right reason: the readers were stubs that answered "not built".
+
+- P-1 `filter_test.go:52: "" reads as a short form, and fails: not built`
+- P-2 `filter_test.go:94: "(a or b" is refused with a *filter.Error, and gave not built`
+- P-3 `filter_test.go:112: "a or b c" reads as a short form, and fails: not built`
+- P-4 `filter_test.go:201: "file.hasTag(\"tag\")" parses, and fails: not built`
+- P-5 `filter_test.go:226: "read" reads as a short form, and fails: not built`
+- P-6 `filter_test.go:254: not built`
+- P-7 `filter_test.go:297: "file.hasTagz(\"x\")" is refused at column 6, and gave not built`
+- P-8 `filter_test.go:321: "file.mtime < now() - \"1d\"" reads, and fails: not built`
+- P-9 `filter_test.go:335: "a or b c" reads as a short form, and fails: not built`
