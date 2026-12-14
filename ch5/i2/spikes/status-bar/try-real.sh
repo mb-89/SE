@@ -1,0 +1,31 @@
+#!/usr/bin/env sh
+# AB5 try kit: put the try mod into this checkout and feed it VC2.2's real status bar words.
+#   sh ch5/i2/spikes/status-bar/try-real.sh          real words: vc.Resume on this checkout, again every 15 s
+#   sh ch5/i2/spikes/status-bar/try-real.sh cases    the seven sample cases, a new one every 5 s
+#   sh ch5/i2/spikes/status-bar/try-real.sh off      stop the writer, remove the mod and .se/status.json
+# Then type /reload-plugins in the session (or start a new session in this folder). Needs git, Go 1.24 and
+# network to fetch the VC2.2 branch once. Nothing here is committed; the files are in .git/info/exclude.
+set -e
+here="$(cd "$(dirname "$0")" && pwd)"; root="$(git -C "$here" rev-parse --show-toplevel)"
+mod="$root/.claude/skills/se-try"; se="$root/.se"; pidf="$se/try.pid"
+ref="${VC_REF:-claude/happy-tesla-va0d5i-night-vc2-2}"
+stop() { [ -f "$pidf" ] && kill "$(cat "$pidf")" 2>/dev/null || true; rm -f "$pidf"; }
+if [ "${1:-}" = off ]; then
+  stop; rm -rf "$mod" "$se/status.json"; echo "removed the try mod and the words; type /reload-plugins"; exit 0
+fi
+ex="$(git -C "$root" rev-parse --git-path info/exclude)"; mkdir -p "$(dirname "$ex")"; touch "$ex"
+for p in /.se/ /.claude/skills/se-try/; do grep -qxF "$p" "$ex" || echo "$p" >> "$ex"; done
+mkdir -p "$root/.claude/skills" "$se"; rm -rf "$mod"; cp -r "$here/plugin/se-try" "$mod"
+# Build the words command inside an export of the VC2.2 code (se/internal/vc is importable from the se module only).
+work="${TMPDIR:-/tmp}/se-try-build"; rm -rf "$work"; mkdir -p "$work"
+if git -C "$root" cat-file -e HEAD:se/internal/vc/resume.go 2>/dev/null; then src=HEAD
+else git -C "$root" fetch -q origin "$ref"; src=FETCH_HEAD; fi
+git -C "$root" archive "$src" se | tar -x -C "$work"
+mkdir -p "$work/se/cmd/sewords"; cp "$here/words/main.go" "$work/se/cmd/sewords/"
+(cd "$work/se" && go build -o "$work/sewords" ./cmd/sewords)
+stop
+flag=""; [ "${1:-}" = cases ] && flag="-cases"
+nohup "$work/sewords" -dir "$root" -out "$se/status.json" $flag >"$work/sewords.log" 2>&1 &
+echo $! > "$pidf"; sleep 2
+echo "words now: $(sed -n 's/.*"row": "\(.*\)",/\1/p' "$se/status.json")"
+echo "mod in $mod. Type /reload-plugins. Stop with: sh $0 off"
