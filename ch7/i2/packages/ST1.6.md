@@ -70,11 +70,12 @@ component in the install plan by its working copy. It gives the install plan to 
 
 ## Interfaces
 
-- **`RUNME setup` (IN1.8) calls `settings.Plan(x)`.** In: the clone's root. Out: `Plan{Items []PlanItem, Problems
-  []msg.Refusal}`. `PlanItem{Name, Version, Commit, Remote, Editable, Path, Dev, Optional, Via []string}`. `Via` is
-  the path of hosts that reached the name. An editable item has `Editable: true`, `Path`, and no `Commit`.
-- **`RUNME setup` (IN1.8) calls `settings.Pin(x)`.** It resolves the pins that `se.lock` does not meet and writes
-  `se.lock`. Out: the changed entries and the problems. The tag has no effect on it (C12).
+- **`RUNME setup` (IN1.8) calls `settings.Components(x, root)`.** In: the modules and the clone's root. Out:
+  `Plan{Items []Item, Refused, Warnings []*msg.Refusal}`. `Item{Name, Version, Commit, Remote, Editable, Path, Dev,
+  Optional, Via []string}`. `Via` is the path of hosts that reached the name. An editable item has `Editable: true`,
+  `Path`, and no `Version` or `Commit`. A refusal stops the install; a warning does not.
+- **`RUNME setup` (IN1.8) calls `settings.Pin(x, root)`.** It resolves the pins that `se.lock` does not meet, writes
+  `se.lock`, and gives the plan as `Components` does. The tag has no effect on `se.lock` (C12).
 - **ST1.7 reads the plan.** It builds each item with `Editable: true` against its `Path` (Go workspace). ST1.6 does
   not build.
 - **The person or an agent writes `se.yaml`** (`components:`) by hand or through `cfg set --project` (ST1.2). Each
@@ -127,8 +128,96 @@ refusal.
 Door suite (`se/internal/io/git/`, fake and `SE_REAL=1` on bare repositories in a temporary folder): `RemoteTags`,
 `ShowRemote` and `Tracked`.
 
+
+## Red
+
+The new reads of the version control door were stubs (`ErrNotImplemented`); `Components`, `Pin`, `ReadLock`,
+`parsePin` and `parseVersion` gave nothing.
+
+- Door suite, fake and real: `remote tags: [] not implemented, want v1.0.0 at <id> and v1.1.0 at <id> (the
+  commits, peeled)`; `tracked a.md: false not implemented, want true`.
+- C-1 `TestFoundOnRemoteAndPinned`: `se.lock obs: {Version: Commit: Remote:}, want {Version:4.2.1 ...}`.
+- C-2 `TestDevOnlyInHostsOwnClone`: `plan "", want bench obs style: the root's dev entry, not obs's`.
+- C-3 `TestOriginFirst`: `obs from  , want origin's owner a, 4.0.0`.
+- C-4 `TestNoMarkIsNoComponent`: `obs , want 4.0.0: 4.1.0 has no mark, 4.2.0 names another`.
+- C-5 `TestPinsWithNoCommonRelease`: `refused 0, want 1`.
+- C-6 `TestUnreadableRemoteWarns`: `obs not found on alpha's owner: []`; `TestRequiredMissingRefused`: `want one
+  refusal and no item`; `TestOptionalMissingWarns`: `want one warning and no item`.
+- C-7 `TestLockMetIsNotResolvedAgain`: `lock moved to []; the pin ^4.0 met 4.0.0 already`.
+- C-8 `TestEditableReplacesTheRelease`: `obs {Name: ... Editable:false Path: ...}, want editable from /w/obs`.
+- C-9 `TestEditableDependenciesNotLocked`: `vale, which the working copy needs, is not in the plan`.
+- C-10 `TestEditableMeetsEveryPin`: `without the tag, the pins conflict: want one refusal, got` none.
+- C-11 `TestEditablePathMissingRefused`: `want one refusal` (both cases).
+- C-12 `TestEditableOnlyInLocalFile`: `se.local.yaml is not a machine-local path: Git could take it`, and `want one
+  refusal` in each of the five cases.
+- C-13 `TestSEEditableInItsOwnClone`: `se {Name: ... Editable:false ...}, want editable from /w/app`.
+- `TestPinSyntax`: `^4.0 admits 4.0.0: false, want true` (and every other admitted version); `pin "four": no
+  error` (and the other bad pins).
+- `TestLockFileShape`: `not found`.
+- `TestComponentsKeyIsSkipped`: `refused: se.yaml sets components.obs.version, which no element registers`. Its first
+  form called only `ParseProject` and passed on the stub: unknown keys are refused in `Resolve`. The test now calls
+  both.
+
+A mutation check after green: each of these rules, switched off, fails at least one test: the `dev` rule, the
+editable tags, the lock from the release run only, the pin check skipped for a working copy, the start again for a
+common release, origin first, the tracked check, the reuse of the lock.
+
+## Output
+
+Outcome: A project names the components it needs in `se.yaml`, and SE finds and installs them by itself. In one
+clone, a developer can use a local working copy of a component instead of its release.
+
+**Reached in part.** SE now finds each component, chooses its release, keeps it in `se.lock`, and gives the install
+plan with the working copies. The install itself is IN1.8, and the build against a working copy is ST1.7. Until
+both are built, nothing is installed.
+
+**Built.**
+
+- `se/internal/settings/components.go`: `Components(x, root)` gives the plan; `Pin(x, root)` writes `se.lock` and
+  gives the plan; `ReadLock`. The pin syntax of old SE, the finding on the remotes, the tree with one version per
+  name, the `dev` rule, and the editable tags of `se.local.yaml` with all checks of C10 to C15.
+- `se/internal/settings/components_test.go`: C-1 to C-13, `TestPinSyntax`, `TestLockFileShape`.
+- `se/internal/settings/resolve.go`: `components` is a skipped top key; `resolve_test.go`:
+  `TestComponentsKeyIsSkipped`.
+- The version control door (`se/internal/io/`, `io/git/`): `RemoteTags`, `ShowRemote` and `Tracked`, in the real
+  door and the fake, with two new rows in the contract suite. The fake has `Release`, a helper that publishes a
+  release of another repository for a test.
+- `se/internal/io/files/files.go`: `se.local.yaml` is a machine-local path (`files.Local`), so the door never
+  commits it, and a new project's `.gitignore` gets the line. `se.lock` is owned by `ST1 Settings`.
+
+`gofmt`, `go vet ./...` (Linux and Windows) and `go test ./...` in `se/` pass, the old tests included. The door
+suites of `io/git` and `io/files` pass with `SE_REAL=1`.
+
+**Reused.** Old SE's `docs/components.md` (finding, the mark, one version per name, the host on the path) and
+`docs/modules.md` (the pin syntax, the machine-local file that wins over finding and is never committed). The
+machine-local paths of C41 (`files.Local`) carry the "never committed" rule; no new mechanism.
+
+**Differences from the design input.**
+
+- The call is `settings.Components`, not `settings.Plan`: `Plan` is the type of its answer.
+- C7: an unreadable remote is named only when the component is found nowhere: in the refusal of a required one, in
+  the warning of an optional one. A component found on a later owner gives no warning. The usual case is an owner
+  without that repository, which Git reports as unreadable; a warning for each would be noise (DEC-U62).
+- C5: when a second pin does not admit the release already chosen, but another release fits every pin, the run
+  starts again with both pins. Only when no release fits both is it refused.
+- `Pin` writes no `se.lock` while the release tree has a refusal: a partial lock would be wrong for every clone.
+- A remote that is a local path offers components too. Old SE's finding skipped it; the tests and the door suite
+  use local bare repositories.
+- `Tracked` uses `git ls-files`, not `--error-unmatch`: no output is "not tracked", with no error to read.
+
+**Findings for later packages.**
+
+- IN1.8: call `Pin` on install and update, then `Components`; stop on `Refused`, show `Warnings`. Install each item
+  with `Commit` from `Remote`; hand each `Editable` item to ST1.7.
+- ST1.7: build each `Editable` item from `Path` (a Go workspace). `RUNME setup install --editable <path> <name>`
+  writes the tag into `se.local.yaml`; the person may also write it by hand.
+- Story 9: SE's own repository needs a `component.yaml` with `name: se` at its root for `se: {editable: .}`. Today
+  it has none, so the tag is refused there (C15).
+- A working copy outside the repository, the installation, the temp folder and the home folder is refused by the
+  files door. Such a path is rare; the refusal names the area rule.
+- DEC-U67: the rename of `io/git` to `io/vcs` takes the three new reads with it.
+
 ## Open
 
-1. **The name `se.local.yaml` (C10).** Provisional decision: `se.local.yaml` at the clone's root, as PC1's
-   `.local` files. Question for the person: is another name or place better, for example under the installation
-   folder?
+1. **The name `se.local.yaml` (C10).** Kept as the blessed design says. Question for the person: is another name
+   or place better, for example under the installation folder?

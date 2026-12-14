@@ -811,3 +811,67 @@ func (f *Fake) Unpushed(base, branch string) ([]string, error) {
 	sort.Slice(out, func(i, j int) bool { return f.commits[out[i]].n < f.commits[out[j]].n })
 	return out, nil
 }
+
+// RemoteTags: see sio.VersionControl. The bare repository at url answers; none there: git's error.
+func (f *Fake) RemoteTags(url string) ([]sio.Tag, error) {
+	b := f.Bare(url)
+	if b == nil {
+		return nil, noRepoAt(url)
+	}
+	out := []sio.Tag{}
+	for _, n := range slices.Sorted(maps.Keys(b.Tags)) {
+		out = append(out, sio.Tag{Name: n, ID: b.Tags[n]})
+	}
+	return out, nil
+}
+
+// ShowRemote: see sio.VersionControl.
+func (f *Fake) ShowRemote(url, tag, p string) ([]byte, error) {
+	b := f.Bare(url)
+	if b == nil {
+		return nil, noRepoAt(url)
+	}
+	id, ok := b.Tags[tag]
+	if !ok {
+		return nil, fmt.Errorf("fatal: couldn't find remote ref refs/tags/%s", tag)
+	}
+	data, ok := f.treeOf(id)[path.Clean(p)]
+	if !ok {
+		return nil, sio.ErrNotFound
+	}
+	return append([]byte(nil), data...), nil
+}
+
+// Tracked: see sio.VersionControl. The fake has no index: a file of HEAD's commit is tracked.
+func (f *Fake) Tracked(p string) (bool, error) {
+	if !f.repo {
+		return false, ErrNoRepo
+	}
+	_, ok := f.treeOf(f.refs[f.head])[path.Clean(p)]
+	return ok, nil
+}
+
+// noRepoAt is git's error for a url that leads to no repository.
+func noRepoAt(url string) error {
+	return fmt.Errorf("fatal: '%s' does not appear to be a git repository\nfatal: Could not read from remote repository.\n\nPlease make sure you have the correct access rights\nand the repository exists.", url)
+}
+
+// Release makes a commit of another repository, with the files and no parent, and tags it on the bare repository at
+// url (made when missing). HEAD does not move. For the test that builds the world: a component's release (ST1.6).
+func (f *Fake) Release(url, tag string, tree map[string]string) string {
+	b := f.Bare(url)
+	if b == nil {
+		b = f.InitBare(url)
+	}
+	t := map[string][]byte{}
+	for p, s := range tree {
+		t[p] = []byte(s)
+	}
+	f.n++
+	h := sha1.Sum([]byte(fmt.Sprintf("%s\x00%s\x00%d", url, tag, f.n)))
+	id := hex.EncodeToString(h[:])
+	f.commits[id] = &commit{id: id, n: f.n, date: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC), message: tag,
+		tree: t, files: slices.Sorted(maps.Keys(t))}
+	b.Tags[tag] = id
+	return id
+}
