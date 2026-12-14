@@ -4,6 +4,7 @@ Bottom line:
 
 - A wasm module is too slow for a large index. At 50,000 items a build takes 30 s, and every query waits during that time.
 - A separate process costs about 80 µs per query. Its build does not slow the hub, and it restarts in about 1.3 s.
+- A Go bridgehead (a native index in the host, the query logic in a wasm core) is the fastest isolated placement. A query costs 30 to 40 µs if the core passes the answer through. A core swap takes 7 ms and keeps the index. A fault in the bridgehead still stops the hub.
 - In every placement, the update of today is the largest problem. One changed file starts a full derive: 0.74 s at 50,000 items, with all readers blocked.
 
 Not the reference machine: a managed Linux cloud container, 4 cores, Go 1.24.7, wazero v1.9.0 (compiler engine). Each number is from one run. Windows is not measured.
@@ -15,6 +16,7 @@ The package `ix` is a copy of the pure part of `se/internal/items`: `parse`, `de
 1. **Native**: in the hub process, as the index runs today.
 2. **Wasm**: one wazero instance of a wasip1 reactor (`guest/`). The host reads the files and hands their bytes in. The module has no file door.
 3. **Process**: `indexd`, its own OS process. It reads the workspace folder itself and answers length-prefixed JSON on a unix socket.
+4. **Bridgehead**: the index is native Go in the host, as the Go part of the module. A wasm core (`core/`) takes each request and asks the bridgehead through the host function `se.index`. The core holds no index state. Two cores are measured. The "decode" core decodes the answer and encodes it again in wasm. The "pass" core checks only the request and passes the answer bytes through.
 
 The generator (`gen/`) writes items in the real format. Each item has YAML front matter: `kind`, `id`, `title`, `status`, and `traces` with wiki links. Its Markdown body has 300 to 3,800 bytes with `[[...]]` links. There are 8 kinds. One item in 100 holds the rare word "zephyr". About 1 link in 200 is broken.
 
@@ -34,12 +36,13 @@ The build does not go through `vc/read`. It reads the files from disk with a war
 ```
 cd ch5/i2/spikes/index-proc
 GOOS=wasip1 GOARCH=wasm go build -buildmode=c-shared -o guest.wasm ./guest
+GOOS=wasip1 GOARCH=wasm go build -buildmode=c-shared -o core.wasm ./core
 go build -o indexd ./cmd/indexd
 go build -o bench ./cmd/bench
 ./bench -dir <scratch folder> -n 5000,50000
 ```
 
-`-only native,wasm,process` selects the placements. The first run writes the workspaces (about 2 s for 50,000 items). The full output is in `results/5000.txt` and `results/50000.txt`.
+`-only native,wasm,process,bridge` selects the placements. The first run writes the workspaces (about 2 s for 50,000 items). The full output is in `results/`. The bridgehead runs are in `results/bridge-5000.txt` and `results/bridge-50000.txt`.
 
 ## Numbers
 
@@ -67,6 +70,20 @@ The native saved index is 113 MB at 50,000 items. It saves in 0.98 s and loads i
 | By link (back links) | 1 / 12 µs | 35 / 83 µs | 73 / 136 µs | 1 / 3 µs | 48 / 137 µs | 93 / 199 µs |
 | Text, rare (50 or 500 hits) | 0.9 / 2.1 ms | 3.6 / 5.1 ms | 1.0 / 2.3 ms | 18.8 / 24.9 ms | 67 / 70 ms | 23.9 / 35.6 ms |
 | Text, common (all items) | 2.2 / 2.9 ms | 10.6 / 73 ms | 3.9 / 6.7 ms | 43.8 / 47.5 ms | 183 / 286 ms | 60.6 / 84.1 ms |
+
+### Bridgehead queries (p50 / p99)
+
+The build and the update in the bridgehead are the native code, with the native numbers. The core has 8 MB of linear memory. A swap of the core (close, start a new instance, first answer) takes 7 ms at both sizes, and the index stays.
+
+| Query | Decode core 5k | Pass core 5k | Decode core 50k | Pass core 50k |
+|---|---|---|---|---|
+| By id | 222 / 542 µs | 36 / 107 µs | 221 / 401 µs | 39 / 100 µs |
+| By kind | 1.7 / 3.4 ms | 179 / 307 µs | 17.6 / 35.9 ms | 1.6 / 2.2 ms |
+| By link | 149 / 576 µs | 25 / 73 µs | 132 / 268 µs | 29 / 75 µs |
+| Text, rare | 1.9 / 3.0 ms | 0.7 / 1.7 ms | 22.3 / 25.9 ms | 21.4 / 23.8 ms |
+| Text, common | 15.4 / 18.5 ms | 3.1 / 3.8 ms | 195 / 1,041 ms | 56.6 / 90.7 ms |
+
+JSON in wasm is the cost of the decode core. A core that must look into large answers is slow, so the bridgehead should give the core small answers.
 
 Native queries are direct calls with no JSON. Wasm and process queries include the JSON encode and decode on both sides.
 
@@ -136,7 +153,27 @@ The host holds the index natively, like the files door. The Items module asks it
 - Risk: the host holds element logic, against DEC-U41 ("the routing code holds no element logic"). An index fault stops the hub, as in option 1. Memory as in option 1.
 - For `se/`: `se/internal/items` splits in two: an index package that the host imports, and the module. Query speed is native plus one door call, about 80 µs with JSON.
 
-The numbers favour option 3 when crash isolation and a calm hub matter most. They favour option 4 or option 1 when the lowest query time matters most. Option 2 is workable only for small projects. In all options the patch update must come first; it matters more than the placement.
+### Option 5: a Go bridgehead per module, with a wasm core
+
+This option comes from the person. The Items module has a native Go part, compiled into the host: the bridgehead. It holds the index, the file watcher, the parallel build and the saved index. The wasm core holds the rules of `items/get`, `items/put` and the queries.
+
+- Cost: the module API gets two halves. The bridgehead API must give small answers, because JSON in wasm is slow. The watcher and the build stay Go code, with goroutines.
+- Risk: the bridgehead is fixed per host build. A change of the index code needs a new hub, not a module swap. A fatal Go error in the bridgehead (a nil map write, a stack overflow) stops the hub. Memory as in option 1.
+- For `se/`: `se/internal/items` splits into the bridgehead (index.go, links.go, watch.go) and the core (item.go, findings.go). The host gets a register of bridgeheads per module. This is option 4 with a clear owner: the bridgehead belongs to the module, not to the routing code.
+
+## The placements against the requirements
+
+| Requirement | 1 Native | 2 Wasm | 3 Process | 4 Host door | 5 Bridgehead |
+|---|---|---|---|---|---|
+| Hot swap | no; a new hub | yes, but the index builds again (30 s at 50k) | yes; start a new process (1.3 to 1.4 s) | the logic yes (7 ms); the index no | the core yes (7 ms), the index stays; the bridgehead no |
+| Crash isolation | none | full; a fault stops only the module | full; a fault stops only the process | the logic yes; an index fault stops the hub | the core yes; a bridgehead fault stops the hub |
+| Profiling per module | Go profiles with labels; shared heap | time per call; linear memory size | full Go profiler of its own; own resident memory | mixed: host part in the host profile | mixed: bridgehead in the host profile, core time per call |
+| Windows | no question | wazero runs there (not measured) | AF_UNIX exists on Windows 10 and later (not measured); else a named pipe | as native | as native, plus wazero |
+| Speed: query by id at 50k | 1 µs | 87 µs | 85 µs | about 40 µs (as the pass core) | 39 µs (pass), 221 µs (decode) |
+| Speed: build at 50k | 1.05 s, 4 workers | 30.2 s, 1 thread | 1.42 s, 4 workers | 1.05 s | 1.05 s |
+| Restart after a crash at 50k | the hub and every workspace start again | 25.7 s | 1.3 s, the hub stays up | core 7 ms; index fault: the hub starts again | core 7 ms; bridgehead fault: the hub starts again |
+
+The numbers favour option 3 when full crash isolation and a calm hub matter most. They favour option 5 when fast queries and a fast core swap matter most, and the index code changes seldom. Option 5 and option 3 can share one core: the core asks a bridgehead or a socket through the same door call. Option 2 is workable only for small projects. In all options the patch update must come first; it matters more than the placement.
 
 ## Open questions for the person
 
@@ -144,7 +181,8 @@ The numbers favour option 3 when crash isolation and a calm hub matter most. The
 2. Is "doors handed in only" a rule that the system must enforce, or a convention? A process (option 3) can only keep it by convention, or with an OS sandbox.
 3. May the index process outlive the hub? Then an idle stop and a hub restart do not rebuild the index.
 4. Is a text search of 45 to 60 ms at 50,000 items enough? If not, a word index is a separate piece of work in any placement.
-5. Should the outside door be a general request door (hub to component), so that the index and a later NATS module use the same mechanism?
+5. For option 5: is a hub restart acceptable when the index code changes? The core swaps in 7 ms, but the bridgehead does not swap.
+6. Should the outside door be a general request door (hub to component), so that the index and a later NATS module use the same mechanism?
 
 ## Limits
 

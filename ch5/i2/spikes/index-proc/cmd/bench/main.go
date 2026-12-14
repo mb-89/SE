@@ -436,7 +436,7 @@ func proc(root string, n int, bin, dir string) {
 func main() {
 	dir := flag.String("dir", os.TempDir(), "scratch folder for the workspaces")
 	sizes := flag.String("n", "5000,50000", "workspace sizes")
-	only := flag.String("only", "native,wasm,process", "placements")
+	only := flag.String("only", "native,wasm,process,bridge", "placements")
 	flag.Parse()
 	code, err := os.ReadFile("guest.wasm")
 	if err != nil {
@@ -462,6 +462,9 @@ func main() {
 		}
 		if strings.Contains(*only, "wasm") {
 			wasm(root, n, fs, code)
+		}
+		if strings.Contains(*only, "bridge") {
+			bridge(root, n, fs)
 		}
 		if strings.Contains(*only, "process") {
 			proc(root, n, bin, *dir)
