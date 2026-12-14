@@ -1573,3 +1573,16 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
   dependencies it has, or the more deviations or open points, we should know." Findings that change a later
   package matter most; a finding with no effect is not important.
 - **Applies to:** the integrator, the cockpit (CP1.3), the worker brief.
+
+### DEC-U77 The cockpit is the downloadable file, and its views live in it
+
+- **Change:** SE's cockpit is the one HTML file of DEC-U43 (`tools/cockpit/cockpit.html`), which the person downloads
+  and opens. It reads GitHub live (issues, and repository files where a view needs them), so SE need not run. In the
+  terms of DEC-U54 it is the cockpit's snapshot: it holds no data.
+  - The cockpit views of the plan (frame, plan, progress, process, trace, settings) are views in this file, not pages
+    that SE serves. Each view stays its own package with the person as reviewer.
+  - The queue view is the file's queues (CP1). WQ6 goes.
+  - A filter in the file runs in the browser: the one filter language (DEC-U5) as WebAssembly or as a port.
+- **Why:** The person: "The thing that I downloaded, that's how we're going to do the cockpit. I want to have it like
+  that in the future, downloadable HTML."
+- **Applies to:** CP1, PG5 to PG10, WQ6 (dropped), DEC-U43, DEC-U54 (the cockpit's snapshot is this file).
