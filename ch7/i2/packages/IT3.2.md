@@ -223,8 +223,15 @@ limit: a file with no template matches, but it is not in the hub's answer (see "
 
 ### Merge check
 
-MERGE_CHECK
+`git merge` of `claude/happy-tesla-va0d5i-night` (IT2.3 among others): one conflict in `se/internal/items/index.go`,
+where both sides added fields to `Index`. Both were kept. PS2.6 is not in night yet, so the heading stays
+`## Output` (DEC-U80). After the merge: `gofmt -l .` gives nothing; `go vet ./...` and `GOOS=windows go vet ./...`
+are clean; `go test ./...` passes in 64 packages, none failed. No door touched, so no `SE_REAL=1` run. Coverage of
+`items/filter`: 72.6% of statements.
 
 ### Time
 
-TIME
+- **Work:** 31 minutes. Design input 12, the v2 answer 4, tests, evaluator, query, `se status` port and output 15.
+- **Overhead:** 24 minutes. Reading in 15, merges and full test runs 6, reports 3.
+- **Lost:** 5 minutes. Test helper names that clashed with existing tests, the rework for the template refusal and
+  the instruction budget, and one failed scripted edit.
