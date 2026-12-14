@@ -164,7 +164,7 @@ P = how likely the choice proves wrong, I = impact if it does (1 to 5). A tripwi
 - **Rejected:**
   - B1 File keyed by session (0 points): scored 0 against 6 for the choice
   - B3 Rebuilt from the transcript (-2 points): Guardrails -1: A replay that does not tell a person's line from an agent's line applies a settings command the agent wrote, getting around the reserved-act check (F64).
-- **Binds:** SE re-states the session's non-default state after every compaction or resume; it must know when one happened.
+- **Binds:** SE re-states the session's state after every compaction or resume: the package, the step, what waits for the person and the open critical and error findings, at most four lines. It never lists settings values (the person, at AB4.3's bless). It must know when a compaction or resume happened.
 - **Probability wrong:** 2
 - **Impact if wrong:** 2
 
