@@ -1035,3 +1035,51 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
   tests had no red run, and five trivial marks met the person.
 - **Applies to:** `ch6/i2/packages.yaml`, `streams.yaml`, `plan67.py`, `red68.py`, `cut64.py`, `usage61.py`,
   `integration.yaml`; `tools/raid.py`; board F58 and the 6.1 and 6.7 step models.
+
+### DEC-U38 Time in the requirements, instructions in the tests
+
+- **Change:** Requirements keep their times, marked * for the reference machine. Only the benchmark measures time. It
+  runs A and B in turns on one machine and judges over repeats, never by a fixed limit alone. It also measures the
+  conversion factor in instructions per millisecond on the reference machine. Every other test counts instructions
+  under Cachegrind, against the time budget times that factor. A normal test that reads wall time to judge a result
+  fails a guard test; a timeout that only stops a hanging test is allowed.
+- **Why:** The first night run put seven wall-clock asserts into normal Go tests, and one failed under load. The
+  overhaul tier only covered the case-file suite, and the can-fail runner (AT1.1) was not built yet. Cloud boxes
+  share their host, so a fixed time limit there is noise. They also have no hardware counters, but Cachegrind counts
+  instructions for Go binaries within about 0.1 % between runs.
+- **Applies to:** HANDOVER (Timing), the benchmark (BM1), the test kit, `ch7/i2/night1/retro.md`.
+
+### DEC-U39 Broken links and the change message of Items
+
+- **Change:** A link to a missing item is a finding of Checks (rule `links.missing`), and SE's language server
+  (DEC-8b) shows it in the editor where the link is written. Items only keeps the link index; it reports nothing of
+  its own about links. The message `items/changed` carries the items of the last burst of file changes plus the ids
+  removed in it, never the whole project. The contract examples that show a whole project are fixed to this form.
+- **Why:** The night built both reports (IT1.5): one finding needs one owner. Pages, Checks, Process and Work read
+  `items/changed` to refresh what changed; a removed item must reach them too (IT1.2).
+- **Applies to:** IT1.2, IT1.5, `ch6/i2/contracts/contracts.cue` examples of `items/changed`.
+
+### DEC-U40 No GitHub sandbox; the style stays provisional
+
+- **Change:** Every element tests against the contracts of Version control. Only the version control door's own
+  test meets real Git, on a bare repository in a temporary folder; no test or agent run uses a repository on GitHub. SB1 keeps its local
+  bare-repository reset and its guard; its reset of a remote by URL has no caller and goes. Pages built during
+  iteration 2 use the style through `obs-html --style` on a checkout of the style's provisional branch; a release
+  comes with the acceptance of the obs work, done by the agent.
+- **Why:** The person: one door test meets the real world, and a GitHub sandbox solves no problem that the local
+  bare repository does not. Nothing should wait for a release step of the person.
+- **Applies to:** SB1, AT1.1, WE1.1, PG1, obs-html-style-generic.
+
+### DEC-U41 Responders: known early, started on first use
+
+- **Change:** The hub stays without logic: the first caller that finds no hub starts it as a detached process, and it
+  exits when idle. The manifests make every element known at once. A request that gets "no responders" makes the
+  caller start one detached host process for the workspace and retry. The host answers for all elements and starts
+  each one only on its first request. It saves its values to the state folder and exits when idle; on the next start
+  it loads them. With the hub off (`SE_HUB_OFF=1`) the same activation happens inside the `se` call. A new package
+  HUB1.4 (activation) builds it, after the guard chain.
+- **Why:** The night built Log, Items, the clock and help as libraries that nothing starts (HUB1.2, HUB1.3, LOG1.1,
+  IT1.1, IT1.3, CL1). HUB1.3 proposed to run them in the hub, which puts logic into the hub. Activation on first use
+  is the pattern of D-Bus, systemd and launchd. The person blessed it in the cockpit.
+- **Applies to:** HUB1, LOG1, IT1, CL1, EX1; `ch6/i2/packages.yaml` (HUB1.4).
+

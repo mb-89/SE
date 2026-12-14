@@ -92,7 +92,7 @@ func suiteName(s string) string { return strings.ReplaceAll(s, " ", "_") }
 func runSuite(module, test string, real bool) result {
 	res, err := suiteResults(module, real)
 	if err != nil {
-		return result{exit: 1, stderr: err.Error()}
+		return result{Exit: 1, Stderr: err.Error()}
 	}
 	name := suiteName(test)
 	switch {
@@ -103,7 +103,7 @@ func runSuite(module, test string, real bool) result {
 	}
 	c, ok := res[name]
 	if !ok {
-		return result{exit: 1, stderr: fmt.Sprintf("the contract suite of %s has no case %q", module, name)}
+		return result{Exit: 1, Stderr: fmt.Sprintf("the contract suite of %s has no case %q", module, name)}
 	}
 	out := c.output.String()
 	for n, sub := range res { // a test that passes while a case below it is a stand-in is not built yet
@@ -114,11 +114,11 @@ func runSuite(module, test string, real bool) result {
 	}
 	switch {
 	case c.action == "pass":
-		return result{exit: 0, stdout: out}
+		return result{Exit: 0, Stdout: out}
 	case c.action != "pass" && strings.Contains(out, "not implemented"):
-		return result{exit: 3, stdout: out, stderr: "se: not implemented: suite " + module + ": " + test}
+		return result{Exit: 3, Stdout: out, Stderr: "se: not implemented: suite " + module + ": " + test}
 	case c.action == "skip":
-		return result{exit: 1, stdout: out, stderr: "skipped: " + name}
+		return result{Exit: 1, Stdout: out, Stderr: "skipped: " + name}
 	}
-	return result{exit: 1, stdout: out, stderr: "failed: " + name}
+	return result{Exit: 1, Stdout: out, Stderr: "failed: " + name}
 }

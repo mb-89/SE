@@ -262,10 +262,10 @@ func graderPrompt(c Case, run Run, r result, before, after *state) (string, erro
 	}
 	runJSON, _ := json.Marshal(run)
 	fmt.Fprintf(&b, "\n# The run\n\n```json\n%s\n```\n\nExit code: %d\n\n## stdout\n\n```\n%s\n```\n\n## stderr\n\n```\n%s\n```\n",
-		runJSON, r.exit, clip(r.stdout, 20000), clip(r.stderr, 8000))
-	if r.value != nil || r.err != nil {
-		v, _ := json.Marshal(r.value)
-		fmt.Fprintf(&b, "\n## Answer of the call\n\n```\n%s\nerror: %v\n```\n", v, r.err)
+		runJSON, r.Exit, clip(r.Stdout, 20000), clip(r.Stderr, 8000))
+	if r.Value != nil || r.Err != nil {
+		v, _ := json.Marshal(r.Value)
+		fmt.Fprintf(&b, "\n## Answer of the call\n\n```\n%s\nerror: %v\n```\n", v, r.Err)
 	}
 	b.WriteString("\n# What changed\n\n")
 	ch := changed(before, after)
@@ -273,8 +273,8 @@ func graderPrompt(c Case, run Run, r result, before, after *state) (string, erro
 		b.WriteString("Nothing in the work tree, the refs or the remotes.\n")
 	}
 	for _, p := range ch {
-		text, ok := after.files[p]
-		_, was := before.files[p]
+		text, ok := after.Files[p]
+		_, was := before.Files[p]
 		switch {
 		case ok:
 			fmt.Fprintf(&b, "\n## %s (%s)\n\n```\n%s\n```\n", p, map[bool]string{true: "changed", false: "new"}[was], clip(text, 8000))
@@ -284,8 +284,8 @@ func graderPrompt(c Case, run Run, r result, before, after *state) (string, erro
 			fmt.Fprintf(&b, "\n## %s (a ref, HEAD or a remote branch)\n", p)
 		}
 	}
-	if r.transcript != "" {
-		fmt.Fprintf(&b, "\n# The transcript (stream-json)\n\n```\n%s\n```\n", headAndTail(r.transcript, 20000, 40000))
+	if r.Transcript != "" {
+		fmt.Fprintf(&b, "\n# The transcript (stream-json)\n\n```\n%s\n```\n", headAndTail(r.Transcript, 20000, 40000))
 	}
 	return b.String(), nil
 }
