@@ -1,0 +1,36 @@
+== nats
+server ready (exec to standing file): 8.43 ms
+loop 10000 x 2 KB  p50 p99 max µs: 187.4 399.6 2193.1
+loop 10000 x 2 KB  p50 p99 max µs: 174.2 327.9 2282.0
+loop 10000 x 2 KB  p50 p99 max µs: 188.2 416.6 3046.8
+loop 2000 x 64 KB  p50 p99 max µs: 1325.2 2328.3 3823.5
+short-lived x300: in-process connect   p50 p99 ms: 0.77 1.48
+short-lived x300: start to 1st answer  p50 p99 ms: 1.12 1.91
+short-lived x300: exec to exit (wall)  p50 p99 ms: 4.06 5.59
+events 2000 to one subscriber p50 p99 max µs: 75.8 217.0 997.1
+server VmRSS: 20868 kB
+server Threads: 8
+== unix
+server ready (exec to standing file): 4.52 ms
+loop 10000 x 2 KB  p50 p99 max µs: 111.2 208.0 879.3
+loop 10000 x 2 KB  p50 p99 max µs: 113.5 224.6 1739.4
+loop 10000 x 2 KB  p50 p99 max µs: 119.2 239.4 2074.0
+loop 2000 x 64 KB  p50 p99 max µs: 1364.9 2195.2 3557.0
+short-lived x300: in-process connect   p50 p99 ms: 0.18 0.33
+short-lived x300: start to 1st answer  p50 p99 ms: 0.42 0.70
+short-lived x300: exec to exit (wall)  p50 p99 ms: 2.59 3.39
+events 2000 to one subscriber p50 p99 max µs: 75.3 204.9 1704.8
+server VmRSS: 17456 kB
+server Threads: 7
+== http
+server ready (exec to standing file): 5.97 ms
+loop 10000 x 2 KB  p50 p99 max µs: 155.3 364.6 1962.4
+loop 10000 x 2 KB  p50 p99 max µs: 140.2 291.6 651.6
+loop 10000 x 2 KB  p50 p99 max µs: 142.9 316.1 2260.1
+loop 2000 x 64 KB  p50 p99 max µs: 688.1 1405.1 1655.0
+short-lived x300: in-process connect   p50 p99 ms: 0.07 0.13
+short-lived x300: start to 1st answer  p50 p99 ms: 0.67 1.24
+short-lived x300: exec to exit (wall)  p50 p99 ms: 3.15 4.44
+events 2000 to one subscriber p50 p99 max µs: 59.7 181.8 291.5
+server VmRSS: 18652 kB
+server Threads: 8

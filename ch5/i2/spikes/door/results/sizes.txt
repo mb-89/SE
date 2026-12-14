@@ -1,0 +1,14 @@
+linux base 1929400
+linux client-nats 6152484
+linux client-unix 2527524
+linux client-http 5959972
+linux server-nats 15528228
+linux server-unix_door 2576676
+linux server-http_door 5902628
+windows base 2063360
+windows client-nats 6251008
+windows client-unix 2649600
+windows client-http 6061568
+windows server-nats 16127488
+windows server-unix_door 2701312
+windows server-http_door 6013952
