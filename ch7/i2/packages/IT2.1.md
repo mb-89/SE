@@ -109,7 +109,7 @@ Each test failed first for the right reason, against a stub with the final API t
 The first run of V-1, V-8 and V-7 in items failed for a wrong reason: the fixtures had no `template`, so the
 answer broke `#Item`. The fixtures were fixed, then each failed for the right reason.
 
-## Output
+## Design output
 
 Bottom line: done. An item names values under `values`; a link `[[F12#max-pressure]]` shows as `300 bar`, a link
 to the value in F12, with the name as its title. A link to a missing name is an error finding. `go test ./...` in

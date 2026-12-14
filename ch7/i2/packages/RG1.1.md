@@ -75,7 +75,7 @@ A mutation check after green: with the entry `trace` removed from `old-tools.yam
 is listed 0 times, want 1`). With `state` ported as `state`, R5 fails (`ported as "state", and no such tool is
 registered`).
 
-## Output
+## Design output
 
 **Built.** In `se/internal/registry/`:
 

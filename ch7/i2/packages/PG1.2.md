@@ -223,7 +223,7 @@ Each test failed against stubs with the right signatures, for its own reason (be
 - `TestSnapshotGoesToReviewOutOfGit`: `snapshot_test.go:196: path ""; want review/cockpit-<ID>.html`
 - `TestServedPageHasNoMarker`: `snapshot_test.go:214: vaults map[]; want the vault of status`
 
-## Output
+## Design output
 
 Outcome: reached in code, not yet for the person. The serve logic, the one snapshot mechanism, the marker, the
 read-back of returned comments and the `pages/snapshot` request are built and tested in memory. The person cannot

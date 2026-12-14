@@ -81,7 +81,7 @@ The suite of `se/` stays green and unchanged.
 - C7: `FAIL C7-stream-json: fewer than 3 distinct ui_status events, or more than one turn`
 - C11 checks an absence, so it passed in the red run too. It counts only in the green run.
 
-## Output
+## Design output
 
 The note: [`ch5/i2/spikes/status-bar/note.md`](../../../ch5/i2/spikes/status-bar/note.md). Green run: `pass 8
 fail 0` (C1 to C7, C11). C8 to C10 are not seen until the person looks.

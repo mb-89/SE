@@ -83,7 +83,7 @@ A mutation check after green: with the owner check off (every source writes as t
 The cases "learn out by dots", "learn absolute", "not Markdown", "no fields" and "an unknown arg" still pass under
 this mutation, because the path and args checks refuse them first.
 
-## Output
+## Design output
 
 **Built.**
 

@@ -109,7 +109,7 @@ Each test ran against a stub `resolve.go` with the right signatures and empty bo
 - R-6 `TestSameAnswersAfterRestart`: `the other workspace: "A force push is refused so that no worker loses
   another's work. For its value and its source: se cfg get guard.git.force-push."; want its own default`
 
-## Output
+## Design output
 
 Outcome: a person or an agent can ask help where a setting's value comes from, and a template field's value once
 PS2.1 is built, and get the value with its source in one short line. Reached for settings; not yet for template

@@ -135,7 +135,7 @@ Run against stubs with the new signatures (`Resolve(ss, es, ts, q)`, `Templates`
 - E-7 `TestHelpRunsNoCommand` and `TestSameFieldAnswersAfterRestart` passed against the stubs: help made no call
   before, and the stub answers were equal. They guard what the build must keep.
 
-## Output
+## Design output
 
 Outcome: a person or an agent can ask help where a template field's value comes from, and get the value and the
 template that set it, one click away. A mistyped key gets the closest keys, for settings and fields alike.

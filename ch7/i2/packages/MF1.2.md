@@ -65,7 +65,7 @@ the stories and the contracts use:
 A mutation check after green: an input renamed from `no-ask` makes S1 fail (`the command "benchmark run" has no flag
 --no-ask`); the place `session` removed from `next` makes S1 and S4 fail.
 
-## Output
+## Design output
 
 **Built.** In `se/internal/registry/manifests/`, nine manifests: `benchmark`, `checks`, `help`, `learn`, `pages`,
 `process`, `settings` (rewritten from MF1.1), `shell` and `work`. They declare 18 commands, 3 parameters

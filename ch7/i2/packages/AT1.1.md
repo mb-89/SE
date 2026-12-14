@@ -87,7 +87,7 @@ Mutation check after green, one change at a time in `judge.go`: with the "no res
 fail; with the "SE did nothing" check off, T4 fails; with the early pass off, T3 fails; with the wrong exit equal
 to the right exit, T4 fails.
 
-## Output
+## Design output
 
 **Built.**
 
