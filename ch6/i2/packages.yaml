@@ -429,7 +429,7 @@ groups:
     element: Process steps
     review: person
     packages:
-      PS5.1: {title: Gate steps, kind: feature, serves: [F61.a, F61.b, F61.c], in: [PS1.1], do: "Model gate preparation, the fresh reviewer and the review rounds.", out: gate steps, where: [se/process/gates/], test: "the reviewer gets only the exported chapter and the method", names: [steps/gates]}
+      PS5.1: {title: Gate steps, kind: feature, serves: [F61.a, F61.b, F61.c], in: [PS1.1, WQ1.1], do: "Model gate preparation, the fresh reviewer and the review rounds. Gate states go into the Work queue's state, as step states do (WQ1.1); steps/gates keeps only the static gate.", out: gate steps, where: [se/process/gates/], test: "the reviewer gets only the exported chapter and the method", names: [steps/gates]}
       PS5.2: {title: Gate verdict, kind: feature, serves: [F61.d, Q9.b], in: [PS5.1, PS3.5, VC2.3], do: "Record the gate verdict as a reserved act, commit it and call vc.PushGate.", out: gate verdict, where: [se/internal/process/gate.go], test: "an agent's verdict is refused; the person's is recorded with who and when", names: [gate/verdict]}
       PS5.3: {title: Notes before a gate, kind: feature, serves: [F61.e, F61.g, F53.d], in: [PS5.1, LN1.4], do: "Refuse to open a gate while a note lacks a disposition.", out: gate notes check, where: [se/internal/process/gatenotes.go], test: "an open note blocks the gate; open points enter it"}
       PS5.4: {title: Delta reviews, kind: feature, serves: [F61.f, F37.e], in: [PS5.1, CK2.5], do: "Give a late change a delta review at each gate it crosses.", out: delta reviews, where: [se/internal/process/delta.go], test: "per case: tools only, delta, full review"}
