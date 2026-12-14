@@ -9,11 +9,14 @@ estimate_min: 150
 ---
 # AB1.1 Harness plugin
 
+Outcome: a person who installs SE finds SE's hooks, its MCP tools, its `/se:` commands and its agent in every
+Claude Code session, and one removal takes them all away.
+
 Bottom line: the installer generates one Claude Code plugin named `se` from the registry and installs it with Claude
 Code's own plugin command. The plugin holds SE's hooks, the MCP entry `se mcp`, the `/se:` skills and the agent
 files. Uninstall removes it as one unit. Today's hook lines in `settings.json` go away.
 
-For the person:
+## For the person
 
 - SE registers in Claude Code as one plugin, `se`. RUNME runs `claude plugin marketplace add` and `claude plugin
   install se@se`. Uninstall runs `claude plugin uninstall`. Rejected: SE writes the hook lines into `settings.json`
@@ -143,5 +146,132 @@ Real suite (`SE_REAL=1`), in `se/internal/install/real_test.go`:
 1. **DEC-U47 to DEC-U51 are not in `ch5/i2/records.md` of the base.** The file ends at DEC-U46. This design input
    follows the brief's text for DEC-U49 to DEC-U51. Hub, modules and pages do not touch this package.
 2. **The session of an MCP call.** RG1.3 reads `SE_CHAT`. Claude Code sets no such variable for a plugin's MCP
-   server that I know of. R1 can show what the server's environment holds; the answer goes to the Output.
+   server. A probe showed `CLAUDE_CODE_SESSION_ID` in the server's environment. In a nested run, though, that value
+   was the parent session's. So it is not shown to name the server's own session. Still open, for RG1.3's next step.
 3. **Project scope for a cloud box** (AB1 Open 2). This package installs at user scope only.
+
+## Red
+
+The tests ran first against stubs: `Generate` gave no files, and the installer still wrote today's hook lines.
+
+- G1 `TestThePluginIsGeneratedFromTheRegistry`: `plugin.json: unexpected end of JSON input`.
+- G2 `TestTheHookTable`: `hooks.json: unexpected end of JSON input`.
+- G3 `TestEveryFileIsGenerated`: `no skills/cfg/SKILL.md among 0 files`. It first passed on the stub (two empty maps
+  are equal), so the test now needs the cfg skill first.
+- G4 `TestSkillBody`: `skills/cfg/SKILL.md has no "name: cfg\n"` (and `se_cfg_get`, `se_cfg_set`, `$ARGUMENTS`).
+- I1 `TestInstallPlacesThePlugin`: `/h/.claude/settings.json is written; SE writes only its plugin folder` (and
+  `~/.claude.json`, `agents/se.md`), `README.md in the installed folder: not found`, `bin/se-hook: not found`.
+- I2 `TestConfigFolderIsHonoured`: `plugin.json in the config folder: not found`.
+- I3 `TestRemoveTakesThePluginAway` passed on the stub: nothing was written, so nothing was left. The mutation
+  check below guards it.
+- I4 `TestUpgradeGeneratesAgain`: `plugin.json after the upgrade:` (empty), `a skill of the old plugin stays`.
+- I5 `TestRepairWritesThePluginAgain`: `verify: []`.
+
+Mutation checks after green, one at a time:
+
+- `register` keeps files the new plugin does not have: I4 fails.
+- `unregister` does nothing: I3 and `TestAgentFiles` fail.
+- `CLAUDE_CONFIG_DIR` is ignored: I2 fails.
+- `registered` does not compare the number of files: I5 fails (a missing agent file).
+- The `UserPromptExpansion` row is gone from table H: R1 fails (`no answered UserPromptExpansion hook`).
+
+## Output
+
+### For the person
+
+- Outcome reached: a real Claude Code loads SE's plugin with the agent `se:se`, the `/se:` skills, the MCP server
+  `se` (connected) and SE's hooks. `RUNME setup remove --all` takes all of it away.
+- **Changed from the blessed design: the plugin folder goes into Claude Code's skills folder** (`~/.claude/skills/se`,
+  or `CLAUDE_CONFIG_DIR`). Claude Code loads it there at user scope as `se@skills-dir`. No `claude plugin` command
+  runs, and SE writes no settings. Why: the integrator reported that a cloud session loads only user-scope plugins,
+  from this folder. So one route works on a machine and in the cloud. Rejected: the marketplace route of P2, which
+  needs the harness's command and a cached copy, and is not tested in the cloud. Risk: managed settings can block
+  this folder.
+- No migration (DEC-U66): an older SE's hook lines in `settings.json` and its `~/.claude/agents/se.md` stay. On an
+  upgraded machine every hook then runs twice, until the person removes the old lines or asks an agent to.
+- A session start now shows two SE texts: the old start report and AB1.3's notice. The real run showed both. This
+  goes against DEC-U62; the package that moves the old start to `se-hook` must drop one.
+- Until AB6 merges, `se-hook` passes a typed `/se:` line on to the agent as a skill. Today's typed-command route
+  (`se hook UserPromptExpansion`) is no longer registered.
+
+### What was built
+
+- `se/internal/agent/plugin/plugin.go`: `Generate` (the plugin's files from the registry, the version, the installed
+  folder and the agent files), `Hooks` (table H) and `Name`. A skill body names each command's MCP tool, or `se
+  <name>` in the shell when the command has no tool place, then the manifest's `session` text.
+- `se/internal/install/harness.go`, rewritten: `register`, `unregister` and `registered` for Claude Code write,
+  remove and compare the plugin folder whole. A file the plugin no longer has is removed. Copilot keeps its agent
+  files. `Agent(h)` gives `se:se` for Claude Code and `se` for Copilot. Today's `settings.json` and `~/.claude.json`
+  code is deleted.
+- `se/internal/install/install.go`: the programs `bin/se` and `bin/se-hook` come from the release source; `verify`
+  says "SE is not registered in claude". `release/README.md` is new and goes into the installed folder (AB1.3).
+- The releases port: `Program(name)`. `RUNME` and `RUNME.ps1` build `se-hook` beside `se`.
+- `--agent se:se` in the install's session start, the showcase (`app/showcase.go`) and the benchmark
+  (`learn/bench.go`).
+
+`gofmt`, `go vet ./...` and `go test ./...` in `se/` pass. `SE_REAL=1 go test ./internal/install ./cmd/se-hook` passes.
+`GOOS=windows go build ./...` passes.
+
+### Tests
+
+- `se/internal/agent/plugin/plugin_test.go`: G1 to G4 as designed.
+- `se/internal/install/plugin_test.go`: I1 `TestInstallPlacesThePlugin`, I2 `TestConfigFolderIsHonoured`, I3
+  `TestRemoveTakesThePluginAway`, I4 `TestUpgradeGeneratesAgain`, I5 `TestRepairWritesThePluginAgain` (a changed, a
+  stray and a missing file).
+- `se/internal/install/real_test.go`, R1 `TestRealPluginLoads` (`SE_REAL=1`, about 2.5 s). It builds `se` and
+  `se-hook`, installs into a temporary home with real files, and starts a real Claude Code there. The model address
+  is a closed local port, and the test stops at the init line, so no model call happens. It checks the plugin
+  `se@skills-dir`, both agents, the skills, the MCP server `plugin:se:se` as `connected`, and both SessionStart
+  programs. It also checks that `se-hook` answered UserPromptSubmit and UserPromptExpansion. After `remove --all`,
+  the plugin folder is gone and a new start loads no plugin `se`.
+
+How each place was tested:
+
+- **On a machine:** R1 is the machine case. Claude Code reads its config folder, and the installer writes there.
+- **In a cloud session:** R1 ran in a cloud container, with the same Claude Code (2.1.346). Its config folder was a
+  temporary one, and the folder that loads is the one AB5.3's setup script fills. A fresh cloud session that
+  starts with SE installed was not tested; no tool here starts one with a setup script.
+
+### Old tests changed, and why
+
+| Test | Change | Why |
+|---|---|---|
+| `install` `TestClaudeHasNoMCPEntry` | deleted | CR-13 #814 (no MCP entry) is replaced by DEC-3d; the removal of an older entry is migration (DEC-U66). |
+| `install` `TestRepair` | the `settings.json` half removed | I5 covers the plugin. |
+| `install` `TestAgentFiles` | the plugin's `agents/` for Claude Code, `~/.copilot/agents/` for Copilot | P9. |
+| `install` `TestSessionGetsTheTerminal`, `app` `TestShowcaseHandsOverTheTerminal`, `tests` `TestAgentArgs` | `--agent se:se` | Claude Code names a plugin's agent `se:se`. |
+| `install` `TestNoHarness`, `TestExecutable`, `TestProgram` | the plugin's `plugin.json`; `bin/se-hook`; `Program("se")` | The new paths and the port's argument. |
+| cases `C21.u1b`, `C21.u14`, `C21.u1l` | `--agent se:se`; the agent file in the plugin | The same. |
+| cases `F17.vb`, `F10.ve` | the plugin folder; the breach is a changed `hooks/hooks.json` | `settings.json` holds no SE line now. |
+
+### Differences from the design input
+
+1. Registration in the skills folder, not the marketplace (above). P2, P3, P5 and P6 fall away: no harness command
+   is run, so none can be refused. The "Interfaces" rows "Install in the harness" and "Remove" become file writes
+   and removals through the files port. "Registered check" compares the folder with the generated plugin.
+2. P4 is dropped (DEC-U66, no migration).
+3. P12's fallback is dropped. RUNME builds `se-hook` beside `se`, so the release always has it. I6 is not written.
+   An install with no `se-hook` fails like one with no `se`.
+4. R1 starts a real session up to its init line, in place of `claude plugin details`. This proves more: the MCP
+   server connects and the hooks answer.
+
+### Decisions taken alone
+
+- The skills-folder route (high: tested in a real Claude Code; medium for a fresh cloud session).
+- No migration of old hook lines (high: DEC-U66 says so).
+- `se-hook` always in the release (high).
+- `Agent(h)` as the one place for the agent's name (high).
+- The skill body's wording (medium: the agent reads it only when it calls the skill itself).
+
+### Findings for later packages
+
+- AB5.3 and the environment setup: `RUNME setup install` writes the plugin into `~/.claude/skills/se` itself. The
+  setup script can run the install and needs no copy step.
+- Stories 2, 3 and 4 say `claude --agent se`. With the plugin, the name is `se:se`. The stories are not changed here
+  (rule); the person decides.
+- The old start (`state.Start`) and AB1.3's notice both print at SessionStart (DEC-U62). The package that moves the
+  start to `se-hook` should drop one.
+- PS3 and AB4.1: table H gives `se-hook` only the prompt-sending tools on PreToolUse. Change the matcher to all tools
+  when `guard/check` has a responder (one row in `plugin.Hooks`).
+- Copilot: DEC-3a binds a generator per harness. Copilot reads the same plugin format; a spike should check its hook
+  and agent names before SE writes a Copilot plugin.

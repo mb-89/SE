@@ -627,7 +627,7 @@ func TestShowcaseHandsOverTheTerminal(t *testing.T) {
 	if code != 5 || out != "showcase project: se-showcase-20261208-000000\nagent: <terminal>\n" || errs != "" {
 		t.Fatalf("exit %d, stdout %q, stderr %q", code, out, errs)
 	}
-	if len(p.Interactives) != 1 || !strings.HasPrefix(p.Interactives[0], "claude --agent se The project: ") {
+	if len(p.Interactives) != 1 || !strings.HasPrefix(p.Interactives[0], "claude --agent se:se The project: ") {
 		t.Fatalf("interactive runs: %q", p.Interactives)
 	}
 }
