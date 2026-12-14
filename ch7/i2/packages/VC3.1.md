@@ -221,3 +221,9 @@ issues and vc suites pass; R1 ran against this repository with `SE_PLAN_REPOS`, 
 5. **Boundary check:** only `se/internal/io/forge` calls the network for issues. A check like VC1.3's for net/http
    is not built.
 
+
+### Time
+
+- Work: 40 min (design input, tests, build, output).
+- Overhead: 25 min (reading the records, CP1, SP4 and IS1.1's door; merging the base twice; reports).
+- Lost: 5 min (the container was reset, so the branch was restored from the remote; a too-wide test filter ran a 90-second dry run).
