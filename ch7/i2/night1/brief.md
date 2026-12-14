@@ -90,6 +90,8 @@ answers to the design input's questions). Their code may be thrown away, but kee
 
 - Do not change `contracts.cue`, `integration.yaml`, a story or a test of chapter 6. If one is wrong, write a
   finding under "Open".
+  Exception (DEC-U75): when your package is a contract change the integrator started, change `contracts.cue` and its
+  copies as your card says.
 - Tests run in memory. Only door modules meet the real world, in their own suite. No network in a test.
 - No wall-clock time in a normal test: time comes from the clock port, a fake in tests. A cost budget counts
   instructions (DEC-U38, the Cachegrind helper of the test kit). Only the benchmark measures time.
