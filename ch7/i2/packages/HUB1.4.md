@@ -70,6 +70,8 @@ host saves the values of each workspace to the state folder; at the next start i
 | A13 | The host's asks go as actor `agent`, session `se` (IT1.1 I10). Each element start goes to `log/append` (kind `operation`, text `hub: started <element> in <ms> ms`). | The person sees in the log why a first call got "starting". | No log. |
 | A14 | No change for the hub off. With `SE_HUB_OFF=1` a call to a hosted name gets "no responder", as today. | The person: hub off is not a design target. | A host on the static router (the first design input, A10). |
 | A15 | Activation on first use applies only to elements compiled into the hub: a manifest with `host: on-first-use` and a Go start function (H1). The host subscribes only to the names of those elements. Every other name is left free: an outside component (for example a provisional Python one) joins with the workspace token and answers its names over the bus as any client does. While it is not attached, its names give "no responder", as today; the host starts nothing for them. | The person: one Go program, elements compiled in; an outside component is its own process. A host subscription on its names would be a second responder and split its requests (HUB1.2 R4). | Spawn outside components on first use: the hub would start foreign processes and need their install. |
+| A16 | The host gives each request and each value read to a goroutine from a bounded pool per element and workspace (size `GOMAXPROCS`). A full pool queues the request; it does not refuse it. Elements that keep state already hold their own lock (Log LOG1.1 A5, Items' index); the host checks them under `-race`. | nats.go delivers the messages of one subscription one at a time on one goroutine. An inline handler would answer serially; the hub must use all cores, across elements and projects. | One goroutine per request with no bound: a burst of asks would start unbounded `git` processes. |
+| A17 | Items' index build reads its files through a pool of `GOMAXPROCS` workers that call `vc/read show` in parallel, then derives the index once. A change in `se/internal/items/index.go` (IT1.1 code). | The build is most of Items' start time; the reads are independent. | Serial reads: the long start of For the person, 3 would take longer than it must. |
 
 ## Ports and message types
 
@@ -110,6 +112,11 @@ marked door.
 - H15 `TestOutsideComponentServes`: a name with no compiled-in element (a test name in a wiring of the test) is not
   subscribed by the host; a client in the workspace's account answers it over the bus, and a call reaches that
   client. With no such client, the call gets "no responder" and nothing starts.
+- H16 `TestRequestsRunInParallel`: two requests to the same element, whose handler blocks until both have entered,
+  both enter before either ends, and two requests to two workspaces too. No wall time: the test counts the handlers
+  inside at once (DEC-U38). A pool of one makes it fail.
+- H17 `TestIndexBuildParallel`: the Items build on the fake hub has up to the pool size of `vc/read show` calls open
+  at once, and gives the same index as the serial build.
 - H14 (door, `SE_REAL=1`) `TestRealHubHostsLog`: the real `se` binary and a real hub; the first `log/append` of a
   temporary project is answered and writes the log line in the state folder; `se hub` is the only SE process.
 
