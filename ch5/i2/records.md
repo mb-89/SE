@@ -1214,3 +1214,15 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
   I just prepare the buffer to be like 1.5 hours long." Early values are rough; the calibration corrects them.
 - **Applies to:** CP1, the worker brief, DEC-U48 (the worker limit), LN (learning from measures). Replaces the "no
   time estimates" line of `ch6/i2/packages.yaml` (DEC-U26) for design inputs.
+
+### DEC-U51 A version list at the top of every package
+
+- **Change:** Every package issue starts with a short version list: version, date, event and one short sentence
+  of what changed. The first row is "Initial version". A rework after a send-back adds "Changed after send-back"
+  with its one sentence; a built output adds "Design implemented". The person's own actions (bless, accept, send
+  back) come from the answer comments, and the cockpit shows them in the same list. The list is open at the top of
+  an item; there is no diff view.
+- **Why:** The person: "every time a change was made, it was written down why the change was made… just one short
+  sentence, not more." An earlier cockpit had such a list; its diff view did not work well, so none is built here.
+- **Applies to:** CP1, the integrator (it writes the rows), the worker brief (a worker's report gives the one
+  sentence), DEC-U49.
