@@ -39,8 +39,9 @@ the person checks tomorrow whether the package was right to build without them. 
 5. **Before you report.** Other packages merge while you work. Run `git fetch origin claude/happy-tesla-va0d5i-night
    && git merge FETCH_HEAD`, then `gofmt`, `go vet` and `go test ./...` in `se/` again (with `SE_REAL=1` where you
    touched a door). A test of yours must not depend on which fixtures or files other packages add.
-6. **When stuck (7.4).** Do not wait. Take the smallest provisional decision, write it under "Open" with the
-   question for the person, and go on.
+6. **When stuck (7.4).** Do not wait. Forgiveness, not permission: first look in `ch5/i2/records.md`; if a
+   record answers it, follow it and cite its id. Else take the smallest decision, write it down, and go on. Only
+   what no record answers and is hard to undo goes under "Open" as a question for the person.
 
 Spikes are different: their output is the note the card's `where` names (claim held or failed, the numbers, the
 answers to the design input's questions). Their code may be thrown away, but keep the note honest.
@@ -50,6 +51,12 @@ answers to the design input's questions). Their code may be thrown away, but kee
 - Do not change `contracts.cue`, `integration.yaml`, a story or a test of chapter 6. If one is wrong, write a
   finding under "Open".
 - Tests run in memory. Only door modules meet the real world, in their own suite. No network in a test.
+- No wall-clock time in a normal test: time comes from the clock port, a fake in tests. A budget in a normal test
+  counts work (process starts, Git calls, bytes read). Wall time belongs to the overhaul tier.
+- Build a port only when your package calls it. A contract row for a port your package does not call: skip it and
+  name it in your report.
+- If a push is refused, do not retry it and do not hand the commit to another session. Name your session and the
+  commit in your report and stop.
 - No human tests. Every test runs with no person.
 - Prose: simple technical English (ASD-STE100), sentences of at most 25 words. No ASCII diagrams. No dates.
 - No private data of the person in any file. No sub-agents.

@@ -20,15 +20,12 @@ is open.
    IT1.3, CL1). A value lives in its writer's process, and nothing starts Log, Items, the clock or help. HUB1.3
    proposes one `app.Serve(bus)` that starts every responder: each `se` call runs it with the hub off, the
    daemon runs it with the hub on.
-3. **Policy questions the workers answered alone.** Confirm or change each:
-   - RG1.6: a typed shell command is no proof of a person; the shell asks y/N for a reserved act.
-   - PC1: one private list per machine at `~/.se/private.local`, matched without letter case; program output
-     is scrubbed, a question to the person is not.
+3. **Design questions only you can settle.** No record answers these:
    - IT1.5: a broken link is now reported by Items and by Checks. One element must own it.
    - IT1.2: `items/changed` holds the last burst, not every item; a deleted item cannot be shown.
-   - AB1.2: a separate `se-hook` program, failing open with a critical finding until PS3 builds `guard/check`.
-4. **The retro's changes.** Six proposals in [[retro|Retro]], two of them for the process (timing asserts, contract
-   rows only for ports a package calls).
+   The proof of a person (DEC-U22) and the private pattern scrub (DEC-10c) are settled. RG1.6 and PC1 follow them.
+4. **The retro's changes.** Four, in [[retro|Retro]]: no wall-clock time in normal tests, contract tests only
+   for ports a package calls, one repository per session with an allowed push, and forgiveness, not permission.
 
 ## Branches
 
@@ -55,7 +52,7 @@ for a decision.
 | RG1.1 to RG1.3 | 40 old tools dropped, 40 old cases set to todo, old commands kept hidden and lost over MCP. |
 | RG1.4 | A prefix needs two letters; command names are corrected only for letter case. |
 | RG1.5 | `install` and `testsel` still report their first progress at 60 s. |
-| RG1.6 | `contracts.cue` still says a typed command proves a person; the `reserved` manifest field copies `act`. |
+| RG1.6 | A fix, not a question: a `contracts.cue` example calls a shell command a typed command. DEC-U22 means a command caught before the model. The `reserved` manifest field copies `act`. |
 | VC1.2 | A "not merged" error case in the contracts. |
 | VC1.3 | Move the OS door's `git --version` probe into the Git port? Must real test suites stay behind the port? |
 | VC2.1 | Who supplies a step's owned paths; keep the old `se checkpoint` until PS? |
