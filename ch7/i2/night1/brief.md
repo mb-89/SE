@@ -80,6 +80,8 @@ answers to the design input's questions). Their code may be thrown away, but kee
   file. An old project is upgraded by an agent when the person asks.
 - Doors are named by role, never by product: `vcs`, `forge`, `model` (DEC-U67). A template comes before its content (DEC-U65). Doors, the hub and modules are three kinds (DEC-U63). Returned
   comments are notes (DEC-U64). Show nothing that does not earn its place (DEC-U62).
+- Every package file has `estimate_min` in its front matter, also after a send-back. A file without it is refused
+  at hand-back (DEC-U68). Never write an `se:answer` comment: only the person answers.
 
 - Do not change `contracts.cue`, `integration.yaml`, a story or a test of chapter 6. If one is wrong, write a
   finding under "Open".
