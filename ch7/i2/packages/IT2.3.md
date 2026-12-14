@@ -117,3 +117,96 @@ Findings for the integrator, not blocking:
   template has a value today; the requirement and RAID templates (PS2.7, PS2.8) should name their numbers as
   values.
 - `#Item` in the template set could name `values?: #Value` once the schema walker accepts a choice of structs.
+
+## Red
+
+Each test failed first for the right reason, against stubs with the final API that do nothing:
+
+- D-1 `TestDerivedValueShowsAtItsUse`: `the use map[]`; `se.derived map[]`; findings `values.bad ... has the
+  unknown key derive` (IT2.1's hand-written parser) and `values.missing ... F12 has no value design-load`.
+- D-2 `TestConditionIsRefused` (values): `{if [[#a]] > 1 {x: 1}}.x: <nil>; want a refusal of flow`, the same for
+  each of the 12 constructs. `TestDerivationWithConditionIsRefused` (items): `findings map[values.bad ...]; want one
+  values.flow`.
+- D-3 `TestChangedInputMarksCacheOutOfDate` (values): `changed max-load: stale []`.
+  `TestChangedInputMarksCachedResultOutOfDate` (items): `the use map[]`.
+- D-4 `TestUnitsAreChecked`: `N/m^2 and m^-2 N: <nil> <nil>` (no unit read); `[[#m]] + [[#l]] []: <nil>; want a
+  unit fault`. `TestUnitsAreCheckedInItems`: `findings map[values.bad ...]; want one values.derive`.
+- D-5 `TestGuessInputMakesGuessResult`: `result {...Guess:false}; want a guess`; in items: `se.derived map[]; want a
+  guess`.
+- D-6 `TestChainAndCycle`: `the chain: map[]`; `values.derive@docs/H.md#a: {...}` (none).
+- D-7 `TestDecimalArithmetic`: `0.1 + 0.2 = "<nil>"`; `[[#a]] / 0 ...: <nil>; want a fault`.
+- D-8 `TestShapeIsCUE`: `design-load {Kind: ...}`; `odd-derive: fault {... the unknown key derive ...}; want a
+  cause with "guess"`.
+- D-9 `TestSampleProject`: `findings map[values.bad ... unknown key derive ...]`; `0 derived values; want at least
+  3`.
+- `TestInputs`: `inputs ` (empty). `TestMissingInputIsAFinding`: `findings map[values.bad ...]; want a values.derive
+  that names #safety`.
+
+The first run of D-6 and D-9 in items failed for a wrong reason: their fixtures had no `template`, so the answer
+broke `#Item` (the same slip as IT2.1). The fixtures were fixed, then both failed for the right reason.
+
+## Output
+
+Outcome: reached. A person or an agent writes a value as a calculation over named values; every use shows the
+computed result with its unit; a calculation with a condition, or with units that do not fit, is an error finding.
+
+Bottom line: done, as blessed. `design-load: {derive: "[[#max-load]] * [[#safety-factor]]"}` shows as `1800 kg` at
+each use. CUE checks the value shape and computes the result. `go test ./...` in `se/` passes.
+
+### For the person
+
+- Built as blessed; nothing changed in what you see. A derived value shows at each use like any value, and its
+  item answers `se.derived` with each computed value.
+- The calculation text in a finding shows the inputs as you wrote them, for example `[[#max-load]] +
+  [[#safety-factor]]: the units kg and a plain number differ`.
+- A result is kept in memory only. It goes when SE stops; the next read computes it again.
+
+### What was built, and where
+
+- `se/internal/items/values/values.cue` (embedded): `#Name`, `#Value` and its forms `#Scalar`, `#Measured`,
+  `#Derived`, with `#Date`, `#Quantity` and `#NumText`. `values.Shape()` gives the source.
+- `se/internal/items/values/name.go`: `Checker` (made by `New`) holds the CUE context. `Parse` now asks CUE
+  for each name and value. Go only reads a checked value:
+  it picks the form, and splits `300 bar` into number and unit. IT2.1's hand checks (name rule, map keys, unit
+  text, guess, date and number parsing) are gone.
+- `se/internal/items/values/derive.go`: `Compile` (links to CUE names, CUE's parser, the allow-list of D3),
+  `Inputs`, `Eval` (units, guess, then CUE computes `out`), `Unit` with `ParseUnit`, `Equal` and `String`, and
+  `Cached` with `Stale`.
+- `se/internal/items/derive.go`: the join with the index. It resolves inputs (`[[#name]]` is the same item),
+  follows chains, finds cycles, keeps each result with its inputs, gives `se.derived`, and the findings
+  `values.flow` and `values.derive`.
+- `se/internal/items/values.go`: a use of a derived value carries the computed value and `derive`; `items/get`
+  adds `se.derived`; the item findings call the derivation findings.
+- `se/internal/items/index.go`: the index holds the kept results (`kept`).
+- Tests: `values/derive_test.go`, `values/name_test.go` (D-8), `items/derive_test.go`, and the sample project
+  `se/internal/items/testdata/derived-sample/` (a pump with a measurement, a decision, a guessed margin, a
+  conversion and two chained derivations; a budget).
+
+### How it differs from the design input
+
+- `Parse` and `Compile` are methods of `values.Checker`, made by `values.New()` and owned by the index. Reason: SE
+  has no package-level state (`TestNoGlobalState`), and the checker holds the CUE context and the compiled shape.
+  So the Go calls of the Interfaces table are `checker.Parse(fields)` and `checker.Compile(calc)`.
+- The item tests are in `se/internal/items/derive_test.go`, not in `values_test.go`, and the sample is in
+  `se/internal/items/testdata/derived-sample/`, beside the tests that read it.
+- IT2.1's V-3 and V-5 needed no change: they check that a fault has a cause and a remedy, not its words.
+- A value checked by CUE keeps IT2.1's forms with one small difference: a number text must match `#NumText`, so a
+  hex text such as `0x10` is a text now, not a number.
+- The guess mark at a use (`(guess)`) is IT2.2's. Here the use and `se.derived` carry `guess: true`.
+
+### Findings for later packages
+
+- IT2.2: a derived value's `se.values` entry has `derive`. To compare a derived value at a checkpoint, compute it
+  from the inputs at that commit, or compare the calculation and its inputs' values. Whichever merges second adds
+  it.
+- A derived value's item lists its inputs from other items as uses in `se.values` (they are links in its front
+  matter). With IT2.2 this makes the defining item out of date when an input of another item changes. That fits
+  F7, but the person may find it noisy.
+- `#Item` could carry `values?: #Value` once the template schema walker accepts a choice of structs.
+- The kept results are per index. A rebuild of the index starts empty; that costs one computation per value.
+- Obsidian shows `[[#max-load]]` inside a property as a link to a heading of the same note. It does not open the
+  value. Pages should render it as the value.
+
+### Open
+
+Nothing for the person.
