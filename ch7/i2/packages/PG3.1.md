@@ -21,7 +21,9 @@ draws the real pages, menu and Comments bar.
 1. **Answer to your note:** I had fixed on documents; that is gone. PG3.1 is now the review mechanism for any page.
    A review copy is a snapshot of whatever you review, and it looks as the page looked when you sent it: an app page
    stays an app page. The document view is only a view setting in the menu, for any page. Nothing makes a review
-   copy look like a document.
+   copy look like a document. And comments need no review copy: any page takes comments, served or as a snapshot.
+   A review copy is only a snapshot that carries comments. Colleagues who use a page every day comment on it
+   directly.
 2. **One menu on every page:** view setting, comments, snapshot. The view setting and the comments are obs-html's
    menu and Comments bar, on every page SE's page system makes. The Snapshot entry is a small obs-html change that
    PG1.2 already names; until it exists, a snapshot is made with `se snapshot <page>` or by the agent. The cockpit
@@ -57,6 +59,8 @@ Second send-back (DEC-U56):
   the snapshot keeps the view the reader had.
 - **Widened:** comments, the intake, the notes and the tell work for any page, not only documents. Notes go to
   `review/<page>/`.
+- **Comments need no review copy** (the last line of DEC-U56): the served path is the main way; a snapshot is one
+  more place to comment, not a precondition.
 - **New:** R2 (comments on every page of the page system), R3 (the snapshot keeps the reader's view), the cockpit
   as a later user, an app page in the sketch and in the real tests.
 
@@ -98,7 +102,7 @@ Read on obs-html's provisional branch (`claude/se-ui-provisional`) and obs's spe
 | R13 | What a snapshot carries of the stored comments is a page option: `Comments` is `None` (default), `Open` (open comments only) or `All`. With `Open` or `All`, `Feed` puts the notes into the snapshot's vault. | DEC-U54: each page decides what its snapshot holds. The safe default sends no internal comment out. | `All` by default: a copy for a supplier could carry internal remarks. |
 | R14 | A snapshot keeps the Comments bar and Save on, and has no token (PG1.2 D15). Comments added to it are saved in the file, and the file goes back. Reading it back is PG3.3, through `Intake.Take`. | DEC-U55 and DEC-U56: mark, write, save, send back. The card split: PG3.3 is "comments brought back". | Read returned files here: PG3.3's card. |
 | R15 | Phones: the real suite opens the Comments bar docked at the bottom at 412 px, on an app page and on a document, each in both views. No sideways scroll, text at least 14 px, the page keeps at least a third of the height, a comment can be added on a row and on text. A failure is an obs-html finding. | DEC-U45 and DEC-U55. obs-html draws the bar; SE checks it. | A side dock on a phone: the page would be too narrow. |
-| R16 | The cockpit is not on the page system yet (CP1 is one finished file, PG1.2 D8). PG3.1 does not change it. Once the cockpit is built on the page system, R2 gives it the same menu and comments with no work in PG3.1. | DEC-U56: "the cockpit too, once it is built on that system". | Add a comment bar to CP1's file now: a second comment system. |
+| R16 | The cockpit is not on the page system yet (CP1 is one finished file, PG1.2 D8). PG3.1 does not change it. Once the cockpit is built on the page system, R2 gives it the same menu and comments with no work in PG3.1, so colleagues who use it every day comment on it directly. | DEC-U56: "the cockpit too, once it is built on that system". | Add a comment bar to CP1's file now: a second comment system. |
 
 ## Interfaces
 
