@@ -165,6 +165,17 @@ type VersionControl interface {
 	Tags() ([]Tag, error)
 	// Tag makes an annotated tag with the message on HEAD's commit. A tag of that name already there: an error.
 	Tag(name, message string) error
+
+	// Worktree (WE1.1).
+
+	// AddWorktree makes a new branch at base and a working tree for it in the folder dir, outside this one. A
+	// folder or a branch that is there already is refused, and nothing changes.
+	AddWorktree(dir, branch, base string) error
+	// WorktreeHooks sets the hook folder of the working tree in dir for that tree only: the main checkout and
+	// Git's global settings keep theirs. "" means no hooks at all.
+	WorktreeHooks(dir, hooks string) error
+	// RemoveWorktree removes the working tree in dir and its folder, changes included. Its branch stays.
+	RemoveWorktree(dir string) error
 }
 
 // Remote is a remote of the repository and its URL (DEC-U11: Installation finds components on them).
