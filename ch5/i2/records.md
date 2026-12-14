@@ -1309,3 +1309,14 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
 - **Why:** The person, on the dependency review DEP1: "We don't use Toml anymore. Our system should catch that.
   Like every dependency is a design element that should be modeled, and if nothing uses it, it should go."
 - **Applies to:** DEP1 (its proposed hygiene card becomes this check), CK1 (checks), MF1.1 (manifests).
+
+### DEC-U58 Undo stays on probation; SE counts its use
+
+- **Change:** Undo stays in SE, on probation.
+  - SE counts each use of undo, per session and per agent, in the Log.
+  - When no agent uses undo over a review period, undo goes, and its package and tests go with it (DEC-U52, DEC-U57).
+  - Undo works on Git's reflog. jj goes, as the dependency review proposed (DEP1, point 8).
+- **Why:** The person: "I was never a fan of it, but I had multiple sessions with agents where they all said it's
+  important… agents know better how to do their work than I… we keep it in, and we count how often is it used,
+  and when no agent ever uses it, we throw it out again. So it's in on probation."
+- **Applies to:** UN1 (undo on the reflog, with the use count), SP3 (dropped), TL1.1 (the undo side tool), DEP1.
