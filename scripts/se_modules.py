@@ -709,7 +709,7 @@ def ensure_clone(source: Source) -> None:
     if not source.url:
         raise ModuleError(f"component {source.module.name}: no address found to clone it from")
     clone.parent.mkdir(parents=True, exist_ok=True)
-    git(clone.parent, "clone", "--quiet", "--no-checkout", source.url, str(clone))
+    git(clone.parent, "clone", "--quiet", "--no-checkout", "--single-branch", source.url, str(clone))  # DEC-U60
 
 
 def is_populated(clone: Path) -> bool:

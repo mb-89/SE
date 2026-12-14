@@ -822,14 +822,18 @@ def test_an_existing_clone_follows_tags_the_upstream_moved(released, capsys):
     assert git(released.cache, "rev-parse", "refs/tags/v1.4.2") == moved["v1.4.2"]
 
 
-def test_the_fetch_prunes_branches_deleted_upstream(released, capsys):
+def test_the_fetch_takes_the_tracked_branch_by_name_never_every_branch(released, capsys):
+    """DEC-U60: SE fetches branches by name. The fetch takes main and the tags; another branch
+    upstream comes only when `update --to` names it."""
     git(released.upstream, "branch", "topic")
     assert run(released, capsys, "sync")[0] == 0
     se_modules.fetch(released.cache)
-    assert has_ref(released.cache, "refs/remotes/origin/topic")
-    git(released.upstream, "branch", "-D", "topic")
-    se_modules.fetch(released.cache)
+    assert has_ref(released.cache, "refs/remotes/origin/main")
     assert not has_ref(released.cache, "refs/remotes/origin/topic")
+    source = se_modules.Source(se_modules.Module("lib", ""), "pinned",
+                               released.cache, "")
+    assert se_modules.resolve_target(source, "topic") == git(released.upstream, "rev-parse", "topic")
+    assert has_ref(released.cache, "refs/remotes/origin/topic")
 
 
 def has_ref(repo: Path, ref: str) -> bool:

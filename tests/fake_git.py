@@ -1227,8 +1227,9 @@ class FakeGit:
         return buffer.getvalue()
 
     def git_clone(self, call: Call) -> str:
-        """`clone [-b <branch>] [--depth <n>] [--no-local] <source> <destination>`: origin's branches
-        as remote-tracking refs, its tags, and the branch (`-b`, else origin's HEAD) checked out.
+        """`clone [-b <branch>] [--depth <n>] [--no-local] [--single-branch] <source> <destination>`:
+        origin's branches as remote-tracking refs (with `--single-branch` only the one checked out),
+        its tags, and the branch (`-b`, else origin's HEAD) checked out.
         `--depth <n>` from a `file:` URL (git ignores it for a plain path) makes it shallow: only
         the n newest commits of the checked-out line are fetched (`shallow`)."""
         args, branch, positional, depth = list(call.args), None, [], None
@@ -1264,6 +1265,8 @@ class FakeGit:
         self.repositories[path] = repository
         for ref, sha in origin.refs.items():
             if ref.startswith("refs/heads/"):
+                if "--single-branch" in args and ref != head:
+                    continue
                 repository.refs[f"refs/remotes/origin/{ref.removeprefix('refs/heads/')}"] = sha
             elif ref.startswith("refs/tags/"):
                 repository.refs[ref] = sha
