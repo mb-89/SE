@@ -1494,3 +1494,17 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
   - A full buffer next to a free worker slot is a fault of the integrator.
 - **Why:** The person: "We can't have a buffer with 14 packages and then we have nothing being worked on."
 - **Applies to:** DEC-U48, CP1.3, the integrator.
+
+### DEC-U71 Every hand-back splits its time into work, overhead and loss
+
+- **Change:** Each worker ends its Output with a `### Time` section of three lines, in minutes of its own session:
+  - **Work:** time on the package itself: design, code, tests, the write-up.
+  - **Overhead:** time the process costs: reading in, merging the base, waiting for tools and checks, reports.
+  - **Lost:** time that bought nothing: failed steps, rework, merge conflicts, a reset container. One short line
+    names each cause.
+- The integrator adds the measured numbers under it at hand-back: the build time from the labels, the session's
+  tokens and cost. These are mechanical. The worker does not see them before it writes its own split.
+- Package size stays as it is.
+- **Why:** The person: "Can every agent give an estimate how much overhead, how much actual work, how much did we
+  lose to failures in the process or to churn?" And: "let's keep the size."
+- **Applies to:** the worker brief, the integrator's hand-back check, IS1.4.
