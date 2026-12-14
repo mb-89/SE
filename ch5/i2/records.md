@@ -1106,3 +1106,21 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
 - **Size rule:** a design input with its output that does not fit one issue body (65,536 characters) is a package
   that is too big: split the package.
 - **Applies to:** DEC-U27 (the buffer), IS1, WQ2, VC3, package CP1. Replaces the artifact cockpit.
+
+### DEC-U44 Elements are WebAssembly modules in the hub, one instance each
+
+- **Change:** This replaces "every element compiled in" of DEC-U41; the rest of DEC-U41 holds. Each element is a
+  WebAssembly module that the hub loads on the element's first request in a workspace. Each workspace loads the
+  modules of its own build (DEC-U11). In editable mode the hub swaps a module when its build changes. A module has no
+  network, files or programs of its own: the hub hands in only the doors, so the rule "only doors touch the outside"
+  holds by construction. A fault in a module stops that module only; the hub answers "starting, ask again" and loads
+  it again. One instance per module at the start, no pools. Inside the hub, requests between modules go in memory;
+  NATS stays the hub's door for everything outside it: agents, the shell, pages and provisional components in other
+  languages. A call cycle between modules is refused with cause, not left to hang. The hub measures each module's
+  time per request; the first profile decides whether a module needs more.
+- **Why:** Go cannot load and unload Go code in a process on Windows (the plugin package). WebAssembly through
+  wazero gives crash isolation, versions per workspace and hot swap in one process (measured: swap 5.8 ms; a 1 KB
+  message 256 µs against 22 µs native, about 0.5 % of the 50 ms hook budget; 4 instances use 4 cores). The person
+  chose one instance per module and profiling first.
+- **Applies to:** DEC-U41, DEC-U11, HUB1.4, AT1.5 (the door rule), every element package.
+
