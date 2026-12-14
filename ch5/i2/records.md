@@ -1048,3 +1048,14 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
   share their host, so a fixed time limit there is noise. They also have no hardware counters, but Cachegrind counts
   instructions for Go binaries within about 0.1 % between runs.
 - **Applies to:** HANDOVER (Timing), the benchmark (BM1), the test kit, `ch7/i2/night1/retro.md`.
+
+### DEC-U39 Broken links and the change message of Items
+
+- **Change:** A link to a missing item is a finding of Checks (rule `links.missing`), and SE's language server
+  (DEC-8b) shows it in the editor where the link is written. Items only keeps the link index; it reports nothing of
+  its own about links. The message `items/changed` carries the items of the last burst of file changes plus the ids
+  removed in it, never the whole project. The contract examples that show a whole project are fixed to this form.
+- **Why:** The night built both reports (IT1.5): one finding needs one owner. Pages, Checks, Process and Work read
+  `items/changed` to refresh what changed; a removed item must reach them too (IT1.2).
+- **Applies to:** IT1.2, IT1.5, `ch6/i2/contracts/contracts.cue` examples of `items/changed`.
+
