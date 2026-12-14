@@ -1154,6 +1154,13 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
   its state set, one per workspace. The hub binds the right state set to each request; the module only works over
   it. So one module process serves any number of state sets, and a state set can be replaced while the module runs.
   A second module process is never started because two users hold different data.
+- **Everything through the hub, enforced:** a module talks only to the hub. This is enforced by mechanism where
+  possible: a build check refuses module code that imports files, network, programs or system calls, and on systems
+  that offer it the module process runs in an OS sandbox with no file or network access. The person: "if we can
+  prevent it mechanically, we should".
+- **Declared modules start with the workspace:** a module a workspace declares as a dependency starts when the
+  workspace starts. The workspace claims it, so it does not stop when idle; only undeclared modules start on first
+  request and stop when idle.
 - **Open:** Windows is not measured (process start, swap, lock, job object). Data a module carries in memory between
   requests is caught by the test, not by the mechanism.
 - **Applies to:** DEC-U41, DEC-U44, DEC-U11, HUB1.4, IT1 (the index), every element package.
