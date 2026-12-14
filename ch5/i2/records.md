@@ -1226,3 +1226,13 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
   sentence, not more." An earlier cockpit had such a list; its diff view did not work well, so none is built here.
 - **Applies to:** CP1, the integrator (it writes the rows), the worker brief (a worker's report gives the one
   sentence), DEC-U49.
+
+### DEC-U52 No grandfathering: port over, then remove the old
+
+- **Change:** A new check or rule has no list of old exceptions that "may only shrink". Its rules are fixed by
+  whoever implements it; old code that breaks them is a real finding. A new path replaces an old one: once the new
+  path works and its tests pass, the old behaviour is ported over and the old code is removed in the same package,
+  or the package names the one package that removes it.
+- **Why:** The person, on AT1.5 and CK1.3: "we dont grandfather in. once the system works, port over and remove
+  the old." Checks guard against oversight, not malice, so simple rules without exceptions are enough.
+- **Applies to:** every package; AT1.5 (boundary check), CK1.3 (monitors), PR1 and VC1.3 (their offender lists).
