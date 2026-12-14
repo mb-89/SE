@@ -16,19 +16,14 @@ outside world now go through doors. Each of the 34 old breaks is fixed or kept o
 **Outcome:** A test tells you at once when code reaches the outside world without going through a door.
 Reached: `go test ./...` fails with one finding per break, and SE's tree has none.
 
-For the person:
+## For the person
 
-- Answer to your note: (1) The hub is no door. Its process start, files and clock now go through doors: a new
-  process door (`sio.Process`, in `internal/io/programs/`), the files door with private modes, and the clock
-  port. (2) Nothing is less strict. All 34 old breaks are in the table "Today's offenders": 19 fixed, 15 out of the
-  system by a rule the check enforces. One new break that the stricter main rule found is fixed too.
-- Test support stays out of scope, but the check proves it: any non-test file outside test support that imports
-  test support is an error. `fakehub` moved to `internal/testkit/fakehub`.
-- A main only wires doors (B10). The check holds a short list of what a main may use: arguments, standard
-  streams, environment, working folder, signals, exit. Anything else is an error. `se-hook` checked a file with
-  `os.Stat`; that check moved into the process door.
-- Your choice: the hub's NATS transport (a loopback port and the NATS client) counts as the fabric, not as the
-  network. The check sees no break there, as before. Say so if the bus itself must go through a door.
+- Answer to your note: (1) The hub is no door (DEC-U63). Its process start, files and clock go through doors: a
+  process door `sio.Process` in `internal/io/programs/`, a private files door and the clock port (B3, B11).
+  (2) Nothing is less strict: each old break is fixed or kept out by a rule the check enforces (B4, B10).
+- Test support stays out of scope; the check gives an error when non-test code imports it (B4).
+- A main only wires doors: a fixed list of entry names of `os`, `os/signal` and `syscall` (B10).
+- Your choice: the hub's NATS transport (a loopback port, the NATS client) counts as fabric, not as the network.
 
 ## Changes at bless
 
@@ -113,6 +108,16 @@ Against a stub `Imports` that gave no finding:
   once: `os.Remove` already refuses a full folder, and the modes were written before their test.
 
 ## Output
+
+### For the person
+
+- What SE does: `go test ./...` fails with one error per reach of the outside world outside `internal/io/`,
+  with the file, the line and the door to use. SE's tree has none.
+- All 34 old breaks are in "Today's offenders": 19 fixed (18 in the hub, the frame), 15 out of the system by an
+  enforced rule (test support, and the `se-shell-hook` main). The main rule found one new break in `se-hook`;
+  it is fixed.
+- Your choice: the hub's NATS transport counts as fabric; the check sees no break there, as before. Say so if the
+  bus itself must go through a door.
 
 **Outcome reached:** `go test ./...` fails with one finding per reach of the world outside a door; SE's tree has
 none.
