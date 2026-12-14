@@ -12,7 +12,7 @@ estimate_min: 120
 | Version | Event | What changed |
 |---|---|---|
 | 1 | Initial version | |
-| 2 | Aligned with PS1.3's design input | Same row form, kickoff, owned folders, tags and input check as PS1.3. PS1.4 depends on PS1.3. One choice is left for the person: whether a step model change makes its step out of date. |
+| 2 | Aligned with PS1.3's design input (the integrator) | Same row form, kickoff, owned folders, tags and input check as PS1.3. PS1.4 depends on PS1.3. One choice is left for the person: whether a step model change makes its step out of date. |
 
 Outcome: an agent or SE can read the method of each step of chapters 5 to 7 from SE's process in CUE, not from the
 board. That is the suppliers, inputs, process, outputs, customers, enablers, why it pays and when to skip it, with
@@ -26,10 +26,11 @@ each step linked to the steps it takes from.
 - **Chapter 8 has no steps:** the board has no chapter 8 and no chapter 8 step model. I port nothing for it and
   invent nothing. The gate preparation steps (5.7, 6.9, 7.5), the gates and the "Passes when" lists belong to
   PS5.1, which also makes the chapters SE's installed process.
-- **Question for you (PS1.3 and PS1.4 together):** does a changed step model make its step out of date?
-  Recommended, as PS1.3 proposes: no. The model is the use's text, so a fixed typo does not reopen the step and
-  every step after it. Rejected: one CUE definition per step, so that any change of the method makes the step out
-  of date (F43). Both chapters follow the one answer.
+- **Question for you (PS1.3 and PS1.4 together):** does a change of a step model make its step out of date? The
+  first of the two packages built implements your answer; the other follows.
+  - **No (recommended):** the model is the use's values and changes only its resolved hash. A fixed typo does not
+    reopen the step and the steps after it; PS1.2 flags changed guidance.
+  - **Yes:** one CUE definition per step, so a change of its model shows as out of date (F43).
 - The schema change is PS1.3's (one optional block `model` with the eight rows; CUE refuses an input that names no
   step). PS1.4 uses it and adds nothing to the schema.
 - PS1.4 now depends on PS1.3. Steps 5.1 to 5.5 take steps 4.1 to 4.4, and the CUE input check refuses an input
@@ -57,9 +58,9 @@ value `steps/resolved` does not carry the step model yet (PS1.3's finding for PS
 |---|---|---|---|
 | C1 | Use PS1.3's schema: `model?: #StepModel`, its `Use.Model`, its input check and its `#Kickoff`. Add nothing to the schema. | One schema for all chapters. | My first version's own `model` field: the same thing twice. |
 | C2 | One file per chapter: `ch5.cue`, `ch6.cue`, `ch7.cue` in `se/process/chapters/5-8/`, `package model`. No `ch8.cue`. | The card's `where`; PS1.3's form. | An empty `ch8.cue`: it shows nothing that earns its place (DEC-U62). |
-| C3 | Steps are inline uses `#Step & {...}`. The step model is the use's text: its change moves the resolved hash, not the definition hash (PS1.3 C4), unless the person answers the question otherwise. | One rule for all chapters; a typo fix does not reopen work. | One definition per step (version 1 of this file): see the question. |
+| C3 | Steps are inline uses `#Step & {...}`. The step model is the use's text: its change moves the resolved hash, not the definition hash (PS1.3 C4). If the person answers Yes, each step becomes its own definition. | One rule for all chapters; a typo fix does not reopen work. | One definition per step (version 1 of this file): see the question. |
 | C4 | `name` is the step model's title, word for word: "Synergies (combination search, then the winner)", "Spikes (optional)". | The card: the step models are the source. | The chapter list's short name ("5.3 Selection"): another source. |
-| C5 | Rows as in PS1.3 C3: a list of the row's lines, split at `<br>`, a leading "- " removed, numbering kept. "Skip rule" and "Skip" both go to `skip`; "Why the step pays" to `why`. | One form for all chapters. | Rewrite to the house style: a content change, not a port. |
+| C5 | Rows as in PS1.3 C3: a list of the row's lines, split at `<br>`, a leading "- " removed, numbering kept. "Skip rule" and "Skip" both go to `skip`; "Why the step pays" to `why`. Every row except `skip` is non-empty (CUE refuses an empty one). | One form for all chapters. | Rewrite to the house style: a content change, not a port. |
 | C6 | `inputs`: the chapter's kickoff, then the step ids that start a supplier line, in their order. "4.4 and Gate 4" gives `4.4`; "7.2 and 7.3" gives both. Chapters, gates, the person and tools are not inputs. | PS1.3 C5. WQ1.1 derives unknown from the input steps. | Gate ids now: PS5.1 names the gates. |
 | C7 | `owns`: one folder per step, `ch<N>/<name in lowercase, words joined by ->/`, without a part in brackets: `ch5/pugh-matrix/`, `ch5/spikes/`, `ch5/synergies/`, `ch7/when-stuck/`. The kickoff owns `ch<N>/kickoff/` through `#Kickoff`. | PS1.3 C7: a checkpoint commits only owned files; no two steps own the same path. | Paths from the board's output words: the board names no files. |
 | C8 | Tags: `chapter-<N>` on every use of the chapter, by the CUE pattern of PS1.3 C8. No method card tags: the Enablers rows of 5 to 7 name skills and tools, no method card that has guidance yet. | PS1.3's form. | A tag per enabler: no guidance asks for it. |
