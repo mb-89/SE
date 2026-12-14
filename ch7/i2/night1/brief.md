@@ -76,7 +76,7 @@ answers to the design input's questions). Their code may be thrown away, but kee
   replaces the old one: port the old behaviour over, then remove the old code.
 - No backwards compatibility (DEC-U66): no migration code, no reader for an old format, no message for an old
   file. An old project is upgraded by an agent when the person asks.
-- A template comes before its content (DEC-U65). Doors, the hub and modules are three kinds (DEC-U63). Returned
+- Doors are named by role, never by product: `vcs`, `forge`, `model` (DEC-U67). A template comes before its content (DEC-U65). Doors, the hub and modules are three kinds (DEC-U63). Returned
   comments are notes (DEC-U64). Show nothing that does not earn its place (DEC-U62).
 
 - Do not change `contracts.cue`, `integration.yaml`, a story or a test of chapter 6. If one is wrong, write a
