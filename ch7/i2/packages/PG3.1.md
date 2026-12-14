@@ -140,3 +140,41 @@ are not built here; see Open.
   snapshot calls `View` with the choice `view`; it binds `Store` to `<state>/pages/<workspace>/<page>/comments/`.
 - **For PG3.3:** a returned copy holds old sets of other authors. Take only the returning reader's set, or merge.
 - **The menu's Snapshot entry** (PG1.2 D17) should pass the reader's view as `view`.
+
+## Red
+
+With stubs that compile, each test failed for its own reason:
+
+- R-1 was green on the stub: it guards that `View` and `Feed` keep the page's layout.
+- R-2: `the document view is not paged`; `an unknown view gives <nil>; want a refusal`.
+- R-3: `result {Added:0 ...}; want one added`; `notes []; want ["Outside comment, not checked. ..."]`.
+- R-4: `unexpected end of JSON input` (no overlay file in the store).
+- R-5: `a repost gives {Added:0 ...}, 0 writes, 0 notes; want 7 same, nothing new`.
+- R-6: `an edit gives {Added:0 ...}; want one changed`.
+- R-7: `bad state: <nil>; want a refusal`, and the same for each bad model.
+- R-8: `notes:` (empty) against the seven expected notes.
+- R-9: `result {Added:0 ...}; want 1 same, 6 deleted`.
+- R-10: `Feed gives []`.
+- R-11: `the vault lacks c-ana-1`, and each other id.
+- R-12: `the first poll gives {Added:0 ...} and 0 notes; want one added`.
+- R-13: `a failed note gives no error`.
+- Frame: `the manifest has not the layout of the page`; `the file "manifest.md" gives <nil>; want a refusal`.
+
+The real tests R-R1 to R-R3 were written after the code and were green at their first run.
+
+## Output
+
+Outcome reached for SE's side: a comment in obs's format becomes a stored overlay file and one note per change, and
+every build and snapshot of the page carries it. The served path waits for O8 in obs-html.
+
+- **Built:** `se/internal/pages/review/` (`review.go`, `model.go`, tests, fixtures in `testdata/`).
+  `frame.Page` has two new fields: `Layout` and `Files`.
+- **Checked against obs:** the fixtures go through the store into a vault, and obs builds the page with them.
+  `obs-html --extract-comments` gives them back, and the intake finds them all the same.
+- **Differs from the design:** none of substance. The R-1 test checks the layout only. Comments are on in
+  obs-html for every page, so there is no flag to test.
+- **Dependency:** `golang.org/x/text` became a direct dependency for the author's file-name form. It was already in
+  the module graph.
+- **Not built:** the browser tests at 412 px and on the served page. They need O8 and a page test kit (PG1.5).
+- **Findings:** Pages has no call port for `notes/add` (Open). A reply or state of another author keeps its
+  comment from a delete: the intake refuses a set that would break obs's build.

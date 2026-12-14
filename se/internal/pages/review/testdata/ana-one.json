@@ -1,0 +1,7 @@
+{"version": 1, "files": [], "names": ["Ana Lima"],
+ "comments": [
+  {"id": "c-ana-1", "author": "Ana Lima", "created": "2026-12-14T09:00:00Z", "state": "open",
+   "body": {"mediaType": "text/plain", "text": "The Bless button does nothing."},
+   "target": {"chapter": "queue", "quote": "Bless"}}
+ ],
+ "decisions": []}

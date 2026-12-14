@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -37,8 +38,10 @@ type View struct {
 
 // Page is what SE gives the frame.
 type Page struct {
-	Title string
-	Views []View
+	Title  string
+	Views  []View
+	Layout string            // obs-html's layout of the page; "" is app (F2)
+	Files  map[string]string // more files of the vault by path, such as obs's comment overlay files (PG3.1)
 }
 
 // Runner runs one program sealed, cut off from git and the network (the programs module, C38 and C9).
@@ -171,14 +174,27 @@ func Vault(p Page) (map[string]string, error) {
 			}
 		}
 	}
+	layout := p.Layout
+	if layout == "" {
+		layout = "app"
+	}
 	fm, err := frontMatter(p.Title, map[string]any{
-		"obsHtml": map[string]any{"layout": "app", "appearance": "system", "cssSnippets": []string{snippetName}},
+		"obsHtml": map[string]any{"layout": layout, "appearance": "system", "cssSnippets": []string{snippetName}},
 	})
 	if err != nil {
 		return nil, err
 	}
 	files["manifest.md"] = fm + "\n" + order.String()
 	files[".obsidian/snippets/"+snippetName+".css"] = Snippet
+	for name, body := range p.Files {
+		clean := path.Clean(name)
+		_, taken := files[clean]
+		if name == "" || clean != name || path.IsAbs(clean) || clean == ".." || strings.HasPrefix(clean, "../") || taken {
+			return nil, refuse("the file %q cannot go into the vault: it leaves the vault or replaces a file of the "+
+				"frame; remedy: give a clean relative path that no view or item uses", name)
+		}
+		files[clean] = body
+	}
 	return files, nil
 }
 
