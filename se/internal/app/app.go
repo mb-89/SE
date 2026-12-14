@@ -53,7 +53,6 @@ func commands() map[string]command {
 		"check":       func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Check(x, args) },
 		"checkpoint":  func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.Checkpoint(x, args) },
 		"config":      func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.Config(x, schema(), args) },
-		"decide":      func(x sio.IO, args []string, _ cli.Term) cli.Answer { return guidance.Decide(x, args) },
 		"correct":     func(x sio.IO, args []string, _ cli.Term) cli.Answer { return guidance.Correct(x, args) },
 		"explain":     func(x sio.IO, _ []string, _ cli.Term) cli.Answer { return guidance.Explain(x) },
 		"house-rules": func(x sio.IO, _ []string, t cli.Term) cli.Answer { return guidance.HouseRules(x, t) },

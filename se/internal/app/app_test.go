@@ -524,7 +524,6 @@ func TestForeignWritersNameSeNew(t *testing.T) {
 		{"push", "dev"},
 		{"push", "release"},
 		{"house-rules"},
-		{"decide", "Store", "--option", "a", "--option", "b"},
 		{"correct", "no tabs"},
 		{"raid", "add", "risk", "late", "--p", "1", "--i", "1"},
 		{"bench"},
