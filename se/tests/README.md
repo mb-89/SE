@@ -6,6 +6,17 @@ in `cases/`: one file per story (`S2.json`), use case (`UC5.json`) and kind of r
 `RC.json`); a few cases that also serve a contract line keep their contract's file (`C18.json`). The Go runner
 (`go test ./tests/`) runs them. No case needs a person.
 
+The tables of iteration 2's stories and integration tests are generated (AT1.2), in `cases/i2/`: one table per
+story (`story-02-start-a-project.json`) and `integration.json`. Each `# expect:` line of a story's usage block gives
+one case (`S2.u1.e2`: story 2, the usage of row 1, expect line 2), a row with a prose usage gives one (`S2.u3`), and
+each test of `ch6/i2/integration.yaml` gives one (`IT1`). `go run ./tests/cases/casegen/write` writes them;
+`go test ./tests/cases/casegen/` fails when a table is not current. A new case is pending: it runs the call
+`pending`, which no element registers, so it is red for the right reason ("not implemented") and, in normal mode,
+not built yet. The package that turns the line green writes its `setup`, `kind`, `run` and `want`, and keeps `id`,
+`source`, `text` and `serves`. The generator keeps a written case while its `text` is the same (under a new id if
+the line moved). A changed line puts it back to pending; a line that is gone removes it. `SE_CASES` with the table
+names of `cases/i2` runs only these cases.
+
 The runner is the library `tests/runner` (AT1.1): the case types, the want check, the red and can-fail modes, the
 loader and the report. It reads no clock. The worlds that set a case up and run it (`memory_test.go`,
 `real_test.go`) stay in this folder.

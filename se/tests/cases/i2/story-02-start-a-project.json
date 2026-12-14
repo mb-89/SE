@@ -1,0 +1,218 @@
+[
+ {
+  "id": "S2.u1.e1",
+  "source": "stories/story-02-start-a-project.md",
+  "text": "shell: claude --agent se # expect: the status bar shows \"SE 0\", no findings, \"no project here yet\" and \"?\"",
+  "serves": [
+   "S2.r1"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "S2.u1.e1"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "S2.u2.e1",
+  "source": "stories/story-02-start-a-project.md",
+  "text": "session: I need a test rig for brake pads, about 200 bar # expect: the agent proposes the name \"brake-test-rig\" and, after your yes, calls `se new brake-test-rig`",
+  "serves": [
+   "S2.r2"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "S2.u2.e1"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "S2.u2.e2",
+  "source": "stories/story-02-start-a-project.md",
+  "text": "session: I need a test rig for brake pads, about 200 bar # expect: the folder is a Git repository with SE's marker and settings file `se.yaml`",
+  "serves": [
+   "S2.r2"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "S2.u2.e2"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "S2.u2.e3",
+  "source": "stories/story-02-start-a-project.md",
+  "text": "session: I need a test rig for brake pads, about 200 bar # expect: the status bar shows \"brake-test-rig · iteration 1 · step 1.1\"; only step 1.1's guidance loads",
+  "serves": [
+   "S2.r2"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "S2.u2.e3"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "S2.u3.e1",
+  "source": "stories/story-02-start-a-project.md",
+  "text": "session: use the 300 bar pump; the 200 bar one has no margin # expect: the agent records the design decision with its options and its reason (F8.d)",
+  "serves": [
+   "S2.r3"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "S2.u3.e1"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "S2.u3.e2",
+  "source": "stories/story-02-start-a-project.md",
+  "text": "session: use the 300 bar pump; the 200 bar one has no margin # expect: an output that breaks a guardrail is a warning with cause and remedy; the status bar's W count goes up, and the work goes on",
+  "serves": [
+   "S2.r3"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "S2.u3.e2"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "S2.u4.e1",
+  "source": "stories/story-02-start-a-project.md",
+  "text": "session: /se:help how does a step work? # expect: explains a step, the guidance it follows and its book section; runs nothing",
+  "serves": [
+   "S2.r4"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "S2.u4.e1"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "S2.u5.e1",
+  "source": "stories/story-02-start-a-project.md",
+  "text": "shell: git status --porcelain # expect: after the session ends, lists what changed since the last commit; nothing is dropped",
+  "serves": [
+   "S2.r5"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "S2.u5.e1"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "S2.u5.e2",
+  "source": "stories/story-02-start-a-project.md",
+  "text": "shell: git log --oneline -1 # expect: the checkpoint commit of the last finished step",
+  "serves": [
+   "S2.r5"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "S2.u5.e2"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ }
+]

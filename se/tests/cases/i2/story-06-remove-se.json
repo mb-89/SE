@@ -1,0 +1,74 @@
+[
+ {
+  "id": "S6.u1.e1",
+  "source": "stories/story-06-remove-se.md",
+  "text": "shell: se/RUNME setup remove # expect: exit 0",
+  "serves": [
+   "S6.r1"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "S6.u1.e1"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "S6.u1.e2",
+  "source": "stories/story-06-remove-se.md",
+  "text": "shell: se/RUNME setup remove # expect: nothing of SE is left on the machine; the harnesses no longer list SE",
+  "serves": [
+   "S6.r1"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "S6.u1.e2"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "S6.u1.e3",
+  "source": "stories/story-06-remove-se.md",
+  "text": "shell: se/RUNME setup remove # expect: the projects keep every file",
+  "serves": [
+   "S6.r1"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "S6.u1.e3"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ }
+]
