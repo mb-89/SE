@@ -1178,3 +1178,17 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
   bus. You would install them the same way. So they also need to be discovered."
 - **Applies to:** DEC-U46, DEC-U43 (the cockpit), IN1 (installer), RG1 (registry), MF1 (manifests), the side tools
   (Installation, Undo, Benchmark, Help, Call listener).
+
+### DEC-U48 At most 4 workers build at once; bless with text is bless with changes
+
+- **Change:** At most 4 work packages are in `se:build` at once. A blessed design input waits in the buffer
+  (`se:input-blessed`) until a worker is free. When a worker hands in its output, the dispatcher starts the next
+  blessed package in plan order. Running workers are never stopped to meet the limit. The limit is one setting;
+  its default is 4.
+- **Bless:** The cockpit has one bless button. A bless with text in the changes box is a bless with those changes;
+  a bless with an empty box is a plain bless. The answer comment keeps `act` "bless-with-changes" for a bless with
+  text, so agents read it as before.
+- **Why:** The person: one worker per bless left the buffer empty and the work spread too wide. "We do need an
+  upper limit for worked on, and I would say that's 4 agents at the moment." A separate button for changes is not
+  needed: "if I put changes into the changes box, it's blessed with those changes."
+- **Applies to:** the dispatcher (WQ), the integrator's start rule today, CP1 (the cockpit), DEC-U27 (the buffer).
