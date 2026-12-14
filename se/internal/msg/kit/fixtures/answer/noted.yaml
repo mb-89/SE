@@ -1,0 +1,6 @@
+# notes/add, examples "a note on the climate chamber" and "a note on the examples": the answer. It names the note's
+# id, never its text.
+type: answer
+v: 1
+text: noted n-a9356edd1d18
+needs_person: false
