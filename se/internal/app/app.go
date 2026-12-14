@@ -369,8 +369,11 @@ func retro(x sio.IO, _ []string, t cli.Term) cli.Answer {
 	for k := range checks.Settings() {
 		if id, ok := strings.CutPrefix(k, "rule."); ok && strings.HasSuffix(id, ".on") {
 			if id = strings.TrimSuffix(id, ".on"); id != "all" && !strings.HasPrefix(id, "se-") {
-				rules = append(rules, id)
+				rules = append(rules, k)
 			}
+		}
+		if id, ok := strings.CutPrefix(k, "finding."); ok && !strings.HasPrefix(id, "se-") {
+			rules = append(rules, k)
 		}
 	}
 	slices.Sort(rules)
@@ -395,7 +398,7 @@ func answer(x sio.IO, ev sio.Event) cli.Answer {
 	case ev.Kind == "pre-tool":
 		return checks.Guard(x, ev)
 	case ev.Kind == "post-tool":
-		return checks.After(x, ev, testsel.AfterChange)
+		return afterTool(x, ev)
 	case ev.Kind == "agent-end" && state.Mode(x) == "SE":
 		st, _ := state.ReadStatus(x)
 		return learn.StepLog(x, ev, strings.Join(st.Open, ","))
@@ -403,4 +406,29 @@ func answer(x sio.IO, ev sio.Event) cli.Answer {
 		return cli.Result("") // outside an SE project the agent works as usual (UC6, CR-9 K1)
 	}
 	return cli.Stub()
+}
+
+// afterTool answers a tool call after it ran (C29): the tests that a Write, Edit or MultiEdit of a file affects and
+// that have no pass (E7, F27), and their background run (F30). The checks of the file do not run here: the monitors
+// of Checks run them on each change on disk, made by the agent or not (CK1.3, DEC-8d). A relative path is the
+// call's folder's. Nothing runs in a foreign project (C13), or on a file outside the repository.
+func afterTool(x sio.IO, ev sio.Event) cli.Answer {
+	var in struct {
+		Path string `json:"file_path"`
+	}
+	if ev.Name != "Write" && ev.Name != "Edit" && ev.Name != "MultiEdit" || json.Unmarshal([]byte(ev.Args), &in) != nil || in.Path == "" {
+		return cli.Result("")
+	}
+	p, err := x.Files.Rel(x.Path(in.Path))
+	if err != nil || state.Mode(x) != "SE" {
+		return cli.Result("")
+	}
+	found, line := testsel.AfterChange(x, ev.Chat, p)
+	if err := checks.Apply(x, found); err != nil {
+		return cli.Result("").Warn("cannot keep the findings of "+p+" ("+err.Error()+")", "se check "+p)
+	}
+	if len(found) == 0 {
+		return cli.Result(line)
+	}
+	return cli.Result(strings.TrimSuffix(checks.Summary(found)+"\n"+line, "\n"))
 }

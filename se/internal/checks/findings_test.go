@@ -1,7 +1,6 @@
 package checks
 
 import (
-	"errors"
 	"fmt"
 	"strings"
 	"sync"
@@ -30,8 +29,8 @@ func TestDeletedFileHasNoFindings(t *testing.T) {
 		`{"rule": "des-004", "path": "ch6/contracts.json", "severity": "error", "cause": "c", "remedy": "r"},`+
 		`{"rule": "des-004", "path": "other/contracts.json", "severity": "error", "cause": "c", "remedy": "r"}]}`))
 	x := sio.IO{Files: tree, Git: repo(tree), Harness: harness.NewFake(nil), Env: map[string]string{}}
-	if _, ok, err := checkFile(x, "", "ch6/contracts.json", true); !ok || !errors.Is(err, sio.ErrNotFound) {
-		t.Fatalf("%v %v", ok, err)
+	if found, read, err := Paths(x, "", []string{"ch6/contracts.json"}); err != nil || read != 0 || len(found) != 0 {
+		t.Fatalf("%v %d %v", found, read, err)
 	}
 	b, _ := tree.Read(findingsPath)
 	if strings.Contains(string(b), "ch6/contracts.json") || !strings.Contains(string(b), "other/contracts.json") {
@@ -79,8 +78,8 @@ func TestMissingFormatLine(t *testing.T) {
 		"process/model.toml":       "[[step]]\nid = \"a\"\n",
 	} {
 		_ = tree.Seed(p, []byte(text))
-		found, ok, _ := checkFile(x, "", p, true)
-		if !ok || len(found) != 1 || found[0].Rule != "se-002" || found[0].Severity != "error" ||
+		found, read := se002(t, x, p)
+		if read != 1 || len(found) != 1 || found[0].Rule != "se-002" || found[0].Severity != "error" ||
 			!strings.Contains(found[0].Cause, formatOf(p)) {
 			t.Errorf("%s: %+v", p, found)
 		}
@@ -93,7 +92,7 @@ func TestMissingFormatLine(t *testing.T) {
 		"se.toml":                  "format = \"settings/1\"\n",
 	} {
 		_ = tree.Seed(p, []byte(text))
-		if found, ok, _ := checkFile(x, "", p, true); !ok || len(found) != 0 {
+		if found, read := se002(t, x, p); read != 1 || len(found) != 0 {
 			t.Errorf("%s: %+v", p, found)
 		}
 	}
@@ -105,14 +104,14 @@ func TestCheckReadsItsSchema(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Default()})
 	g := git.NewFake(tree)
 	g.Init("main")
-	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\nrule.des-004.level = \"warning\"\n"))
+	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\nfinding.des-004 = \"warning\"\n"))
 	_ = tree.Seed("ch6/contracts.json", []byte(`{"contracts": {"C1": {"users": []}}}`))
 	if _, err := g.CommitAll("start", false); err != nil {
 		t.Fatal(err)
 	}
 	x := sio.IO{Files: tree, Git: g, Harness: harness.NewFake(nil), Env: map[string]string{}}
-	found, _, err := checkFile(x, "", "ch6/contracts.json", true)
-	if err != nil || len(found) != 1 || found[0].Severity != "warning" {
+	found, _, err := Paths(x, "", []string{"ch6/contracts.json"})
+	if err != nil || len(found) != 1 || found[0].Rule != "des-004" || found[0].Severity != "warning" {
 		t.Fatalf("%+v %v", found, err)
 	}
 }
@@ -139,14 +138,14 @@ func TestSettingsReadOnce(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Default()})
 	g := git.NewFake(tree)
 	g.Init("main")
-	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\nrule.doc-003.on = false\n"))
+	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\nfinding.doc-003 = \"off\"\n"))
 	_ = tree.Seed("ch6/contracts.json", []byte(`{"contracts": {"C1": {"users": []}}}`))
-	if _, err := g.CommitAll("settings\n\nSE-Setting: rule.doc-003.on=false", false); err != nil {
+	if _, err := g.CommitAll("settings\n\nSE-Setting: finding.doc-003=off", false); err != nil {
 		t.Fatal(err)
 	}
 	c := &counting{VersionControl: g}
 	x := sio.IO{Files: tree, Git: c, Harness: harness.NewFake(nil), Env: map[string]string{}}
-	if _, _, err := checkFile(x, "", "ch6/contracts.json", true); err != nil {
+	if _, _, err := Paths(x, "", []string{"ch6/contracts.json"}); err != nil {
 		t.Fatal(err)
 	}
 	if strings.Contains(strings.Join(c.calls, ","), "show") { // tst-002 lists the tree, but reads no file from Git
@@ -225,29 +224,18 @@ func TestParallelFindings(t *testing.T) {
 	}
 }
 
-// Finding 2 of the wave 2 review (C29, C43 use 6): after a tool call, an absolute file_path in the repository, as
-// Claude Code sends it, is checked as its path in the repository; a path outside is not checked.
-func TestAfterAbsolutePath(t *testing.T) {
-	tree := files.NewFake(files.Rules{Owners: files.Default(), Repo: "/w/repo"})
-	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\n"))
-	_ = tree.Seed("docs/changes/c1.md", []byte("# Change 1\n"))
-	x := sio.IO{Files: tree, Git: repo(tree), Harness: harness.NewFake(nil), Env: map[string]string{}}
-	ev := sio.Event{Kind: "post-tool", Name: "Edit", Chat: "c1", Cwd: "/w/repo/docs", Args: `{"file_path": "/w/repo/docs/changes/c1.md"}`}
-	if a := After(x, ev, nil); a.Kind != cli.Done || !strings.Contains(a.Result, "docs/changes/c1.md:1: se-002 error") || len(a.Warnings) > 0 {
-		t.Fatalf("%+v", a)
+// se002 checks p and gives the findings of se-002 and the count of files read.
+func se002(t *testing.T, x sio.IO, p string) ([]Finding, int) {
+	t.Helper()
+	all, read, err := Paths(x, "", []string{p})
+	if err != nil {
+		t.Fatal(err)
 	}
-	if b, _ := tree.Read(findingsPath); !strings.Contains(string(b), `"path": "docs/changes/c1.md"`) {
-		t.Fatalf("%s", b)
+	var out []Finding
+	for _, f := range all {
+		if f.Rule == "se-002" {
+			out = append(out, f)
+		}
 	}
-	ev.Args = `{"file_path": "/etc/c1.md"}`
-	if a := After(x, ev, nil); a.Kind != cli.Done || a.Result != "" || len(a.Warnings) > 0 {
-		t.Fatalf("outside: %+v", a)
-	}
-	// Finding 4 of the wave 3 review: the event names the repository through a symbolic link (macOS /var).
-	tree.Link("/var", "/private/var")
-	tree.Repo = "/private/var/repo"
-	ev.Cwd, ev.Args = "/var/repo", `{"file_path": "/var/repo/docs/changes/c1.md"}`
-	if a := After(x, ev, nil); a.Kind != cli.Done || !strings.Contains(a.Result, "docs/changes/c1.md:1: se-002 error") {
-		t.Fatalf("through a link: %+v", a)
-	}
+	return out, read
 }

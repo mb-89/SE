@@ -93,7 +93,7 @@ func TestRead(t *testing.T) {
 		{"sort -t o x", "allow"},
 		{"uniq -f 1 x", "allow"},
 		// Finding 1 of the wave 2 review: an agent's `se config set` in a wrapped form.
-		{`sh -c "se config set rule.des-004.on false --project --reason x"`, "refuse harness"},
+		{`sh -c "se config set finding.des-004 off --project --reason x"`, "refuse harness"},
 		{`bash -lc 'cd sub && se config set rule.x off'`, "refuse harness"},
 		{`bash -o pipefail -c "se config set rule.x off"`, "refuse harness"},
 		{`eval "se config set rule.x off"`, "refuse harness"},
@@ -434,13 +434,8 @@ func TestGuardUnread(t *testing.T) {
 			{Kind: "pre-tool", Name: "Task", Args: `{"prompt": "x"}`},
 			{Kind: "pre-tool", Name: "mcp__github__get_me", Args: `{}`},
 			{Kind: "pre-tool", Name: "mcp__x__y", Args: `[1, 2]`},
-			{Kind: "post-tool", Name: "Bash", Args: `{"command": "ls"}`},
-			{Kind: "post-tool", Name: "Read", Args: `{"file_path": "/w/proj/README.md"}`},
 		} {
 			f := Guard
-			if ev.Kind == "post-tool" {
-				f = func(x sio.IO, ev sio.Event) cli.Answer { return After(x, ev, nil) }
-			}
 			before, _ := tree.Read(".se/op.log")
 			a := f(x, ev)
 			if a.Kind != cli.Done {

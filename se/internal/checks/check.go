@@ -2,7 +2,6 @@
 package checks
 
 import (
-	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -12,10 +11,12 @@ import (
 	"slices"
 	"strings"
 
+	"se/internal/api"
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/git"
+	"se/internal/msg"
 	"se/internal/state"
 )
 
@@ -158,146 +159,108 @@ func sinceCheckpoint(g sio.VersionControl) ([]string, error) {
 	return g.Changed(base)
 }
 
-// Paths runs the checks of each path at the levels in force in the chat ("" for a release: the project settings
-// and the defaults only, Q9) and keeps their findings in an SE project (C05). read counts the paths a check read;
-// a deleted path has no findings.
+// Paths runs the rule list (Rules, CK1.3 M8) over each path of the working tree at the levels in force in the chat
+// ("" for a release: the project settings and the defaults only, Q9), and keeps their findings in an SE project
+// (C05). read counts the paths a rule read; a deleted path has no findings. The rules that read the whole tree at
+// once (the Git boundary) run in the monitors only.
 func Paths(x sio.IO, chat string, ps []string) (found []Finding, read int, err error) {
-	return paths(x, chat, ps, true)
-}
-
-// paths is Paths; without tree, the rules that read the whole tree do not run (after a tool call, Q1).
-func paths(x sio.IO, chat string, ps []string, tree bool) (found []Finding, read int, err error) {
+	in := state.Read(x, Settings(), chat) // the settings, read once
+	set := personSettings(in)
+	c := Ctx{View: workView{x}, Stale: ioStale(x)}
+	se := state.Mode(x) == "SE"
 	for _, p := range ps {
-		var fs, more []Finding
-		ok, prosed := false, isProse(p)
-		if prosed {
-			fs, err = prose(x, chat, p)
+		var rs []Rule
+		var owned []string
+		for _, r := range Rules() {
+			if r.Reads != nil && r.Reads(p) {
+				rs, owned = append(rs, r), append(owned, r.reports()...)
+			}
 		}
-		if err == nil {
-			more, ok, err = checkFile(x, chat, p, tree)
+		if len(rs) == 0 {
+			continue
 		}
+		b, err := x.Files.Read(p)
 		switch {
 		case errors.Is(err, sio.ErrNotFound):
-			err = nil
+			if se {
+				if err := keep(x.Files, p, owned, nil); err != nil {
+					return nil, read, err
+				}
+			}
 			continue
 		case err != nil:
 			return nil, read, err
-		case ok || prosed:
-			read++
 		}
-		found = append(found, append(fs, more...)...)
+		read++
+		var fs []Finding
+		for _, r := range rs {
+			got, err := r.run(c, Doc{Path: p, Data: b})
+			if err != nil {
+				return nil, read, fmt.Errorf("the rule %s on %s: %w", r.ID, p, err)
+			}
+			for _, f := range leveled(set, got) {
+				fs = append(fs, Finding{Rule: f.Rule, Path: f.Path, Line: f.Line, Severity: f.Severity,
+					Cause: f.Cause, Remedy: f.Remedy})
+			}
+		}
+		if se {
+			if err := keep(x.Files, p, owned, fs); err != nil {
+				return nil, read, err
+			}
+		}
+		found = append(found, fs...)
 	}
-	return found, read, nil
+	if se {
+		err = apply(x, chat, in.Found())
+	}
+	return found, read, err
 }
+
+// personSettings gives the settings finding.<rule> that a person set, as settings/effective holds them.
+func personSettings(in state.Layers) []msg.Settings {
+	var out []msg.Settings
+	for _, r := range Rules() {
+		for _, id := range r.reports() {
+			if v, _ := in.Get("finding." + id); v.Scope != "default" && v.Value != nil {
+				out = append(out, msg.Settings{Key: "finding." + id, Value: v.Value, Origin: v.Scope})
+			}
+		}
+	}
+	return out
+}
+
+// ioStale asks the test selection whether the suite of an I/O module is stale (F39). Its results are in the
+// project's store until results/tests has a writer (CK3.4).
+func ioStale(x sio.IO) func(m Module) (bool, bool) {
+	return func(m Module) (bool, bool) {
+		args, _ := json.Marshal(map[string]string{"module": m.Name, "folder": m.Folder})
+		stale, err := api.Call(x, "E7.io_stale", args)
+		return stale == true, err == nil
+	}
+}
+
+// workView is the working tree as a View.
+type workView struct{ x sio.IO }
+
+func (v workView) Read(p string) ([]byte, error) { return v.x.Files.Read(p) }
+func (v workView) Paths() ([]string, error)      { return Tree(v.x.Git) }
 
 // isProse: the person's Markdown files are prose (F32); a Markdown file an element owns is not.
 func isProse(p string) bool { return path.Ext(p) == ".md" && files.Default().Owner(p) == "" }
-
-// After answers a tool call after it ran (C29): the findings on the file that Write, Edit or MultiEdit changed go
-// to the agent, the prose rules' on a prose file included (E6, F32); a relative path is the call's folder's. No check runs
-// in a foreign project (C13), or on a file outside the repository. Nothing is logged: the guard logged the call
-// before it ran (C31 counts each unguarded call once).
-//
-// more gives the findings other elements report on the changed file and a line to add (E7: the tests it affects
-// with no pass, F27, and their background run, F30).
-func After(x sio.IO, ev sio.Event, more func(x sio.IO, chat, p string) ([]Finding, string)) cli.Answer {
-	var in struct {
-		Path string `json:"file_path"`
-	}
-	if ev.Name != "Write" && ev.Name != "Edit" && ev.Name != "MultiEdit" || json.Unmarshal([]byte(ev.Args), &in) != nil || in.Path == "" {
-		return cli.Result("")
-	}
-	p, err := x.Files.Rel(x.Path(in.Path))
-	if err != nil || state.Mode(x) != "SE" {
-		return cli.Result("")
-	}
-	found, _, err := paths(x, ev.Chat, []string{p}, false)
-	line := ""
-	if more != nil && err == nil {
-		var fs []Finding
-		fs, line = more(x, ev.Chat, p)
-		found, err = append(found, fs...), apply(x, ev.Chat, fs)
-	}
-	if err != nil {
-		return cli.Result("").Warn("cannot check "+p+" ("+err.Error()+")", "se check "+p)
-	}
-	if len(found) == 0 {
-		return cli.Result(line)
-	}
-	return cli.Result(strings.TrimSuffix(summary(found)+"\n"+line, "\n"))
-}
-
-// prose runs the prose rules on the person's Markdown file in the chat (E6, F32, CR-13 #829): each break is a
-// finding of doc-003 at its level in force (warnings now). They replace the file's earlier findings of doc-003, and
-// of se-001 (Vale's, CR-13 #829: no tool runs); a deleted file's findings are removed, and the error is
-// sio.ErrNotFound. Only an SE project keeps them (C13).
-func prose(x sio.IO, chat, p string) ([]Finding, error) {
-	b, err := x.Files.Read(p)
-	if err != nil {
-		if errors.Is(err, sio.ErrNotFound) && state.Mode(x) == "SE" {
-			err = cmp.Or(keep(x.Files, p, nil, nil), err) // a deleted file has no findings
-		}
-		return nil, err
-	}
-	in := state.Read(x, Settings(), chat)
-	found := []Finding{}
-	if severity, on := level(in, proseRule, ""); on {
-		for _, f := range Prose(b) {
-			f.Rule, f.Path, f.Severity = proseRule, p, severity
-			found = append(found, f)
-		}
-	}
-	if state.Mode(x) == "SE" {
-		if err := errors.Join(keep(x.Files, p, []string{toolRule, proseRule}, found), apply(x, chat, in.Found())); err != nil {
-			return nil, fmt.Errorf("cannot keep the findings of %s (%w)", p, err)
-		}
-	}
-	return found, nil
-}
-
-// rule is a check of one kind of file. Its level in force comes from C04. A tree rule reads the whole tree too:
-// it does not run after a tool call (Q1: hook 0.2 s, trace check 2 s).
-type rule struct {
-	id    string
-	reads func(p string) bool
-	find  func(x sio.IO, p string, b []byte) []Finding // checkFile sets Rule, Path and Severity
-	tree  bool
-}
-
-// fileRules are the rules that read one file: the checks built so far.
-func fileRules() []rule {
-	contracts := func(p string) bool { return path.Base(p) == "contracts.json" }
-	md := func(p string) bool { return path.Ext(p) == ".md" }
-	return []rule{
-		{id: "des-004", reads: contracts, find: noUsers},
-		{id: "se-002", reads: func(p string) bool { return formatOf(p) != "" }, find: noFormat},
-		{id: "doc-001", reads: md, find: brokenLinks},
-		{id: "tpl-001", reads: md, find: templateGap},
-		{id: "mod-001", reads: isCode, find: blockUse},
-		{id: "tst-003", reads: isCode, find: staleSuite},
-		{id: "trc-001", reads: func(p string) bool { return md(p) || isCode(p) }, find: untraced, tree: true},
-		{id: "tst-002", reads: contracts, find: untested, tree: true},
-	}
-}
-
-// toolRule is SE's rule of a check tool that did not run (C05).
-const toolRule = "se-001"
 
 // FailRule is SE's rule of its own failure (C05, CR-7 G5; C43 use 4, F10): a command answered "se: critical". It is
 // a warning (CR-11 K8), on the path "se <command>" ("se state"); the same command working again closes it (app.failed).
 const FailRule = "se-006"
 
-// levels gives the default levels of the rules (C04); fileRules holds the checks built so far. E6 declares SE's own
-// rules too (C05, CR-6 E3): se-001 a check tool did not run (no check tool runs since Vale went, CR-13 #829: a
-// finding of se-001 left on a prose file closes at its next check); se-002 a stored file without its format line (C41); se-003 the op log not written
-// (C06); se-005 a trailer names an unknown step (C42); se-006 SE failed (C43 use 4); se-007 tests did not run (C32
-// error 2, E7 reports it); se-008 SE's own machinery not in force (C25); se-009 the OS door's suite (C44). No rule is
-// locked (C04): each has rule.<id>.on and .level. A person's level replaces the reporter's severity.
+// levels gives the default levels of SE's rules that other code raises (C04, C05, CR-6 E3); the rules of the rule
+// list have theirs in Rules() and their settings finding.<rule> (CK1.3). se-001 a check tool did not run; se-003
+// the op log not written (C06); se-005 a trailer names an unknown step (C42); se-006 SE failed (C43 use 4); se-007
+// tests did not run (C32 error 2, E7 reports it); se-008 SE's own machinery not in force (C25); se-009 the OS
+// door's suite (C44); tst-001 a test fails. No rule is locked (C04): each has rule.<id>.on and .level. A person's
+// level replaces the reporter's severity.
 func levels() map[string]string {
-	return map[string]string{"des-004": "error", "doc-001": "warning", "doc-003": "warning", "tpl-001": "warning",
-		"trc-001": "warning", "mod-001": "error", "tst-002": "error", "tst-003": "error",
-		"se-001": "warning", "se-002": "error", "se-003": "warning", "se-005": "warning",
-		"se-006": "warning", "se-007": "warning", "se-008": "critical", "se-009": "warning", "tst-001": "error"}
+	return map[string]string{"se-001": "warning", "se-003": "warning", "se-005": "warning", "se-006": "warning",
+		"se-007": "warning", "se-008": "critical", "se-009": "warning", "tst-001": "error"}
 }
 
 // level gives the severity of the rule id in force (C04), and false when the rule is off. reported is the
@@ -321,6 +284,11 @@ func Settings() map[string]any {
 	for id, level := range levels() {
 		m["rule."+id+".on"], m["rule."+id+".level"] = true, level
 	}
+	for _, r := range Rules() {
+		for _, id := range r.reports() {
+			m["finding."+id] = r.Severity
+		}
+	}
 	m[releaseBranch] = "release" // E8 declares it too (land.Settings): the guard reads it
 	for k, v := range stepDefaults() {
 		m[k] = v
@@ -328,46 +296,9 @@ func Settings() map[string]any {
 	return m
 }
 
-// checkFile runs the rules that read p, at the levels in force in the chat, and keeps their findings in an SE
-// project, with the findings of its settings read. ok is false when no rule reads p. A deleted file has no
-// findings of these rules: they are removed, and the error is sio.ErrNotFound.
-func checkFile(x sio.IO, chat, p string, tree bool) (found []Finding, ok bool, err error) {
-	var rules []rule
-	var ids []string
-	for _, r := range fileRules() {
-		if r.reads(p) && (tree || !r.tree) {
-			rules, ids = append(rules, r), append(ids, r.id)
-		}
-	}
-	if len(rules) == 0 {
-		return nil, false, nil
-	}
-	in := state.Read(x, Settings(), chat) // the settings, read once
-	b, err := x.Files.Read(p)
-	if errors.Is(err, sio.ErrNotFound) && state.Mode(x) == "SE" {
-		err = cmp.Or(keep(x.Files, p, ids, nil), err)
-	}
-	if err != nil {
-		return nil, true, err
-	}
-	for _, r := range rules {
-		severity, on := level(in, r.id, "")
-		if !on {
-			continue
-		}
-		for _, f := range r.find(x, p, b) {
-			f.Rule, f.Path, f.Severity = r.id, p, severity
-			found = append(found, f)
-		}
-	}
-	if state.Mode(x) == "SE" {
-		err = errors.Join(keep(x.Files, p, ids, found), apply(x, chat, in.Found()))
-	}
-	return found, true, err
-}
-
 // noUsers is des-004: a contract that no element uses.
-func noUsers(_ sio.IO, _ string, b []byte) []Finding {
+func noUsers(_ Ctx, d Doc) []Hit {
+	b := d.Data
 	var doc struct {
 		Contracts map[string]struct {
 			Users []string `json:"users"`
@@ -376,10 +307,10 @@ func noUsers(_ sio.IO, _ string, b []byte) []Finding {
 	if json.Unmarshal(b, &doc) != nil {
 		return nil
 	}
-	var out []Finding
+	var out []Hit
 	for _, id := range slices.Sorted(maps.Keys(doc.Contracts)) {
 		if len(doc.Contracts[id].Users) == 0 {
-			out = append(out, Finding{Line: lineOf(b, `"`+id+`"`), Cause: id + " has no users",
+			out = append(out, Hit{Line: lineOf(b, `"`+id+`"`), Cause: id + " has no users",
 				Remedy: "name the elements that use " + id + " in its users, or remove " + id})
 		}
 	}
@@ -394,6 +325,9 @@ func lineOf(b []byte, s string) int {
 	}
 	return strings.Count(string(b[:i]), "\n") + 1
 }
+
+// Summary is the answer of a check: the count, then one line per finding with its remedy.
+func Summary(found []Finding) string { return summary(found) }
 
 // summary is the answer of a check (C17): the count, then one line per finding with its remedy.
 func summary(found []Finding) string {

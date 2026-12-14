@@ -31,8 +31,14 @@ const (
 
 // Modules reads `modules.toml`: a format line, then one [[module]] table per module, each `key = value` on one
 // line. No file: no modules.
-func Modules(f sio.Files) ([]Module, error) {
-	b, err := f.Read(modulesPath)
+func Modules(f sio.Files) ([]Module, error) { return modules(f.Read) }
+
+// modulesIn reads `modules.toml` of a view.
+func modulesIn(v View) ([]Module, error) { return modules(v.Read) }
+
+// modules reads `modules.toml` through read.
+func modules(read func(p string) ([]byte, error)) ([]Module, error) {
+	b, err := read(modulesPath)
 	if errors.Is(err, sio.ErrNotFound) {
 		return nil, nil
 	}
@@ -149,19 +155,19 @@ func ids(s string) []string {
 }
 
 // known gives the ids of the tree's items and the names of its modules: what a trace can name.
-func known(x sio.IO) map[string]bool {
+func known(v View) map[string]bool {
 	out := map[string]bool{}
-	tree, _ := Tree(x.Git)
+	tree, _ := v.Paths()
 	for _, p := range tree {
 		if path.Ext(p) == ".md" {
-			if b, err := x.Files.Read(p); err == nil {
+			if b, err := v.Read(p); err == nil {
 				if it, ok := itemOf(b); ok {
 					out[it.id] = true
 				}
 			}
 		}
 	}
-	ms, _ := Modules(x.Files)
+	ms, _ := modulesIn(v)
 	for _, m := range ms {
 		out[m.Name] = true
 	}
@@ -170,28 +176,28 @@ func known(x sio.IO) map[string]bool {
 
 // untraced is trc-001 (C30): an item, code file or test that traces to nothing. A story is the top of the trace; a
 // code file in a module's folder traces to its module.
-func untraced(x sio.IO, p string, b []byte) []Finding {
-	name, to := p, []string(nil)
-	if path.Ext(p) == ".md" {
-		it, ok := itemOf(b)
+func untraced(c Ctx, d Doc) []Hit {
+	name, to := d.Path, []string(nil)
+	if path.Ext(d.Path) == ".md" {
+		it, ok := itemOf(d.Data)
 		if !ok || it.kind == "story" {
 			return nil
 		}
 		name, to = it.id, it.traces
 	} else {
-		lines := comments(b, "traces")
+		lines := comments(d.Data, "traces")
 		if len(lines) == 0 {
-			ms, _ := Modules(x.Files)
-			if _, in := ModuleOf(ms, p); in {
+			ms, _ := modulesIn(c.View)
+			if _, in := ModuleOf(ms, d.Path); in {
 				return nil
 			}
-			return []Finding{{Cause: p + " has no traces line", Remedy: "add the comment line traces: <id> naming what it implements"}}
+			return []Hit{{Cause: d.Path + " has no traces line", Remedy: "add the comment line traces: <id> naming what it implements"}}
 		}
 		for _, l := range lines {
 			to = append(to, ids(l)...)
 		}
 	}
-	ks := known(x)
+	ks := known(c.View)
 	if slices.ContainsFunc(to, func(id string) bool { return ks[id] }) {
 		return nil
 	}
@@ -199,7 +205,7 @@ func untraced(x sio.IO, p string, b []byte) []Finding {
 	if len(to) > 0 {
 		cause += " (no item " + strings.Join(to, ", ") + ")"
 	}
-	return []Finding{{Cause: cause, Remedy: "name an existing item in its traces"}}
+	return []Hit{{Cause: cause, Remedy: "name an existing item in its traces"}}
 }
 
 // comments gives the values of the comment lines `<key>: ...` of a code file.
@@ -224,44 +230,48 @@ func headings(b []byte) []string {
 	return out
 }
 
-// templateGap is tpl-001 (C05, F8): each heading of the step's template that an output of the step lacks, in an
-// SE project. The template is `templates/<template>.md` as the process model names it for the step (C15).
-func templateGap(x sio.IO, p string, b []byte) []Finding {
-	if state.Mode(x) != "SE" {
-		return nil
-	}
-	model, err := state.Model(x.Files)
+// templateGap is tpl-001 (C05, F8): each heading of the step's template that an output of the step lacks. The
+// template is `templates/<template>.md` as the process model names it for the step (C15).
+func templateGap(c Ctx, d Doc) []Hit {
+	model, err := state.Model(viewFiles{c.View})
 	if err != nil {
 		return nil
 	}
-	s, ok := state.Owner(model, p)
+	s, ok := state.Owner(model, d.Path)
 	if !ok || s.Template == "" {
 		return nil
 	}
 	tp := "templates/" + s.Template + ".md"
-	t, err := x.Files.Read(tp)
+	t, err := c.View.Read(tp)
 	if err != nil {
 		return nil
 	}
-	var out []Finding
+	var out []Hit
 	for _, h := range headings(t) {
-		if !slices.Contains(headings(b), h) {
-			out = append(out, Finding{Cause: fmt.Sprintf("heading %q of %s is missing", h, tp),
-				Remedy: "add the heading " + h + " to " + p})
+		if !slices.Contains(headings(d.Data), h) {
+			out = append(out, Hit{Part: slug(h), Cause: fmt.Sprintf("heading %q of %s is missing", h, tp),
+				Remedy: "add the heading " + h + " to " + d.Path})
 		}
 	}
 	return out
 }
 
+// slug gives a part of an id from a text: its words joined by -, in lower case.
+func slug(s string) string {
+	return strings.Join(strings.FieldsFunc(strings.ToLower(s), func(r rune) bool {
+		return !('a' <= r && r <= 'z' || '0' <= r && r <= '9')
+	}), "-")
+}
+
 // blockUse is mod-001 (C17, F38): an entry of another module's block list in a code file.
-func blockUse(x sio.IO, p string, b []byte) []Finding {
-	ms, _ := Modules(x.Files)
-	own, _ := ModuleOf(ms, p)
-	var out []Finding
+func blockUse(c Ctx, d Doc) []Hit {
+	ms, _ := modulesIn(c.View)
+	own, _ := ModuleOf(ms, d.Path)
+	var out []Hit
 	for _, m := range ms {
 		for _, e := range m.Blocks {
-			if m.Name != own.Name && strings.Contains(string(b), e) {
-				out = append(out, Finding{Line: lineOf(b, e), Cause: "holds " + e + " of " + m.Name + "'s block list",
+			if m.Name != own.Name && strings.Contains(string(d.Data), e) {
+				out = append(out, Hit{Line: lineOf(d.Data, e), Cause: "holds " + e + " of " + m.Name + "'s block list",
 					Remedy: "call the module " + m.Name + " instead"})
 			}
 		}
@@ -269,55 +279,54 @@ func blockUse(x sio.IO, p string, b []byte) []Finding {
 	return out
 }
 
-// staleSuite is tst-003 (C17, F39): a file of an I/O module whose code and contract changed since its suite last
-// passed against the real module (E7 keeps that pass).
-func staleSuite(x sio.IO, p string, _ []byte) []Finding {
-	ms, _ := Modules(x.Files)
-	m, ok := ModuleOf(ms, p)
-	if !ok || !m.IO {
+// staleSuite is tst-003 (C17, F39): a file of an I/O module whose suite has not passed against the real module
+// since the module changed. Who keeps the results tells (c.Stale); when no one can tell, the rule gives nothing.
+func staleSuite(c Ctx, d Doc) []Hit {
+	ms, _ := modulesIn(c.View)
+	m, ok := ModuleOf(ms, d.Path)
+	if !ok || !m.IO || c.Stale == nil {
 		return nil
 	}
-	args, _ := json.Marshal(map[string]string{"module": m.Name, "folder": m.Folder})
-	if stale, err := api.Call(x, "E7.io_stale", args); err != nil || stale != true {
+	if stale, known := c.Stale(m); !known || !stale {
 		return nil
 	}
-	return []Finding{{Cause: "module " + m.Name + " changed since its suite last passed against the real module",
+	return []Hit{{Cause: "module " + m.Name + " changed since its suite last passed against the real module",
 		Remedy: "run " + m.Suite + " against the real module"}}
 }
 
 // untested is tst-002 (C17, F39): each contract use and error of the project's contracts that no test names in a
 // comment line `serves: <C..>.u<n>`.
-func untested(x sio.IO, _ string, b []byte) []Finding {
+func untested(c Ctx, d Doc) []Hit {
 	var doc struct {
 		Contracts map[string]struct{ Uses, Errors []string } `json:"contracts"`
 	}
-	if json.Unmarshal(b, &doc) != nil {
+	if json.Unmarshal(d.Data, &doc) != nil {
 		return nil
 	}
 	served := map[string]bool{}
-	tree, _ := Tree(x.Git)
+	tree, _ := c.View.Paths()
 	for _, p := range tree {
 		if !isCode(p) {
 			continue
 		}
-		if c, err := x.Files.Read(p); err == nil {
-			for _, l := range comments(c, "serves") {
+		if b, err := c.View.Read(p); err == nil {
+			for _, l := range comments(b, "serves") {
 				for _, id := range ids(l) {
 					served[id] = true
 				}
 			}
 		}
 	}
-	var out []Finding
+	var out []Hit
 	for _, id := range slices.Sorted(maps.Keys(doc.Contracts)) {
-		c := doc.Contracts[id]
+		ct := doc.Contracts[id]
 		for _, l := range []struct {
 			kind string
 			n    int
-		}{{"u", len(c.Uses)}, {"e", len(c.Errors)}} {
+		}{{"u", len(ct.Uses)}, {"e", len(ct.Errors)}} {
 			for n := 1; n <= l.n; n++ {
 				if u := fmt.Sprintf("%s.%s%d", id, l.kind, n); !served[u] {
-					out = append(out, Finding{Line: lineOf(b, `"`+id+`"`), Cause: u + " has no test",
+					out = append(out, Hit{Line: lineOf(d.Data, `"`+id+`"`), Part: u, Cause: u + " has no test",
 						Remedy: "add a test with the comment line serves: " + u})
 				}
 			}

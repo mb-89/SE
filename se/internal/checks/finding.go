@@ -49,20 +49,12 @@ func New(rule, severity, p string, line int, part, cause, expectation, remedy st
 	}
 }
 
-// expectations are what each old rule of levels() expects (CK1 Open 1: one line per rule).
+// expectations are what each rule of levels() expects (CK1 Open 1: one line per rule); the rules of the rule list
+// carry theirs (Rules).
 func expectations() map[string]string {
 	return map[string]string{
-		"des-004": "every contract of the project is used by an element",
-		"doc-001": "every Markdown link resolves to a file of the repository",
-		"doc-003": "prose has sentences of at most 25 words and no word of the blocked list",
-		"tpl-001": "each output of a step has every heading of the step's template",
-		"trc-001": "every item, code file and test traces to an item",
-		"mod-001": "only a module's own folder holds the entries of its block list",
 		"tst-001": "every test passes",
-		"tst-002": "a test names each contract use and error of the project",
-		"tst-003": "the suite of an I/O module ran after its code and its contract last changed",
 		"se-001":  "every check tool that a rule needs runs",
-		"se-002":  "every stored file starts with its format line",
 		"se-003":  "SE writes every operation to the op log",
 		"se-005":  "a commit trailer names a step of the process",
 		"se-006":  "SE answers every command without a failure of its own",
@@ -74,6 +66,11 @@ func expectations() map[string]string {
 
 // Expectation gives what the old rule id expects, and false for a rule with no expectation.
 func Expectation(rule string) (string, bool) {
+	for _, r := range Rules() {
+		if r.ID == rule && r.Full == nil {
+			return r.Expectation, true
+		}
+	}
 	e, ok := expectations()[rule]
 	return e, ok
 }
@@ -85,7 +82,7 @@ func Shape(f Finding) (msg.Finding, error) {
 	if !ok {
 		return msg.Finding{}, &msg.Refusal{
 			Cause:       "the rule " + f.Rule + " has no expectation",
-			Expectation: "each rule of checks/check.go levels() has one line in expectations() (CK1.1)",
+			Expectation: "each rule of levels() has one line in expectations(), and each rule of Rules() an expectation (CK1.1, CK1.3)",
 			Remedy:      "add the line of " + f.Rule + " to expectations() in se/internal/checks/finding.go"}
 	}
 	if strings.TrimSpace(f.Cause) == "" {

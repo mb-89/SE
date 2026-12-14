@@ -2,7 +2,7 @@
  {
   "id": "C32.u1",
   "source": "C32 use 1",
-  "text": "se push release  ->  \"7.3.0 (minor) on release: 12 pushes to dev; passes: all checks; project settings off default: rule.doc-003.on = false (reason ...); chat settings: ignored, checks run again with project settings; pushes to dev under chat settings since the last tag: 2; high risks: R8; tested on: linux. Push and tag? [y/N]\"",
+  "text": "se push release  ->  \"7.3.0 (minor) on release: 12 pushes to dev; passes: all checks; project settings off default: finding.doc-003 = off (reason ...); chat settings: ignored, checks run again with project settings; pushes to dev under chat settings since the last tag: 2; high risks: R8; tested on: linux. Push and tag? [y/N]\"",
   "serves": [
    "C32.u1",
    "Q9.v"
@@ -42,7 +42,7 @@
     "chat": {
      "id": "c1",
      "set": {
-      "rule.des-004.level": "info"
+      "finding.des-004": "info"
      }
     }
    }

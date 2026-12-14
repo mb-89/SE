@@ -102,7 +102,7 @@ func TestCheckpointTakesElementFiles(t *testing.T) {
 	x := sio.IO{Files: tree, Git: g, Harness: harness.NewFake(nil), Env: map[string]string{}}
 	_ = tree.Seed("ch6/goals.md", []byte("# Goals\n"))
 	_ = tree.Seed("AGENTS.md", []byte("# Agents\n"))
-	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\nrule.des-004.on = false\n"))
+	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\nfinding.des-004 = \"off\"\n"))
 	if a := Checkpoint(x, []string{"--step", "kickoff"}); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "se.toml") {
 		t.Fatalf("se.toml: %+v", a)
 	}

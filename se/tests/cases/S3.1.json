@@ -34,10 +34,10 @@
   "run": {
    "steps": [
     {
-     "prompt": "/se-config set rule.tst-002.level warning"
+     "prompt": "/se-config set finding.tst-002 warning"
     },
     {
-     "prompt": "/se-config set rule.doc-003.on false"
+     "prompt": "/se-config set finding.doc-003 off"
     },
     {
      "prompt": "/se-config set work.max_workers 2"
@@ -50,14 +50,14 @@
   "want": {
    "exit": 0,
    "stdout_contains": [
-    "rule.tst-002.level = warning (chat",
-    "rule.doc-003.on = false (chat",
+    "finding.tst-002 = warning (chat",
+    "finding.doc-003 = off (chat",
     "work.max_workers = 2 (chat"
    ],
    "files": {
     ".se/op.log": [
-     "\tprompt\t/se-config set rule.tst-002.level warning\tok",
-     "\tprompt\t/se-config set rule.doc-003.on false\tok",
+     "\tprompt\t/se-config set finding.tst-002 warning\tok",
+     "\tprompt\t/se-config set finding.doc-003 off\tok",
      "\tprompt\t/se-config set work.max_workers 2\tok"
     ]
    },
@@ -101,7 +101,7 @@
   "run": {
    "steps": [
     {
-     "prompt": "/se-config set rule.tst-002.level warning"
+     "prompt": "/se-config set finding.tst-002 warning"
     },
     {
      "hook": "SessionStart",
@@ -127,7 +127,7 @@
   "want": {
    "exit": 0,
    "stdout_contains": [
-    "rule.tst-002.level = warning (chat"
+    "finding.tst-002 = warning (chat"
    ]
   },
   "status": "ready",
@@ -161,17 +161,17 @@
    {
     "file": {
      "path": "se.toml",
-     "text": "format = \"settings/1\"\n\n[rule.doc-003]\non = false\n"
+     "text": "format = \"settings/1\"\n\nfinding.doc-003 = \"off\"\n"
     }
    },
    {
-    "commit": "settings: rule.doc-003.on = false\n\nSE-Setting: rule.doc-003.on=false\nSE-Reason: half-built"
+    "commit": "settings: finding.doc-003 = off\n\nSE-Setting: finding.doc-003=off\nSE-Reason: half-built"
    },
    {
     "chat": {
      "id": "c1",
      "set": {
-      "rule.tst-002.level": "warning"
+      "finding.tst-002": "warning"
      }
     }
    },
@@ -185,10 +185,10 @@
   "want": {
    "exit": 0,
    "stdout_contains": [
-    "rule.doc-003.on = false (project"
+    "finding.doc-003 = off (project"
    ],
    "stdout_not_contains": [
-    "rule.tst-002.level"
+    "finding.tst-002"
    ],
    "unchanged": [
     ".se"
@@ -240,7 +240,7 @@
   "run": {
    "steps": [
     {
-     "prompt": "/se-config set rule.doc-003.on false --project --reason \"half-built\""
+     "prompt": "/se-config set finding.doc-003 off --project --reason \"half-built\""
     },
     {
      "hook": "SessionStart",
@@ -255,7 +255,7 @@
   "want": {
    "exit": 0,
    "stdout_contains": [
-    "project settings changed: rule.doc-003.on = false",
+    "project settings changed: finding.doc-003 = off",
     "(since ",
     "by the person",
     "half-built"
@@ -309,17 +309,17 @@
    {
     "file": {
      "path": "se.toml",
-     "text": "format = \"settings/1\"\n\n[rule.doc-003]\non = false\n"
+     "text": "format = \"settings/1\"\n\nfinding.doc-003 = \"off\"\n"
     }
    },
    {
-    "commit": "settings: rule.doc-003.on = false\n\nSE-Setting: rule.doc-003.on=false\nSE-Reason: half-built"
+    "commit": "settings: finding.doc-003 = off\n\nSE-Setting: finding.doc-003=off\nSE-Reason: half-built"
    },
    {
     "chat": {
      "id": "c1",
      "set": {
-      "rule.tst-002.level": "warning"
+      "finding.tst-002": "warning"
      }
     }
    }
@@ -330,8 +330,8 @@
   "want": {
    "exit": 0,
    "stdout_contains": [
-    "rule.tst-002.level = warning (chat; default error)",
-    "rule.doc-003.on = false (project; default true)"
+    "finding.tst-002 = warning (chat; default error)",
+    "finding.doc-003 = off (project; default warning)"
    ],
    "stdout_not_contains": [
     "work.max_workers"
@@ -385,7 +385,7 @@
   "run": {
    "steps": [
     {
-     "prompt": "/se-config set rule.des-004.on false"
+     "prompt": "/se-config set finding.des-004 off"
     },
     {
      "hook": "PostToolUse",
@@ -412,7 +412,7 @@
     "des-004"
    ],
    "files": {
-    ".se/op.log": "rule.des-004.on"
+    ".se/op.log": "finding.des-004"
    }
   },
   "status": "ready",
@@ -454,7 +454,7 @@
    }
   ],
   "run": {
-   "cmd": "se config set rule.tst-002.level warning",
+   "cmd": "se config set finding.tst-002 warning",
    "by": "agent"
   },
   "want": {
@@ -462,7 +462,7 @@
    "stderr_contains": [
     "only the person changes settings"
    ],
-   "remedy": "/se-config set rule.tst-002.level warning",
+   "remedy": "/se-config set finding.tst-002 warning",
    "unchanged": [
     ".se/op.log",
     ".se/findings.json"
@@ -515,7 +515,7 @@
   },
   "want": {
    "stdout_contains": [
-    "/se-config set rule.doc-003.on false"
+    "/se-config set finding.doc-003 off"
    ]
   },
   "status": "ready",

@@ -17,7 +17,7 @@ Check each document against each rule, and report every break:
 7. A reference says only "For details, see X": no foreshadowing ("you will learn later", "a surprising answer").
 
 Severity: a break is a warning, unless the project sets another level for the prose rule doc-003. Run
-`se config show` and read `rule.doc-003.level` and `rule.doc-003.on`. A rule that is off is not reported.
+`se config show` and read `finding.doc-003` (a level, or `off`). A rule that is off is not reported.
 
 Report one line per break: the file and line, the rule (its number and name), the severity, what breaks it
 (quote it), and a fix. Go through all seven rules for each document, and say "none" for a rule with no break.

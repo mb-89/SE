@@ -450,7 +450,7 @@ func TestMemoryWorld(t *testing.T) {
 		{"commit", "work change"},
 		{"sh", "git checkout -q main"},
 		{"sh", "git init -q --bare .git/remote.git && printf '#!/bin/sh\\nexit 1\\n' > .git/remote.git/hooks/pre-receive && chmod +x .git/remote.git/hooks/pre-receive && git remote add origin .git/remote.git"},
-		{"chat", map[string]any{"id": "c1", "set": map[string]any{"rule.tst-002.level": "warning"}}},
+		{"chat", map[string]any{"id": "c1", "set": map[string]any{"finding.tst-002": "warning"}}},
 		{"sh", "mkdir -p .se/op.log.d"},
 	}
 	for _, s := range steps {
@@ -468,10 +468,10 @@ func TestMemoryWorld(t *testing.T) {
 	if err := m.git.Push("origin", "main"); err == nil || !strings.Contains(err.Error(), "pre-receive hook declined") {
 		t.Errorf("push: %v", err)
 	}
-	if s, ok := st.Files[".se/sessions/c1.toml"]; !ok || s != "rule.tst-002.level = \"warning\"\n" {
+	if s, ok := st.Files[".se/sessions/c1.toml"]; !ok || s != "finding.tst-002 = \"warning\"\n" {
 		t.Errorf("chat file %q", s)
 	}
-	if s := st.Files[".se/op.log"]; !strings.Contains(s, "/se-config set rule.tst-002.level warning") || !strings.Contains(s, "sha256=") {
+	if s := st.Files[".se/op.log"]; !strings.Contains(s, "/se-config set finding.tst-002 warning") || !strings.Contains(s, "sha256=") {
 		t.Errorf("op log %q", s)
 	}
 	if c.Chat != "c1" || len(c.Extra) != 0 {

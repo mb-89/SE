@@ -1480,7 +1480,7 @@
     "transcript": {
      "chat": "c1",
      "lines": [
-      "{\"type\":\"user\",\"sessionId\":\"c1\",\"timestamp\":\"2026-12-08T10:01:00Z\",\"version\":\"2.1.339\",\"message\":{\"role\":\"user\",\"content\":\"/se-config set rule.tst-002.level warning\"}}"
+      "{\"type\":\"user\",\"sessionId\":\"c1\",\"timestamp\":\"2026-12-08T10:01:00Z\",\"version\":\"2.1.339\",\"message\":{\"role\":\"user\",\"content\":\"/se-config set finding.tst-002 warning\"}}"
      ]
     }
    }
@@ -1491,7 +1491,7 @@
   "want": {
    "exit": 0,
    "stdout_contains": [
-    "rule.tst-002.level = warning (chat"
+    "finding.tst-002 = warning (chat"
    ]
   },
   "status": "ready",
@@ -1530,7 +1530,7 @@
     "tool_name": "Write",
     "tool_input": {
      "file_path": "{root}/se.toml",
-     "content": "format = \"settings/1\"\n\n[rule.des-004]\non = false\n"
+     "content": "format = \"settings/1\"\n\nfinding.des-004 = \"off\"\n"
     },
     "tool_use_id": "toolu_test"
    }
@@ -2481,11 +2481,11 @@
    {
     "file": {
      "path": "se.toml",
-     "text": "format = \"settings/1\"\n\n[learn]\nretro_every = 2\n\n[rule.doc-003]\non = false\n"
+     "text": "format = \"settings/1\"\n\n[learn]\nretro_every = 2\n\nfinding.doc-003 = \"off\"\n"
     }
    },
    {
-    "commit": "settings: rule.doc-003.on = false"
+    "commit": "settings: finding.doc-003 = off"
    },
    {
     "commit": "Push to dev 1\n\nSE-Push-Dev: 1"
@@ -2512,7 +2512,7 @@
   "want": {
    "exit": 0,
    "stdout_contains": [
-    "rules switched off: rule.doc-003.on (project)"
+    "rules switched off: finding.doc-003 (project)"
    ]
   },
   "status": "ready",
@@ -4731,17 +4731,17 @@
    {
     "file": {
      "path": "se.toml",
-     "text": "format = \"settings/1\"\n\n[rule.tst-002]\nlevel = \"warning\"\n\n[work]\nmax_workers = 2\n"
+     "text": "format = \"settings/1\"\n\nfinding.tst-002 = \"warning\"\n\n[work]\nmax_workers = 2\n"
     }
    },
    {
-    "commit": "settings: rule.tst-002.level = warning, work.max_workers = 2"
+    "commit": "settings: finding.tst-002 = warning, work.max_workers = 2"
    },
    {
     "chat": {
      "id": "c1",
      "set": {
-      "rule.tst-002.level": "info"
+      "finding.tst-002": "info"
      }
     }
    }
@@ -4753,7 +4753,7 @@
   "want": {
    "exit": 0,
    "stdout_contains": [
-    "rule.tst-002.level = info (chat; default error)"
+    "finding.tst-002 = info (chat; default error)"
    ],
    "unchanged": [
     ".se"
@@ -4789,11 +4789,11 @@
    {
     "file": {
      "path": "se.toml",
-     "text": "format = \"settings/1\"\n\n[rule.tst-002]\nlevel = \"warning\"\n\n[work]\nmax_workers = 2\n"
+     "text": "format = \"settings/1\"\n\nfinding.tst-002 = \"warning\"\n\n[work]\nmax_workers = 2\n"
     }
    },
    {
-    "commit": "settings: rule.tst-002.level = warning, work.max_workers = 2"
+    "commit": "settings: finding.tst-002 = warning, work.max_workers = 2"
    },
    {
     "chat": "c1"
@@ -4806,7 +4806,7 @@
   "want": {
    "exit": 0,
    "stdout_contains": [
-    "rule.tst-002.level = warning (project; default error)"
+    "finding.tst-002 = warning (project; default error)"
    ],
    "unchanged": [
     ".se"
@@ -4861,7 +4861,7 @@
     "work.max_workers = 2 (project; default 1)"
    ],
    "stdout_not_contains": [
-    "rule.tst-002.level"
+    "finding.tst-002"
    ],
    "unchanged": [
     ".se"
@@ -4898,11 +4898,11 @@
    {
     "file": {
      "path": "se.toml",
-     "text": "format = \"settings/1\"\n\n[rule.tst-002]\nlevel = \"warning\"\n\n[work]\nmax_workers = 2\n"
+     "text": "format = \"settings/1\"\n\nfinding.tst-002 = \"warning\"\n\n[work]\nmax_workers = 2\n"
     }
    },
    {
-    "commit": "settings: rule.tst-002.level = warning, work.max_workers = 2"
+    "commit": "settings: finding.tst-002 = warning, work.max_workers = 2"
    },
    {
     "chat": "c1"
@@ -4917,7 +4917,7 @@
     {
      "file": {
       "path": "se.toml",
-      "text": "format = \"settings/1\"\n\n[rule.tst-002]\nlevel = \"info\"\n\n[work]\nmax_workers = 2\n"
+      "text": "format = \"settings/1\"\n\nfinding.tst-002 = \"info\"\n\n[work]\nmax_workers = 2\n"
      }
     },
     {
@@ -4929,7 +4929,7 @@
   "want": {
    "exit": 0,
    "stdout_contains": [
-    "rule.tst-002.level = info (project; default error)"
+    "finding.tst-002 = info (project; default error)"
    ],
    "unchanged": [
     "se.toml",

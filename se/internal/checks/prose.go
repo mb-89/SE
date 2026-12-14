@@ -77,23 +77,23 @@ func proseLines(b []byte) (lines []string, ok []bool) {
 	return lines, ok
 }
 
-// at is a finding with its column, for the order of the findings.
+// at is a break with its column, for the order of the findings.
 type at struct {
-	Finding
+	Hit
 	col int
 }
 
 // Prose gives the breaks of the prose rules in a Markdown text, by line: a sentence of more than 25 words (on the
 // line where it starts), and each word of SE's list. Code is not prose. The findings have no rule and no severity
-// (the level in force sets it).
-func Prose(b []byte) []Finding {
+// (the rule list sets them).
+func Prose(b []byte) []Hit {
 	lines, ok := proseLines(b)
 	var found []at
 	for i, l := range lines {
 		for _, w := range compileWords() {
 			for _, m := range w.re.FindAllStringIndex(l, -1) {
 				match := l[m[0]:m[1]]
-				found = append(found, at{Finding{Line: i + 1,
+				found = append(found, at{Hit{Line: i + 1,
 					Cause:  fmt.Sprintf("SE.Words: Use the common word '%s', not '%s' (ASD-STE100).", w.use, match),
 					Remedy: fmt.Sprintf("replace %q with %q", match, w.use)}, m[0]})
 			}
@@ -106,9 +106,9 @@ func Prose(b []byte) []Finding {
 		}
 		return a.col - b.col
 	})
-	var out []Finding
+	var out []Hit
 	for _, f := range found {
-		out = append(out, f.Finding)
+		out = append(out, f.Hit)
 	}
 	return out
 }
@@ -121,7 +121,7 @@ func sentences(lines []string, ok []bool) []at {
 	n, line, col := 0, 0, 0
 	end := func() {
 		if n > maxWords {
-			out = append(out, at{Finding{Line: line, Cause: "SE.Sentences: Write shorter sentences: at most 25 words (ASD-STE100).",
+			out = append(out, at{Hit{Line: line, Cause: "SE.Sentences: Write shorter sentences: at most 25 words (ASD-STE100).",
 				Remedy: "split this sentence into shorter ones"}, col})
 		}
 		n = 0

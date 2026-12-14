@@ -480,17 +480,17 @@
    {
     "file": {
      "path": "se.toml",
-     "text": "format = \"settings/1\"\n\n[rule.doc-003]\non = false\n"
+     "text": "format = \"settings/1\"\n\nfinding.doc-003 = \"off\"\n"
     }
    },
    {
-    "commit": "settings: rule.doc-003.on = false\n\nSE-Setting: rule.doc-003.on=false\nSE-Reason: half-built"
+    "commit": "settings: finding.doc-003 = off\n\nSE-Setting: finding.doc-003=off\nSE-Reason: half-built"
    },
    {
     "chat": {
      "id": "c1",
      "set": {
-      "rule.doc-001.on": "false"
+      "finding.doc-001": "off"
      }
     }
    },
@@ -522,7 +522,7 @@
   "want": {
    "exit": 2,
    "stdout_contains": [
-    "project settings off default: rule.doc-003.on = false",
+    "project settings off default: finding.doc-003 = off",
     "pushes to dev under chat settings since the last tag: 1"
    ],
    "stderr_contains": [
@@ -531,7 +531,7 @@
    "remedy": "",
    "branch_log": {
     "main": [
-     "SE-Chat-Setting: rule.doc-001.on=false"
+     "SE-Chat-Setting: finding.doc-001=off"
     ]
    },
    "tags": {

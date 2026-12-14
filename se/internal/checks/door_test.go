@@ -102,8 +102,8 @@ func TestDoorLogsModuleAndEntry(t *testing.T) {
 // C04 error 2: {args} in an entry's remedy is the rest of the command, so the remedy is what the person types.
 func TestDoorRemedyNamesTheCommand(t *testing.T) {
 	x := door(t, nil)
-	a := call(x, "env -u SE_CHAT se config set rule.tst-002.level warning")
-	if a.Kind != cli.Refusal || a.Note.Remedy != "/se-config set rule.tst-002.level warning" {
+	a := call(x, "env -u SE_CHAT se config set finding.tst-002 warning")
+	if a.Kind != cli.Refusal || a.Note.Remedy != "/se-config set finding.tst-002 warning" {
 		t.Errorf("%+v", a)
 	}
 }

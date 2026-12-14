@@ -35,9 +35,8 @@ The person blessed with changes: "we dont grandfather in. once the system works,
   path ran: `des-004`, `se-002`, `doc-001`, `doc-003`, `tpl-001`, `mod-001`, `tst-002`, `tst-003`, `trc-001`. Each
   is ported to the one shape (`msg.Finding`, CK1.1) and reads the tree through a read-only view, not `sio.IO`.
 - B2. Removed once the monitor tests pass: `checks.After` (the check after a tool call), the old runner
-  (`fileRules`, `checkFile`, `paths`, `prose`), the old rule functions on `sio.IO`, the settings `rule.<id>.on` and
-  `rule.<id>.level` of the nine rules (now `finding.<rule>` of CK1.1 K5), and `E7.io_stale` (the old call of
-  `tst-003`).
+  (`fileRules`, `checkFile`, `paths`, `prose`), the old rule functions on `sio.IO`, and the settings `rule.<id>.on`
+  and `rule.<id>.level` of the nine rules (now `finding.<rule>` of CK1.1 K5).
 - B3. `se check` and the release check call the monitors' rule list over the working tree (one code path, M8).
   They keep using `.se/findings.json` as their store: that file is also written by the rules that are not checks
   (`se-003`, `se-006`, `tst-001` and others). CK1 D2 removes it with the verdict (CK1.2).
@@ -48,7 +47,8 @@ The person blessed with changes: "we dont grandfather in. once the system works,
 
 | Way | Who calls | Through | Request | Answer |
 |---|---|---|---|---|
-| Monitor run | the hub (module host, HUB1.4), on a change of a declared input | Go call `checks.Run(in Inputs, side Sidecar) (Outputs, Sidecar)` | `Inputs`: `Changed []msg.Item` (`items/changed`), `Settings []msg.Settings` (`settings/effective`), `Open []msg.Finding` (`findings/checks`), `Results []msg.Result` and `ResultsKnown` (`results/tests`), `Tick bool`, `Port sio.HubPort` (the capability of the ask) | `Outputs`: `Findings []msg.Finding`, `Write bool`; `Sidecar`: `Head string` |
+| Monitor run | the hub (module host, HUB1.4), on a change of a declared input or the tick | Go call `checks.Run(in Inputs, side Sidecar) (Outputs, Sidecar)` | `Inputs`: `Changed []msg.Item` (`items/changed`), `Settings []msg.Settings` (`settings/effective`), `Open []msg.Finding` (`findings/checks`), `Results []msg.Result` and `ResultsKnown` (`results/tests`), `Port sio.HubPort` (the capability of the ask), `Session` | `Outputs`: `Findings []msg.Finding`, `Write bool`; `Sidecar`: `Head string` |
+| Settings | the person or the agent | CLI `se config set finding.<rule> <level or off>`, `/se-config` | key, value | the value in force and its source |
 | Head and tree | the monitor | NATS request `vc/read` | `msg.Request{kind: vc/read, args: {op: log, ref: HEAD}}`, `{op: files, ref: <head>}`, `{op: show, ref: <head>, path}` | `msg.Item`: `fields.log[0].id`, `fields.files`, `body` |
 | Open set | the hub writes it for the monitor | value `findings/checks` (CK1.1 `Publish`) | | `msg.Finding`: `id`, `rule`, `severity`, `path`, `line`, `cause`, `expectation`, `remedy`, `link` |
 | On demand | the person or the agent | CLI `se check <path>...`, `--changed`, `--all`, `--release` | paths | the count and one line per finding |
@@ -81,7 +81,7 @@ triggers the item rules for the changed items; the open findings are published a
 | M7 | `vc/write` is not called. Its contract rows are skipped. | Brief: no port the package does not call. | |
 | M8 | One rule list, `Rules()`. Each rule has an id, a severity, an expectation, what it reads, and whether it is a tree rule. It reads files through `View` (read a path, list the paths). The monitor's view is `vc/read` at the head with the changed items on top; the view of `se check` is the working tree. | B1, B3: no second path. | Keep the old rules on `sio.IO` for the CLI: two copies of every rule. |
 | M9 | The level of a rule is `finding.<rule>` of `settings/effective` (CK1.1 K5, `checks.Level`). The CLI reads the same keys from its settings layers. | CK1.1 K5; B2. | Keep `rule.<id>.level`. |
-| M10 | `tst-003` reads `results/tests` (a declared input of Checks): a code file of an I/O module is stale when the value is known and no passing result of the module's suite is in it. Not known: the rule gives nothing. | The old rule called `E7.io_stale`; the new hub gives results as a value. | Keep the call: an old path. |
+| M10 | `tst-003` asks a `Stale` function. In the monitor it reads `results/tests` (a declared input of Checks): stale when the value is known and no passing result of the module's suite is in it; not known: the rule gives nothing. In `se check` it asks `E7.io_stale`, where the results are today. | The new hub gives results as a value; until CK3.4 writes it, the results are in the test selection's store. | Read the old store from the monitor: the module has no files. |
 | M11 | The Git boundary rule (VC1.3) runs only in a tree that holds SE's Git port (`se/internal/io/git/`). | Its doors name SE's own files. | Run it in every project: every door would be a false finding. |
 | M12 | Line numbers of item rules count from the item's body: an item of the hub has no front matter. | The hub's item has no front matter (DI1.1 does the same). | Read the working tree: the module has no files. |
 
@@ -113,3 +113,101 @@ Element (`se/internal/checks/monitor_test.go`, a fake host with the sidecar and 
 - O-10 `TestEveryPortedRuleReports` (B1): each of the nine ported rules reports on a planted sample, in the shape.
 - O-11 `TestOldPathIsGone` (B2): the post-tool hook gives no check finding; the old settings keys are gone.
 - O-12 `TestCheckCommandUsesTheRuleList` (B3): `se check` on a planted file gives the finding of `Rules()`.
+
+## Red
+
+Run on a stub: `Run` gave no output, `Rules()` was empty, `Level` gave the reported severity.
+
+- C-1 `TestContractVcReadSendsWithinAssume`: `no vc/read ask`.
+- C-2 `TestContractVcReadTakesTheRemotes`: `fakehub: the scripted call 1, vc/read, did not happen`.
+- O-1: `no doc-001@docs/plan.md:14 in [] (write false)`.
+- O-2: `after the fix: write false, []`.
+- O-3: `after the delete: write false, []`.
+- O-4: `first head: runs 0, [], sidecar {Head:}`.
+- O-5: `no critical of the failing rule: []`.
+- O-6: `the first ask wrote nothing`.
+- O-7: `error: {... ID: Rule: Severity: ...}` (no finding).
+- O-8: `tree runs 0 and 0; want 1 each`.
+- O-9: `workspace a: []; want [des-004@a/contracts.json:1 doc-001@docs/a.md:14]`, and the same for b.
+- O-10: `no finding of des-004 in []` and `des-004 is not in Rules()`, for each of the nine rules.
+- O-11 `TestOldPathIsGone`: passed on the stub, for the wrong reason: an empty rule list has no keys to miss. It
+  failed after the build for `finding.design-input` (a key per reported rule id, fixed by `reports()`). The app half
+  (`TestNoCheckAfterAToolCall`) is the old `TestFindingsToTheAgent` turned round: on the old code the same event
+  answered `1 finding ... des-004`.
+- O-12: `the monitor: []`.
+
+## Output
+
+Bottom line: done. The monitors run the one rule list of Checks over each changed item and over the committed tree at
+each new head, and give the open set `findings/checks`. The old check path is removed. `gofmt`, `go vet` and
+`go test ./...` in `se/` pass.
+
+For the person:
+
+- What SE does now: the hub can ask `checks.Run` on each change; the nine old rules, the design input and design
+  output checks and the Git boundary check run in it. A rule that fails is a critical finding.
+- What was removed (your note): the check after a tool call (`checks.After`; the hook now only adds the affected
+  tests), the old rule runner, the old rule functions, and the settings `rule.<id>.on` and `rule.<id>.level` of the
+  nine rules. Their settings are now `finding.<rule>` (a level, or `off`).
+- Risk: no check runs by itself until the hub hosts the Checks module (HUB1.4); until then `se check` and the
+  release run the rules. The case S2.r3b (a breach reaches the agent in the tool call's answer) is marked to do; the
+  package that brings `findings/checks` to the agent ports it.
+- Risk: on this repository the old trace and contract rules (`trc-001`, `tst-002`, `des-004`) give 827 findings at
+  the head, as `se check --all` does today. Once the monitor runs, the person sees them.
+
+**Built.**
+
+- `se/internal/checks/monitor.go`: `Inputs`, `Sidecar`, `Outputs`, `Run`, `MonitorRule`, the view of the committed
+  tree through `vc/read` (`hubView`) and the view with the changed items on top (`overView`).
+- `se/internal/checks/rulelist.go`: `View`, `Doc`, `Ctx`, `Hit`, `Rule`, `Rules()`, `Level` (back; cleanup1 had
+  removed it for want of a caller), the per-rule recover, the id rule for two breaks at one place, the adapters of
+  DI1.1, DI1.2 and VC1.3.
+- Ported in place, to `func(Ctx, Doc) []Hit` on a `View`: `noUsers` (des-004), `noFormat` (se-002), `brokenLinks`
+  (doc-001), `Prose` (doc-003), `templateGap` (tpl-001), `blockUse` (mod-001), `untested` (tst-002), `staleSuite`
+  (tst-003), `untraced` (trc-001).
+- `checks.Paths` (`se check`, the release) runs `Rules()` over the working tree and keeps the findings in
+  `.se/findings.json` as before. `app.afterTool` replaces `checks.After` for the affected tests.
+- Tests: `monitor_test.go` (O-1 to O-12), `monitor_contract_test.go` (C-1, C-2); the old tests of the rules run
+  through `Paths`; `app_test.go` `TestNoCheckAfterAToolCall`.
+- The settings rename in the old tests and cases (`tests/cases/*.json`), in `learn/retro.go` (a rule is off when its
+  switch key is `false` or `off`) and in the prose review agent's text.
+
+**Removed.** `checks.After`, `fileRules`, the type `rule`, `checkFile`, `paths`, `prose` (and with it the closing of
+Vale's old `se-001` findings), `toolRule`, `isDir`, the `sio.IO` forms of the nine rule functions, the nine rules'
+entries in `levels()` and `expectations()` (their expectations are in `Rules()`), and the tests of the removed
+code: `TestAfterSkipsTreeRules`, `TestAfterRunsProse`, `TestProseClosesToolFinding`, `TestAfterAbsolutePath`, and the
+two post-tool events of the guard's op log test.
+
+**How it differs from the design input.**
+
+- No `Tick` field: the tick only makes the hub ask; every ask reads the head.
+- `E7.io_stale` stays: `se check` asks it for `tst-003` until `results/tests` has a writer (M10).
+- The rules that read the whole tree at once (the Git boundary) run in the monitor only, not in `se check`.
+- After an ask with a new setting, open findings of the simple rules take the new level at once; the findings of
+  the whole checks (DI1.1, DI1.2, VC1.3) take it at their next run.
+- One smoke run on this repository through the real `vc` element: 837 `vc/read` calls, 0.7 s, no rule failed, no
+  boundary finding.
+
+**Findings for later packages.**
+
+- IT1.2 (items/changed): a deleted item is not written today. The monitor reads an item with `fields.gone: true` as
+  deleted (M2). Items without a template are not written either, so plain Markdown files reach no item rule.
+- HUB1.4 (module host): call `checks.Run` per workspace with the declared inputs, keep `Sidecar` per workspace and
+  module, write `Outputs.Findings` to `findings/checks` when `Write` is true, and ask at each 30 s tick.
+- CK1.2 (push verdict): use `Rules()` and the same `Rule.run`; its whole-tree load at start can be a `View`.
+- CK2.1 (trace): plug in as a tree rule (`Reads: nil`, `Full`) so its findings merge into the open set; `trc-001` is
+  the old trace rule and should go when CK2.1 lands.
+- CK4.1 (Vale): replace the `doc-003` rule's `Find` with `vale.Check.Run`; the monitor runs rules one at a time.
+- CK3.4: when `results/tests` has a writer, the CLI's `E7.io_stale` can go.
+- Item rules count lines from the item's body (M12): the hub's item has no front matter. A line count of the front
+  matter in the item would give file lines.
+- Each tree run reads every file the tree rules read through `vc/read show`, one call per file. A `vc/read` op that
+  gives many files at once would cut the calls.
+
+## Open
+
+1. **The deletion signal (M2).** Provisional: `fields.gone: true` on an item of `items/changed`. Question: is that
+   the contract, or should `items/changed` name deleted paths another way?
+2. **The 827 findings on this repository.** The old trace and contract rules read conventions (`traces:` and
+   `serves:` comment lines, `contracts.json` users) that the new code does not follow. Question: switch them off in
+   this project (`finding.trc-001 off`), or wait for CK2 to replace them?

@@ -66,7 +66,7 @@ func retros(f sio.Files) (int, error) {
 }
 
 // Retro is `se retro` (C31) for the harnesses found on this machine; every is learn.retro_every and rules are the
-// ids of the rules the person may switch off. The retro's number is the pushes to dev over every, or one more than
+// switch keys of the rules the person may switch off (rule.<id>.on, or finding.<id> of the rule list). The retro's number is the pushes to dev over every, or one more than
 // the reports there are; every third is an overhaul (F25), and so is the first after a failed suite-only test
 // (F15). It reads the transcripts of every chat of the project since the last retro (C39 transcripts, CR-6 E9);
 // with none, the harness module's answer is a warning. A transcript line that is not JSON is named in a warning.
@@ -292,12 +292,23 @@ func setting(x sio.IO, key string) (value any, scope string) {
 	return v.Value, v.Scope
 }
 
-// switchedOff names each rule switched off in the project (F22): "rules switched off: rule.doc-003.on (project)".
+// ruleOf gives the rule id of a switch key: rule.<id>.on, or finding.<id> of the rule list (CK1.3).
+func ruleOf(k string) string {
+	if id, ok := strings.CutPrefix(k, "finding."); ok {
+		return id
+	}
+	return strings.TrimSuffix(strings.TrimPrefix(k, "rule."), ".on")
+}
+
+// off says whether the value of a switch key switches its rule off: false (rule.<id>.on) or off (finding.<id>).
+func off(v any) bool { return v == false || v == "off" }
+
+// switchedOff names each rule switched off in the project (F22): "rules switched off: finding.doc-003 (project)".
+// rules are the switch keys.
 func switchedOff(x sio.IO, rules []string) []string {
 	var out []string
-	for _, id := range rules {
-		k := "rule." + id + ".on"
-		if v, scope := setting(x, k); v == false && scope != "default" {
+	for _, k := range rules {
+		if v, scope := setting(x, k); off(v) && scope != "default" {
 			out = append(out, "rules switched off: "+k+" ("+scope+")")
 		}
 	}
@@ -313,11 +324,11 @@ func neverFired(x sio.IO, rules []string) []string {
 	var open []struct{ Rule string }
 	_ = json.Unmarshal(b, &open)
 	var out []string
-	for _, id := range rules {
-		k := "rule." + id + ".on"
+	for _, k := range rules {
+		id := ruleOf(k)
 		fired := slices.ContainsFunc(open, func(f struct{ Rule string }) bool { return f.Rule == id }) ||
 			slices.ContainsFunc(ls, func(l string) bool { return strings.Contains(l, "\trule="+id) })
-		if v, _ := setting(x, k); v != false && !fired {
+		if v, _ := setting(x, k); !off(v) && !fired {
 			out = append(out, k)
 		}
 	}

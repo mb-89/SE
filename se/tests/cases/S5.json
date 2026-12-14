@@ -38,11 +38,11 @@
    {
     "file": {
      "path": "se.toml",
-     "text": "format = \"settings/1\"\n\n[rule.doc-003]\non = false\n"
+     "text": "format = \"settings/1\"\n\nfinding.doc-003 = \"off\"\n"
     }
    },
    {
-    "commit": "settings: rule.doc-003.on = false\n\nSE-Setting: rule.doc-003.on=false\nSE-Reason: half-built"
+    "commit": "settings: finding.doc-003 = off\n\nSE-Setting: finding.doc-003=off\nSE-Reason: half-built"
    }
   ],
   "run": {
@@ -54,7 +54,7 @@
    "stdout_contains": [
     "on release",
     "passes: all checks",
-    "project settings off default: rule.doc-003.on = false",
+    "project settings off default: finding.doc-003 = off",
     "Push and tag? [y/N]"
    ],
    "unchanged": [
@@ -107,7 +107,7 @@
    {
     "file": {
      "path": "se.toml",
-     "text": "format = \"settings/1\"\n\n[rule.des-004]\nlevel = \"warning\"\n"
+     "text": "format = \"settings/1\"\n\nfinding.des-004 = \"warning\"\n"
     }
    },
    {
@@ -192,7 +192,7 @@
     "chat": {
      "id": "c1",
      "set": {
-      "rule.des-004.level": "info"
+      "finding.des-004": "info"
      }
     }
    }
@@ -409,11 +409,11 @@
    {
     "file": {
      "path": "se.toml",
-     "text": "format = \"settings/1\"\n\n[rule.doc-003]\non = false\n"
+     "text": "format = \"settings/1\"\n\nfinding.doc-003 = \"off\"\n"
     }
    },
    {
-    "commit": "settings: rule.doc-003.on = false\n\nSE-Setting: rule.doc-003.on=false\nSE-Reason: half-built"
+    "commit": "settings: finding.doc-003 = off\n\nSE-Setting: finding.doc-003=off\nSE-Reason: half-built"
    },
    {
     "file": {
@@ -438,7 +438,7 @@
     "v0.1.0": {
      ".se/releases/0.1.0.toml": [
       "release/1",
-      "rule.doc-003.on = false"
+      "finding.doc-003 = off"
      ]
     }
    },

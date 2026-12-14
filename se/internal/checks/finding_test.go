@@ -98,12 +98,19 @@ func fixtureOf(f msg.Finding) string {
 	return "finding/a-design-input-without-a-story.yaml"
 }
 
-// T2: each old rule has an expectation; an unknown rule and a closed finding are refused.
+// T2: each old rule has an expectation; an unknown rule and a closed finding are refused. Of the 17 old rules, nine
+// are in the rule list since CK1.3 (B1); the other eight are raised by other code (levels).
 func TestEveryOldRuleHasAnExpectation(t *testing.T) {
-	if len(levels()) != 17 {
-		t.Errorf("%d old rules; the design input counts 17", len(levels()))
+	old := mapsKeys(levels())
+	for _, r := range Rules() {
+		if r.Full == nil {
+			old = append(old, r.ID)
+		}
 	}
-	for rule := range levels() {
+	if len(old) != 17 {
+		t.Errorf("%d old rules; the design input counts 17", len(old))
+	}
+	for _, rule := range old {
 		if e, ok := Expectation(rule); !ok || strings.TrimSpace(e) == "" {
 			t.Errorf("the rule %s has no expectation", rule)
 		}

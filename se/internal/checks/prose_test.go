@@ -53,11 +53,11 @@ func TestProseFindings(t *testing.T) {
 		t.Fatalf("open after the fix: %+v", open)
 	}
 	// The person's level of the rule applies; a rule switched off finds nothing.
-	x, _ = proseWorld(t, "rule.doc-003.level = \"error\"\n", text)
+	x, _ = proseWorld(t, "finding.doc-003 = \"error\"\n", text)
 	if a := Check(x, []string{"docs/a.md"}); !strings.Contains(a.Result, "doc-003 error") {
 		t.Fatalf("level error: %+v", a)
 	}
-	x, _ = proseWorld(t, "rule.doc-003.on = false\n", text)
+	x, _ = proseWorld(t, "finding.doc-003 = \"off\"\n", text)
 	if a := Check(x, []string{"docs/a.md"}); a.Result != "0 findings" {
 		t.Fatalf("off: %+v", a)
 	}
@@ -134,41 +134,18 @@ func TestProseSentences(t *testing.T) {
 	}
 }
 
-// CR-13 #829: a finding of se-001 that Vale left on a prose file closes at the next check: no tool runs.
-func TestProseClosesToolFinding(t *testing.T) {
-	x, _ := proseWorld(t, "", "# A\n")
-	if err := Apply(x, []Finding{{Rule: "se-001", Path: "docs/a.md", Severity: "warning", Cause: "Vale is not installed", Remedy: "r"}}); err != nil {
-		t.Fatal(err)
-	}
-	if a := Check(x, []string{"docs/a.md"}); a.Result != "0 findings" {
-		t.Fatalf("%+v", a)
-	}
-	if open, _ := Open(x); len(open) != 0 {
-		t.Fatalf("open: %+v", open)
-	}
-}
-
-// Review r2 #9 (C04: no setting is locked): each of SE's rules has rule.<id>.on and rule.<id>.level.
+// Review r2 #9 (C04: no setting is locked): each of SE's rules has a setting: finding.<rule> for the rule list
+// (CK1.3), rule.<id>.on for the rules other code raises.
 func TestEveryRuleHasSettings(t *testing.T) {
 	s := Settings()
-	for _, id := range []string{"tst-001", "tst-002", "tst-003", "mod-001", "trc-001", "se-008", "se-009"} {
+	for _, id := range []string{"tst-002", "tst-003", "mod-001", "trc-001"} {
+		if _, ok := s["finding."+id]; !ok {
+			t.Errorf("no finding.%s", id)
+		}
+	}
+	for _, id := range []string{"tst-001", "se-008", "se-009"} {
 		if _, ok := s["rule."+id+".on"]; !ok {
 			t.Errorf("no rule.%s.on", id)
 		}
-	}
-}
-
-// Finding 7 of the wave 4 review (C29 use 6, E6, F32): after a Write or an Edit of a prose file, the prose rules
-// run on it and their findings go to the agent.
-func TestAfterRunsProse(t *testing.T) {
-	x, _ := proseWorld(t, "", "# A\n\nThis text leverages the tool.\n"+longSentence+"\n")
-	for _, tool := range []string{"Write", "Edit", "MultiEdit"} {
-		a := After(x, sio.Event{Kind: "post-tool", Name: tool, Args: `{"file_path": "docs/a.md"}`}, nil)
-		if a.Kind != cli.Done || !strings.HasPrefix(a.Result, "2 findings\ndocs/a.md:3: doc-003 warning") {
-			t.Fatalf("%s: %+v", tool, a)
-		}
-	}
-	if open, _ := Open(x); len(open) != 2 {
-		t.Fatalf("open: %+v", open)
 	}
 }

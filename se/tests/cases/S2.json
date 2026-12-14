@@ -399,6 +399,7 @@
    ]
   },
   "status": "ready",
+  "todo": "CK1.3: no check runs after a tool call any more (DEC-8d); the monitors of Checks report the breach in findings/checks. The package that brings findings/checks to the agent (WQ7.6, the agent binding) ports this case.",
   "note": "Assumes des-004 flags a contract with an empty users list (C17.u1: \"C12 has no users\").",
   "wave": 1
  },

@@ -65,15 +65,15 @@ func release(x sio.IO, answer string) (cli.Answer, string) {
 // tag on its tip.
 func TestReleaseTags(t *testing.T) {
 	x, tree, g, _ := releaseWorld(t)
-	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\nrule.tst-002.level = \"warning\"\n"))
-	if _, err := g.Commit("setting", sio.Trailers{{Key: "SE-Setting", Value: "rule.tst-002.level=warning"}, {Key: "SE-Reason", Value: "slow suite"}}, []string{"se.toml"}); err != nil {
+	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\nfinding.tst-002 = \"warning\"\n"))
+	if _, err := g.Commit("setting", sio.Trailers{{Key: "SE-Setting", Value: "finding.tst-002=warning"}, {Key: "SE-Reason", Value: "slow suite"}}, []string{"se.toml"}); err != nil {
 		t.Fatal(err)
 	}
-	_, _ = g.CommitEmpty("push work to dev", sio.Trailers{{Key: "SE-Push-Dev", Value: "1"}, {Key: "SE-Chat-Setting", Value: "rule.des-004.on=false"}})
+	_, _ = g.CommitEmpty("push work to dev", sio.Trailers{{Key: "SE-Push-Dev", Value: "1"}, {Key: "SE-Chat-Setting", Value: "finding.des-004=off"}})
 	a, out := release(x, "n\n")
 	want := "0.1.0 (first release) on release: 1 push to dev\npasses: all checks\nproject settings off default: " +
-		"rule.tst-002.level = warning (since 1 Jan, by the person: reason slow suite)\nchat settings: ignored, checks run " +
-		"again with project settings\npushes to dev under chat settings since the last tag: 1 (push 1: rule.des-004.on=false)\n" +
+		"finding.tst-002 = warning (since 1 Jan, by the person: reason slow suite)\nchat settings: ignored, checks run " +
+		"again with project settings\npushes to dev under chat settings since the last tag: 1 (push 1: finding.des-004=off)\n" +
 		"high risks: none\ntested on: linux\nPush and tag? [y/N] "
 	if a.Kind != cli.Done || a.Result != "no push, no tag" || out != want {
 		t.Fatalf("got %+v\n%q", a, out)
@@ -85,7 +85,7 @@ func TestReleaseTags(t *testing.T) {
 		t.Fatalf("got %+v", a)
 	}
 	if b, err := g.Show("v0.1.0", ".se/releases/0.1.0.toml"); err != nil || !strings.HasPrefix(string(b), "format = \"release/1\"\n") ||
-		!strings.Contains(string(b), "rule.tst-002.level = warning") || !strings.Contains(string(b), "tested on: linux") {
+		!strings.Contains(string(b), "finding.tst-002 = warning") || !strings.Contains(string(b), "tested on: linux") {
 		t.Fatalf("record %q %v", b, err)
 	}
 	if h, _ := g.Branch(); h != "main" {
@@ -122,7 +122,7 @@ func TestReleaseOpenWarning(t *testing.T) {
 // branch and comes back to the work branch.
 func TestReleaseChecksWithProjectSettings(t *testing.T) {
 	x, tree, g, _ := releaseWorld(t)
-	_ = tree.Seed(".se/sessions/c1.toml", []byte("rule.des-004.on = false\n"))
+	_ = tree.Seed(".se/sessions/c1.toml", []byte("finding.des-004 = \"off\"\n"))
 	x.Env["SE_CHAT"] = "c1"
 	commit(t, tree, g, "ch6/contracts.json", "x")
 	_ = tree.Seed("ch6/contracts.json", []byte(noUsers))
