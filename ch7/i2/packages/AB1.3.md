@@ -15,6 +15,8 @@ documentation.
 
 For the person:
 
+- Answer to your note: done as you asked. The bar is the identification; the first message names SE only where
+  the bar cannot show (list below).
 - Where SE's status bar shows, you see the bar and nothing else at start. The bar shows only in Claude Code's
   terminal, and only when SE's status line is turned on in the Claude Code settings.
 - Everywhere else, the first message names SE: a cloud session followed in the Claude app, the desktop app, VS Code,
