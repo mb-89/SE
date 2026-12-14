@@ -1035,3 +1035,16 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
   tests had no red run, and five trivial marks met the person.
 - **Applies to:** `ch6/i2/packages.yaml`, `streams.yaml`, `plan67.py`, `red68.py`, `cut64.py`, `usage61.py`,
   `integration.yaml`; `tools/raid.py`; board F58 and the 6.1 and 6.7 step models.
+
+### DEC-U38 Time in the requirements, instructions in the tests
+
+- **Change:** Requirements keep their times, marked * for the reference machine. Only the benchmark measures time. It
+  runs A and B in turns on one machine and judges over repeats, never by a fixed limit alone. It also measures the
+  conversion factor in instructions per millisecond on the reference machine. Every other test counts instructions
+  under Cachegrind, against the time budget times that factor. A normal test that reads wall time to judge a result
+  fails a guard test; a timeout that only stops a hanging test is allowed.
+- **Why:** The first night run put seven wall-clock asserts into normal Go tests, and one failed under load. The
+  overhaul tier only covered the case-file suite, and the can-fail runner (AT1.1) was not built yet. Cloud boxes
+  share their host, so a fixed time limit there is noise. They also have no hardware counters, but Cachegrind counts
+  instructions for Go binaries within about 0.1 % between runs.
+- **Applies to:** HANDOVER (Timing), the benchmark (BM1), the test kit, `ch7/i2/night1/retro.md`.
