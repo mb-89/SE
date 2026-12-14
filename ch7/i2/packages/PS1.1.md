@@ -1,0 +1,59 @@
+---
+id: PS1.1
+title: Steps with parameters
+group: PS1
+serves: [F43, DEC-6a]
+in: [SP2, IT1.3]
+where: [se/internal/process/model.go]
+---
+# PS1.1 Steps with parameters
+
+For the person:
+
+- SE's process is written once in CUE: a step is defined once with the parameters it takes, and each place that
+  uses it sets only those parameters. A gate defined once serves every chapter with its own chapter and reviewers.
+- A use that sets a parameter the step does not declare is refused, with the file and line of the use.
+- A step also says which files it owns, so a checkpoint knows what to commit (VC2.1's open point).
+- When a step's definition changes, every use of it is out of date, also the uses whose own values did not change
+  (F43; SP2 found two hashes and takes this one).
+- Risk taken: SE takes the CUE library as a dependency (about 9 MB more in the program, 2 ms more at start), pinned
+  to the version that builds with SE's Go. Rejected: the old `model.toml`; a home-made model language.
+- Left out: guidance per step and the pinned lock per use (PS1.2), the chapters' content (PS1.3, PS1.4).
+
+## What the package does
+
+It loads the process model from CUE files, resolves every use of a step with its parameters, refuses an undeclared
+parameter with its place, and gives each use two hashes: the definition hash (out of date follows it) and the
+resolved hash (whether its values changed). It ports the SP2 probe's model into SE.
+
+## Decisions
+
+| # | Decision | Reason | Rejected |
+|---|---|---|---|
+| M1 | Package `se/internal/process`, `model.go`: `Load(fsys) (*Model, []msg.Finding)`, `Model.Uses() []Use`, `Use{ID, Step, Kind, With, Tags, Owns, Inputs, DefHash, ResHash, Pos}`. | The card's `where`. | |
+| M2 | The schema: `#StepDef` of the SP2 probe (`#params`, `with: #params`, `kind`, `tags` as a set, `owns`, `inputs`) in `se/process/model/step.cue`, embedded in the binary. Uses live under `uses:` keyed by the use's id (`3.2`). | SP2: steps close their parameters, tags as a set, `with` named again in each child. | Tags as a list: a child cannot add to a parent's list (SP2). |
+| M3 | CUE `cuelang.org/go` v0.15.4 in `se/go.mod`. | SP2: the last release that builds with Go 1.24, the version of `se/go.mod`. Costs measured there: +8.9 MB, +3 s cold build, +1.8 ms start. | A newer CUE: needs Go 1.25 or later. |
+| M4 | Errors: one finding per CUE path (CUE's follow-up errors at the same path are dropped). An undeclared parameter: rule `process.param`, error, cause "<use> sets <param>, which <step> does not declare", expectation "a use sets only the parameters its step declares", remedy naming the declared ones; the place is the use's file and line. | SP2's answer; Q5. | Pass CUE's text through: it is not Q5 and repeats itself. |
+| M5 | Hashes: `DefHash` of the expanded definition (`Syntax(cue.Final())`), `ResHash` of the use's concrete JSON. Both SHA-256, first 12 hex digits. | SP2: a hash of the raw syntax misses a change in a derived step. | One hash only: F43 needs the definition hash; PS1.2's lock needs both. |
+| M6 | `Load` reads a file system, so the tests use `fstest.MapFS` and the binary uses the embedded process. A project's own process files are a later package. | Memory first. | Read the disk in `Load`. |
+| M7 | No hub port is called. The verification row's `items/put` 4 and `vc/write` 3 belong to the process element's writers (the lock, PS1.2; `se new`, PS6); they are skipped here and named in the report. | Brief: build a port only when the package calls it. | Write a lock here: PS1.2's card (pinned per use). |
+| M8 | Time: the load of the SP2-sized model (200 steps) is counted in instructions with the test kit's Cachegrind helper (DEC-U38), against SP2's measure. | Brief: no wall-clock time in a normal test. | |
+
+## Ports and message types
+
+None of the hub. Types: `msg.Finding`. No contract row is built (M7).
+
+## Tests
+
+`se/internal/process/model_test.go` (in memory):
+
+- M-1 `TestStepUsedTwiceWithDifferentParameters` (the card): `#Gate` used in two chapters resolves to two uses with
+  their own `with`, `owns` and `inputs`.
+- M-2 `TestUndeclaredParameterRefused` (the card): one finding, with the use's file and line and the declared
+  parameters in the remedy.
+- M-3 `TestDefaultApplies`: an unset parameter takes its default.
+- M-4 `TestTagsAddUp`: a derived step has its parent's tags and its own.
+- M-5 `TestDefinitionChangeTouchesEveryUse`: a changed default changes `DefHash` of every use of the step and of a
+  derived step; `ResHash` changes only where the value changed.
+- M-6 `TestOneFindingPerPath`.
+- M-7 `TestLoadCost`: the instruction count of a 200-step load stays under its budget.
