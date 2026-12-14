@@ -106,6 +106,7 @@ wires:
   shell.new: project/new
   agent.note: notes/add
   shell.note: notes/add
+  pages.note: notes/add
   learn.collect: notes/collect
   process.collect: notes/collect
   work.collect: notes/collect

@@ -17,6 +17,7 @@ import (
 	"golang.org/x/text/unicode/norm"
 
 	sio "se/internal/io"
+	"se/internal/msg"
 	"se/internal/pages/frame"
 )
 
@@ -310,4 +311,16 @@ func itemOf(p Page, e entry, comments map[string]entry) string {
 		}
 	}
 	return p.Items[e.target.Chapter]
+}
+
+// HubNotes is Notes through the hub: Pages calls the request notes/add on its port add (R9).
+type HubNotes struct {
+	Port    sio.HubPort
+	Session string
+}
+
+// Add asks notes/add to keep text as a note.
+func (n HubNotes) Add(text string) error {
+	_, err := n.Port.Call("notes/add", &msg.Request{Kind: "notes/add", Args: map[string]any{"text": text}, Actor: "agent", Session: n.Session})
+	return err
 }

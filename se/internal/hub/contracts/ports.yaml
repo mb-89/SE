@@ -80,6 +80,7 @@ pages:
     notes: in note
     advice: in answer
     open: answer request answer
+    note: call request answer
     query: call request item
     get: call request item
     put: call request item

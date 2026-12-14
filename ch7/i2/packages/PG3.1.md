@@ -92,7 +92,7 @@ Read on obs-html's provisional branch (`claude/se-ui-provisional`) and in obs.
 | Served file to SE | Pages, on clock ticks | `review.Served{Dir, Read, List, Intake}.Poll(page)` | each `comments.<principal>.json` in `Dir` | passed to `Intake.Take` |
 | Intake | Pages; PG3.3 | Go: `review.Intake.Take(p Page, model []byte) (Result, error)` | `Page{Name string; Items map[string]string}`; the model | `Result{Added, Changed, Deleted, Same int}`; `*io.Refused` with cause, expectation, remedy |
 | Store | the intake | Go interface `review.Store{Read, Write, List}`, bound to the state folder | `comments.<principal>.json` | written |
-| Note | the intake | Go interface `review.Notes{Add(text string) error}`, bound to the request `notes/add` | `{text}` | the note's answer |
+| Note | the intake | Go interface `review.Notes{Add(text string) error}`; `review.HubNotes` calls `notes/add` on the port `note` of Pages (wire `pages.note`) | `{text}` | the note's answer |
 | Feed | Pages at each build and snapshot | Go: `review.Feed(s Store) (map[string]string, error)` | the store | vault files `manifest.comments.<principal>.json` |
 | View | PG1.2's snapshot | Go: `review.View(p frame.Page, view string) (frame.Page, error)` | `page` or `document` | the page with its layout |
 | Make a review copy | the person, the agent | PG1.2's `se snapshot <page> [--choice view=document]` | as PG1.2 | as PG1.2 |
@@ -118,6 +118,7 @@ Normal suite, in memory (`se/internal/pages/review/review_test.go`; a map store 
 - R-11 `TestSnapshotCarriesStoredComments`: a page built with `Feed` has every stored comment in its vault.
 - R-12 `TestServedFileReachesIntake`: a `comments.<principal>.json` reaches the intake on `Poll`; unchanged, nothing.
 - R-13 `TestNoteFailureKeepsStore`: a failed note leaves the store unchanged; the repost adds the note.
+- R-14 `TestNotesGoThroughNotesAdd`: on the fake hub, `HubNotes.Add` calls `notes/add` with the text alone.
 
 Real suite (`SE_REAL=1`, `se/internal/pages/review/real_test.go`, obs and obs-html from their provisional branches):
 
@@ -134,8 +135,6 @@ are not built here; see Open.
 
 - **O8, an obs-html change:** on a page served with the `obs-answers` token, the Comments bar posts the reader's
   whole set after each change; `obs-html serve` writes it to `comments.<principal>.json` beside the artifact.
-- **The Pages port for `notes/add`.** The request exists, but `ports.yaml` gives Pages no call port for it. The
-  integrator adds the wire `pages.add: notes/add`, or binds `review.Notes` another way.
 - **For PG1.2:** its build and snapshot of a vault page call `Feed` and put the files in `frame.Page.Files`; its
   snapshot calls `View` with the choice `view`; it binds `Store` to `<state>/pages/<workspace>/<page>/comments/`.
 - **For PG3.3:** a returned copy holds old sets of other authors. Take only the returning reader's set, or merge.
@@ -176,5 +175,7 @@ every build and snapshot of the page carries it. The served path waits for O8 in
 - **Dependency:** `golang.org/x/text` became a direct dependency for the author's file-name form. It was already in
   the module graph.
 - **Not built:** the browser tests at 412 px and on the served page. They need O8 and a page test kit (PG1.5).
-- **Findings:** Pages has no call port for `notes/add` (Open). A reply or state of another author keeps its
+- **Wire:** `pages.note: notes/add`, the same line as PG1.2's, so the two merge cleanly. It is a wire to an existing
+  request, not a new contract. R-14 failed first with "no port of pages is bound to it".
+- **Findings:** a reply or state of another author keeps its
   comment from a delete: the intake refuses a set that would break obs's build.
