@@ -1,0 +1,271 @@
+package processfiles_test
+
+import (
+	"io/fs"
+	"os"
+	"reflect"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"testing"
+	"testing/fstest"
+
+	"se/internal/process"
+	processfiles "se/process"
+)
+
+// chapters1to4 loads chapters/kickoff.cue and chapters/1-4/ only, so files of other chapters do not count.
+func chapters1to4(t *testing.T) []process.Use {
+	t.Helper()
+	fsys := fstest.MapFS{}
+	err := fs.WalkDir(processfiles.Chapters, "chapters", func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || (p != "chapters/kickoff.cue" && !strings.HasPrefix(p, "chapters/1-4/")) {
+			return err
+		}
+		b, err := fs.ReadFile(processfiles.Chapters, p)
+		fsys[p] = &fstest.MapFile{Data: b}
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, fds := process.Load(fsys)
+	if len(fds) != 0 {
+		t.Fatalf("findings: %v", fds)
+	}
+	return m.Uses()
+}
+
+// export reads the board's text export, the source of the port (PS1.3 C13).
+func export(t *testing.T) string {
+	t.Helper()
+	b, err := os.ReadFile("../../board-export/work.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}
+
+// boardStep is a step of the export's chapter sections.
+type boardStep struct{ id, name string }
+
+var (
+	chapterHead = regexp.MustCompile(`^# Chapter (\d+) `)
+	stepLine    = regexp.MustCompile(`^(\d+)\.(\d+) (.+)$`)
+)
+
+// boardSteps gives the steps of chapters 1 to 4 in the export, gate preparation left out, and the chapters with a
+// kickoff.
+func boardSteps(t *testing.T, text string) ([]boardStep, []int) {
+	t.Helper()
+	var out []boardStep
+	var kickoffs []int
+	seen := map[string]bool{}
+	chapter := 0
+	for _, l := range strings.Split(text, "\n") {
+		if strings.HasPrefix(l, "# ") {
+			chapter = 0
+			if m := chapterHead.FindStringSubmatch(l); m != nil {
+				chapter, _ = strconv.Atoi(m[1])
+			}
+			continue
+		}
+		if chapter < 1 || chapter > 4 {
+			continue
+		}
+		if l == "Kickoff" && !slices.Contains(kickoffs, chapter) {
+			kickoffs = append(kickoffs, chapter)
+		}
+		m := stepLine.FindStringSubmatch(l)
+		if m == nil || m[1] != strconv.Itoa(chapter) || m[3] == "Gate preparation" {
+			continue
+		}
+		id := m[1] + "." + m[2]
+		if !seen[id] {
+			seen[id] = true
+			out = append(out, boardStep{id, m[3]})
+		}
+	}
+	return out, kickoffs
+}
+
+// rowField maps a row name of a step model table to its field.
+var rowField = map[string]string{"Suppliers": "suppliers", "Inputs": "inputs", "Process": "process",
+	"Outputs": "outputs", "Customers": "customers", "Enablers": "enablers", "Why the step pays": "why",
+	"Skip rule": "skip", "Skip": "skip"}
+
+var modelHead = regexp.MustCompile(`^\| (\d+)\.(\d+) .* \| Step model: `)
+
+// boardModels gives the step model tables of chapters 1 to 4: step id, then field, then the row's lines.
+func boardModels(t *testing.T, text string) map[string]map[string][]string {
+	t.Helper()
+	out := map[string]map[string][]string{}
+	var cur map[string][]string
+	for _, l := range strings.Split(text, "\n") {
+		if m := modelHead.FindStringSubmatch(l); m != nil {
+			cur = nil
+			if n, _ := strconv.Atoi(m[1]); n >= 1 && n <= 4 {
+				cur = map[string][]string{}
+				out[m[1]+"."+m[2]] = cur
+			}
+			continue
+		}
+		if cur == nil || !strings.HasPrefix(l, "| ") || strings.HasPrefix(l, "|---") {
+			if !strings.HasPrefix(l, "|") {
+				cur = nil
+			}
+			continue
+		}
+		cells := strings.Split(strings.Trim(l, "| "), " | ")
+		if len(cells) != 2 {
+			t.Fatalf("row %q has %d cells", l, len(cells))
+		}
+		f, ok := rowField[cells[0]]
+		if !ok {
+			t.Fatalf("unknown row %q", cells[0])
+		}
+		cur[f] = lines(cells[1])
+	}
+	return out
+}
+
+// lines splits a cell at <br> and drops a leading "- " (PS1.3 C3).
+func lines(cell string) []string {
+	var out []string
+	for _, s := range strings.Split(cell, "<br>") {
+		out = append(out, strings.TrimPrefix(strings.TrimSpace(s), "- "))
+	}
+	return out
+}
+
+// fields gives a step model's rows by field name.
+func fields(m *process.StepModel) map[string][]string {
+	out := map[string][]string{"suppliers": m.Suppliers, "inputs": m.Inputs, "process": m.Process,
+		"outputs": m.Outputs, "customers": m.Customers, "enablers": m.Enablers, "why": m.Why}
+	if m.Skip != nil {
+		out["skip"] = m.Skip
+	}
+	return out
+}
+
+// P-1 (the card): every step of chapters 1 to 4 resolves, with the board's id and name, and no use is left over.
+func TestChapters1to4Resolve(t *testing.T) {
+	uses := chapters1to4(t)
+	steps, kickoffs := boardSteps(t, export(t))
+	if len(steps) == 0 || len(kickoffs) != 4 {
+		t.Fatalf("the export gave %d steps and kickoffs %v", len(steps), kickoffs)
+	}
+	for _, c := range kickoffs {
+		steps = append(steps, boardStep{strconv.Itoa(c) + ".0", "Kickoff"})
+	}
+	got := map[string]string{}
+	for _, u := range uses {
+		got[u.ID] = u.Name
+	}
+	for _, s := range steps {
+		name, ok := got[s.id]
+		if !ok || name != s.name {
+			t.Errorf("step %s %q: use gives %q (found %v)", s.id, s.name, name, ok)
+		}
+		delete(got, s.id)
+	}
+	if len(got) > 0 {
+		t.Errorf("uses not on the board: %v", got)
+	}
+}
+
+// P-2 (the card): each row of each step model table is, line by line, in exactly one use's step model.
+func TestStepModelRowsInOneStep(t *testing.T) {
+	uses := chapters1to4(t)
+	tables := boardModels(t, export(t))
+	for id, rows := range tables {
+		for f, want := range rows {
+			var in []string
+			for _, u := range uses {
+				if u.Model != nil && reflect.DeepEqual(fields(u.Model)[f], want) {
+					in = append(in, u.ID)
+				}
+			}
+			if !reflect.DeepEqual(in, []string{id}) {
+				t.Errorf("row %s of %s is in uses %v, want only %s", f, id, in, id)
+			}
+		}
+	}
+	for _, u := range uses {
+		if u.Model == nil {
+			continue
+		}
+		rows, ok := tables[u.ID]
+		if len(tables) > 0 && !ok {
+			t.Errorf("use %s has a step model the export lacks", u.ID)
+		}
+		if ok && len(fields(u.Model)) != len(rows) {
+			t.Errorf("use %s has %d rows, the export %d", u.ID, len(fields(u.Model)), len(rows))
+		}
+	}
+}
+
+// P-3 (F43): the kickoff is defined once and used per chapter with its own folder and tag.
+func TestKickoffDefinedOnce(t *testing.T) {
+	var hashes []string
+	for _, u := range chapters1to4(t) {
+		if u.Name != "Kickoff" {
+			continue
+		}
+		n := strings.TrimSuffix(u.ID, ".0")
+		if u.Step != "Kickoff" || !reflect.DeepEqual(u.Owns, []string{"ch" + n + "/kickoff/"}) ||
+			!slices.Contains(u.Tags, "chapter-"+n) {
+			t.Errorf("kickoff %s: step %q, owns %v, tags %v", u.ID, u.Step, u.Owns, u.Tags)
+		}
+		hashes = append(hashes, u.DefHash)
+	}
+	if len(hashes) != 4 || len(slices.Compact(slices.Clone(hashes))) != 1 {
+		t.Fatalf("kickoff definition hashes = %v, want four equal", hashes)
+	}
+}
+
+var supplierStep = regexp.MustCompile(`^(\d+\.\d+)[: ]`)
+
+// P-4: each supplier of a step model that names a step is an input of the step.
+func TestSuppliersAreInputs(t *testing.T) {
+	n := 0
+	for _, u := range chapters1to4(t) {
+		if u.Model == nil {
+			continue
+		}
+		for _, s := range u.Model.Suppliers {
+			if m := supplierStep.FindStringSubmatch(s); m != nil {
+				n++
+				if !slices.Contains(u.Inputs, m[1]) {
+					t.Errorf("%s: supplier %q is not an input %v", u.ID, s, u.Inputs)
+				}
+			}
+		}
+	}
+	if n == 0 {
+		t.Fatal("no supplier names a step")
+	}
+}
+
+// P-5: no owned path of one use lies in another use's owned path, so a checkpoint knows its step.
+func TestOwnsDisjoint(t *testing.T) {
+	uses := chapters1to4(t)
+	if len(uses) == 0 {
+		t.Fatal("no uses")
+	}
+	for _, a := range uses {
+		if len(a.Owns) == 0 {
+			t.Errorf("%s owns nothing", a.ID)
+		}
+		for _, b := range uses {
+			for _, pa := range a.Owns {
+				for _, pb := range b.Owns {
+					if a.ID != b.ID && strings.HasPrefix(pa, pb) {
+						t.Errorf("%s owns %s, inside %s's %s", a.ID, pa, b.ID, pb)
+					}
+				}
+			}
+		}
+	}
+}
