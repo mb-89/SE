@@ -142,7 +142,7 @@ func (s *Server) get(r *msg.Request) ([]msg.Message, error) {
 		return nil, refuse(p+" is no item in the index", "items/get reads an item that the warm index holds",
 			"check the path; items/query lists the items")
 	}
-	return []msg.Message{answer(e)}, nil
+	return []msg.Message{s.x.derived(e)}, nil
 }
 
 // answer gives the item message of an entry (#Item).
@@ -182,6 +182,12 @@ func (s *Server) put(r *msg.Request) ([]msg.Message, error) {
 	if !ok {
 		return nil, refuse("items/put has no map fields", "the contract of items/put takes the fields as a map",
 			"give fields, {} for none")
+	}
+	for _, k := range slices.Sorted(mapKeys(fields)) {
+		if strings.HasPrefix(k, derivedPrefix) {
+			return nil, refuse("the field "+k+" is derived by SE", "a put writes inputs only; fields that start "+
+				"with "+derivedPrefix+" are computed on read (C11)", "leave out "+k)
+		}
 	}
 	body, hasBody := r.Args["body"]
 	if hasBody {
