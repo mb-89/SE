@@ -55,6 +55,20 @@ None of the hub. Reads `contracts.json`, `ports.yaml`, `wiring.yaml` and Go sour
 - A-5 `TestTableIsCurrent`.
 - A-6 `TestElementTestsImportNoOtherElement`.
 
+## Interfaces
+
+Added after the bless, as the brief now asks. No hub subject, MCP tool or HTTP route.
+
+- A developer or an agent runs `go run ./tests/contracts/write` in `se/`. In: `ch6/i2/contracts/contracts.json`,
+  `ports.yaml`, `wiring.yaml`. Out: the file `se/tests/contracts/cases.json`, a JSON list of runner cases (`id`,
+  `source`, `text`, `serves`, and AT1.2's pending `run` and `want`).
+- `go test ./tests/contracts/` (the developer, an agent, the gates) reads the same files, `ch6/i2/contracts.md`
+  and the Go test files under `se/internal`. Out: one subtest per case, pass, skip ("not built yet") or fail.
+- An element's package claims a case with a line `Contract: CT.<instance>.<name>.<n>` in the doc comment of a
+  Go test function.
+- Another Go package (AT1.3) calls `contracts.Load`, `Generate`, `Relies`, `ScanClaims` and `Status`. `Case` has
+  `ID`, `Instance`, `Name`, `Dir`, `Text`, `Always` and `Unmet`; `Result` has `ID`, `State` and `Msg`.
+
 ## Red
 
 The tests were written first, against stubs with the final signatures (before the stubs: `undefined: Source`).
