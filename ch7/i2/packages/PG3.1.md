@@ -68,7 +68,7 @@ Read on obs-html's provisional branch (`claude/se-ui-provisional`) and in obs.
 
 | # | Decision | Reason | Rejected |
 |---|---|---|---|
-| R1 | Package `se/internal/pages/review`. Parts: `Intake` (take a comment model), the store (overlay files), `Notes` (one note per change), `Feed` (stored comments into a build), `View` (the snapshot's view), `Served` (read a served comments file). | The card's `where` folder. Each part is small. | A review package per kind of page: DEC-U56. |
+| R1 | Package `se/internal/pages/review`, with six small parts: `Intake`, the store, `Notes`, `Feed`, `View` and `Served`. The Interfaces table says what each does. | The card's `where` folder. Each part is small. | A review package per kind of page: DEC-U56. |
 | R2 | Comments are on for every page: obs-html's Comments bar is always on. PG3.1 changes no page's layout. A page cannot turn comments off. | DEC-U56: one menu on every page. obs-html already does it. | A flag per page: some pages would lack comments. |
 | R3 | A review copy is PG1.2's snapshot. Its view is the choice `view`: `page` (the page's own layout, default) or `document` (`layout: paged`). An unknown value is refused. `frame.Page` gets a `Layout` field for it. | DEC-U56. obs-html does not save the session toggle, so the snapshot sets it. | Always the document view: the last-but-one version. |
 | R4 | The view setting is obs-html's "Show as pages". PG3.1 adds nothing to it. | DEC-U56. | An SE view switch. |
