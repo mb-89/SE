@@ -1442,3 +1442,17 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
 - **Why:** The person: "We are bootstrapping. We're not building machinery for stuff that is maybe used twice
   ever. If we need something old upgraded, we just tell the agent."
 - **Applies to:** ST1.5, IN1.6, every package; the worker brief. It goes with DEC-U52 (port over, then remove the old).
+
+### DEC-U67 Doors are named by their role, never by a product
+
+- **Change:** A door's name says what it does, not which product sits behind it.
+  - The Git door is the **version control** door, `vcs`. The Git host door (GitHub today) is the **forge** door,
+    `forge`. A model client door is `model`, not a vendor name.
+  - The product name appears only inside the real adapter (for example the address `api.github.com`).
+  - `ports.yaml`'s outside things follow: `git` becomes `vcs`, `git-host` becomes `forge`.
+- **Why:** The person: "I want the doors to be more generic. The door to Git should not be called Git, it should be
+  called version control. And the door to GitHub shouldn't be called GitHub." A forge is the usual name for a Git
+  host such as GitHub, GitLab or Codeberg.
+- **Plan:** IS1.1 and VC3.1 build the forge door under `se/internal/io/forge/`. One later package renames
+  `io/git` to `io/vcs` and the outside things in `ports.yaml`, after the branches in build are merged.
+- **Applies to:** every door, DEC-U63, IS1.1, VC3.1, VC3.2, AT1.5 (B5), the worker brief.
