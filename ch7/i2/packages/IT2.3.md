@@ -210,3 +210,11 @@ each use. CUE checks the value shape and computes the result. `go test ./...` in
 ### Open
 
 Nothing for the person.
+
+### Time
+
+- **Work:** 60 minutes: the design input, the tests, the CUE shape, the derivations and the join with the index.
+- **Overhead:** 35 minutes: reading the card, records, IT2.1 and IT2.2; two base merges; three full test runs of
+  about 3 minutes each; reports.
+- **Lost:** 15 minutes: two fixtures without `template` (wrong red), CUE's unused `math` import, and moving the
+  CUE context out of package state for `TestNoGlobalState`.
