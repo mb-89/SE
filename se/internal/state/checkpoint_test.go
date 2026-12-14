@@ -23,7 +23,7 @@ func TestCheckpointLeavesLocalFiles(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	seed("se.toml", "format = \"settings/1\"\n")
+	seed("se.yaml", "{}\n")
 	if _, err := g.CommitAll("start", false); err != nil {
 		t.Fatal(err)
 	}
@@ -31,7 +31,7 @@ func TestCheckpointLeavesLocalFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	x := sio.IO{Files: tree, Git: g, Harness: harness.NewFake(nil), Env: map[string]string{}}
-	for _, p := range []string{".se/op.log", ".se/sessions/c1.toml", ".se/findings.json", ".se/results/t.json"} {
+	for _, p := range []string{".se/op.log", ".se/sessions/c1.yaml", ".se/findings.json", ".se/results/t.json"} {
 		seed(p, "x\n")
 	}
 	if a := Checkpoint(x, []string{"--step", "kickoff"}); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "has no output") {
@@ -68,7 +68,7 @@ func TestCheckpointNeedsAWorkBranch(t *testing.T) {
 		tree := files.NewFake(files.Rules{Owners: files.Default()})
 		g := git.NewFake(tree)
 		g.Init("trunk")
-		_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\n"))
+		_ = tree.Seed("se.yaml", []byte("{}\n"))
 		if _, err := g.CommitAll("start", false); err != nil {
 			t.Fatal(err)
 		}
@@ -92,7 +92,7 @@ func TestCheckpointTakesElementFiles(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Default()})
 	g := git.NewFake(tree)
 	g.Init("main")
-	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\n"))
+	_ = tree.Seed("se.yaml", []byte("{}\n"))
 	if _, err := g.CommitAll("start", false); err != nil {
 		t.Fatal(err)
 	}
@@ -102,11 +102,11 @@ func TestCheckpointTakesElementFiles(t *testing.T) {
 	x := sio.IO{Files: tree, Git: g, Harness: harness.NewFake(nil), Env: map[string]string{}}
 	_ = tree.Seed("ch6/goals.md", []byte("# Goals\n"))
 	_ = tree.Seed("AGENTS.md", []byte("# Agents\n"))
-	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\nrule.des-004.on = false\n"))
-	if a := Checkpoint(x, []string{"--step", "kickoff"}); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "se.toml") {
-		t.Fatalf("se.toml: %+v", a)
+	_ = tree.Seed("se.yaml", []byte("rule.des-004.on: false\n"))
+	if a := Checkpoint(x, []string{"--step", "kickoff"}); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "se.yaml") {
+		t.Fatalf("se.yaml: %+v", a)
 	}
-	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\n"))
+	_ = tree.Seed("se.yaml", []byte("{}\n"))
 	a := Checkpoint(x, []string{"--step", "kickoff"})
 	if a.Kind != cli.Done || !strings.Contains(a.Result, "(2 files)") {
 		t.Fatalf("got %+v", a)
@@ -123,7 +123,7 @@ func TestCheckpointRefusesOtherElementPaths(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Default()})
 	g := git.NewFake(tree)
 	g.Init("main")
-	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\n"))
+	_ = tree.Seed("se.yaml", []byte("{}\n"))
 	if _, err := g.CommitAll("start", false); err != nil {
 		t.Fatal(err)
 	}
@@ -154,7 +154,7 @@ func TestCheckpointPersonsFileInACodeFolder(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Default()})
 	g := git.NewFake(tree)
 	g.Init("main")
-	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\n"))
+	_ = tree.Seed("se.yaml", []byte("{}\n"))
 	if _, err := g.CommitAll("start", false); err != nil {
 		t.Fatal(err)
 	}

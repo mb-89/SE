@@ -14,7 +14,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/BurntSushi/toml"
+	"gopkg.in/yaml.v3"
 
 	"se/internal/api"
 	"se/internal/cli"
@@ -334,10 +334,10 @@ func missed(x sio.IO) []string {
 	for _, name := range names {
 		b, err := x.Files.Read(releasesDir + "/" + name)
 		var r struct {
-			Version string
-			Missed  []string
+			Version string   `yaml:"version"`
+			Missed  []string `yaml:"missed"`
 		}
-		if err != nil || path.Ext(name) != ".toml" || toml.Unmarshal(b, &r) != nil {
+		if err != nil || path.Ext(name) != ".yaml" || yaml.Unmarshal(b, &r) != nil {
 			continue
 		}
 		for _, t := range r.Missed {

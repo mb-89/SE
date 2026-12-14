@@ -156,8 +156,8 @@
    },
    {
     "file": {
-     "path": "se.toml",
-     "text": "format = \"settings/1\"\n\n[learn]\nretro_every = 2\n"
+     "path": "se.yaml",
+     "text": "learn.retro_every: 2\n"
     }
    },
    {
@@ -221,8 +221,8 @@
    },
    {
     "file": {
-     "path": "se.toml",
-     "text": "format = \"settings/1\"\n\n[learn]\nretro_every = 2\n"
+     "path": "se.yaml",
+     "text": "learn.retro_every: 2\n"
     }
    },
    {
@@ -302,8 +302,8 @@
    },
    {
     "file": {
-     "path": "se.toml",
-     "text": "format = \"settings/1\"\n\n[learn]\nretro_every = 2\n"
+     "path": "se.yaml",
+     "text": "learn.retro_every: 2\n"
     }
    },
    {
@@ -362,8 +362,8 @@
    },
    {
     "file": {
-     "path": "se.toml",
-     "text": "format = \"settings/1\"\n\n[learn]\nretro_every = 2\n"
+     "path": "se.yaml",
+     "text": "learn.retro_every: 2\n"
     }
    },
    {
@@ -503,8 +503,8 @@
    },
    {
     "file": {
-     "path": "se.toml",
-     "text": "format = \"settings/1\"\n\n[step.vet-build]\nmanual = \"refuse\"\n"
+     "path": "se.yaml",
+     "text": "step.vet-build.manual: refuse\n"
     }
    },
    {
@@ -574,8 +574,8 @@
    },
    {
     "file": {
-     "path": "se.toml",
-     "text": "format = \"settings/1\"\n\n[learn]\nretro_every = 1\n"
+     "path": "se.yaml",
+     "text": "learn.retro_every: 1\n"
     }
    },
    {
@@ -653,8 +653,8 @@
    },
    {
     "file": {
-     "path": "se.toml",
-     "text": "format = \"settings/1\"\n\n[learn]\nretro_every = 1\n"
+     "path": "se.yaml",
+     "text": "learn.retro_every: 1\n"
     }
    },
    {

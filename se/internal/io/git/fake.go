@@ -50,19 +50,21 @@ type Fake struct {
 	Tree  *files.Fake
 	Clock sio.Clock
 	// Global holds the writes to Git's global settings (SetIdentity); identity is the identity Git commits with.
-	Global   map[string]string
-	identity *[2]string
-	repo     bool
-	head     string // the current branch, or "HEAD" when detached: the ref "HEAD" then holds the commit
-	refs     map[string]string
-	commits  map[string]*commit
-	remotes  map[string]string   // name -> url
-	bares    map[string]*Bare    // url -> bare repository
-	config   map[string]string   // git config: init.defaultBranch, branch.<name>.remote
-	heads    map[string]string   // remote -> the branch its HEAD names (origin/HEAD)
-	tags     map[string]string   // tag name -> the commit it names
-	stashes  []map[string][]byte // what each Stash put aside, by path; nil bytes: the file was deleted
-	n        int
+	Global    map[string]string
+	identity  *[2]string
+	repo      bool
+	head      string // the current branch, or "HEAD" when detached: the ref "HEAD" then holds the commit
+	refs      map[string]string
+	commits   map[string]*commit
+	remotes   map[string]string   // name -> url
+	bares     map[string]*Bare    // url -> bare repository
+	config    map[string]string   // git config: init.defaultBranch, branch.<name>.remote
+	heads     map[string]string   // remote -> the branch its HEAD names (origin/HEAD)
+	tags      map[string]string   // tag name -> the commit it names
+	stashes   []map[string][]byte // what each Stash put aside, by path; nil bytes: the file was deleted
+	n         int
+	worktrees map[string]*worktree // folder -> working tree (AddWorktree)
+	occupied  map[string]bool      // folders that are there (Occupy)
 	// Made holds the repositories New made, by folder, with the branch each starts on (a test reads it: the fake
 	// keeps no .git folder).
 	Made map[string]string
@@ -612,20 +614,17 @@ func (f *Fake) far(remote string) (*Bare, error) {
 	return nil, fmt.Errorf("fatal: '%s' does not appear to be a git repository\nfatal: Could not read from remote repository.\n\nPlease make sure you have the correct access rights\nand the repository exists.", url)
 }
 
-// Fetch: see sio.VersionControl. The remote's branches come to <remote>/<branch>, its tags to the tags.
-func (f *Fake) Fetch(remote string) error {
+// Fetch: see sio.VersionControl. The remote's one branch comes to <remote>/<branch>; no other branch, no tag.
+func (f *Fake) Fetch(remote, branch string) error {
 	b, err := f.far(remote)
 	if err != nil {
 		return err
 	}
-	for branch, id := range b.Refs {
-		f.refs[remote+"/"+branch] = id
+	id, ok := b.Refs[branch]
+	if !ok {
+		return fmt.Errorf("fatal: couldn't find remote ref %s: %w", branch, sio.ErrNotFound)
 	}
-	for t, id := range b.Tags {
-		if _, ok := f.tags[t]; !ok {
-			f.tags[t] = id
-		}
-	}
+	f.refs[remote+"/"+branch] = id
 	return nil
 }
 
@@ -734,7 +733,7 @@ func (f *Fake) BranchDelete(name string) error {
 		return ErrNoRepo
 	case name == "HEAD" || f.isRemoteRef(name) || !ok:
 		return fmt.Errorf("error: branch '%s' not found", name)
-	case name == f.head:
+	case name == f.head || f.inWorktree(name):
 		return fmt.Errorf("error: cannot delete branch '%s' checked out", name)
 	}
 	delete(f.refs, name)

@@ -1,0 +1,7 @@
+{"version": 1, "files": [], "names": ["Ben Okafor"],
+ "comments": [
+  {"id": "c-ben-1", "author": "Ben Okafor", "created": "2026-12-14T10:00:00Z", "state": "open",
+   "body": {"mediaType": "text/plain", "text": "The table is too wide on my phone."},
+   "target": {"chapter": "queue"}}
+ ],
+ "decisions": []}

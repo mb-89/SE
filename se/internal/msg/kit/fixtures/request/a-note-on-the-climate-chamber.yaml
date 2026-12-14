@@ -1,0 +1,9 @@
+# notes/add, example "a note on the climate chamber": the ask of a typed /se:note.
+type: request
+v: 1
+kind: notes/add
+args:
+  text: check whether the cold start test needs a climate chamber
+actor: person
+proof: typed command
+session: s-41

@@ -23,7 +23,7 @@ func proseWorld(t *testing.T, settings, text string) (sio.IO, *files.Fake) {
 	tree := files.NewFake(files.Rules{Owners: files.Default()})
 	g := git.NewFake(tree)
 	g.Init("main")
-	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\n"+settings))
+	_ = tree.Seed("se.yaml", []byte(settings))
 	_ = tree.Seed("docs/a.md", []byte(text))
 	if _, err := g.CommitAll("start\n\nSE-Setting: x=y", false); err != nil {
 		t.Fatal(err)
@@ -46,18 +46,18 @@ func TestProseFindings(t *testing.T) {
 		t.Fatalf("open: %+v", open)
 	}
 	_ = x.Files.(*files.Fake).Seed("docs/a.md", []byte("# A\n\nThis text uses the tool.\n"+strings.TrimPrefix(longSentence, "One ")+"\n"))
-	if a := Check(x, []string{"--all"}); a.Kind != cli.Done || a.Result != "checked 2 files: 0 findings" {
+	if a := Check(x, []string{"--all"}); a.Kind != cli.Done || a.Result != "checked 1 files: 0 findings" {
 		t.Fatalf("fixed: %+v", a)
 	}
 	if open, _ := Open(x); len(open) != 0 {
 		t.Fatalf("open after the fix: %+v", open)
 	}
 	// The person's level of the rule applies; a rule switched off finds nothing.
-	x, _ = proseWorld(t, "rule.doc-003.level = \"error\"\n", text)
+	x, _ = proseWorld(t, "rule.doc-003.level: error\n", text)
 	if a := Check(x, []string{"docs/a.md"}); !strings.Contains(a.Result, "doc-003 error") {
 		t.Fatalf("level error: %+v", a)
 	}
-	x, _ = proseWorld(t, "rule.doc-003.on = false\n", text)
+	x, _ = proseWorld(t, "rule.doc-003.on: false\n", text)
 	if a := Check(x, []string{"docs/a.md"}); a.Result != "0 findings" {
 		t.Fatalf("off: %+v", a)
 	}

@@ -891,10 +891,10 @@ func pathRefusal(e entry, p string) *refusal {
 }
 
 // inside gives a file the entry e names: its file, or a file in its folder. A file in a folder entry stands as
-// chat.toml, as the chat layers in .se/sessions/ are named (C04).
+// chat.yaml, as the chat layers in .se/sessions/ are named (C04).
 func inside(e entry) string {
 	if strings.HasSuffix(e.Match, "/") {
-		return path.Clean(e.Match) + "/chat.toml"
+		return path.Clean(e.Match) + "/chat.yaml"
 	}
 	return path.Clean(e.Match)
 }

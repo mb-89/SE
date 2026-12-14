@@ -11,11 +11,14 @@ import (
 	"strings"
 
 	"se/internal/agent/hookclient"
+	"se/internal/agent/typed"
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
 	"se/internal/io/git"
+	"se/internal/io/osdoor"
+	"se/internal/io/statedir"
 )
 
 func main() {
@@ -32,7 +35,7 @@ func main() {
 	}
 	top := git.Top(dir)
 	h := seHub(env, top)
-	code, out, errs := hookclient.Run(in, env, h, disk(env, top))
+	code, out, errs := hookclient.RunWith(in, env, h, disk(env, top), stateNotes(top))
 	h.Close()
 	os.Stdout.WriteString(out)
 	os.Stderr.WriteString(errs)
@@ -69,4 +72,17 @@ func seHub(env map[string]string, top string) *hub.Lazy {
 		}
 		return hub.OpenSE(m, clock.Real{}, env, top, hub.Embedded(), o)
 	})
+}
+
+// stateNotes opens the state folder of the project at top for the agent's note (AB6 T5); nil when it cannot.
+func stateNotes(top string) typed.Notes {
+	root, err := statedir.Root(osdoor.Real{}, hub.Workspace(top))
+	if err != nil {
+		return nil
+	}
+	n, err := statedir.Open(root, top)
+	if err != nil {
+		return nil
+	}
+	return n
 }

@@ -126,7 +126,7 @@
    "exit": 0,
    "stdout_starts": "showcase project: se-showcase-20261208-192720",
    "files": {
-    "se-showcase-20261208-192720/se.toml": "format = \"settings/1\"",
+    "se-showcase-20261208-192720/se.yaml": "",
     ".fake/claude.log": "--agent se The project: a tool that renames photos by the date they were taken. What do we do next?\t<terminal>"
    },
    "count": {

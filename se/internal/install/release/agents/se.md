@@ -28,7 +28,7 @@ How you use SE:
 - Run SE in the shell, one command at a time: `se <command>`. `se state` gives the steps done, open and next;
   `se help` lists the steps and tools; `se <tool> --help` gives the usage of a tool.
 - Do the work of a step or tool through it: `se new` starts a project (also for a new idea with no repository
-  yet), `se decide` writes a decision record, `se explain` says which guidance you follow now and why,
+  yet), `se explain` says which guidance you follow now and why,
   `se checkpoint` commits the output of a step (commit a step's output with it, not with `git commit`). Each
   answer of SE that names a remedy tells you the next command.
 - When `se` does not run (command not found), say so to the person, with the session start's remedy.

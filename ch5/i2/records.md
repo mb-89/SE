@@ -665,8 +665,9 @@ entry is named here. The usage itself is in the stories (`stories/`).
 
 ### DEC-U5 One filter language (from the 6.1 walk)
 
-- **Change:** Every list in the shell, the session and the pages takes quackitect's filter: words, `name: value`,
-  `and`, `or`, `not`, brackets, KQL wildcards and Lucene `/regular expressions/`.
+- **Change:** Every list in the shell, the session and the pages takes one filter language: Obsidian Bases. The box
+  also takes quackitect's filter as its short form (words, `name: value`, `and`, `or`, `not`, brackets, KQL wildcards
+  and Lucene `/regular expressions/`) and turns it into Bases. Text changed with IT3.1, as blessed.
 - **Why:** Reuse, and one language to learn. The trace filter also replaces a delta function: `iteration: 2 and
   downstream: CR-4`. Delta reviews at each gate are parked.
 - **Applies to:** a new facet, IF4.c (the cockpit), the trace.
@@ -1552,3 +1553,57 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
 - **Why:** The person, on IS1.1 and VC3.1 needing labels in the forge contract: "Just do it, if it makes sense. Not
   every contract change needs me. This is not substantial."
 - **Applies to:** contracts.cue, the worker brief ("Do not change contracts.cue"), the integrator.
+
+### DEC-U76 The integrator accepts an output that went to plan
+
+- **Change:** The integrator accepts a worker's output without the person when all of these hold:
+  1. It has no question for the person, and no choice taken alone that changes a contract, a record or what the
+     person sees.
+  2. Its deviations are details that do not change what a later package gets. With 3 or more dependents, it has
+     no deviation.
+  3. The outcome is reached as blessed. A part that waits for an unbuilt package goes into that package's card.
+  4. Each finding that changes a later package goes into that package's card. The person sees it when they bless
+     that card. A finding with no effect stays in the output.
+  5. Every item it depends on is accepted, and the Go checks pass after the merge into night.
+  6. The integrator does not accept its own work.
+- **Record:** the label `se:accepted` and a comment "Accepted by the integrator (DEC-U76): " with one line why. It
+  has no `se:answer` marker, so it never looks like the person's answer. The cockpit lists these items under
+  "Accepted by the integrator", each with Send back.
+- **Why:** The person: "Anything that had no deviations and completely went to plan, I shouldn't bless. The more
+  dependencies it has, or the more deviations or open points, we should know." Findings that change a later
+  package matter most; a finding with no effect is not important.
+- **Applies to:** the integrator, the cockpit (CP1.3), the worker brief.
+
+### DEC-U77 The cockpit is the downloadable file, and its views live in it
+
+- **Change:** SE's cockpit is the one HTML file of DEC-U43 (`tools/cockpit/cockpit.html`), which the person downloads
+  and opens. It reads GitHub live (issues, and repository files where a view needs them), so SE need not run. In the
+  terms of DEC-U54 it is the cockpit's snapshot: it holds no data.
+  - The cockpit views of the plan (frame, plan, progress, process, trace, settings) are views in this file, not pages
+    that SE serves. Each view stays its own package with the person as reviewer.
+  - The queue view is the file's queues (CP1). WQ6 goes.
+  - A filter in the file runs in the browser: the one filter language (DEC-U5) as WebAssembly or as a port.
+- **Why:** The person: "The thing that I downloaded, that's how we're going to do the cockpit. I want to have it like
+  that in the future, downloadable HTML."
+- **Applies to:** CP1, PG5 to PG10, WQ6 (dropped), DEC-U43, DEC-U54 (the cockpit's snapshot is this file).
+
+### DEC-U78 Templates load like the style: one generic set, overlaid
+
+- **Change:** SE's generic templates live in the repository se-templates, as the generic style lives in
+  obs-html-style-generic. Every project loads them. A project or another repository adds templates, and a later set
+  overlays an earlier one by name; the project's own set comes last.
+  - One mechanism loads every template, SE's own included. No element has a path of its own for "built-in"
+    templates.
+  - se-templates is a component (ST1.6). The templates now embedded in `se/process/templates/` move there.
+- **Why:** The person: "We only use one mechanism for everything. Templates are the same as style. We have a generic
+  set of templates that we always load, and others can load others. They overlay."
+- **Applies to:** PS2.1, PS2.6 to PS2.9, EX1.3, ST1.6, se-templates.
+
+### DEC-U79 A page design input comes with a clickable HTML mockup
+
+- **Change:** The design input of every package of kind page comes with a mockup: one HTML file on obs-html that the
+  person clicks through and comments on. It shows each state of the page with made-up data. The mockup is
+  `ch7/i2/packages/<ID>.mockup.html`, linked first under "For the person".
+- **Why:** The person: "Every page design input comes with a clickable HTML mockup, yes, and we're going to spend a
+  lot of time on those." Human review uses HTML.
+- **Applies to:** the worker brief, every page package (PG2.3, PG5 to PG15, CP1).

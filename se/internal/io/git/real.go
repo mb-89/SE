@@ -393,8 +393,11 @@ func (r *Real) Remotes() ([]sio.Remote, error) {
 }
 
 // Fetch: see sio.VersionControl.
-func (r *Real) Fetch(remote string) error {
-	_, err := r.git("", "fetch", "-q", "--tags", remote)
+func (r *Real) Fetch(remote, branch string) error {
+	_, err := r.git("", "fetch", "-q", "--no-tags", remote, "+refs/heads/"+branch+":refs/remotes/"+remote+"/"+branch)
+	if err != nil && strings.Contains(err.Error(), "couldn't find remote ref") {
+		return fmt.Errorf("%w: %w", err, sio.ErrNotFound)
+	}
 	return err
 }
 

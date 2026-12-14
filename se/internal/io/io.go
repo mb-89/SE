@@ -152,8 +152,9 @@ type VersionControl interface {
 
 	// Remotes gives the remotes with their URLs, sorted by name.
 	Remotes() ([]Remote, error)
-	// Fetch brings the branches and tags of the remote into refs/remotes/<remote>/.
-	Fetch(remote string) error
+	// Fetch brings one branch of the remote into refs/remotes/<remote>/<branch>: no other branch and no tag
+	// (DEC-U60). A branch the remote does not have answers ErrNotFound.
+	Fetch(remote, branch string) error
 	// Push pushes ref; a refused push answers the remote's reason, unchanged (C26).
 	Push(remote, ref string) error
 	// PushWithLease pushes branch only when the remote's branch is at expect, the id the caller last saw there.
@@ -165,6 +166,17 @@ type VersionControl interface {
 	Tags() ([]Tag, error)
 	// Tag makes an annotated tag with the message on HEAD's commit. A tag of that name already there: an error.
 	Tag(name, message string) error
+
+	// Worktree (WE1.1).
+
+	// AddWorktree makes a new branch at base and a working tree for it in the folder dir, outside this one. A
+	// folder or a branch that is there already is refused, and nothing changes.
+	AddWorktree(dir, branch, base string) error
+	// WorktreeHooks sets the hook folder of the working tree in dir for that tree only: the main checkout and
+	// Git's global settings keep theirs. "" means no hooks at all.
+	WorktreeHooks(dir, hooks string) error
+	// RemoveWorktree removes the working tree in dir and its folder, changes included. Its branch stays.
+	RemoveWorktree(dir string) error
 }
 
 // Remote is a remote of the repository and its URL (DEC-U11: Installation finds components on them).
@@ -205,6 +217,9 @@ type Programs interface {
 	// it answers the program's exit code (an agent session, C21; CR-13 #845). A failing program is an exit code, not
 	// an error; a missing program and a program not on the list are errors, as for Run.
 	Interactive(name string, args []string, stdin stdio.Reader, stdout, stderr stdio.Writer) (exit int, err error)
+	// Tool runs a side tool that se tool built (TL1.1 L7) with the terminal handed over, as Interactive does. path
+	// is the built program's absolute path; it must be inside the door's tool cache, else the call is refused.
+	Tool(path string, args []string, stdin stdio.Reader, stdout, stderr stdio.Writer) (exit int, err error)
 	// Detach starts SE itself (this program) with the arguments in the background and does not wait for it (F30).
 	Detach(args []string) error
 	// Terminal says whether stdin is a terminal: false headless (a pipe, a file, a benchmark), where no person can
@@ -242,6 +257,8 @@ type Answer struct {
 	// Input is the tool input the harness runs in place of the call's (JSON): the door's rewrite of an agent's shell
 	// call (C29, C39 door). "" keeps the call as it is.
 	Input string
+	// Block answers a typed command (AB6 T4): the harness shows Reason to the person and runs no model turn.
+	Block bool
 }
 
 // Caller is who made a CLI call (C39): an agent's shell call names its chat; the person's call has no chat.
@@ -379,6 +396,11 @@ type IO struct {
 	At func(dir string) IO
 	// Calls are the calls the elements offer each other (package api), built once by `se` main's app.
 	Calls Calls
+	// Copy is the folder of the copy of SE that runs (absolute): the folder above the folder of the se program. Its
+	// tools/ holds the side tools' source (TL1.1 L3). CopyFiles is the files module of that folder; it writes only
+	// the tool cache .build/tools/. "" and nil where the caller hands none.
+	Copy      string
+	CopyFiles Files
 	// Hub is the machine's hub (HUB1.2): each element instance opens its port on it. nil where the caller hands none.
 	Hub Hub
 }

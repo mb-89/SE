@@ -84,9 +84,24 @@ function createFake(opts = {}) {
     fake.tick += 1;
     return Object.assign({ id: fake.nextCommentId++, user: { login: 'pat-person', type: 'User' }, body: '', performed_via_github_app: null, created_at: fake.now() }, c);
   };
-  fake.change = (n, fn, r) => { const iss = fake.issuesOf(r || home).get(n); fn(iss); fake.touch(iss); };
+  fake.change = (n, fn, r) => {
+    const iss = fake.issuesOf(r || home).get(n);
+    const before = iss.labels.slice();
+    fn(iss); fake.touch(iss);
+    iss.events = iss.events || [];
+    for (const l of iss.labels) if (!before.includes(l)) iss.events.push({ event: 'labeled', label: l, at: fake.now() });
+    for (const l of before) if (!iss.labels.includes(l)) iss.events.push({ event: 'unlabeled', label: l, at: fake.now() });
+  };
   fake.requests = (pred) => fake.log.filter(pred);
 
+  // Dependencies: spec.blockedBy = [{repo, number}] (or numbers in the same repository); else the plain count.
+  const blockersOf = (iss) => (iss.blockedBy || []).map((b) => (typeof b === 'number' ? { repo: iss.repo, number: b } : b))
+    .map((b) => fake.issuesOf(b.repo).get(b.number)).filter(Boolean);
+  function depSummary(iss) {
+    if (!iss.blockedBy) return { blocked_by: iss.blocked_by, total_blocked_by: iss.blocked_by, blocking: 0, total_blocking: 0 };
+    const all = blockersOf(iss);
+    return { blocked_by: all.filter((b) => b.state === 'open').length, total_blocked_by: all.length, blocking: 0, total_blocking: 0 };
+  }
   function issueJson(iss, html) {
     const o = {
       id: iss.number * 1000, number: iss.number, title: iss.title, state: iss.state,
@@ -97,7 +112,8 @@ function createFake(opts = {}) {
       assignee: iss.assignee ? { login: iss.assignee } : null,
       assignees: iss.assignee ? [{ login: iss.assignee }] : [],
       comments: iss.comments.length,
-      issue_dependencies_summary: { blocked_by: iss.blocked_by, total_blocked_by: iss.blocked_by, blocking: 0, total_blocking: 0 },
+      repository_url: 'http://127.0.0.1/repos/' + iss.repo,
+      issue_dependencies_summary: depSummary(iss),
     };
     if (html) o.body_html = iss.body_html != null ? iss.body_html : renderMarkdown(iss.body);
     return o;
@@ -151,6 +167,11 @@ function createFake(opts = {}) {
     }
     fake.log.push(rec);
     if (fake.delayMs) await new Promise((r) => setTimeout(r, fake.delayMs));
+    // Per request: a delay (ms) and a failure ({status, body, headers}), both chosen by the test from the request.
+    const d = fake.delayFn && fake.delayFn(rec);
+    if (d) await new Promise((r) => setTimeout(r, d));
+    const fl = fake.failFn && fake.failFn(rec);
+    if (fl) return send(res, rec, fl.status, fl.body || { message: 'fail' }, fl.headers || {});
     if (fake.failWrite && req.method !== 'GET') {
       const f = fake.failWrite; fake.failWrite = null;
       return send(res, rec, f.status, f.body || { message: 'write failed' }, f.headers || {});
@@ -167,7 +188,7 @@ function createFake(opts = {}) {
 
     if (req.method === 'GET' && u.pathname === '/user') return sendGet(req, res, rec, { login, type: userType(login) });
 
-    const m = /^\/repos\/([^/]+)\/([^/]+)\/issues(?:\/(\d+)(?:\/(comments|labels)(?:\/([^/]+))?)?)?$/.exec(u.pathname);
+    const m = /^\/repos\/([^/]+)\/([^/]+)\/issues(?:\/(\d+)(?:\/(comments|labels|events|dependencies)(?:\/([^/]+))?)?)?$/.exec(u.pathname);
     if (!m) return send(res, rec, 404, { message: 'Not Found' });
     const rkey = m[1] + '/' + m[2];
     if (fake.forbidden.has(rkey)) return send(res, rec, 403, { message: 'Resource not accessible by personal access token' });
@@ -208,7 +229,16 @@ function createFake(opts = {}) {
       const last = Math.max(1, Math.ceil(all.length / per));
       const extra = {};
       if (page < last) extra.Link = '<http://127.0.0.1' + u.pathname + '?per_page=' + per + '&page=' + (page + 1) + '>; rel="next", <http://127.0.0.1' + u.pathname + '?per_page=' + per + '&page=' + last + '>; rel="last"';
-      return sendGet(req, res, rec, all.slice((page - 1) * per, page * per), extra);
+      const rows = all.slice((page - 1) * per, page * per).map((c) => (html ? Object.assign({ body_html: renderMarkdown(c.body) }, c) : c));
+      return sendGet(req, res, rec, rows, extra);
+    }
+    if (m[4] === 'dependencies' && m[5] === 'blocked_by' && req.method === 'GET') {
+      fake.depReads = (fake.depReads || 0) + 1;
+      return sendGet(req, res, rec, blockersOf(iss).map((b) => issueJson(b, false)));
+    }
+    if (m[4] === 'events' && req.method === 'GET') {
+      fake.eventReads = (fake.eventReads || 0) + 1;
+      return sendGet(req, res, rec, (iss.events || []).map((e, k) => ({ id: k + 1, event: e.event, label: e.label ? { name: e.label } : undefined, created_at: e.at })));
     }
     if (m[4] === 'comments' && req.method === 'POST') {
       const b = await readBody(req);

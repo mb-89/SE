@@ -102,7 +102,7 @@ func (m *memory) setup(c *Case, step string, v any) error {
 			return err
 		}
 		if step == "se_project" {
-			if err := m.files.Seed("se.toml", []byte("format = \"settings/1\"\n")); err != nil {
+			if err := m.files.Seed("se.yaml", []byte("{}\n")); err != nil {
 				return err
 			}
 			_, err := m.git.CommitAll("se project", false)
@@ -468,7 +468,7 @@ func TestMemoryWorld(t *testing.T) {
 	if err := m.git.Push("origin", "main"); err == nil || !strings.Contains(err.Error(), "pre-receive hook declined") {
 		t.Errorf("push: %v", err)
 	}
-	if s, ok := st.Files[".se/sessions/c1.toml"]; !ok || s != "rule.tst-002.level = \"warning\"\n" {
+	if s, ok := st.Files[".se/sessions/c1.yaml"]; !ok || s != "rule.tst-002.level: warning\n" {
 		t.Errorf("chat file %q", s)
 	}
 	if s := st.Files[".se/op.log"]; !strings.Contains(s, "/se-config set rule.tst-002.level warning") || !strings.Contains(s, "sha256=") {

@@ -12,10 +12,12 @@ import (
 	"time"
 
 	"se/internal/agent/start"
+	"se/internal/agent/typed"
 	sio "se/internal/io"
 	"se/internal/io/harness"
 	"se/internal/io/releases"
 	"se/internal/msg"
+	"se/internal/registry"
 )
 
 // Instance is the element instance of the client in wiring.yaml.
@@ -33,10 +35,18 @@ const (
 // Run answers one hook event on h, with fs to read the files of the identity at a session start (AB1.3): the exit
 // code, standard output and standard error for the harness.
 func Run(stdin []byte, env map[string]string, h sio.Hub, fs start.Reader) (int, string, string) {
+	return RunWith(stdin, env, h, fs, nil)
+}
+
+// RunWith is Run with notes, the state folder door of the agent's note (AB6 T5); nil: the agent is not told.
+func RunWith(stdin []byte, env map[string]string, h sio.Hub, fs start.Reader, notes typed.Notes) (int, string, string) {
 	ad := harness.Real{}
 	ev, err := ad.Event(stdin)
 	if err != nil { // no event SE reads: it passes (C29)
 		return 0, "", ""
+	}
+	if a, ok := typedAnswer(ev, h, notes); ok { // AB6: typed commands, the agent's note, and the senders of a prompt
+		return ad.Answer(a)
 	}
 	if s, ok := session(ev, env); ok {
 		a := identify(ev, env, fs)
@@ -68,6 +78,24 @@ func Run(stdin []byte, env map[string]string, h sio.Hub, fs start.Reader) (int, 
 		reason += "; expected: " + v.Expectation
 	}
 	return ad.Answer(sio.Answer{Event: ev.Kind, Refuse: true, Reason: reason, Remedy: v.Remedy})
+}
+
+// typedAnswer answers the events of AB6: a typed /se: command that does not need the agent, the agent's note on
+// the next prompt, and a sender's call with a /se: line, which is refused before guard/check. false: none of them.
+func typedAnswer(ev sio.Event, h sio.Hub, notes typed.Notes) (sio.Answer, bool) {
+	switch ev.Kind {
+	case "typed-command":
+		tools, err := registry.Default()
+		if err != nil {
+			return sio.Answer{Event: ev.Kind, Block: true, Reason: "se: refused: " + err.Error()}, true
+		}
+		return typed.Hook{Tools: tools, Hub: h, Notes: notes}.Typed(ev)
+	case "prompt":
+		return typed.Hook{Notes: notes}.Prompt(ev)
+	case "pre-tool":
+		return typed.Sender(ev)
+	}
+	return sio.Answer{}, false
 }
 
 // Home gives the person's home folder under env.
