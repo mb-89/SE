@@ -1,4 +1,4 @@
-package main
+package hookclient
 
 import (
 	"testing"
@@ -12,8 +12,8 @@ import (
 
 // C1: session/events "Writes example 'a compaction'".
 func TestContractSessionEventsCompaction(t *testing.T) {
-	h := fakehub.New(t, instance)
-	if code, out, errs := run([]byte(`{"session_id":"s-41","hook_event_name":"PreCompact","trigger":"auto"}`), nil, h.Hub()); code != 0 || out != "" || errs != "" {
+	h := fakehub.New(t, Instance)
+	if code, out, errs := Run([]byte(`{"session_id":"s-41","hook_event_name":"PreCompact","trigger":"auto"}`), withBar(nil), h.Hub(), barWorld()); code != 0 || out != "" || errs != "" {
 		t.Errorf("PreCompact: exit %d, stdout %q, stderr %q", code, out, errs)
 	}
 	v := h.Read("session/events")
@@ -27,13 +27,13 @@ func TestContractSessionEventsCompaction(t *testing.T) {
 // C3: session/events "Writes within the invariant": each message of the recorded session meets its type and the
 // kit's check.
 func TestContractSessionEventsInvariant(t *testing.T) {
-	h := fakehub.New(t, instance)
+	h := fakehub.New(t, Instance)
 	for range 3 {
 		h.Script(fakehub.Call{Name: "guard/check", Reply: reply(allow())})
 	}
 	n := 0
 	for _, ev := range events(t) {
-		run(ev, map[string]string{"SE_ROLE": "worker", "SE_PACKAGE": "WP-12"}, h.Hub())
+		Run(ev, withBar(map[string]string{"SE_ROLE": "worker", "SE_PACKAGE": "WP-12"}), h.Hub(), barWorld())
 		if k := kind(ev); k != "SessionStart" && k != "PreCompact" && k != "SessionEnd" {
 			continue
 		}

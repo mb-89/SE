@@ -70,7 +70,8 @@ not an event
 	})
 	_ = tree.Seed("c/c.go", []byte("package c\n\n// C changed.\n"))
 	a := Test(x, nil, nil)
-	if a.Kind != cli.Done || a.Result != "1 selected of 3 (changed: 1 file); 1 passed in 9 s\nb/b_test.go::TestB: pass" {
+	if a.Kind != cli.Done || a.Result != "1 selected of 3 (changed: 1 file); 1 passed in 9 s\nb/b_test.go::TestB: pass\n"+
+		"2 not run: not touched by the change" {
 		t.Fatalf("got %+v", a)
 	}
 	l, _ := x.Git.Log("HEAD")
@@ -95,17 +96,19 @@ not an event
 	}
 }
 
-// C19 use 2: --all runs every test with no pass kept for its inputs; a test that fails is named and is the error
-// finding tst-001 (F27); a package that does not build fails its tests; each test runs once (CR-13 #827).
+// C19 use 2: --all runs every touched test with no pass kept for its inputs (CK3.1: the ask "all" AND the touched
+// set; a go.mod change touches all); a test that fails is named and is the error finding tst-001 (F27); a package
+// that does not build fails its tests; each test runs once (CR-13 #827).
 func TestGoAll(t *testing.T) {
-	x, _, p, _ := goWorld(t)
+	x, tree, p, _ := goWorld(t)
+	_ = tree.Seed("go.mod", []byte("module m\n\ngo 1.24\n\n// changed\n"))
 	p.Teach("go test -json -count=1 -run ^(TestA|TestA2|TestB)$ m/a m/b", sio.Result{Exit: 1, Stdout: `{"Action":"pass","Package":"m/a","Test":"TestA"}
 {"Action":"fail","Package":"m/a","Test":"TestA2"}
 {"Action":"fail","Package":"m/a"}
 {"Action":"fail","Package":"m/b"}
 `})
 	a := Test(x, []string{"--all"}, nil)
-	if a.Kind != cli.Done || !strings.HasPrefix(a.Result, "3 selected of 3 (all); 1 passed, 2 failed in 0 s\na/a_test.go::TestA: pass\n") {
+	if a.Kind != cli.Done || !strings.HasPrefix(a.Result, "3 selected of 3 (changed: 1 file); 1 passed, 2 failed in 0 s\na/a_test.go::TestA: pass\n") {
 		t.Fatalf("got %+v", a)
 	}
 	if len(a.Warnings) != 1 || a.Warnings[0].Cause != "2 tests failed: a/a_test.go::TestA2, b/b_test.go::TestB" {
@@ -118,7 +121,7 @@ func TestGoAll(t *testing.T) {
 	p.Teach("go test -json -count=1 -run ^(TestA2|TestB)$ m/a m/b", sio.Result{Stdout: `{"Action":"pass","Package":"m/a","Test":"TestA2"}
 {"Action":"pass","Package":"m/b","Test":"TestB"}
 `})
-	if a := Test(x, []string{"--all"}, nil); !strings.HasPrefix(a.Result, "2 selected of 3 (all); 2 passed") {
+	if a := Test(x, []string{"--all"}, nil); !strings.HasPrefix(a.Result, "2 selected of 3 (changed: 1 file); 2 passed") {
 		t.Fatalf("again: %+v", a)
 	}
 	if b, _ := x.Files.Read(".se/findings.json"); strings.Contains(string(b), "tst-001") {
@@ -217,7 +220,8 @@ func TestGoModuleInASubfolder(t *testing.T) {
 
 // C43 use 8, Q15 (CR-13 #825): a run longer than 1 s prints a progress line on stderr at least once a minute.
 func TestProgress(t *testing.T) {
-	x, _, p, c := goWorld(t)
+	x, tree, p, c := goWorld(t)
+	_ = tree.Seed("a/a.go", []byte("package a\n\n// A changed.\n"))
 	calls := 0
 	p.TeachProgram("go", func(args []string, _ string) sio.Result {
 		calls++
