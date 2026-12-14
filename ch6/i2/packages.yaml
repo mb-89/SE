@@ -55,7 +55,7 @@ carried:
   R63-15 manifest enabler before RG1, EX1, ST1: "MF1, an enabler; RG1, EX1 and ST1 take it as input"
   R63-30 Clock and Programs as enablers: "CL1 and PR1, enablers"
   owner of the filter language: "Items (IT3); the shell, the session and the pages use items/query"
-  A26 pages from a cloud session: "SP9, before PG1.2"
+  A26 pages from a cloud session: "SP9 sent back by the person; DEC-U43 answers it: the cockpit is a page on GitHub (CP1)"
   Q21 Git inside SE's process: "SP10 probes it before VC1.1"
   status bar, se status, filter, components, editable mode: "AB5, WQ7.6, IT3, IN1.8 with ST1.6, ST1.7"
   UN1, SP3, TL1, TL2 without a story: "kept; Story 15 uses se tool call-listener and se tool undo"
@@ -264,9 +264,9 @@ groups:
     review: person
     packages:
       PG1.1: {title: Page frame, kind: port, serves: [IF4.c], in: [MSG1.2], do: "Build one self-contained page frame on obs-html.", out: base page frame, where: [se/internal/pages/frame/], test: "a page opens offline in one file", refs: ["obs-html and obs-html-style-generic: the frame and style to reuse (DEP6)"]}
-      PG1.2: {title: Server first, own data second, kind: feature, serves: [DEC-2a], in: [PG1.1, SP9, MSG1.2], do: "Ask SE's server first, fall back to the page's own data.", out: data source switch, where: [se/internal/pages/data/], test: "live with SE running, from its own data without", names: [pages/open]}
+      PG1.2: {title: Server first, own data second, kind: feature, serves: [DEC-2a], in: [PG1.1, MSG1.2], do: "Ask SE's server first, fall back to the page's own data.", out: data source switch, where: [se/internal/pages/data/], test: "live with SE running, from its own data without", names: [pages/open]}
       PG1.3: {title: Save in place, kind: feature, serves: [DEC-2b, IF5.b], in: [PG1.1, SP5], do: "Save answers in place, or download where the browser cannot.", out: save in place, where: [se/internal/pages/save/], test: "saved in place in Chrome and Edge, downloaded elsewhere"}
-      PG1.4: {title: One style, view and form, kind: feature, serves: [IF4.c, F44.c], in: [PG1.1], do: "Render any template as a view in the one style.", out: view rendering, where: [se/internal/pages/view/], test: "every template renders as a view from the base"}
+      PG1.4: {title: One style, view and form, kind: feature, serves: [IF4.c, F44.c], in: [PG1.1], do: "Render any template as a view in the one style.", out: view rendering, where: [se/internal/pages/view/], test: "every template renders as a view from the base", held: "Sent back by the person. Waits until CP1 (queue and cockpit) is built. Next design starts from three modes per template: standalone HTML page; embedded in the flow of another page; row in a table whose header values the table chooses from front matter, expandable to the full template content."}
       PG1.5: {title: Page test kit, kind: tool, serves: [IF4.f], in: [PG1.1], do: "Test a page in a real browser with screenshots and server refusals.", out: page test kit, where: [se/tests/pages/], test: "a clipped label, an overflow and an enabled unavailable action each fail the kit"}
 
   # ---------------------------------------------------------------- spikes after the enabler phase
@@ -298,14 +298,6 @@ groups:
     review: agent
     packages:
       SP8: {title: Notes artifact spike, kind: spike, serves: [IF1.f], in: [], do: "Probe writing, listing and deleting notes in a private artifact through the agent.", out: spike note, where: [ch5/i2/spikes/notes-artifact/], test: "each case held or failed per harness, local and cloud (RAID A28)"}
-
-  SP9:
-    title: Pages from a cloud session
-    element: Pages
-    phase: enabler
-    review: agent
-    packages:
-      SP9: {title: Cloud pages spike, kind: spike, serves: [IF4.f], in: [], do: "Probe how a person opens and answers a page from a cloud session.", out: spike note, where: [ch5/i2/spikes/cloud-pages/], test: "each route held or failed (RAID A26)"}
 
   SP10:
     title: Git inside SE's process
@@ -828,7 +820,7 @@ groups:
     element: Work queue
     review: person
     packages:
-      CP1: {title: Cockpit as one HTML file on GitHub, kind: tool, serves: [DEC-U43, DEC-U27, IF6.b], in: [SP4, SP5], do: "Show the person's three queues from GitHub issues and write their answers back.", out: cockpit page, where: [tools/cockpit/], test: "opens from disk with no install; a bless writes a label and a comment; an unchanged poll costs no rate; the token help walks a first use"}
+      CP1: {title: Cockpit as one HTML file on GitHub, kind: tool, serves: [DEC-U43, DEC-U27, IF6.b, IF4.f], in: [SP4, SP5], do: "Show the person's three queues from GitHub issues and write their answers back.", out: cockpit page, where: [tools/cockpit/], test: "opens from disk with no install; a bless writes a label and a comment; an unchanged poll costs no rate; the token help walks a first use"}
 
   EX1:
     title: Help

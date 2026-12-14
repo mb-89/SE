@@ -1,0 +1,18 @@
+hub ready (exec to standing file): 8.54ms
+cold start through the hub, caller's view (no responders, hub.start, answer): n 20, p50 4.783ms, p99 5.866ms, max 6.701ms
+  of which hub.start (exec, connect, subscribe, ready): n 20, p50 4.299ms, p99 4.959ms, max 5.921ms
+2 KB round trip, long-lived client, se.inhub.echo: n 10000, p50 140µs, p99 296µs, max 2.507ms
+2 KB round trip, long-lived client, se.rt.get: n 10000, p50 223µs, p99 374µs, max 3.638ms
+12 module processes: 12 processes, RSS sum 94.4 MB, each 7.7 to 8.1 MB; hub RSS 22.0 MB
+swap overlap: hub.swap request to done: n 10, p50 15.901ms, p99 17.084ms, max 17.142ms
+swap overlap: swap request to first answer of the new version: n 10, p50 5.469ms, p99 6.133ms, max 6.159ms
+swap overlap: longest gap between two answers (caller asks every 1 ms): n 10, p50 2ms, p99 3.06ms, max 3.26ms
+swap overlap: failed requests per swap: [0 0 0 0 0 0 0 0 0 0]
+swap hard: hub.swap request to done: n 10, p50 5.896ms, p99 6.808ms, max 7.246ms
+swap hard: swap request to first answer of the new version: n 10, p50 2.000807s, p99 2.001713s, max 2.001759s
+swap hard: longest gap between two answers (caller asks every 1 ms): n 10, p50 2.00098s, p99 2.002183s, max 2.002977s
+swap hard: failed requests per swap: [1 1 1 1 1 5 1 1 1 1]
+crash of one module: next ask to answer (restart through the hub): n 10, p50 5.111ms, p99 6.548ms, max 6.894ms
+crash: the other module answered after each crash: yes
+3 workspaces x 5 SE instances x 5 modules: module processes 15 (expected 15, not 75); hub plus modules RSS 141.4 MB; all 15 instances served in 56ms
+3 workspaces x 5 SE instances x 12 modules: module processes 36 (expected 36, not 180); hub plus modules RSS 308.9 MB; all 15 instances served in 115ms
