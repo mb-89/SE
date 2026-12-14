@@ -27,8 +27,8 @@ always reviews the HTML page itself; screenshots are only a tool for agents.
 3. **Your review gets the HTML:** the kit's report for a person names the HTML file to open. It never names a
    screenshot. Screenshots exist only when an agent asks for them, in a folder the agent names.
 4. **The browser:** Chromium through Playwright, which the container has. Go starts one small Node script through
-   SE's programs module and reads its answer. All rules stay in Go. Rejected: chromedp (a new Go dependency of
-   about 30 000 lines for the same browser) and checks written in JavaScript.
+   SE's programs module and reads its answer. All rules stay in Go. Rejected: chromedp (a large new Go dependency
+   for the same browser) and checks written in JavaScript.
 5. **Risk taken:** a machine with no Node and Playwright cannot run stage 2. With `SE_REAL=1` the test then fails
    and names the install; it does not skip.
 
@@ -165,7 +165,7 @@ Every function a stub (`Static`, `Actions` and `Layout` give nothing; `Check` ru
 
 Red during the build:
 
-- B-1 to B-3, B-5 (`SE_REAL=1`): `page.goto: net::ERR_FAILED at file:///…/page.html`. Playwright 1.5x routes
+- B-1 to B-3, B-5 (`SE_REAL=1`): `page.goto: net::ERR_FAILED at file:///…/page.html`. Playwright 1.63 routes
   `file:` requests too, so the catch-all abort stopped the page itself. The route now lets the page's own address
   and `data:` through.
 - K-8 (added after B-5): `a clean page: got ["stage 1 labels: input: the control has no name…"]`. A real obs-html
@@ -190,7 +190,7 @@ browser. On a page that PG1.1's frame builds, the kit finds real faults of obs-h
 - `se/tests/pages/kit.go`: `Finding`, `Availability`, `Action`, `Refusal`, `Report` (`String` names the HTML file
   first), `Kit`.
 - `se/tests/pages/static.go`: stage 1, `Static` and `Actions`. HTML from `golang.org/x/net/html`; the hiding CSS
-  rules matched with `github.com/andybalholm/cascadia` v1.3.3 (new dependency, pure Go, about 1 500 lines).
+  rules matched with `github.com/andybalholm/cascadia` v1.3.3 (new dependency, pure Go, about 2 100 lines).
 - `se/tests/pages/layout.go`: stage 2, `Layout`, on a `Snapshot` (`snapshot.go`).
 - `se/tests/pages/browser.go` and `browser.js`: `Kit.Check` and the browser script, embedded and run as
   `node -` through `programs.Sealed`. The script is about 90 lines; it measures and clicks, and decides nothing.
