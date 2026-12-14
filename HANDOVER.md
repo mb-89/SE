@@ -336,6 +336,14 @@ From `se/`:
   (Markdown notes) built into one page with obs-html. Use what they provide; do not build a page by hand. obs and
   obs-html are accepted dependencies of SE's first iteration, Python and uv included, until the Go port replaces them.
   A handover is also published as a private artifact, so that it is not lost.
+- **Bottom line up front.** Every report, retro, handover and answer opens with its bottom line. In a retro the
+  bottom line is what went badly and what we change.
+- **Forgiveness, not permission.** Decide, record the choice and carry on. A question that `ch5/i2/records.md`
+  answers is never asked again: follow the record and cite its id. Settled and not to be asked again: the proof of
+  a person (DEC-U22) and the private pattern scrub (DEC-10c). An open point is only what no record answers and is
+  hard to undo.
+- **A rule earns its keep.** A new process rule needs a failure that happened more than once or cost much. A slip
+  that happened once is accepted, not ruled against.
 - **One language.** Everything SE ships or tests is Go. This iteration's Python (chapter 6 and 7 checkers, chapter 8 tools, `tools/`, `book/gen.py`) is throw-away: port or drop it in iteration 2. obs and obs-html are the one accepted exception (above).
 - **No sub-agents.** Delegated work runs as child sessions of the current session, which the person can watch; each reports to the integrator. One branch per session; the integrator merges.
 - **Harness-neutral.** SE and its benchmark depend on no feature of one harness. Claude is built first; Copilot is
