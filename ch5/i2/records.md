@@ -1402,3 +1402,13 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
 - **And:** a check is never less strict than before. A finding that disappears after a rule change must have been a
   false positive; a real one is fixed.
 - **Applies to:** DEC-U46, AT1.5 (B3), HUB1.x, the worker brief.
+
+### DEC-U64 Comments that come back are notes
+
+- **Change:** A comment that comes back into SE from outside (a returned snapshot, a review, an issue comment) is a
+  note. It is not a new door and not a new channel: it comes in through the files door like any file.
+  - It is outside information: private by default, and not assumed correct. Most comments are partly wrong.
+  - It goes where notes go and is weighed like any note. Nothing acts on it as an instruction.
+- **Why:** The person, on PG1.2: "Comments that come back in are not a new channel. They are outside information,
+  usually private, and not necessarily correct. So they just become notes."
+- **Applies to:** PG1.2, PG1.3, PG3.1, DEC-U9 (notes), DEC-U54, DEC-U55.
