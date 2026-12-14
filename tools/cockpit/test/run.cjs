@@ -470,9 +470,10 @@ test('T21 several repositories: one queue, each row names its repository; a fail
   await page.click('[data-key="acme/obs#1"] button[data-act="bless"]');
   await until(() => fake.issuesOf('acme/obs').get(1).labels.includes('se:input-blessed'), 5000, 'blessed in acme/obs');
   eq(fake.issues.get(1).comments.length, 0, 'nothing written to acme/proj #1');
-  await until(async () => (await keys('buffer')).includes('acme/obs#1'), 5000, 'the bless seen by a poll');
+  await until(async () => (await keys('buffer')).includes('acme/obs#1'), 5000, 'the bless shown');
+  // One repository per tick: wait for two full rounds after the write, so the change is paid for.
   const p1 = await polls(page);
-  await until(async () => (await polls(page)) >= p1 + 2, 5000, 'two more polls');
+  await until(async () => (await polls(page)) >= p1 + 8, 8000, 'two full rounds of polls');
   // Plan: one group per repository, in the order of the setting.
   await page.click('#tabs [data-tab="plan"]');
   eq(JSON.stringify(await page.$$eval('#plan [data-plan-repo]', (g) => g.map((x) => x.dataset.planRepo))), '["acme/proj","acme/obs","acme/gone","acme/locked"]', 'plan groups');
