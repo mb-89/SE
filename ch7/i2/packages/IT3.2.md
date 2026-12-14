@@ -18,6 +18,7 @@ the short form or in Bases, and gets them from the warm index within 100 ms at 5
 |---|---|
 | v1 | First design. |
 | v2 | The person's answer on "downstream": the trace fields are `se.downstreamOf` and `se.upstreamOf`; a new DEC-U5 example. |
+| v3 | Blessed with a note on file times; built. Output added. |
 
 ## For the person
 
@@ -40,6 +41,11 @@ the short form or in Bases, and gets them from the warm index within 100 ms at 5
    `se status S` keeps working; `se status` also takes Bases now. Risk: low, the old cases are ported as tests.
 7. **Left out:** a shell command or session tool of its own for queries (C62-12 dropped `se items`). The cockpit
    filter box (PG5) and `cfg get <query>` (ST1.2) are the next users.
+
+## Changes at bless
+
+The person blessed v2 with a note: "not 100% sure about ctime and mtime. accepted for now, maybe revisit later". The
+design stays as it is. File times are under "Open" as a point to revisit.
 
 ## What the package does
 
@@ -132,4 +138,93 @@ tests) pass on the new filter, then the old package is deleted.
 
 ## Open
 
-None.
+1. **File times (the person's note at bless).** `file.mtime`, `file.ctime` and `file.size` are refused, because the
+   index holds no file times. To revisit later: the index could keep them per entry, read through the files door,
+   and the filter would read the clock through the clock port.
+
+## Red
+
+Each test ran first against stubs that answered "not built". Q-2 passed against the stub: `Ask` refuses a newer
+version before it reaches the query. It guards a later change. Q-9 was added in the build (see Output).
+
+- R1 `run_test.go:102: "doors and interface": not built`
+- R2 `run_test.go:138: "priority >= 2": not built`
+- R3 `run_test.go:151: not built`
+- R4 `run_test.go:181: "file.mtime > now()": not built; want a refusal at column 6`
+- R5 `run_test.go:204: "S": not built`
+- Q-1 `query_test.go:58: the answer: refused: not built. Expected: . Remedy: .`
+- Q-3 `query_test.go:109: the answer: refused: not built. Expected: . Remedy: .`
+- Q-4 `query_test.go:125: not built`
+- Q-5 `query_test.go:141: kit: the refusal has no expectation, remedy (Q5): refused: not built.`
+- Q-6 `query_test.go:173: file.hasLink("IF4"): not built`
+- Q-7 `query_test.go:203: se.downstreamOf: CR-4: not built`
+- Q-8 `a search: 0 items, not built; want 50`, `a link query: 0 items, not built; want 50000`,
+  `a state query: 0 items, not built; want 5000`
+
+## Output
+
+Outcome: a page, a check, the work queue or an agent's tool asks Items for "the items that match this filter", in
+the short form or in Bases, and gets them from the warm index within 100 ms at 50,000 items. **Reached**, with one
+limit: a file with no template matches, but it is not in the hub's answer (see "For the person" 2).
+
+### For the person
+
+1. **Built as blessed.** `items/query` answers the items that a filter matches, sorted by path, for every module
+   that the wiring lets ask. `se.downstreamOf: CR-4` gives everything downstream of CR-4.
+2. **One deviation: a file with no template is not in the hub's answer.** The contract's `#Item` needs a template,
+   and the hub refuses an item without one. In Go (`items.Query`) such a file still matches. A plain note without
+   front matter is not found through `items/query`.
+3. **`se status` takes the new filter.** `se status S` works as before, and `se status count >= 2` works now. The old
+   filter package is deleted. A bad filter now names its column: "column 1: this bracket is not closed".
+4. **Fast enough with room:** at 50,000 items a search, a link query and a state query each count 105 to 193
+   million instructions, against 472 million for 50 ms (half of Q21.b's 100 ms).
+5. **File times stay refused**, as blessed. They are under "Open" to revisit.
+
+### What was built, and where
+
+- `se/internal/items/filter/run.go`: the evaluator. `Record`, `Link`, `Check` (refuses what SE does not run, with
+  its place), `Names`, `BoxWith`, `Run`, and `Runner` (one tree over many records, with its memory kept).
+- `se/internal/items/filter/short.go`: the short form takes an optional hook for one bare word (`BoxWith`).
+- `se/internal/items/query.go`: `Query`, the record of an entry (front matter, file fields, tags, links,
+  backlinks, `se.text`, the trace), the trace kept per index generation, and the responder of `items/query`.
+- `se/internal/items/item.go`: the `Server` answers `items/query` next to `items/get` and `items/put`.
+- `se/internal/items/index.go`: the index keeps its paths in order per generation, for the queries.
+- `se/internal/cli/line.go`: `se status` runs the new filter. `se/internal/filter/` is deleted (DEC-U52).
+- Tests: `filter/run_test.go` (R1 to R5), `items/query_test.go` (Q-1 to Q-9), two new cases in
+  `cli/line_test.go` (`kind == "S"`, `count >= 2`).
+
+### How it differs from the design input
+
+- **Q-9 added, and the hub's answer leaves out files with no template.** The first green run of Q-3 failed. The hub
+  refused the answer: `the item message breaks its type: field "template" is empty or missing`.
+- **A `LinkHolder` interface and a `Runner`.** The first count of the link query was 475 million instructions, over
+  the budget of 472 million. Most of it was memory: each item made 13 allocations. Now `file.hasLink` reads the
+  reverse map of IT1.4 through a set built once per query. A `Runner` keeps the literals and the resolved links
+  between items, and the args of the calls go on one stack. The counts went down to 105 to 193 million.
+- **Body tags.** `file.tags` gives the front matter `tags` and the `#tags` of the body, without `#`. `hasTag("x")`
+  also matches `x/y`, case ignored, as Obsidian does.
+- **The old filter's `details:` field is gone.** No test or caller used it.
+- **The refusal text of `se status`** changed from "is not complete" to the place and cause of IT3.1's error.
+
+### Findings for later packages
+
+- **DI1.1 (design input check).** It asks `items/query` for every design input. The preliminary design inputs have
+  no template, so the hub's answer leaves them out. DI1.1 must read them another way, or they must get a template
+  (PS2.x).
+- **PG5 (cockpit frame), ST1.2 (`cfg get`).** Use `filter.BoxWith` and `filter.NewRunner` for any list that is
+  not items. A row gives its fields through `filter.Record`; see `countRow` in `se/internal/cli/line.go`.
+- **IF4.e end test (PG5).** Q-3 shows the same items for three asking modules and three forms of one filter. The
+  test through the shell, the session and the cockpit together is still PG5's.
+- **Scale of the trace.** `se.downstreamOf` and `se.upstreamOf` are worked out per item on first use and kept per
+  index generation. A filter over all items in a densely linked project walks the whole graph once per item. No
+  budget is asserted for it.
+- **Contains in the short form.** `se.downstreamOf: CR-4` also finds CR-40. The exact form is
+  `se.downstreamOf.contains("CR-4")`. The cockpit could offer the exact form.
+
+### Merge check
+
+MERGE_CHECK
+
+### Time
+
+TIME

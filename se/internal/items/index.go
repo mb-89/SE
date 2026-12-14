@@ -105,6 +105,10 @@ type Index struct {
 	back    map[string][]Link // path to the links that reach it (links.go)
 	gen     uint64            // the number of derives: a kept state of another generation is old (watch.go)
 	states  map[string]kept   // the kept derived states, by key (watch.go)
+
+	order    sync.Mutex // guards paths and pathsGen, which a query fills under the read lock (query.go)
+	paths    []string   // the paths in order, of generation pathsGen
+	pathsGen uint64
 }
 
 func newIndex() *Index {
