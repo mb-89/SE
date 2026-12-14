@@ -68,7 +68,9 @@ answers to the design input's questions). Their code may be thrown away, but kee
 
 ## Report
 
-Start the message with its bottom line: done or not, and what the person must know. When done, or when you
+Start the message with its bottom line: done or not. Then "For the person:" with a short list of exactly what
+the person blesses or accepts, in plain words (a risk taken, something they will see or must install). Write
+"For the person: nothing" when there is nothing; then the integrator accepts it without them. When done, or when you
 cannot go on, send one message to session `session_01HPuFoGMNgajsCyguZ4cZDu` with the
 `send_message` tool:
 
