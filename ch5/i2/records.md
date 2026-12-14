@@ -1107,7 +1107,7 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
   that is too big: split the package.
 - **Applies to:** DEC-U27 (the buffer), IS1, WQ2, VC3, package CP1. Replaces the artifact cockpit.
 
-### DEC-U44 Elements are WebAssembly modules in the hub, one instance each
+### DEC-U44 Elements are WebAssembly modules in the hub, one instance each (replaced by DEC-U46)
 
 - **Change:** This replaces "every element compiled in" of DEC-U41; the rest of DEC-U41 holds. Each element is a
   WebAssembly module that the hub loads on the element's first request in a workspace. Each workspace loads the
@@ -1133,3 +1133,23 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
   inside their own box. The page test kit (PG1.5) checks each page at 412 px wide as well as on a desktop.
 - **Why:** The person reads and answers from a phone.
 - **Applies to:** CP1, PG1.5, every page package, the obs-html style, the Pugh format.
+
+### DEC-U46 Modules as processes on the NATS hub, one per version
+
+- **Change:** This replaces DEC-U44 and the "compiled in" part of DEC-U41. The NATS hub stays: one per machine, one
+  account per workspace. Each element is a module: one process per module version per machine, shared by every
+  workspace on that version, started on the first request and stopped when idle. An OS lock per module version
+  makes a second copy impossible; the hub takes the same lock for itself. Modules keep no state: values live in the
+  workspace's process model, and a module's private state lives in a sidecar per workspace and module in the hub's
+  memory. The hub hands a module its declared inputs and writes its declared outputs, so a module holds no handle to
+  any workspace. A test restarts each module between two asks and fails it if the answers differ. One index per
+  machine: a workspace declares its folders and queries only those; folders are not owned. Claims: any module or
+  workspace claims resources; a resource is free at zero claims; claims die with their claimer. Hot swap: start the
+  new version, move the workspaces, drain the old one; at most two versions live. Module services use NATS micro, a
+  start handshake with a protocol version, restart limits, and on Windows a job object so no module outlives the
+  hub. Restart time after a crash does not matter; a second copy must never start.
+- **Why:** The hub Pugh matrix (`ch5/i2/hub-pugh.md`, spikes in `ch5/i2/spikes/`). B passes every gate and wins every
+  weight draw; no outside system fits as a whole. The person blessed B once the outside survey found none better.
+- **Open:** Windows is not measured (process start, swap, lock, job object). Data a module carries in memory between
+  requests is caught by the test, not by the mechanism.
+- **Applies to:** DEC-U41, DEC-U44, DEC-U11, HUB1.4, IT1 (the index), every element package.
