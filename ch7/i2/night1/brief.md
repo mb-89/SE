@@ -51,8 +51,8 @@ answers to the design input's questions). Their code may be thrown away, but kee
 - Do not change `contracts.cue`, `integration.yaml`, a story or a test of chapter 6. If one is wrong, write a
   finding under "Open".
 - Tests run in memory. Only door modules meet the real world, in their own suite. No network in a test.
-- No wall-clock time in a normal test: time comes from the clock port, a fake in tests. A budget in a normal test
-  counts work (process starts, Git calls, bytes read). Wall time belongs to the overhaul tier.
+- No wall-clock time in a normal test: time comes from the clock port, a fake in tests. A cost budget counts
+  instructions (DEC-U38, the Cachegrind helper of the test kit). Only the benchmark measures time.
 - Build a port only when your package calls it. A contract row for a port your package does not call: skip it and
   name it in your report.
 - If a push is refused, do not retry it and do not hand the commit to another session. Name your session and the
@@ -64,7 +64,8 @@ answers to the design input's questions). Their code may be thrown away, but kee
 
 ## Report
 
-When done, or when you cannot go on, send one message to session `session_01HPuFoGMNgajsCyguZ4cZDu` with the
+Start the message with its bottom line: done or not, and what the person must know. When done, or when you
+cannot go on, send one message to session `session_01HPuFoGMNgajsCyguZ4cZDu` with the
 `send_message` tool:
 
 - package ID, branch and last commit;
