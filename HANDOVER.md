@@ -350,7 +350,8 @@ From `se/`:
 - **Merge and rerun before the report.** Every worker brief keeps this step: merge the integration branch, run all
   checks again, then report. A test must not depend on which fixtures or files other packages add.
 - **The cockpit holds only what needs the person.** A package's design input and output reach the cockpit only
-  with an open point for the person; with none, the agent accepts and merges. Each item opens with a short list of
+  unless they are boilerplate (a port or copy of a pattern, nothing a user sees, no real alternatives); boilerplate
+  the agent accepts and merges. Each item opens with a short list of
   exactly what the person blesses or accepts, in their terms; the documents are only for when that is unclear. A
   technical choice inside SE is the agent's, and recorded. A point settled in the chat leaves the cockpit.
 - **A rule earns its keep.** A new process rule needs a failure that happened more than once or cost much. A slip
