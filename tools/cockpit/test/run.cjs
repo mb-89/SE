@@ -636,6 +636,36 @@ test('T26 the open ticket reads on a phone 412 px wide', async (b, fake) => {
   await phoneCheck(page, 'open ticket, all sections open');
 });
 
+test('T27 only se:wait-input and se:wait-output wait for the person, also between two label calls', async (b, fake) => {
+  seedStates(fake);
+  for (const [poll, fast] of [[150, false], [60000, true]]) {
+    const f = fake;
+    const n = fast ? 61 : 60;
+    f.add({ number: n, title: 'AB2.4 Transcript reader', labels: ['se:package', 'se:iter-2', 'se:wait-input'], body: INPUT_BODY });
+    const { page, ctx } = await open(b, f, { poll });
+    await ready(page);
+    const step = async () => { if (fast) { await page.click('#menu > summary'); await page.click('#menu [data-action="refresh"]'); await ready(page); } else { const p0 = await polls(page); await until(async () => (await polls(page)) >= p0 + 2, 5000, 'two polls'); } };
+    const where = async () => { for (const q of ['waiting', 'working', 'buffer']) if ((await items(page, q)).includes(n)) return q; return 'none'; };
+    await openItem(page, n);
+    await page.click('[data-item="' + n + '"] button[data-act="bless"]');
+    await until(() => f.issues.get(n).labels.includes('se:input-blessed'), 5000, 'blessed');
+    // The integrator moves it on in two calls; a poll may fall between them.
+    const swap = async (from, to, mid, final) => {
+      f.change(n, (i) => { i.labels = i.labels.filter((l) => l !== from); });
+      await step();
+      eq(await where(), mid, (fast ? 'refresh' : 'poll') + ': with no state label after ' + from);
+      f.change(n, (i) => { i.labels.push(to); });
+      await step();
+      eq(await where(), final, (fast ? 'refresh' : 'poll') + ': ' + to);
+    };
+    await swap('se:input-blessed', 'se:build', 'buffer', 'working');
+    await swap('se:build', 'se:wait-output', 'buffer', 'waiting');
+    const tag = await page.textContent('[data-item="' + n + '"] .tag');
+    eq(tag.trim(), 'output', 'the waiting item says output, not building');
+    await ctx.close();
+  }
+});
+
 (async () => {
   const filter = process.argv[2] || '';
   const browser = await chromium.launch();

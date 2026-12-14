@@ -185,7 +185,7 @@ T13 and T14 were rewritten, and T15 added, after the changes at bless. They were
 
 ## Output
 
-**Bottom line:** built and green. The cockpit is `tools/cockpit/cockpit.html`, one file of about 80 KB. The 25
+**Bottom line:** built and green. The cockpit is `tools/cockpit/cockpit.html`, one file of about 80 KB. The 26
 tests against the fake pass, three runs in a row after the last change from the person. The read probe against `mb-89/SE` held in part; see T12.
 
 ### For the person
@@ -321,17 +321,39 @@ first (`assert: For the person open`). T26 (the open ticket at 412 px, every fol
 build, because there was nothing to fold yet; after the build it checks the folds and the table. T22 now checks the
 format rule. All 25 tests pass, three runs in a row.
 
+### Bug: an item stayed in the wrong state after an answer
+
+The person saw an item with an agent's state in "Waiting for you". Only `se:wait-input` and `se:wait-output` belong
+there.
+
+**Cause found:** after an answer, the page shows the new state label locally until a poll confirms it (part 4). The
+page ended that local state only when a poll saw exactly that label. When an agent moved the item on before the next
+poll (from `se:input-blessed` to `se:build`), the local label stayed and mixed with the real one.
+
+**Fix:**
+
+1. Any fresh read of the issue after the write ends the local state; GitHub's labels rule from then on.
+2. Each queue now keeps exactly its own rows, in order. Before, only surplus rows at the end were removed. A row of
+   another state can no longer stay behind.
+3. An issue with no state label for one poll, between an agent's two label calls, shows as ready (Buffer), never as
+   waiting.
+
+Test T27 was red first (`assert refresh: se:build: got "none", want "working"`). It replays the timeline: bless,
+then the two-step label changes from `se:input-blessed` to `se:build` and on to `se:wait-output`. Each step is
+checked after a poll and after a full refresh, including the moment with no state label. All 26 tests pass, three
+runs in a row.
+
 ### What was built
 
 | File | What |
 |---|---|
 | `tools/cockpit/cockpit.html` | The page: plain JavaScript, inline CSS, light and dark. No resource from outside. |
 | `tools/cockpit/test/fake-github.cjs` | The fake GitHub API: ETags (weak on 200, strong on 304), the rate count, CORS, `Cache-Control: max-age=60`, GitHub's heading wrapper in `body_html`, the app mark on comments. |
-| `tools/cockpit/test/run.cjs` | T1 to T11, T13 to T26. |
+| `tools/cockpit/test/run.cjs` | T1 to T11, T13 to T27. |
 | `tools/cockpit/test/probe.cjs` | T12, read only: it aborts every request but GET and the preflight. |
 | `tools/cockpit/README.md` | How to use and test it. |
 
-Test run: `node tools/cockpit/test/run.cjs` gives `all passed` (25 tests). Go: no Go code changed; `go test ./...`
+Test run: `node tools/cockpit/test/run.cjs` gives `all passed` (26 tests). Go: no Go code changed; `go test ./...`
 in `se/` passes.
 
 ### T12, the read probe

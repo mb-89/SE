@@ -744,8 +744,10 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
       i._repo = repo;
       i._key = keyOf(repo, i.number);
       issues.set(i._key, i);
+      // Fresh data after the write ends the local move: GitHub's labels rule from now on, even if an agent has
+      // already moved the item on.
       const o = overrides.get(i._key);
-      if (o && o.done && baseLabels(i).includes(o.add) && !baseLabels(i).includes(o.remove)) overrides.delete(i._key);
+      if (o && o.done) overrides.delete(i._key);
     }
   }
   const HEAD = (repo) => repoPath(repo) + '/issues?labels=' + encodeURIComponent(PACKAGE) + '&state=all&sort=updated&direction=desc&per_page=1';
@@ -899,6 +901,7 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
     for (const q of QUEUES) {
       const box = $('.items', qEls[q.id]);
       const list = buckets[q.id];
+      const rows = [];
       list.forEach(([i, c], idx) => {
         const d = itemEl(i);
         let tag = STATE_WORDS[c.st] || '';
@@ -908,10 +911,12 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
         $('.tag', d).textContent = tag;
         d.dataset.state = c.st || '';
         if (box.children[idx] !== d) box.insertBefore(d, box.children[idx] || null);
+        rows.push(d);
         shown.add(i._key);
         if (d.open && q.id !== 'waiting') fillInfo(i, d);
       });
-      while (box.children.length > list.length) box.lastChild.remove();
+      // Exactly the rows of this queue, in order: a row of another state never stays behind.
+      for (const child of [...box.children]) if (!rows.includes(child)) child.remove();
       $('.count', qEls[q.id]).textContent = String(list.length);
     }
     for (const [k, d] of itemEls) if (!shown.has(k)) { d.remove(); itemEls.delete(k); opened.delete(k); }
