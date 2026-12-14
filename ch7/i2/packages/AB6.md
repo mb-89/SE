@@ -130,3 +130,72 @@ Each can fail:
   or a direct session command with no request, is refused.
 - Y11 `TestProjectCommandPasses`: `/build` (no `se:` prefix) gives no message and exit 0.
 - Y12 `TestHookRunsTyped`: `se-hook` given the t1 input answers the block JSON with exit 0 (the client wiring).
+
+## Red
+
+The tests ran against stubs: `Typed`, `Prompt` and `Sender` gave no answer, `Senders` an empty list, and
+`Command.NeedsAgent` existed with no check and no manifest using it. `go test ./internal/agent/... ./cmd/se-hook`:
+
+- Y1 `typed_test.go:112: want a block, got ok false, {Event: Refuse:false Reason: …}`
+- Y2 `typed_test.go:124: want a block, got ok false, …`
+- Y3 passed on the stub: "no answer" is the stub's default. It guards against a change that runs an agent command.
+- Y4 `typed_test.go:148: want a block, got ok false, …`
+- Y5 `typed_test.go:167: want a block, got ok false, …`
+- Y6 `typed_test.go:181: the typed command was not run`
+- Y7 `typed_test.go:212: t11: want a refusal with cause, expectation and remedy, got false …` and
+  `t11: the harness gives 0 "", want exit 2 with the remedy`
+- Y8 `typed_test.go:228: CronCreate: want a refusal with cause, expectation and remedy, got false …` (each of the
+  seven senders), and `Senders: [], want the seven of T6`
+- Y9 `typed_test.go:246: want a block, got ok false, …`
+- Y10 `typed_test.go:259: /se:help: needs-agent false, want true` (and benchmark, next, retro);
+  `typed_test.go:287: needs-agent with no session place: got <nil>, want a refusal`;
+  `a direct session command with no request: got <nil>, want a refusal`
+- Y11 passed on the stub, as Y3.
+- Y12 `typed_test.go:26: t1: exit 0, stdout "", stderr ""; want exit 0 and the block JSON`;
+  `fakehub: agent called guard/check, which is not in the script at this place (next: cfg/set)`;
+  `CronCreate: exit 0, stderr ""; want exit 2 before guard/check`
+
+Y7 uses SP7's t11 input, not t10: t10's log holds no `PreToolUse` of `CronCreate`, because no hook refused it there.
+
+## Output
+
+**Built.** Commands that need the agent go through the agent; others don't. The manifests say which, with
+`needs-agent: true`. `gofmt`, `go vet ./...` and `go test ./...` in `se/` pass.
+
+- `se/internal/agent/typed/typed.go`: `Hook.Typed` runs a typed `/se:` command that does not need the agent and
+  answers a block. `Hook.Prompt` gives the agent's note on the next prompt, once. `Proof` is "typed command".
+- `se/internal/agent/typed/senders.go`: `Senders` (the seven tools of T6) and `Sender`, the `PreToolUse` check.
+- `se/internal/agent/typed/typed_test.go` (Y1 to Y11) and `testdata/` (SP7's t1 and t11 inputs, with a README).
+- `se/cmd/se-hook/main.go`: `typedAnswer` runs before the session and guard handling. The note lives in the state
+  folder of the project's workspace (`statedir`). `typed_test.go` holds Y12.
+- `se/internal/registry/manifest.go`: the field `needs-agent` (`Command.NeedsAgent`) and its two rules. The
+  manifests `help`, `work` (`next`), `learn` (`retro`) and `benchmark` set it. `testdata/example.yaml` shows it.
+  The default fixture of `registry/manifests` is written again (`-update`).
+- `se/internal/io/io.go` and `harness/harness.go`: `Answer.Block`. The Claude Code adapter gives it as
+  `{"decision":"block","reason":…}` with exit 0.
+
+**Differences from the design input.**
+
+- `sio.Answer` got the field `Block`. A refusal stays exit 2, so the old `se hook` path of `/se-config` and its
+  cases do not change. A typed command's answer is no refusal: it shows a result.
+- A typed name that only starts command names, like `/se:cfg` alone, is answered with the list of its commands. A
+  `-h` gives the command's help. A command with no session place, like `/se:benchmark run`, is refused with the
+  place to use. Any other unknown `/se:` name goes to the agent.
+- The note's file is `typed-<session>.txt` in the workspace's state folder. If the note cannot be written, the
+  block says that the agent is not told.
+
+**Findings for later packages.**
+
+- Installation and the plugin: the hook settings need two more events for `se-hook`: `UserPromptExpansion` and
+  `UserPromptSubmit`. AB1.2's settings lines do not have them yet.
+- AB4.1: read `typed.Senders` for the guard of the agent's tools. The check here runs in the client before
+  `guard/check`; it can move into the responder when AB4.1 runs.
+- Element packages for `cfg/get`, `cfg/set`, `notes/add`, `pages/open` and `release/start`: until they answer,
+  a typed command shows the hub's refusal in the block.
+- A new session command runs directly unless its manifest says `needs-agent: true`. The manifest check refuses a
+  direct one that has no request, so a forgotten mark cannot run as an empty command.
+
+## Open
+
+None for the person. The rule and the side of each command are blessed. `/se:release` on the direct side follows
+from the rule and from the contract's `release/start` ask with `proof: "typed command"`.

@@ -14,12 +14,16 @@ import (
 	"strings"
 	"time"
 
+	"se/internal/agent/typed"
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/git"
 	"se/internal/io/harness"
+	"se/internal/io/osdoor"
+	"se/internal/io/statedir"
 	"se/internal/msg"
+	"se/internal/registry"
 )
 
 // instance is the element instance of the client in wiring.yaml.
@@ -46,7 +50,9 @@ func main() {
 	if err != nil {
 		dir = "."
 	}
-	h := seHub(env, git.Top(dir))
+	top := git.Top(dir)
+	h := seHub(env, top)
+	notesOf = func() typed.Notes { return stateNotes(top) }
 	code, out, errs := run(in, env, h)
 	h.Close()
 	os.Stdout.WriteString(out)
@@ -78,12 +84,31 @@ func seHub(env map[string]string, top string) *hub.Lazy {
 	})
 }
 
+// notesOf gives the state folder door of the agent's note (AB6 T5); nil: the agent is not told. main sets it.
+var notesOf = func() typed.Notes { return nil }
+
+// stateNotes opens the state folder of the project at top; nil when it cannot.
+func stateNotes(top string) typed.Notes {
+	root, err := statedir.Root(osdoor.Real{}, hub.Workspace(top))
+	if err != nil {
+		return nil
+	}
+	n, err := statedir.Open(root, top)
+	if err != nil {
+		return nil
+	}
+	return n
+}
+
 // run answers one hook event on h: the exit code, standard output and standard error for the harness.
 func run(stdin []byte, env map[string]string, h sio.Hub) (int, string, string) {
 	ad := harness.Real{}
 	ev, err := ad.Event(stdin)
 	if err != nil { // no event SE reads: it passes (C29)
 		return 0, "", ""
+	}
+	if a, ok := typedAnswer(ev, h); ok { // AB6: typed commands, the agent's note, and the senders of a prompt
+		return ad.Answer(a)
 	}
 	if s, ok := session(ev, env); ok {
 		if err := write(h, s); err != nil {
@@ -110,6 +135,24 @@ func run(stdin []byte, env map[string]string, h sio.Hub) (int, string, string) {
 		reason += "; expected: " + v.Expectation
 	}
 	return ad.Answer(sio.Answer{Event: ev.Kind, Refuse: true, Reason: reason, Remedy: v.Remedy})
+}
+
+// typedAnswer answers the events of AB6: a typed /se: command that does not need the agent, the agent's note on
+// the next prompt, and a sender's call with a /se: line, which is refused before guard/check. false: none of them.
+func typedAnswer(ev sio.Event, h sio.Hub) (sio.Answer, bool) {
+	switch ev.Kind {
+	case "typed-command":
+		tools, err := registry.Default()
+		if err != nil {
+			return sio.Answer{Event: ev.Kind, Block: true, Reason: "se: refused: " + err.Error()}, true
+		}
+		return typed.Hook{Tools: tools, Hub: h, Notes: notesOf()}.Typed(ev)
+	case "prompt":
+		return typed.Hook{Notes: notesOf()}.Prompt(ev)
+	case "pre-tool":
+		return typed.Sender(ev)
+	}
+	return sio.Answer{}, false
 }
 
 // write writes the session message on session/events.
