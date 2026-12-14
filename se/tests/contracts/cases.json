@@ -1440,6 +1440,54 @@
   "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
  },
  {
+  "id": "CT.agent.pages/snapshot.1",
+  "source": "ch6/i2/contracts/contracts.cue",
+  "text": "agent pages/snapshot: Takes the answer of example \"se snapshot cockpit\": the fake responder gives it; the caller does not fail",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.agent.pages/snapshot.1"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.agent.pages/snapshot.2",
+  "source": "ch6/i2/contracts/contracts.cue",
+  "text": "agent pages/snapshot: Passes on the refusal of error case \"a page with no rule\": its cause, expectation and remedy reach the output unchanged (Q5)",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.agent.pages/snapshot.2"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
   "id": "CT.agent.person/ask.1",
   "source": "ch6/i2/contracts/contracts.cue",
   "text": "agent person/ask: Answers example \"the retro asks before it builds a tool\": the answer meets guarantee and the example; the calls are the scripted ones, in order",
@@ -3288,6 +3336,54 @@
   "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
  },
  {
+  "id": "CT.pages.notes/add.1",
+  "source": "ch6/i2/contracts/contracts.cue",
+  "text": "pages notes/add: Takes the answer of example \"a note on the climate chamber\": the fake responder gives it; the caller does not fail",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.pages.notes/add.1"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.pages.notes/add.2",
+  "source": "ch6/i2/contracts/contracts.cue",
+  "text": "pages notes/add: Takes the answer of example \"a note on the examples\": the fake responder gives it; the caller does not fail",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.pages.notes/add.2"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
   "id": "CT.pages.notes/list.1",
   "source": "ch6/i2/contracts/contracts.cue",
   "text": "pages notes/list: Takes the answer of example \"a click on N\": the fake responder gives it; the caller does not fail",
@@ -3444,6 +3540,78 @@
   "run": {
    "args": {
     "case": "CT.pages.pages/open.3"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.pages.pages/snapshot.1",
+  "source": "ch6/i2/contracts/contracts.cue",
+  "text": "pages pages/snapshot: Answers example \"se snapshot cockpit\": the answer meets guarantee and the example; the calls are the scripted ones, in order",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.pages.pages/snapshot.1"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.pages.pages/snapshot.2",
+  "source": "ch6/i2/contracts/contracts.cue",
+  "text": "pages pages/snapshot: Refuses error case \"a page with no rule\": a refusal with Q5 that meets the case; nothing is written",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.pages.pages/snapshot.2"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.pages.pages/snapshot.3",
+  "source": "ch6/i2/contracts/contracts.cue",
+  "text": "pages pages/snapshot: Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.pages.pages/snapshot.3"
    },
    "call": "pending"
   },
@@ -5508,6 +5676,54 @@
   "run": {
    "args": {
     "case": "CT.shell.pages/open.2"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.shell.pages/snapshot.1",
+  "source": "ch6/i2/contracts/contracts.cue",
+  "text": "shell pages/snapshot: Takes the answer of example \"se snapshot cockpit\": the fake responder gives it; the caller does not fail",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.shell.pages/snapshot.1"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.shell.pages/snapshot.2",
+  "source": "ch6/i2/contracts/contracts.cue",
+  "text": "shell pages/snapshot: Passes on the refusal of error case \"a page with no rule\": its cause, expectation and remedy reach the output unchanged (Q5)",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.shell.pages/snapshot.2"
    },
    "call": "pending"
   },
