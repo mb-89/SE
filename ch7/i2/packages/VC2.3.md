@@ -6,88 +6,112 @@ kind: feature
 serves: [F4.b]
 in: [VC2.1, VC1.2]
 where: [se/internal/vc/gatepush.go]
-estimate_min: 70
+estimate_min: 120
 ---
 # VC2.3 Push at every gate
 
-## Bottom line
+Outcome: when the person blesses a gate, the gate reaches the remote with no command, so a new machine starts from
+the last gate; a push that fails shows as a finding and never fails the gate.
 
-After the checkpoint commit of a gate, SE pushes the work branch with a lease (VC1.2), so a new machine gets the
-state of the last gate. Other checkpoints stay on this machine (VC2 D4). A push that fails never undoes the
-checkpoint: the commit stays, and the answer warns "not pushed" with the cause and the remedy.
+## For the person
 
-For the person:
+1. Answer to your note: no new command and no changed command. The gate verdict's commit is pushed under the hood
+   by `vc.PushGate`, with a lease. A failed push is a finding (on the status band), never a failed gate.
+2. `se checkpoint` is removed, with every text that names it: the agent file, the step usage texts, the remedies
+   of the Git check and of `se push dev`, and its tests and cases.
+3. Choice: `se <step>` still commits a step's output when its files changed (the step target). Without it no step
+   would ever be "done" in `se state`. It no longer pushes at a gate: only the verdict pushes. Rejected: drop that
+   commit too, and let the agent use `git commit` (the steps then lose their `SE-Step` trailer).
+4. Choice: the "not pushed" finding is derived, not stored: it holds while the remote lacks the gate's commit and
+   goes by itself after a later push passes. Rejected: a finding that some code must clear.
+5. Risk: the bless that calls `vc.PushGate` is PS5.2 (gate verdict), not built yet. Until it is, nothing pushes at
+   a gate. Rejected: build a stand-in verdict here; it would be a second path for PS5.2 to remove.
 
-1. `se checkpoint --step <gate>` pushes with a lease, no longer with a plain push. When the remote branch moved
-   (another machine pushed it), SE does not overwrite it and does not merge on its own. It warns "not pushed: the
-   remote moved", with the remedy "fetch, merge, checkpoint again".
-2. New: a gate checkpoint in a repository with no remote warns "not pushed: no remote; a new machine does not get
-   this gate". Today SE says nothing in that case. This adds a warning line to every gate of a project with no
-   remote.
-3. Rejected: push every checkpoint (noise on the remote, VC2 D4); fetch and merge on our own when the remote moved
-   (a merge conflict at a gate is for the person or WQ4, not a side effect of a checkpoint).
-4. Risk taken: the old `se checkpoint` command gets the new push. Its answer texts stay ("; pushed to origin",
-   "not pushed: the checkpoint stays local (…)"), so the old cases stay green.
+## Versions
+
+- Initial version: push after a gate step's checkpoint, inside `se checkpoint`.
+- Changed after send-back: the push moves to the gate verdict with no command, a failed push becomes a finding,
+  and `se checkpoint` is removed.
 
 ## Decisions
 
 | # | Decision | Reason | Rejected |
 |---|---|---|---|
-| G1 | A separate call `vc.PushGate(g, r)` after `vc.Commit`. The caller says the step is a gate. | VC2.1 K2: vc does not read the process model. The gates come from `steps/gates` (Process steps). | A `Gate` field on `Checkpoint`: it mixes the commit with the exchange. vc reads `gate = true` from the model: VC2 open point 1 rejects it. |
-| G2 | The remote is the one `DefaultBranch` names (the upstream remote, else the only remote). The branch is the current branch. | The rule of today's `state.push`, kept. | A remote named in the call: no caller has one to give. |
-| G3 | The lease is the remote-tracking ref `refs/remotes/<remote>/<branch>` (read with `Log`). No such ref: the lease is empty (a new branch). | A push with a lease moves that ref (VC1.2 P1), so it is the id this machine last saw. | A plain push (today): it refuses a moved remote too, but VC1 D3 asks for the lease. A force push: it loses another machine's commits. |
-| G4 | On `Moved`, one second try with `Moved.Now` as the lease. `PushWithLease` refuses it with `ErrNotMerged` when this branch does not hold that id. | A missing or stale tracking ref (a deleted ref, a push from another tool) should not block a safe fast-forward. VC1.2 L1 keeps the second try safe. | Give up at once: a false "not pushed". Fetch first: it changes the caller's refs, and it needs the network twice. |
-| G5 | A refused push is a warning, never a failure. The checkpoint commit stays. The warning is a `msg.Refusal` (cause, expectation, remedy, Q5). | F4.b first half: a killed or refused session loses nothing on this machine. | Fail the checkpoint: the person sees an error for a commit that holds. |
-| G6 | No remote: a warning "not pushed: no remote; a new machine does not get this gate". | F4.b second half fails silently today. The person should know. | Silence (today's `state.push`). |
-| G7 | `state.push` calls `vc.PushGate` and keeps its texts. | One push rule, not two. VC2.1 K9 keeps the old command until PS calls `vc.Commit`. | Leave the old plain push: two rules for one gate. |
-| G8 | The fake's `Bare` keeps the commits that are pushed to it, and the fake gets `Clone(url)`: a new fake from a bare, as `git clone`. | The card's test needs a second machine. Today a fake bare holds the branch ids only, not the commits. | Check only the bare's branch id: it does not show that a new machine can read the gate. |
+| G1 | `vc.PushGate(g, gate)` pushes the current branch after the caller committed the gate's verdict. The caller is the gate verdict (PS5.2). | The person: the bless pushes under the hood. VC2.1 K2: vc does not read the process model, so the caller names the gate. | A push inside the checkpoint (the first version). A new command. |
+| G2 | The remote is the one `DefaultBranch` names (the upstream remote, else the only remote). The branch is the current branch. | The rule of today's `state.push`, ported. | A remote named by the caller: no caller has one. |
+| G3 | The lease is `refs/remotes/<remote>/<branch>`, read with `Log`. No such ref: an empty lease (a new branch). | A lease push moves that ref (VC1.2 P1), so it is the id this machine last saw. | A plain push (VC1 D3 asks for the lease). A force push: it loses another machine's commits. |
+| G4 | On `Moved`, one second try with `Moved.Now` as the lease. `PushWithLease` refuses it with `ErrNotMerged` when this branch does not hold that id. | A missing or stale tracking ref must not block a safe fast-forward. VC1.2 L1 keeps the second try safe. | Give up at once: a false finding. A fetch first: it changes the caller's refs. |
+| G5 | `vc.GateFinding(g, gate, id)` derives the finding: none while the remote branch holds `id`, else a warning with cause, expectation and remedy (Q5). `PushGate` answers the same finding. | The person: a failed push is a finding, never a failed gate. The person's rule: state is derived, never stored. A later push clears it. | A stored finding. A refusal of the bless. |
+| G6 | The finding's rule is `vc/gate-pushed`, severity `warning`, `step` is the gate. The causes: no remote; the remote moved (another machine pushed); this branch lacks the remote's commits; the remote refused (its reason). | One rule, so the status band counts it once per gate. Each cause has its own remedy. | One finding per cause kind: more rules for one fact. |
+| G7 | `se checkpoint` goes: the command, its old help line, the agent file's instruction, the usage texts "then se checkpoint --step", the remedies in `checks/git.toml` and `se push dev`, its tests and its cases. | The person's direction; DEC-U52: port, then remove. No story uses it; the registry lists it as dropped. | Keep it until PS ends steps (VC2.1 K9): grandfathering. |
+| G8 | The step target `se <step>` keeps its commit of the step's output, now a private function of `state`. Its gate push goes (G1). Its texts say "then se <step>". | `se state` derives "done" from the `SE-Step` trailer. With no commit by SE, no step would ever be done. | Drop the commit and tell the agent to use `git commit`: `se state` breaks. Port the target to `vc.Commit` here: that is the Process steps package that ends a step, and it changes many old cases. |
+| G9 | The vcs door's fake: a `Bare` keeps the commits pushed to it, and `Clone(url)` makes a new fake from a bare, as `git clone` does. The door stays `io/git` (DEC-U67: a later package renames it). | The card's test needs a second machine. | Check only the bare's branch id: it does not show that a new machine can read the gate. |
 
 ## Interfaces
 
 **In: the gate push.**
 
-- Who calls: today the old `se checkpoint --step <id>` (the agent or the person in the shell) when the step has
-  `gate = true`. Later the Process steps element at a step's end, when `steps/gates` holds the step.
-- Through: the Go call `vc.PushGate(g sio.VersionControl, r vc.Result) vc.Pushed`. `r` is the answer of
-  `vc.Commit`. No hub message: no contract in `contracts.json` names a checkpoint or a gate push. The hub request
-  `vc/write` op `push` stays as it is (VC1.1); it takes its lease from the asker.
-- Answer `vc.Pushed`: `Remote` (the remote, "" when none), `Branch`, `ID` (the pushed commit, "" when not pushed),
-  `Warning` (a `*msg.Refusal`, nil when pushed).
-- Shell answer of `se checkpoint --step G1`: `committed 3a9f01: step G1 (1 file); pushed to origin`, or the same
-  line with a warning `not pushed: <cause>` and its remedy.
+- Who calls: the gate verdict (PS5.2, Process steps module), after the person's Bless in the cockpit and after
+  the verdict's commit. Nobody else; no person or agent calls it directly.
+- Through: the Go call `vc.PushGate(g sio.VersionControl, gate string) vc.Pushed`. No hub message: no contract in
+  `contracts.json` names a gate push. `vc/write` op `push` (VC1.1) stays as it is; it takes its lease from the
+  asker.
+- Answer `vc.Pushed`: `Remote` ("" when none), `Branch`, `ID` (the pushed commit, "" when not pushed), `Finding`
+  (a `*msg.Finding`, nil when pushed).
 
-**Out: the Git port** (`sio.VersionControl`), with no hub message: `Branch`, `DefaultBranch`,
-`Log("refs/remotes/<remote>/<branch>")`, `PushWithLease(remote, branch, expect)`. The errors read: `*sio.Moved`,
-`sio.ErrNotMerged`, every other error as the remote's reason.
+**In: the derived finding.**
 
-**Test only:** the fake's `Clone(url)` and the door suite's clone of a bare remote.
+- Who calls: the Process steps module, when it derives `findings/process` (it knows the last gate's commit).
+- Through: the Go call `vc.GateFinding(g sio.VersionControl, gate, id string) *msg.Finding`.
+- Answer: a `msg.Finding` with `id` (`vc/gate-pushed:<gate>`), `rule` (`vc/gate-pushed`), `severity`
+  (`warning`), `step` (the gate), `cause`, `expectation`, `remedy`, `link`. It reaches the status band through
+  `findings/process`, as every process finding does.
+
+**Out: the vcs door** (`sio.VersionControl`, package `io/git`), with no hub message: `Branch`, `DefaultBranch`,
+`Log("refs/remotes/<remote>/<branch>")`, `Unpushed`, `PushWithLease(remote, branch, expect)`. The errors read:
+`*sio.Moved`, `sio.ErrNotMerged`, every other error as the remote's reason.
+
+**Removed:** the shell command `se checkpoint --step <id>`. After this package `se checkpoint` answers as an
+unknown command.
+
+**Test only:** the fake's `Clone(url)`.
 
 ## Tests
 
-In `se/internal/vc/gatepush_test.go`, on the Git fake:
+In `se/internal/vc/gatepush_test.go`, on the vcs fake:
 
-- P-1 `TestNewMachineGetsLastGate` (card, F4.b): machine A checkpoints S1, gate G1, then S2. A clone of the remote
-  on machine B reads its last checkpoint: G1, with its handover. S2 is not on B.
-- P-2 `TestKilledSessionLosesNothing` (F4.b): after the S2 checkpoint the session stops. A new port on the same
+- P-1 `TestNewMachineGetsLastGate` (card, F4.b): machine A commits steps S1 and G1, `PushGate(G1)`, then S2. A
+  clone of the remote on machine B reads G1 as its last checkpoint. S2 is not on B.
+- P-2 `TestKilledSessionLosesNothing` (F4.b): after the S2 commit the session stops. A new port on the same
   repository finds S2 in the log; the remote is unchanged.
 - P-3 `TestLeaseFromTrackingRef`: a second gate push takes the first push's id as its lease and passes.
-- P-4 `TestRemoteMovedKeepsCheckpoint`: another machine pushed the branch. The gate push warns "the remote moved";
-  the remote keeps the other machine's commit; the local checkpoint stays.
-- P-5 `TestStaleTrackingRefRetries`: no tracking ref, and the remote's branch is an ancestor of the local branch.
-  The second try with `Moved.Now` pushes.
-- P-6 `TestNoRemoteWarns`: no remote: a warning, nothing pushed, the commit stays.
-- P-7 `TestHookRefusalWarns`: the remote refuses: a warning with the remote's reason.
+- P-4 `TestRemoteMovedIsAFinding`: another machine pushed the branch. The answer is a finding "the remote moved";
+  the remote keeps the other machine's commit; the local commit stays.
+- P-5 `TestStaleTrackingRefRetries`: no tracking ref, and the remote's branch is an ancestor of the local one. The
+  second try with `Moved.Now` pushes, with no finding.
+- P-6 `TestNoRemoteIsAFinding`: a finding "no remote"; the commit stays.
+- P-7 `TestHookRefusalIsAFinding`: the finding's cause holds the remote's reason.
+- P-8 `TestFindingIsDerived`: `GateFinding` answers the finding while the remote lacks the gate, and nil after a
+  later push passes.
 
-In `se/internal/state/handover_test.go`: `TestGateCheckpointPushes` stays green unchanged (G7), and one new case:
-a gate with no remote warns (G6).
+In `se/internal/app`:
 
-In the door suite `se/internal/io/git/contract_test.go` (the fake always, real Git with `SE_REAL=1`):
+- R-1 `se checkpoint --step a` answers "unknown command", like any other name SE does not know.
+- R-2 the step usage (`se 6.1 --help`) and the step target's "run" answer end with "then se 6.1".
+- R-3 no shipped text names `se checkpoint`: the agent file, the check manifests and the answers of `se push dev`.
 
-- D-3 "a clone of the remote after a lease push holds the pushed commit with its trailers": proves the fake's
-  `Clone` agrees with `git clone`.
+Removed: `TestGateCheckpointPushes` and the command's own tests in `state/checkpoint_test.go`. The old cases that
+run `se checkpoint` (`C02`, `C42`, `RF`, `S2`, `S3`, `S3.2`, `UC3`) run `se <step>` where the answer is the same;
+a case that tests only the command goes.
+
+In the vcs door suite `se/internal/io/git/contract_test.go` (the fake always, real Git with `SE_REAL=1`):
+
+- D-3 "a clone of the remote after a lease push holds the pushed commit with its trailers": the fake's `Clone`
+  agrees with `git clone`.
 
 ## Open
 
-1. The verdict of a gate (`gate/verdict`, the person's Bless) writes `steps/gates`. Is the verdict a file that
-   gets its own checkpoint and push? This package pushes the gate step's checkpoint only. Proposal: the package
-   that records the verdict calls `vc.PushGate` after its commit.
+1. PS5.2 (gate verdict) must call `vc.PushGate` after it commits the verdict, and its card should list VC2.3 in
+   `in`. Until PS5.2 is built, no gate is pushed. I do not change the plan; the integrator decides.
+2. `findings/process` says it holds "a step output missing, a template version out of date". The gate push
+   finding is a third kind. No contract change is needed (a set of findings), but the text could name it.
