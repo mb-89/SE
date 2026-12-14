@@ -8,7 +8,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
-	"fmt"
 	"path"
 	"regexp"
 	"slices"
@@ -17,7 +16,6 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	sio "se/internal/io"
 	"se/internal/msg"
 )
 
@@ -271,49 +269,4 @@ func fenced(text string) (head, body string, ok bool) {
 		body = ""
 	}
 	return head, body, true
-}
-
-// Changed checks each design input of a value of items/changed. The default (no writer, an empty set) gives no
-// finding.
-func Changed(v sio.Value) ([]msg.Finding, error) {
-	var out []msg.Finding
-	for _, m := range v.Messages {
-		it, ok := m.(*msg.Item)
-		if !ok {
-			return nil, &msg.Refusal{Cause: "items/changed holds a " + msg.NameOf(m) + ", not an item",
-				Expectation: "items/changed holds items (contracts.json)", Remedy: "fix the writer of items/changed"}
-		}
-		out = append(out, Check(it)...)
-	}
-	return out, nil
-}
-
-// ReadRaw reads one message of items/changed from its bytes and checks it. A newer major version is refused with
-// cause, expectation and remedy (msg.Decode).
-func ReadRaw(data []byte) ([]msg.Finding, error) {
-	m, err := msg.Decode(data)
-	if err != nil {
-		return nil, err
-	}
-	return Changed(sio.Value{Name: "items/changed", Messages: []msg.Message{m}, Provided: true})
-}
-
-// Query asks items/query for every design input, as the instance checks with actor agent, and checks each item of
-// the answer.
-func Query(p sio.HubPort, session string) ([]msg.Finding, error) {
-	ask := &msg.Request{Kind: "items/query", Args: map[string]any{"template": Template}, Actor: "agent",
-		Session: session}
-	ms, err := p.Call("items/query", ask)
-	if err != nil {
-		return nil, err
-	}
-	var out []msg.Finding
-	for _, m := range ms {
-		it, ok := m.(*msg.Item)
-		if !ok {
-			return nil, fmt.Errorf("items/query gave a %s, not an item", msg.NameOf(m))
-		}
-		out = append(out, Check(it)...)
-	}
-	return out, nil
 }
