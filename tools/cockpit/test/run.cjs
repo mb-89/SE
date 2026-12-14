@@ -498,7 +498,7 @@ test('T22 the agent block: inline, generic, complete, and the same text as the h
   assert(t.startsWith('# ') && /\n> /.test(t), 'llms.txt shape: H1, then a quote');
   for (const w of ['se:package', 'se:iter-', 'se:design', 'se:wait-input', 'se:input-blessed', 'se:build', 'se:wait-output', 'se:sent-back', 'se:accepted',
     'blocked_by', '## For the person', '## Output', '### For the person', '<!-- se:answer', '"v":1', 'body_sha256', 'bless-with-changes', 'send-back',
-    'never writes an answer comment', 'If-None-Match', 'Example: a design input', 'Example: an output']) assert(t.includes(w), 'names ' + w);
+    'never writes an answer comment', 'If-None-Match', 'BLUF', 'progressive disclosure', '<details><summary>', 'Example: a design input', 'Example: an output']) assert(t.includes(w), 'names ' + w);
   for (const bad of ['mb-89', 'quackitect', 'obs-html']) assert(!t.includes(bad), 'generic: no ' + bad);
   seedStates(fake);
   const { page } = await open(b, fake);
@@ -576,6 +576,63 @@ test('T24 an answer moves the item at once, before any poll; a failed write puts
   assert(await page.$('[data-item="40"] button[data-act="send-back"]'), 'buttons shown again');
   eq(await page.inputValue('[data-item="40"] .answer-text'), 'Not like this.', 'the text is kept');
   eq(fake.issues.get(40).comments.length, 0, 'nothing written');
+});
+
+// GitHub-style rendered body: headings in GitHub's wrapper.
+const H = (n, t) => '<div class="markdown-heading" dir="auto"><h' + n + ' class="heading-element" dir="auto">' + t + '</h' + n + '><a class="anchor" href="#x"><svg></svg></a></div>';
+const TICKET_IN = '<hr><div class="markdown-heading" dir="auto"><h2 class="heading-element">id: CP9</h2></div>' + H(1, 'CP9 A package') +
+  H(2, 'For the person') + '<ol><li><strong>What you get:</strong> one thing.</li></ol>' +
+  H(2, 'Bottom line') + '<p>Short bottom line.</p>' +
+  H(2, 'Decisions') + '<table><thead><tr><th>#</th><th>Decision</th><th>Reason</th><th>Rejected</th></tr></thead><tbody><tr><td>D1</td><td>' + 'averyveryverylongwordwithoutspaces'.repeat(4) + '</td><td>why</td><td>other</td></tr></tbody></table>' +
+  '<details><summary>More detail</summary><p>Inner detail text.</p></details>' +
+  H(2, 'Tests') + '<p>Test list text.</p><p><img src="https://images.example.com/x.png" alt="diagram"></p>';
+const TICKET_OUT = TICKET_IN + H(2, 'Output') + H(3, 'For the person') + '<ul><li>Built the thing.</li></ul>' + H(3, 'Details') + '<p>Long output text.</p>';
+
+test('T25 an open item shows the ticket: bottom line first, the rest folded, safe', async (b, fake) => {
+  fake.add({ number: 50, title: 'CP9 Input', labels: ['se:package', 'se:iter-2', 'se:wait-input'], body: 'x', body_html: TICKET_IN });
+  fake.add({ number: 51, title: 'CP9 Output', labels: ['se:package', 'se:iter-2', 'se:wait-output'], body: 'x', body_html: TICKET_OUT });
+  const { page, outside } = await open(b, fake);
+  await ready(page);
+  await openItem(page, 50);
+  const vis = (sel) => page.isVisible('[data-item="50"] ' + sel);
+  assert(await page.isVisible('[data-item="50"] .ticket >> text=What you get'), 'For the person open');
+  assert(await page.isVisible('[data-item="50"] .ticket >> text=Short bottom line'), 'bottom line open');
+  assert(await page.isVisible('[data-item="50"] .ticket >> text=CP9 A package'), 'title open');
+  for (const t of ['Decisions', 'Tests']) {
+    assert(await page.isVisible('[data-item="50"] details.fold > summary >> text=' + t), t + ' folded, its heading shown');
+    eq(await page.$eval('[data-item="50"] details.fold[data-section="' + t + '"]', (d) => d.open), false, t + ' closed');
+  }
+  assert(!(await page.isVisible('[data-item="50"] .ticket >> text=Test list text')), 'folded text hidden');
+  assert(!(await page.isVisible('[data-item="50"] .ticket >> text=id: CP9')), 'front matter not shown open');
+  await page.click('[data-item="50"] details.fold[data-section="Tests"] > summary');
+  assert(await page.isVisible('[data-item="50"] .ticket >> text=Test list text'), 'opens on a tap');
+  // Safe: no image loaded, a link instead; details from the body kept.
+  eq((await page.$$('[data-item="50"] .ticket img')).length, 0, 'no image element');
+  eq(await page.getAttribute('[data-item="50"] .ticket a.image-link', 'href'), 'https://images.example.com/x.png', 'image as a link');
+  assert(!outside.some((u) => u.includes('images.example.com')), 'image not loaded');
+  await page.click('[data-item="50"] details.fold[data-section="Decisions"] > summary');
+  assert(await page.isVisible('[data-item="50"] .ticket details:not(.fold) > summary >> text=More detail'), 'body details kept');
+  // Output: the Output first and open, with its own For the person; the design input folded below.
+  await openItem(page, 51);
+  const first = await page.$eval('[data-item="51"] .ticket', (t) => t.firstElementChild.dataset.section);
+  eq(first, 'Output', 'Output first');
+  assert(await page.isVisible('[data-item="51"] .ticket >> text=Built the thing'), 'output summary open');
+  eq(await page.$eval('[data-item="51"] details.fold[data-section="Details"]', (d) => d.open), false, 'output details folded');
+  eq(await page.$eval('[data-item="51"] details.fold[data-section="Design input"]', (d) => d.open), false, 'design input folded');
+  assert(!(await page.isVisible('[data-item="51"] .ticket >> text=What you get')), 'input summary folded away');
+});
+
+test('T26 the open ticket reads on a phone 412 px wide', async (b, fake) => {
+  fake.add({ number: 50, title: 'CP9 Input', labels: ['se:package', 'se:iter-2', 'se:wait-input'], body: 'x', body_html: TICKET_IN });
+  const { devices } = require('playwright');
+  const ctx = await b.newContext(devices['Pixel 7']);
+  await ctx.addInitScript((p) => { if (!sessionStorage.getItem('preset')) { for (const k in p) localStorage.setItem(k, p[k]); sessionStorage.setItem('preset', '1'); } }, { 'se-cockpit.token': TOKEN, 'se-cockpit.repo': 'acme/proj' });
+  const page = await ctx.newPage();
+  await page.goto(PAGE_URL + '#api=' + fake.url + '&poll=150');
+  await ready(page);
+  await openItem(page, 50);
+  for (const d of await page.$$('[data-item="50"] details.fold')) await d.evaluate((x) => { x.open = true; });
+  await phoneCheck(page, 'open ticket, all sections open');
 });
 
 (async () => {

@@ -72,9 +72,21 @@ The body is the work item's document in Markdown. The cockpit reads two sections
   was rejected, any risk taken.
 - A heading `## Output`, and under it `### For the person`: the executive summary of the output, in the same form.
 
-The cockpit shows only the summary and a link to the full issue. Without the summary, the cockpit offers only
-"Send back". Keep the body under 65,536 characters (GitHub's limit for an issue body); split the work item if it
-does not fit.
+Write the body BLUF (bottom line up front), with progressive disclosure:
+
+1. First the bottom line and `## For the person`. For an output, `## Output` with its `### For the person` comes
+   first in what the person reads; the cockpit puts it on top by itself.
+2. Then the details, each as its own level-2 section (`## Decisions`, `## Tests`, and so on).
+
+The cockpit shows the body itself. It keeps open: the text before the first heading, the title (`#`),
+`## For the person` and `## Bottom line`. It folds every other level-2 section; the person opens one with a tap.
+For an output, it shows `## Output` first, with its `### For the person` open and its other `###` sections folded,
+and folds the whole design input below. So plain Markdown headings are enough. Where you want a fold inside a
+section, `<details><summary>…</summary>…</details>` works too: it is the only raw HTML the cockpit keeps. It loads
+no image: an image shows as a link.
+
+Without the summary, the cockpit offers only "Send back". Keep the body under 65,536 characters (GitHub's limit
+for an issue body); split the work item if it does not fit.
 
 ## Who writes what
 
@@ -273,6 +285,19 @@ nav.chapters { display: flex; flex-direction: column; gap: 4px; margin-bottom: 1
 nav.chapters button { text-align: left; }
 nav.chapters button[aria-current="true"] { border-color: var(--accent); font-weight: 600; }
 dialog h3 { font-size: 17px; }
+.ticket { border-left: 3px solid var(--wait); padding: 2px 12px; background: var(--panel); border-radius: 4px; overflow-wrap: anywhere; }
+.ticket h1 { font-size: 17px; margin: 8px 0; }
+.ticket h2, .ticket h3, .ticket h4 { font-size: 15px; margin: 10px 0 4px; }
+.ticket .markdown-heading a:not([href]) { display: none; }
+.ticket details.fold { border-top: 1px solid var(--line); padding: 4px 0; }
+.ticket details.fold > summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
+.ticket details.fold > .section-body { padding-left: 12px; }
+.ticket .table-wrap { overflow-x: auto; max-width: 100%; }
+.ticket table { border-collapse: collapse; margin: 6px 0; }
+.ticket th, .ticket td { border: 1px solid var(--line); padding: 4px 8px; text-align: left; vertical-align: top; overflow-wrap: normal; }
+.ticket pre { overflow-x: auto; max-width: 100%; }
+.ticket a.image-link { color: var(--accent); }
+.ticket .summary { border-left: 0; padding: 0; background: none; }
 details.item .title, details.item .tag { overflow-wrap: anywhere; }
 @media (max-width: 600px) {
   header { flex-wrap: wrap; gap: 8px; padding: 8px 12px; }
@@ -1005,7 +1030,7 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
   }
 
   // ---------- Sanitizer (D5) ----------
-  const KEEP = new Set(['P', 'BR', 'HR', 'UL', 'OL', 'LI', 'STRONG', 'B', 'EM', 'I', 'CODE', 'PRE', 'BLOCKQUOTE', 'A', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'TABLE', 'THEAD', 'TBODY', 'TR', 'TH', 'TD', 'DEL', 'S', 'SUP', 'SUB', 'DIV', 'SPAN', 'KBD', 'DL', 'DT', 'DD']);
+  const KEEP = new Set(['P', 'BR', 'HR', 'UL', 'OL', 'LI', 'STRONG', 'B', 'EM', 'I', 'CODE', 'PRE', 'BLOCKQUOTE', 'A', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'TABLE', 'THEAD', 'TBODY', 'TR', 'TH', 'TD', 'DEL', 'S', 'SUP', 'SUB', 'DIV', 'SPAN', 'KBD', 'DL', 'DT', 'DD', 'DETAILS', 'SUMMARY']);
   const DROP = new Set(['SCRIPT', 'STYLE', 'IFRAME', 'OBJECT', 'EMBED', 'SVG', 'MATH', 'FORM', 'INPUT', 'BUTTON', 'TEXTAREA', 'SELECT', 'TEMPLATE', 'LINK', 'META', 'BASE', 'NOSCRIPT', 'VIDEO', 'AUDIO', 'SOURCE', 'IMG', 'PICTURE', 'CANVAS', 'FRAME', 'FRAMESET']);
   function clean(node) {
     const frag = document.createDocumentFragment();
@@ -1013,7 +1038,16 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
       if (c.nodeType === 3) { frag.append(document.createTextNode(c.nodeValue)); continue; }
       if (c.nodeType !== 1) continue;
       const t = c.tagName.toUpperCase();
-      if (DROP.has(t)) { if (t === 'IMG' && c.getAttribute('alt')) frag.append(document.createTextNode('[' + c.getAttribute('alt') + ']')); continue; }
+      if (t === 'IMG') {
+        // No image loads without a click: an https image becomes a link to it.
+        const src = c.getAttribute('src') || '';
+        const label = '[image' + (c.getAttribute('alt') ? ': ' + c.getAttribute('alt') : '') + ']';
+        if (/^https:\/\//i.test(src)) frag.append(el('a', { class: 'image-link', href: src, target: '_blank', rel: 'noopener noreferrer', text: label }));
+        else frag.append(document.createTextNode(label));
+        continue;
+      }
+      if (DROP.has(t)) continue;
+      if (t === 'TABLE') { const w = el('div', { class: 'table-wrap' }); const tb = document.createElement('table'); tb.append(clean(c)); w.append(tb); frag.append(w); continue; }
       if (!KEEP.has(t)) { frag.append(clean(c)); continue; }
       const e = document.createElement(t.toLowerCase());
       if (t === 'A') {
@@ -1062,6 +1096,80 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
     return null;
   }
 
+  // ---------- The ticket: bottom line first, the rest folded ----------
+  // The body is split at its level 1 and 2 headings. Open: the text before the first heading, the title (level 1),
+  // "For the person" and "Bottom line". Every other section is folded and opens on a tap. For an output, the
+  // "Output" section comes first, with its own "For the person" open; the design input is folded below it.
+  const OPEN = ['for the person', 'bottom line', 'bluf'];
+  function splitSections(nodes, maxLevel) {
+    const out = [{ title: null, level: 0, head: null, nodes: [] }];
+    for (const n of nodes) {
+      const h = n.nodeType === 1 ? headingOf(n) : null;
+      if (h && h.level <= maxLevel) out.push({ title: h.text, label: (n.textContent || '').trim(), level: h.level, head: n, nodes: [] });
+      else out[out.length - 1].nodes.push(n);
+    }
+    return out.filter((x) => x.head || x.nodes.some((n) => n.nodeType === 1 || n.nodeValue.trim()));
+  }
+  function frontMatter(sec) { return sec.level === 2 && /^[\w-]+:\s/.test(sec.label); }
+  // Wrap a parsed node for clean(). The wrapper stays in the inert parsed document: a node moved into the page
+  // would load its images and run its handlers before clean() removes them.
+  function inert(n) { const w = n.ownerDocument.createElement('div'); w.append(n.cloneNode(true)); return w; }
+  function render1(sec, open, mark) {
+    const body = el('div', { class: mark ? 'section-body summary' : 'section-body' });
+    for (const n of sec.nodes) body.append(clean(inert(n)));
+    if (open) {
+      const box = el('section', { class: 'open-section', 'data-section': sec.label || 'top' });
+      if (sec.head) box.append(clean(inert(sec.head)));
+      box.append(body);
+      return box;
+    }
+    const d = el('details', { class: 'fold', 'data-section': sec.label });
+    d.append(el('summary', { text: sec.label }), body);
+    return d;
+  }
+  function renderInput(sections, markSummary) {
+    const frag = document.createDocumentFragment();
+    let marked = false;
+    for (let k = 0; k < sections.length; k++) {
+      const sec = sections[k];
+      if (frontMatter(sec)) { frag.append(render1(Object.assign({}, sec, { label: 'Front matter' }), false)); continue; }
+      if (sec.level === 0 && sec.nodes.every((n) => n.nodeType !== 1 || n.tagName === 'HR')) continue;
+      const open = sec.level <= 1 || OPEN.includes(sec.title);
+      const mark = markSummary && !marked && sec.title === 'for the person';
+      if (mark) marked = true;
+      frag.append(render1(sec, open, mark));
+    }
+    return frag;
+  }
+  function buildTicket(bodyHtml, tab) {
+    const doc = new DOMParser().parseFromString('<div id="r">' + (bodyHtml || '') + '</div>', 'text/html');
+    const nodes = [...doc.getElementById('r').childNodes];
+    const sections = splitSections(nodes, 2);
+    const ticket = el('div', { class: 'ticket' });
+    const at = sections.findIndex((x) => x.level === 2 && x.title === 'output');
+    if (tab !== 'output' || at < 0) { ticket.append(renderInput(sections, true)); return ticket; }
+    // Output first: its heading, then its subsections; "For the person" open, the rest folded.
+    const out = sections[at];
+    const top = el('section', { class: 'open-section', 'data-section': 'Output' });
+    top.append(clean(inert(out.head)));
+    const subs = splitSections(out.nodes, 3);
+    let marked = false;
+    for (const sub of subs) {
+      const open = sub.level === 0 || OPEN.includes(sub.title);
+      const mark = !marked && sub.title === 'for the person';
+      if (mark) marked = true;
+      top.append(render1(sub, open, mark));
+    }
+    ticket.append(top);
+    const rest = sections.filter((x, k) => k !== at);
+    const input = el('details', { class: 'fold', 'data-section': 'Design input' });
+    const inner = el('div', { class: 'section-body' });
+    inner.append(renderInput(rest, false));
+    input.append(el('summary', { text: 'Design input' }), inner);
+    ticket.append(input);
+    return ticket;
+  }
+
   // ---------- The waiting item ----------
   function tabOf(i) { return stateOf(i)[0] === 'se:wait-output' ? 'output' : 'input'; }
   function writeBlock() {
@@ -1091,10 +1199,9 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
     const tab = tabOf(o.issue);
     const word = tab === 'output' ? 'Accept' : 'Bless';
     p.textContent = '';
-    const sum = el('div', { class: 'summary' });
     const box = extractSummary(o.issue.body_html, tab);
-    if (box) sum.append(clean(box));
-    else sum.append(el('p', { class: 'none', text: 'No summary: this ' + (tab === 'output' ? 'output' : 'design input') + ' has no "For the person" section. Send it back.' }));
+    const sum = buildTicket(o.issue.body_html, tab);
+    if (!box) sum.prepend(el('p', { class: 'none summary', text: 'No summary: this ' + (tab === 'output' ? 'output' : 'design input') + ' has no "For the person" section. Send it back.' }));
     const ta = el('textarea', { class: 'answer-text', placeholder: 'Your changes, or why you send it back. Not needed for a plain ' + word + '.' });
     ta.value = keepText;
     const msg = el('div', { class: 'msg' });

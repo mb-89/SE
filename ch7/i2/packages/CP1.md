@@ -185,7 +185,7 @@ T13 and T14 were rewritten, and T15 added, after the changes at bless. They were
 
 ## Output
 
-**Bottom line:** built and green. The cockpit is `tools/cockpit/cockpit.html`, one file of about 70 KB. The 14
+**Bottom line:** built and green. The cockpit is `tools/cockpit/cockpit.html`, one file of about 80 KB. The 25
 tests against the fake pass, three runs in a row after the last change from the person. The read probe against `mb-89/SE` held in part; see T12.
 
 ### For the person
@@ -297,17 +297,41 @@ Tests: T2 now checks the "Help" label; it was red first (`got "Help: set up the 
 (`timeout waiting for moved to the buffer at once`); it checks the move within one second with a slow GitHub, no
 poll, and the put-back with the error and the text after a failed write. All 23 tests pass, three runs in a row.
 
+### Send back 1, part 5: the ticket itself, bottom line first
+
+The person asked to see the ticket itself, written BLUF with progressive disclosure.
+
+**For the person:**
+
+1. **The ticket, not only the summary:** an open item shows the issue body, rendered by GitHub. Open: the title,
+   "For the person" and "Bottom line". Every other section is folded and opens on a tap.
+2. **Output first:** for an output, "Output" comes first, with its "For the person" open and its other parts
+   folded; the whole design input is folded below it.
+3. **Safe:** the only raw HTML kept from a body is `<details>` and `<summary>`. No script runs, and no image loads:
+   an image shows as a link. Wide tables scroll inside their own box, so the page does not scroll sideways on a phone.
+4. **For agents:** the chapter now states the rule: write the body BLUF, with progressive disclosure; plain
+   level-2 headings are enough, because the cockpit folds them.
+
+**A flaw found and fixed on the way:** the first build moved parsed body nodes into the page before cleaning
+them. An image then loaded and its `onerror` ran. T9 caught it; the nodes now stay in the inert parsed document until
+they are cleaned.
+
+Tests: T25 (the ticket: what is open, what is folded, the output order, the image link, `<details>` kept) was red
+first (`assert: For the person open`). T26 (the open ticket at 412 px, every fold open) passed at once before the
+build, because there was nothing to fold yet; after the build it checks the folds and the table. T22 now checks the
+format rule. All 25 tests pass, three runs in a row.
+
 ### What was built
 
 | File | What |
 |---|---|
 | `tools/cockpit/cockpit.html` | The page: plain JavaScript, inline CSS, light and dark. No resource from outside. |
 | `tools/cockpit/test/fake-github.cjs` | The fake GitHub API: ETags (weak on 200, strong on 304), the rate count, CORS, `Cache-Control: max-age=60`, GitHub's heading wrapper in `body_html`, the app mark on comments. |
-| `tools/cockpit/test/run.cjs` | T1 to T11, T13 to T24. |
+| `tools/cockpit/test/run.cjs` | T1 to T11, T13 to T26. |
 | `tools/cockpit/test/probe.cjs` | T12, read only: it aborts every request but GET and the preflight. |
 | `tools/cockpit/README.md` | How to use and test it. |
 
-Test run: `node tools/cockpit/test/run.cjs` gives `all passed` (23 tests). Go: no Go code changed; `go test ./...`
+Test run: `node tools/cockpit/test/run.cjs` gives `all passed` (25 tests). Go: no Go code changed; `go test ./...`
 in `se/` passes.
 
 ### T12, the read probe
