@@ -1412,3 +1412,19 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
 - **Why:** The person, on PG1.2: "Comments that come back in are not a new channel. They are outside information,
   usually private, and not necessarily correct. So they just become notes."
 - **Applies to:** PG1.2, PG1.3, PG3.1, DEC-U9 (notes), DEC-U54, DEC-U55.
+
+### DEC-U65 The template comes first, shown as a draft in the design input
+
+- **Change:** A package that creates or moves content of a kind (requirements, RAID entries, notes, …) needs that
+  kind's template first.
+  - The design input shows a draft of the template, the same way it shows a draft of a page or a UI.
+  - The template is a file in `se/process/templates/`, built on the derived templates (PS2.1). The content is then
+    written to it and checked against it (PS2.2).
+  - A package without its template is not ready for a bless.
+- **And, for every move from the old system:** the content is copied into items, the old source is deleted in the
+  same package, and every tool that read the old source (the trace among them) reads the items. There is never a
+  time with two sources (DEC-U52).
+- **Why:** The person, on BD1.1: "if we haven't defined the template, it makes no sense to port all of this", and
+  "once we have requirements as items, you copy stuff over, you delete the board. We're not doing this where we
+  have two."
+- **Applies to:** BD1.1, BD1.2, BD1.3, PS2.6, every content package, the worker brief.
