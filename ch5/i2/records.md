@@ -1094,3 +1094,15 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
 - **Why:** SP7 (`ch5/i2/spikes/typed-commands/note.md`). The person accepted SP7's output in the cockpit.
 - **Applies to:** DEC-U22, AB4, AB6, the install check of the Claude Code version.
 
+### DEC-U43 The cockpit is a standalone page on GitHub
+
+- **Change:** The person's cockpit is one HTML file with no install and no data of its own. It reads the work
+  packages from GitHub issues and writes the person's answers back as labels and comments. It polls with ETags every
+  few seconds; an unchanged poll costs no rate. The agents and the cockpit never talk to each other: GitHub is the
+  only shared state. A first use needs a GitHub token; the page itself explains how to make one.
+- **Why:** A server in a cloud session cannot be reached from the person's machine, and the artifact cockpit made
+  each agent write ask the person. The person runs the page on the machine they use. SP4 measured the polling cost
+  and the body limit; SP5 gave the page pattern and the island.
+- **Size rule:** a design input with its output that does not fit one issue body (65,536 characters) is a package
+  that is too big: split the package.
+- **Applies to:** DEC-U27 (the buffer), IS1, WQ2, VC3, package CP1. Replaces the artifact cockpit.
