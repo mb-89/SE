@@ -1292,6 +1292,8 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
     The cockpit too, once it is built on that system.
   - A colleague comments on any snapshot: marks a spot with the comment marker, writes the comment, saves the
     snapshot with it and sends it back. Example: a cockpit snapshot where something does not work.
+  - Comments do not need a review copy. Any page, served or a snapshot, takes comments. Example: colleagues who use
+    the cockpit day to day send comments on it directly.
 - **Why:** The person, on PG3.1: "A review copy of anything looks the way it looked when we sent it… the document
   view, it's just a setting… a review thing doesn't have to look like a document. A review thing looks like the thing
   we want to review… It's just all going to go through one system… you're over fixating on the documents."
