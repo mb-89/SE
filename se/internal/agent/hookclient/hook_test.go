@@ -84,7 +84,7 @@ func TestARecordedSessionPassesThrough(t *testing.T) {
 	)
 	var seen []string
 	for _, ev := range events(t) {
-		code, out, errs := Run(ev, nil, h.Hub())
+		code, out, errs := Run(ev, withBar(nil), h.Hub(), barWorld())
 		if code != 0 || out != "" || errs != "" {
 			t.Errorf("%s: exit %d, stdout %q, stderr %q; want exit 0 and no output", kind(ev), code, out, errs)
 		}
@@ -107,7 +107,7 @@ func TestARefusalIsTheAnswer(t *testing.T) {
 	h := fakehub.New(t, Instance)
 	v := kit.Load(t, "verdict/a-force-push-refused.yaml")[0].(*msg.Verdict)
 	h.Script(fakehub.Call{Name: "guard/check", Reply: reply(v)})
-	code, out, errs := Run(pre("Bash", map[string]any{"command": "git push --force origin main"}), nil, h.Hub())
+	code, out, errs := Run(pre("Bash", map[string]any{"command": "git push --force origin main"}), withBar(nil), h.Hub(), barWorld())
 	if code != 2 || out != "" || !strings.Contains(errs, v.Cause) || !strings.Contains(errs, v.Remedy) {
 		t.Errorf("a refusal: exit %d, stdout %q, stderr %q; want exit 2 with cause and remedy", code, out, errs)
 	}
@@ -138,10 +138,10 @@ func critical(t *testing.T, what string, code int, out, errs string, tool bool) 
 // T3 (hub off, HUB1.3): with no responder of guard/check the call passes with a critical finding.
 func TestNoResponderPasses(t *testing.T) {
 	h, _ := static(t, Wait)
-	code, out, errs := Run(pre("Bash", map[string]any{"command": "git status"}), nil, h)
+	code, out, errs := Run(pre("Bash", map[string]any{"command": "git status"}), withBar(nil), h, barWorld())
 	critical(t, "no responder", code, out, errs, true)
 	start := []byte(`{"session_id":"s-1","hook_event_name":"SessionStart","source":"startup"}`)
-	if code, out, errs := Run(start, nil, h); code != 0 || out != "" || errs != "" {
+	if code, out, errs := Run(start, withBar(nil), h, barWorld()); code != 0 || out != "" || errs != "" {
 		t.Errorf("SessionStart on the static router: exit %d, stdout %q, stderr %q; want a silent write", code, out, errs)
 	}
 }
@@ -156,11 +156,11 @@ func (failing) Close() {}
 
 // T4: with no hub, a tool call and a session start pass with a critical finding.
 func TestNoHubPasses(t *testing.T) {
-	code, out, errs := Run(pre("Bash", map[string]any{"command": "git status"}), nil, failing{})
+	code, out, errs := Run(pre("Bash", map[string]any{"command": "git status"}), withBar(nil), failing{}, barWorld())
 	critical(t, "no hub, PreToolUse", code, out, errs, true)
-	code, out, errs = Run([]byte(`{"session_id":"s-1","hook_event_name":"SessionStart","source":"startup"}`), nil, failing{})
+	code, out, errs = Run([]byte(`{"session_id":"s-1","hook_event_name":"SessionStart","source":"startup"}`), withBar(nil), failing{}, barWorld())
 	critical(t, "no hub, SessionStart", code, out, errs, false)
-	if code, out, errs := Run([]byte(`{"hook_event_name":`), nil, failing{}); code != 0 || out != "" || errs != "" {
+	if code, out, errs := Run([]byte(`{"hook_event_name":`), withBar(nil), failing{}, barWorld()); code != 0 || out != "" || errs != "" {
 		t.Errorf("broken input: exit %d, stdout %q, stderr %q; want exit 0 and no output", code, out, errs)
 	}
 }
@@ -184,7 +184,7 @@ func TestASlowResponderPasses(t *testing.T) {
 	}
 	done := make(chan ran, 1)
 	go func() {
-		code, out, errs := Run(pre("Bash", map[string]any{"command": "git status"}), nil, h)
+		code, out, errs := Run(pre("Bash", map[string]any{"command": "git status"}), withBar(nil), h, barWorld())
 		done <- ran{code, out, errs}
 	}()
 	select {
@@ -277,13 +277,13 @@ func TestUnderTheBudget(t *testing.T) {
 	h := allowingBus(t)
 	ev := pre("Bash", map[string]any{"command": "git status"})
 	for range n {
-		if code, out, errs := Run(ev, nil, h); code != 0 || out != "" || errs != "" {
+		if code, out, errs := Run(ev, withBar(nil), h, barWorld()); code != 0 || out != "" || errs != "" {
 			t.Fatalf("exit %d, stdout %q, stderr %q; want a silent pass", code, out, errs)
 		}
 	}
 	cost.AtMost(t, "200 calls", n*budget/2, func() {
 		for range n {
-			Run(ev, nil, h)
+			Run(ev, withBar(nil), h, barWorld())
 		}
 	})
 }

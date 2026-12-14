@@ -285,6 +285,14 @@ type busHub struct{ b *hub.Bus }
 func (h busHub) Port(i string) (sio.HubPort, error) { return h.b.Port(i) }
 func (h busHub) Close()                             {}
 
+// noFiles is the replay's files for the identity at a session start (AB1.3): it reads none, so a start answers as
+// in a session with no installed SE. The replay times the call; it does not judge the identity.
+type noFiles struct{}
+
+func (noFiles) Read(p string) ([]byte, error) {
+	return nil, errors.New("the replay reads no file: " + p)
+}
+
 // Run replays rec. It refuses only when the bus or the Log cannot start, or the log cannot be read.
 func Run(rec *Recording, o Options) (*Report, error) {
 	if o.Clock == nil {
@@ -340,7 +348,7 @@ func Run(rec *Recording, o Options) (*Report, error) {
 			ev = sio.Event{Kind: "unknown"}
 		}
 		start := o.Clock.Now()
-		code, out, errs := hookclient.Run(raw, nil, h)
+		code, out, errs := hookclient.Run(raw, nil, h, noFiles{})
 		d := o.Clock.Now().Sub(start)
 		durations[ev.Kind] = append(durations[ev.Kind], d)
 		if d > Budget {

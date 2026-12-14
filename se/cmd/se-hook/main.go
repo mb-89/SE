@@ -12,7 +12,9 @@ import (
 
 	"se/internal/agent/hookclient"
 	"se/internal/hub"
+	sio "se/internal/io"
 	"se/internal/io/clock"
+	"se/internal/io/files"
 	"se/internal/io/git"
 )
 
@@ -28,12 +30,21 @@ func main() {
 	if err != nil {
 		dir = "."
 	}
-	h := seHub(env, git.Top(dir))
-	code, out, errs := hookclient.Run(in, env, h)
+	top := git.Top(dir)
+	h := seHub(env, top)
+	code, out, errs := hookclient.Run(in, env, h, disk(env, top))
 	h.Close()
 	os.Stdout.WriteString(out)
 	os.Stderr.WriteString(errs)
 	os.Exit(code)
+}
+
+// disk is the files port of the repository at top, with the home folder and the installed SE (~/.se), as se has
+// it (cmd/se). The client only reads through it.
+func disk(env map[string]string, top string) sio.Files {
+	h := hookclient.Home(env)
+	return files.Real{Root: top, Rules: files.Rules{Owners: files.Default(), Temp: os.TempDir(), Install: h + "/.se", Home: h},
+		Clock: clock.Real{}}
 }
 
 // seHub is the hub of the project at top, as se opens it (cmd/se), with the call wait of D2. The daemon is the se

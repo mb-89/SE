@@ -8,10 +8,13 @@ import (
 	"encoding/json"
 	"errors"
 	"strconv"
+	"strings"
 	"time"
 
+	"se/internal/agent/start"
 	sio "se/internal/io"
 	"se/internal/io/harness"
+	"se/internal/io/releases"
 	"se/internal/msg"
 )
 
@@ -27,18 +30,24 @@ const (
 	GuardName  = "guard/check"
 )
 
-// Run answers one hook event on h: the exit code, standard output and standard error for the harness.
-func Run(stdin []byte, env map[string]string, h sio.Hub) (int, string, string) {
+// Run answers one hook event on h, with fs to read the files of the identity at a session start (AB1.3): the exit
+// code, standard output and standard error for the harness.
+func Run(stdin []byte, env map[string]string, h sio.Hub, fs start.Reader) (int, string, string) {
 	ad := harness.Real{}
 	ev, err := ad.Event(stdin)
 	if err != nil { // no event SE reads: it passes (C29)
 		return 0, "", ""
 	}
 	if s, ok := session(ev, env); ok {
+		a := identify(ev, env, fs)
 		if err := write(h, s); err != nil {
-			return ad.Answer(failed(ev, "session/events not written: "+err.Error()))
+			f := failed(ev, "session/events not written: "+err.Error())
+			a.Context = strings.TrimPrefix(a.Context+"\n"+f.Context, "\n")
 		}
-		return 0, "", ""
+		if a.Context == "" && a.Notice == "" {
+			return 0, "", ""
+		}
+		return ad.Answer(a)
 	}
 	a, ok := Action(ev)
 	if !ok {
@@ -59,6 +68,30 @@ func Run(stdin []byte, env map[string]string, h sio.Hub) (int, string, string) {
 		reason += "; expected: " + v.Expectation
 	}
 	return ad.Answer(sio.Answer{Event: ev.Kind, Refuse: true, Reason: reason, Remedy: v.Remedy})
+}
+
+// Home gives the person's home folder under env.
+func Home(env map[string]string) string {
+	if h := env["HOME"]; h != "" {
+		return h
+	}
+	return env["USERPROFILE"]
+}
+
+// identify gives the identity of SE for a session start (AB1.3): nothing where SE's status bar shows or after a
+// compaction; else the notice for the person and the context for the agent.
+func identify(ev sio.Event, env map[string]string, fs start.Reader) sio.Answer {
+	a := sio.Answer{Event: ev.Kind}
+	var m struct {
+		Source string `json:"source"`
+	}
+	_ = json.Unmarshal(ev.Raw, &m)
+	if ev.Kind != "session-start" || m.Source == "compact" || start.BarShows(ev.Dialect, env, fs) {
+		return a
+	}
+	id := start.Identify(releases.This, Home(env)+"/.se", fs)
+	a.Notice, a.Context = id.Notice, id.Context
+	return a
 }
 
 // write writes the session message on session/events.

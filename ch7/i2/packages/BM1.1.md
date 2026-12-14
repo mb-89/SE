@@ -87,7 +87,10 @@ The hook client's tests (AB1.2 T1 to T8, C1, C3) passed after the move, before t
 - `se/internal/agent/hookclient/`: AB1.2's client logic, moved from `cmd/se-hook` (B2). `Run` and `Action` are now
   exported; the constants are `Instance`, `Wait`, `EventsName`, `GuardName`. The tests moved with the code. R1 (the
   built programs with a real hub) stays in `cmd/se-hook`, because it builds that program.
-- `se/cmd/se-hook/main.go`: opens the hub and calls `hookclient.Run`. No change in behaviour.
+- `se/cmd/se-hook/main.go`: opens the hub and the files port and calls `hookclient.Run`. No change in behaviour.
+- Merge with AB1.3: its identity at a session start moved into `hookclient.Run`, which now takes a files reader.
+  `identify_test.go` moved to `hookclient` with the other client tests. The replay gives a reader that reads no
+  file, so a recorded start answers as in a session with no installed SE.
 - `se/tools/benchmark/replay/replay.go`: `Load` (a recording folder as an `fs.FS`), `Run`, `Report`, `Command`.
 - `se/tools/benchmark/replay/cmd/se-replay/`: the program, `se-replay <recording folder>`.
 

@@ -1,0 +1,10 @@
+{"type":"user","timestamp":"2026-01-01T10:00:01.000Z","message":{"role":"user","content":"Build the example package."}}
+{"type":"assistant","timestamp":"2026-01-01T10:00:05.000Z","message":{"id":"msg_a1","role":"assistant","content":[{"type":"text","text":"I run the tests first."}],"usage":{"input_tokens":10,"output_tokens":20,"cache_creation_input_tokens":100,"cache_read_input_tokens":1000}}}
+{"type":"assistant","timestamp":"2026-01-01T10:00:06.000Z","message":{"id":"msg_a1","role":"assistant","content":[{"type":"tool_use","id":"tu1","name":"Bash","input":{"command":"go test ./..."}}],"usage":{"input_tokens":10,"output_tokens":20,"cache_creation_input_tokens":100,"cache_read_input_tokens":1000}}}
+{"type":"user","timestamp":"2026-01-01T10:00:30.000Z","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"tu1","content":"ok"}]}}
+{"type":"file-history-snapshot","messageId":"x1","snapshot":{}}
+{"type":"assistant","timestamp":"2026-01-01T10:01:10.000Z","message":{"id":"msg_a2","role":"assistant","content":[{"type":"tool_use","id":"tu2","name":"Edit","input":{"file_path":"se/example.go","old_string":"a","new_string":"b"}}],"usage":{"input_tokens":5,"output_tokens":50,"cache_creation_input_tokens":0,"cache_read_input_tokens":2000}}}
+{"type":"user","timestamp":"2026-01-01T10:01:20.000Z","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"tu2","content":"edited"}]}}
+{"type":"assistant","timestamp":"2026-01-01T10:02:00.000Z","message":{"id":"msg_a3","role":"assistant","content":[{"type":"text","text":"The edit is done."}],"usage":{"input_tokens":3,"output_tokens":7,"cache_creation_input_tokens":0,"cache_read_input_tokens":2100}}}
+{"type":"assistant","timestamp":"2026-01-01T10:03:30.000Z","message":{"id":"msg_a4","role":"assistant","content":[{"type":"tool_use","id":"tu3","name":"PowerShell","input":{"command":"Get-ChildItem"}}],"usage":{"input_tokens":1,"output_tokens":2,"cache_creation_input_tokens":3,"cache_read_input_tokens":4}}}
+{"type":"system","timestamp":"2026-01-01T10:04:00.000Z","content":"Conversation compacted"}

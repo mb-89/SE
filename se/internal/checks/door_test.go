@@ -85,6 +85,7 @@ func TestDoorAppliesInstalledLists(t *testing.T) {
 }
 
 // C29 use 8: each refusal and warning is logged with its module and entry, so the retro can count the false ones.
+// A direct go test is refused by default (F29.a, CK3.1).
 func TestDoorLogsModuleAndEntry(t *testing.T) {
 	x := door(t, nil)
 	call(x, "git push --no-verify origin work")
@@ -92,7 +93,7 @@ func TestDoorLogsModuleAndEntry(t *testing.T) {
 	call(x, "echo x > /etc/a")
 	b, _ := x.Files.Read(".se/op.log")
 	for _, want := range []string{"\trefused\tmodule=git\tentry=git push --no-verify\n",
-		"\twarned\tmodule=programs\tentry=go test\n", "\trefused\tmodule=files\tentry=outside the repository\n"} {
+		"\trefused\tmodule=programs\tentry=go test\n", "\trefused\tmodule=files\tentry=outside the repository\n"} {
 		if !strings.Contains(string(b), want) {
 			t.Errorf("no %q in the op log:\n%s", want, b)
 		}

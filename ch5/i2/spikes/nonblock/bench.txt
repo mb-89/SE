@@ -1,0 +1,166 @@
+### run 1, -job 2s
+cores 4, GOMAXPROCS 4, go1.25.0
+message 1050 bytes
+calibrate: 20000000 rounds in 35.9 ms = 557056 rounds per ms
+long job: 1114112000 rounds, target 2s
+
+== Design 1: ticket queue in the host (short messages) ==
+direct call, no queue: p50 225.2 µs, p99 518.1 µs, max 53.5 ms (n=5000)
+enqueue, 1 producer, 50000 messages: p50 0.2 µs, p99 1.3 µs, max 404.1 µs (n=50000); all queued in 20.3 ms
+  longest queue 49929; heap for the queued tickets about 17776 KB (364 B per ticket, message shared)
+  throughput: 50000 messages done in 15.91 s = 3144 per s (direct: 3858 per s)
+enqueue, 4 producers: p50 0.6 µs, p99 70.5 µs, max 492.3 µs (n=50000); throughput 3468 per s
+idle round trip, caller waits:    p50 261.2 µs, p99 519.6 µs, max 884.6 µs (n=3000)
+idle round trip, caller polls:    p50 279.1 µs, p99 637.5 µs, max 1.8 ms (n=3000)
+idle round trip, done event:      p50 243.3 µs, p99 463.8 µs, max 717.0 µs (n=3000)
+
+== Short messages (one each 20 ms) while a long job runs in the same module ==
+design 1, whole job in one call: short p50 1.03 s, p99 1.99 s, max 2.03 s (n=102); job 2.06 s
+design 2, slice 1ms: short p50 832.1 µs, p99 1.4 ms, max 1.6 ms (n=105); job 2.12 s (+2.7%, 2000 slices)
+design 2, slice 5ms: short p50 2.8 ms, p99 5.7 ms, max 6.2 ms (n=106); job 2.13 s (+3.4%, 400 slices)
+design 2, slice 20ms: short p50 10.2 ms, p99 21.2 ms, max 22.6 ms (n=105); job 2.12 s (+2.7%, 100 slices)
+design 2, slice 100ms: short p50 53.7 ms, p99 102.4 ms, max 122.3 ms (n=105); job 2.11 s (+2.3%, 20 slices)
+design 2, cost per slice (queue round and two calls): 0.2 µs
+
+== Design 3: a worker instance of the same module for the long job ==
+short on main while the job runs on the worker: p50 440.3 µs, p99 724.6 µs, max 1.0 ms (n=105); job 2.11 s
+worker start 3.1 ms; Go heap +9 MB, process Sys +0 MB; linear memory main 8 MB, worker 8 MB
+state: main handled 105 messages, the worker sees 0: two instances, two copies of the state
+
+== Probe 4: goroutines inside the wasip1 reactor ==
+spawn a busy goroutine, wait 50 ms in the host, read count:    count 0 then 0
+same, then 1000 calls of an empty export:                      count 0
+same, then one export that yields 1000 times:                  count 968
+sleeping goroutine (1 ms ticks), host waits 100 ms:            count 0, err <nil>
+sleeping goroutine, export yields 100 times:                   count 0, err <nil>
+sleeping goroutine, export sleeps 20 ms:                       count 17, err <nil>
+export waits on a channel that nobody fills:                   err wasm error: unreachable wasm stack trace: 	.runtime.abort(i3...; next call err <nil>
+export waits on a channel that a goroutine fills:              result 15963358767079332155, err <nil>, 42.5 µs
+export calls time.Sleep(10 ms):                                err <nil>, 10.2 ms; next call err <nil>
+export splits 400M rounds over 1 and 4 goroutines:             1: 728.5 ms, 4: 733.6 ms, err <nil>
+
+### run 2, -job 2s
+cores 4, GOMAXPROCS 4, go1.25.0
+message 1050 bytes
+calibrate: 20000000 rounds in 36.4 ms = 549858 rounds per ms
+long job: 1099716000 rounds, target 2s
+
+== Design 1: ticket queue in the host (short messages) ==
+direct call, no queue: p50 235.6 µs, p99 739.8 µs, max 19.9 ms (n=5000)
+enqueue, 1 producer, 50000 messages: p50 0.2 µs, p99 1.2 µs, max 673.7 µs (n=50000); all queued in 23.4 ms
+  longest queue 49966; heap for the queued tickets about 17640 KB (361 B per ticket, message shared)
+  throughput: 50000 messages done in 14.95 s = 3345 per s (direct: 3656 per s)
+enqueue, 4 producers: p50 0.4 µs, p99 42.9 µs, max 1.3 ms (n=50000); throughput 3270 per s
+idle round trip, caller waits:    p50 293.5 µs, p99 672.9 µs, max 1.1 ms (n=3000)
+idle round trip, caller polls:    p50 339.9 µs, p99 799.6 µs, max 1.2 ms (n=3000)
+idle round trip, done event:      p50 262.9 µs, p99 731.2 µs, max 3.4 ms (n=3000)
+
+== Short messages (one each 20 ms) while a long job runs in the same module ==
+design 1, whole job in one call: short p50 1.07 s, p99 2.06 s, max 2.10 s (n=105); job 2.12 s
+design 2, slice 1ms: short p50 816.7 µs, p99 1.6 ms, max 1.7 ms (n=103); job 2.07 s (+-2.1%, 2000 slices)
+design 2, slice 5ms: short p50 2.9 ms, p99 5.5 ms, max 5.8 ms (n=103); job 2.07 s (+-2.2%, 400 slices)
+design 2, slice 20ms: short p50 12.4 ms, p99 23.1 ms, max 23.6 ms (n=106); job 2.14 s (+1.0%, 100 slices)
+design 2, slice 100ms: short p50 55.5 ms, p99 106.7 ms, max 125.3 ms (n=106); job 2.13 s (+0.3%, 20 slices)
+design 2, cost per slice (queue round and two calls): 0.3 µs
+
+== Design 3: a worker instance of the same module for the long job ==
+short on main while the job runs on the worker: p50 411.7 µs, p99 704.4 µs, max 850.9 µs (n=102); job 2.06 s
+worker start 4.1 ms; Go heap +9 MB, process Sys +0 MB; linear memory main 8 MB, worker 8 MB
+state: main handled 102 messages, the worker sees 0: two instances, two copies of the state
+
+== Probe 4: goroutines inside the wasip1 reactor ==
+spawn a busy goroutine, wait 50 ms in the host, read count:    count 0 then 0
+same, then 1000 calls of an empty export:                      count 0
+same, then one export that yields 1000 times:                  count 968
+sleeping goroutine (1 ms ticks), host waits 100 ms:            count 0, err <nil>
+sleeping goroutine, export yields 100 times:                   count 0, err <nil>
+sleeping goroutine, export sleeps 20 ms:                       count 17, err <nil>
+export waits on a channel that nobody fills:                   err wasm error: unreachable wasm stack trace: 	.runtime.abort(i3...; next call err <nil>
+export waits on a channel that a goroutine fills:              result 15963358767079332155, err <nil>, 38.5 µs
+export calls time.Sleep(10 ms):                                err <nil>, 10.2 ms; next call err <nil>
+export splits 400M rounds over 1 and 4 goroutines:             1: 738.9 ms, 4: 744.1 ms, err <nil>
+
+### run 3, -job 2s
+cores 4, GOMAXPROCS 4, go1.25.0
+message 1050 bytes
+calibrate: 20000000 rounds in 37.0 ms = 540847 rounds per ms
+long job: 1081694000 rounds, target 2s
+
+== Design 1: ticket queue in the host (short messages) ==
+direct call, no queue: p50 277.9 µs, p99 692.5 µs, max 83.4 ms (n=5000)
+enqueue, 1 producer, 50000 messages: p50 0.2 µs, p99 1.5 µs, max 499.5 µs (n=50000); all queued in 28.8 ms
+  longest queue 49915; heap for the queued tickets about 17768 KB (363 B per ticket, message shared)
+  throughput: 50000 messages done in 16.01 s = 3123 per s (direct: 3069 per s)
+enqueue, 4 producers: p50 0.5 µs, p99 69.8 µs, max 3.5 ms (n=50000); throughput 3681 per s
+idle round trip, caller waits:    p50 274.5 µs, p99 603.5 µs, max 6.9 ms (n=3000)
+idle round trip, caller polls:    p50 325.4 µs, p99 743.3 µs, max 3.9 ms (n=3000)
+idle round trip, done event:      p50 262.9 µs, p99 647.9 µs, max 978.2 µs (n=3000)
+
+== Short messages (one each 20 ms) while a long job runs in the same module ==
+design 1, whole job in one call: short p50 1.06 s, p99 2.07 s, max 2.11 s (n=106); job 2.13 s
+design 2, slice 1ms: short p50 879.9 µs, p99 1.4 ms, max 1.6 ms (n=102); job 2.06 s (+-3.2%, 2000 slices)
+design 2, slice 5ms: short p50 2.4 ms, p99 5.2 ms, max 5.2 ms (n=101); job 2.03 s (+-4.7%, 400 slices)
+design 2, slice 20ms: short p50 10.4 ms, p99 21.0 ms, max 37.5 ms (n=104); job 2.10 s (+-1.7%, 100 slices)
+design 2, slice 100ms: short p50 51.2 ms, p99 97.8 ms, max 98.1 ms (n=100); job 2.02 s (+-5.1%, 20 slices)
+design 2, cost per slice (queue round and two calls): 0.2 µs
+
+== Design 3: a worker instance of the same module for the long job ==
+short on main while the job runs on the worker: p50 503.2 µs, p99 785.7 µs, max 1.2 ms (n=99); job 1.99 s
+worker start 5.4 ms; Go heap +9 MB, process Sys +0 MB; linear memory main 8 MB, worker 8 MB
+state: main handled 99 messages, the worker sees 0: two instances, two copies of the state
+
+== Probe 4: goroutines inside the wasip1 reactor ==
+spawn a busy goroutine, wait 50 ms in the host, read count:    count 0 then 0
+same, then 1000 calls of an empty export:                      count 0
+same, then one export that yields 1000 times:                  count 968
+sleeping goroutine (1 ms ticks), host waits 100 ms:            count 0, err <nil>
+sleeping goroutine, export yields 100 times:                   count 0, err <nil>
+sleeping goroutine, export sleeps 20 ms:                       count 17, err <nil>
+export waits on a channel that nobody fills:                   err wasm error: unreachable wasm stack trace: 	.runtime.abort(i3...; next call err <nil>
+export waits on a channel that a goroutine fills:              result 15963358767079332155, err <nil>, 80.5 µs
+export calls time.Sleep(10 ms):                                err <nil>, 10.6 ms; next call err <nil>
+export splits 400M rounds over 1 and 4 goroutines:             1: 793.3 ms, 4: 747.5 ms, err <nil>
+
+### run 4, -job 5s
+cores 4, GOMAXPROCS 4, go1.25.0
+message 1050 bytes
+calibrate: 20000000 rounds in 37.3 ms = 536739 rounds per ms
+long job: 2683695000 rounds, target 5s
+
+== Short messages (one each 20 ms) while a long job runs in the same module ==
+design 1, whole job in one call: short p50 2.56 s, p99 4.95 s, max 5.01 s (n=251); job 5.03 s
+design 2, slice 1ms: short p50 801.0 µs, p99 1.5 ms, max 1.8 ms (n=255); job 5.12 s (+1.7%, 5000 slices)
+design 2, slice 5ms: short p50 3.2 ms, p99 5.8 ms, max 7.8 ms (n=259); job 5.19 s (+3.1%, 1000 slices)
+design 2, slice 20ms: short p50 8.9 ms, p99 21.1 ms, max 27.7 ms (n=254); job 5.10 s (+1.3%, 250 slices)
+design 2, slice 100ms: short p50 55.2 ms, p99 103.3 ms, max 113.3 ms (n=256); job 5.14 s (+2.2%, 50 slices)
+design 2, cost per slice (queue round and two calls): 0.1 µs
+
+
+### bridgehead, three runs, -job 2s
+== Bridgehead: native Go part in the host, wasm core for state ==
+the long job natively, one goroutine: 1.72 s (in wasm: the -job time)
+short on the core while the bridgehead runs the job: p50 419.7 µs, p99 988.4 µs, max 1.6 ms (n=83)
+job 1.67 s; done event handled by the core 419.4 µs after the job ended
+core swapped during the job in 10.2 ms; the job went on, err <nil>
+4 jobs of a quarter each on 4 goroutines: 427.2 ms (one job of the full size: 1.72 s)
+panic in a bridgehead goroutine with recover: err "bridgehead panic: bad job"; host alive
+fatal error in a bridgehead (child process): "fatal error: concurrent map writes", exit exit status 2; the whole host is gone
+
+== Bridgehead: native Go part in the host, wasm core for state ==
+the long job natively, one goroutine: 2.01 s (in wasm: the -job time)
+short on the core while the bridgehead runs the job: p50 407.1 µs, p99 1.0 ms, max 1.1 ms (n=100)
+job 2.01 s; done event handled by the core 355.7 µs after the job ended
+core swapped during the job in 16.3 ms; the job went on, err <nil>
+4 jobs of a quarter each on 4 goroutines: 529.5 ms (one job of the full size: 2.01 s)
+panic in a bridgehead goroutine with recover: err "bridgehead panic: bad job"; host alive
+fatal error in a bridgehead (child process): "fatal error: concurrent map writes", exit exit status 2; the whole host is gone
+
+== Bridgehead: native Go part in the host, wasm core for state ==
+the long job natively, one goroutine: 1.89 s (in wasm: the -job time)
+short on the core while the bridgehead runs the job: p50 412.9 µs, p99 912.6 µs, max 1.0 ms (n=96)
+job 1.92 s; done event handled by the core 379.1 µs after the job ended
+core swapped during the job in 6.1 ms; the job went on, err <nil>
+4 jobs of a quarter each on 4 goroutines: 490.8 ms (one job of the full size: 1.89 s)
+panic in a bridgehead goroutine with recover: err "bridgehead panic: bad job"; host alive
+fatal error in a bridgehead (child process): "fatal error: concurrent map writes", exit exit status 2; the whole host is gone
+

@@ -55,10 +55,10 @@ carried:
   R63-15 manifest enabler before RG1, EX1, ST1: "MF1, an enabler; RG1, EX1 and ST1 take it as input"
   R63-30 Clock and Programs as enablers: "CL1 and PR1, enablers"
   owner of the filter language: "Items (IT3); the shell, the session and the pages use items/query"
-  A26 pages from a cloud session: "SP9, before PG1.2"
+  A26 pages from a cloud session: "SP9 sent back by the person; DEC-U43 answers it: the cockpit is a page on GitHub (CP1)"
   Q21 Git inside SE's process: "SP10 probes it before VC1.1"
   status bar, se status, filter, components, editable mode: "AB5, WQ7.6, IT3, IN1.8 with ST1.6, ST1.7"
-  UN1, SP3, TL1, TL2 without a story: "kept; Story 15 uses se tool call-listener and se tool undo"
+  UN1, TL1, TL2 without a story: "kept; Story 15 uses se tool call-listener and se tool undo"
   BM1 serves DEC-U12: "BM1.1"
   se checkpoint in no story: "no command: VC2.1 checkpoints at the end of every step"
   plan milestones become green points: "6.7: the green points are the only milestones; the order has no waves (DEC-U35)"
@@ -198,6 +198,8 @@ groups:
       MSG1.1: {title: Message types, kind: enabler, serves: [Q11.c], in: [SP1], do: "Write the 6.3 types as versioned Go types.", out: Go message types, where: [se/internal/msg/types.go], test: "every type round-trips; an unknown version is refused with cause and remedy", refs: ["ch6/i2/contracts/types.yaml"]}
       MSG1.2: {title: Contract kit, kind: enabler, serves: [Q11.b, Q11.c], in: [MSG1.1], do: "Give every element suite one kit that checks what it sends and expects.", out: contract kit, where: [se/internal/msg/kit/], test: "the kit fails an element that sends a field its type lacks"}
       MSG1.3: {title: Wiring loader, kind: enabler, serves: [Q17.c, Q11.c], in: [MSG1.1], do: "Bind ports to names from the wiring file and refuse bad wiring.", out: wiring loader, where: [se/internal/msg/wiring.go], test: "an unbound port, a type mismatch and two writers on one name are each refused", refs: ["ch6/i2/contracts63.py: the checks to port"]}
+      MSG1.4: {title: Contracts checked by CUE, kind: enabler, serves: [DEC-U57, Q11.c], in: [MSG1.3, PS1.1], estimate_min: 150, do: "Compile the embedded contracts.cue once and check each message with it; generate msg/types.go with cue exp gengotypes; port, then delete msg/check.go, the field test and the contracts.json export.", out: CUE contract check, where: [se/internal/msg/], test: "every seeded bad message gives the same refusal as today; a hook process does not load CUE"}
+      MSG1.5: {title: Wiring and manifests as CUE, kind: enabler, serves: [DEC-U57, Q17.a], in: [MSG1.4, MF1.2], estimate_min: 90, do: "Make the wiring and manifest schemas CUE definitions; the loaders keep only the binding; delete the hand-written schema checks.", out: CUE schemas, where: [se/internal/msg/wiring.go, se/internal/manifest/], test: "each refusal of today's wiring and manifest checks comes from CUE with the same cause"}
 
   HUB1:
     title: The hub in the se daemon
@@ -208,7 +210,11 @@ groups:
       HUB1.1: {title: Start or join the hub, kind: enabler, serves: [Q2, Q17.b], in: [SP1, MSG1.1], do: "Start the machine's hub in se, or join the running one.", out: hub start and join, where: [se/internal/hub/start.go], test: "a second se joins; a program without the workspace token is refused"}
       HUB1.2: {title: Values and requests, kind: enabler, serves: [Q11.c, Q14], in: [HUB1.1, MSG1.3], do: "Carry values with defaults and requests with one responder; stamp each message.", out: Subscribe and request, where: [se/internal/hub/route.go], test: "a value reads its default before the first write; a request reaches its one responder"}
       HUB1.3: {title: Hub off for the benchmark, kind: enabler, serves: [F55.e, Q18], in: [HUB1.2], do: "Route messages inside the process when the hub is switched off.", out: hub-off switch, where: [se/internal/hub/static.go], test: "hub on and hub off pass the same contract suite"}
-      HUB1.4: {title: Elements in the hub on first use, kind: enabler, serves: [DEC-U41], in: [HUB1.3, MF1.1, LOG1.1, IT1.1, CL1], do: "Run the elements inside the hub process, each started per workspace on its first request; answer starting at once; save values on idle exit.", out: element activation in the hub, where: [se/internal/hub/activate.go], test: "a first request to Log starts Log in the hub and is answered; a request during start gets starting at once; an idle hub saves values and the next one loads them"}
+      HUB1.4: {title: Elements in the hub on first use, kind: enabler, serves: [DEC-U41], in: [HUB1.3, MF1.1, LOG1.1, IT1.1, CL1, HUB1.5, HUB1.6, HUB1.7], do: "Run the elements inside the hub process, each started per workspace on its first request; answer starting at once; state sets are KV key ranges; nothing to save or load on idle exit.", out: element activation in the hub, where: [se/internal/hub/activate.go], test: "a first request to Log starts Log in the hub and is answered; a request during start gets starting at once; a value survives an idle exit in the KV bucket"}
+      HUB1.5: {title: Values in KV, kind: enabler, serves: [DEC-U57, Q11.c], in: [HUB1.2, CL1], estimate_min: 120, do: "Turn on JetStream and keep every value in one KV bucket per workspace, seeded with the contract defaults; port the held map, the .read responders and the fallback, then delete them.", out: values in KV, where: [se/internal/hub/route.go, se/internal/io/clock/], test: "a value outlives its writer; a read without a writer gives the default; a watch sees each write once; clock/minute is a KV key like any value", refs: ["ch5/i2/dependency-use.md, NATS point 2"]}
+      HUB1.6: {title: Modules as micro services, kind: enabler, serves: [DEC-U57, Q17.b], in: [HUB1.5], estimate_min: 120, do: "Register each module with nats.go/micro (name, version, protocol version; one endpoint per request in a queue group); read $SRV.INFO at the start handshake and $SRV.STATS for time per request; delete the answering map.", out: micro services, where: [se/internal/hub/], test: "a second responder of one name in another process is refused; stats show each request"}
+      HUB1.7: {title: Claims and liveness from the server, kind: enabler, serves: [DEC-U57, Q17.b], in: [HUB1.5], estimate_min: 90, do: "Make claims and the one-copy lock KV keys made with Create; drop a connection's claims on its disconnect event; the client dialer follows the hub to a new port; delete the claim file.", out: server-side claims, where: [se/internal/hub/], test: "a killed claimer frees its claim; a second module copy is refused; a client follows a restarted hub"}
+      HUB1.8: {title: Real NATS in tests, kind: enabler, serves: [DEC-U57, Q11.b], in: [HUB1.6, HUB1.7], estimate_min: 90, do: "Replace the fake hub with an in-process NATS server (DontListen) in every test; delete hub/fake.go and testkit/fakehub.", out: real hub in tests, where: [se/internal/hub/, se/internal/testkit/], test: "the contract kit and the route tests pass on the real server within the cost budget"}
 
   LOG1:
     title: Log
@@ -219,6 +225,7 @@ groups:
       LOG1.1: {title: Append to the log, kind: feature, serves: [Q14, IF3.c, DEC-10d], in: [HUB1.2, MSG1.2], do: "Write each element's log lines to one file per session.", out: session log, where: [se/internal/log/append.go], test: "lines in order with transcript-clock timestamps; nothing inside the repository; a crash loses at most one line", names: [log/append]}
       LOG1.2: {title: Read a session's log, kind: feature, serves: [F22.a], in: [LOG1.1, MSG1.2], do: "Read a session's log lines back.", out: log reader, where: [se/internal/log/read.go], test: "reading a session gives its lines", names: [log/read]}
       LOG1.3: {title: Local notes store, kind: feature, serves: [F54.b], in: [LOG1.1, MSG1.2], do: "Keep notes in the user's state folder when no artifact exists.", out: local notes store, where: [se/internal/log/notes.go], test: "a note survives a restart and never enters the repository", names: [notes/local]}
+      LOG1.4: {title: Log and notes on JetStream, kind: feature, serves: [DEC-U57, IF3.c, DEC-10d], in: [HUB1.5, LOG1.2, LOG1.3], estimate_min: 150, do: "One JetStream stream per workspace with a subject per session; se log reads it; local notes in a KV bucket; port, then delete the session files and io/logfile.", out: log on JetStream, where: [se/internal/log/], test: "lines in order per session; replay after a restart; no log file is written"}
 
   RG1:
     title: The tool registry and the command line
@@ -256,6 +263,7 @@ groups:
       IT1.3: {title: Get and put an item, kind: feature, serves: [C10], in: [IT1.1], do: "Read and write an item; refuse a writer that is not its owner.", out: item get and put, where: [se/internal/items/item.go], test: "a write by a non-owner is refused", names: [items/get, items/put]}
       IT1.4: {title: Link index, kind: feature, serves: [Q21.b], in: [IT1.1], do: "Answer the links to and from an item from the index.", out: link index, where: [se/internal/items/links.go], test: "links both ways within the Q21 budget on 50,000 items"}
       IT1.5: {title: Item findings, kind: feature, serves: [F31.e], in: [IT1.4], do: "Report a link to a missing item as an error.", out: item findings, where: [se/internal/items/findings.go], test: "a link to a deleted item gives an error finding", names: [findings/items]}
+      IT1.6: {title: Index in KV, kind: feature, serves: [DEC-U57, Q21.c], in: [HUB1.5, IT1.1], estimate_min: 90, do: "Keep the saved index in a KV bucket, one key per item, that other modules watch; delete the JSON index file.", out: index in KV, where: [se/internal/items/], test: "a restart reconciles from the bucket; a watcher sees an item change once"}
 
   PG1:
     title: The base page
@@ -264,9 +272,9 @@ groups:
     review: person
     packages:
       PG1.1: {title: Page frame, kind: port, serves: [IF4.c], in: [MSG1.2], do: "Build one self-contained page frame on obs-html.", out: base page frame, where: [se/internal/pages/frame/], test: "a page opens offline in one file", refs: ["obs-html and obs-html-style-generic: the frame and style to reuse (DEP6)"]}
-      PG1.2: {title: Server first, own data second, kind: feature, serves: [DEC-2a], in: [PG1.1, SP9, MSG1.2], do: "Ask SE's server first, fall back to the page's own data.", out: data source switch, where: [se/internal/pages/data/], test: "live with SE running, from its own data without", names: [pages/open]}
+      PG1.2: {title: Server first, own data second, kind: feature, serves: [DEC-2a], in: [PG1.1, MSG1.2], do: "Ask SE's server first, fall back to the page's own data.", out: data source switch, where: [se/internal/pages/data/], test: "live with SE running, from its own data without", names: [pages/open]}
       PG1.3: {title: Save in place, kind: feature, serves: [DEC-2b, IF5.b], in: [PG1.1, SP5], do: "Save answers in place, or download where the browser cannot.", out: save in place, where: [se/internal/pages/save/], test: "saved in place in Chrome and Edge, downloaded elsewhere"}
-      PG1.4: {title: One style, view and form, kind: feature, serves: [IF4.c, F44.c], in: [PG1.1], do: "Render any template as a view in the one style.", out: view rendering, where: [se/internal/pages/view/], test: "every template renders as a view from the base"}
+      PG1.4: {title: One style, view and form, kind: feature, serves: [IF4.c, F44.c], in: [PG1.1], do: "Render any template as a view in the one style.", out: view rendering, where: [se/internal/pages/view/], test: "every template renders as a view from the base", held: "Sent back by the person. Waits until CP1 (queue and cockpit) is built. Next design starts from three modes per template: standalone HTML page; embedded in the flow of another page; row in a table whose header values the table chooses from front matter, expandable to the full template content."}
       PG1.5: {title: Page test kit, kind: tool, serves: [IF4.f], in: [PG1.1], do: "Test a page in a real browser with screenshots and server refusals.", out: page test kit, where: [se/tests/pages/], test: "a clipped label, an overflow and an enabled unavailable action each fail the kit"}
 
   # ---------------------------------------------------------------- spikes after the enabler phase
@@ -276,13 +284,6 @@ groups:
     review: agent
     packages:
       SP2: {title: CUE spike, kind: spike, serves: [F43, F44.a, DEC-6a, DEC-8a], in: [], do: "Probe CUE for steps with parameters, derived templates and errors.", out: spike note, where: [ch5/i2/spikes/cue/], test: "each question held or failed; error text names file, field and expectation"}
-
-  SP3:
-    title: jj beside Git for undo only
-    element: Undo
-    review: agent
-    packages:
-      SP3: {title: jj spike, kind: spike, serves: [DEC-4d, Q19.b], in: [], do: "Probe jj undo of a commit, a merge and a checkout beside Git.", out: spike note, where: [ch5/i2/spikes/jj/], test: "each case held or failed; no case pushes"}
 
   SP5:
     title: Save in place from a self-contained page
@@ -298,14 +299,6 @@ groups:
     review: agent
     packages:
       SP8: {title: Notes artifact spike, kind: spike, serves: [IF1.f], in: [], do: "Probe writing, listing and deleting notes in a private artifact through the agent.", out: spike note, where: [ch5/i2/spikes/notes-artifact/], test: "each case held or failed per harness, local and cloud (RAID A28)"}
-
-  SP9:
-    title: Pages from a cloud session
-    element: Pages
-    phase: enabler
-    review: agent
-    packages:
-      SP9: {title: Cloud pages spike, kind: spike, serves: [IF4.f], in: [], do: "Probe how a person opens and answers a page from a cloud session.", out: spike note, where: [ch5/i2/spikes/cloud-pages/], test: "each route held or failed (RAID A26)"}
 
   SP10:
     title: Git inside SE's process
@@ -358,7 +351,7 @@ groups:
     packages:
       IT2.1: {title: Name a value and use it, kind: feature, serves: [F63.a, F63.b, F63.e], in: [IT1.4], do: "Name a value in any item and show it at every linked use.", out: named values, where: [se/internal/items/values/name.go], test: "a value shows in two documents; a link to a missing name is an error"}
       IT2.2: {title: Changes and guesses, kind: feature, serves: [F63.c, F63.d], in: [IT2.1], do: "Show a changed value everywhere and mark guesses at each use.", out: value updates, where: [se/internal/items/values/change.go], test: "a change reaches both uses and makes both items out of date; a guess shows its mark"}
-      IT2.3: {title: Derivations, kind: feature, serves: [C11.a, C11.b, C11.c, C11.d], in: [IT2.1], do: "Compute derivations from named values; refuse flow; cache with its inputs.", out: derivations, where: [se/internal/items/values/derive.go], test: "a derivation with a condition is refused; a changed input marks a cached result out of date"}
+      IT2.3: {title: Derivations, kind: feature, serves: [C11.a, C11.b, C11.c, C11.d], in: [IT2.1], do: "Compute derivations as CUE expressions over named values; refuse flow; cache with its inputs.", out: derivations, where: [se/internal/items/values/derive.go], test: "a derivation with a condition is refused; a changed input marks a cached result out of date"}
 
   IT3:
     title: The filter language
@@ -380,6 +373,8 @@ groups:
       ST1.5: {title: se.toml migrated, kind: port, serves: [DEC-U13], in: [ST1.1], do: "Migrate se.toml to se.yaml once.", out: migration, where: [se/internal/settings/migrate.go], test: "after one run se.toml is gone and every value is in se.yaml", trivial: true}
       ST1.6: {title: Components in se.yaml, kind: feature, serves: [F11.h], in: [ST1.1, VC1.1], do: "Find components on the remotes and pin them in se.yaml.", out: component list, where: [se/internal/settings/components.go], test: "a component on a remote is found and pinned; a development-only one only in its host's clone"}
       ST1.7: {title: Editable mode, kind: feature, serves: [F11.j], in: [ST1.6], do: "Install a component from a local path in editable mode, per clone.", out: editable installs, where: [se/internal/settings/editable.go], test: "two clones on one machine, one editable, run different builds"}
+      ST1.8: {title: Settings types from CUE, kind: port, serves: [DEC-U57, F11.e], in: [MSG1.4, ST1.5], estimate_min: 90, do: "Take the settings types and defaults from CUE; SE keeps only precedence and source; delete the hand-written types.", out: CUE settings types, where: [se/internal/settings/], test: "every setting resolves with the same value and source as today"}
+      DEP2: {title: Dependency check, kind: feature, serves: [DEC-U57], in: [ST1.5, MSG1.4], estimate_min: 60, do: "Fail when nothing uses a dependency or two do the same job; drop gopkg.in/yaml.v3 for CUE's go.yaml.in/yaml/v3; mark fsnotify direct.", out: dependency check, where: [se/internal/checks/deps.go], test: "go mod tidy leaves no change; a seeded unused and a seeded duplicate module are each a finding"}
 
   # ---------------------------------------------------------------- process
   PS1:
@@ -403,6 +398,8 @@ groups:
       PS2.4: {title: One home per item, kind: feature, serves: [F44.c], in: [PS2.2, VC1.1], do: "Refuse a commit that adds a derived file.", out: one-home check, where: [se/internal/templates/home.go], test: "a commit with a derived view is refused"}
       PS2.5: {title: One data language, kind: tool, serves: [C10], in: [PS2.2], do: "Find data files in any language other than YAML outside the list.", out: data language check, where: [se/internal/checks/datalang/], test: "a planted TOML file is a finding; protocol files pass"}
       PS2.6: {title: Work item template, kind: content, serves: [F56.b, F56.c], in: [PS2.1], do: "Write the card, design input and design output shapes as templates.", out: work item template, where: [se/process/templates/work-item/], test: "the preliminary design inputs check clean", refs: ["prelim/README.md: both shapes"]}
+      PS2.7: {title: Requirement template, kind: content, serves: [F31.a, F44.d], in: [PS2.2], do: "Write the requirement template, its facets included, and show it as a draft in the design input.", out: requirement template, where: [se/process/templates/requirement/], test: "a sample requirement checks clean against it; a wrong one gives findings", refs: ["ch5/i2/records.md DEC-U65"]}
+      PS2.8: {title: RAID template, kind: content, serves: [F22.c, F44.d], in: [PS2.2], do: "Write the RAID entry template and show it as a draft in the design input.", out: RAID template, where: [se/process/templates/raid/], test: "a sample entry checks clean against it; a wrong one gives findings", refs: ["ch5/i2/records.md DEC-U65"]}
 
   PS3:
     title: Guards and verdicts
@@ -429,7 +426,7 @@ groups:
     review: person
     packages:
       PS5.1: {title: Gate steps, kind: feature, serves: [F61.a, F61.b, F61.c], in: [PS1.1], do: "Model gate preparation, the fresh reviewer and the review rounds.", out: gate steps, where: [se/process/gates/], test: "the reviewer gets only the exported chapter and the method", names: [steps/gates]}
-      PS5.2: {title: Gate verdict, kind: feature, serves: [F61.d, Q9.b], in: [PS5.1, PS3.5], do: "Record the gate verdict as a reserved act.", out: gate verdict, where: [se/internal/process/gate.go], test: "an agent's verdict is refused; the person's is recorded with who and when", names: [gate/verdict]}
+      PS5.2: {title: Gate verdict, kind: feature, serves: [F61.d, Q9.b], in: [PS5.1, PS3.5, VC2.3], do: "Record the gate verdict as a reserved act, commit it and call vc.PushGate.", out: gate verdict, where: [se/internal/process/gate.go], test: "an agent's verdict is refused; the person's is recorded with who and when", names: [gate/verdict]}
       PS5.3: {title: Notes before a gate, kind: feature, serves: [F61.e, F61.g, F53.d], in: [PS5.1, LN1.4], do: "Refuse to open a gate while a note lacks a disposition.", out: gate notes check, where: [se/internal/process/gatenotes.go], test: "an open note blocks the gate; open points enter it"}
       PS5.4: {title: Delta reviews, kind: feature, serves: [F61.f, F37.e], in: [PS5.1, CK2.5], do: "Give a late change a delta review at each gate it crosses.", out: delta reviews, where: [se/internal/process/delta.go], test: "per case: tools only, delta, full review"}
       PS5.5: {title: Pruning and process followed, kind: feature, serves: [F61.h, F61.i], in: [PS5.1], do: "Ask the pruning question and fail a gate with a missing output.", out: gate checks, where: [se/internal/process/followed.go], test: "a chapter with one step output missing fails"}
@@ -456,8 +453,9 @@ groups:
     packages:
       CK1.1: {title: Finding shape, kind: port, serves: [Q5.a, Q5.b, Q5.c, Q5.d], in: [MSG1.1, MSG1.2], do: "Give every check one finding shape with severity and four parts.", out: findings, where: [se/internal/checks/finding.go], test: "each existing check emits the new shape", names: [findings/checks]}
       CK1.2: {title: Push verdict, kind: feature, serves: [F26.a, F15.e], in: [CK1.1, MSG1.2], do: "Give the verdict for a tree: dev and release rules.", out: tree verdict, where: [se/internal/checks/verdict.go], test: "dev refuses on an error and passes on a warning; release refuses on a warning", names: [checks/verdict]}
-      CK1.3: {title: Monitors in the daemon, kind: feature, serves: [F10.a, DEC-8d], in: [CK1.1, IT1.1], do: "Run monitors in the background and report within a minute.", out: monitors, where: [se/internal/checks/monitor.go], test: "a seeded breach reaches the agent within a minute, without an agent turn"}
+      CK1.3: {title: Monitors in the daemon, kind: feature, serves: [F10.a, DEC-8d], in: [CK1.1, IT1.1, CK1.5], do: "Run monitors in the background and report within a minute.", out: monitors, where: [se/internal/checks/monitor.go], test: "a seeded breach reaches the agent within a minute, without an agent turn"}
       CK1.4: {title: SE's own machinery, kind: feature, serves: [F10.b, F10.c], in: [CK1.3, IN1.6], do: "Check SE's machinery at start and before each push; critical first.", out: machinery check, where: [se/internal/checks/machinery.go], test: "a changed installed file is critical at the next start; a removed hook is found within a second before a push"}
+      CK1.5: {title: Findings in KV, kind: port, serves: [DEC-U57, Q5.a], in: [HUB1.5, CK1.1], estimate_min: 60, do: "Keep findings in a KV bucket that the language server and the status band watch; port, then delete the in-memory store.", out: findings in KV, where: [se/internal/checks/], test: "a finding outlives its writer; a watcher sees it once"}
 
   CK2:
     title: Trace derived from what exists
@@ -518,7 +516,7 @@ groups:
     element: Checks
     review: person
     packages:
-      CK6.1: {title: Language server, kind: feature, serves: [F44.e, DEC-8b], in: [CK1.1, PS2.2], do: "Serve the daemon's findings to editors over the language server protocol.", out: language server, where: [se/internal/lsp/server.go], test: "a bad item shows its finding in VS Code"}
+      CK6.1: {title: Language server, kind: feature, serves: [F44.e, DEC-8b], in: [CK1.1, PS2.2, CK1.5], do: "Serve the daemon's findings to editors over the language server protocol.", out: language server, where: [se/internal/lsp/server.go], test: "a bad item shows its finding in VS Code"}
       CK6.2: {title: Completion per field, kind: feature, serves: [F44.e], in: [CK6.1], do: "Offer completion for each data field.", out: field completion, where: [se/internal/lsp/complete.go], test: "completion offers the template's values"}
 
   # ---------------------------------------------------------------- agent binding
@@ -821,14 +819,14 @@ groups:
     element: Undo
     review: person
     packages:
-      UN1: {title: Undo as a side tool, kind: tool, serves: [F4.e, Q19.b, DEC-4d], in: [SP3, TL1.1], do: "Go one step back through jj's operation log, locally.", out: se tool undo, where: [tools/undo/], test: "undo of a commit, a merge and a checkout; nothing pushed; each use logged"}
+      UN1: {title: Undo as a side tool, kind: tool, serves: [F4.e, Q19.b, DEC-4d], in: [TL1.1], do: "Go one step back through Git's reflog; count each use in the Log (DEC-U58), locally.", out: se tool undo, where: [tools/undo/], test: "undo of a commit, a merge and a checkout; nothing pushed; each use logged"}
 
   CP1:
     title: Cockpit
     element: Work queue
     review: person
     packages:
-      CP1: {title: Cockpit as one HTML file on GitHub, kind: tool, serves: [DEC-U43, DEC-U27, IF6.b], in: [SP4, SP5], do: "Show the person's three queues from GitHub issues and write their answers back.", out: cockpit page, where: [tools/cockpit/], test: "opens from disk with no install; a bless writes a label and a comment; an unchanged poll costs no rate; the token help walks a first use"}
+      CP1: {title: Cockpit as one HTML file on GitHub, kind: tool, serves: [DEC-U43, DEC-U27, IF6.b, IF4.f], in: [SP4, SP5], do: "Show the person's three queues from GitHub issues and write their answers back.", out: cockpit page, where: [tools/cockpit/], test: "opens from disk with no install; a bless writes a label and a comment; an unchanged poll costs no rate; the token help walks a first use"}
 
   EX1:
     title: Help
@@ -860,6 +858,6 @@ groups:
     element: Items
     review: person
     packages:
-      BD1.1: {title: Requirements as items, kind: content, serves: [F31.a], in: [IT1.3], do: "Move the requirements table into requirement items.", out: requirement items, where: [requirements/], test: "every row of the export is one item; the trace reads them", trivial: true}
-      BD1.2: {title: RAID as items, kind: content, serves: [F22.c], in: [IT1.3], do: "Move the RAID log into RAID items.", out: RAID items, where: [raid/], test: "every entry is one item; raid.py's checks pass on them", trivial: true}
+      BD1.1: {title: Requirements as items, kind: content, serves: [F31.a], in: [IT1.3, PS2.2, PS2.7], do: "Move the requirements table into requirement items.", out: requirement items, where: [requirements/], test: "every row of the export is one item; the trace reads them", trivial: true}
+      BD1.2: {title: RAID as items, kind: content, serves: [F22.c], in: [IT1.3, PS2.2, PS2.8], do: "Move the RAID log into RAID items.", out: RAID items, where: [raid/], test: "every entry is one item; raid.py's checks pass on them", trivial: true}
       BD1.3: {title: Board views covered, kind: tool, serves: [Q20], in: [BD1.1, BD1.2, PG5], do: "Check that every board view has a page, then hand the board over.", out: board coverage list, where: [ch7/board-retirement.md], test: "each board view maps to a page or a file; the person retires the board"}
