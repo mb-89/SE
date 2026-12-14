@@ -23,7 +23,9 @@ DEC-U46). "Proposed split" at the end gives six packages; this file is the first
    N s". A module with no request for 5 minutes stops.
 4. A module that dies while it answers gives that caller a refusal at once, not a 5 s timeout. After three faults in
    one minute, the hub answers "broken" for one minute.
-5. Risk: the OS lock and the Windows job object are built but not run on Windows here.
+5. Module code is pure (DEC-U46, "Pure code over a state set"). The hub keys a process by module and version
+   only, never by workspace or data. Each workspace's state set is bound per request in HUB1.5.
+6. Risk: the OS lock and the Windows job object are built but not run on Windows here.
 
 ## What the package does
 
@@ -56,6 +58,7 @@ DEC-U46). "Proposed split" at the end gives six packages; this file is the first
 | S15 | A module exits when its NATS connection closes (bench2: 0.5 ms after the hub ends). On Windows the hub also puts each child in a job object with `KILL_ON_JOB_CLOSE`. | DEC-U46. The job object covers a module that hangs before it connects. | `Pdeathsig` on Linux: it is tied to the thread that started the child, which Go does not fix. |
 | S16 | The supervisor runs against a port `Procs` (start a child, kill it, wait for its exit code). The fake runs the module's main in a goroutine with a fake lock and fake exit codes. The real one is `os/exec` and lives in the door suite. | Tests run in memory, with no network (brief). | Real processes in the normal suite. |
 | S17 | No element moves in this package. A test module `echo` (answers its ask, can crash or hang on request) exists only in tests. The real door test builds it into a test binary. | DEC-U43: one package per issue. Log moves in HUB1.9. | Log here: the package would not fit one issue. |
+| S18 | The supervisor keys a process by module and version only. Nothing about a workspace or its data enters the key. The workspace travels with each request (S7); its state set joins it in HUB1.5. | DEC-U46: one process serves any number of state sets; a second process for other data must never start. | A process per workspace (option I): 34 against 13 processes for 3 workspaces. |
 
 ## Ports and message types
 
@@ -77,7 +80,7 @@ In memory, fake clock, fake `Procs`, no network:
 - T2 `TestFirstRequestStartsModule`: the first ask of `echo/say` starts one process and is answered.
 - T3 `TestStartingAnswersAtOnce`: a start held back gives "echo is starting, ask again in 1 s" after 200 ms of fake
   time.
-- T4 `TestOneProcessPerVersion`: two workspaces on one `exe`, ten first asks at once, give one start. A workspace on
+- T4 `TestOneProcessPerVersion`: two workspaces on one `exe`, ten first asks at once, give one start, also when the two workspaces hold different data. A workspace on
   another `exe` gives a second process.
 - T5 `TestSecondCopyExits`: a child whose lock is held exits with code 4. The hub counts no fault; the copy that runs
   answers.
@@ -102,6 +105,30 @@ Door suite, `SE_REAL=1`, Linux here:
 - D3 `TestRealModuleEndsWithHub`: a killed hub leaves no module process.
 - D4 `TestRealMicroInfo`: `$SRV.INFO.se-echo` in the module account names the version and the endpoints.
 
+## Time per request
+
+The person finds about 0.3 ms per request a lot. The bench2 numbers (p50, 2 KB, Linux cloud container) split it so:
+
+| Part | Cost | Source |
+|---|---|---|
+| Caller to the hub and back: one loopback TCP round trip, two goroutine wakeups, JSON | about 140 to 150 µs | bench, "element in the hub" |
+| The hub to the module process and back: a second round trip | about 80 to 140 µs | bench, element process minus element in the hub |
+| The hub reads the inputs from memory and forwards them | about 50 to 90 µs | bench2 part 8, pure function minus shared import |
+
+The CPU work is small; the time goes to system calls and wakeups, two per hop. What would cut it:
+
+1. **Fewer round trips per hook.** A hook that makes five asks pays five times. One batch ask with several names
+   pays once. This gives the largest cut, and HUB1.6 can add it.
+2. **Send the state set only when it changed.** The request carries the state set's id and a generation number. A
+   module may keep a throwaway copy keyed by both (R23 allows caches keyed by workspace). Large state sets then cost
+   nothing per ask.
+3. **Callers inside the hub process.** A caller in the hub skips the first hop (in-process connection). It fits only
+   callers that live in the hub, not the shell or a hook.
+4. **Not worth it now:** a binary codec instead of JSON, since 2 KB costs a few µs. Unix sockets: the NATS server
+   takes only TCP from clients.
+
+For scale: 0.3 ms is about 0.6 % of the 50 ms hook budget. Nothing is measured on the reference machine.
+
 ## Open
 
 1. **Windows is not run.** `LockFileEx` with fail-immediately and the job object build, but nothing runs them
@@ -118,7 +145,7 @@ needs only the packages before it.
 
 ```yaml
       HUB1.4: {title: Module supervisor, kind: enabler, serves: [DEC-U46, DEC-U41], in: [HUB1.3], do: "Start one process per module version on first request; lock out a second hub or copy.", out: module supervisor, where: [se/internal/hub/supervise.go, se/internal/module/, se/internal/io/osdoor/], test: "ten first asks start one process; a second copy or hub exits at its lock; a start answers starting after 200 ms; a crash answers its caller at once"}
-      HUB1.5: {title: Process model and sidecars, kind: enabler, serves: [DEC-U46], in: [HUB1.4], do: "Keep values and each module's private state per workspace in the hub's memory; save them on idle stop.", out: process model in the hub, where: [se/internal/hub/model.go], test: "a value outlives its writer's exit; a sidecar survives a module restart; a module restarted between two asks gives the same answers; an idle hub saves values and the next one loads them"}
+      HUB1.5: {title: State sets and the process model, kind: enabler, serves: [DEC-U46], in: [HUB1.4], do: "Keep each module's state set per workspace in the hub; bind it to each request; save on idle stop.", out: state sets in the hub, where: [se/internal/hub/model.go, se/internal/module/], test: "one process serves two state sets with their own answers; a state set replaced between two asks gives the new answer from the same process; a module restarted between two asks answers the same; an idle hub saves values and the next one loads them"}
       HUB1.6: {title: Pure-function inputs and outputs, kind: enabler, serves: [DEC-U46, Q11.d], in: [HUB1.5, MF1.1], do: "Push each request's declared inputs to the module and write its declared outputs.", out: declared module inputs and outputs, where: [se/internal/hub/pure.go, se/internal/registry/manifest.go], test: "a module gets only its declared inputs; an undeclared write is refused; no module can name another workspace"}
       HUB1.7: {title: Claims, kind: enabler, serves: [DEC-U46], in: [HUB1.4], do: "Count claims per resource and claimer; drop a claimer's claims when its connection closes.", out: hub claims, where: [se/internal/hub/claims.go], test: "a resource is free at zero claims; a killed claimer's claims go; the claimer's identity comes from the server, not the message"}
       HUB1.8: {title: Hot swap, kind: enabler, serves: [DEC-U46], in: [HUB1.5, HUB1.7], do: "Start a module's new version, move workspaces to it, drain the old one; at most two live.", out: module hot swap, where: [se/internal/hub/swap.go], test: "a swap loses no request; another workspace stays on its version; a third version waits for the drain; the new version claims before the old drains"}
@@ -127,8 +154,15 @@ needs only the packages before it.
 
 Notes on the split:
 
-- HUB1.5 takes the "save values on idle exit" of the old card, and the no-state test (R23) as a test kit other
-  modules reuse.
+- HUB1.5 is the centre of "pure code over a state set". A state set is a map per workspace and module in the
+  hub's memory, with a generation number. The hub binds it to each request. The module reads and writes it only
+  through that request. The hub applies the writes when the answer passes: one writer per turn (Dapr's actor
+  pattern). Replacing a state set is a hub act between two asks, with no module restart.
+- HUB1.5 names the test that proves it: `TestOneProcessManyStateSets`. One `echo` process serves workspaces A and
+  B with different state sets, and each gets its own answer. The hub replaces A's state set between two asks; the
+  second ask gives the new answer. The process count stays one throughout.
+- HUB1.5 also takes the "save values on idle exit" of the old card. It gives the no-state test (R23) as a test
+  kit for other modules.
 - HUB1.6 adds the manifest fields `inputs` and `outputs`. The capability per request (bench2 part 8 (a)) waits for a
   module that must read what it cannot declare. No such module is known yet.
 - HUB1.7 and HUB1.4 are independent of HUB1.5; HUB1.7 can run beside HUB1.5.
