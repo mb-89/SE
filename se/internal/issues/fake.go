@@ -265,6 +265,25 @@ func (f *Fake) AddLabels(repo string, number int, labels []string) error {
 	return nil
 }
 
+// RemoveLabel removes the label; a label the issue does not have is ErrNotFound, as GitHub answers 404.
+func (f *Fake) RemoveLabel(repo string, number int, label string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	fi, err := f.find(repo, number)
+	if err != nil {
+		return err
+	}
+	at := slices.Index(fi.Labels, label)
+	if at < 0 {
+		return fmt.Errorf("%s#%d has no label %s: %w", repo, number, label, ErrNotFound)
+	}
+	if err := f.write("unlabel", repo, number, label); err != nil {
+		return err
+	}
+	fi.Labels = slices.Delete(fi.Labels, at, at+1)
+	return nil
+}
+
 func (f *Fake) Comment(repo string, number int, body string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()

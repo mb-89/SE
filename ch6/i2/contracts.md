@@ -59,7 +59,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 | `gate/verdict` | request (act) | request → verdict | process | pages | 3 | 1 |
 | `guard/check` | request | action → verdict | process | agent, checks, settings, shell, work | 1 | 2 |
 | `help/ask` | request | request → answer | help | agent, shell | 6 | 0 |
-| `host/issues` | request | request → item | vc | learn, work | 1 | 0 |
+| `host/issues` | request | request → item | vc | learn, work | 3 | 1 |
 | `install/record` | value | item | install | agent, process, settings | 1 | 0 |
 | `items/changed` | value | item | items | checks, pages, process, work | 1 | 0 |
 | `items/get` | request | request → item | items | pages | 4 | 0 |
@@ -77,6 +77,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 | `pages/open` | request | request → answer | pages | agent, shell | 2 | 0 |
 | `person/ask` | request | request → answer | agent | learn | 1 | 0 |
 | `plan/bless` | request (act) | request → verdict | work | pages | 1 | 0 |
+| `plan/publish` | request | request → answer | work | agent | 1 | 0 |
 | `plan/schedule` | value | package | work | pages | 2 | 0 |
 | `programs/run` | request | request → answer | programs | checks, learn | 1 | 0 |
 | `project/new` | request | request → answer | process | agent, shell | 1 | 1 |
@@ -105,7 +106,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 
 ## Contract tests per instance
 
-### agent (Agent binding): 92 tests
+### agent (Agent binding): 93 tests
 
 - `benchmark/advice`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
@@ -200,6 +201,9 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 - `person/ask`
   - Answers example "the retro asks before it builds a tool": the answer meets guarantee and the example; the calls are the scripted ones, in order
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
+- `plan/publish`
+  - Sends within assume: the kit checks every ask the instance sends against assume
+  - Takes the answer of example "a dry run": the fake responder gives it; the caller does not fail
 - `project/new`
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "brake-test-rig": the fake responder gives it; the caller does not fail
@@ -627,11 +631,14 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Takes the answer of example "merge WP-12 onto main": the fake responder gives it; the caller does not fail
   - Passes on the refusal of error case "the remote moved": its cause, expectation and remedy reach the output unchanged (Q5)
 
-### learn (Learn): 30 tests
+### learn (Learn): 33 tests
 
 - `host/issues`
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "the field report on the package issue": the fake responder gives it; the caller does not fail
+  - Takes the answer of example "the worker sets its state label": the fake responder gives it; the caller does not fail
+  - Takes the answer of example "the dispatcher comments": the fake responder gives it; the caller does not fail
+  - Passes on the refusal of error case "the body changed since it was read": its cause, expectation and remedy reach the output unchanged (Q5)
 - `items/put`
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "a field report without an issue": the fake responder gives it; the caller does not fail
@@ -685,7 +692,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Reads example "a session setting" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 
-### work (Work queue): 91 tests
+### work (Work queue): 96 tests
 
 - `checks/verdict`
   - Sends within assume: the kit checks every ask the instance sends against assume
@@ -719,6 +726,9 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 - `host/issues`
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "the field report on the package issue": the fake responder gives it; the caller does not fail
+  - Takes the answer of example "the worker sets its state label": the fake responder gives it; the caller does not fail
+  - Takes the answer of example "the dispatcher comments": the fake responder gives it; the caller does not fail
+  - Passes on the refusal of error case "the body changed since it was read": its cause, expectation and remedy reach the output unchanged (Q5)
 - `items/changed`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
   - Reads example "a hand edit of F12" (MSG1 `Expects`)
@@ -744,6 +754,9 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 - `plan/bless`
   - Answers example "bless the plan": the answer meets guarantee and the example; the calls are the scripted ones, in order
   - Refuses an agent (F64): example "bless the plan" with actor agent and no proof; a refusal with Q5 whose remedy names "on the plan, press "Bless""; nothing is written
+  - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
+- `plan/publish`
+  - Answers example "a dry run": the answer meets guarantee and the example; the calls are the scripted ones, in order
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 - `plan/schedule`
   - Writes example "the progress map": the value holds a message that meets then and the invariant
@@ -823,10 +836,13 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Answers example "work on F12": the answer meets guarantee and the example; the calls are the scripted ones, in order
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 
-### vc (Version control): 8 tests
+### vc (Version control): 11 tests
 
 - `host/issues`
   - Answers example "the field report on the package issue": the answer meets guarantee and the example; the calls are the scripted ones, in order
+  - Answers example "the worker sets its state label": the answer meets guarantee and the example; the calls are the scripted ones, in order
+  - Answers example "the dispatcher comments": the answer meets guarantee and the example; the calls are the scripted ones, in order
+  - Refuses error case "the body changed since it was read": a refusal with Q5 that meets the case; nothing is written
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 - `log/append`
   - Sends within assume: the kit checks every ask the instance sends against assume
