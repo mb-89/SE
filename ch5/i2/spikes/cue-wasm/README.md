@@ -12,7 +12,8 @@ modules under DEC-U44?
 - **Memory grows without a bound unless the host forces a GC.** Go's GC does not finish inside a reactor's export
   calls. Linear memory reached 2.5 GB after 28,000 checks. A guest GC every 100 checks keeps it near 84 MB.
 
-The numbers favour CUE in the host as a door (option B) if the project's CUE version may follow the hub. If each
+The numbers favour CUE native in a Go bridgehead in the host, handed to modules as a call (option B), if the
+project's CUE version may follow the hub. If each
 project must keep its own CUE version, option A works, with the GC fix and a slow first start.
 
 This is not the reference machine. It is a managed Linux cloud container with 4 cores. The raw output is in
@@ -115,10 +116,13 @@ door.
   10 s on a new build. Two modules that both embed CUE (Process steps and templates) double the size and the
   compile. Each project keeps its own CUE version, which DEC-U44 wants.
 
-### B. CUE in the host, handed in as a door
+### B. CUE native in a shared Go bridgehead, handed to modules as a call
 
-The host links CUE (+8.9 MB stripped, SP2). A door `cue` takes a model text, a definition and the data, and gives
-the findings of the walk. A module calls it like any other door (HUB1.4 W3, W5).
+The person's "Go bridgehead per module" idea: a native Go part in the host holds what wasm does slowly, and only
+the wasm core reloads. Here the bridgehead is shared: the host links CUE (+8.9 MB stripped, SP2). A call `cue`
+takes a model text, a definition and the data, and gives the findings of the walk. A module calls it like any door
+(HUB1.4 W3, W5). The rules of a check (which template, which finding to report) stay in the wasm core, so they
+still swap.
 
 - **Cost:** native speed, 0.1 to 0.2 ms per check plus one copy each way. The module stays small. The model
   compile (41 ms for `contracts.cue`) can be cached in the host per model hash.
@@ -152,6 +156,22 @@ checks items against that form with small Go code and no CUE.
   unification at resolve time, so D does not cover PS1.
 - **For `se/`:** an export step in the module build (HUB1.4 W18), a schema walker and a small validator. PS1 still
   needs A, B or C.
+
+## The options against the criteria
+
+The criteria come from the person: hot swap, crash isolation, Windows, speed, memory per instance.
+
+| Criterion | A. CUE in the module | B. Go bridgehead | C. Separate process | D. Smaller checker |
+|---|---|---|---|---|
+| Hot swap | Yes, the whole checker; about 0.35 s from cache, 9 s after a new build | The core swaps in milliseconds; CUE and the walk swap only with the hub | Yes, by a restart of the process | Yes; the plain form swaps with the templates |
+| Crash isolation | Yes, wazero traps; a memory limit is necessary | A panic in CUE is in the hub; the call must recover it (a `recover` per call); an endless loop in CUE is not stopped | Yes, an OS process | Yes |
+| Windows | Expected the same (pure Go, no cgo); not measured | The same as the hub | A second binary and its start on Windows; not measured | Expected the same |
+| Speed per check | 2 to 4 ms (p95 up to 7 ms) | 0.1 to 0.2 ms plus a copy | Native plus a round trip, not measured | Not measured; expected below 1 ms |
+| Memory per instance | 36 MB at start; 84 MB with a GC every 100 checks; gigabytes without | The module stays small; CUE models in the host, about 12 MB for both | One process, about 12 MB heap plus the Go runtime | Small |
+| Covers PS1 (steps with parameters) | Yes | Yes | Yes | No |
+
+The CUE unifier is the code that changes least often in this element. The templates and the finding rules change
+more. This is why a bridgehead loses little hot swap here.
 
 ## Open questions for the person
 
