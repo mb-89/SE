@@ -1083,3 +1083,11 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
   is the pattern of D-Bus, systemd and launchd. The person blessed it in the cockpit.
 - **Applies to:** HUB1, LOG1, IT1, CL1, EX1; `ch6/i2/packages.yaml` (HUB1.4).
 
+### DEC-U42 Typed commands: one accepted risk, one minimum version
+
+- **Change:** An agent that starts a second Claude in its own shell can pass a typed `/se:` command as the person's.
+  This is an accepted risk, like `se cfg set` and the y/N prompt (DEC-U25). SE needs Claude Code 2.1.346 or newer,
+  the first version whose hook catches a typed command before the model sees it.
+- **Why:** SP7 (`ch5/i2/spikes/typed-commands/note.md`). The person accepted SP7's output in the cockpit.
+- **Applies to:** DEC-U22, AB4, AB6, the install check of the Claude Code version.
+
