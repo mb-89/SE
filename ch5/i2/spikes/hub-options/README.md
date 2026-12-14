@@ -130,3 +130,17 @@ hello program, 1.6 MB).
   386 MB against 902 MB for three; the 2nd and 3rd tree take 0.35 to 0.45 s after the read, against 1.00 to 1.14 s.
   A common text query is 27 to 30 ms against 34 to 35 ms; a rare one 28 to 30 ms against 18 to 20 ms. Removing a
   tree takes 2.1 to 2.5 ms, the last one 21 to 22 ms. It also runs the folder rule. Output: `results/index-share-run*.txt`.
+
+## bench2 parts 8 and 9 (separation and one copy)
+
+Run `./bin/bench2 -bin bin -parts 8,9`. Output: `results/bench2-sep-run1.txt` to `bench2-sep-run3.txt`.
+
+- **Part 8, capability per request:** the hub sits in the path. It binds a random capability to the request and
+  its workspace, accepts process model reads only with it, and revokes it when the answer passes. Module accounts
+  import no process model. 471 to 568 µs p50, 883 to 987 µs p99 per ask with one read. A capability kept from an
+  earlier request is refused; naming another workspace gives no responders.
+- **Part 8, pure function:** the hub reads the declared input, pushes it with the request, and writes the output.
+  272 to 335 µs p50, 493 to 601 µs p99, less than a module reading through its import (384 to 425 µs p50).
+- **Part 9, one copy:** each module version locks `<account>.lock` (flock; LockFileEx on Windows, not tested)
+  before it connects. 10 starts at once leave 1 copy in 30 of 30 rounds; 9 exit with code 4. After a SIGKILL, a new
+  copy takes the lock at once and answers 5.1 to 5.8 ms p50 after the kill: no stale lock.

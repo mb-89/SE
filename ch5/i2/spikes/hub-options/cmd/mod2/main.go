@@ -11,6 +11,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"os/signal"
 	"strconv"
@@ -23,12 +24,25 @@ import (
 
 func main() {
 	mod, ver := os.Getenv("SE_MODULE"), os.Getenv("SE_VERSION")
+	// One copy per module version per machine: an OS lock on a file of that version. The OS drops it when the
+	// process ends, also on a crash, so no lock is left behind (LockFileEx on Windows has the same rule).
+	if lp := os.Getenv("SE_LOCK"); lp != "" {
+		f, err := os.OpenFile(lp, os.O_CREATE|os.O_RDWR, 0o600)
+		if err != nil {
+			os.Exit(5)
+		}
+		if syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB) != nil {
+			os.Exit(4) // another copy of this version runs
+		}
+		defer f.Close()
+	}
 	nc, err := nats.Connect(os.Getenv("SE_URL"), nats.UserInfo(os.Getenv("SE_USER"), os.Getenv("SE_PASS")), nats.NoReconnect(),
 		nats.ClosedHandler(func(*nats.Conn) { os.Exit(0) })) // ends with its hub: no orphan
 	if err != nil {
 		os.Exit(3)
 	}
 	counter := 0
+	lastCap := ""
 	var last atomic.Int64
 	last.Store(time.Now().UnixNano())
 	nc.QueueSubscribe("se."+mod+".*", mod, func(m *nats.Msg) {
@@ -72,6 +86,31 @@ func main() {
 			b, _ := json.Marshal(map[string]string{"Key": "n", "Val": strconv.Itoa(n)})
 			nc.Request("pm."+ws+".state."+mod+".put", b, 2*time.Second)
 			out["n"] = n
+		case "capget", "capstale":
+			// Capability mode: the module has no import of any process model. It reaches the asking workspace's
+			// values only with the capability the hub put on this request; the hub revokes it after the answer.
+			cap := m.Header.Get("Se-Cap")
+			if op == "capstale" {
+				cap = lastCap // a capability kept from an earlier request
+			}
+			lastCap = m.Header.Get("Se-Cap")
+			q := nats.NewMsg("pm.cap.get")
+			q.Header.Set("Se-Cap", cap)
+			q.Data = m.Data
+			r, err := nc.RequestMsg(q, 2*time.Second)
+			if err != nil {
+				out["refused"] = err.Error()
+			} else {
+				out["pm"] = json.RawMessage(r.Data)
+			}
+		case "capcross":
+			_, err := nc.Request("pm.ws2.get", []byte(`{"key":"k"}`), 300*time.Millisecond)
+			out["refused"] = fmt.Sprint(err)
+		case "pure":
+			// Pure function: the hub pushed the inputs; the module returns outputs and holds no handle.
+			var in struct{ In string }
+			json.Unmarshal(m.Data, &in)
+			out["out"] = in.In + "!"
 		case "cross":
 			// A module bug on purpose: read the workspace that the body names.
 			var b struct{ WS, Key string }

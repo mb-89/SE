@@ -10,6 +10,7 @@ package main
 
 import (
 	"bytes"
+	crand "crypto/rand"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -30,6 +31,7 @@ import (
 )
 
 var bin = flag.String("bin", "bin", "folder with mod2")
+var parts = flag.String("parts", "1,2,3,4,5,6,7,8,9", "parts to run")
 
 // The hub elements of iteration 2 (the integrator's list), each a module.
 var elements = []string{"process", "checks", "learn", "workq", "vc", "items", "settings", "log", "help", "clock", "programs"}
@@ -44,7 +46,9 @@ type hub struct {
 	pm          map[string]map[string]string // workspace -> key -> value (the process model's values)
 	procs       map[string]*exec.Cmd         // account name -> process
 	claimFor    map[string]string            // account -> resource its module process claims at start
-	extra       []string                     // module accounts that exist before a workspace uses them
+	capMode     bool
+	caps        map[string]string // capability -> workspace, alive while its request is in work
+	extra       []string          // module accounts that exist before a workspace uses them
 	conns       []*nats.Conn
 	claims      map[string]map[string]int // resource -> claimer (account/client id) -> count
 	dropped     chan string               // claimers whose claims the hub dropped
@@ -84,6 +88,9 @@ func (h *hub) config() string {
 		mod := strings.Split(a, "_")[1]
 		fmt.Fprintf(&b, "  %s {\n    users [{user: %s, password: tok-%s}]\n    exports [{service: \"se.%s.>\"}]\n    imports [\n", a, a, a, mod)
 		for _, ws := range users[a] {
+			if h.capMode {
+				break // capability mode: no module account imports any process model
+			}
 			fmt.Fprintf(&b, "      {service: {account: %s, subject: \"pm.%s.>\"}}\n", ws, ws)
 		}
 		b.WriteString("    ]\n  }\n")
@@ -249,13 +256,11 @@ func main() {
 	dir, _ := os.MkdirTemp("", "hubopts2")
 	defer os.RemoveAll(dir)
 
-	part1(dir, abs)
-	part2(dir, abs)
-	part3(dir, abs)
-	part4(dir, abs)
-	part5(dir, abs)
-	part6(dir, abs)
-	part7(dir, abs)
+	for i, f := range []func(string, string){part1, part2, part3, part4, part5, part6, part7, part8, part9} {
+		if strings.Contains(","+*parts+",", ","+strconv.Itoa(i+1)+",") {
+			f(dir, abs)
+		}
+	}
 }
 
 func newHub(dir, abs string, ws []string, use map[string]map[string]string) *hub {
@@ -774,3 +779,208 @@ func mc0(h *hub) *nats.Conn {
 	must(err)
 	return nc
 }
+
+// Part 8: mechanical separation. (a) A capability per request: the hub sits in the path, gives the request a
+// random capability bound to the workspace, accepts process model calls only with it, and revokes it when the
+// answer passes. Module accounts import no process model. (b) Pure function: the hub pushes the inputs and
+// writes the outputs; the module holds no handle at all.
+func part8(dir, abs string) {
+	fmt.Println("\n## Part 8: mechanical separation")
+	use := map[string]map[string]string{"ws1": {"log": "1"}, "ws2": {"log": "1"}}
+	h := &hub{capMode: true}
+	*h = *newHubCap(dir, abs, []string{"ws1", "ws2"}, use)
+	defer h.stop()
+	a := acct("log", "1")
+	h.spawn(a, "log", "1", 0)
+	mc, err := nats.Connect(h.url(), nats.UserInfo(a, "tok-"+a)) // the hub's connection in the module account
+	must(err)
+	h.conns = append(h.conns, mc)
+	mc.Subscribe("pm.cap.*", func(m *nats.Msg) {
+		h.mu.Lock()
+		ws, ok := h.caps[m.Header.Get("Se-Cap")]
+		h.mu.Unlock()
+		if !ok {
+			m.Respond([]byte(`{"refused":"no valid capability: it was revoked or never given. Remedy: use the capability of the request in work"}`))
+			return
+		}
+		var req struct{ Key, Val string }
+		json.Unmarshal(m.Data, &req)
+		h.mu.Lock()
+		v, okv := h.pm[ws][req.Key]
+		h.mu.Unlock()
+		out, _ := json.Marshal(map[string]any{"ws": ws, "key": req.Key, "val": v, "provided": okv})
+		m.Respond(out)
+	})
+	mc.Flush()
+	for _, ws := range []string{"ws1", "ws2"} {
+		ws := ws
+		nc, err := nats.Connect(h.url(), nats.UserInfo(ws, "tok-"+ws))
+		must(err)
+		h.conns = append(h.conns, nc)
+		nc.Subscribe("cap.log.*", func(m *nats.Msg) {
+			b := make([]byte, 16)
+			cryptoRand(b)
+			tok := fmt.Sprintf("%x", b)
+			h.mu.Lock()
+			h.caps[tok] = ws
+			h.mu.Unlock()
+			q := nats.NewMsg("se.log." + m.Subject[len("cap.log."):])
+			q.Header.Set("Se-Cap", tok)
+			q.Data = m.Data
+			r, err := mc.RequestMsg(q, 2*time.Second)
+			h.mu.Lock()
+			delete(h.caps, tok) // revoked when the answer passes
+			h.mu.Unlock()
+			if err != nil {
+				m.Respond([]byte(`{"refused":"` + err.Error() + `"}`))
+				return
+			}
+			m.Respond(r.Data)
+		})
+		nc.Subscribe("pure.log.*", func(m *nats.Msg) {
+			var req struct{ Key string }
+			json.Unmarshal(m.Data, &req)
+			h.mu.Lock()
+			in := h.pm[ws][req.Key]
+			h.mu.Unlock()
+			b, _ := json.Marshal(map[string]string{"In": in})
+			r, err := mc.Request("se.log.pure", b, 2*time.Second)
+			if err != nil {
+				m.Respond([]byte(`{"refused":"` + err.Error() + `"}`))
+				return
+			}
+			var out struct{ Out string }
+			json.Unmarshal(r.Data, &out)
+			h.mu.Lock()
+			h.pm[ws][req.Key+"/out"] = out.Out
+			h.mu.Unlock()
+			m.Respond(r.Data)
+		})
+		nc.Flush()
+	}
+	h.pm["ws1"]["k"], h.pm["ws2"]["k"] = "ws1-value", "ws2-value"
+	c1, c2 := client(h, "ws1"), client(h, "ws2")
+	fmt.Println("ws1 capget k:", show(ask(c1, "cap.log.capget", map[string]string{"key": "k"})["pm"]))
+	fmt.Println("ws2 capget k:", show(ask(c2, "cap.log.capget", map[string]string{"key": "k"})["pm"]))
+	fmt.Println("ws2 asks; the module uses ws1's capability kept from the request before:", show(ask(c2, "cap.log.capstale", map[string]string{"key": "k"})))
+	fmt.Println("the module asks ws2's process model by name (no import):", show(ask(c1, "cap.log.capcross", nil)["refused"]))
+	fmt.Println("ws1 pure k:", show(ask(c1, "pure.log.pure", map[string]string{"key": "k"})), "written:", h.pm["ws1"]["k/out"])
+	body := map[string]string{"key": "k"}
+	for _, c := range []struct{ name, subj string }{
+		{"capability: client, hub, module, hub (value), module, hub, client", "cap.log.capget"},
+		{"pure function: client, hub (reads input), module, hub (writes output), client", "pure.log.pure"},
+	} {
+		var d []time.Duration
+		b, _ := json.Marshal(body)
+		for i := 0; i < 10000; i++ {
+			t := time.Now()
+			_, err := c1.Request(c.subj, b, time.Second)
+			must(err)
+			d = append(d, time.Since(t))
+		}
+		report(c.name, d)
+	}
+	c1.Close()
+	c2.Close()
+}
+
+func newHubCap(dir, abs string, ws []string, use map[string]map[string]string) *hub {
+	h := &hub{dir: dir, modBin: filepath.Join(abs, "mod2"), ws: ws, use: use, pm: map[string]map[string]string{}, procs: map[string]*exec.Cmd{},
+		claims: map[string]map[string]int{}, dropped: make(chan string, 16), claimFor: map[string]string{}, capMode: true, caps: map[string]string{}}
+	for _, w := range ws {
+		h.pm[w] = map[string]string{}
+	}
+	h.port = -1
+	o := h.opts()
+	o.Port = -1
+	s, err := server.NewServer(o)
+	must(err)
+	go s.Start()
+	for !s.ReadyForConnections(time.Millisecond) {
+	}
+	h.s = s
+	h.port = s.Addr().(*net.TCPAddr).Port
+	for _, w := range ws {
+		h.servePM(w)
+	}
+	return h
+}
+
+// Part 9: no second copy. Each module version takes an OS lock on its own file before it connects. Starts that
+// race (two hubs, or one hub twice) leave one copy; the lock dies with its process, so no stale lock is left.
+func part9(dir, abs string) {
+	fmt.Println("\n## Part 9: one copy per module version per machine")
+	use := map[string]map[string]string{"ws1": {"log": "1"}}
+	h := newHub(dir, abs, []string{"ws1"}, use)
+	defer h.stop()
+	a := acct("log", "1")
+	lock := filepath.Join(dir, a+".lock")
+	start := func() *exec.Cmd {
+		cmd := exec.Command(h.modBin)
+		cmd.Env = append(os.Environ(), "SE_LOCK="+lock, "SE_URL="+h.url(), "SE_USER="+a, "SE_PASS=tok-"+a, "SE_MODULE=log", "SE_VERSION=1")
+		must(cmd.Start())
+		return cmd
+	}
+	race := func() (alive int, refused int, holder *exec.Cmd) {
+		var cmds []*exec.Cmd
+		var wg sync.WaitGroup
+		var mu sync.Mutex
+		for i := 0; i < 10; i++ { // ten starts at once, as from two hubs that race
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				c := start()
+				mu.Lock()
+				cmds = append(cmds, c)
+				mu.Unlock()
+			}()
+		}
+		wg.Wait()
+		time.Sleep(300 * time.Millisecond)
+		for _, c := range cmds {
+			if rss(c.Process.Pid) > 0 {
+				alive++
+				holder = c
+			} else {
+				c.Wait()
+				if c.ProcessState != nil && c.ProcessState.ExitCode() == 4 {
+					refused++
+				}
+			}
+		}
+		return
+	}
+	var rec []time.Duration
+	for rep := 0; rep < 10; rep++ {
+		alive, refused, holder := race()
+		if rep == 0 {
+			fmt.Printf("10 starts at once: %d copy runs, %d refused by the lock\n", alive, refused)
+		}
+		if alive != 1 {
+			fmt.Printf("round %d: %d copies alive\n", rep, alive)
+		}
+		// Crash the holder, then start one new copy at once: no stale lock stops it.
+		t := time.Now()
+		holder.Process.Kill()
+		holder.Wait()
+		c := start()
+		nc := client(h, "ws1")
+		_ = nc
+		mc, _ := nats.Connect(h.url(), nats.UserInfo(a, "tok-"+a))
+		for {
+			if _, err := mc.Request("se.log.echo", nil, 50*time.Millisecond); err == nil {
+				break
+			}
+		}
+		rec = append(rec, time.Since(t))
+		mc.Close()
+		nc.Close()
+		c.Process.Kill()
+		c.Wait()
+	}
+	report("after a crash (SIGKILL) of the copy: kill to a new copy answering", rec)
+	alive, refused, _ := race()
+	fmt.Printf("last round: %d copy runs, %d refused\n", alive, refused)
+}
+
+func cryptoRand(b []byte) { crand.Read(b) }

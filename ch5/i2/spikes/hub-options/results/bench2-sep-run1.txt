@@ -1,0 +1,14 @@
+
+## Part 8: mechanical separation
+ws1 capget k: {"key":"k","provided":true,"val":"ws1-value","ws":"ws1"}
+ws2 capget k: {"key":"k","provided":true,"val":"ws2-value","ws":"ws2"}
+ws2 asks; the module uses ws1's capability kept from the request before: {"acc":"","pm":{"refused":"no valid capability: it was revoked or never given. Remedy: use the capability of the request in work"},"v":"1"}
+the module asks ws2's process model by name (no import): "nats: no responders available for request"
+ws1 pure k: {"acc":"","out":"ws1-value!","v":"1"} written: ws1-value!
+capability: client, hub, module, hub (value), module, hub, client: n 10000, p50 471µs, p99 883µs, max 3.729ms
+pure function: client, hub (reads input), module, hub (writes output), client: n 10000, p50 274µs, p99 493µs, max 1.718ms
+
+## Part 9: one copy per module version per machine
+10 starts at once: 1 copy runs, 9 refused by the lock
+after a crash (SIGKILL) of the copy: kill to a new copy answering: n 10, p50 5.841ms, p99 7.893ms, max 9.947ms
+last round: 1 copy runs, 9 refused
