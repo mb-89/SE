@@ -1333,3 +1333,15 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
   okay." Then: "use the shared notes artifact as SE's note store, with locals as fallback".
 - **Applies to:** AB7 (notes artifact port), LN1.2 (store choice), LN1.1 (built: the local `Store` stays), LN1.4
   (collectors), DEC-U9.
+
+### DEC-U60 No archives or large binaries in Git
+
+- **Change:** Git holds no archive (`.tar.gz`, `.tar.xz`, `.zip`) and no file over 1 MB.
+  - Run data, transcripts and other bulk output go outside Git, for example as release assets, with a small index
+    file in Git that names each one and its SHA-256.
+  - A check refuses a commit that adds such a file (DEC-U57's checks, CK1).
+  - SE and its agents fetch branches by name, never every branch of a remote.
+- **Why:** A download of the repository carried about 110 MiB of benchmark archives (`runs/…tar.gz` on the
+  `bench-results` branch), and it came down twice. The person: "we cant have that".
+- **Applies to:** the `bench-results` and `bench/icae-pilot` branches (archives to move out), CK1, IN1, the worker
+  brief.
