@@ -1597,7 +1597,7 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
   - se-templates is a component (ST1.6). The templates now embedded in `se/process/templates/` move there.
 - **Why:** The person: "We only use one mechanism for everything. Templates are the same as style. We have a generic
   set of templates that we always load, and others can load others. They overlay."
-- **Applies to:** PS2.1, PS2.6, PS2.7, EX1.3, ST1.6, se-templates.
+- **Applies to:** PS2.1, PS2.6 to PS2.9, EX1.3, ST1.6, se-templates.
 
 ### DEC-U79 A page design input comes with a clickable HTML mockup
 
