@@ -2,74 +2,72 @@
 id: HUB1.4
 title: Module supervisor
 group: HUB1
-serves: [DEC-U46, DEC-U41]
+serves: [DEC-U46, DEC-U47, DEC-U41]
 in: [HUB1.3]
-where: [se/internal/hub/supervise.go, se/internal/hub/daemon.go, se/internal/hub/job_windows.go, se/internal/module/, se/internal/io/osdoor/, se/cmd/se/main.go]
+where: [se/internal/hub/supervise.go, se/internal/hub/daemon.go, se/internal/hub/job_windows.go, se/internal/module/, se/internal/io/osdoor/]
 ---
 # HUB1.4 Module supervisor
 
-Bottom line: the hub starts, reaches and stops module processes, one per module version per machine. A second hub
-or a second module copy cannot start. It moves no element yet. The old card ("elements inside
-the hub process") is too big for one issue (DEC-U43) and was written for WebAssembly (DEC-U44, now replaced by
-DEC-U46). "Proposed split" at the end gives six packages; this file is the first.
+Bottom line: when SE starts, the hub starts every installed module, one process per module version per machine. It
+is the only path to a module. A second hub or a second module copy cannot start. No element moves here. The old
+card is too big for one issue (DEC-U43) and was written for WebAssembly (DEC-U44, replaced by DEC-U46). "Proposed
+split" at the end gives seven packages; this file is the first.
 
 ## For the person:
 
-1. A module is the `se` binary itself, started as `se module <name>`. Its version is the hash of that binary. Two
-   projects on two SE builds run two versions side by side; projects on one build share one process.
-2. The hub is in the path of every request to a module. It adds about 0.1 ms per ask (bench2 part 8) and gives the
-   place for pure-function inputs and outputs later. Rejected: workspaces that import module services directly.
-3. The hub answers a first request at once: after 200 ms of start it says "`<module>` is starting, ask again in
-   N s". A module with no request for 5 minutes stops.
-4. A module that dies while it answers gives that caller a refusal at once, not a 5 s timeout. After three faults in
-   one minute, the hub answers "broken" for one minute.
-5. Module code is pure (DEC-U46, "Pure code over a state set"). The hub keys a process by module and version
-   only, never by workspace or data. Each workspace's state set is bound per request in HUB1.5.
-6. Risk: the OS lock and the Windows job object are built but not run on Windows here.
+1. Every module is its own program, installed from your remotes by the installer (DEC-U46, DEC-U47). The hub starts
+   every installed, enabled module when SE starts. It never starts one on first request and never stops an idle one.
+2. Each module has its own version. Projects on one version share one process; a workspace in editable mode can run
+   its own build of one module beside the installed one.
+3. The hub is in the path of every request to a module (blessed). It adds about 0.1 ms per ask (bench2 part 8).
+4. A request that comes while a module starts or restarts gets "`<module>` is starting, ask again in N s" after
+   200 ms. A module that dies while it answers gives its caller a refusal at once, not a 5 s timeout. Three faults
+   in one minute make it "broken" for one minute.
+5. Module code is pure; the process key is module and version only, never a workspace or its data.
+6. Risk: the OS lock and the Windows job object are built for Windows but not run on Windows here.
 
 ## What the package does
 
-- The hub daemon takes an OS lock before it opens its port, so only one hub runs per machine.
-- At register, a workspace names the `se` binary of its build. The hub keys module versions by that binary's hash.
-- For each module name of a workspace's build, the hub answers in that workspace's account and forwards the request
-  to the module version's process. It starts the process on the first request.
+- The hub daemon takes an OS lock before it opens its port, so one hub runs per machine.
+- At its start, the hub reads the install record of the modules and starts each enabled module.
+- For each name of a module, the hub answers in each workspace account and forwards the request to the module.
 - The module process locks its version, joins the hub, says hello with a protocol version, and serves its names as a
   NATS micro service. It exits when its connection closes.
-- The hub stops idle modules, limits restarts, and on Windows puts each module in a job object.
+- The hub restarts a module that dies, with limits, and on Windows puts each module in a job object.
 
 ## Decisions
 
 | # | Decision | Reason | Rejected |
 |---|---|---|---|
 | S1 | The hub daemon takes a non-blocking OS lock on `hub.lock` in the runtime folder before it opens its port. If the lock is held, it exits with code 4 and the text "another hub runs". The O_EXCL start claim stays, only to let callers wait for one start. | DEC-U46, R27. Today a start slower than the 5 s `claimStale` can make a second hub. The OS frees the lock on any exit, so it is never stale. | A longer stale time: it only moves the race. |
-| S2 | `osdoor` gets `TryLock(path) (unlock func(), held bool, err error)`: `flock` with `LOCK_NB` on Unix, `LockFileEx` with `LOCKFILE_FAIL_IMMEDIATELY` on Windows, beside the waiting `Lock`. The hub and the module use it. | Port of bench2 part 9 (10 starts at once, 1 copy in 30 of 30 rounds). Reuse the existing `Lock`. | A lock in the hub only: two hubs that race could still start two copies. |
-| S3 | A module is the `se` binary with the subcommand `se module <name>`. The module version is the SHA-256 of the binary file. The hub computes it once per path, size and modification time. | No binary is added (bench: one element process is 5.9 MB). The hash also separates editable builds that share one commit. | The VCS revision of the build info: editable builds share it. One binary per module: more install steps (DEC-U11). |
-| S4 | `hub.register` carries `exe`, the path of the workspace's `se` binary. The token book keeps it. A new register with another `exe` moves the workspace to the new version for later requests. | R4 and DEC-U11: each workspace runs its own build. | One version per machine. |
-| S5 | The hub learns a version's module names by running `<exe> module -names` once per version and per hub life. The output is JSON: module, names, protocol. | The hub's own embedded wiring can differ from the workspace's build. One short run per version is cheap. | The hub's embedded contracts: wrong for another build (R4). |
-| S6 | One account per module version, `MOD_<module>_<12 hex of version>`. Only the hub and the module connect to it, each with a token that the hub makes at start and gives the child in `SE_MODULE_TOKEN`. A module account imports and exports nothing. | The module can reach no workspace account. The hub is the only path (bench2 part 8). | Workspace imports with `share: true` (bench2 parts 1 to 5): a module could read any workspace of its version. |
-| S7 | The hub keeps one in-process connection per registered workspace account. It subscribes to the request subject of each module name of that workspace's build. It forwards each request to `mod.<workspace>.<name>` in the module account and passes the answer back. | The workspace in the subject is set by the hub, not by the caller. The fake `Conn` needs no headers. | Headers: the in-memory fakes do not carry them. |
-| S8 | The module serves `mod.*.<name>` for each of its names as endpoints of one NATS micro service `se-<module>`. The service version is the module version. | DEC-U46 and the outside survey: micro gives ping, info and stats for free. | Plain subscriptions: no info or stats. |
-| S9 | Start handshake: the child first takes `<module>@<version>.lock` (S2), else it exits with code 4. Then it connects, adds its micro service, and publishes `hub.hello` with `protocol`, `module`, `version`, `names` and `pid`. A child with another protocol gets a stop and a refusal "module protocol P, hub protocol Q", with the remedy "run RUNME setup again". | The go-plugin pattern from the survey. A version mix after an install shows with cause and remedy. | No check: a silent mismatch. |
-| S10 | Before a start, the hub pings the micro service. If it answers, the hub starts nothing. A child that exits with code 4 is not a fault; the hub pings again. | The lock is the guarantee; the ping saves a process start (hub Pugh, "No second copy"). | |
-| S11 | A first request to a version that does not run starts it and waits up to 200 ms of clock time for the hello. After that it gets the Q5 refusal "`<module>` is starting, ask again in N s". N is the version's last start time rounded up, else 1. Requests that come during the start wait or get the same refusal. | DEC-U41, R11: the hub answers at once. Measured start: 4 to 5 ms on Linux. | Wait for the end of the start: a slow Windows start would block a hook. |
-| S12 | The hub tracks the requests it forwarded and that are not answered. When a module's connection closes, each of them gets the Q5 refusal "`<module>` stopped while it answered; ask again". | Bench finding 3: with NATS core, the caller waits its full 5 s timeout. The hub in the path removes that wait. | Leave it to the caller's timeout. |
-| S13 | An exit the hub did not ask for is a fault. Three faults within one minute make the version "broken" for one minute. Each request then gets a refusal with the last exit text and a remedy. | OTP restart limits from the survey. It stops a crash loop. | Restart at once for ever. |
-| S14 | A version with no request for 5 minutes gets a stop: the hub asks it to drain, and it exits. Module connections do not count as clients for the hub's own 30 minute idle stop; only workspace connections do. | DEC-U46: idle stop. Today `NumClients() > 1` would let a module keep the hub alive for ever. | Modules that never stop: memory for unused modules. |
-| S15 | A module exits when its NATS connection closes (bench2: 0.5 ms after the hub ends). On Windows the hub also puts each child in a job object with `KILL_ON_JOB_CLOSE`. | DEC-U46. The job object covers a module that hangs before it connects. | `Pdeathsig` on Linux: it is tied to the thread that started the child, which Go does not fix. |
-| S16 | The supervisor runs against a port `Procs` (start a child, kill it, wait for its exit code). The fake runs the module's main in a goroutine with a fake lock and fake exit codes. The real one is `os/exec` and lives in the door suite. | Tests run in memory, with no network (brief). | Real processes in the normal suite. |
-| S17 | No element moves in this package. A test module `echo` (answers its ask, can crash or hang on request) exists only in tests. The real door test builds it into a test binary. | DEC-U43: one package per issue. Log moves in HUB1.9. | Log here: the package would not fit one issue. |
-| S18 | The supervisor keys a process by module and version only. Nothing about a workspace or its data enters the key. The workspace travels with each request (S7); its state set joins it in HUB1.5. | DEC-U46: one process serves any number of state sets; a second process for other data must never start. | A process per workspace (option I): 34 against 13 processes for 3 workspaces. |
+| S2 | `osdoor` gets `TryLock(path) (unlock func(), held bool, err error)`: `flock` with `LOCK_NB` on Unix, `LockFileEx` with `LOCKFILE_FAIL_IMMEDIATELY` on Windows, beside the waiting `Lock`. The hub and the module SDK use it. | Port of bench2 part 9 (10 starts at once, 1 copy in 30 of 30 rounds). | A lock in the hub only: two hubs that race could start two copies. |
+| S3 | A module is its own program. The installer (IN1.8) writes it to `<install>/modules/<module>/<version>/` and lists it in the install record `modules.json`: name, version, program path, names, dependencies, `enabled`. The hub only reads that record. | DEC-U46 and DEC-U47: installed from the remotes, one install path for every component. | Modules inside the `se` binary: a rebuild would swap all modules. |
+| S4 | The version is the module's declared version plus 8 hex of its program's SHA-256, for example `1.2.0+3fa94c1e`. The installer computes it once. | A change to one module swaps only that module. The hash separates two editable builds with one declared version. | The declared version alone: editable rebuilds would collide. |
+| S5 | The hub starts every enabled module of the record at its own start, all at once, in no order. A dependency that is still starting answers "starting" (S11). A disabled module is not started; a request to it gets "`<module>` is disabled", with the remedy to enable or install it. | DEC-U46: installed modules run; no start on first request, no idle stop. Dependencies are installed by the installer. | Start in dependency order: slower, and "starting" already covers it. |
+| S6 | `hub.register` may carry `modules`, a folder with a record of the workspace's own module builds (editable mode). For those modules the workspace uses its own version; for the rest the installed one. The hub starts those versions at the register. | R4 and DEC-U11: an editable workspace runs its own build. | One version per machine: no editable mode. |
+| S7 | One account per module version, `MOD_<module>_<version>`. Only the hub and the module connect to it, each with a token that the hub makes and gives the child in `SE_MODULE_TOKEN`. A module account imports and exports nothing. | The module can reach no workspace account; the hub is the only path (bench2 part 8). | Workspace imports with `share: true`: a module could read any workspace of its version. |
+| S8 | The hub keeps one in-process connection per registered workspace account. It subscribes to the request subject of each module name and forwards each request to `mod.<workspace>.<name>` in the module account. | The hub, not the caller, sets the workspace. The in-memory fake `Conn` needs no headers. | Headers: the fakes do not carry them. |
+| S9 | The module SDK (`se/internal/module`) serves `mod.*.<name>` for each name as endpoints of one NATS micro service `se-<module>`, with the module version as service version. | DEC-U46: micro gives ping, info and stats. | Plain subscriptions: no info or stats. |
+| S10 | Start handshake: the child takes `<module>@<version>.lock` (S2), else it exits with code 4. Then it connects, adds its service, and publishes `hub.hello` with `protocol`, `module`, `version`, `names` and `pid`. Names that differ from the record, or another protocol, give a stop and a refusal with the remedy "run the installer again". | The go-plugin pattern. A half update shows with cause and remedy. | No check: a silent mismatch. |
+| S11 | A request to a module that has not said hello waits up to 200 ms of clock time. Then it gets the Q5 refusal "`<module>` is starting, ask again in N s". N is the module's last start time rounded up, else 1. | DEC-U41, R11: the hub answers at once. Linux start is 4 to 5 ms. | Wait for the end of the start: a slow Windows start would block a hook. |
+| S12 | The hub tracks the forwarded requests that are not answered. When a module's connection closes, each gets the Q5 refusal "`<module>` stopped while it answered; ask again". | Bench finding 3: with NATS core the caller waits its full 5 s. | The caller's timeout. |
+| S13 | An exit the hub did not ask for is a fault; the hub starts the module again. Three faults within one minute make it "broken" for one minute; requests get a refusal with the last exit text. A child that exits with code 4 is no fault. | OTP restart limits. It stops a crash loop. | Restart at once for ever. |
+| S14 | Module connections do not count as clients for the hub's 30 minute idle stop (HUB1.1); only workspace connections do. When the hub stops, every module stops with it. | Today `NumClients() > 1` would let modules keep the hub alive for ever. | |
+| S15 | A module exits when its NATS connection closes (bench2: 0.5 ms after the hub ends). On Windows the hub also puts each child in a job object with `KILL_ON_JOB_CLOSE`. | DEC-U46. The job object covers a module that hangs before it connects. | `Pdeathsig` on Linux: it is tied to the starting thread, which Go does not fix. |
+| S16 | The process key is module and version only. Nothing about a workspace or its data enters it. The workspace travels with each request (S8); its state set joins it in HUB1.5. | DEC-U46, "Pure code over a state set". | A process per workspace: 34 against 13 processes for 3 workspaces. |
+| S17 | The supervisor runs against a port `Procs` (start a program, kill it, wait for its exit code). The fake runs a module's main in a goroutine with a fake lock. The real one is `os/exec`, in the door suite. | Tests run in memory, with no network (brief). | Real processes in the normal suite. |
+| S18 | No element moves here. A test module `echo` (answers, or crashes or hangs on request) is a small program under `se/internal/module/testdata/echo`. The door suite builds it and writes a test install record. | DEC-U43: one package per issue. Log moves in HUB1.10. | Log here: too big for one issue. |
 
 ## Ports and message types
 
 - Uses: `Conn`, `Machine`, `Serve` and the token book of HUB1.1; the strict decode of HUB1.2; `sio.Clock`; the
   `osdoor` lock. With the hub off (HUB1.3), a module name goes to the static router as today.
-- New: `Machine` gains nothing; the supervisor takes `Procs`. `osdoor.TryLock`. The module side in
-  `se/internal/module`: `Serve(conn, module, names, handle)`.
-- Hub-internal messages: `hub.register` with `exe`; `hub.hello`. Neither is in `contracts.cue`; both are hub
-  internals like today's `hub.register`.
-- Message types to the caller: `msg.Refusal` for "starting", "stopped while it answered", "broken", "another hub
-  runs" and a protocol mismatch. No change of `contracts.cue`.
+- Reads: the install record `modules.json` that IN1.8 writes. If IN1.8 is not merged yet, the format is fixed here
+  and IN1.8 takes it over.
+- New: the port `Procs`; `osdoor.TryLock`; the module SDK `module.Serve(conn, module, names, handle)`.
+- Hub-internal messages: `hub.register` with `modules`; `hub.hello`. Neither is in `contracts.cue`.
+- To callers: `msg.Refusal` for "starting", "stopped while it answered", "broken", "disabled", "another hub runs"
+  and a handshake mismatch. No change of `contracts.cue`.
 
 ## Tests
 
@@ -77,32 +75,30 @@ In memory, fake clock, fake `Procs`, no network:
 
 - T1 `TestOneHubLock`: a second daemon on the same folder exits with "another hub runs", also when the start claim
   is older than 5 s.
-- T2 `TestFirstRequestStartsModule`: the first ask of `echo/say` starts one process and is answered.
+- T2 `TestInstalledModulesStartWithHub`: the hub starts `echo` and `twin` of the record before any request. A disabled third
+  module does not start; a request to it gets "disabled".
 - T3 `TestStartingAnswersAtOnce`: a start held back gives "echo is starting, ask again in 1 s" after 200 ms of fake
   time.
-- T4 `TestOneProcessPerVersion`: two workspaces on one `exe`, ten first asks at once, give one start, also when the two workspaces hold different data. A workspace on
-  another `exe` gives a second process.
-- T5 `TestSecondCopyExits`: a child whose lock is held exits with code 4. The hub counts no fault; the copy that runs
-  answers.
-- T6 `TestProtocolMismatch`: a child with protocol 2 is stopped; the ask gets cause and remedy.
+- T4 `TestOneProcessPerVersion`: two workspaces with different data on one version share one process. A workspace
+  that registers its own build of `echo` gets a second process for that version only; `twin` stays shared.
+- T5 `TestSecondCopyExits`: a child whose lock is held exits with code 4; the hub counts no fault.
+- T6 `TestHandshakeMismatch`: another protocol, or names that differ from the record, stop the child; a request
+  gets cause and remedy.
 - T7 `TestCrashAnswersInFlight`: the module dies during an ask; that ask gets "stopped while it answered" at once;
-  the next ask starts it again.
-- T8 `TestRestartLimit`: three faults within one minute give "broken"; after one more minute of fake time the next
-  ask starts it.
-- T9 `TestModuleIdleStop`: no ask for 5 minutes drains the module; the next ask starts it again.
-- T10 `TestModulesKeepNoHubAlive`: with only module connections, the hub stops after its idle time.
-- T11 `TestModuleReachesNoWorkspace`: from the module account, a publish to a workspace subject reaches nothing; a
+  the hub starts the module again.
+- T8 `TestRestartLimit`: three faults within one minute give "broken"; one minute later the hub starts it again.
+- T9 `TestModulesKeepNoHubAlive`: with only module connections, the hub stops after its idle time and its modules
+  stop with it.
+- T10 `TestModuleReachesNoWorkspace`: from a module account, a publish to a workspace subject reaches nothing; a
   workspace client cannot publish to `mod.>`.
-- T12 `TestNamesFromBuild`: two `exe` with different `-names` output route each workspace's names to its own
-  version.
-- T13 `TestRouterHasNoElements` (kept): the `hub` package imports no element package.
+- T11 `TestRouterHasNoElements` (kept): the `hub` package imports no element package.
 
 Door suite, `SE_REAL=1`, Linux here:
 
-- D1 `TestRealOneCopy`: ten `module echo` starts at once leave one process; nine exit with code 4. After a kill, a
-  new copy takes the lock at once.
+- D1 `TestRealOneCopy`: ten starts of the built `echo` at once leave one process; nine exit with code 4. After a
+  kill, a new copy takes the lock at once.
 - D2 `TestRealHubLock`: two `se hub` started at once leave one standing file and one process.
-- D3 `TestRealModuleEndsWithHub`: a killed hub leaves no module process.
+- D3 `TestRealModulesStartAndEnd`: a real `se hub` with a test record starts `echo`; a killed hub leaves no module.
 - D4 `TestRealMicroInfo`: `$SRV.INFO.se-echo` in the module account names the version and the endpoints.
 
 ## Time per request
@@ -131,29 +127,39 @@ For scale: 0.3 ms is about 0.6 % of the 50 ms hook budget. Nothing is measured o
 
 ## Open
 
-1. **Windows is not run.** `LockFileEx` with fail-immediately and the job object build, but nothing runs them
-   here. DEC-U46 lists this as open.
-2. **Hash cost.** S3 hashes a binary of about 20 MB once per path, size and time. That is about 20 to 40 ms in the
-   hub at the first register after a build, not per command. Not measured yet.
-3. **Values stay where they are.** Until HUB1.5, values live in the process that writes them (HUB1.2). A module
-   that writes a value loses it when it stops. No element is a module before HUB1.9, so nothing breaks.
+1. **Windows is not run.** `LockFileEx` with fail-immediately and the job object build, but nothing runs them here.
+2. **The install record.** IN1.8 has no card field for hub modules yet. This package fixes the format of
+   `modules.json` (S3); IN1.8 must write it. The card change is in "Proposed split".
+3. **Values stay where they are.** Until HUB1.5, values live in the process that writes them (HUB1.2). No element is
+   a module before HUB1.10, so nothing breaks.
 
 ## Proposed split
 
-Six packages replace the card HUB1.4. The cards below are ready for `ch6/i2/packages.yaml`, group HUB1. Each one
-needs only the packages before it.
+Seven packages replace the card HUB1.4, and two existing cards change. The cards are ready for
+`ch6/i2/packages.yaml`, group HUB1, unless named otherwise.
 
 ```yaml
-      HUB1.4: {title: Module supervisor, kind: enabler, serves: [DEC-U46, DEC-U41], in: [HUB1.3], do: "Start one process per module version on first request; lock out a second hub or copy.", out: module supervisor, where: [se/internal/hub/supervise.go, se/internal/module/, se/internal/io/osdoor/], test: "ten first asks start one process; a second copy or hub exits at its lock; a start answers starting after 200 ms; a crash answers its caller at once"}
-      HUB1.5: {title: State sets and the process model, kind: enabler, serves: [DEC-U46], in: [HUB1.4], do: "Keep each module's state set per workspace in the hub; bind it to each request; save on idle stop.", out: state sets in the hub, where: [se/internal/hub/model.go, se/internal/module/], test: "one process serves two state sets with their own answers; a state set replaced between two asks gives the new answer from the same process; a module restarted between two asks answers the same; an idle hub saves values and the next one loads them"}
+      HUB1.4: {title: Module supervisor, kind: enabler, serves: [DEC-U46, DEC-U47, DEC-U41], in: [HUB1.3], do: "Start every installed module with the hub, one process per version; lock out a second hub or copy.", out: module supervisor, where: [se/internal/hub/supervise.go, se/internal/module/, se/internal/io/osdoor/], test: "installed modules start with the hub; a second copy or hub exits at its lock; a request during a start gets starting after 200 ms; a crash answers its caller at once"}
+      HUB1.5: {title: State sets and the process model, kind: enabler, serves: [DEC-U46], in: [HUB1.4], do: "Keep each module's state set per workspace in the hub; bind it to each request; save on the hub's idle stop.", out: state sets in the hub, where: [se/internal/hub/model.go, se/internal/module/], test: "one process serves two state sets with their own answers; a state set replaced between two asks gives the new answer from the same process; a module restarted between two asks answers the same; an idle hub saves values and the next one loads them"}
       HUB1.6: {title: Pure-function inputs and outputs, kind: enabler, serves: [DEC-U46, Q11.d], in: [HUB1.5, MF1.1], do: "Push declared inputs, timer ticks included; write declared outputs to values and files.", out: declared module inputs and outputs, where: [se/internal/hub/pure.go, se/internal/registry/manifest.go], test: "a module gets only its declared inputs; a declared 30 s tick arrives as an input from the clock port; a declared file output is written by the hub through the file door and excluded through the version-control door; an undeclared write is refused; no module can name another workspace"}
       HUB1.7: {title: Claims, kind: enabler, serves: [DEC-U46], in: [HUB1.4], do: "Count claims per resource id and claimer; drop a claimer's claims on disconnect; tell the owner at zero.", out: hub claims, where: [se/internal/hub/claims.go], test: "a resource is free at zero claims and its owner gets a zero event; a killed claimer's claims go; the claimer's identity comes from the server, not the message; ids record:<project>:<id> and page:<workspace>:<page> are accepted, others refused"}
-      HUB1.8: {title: Hot swap, kind: enabler, serves: [DEC-U46], in: [HUB1.5, HUB1.7], do: "Start a module's new version, move workspaces to it, drain the old one; at most two live.", out: module hot swap, where: [se/internal/hub/swap.go], test: "a swap loses no request; another workspace stays on its version; a third version waits for the drain; the new version claims before the old drains"}
-      HUB1.9: {title: Log as the first module, kind: port, serves: [DEC-U46, Q14], in: [HUB1.6, LOG1.1], do: "Run Log as a module process and count each module's requests and time.", out: Log module and profile, where: [se/internal/log/, se/internal/hub/profile.go], test: "the LOG1.1 contract tests pass through the hub; the no-state test restarts Log between two asks; the profile shows requests and their time"}
+      HUB1.8: {title: Hot swap, kind: enabler, serves: [DEC-U46], in: [HUB1.5, HUB1.7], do: "Start one module's new version, move workspaces to it, drain the old one; at most two live.", out: module hot swap, where: [se/internal/hub/swap.go], test: "a swap loses no request; other modules and other workspaces stay as they are; a third version waits for the drain; the new version claims before the old drains"}
+      HUB1.9: {title: Module install and enable, kind: feature, serves: [DEC-U46, DEC-U47], in: [HUB1.4, IN1.8], do: "List the remotes' modules, install with dependencies, enable, disable and uninstall a running module.", out: module install through the hub, where: [se/internal/install/components.go, se/internal/hub/supervise.go], test: "an install starts the module and its dependencies without a hub restart; a disabled module stops and refuses with cause; an uninstall drains it first"}
+      HUB1.10: {title: Log as the first module, kind: port, serves: [DEC-U46, Q14], in: [HUB1.6, HUB1.9, LOG1.1], do: "Make Log its own installed module program and count each module's requests and time.", out: Log module and profile, where: [se/modules/log/, se/internal/hub/profile.go], test: "the LOG1.1 contract tests pass through the hub; the no-state test restarts Log between two asks; the profile shows requests and their time"}
+```
+
+Changes to existing cards:
+
+```yaml
+      AT1.5: {title: Boundary import check, kind: tool, serves: [Q11.d, DEC-U46], in: [AT1.2, VC1.3], do: "Find each outside-world import beyond the boundary modules and in every module program.", out: import check, where: [se/internal/checks/boundary/], test: "a planted import of os outside the boundaries is an error; a module that imports os, net, os/exec, syscall or unsafe is refused with cause"}
+      IN1.8: {title: Components, kind: feature, serves: [Q17.a, Q17.b, Q17.c, DEC-U47], in: [IN1.3, ST1.6], do: "Install, remove, list, repair and upgrade components from the remotes; write the module install record.", out: component setup, where: [se/internal/install/components.go], test: "with all removed only RUNME and the folders in use remain; a missing one is named; each installed hub module is in modules.json with its version and dependencies"}
 ```
 
 Notes on the split:
 
+- The linter goes into AT1.5, not a card of its own. AT1.5 already refuses outside-world imports beyond the
+  boundary modules; a module program is one more place it checks. It guards against misuse, not malice (DEC-U46).
+- HUB1.9 is the hub side of install: start, drain and stop without a hub restart. IN1.8 keeps the installer side.
 - HUB1.5 is the centre of "pure code over a state set". A state set is a map per workspace and module in the
   hub's memory, with a generation number. The hub binds it to each request. The module reads and writes it only
   through that request. The hub applies the writes when the answer passes: one writer per turn (Dapr's actor
@@ -161,7 +167,7 @@ Notes on the split:
 - HUB1.5 names the test that proves it: `TestOneProcessManyStateSets`. One `echo` process serves workspaces A and
   B with different state sets, and each gets its own answer. The hub replaces A's state set between two asks; the
   second ask gives the new answer. The process count stays one throughout.
-- HUB1.5 also takes the "save values on idle exit" of the old card. It gives the no-state test (R23) as a test
+- HUB1.5 also takes the "save values on the hub's idle stop" of the old card. It gives the no-state test (R23) as a test
   kit for other modules.
 - HUB1.6 adds the manifest fields `inputs` and `outputs`. The capability per request (bench2 part 8 (a)) waits for a
   module that must read what it cannot declare. No such module is known yet.
@@ -172,5 +178,6 @@ Notes on the split:
   write) and `page:<workspace>:<page>`. At zero claims the hub sends an event, so PG1.2's page server can stop.
 - HUB1.7 does not need HUB1.5; it can run beside HUB1.5.
 - The index as one module per machine (R26) stays with IT1, on top of HUB1.7.
-- Old `in` of HUB1.4 that move: MF1.1 to HUB1.6, LOG1.1 to HUB1.9. IT1.1 and CL1 are no longer needed by any of
-  the six.
+- Old `in` of HUB1.4 that move: MF1.1 to HUB1.6, LOG1.1 to HUB1.10. IT1.1 and CL1 are no longer needed.
+- Dropped from the first split: start on first request and idle stop of modules (DEC-U46 now). Also dropped: the
+  module as the `se` binary, with the hash of `se` as its version.
