@@ -18,9 +18,19 @@ commands:
 guards:
   - name: git.force-push
     help: A force push is refused so that no worker loses another's work.
-    refuses: [git push --force, git push -f]
-    expectation: a push adds to the branch and keeps the work of others
-    remedy: pull, merge, and push without --force
+    refuses: [git push --force, git push -f, git push --force-with-lease, "git push +<refspec>"]
+    expectation: an agent pushes through se push, which merges and checks first
+    remedy: call se push
+  - name: git.no-verify
+    help: A push that skips its checks can bring an error to the shared branch.
+    refuses: [git push --no-verify]
+    expectation: every push runs the pre-push checks
+    remedy: call se push, which runs the checks
+  - name: git.hooks-path
+    help: Another hooks folder skips the tracked hooks and the pre-push checks.
+    refuses: [git -c core.hooksPath, git config core.hooksPath]
+    expectation: git runs the tracked hooks of the project
+    remedy: leave core.hooksPath as the setup sets it, and call se push
   - name: shell.nested
     help: "The outer shell changes the quotes and the $ variables of a script run inside another shell."
     refuses: ["bash -c", "sh -c", "pwsh -Command", "pwsh -c", "pwsh -EncodedCommand", "cmd /c", "cmd /k"]

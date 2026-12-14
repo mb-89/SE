@@ -19,6 +19,18 @@
   v: 1
   value: "on"
 - by: se
+  key: guard.git.hooks-path
+  source: default
+  type: settings
+  v: 1
+  value: "on"
+- by: se
+  key: guard.git.no-verify
+  source: default
+  type: settings
+  v: 1
+  value: "on"
+- by: se
   key: guard.no-example
   source: default
   type: settings

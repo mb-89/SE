@@ -252,13 +252,30 @@
     element: process
     guards:
       - default: "on"
-        expectation: a push adds to the branch and keeps the work of others
+        expectation: an agent pushes through se push, which merges and checks first
         help: A force push is refused so that no worker loses another's work.
         name: git.force-push
         refuses:
           - git push --force
           - git push -f
-        remedy: pull, merge, and push without --force
+          - git push --force-with-lease
+          - git push +<refspec>
+        remedy: call se push
+      - default: "on"
+        expectation: every push runs the pre-push checks
+        help: A push that skips its checks can bring an error to the shared branch.
+        name: git.no-verify
+        refuses:
+          - git push --no-verify
+        remedy: call se push, which runs the checks
+      - default: "on"
+        expectation: git runs the tracked hooks of the project
+        help: Another hooks folder skips the tracked hooks and the pre-push checks.
+        name: git.hooks-path
+        refuses:
+          - git -c core.hooksPath
+          - git config core.hooksPath
+        remedy: leave core.hooksPath as the setup sets it, and call se push
       - default: "on"
         expectation: one shell, never a shell inside another shell (DEC-U28 rule 2)
         help: The outer shell changes the quotes and the $ variables of a script run inside another shell.
@@ -336,6 +353,12 @@
         text: A force push is refused so that no worker loses another's work.
         topic: guard.git.force-push
       - kind: guard
+        text: A push that skips its checks can bring an error to the shared branch.
+        topic: guard.git.no-verify
+      - kind: guard
+        text: Another hooks folder skips the tracked hooks and the pre-push checks.
+        topic: guard.git.hooks-path
+      - kind: guard
         text: The outer shell changes the quotes and the $ variables of a script run inside another shell.
         topic: guard.shell.nested
       - kind: guard
@@ -378,7 +401,7 @@
         text: DSM, the design structure matrix, shows the elements of a design and which element depends on which.
         topic: DSM
     parameters: []
-  hash: 92b0faa571e5
+  hash: cef50c2638fd
   path: se/internal/registry/manifests/process.yaml
   template: manifest/1
   type: item
