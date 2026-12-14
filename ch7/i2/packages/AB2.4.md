@@ -54,3 +54,67 @@ AB2.4.
 - T-5 `TestEntriesBeforeFirstMark`: they count under step `-`.
 - T-6 `TestLogLinesMeetTheKit`: each line of `LogLines` meets `#Log` (kit check).
 - T-7 `TestOtherHarnessRefused`.
+
+## Red
+
+Each test was run against a stub with the final signatures and empty bodies. The failure line of each:
+
+- T-1: `PerStep gives 0 steps, want 3: []`
+- T-2: `usage over the entries = {Input:0 Output:0 CacheWrite:0 CacheRead:0}, want {Input:4 Output:6 CacheWrite:10 CacheRead:300} (once per message)`
+- T-3: `entries = 0, want 1`
+- T-4: `skipped lines = [], want [2 3]`
+- T-5: `PerStep gives 0 steps, want 2: []`
+- T-6: `LogLines gives 0 lines, want 3`
+- T-7: `kit: want a refusal with cause, expectation and remedy (Q5), got no refusal`
+
+## Output
+
+For the person:
+
+- SE can now read a Claude Code transcript and give each SE step its time, its tool calls and its tokens.
+- The four token counts stay apart (new input, output, cache write, cache read); a message on several lines counts once.
+- Steps come only from SE's log marks; the transcript adds numbers, never steps.
+- Lines that cannot be read are named with their line number; a Copilot transcript is refused with a reason.
+- Risk: the format is Claude Code's undocumented JSONL. If it changes, the reader skips or under-counts, and the
+  test fixture is hand-made, not recorded.
+
+### What was built
+
+- `se/internal/agent/transcript.go`: `Read`, `PerStep`, `LogLines`, and the types `Entry`, `Usage`, `Call`,
+  `Skip`, `StepCost`. The JSON shape is ported from `learn/miner.go` (`readEntry`), with the cache counts and the
+  message id added.
+- `se/internal/agent/transcript_test.go`: T-1 to T-7, all green.
+- `se/internal/agent/testdata/three-steps.jsonl`: ten hand-made lines, made-up content (T9).
+- Checks in `se/`: `gofmt -l .` empty, `go vet ./...` clean, `go test ./...` passes, after the merge of the base.
+
+### Interfaces
+
+The base added this section to the brief after the bless. The package has no hub port, CLI, MCP tool or route.
+
+| Way | Who calls | Through | In | Out |
+|---|---|---|---|---|
+| `agent.Read(harness, lines)` | another module (LN2.1 retro measure) | Go call | harness name, transcript lines from `harness.Real.Transcript(chat)` or `Transcripts(since, at)` | `[]Entry` (line, time, kind, message id, `Usage`, `[]Call`), `[]Skip` (line, why), `error` (a `*msg.Refusal` for another harness) |
+| `agent.PerStep(entries, marks)` | another module | Go call | entries; log lines `[]*msg.Log` (fields `at`, `step`) from `log/read` | `[]StepCost` (step, start, end, duration, `Usage`, calls) |
+| `agent.LogLines(session, costs)` | another module | Go call | session id, step costs | `[]*msg.Log` (`session`, `kind: operation`, `text: tokens of step <step>`, `step`, `tokens`), for the caller to send on `log/append` |
+
+### How it differs from the design input
+
+- `Read` also gives an `error`: T8 asks for a Q5 refusal of another harness, and the signature in T1 had no place for it.
+- `LogLines` takes the session id: `#Log` requires `session`, and a `StepCost` does not hold one.
+- A time that is present but not RFC 3339 is skipped and named, as a line with no time is.
+- A mark whose `at` is not a time is left out of `PerStep` silently. Log lines from `log/read` always carry a valid time.
+- A step id seen again after another step began does not start a new step (T6: "starts at its first line").
+  Its entries count to the step that runs at that time.
+
+### Findings for later packages
+
+- LN2.1: the `#Log` line keeps only the sum of tokens. The four counts reach the retro only through `StepCost`.
+  If the retro reads the log alone, it cannot tell cache reads from new input. A `tokens_cache` field would need a
+  change of `contracts.cue` (not done; Open).
+- LN2.1: the step `-` (entries before the first mark) is written as `step=-`. `log.Parse` reads it back as `-`.
+- AB2.3: the refusal of another harness points to the usage stream as the remedy for Copilot.
+- Real sessions write `summary`, `file-history-snapshot` and other kinds with no time; they are skipped silently.
+
+### Open
+
+- Should `#Log` carry the four token counts apart, so the log alone holds the split (a contract change)?
