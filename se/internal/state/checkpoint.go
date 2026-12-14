@@ -10,6 +10,7 @@ import (
 	"se/internal/io/files"
 	"se/internal/io/git"
 	"se/internal/io/releases"
+	"se/internal/vc"
 )
 
 // Version is the SE version that the `SE-Version:` trailer records (F18).
@@ -96,7 +97,7 @@ func push(g sio.VersionControl, a cli.Answer) cli.Answer {
 
 // trailers are the trailers of a checkpoint of the step id whose inputs have the hash (C02, C42).
 func trailers(id, hash string) sio.Trailers {
-	return sio.Trailers{{Key: "SE-Step", Value: id}, {Key: "SE-Version", Value: Version}, {Key: inputsTrailer, Value: hash}}
+	return sio.Trailers{{Key: "SE-Step", Value: id}, {Key: "SE-Version", Value: Version}, {Key: vc.TrailerInputs, Value: hash}}
 }
 
 // onDefault gives the cause of the refusal of an E2 commit that is not on a work branch (C02 error 4): only E8

@@ -194,6 +194,7 @@ work:
     packages: out package
     plan: out package
     status: out state
+    queue: in package
     items: in item
     settings: in settings
     steps: in step

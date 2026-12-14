@@ -3390,7 +3390,7 @@
         "steps/resolved": {
             "key": "id",
             "type": "step",
-            "holds": "the step in work and each step of the process, with guidance, tools, parameters and template versions",
+            "holds": "each step of the process as it is defined: guidance, tools, parameters, template versions, inputs, owned paths and definition hash; no state (WQ1.1)",
             "many": "set",
             "commands": [],
             "actions": [],
@@ -3410,7 +3410,6 @@
                         "kind",
                         "guidance",
                         "tools",
-                        "state",
                         "id",
                         "type",
                         "parameters",
@@ -3430,7 +3429,6 @@
                     "calls": [],
                     "fields": [
                         "kind",
-                        "state",
                         "changes",
                         "id",
                         "type",
@@ -3910,7 +3908,7 @@
         },
         "work/state": {
             "type": "state",
-            "holds": "the status summary (DEC-U17), one producer for every surface: Q (items waiting for the person), N (open notes), S (specification issues: trace errors, suspects, unneeded items), I W E C (open findings by severity), the step in work or a foreign project, and the out-of-date steps",
+            "holds": "the status summary (DEC-U17), one producer for every surface: Q (items waiting for the person), N (open notes), S (specification issues: trace errors, suspects, unneeded items), I W E C (open findings by severity), the step in work or a foreign project, the out-of-date steps, and the state of each step (WQ1.1: the Work queue owns the step states)",
             "many": "one",
             "commands": [
                 "status"
@@ -3948,6 +3946,9 @@
                         },
                         "trace/current": {
                             "fixture": "trace/four-issues.yaml"
+                        },
+                        "work/packages": {
+                            "fixture": "package/three-waiting.yaml"
                         }
                     },
                     "outside": {},

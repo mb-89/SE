@@ -1,0 +1,267 @@
+// Package state derives the state of each step of the process (WQ1.1, DEC-6c): green, unknown or out of date, from
+// the checkpoints' SE-Inputs trailers and the files now. Nothing is stored (F4.f): every read derives it again. The
+// Work queue owns the step states; Process steps gives only the static definitions.
+package state
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"slices"
+	"strings"
+
+	sio "se/internal/io"
+	"se/internal/vc"
+)
+
+// The states of a step (C42).
+const (
+	Green     = "green"
+	Unknown   = "unknown"
+	OutOfDate = "out of date"
+)
+
+// Step is what the derivation needs of one step of the process: its static definition (PS1.1).
+type Step struct {
+	ID          string
+	Inputs      []string // the ids of the steps it reads from
+	Owns        []string // its owned paths: files, or folders that end in /
+	DefHash     string   // the hash of its expanded definition (PS1.1); "" for a step with none
+	Repeatable  bool
+	RenamedFrom []string
+}
+
+// ownerOf gives the owned path of the step that holds p, or "".
+func (s Step) ownerOf(p string) string {
+	for _, o := range s.Owns {
+		if p == o || (strings.HasSuffix(o, "/") && strings.HasPrefix(p, o)) {
+			return o
+		}
+	}
+	return ""
+}
+
+// Early is a step that is done before one of its inputs.
+type Early struct{ Step, Input string }
+
+// States is the derived state of every step.
+type States struct {
+	Of        map[string]string // step id -> Green, Unknown or OutOfDate; a repeatable step that is not green has none
+	Green     []string          // in model order
+	Unknown   []string
+	OutOfDate []string
+	Done      []string            // steps with a checkpoint and no own change since, in model order
+	Open      []string            // steps with changed owned files after their checkpoint, in model order
+	Changed   map[string][]string // the changed owned files of each open step
+	Inputs    map[string]string   // the SE-Inputs trailer of each step's latest checkpoint
+	Early     []Early
+	Next      string   // the earliest out-of-date step; "": the work is done
+	Strange   []string // SE-Step trailers that name no step of the model, in the order of the log
+}
+
+// Read derives the states from the checkpoints on HEAD's history and the files now (C42). g nil reads no
+// checkpoints: a foreign project, where SE starts from nothing (F13). An uncommitted edit counts as a change (W4).
+// A trailer that names no step is mapped through renamed_from; else it is not counted, and Strange names it.
+func Read(steps []Step, g sio.VersionControl, f sio.Files) (States, error) {
+	st := States{Of: map[string]string{}, Changed: map[string][]string{}, Inputs: map[string]string{}}
+	if g == nil {
+		return st, st.derive(steps, f, map[string]bool{})
+	}
+	ids := map[string]string{} // trailer value -> step id
+	byID := map[string]Step{}
+	for _, s := range steps {
+		for _, old := range s.RenamedFrom {
+			ids[old] = s.ID
+		}
+	}
+	for _, s := range steps {
+		ids[s.ID], byID[s.ID] = s.ID, s
+	}
+	log, _ := g.Log("HEAD")           // no commits: no steps done
+	checkpoint := map[string]string{} // step -> its newest checkpoint commit
+	last := ""                        // the newest checkpoint commit of any step
+	for i, c := range log {
+		t := c.Trailers.Get(vc.TrailerStep)
+		id, ok := ids[t]
+		switch {
+		case t == "":
+			continue
+		case !ok:
+			if !slices.Contains(st.Strange, t) {
+				st.Strange = append(st.Strange, t)
+			}
+			continue
+		case checkpoint[id] == "" && Holds(g, log[i:], byID[id]):
+			checkpoint[id], st.Inputs[id] = c.ID, c.Trailers.Get(vc.TrailerInputs)
+		}
+		if last == "" {
+			last = c.ID
+		}
+	}
+	if last == "" && len(log) > 0 {
+		last = log[len(log)-1].ID
+	}
+	since := map[string][]string{} // commit -> the files changed since it, uncommitted ones included
+	changed := func(id string) []string {
+		if _, ok := since[id]; !ok && id != "" {
+			since[id], _ = g.Changed(id)
+		}
+		return since[id]
+	}
+	done := map[string]bool{}
+	for _, s := range steps {
+		cp, ok := checkpoint[s.ID]
+		if !ok {
+			cp = last
+		}
+		var mine []string
+		for _, p := range changed(cp) {
+			if s.ownerOf(p) != "" {
+				mine = append(mine, p)
+			}
+		}
+		switch {
+		case len(mine) > 0:
+			st.Open = append(st.Open, s.ID)
+			st.Changed[s.ID] = mine
+		case ok:
+			st.Done = append(st.Done, s.ID)
+			done[s.ID] = true
+		}
+	}
+	for _, s := range steps {
+		for _, in := range s.Inputs {
+			if done[s.ID] && !done[in] && !repeatable(steps, in) {
+				st.Early = append(st.Early, Early{s.ID, in})
+			}
+		}
+	}
+	return st, st.derive(steps, f, done)
+}
+
+// derive sets the state of each step and the next step (C42, F7). A step is out of date when it is not done, its
+// output changed after its checkpoint, or the hash of its inputs differs from its checkpoint's SE-Inputs (a step
+// with neither inputs nor a definition hash has nothing to compare); else unknown when a step it reads from is not
+// green; else green. A repeatable step never blocks the order: it counts as green for its readers and is never
+// proposed.
+func (st *States) derive(steps []Step, f sio.Files, done map[string]bool) error {
+	green := map[string]bool{}
+	for _, s := range steps {
+		_, hash, err := InputHash(steps, s, f)
+		if err != nil {
+			return err
+		}
+		// A step with no inputs and a checkpoint with no SE-Inputs (a checkpoint made by hand) has nothing to compare.
+		compare := len(s.Inputs) > 0 || s.DefHash != "" && st.Inputs[s.ID] != ""
+		switch {
+		case !done[s.ID] || len(st.Changed[s.ID]) > 0 || compare && st.Inputs[s.ID] != hash:
+			if !s.Repeatable {
+				st.OutOfDate = append(st.OutOfDate, s.ID)
+				st.Of[s.ID] = OutOfDate
+				if st.Next == "" {
+					st.Next = s.ID
+				}
+			}
+		case slices.ContainsFunc(s.Inputs, func(in string) bool { return !green[in] && !repeatable(steps, in) }):
+			if !s.Repeatable {
+				st.Unknown = append(st.Unknown, s.ID)
+				st.Of[s.ID] = Unknown
+			}
+		default:
+			green[s.ID] = true
+			st.Green = append(st.Green, s.ID)
+			st.Of[s.ID] = Green
+		}
+	}
+	return nil
+}
+
+// repeatable says whether the step id is repeatable.
+func repeatable(steps []Step, id string) bool {
+	i := slices.IndexFunc(steps, func(s Step) bool { return s.ID == id })
+	return i >= 0 && steps[i].Repeatable
+}
+
+// Holds says whether the commit log[0] holds an owned path of the step (C42: a checkpoint counts when its owned
+// paths existed in that commit). log is the commit and its ancestors: an owned folder holds a file one of them
+// changed, when the commit has it.
+func Holds(g sio.VersionControl, log []sio.Commit, s Step) bool {
+	seen := map[string]bool{}
+	has := func(p string) bool {
+		if seen[p] {
+			return false
+		}
+		seen[p] = true
+		_, err := g.Show(log[0].ID, p)
+		return err == nil
+	}
+	for _, o := range s.Owns {
+		if !strings.HasSuffix(o, "/") && has(o) {
+			return true
+		}
+	}
+	for _, c := range log {
+		for _, p := range c.Files {
+			if strings.HasSuffix(s.ownerOf(p), "/") && has(p) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// InputHash gives the input paths of step s (the owned paths of its input steps) and the hash of its inputs, the
+// value of SE-Inputs: the SHA-256 of the line "definition <def_hash>" when s has one (F43, W3), then one line per
+// input file, "<path> sha256=<hex>" (a folder: each file below it) or "<path> missing". The files are read as they
+// are now, uncommitted edits included.
+func InputHash(steps []Step, s Step, f sio.Files) (paths []string, hash string, err error) {
+	for _, in := range s.Inputs {
+		for _, m := range steps {
+			if m.ID == in {
+				paths = append(paths, m.Owns...)
+			}
+		}
+	}
+	var lines []string
+	if s.DefHash != "" {
+		lines = append(lines, "definition "+s.DefHash)
+	}
+	for _, p := range paths {
+		got, err := walk(f, strings.TrimSuffix(p, "/"))
+		if err != nil {
+			return nil, "", err
+		}
+		lines = append(lines, got...)
+	}
+	return paths, sum([]byte(strings.Join(lines, "\n"))), nil
+}
+
+// walk gives the lines of the files at p (a folder: each file below it).
+func walk(f sio.Files, p string) ([]string, error) {
+	b, err := f.Read(p)
+	if err == nil {
+		return []string{p + " sha256=" + sum(b)}, nil
+	}
+	names, lerr := f.List(p)
+	switch {
+	case errors.Is(lerr, sio.ErrNotFound) && errors.Is(err, sio.ErrNotFound):
+		return []string{p + " missing"}, nil
+	case lerr != nil:
+		return nil, err
+	}
+	var out []string
+	for _, n := range names {
+		got, err := walk(f, p+"/"+n)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, got...)
+	}
+	return out, nil
+}
+
+// sum is the SHA-256 of data in hex.
+func sum(data []byte) string {
+	h := sha256.Sum256(data)
+	return hex.EncodeToString(h[:])
+}

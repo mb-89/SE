@@ -28,6 +28,7 @@ type Step struct {
 	Repeatable  bool     `json:"repeatable"`
 	RenamedFrom []string `json:"renamed_from"`
 	Template    string   `json:"template,omitempty"` // the template of its outputs: templates/<template>.md (C15)
+	DefHash     string   `json:"-"`                  // the hash of its CUE definition (PS1.1); none in a model.toml
 }
 
 // Title is the step's name, or "" when the name is the id in another letter case: the user reads that word once.
@@ -86,7 +87,7 @@ func installedModel() ([]Step, error) {
 	var steps []Step
 	for _, u := range m.Uses() {
 		steps = append(steps, Step{ID: u.ID, Name: u.Name, Inputs: u.Inputs, Owns: u.Owns, Gate: u.Kind == "gate",
-			Repeatable: u.Repeatable, RenamedFrom: u.RenamedFrom, Template: u.Template})
+			Repeatable: u.Repeatable, RenamedFrom: u.RenamedFrom, Template: u.Template, DefHash: u.DefHash})
 	}
 	return steps, nil
 }
