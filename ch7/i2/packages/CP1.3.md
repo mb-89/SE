@@ -129,8 +129,8 @@ is empty, `go vet ./...` and `GOOS=windows go vet ./...` pass, `go test ./...` p
 
 ### Time
 
-- **Work:** 30 min: tests, the shared checks, `check.cjs`, page changes, the old tests brought to the new rules,
+- **Work:** 25 min: tests, the shared checks, `check.cjs`, page changes, the old tests brought to the new rules,
   this output.
-- **Overhead:** 10 min: reading CP1, the page and its tests; the baseline run; two full suite runs; the Go checks.
-- **Lost:** 4 min: a full suite run that outran the foreground limit; T44 clicked an open row closed; a park made
+- **Overhead:** 9 min: reading CP1, the page and its tests; the baseline run; two full suite runs; the Go checks.
+- **Lost:** 3 min: a full suite run that outran the foreground limit; T44 clicked an open row closed; a park made
   the opened copy stale, so the next bless was refused until the page took the new ETag.
