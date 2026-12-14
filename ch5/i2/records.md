@@ -1070,18 +1070,19 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
   bare repository does not. Nothing should wait for a release step of the person.
 - **Applies to:** SB1, AT1.1, WE1.1, PG1, obs-html-style-generic.
 
-### DEC-U41 Responders: known early, started on first use
+### DEC-U41 Elements run in the hub, started on first use
 
-- **Change:** The hub stays without logic: the first caller that finds no hub starts it as a detached process, and it
-  exits when idle. The manifests make every element known at once. A request that gets "no responders" makes the
-  caller start one detached host process for the workspace and retry. The host answers for all elements and starts
-  each one only on its first request. It saves its values to the state folder and exits when idle; on the next start
-  it loads them. With the hub off (`SE_HUB_OFF=1`) the same activation happens inside the `se` call. A new package
-  HUB1.4 (activation) builds it, after the guard chain.
-- **Why:** The night built Log, Items, the clock and help as libraries that nothing starts (HUB1.2, HUB1.3, LOG1.1,
-  IT1.1, IT1.3, CL1). HUB1.3 proposed to run them in the hub, which puts logic into the hub. Activation on first use
-  is the pattern of D-Bus, systemd and launchd. The person blessed it in the cockpit.
-- **Applies to:** HUB1, LOG1, IT1, CL1, EX1; `ch6/i2/packages.yaml` (HUB1.4).
+- **Change:** One process per machine: the hub. The first SE agent that finds no hub starts it as a detached process;
+  every agent connects with its own workspace; the hub exits when idle. The hub process also runs the elements (Log,
+  Items, the clock, help, version control): known at start from the manifests, each started per workspace only on
+  its first request. The routing code holds no element logic; the elements stay separate packages. The hub always
+  answers at once: while an element starts, a request gets "starting, ask again in N s" with cause and remedy. On an
+  idle stop the elements save their values to the state folder and load them at the next start. Hub off is no
+  design target. Package HUB1.4 builds it.
+- **Why:** The night built Log, Items, the clock and help as libraries that nothing starts. A second process beside
+  the hub gives nothing the hub cannot. A caller that waits seconds for an index breaks the hub's promise to answer
+  fast. The person decided this in the chat.
+- **Applies to:** HUB1, LOG1, IT1, CL1, EX1, VC1; `ch6/i2/packages.yaml` (HUB1.4).
 
 ### DEC-U42 Typed commands: one accepted risk, one minimum version
 
