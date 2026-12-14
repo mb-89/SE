@@ -939,6 +939,26 @@ test('T37 an answer collapses the item to its row and removes it; the next row t
   assert(!(await page.$('[data-item="5"] .panel button[data-act]')), 'no buttons outside the waiting queue');
 });
 
+test('T38 a row that moves to another queue by a poll arrives folded', async (b, fake) => {
+  fake.add({ number: 1, title: 'AA1 One', labels: ['se:package', 'se:iter-2', 'se:wait-input'], body: INPUT_BODY });
+  fake.add({ number: 2, title: 'AA2 Two', labels: ['se:package', 'se:iter-2', 'se:design'], body: INPUT_BODY });
+  const { page } = await open(b, fake, { poll: 150 });
+  await ready(page);
+  await openItem(page, 1);
+  await page.click('[data-item="2"] > summary');
+  // An agent moves both on: 1 to building, 2 to waiting.
+  fake.change(1, (i) => { i.labels = ['se:package', 'se:iter-2', 'se:build']; });
+  fake.change(2, (i) => { i.labels = ['se:package', 'se:iter-2', 'se:wait-input']; });
+  await until(async () => (await items(page, 'working')).includes(1) && (await items(page, 'waiting')).includes(2), 5000, 'moved by the poll');
+  eq(await page.$eval('[data-item="1"]', (x) => x.open), false, 'folded in its new queue');
+  eq(await page.$eval('[data-item="2"]', (x) => x.open), false, 'folded in its new queue too');
+  // Opened again in "Waiting for you", it shows the ticket and the buttons, not the old state line.
+  await openItem(page, 2);
+  assert(await page.$('[data-item="2"] .panel .ticket'), 'ticket shown');
+  assert(await page.$('[data-item="2"] button[data-act="bless"]'), 'bless button shown: ' + (await page.textContent('[data-item="2"] .panel')).slice(0, 300));
+  assert(!(await page.textContent('[data-item="2"] .panel')).includes('State: designing'), 'no stale state line');
+});
+
 (async () => {
   const filter = process.argv[2] || '';
   const browser = await chromium.launch();

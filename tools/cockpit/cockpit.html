@@ -1081,6 +1081,17 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
           const e = estimateOf(i);
           if (e != null && q.id !== 'waiting') tag += ' · ' + fmtMin(e * factor().f);
           $('.tag', d).textContent = tag;
+          // A row that moves to another queue arrives folded, also when an agent or a poll moved it.
+          // Its panel is drawn again for the new queue on the next open: a ticket to answer in "Waiting for you",
+          // the answer and the ticket read only elsewhere. A stale panel never stays.
+          if (d.dataset.inQueue && d.dataset.inQueue !== q.id) {
+            d.open = false;
+            const pn = $('.panel', d);
+            pn.textContent = '';
+            delete pn.dataset.loaded;
+            opened.delete(i._key);
+          }
+          d.dataset.inQueue = q.id;
           d.dataset.state = c.st || '';
           if (box.children[idx] !== d) box.insertBefore(d, box.children[idx] || null);
           rows.push(d);
