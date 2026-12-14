@@ -36,6 +36,9 @@ type Line struct {
 	Terminal func(io.Reader) bool
 	// ReadFile reads the file of a word @<path> (RG1.7). nil: no file can be read.
 	ReadFile func(path string) ([]byte, error)
+	// Side runs a side tool (TL1.1): the command tool <name> [words] runs the tool name with the words after it and
+	// gives its exit code. An error that is sio.ErrNotImplemented is "not built yet". nil: this run has no launcher.
+	Side func(name string, args []string, stdin io.Reader, stdout, stderr io.Writer) (int, error)
 }
 
 // instance is the shell's instance in wiring.yaml.
@@ -77,6 +80,9 @@ func (l Line) Run(args []string, stdout, stderr io.Writer) (int, bool) {
 	if slices.ContainsFunc(rest, helpWord) {
 		fmt.Fprint(stdout, Help(t))
 		return 0, true
+	}
+	if strings.HasPrefix(t.Name, "tool ") { // a side tool takes its words as they are: no request, no hub (TL1.1 L2)
+		return l.side(t, rest, stdout, stderr), true
 	}
 	in, fixes, err := Input{Stdin: l.Stdin, ReadFile: l.ReadFile}.Parse(t, rest)
 	if err != nil {
@@ -452,17 +458,38 @@ func notBuilt(stderr io.Writer, t registry.Tool) int {
 	return NotBuilt.exit()
 }
 
+// side runs the side tool of the command t with the words after the command, and gives its exit code. A tool with
+// no source, and a run with no launcher, print the help, then "not built yet", exit 3 (L7 of RG1.2, TL1.1 L8).
+func (l Line) side(t registry.Tool, rest []string, stdout, stderr io.Writer) int {
+	words := strings.Fields(t.Name)[1:]
+	code, err := 0, error(&msg.Refusal{Cause: "not built yet: this run of se has no launcher of side tools",
+		Expectation: "se tool builds and runs the side tool from tools/" + words[0] + "/ of SE's copy (TL1.1)",
+		Remedy:      "run the command from the se program"})
+	if l.Side != nil {
+		code, err = l.Side(words[0], append(slices.Clone(words[1:]), rest...), l.Stdin, stdout, stderr)
+	}
+	if err != nil && (l.Side == nil || errors.Is(err, sio.ErrNotImplemented)) {
+		var r *msg.Refusal
+		if !errors.As(err, &r) {
+			r = &msg.Refusal{Cause: "not built yet: " + err.Error(), Expectation: "se tool runs the side tool",
+				Remedy: "se -h lists the commands"}
+		}
+		fmt.Fprint(stdout, Help(t))
+		fmt.Fprintln(stderr, "se: not implemented: "+t.Name+": "+line(r))
+		return NotBuilt.exit()
+	}
+	if err != nil {
+		return refuse(stderr, err)
+	}
+	return code
+}
+
 // NotBuiltLine is the line of a tool whose element is not built yet: se: not implemented: <name>: <cause>;
 // expected: ...; remedy: .... The command line and the MCP tools (RG1.3) give it alike.
 func NotBuiltLine(t registry.Tool) string {
 	r := &msg.Refusal{Cause: "not built yet: no element of this build answers " + t.Request,
 		Expectation: "the element " + t.Element + " answers " + t.Request,
 		Remedy:      "use the old way until the package that builds the element " + t.Element + " is in"}
-	if t.Request == "" {
-		r.Cause = "not built yet: se runs no side tool in this build"
-		r.Expectation = "se tool builds and runs the side tool (F62)"
-		r.Remedy = "run the tool by hand until the package that builds se tool (TL1.1) is in"
-	}
 	return "se: not implemented: " + t.Name + ": " + line(r)
 }
 

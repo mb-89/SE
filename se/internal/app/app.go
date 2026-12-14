@@ -24,6 +24,7 @@ import (
 	"se/internal/registry"
 	"se/internal/state"
 	"se/internal/testsel"
+	side "se/internal/tools"
 )
 
 type command func(x sio.IO, args []string, t cli.Term) cli.Answer
@@ -189,7 +190,11 @@ func commandLine(x sio.IO) (cli.Line, error) {
 	if err != nil {
 		return cli.Line{}, err
 	}
-	return cli.Line{Tools: reg, Hub: x.Hub, Clock: x.Clock}, nil
+	l := cli.Line{Tools: reg, Hub: x.Hub, Clock: x.Clock}
+	if x.Copy != "" && x.CopyFiles != nil && x.Programs != nil { // se tool: the side tools of SE's copy (TL1.1)
+		l.Side = side.Launcher{Copy: x.Copy, Files: x.CopyFiles, Programs: x.Programs}.Launch
+	}
+	return l, nil
 }
 
 // old runs an old command of iteration 1 (old.go), or a step target of the process model (C42). line is the
