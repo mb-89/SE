@@ -33,8 +33,12 @@ it, and note it under "Changes at bless". Then start with step 2.
 
 1. **Design input (7.1).** Write `ch7/i2/packages/<ID>.md`: what the package does, the decisions you take (with
    the reason and what you rejected), the ports and message types it uses, and the list of tests you will write.
-   Keep it short, BLUF with progressive disclosure: the bottom line and "For the person" first, details after in
-   level-2 sections (the cockpit folds them). The Output section follows the same order. Add a section "Interfaces" (the person asks for it): for each way in and out, who calls
+   Start with one sentence "Outcome:" (DEC-U53): what the person or an agent can do once the package is built
+   that they cannot do today. Not files, not commands. The Output repeats it and says whether it was reached.
+   Keep it short, BLUF with progressive disclosure: the bottom line and a heading `## For the person` first,
+   details after in level-2 sections (the cockpit folds them). The output goes under a heading `## Output`, which
+   starts with a heading `### For the person`. Use these exact headings, never a plain "For the person:" line: the
+   cockpit finds the summary only by them. Add a section "Interfaces" (the person asks for it): for each way in and out, who calls
    (person, agent, another module, the hub), through what exactly (CLI command and flags, NATS subject, MCP tool,
    file, HTTP route), and the request and answer message types with their fields.
    Then the first review. If your "For the person:" list is empty, go on to step 2 without stopping. Else push,
@@ -69,6 +73,15 @@ answers to the design input's questions). Their code may be thrown away, but kee
   the version list at the top of the issue (DEC-U51). The integrator writes the row.
 
 ## Rules
+
+- No grandfathering (DEC-U52): no list of old exceptions. Old code that breaks a new rule is a finding. A new path
+  replaces the old one: port the old behaviour over, then remove the old code.
+- No backwards compatibility (DEC-U66): no migration code, no reader for an old format, no message for an old
+  file. An old project is upgraded by an agent when the person asks.
+- Doors are named by role, never by product: `vcs`, `forge`, `model` (DEC-U67). A template comes before its content (DEC-U65). Doors, the hub and modules are three kinds (DEC-U63). Returned
+  comments are notes (DEC-U64). Show nothing that does not earn its place (DEC-U62).
+- Every package file has `estimate_min` in its front matter, also after a send-back. A file without it is refused
+  at hand-back (DEC-U68). Never write an `se:answer` comment: only the person answers.
 
 - Do not change `contracts.cue`, `integration.yaml`, a story or a test of chapter 6. If one is wrong, write a
   finding under "Open".
