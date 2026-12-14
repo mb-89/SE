@@ -113,3 +113,73 @@ None of the hub. Types: `msg.Finding`. No contract row is listed for PS1.3.
 - For PS5.1: the switch of the installed process; the four "Passes when" lists of chapters 1 to 4, and the gates that join the chapters (kickoff `<N>.0`
   then takes gate `<N-1>`).
 - For PS1.2 and AB1.4: `steps/resolved` and the step context do not carry `model` yet.
+
+## Red
+
+Run against a stub: `Use.Model` and `StepModel` without the schema, an empty `chapters/kickoff.cue` and no chapter
+files. Each test compiled and failed on behaviour:
+
+- M-10: `model_test.go:288: finding = ch4.cue:5 "4.1: model: field not allowed", want ch4.cue:5 naming customers`
+- M-11: `model_test.go:297: findings = [... 4.1: model: field not allowed ...], want one at line 5 naming 4.9`
+- M-12: `model_test.go:311: findings: [... 4.1: model: field not allowed ...]`
+- P-1: `chapters1to4_test.go:169: step 4.1 "Function structure": use gives "" (found false)` (and the 23 other steps)
+- P-2: `chapters1to4_test.go:191: row suppliers of 4.2 is in uses [], want only 4.2` (and the other 30 rows)
+- P-3: `chapters1to4_test.go:224: kickoff definition hashes = [], want four equal`
+- P-4: `chapters1to4_test.go:247: no supplier names a step`
+- P-5: `chapters1to4_test.go:255: no uses`
+
+## Output
+
+Outcome: SE knows the steps of chapters 1 to 4 as process data. An agent can load each step with its name, inputs,
+owned folder and, for 4.1 to 4.4, its full step model, instead of reading the board. **Reached** for any caller of
+`process.Load` with the embedded `processfiles.Chapters`. SE's installed process does not read them yet (PS5.1).
+
+### For the person
+
+- The 20 steps and four kickoffs of chapters 1 to 4 are in CUE, with the board's ids and names. Steps 4.1 to 4.4
+  carry their step model, all 31 rows line by line. A test checks each row against the board's export.
+- The schema change you blessed is in: an optional `model` block, and every row but `skip` must have a line. A
+  changed row changes only the use's resolved hash, as you answered ("No").
+- An input that names no step is refused, with the use's place: "4.1 takes 4.9, which is no step of the process".
+  This also applies to a project's own process and to PS1.4.
+- One fix in PS1.1's loader was needed for this (see below). A load of 200 steps now costs 1.51 billion
+  instructions, from 1.17 billion; the budget is 2.83 billion.
+
+### What was built
+
+- `se/process/model/step.cue`: `#StepModel`, `model?: #StepModel` on `#StepDef`, and the input check `_useIDs`.
+- `se/process/chapters/kickoff.cue`: `#Kickoff`. `se/process/chapters/1-4/ch1.cue` to `ch4.cue`: the uses.
+- `se/process/process.go`: the embed value `Chapters` (`//go:embed chapters`).
+- `se/internal/process/model.go`: `StepModel`, `Use.Model`; an input finding in the Q5 form; `resolveAgain`.
+- Tests: `se/process/chapters1to4_test.go` (P-1 to P-5), `se/internal/process/model_test.go` (M-10 to M-12).
+- `gofmt -l .`, `go vet ./...` (also `GOOS=windows`) and `go test ./...` in `se/` pass.
+
+### Differences from the design input
+
+- **The loader binds names anew after the merge.** PS1.1 merges all files into one AST. The parser had bound each
+  name in its own file, so the schema's reference to `uses` failed: "reference set to unknown node in AST".
+  `resolveAgain` clears the bindings and resolves the merged file again with CUE's `astutil.Resolve`.
+- **The input check looks a name up in a closed struct**, `_useIDs[i]`, instead of unifying with it. The first form
+  (C9 as written) cost 11.7 billion instructions for 200 steps, ten times the budget, as each use copied the whole
+  set. The lookup costs nothing measurable. The finding text is mapped in Go to the Q5 form; the check is CUE.
+- The kickoff's `chapter` parameter is an integer of at least 1.
+
+### Findings for later packages
+
+- PS1.4: use `#Kickoff`, the `model` block and the embed value as they are now. Its test helper that reads the
+  export can share P-2's parser (`boardModels`); the second to merge keeps one.
+- PS5.1: the four "Passes when" lists of chapters 1 to 4; kickoff `<N>.0` then takes gate `<N-1>` as its input. The
+  switch of the installed process.
+- PS1.2 and AB1.4: `steps/resolved` and the step context do not carry `model` yet.
+- The step models of chapters 1 to 4 are on the board and in CUE until the person removes them from the board.
+  Then P-2 checks nothing for them, by design (DEC-U65).
+- No template is set for any step (DEC-U65: the templates come first).
+
+### Time
+
+- **Work:** 35 minutes (design input 20, build 15).
+- **Overhead:** 15 minutes (reading the brief, card, records, PS1.1, ST1.9, WQ1.1, PS1.2 and PS1.4; merging the
+  base; reports).
+- **Lost:** 10 minutes (an alignment with PS1.4 written and then undone, 5; the merged-AST binding failure, 2; the
+  slow first form of the input check and its 52 s measurement, 3).
+
