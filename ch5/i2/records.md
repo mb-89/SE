@@ -1298,3 +1298,14 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
   view, it's just a setting… a review thing doesn't have to look like a document. A review thing looks like the thing
   we want to review… It's just all going to go through one system… you're over fixating on the documents."
 - **Applies to:** PG3.1 (reworked again), PG1.2, PG1.4, CP1 (the cockpit moves onto the page system later).
+
+### DEC-U57 Every dependency is a design element; a dependency nothing uses goes
+
+- **Change:** Every dependency is modeled like any other design element.
+  - This covers Go modules in `se/go.mod` and the programs SE runs.
+  - Each dependency names the elements that use it and what for.
+  - A check fails when a dependency has no element that uses it, or when two dependencies do the same job.
+  - The check finds what this review found by hand: `BurntSushi/toml` after TOML left SE, and a second YAML library.
+- **Why:** The person, on the dependency review DEP1: "We don't use Toml anymore. Our system should catch that.
+  Like every dependency is a design element that should be modeled, and if nothing uses it, it should go."
+- **Applies to:** DEP1 (its proposed hygiene card becomes this check), CK1 (checks), MF1.1 (manifests).
