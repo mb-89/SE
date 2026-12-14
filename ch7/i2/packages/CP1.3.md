@@ -38,3 +38,99 @@ estimate_min: 150
 
 Your words: "Just make the estimate a pill and drop the whole line." "We're not accepting something without an estimate." "Something that's already done shouldn't be scrutinized anymore... we don't even need to download that anymore."
 
+
+## Red
+
+Ten new tests, T44 to T53, written first. Each failed against the page before the build, for the right reason:
+
+- T44 park: `assert the label from another device parks it here too: got "[]", want "[3]"`
+- T45 heads: `timeout waiting for days and hours: about 50 h`
+- T46 no estimate: `assert three problems: [...]: got "[5]", want "[1,2,3]"` (only the accepted item was a problem)
+- T47 writer check: `assert a good item passes: node:internal/modules/cjs/loader` (no `check.cjs`)
+- T48 startable buffer: `assert blocked items are not in the buffer: got "[2,4,3,5]", want "[4,5]"`
+- T49 calibration in Git: `timeout waiting for factor from the file: next · by pat-person · about 15 min`
+- T50 integrator accepts: `timeout waiting for integrator accepts listed: []`
+- T51 done out of sight: `assert: only open lists (and the head probe): ... closed/100 ...`
+- T52 version star: `assert: the page has a version`
+- T53 offline: `assert parked from the saved state: got "[]", want "[4]"`
+
+## Output
+
+Outcome: the person parks what they do not understand yet, reads each queue as a number and a time, and never sees
+an item in the wrong shape. **Reached.**
+
+### For the person
+
+1. **Park.** Every waiting item has Park between Bless (Accept) and Send back. A parked item moves to "Parked" under
+   "Waiting for you" and has Unpark. The label `se:parked` is the only write: no comment, no state change. An answer
+   to a parked item removes the label too.
+2. **Heads are numbers.** "Waiting for you 2 · 3 h 20 min": the count and one time pill. Times read "40 min",
+   "3 h 20 min" or "2 d 2 h". "about" and "building 3 of 4" are gone. Waiting shows the build time its items hold.
+3. **No estimate, no queue.** An open item without `estimate_min` is under Problems and in no queue or time. Today
+   that is about 100 cards; they show as problems until CS1 fixes them.
+4. **Writer check.** `node tools/cockpit/check.cjs issue.json [comments.json]` runs the page's own checks (the same
+   code, read from the page). Exit 1 means: do not write. The agent block tells every writer to run it first.
+5. **Startable buffer, live links.** Blessed or sent-back items with an open blocker count as Blocked. Each poll now
+   asks the open list with its ETag, so a new dependency link shows at the next poll, also after a reload.
+6. **Done out of sight; integrator accepts once; calibration in Git; version star.** No closed issue is read and
+   the Done count is gone. An integrator accept shows once under "Accepted by the integrator", with Send back. Times
+   use `.se/calibration.yaml` (warning first, no entries yet). The title shows `v1.3`; a newer file on
+   `claude/happy-tesla-va0d5i-night` adds a star, and a click downloads it. **Risk:** the token now needs
+   **Contents: Read-only** for the calibration and the star; without it both stay off, silently.
+
+### What was built
+
+| File | What |
+|---|---|
+| `tools/cockpit/cockpit.html` | `<script id="item-checks">` (the shared checks: state labels, answer record with the integrator accept, estimate); Park and Unpark; parts Parked and "Accepted by the integrator"; head pills; the open-list poll with page ETags; the calibration read; the version star; help and agent block updated. Version `1.3`, cache `cp1-13`. |
+| `tools/cockpit/check.cjs` | The writer check. It loads the checks from the page with Node's `vm`; it holds no check of its own. |
+| `.se/calibration.yaml` | The warning lines, the format, `builds: []`. |
+| `.gitignore` | `/.se/` was ignored as a whole; now `/.se/*` with `!/.se/calibration.yaml`, so only this file is tracked. |
+| `tools/cockpit/test/run.cjs`, `fake-github.cjs` | T44 to T53. The fake serves the contents API and the repository comment list. |
+
+Tests: `node tools/cockpit/test/run.cjs` gives `all passed` (52 tests), two full runs in a row. In `se/`: `gofmt -l`
+is empty, `go vet ./...` and `GOOS=windows go vet ./...` pass, `go test ./...` passes. No Go code changed.
+
+### Interfaces
+
+| Way | Who calls | Through | Request | Answer |
+|---|---|---|---|---|
+| Writer check | any agent that writes an issue; the integrator's helpers | CLI `node tools/cockpit/check.cjs <issue.json\|-> [<comments.json\|->]` | GitHub issue JSON (`title`, `state`, `labels`, `body`); comment list (`body`, `user`) | exit 0, or exit 1 with one line `#n title: problem` each; exit 2 on bad input |
+| Park, Unpark | the person | page; GitHub REST `POST /issues/{n}/labels {labels:["se:parked"]}`, `DELETE /issues/{n}/labels/se:parked` | none | the label |
+| Poll | the page | `GET /issues?labels=se:package&state=open&per_page=100`, `If-None-Match` per page | none | 304, or the open list |
+| Integrator accepts | the page, only when a new open `se:accepted` item shows | `GET /issues/comments?sort=created&direction=desc&per_page=100&since=<item change - 1 h>` | none | comments; the newest record per issue decides |
+| Calibration | the page reads; the integrator appends | `GET /contents/.se/calibration.yaml` (raw, ETag) | none | `builds: [{item, estimate_min, real_min}]` |
+| Version | the page | `GET /repos/mb-89/SE/contents/tools/cockpit/cockpit.html?ref=claude/happy-tesla-va0d5i-night` (raw, ETag) | none | the file; its `PAGE_VERSION` |
+
+### How it differs from the design input
+
+1. **Time on "Waiting for you":** the sum of its items' calibrated estimates. The design input gave no rule for it.
+2. **The buffer's time covers all buffer items** (blessed, sent back, ready), not only blessed ones. Because the
+   buffer has no blocked item any more, the schedule's dependency wait is gone (T43 changed with it).
+3. **Integrator accepts are found without reading the accepted items:** one read of the repository's recent
+   comments, only when a new accepted item shows. "Shown once" means: an accept seen while the page was visible stays
+   away from the next start on, per browser.
+4. **Calibration: the page only reads the file.** The integrator writes the entries (DEC-U71). The in-browser
+   measurement from closed items' events is gone, with its stored key.
+5. **The head probe stays only for the connection mark at the start.** Polls and reloads ask the open list.
+
+### Findings for later packages
+
+1. **CS1:** every open card needs `estimate_min` before the cockpit offers it. Run `check.cjs` on each card.
+2. **The integrator (IS1.x):** there is no helper in the repository that writes issues. Its procedure must call
+   `check.cjs` before each write, close an issue when its output is accepted and merged, and append one calibration
+   entry per accepted output.
+3. **IS1.1:** create the label `se:parked`; GitHub creates it with a default colour on first use.
+4. **A page without a summary** (no "For the person") is not a problem in the shared checks; the page offers only
+   Park and Send back. A markdown summary check could join the shared checks later.
+5. **T36 is timing-bound** (`waitForSelector` 1000 ms). It failed once in the baseline run before any change, under
+   full-suite load, and passed alone three times.
+6. **The person's token:** add Contents: Read-only, or the times stay uncalibrated and no star shows.
+
+### Time
+
+- **Work:** 30 min: tests, the shared checks, `check.cjs`, page changes, the old tests brought to the new rules,
+  this output.
+- **Overhead:** 10 min: reading CP1, the page and its tests; the baseline run; two full suite runs; the Go checks.
+- **Lost:** 4 min: a full suite run that outran the foreground limit; T44 clicked an open row closed; a park made
+  the opened copy stale, so the next bless was refused until the page took the new ETag.

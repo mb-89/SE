@@ -17,9 +17,16 @@ Design input and output: [`ch7/i2/packages/CP1.md`](../../ch7/i2/packages/CP1.md
 
 The menu at the top right holds the help, the settings, "Read everything again" and "Forget token".
 
+## Writer check
+
+`node tools/cockpit/check.cjs <issue.json> [<comments.json>]` runs the cockpit's own item checks on one issue, as it
+will be after a write. Every writer of issues runs it before it writes; on exit 1 it does not write. The checks are
+the code in `<script id="item-checks">` of `cockpit.html`, so the page and the writers never differ. The agent block
+in the page says how to call it.
+
 ## Tests
 
-- `node tools/cockpit/test/run.cjs`: T1 to T11 and T13 to T43. Chromium headless (the pre-installed Playwright),
+- `node tools/cockpit/test/run.cjs`: T1 to T11 and T13 to T53. Chromium headless (the pre-installed Playwright),
   the page from `file://`, against the fake GitHub API in `test/fake-github.cjs`. No network.
 - `node tools/cockpit/test/probe.cjs [owner/name] [token]`: T12, the read probe against real GitHub. Every request but
   GET and the CORS preflight is aborted, so nothing is written. Not part of the normal suite.

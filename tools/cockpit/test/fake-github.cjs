@@ -63,6 +63,7 @@ function createFake(opts = {}) {
     failNext: null,      // {status, headers, body} for the next non-OPTIONS request
     appMarkOnWrite: null, // e.g. {slug: 'claude'}: comments written get this mark
     nextCommentId: 1,
+    files: new Map(),    // 'owner/name@ref:path' -> text, for the contents API (ref '' is the default branch)
   };
   const home = owner + '/' + repo;
   fake.issuesOf = (r) => { if (!fake.repos.has(r)) fake.repos.set(r, new Map()); return fake.repos.get(r); };
@@ -146,6 +147,17 @@ function createFake(opts = {}) {
     return send(res, rec, 200, body, Object.assign({ ETag: 'W/"' + tag + '"', 'Cache-Control': 'private, max-age=60, s-maxage=60' }, extra));
   }
 
+  // A raw file answer (Accept: application/vnd.github.raw+json), with an ETag like any GET.
+  function sendRaw(req, res, rec, text) {
+    const tag = crypto.createHash('sha1').update(text).digest('hex');
+    const inm = (req.headers['if-none-match'] || '').replace(/^W\//, '');
+    if (inm && inm === '"' + tag + '"') return send(res, rec, 304, undefined, { ETag: '"' + tag + '"' });
+    fake.rateUsed += 1;
+    rec.status = 200;
+    res.writeHead(200, Object.assign({}, CORS, { ETag: 'W/"' + tag + '"', 'Content-Type': 'application/vnd.github.raw+json; charset=utf-8' }));
+    res.end(text);
+  }
+
   function readBody(req) {
     return new Promise((resolve) => {
       let d = '';
@@ -188,6 +200,31 @@ function createFake(opts = {}) {
 
     if (req.method === 'GET' && u.pathname === '/user') return sendGet(req, res, rec, { login, type: userType(login) });
 
+    const cm = /^\/repos\/([^/]+)\/([^/]+)\/contents\/(.+)$/.exec(u.pathname);
+    if (cm && req.method === 'GET') {
+      fake.contentReads = (fake.contentReads || 0) + 1;
+      const k = cm[1] + '/' + cm[2] + '@' + (u.searchParams.get('ref') || '') + ':' + decodeURIComponent(cm[3]);
+      if (!fake.files.has(k)) return send(res, rec, 404, { message: 'Not Found' });
+      return sendRaw(req, res, rec, fake.files.get(k));
+    }
+    // The repository's comments, newest first with sort=created&direction=desc; since filters by update time.
+    const rc = /^\/repos\/([^/]+)\/([^/]+)\/issues\/comments$/.exec(u.pathname);
+    if (rc && req.method === 'GET') {
+      const rk = rc[1] + '/' + rc[2];
+      if (!fake.repos.has(rk)) return send(res, rec, 404, { message: 'Not Found' });
+      fake.repoCommentReads = (fake.repoCommentReads || 0) + 1;
+      const since = u.searchParams.get('since');
+      let all = [];
+      for (const i of fake.repos.get(rk).values()) for (const c of i.comments) all.push(Object.assign({ issue_url: 'http://127.0.0.1/repos/' + rk + '/issues/' + i.number }, c));
+      all = all.filter((c) => !since || (c.updated_at || c.created_at) >= since).sort((a, b) => (a.created_at < b.created_at ? -1 : a.created_at > b.created_at ? 1 : a.id - b.id));
+      if (u.searchParams.get('direction') === 'desc') all.reverse();
+      const per = Math.min(Number(u.searchParams.get('per_page') || 30), 100);
+      const page = Number(u.searchParams.get('page') || 1);
+      const last = Math.max(1, Math.ceil(all.length / per));
+      const extra = {};
+      if (page < last) { const c = new URL(u.toString()); c.searchParams.set('page', String(page + 1)); extra.Link = '<http://127.0.0.1' + c.pathname + c.search + '>; rel="next"'; }
+      return sendGet(req, res, rec, all.slice((page - 1) * per, page * per), extra);
+    }
     const m = /^\/repos\/([^/]+)\/([^/]+)\/issues(?:\/(\d+)(?:\/(comments|labels|events|dependencies)(?:\/([^/]+))?)?)?$/.exec(u.pathname);
     if (!m) return send(res, rec, 404, { message: 'Not Found' });
     const rkey = m[1] + '/' + m[2];
