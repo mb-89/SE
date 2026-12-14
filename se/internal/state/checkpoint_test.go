@@ -118,7 +118,7 @@ func TestCheckpointTakesElementFiles(t *testing.T) {
 }
 
 // Finding 4 of the wave 4 review (C02 error 3, CR-7 G8): outside the step's owned paths a checkpoint takes only
-// AGENTS.md, .se/corrections.toml and docs/decisions/; a person's file elsewhere (cli/, process/) is refused.
+// AGENTS.md, .se/corrections.yaml and docs/decisions/; a person's file elsewhere (cli/, process/) is refused.
 func TestCheckpointRefusesOtherElementPaths(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Default()})
 	g := git.NewFake(tree)
@@ -140,7 +140,7 @@ func TestCheckpointRefusesOtherElementPaths(t *testing.T) {
 		}
 		tree.Delete(p)
 	}
-	_ = tree.Seed(".se/corrections.toml", []byte("x\n"))
+	_ = tree.Seed(".se/corrections.yaml", []byte("x\n"))
 	_ = tree.Seed("docs/decisions/0001.md", []byte("x\n"))
 	a := Checkpoint(x, []string{"--step", "kickoff"})
 	if a.Kind != cli.Done || !strings.Contains(a.Result, "(3 files)") {
