@@ -135,7 +135,7 @@ is empty, `go vet ./...` and `GOOS=windows go vet ./...` pass, `go test ./...` p
 
 ### Time
 
-- **Work:** 29 min: tests, the shared checks, `check.cjs`, page changes, the old tests brought to the new rules,
+- **Work:** 27 min: tests, the shared checks, `check.cjs`, page changes, the old tests brought to the new rules,
   this output, the "Design output" change.
 - **Overhead:** 11 min: reading CP1, the page and its tests; the baseline run; four full suite runs; two base merges; the Go checks.
 - **Lost:** 4 min: a full suite run that outran the foreground limit; T44 clicked an open row closed; a park made
