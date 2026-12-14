@@ -1483,3 +1483,41 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
   time... I think the whole line can go." And: "the cockpit can show us which version it has, and if there's a
   newer one available, the version is going to have a star."
 - **Applies to:** DEC-U62, CP1.3.
+
+### DEC-U70 The buffer is work a free worker can start now
+
+- **Change:** The buffer holds only startable work: blessed inputs, sent-back items and ready cards, each with no
+  open blocker.
+  - A blessed or sent-back item with an open blocker is listed under Blocked.
+  - A ready card is buffer work too: a free worker writes its design input. The integrator starts ready designs,
+    not only blessed builds.
+  - A full buffer next to a free worker slot is a fault of the integrator.
+- **Why:** The person: "We can't have a buffer with 14 packages and then we have nothing being worked on."
+- **Applies to:** DEC-U48, CP1.3, the integrator.
+
+### DEC-U71 Every hand-back splits its time into work, overhead and loss
+
+- **Change:** Each worker ends its Output with a `### Time` section of three lines, in minutes of its own session:
+  - **Work:** time on the package itself: design, code, tests, the write-up.
+  - **Overhead:** time the process costs: reading in, merging the base, waiting for tools and checks, reports.
+  - **Lost:** time that bought nothing: failed steps, rework, merge conflicts, a reset container. One short line
+    names each cause.
+- The integrator adds the measured numbers under it at hand-back: the build time from the labels, the session's
+  tokens and cost. These are mechanical. The worker does not see them before it writes its own split.
+- Package size stays as it is.
+- **Why:** The person: "Can every agent give an estimate how much overhead, how much actual work, how much did we
+  lose to failures in the process or to churn?" And: "let's keep the size."
+- **Applies to:** the worker brief, the integrator's hand-back check, IS1.4.
+
+### DEC-U72 Agents do not look at the calibration
+
+- **Change:** The estimate calibration lives in one file in Git, so every device of the person sees the same times.
+  - Its first lines say: agents do not read this file, because it biases their estimates.
+  - The agents that plan a chapter and the agents that work a step do not open it. Each estimate stays the
+    agent's own guess. The cockpit calibrates.
+  - A worker's report carries only mechanical timings. It never quotes the calibration.
+  - The file is not hidden or encrypted. The warning is enough.
+- **Why:** The person: "On the calibration file, in the first lines, tell the agents that they are not supposed to
+  look into this because it will bias their judgments. Then the agent who plans the work just doesn't look into it.
+  And the agents who do the work also don't look into it. That's it."
+- **Applies to:** DEC-U50, CP1.3, the worker brief, every agent that estimates.

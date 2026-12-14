@@ -82,6 +82,11 @@ answers to the design input's questions). Their code may be thrown away, but kee
   comments are notes (DEC-U64). Show nothing that does not earn its place (DEC-U62).
 - Every package file has `estimate_min` in its front matter, also after a send-back. A file without it is refused
   at hand-back (DEC-U68). Never write an `se:answer` comment: only the person answers.
+- End the Output with `### Time` (DEC-U71): three lines in minutes of your session. **Work:** the package itself.
+  **Overhead:** reading in, merging the base, waiting for tools, reports. **Lost:** failed steps, rework, conflicts,
+  resets, each cause named in a few words. A rough split is fine; leave none out.
+- Your `estimate_min` is your own guess. Do not open the calibration file, `.se/calibration.yaml` (DEC-U72): it
+  biases your judgment. Do not look for measured build times either.
 
 - Do not change `contracts.cue`, `integration.yaml`, a story or a test of chapter 6. If one is wrong, write a
   finding under "Open".
