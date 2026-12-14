@@ -118,3 +118,92 @@ Element (`se/internal/checks/verdict_test.go`):
 - V-5 `TestCauseListsAtMostThree`.
 - V-6 `TestVerdictReused`: the same tree and items give the kept verdict; a changed item gives a new one.
 - V-7 `TestLinkRule`: a link to a held id, to a file name, to a missing id, and in a link field.
+- V-8 `TestHeldAcrossWrites` (added in build): a later write of `items/changed` with only the plan still sees F12
+  and F13.
+- V-9 `TestBadAskRefused` (added in build): no tree, another target, another argument, a number, another type.
+
+## Red
+
+`verdict.go` was a stub: `Ask` answered an empty verdict, `Judge` and `judge` gave an empty verdict, `LinkFindings`
+gave none, `Level` kept the reported level.
+
+- C-1, C-2: `Ask: [] refused: the verdict message breaks its type: field "cause" is empty or missing` (the hub
+  refuses the stub's empty refusal; the type check of MSG1.1 holds on the answer).
+- C-3 passed on the stub: the hub refuses a newer ask before the element sees it.
+- V-1: `dev with a warning: &{... Allow:false Cause: ...}; want allowed`.
+- V-2: `release with a warning: ...; want refused with Q5` and `release with no finding: ...; want allowed`.
+- V-3: `dev with info: ...; want allowed, the reason counting 2 info`.
+- V-4: `finding.links.missing "warn", dev: allow false; want true` (and for `warning` and `off`).
+- V-5: `the cause "" names 0 of 5 findings; want 3, the count 5 and "and 2 more"`.
+- V-6: `the same tree ran 0 times; want 1 and the kept verdict`.
+- V-7: `no finding links.missing@docs/b.md#X9; got []`.
+- V-8 and V-9 were written after the first green run. A mutation check: with the held tree replaced by the last
+  write alone, V-8 fails (`3 open findings block dev: ...F12, ...F13, ...F99; want refused for F99 alone`).
+
+## Output
+
+For the person:
+
+- Your question "who asks?" is answered under "Interfaces". No MCP tool and no command asks the verdict directly.
+  The agent pushes with the MCP tool `se_push`; the Work queue then asks the verdict over the hub (NATS subject
+  `se.<workspace>.checks.verdict`). A `git push` by you or the agent asks it through the pre-push hook (PS3.3).
+- You see the answer as a refused push: the cause, what is expected and what to do. One blocking finding is shown
+  in full; more are counted and the first three named.
+- dev is refused on an open error or critical finding; release also on a warning; info never blocks. You change a
+  level with `se cfg set finding.links.missing warning --why "..."`.
+- The one check behind the verdict today: a link to an item that does not exist.
+- Risk: Checks knows only the items that changed since it started. Until the module's start loads the whole tree,
+  a link to an untouched item can be reported as missing and block a push (Open 1).
+
+**Built.**
+
+- `se/internal/checks/verdict.go`: `Verdicts` (the element: `Serve`, `Ask`, `Hold`), `Judge` (C5), `Leveled` and
+  `Level` (C4), `LinkFindings` (C3, with `bracketed` and `linkName` ported from the items index).
+- Tests: `verdict_contract_test.go` (C-1 to C-3, V-8, V-9, as the instance `checks` on the fake hub) and
+  `verdict_test.go` (V-1 to V-7).
+- Fixtures: `item/clean-tree.yaml`, `item/plan-links-f99.yaml`, `request/the-merged-tree-of-wp-12.yaml`,
+  `verdict/no-open-error.yaml`, `verdict/an-open-error.yaml`.
+- Manifest `checks.yaml`: the parameter `finding.links.missing` (default `error`), so that the remedy's
+  `se cfg set` works, and the help entry `links.missing`, so that the finding's link `se help links.missing`
+  resolves. The recorded fixtures `item/manifests-built-into-se.yaml` and `settings/all-defaults-from-manifests.yaml`
+  were written again with `-update`.
+
+`gofmt -l .`, `go vet ./...` and `go test ./...` in `se/` pass, the old tests included; `SE_HUB_OFF=1` passes for
+`checks`. No door was touched.
+
+**Differences from the design input.**
+
+- C3: the id is `links.missing@<path>#<target>`, not `:<line>`. An item message carries the body without the front
+  matter, so the file line is not known. The part form is CK1.1 K2's "a link target"; IT1.5 uses it too.
+- C5: a refusal with one blocking finding carries that finding's cause, expectation and remedy, with "or ask the
+  person to lower the level: se cfg set ..." added to the remedy. This is the form the `push/package` example
+  scripts for the verdict ("link [[F99]] names no item"). Two or more give the counted form of C5. The `reason`
+  names the tree, the target and the counts per level.
+- C2: the element holds every item of every write of `items/changed`, by path. The value holds only the items of
+  one burst (`items/watch.go`), so the last write alone is not the tree.
+- C4: `checks.Level` of CK1.1 was removed by a cleanup (no caller then). It is back, in `verdict.go`.
+- A file name that two items share counts as found. IT1.5 reports that case as `items.link-ambiguous`.
+- Nothing starts the element in production yet: no module process exists (DEC-U46). `Serve` is ready for it.
+
+**Findings for later packages.**
+
+- The package that starts the Checks module (HUB, DEC-U46): seed `Verdicts.Hold` with the whole tree at start, for
+  example one `items/query` (Checks has the port `query`), with its own contract example. Until then see Open 1.
+- A deleted item stays held: `items/changed` names no removal. A link to it passes. The same seed fixes it on the
+  next start; a removal in `items/changed` would fix it at once (IT1).
+- Two link rules now exist: `items.link-missing` on `findings/items` (IT1.5) and `links.missing` in the verdict.
+  One should go; Checks has no reader of `findings/items`.
+- WQ5 (`work/bless`, "the output of WP-12") scripts `checks/verdict` with `args: {target: dev}` and no tree. The
+  verdict refuses an ask without a tree; WQ5 must send it.
+- WQ4.2 and PS3.3: do not match on the `reason` text; the examples' "no open error" is a script, not this answer.
+- DEC-U46 says a module keeps no state. The held items and kept verdicts are private state: they belong in the
+  module's sidecar. The verdict is keyed by content, so a restart gives the same answer once the tree is seeded.
+- The 17 old rules are not in the verdict (C8).
+
+## Open
+
+1. **The held tree at start.** Checks sees only the items that changed since it started. A link to an item that
+   did not change reads as missing, so a push can be refused wrongly. Provisional: the element offers `Hold`; the
+   starter of the module must seed it. Question for the person: should Items write the whole tree to
+   `items/changed` once at start (no new call), or should Checks ask `items/query` once at start (a new contract
+   example)?
