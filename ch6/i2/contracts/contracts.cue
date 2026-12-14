@@ -1373,6 +1373,24 @@ package contracts
 	}
 }
 
+#requests: "pages/snapshot": {
+	asks:    "request"
+	answers: "answer"
+	commands: ["snapshot"]
+	does: "makes a static snapshot of a page into the review folder; the page's own rule decides what it holds (DEC-U54)"
+	assume: args: close({page: #Text, choices?: #Text})
+	guarantee: #Answer
+	examples: "se snapshot cockpit": {
+		ask: {args: page: "cockpit", actor: "person", proof: "typed command"}
+		answer: link: =~"^review/cockpit-"
+	}
+	errors: "a page with no rule": {
+		ask: {args: page: "plan", actor: "agent", session: "s-41"}
+		outside_assume: false
+		reply: refused: {cause: "the page plan has no snapshot rule", expectation: "a page gives the rule of what its snapshot holds", remedy: "snapshot another page, or give the page plan a rule in its page package"}
+	}
+}
+
 #requests: "items/get": {
 	asks:    "request"
 	answers: "item"
