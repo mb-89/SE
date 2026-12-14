@@ -1077,8 +1077,10 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
   Items, the clock, help, version control): known at start from the manifests, each started per workspace only on
   its first request. The routing code holds no element logic; the elements stay separate packages. The hub always
   answers at once: while an element starts, a request gets "starting, ask again in N s" with cause and remedy. On an
-  idle stop the elements save their values to the state folder and load them at the next start. Hub off is no
-  design target. Package HUB1.4 builds it.
+  idle stop the elements save their values to the state folder and load them at the next start. The hub is one Go
+  program with every element compiled in and installed with it; Go spreads the work over cores. The one exception:
+  a provisional component in another language (for example Python) runs as its own process and attaches to the hub
+  over the bus to serve its names. Hub off is no design target. Package HUB1.4 builds it.
 - **Why:** The night built Log, Items, the clock and help as libraries that nothing starts. A second process beside
   the hub gives nothing the hub cannot. A caller that waits seconds for an index breaks the hub's promise to answer
   fast. The person decided this in the chat.
