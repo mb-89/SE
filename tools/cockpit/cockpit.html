@@ -634,7 +634,14 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
   function rs(repo) { if (!repoState.has(repo)) repoState.set(repo, { headEtag: null, lastSeen: null, error: null, read: false }); return repoState.get(repo); }
 
   // ---------- Classification ----------
-  const labelsOf = (i) => i.labels.map((l) => (typeof l === 'string' ? l : l.name));
+  const baseLabels = (i) => i.labels.map((l) => (typeof l === 'string' ? l : l.name));
+  // An answer moves its item at once: the page shows the new state label until a poll confirms it.
+  const overrides = new Map();     // key -> {remove, add}
+  function labelsOf(i) {
+    const ls = baseLabels(i);
+    const o = overrides.get(i._key);
+    return o ? ls.filter((l) => l !== o.remove).concat(ls.includes(o.add) ? [] : [o.add]) : ls;
+  }
   function stateOf(i) { const s = labelsOf(i).filter((l) => STATES.includes(l)); return s; }
   function iterations(repo) {
     const set = new Set();
@@ -685,6 +692,7 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
   async function checkProofs(force) {
     for (const i of issues.values()) {
       const s = stateOf(i);
+      if (overrides.has(i._key)) continue;
       if (i.state !== 'open' || s.length !== 1 || !ANSWERED[s[0]]) { proof.delete(i._key); continue; }
       const old = proof.get(i._key);
       if (old && old.updated === i.updated_at && !force) continue;
@@ -711,6 +719,8 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
       i._repo = repo;
       i._key = keyOf(repo, i.number);
       issues.set(i._key, i);
+      const o = overrides.get(i._key);
+      if (o && o.done && baseLabels(i).includes(o.add) && !baseLabels(i).includes(o.remove)) overrides.delete(i._key);
     }
   }
   const HEAD = (repo) => repoPath(repo) + '/issues?labels=' + encodeURIComponent(PACKAGE) + '&state=all&sort=updated&direction=desc&per_page=1';
@@ -1072,12 +1082,12 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
       drawPanel(k);
     } catch (e) { p.textContent = 'Could not read the issue: ' + e.message; handleError(e); }
   }
-  function drawPanel(k, note) {
+  function drawPanel(k, note, text) {
     const d = itemEls.get(k);
     const o = opened.get(k);
     if (!d || !o) return;
     const p = $('.panel', d);
-    const keepText = $('.answer-text', p) ? $('.answer-text', p).value : '';
+    const keepText = text != null ? text : ($('.answer-text', p) ? $('.answer-text', p).value : '');
     const tab = tabOf(o.issue);
     const word = tab === 'output' ? 'Accept' : 'Bless';
     p.textContent = '';
@@ -1124,28 +1134,44 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
     const waitLabel = tab === 'output' ? 'se:wait-output' : 'se:wait-input';
     for (const b of buttons.children) b.disabled = true;
     msg.textContent = 'Checking that the issue did not change…';
+    // Move the item at once to the queue of its new state; put it back if the write fails.
+    const typed = ta.value;
+    let written = false;
+    const ov = { remove: waitLabel, add: AFTER[tab][act], done: false };
+    overrides.set(k, ov);
+    proof.set(k, { ok: true, by: me, via: null, updated: null, comments: [] });
+    render();
+    const putBack = (note) => {
+      overrides.delete(k);
+      proof.delete(k);
+      opened.set(k, o);
+      render();
+      drawPanel(k, note, typed);
+      const d = itemEls.get(k);
+      if (d) d.open = true;
+    };
     try {
       // D8: read again with the ETag; write only on 304.
       const r = await gh(rp + '/issues/' + n, { etag: o.etag, accept: 'application/vnd.github.full+json' });
       if (r.status !== 304) {
-        opened.set(k, { etag: r.etag, issue: r.data, repo: o.repo });
-        drawPanel(k, 'The issue changed after you opened it. Nothing was written. Read the new version below, then answer again.');
+        o.etag = r.etag; o.issue = r.data;
+        putBack('The issue changed after you opened it. Nothing was written. Read the new version below, then answer again.');
         return;
       }
       const hash = await sha256Hex(o.issue.body);
       const line = '<!-- se:answer ' + JSON.stringify({ v: 1, tab, act, body_sha256: hash }) + ' -->';
       const body = line + '\n**' + HUMAN[tab][act] + '** (' + (tab === 'output' ? 'output' : 'design input') + ')' + (text ? '\n\n' + text : '') + '\n';
       await gh(rp + '/issues/' + n + '/comments', { method: 'POST', body: { body } });
+      written = true;
       pendingLabels.push({ rp, n, remove: waitLabel, add: AFTER[tab][act] });
       await retryLabels();
-      msg.className = 'msg ok';
-      msg.textContent = HUMAN[tab][act] + '.';
-      // The next poll sees the change; poll now.
-      schedule(0);
+      // The next poll confirms the new state and ends the local move.
+      ov.done = true;
     } catch (e) {
-      msg.textContent = 'Not written: ' + e.message;
+      putBack(written
+        ? 'Your answer comment was written, but the label change failed: ' + e.message + '. The page tries again at the next poll.'
+        : 'Not written: ' + e.message + '. The item is back in your queue.');
       handleError(e);
-      for (const b of buttons.children) b.disabled = !!writeBlock();
     }
   }
   // D9: the comment is the record; labels follow and are retried.

@@ -281,17 +281,33 @@ runs in a row.
 Test T23 was written first and failed for its reason (`assert default 10 s: got null`). It checks the 10 s default
 and, with four repositories, the round-robin order and the even spread. All 22 tests pass, three runs in a row.
 
+### Send back 1, part 4: the Help label, and answers that move at once
+
+**For the person:**
+
+1. **"Help":** the menu button reads just "Help", on every screen and before the first use. The token chapter
+   still opens by itself on the first use.
+2. **An answer moves the item at once:** after Bless, Accept or Send back, the item leaves "Waiting for you" at
+   once and shows in the queue of its new state. A bless or a send back goes to the Buffer; an accept is done and
+   is no longer shown. The page does not wait for a poll; the next poll confirms the new state.
+3. **A failed write puts it back:** if GitHub refuses the write, or the issue changed in the meantime, the item
+   returns to "Waiting for you", open, with the reason and with your typed text kept.
+
+Tests: T2 now checks the "Help" label; it was red first (`got "Help: set up the token"`). T24 was red first
+(`timeout waiting for moved to the buffer at once`); it checks the move within one second with a slow GitHub, no
+poll, and the put-back with the error and the text after a failed write. All 23 tests pass, three runs in a row.
+
 ### What was built
 
 | File | What |
 |---|---|
 | `tools/cockpit/cockpit.html` | The page: plain JavaScript, inline CSS, light and dark. No resource from outside. |
 | `tools/cockpit/test/fake-github.cjs` | The fake GitHub API: ETags (weak on 200, strong on 304), the rate count, CORS, `Cache-Control: max-age=60`, GitHub's heading wrapper in `body_html`, the app mark on comments. |
-| `tools/cockpit/test/run.cjs` | T1 to T11, T13 to T23. |
+| `tools/cockpit/test/run.cjs` | T1 to T11, T13 to T24. |
 | `tools/cockpit/test/probe.cjs` | T12, read only: it aborts every request but GET and the preflight. |
 | `tools/cockpit/README.md` | How to use and test it. |
 
-Test run: `node tools/cockpit/test/run.cjs` gives `all passed` (22 tests). Go: no Go code changed; `go test ./...`
+Test run: `node tools/cockpit/test/run.cjs` gives `all passed` (23 tests). Go: no Go code changed; `go test ./...`
 in `se/` passes.
 
 ### T12, the read probe

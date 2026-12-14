@@ -538,6 +538,46 @@ test('T23 default poll every 10 s; several repositories are polled in turn, even
   assert(Math.min(...gaps) > 30, 'not all at once: min ' + Math.min(...gaps));
 });
 
+test('T24 an answer moves the item at once, before any poll; a failed write puts it back with the error', async (b, fake) => {
+  seedStates(fake);
+  const { page } = await open(b, fake, { poll: 60000 });
+  await ready(page);
+  const p0 = await polls(page);
+  // Bless: GitHub answers slowly; the item moves to the buffer before the write is done.
+  await openItem(page, 4);
+  fake.delayMs = 1500;
+  const t0 = Date.now();
+  await page.click('[data-item="4"] button[data-act="bless"]');
+  await until(async () => (await items(page, 'buffer')).includes(4), 1000, 'moved to the buffer at once');
+  assert(Date.now() - t0 < 1000, 'within a second');
+  eq(fake.issues.get(4).comments.length, 0, 'moved before the write');
+  assert(!(await items(page, 'waiting')).includes(4), 'left the waiting queue');
+  assert(!(await page.$('#problems [data-problem-item="4"]')), 'not a problem while the write runs');
+  await until(() => fake.issues.get(4).labels.includes('se:input-blessed'), 10000, 'write done');
+  fake.delayMs = 0;
+  // Accept an output: it leaves at once (done is not shown).
+  await openItem(page, 7);
+  fake.delayMs = 800;
+  await page.click('[data-item="7"] button[data-act="bless"]');
+  await until(async () => !(await page.$('[data-item="7"]')), 700, 'accepted item gone at once');
+  await until(() => fake.issues.get(7).labels.includes('se:accepted'), 10000, 'accept written');
+  fake.delayMs = 0;
+  eq(await polls(page), p0, 'no poll was needed');
+  // A failed write: the item comes back to the waiting queue, with the error.
+  fake.add({ number: 40, title: 'Fails', labels: ['se:package', 'se:iter-2', 'se:wait-input'], body: INPUT_BODY });
+  await page.click('#menu > summary');
+  await page.click('#menu [data-action="refresh"]');
+  await until(async () => (await items(page, 'waiting')).includes(40), 5000, 'new item shown');
+  await openItem(page, 40);
+  fake.failWrite = { status: 500, body: { message: 'Server Error' } };
+  await page.fill('[data-item="40"] .answer-text', 'Not like this.');
+  await page.click('[data-item="40"] button[data-act="send-back"]');
+  await until(async () => (await items(page, 'waiting')).includes(40) && (await page.textContent('[data-item="40"] .msg')).includes('Server Error'), 5000, 'back in waiting with the error');
+  assert(await page.$('[data-item="40"] button[data-act="send-back"]'), 'buttons shown again');
+  eq(await page.inputValue('[data-item="40"] .answer-text'), 'Not like this.', 'the text is kept');
+  eq(fake.issues.get(40).comments.length, 0, 'nothing written');
+});
+
 (async () => {
   const filter = process.argv[2] || '';
   const browser = await chromium.launch();

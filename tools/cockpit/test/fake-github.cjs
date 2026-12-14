@@ -150,6 +150,11 @@ function createFake(opts = {}) {
       return res.end();
     }
     fake.log.push(rec);
+    if (fake.delayMs) await new Promise((r) => setTimeout(r, fake.delayMs));
+    if (fake.failWrite && req.method !== 'GET') {
+      const f = fake.failWrite; fake.failWrite = null;
+      return send(res, rec, f.status, f.body || { message: 'write failed' }, f.headers || {});
+    }
     if (fake.failNext) {
       const f = fake.failNext; fake.failNext = null;
       return send(res, rec, f.status, f.body || { message: 'fail' }, f.headers || {});
