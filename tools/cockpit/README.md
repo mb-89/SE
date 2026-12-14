@@ -19,7 +19,7 @@ The menu at the top right holds the help, the settings, "Read everything again" 
 
 ## Tests
 
-- `node tools/cockpit/test/run.cjs`: T1 to T11 and T13 to T33. Chromium headless (the pre-installed Playwright),
+- `node tools/cockpit/test/run.cjs`: T1 to T11 and T13 to T36. Chromium headless (the pre-installed Playwright),
   the page from `file://`, against the fake GitHub API in `test/fake-github.cjs`. No network.
 - `node tools/cockpit/test/probe.cjs [owner/name] [token]`: T12, the read probe against real GitHub. Every request but
   GET and the CORS preflight is aborted, so nothing is written. Not part of the normal suite.

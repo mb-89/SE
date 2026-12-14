@@ -98,7 +98,27 @@ id, in natural order. If the title has no id, put `id: <id>` in YAML front matte
 
 ## Body
 
-The body is the work item's document in Markdown. The cockpit reads two sections:
+The body is the work item's document in Markdown. It starts with the versions list:
+
+```
+## Versions
+
+| Version | Date | Event | What changed |
+|---|---|---|---|
+| v1 | 2026-12-14 | Initial version | Design input written. |
+| v2 | 2026-12-15 | Changed after send-back | One tab instead of two. |
+| v3 | 2026-12-16 | Design implemented | Built; the Output section is new. |
+```
+
+- It comes first in the body, before everything else (after the front matter).
+- Four columns: Version (`v1`, `v2`, ...), Date (`YYYY-MM-DD`), Event, What changed.
+- One short sentence per row in "What changed".
+- Three events: `Initial version` (the first design input), `Changed after send-back` (a rework), `Design
+  implemented` (the build; the Output section is new).
+- Add a row each time you change the body for the person. The cockpit shows the list open at the top of the item,
+  newest first, and merges the person's own answers into it. It never folds it, and it shows no diff.
+
+Then the cockpit reads two sections:
 
 - A heading `## For the person`, before any `## Output` heading: the executive summary of the design input. Write
   3 to 6 plain lines that say exactly what the person blesses: what will be done or shown, the main choice and what
@@ -178,6 +198,12 @@ Body:
 id: AB1.2
 estimate_min: 45
 ---
+## Versions
+
+| Version | Date | Event | What changed |
+|---|---|---|---|
+| v1 | 2026-12-14 | Initial version | Design input written. |
+
 # AB1.2 Read the settings file
 
 ## For the person
@@ -203,7 +229,13 @@ Title: `AB1.2 Read the settings file`
 
 Labels: `se:package`, `se:iter-2`, `se:wait-output`
 
-Body: the design input as above, then:
+Body: the design input as above, with one more row in the versions list:
+
+```
+| v2 | 2026-12-15 | Design implemented | Built; the Output section is new. |
+```
+
+and then, at the end:
 
 ```
 ## Output
@@ -237,6 +269,7 @@ header { display: flex; align-items: center; gap: 12px; padding: 10px 16px; bord
 header h1 { font-size: 17px; margin: 0; }
 header .where { color: var(--muted); font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 header .spacer { flex: 1; }
+.status-text { color: var(--muted); font-size: 14px; }
 #status { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); flex: none; }
 #status[data-state="live"] { background: var(--ok); }
 #status[data-state="paused"], #status[data-state="offline"] { background: var(--warn); }
@@ -256,6 +289,13 @@ details.queue .count { display: inline-block; min-width: 1.8em; text-align: cent
 details.queue[data-queue="waiting"] .count { color: var(--wait); border-color: var(--wait); }
 details.queue .lead { margin: 0 14px 8px; color: var(--muted); }
 .items { border-top: 1px solid var(--line); }
+.flow { display: inline-flex; gap: 4px; white-space: nowrap; font-size: 14px; font-variant-numeric: tabular-nums; }
+.flow > span { border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
+.flow > span.zero { opacity: .45; }
+.versions { margin: 6px 0 8px; }
+.versions-head { margin: 4px 0; font-weight: 600; }
+.versions ul { margin: 0; padding-left: 18px; }
+.version-row[data-kind="person"] { color: var(--accent); }
 .replies { border: 1px solid var(--accent); border-radius: 6px; padding: 6px 12px; margin-bottom: 10px; }
 .replies-head { margin: 4px 0; font-weight: 600; color: var(--accent); }
 .reply { border-top: 1px solid var(--line); padding: 4px 0; overflow-wrap: anywhere; }
@@ -306,7 +346,7 @@ code { font-size: 14px; overflow-wrap: anywhere; background: var(--panel); paddi
 #plan-filters { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 14px 0 10px; }
 #plan-filters label { display: inline-flex; gap: 4px; align-items: center; }
 .plan-list { border: 1px solid var(--line); border-radius: 8px; }
-.plan-row { display: grid; grid-template-columns: 6.5em minmax(0, 1fr) auto; gap: 4px 12px; padding: 7px 14px; border-bottom: 1px solid var(--line); align-items: baseline; }
+.plan-row { display: grid; grid-template-columns: 6.5em minmax(0, 1fr) auto auto; gap: 4px 12px; padding: 7px 14px; border-bottom: 1px solid var(--line); align-items: baseline; }
 .plan-row:last-child { border-bottom: 0; }
 .plan-row .pid { font-weight: 600; overflow-wrap: anywhere; }
 .plan-row a { color: var(--fg); overflow-wrap: anywhere; }
@@ -349,6 +389,8 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
   .panel { padding: 4px 12px 12px 12px; }
   .plan-row { grid-template-columns: minmax(0, 1fr) auto; }
   .plan-row a { grid-column: 1 / -1; grid-row: 2; }
+  .plan-row .flow { grid-column: 1 / -1; grid-row: 3; }
+  details.item > summary .flow { flex-basis: 100%; justify-content: flex-end; }
   dialog { padding: 14px 14px; width: calc(100% - 16px); }
   #menu .menu-body { min-width: 0; width: min(300px, calc(100vw - 24px)); }
 }
@@ -358,6 +400,7 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
 <header>
   <span id="status" data-state="idle" data-polls="0" title="Connection"></span>
   <h1>SE cockpit</h1>
+  <span class="status-text" id="status-text"></span>
   <span class="where" id="where"></span>
   <span class="spacer"></span>
   <details id="menu">
@@ -409,7 +452,8 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
     <button type="button" data-chapter="queues">4. The queues, the plan and the buttons</button>
     <button type="button" data-chapter="problems">5. Problems and what each message means</button>
     <button type="button" data-chapter="repos">6. Several repositories</button>
-    <button type="button" data-chapter="agents">7. For agents: the issue format</button>
+    <button type="button" data-chapter="cache">7. The cache</button>
+    <button type="button" data-chapter="agents">8. For agents: the issue format</button>
   </nav>
 
   <section data-chapter-body="token">
@@ -493,6 +537,11 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
           sent-back work, and ready packages. A big buffer means you can step away.</li>
       <li><b>Reply to your note:</b> when an agent answers your send back or your note, its comments show at the
           top of the item, newest first, and the queue marks the item "reply".</li>
+      <li><b>Versions</b> at the top of an open item: each change of the ticket with its date and one sentence,
+          and your own answers ("Your action"), newest first.</li>
+      <li><b>BUF +n</b> at the right of a row: done, this item frees n packages (those whose only open blocker
+          it is). <b>DEP n</b>: n open packages depend on it, directly or through others. Zero is dimmed. High
+          numbers mark the items that matter most for the flow.</li>
       <li><b>Times:</b> each package carries the agent's estimate. The page measures finished builds and calibrates
           the estimates (the factor stays in your browser). "Buffer: about 1 h with 4 workers" is the blessed work
           plus what the builds still need, spread over the workers. The settings hold the buffer target (90 min); the
@@ -561,8 +610,26 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
     </ul>
   </section>
 
+  <section data-chapter-body="cache" hidden>
+    <h3>7. The cache</h3>
+    <p>The page keeps the last full state in this browser's IndexedDB: the issues with their bodies, labels and
+       states, the comments for answers and replies, the dependency links, and the ETag of each request. It holds no
+       token.</p>
+    <ul>
+      <li>On a reload, the page shows the cached state at once and says "from cache, checking…". Then it asks each
+          repository once, with its ETag. Nothing changed: GitHub answers 304, which costs no rate.</li>
+      <li>On a change, the page reads only the changed issues, and their comments and links.</li>
+      <li>Measured build times are read once per finished package and kept.</li>
+      <li>A new version of the page, another repository list or another token makes the cache unfit; the page then
+          reads everything once and keeps it again.</li>
+      <li><b>Settings</b> shows the requests of this page load and of all page loads, for example "This page load:
+          2 requests, 0 rate used".</li>
+      <li><b>Clear cache</b> in Settings deletes the cache and the build times, and reads everything again.</li>
+    </ul>
+  </section>
+
   <section data-chapter-body="agents" hidden>
-    <h3>7. For agents: the issue format</h3>
+    <h3>8. For agents: the issue format</h3>
     <p><b>This chapter is for agents, not for you.</b> Give it to an agent whose issues should show in this
        cockpit. The same text sits at the top of the HTML file, in
        <code>&lt;script type="text/llms.txt" id="for-agents"&gt;</code>, where agents look for it.</p>
@@ -580,6 +647,8 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
   <label for="s-repo">Repositories (one owner/name per line)</label>
   <textarea id="s-repo" rows="4" autocomplete="off" spellcheck="false"></textarea>
   <p class="err" id="s-err"></p>
+  <p class="meta" id="s-requests"></p>
+  <button type="button" id="s-clear">Clear cache</button>
   <label for="s-target">Buffer target (minutes of blessed work)</label>
   <input id="s-target" type="number" min="0" step="5">
   <label for="s-workers">Workers: at most this many packages in se:build at once</label>
@@ -707,6 +776,7 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
     try {
       r = await fetch(api + path, { method: o.method || 'GET', headers, body: o.body !== undefined ? JSON.stringify(o.body) : undefined, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' });
     } catch (e) { throw new HttpError(-1, 'network: ' + e.message); }
+    countRequest(r.status);
     const used = r.headers.get('X-RateLimit-Used');
     if (used != null) rate = { used: Number(used), limit: Number(r.headers.get('X-RateLimit-Limit')), reset: Number(r.headers.get('X-RateLimit-Reset')) };
     if (r.status === 304) return { status: 304, etag: r.headers.get('ETag') || o.etag };
@@ -868,6 +938,7 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
     }
     await checkProofs(true);
     await checkEstimates();
+    await checkDeps();
   }
   async function sinceRead(repo) {
     const st = rs(repo);
@@ -902,7 +973,7 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
       polls += 1;
       statusEl.dataset.polls = String(polls);
       statusEl.dataset.lastStatus = String(last);
-      if (changed) { await checkProofs(false); await checkEstimates(); render(); }
+      if (changed) { await checkProofs(false); await checkEstimates(); await checkDeps(); render(); saveSoon(); }
       setLive();
     } catch (e) { handleError(e); }
     finally { running = false; }
@@ -963,11 +1034,12 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
     let d = itemEls.get(i._key);
     if (!d) {
       d = el('details', { class: 'item', 'data-item': String(i.number), 'data-key': i._key, 'data-repo': i._repo });
-      d.append(el('summary', {}, el('span', { class: 'num' }), el('span', { class: 'title' }), el('span', { class: 'repo' }), el('span', { class: 'tag' })), el('div', { class: 'panel' }));
+      d.append(el('summary', {}, el('span', { class: 'num' }), el('span', { class: 'title' }), el('span', { class: 'repo' }), el('span', { class: 'tag' }), el('span', { class: 'flow' })), el('div', { class: 'panel' }));
       d.addEventListener('toggle', () => { if (d.open) openPanel(d.dataset.key); });
       itemEls.set(i._key, d);
     }
     $('.repo', d).textContent = i._repo;
+    fillFlow($('.flow', d), i);
     $('.num', d).textContent = '#' + i.number;
     $('.title', d).textContent = i.title;
     return d;
@@ -1163,7 +1235,7 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
       const row = el('div', { class: 'plan-row', 'data-plan-item': String(i.number), 'data-key': i._key, 'data-cat': cat },
         el('span', { class: 'pid', text: id || '#' + i.number }),
         el('a', { href: i.html_url, target: '_blank', rel: 'noopener noreferrer', text: '#' + i.number + ' ' + i.title }),
-        el('span', { class: 'state', text: word }));
+        el('span', { class: 'state', text: word }), fillFlow(el('span', { class: 'flow' }), i));
       row.hidden = !show.has(cat);
       if (!row.hidden) shown += 1;
       list.append(row);
@@ -1283,11 +1355,59 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
     }
     return frag;
   }
-  function buildTicket(bodyHtml, tab) {
+  // ---------- The versions list (DEC-U51) ----------
+  // The body's "## Versions" table (Version, Date, Event, What changed), merged with the person's own answers from
+  // the answer comments, newest first. Never folded; no diff view.
+  function firstSentence(t) {
+    const x = String(t || '').replace(/\s+/g, ' ').trim();
+    const m = /^(.+?[.!?])(\s|$)/.exec(x);
+    return m ? m[1] : x.slice(0, 120);
+  }
+  function versionsEl(sec, comments) {
+    const agent = [];
+    for (const n of sec.nodes) {
+      if (n.nodeType !== 1) continue;
+      for (const tr of n.querySelectorAll('tr')) {
+        const td = [...tr.querySelectorAll('td')].map((c) => c.textContent.trim());
+        if (td.length >= 4) agent.push({ kind: 'agent', v: td[0], date: td[1], event: td[2], what: td[3] });
+      }
+    }
+    const mine = [];
+    for (const c of comments || []) {
+      const a = parseAnswer(c.body);
+      if (!a || a.bad || !HUMAN[a.tab] || !HUMAN[a.tab][a.act]) continue;
+      const note = String(c.body).split('\n').slice(2).join(' ').trim();
+      mine.push({ kind: 'person', date: String(c.created_at || '').slice(0, 10), event: HUMAN[a.tab][a.act], what: firstSentence(note) });
+    }
+    // Time order: an answer goes after the version it answered (the k-th answer after the k-th version), unless
+    // its date is earlier than that version's date.
+    const rows = [];
+    let k = 0;
+    agent.forEach((r, idx) => {
+      while (k < mine.length && mine[k].date < r.date) rows.push(mine[k++]);
+      rows.push(r);
+      const next = agent[idx + 1];
+      if (k < mine.length && k <= idx && (!next || mine[k].date <= next.date)) rows.push(mine[k++]);
+    });
+    while (k < mine.length) rows.push(mine[k++]);
+    const box = el('section', { class: 'versions', 'data-section': 'Versions' });
+    box.append(el('p', { class: 'versions-head', text: 'Versions, newest first' }));
+    const ul = el('ul');
+    for (const r of rows.reverse()) {
+      ul.append(el('li', { class: 'version-row', 'data-kind': r.kind },
+        el('b', { text: r.kind === 'person' ? 'Your action' : r.v }), ' · ' + r.date + ' · ' + r.event + (r.what ? ' — ' + r.what : '')));
+    }
+    box.append(ul);
+    return box;
+  }
+  function buildTicket(bodyHtml, tab, comments) {
     const doc = new DOMParser().parseFromString('<div id="r">' + (bodyHtml || '') + '</div>', 'text/html');
     const nodes = [...doc.getElementById('r').childNodes];
-    const sections = splitSections(nodes, 2);
+    const all = splitSections(nodes, 2);
+    const vAt = all.findIndex((x) => x.level === 2 && x.title === 'versions');
+    const sections = all.filter((x, k) => k !== vAt);
     const ticket = el('div', { class: 'ticket' });
+    if (vAt >= 0) ticket.append(versionsEl(all[vAt], comments));
     const at = sections.findIndex((x) => x.level === 2 && x.title === 'output');
     if (tab !== 'output' || at < 0) { ticket.append(renderInput(sections, true)); return ticket; }
     // Output first: its heading, then its subsections; "For the person" open, the rest folded.
@@ -1310,6 +1430,146 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
     input.append(el('summary', { text: 'Design input (blessed before)' }), inner);
     ticket.append(input);
     return ticket;
+  }
+
+  // ---------- The cache (IndexedDB) ----------
+  // The last full state stays in this browser: issues, ETags, comments, dependency lists. A reload shows it at once,
+  // then asks one conditional head probe per repository; a 304 costs no rate. A new page version, another repository
+  // list or another token makes the cache unfit; "Clear cache" in Settings deletes it.
+  const CACHE_VERSION = 'cp1-8';
+  function idb(op, value) {
+    return new Promise((resolve) => {
+      let req;
+      try { req = indexedDB.open('se-cockpit', 1); } catch (e) { resolve(null); return; }
+      req.onupgradeneeded = () => { req.result.createObjectStore('snap'); };
+      req.onerror = () => resolve(null);
+      req.onsuccess = () => {
+        const db = req.result;
+        try {
+          const tx = db.transaction('snap', op === 'get' ? 'readonly' : 'readwrite');
+          const st = tx.objectStore('snap');
+          const r = op === 'get' ? st.get('state') : op === 'put' ? st.put(value, 'state') : st.delete('state');
+          r.onsuccess = () => { resolve(op === 'get' ? r.result : true); db.close(); };
+          r.onerror = () => { resolve(null); db.close(); };
+        } catch (e) { resolve(null); db.close(); }
+      };
+    });
+  }
+  let saveTimer = null;
+  function saveSoon() {
+    if (saveTimer) clearTimeout(saveTimer);
+    saveTimer = setTimeout(async () => {
+      saveTimer = null;
+      const tag = (await sha256Hex(load(KEY.token) || '')).slice(0, 12);
+      const ok = await idb('put', {
+        v: CACHE_VERSION, repos: repos().join('\n'), tokenTag: tag, me,
+        issues: [...issues.values()], repoState: [...repoState], ccache: [...ccache], deps: [...deps],
+      });
+      if (ok) document.body.dataset.cache = 'saved';
+    }, 200);
+  }
+  function restore(snap) {
+    issues.clear(); repoState.clear(); ccache.clear(); deps.clear(); proof.clear(); notes.clear();
+    me = snap.me;
+    for (const i of snap.issues) issues.set(i._key, i);
+    for (const [k, v] of snap.repoState) repoState.set(k, v);
+    for (const [k, v] of snap.ccache) ccache.set(k, v);
+    for (const [k, v] of snap.deps) deps.set(k, v);
+    computeFlow();
+    // Answers and replies come from the cached comments; no request.
+    for (const i of issues.values()) {
+      const s = stateOf(i);
+      const c = ccache.get(i._key);
+      if (!c || i.state !== 'open' || s.length !== 1) continue;
+      const answers = c.comments.filter((x) => parseAnswer(x.body));
+      if (ANSWERED[s[0]]) { const j = judge(answers[answers.length - 1], s[0]); proof.set(i._key, { ok: j.ok, why: j.why, by: j.by, via: j.via, updated: i.updated_at }); }
+      if (s[0] === 'se:wait-input' || s[0] === 'se:wait-output') {
+        const last = answers.length ? c.comments.lastIndexOf(answers[answers.length - 1]) : -1;
+        notes.set(i._key, last < 0 ? [] : c.comments.slice(last + 1).filter((x) => !parseAnswer(x.body)).reverse());
+      }
+    }
+  }
+  // One head probe per repository; on a change, one since read, then comments and links of the changed issues only.
+  async function revalidate() {
+    let changed = false;
+    for (const repo of repos()) {
+      const st = rs(repo);
+      try {
+        const h = await gh(HEAD(repo), { etag: st.headEtag });
+        if (h.status !== 304) { st.headEtag = h.etag; await sinceRead(repo); changed = true; }
+      } catch (e) { if (!repoError(e)) throw e; st.error = repoErrorText(e); changed = true; }
+    }
+    await checkProofs(false); await checkEstimates(); await checkDeps();
+    render();
+    if (changed) saveSoon();
+  }
+  async function clearCache() {
+    await idb('delete');
+    store(KEY.builds, null);
+    delete document.body.dataset.cache;
+  }
+  // Requests: this page load and all page loads in this browser.
+  const reqs = { n: 0, rate: 0 };
+  function countRequest(status) {
+    reqs.n += 1;
+    const cost = status === 304 ? 0 : 1;
+    reqs.rate += cost;
+    let all = { n: 0, rate: 0 };
+    try { all = JSON.parse(load('se-cockpit.requests') || '{"n":0,"rate":0}'); } catch (e) { /* keep zero */ }
+    all.n += 1; all.rate += cost;
+    store('se-cockpit.requests', JSON.stringify(all));
+  }
+  function requestsText() {
+    let all = { n: 0, rate: 0 };
+    try { all = JSON.parse(load('se-cockpit.requests') || '{"n":0,"rate":0}'); } catch (e) { /* keep zero */ }
+    return 'This page load: ' + reqs.n + ' requests, ' + reqs.rate + ' rate used. All page loads in this browser: ' + all.n + ' requests, ' + all.rate + ' rate used.';
+  }
+  function statusText(t) { $('#status-text').textContent = t; }
+
+  // ---------- Flow tags: BUF +n and DEP n ----------
+  // From the blocked-by links. BUF +n: open packages whose only open blocker is this one (done, they become free).
+  // DEP n: open packages that depend on this one, directly or through others. The links of an issue are read only
+  // when it has blockers, and again only when the issue changed.
+  const deps = new Map();          // key -> {updated, etag, blockers: [{key, state}]}
+  let flow = new Map();            // key -> {buf, dep}
+  function repoOfUrl(u) { const p = String(u || '').split('/'); return p.slice(-2).join('/'); }
+  async function checkDeps() {
+    for (const i of issues.values()) {
+      const sum = i.issue_dependencies_summary || {};
+      if (i.state !== 'open' || !(sum.total_blocked_by > 0)) { deps.delete(i._key); continue; }
+      const old = deps.get(i._key);
+      if (old && old.updated === i.updated_at) continue;
+      const r = await gh(repoPath(i._repo) + '/issues/' + i.number + '/dependencies/blocked_by?per_page=100', { etag: old && old.etag });
+      const blockers = r.status === 304 ? old.blockers : (r.data || []).map((b) => ({ key: keyOf(repoOfUrl(b.repository_url), b.number), state: b.state }));
+      deps.set(i._key, { updated: i.updated_at, etag: r.etag, blockers });
+    }
+    computeFlow();
+  }
+  function computeFlow() {
+    const isOpen = (b) => { const x = issues.get(b.key); return x ? x.state === 'open' : b.state === 'open'; };
+    const dependents = new Map();
+    const openBlockers = new Map();
+    for (const [k, d] of deps) {
+      const ob = d.blockers.filter(isOpen).map((b) => b.key);
+      openBlockers.set(k, ob);
+      for (const b of ob) { if (!dependents.has(b)) dependents.set(b, []); dependents.get(b).push(k); }
+    }
+    flow = new Map();
+    for (const k of dependents.keys()) {
+      const direct = dependents.get(k);
+      const buf = direct.filter((y) => openBlockers.get(y).length === 1).length;
+      const seen = new Set();
+      const stack = direct.slice();
+      while (stack.length) { const y = stack.pop(); if (seen.has(y)) continue; seen.add(y); stack.push(...(dependents.get(y) || [])); }
+      flow.set(k, { buf, dep: seen.size });
+    }
+  }
+  function fillFlow(span, i) {
+    const f = flow.get(i._key) || { buf: 0, dep: 0 };
+    span.textContent = '';
+    span.append(el('span', { class: 'buf' + (f.buf ? '' : ' zero'), title: 'Done, this frees ' + f.buf + ' package(s)', text: 'BUF +' + f.buf }), ' ',
+      el('span', { class: 'dep' + (f.dep ? '' : ' zero'), title: f.dep + ' open package(s) depend on this', text: 'DEP ' + f.dep }));
+    return span;
   }
 
   // ---------- Replies to the person's note ----------
@@ -1415,7 +1675,8 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
     const word = tab === 'output' ? 'Accept' : 'Bless';
     p.textContent = '';
     const box = extractSummary(o.issue.body_html, tab);
-    const sum = buildTicket(o.issue.body_html, tab);
+    const cc = ccache.get(k);
+    const sum = buildTicket(o.issue.body_html, tab, cc && cc.comments);
     const replies = repliesEl(k);
     if (!box) sum.prepend(el('p', { class: 'none summary', text: 'No summary: this ' + (tab === 'output' ? 'output' : 'design input') + ' has no "For the person" section. Send it back.' }));
     const ta = el('textarea', { class: 'answer-text', placeholder: 'Changes box. ' + word + ' with text here = ' + word.toLowerCase() + ' with these changes; empty = plain ' + word.toLowerCase() + '. Send back needs the reason here.' });
@@ -1513,7 +1774,7 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
   // ---------- Dialogs and menu ----------
   const help = $('#help');
   const settings = $('#settings');
-  const CHAPTERS = { token: 'first use and the token', browser: 'open it in a normal browser', pages: 'serve it with GitHub Pages', queues: 'the queues and the buttons', problems: 'problems and messages', repos: 'several repositories', agents: 'for agents' };
+  const CHAPTERS = { cache: 'the cache', token: 'first use and the token', browser: 'open it in a normal browser', pages: 'serve it with GitHub Pages', queues: 'the queues and the buttons', problems: 'problems and messages', repos: 'several repositories', agents: 'for agents' };
   // The chapter for agents shows the same text as the agent block at the top of the file.
   $('#agents-text').textContent = document.getElementById('for-agents').textContent.trim();
   function showChapter(c) {
@@ -1546,6 +1807,7 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
     $('#s-interval').value = String(Number(load(KEY.interval)) || DEFAULT_POLL_S);
     $('#s-workers').value = String(maxWorkers());
     $('#s-target').value = String(targetMin());
+    $('#s-requests').textContent = requestsText();
     const sel = $('#s-iter');
     sel.textContent = '';
     sel.append(el('option', { value: '', text: 'The newest iteration' }), el('option', { value: 'all', text: 'All iterations' }));
@@ -1553,6 +1815,11 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
     sel.value = load(KEY.iter) || '';
     settings.showModal();
   }
+  $('#s-clear').addEventListener('click', async () => {
+    await clearCache();
+    settings.close();
+    await start();
+  });
   $('#s-save').addEventListener('click', async () => {
     const list = parseRepos($('#s-repo').value);
     const bad = list.filter((r) => !REPO_RE.test(r));
@@ -1575,9 +1842,10 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
     const a = b.dataset.action;
     if (a === 'help') showHelp();
     else if (a === 'settings') showSettings();
-    else if (a === 'refresh') start();
+    else if (a === 'refresh') start(true);
     else if (a === 'forget') {
       store(KEY.token, null);
+      clearCache();
       stop(); me = null;
       for (const q of QUEUES) $('.items', qEls[q.id]).textContent = '';
       issues.clear(); itemEls.clear(); opened.clear(); proof.clear(); repoState.clear();
@@ -1603,7 +1871,7 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
   $('#plan-filters').addEventListener('change', () => renderPlan());
 
   // ---------- Start ----------
-  async function start() {
+  async function start(fresh) {
     stop();
     if (apiRefused) {
       statusEl.dataset.state = 'error';
@@ -1613,12 +1881,26 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
     if (!load(KEY.token) || !repos().length) { showHelp(); return; }
     setBanner('');
     try {
+      // From the cache first, if it fits this page version, these repositories and this token.
+      const tag = (await sha256Hex(load(KEY.token))).slice(0, 12);
+      const snap = await idb('get');
+      if (!fresh && snap && snap.v === CACHE_VERSION && snap.repos === repos().join('\n') && snap.tokenTag === tag) {
+        restore(snap);
+        render();
+        statusText('from cache, checking…');
+        await revalidate();
+        statusText('');
+        setLive();
+        schedule();
+        return;
+      }
       const u = await gh('/user');
       me = u.data.login;
       const block = writeBlock();
       if (block) setBanner(block, 'login');
       await fullRead();
       render();
+      saveSoon();
       setLive();
     } catch (e) { handleError(e); if (e.status === 401) return; }
     schedule();

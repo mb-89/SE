@@ -94,6 +94,14 @@ function createFake(opts = {}) {
   };
   fake.requests = (pred) => fake.log.filter(pred);
 
+  // Dependencies: spec.blockedBy = [{repo, number}] (or numbers in the same repository); else the plain count.
+  const blockersOf = (iss) => (iss.blockedBy || []).map((b) => (typeof b === 'number' ? { repo: iss.repo, number: b } : b))
+    .map((b) => fake.issuesOf(b.repo).get(b.number)).filter(Boolean);
+  function depSummary(iss) {
+    if (!iss.blockedBy) return { blocked_by: iss.blocked_by, total_blocked_by: iss.blocked_by, blocking: 0, total_blocking: 0 };
+    const all = blockersOf(iss);
+    return { blocked_by: all.filter((b) => b.state === 'open').length, total_blocked_by: all.length, blocking: 0, total_blocking: 0 };
+  }
   function issueJson(iss, html) {
     const o = {
       id: iss.number * 1000, number: iss.number, title: iss.title, state: iss.state,
@@ -104,7 +112,8 @@ function createFake(opts = {}) {
       assignee: iss.assignee ? { login: iss.assignee } : null,
       assignees: iss.assignee ? [{ login: iss.assignee }] : [],
       comments: iss.comments.length,
-      issue_dependencies_summary: { blocked_by: iss.blocked_by, total_blocked_by: iss.blocked_by, blocking: 0, total_blocking: 0 },
+      repository_url: 'http://127.0.0.1/repos/' + iss.repo,
+      issue_dependencies_summary: depSummary(iss),
     };
     if (html) o.body_html = iss.body_html != null ? iss.body_html : renderMarkdown(iss.body);
     return o;
@@ -174,7 +183,7 @@ function createFake(opts = {}) {
 
     if (req.method === 'GET' && u.pathname === '/user') return sendGet(req, res, rec, { login, type: userType(login) });
 
-    const m = /^\/repos\/([^/]+)\/([^/]+)\/issues(?:\/(\d+)(?:\/(comments|labels|events)(?:\/([^/]+))?)?)?$/.exec(u.pathname);
+    const m = /^\/repos\/([^/]+)\/([^/]+)\/issues(?:\/(\d+)(?:\/(comments|labels|events|dependencies)(?:\/([^/]+))?)?)?$/.exec(u.pathname);
     if (!m) return send(res, rec, 404, { message: 'Not Found' });
     const rkey = m[1] + '/' + m[2];
     if (fake.forbidden.has(rkey)) return send(res, rec, 403, { message: 'Resource not accessible by personal access token' });
@@ -217,6 +226,10 @@ function createFake(opts = {}) {
       if (page < last) extra.Link = '<http://127.0.0.1' + u.pathname + '?per_page=' + per + '&page=' + (page + 1) + '>; rel="next", <http://127.0.0.1' + u.pathname + '?per_page=' + per + '&page=' + last + '>; rel="last"';
       const rows = all.slice((page - 1) * per, page * per).map((c) => (html ? Object.assign({ body_html: renderMarkdown(c.body) }, c) : c));
       return sendGet(req, res, rec, rows, extra);
+    }
+    if (m[4] === 'dependencies' && m[5] === 'blocked_by' && req.method === 'GET') {
+      fake.depReads = (fake.depReads || 0) + 1;
+      return sendGet(req, res, rec, blockersOf(iss).map((b) => issueJson(b, false)));
     }
     if (m[4] === 'events' && req.method === 'GET') {
       fake.eventReads = (fake.eventReads || 0) + 1;
