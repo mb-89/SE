@@ -391,7 +391,7 @@ test('T17 help has chapters the person can pick', async (b, fake) => {
     token: ['Fine-grained', 'All repositories', 'Only select repositories', 'Issues', 'Read and write', 'Issue fields', 'Issue types', 'not needed'],
     browser: ['normal browser', 'file preview', 'network'],
     pages: ['GitHub Pages', 'Settings', 'Pages', 'branch', 'folder', 'https', 'holds no data'],
-    queues: ['Waiting for you', 'Being worked on', 'Buffer', 'changes box', 'Send back', 'Plan', 'Built: accept the result', 'next', 'building 3 of 4'],
+    queues: ['Waiting for you', 'Being worked on', 'Buffer', 'changes box', 'Send back', 'Plan', 'Built: accept the result', 'next', 'building 3 of 4', 'Reply to your note', 'buffer target'],
     problems: ['No connection', 'paused', 'refused', 'Problems', 'No SE packages', 'has no answer comment', 'two state labels'],
     repos: ['one per line', 'All repositories', 'ETag', 'other repositories still work'],
     agents: ['for agents, not for you', 'se:package', 'se:wait-output', 'body_sha256', 'blocked_by'],
@@ -429,6 +429,7 @@ test('T19 the page reads on a phone 412 px wide', async (b, fake) => {
   await phoneCheck(page, 'open item');
   await openItem(page, 7);
   await phoneCheck(page, 'open output');
+  await phoneCheck(page, 'queues with estimates');
   await page.click('#tabs [data-tab="plan"]');
   await phoneCheck(page, 'plan');
   await page.click('#menu > summary');
@@ -500,7 +501,7 @@ test('T22 the agent block: inline, generic, complete, and the same text as the h
   assert(t.startsWith('# ') && /\n> /.test(t), 'llms.txt shape: H1, then a quote');
   for (const w of ['se:package', 'se:iter-', 'se:design', 'se:wait-input', 'se:input-blessed', 'se:build', 'se:wait-output', 'se:sent-back', 'se:accepted',
     'blocked_by', '## For the person', '## Output', '### For the person', '<!-- se:answer', '"v":1', 'body_sha256', 'bless-with-changes', 'send-back',
-    'never writes an answer comment', 'If-None-Match', 'BLUF', 'progressive disclosure', '<details><summary>', 'Example: a design input', 'Example: an output']) assert(t.includes(w), 'names ' + w);
+    'never writes an answer comment', 'If-None-Match', 'BLUF', 'progressive disclosure', '<details><summary>', 'estimate_min', 'Reply to', 'never an `se:answer` comment', 'Example: a design input', 'Example: an output']) assert(t.includes(w), 'names ' + w);
   for (const bad of ['mb-89', 'quackitect', 'obs-html']) assert(!t.includes(bad), 'generic: no ' + bad);
   seedStates(fake);
   const { page } = await open(b, fake);
@@ -726,6 +727,89 @@ test('T30 worker limit: building n of 4; blessed items wait in plan order, the f
   await page.fill('#s-workers', '2');
   await page.click('#s-save');
   await until(async () => (await page.textContent('[data-queue="buffer"] [data-part="blessed"] .part-head')).includes('building 2 of 2'), 3000, 'setting used');
+});
+
+test('T31 agent replies after the person\'s answer show at the top of the item, newest first', async (b, fake) => {
+  seedStates(fake);
+  fake.add({ number: 60, title: 'AB5 Replied', labels: ['se:package', 'se:iter-2', 'se:wait-input'], body: INPUT_BODY, comments: [
+    { body: 'An early comment before any answer.', user: { login: 'agent', type: 'User' } },
+    { body: answer('input', 'send-back', INPUT_BODY) + '\n\nWhy two tabs?' },
+    { body: 'Reworked: **one tab** now.', user: { login: 'pat-person', type: 'User' }, performed_via_github_app: { slug: 'claude' } },
+    { body: 'Also renamed the button.', user: { login: 'pat-person', type: 'User' }, performed_via_github_app: { slug: 'claude' } },
+  ] });
+  fake.add({ number: 61, title: 'AB6 Answered last', labels: ['se:package', 'se:iter-2', 'se:wait-input'], body: INPUT_BODY, comments: [
+    { body: 'Some note.' }, { body: answer('input', 'send-back', INPUT_BODY) + '\n\nNo.' } ] });
+  const { page } = await open(b, fake);
+  await ready(page);
+  assert((await page.textContent('[data-item="60"] .tag')).includes('reply'), 'queue marks the reply');
+  assert(!(await page.textContent('[data-item="61"] .tag')).includes('reply'), 'no reply after the newest answer');
+  assert(!(await page.textContent('[data-item="4"] .tag')).includes('reply'), 'no reply without any answer');
+  await openItem(page, 60);
+  const head = await page.textContent('[data-item="60"] .replies .replies-head');
+  assert(head.includes('Reply to your note'), 'heading');
+  const texts = await page.$$eval('[data-item="60"] .replies .reply-body', (els) => els.map((e) => e.textContent.trim()));
+  eq(JSON.stringify(texts), JSON.stringify(['Also renamed the button.', 'Reworked: one tab now.']), 'newest first');
+  assert((await page.innerHTML('[data-item="60"] .replies')).includes('<strong>one tab</strong>'), 'rendered like the body');
+  const first = await page.$eval('[data-item="60"] .panel', (p) => [...p.children].findIndex((c) => c.classList.contains('replies')) < [...p.children].findIndex((c) => c.classList.contains('ticket')));
+  assert(first, 'replies above the ticket');
+  await openItem(page, 61);
+  eq((await page.$$('[data-item="61"] .replies')).length, 0, 'no reply section');
+});
+
+const FM = (est) => '---\nid: X\n' + (est != null ? 'estimate_min: ' + est + '\n' : '') + '---\n# T\n\n## For the person\n\n- x\n';
+const iso = (ms) => new Date(ms).toISOString();
+function built(fake, n, title, est, realMin, labels, state) {
+  const t0 = Date.parse('2026-02-01T10:00:00Z') + n * 3600e3;
+  fake.add({ number: n, title, state: state || 'open', labels: ['se:package', 'se:iter-2'].concat(labels), body: FM(est),
+    comments: labels.includes('se:accepted') ? [{ body: answer('output', 'bless', FM(est)) }] : [],
+    events: [{ event: 'labeled', label: 'se:build', at: iso(t0) }, { event: 'unlabeled', label: 'se:build', at: iso(t0 + realMin * 60e3) }, { event: 'labeled', label: 'se:wait-output', at: iso(t0 + realMin * 60e3) }] });
+}
+
+test('T32 estimates: calibrated from finished builds, building and buffer totals, target, unknowns', async (b, fake) => {
+  built(fake, 1, 'AA1.1 One', 30, 60, [], 'closed');
+  built(fake, 2, 'AA1.2 Two', 20, 20, [], 'closed');
+  built(fake, 3, 'AA1.3 Three', 10, 30, ['se:accepted']);
+  fake.add({ number: 4, title: 'BB1.1 Building', labels: ['se:package', 'se:iter-2', 'se:build'], body: FM(30), events: [{ event: 'labeled', label: 'se:build', at: iso(Date.now() - 20 * 60e3) }] });
+  fake.add({ number: 5, title: 'BB1.2 Building, no estimate', labels: ['se:package', 'se:iter-2', 'se:build'], body: FM(null) });
+  for (const [n, t, e] of [[6, 'CC1.1 Small', 15], [7, 'CC1.2 Big', 45], [8, 'CC1.3 Unknown', null]])
+    fake.add({ number: n, title: t, labels: ['se:package', 'se:iter-2', 'se:input-blessed'], body: FM(e), comments: [{ body: answer('input', 'bless', FM(e)) }] });
+  const { page, ctx } = await open(b, fake, { poll: 300 });
+  await ready(page);
+  await until(async () => (await page.textContent('#calib')).includes('2.0'), 5000, 'factor');
+  assert((await page.textContent('#calib')).includes('from 3 builds'), 'calibration source: ' + await page.textContent('#calib'));
+  assert((await page.textContent('[data-item="6"] .tag')).includes('about 30 min'), 'item: calibrated');
+  assert((await page.textContent('[data-item="7"] .tag')).includes('about 1 h 30 min'), 'item: hours');
+  const work = await page.textContent('[data-queue="working"] .lead');
+  assert(work.includes('about 40 min left') && work.includes('1 without estimate'), 'building total: ' + work);
+  const buf = await page.textContent('[data-queue="buffer"] .lead');
+  assert(buf.includes('Buffer: about 40 min with 4 workers'), 'buffer time: ' + buf);
+  assert(buf.includes('below target: bless about 50 min more'), 'below target: ' + buf);
+  assert(buf.includes('1 without estimate'), 'unknown named: ' + buf);
+  eq(fake.log.filter((r) => r.method !== 'GET').length, 0, 'nothing written to GitHub');
+  // Cached: a reload reads no events of finished builds again.
+  const reads = fake.eventReads;
+  await page.reload();
+  await ready(page);
+  await until(async () => (await page.textContent('#calib')).includes('2.0'), 5000, 'factor after reload');
+  eq(fake.eventReads - reads, 1, 'only the building item read again');
+  // Target met.
+  await page.click('#menu > summary');
+  await page.click('#menu [data-action="settings"]');
+  eq(await page.inputValue('#s-target'), '90', 'target default 90');
+  await page.fill('#s-target', '30');
+  await page.click('#s-save');
+  await until(async () => (await page.textContent('[data-queue="buffer"] .lead')).includes('meets the target'), 3000, 'meets');
+  await ctx.close();
+});
+
+test('T33 not calibrated yet below 3 finished builds: factor 1', async (b, fake) => {
+  built(fake, 1, 'AA1.1 One', 30, 60, [], 'closed');
+  built(fake, 2, 'AA1.2 Two', 20, 40, [], 'closed');
+  fake.add({ number: 6, title: 'CC1.1 Small', labels: ['se:package', 'se:iter-2', 'se:input-blessed'], body: FM(15), comments: [{ body: answer('input', 'bless', FM(15)) }] });
+  const { page } = await open(b, fake);
+  await ready(page);
+  await until(async () => (await page.textContent('#calib')).includes('not calibrated yet (2 of 3)'), 5000, 'not calibrated');
+  assert((await page.textContent('[data-item="6"] .tag')).includes('about 15 min'), 'factor 1');
 });
 
 (async () => {

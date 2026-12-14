@@ -185,7 +185,7 @@ T13 and T14 were rewritten, and T15 added, after the changes at bless. They were
 
 ## Output
 
-**Bottom line:** built and green. The cockpit is `tools/cockpit/cockpit.html`, one file of about 82 KB. The 29
+**Bottom line:** built and green. The cockpit is `tools/cockpit/cockpit.html`, one file of about 92 KB. The 32
 tests against the fake pass, three runs in a row after the last change from the person. The read probe against `mb-89/SE` held in part; see T12.
 
 ### For the person
@@ -364,17 +364,43 @@ Tests: T28 (one button), T29 (built results apart) and T30 (worker limit) were r
 "[]"`. T3, T4, T5, T17, T21 and T27 changed with the new layout. T19 now also checks an open built item at 412 px.
 All 29 tests pass, three runs in a row.
 
+### Part 7: replies in the cockpit, estimates with a hidden calibration (DEC-U49, DEC-U50)
+
+**For the person:**
+
+1. **Replies come to the cockpit:** when an agent answers your send back or your note, its comments show at the top
+   of the item as "Reply to your note", newest first, rendered like the body. The queue marks the item "reply". Only
+   comments written after your latest answer count.
+2. **Estimates:** each item shows its calibrated time, for example "about 30 min". The page measures each finished
+   build from the issue events (`se:build` added to `se:wait-output` added). It reads them once per item and keeps
+   the result in this browser.
+3. **Calibration:** the factor is the median of real time over estimate. Until 3 builds are finished, it is 1 and the
+   page says "not calibrated yet (n of 3)". The factor stays in the page; nothing is written to GitHub.
+4. **Totals:** "Being worked on" shows what the builds still need. The Buffer shows "Buffer: about 40 min with 4
+   workers": the blessed work plus what the builds still need, divided by the workers. Against the target (a
+   setting, default 90 min) it says "meets the target", or "below target: bless about 50 min more". Items without
+   an estimate are counted apart ("1 without estimate").
+5. **For agents:** how to reply (an ordinary comment, never an `se:answer` comment, no plain confirmations, state
+   back to the wait label), and the `estimate_min` rule (always your own guess; you never see the calibration).
+
+Rate: comments are read with ETags for waiting items too, only when the issue changed. Events cost one read per
+finished item, ever, and one read per running build per page start.
+
+Tests: T31 (replies), T32 (estimates, totals, target, cache after reload, nothing written) and T33 (not calibrated
+yet) were red first. Red lines: `assert: queue marks the reply`, and two `timeout waiting for factor`. T17 and T22
+check the new help and agent text. All 32 tests pass, three runs in a row.
+
 ### What was built
 
 | File | What |
 |---|---|
 | `tools/cockpit/cockpit.html` | The page: plain JavaScript, inline CSS, light and dark. No resource from outside. |
 | `tools/cockpit/test/fake-github.cjs` | The fake GitHub API: ETags (weak on 200, strong on 304), the rate count, CORS, `Cache-Control: max-age=60`, GitHub's heading wrapper in `body_html`, the app mark on comments. |
-| `tools/cockpit/test/run.cjs` | T1 to T11, T13 to T30. |
+| `tools/cockpit/test/run.cjs` | T1 to T11, T13 to T33. |
 | `tools/cockpit/test/probe.cjs` | T12, read only: it aborts every request but GET and the preflight. |
 | `tools/cockpit/README.md` | How to use and test it. |
 
-Test run: `node tools/cockpit/test/run.cjs` gives `all passed` (29 tests). Go: no Go code changed; `go test ./...`
+Test run: `node tools/cockpit/test/run.cjs` gives `all passed` (32 tests). Go: no Go code changed; `go test ./...`
 in `se/` passes.
 
 ### T12, the read probe

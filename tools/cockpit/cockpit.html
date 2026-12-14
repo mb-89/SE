@@ -51,6 +51,33 @@ Every work item is one issue with these labels:
 
 Two state labels on one open issue are an error: the cockpit lists the issue under "Problems".
 
+## Replying to the person
+
+The person reads the cockpit, not your chat. When you answer a send back, or a question in a bless note:
+
+1. Write an ordinary issue comment, never an `se:answer` comment. Keep it short: what you changed, or the answer.
+2. Where the design changes, update the body as well.
+3. Set the state back to `se:wait-input` (or `se:wait-output` for an output).
+
+The cockpit shows every comment written after the person's latest answer at the top of the item, as "Reply to
+your note", and marks the item "reply" in the queue. Do not write plain confirmations ("done", "thanks"): they cost
+the person's attention and say nothing the state does not say.
+
+## Estimates
+
+Put your own estimate of the build time into the body's front matter, in minutes:
+
+```
+---
+id: AB1.2
+estimate_min: 45
+---
+```
+
+Always give your own guess. The person's cockpit calibrates the estimates against the measured build times (from
+`se:build` added to `se:wait-output` added). The calibration stays in the person's browser; you never see it, and
+you must not correct for it. A body without `estimate_min` counts as unknown.
+
 ## Workers
 
 The person's cockpit shows how many items are in `se:build` against a limit, by default 4 ("building 3 of 4").
@@ -149,6 +176,7 @@ Body:
 ```
 ---
 id: AB1.2
+estimate_min: 45
 ---
 # AB1.2 Read the settings file
 
@@ -228,6 +256,10 @@ details.queue .count { display: inline-block; min-width: 1.8em; text-align: cent
 details.queue[data-queue="waiting"] .count { color: var(--wait); border-color: var(--wait); }
 details.queue .lead { margin: 0 14px 8px; color: var(--muted); }
 .items { border-top: 1px solid var(--line); }
+.replies { border: 1px solid var(--accent); border-radius: 6px; padding: 6px 12px; margin-bottom: 10px; }
+.replies-head { margin: 4px 0; font-weight: 600; color: var(--accent); }
+.reply { border-top: 1px solid var(--line); padding: 4px 0; overflow-wrap: anywhere; }
+.reply-meta { margin: 2px 0; color: var(--muted); }
 .q-empty { margin: 0; padding: 10px 14px; color: var(--muted); border-top: 1px solid var(--line); }
 .part-head { margin: 0; padding: 8px 14px 4px; font-weight: 600; border-top: 1px solid var(--line); }
 details.queue[data-queue="waiting"] [data-part="output"] .part-head { color: var(--ok); }
@@ -349,6 +381,7 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
   <p id="empty" hidden><span id="empty-text"></span> <button type="button" data-action="settings">Open the settings</button></p>
   <div id="view-queues">
     <div id="queues"></div>
+    <p class="meta" id="calib"></p>
     <div id="footer" data-done="0" data-blocked="0"><span id="footer-text"></span><ul id="problems"></ul></div>
   </div>
   <div id="plan" hidden>
@@ -458,6 +491,12 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
       <li><b>Buffer:</b> work the agents can do without you, in plan order: blessed inputs that wait for a free
           worker (the first is marked "next"; "building 3 of 4" shows the worker limit from the settings),
           sent-back work, and ready packages. A big buffer means you can step away.</li>
+      <li><b>Reply to your note:</b> when an agent answers your send back or your note, its comments show at the
+          top of the item, newest first, and the queue marks the item "reply".</li>
+      <li><b>Times:</b> each package carries the agent's estimate. The page measures finished builds and calibrates
+          the estimates (the factor stays in your browser). "Buffer: about 1 h with 4 workers" is the blessed work
+          plus what the builds still need, spread over the workers. The settings hold the buffer target (90 min); the
+          Buffer says whether it is met, or how much more to bless. Items without an estimate are counted apart.</li>
       <li><b>Plan</b> (the tab at the top): every package of the iteration, open and done, in plan order, with its
           state. Tick the states you want to see.</li>
     </ul>
@@ -541,6 +580,8 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
   <label for="s-repo">Repositories (one owner/name per line)</label>
   <textarea id="s-repo" rows="4" autocomplete="off" spellcheck="false"></textarea>
   <p class="err" id="s-err"></p>
+  <label for="s-target">Buffer target (minutes of blessed work)</label>
+  <input id="s-target" type="number" min="0" step="5">
   <label for="s-workers">Workers: at most this many packages in se:build at once</label>
   <input id="s-workers" type="number" min="1" step="1">
   <label for="s-iter">Iteration</label>
@@ -557,9 +598,12 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
 'use strict';
 (function () {
   // ---------- Settings and storage ----------
-  const KEY = { token: 'se-cockpit.token', repos: 'se-cockpit.repos', oldRepo: 'se-cockpit.repo', iter: 'se-cockpit.iter', interval: 'se-cockpit.interval', workers: 'se-cockpit.workers' };
+  const KEY = { token: 'se-cockpit.token', repos: 'se-cockpit.repos', oldRepo: 'se-cockpit.repo', iter: 'se-cockpit.iter', interval: 'se-cockpit.interval', workers: 'se-cockpit.workers', target: 'se-cockpit.target', builds: 'se-cockpit.builds' };
   // At most this many packages in se:build at once (the person's setting, default 4).
   const DEFAULT_WORKERS = 4;
+  // The buffer should hold about this many minutes of blessed work (the person's setting, default 90).
+  const DEFAULT_TARGET_MIN = 90;
+  function targetMin() { return Math.max(0, Number(load(KEY.target)) || DEFAULT_TARGET_MIN); }
   function maxWorkers() { return Math.max(1, Number(load(KEY.workers)) || DEFAULT_WORKERS); }
   // Suggested on first use only; the person can give any repository.
   const DEFAULT_REPO = 'mb-89/SE';
@@ -741,24 +785,44 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
     const app = comment.performed_via_github_app;
     return { ok: true, by: (comment.user && comment.user.login) || 'unknown', via: app ? (app.slug || app.name || 'an app') : null };
   }
+  // Comments: read with ETags for answered items (who answered) and waiting items (agent replies after the
+  // person's latest answer). A read happens only when the issue changed; a 304 is free.
+  const ccache = new Map();        // key -> {etag, updated, comments}
+  const notes = new Map();         // key -> replies after the person's latest answer, newest first
+  async function commentsOf(i, force) {
+    const old = ccache.get(i._key);
+    if (old && old.updated === i.updated_at && !force) return old.comments;
+    const base = repoPath(i._repo) + '/issues/' + i.number + '/comments?per_page=100';
+    const accept = 'application/vnd.github.full+json';
+    const r = await gh(base, { etag: old && old.etag, accept });
+    let comments;
+    if (r.status === 304) { comments = old.comments; } else {
+      comments = r.data;
+      const m = /<([^>]+)>;\s*rel="last"/.exec(r.link || '');
+      if (m) { const u = new URL(m[1]); const r2 = await gh(u.pathname + u.search, { accept }); comments = comments.concat(r2.data); }
+    }
+    ccache.set(i._key, { etag: r.etag, updated: i.updated_at, comments });
+    return comments;
+  }
   async function checkProofs(force) {
     for (const i of issues.values()) {
       const s = stateOf(i);
       if (overrides.has(i._key)) continue;
-      if (i.state !== 'open' || s.length !== 1 || !ANSWERED[s[0]]) { proof.delete(i._key); continue; }
-      const old = proof.get(i._key);
-      if (old && old.updated === i.updated_at && !force) continue;
-      const base = repoPath(i._repo) + '/issues/' + i.number + '/comments?per_page=100';
-      let r = await gh(base, { etag: old && old.etag });
-      let comments;
-      if (r.status === 304) { comments = old.comments; } else {
-        comments = r.data;
-        const m = /<([^>]+)>;\s*rel="last"/.exec(r.link || '');
-        if (m) { const u = new URL(m[1]); const r2 = await gh(u.pathname + u.search); comments = comments.concat(r2.data); }
-      }
+      const waiting = i.state === 'open' && s.length === 1 && (s[0] === 'se:wait-input' || s[0] === 'se:wait-output');
+      const answered = i.state === 'open' && s.length === 1 && ANSWERED[s[0]];
+      if (!answered) proof.delete(i._key);
+      if (!waiting) notes.delete(i._key);
+      if (!answered && !waiting) continue;
+      const comments = await commentsOf(i, force);
       const answers = comments.filter((c) => parseAnswer(c.body));
-      const j = judge(answers[answers.length - 1], s[0]);
-      proof.set(i._key, { ok: j.ok, why: j.why, by: j.by, via: j.via, etag: r.etag, updated: i.updated_at, comments });
+      if (answered) {
+        const j = judge(answers[answers.length - 1], s[0]);
+        proof.set(i._key, { ok: j.ok, why: j.why, by: j.by, via: j.via, updated: i.updated_at });
+      } else {
+        // An agent's reply: every non-answer comment after the person's latest answer.
+        const last = answers.length ? comments.lastIndexOf(answers[answers.length - 1]) : -1;
+        notes.set(i._key, last < 0 ? [] : comments.slice(last + 1).filter((c) => !parseAnswer(c.body)).reverse());
+      }
     }
   }
 
@@ -803,6 +867,7 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
       try { await readRepo(repo); } catch (e) { if (!repoError(e)) throw e; rs(repo).error = repoErrorText(e); }
     }
     await checkProofs(true);
+    await checkEstimates();
   }
   async function sinceRead(repo) {
     const st = rs(repo);
@@ -837,7 +902,7 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
       polls += 1;
       statusEl.dataset.polls = String(polls);
       statusEl.dataset.lastStatus = String(last);
-      if (changed) { await checkProofs(false); render(); }
+      if (changed) { await checkProofs(false); await checkEstimates(); render(); }
       setLive();
     } catch (e) { handleError(e); }
     finally { running = false; }
@@ -940,6 +1005,10 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
           const pr = proof.get(i._key);
           if (q.id === 'buffer' && pr && pr.by) tag += ' by ' + pr.by + (pr.via ? ' via ' + pr.via : '');
           if (pt.id === 'blessed' && idx === 0) tag = 'next · ' + tag;
+          const nts = notes.get(i._key);
+          if (q.id === 'waiting' && nts && nts.length) tag = 'reply · ' + tag;
+          const e = estimateOf(i);
+          if (e != null && q.id !== 'waiting') tag += ' · ' + fmtMin(e * factor().f);
           $('.tag', d).textContent = tag;
           d.dataset.state = c.st || '';
           if (box.children[idx] !== d) box.insertBefore(d, box.children[idx] || null);
@@ -957,8 +1026,29 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
     }
     for (const [k, d] of itemEls) if (!shown.has(k)) { d.remove(); itemEls.delete(k); opened.delete(k); }
     const nb = buckets.buffer.length;
-    $('.lead', qEls.buffer).textContent = nb === 0 ? 'The agents have no work they can do without you.'
-      : nb + (nb === 1 ? ' package' : ' packages') + ' the agents can do without you.';
+    // Times: calibrated estimates. Buffer time = (blessed work + what the builds still need) / workers.
+    const f = factor();
+    $('#calib').textContent = f.n >= 3 ? 'Calibration: ×' + f.f.toFixed(1) + ' from ' + f.n + ' builds (kept in this page only).'
+      : 'Calibration: not calibrated yet (' + f.n + ' of 3); times are the agents\' estimates.';
+    const builds = buckets.working.filter(([, c]) => c.st === 'se:build').map(([i]) => i);
+    let left = 0, unknownB = 0;
+    for (const i of builds) {
+      const e = estimateOf(i);
+      if (e == null) { unknownB += 1; continue; }
+      const start = buildStart.get(i._key);
+      left += Math.max(0, e * f.f - (start ? (Date.now() - start) / 60000 : 0));
+    }
+    $('.lead', qEls.working).textContent = 'Packages an agent holds now.' + (builds.length ? ' Building: ' + fmtMin(left) + ' left' + (unknownB ? ' · ' + unknownB + ' without estimate' : '') + '.' : '');
+    const blessed = buckets.buffer.filter(([, c]) => c.st === 'se:input-blessed').map(([i]) => i);
+    let sum = 0, unknownQ = 0;
+    for (const i of blessed) { const e = estimateOf(i); if (e == null) unknownQ += 1; else sum += e * f.f; }
+    const bufMin = (sum + left) / workers;
+    const tgt = targetMin();
+    const goal = bufMin >= tgt ? 'meets the target (' + fmtMin(tgt).replace('about ', '') + ')' : 'below target: bless ' + fmtMin(tgt - bufMin) + ' more';
+    $('.lead', qEls.buffer).textContent = (nb === 0 ? 'The agents have no work they can do without you.'
+      : nb + (nb === 1 ? ' package' : ' packages') + ' the agents can do without you.') +
+      ' Buffer: ' + fmtMin(bufMin) + ' with ' + workers + (workers === 1 ? ' worker' : ' workers') + ' · ' + goal +
+      (unknownQ ? ' · ' + unknownQ + ' without estimate' : '') + '.';
     const foot = $('#footer');
     foot.dataset.done = String(done);
     foot.dataset.blocked = String(blocked);
@@ -1222,6 +1312,79 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
     return ticket;
   }
 
+  // ---------- Replies to the person's note ----------
+  function repliesEl(k) {
+    const list = notes.get(k);
+    if (!list || !list.length) return null;
+    const box = el('section', { class: 'replies' });
+    box.append(el('p', { class: 'replies-head', text: 'Reply to your note (' + list.length + ', newest first)' }));
+    for (const c of list) {
+      const app = c.performed_via_github_app;
+      const who = ((c.user && c.user.login) || 'unknown') + (app ? ' via ' + (app.slug || app.name || 'an app') : '');
+      const doc = new DOMParser().parseFromString('<div id="r">' + (c.body_html || '') + '</div>', 'text/html');
+      const body = el('div', { class: 'reply-body' });
+      body.append(clean(doc.getElementById('r')));
+      box.append(el('div', { class: 'reply' }, el('p', { class: 'reply-meta', text: who + ' · ' + new Date(c.created_at).toLocaleString() }), body));
+    }
+    return box;
+  }
+
+  // ---------- Estimates with a hidden calibration ----------
+  // Each body carries `estimate_min: <n>` in its front matter: the agent's own guess. The page measures each finished
+  // build from the issue events (se:build added -> se:wait-output added), once per item, and keeps the result in
+  // this browser. The factor (median of real/estimate) stays in the page; it is never written to GitHub.
+  function estimateOf(i) {
+    const fm = /^---\s*\n([\s\S]*?)\n---/.exec(i.body || '');
+    const m = fm && /^estimate_min:\s*(\d+(?:\.\d+)?)\s*$/m.exec(fm[1]);
+    return m ? Number(m[1]) : null;
+  }
+  function fmtMin(x) {
+    const m = Math.round(Math.max(0, x) / 5) * 5;
+    if (m === 0) return 'under 5 min';
+    const h = Math.floor(m / 60), r = m % 60;
+    return 'about ' + (h ? h + ' h' + (r ? ' ' + r + ' min' : '') : r + ' min');
+  }
+  function loadBuilds() { try { return JSON.parse(load(KEY.builds) || '{}') || {}; } catch (e) { return {}; } }
+  const buildStart = new Map();    // key -> start time (ms) of a running build, read once per page load
+  let calib = { f: 1, n: 0 };
+  function factor() { return calib; }
+  function lastLabeled(events, name, before) {
+    let t = null;
+    for (const e of events) if (e.event === 'labeled' && e.label && e.label.name === name) { const x = Date.parse(e.created_at); if (before == null || x <= before) t = x; }
+    return t;
+  }
+  async function eventsOf(i) {
+    const r = await gh(repoPath(i._repo) + '/issues/' + i.number + '/events?per_page=100');
+    return r.data || [];
+  }
+  async function checkEstimates() {
+    const cache = loadBuilds();
+    let dirty = false;
+    for (const i of issues.values()) {
+      const e = estimateOf(i);
+      if (e == null) continue;
+      const st = stateOf(i)[0] || null;
+      const finished = i.state === 'closed' || st === 'se:wait-output' || st === 'se:accepted';
+      if (finished && !(i._key in cache)) {
+        const ev = await eventsOf(i);
+        const end = lastLabeled(ev, 'se:wait-output');
+        const start = end != null ? lastLabeled(ev, 'se:build', end) : null;
+        cache[i._key] = start != null ? { real: (end - start) / 60000, est: e } : null;
+        dirty = true;
+      }
+      if (st === 'se:build' && !buildStart.has(i._key)) {
+        const ev = await eventsOf(i);
+        buildStart.set(i._key, lastLabeled(ev, 'se:build'));
+      }
+      if (st !== 'se:build') buildStart.delete(i._key);
+    }
+    if (dirty) store(KEY.builds, JSON.stringify(cache));
+    const ratios = Object.values(cache).filter((x) => x && x.real > 0 && x.est > 0).map((x) => x.real / x.est).sort((a, b) => a - b);
+    const n = ratios.length;
+    const med = n ? (n % 2 ? ratios[(n - 1) / 2] : (ratios[n / 2 - 1] + ratios[n / 2]) / 2) : 1;
+    calib = { f: n >= 3 ? med : 1, n };
+  }
+
   // ---------- The waiting item ----------
   function tabOf(i) { return stateOf(i)[0] === 'se:wait-output' ? 'output' : 'input'; }
   function writeBlock() {
@@ -1253,6 +1416,7 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
     p.textContent = '';
     const box = extractSummary(o.issue.body_html, tab);
     const sum = buildTicket(o.issue.body_html, tab);
+    const replies = repliesEl(k);
     if (!box) sum.prepend(el('p', { class: 'none summary', text: 'No summary: this ' + (tab === 'output' ? 'output' : 'design input') + ' has no "For the person" section. Send it back.' }));
     const ta = el('textarea', { class: 'answer-text', placeholder: 'Changes box. ' + word + ' with text here = ' + word.toLowerCase() + ' with these changes; empty = plain ' + word.toLowerCase() + '. Send back needs the reason here.' });
     ta.value = keepText;
@@ -1267,7 +1431,7 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
       b.addEventListener('click', () => answer(k, act, ta, msg, buttons));
       buttons.append(b);
     }
-    p.append(el('p', { class: 'meta', text: o.repo + ' · ' + (tab === 'output' ? 'Built: accept the result' : 'Design input: bless the plan') }), sum,
+    p.append(el('p', { class: 'meta', text: o.repo + ' · ' + (tab === 'output' ? 'Built: accept the result' : 'Design input: bless the plan') }), replies || '', sum,
       el('a', { class: 'full', href: o.issue.html_url, target: '_blank', rel: 'noopener noreferrer', text: 'Read the full ' + (tab === 'output' ? 'output' : 'design input') + ' on GitHub' }),
       ta, buttons, msg);
     if (block) msg.textContent = block;
@@ -1381,6 +1545,7 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
     $('#s-repo').value = repos().join('\n');
     $('#s-interval').value = String(Number(load(KEY.interval)) || DEFAULT_POLL_S);
     $('#s-workers').value = String(maxWorkers());
+    $('#s-target').value = String(targetMin());
     const sel = $('#s-iter');
     sel.textContent = '';
     sel.append(el('option', { value: '', text: 'The newest iteration' }), el('option', { value: 'all', text: 'All iterations' }));
@@ -1399,6 +1564,7 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
     store(KEY.iter, $('#s-iter').value);
     store(KEY.interval, String(Math.max(2, Number($('#s-interval').value) || DEFAULT_POLL_S)));
     store(KEY.workers, String(Math.max(1, Math.floor(Number($('#s-workers').value)) || DEFAULT_WORKERS)));
+    store(KEY.target, String(Math.max(0, Number($('#s-target').value) || 0) || DEFAULT_TARGET_MIN));
     settings.close();
     if (changed) await start(); else { render(); for (const n of opened.keys()) drawPanel(n); schedule(); }
   });
