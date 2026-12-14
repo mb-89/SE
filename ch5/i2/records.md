@@ -1349,8 +1349,29 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
   - the results, as a small table.
   It holds no transcripts and no message logs. Raw run output stays on the machine where it ran.
 - **Done:** the archives are removed from the history of `bench-results` and `bench/icae-pilot` (rewritten and
-  force-pushed with the person's yes). A fetch of both branches is now about 5 MiB.
+  force-pushed with the person's yes). The same was done to `bench/scb-pilot`. A fetch of both first branches is now
+  about 5 MiB.
 - **Why, part two:** The person: "every benchmark needs to have basically commands to reproduce it. So what
   versions of what ran, what were the commands to reproduce it, and then the results, and not this spam."
 - **Applies to:** the `bench-results` and `bench/icae-pilot` branches, the benchmark harness, CK1, IN1, the worker
   brief.
+
+### DEC-U61 The status bar is one two-line band above the prompt (from the AB5 try)
+
+- **Change:** SE's status bar is one band above the prompt, always two lines. There is no row under the prompt. This
+  replaces DEC-U4's row under the prompt.
+  - Line 1: `SE<major><*>`, the counts, free room for more counts, and `[+]` at the right, for example
+    `SE13* Q03 N02 S04 I02 W01 E01 C00`. `*` marks a newer SE; its cell stays reserved without one.
+  - Each count is a letter and two digits: `99` means 99 or more, `??` means not known.
+  - A count at 0 or not known is grey. W uses the theme's warning colour; E and C use its error colour.
+  - Line 2: `STATE` and the state text, in the same column as line 1's counts.
+  - Monospaced, and every slot reserved, so nothing moves when a value changes.
+  - Nothing opens on hover. Only `[+]` (a tap on the phone) opens more: a separator line and a small dashboard,
+    one line per item, with the full version and the slash command that gives more.
+  - No badge, no image and no update counter.
+  - Every command it names is a slash command (`/se:…`), because the person works through an agent.
+- **Why:** The try showed that the band draws in the desktop app, VS Code and a cloud session in the Claude app.
+  The cloud showed both rows, and the person keeps only the band. Copilot draws no plugin rows and is not a goal.
+- **Next:** `/se:status` with a filter (`/se:status S` lists only the specification issues). A modular band, where
+  each module attaches its own part, comes later.
+- **Applies to:** DEC-U4, AB5, IF4.a, the try kit in `ch5/i2/spikes/status-bar`.
