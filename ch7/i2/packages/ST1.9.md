@@ -74,7 +74,7 @@ the release tool.
   `se/` holds a string literal that ends in `.toml`, except `cliff.toml`.
 - T2 `TestProjectProcessCUE` (`state`): `process/steps.cue` with every field (a gate, a repeatable step, a
   `renamed_from`, a `template`) gives the same `[]Step` as the old TOML fixture gave (values written out in the
-  test). A use with an unknown field is `api.Unreadable` naming the file and line. A `process/model.toml` alone
+  test). A use with an unknown field is a refusal naming the file and line. A `process/model.toml` alone
   gives the installed process. `E2.step` answers empty lists as `[]`, not null.
 - T3 `TestModulesYAML` (`checks`): a `modules.yaml` with two modules gives both, in order, with `io` and `blocks`;
   an unknown key is refused; no file gives no modules.
@@ -87,3 +87,94 @@ the release tool.
   unknown key names its line.
 - The old tests and the cases in `se/tests/cases/*.json` that hold these four files change to CUE or YAML, values
   unchanged (by a script, as ST1.5 did).
+
+## Changes at bless
+
+The person blessed v2 with no changes.
+
+## Red
+
+- T1 `TestNoTOMLRead`: `internal/state/model.go names a TOML file: "process/model.toml"`, and the same for
+  `checks/rules.go`, `guidance/correct.go`, `io/files/files.go`, `state/checkpoint.go`, `testsel/suites.go` and
+  the retro text in `learn/retro.go`.
+- T2 `TestProjectProcessCUE`: `steps got [{ID:kickoff ...}]`: the project's `process/steps.cue` was not read; the
+  installed process stood.
+- T2a `TestProcessNoFormatLine`: `process/steps.cue asks format process/1`.
+- T3 `TestModulesYAML`: `[] <nil>`: `modules.yaml` was not read.
+- T4 `TestCorrectionsYAML`: `path .se/corrections.toml`.
+- T5 `TestIOStaleYAML`: `path .se/io-suites.toml`.
+- T6 `TestYAMLReader`: `undefined: YAML`.
+
+## Design output
+
+Outcome: SE has one process format, CUE, for its own process and for a project's process, and keeps its other
+files in YAML. A person or an agent writes a project's steps in the same form as SE's installed process.
+**Reached.**
+
+### For the person
+
+- A project's process is the `.cue` files in `process/`, written like `se/process/installed/steps.cue`. SE reads
+  them with the same loader as its own process. The TOML process reader is gone.
+- `modules.yaml`, `.se/corrections.yaml` and `.se/io-suites.yaml` replace the TOML files, with the same fields.
+  `se correct` keeps your comments and your `check:` lines when it adds a correction.
+- A broken process file is a refusal that names the file, the line and the loader's remedy. It does not ask for a
+  format line, because a CUE file has none.
+- No old `.toml` file is read or named. SE's code now names no `.toml` file except `cliff.toml`, and a test keeps it
+  so.
+- Small change beyond the design: a process refusal is its own type, not `api.Unreadable`, whose remedy speaks of
+  a format line.
+
+### What was built
+
+- `se/internal/api/yaml.go`: `api.YAML(path, format, b, v)`, the strict reader with the format check (D1).
+- `se/internal/state/model.go`: `Model` lists `process/`, hands the `.cue` files to `process.Load` and maps the
+  uses to steps (`steps`, shared with `installedModel`). `ProcessFault` is the refusal. `parseModel` and
+  `StringArray` are gone. `modelPath` is now the folder `process/`, as findings and remedies name it.
+- `se/internal/checks/rules.go`: `Modules` reads `modules.yaml`; `Module` has `yaml` tags.
+- `se/internal/guidance/correct.go`: `.se/corrections.yaml`; `corrections` reads with `api.YAML` (other keys of an
+  entry are kept through an inline map); `appendCorrection` edits the `yaml.v3` node tree.
+- `se/internal/testsel/suites.go`: `IOStale` reads `.se/io-suites.yaml` (`suite: {<module>: {hash}}`).
+- Paths: `io/files/files.go` (owners), `state/checkpoint.go`, `checks/formats.json` (`process/` dropped),
+  `install/release/agents/se.md`, `process/installed/steps.cue` (comment), `testsel/golang.go` (comments),
+  `learn/retro.go` (the manifest form `registry/<name>.yaml`, D7).
+- Tests: `settings/notomlread_test.go` (T1), `api/yaml_test.go` (T6), `state/process_test.go` (T2),
+  `checks/modules_yaml_test.go` (T3, T2a), `guidance/corrections_yaml_test.go` (T4), `testsel/suites_yaml_test.go`
+  (T5). The old tests and 8 case files (`RC`, `RF`, `RQ`, `S2`, `S3`, `S3.2`, `UC11`, `UC3`) now hold CUE and YAML,
+  converted by a script with Python's TOML reader, values unchanged.
+
+`gofmt`, `go vet ./...` and `go test ./...` in `se/` pass. `SE_REAL=1` passes for `internal/io/...`, `checks`,
+`state` and `tests`.
+
+### How it differs from the design input
+
+- T2 and D2: a process that does not load is `state.ProcessFault` (path, line, the loader's remedy), not
+  `api.Unreadable`. The remedy of `api.Unreadable` asks for a format line, which a CUE file cannot have.
+- T1 is in its own file, `settings/notomlread_test.go`, beside ST1.5's `notoml_test.go`. It skips `testdata`.
+- `TestInstalledModelPortedFromTOML` now holds the old steps as Go values, since the TOML reader is gone.
+- `TestNewerFormatsRefused` (app): its process part named `process/2`. A CUE process has no format number, so that
+  part now checks that a faulty process is a refusal (exit 2).
+- `TestMissingFormatLine` (checks) uses `modules.yaml` in place of `process/model.toml`.
+
+### Findings for later packages
+
+- `checks/formats.json` still names `registry/` with `component/1`, the format of the TOML registry that RG1.2
+  removed. The manifests use `template: manifest/1`. A later package (PS2.2 or MF1) should drop or fix the entry.
+- The loader's remedy names the file without its folder ("fix steps.cue"), because `state.Model` hands it a file
+  system rooted at `process/`. PS1.x could let `process.Load` take a root, as `registry.Load` does.
+- Nothing in SE writes `.se/io-suites.yaml`; only an agent or a person can. The real suite run (F39) should write
+  it.
+- DEP2: `api.YAML` is the one place that reads SE's YAML files strictly; the move to `go.yaml.in/yaml/v3` changes
+  it and the two node editors (`state/setting.go`, `guidance/correct.go`).
+- `tests/cases/S7.json` still names `registry/*.toml` in its notes; that is RG1.2's history, left as written.
+
+### Time
+
+- **Work:** 60 min: the reader, the CUE process, the three YAML files, tests, the case conversion, this write-up.
+- **Overhead:** 30 min: reading in for both design input versions, merging the base, reports, two full test runs
+  of about 2 minutes each.
+- **Lost:** 8 min: I merged the PS2.6 branch into mine by mistake and reset it before pushing; a broken walk in T1
+  that stopped at a file it could not parse.
+
+## Open
+
+None.
