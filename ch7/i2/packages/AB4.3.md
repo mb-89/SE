@@ -1,0 +1,89 @@
+---
+id: AB4.3
+title: State after a compaction
+group: AB4
+serves: [F4.c, DEC-7b]
+in: [AB1.2, VC2.2]
+where: [se/internal/agent/doors/compact.go]
+estimate_min: 150
+---
+# AB4.3 State after a compaction
+
+Outcome: After a compaction or a resume, the agent knows again where the work stands and which settings are not at
+their defaults, without you telling it.
+
+Bottom line: At the session start that follows a compaction or a resume, the hook client gives the agent a few lines
+of SE's state. The lines come from hub values the agent binding reads already. A CUE file picks and words them.
+
+## For the person
+
+- After a compaction or a resume, the agent's next turn starts with at most four lines, for example:
+  `[SE] state after compaction` / `step: 3.2 done, next 3.3; out of date: 3.3` /
+  `settings not default: finding.no-example=warn (session); rule.links.level=warning (project)` /
+  `open: critical guard.secret docs/x.md:3; error links.missing docs/plan.md:14; and 2 more`.
+- The state comes only from hub values (`work/state`, `settings/effective`, the four `findings/*`). The agent binding
+  does not call `vc.Resume` (as AB5 S4). Rejected: VC2.2's long form `Report.Lines()` in the restate. The agent
+  binding would then touch the version control door, and `ports.yaml` gives it the harness door only.
+- Risk: no module writes `work/state` yet (WQ1.1). Until then the step line is left out. With no value at all, the
+  agent gets one line: the state is not known, and the remedy.
+- It restates after a resume too, not only after a compaction (DEC-7b: "after every compaction or resume"). Not at a
+  new start or a clear.
+- Settings: every value that is not the default, project and session (DEC-7b: "non-default settings"). Risk:
+  `settings/effective` has no session id, so a session setting of another chat on the same hub shows too.
+- Your rule "use CUE where CUE gives the logic": a CUE file holds the whole rule (what is picked, the order, the cap
+  and the words). Go only reads the hub and passes the values in. Rejected: the same filter as Go loops.
+
+## Decisions
+
+| # | Decision | Reason | Rejected |
+|---|---|---|---|
+| D1 | The hook client restates on SessionStart with `source` `compact` or `resume`. It puts the lines into the answer's `Context` (Claude Code's `additionalContext`). PreCompact stays as it is (AB1.2: a `compaction` message). | Claude Code takes added context at SessionStart, not at PreCompact. DEC-7b names compaction and resume. AB4 D3. | Restate at PreCompact: its output does not reach the turn after the compaction. Restate at every start: a new chat has the start report (AB1.3). |
+| D2 | Sources: the agent instance's hub ports that exist in `wiring.yaml`: `status` (`work/state`), `settings` (`settings/effective`), `findings` (`findings/checks`, `findings/items`, `findings/process`, `findings/install`). `Read` each once. | One producer per value (DEC-U17). No new port, no contract change. | `vc.Resume` in `se-hook`: a second producer of the step and a door the agent element does not have (`ports.yaml`, `io: [harness]`; AB5 S4). A new request `vc/resume`: a contract change nobody started. |
+| D3 | The rule is a CUE file, `se/internal/agent/doors/restate.cue`, embedded. Input `in: {state, settings, findings, source}` as JSON values; output `out: lines: [...string]`. CUE does the picking (source not `default`; severity `critical` or `error`), the order (critical first, then by rule and path), the cap and the words. Go (`compact.go`) reads the hub, builds `in`, evaluates with `cuelang.org/go` (already a dependency) and returns `out.lines`. | The person's rule: where CUE gives the logic, use CUE. One file holds the whole rule; a change of words is a change of one file. | Go loops for the filter and the text: the logic again in Go. Filter in CUE, words in Go: the rule in two places. |
+| D4 | The lines: a head `[SE] state after compaction` (or `after resume`); `step: <work/state step>`, with `; out of date: <steps>` when there are some; `settings not default: <key>=<value> (<source>)`, at most 5, then `and <n> more`; `open: <severity> <rule> <path>[:<line>]`, at most 3, then `and <n> more`. A part with no value, or not provided, is left out (DEC-U62). | AB4 open point 1: under 200 tokens. The agent asks `se status` or `/se:cfg get *` for more. | The remedy of each finding: too many tokens; the agent gets it when it acts. Counts only (`E 2`): the agent cannot act on a count. |
+| D5 | No value provided at all (no writer of any source): one line `[SE] state after compaction: not known; remedy: run se once in the project to start SE's elements`. A port error: fail open with AB1.2's critical finding (A6), exit 0. | DEC-3b: a stalled SE never stalls the agent. The agent must know that it has no state, not believe there is none. | Silence: the agent takes "nothing" as "all clear". |
+| D6 | `settings/effective` rows are restated whatever session set them. | The set has no session field (contract). A filter would need a contract change. | Filter by `by` or chat: no such field. |
+| D7 | The old `se hook` route (`state.Start`, `app.go`) stays. AB4.3 adds the restate to `se-hook` only. | The old route still serves the installed harness settings (`install/harness.go`). Its removal goes with the switch of the settings to `se-hook` (a finding, DEC-U52). | Remove `state.Start` here: it also gives the start report, retro and upgrades, which other packages own. |
+
+## Interfaces
+
+| Way | Who calls | Through what | Request | Answer |
+|---|---|---|---|---|
+| In | Claude Code (the harness), at each SessionStart | Program `se-hook`, the event JSON on standard input (AB1.2) | `{session_id, hook_event_name: "SessionStart", source: "compact" \| "resume" \| "startup" \| "clear", transcript_path, cwd}` | Exit 0. Standard output: the hook JSON `{hookSpecificOutput: {hookEventName: "SessionStart", additionalContext: "<lines>"}}`, written by `harness.Real.Answer` from `sio.Answer{Context}` |
+| Hub, in | `hookclient.RunWith`, through `doors.Restate` | `sio.HubPort` of instance `agent`, `Read("work/state")` | - | `#State{kind: "status", values: {Q, N, S, I, W, E, C, step?, out_of_date?, …}}`, with `Provided` |
+| Hub, in | same | `Read("settings/effective")` | - | `#SettingsSet`: `{<key>: {key, value, source: "default" \| "project" \| "session", by, why?}}` |
+| Hub, in | same | `Read` of `findings/checks`, `findings/items`, `findings/process`, `findings/install` | - | `#Findings`: `{<id>: {id, rule, severity, path?, line?, step?, cause, expectation, remedy, link}}`, or `#Unknown` |
+| Go | `hookclient` (and any later caller, for example `/se:status`) | `doors.Restate(p sio.HubPort, source string) ([]string, error)` in `compact.go` | the agent's port; `source` `compact` or `resume` | the lines of D4, or the one line of D5; an error only for a port error |
+| CUE | `doors.Restate` | the embedded `restate.cue`, evaluated with `cuelang.org/go` | `in: {source, state, settings, findings}` (JSON of the hub values; a value not provided is absent) | `out: lines: [...string]` |
+
+No new NATS subject, MCP tool, HTTP route, file or contract row. The hub names above are the existing subjects.
+
+## Ports and message types
+
+Instance `agent`, ports `status: in state`, `settings: in settings`, `findings: in finding` (`ports.yaml`,
+`wiring.yaml`). Message types `state`, `settings`, `finding`. Out: the harness answer through `harness.Real.Answer`.
+Not called: the version control port. The `session/events` write of AB1.2 stays as it is.
+
+## Tests
+
+In `se/internal/agent/doors/compact_test.go` and `se/internal/agent/hookclient/`, in memory, on the fake hub:
+
+- T1 `TestCompactionStartsWithState` (the card): PreCompact, then SessionStart `compact`, through `hookclient.Run`.
+  The hub holds a `work/state`, two non-default settings and three open findings. The answer's `additionalContext`
+  holds exactly the four lines of D4.
+- T2 `TestResumeRestatesStartDoesNot`: `resume` gives the lines with the head `after resume`; `startup` and `clear`
+  give no restate.
+- T3 `TestOnlyNotDefault`: settings at `default` are left out; `project` and `session` are in, with their source.
+- T4 `TestOpenMostSevereFirstCapped`: 1 critical, 4 errors and 2 warnings: the critical first, then 2 errors, then
+  `and 2 more`; no warning.
+- T5 `TestEmptyPartsLeftOut`: no `step`, no non-default setting, no open finding: only the head and the parts with
+  values (DEC-U62).
+- T6 `TestNothingProvided`: no writer of any source: the one line of D5 with its remedy.
+- T7 `TestPortErrorPasses`: a port that fails: exit 0 and AB1.2's critical finding as context.
+- T8 `TestUnderTwoHundredTokens`: the largest restate the caps allow (long keys, values and paths) has at most 800
+  characters. The values are cut with `…` to keep it.
+- T9 `TestRestateCUE`: `restate.cue` alone, evaluated on JSON inputs, gives the lines of T3 and T4. The rule is
+  tested without the Go glue, and `compact.go` holds no word and no filter.
+
+No contract test: `verification.md` lists none for AB4.3 (`F4.c | -`). The agent reader rows of `work/state`
+belong to AB5.
