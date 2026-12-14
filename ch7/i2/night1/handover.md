@@ -3,6 +3,12 @@ title: Handover
 ---
 # Handover
 
+> [!bluf]
+> Two things wait for you: decide who hosts the
+> long-lived responders, and settle IT1.5 and IT1.2. Everything else is decided or in hand: a cleanup session removes
+> the night's test defects, and a script prunes 72 of the 89 branches of mb-89/SE when you run it.
+
+
 For the person, the morning after the night run. This vault is also published as a private artifact, "The first
 night run of iteration 2"; the copy in the repository is the source.
 
@@ -11,11 +17,9 @@ is open.
 
 ## Check these first
 
-1. **One push waits for you.** The session's own check refused it. Approve the push in that session, or drop
-   the work; a container is lost if it stays idle.
-   - Done: obs core, O3 and O4, commit `e627054`, pushed after you allowed it.
-   - Open: the style's O7 values, commit `f272fef`, in "Night obs-html: O5 progress, O6 tree, O7 style tokens".
-     The style then needs a release before pages use its values.
+1. **Pushes: none wait.** The obs push rule is on the provisional branches of obs (`95cb7c9`) and obs-html
+   (`dd2f58d`): a cloud session pushes its own `claude/*` branch with plain `git push`, and the public check runs
+   before the merge into `main`. The style's O7 values are pushed (`f272fef`); the style needs a release.
 2. **Who hosts the long-lived responders and values.** Six packages raised it (HUB1.2, HUB1.3, LOG1.1, IT1.1,
    IT1.3, CL1). A value lives in its writer's process, and nothing starts Log, Items, the clock or help. HUB1.3
    proposes one `app.Serve(bus)` that starts every responder: each `se` call runs it with the hub off, the
@@ -35,7 +39,7 @@ is open.
 | mb-89/SE | `claude/happy-tesla-va0d5i-night-<package>` | each worker's own branch, already merged into the night branch |
 | mb-89/obs | `claude/se-ui-provisional` | O3 and O4 pushed |
 | mb-89/obs-html | `claude/se-ui-provisional` | O1 to O6 and the O7 names pushed, last `44e5ae6` |
-| mb-89/obs-html-style-generic | `claude/se-ui-provisional` | not pushed (see 1) |
+| mb-89/obs-html-style-generic | `claude/se-ui-provisional` | O7 values pushed, `f272fef` |
 
 ## Open points by package
 

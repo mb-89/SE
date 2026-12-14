@@ -3,19 +3,27 @@ title: Retro
 ---
 # Retro
 
-## Bottom line
+> [!bluf]
+> The night fell short of its target: 75 % of the packages need no follow-up, and we want over 90 %. The main
+> lesson is to build the guardrails before the work they guard. By our reading, the time guard, the can-fail
+> runner (AT1.1) and step 5 would have caught all 11 defects before the merge. Five changes follow.
+
+## What went badly, and what we change
 
 | What went badly | Cause | What we change |
 |---|---|---|
-| Timing asserts in the normal suite, one failed under load | Seven wall-clock asserts in six test files break the standing rule "time measurements only at overhauls". The integrator widened one instead of moving it. | Normal tests read time only from the clock port (CL1, a fake in tests). Budgets in normal tests count work: process starts, Git calls, bytes read. Wall time runs only in the overhaul tier, against the reference task, A and B in turns on one machine, judged over repeats. |
-| Contract tests for ports a package does not call | The verification rows gave every port of an element to its first package, not to the package that first calls the port. Workers built thin readers only to pass them: dead code. | A port's contract tests go to the package that first calls it. The thin readers and their tests go until then. |
-| Two pushes refused, most went through | The obs repositories say "push only through se's public check". Each session's own check judged a push without it alone, so the verdicts differed. One session could not attach a second repository. | One repository per session. Each obs repository allows `git push origin claude/*` in its `.claude/settings.json`. If a push is still refused, the worker commits, names the session and commit in its report, and stops. |
-| Settled policy came back as questions | The brief asked for every choice with a confidence, and did not send workers to `ch5/i2/records.md`. The integrator then put two settled points at the top of the handover. | Forgiveness, not permission: a choice that a record answers cites the record and is not an open point. |
+| The guardrails came after the work | The night's cut had no can-fail runner (AT1.1), no import check (AT1.5) and no guard against time in tests. The obs push rule named a tool that a cloud session cannot run. | The next night starts with the guardrail packages. A rule names only tools that run where the work runs. |
+| Wall-clock asserts in normal tests (AB1.2, IT1.1, IT1.2, IT1.4); one failed under load | Only the case-file suite had a time tier. Plain Go tests had no guard. The integrator widened one assert instead of moving it. | DEC-U38: requirements keep times marked *. Only the benchmark measures time; it also measures a factor in instructions per millisecond. Every other test counts instructions under Cachegrind. A guard test refuses time asserts. |
+| Ports that nothing calls, with tests that cannot fail (SH1.1, ST1.1, PC1, EX1.1; CL1, CK1.1 test the hub) | The verification rows gave every port of an element to its first package. Workers built thin readers to pass them: dead code. | A port and its tests come with the package that first calls it. The cleanup session removes the rest. |
+| Pushes refused in obs, while obs-html pushed | Only obs's `AGENTS.md` sends pushes through se's old public check, which a cloud session cannot run. The style session tried to attach a second repository. | Cloud sessions push their own `claude/*` branch with plain `git push`; the public check runs before the merge into `main`. One repository per session. A refused push stops only its own worker: it commits and reports, and the rest of the night carries on. |
+| Settled policy came back as questions, and the reports buried the actions | The brief did not send workers to `ch5/i2/records.md`. The integrator wrote for the record, not for the reader. | Forgiveness, not permission. Every document opens with its bottom line, then gives more detail on each pass (HANDOVER). |
 
 Not changed, because a rule must earn its keep:
 
-- **A shared fixture broke another test once.** The kit's fixtures are the contract examples, part of the interface. One test took whichever answer example came first; a new, valid example with empty text came first. The test now names the example it needs. Step 5 of the brief (merge and rerun before the report) catches the rest.
-- **One card named a folder that does not fit the module layout (SH1.1).** The worker moved it and said why. Once is accepted.
+- **A shared fixture broke another test once (RG1.2).** The kit's fixtures are the contract examples, part of the
+  interface. One test took whichever answer example came first; a new, valid example with empty text came first.
+  The cleanup session makes the test name its example. Step 5 of the brief catches the rest.
+- **One card named a folder that does not fit the module layout (SH1.1).** The worker moved it and said why.
 
 ## What went well
 
