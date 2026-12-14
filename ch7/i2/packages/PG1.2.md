@@ -5,12 +5,32 @@ group: PG1
 serves: [DEC-2a]
 in: [PG1.1, MSG1.2]
 where: [se/internal/pages/data/]
-estimate_min: 300
+estimate_min: 240
 ---
 # PG1.2 Server first, own data second
 
 Outcome: the person opens any SE page, the cockpit included, and sees it live from SE; to keep or send a page, they
-make a snapshot of it, and each page decides what its snapshot holds.
+make a snapshot of it, each page decides what its snapshot holds, and the comments of a returned snapshot become
+private notes.
+
+## Versions
+
+| v | What changed |
+|---|---|
+| v1 | First design input: pages served by obs-html, with a standalone file beside each page. |
+| v2 | Send-back (DEC-U54, DEC-U55): everything served first; one snapshot mechanism, each page with its own rule. |
+| v3 | Bless with changes (DEC-U64): no new door; `pages/snapshot` is a hub request in the contracts; the comments of a returned snapshot become notes from outside. |
+
+## Changes at bless
+
+The person blessed v2 with two changes.
+
+1. **No new door.** The door is the HTML pages, with their snapshot. `pages/snapshot` is an internal hub request
+   between modules: the agent and the shell ask Pages for a snapshot. The integrator said yes. I add the request to
+   `contracts.cue`, `contracts.json`, `ports.yaml` and `wiring.yaml`, and `se snapshot <page>` goes through it.
+2. **Comments that come back are notes (DEC-U64).** A returned snapshot is read through the files door. Each of its
+   comments becomes one note through the notes path (`notes/add`). The note is marked as from outside, private and
+   unverified. Nothing acts on it as an instruction. The read-back is one function with its tests (D18).
 
 ## For the person
 
@@ -30,7 +50,8 @@ https://claude.ai/artifact/LK6DnBsZ25aSWK31J9FbAK). It is drawn by hand; obs-htm
    it.
 4. **A snapshot can change afterwards:** obs-html's comment bar and save stay on in it. A colleague adds review
    comments, saves, and sends it back; the marker stays. Snapshot files go to the project's `review/` folder,
-   which SE keeps out of Git (DEC-U55). Reading a returned snapshot back into SE is a later package.
+   which SE keeps out of Git (DEC-U55). A returned snapshot comes back in through the files door. Each comment in
+   it becomes a private note, marked "from outside, unverified" (DEC-U64). SE does not act on it.
 5. **How you make one, in this package:** `se snapshot <page>` or ask the agent ("snapshot the cockpit"). A
    Snapshot entry in the page's own menu needs a small obs-html change; I name it as a finding and do not build it
    here. Rejected: snapshot by the browser's own save (it cannot apply a page's rule).
@@ -86,6 +107,7 @@ the sidecar and the claims (DEC-U46), opening the browser, the cloud-session lin
 | D14 | The marker is data first: `Marker{Page, Made, Rule, ID}`. It goes into the file as `<meta name="se-snapshot">` and as a visible line. Its place is one function, `Place`; today it is the first line of the first view, an obs `[!info]` callout "Static snapshot of <page>, <time>". `Made` comes from the clock port. | DEC-U54: a marker, place decided later. One function keeps the slot. The `ID` lets a later package match a returned snapshot. | Wait for the place: the snapshot would show nothing. A style rule of SE: obs-html holds the look (PG1.1 F1). |
 | D15 | A snapshot has no `obs-live` or `obs-answers` token and no server address, so it never goes live. obs-html's comment bar and save stay on, so the snapshot can change: comments saved into it keep the marker (PG1.3's save writes into a snapshot). | DEC-U54 and DEC-U55: a snapshot can be changed afterwards. | Strip the comment bar: a returned review could not carry comments. |
 | D16 | The file goes to `review/<page>-<ID>.html` at the project top; the hub writes it and adds `review/` to `.git/info/exclude` once through the Git door's `Exclude`. PG1.2 builds this; PG3.1's review copy then uses it. | DEC-U55: snapshot files go to the review folder, out of Git. One path for all snapshots. | The state folder: the person would not find it. `.gitignore`: a tracked change nobody asked for. |
+| D18 | A returned snapshot is read with `data.ReadBack`. It reads the file through the files door, takes the obs comment island (the SP5 reader, comments only), and asks `notes/add` once per comment. The note text starts "From outside, unverified:" and names the author and the file. Notes are private by DEC-U9. Replies are notes too; states and decisions are not read. | DEC-U64: comments that come back are notes, private and not assumed correct. `notes/add` is the existing notes path, so Learn picks the store. | A new note field for "outside": a contract change for one mark. A new channel for returned comments: DEC-U64 forbids it. |
 | D17 | A snapshot is asked for through `pages/snapshot` (CLI `se snapshot <page>`, the agent). A Snapshot entry in the page's menu is an obs-html change; it would post to the same request. I do not build it here. | The request is the shared way in. The menu entry is obs-html's code. | Snapshot by the browser's save: it cannot apply the page's rule. |
 
 ## Interfaces
@@ -93,7 +115,7 @@ the sidecar and the claims (DEC-U46), opening the browser, the cloud-session lin
 | Way | Who calls | Through | Request | Answer |
 |---|---|---|---|---|
 | Open a page | the person, the agent | `se cockpit`, `/se:cockpit`, NATS request `pages/open` | `msg.Request{args: {page?: text}}`; `page` defaults to `cockpit` | `msg.Answer{text: "opened <page>", link: <served address>}`; in a cloud session, `text` is the one line of D6; `msg.Refusal` for an unknown page |
-| Make a snapshot | the person, the agent | `se snapshot <page> [--choice key=value]...`, NATS request `pages/snapshot` (new, see Open) | `msg.Request{args: {page: text, choices?: {text: text}}}` | `msg.Answer{text, link: "review/<page>-<ID>.html"}`; with questions open: `msg.Answer{text: the questions and their options}` and no `link`; `msg.Refusal` for a page with no rule |
+| Make a snapshot | the person, the agent | `se snapshot <page> [--choices key=value,...]`, `/se:snapshot`, NATS request `pages/snapshot` | `msg.Request{args: {page: text, choices?: text}}`; `choices` is `key=value` pairs, split by commas | `msg.Answer{text, link: "review/<page>-<ID>.html"}`; with questions open: `msg.Answer{text: the questions and their options}` and no `link`; `msg.Refusal` for a page with no rule |
 | Register a page | a page package | Go: `data.Register(p Page)` | `Page{Name string; Kind Kind; Document bool; Content func(Ask) (frame.Page, error); File string; Rule Rule}`, `Kind` is `Vault` or `File` | an error for a duplicate name or a page with neither `Content` nor `File` |
 | Snapshot rule | the snapshot mechanism | Go interface `data.Rule` | `Name() string`; `Questions() []Question` (`Question{Key, Text string; Options []string}`); `Holds(p frame.Page, choices map[string]string) (frame.Page, error)` | the page content the snapshot keeps; a file page's rule returns the page unchanged or refuses |
 | Shared rules | page packages | `data.HoldsAll`, `data.HoldsNoData` | as `Rule` | `HoldsAll`: every note; `HoldsNoData`: the views' notes without item notes and without front-matter values other than the title |
@@ -102,6 +124,7 @@ the sidecar and the claims (DEC-U46), opening the browser, the cloud-session lin
 | Page server, file | Pages, through the hub | programs module, detached `se pages serve-file --port <fixed> --token <t> <file>` | one file and its token | serves `GET /<name>.html?se-page=<token>` only; anything else is 404 |
 | Browser | Pages, through the hub | browser door `Open(url)` | an address | done, or "no display" |
 | Snapshot file | the hub | files door, declared output; Git door `Exclude("review/")` | the file's path and bytes | written |
+| Read a returned snapshot | the person, the agent, Pages | Go: `data.ReadBack(read, path, session)`, then one `notes/add` call per comment | the snapshot's path in `review/`; the file comes through the files door | `[]msg.Note`-shaped texts kept by Learn: `From outside, unverified: <author> on <path>: <comment>` |
 
 The contract's in-ports of Pages for page data (`items/changed`, `work/packages` and the others) are not called by
 PG1.2: the page packages read them. I skip those rows and name them here.
@@ -138,6 +161,12 @@ Snapshot, in memory (`se/internal/pages/data/snapshot_test.go`):
 - S-8 `TestSnapshotGoesToReviewOutOfGit`: the declared output is `review/<page>-<ID>.html`; `Exclude("review/")` is
   asked once over two snapshots.
 - S-9 `TestServedPageHasNoMarker`: `pages/open` serves the page without the marker.
+- S-10 `TestReturnedCommentsBecomeNotes` (DEC-U64): a returned snapshot with two comments and a reply gives three
+  `notes/add` calls; each text starts "From outside, unverified:" and names the author and the file; a file without
+  one comment island is refused with cause, expectation and remedy.
+
+Contract, `pages/snapshot` (`contract_test.go`): answers "se snapshot cockpit" with a link into `review/`; refuses
+"a page with no rule"; the shell reaches it through `se snapshot cockpit`.
 
 Real suite (`SE_REAL=1`, `se/internal/pages/data/real_test.go`, headless Chromium as PG1.1's T12):
 
@@ -154,11 +183,8 @@ The page test kit (PG1.5) is not accepted yet, so these tests do not use its cod
 
 ## Open
 
-- **Contract change for `pages/snapshot`.** Chapter 6 has no such request. It needs in `contracts.cue` a
-  `#requests: "pages/snapshot"` (asks `request`, `args: close({page: #Text, choices?: {[string]: #Text}})`,
-  answers `answer` with `link`; one example "se snapshot cockpit"; one error case "a page with no rule"); in
-  `ports.yaml` and `wiring.yaml` the port on `pages`, `agent` and `shell`. Until it merges, the snapshot is a Go
-  function and the CLI command is not served. The integrator decides, as for PG3.1's R7.
+- **Contract change for `pages/snapshot`.** Resolved at bless: the integrator said yes. It is an internal hub
+  request, not a door.
 - **Findings for other packages.** PG3.1: its review copy is a document snapshot through `data.Snapshot` with
   `HoldsAll`; its R4 file path and `Exclude` move here. PG1.4: its `Holds` plugs into `Rule.Holds`. PG1.3: save in
   place writes into a snapshot, and its connected path is D5's address. obs-html: a Snapshot menu entry that posts
