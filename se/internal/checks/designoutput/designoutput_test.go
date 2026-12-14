@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	"se/internal/checks/designinput"
-	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/msg/kit"
 )
@@ -147,15 +146,4 @@ func TestFindingsMeetTheType(t *testing.T) {
 	if f := Check(designinput.Parse(samplePath, []byte(page))); len(f) != 2 || f[0].Line != 0 {
 		t.Errorf("an item of the hub has no line in the file: %+v", f)
 	}
-}
-
-// T8: a value of items/changed gives the findings of its pages only.
-func TestChanged(t *testing.T) {
-	page := designinput.Parse(samplePath, []byte(input+drop(output, "Evidence")))
-	req := kit.Load(t, "item/a-hand-edit-of-f12.yaml")[0]
-	fs, err := Changed(sio.Value{Name: "items/changed", Messages: []msg.Message{page, req}, Provided: true})
-	if err != nil {
-		t.Fatal(err)
-	}
-	only(t, fs, "Evidence")
 }

@@ -6,7 +6,6 @@ package help
 import (
 	"encoding/json"
 	"fmt"
-	"path"
 	"slices"
 	"strings"
 	"unicode"
@@ -20,9 +19,6 @@ import (
 const (
 	Name          = "help/ask"
 	ManifestsName = "registry/manifests"
-	QueryName     = "items/query"
-	// TermTemplate is the template of a glossary term among the project's items (H6).
-	TermTemplate = "term"
 )
 
 // Entry is one help entry with what help needs to name the way to it.
@@ -87,23 +83,12 @@ func EntriesOf(v sio.Value) ([]Entry, error) {
 	return Entries(items)
 }
 
-// ReadManifestsRaw decodes one message of registry/manifests as the reader does: a newer major version is refused.
-func ReadManifestsRaw(data []byte) error {
-	m, err := msg.Decode(data)
-	if err != nil {
-		return err
-	}
-	_, err = EntriesOf(sio.Value{Name: ManifestsName, Messages: []msg.Message{m}, Provided: true})
-	return err
-}
-
 // Serve answers help/ask on the port of the instance help until stop.
 func Serve(p sio.HubPort) (stop func(), err error) {
 	return p.Answer(Name, func(ask msg.Message) ([]msg.Message, error) { return Ask(p, ask) })
 }
 
-// Ask answers one ask of help/ask. It reads registry/manifests from p. A question with no entry, asked in a session,
-// asks items/query for the project's terms (H6). It writes nothing.
+// Ask answers one ask of help/ask. It reads registry/manifests from p. It writes nothing.
 func Ask(p sio.HubPort, ask msg.Message) ([]msg.Message, error) {
 	r, ok := ask.(*msg.Request)
 	if !ok {
@@ -128,44 +113,12 @@ func Ask(p sio.HubPort, ask msg.Message) ([]msg.Message, error) {
 	if err != nil {
 		return nil, err
 	}
-	a := Answer(es, question)
-	if a.Link == "" && len(a.Lines) == 0 && question != "" && r.Session != "" {
-		if t, err := term(p, question, r.Session); err != nil {
-			return nil, err
-		} else if t != nil {
-			a = t
-		}
-	}
-	return []msg.Message{a}, nil
+	return []msg.Message{Answer(es, question)}, nil
 }
 
 func outside(cause string) *msg.Refusal {
 	return &msg.Refusal{Cause: cause, Expectation: "help/ask takes at most the argument question, a text",
 		Remedy: "ask with the question as text, or with no argument for the general help"}
-}
-
-// term asks items/query for the project's term items and answers from the one whose name is a word of question.
-func term(p sio.HubPort, question, session string) (*msg.Answer, error) {
-	ms, err := p.Call(QueryName, &msg.Request{Kind: QueryName, Args: map[string]any{"template": TermTemplate},
-		Actor: "agent", Session: session})
-	if err != nil {
-		return nil, err
-	}
-	q := words(question)
-	for _, m := range ms {
-		it, ok := m.(*msg.Item)
-		if !ok || !strings.HasPrefix(it.Template, TermTemplate) {
-			continue
-		}
-		name, _ := it.Fields["term"].(string)
-		if name == "" {
-			name = strings.TrimSuffix(path.Base(it.Path), path.Ext(it.Path))
-		}
-		if w := words(name); len(w) > 0 && subset(w, q) {
-			return &msg.Answer{Stamp: stamp(), Text: strings.TrimSpace(it.Body), Link: it.Path}, nil
-		}
-	}
-	return nil, nil
 }
 
 // Answer searches es for question (H2): a topic; else the entry whose topic words are all words of the question,

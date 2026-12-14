@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"se/internal/testkit/cost"
 )
 
 // sample is a small project with links of every form IT1.1 resolves.
@@ -112,13 +114,26 @@ func TestBacklinksAreCopies(t *testing.T) {
 	}
 }
 
-// K5, the card: links both ways within the Q21 budget at 50,000 items.
+// K5, the card: links both ways within half the Q21 budget at 50,000 items, counted in instructions
+// (internal/testkit/cost). The wall time is in overhaul_test.go.
 func TestLinksBothWaysAtFiftyThousand(t *testing.T) {
 	if testing.Short() {
 		t.Skip("50,000 items: not in -short")
 	}
 	const n, hub = 50000, 5000
 	const budget = 100 * time.Millisecond
+	es := linkEntries(n, hub)
+	x := fromEntries(es)
+	for _, q := range linkQueries(x, hub) {
+		if !q.ok() {
+			t.Errorf("%s: wrong answer", q.name)
+		}
+		cost.AtMost(t, q.name, budget/2, func() { q.ok() })
+	}
+}
+
+// linkEntries gives n entries with three links each; every n/hub-th entry also links to HUB, entry 0.
+func linkEntries(n, hub int) []Entry {
 	es := make([]Entry, 0, n)
 	for i := range n {
 		text := fmt.Sprintf("Traces to [[R%d]], [[docs/R%d]] and [[docs/R%d.md]]. %s", (i+1)%n, (i+7)%n,
@@ -132,31 +147,28 @@ func TestLinksBothWaysAtFiftyThousand(t *testing.T) {
 		}
 		es = append(es, parse(fmt.Sprintf("docs/R%d.md", i), []byte(item(id, "Requirement", text))))
 	}
-	t0 := time.Now()
-	x := fromEntries(es)
-	t.Logf("derive at %d items, with the reverse map: %v", n, time.Since(t0))
-	timed := func(name string, f func() bool) {
-		t.Helper()
-		t0 := time.Now()
-		ok := f()
-		took := time.Since(t0)
-		t.Logf("%s at %d items: %v (budget %v, asserted %v)", name, n, took, budget, budget/2)
-		if !ok {
-			t.Errorf("%s: wrong answer", name)
-		}
-		if took > budget/2 && !raceOn {
-			t.Errorf("%s took %v; want at most %v", name, took, budget/2)
-		}
+	return es
+}
+
+// query is one timed question to the index, with the check of its answer.
+type query struct {
+	name string
+	ok   func() bool
+}
+
+// linkQueries are the link queries of K5 at 50,000 items (TestLinksBothWaysAtFiftyThousand, and the overhaul).
+func linkQueries(x *Index, hub int) []query {
+	return []query{
+		{"links from an item", func() bool {
+			from, _ := x.Linked("docs/R49999.md")
+			return len(from) == 3 && from[0].To == "docs/R0.md"
+		}},
+		{"links to an item", func() bool {
+			_, to := x.Linked("docs/R4242.md")
+			return len(to) >= 2
+		}},
+		{"links to the item with 5,000 backlinks", func() bool {
+			return len(x.Backlinks("docs/R0.md")) >= hub
+		}},
 	}
-	timed("links from an item", func() bool {
-		from, _ := x.Linked("docs/R49999.md")
-		return len(from) == 3 && from[0].To == "docs/R0.md"
-	})
-	timed("links to an item", func() bool {
-		_, to := x.Linked("docs/R4242.md")
-		return len(to) >= 2
-	})
-	timed("links to the item with 5,000 backlinks", func() bool {
-		return len(x.Backlinks("docs/R0.md")) >= hub
-	})
 }

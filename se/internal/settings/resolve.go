@@ -129,16 +129,6 @@ func item(name string, m msg.Message) (*msg.Item, error) {
 	return it, nil
 }
 
-// ReadItemRaw reads one item of registry/manifests or install/record from its bytes. A newer major version is
-// refused with Q5.
-func ReadItemRaw(data []byte) (*msg.Item, error) {
-	m, err := msg.Decode(data)
-	if err != nil {
-		return nil, err
-	}
-	return item("the value", m)
-}
-
 // ParseProject reads the bytes of se.yaml into dotted keys. A nested map adds its key to the path; a map with the
 // field value is the long form {value, why, by}. Problems are refusals with Q5; what can be read is kept.
 func ParseProject(data []byte) (map[string]Entry, []*msg.Refusal) {

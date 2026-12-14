@@ -16,6 +16,7 @@ import (
 	"se/internal/io/harness"
 	"se/internal/msg"
 	"se/internal/msg/kit"
+	"se/internal/testkit/cost"
 )
 
 // events gives the recorded session of testdata/session.jsonl, one event per line.
@@ -164,7 +165,8 @@ func TestNoHubPasses(t *testing.T) {
 	}
 }
 
-// T5: a responder that hangs: the client passes after the wait.
+// T5: a responder that hangs: the client passes after the wait. The wait is the bus's option; the test only
+// stops a client that would hang with the responder.
 func TestASlowResponderPasses(t *testing.T) {
 	h, b := static(t, 50*time.Millisecond)
 	p, err := b.Port("process") // the responder of guard/check in wiring.yaml
@@ -176,11 +178,20 @@ func TestASlowResponderPasses(t *testing.T) {
 	if _, err := p.Answer("guard/check", func(msg.Message) ([]msg.Message, error) { <-release; return []msg.Message{allow()}, nil }); err != nil {
 		t.Fatal(err)
 	}
-	t0 := time.Now()
-	code, out, errs := run(pre("Bash", map[string]any{"command": "git status"}), nil, h)
-	critical(t, "a slow responder", code, out, errs, true)
-	if took := time.Since(t0); took > time.Second {
-		t.Errorf("the client waited %v; want about the wait of 50 ms", took)
+	type ran struct {
+		code      int
+		out, errs string
+	}
+	done := make(chan ran, 1)
+	go func() {
+		code, out, errs := run(pre("Bash", map[string]any{"command": "git status"}), nil, h)
+		done <- ran{code, out, errs}
+	}()
+	select {
+	case r := <-done:
+		critical(t, "a slow responder", r.code, r.out, r.errs, true)
+	case <-time.After(10 * time.Second): // hang safety: the responder answers only at the end of the test
+		t.Fatal("the client still waits for a responder that hangs; want a pass after the bus's wait")
 	}
 }
 
@@ -258,10 +269,28 @@ func TestTheAction(t *testing.T) {
 	}
 }
 
-// T8 (card, timed): a PreToolUse round trip through the client and the bus takes at most half of 50 ms in the
-// normal tier. The real program with a real hub is R1 (SE_REAL=1).
+// T8 (card): a PreToolUse round trip through the client and the bus costs at most half of 50 ms in the normal
+// tier, counted in instructions (internal/testkit/cost). The wall time is in overhaul_test.go; the real program
+// with a real hub is R1 (SE_REAL=1).
 func TestUnderTheBudget(t *testing.T) {
 	const budget, n = 50 * time.Millisecond, 200
+	h := allowingBus(t)
+	ev := pre("Bash", map[string]any{"command": "git status"})
+	for range n {
+		if code, out, errs := run(ev, nil, h); code != 0 || out != "" || errs != "" {
+			t.Fatalf("exit %d, stdout %q, stderr %q; want a silent pass", code, out, errs)
+		}
+	}
+	cost.AtMost(t, "200 calls", n*budget/2, func() {
+		for range n {
+			run(ev, nil, h)
+		}
+	})
+}
+
+// allowingBus gives a hub whose guard/check allows every action.
+func allowingBus(t *testing.T) sio.Hub {
+	t.Helper()
 	h, b := static(t, wait)
 	p, err := b.Port("process")
 	if err != nil {
@@ -270,16 +299,5 @@ func TestUnderTheBudget(t *testing.T) {
 	if _, err := p.Answer("guard/check", func(msg.Message) ([]msg.Message, error) { return []msg.Message{allow()}, nil }); err != nil {
 		t.Fatal(err)
 	}
-	ev := pre("Bash", map[string]any{"command": "git status"})
-	t0 := time.Now()
-	for range n {
-		if code, out, errs := run(ev, nil, h); code != 0 || out != "" || errs != "" {
-			t.Fatalf("exit %d, stdout %q, stderr %q; want a silent pass", code, out, errs)
-		}
-	}
-	per := time.Since(t0) / n
-	t.Logf("a PreToolUse through the client: %v per call (assert %v, budget %v)", per, budget/2, budget)
-	if per > budget/2 {
-		t.Errorf("a call took %v; want at most %v", per, budget/2)
-	}
+	return h
 }

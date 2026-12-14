@@ -1,0 +1,10 @@
+{
+  "instructions_per_ms": 9434915.838077778,
+  "reference_task_ms": 206.162128,
+  "provisional": true,
+  "machine": "the cloud box (reference machine), measured by TestOverhaulFactor",
+  "operations": {
+    "go": 7982088.29379198,
+    "text": 11901082.746829573
+  }
+}
