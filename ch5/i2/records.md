@@ -1245,3 +1245,21 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
 - **Why:** The person, on IS1.1: "whatever this ticket is supposed to do, its not clear to me. for all tickets: what
   is the outcome you are achieving?"
 - **Applies to:** every package, also the ones that wait for a bless today (DEC-U52: no grandfathering).
+
+### DEC-U54 Everything is served first; a snapshot is the one way to save, and each page decides what it holds
+
+- **Change:** Every page of SE's UI is served first: app pages, the cockpit and documents too. There is no page
+  that is built as a file first. To keep or send a page, the person makes a snapshot of it. All pages share one
+  snapshot mechanism; what a snapshot holds is decided by each page and can be overridden per page:
+  - a document snapshot holds all of its content;
+  - a cockpit snapshot holds no data;
+  - another UI may or may not hold its momentary data, and a page may ask the person what goes in.
+  A snapshot shows a small marker that it is a static snapshot (where on the page is decided later). A snapshot
+  can be changed after it is made: for example, colleagues add comments to a sent document, and it becomes a
+  snapshot with their comments.
+- **Why:** The person, on PG1.2: "everything is served first and has a snapshot function, and the snapshot
+  function can be overwritten by whatever is snapshotted… saying generally, that we always store everything, that's
+  not true… the only thing that they all share is the mechanisms, but the details… need to be specific to whatever
+  we are doing."
+- **Applies to:** PG1.2 (reworked), PG1.4 (the standalone mode is served; its snapshot is per template), PG3.1
+  (the review copy is a document snapshot), PG1.3 (save in place writes into a snapshot).
