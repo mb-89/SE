@@ -69,7 +69,7 @@ template.
 | T7 | Nested templates (a SIPOC inside a step) are fields of a template type; the schema nests them; their help texts stay. | F44.a: a nested template is checked as part of its parent. | |
 | T8 | The CUE library and version are PS1.1's (v0.15.4), native in Go. The version follows the hub (proposed; not changed at bless). | One CUE for model and templates (DEC-8a). Spike D: native is about 25 times faster than WebAssembly and needs no 29 MB module. | CUE in WebAssembly with a version per project (spike D, option A). |
 | T9 | Content: the probe's `#Item`, `#Requirement` and `#SIPOC` move in as the first templates; the shipped ones follow in PS2.6 and the chapter packages. | The tests need real templates. | |
-| T10 | No state in a module (DEC-U46). A loaded `Set` may stay as a cache keyed by the SHA-256 of its files; a restart loses only the cache. | The hub Pugh R23: disposable caches are allowed. | Keep a set per workspace in module memory: state, and a leak between workspaces. |
+| T10 | No state in a module (DEC-U46). A loaded `Set` may stay in a `Cache` value keyed by the SHA-256 of its files; the module holds it, a restart loses only the cache. No package-level cache (`TestNoGlobalState`). | The hub Pugh R23: disposable caches are allowed. | Keep a set per workspace in module memory: state, and a leak between workspaces. |
 
 ## Interfaces
 
@@ -78,7 +78,7 @@ template.
 | Load | another module (process, Help in EX1.2, later PS2.2 and PG1.4) | Go call `templates.Load(fsys fs.FS)` | the `*.cue` files of CUE package `templates`, from the files the hub pushes, or the embedded default `templates.Default()` | `*Set` and `[]msg.Finding` (`ID`, `Rule` `PS2.1/<what>`, `Severity` `error`, `Path`, `Line`, `Cause`, `Expectation`, `Remedy`, `Link`) |
 | Get | another module | Go call `Set.Get(name)`, `Set.Names()` | a template name with or without `#` (`Requirement`) | `*Template{Name, Parents, Version, Value, Schema}`, or nil |
 | Source | Help (EX1.2) | Go call `Template.Source(field)` | a top-level field name (`status`) | the template name that set it (`Item`), or "" |
-| Cache | another module | Go call `templates.LoadCached(fsys)` | as Load | the same `*Set` for the same file hash; a restart loses it |
+| Cache | another module | Go call `templates.NewCache()`, then `Cache.Load(fsys)`; the module holds the cache | as Load | the same `*Set` for the same file hash; a restart makes a new cache |
 | Template files | the person or an agent | files `se/process/templates/*.cue` (embedded) or the project's pushed template files | CUE source with `@extends(Parent)` | read by Load |
 
 No CLI command, NATS subject, MCP tool or HTTP route in this package.
@@ -103,8 +103,79 @@ None of the hub. No contract row for PS2.1. Types: `msg.Finding`.
 - T-6 `TestSchemaAcceptedWithDescriptions`: each schema passes a draft 2020-12 validator; good and seeded bad items
   give the same errors as CUE (SP2's table); every doc comment is a `description`, also an inherited one.
 - T-7 `TestUnsupportedConstructNamed`: a disjunction of structs gives a finding, no schema.
-- T-8 `TestSameSetAfterRestart` (DEC-U46): two loads of the same files, with the cache dropped between them, give
+- T-8 `TestSameSetAfterRestart` (DEC-U46): two loads of the same files, with a new cache between them, give
   equal versions and schemas; another workspace's files give their own set.
 - T-9 `TestSourceNamesTemplate` (for EX1.2): in a chain of three, each field's source is the template that set it.
 - T-10 `TestBadParentNamed`: an unknown parent and a cycle each give a finding that names the chain.
 - T-11 `TestEmbeddedDefaultLoads`: the embedded templates load with no findings.
+
+## Red
+
+Run against a stub `derive.go` with the API and empty bodies (`go test ./internal/templates/`):
+
+- T-1 `TestChildChangesOneField`: `template Item not in the set []`. `TestChildWidensAndReplaces`: `template Archive
+  not in the set []`.
+- T-2 `TestNestedTemplateChecksAsPart`: `template StepItem not in the set []`.
+- T-3 `TestEmbeddingGivesRemedy`: `no finding for Embeds: []`, `no finding for Ands: []`.
+- T-4 `TestRequiredKeptInChild`: `template Failure not in the set []`.
+- T-5 `TestVersionFollowsParent`: `template Item not in the set []`.
+- T-6 `TestSchemaAcceptedWithDescriptions`: `template Requirement not in the set []`.
+- T-7 `TestUnsupportedConstructNamed`: `no finding that names the construct: []`.
+- T-8 `TestSameSetAfterRestart`: `the cache does not give the same set for the same files`.
+- T-9 `TestSourceNamesTemplate`: `template Failure not in the set []`.
+- T-10 `TestBadParentNamed`: `unknown parent: []`, `cycle: []`, `child of a bad parent: []`.
+- T-11 `TestEmbeddedDefaultLoads`: `template Item not in the set []`.
+
+## Output
+
+Outcome: A template builds on another template, so a change in the parent reaches all its children. **Reached.** A
+child names its parent with `@extends(Parent)`; a change in `#Item` changes the merged value and the version of
+`#Requirement` and of its own child (T-5).
+
+For the person:
+
+- A child template can narrow, widen or replace a parent's field, and add fields; its field wins (the bless).
+- Required stays required in a child; only `?` in the child makes a field optional.
+- Each field names the template that set it (`Template.Source`), for EX1.2's `source: template`.
+- Risk taken: SE now links CUE v0.15.4 (`se` grows by about 9 MB stripped, SP2). PS1.1 needs the same library.
+
+### What was built
+
+- `se/internal/templates/derive.go`: `Load(fsys)`, `Set.Get`, `Set.Names`, `Template{Name, Parents, Version,
+  Value, Schema}`, `Template.Source`, `NewCache` and `Cache.Load`, `Default()`. Load parses the files with the CUE
+  parser, reads `@extends`, resolves each chain, merges by field name, writes one merged source, and lets CUE
+  evaluate it.
+- `se/internal/templates/schema.go`: `Schema(v)`, SE's JSON Schema walker ported from the SP2 probe, with a refusal
+  that names the field and the construct.
+- `se/process/templates/item.cue` and `embed.go`: `#Item`, `#Requirement`, `#SIPOC`, `#StepItem`, embedded.
+- `se/internal/templates/derive_test.go`: T-1 to T-11, all in memory.
+- `se/go.mod`: `cuelang.org/go v0.15.4`; `github.com/santhosh-tekuri/jsonschema/v6` for T-6 only. `go mod tidy`
+  moved `golang.org/x/crypto`, `x/net` and `x/sys` up one minor version.
+
+### How it differs from the design input
+
+- The cache is a value the module holds (`NewCache`), not a package-level cache. SE's `TestNoGlobalState` forbids
+  package-level variables, and this is closer to DEC-U46.
+- A definition that is not a struct (`#Code: string & =~"..."`) is a helper value, not a template. `@extends` of a
+  helper is a finding.
+- A template with a finding is left out of the set. In the merged source it stays as an open struct, so the other
+  templates that refer to it still evaluate.
+- A child's field with no doc comment keeps the parent's help text (T-6 checks it).
+
+### Findings for later packages
+
+- PS2.2: check items against `Template.Value`, the merged value. The schema marks a regular field with no default
+  as required, as SP2 did; the item check must agree.
+- PS2.2: a conflict inside a merged template is reported with the template's file and line, not the field's line,
+  because CUE evaluates the merged source. Good enough for authors now; a field line needs a position map.
+- EX1.2: use `Set.Get` (it takes `Requirement`, `#Requirement` or `requirement`), `Template.Parents` (nearest
+  first) and `Template.Source(field)`. Source covers top-level fields; a nested field's source is its outer field's.
+- Replacement is whole per top-level field. A nested struct is replaced whole; a parent's `let` clauses are copied
+  into the child.
+- PS2.6: `embed.go` embeds `*.cue` at the top of `se/process/templates/`; `Load` reads sub-folders, the embed line
+  must grow when `work-item/` comes.
+- The CUE version follows the hub (T8), as proposed; the bless did not change it.
+
+## Open
+
+Nothing for the person.
