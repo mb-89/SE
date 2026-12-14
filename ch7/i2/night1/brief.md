@@ -70,6 +70,9 @@ answers to the design input's questions). Their code may be thrown away, but kee
 
 ## Rules
 
+- No grandfathering (DEC-U52): no list of old exceptions. Old code that breaks a new rule is a finding. A new path
+  replaces the old one: port the old behaviour over, then remove the old code.
+
 - Do not change `contracts.cue`, `integration.yaml`, a story or a test of chapter 6. If one is wrong, write a
   finding under "Open".
 - Tests run in memory. Only door modules meet the real world, in their own suite. No network in a test.
