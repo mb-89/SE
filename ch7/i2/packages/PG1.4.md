@@ -9,6 +9,9 @@ estimate_min: 150
 ---
 # PG1.4 One style, view and form
 
+Outcome: any item of any template can be read on a phone as its own page, inside another page, or as a table row
+that opens in place, always with its bottom line first.
+
 ## For the person
 
 Open the sketch of the three modes, at phone width: https://claude.ai/artifact/CDExBiTpYQpRjoAcAh7sQs (the same file
