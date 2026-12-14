@@ -1508,3 +1508,16 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
 - **Why:** The person: "Can every agent give an estimate how much overhead, how much actual work, how much did we
   lose to failures in the process or to churn?" And: "let's keep the size."
 - **Applies to:** the worker brief, the integrator's hand-back check, IS1.4.
+
+### DEC-U72 Agents do not look at the calibration
+
+- **Change:** The estimate calibration lives in one file in Git, so every device of the person sees the same times.
+  - Its first lines say: agents do not read this file, because it biases their estimates.
+  - The agents that plan a chapter and the agents that work a step do not open it. Each estimate stays the
+    agent's own guess. The cockpit calibrates.
+  - A worker's report carries only mechanical timings. It never quotes the calibration.
+  - The file is not hidden or encrypted. The warning is enough.
+- **Why:** The person: "On the calibration file, in the first lines, tell the agents that they are not supposed to
+  look into this because it will bias their judgments. Then the agent who plans the work just doesn't look into it.
+  And the agents who do the work also don't look into it. That's it."
+- **Applies to:** DEC-U50, CP1.3, the worker brief, every agent that estimates.
