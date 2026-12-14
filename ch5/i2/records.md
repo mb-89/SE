@@ -1236,3 +1236,47 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
 - **Why:** The person, on AT1.5 and CK1.3: "we dont grandfather in. once the system works, port over and remove
   the old." Checks guard against oversight, not malice, so simple rules without exceptions are enough.
 - **Applies to:** every package; AT1.5 (boundary check), CK1.3 (monitors), PR1 and VC1.3 (their offender lists).
+
+### DEC-U53 Every package states its outcome first
+
+- **Change:** Every design input starts with one sentence "Outcome:", before "For the person". It says what the
+  person or an agent can do once the package is built that they cannot do today. It is not the list of files or
+  commands. The Output section repeats the line and says whether the outcome was reached.
+- **Why:** The person, on IS1.1: "whatever this ticket is supposed to do, its not clear to me. for all tickets: what
+  is the outcome you are achieving?"
+- **Applies to:** every package, also the ones that wait for a bless today (DEC-U52: no grandfathering).
+
+### DEC-U54 Everything is served first; a snapshot is the one way to save, and each page decides what it holds
+
+- **Change:** Every page of SE's UI is served first: app pages, the cockpit and documents too. There is no page
+  that is built as a file first. To keep or send a page, the person makes a snapshot of it. All pages share one
+  snapshot mechanism; what a snapshot holds is decided by each page and can be overridden per page:
+  - a document snapshot holds all of its content;
+  - a cockpit snapshot holds no data;
+  - another UI may or may not hold its momentary data, and a page may ask the person what goes in.
+  A snapshot shows a small marker that it is a static snapshot (where on the page is decided later). A snapshot
+  can be changed after it is made: for example, colleagues add comments to a sent document, and it becomes a
+  snapshot with their comments.
+- **Why:** The person, on PG1.2: "everything is served first and has a snapshot function, and the snapshot
+  function can be overwritten by whatever is snapshotted… saying generally, that we always store everything, that's
+  not true… the only thing that they all share is the mechanisms, but the details… need to be specific to whatever
+  we are doing."
+- **Applies to:** PG1.2 (reworked), PG1.4 (the standalone mode is served; its snapshot is per template), PG3.1
+  (the review copy is a document snapshot), PG1.3 (save in place writes into a snapshot).
+
+### DEC-U55 Documents have a review sidebar, served or as a snapshot
+
+- **Change:** A document page has a review sidebar, built on the comment system obs-html already has. Only the
+  mechanism is shared; the behaviour of each document is decided later, per document.
+  - **Served:** a comment goes to the server at once. It is stored as a note, and a connected agent is told.
+  - **Snapshot:** comments added to a snapshot are stored in it on save. The reader sends the snapshot back with
+    the comments.
+  - Snapshot files go to the project's review folder and stay out of Git.
+  - A document opens in the document view (pages), but the reader can switch to the other view, as in obs-html,
+    and still comment.
+  - The sidebar and the comments work on a phone (DEC-U45).
+- **Why:** The person, on PG3.1: it overlaps with DEC-U54. "if we serve the document and we make comments, then the
+  comments can go back to the server instantly… If the review comments are added to a snapshot, then on saving, they
+  will be stored, and then you can send back the snapshot with the comments. Again, only the mechanisms are
+  generic."
+- **Applies to:** PG3.1 (reworked), PG1.2, PG1.3, PG1.4.
