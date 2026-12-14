@@ -19,9 +19,11 @@ import (
 
 // List gives the programs SE may run (C38): one adapter each. A new program is a new adapter here.
 // claude and copilot are the harness programs (E5 delegation, E9 retro). sh runs the check lines of the RAID
-// register, which the person writes (F22; the list guards against mistakes, not against the person).
+// register, which the person writes (F22; the list guards against mistakes, not against the person). obs-document
+// and obs-html make SE's pages (PG1.1 F9).
 func List() []string {
-	return []string{"apm", "winget", "apt", "contextgit", "pytest", "go", "jest", "git-cliff", "claude", "copilot", "sh"}
+	return []string{"apm", "winget", "apt", "contextgit", "pytest", "go", "jest", "git-cliff", "claude", "copilot", "sh",
+		"obs-document", "obs-html"}
 }
 
 func onList(list []string, name string) error {

@@ -14,14 +14,16 @@ You bless these points. Everything below this list is technical and mine to deci
 
 1. **What you see:** one HTML file. It opens with a double click, with no server and no network.
 2. **The look:** the page uses the full width of the window and has no paper frame. Each view is a tab in the top
-   band. The band says "Standalone". "Show as pages" gives the document view of the same content.
+   band. "Show as pages" in the menu gives the document view of the same content.
 3. **The style:** the colours come from obs-html-style-generic, light or dark as your system is set. SE holds no
    look of its own.
 4. **Decided for you:** SE makes every page with obs and obs-html, from a vault of one note per item. This is the
    direction you agreed in principle; this package makes it real.
 5. **Risk taken:** obs, obs-html and the style are on provisional branches, not releases. Pages work now, but
    these must be released before SE releases.
-6. **Not in this package:** live updates from SE's server (PG1.2), saving answers (PG1.3) and views with real
+6. **Your change at the bless:** nothing technical shows in the band. The connection status, "Show as pages" and
+   build details live only in the menu at the top right. The band holds Home, the breadcrumbs, the tabs and the menu.
+7. **Not in this package:** live updates from SE's server (PG1.2), saving answers (PG1.3) and views with real
    content (PG1.4 and later).
 
 ## Bottom line
@@ -30,9 +32,9 @@ The page frame is the one way SE makes a page. SE writes no HTML or CSS of its o
 and gives it to obs and obs-html, with the generic style from the style repository.
 
 What you will see: one HTML file. You open it with a double click, with no server and no network. It uses the full
-width of the window and has no paper frame. The top band shows one tab per view, and the status "Standalone". The
-colours are those of obs-html-style-generic, light or dark as your system is. "Show as pages" in the page gives the
-document view of the same content.
+width of the window and has no paper frame. The top band shows Home, the breadcrumbs, one tab per view and the
+menu; nothing technical. The colours are those of obs-html-style-generic, light or dark as your system is. "Show as
+pages" in the menu gives the document view of the same content.
 
 PG1.1 builds only this shell. The live connection is PG1.2, saving answers is PG1.3, and the views with real
 content are PG1.4 and the later pages.
@@ -58,7 +60,10 @@ All are on the provisional branch `claude/se-ui-provisional` of each repository 
   band ("Views", WAI-ARIA tabs). A tab's children are in its breadcrumbs. "Show as pages" gives the document view.
 - **`obs-html DOCUMENT PAGE.html --style FOLDER`** (obs-html): renders one self-contained HTML file. Its scripts
   are vendored and pinned in `vendor.json`, so the page works offline.
-- **The live band status** (obs-html, O2): a page that no server served live reads "Standalone".
+- **The live band status** (obs-html, O2): a page that no server served live reads "Standalone". The frame hides
+  it in the band (F13).
+- **`obsHtml.cssSnippets`** (obs-html): CSS snippets from the vault's `.obsidian/snippets/`, laid after the style.
+- **The menu's "Settings + exports"** (obs-html): holds "Show as pages" and "Export to PDF".
 - **Semantic colour names** (obs-html, O7): the tabs, the progress bars and the live status use names such as
   `color.tab-active` and `color.live-standalone`. Their values come from the style.
 - **obs-html-style-generic** (O7 values): `style.css` and `assets.json` with light and dark values.
@@ -77,11 +82,12 @@ All are on the provisional branch `claude/se-ui-provisional` of each repository 
 | F5 | Two calls, `obs-document` then `obs-html`. Not `obs-document --adapter obs-html`. | The adapter options in `adapter.json` do not carry `--style`. Only a direct `obs-html` call takes it. | Adding `--style` to the adapter options: a change to obs-html that tonight's run did not make. |
 | F6 | The frame checks the finished file: one file only, and no load from outside it. A load is `src`, a stylesheet `href`, a CSS `url()` or an `@import` that names `http:`, `https:` or another file. A link a reader clicks is not a load. A `data:` URI is not a load. | The card's test: "a page opens offline in one file". obs-html vendors its own scripts, but a note can still name an outside image. | Trust obs-html alone: one outside image in a note would break offline use without a sign. |
 | F7 | The light edition: no `--embed-attachments`, no `--embed-source`. | The frame has no attachments, and the source archive makes the file larger with no use for a page. A later page can turn either on. | The evidence edition by default: a larger file for no reader. |
-| F8 | PG1.1 builds the standalone file only. It does not run `obs-html serve`. | The live connection (O2) is PG1.2's card. Opened as a file, the band reads "Standalone", which is correct. | Serve now: it takes PG1.2's work and its tests. |
-| F9 | `obs-document` and `obs-html` run through the programs module (C38, PR1). They go on its program list as two new adapters. Tests use `programs.Fake`. | C38: one place starts programs. The fake keeps the normal tests in memory, with no Python. | `os/exec` in the frame: a second place that starts programs. |
+| F8 | PG1.1 builds the standalone file only. It does not run `obs-html serve`. | The live connection (O2) is PG1.2's card. Opened as a file, the page is standalone; its status is hidden from the band (F13). | Serve now: it takes PG1.2's work and its tests. |
+| F9 | `obs-document` and `obs-html` run through the programs module (C38, PR1), sealed (C9): no git, every proxy leads nowhere. They go on its program list as two new adapters. Tests use `programs.Fake`. | C38: one place starts programs. Sealed, the build itself shows that it needs no network. The fake keeps the normal tests in memory, with no Python. | `os/exec` in the frame: a second place that starts programs. |
 | F10 | The build time is the clock port's time, given to `obs-html` as `SOURCE_DATE_EPOCH` through the programs module's `Env`. | The brief: no wall-clock time. The same input and time then give the same bytes, so a page can be compared. | The machine clock: each build differs, and a test could not compare two builds. |
 | F11 | The vault lives in a temporary folder per build and is removed after. Only the HTML file stays, at the path SE gives. | The vault is derived. A committed derived file is refused (F44.c). | Keeping the vault in the repository: derived files in Git. |
 | F12 | The frame does not check tool versions in iteration 1. The real suite names the install it used. | Both tools are on provisional branches with no release to compare against. | A version check now: there is no version to check for. |
+| F13 | The band holds Home, the breadcrumbs, the tabs and the menu only (the person's change at the bless). obs-html already keeps "Show as pages" in the menu. For the live status, the frame adds one CSS snippet, `se-band`, through `obsHtml.cssSnippets`: it hides the status in the band. | obs-html on its provisional branch puts the status in the band and has no option to move it. The snippet is the smallest step in SE. | Leave the status in the band: against the bless. Change obs-html here: this session can only read obs-html. |
 
 ## Ports and message types
 
@@ -100,7 +106,8 @@ Normal suite, in memory, with `programs.Fake` and the fake clock:
 - T1 `TestVaultHasAppLayout`: the manifest has the page's title, `obsHtml.layout: app` and the views in SE's order.
 - T2 `TestEachViewIsAChapter`: each view is a top-level chapter note; its item notes are its children.
 - T3 `TestItemNoteKeepsFrontMatter`: an item's front matter reads back with the same fields and values.
-- T4 `TestBadSlugIsRefused`: a duplicate slug, an empty slug and a slug with `/` or `..` are refused with a remedy.
+- T4 `TestBadSlugIsRefused`: a duplicate slug, an empty slug, a slug with `/` or `..`, the slug `manifest`, a title
+  with `|`, a field `title` and a page with no view are refused with a remedy.
 - T5 `TestStyleFolderIsChecked`: a folder without `style.css` or `assets.json` is refused. The refusal names the
   folder and the branch to check out.
 - T6 `TestBuildCallsObsDocumentThenObsHtml`: the fake sees two lines in this order, with the manifest, the
@@ -113,26 +120,97 @@ Normal suite, in memory, with `programs.Fake` and the fake clock:
 - T10 `TestBuildRefusesAPageThatLoads`: when the fake `obs-html` writes a page with an outside image, the build
   fails, names the image and removes the page.
 - T11 `TestTemporaryVaultIsRemoved`: after a build, good or failed, the temporary folder is gone.
+- T14 `TestBuildChecksTheStyleFirst`: a bad style folder is refused before any program runs.
 
 Real suite, only with `SE_REAL=1`. It needs `obs-html` from its provisional branch (which pins obs's branch) on
 the path, and the style checkout in `SE_OBS_STYLE`. With `SE_REAL=1` and a missing tool, the test fails and names
 the install; it does not skip.
 
 - T12 `TestRealPageOpensOfflineInOneFile` (the card's test): a page with two views builds. The output folder
-  holds one file. The offline check finds no load. `obs-html --check-rendered` passes. The HTML holds the tab
-  list "Views" with one tab per view.
+  holds one file. The offline check finds no load. `obs-html --check-rendered` passes (headless
+  Chromium, no console error). The page opens in the app layout and carries the band snippet. `obs-html
+  --print-chapter` gives each view and item with its text.
 - T13 `TestRealSameInputSameBytes`: two builds with the same page and clock give the same bytes.
 
 A check in a real browser with the network cut off belongs to the page test kit (PG1.5).
 
+## Red
+
+Stage 1, every function a stub (`Vault`, `CheckStyle` and `Offline` give nothing; `Build` does nothing):
+
+- T1 to T3: `no front matter:` (the vault is empty).
+- T4: `got <nil>; want a refusal with a remedy`, for each of the eight cases.
+- T5: `got <nil>; want a refusal naming the folder and the branch`, for each of the three folders.
+- T6: `page "", open .../page.html: no such file or directory`.
+- T7: `env []; want SOURCE_DATE_EPOCH=1797238800`.
+- T8: `got <nil>; want the tool's message`, for both tools.
+- T9: `got []; want one finding naming https://cdn.example/x.js` (and so on for all eight loads).
+- T10: `got <nil>; want a refusal naming the load`.
+- T11: `fail false: vault "", left in the temporary folder []`; `fail true: got <nil>`.
+- T14: `got <nil> after runs []; want a refusal before any run`.
+- T12, T13 (`SE_REAL=1`): `the output folder holds 0 files; want one`; `open .../page.html: no such file or
+  directory`.
+
+Stage 2, the frame built, the program list not yet changed:
+
+- T6 to T8, T10, T11: `obs-document is not on the program list of SE; a new program needs a new adapter in SE`.
+  This is F9's red.
+- T9: `<img srcset="a.png 1x, data:image/png;base64,AA 2x">: got ["<img srcset> loads a.png" "<img srcset> loads
+  AA"]`. A `data:` address holds a comma of its own; the srcset parser now follows the HTML rule.
+- T12: `the page lacks Cockpit`. obs-html packs the chapters, so the text is not in the bytes. T12 now reads each
+  chapter with `obs-html --print-chapter`.
+
+## Output
+
+**Built.**
+
+- `se/internal/pages/frame/frame.go`: `Page`, `View`, `Note`; `Vault` (the vault's files), `CheckStyle`, `Build`
+  and `Real`. The band snippet `Snippet`.
+- `se/internal/pages/frame/offline.go`: `Offline`, on the HTML tokenizer of `golang.org/x/net/html` (already in
+  the module graph, now a direct dependency at the same version, v0.42.0).
+- `se/internal/io/programs/programs.go`: `obs-document` and `obs-html` on the program list (F9).
+  `TestAdapters` in `contract_test.go` names them; it still skips while `apt` and `winget` are on the list.
+- Tests: `frame_test.go` (T1 to T11, T14) and `real_test.go` (T12, T13).
+- Screenshots of a page the frame built, light and dark: `ch7/i2/packages/PG1.1/pg11-light.png` and
+  `pg11-dark.png`. The band shows Home, the breadcrumbs, the tabs "Cockpit" and "Queue", and the menu.
+
+`gofmt`, `go vet ./...` and `go test ./...` in `se/` pass after the merge of the base, the old tests included.
+`SE_REAL=1 SE_OBS_STYLE=<style checkout> go test ./internal/pages/... ./internal/io/programs/` passes, with
+obs-html from `claude/se-ui-provisional` installed as in `real_test.go`. A Playwright check of the built page by
+hand: no request left the file, the live status is not visible, and the tabs are "Cockpit" and "Queue".
+
+**Differences from the design input.**
+
+- The bless added F13: nothing technical in the band. "Show as pages" was in the menu already ("Settings +
+  exports"). The live status is hidden in the band by the vault's snippet `se-band`. It does not show in the menu
+  yet: obs-html has no option for that (see Open).
+- The programs run sealed (F9). The real build passes sealed, so obs and obs-html need neither git nor network.
+- T12 reads the chapters with `obs-html --print-chapter`, not from the bytes. It does not look for the tab list:
+  obs-html makes the tabs in the browser, and only a browser test sees them (PG1.5).
+- T14 is new: the style is checked before any program runs.
+
+**Findings for later packages.**
+
+- PG1.2: `obs-html serve --live MANIFEST` takes a vault on disk. The frame removes its vault after the build. A live
+  page needs a vault that stays while the server runs; PG1.2 should keep the vault from `Vault` in a folder of its
+  own and serve it.
+- PG1.4 and later: a view's body is Markdown; obs's Bases, property editors (O3, O4), progress (O5) and trees (O6)
+  go into the notes as obs fences. The frame needs no change for them.
+- PG1.5: the band's contents and the tabs exist only in a browser. The page test kit should check "nothing
+  technical in the band" and "no request leaves the file".
+- obs-html (for the person's obs work): in the app layout the breadcrumbs repeat the selected tab ("Cockpit" twice
+  in the band). This is obs-html's, not SE's.
+
 ## Open
 
-- **DEC-U40 is not in my base.** `ch5/i2/records.md` on `claude/happy-tesla-va0d5i-night` ends at DEC-U37. I
-  follow DEC-U40 as the integrator gave it: pages use the style through `obs-html --style` on a checkout of the
-  style's provisional branch. The record must be added.
-- **The eight contract rows on PG1.1.** They belong to the views that read those ports, not to the frame. I
-  propose to move them to the cockpit and view packages (PG1.4 and PG2 on). The person or the integrator decides.
-- **Two new programs on the program list.** `obs-document` and `obs-html` become adapters of the programs module
-  (C38). Python, uv, Playwright and Chromium are accepted dependencies until the Go port (direction).
-- **Provisional pins.** obs-html pins obs's branch, not a tag. Before SE releases, obs-html must pin a released
-  obs, and the style must be released. Then F4 can change to `obs.style` with an installed component.
+Answered by the integrator: DEC-U40 is now in the records; the eight view rows are skipped and move to the view
+packages; the two programs join the list; the provisional pins are in the item for the person.
+
+- **The live status in the menu.** obs-html on `claude/se-ui-provisional` puts the status in the band
+  (`live.js`, `[data-top-band-end]`) and has no option to put it into the menu. The smallest change in obs-html:
+  a profile option `obsHtml.liveStatus: menu`, which shows the status as a line in the menu and not in the band.
+  When obs-html has it, the frame drops its snippet and sets the option. Until then the status is hidden, not
+  moved. This session can only read obs-html, so the change is not made.
+- **The snippet depends on obs-html's markup.** `[data-top-band] .live-status` is obs-html's internal selector,
+  not a contract. If obs-html renames it, the status shows again. The real suite checks only that the rule is in
+  the page; a browser check (PG1.5) would see the status come back.
