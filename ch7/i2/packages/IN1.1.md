@@ -37,7 +37,7 @@ hand every word to the `runme` program. All logic after the bootstrap stays in G
 | R5 | The polyglot's lines are plain ASCII with LF line ends, and `.gitattributes` marks `RUNME.cmd` as `eol=lf`. cmd reads LF-only batch files when no label crosses a 512-byte block; the batch part keeps its labels in the first block. | sh breaks on CR; a CRLF file breaks the sh part. | CRLF: the sh part fails on Linux. |
 | R6 | `RUNME.ps1` is removed. Its one use in the documents (`powershell -ExecutionPolicy Bypass -File ...`) becomes `se\RUNME`. | One file; no execution-policy step for the person. | Keep it as an alias: two entry points to keep. |
 | R7 | Tests: a Go test in `se/` reads `RUNME.cmd` and checks the polyglot's structure (the header, both parts, no CR, the labels in the first 512 bytes). The real suite (`SE_REAL=1`) runs `sh se/RUNME --version` in a fresh temporary copy on Linux. cmd and PowerShell are the person's run on Windows (Q12, F1.d). | No Windows in the container; the structure test catches the faults that break one shell. | Wine: not Windows 11, and not on the host list. |
-| R8 | Story 1 keeps `se/RUNME showcase`; the README gives the cmd form `se\\RUNME showcase`. | Decided by the person through the integrator: sh and PowerShell take the story's line; only cmd needs the backslash. | Change the story. |
+| R8 | Story 1 keeps `se/RUNME showcase`; the README gives the cmd form `se\RUNME showcase`. | Decided by the person through the integrator: sh and PowerShell take the story's line; only cmd needs the backslash. | Change the story. |
 
 ## Ports and message types
 
