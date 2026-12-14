@@ -15,6 +15,10 @@ Notes: [ch8/bridges.md](ch8/bridges.md). Diagrams: [ch8/bridges.html](ch8/bridge
 - `judge::`: a judged test's output goes out; the verdict comes back as a note.
 - `harness::`: Claude Code and Copilot session records come in through one bridge per harness (E9).
 
+## Marked values (parked)
+Notes: [ch8/marked-values.md](ch8/marked-values.md).
+- A value marked as config is projected into the config files; a value marked as persistent (a counter) gets a copy on disk or in the cloud. Unmarked values never touch the disk.
+
 ## Inner loop prototype (the person)
 Discussion: [ch8/inner-loop-prototype.md](ch8/inner-loop-prototype.md).
 - Build the inner loop Claude-first, in six tested stages: contracts, dry tick, one real worker, outer loop in the cloud, two fronts, GitHub transport.
