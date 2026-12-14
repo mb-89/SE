@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.Title}}</title>
+<style>
+body { font: 15px/1.4 system-ui, sans-serif; margin: 1rem; }
+label { display: grid; grid-template-columns: 10rem 1fr; gap: .5rem; margin: .25rem 0; }
+[data-status] { float: right; padding: .1rem .5rem; border: 1px solid; }
+</style>
+<script id="se-data" type="application/json">{{.Data}}</script>
+<script id="obs-comments" type="application/json" data-comment-island>{{.Island}}</script>
+</head>
+<body>
+<span data-status>standalone</span>
+<h1 data-title></h1>
+<form data-fields></form>
+<p><textarea data-comment-text aria-label="Comment"></textarea>
+<button type="button" data-comment-add>Comment</button></p>
+<ol data-comment-list></ol>
+<p><button type="button" data-decide="accepted">Accept</button>
+<button type="button" data-decide="rejected">Reject</button>
+<button type="button" data-save>Save</button></p>
+<p role="status" data-announcer></p>
+<script>
+(() => {
+    "use strict";
+    // The island and its writing follow obs-html's comment-model-script and save code (SP5, Changes at bless).
+    const island = document.querySelector("[data-comment-island]");
+    const data = JSON.parse(document.getElementById("se-data").textContent);
+    const core = JSON.parse(island.textContent || "{}");
+    core.states ||= [];
+    core.edits ||= [];
+    const author = "Ann";
+    const announcer = document.querySelector("[data-announcer]");
+    const freshId = (kind) => `${kind}-${crypto.randomUUID ? crypto.randomUUID()
+        : Date.now().toString(36) + Math.random().toString(36).slice(2)}`;
+    const now = () => new Date().toISOString();
+    const escapeJson = (value) => JSON.stringify(value)
+        .replaceAll("&", "\\u0026").replaceAll("<", "\\u003c").replaceAll(">", "\\u003e");
+    const persist = () => {
+        core.names = [author];
+        island.textContent = escapeJson(core);
+    };
+    const latest = (field) => {
+        let value;
+        core.edits.filter((e) => e.note === data.note && e.field === field)
+            .sort((a, b) => Date.parse(a.created) - Date.parse(b.created) || (a.id < b.id ? -1 : 1))
+            .forEach((e) => { value = e.value; });
+        return value;
+    };
+
+    document.querySelector("[data-title]").textContent = data.title;
+    const form = document.querySelector("[data-fields]");
+    const inputs = {};
+    data.fields.forEach((field) => {
+        const label = document.createElement("label");
+        label.textContent = field.label;
+        const input = document.createElement("input");
+        input.name = field.name;
+        const edited = latest(field.name);
+        input.value = edited === undefined ? field.value : edited;
+        input.addEventListener("change", () => {
+            core.edits.push({id: freshId("edit"), author, created: now(), note: data.note,
+                field: field.name, value: input.value});
+            persist();
+        });
+        label.append(input);
+        form.append(label);
+        inputs[field.name] = input;
+    });
+
+    const list = document.querySelector("[data-comment-list]");
+    const render = () => {
+        list.replaceChildren(...core.comments.map((c) => {
+            const item = document.createElement("li");
+            item.dataset.commentId = c.id;
+            item.textContent = (c.inReplyTo ? "↳ " : "") + c.body.text;
+            return item;
+        }));
+    };
+    render();
+    const comment = (text, inReplyTo) => {
+        const c = {id: freshId("comment"), author, created: now(), state: "open",
+            target: {note: data.note}, body: {mediaType: "text/plain", text}};
+        if (inReplyTo) c.inReplyTo = inReplyTo;
+        core.comments.push(c);
+        persist();
+        render();
+        return c.id;
+    };
+    document.querySelector("[data-comment-add]").addEventListener("click", () => {
+        const box = document.querySelector("[data-comment-text]");
+        if (box.value.trim()) comment(box.value.trim());
+        box.value = "";
+    });
+    const resolve = (id) => {
+        core.states.push({id: freshId("state"), author, created: now(), target: id, state: "resolved"});
+        persist();
+    };
+    const decide = (state) => {
+        core.decisions = core.decisions.filter((d) => d.reviewer !== author);
+        core.decisions.push({id: freshId("decision"), reviewer: author, created: now(),
+            target: {note: data.note}, state});
+        persist();
+    };
+    document.querySelectorAll("[data-decide]").forEach((button) =>
+        button.addEventListener("click", () => decide(button.dataset.decide)));
+
+    // Live: ask SE's local server; without an answer the page stays standalone on its own data.
+    const status = document.querySelector("[data-status]");
+    status.dataset.status = "standalone";
+    const live = (async () => {
+        if (!data.live) return "no server named";
+        try {
+            const ctrl = new AbortController();
+            const timer = setTimeout(() => ctrl.abort(), 1500);
+            const res = await fetch(`${data.live}/live?note=${encodeURIComponent(data.note)}`, {signal: ctrl.signal});
+            clearTimeout(timer);
+            const fresh = await res.json();
+            Object.entries(fresh.fields || {}).forEach(([name, value]) => {
+                if (inputs[name] && latest(name) === undefined) inputs[name].value = value;
+            });
+            status.textContent = "live";
+            status.dataset.status = "live";
+            return "live";
+        } catch (error) {
+            status.dataset.error = `${error.name}: ${error.message}`;
+            return `standalone: ${error.name}: ${error.message}`;
+        }
+    })();
+
+    // Save: the whole page with its island, written through a file handle where the browser has one,
+    // else downloaded; the same order as obs-html's saveReviewedCopy.
+    const html = () => `<!doctype html>\n${document.documentElement.outerHTML}`;
+    const filename = () => `${data.note}.html`;
+    const writeTo = async (handle) => {
+        const writable = await handle.createWritable();
+        await writable.write(html());
+        await writable.close();
+    };
+    const download = () => {
+        const url = URL.createObjectURL(new Blob([html()], {type: "text/html"}));
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = filename();
+        document.body.append(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+    };
+    const save = async () => {
+        try {
+            if (globalThis.showSaveFilePicker) {
+                const handle = await showSaveFilePicker({suggestedName: filename(),
+                    types: [{description: "HTML file", accept: {"text/html": [".html"]}}]});
+                await writeTo(handle);
+                announcer.textContent = "Saved.";
+                return;
+            }
+            download();
+            announcer.textContent = "Download started.";
+        } catch (error) {
+            document.body.dataset.saveResult = `${error.name}: ${error.message}`;
+            if (error.name === "AbortError") return;
+            announcer.textContent = `Could not save: ${error.message}`;
+        }
+    };
+    document.querySelector("[data-save]").addEventListener("click", save);
+
+    globalThis.sePage = {comment, resolve, decide, writeTo, html, live, core};
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Work package WP-12</title>
+<style>
+body { font: 15px/1.4 system-ui, sans-serif; margin: 1rem; }
+label { display: grid; grid-template-columns: 10rem 1fr; gap: .5rem; margin: .25rem 0; }
+[data-status] { float: right; padding: .1rem .5rem; border: 1px solid; }
+</style>
+<script id="se-data" type="application/json">{"note":"WP-12","title":"Work package WP-12","live":"http://127.0.0.1:47815","fields":[{"name":"title","label":"Title","value":"Save-in-place spike"},{"name":"owner","label":"Owner","value":"nobody"},{"name":"field-03","label":"Field 3","value":"value 3"},{"name":"field-04","label":"Field 4","value":"value 4"},{"name":"field-05","label":"Field 5","value":"value 5"},{"name":"field-06","label":"Field 6","value":"value 6"},{"name":"field-07","label":"Field 7","value":"value 7"},{"name":"field-08","label":"Field 8","value":"value 8"},{"name":"field-09","label":"Field 9","value":"value 9"},{"name":"field-10","label":"Field 10","value":"value 10"},{"name":"field-11","label":"Field 11","value":"value 11"},{"name":"field-12","label":"Field 12","value":"value 12"},{"name":"field-13","label":"Field 13","value":"value 13"},{"name":"field-14","label":"Field 14","value":"value 14"},{"name":"field-15","label":"Field 15","value":"value 15"},{"name":"field-16","label":"Field 16","value":"value 16"},{"name":"field-17","label":"Field 17","value":"value 17"},{"name":"field-18","label":"Field 18","value":"value 18"},{"name":"field-19","label":"Field 19","value":"value 19"},{"name":"field-20","label":"Field 20","value":"value 20"}]}</script>
+<script id="obs-comments" type="application/json" data-comment-island="">{"version":1,"files":[],"comments":[{"id":"comment-3076336a-2292-4f2f-bdbe-68fac488e7ce","author":"Ann","created":"2026-12-14T10:10:15.146Z","state":"open","target":{"note":"WP-12"},"body":{"mediaType":"text/plain","text":"Is the size right?"}},{"id":"comment-2f13fc88-49df-4f31-a250-33ac10189317","author":"Ann","created":"2026-12-14T10:10:15.153Z","state":"open","target":{"note":"WP-12"},"body":{"mediaType":"text/plain","text":"Yes, under 200 KB."},"inReplyTo":"comment-3076336a-2292-4f2f-bdbe-68fac488e7ce"}],"decisions":[{"id":"decision-208c5761-d984-4711-b859-7ba334bce713","reviewer":"Ann","created":"2026-12-14T10:10:15.194Z","target":{"note":"WP-12"},"state":"accepted"}],"states":[{"id":"state-94a56fa6-6d14-499e-89ed-60af64044a1e","author":"Ann","created":"2026-12-14T10:10:15.153Z","target":"comment-3076336a-2292-4f2f-bdbe-68fac488e7ce","state":"resolved"}],"edits":[{"id":"edit-6384ff4a-930f-420e-af1e-978c69935959","author":"Ann","created":"2026-12-14T10:10:15.060Z","note":"WP-12","field":"title","value":"First title"},{"id":"edit-7b18e8d4-f0ed-447d-b8f5-67b4aa077d9b","author":"Ann","created":"2026-12-14T10:10:15.078Z","note":"WP-12","field":"title","value":"Save in place"},{"id":"edit-159587b0-f546-4ed3-beac-83d754e4abaf","author":"Ann","created":"2026-12-14T10:10:15.084Z","note":"WP-12","field":"title","value":"Save in place"},{"id":"edit-11c1edc4-ab81-4c41-91e0-20204d75f146","author":"Ann","created":"2026-12-14T10:10:15.088Z","note":"WP-12","field":"owner","value":"Ann \u003cann\u003e"},{"id":"edit-982c2c82-7862-4fb0-843d-27a09f29d0c5","author":"Ann","created":"2026-12-14T10:10:15.093Z","note":"WP-12","field":"owner","value":"Ann \u003cann\u003e"},{"id":"edit-2b228aee-cf7d-44f2-9fa6-bcbbcef2965e","author":"Ann","created":"2026-12-14T10:10:15.097Z","note":"WP-12","field":"field-07","value":"\u003c/script\u003e stays text"},{"id":"edit-2d544ac2-735d-48dd-916d-fab75abd3b7c","author":"Ann","created":"2026-12-14T10:10:15.103Z","note":"WP-12","field":"field-07","value":"\u003c/script\u003e stays text"}],"names":["Ann"]}</script>
+</head>
+<body>
+<span data-status="live">live</span>
+<h1 data-title="">Work package WP-12</h1>
+<form data-fields=""><label>Title<input name="title"></label><label>Owner<input name="owner"></label><label>Field 3<input name="field-03"></label><label>Field 4<input name="field-04"></label><label>Field 5<input name="field-05"></label><label>Field 6<input name="field-06"></label><label>Field 7<input name="field-07"></label><label>Field 8<input name="field-08"></label><label>Field 9<input name="field-09"></label><label>Field 10<input name="field-10"></label><label>Field 11<input name="field-11"></label><label>Field 12<input name="field-12"></label><label>Field 13<input name="field-13"></label><label>Field 14<input name="field-14"></label><label>Field 15<input name="field-15"></label><label>Field 16<input name="field-16"></label><label>Field 17<input name="field-17"></label><label>Field 18<input name="field-18"></label><label>Field 19<input name="field-19"></label><label>Field 20<input name="field-20"></label></form>
+<p><textarea data-comment-text="" aria-label="Comment"></textarea>
+<button type="button" data-comment-add="">Comment</button></p>
+<ol data-comment-list=""><li data-comment-id="comment-3076336a-2292-4f2f-bdbe-68fac488e7ce">Is the size right?</li><li data-comment-id="comment-2f13fc88-49df-4f31-a250-33ac10189317">↳ Yes, under 200 KB.</li></ol>
+<p><button type="button" data-decide="accepted">Accept</button>
+<button type="button" data-decide="rejected">Reject</button>
+<button type="button" data-save="">Save</button></p>
+<p role="status" data-announcer=""></p>
+<script>
+(() => {
+    "use strict";
+    
+    const island = document.querySelector("[data-comment-island]");
+    const data = JSON.parse(document.getElementById("se-data").textContent);
+    const core = JSON.parse(island.textContent || "{}");
+    core.states ||= [];
+    core.edits ||= [];
+    const author = "Ann";
+    const announcer = document.querySelector("[data-announcer]");
+    const freshId = (kind) => `${kind}-${crypto.randomUUID ? crypto.randomUUID()
+        : Date.now().toString(36) + Math.random().toString(36).slice(2)}`;
+    const now = () => new Date().toISOString();
+    const escapeJson = (value) => JSON.stringify(value)
+        .replaceAll("&", "\\u0026").replaceAll("<", "\\u003c").replaceAll(">", "\\u003e");
+    const persist = () => {
+        core.names = [author];
+        island.textContent = escapeJson(core);
+    };
+    const latest = (field) => {
+        let value;
+        core.edits.filter((e) => e.note === data.note && e.field === field)
+            .sort((a, b) => Date.parse(a.created) - Date.parse(b.created) || (a.id < b.id ? -1 : 1))
+            .forEach((e) => { value = e.value; });
+        return value;
+    };
+
+    document.querySelector("[data-title]").textContent = data.title;
+    const form = document.querySelector("[data-fields]");
+    const inputs = {};
+    data.fields.forEach((field) => {
+        const label = document.createElement("label");
+        label.textContent = field.label;
+        const input = document.createElement("input");
+        input.name = field.name;
+        const edited = latest(field.name);
+        input.value = edited === undefined ? field.value : edited;
+        input.addEventListener("change", () => {
+            core.edits.push({id: freshId("edit"), author, created: now(), note: data.note,
+                field: field.name, value: input.value});
+            persist();
+        });
+        label.append(input);
+        form.append(label);
+        inputs[field.name] = input;
+    });
+
+    const list = document.querySelector("[data-comment-list]");
+    const render = () => {
+        list.replaceChildren(...core.comments.map((c) => {
+            const item = document.createElement("li");
+            item.dataset.commentId = c.id;
+            item.textContent = (c.inReplyTo ? "↳ " : "") + c.body.text;
+            return item;
+        }));
+    };
+    render();
+    const comment = (text, inReplyTo) => {
+        const c = {id: freshId("comment"), author, created: now(), state: "open",
+            target: {note: data.note}, body: {mediaType: "text/plain", text}};
+        if (inReplyTo) c.inReplyTo = inReplyTo;
+        core.comments.push(c);
+        persist();
+        render();
+        return c.id;
+    };
+    document.querySelector("[data-comment-add]").addEventListener("click", () => {
+        const box = document.querySelector("[data-comment-text]");
+        if (box.value.trim()) comment(box.value.trim());
+        box.value = "";
+    });
+    const resolve = (id) => {
+        core.states.push({id: freshId("state"), author, created: now(), target: id, state: "resolved"});
+        persist();
+    };
+    const decide = (state) => {
+        core.decisions = core.decisions.filter((d) => d.reviewer !== author);
+        core.decisions.push({id: freshId("decision"), reviewer: author, created: now(),
+            target: {note: data.note}, state});
+        persist();
+    };
+    document.querySelectorAll("[data-decide]").forEach((button) =>
+        button.addEventListener("click", () => decide(button.dataset.decide)));
+
+    
+    const status = document.querySelector("[data-status]");
+    status.dataset.status = "standalone";
+    const live = (async () => {
+        if (!data.live) return "no server named";
+        try {
+            const ctrl = new AbortController();
+            const timer = setTimeout(() => ctrl.abort(), 1500);
+            const res = await fetch(`${data.live}/live?note=${encodeURIComponent(data.note)}`, {signal: ctrl.signal});
+            clearTimeout(timer);
+            const fresh = await res.json();
+            Object.entries(fresh.fields || {}).forEach(([name, value]) => {
+                if (inputs[name] && latest(name) === undefined) inputs[name].value = value;
+            });
+            status.textContent = "live";
+            status.dataset.status = "live";
+            return "live";
+        } catch (error) {
+            status.dataset.error = `${error.name}: ${error.message}`;
+            return `standalone: ${error.name}: ${error.message}`;
+        }
+    })();
+
+    
+    
+    const html = () => `<!doctype html>\n${document.documentElement.outerHTML}`;
+    const filename = () => `${data.note}.html`;
+    const writeTo = async (handle) => {
+        const writable = await handle.createWritable();
+        await writable.write(html());
+        await writable.close();
+    };
+    const download = () => {
+        const url = URL.createObjectURL(new Blob([html()], {type: "text/html"}));
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = filename();
+        document.body.append(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+    };
+    const save = async () => {
+        try {
+            if (globalThis.showSaveFilePicker) {
+                const handle = await showSaveFilePicker({suggestedName: filename(),
+                    types: [{description: "HTML file", accept: {"text/html": [".html"]}}]});
+                await writeTo(handle);
+                announcer.textContent = "Saved.";
+                return;
+            }
+            download();
+            announcer.textContent = "Download started.";
+        } catch (error) {
+            document.body.dataset.saveResult = `${error.name}: ${error.message}`;
+            if (error.name === "AbortError") return;
+            announcer.textContent = `Could not save: ${error.message}`;
+        }
+    };
+    document.querySelector("[data-save]").addEventListener("click", save);
+
+    globalThis.sePage = {comment, resolve, decide, writeTo, html, live, core};
+})();
+</script>
+
+
+</body></html>

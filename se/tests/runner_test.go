@@ -87,13 +87,21 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
+// caseDirs are the folders of the case tables: the tables of iteration 1, and the cases generated from the stories
+// and the integration tests of iteration 2 (AT1.2, cases/casegen).
+var caseDirs = []string{"cases", "cases/i2"}
+
 // load reads the cases to run; a table that does not read, or a status other than ready or judged, fails the run.
 func load(t *testing.T, m runner.Mode) []Case {
-	cases, errs := runner.Load(disk, "cases", m)
-	for _, err := range errs {
-		t.Error(err)
+	var all []Case
+	for _, d := range caseDirs {
+		cases, errs := runner.Load(disk, d, m)
+		for _, err := range errs {
+			t.Error(err)
+		}
+		all = append(all, cases...)
 	}
-	return cases
+	return all
 }
 
 func TestCases(t *testing.T) {
