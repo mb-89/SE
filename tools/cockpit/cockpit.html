@@ -134,8 +134,12 @@ code { font-size: 90%; background: var(--panel); padding: 0 4px; border-radius: 
      To make it useless everywhere, <b>Revoke</b> it on GitHub:
      <a href="https://github.com/settings/personal-access-tokens" target="_blank" rel="noopener noreferrer">github.com/settings/personal-access-tokens</a>,
      open the token, click <b>Revoke</b>.</p>
-  <p><b>Only you answer.</b> The page writes your answers with your token. It refuses to write when the token
-     belongs to another GitHub user than the person in the settings.</p>
+  <p><b>Your answers are yours.</b> The page writes with your token, so GitHub shows your login on each answer.
+     A colleague with their own token for the same repository works the same queue, and their answers count as theirs.
+     An answer counts only when a person wrote it: GitHub marks what an agent writes through an app, and the page
+     does not count those.</p>
+  <p><b>Any repository.</b> The cockpit works for any GitHub repository whose agents write their issues in SE's
+     issue protocol. The repository is a setting below; the file itself holds no data.</p>
   <form id="help-form" method="dialog">
     <label for="f-repo">Repository (owner/name)</label>
     <input id="f-repo" autocomplete="off" spellcheck="false" placeholder="owner/name">
@@ -153,8 +157,6 @@ code { font-size: 90%; background: var(--panel); padding: 0 4px; border-radius: 
   <p class="meta">Kept in this browser's local storage. The token is set in the help.</p>
   <label for="s-repo">Repository (owner/name)</label>
   <input id="s-repo" autocomplete="off" spellcheck="false">
-  <label for="s-person">The person's GitHub login (only this login may answer)</label>
-  <input id="s-person" autocomplete="off" spellcheck="false">
   <label for="s-iter">Iteration</label>
   <select id="s-iter"></select>
   <label for="s-interval">Poll every (seconds, at least 2)</label>
@@ -169,7 +171,9 @@ code { font-size: 90%; background: var(--panel); padding: 0 4px; border-radius: 
 'use strict';
 (function () {
   // ---------- Settings and storage ----------
-  const KEY = { token: 'se-cockpit.token', repo: 'se-cockpit.repo', person: 'se-cockpit.person', iter: 'se-cockpit.iter', interval: 'se-cockpit.interval' };
+  const KEY = { token: 'se-cockpit.token', repo: 'se-cockpit.repo', iter: 'se-cockpit.iter', interval: 'se-cockpit.interval' };
+  // Suggested on first use only; the person can give any repository.
+  const DEFAULT_REPO = 'mb-89/SE';
   function load(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function store(k, v) { try { if (v == null || v === '') localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* storage blocked */ } }
 
@@ -228,6 +232,7 @@ code { font-size: 90%; background: var(--panel); padding: 0 4px; border-radius: 
   const ownProblem = new Map();    // number -> text (own write not proven)
   const pendingLabels = [];        // label changes to retry
   let me = null;                   // token user
+  let meIsBot = false;
   let headEtag = null;
   let lastSeen = null;
   let polls = 0;
@@ -310,15 +315,15 @@ code { font-size: 90%; background: var(--panel); padding: 0 4px; border-radius: 
     try { return JSON.parse(m[1]); } catch (e) { return { bad: true }; }
   }
   function judge(comment, st) {
-    const person = load(KEY.person);
     if (!comment) return { ok: false, why: 'no answer' };
     const a = parseAnswer(comment.body);
     if (!a || a.bad || a.v !== 1) return { ok: false, why: 'unreadable answer' };
-    if (!comment.user || comment.user.login !== person) return { ok: false, why: 'written by ' + (comment.user ? comment.user.login : 'unknown') };
+    if (!comment.user || !comment.user.login) return { ok: false, why: 'no author' };
+    if (comment.user.type === 'Bot' || /\[bot\]$/.test(comment.user.login)) return { ok: false, why: 'written by the bot ' + comment.user.login };
     if (comment.performed_via_github_app != null) return { ok: false, why: 'written through an app' };
     const rule = ANSWERED[st];
     if (rule && ((rule[0] && a.tab !== rule[0]) || !rule[1].includes(a.act))) return { ok: false, why: 'answer does not match the state' };
-    return { ok: true };
+    return { ok: true, by: comment.user.login };
   }
   async function checkProofs(force) {
     for (const i of issues.values()) {
@@ -336,7 +341,7 @@ code { font-size: 90%; background: var(--panel); padding: 0 4px; border-radius: 
       }
       const answers = comments.filter((c) => parseAnswer(c.body));
       const j = judge(answers[answers.length - 1], s[0]);
-      proof.set(i.number, { ok: j.ok, why: j.why, etag: r.etag, updated: i.updated_at, comments });
+      proof.set(i.number, { ok: j.ok, why: j.why, by: j.by, etag: r.etag, updated: i.updated_at, comments });
     }
   }
 
@@ -461,6 +466,7 @@ code { font-size: 90%; background: var(--panel); padding: 0 4px; border-radius: 
         const d = itemEl(i);
         let tag = STATE_WORDS[c.st] || '';
         if (q.id === 'working' && i.assignee) tag += ' · ' + i.assignee.login;
+        if (q.id === 'buffer' && proof.get(i.number) && proof.get(i.number).by) tag += ' by ' + proof.get(i.number).by;
         $('.tag', d).textContent = tag;
         d.dataset.state = c.st || '';
         if (box.children[idx] !== d) box.insertBefore(d, box.children[idx] || null);
@@ -557,10 +563,8 @@ code { font-size: 90%; background: var(--panel); padding: 0 4px; border-radius: 
   // ---------- The waiting item ----------
   function tabOf(i) { return stateOf(i)[0] === 'se:wait-output' ? 'output' : 'input'; }
   function writeBlock() {
-    const person = load(KEY.person);
     if (!me) return 'The token user is not known yet.';
-    if (!person) return 'No person is set in the settings.';
-    if (me !== person) return 'This token belongs to ' + me + ', not to the person ' + person + '. Answers are blocked.';
+    if (meIsBot) return 'This token belongs to the bot ' + me + '. Only a person answers.';
     return null;
   }
   async function openPanel(n) {
@@ -675,7 +679,7 @@ code { font-size: 90%; background: var(--panel); padding: 0 4px; border-radius: 
   const settings = $('#settings');
   function showHelp(err) {
     $('#help-err').textContent = err || '';
-    $('#f-repo').value = load(KEY.repo) || '';
+    $('#f-repo').value = load(KEY.repo) || DEFAULT_REPO;
     $('#f-token').value = '';
     if (!help.open) help.showModal();
   }
@@ -693,7 +697,6 @@ code { font-size: 90%; background: var(--panel); padding: 0 4px; border-radius: 
   });
   function showSettings() {
     $('#s-repo').value = load(KEY.repo) || '';
-    $('#s-person').value = load(KEY.person) || '';
     $('#s-interval').value = String(Number(load(KEY.interval)) || 5);
     const sel = $('#s-iter');
     sel.textContent = '';
@@ -707,7 +710,6 @@ code { font-size: 90%; background: var(--panel); padding: 0 4px; border-radius: 
     const changed = repo !== load(KEY.repo);
     if (repo && !/^[\w.-]+\/[\w.-]+$/.test(repo)) return;
     store(KEY.repo, repo);
-    store(KEY.person, $('#s-person').value.trim());
     store(KEY.iter, $('#s-iter').value);
     store(KEY.interval, String(Math.max(2, Number($('#s-interval').value) || 5)));
     settings.close();
@@ -745,7 +747,7 @@ code { font-size: 90%; background: var(--panel); padding: 0 4px; border-radius: 
     try {
       const u = await gh('/user');
       me = u.data.login;
-      if (!load(KEY.person)) store(KEY.person, me);
+      meIsBot = u.data.type === 'Bot' || /\[bot\]$/.test(me);
       const block = writeBlock();
       if (block) setBanner(block, 'login');
       await fullRead();

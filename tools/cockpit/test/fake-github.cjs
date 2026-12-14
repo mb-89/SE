@@ -52,6 +52,7 @@ function createFake(opts = {}) {
   const owner = opts.owner || 'acme';
   const repo = opts.repo || 'proj';
   const tokens = opts.tokens || { 'tok-person': 'pat-person' };
+  const userType = (login) => (/\[bot\]$/.test(login) ? 'Bot' : 'User');
   const fake = {
     owner, repo, tokens,
     tick: 0,
@@ -76,7 +77,7 @@ function createFake(opts = {}) {
   };
   fake.mkComment = (c) => {
     fake.tick += 1;
-    return Object.assign({ id: fake.nextCommentId++, user: { login: 'pat-person' }, body: '', performed_via_github_app: null, created_at: fake.now() }, c);
+    return Object.assign({ id: fake.nextCommentId++, user: { login: 'pat-person', type: 'User' }, body: '', performed_via_github_app: null, created_at: fake.now() }, c);
   };
   fake.change = (n, fn) => { const iss = fake.issues.get(n); fn(iss); fake.touch(iss); };
   fake.requests = (pred) => fake.log.filter(pred);
@@ -154,7 +155,7 @@ function createFake(opts = {}) {
     const accept = req.headers.accept || '';
     const html = /full\+json|html\+json/.test(accept);
 
-    if (req.method === 'GET' && u.pathname === '/user') return sendGet(req, res, rec, { login });
+    if (req.method === 'GET' && u.pathname === '/user') return sendGet(req, res, rec, { login, type: userType(login) });
 
     const m = /^\/repos\/([^/]+)\/([^/]+)\/issues(?:\/(\d+)(?:\/(comments|labels)(?:\/([^/]+))?)?)?$/.exec(u.pathname);
     if (!m || m[1] !== owner || m[2] !== repo) return send(res, rec, 404, { message: 'Not Found' });
@@ -199,7 +200,7 @@ function createFake(opts = {}) {
       const b = await readBody(req);
       if (!b || typeof b.body !== 'string') return send(res, rec, 422, { message: 'Validation Failed' });
       fake.rateUsed += 1;
-      const c = fake.mkComment({ user: { login }, body: b.body, performed_via_github_app: fake.appMarkOnWrite });
+      const c = fake.mkComment({ user: { login, type: userType(login) }, body: b.body, performed_via_github_app: fake.appMarkOnWrite });
       iss.comments.push(c);
       fake.touch(iss);
       return send(res, rec, 201, c);

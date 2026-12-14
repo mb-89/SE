@@ -27,20 +27,24 @@ You bless these points. Everything after this list is technical and mine to deci
 
 ## Changes at bless
 
-The person blessed this design input with one change: proof of a person (DEC-U22, finding 3).
+The person blessed this design input with three changes. They replace D12 and add D14 and D15.
 
-- **Rule.** An answer counts only if the person wrote it, never an agent under the person's login.
-- **Main route.** A reader accepts an `se:answer` comment only when its `user.login` is the person's login and
-  `performed_via_github_app` is null. Agent sessions write through the Claude GitHub App, so GitHub marks their
-  comments. A comment written with the person's own token has no such mark.
-- **Fallback**, if SP4 finds that agent comments carry no such mark: the agents get a bot account of their own.
-  Then the login check alone is the proof. The cockpit's check holds in both cases, because it asks for both.
-- **The page writes only with the person's token.** D12 stays: the page refuses every write when the token's user
-  is not the person's login.
-- **What this adds to the build** (D14 and tests T13, T14): the cockpit checks the answer of each item in an
-  answered state. An item whose newest answer is missing or fails the check shows under "Problems" as "answer not
-  proven", and the page does not count it as answered. After its own write, the page checks that GitHub stored
-  its comment without an app mark.
+1. **Proof of a person** (DEC-U22, finding 3). An answer counts only if a person wrote it, never an agent under a
+   person's login. SP4's probe showed that agent sessions write as the person's login, with
+   `performed_via_github_app` set to the Claude app. A person's own token writes with no app mark. So a reader
+   accepts an `se:answer` comment only when it is written by a user login (not a bot) with no app mark (D14).
+   After its own write, the page checks that GitHub stored its comment without an app mark.
+2. **Any account and any repository** (D15). The cockpit is a standalone tool and is not bound to `mb-89/SE`. The
+   repository is a setting in the page, kept with the token in the browser. The first use suggests this SE
+   repository. A colleague with the file and their own token for the same repository works the same queue, and
+   their answers count as theirs. Any project can use it if its agents write their issues in the protocol; the
+   protocol is the only contract. The file holds no data.
+3. **SE's own writes** (finding for IS1 and WQ2). SE's local tools write to GitHub through an app or a bot account,
+   never with a person's plain token. Else the proof cannot tell SE from the person.
+
+What this adds to the build: tests T13, T14 and T15. An item whose newest answer is missing or fails the check shows
+under "Problems" as "answer not proven", and the page does not count it as answered. The setting "Person's login"
+is gone; the page refuses only a bot token.
 
 ## Bottom line
 
@@ -77,8 +81,9 @@ six points above.
 | D9 | The comment is the record; the label is the index. If the label change fails after the comment, the page retries it on the next poll. | One comment is the person's answer with its text; labels are only for filtering and can be fixed from the comment. | Label first: a label without its text loses the person's words. |
 | D10 | Token in `localStorage` under `se-cockpit.token`. "Forget token" deletes it. The help says how to revoke it on GitHub. | The person asked for local storage. A repository-only token with issues access limits the harm. | Session storage only: the person types the token after every browser restart. A token in the file: the file goes into Git. |
 | D11 | The API base can change only to `http://127.0.0.1` or `http://localhost` (for the fake), through `#api=` in the page address. | The tests need a fake GitHub. Any other host could steal the token through a crafted link. | A free setting for the API base. |
-| D12 | The page acts as the token's GitHub user (`GET /user`, shown in the menu). It never writes when that user is not the one in the setting "Person's login", which the first use fills from `GET /user`. | Blessing is reserved for the person (F56.e). | No check: the page could answer with an agent's token. |
-| D14 | Proof of a person (change at bless). An answer is proven when it is the newest `se:answer` comment, its `user.login` is the person's login, and its `performed_via_github_app` is null. For each item in `se:input-blessed`, `se:sent-back` or `se:accepted`, the page reads the comments with `If-None-Match` and checks this. An unproven item shows under "Problems". | An agent under the person's login must not be able to bless (DEC-U22). The app mark is set by GitHub, not by the writer. The comment read happens only when the item changed, and a 304 is free. | Trusting the label: any writer can set it. Trusting the login alone: agent sessions may act under the person's login. |
+| D12 | The page acts as the token's GitHub user (`GET /user`, shown in the menu). It refuses every write when that user is a bot. Any person's token may answer (change at bless). | Blessing is reserved for a person (F56.e); a colleague's answer counts as theirs. | A fixed "person's login" setting: it binds the tool to one person. |
+| D14 | Proof of a person (change at bless). An answer is proven when it is the newest `se:answer` comment, its author is a user (not a bot), and its `performed_via_github_app` is null. For each item in `se:input-blessed`, `se:sent-back` or `se:accepted`, the page reads the comments with `If-None-Match` and checks this. An unproven item shows under "Problems". | An agent under a person's login must not be able to bless (DEC-U22). SP4: agent comments carry the Claude app's mark, set by GitHub, not by the writer. The comment read happens only when the item changed, and a 304 is free. | Trusting the label: any writer can set it. Trusting the login alone: agent sessions may act under the person's login. |
+| D15 | Any account and repository (change at bless). The repository (`owner/name`) is a setting kept in local storage; the help suggests `mb-89/SE` on first use. | The protocol is the only contract; any project whose agents follow it can use the page. | A repository built into the file. |
 | D13 | Tests run in Node with the pre-installed Playwright and Chromium, against a fake GitHub API in the same Node process. One read probe runs against `mb-89/SE`, read only, outside the normal suite. | Same pattern as SP5's `run.cjs`. Playwright for Go is not installed. No write reaches a real repository (DEC-U40). | `chromedp` in a Go test: a new module dependency for one tool page. |
 
 ## Issue protocol
@@ -128,7 +133,8 @@ HTML comment, so GitHub does not show it:
 - The text is required for `bless-with-changes` and `send-back`, and absent for `bless`.
 - Then the labels: remove the wait label, add `se:input-blessed`, `se:accepted` or `se:sent-back`.
 
-**What the readers must do.** The worker reads the newest `se:answer` comment written by the person's login. It
+**What the readers must do.** The worker reads the newest `se:answer` comment. It counts only one written by a user
+login (not a bot) with no app mark (D14). It
 checks `body_sha256` against the body it wrote. A mismatch means the person saw another version: the worker puts the
 item back to the wait label and says so. Agents never write an `se:answer` comment (finding for IS1.2).
 
@@ -148,10 +154,11 @@ any host other than the fake fails the test.
 | T7 | Twenty polls with nothing changed: every request carries `If-None-Match`, the fake answers 304, and the fake's rate count does not move. The fake answers `Cache-Control: max-age=60`, and it still sees every poll. | Unchanged poll costs no rate |
 | T8 | A label change in the fake shows in the page within one poll; a close removes the item. | Live |
 | T9 | A body with `<script>`, an `onerror` attribute and a `javascript:` link shows none of them and runs nothing. | Sanitizer |
-| T10 | A 401 opens the help with "token refused"; a 403 with `Retry-After` stops polling for that time and says so; a token user other than the person's login blocks every write. | Errors and the reserved act |
+| T10 | A 401 opens the help with "token refused"; a 403 with `Retry-After` stops polling for that time and says so; a bot token cannot write. | Errors and the reserved act |
 | T11 | `#api=https://example.com` is refused, and the token goes to no host but the API base. | Token stays home |
-| T13 | Proof: three answered items in the fake. The first answer is by the person with no app mark. The second has the person's login and an app mark. The third has another login. Only the first counts; the other two show under "Problems" as "answer not proven". | Proof of a person |
+| T13 | Proof: answered items in the fake. An answer by the person without an app mark counts, and so does a colleague's. An answer with the person's login and an app mark, a bot's answer, an older proven answer under a newer unproven one, and no answer: each shows under "Problems" as "answer not proven". | Proof of a person |
 | T14 | After a bless, the fake returns the stored comment with an app mark; the page reports "answer not proven" for that item and does not show it as done. | Own write checked |
+| T15 | A colleague's token answers an item; the comment carries the colleague's login, and the page shows it as their answer. | Any account |
 | T12 | Read probe, not in the normal suite: the page, from `file://`, reads `mb-89/SE` twice with the head probe; the second read is a 304 and `X-RateLimit-Used` does not move. No write. | Real GitHub, read only |
 
 ## Findings for later packages
@@ -182,18 +189,20 @@ T12 is the read probe against GitHub; it has no red run.
 ## Output
 
 **Bottom line:** built and green. The cockpit is `tools/cockpit/cockpit.html`, one file of about 41 KB. The 13
-tests against the fake pass in three runs in a row. The read probe against `mb-89/SE` held in part; see T12.
+tests against the fake pass (three runs in a row before the changes from the person, then again after them). The read probe against `mb-89/SE` held in part; see T12.
 
 ### For the person
 
 1. **What you accept:** the file `tools/cockpit/cockpit.html`. Open it from disk; the help shows on first use.
 2. **It does what you blessed:** three queues with counts, the summary, the link and three buttons per waiting item,
    one comment and one label change per answer, polling every 5 seconds at no rate when nothing changed.
-3. **Proof of a person, as you asked:** an answer counts only when your login wrote it without an app. Other answers
-   show under "Problems" as "answer not proven", and the item does not count as answered.
-4. **Not yet proven on GitHub:** a real write, and a real poll from the browser with a token. The tests used a
+3. **Proof of a person, as you asked:** an answer counts only when a person's login wrote it without an app. An
+   agent's answer shows under "Problems" as "answer not proven", and the item does not count as answered.
+4. **Any repository, any person:** the repository is a setting (first use suggests `mb-89/SE`). A colleague with
+   their own token works the same queue; their answers show as theirs.
+5. **Not yet proven on GitHub:** a real write, and a real poll from the browser with a token. The tests used a
    fake. Your first use is the device check.
-5. **One change from the design:** the first read also reads closed packages, for the done count. This costs one
+6. **One change from the design:** the first read also reads closed packages, for the done count. This costs one
    rate point per 100 packages, once per page start.
 
 ### What was built
@@ -202,12 +211,12 @@ tests against the fake pass in three runs in a row. The read probe against `mb-8
 |---|---|
 | `tools/cockpit/cockpit.html` | The page: plain JavaScript, inline CSS, light and dark. No resource from outside. |
 | `tools/cockpit/test/fake-github.cjs` | The fake GitHub API: ETags (weak on 200, strong on 304), the rate count, CORS, `Cache-Control: max-age=60`, GitHub's heading wrapper in `body_html`, the app mark on comments. |
-| `tools/cockpit/test/run.cjs` | T1 to T11, T13, T14. |
+| `tools/cockpit/test/run.cjs` | T1 to T11, T13 to T15. |
 | `tools/cockpit/test/probe.cjs` | T12, read only: it aborts every request but GET and the preflight. |
 | `tools/cockpit/README.md` | How to use and test it. |
 
-Test run: `node tools/cockpit/test/run.cjs` gives `all passed` (13 tests). Go: no Go code changed; `go test ./...`
-in `se/` is in the report.
+Test run: `node tools/cockpit/test/run.cjs` gives `all passed` (14 tests). Go: no Go code changed; `go test ./...`
+in `se/` passes.
 
 ### T12, the read probe
 
@@ -232,15 +241,15 @@ in `se/` is in the report.
    labels do not move.
 4. **Summary (D6).** Besides the heading form, the page takes a paragraph that starts with "For the person:" and
    the list after it.
-5. **Person's login (D12).** The first use fills it from the token's user. The page's setting only guards the page.
-   The real proof is the readers' check against SE's own setting for the person (WQ5).
+5. **A bot's token (D12).** The page refuses to write with it. The page's check only guards the page; the real
+   proof is the readers' check of each answer (WQ5).
 
 ### Findings for later packages
 
-1. **WQ5.2, WQ5.3 and IS1.2:** port the page's `judge()` rule to Go: newest `se:answer` comment, the person's login,
+1. **WQ5.2, WQ5.3 and IS1.2:** port the page's `judge()` rule to Go: newest `se:answer` comment, a user login (not a bot),
    `performed_via_github_app` null, tab and act fit the state label, `body_sha256` fits the body.
-2. **SP4 (app mark):** if agent comments carry no app mark, agents need a bot account of their own (the fallback at
-   bless). The cockpit needs no change in either case.
+2. **IS1 and WQ2 (change at bless):** SE's own local writes go through an app or a bot account, never with a
+   person's plain token. Else the proof cannot tell SE from the person.
 3. **IS1.1:** create the `se:` labels with colours and descriptions. A label that the cockpit adds is created by
    GitHub with a default colour.
 4. **Rate on a shared address:** without a token, GitHub limits by address. The page handles it with a pause; the

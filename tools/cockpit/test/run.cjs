@@ -10,7 +10,6 @@ const { createFake } = require('./fake-github.cjs');
 const PAGE = path.resolve(__dirname, '..', 'cockpit.html');
 const PAGE_URL = 'file://' + PAGE;
 const TOKEN = 'tok-person';
-const PERSON = 'pat-person';
 
 const INPUT_BODY = [
   '---', 'id: CP9', '---', '# CP9 A package', '',
@@ -39,7 +38,7 @@ function eq(a, b, msg) { if (a !== b) throw new Error('assert ' + msg + ': got '
 // Opens the page with stored settings (unless fresh), against the fake.
 async function open(browser, fake, o = {}) {
   const ctx = await browser.newContext();
-  const preset = o.fresh ? null : Object.assign({ 'se-cockpit.token': TOKEN, 'se-cockpit.repo': fake.owner + '/' + fake.repo, 'se-cockpit.person': PERSON }, o.storage || {});
+  const preset = o.fresh ? null : Object.assign({ 'se-cockpit.token': TOKEN, 'se-cockpit.repo': fake.owner + '/' + fake.repo }, o.storage || {});
   if (preset) {
     await ctx.addInitScript((p) => { if (!sessionStorage.getItem('preset')) { for (const k in p) localStorage.setItem(k, p[k]); sessionStorage.setItem('preset', '1'); } }, preset);
   }
@@ -96,12 +95,13 @@ test('T2 first use shows the token help; menu reopens it; forget token', async (
   const text = await page.textContent('#help');
   for (const w of ['Fine-grained', 'Only select repositories', 'Issues', 'Read and write', 'Metadata', 'local storage', 'Forget token', 'Revoke'])
     assert(text.includes(w), 'help names ' + w);
+  eq(await page.inputValue('#f-repo'), 'mb-89/SE', 'this SE repository suggested');
   await page.fill('#f-repo', fake.owner + '/' + fake.repo);
   await page.fill('#f-token', TOKEN);
   await page.click('#f-save');
   await ready(page);
   eq(await page.evaluate(() => localStorage.getItem('se-cockpit.token')), TOKEN, 'token stored');
-  eq(await page.evaluate(() => localStorage.getItem('se-cockpit.person')), PERSON, 'person filled from /user');
+  eq(await page.evaluate(() => localStorage.getItem('se-cockpit.repo')), 'acme/proj', 'repository stored');
   assert(!(await page.$('#help[open]')), 'help closed after save');
   await page.click('#menu > summary');
   await page.click('#menu [data-action="help"]');
@@ -244,7 +244,7 @@ test('T9 the sanitizer removes scripts, handlers and javascript links', async (b
   eq(outside.length, 0, 'no request to other hosts');
 });
 
-test('T10 401 opens help; 403 Retry-After pauses; another login blocks writes', async (b, fake) => {
+test('T10 401 opens help; 403 Retry-After pauses; a bot token cannot answer', async (b, fake) => {
   seedStates(fake);
   {
     const { page, ctx } = await open(b, fake, { storage: { 'se-cockpit.token': 'wrong' } });
@@ -264,14 +264,14 @@ test('T10 401 opens help; 403 Retry-After pauses; another login blocks writes', 
     await ctx.close();
   }
   {
-    fake.tokens['tok-agent'] = 'agent-bot';
+    fake.tokens['tok-agent'] = 'agent[bot]';
     const { page } = await open(b, fake, { storage: { 'se-cockpit.token': 'tok-agent' } });
     await ready(page);
-    assert((await page.textContent('#banner')).includes('agent-bot'), 'banner names the token user');
+    assert((await page.textContent('#banner')).includes('agent[bot]'), 'banner names the bot');
     await openItem(page, 4);
     await page.click('[data-item="4"] button[data-act="bless"]', { force: true });
     await new Promise((r) => setTimeout(r, 300));
-    eq(fake.issues.get(4).comments.length, 0, 'no write with another login');
+    eq(fake.issues.get(4).comments.length, 0, 'no write with a bot token');
     assert(await page.$eval('[data-item="4"] button[data-act="bless"]', (x) => x.disabled), 'buttons disabled');
   }
 });
@@ -285,20 +285,23 @@ test('T11 the API base stays local; the token goes nowhere else', async (b, fake
   for (const r of fake.log) eq(r.auth, 'Bearer ' + TOKEN, 'token only to the fake');
 });
 
-test('T13 proof of a person: only the answer without an app mark by the person counts', async (b, fake) => {
+test('T13 proof of a person: only an answer by a user without an app mark counts', async (b, fake) => {
   fake.add({ number: 30, title: 'Proven', labels: ['se:package', 'se:iter-2', 'se:input-blessed'], body: INPUT_BODY, comments: [{ body: answer('input', 'bless', INPUT_BODY) }] });
   fake.add({ number: 31, title: 'App mark', labels: ['se:package', 'se:iter-2', 'se:input-blessed'], body: INPUT_BODY, comments: [{ body: answer('input', 'bless', INPUT_BODY), performed_via_github_app: { slug: 'claude' } }] });
-  fake.add({ number: 32, title: 'Other login', labels: ['se:package', 'se:iter-2', 'se:sent-back'], body: INPUT_BODY, comments: [{ body: answer('input', 'send-back', INPUT_BODY), user: { login: 'agent-bot' } }] });
+  fake.add({ number: 32, title: 'Other login', labels: ['se:package', 'se:iter-2', 'se:sent-back'], body: INPUT_BODY, comments: [{ body: answer('input', 'send-back', INPUT_BODY), user: { login: 'helper[bot]', type: 'Bot' } }] });
+  fake.add({ number: 35, title: 'Colleague', labels: ['se:package', 'se:iter-2', 'se:sent-back'], body: INPUT_BODY, comments: [{ body: answer('input', 'send-back', INPUT_BODY), user: { login: 'colleague', type: 'User' } }] });
   fake.add({ number: 33, title: 'Forged after', labels: ['se:package', 'se:iter-2', 'se:accepted'], body: OUTPUT_BODY, comments: [{ body: answer('output', 'bless', OUTPUT_BODY) }, { body: answer('output', 'bless', OUTPUT_BODY), performed_via_github_app: { slug: 'claude' } }] });
   fake.add({ number: 34, title: 'No answer', labels: ['se:package', 'se:iter-2', 'se:input-blessed'], body: INPUT_BODY });
   const { page } = await open(b, fake);
   await ready(page);
-  eq(JSON.stringify(await items(page, 'buffer')), '[30]', 'only the proven item in the buffer');
+  eq(JSON.stringify(await items(page, 'buffer')), '[30,35]', 'only the proven items in the buffer');
+  assert((await page.textContent('[data-item="35"]')).includes('by colleague'), 'the answer counts as the colleague\'s');
   for (const n of [31, 32, 33, 34]) {
     const t = await page.textContent('#problems [data-problem-item="' + n + '"]');
     assert(t.includes('answer not proven'), '#' + n + ' listed: ' + t);
   }
   assert(!(await page.$('#problems [data-problem-item="30"]')), '#30 not a problem');
+  assert(!(await page.$('#problems [data-problem-item="35"]')), '#35 not a problem');
   eq(await page.getAttribute('#footer', 'data-done'), '0', 'unproven accept is not done');
 });
 
@@ -312,6 +315,19 @@ test('T14 own write checked: a stored comment with an app mark is not proven', a
   await until(async () => (await page.textContent('[data-item="4"] .msg')).includes('not proven'), 5000, 'own write not proven');
   assert(fake.issues.get(4).labels.includes('se:wait-input'), 'labels not moved');
   assert(await page.$('#problems [data-problem-item="4"]'), 'listed as a problem');
+});
+
+test('T15 any account: a colleague with their own token answers, and it counts as theirs', async (b, fake) => {
+  seedStates(fake);
+  fake.tokens['tok-colleague'] = 'colleague';
+  const { page } = await open(b, fake, { storage: { 'se-cockpit.token': 'tok-colleague' } });
+  await ready(page);
+  await openItem(page, 4);
+  await page.click('[data-item="4"] button[data-act="bless"]');
+  await until(() => fake.issues.get(4).labels.includes('se:input-blessed'), 5000, 'blessed');
+  eq(fake.issues.get(4).comments[0].user.login, 'colleague', 'written as the colleague');
+  await until(async () => (await items(page, 'buffer')).includes(4), 5000, 'in the buffer');
+  assert((await page.textContent('[data-item="4"]')).includes('by colleague'), 'shown as the colleague\'s answer');
 });
 
 (async () => {
